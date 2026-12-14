@@ -1537,7 +1537,7 @@ const PUBLIC_POST_DUEL := "Post duel"
 const PUBLIC_POST_NOTE := "Open spots close after 7 days if nobody joins. Nobody loses a duel that never filled."
 const PUBLIC_POSTED := "Posted. It's on the public list now."
 const PUBLIC_LIST_FULL := "This chapter's list is full, try another"
-const PUBLIC_PAUSED := "Public games are paused for you while we look at a report."
+const PUBLIC_PAUSED := "You're paused from public games for now. Games with friends still work."
 const REPORT_WARNING_TITLE := "A warning"
 const REPORT_WARNING_BODY := "A few players reported you in public games. If it happens again, you'll be paused from public games for 3 days."
 const REPORT_WARNING_OK := "OK"
@@ -1652,6 +1652,7 @@ const PLATFORM_GAMES_SIGN_IN_BODY := "Online play needs your %s account. Solo pl
 const PLATFORM_GAMES_REQUIRED := "Sign in to Play Games to play online."
 const PLATFORM_GAMES_REQUIRED_IOS := "Sign in to Game Center to play online."
 const PLATFORM_GAMES_STORE_ONLINE := "Get After You from Google Play to play online. Solo play works here."
+const PLATFORM_GAMES_STORE_ONLINE_ANY := "Get After You from Google Play or the App Store to play online. Solo play works here."
 ## The card for a tap on a greyed online button in the GitHub APK (platform_games_flow.gd _store_card).
 const PLATFORM_GAMES_STORE_TITLE := "Online play is on Google Play"
 const PLATFORM_GAMES_STORE_OK := "OK"
@@ -4061,7 +4062,7 @@ const PROFILE_BLOCK_BODY := "You won't be put together again, and they come off 
 const PROFILE_BLOCK_KEEP := "Keep"
 const PROFILE_BLOCKED := "Blocked."
 const PROFILE_BLOCK_FAILED := "That didn't work. Try again in a moment."
-const PROFILE_REPORT_NOT_FRIENDS := "You're no longer friends, so this report can't be sent."
+const PROFILE_REPORT_NEEDS_MATCH := "You can report players you've played with in the last month."
 const PROFILE_SLOT_WORDS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trail", "rest_face": "Face", "record": "Record", "back": "Ability pack"}
 
 ## The people strip under the duel result and Turn saved (presentation/kit/people_strip.gd).

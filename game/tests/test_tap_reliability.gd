@@ -47,6 +47,8 @@ class Inbox extends RefCounted:
 		return true
 
 class FriendsStub extends RefCounted:
+	var last_code := ""
+	func hint(_granted: bool) -> void: pass
 	signal released
 	var busy := false
 	var last_error := ""

@@ -29,6 +29,7 @@ import { friendEventsCapable } from "./friend-room-events";
 import { publicPolicy } from "./public-policy";
 import { appStatus, clientReach } from "./app-status";
 import { requireInteraction, routeSafety } from "./safety-routes";
+import { noteMatch } from "./match-partners";
 import { routeSafetyOperator } from "./safety-operator";
 export { SafetyProfile, SafetyInbox } from "./safety";
 import { deleteLinkedIdentity, roomDeletionDispatcher, roomLinkVersion, type RoomLink } from "./room-links";
@@ -105,7 +106,7 @@ async function ensurePremium(snapshot: RoomSnapshot, nextLevel: boolean, env: En
   await requireHostAccess(snapshot.host_id, env);
 }
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     try {
       const url = new URL(request.url); const path = url.pathname;
       const policy = publicPolicy(request, env); if (policy) return policy;
@@ -117,7 +118,7 @@ export default {
       // Public: whether this client must update before playing online (app-status.ts).
       if (path === "/v1/app-status" && request.method === "GET") { await limitPublic(request, env); return json(appStatus(request, env)); }
       if (path.startsWith("/operator/safety/")) { await limitPublic(request, env); return json(await routeSafetyOperator(request, path, env)); }
-      if (path.startsWith(LEADERBOARD_OPERATOR_PREFIX)) { await limitPublic(request, env); return await routeLeaderboardOperator(request, path, env); }
+      if (path.startsWith(LEADERBOARD_OPERATOR_PREFIX)) { await limitPublic(request, env); return await routeLeaderboardOperator(request, path, env, work => ctx?.waitUntil(work)); }
       // Absent unless CONFIG lists LEADERBOARDS: a board read is public and cached, so it needs no Player request.
       const board = await routeLeaderboardRead(request, path, env); if (board) return board;
       // Absent unless CONFIG lists PHOTO_PURGE_ENABLED: the path then falls through to auth() as before.
@@ -177,7 +178,7 @@ export default {
       if (pollenRoute(path, env)) return json(await routePollen(request, path, playerId, env, pollenView));
       const leaderboards = await routeLeaderboards(request, path, playerId, env); if (leaderboards !== null) return json(leaderboards);
       const duels = await routeDuels(request, path, playerId, env, memberLook, safetyToken); if (duels !== null) return json(duels);
-      const queue = await routeQueue(request, path, playerId, env, Date.now(), pollen); if (queue !== null) return json(queue);
+      const queue = await routeQueue(request, path, playerId, env, Date.now(), pollen, work => ctx?.waitUntil(work)); if (queue !== null) return json(queue);
       if (path === "/v1/invitations/resolve") return json(await resolveInvitation(request, env));
       if (path === "/v1/social/inbox") {
         if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");
@@ -251,7 +252,7 @@ export default {
         const simulationVersion = legacySimulationVersion(input.simulation_version === undefined ? 1 : input.simulation_version);
         const invite_code = newInvite();
         const proposed: RoomLink = { room_id: await inviteRoomId(invite_code, 1), invite_code, host: true };
-        const link = unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.reserveRoom(key, proposed, settled), settleFromRoomIndex));
+        const link = unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.reserveRoom(key, proposed, settled), settleFromRoomIndex, work => ctx?.waitUntil(work)));
         return result(await env.ROOMS.getByName(link.room_id).initialize(link.room_id, playerId, link.invite_code, simulationVersion));
       }
       if (path === "/v1/rooms/join" && request.method === "POST") {
@@ -259,12 +260,13 @@ export default {
         const supportedSimulationVersion = legacySimulationVersion(input.simulation_version === undefined ? 1 : input.simulation_version);
         const code = parseInvite(input.invite_code), roomId = await inviteRoomId(code, 1);
         const alreadyLinked = (await player.listRooms()).some(link => roomLinkVersion(link) === 1 && link.room_id === roomId);
-        unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.addRoom({ room_id: roomId, invite_code: "", host: false }, settled), settleFromRoomIndex));
+        unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.addRoom({ room_id: roomId, invite_code: "", host: false }, settled), settleFromRoomIndex, work => ctx?.waitUntil(work)));
         const joined = await env.ROOMS.getByName(roomId).join(playerId, code, supportedSimulationVersion);
         if (!joined.ok) { if (!alreadyLinked) await player.removeRoom(roomId); return result(joined); }
         if (!await player.authorize(await bearerDigest(request))) {
           await env.ROOMS.getByName(roomId).eraseForPlayer(playerId); throw new ApiError(401, "identity_unavailable");
         }
+        await noteMatch(env, [playerId], [joined.value.host_id]);
         return result(joined);
       }
       const match = path.match(/^\/v1\/rooms\/([a-zA-Z0-9_-]{22})(?:\/(turns|fork|advance|collection|reactions|redo|leave))?$/);

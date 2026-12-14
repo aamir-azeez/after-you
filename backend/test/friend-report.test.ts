@@ -1,9 +1,13 @@
 import { env } from "cloudflare:workers";
-import { reset } from "cloudflare:test";
+import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { openCostly, withConfig } from "./config";
 import { REPORTS_PER_TARGET } from "../src/safety";
+import { MAX_RECENT_PARTNERS, RECENT_PARTNER_MS } from "../src/friend-former";
+import { noteMatch } from "../src/match-partners";
+import { JOIN_VERSIONS, RELAY_KEY } from "./relay-chain";
+import type { RoomSnapshotV2 } from "../src/v2/room";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 let address = 0;
@@ -31,9 +35,9 @@ describe("friend reports", () => {
     const read = await call("/v1/safety/reports/" + request.idempotency_key, "GET", a); expect(read.status).toBe(200); expect(await read.json()).toEqual(receipt);
     const rows = await env.SAFETY_INBOX.getByName("moderation-v1").reportReceipt(a.player_id, request.idempotency_key); expect(rows.ok).toBe(true);
   });
-  it("refuses a player who is not a friend, a pending request, and yourself", async () => {
+  it("refuses a player never played with and not a friend, a pending request, and yourself", async () => {
     const a = await create(), stranger = await create(), pending = await create();
-    expect((await send(a, body(stranger))).status).toBe(403);
+    const refused = await send(a, body(stranger)); expect(refused.status).toBe(403); expect(await refused.json()).toMatchObject({ error: { code: "report_needs_match" } });
     expect((await call("/v1/friends/request", "POST", a, { schema_version: 1, friend_code: pending.player_id })).status).toBe(200);
     expect((await send(a, body(pending))).status).toBe(403);
     expect((await send(a, body(a))).status).toBe(400);
@@ -59,5 +63,27 @@ describe("friend reports", () => {
     for (let i = 0; i < REPORTS_PER_TARGET; i++) { const a = await create(); await befriend(a, target); expect((await send(a, body(target))).status).toBe(200); }
     const last = await create(); await befriend(last, target);
     const limited = await send(last, body(target)); expect(limited.status).toBe(429); expect(await limited.json()).toMatchObject({ error: { code: "report_rate_limited" } });
+  });
+  it("takes a report on someone played with in a room joined by code, both ways, for 30 days", async () => {
+    const host = await create(), guest = await create();
+    const room = await (await call("/v2/rooms", "POST", host, { idempotency_key: crypto.randomUUID(), ...RELAY_KEY })).json<RoomSnapshotV2>();
+    expect((await send(host, body(guest))).status).toBe(403);
+    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS })).status).toBe(200);
+    expect((await send(guest, body(host))).status).toBe(200);
+    expect((await send(host, body(guest))).status).toBe(200);
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + RECENT_PARTNER_MS + 1000);
+    expect((await send(guest, body(host))).status).toBe(403);
+  });
+  it("notes every pair of a match once, keeps the table small, and drops it at erasure", async () => {
+    const [a, b, c] = [await create(), await create(), await create()];
+    await noteMatch(env, [a.player_id, b.player_id], [c.player_id]);
+    expect((await send(a, body(c))).status).toBe(200); expect((await send(c, body(b))).status).toBe(200);
+    expect((await send(a, body(b))).status).toBe(403); // two joiners are not each other's partners here
+    const crowd = await create();
+    for (let i = 0; i < MAX_RECENT_PARTNERS + 5; i++) { const other = await create(); await noteMatch(env, [crowd.player_id], [other.player_id]); }
+    const rows = await runInDurableObject(env.FRIEND_ROOM_EVENTS.getByName(crowd.player_id), (_o, state) => state.storage.sql.exec("SELECT COUNT(*) AS n FROM recent_partners").one().n);
+    expect(rows).toBe(MAX_RECENT_PARTNERS);
+    await env.FRIEND_ROOM_EVENTS.getByName(a.player_id).clearRecipient(a.player_id);
+    expect((await send(a, body(c))).status).toBe(403);
   });
 });

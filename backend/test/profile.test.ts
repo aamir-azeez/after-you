@@ -1,5 +1,6 @@
 import { env } from "cloudflare:workers";
 import { reset, runInDurableObject } from "cloudflare:test";
+import { levelOf, xpForLevel } from "../src/pollen/player-level";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { POLLEN_CLIENT, openCostly, withConfig } from "./config";
@@ -7,7 +8,7 @@ import { JOIN_VERSIONS, RELAY_KEY } from "./relay-chain";
 import { digest } from "../src/protocol";
 import { lookText } from "../src/pollen/catalog";
 import { FRIEND_OUTFIT_HEADER } from "../src/friends-routes";
-import { noteClear, noteDuel, noteJourney, noteTurn } from "../src/player-stats";
+import { noteClear, noteDuel, noteJourney, noteTurn, playerXp } from "../src/player-stats";
 import { noteFullJourney } from "../src/pollen/wallet";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
 import { RELAY_FLAG } from "./relay-chain-key";
@@ -107,6 +108,18 @@ describe("the profile read", () => {
     expect(keysOf(seen).filter(k => /usd|spent|cents|price|partner|purchase|player_id/.test(k))).toEqual([]);
     expect(Object.keys(await read(b, "me")).some(k => /usd|spent|cents|price|partner|purchase|player_id/.test(k))).toBe(false);
   });
+  it("fills level and the XP into it from the stats row only while PLAYER_LEVELS is on", async () => {
+    const a = await create(), b = await create(); await befriend(a, b);
+    let xp = 0;
+    await inPlayer(a, storage => { noteClear(storage, { room_id: "E".repeat(22), level_id: "relay-isles", run_ticks: 1200 }, Date.now(), true); xp = playerXp(storage).xp; });
+    expect(xp).toBeGreaterThan(0);
+    const LEVELS = { features: [...BASE, "PLAYER_LEVELS"], POLLEN_SECRET: SECRET };
+    const level = levelOf(xp);
+    expect(await read(a, "me", LEVELS)).toMatchObject({ level, xp_into_level: xp - xpForLevel(level) });
+    expect(await read(b, a.player_id, LEVELS)).toMatchObject({ level });
+    expect(await read(b, a.player_id, LEVELS)).not.toHaveProperty("xp_into_level");
+    expect(await read(a, "me")).toMatchObject({ level: null, xp_into_level: null });
+  });
   it("shows a full month only (no day) and a null for a player who never had Full Journey or played", async () => {
     const a = await create(), b = await create(); await befriend(a, b);
     expect(await read(a, b.player_id)).toMatchObject({ full_journey_since: null, time_ticks: 0, duels: 0, win_percent: null, favourite_level: null, best: {}, outfit: { ids: {} }, record: null });
@@ -201,8 +214,8 @@ describe("the profiles capability", () => {
   it("advertises profiles_version 1 on /v2/capabilities only while PROFILES is on", async () => {
     const a = await create();
     const off = await (await call("/v2/capabilities", "GET", a, undefined, NO_PROFILES)).json<Any>();
-    expect(off).not.toHaveProperty("profiles_version"); expect(off).not.toHaveProperty("friend_report_version");
+    expect(off).not.toHaveProperty("profiles_version"); expect(off).not.toHaveProperty("friend_report_version"); expect(off).not.toHaveProperty("seat_report_version");
     const on = await (await call("/v2/capabilities", "GET", a, undefined, ON)).json<Any>();
-    expect(on.profiles_version).toBe(1); expect(on.friend_report_version).toBe(1);
+    expect(on.profiles_version).toBe(1); expect(on.friend_report_version).toBe(1); expect(on.seat_report_version).toBe(1);
   });
 });

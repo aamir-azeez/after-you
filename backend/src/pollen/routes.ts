@@ -1,5 +1,6 @@
 import { ApiError, HASH_PATTERN, IDEMPOTENCY_PATTERN, ID_PATTERN, boundedJson, canonicalJson, digest, isObject, unwrap, type Outcome } from "../protocol";
-import type { Reach, ServerVars } from "../flags";
+import { flags, type Reach, type ServerVars } from "../flags";
+import { tallyOf } from "../player-stats";
 import { bearerDigest } from "../http";
 import { abilitiesOn, anyBundlesOn, appStoreBundlesOn, appStoreFruitPacksOn, bundlesOn, earningOn, energyOn, fruitPacksOn, fruitsOn, grantOn, itemBloomsOn, levelUnlocksOn, shopOn, wardrobeMode, wardrobeOn, type WardrobeMode } from "./features";
 import { LEVEL_ID_PATTERN } from "./level-unlocks";
@@ -53,6 +54,8 @@ export const WARDROBE_VERSION = 1;
 export const SHOP_VERSION = 1;
 /** The capability version of item blooms (the receipt's `item_bloom`), so a phone publishes their odds only while they drop. */
 export const ITEM_BLOOMS_VERSION = 1;
+/** The clear-claims request may carry the phone's solo tally (player-stats.ts noteTally); offered while PLAYER_STATS is on. */
+export const SOLO_TALLY_VERSION = 1;
 /** The capability version of the monthly grant (the wallet read's `grant`), so a phone shows it only while it pays. */
 export const GRANT_VERSION = 1;
 /** The capability version of Pollen bundles (the claim route and the wallet read's `bundles`), so a phone sells them only while they pay. */
@@ -126,12 +129,12 @@ export function pollenWanted(request: Request): boolean { return request.headers
 /** Earning works only with the flag on and a usable POLLEN_SECRET (no turn is paid without its bloom roll). */
 export function pollenEarning(env: ServerVars): boolean { return earningOn(env); }
 /** The capability field for GET /v2/capabilities: empty unless the client asked while earning works. */
-export function pollenCapability(request: Request, env: ServerVars): { pollen_version?: number; pollen_wardrobe_version?: number; pollen_offered_tag?: string; pollen_shop_version?: number; pollen_item_blooms_version?: number; pollen_featured_code?: number; pollen_grant_version?: number; pollen_bundles_version?: number; pollen_app_store_bundles_version?: number;
+export function pollenCapability(request: Request, env: ServerVars): { pollen_version?: number; pollen_wardrobe_version?: number; pollen_offered_tag?: string; pollen_shop_version?: number; pollen_item_blooms_version?: number; pollen_solo_tally_version?: number; pollen_featured_code?: number; pollen_grant_version?: number; pollen_bundles_version?: number; pollen_app_store_bundles_version?: number;
   pollen_fruits_version?: number; pollen_fruit_packs_version?: number; pollen_app_store_fruit_packs_version?: number } {
   if (!pollenWanted(request) || !pollenEarning(env)) return {};
   const reach = clientReach(request), shop = pollenShopClient(request), fruits = shop && fruitsOn(env, reach);
   return { pollen_version: POLLEN_VERSION, ...(wardrobeOn(env) ? { pollen_wardrobe_version: WARDROBE_VERSION, pollen_offered_tag: offeredTagFor(env, fruits, reach) } : {}), ...(shop && shopOn(env) ? { pollen_shop_version: SHOP_VERSION, ...featuredCapability(env, reach) } : {}),
-    ...(shop && itemBloomsOn(env) ? { pollen_item_blooms_version: ITEM_BLOOMS_VERSION } : {}), ...(grantOn(env) ? { pollen_grant_version: GRANT_VERSION } : {}),
+    ...(shop && itemBloomsOn(env) ? { pollen_item_blooms_version: ITEM_BLOOMS_VERSION } : {}), ...(grantOn(env) ? { pollen_grant_version: GRANT_VERSION } : {}), ...(flags.playerStats(env) ? { pollen_solo_tally_version: SOLO_TALLY_VERSION } : {}),
     ...(shop && bundlesOn(env) ? { pollen_bundles_version: BUNDLES_VERSION } : {}), ...(shop && appStoreBundlesOn(env) ? { pollen_app_store_bundles_version: APP_STORE_BUNDLES_VERSION } : {}),
     ...(fruits ? { pollen_fruits_version: FRUITS_VERSION } : {}), ...(shop && fruitPacksOn(env, reach) ? { pollen_fruit_packs_version: FRUIT_PACKS_VERSION } : {}),
     ...(shop && appStoreFruitPacksOn(env, reach) ? { pollen_app_store_fruit_packs_version: FRUIT_PACKS_VERSION } : {}) };
@@ -280,6 +283,7 @@ export async function routePollen(request: Request, path: string, playerId: stri
   if (path !== TURN_CLAIMS_PATH && path !== CLEAR_CLAIMS_PATH) throw new ApiError(404, "not_found");
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const player = env.PLAYERS.getByName(playerId), results: (ClaimResult & Record<string, unknown>)[] = [];
+  let tallied: { seq: number } | undefined;
   if (path === TURN_CLAIMS_PATH) {
     const claims = claimsOf(await boundedJson(request, 4096), claim => only(claim, ["room_id", "recording_hash"]) &&
       typeof claim.room_id === "string" && ID_PATTERN.test(claim.room_id) && typeof claim.recording_hash === "string" && HASH_PATTERN.test(claim.recording_hash));
@@ -291,8 +295,17 @@ export async function routePollen(request: Request, path: string, playerId: stri
       results.push({ room_id, recording_hash, ...result });
     }
   } else {
-    const claims = claimsOf(await boundedJson(request, 4096), claim => only(claim, ["room_id"]) && typeof claim.room_id === "string" && ID_PATTERN.test(claim.room_id) ||
+    // The phone's solo tally may ride along (player-stats.ts noteTally), with no claims at all. It is bounded here to chapters and ignored while PLAYER_STATS is off.
+    const raw = await boundedJson(request, 8192);
+    const { tally: sent, ...rest } = isObject(raw) ? raw : { tally: undefined };
+    const tally = sent === undefined ? null : tallyOf(sent);
+    if (sent !== undefined && tally === null) throw new ApiError(400, "invalid_pollen_claim");
+    const claims = tally !== null && isObject(rest) && Array.isArray(rest.claims) && rest.claims.length === 0 && Object.keys(rest).length === 2 && rest.schema_version === 1 ? [] : claimsOf(rest, claim => only(claim, ["room_id"]) && typeof claim.room_id === "string" && ID_PATTERN.test(claim.room_id) ||
       Object.hasOwn(claim, "level_id") && Object.keys(claim).every(key => key === "level_id" || key === "ticks") && typeof claim.level_id === "string" && /^[a-z0-9-]{1,64}$/.test(claim.level_id) && (claim.ticks === undefined || typeof claim.ticks === "number"));
+    if (tally !== null && flags.playerStats(env)) {
+      const plays = Object.fromEntries(Object.entries(tally.plays).filter(([level]) => chapterLevel(level) !== null));
+      try { if (await player.creditSoloTally(playerId, { ...tally, plays })) tallied = { seq: tally.seq }; } catch { /* the phone sends the same seq again */ }
+    }
     for (const claim of claims) {
       if (typeof claim.level_id === "string") {
         const level = chapterLevel(claim.level_id);
@@ -306,7 +319,7 @@ export async function routePollen(request: Request, path: string, playerId: stri
       results.push({ room_id, ...result });
     }
   }
-  return { schema_version: 1, results: pollenReplyClient(request) ? results.map(result => result.status === "credited" ? { ...result, receipt: receiptFor(request, env, result.receipt) } : result) : results.map(result => { const { receipt: _, ...rest } = result as Record<string, unknown>; return rest; }) };
+  return { schema_version: 1, ...(tallied ? { tally: tallied } : {}), results: pollenReplyClient(request) ? results.map(result => result.status === "credited" ? { ...result, receipt: receiptFor(request, env, result.receipt) } : result) : results.map(result => { const { receipt: _, ...rest } = result as Record<string, unknown>; return rest; }) };
 }
 
 /**

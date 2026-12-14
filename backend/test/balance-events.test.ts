@@ -8,13 +8,18 @@ import { noteFullJourney } from "../src/pollen/wallet";
 import { digest, fail, ok, randomToken } from "../src/protocol";
 
 import { MAX_FRIENDS } from "../src/friends";
-import { balanceOn, note, noteEarn, noteLimitHit, notePurchase, noteQueueNone, noteQueueWait, noteRoomDead, noteSpend, noteStageTry, noteTurnGap, type BalanceEnv } from "../src/balance-events";
+import { balanceOn, note, SAMPLE_RATE, WEIGHT_SLOT, noteEarn, noteLimitHit, notePurchase, noteQueueNone, noteQueueWait, noteRoomDead, noteSpend, noteStageTry, noteTurnGap, type BalanceEnv } from "../src/balance-events";
 import { reserveWithinRoomLimit } from "../src/room-limit";
 import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 
 // Internal balancing events (balance-events.ts), against a fake Analytics Engine binding. Synthetic ids only.
 type Point = { indexes?: string[]; blobs?: string[]; doubles?: number[] };
+/** The doubles a point carries: the kind's own values, zero-padded to the weight slot, then its weight. */
+const weighted = (values: number[], weight = 1) => [...values, ...Array(WEIGHT_SLOT - values.length).fill(0), weight];
+/** The routine kinds are sampled 1 in 10; the layout tests pin them to every event and put the rate back after. */
+const unsampled = () => { SAMPLE_RATE.turn_gap = 1; SAMPLE_RATE.stage_try = 1; };
+const resample = () => { SAMPLE_RATE.turn_gap = 10; SAMPLE_RATE.stage_try = 10; };
 const SECRET = "synthetic-pollen-secret-for-tests-only-0001";
 const ON = { features: ["BALANCE_EVENTS"] };
 const configured = (features: string[]) => configJson({ features });
@@ -25,6 +30,8 @@ function fake(): { points: Point[]; dataset: { writeDataPoint(point: Point): voi
 const withOn = (dataset: unknown, features = ["BALANCE_EVENTS"]) => ({ CONFIG: configured(features), BALANCE: dataset }) as unknown as BalanceEnv;
 
 describe("the writer", () => {
+  beforeEach(unsampled);
+  afterEach(resample);
   it("writes nothing while BALANCE_EVENTS is off, the default", () => {
     const { points, dataset } = fake();
     note({ BALANCE: dataset } as unknown as BalanceEnv, "earn", "p-1", true);
@@ -41,12 +48,23 @@ describe("the writer", () => {
     expect(() => note(withOn({ writeDataPoint: 7 }), "earn", "p-1", () => Promise.reject(new Error("rpc down")))).not.toThrow();
   });
 
+  it("cuts every point to the dataset's field limits and writes exactly one point per call", () => {
+    const { points, dataset } = fake();
+    note(withOn(dataset), "earn", "p-1", true, Array.from({ length: 40 }, () => "x".repeat(5000)), [...Array.from({ length: 30 }, () => 1), NaN]);
+    expect(points).toHaveLength(1);
+    expect(points[0]!.blobs).toHaveLength(20);
+    expect(points[0]!.blobs!.every(blob => blob.length <= 128)).toBe(true);
+    expect(points[0]!.doubles).toHaveLength(20);
+    note(withOn(dataset), "earn", "p-1", true, [], [Infinity, NaN]);
+    expect(points[1]!.doubles).toEqual(weighted([0, 0]));
+  });
+
   it("indexes by a salted hash, never the id, and tags each point paid or free", () => {
     const { points, dataset } = fake(), vars = { ...withOn(dataset), POLLEN_SECRET: SECRET } as BalanceEnv;
     noteEarn(vars, "synthetic-player-1", true, "pollen", "turn", 30);
     noteEarn(vars, "synthetic-player-1", false, "fruits", "clear", 2);
     noteEarn({ ...vars, POLLEN_SECRET: "another-synthetic-secret-for-tests-0002-x" }, "synthetic-player-1", false, "pollen", "turn", 1);
-    expect(points[0]).toEqual({ indexes: [points[0].indexes![0]], blobs: ["earn", "paid", "pollen", "turn"], doubles: [30] });
+    expect(points[0]).toEqual({ indexes: [points[0].indexes![0]], blobs: ["earn", "paid", "pollen", "turn"], doubles: weighted([30]) });
     expect(points[1].blobs).toEqual(["earn", "free", "fruits", "clear"]);
     expect(points[0].indexes![0]).toMatch(/^[0-9a-f]{32}$/);
     expect(points[1].indexes).toEqual(points[0].indexes);
@@ -78,17 +96,40 @@ describe("the writer", () => {
     noteQueueWait(vars, "p-3", false, "duels", 12_000);
     noteQueueNone(vars, "p-3", true, "friends", 600_000);
     expect(points.map(({ blobs, doubles }) => [blobs, doubles])).toEqual([
-      [["spend", "free", "pollen", "item", "daisy"], [1000]],
-      [["purchase", "paid", "pollen_small", "pollen"], [499, 600]],
-      [["limit_hit", "free", "duel_queue"], []], [["limit_hit", "paid", "friend_queue"], []], [["limit_hit", "paid", "friends"], []],
-      [["turn_gap", "paid", "first-steps"], [90_000]],
-      [["room_dead", "free", "first-steps"], [2, 5]],
-      [["stage_try", "free", "first-steps", "s2"], [3, 0]],
-      [["queue_wait", "free", "duels"], [12_000]],
-      [["queue_none", "paid", "friends"], [600_000]]
+      [["spend", "free", "pollen", "item", "daisy"], weighted([1000])],
+      [["purchase", "paid", "pollen_small", "pollen"], weighted([499, 600])],
+      [["limit_hit", "free", "duel_queue"], weighted([])], [["limit_hit", "paid", "friend_queue"], weighted([])], [["limit_hit", "paid", "friends"], weighted([])],
+      [["turn_gap", "paid", "first-steps"], weighted([90_000])],
+      [["room_dead", "free", "first-steps"], weighted([2, 5])],
+      [["stage_try", "free", "first-steps", "s2"], weighted([3, 0])],
+      [["queue_wait", "free", "duels"], weighted([12_000])],
+      [["queue_none", "paid", "friends"], weighted([600_000])]
     ]);
   });
 
+});
+
+describe("sampling", () => {
+  it("writes every rate-1 kind each time, and a rate-10 kind about a tenth of a fixed set of keys, each point weighted", () => {
+    const { points, dataset } = fake();
+    const vars = withOn(dataset);
+    expect(SAMPLE_RATE.turn_gap).toBe(10);
+    expect(SAMPLE_RATE.stage_try).toBe(10);
+    expect(SAMPLE_RATE.limit_hit ?? 1).toBe(1);
+    for (let i = 0; i < 40; i++) noteEarn(vars, "s-" + i, false, "pollen", "turn", 5);
+    expect(points).toHaveLength(40);
+    expect(points.every(point => point.doubles?.length === WEIGHT_SLOT + 1 && point.doubles[WEIGHT_SLOT] === 1)).toBe(true);
+    const before = points.length;
+    for (let i = 0; i < 1000; i++) note(vars, "stage_try", "t-" + i, false, ["level-a", "stage-1"], [1, 0]);
+    const written = points.slice(before);
+    expect(written.length).toBeGreaterThan(60);
+    expect(written.length).toBeLessThan(140);
+    expect(written.every(point => point.doubles?.[WEIGHT_SLOT] === 10)).toBe(true);
+    // A retry of the same call makes the same choice: one key is all in or all out.
+    const retry = points.length;
+    for (let i = 0; i < 3; i++) note(vars, "stage_try", "t-7", false, ["level-a", "stage-1"], [1, 0]);
+    expect([0, 3]).toContain(points.length - retry);
+  });
 });
 
 describe("the open games cap", () => {
@@ -97,12 +138,16 @@ describe("the open games cap", () => {
     const asked: string[] = [];
     const vars = { ...withOn(dataset), PLAYERS: { getByName: (id: string) => ({ balancePaid: async () => { asked.push(id); return true; } }) } } as unknown as Env;
     const refuse = async () => fail(409, "room_limit_reached");
-    expect((await reserveWithinRoomLimit(vars, "p-4", refuse, async () => [])).ok).toBe(false);
-    await Promise.resolve(); await Promise.resolve();
+    const held: Promise<unknown>[] = [];
+    expect((await reserveWithinRoomLimit(vars, "p-4", refuse, async () => [], work => held.push(work))).ok).toBe(false);
+    // The paid-tag read is held by waitUntil, so it finishes after the response and before the isolate can drop it.
+    expect(held).toHaveLength(1);
+    await Promise.all(held);
     expect(points.map(point => point.blobs)).toEqual([["limit_hit", "paid", "open_games"]]);
     let calls = 0;
-    expect((await reserveWithinRoomLimit(vars, "p-4", async () => (calls++ === 0 ? fail(409, "room_limit_reached") : ok({})), async () => ["room-1"])).ok).toBe(true);
-    await Promise.resolve(); await Promise.resolve();
+    const passed: Promise<unknown>[] = [];
+    expect((await reserveWithinRoomLimit(vars, "p-4", async () => (calls++ === 0 ? fail(409, "room_limit_reached") : ok({})), async () => ["room-1"], work => passed.push(work))).ok).toBe(true);
+    expect(passed).toHaveLength(0);
     expect(points).toHaveLength(1);
     expect(asked).toEqual(["p-4"]);
   });
@@ -142,7 +187,7 @@ describe("through the Player object", () => {
     expect((await buy(free, "daisy", 1000, RETRY)).status).toBe(200);
     expect((await buy(paid, "daisy", 1000)).status).toBe(200);
     const spends = recorded.points.filter(point => point.blobs?.[0] === "spend");
-    expect(spends.map(point => [point.blobs, point.doubles])).toEqual([[["spend", "free", "pollen", "item", "daisy"], [1000]], [["spend", "paid", "pollen", "item", "daisy"], [1000]]]);
+    expect(spends.map(point => [point.blobs, point.doubles])).toEqual([[["spend", "free", "pollen", "item", "daisy"], weighted([1000])], [["spend", "paid", "pollen", "item", "daisy"], weighted([1000])]]);
     expect(JSON.stringify(recorded.points)).not.toContain(free.player_id);
   });
 
@@ -185,6 +230,8 @@ const turn = (room: RoomSnapshotV2, recording: unknown, tries?: number, checkpoi
   ({ base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording, ...(tries === undefined ? {} : { tries }), ...(checkpoint === undefined ? {} : { checkpoint }) });
 
 describe("through a room", () => {
+  beforeEach(unsampled);
+  afterEach(resample);
   beforeEach(() => { recorded = fake(); shared.CONFIG = configJson(ON); shared.BALANCE = recorded.dataset; });
   afterEach(async () => { delete shared.CONFIG; delete shared.BALANCE; await reset(); });
 
@@ -201,7 +248,7 @@ describe("through a room", () => {
     const kinds = () => recorded.points.map(point => point.blobs!.slice(0, 2).join(":"));
     const sent = await play(host, firstA, 3);
     expect(recorded.points.filter(point => point.blobs![0] === "stage_try")).toHaveLength(1);
-    expect(recorded.points.find(point => point.blobs![0] === "stage_try")).toMatchObject({ blobs: ["stage_try", "free", RELAY_KEY.level_id, expect.any(String)], doubles: [3, 0] });
+    expect(recorded.points.find(point => point.blobs![0] === "stage_try")).toMatchObject({ blobs: ["stage_try", "free", RELAY_KEY.level_id, expect.any(String)], doubles: weighted([3, 0]) });
     // The host's first turn answers the guest's join, the room's first sign of the partner.
     expect(kinds().filter(kind => kind === "turn_gap:free")).toHaveLength(1);
     await play(guest, firstB, undefined, middle);
@@ -216,7 +263,7 @@ describe("through a room", () => {
     expect(closed.status).toBe(200);
     const dead = recorded.points.filter(point => point.blobs![0] === "room_dead");
     expect(dead).toHaveLength(1);
-    expect(dead[0]).toMatchObject({ blobs: ["room_dead", "free", RELAY_KEY.level_id], doubles: [1, expect.any(Number)] });
-    expect(recorded.points.filter(point => point.blobs![0] === "stage_try").at(-1)).toMatchObject({ doubles: [0, 1] });
+    expect(dead[0]).toMatchObject({ blobs: ["room_dead", "free", RELAY_KEY.level_id], doubles: weighted([1, 0]).map((value, index) => (index === 1 ? expect.any(Number) : value)) });
+    expect(recorded.points.filter(point => point.blobs![0] === "stage_try").at(-1)).toMatchObject({ doubles: weighted([0, 1]) });
   });
 });

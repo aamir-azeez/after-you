@@ -15,6 +15,8 @@ var context: Dictionary = {}
 var terms_only := false
 ## A friend's id when the page opens straight on their report (Friends profile): reasons, then client.report_friend.
 var friend_id := ""
+## A public duel stranger's seat {board, duel_id, seat} when the page opens on their report (a duel result's profile); the server names no id.
+var seat_report: Dictionary = {}
 var _closed: Callable
 var _blocked: Callable
 var _root: Control
@@ -86,7 +88,7 @@ func _ready() -> void:
 	scroll.add_child(_content)
 	SafeArea.watch(self, _layout)
 	_layout()
-	if not friend_id.is_empty(): _page = "report"
+	if _direct(): _page = "report"
 	_render()
 	if not _owner_context.is_empty(): await _load()
 
@@ -143,7 +145,7 @@ func _render() -> void:
 		_label("Report this photo" if _photo is Dictionary else "Report this player", 25)
 		_label(PlayerCopy.SAFETY_SCREEN_25F225BDB8EB)
 		for reason: Array in REASONS: _button(reason[0], func(): _report(reason[1]))
-		_button("Cancel", close if not friend_id.is_empty() else func(): _page = "home"; _render())
+		_button("Cancel", close if _direct() else func(): _page = "home"; _render())
 		return
 	if _page == "block":
 		_label("Block this player?", 25)
@@ -261,17 +263,23 @@ func _unblock_duel(handle: String) -> void:
 	_message = "" if ok else client.last_error
 	_render()
 
+## Whether the page opened straight on a profile's report (by id or by seat), not from the safety home.
+func _direct() -> bool:
+	return not friend_id.is_empty() or not seat_report.is_empty()
+
 func _report(reason: String) -> void:
 	if _busy or not _current(): return
 	_busy = true
 	_render()
 	var ok: bool
-	if friend_id.is_empty(): ok = await client.report(context, reason, _photo)
+	if not seat_report.is_empty(): ok = await client.report_seat(str(seat_report.board), str(seat_report.duel_id), int(seat_report.seat), reason)
+	elif friend_id.is_empty(): ok = await client.report(context, reason, _photo)
 	else: ok = await client.report_friend(friend_id, reason)
 	if not _current(): return
 	_busy = false
 	_page = "home"
 	friend_id = ""
+	seat_report = {}
 	_message = PlayerCopy.SAFETY_SCREEN_258F2B933FD3 if ok else client.last_error
 	_render()
 

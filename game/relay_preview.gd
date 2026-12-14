@@ -3433,7 +3433,7 @@ func _add_partner_strip(card: Container) -> void:
 		_asked_partner = _asked_partner or sent
 		return sent
 	var view := func(_who: Dictionary) -> void:
-		people_flow.show_profile_over(self, id if people_flow.is_friend(id) else seat)
+		people_flow.show_profile_over(self, id if people_flow.is_friend(id) else seat, 70, id)
 	var strip := PeopleStrip.build([person], add, view, 0.0)
 	if strip == null: return
 	strip.size_flags_horizontal = Control.SIZE_EXPAND_FILL

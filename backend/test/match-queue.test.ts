@@ -16,9 +16,10 @@ import { noteFullJourney } from "../src/pollen/wallet";
 import { LIVE_PATH } from "../src/live";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
 import { QUEUE_RULES, queueName, type QueueMode } from "../src/queue/rules";
-import { queueListeners, sweepQueues, type QueueEvent } from "../src/queue/routes";
+import { queueListeners, sideAnswered, sweepQueues, type QueueEvent } from "../src/queue/routes";
+import { SpendKept, onceMore } from "../src/duels/energy-charge";
 import type { MatchQueue, QueueEntry, QueueMatch } from "../src/queue/match-queue";
-import type { Duel } from "../src/duels/model";
+import type { Duel, Side } from "../src/duels/model";
 import { POLLEN_CLIENT, configJson } from "./config";
 import { countAllRequests, countingEnv, meterAllRows } from "./meter";
 
@@ -720,5 +721,29 @@ describe("the match queue", () => {
       expect((await report(reporter, room.room_id)).status).toBe(200);
       expect((await memberState(target)).public_reports).toBeUndefined();
     });
+  });
+});
+
+describe("a duel side's answer", () => {
+  const side = (patch: Record<string, unknown>) => ({ members: ["a".repeat(22), "b".repeat(22)], room: { room_id: "r", invite_code: "", host: null, claimed_ms: 1 }, steps: 0, turn: null, finished_ms: null, ...patch }) as unknown as Side;
+  const A = "a".repeat(22), B = "b".repeat(22);
+  it("needs both solo strangers of a side to have played, each by their own part", () => {
+    expect(sideAnswered(side({}), { host_id: A, guest_id: B, host: true, guest: false })).toEqual([A]);
+    expect(sideAnswered(side({}), { host_id: A, guest_id: B, host: true, guest: true })).toEqual([A, B]);
+    expect(sideAnswered(side({}), { host_id: A, guest_id: B, host: false, guest: false })).toEqual([]);
+    expect(sideAnswered(side({}), null)).toEqual([]);
+    expect(sideAnswered(side({ steps: 1 }), null)).toEqual([A, B]);
+  });
+});
+
+describe("the queue's energy under a lost reply", () => {
+  it("keeps the spend, and neither charges twice nor refunds, when the stored entry is found on the repeat", async () => {
+    let stored = 0, calls = 0;
+    const flaky = async () => { calls++; if (calls === 1) { stored++; throw new Error("reply lost"); } return "held"; };
+    expect(await onceMore(flaky)).toBe("held");
+    expect(stored).toBe(1);
+  });
+  it("throws SpendKept (the spend stays) only when the repeat fails too", async () => {
+    await expect(onceMore(async () => { throw new Error("down"); })).rejects.toBeInstanceOf(SpendKept);
   });
 });

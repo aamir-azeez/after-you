@@ -13,6 +13,9 @@ import { CHAPTERS } from "./v2/chapters";
  *   (Player.creditTurn on the finishing turn, creditTogetherClear for the partner). Both paths may reach the same
  *   player for one room, so the game is kept once by its key `c:<room>`; a best time is a minimum, so a repeat only improves it.
  * - A solo clear adds a solo game, the phone's ticks to `time_ticks` and a play (Player.creditSoloClear). Solo never sets `best`.
+ * - A solo tally (noteTally) is the phone's own count of its solo play since its last confirmed send: ticks, and plays per level (each a solo game). It rides on a
+ *   clear-claims request, counted once by its sequence number (`y:<seq>`), bounded by the real time since the last tally (`tally_at`) and by the known levels,
+ *   and feeds these counters only: it pays no XP, Pollen or anything else.
  * - A duel adds `duels` and, for the winner, `duel_wins`, once per duel by `d:<duel>`.
  * - `fj_since` is the first moment a write here saw an active Full Journey end (pollen/wallet.ts fj_until).
  *
@@ -29,7 +32,7 @@ import { CHAPTERS } from "./v2/chapters";
  */
 export type StatsRow = {
   v: 1; xp: number; xp_day: number; stages: Record<string, number>; time_ticks: number; games: number; solo_games: number; duels: number; duel_wins: number; fj_since: number;
-  plays: Record<string, number>; best: Record<string, number>; seen: string[];
+  plays: Record<string, number>; best: Record<string, number>; seen: string[]; tally_at?: number;
 };
 /** What the Player hands out (B3's profile read shows `favourite_level` to others): no keys, no counters of retries. */
 export type StatsView = {
@@ -50,7 +53,7 @@ const maskMap = (value: unknown): value is Record<string, number> => isObject(va
   Object.entries(value).every(([level, n]) => LEVEL.test(level) && count(n, 255));
 
 export function validStats(value: unknown): value is StatsRow {
-  return isObject(value) && Object.keys(value).length === 13 && value.v === 1 && count(value.xp, MAX_XP) && count(value.xp_day) && maskMap(value.stages) && count(value.time_ticks) && count(value.games) && count(value.solo_games) &&
+  return isObject(value) && (Object.keys(value).length === 13 || Object.keys(value).length === 14 && count(value.tally_at, MAX_TIME)) && value.v === 1 && count(value.xp, MAX_XP) && count(value.xp_day) && maskMap(value.stages) && count(value.time_ticks) && count(value.games) && count(value.solo_games) &&
     count(value.duels) && count(value.duel_wins) && count(value.fj_since, MAX_TIME) && levelMap(value.plays) && levelMap(value.best) &&
     Array.isArray(value.seen) && value.seen.length <= SEEN_KEPT && value.seen.every(key => typeof key === "string" && KEY.test(key));
 }
@@ -195,6 +198,35 @@ export function noteSolo(storage: DurableObjectStorage, solo: { level_id: string
     return true;
   });
   return receipt(given);
+}
+const TICK_RATE = 30, FIRST_TALLY_MS = 7 * 86_400_000, MAX_TALLY_MS = 14 * 86_400_000, MAX_TALLY_PLAYS = 200;
+export type Tally = { seq: number; ticks: number; plays: Record<string, number> };
+/** A tally's shape as the route takes it, or null. */
+export function tallyOf(value: unknown): Tally | null {
+  if (!isObject(value) || Object.keys(value).length !== 3 || !count(value.seq, 2_147_483_647) || value.seq < 1 || !count(value.ticks, MAX_TICKS) || !isObject(value.plays)) return null;
+  const entries = Object.entries(value.plays);
+  if (entries.length > MAX_LEVELS || !entries.every(([level, n]) => LEVEL.test(level) && count(n, MAX_TICKS))) return null;
+  return { seq: value.seq, ticks: value.ticks, plays: value.plays as Record<string, number> };
+}
+/**
+ * The phone's solo tally, counted once per `seq` (a retry after a lost reply finds its key). Ticks are held to the real time since the last
+ * tally (a first one to a week), plays to valid level ids (the route keeps only chapters), at most MAX_TALLY_PLAYS in all, and the row to its MAX_* limits.
+ * Adds to time_ticks and solo_games only; never XP, stages or anything paid.
+ */
+export function noteTally(storage: DurableObjectStorage, tally: Tally, now: number): void {
+  mutate(storage, now, row => {
+    if (!first(row, `y:${tally.seq}`)) return false;
+    const span = Math.min(row.tally_at ? Math.max(0, now - row.tally_at) : FIRST_TALLY_MS, MAX_TALLY_MS);
+    row.time_ticks = Math.min(MAX_TIME, row.time_ticks + Math.min(tally.ticks, Math.floor(span / 1000 * TICK_RATE)));
+    let room = MAX_TALLY_PLAYS;
+    for (const [level, n] of Object.entries(tally.plays)) {
+      if (!LEVEL.test(level) || room <= 0 || !(level in row.plays || Object.keys(row.plays).length < MAX_LEVELS)) continue;
+      const added = Math.min(n, room);
+      room -= added; row.solo_games += added; row.plays[level] = Math.min(MAX_TICKS, (row.plays[level] ?? 0) + added);
+    }
+    row.tally_at = now;
+    return true;
+  });
 }
 /** An ended duel this player played in: one duel, and a win when they won it. A win noted after the duel counts the win only. */
 export function noteDuel(storage: DurableObjectStorage, duel: { duel_id: string; won: boolean }, now: number, xpOn = false): void {

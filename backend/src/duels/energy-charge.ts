@@ -39,6 +39,19 @@ async function giveBack(env: Env, ids: readonly string[], duelId: string): Promi
   await Promise.all(ids.map(async id => { try { await env.PLAYERS.getByName(id).refundEnergy(id, duelId); } catch { /* the spend line stays; a support check finds it */ } }));
 }
 
+/** Thrown out of `start` when it cannot tell whether its board call stored the entry: withEnergy then keeps the spend (a retry of the same key finds the line and the entry) and rethrows `cause`. */
+export class SpendKept extends Error { constructor(readonly cause: unknown) { super("spend_kept"); } }
+
+/**
+ * Runs `call` (a board call keyed by the entry, so repeating it is safe) and, when it throws, once more: an answer lost after
+ * the entry was stored then finds that entry. Only when both fail is the entry unknown, and the spend stays (SpendKept) rather
+ * than going back for an entry that may exist.
+ */
+export async function onceMore<T>(call: () => Promise<T>): Promise<T> {
+  try { return await call(); } catch { /* the answer may have been lost after the entry was stored */ }
+  try { return await call(); } catch (error) { throw new SpendKept(error); }
+}
+
 /**
  * Runs `start` (the board call that makes or joins the duel) after charging every payer, and gives each fresh spend back
  * when it throws. Answers its value and the requesting player's meter after the spend (null while ENERGY is off for the
@@ -48,5 +61,8 @@ export async function withEnergy<T>(env: Env, reach: Reach, player: string, paye
   if (!energyOn(env, reach)) return { value: await start([]), energy: null };
   const spent = await charge(env, player, payers, duelId);
   try { return { value: await start(spent), energy: spent.find(each => each.id === player)?.view ?? null }; }
-  catch (error) { await giveBack(env, spent.filter(each => each.fresh).map(each => each.id), duelId); throw error; }
+  catch (error) {
+    if (error instanceof SpendKept) throw error.cause;
+    await giveBack(env, spent.filter(each => each.fresh).map(each => each.id), duelId); throw error;
+  }
 }

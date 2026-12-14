@@ -32,7 +32,7 @@ import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTE
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
 import { creditClear, creditSoloClear, creditTurn, dropWallet, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
-import { dropStats, noteClear, noteDuel, noteJourney, noteSolo, noteTurn, playerXp, statsView, type StatsView } from "./player-stats";
+import { dropStats, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
 import type { TurnFacts } from "./pollen/turn-facts";
 import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, spend, wardrobeView, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
@@ -607,6 +607,12 @@ export class Player extends DurableObject<Env> {
     const xp = credited.ok ? this.stats(now => noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}) }, now, this.levelsOn())) : null;
     return this.withXp(credited, xp);
   }
+  /** Binding only: the phone's solo tally (player-stats.ts noteTally), counted once per seq. Nothing is paid; PLAYER_STATS off ignores it. */
+  creditSoloTally(owner: string, tally: Tally): boolean {
+    if (!this.pollenActive(owner)()) return false;
+    this.stats(now => noteTally(this.ctx.storage, tally, now));
+    return true;
+  }
   /** Binding only: a friend duel's win bonus, once per duel (pollen/duel-pay.ts). */
   creditDuelWin(owner: string, win: DuelWin): Outcome<DuelWinAnswer> {
     const done = this.markBalance(owner, "duel_win", null);
@@ -736,6 +742,7 @@ export class Player extends DurableObject<Env> {
     const storage = this.ctx.storage, safe = <T>(read: () => T, none: T): T => { try { return read(); } catch { return none; } };
     return { display_name: identity.display_name ?? null, username: identity.username ?? null, look: wornLook(storage),
       stats: flags.playerStats(this.env) ? safe(() => statsView(storage), null) : null,
+      ...(this.levelsOn() ? { xp: safe(() => playerXp(storage).xp, 0) } : {}),
       ...(own ? { pollen_earned: safe(() => walletView(storage, Date.now()).earned, 0), fruits_earned: safe(() => purse(storage, "fruits").earned, 0) } : {}) };
   }
   /**
@@ -1573,7 +1580,7 @@ export class Player extends DurableObject<Env> {
 answerWhileBlank(Player, { authorize: () => false, authorizeAccess: () => ({ authorized: false, linked: true, platform: false }), notePlatformLink: () => false,
   authorizeRoom: () => ({ authorized: false, linked: false }), rotateSafetyToken: () => undefined,
   authorizeNamed: () => ({ authorized: false, linked: true }), authorizeWallet: async () => ({ authorized: false, linked: true }),
-  creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), publicDisplayName: () => null,
+  creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditSoloTally: () => false, creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), publicDisplayName: () => null,
   usernameHolds: () => false, usernameView: () => fail(401, "invalid_auth"), claimUsername: async () => fail(401, "invalid_auth"),
   deletingWith: () => false, noteRoomIndex: () => undefined, leaderboardStanding: () => null,
   // Friend calls can name any player id: one nobody made answers as an empty identity and stores nothing.

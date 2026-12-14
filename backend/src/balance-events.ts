@@ -3,7 +3,9 @@ import { flagOn, FLAG_VARS, type ServerVars } from "./flags";
 
 /**
  * Internal balancing events, written to the BALANCE Workers Analytics Engine dataset (wrangler.jsonc) and read only by
- * claude-20261010\tools\balance-report.ps1. They never reach the game, cost no Durable Object request and no row.
+ * claude-20261010\tools\balance-report.ps1. They never reach the game and cost no row. One bounded exception: a refused
+ * open-games room (room-limit.ts) asks the player's Durable Object for the paid tag, one request per refused hit, only
+ * while BALANCE_EVENTS is on, held open by the request's waitUntil and never on the response path.
  *
  * Every write is a no-op without the BALANCE binding or while BALANCE_EVENTS is off (the default), never throws and never
  * waits: the caller's request carries on whatever happens here. A point's index is a salted hash of the player id, never
@@ -28,13 +30,41 @@ function indexOf(env: ServerVars, player: string): string {
 /** How a caller says whether the player is paid: a value, or a function (read only when the events are on) that may answer later. */
 export type PaidTag = boolean | (() => boolean | Promise<boolean>);
 
+/** Analytics Engine takes 20 blobs and 20 doubles, 16 KB of blobs a point: every point is cut to fit, so no caller can make a write fail. */
+const MAX_FIELDS = 20, MAX_BLOB = 128;
+const fit = (blobs: readonly string[], doubles: readonly number[]) => ({
+  blobs: blobs.slice(0, MAX_FIELDS - 2).map(blob => String(blob).slice(0, MAX_BLOB)),
+  doubles: doubles.slice(0, MAX_FIELDS - 1).map(value => (Number.isFinite(value) ? value : 0)),
+});
+
+/**
+ * How many events one written point stands for. The routine per-turn kinds are sampled 1 in N so the free plan's
+ * points a day last; every other kind is written 1 in 1. The weight is the last double (WEIGHT_SLOT, zero-padded
+ * before it), so claude-20261010\tools\balance-report.ps1 multiplies each point back up by it.
+ */
+export const SAMPLE_RATE: Partial<Record<BalanceKind, number>> = { turn_gap: 10, stage_try: 10 };
+export const WEIGHT_SLOT = MAX_FIELDS - 1;
+
+/**
+ * The sampling decision: a hash of the point's own key (the player's index, its kind, blobs and doubles), so a retry
+ * of the same call makes the same choice and nothing depends on Math.random. True means the point is written.
+ */
+export function sampled(kind: BalanceKind, index: string, blobs: readonly string[], doubles: readonly number[]): boolean {
+  const rate = SAMPLE_RATE[kind] ?? 1;
+  if (rate <= 1) return true;
+  const hex = createHmac("sha256", "after-you-balance-sample").update([index, kind, ...blobs, ...doubles].join("|")).digest("hex");
+  return parseInt(hex.slice(0, 8), 16) % rate === 0;
+}
+
 /** The one writer. A paid tag that is still being worked out is waited for off the request: nothing here is ever awaited by a caller. */
 export function note(env: BalanceEnv, kind: BalanceKind, player: string, paid: PaidTag, blobs: readonly string[] = [], doubles: readonly number[] = []): void {
   try {
     const dataset = env.BALANCE;
     if (!dataset || !balanceOn(env)) return;
     const index = indexOf(env, player);
-    const write = (isPaid: boolean) => { try { dataset.writeDataPoint({ indexes: [index], blobs: [kind, isPaid ? "paid" : "free", ...blobs], doubles: [...doubles] }); } catch { /* never worth a failed request */ } };
+    if (!sampled(kind, index, blobs, doubles)) return;
+    const weight = SAMPLE_RATE[kind] ?? 1;
+    const write = (isPaid: boolean) => { try { const fitted = fit(blobs, doubles); const padded = [...fitted.doubles]; while (padded.length < WEIGHT_SLOT) padded.push(0); dataset.writeDataPoint({ indexes: [index], blobs: [kind, isPaid ? "paid" : "free", ...fitted.blobs], doubles: [...padded, weight] }); } catch { /* never worth a failed request */ } };
     const tag = typeof paid === "function" ? paid() : paid;
     if (typeof tag === "boolean") write(tag); else tag.then(write, () => write(false));
   } catch { /* never worth a failed request */ }

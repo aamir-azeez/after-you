@@ -586,4 +586,40 @@ describe("public duels", () => {
     expect((await listFor(lone, found => found.length === 0)).rows).toHaveLength(0);
     void posted;
   });
+
+  describe("the profile Report by seat (POST /v1/safety/report, room_family duel)", () => {
+    const seatReport = (account: Account, duel: { duel_id: string }, seat: number, key = crypto.randomUUID()) =>
+      call("/v1/safety/report", "POST", account, { schema_version: 1, idempotency_key: key, room_family: "duel", room_id: duel.duel_id.slice(0, 22), reason: "harassment", photo: null, duel: { board: RELAY, duel_id: duel.duel_id, seat } });
+    const DAY = 86_400_000;
+
+    it("resolves the seat on the server, never returns the id, and counts toward the pause like an in-duel report", async () => {
+      const [target, reporter, other] = await Promise.all([player(), player(), player()]);
+      const posted = (await ok<{ duel: DuelView }>(post(target))).duel;
+      await ok(join(reporter, posted));
+      const key = crypto.randomUUID();
+      const receipt = await ok<Any>(seatReport(reporter, posted, 0, key));
+      expect(receipt).toMatchObject({ received: true });
+      expect(JSON.stringify(receipt)).not.toContain(target.player_id);
+      // The same key again is the same receipt.
+      expect(await ok<Any>(seatReport(reporter, posted, 0, key))).toEqual(receipt);
+      // It is counted: the target's row notes the reporter.
+      const row = JSON.parse((await memberRow(target))!) as Any;
+      expect(JSON.stringify(row)).toContain("public_reports");
+      // The stored report names the resolved player.
+      const stored = await runInDurableObject(env.SAFETY_INBOX.getByName("moderation-v1"), async (_, ctx) => JSON.stringify([...ctx.storage.sql.exec("SELECT data FROM safety_reports").toArray()]));
+      expect(stored).toContain(target.player_id);
+      void other;
+    });
+
+    it("refuses with report_needs_match for a wrong duel, a reporter who did not sit in it, and an old duel", async () => {
+      const [target, reporter, outsider] = await Promise.all([player(), player(), player()]);
+      const posted = (await ok<{ duel: DuelView }>(post(target))).duel;
+      await ok(join(reporter, posted));
+      const wrong = { duel_id: "f".repeat(32) };
+      expect((await errorOf(seatReport(reporter, wrong, 0))).code).toBe("report_needs_match");
+      expect((await errorOf(seatReport(outsider, posted, 0))).code).toBe("report_needs_match");
+      await rewriteDuel(posted.duel_id, duel => { duel.updated_ms -= 31 * DAY; });
+      expect((await errorOf(seatReport(reporter, posted, 0))).code).toBe("report_needs_match");
+    });
+  });
 });

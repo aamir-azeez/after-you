@@ -4,7 +4,7 @@ import { LEGACY_STAGE_COUNT } from "./v2/chapter-types";
 import { STAGE_TURN_PATTERN, roomStages } from "./v2/room-stage";
 import { PUBLIC_DUELS_HEADER, TERMS_VERSION, termsVersionFor } from "./public-policy";
 import { flags } from "./flags";
-import { blockPlayer, countReport, duelBlocks, leaveForBlock, noteRulesAccepted, publicDuelsOn, unblockHandle } from "./duels/public-routes";
+import { blockPlayer, countReport, duelBlocks, leaveForBlock, noteRulesAccepted, publicDuelsOn, reportedSeat, unblockHandle } from "./duels/public-routes";
 import { interactionBlocked, parseReport, type SafetyReport } from "./safety";
 const exact = (value: Record<string, unknown>, keys: string[]) => { if (Object.keys(value).length !== keys.length || Object.keys(value).some(key => !keys.includes(key))) throw new ApiError(400, "invalid_safety_request"); };
 export async function safetyMembers(env: Env, owner: string, family: string, room: string): Promise<{ host_id: string; guest_id: string | null; public_duel?: true }> {
@@ -44,12 +44,16 @@ async function blockFriend(env: Env, owner: string, deviceHash: string, peer: st
   await env.PLAYERS.getByName(peer).friendForget(peer, owner, requestId).catch(() => undefined);
   return blocked;
 }
-/** A friend report's gate: the player is on the reporter's Friends list as an accepted friend, or was within 30 days (one read of each, the second only for a former friend). */
-async function requireFriend(env: Env, owner: string, peer: string): Promise<void> {
+/**
+ * A by-id report's gate (room_family "friend"): the player is an accepted friend, or was one, or played a match with the
+ * reporter (friend-former.ts, match-partners.ts), the last two within 30 days. One Player read, then one read of the
+ * reporter's FriendRoomEvents for both of those, the second only when the first finds no friend.
+ */
+async function requireMatch(env: Env, owner: string, peer: string): Promise<void> {
   if (peer === owner) throw new ApiError(400, "invalid_safety_request");
   const edge = await env.PLAYERS.getByName(owner).friendEdge(owner, peer);
   if (edge?.link.accepted) return;
-  if (!await env.FRIEND_ROOM_EVENTS.getByName(owner).wasFriend(peer)) throw new ApiError(403, "friend_required");
+  if (!await env.FRIEND_ROOM_EVENTS.getByName(owner).reportable(peer)) throw new ApiError(403, "report_needs_match");
 }
 export async function routeSafety(request: Request, path: string, owner: string, env: Env): Promise<unknown> {
   const profile = env.SAFETY_PROFILES.getByName(owner), inbox = env.SAFETY_INBOX.getByName("moderation-v1");
@@ -109,23 +113,26 @@ export async function routeSafety(request: Request, path: string, owner: string,
       if (previous.value.request_hash !== hash) throw new ApiError(409, "idempotency_key_reused");
       return previous.value;
     }
-    // A friend report names the player by id in room_id: an accepted friend, or one removed in the last 30 days (friend-former.ts).
-    const friend = body.room_family === "friend";
-    const members = friend ? null : await safetyMembers(env, owner, body.room_family, body.room_id);
-    const target = friend ? body.room_id : members!.host_id === owner ? members!.guest_id : members!.host_id;
-    if (friend) await requireFriend(env, owner, body.room_id);
+    // A by-id report names the player in room_id: a friend, a former friend or a match partner of the last 30 days (requireMatch).
+    // A stranger of a public duel is named by its seat (room_family "duel"): the server resolves the seat from the duel's own record.
+    const friend = body.room_family === "friend", seatReport = body.room_family === "duel" ? body.duel! : null;
+    const members = friend || seatReport ? null : await safetyMembers(env, owner, body.room_family, body.room_id);
+    const target = seatReport ? await reportedSeat(env, owner, seatReport.board, seatReport.duel_id, seatReport.seat, Date.now())
+      : friend ? body.room_id : members!.host_id === owner ? members!.guest_id : members!.host_id;
+    if (friend) await requireMatch(env, owner, body.room_id);
     if (!target) throw new ApiError(409, "room_partner_required");
     if (body.photo) {
       const delivery = unwrap(await env.ROOMS_V2.getByName(body.room_id).photoDelivery(owner, body.photo.turn_id, true));
       if (!delivery.photo || delivery.photo.owner_player_id !== target || delivery.photo.photo_revision !== body.photo.photo_revision || delivery.photo.sha256 !== body.photo.sha256) throw new ApiError(409, "reported_photo_changed");
     }
     const report: SafetyReport = { ...body, reporter_id: owner, target_id: target, request_hash: hash, report_id: await digest(owner + ":" + body.idempotency_key), created_at: Date.now(), resolved_at: null };
-    if (!friend && !await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
+    // The router (index.ts auth) already checked this bearer against the Player for every /v1 call, so the by-id report, which names no room, needs no second check.
+    if (!friend && !seatReport && !await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
     const receipt = unwrap(await inbox.submit(report, deviceHash));
     // A reported photo is hidden from the reporter at once, here and on the phone (v2/photos.ts hidden_for).
     if (body.photo) await env.ROOMS_V2.getByName(body.room_id).hidePhoto(owner, body.photo.turn_id, body.photo.photo_revision, body.photo.sha256);
     // A report on a public duel room's stranger counts toward their pause, as a report from the duel page does.
-    if (members?.public_duel) await countReport(env, owner, target, report.created_at);
+    if (members?.public_duel || seatReport) await countReport(env, owner, target, report.created_at);
     return receipt;
   }
   throw new ApiError(404, "not_found");

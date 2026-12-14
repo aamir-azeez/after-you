@@ -30,14 +30,14 @@ const MAX_ENTRIES := 12
 const MAX_PARAGRAPHS := 8
 const MAX_PARAGRAPH_CHARS := 700
 const MAX_FILE_BYTES := 65536
-const MAX_HIGHLIGHTS := 8
+const MAX_HIGHLIGHTS := 10
 const MAX_HIGHLIGHT_CHARS := 60
 ## Bounds for the archive: room for years of releases, still a small read.
 const MAX_ARCHIVE_ENTRIES := 500
 const MAX_ARCHIVE_BYTES := 262144
 ## Icons a highlight can use: assets/ui/whats_new/<name>.svg, and "podium", the
 ## shared leaderboard icon (presentation/whats_new_kit.gd icon_path).
-const ICONS := ["spark", "leaf", "tap", "link", "sun", "people", "home", "bell", "play", "picture", "star", "key", "podium"]
+const ICONS := ["spark", "leaf", "tap", "link", "sun", "people", "home", "bell", "play", "picture", "star", "key", "podium", "lever", "note"]
 ## Every version's full notes. iOS builds don't link here: the GitHub pages talk
 ## about the Android APK.
 const RELEASES_URL := "https://github.com/aamir-azeez/after-you/releases"
