@@ -1133,10 +1133,7 @@ func _orchard_branch() -> void:
 		_check(loose.is_empty(), "%s: every twig and stalk starts on the branch, every Fruit's stalk runs into its stem and every leaf's into the leaf: %s" % [screen, loose])
 		var to_branch := branch.get_global_transform().affine_inverse()
 		var blocked := {"the chips": to_branch * orchard.find_child("OrchardChips", true, false).get_global_rect(), "the cards": to_branch * orchard.find_child("OrchardItems", true, false).get_global_rect()}
-		for label: Label in orchard.find_children("", "Label", true, false):
-			if label.text in [PlayerCopy.ORCHARD_TITLE, PlayerCopy.WARDROBE_STAYS]:
-				var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-				blocked[label.text] = to_branch * Rect2(label.global_position, Vector2(wide, label.size.y))
+		# The title sits on its own dark band over the bough, so the branch may run behind it; only the Fruits' gap is kept clear.
 		var shapes: Array = []
 		for box: Rect2 in parts.fruits: shapes.append(box.grow_individual(-box.size.x * 0.17, 0, -box.size.x * 0.17, 0))
 		for leaf: Array in parts.leaves:
@@ -1151,7 +1148,15 @@ func _orchard_branch() -> void:
 		for shape: Rect2 in shapes:
 			for what: String in blocked: if shape.intersects(blocked[what]): hits.append("%s covers %s" % [shape, what])
 		for shape: Rect2 in shapes.slice(0, parts.fruits.size() + parts.leaves.size()): if not panel.encloses(shape): hits.append("%s leaves the panel" % shape)
-		_check(blocked.size() == 4 and hits.is_empty(), "%s (panel %.0f wide): the branch keeps off the title, the chips and the cards and stays in the panel: %s" % [screen, branch.size.x, hits])
+		# One page: the title and the tabs scroll with the cards (they are inside the scroll), start in the branch's
+		# band and sit on a dark plum band; the branch takes no taps.
+		var page_scroll: Control = orchard.find_child("OrchardScroll", true, false)
+		var band: Control = orchard.find_child("OrchardTitleBand", true, false)
+		var chips: Control = orchard.find_child("OrchardChips", true, false)
+		_check(page_scroll.is_ancestor_of(band) and page_scroll.is_ancestor_of(chips) and page_scroll.is_ancestor_of(orchard.find_child("OrchardItems", true, false)), "%s: the title, the tabs and the cards scroll together as one page" % screen)
+		_check(band.global_position.y - orchard.global_position.y <= Orchard.TOP_BAND + 4.0 and chips.global_position.y - orchard.global_position.y <= Orchard.TOP_BAND + 16.0, "%s: the title and the tabs start in the branch's band, no gap above them" % screen)
+		_check(branch.mouse_filter == Control.MOUSE_FILTER_IGNORE and branch.get_index() < page_scroll.get_parent().get_index(), "%s: the branch sits under the page and takes no taps" % screen)
+		_check(blocked.size() == 2 and hits.is_empty(), "%s (panel %.0f wide): the branch keeps off the chips and the cards and stays in the panel: %s" % [screen, branch.size.x, hits])
 	t.host.queue_free()
 	await _frames(2)
 
