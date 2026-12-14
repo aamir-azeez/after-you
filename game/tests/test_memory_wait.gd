@@ -143,6 +143,7 @@ class JourneyStub extends RefCounted:
 	func snapshot() -> Dictionary: return {}
 	func pending() -> Dictionary: return {}
 	func stage_id() -> String: return ""
+	func chapter_complete() -> bool: return false
 	func role() -> String: return "a"
 	func checkpoint() -> Dictionary: return {}
 	func prior_recording() -> Dictionary: return {}
