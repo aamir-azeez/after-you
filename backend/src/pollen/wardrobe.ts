@@ -1,5 +1,5 @@
 import { HASH_PATTERN, IDEMPOTENCY_PATTERN, equalHash, fail, isObject, ok, type Outcome } from "../protocol";
-import { POLLEN_SHOP_TABLES, isLazyTable } from "../storage-schema";
+import { POLLEN_SHOP_TABLES } from "../storage-schema";
 import { CATALOG, isDefaultLook, itemCurrency, itemPrice, offeredItems, offeredPacks, offeredSets, ownedFaces, ownedUnlocks, setCurrency, setPieces, sold, validLook, type Catalog, type Look } from "./catalog";
 import { DEFAULT_SLOTS, openSlots, slotsAllowed, validSlots } from "./reaction-loadout";
 import { purse } from "./currency";
@@ -318,4 +318,3 @@ export function dropWardrobe(storage: DurableObjectStorage): void {
   for (const table of POLLEN_SHOP_TABLES) storage.sql.exec(`DROP TABLE IF EXISTS ${table.name}`);
   known.delete(storage);
 }
-export function isWardrobeTable(row: { name: string; sql: string }): boolean { return isLazyTable(POLLEN_SHOP_TABLES, row); }

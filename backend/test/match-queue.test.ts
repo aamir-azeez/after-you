@@ -16,7 +16,7 @@ import { noteFullJourney } from "../src/pollen/wallet";
 import { LIVE_PATH } from "../src/live";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
 import { QUEUE_RULES, queueName, type QueueMode } from "../src/queue/rules";
-import { queueListeners, sideAnswered, sweepQueues, type QueueEvent } from "../src/queue/routes";
+import { sideAnswered, sweepQueues } from "../src/queue/routes";
 import { SpendKept, onceMore } from "../src/duels/energy-charge";
 import type { MatchQueue, QueueEntry, QueueMatch } from "../src/queue/match-queue";
 import type { Duel, Side } from "../src/duels/model";
@@ -563,16 +563,12 @@ describe("the match queue", () => {
     expect(await storedEntry("friend", "e1")).toMatchObject({ refunded: true, refund_due: [] });
   });
 
-  it("counts a paused queue as a limit hit, for the games cap and for a lobby already holding every duel it may", async () => {
-    const events: QueueEvent[] = [];
-    const listener = (event: QueueEvent) => { events.push(event); };
-    queueListeners.push(listener);
-    try {
+  it("pauses a queue, for the games cap and for a lobby already holding every duel it may", async () => {
+    {
       const [a, b] = [await player(), await player()];
       for (let n = 0; n < 20; n++) await ok(call("/v2/rooms", "POST", b, { idempotency_key: crypto.randomUUID(), ...RELAY_KEY }));
       await ok(join(a, "friend"));
       expect((await ok(join(b, "friend"))).entries[0].state).toBe("paused");
-      expect(events.filter(event => event.kind === "limit_hit" && event.mode === "friend")).toEqual([{ kind: "limit_hit", mode: "friend", players: 1 }]);
       // A lobby holding MAX_MEMBER_DUELS pointers (all old, so under the recent cap) pauses its player too.
       const [c, d, e, f] = [await player(), await player(), await player(), await player()];
       await runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(f.player_id), async (_, state) => {
@@ -582,8 +578,7 @@ describe("the match queue", () => {
       });
       for (const account of [c, d, e]) await ok(join(account, "duel"));
       expect((await ok(join(f, "duel"))).entries[0].state).toBe("paused");
-      expect(events.filter(event => event.kind === "limit_hit" && event.mode === "duel")).toHaveLength(1);
-    } finally { queueListeners.splice(queueListeners.indexOf(listener), 1); }
+    }
   });
 
   it("looks up a room's stand-ins with one table lookup for both of its link tables", async () => {

@@ -353,6 +353,18 @@ describe("open turns: a friend room", () => {
     await send(one.room, second, turns[1]);
     expect((await row(second, true)).open_turns).toEqual({ turn: 3, cap });
   });
+  it("leaves no copied turns behind when a replacement is refused late, so the next try is accepted", async () => {
+    const { room: joined, first, second } = await room();
+    const { turns } = await chain(0, initial(), 2);
+    const one = await send(joined, first, turns[0]), two = await send(one.room, second, turns[1]);
+    const three = await send(await read(two.room, first), first, turns[2]);
+    // Built over turn one alone, it does not follow the stage's latest turn: refused after the turns before it were copied.
+    const wrong = await later(setB, "p0", turns.slice(0, 1), false, initial().checkpoint_hash, 15);
+    await failure(call(`/v2/rooms/${joined.room_id}/turns`, "POST", first, { base_revision: three.room.revision, branch: three.room.branch, idempotency_key: key(), recording: wrong, replaces: turns[2].recording_hash }), 409, "source_recording_mismatch");
+    const again = await later(setB, "p0", turns.slice(0, 2), false, initial().checkpoint_hash, 15);
+    const replaced = await send(three.room, first, again, undefined, { replaces: turns[2].recording_hash });
+    expect(replaced.receipt).toMatchObject({ branch: 1, turn_id: "t1-0-c" });
+  });
   it("plays my turn again at turn three, keeping turns one and two on the new branch, until the friend has it", async () => {
     const { room: joined, first, second } = await room();
     const { turns } = await chain(0, initial(), 2);

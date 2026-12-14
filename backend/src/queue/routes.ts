@@ -63,14 +63,6 @@ export function queueCapability(request: Request, env: ServerVars): { queue_duel
 /** A join, whose auth() reads the caller's Full Journey end (paid levels, priority) in its one Player call. */
 export function queueJoinRoute(request: Request, path: string): boolean { return request.method === "POST" && JOIN_PATH.test(path); }
 
-/**
- * What the queue did, for anything that counts it (the balance events). A listener is called after the change is
- * stored and never changes an answer.
- */
-export type QueueEvent = { kind: "joined" | "left" | "matched" | "expired" | "refunded" | "limit_hit"; mode: QueueMode; players: number };
-export const queueListeners: ((event: QueueEvent) => void)[] = [];
-function queueEvent(event: QueueEvent): void { for (const listen of queueListeners) { try { listen(event); } catch { /* a listener never breaks a reply */ } } }
-
 const queueAt = (env: Env, mode: QueueMode) => env.MATCH_QUEUE.getByName(queueName(mode));
 
 export async function routeQueue(request: Request, path: string, player: string, env: Env, now: number, pollen?: PollenMember, waitUntil?: WaitUntil): Promise<unknown | null> {
@@ -122,11 +114,10 @@ async function enter(request: Request, env: Env, mode: QueueMode, player: string
       return answer;
     }));
   } catch (error) { if (!(error instanceof NotNew)) throw error; answer = error.answer; }
-  if (answer.kind === "limit") { queueEvent({ kind: "limit_hit", mode, players: team.players.length }); throw new ApiError(409, "queue_limit_reached", { limit: QUEUE_RULES.limit }); }
+  if (answer.kind === "limit") throw new ApiError(409, "queue_limit_reached", { limit: QUEUE_RULES.limit });
   if (answer.kind === "full") throw new ApiError(503, "queue_full");
   // The key belongs to a join for other levels: not a retry, and nothing new was spent.
   if (answer.kind === "reused") throw new ApiError(409, "idempotency_key_reused");
-  if (answer.kind === "joined") queueEvent({ kind: "joined", mode, players: team.players.length });
   const tended = await tend(env, mode, player, answer.view, now, waitUntil);
   return reply(tended.view, tended.energy ?? energy, { entry_id: answer.entry_id });
 }
@@ -158,7 +149,6 @@ async function leave(env: Env, mode: QueueMode, player: string, entryId: string,
   const q = queueAt(env, mode), answer = await q.leave(player, entryId, now);
   if (answer.status === "unknown") throw new ApiError(404, "queue_entry_not_found");
   if (answer.status === "matching") throw new ApiError(409, "queue_matching");
-  if (answer.status === "left") queueEvent({ kind: "left", mode, players: answer.refunds.length || 1 });
   const paidBack = answer.refunds.length ? await payRefunds(env, mode, answer.refunds, player) : null;
   // Refunded only once the sprout is back: a refund that did not land stays owed and the next read pays it.
   const refunded = answer.refunds.some(refund => refund.player === player && paidBack?.landed.some(each => each.entry_id === refund.entry_id && each.player === player));
@@ -197,7 +187,7 @@ async function payRefunds(env: Env, mode: QueueMode, refunds: readonly QueueRefu
     } catch { return null; }
   });
   const done = landed.filter((each): each is { entry_id: string; player: string } => each !== null);
-  if (done.length) { await queueAt(env, mode).refunded(done); queueEvent({ kind: "refunded", mode, players: done.length }); }
+  if (done.length) { await queueAt(env, mode).refunded(done); }
   return { energy: mine, landed: done };
 }
 
@@ -262,8 +252,6 @@ async function matchAll(env: Env, mode: QueueMode, now: number, attempts: number
     if (made.kind === "release") {
       await q.release(proposal.match_id, made.note, now);
       changed = true;
-      // Queues paused at a games cap are the limit being hit.
-      if (made.note.pause?.length) queueEvent({ kind: "limit_hit", mode, players: made.note.pause.length });
       continue;
     }
     const finished = await q.finish(proposal.match_id, made.made, now);
@@ -275,7 +263,6 @@ async function matchAll(env: Env, mode: QueueMode, now: number, attempts: number
       continue;
     }
     changed = true;
-    queueEvent({ kind: "matched", mode, players: proposal.players.length });
     // One "Match found!" push per matched player, only for a match finished just now (a repeat finish is "again").
     const target = mode === "duel" ? made.made.duel_id : made.made.room_id;
     if (finished === true && target && notificationsConfigured(env)) {
@@ -392,7 +379,7 @@ export async function sweepQueues(env: Env, now: number, modes: readonly QueueMo
       if (!queueOn(env, mode)) continue;
       for (const settle of due.settles) {
         const players = await answered(env, settle);
-        if (await queueAt(env, mode).settle(settle.match_id, players, now)) queueEvent({ kind: "expired", mode, players: settle.players.length - players.length });
+        await queueAt(env, mode).settle(settle.match_id, players, now);
       }
       // Claims whose lease ran out and entries nobody's request looked at yet.
       if (due.dirty || due.settles.length) await matchAll(env, mode, now, 1, waitUntil);

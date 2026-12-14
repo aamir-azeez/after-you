@@ -10,7 +10,6 @@ import { withoutFaces } from "./reaction-loadout";
 import { servedFaceVersion } from "../v2/face-packs";
 import { FACE_SINGLES_VERSION } from "../v2/end-reactions";
 import { CHAPTERS, paid } from "../v2/chapters";
-import type { CommittedV2, MutationV2 } from "../v2/room";
 import type { Entitlement } from "../entitlement";
 import type { PollenMember, TurnFacts } from "./turn-facts";
 import type { HistoryView, PollenReceipt, WalletView } from "./wallet";
@@ -211,18 +210,7 @@ export function paidUntil(access: Entitlement, until: number | undefined): numbe
   return until;
 }
 
-/**
- * After an accepted standalone turn whose room froze Pollen facts: one credit to the player's own
- * Player (and, on the turn that finished the chapter together, the partner's first clear). A credit
- * that fails leaves the turn accepted: the reply says `pending` and the phone claims it later. The
- * facts never reach the phone; the `pollen` field goes only to a phone that asked and draws it right (pollenWanted).
- */
-export async function creditCommitted(request: Request, env: Env, playerId: string, committed: CommittedV2): Promise<MutationV2 & { pollen?: PollenReply }> {
-  const { pollen_facts: facts, ...reply } = committed;
-  const pollen = await creditTurn(request, env, playerId, facts, reply.room);
-  return pollen === undefined ? reply : { ...reply, pollen };
-}
-/** creditCommitted's credit from the frozen facts and the room's members alone (v2/routes.ts takes both from the room's turn hooks): the `pollen` field, or undefined with no facts or for a phone that did not ask. */
+/** One turn's credit from the frozen facts and the room's members (v2/routes.ts takes both from the room's turn hooks): the `pollen` field, or undefined with no facts or for a phone that did not ask. */
 export async function creditTurn(request: Request, env: Env, playerId: string, facts: TurnFacts | undefined, members: { host_id: string; guest_id: string | null }, runTicks?: number): Promise<PollenReply | undefined> {
   if (!facts) return undefined;
   const partner = facts.complete && facts.together ? (facts.host ? members.guest_id : members.host_id) : null;

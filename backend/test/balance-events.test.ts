@@ -8,7 +8,7 @@ import { noteFullJourney } from "../src/pollen/wallet";
 import { digest, fail, ok, randomToken } from "../src/protocol";
 
 import { MAX_FRIENDS } from "../src/friends";
-import { balanceOn, note, SAMPLE_RATE, WEIGHT_SLOT, noteEarn, noteLimitHit, notePurchase, noteQueueNone, noteQueueWait, noteRoomDead, noteSpend, noteStageTry, noteTurnGap, type BalanceEnv } from "../src/balance-events";
+import { balanceOn, note, SAMPLE_RATE, WEIGHT_SLOT, noteEarn, noteLimitHit, notePurchase, noteRoomDead, noteSpend, noteStageTry, noteTurnGap, type BalanceEnv } from "../src/balance-events";
 import { reserveWithinRoomLimit } from "../src/room-limit";
 import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
@@ -93,17 +93,13 @@ describe("the writer", () => {
     noteTurnGap(vars, "p-3", true, "first-steps", 90_000);
     noteRoomDead(vars, "p-3", false, "first-steps", 2, 5);
     noteStageTry(vars, "p-3", false, "first-steps", "s2", 3, false);
-    noteQueueWait(vars, "p-3", false, "duels", 12_000);
-    noteQueueNone(vars, "p-3", true, "friends", 600_000);
     expect(points.map(({ blobs, doubles }) => [blobs, doubles])).toEqual([
       [["spend", "free", "pollen", "item", "daisy"], weighted([1000])],
       [["purchase", "paid", "pollen_small", "pollen"], weighted([499, 600])],
       [["limit_hit", "free", "duel_queue"], weighted([])], [["limit_hit", "paid", "friend_queue"], weighted([])], [["limit_hit", "paid", "friends"], weighted([])],
       [["turn_gap", "paid", "first-steps"], weighted([90_000])],
       [["room_dead", "free", "first-steps"], weighted([2, 5])],
-      [["stage_try", "free", "first-steps", "s2"], weighted([3, 0])],
-      [["queue_wait", "free", "duels"], weighted([12_000])],
-      [["queue_none", "paid", "friends"], weighted([600_000])]
+      [["stage_try", "free", "first-steps", "s2"], weighted([3, 0])]
     ]);
   });
 
