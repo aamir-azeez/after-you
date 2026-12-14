@@ -66,8 +66,6 @@ const BUCKET := 2.0
 const HEADROOM := 1.2
 ## A floor's ways are found once a search comes this near it (m).
 const NEAR_FLOOR := 1.2
-## The void run lies this far under the lowest floor's top (m).
-const VOID_DROP := 0.6
 ## A pipe on a floor keeps within HUG of a wall, an edge or something standing on the floor; a stretch of floor with
 ## none that near is open floor, and a step over it costs OPEN_COST times a step along a wall (a pipe runs along walls
 ## or under water, never across the open floor, unless there is no other way).

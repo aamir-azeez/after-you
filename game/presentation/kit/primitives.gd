@@ -263,22 +263,6 @@ static func _keep_shape(key: Array, mesh: Mesh) -> void:
 	# Kept shapes go before the renderer stops, not when this script is freed.
 	SessionRelease.on_exit(Callable(load("res://presentation/kit/primitives.gd"), "release_cached"))
 
-## Folds a finished static prop into the caches: each primitive mesh is swapped
-## for one cached mesh of the same shape, and each plain material (colour and
-## roughness only) for its shared_material(). Textured, glowing, billboard or
-## unshaded materials keep their own. Only for props nothing recolours or resizes.
-static func share_static(root: Node) -> void:
-	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
-		var instance := node as MeshInstance3D
-		var key := _mesh_key(instance.mesh)
-		if not key.is_empty():
-			var cached: Mesh = _meshes.get(key)
-			if cached == null: _meshes[key] = instance.mesh
-			else: instance.mesh = cached
-		var mat := instance.material_override as StandardMaterial3D
-		if mat != null and not is_shared(mat) and is_plain(mat):
-			instance.material_override = shared_material(mat.albedo_color, mat.roughness)
-
 ## A primitive mesh's shape as exact values ([] for any other mesh).
 static func _mesh_key(mesh: Mesh) -> Array:
 	if mesh is BoxMesh: return [&"box", mesh.size, mesh.subdivide_width, mesh.subdivide_height, mesh.subdivide_depth]

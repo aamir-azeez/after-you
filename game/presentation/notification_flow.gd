@@ -52,8 +52,6 @@ var _pollen_event := ""
 var _pollen_until_ms := 0
 var _route_busy := false
 var _deferred_event := ""
-var _hint: Label
-var _offer: Button
 ## A live friends hint came while Friends was closed; one list read is owed.
 var _friends_hint := false
 var _friends_reading := false
@@ -156,23 +154,8 @@ func offer_redo_alerts(parent: Control) -> void:
 func status_line() -> String:
 	return str(host.turn_notifications.status_text) if is_instance_valid(host.turn_notifications) else ""
 
-## The turn alert status line and its Enable button, on any card.
-func add_offer(card: VBoxContainer) -> void:
-	_hint = host._paragraph("", 480)
-	_hint.name = "TurnNotificationStatus"
-	card.add_child(_hint)
-	_offer = host._button(PlayerCopy.MAIN_C4B947AAAE59, enable, false)
-	_offer.name = "EnableTurnNotifications"
-	card.add_child(_offer)
-	update_offer()
-
 func update_offer() -> void:
 	if not is_instance_valid(host.turn_notifications): return
-	var state := status()
-	if is_instance_valid(_hint): _hint.text = state.message
-	if is_instance_valid(_offer):
-		_offer.visible = not state.registered
-		_offer.disabled = state.busy
 	if is_instance_valid(host.relay_child): host.relay_child.update_notification_offer()
 	if host.settings_flow != null and host.settings_flow.is_open(): host.settings_flow.refresh()
 

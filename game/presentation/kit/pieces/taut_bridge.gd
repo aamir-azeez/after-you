@@ -179,9 +179,6 @@ func set_whole(depth: float, settling: bool = false) -> void:
 	_settling = settling
 	if changed: _apply()
 
-func sinks_whole() -> bool:
-	return _whole >= 0.0
-
 ## Makes the deck a gate: shut, its halves stand raised from their banks, never hanging under them.
 func raise_leaves() -> void:
 	if _raised: return

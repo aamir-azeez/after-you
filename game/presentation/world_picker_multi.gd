@@ -37,7 +37,6 @@ var tiles: Dictionary = {}
 var _keys: Array[String] = []
 var _locked: Dictionary = {}
 var _count: Label
-var _held_dots: Array[Panel] = []
 var _sheet: PanelContainer
 
 func _init(setup: WorldPickerConfig) -> void:

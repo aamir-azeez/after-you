@@ -13,7 +13,7 @@ func _initialize() -> void:
 	var request := "BBBBBBBBBBBBBBBBBBBBBB"
 	var owner := "CCCCCCCCCCCCCCCCCCCCCC"
 	var scope := "https://synthetic.invalid:" + owner + ":" + "a".repeat(64)
-	var preferences := {scope:{peer:request}}
+	var preferences := {scope:{peer:request}, "https://synthetic.invalid:" + owner + ":" + "b".repeat(64):{peer:request}, "https://synthetic.invalid:" + owner + ":" + "c".repeat(64):{peer:request}}
 	_check(service.save(preferences),"Consent saved outside gameplay settings")
 	_check(Preferences.new(path).read() == preferences,"Consent survives restart")
 	var invalid := {scope:{peer:"bad"}}

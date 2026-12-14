@@ -110,7 +110,6 @@ const SHINE_DOT := 4.0
 ## mark.w: a small mark on the face beside the eye, at mark.xy, mark.z big,
 ## steady while the eyes close. 1 a navy four point sparkle (turned
 ## mark_spin.x), 2 a red heart, 3 a warm gold four point sparkle (SPARK).
-const MARK_SPARKLE := 1.0
 const MARK_HEART := 2.0
 const MARK_GOLD := 3.0
 ## Yay's gold sparkles: deep enough to hold on peach.

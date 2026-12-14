@@ -140,18 +140,6 @@ static func placed(entity: Dictionary, islands: Array, owner: String = "") -> Di
 	if not owner.is_empty(): result["owner_slot"] = owner
 	return result
 
-## Starts as {slot: {position_cm, surface_id, height_cm}} on `islands`.
-static func starts_on(starts: Dictionary, islands: Array) -> Dictionary:
-	var result: Dictionary = {}
-	for slot: String in starts:
-		var at: Array = starts[slot]
-		var surface := surface_under(islands, at)
-		var height := 0
-		for island: Dictionary in islands:
-			if str(island.id) == surface: height = int(island.get("height_cm", 0))
-		result[slot] = {"position_cm": at.duplicate(), "surface_id": surface, "height_cm": height}
-	return result
-
 ## The pip who plays second on `stage`: who rings or plants at its goal.
 static func second_slot(stage: Dictionary) -> String:
 	return "p1" if str(stage.get("first_player_slot", "p0")) == "p0" else "p0"

@@ -70,10 +70,6 @@ const BLOCK_STYLES := {
 	"falls_path": {"routes": "falls_path"},
 	"swinging_bucket": {"brake": "board"},
 }
-## Fields a block may give a piece, read here only: never part of the
-## expanded definition, so a style never changes a hash.
-const LOOK_FIELDS := ["style", "water"]
-
 ## Fills the descriptor `data` in place from its block source; does nothing
 ## without one. Only fields still at their empty default are filled.
 static func fill(data: Dictionary) -> void:

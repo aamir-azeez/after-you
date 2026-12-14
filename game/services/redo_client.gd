@@ -117,16 +117,8 @@ func _note_run(view: Dictionary) -> void:
 	if before == now: return
 	if not _store.write(scope, {"schema_version": 1, "run_from": now}): return
 	if before >= 0 and now > before: _run_reset = str(_room.room_id)
-func bound_room(family: String) -> Dictionary:
-	return _room.duplicate(true) if family == _family and _storage_ready and _same(_generation) else {}
 func bound_room_id(family: String) -> String:
 	return str(_room.get("room_id","")) if family == _family and _storage_ready and _same(_generation) else ""
-func observe_room_failure(room_id: String, code: String) -> bool:
-	# Called only for an authenticated read of this exact room, never for an
-	# omitted lobby row or a generic connectivity/authentication failure.
-	if busy or not _storage_ready or not _same(_generation) or _room.get("room_id")!=room_id or code not in ["room_not_found","room_deleted","player_blocked"]: return false
-	_failed_reply({"code":code})
-	return pending().is_empty()
 func view() -> Dictionary: return _view.duplicate(true) if _same(_generation) else {}
 func can_request() -> bool: return _can("second_player_id") and _view.get("request") == null and not (_view.get("start_over") is Dictionary and _view.start_over.get("status") == "pending")
 func can_accept() -> bool: return _can("first_player_id") and _view.get("request") is Dictionary and _view.request.status == "pending"

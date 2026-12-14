@@ -12,7 +12,6 @@ static func add_friend_sent(name: String) -> String:
 # The player characters' name in running text, lowercase. Every line that
 # names them is built from these two, so a rename is one edit here.
 const CREATURE := "pip"
-const CREATURES := "pips"
 
 # Pip cosmetics (content/cosmetics/): each item's name.
 const COSMETIC_DAISY := "Daisy"
@@ -443,7 +442,6 @@ const ABILITY_ERRORS := {
 ## button, and the end card's XP row.
 const LEVEL_REACH := "Reach level %d"
 const LEVEL_NEEDS := "Needs level %d. Keep playing to get there."
-const LEVEL_NUMBER := "Level %d"
 const LEVEL_XP_GAIN := "+%s XP"
 const LEVEL_XP_BAR := "%s / %s XP"
 const LEVEL_UP := "Level %d!"
@@ -3982,7 +3980,6 @@ const QUEUE_FULL := "You are in %d queues already. Leave one to join another."
 const QUEUE_FAILED := "Couldn't change your queues. Try again."
 const QUEUE_FULL_JOURNEY := "One of you needs the Full Journey for some of these levels. Pick other levels."
 const QUEUE_NOT_OPEN := "One of you hasn't opened some of these levels yet. Pick other levels."
-const QUEUE_JOINED := "You're in the queue."
 const QUEUE_MATCH_TITLE := "Match found"
 const QUEUE_MATCH_WITH := "You and %s"
 const QUEUE_MATCH_BOTH := "You both picked this level."
