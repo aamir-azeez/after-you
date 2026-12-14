@@ -1595,6 +1595,11 @@ func leaderboards_platform_required() -> bool:
 func profiles_supported() -> bool:
 	return Typed.equal(capabilities.get("profiles_version"), 1.0)
 
+## The server takes a report on a friend from their profile (backend src/profile.ts friend_report_version): Report
+## shows on a friend's profile only then.
+func friend_report_supported() -> bool:
+	return Typed.equal(capabilities.get("friend_report_version"), 1.0)
+
 ## The server has duels open for this build (backend src/duels/routes.ts). Every duel entry hides otherwise.
 func duels_supported() -> bool:
 	return Typed.equal(capabilities.get("duels_version"), 1.0)

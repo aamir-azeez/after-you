@@ -11,6 +11,8 @@ const REASONS := [["Sexual content", "sexual_content"], ["Child safety", "child_
 var client: RefCounted
 var context: Dictionary = {}
 var terms_only := false
+## A friend's id when the page opens straight on their report (Friends profile): reasons, then client.report_friend.
+var friend_id := ""
 var _closed: Callable
 var _blocked: Callable
 var _root: Control
@@ -82,6 +84,7 @@ func _ready() -> void:
 	scroll.add_child(_content)
 	SafeArea.watch(self, _layout)
 	_layout()
+	if not friend_id.is_empty(): _page = "report"
 	_render()
 	if not _owner_context.is_empty(): await _load()
 
@@ -138,7 +141,7 @@ func _render() -> void:
 		_label("Report this photo" if _photo is Dictionary else "Report this player", 25)
 		_label(PlayerCopy.SAFETY_SCREEN_25F225BDB8EB)
 		for reason: Array in REASONS: _button(reason[0], func(): _report(reason[1]))
-		_button("Cancel", func(): _page = "home"; _render())
+		_button("Cancel", close if not friend_id.is_empty() else func(): _page = "home"; _render())
 		return
 	if _page == "block":
 		_label("Block this player?", 25)
@@ -258,10 +261,13 @@ func _report(reason: String) -> void:
 	if _busy or not _current(): return
 	_busy = true
 	_render()
-	var ok: bool = await client.report(context, reason, _photo)
+	var ok: bool
+	if friend_id.is_empty(): ok = await client.report(context, reason, _photo)
+	else: ok = await client.report_friend(friend_id, reason)
 	if not _current(): return
 	_busy = false
 	_page = "home"
+	friend_id = ""
 	_message = PlayerCopy.SAFETY_SCREEN_258F2B933FD3 if ok else client.last_error
 	_render()
 

@@ -85,7 +85,7 @@ func _init(reduced: bool = false, color: Color = PEACH, size_at_least: Vector2 =
 func _ready() -> void:
 	_view = SubViewport.new()
 	_view.name = "SpiritView"
-	_view.size = Vector2i(custom_minimum_size * RENDER_SCALE)
+	_view.size = view_size()
 	_view.own_world_3d = true
 	_view.transparent_bg = true
 	_view.msaa_3d = Viewport.MSAA_4X
@@ -97,7 +97,19 @@ func _ready() -> void:
 	_camera = Stage.build(_view, _spirit, outfit)
 	texture = _view.get_texture()
 	_apply_record_player(true)
+	resized.connect(_fit_view)
 	_step(0.0)
+
+## The pixels the view draws at: the control's real size (at least its minimum) times
+## RENDER_SCALE, so a pip stretched big is drawn big, not upscaled.
+func view_size() -> Vector2i:
+	return Vector2i((size.max(custom_minimum_size) * RENDER_SCALE).ceil()).maxi(1)
+
+## Follows the control's size: resizes the view and draws it once more.
+func _fit_view() -> void:
+	if _view == null or view_size() == _view.size: return
+	_view.size = view_size()
+	_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 ## Dresses the pip in `worn` and draws it once.
 func wear(worn: Dictionary) -> void:
