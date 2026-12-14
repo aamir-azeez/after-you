@@ -264,7 +264,7 @@ const WRITES := {
 	"res://services/display_name_client.gd": [2, "unkeyed: PUT sets the whole name"],
 	"res://services/queue_client.gd": [2, "keyed: a join carries its level set's idempotency key until the server answers; a leave names its queue and ends the same when repeated"],
 	"res://services/duels_client.gd": [6, "keyed: challenge and ghost race, one key per tap; answers, acks and party moves name what they change; give up and keep playing name the ask they answer"],
-	"res://services/public_duels_client.gd": [4, "keyed: a public post, join and report each carry their attempt's key; the switch sets a state; block and Add friend name a seat and end the same when repeated"],
+	"res://services/public_duels_client.gd": [2, "keyed: a report carries its attempt's key; the switch sets a state; block and Add friend name a seat and end the same when repeated"],
 	"res://services/friend_presence.gd": [2, "unkeyed: sets online or offline"],
 	"res://services/friend_room_events_client.gd": [3, "unkeyed: the publication keeps its own id across launches; acks and alert switches set a state"],
 	"res://services/friends_client.gd": [5, "unkeyed: each names the request or friend code it acts on"],
@@ -317,7 +317,6 @@ const DUEL_TIME_SURFACES := {
 ## Scripts that read a duel view's or list row's steps or ticks for something other than a lane's time and dots.
 const RAW_DUEL_TIME_EXEMPT := {
 	"res://services/duel_model.gd": "the shared path itself (lane, steps, ticks)",
-	"res://presentation/duels/public_sheets.gd": "a public list row's steps, to word the join sheet; list rows carry no times",
 }
 ## A side's or the ghost's time or steps read straight off a duel view.
 const RAW_DUEL_TIME := "\\.(?:sides\\[[^\\]]+\\]|ghost)\\.(?:ticks|steps)\\b|\\.(?:sides\\[[^\\]]+\\]|ghost)\\.get\\(\"(?:ticks|steps|splits)\""
@@ -363,11 +362,9 @@ const SPROUT_MARK := "res://presentation/kit/sprout_mark.gd"
 const SPROUT_COLOURS := ["d9f59d", "8fca5c", "7fae55", "5f8478", "f2ffd8", "e9ffc4"]
 const ENERGY_CHIP_SURFACES := {
 	"res://presentation/duels/duels_screen.gd": "Start a duel, Accept and the Race a recorded run row (board-10-energy-lobby)",
-	"res://presentation/duels/duel_challenge_page.gd": "Send challenge and Post duel",
+	"res://presentation/duels/duel_challenge_page.gd": "Send challenge",
 	"res://presentation/duels/duel_ghost_page.gd": "Race against our run",
 	"res://presentation/duels/duel_race_picker.gd": "the top 10 picker's Race and Our run",
-	"res://presentation/duels/public_list_page.gd": "each row's Join and Post a duel",
-	"res://presentation/duels/public_sheets.gd": "Join and play on the join card",
 	"res://presentation/world_picker_multi.gd": "the queue's level pick: the Queue button (the sprout is spent when a queue is joined)",
 }
 const ENERGY_METER := "res://presentation/duels/energy_meter.gd"

@@ -1,10 +1,7 @@
 extends RefCounted
 ## The public duel cards (boards 3, 4 and 6), each a shared in-game pop-up
 ## (presentation/in_game_modal.gd) over a duel page's root:
-## - join(): "Join beside Kite?", "Take a pair spot?" or "Join with Maya?",
-##   with the duel's seats as they will be once you're in (public_seats.gd) and
-##   what happens next; Not now and Join and play.
-## - first_time(): the short yes or no before the list, with the one Show my
+## - first_time(): the short yes or no before anything public, with the one Show my
 ##   name switch (the leaderboard name choice, shared) right there.
 ## - stranger(): a player you don't know, from their pip on the duel page: who
 ##   they are to you, the Reactions grid (the game's preset faces, drawn as
@@ -18,7 +15,6 @@ extends RefCounted
 ## was tapped. Each card closes itself before its action runs.
 const Modal = preload("res://presentation/in_game_modal.gd")
 const Kit = preload("res://presentation/duels/duel_kit.gd")
-const Seats = preload("res://presentation/duels/public_seats.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -30,72 +26,14 @@ const FaceStore = preload("res://services/end_reaction_store.gd")
 const PAPER := Color("f6f1e1")
 const FACE_CELL := Vector2(78, 66)
 const OfflineHold = preload("res://presentation/offline_hold.gd")
-const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
 const FACES_ICON = preload("res://assets/ui/social/users.svg")
 const NAME_ICON = preload("res://assets/ui/social/user.svg")
 const FLAG_ICON = preload("res://assets/ui/room/flag.svg")
-const PLAY_ICON = preload("res://assets/ui/social/arrow-right.svg")
 const INFO_ICON = preload("res://assets/ui/social/info.svg")
 const WIDE := 620.0
 
-## The join card for `row` taking `seat` (0 to 3) as `joining` ("alone" or
-## "party"). `names`: {title (the chapter), partner (your party partner's name),
-## energy_cost (true while joining costs energy: Join and play wears the chip)}.
-## confirm() runs after the card closes.
-static func join(root: Control, row: Dictionary, seat: int, joining: String, names: Dictionary, confirm: Callable) -> Control:
-	var side := seat / 2
-	var other_slot := 1 - seat % 2
-	var sides := Seats.row_seats(row)
-	var beside: Dictionary = sides[side].seats[other_slot]
-	var party := joining == "party"
-	var title := ""
-	var line := ""
-	var points: Array = []
-	var chapter := str(names.get("title", ""))
-	var partner := str(names.get("partner", ""))
-	if party:
-		var rival := _pair_name(sides[1 - side].seats)
-		title = PlayerCopy.PUBLIC_JOIN_PARTY_TITLE % partner
-		line = PlayerCopy.PUBLIC_JOIN_PARTY_LINE % [chapter, partner, rival]
-		points.append([INFO_ICON, PlayerCopy.PUBLIC_JOIN_PARTY_STRAIGHT % partner])
-		var open_beside := _lone_open(sides[1 - side].seats)
-		if not open_beside.is_empty(): points.append([INFO_ICON, PlayerCopy.PUBLIC_JOIN_PARTY_OPEN % open_beside])
-	elif not beside.open:
-		var who := str(beside.name)
-		var played: int = row.sides[side].steps
-		title = PlayerCopy.PUBLIC_JOIN_BESIDE_TITLE % who
-		line = PlayerCopy.PUBLIC_JOIN_BESIDE_NEXT % [chapter, who] if played == 1 else PlayerCopy.PUBLIC_JOIN_BESIDE_LINE % [chapter, who]
-		points.append([FACES_ICON, PlayerCopy.PUBLIC_JOIN_BESIDE_PAIR % who])
-		points.append([NAME_ICON, PlayerCopy.PUBLIC_JOIN_BESIDE_FACES % who])
-	else:
-		title = PlayerCopy.PUBLIC_JOIN_PAIR_TITLE
-		line = PlayerCopy.PUBLIC_JOIN_PAIR_LINE % chapter
-		points.append([PLAY_ICON, PlayerCopy.PUBLIC_JOIN_PAIR_FIRST])
-		points.append([INFO_ICON, PlayerCopy.PUBLIC_JOIN_PAIR_WAITS])
-	# The seats as they will be: you (and your partner) where the join puts you.
-	var you := {"open": false, "you": true, "name": PlayerCopy.DUEL_YOU, "look": {}}
-	if party:
-		sides[side].seats = [you, {"open": false, "you": false, "name": partner, "look": names.get("partner_look", {})}]
-	else:
-		sides[side].seats[seat % 2] = you
-	var modal := Modal.open(root, "PublicJoinCard", title)
-	modal.widen(WIDE)
-	modal.label(line, 18).add_theme_color_override("font_color", UiTokens.SOFT)
-	var preview := Seats.duel(sides, 0, 40.0)
-	preview.alignment = BoxContainer.ALIGNMENT_BEGIN
-	modal.content.add_child(preview)
-	for point: Array in points: modal.content.add_child(_point(point[0], point[1]))
-	var go: Button = modal.add_actions(PlayerCopy.PUBLIC_JOIN_AND_PLAY, func() -> void:
-		modal.close(false)
-		confirm.call(), PlayerCopy.DUELS_NOT_NOW)
-	go.name = "PublicJoinConfirm"
-	OfflineHold.hold_online(go)
-	if bool(names.get("energy_cost", false)): EnergyChip.on_button(go, 18)
-	go.grab_focus()
-	return modal
-
-## The first time the list opens with the switch off, or the first post or join
-## before the community rules are accepted (board 6.2). `show_name`: the name
+## The first time public duels are used with the switch off, or before the community
+## rules are accepted (board 6.2). `show_name`: the name
 ## switch as it is now. `action`: the go button's words, Turn on while the switch
 ## is off, else Continue (public duels are on by default). confirm(show_name)
 ## runs after the card closes.
@@ -282,15 +220,3 @@ static func _point(icon: Texture2D, words: String) -> HBoxContainer:
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	line.add_child(label)
 	return line
-
-## The other pair's words in a join line: "Kite's pair", or "the other pair" when nobody there shows a name.
-static func _pair_name(seats: Array) -> String:
-	for held: Dictionary in seats:
-		if not held.open and str(held.name) != PlayerCopy.PUBLIC_A_PLAYER: return PlayerCopy.PUBLIC_PAIR_OF % held.name
-	return PlayerCopy.PUBLIC_THE_OTHER_PAIR
-
-## The named player whose partner seat is open on a pair, or "".
-static func _lone_open(seats: Array) -> String:
-	if seats.size() != 2 or seats[0].open == seats[1].open: return ""
-	var taken: Dictionary = seats[1] if seats[0].open else seats[0]
-	return str(taken.name)

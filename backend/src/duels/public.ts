@@ -1,26 +1,25 @@
 import { fail, ok, type Outcome } from "../protocol";
 import { shownName } from "../display-names";
-import { servedLook } from "../leaderboards/run-looks";
 import type { Look } from "../pollen/catalog";
 import type { ChapterKey } from "../v2/chapter-types";
 import { decide, giveUp, isFinal, knownKey, lastActivity, wearLooks, type Deadline, type Duel, type GiveUpMode, type SeatView, type Side } from "./model";
 import { MAX_PUBLIC_DUEL_MS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS } from "./rules";
 
 /**
- * Public duels: a friend duel whose seats fill from a list, with players who may not know each other. Pure: like
- * model.ts, every function changes the duel in place and answers; the board's store runs each in one transaction.
+ * Public duels: a friend duel with players who may not know each other, made by the match queue (queue/matching.ts).
+ * Pure: like model.ts, every function changes the duel in place and answers; the board's store runs each in one transaction.
  *
  * Seats are numbered 0 to 3: side 0 holds seats 0 and 1, side 1 seats 2 and 3, in `members` order. A seat is open
  * while its member is null and it is not `gone` (a player who entered the room and then left, or was erased, never
  * hands the seat on, since a room's guest can't be replaced mid-run). A seat whose player never entered the room
- * goes back on the list when they leave. Labels are the player's shown name, kept only when they chose to show it
+ * is open again when they leave. Labels are the player's shown name, kept only when they chose to show it
  * ("Show my name", leaderboards/member.ts), checked again whenever they are served; null draws as "A player".
  *
  * Give up (model.ts giveUp): whoever holds the seat beside you answers, friend or stranger, and both seats of a side
  * that gave up forfeit their held extra, as a leaver's does. A side whose seat beside is open has no Give up: it ends
  * by itself (nobody_joined). A seat never entered is still given back at once (publicLeave).
  *
- * Time rules, read lazily like every duel's (publicDeadlines): open spots stay listed PUBLIC_OPEN_MS, and a duel that
+ * Time rules, read lazily like every duel's (publicDeadlines): open spots stay open PUBLIC_OPEN_MS, and a duel that
  * still has one then ends as nobody_joined; a duel nobody played for PUBLIC_STALL_MS, or older than
  * MAX_PUBLIC_DUEL_MS, ends as stalled.
  *
@@ -28,14 +27,9 @@ import { MAX_PUBLIC_DUEL_MS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS } from "./rules";
  * `forfeit`, and only when both sides were fully seated at some point (`full_once`).
  *
  * Ids never leave the server: views carry ids only for the viewer and players they already know (their party, a
- * friend checked at posting or joining), and the list row (rowFor) carries none.
+ * friend checked at matching).
  */
-/**
- * `hidden`: strangers may not meet this seat's player now (their switch is off, or they were paused after reports:
- * leaderboards/member.ts publicOpenTo), so the duel stays off the list while they hold it. Per seat, so one player's
- * change never lists a duel another player in it keeps off. A seat taken again starts clear.
- */
-export type PublicSeat = { label: string | null; entered?: true; gone?: true; hidden?: true };
+export type PublicSeat = { label: string | null; entered?: true; gone?: true };
 export type PublicState = {
   posted_ms: number; open_until_ms: number;
   /** Four seats in seat order. */
@@ -45,25 +39,6 @@ export type PublicState = {
   /** Seats that forfeited their held extra while the duel ran (a leave); the result adds a stall's. */
   forfeit?: number[];
 };
-export type JoinAs = "alone" | "party";
-export type SpotAnswer = { seat: number } | { reason: "seat_taken" | "full" | "one_left" | "split" };
-
-/** The seat a join would take (game/tests/fixtures/public_duels/spots.json; the phone mirrors it in services/public_duel_spots.gd). */
-export function spotFor(open: readonly boolean[], as: JoinAs, wanted: number | null): SpotAnswer {
-  const pairOpen = (side: number) => open[side * 2] && open[side * 2 + 1];
-  if (as === "alone") {
-    if (wanted !== null) return open[wanted] ? { seat: wanted } : { reason: "seat_taken" };
-    const beside = open.findIndex((free, seat) => free && !open[seat ^ 1]);
-    if (beside >= 0) return { seat: beside };
-    const first = open.findIndex(free => free);
-    return first >= 0 ? { seat: first } : { reason: "full" };
-  }
-  if (wanted !== null) return pairOpen(wanted >> 1) ? { seat: wanted & ~1 } : open[wanted] ? { reason: "split" } : { reason: "seat_taken" };
-  for (const side of [0, 1]) if (pairOpen(side)) return { seat: side * 2 };
-  const count = open.filter(Boolean).length;
-  return { reason: count === 0 ? "full" : count === 1 ? "one_left" : "split" };
-}
-
 const sideOfSeat = (duel: Duel, seat: number): Side => duel.sides[seat >> 1]!;
 /** The player in `seat`, or null (also on a ghost race, which has no second side). */
 export function holder(duel: Duel, seat: number): string | null { return duel.sides[seat >> 1]?.members[seat & 1] ?? null; }
@@ -79,12 +54,6 @@ export function openSeats(duel: Duel): boolean[] {
 export function seated(duel: Duel): string[] {
   return [0, 1, 2, 3].map(seat => holder(duel, seat)).filter((id): id is string => id !== null);
 }
-/** Whether the duel is on the list now: running, inside its window, with a spot open and nobody in it hidden (switched off or paused). */
-export function listed(duel: Duel, now: number): boolean {
-  return !!duel.public && duel.status === "running" && now < duel.public.open_until_ms && !hiddenSeat(duel) && openSeats(duel).some(Boolean);
-}
-const hiddenSeat = (duel: Duel) => duel.public!.seats.some((seat, index) => seat.hidden && holder(duel, index) !== null && !seat.gone);
-
 export type PublicPost = { duel_id: string; board: string; chapter: ChapterKey; steps: number; players: string[]; labels: (string | null)[]; looks?: (Look | undefined)[]; known: string[] };
 /** A posted duel: the poster (and partner) on side 0, every other seat open. Running at once: there is no challenge step. */
 export function newPublicDuel(post: PublicPost, now: number): Duel {
@@ -104,28 +73,6 @@ function seatPlayers(duel: Duel, first: number, players: readonly string[], labe
     if (looks) wearLooks(side, id => id === player ? looks[index] : undefined);
   });
   if (!openSeats(duel).some(Boolean)) duel.public!.full_once = true;
-}
-
-export type PublicClaim = { players: string[]; as: JoinAs; seat: number | null; labels: (string | null)[]; looks?: (Look | undefined)[];
-  /** Players the joiners blocked or who blocked them: a duel holding one is never joined. */
-  avoid: string[];
-  /** Known pairs to add: the party joining together. */
-  known: string[] };
-/**
- * Takes the spot a join asks for, in the board's transaction after settle. A repeat by players already seated answers
- * their seat; a join that lost the race, came after the duel left the list, or meets a blocked player is spot_taken.
- */
-export function claimSeats(duel: Duel, claim: PublicClaim, now: number): Outcome<{ seat: number }> {
-  if (!duel.public) return fail(404, "duel_not_found");
-  const held = claim.players.map(player => seatOf(duel, player));
-  if (held.every(seat => seat >= 0)) return ok({ seat: Math.min(...held) });
-  if (held.some(seat => seat >= 0) || !listed(duel, now) || seated(duel).some(id => claim.avoid.includes(id))) return fail(409, "spot_taken");
-  const spot = spotFor(openSeats(duel), claim.as, claim.seat);
-  if (!("seat" in spot)) return fail(409, "spot_taken");
-  seatPlayers(duel, spot.seat, claim.players, claim.labels, claim.looks);
-  duel.known = [...new Set([...duel.known, ...claim.known])].sort();
-  duel.updated_ms = now;
-  return ok({ seat: spot.seat });
 }
 
 /** A side's room met a player: the room's claim (its host) or a guest the room asks the board about. Marks the seat entered. */
@@ -167,7 +114,7 @@ function endSide(duel: Duel, seat: number, now: number, blocked: boolean): void 
 }
 
 /**
- * Leave, by seat (PLAN 5). A seat whose player never entered the room goes back on the list, or, held by the last
+ * Leave, by seat (PLAN 5). A seat whose player never entered the room is given back, or, held by the last
  * player in the duel, withdraws it. After entering, only a block of your own partner (`blocked`) ends the side alone,
  * costing neither of you the held extra; any other leave is the ask to give up (model.ts giveUp).
  */
@@ -204,7 +151,7 @@ export function forfeitSide(duel: Duel, index: 0 | 1): void {
 
 /**
  * Account erasure in a public duel (PLAN 12): the player's id goes and the duel carries on for everyone else. Running,
- * the last player in it withdraws it; a seat never entered goes back on the list; otherwise their side ends as if they
+ * the last player in it withdraws it; a seat never entered is given back; otherwise their side ends as if they
  * left, and their held extra is forfeit. Final, their seat forfeits. Answers true: model.ts forgetPlayer has nothing to add.
  */
 export function publicForget(duel: Duel, player: string, now: number): boolean {
@@ -244,7 +191,7 @@ export function stallForfeits(duel: Duel): number[] {
  * the room has no guest to name, so its note leaves the turn empty, yet the next move is the other seat's. A view
  * points at that seat, open ("Waiting for a partner") or held by someone who has not entered yet (their turn). Only
  * views read it: the stored turn stays empty, so the seat is never marked entered (enterSeat), a player who never
- * entered still gives the seat back when they leave, and stallForfeits, openSeats and the list read the duel as
+ * entered still gives the seat back when they leave, and stallForfeits, openSeats read the duel as
  * before. -1 when the side's turn is anything else.
  */
 export function publicWaitingSlot(duel: Duel, side: Side): number {
@@ -294,51 +241,11 @@ export function publicView(duel: Duel): { posted_ms: number; open_until_ms: numb
   return { posted_ms: state.posted_ms, open_until_ms: state.open_until_ms, seats_open: openSeats(duel).filter(Boolean).length };
 }
 
-/**
- * A listed duel as the list keeps it on the server (duels/directory.ts): seat ids stay here, for the reader's block
- * filter, and never reach a phone (rowFor). Null once the duel is off the list.
- */
-export type ListingSeat = { id: string | null; open: boolean; label: string | null; look?: Look };
-/** A side's `played`: it has played a turn (steps count whole stages, so they stay 0 through its first turns). */
-export type Listing = { duel_id: string; board: string; posted_ms: number; open_until_ms: number; steps: number; seats_open: number; sides: { steps: number; played?: true; seats: ListingSeat[] }[] };
-export function listingOf(duel: Duel, now: number): Listing | null {
-  if (!listed(duel, now)) return null;
-  const state = duel.public!, open = openSeats(duel);
-  return { duel_id: duel.duel_id, board: duel.board, posted_ms: state.posted_ms, open_until_ms: state.open_until_ms, steps: duel.steps, seats_open: open.filter(Boolean).length,
-    sides: duel.sides.map((side, index) => ({ steps: side!.steps, ...(side!.last_ms !== null ? { played: true as const } : {}), seats: [0, 1].map(slot => {
-      const seat = index * 2 + slot, id = side!.members[slot], look = side!.looks?.[slot];
-      return { id, open: open[seat], label: id === null ? null : state.seats[seat].label, ...(id !== null && look && Object.keys(look).length ? { look } : {}) };
-    }) })) };
-}
-
-/** A list row as one reader's phone gets it: no ids, `mine` when they are in it, `you` on their seat. */
-export type ListRow = { duel_id: string; board: string; posted_ms: number; open_until_ms: number; steps: number; mine: boolean;
-  sides: { steps: number; played?: true; seats: { open: boolean; label: string | null; you?: true; look?: Look }[] }[] };
-export function rowFor(listing: Listing, reader: string, looks: boolean): ListRow {
-  const ids = listing.sides.flatMap(side => side.seats.map(seat => seat.id));
-  return { duel_id: listing.duel_id, board: listing.board, posted_ms: listing.posted_ms, open_until_ms: listing.open_until_ms, steps: listing.steps, mine: ids.includes(reader),
-    sides: listing.sides.map(side => ({ steps: side.steps, ...(side.played ? { played: true as const } : {}), seats: side.seats.map(seat => ({ open: seat.open, label: servedLabel(seat.label),
-      ...(seat.id !== null && seat.id === reader ? { you: true as const } : {}), ...(looks && seat.look ? { look: servedLook(seat.look) } : {}) })) })) };
-}
-
 /** Sets `player`'s label on every seat they hold (a changed name or name choice). Returns whether it changed. */
 export function relabel(duel: Duel, player: string, label: string | null, now: number): boolean {
   const seat = duel.public ? seatOf(duel, player) : -1;
   if (seat < 0 || duel.public!.seats[seat].label === label) return false;
   duel.public!.seats[seat].label = label;
-  duel.updated_ms = now;
-  return true;
-}
-
-/**
- * Marks `player`'s seat hidden or clear (their switch, or a pause after reports): a duel with a hidden seat leaves the
- * list, and the claim (claimSeats, through listed) refuses it in the same transaction. Returns whether it changed.
- */
-export function hide(duel: Duel, player: string, hidden: boolean, now: number): boolean {
-  // A duel that is over never lists again: its row is left as it is (no write for a switch or a pause).
-  const seat = duel.public && duel.status === "running" ? seatOf(duel, player) : -1;
-  if (seat < 0 || !!duel.public!.seats[seat].hidden === hidden) return false;
-  if (hidden) duel.public!.seats[seat].hidden = true; else delete duel.public!.seats[seat].hidden;
   duel.updated_ms = now;
   return true;
 }

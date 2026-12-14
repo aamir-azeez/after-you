@@ -18,7 +18,7 @@ extends "res://presentation/duels/duel_page_base.gd"
 ## hands it in through show_duel(); nothing here polls or draws per frame.
 ## A public duel (boards 3 to 6) adds the PUBLIC tag, draws its seats through
 ## public_seats.gd (an open seat is a ring, a stranger a pip you can tap for
-## their card: stranger_requested), says which spots are open on the list, and
+## their card: stranger_requested), and
 ## shows the duel extra held for you so far (`held`, from the detail read).
 const DuelModel = preload("res://services/duel_model.gd")
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
@@ -119,10 +119,10 @@ func _render() -> void:
 	Kit.clear(_sides)
 	for index: int in [view.mine, 1 - view.mine]: _sides.add_child(_side_card(index))
 	var ahead := DuelModel.ahead_line(view)
-	_note.text = _public_note() if DuelModel.is_public(view) and _open_anywhere() else ahead + "." if not ahead.is_empty() else ""
+	_note.text = ahead + "." if not ahead.is_empty() else ""
 	_held.visible = int(held.get("amount", 0)) > 0 and held.get("state") == "running"
 	if _held.visible: _held.text = PlayerCopy.PUBLIC_HELD_LINE % PollenMoney.grouped(int(held.amount))
-	# The line only says something when a pair is ahead, a public spot is open or a duel extra is held.
+	# The line only says something when a pair is ahead or a duel extra is held.
 	_info.visible = not _note.text.is_empty() or _held.visible
 	_render_card()
 
@@ -365,19 +365,6 @@ func _public_seats(row: HBoxContainer, index: int) -> void:
 		var made := Seats.seat(seats[slot], slot, edge, false, tap, 19)
 		made.name = "DuelSeat%d_%d" % [index, slot]
 		row.add_child(made)
-
-## Whether any seat of the duel is still open on the list.
-func _open_anywhere() -> bool:
-	return DuelModel.open_seats(view, 0) + DuelModel.open_seats(view, 1) > 0
-
-## The info line while spots are open: yours, the other pair's beside a named player, or the list's.
-func _public_note() -> String:
-	if DuelModel.open_seats(view, view.mine) == 1: return PlayerCopy.PUBLIC_NOTE_YOUR_SPOT
-	var other := 1 - int(view.mine)
-	if DuelModel.open_seats(view, other) == 1:
-		for slot in range(2):
-			if not DuelModel.seat(view, other, slot).get("open", true): return PlayerCopy.PUBLIC_NOTE_THEIR_SPOT % DuelModel.seat_name(view, other, slot, name_of)
-	return PlayerCopy.PUBLIC_NOTE_SPOTS
 
 ## After the subtitle: the time left tag (board A3), and the PUBLIC tag while the duel is public.
 func _show_tags() -> void:

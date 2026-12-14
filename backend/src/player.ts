@@ -237,10 +237,9 @@ export class Player extends DurableObject<Env> {
    * auth() uses it only on the routes that write the name into a room (display-names.ts namesRoomRoute).
    * `pollen`: also the player's Full Journey end (fj_until), for routes that write it into a room while Pollen earning is on.
    */
-  authorizeNamed(deviceHash: string, pollen = false, looks = false, token = false): { authorized: boolean; linked: boolean; platform?: boolean; display_name?: string | null; fj_until?: number; look?: Look; safety_token?: string } {
+  authorizeNamed(deviceHash: string, pollen = false, looks = false): { authorized: boolean; linked: boolean; platform?: boolean; display_name?: string | null; fj_until?: number; look?: Look } {
     const identity = this.authorized(deviceHash);
-    return identity ? { authorized: true, linked: true, platform: identity.platform_linked === true, display_name: identity.display_name ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks),
-      ...(token ? { safety_token: this.safetyToken } : {}) } : { authorized: false, linked: true };
+    return identity ? { authorized: true, linked: true, platform: identity.platform_linked === true, display_name: identity.display_name ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks) } : { authorized: false, linked: true };
   }
   /** Balance events (balance-events.ts): whether this player counts as paid. Only called while the events are on. */
   private readonly paidNow = (): boolean => {
@@ -670,8 +669,7 @@ export class Player extends DurableObject<Env> {
    * The friends list's block checks (friends-routes.ts) this instance already made: the friends neither of the pair has
    * blocked, and those one of them has, each with when it was checked. A new block involving this player always comes
    * with rotateSafetyToken, which starts a new generation, so a clear pair stays clear until then (FRIEND_BLOCK_CLEAR_MS
-   * at most). An unblock rotates nothing, so a hidden pair is checked again after FRIEND_BLOCK_HIDDEN_MS, as ownBlocks
-   * does. Memory only: a new instance checks every friend once, under a new random generation, so a read that began on an
+   * at most). An unblock rotates nothing, so a hidden pair is checked again after FRIEND_BLOCK_HIDDEN_MS. Memory only: a new instance checks every friend once, under a new random generation, so a read that began on an
    * evicted instance keeps nothing.
    */
   private friendBlocks: { generation: string; clear: Map<string, number>; hidden: Map<string, number> } = { generation: randomToken(16), clear: new Map(), hidden: new Map() };

@@ -125,7 +125,7 @@ export function duelsAt(env: Env, key: string) {
     act: async (id: string, action: DuelAction) => (await stub.duelAct(id, action)) as unknown as Outcome<{ duel: Duel; room?: SideRoom }>,
     progress: async (id: string, note: ProgressNote, proof?: FinishProof, actor?: string) => (await stub.duelProgress(id, note, proof, actor)) as unknown as Outcome<Duel>,
     /** A player's label or list pause on the public duels named (duels/public-routes.ts). */
-    publicPlayer: (player: string, ids: string[], change: { label?: string | null; hidden?: boolean }) => stub.duelPublicPlayer(player, ids, change),
+    publicPlayer: (player: string, ids: string[], label: string | null) => stub.duelPublicPlayer(player, ids, label),
     /** Keeps a final duel's pay as `player`'s read showed it (payout-receipt.ts). */
     receipt: (id: string, player: string, shown: PayoutShown) => stub.duelReceipt(id, player, shown)
   };
@@ -521,7 +521,7 @@ async function duelAction(env: Env, reach: Reach, player: string, key: string, d
   }
   if (action === "decline" || action === "leave") {
     const answer = unwrap(await duelsAt(env, key).act(duelId, { kind: action, player }));
-    // A public seat left before entering goes back on the list: the leaver is no longer in the duel (public.ts).
+    // A public seat left before entering is given back: the leaver is no longer in the duel (public.ts).
     const view = viewFor(answer.duel, player, shownLooks, now);
     return view ? { schema_version: 1, duel: view } : { schema_version: 1, duel: null, left: true };
   }
@@ -570,18 +570,17 @@ async function duelDetail(env: Env, player: string, duel: Duel, now: number): Pr
 
 /**
  * The signed-in routes under /v1/duels; null for any other path or while duels are off. `look`: the caller's
- * look from auth() while looks are on (pollen/looks-routes.ts looksDuelRoute), undefined otherwise. `safetyToken`: the
- * caller's, which auth() gives the public list read (public-routes.ts publicListRoute).
+ * look from auth() while looks are on (pollen/looks-routes.ts looksDuelRoute), undefined otherwise.
  */
-export async function routeDuels(request: Request, path: string, player: string, env: Env, look?: Look, safetyToken?: string): Promise<unknown | null> {
+export async function routeDuels(request: Request, path: string, player: string, env: Env, look?: Look): Promise<unknown | null> {
   if ((path !== DUELS_PREFIX && !path.startsWith(DUELS_PREFIX + "/")) || !duelsOn(env)) return null;
   const now = Date.now();
   // PUT is only the public duels switch.
-  if (request.method === "PUT" && path.startsWith(PUBLIC_PREFIX) && publicDuelsOn(env)) return routePublicDuels(request, path, player, env, now, await boundedJson(request, 1024), look);
+  if (request.method === "PUT" && path.startsWith(PUBLIC_PREFIX) && publicDuelsOn(env)) return routePublicDuels(request, path, player, env, now, await boundedJson(request, 1024));
   if (request.method === "GET") {
     if (path === DUELS_PREFIX) return lobby(env, player, now, look);
     if (path === DUELS_PREFIX + "/ghosts") return ghosts(env, boardKeys());
-    if (path.startsWith(PUBLIC_PREFIX) && publicDuelsOn(env)) { const answer = await routePublicDuels(request, path, player, env, now, null, look, safetyToken); if (answer !== null) return answer; }
+    if (path.startsWith(PUBLIC_PREFIX) && publicDuelsOn(env)) { const answer = await routePublicDuels(request, path, player, env, now, null); if (answer !== null) return answer; }
     const match = DUEL_PATH.exec(path);
     if (match && !match[3]) return duelAction(env, clientReach(request), player, boardOf(match[1]), match[2], undefined, null, now);
     if (match?.[3] === "their-run") return theirRun(env, player, boardOf(match[1]), match[2], now);
@@ -590,7 +589,7 @@ export async function routeDuels(request: Request, path: string, player: string,
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const input = await boundedJson(request, 2048);
   // Public duels (public-routes.ts), absent while PUBLIC_DUELS is off.
-  if (path.startsWith(PUBLIC_PREFIX) && publicDuelsOn(env)) { const answer = await routePublicDuels(request, path, player, env, now, input, look); if (answer !== null) return answer; }
+  if (path.startsWith(PUBLIC_PREFIX) && publicDuelsOn(env)) { const answer = await routePublicDuels(request, path, player, env, now, input); if (answer !== null) return answer; }
   const partyMatch = PARTY_PATH.exec(path);
   if (partyMatch) return partyRoute(env, partyMatch[1], player, input, now, look);
   if (path === DUELS_PREFIX + "/challenge") return challenge(env, clientReach(request), player, input, now, look);

@@ -7,8 +7,7 @@ import { JOIN_VERSIONS, RELAY_FLAG, RELAY_KEY } from "./relay-chain";
 import { boardKey, boardKeys } from "../src/leaderboards/boards";
 import { deriveJobToken } from "../src/leaderboards/job-token";
 import { roomMasks } from "../src/v2/public-room";
-import { newPublicDuel } from "../src/duels/public";
-import { MAX_BOARD_PUBLIC, MAX_MEMBER_DUELS } from "../src/duels/rules";
+import { MAX_MEMBER_DUELS } from "../src/duels/rules";
 import { forgetViews } from "../src/leaderboards/view-cache";
 import { energyView } from "../src/pollen/energy";
 import { purse, setPurse } from "../src/pollen/currency";
@@ -461,20 +460,6 @@ describe("the match queue", () => {
     expect(await inQueue("friend", queue => queue.claim("friend", t0 + 3))).toBeNull();
     // Past the avoid they group again.
     expect((await inQueue("friend", queue => queue.claim("friend", t0 + 3 + QUEUE_RULES.retry_avoid_ms)))?.players.sort()).toEqual(["p1", "p2"]);
-  });
-
-  it("makes a full duel on a board that already lists its public limit, which a full duel never joins", async () => {
-    const chapter = CHAPTERS.find(row => `${row.adapter.key.level_id}@${row.adapter.key.level_version}` === RELAY)!.adapter;
-    const board = env.LEADERBOARD_BOARDS.getByName(RELAY);
-    for (let n = 0; n < MAX_BOARD_PUBLIC; n++) {
-      const duel = newPublicDuel({ duel_id: n.toString(16).padStart(32, "0"), board: RELAY, chapter: { ...chapter.key }, steps: chapter.stages.length, players: ["P" + String(n).padStart(21, "0")], labels: [null], known: [] }, Date.now());
-      expect(await board.duelCreate(duel)).not.toBeNull();
-    }
-    const four = [await player(), await player(), await player(), await player()];
-    for (const account of four.slice(0, 3)) await ok(join(account, "duel"));
-    const made = (await ok(join(four[3], "duel"))).entries[0];
-    expect(made.state).toBe("matched");
-    expect(made.match!.duel_id).toMatch(/^[a-f0-9]{32}$/);
   });
 
   it("lets a group go when the board cannot take its duel, rather than holding its entries proposed", async () => {

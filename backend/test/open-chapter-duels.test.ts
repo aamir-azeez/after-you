@@ -12,11 +12,11 @@ import { forgetReplays } from "../src/leaderboards/replays";
 import { deriveJobToken } from "../src/leaderboards/job-token";
 import { encodeProof } from "../src/leaderboards/proofs";
 import { entryId, pairKey, type LeaderboardRun } from "../src/leaderboards/run";
-import { forgetCachedListings } from "../src/duels/public-list";
 import type { Duel, DuelView } from "../src/duels/model";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
 import { PROOF_WAIT_MS, RETRY_PENALTY_TICKS } from "../src/duels/rules";
 import { POLLEN_CLIENT, configJson, openCostly } from "./config";
+import { madePublicDuel } from "./public-duel";
 import { JOIN_VERSIONS, RELAY_FLAG, RELAY_KEY, nest, unassistedRelay, type Json, type RelayStage } from "./relay-chain";
 
 // Duels on an open turns chapter, end to end through the Worker, tested once for every chapter: Relay Isles@3 stands for
@@ -80,7 +80,7 @@ const operator = async (action: string, body: unknown) =>
 const shared = env as unknown as Any;
 let boardEnv: Any | null = null, boardConfig: unknown;
 beforeEach(async () => {
-  shared.POLLEN_SECRET = SECRET; await forgetViews(boardKeys()); forgetReplays(); await forgetCachedListings();
+  shared.POLLEN_SECRET = SECRET; await forgetViews(boardKeys()); forgetReplays();
   await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), instance => {
     boardEnv = Reflect.get(instance, "env") as Any; boardConfig = boardEnv.CONFIG; boardEnv.CONFIG = ON.CONFIG;
   });
@@ -216,10 +216,8 @@ describe("duels on an open turns chapter", () => {
   it("time a public duel per stage, and decide it once both runs are checked", async () => {
     const [poster, lone, p1, p2] = await Promise.all([ruled(), ruled(), ruled(), ruled()]);
     await partner(p1, p2);
-    const posted = (await ok<{ duel: DuelView }>(call("/v1/duels/public", "POST", poster, { schema_version: 1, idempotency_key: crypto.randomUUID(), board: RELAY, as: "alone" }))).duel;
+    const posted = await madePublicDuel([poster, lone, p1, p2].map(account => account.player_id), RELAY);
     expect(posted.steps).toBe(chain.length);
-    const join = (account: Account, as: string) => ok(call(`/v1/duels/public/${RELAY}/${posted.duel_id}/join`, "POST", account, { schema_version: 1, idempotency_key: crypto.randomUUID(), as, seat: null }));
-    await join(lone, "alone"); await join(p1, "party");
     const a = await play(poster, lone, posted), b = await play(p1, p2, posted);
     expect((await a.post(lone)).status).toBe(200);
     expect((await b.post(p2)).status).toBe(200);

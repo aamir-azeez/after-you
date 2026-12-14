@@ -2,8 +2,7 @@ extends "res://presentation/duels/duel_page_base.gd"
 ## The Duels lobby, your pair's duel home (duels-concepts OWNER-CHOSEN-lobby):
 ## - Your party: both pips, the room boost line while it applies, and Party;
 ## - Open duels: challenges to your pair with Accept and Not now, and the ones
-##   you sent, waiting; then Public duels (while the server has them, board 1A)
-##   and Race a recorded run;
+##   you sent, waiting; then Race a recorded run;
 ## - Your duels, in two tabs (board forfeit-finished A1, A2), each counting its tiles:
 ##   Going, running duels and ghost races as tiles with both pairs' dots and
 ##   times; Finished, result tiles for the week they show, then Not played, the
@@ -52,7 +51,6 @@ signal start_requested
 signal challenge_requested
 signal party_requested
 signal ghosts_requested
-signal public_requested
 ## A tile's or challenge's button: "accept", "decline", "play", "open" or "result".
 signal duel_action(view: Dictionary, action: String, control: Control)
 signal refresh_requested
@@ -64,10 +62,6 @@ var me := ""
 var name_of: Callable
 ## The party's room boost percent this phone knows of (this player's own Full Journey).
 var boost_percent := 0
-## Whether the server has public duels open: the Public duels row shows only then.
-var public_shown := false
-## The player's switch as the duels client keeps it (services/duels_client.gd public_on), set by the flow: the row's words before a lobby brings its own.
-var public_on := true
 ## The energy meter's pill beside the title (presentation/duels/energy_meter.gd), or null while
 ## the server charges no energy; set by the flow before the lobby opens.
 var energy_meter: Control = null
@@ -87,8 +81,6 @@ var _empty: VBoxContainer
 var empty_art := EMPTY_ART
 var _overlay: CanvasLayer
 var _gate: BusyTapGate
-var _public_row: Button
-var _public_note: Label
 ## The Your duels tab shown: "going" or "finished". A new lobby page opens on Going.
 var _tab := "going"
 ## The match queue (queue_duels): the card in Your duels, the count chip and the pair line show only while
@@ -189,7 +181,6 @@ func _build() -> void:
 	left_column.add_child(Kit.text(PlayerCopy.DUELS_OPEN, 28 if compact else 32, UiTokens.CREAM, true))
 	_open_list = Kit.scrolling_list(left_column, 10)
 	_open_list.name = "DuelsOpenList"
-	left_column.add_child(_public_entry())
 	left_column.add_child(_ghost_row())
 	var right := Kit.panel("DuelsYours")
 	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -221,7 +212,6 @@ func _build() -> void:
 
 func _render() -> void:
 	_render_party()
-	_render_public()
 	Kit.clear(_open_list)
 	Kit.clear(_tiles)
 	Kit.clear(_empty)
@@ -572,44 +562,6 @@ func _public_pips(view: Dictionary, index: int) -> Control:
 	for slot in range(2):
 		pair.add_child(Seats.seat(seats[slot], slot, 36.0, false, Callable(), 13, false))
 	return pair
-
-## The Public duels row (board 1A), above Race a recorded run: it opens the list, or while the
-## player's switch is off reads "Play with players you don't know" and opens the first-time card.
-func _public_entry() -> Control:
-	_public_row = Button.new()
-	_public_row.name = "DuelsPublic"
-	_public_row.custom_minimum_size = Vector2(0, 84)
-	_public_row.visible = public_shown
-	ThemeRules.secondary(_public_row)
-	_public_row.pressed.connect(func(): public_requested.emit())
-	var line := HBoxContainer.new()
-	line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	line.offset_left = 12
-	line.offset_right = -14
-	line.add_theme_constant_override("separation", 10)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_public_row.add_child(line)
-	var pair := Kit.pips(Vector2(30, 38), [me, null], me, [{}, {}], -6)
-	line.add_child(pair)
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.alignment = BoxContainer.ALIGNMENT_CENTER
-	words.add_theme_constant_override("separation", 0)
-	words.add_child(Kit.text(PlayerCopy.PUBLIC_DUELS_ROW, 21, UiTokens.CREAM, true))
-	_public_note = Kit.text(PlayerCopy.PUBLIC_DUELS_ROW_NOTE, 16, UiTokens.SOFT)
-	words.add_child(_public_note)
-	line.add_child(words)
-	line.add_child(_icon(preload("res://assets/ui/settings/chevron.svg"), 20))
-	return _public_row
-
-## The row's words follow the player's switch: off, it invites them in.
-func _render_public() -> void:
-	if not is_instance_valid(_public_row): return
-	_public_row.visible = public_shown
-	# It reads the list from the server: greyed while the phone is offline.
-	OfflineHold.hold_online(_public_row)
-	var on: bool = _lobby.get("public", {}).get("on", public_on)
-	_public_note.text = PlayerCopy.PUBLIC_DUELS_ROW_NOTE if on else PlayerCopy.PUBLIC_DUELS_ROW_OFF
 
 func _ghost_row() -> Control:
 	var button := Button.new()

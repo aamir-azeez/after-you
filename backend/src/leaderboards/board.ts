@@ -12,7 +12,6 @@ import { fail, type Outcome } from "../protocol";
 import { DuelStore, type DuelAction, type DuelReplayWork, type FinishProof, type RunCopyWork } from "../duels/store";
 import type { PayoutShown } from "../duels/payout-receipt";
 import { announceDuelNews } from "../duels/news";
-import { sendListings } from "../duels/directory";
 import { duelRunChecksOn } from "../duels/turn-hook";
 import { replaySplits } from "../duels/ticks";
 import { beatsOurRun, type OurRunView } from "./our-run";
@@ -107,8 +106,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
     this.rewards = new BoardRewardLedger(ctx.storage);
     // A duel that moved past a milestone tells its other players over the live socket (duels/news.ts), after the reply.
     // Duel run checks are read from this object's own CONFIG at each call (duels/turn-hook.ts duelRunChecksOn).
-    // A public duel whose listing changed is sent to the list across chapters (duels/directory.ts), after the reply too.
-    this.duels = new DuelStore(ctx.storage, news => ctx.waitUntil(announceDuelNews(env, news)), () => duelRunChecksOn(env), changes => ctx.waitUntil(sendListings(env, changes)));
+    this.duels = new DuelStore(ctx.storage, news => ctx.waitUntil(announceDuelNews(env, news)), () => duelRunChecksOn(env));
     this.proofs = new BoardProofs(ctx.storage);
     ctx.blockConcurrencyWhile(async () => openLazyStorage(this, ctx.storage, "lb_entries", () => { for (const sql of SCHEMA) ctx.storage.sql.exec(sql); openRewardSync(ctx.storage); }));
   }
@@ -293,7 +291,6 @@ export class LeaderboardBoard extends DurableObject<Env> {
   /** `covered`: the turn's partner, told by the room's own hint (duels/news.ts sendTurnHints), so left out of the news here. */
   duelProgress(duelId: string, note: ProgressNote, proof?: FinishProof, actor?: string, covered?: string): Promise<Outcome<Duel>> { return this.duels.progress(duelId, note, Date.now(), proof, actor ?? null, covered ?? null); }
   /** A player's label or list pause on the public duels named here (duels/public-routes.ts). Returns how many changed. */
-  duelPublicPlayer(player: string, ids: string[], change: { label?: string | null; hidden?: boolean }): number { return this.duels.publicPlayer(player, ids, change, Date.now()); }
   /**
    * The player in `slot` of a top-10 run, for a profile read (profile.ts board ref): only a member who chose to show their name
    * (the same choice that puts names on the row) and only a run the board lists. Null for any other run or slot. Reads only.
@@ -303,6 +300,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
     const member = entry && (slot === 0 || slot === 1) ? entry.data.members[slot] : null;
     return member && member.show && member.name && member.id !== null && shownNames(entry!.data.members) !== null ? member.id : null;
   }
+  duelPublicPlayer(player: string, ids: string[], label: string | null): number { return this.duels.publicPlayer(player, ids, label, Date.now()); }
   /** Keeps a final duel's pay as one player's read showed it, once (duels/payout-receipt.ts). Returns whether it was kept. */
   duelReceipt(duelId: string, player: string, shown: PayoutShown): boolean { return this.duels.receipt(duelId, player, shown); }
   /** The rooms that answered the run copy sweep (duels/their-run-sweep.ts). */

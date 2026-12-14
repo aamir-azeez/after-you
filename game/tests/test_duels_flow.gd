@@ -17,7 +17,6 @@ const DuelPage = preload("res://presentation/duels/duel_page.gd")
 const GhostPage = preload("res://presentation/duels/duel_ghost_page.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
-const ChallengePage = preload("res://presentation/duels/duel_challenge_page.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
@@ -1161,26 +1160,6 @@ func _rules_card(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	await _frames(4)
 	_check(api.requests.any(func(item: Array) -> bool: return item[1] == "/v1/duels/party/accept") and accepted.find_child("PublicFirstTime", true, false) != null, "a party invite accepted shows the rules card after it")
 	accepted.close()
-	await _frames(2)
-	# A partner without the rules: Start a duel's Post duel with them greys with the approved line.
-	api.replies["GET /v1/duels"] = lobby.call(true, false)
-	await reopen.call()
-	flow._open_challenge(true)
-	await _frames(4)
-	var start: CanvasLayer = flow.screen.overlay()
-	_check(start is ChallengePage and start.party_reason == PlayerCopy.PUBLIC_PARTNER_RULES % "Maya", "Post duel with a partner who has not accepted the rules says why: %s" % [start.get("party_reason") if start != null else null])
-	# Maya accepts while the page is up: the next lobby read (the one read path) clears it there.
-	api.replies["GET /v1/duels"] = lobby.call(true, true)
-	flow._refresh()
-	await _frames(6)
-	_check(start.party_reason == "" and start.partner_name == "Maya", "a lobby read after the partner accepted clears the reason on Start a duel")
-	# Maya leaves the party: Start a duel posts alone, never live with a partner who is gone.
-	api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": null, "intact": false, "invites_in": [], "invite_out": null}, "duels": [],
-		"public": {"version": 1, "on": true, "show_name": false, "partner_on": null, "paused": false, "running": 0, "rules": true, "partner_rules": null}}}
-	flow._refresh()
-	await _frames(6)
-	_check(start.partner_name == "" and not start._posting_party(), "a partner who left takes With partner off Start a duel")
-	if start != null: start.close()
 	await _frames(2)
 	flow.close()
 	await _frames(2)

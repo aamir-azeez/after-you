@@ -5,7 +5,7 @@ import { applyParty, blankParty, giveUpFreeAt, noteLook } from "../src/duels/par
 import { replaySplits, runProgress, stageProgress, validPenalty, validSplits } from "../src/duels/ticks";
 import { stageShares } from "../src/leaderboards/run";
 import { timelineShares } from "../src/v2/open-turns";
-import { claimSeats, newPublicDuel, publicWaitingSlot } from "../src/duels/public";
+import { newPublicDuel, openSeats, publicWaitingSlot } from "../src/duels/public";
 import { encodeBlob } from "../src/blob-codec";
 import type { CheckpointV2 } from "../src/v2/protocol";
 import { price } from "../src/pollen/earn";
@@ -17,6 +17,14 @@ import { isoWeek } from "../src/pollen/week";
 const [A1, A2, B1, B2, X] = ["a1".padEnd(22, "a"), "a2".padEnd(22, "a"), "b1".padEnd(22, "b"), "b2".padEnd(22, "b"), "xx".padEnd(22, "x")];
 const CHAPTER = { level_id: "relay-isles", level_version: 3, definition_hash: "f".repeat(64) };
 const T0 = 1_800_000_000_000;
+/** Seats `players` in a public duel with open seats, as a rejoin once did (the queue now seats all four): `seat` for one player, else the first whole open pair. */
+function claimSeats(duel: Duel, claim: { players: string[]; as: "alone" | "party"; seat: number | null; labels: (string | null)[]; avoid: string[]; known: string[] }, now: number) {
+  const open = openSeats(duel), seat = claim.as === "party" ? [0, 2].find(first => open[first] && open[first + 1])! : claim.seat!;
+  claim.players.forEach((player, index) => { duel.sides[(seat + index) >> 1]!.members[(seat + index) & 1] = player; duel.public!.seats[seat + index] = { label: claim.labels[index] ?? null }; });
+  if (!openSeats(duel).some(Boolean)) duel.public!.full_once = true;
+  duel.updated_ms = now;
+  return { ok: true, value: { seat } };
+}
 /** A turn's note with duel run checks on (DUEL_RUN_CHECKS), as most of these cases are; "duel run checks off" below passes false. */
 const progress = (duel: Duel, note: ProgressNote, now: number) => progressWith(duel, note, now, true);
 

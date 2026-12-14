@@ -455,7 +455,7 @@ static func error_message(code: String, method: int = HTTPClient.METHOD_GET, pat
 ## (a full list, a gone room) and a switched-off feature never get better by retrying.
 static func retry_helps(code: String, status: int) -> bool:
 	if code in PlayerCopy.ERR_RETRY_HELPS: return true
-	if code.ends_with("_disabled") or code == "public_list_full": return false
+	if code.ends_with("_disabled"): return false
 	return status <= 0 or status == 408 or status == 429 or status >= 500
 
 ## The line and the retry flag of a failed result. A result from RoomsApi already carries both; a

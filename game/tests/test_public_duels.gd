@@ -1,25 +1,18 @@
 extends SceneTree
-## Public duels on the phone: the spot rules against the server's own table
-## (tests/fixtures/public_duels/spots.json), the replies the phone keeps (list
-## rows, a public duel view, the lobby's switch part, the held duel extra and
-## its receipt line), how a seat is named (never by a stranger's id), and every
-## surface that shows one: the list (board 2), the join cards (3, 4), Start a
-## duel's Anyone (5A), a lobby tile (5C), the duel page with its stranger card
-## and block card (6.3, 6.4), the first-time card (6.2), the result's held
-## extra, Settings' rows (6.1) and Reports & blocked players. Layouts are checked
-## at phone sizes. Synthetic ids only.
+## Public duels on the phone (made by the match queue): the replies the phone keeps (a public duel
+## view, the lobby's switch part, the held duel extra and its receipt line), how a seat is named (never
+## by a stranger's id), and every surface that shows one: a lobby tile (5C), the duel page with its
+## stranger card and block card (6.3, 6.4), the first-time and rules cards (6.2), the result's held
+## extra, Settings' rows (6.1) and Reports & blocked players. Layouts are checked at phone sizes.
+## Synthetic ids only.
 const SafeArea = preload("res://presentation/safe_area.gd")
-const Spots = preload("res://services/public_duel_spots.gd")
-const PublicClient = preload("res://services/public_duels_client.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const DuelModel = preload("res://services/duel_model.gd")
-const ListPage = preload("res://presentation/duels/public_list_page.gd")
 const Sheets = preload("res://presentation/duels/public_sheets.gd")
 const Seats = preload("res://presentation/duels/public_seats.gd")
 const DuelsScreen = preload("res://presentation/duels/duels_screen.gd")
 const DuelPage = preload("res://presentation/duels/duel_page.gd")
 const ResultPage = preload("res://presentation/duels/duel_result_page.gd")
-const ChallengePage = preload("res://presentation/duels/duel_challenge_page.gd")
 const SafetyClient = preload("res://services/safety_client.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const Breakdown = preload("res://presentation/pollen_breakdown.gd")
@@ -61,7 +54,6 @@ func _settle() -> void:
 	for i in range(4): await process_frame
 
 func _run() -> void:
-	_spots()
 	_replies()
 	_names()
 	_receipts()
@@ -72,55 +64,9 @@ func _run() -> void:
 	print("AFTER YOU PUBLIC DUELS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
-# The spot rules ---------------------------------------------------------------
-
-func _spots() -> void:
-	var table: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/public_duels/spots.json"))
-	_check(table is Dictionary and table.get("cases") is Array and table.cases.size() >= 10, "The shared spot table reads")
-	if not table is Dictionary: return
-	for item: Dictionary in table.cases:
-		var answer := Spots.spot_for(item.seats, str(item.as), int(item.wanted) if item.wanted != null else -1)
-		if item.has("seat"): _check(int(answer.get("seat", -1)) == int(item.seat), "%s: seat %s, got %s" % [item.name, item.seat, answer])
-		else: _check(str(answer.get("reason", "")) == str(item.reason), "%s: %s, got %s" % [item.name, item.reason, answer])
-	var row := _row([false, true, true, true], [1, 0])
-	_check(Spots.greyed(row, Spots.ALONE, {}) == "", "A row with a spot beside a player is open to a player alone")
-	_check(Spots.greyed(row, Spots.PARTY, {"partner_on": true}) == "", "With a whole pair open it is open to a party too")
-	_check(Spots.greyed(row, Spots.PARTY, {"partner_on": false}) == Spots.PARTNER_OFF, "A partner who has public duels off greys it for the party")
-	_check(Spots.greyed(row, Spots.PARTY, {"partner_on": true, "partner_rules": false}) == Spots.PARTNER_RULES, "A partner who has not accepted the rules greys it for the party")
-	_check(Spots.greyed(row, Spots.PARTY, {"partner_on": true, "partner_rules": null}) == "" and Spots.greyed(row, Spots.ALONE, {"partner_rules": false}) == "", "Only a clear no greys, and only a party join")
-	_check(ListPage.reason_text(Spots.PARTNER_RULES, "Maya", 10) == PlayerCopy.PUBLIC_PARTNER_RULES % "Maya", "The greyed line is the approved partner rules line")
-	_check(Spots.greyed(row, Spots.ALONE, {"chapter_open": false}) == Spots.CHAPTER, "A chapter you can't play greys it")
-	_check(Spots.greyed(row, Spots.ALONE, {"at_limit": true}) == Spots.LIMIT, "A full limit greys it")
-	var mine := row.duplicate(true)
-	mine.mine = true
-	_check(Spots.greyed(mine, Spots.ALONE, {"chapter_open": false}) == Spots.MINE, "A duel you're in says so first")
-	_check(Spots.greyed(_row([false, false, false, true], [2, 1]), Spots.PARTY, {"partner_on": true}) == Spots.ONE_LEFT, "One spot left greys a party")
-	_check(Spots.greyed(_row([false, true, false, true], [2, 1]), Spots.PARTY, {"partner_on": true}) == Spots.SPLIT, "Spots in different pairs grey a party")
-
-## A list row as the server sends it, read through the client's check. `open`: four seat flags; `steps`: each side's.
-func _row(open: Array, steps: Array, labels: Array = ["Kite", "", "", ""], posted: int = 0) -> Dictionary:
-	var sides: Array = []
-	for index in range(2):
-		var seats: Array = []
-		for slot in range(2):
-			var seat := index * 2 + slot
-			seats.append({"open": open[seat], "label": null if open[seat] or str(labels[seat]).is_empty() else labels[seat]} if not open[seat] else {"open": true, "label": null})
-		sides.append({"steps": steps[index], "seats": seats})
-	return PublicClient.valid_row({"duel_id": "b".repeat(32), "board": BOARD, "posted_ms": posted, "open_until_ms": posted + 7 * 86_400_000, "steps": 12, "mine": false, "sides": sides})
-
 # What the phone keeps -----------------------------------------------------------
 
 func _replies() -> void:
-	var row := _row([false, true, true, true], [1, 0])
-	_check(not row.is_empty() and row.sides[0].seats[0].label == "Kite" and row.sides[0].seats[1].open, "A list row reads, with its seats")
-	_check(PublicClient.valid_row({"duel_id": "b".repeat(32), "board": BOARD}).is_empty(), "A row without its seats is refused")
-	var bad := {"duel_id": "b".repeat(32), "board": BOARD, "posted_ms": 1, "open_until_ms": 2, "steps": 12, "sides": [{"steps": 0, "seats": [{"open": false, "label": 5}, {"open": true}]}, {"steps": 0, "seats": [{"open": true}, {"open": true}]}]}
-	_check(PublicClient.valid_row(bad).is_empty(), "A seat whose label is not text is refused")
-	var page := PublicClient.valid_list({"schema_version": 1, "page": 0, "next": 1, "rows": [_wire_row()]})
-	_check(page.get("next") == 1 and page.rows.size() == 1, "A list page reads with its next page")
-	_check(PublicClient.valid_list({"schema_version": 1, "page": 0, "next": null, "rows": []}).get("next") == -1, "The last page has no next")
-	_check(PublicClient._taken_row({"error": {"code": "spot_taken", "row": _wire_row()}}).duel_id == "b".repeat(32), "A spot_taken refusal carries the row as it is now")
-	_check(PublicClient._taken_row({"error": {"code": "spot_taken", "row": null}}).is_empty(), "A closed duel's refusal carries no row")
 	var view := DuelsClient.valid_view(_public_view())
 	_check(view.has("public") and view.sides[0].seats[0].you and not view.sides[0].seats[1].open and view.sides[1].seats[0].label == "Kite", "A public duel view keeps its seats and list times")
 	var broken := _public_view()
@@ -135,10 +81,6 @@ func _replies() -> void:
 	_check(not DuelsClient.valid_lobby({"schema_version": 1, "party": {"partner": null, "intact": false, "invites_in": [], "invite_out": null}, "duels": []}).has("public"), "A lobby from a server without public duels has no public part")
 	_check(DuelsClient._held({"amount": 40, "state": "forfeit", "reason": "left"}) == {"amount": 40, "state": "forfeit", "reason": "left"} and DuelsClient._held({"amount": 40, "state": "kept"}).is_empty(), "The held extra reads only in its three states")
 	_check(DuelsClient._pay({"turns": 2, "plain": 100, "blooms": 0, "duel": 0, "duel_percent": 50, "boost": 0, "boost_percent": 0, "total": 100, "held": 50}).held == 50, "A public duel's pay keeps its held part")
-
-static func _wire_row() -> Dictionary:
-	return {"duel_id": "b".repeat(32), "board": BOARD, "posted_ms": 1, "open_until_ms": 2, "steps": 12, "mine": false,
-		"sides": [{"steps": 1, "seats": [{"open": false, "label": "Kite", "look": {"hat": "daisy"}}, {"open": true, "label": null}]}, {"steps": 0, "seats": [{"open": true, "label": null}, {"open": true, "label": null}]}]}
 
 ## A public duel as the server sends it to this player, beside Kite with the other pair open.
 static func _public_view(mine_open: bool = false, other: Array = [false, true]) -> Dictionary:
@@ -190,14 +132,6 @@ func _names() -> void:
 	_check(paid.lines == [[PlayerCopy.PUBLIC_HELD_PAID, 60]] and paid.total == 60, "A paid held extra adds to the total")
 	var lost := DuelModel.pay_lines({}, {}, true, false, {"amount": 60, "state": "forfeit", "reason": "left"})
 	_check(lost.lines.is_empty() and lost.note == PlayerCopy.PUBLIC_HELD_LEFT and lost.note_amount == 60, "A forfeited held extra says why, outside the total")
-	_check(ListPage.status_line(_row([false, true, true, true], [1, 0])) == "Kite has played 1 step", "One named player's progress")
-	_check(ListPage.status_line(_row([false, false, false, true], [2, 2], ["", "", "Juniper", ""])) == "Both pairs have played 2 steps", "Both pairs level")
-	_check(ListPage.status_line(_row([false, false, true, true], [5, 0], ["Pebble", "", "", ""])) == "5 of 12 steps", "A pair with an unnamed player")
-	var started := _row([false, true, true, true], [0, 0])
-	started.sides[0].played = true
-	_check(ListPage.status_line(started) == "0 of 12 steps" and ListPage.status_line(_row([false, true, true, true], [0, 0])) == PlayerCopy.PUBLIC_NO_STEPS, "A pair that played turns but closed no stage yet has played")
-	_check(ListPage.posted_text(0, 4 * 60_000) == "Posted 4 min ago" and ListPage.posted_text(0, 3 * 3_600_000) == "Posted 3 h ago", "Posted times read as drawn")
-	_check(ListPage.reason_text(Spots.PARTNER_OFF, "Maya", 10) == "Maya has public duels off" and ListPage.reason_text(Spots.LIMIT, "", 10) == "You have 10 duels going", "Greyed lines name the reason")
 
 # The switch as the phone keeps it -----------------------------------------------
 
@@ -217,10 +151,6 @@ func _switch_kept() -> void:
 	_check(DuelsClient.new(api, ME, path).public_on() and not saved[ME].has("public_off"), "On again keeps nothing: the default")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	api.free()
-	# On by default, a player meets the rules at their first post or join: the refusal opens the card once.
-	var rules := {"ok": false, "status": 403, "code": "terms_acceptance_required"}
-	_check(PublicFlow.rules_refusal(rules, false) and not PublicFlow.rules_refusal(rules, true), "A post or join refused for the rules asks for them, once")
-	_check(not PublicFlow.rules_refusal({"ok": false, "code": "public_duels_off"}, false) and not PublicFlow.rules_refusal({"ok": true}, false), "Any other answer is said as usual")
 	# A rules refusal again, or a safety reply the phone could not read, gets the rules card rather than only a toast.
 	_check(PublicFlow.rules_stop("terms_acceptance_required") and PublicFlow.rules_stop("unsupported_safety_response") and not PublicFlow.rules_stop("public_duels_off"), "Only the rules stops get the rules card")
 
@@ -255,11 +185,6 @@ func _leave() -> void:
 	var answer: Dictionary = await client.give_up(BOARD, "c".repeat(32), -1)
 	_check(answer.ok and answer.left and (answer.duel as Dictionary).is_empty(), "A seat given back answers left with no duel")
 	_check(client.last_lobby().duels.is_empty(), "and the duel leaves the kept lobby")
-	var post := PublicClient.new(api, client)
-	api.answer = {"ok": false, "status": 409, "code": "spot_taken", "data": {"error": {"code": "spot_taken", "row": _wire_row()}}}
-	var taken: Dictionary = await post.join(BOARD, "b".repeat(32), Spots.ALONE, -1, "k".repeat(22))
-	_check(not taken.ok and taken.code == "spot_taken" and taken.row.duel_id == "b".repeat(32), "A spot taken first comes back with its row")
-	_check(api.asked[-1][2] == {"schema_version": 1, "idempotency_key": "k".repeat(22), "as": "alone", "seat": null}, "Join sends its key and lets the server pick: %s" % [api.asked[-1][2]])
 	# A public duel's room is known as one, for the room screens and the history passes that skip it.
 	var shared: RefCounted = DuelsClient.shared(api, ME)
 	shared._remember([DuelsClient.valid_view(_public_view())])
@@ -298,80 +223,20 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	var lobby := DuelsScreen.new()
 	lobby.me = ME
 	lobby.name_of = name_of
-	lobby.public_shown = true
 	root.add_child(lobby)
 	await _settle()
 	lobby.show_lobby(DuelsClient.valid_lobby({"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [_public_view()],
 		"public": {"version": 1, "on": false, "show_name": false, "partner_on": true, "paused": false, "running": 1}}))
 	await _settle()
-	var row := lobby.root.find_child("DuelsPublic", true, false) as Button
-	_check(row != null and row.is_visible_in_tree() and _inside(row, safe), "%s: the lobby's Public duels row shows" % name)
 	_check(lobby.root.find_child("PublicTag", true, false) != null, "%s: a public duel's tile wears its tag" % name)
-	_check(_texts(row).has(PlayerCopy.PUBLIC_DUELS_ROW_OFF), "%s: with the switch off the row invites you in" % name)
-	var asked := [false]
-	lobby.public_requested.connect(func() -> void: asked[0] = true)
-	row.pressed.emit()
-	_check(asked[0], "%s: the row asks for the list" % name)
-	# The list (board 2), Alone and With Maya.
-	var page := ListPage.new()
-	page.partner_name = "Maya"
-	page.boards = [[BOARD, BOARD]]
-	page.known = func(_row: Dictionary) -> Dictionary: return {"chapter_open": true, "partner_on": true, "at_limit": false}
+	_check(lobby.root.find_child("DuelsPublic", true, false) == null, "%s: the lobby has no Public duels row" % name)
+	var page := DuelPage.new()
+	page.me = ME
+	page.name_of = name_of
+	page.view = DuelsClient.valid_view(_public_view())
 	lobby.open_overlay(page)
 	await _settle()
-	page.show_rows([_row([false, true, true, true], [1, 0]), _row([false, false, false, true], [2, 2], ["", "", "Juniper", ""]), _row([false, true, false, true], [2, 2], ["", "", "Moss", ""])], 1)
-	await _settle()
-	_check(_fits(page, "PublicList"), "%s: the list page's header and filters fit" % name)
-	var joins := page.root.find_children("PublicJoin", "Button", true, false)
-	_check(joins.size() == 3 and joins.all(func(button: Button) -> bool: return not button.disabled), "%s: every row joins alone" % name)
-	_check(page.root.find_child("PublicMore", true, false) != null, "%s: Show more reads the next page" % name)
-	for button: Button in joins: _check(_inside(button, safe), "%s: Join is inside the safe area" % name)
-	page._set_joining(Spots.PARTY)
-	await _settle()
-	joins = page.root.find_children("PublicJoin", "Button", true, false)
-	_check(not joins[0].disabled and joins[1].disabled and joins[2].disabled, "%s: with Maya, only the duel with a whole open pair joins" % name)
-	var reasons := page.root.find_children("PublicReason", "Label", true, false).map(func(label: Label) -> String: return label.text)
-	_check(reasons.has(PlayerCopy.PUBLIC_REASON_ONE_LEFT) and reasons.has(PlayerCopy.PUBLIC_REASON_SPLIT), "%s: greyed rows say why: %s" % [name, reasons])
-	# Maya has not accepted the rules (the lobby said so): every party Join greys with that reason, before any tap.
-	page.known = func(_row: Dictionary) -> Dictionary: return {"chapter_open": true, "partner_on": true, "partner_rules": false, "at_limit": false}
-	page.redraw()
-	await _settle()
-	joins = page.root.find_children("PublicJoin", "Button", true, false)
-	reasons = page.root.find_children("PublicReason", "Label", true, false).map(func(label: Label) -> String: return label.text)
-	_check(joins.all(func(button: Button) -> bool: return button.disabled) and reasons.count(PlayerCopy.PUBLIC_PARTNER_RULES % "Maya") == 3, "%s: a partner without the rules greys every party Join: %s" % [name, reasons])
-	for label: Label in page.root.find_children("PublicReason", "Label", true, false): _check(_inside(label, safe), "%s: the reason fits inside the safe area" % name)
-	page.known = func(_row: Dictionary) -> Dictionary: return {"chapter_open": true, "partner_on": true, "partner_rules": true, "at_limit": false}
-	page.redraw()
-	await _settle()
-	joins = page.root.find_children("PublicJoin", "Button", true, false)
-	var tapped := []
-	page.join_requested.connect(func(item: Dictionary, seat: int, _control: Control) -> void: tapped.append(seat))
-	joins[0].pressed.emit()
-	_check(tapped == [-1], "%s: Join asks for the server's pick" % name)
-	page.update_row("b".repeat(32), _row([false, false, true, true], [1, 0]), PlayerCopy.PUBLIC_SPOT_TAKEN)
-	await _settle()
-	_check(page.root.find_children("PublicReason", "Label", true, false).any(func(label: Label) -> bool: return label.text == PlayerCopy.PUBLIC_SPOT_TAKEN), "%s: a spot taken first says so on its row" % name)
-	var older: int = page.begin_read()
-	var newer: int = page.begin_read()
-	_check(not page.answered(older, page.scope, page.sort) and page.reading(), "%s: an answer a newer read overtook is dropped" % name)
-	_check(not page.answered(newer, "all", "almost_full") and not page.reading(), "%s: an answer for another sort is dropped, and the read is over" % name)
-	var count: int = page.rows().size()
-	page.show_rows([page.rows()[0]], -1, true)
-	_check(page.rows().size() == count, "%s: a row already listed is not added twice" % name)
-	# The join cards (boards 3 and 4).
-	var confirmed := [0]
-	for case: Array in [[Spots.ALONE, 1], [Spots.ALONE, 2], [Spots.PARTY, 2]]:
-		var card := Sheets.join(page.root, _row([false, true, true, true], [1, 0]), case[1], case[0], {"title": "Sleeping Lighthouse", "partner": "Maya"}, func() -> void: confirmed[0] += 1)
-		page.hold_modal(card)
-		await _settle()
-		var go := card.find_child("PublicJoinConfirm", true, false) as Button
-		_check(go != null and _inside(go, safe), "%s: the %s join card's Join and play shows" % [name, case[0]])
-		var title: String = card.title_label.text
-		_check(title == ("Join beside Kite?" if case[1] == 1 else "Take a pair spot?" if case[0] == Spots.ALONE else "Join with Maya?"), "%s: the join card reads %s" % [name, title])
-		go.pressed.emit()
-		await _settle()
-	_check(confirmed[0] == 3, "%s: Join and play runs after the card closes" % name)
-	# The rules card before a public post or join (rules page board A): the rules inline, both buttons inside the safe
+	# The rules card before anything public (rules page board A): the rules inline, both buttons inside the safe
 	# area, held while it checks, and no red anywhere.
 	var rules_asked := [0, 0]
 	var rules_card := Sheets.rules_entry(page.root, {}, func() -> void: rules_asked[0] += 1, func() -> void: rules_asked[1] += 1)
@@ -389,33 +254,6 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	rules_card.close()
 	await _settle()
 	page.close()
-	await _settle()
-	# Start a duel's Anyone (board 5A).
-	var start := ChallengePage.new()
-	start.chapters = [BOARD]
-	start.public_offered = true
-	start.anyone = true
-	start.partner_name = "Maya"
-	lobby.open_overlay(start)
-	await _settle()
-	start._pick_chapter(BOARD)
-	await _settle()
-	var send := start.root.find_child("DuelSend", true, false) as Button
-	_check(send.text == PlayerCopy.PUBLIC_POST_DUEL and not send.disabled, "%s: Anyone posts, with Post duel" % name)
-	_check(start.root.find_child("PublicPostPreview", true, false) != null, "%s: the seats others will see show under Post as" % name)
-	var posted := []
-	start.post_requested.connect(func(joining: String, chapter: String, _control: Control) -> void: posted.append([joining, chapter]))
-	send.pressed.emit()
-	_check(posted == [["party", BOARD]], "%s: Post duel posts with Maya on the chapter" % name)
-	# Maya has not accepted the community rules: Post duel with her greys with the reason; Alone posts.
-	start.set_partner("Maya", {}, PlayerCopy.PUBLIC_PARTNER_RULES % "Maya")
-	await _settle()
-	var post_reason := start.root.find_child("PublicPostReason", true, false) as Label
-	_check(send.disabled and post_reason != null and post_reason.text == PlayerCopy.PUBLIC_PARTNER_RULES % "Maya" and _inside(post_reason, safe), "%s: Post duel with Maya greys with the reason" % name)
-	start._post_as_chosen("alone")
-	await _settle()
-	_check(not send.disabled and start.root.find_child("PublicPostReason", true, false) == null, "%s: posting alone is open" % name)
-	start.close()
 	await _settle()
 	# The duel page (boards 3 and 6), its stranger card and block card.
 	var duel := DuelPage.new()
@@ -497,10 +335,6 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 		await _settle()
 	lobby.close()
 	await _settle()
-
-func _fits(page: CanvasLayer, page_name: String) -> bool:
-	var scroll := page.root.find_child(page_name + "Scroll", true, false) as ScrollContainer
-	return scroll != null and scroll.get_v_scroll_bar().max_value <= scroll.size.y + 0.5
 
 ## Whether any button under `node` wears the danger (coral) style.
 static func _red(node: Node) -> bool:

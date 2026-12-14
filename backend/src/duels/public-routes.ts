@@ -1,53 +1,39 @@
-import { withEnergy } from "./energy-charge";
-import { clientReach } from "../app-status";
 import { ApiError, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, isObject, randomToken, unwrap } from "../protocol";
-import { flags, type Reach, type ServerVars } from "../flags";
+import { flags, type ServerVars } from "../flags";
 import { bearerDigest } from "../http";
 import { shownName } from "../display-names";
 import { pairKey } from "../leaderboards/run";
 import { pooled } from "../room-inbox";
 import { pollenEarning } from "../pollen/routes";
-import { looksOn } from "../pollen/features";
 import type { Look } from "../pollen/catalog";
 import type { DuelExtraAnswer, DuelWinAnswer } from "../pollen/duel-pay";
 import { publicDuelsChosen, publicOpenTo, type DuelBlock, type MemberState } from "../leaderboards/member";
-import { creatable } from "../v2/chapters";
 import { termsCovered, termsVersion } from "../public-policy";
-import { SAFETY_REPORT_REASONS, ownBlocks, type SafetyReport } from "../safety";
+import { SAFETY_REPORT_REASONS, type SafetyReport } from "../safety";
 import { DUEL_REQUEST_PREFIX, requestFriend } from "../friends-routes";
-import { isFinal, knownKey, viewFor, type Duel } from "./model";
+import { isFinal, type Duel } from "./model";
 import { lastingAnswer, type ShownHeld } from "./payout-receipt";
-import { finishedPublic, heldState, holder, listingOf, newPublicDuel, publicKnown, seatOf, seated, type JoinAs } from "./public";
-import { noteMatch } from "../match-partners";
+import { finishedPublic, heldState, holder, publicKnown, seatOf } from "./public";
 import { RECENT_PARTNER_MS } from "../friend-former";
-import { boardOf, chapterRow, duelsAt, duelsOf, fields, openDuels, party, recentStarts } from "./routes";
+import { boardOf, duelsAt, fields, openDuels, party } from "./routes";
 import { duelsOn } from "./turn-hook";
 import { announceLobby } from "./news";
-import { sendListings } from "./directory";
-import { forgetListings, listings, page, type ListSort } from "./public-list";
 import type { DuelRef, PartyState } from "./party";
-import { MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS } from "./rules";
 
 /**
- * Public duels' routes (PLAN 2 to 8), all absent while PUBLIC_DUELS is off (publicDuelsOn), after auth():
+ * Public duels' routes, all absent while PUBLIC_DUELS is off (publicDuelsOn), after auth(). Strangers meet only through
+ * the match queue (queue/routes.ts), which makes the duels these routes then serve:
  * - PUT  /v1/duels/public/me: the player's switch, {on}, on by default; turning on needs the current community rules
- *   accepted, and so does every post and join (joiners).
- * - GET  /v1/duels/public/list/<all|board>/<newest|almost_full>/<page>: the list, 20 a page, for this reader.
- * - POST /v1/duels/public: post a duel, alone or with the party.
- * - POST /v1/duels/public/<board>/<duel_id>/{join,block,report,friend}: take a spot; block, report or ask to be
- *   friends with the player in a seat. The seat is turned into an id here, on the server; no id reaches a phone.
+ *   accepted, and so does every queue join (joiners).
+ * - POST /v1/duels/public/<board>/<duel_id>/{block,report,friend}: block, report or ask to be friends with the player
+ *   in a seat. The seat is turned into an id here, on the server; no id reaches a phone.
+ * - GET  /v1/duels/public/list/...: an empty list, kept for phones from before the list went.
  * And the lobby's `public` part (publicLobby), a public duel's settling at its end (settlePublic) and its held extra
  * on the duel page (publicDetail), which duels/routes.ts calls.
- *
- * Requests (Cloudflare Free plan, PLAN 11): a list page is auth + Member + SafetyProfile (none when this isolate read
- * the reader's own blocks under their current safety token in the last minute, safety.ts ownBlocks) + the directory
- * only when the list cache misses; a post or join adds one SafetyProfile per joiner (the rules and blocks, and a Member write
- * only when its copy of the rules was lost), the boards holding the players' duels (the one limit), the board's
- * create or claim, the pointer writes and the hints; the board sends the directory its new listing (1 request, 1 row).
  */
 const PUBLIC_PREFIX = "/v1/duels/public";
 const LIST_PATH = /^\/v1\/duels\/public\/list\/(all|[a-z0-9-]{1,48}@[1-9][0-9]{0,3})\/(newest|almost_full)\/([0-9]{1,3})$/;
-const SEAT_PATH = /^\/v1\/duels\/public\/([a-z0-9-]{1,48}@[1-9][0-9]{0,3})\/([a-f0-9]{32})\/(join|block|report|friend)$/;
+const SEAT_PATH = /^\/v1\/duels\/public\/([a-z0-9-]{1,48}@[1-9][0-9]{0,3})\/([a-f0-9]{32})\/(block|report|friend)$/;
 
 /** Public duels run while PUBLIC_DUELS is on beside duels. */
 export function publicDuelsOn(env: ServerVars): boolean { return duelsOn(env) && flags.publicDuels(env); }
@@ -69,13 +55,13 @@ export type Team = { players: string[]; rows: Seated[]; looks: (Look | undefined
   /** Everyone the joiners blocked or who blocked them: their own block lists and the rows' `blocked_by`. */
   avoid: Set<string> };
 /**
- * The player (and partner) as a post or join needs them: switch on (on unless turned off, leaderboards/member.ts
- * publicDuelsChosen), not paused, the community rules in force accepted, and a party that counts when asked. Public
- * duels are on by default, so accepting the rules here, at the first post or join, is what lets a player meet strangers;
- * the partner of a party is held to the same. One SafetyProfile request each gives the rules and the blocks. `auto` (the
- * match queue, queue/routes.ts): the party when the player is in one, else alone.
+ * The player (and partner) as a queue join needs them: switch on (on unless turned off, leaderboards/member.ts
+ * publicDuelsChosen), not paused, the community rules in force accepted. Public duels are on by default, so accepting
+ * the rules here, at the first join, is what lets a player meet strangers; the partner of a party is held to the same.
+ * One SafetyProfile request each gives the rules and the blocks. `auto` (a duel queue join, queue/routes.ts): the party
+ * when the player is in one, else alone; `alone`: always alone.
  */
-export async function joiners(env: Env, player: string, as: JoinAs | "auto", now: number, look?: Look): Promise<Team> {
+export async function joiners(env: Env, player: string, as: "alone" | "auto", now: number, look?: Look): Promise<Team> {
   const version = termsVersion(env), gate = (id: string) => env.SAFETY_PROFILES.getByName(id).publicGate(id, version);
   const [mine, myGate] = await Promise.all([read(env, player, now, look), gate(player)]);
   if (!publicDuelsChosen(mine.member)) throw new ApiError(403, "public_duels_off");
@@ -85,10 +71,9 @@ export async function joiners(env: Env, player: string, as: JoinAs | "auto", now
   const avoid = (rows: readonly Seated[], lists: readonly string[][]) => new Set([...lists.flat(), ...rows.flatMap(row => row.member.blocked_by ?? [])]);
   const partner = mine.party.partner;
   const alone = (): Team => ({ players: [player], rows: [mine], looks: [mine.party.look], avoid: avoid([mine], [myGate.blocked_players]) });
-  if (as === "alone" || (as === "auto" && !partner)) return alone();
-  if (!partner) throw new ApiError(409, "party_required");
+  if (as === "alone" || !partner) return alone();
   const [theirs, theirGate] = await Promise.all([read(env, partner, now), gate(partner)]);
-  if (theirs.party.partner !== player) { if (as === "auto") return alone(); throw new ApiError(409, "party_required"); }
+  if (theirs.party.partner !== player) return alone();
   if (!publicOpenTo(theirs.member)) throw new ApiError(409, "partner_public_off");
   if (!theirGate.accepted) throw new ApiError(409, "partner_rules_required");
   await healRules(env, partner, theirs.member, version, now);
@@ -117,97 +102,9 @@ async function healRules(env: Env, player: string, member: MemberState, version:
   if (!termsCovered(member.rules_version ?? null, version)) await noteRulesAccepted(env, player, version, now);
 }
 
-/** Stops a post or join past the one limit (routes.ts openDuels) or the hard cap on recent starts, counted over the players' own pointers. */
-async function underLimit(env: Env, players: readonly string[], rows: readonly Seated[], player: string, now: number): Promise<void> {
-  if (rows.some(row => recentStarts(row.party.duels, now) >= MAX_RECENT_DUELS)) throw new ApiError(409, "duel_limit_reached");
-  const refs = new Map<string, DuelRef>();
-  for (const row of rows) for (const ref of row.party.duels) refs.set(ref.duel_id, ref);
-  const { duels } = await duelsOf(env, [...refs.values()], player);
-  if (openDuels(duels, players) >= MAX_DUELS_PER_PAIR) throw new ApiError(409, "duel_limit_reached");
-}
-
-function joinAs(value: unknown): JoinAs {
-  if (value !== "alone" && value !== "party") throw new ApiError(400, "invalid_duel_request");
-  return value;
-}
 function idempotency(value: unknown): string {
   if (typeof value !== "string" || !IDEMPOTENCY_PATTERN.test(value)) throw new ApiError(400, "invalid_duel_request");
   return value;
-}
-
-/** POST /v1/duels/public: a duel on `board` with every other seat open, running at once. A retry answers the duel it made. */
-async function post(env: Env, reach: Reach, player: string, input: unknown, now: number, look?: Look): Promise<unknown> {
-  const body = fields(input, ["idempotency_key", "board", "as"]);
-  const key = idempotency(body.idempotency_key), as = joinAs(body.as), board = boardOf(body.board), row = chapterRow(board);
-  if (!creatable(row.adapter, env)) throw new ApiError(503, "chapter_creation_disabled");
-  const duelId = (await digest(`after-you public duel v1\n${player}\n${key}`)).slice(0, 32);
-  const team = await joiners(env, player, as, now, look);
-  const held = team.rows[0].party.duels.find(ref => ref.duel_id === duelId);
-  if (held) { const [duel] = await duelsAt(env, held.board).read([duelId], player); if (duel) return { schema_version: 1, duel: viewFor(duel, player, looksOn(env), now) }; }
-  await underLimit(env, team.players, team.rows, player, now);
-  const labels = await Promise.all(team.players.map((id, index) => labelOf(env, id, team.rows[index].member)));
-  const duel = newPublicDuel({ duel_id: duelId, board, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length, players: team.players, labels,
-    looks: looksOn(env) ? team.looks : undefined, known: team.players.length === 2 ? [knownKey(team.players[0], team.players[1])] : [] }, now);
-  // Each poster pays 1 energy while ENERGY is on, given back if the board refuses (energy-charge.ts).
-  const { value: made, energy } = await withEnergy(env, reach, player, team.players, duelId, async () => { const made = await duelsAt(env, board).create(duel); if (!made) throw new ApiError(503, "public_list_full"); return made; });
-  // Listed before the reply, not only after the board's: a lost update would leave a post nobody can find.
-  await sendListings(env, [{ duel_id: duelId, listing: listingOf(made, now), updated_ms: made.updated_ms }]);
-  await addPublicRefs(env, team.players, { duel_id: duelId, board, at: now, public: true }, now);
-  forgetListings();
-  await announceLobby(env, team.players.filter(id => id !== player), made.updated_ms, duelId);
-  return { schema_version: 1, duel: viewFor(made, player, looksOn(env), now), ...(energy ? { energy } : {}) };
-}
-
-/**
- * POST .../join: takes the spot a join asks for (public.ts claimSeats) in one board transaction. Checked first, here:
- * the joiners are on and not paused, under the limit, and nobody seated blocked them or was blocked by them. A repeat
- * by someone already seated answers the duel; a join that lost the race is 409 spot_taken with the row as it is now.
- */
-async function join(env: Env, reach: Reach, player: string, board: string, duelId: string, input: unknown, now: number, look?: Look): Promise<unknown> {
-  const body = fields(input, ["idempotency_key", "as", "seat"]);
-  idempotency(body.idempotency_key);
-  const as = joinAs(body.as);
-  if (body.seat !== null && !(typeof body.seat === "number" && Number.isInteger(body.seat) && body.seat >= 0 && body.seat <= 3)) throw new ApiError(400, "invalid_duel_request");
-  const at = duelsAt(env, board);
-  const [current] = await at.read([duelId], player);
-  if (!current?.public) throw new ApiError(404, "duel_not_found");
-  if (seatOf(current, player) >= 0) return { schema_version: 1, duel: viewFor(current, player, looksOn(env), now) };
-  const team = await joiners(env, player, as, now, look);
-  const avoid = team.avoid;
-  // The seated players' own blocks of the joiners, which a block made before public duels did not note on the joiners' rows.
-  const others = seated(current).filter(id => !avoid.has(id));
-  const theirs = await pooled(others, 4, async id => (await env.SAFETY_PROFILES.getByName(id).blocks(id)).blocked_players.some(blocked => team.players.includes(blocked)) ? id : null);
-  for (const id of theirs) if (id) avoid.add(id);
-  await underLimit(env, team.players, team.rows, player, now);
-  const labels = await Promise.all(team.players.map((id, index) => labelOf(env, id, team.rows[index].member)));
-  // Each joiner pays 1 energy while ENERGY is on; a join the board refuses (a spot taken first) gives it back (energy-charge.ts).
-  const { value: answer, energy } = await withEnergy(env, reach, player, team.players, duelId, async () => {
-    const answer = await at.act(duelId, { kind: "join", player, claim: { players: team.players, as, seat: body.seat as number | null, labels,
-      looks: looksOn(env) ? team.looks : undefined, avoid: [...avoid], known: team.players.length === 2 ? [knownKey(team.players[0], team.players[1])] : [] } });
-    if (!answer.ok) throw new RefusedJoin(answer);
-    return answer;
-  }).catch(error => { if (error instanceof RefusedJoin) return { value: error.answer, energy: null }; throw error; });
-  if (!answer.ok) {
-    if (answer.code !== "spot_taken") unwrap(answer);
-    // The list may be a moment behind: the board's listing now heals it, and the phone redraws the row from it.
-    const [fresh] = await at.read([duelId], player);
-    const listing = fresh ? listingOf(fresh, now) : null;
-    if (fresh) await sendListings(env, [{ duel_id: duelId, listing, updated_ms: fresh.updated_ms }]);
-    forgetListings();
-    throw new ApiError(409, "spot_taken", { row: listing && !listing.sides.some(side => side.seats.some(seat => seat.id !== null && avoid.has(seat.id))) ? page([listing], player, avoid, "all", "newest", 0, now, looksOn(env)).rows[0] ?? null : null });
-  }
-  const duel = answer.value.duel;
-  await addPublicRefs(env, team.players, { duel_id: duelId, board, at: now, public: true }, now);
-  await noteMatch(env, team.players, seated(duel));
-  forgetListings();
-  // "A partner joined": every player already in the duel hears of it, besides the board's own news of the change.
-  await announceLobby(env, seated(duel).filter(id => !team.players.includes(id) && id !== player), duel.updated_ms, duelId);
-  if (team.players.length === 2) await announceLobby(env, [team.players[1]], duel.updated_ms, duelId);
-  return { schema_version: 1, duel: viewFor(duel, player, looksOn(env), now), ...(energy ? { energy } : {}) };
-}
-/** A join the board refused, carried out of withEnergy (which gives the energy back) to the route's own answer. */
-class RefusedJoin extends Error {
-  constructor(readonly answer: { ok: false; status: number; code: string }) { super(answer.code); }
 }
 
 /** The duel and the player in `seat` for a player in it; the seat must hold someone else. */
@@ -226,7 +123,7 @@ async function blockHandle(owner: string, target: string): Promise<string> { ret
 
 /**
  * Blocks the player in a seat (PLAN 7): the SafetyProfile block as any block, the blocked player's row notes it so
- * the list hides the blocker's duels from them, and a stranger's block is listed by its handle. Blocking your own
+ * the queue never pairs them again, and a stranger's block is listed by its handle. Blocking your own
  * partner leaves the duel, a leave that costs neither of you the held extra.
  */
 async function block(env: Env, request: Request, player: string, board: string, duelId: string, input: unknown, now: number): Promise<unknown> {
@@ -244,7 +141,7 @@ export async function leaveForBlock(env: Env, player: string, board: string, due
   const answer = await duelsAt(env, board).act(duelId, { kind: "leave", player, blocked: true });
   if (!answer.ok) return false;
   const seat = seatOf(answer.value.duel, player);
-  // Gone from the seat (it went back on the list) or their side ended by this leave.
+  // Gone from the seat (it was given back) or their side ended by this leave.
   return seat < 0 || answer.value.duel.sides.some(side => side?.left_by === seat);
 }
 
@@ -282,7 +179,7 @@ export async function duelBlocks(env: Env, owner: string): Promise<{ ids: Set<st
 
 /**
  * Reports the player in a seat with one of the usual reasons (PLAN 8), into the same inbox, and counts it toward their
- * pause: PUBLIC_REPORTS_TO_PAUSE different reporters in a week take their duels off the list for PUBLIC_PAUSE_LADDER_MS, longer each repeat, unless an operator holds or clears it.
+ * pause: PUBLIC_REPORTS_TO_PAUSE different reporters in a week stop their queue joins for PUBLIC_PAUSE_LADDER_MS, longer each repeat, unless an operator holds or clears it.
  */
 async function report(env: Env, request: Request, player: string, board: string, duelId: string, input: unknown, now: number): Promise<unknown> {
   const { seat, target, body } = await seatTarget(env, player, board, duelId, input, ["idempotency_key", "reason"]);
@@ -311,22 +208,15 @@ export async function reportedSeat(env: Env, reporter: string, board: string, du
   return target;
 }
 
-/** A public duel report counts toward the target's pause; pausing takes their open duels off the list. */
+/** A public duel report counts toward the target's pause (their next queue join is refused while it lasts). */
 export async function countReport(env: Env, reporter: string, target: string, now: number): Promise<void> {
-  const counted = await party(env, target).publicReport(reporter, now);
-  if (counted.paused_now) await hidePlayer(env, target, true, now);
-}
-
-/** Takes a player's public duels off the list (switched off or paused), or puts them back once they are open to strangers again. */
-export async function hidePlayer(env: Env, player: string, hidden: boolean, now: number): Promise<void> {
-  const refs = (await party(env, player).partyRead(now)).duels.filter(ref => ref.public);
-  await byBoard(refs, (board, ids) => duelsAt(env, board).publicPlayer(player, ids, { hidden }));
+  await party(env, target).publicReport(reporter, now);
 }
 
 /** A changed name or name choice reaches the labels on the player's public duels (leaderboards/members.ts syncMemberName). */
 export async function relabelPlayer(env: Env, player: string, label: string | null, now: number): Promise<void> {
   const refs = (await party(env, player).partyRead(now)).duels.filter(ref => ref.public);
-  await byBoard(refs, (board, ids) => duelsAt(env, board).publicPlayer(player, ids, { label }));
+  await byBoard(refs, (board, ids) => duelsAt(env, board).publicPlayer(player, ids, label));
 }
 
 async function byBoard(refs: readonly DuelRef[], run: (board: string, ids: string[]) => Promise<unknown>): Promise<void> {
@@ -356,7 +246,7 @@ async function friend(env: Env, request: Request, player: string, board: string,
 const UNPAUSE_PATH = /^\/operator\/safety\/players\/([A-Za-z0-9_-]{22})\/public-unpause$/;
 /**
  * POST /operator/safety/players/<id>/public-unpause, after requireOperator: clears a public duels pause and the reports
- * behind it (or, with hold: true, keeps it with no end), and puts the player's open public duels back on the list. Safe to repeat. Null for any other path.
+ * behind it (or, with hold: true, keeps it with no end). Safe to repeat. Null for any other path.
  */
 export async function routePublicPauseOperator(request: Request, path: string, env: Env): Promise<unknown | null> {
   const match = UNPAUSE_PATH.exec(path);
@@ -369,72 +259,48 @@ export async function routePublicPauseOperator(request: Request, path: string, e
     const held = (await party(env, match[1]).holdPublicPause()) as unknown as MemberState;
     return { schema_version: 1, held: !!held.public_held };
   }
-  const state = (await party(env, match[1]).clearPublicPause()) as unknown as MemberState;
-  // A player who turned the switch off stays off the list.
-  await hidePlayer(env, match[1], !publicOpenTo(state), Date.now());
+  await party(env, match[1]).clearPublicPause();
   return { schema_version: 1, unpaused: true };
 }
 
 /**
  * PUT /v1/duels/public/me {on}: the switch, on by default (leaderboards/member.ts publicDuelsChosen). Turning it on
- * needs the current community rules accepted. Off takes the player's open duels off the list before the switch says
- * so, so no join lands between the two; every on puts them back unless a pause keeps them off. A post or join already on
- * its way meets the off through its pointer (addPublicRefs).
+ * needs the current community rules accepted. The queue refuses a player whose switch is off (joiners).
  */
-async function setSwitch(env: Env, player: string, input: unknown, now: number): Promise<unknown> {
+async function setSwitch(env: Env, player: string, input: unknown): Promise<unknown> {
   const body = fields(input, ["on"]);
   if (typeof body.on !== "boolean") throw new ApiError(400, "invalid_duel_request");
   if (body.on && !(await env.SAFETY_PROFILES.getByName(player).terms(player, termsVersion(env))).accepted) throw new ApiError(403, "terms_acceptance_required");
-  if (!body.on) await hidePlayer(env, player, true, now);
   const state = (await party(env, player).setPublicDuels(body.on)) as unknown as MemberState;
-  // Every on settles the marks again, so an on retried after a lost reply, or after a failed off, still lists them.
-  if (body.on) await hidePlayer(env, player, !publicOpenTo(state), now);
   return { schema_version: 1, on: publicDuelsChosen(state), show_name: state.show_name, paused: !!state.public_paused, ...(state.public_warned_at ? { warned_at: state.public_warned_at } : {}) };
 }
 
-/**
- * The joiners' pointers to a public duel they just posted or joined (as addRefs, one Member request each), and their
- * seats hidden there when one of them switched off or was paused meanwhile: the switch's own hiding (setSwitch) reads
- * the pointers, and this duel's was not there yet.
- */
+/** The players' pointers to a public duel the queue just made (as addRefs, one Member request each). */
 export async function addPublicRefs(env: Env, players: readonly string[], ref: DuelRef, now: number): Promise<void> {
-  const closed = await pooled([...new Set(players)], 2, async id => (await party(env, id).addPublicRef(id, ref, now)).open ? null : id);
-  for (const id of closed) if (id) await duelsAt(env, ref.board).publicPlayer(id, [ref.duel_id], { hidden: true });
+  await pooled([...new Set(players)], 2, id => party(env, id).addPublicRef(id, ref, now));
 }
-
-/** The list read (GET .../list/...), whose auth() also gives the reader's safety token for ownBlocks. */
-export function publicListRoute(request: Request, path: string): boolean { return request.method === "GET" && LIST_PATH.test(path); }
 
 /**
- * GET .../list/<scope>/<sort>/<page>: one reader's page. Its own checks: the Member row (who blocked them) and their
- * own block list, which safety.ts ownBlocks keeps per safety token, so a page read again soon costs auth and the Member.
+ * The signed-in routes under /v1/duels/public; null for any other path. The caller checked publicDuelsOn. The list
+ * read answers an empty list, for phones from before the list went (their Duels screen keeps drawing it); posting
+ * and taking a spot are gone (not_found).
  */
-async function list(env: Env, player: string, scope: string, sort: ListSort, index: number, now: number, safetyToken?: string): Promise<unknown> {
-  if (scope !== "all") boardOf(scope);
-  const [member, blocked, all] = await Promise.all([party(env, player).read() as Promise<MemberState>, ownBlocks(env, player, safetyToken), listings(env, now)]);
-  const avoid = new Set([...blocked, ...(member.blocked_by ?? [])]);
-  return { schema_version: 1, page: index, ...page(all, player, avoid, scope, sort, index, now, looksOn(env)) };
-}
-
-/** The signed-in routes under /v1/duels/public; null for any other path. The caller checked publicDuelsOn. */
-export async function routePublicDuels(request: Request, path: string, player: string, env: Env, now: number, input: unknown, look?: Look, safetyToken?: string): Promise<unknown | null> {
+export async function routePublicDuels(request: Request, path: string, player: string, env: Env, now: number, input: unknown): Promise<unknown | null> {
   if (path !== PUBLIC_PREFIX && !path.startsWith(PUBLIC_PREFIX + "/")) return null;
   if (request.method === "GET") {
     const match = LIST_PATH.exec(path);
     if (!match) throw new ApiError(404, "not_found");
-    return list(env, player, match[1], match[2] as ListSort, Number(match[3]), now, safetyToken);
+    return { schema_version: 1, page: Number(match[3]), rows: [], next: null };
   }
   if (path === PUBLIC_PREFIX + "/me") {
     if (request.method !== "PUT") throw new ApiError(405, "method_not_allowed");
-    return setSwitch(env, player, input, now);
+    return setSwitch(env, player, input);
   }
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
-  if (path === PUBLIC_PREFIX) return post(env, clientReach(request), player, input, now, look);
   const match = SEAT_PATH.exec(path);
   if (!match) throw new ApiError(404, "not_found");
   const [, board, duelId, action] = match;
   boardOf(board);
-  if (action === "join") return join(env, clientReach(request), player, board, duelId, input, now, look);
   if (action === "block") return block(env, request, player, board, duelId, input, now);
   if (action === "report") return report(env, request, player, board, duelId, input, now);
   return friend(env, request, player, board, duelId, input);

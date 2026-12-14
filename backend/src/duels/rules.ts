@@ -95,18 +95,12 @@ export const UNCLAIMED_SINCE_MS = Date.UTC(2026, 10, 3);
 export const MAX_SETTLED_ON_FULL = 32;
 
 // ---- Public duels (duels/public.ts), owner decisions 2026-11-03 ----
-/** A public duel's open spots stay on the list this long after posting; a spot still open then ends the duel as nobody_joined. */
+/** A public duel's open seat (a leaver's, given back) stays open this long after the duel began; a seat still open then ends the duel as nobody_joined. */
 export const PUBLIC_OPEN_MS = 7 * 86_400_000;
 /** A public duel with no turn from anyone for this long ends unfinished (friend duels keep STALL_MS). */
 export const PUBLIC_STALL_MS = 14 * 86_400_000;
 /** The longest a public duel runs, from posting, before it ends as stalled: its held turn claims must outlive it (pollen/wallet.ts prune). */
 export const MAX_PUBLIC_DUEL_MS = 90 * 86_400_000;
-/** Open public duels one board lists at once, well under MAX_BOARD_DUELS, so posts never push friend challenges into duels_busy. */
-export const MAX_BOARD_PUBLIC = 128;
-/** Rows the public list holds across every chapter (duels/directory.ts): every board's cap together, with room to spare. */
-export const MAX_DIRECTORY_ROWS = 1536;
-/** Rows one list page shows. */
-export const PUBLIC_PAGE_ROWS = 20;
 /** Different reporters within PUBLIC_REPORT_WINDOW_MS that pause a player's public duels (for PUBLIC_PAUSE_LADDER_MS, unless an operator holds or clears it). */
 export const PUBLIC_REPORTS_TO_PAUSE = 3;
 export const PUBLIC_REPORT_WINDOW_MS = 7 * 86_400_000;

@@ -21,7 +21,7 @@ extends RefCounted
 ##   not a Dictionary); the pages clean them (services/outfit.gd) as they draw,
 ##   so only offered items ever show. A server without them reads as the default.
 ## - public duels (services/public_duels_client.gd): a public duel is a friend
-##   duel whose seats fill from the list. Its view carries `public` and each side
+##   duel made by the match queue. Its view carries `public` and each side
 ##   `seats` ({open, you, label}); members hold ids only for this player and the
 ##   players this phone already knows, so a stranger is a seat, never an id. Its
 ##   room is kept as kind "public" (public_room()), which room screens read to
@@ -34,8 +34,7 @@ extends RefCounted
 ##   their backup pace. A server rolled back to one without hints says nothing,
 ##   and the next read brings the old pace back.
 ## - duel energy (services/duel_energy.gd): while the server charges it, every
-##   start or join reply (a challenge, a ghost race, an accept, and the public
-##   post and join through duel_answer) carries this player's meter after the
+##   start or join reply (a challenge, a ghost race, an accept) carries this player's meter after the
 ##   spend, kept through services/wallet_reply.gd note_duel. A start refused as
 ##   energy_empty marks the kept meter empty until the next read.
 ## - time left: an open duel's view carries `ends_in_ms` (backend duels/model.ts endsAt),
@@ -200,7 +199,7 @@ func act(board: String, duel_id: String, action: String) -> Dictionary:
 
 ## Give up on a running duel (backend duels/routes.ts give-up): the ask, or the agree when
 ## `answering` names the friend's ask (its asked_at; -1 to ask). A public seat never entered
-## goes back on the list: {ok, duel: {}, left: true}, and this player is no longer in the duel,
+## is given back: {ok, duel: {}, left: true}, and this player is no longer in the duel,
 ## so it leaves the kept lobby. A refusal at the cap carries `again_at`
 ## and greys Give up on every copy this phone keeps.
 func give_up(board: String, duel_id: String, answering: int) -> Dictionary:
@@ -341,10 +340,6 @@ func _party(action: String, body: Dictionary) -> Dictionary:
 	var checked := valid_lobby(response.get("data"))
 	if checked.is_empty(): return {"ok": false, "code": "invalid_duels"}
 	return {"ok": true, "lobby": _take(checked, sent_ms)}
-
-## A duel answer from another duel route (services/public_duels_client.gd), checked and kept like this client's own.
-func duel_answer(response: Dictionary, detail: bool = false) -> Dictionary:
-	return _duel_answer(response, detail)
 
 ## The partner seat of this player's own public side: {label, friend}.
 func _partner_seat(own: Dictionary) -> Dictionary:

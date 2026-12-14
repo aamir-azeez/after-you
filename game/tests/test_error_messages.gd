@@ -58,7 +58,7 @@ func _run() -> void:
 	_check(odd.error == PlayerCopy.ERR_UNKNOWN, "an unknown code gets the general line")
 	# Whether trying again can help.
 	_check(not RoomsApi.retry_helps("friend_list_full", 409) and not RoomsApi.retry_helps("room_member_left", 409), "a refusal is not offered a retry")
-	_check(not RoomsApi.retry_helps("usernames_disabled", 503) and not RoomsApi.retry_helps("public_list_full", 503), "a switched-off feature is not offered a retry")
+	_check(not RoomsApi.retry_helps("usernames_disabled", 503), "a switched-off feature is not offered a retry")
 	_check(RoomsApi.retry_helps("rate_limited", 429) and RoomsApi.retry_helps("connection_interrupted", 0) and RoomsApi.retry_helps("service_unavailable", 503), "a wait, no answer and an outage are")
 	_check(RoomsApi.retry_helps("request_busy", 409) and RoomsApi.retry_helps("history_offload_active", 409), "a busy tap and a tidy-up are")
 	_check(waited.retry_helps and not (await _ask(api, _answer(409, "friend_list_full"))).retry_helps, "the flag rides on the result")

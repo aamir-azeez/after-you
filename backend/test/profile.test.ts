@@ -12,6 +12,7 @@ import { noteClear, noteDuel, noteJourney, noteTurn, playerXp } from "../src/pla
 import { noteFullJourney } from "../src/pollen/wallet";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
 import { RELAY_FLAG } from "./relay-chain-key";
+import { madePublicDuel } from "./public-duel";
 import type { RoomSnapshotV2 } from "../src/v2/room";
 
 // GET /v1/profile/<ref> (PROFILES) and the outfit field on GET /v1/friends rows. Synthetic ids only.
@@ -169,9 +170,7 @@ describe("the profile read", () => {
       const { terms_version } = await (await call("/v1/safety/terms", "GET", account, undefined, vars, knows)).json<{ terms_version: string }>();
       expect((await call("/v1/safety/terms", "POST", account, { schema_version: 1, terms_version }, vars, knows)).status).toBe(200);
     }
-    const made = await (await call("/v1/duels/public", "POST", host, { schema_version: 1, idempotency_key: key(), board: "relay-isles@3", as: "alone" }, vars)).json<{ duel: { duel_id: string } }>();
-    const joined = await call(`/v1/duels/public/relay-isles@3/${made.duel.duel_id}/join`, "POST", guest, { schema_version: 1, idempotency_key: key(), as: "alone", seat: null }, vars);
-    expect(joined.status, await joined.clone().text()).toBe(200);
+    const made = { duel: await madePublicDuel([host.player_id, guest.player_id], "relay-isles@3", false) };
     await play(host);
     const ref = (seat: number) => `duel:relay-isles@3:${made.duel.duel_id}:${seat}`;
     const seen = await read(guest, ref(0), vars);
