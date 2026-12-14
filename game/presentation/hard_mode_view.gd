@@ -203,8 +203,8 @@ static func friend_of(run: Dictionary) -> String:
 	return DisplayNames.short(name)
 
 ## The picture on a failed run's band: the same turn endings the chapter card shows (turn_endings.gd),
-## in the colour of the pip that slipped. A turn that could not be kept or a second start shows a fall.
-const REASON_KINDS := {"drowned": "drowned", "dropped": "dropped", "failed_turn": "fell", "retry": "fell"}
+## in the colour of the pip that slipped. A turn that could not be kept shows a slip, a second start a ring arrow; any other reason a fall.
+const REASON_KINDS := {"drowned": "drowned", "dropped": "dropped", "failed_turn": "slipped", "retry": "started_over"}
 static func failure_badge(run: Dictionary) -> Dictionary:
 	var friend := str(run.get("by", "")) == "friend"
 	var badge: Dictionary = TurnEndings.KINDS[REASON_KINDS.get(str(run.get("reason", "")), "fell")].duplicate(true)
