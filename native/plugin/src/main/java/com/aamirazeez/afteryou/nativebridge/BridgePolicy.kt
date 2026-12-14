@@ -5,7 +5,6 @@ internal object BridgePolicy {
     fun configError(apiKey: String, playerId: String, mode: String, allowTestStore: Boolean = false): String? {
         // The bridge supplies the compile-time ALLOW_TEST_STORE flag (on only in the GitHub
         // Test Store build); caller configuration cannot enable Test Store anywhere else.
-        // Tester codes never configure a purchase SDK.
         val prefix = when {
             mode == "google_play" -> "goog_"
             mode == "test_store" && allowTestStore -> "test_"

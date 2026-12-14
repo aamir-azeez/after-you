@@ -220,7 +220,7 @@ describe("replay transfer HTTP compatibility", () => {
     const summary = listed.find(r => r.room_id === R)!;
     expect(summary).toEqual({ ...offer.manifest.room, replay_transfer_version: 1, api_version: 2, active_role: "complete" });
     for (const field of ["invite_code", "checkpoint", "recording_a", "turns", "pairs"]) expect(summary).not.toHaveProperty(field);
-    // A client that reads 410 as a finished room says so; 0.6.0 and older get the Story boundary answer instead (routes.ts).
+    // A client that reads 410 as a finished room says so; 0.6.0 and older get the campaign_client_required answer instead (routes.ts).
     expect((await call(`/v2/rooms/${R}`, "GET", host, undefined, { [FINISHED_ROOM_HEADER]: "2" })).status).toBe(410);
     expect(await room.lobbySnapshot("X".repeat(22))).toEqual({ ok: false, status: 404, code: "room_not_found" });
     expect(JSON.parse(value(await room.exportSnapshot(SOURCE))).payload.tables).toEqual(stored);

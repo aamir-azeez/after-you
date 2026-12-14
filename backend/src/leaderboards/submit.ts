@@ -25,10 +25,10 @@ import { beatsOurRun } from "./our-run";
  * final turn posts from its receipt, which has none, so a run that only
  * reaches its board that way shows the default looks.
  */
-export async function postFinishedRun(env: Env, mutation: MutationV2, context: unknown, looks?: PairLooks): Promise<void> {
+export async function postFinishedRun(env: Env, mutation: MutationV2, looks?: PairLooks): Promise<void> {
   if (!flags.leaderboards(env)) return;
   let run: LeaderboardRun | null;
-  try { run = await finishedRun(mutation, context, looks); } catch (error) { logWarning("leaderboard_post_failed", { code: errorCode(error) }); return; }
+  try { run = await finishedRun(mutation, looks); } catch (error) { logWarning("leaderboard_post_failed", { code: errorCode(error) }); return; }
   await postPreparedRun(env, run);
 }
 /** postFinishedRun's post, for a run the room already worked out (v2/room.ts turnRequest), so the Worker never holds the room. */

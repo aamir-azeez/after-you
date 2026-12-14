@@ -56,7 +56,7 @@ NSString *const AYMatchKind = @"match_found";
 
 + (NSString *)configErrorForKey:(NSString *)apiKey player:(NSString *)playerId mode:(NSString *)mode allowTestStore:(BOOL)allowTestStore {
 	// The bridge supplies the compile-time build flag; caller configuration cannot enable
-	// Test Store in a release build. Tester codes never configure a purchase SDK.
+	// Test Store in a release build.
 	NSString *prefix = nil;
 	if ([mode isEqualToString:@"app_store"]) {
 		prefix = @"appl_";

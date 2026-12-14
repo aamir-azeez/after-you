@@ -2,25 +2,23 @@ import { env } from "cloudflare:workers";
 import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { digest } from "../src/protocol";
-import { TESTER_CODE_DOMAIN } from "../src/tester-access";
 import { houseForTwoV2, rollingHomeV2 } from "../src/v2/protocol-cooperative";
 import { longWayHomeV3 } from "../src/v2/protocol-journey";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
-import { STORY_PROOFS } from "./campaign-chains";
+import { HOUSE_PROOFS, LONG_WAY_HOME_PROOFS, ROLLING_HOME_PROOFS } from "./chapter-proofs";
+import { grantFullJourney } from "./full-journey";
 import { JOIN_VERSIONS } from "./relay-chain-key";
 import { withConfig } from "./config";
 
 // The paid chapters' open turns, played through the host's grant alone: [name, key, creation flag, stages].
 type Account = { player_id: string; device_token: string };
 type Turn = Record<string, any>;
-const chapters = [["rolling-home", rollingHomeV2.key, "ROLLING_HOME_V2_CHAPTER_ENABLED", STORY_PROOFS[3]], ["a-house-for-two", houseForTwoV2.key, "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED", STORY_PROOFS[4]],
-  ["long-way-home", longWayHomeV3.key, "LONG_WAY_HOME_V3_CHAPTER_ENABLED", STORY_PROOFS[6]]] as const;
+const chapters = [["rolling-home", rollingHomeV2.key, "ROLLING_HOME_V2_CHAPTER_ENABLED", ROLLING_HOME_PROOFS], ["a-house-for-two", houseForTwoV2.key, "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED", HOUSE_PROOFS],
+  ["long-way-home", longWayHomeV3.key, "LONG_WAY_HOME_V3_CHAPTER_ENABLED", LONG_WAY_HOME_PROOFS]] as const;
 const flags = Object.fromEntries(chapters.map(([, , flag]) => [flag, "true"]));
-const code = "SYNTHETIC-FIRST-TURN-HOST";
 let requestNo = 0;
 async function call(path: string, method = "GET", owner?: Account, body?: unknown) {
-  const configured: Env = withConfig({ ...env, ...flags, TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + code),
+  const configured: Env = withConfig({ ...env, ...flags,
     REVENUECAT_SECRET_KEY: "synthetic-only", revenuecat: { project_id: "projSynthetic", play_entitlement_lookup_id: "entlPlay", play_product_id: "prodPlay" } });
   return worker.fetch(new Request("https://after-you.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.17." + ++requestNo,
@@ -34,7 +32,7 @@ async function account(): Promise<Account> {
 async function create(name: string) {
   const [, key, , stages] = chapters.find(row => row[0] === name)!;
   const host = await account(), guest = await account();
-  expect((await call("/v1/tester-access", "POST", host, { schema_version: 1, code })).status).toBe(200);
+  await grantFullJourney(host);
   expect(await env.PLAYERS.getByName(guest.player_id).storedTesterGrant(guest.player_id)).toBeNull();
   const reply = await call("/v2/rooms", "POST", host, { ...key, idempotency_key: crypto.randomUUID() });
   expect(reply.status).toBe(200);

@@ -6,7 +6,7 @@
  *
  * Photos live in two places only: each RoomV2's `photos`, `photo_operations` and `photo_delivery` rows, and the
  * PhotoTransfer objects (one per account, listed by the budget object's reservations). Durable Objects cannot be listed
- * from the Worker, so a driver supplies room object ids in bounded batches (the Story drain's shape). Every call is
+ * from the Worker, so a driver supplies room object ids in bounded batches. Every call is
  * stateless and idempotent, so a stopped run is resumed by running it again.
  *   rooms-count   room object ids -> each room's photo rows and bytes. Read-only.
  *   rooms-purge   room object ids -> each room retires its live photos as its owner's removal (v2/photo-purge.ts).

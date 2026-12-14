@@ -14,8 +14,7 @@ import type { RoomStateV2 } from "./room";
  * transfer, replay-transfer.ts). With the limit on, the room also arms a clock
  * REPLAY_KEEP_MS long the first time a member reads it, polls it or reads its
  * history after its run finished (rooms finished before the deploy too). Never
- * in the finishing commit: rooms that only campaign code touches never arm,
- * and campaign activation and deletion keep their alarm checks. When the clock runs out,
+ * in the finishing commit. When the clock runs out,
  * the room keeps only what those paths keep once both phones saved it, by the
  * path its phones use: with both on attempt history, every finished attempt's
  * digest and chain link and its rows as hashes (as acknowledgeAttempt); with

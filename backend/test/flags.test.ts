@@ -12,7 +12,7 @@ import LIVE_ANSWERS from "./fixtures/live-answers-5601cb81.json";
 const ROWS = Object.entries(FLAG_VARS) as [FlagName, FlagVar][];
 const NAMES = ROWS.map(([, name]) => name);
 const config = (features: string[]): ServerVars => ({ CONFIG: configJson({ features }) });
-/** FEATURES on the live Worker c51b509d (2026-10-29), every one of them on, before the 25 retired flags left the code. */
+/** FEATURES on the live Worker c51b509d (2026-10-29), every one of them on, before 27 of them (25 on 2026-10-29, then the tester code and the iOS waitlist) left the code. */
 const LIVE_FEATURES = ["PRESENCE_ENABLED", "TESTER_ACCESS_ENABLED", "SAFETY_ENFORCEMENT_ENABLED", "REVENUECAT_DELETION_ENABLED", "NOTIFICATIONS_ENABLED",
   "FRIEND_ROOM_EVENTS_ENABLED", "V2_ROOMS_ENABLED", "FIRST_STEPS_ENABLED", "COOP_CHAPTERS_ENABLED", "HOUSE_CHAPTER_ENABLED", "JOURNEY_CHAPTERS_ENABLED",
   "WISHING_WELL_CHAPTER_ENABLED", "LONG_WAY_HOME_V2_CHAPTER_ENABLED", "TURN_OF_THE_TIDE_CHAPTER_ENABLED", "LIGHTHOUSE_V2_CHAPTER_ENABLED",
@@ -68,7 +68,7 @@ describe("flags", () => {
 
 describe("retired flags", () => {
   it("were all on live, are gone from the table, and every live name is either kept or retired", () => {
-    expect(RETIRED_FLAGS.length).toBe(25);
+    expect(RETIRED_FLAGS.length).toBe(27);
     expect(new Set(RETIRED_FLAGS).size).toBe(RETIRED_FLAGS.length);
     for (const name of RETIRED_FLAGS) {
       expect(FLAG_NAMES.has(name), name).toBe(false);
@@ -79,7 +79,6 @@ describe("retired flags", () => {
     expect([...LIVE_KEPT].sort()).toEqual([
       "DISPLAY_NAMES_ENABLED",
       "FRIEND_ROOM_EVENTS_ENABLED",
-      "IOS_WAITLIST_ENABLED",
       "LEADERBOARDS",
       "LIVE_CONNECTION_ENABLED",
       "NOTIFICATIONS_ENABLED",
@@ -89,15 +88,12 @@ describe("retired flags", () => {
       "POLLEN_LOOKS",
       "POLLEN_WARDROBE",
       "RELAY_PHOTOS_ENABLED",
-      "TESTER_ACCESS_ENABLED",
     ].sort());
     expect(NAMES.filter(name => !LIVE_FEATURES.includes(name)).sort()).toEqual([
       "ABILITIES_ENABLED",
       "APP_STORE_ENTITLEMENTS_ENABLED",
       "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED",
       "BALANCE_EVENTS",
-      "CAMPAIGN_CREATION_ENABLED",
-      "CAMPAIGN_MUTATIONS_ENABLED",
       "COMPRESSED_ROOMS",
       "CONSERVATORY_V2_CHAPTER_ENABLED",
       "DUELS",
@@ -136,7 +132,6 @@ describe("retired flags", () => {
       "REQUIRE_PLATFORM",
       "ROLLING_HOME_V2_CHAPTER_ENABLED",
       "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED",
-      "STORY_DRAIN_ENABLED",
       "THE_FALLS_CHAPTER_ENABLED",
       "THE_WISHING_WELL_V2_CHAPTER_ENABLED",
       "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED",

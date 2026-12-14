@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { makeHint } from "../src/notifications";
 import { randomToken } from "../src/protocol";
-import type { CampaignRoomContext } from "../src/v2/campaign-room-access";
 import { meterAllRows } from "./meter";
 import { runInDurableObject as openWithTables } from "./room-objects";
 
@@ -20,24 +19,19 @@ type PlayerStub = DurableObjectStub<import("../src/player").Player>;
 type ProfileStub = DurableObjectStub<import("../src/safety").SafetyProfile>;
 type Read<S> = [string, (stub: S, id: string) => Promise<unknown>];
 const source = { room_id: "r".repeat(22), revision: 1, branch: 0, stage_index: 0, a_hash: "a".repeat(64), first_player_id: P, second_player_id: Q };
-const story = (id: string): CampaignRoomContext => ({ schema_version: 2, room_id: id, device_hash: HASH });
 
 const RELAY_READS: Read<V2>[] = [
   ["join", room => room.join(P, CODE)],
   ["join naming rules versions", room => room.join(P, CODE, [2])],
   ["resolvesInvitation", room => room.resolvesInvitation(CODE)],
   ["safetyMembers", room => room.safetyMembers(P)],
-  ["safetyMembers from a Story client", (room, id) => room.safetyMembers(P, story(id))],
-  ["interactionAllowed", room => room.interactionAllowed(P, undefined, "t".repeat(22))],
+  ["interactionAllowed", room => room.interactionAllowed(P, "t".repeat(22))],
   ["memberRoomState", room => room.memberRoomState(P)],
   ["inboxProjection", room => room.inboxProjection(P)],
   ["notificationEligible", (room, id) => room.notificationEligible(P, makeHint("relay", id, 2))],
   ["stageCount", room => room.stageCount()],
   ["friendInvite", room => room.friendInvite(P, Q)],
-  ["campaignRoomNegotiation", room => room.campaignRoomNegotiation(false)],
-  ["campaignRoomNegotiation from a Story client", room => room.campaignRoomNegotiation(true)],
   ["snapshot", room => room.snapshot(P)],
-  ["snapshot from a Story client", (room, id) => room.snapshot(P, story(id))],
   ["snapshotIfChanged", room => room.snapshotIfChanged(P, { revision: 0, branch: 0 })],
   ["snapshotIfChanged with redo", room => room.snapshotIfChanged(P, { revision: 0, branch: 0 }, undefined, 1)],
   ["lobbySnapshot", room => room.lobbySnapshot(P)],
@@ -55,7 +49,7 @@ const RELAY_READS: Read<V2>[] = [
   ["tries", room => room.tries(P)],
   ["end reactions", room => room.endReactions(P)],
   ["end reactions with run reactions", room => room.endReactions(P, true)],
-  ["snapshot with everything beside it", room => room.snapshot(P, undefined, undefined, { faces: true, names: true, tracks: true })],
+  ["snapshot with everything beside it", room => room.snapshot(P, undefined, { faces: true, names: true, tracks: true })],
   ["clearMemberName", room => room.clearMemberName(P)],
   ["pollenTurnFacts", room => room.pollenTurnFacts(P, HASH)],
   ["pollenClearFacts", room => room.pollenClearFacts(P)],
@@ -71,7 +65,6 @@ const LEGACY_READS: Read<V1>[] = [
   ["snapshot", room => room.snapshot(P)],
   ["operationSnapshot", room => room.operationSnapshot(P, KEY, "h".repeat(64))],
   ["collection", room => room.collection(P)],
-  ["redo", room => room.redo(P)],
 ];
 const PLAYER_READS: Read<PlayerStub>[] = [
   ["authorize", player => player.authorize(HASH)],

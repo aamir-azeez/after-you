@@ -101,7 +101,7 @@ export function replyResponse(reply: RoomReply, pollen?: unknown): Response {
 function asciiJson(value: unknown): string {
   return JSON.stringify(value).replace(/[\u007f-\uffff]/g, char => "\\u" + char.charCodeAt(0).toString(16).padStart(4, "0"));
 }
-/** A turn body's exact fields, the one list the route (Story turns), the room's premium check and its commit share. */
+/** A turn body's exact fields, the one list the route, the room's premium check and its commit share. */
 export function exactTurnFields(value: Record<string, unknown>): void {
   // An open turns pass (open-turns.ts) is a later turn sent unfinished and without a checkpoint; the room refuses one in a published chapter.
   const recording = object(value.recording), pass = recording.role === "b" && recording.completed === false && value.checkpoint === undefined;

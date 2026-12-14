@@ -3,12 +3,10 @@ import { DurableObject } from "cloudflare:workers";
 import { playerStanding, type Standing } from "./leaderboards/standing";
 import { answerWhileBlank, openLazyStorage } from "./lazy-storage";
 import { FLAG_VARS, LEDGER, flags, gated, type Reach } from "./flags";
+import { isTester } from "./config";
 import { ApiError, ID_PATTERN, equalHash, fail, isObject, ok, randomToken, type Outcome } from "./protocol";
-import { pruneCreationHistory, readCampaignCreation, reserveCampaignCreation, reserveCampaignGuestLink, reserveCampaignJoin, readCampaignJoin, readCampaignLink, cancelUnreservedCampaignJoin, cancelCampaignCreation, finalizeCampaignJoinCancellation } from "./v2/campaign-player";
-import { campaignIdentityDeletionScope, finalizeCampaignIdentityDeletion, campaignTerminalScope, finalizeCampaignTerminalLink, campaignTerminalAdmissionScope, finalizeCampaignTerminalAdmission } from "./v2/campaign-player";
 import { emptySocial, FRIEND_BLOCK_CLEAR_MS, FRIEND_BLOCK_HIDDEN_MS, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, LARGE_FRIEND_CAP, MAX_FRIENDS, MAX_INCOMING_REQUESTS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
 import { initializeSchema } from "./storage-schema";
-import { blankPlayerInventory, campaignPlayerAllocation, campaignPlayerInventory } from "./v2/campaign-drain";
 import { exportSnapshot, restoreSnapshot, snapshotResult } from "./snapshot";
 import { ROOM_DELETION_BATCH, eraseRoomLinks, roomDeletionDispatcher, roomLinkVersion, validRoomLink, type RoomLink } from "./room-links";
 import { roomLimitReached, roomLinkBound } from "./room-limit";
@@ -24,13 +22,12 @@ import { clearRegistrations, initializeNotifications, pruneNotificationCategorie
 import { checkedFriendPublication, checkedFriendSubscription, FRIEND_PUBLICATION_OPS_TABLE, FRIEND_PUBLICATION_TABLE, FRIEND_SUBSCRIPTIONS_TABLE, MAX_FRIEND_SUBSCRIPTIONS, MAX_PUBLICATION_RECEIPTS, PUBLICATION_ID_PATTERN, type FriendPublication, type FriendSubscription } from "./friend-room-event-storage";
 import { FRIEND_EVENTS_CLIENT_GATE, FRIEND_ROOM_PUSH_WINDOW_MS, type FriendRoomDelivery, type FriendRoomEvent } from "./friend-room-events";
 import { interactionBlocked } from "./safety";
-import { testerReceipt, validTesterGrant, type TesterGrant, type TesterAccess } from "./tester-access";
+import { validTesterGrant, type TesterGrant } from "./tester-grant";
 import { entitlementFresh, type EntitlementMemo } from "./entitlement";
 import { MemoryBudget } from "./limits";
 import { balanceOn, noteEarn, noteLimitHit, notePurchase, noteSpend } from "./balance-events";
 import { purse } from "./pollen/currency";
 import type { ProfileSource } from "./profile";
-import { isTester, switchApplies } from "./test-codes";
 import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
 import { creditClear, creditSoloClear, creditTurn, dropWallet, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
@@ -64,9 +61,8 @@ import type { SpendRequest } from "./pollen/spend";
 import { LIVE_FRIENDS_REFRESH_SECONDS, acceptLiveSocket, liveUnauthorized, closeLiveSockets, liveClosed, liveMessage, liveMessageReceived, liveSockets, sendLive, setLiveAutoResponse, validLiveHint, type LiveHint } from "./live";
 
 type RecoveryReceipt = { previous_recovery_hash: string; request_hash: string };
-/** `full_journey_off`: a tester's own switch (test-codes.ts): treated as without Full Journey until switched back. Absent otherwise. */
 /** `platform_linked`: a Play Games or Game Center account opens this player (platform-gate.ts); absent reads as not linked. */
-type Identity = { player_id: string; device_hash: string; recovery_hash: string; state: "active" | "deleting"; created_at: string; tester_grant?: TesterGrant; full_journey_off?: true; photos?: true; recovery_receipt?: RecoveryReceipt; social?: SocialState; platform_linked?: true } & DisplayNameFields & UsernameFields;
+type Identity = { player_id: string; device_hash: string; recovery_hash: string; state: "active" | "deleting"; created_at: string; tester_grant?: TesterGrant; photos?: true; recovery_receipt?: RecoveryReceipt; social?: SocialState; platform_linked?: true } & DisplayNameFields & UsernameFields;
 type FriendPublicationState = { schema_version: 1; epoch_counter: number; current: FriendPublication | null };
 function isPublicationState(value: unknown): value is FriendPublicationState {
   return isObject(value) && Object.keys(value).length === 3 && value.schema_version === 1 && Number.isSafeInteger(value.epoch_counter) && Number(value.epoch_counter) >= 0 &&
@@ -86,6 +82,10 @@ function oldestIncoming(links: readonly FriendLink[]): FriendLink | null {
 }
 /** Remembered finished pushes per Player instance; a few events times five phones. */
 const MAX_FINISHED_PUSHES = 64;
+/** Keeps the newest 128 retained creation requests; the caller owns the write transaction. */
+function pruneCreationHistory(storage: DurableObjectStorage): void {
+  storage.sql.exec("DELETE FROM creations WHERE rowid NOT IN (SELECT rowid FROM creations ORDER BY rowid DESC LIMIT 128)");
+}
 export class Player extends DurableObject<Env> {
   private readonly notificationSender: FcmSender;
   /**
@@ -238,7 +238,7 @@ export class Player extends DurableObject<Env> {
    */
   authorizeNamed(deviceHash: string, pollen = false, looks = false, token = false): { authorized: boolean; linked: boolean; platform?: boolean; display_name?: string | null; fj_until?: number; look?: Look; safety_token?: string } {
     const identity = this.authorized(deviceHash);
-    return identity ? { authorized: true, linked: true, platform: identity.platform_linked === true, display_name: identity.display_name ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks),
+    return identity ? { authorized: true, linked: true, platform: identity.platform_linked === true, display_name: identity.display_name ?? null, ...(pollen ? { fj_until: fullJourneyUntil(this.ctx.storage) } : {}), ...this.lookField(looks),
       ...(token ? { safety_token: this.safetyToken } : {}) } : { authorized: false, linked: true };
   }
   /** Balance events (balance-events.ts): whether this player counts as paid. Only called while the events are on. */
@@ -268,17 +268,13 @@ export class Player extends DurableObject<Env> {
       } catch { /* never worth a failed request */ }
     };
   }
-  /** The Full Journey end a room copies for its boost: none while the tester switch has this player as without Full Journey. */
-  private roomFullJourneyUntil(identity: Identity): number {
-    return identity.full_journey_off === true && switchApplies(this.env, identity.player_id) ? 0 : fullJourneyUntil(this.ctx.storage);
-  }
   /** `look`: the look the player wears (pollen/wardrobe.ts), only for routes that write it into a room while looks are on. */
   private lookField(looks: boolean): { look?: Look } {
     return looks ? { look: wornLook(this.ctx.storage) } : {};
   }
   /**
    * authorize() for a request that names a room, plus whether this player may reach that room:
-   * it holds a link to it, or has Story rows (see storyHeld).
+   * it holds a link to it.
    * An authorized answer also carries the player's current safety token (see v2/block-memo.ts), and with
    * `pollen` (a turn while Pollen earning is on) the player's Full Journey end. With `packs` (a turn from
    * a phone that sends faces beyond the everyday ones) also every face the player owns, for v2/face-packs.ts.
@@ -286,8 +282,8 @@ export class Player extends DurableObject<Env> {
   authorizeRoom(deviceHash: string, roomId: string, pollen = false, looks = false, packs = false): { authorized: boolean; linked: boolean; platform?: boolean; safety_token?: string; display_name?: string | null; fj_until?: number; look?: Look; owned_faces?: string[] } {
     const identity = this.authorized(deviceHash);
     if (!identity) return { authorized: false, linked: false };
-    const linked = this.ctx.storage.sql.exec("SELECT 1 FROM rooms WHERE room_id=?", roomId).toArray().length > 0 || this.storyHeld();
-    return { authorized: true, linked, platform: identity.platform_linked === true, safety_token: this.safetyToken, display_name: identity.display_name ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks),
+    const linked = this.ctx.storage.sql.exec("SELECT 1 FROM rooms WHERE room_id=?", roomId).toArray().length > 0;
+    return { authorized: true, linked, platform: identity.platform_linked === true, safety_token: this.safetyToken, display_name: identity.display_name ?? null, ...(pollen ? { fj_until: fullJourneyUntil(this.ctx.storage) } : {}), ...this.lookField(looks),
       ...(packs ? { owned_faces: ownedFaceIds(this.ctx.storage) } : {}) };
   }
   /**
@@ -493,7 +489,7 @@ export class Player extends DurableObject<Env> {
     // A level unlock (pollen/level-unlocks.ts) is free with Full Journey, as a room counts it (a tester's switch included).
     // PLAYER_LEVELS: the player's level for the gates; a tester (CONFIG list or a redeemed grant) is never blocked, so they carry none.
     const gate = (request.kind === "ability" || request.kind === "level") && this.levelsOn() && !this.gatesWaived(identity) ? { player_level: this.playerLevelView().level } : {};
-    const levels = request.kind === "level" && levelsOn ? { fullJourney: this.roomFullJourneyUntil(identity) > now, ...gate } : null;
+    const levels = request.kind === "level" && levelsOn ? { fullJourney: fullJourneyUntil(this.ctx.storage) > now, ...gate } : null;
     const done = this.markBalance(owner, request.kind, { kind: request.kind, id: request.id });
     const outcome = spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? gate : null);
     done();
@@ -520,7 +516,7 @@ export class Player extends DurableObject<Env> {
     if (!identity || identity.player_id !== owner || identity.state !== "active") return null;
     let levels: string[] = [];
     try { levels = paidLevels(this.ctx.storage); } catch { levels = []; }
-    return { fj: this.roomFullJourneyUntil(identity) > Date.now(), levels };
+    return { fj: fullJourneyUntil(this.ctx.storage) > Date.now(), levels };
   }
   /** Binding only: wears a look (POST /v1/pollen/equip, pollen/wardrobe.ts equip). */
   pollenEquip(owner: string, deviceHash: string, op: OpKey, look: unknown, revision: number, reactions?: unknown, reach: Reach = null): Outcome<EquipReceipt> {
@@ -644,16 +640,6 @@ export class Player extends DurableObject<Env> {
       ...(win ? { win: creditDuelWin(this.ctx.storage, win, now, active, RATES, { ...this.fruitMoment({ public_win: true }), public: true, trusted: isTester(this.env, owner) }) } : {}) };
     done();
     return answer;
-  }
-  /**
-   * Story rooms are not linked one by one, and the Story drain releases a player's v3 links but keeps the
-   * Story creation and admission rows that fence them (creation_schema 2 and 3). A player with either may
-   * reach any room id, so a Story room keeps giving its own 409 campaign_client_required instead of 404.
-   * Read only when the room id itself is not linked.
-   */
-  private storyHeld(): boolean {
-    return this.ctx.storage.sql.exec("SELECT 1 FROM rooms WHERE json_extract(data,'$.api_version')=3 LIMIT 1").toArray().length > 0 ||
-      this.ctx.storage.sql.exec("SELECT 1 FROM creations WHERE json_extract(data,'$.creation_schema') IN (2,3) LIMIT 1").toArray().length > 0;
   }
   /**
    * Changes whenever this player blocks or is blocked, so no room keeps treating the pair as unblocked.
@@ -1166,34 +1152,21 @@ export class Player extends DurableObject<Env> {
   /** The last verified Full Journey check (entitlement.ts EntitlementMemo); memory only, never stored. */
   private entitlementMemo: EntitlementMemo | null = null;
   /**
-   * Binding only, for the Full Journey check (entitlement.ts): the stored tester grant and the tester switch,
+   * Binding only, for the Full Journey check (entitlement.ts): the stored tester grant,
    * from one identity read, so the check makes no more Player calls than before, and the memo of a recent check
    * that found Full Journey while it is still fresh (entitlementFresh).
    */
-  storedAccess(owner: string): { grant: TesterGrant | null; full_journey_off: boolean; memo?: EntitlementMemo } {
+  storedAccess(owner: string): { grant: TesterGrant | null; memo?: EntitlementMemo } {
     const grant = this.storedTesterGrant(owner);
     const identity = this.identity();
     const active = !!identity && identity.player_id === owner && identity.state === "active";
     const memo = active && this.entitlementMemo && entitlementFresh(this.entitlementMemo, Date.now()) ? { memo: this.entitlementMemo } : {};
-    return { grant, full_journey_off: active && identity.full_journey_off === true, ...memo };
+    return { grant, ...memo };
   }
   /** Binding only (entitlement.ts): remembers a verified check, or forgets the memo with null. Writes nothing. */
   noteEntitlement(owner: string, memo: EntitlementMemo | null): void {
     const identity = this.identity();
     this.entitlementMemo = memo && identity?.player_id === owner && identity.state === "active" ? memo : null;
-  }
-  /**
-   * Binding only, after the route matched a tester's toggle code (test-codes.ts): flips the switch in one
-   * synchronous identity write and answers where it now stands. Nothing about the code is kept.
-   */
-  toggleFullJourneyOff(owner: string, deviceHash: string): Outcome<{ full_journey_off: boolean }> {
-    if (!this.authorize(deviceHash) || this.identity()?.player_id !== owner) return fail(401, "invalid_auth");
-    const identity = this.identity()!;
-    if (identity.full_journey_off === true) delete identity.full_journey_off;
-    else identity.full_journey_off = true;
-    this.entitlementMemo = null;
-    this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
-    return ok({ full_journey_off: identity.full_journey_off === true });
   }
   /**
    * GET and PUT /v1/profile/photos: the Settings switch for sharing photos, off by default (an older phone never sets it, so it counts as
@@ -1213,22 +1186,6 @@ export class Player extends DurableObject<Env> {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner || identity.state !== "active") return { friend: false, on: false };
     return { friend: this.social(identity).links.some(link => link.player_id === peer && link.accepted), on: identity.photos === true };
-  }
-  testerAccess(owner: string, deviceHash: string): Outcome<TesterAccess> {
-    if (!this.authorize(deviceHash) || this.identity()?.player_id !== owner) return fail(401, "invalid_auth");
-    return ok(testerReceipt(owner, this.storedTesterGrant(owner)));
-  }
-  redeemTesterAccess(owner: string, deviceHash: string, codeAccepted: boolean): Outcome<TesterAccess> {
-    if (!this.authorize(deviceHash) || this.identity()?.player_id !== owner) return fail(401, "invalid_auth");
-    const existing = this.storedTesterGrant(owner);
-    if (existing) return ok(testerReceipt(owner, existing));
-    if (codeAccepted !== true) return fail(403, "tester_access_unavailable");
-    const identity = this.identity()!;
-    const grant: TesterGrant = { schema_version: 1, granted_at: new Date().toISOString() };
-    identity.tester_grant = grant;
-    // One fixed-size identity field, one synchronous write; no code/hash history.
-    this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
-    return ok(testerReceipt(owner, grant));
   }
   registerNotifications(deviceHash: string, token: string, epoch: string, friendEvents = false, ios: IosRegistration | null = null): Outcome<{ registered: true; binding_epoch: string }> {
     if (!this.authorize(deviceHash)) return fail(401, "invalid_auth");
@@ -1425,40 +1382,6 @@ export class Player extends DurableObject<Env> {
     }); } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
     return ok(proposed);
   }
-  // Binding-only api3 lifecycle reservations; public routing remains disabled.
-  campaignCreation(key: string, campaignKey: unknown, deviceHash: string) { return readCampaignCreation(this.ctx.storage, this.identity()?.player_id ?? "", key, campaignKey, deviceHash); }
-  reserveCampaignRoom(key: string, intent: unknown, deviceHash: string) { return reserveCampaignCreation(this.ctx.storage, this.identity()?.player_id ?? "", key, intent, deviceHash); }
-  reserveCampaignGuest(roomId: string, deviceHash: string) { return reserveCampaignGuestLink(this.ctx.storage, this.identity()?.player_id ?? "", roomId, deviceHash); }
-  reserveCampaignJoin(value: unknown, deviceHash: string) { return reserveCampaignJoin(this.ctx.storage, this.identity()?.player_id ?? "", value, deviceHash); }
-  campaignJoinAttempt(value: unknown, deviceHash: string) { return readCampaignJoin(this.ctx.storage, this.identity()?.player_id ?? "", value, deviceHash); }
-  campaignLink(roomId: string, deviceHash: string) { return readCampaignLink(this.ctx.storage, this.identity()?.player_id ?? "", roomId, deviceHash); }
-  cancelUnreservedCampaignJoin(value: unknown, deviceHash: string) { return cancelUnreservedCampaignJoin(this.ctx.storage, this.identity()?.player_id ?? "", value, deviceHash); }
-  cancelCampaignCreation(value: unknown, deviceHash: string) { return cancelCampaignCreation(this.ctx.storage, this.identity()?.player_id ?? "", value, deviceHash); }
-  finalizeCampaignJoinCancellation(value: unknown, acknowledged: unknown, deviceHash: string) { return finalizeCampaignJoinCancellation(this.ctx.storage, this.identity()?.player_id ?? "", value, acknowledged, deviceHash); }
-  campaignIdentityDeletionScope(link: RoomLink, deviceHash: string) { return campaignIdentityDeletionScope(this.ctx.storage, this.identity()?.player_id ?? "", link, deviceHash); }
-  finalizeCampaignIdentityDeletion(scope: unknown, evidence: unknown, deviceHash: string) { return finalizeCampaignIdentityDeletion(this.ctx.storage, this.identity()?.player_id ?? "", scope, evidence, deviceHash); }
-  campaignTerminalScope(rootId: string, deviceHash: string) { return campaignTerminalScope(this.ctx.storage, this.identity()?.player_id ?? "", rootId, deviceHash); }
-  campaignTerminalAdmissionScope(value: unknown, deviceHash: string) { return campaignTerminalAdmissionScope(this.ctx.storage, this.identity()?.player_id ?? "", value, deviceHash); }
-  finalizeCampaignTerminalAdmission(scope: unknown, evidence: unknown, deviceHash: string) { return finalizeCampaignTerminalAdmission(this.ctx.storage, this.identity()?.player_id ?? "", scope, evidence, deviceHash); }
-  finalizeCampaignTerminalLink(scope: unknown, evidence: unknown, deviceHash: string) { return finalizeCampaignTerminalLink(this.ctx.storage, this.identity()?.player_id ?? "", scope, evidence, deviceHash); }
-  // Binding-only operator Story drain (v2/campaign-drain.ts). The first two only read. The terminal-link
-  // pair runs the same functions as above for an active identity, with its own stored device hash;
-  // an identity being deleted is left to identity deletion.
-  campaignDrainInventory() { return campaignPlayerInventory(this.ctx.storage); }
-  operatorCampaignAllocation(roomId: string) { return campaignPlayerAllocation(this.ctx.storage, roomId); }
-  private operatorIdentity(): Outcome<Identity> {
-    const identity = this.identity();
-    if (!identity) return fail(404, "identity_absent");
-    return identity.state === "active" ? ok(identity) : fail(409, "identity_deleting");
-  }
-  operatorCampaignTerminalScope(rootId: string) {
-    const identity = this.operatorIdentity(); if (!identity.ok) return identity;
-    return campaignTerminalScope(this.ctx.storage, identity.value.player_id, rootId, identity.value.device_hash);
-  }
-  operatorFinalizeCampaignTerminalLink(scope: unknown, evidence: unknown) {
-    const identity = this.operatorIdentity(); if (!identity.ok) return identity;
-    return finalizeCampaignTerminalLink(this.ctx.storage, identity.value.player_id, scope, evidence, identity.value.device_hash);
-  }
   addRoom(link: RoomLink, settled: readonly string[] = []): Outcome<RoomLink> {
     if (this.identity()?.state !== "active") return fail(401, "identity_unavailable");
     if (!validRoomLink(link)) return fail(400, "invalid_room_link");
@@ -1652,14 +1575,12 @@ answerWhileBlank(Player, { authorize: () => false, authorizeAccess: () => ({ aut
   authorizeNamed: () => ({ authorized: false, linked: true }), authorizeWallet: async () => ({ authorized: false, linked: true }),
   creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), publicDisplayName: () => null,
   usernameHolds: () => false, usernameView: () => fail(401, "invalid_auth"), claimUsername: async () => fail(401, "invalid_auth"),
-  campaignDrainInventory: () => blankPlayerInventory(), operatorCampaignAllocation: () => null,
-  operatorCampaignTerminalScope: async () => fail(404, "identity_absent"), operatorFinalizeCampaignTerminalLink: async () => fail(404, "identity_absent"),
   deletingWith: () => false, noteRoomIndex: () => undefined, leaderboardStanding: () => null,
   // Friend calls can name any player id: one nobody made answers as an empty identity and stores nothing.
   friendEdge: () => null, safetyIdentityActive: () => false, friendReceive: () => fail(404, "friend_unavailable"),
   friendForget: (_owner, _peer, _request, deviceHash) => deviceHash !== undefined ? fail(401, "invalid_auth") : ok({ removed: true as const, changed: false }),
   // A link that outlived its player: the restore route drops it.
   restoreLinked: () => fail(404, "identity_absent"), recoveryMatches: () => false,
-  storedAccess: () => ({ grant: null, full_journey_off: false }), noteEntitlement: () => undefined,
+  storedAccess: () => ({ grant: null }), noteEntitlement: () => undefined,
   // No identity, so no socket: a hint is dropped and an upgrade (unreachable past auth()) is refused.
   liveHint: async () => false, liveHints: async () => false, fetch: () => liveUnauthorized() });

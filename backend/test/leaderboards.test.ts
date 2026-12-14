@@ -822,7 +822,7 @@ describe("finishedRun", () => {
   it("never takes a run from a turn of an open turns room, which a phone posts instead", async () => {
     const played = await almostDone();
     const answer = await (await played.close()).json<MutationV2>();
-    expect(await finishedRun(answer, undefined)).toBeNull();
+    expect(await finishedRun(answer)).toBeNull();
     expect(await roomRun({ ...answer.room, checkpoint: played.final } as never, undefined, undefined, true)).toMatchObject({ board: RELAY_BOARD, ticks: RELAY_TICKS });
     expect(await roomRun({ ...answer.room, checkpoint: played.final, guest_id: null } as never, undefined, undefined, true)).toBeNull();
   });

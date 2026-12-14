@@ -32,7 +32,7 @@ let requestNo = 0, features: string[] = ["COMPRESSED_ROOMS"];
  */
 let calls: string[] = [];
 const ROOM_REQUESTS = ["interactionAllowed", "snapshot", "snapshotIfChanged", "operation", "commit", "hostAccessAge", "rememberHostAccess", "duelLinkOf",
-  "turnRequest", "snapshotReply", "operationReply", "pairReply", "pairRecording", "stageCount", "campaignWriteAvailability", "campaignRoomNegotiation"] as const;
+  "turnRequest", "snapshotReply", "operationReply", "pairReply", "pairRecording", "stageCount"] as const;
 function countRoomRequests(): void {
   let inside = 0;
   for (const name of ROOM_REQUESTS) {

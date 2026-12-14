@@ -2,19 +2,18 @@ import { env } from "cloudflare:workers";
 import { reset, evictDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { digest } from "../src/protocol";
-import { TESTER_CODE_DOMAIN } from "../src/tester-access";
 import { HOST_ACCESS_FRESH_MS, HOST_ACCESS_OUTAGE_GRACE_MS } from "../src/v2/host-access";
 import { rollingHomeV2 } from "../src/v2/protocol-cooperative";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
-import { STORY_PROOFS } from "./campaign-chains";
+import { ROLLING_HOME_PROOFS } from "./chapter-proofs";
+import { grantFullJourney } from "./full-journey";
 import { JOIN_VERSIONS } from "./relay-chain-key";
 import { withConfig } from "./config";
 
 /** Rolling Home@2 played through: each stage opens with the host and closes with the guest. */
-const [{ a: weightA, b: weightB, checkpoint: rollingMiddle }, { a: homeA, b: homeB, checkpoint: rollingFinal }] = STORY_PROOFS[3];
+const [{ a: weightA, b: weightB, checkpoint: rollingMiddle }, { a: homeA, b: homeB, checkpoint: rollingFinal }] = ROLLING_HOME_PROOFS;
 type Account = { player_id: string; device_token: string; recovery_code: string };
-const key = () => crypto.randomUUID(), CODE = "SYNTHETIC-OUTAGE-TESTER";
+const key = () => crypto.randomUUID();
 const playConfig = { ROLLING_HOME_V2_CHAPTER_ENABLED: "true", REVENUECAT_SECRET_KEY: "synthetic-only", revenuecat: { project_id: "projSynthetic", play_entitlement_lookup_id: "entlPlay", play_product_id: "prodPlay" } };
 let requestNo = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, overrides: Record<string, unknown> = playConfig): Promise<Response> {
@@ -36,7 +35,7 @@ function provider(state: () => Provider) {
 }
 async function pair(tester = false) {
   const host = await account(), guest = await account();
-  if (tester) expect((await call("/v1/tester-access", "POST", host, { schema_version: 1, code: CODE }, { TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + CODE) })).status).toBe(200);
+  if (tester) await grantFullJourney(host);
   const created = await call("/v2/rooms", "POST", host, { ...rollingHomeV2.key, idempotency_key: key() }); expect(created.status).toBe(200);
   const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await created.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }); expect(joined.status).toBe(200);
   return { host, guest, room: await joined.json<RoomSnapshotV2>() };

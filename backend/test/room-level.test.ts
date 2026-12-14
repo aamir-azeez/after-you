@@ -3,7 +3,6 @@ import { reset } from "cloudflare:test";
 import { afterEach, expect, it } from "vitest";
 import worker from "../src/index";
 import { JOIN_VERSIONS, RELAY_KEY } from "./relay-chain";
-import { campaignAdmissionRequest } from "../src/v2/campaign-admission-intent";
 import { CHAPTERS } from "../src/v2/chapters";
 import { withConfig } from "./config";
 
@@ -68,11 +67,4 @@ it("accepts up to 16 rules numbers on join and keeps the old refusal above that"
   expect(await outcome(Array.from({ length: 16 }, (_, i) => i + 5))).toBe("200 ok");
   expect(await outcome(Array.from({ length: 17 }, (_, i) => i + 5))).toBe("422 unsupported_simulation_version");
   expect(await outcome([20, 20])).toBe("422 unsupported_simulation_version");
-});
-
-it("lets a campaign join name up to 16 rules numbers", () => {
-  const join = (versions: number[]) => ({ schema_version: 2, idempotency_key: crypto.randomUUID(), invite_code: "A".repeat(20),
-    campaign_key: { campaign_id: "c", campaign_version: 1, definition_hash: "0".repeat(64) }, supported_simulation_versions: versions });
-  expect((campaignAdmissionRequest(join(Array.from({ length: 16 }, (_, i) => i + 1)), "join") as { supported_simulation_versions: number[] }).supported_simulation_versions).toHaveLength(16);
-  expect(() => campaignAdmissionRequest(join(Array.from({ length: 17 }, (_, i) => i + 1)), "join")).toThrow();
 });

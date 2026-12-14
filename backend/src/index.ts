@@ -7,7 +7,6 @@ import { APP } from "./config";
 import { ApiError, ID_PATTERN, SECRET_PATTERN, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, exactKeys, integer, inviteRoomId, legacySimulationVersion, newInvite, object, parseInvite, randomToken, recording, text, type RoomSnapshot, unwrap } from "./protocol";
 import { entitlement } from "./entitlement";
 import { requireHostAccess } from "./v2/host-access";
-import { routeTesterAccess } from "./tester-access";
 import { PRESENCE_SESSION, roomPresence } from "./presence";
 import { routeFriends } from "./friends-routes";
 import { routeProfile } from "./profile";
@@ -29,7 +28,6 @@ export { FriendRoomEvents } from "./friend-room-events";
 import { friendEventsCapable } from "./friend-room-events";
 import { publicPolicy } from "./public-policy";
 import { appStatus, clientReach } from "./app-status";
-import { routeWaitlist } from "./waitlist";
 import { requireInteraction, routeSafety } from "./safety-routes";
 import { routeSafetyOperator } from "./safety-operator";
 export { SafetyProfile, SafetyInbox } from "./safety";
@@ -37,9 +35,6 @@ import { deleteLinkedIdentity, roomDeletionDispatcher, roomLinkVersion, type Roo
 import { reserveWithinRoomLimit } from "./room-limit";
 import { indexedLegacyRooms, indexedRoomInbox, pageOffset, settleFromRoomIndex, withNext } from "./room-index-lists";
 import { routeV2 } from "./v2/routes";
-import { campaignRequestContext } from "./v2/campaign-room-access";
-import { deleteCampaignIdentityLink } from "./v2/campaign-identity-deletion";
-import { DRAIN_PREFIX, routeCampaignDrain } from "./v2/campaign-drain";
 import { BINDING_PATTERN, registrationPlatform, validNotificationToken } from "./notifications";
 export { PhotoTransfer, PhotoTransferBudget } from "./photo-transfer";
 export { Player } from "./player";
@@ -125,12 +120,8 @@ export default {
       if (path.startsWith(LEADERBOARD_OPERATOR_PREFIX)) { await limitPublic(request, env); return await routeLeaderboardOperator(request, path, env); }
       // Absent unless CONFIG lists LEADERBOARDS: a board read is public and cached, so it needs no Player request.
       const board = await routeLeaderboardRead(request, path, env); if (board) return board;
-      // Absent unless CONFIG lists STORY_DRAIN_ENABLED: the path then falls through to auth() as before.
-      if (path.startsWith(DRAIN_PREFIX) && flags.storyDrain(env)) { await limitPublic(request, env); return json(await routeCampaignDrain(request, path, env)); }
       // Absent unless CONFIG lists PHOTO_PURGE_ENABLED: the path then falls through to auth() as before.
       if (path.startsWith(PHOTO_PURGE_PREFIX) && flags.photoPurge(env)) { await limitPublic(request, env); return json(await routePhotoPurge(request, path, env)); }
-      // Absent unless CONFIG lists IOS_WAITLIST_ENABLED: the path then falls through as before (OPTIONS 405, others to auth()).
-      const waitlist = await routeWaitlist(request, path, env); if (waitlist) return waitlist;
       if (request.method === "OPTIONS") return new Response(null, { status: 405, headers: JSON_HEADERS });
       if (path === "/v1/identity" && request.method === "POST") {
         await limitPublic(request, env); const input = object(await boundedJson(request, 4096)); exactKeys(input, []);
@@ -205,9 +196,8 @@ export default {
       const presenceMatch = path.match(/^\/v([12])\/rooms\/([A-Za-z0-9_-]{22})\/presence$/);
       if (presenceMatch) {
         if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");
-        return json(await roomPresence(env, playerId, await bearerDigest(request), presenceMatch[1] === "1" ? "legacy" : "relay", presenceMatch[2], presenceMatch[1] === "2" ? await campaignRequestContext(request, presenceMatch[2]) : undefined, safetyToken));
+        return json(await roomPresence(env, playerId, await bearerDigest(request), presenceMatch[1] === "1" ? "legacy" : "relay", presenceMatch[2], safetyToken));
       }
-      if (path === "/v1/tester-access") return json(await routeTesterAccess(request, playerId, env));
       if (path.startsWith("/v1/safety/")) return json(await routeSafety(request, path, playerId, env));
       if (path === "/v1/photo-transfer" || path.startsWith("/v1/photo-transfer/")) return await routePhotoTransfer(request, path, playerId, env);
       if (path === "/v1/notifications/registration" && (request.method === "POST" || request.method === "DELETE")) {
@@ -239,11 +229,7 @@ export default {
         // and a failure here never holds up the deletion.
         if (flags.leaderboards(env)) await forgetLeaderboardPlayer(env, playerId);
         else await forgetLeaderboardPlayerIfKnown(env, playerId).catch(() => undefined);
-        const dispatcher = roomDeletionDispatcher(env.ROOMS, (link, id) => env.ROOMS_V2.getByName(link.room_id).eraseForPlayer(id, link.host),
-          (link, id) => deleteCampaignIdentityLink(player, {
-            erase: (owner, roomId, allocation) => env.ROOMS_V2.getByName(roomId).eraseCampaignRoot(owner, roomId, allocation),
-            cancel: (owner, roomId, body) => env.ROOMS_V2.getByName(roomId).cancelCampaignJoinRoot(owner, body)
-          }, id, link, deviceHash));
+        const dispatcher = roomDeletionDispatcher(env.ROOMS, (link, id) => env.ROOMS_V2.getByName(link.room_id).eraseForPlayer(id, link.host));
         return result(await deleteLinkedIdentity(playerId, player, dispatcher, deviceHash));
       }
       if (path === "/v1/entitlement" && request.method === "GET") {

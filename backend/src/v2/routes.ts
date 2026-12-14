@@ -14,17 +14,12 @@ import type { Beside, KnownRoom, PolledRoomV2 } from "./room";
 import { PHOTO_TURN_PATTERN } from "./photos";
 import { REACTION_PAIR_PATTERN } from "./reactions";
 import { requireInteraction, requirePhotoTerms } from "../safety-routes";
-import { routeCampaign } from "./campaign-routes";
-import { advertisedCampaigns } from "./campaign-registry";
-import { campaignRequestContext } from "./campaign-room-access";
-import { campaignProductionEnabled } from "./campaign-production";
 import { MAX_REPLAY_ARCHIVE_BYTES } from "./replay-transfer";
 import { leaveRoom, requireInPlay } from "../room-leave";
 import { HISTORY_HEADER, historySupport } from "./history";
 import { MAX_ATTEMPT_BYTES } from "./history-blob";
 import { parsePosition } from "./history-room";
 import { requireHostAccess, requireRoomHostAccess } from "./host-access";
-import { testerSwitchCapability } from "../test-codes";
 import { liveCapability } from "../live";
 import { triesWanted } from "./turn-tries";
 import { endReactionsWanted, facePacksWanted } from "./end-reactions";
@@ -61,18 +56,16 @@ async function boundedBytes(request: Request, max: number): Promise<Uint8Array> 
   if (!data) throw new ApiError(413, "body_too_large");
   return data;
 }
-/** A client opts into chapters with more than two stages with a header (like X-AfterYou-Campaign-Schema); the router refuses query strings, and older servers ignore unknown headers. */
 /** Sent by 0.6.1 and later on a room read: the client treats 410 replay_transferred as a finished room. */
 export const FINISHED_ROOM_HEADER = "X-AfterYou-Finished-Room";
 /**
  * 0.6.0 and older stop all online play when their saved last room answers 410
- * replay_transferred. Such a client (no FINISHED_ROOM_HEADER) gets the Story
- * boundary answer instead, which those builds accept
- * and move past. Its cost on those builds: that room reads as Story for the app
- * session, and a redo of the finished room cannot restore its replay.
+ * replay_transferred. Such a client (no FINISHED_ROOM_HEADER) gets the
+ * campaign_client_required answer instead, which those builds accept and move past. Its cost on those builds: a redo
+ * of the finished room cannot restore its replay.
  */
-function legacyTransferredUnblock(request: Request, context: unknown): boolean {
-  return context === undefined && request.headers.get(FINISHED_ROOM_HEADER) !== "2";
+function legacyTransferredUnblock(request: Request): boolean {
+  return request.headers.get(FINISHED_ROOM_HEADER) !== "2";
 }
 /**
  * A room poll may name the revision and branch it already holds as
@@ -98,9 +91,8 @@ const redoExtras = (request: Request): boolean => request.headers.get(REDO_EXTRA
 /** The redo state a read carries: 0 none, 1 RedoState, 2 RedoStateV2. */
 function redoVersion(request: Request): number { return redoExtras(request) ? 2 : 1; }
 function pollRedo(request: Request): number { return request.headers.get(POLL_REDO_HEADER) === "1" ? redoVersion(request) : 0; }
-/** What a standalone room read or turn reply carries beside the room: each part the client asked for (names and looks while their flags are on). A Story request gets none. */
-function besideWanted(request: Request, env: Env, context: unknown): Beside {
-  if (context !== undefined) return {};
+/** What a standalone room read or turn reply carries beside the room: each part the client asked for (names and looks while their flags are on). */
+function besideWanted(request: Request, env: Env): Beside {
   return { faces: endReactionsWanted(request), names: displayNamesShown(request, env), tracks: runReactionsWanted(request), looks: looksShown(request, env), packs: servedFaceVersion(request, env), packed: packedAsked(request) };
 }
 function roomLevel(request: Request): number { return request.headers.get("X-AfterYou-Room-Level") === "2" ? 2 : 1; }
@@ -131,10 +123,6 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     photo_delivery_enabled: true,
     replay_transfer_version: 1,
     room_leave_version: 1,
-    ...(campaignProductionEnabled() ? { campaign_control_version: 2, campaign_redo_version: 1 } : {}),
-    campaign_creation_enabled: flags.campaignCreation(env) && advertisedCampaigns(env).length > 0,
-    campaign_mutations_enabled: campaignProductionEnabled() && flags.campaignMutations(env),
-    campaign_definitions: advertisedCampaigns(env),
     chapters: advertisedChapters(env, roomLevel(request)),
     ...(roomLevel(request) >= 2 ? { room_level: 2, max_join_versions: MAX_JOIN_VERSIONS, max_stages: MAX_ROOM_STAGES } : {}),
     // Only clients that keep attempts ask; everyone else gets the same bytes as before.
@@ -161,10 +149,8 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     ...queueCapability(request, env),
     ...compressedCapability(request, env),
     ...packedCapability(request, env),
-    ...await testerSwitchCapability(playerId, env),
     ...runExportCapability(request, playerId, env),
     validation: "structural_client_replay_required" });
-  if (path === "/v2/campaigns" || path.startsWith("/v2/campaigns/")) return routeCampaign(request, path, playerId, env);
   if (path === "/v2/rooms" && request.method === "GET") {
     const page = await indexedRelayRooms(playerId, env, pageOffset(request)); return withNext(json(page.body), page.next);
   }
@@ -222,9 +208,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   const transferMatch = path.match(/^\/v2\/rooms\/([a-zA-Z0-9_-]{22})\/replay-transfer(?:\/(manifest|ack|restore|operations)(?:\/([a-zA-Z0-9_-]{16,80}))?)?$/);
   if (transferMatch) {
     const [, roomId, action, key] = transferMatch, target = env.ROOMS_V2.getByName(roomId);
-    // Standalone only. Never promote a Story room through an ordinary route.
-    if (await campaignRequestContext(request, roomId) !== undefined) throw new ApiError(409, "replay_transfer_standalone_only");
-    await requireInteraction(env, playerId, "relay", roomId, undefined, safetyToken);
+    await requireInteraction(env, playerId, "relay", roomId, safetyToken);
     if (request.method === "GET" && !key && (!action || action === "manifest")) return json(unwrap(await target.replayTransfer(playerId, !action, looksShown(request, env))));
     if (request.method === "GET" && action === "operations" && key) return json(unwrap(await target.replayTransferOperation(playerId, text(key, IDEMPOTENCY_PATTERN))));
     if (request.method === "POST" && !key && (action === "ack" || action === "restore")) {
@@ -241,7 +225,6 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   if (copiesMatch) {
     const [, roomId, action] = copiesMatch;
     if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
-    if (await campaignRequestContext(request, roomId) !== undefined) throw new ApiError(409, "turn_copies_standalone_only");
     await limitRoomTransfer(env, "copies", playerId, roomId);
     // Copies go to the room unread, as a turn does (turn-wire.ts); an ask or an acknowledgement is a short list of hashes.
     const body = action ? await boundedJson(request, 16_384) : await readTurnBody(request);
@@ -250,8 +233,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   const historyMatch = path.match(/^\/v2\/rooms\/([a-zA-Z0-9_-]{22})\/history(?:\/([0-9]{1,2})(?:\/(ack|want))?)?$/);
   if (historyMatch) {
     const [, roomId, item, action] = historyMatch, target = env.ROOMS_V2.getByName(roomId), support = historySupport(request);
-    if (await campaignRequestContext(request, roomId) !== undefined) throw new ApiError(409, "history_standalone_only");
-    await requireInteraction(env, playerId, "relay", roomId, undefined, safetyToken);
+    await requireInteraction(env, playerId, "relay", roomId, safetyToken);
     if (request.method === "GET" && item === undefined) return json(unwrap(await target.history(playerId, support)));
     const position = item === undefined ? -1 : parsePosition(item);
     if (request.method === "GET" && !action && position >= 0) return bytes(unwrap(await target.historyAttempt(playerId, position, support)));
@@ -270,34 +252,29 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   if (deliveryMatch) {
     const [, roomId, turnId, action] = deliveryMatch, target = env.ROOMS_V2.getByName(roomId);
     await stageWithin(target, turnId, "not_found", 404);
-    const context = await campaignRequestContext(request, roomId);
-    await requireInteraction(env, playerId, "relay", roomId, context, safetyToken);
-    if (action === "delivery" && request.method === "GET") return json(unwrap(await target.photoDelivery(playerId, turnId, context, false, flags.relayPhotos(env))));
+    await requireInteraction(env, playerId, "relay", roomId, safetyToken);
+    if (action === "delivery" && request.method === "GET") return json(unwrap(await target.photoDelivery(playerId, turnId, false, flags.relayPhotos(env))));
     if (action === "ack" && request.method === "POST") {
       await limitRoomTransfer(env, "photo", playerId, roomId);
-      return json(unwrap(await target.acknowledgePhoto(playerId, turnId, await boundedJson(request, 4096), context)));
+      return json(unwrap(await target.acknowledgePhoto(playerId, turnId, await boundedJson(request, 4096))));
     }
     throw new ApiError(405, "method_not_allowed");
   }
   const match = path.match(/^\/v2\/rooms\/([a-zA-Z0-9_-]{22})(?:\/(turns|fork|redo|collection|operations|pairs|photos|photo-gate|photo-operations|reactions|reaction-operations|leave|tries|end-reactions|hard-reset|hard)(?:\/([a-zA-Z0-9_-]{1,80}))?)?$/);
   if (!match) throw new ApiError(404, "not_found");
   const [, id, operation, item] = match, room = env.ROOMS_V2.getByName(id);
-  // Only the caller's own standalone link; Story rooms are version 3 links and are never removed here.
   if (operation === "leave") {
     if (item || request.method !== "POST") throw new ApiError(405, "method_not_allowed");
     return json(await leaveRoom(request, playerId, env, 2, id));
   }
-  const context = await campaignRequestContext(request, id);
   if (operation === "tries") {
     if (item || request.method !== "GET") throw new ApiError(405, "method_not_allowed");
-    if (context !== undefined) throw new ApiError(409, "turn_tries_standalone_only");
-    await requireInteraction(env, playerId, "relay", id, context, safetyToken);
+    await requireInteraction(env, playerId, "relay", id, safetyToken);
     return json(unwrap(await room.tries(playerId)));
   }
   if (operation === "end-reactions") {
     if (item || request.method !== "GET") throw new ApiError(405, "method_not_allowed");
-    if (context !== undefined) throw new ApiError(409, "end_reactions_standalone_only");
-    await requireInteraction(env, playerId, "relay", id, context, safetyToken);
+    await requireInteraction(env, playerId, "relay", id, safetyToken);
     return json(unwrap(await room.endReactions(playerId, runReactionsWanted(request), servedFaceVersion(request, env))));
   }
   // Hard rooms (v2/hard-mode.ts): a slip's reset and the kept slips after the
@@ -305,10 +282,9 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   if (operation === "hard-reset" || operation === "hard") {
     // Only the read names what it has seen: GET .../hard/<n>.
     if (item && operation !== "hard") throw new ApiError(405, "method_not_allowed");
-    if (context !== undefined) throw new ApiError(409, "hard_mode_standalone_only");
     if (operation === "hard" && request.method !== "GET") throw new ApiError(405, "method_not_allowed");
     if (operation === "hard-reset" && request.method !== "POST") throw new ApiError(405, "method_not_allowed");
-    await requireInteraction(env, playerId, "relay", id, context, safetyToken);
+    await requireInteraction(env, playerId, "relay", id, safetyToken);
     if (operation === "hard") return json(unwrap(await room.hardFailures(playerId, parseSince(item))));
     // The slip is a turn's recording: a longer chapter's own turn bound applies, as for turns. Under open turns a slip
     // also carries the turns under its memory (hard-mode.ts chain), so it takes the widest turn body, as a posted run.
@@ -322,60 +298,53 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     return json(unwrap(await room.hardReset(playerId, await boundedJson(request, resetLimit))));
   }
   // A standalone room's turn and reads go to the room unread; the room runs the interaction gate itself (turn-wire.ts).
-  if (context === undefined && !item && operation === "turns" && request.method === "POST") return standaloneTurn(request, room, playerId, env, safetyToken, memberName, pollen, look, facePacks);
-  if (context === undefined && !operation && request.method === "GET") {
-    const reply = await room.snapshotReply(playerId, knownRoom(request), historySupport(request), pollRedo(request), besideWanted(request, env, context), compressedAsked(request), safetyToken);
-    if (!reply.ok && reply.code === "replay_transferred" && legacyTransferredUnblock(request, context)) throw new ApiError(409, "campaign_client_required");
+  if (!item && operation === "turns" && request.method === "POST") return standaloneTurn(request, room, playerId, env, safetyToken, memberName, pollen, look, facePacks);
+  if (!operation && request.method === "GET") {
+    const reply = await room.snapshotReply(playerId, knownRoom(request), historySupport(request), pollRedo(request), besideWanted(request, env), compressedAsked(request), safetyToken);
+    if (!reply.ok && reply.code === "replay_transferred" && legacyTransferredUnblock(request)) throw new ApiError(409, "campaign_client_required");
     return replyResponse(unwrap(reply));
   }
-  if (context === undefined && operation === "operations" && item && request.method === "GET") return replyResponse(unwrap(await room.operationReply(playerId, text(item, IDEMPOTENCY_PATTERN), compressedAsked(request), safetyToken)));
-  if (context === undefined && operation === "pairs" && item && request.method === "GET") { const pairId = text(item, /^p\d{1,2}-[0-7]$/); await stageWithin(room, pairId, "invalid_field"); return replyResponse(unwrap(await room.pairReply(playerId, pairId, compressedAsked(request), safetyToken))); }
+  if (operation === "operations" && item && request.method === "GET") return replyResponse(unwrap(await room.operationReply(playerId, text(item, IDEMPOTENCY_PATTERN), compressedAsked(request), safetyToken)));
+  if (operation === "pairs" && item && request.method === "GET") { const pairId = text(item, /^p\d{1,2}-[0-7]$/); await stageWithin(room, pairId, "invalid_field"); return replyResponse(unwrap(await room.pairReply(playerId, pairId, compressedAsked(request), safetyToken))); }
   // DELETE photo bypasses the interaction gate so owners can remove media.
-  // It must still negotiate before inspecting recording/photo authority.
-  if (request.method === "DELETE") unwrap(await room.campaignRoomNegotiation(context !== undefined));
   // A standalone redo runs the room's own pair gate inside its one room call (membership, then blocks with the
   // caller's safety token), so it skips the separate router check. A read: auth() has just checked the device;
   // requests re-check it.
-  if (operation === "redo" && !item && context === undefined) {
+  if (operation === "redo" && !item) {
     if (request.method === "GET") return json(unwrap(await room.redoGated(playerId, undefined, undefined, safetyToken, redoVersion(request))));
     if (request.method === "POST") return json(unwrap(await room.redoGated(playerId, await boundedJson(request, 4096), await bearerDigest(request), safetyToken)));
     throw new ApiError(405, "method_not_allowed");
   }
-  if (request.method !== "DELETE") await requireInteraction(env, playerId, "relay", id, context, safetyToken);
-  if (operation === "redo" && !item) {
-    if (request.method === "GET") return json(unwrap(await room.redo(playerId)));
-    if (request.method === "POST") { return json(unwrap(await room.redo(playerId, await boundedJson(request, 4096), await bearerDigest(request)))); }
-    throw new ApiError(405, "method_not_allowed");
-  }
+  if (request.method !== "DELETE") await requireInteraction(env, playerId, "relay", id, safetyToken);
   if (!operation && request.method === "GET") {
-    const known = context === undefined ? knownRoom(request) : undefined;
-    const beside = besideWanted(request, env, context);
+    const known = knownRoom(request);
+    const beside = besideWanted(request, env);
     const snapshot: Outcome<PolledRoomV2> = known !== undefined ? await room.snapshotIfChanged(playerId, known, historySupport(request), pollRedo(request), beside)
-      : await room.snapshot(playerId, context, context === undefined ? historySupport(request) : undefined, beside);
-    if (!snapshot.ok && snapshot.code === "replay_transferred" && legacyTransferredUnblock(request, context)) throw new ApiError(409, "campaign_client_required");
+      : await room.snapshot(playerId, historySupport(request), beside);
+    if (!snapshot.ok && snapshot.code === "replay_transferred" && legacyTransferredUnblock(request)) throw new ApiError(409, "campaign_client_required");
     return json(unwrap(snapshot));
   }
   if (!operation && request.method === "DELETE") {
     await requireInPlay(request, () => room.memberRoomState(playerId));
     const deleted = unwrap(await room.eraseForPlayer(playerId)); await player.removeRoom(id, 2); return json(deleted);
   }
-  if (operation === "operations" && item && request.method === "GET") return json(unwrap(await room.operation(playerId, text(item, IDEMPOTENCY_PATTERN), context)));
-  if (operation === "pairs" && item && request.method === "GET") { const pairId = text(item, /^p\d{1,2}-[0-7]$/); await stageWithin(room, pairId, "invalid_field"); return json(unwrap(await room.pairRecording(playerId, pairId, context))); }
-  if (operation === "collection" && !item && request.method === "GET") return json(unwrap(await room.collection(playerId, context)));
-  if (operation === "photo-operations" && item && request.method === "GET") return json(unwrap(await room.photoOperation(playerId, text(item, IDEMPOTENCY_PATTERN), context)));
-  if (operation === "reaction-operations" && item && request.method === "GET") return json(unwrap(await room.reactionOperation(playerId, text(item, IDEMPOTENCY_PATTERN), context)));
+  if (operation === "operations" && item && request.method === "GET") return json(unwrap(await room.operation(playerId, text(item, IDEMPOTENCY_PATTERN))));
+  if (operation === "pairs" && item && request.method === "GET") { const pairId = text(item, /^p\d{1,2}-[0-7]$/); await stageWithin(room, pairId, "invalid_field"); return json(unwrap(await room.pairRecording(playerId, pairId))); }
+  if (operation === "collection" && !item && request.method === "GET") return json(unwrap(await room.collection(playerId)));
+  if (operation === "photo-operations" && item && request.method === "GET") return json(unwrap(await room.photoOperation(playerId, text(item, IDEMPOTENCY_PATTERN))));
+  if (operation === "reaction-operations" && item && request.method === "GET") return json(unwrap(await room.reactionOperation(playerId, text(item, IDEMPOTENCY_PATTERN))));
   if (operation === "reactions" && item) {
     const pairId = text(item, REACTION_PAIR_PATTERN, "invalid_reaction_pair"); await stageWithin(room, pairId, "invalid_reaction_pair");
-    if (request.method === "GET") return json(unwrap(await room.reactions(playerId, pairId, context)));
+    if (request.method === "GET") return json(unwrap(await room.reactions(playerId, pairId)));
     if (request.method === "POST") {
-      return json(unwrap(await room.react(playerId, pairId, await boundedJson(request, 4096), context)));
+      return json(unwrap(await room.react(playerId, pairId, await boundedJson(request, 4096))));
     }
   }
   // While photos are switched off nothing is offered or shown: the gate says no and a received photo is refused (the owner's own read and delete still work).
-  if (operation === "photo-gate" && !item && request.method === "GET") return flags.relayPhotos(env) ? json(unwrap(await room.photoGate(playerId, context))) : json({ schema_version: 1, allowed: false });
+  if (operation === "photo-gate" && !item && request.method === "GET") return flags.relayPhotos(env) ? json(unwrap(await room.photoGate(playerId))) : json({ schema_version: 1, allowed: false });
   if (operation === "photos" && item) {
     const turnId = text(item, PHOTO_TURN_PATTERN, "invalid_photo_turn"); await stageWithin(room, turnId, "invalid_photo_turn");
-    if (request.method === "GET") return json(unwrap(await room.photo(playerId, turnId, context, flags.relayPhotos(env))));
+    if (request.method === "GET") return json(unwrap(await room.photo(playerId, turnId, flags.relayPhotos(env))));
     if (request.method === "POST" || request.method === "DELETE") {
       // Removing a photo remains possible while new gameplay/uploads are paused.
       if (request.method === "POST") {
@@ -383,34 +352,30 @@ export async function routeV2(request: Request, path: string, playerId: string, 
         await requirePhotoTerms(env, playerId);
       }
       const input = await boundedJson(request, request.method === "DELETE" ? 4096 : 224 * 1024);
-      return json(unwrap(await room.updatePhoto(playerId, turnId, input, request.method === "DELETE", context)));
+      return json(unwrap(await room.updatePhoto(playerId, turnId, input, request.method === "DELETE")));
     }
   }
   if (request.method !== "POST" || item || (operation !== "turns" && operation !== "fork")) throw new ApiError(405, "method_not_allowed");
   // A receiver turn of a longer chapter may exceed the published body bound; only its own room may raise it.
   let bodyLimit = MAX_V2_BODY_BYTES;
   if (operation === "turns" && Number(request.headers.get("content-length")) > bodyLimit) {
-    try { const probe = await room.snapshot(playerId, context); if (probe.ok) bodyLimit = chapter(probe.value).limits?.turn_body_bytes ?? bodyLimit; } catch { /* keep the published bound */ }
+    try { const probe = await room.snapshot(playerId); if (probe.ok) bodyLimit = chapter(probe.value).limits?.turn_body_bytes ?? bodyLimit; } catch { /* keep the published bound */ }
   }
   const input = await boundedJson(request, operation === "fork" ? 4096 : bodyLimit);
   // A face beyond the everyday ones needs owning, before any room call (face-packs.ts): refused, nothing is kept and the phone sends the turn again without it.
   if (operation === "turns") requireOwnedFaces(input, facePacks);
   if (operation === "fork" && object(input).redo_request_id !== undefined) await reauthorize(request, playerId, env);
-  const snapshot = unwrap(await room.snapshot(playerId, context, context === undefined ? historySupport(request) : undefined));
-  const storyGuard = context ? await room.campaignWriteAvailability() : null;
-  if (paid(chapter(snapshot)) || storyGuard) {
+  const snapshot = unwrap(await room.snapshot(playerId, historySupport(request)));
+  if (paid(chapter(snapshot))) {
     boundedTurnValue(input, operation === "turns" ? chapter(snapshot).limits : undefined);
     const body = object(input);
     if (operation === "fork") exact(body, ["base_revision", "idempotency_key", "branch", "stage_index", ...(body.redo_request_id === undefined ? [] : ["redo_request_id"])]);
     else exactTurnFields(body);
-    const key = text(body.idempotency_key, IDEMPOTENCY_PATTERN), previous = await room.operation(playerId, key, context);
+    const key = text(body.idempotency_key, IDEMPOTENCY_PATTERN), previous = await room.operation(playerId, key);
     if (previous.ok) {
       if (previous.value.receipt.request_hash !== await digest(canonicalJson({ operation, ...body }))) throw new ApiError(409, "idempotency_key_reused");
-      // Hashing may yield after the first receipt projection. Campaign access
-      // must still be current at the final read, including original device.
-      if (context) return json(unwrap(await room.operation(playerId, key, context)));
       // A retried final turn posts its run again; the board answers "known" when the first post arrived.
-      if (operation === "turns") await postFinishedRun(env, previous.value, context);
+      if (operation === "turns") await postFinishedRun(env, previous.value);
       // A duel's notes are absolute, so a repeat changes nothing; only a duel room (its snapshot says so) asks for its note, as the room is now.
       if (operation === "turns" && duelsOn(env) && previous.value.room.duel) {
         const asked = await room.duelNote(playerId);
@@ -419,19 +384,18 @@ export async function routeV2(request: Request, path: string, playerId: string, 
       return json(previous.value);
     }
     if (previous.code !== "operation_not_found") unwrap(previous);
-    if (storyGuard) unwrap(storyGuard);
     // Access belongs to the room's host even when the guest is taking this turn.
     // Only the host's own answer is theirs to note, on the call this turn already makes.
     const { until } = await checkedWithEnd(onGrant => requireRoomHostAccess(room, snapshot.host_id, env, onGrant), pollen !== undefined && playerId === snapshot.host_id);
     if (until !== undefined) pollen = { fj_until: until };
     await reauthorize(request, playerId, env, until);
   }
-  if (operation === "fork") return json(unwrap(await room.fork(playerId, input, context, await bearerDigest(request), context === undefined ? safetyToken : undefined)));
-  // Story rooms never earn; a standalone turn with `pollen` freezes its facts and is credited once.
+  if (operation === "fork") return json(unwrap(await room.fork(playerId, input, await bearerDigest(request), safetyToken)));
+  // A turn with `pollen` freezes its facts and is credited once.
   // `board_looks`, `duel_link`, `duel_progress`, `duel_looks` and `duel_partner_hint` are server only: they go to the board, the duel and the partner, never into the reply.
-  const { board_looks, duel_link, duel_progress, duel_looks, duel_partner_hint, ...committed } = unwrap(await room.commit(playerId, input, context, besideWanted(request, env, context), memberName, context === undefined ? pollen : undefined, context === undefined ? look : undefined));
+  const { board_looks, duel_link, duel_progress, duel_looks, duel_partner_hint, ...committed } = unwrap(await room.commit(playerId, input, besideWanted(request, env), memberName, pollen, look));
   // A turn that finished a together run that might place goes to its board (leaderboards/submit.ts); the reply is unchanged.
-  await postFinishedRun(env, committed, context, board_looks);
+  await postFinishedRun(env, committed, board_looks);
   // A duel room's turn moves its duel (duels/turn-hook.ts); the reply is unchanged.
   const noted = await noteDuelTurn(env, committed.room, duel_link, duel_progress, playerId, duel_looks, duel_partner_hint?.to);
   // Its partner hears of it once, now that the duel has it: the room's hint and the duel's in one call, beside the credit.
@@ -447,7 +411,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
  */
 async function standaloneTurn(request: Request, room: DurableObjectStub<RoomV2>, playerId: string, env: Env, safetyToken?: string, memberName?: string | null, pollen?: PollenMember, look?: Look, facePacks?: string[]): Promise<Response> {
   const body = await readTurnBody(request);
-  const ask: TurnAsk = { safety_token: safetyToken, history: historySupport(request), beside: besideWanted(request, env, undefined), name: memberName, pollen, look, face_packs: facePacks,
+  const ask: TurnAsk = { safety_token: safetyToken, history: historySupport(request), beside: besideWanted(request, env), name: memberName, pollen, look, face_packs: facePacks,
     device_hash: await bearerDigest(request), compressed: compressedAsked(request), post_run: flags.leaderboards(env), note_duel: duelsOn(env), run_ticks: flags.playerStats(env) };
   let answer = unwrap(await room.turnRequest(playerId, body, ask));
   if ("access" in answer) {

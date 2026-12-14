@@ -155,7 +155,7 @@ describe("looks through replay transfer", () => {
     let state = value(await room.join(G, I, JOIN_VERSIONS));
     for (const [owner, recording, checkpoint] of [[H, firstA, undefined], [G, firstB, middle], [H, secondA, undefined], [G, secondB, final]] as const) {
       const request = { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording, ...(checkpoint ? { checkpoint } : {}) };
-      state = value(await room.commit(owner, request, undefined, {}, undefined, undefined, owner === H ? look : undefined)).room;
+      state = value(await room.commit(owner, request, {}, undefined, undefined, owner === H ? look : undefined)).room;
     }
     return room;
   }
@@ -174,7 +174,7 @@ describe("looks through replay transfer", () => {
     const transferred = value(await room.replayTransfer(G, true, true));
     expect(transferred).toMatchObject({ transferred: true, archive: null, turn_looks: expected });
     value(await room.restoreReplayTransfer(H, { ...ack, archive: offered.archive }));
-    expect(value(await room.snapshot(G, undefined, undefined, { looks: true }))).toMatchObject({ partner_look: look, turn_looks: expected });
+    expect(value(await room.snapshot(G, undefined, { looks: true }))).toMatchObject({ partner_look: look, turn_looks: expected });
     expect(value(await room.replayTransfer(G, false, true)).turn_looks).toEqual(expected);
   });
 });

@@ -1,7 +1,6 @@
 import { ApiError, HASH_PATTERN, fail, isObject, ok, unwrap, type Outcome } from "./protocol";
 import { safetyMembers } from "./safety-routes";
 import { interactionBlocked } from "./safety";
-import type { CampaignRoomContext } from "./v2/campaign-room-access";
 import { MemoryBudget } from "./limits";
 
 export const PRESENCE_SESSION = /^[a-f0-9]{36}$/;
@@ -95,17 +94,17 @@ export async function partnerLease(env: Env, player: string, pair: RoomPair, aga
 }
 
 /**
- * The only public read is through a room both identities actually share. An ordinary Relay room (no Story context)
+ * The only public read is through a room both identities actually share. A Relay room
  * takes the one shared path: auth() already checked the device and gave `safetyToken`; the room gates the pair with
  * its block memo and reads the partner's lease (partnerLease). Every guard that can withhold the answer then runs
  * after that read: the room's own membership read inside it, and here the asker's device and room link again, in the
  * same call that gives their current safety token. A block involving the asker gives them a new token before it
  * answers (safety.ts rotateSafetyTokens), so an unchanged token means no block landed since auth(); any other token
  * checks both block lists. 4 requests with a warm memo (auth, room, partner, asker), 2 for a public duel's room.
- * Legacy rooms and Story contexts keep the full sequence (legacyRoomPresence).
+ * Legacy rooms keep the full sequence (legacyRoomPresence).
  */
-export async function roomPresence(env: Env, owner: string, deviceHash: string, family: "legacy" | "relay", roomId: string, context?: CampaignRoomContext, safetyToken?: string): Promise<RoomPresence> {
-  if (family !== "relay" || context !== undefined) return legacyRoomPresence(env, owner, deviceHash, family, roomId, context);
+export async function roomPresence(env: Env, owner: string, deviceHash: string, family: "legacy" | "relay", roomId: string, safetyToken?: string): Promise<RoomPresence> {
+  if (family !== "relay") return legacyRoomPresence(env, owner, deviceHash, family, roomId);
   const lease = unwrap(await env.ROOMS_V2.getByName(roomId).partnerPresence(owner, safetyToken));
   const joined = (owner === lease.host_id ? lease.guest_id : lease.host_id) !== null;
   if (lease.public_duel || !joined) return presenceAnswer(joined, 0);
@@ -116,21 +115,17 @@ export async function roomPresence(env: Env, owner: string, deviceHash: string, 
   return presenceAnswer(true, lease.expires_at);
 }
 
-/** Legacy rooms (no block memo) and Story contexts: membership and both block lists before and after the partner's read. */
-async function legacyRoomPresence(env: Env, owner: string, deviceHash: string, family: "legacy" | "relay", roomId: string, context?: CampaignRoomContext): Promise<RoomPresence> {
-  const members = await safetyMembers(env, owner, family, roomId, context);
+/** Legacy rooms (no block memo): membership and both block lists before and after the partner's read. */
+async function legacyRoomPresence(env: Env, owner: string, deviceHash: string, family: "legacy" | "relay", roomId: string): Promise<RoomPresence> {
+  const members = await safetyMembers(env, owner, family, roomId);
   if (await interactionBlocked(env, members.host_id, members.guest_id)) throw new ApiError(403, "player_blocked");
   const partner = owner === members.host_id ? members.guest_id : members.host_id;
   const expires = partner ? await env.PLAYERS.getByName(partner).presenceExpiry(partner) : 0;
   // A peer deletion or block may complete while the presence RPC is suspended.
-  const current = await safetyMembers(env, owner, family, roomId, context);
+  const current = await safetyMembers(env, owner, family, roomId);
   if (current.host_id !== members.host_id || current.guest_id !== members.guest_id) throw new ApiError(409, "room_membership_changed");
   if (await interactionBlocked(env, current.host_id, current.guest_id)) throw new ApiError(403, "player_blocked");
   if (!await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
-  if (context) {
-    const latest = await safetyMembers(env, owner, family, roomId, context);
-    if (latest.host_id !== members.host_id || latest.guest_id !== members.guest_id) throw new ApiError(409, "room_membership_changed");
-  }
   // A public duel's partner may be a stranger, who never learns when you are online.
   return presenceAnswer(partner !== null, members.public_duel ? 0 : expires);
 }

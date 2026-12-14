@@ -1,6 +1,6 @@
 # Google Play bundle
 
-The Google Play build uses `Release`, a private build configuration, and an explicitly selected existing signing certificate. The default Debug APK uses `tester_only`, an empty RevenueCat key and existing server-issued tester codes. It has no SDK checkout. Build outputs are written separately, and existing files are not overwritten.
+The Google Play build uses `Release`, a private build configuration, and an explicitly selected existing signing certificate. The default Debug APK uses `tester_only`, an empty RevenueCat key. It has no SDK checkout. Build outputs are written separately, and existing files are not overwritten.
 
 Install the pinned Godot 4.7.2 editor/templates, Java 17, Android SDK 36, build tools 36.1.0 and NDK 29.0.14206865. The native plugin uses compile/target SDK 36; the exported application targets API 36. RevenueCat 10.15.1 resolves Google Play Billing 8.3.0 through the locked dependency graph.
 

@@ -9,6 +9,7 @@ import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import type { PortableSnapshot } from "../src/snapshot";
 import { DISPLAY_NAMES_HEADER, FRIEND_LINK_MAX_AGE, FRIEND_LINK_ORIGIN, DISPLAY_NAME_LOCK_MS, DISPLAY_NAME_WINDOW_MS, MEMBER_NAMES, MAX_DISPLAY_NAME_CHANGES, blockedName, cleanDisplayName, shownName } from "../src/display-names";
+import { grantFullJourney } from "./full-journey";
 import { withConfig } from "./config";
 import { countingEnv, meterRows } from "./meter";
 
@@ -266,11 +267,11 @@ describe("PUT /v1/profile/name", () => {
     expect(other.headers.get("Retry-After")).toBe("15");
   });
 
-  it("survives every other identity write: recovery, platform restore, tester grant and friend changes", async () => {
+  it("survives every other identity write: recovery, platform restore, a tester grant and friend changes", async () => {
     const account = await named("Maya"), friend = await named("Kai");
     await befriend(account, friend);
     const player = env.PLAYERS.getByName(account.player_id);
-    value(await player.redeemTesterAccess(account.player_id, await digest(account.device_token), true));
+    await grantFullJourney(account);
     value(await player.recover(await digest(account.recovery_code), await digest(randomToken()), await digest(randomToken()), "a".repeat(64)));
     value(await player.restoreLinked(await digest(randomToken()), await digest(randomToken()), "b".repeat(64)));
     expect(await identityOf(account)).toMatchObject({ display_name: "Maya", tester_grant: expect.any(Object), social: expect.any(Object), recovery_receipt: expect.any(Object) });
@@ -496,7 +497,7 @@ describe("erasure and the Player snapshot", () => {
     const target = env.PLAYERS.get(env.PLAYERS.newUniqueId());
     expect(await target.restoreSnapshot(archive, account.player_id)).toMatchObject({ ok: true });
     expect(await runInDurableObject(target, async (_, state) => JSON.parse(state.storage.sql.exec<{ data: string }>("SELECT data FROM identity").one().data))).toMatchObject({ display_name: "Maya", display_name_rev: expect.any(Number) });
-    parsed.payload.format_version = 7;
+    parsed.payload.format_version = 6;
     parsed.checksum.value = await digest(canonicalJson(parsed.payload));
     expect(await env.PLAYERS.get(env.PLAYERS.newUniqueId()).restoreSnapshot(canonicalJson(parsed), account.player_id)).toMatchObject({ ok: false, code: "unsupported_display_name" });
     // A player without any name key keeps the format it had.

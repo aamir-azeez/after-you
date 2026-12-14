@@ -8,7 +8,7 @@ import { configJson } from "./config";
 const ALIAS_ID = "A".repeat(22);
 const RC = { project_id: "projSynthetic1", play_entitlement_lookup_id: "entlSyntheticPlay", play_product_id: "prodSyntheticLifetime",
   play_subscription_product_ids: ["prodSyntheticMonthly", "prodSyntheticYearly"] };
-const KEPT = ["TESTER_ACCESS_ENABLED", "NOTIFICATIONS_ENABLED", "POLLEN_EARN", "LEADERBOARDS"];
+const KEPT = ["FRIEND_ROOM_EVENTS_ENABLED", "NOTIFICATIONS_ENABLED", "POLLEN_EARN", "LEADERBOARDS"];
 const FULL = { features: KEPT, min_client_version: { play: "0.7.0", github: "0.7.0", app_store: "0.0.0" }, friend_aliases: { owner: ALIAS_ID }, revenuecat: RC };
 const view = (config: ServerConfig) => ({ ...config, features: [...config.features].sort(), friend_aliases: [...config.friend_aliases.byAlias] });
 
@@ -19,7 +19,7 @@ describe("CONFIG schema", () => {
     const check = parseConfig(JSON.stringify(FULL), FLAG_NAMES);
     expect(check.problems).toEqual([]); expect(check.unknown).toEqual([]);
     expect(view(check.config)).toEqual({ ...FULL, features: [...KEPT].sort(), friend_aliases: [["owner", ALIAS_ID]],
-      revenuecat: { ...RC, app_store_subscription_product_ids: [], reviewer_ids: [], tester_ids: [] }, test_codes: new Map(), cosmetics_released: new Set(), cosmetics_featured: null, feature_min_version: new Map() });
+      revenuecat: { ...RC, app_store_subscription_product_ids: [], reviewer_ids: [], tester_ids: [] }, cosmetics_released: new Set(), cosmetics_featured: null, feature_min_version: new Map() });
     expect(check.config.friend_aliases.byId.get(ALIAS_ID)).toBe("owner");
     // A live-sized CONFIG, with every RevenueCat id and a few aliases, stays far under the cap and Cloudflare's 5 KB.
     expect(JSON.stringify({ ...FULL, features: [...FLAG_NAMES], friend_aliases: { a1b: ALIAS_ID, c2d: "B".repeat(22), e3f: "C".repeat(22), g4h: "D".repeat(22) } }).length).toBeLessThan(MAX_CONFIG_LENGTH / 2);
@@ -122,7 +122,6 @@ describe("APP", () => {
     expect(APP.playGamesWebClientId.endsWith(".apps.googleusercontent.com")).toBe(true);
     expect(APP.gameCenterBundleId).toBe("com.aamirazeez.afteryou");
     expect(APP.playEnvironment).toBe("production");
-    expect(APP.resendSegmentId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
     expect(Object.isFrozen(APP)).toBe(true);
   });
 });

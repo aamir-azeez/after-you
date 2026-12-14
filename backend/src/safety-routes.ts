@@ -6,16 +6,15 @@ import { PUBLIC_DUELS_HEADER, TERMS_VERSION, termsVersionFor } from "./public-po
 import { flags } from "./flags";
 import { blockPlayer, countReport, duelBlocks, leaveForBlock, noteRulesAccepted, publicDuelsOn, unblockHandle } from "./duels/public-routes";
 import { interactionBlocked, parseReport, type SafetyReport } from "./safety";
-import { campaignRequestContext, type CampaignRoomContext } from "./v2/campaign-room-access";
 const exact = (value: Record<string, unknown>, keys: string[]) => { if (Object.keys(value).length !== keys.length || Object.keys(value).some(key => !keys.includes(key))) throw new ApiError(400, "invalid_safety_request"); };
-export async function safetyMembers(env: Env, owner: string, family: string, room: string, context?: CampaignRoomContext): Promise<{ host_id: string; guest_id: string | null; public_duel?: true }> {
+export async function safetyMembers(env: Env, owner: string, family: string, room: string): Promise<{ host_id: string; guest_id: string | null; public_duel?: true }> {
   text(room, ID_PATTERN); if (!["legacy", "relay"].includes(family)) throw new ApiError(400, "invalid_safety_request");
-  return unwrap(family === "legacy" ? await env.ROOMS.getByName(room).safetyMembers(owner) : await env.ROOMS_V2.getByName(room).safetyMembers(owner, context));
+  return unwrap(family === "legacy" ? await env.ROOMS.getByName(room).safetyMembers(owner) : await env.ROOMS_V2.getByName(room).safetyMembers(owner));
 }
-export async function requireInteraction(env: Env, owner: string, family: string, room: string, context?: CampaignRoomContext, safetyToken?: string): Promise<void> {
+export async function requireInteraction(env: Env, owner: string, family: string, room: string, safetyToken?: string): Promise<void> {
   // A Relay room checks its own pair, and with the requester's safety token remembers while they are not blocked.
-  if (family === "relay") { unwrap(await env.ROOMS_V2.getByName(text(room, ID_PATTERN)).interactionAllowed(owner, context, safetyToken)); return; }
-  const members = await safetyMembers(env, owner, family, room, context);
+  if (family === "relay") { unwrap(await env.ROOMS_V2.getByName(text(room, ID_PATTERN)).interactionAllowed(owner, safetyToken)); return; }
+  const members = await safetyMembers(env, owner, family, room);
   if (await interactionBlocked(env, members.host_id, members.guest_id)) throw new ApiError(403, "player_blocked");
 }
 export async function requirePhotoTerms(env: Env, owner: string): Promise<void> {
@@ -85,12 +84,9 @@ export async function routeSafety(request: Request, path: string, owner: string,
   if (path === "/v1/safety/block" && request.method === "POST") {
     const input = object(await boundedJson(request, 2048)); exact(input, ["schema_version", "room_family", "room_id"]);
     if (input.schema_version !== 1 || typeof input.room_family !== "string" || typeof input.room_id !== "string") throw new ApiError(400, "invalid_safety_request");
-    const context = input.room_family === "relay" ? await campaignRequestContext(request, input.room_id, deviceHash) : undefined;
-    const members = await safetyMembers(env, owner, input.room_family, input.room_id, context);
+    const members = await safetyMembers(env, owner, input.room_family, input.room_id);
     const peer = members.host_id === owner ? members.guest_id : members.host_id;
     if (!peer) throw new ApiError(409, "room_partner_required");
-    // Recheck room publication after the first membership lookup yields.
-    if (context) await safetyMembers(env, owner, input.room_family, input.room_id, context);
     // A public duel room's stranger: blocked by handle, so the reply and the block list never carry their id.
     if (members.public_duel) {
       const handle = await blockPlayer(env, owner, deviceHash, peer, null, Date.now());
@@ -106,31 +102,25 @@ export async function routeSafety(request: Request, path: string, owner: string,
   if (path === "/v1/safety/report" && request.method === "POST") {
     const input = await boundedJson(request, 4096);
     const body = parseReport(input, await reportStages(env, input));
-    const context = body.room_family === "relay" ? await campaignRequestContext(request, body.room_id, deviceHash) : undefined;
-    // A retained receipt can survive room deletion, but known campaign bodies
-    // still negotiate the protocol before the account-owned receipt returns.
-    if (body.room_family === "relay" && !context) unwrap(await env.ROOMS_V2.getByName(body.room_id).campaignRoomNegotiation(false));
     const hash = await digest(canonicalJson({ operation: "safety_report", reporter_id: owner, ...body }));
     // A receipt stays reconcilable even if the reported image/room later changes.
     const previous = await inbox.reportReceipt(owner, body.idempotency_key);
     if (previous.ok) {
       if (previous.value.request_hash !== hash) throw new ApiError(409, "idempotency_key_reused");
-      if (context && !await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
       return previous.value;
     }
     // A friend report names the player by id in room_id: an accepted friend, or one removed in the last 30 days (friend-former.ts).
     const friend = body.room_family === "friend";
-    const members = friend ? null : await safetyMembers(env, owner, body.room_family, body.room_id, context);
+    const members = friend ? null : await safetyMembers(env, owner, body.room_family, body.room_id);
     const target = friend ? body.room_id : members!.host_id === owner ? members!.guest_id : members!.host_id;
     if (friend) await requireFriend(env, owner, body.room_id);
     if (!target) throw new ApiError(409, "room_partner_required");
     if (body.photo) {
-      const delivery = unwrap(await env.ROOMS_V2.getByName(body.room_id).photoDelivery(owner, body.photo.turn_id, context, true));
+      const delivery = unwrap(await env.ROOMS_V2.getByName(body.room_id).photoDelivery(owner, body.photo.turn_id, true));
       if (!delivery.photo || delivery.photo.owner_player_id !== target || delivery.photo.photo_revision !== body.photo.photo_revision || delivery.photo.sha256 !== body.photo.sha256) throw new ApiError(409, "reported_photo_changed");
     }
     const report: SafetyReport = { ...body, reporter_id: owner, target_id: target, request_hash: hash, report_id: await digest(owner + ":" + body.idempotency_key), created_at: Date.now(), resolved_at: null };
     if (!friend && !await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
-    if (context) await safetyMembers(env, owner, body.room_family, body.room_id, context);
     const receipt = unwrap(await inbox.submit(report, deviceHash));
     // A reported photo is hidden from the reporter at once, here and on the phone (v2/photos.ts hidden_for).
     if (body.photo) await env.ROOMS_V2.getByName(body.room_id).hidePhoto(owner, body.photo.turn_id, body.photo.photo_revision, body.photo.sha256);
