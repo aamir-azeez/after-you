@@ -345,7 +345,7 @@ func _render_party() -> void:
 func _named_pip(label: String, color: Color, own: bool, full_journey: bool = false, look: Dictionary = {}, small: bool = false) -> Control:
 	var column := VBoxContainer.new()
 	# While the Full Journey tag shows, both pips are a little smaller so the names share a line and the tag hangs below.
-	column.add_theme_constant_override("separation", 0)
+	column.add_theme_constant_override("separation", -5 if small else 0)
 	column.add_child(Kit.pip(Vector2(50, 56) if small else Vector2(56, 64), color, own, look))
 	var name_label := Kit.text(label, 17)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

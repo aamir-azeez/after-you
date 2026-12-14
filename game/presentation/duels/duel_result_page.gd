@@ -80,6 +80,9 @@ func _render() -> void:
 	Kit.clear(_column)
 	if view.is_empty(): return
 	var key := str(view.chapter)
+	var paid := DuelModel.pay_lines(pay, win_bonus, show_boost, view.kind == "ghost", held)
+	# The full page (Pollen card too) stays tight so it still fits; the roomy gaps only where there is space.
+	var roomy: bool = not (show_pollen and not paid.lines.is_empty())
 	set_title("", "")
 	if is_instance_valid(_backdrop): _backdrop.show_chapter(_picture_key())
 	var title := Kit.text(DuelModel.result_title(view, name_of), 46 if not compact else 40, UiTokens.CREAM, true)
@@ -89,7 +92,7 @@ func _render() -> void:
 	var chapter := Kit.text(RoomChapterTitle.title(key, str(Registry.descriptor(key).get("title", key))), 24, UiTokens.SOFT, true)
 	chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_column.add_child(chapter)
-	_column.add_child(_gap(10))
+	if roomy: _column.add_child(_gap(10))
 	var cards := HBoxContainer.new()
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	cards.add_theme_constant_override("separation", 18)
@@ -103,10 +106,9 @@ func _render() -> void:
 	if not line.is_empty():
 		var gap := Kit.wrapped(line, 22, UiTokens.SOFT, true)
 		gap.name = "DuelResultLine"
-		_column.add_child(_gap(12))
+		if roomy: _column.add_child(_gap(12))
 		gap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_column.add_child(gap)
-	var paid := DuelModel.pay_lines(pay, win_bonus, show_boost, view.kind == "ghost", held)
 	var strip := _people()
 	if show_pollen and not paid.lines.is_empty():
 		var card := _pollen(paid)
@@ -134,7 +136,7 @@ func _render() -> void:
 		note.add_child(PollenMark.beside(19))
 		note.add_child(Kit.text(PollenMoney.grouped(int(paid.note_amount)), 19, UiTokens.SOFT, true))
 		_column.add_child(note)
-	_column.add_child(_gap(12))
+	if roomy: _column.add_child(_gap(12))
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 22)
