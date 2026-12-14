@@ -142,14 +142,9 @@ export class LeaderboardMember extends DurableObject<Env> {
       return true;
     });
   }
-  /**
-   * A public duel's pointer (as duels/routes.ts addRefs keeps it) and, in the same request, whether strangers may still
-   * meet this player: a switch turned off, or a pause, while their post or join was on its way leaves that duel to be
-   * hidden (duels/public-routes.ts addPublicRefs).
-   */
-  addPublicRef(owner: string, ref: DuelRef, now: number): { open: boolean } {
-    const added = this.partyApply(owner, { kind: "add_duels", refs: [ref] }, now);
-    return { open: added.ok && publicOpenTo(this.read()) };
+  /** A public duel's pointer, as duels/routes.ts addRefs keeps it (duels/public-routes.ts addPublicRefs). */
+  addPublicRef(owner: string, ref: DuelRef, now: number): void {
+    this.partyApply(owner, { kind: "add_duels", refs: [ref] }, now);
   }
   /**
    * The player accepted the public duel rules `version` (safety-routes.ts, after their SafetyProfile took it). Writes only
@@ -166,7 +161,7 @@ export class LeaderboardMember extends DurableObject<Env> {
     });
     return { changed, partner: changed ? this.partyRow().partner : null };
   }
-  /** `peer` blocked this player (or took it back): the public list hides their duels from this player. */
+  /** `peer` blocked this player (or took it back): the queue never puts this player in a duel with theirs. */
   noteBlockedBy(peer: string, blocked: boolean): MemberState {
     return this.change(state => {
       const list = state.blocked_by ?? [], has = list.includes(peer);

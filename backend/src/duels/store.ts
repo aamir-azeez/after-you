@@ -6,8 +6,8 @@ import { REVIEW_REASONS } from "../leaderboards/rules";
 import type { ChapterKey } from "../v2/chapter-types";
 import { accept, awaitsCheck, claimRoom, decide, decline, forgetPlayer, giveUp, isFinal, keepPlaying, leave, milestone, missingProof, newsRecipients, progress, settle, sideOf, verdict, waiveChecks, type Duel, type Milestone, type ProgressNote, type Side, type SideRoom } from "./model";
 import type { DuelNews } from "./news";
-import { MAX_BOARD_DUELS, MAX_BOARD_PUBLIC, MAX_DUEL_PROOFS, MAX_DUEL_PROOF_CHARS, MAX_SETTLED_ON_FULL, STALL_MS } from "./rules";
-import { claimSeats, enterSeat, hide, listed, listingOf, relabel, type Listing, type PublicClaim } from "./public";
+import { MAX_BOARD_DUELS, MAX_DUEL_PROOFS, MAX_DUEL_PROOF_CHARS, MAX_SETTLED_ON_FULL, STALL_MS } from "./rules";
+import { enterSeat, relabel } from "./public";
 import { THEIR_RUN_KEEP_MS } from "./their-run";
 import { dropReceipt, keepReceipt, type PayoutShown } from "./payout-receipt";
 
@@ -45,10 +45,6 @@ import { dropReceipt, keepReceipt, type PayoutShown } from "./payout-receipt";
  * that moved a duel past a milestone (model.ts) hands `announce` who to tell,
  * once its transaction is done; a new duel is announced by its route instead,
  * once every player's pointer to it exists. Nothing is stored for it.
- *
- * The public list (duels/public.ts, duels/directory.ts): any save that changes how a public duel shows on the list
- * (posted, a seat taken or freed, steps, a label, off the list) hands `list` its new listing, or null once it is off,
- * after the transaction, the same way. A listing that only times out changes nothing: the list filters by time.
  */
 const COPIES_TABLE = "CREATE TABLE IF NOT EXISTS duel_run_copies (room_id TEXT NOT NULL, duel_id TEXT NOT NULL, player TEXT NOT NULL, due_ms INTEGER NOT NULL, PRIMARY KEY (room_id, duel_id, player)) WITHOUT ROWID";
 /** One room to tell, for the sweep (their-run.ts dropTheirRuns): with no player, the copy's keep is over. */
@@ -72,12 +68,8 @@ export type DuelAction =
   | { kind: "give_up"; player: string; answering: number | null }
   | { kind: "keep_playing"; player: string; answering: number }
   | { kind: "claim"; player: string; room_id: string; invite_code: string; room_absent: boolean }
-  /** Public duels: take a spot from the list (public.ts claimSeats). */
-  | { kind: "join"; player: string; claim: PublicClaim }
   /** Public duels: the side's room admits a seated player as its guest (public.ts enterSeat). */
   | { kind: "enter"; player: string; side: 0 | 1 };
-/** A public duel's listing as it changed: the listing, or null once off the list; `updated_ms` orders changes (duels/directory.ts). */
-export type ListingChange = { duel_id: string; listing: Listing | null; updated_ms: number };
 /** The finished run's final checkpoint, sent with the note of the turn that finished it: encoded when the room made the note (v2/room.ts turnHooks), else raw. */
 export type FinishProof = { proof?: EncodedProof; checkpoint?: CheckpointV2; simulation_version: number };
 
@@ -90,31 +82,21 @@ export class DuelStore {
   private actor: string | null = null;
   /** Who hears of this call's change another way, left out of its news (newsRecipients). */
   private covered: string | null = null;
-  /** While one call runs: each public duel's listing as first loaded (JSON), and the changes so far. */
-  private listings = new Map<string, string>();
-  private changes = new Map<string, ListingChange>();
-  /**
-   * `checks`: whether duel run checks are on (duels/turn-hook.ts duelRunChecksOn), read once per call.
-   * `list`: told of public listing changes after each call (the board sends them to the directory).
-   */
+  /** `checks`: whether duel run checks are on (duels/turn-hook.ts duelRunChecksOn), read once per call. */
   constructor(private readonly storage: DurableObjectStorage, private readonly announce: (news: DuelNews[]) => void = () => undefined,
-    private readonly checks: () => boolean = () => false, private readonly list: (changes: ListingChange[]) => void = () => undefined) {}
+    private readonly checks: () => boolean = () => false) {}
 
   /**
-   * Adds a new duel; the same id again answers the one already held. Null when the board is full of open duels, or,
-   * for a public duel posted with seats open, when the board already lists MAX_BOARD_PUBLIC. A duel made already full
-   * (the match queue's, `full_once`) is never on the list, so the list's cap does not apply to it.
+   * Adds a new duel; the same id again answers the one already held. Null when the board is full of open duels.
    */
   create(duel: Duel, now: number): Duel | null {
     this.ensure();
     return this.tell(null, () => this.storage.transactionSync(() => {
       const held = this.duel(duel.duel_id);
       if (held) { if (settle(held, now)) this.save(held); return held; }
-      if (duel.public && !duel.public.full_once && this.listedCount(now) >= MAX_BOARD_PUBLIC) return null;
       if (!this.makeRoom(now)) return null;
-      // A new duel is announced by its route once every pointer exists, so its save tells nobody; a public one goes on the list.
+      // A new duel is announced by its route once every pointer exists, so its save tells nobody.
       this.loaded!.set(duel.duel_id, milestone(duel));
-      this.listings.set(duel.duel_id, "null");
       this.save(duel);
       return duel;
     }));
@@ -123,25 +105,14 @@ export class DuelStore {
   /** Whether the duel is held here already, so a retried create works nothing out again (board.ts duelCreate). */
   holds(duelId: string): boolean { return this.present() && this.duel(duelId) !== null; }
 
-  /** Public duels on the list here now. Read only at posting, at most MAX_BOARD_DUELS rows. */
-  private listedCount(now: number): number {
-    return this.storage.sql.exec<{ data: string }>("SELECT data FROM duels WHERE status='running' AND json_extract(data,'$.public.open_until_ms') > ?", now).toArray()
-      .filter(row => listed(JSON.parse(row.data) as Duel, now)).length;
-  }
-
-  /**
-   * A player's label on the public duels named (a changed name or name choice, leaderboards/members.ts), and whether
-   * their seats keep the duel off the list (`hidden`: switched off or paused, public.ts hide). Returns how many changed.
-   */
-  publicPlayer(player: string, ids: readonly string[], change: { label?: string | null; hidden?: boolean }, now: number): number {
+  /** A player's label on the public duels named (a changed name or name choice, leaderboards/members.ts). Returns how many changed. */
+  publicPlayer(player: string, ids: readonly string[], label: string | null, now: number): number {
     if (!this.present() || !ids.length) return 0;
     return this.tell(null, () => this.storage.transactionSync(() => {
       let count = 0;
       for (const duel of ids.map(id => this.duel(id)).filter((item): item is Duel => item !== null && !!item.public)) {
         settle(duel, now);
-        const labelled = change.label !== undefined && relabel(duel, player, change.label, now);
-        const hidden = change.hidden !== undefined && hide(duel, player, change.hidden, now);
-        if (labelled || hidden) { this.save(duel); count++; }
+        if (relabel(duel, player, label, now)) { this.save(duel); count++; }
       }
       return count;
     }));
@@ -173,7 +144,6 @@ export class DuelStore {
       else if (action.kind === "leave") answer = leave(duel, action.player, now, action.blocked === true);
       else if (action.kind === "give_up") answer = giveUp(duel, action.player, now, action.answering);
       else if (action.kind === "keep_playing") answer = keepPlaying(duel, action.player, now, action.answering);
-      else if (action.kind === "join") { settle(duel, now); answer = claimSeats(duel, action.claim, now); }
       else if (action.kind === "enter") { settle(duel, now); answer = enterSeat(duel, action.side, action.player, now); }
       else {
         answer = claimRoom(duel, action.player, { room_id: action.room_id, invite_code: action.invite_code }, now, action.room_absent);
@@ -272,7 +242,7 @@ export class DuelStore {
   /**
    * Keeps a final duel's pay as `player`'s read showed it (payout-receipt.ts), once per seat: the first receipt stays.
    * Refused (false) once the duel no longer seats the player, an erasure that landed mid read. Moves no time and tells
-   * nobody: what a phone or the list shows of the duel is unchanged.
+   * nobody: what a phone shows of the duel is unchanged.
    */
   receipt(duelId: string, player: string, shown: PayoutShown): boolean {
     if (!this.present()) return false;
@@ -366,7 +336,6 @@ export class DuelStore {
   private track(duel: Duel): Duel {
     if (this.loaded && !this.loaded.has(duel.duel_id)) {
       this.loaded.set(duel.duel_id, milestone(duel));
-      if (duel.public) this.listings.set(duel.duel_id, JSON.stringify(listingOf(duel, 0)));
     }
     return duel;
   }
@@ -377,25 +346,19 @@ export class DuelStore {
   private tell<T>(actor: string | null, work: () => T, covered: string | null = null): T {
     this.loaded = new Map();
     this.news = new Map();
-    this.listings = new Map();
-    this.changes = new Map();
     this.actor = actor;
     this.covered = covered;
-    let found: DuelNews[] = [], changed: ListingChange[] = [];
+    let found: DuelNews[] = [];
     try {
       const value = work();
       found = [...this.news.values()];
-      changed = [...this.changes.values()];
       return value;
     } finally {
       this.loaded = null;
       this.news = new Map();
-      this.listings = new Map();
-      this.changes = new Map();
       this.actor = null;
       this.covered = null;
       if (found.length) this.announce(found);
-      if (changed.length) this.list(changed);
     }
   }
   /** Rooms whose run copy is due to go or to hear of an erasure by `now`, oldest first, at most `limit`. */
@@ -442,12 +405,6 @@ export class DuelStore {
       if (recipients.length) this.news.set(duel.duel_id, { duel_id: duel.duel_id, at: duel.updated_ms, recipients });
     }
     if (isFinal(duel) && duel.kind === "friend" && !duel.copies_queued) { this.queueCopies(duel, duel.updated_ms); duel.copies_queued = true; }
-    if (duel.public && this.loaded) {
-      // The list hears of a public duel only when what it shows changed (public.ts listingOf); time is left out (0),
-      // since the list filters on open_until_ms itself and settle ends a timed out duel.
-      const listing = listingOf(duel, 0), text = JSON.stringify(listing);
-      if (this.listings.get(duel.duel_id) !== text) { this.listings.set(duel.duel_id, text); this.changes.set(duel.duel_id, { duel_id: duel.duel_id, listing, updated_ms: duel.updated_ms }); }
-    }
     this.storage.sql.exec("INSERT OR REPLACE INTO duels VALUES (?,?,?,?)", duel.duel_id, duel.status, duel.updated_ms, JSON.stringify(duel));
     if (isFinal(duel)) this.storage.sql.exec("DELETE FROM duel_proofs WHERE duel_id=?", duel.duel_id);
   }

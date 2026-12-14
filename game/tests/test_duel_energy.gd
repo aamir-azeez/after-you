@@ -32,9 +32,6 @@ const DuelsScreen = preload("res://presentation/duels/duels_screen.gd")
 const ChallengePage = preload("res://presentation/duels/duel_challenge_page.gd")
 const GhostPage = preload("res://presentation/duels/duel_ghost_page.gd")
 const RacePicker = preload("res://presentation/duels/duel_race_picker.gd")
-const ListPage = preload("res://presentation/duels/public_list_page.gd")
-const PublicSheets = preload("res://presentation/duels/public_sheets.gd")
-const PublicClient = preload("res://services/public_duels_client.gd")
 const EnergyMeter = preload("res://presentation/duels/energy_meter.gd")
 const EnergyFlow = preload("res://presentation/duels/duel_energy_flow.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
@@ -265,10 +262,6 @@ func _replies() -> void:
 	api.replies["/v1/duels/%s/%s/accept" % [BOARD, DUEL]] = {"ok": true, "status": 200, "data": {"schema_version": 1, "duel": _view("running"), "energy": part(2, 5, T0 + 40 + 3 * STEP, T0 + 40)}}
 	answer = await client.act(BOARD, DUEL, "accept")
 	_check(store.meter(SERVER, ME).energy == 2, "An accept's too")
-	var public: RefCounted = PublicClient.new(api, client)
-	api.replies["/v1/duels/public"] = {"ok": true, "status": 200, "data": {"schema_version": 1, "duel": _view("running"), "energy": part(1, 5, T0 + 50 + 4 * STEP, T0 + 50)}}
-	answer = await public.post(BOARD, "alone", DuelsClient.new_key())
-	_check(store.meter(SERVER, ME).energy == 1, "A public post's too, through the same answer")
 	api.replies["/v1/duels/challenge"] = {"ok": false, "status": 409, "code": "energy_empty"}
 	answer = await client.challenge(FINN, BOARD, DuelsClient.new_key())
 	_check(not answer.ok and answer.code == "energy_empty" and store.meter(SERVER, ME).energy == 0 and store.needs_read(SERVER, ME), "A start refused as energy_empty reads 0 and asks for the wallet")
@@ -412,23 +405,6 @@ func _pages() -> void:
 		_check(_has_chip(picker.find_child("RacePickerOurRun", true, false)) == on, "%s: the picker's Race wears the chip" % label)
 		ghosts.close()
 		challenge.close()
-		# Public duels: Join on each row, Post a duel, and Join and play.
-		var list := ListPage.new()
-		list.energy_cost = on
-		list.boards = [[Registry.FIRST_STEPS, Registry.FIRST_STEPS]]
-		list.known = func(_row: Dictionary) -> Dictionary: return {"chapter_open": true, "partner_on": true, "at_limit": false}
-		root.add_child(list)
-		await _frames(2)
-		var row := PublicClient.valid_row({"duel_id": "b".repeat(32), "board": Registry.FIRST_STEPS, "posted_ms": 0, "open_until_ms": 7 * 86_400_000, "steps": 4, "mine": false,
-			"sides": [{"steps": 1, "seats": [{"open": false, "label": "Kite"}, {"open": true, "label": null}]}, {"steps": 0, "seats": [{"open": true, "label": null}, {"open": true, "label": null}]}]})
-		list.show_rows([row], -1)
-		await _frames(2)
-		_check(_has_chip(list.root.find_child("PublicJoin", true, false)) == on and _has_chip(list.root.find_child("PublicPost", true, false)) == on, "%s: Join and Post a duel wear the chip" % label)
-		var card: Control = PublicSheets.join(list.root, row, 1, "alone", {"title": "First Steps", "partner": "", "energy_cost": on}, func() -> void: pass)
-		_check(_has_chip(card.find_child("PublicJoinConfirm", true, false)) == on, "%s: Join and play wears the chip" % label)
-		card.close(false)
-		list.close()
-		await _frames(2)
 
 # --- The card, the refusals and the refill ---------------------------------
 

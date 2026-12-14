@@ -17,7 +17,7 @@ export const MAX_INCOMING_REQUESTS = 10;
 export const FRIEND_REFRESH_SECONDS = 30;
 /** How long the friends list trusts a pair it found unblocked (player.ts friendBlocks); every new block ends it sooner. */
 export const FRIEND_BLOCK_CLEAR_MS = 15 * 60_000;
-/** How long the friends list keeps hiding a pair it found blocked without asking again, so an unblock shows within a minute (as safety.ts OWN_BLOCKS_MS). */
+/** How long the friends list keeps hiding a pair it found blocked without asking again, so an unblock shows within a minute. */
 export const FRIEND_BLOCK_HIDDEN_MS = 60_000;
 /** The block checks one friends list read started from or made (player.ts friendBlocks): friend ids, by what was found. */
 export type FriendBlockMemo = { generation: string; clear: string[]; hidden: string[] };

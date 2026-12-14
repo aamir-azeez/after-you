@@ -2,31 +2,25 @@ import { env } from "cloudflare:workers";
 import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
-import { CHAPTERS } from "../src/v2/chapters";
 import type { CheckpointV2 } from "../src/v2/protocol";
 import { encodeProof } from "../src/leaderboards/proofs";
 import { entryId, pairKey, type LeaderboardRun } from "../src/leaderboards/run";
 import { RELAY_FLAG, RELAY_KEY } from "./relay-chain";
 import { boardKeys } from "../src/leaderboards/boards";
 import { forgetViews } from "../src/leaderboards/view-cache";
-import { forgetCachedListings } from "../src/duels/public-list";
-import { spotFor, type JoinAs } from "../src/duels/public";
-import { DIRECTORY_NAME } from "../src/duels/directory";
-import { MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, PUBLIC_OPEN_MS } from "../src/duels/rules";
-import type { Duel, DuelView } from "../src/duels/model";
+import { MAX_DUELS_PER_PAIR } from "../src/duels/rules";
+import type { Duel } from "../src/duels/model";
+import { madePublicDuel } from "./public-duel";
 import { POLLEN_CLIENT, configJson } from "./config";
-import { countAllRequests } from "./meter";
 import { PUBLIC_DUELS_HEADER, PUBLIC_TERMS_VERSION, TERMS_VERSION } from "../src/public-policy";
-import spots from "../../game/tests/fixtures/public_duels/spots.json";
 
-// Public duels end to end through the Worker (duels/public.ts, public-routes.ts): the list, posting, joining in any
-// order, leaving, the masked rooms, blocks, reports, friend asks and the held extra. Synthetic identities only.
+// Public duels end to end through the Worker (duels/public.ts, public-routes.ts), as the match queue makes them: the
+// switch and the rules a queue join needs, pauses, leaving, blocks, reports and friend asks by seat. Synthetic identities only.
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Any = Record<string, unknown>;
-type Row = { duel_id: string; board: string; mine: boolean; sides: { steps: number; seats: { open: boolean; label: string | null; you?: true }[] }[] };
 const SECRET = "synthetic-pollen-secret-for-tests-only-0003";
 const OPERATOR = "o".repeat(43);
-const ON = { CONFIG: configJson({ features: ["LEADERBOARDS", "DUELS", "POLLEN_EARN", "PUBLIC_DUELS", "DISPLAY_NAMES_ENABLED", RELAY_FLAG] }), POLLEN_SECRET: SECRET, SAFETY_OPERATOR_TOKEN: OPERATOR };
+const ON = { CONFIG: configJson({ features: ["LEADERBOARDS", "DUELS", "POLLEN_EARN", "PUBLIC_DUELS", "MATCH_QUEUE_DUELS", "DISPLAY_NAMES_ENABLED", RELAY_FLAG] }), POLLEN_SECRET: SECRET, SAFETY_OPERATOR_TOKEN: OPERATOR };
 const OFF = { ...ON, CONFIG: configJson({ features: ["LEADERBOARDS", "DUELS", "POLLEN_EARN", RELAY_FLAG] }) };
 const RELAY = "relay-isles@3";
 let address = 0;
@@ -68,55 +62,38 @@ async function player(): Promise<Account> {
   return account;
 }
 const setSwitch = (account: Account, on: boolean) => call("/v1/duels/public/me", "PUT", account, { schema_version: 1, on });
-const post = (account: Account, as: JoinAs = "alone", key = crypto.randomUUID(), vars: Record<string, unknown> = ON) =>
-  call("/v1/duels/public", "POST", account, { schema_version: 1, idempotency_key: key, board: RELAY, as }, vars);
-/** The costly class's 5 a minute (limits.ts) let through, for a test that posts more than that on purpose. */
-const UNLIMITED = { ...ON, TESTER_CODE_LIMITER: { limit: async () => ({ success: true }) } };
-const join = (account: Account, duel: { duel_id: string }, as: JoinAs = "alone", seat: number | null = null, key = crypto.randomUUID()) =>
-  call(`/v1/duels/public/${RELAY}/${duel.duel_id}/join`, "POST", account, { schema_version: 1, idempotency_key: key, as, seat });
-const detail = (account: Account, duel: { duel_id: string }) => ok<{ duel: DuelView; held?: Any; pay?: Any }>(call(`/v1/duels/${RELAY}/${duel.duel_id}`, "GET", account));
-/** The list as `account` reads it, once the board's change reached the directory (it goes after the board's reply). */
-async function listFor(account: Account, until: (rows: Row[]) => boolean = () => true, scope = "all"): Promise<{ rows: Row[]; text: string }> {
-  for (let tries = 0; ; tries++) {
-    await forgetCachedListings();
-    const answer = await call(`/v1/duels/public/list/${scope}/newest/0`, "GET", account);
-    const text = await answer.text();
-    expect(answer.status, text).toBe(200);
-    const rows = (JSON.parse(text) as { rows: Row[] }).rows;
-    if (until(rows) || tries >= 20) return { rows, text };
-    await new Promise(resolve => setTimeout(resolve, 25));
-  }
-}
-const boardDuel = (id: string) => runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (_, ctx) =>
-  JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM duels WHERE duel_id=?", id).one().data) as Duel);
+/** A duel queue join (queue/routes.ts), which holds its players to the switch, the pause and the rules (public-routes.ts joiners). */
+const queueJoin = (account: Account) => call("/v1/queue/duel", "POST", account, { schema_version: 1, idempotency_key: crypto.randomUUID(), levels: [RELAY] });
+/** A public duel the way the queue makes one (public-duel.ts), `players` seated in order. */
+const made = (players: Account[], acquainted = players.length >= 2) => madePublicDuel(players.map(account => account.player_id), RELAY, acquainted);
 const rewriteDuel = (id: string, change: (duel: Duel) => void) => runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (_, ctx) => {
   const duel = JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM duels WHERE duel_id=?", id).one().data) as Duel;
   change(duel);
   ctx.storage.sql.exec("UPDATE duels SET data=? WHERE duel_id=?", JSON.stringify(duel), id);
 });
 const shared = env as unknown as Record<string, unknown>;
-beforeEach(async () => { shared.POLLEN_SECRET = SECRET; await forgetViews(boardKeys()); await forgetCachedListings(); });
+beforeEach(async () => { shared.POLLEN_SECRET = SECRET; await forgetViews(boardKeys()); });
 afterEach(async () => { delete shared.POLLEN_SECRET; await reset(); });
-
-describe("spot rules", () => {
-  it("answer the shared table the phone reads too", () => {
-    for (const item of spots.cases) {
-      const answer = spotFor(item.seats, item.as as JoinAs, item.wanted);
-      expect(answer, item.name).toEqual("seat" in item ? { seat: item.seat } : { reason: item.reason });
-    }
-  });
-});
 
 describe("public duels", () => {
   it("are absent while PUBLIC_DUELS is off, and the lobby and capability say nothing of them", async () => {
     const a = await create();
-    for (const [path, method, body] of [["/v1/duels/public/list/all/newest/0", "GET"], ["/v1/duels/public", "POST", { schema_version: 1, idempotency_key: crypto.randomUUID(), board: RELAY, as: "alone" }],
-      ["/v1/duels/public/me", "PUT", { schema_version: 1, on: true }]] as [string, string, unknown?][]) expect((await call(path, method, a, body, OFF)).status, path).toBe(method === "PUT" ? 405 : 404);
+    for (const [path, method, body] of [["/v1/duels/public/list/all/newest/0", "GET"], ["/v1/duels/public/me", "PUT", { schema_version: 1, on: true }]] as [string, string, unknown?][])
+      expect((await call(path, method, a, body, OFF)).status, path).toBe(method === "PUT" ? 405 : 404);
     const lobby = await ok<Any>(call("/v1/duels", "GET", a, undefined, OFF));
     expect(lobby).not.toHaveProperty("public");
     const caps = await ok<Any>(call("/v2/capabilities", "GET", a, undefined, OFF, { "X-AfterYou-Duels": "1" }));
     expect(caps).not.toHaveProperty("public_duels_version");
     expect(await ok<Any>(call("/v2/capabilities", "GET", a, undefined, ON, { "X-AfterYou-Duels": "1" }))).toMatchObject({ public_duels_version: 1 });
+  });
+
+  it("answer the old list read with an empty list, and no longer post or take a spot", async () => {
+    const [a, poster] = await Promise.all([player(), player()]);
+    const duel = await made([poster]);
+    for (const scope of ["all", RELAY]) expect(await ok<Any>(call(`/v1/duels/public/list/${scope}/newest/0`, "GET", a))).toEqual({ schema_version: 1, page: 0, rows: [], next: null });
+    expect(await ok<Any>(call("/v1/duels/public/list/all/almost_full/3", "GET", a))).toMatchObject({ page: 3, rows: [], next: null });
+    expect((await call("/v1/duels/public", "POST", a, { schema_version: 1, idempotency_key: crypto.randomUUID(), board: RELAY, as: "alone" })).status).toBe(404);
+    expect((await call(`/v1/duels/public/${RELAY}/${duel.duel_id}/join`, "POST", a, { schema_version: 1, idempotency_key: crypto.randomUUID(), as: "alone", seat: null })).status).toBe(404);
   });
 
   it("show the public duel rules only to phones that know them, so older phones keep the rules and photo checks they know", async () => {
@@ -172,128 +149,40 @@ describe("public duels", () => {
     expect(privacy.replace(/<p>Public duels let you[^]*?<\/p>| In a public duel, players[^"<]*?there\.| \(for a public duel, the duel and seat\)/g, "")).toBe(await page("/privacy", OFF));
   });
 
-  it("are on by default and stored only when switched off, need the rules for every post and join, and a paused player can neither post nor join", async () => {
+  it("are on by default and stored only when switched off, need the rules for every queue join, and a paused player cannot join", async () => {
     const a = await create();
-    // Never touched: on, with nothing stored, and the first post asks for the rules.
+    // Never touched: on, with nothing stored, and the first queue join asks for the rules.
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", a))).public).toMatchObject({ on: true, paused: false });
-    expect((await errorOf(post(a))).code).toBe("terms_acceptance_required");
+    expect((await errorOf(queueJoin(a))).code).toBe("terms_acceptance_required");
     expect((await errorOf(setSwitch(a, true))).code).toBe("terms_acceptance_required");
     // The Member object makes its table only on its first write (lazy-storage.ts).
     const member = () => runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(a.player_id), async (_, ctx) =>
       ctx.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE name='lb_member'").toArray().length
         ? ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_member WHERE id=1").toArray()[0]?.data ?? null : null);
     expect(await member()).toBeNull();
-    // Off is kept, needs no rules, and stops posting; on again needs the rules and stores nothing.
+    // Off is kept, needs no rules, and stops queue joins; on again needs the rules and stores nothing.
     expect(await ok<Any>(setSwitch(a, false))).toEqual({ schema_version: 1, on: false, show_name: false, paused: false });
     expect(JSON.parse((await member())!)).toMatchObject({ public_off: true });
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", a))).public).toMatchObject({ on: false });
     await acceptRules(a);
-    expect((await errorOf(post(a))).code).toBe("public_duels_off");
+    expect((await errorOf(queueJoin(a))).code).toBe("public_duels_off");
     expect(await ok<Any>(setSwitch(a, true))).toMatchObject({ on: true });
     expect(JSON.parse((await member())!)).not.toHaveProperty("public_off");
-    await ok(post(a));
+    await ok(queueJoin(a));
     const b = await player();
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", b))).public).toMatchObject({ version: 1, on: true, paused: false, partner_on: null, running: 0, rules: true, partner_rules: null });
-    // A first post writes the Member row the pause goes into.
-    await ok(post(b));
+    // A first queue join writes the Member row the pause goes into.
+    await ok(queueJoin(b));
     await runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(b.player_id), async (_, ctx) => {
       ctx.storage.sql.exec("UPDATE lb_member SET data=json_set(data,'$.public_paused',json('true')) WHERE id=1");
     });
-    expect((await errorOf(post(b))).code).toBe("public_paused");
-    // A post or join that was on its way when the player was paused (or switched off) learns it with its pointer, in the same request.
-    const ref = { duel_id: "f".repeat(32), board: RELAY, at: Date.now(), public: true as const };
-    expect(await env.LEADERBOARD_MEMBERS.getByName(b.player_id).addPublicRef(b.player_id, ref, Date.now())).toEqual({ open: false });
-    expect(await env.LEADERBOARD_MEMBERS.getByName(a.player_id).addPublicRef(a.player_id, ref, Date.now())).toEqual({ open: true });
+    expect((await errorOf(queueJoin(b))).code).toBe("public_paused");
   });
 
-  it("post to the list with no id in it, and a retried post answers the same duel", async () => {
-    const [a, reader] = await Promise.all([player(), player()]);
-    const key = crypto.randomUUID();
-    const first = (await ok<{ duel: DuelView }>(post(a, "alone", key))).duel;
-    expect((await ok<{ duel: DuelView }>(post(a, "alone", key))).duel.duel_id).toBe(first.duel_id);
-    expect(first.public).toMatchObject({ seats_open: 3 });
-    expect(first.sides[0].seats).toEqual([{ open: false, you: true, label: null }, { open: true, you: false, label: null }]);
-    const { rows, text } = await listFor(reader, found => found.length > 0);
-    expect(rows.map(row => row.duel_id)).toEqual([first.duel_id]);
-    expect(rows[0]).toMatchObject({ mine: false, sides: [{ seats: [{ open: false, label: null }, { open: true, label: null }] }, { seats: [{ open: true }, { open: true }] }] });
-    expect(text).not.toContain(a.player_id);
-    const own = await listFor(a, found => found.length > 0);
-    expect(own.rows[0]).toMatchObject({ mine: true, sides: [{ seats: [{ you: true }, { open: true }] }, {}] });
-    // One chapter's scope lists it; another chapter's does not.
-    expect((await listFor(reader, found => found.length > 0, RELAY)).rows).toHaveLength(1);
-    expect((await listFor(reader, () => true, `${CHAPTERS[1].adapter.key.level_id}@${CHAPTERS[1].adapter.key.level_version}`)).rows).toHaveLength(0);
-  });
-
-  it("seat a lone joiner beside the poster first, answer a repeat with the same duel, and take a whole pair for a party", async () => {
-    const [poster, lone, p1, p2] = await Promise.all([player(), player(), player(), player()]);
-    await partner(p1, p2);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    const joined = (await ok<{ duel: DuelView }>(join(lone, posted))).duel;
-    expect(joined.mine).toBe(0);
-    expect(joined.sides[0].seats).toEqual([{ open: false, you: false, label: null }, { open: false, you: true, label: null }]);
-    // A stranger's id never shows; the partner seat reads as taken, its member null.
-    expect(joined.sides[0].members).toEqual([null, lone.player_id]);
-    expect((await ok<{ duel: DuelView }>(join(lone, posted))).duel.duel_id).toBe(posted.duel_id);
-    const party = (await ok<{ duel: DuelView }>(join(p1, posted, "party"))).duel;
-    expect(party.mine).toBe(1);
-    // A party knows each other: ids shown on their own side, strangers still hidden.
-    expect(party.sides[1]!.members.sort()).toEqual([p1.player_id, p2.player_id].sort());
-    expect(party.sides[0].members).toEqual([null, null]);
-    expect(party.public?.seats_open).toBe(0);
-    expect(JSON.stringify(party)).not.toContain(poster.player_id);
-    // Full: off the list.
-    expect((await listFor(lone, found => found.length === 0)).rows).toHaveLength(0);
-    // Maya is told at once; the party's duel is on her lobby.
-    expect((await ok<{ duels: DuelView[] }>(call("/v1/duels", "GET", p2))).duels.map(view => view.duel_id)).toContain(posted.duel_id);
-  });
-
-  it("let only one of two parties take the last pair spot, and the loser gets spot_taken every time", async () => {
-    const [poster, lone, p1, p2, q1, q2] = await Promise.all([player(), player(), player(), player(), player(), player()]);
-    await partner(p1, p2); await partner(q1, q2);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await ok(join(lone, posted));
-    const answers = await Promise.all([join(p1, posted, "party"), join(q1, posted, "party")]);
-    const statuses = answers.map(answer => answer.status).sort();
-    expect(statuses).toEqual([200, 409]);
-    const loser = answers[0].status === 409 ? q1 : p1;
-    const lost = await errorOf(join(answers[0].status === 409 ? p1 : q1, posted, "party"));
-    expect(lost).toMatchObject({ code: "spot_taken", row: null });
-    void loser;
-  });
-
-  it("refuse a join after the spots closed, and end the duel as nobody_joined with no win or loss", async () => {
-    const [poster, late] = await Promise.all([player(), player()]);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await rewriteDuel(posted.duel_id, duel => { duel.public!.open_until_ms = Date.now() - 1; duel.public!.posted_ms -= PUBLIC_OPEN_MS; });
-    expect((await errorOf(join(late, posted))).code).toBe("spot_taken");
-    const view = (await detail(poster, posted)).duel;
-    expect([view.status, view.result?.reason, view.result?.outcome]).toEqual(["unfinished", "nobody_joined", "none"]);
-  });
-
-  it("read a list page again for auth and the reader's Member row only, and read their own blocks afresh once a block changes their safety token", async () => {
-    const [poster, reader] = await Promise.all([player(), player()]);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await listFor(reader, rows => rows.some(row => row.duel_id === posted.duel_id));
-    const page = () => countAllRequests(env, async () => ok<{ rows: Row[] }>(call("/v1/duels/public/list/all/newest/0", "GET", reader)));
-    // The listing is cached in this isolate too, so a page read again is auth and the Member row: 2 requests (it was 3).
-    const again = await page();
-    expect(again.value.rows.map(row => row.duel_id)).toContain(posted.duel_id);
-    expect(again.calls.sort()).toEqual(["LEADERBOARD_MEMBERS.read", "PLAYERS.authorizeNamed"]);
-    // A block (here of the poster, through the seat) gives the reader a new token: the next page reads their blocks and hides the duel.
-    await ok(join(reader, posted));
-    await ok(call(`/v1/duels/public/${RELAY}/${posted.duel_id}/block`, "POST", reader, { schema_version: 1, seat: 0 }));
-    const second = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await forgetCachedListings();
-    const after = await page();
-    expect(after.calls).toContain("SAFETY_PROFILES.blocks");
-    expect(after.value.rows.map(row => row.duel_id)).not.toContain(second.duel_id);
-  });
-
-  it("block by seat, leaving the duel for your own partner, list the block by handle only, and hide the blocker's duels from the blocked", async () => {
-    const [poster, lone, reader] = await Promise.all([player(), player(), player()]);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await ok(join(lone, posted));
-    const blocked = await ok<{ blocked: boolean; left: boolean }>(call(`/v1/duels/public/${RELAY}/${posted.duel_id}/block`, "POST", lone, { schema_version: 1, seat: 0 }));
+  it("block by seat, leaving the duel for your own partner, and list the block by handle only", async () => {
+    const [poster, lone] = await Promise.all([player(), player()]);
+    const duel = await made([poster, lone], false);
+    const blocked = await ok<{ blocked: boolean; left: boolean }>(call(`/v1/duels/public/${RELAY}/${duel.duel_id}/block`, "POST", lone, { schema_version: 1, seat: 0 }));
     expect(blocked).toEqual({ schema_version: 1, blocked: true, left: true });
     const list = await ok<{ blocked_players: string[]; duel_blocks: { handle: string; label: string | null }[] }>(call("/v1/safety/blocks", "GET", lone, undefined, ON, { [PUBLIC_DUELS_HEADER]: "1" }));
     expect(list.blocked_players).toEqual([]);
@@ -301,11 +190,6 @@ describe("public duels", () => {
     expect(await ok<Any>(call("/v1/safety/blocks", "GET", lone))).toEqual({ schema_version: 1, blocked_players: [] });
     expect(list.duel_blocks).toHaveLength(1);
     expect(JSON.stringify(list)).not.toContain(poster.player_id);
-    // The poster's next post never lists for the player who blocked them, or for the poster from theirs.
-    const again = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    expect((await listFor(reader, rows => rows.some(row => row.duel_id === again.duel_id))).rows.map(row => row.duel_id)).toContain(again.duel_id);
-    expect((await listFor(lone)).rows.map(row => row.duel_id)).not.toContain(again.duel_id);
-    expect((await errorOf(join(lone, again))).code).toBe("spot_taken");
     await ok(call(`/v1/safety/blocks/duel/${list.duel_blocks[0].handle}`, "DELETE", lone));
     expect((await ok<{ duel_blocks: unknown[] }>(call("/v1/safety/blocks", "GET", lone, undefined, ON, { [PUBLIC_DUELS_HEADER]: "1" }))).duel_blocks).toEqual([]);
   });
@@ -332,7 +216,7 @@ describe("public duels", () => {
 
   it("pause lengths climb a ladder: warning, 3, 7, 14, 30, 180, 365 days, then 365 for every further one", async () => {
     const target = await player();
-    await ok(post(target));
+    await made([target]);
     const steps = [0, 3, 7, 14, 30, 180, 365, 365, 365];
     for (const [index, days] of steps.entries()) {
       const before = Date.now(), state = await threeReports(target);
@@ -352,14 +236,14 @@ describe("public duels", () => {
 
   it("a pause is still on before its end, ends on its own with the counted reports cleared, and takes three fresh reporters to start again", async () => {
     const target = await player();
-    await ok(post(target));
+    await made([target]);
     await threeReports(target); // warning
     await threeReports(target); // 3 days
     await rewind(target, 3 * DAY - 60_000);
-    expect((await errorOf(post(target))).code).toBe("public_paused");
+    expect((await errorOf(queueJoin(target))).code).toBe("public_paused");
     await rewind(target, 120_000);
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", target))).public.paused).toBe(false);
-    await ok(post(target));
+    await made([target]);
     // Two reporters are not enough again: the old three were cleared.
     for (const from of ["a-reporter", "b-reporter"]) await env.LEADERBOARD_MEMBERS.getByName(target.player_id).publicReport(from, Date.now());
     expect((await stateOf(target)).public_paused).toBeUndefined();
@@ -369,7 +253,7 @@ describe("public duels", () => {
 
   it("strikes drop one after 6 clean months, reset after 12, and a new strike restarts the clock", async () => {
     const [six, twelve, between] = await Promise.all([player(), player(), player()]);
-    for (const account of [six, twelve, between]) { await ok(post(account)); await threeReports(account); await threeReports(account); await rewind(account, 3 * DAY); }
+    for (const account of [six, twelve, between]) { await made([account]); await threeReports(account); await threeReports(account); await rewind(account, 3 * DAY); }
     // Two strikes each; the clock runs from the end of the last pause.
     await rewind(six, 184 * DAY);
     expect((await threeReports(six)).public_strikes.n).toBe(2); // 2 - 1 + 1: the third strike is only the 2nd step, a 3 day pause
@@ -389,11 +273,11 @@ describe("public duels", () => {
     const [target, held] = await Promise.all([player(), player()]);
     const operator = (account: Account, body: Record<string, unknown>) =>
       ok<Any>(call(`/operator/safety/players/${account.player_id}/public-unpause`, "POST", undefined, { schema_version: 1, ...body }, ON, { Authorization: "Bearer " + OPERATOR }));
-    for (const account of [target, held]) { await ok(post(account)); await threeReports(account); await threeReports(account); }
+    for (const account of [target, held]) { await made([account]); await threeReports(account); await threeReports(account); }
     expect(await operator(held, { hold: true })).toMatchObject({ held: true });
     await rewind(held, 400 * DAY);
     expect(await stateOf(held)).toMatchObject({ public_paused: true, public_held: true });
-    expect((await errorOf(post(held))).code).toBe("public_paused");
+    expect((await errorOf(queueJoin(held))).code).toBe("public_paused");
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", held))).public.paused).toBe(true);
     await operator(held, {});
     expect(await stateOf(held)).toMatchObject({ public_strikes: { n: 1 } });
@@ -405,11 +289,11 @@ describe("public duels", () => {
 
   it("a pause stored the old way, with no end, starts at the first read after the deploy", async () => {
     const target = await player();
-    await ok(post(target));
+    await made([target]);
     await runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(target.player_id), async (_, ctx) => {
       ctx.storage.sql.exec("UPDATE lb_member SET data=json_set(data,'$.public_paused',json('true')) WHERE id=1");
     });
-    expect((await errorOf(post(target))).code).toBe("public_paused");
+    expect((await errorOf(queueJoin(target))).code).toBe("public_paused");
     const state = await stateOf(target);
     expect(state.public_until! - Date.now()).toBeLessThan(3 * DAY + 60_000);
     expect(state.public_until! - Date.now()).toBeGreaterThan(3 * DAY - 60_000);
@@ -417,14 +301,12 @@ describe("public duels", () => {
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", target))).public.paused).toBe(false);
   });
 
-  it("count reports from three different players in a week as a pause that takes the player's duels off the list", async () => {
-    const [target, r1, r2, r3, reader] = await Promise.all([player(), player(), player(), player(), player()]);
-    const posted = (await ok<{ duel: DuelView }>(post(target))).duel;
-    for (const reporter of [r1, r2, r3]) await ok(join(reporter, posted));
-    const second = (await ok<{ duel: DuelView }>(post(target))).duel;
+  it("count reports from three different players in a week as a warning, then a pause that stops the player's queue joins", async () => {
+    const [target, r1, r2, r3] = await Promise.all([player(), player(), player(), player()]);
+    const duel = await made([target, r1, r2, r3]);
     const reportRound = async () => {
       for (const [reporter, again] of [[r1, false], [r1, true], [r2, false], [r3, false]] as [Account, boolean][]) {
-        const receipt = await ok<Any>(call(`/v1/duels/public/${RELAY}/${posted.duel_id}/report`, "POST", reporter, { schema_version: 1, idempotency_key: crypto.randomUUID(), seat: 0, reason: "harassment" }));
+        const receipt = await ok<Any>(call(`/v1/duels/public/${RELAY}/${duel.duel_id}/report`, "POST", reporter, { schema_version: 1, idempotency_key: crypto.randomUUID(), seat: 0, reason: "harassment" }));
         expect(receipt, String(again)).toMatchObject({ received: true });
       }
     };
@@ -435,71 +317,30 @@ describe("public duels", () => {
     expect(JSON.parse((await memberRow(target))!)).toMatchObject({ public_strikes: { n: 1 } });
     await reportRound();
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", target))).public).toMatchObject({ paused: true });
-    expect((await listFor(reader, rows => !rows.some(row => row.duel_id === second.duel_id))).rows.map(row => row.duel_id)).not.toContain(second.duel_id);
-    expect((await errorOf(post(target))).code).toBe("public_paused");
-    // An operator's clear puts them back.
+    expect((await errorOf(queueJoin(target))).code).toBe("public_paused");
+    // An operator's clear lifts it.
     await ok(call(`/operator/safety/players/${target.player_id}/public-unpause`, "POST", undefined, { schema_version: 1 }, ON, { Authorization: "Bearer " + OPERATOR }));
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", target))).public).toMatchObject({ paused: false });
-    expect((await listFor(reader, rows => rows.some(row => row.duel_id === second.duel_id))).rows.map(row => row.duel_id)).toContain(second.duel_id);
-  });
-
-  it("never seat a player who switched off: their open duels leave the list, a join is refused, and neither a pause clear nor another player's change lists them", async () => {
-    const [poster, other, lone, reader] = await Promise.all([player(), player(), player(), player()]);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    const shared = (await ok<{ duel: DuelView }>(post(other))).duel;
-    await ok(join(poster, shared));
-    expect((await listFor(reader, rows => rows.length === 2)).rows).toHaveLength(2);
-    await ok(setSwitch(poster, false));
-    // Both duels holding the poster are off the list, and the board refuses a join to either.
-    expect((await listFor(reader, rows => rows.length === 0)).rows).toEqual([]);
-    expect((await errorOf(join(lone, posted))).code).toBe("spot_taken");
-    expect((await errorOf(join(lone, shared))).code).toBe("spot_taken");
-    expect((await boardDuel(posted.duel_id)).public!.seats[0]).toMatchObject({ hidden: true });
-    // A pause and its clear on the other player in the shared duel leave the poster's mark alone.
-    await runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(other.player_id), async (_, ctx) => {
-      ctx.storage.sql.exec("UPDATE lb_member SET data=json_set(data,'$.public_paused',json('true')) WHERE id=1");
-    });
-    await ok(call(`/operator/safety/players/${other.player_id}/public-unpause`, "POST", undefined, { schema_version: 1 }, ON, { Authorization: "Bearer " + OPERATOR }));
-    // The poster's own pause clear, while switched off, keeps them off the list too.
-    await ok(call(`/operator/safety/players/${poster.player_id}/public-unpause`, "POST", undefined, { schema_version: 1 }, ON, { Authorization: "Bearer " + OPERATOR }));
-    expect((await listFor(reader, () => true)).rows).toEqual([]);
-    // On again: both come back.
-    await ok(setSwitch(poster, true));
-    expect((await listFor(reader, rows => rows.length === 2)).rows.map(row => row.duel_id).sort()).toEqual([posted.duel_id, shared.duel_id].sort());
-    expect((await ok<{ duel: DuelView }>(join(lone, posted))).duel.duel_id).toBe(posted.duel_id);
-    // A seat whose player switched off and then gave it back before entering starts clear for the next one.
-    await ok(setSwitch(lone, false));
-    expect((await boardDuel(posted.duel_id)).public!.seats[1]).toMatchObject({ hidden: true });
-    await ok(call(`/v1/duels/${RELAY}/${posted.duel_id}/leave`, "POST", lone, { schema_version: 1 }));
-    expect((await boardDuel(posted.duel_id)).public!.seats[1]).toEqual({ label: null });
-    expect((await listFor(reader, rows => rows.some(row => row.duel_id === posted.duel_id))).rows.map(row => row.duel_id)).toContain(posted.duel_id);
-    // An on sent again (its reply lost after a failed hiding) settles the marks again, though the switch did not change.
-    await rewriteDuel(shared.duel_id, duel => { duel.public!.seats[0].hidden = true; });
-    await forgetCachedListings();
-    await ok(setSwitch(other, true));
-    expect((await boardDuel(shared.duel_id)).public!.seats[0]).not.toHaveProperty("hidden");
   });
 
   it("hold a party's partner to the same switch and rules, and the lobby says whether the partner is open", async () => {
-    const [a, b, poster] = await Promise.all([player(), create(), player()]);
+    const [a, b] = await Promise.all([player(), create()]);
     await befriend(a, b);
     await ok(call("/v1/duels/party/invite", "POST", a, { schema_version: 1, friend: b.player_id }));
     // The accept's own answer says the rules are not accepted yet, so Maya's phone asks for them right after.
     expect((await ok<{ public: Any }>(call("/v1/duels/party/accept", "POST", b, { schema_version: 1, from: a.player_id }))).public).toMatchObject({ rules: false, partner_rules: true });
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
     // Maya never opened public duels: her switch is on by default, but she has not accepted the rules, and the lobby
-    // says so from the party read it makes anyway, so the phone greys a party post or join before the tap.
+    // says so from the party read it makes anyway.
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", a))).public).toMatchObject({ on: true, partner_on: true, rules: true, partner_rules: false });
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", b))).public).toMatchObject({ rules: false, partner_rules: true });
-    expect((await errorOf(post(a, "party"))).code).toBe("partner_rules_required");
-    expect((await errorOf(join(a, posted, "party"))).code).toBe("partner_rules_required");
+    expect((await errorOf(queueJoin(a))).code).toBe("partner_rules_required");
     await acceptRules(b);
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", a))).public).toMatchObject({ rules: true, partner_rules: true });
     await ok(setSwitch(b, false));
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", a))).public).toMatchObject({ partner_on: false });
-    expect((await errorOf(join(a, posted, "party"))).code).toBe("partner_public_off");
+    expect((await errorOf(queueJoin(a))).code).toBe("partner_public_off");
     await ok(setSwitch(b, true));
-    expect((await ok<{ duel: DuelView }>(join(a, posted, "party"))).duel.mine).toBe(1);
+    await ok(queueJoin(a));
   });
 
   it("keep each player's accepted rules on their Member row, written again when lost and never by an older phone", async () => {
@@ -521,7 +362,7 @@ describe("public duels", () => {
     await acceptRules(b);
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", a))).public).toMatchObject({ partner_rules: true });
     await drop(b.player_id);
-    await ok(post(a, "party"));
+    await ok(queueJoin(a));
     expect(await stored(b.player_id)).toBe(PUBLIC_TERMS_VERSION);
     // With public duels off the lobby has no public part at all, and an accept then writes nothing.
     const c = await create();
@@ -533,8 +374,7 @@ describe("public duels", () => {
 
   it("send a friend request by seat only once the duel is over, which the asker's own list does not show until accepted", async () => {
     const [poster, lone] = await Promise.all([player(), player()]);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await ok(join(lone, posted));
+    const posted = await made([poster, lone]);
     const ask = () => call(`/v1/duels/public/${RELAY}/${posted.duel_id}/friend`, "POST", lone, { schema_version: 1, seat: 0 });
     expect((await errorOf(ask())).code).toBe("duel_not_over");
     await rewriteDuel(posted.duel_id, duel => { duel.status = "unfinished"; duel.result = { winner: null, reason: "stalled", decided_ms: Date.now(), margin_ticks: null }; });
@@ -547,12 +387,11 @@ describe("public duels", () => {
     expect(await (await call("/v1/friends", "GET", lone)).text()).toContain(poster.player_id);
   });
 
-  it("share one limit of 30 with friend duels and ghost races: posts past it are refused, and so is a friend challenge or a race", async () => {
+  it("share one limit of 30 with friend duels and ghost races: a friend challenge past it is refused, and so is a race", async () => {
     const [a1, a2, b1, b2] = await Promise.all([player(), player(), player(), player()]);
     await partner(a1, a2); await partner(b1, b2); await befriend(a1, b1);
-    for (let index = 0; index < MAX_DUELS_PER_PAIR; index++) await ok(post(a1, "alone", crypto.randomUUID(), UNLIMITED));
+    for (let index = 0; index < MAX_DUELS_PER_PAIR; index++) await made([a1]);
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", a1))).public).toMatchObject({ running: MAX_DUELS_PER_PAIR });
-    expect((await errorOf(post(a1, "alone", crypto.randomUUID(), UNLIMITED))).code).toBe("duel_limit_reached");
     const challenge = call("/v1/duels/challenge", "POST", a1, { schema_version: 1, idempotency_key: crypto.randomUUID(), friend: b1.player_id, board: RELAY });
     expect((await errorOf(challenge)).code).toBe("duel_limit_reached");
     // A ranked run on the board to race.
@@ -569,24 +408,6 @@ describe("public duels", () => {
     expect((await errorOf(race)).code).toBe("duel_limit_reached");
   });
 
-  it("refuse a post from a player who started the most duels this week", async () => {
-    const a1 = await player(), now = Date.now();
-    const refs = Array.from({ length: MAX_RECENT_DUELS }, (_, index) => ({ duel_id: index.toString(16).padStart(32, "c"), board: RELAY, at: now }));
-    await env.LEADERBOARD_MEMBERS.getByName(a1.player_id).partyApply(a1.player_id, { kind: "add_duels", refs }, now);
-    expect((await errorOf(post(a1, "alone", crypto.randomUUID(), UNLIMITED))).code).toBe("duel_limit_reached");
-  });
-
-  it("keep the directory's rows only while listed, and drop an erased player's rows", async () => {
-    const [poster, lone] = await Promise.all([player(), player()]);
-    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
-    await listFor(lone, rows => rows.length === 1);
-    await ok(call("/v1/identity", "DELETE", poster));
-    const rows = await runInDurableObject(env.PUBLIC_DUEL_DIRECTORY.getByName(DIRECTORY_NAME), async (_, ctx) => ctx.storage.sql.exec<{ data: string }>("SELECT data FROM listings").toArray());
-    expect(rows.map(row => row.data).join()).not.toContain(poster.player_id);
-    expect((await listFor(lone, found => found.length === 0)).rows).toHaveLength(0);
-    void posted;
-  });
-
   describe("the profile Report by seat (POST /v1/safety/report, room_family duel)", () => {
     const seatReport = (account: Account, duel: { duel_id: string }, seat: number, key = crypto.randomUUID()) =>
       call("/v1/safety/report", "POST", account, { schema_version: 1, idempotency_key: key, room_family: "duel", room_id: duel.duel_id.slice(0, 22), reason: "harassment", photo: null, duel: { board: RELAY, duel_id: duel.duel_id, seat } });
@@ -594,8 +415,7 @@ describe("public duels", () => {
 
     it("resolves the seat on the server, never returns the id, and counts toward the pause like an in-duel report", async () => {
       const [target, reporter, other] = await Promise.all([player(), player(), player()]);
-      const posted = (await ok<{ duel: DuelView }>(post(target))).duel;
-      await ok(join(reporter, posted));
+      const posted = await made([target, reporter]);
       const key = crypto.randomUUID();
       const receipt = await ok<Any>(seatReport(reporter, posted, 0, key));
       expect(receipt).toMatchObject({ received: true });
@@ -613,8 +433,7 @@ describe("public duels", () => {
 
     it("refuses with report_needs_match for a wrong duel, a reporter who did not sit in it, and an old duel", async () => {
       const [target, reporter, outsider] = await Promise.all([player(), player(), player()]);
-      const posted = (await ok<{ duel: DuelView }>(post(target))).duel;
-      await ok(join(reporter, posted));
+      const posted = await made([target, reporter]);
       const wrong = { duel_id: "f".repeat(32) };
       expect((await errorOf(seatReport(reporter, wrong, 0))).code).toBe("report_needs_match");
       expect((await errorOf(seatReport(outsider, posted, 0))).code).toBe("report_needs_match");

@@ -6,10 +6,9 @@ extends Node
 ## partner made, or makes it (relay_lobby_flow.gd "duel"). When both of you
 ## made one at once, the server keeps the first and this phone joins it.
 ##
-## Public duels (presentation/duels/public_duels_flow.gd, public()) live on the
-## same pages: the lobby's Public duels row opens their list, Start a duel's
-## Anyone posts one, and a public duel's page offers a stranger's card. Every
-## public entry hides while the server says public duels are off.
+## Public duels (presentation/duels/public_duels_flow.gd, public()) come from the
+## match queue and live on the same pages: a public duel's page offers a stranger's
+## card, and the community rules card comes before anything public.
 ##
 ## Duel energy (presentation/duels/duel_energy_flow.gd, energy()): while the
 ## server charges it, the lobby shows the meter and every start and join button
@@ -171,8 +170,6 @@ func _hinted(duel_id: String, at_ms: int) -> void:
 		return
 	var asks := HintReads.route(client().last_lobby(), duel_id, at_ms)
 	if _under_page():
-		# Under the list or Start a duel while the partner greys a party post or join: the lobby, spaced, redraws that page.
-		if asks == HintReads.LOBBY and public().reads_under(screen.overlay()): _ask_lobby(now, -1, RefreshClock.DUELS_LIST_HINT_GAP_MS, true)
 		return
 	if asks == HintReads.DUEL: _hint_reads.note(duel_id, at_ms)
 	elif asks == HintReads.LOBBY: _ask_lobby(now, -1, RefreshClock.DUELS_LIST_HINT_GAP_MS)
@@ -185,10 +182,10 @@ func _caught_up(since_ms: int) -> void:
 	_duel_reads.hint(now, since_ms)
 	_ask_lobby(now, since_ms)
 
-## One lobby read for a hint, while nothing but Party is over it (closing any other page reads it anyway)
-## or `under_page` says the page wants it, no sooner than `gap_ms` after the last one began.
-func _ask_lobby(now: int, covered_since: int = -1, gap_ms: int = 0, under_page := false) -> void:
-	if _under_page() and not under_page: return
+## One lobby read for a hint, while nothing but Party is over it (closing any other page reads it anyway),
+## no sooner than `gap_ms` after the last one began.
+func _ask_lobby(now: int, covered_since: int = -1, gap_ms: int = 0) -> void:
+	if _under_page(): return
 	if _lobby_reads.hint(now, covered_since, gap_ms): _lobby_asked = true
 
 ## Whether a page other than Party is over the lobby.
@@ -309,13 +306,10 @@ func open() -> void:
 	screen.queue_leave_requested.connect(_queue_leave)
 	screen.party_requested.connect(_open_party)
 	screen.ghosts_requested.connect(_open_ghosts)
-	screen.public_requested.connect(func() -> void: public().open_list())
 	screen.duel_action.connect(_on_duel_action)
 	screen.refresh_requested.connect(_refresh)
 	host.add_child(screen)
 	var kept: Dictionary = client().last_lobby()
-	screen.public_shown = public().supported()
-	screen.public_on = public().switched_on()
 	screen.queue_on = queue_on()
 	if screen.queue_on: _show_queue()
 	if not kept.is_empty(): screen.show_lobby(kept)
@@ -359,8 +353,6 @@ func _read_lobby(ticket: Dictionary) -> void:
 	# A failed read waits the same minute: the schedule's quicker failure retries would cost more.
 	_lobby_reads.complete(ticket, Time.get_ticks_msec(), true)
 	if not is_open(): return
-	screen.public_shown = public().supported()
-	screen.public_on = public().switched_on()
 	screen.show_lobby(answer.get("lobby", {}), not answer.get("ok", false))
 	if queue_on(): await _read_queue()
 	if not is_open(): return
@@ -368,7 +360,6 @@ func _read_lobby(ticket: Dictionary) -> void:
 	if ghosts != null and answer.get("ok", false): ghosts.release_ended(answer.lobby)
 	var overlay: CanvasLayer = screen.overlay()
 	if answer.get("ok", false) and overlay is PartyPage: overlay.show_party(answer.lobby.party)
-	elif answer.get("ok", false) and overlay != null: public().lobby_read(overlay)
 	# The rules card once Duels opened, from its first answer, unless a page other than Party is up by then (the next read asks).
 	if answer.get("ok", false) and _rules_due and not _under_page():
 		_rules_due = false
@@ -571,12 +562,11 @@ func _queue_leave(entry: Dictionary, control: Control) -> void:
 		if not answer.get("ok", false): host._toast(PlayerCopy.QUEUE_FAILED)
 		elif answer.get("refunded", false): host._toast(PlayerCopy.QUEUE_REFUND))
 
-func _open_challenge(anyone: bool = false) -> void:
+func _open_challenge() -> void:
 	if not is_open(): return
 	var page := ChallengePage.new()
 	page.chapters = _open_chapters()
 	page.energy_cost = energy().shown()
-	_offer_public(page, anyone)
 	var partner: Variant = client().last_lobby().get("party", {}).get("partner")
 	page.send_requested.connect(func(friend: String, chapter: String, control: Control) -> void:
 		if _offline() or energy().blocks(page, control): return
@@ -1074,7 +1064,7 @@ func energy() -> RefCounted:
 	if _energy == null: _energy = EnergyFlow.new(self)
 	return _energy
 
-## Settings' Public duels row: shown while the server has them (or last said so) and switched through public_duels_flow.gd.
+## Settings' Public duels row (the stranger switch the queue honours): shown while the server has them (or last said so) and switched through public_duels_flow.gd.
 func public_offered() -> bool:
 	return public().offered()
 
@@ -1083,19 +1073,6 @@ func public_choose(on: bool) -> bool:
 
 func public_switch() -> bool:
 	return public().switch_shown()
-
-## Start a duel's "Anyone" while public duels are open: posting goes through public_duels_flow.gd post().
-func _offer_public(page: CanvasLayer, anyone: bool) -> void:
-	if not public().supported(): return
-	var party: Dictionary = client().last_lobby().get("party", {})
-	page.public_offered = true
-	page.anyone = anyone
-	page.partner_name = _name_of(party.partner) if party.get("intact", false) and party.get("partner") != null else ""
-	page.partner_look = party.get("partner_look", {})
-	page.party_reason = public().partner_text()
-	page.post_requested.connect(func(joining: String, chapter: String, control: Control) -> void:
-		if _offline() or energy().blocks(page, control): return
-		page.tap(control, func() -> void: await public().post(page, joining, chapter, false, control)))
 
 ## The bundled chapter key for the duel's board (its own version).
 func _chapter_key(view: Dictionary) -> String:

@@ -142,7 +142,7 @@ export type Duel = {
   /** Once final: each seat's pay as its first paying read showed it (payout-receipt.ts). Never in a view. */
   receipts?: Record<string, PayoutReceipt>;
   /**
-   * A public duel (duels/public.ts): its seats fill from the list, so a member is null while that seat is open, and
+   * A public duel (duels/public.ts): its seats come from the match queue, so a member is null while that seat is open, and
    * its sides' `pair_key` stays "" (the Worker derives a pair's key when it needs one). Kind stays "friend", so turns,
    * results and the run copies work as in any friend duel.
    */
@@ -447,7 +447,7 @@ export function leave(duel: Duel, player: string, now: number, blocked = false):
 
 /**
  * What a side's Give up does for its own pips (served on the view, viewFor): "ask" the other pip; "leave" at once (a
- * public seat whose player never entered its room, given back to the list); or "none" (over, finished, or a public side
+ * public seat whose player never entered its room, given back); or "none" (over, finished, or a public side
  * whose seat beside is open: it ends by itself, public.ts publicDeadlines).
  */
 export type GiveUpMode = "ask" | "leave" | "none";
@@ -472,7 +472,7 @@ export function giveUpCounts(duel: Duel, index: 0 | 1, player: string): boolean 
  * asked, it agrees and the duel ends at once (endByGiveUp). `answering`: the ask a phone's agree names (its `at`), or
  * null for an ask, which also agrees with one the other pip made meanwhile: both asked. An agree whose ask was taken
  * back is refused (give_up_taken_back), so a stale tap never asks in its place. Repeats answer the same. A public
- * seat never entered goes back to the list (publicLeave).
+ * seat never entered is given back (publicLeave).
  */
 export function giveUp(duel: Duel, player: string, now: number, answering: number | null): Outcome<Duel> {
   const index = sideOf(duel, player);

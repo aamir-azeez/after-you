@@ -779,7 +779,7 @@ describe("payout receipts on an ended duel", () => {
   it("are kept by the board only on a final duel that seats the player, once, moving no time and telling nobody", async () => {
     await runInDurableObject(env.LEADERBOARD_BOARDS.getByName("receipts-" + RELAY), async (_, ctx) => {
       const told: unknown[] = [];
-      const store = new DuelStore(ctx.storage, news => told.push(...news), () => false, changes => told.push(...changes));
+      const store = new DuelStore(ctx.storage, news => told.push(...news), () => false);
       const T0 = 1_900_000_000_000, ids = ["ra", "rb", "rc", "rd"].map(id => id.padEnd(22, "x"));
       const make = (n: number, end: boolean) => {
         const duel = newFriendDuel({ duel_id: n.toString(16).padStart(32, "0"), board: RELAY, chapter: RELAY_KEY, steps: 2, starter: ids[0], a: blankSide([ids[0], ids[1]], "pa"), b: blankSide([ids[2], ids[3]], "pb"), known: [] }, T0);

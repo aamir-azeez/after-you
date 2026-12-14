@@ -5,7 +5,6 @@ import type { MemberState } from "./member";
 import { storeView } from "./view-cache";
 import { forgetDuelParty } from "../duels/erase";
 import { publicDuelsOn, relabelPlayer } from "../duels/public-routes";
-import { DIRECTORY_NAME } from "../duels/directory";
 import { dropRunCopies } from "../duels/their-run-sweep";
 import { errorCode, logWarning } from "../log";
 import { ApiError } from "../protocol";
@@ -69,8 +68,6 @@ export async function forgetLeaderboardPlayerIfKnown(env: Env, playerId: string)
  */
 export async function forgetLeaderboardPlayer(env: Env, playerId: string): Promise<void> {
   await forgetDuelParty(env, playerId);
-  // The public list drops rows naming them at once; each board sends its fresh listing as it forgets them below.
-  if (env.PUBLIC_DUEL_DIRECTORY) await env.PUBLIC_DUEL_DIRECTORY.getByName(DIRECTORY_NAME).forget(playerId);
   await env.LEADERBOARD_MEMBERS.getByName(playerId).forget();
   await pooled([...boardKeys()], BOARD_CONCURRENCY, async board => {
     const answer = await env.LEADERBOARD_BOARDS.getByName(board).forget(board, playerId);
