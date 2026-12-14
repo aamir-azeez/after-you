@@ -1519,6 +1519,12 @@ func _check_explore_arrows() -> void:
 	host.free()
 	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	_check(not stage.is_exploring() and arrows.call() and menu.visible, "The system Back leaves Explore and brings the arrows back")
+	var listed: int = stage._keepsake_layer.shown_ids().size()
+	_check(listed >= 2 and arrows.call(), "Two or more listed keepsakes show the paging arrows")
+	stage._keepsake_layer._shown.resize(1)
+	stage._keepsake_layer.selected_index = 0
+	stage._update_keepsake_labels()
+	_check(hidden.call(), "A single listed keepsake shows no paging arrows")
 	stage._explore_button.pressed.emit()
 	world.crossing_pieces["home"].set_open(true, true)
 	home.viewport.remove_child(stage)

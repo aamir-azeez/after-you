@@ -635,6 +635,7 @@ func _update_keepsake_labels() -> void:
 	if not is_instance_valid(_keepsake_box): return
 	var item: Dictionary = _keepsake_layer.selected_item() if is_instance_valid(_keepsake_layer) else {}
 	_keepsake_controls.visible = not item.is_empty()
+	_update_page_buttons()
 	_keepsake_count.text = _keepsake_layer.count_line() if is_instance_valid(_keepsake_layer) else ""
 	_keepsake_status.text = str(item.get("line", ""))
 	_update_explore_action()
@@ -643,6 +644,11 @@ func _update_keepsake_labels() -> void:
 	KeepsakeCard.show_marks(_keepsake_variant_icons, item)
 	if _keepsake_controls.custom_minimum_size.x > 0:
 		_place_keepsake_heading(_keepsake_controls.custom_minimum_size.x)
+
+## Previous/Next show only outside explore mode and with 2 or more keepsakes to page through.
+func _update_page_buttons() -> void:
+	var paging: bool = not _exploring and is_instance_valid(_keepsake_layer) and _keepsake_layer.shown_ids().size() >= 2
+	for page: Button in _page_buttons: page.visible = paging
 
 ## Whether a keepsake's tap is playing (Main draws at full rate meanwhile).
 func keepsake_playing() -> bool:
@@ -1003,7 +1009,7 @@ func _show_explore_controls() -> void:
 	_explore_button.visible = not _exploring
 	# React shows only while exploring (hiding it closes its faces card).
 	if is_instance_valid(_react): _react.visible = _exploring
-	for page: Button in _page_buttons: page.visible = not _exploring
+	_update_page_buttons()
 	_update_explore_action()
 
 ## Switches Home into explore mode and back. The menu and header hide while
