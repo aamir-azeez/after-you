@@ -114,6 +114,7 @@ describe("retired flags", () => {
       "LEVEL_UNLOCKS",
       "LONG_WAY_HOME_V3_CHAPTER_ENABLED",
       "PACKED_RECORDINGS",
+      "PHOTO_PURGE_ENABLED",
       "PLATFORM_BOARDS",
       "PLAYER_LEVELS",
       "PLAYER_STATS",
