@@ -11,6 +11,7 @@ const SAVE_KEY := "award_letter_seen"
 const TITLE := "Psst, the pips have news."
 ## The same keys as Registry.letter: greeting (left empty here, so none is
 ## written), body, signoff, postmark, stamp (presentation/letter/stamp_art.gd),
+## an optional badge (presentation/letter/badge_art.gd) under the words,
 ## and an optional cue (sound_cues.gd) the letter view plays when the paper is out.
 const LETTER := {
 	"greeting": "",
@@ -18,6 +19,7 @@ const LETTER := {
 	"signoff": "",
 	"postmark": "Shipaton",
 	"stamp": "laurel",
+	"badge": "award",
 	"cue": "ui_award",
 }
 

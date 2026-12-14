@@ -11,6 +11,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Actions = preload("res://presentation/action_buttons.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
+const AwardLetter = preload("res://content/award_letter.gd")
 const WorldPicker = preload("res://presentation/world_picker.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const SCREENS := {"phone": Vector2(1600, 720), "duo outer": Vector2(1280, 880)}
@@ -48,6 +49,7 @@ func _run() -> void:
 	await _opening_sounds()
 	_pen_has_every_letter()
 	_every_stamp_draws()
+	await _badge()
 	await _every_letter_opens()
 	print("AFTER YOU LETTER VIEW: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -244,6 +246,23 @@ func _every_stamp_draws() -> void:
 	for kind: String in StampArt.KINDS:
 		var stamp := StampArt.texture(kind, 2.0, Color("f0e9d8"))
 		_check(stamp != null and stamp.get_size() == StampArt.SIZE * 2.0, "The %s stamp draws" % kind)
+
+## A letter that asks for "badge": "award" carries the badge centred on its paper, under the words and clear of the pocket; one that does not has none.
+func _badge() -> void:
+	for screen: String in SCREENS:
+		var view := await _view(AwardLetter.LETTER, SCREENS[screen], true)
+		var badge: Control = view.paper.find_child("LetterBadge", true, false)
+		_check(badge != null and badge.size.x > 0.0 and badge.size.y > 0.0, "The award letter carries its badge on %s" % screen)
+		if badge != null:
+			var paper_box: Rect2 = view.paper.get_global_rect()
+			_check(badge.get_global_rect().get_center().x > paper_box.position.x and absf(badge.get_global_rect().get_center().x - paper_box.get_center().x) < 12.0, "The badge is centred on the paper on %s" % screen)
+			_check(badge.get_global_rect().position.y > view.body.get_global_rect().position.y, "The badge sits under the words on %s" % screen)
+		view.get_parent().queue_free()
+		await process_frame
+	var plain := await _view(Registry.letter(ITALIC_KEY), SCREENS.phone, true)
+	_check(plain.paper.find_child("LetterBadge", true, false) == null, "A letter without the key has no badge")
+	plain.get_parent().queue_free()
+	await process_frame
 
 ## Every chapter's letter opens and settles on every screen under the picker's
 ## heading, High and Low's at 1280 x 720 among them, and is as wide whether it

@@ -11,6 +11,7 @@ const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
 const LetterText = preload("res://presentation/letter/letter_text.gd")
 const LetterPaper = preload("res://presentation/letter/letter_paper.gd")
 const StampArt = preload("res://presentation/letter/stamp_art.gd")
+const BadgeArt = preload("res://presentation/letter/badge_art.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const PEN = preload("res://assets/fonts/pen-date.ttf")
@@ -41,6 +42,8 @@ const PAPER_TILT := 1.2
 const TAG_TILT := -4.0
 ## The share of the envelope left showing as the pocket under the open letter.
 const POCKET := 0.24
+## The paper's badge, in canvas units.
+const BADGE_WIDTH := 400.0
 
 var envelope: Envelope
 var pocket: Pocket
@@ -268,6 +271,11 @@ func _build_paper(letter: Dictionary) -> PanelContainer:
 		var written := _pen_label(from, GREETING_SIZE, HORIZONTAL_ALIGNMENT_RIGHT, true)
 		written.name = "LetterFrom"
 		lines.add_child(written)
+	# An optional badge (the award letter's) sits centred under the last line, on the paper so it comes out with it.
+	if letter.get("badge", "") == "award":
+		var badge := BadgeArt.make(BADGE_WIDTH)
+		badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		lines.add_child(badge)
 	return sheet
 
 func _pen_label(text: String, size: int, align: HorizontalAlignment, wrap: bool = false) -> Label:
