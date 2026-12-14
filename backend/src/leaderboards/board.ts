@@ -294,6 +294,15 @@ export class LeaderboardBoard extends DurableObject<Env> {
   duelProgress(duelId: string, note: ProgressNote, proof?: FinishProof, actor?: string, covered?: string): Promise<Outcome<Duel>> { return this.duels.progress(duelId, note, Date.now(), proof, actor ?? null, covered ?? null); }
   /** A player's label or list pause on the public duels named here (duels/public-routes.ts). Returns how many changed. */
   duelPublicPlayer(player: string, ids: string[], change: { label?: string | null; hidden?: boolean }): number { return this.duels.publicPlayer(player, ids, change, Date.now()); }
+  /**
+   * The player in `slot` of a top-10 run, for a profile read (profile.ts board ref): only a member who chose to show their name
+   * (the same choice that puts names on the row) and only a run the board lists. Null for any other run or slot. Reads only.
+   */
+  profileMember(entryId: string, slot: number): string | null {
+    const entry = this.ranked().slice(0, TOP_PLACES).find(item => item.entry_id === entryId);
+    const member = entry && (slot === 0 || slot === 1) ? entry.data.members[slot] : null;
+    return member && member.show && member.name && member.id !== null && shownNames(entry!.data.members) !== null ? member.id : null;
+  }
   /** Keeps a final duel's pay as one player's read showed it, once (duels/payout-receipt.ts). Returns whether it was kept. */
   duelReceipt(duelId: string, player: string, shown: PayoutShown): boolean { return this.duels.receipt(duelId, player, shown); }
   /** The rooms that answered the run copy sweep (duels/their-run-sweep.ts). */
@@ -603,5 +612,5 @@ answerWhileBlank(LeaderboardBoard, {
   verdicts: async (board: string) => ({ ranked: [], view: emptyView(board) }), review: (board: string) => ({ done: false, ranked: null, view: emptyView(board) }),
   strike: (board: string) => ({ done: false, promoted: [], view: emptyView(board) }), report: () => null, reviewList: () => [], rewardsDelivered: () => undefined,
   setMember: (board: string) => ({ changed: 0, view: emptyView(board) }), forget: (board: string) => ({ changed: 0, view: emptyView(board), copies: [] }), rewardsFor: () => [],
-  duelRead: () => [], duelAct: () => fail(404, "duel_not_found"), duelProgress: async () => fail(404, "duel_not_found"), runCopiesDone: () => undefined, duelPublicPlayer: () => 0
+  duelRead: () => [], duelAct: () => fail(404, "duel_not_found"), duelProgress: async () => fail(404, "duel_not_found"), runCopiesDone: () => undefined, duelPublicPlayer: () => 0, profileMember: () => null
 });

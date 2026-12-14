@@ -3,7 +3,7 @@ extends RefCounted
 ## `profiles` capability (relay_online_session.gd profiles_supported). The page it feeds is
 ## presentation/profile_page.gd.
 ##
-## `ref` is "me", a friend's id, "duel:<board>:<duel>:<seat>" or "room:<id>:<host|guest>". The server
+## `ref` is "me", a friend's id, "duel:<board>:<duel>:<seat>", "room:<id>:<host|guest>" or "board:<board>:<entry>:<slot>" (a top 10 player). The server
 ## never returns another player's id, and every refusal is the same 404 profile_not_found, which reads
 ## here as `missing` (the page shows a gentle "not available" state, never a code).
 ##
@@ -28,7 +28,7 @@ const MAX_IDS := 16
 const ME := "me"
 static var _level_key := RegEx.create_from_string("^[a-z0-9-]{1,40}$")
 static var _month := RegEx.create_from_string("^\\d{4}-(0[1-9]|1[0-2])$")
-static var _seat_ref := RegEx.create_from_string("^(duel:[a-z0-9-]{1,48}@[1-9][0-9]{0,3}:[a-f0-9]{32}:[0-3]|room:[A-Za-z0-9_-]{22}:(host|guest))$")
+static var _seat_ref := RegEx.create_from_string("^(duel:[a-z0-9-]{1,48}@[1-9][0-9]{0,3}:[a-f0-9]{32}:[0-3]|room:[A-Za-z0-9_-]{22}:(host|guest)|board:[a-z0-9-]{1,48}@[1-9][0-9]{0,3}:[a-f0-9]{32}:[01])$")
 
 var clock_ms: Callable = Time.get_ticks_msec
 var _api: Node

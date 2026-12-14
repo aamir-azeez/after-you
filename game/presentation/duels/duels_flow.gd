@@ -90,6 +90,7 @@ const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
 const EnergyFlow = preload("res://presentation/duels/duel_energy_flow.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Kit = preload("res://presentation/duels/duel_kit.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const QueueClient = preload("res://services/queue_client.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
 const QueuePick = preload("res://presentation/queue_pick.gd")
@@ -485,6 +486,11 @@ func _announce() -> void:
 	var others: Array = found.match.members.filter(func(id: Variant) -> bool: return str(id) != str(host.api.player_id))
 	var who := PlayerCopy.QUEUE_MATCH_WITH % (_name_of(others[0]) if not others.is_empty() else PlayerCopy.DUEL_PARTNER)
 	var pips := Kit.pips(Vector2(30, 40), [str(host.api.player_id), others[0] if not others.is_empty() else null], str(host.api.player_id), [{}, {}])
+	var kept := _kept_duel(str(found.match.duel_id))
+	var partner := _match_partner(kept) if not kept.is_empty() else {}
+	var friends: Variant = host.get("friends_flow")
+	if not partner.is_empty() and friends != null and friends.profiles_on():
+		pips = ProfileTap.over(pips, "MatchPlayer", func() -> void: _open_person(_match_card, kept, partner))
 	_match_card = QueueKit.match_card(screen.root, found, who, pips, func() -> void: _play_match(found), func() -> void: pass)
 	screen.hold_modal(_match_card)
 
@@ -757,6 +763,8 @@ func _open_duel(view: Dictionary) -> void:
 	page.view = view
 	page.play_requested.connect(func(next: Dictionary, control: Control) -> void: _play(next))
 	page.stranger_requested.connect(func(next: Dictionary, index: int, slot: int) -> void: public().stranger(page, next, index, slot))
+	var friends: Variant = host.get("friends_flow")
+	if friends != null and friends.profiles_on(): page.view_player = func(index: int, slot: int) -> void: _view_seat(page, index, slot)
 	page.give_up_requested.connect(func(next: Dictionary, answering: int) -> void: _give_up(page, next, answering, true))
 	page.keep_playing_requested.connect(func(next: Dictionary, answering: int) -> void: _give_up(page, next, answering, false))
 	screen.open_overlay(page)
@@ -862,11 +870,28 @@ func _wire_people(page: ResultPage) -> void:
 			host._toast(PlayerCopy.PUBLIC_FRIEND_SENT if sent else friends.befriend_failure())
 			return sent
 		return await public().befriend_seat(page.view, int(person.side) * 2 + int(person.slot))
-	page.person_view = func(person: Dictionary) -> void:
-		var id := str(person.id)
-		var stranger_seat := {} if not id.is_empty() or not DuelModel.is_public(page.view) else {"board": str(page.view.board), "duel_id": str(page.view.duel_id), "seat": int(person.side) * 2 + int(person.slot)}
-		var opened: CanvasLayer = friends.show_profile_over(page, id if not id.is_empty() and friends.is_friend(id) else str(person.ref), 70, id, stranger_seat)
-		if opened != null: page.hold_back(opened)
+	page.person_view = func(person: Dictionary) -> void: _open_person(page, page.view, person)
+
+## A player of a duel's people (DuelModel.people) in the overview over `over`: a friend this phone knows by id, anyone
+## else by their seat. The one opener for the result page's View, a running duel's pips and the Match found card.
+func _open_person(over: Node, view: Dictionary, person: Dictionary) -> void:
+	var friends: Variant = host.get("friends_flow")
+	if friends == null: return
+	var id := str(person.id)
+	var stranger_seat := {} if not id.is_empty() or not DuelModel.is_public(view) else {"board": str(view.board), "duel_id": str(view.duel_id), "seat": int(person.side) * 2 + int(person.slot)}
+	var opened: CanvasLayer = friends.show_profile_over(over, id if not id.is_empty() and friends.is_friend(id) else str(person.ref), 70, id, stranger_seat)
+	if opened != null and over.has_method("hold_back"): over.hold_back(opened)
+
+## A running duel's pip in `index`, `slot`: that player's overview.
+func _view_seat(page: Node, index: int, slot: int) -> void:
+	for person: Dictionary in DuelModel.people(page.view, str(host.api.player_id), _name_of):
+		if int(person.side) == index and int(person.slot) == slot: _open_person(page, page.view, person)
+
+## Your partner of a queued duel the lobby already holds, as DuelModel.people names them ({} when it is not there yet).
+func _match_partner(view: Dictionary) -> Dictionary:
+	for person: Dictionary in DuelModel.people(view, str(host.api.player_id), _name_of):
+		if int(person.side) == int(view.mine): return person
+	return {}
 
 ## How often an open duel reads again: DUEL_BACKUP_MS while hints come (`hinted`, the check result is one),
 ## else DUEL_CHECK_INTERVAL_MS while your ghost race run waits for its check, else DUEL_INTERVAL_MS.

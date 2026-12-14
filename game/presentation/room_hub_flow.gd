@@ -57,6 +57,7 @@ const QueueClient = preload("res://services/queue_client.gd")
 const SafetyScreen = preload("res://presentation/safety_screen.gd")
 const Safety = preload("res://services/safety_client.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const DuelKit = preload("res://presentation/duels/duel_kit.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
@@ -207,6 +208,7 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	# A duel's room carries a small Duel tag (presentation/duels/duels_flow.gd room_kind).
 	screen.duel_kind = host.duels_flow.room_kind if "duels_flow" in host and host.duels_flow != null else Callable()
 	screen.partner_friend = _partner_friend
+	screen.partner_profile = _partner_profile
 	screen.add_friend_requested.connect(_add_partner_friend)
 	screen.stranger_room = _stranger_room
 	screen.report_requested.connect(_report_partner)
@@ -521,6 +523,16 @@ func _history_chapter(summary: Dictionary) -> String:
 
 ## A Your rooms card's member line: the friend's name opens the line, and the
 ## player is left out.
+## Whether a room row's other member has an overview (`open` false), and opens it over the hub (`open` true): the shared
+## path of friends_flow.gd show_room_partner. A room of one member has none.
+func _partner_profile(room: Dictionary, open: bool) -> bool:
+	var friends: Variant = host.get("friends_flow")
+	var members: Array = room.get("member_ids", [])
+	if friends == null or members.size() != 2: return false
+	var room_id := str(room.get("room_id", ""))
+	if not open: return not friends.room_partner_ref(room_id, str(members[0]), str(members[1])).is_empty()
+	return friends.show_room_partner(screen, room_id, str(members[0]), str(members[1])) != null
+
 ## Whether a finished room's menu offers to add its partner as a friend
 ## (services/partner_friends.gd, Main's partner_friends): {"state", "partner"}.
 func _partner_friend(room: Dictionary) -> Dictionary:
@@ -661,7 +673,11 @@ func _announce(hub: CanvasLayer) -> void:
 	var others: Array = found.match.members.filter(func(id: Variant) -> bool: return str(id) != me)
 	var other: Variant = others[0] if not others.is_empty() else null
 	var who := PlayerCopy.QUEUE_MATCH_WITH % (_member_name(str(other)) if other != null else PlayerCopy.DUEL_PARTNER)
-	_match_card = QueueKit.match_card(hub.page_root(), found, who, DuelKit.pips(Vector2(30, 40), [me, other], me, [{}, {}]), func() -> void: _play_match(hub, found), func() -> void: pass)
+	var pips := DuelKit.pips(Vector2(30, 40), [me, other], me, [{}, {}])
+	# The room the match made, once the hub holds it: the partner's overview opens from the pips (a stranger by their role in it).
+	var made := _room_named(str(found.match.get("room_id", "")))
+	if not made.is_empty() and _partner_profile(made, false): pips = ProfileTap.over(pips, "MatchPlayer", func() -> void: _partner_profile(made, true))
+	_match_card = QueueKit.match_card(hub.page_root(), found, who, pips, func() -> void: _play_match(hub, found), func() -> void: pass)
 
 ## Play: the room the match made, from a fresh list when the kept one lacks it.
 func _play_match(hub: CanvasLayer, found: Dictionary) -> void:

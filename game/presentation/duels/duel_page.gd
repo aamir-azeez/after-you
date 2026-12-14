@@ -21,6 +21,7 @@ extends "res://presentation/duels/duel_page_base.gd"
 ## their card: stranger_requested), says which spots are open on the list, and
 ## shows the duel extra held for you so far (`held`, from the detail read).
 const DuelModel = preload("res://services/duel_model.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const INFO_ICON = preload("res://assets/ui/social/info.svg")
@@ -35,6 +36,9 @@ signal give_up_requested(view: Dictionary, answering: int)
 signal keep_playing_requested(view: Dictionary, answering: int)
 ## A stranger's pip was tapped: side `index`, seat `slot` (public duels only).
 signal stranger_requested(view: Dictionary, index: int, slot: int)
+## (index, slot): opens that player's overview over this page; set only while the server has profiles on. Every other
+## player's pip is a button then, a public duel's seats too (without it a stranger's seat emits stranger_requested).
+var view_player: Callable
 
 var me := ""
 var name_of: Callable
@@ -149,7 +153,7 @@ func _side_card(index: int) -> Control:
 		var name_label := Kit.fitted(Kit.text(shown, 19), pip_width, pip_width + 40.0)
 		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		column.add_child(name_label)
-		pips.add_child(column)
+		pips.add_child(_viewable(column, index, slot) if _can_view(index, slot) else column)
 	if index == 1 and view.kind == "ghost": pips.modulate = Color(1, 1, 1, 0.55)
 	left.add_child(pips)
 	var rule := ColorRect.new()
@@ -241,12 +245,6 @@ func _render_card() -> void:
 		play.add_theme_font_size_override("font_size", 28 if mine_now else 24)
 		play.pressed.connect(func(): play_requested.emit(view, play))
 		_card.add_child(play)
-		if mine_now:
-			var turns := Kit.button(PlayerCopy.DUEL_VIEW_TURNS, Callable(), false, 60)
-			turns.name = "DuelViewTurns"
-			Kit.icon_on(turns, ARROW_ICON, false, 26)
-			turns.pressed.connect(func(): play_requested.emit(view, turns))
-			_card.add_child(turns)
 		if giving.get("asked") == "you":
 			# Your ask's box is taller than Give up: the card closes up a little so it still fits a phone.
 			_card.add_theme_constant_override("separation", 6)
@@ -344,13 +342,27 @@ func _first_line(own: Dictionary, partner: String, open_beside: bool) -> String:
 	if open_beside: return PlayerCopy.PUBLIC_GO_FIRST
 	return PlayerCopy.DUEL_PARTNER_LEFT_PATH % partner if own.get("played", own.steps > 0) else PlayerCopy.PUBLIC_EITHER_FIRST % partner
 
+## Whether the pip in this seat opens an overview: another player's, on a duel that is not a ghost race.
+func _can_view(index: int, slot: int) -> bool:
+	if not view_player.is_valid() or view.kind == "ghost": return false
+	var id: Variant = view.sides[index].members[slot]
+	return id != null and str(id) != me
+
+## `column` with a quiet button over it (kit/profile_tap.gd).
+func _viewable(column: Control, index: int, slot: int) -> Control:
+	return ProfileTap.over(column, "DuelPlayer%d_%d" % [index, slot], func() -> void: view_player.call(index, slot))
+
 ## A public side's seats: rings for open seats, pips with names, a stranger's pip tappable for their card.
 func _public_seats(row: HBoxContainer, index: int) -> void:
 	var seats := Seats.view_seats(view, index, me, name_of)
 	var edge := 92.0 if not compact else 74.0
 	for slot in range(2):
-		var tap := func() -> void: stranger_requested.emit(view, index, slot)
-		var made := Seats.seat(seats[slot], slot, edge, false, tap if DuelModel.seat_stranger(view, index, slot) else Callable(), 19)
+		var tap := Callable()
+		if view_player.is_valid():
+			# Any filled seat but yours opens that player's overview, a partner too (the flow's one path).
+			if not seats[slot].get("open", false) and not seats[slot].get("you", false): tap = func() -> void: view_player.call(index, slot)
+		elif DuelModel.seat_stranger(view, index, slot): tap = func() -> void: stranger_requested.emit(view, index, slot)
+		var made := Seats.seat(seats[slot], slot, edge, false, tap, 19)
 		made.name = "DuelSeat%d_%d" % [index, slot]
 		row.add_child(made)
 

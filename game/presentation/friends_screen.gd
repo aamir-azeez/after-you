@@ -124,6 +124,8 @@ var block_player: Callable
 ## (friends_flow.gd sets both; unset, a row's picture is only a picture).
 var view_profile: Callable
 var profiles_on: Callable
+## () -> bool: whether a friend request's player may open too (friends_flow.gd profile_refs_on).
+var profile_refs_on: Callable
 ## () -> Control or null: the Display name chip for the header
 ## (display_name_flow.gd chip), asked again once a list read turns names on.
 var name_chip: Callable
@@ -728,8 +730,9 @@ func _friend_row(peer: Dictionary, parent: Node) -> void:
 	avatar.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	avatar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	avatar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# A friend's picture opens their profile once the server has profiles on (the flow sets both); until then it is only a picture.
-	if peer.status == "accepted" and view_profile.is_valid() and profiles_on.is_valid() and bool(profiles_on.call()):
+	# A friend's or a request's picture opens their profile once the server has profiles on (the flow sets all three); until then it is only a picture.
+	var opens: Callable = profiles_on if peer.status == "accepted" else profile_refs_on
+	if view_profile.is_valid() and opens.is_valid() and bool(opens.call()):
 		var open := Button.new()
 		open.name = "FriendRowProfile"
 		open.flat = true

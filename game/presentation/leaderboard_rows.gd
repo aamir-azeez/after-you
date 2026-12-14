@@ -105,13 +105,14 @@ static func header(compact: bool, trailing: float) -> Control:
 
 ## A ranked run, with `trailing` (the caller's cells) after its time; `mine` lights the row.
 ## A `pending` row has the clock, and its first pip is this player's own.
-static func ranked(row: Dictionary, mine: bool, compact: bool, trailing: Array[Control]) -> Control:
+## `open_pip`(slot) opens that player's overview: a pip is a button then, so the row's Watch beside it stays its own tap.
+static func ranked(row: Dictionary, mine: bool, compact: bool, trailing: Array[Control], open_pip: Callable = Callable()) -> Control:
 	var box := _row(MINE_FILL if mine else ROW_FILL, MINE_EDGE if mine else ROW_EDGE, TARGET + 2.0)
 	box.name = "LeaderboardRow%d" % int(row.rank)
 	var line: HBoxContainer = box.get_child(0)
 	var pending := bool(row.get("pending", false))
 	_place(line, int(row.rank), bool(row.get("gold_leaf", false)), compact, 0.0, pending)
-	_pips(line, pending, compact, row.get("looks", []))
+	_pips(line, pending, compact, row.get("looks", []), open_pip if not pending else Callable())
 	_name(line, pair_title(row), compact)
 	_time(line, int(row.ticks), compact)
 	for cell: Control in trailing: line.add_child(cell)
@@ -211,7 +212,7 @@ static func _clock(side: float = 22.0) -> TextureRect:
 	return mark
 
 ## `looks`: the pair's outfits in slot order ([] for none). With `own_first` the first pip is this player's own, in their own look.
-static func _pips(line: HBoxContainer, own_first: bool, compact: bool, looks: Variant = []) -> void:
+static func _pips(line: HBoxContainer, own_first: bool, compact: bool, looks: Variant = [], open_pip: Callable = Callable()) -> void:
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 4)
 	pair.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -221,8 +222,24 @@ static func _pips(line: HBoxContainer, own_first: bool, compact: bool, looks: Va
 	for index in range(pips.size()):
 		if looks is Array and index < looks.size() and not (own_first and index == 0): pips[index].outfit = Outfit.from(looks[index])
 		pips[index].size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		pair.add_child(pips[index])
+		if open_pip.is_valid(): pair.add_child(_pip_button(pips[index], index, open_pip))
+		else: pair.add_child(pips[index])
 	line.add_child(pair)
+
+## A pip that opens its player's overview: a quiet button around it, never over the row's other cells.
+static func _pip_button(pip: Control, slot: int, open_pip: Callable) -> Button:
+	var button := Button.new()
+	button.name = "LeaderboardPip%d" % slot
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.accessibility_name = PlayerCopy.LEADERBOARD_PLAYER_VIEW
+	button.custom_minimum_size = PIP_SIZE
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]: button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	pip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.add_child(pip)
+	button.pressed.connect(func() -> void: open_pip.call(slot))
+	return button
 
 static func _name(line: HBoxContainer, text: String, compact: bool) -> void:
 	var label := _label(text, 19 if compact else 21, UiTokens.CREAM)

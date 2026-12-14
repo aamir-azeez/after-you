@@ -58,6 +58,10 @@ signal notice(text: String, news: bool)
 signal closed
 ## A run's replay is ready: the viewer's parts (services/leaderboard_replay.gd) and its chapter key.
 signal watch_requested(parts: Array, chapter_key: String)
+## A pip's player's overview, over this page: (board, entry_id, slot). The flow opens it (friends_flow.gd show_board_player).
+var view_player: Callable
+## () -> bool: whether the server lets a top 10 player's overview open (friends_flow.gd profile_refs_on).
+var profile_refs_on: Callable
 
 ## services/leaderboard_client.gd for the signed-in player.
 var client: RefCounted
@@ -422,7 +426,7 @@ func _render_board() -> void:
 	for row: Dictionary in rows:
 		var is_mine := mine_by_id.has(row.entry_id)
 		var report := Callable() if is_mine else func(): _ask_report(board, row.entry_id)
-		var line := Rows.ranked(row, is_mine, _compact, [Rows.watch_cell(_watcher(row), _compact), Rows.report_cell(report)])
+		var line := Rows.ranked(row, is_mine, _compact, [Rows.watch_cell(_watcher(row), _compact), Rows.report_cell(report)], _pip_opener(board, row))
 		_board.add_child(line)
 		if row.entry_id in passed and not row.pending: _fade_in(line)
 	_render_own(mine, mine_by_id, rows, checking)
@@ -436,6 +440,13 @@ func _keep_offset(offset: int) -> void:
 func _fade_in(line: Control) -> void:
 	line.modulate.a = 0.0
 	line.create_tween().tween_property(line, "modulate:a", 1.0, ROW_FADE)
+
+## What a pip of a listed row calls, or none: only a row that shows both names (the server reads a player only then) and only
+## while the server takes the profile ref.
+func _pip_opener(board: String, row: Dictionary) -> Callable:
+	if not view_player.is_valid() or not profile_refs_on.is_valid() or not bool(profile_refs_on.call()): return Callable()
+	if row.get("pending", false) or not row.get("names") is Array: return Callable()
+	return func(slot: int) -> void: view_player.call(board, str(row.entry_id), slot)
 
 ## Watch for a row whose replay the server keeps.
 func _watcher(row: Dictionary) -> Callable:
