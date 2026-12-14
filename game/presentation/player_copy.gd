@@ -1253,7 +1253,7 @@ const DUELS_RACE_RECORDED_NOTE := "Pick a time on the leaderboard."
 const DUELS_NO_OPEN := "Your friends' challenges arrive here."
 const DUELS_NO_DUELS := "Your duels show here once one starts."
 const DUELS_EMPTY_TITLE := "No duels yet"
-const DUELS_NO_GOING_TITLE := "No duels going"
+const DUELS_NO_GOING_TITLE := "No ongoing duels"
 const DUELS_NO_FINISHED_TITLE := "Nothing finished yet"
 const DUELS_LOADING := "Loading your duels"
 const DUELS_FAILED := "Your duels did not load. Try again in a moment."
@@ -1269,7 +1269,7 @@ const DUELS_OPEN_DUEL := "Open"
 const DUELS_SEE_RESULT := "See result"
 const DUELS_WAITING_ANSWER := "Waiting for an answer"
 ## The Your duels tabs, each with how many tiles it holds, and the Finished tab's challenges that never started.
-const DUELS_GOING := "Going  %d"
+const DUELS_GOING := "Ongoing  %d"
 const DUELS_FINISHED := "Finished  %d"
 const DUELS_NO_FINISHED := "Finished duels show here for a week."
 const DUELS_NOT_PLAYED := "Not played"
@@ -1280,7 +1280,7 @@ const DUELS_NOT_PLAYED_YOU_TOOK := "You took it back"
 const DUELS_NOT_PLAYED_TAKEN := "Taken back"
 const DUELS_NOT_PLAYED_SPLIT := "A pair split up"
 ## The limit lines take the number the lobby read reports (services/duels_client.gd limit()).
-const DUELS_LIMIT := "Your party has %d duels going, or started a lot lately. Finish one or wait a few days."
+const DUELS_LIMIT := "Your party has %d ongoing duels, or started a lot lately. Finish one or wait a few days."
 const DUELS_ACTION_FAILED := "That did not go through. Try again in a moment."
 const DUELS_ALREADY_OPEN := "You already have a duel with them on this chapter."
 const DUELS_CHAPTER_CLOSED := "You both need this chapter open to duel on it."
@@ -2772,7 +2772,7 @@ const ERR_LINES := {
 	"give_up_alone": "You can't give up a duel you're playing alone.",
 	"party_friends_only": "Only friends can do this. Add them as a friend first.",
 	"duel_friends_only": "Only friends can do this. Add them as a friend first.",
-	"opponent_busy": "They have a lot of duels going. Try again later.",
+	"opponent_busy": "They have a lot of ongoing duels. Try again later.",
 	"block_list_full": "Your block list is full. Unblock someone to block another.",
 	"provider_deletion_pending": "We're still clearing your account. Try again in a few minutes.",
 	"deletion_in_progress": "Your rooms are still being cleared. Try again in a few minutes.",
