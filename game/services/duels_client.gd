@@ -49,6 +49,7 @@ const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const TheirRun = preload("res://services/duel_their_run.gd")
+const ReportWarning = preload("res://services/report_warning.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const WalletReply = preload("res://services/wallet_reply.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
@@ -314,6 +315,10 @@ func note_public(on: bool) -> void:
 	_saved["public_off"] = not on
 	_save()
 
+## A status reply's `warned_at`: the one-time report warning shows when it is new (services/report_warning.gd).
+func note_warned(warned_at: Variant) -> void:
+	ReportWarning.note(_owner, warned_at)
+
 ## Whether a won duel's result has not rung its bell on this phone yet.
 func bell_due(view: Dictionary) -> bool:
 	var result: Variant = view.get("result")
@@ -435,7 +440,9 @@ func _take(checked: Dictionary, sent_ms: int) -> Dictionary:
 	_lobby = checked
 	_lobby_sent_ms = maxi(_lobby_sent_ms, sent_ms)
 	_remember(checked.duels)
-	if checked.has("public"): note_public(bool(checked.public.on))
+	if checked.has("public"):
+		note_public(bool(checked.public.on))
+		note_warned(checked.public.get("warned_at"))
 	return checked
 
 ## Whether `view` is an older copy of the same duel than `than`.
@@ -524,7 +531,7 @@ static func valid_lobby(value: Variant) -> Dictionary:
 	return kept
 
 ## The lobby's public duels part ({version 1, on, show_name, partner_on, paused, running, rules,
-## partner_rules}), or {} without one. `rules` and `partner_rules`: whether you and your partner accepted
+## partner_rules, and `warned_at` when the player was warned: services/report_warning.gd}), or {} without one. `rules` and `partner_rules`: whether you and your partner accepted
 ## the community rules in force (backend duels/public-routes.ts publicLobby); null when the server
 ## did not say (an older server, or no partner), which greys and asks nothing.
 static func _public_part(value: Variant) -> Dictionary:
@@ -532,8 +539,10 @@ static func _public_part(value: Variant) -> Dictionary:
 	var partner: Variant = value.get("partner_on")
 	var rules: Variant = value.get("rules")
 	var partner_rules: Variant = value.get("partner_rules")
-	return {"on": value.on, "show_name": value.show_name, "partner_on": partner if partner is bool else null, "paused": value.paused, "running": int(value.running),
+	var part := {"on": value.on, "show_name": value.show_name, "partner_on": partner if partner is bool else null, "paused": value.paused, "running": int(value.running),
 		"rules": rules if rules is bool else null, "partner_rules": partner_rules if partner_rules is bool else null}
+	if Typed.whole_number(value.get("warned_at")): part["warned_at"] = int(value.warned_at)
+	return part
 
 ## The one limit, from `limits` (both kinds carry it, for 0.8.1 and 0.8.2 phones), or DUEL_LIMIT.
 static func _limit(limits: Variant) -> int:
