@@ -372,6 +372,8 @@ func _pages() -> void:
 	var boost: Node = lobby.find_child("DuelsBoost", true, false)
 	_check(boost != null and boost.find_child("PollenMark", true, false) != null, "the Pollen mark sits beside the boost")
 	_check(lobby.find_child("DuelsFullJourneyTag", true, false) != null and _has_text(lobby.find_child("DuelsFullJourneyTag", true, false), PlayerCopy.SETTINGS_FULL_JOURNEY), "Full Journey shows under your pip while it counts")
+	var party_pips: Array = pips_of_party(lobby)
+	_check(party_pips.size() == 2 and party_pips[0].custom_minimum_size == party_pips[1].custom_minimum_size, "both party pips share a size with the tag, so the names line up")
 	_check(Lobby.Icons.LEADERBOARD.resource_path.ends_with("podium.svg"), "Race a recorded run has the leaderboard podium")
 	var pips: Array = lobby.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PipAvatar)
 	_check(not pips.is_empty() and pips.all(func(pip: Node) -> bool: return pip.still), "the lobby draws still pips only")
@@ -625,3 +627,8 @@ func _has_text(node: Node, text: String) -> bool:
 func _clear(path: String) -> void:
 	for candidate: String in [path, path + ".tmp", path + ".bak"]:
 		if FileAccess.file_exists(candidate): DirAccess.remove_absolute(ProjectSettings.globalize_path(candidate))
+
+func pips_of_party(lobby: Node) -> Array:
+	var tag: Node = lobby.find_child("DuelsFullJourneyTag", true, false)
+	var row: Node = tag.get_parent().get_parent() if tag != null else null
+	return [] if row == null else row.get_children().map(func(column: Node) -> Node: return column.get_child(0))

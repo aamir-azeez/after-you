@@ -70,6 +70,12 @@ func _build() -> void:
 	body.add_child(_column)
 	_render()
 
+## Breathing room between the stacked rows (the column itself stays tight).
+func _gap(height: int) -> Control:
+	var spacer := Control.new()
+	spacer.custom_minimum_size.y = height
+	return spacer
+
 func _render() -> void:
 	Kit.clear(_column)
 	if view.is_empty(): return
@@ -83,6 +89,7 @@ func _render() -> void:
 	var chapter := Kit.text(RoomChapterTitle.title(key, str(Registry.descriptor(key).get("title", key))), 24, UiTokens.SOFT, true)
 	chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_column.add_child(chapter)
+	_column.add_child(_gap(10))
 	var cards := HBoxContainer.new()
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	cards.add_theme_constant_override("separation", 18)
@@ -96,6 +103,7 @@ func _render() -> void:
 	if not line.is_empty():
 		var gap := Kit.wrapped(line, 22, UiTokens.SOFT, true)
 		gap.name = "DuelResultLine"
+		_column.add_child(_gap(12))
 		gap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_column.add_child(gap)
 	var paid := DuelModel.pay_lines(pay, win_bonus, show_boost, view.kind == "ghost", held)
@@ -126,6 +134,7 @@ func _render() -> void:
 		note.add_child(PollenMark.beside(19))
 		note.add_child(Kit.text(PollenMoney.grouped(int(paid.note_amount)), 19, UiTokens.SOFT, true))
 		_column.add_child(note)
+	_column.add_child(_gap(12))
 	var buttons := HBoxContainer.new()
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	buttons.add_theme_constant_override("separation", 22)
