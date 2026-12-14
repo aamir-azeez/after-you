@@ -276,7 +276,8 @@ func send_reset() -> void:
 	var status: Label = card.find_child("HardResetStatus", true, false) if is_instance_valid(card) else null
 	if not is_instance_valid(again) or not is_instance_valid(status): return
 	var done: bool = answer.get("ok", false) or answer.get("settled", false)
-	status.text = "" if done else PlayerCopy.HARD_RESET_WAITING
+	# A refusal drops the reset: say the room moved on rather than clearing the line.
+	status.text = "" if answer.get("ok", false) else PlayerCopy.HARD_RESET_REFUSED if done else PlayerCopy.HARD_RESET_WAITING
 	status.visible = not status.text.is_empty()
 	if answer.get("ok", false): _fill(int(answer.get("number", 0)))
 	if done: host.refresh_schedule.note_activity(Time.get_ticks_msec())

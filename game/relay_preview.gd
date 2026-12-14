@@ -1477,8 +1477,7 @@ func _show_room_gone() -> void:
 	rooms.name = "YourRooms"
 	card.add_child(rooms)
 
-## `send_tapped`: Send was tapped while the room was busy, so nothing was sent; say so.
-func _show_online_waiting(send_tapped: bool = false) -> void:
+func _show_online_waiting() -> void:
 	if _room_gone():
 		_show_room_gone()
 		return
@@ -1502,7 +1501,6 @@ func _show_online_waiting(send_tapped: bool = false) -> void:
 		notices.append(PlayerCopy.SHARED_TURN_HELD_HINT if pending.get("held", false) else PlayerCopy.RELAY_PREVIEW_53416F9C53E3)
 	elif room.is_empty():
 		notices.append(PlayerCopy.RELAY_PREVIEW_17179ABFBE5C)
-	if send_tapped and pending.is_empty() and online_session.busy(): notices.append(PlayerCopy.SEND_ROOM_BUSY)
 	if not journey.last_error.is_empty(): notices.append(journey.last_error)
 	if not online_session.mutations_enabled(): notices.append(PlayerCopy.RELAY_PREVIEW_F8EBEB9FEF49.strip_edges())
 	# Concept 06: what happened, whose turn is next, then the one thing to do.
@@ -3242,6 +3240,8 @@ func _show_review() -> void:
 	card.add_child(save)
 	if online_session != null and not online_session.mutations_enabled():
 		card.add_child(_label(PlayerCopy.RELAY_PREVIEW_FAF7DFD92132,17))
+	elif online_session != null and online_session.busy():
+		card.add_child(_label(PlayerCopy.SEND_ROOM_BUSY,17))
 	_add_redo_action(card)
 	_card_home()
 
@@ -3339,8 +3339,12 @@ func _retry_review(paused_over: String = "") -> void:
 
 func _accept() -> void:
 	if online_session != null:
+		# The room got busy after this card was drawn: redraw it, Save turn disabled and the line under it.
+		if online_session.busy() and online_session.mutations_enabled() and journey.pending().is_empty():
+			_show_review()
+			return
 		if online_session.busy() or not online_session.mutations_enabled() or not journey.pending().is_empty():
-			_show_online_waiting(true)
+			_show_online_waiting()
 			return
 		mode = "online_request"
 		online_request_generation += 1

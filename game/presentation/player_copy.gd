@@ -885,6 +885,7 @@ const HARD_WATCH_SLIP := "Watch the slip"
 const HARD_START_AGAIN := "Start again"
 const HARD_RESTART_STUCK := "Couldn't clear this run yet. Tap Start again to try once more."
 const HARD_RESET_SENDING := "Letting your friend know…"
+const HARD_RESET_REFUSED := "The room has moved on, so this restart was not sent. Tap Start again to see where it is."
 const HARD_RESET_WAITING := "Couldn't reach your friend just now. Tap Start again once you're back online."
 const HARD_READ_FAILED := "Couldn't fetch your friend's slip, so it won't be in Replays this time."
 ## Export this run in Replays (the owner only: services/run_export.gd), and its note when no file could be offered.
@@ -2714,7 +2715,7 @@ const SAFETY_CLIENT_7B9885626C58 := "This safety response could not be verified.
 const SAFETY_CLIENT_C000D9B0CCAE := "The service was not reached by safety controls. Try again later; nothing has been silently accepted."
 
 # Watching a replay that cannot open: each refusal says why.
-const SEND_ROOM_BUSY := "Still checking the room. Your turn is kept. Tap Send again in a moment."
+const SEND_ROOM_BUSY := "Still checking the room. Your turn is kept. Try Save turn again in a moment."
 const REPLAY_CANT_PLAY_NOW := "This replay can't be played right now. Try again in a moment."
 const REPLAY_OLD_VERSION := "This replay is from an older version of the level, so it can't be played."
 const REPLAY_COULD_NOT_OPEN := "This replay couldn't be opened. Try again."
@@ -2742,11 +2743,12 @@ const ERR_WAIT_PREFIX := {
 	"display_name_limited": "You've changed your name a few times lately.",
 	"report_rate_limited": "You've sent as many reports as we can take today. That one wasn't sent.",
 }
-## A room or chapter this build cannot take part in: the joiner updates (the ERR_LINES entries);
-## a sender whose friend is older is told to wait (TURN_FRIEND_NEEDS_UPDATE, by the room coordinator).
-const JOIN_NEEDS_UPDATE := "This room needs a newer After You. Update, then join again."
-const TURN_FRIEND_NEEDS_UPDATE := "Your friend needs to update After You before this turn can be sent. " + ROOM_TURN_KEPT
-const ERR_NEEDS_UPDATE := ["unsupported_chapter", "unsupported_simulation_version", "unsupported_catalog", "unsupported_recording_version"]
+## This phone is too old for the room (the ERR_LINES entries); a send says so and keeps the rehearsal
+## (TURN_PHONE_NEEDS_UPDATE, by the room coordinator). A room on a level the server dropped
+## (unsupported_chapter) is retired: updating cannot help, so it says to host a new room (ROOM_BEFORE_UPDATE).
+const JOIN_NEEDS_UPDATE := "This phone needs a newer After You for this room. Update, then try again."
+const TURN_PHONE_NEEDS_UPDATE := "This phone needs a newer After You to send this turn. Update, then try again. " + ROOM_TURN_KEPT
+const ERR_NEEDS_UPDATE := ["unsupported_simulation_version", "unsupported_catalog", "unsupported_recording_version"]
 const ERR_LINES := {
 	"friend_list_full": FRIEND_LIST_FULL,
 	"friend_list_full_peer": FRIEND_LIST_FULL_PEER,
@@ -2758,12 +2760,12 @@ const ERR_LINES := {
 	"friend_room_unavailable": "That friend's room isn't open right now.",
 	"friend_not_joinable": "That room isn't open any more. Ask your friend to share it again.",
 	"room_member_left": "Your friend left this room, so this turn can't be sent. " + ROOM_TURN_KEPT,
-	"unsupported_chapter": JOIN_NEEDS_UPDATE,
+	"unsupported_chapter": ROOM_BEFORE_UPDATE,
 	"unsupported_simulation_version": JOIN_NEEDS_UPDATE,
 	"unsupported_catalog": JOIN_NEEDS_UPDATE,
 	"unsupported_recording_version": JOIN_NEEDS_UPDATE,
-	"hard_run_complete": "This run is already finished, so this turn can't be sent. " + ROOM_TURN_KEPT,
-	"hard_not_your_turn": "It's your friend's turn now, so this turn can't be sent. " + ROOM_TURN_KEPT,
+	"hard_run_complete": HARD_RESET_REFUSED,
+	"hard_not_your_turn": HARD_RESET_REFUSED,
 	"hard_run_retry": "Hard runs have one try, so this turn can't be sent again. " + ROOM_TURN_KEPT,
 	"recording_context_mismatch": "Your friend's turn changed before yours was sent. Open the room again. " + ROOM_TURN_KEPT,
 	"turn_must_finish": "This last turn has to finish the stage. Play it through to the goal. " + ROOM_TURN_KEPT,

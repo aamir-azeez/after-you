@@ -61,9 +61,11 @@ func _run() -> void:
 	# A room this build cannot join says to update, and asking again never helps; a refused send keeps the rehearsal.
 	for code: String in PlayerCopy.ERR_NEEDS_UPDATE:
 		_check(RoomsApi.error_message(code, HTTPClient.METHOD_POST, "/v2/rooms/join", 422) == PlayerCopy.JOIN_NEEDS_UPDATE and not RoomsApi.retry_helps(code, 422), "%s tells the joiner to update" % code)
-	for code: String in ["hard_run_complete", "hard_not_your_turn", "hard_run_retry", "recording_context_mismatch", "turn_must_finish", "turn_already_seen"]:
+	_check(RoomsApi.error_message("unsupported_chapter", HTTPClient.METHOD_POST, "/v2/rooms/join", 422) == PlayerCopy.ROOM_BEFORE_UPDATE, "a room on a dropped level says to host a new room, not to update")
+	_check(PlayerCopy.ERR_LINES["hard_not_your_turn"] == PlayerCopy.HARD_RESET_REFUSED, "a refused hard reset says the room moved on")
+	for code: String in ["hard_run_retry", "recording_context_mismatch", "turn_must_finish", "turn_already_seen"]:
 		_check(PlayerCopy.ERR_LINES[code].ends_with(PlayerCopy.ROOM_TURN_KEPT) and not RoomsApi.retry_helps(code, 409), "%s keeps the rehearsal and is not retried" % code)
-	_check(PlayerCopy.TURN_FRIEND_NEEDS_UPDATE.ends_with(PlayerCopy.ROOM_TURN_KEPT), "a sender whose friend is older keeps the rehearsal")
+	_check(PlayerCopy.TURN_PHONE_NEEDS_UPDATE.ends_with(PlayerCopy.ROOM_TURN_KEPT), "a sender on an old phone keeps the rehearsal")
 	# The turn sending lines say what happened in plain words.
 	for line: String in [PlayerCopy.RELAY_PREVIEW_53416F9C53E3, PlayerCopy.SHARED_TURN_HELD_HINT, PlayerCopy.RELAY_ROOM_COORDINATOR_98C0DD025DA0, PlayerCopy.RELAY_ROOM_COORDINATOR_F33051125010,
 			PlayerCopy.RELAY_ROOM_COORDINATOR_97B931D8DEE0, PlayerCopy.RELAY_ROOM_COORDINATOR_073A691CD782, PlayerCopy.MAIN_A776CD47C8D9, PlayerCopy.MAIN_21155817127A]:
