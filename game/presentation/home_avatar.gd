@@ -13,23 +13,29 @@ signal pressed
 const DIAMETER := 52.0
 const RING := 3.0
 ## The still pip is taller than the circle; its head sits in the circle.
-const PIP_SIZE := Vector2(60, 84)
+const PIP_SIZE := Vector2(44, 62)
 const BADGE := 18.0
 
 ## The player's level (0 while there is none) and how far toward the next one (0 to 1).
 var level := 0
 var progress := 0.0
 var _pip: PipAvatar
-var _clip: Control
+var _clip: Panel
 
 func _init() -> void:
 	name = "HomeAvatar"
 	custom_minimum_size = Vector2(DIAMETER, DIAMETER)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	focus_mode = Control.FOCUS_NONE
-	_clip = Control.new()
+	# A round mask: the panel's rounded fill clips the pip to the circle.
+	_clip = Panel.new()
 	_clip.name = "HomeAvatarClip"
 	_clip.clip_contents = true
+	_clip.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	var mask := StyleBoxFlat.new()
+	mask.bg_color = UiTokens.SECONDARY
+	mask.set_corner_radius_all(int(DIAMETER * 0.5))
+	_clip.add_theme_stylebox_override("panel", mask)
 	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_clip)
 	_clip.position = Vector2(RING, RING)
@@ -38,7 +44,7 @@ func _init() -> void:
 	_pip.name = "HomeAvatarPip"
 	_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip.add_child(_pip)
-	_pip.position = Vector2((_clip.size.x - PIP_SIZE.x) * 0.5, -3.0)
+	_pip.position = Vector2((_clip.size.x - PIP_SIZE.x) * 0.5, 1.0)
 	_pip.size = PIP_SIZE
 
 ## Shows `new_level` (0 hides the ring and number) and the fill toward the next.
