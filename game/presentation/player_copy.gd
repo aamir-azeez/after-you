@@ -121,6 +121,10 @@ const DISPLAY_NAME_CHANGE_FOR := "Change your name, now %s"
 ## server said no (the reason is said once, as a pop-up).
 const DISPLAY_NAME_PENDING := "Not sent yet"
 const DISPLAY_NAME_NOT_SAVED := "Not saved. Tap Change."
+## The card closed before the server answered.
+const DISPLAY_NAME_SAVED_OFFLINE := "Saved on this phone. Your friends will see it when you are back online."
+## Full Journey lapsed or was refunded while the app was open.
+const FULL_JOURNEY_ENDED := "Your Full Journey has ended. Your progress is safe. Renew it in the store to open these chapters again."
 ## Why a name can't be used: the phone's own checks, then the server's codes.
 const DISPLAY_NAME_ERRORS := {
 	"length": "Use 1 to 18 characters.",

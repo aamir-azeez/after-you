@@ -1539,7 +1539,13 @@ func _store_identity_settled() -> bool:
 func _purchase_session_identity() -> bool:
 	return identity_read_state == IdentityReadState.LOADED and not identity_restart_required and not identity_loading and not identity_busy and pending_recovery.is_empty() and not saves.data.has(DeletedPhotos.MARKER_KEY)
 
+## Full Journey access at the last store report, so the day it ends is said once.
+var _full_journey_was_owned := false
+
 func _customer_info_changed(_payload: Dictionary) -> void:
+	var owned := _full_journey_access()
+	if _full_journey_was_owned and not owned: _toast(PlayerCopy.FULL_JOURNEY_ENDED)
+	_full_journey_was_owned = owned
 	# The store often reports Full Journey after launch's first flush: the grant's wallet read then goes now, not on the next resume.
 	if pollen_client != null and _full_journey_access(): pollen_client.flush()
 	# The store may finish loading after the grid opens. Refresh the locks here;
@@ -2355,8 +2361,14 @@ func _open_leaderboard_from_home() -> void:
 
 ## Home's avatar: your profile over Friends, Back going straight Home. Nothing happens unless the server has profiles on.
 func _open_profile_from_home() -> void:
-	if mode != "home" or application_backgrounded or relay_session == null: return
-	if relay_session.capabilities.is_empty() and not await until_capabilities_read(): return
+	if mode != "home" or application_backgrounded: return
+	# Offline or before the server answered the avatar says why; a server with profiles off stays quiet.
+	if relay_session == null:
+		_toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
+		return
+	if relay_session.capabilities.is_empty() and not await until_capabilities_read():
+		_toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
+		return
 	if relay_session == null or not relay_session.profiles_supported(): return
 	await _show_friends()
 	if friends_flow.is_open(): friends_flow.open_profile("me", true)

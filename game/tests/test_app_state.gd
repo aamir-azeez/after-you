@@ -457,6 +457,24 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	app.journey_flow.open_solo_chapter(Main.ChapterRegistry.LIGHTHOUSE)
 	_check(app.mode == "home","Recovery/restart hold prevents using the previous identity's unlock")
 	_check(app.saves.data == saved,"Viewing, cancelling, restoring and holding purchases never changes recorded gameplay")
+	# A finished buy or restore whose identity changed meanwhile still says so and drops the waiting card.
+	for gone: Array in [["purchase_package",PlayerCopy.PURCHASE_PAID_NOT_UNLOCKED],["restore_purchases",PlayerCopy.MAIN_5FE98B59E6BA]]:
+		app.toast.text = ""
+		app.store_flow.store_action_pending = true
+		app.store_flow.store_action_request = "gone"
+		app.identity_loading = true
+		app.store_flow.purchase_completed("gone",gone[0],{})
+		app.identity_loading = false
+		_check(not app.store_flow.store_action_pending and app.toast.text == gone[1],"%s finishing with the account not ready says so: %s" % [gone[0],app.toast.text])
+	# Full Journey ending while the app is open says so once.
+	app.toast.text = ""
+	app._full_journey_was_owned = true
+	probe.active = false
+	app._customer_info_changed({})
+	_check(app.toast.text == PlayerCopy.FULL_JOURNEY_ENDED,"Full Journey going away says it ended: %s" % app.toast.text)
+	app.toast.text = ""
+	app._customer_info_changed({})
+	_check(app.toast.text.is_empty(),"and says it only once")
 	app.identity_restart_required = false
 	app.purchases = original_store
 	probe.queue_free()
