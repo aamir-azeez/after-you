@@ -79,8 +79,13 @@ export const HISTORY_TABLES: readonly TableDefinition[] = [
     select: "SELECT CAST(rowid AS TEXT) AS rowid,player_id,data FROM history_members ORDER BY history_members.rowid LIMIT 3", insert: "INSERT INTO history_members (rowid,player_id,data) VALUES (CAST(? AS INTEGER),?,?)" }
 ];
 export const ROOM_V2_HISTORY_TABLES: readonly TableDefinition[] = [...ROOM_V2_TRANSFER_TABLES, ...HISTORY_TABLES];
+/** Looked up once per room instance, and only a yes is kept: the table is created but never dropped. */
+const historySeen = new WeakSet<DurableObjectStorage>();
 export function historyPresent(storage: DurableObjectStorage): boolean {
-  return storage.sql.exec("SELECT name FROM sqlite_master WHERE name='history_attempts'").toArray().length > 0;
+  if (historySeen.has(storage)) return true;
+  const found = storage.sql.exec("SELECT name FROM sqlite_master WHERE name='history_attempts'").toArray().length > 0;
+  if (found) historySeen.add(storage);
+  return found;
 }
 /** The caller owns the transaction. */
 export function initializeHistory(storage: DurableObjectStorage): boolean {
