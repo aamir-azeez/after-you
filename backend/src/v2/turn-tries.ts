@@ -30,15 +30,8 @@ export function parseTries(body: Record<string, unknown>): number | undefined {
   return body.tries === undefined ? undefined : integer(body.tries, 1, MAX_TRIES);
 }
 
-/** Looked up once per room instance; a write or drop forgets the answer, so a rolled-back transaction can never leave it wrong. */
-const tables = new WeakMap<DurableObjectStorage, boolean>();
 function present(storage: DurableObjectStorage): boolean {
-  let known = tables.get(storage);
-  if (known === undefined) {
-    known = storage.sql.exec("SELECT name FROM sqlite_master WHERE type='table' AND name=?", TURN_TRIES.name).toArray().length > 0;
-    tables.set(storage, known);
-  }
-  return known;
+  return storage.sql.exec("SELECT name FROM sqlite_master WHERE type='table' AND name=?", TURN_TRIES.name).toArray().length > 0;
 }
 
 /** The caller owns the transaction that inserted the turn row. */
@@ -46,7 +39,6 @@ export function recordTries(storage: DurableObjectStorage, turnId: string, recor
   if (tries === undefined) return;
   storage.sql.exec(TURN_TRIES.schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
   storage.sql.exec("INSERT INTO turn_tries VALUES (?,?,?)", turnId, text(recordingHash, HASH_PATTERN), tries);
-  tables.delete(storage);
 }
 
 /** Every count the room holds, by recording hash. A room without the table reads no rows. */
@@ -72,7 +64,6 @@ export function retriesOf(storage: DurableObjectStorage, turnIds: readonly strin
 /** For the full room erase and a snapshot restore. */
 export function clearTurnTries(storage: DurableObjectStorage): void {
   storage.sql.exec("DROP TABLE IF EXISTS turn_tries");
-  tables.delete(storage);
 }
 
 /** The table as sqlite_master lists it, so snapshot schema checks can let it pass. */
