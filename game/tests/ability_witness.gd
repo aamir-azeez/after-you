@@ -396,6 +396,9 @@ func _throw() -> void:
 	_throw_onto_crossing_ends()
 	_throw_round_obstacles()
 	_throw_rest_holds()
+	_throw_up_onto_the_cliff()
+	_throws_land_where_they_come_down()
+	_mark_throws_land()
 	_throw_aim_screen()
 
 ## A throw that comes down on a crossing rests on it only while it stands open now: the witness
@@ -630,9 +633,11 @@ func _record() -> void:
 ## well floor at the foot of the rope bridge out of the well, holding the handle, throws up and
 ## back over the well wall and the long stair. The aim's marker (throw_landing) and the landing
 ## are one calculation (simulation.gd _throw_outcome): over the terrace by the bell it rests on
-## the dry cliff top where the marker was; past the terrace's back edge the marker says lost
-## (drawn on the water's face, in the lost look, not over the terrace) and only then is it lost.
-## Across the whole cone and every power, the marker and the landing never disagree.
+## the dry cliff top where the marker was; a throw aimed past the terrace's back edge whose
+## arc comes down over the terrace lands on it (_throw_plan's floors); only one that clears the
+## back edge on its way down is lost, and the marker says so before the tap (drawn on the
+## water's face, in the lost look). Across the whole cone and every power, the marker and the
+## landing never disagree.
 func _throw_from_the_well() -> void:
 	var well := WishingWell.definition()
 	var at_ladder := func() -> RefCounted:
@@ -661,16 +666,21 @@ func _throw_from_the_well() -> void:
 	var rest: Dictionary = landed.call(terrace, 29, 217)
 	_check(not bool(marker.lost) and int(marker.height) == WishingWell.CLIFF and Vector3i(int(marker.x), int(marker.height), int(marker.z)) == Vector3i(int(rest.x), int(rest.height), int(rest.z)), "From the well, the marker on the terrace by the bell is where it lands (%s, %s)" % [str(marker), str(rest)])
 	_check(str(rest.surface_id) == "cliff" and not terrace.finished, "It rests on the dry terrace and the turn plays on (%s)" % str(rest))
-	# Further, past the terrace's back edge: the marker says lost before the tap, on the water's face.
+	# Aimed past the terrace's back edge, but coming down over the terrace: it lands on it.
+	var over: RefCounted = at_ladder.call()
+	var down: Dictionary = over.throw_landing(str(over.active_slot), 75, 217)
+	var kept: Dictionary = landed.call(over, 75, 217)
+	_check(Abilities.throw_target(1195, 8, 75, 217).y < -208 and not bool(down.lost) and str(kept.surface_id) == "cliff" and int(kept.height) == WishingWell.CLIFF and not over.finished and Vector3i(int(down.x), int(down.height), int(down.z)) == Vector3i(int(kept.x), int(kept.height), int(kept.z)), "Aimed past the terrace but coming down over it, it lands on the terrace where the marker was (%s, %s)" % [str(down), str(kept)])
+	# Further still, clearing the terrace's back edge on the way down: the marker says lost before the tap, on the water's face.
 	var past: RefCounted = at_ladder.call()
-	var lost: Dictionary = past.throw_landing(str(past.active_slot), 75, 217)
+	var lost: Dictionary = past.throw_landing(str(past.active_slot), 80, 255)
 	# The screen hands the aim that same landing, lost and all (the aim draws it in its lost look).
 	var app := Preview.new()
 	app.sim = past
-	var offset: Dictionary = app._throw_landing_offset(75, 217, str(past.active_slot))
+	var offset: Dictionary = app._throw_landing_offset(80, 255, str(past.active_slot))
 	app.free()
 	_check(bool(offset.get("lost", false)) and int(offset.dh) == 0, "The aim is told the throw is lost (%s)" % str(offset))
-	landed.call(past, 75, 217)
+	landed.call(past, 80, 255)
 	_check(bool(lost.lost) and int(lost.height) == 0 and int(lost.z) < -208, "Past the terrace the marker shows a lost throw on the water (%s)" % str(lost))
 	_check(past.finished and past.snapshot().drowned.get("thrown") == "handle", "and only that throw is lost, with the retry card")
 	# The whole cone round the bell, every power: the marker and the landing are the same.
@@ -684,6 +694,99 @@ func _throw_from_the_well() -> void:
 			var same: bool = bool(shown.lost) != dry and (bool(shown.lost) or Vector3i(int(shown.x), int(shown.height), int(shown.z)) == Vector3i(int(item.x), int(item.height), int(item.z)))
 			if not same: differ.append([power, dir, shown, item])
 	_check(differ.is_empty(), "From the well the marker is the landing for every power and aim (%s)" % str(differ))
+
+## The owner's Go On Ahead throw (2026-12-14): from the well floor at the foot of the rope
+## bridge, the aim swept up over the cliff top and every aim on it read lost: aimed past the
+## terrace's back edge, the landing was only ever looked for at the arc's far end, in the sky,
+## though the arc comes down onto the terrace 1.6 m above the pip on its way. Now each of those
+## lands on the terrace where the marker shows (the left of the cone), and those over the slack,
+## shut rope-walk and the sky beyond it still read lost (the right).
+func _throw_up_onto_the_cliff() -> void:
+	var landed: Array = []
+	var lost: Array = []
+	var differ: Array = []
+	for dir in range(250, 321, 5):
+		var sim := _well_at(1180, 10, "well-floor", 0)
+		var slot := str(sim.active_slot)
+		var shown: Dictionary = sim.throw_landing(slot, 57, dir)
+		_use(sim, [57, dir])
+		_still(sim, Abilities.throw_ticks(57) + 2)
+		var item: Dictionary = sim._mechanisms.items.handle
+		(lost if bool(shown.lost) else landed).append(dir)
+		if bool(shown.lost) != sim.finished or (not bool(shown.lost) and (str(item.surface_id) != "cliff" or Vector3i(int(shown.x), int(shown.height), int(shown.z)) != Vector3i(int(item.x), int(item.height), int(item.z)))): differ.append([dir, shown, item])
+	_check(landed == [250, 255, 260, 265, 270, 275, 280, 285] and differ.is_empty(), "From the well floor, every aim over the cliff top lands on it, as the marker shows (landed %s, lost %s, %s)" % [str(landed), str(lost), str(differ.slice(0, 3))])
+
+## In every stage of every latest chapter that carries items, from the middle of every floor,
+## twelve ways and five powers: a throw the marker calls lost never comes down, on its own
+## flight (CarriedItems.flying, tick by tick), onto a floor a pip could stand on, so a lost
+## throw is one that really falls into the water or off the world.
+func _throws_land_where_they_come_down() -> void:
+	var wrong: Array = []
+	var seen := 0
+	for key: String in Registry.keys():
+		if Registry.latest_key(key) != key or not Registry.is_journey(key): continue
+		var whole := Registry.definition(key)
+		if whole.get("items", []).is_empty(): continue
+		for stage: Dictionary in whole.get("stages", []):
+			var sim := Simulation.new()
+			sim.simulation_version = int(whole.simulation_version)
+			sim._reset_trusted(whole, str(stage.id), JourneyCatalog.initial_checkpoint(whole), {}, "a", [])
+			var here: Dictionary = sim.level
+			var floors: Array = here.get("islands", []).map(func(island: Dictionary) -> Dictionary: return {"rect": island.rect_cm, "height": int(island.height_cm)})
+			for bridge: Dictionary in here.get("bridges", []):
+				if bool(sim._routes.get(str(bridge.id), false)) and not sim._stops.has(str(bridge.id)): floors.append({"rect": bridge.rect_cm, "height": int(bridge.get("height_cm", 0))})
+			var slot := str(sim.active_slot)
+			for island: Dictionary in here.get("islands", []):
+				var rect: Array = island.rect_cm
+				(sim._players[slot] as Dictionary).merge({"x": (int(rect[0]) + int(rect[2])) / 2, "z": (int(rect[1]) + int(rect[3])) / 2, "surface_id": str(island.id), "height": int(island.height_cm)}, true)
+				for dir in range(0, 360, 30):
+					for power in range(0, 101, 25):
+						seen += 1
+						var shown: Dictionary = sim.throw_landing(slot, power, dir)
+						if not bool(shown.lost): continue
+						var player: Dictionary = sim._players[slot]
+						var from := {"x": int(player.x), "z": int(player.z), "height": int(player.height) + CarriedItems.THROW_LIFT_CM}
+						var ticks := Abilities.throw_ticks(power)
+						for tick in range(1, ticks + 1):
+							# Coming down: past the arc's top.
+							if tick * 8 * CarriedItems.THROW_ARC_CM <= ticks * (4 * CarriedItems.THROW_ARC_CM + int(shown.height) - int(from.height)): continue
+							var at: Dictionary = CarriedItems.flying(from, shown, tick, ticks)
+							# 2 cm for the flight's whole-tick steps against the plan's whole centimetres.
+							var under: Array = floors.filter(func(floor: Dictionary) -> bool: return int(at.height) < int(floor.height) - 2 and Navigation.inside(Vector2i(int(at.x), int(at.z)), floor.rect))
+							if not under.is_empty():
+								wrong.append("%s %s from %s p%d %d: lost, but comes down on a floor at %s" % [key, str(stage.id), str(island.id), power, dir, str(at)])
+								break
+	_check(seen > 0 and wrong.is_empty(), "In every latest chapter, no throw the marker calls lost comes down onto a floor first (%d throws; %s)" % [seen, str(wrong.slice(0, 4))])
+
+## Every throw mark in every latest chapter (a stage's "throws"): thrown from the mark's middle
+## by its own Throw action, the item lands at the mark's landing spot, never lost.
+func _mark_throws_land() -> void:
+	var wrong: Array = []
+	var seen := 0
+	for key: String in Registry.keys():
+		if Registry.latest_key(key) != key or not Registry.is_journey(key): continue
+		var whole := Registry.definition(key)
+		for stage: Dictionary in whole.get("stages", []):
+			for thrown: Dictionary in stage.get("throws", []):
+				var items: Array = whole.get("items", [])
+				if items.is_empty(): continue
+				seen += 1
+				var sim := Simulation.new()
+				sim.simulation_version = int(whole.simulation_version)
+				sim._reset_trusted(whole, str(stage.id), JourneyCatalog.initial_checkpoint(whole), {}, "a", [])
+				var slot := str(sim.active_slot)
+				var mark: Dictionary = thrown.mark
+				(sim._players[slot] as Dictionary).merge({"x": int(mark.position_cm[0]), "z": int(mark.position_cm[1]), "surface_id": str(mark.surface_id), "height": int(mark.get("height_cm", 0))}, true)
+				var id := str(items[0].id)
+				sim._mechanisms.items[id] = CarriedItems.held(slot)
+				var took: bool = sim._throw(id, slot)
+				for _tick in range(int(thrown.flight_ticks) + 2): sim._advance_flights()
+				var spot := CarriedItems.spot(sim.level, str(thrown.to))
+				var item: Dictionary = sim._mechanisms.items[id]
+				# It rests at the landing spot, or a pip standing there caught it.
+				var home: bool = str(item.get("spot", "")) == str(thrown.to) or not str(item.get("holder", "")).is_empty()
+				if not took or not home or sim.finished: wrong.append("%s %s %s: %s (to %s)" % [key, str(stage.id), str(thrown.id), str(item), str(spot.get("id", ""))])
+	_check(seen > 0 and wrong.is_empty(), "Every throw mark in every latest chapter lands its item at its landing spot (%d marks; %s)" % [seen, str(wrong)])
 
 ## Go On Ahead with the live pip, holding the handle, put at (`x`, `z`) on `surface` at
 ## `height`, after one still tick; `other` puts the friend's pip there too ([x, z]).

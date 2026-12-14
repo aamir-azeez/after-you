@@ -945,20 +945,31 @@ const THROW_EDGE_CM := 20
 ## height CarriedItems.throw_at flies) is held against every solid scenery prop it passes:
 ## the first it meets lower than that prop's top (Solid.top_cm) stops it, and it drops at
 ## that prop's foot on the thrower's side. Low props the arc clears stay cleared.
+## It is held against the floors it passes over too (_throw_floors): coming down, the
+## first point where the arc is no higher than a floor under it is where it lands, on that
+## floor, however far above the thrower that floor is (a throw from the well floor that
+## comes down over the cliff top lands on the cliff top, not past its back edge in the sky).
+## Going up, the arc passes any floor, as it always did, so a throw up onto a ledge lands
+## where it was aimed.
 func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 	var start := Vector2i(int(player.x), int(player.z))
 	var target := Abilities.throw_target(start.x, start.y, power, dir)
 	var props: Array = []
 	for prop: Dictionary in Solid.solids(stage.get("scenery", [])):
 		props.append({"at": Vector2i(int(prop.position_cm[0]), int(prop.position_cm[1])), "keep": int(prop.solid.radius_cm) + THROW_ITEM_CM, "top": _floor_height(str(prop.get("surface_id", ""))) + Solid.top_cm(prop)})
-	if props.is_empty(): return {"at": target, "bonk": false}
 	var from_height := int(player.height) + CarriedItems.THROW_LIFT_CM
 	# The arc ends where the throw would come down there (_throw_landing_at), as it flies.
 	var to_height := int(_throw_landing_at(target, start).height)
+	var floors := _throw_floors(start, target, to_height)
+	if props.is_empty() and floors.is_empty(): return {"at": target, "bonk": false}
 	var steps := maxi(absi(target.x - start.x), absi(target.y - start.y))
 	for step in range(steps + 1):
 		var point := _along(start, target, step, steps)
 		var height := from_height + (to_height - from_height) * step / maxi(1, steps) + 4 * CarriedItems.THROW_ARC_CM * step * (steps - step) / maxi(1, steps * steps)
+		# Past the arc's top (its exact step, in whole numbers, so cm rounding never reads as falling).
+		if step * 8 * CarriedItems.THROW_ARC_CM > steps * (4 * CarriedItems.THROW_ARC_CM + to_height - from_height):
+			for floor: Dictionary in floors:
+				if height <= int(floor.height) and Navigation.inside(point, floor.rect): return {"at": point, "bonk": false}
 		for prop: Dictionary in props:
 			if point.distance_squared_to(prop.at) >= prop.keep * prop.keep or height >= int(prop.top): continue
 			# Back along the line to the first point clear of every prop, with a gap.
@@ -967,6 +978,26 @@ func _throw_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
 				if props.all(func(other: Dictionary) -> bool: return foot.distance_squared_to(other.at) >= (other.keep + THROW_BONK_GAP_CM) * (other.keep + THROW_BONK_GAP_CM)): return {"at": foot, "bonk": true}
 			return {"at": start, "bonk": true}
 	return {"at": target, "bonk": false}
+
+## Throw: the floors a throw from `start` to `target` (coming down at `to_height`) could
+## come down on before its end ({rect, height}): every island, and every open crossing
+## that is not a moving deck, higher than where it ends and under the line's box. Flat
+## floors only: a stair's slope is left to the landing at its end (_throw_rest). A floor
+## under the target itself is left to that landing too (an item aimed into the well's
+## mouth falls through it, _drop_under).
+func _throw_floors(start: Vector2i, target: Vector2i, to_height: int) -> Array:
+	var box := [mini(start.x, target.x), mini(start.y, target.y), maxi(start.x, target.x), maxi(start.y, target.y)]
+	var floors: Array = []
+	var candidates: Array = level.get("islands", []).map(func(island: Dictionary) -> Dictionary: return {"rect": island.rect_cm, "height": int(island.height_cm)})
+	for bridge: Dictionary in level.get("bridges", []):
+		var id := str(bridge.id)
+		if bool(_routes.get(id, false)) and not _stops.has(id): candidates.append({"rect": bridge.rect_cm, "height": int(bridge.get("height_cm", 0))})
+	for floor: Dictionary in candidates:
+		if int(floor.height) > to_height and _overlaps(floor.rect, box) and not Navigation.inside(target, floor.rect): floors.append(floor)
+	return floors
+
+static func _overlaps(rect: Array, box: Array) -> bool:
+	return int(rect[0]) <= int(box[2]) and int(rect[2]) >= int(box[0]) and int(rect[1]) <= int(box[3]) and int(rect[3]) >= int(box[1])
 
 static func _along(from: Vector2i, to: Vector2i, step: int, steps: int) -> Vector2i:
 	return from if steps == 0 else Vector2i(from.x + (to.x - from.x) * step / steps, from.y + (to.y - from.y) * step / steps)
