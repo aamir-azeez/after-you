@@ -19,6 +19,7 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
+const StepDots = preload("res://presentation/duels/duel_dots.gd")
 const LOCK_ICON = preload("res://assets/ui/social/lock.svg")
 const SHEET_FILL := Color("123532")
 const SHEET_EDGE := Color("2d5a53")
@@ -304,21 +305,13 @@ func _footer(column: VBoxContainer) -> void:
 	row.add_child(queue_button)
 
 ## Dots: `held` filled of `limit`, as the Your duels chip draws them too.
-static func dots(held: int, limit: int, dot: float = 9.0) -> HBoxContainer:
-	var line := HBoxContainer.new()
+## The queue dots, drawn smooth by the duels' step dots (one dot per queue, filled for each held).
+static func dots(held: int, limit: int, dot: float = 9.0) -> Control:
+	var line: Control = StepDots.new()
 	line.name = "QueueDots"
-	line.add_theme_constant_override("separation", 4)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for index in range(limit):
-		var one := Panel.new()
-		one.custom_minimum_size = Vector2(dot, dot)
-		# Round dots: never stretch to the row's height.
-		one.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		one.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		one.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var on := index < held
-		one.add_theme_stylebox_override("panel", ThemeRules.rounded(UiTokens.MINT if on else Color.TRANSPARENT, int(dot / 2.0), UiTokens.MINT if on else UiTokens.MUTED))
-		line.add_child(one)
+	# Round dots: never stretch to the row's height.
+	line.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.setup(held, limit, dot)
 	return line
 
 func _queue() -> void:

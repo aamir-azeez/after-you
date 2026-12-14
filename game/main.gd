@@ -39,6 +39,8 @@ const RelayLobbyFlow = preload("res://presentation/relay_lobby_flow.gd")
 const SettingsFlow = preload("res://presentation/settings_flow.gd")
 const ReportWarning = preload("res://services/report_warning.gd")
 const ReportWarningCard = preload("res://presentation/report_warning_card.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
+const ExpiredGameCard = preload("res://presentation/expired_game_card.gd")
 const PlatformGamesFlow = preload("res://presentation/platform_games_flow.gd")
 const DisplayNameFlow = preload("res://presentation/display_name_flow.gd")
 const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
@@ -500,6 +502,7 @@ func _ready() -> void:
 		_load_saved_identity()
 	platform_games_flow.attach()
 	ReportWarning.listener = func(owner: String, warned_at: int) -> void: ReportWarningCard.show_over(ui, owner, warned_at)
+	ExpiredGames.listener = _show_expired_game
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--capture="):
 			capture_path=arg.trim_prefix("--capture=")
@@ -1729,6 +1732,26 @@ func _show_duels(report: Callable = Callable()) -> void:
 	room_hub_flow.drop()
 	duels_flow.open()
 
+## A game ran out of time (services/expired_games.gd): the big card over whatever shows, its main button going to
+## where the player starts the next one, Duels for a duel, the rooms page for a friend queue or a room invite.
+func _show_expired_game(kind: String, extra: Dictionary) -> void:
+	var to_rooms: bool = kind in [ExpiredGames.QUEUE_FRIEND, ExpiredGames.INVITE]
+	# Duels and the rooms page hide `ui` while open, so the card has its own layer above every screen.
+	var layer := get_node_or_null("ExpiredGameLayer") as CanvasLayer
+	if layer == null:
+		layer = CanvasLayer.new()
+		layer.name = "ExpiredGameLayer"
+		layer.layer = 90
+		add_child(layer)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(root)
+	var card := ExpiredGameCard.show_over(root, kind, extra, func() -> void:
+		if to_rooms: room_hub_flow.show_rooms()
+		else: _show_duels())
+	card.tree_exited.connect(root.queue_free)
+
 func _show_friends(report: Callable = Callable()) -> void:
 	if _online_gated(): return
 	var from_home := mode == "home"
@@ -2827,6 +2850,7 @@ func _sync_presence() -> void:
 func _exit_tree() -> void:
 	# The warning listener is a static that captures this node.
 	ReportWarning.listener = Callable()
+	ExpiredGames.listener = Callable()
 	# The next scene draws 3D in this same root viewport.
 	if is_instance_valid(_backdrop_view): _backdrop_view.queue_free()
 	if _world_covered:

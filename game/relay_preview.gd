@@ -58,6 +58,7 @@ const DuelPenalty = preload("res://services/duel_penalty.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
 const AbilityEquip = preload("res://services/ability_equip.gd")
+const Toast = preload("res://presentation/toast.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const AbilityRules = preload("res://core/physical/abilities.gd")
 const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
@@ -208,6 +209,7 @@ var action_pressed := false
 var _ability_press: Variant = null
 ## Whether this screen has asked yet whether its level is new (_kept_ability).
 var _ability_level_seen := false
+var _ability_toast: Toast
 ## The ability bursts (kit/ability_fx.gd) still showing, advanced each frame.
 var _ability_bursts: Array = []
 ## The Throw's trails in flight (item id to trail), ended by the item's landing or loss.
@@ -2022,6 +2024,7 @@ func _begin() -> void:
 	# at the goal) is not a try, so a hard run goes on from it. Every later
 	# start counts at once.
 	# The slot is taken once here: building it copies the turn's recordings.
+	_note_ability_change()
 	_try_slot = _tries_slot()
 	_live_tries = turn_tries.next(_try_slot)
 	_try_due = _live_tries == 1
@@ -2744,6 +2747,19 @@ func _kept_ability() -> Variant:
 		if _level_unbegun(): AbilityEquip.release_level(key)
 	return AbilityEquip.in_level(key)
 
+func _kept_ability_id() -> String:
+	var kept: Variant = _kept_ability()
+	return str(kept.get("id", "")) if kept is Dictionary else ""
+
+## The first Record after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
+func _note_ability_change() -> void:
+	if _kept_ability() == null or not AbilityEquip.change_note_due(_ability_level_key()): return
+	if not is_instance_valid(_ability_toast):
+		_ability_toast = Toast.new()
+		_ability_toast.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
+		add_child(_ability_toast)
+	_ability_toast.post(PlayerCopy.ABILITY_NEW_GAME_NOTE)
+
 ## A level this screen opens that nothing was played or saved in yet, or that is finished, is new: it takes the ability
 ## worn now. Everything else (a retry, a taken-back turn, the next stage, a resume) keeps the one it started with.
 func _level_unbegun() -> bool:
@@ -3082,7 +3098,8 @@ func _finish() -> void:
 		return
 	_hide_race_ghost()
 	# A stage finished on this turn gives the worn ability 1 XP (services/ability_state.gd): counted here, never sent.
-	if mode == "play" and bool(sim.snapshot().get("complete", false)): AbilityState.shared().note_stage_finished()
+	# It goes to the ability this level was played with (_kept_ability), never to what is worn now.
+	if mode == "play" and bool(sim.snapshot().get("complete", false)): AbilityState.shared().note_stage_finished(str(_kept_ability_id()))
 	# Open turns: a later turn the stage has not closed ends as a pass, once its memory is over.
 	if not sim.snapshot().get("complete", false) and sim.has_method("can_pass") and sim.can_pass(): sim.pass_turn()
 	_take_review()

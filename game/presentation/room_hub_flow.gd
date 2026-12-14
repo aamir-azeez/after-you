@@ -656,7 +656,6 @@ func _show_queue(hub: CanvasLayer) -> void:
 	var kept := queue()
 	var energy: bool = on and DuelEnergy.shared().enabled(str(host.api.base_url), str(host.api.player_id))
 	hub.set_queue(on, kept.queued("friend") if on else [], kept.limit("friend"), energy)
-	if on and kept.take_refunds("friend") > 0: host._toast(PlayerCopy.QUEUE_EXPIRED_REFUND)
 	if on: _announce(hub)
 
 func _read_queue(hub: CanvasLayer) -> void:

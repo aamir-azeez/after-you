@@ -49,6 +49,7 @@ const AtomicFile = preload("res://services/atomic_file.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const TheirRun = preload("res://services/duel_their_run.gd")
 const ReportWarning = preload("res://services/report_warning.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const WalletReply = preload("res://services/wallet_reply.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
@@ -441,6 +442,8 @@ func _take(checked: Dictionary, sent_ms: int) -> Dictionary:
 	_lobby = checked
 	_lobby_sent_ms = maxi(_lobby_sent_ms, sent_ms)
 	_remember(checked.duels)
+	# A duel that ran out of time is told once (services/expired_games.gd); only the first of a batch opens the card.
+	for view: Dictionary in checked.duels: ExpiredGames.tell_duel(_owner, view)
 	if checked.has("public"):
 		note_public(bool(checked.public.on))
 		note_warned(checked.public.get("warned_at"))

@@ -10,7 +10,8 @@ extends RefCounted
 ##   (a late read never takes a level back), and the rules (prices, XP, rarities)
 ##   come from the server, so no price lives in the app (backend/src/pollen/abilities.ts).
 ## - XP is counted here, on the phone, per ability: a finished stage gives the
-##   worn ability 1 XP (note_stage_finished). The server trusts the count an
+##   ability the level was played with 1 XP (note_stage_finished(id), the level's
+##   kept ability, never what is worn now). The server trusts the count an
 ##   upgrade carries and keeps none, so a stage costs the server nothing.
 ## - The worn ability is the phone's own: wear() takes an owned one, "" takes it
 ##   off. equipped() is what the game reads: {id, level}, or {} for none.
@@ -224,6 +225,19 @@ func level_worn(key: String, fresh: Dictionary) -> Dictionary:
 func release_level(key: String) -> void:
 	if _locks.erase(_active + "#" + key): _save()
 
+## The note "your new ability waits for a new game" (services/ability_equip.gd change_note_due): true once per change
+## of what is worn away from the ability level `key` keeps. `told` is what was last noted (or the kept one itself), so
+## wearing the same other one again is quiet, wearing the kept one again re-arms it, and wearing a third one speaks again.
+func take_change_note(key: String, worn_id: String) -> bool:
+	var full := _active + "#" + key
+	if not _locks.has(full): return false
+	var lock: Dictionary = _locks[full]
+	var told := str(lock.get("told", lock.id))
+	if worn_id == told: return false
+	lock["told"] = worn_id
+	_save()
+	return not worn_id.is_empty() and worn_id != str(lock.id)
+
 static func _worn_of(lock: Dictionary) -> Dictionary:
 	return {} if str(lock.id).is_empty() else {"id": str(lock.id), "level": int(lock.level)}
 
@@ -252,11 +266,11 @@ func take_levelup() -> Dictionary:
 
 # --- XP ----------------------------------------------------------------------
 
-## A finished stage: `amount` XP to the worn ability. The ability that earned it, or "" when none is worn
-## or it is at its top level (nothing more to gain).
-func note_stage_finished(amount: int = 1) -> String:
+## A finished stage: `amount` XP to `id`, the ability the level was played with (AbilityEquip.in_level), never the
+## one worn now (Wear in the Wardrobe mid-level changes the next level's). The ability that earned it, or "" when none
+## was kept or it is at its top level (nothing more to gain).
+func note_stage_finished(id: String, amount: int = 1) -> String:
 	var scope: Dictionary = _scopes.get(_active, {})
-	var id := str(scope.get("worn", ""))
 	if scope.is_empty() or id.is_empty() or amount <= 0 or int(scope.levels.get(id, 0)) < 1: return ""
 	var kept: Dictionary = scope.get("rules", {})
 	if kept.is_empty() or int(scope.levels.get(id, 0)) >= int(kept.max_level): return ""
@@ -324,6 +338,8 @@ func _load() -> void:
 			if not id is String or not (id.is_empty() or valid_id(id)): continue
 			if not Typed.whole_number(lock.get("level")) or int(lock.level) < 0 or int(lock.level) > Catalog.MAX_LEVEL: continue
 			_locks[key] = {"id": id, "level": int(lock.level)}
+			var told: Variant = lock.get("told")
+			if told is String and (told.is_empty() or valid_id(told)): _locks[key]["told"] = told
 
 func _save() -> bool:
 	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "active": _active, "scopes": _scopes, "locks": _locks}))

@@ -14,6 +14,7 @@ extends SceneTree
 ## - Play with a friend: the Public / Host a room switch, the queue row (Levels and a confirmed Leave),
 ##   nothing new while the capability is off; the Match found card.
 const QueueClient = preload("res://services/queue_client.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
 const DuelKit = preload("res://presentation/duels/duel_kit.gd")
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
@@ -242,8 +243,13 @@ func _sprout() -> void:
 		# Expiry gives it back too, at the top it stays.
 		await client.join("friend", ["c"])
 		server.expire("friend")
+		var told: Array = []
+		ExpiredGames.listener = func(kind: String, extra: Dictionary) -> void: told.append([kind, extra.get("refunded")])
 		await client.read("friend")
-		_check(_meter(store).energy == top and client.take_refunds("friend") == 1 and client.take_refunds("friend") == 0, "Max %d: an expired queue's refund is told once, meter %d" % [top, _meter(store).energy])
+		await client.read("friend")
+		ExpiredGames.listener = Callable()
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ExpiredGames.PATH))
+		_check(_meter(store).energy == top and told == [[ExpiredGames.QUEUE_FRIEND, true]], "Max %d: an expired queue's refund is told once, as an expired game, meter %d" % [top, _meter(store).energy])
 		_check(client.count("friend") == 0, "An expired queue leaves the list")
 		server.energy = top - 2
 		store.note_view(SERVER, ME, {"energy": server._part()})
@@ -418,14 +424,10 @@ func _chip_dots() -> void:
 		var chip := QueueKit.count_chip(used, 5)
 		root.add_child(chip)
 		await _frames(2)
-		var dots := chip.find_child("QueueDots", true, false)
-		var square := dots != null and dots.get_child_count() == 5
-		var filled := 0
-		if dots != null:
-			for dot: Control in dots.get_children():
-				square = square and dot.size.x == dot.size.y and dot.size.x > 0.0
-				if ((dot as Panel).get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a > 0.0: filled += 1
-		_check(square and filled == used, "Queue chip dots are round with %d used (filled %d)" % [used, filled])
+		var dots := chip.find_child("QueueDots", true, false) as Control
+		var round_dots: bool = dots != null and dots.get("total") == 5 and dots.size.y == dots.custom_minimum_size.y
+		var filled: int = int(dots.get("counted")) if dots != null else -1
+		_check(round_dots and filled == used, "Queue chip dots are round with %d used (filled %d)" % [used, filled])
 		chip.queue_free()
 
 func _duels_screen() -> void:
