@@ -92,6 +92,10 @@ export const FLAG_VARS = Object.freeze({
   raceGhost: "RACE_GHOST",
   /** Public duels (duels/public.ts): the list across chapters, posting and joining open spots with players you don't know, their safety routes, the held duel extra in their rooms, the community rules version they need, and their capability. Needs DUELS. */
   publicDuels: "PUBLIC_DUELS",
+  /** The Duels match queue (queue/): joining, reading and leaving /v1/queue/duel, matches made into full public duels, and `queue_duels` on the capability for phones that send X-AfterYou-Queue. Needs DUELS. Needs the MatchQueue class deployed (wrangler migration match-queue-v1). */
+  matchQueueDuels: "MATCH_QUEUE_DUELS",
+  /** The public Play with a friend match queue (queue/): /v1/queue/friend, matches made into masked rooms of two, and `queue_friends` on the capability for phones that send X-AfterYou-Queue. Needs the MatchQueue class deployed (wrangler migration match-queue-v1). */
+  matchQueueFriends: "MATCH_QUEUE_FRIENDS",
   /** Compressed rooms (v2/row-codec.ts, v2/turn-wire.ts): standalone rooms write their room, turn and pair rows deflated, and phones that ask are told they may send deflated turns and read deflated room replies. Rooms read both row forms whatever this says, so before its first flip the Worker may roll back as before; the first flip is a rollback floor, since older code cannot read a deflated row. */
   compressedRooms: "COMPRESSED_ROOMS",
   /** Packed recordings (v2/packed-rooms.ts, v2/recording-codec.ts): phones that ask are told they may record packed, and a room both members create or join that way takes packed turns for good. Rooms read and check both forms whatever this says, so before its first flip the Worker may roll back as before; the first flip is a rollback floor, since older code refuses a packed turn and cannot check a checkpoint that nests one. */

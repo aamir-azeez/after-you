@@ -14,7 +14,7 @@ import type { EnergyView } from "../pollen/energy";
  * Refusals: 409 energy_empty (the player has none), 409 partner_energy_empty (the partner has none), 503 energy_unavailable
  * (a Player could not be asked); in each case nothing stays spent.
  */
-type Spent = { id: string; fresh: boolean; view: EnergyView };
+export type Spent = { id: string; fresh: boolean; skipped?: true; view: EnergyView };
 
 async function charge(env: Env, player: string, payers: readonly string[], duelId: string): Promise<Spent[]> {
   // While ENERGY is gated to newer apps, a partner pays only once their own meter has been used (energy.ts spendEnergy
@@ -44,9 +44,9 @@ async function giveBack(env: Env, ids: readonly string[], duelId: string): Promi
  * when it throws. Answers its value and the requesting player's meter after the spend (null while ENERGY is off for the
  * requesting app, `reach`: then nobody is charged, as with the flag off).
  */
-export async function withEnergy<T>(env: Env, reach: Reach, player: string, payers: readonly string[], duelId: string, start: () => Promise<T>): Promise<{ value: T; energy: EnergyView | null }> {
-  if (!energyOn(env, reach)) return { value: await start(), energy: null };
+export async function withEnergy<T>(env: Env, reach: Reach, player: string, payers: readonly string[], duelId: string, start: (spent: readonly Spent[]) => Promise<T>): Promise<{ value: T; energy: EnergyView | null }> {
+  if (!energyOn(env, reach)) return { value: await start([]), energy: null };
   const spent = await charge(env, player, payers, duelId);
-  try { return { value: await start(), energy: spent.find(each => each.id === player)?.view ?? null }; }
+  try { return { value: await start(spent), energy: spent.find(each => each.id === player)?.view ?? null }; }
   catch (error) { await giveBack(env, spent.filter(each => each.fresh).map(each => each.id), duelId); throw error; }
 }

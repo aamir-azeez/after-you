@@ -6,7 +6,7 @@ import { departed, isMember } from "./room-departure";
 import { chapter } from "./v2/chapters";
 import { partnerFace, shownFace, type Face, type FaceVersion } from "./v2/end-reactions";
 import { partnerNameField, shownName } from "./display-names";
-import { duelLink, duelMasks } from "./duels/room-link";
+import { roomMasks } from "./v2/public-room";
 import { inboxRedo } from "./redo-control";
 import { unpackCheckpoint } from "./v2/row-codec";
 import { firstSlot } from "./v2/open-turns";
@@ -124,8 +124,8 @@ export function relayInboxProjection(storage: DurableObjectStorage, player: stri
     // A compressed room's checkpoint hash is unpacked only once a request names this position (v2/row-codec.ts).
     ...(row.guest_id ? inboxRedo(storage, player, row, () => checkpointHash(row)) : {}),
     ...(open ? { open_turns: open } : {}),
-    // A public duel's room: the Worker shows the partner's stand-in, never their id (duels/public-mask.ts).
-    ...duelMasks(duelLink(storage), row)
+    // A public duel's or queue room: the Worker shows the partner's stand-in, never their id (duels/public-mask.ts).
+    ...roomMasks(storage, row)
   });
 }
 

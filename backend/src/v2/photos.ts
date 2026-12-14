@@ -1,5 +1,7 @@
 import { canonicalJson, digest, equalHash, fail, HASH_PATTERN, IDEMPOTENCY_PATTERN, integer, object, ok, text, type Outcome } from "../protocol";
 import { exact } from "./protocol";
+import { duelLink } from "../duels/room-link";
+import { strangersRoom } from "./public-room";
 import { PHOTOS_OFF, roomClosed } from "./photo-gate";
 import { checkPhoto, type CheckedPhoto } from "./photo-image";
 import { parseRow, type RowData } from "./row-codec";
@@ -54,6 +56,8 @@ export function getPhotoOperation(storage: DurableObjectStorage, room: Room | nu
 /** `between`: the two members are friends now and both have Photos on (photo-gate.ts photosBetween, asked by the caller before the transaction). An upload needs it and an open room; a delete never does. */
 export function mutatePhoto(storage: DurableObjectStorage, room: Room | null, player: string, input: ParsedPhotoMutation, between: boolean): Outcome<PhotoMutation> {
   if (!member(room)) return fail(404, "room_not_found");
+  // Players in a public duel or a queue's friend room may not know each other: such rooms take no photos (duels/public.ts, v2/public-room.ts).
+  if (duelLink(storage)?.public || strangersRoom(storage)) return fail(403, "public_duel_photos_off");
   if (input.image && (!between || roomClosed(storage))) return fail(403, PHOTOS_OFF);
   const turn = storage.sql.exec<{ player_id: string; data: RowData }>("SELECT player_id,data FROM turns WHERE turn_id=?", input.turn_id).toArray()[0];
   if (!turn || turn.player_id !== player) return fail(404, "turn_not_found");

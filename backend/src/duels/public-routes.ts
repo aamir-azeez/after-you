@@ -54,25 +54,26 @@ export function publicDuelsCapability(request: Request, env: ServerVars, header:
   return publicDuelsOn(env) && request.headers.get(header) === "1" ? { public_duels_version: 1 } : {};
 }
 
-type Seated = { party: PartyState; member: MemberState };
+export type Seated = { party: PartyState; member: MemberState };
 const read = async (env: Env, id: string, now: number, look?: Look): Promise<Seated> => (await party(env, id).publicRead(now, look)) as unknown as Seated;
 
 /** What a stranger sees of `player`: their shown name only while they chose to show it, else null ("A player"). One Player read when shown. */
-async function labelOf(env: Env, player: string, member: MemberState): Promise<string | null> {
+export async function labelOf(env: Env, player: string, member: MemberState): Promise<string | null> {
   if (!member.show_name) return null;
   try { return shownName(await env.PLAYERS.getByName(player).publicDisplayName(player)); } catch { return null; }
 }
 
-type Team = { players: string[]; rows: Seated[]; looks: (Look | undefined)[];
+export type Team = { players: string[]; rows: Seated[]; looks: (Look | undefined)[];
   /** Everyone the joiners blocked or who blocked them: their own block lists and the rows' `blocked_by`. */
   avoid: Set<string> };
 /**
  * The player (and partner) as a post or join needs them: switch on (on unless turned off, leaderboards/member.ts
  * publicDuelsChosen), not paused, the community rules in force accepted, and a party that counts when asked. Public
  * duels are on by default, so accepting the rules here, at the first post or join, is what lets a player meet strangers;
- * the partner of a party is held to the same. One SafetyProfile request each gives the rules and the blocks.
+ * the partner of a party is held to the same. One SafetyProfile request each gives the rules and the blocks. `auto` (the
+ * match queue, queue/routes.ts): the party when the player is in one, else alone.
  */
-async function joiners(env: Env, player: string, as: JoinAs, now: number, look?: Look): Promise<Team> {
+export async function joiners(env: Env, player: string, as: JoinAs | "auto", now: number, look?: Look): Promise<Team> {
   const version = termsVersion(env), gate = (id: string) => env.SAFETY_PROFILES.getByName(id).publicGate(id, version);
   const [mine, myGate] = await Promise.all([read(env, player, now, look), gate(player)]);
   if (!publicDuelsChosen(mine.member)) throw new ApiError(403, "public_duels_off");
@@ -80,11 +81,12 @@ async function joiners(env: Env, player: string, as: JoinAs, now: number, look?:
   if (!myGate.accepted) throw new ApiError(403, "terms_acceptance_required");
   await healRules(env, player, mine.member, version, now);
   const avoid = (rows: readonly Seated[], lists: readonly string[][]) => new Set([...lists.flat(), ...rows.flatMap(row => row.member.blocked_by ?? [])]);
-  if (as === "alone") return { players: [player], rows: [mine], looks: [mine.party.look], avoid: avoid([mine], [myGate.blocked_players]) };
   const partner = mine.party.partner;
+  const alone = (): Team => ({ players: [player], rows: [mine], looks: [mine.party.look], avoid: avoid([mine], [myGate.blocked_players]) });
+  if (as === "alone" || (as === "auto" && !partner)) return alone();
   if (!partner) throw new ApiError(409, "party_required");
   const [theirs, theirGate] = await Promise.all([read(env, partner, now), gate(partner)]);
-  if (theirs.party.partner !== player) throw new ApiError(409, "party_required");
+  if (theirs.party.partner !== player) { if (as === "auto") return alone(); throw new ApiError(409, "party_required"); }
   if (!publicOpenTo(theirs.member)) throw new ApiError(409, "partner_public_off");
   if (!theirGate.accepted) throw new ApiError(409, "partner_rules_required");
   await healRules(env, partner, theirs.member, version, now);
@@ -374,7 +376,7 @@ async function setSwitch(env: Env, player: string, input: unknown, now: number):
  * seats hidden there when one of them switched off or was paused meanwhile: the switch's own hiding (setSwitch) reads
  * the pointers, and this duel's was not there yet.
  */
-async function addPublicRefs(env: Env, players: readonly string[], ref: DuelRef, now: number): Promise<void> {
+export async function addPublicRefs(env: Env, players: readonly string[], ref: DuelRef, now: number): Promise<void> {
   const closed = await pooled([...new Set(players)], 2, async id => (await party(env, id).addPublicRef(id, ref, now)).open ? null : id);
   for (const id of closed) if (id) await duelsAt(env, ref.board).publicPlayer(id, [ref.duel_id], { hidden: true });
 }

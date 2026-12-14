@@ -18,7 +18,7 @@ import { PLATFORM_LINKS_OBJECT } from "./platform-links";
 import { readCreation, validChapterCreation, type ChapterCreation } from "./v2/creation-intent";
 import { sameChapter } from "./v2/chapters";
 import type { ChapterKey } from "./v2/chapter-types";
-import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validRoomHint, validNotificationToken, type IosRegistration, type RoomHint, type SendResult } from "./notifications";
+import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validMatchHint, validRoomHint, validNotificationToken, type IosRegistration, type MatchHint, type RoomHint, type SendResult } from "./notifications";
 import { pushPhones, sendToPhones, type FinishedPushes } from "./notification-phones";
 import { clearRegistrations, initializeNotifications, pruneNotificationCategories, type DeliveryResult } from "./notification-storage";
 import { checkedFriendPublication, checkedFriendSubscription, FRIEND_PUBLICATION_OPS_TABLE, FRIEND_PUBLICATION_TABLE, FRIEND_SUBSCRIPTIONS_TABLE, MAX_FRIEND_SUBSCRIPTIONS, MAX_PUBLICATION_RECEIPTS, PUBLICATION_ID_PATTERN, type FriendPublication, type FriendSubscription } from "./friend-room-event-storage";
@@ -46,6 +46,7 @@ import { duelMoment, settleAchievements, settleStartedAchievements, type Moment 
 import { spendSunshineTurn } from "./pollen/fruit-ops";
 import { energyView, refundEnergy, spendEnergy, type EnergySpend, type EnergyView } from "./pollen/energy";
 import { knownBoard } from "./leaderboards/boards";
+import { paidLevels } from "./pollen/level-unlocks";
 import { dropGrant, grantView, settleGrant, storedGrant, type GrantOutcome, type GrantView } from "./pollen/grant-settle";
 import { grantAlarmAt, grantWake } from "./pollen/grant-alarm";
 import { sendPollenPush } from "./pollen/grant-push";
@@ -140,6 +141,8 @@ export class Player extends DurableObject<Env> {
     }
     // A duel hint names only a duel this player is in (duels/news.ts); the duel reads check that again. Writes nothing.
     if (hint.kind === "duels") return sendLive(liveSockets(this.ctx, identity.device_hash), liveMessage(hint)) > 0;
+    // A queue hint names only the mode of one of this player's own queues (queue/routes.ts); the queue read checks it. Writes nothing.
+    if (hint.kind === "queue") return sendLive(liveSockets(this.ctx, identity.device_hash), liveMessage(hint)) > 0;
     if (!this.acceptedFriend(identity, hint.from, hint.request_id)) return false;
     if (await interactionBlocked(this.env, owner, hint.from)) return false;
     const current = this.identity();
@@ -147,7 +150,7 @@ export class Player extends DurableObject<Env> {
     this.grantFriendsRefresh(current);
     return sendLive(liveSockets(this.ctx, current.device_hash), liveMessage(hint)) > 0;
   }
-  /** Room and duel hints in one call, in order, each as liveHint sends it (a duel room's turn, duels/news.ts sendTurnHints). Friends hints never ride here. */
+  /** Room, duel and queue hints in one call, in order, each as liveHint sends it (a duel room's turn, duels/news.ts sendTurnHints; a queue match, queue/routes.ts). Friends hints never ride here. */
   async liveHints(owner: string, hints: LiveHint[]): Promise<boolean> {
     let sent = false;
     // Each on its own, so a failed room hint never drops the duel's.
@@ -497,6 +500,17 @@ export class Player extends DurableObject<Env> {
     const active = this.pollenActive(owner);
     if (!active()) return fail(404, "identity_absent");
     return ok(this.ctx.storage.transactionSync(() => refundEnergy(this.ctx.storage, duelId, Date.now())));
+  }
+  /**
+   * Binding only (the match queue, queue/routes.ts): whether this player has Full Journey now as last noted (a tester's switch counts) and the
+   * priced levels they opened with Fruits. No provider call. Null for a player who is not active.
+   */
+  queueAccess(owner: string): { fj: boolean; levels: string[] } | null {
+    const identity = this.identity();
+    if (!identity || identity.player_id !== owner || identity.state !== "active") return null;
+    let levels: string[] = [];
+    try { levels = paidLevels(this.ctx.storage); } catch { levels = []; }
+    return { fj: this.roomFullJourneyUntil(identity) > Date.now(), levels };
   }
   /** Binding only: wears a look (POST /v1/pollen/equip, pollen/wardrobe.ts equip). */
   pollenEquip(owner: string, deviceHash: string, op: OpKey, look: unknown, revision: number, reactions?: unknown, reach: Reach = null): Outcome<EquipReceipt> {
@@ -1210,6 +1224,20 @@ export class Player extends DurableObject<Env> {
     });
     return { delivered: outcomes.every(value => value.status === "sent" || value.status === "invalid_token" || value.status === "rejected" || value.status === "cancelled"), retry_after_ms: Math.max(0, ...outcomes.map(value => value.retry_after_ms ?? 0)) };
   }
+  /**
+   * Binding only (queue/routes.ts, once per matched player, right after the match finished): the "Match found!" push to this
+   * player's own phones of the current device, registered in the last REGISTRATION_TTL_MS. It rides the main notification
+   * setting like the turn push (an iOS row needs "turns"; the Android app checks its own switch). Best effort: one try
+   * per phone, no row written, never retried; a repeat of the same match is dropped by the finished-push memory.
+   */
+  async deliverMatchNotification(owner: string, hint: MatchHint): Promise<void> {
+    if (!validMatchHint(hint) || !notificationsConfigured(this.env)) return;
+    const identity = this.identity(); if (!identity || identity.state !== "active" || identity.player_id !== owner) return;
+    const now = Date.now();
+    const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
+    if (!phones?.length) return;
+    await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: "match", hint, authorized: hash => this.authorize(hash) });
+  }
   recover(recoveryHash: string, nextDeviceHash: string, nextRecoveryHash: string, requestHash: string): Outcome<{ player_id: string; recovered: true }> {
     const identity = this.identity();
     if (!identity || identity.state !== "active") return fail(401, "invalid_recovery");
@@ -1539,7 +1567,7 @@ export class Player extends DurableObject<Env> {
 answerWhileBlank(Player, { authorize: () => false, authorizeAccess: () => ({ authorized: false, linked: true, platform: false }), notePlatformLink: () => false,
   authorizeRoom: () => ({ authorized: false, linked: false }), rotateSafetyToken: () => undefined,
   authorizeNamed: () => ({ authorized: false, linked: true }), authorizeWallet: async () => ({ authorized: false, linked: true }),
-  creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), publicDisplayName: () => null,
+  creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), publicDisplayName: () => null,
   usernameHolds: () => false, usernameView: () => fail(401, "invalid_auth"), claimUsername: async () => fail(401, "invalid_auth"),
   campaignDrainInventory: () => blankPlayerInventory(), operatorCampaignAllocation: () => null,
   operatorCampaignTerminalScope: async () => fail(404, "identity_absent"), operatorFinalizeCampaignTerminalLink: async () => fail(404, "identity_absent"),

@@ -1,5 +1,5 @@
 import { ID_PATTERN } from "../protocol";
-import { DUEL_ROOM_TABLES, isLazyTable } from "../storage-schema";
+import { DUEL_ROOM_TABLES, forgetLinkTables, isLazyTable, linkTablePresent } from "../storage-schema";
 import type { DuelMasks } from "./public-mask";
 
 /**
@@ -46,7 +46,7 @@ export function duelLink(storage: DurableObjectStorage): DuelLink | null {
   if (memo.has(storage)) return memo.get(storage)!;
   let link: DuelLink | null = null;
   try {
-    if (storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", TABLE.name).toArray().length) {
+    if (linkTablePresent(storage, TABLE.name)) {
       const row = storage.sql.exec<{ data: string }>("SELECT data FROM duel_link WHERE id=1").toArray()[0];
       const value: unknown = row ? JSON.parse(row.data) : null;
       link = validDuelLink(value) ? value : null;
@@ -61,6 +61,7 @@ export function recordDuelLink(storage: DurableObjectStorage, link: DuelLink): v
   storage.sql.exec(TABLE.schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
   storage.sql.exec("INSERT OR REPLACE INTO duel_link VALUES (1,?)", JSON.stringify(link));
   memo.delete(storage);
+  forgetLinkTables(storage);
 }
 
 /** Inside the commit that finished the room's run: later turns are no longer duel turns. */
@@ -121,6 +122,7 @@ export function clearDuelLink(storage: DurableObjectStorage): void {
   // The other pair's copy of the run (duels/their-run.ts) goes with it.
   storage.sql.exec("DROP TABLE IF EXISTS duel_their_run");
   memo.delete(storage);
+  forgetLinkTables(storage);
 }
 
 /** The table as sqlite_master lists it, so snapshot schema checks let it pass. */

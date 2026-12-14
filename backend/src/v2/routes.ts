@@ -44,6 +44,7 @@ import { leaderboardsCapability } from "../leaderboards/routes";
 import { profilesCapability } from "../profile";
 import { postFinishedRun, postPreparedRun } from "../leaderboards/submit";
 import { claimDuelRoom, duelsCapability, parseDuelAsk, prepareDuelRoom } from "../duels/routes";
+import { queueCapability } from "../queue/routes";
 import { duelsOn, noteDuelTurn, sendDuelNote } from "../duels/turn-hook";
 import { MAX_TURN_BODY_BYTES, compressedAsked, compressedCapability, exactTurnFields, readTurnBody, replyResponse } from "./turn-wire";
 import type { RoomV2, TurnAsk } from "./room";
@@ -157,6 +158,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     ...leaderboardsCapability(request, env),
     ...profilesCapability(request, env),
     ...duelsCapability(request, env),
+    ...queueCapability(request, env),
     ...compressedCapability(request, env),
     ...packedCapability(request, env),
     ...await testerSwitchCapability(playerId, env),

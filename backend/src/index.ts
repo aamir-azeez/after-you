@@ -53,6 +53,8 @@ export { LeaderboardMember } from "./leaderboards/member";
 export { PollenClaims } from "./pollen/claims";
 export { PublicDuelDirectory } from "./duels/directory";
 export { UsernameIndex } from "./username-index";
+export { MatchQueue } from "./queue/match-queue";
+import { queueJoinRoute, routeQueue } from "./queue/routes";
 import { routeLeaderboardRead, routeLeaderboards } from "./leaderboards/routes";
 import { OPERATOR_PREFIX as LEADERBOARD_OPERATOR_PREFIX, routeLeaderboardOperator } from "./leaderboards/operator";
 import { forgetLeaderboardPlayer, forgetLeaderboardPlayerIfKnown } from "./leaderboards/members";
@@ -90,8 +92,10 @@ async function auth(request: Request, env: Env, path: string, deleting = false):
   const memberRoute = pollenMemberRoute(request, path, env), view = pollenAuthView(request, path, env), looks = looksMemberRoute(request, path, env) || looksDuelRoute(request, path, env);
   // The public duel list learns the reader's safety token from the same call (safety.ts ownBlocks).
   const listing = publicListRoute(request, path);
+  // A queue join learns the caller's Full Journey end the same way (paid levels, priority; queue/routes.ts).
+  const queueJoin = queueJoinRoute(request, path);
   const access: { authorized: boolean; linked: boolean; platform?: boolean; safety_token?: string; display_name?: string | null; fj_until?: number; pollen?: WalletView | HistoryView; look?: Look; owned_faces?: string[] } = room !== undefined ? await player.authorizeRoom(hash, room, pollenTurnRoute(request, path, env), looks, facePacksTurnRoute(request, path))
-    : namesRoomRoute(request, path, env) || memberRoute || looks || listing ? await player.authorizeNamed(hash, memberRoute, looks, listing) : view !== null ? await player.authorizeWallet(hash, view, walletMode(request, env), grantHint(request), fruitsFor(request, env), energyFor(request, env), clientReach(request), levelsFor(request, env), abilitiesFor(request, env))
+    : namesRoomRoute(request, path, env) || memberRoute || looks || listing || queueJoin ? await player.authorizeNamed(hash, memberRoute || queueJoin, looks, listing) : view !== null ? await player.authorizeWallet(hash, view, walletMode(request, env), grantHint(request), fruitsFor(request, env), energyFor(request, env), clientReach(request), levelsFor(request, env), abilitiesFor(request, env))
     : wantsPlatform(request, path, env) ? await player.authorizeAccess(hash, deleting) : { authorized: await player.authorize(hash, deleting), linked: true };
   if (!access.authorized && !(deleting && await env.SAFETY_PROFILES.getByName(id).deletionReceipt(id, hash))) throw new ApiError(401, "invalid_auth");
   await limitPlayer(env, id);
@@ -182,6 +186,7 @@ export default {
       if (pollenRoute(path, env)) return json(await routePollen(request, path, playerId, env, pollenView));
       const leaderboards = await routeLeaderboards(request, path, playerId, env); if (leaderboards !== null) return json(leaderboards);
       const duels = await routeDuels(request, path, playerId, env, memberLook, safetyToken); if (duels !== null) return json(duels);
+      const queue = await routeQueue(request, path, playerId, env, Date.now(), pollen); if (queue !== null) return json(queue);
       if (path === "/v1/invitations/resolve") return json(await resolveInvitation(request, env));
       if (path === "/v1/social/inbox") {
         if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");

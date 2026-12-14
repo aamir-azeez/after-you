@@ -37,7 +37,8 @@ export function energyView(storage: DurableObjectStorage, now: number, row = pur
 }
 
 /** `fresh`: this call spent (a repeat for the same duel spends nothing and answers false). */
-export type EnergySpend = { fresh: boolean; view: EnergyView };
+/** `skipped`: nothing was spent because the meter was never used (`started`), not because an earlier call for this key spent. */
+export type EnergySpend = { fresh: boolean; skipped?: true; view: EnergyView };
 /**
  * Spends 1 for `duelId`, once: a repeat answers the meter as it is. 409 energy_empty when none is left. `started`: spend
  * only from a meter already used (a partner's, while ENERGY is gated to newer apps, duels/energy-charge.ts); one never
@@ -47,7 +48,7 @@ export function spendEnergy(storage: DurableObjectStorage, duelId: string, now: 
   if (!DUEL_ID.test(duelId)) return fail(400, "invalid_duel_request");
   if (inLedger(storage, energyKey(duelId))) return ok({ fresh: false, view: energyView(storage, now) });
   const row = purse(storage, "energy");
-  if (started && row.balance === 0) return ok({ fresh: false, view: energyView(storage, now, row) });
+  if (started && row.balance === 0) return ok({ fresh: false, skipped: true, view: energyView(storage, now, row) });
   const view = energyView(storage, now, row);
   if (view.energy < 1) return fail(409, "energy_empty");
   // full_at is never before now (energyView), so a full meter starts counting from the spend.

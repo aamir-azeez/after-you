@@ -67,6 +67,11 @@ jobs:
           node backend/scripts/leaderboard-check.mjs pull "$base" "$RUNNER_TEMP/pending.json"
           count="$(python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["entries"]))' "$RUNNER_TEMP/pending.json")"
           echo "count=$count" >> "$GITHUB_OUTPUT"
+      - name: Sweep the match queues
+        if: steps.gate.outputs.ready == 'true'
+        env:
+          LEADERBOARD_JOB_TOKEN: ${{ secrets.LEADERBOARD_JOB_TOKEN }}
+        run: node backend/scripts/leaderboard-check.mjs queues "${{ steps.pull.outputs.base }}"
       - name: Download and verify the pinned native engine
         if: steps.gate.outputs.ready == 'true' && steps.pull.outputs.count != '0'
         run: |
