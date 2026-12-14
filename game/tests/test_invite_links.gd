@@ -296,12 +296,24 @@ func _blocked_cases(app: Node, native: FakeNative, api: FakeApi) -> void:
 		app.invite_link_pending = ""
 	# Read-only saves cannot open Friends: the link is dropped with a note.
 	app.toasts.clear()
+	app.toast.dismiss()
 	native.offer(ShareCodes.link(ShareCodes.FRIEND,PEER))
 	await _frames(2)
 	app.saves.read_only = true
 	await app._service_invite_link()
 	app.saves.read_only = false
-	_check(app.invite_link_pending.is_empty() and app.toasts == [PlayerCopy.INVITE_LINK_RAN_OUT] and app.friends_opens == 0,"Read-only saves drop the link and say it ran out")
+	_check(app.invite_link_pending.is_empty() and app.toasts == [PlayerCopy.INVITE_LINK_LOCKED] and app.friends_opens == 0,"Read-only saves drop the link and say saving is off")
+	# A line already showing (the launch save warning) is kept, not replaced.
+	app.toasts.clear()
+	app._toast("Saving is off.")
+	app.toasts.clear()
+	native.offer(ShareCodes.link(ShareCodes.FRIEND,PEER))
+	await _frames(2)
+	app.saves.read_only = true
+	await app._service_invite_link()
+	app.saves.read_only = false
+	_check(app.invite_link_pending.is_empty() and app.toasts.is_empty(),"A showing reason is not replaced by the read-only note")
+	app.toast.dismiss()
 	# A link left past its time is dropped with the same note.
 	app.toasts.clear()
 	native.offer(ShareCodes.link(ShareCodes.FRIEND,PEER))
@@ -403,12 +415,13 @@ func _waiting_link_outlives_main() -> void:
 	if not await _scene_is("res://main.tscn"): return
 	_check(current_scene.invite_link_pending == PEER,"The Main back from the chapter still holds the waiting link")
 	current_scene.invite_link_pending = ""
-	InviteLinkBridge.hold(PEER,Time.get_ticks_msec() - 1)
 	change_scene_to_file("res://first_steps_v2.tscn")
 	await _scene_is("res://first_steps_v2.tscn")
+	InviteLinkBridge.hold(PEER,Time.get_ticks_msec() - 1)
 	change_scene_to_file("res://main.tscn")
 	if not await _scene_is("res://main.tscn"): return
-	_check(current_scene.invite_link_pending.is_empty() and InviteLinkBridge.take_held().is_empty(),"An expired held link is dropped")
+	await _frames(3)
+	_check(current_scene.invite_link_pending.is_empty() and InviteLinkBridge.take_held().is_empty() and current_scene.toast.text == PlayerCopy.INVITE_LINK_RAN_OUT,"An expired held link is dropped with the ran-out note")
 	current_scene.queue_free()
 	await _frames(3)
 	if FileAccess.file_exists(costs): DirAccess.remove_absolute(costs)

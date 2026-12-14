@@ -935,6 +935,8 @@ const INVITE_LINK_NICKNAME := "Nickname: %s"
 const INVITE_LINK_WAITING := "Invite link saved. It opens when you're done here."
 const INVITE_LINK_SAVED := "Your friend's invite is saved. Open Friends to add them."
 const INVITE_LINK_RAN_OUT := "That invite ran out. Ask your friend to send it again."
+const INVITE_LINK_LOCKED := "Friends can't open while saving is off. Open your friend's invite again after a restart."
+const INVITE_LINK_FAILED := "That invite didn't open. Ask your friend to send it again."
 ## The pop-up's button that opens Friends for news that arrived elsewhere.
 const FRIENDS_VIEW := "View"
 # Short progress lines while a room tap waits for the request already out.

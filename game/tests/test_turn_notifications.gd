@@ -291,6 +291,8 @@ func _test_actual_chapter_route(tamper: bool) -> void:
 		screen.notification_flow.route_retry_ms = 0
 		await screen.notification_flow.service_route()
 		_check(told == 1 and screen.messages == told, "A failed open is told once, not again on every retry")
+		screen.notification_flow._toast_failure(f.service.pending_route(), Notifications.PlayerCopy.ROOMS_API_A7ACF38988EE)
+		_check(screen.messages == told + 1, "A new, final outcome for the same alert is still told")
 	screen.relay_session.invalidate_identity()
 	screen.relay_session = null
 	screen.free()

@@ -54,6 +54,7 @@ var _route_busy := false
 var _deferred_event := ""
 ## The tapped alert whose failure was already told, so a retry every few seconds stays quiet.
 var _failed_event := ""
+var _failed_line := ""
 var _hint: Label
 var _offer: Button
 ## A live friends hint came while Friends was closed; one list read is owed.
@@ -415,10 +416,11 @@ func _open_route(route: Dictionary) -> void:
 	host._enter_online_relay()
 	host.turn_notifications.acknowledge_route(route.event_id)
 
-## A failed open is told once per alert; the quiet retries after it do not repeat the toast.
+## A failed open is told once per alert and reason; the quiet retries do not repeat the toast, a new outcome is told.
 func _toast_failure(route: Dictionary, line: String) -> void:
-	if _failed_event == str(route.event_id): return
+	if _failed_event == str(route.event_id) and _failed_line == line: return
 	_failed_event = str(route.event_id)
+	_failed_line = line
 	host._toast(line)
 
 func _owned_room(room: Variant, route: Dictionary) -> bool:

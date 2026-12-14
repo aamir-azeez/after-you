@@ -2658,7 +2658,8 @@ func _setup_invite_links() -> void:
 	add_child(invite_link_bridge)
 	# A link the last Main was holding when a solo chapter replaced it.
 	var held := InviteLinkBridge.take_held()
-	if not held.is_empty() and Time.get_ticks_msec() < int(held.expires_ms):
+	# An expired one still goes pending; the first service pass drops it with the note.
+	if not held.is_empty():
 		invite_link_pending = str(held.id)
 		invite_link_expires_ms = int(held.expires_ms)
 
@@ -2702,8 +2703,9 @@ func _service_invite_link() -> void:
 		return
 	if invite_link_busy or now < invite_link_retry_ms: return
 	if saves.read_only:
-		# Friends cannot open with read-only saves; the link is dropped with a note.
-		_drop_invite_link()
+		# Friends cannot open with read-only saves. The launch warning already says why
+		# while it shows; later links get their own note.
+		_drop_invite_link(PlayerCopy.INVITE_LINK_LOCKED)
 		return
 	if _update_gate_active():
 		# Friends is online: the link is dropped at once (it could never open while
@@ -2734,12 +2736,13 @@ func _service_invite_link() -> void:
 	# _show_friends already showed the existing identity or availability message.
 	invite_link_attempts += 1
 	invite_link_retry_ms = Time.get_ticks_msec() + INVITE_LINK_RETRY_MS
-	if invite_link_attempts >= INVITE_LINK_ATTEMPTS: _drop_invite_link()
+	if invite_link_attempts >= INVITE_LINK_ATTEMPTS: _drop_invite_link(PlayerCopy.INVITE_LINK_FAILED)
 
 ## A link that ran out, could not open or failed too often: cleared with one note.
-func _drop_invite_link() -> void:
+## A line already showing (the real reason, such as the launch save warning) is kept.
+func _drop_invite_link(line: String = PlayerCopy.INVITE_LINK_RAN_OUT) -> void:
 	invite_link_pending = ""
-	if is_instance_valid(toast): _toast(PlayerCopy.INVITE_LINK_RAN_OUT)
+	if is_instance_valid(toast) and not (line != PlayerCopy.INVITE_LINK_RAN_OUT and toast.showing()): _toast(line)
 
 func _open_safety(return_to: String = "settings") -> void:
 	if is_instance_valid(safety_screen) or not await until_capabilities_read() or is_instance_valid(safety_screen): return
