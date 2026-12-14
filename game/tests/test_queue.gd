@@ -15,6 +15,8 @@ extends SceneTree
 ##   nothing new while the capability is off; the Match found card.
 const QueueClient = preload("res://services/queue_client.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
+const DuelKit = preload("res://presentation/duels/duel_kit.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
 const DuelsScreen = preload("res://presentation/duels/duels_screen.gd")
