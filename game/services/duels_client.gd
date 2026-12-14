@@ -361,12 +361,18 @@ static func room_partner(room_id: String) -> Dictionary:
 	if not public_room(room_id): return {}
 	return _room_partners.get(room_id, {"label": "", "friend": ""})
 
-## A duel's room was just made (services/relay_online_session.gd create_duel_room): a public
-## duel's is noted as public now, before any duel read names it.
+## A duel's room was just made (services/relay_online_session.gd create_duel_room): noted now with
+## its duel's kind ("public" for a public duel), before any duel read names it, so Your rooms
+## hides it from the start (the Duel tag and the list filter read room_kind).
 static func note_duel_room(duel_id: String, room_id: String) -> void:
-	if _shared == null or not _public_duels.has(duel_id) or not Typed.valid_id(room_id) or _shared.room_kind(room_id) == "public": return
+	if _shared == null or not Typed.valid_id(room_id): return
+	var kind := "public" if _public_duels.has(duel_id) else ""
+	if kind.is_empty():
+		for view: Variant in _shared._lobby.get("duels", []):
+			if view is Dictionary and view.get("duel_id") == duel_id: kind = str(view.get("kind", ""))
+	if kind.is_empty() or _shared.room_kind(room_id) == kind: return
 	var rooms: Dictionary = _shared._saved.get("rooms", {}).duplicate()
-	rooms[room_id] = "public"
+	rooms[room_id] = kind
 	_shared._saved.rooms = rooms
 	_shared._save()
 

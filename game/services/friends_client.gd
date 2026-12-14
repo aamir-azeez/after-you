@@ -295,6 +295,14 @@ func share_room(room: Variant) -> bool:
 	if not _page.is_empty(): _page.shared_room = room.duplicate(true) if room is Dictionary else null
 	return true
 
+## A room this player closed or left stops being the shared one: the card drops it at once and the
+## server is told (the server keeps a share until told otherwise).
+func unshare_closed(version: int, room_id: String) -> void:
+	if not same_room(shared_room(), {"api_version": version, "room_id": room_id}): return
+	_shared = null
+	if not _page.is_empty(): _page.shared_room = null
+	await share_room(null)
+
 func join_friend(row: Dictionary) -> Dictionary:
 	if not _row(row) or not _bind() or busy: return {}
 	if join_wait_ms() > 0:

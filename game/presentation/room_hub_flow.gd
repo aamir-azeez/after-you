@@ -677,7 +677,11 @@ func _announce(hub: CanvasLayer) -> void:
 	# The room the match made, once the hub holds it: the partner's overview opens from the pips (a stranger by their role in it).
 	var made := _room_named(str(found.match.get("room_id", "")))
 	if not made.is_empty() and _partner_profile(made, false): pips = ProfileTap.over(pips, "MatchPlayer", func() -> void: _partner_profile(made, true))
-	_match_card = QueueKit.match_card(hub.page_root(), found, who, pips, func() -> void: _play_match(hub, found), func() -> void: pass)
+	_match_card = QueueKit.match_card(hub.page_root(), found, who, pips, func() -> void: _play_match(hub, found), func() -> void: _refresh_after_later(hub))
+
+## Later: the list read ran before the queue announced this match, so it may lack the new room; read it again.
+func _refresh_after_later(hub: CanvasLayer) -> void:
+	if is_instance_valid(hub) and hub == screen: hub.refresh()
 
 ## Play: the room the match made, from a fresh list when the kept one lacks it.
 func _play_match(hub: CanvasLayer, found: Dictionary) -> void:

@@ -1687,6 +1687,7 @@ func _return_to_room_hub(notice: String = "", refresh: bool = true) -> void:
 func forget_removed_room(version: int, room_id: String) -> void:
 	if friend_room_events != null: friend_room_events.forget({"api_version":version,"room_id":room_id})
 	if friend_share_target.get("api_version") == version and friend_share_target.get("room_id") == room_id: friend_share_target = {}
+	if friends_client != null: friends_client.unshare_closed(version, room_id)
 
 func _friend_display_name(friend: String) -> String:
 	## One place to turn a friend's or room partner's player id into the name
