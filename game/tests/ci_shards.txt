@@ -135,6 +135,7 @@ friend_nicknames 3
 friend_play_icon 3
 friend_presence 1
 friend_presence_ui 2
+friend_report_ui 2
 friend_room_events_client 2
 friends_client 3
 friends_first_open 1

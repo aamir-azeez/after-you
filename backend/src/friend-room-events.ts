@@ -3,6 +3,7 @@ import { flags } from "./flags";
 import { ID_PATTERN, isObject, fail, ok, type Outcome } from "./protocol";
 import { validSharedFriendRoom, type SharedFriendRoom } from "./friends";
 import { clearDecline, declined, dropDeclines, noteDecline } from "./friend-declines";
+import { dropFormer, noteFormer, wasFriend } from "./friend-former";
 
 /** Sent by clients (0.6.1+) that read hosting events correctly. Clients up to 0.6.0
  * parse an event's numbers as floats and reject the whole inbox, so a tapped
@@ -102,6 +103,10 @@ export class FriendRoomEvents extends DurableObject<Env> {
   noteDecline(peer: string): void { if (ID_PATTERN.test(peer)) noteDecline(this.ctx.storage, peer, Date.now()); }
   /** Binding only: this player chose Add for `peer`. Writes only when a decline was held. */
   clearDecline(peer: string): void { if (ID_PATTERN.test(peer)) clearDecline(this.ctx.storage, peer); }
+  /** Binding only (friend-former.ts): whether `peer` was this player's accepted friend in the last 30 days. Reads only. */
+  wasFriend(peer: string): boolean { return ID_PATTERN.test(peer) && wasFriend(this.ctx.storage, peer, Date.now()); }
+  /** Binding only: an accepted friendship with `peer` ended (DELETE /v1/friends/<id>). */
+  noteFormer(peer: string): void { if (ID_PATTERN.test(peer)) noteFormer(this.ctx.storage, peer, Date.now()); }
   /** Binding-only. Enqueue is idempotent by host and exact server epoch. */
   async enqueue(event: FriendRoomEvent): Promise<Outcome<{ queued: boolean }>> {
     if (!validEvent(event)) return fail(400, "invalid_friend_notification");
@@ -190,7 +195,7 @@ export class FriendRoomEvents extends DurableObject<Env> {
     await this.ctx.storage.transaction(async () => {
       this.ctx.storage.sql.exec("DELETE FROM friend_room_event_queue");
       this.ctx.storage.sql.exec("DELETE FROM friend_room_event_acks");
-      dropDeclines(this.ctx.storage);
+      dropDeclines(this.ctx.storage); dropFormer(this.ctx.storage);
       await this.schedule();
     });
   }

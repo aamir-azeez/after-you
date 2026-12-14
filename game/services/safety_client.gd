@@ -298,6 +298,20 @@ func report(room: Dictionary, reason: String, photo: Variant = null) -> bool:
 	if not _persist(next): return _finish(ticket, false)
 	return await _send_report(ticket, body)
 
+## Reports a friend (or one removed in the last 30 days) from outside a room, with the same reasons, key, saved
+## report and retries as a room report; no photo. Needs the server's `friend_report_version` 1 (profiles page).
+func report_friend(peer_id: String, reason: String) -> bool:
+	if not Store.id(peer_id) or peer_id == _owner: return _fail("invalid_safety_target")
+	var ticket := _begin()
+	if ticket < 0: return false
+	if not _state.pending.is_empty(): return _finish(ticket, _fail("pending_report"))
+	var body := {"schema_version": 1, "idempotency_key": RoomsApi.new_key(), "room_family": "friend", "room_id": peer_id, "reason": reason, "photo": null}
+	if not Store.valid_report(body): return _finish(ticket, _fail("invalid_safety_target"))
+	var next := _state.duplicate(true)
+	next.pending = body
+	if not _persist(next): return _finish(ticket, false)
+	return await _send_report(ticket, body)
+
 func retry_report() -> bool:
 	var ticket := _begin()
 	if ticket < 0: return false
@@ -310,7 +324,8 @@ func _send_report(ticket: int, body: Dictionary) -> bool:
 	if not response.get("ok", false):
 		# The daily limits (per reporter, per player, per room) are final for today: the saved report goes, so Report
 		# is open again later. A full inbox keeps it saved to send again.
-		if last_code == "report_rate_limited" and Typed.same(_state.pending, body):
+		# So is a friend report the server refuses as no longer a friend (friend_required).
+		if last_code in ["report_rate_limited", "friend_required"] and Typed.same(_state.pending, body):
 			var next := _state.duplicate(true)
 			next.pending = {}
 			_persist(next)
@@ -344,6 +359,6 @@ func clear_pending_report() -> bool:
 
 func _fail(code: String) -> bool:
 	last_code = code
-	var messages := {"identity_changed": PlayerCopy.SAFETY_CLIENT_E8DBB96C75E9, "request_busy": PlayerCopy.SAFETY_CLIENT_D4DB530907F7, "safety_storage_unavailable": PlayerCopy.SAFETY_CLIENT_E5B7BFAD0236, "pending_report": PlayerCopy.SAFETY_CLIENT_AA344A075EF9, "no_pending_report": PlayerCopy.SAFETY_CLIENT_A6DED400422A, "invalid_safety_target": PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5, "player_blocked": PlayerCopy.SAFETY_CLIENT_1F309E690A7E, "terms_acceptance_required": PlayerCopy.SAFETY_CLIENT_8C5AB045FF64, "rate_limited": PlayerCopy.SAFETY_CLIENT_2C00A599AC6E, "report_rate_limited": PlayerCopy.SAFETY_CLIENT_106225E15EA5, "report_inbox_full": PlayerCopy.SAFETY_CLIENT_BF0E05CF44A2, "unsupported_safety_response": PlayerCopy.SAFETY_CLIENT_7B9885626C58}
+	var messages := {"identity_changed": PlayerCopy.SAFETY_CLIENT_E8DBB96C75E9, "request_busy": PlayerCopy.SAFETY_CLIENT_D4DB530907F7, "safety_storage_unavailable": PlayerCopy.SAFETY_CLIENT_E5B7BFAD0236, "pending_report": PlayerCopy.SAFETY_CLIENT_AA344A075EF9, "no_pending_report": PlayerCopy.SAFETY_CLIENT_A6DED400422A, "invalid_safety_target": PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5, "player_blocked": PlayerCopy.SAFETY_CLIENT_1F309E690A7E, "terms_acceptance_required": PlayerCopy.SAFETY_CLIENT_8C5AB045FF64, "rate_limited": PlayerCopy.SAFETY_CLIENT_2C00A599AC6E, "report_rate_limited": PlayerCopy.SAFETY_CLIENT_106225E15EA5, "report_inbox_full": PlayerCopy.SAFETY_CLIENT_BF0E05CF44A2, "friend_required": PlayerCopy.PROFILE_REPORT_NOT_FRIENDS, "unsupported_safety_response": PlayerCopy.SAFETY_CLIENT_7B9885626C58}
 	last_error = str(messages.get(code, PlayerCopy.SAFETY_CLIENT_C000D9B0CCAE))
 	return false

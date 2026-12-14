@@ -91,7 +91,7 @@ export async function routeProfile(request: Request, path: string, viewer: strin
   return json(await profileView(source, id === viewer, fruitsFor(request, env), { names: flags.displayNames(env), usernames: usernamesOn(env) }));
 }
 
-/** `profiles_version: 1` on GET /v2/capabilities while PROFILES is on (the profile page and its entry points show only then). */
-export function profilesCapability(_request: Request, env: Env): { profiles_version?: number } {
-  return flags.profiles(env) ? { profiles_version: 1 } : {};
+/** `profiles_version: 1` on GET /v2/capabilities while PROFILES is on (the profile page and its entry points show only then), with `friend_report_version: 1`: POST /v1/safety/report takes room_family "friend" (safety-routes.ts). */
+export function profilesCapability(_request: Request, env: Env): { profiles_version?: number; friend_report_version?: number } {
+  return flags.profiles(env) ? { profiles_version: 1, friend_report_version: 1 } : {};
 }
