@@ -147,17 +147,22 @@ export class Player extends DurableObject<Env> {
     // A queue hint names only the mode of one of this player's own queues (queue/routes.ts); the queue read checks it. Writes nothing.
     if (hint.kind === "queue") return sendLive(liveSockets(this.ctx, identity.device_hash), liveMessage(hint)) > 0;
     if (!this.acceptedFriend(identity, hint.from, hint.request_id)) return false;
-    if (await interactionBlocked(this.env, owner, hint.from)) return false;
+    // A presence hint follows this player's own list read of the pair, so the block memo almost always already holds the
+    // answer and the hint costs no lookup; a pair it has not checked, or found hidden, is asked like a friends hint.
+    const memo = hint.kind === "presence" ? this.friendBlockState(hint.from) : "unknown";
+    if (memo === "hidden" || (memo === "unknown" && await interactionBlocked(this.env, owner, hint.from))) return false;
     const current = this.identity();
     if (!current || current.state !== "active" || current.player_id !== owner || !this.acceptedFriend(current, hint.from, hint.request_id)) return false;
+    // Presence names a row the phone already has and lights it; it opens no list read.
+    if (hint.kind === "presence") return sendLive(liveSockets(this.ctx, current.device_hash), liveMessage(hint)) > 0;
     this.grantFriendsRefresh(current);
     return sendLive(liveSockets(this.ctx, current.device_hash), liveMessage(hint)) > 0;
   }
-  /** Room, duel and queue hints in one call, in order, each as liveHint sends it (a duel room's turn, duels/news.ts sendTurnHints; a queue match, queue/routes.ts). Friends hints never ride here. */
+  /** Room, duel and queue hints in one call, in order, each as liveHint sends it (a duel room's turn, duels/news.ts sendTurnHints; a queue match, queue/routes.ts). Friends and presence hints never ride here. */
   async liveHints(owner: string, hints: LiveHint[]): Promise<boolean> {
     let sent = false;
     // Each on its own, so a failed room hint never drops the duel's.
-    for (const hint of Array.isArray(hints) ? hints.slice(0, 2) : []) if (validLiveHint(hint) && hint.kind !== "friends") sent = await this.liveHint(owner, hint).catch(() => false) || sent;
+    for (const hint of Array.isArray(hints) ? hints.slice(0, 2) : []) if (validLiveHint(hint) && hint.kind !== "friends" && hint.kind !== "presence") sent = await this.liveHint(owner, hint).catch(() => false) || sent;
     return sent;
   }
   private acceptedFriend(identity: Identity, peer: string, requestId: string): boolean {
@@ -657,6 +662,7 @@ export class Player extends DurableObject<Env> {
   private safetyToken = randomToken(16);
   /** Called by SafetyProfile after it stores a block that involves this player. */
   rotateSafetyToken(): void {
+    this.onlinePushed.clear();
     this.safetyToken = randomToken(16); this.friendBlocks = { generation: randomToken(16), clear: new Map(), hidden: new Map() };
     // A block changes this player's list (a name, dot and Join go away), so a cached page is stale: a content-free,
     // non-granting hint, to this player's own open sockets only. The phone reads the list on its own floor.
@@ -672,6 +678,12 @@ export class Player extends DurableObject<Env> {
    * evicted instance keeps nothing.
    */
   private friendBlocks: { generation: string; clear: Map<string, number>; hidden: Map<string, number> } = { generation: randomToken(16), clear: new Map(), hidden: new Map() };
+  /** What the list read's block memo says of one friend now: "clear", "hidden" (one of the pair blocked the other), or "unknown". */
+  private friendBlockState(peer: string): "clear" | "hidden" | "unknown" {
+    const now = Date.now(), memo = this.friendBlocks;
+    if (now - (memo.hidden.get(peer) ?? -Infinity) < FRIEND_BLOCK_HIDDEN_MS) return "hidden";
+    return now - (memo.clear.get(peer) ?? -Infinity) < FRIEND_BLOCK_CLEAR_MS ? "clear" : "unknown";
+  }
   private friendBlocksKnown(links: readonly FriendLink[]): FriendBlockMemo {
     const now = Date.now(), memo = this.friendBlocks, linked = links.map(link => link.player_id);
     return { generation: memo.generation, clear: linked.filter(id => now - (memo.clear.get(id) ?? -Infinity) < FRIEND_BLOCK_CLEAR_MS),
@@ -700,7 +712,7 @@ export class Player extends DurableObject<Env> {
    * `blocks` (the friends list read): `true` adds the block checks this instance already holds (`block_memo`); a memo the
    * read filled in is kept, unless a block came in between.
    */
-  friendList(owner: string, deviceHash: string, refresh = true, withName = false, withUsername = false, blocks?: true | FriendBlockMemo): Outcome<SocialState & { display_name?: string | null; username?: string | null; block_memo?: FriendBlockMemo }> {
+  friendList(owner: string, deviceHash: string, refresh = true, withName = false, withUsername = false, blocks?: true | FriendBlockMemo): Outcome<SocialState & { display_name?: string | null; username?: string | null; block_memo?: FriendBlockMemo; presence_until?: number }> {
     const identity = this.identity();
     if (!identity || identity.state !== "active" || !equalHash(identity.device_hash, deviceHash) || identity.player_id !== owner) return fail(401, "invalid_auth");
     const social = this.social(identity), now = Date.now();
@@ -713,15 +725,16 @@ export class Player extends DurableObject<Env> {
     social.links = social.links.filter(link => link.accepted || link.created_at + FRIEND_REQUEST_TTL_MS > now);
     social.next_refresh_at = now + FRIEND_REFRESH_SECONDS * 1000;
     this.writeSocial(identity, social, false);
-    return ok(blocks === true ? { ...social, block_memo: this.friendBlocksKnown(social.links) } : social);
+    return ok(blocks === true ? { ...social, block_memo: this.friendBlocksKnown(social.links), presence_until: this.presenceExpiryForIdentity(identity) } : social);
   }
   /** Binding only; list callers must also check the opposite edge and blocks. */
-  /** `withName`: also this player's display name; the friends list shows it only on an accepted row. `withUsername`: their username, shown on every row. */
-  friendEdge(owner: string, peer: string, withName = false, withUsername = false, withLook = false): FriendEdge | null {
+  /** `withLook`: also this player's worn look. `readerLeaseEnd` (the friends list read only): when `peer`'s own presence lease ends, 0 if none. This read proves `peer` is online now, so a phone of this player with a socket open is told (announceReader). `withName`: also this player's display name; the friends list shows it only on an accepted row. `withUsername`: their username, shown on every row. */
+  friendEdge(owner: string, peer: string, withName = false, withUsername = false, withLook = false, readerLeaseEnd = 0): FriendEdge | null {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner || identity.state !== "active") return null;
     const social = this.social(identity), link = social.links.find(x => x.player_id === peer);
     if (!link || !link.accepted && link.created_at + FRIEND_REQUEST_TTL_MS <= Date.now()) return null;
+    if (readerLeaseEnd > Date.now() && link.accepted && flags.liveConnection(this.env)) this.announceReader(identity, peer, link.request_id, readerLeaseEnd);
     return { link, shared_room: social.shared_room, presence_expires_at: link.accepted ? this.presenceExpiryForIdentity(identity) : 0,
       ...(withName ? { display_name: identity.display_name ?? null } : {}), ...(withUsername ? { username: identity.username ?? null } : {}),
       ...(withLook ? { look: wornLook(this.ctx.storage) } : {}) };
@@ -1068,6 +1081,22 @@ export class Player extends DurableObject<Env> {
     if (outcomes.some(value => value.status === "retry" || value.status === "unconfigured")) return { status: "retry", retry_after_ms: Math.max(0, ...outcomes.map(value => value.retry_after_ms ?? 0)) };
     if (outcomes.length > 0 && outcomes.every(value => value.status === "cancelled")) return { status: "cancelled" };
     return { status: "done" };
+  }
+  /** Friends this player's socket was last told about, and the lease end it was told (memory only; a lost entry only repeats a hint). */
+  private readonly onlinePushed = new Map<string, number>();
+  /**
+   * `peer`'s list read just looked at this player's presence and `peer` has a live lease. If this player has a socket open
+   * (their Friends page is up) it is told once per lease, in this same call: no request, no row, no timer. Runs the friend
+   * hint's own checks (accepted link, blocks, memo first) on this player's side; nothing reaches a socket a list read would not show.
+   */
+  private announceReader(identity: Identity, peer: string, requestId: string, leaseEnd: number): void {
+    const now = Date.now(), seconds = Math.min(90, Math.ceil((leaseEnd - now) / 1000));
+    if (seconds < 1 || (this.onlinePushed.get(peer) ?? 0) > now) return;
+    if (!liveSockets(this.ctx, identity.device_hash).length) return;
+    this.onlinePushed.delete(peer);
+    if (this.onlinePushed.size >= MAX_FRIENDS) this.onlinePushed.delete(this.onlinePushed.keys().next().value!);
+    this.onlinePushed.set(peer, now + seconds * 1000);
+    this.ctx.waitUntil(this.liveHint(identity.player_id, { kind: "presence", from: peer, request_id: requestId, seconds }).catch(() => false));
   }
   /** Lease rows added or removed lately (presence.ts PRESENCE_CHANGES_PER_MINUTE); memory only. */
   private readonly presenceChanges = presenceChangeBudget();

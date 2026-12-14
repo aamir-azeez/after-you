@@ -68,6 +68,7 @@ var live: Node:
 		live = value
 		if is_instance_valid(value):
 			value.friends_changed.connect(_live_hint)
+			value.friend_online.connect(_live_online)
 			value.missed_hints.connect(func(_since_ms: int) -> void: _live_hint(false))
 var shareable_room: Dictionary = {}
 var room_title := ""
@@ -238,6 +239,9 @@ func _layout() -> void:
 	_countdown.visible = not narrow
 	if changed: _render()
 	else: _fit_utilities()
+
+func _live_online(player_id: String, request_id: String, seconds: int) -> void:
+	if client != null and client.note_online(player_id,request_id,seconds): _render_when_free()
 
 func _live_hint(granted: bool) -> void:
 	if client != null: client.hint(granted)

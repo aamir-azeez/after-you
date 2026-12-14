@@ -33,7 +33,8 @@ export type LiveHint =
   | { kind: "room"; room_id: string; revision: number }
   | { kind: "friends"; from: string; request_id: string }
   | { kind: "duels"; duel_id: string | null; at: number }
-  | { kind: "queue"; mode: "duel" | "friend"; at: number };
+  | { kind: "queue"; mode: "duel" | "friend"; at: number }
+  | { kind: "presence"; from: string; request_id: string; seconds: number };
 /**
  * What the phone receives. A hint names nothing the phone could not already read.
  * `friends_changed` (a friend's shared room, an accepted request) comes with an
@@ -45,9 +46,12 @@ export type LiveHint =
  * `queue_changed` (queue/routes.ts): a match was made for one of this player's queues in `mode`, so the phone reads
  * GET /v1/queue/<mode>/me. A queue that ended, expired or paused sends none; the phone finds out at its next read.
  * Older apps ignore the type.
+ * `friend_online` (a friend's presence lease just began, sent only to a friend whose list read looked at it lately): the row
+ * `friend` / `request` (both already on the list) is online for `seconds`, as a list read would say. It opens no read and grants none.
  */
 export type LiveMessage = { type: "room_changed"; room: string; seq: number } | { type: "friends_changed" } | { type: "friend_requests_changed" }
-  | { type: "duels_changed"; duel?: string; at: number } | { type: "queue_changed"; mode: "duel" | "friend"; at: number };
+  | { type: "duels_changed"; duel?: string; at: number } | { type: "queue_changed"; mode: "duel" | "friend"; at: number }
+  | { type: "friend_online"; friend: string; request: string; seconds: number };
 type Attachment = { device_hash: string; opened_at: number };
 
 export function validLiveHint(value: unknown): value is LiveHint {
@@ -57,12 +61,15 @@ export function validLiveHint(value: unknown): value is LiveHint {
   if (hint.kind === "friends") return Object.keys(hint).length === 3 && typeof hint.from === "string" && ID_PATTERN.test(hint.from) && typeof hint.request_id === "string" && ID_PATTERN.test(hint.request_id);
   if (hint.kind === "duels") return Object.keys(hint).length === 3 && (hint.duel_id === null || (typeof hint.duel_id === "string" && DUEL_ID_PATTERN.test(hint.duel_id))) && Number.isSafeInteger(hint.at) && Number(hint.at) >= 0;
   if (hint.kind === "queue") return Object.keys(hint).length === 3 && (hint.mode === "duel" || hint.mode === "friend") && Number.isSafeInteger(hint.at) && Number(hint.at) >= 0;
+  if (hint.kind === "presence") return Object.keys(hint).length === 4 && typeof hint.from === "string" && ID_PATTERN.test(hint.from) && typeof hint.request_id === "string" && ID_PATTERN.test(hint.request_id)
+    && Number.isSafeInteger(hint.seconds) && Number(hint.seconds) >= 1 && Number(hint.seconds) <= 90;
   return false;
 }
 const DUEL_ID_PATTERN = /^[a-f0-9]{32}$/;
 export function liveMessage(hint: LiveHint): LiveMessage {
   if (hint.kind === "duels") return { type: "duels_changed", ...(hint.duel_id ? { duel: hint.duel_id } : {}), at: hint.at };
   if (hint.kind === "queue") return { type: "queue_changed", mode: hint.mode, at: hint.at };
+  if (hint.kind === "presence") return { type: "friend_online", friend: hint.from, request: hint.request_id, seconds: hint.seconds };
   return hint.kind === "room" ? { type: "room_changed", room: hint.room_id, seq: hint.revision } : { type: "friends_changed" };
 }
 
