@@ -2,7 +2,7 @@ extends Control
 ## A turn ending's round badge (turn_endings.gd): the spirit's head drawn flat
 ## with the ending's expression (empty_state_art.gd, the game's own face
 ## shapes) and the picture of what ended the turn (PICTURES): bubbles, spray, a falling,
-## floating or thrown item, a clock. Drawn once; nothing moves, so Reduce motion needs nothing.
+## floating or thrown item, a clock, a slip on a pebble, a ring arrow. Drawn once; nothing moves, so Reduce motion needs nothing.
 ##   var badge := EndingBadge.new(); badge.setup(ending, 118.0)
 const Art = preload("res://presentation/empty_state_art.gd")
 const RIM := Color("2a6d70")
@@ -19,6 +19,8 @@ const PICTURES := {
 	"floated": {"draw": "floated", "head": Vector2(-0.22, -0.2), "half": 0.44, "look": Vector2(1.0, 1.0), "water": 0.42},
 	"thrown": {"draw": "thrown", "head": Vector2(-0.2, 0.02), "half": 0.46, "look": Vector2(1.0, -0.6)},
 	"clock": {"draw": "clock", "head": Vector2(-0.2, -0.05), "half": 0.46},
+	"slipped": {"draw": "slipped", "head": Vector2(-0.16, -0.14), "half": 0.46, "tilt": 0.32, "look": Vector2(1.0, 0.8)},
+	"again": {"draw": "again", "head": Vector2(0.0, 0.0), "half": 0.42},
 }
 
 var _ending: Dictionary = {}
@@ -41,7 +43,7 @@ func _draw() -> void:
 	var scale := radius * half / (Art.Look.HEAD_HALF.x * Art.UNIT)
 	# Drawn as a face alone, the head is centred on the transform's origin.
 	var at := Transform2D(0.0, Vector2(scale, scale), 0.0, center + head * radius)
-	Art.spirit(self, at, {"color": str(_ending.get("color", "peach")), "eyes": str(_ending.get("badge", "dot")), "look": picture.get("look", Vector2.ZERO)}, true)
+	Art.spirit(self, at, {"color": str(_ending.get("color", "peach")), "eyes": str(_ending.get("badge", "dot")), "look": picture.get("look", Vector2.ZERO), "tilt": picture.get("tilt", 0.0)}, true)
 	var level := center.y + radius * float(picture.get("water", 1.0))
 	if picture.has("water"):
 		draw_colored_polygon(_water(center, radius * 0.93, level), Color(WATER, 0.82))
@@ -126,3 +128,26 @@ func _water(center: Vector2, radius: float, level: float) -> PackedVector2Array:
 		var angle := lerpf(start, PI - start, float(index) / 24.0)
 		points.append(center + Vector2(cos(angle), sin(angle)) * radius)
 	return points
+
+## A smooth pebble the spirit slid on, with speed lines behind its feet (a Hard turn that could not be kept).
+func _draw_slipped(center: Vector2, radius: float, _level: float) -> void:
+	for spec: Array in [[0.46, -0.45, -0.22], [0.56, -0.38, -0.12], [0.66, -0.45, -0.2]]:
+		draw_line(center + Vector2(float(spec[1]), float(spec[0])) * radius, center + Vector2(float(spec[2]), float(spec[0])) * radius, LINE, maxf(2.0, radius * 0.04), true)
+	var at := Transform2D(-0.12, Vector2(radius, radius), 0.0, center + Vector2(0.4, 0.55) * radius)
+	var stone := Art.ellipse(Vector2.ZERO, Vector2(0.36, 0.2))
+	Art.edged(self, at, stone, maxf(1.5, radius * 0.03), Art.INK)
+	Art.fill(self, at, stone, Art.STEP.lightened(0.25))
+	Art.fill(self, at, Art.ellipse(Vector2(-0.08, -0.05), Vector2(0.12, 0.045)), Art.PAPER)
+
+## A ring arrow curling round the spirit: a stage started over (Hard).
+func _draw_again(center: Vector2, radius: float, _level: float) -> void:
+	var start := deg_to_rad(-35.0)
+	var end := deg_to_rad(-320.0)
+	var points := PackedVector2Array()
+	for step in range(33):
+		points.append(center + Vector2.from_angle(lerpf(start, end, float(step) / 32.0)) * radius * 0.68)
+	draw_polyline(points, LINE, maxf(3.0, radius * 0.09), true)
+	var tip := points[points.size() - 1]
+	var along := (tip - points[points.size() - 2]).normalized()
+	var side := along.orthogonal()
+	draw_colored_polygon(PackedVector2Array([tip + along * radius * 0.24, tip + side * radius * 0.17, tip - side * radius * 0.17]), LINE)

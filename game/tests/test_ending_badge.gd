@@ -36,5 +36,11 @@ func _run() -> void:
 		var badge: Dictionary = HardModeView.failure_badge({"reason": reason, "by": "friend"})
 		_check(EndingBadge.PICTURES.has(str(badge.get("picture", ""))) and badge.color == "mint", "Hard reason %s shows a real picture" % reason)
 	_check(HardModeView.failure_badge({"reason": "drowned"}).picture == "bubbles" and HardModeView.failure_badge({"reason": "dropped"}).picture == "dropped", "Hard drowned and dropped match the card's")
+	var pictures := {}
+	for reason: String in HardMode.REASONS:
+		var picture := str(HardModeView.failure_badge({"reason": reason}).picture)
+		_check(not pictures.has(picture), "Hard reason %s has its own picture, not %s's" % [reason, pictures.get(picture, "")])
+		pictures[picture] = reason
+	_check(HardModeView.failure_badge({"reason": "failed_turn"}).picture == "slipped" and HardModeView.failure_badge({"reason": "retry"}).picture == "again", "Hard failed_turn slips and retry shows the ring arrow, neither a fall")
 	print("AFTER YOU ENDING BADGE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
