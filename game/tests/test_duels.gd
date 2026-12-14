@@ -548,6 +548,23 @@ func _pages() -> void:
 	await process_frame
 	var gone: Node = lobby.find_child("DuelsEmpty", true, false).find_child("EmptyState", true, false)
 	_check(gone == null or gone.is_queued_for_deletion(), "and it goes once a duel arrives")
+	# One empty tab with the other full keeps its own art and title under the tab.
+	lobby.show_lobby(Client.valid_lobby({"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [_wire("decided", {"duel_id": "d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2d2", "result": {"outcome": "won", "reason": "faster", "margin_ticks": 30}})]}))
+	lobby.show_tab("going")
+	await process_frame
+	var going_empty: Node = lobby.find_child("DuelsTabEmpty", true, false)
+	_check(going_empty != null and going_empty.art == Lobby.EMPTY_ART and _has_text(going_empty, PlayerCopy.DUELS_NO_GOING_TITLE) and _has_text(going_empty, PlayerCopy.DUELS_NO_DUELS), "an empty Going tab shows its art, title and line")
+	var ghost_tiles: Array = going_empty._layout().cards if going_empty != null else []
+	var ghost_widths_ok := not ghost_tiles.is_empty()
+	for ghost: Rect2 in ghost_tiles: ghost_widths_ok = ghost_widths_ok and is_equal_approx(ghost.size.x, Lobby.TILE_WIDTH) and ghost.size.y > Lobby.TILE_PICTURE_COMPACT
+	_check(ghost_widths_ok and going_empty.tile.x == Lobby.TILE_WIDTH and going_empty.tile.z == Lobby.TILE_GAP, "the empty Going tab's ghost tiles are the real tiles' width")
+	lobby.show_lobby(lobby_data)
+	await process_frame
+	lobby.show_tab("finished")
+	lobby.show_lobby(Client.valid_lobby({"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [_wire()]}))
+	await process_frame
+	var finished_empty: Node = lobby.find_child("DuelsTabEmpty", true, false)
+	_check(finished_empty != null and finished_empty.art == "rooms_completed" and _has_text(finished_empty, PlayerCopy.DUELS_NO_FINISHED_TITLE) and _has_text(finished_empty, PlayerCopy.DUELS_NO_FINISHED), "an empty Finished tab shows its art, title and line")
 	lobby.close()
 	await process_frame
 
