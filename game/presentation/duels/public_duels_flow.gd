@@ -505,7 +505,6 @@ func _failure_text(answer: Dictionary) -> String:
 		"public_duels_off": return PlayerCopy.PUBLIC_TURN_ON_FIRST
 		"partner_public_off": return PlayerCopy.PUBLIC_PARTNER_OFF % partner
 		"partner_rules_required": return PlayerCopy.PUBLIC_PARTNER_RULES % partner
-		"public_paused": return PlayerCopy.PUBLIC_PAUSED
 		"public_list_full": return PlayerCopy.PUBLIC_LIST_FULL
 		"terms_acceptance_required": return PlayerCopy.PUBLIC_RULES_FIRST
 		"duel_limit_reached": return PlayerCopy.DUELS_LIMIT % flow.client().limit()

@@ -127,7 +127,7 @@ const DISPLAY_NAME_ERRORS := {
 	"characters": "Use letters, numbers and spaces.",
 	"invalid_display_name": "Use letters, numbers and spaces.",
 	"display_name_refused": "That name isn't allowed. Try another.",
-	"display_name_limited": "You've changed your name a few times today. Try again tomorrow.",
+	"display_name_limited": "You've changed your name a few times lately. Try again in a little while.",
 	"display_name_locked": "You can't set a name right now. You can still keep your " + CREATURE + " name.",
 	"pollen_short": "You need more Pollen for this change. Keeping your " + CREATURE + " name is always free.",
 	"name_change_price": "The price of a name change just changed. Check it and save again.",
@@ -885,6 +885,8 @@ const HARD_ROOM_TAG := "Hard"
 
 # Typed share codes and invite links. FRIEND_CODE_INVALID is the existing add-friend error.
 const FRIEND_CODE_INVALID := "Invalid friend code"
+const FRIEND_CODE_UNKNOWN := "We couldn't find that friend code. Check the spelling and try again."
+const FRIEND_JOIN_WAIT := "Give it a moment, then tap Join again."
 const FRIEND_CODE_OWN := "This is your own friend code."
 # The server's friend_list_full (your list) and friend_list_full_peer (theirs) answers to Add friend.
 const FRIEND_LIST_FULL := "Your friend list is full. Remove a friend to add someone new."
@@ -1556,6 +1558,8 @@ const PLATFORM_GAMES_SAVE_DESCRIPTION := "After You progress"
 const PLATFORM_GAMES_UNAVAILABLE := "Not available on this phone."
 const PLATFORM_GAMES_CHECKING := "Checking…"
 const PLATFORM_GAMES_SIGNED_OUT := "Not signed in."
+const PLATFORM_GAMES_SIGN_IN_TIMEOUT := "Sign in took too long. Tap Sign in to try again."
+const PLATFORM_GAMES_SIGN_IN_FAILED := "Sign in didn't work. Tap Sign in to try again."
 const PLATFORM_GAMES_SIGNED_IN := "Signed in."
 const PLATFORM_GAMES_OFFLINE := "Offline. Trying again later…"
 const PLATFORM_GAMES_TRY_LATER := "Couldn't connect. Trying again later…"
@@ -2776,10 +2780,10 @@ const ERR_LINES := {
 	"friend_request_changed": "That request just changed. Your list is updating.",
 	"friend_subscription_limit": "You can get hosting alerts from only so many friends. Turn one off to add another.",
 	"friend_unavailable": "That friend isn't available right now. They may have taken back the request.",
-	"friend_not_found": "We couldn't find that friend code. Check the spelling and try again.",
+	"friend_not_found": FRIEND_CODE_UNKNOWN,
 	"player_blocked": "You can't do that with this player.",
 	"friend_room_unavailable": "That friend's room isn't open right now.",
-	"friend_not_joinable": "That room can't be joined right now. Ask your friend to share it again.",
+	"friend_not_joinable": "That room isn't open any more. Ask your friend to share it again.",
 	"room_member_left": "Your friend left this room, so this turn can't be sent. " + ROOM_TURN_KEPT,
 	"hard_run_over": "This run is over, so this turn can't be sent. " + ROOM_TURN_KEPT,
 	"history_offload_active": "This room is tidying up its memories. Try again in a minute. " + ROOM_TURN_KEPT,
@@ -2790,6 +2794,8 @@ const ERR_LINES := {
 	"incomplete_second_turn": "That turn wasn't finished, so it wasn't sent. Play it through to the end.",
 	"room_exists": "That room code is already taken. Make a new room and try again.",
 	"room_finished": ERR_ROOM_FINISHED,
+	"public_paused": PUBLIC_PAUSED,
+	"entry_not_found": "That time is gone from the board, so there's nothing to report.",
 	"duels_disabled": "Duels are switched off for now. Check back soon.",
 	"duel_not_found": "That duel is no longer open.",
 	"duel_not_running": "That duel is no longer open.",

@@ -132,6 +132,7 @@ func _run() -> void:
 	# A daily report limit is final for today: the saved report goes, so Report opens again later.
 	server.limit_reports = true
 	check(not await client.report(TARGET, "harassment") and client.last_code == "report_rate_limited" and client.pending_report().is_empty(), "a daily limit clears the saved report")
+	check(client.last_error.contains("wasn't sent") and client.retry_helps, "a daily limit says the report was not sent and that waiting helps")
 	server.limit_reports = false
 	var photo := {"turn_id": "t0-1-b", "photo_revision": 2, "sha256": "photo".sha256_text()}
 	server.drop = true

@@ -464,6 +464,9 @@ func status_line() -> String:
 		SignIn.SIGNED_OUT:
 			if sign_in_code == "offline": return PlayerCopy.PLATFORM_GAMES_OFFLINE
 			if sign_in_code in ["unavailable", "not_configured"]: return PlayerCopy.PLATFORM_GAMES_UNAVAILABLE
+			# A sheet the player closed (or a plain signed out check) is just "Not signed in"; a try that went wrong says so.
+			if sign_in_code == "timeout": return PlayerCopy.PLATFORM_GAMES_SIGN_IN_TIMEOUT
+			if sign_in_code == "failed": return PlayerCopy.PLATFORM_GAMES_SIGN_IN_FAILED
 			return PlayerCopy.PLATFORM_GAMES_SIGNED_OUT
 	match link_state:
 		LINK_LINKED: return PlayerCopy.PLATFORM_GAMES_LINKED

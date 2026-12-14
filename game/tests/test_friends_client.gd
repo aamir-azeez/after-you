@@ -81,6 +81,7 @@ func _run() -> void:
 	check(not (await client.join_friend(page().friends[0])).is_empty(),"verified chapter invitation allowed")
 	var count := calls.size()
 	check((await client.join_friend(page().friends[0])).is_empty() and calls.size() == count,"Repeated Join is held by a short local cooldown without HTTP")
+	check(client.last_error == PlayerCopy.FRIEND_JOIN_WAIT,"A Join tap in the cooldown says to give it a moment")
 	now += Client.JOIN_COOLDOWN_MS
 	response.data.room_id = "dddddddddddddddddddddd"
 	check((await client.join_friend(page().friends[0])).is_empty() and calls.size() == count + 1,"mismatched room invitation rejected after an actual descriptor reply")
