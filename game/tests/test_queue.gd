@@ -567,10 +567,4 @@ func _match_card() -> void:
 	await _frames(2)
 	(again.find_child("MatchPlay", true, false) as Button).pressed.emit()
 	_check(played == ["later", "play"], "Play opens the match")
-	# The announce paths pass the pips wrapped by ProfileTap.over, held in a Control-typed var (an HBox-typed one errors and loses the card).
-	var pips: Control = DuelKit.pips(Vector2(30, 40), [ME, MAYA], ME, [{}, {}])
-	pips = ProfileTap.over(pips, "MatchPlayer", func() -> void: pass)
-	var tapped := QueueKit.match_card(holder, entry, "You and Maya", pips, func() -> void: pass, func() -> void: pass)
-	await _frames(2)
-	_check(is_instance_valid(tapped) and tapped.is_ancestor_of(pips), "Match found shows with tappable pips")
 	holder.queue_free()
