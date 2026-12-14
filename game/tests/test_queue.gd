@@ -174,6 +174,8 @@ func _entries() -> void:
 	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "matched", "levels": ["a"]}).is_empty(), "A matched entry needs its match")
 	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "waiting", "levels": ["a"]}).wait_s == -1, "No wait sent reads as unknown")
 	_check(QueueKit.wait_text(180) == "about 3 min" and QueueKit.wait_text(30) == PlayerCopy.QUEUE_WAIT_SHORT and QueueKit.wait_text(-1) == PlayerCopy.QUEUE_WAIT_NONE, "The shortest wait reads in minutes")
+	_check(QueueKit.leave_refusal("queue_matching") == PlayerCopy.QUEUE_MATCHING and QueueKit.leave_refusal("") == PlayerCopy.QUEUE_FAILED, "Leave during a match being made says so")
+	_check(QueueKit.join_refusal("queue_full", 5) == PlayerCopy.QUEUE_SERVICE_FULL and QueueKit.join_refusal("duels_busy", 5) == PlayerCopy.QUEUE_SERVICE_FULL, "A full queue service says so")
 
 func _joins() -> void:
 	var server := Server.new()

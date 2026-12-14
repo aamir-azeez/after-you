@@ -2649,7 +2649,7 @@ const ROOMS_API_DA75E6F7A674 := "A room request is already in progress."
 # Online room connection and request errors — Status or error (request json)
 const ROOMS_API_7795AD99E31E := "Unable to connect."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_D48EF12F6094 := "This room was changed by your friend. Refresh before reviewing your turn again."
+const ROOMS_API_D48EF12F6094 := "Your friend moved while you were playing. Open the room again to see it."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_C28981B82853 := "Now it's your friend's turn. Your rehearsal has been kept."
 # Online room connection and request errors — Status or error (error message)
@@ -2661,13 +2661,13 @@ const ROOMS_API_5CC5F70801E3 := "There are already two players in this room."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_62C9BE05BAC1 := "This invitation expired. Request a new room code from your friend."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_D49E99BBEA43 := "The invitation code was not found."
+const ROOMS_API_D49E99BBEA43 := "We couldn't find that room. Check the code, or ask your friend for a new one."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_57B8AA801916 := "Verify the invitation code and repeat the process."
+const ROOMS_API_57B8AA801916 := "That code doesn't look right. Check it and try again."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_A7ACF38988EE := "This room is not available or has been removed."
+const ROOMS_API_A7ACF38988EE := "This room is gone. Your friend may have closed it. Replays saved on your phone stay."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_1E67482A5FA2 := "This room has been removed."
+const ROOMS_API_1E67482A5FA2 := "This room is gone. Your friend may have closed it. Replays saved on your phone stay."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_93CCDC2D04DB := "The room host needs Full Journey to continue to this island."
 # Online room connection and request errors — Status or error (error message)
@@ -2675,25 +2675,25 @@ const ROOMS_API_5E389F16D75A := "The store was unable to confirm the unlock of t
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_0D1594F23669 := "Before going to the next island, invite your friend."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_EB1D2050F3FD := "The identity you saved on this device is no longer valid. Use your recovery code in Account & recovery."
+const ROOMS_API_EB1D2050F3FD := "This phone lost its sign in. Open Account & recovery and use your recovery code."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_E8B889FD37A2 := "The identity and recovery code were not matched."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_6B7E9BF8BFEB := "This saved request no longer matches the turn it was created for. It is on hold for review."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_1AFC0FA5D7E2 := "This recording requires an app version that is compatible."
+const ROOMS_API_1AFC0FA5D7E2 := "This room needs a newer version of After You. Update the game and open it again."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_B22D5D3F4AA1 := "Online Relay creation and submissions are suspended. Your existing rooms and drafts are kept."
+const ROOMS_API_B22D5D3F4AA1 := "Online rooms are paused for a short while. Your rooms and turns are kept."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_C4C651453BA5 := "This Relay chapter requires a compatible app version."
+const ROOMS_API_C4C651453BA5 := "This room needs a newer version of After You. Update the game and open it again."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_1E1E03A869B2 := "This contribution needs a compatible Relay app version."
+const ROOMS_API_1E1E03A869B2 := "This room needs a newer version of After You. Update the game and open it again."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_238B348B3278 := "No receipt has been received for that saved request. The exact request can be retried."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_C3BA080A81FF := "This room's retained history has reached its limit. Old memories are still there."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_C35F1BDB3CB6 := "Recover or reload your identity before checking this room."
+const ROOMS_API_C35F1BDB3CB6 := "This phone lost its sign in. Open Account & recovery and use your recovery code."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_B0F756999849 := "This service does not support this feature. Your saved progress is kept."
 # Community, report and block errors — Status or error (fail)
@@ -2723,6 +2723,7 @@ const SAFETY_CLIENT_C000D9B0CCAE := "The service was not reached by safety contr
 # with ROOM_TURN_KEPT is for a turn being sent, whose rehearsal stays on the phone.
 const ERR_UNREACHED := "Couldn't reach the server. Check your connection and try again."
 const ERR_SERVER_BUSY := "The server is busy right now. Try again in about a minute."
+const CHALLENGE_OVER := "That challenge is over. Your list is updated."
 const ERR_UNKNOWN := "Something went wrong on our side. Try again in a bit."
 const ERR_SLOW_DOWN := "That's a lot of taps at once."
 const ERR_WAIT_SOON := "Try again in a little while."
@@ -2784,6 +2785,14 @@ const ERR_LINES := {
 	"usernames_disabled": "Usernames are switched off for now. Check back soon.",
 	"service_unavailable": ERR_SERVER_BUSY,
 	"server_busy": ERR_SERVER_BUSY,
+	"energy_unavailable": ERR_SERVER_BUSY,
+	"duels_busy": ERR_SERVER_BUSY,
+	"challenge_withdrawn": CHALLENGE_OVER,
+	"challenge_declined": CHALLENGE_OVER,
+	"challenge_expired": "That challenge ran out of time. Your list is updated.",
+	"challenge_pair_gone": "Your pair split up, so that challenge closed. Your list is updated.",
+	"party_invite_gone": "That invite was taken back.",
+	"duel_not_yours": "That duel isn't yours.",
 }
 ## Server codes where trying the same thing again can help, whatever the status says: a tap that
 ## ran into another, or a wait that ends. Any other code helps only for no answer, 429 and 5xx,
@@ -3914,6 +3923,9 @@ const QUEUE_LEAVE_NOTE := "You lose your place in line."
 const QUEUE_LEAVE_CONFIRM := "Leave queue"
 const QUEUE_FULL := "You are in %d queues already. Leave one to join another."
 const QUEUE_FAILED := "Couldn't change your queues. Try again."
+const QUEUE_MATCH_GONE := "That match is gone. Join the queue again and we'll find you another."
+const QUEUE_MATCHING := "A match was just found for you. It shows up in a moment."
+const QUEUE_SERVICE_FULL := "Queues are full right now. Try again in a few minutes."
 const QUEUE_FULL_JOURNEY := "One of you needs the Full Journey for some of these levels. Pick other levels."
 const QUEUE_NOT_OPEN := "One of you hasn't opened some of these levels yet. Pick other levels."
 const QUEUE_JOINED := "You're in the queue."

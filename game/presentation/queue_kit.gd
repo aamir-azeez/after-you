@@ -23,12 +23,17 @@ static func join_refusal(code: String, limit: int) -> String:
 	match code:
 		"public_paused": return PlayerCopy.PUBLIC_PAUSED
 		"queue_limit_reached": return PlayerCopy.QUEUE_FULL % limit
+		"queue_full", "duels_busy": return PlayerCopy.QUEUE_SERVICE_FULL
 		"terms_acceptance_required": return PlayerCopy.PUBLIC_RULES_FIRST
 		"full_journey_required": return PlayerCopy.QUEUE_FULL_JOURNEY
 		"chapter_not_open": return PlayerCopy.QUEUE_NOT_OPEN
 		"public_duels_off": return PlayerCopy.PUBLIC_TURN_ON_FIRST
 		"chapter_creation_disabled": return PlayerCopy.DUELS_CHAPTER_CLOSED
 	return PlayerCopy.QUEUE_FAILED
+
+## The words for a refused Leave: a match being made right now, or the plain failure.
+static func leave_refusal(code: String) -> String:
+	return PlayerCopy.QUEUE_MATCHING if code == "queue_matching" else PlayerCopy.QUEUE_FAILED
 
 static func wait_text(wait_s: int) -> String:
 	if wait_s < 0: return PlayerCopy.QUEUE_WAIT_NONE

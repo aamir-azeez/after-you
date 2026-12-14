@@ -489,13 +489,15 @@ func _announce() -> void:
 func _play_match(found: Dictionary) -> void:
 	var duel_id := str(found.match.duel_id)
 	var view := _kept_duel(duel_id)
+	var read := false
 	if view.is_empty():
 		var answer: Dictionary = await client().lobby()
 		if not is_open(): return
-		if answer.get("ok", false): screen.show_lobby(answer.lobby)
+		read = answer.get("ok", false)
+		if read: screen.show_lobby(answer.lobby)
 		view = _kept_duel(duel_id)
 	if view.is_empty():
-		host._toast(PlayerCopy.DUELS_ACTION_FAILED)
+		host._toast(PlayerCopy.QUEUE_MATCH_GONE if read else PlayerCopy.DUELS_ACTION_FAILED)
 		return
 	if view.status == "running": _play(view)
 	else: _open_duel(view)
@@ -566,7 +568,9 @@ func _queue_leave(entry: Dictionary, control: Control) -> void:
 		var answer: Dictionary = await queue().leave("duel", str(entry.entry_id))
 		if not is_open(): return
 		_show_queue()
-		if not answer.get("ok", false): host._toast(PlayerCopy.QUEUE_FAILED)
+		if not answer.get("ok", false):
+			host._toast(QueueKit.leave_refusal(str(answer.get("code", ""))))
+			if str(answer.get("code", "")) == "queue_matching": _read_queue()
 		elif answer.get("refunded", false): host._toast(PlayerCopy.QUEUE_REFUND))
 
 func _open_challenge() -> void:
