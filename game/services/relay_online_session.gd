@@ -504,7 +504,8 @@ func _load_capabilities(still: Callable) -> bool:
 	if not response.get("ok", false):
 		capabilities = {}
 		_supported_chapters.clear()
-		return _failure(response, PlayerCopy.RELAY_ONLINE_SESSION_268ED4C8A12F)
+		# Only a real server answer means no online chapters; a dead connection reads as unreachable.
+		return _failure(response, PlayerCopy.RELAY_ONLINE_SESSION_268ED4C8A12F if int(response.get("status", 0)) > 0 else "")
 	var data: Variant = response.get("data")
 	var checked := Registry.supported_capabilities(data)
 	if not checked.valid:

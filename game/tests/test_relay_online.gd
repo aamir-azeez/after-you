@@ -134,6 +134,7 @@ func _run() -> void:
 	await _adapter_lobby()
 	await _adapter_holds()
 	await _declined_hosting_can_join()
+	await _capabilities_outage_line()
 	await _waiting_viewers()
 	await _real_ui_flow()
 	_disk_boundaries()
@@ -332,6 +333,21 @@ func _declined_hosting_can_join() -> void:
 			var before: Dictionary = session.pending_lobby()
 			var calls: int = api.calls.size()
 			_check((await session.join_room("A1".repeat(10))).is_empty() and api.calls.size() == calls and Canonical.same(session.pending_lobby(),before), "An ambiguous or unsaved create cannot be silently discarded to join")
+		api.queue_free()
+		await process_frame
+
+## A dead connection while reading capabilities reads as unreachable; only a real server answer says no online chapters.
+func _capabilities_outage_line() -> void:
+	var copy := preload("res://presentation/player_copy.gd")
+	for status: int in [0, 503]:
+		var api := _api()
+		var identity := Identity.new()
+		identity.player = HOST
+		api.responder = func(_request: Dictionary):
+			return {"ok":false,"status":status,"code":"connection_interrupted" if status == 0 else "service_unavailable"}
+		var session := Session.new(api,identity.get_value,MemoryStore.new())
+		_check(not await session.load_capabilities(), "Capabilities read fails: %d" % status)
+		_check((session.last_error == copy.RELAY_ONLINE_SESSION_268ED4C8A12F) == (status > 0), "Only a real server answer shows the no-online-chapters line: %d" % status)
 		api.queue_free()
 		await process_frame
 

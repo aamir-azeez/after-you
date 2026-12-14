@@ -485,7 +485,7 @@ func _announce() -> void:
 	queue().mark_shown(found)
 	var others: Array = found.match.members.filter(func(id: Variant) -> bool: return str(id) != str(host.api.player_id))
 	var who := PlayerCopy.QUEUE_MATCH_WITH % (_name_of(others[0]) if not others.is_empty() else PlayerCopy.DUEL_PARTNER)
-	var pips := Kit.pips(Vector2(30, 40), [str(host.api.player_id), others[0] if not others.is_empty() else null], str(host.api.player_id), [{}, {}])
+	var pips: Control = Kit.pips(Vector2(30, 40), [str(host.api.player_id), others[0] if not others.is_empty() else null], str(host.api.player_id), [{}, {}])
 	var kept := _kept_duel(str(found.match.duel_id))
 	var partner := _match_partner(kept) if not kept.is_empty() else {}
 	var friends: Variant = host.get("friends_flow")
