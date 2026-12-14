@@ -313,8 +313,8 @@ func _render_party() -> void:
 	var pips := HBoxContainer.new()
 	pips.add_theme_constant_override("separation", 18)
 	# Full Journey shows under your own pip while it counts here (boost_percent: never on iPhone).
-	pips.add_child(_named_pip(PlayerCopy.DUEL_YOU, Kit.FIRST_PIP, true, boost_percent > 0))
-	if partner != null: pips.add_child(_named_pip(str(name_of.call(partner)) if name_of.is_valid() else "", Kit.SECOND_PIP, false, false, party.get("partner_look", {})))
+	pips.add_child(_named_pip(PlayerCopy.DUEL_YOU, Kit.FIRST_PIP, true, boost_percent > 0, {}, boost_percent > 0))
+	if partner != null: pips.add_child(_named_pip(str(name_of.call(partner)) if name_of.is_valid() else "", Kit.SECOND_PIP, false, false, party.get("partner_look", {}), boost_percent > 0))
 	line.add_child(pips)
 	var middle := VBoxContainer.new()
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -352,11 +352,11 @@ func _render_party() -> void:
 	Kit.icon_on(party_button, preload("res://assets/ui/settings/chevron.svg"), false, 20)
 	line.add_child(party_button)
 
-func _named_pip(label: String, color: Color, own: bool, full_journey: bool = false, look: Dictionary = {}) -> Control:
+func _named_pip(label: String, color: Color, own: bool, full_journey: bool = false, look: Dictionary = {}, small: bool = false) -> Control:
 	var column := VBoxContainer.new()
-	# With the Full Journey tag the pip is a little smaller and the tag tucks under the name, so the row keeps its height.
-	column.add_theme_constant_override("separation", -5 if full_journey else 0)
-	column.add_child(Kit.pip(Vector2(50, 56) if full_journey else Vector2(56, 64), color, own, look))
+	# While the Full Journey tag shows, both pips are a little smaller so the names share a line and the tag hangs below.
+	column.add_theme_constant_override("separation", -5 if small else 0)
+	column.add_child(Kit.pip(Vector2(50, 56) if small else Vector2(56, 64), color, own, look))
 	var name_label := Kit.text(label, 17)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(name_label)

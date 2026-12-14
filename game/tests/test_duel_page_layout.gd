@@ -92,7 +92,9 @@ func _test_screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	var safe := SafeArea.rect(root)
 	# Give up's cards too (board forfeit-finished A5, A6): your ask waiting, and your friend's question, the tallest card.
 	var states := {"your turn": {}, "waiting": {"turn": 1}, "finished": {"finished": true, "steps": 12, "turn": null}, "left": {"left": true},
-		"you asked": {"give_up": {"mode": "ask", "asked": 0, "asked_at": 5}}, "asked you": {"turn": 1, "give_up": {"mode": "ask", "asked": 1, "asked_at": 5}}}
+		"you asked": {"give_up": {"mode": "ask", "asked": 0, "asked_at": 5}}, "asked you": {"turn": 1, "give_up": {"mode": "ask", "asked": 1, "asked_at": 5}},
+		# Both pairs finished stage 4: the "Ahead by ..." strip shows above the cards (DuelModel.ahead_line).
+		"strip": {"steps": 4}, "strip waiting": {"steps": 4, "turn": 1}}
 	# Short names, and a partner with the longest name the game shows (services/display_names.gd MAX_LENGTH).
 	for partner: String in ["Maya", "Alexandra Marigold"]:
 		var lobby := DuelsScreen.new()
@@ -126,6 +128,8 @@ func _check_page(page: CanvasLayer, safe: Rect2, context: String) -> void:
 	var spacing := _bottom_spacing(page, safe)
 	# Where the card sits as drawn, before any scrolling: whole, above the page's bottom spacing (a long name may scroll).
 	if not context.ends_with("Marigold"): _check(card.get_global_rect().end.y <= safe.end.y - spacing + 1.0 and safe.grow(0.5).encloses(card.get_global_rect()), "%s: the turn card shows whole, %.1f above the safe bottom (wanted %.0f)" % [context, safe.end.y - card.get_global_rect().end.y, spacing])
+	var info := page.root.find_child("DuelInfo", true, false) as Control
+	if context.contains(", friend strip"): _check(info != null and info.is_visible_in_tree(), "%s: the Ahead by strip shows" % context)
 	var scroll := _scroll_of(card)
 	_check(scroll != null, "%s: the page body sits in a scroll" % context)
 	if scroll == null: return
