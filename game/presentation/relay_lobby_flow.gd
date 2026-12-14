@@ -140,9 +140,10 @@ func lobby_action(action: String, value: String = "", hard: bool = false, duel: 
 	if not await _step_current(generation, context):
 		return
 	if room_id.is_empty():
-		# An invitation that ran out is told by the expired game card (once per code); a code tried again gets the small line.
-		var told: bool = action == "join" and host.relay_session.last_lobby_code == "invite_expired" and ExpiredGames.note(str(host.api.player_id), ExpiredGames.INVITE, value)
-		host._return_to_room_hub("" if told else host.relay_session.last_error)
+		# An invitation that ran out also posts the Game expired card (once per code); the rooms-page line always shows.
+		if action == "join" and host.relay_session.last_lobby_code == "invite_expired":
+			ExpiredGames.note(str(host.api.player_id), ExpiredGames.INVITE, value)
+		host._return_to_room_hub(host.relay_session.last_error)
 		return
 	var hosted := {"api_version":2,"room_id":room_id}
 	var sharing: bool = bool(host.saves.data.settings.get("share_online_status", true))
