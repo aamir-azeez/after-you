@@ -14,6 +14,7 @@ extends SceneTree
 ## - Play with a friend: the Public / Host a room switch, the queue row (Levels and a confirmed Leave),
 ##   nothing new while the capability is off; the Match found card.
 const QueueClient = preload("res://services/queue_client.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
@@ -240,8 +241,13 @@ func _sprout() -> void:
 		# Expiry gives it back too, at the top it stays.
 		await client.join("friend", ["c"])
 		server.expire("friend")
+		var told: Array = []
+		ExpiredGames.listener = func(kind: String, extra: Dictionary) -> void: told.append([kind, extra.get("refunded")])
 		await client.read("friend")
-		_check(_meter(store).energy == top and client.take_refunds("friend") == 1 and client.take_refunds("friend") == 0, "Max %d: an expired queue's refund is told once, meter %d" % [top, _meter(store).energy])
+		await client.read("friend")
+		ExpiredGames.listener = Callable()
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(ExpiredGames.PATH))
+		_check(_meter(store).energy == top and told == [[ExpiredGames.QUEUE_FRIEND, true]], "Max %d: an expired queue's refund is told once, as an expired game, meter %d" % [top, _meter(store).energy])
 		_check(client.count("friend") == 0, "An expired queue leaves the list")
 		server.energy = top - 2
 		store.note_view(SERVER, ME, {"energy": server._part()})

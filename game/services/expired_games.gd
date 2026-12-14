@@ -1,0 +1,81 @@
+extends RefCounted
+## The one place a game that ran out of time is told to the player (owner, 2026-12-14): an online room
+## invite, a duel challenge nobody answered, a running duel nobody played in time, a public duel nobody
+## joined, a queue or a match found that ended with no game. Each reader (services/duels_client.gd,
+## services/queue_client.gd, presentation/relay_lobby_flow.gd) calls `note` with what it saw; the first
+## time for one game it keeps the game as seen and calls `listener` (main.gd opens
+## presentation/expired_game_card.gd), never again for the same game. The seen set is per player id, in
+## its own file through atomic_file, capped. The server says all of this already (duel status "expired",
+## a result reason "stalled" or "nobody_joined", a queue entry state "expired", the join code
+## "invite_expired"), so nothing here needs the server to change.
+const AtomicFile = preload("res://services/atomic_file.gd")
+
+const PATH := "user://expired-games.json"
+const MAX_PLAYERS := 8
+const MAX_SEEN := 80
+## A duel that ended longer ago than this is old news, not shown after an update or a new phone.
+const FRESH_MS := 14 * 86_400_000
+
+## The cases. A reader passes one of these as `kind`.
+const CHALLENGE_MINE := "challenge_mine"
+const CHALLENGE_THEIRS := "challenge_theirs"
+const DUEL_STALLED := "duel_stalled"
+const DUEL_NOBODY := "duel_nobody"
+const QUEUE_DUEL := "queue_duel"
+const QUEUE_FRIEND := "queue_friend"
+const INVITE := "invite"
+const KINDS := [CHALLENGE_MINE, CHALLENGE_THEIRS, DUEL_STALLED, DUEL_NOBODY, QUEUE_DUEL, QUEUE_FRIEND, INVITE]
+
+## Called with (kind, extra) when a game the player has not been told about expired.
+static var listener: Callable = Callable()
+
+static func _read(path: String) -> Dictionary:
+	var value: Variant = AtomicFile.read_json(path, func(candidate: Variant) -> bool: return candidate is Dictionary) if FileAccess.file_exists(path) else null
+	var out := {}
+	if not value is Dictionary: return out
+	for owner: Variant in value:
+		if owner is String and value[owner] is Array:
+			var keys: Array = []
+			for key: Variant in value[owner]:
+				if key is String and not (key as String).is_empty(): keys.append(key)
+			out[owner] = keys
+	return out
+
+## The seen key of one game: the case plus a short fingerprint of its id (a room code is never stored).
+static func key_of(kind: String, id: String) -> String:
+	return kind + ":" + id.sha256_text().substr(0, 16)
+
+static func seen(owner: String, kind: String, id: String, path: String = PATH) -> bool:
+	return _read(path).get(owner, []).has(key_of(kind, id))
+
+## Whether a duel's own `updated_ms` (server time, the moment it ended) is still worth telling.
+static func fresh(updated_ms: int) -> bool:
+	return updated_ms <= 0 or Time.get_unix_time_from_system() * 1000.0 - updated_ms < FRESH_MS
+
+## A game `id` of case `kind` ran out. Returns whether the card was asked for (false: seen before, no
+## listener, or not a known case). `extra` is for the card's words ({refunded: true} for a queue).
+static func note(owner: String, kind: String, id: String, extra: Dictionary = {}, path: String = PATH) -> bool:
+	if owner.is_empty() or id.is_empty() or not kind in KINDS or not listener.is_valid() or seen(owner, kind, id, path): return false
+	var held := _read(path)
+	var keys: Array = held.get(owner, [])
+	keys.append(key_of(kind, id))
+	while keys.size() > MAX_SEEN: keys.pop_front()
+	held.erase(owner)
+	while held.size() >= MAX_PLAYERS: held.erase(held.keys()[0])
+	held[owner] = keys
+	AtomicFile.write_text(path, JSON.stringify(held))
+	listener.call(kind, extra)
+	return true
+
+## A duel view read from the lobby: tells its expiry when it has one, and returns whether it did.
+## The case follows the server's own word: a challenge nobody answered (`status` expired; `mine` 0 sent it),
+## or a duel that ended with no result because nobody played (reason stalled) or nobody joined.
+static func tell_duel(owner: String, view: Dictionary, path: String = PATH) -> bool:
+	if not fresh(int(view.get("updated_ms", 0))): return false
+	var kind := ""
+	if view.get("status") == "expired": kind = CHALLENGE_MINE if int(view.get("mine", 0)) == 0 else CHALLENGE_THEIRS
+	elif view.get("status") == "unfinished" and view.get("result") is Dictionary:
+		match view.result.get("reason"):
+			"stalled": kind = DUEL_STALLED
+			"nobody_joined": kind = DUEL_NOBODY
+	return not kind.is_empty() and note(owner, kind, str(view.get("duel_id", "")), {}, path)

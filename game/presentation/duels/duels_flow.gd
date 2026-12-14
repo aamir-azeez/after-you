@@ -460,7 +460,6 @@ func _show_queue() -> void:
 	if not is_open(): return
 	var kept := queue()
 	screen.show_queue(kept.queued("duel"), kept.limit("duel"), kept.known("duel"))
-	if kept.take_refunds("duel") > 0: host._toast(PlayerCopy.QUEUE_EXPIRED_REFUND)
 	_announce()
 
 func _read_queue() -> void:
