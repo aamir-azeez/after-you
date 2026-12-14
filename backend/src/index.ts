@@ -110,7 +110,7 @@ async function ensurePremium(snapshot: RoomSnapshot, nextLevel: boolean, env: En
   await requireHostAccess(snapshot.host_id, env);
 }
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     try {
       const url = new URL(request.url); const path = url.pathname;
       const policy = publicPolicy(request, env); if (policy) return policy;
@@ -265,7 +265,7 @@ export default {
         const simulationVersion = legacySimulationVersion(input.simulation_version === undefined ? 1 : input.simulation_version);
         const invite_code = newInvite();
         const proposed: RoomLink = { room_id: await inviteRoomId(invite_code, 1), invite_code, host: true };
-        const link = unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.reserveRoom(key, proposed, settled), settleFromRoomIndex));
+        const link = unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.reserveRoom(key, proposed, settled), settleFromRoomIndex, work => ctx?.waitUntil(work)));
         return result(await env.ROOMS.getByName(link.room_id).initialize(link.room_id, playerId, link.invite_code, simulationVersion));
       }
       if (path === "/v1/rooms/join" && request.method === "POST") {
@@ -273,7 +273,7 @@ export default {
         const supportedSimulationVersion = legacySimulationVersion(input.simulation_version === undefined ? 1 : input.simulation_version);
         const code = parseInvite(input.invite_code), roomId = await inviteRoomId(code, 1);
         const alreadyLinked = (await player.listRooms()).some(link => roomLinkVersion(link) === 1 && link.room_id === roomId);
-        unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.addRoom({ room_id: roomId, invite_code: "", host: false }, settled), settleFromRoomIndex));
+        unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.addRoom({ room_id: roomId, invite_code: "", host: false }, settled), settleFromRoomIndex, work => ctx?.waitUntil(work)));
         const joined = await env.ROOMS.getByName(roomId).join(playerId, code, supportedSimulationVersion);
         if (!joined.ok) { if (!alreadyLinked) await player.removeRoom(roomId); return result(joined); }
         if (!await player.authorize(await bearerDigest(request))) {

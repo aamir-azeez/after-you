@@ -248,6 +248,11 @@ func _cloud_stop() -> void:
 	cloud.stop()
 	for sync: RefCounted in replays: sync.stop()
 
+## Whether this build has a platform sign-in at all: a phone with the plugin (its provider is
+## built after a short delay), or a test provider. Desktop and test builds have none.
+func has_provider() -> bool:
+	return provider != null or _native_present()
+
 ## Tests: a provider and a state file of their own (and a board file beside it), and no automatic start.
 func configure(test_provider: RefCounted, state_path: String) -> void:
 	_autostart = false
