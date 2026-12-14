@@ -397,6 +397,24 @@ func _pages() -> void:
 	var waiting := Client.valid_view(_wire("running", {"sides": [_wire().sides[0].merged({"turn": 1}, true), _wire().sides[1]]}))
 	page.show_duel(waiting)
 	_check(page.find_child("DuelPlay", true, false).text == PlayerCopy.DUEL_VIEW_TURNS and _has_text(page, PlayerCopy.DUEL_WAITING_TITLE % "Maya"), "while your partner plays: View turns")
+	_check(page.find_child("DuelViewTurns", true, false) == null, "One play button, never a second View turns beside Play your turn")
+	# Every other player's pip opens their overview once the flow hands the page its opener: your partner and the other pair.
+	var tapped: Array = []
+	for index: int in [0, 1]:
+		for slot: int in [0, 1]:
+			_check(page.find_child("DuelPlayer%d_%d" % [index, slot], true, false) == null, "No pip is a button without the opener")
+	page.view_player = func(index: int, slot: int) -> void: tapped.append([index, slot])
+	page.show_duel(waiting)
+	var wanted: Array = []
+	for index: int in [0, 1]:
+		for slot: int in [0, 1]:
+			var member: Variant = page.view.sides[index].members[slot]
+			var button := page.find_child("DuelPlayer%d_%d" % [index, slot], true, false) as Button
+			_check((button != null) == (member != null and str(member) != ME), "Seat %d_%d: a button exactly for another player" % [index, slot])
+			if button != null:
+				button.pressed.emit()
+				wanted.append([index, slot])
+	_check(not wanted.is_empty() and tapped == wanted, "Each pip hands its side and slot to the opener")
 	lobby.go_back()
 	await process_frame
 	_check(not is_instance_valid(page) or page.is_queued_for_deletion(), "Back closes the page over the lobby first")

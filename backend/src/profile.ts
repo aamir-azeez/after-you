@@ -15,7 +15,9 @@ import { levelOf, xpForLevel } from "./pollen/player-level";
 /**
  * GET /v1/profile/<ref> (PROFILES): one player's profile as the viewer may see it.
  *
- * `<ref>` is `me`, a friend's id (an accepted link, read from the viewer's own Player), or a seat the viewer shares:
+ * `<ref>` is `me`, the id of a friend or of a friend request still open either way (a link on the viewer's own Player), a
+ * player on a top 10 run who chose to show their name (`board:<board>:<entry>:<slot 0|1>`, `profile_refs_version` 1; the
+ * viewer's own slot reads as their own page), or a seat the viewer shares:
  * `duel:<board>:<duel>:<seat>` or `room:<room>:<role>` (host or guest, the other player's role). A seat is resolved here on the
  * server and the other player's id is never returned. There is no lookup by id alone, and every refusal (no link, not in the
  * duel or room, an empty seat, a block either way, the flag off for the route to fall through) is the same 404.
@@ -58,6 +60,7 @@ export async function profileView(source: ProfileSource, own: boolean, fruits: b
 }
 
 const notFound = () => new ApiError(404, "profile_not_found");
+const BOARD_REF = /^board:([a-z0-9-]{1,48}@[1-9][0-9]{0,3}):([a-f0-9]{32}):([01])$/;
 const DUEL_REF = /^duel:([a-z0-9-]{1,48}@[1-9][0-9]{0,3}):([a-f0-9]{32}):([0-3])$/, ROOM_REF = /^room:([A-Za-z0-9_-]{22}):(host|guest)$/;
 
 /** The other player a ref names, for a viewer who is allowed to name them; `me` is the viewer. */
@@ -65,8 +68,15 @@ async function target(env: Env, viewer: string, ref: string): Promise<string> {
   if (ref === "me") return viewer;
   if (ID_PATTERN.test(ref)) {
     const edge = await env.PLAYERS.getByName(viewer).friendEdge(viewer, ref);
-    if (!edge?.link.accepted) throw notFound();
+    // An accepted friend, or a request still open either way (the Friends list shows both with their username).
+    if (!edge) throw notFound();
     return ref;
+  }
+  const entry = BOARD_REF.exec(ref);
+  if (entry) {
+    const id = await env.LEADERBOARD_BOARDS.getByName(entry[1]).profileMember(entry[2], Number(entry[3]));
+    if (id === null) throw notFound();
+    return id;
   }
   const duel = DUEL_REF.exec(ref);
   if (duel) {
@@ -97,6 +107,6 @@ export async function routeProfile(request: Request, path: string, viewer: strin
 }
 
 /** `profiles_version: 1` on GET /v2/capabilities while PROFILES is on (the profile page and its entry points show only then), with `friend_report_version: 1`: POST /v1/safety/report takes room_family "friend" (safety-routes.ts). */
-export function profilesCapability(_request: Request, env: Env): { profiles_version?: number; friend_report_version?: number; seat_report_version?: number } {
-  return flags.profiles(env) ? { profiles_version: 1, friend_report_version: 1, seat_report_version: 1 } : {};
+export function profilesCapability(_request: Request, env: Env): { profiles_version?: number; friend_report_version?: number; seat_report_version?: number; profile_refs_version?: number } {
+  return flags.profiles(env) ? { profiles_version: 1, friend_report_version: 1, seat_report_version: 1, profile_refs_version: 1 } : {};
 }

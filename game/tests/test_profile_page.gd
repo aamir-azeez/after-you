@@ -17,6 +17,8 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const FriendsFlow = preload("res://presentation/friends_flow.gd")
+const LeaderboardRows = preload("res://presentation/leaderboard_rows.gd")
+const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
 
 const ME := "aaaaaaaaaaaaaaaaaaaaaa"
 const FRIEND := "bbbbbbbbbbbbbbbbbbbbbb"
@@ -43,8 +45,12 @@ class Transport:
 class FlowHost extends Node:
 	var relay_session: RefCounted
 	var application_backgrounded := false
+	var api := {"player_id": "MMMMMMMMMMMMMMMMMMMMMM"}
 	func _init(session: RefCounted) -> void:
 		relay_session = session
+	## No friends list is kept in this suite, so nobody is a friend.
+	func _friends_client(_make: bool) -> RefCounted:
+		return null
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -314,11 +320,46 @@ func _button(node: Node, words: String) -> Button:
 
 # The capability and the request headers ------------------------------------------------------------------
 
+## A leaderboard pair row's pips: buttons only when the caller hands an opener, each calling it with its slot, and the screen
+## hands one only for a listed row that shows both names, while the server takes the ref.
+func _leaderboard_pips() -> void:
+	var row := {"rank": 1, "entry_id": "a".repeat(32), "ticks": 3000, "names": ["Ada", "Bo"], "gold_leaf": false, "looks": []}
+	var plain: Control = LeaderboardRows.ranked(row, false, false, [])
+	_check(plain.find_child("LeaderboardPip0", true, false) == null, "No opener: the pips are only pips")
+	plain.free()
+	var opened: Array = []
+	var line: Control = LeaderboardRows.ranked(row, false, false, [LeaderboardRows.watch_cell(func() -> void: pass, false)], func(slot: int) -> void: opened.append(slot))
+	for slot: int in [1, 0]: (line.find_child("LeaderboardPip%d" % slot, true, false) as Button).pressed.emit()
+	_check(opened == [1, 0], "Each pip opens its own slot")
+	_check(line.find_child("LeaderboardWatch", true, false) != null, "Watch stays beside the pips")
+	line.free()
+	var screen := LeaderboardScreen.new()
+	var seen: Array = []
+	var on := [false]
+	screen.view_player = func(board: String, entry: String, slot: int) -> void: seen.append([board, entry, slot])
+	screen.profile_refs_on = func() -> bool: return on[0]
+	_check(not screen._pip_opener("relay-isles@3", row).is_valid(), "No opener while the server lacks profile refs")
+	on[0] = true
+	var opener: Callable = screen._pip_opener("relay-isles@3", row)
+	_check(opener.is_valid(), "An opener once it takes them")
+	opener.call(1)
+	_check(seen == [["relay-isles@3", "a".repeat(32), 1]], "The opener hands the board, the entry and the slot to the flow")
+	_check(not screen._pip_opener("relay-isles@3", {"entry_id": "a".repeat(32), "names": null}).is_valid(), "A pair that hides its names has none")
+	_check(not screen._pip_opener("relay-isles@3", {"entry_id": "a".repeat(32), "names": ["Ada", "Bo"], "pending": true}).is_valid(), "Nor a run still waiting for its check")
+	screen.free()
+
 func _capability() -> void:
 	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
 	for item: Array in [[{}, false], [{"profiles_version": 1.0}, true], [{"profiles_version": 2.0}, false], [{"profiles_version": true}, false], [{"duels_version": 1.0}, false]]:
 		session.capabilities = item[0]
 		_check(session.profiles_supported() == item[1], "Capability %s: profiles %s" % [item[0], item[1]])
+	for item: Array in [[{}, false], [{"profile_refs_version": 1.0}, true], [{"profile_refs_version": 2.0}, false], [{"profile_refs_version": true}, false], [{"profiles_version": 1.0}, false]]:
+		session.capabilities = item[0]
+		_check(session.profile_refs_supported() == item[1], "Capability %s: profile refs %s" % [item[0], item[1]])
+	session.capabilities = {}
+	var board_ref := "board:relay-isles@3:" + "a".repeat(32) + ":"
+	_check(ProfileClient.valid_ref(board_ref + "0") and ProfileClient.valid_ref(board_ref + "1"), "A board ref with slot 0 or 1 is a profile ref")
+	_check(not ProfileClient.valid_ref(board_ref + "2") and not ProfileClient.valid_ref("board:relay-isles@3:short:0") and not ProfileClient.valid_ref("board:Bad@3:" + "a".repeat(32) + ":0"), "Another slot, entry or board is not")
 	# With the capability absent the flow opens nothing: no page, no client.
 	var flow := FriendsFlow.new(FlowHost.new(session))
 	_check(not flow.profiles_on(), "No profiles capability: the flow says off")
@@ -326,6 +367,23 @@ func _capability() -> void:
 	_check(flow._profile_page == null and flow._profile_client == null, "And opens nothing")
 	session.capabilities = {"profiles_version": 1.0}
 	_check(flow.profiles_on(), "The capability turns it on")
+	# Requests and leaderboard players need profile_refs_version too: on profiles alone nothing opens or shows.
+	_check(not flow.profile_refs_on() and flow.show_board_player(flow, "relay-isles@3", "a".repeat(32), 0) == null, "Profiles alone: no leaderboard player opens")
+	session.capabilities = {"profiles_version": 1.0, "profile_refs_version": 1.0}
+	_check(flow.profile_refs_on(), "Profile refs on with both")
+	session.capabilities = {"profile_refs_version": 1.0}
+	_check(not flow.profile_refs_on(), "Profile refs without profiles stay off")
+	_leaderboard_pips()
+	# A room's other member (a room hub row, a shared replays header, Match found): their role in the room, none for a room of one.
+	session.capabilities = {"profiles_version": 1.0}
+	var me := "MMMMMMMMMMMMMMMMMMMMMM"
+	var other := "OOOOOOOOOOOOOOOOOOOOOO"
+	var room_id := "R".repeat(22)
+	_check(flow.room_partner_ref(room_id, me, other) == "room:%s:guest" % room_id, "As host, the partner is the room's guest")
+	_check(flow.room_partner_ref(room_id, other, me) == "room:%s:host" % room_id, "As guest, the partner is the room's host")
+	_check(flow.room_partner_ref(room_id, me, "").is_empty() and flow.room_partner_ref(room_id, other, "XXXXXXXXXXXXXXXXXXXXXX").is_empty(), "No partner yet, or not a member: nothing opens")
+	session.capabilities = {}
+	_check(flow.room_partner_ref(room_id, me, other).is_empty() and flow.show_room_partner(flow, room_id, me, other) == null, "No room partner opens while profiles are off")
 	flow.host.free()
 	flow.free()
 	var friends := RoomsApi.capability_headers(HTTPClient.METHOD_GET, "/v1/friends")

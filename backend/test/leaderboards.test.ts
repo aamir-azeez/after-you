@@ -1239,6 +1239,30 @@ describe("Our run", () => {
     expect((await board().view(RELAY_BOARD)).our_run).toMatchObject({ names: null, looks: [HAT, DAISY] });
   });
 
+  it("serves a top 10 player's profile only by their entry and slot, and only while both show their names", async () => {
+    const [a, b, viewer] = [await create(), await create(), await create()];
+    const entry = await run(T - 10, 1000, [a.player_id, b.player_id]);
+    await rankDirect(entry, 1);
+    const PROFILES: Vars = { ...ON, features: ["LEADERBOARDS", "PROFILES"] };
+    const ref = (slot: number, id = entry.entry_id) => `/v1/profile/board:${RELAY_BOARD}:${id}:${slot}`;
+    const status = async (path: string, who: Account = viewer) => (await call(path, "GET", who, undefined, PROFILES)).status;
+    expect(await status(ref(0))).toBe(404);
+    await board().setMember(RELAY_BOARD, a.player_id, true, "Ada", 1);
+    expect(await status(ref(0))).toBe(404);
+    await board().setMember(RELAY_BOARD, b.player_id, true, "Bo", 1);
+    expect(await status(ref(0))).toBe(200);
+    expect(await status(ref(1))).toBe(200);
+    expect(await status(ref(2))).toBe(404);
+    expect(await status(ref(0, "f".repeat(32)))).toBe(404);
+    // A member reads their own slot as their own page, and no id comes back for anyone.
+    const own = await (await call(ref(0), "GET", a, undefined, PROFILES)).json<Any>();
+    expect(own.own).toBe(true);
+    expect(JSON.stringify(await (await call(ref(1), "GET", viewer, undefined, PROFILES)).json())).not.toContain(b.player_id);
+    await board().setMember(RELAY_BOARD, b.player_id, false, null, 2);
+    expect(await status(ref(0))).toBe(404);
+    expect(await status(ref(0), a)).toBe(404);
+  });
+
   it("is gone when either player's account is erased or the run is struck, and a race against it is refused until the owner's next run", async () => {
     expect(await ghostRace()).toBe("ghost_not_found");
     const mine = await run(T - 10, 1000, partner("p"));

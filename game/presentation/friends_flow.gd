@@ -32,6 +32,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Typed = preload("res://services/typed_values.gd")
 const FriendsScreen = preload("res://presentation/friends_screen.gd")
 const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
+const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const SharedReplayLaunch = preload("res://presentation/shared_replay_launch.gd")
 const LeaderboardClient = preload("res://services/leaderboard_client.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -110,6 +111,7 @@ func open(from_home: bool) -> void:
 	screen.block_player = _block_friend
 	screen.view_profile = func(peer: Dictionary) -> void: open_profile(str(peer.player_id), false, peer)
 	screen.profiles_on = profiles_on
+	screen.profile_refs_on = profile_refs_on
 	host.add_child(screen)
 	_offer_leaderboards(screen)
 
@@ -146,6 +148,8 @@ func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	board.player_id = str(host.api.player_id)
 	board.chapter_filter = func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))
 	board.chapter_locked = _chapter_locked
+	board.profile_refs_on = profile_refs_on
+	board.view_player = func(key: String, entry_id: String, slot: int) -> void: show_board_player(board, key, entry_id, slot)
 	board.notice.connect(host.notification_flow.friends_notice)
 	if from_home: board.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
 	board.watch_requested.connect(func(parts: Array, chapter_key: String) -> void: _watch_replay(board, parts, chapter_key))
@@ -161,6 +165,33 @@ func _chapter_locked(key: String) -> bool:
 ## Whether the server has player profiles on for this session (relay_online_session.gd profiles_supported).
 func profiles_on() -> bool:
 	return host.relay_session != null and host.relay_session.profiles_supported()
+
+## Whether the overview of a friend request's player or a top 10 leaderboard player may open: profiles on, and the server
+## reads those refs (relay_online_session.gd profile_refs_supported). A server without it shows no button.
+func profile_refs_on() -> bool:
+	return profiles_on() and host.relay_session.profile_refs_supported()
+
+## The overview of the player in `slot` of run `entry_id` on board `key`, over `over` (the leaderboard page).
+func show_board_player(over: Node, key: String, entry_id: String, slot: int) -> CanvasLayer:
+	if not profile_refs_on(): return null
+	return show_profile_over(over, "board:%s:%s:%d" % [key, entry_id, slot])
+
+## The overview ref for the other member of a room ("" when there is none to open): a friend by id, else their role in the
+## room (the server reads a room ref for a member of it). `host_id` and `guest_id` as the room names them.
+func room_partner_ref(room_id: String, host_id: String, guest_id: String) -> String:
+	var me := str(host.api.player_id)
+	if not profiles_on() or room_id.is_empty() or host_id.is_empty() or guest_id.is_empty() or me not in [host_id, guest_id]: return ""
+	# A public duel's stand-in partner has no room to ask by (the duel's own seats open it).
+	if not RoomPartnerNames.public_partner(room_id, func(_friend: String) -> String: return "").is_empty(): return ""
+	var partner := guest_id if host_id == me else host_id
+	return partner if is_friend(partner) else "room:%s:%s" % [room_id, "guest" if host_id == me else "host"]
+
+## The overview of a room's other member over `over` (room_partner_ref); null when there is none.
+func show_room_partner(over: Node, room_id: String, host_id: String, guest_id: String) -> CanvasLayer:
+	var ref := room_partner_ref(room_id, host_id, guest_id)
+	if ref.is_empty(): return null
+	var me := str(host.api.player_id)
+	return show_profile_over(over, ref, 70, guest_id if host_id == me else host_id)
 
 ## A profile page over Friends: `ref` is "me" (Home's avatar: `from_home` sends Back straight Home), a friend's
 ## id with their Friends row `row`, or a seat ref ("duel:..." or "room:...") the profile client allows. Nothing

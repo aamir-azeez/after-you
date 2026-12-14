@@ -85,6 +85,7 @@ const SHARED_PHOTO_FETCH_LIMIT := 16
 ## Export this run: after a tap opens the share sheet, the button waits this
 ## long, so a second tap never opens another.
 const EXPORT_SETTLE_MS := 1500
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 
 signal home_requested
 signal account_requested
@@ -1205,6 +1206,11 @@ func _shared_room_line(room: Dictionary, with_title: bool) -> String:
 	if not when.is_empty(): parts.append(when)
 	return " · ".join(parts)
 
+## Whether the room's other member has an overview to open (profiles on, a room of two).
+func _partner_overview_ready(room: Dictionary) -> bool:
+	var friends: Variant = host.get("friends_flow")
+	return friends != null and not room.is_empty() and not friends.room_partner_ref(str(room.get("room_id","")),str(room.get("host_id","")),str(room.get("guest_id",""))).is_empty()
+
 ## The friend in a shared room, by the nickname this player gave them, or
 ## "a friend". Never a raw id.
 func _room_partner_name(room: Dictionary) -> String:
@@ -1342,7 +1348,11 @@ func _draw_shared_replay_memories(rows: Array, message: String="") -> void:
 	var room := _current_shared_room()
 	left.add_child(host._label(str(room.get("title",PlayerCopy.MAIN_C8F7A8FDC485)) if not room.is_empty() else PlayerCopy.MAIN_C8F7A8FDC485,24,CREAM,true))
 	var about := _shared_room_line(room, false)
-	if not about.is_empty(): left.add_child(host._label(about,17,MUTED))
+	if not about.is_empty():
+		var about_label: Label = host._label(about,17,MUTED)
+		var partner_ref := _partner_overview_ready(room)
+		# The partner's name opens their overview through the shared path (friends_flow.gd show_room_partner).
+		left.add_child(ProfileTap.over(about_label,"ReplayPartner",func() -> void: host.friends_flow.show_room_partner(self,str(room.get("room_id","")),str(room.get("host_id","")),str(room.get("guest_id","")))) if partner_ref else about_label)
 	_add_shared_room_selector(left)
 	_add_shared_replay_loading_bar(left,wide and rows.is_empty())
 	_select_shared_memory(rows)

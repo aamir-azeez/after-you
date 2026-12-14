@@ -55,6 +55,25 @@ func _run() -> void:
 	check(profile_tap != null and profile_tap.accessibility_name == "Profile of Sunny","With the capability on the picture is a button")
 	profile_tap.pressed.emit()
 	check(viewed == [PEER],"A press opens that friend's profile once")
+	# A friend request's picture (either way) opens its overview only once the server reads that ref too: profiles alone leave it a picture.
+	var refs_open := [false]
+	screen.profile_refs_on = func() -> bool: return refs_open[0]
+	var rows_box := VBoxContainer.new()
+	root.add_child(rows_box)
+	for status: String in ["incoming","outgoing"]:
+		var waiting := {"player_id":"dddddddddddddddddddddd","request_id":"eeeeeeeeeeeeeeeeeeeeee","status":status,"online":false,"expires_after_seconds":0,"join_available":false}
+		refs_open[0] = false
+		screen._friend_row(waiting,rows_box)
+		check(rows_box.find_child("FriendRowProfile",true,false) == null,"A %s request's picture stays a picture on the older capability" % status)
+		for child in rows_box.get_children(): child.free()
+		refs_open[0] = true
+		screen._friend_row(waiting,rows_box)
+		var request_tap: Button = rows_box.find_child("FriendRowProfile",true,false)
+		check(request_tap != null,"A %s request's picture is a button once profile refs are on" % status)
+		if request_tap != null: request_tap.pressed.emit()
+		for child in rows_box.get_children(): child.free()
+	check(viewed == [PEER,"dddddddddddddddddddddd","dddddddddddddddddddddd"],"A press opens each request's player through view_profile")
+	rows_box.free()
 	screen.view_profile = Callable()
 	screen._render()
 	check(screen.find_child("FriendRowProfile",true,false) == null,"Without the flow's action there is no button")

@@ -1219,6 +1219,7 @@ const LEADERBOARD_REPORTED := "Thanks. Someone will look at that run."
 const LEADERBOARD_REPORT_FAILED := "The report did not send. Try again in a moment."
 ## A top 10 run's replay (leaderboard_rows.gd Watch, shared_replay_view.gd in its leaderboard mode).
 const LEADERBOARD_WATCH := "Watch"
+const LEADERBOARD_PLAYER_VIEW := "See this player"
 const LEADERBOARD_WATCH_LOADING := "Loading the run"
 const LEADERBOARD_REPLAY_FAILED := "This run did not load. Try again in a moment."
 const LEADERBOARD_REPLAY_TITLE := "Leaderboard run"

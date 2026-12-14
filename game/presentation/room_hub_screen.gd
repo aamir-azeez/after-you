@@ -31,6 +31,7 @@ const TurnLine = preload("res://presentation/kit/turn_line.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const QueuePick = preload("res://presentation/queue_pick.gd")
 const WARM := Color("f4d77b")
 ## Rooms still in play; closing one ends it for both members.
@@ -80,6 +81,9 @@ var duel_kind: Callable
 ## (room: Dictionary) -> {"state": PartnerFriends state, "partner": id}: whether
 ## a finished room's menu offers to add its partner as a friend.
 var partner_friend: Callable
+## (room: Dictionary, open: bool) -> bool: whether the room's other member has an overview (open false), and opens it (open true).
+## Unset or false, the names line is only words.
+var partner_profile: Callable
 ## room -> whether a queue match made it (its partner is a stranger, so its menu offers Report).
 var stranger_room: Callable
 var thumbnail_for: Callable
@@ -918,7 +922,10 @@ func _add_room_card(room: Dictionary) -> void:
 	meta_label.add_theme_color_override("font_color",MUTED)
 	meta_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	meta_label.visible = not meta.is_empty()
-	details.add_child(meta_label)
+	if not names.is_empty() and partner_profile.is_valid() and bool(partner_profile.call(room, false)):
+		details.add_child(ProfileTap.over(meta_label, "RoomPartner", func() -> void: partner_profile.call(room.duplicate(true), true)))
+	else:
+		details.add_child(meta_label)
 	var status := str(room.get("status","unavailable"))
 	details.add_child(_status_line(room, status))
 	var action := Button.new()

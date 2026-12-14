@@ -1602,6 +1602,11 @@ func leaderboards_platform_required() -> bool:
 func profiles_supported() -> bool:
 	return Typed.equal(capabilities.get("profiles_version"), 1.0)
 
+## The server reads a friend request's player and a top 10 leaderboard player too (backend src/profile.ts profile_refs_version):
+## the overview opens from Friends' request rows and the leaderboard's pips only then.
+func profile_refs_supported() -> bool:
+	return Typed.equal(capabilities.get("profile_refs_version"), 1.0)
+
 ## The server takes a report on a friend from their profile (backend src/profile.ts friend_report_version): Report
 ## shows on a friend's profile only then.
 func friend_report_supported() -> bool:

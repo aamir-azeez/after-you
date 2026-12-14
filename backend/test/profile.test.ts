@@ -128,12 +128,14 @@ describe("the profile read", () => {
     const a = await create();
     expect(await read(a, "me", NO_STATS)).toMatchObject({ time_ticks: null, duels: null, win_percent: null, best: {}, games: null });
   });
-  it("gives 404 for anyone who is not an accepted friend or a seat the viewer shares", async () => {
+  it("gives 404 for anyone who is not a friend, an open request or a seat the viewer shares", async () => {
     const a = await create(), b = await create(), c = await create();
     const sent = await (await call("/v1/friends/request", "POST", a, { schema_version: 1, friend_code: b.player_id })).json<{ request_id: string }>();
-    for (const ref of [b.player_id, c.player_id, "x".repeat(22), "nope", "duel:relay-isles@3:" + "a".repeat(32) + ":0", `room:${ROOM}:host`, `room:${ROOM}:guest`]) expect((await profile(a, ref)).status, ref).toBe(404);
-    // A request still waiting is not a friend link.
-    expect((await profile(b, a.player_id)).status).toBe(404);
+    for (const ref of [c.player_id, "x".repeat(22), "nope", "duel:relay-isles@3:" + "a".repeat(32) + ":0", `room:${ROOM}:host`, `room:${ROOM}:guest`]) expect((await profile(a, ref)).status, ref).toBe(404);
+    // A request still waiting reads both ways (profile_refs_version 1), but only that one pair's.
+    expect((await profile(b, a.player_id)).status).toBe(200);
+    expect((await profile(a, b.player_id)).status).toBe(200);
+    expect((await profile(c, a.player_id)).status).toBe(404);
     expect((await call("/v1/friends/accept", "POST", b, { schema_version: 1, player_id: a.player_id, request_id: sent.request_id })).status).toBe(200);
     expect((await profile(b, a.player_id)).status).toBe(200);
     expect((await call("/v1/profile/" + b.player_id, "POST", a, {})).status).toBe(405);
@@ -214,8 +216,8 @@ describe("the profiles capability", () => {
   it("advertises profiles_version 1 on /v2/capabilities only while PROFILES is on", async () => {
     const a = await create();
     const off = await (await call("/v2/capabilities", "GET", a, undefined, NO_PROFILES)).json<Any>();
-    expect(off).not.toHaveProperty("profiles_version"); expect(off).not.toHaveProperty("friend_report_version"); expect(off).not.toHaveProperty("seat_report_version");
+    expect(off).not.toHaveProperty("profiles_version"); expect(off).not.toHaveProperty("friend_report_version"); expect(off).not.toHaveProperty("seat_report_version"); expect(off).not.toHaveProperty("profile_refs_version");
     const on = await (await call("/v2/capabilities", "GET", a, undefined, ON)).json<Any>();
-    expect(on.profiles_version).toBe(1); expect(on.friend_report_version).toBe(1); expect(on.seat_report_version).toBe(1);
+    expect(on.profiles_version).toBe(1); expect(on.friend_report_version).toBe(1); expect(on.seat_report_version).toBe(1); expect(on.profile_refs_version).toBe(1);
   });
 });
