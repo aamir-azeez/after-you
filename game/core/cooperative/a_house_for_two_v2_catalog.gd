@@ -1,6 +1,6 @@
 extends RefCounted
 ## a-house-for-two@2: A House for Two on open turns with the shared ball
-## (core/physical/open_turns.gd pins a level with a ball to 17, runtime.gd
+## (core/physical/open_turns.gd pins a level with a ball to 21, runtime.gd
 ## _shared_ball). Its controls carry no owner, either pip pushes the ball in
 ## any turn, live or as a memory, and a stage passes back and forth until both
 ## pips end a turn at its bell, up to its cap. Its turns are the fallback
