@@ -72,6 +72,9 @@ func _app(path: String, size: Vector2i) -> Node:
 	var app := Main.new()
 	app.saves=Storage.new(path)
 	viewport.add_child(app)
+	# Photo rows follow the server's photo switches (capabilities), which a real session reads; on here.
+	app.relay_session = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
+	app.relay_session.capabilities = {"photo_uploads_enabled": true, "photos_setting_version": 1, "photo_transfer_enabled": true}
 	app.set_process(false)
 	app.set_physics_process(false)
 	return app

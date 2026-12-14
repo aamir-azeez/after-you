@@ -9,6 +9,7 @@ import { evictDurableObject, reset } from "cloudflare:test";
 import { runInDurableObject } from "./room-objects";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { encode } from "jpeg-js";
+import { allowPhotos } from "./photo-consent";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import { isAlarmMetadataTable } from "../src/notification-storage";
 import { exportSnapshot, validateSnapshot, restoreSnapshot } from "../src/snapshot";
@@ -170,6 +171,7 @@ describe("disabled exact admission cancellation fences",()=>{
     const jpeg=new Uint8Array(encode({data:pixels,width:8,height:8},50).data);
     const sha256=[...new Uint8Array(await crypto.subtle.digest("SHA-256",jpeg))].map(v=>v.toString(16).padStart(2,"0")).join("");
     await acceptTerms(H);
+    await allowPhotos(H, G);
     const photo=value(await r.updatePhoto(H,"t0-0-a",{idempotency_key:"retained-photo-key",recording_hash:highA.recording_hash,expected_photo_revision:0,expected_photo_hash:null,jpeg_base64:btoa(String.fromCharCode(...jpeg)),sha256}, false, REQUEST_CONTEXT));
     await runInDurableObject(r,async(_,ctx)=>{const names=["turns","pairs","operations","photos","photo_operations","pair_reactions","reaction_operations"],rows=()=>names.map(name=>ctx.storage.sql.exec('SELECT * FROM "'+name+'" ORDER BY rowid').toArray());const before=rows();
       value(await cancelCampaignJoinRoot(ctx.storage,"X".repeat(22),join(),resolver));expect(rows()).toEqual(before);

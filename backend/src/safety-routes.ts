@@ -115,13 +115,15 @@ export async function routeSafety(request: Request, path: string, owner: string,
     const target = members.host_id === owner ? members.guest_id : members.host_id;
     if (!target) throw new ApiError(409, "room_partner_required");
     if (body.photo) {
-      const delivery = unwrap(await env.ROOMS_V2.getByName(body.room_id).photoDelivery(owner, body.photo.turn_id, context));
+      const delivery = unwrap(await env.ROOMS_V2.getByName(body.room_id).photoDelivery(owner, body.photo.turn_id, context, true));
       if (!delivery.photo || delivery.photo.owner_player_id !== target || delivery.photo.photo_revision !== body.photo.photo_revision || delivery.photo.sha256 !== body.photo.sha256) throw new ApiError(409, "reported_photo_changed");
     }
     const report: SafetyReport = { ...body, reporter_id: owner, target_id: target, request_hash: hash, report_id: await digest(owner + ":" + body.idempotency_key), created_at: Date.now(), resolved_at: null };
     if (!await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
     if (context) await safetyMembers(env, owner, body.room_family, body.room_id, context);
     const receipt = unwrap(await inbox.submit(report, deviceHash));
+    // A reported photo is hidden from the reporter at once, here and on the phone (v2/photos.ts hidden_for).
+    if (body.photo) await env.ROOMS_V2.getByName(body.room_id).hidePhoto(owner, body.photo.turn_id, body.photo.photo_revision, body.photo.sha256);
     // A report on a public duel room's stranger counts toward their pause, as a report from the duel page does.
     if (members.public_duel) await countReport(env, owner, target, report.created_at);
     return receipt;

@@ -312,6 +312,7 @@ periodic_room_save 8.7
 photo_date 0.3
 photo_delivery_client 6.7
 photo_fast_skip 13.3
+photo_gate 0.5
 photo_open_wait 12.7
 photo_preferences 13
 photo_resume_after_restart 7.3
