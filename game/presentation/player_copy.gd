@@ -933,6 +933,8 @@ const INVITE_LINK_SHARE := "Share Invite"
 const INVITE_LINK_TITLE := "Add friend?"
 const INVITE_LINK_NICKNAME := "Nickname: %s"
 const INVITE_LINK_WAITING := "Invite link saved. It opens when you're done here."
+const INVITE_LINK_SAVED := "Your friend's invite is saved. Open Friends to add them."
+const INVITE_LINK_RAN_OUT := "That invite ran out. Ask your friend to send it again."
 ## The pop-up's button that opens Friends for news that arrived elsewhere.
 const FRIENDS_VIEW := "View"
 # Short progress lines while a room tap waits for the request already out.
@@ -1914,6 +1916,7 @@ const MAIN_A1E007823FF0 := "Put the action button on the left"
 # Settings — setting toggle
 const MAIN_289D745F1246 := "Ask me about adding a photo after each shared turn"
 # Settings — toast / status or error
+const SETTINGS_READ_ONLY := "This phone can't save changes right now. Update the app, then try again."
 const MAIN_34B82590B663 := "This setting could not be saved. Please try again."
 # Licenses — body text
 const MAIN_0A022EF54291 := "Open-source tools and typefaces to help make After You come to life."
@@ -1952,19 +1955,19 @@ const MAIN_73FEF220EAF1 := "This service has not enabled new rooms for this chap
 # Relay lobby action — message
 const MAIN_6734074E99D4 := "Request is being kept safe as the room loads…"
 # Ensure identity — toast / status or error
-const MAIN_A9AD59F7E952 := "Complete device cleanup in Settings → Account & recovery before using online rooms."
+const MAIN_A9AD59F7E952 := "Finish cleaning up this phone first. Open Settings, then Account & recovery."
 # Ensure identity — toast / status or error
-const MAIN_0F8B4A22AEFC := "Complete the identity recovery in Settings → Account & recovery."
+const MAIN_0F8B4A22AEFC := "Finish getting your account back first. Open Settings, then Account & recovery."
 # Ensure identity — toast / status or error
-const MAIN_5BC549F4B951 := "Close and reopen After You to finish changing your identity."
+const MAIN_5BC549F4B951 := "Close After You and open it again to finish the change."
 # Ensure identity — toast / status or error
-const MAIN_29B12DE56EEF := "Your saved identity is still loading. Please try again shortly."
+const MAIN_29B12DE56EEF := "Your account is still loading. Try again in a moment."
 # Ensure identity — toast / status or error
-const MAIN_21155817127A := "Please wait until your identity is prepared."
+const MAIN_21155817127A := "Getting your account ready. Try again in a moment."
 # Ensure identity — toast / status or error
 const MAIN_3E8E7DA4CEE6 := "Online identity storage requires the Android app."
 # Ensure identity — toast / status or error
-const MAIN_F0A53024D858 := "Your saved identity could not be checked. Use Settings → Account & recovery to retry or recover it. No replacement has been made."
+const MAIN_F0A53024D858 := "We couldn't check your account. Open Settings, then Account & recovery to try again. Nothing was changed."
 # Ensure identity — toast / status or error
 const MAIN_71B742112D9F := "This device could not secure the online identity, so online play has not started."
 # Account and recovery — message
@@ -2091,17 +2094,17 @@ const MAIN_EF43E19393E4 := "Decide if you want to receive Android notifications 
 # Add notification offer — button
 const MAIN_C4B947AAAE59 := "Notify me when my friend returns"
 # Service notification route — message
-const MAIN_55E41B8A33F9 := "You can delay your notification. Go back to rooms when ready, after completing any saved rehearsal or submission."
+const MAIN_55E41B8A33F9 := "Your alert is waiting. It opens when you finish what you're doing."
 # Notification route — toast / status or error
-const MAIN_15214ED7911C := "That notification's room could not be opened. The work you have saved is not altered."
+const MAIN_15214ED7911C := "We couldn't open that room just now. Your saved turn is safe."
 # Notification route — toast / status or error
-const MAIN_310F42091578 := "The room notification could not be confirmed. Your saved work is unchanged."
+const MAIN_310F42091578 := "That alert is out of date, so we skipped it. Your saved turn is safe."
 # Notification route — toast / status or error
 const MAIN_F4F6AF4420A6 := "This chapter needs a compatible app. Your saved work is kept."
 # Notification route — toast / status or error
-const MAIN_571E92F64ED1 := "The chapter service could not be checked. Your saved work is retained."
+const MAIN_571E92F64ED1 := "We couldn't get the game ready. We'll try again in a moment. Your saved turn is safe."
 # Notification route — toast / status or error
-const MAIN_BE8E691311EE := "Couldn't open this chapter shared with your friend. Your saved turn is kept."
+const MAIN_BE8E691311EE := "We couldn't open that room. Try again in a moment. Your saved turn is safe."
 # Safety — toast / status or error
 const MAIN_8D6F750820DC := "Wait for the current request before opening community controls."
 # A tester's switches (services/tester_switches.gd), seen only by players on the server's tester list.
@@ -2675,7 +2678,7 @@ const ROOMS_API_5E389F16D75A := "The store was unable to confirm the unlock of t
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_0D1594F23669 := "Before going to the next island, invite your friend."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_EB1D2050F3FD := "The identity you saved on this device is no longer valid. Use your recovery code in Account & recovery."
+const ROOMS_API_EB1D2050F3FD := "This phone's account isn't recognized any more. Open Settings, then Account & recovery and use your recovery code."
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_E8B889FD37A2 := "The identity and recovery code were not matched."
 # Online room connection and request errors — Status or error (error message)
@@ -2695,7 +2698,7 @@ const ROOMS_API_C3BA080A81FF := "This room's retained history has reached its li
 # Online room connection and request errors — Status or error (error message)
 const ROOMS_API_C35F1BDB3CB6 := "Recover or reload your identity before checking this room."
 # Online room connection and request errors — Status or error (error message)
-const ROOMS_API_B0F756999849 := "This service does not support this feature. Your saved progress is kept."
+const ROOMS_API_B0F756999849 := "We couldn't find that. It may be gone, or this version of the game may be too old. Your progress is kept."
 # Community, report and block errors — Status or error (fail)
 const SAFETY_CLIENT_E8DBB96C75E9 := "Your account changed. Open these controls from the room you are in."
 # Community, report and block errors — Status or error (fail)
@@ -2723,6 +2726,8 @@ const SAFETY_CLIENT_C000D9B0CCAE := "The service was not reached by safety contr
 # with ROOM_TURN_KEPT is for a turn being sent, whose rehearsal stays on the phone.
 const ERR_UNREACHED := "Couldn't reach the server. Check your connection and try again."
 const ERR_SERVER_BUSY := "The server is busy right now. Try again in about a minute."
+const ERR_PUBLIC_WIFI := "Couldn't reach the server. If you're on public Wi-Fi, open its sign-in page first, then try again."
+const ERR_FEATURE_OFF := "That's switched off for now. Check back soon."
 const ERR_UNKNOWN := "Something went wrong on our side. Try again in a bit."
 const ERR_SLOW_DOWN := "That's a lot of taps at once."
 const ERR_WAIT_SOON := "Try again in a little while."
@@ -2784,6 +2789,7 @@ const ERR_LINES := {
 	"usernames_disabled": "Usernames are switched off for now. Check back soon.",
 	"service_unavailable": ERR_SERVER_BUSY,
 	"server_busy": ERR_SERVER_BUSY,
+	"queue_full": ERR_SERVER_BUSY,
 }
 ## Server codes where trying the same thing again can help, whatever the status says: a tap that
 ## ran into another, or a wait that ends. Any other code helps only for no answer, 429 and 5xx,
@@ -2851,17 +2857,17 @@ const TURN_NOTIFICATIONS_6B57E7FA9822 := "Checking Android notification permissi
 # Turn notification settings and status — Status or error (service)
 const TURN_NOTIFICATIONS_F360625134B7 := "Open an online room with your saved identity to finish enabling notifications."
 # Turn notification settings and status — Status or error (reconcile)
-const TURN_NOTIFICATIONS_93F91B5297EC := "A secure notification binding could not be read. Gameplay is unaffected."
+const TURN_NOTIFICATIONS_93F91B5297EC := "Alerts couldn't be checked just now. Your game is fine."
 # Turn notification settings and status — Status or error (reconcile)
-const TURN_NOTIFICATIONS_EBCCF05667BE := "The notification binding saved is not supported. It has been kept unchanged."
+const TURN_NOTIFICATIONS_EBCCF05667BE := "The alert setup on this phone is from another version of the game, so it was left alone. Your game is fine."
 # Turn notification settings and status — Status or error (reconcile)
-const TURN_NOTIFICATIONS_3ACFC48F089A := "This build does not support notifications for turns. Continue playing."
+const TURN_NOTIFICATIONS_3ACFC48F089A := "Alerts aren't available right now. You can keep playing."
 # Turn notification settings and status — Status or error (reconcile)
 const TURN_NOTIFICATIONS_F3CB97B22B0F := "This build does not have notifications for turns. You can continue to play."
 # Turn notification settings and status — Status or error (reconcile)
 const TURN_NOTIFICATIONS_5015371169FE := "Android notifications are turned off. Turn them on in the Android settings and then try again here. Gameplay is unaffected."
 # Turn notification settings and status — Status or error (reconcile)
-const TURN_NOTIFICATIONS_1DA0D2B61934 := "The notification binding was not secured. Nothing was registered."
+const TURN_NOTIFICATIONS_1DA0D2B61934 := "Alerts couldn't be set up safely, so none were turned on. You can keep playing."
 # Turn notification settings and status — Status or error (reconcile)
 const TURN_NOTIFICATIONS_3B300B883B57 := "Android couldn't prepare notifications. Trying again… You can keep playing."
 # Turn notification settings and status — Status or error (reconcile)

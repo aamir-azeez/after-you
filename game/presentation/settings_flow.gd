@@ -521,7 +521,7 @@ func _save_change(row: Dictionary, value: Variant) -> void:
 		kept = bool(row.set.call(value))
 	else:
 		kept = save_setting(str(row.key), value)
-	if not kept: host._toast(PlayerCopy.MAIN_34B82590B663)
+	if not kept: host._toast(_save_failed_line())
 	else:
 		if row.has("on_change"): row.on_change.call(value)
 		# A flipped tile answers with the usual light tick (when haptics are on);
@@ -606,8 +606,12 @@ func _reset_rows(ids: Array) -> void:
 		var row := Rows.find(_rows, id)
 		if row.has("key"): next[row.key] = defaults[row.key]
 	if host.saves.update_values({"settings": next}): host._apply_settings()
-	else: host._toast(PlayerCopy.MAIN_34B82590B663)
+	else: host._toast(_save_failed_line())
 	refresh()
+
+## Read-only saves never take a try again; they say the app needs an update.
+func _save_failed_line() -> String:
+	return PlayerCopy.SETTINGS_READ_ONLY if host.saves.read_only else PlayerCopy.MAIN_34B82590B663
 
 func _reveal(row_id: String) -> void:
 	if not is_open(): return

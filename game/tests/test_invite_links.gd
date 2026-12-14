@@ -79,8 +79,10 @@ func _run() -> void:
 	api.player_id = ""
 	for _i in 3: await app._service_invite_link()
 	await _frames(2)
-	_check(app.invite_link_pending == PEER and app.friends_opens == 0 and not app.friends_flow.is_open() and app.toasts.is_empty(),"Without an identity the link stays pending quietly and Friends is not opened")
+	_check(app.invite_link_pending == PEER and app.friends_opens == 0 and not app.friends_flow.is_open() and app.toasts == [PlayerCopy.INVITE_LINK_SAVED],"Without an identity the link stays pending, says it is saved once, and Friends is not opened")
 	_check(api.calls.filter(func(call: Dictionary) -> bool: return call.path == "/v1/identity").is_empty() and api.calls.is_empty(),"A link never posts a new identity or makes any request")
+	app.toasts.clear()
+	app.toast.dismiss()
 	# The player opens Friends themselves (their identity is ready after that visit).
 	api.player_id = HOST
 	app.identity_read_state = Main.IdentityReadState.LOADED
@@ -292,14 +294,21 @@ func _blocked_cases(app: Node, native: FakeNative, api: FakeApi) -> void:
 		_check(app.friends_opens == 0 and app.invite_link_pending == PEER and noted == entry[3] and (noted or app.toasts.is_empty()),"%s keeps the link %s" % [entry[0],"with one note" if entry[3] else "quietly"])
 		entry[2].call()
 		app.invite_link_pending = ""
-	# Read-only saves cannot open Friends: the link is dropped without a message.
+	# Read-only saves cannot open Friends: the link is dropped with a note.
 	app.toasts.clear()
 	native.offer(ShareCodes.link(ShareCodes.FRIEND,PEER))
 	await _frames(2)
 	app.saves.read_only = true
 	await app._service_invite_link()
 	app.saves.read_only = false
-	_check(app.invite_link_pending.is_empty() and app.toasts.is_empty() and app.friends_opens == 0,"Read-only saves drop the link without the waiting note")
+	_check(app.invite_link_pending.is_empty() and app.toasts == [PlayerCopy.INVITE_LINK_RAN_OUT] and app.friends_opens == 0,"Read-only saves drop the link and say it ran out")
+	# A link left past its time is dropped with the same note.
+	app.toasts.clear()
+	native.offer(ShareCodes.link(ShareCodes.FRIEND,PEER))
+	await _frames(2)
+	app.invite_link_expires_ms = Time.get_ticks_msec() - 1
+	await app._service_invite_link()
+	_check(app.invite_link_pending.is_empty() and app.toasts == [PlayerCopy.INVITE_LINK_RAN_OUT],"A link past its time says it ran out")
 
 ## Typed room-<code> input reaches the hub resolver and the legacy join as the bare code.
 func _typed_room_joins(app: Node, api: FakeApi) -> void:

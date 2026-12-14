@@ -2698,12 +2698,12 @@ func _service_invite_link() -> void:
 	if invite_link_pending.is_empty(): return
 	var now := Time.get_ticks_msec()
 	if now >= invite_link_expires_ms:
-		invite_link_pending = ""
+		_drop_invite_link()
 		return
 	if invite_link_busy or now < invite_link_retry_ms: return
 	if saves.read_only:
-		# Friends cannot open with read-only saves; drop the link without a message.
-		invite_link_pending = ""
+		# Friends cannot open with read-only saves; the link is dropped with a note.
+		_drop_invite_link()
 		return
 	if _update_gate_active():
 		# Friends is online: the link is dropped at once (it could never open while
@@ -2712,10 +2712,14 @@ func _service_invite_link() -> void:
 		_request_update_gate()
 		return
 	if not _invite_link_safe():
-		# Only real activity gets the one short note; brief work and a missing identity wait quietly.
-		if not invite_link_notice and not _invite_link_settling() and _invite_link_occupied():
-			invite_link_notice = true
-			_toast(PlayerCopy.INVITE_LINK_WAITING)
+		# Brief work waits quietly. Real activity, or no identity yet, gets one short note.
+		if not invite_link_notice and not _invite_link_settling():
+			if _invite_link_occupied():
+				invite_link_notice = true
+				_toast(PlayerCopy.INVITE_LINK_WAITING)
+			elif not _relay_identity().ready:
+				invite_link_notice = true
+				_toast(PlayerCopy.INVITE_LINK_SAVED)
 		return
 	invite_link_busy = true
 	var friend := invite_link_pending
@@ -2730,7 +2734,12 @@ func _service_invite_link() -> void:
 	# _show_friends already showed the existing identity or availability message.
 	invite_link_attempts += 1
 	invite_link_retry_ms = Time.get_ticks_msec() + INVITE_LINK_RETRY_MS
-	if invite_link_attempts >= INVITE_LINK_ATTEMPTS: invite_link_pending = ""
+	if invite_link_attempts >= INVITE_LINK_ATTEMPTS: _drop_invite_link()
+
+## A link that ran out, could not open or failed too often: cleared with one note.
+func _drop_invite_link() -> void:
+	invite_link_pending = ""
+	if is_instance_valid(toast): _toast(PlayerCopy.INVITE_LINK_RAN_OUT)
 
 func _open_safety(return_to: String = "settings") -> void:
 	if is_instance_valid(safety_screen) or not await until_capabilities_read() or is_instance_valid(safety_screen): return

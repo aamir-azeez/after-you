@@ -287,6 +287,10 @@ func _test_actual_chapter_route(tamper: bool) -> void:
 		_check(screen.relay_session.coordinator.checkpoint().get("checkpoint_hash") == checkpoint.checkpoint_hash, "The displayed chapter keeps the original proof bytes and hash")
 	else:
 		_check(not f.service.pending_route().is_empty(), "Failed proof verification keeps the notification retryable without opening a fabricated chapter")
+		var told: int = screen.messages
+		screen.notification_flow.route_retry_ms = 0
+		await screen.notification_flow.service_route()
+		_check(told == 1 and screen.messages == told, "A failed open is told once, not again on every retry")
 	screen.relay_session.invalidate_identity()
 	screen.relay_session = null
 	screen.free()

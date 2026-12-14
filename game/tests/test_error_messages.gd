@@ -56,6 +56,10 @@ func _run() -> void:
 	_check(none.error == PlayerCopy.ERR_UNREACHED, "no answer says it did not reach the server")
 	var odd: Dictionary = await _ask(api, _answer(500, "something_new"))
 	_check(odd.error == PlayerCopy.ERR_UNKNOWN, "an unknown code gets the general line")
+	var portal: Dictionary = await _ask(api, [HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), page])
+	_check(portal.error == PlayerCopy.ERR_PUBLIC_WIFI, "a sign-in page answered with 200 points at public Wi-Fi")
+	var off: Dictionary = await _ask(api, _answer(503, "some_new_feature_disabled"))
+	_check(off.error == PlayerCopy.ERR_FEATURE_OFF and not off.retry_helps, "a switched-off feature without its own line says so")
 	# Whether trying again can help.
 	_check(not RoomsApi.retry_helps("friend_list_full", 409) and not RoomsApi.retry_helps("room_member_left", 409), "a refusal is not offered a retry")
 	_check(not RoomsApi.retry_helps("usernames_disabled", 503), "a switched-off feature is not offered a retry")

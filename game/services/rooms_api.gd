@@ -445,10 +445,13 @@ static func error_message(code: String, method: int = HTTPClient.METHOD_GET, pat
 	# Adding a friend by code: an unavailable answer means that code matches no one.
 	if code == "friend_unavailable" and method == HTTPClient.METHOD_POST and path == "/v1/friends/request": return PlayerCopy.FRIEND_CODE_UNKNOWN
 	if messages.has(code): return str(messages[code])
+	if code.ends_with("_disabled"): return PlayerCopy.ERR_FEATURE_OFF
 	if status == 429: return PlayerCopy.ERR_SLOW_DOWN + " " + PlayerCopy.wait_line(wait_ms)
 	# No code at all: an outage page (non-JSON 5xx) is busy, no answer is unreached.
 	if code == "connection_interrupted" and status >= 500: return for_route(PlayerCopy.ERR_SERVER_BUSY,method,path)
 	if code == "connection_interrupted" and status <= 0: return for_route(PlayerCopy.ERR_UNREACHED,method,path)
+	# A sign-in page from public Wi-Fi answers 200 or a redirect with a page, not the game's JSON.
+	if code == "connection_interrupted" and status >= 200 and status < 400: return for_route(PlayerCopy.ERR_PUBLIC_WIFI,method,path)
 	return for_route(PlayerCopy.ERR_UNKNOWN,method,path)
 
 ## Whether asking again can help: no answer, a wait, an outage, or a code that says so. A refusal
