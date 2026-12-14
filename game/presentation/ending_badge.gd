@@ -1,8 +1,8 @@
 extends Control
 ## A turn ending's round badge (turn_endings.gd): the spirit's head drawn flat
 ## with the ending's expression (empty_state_art.gd, the game's own face
-## shapes), sitting half under a wavy water line when the ending says so, with
-## a few bubbles. Drawn once; nothing moves, so Reduce motion needs nothing.
+## shapes) and the picture of what ended the turn (PICTURES): bubbles, spray, a falling,
+## floating or thrown item, a clock. Drawn once; nothing moves, so Reduce motion needs nothing.
 ##   var badge := EndingBadge.new(); badge.setup(ending, 118.0)
 const Art = preload("res://presentation/empty_state_art.gd")
 const RIM := Color("2a6d70")
@@ -10,6 +10,16 @@ const POOL := Color("3f8f92")
 const WATER := Color("5fb3b3")
 const LINE := Color("a8e0da")
 const BUBBLE := Color("eceddb")
+## One picture per way a turn ends (turn_endings.gd KINDS "picture"): where the head sits (in radii from the disc's centre, `half` its half width),
+## where it looks, the water line's height when there is water, and the `_draw_<draw>` that adds the cause.
+const PICTURES := {
+	"bubbles": {"draw": "bubbles", "water": 0.30},
+	"splash": {"draw": "splash", "water": 0.30},
+	"dropped": {"draw": "dropped", "head": Vector2(-0.2, -0.05), "half": 0.46, "look": Vector2(1.0, 1.0)},
+	"floated": {"draw": "floated", "head": Vector2(-0.22, -0.2), "half": 0.44, "look": Vector2(1.0, 1.0), "water": 0.42},
+	"thrown": {"draw": "thrown", "head": Vector2(-0.2, 0.02), "half": 0.46, "look": Vector2(1.0, -0.6)},
+	"clock": {"draw": "clock", "head": Vector2(-0.2, -0.05), "half": 0.46},
+}
 
 var _ending: Dictionary = {}
 
@@ -25,17 +35,78 @@ func _draw() -> void:
 	var center := size * 0.5
 	draw_circle(center, radius, RIM)
 	draw_circle(center, radius * 0.93, POOL)
-	# The head about 1.25 radii wide, a little low so the water takes its chin.
-	var scale := radius * 0.62 / (Art.Look.HEAD_HALF.x * Art.UNIT)
+	var picture: Dictionary = PICTURES.get(str(_ending.get("picture", "")), PICTURES.bubbles)
+	var head: Vector2 = picture.get("head", Vector2(0.0, 0.08))
+	var half: float = picture.get("half", 0.62)
+	var scale := radius * half / (Art.Look.HEAD_HALF.x * Art.UNIT)
 	# Drawn as a face alone, the head is centred on the transform's origin.
-	var at := Transform2D(0.0, Vector2(scale, scale), 0.0, center + Vector2(0.0, radius * 0.08))
-	Art.spirit(self, at, {"color": str(_ending.get("color", "peach")), "eyes": str(_ending.get("badge", "dot"))}, true)
-	if bool(_ending.get("water", false)):
-		var level := center.y + radius * 0.30
+	var at := Transform2D(0.0, Vector2(scale, scale), 0.0, center + head * radius)
+	Art.spirit(self, at, {"color": str(_ending.get("color", "peach")), "eyes": str(_ending.get("badge", "dot")), "look": picture.get("look", Vector2.ZERO)}, true)
+	var level := center.y + radius * float(picture.get("water", 1.0))
+	if picture.has("water"):
 		draw_colored_polygon(_water(center, radius * 0.93, level), Color(WATER, 0.82))
 		draw_polyline(_wave(center, radius * 0.93, level), LINE, maxf(2.0, radius * 0.05), true)
+	call("_draw_" + str(picture.get("draw", "bubbles")), center, radius, level)
+
+## Rings of air rising from a drowned spirit.
+func _draw_bubbles(center: Vector2, radius: float, _level: float) -> void:
 	for spec: Array in [[0.55, -0.62, 0.07], [0.68, -0.40, 0.05], [0.40, -0.80, 0.04]]:
 		draw_arc(center + Vector2(float(spec[0]), float(spec[1])) * radius, float(spec[2]) * radius, 0.0, TAU, 16, Color(BUBBLE, 0.9), maxf(1.5, radius * 0.025), true)
+
+## A spirit that fell in: filled drops thrown up, and a fan of spray at the water line.
+func _draw_splash(center: Vector2, radius: float, level: float) -> void:
+	for spec: Array in [[-0.66, -0.34, 0.07], [0.7, -0.5, 0.06], [-0.46, -0.72, 0.045], [0.52, -0.78, 0.04]]:
+		Art.fill(self, Transform2D(0.0, Vector2(radius, radius), 0.0, center + Vector2(float(spec[0]), float(spec[1])) * radius), Art.ellipse(Vector2.ZERO, Vector2(float(spec[2]), float(spec[2]) * 1.25)), Color(LINE, 0.95))
+	for side: float in [-1.0, 1.0]:
+		for angle: float in [-0.5, -0.1, 0.3]:
+			var from := Vector2(center.x + side * radius * 0.7, level)
+			var tip := from + Vector2(side * sin(angle), -cos(angle)) * radius * 0.2
+			draw_line(from, tip, LINE, maxf(2.0, radius * 0.035), true)
+
+## The thing a spirit lost: a small gold pack with a lid, a strap and a handle, in the badge's own flat colours.
+func _item(center: Vector2, radius: float, grow: float, tilt: float) -> void:
+	var at := Transform2D(tilt, Vector2(radius, radius) * grow, 0.0, center)
+	var edge := maxf(1.5, radius * 0.03)
+	var body := Art.round_rect(Rect2(-0.5, -0.36, 1.0, 0.86), 0.2)
+	var lid := Art.round_rect(Rect2(-0.58, -0.5, 1.16, 0.34), 0.14)
+	Art.stroke(self, at, PackedVector2Array([Vector2(-0.22, -0.5), Vector2(-0.2, -0.78), Vector2(0.2, -0.78), Vector2(0.22, -0.5)]), Art.INK, 0.14)
+	Art.edged(self, at, body, edge, Art.INK)
+	Art.edged(self, at, lid, edge, Art.INK)
+	Art.fill(self, at, body, Art.GOLD)
+	Art.fill(self, at, lid, Art.GOLD.darkened(0.18))
+	Art.fill(self, at, Art.round_rect(Rect2(-0.1, -0.16, 0.2, 0.5), 0.08), Art.PAPER)
+
+## An item dropped: it falls away below the spirit's hand, with speed lines above it.
+func _draw_dropped(center: Vector2, radius: float, _level: float) -> void:
+	for x: float in [0.4, 0.58, 0.76]:
+		draw_line(center + Vector2(x, -0.12 - 0.1 * float(x == 0.58)) * radius, center + Vector2(x, 0.1 - 0.1 * float(x == 0.58)) * radius, LINE, maxf(2.0, radius * 0.04), true)
+	_item(center + Vector2(0.5, 0.4) * radius, radius, 0.27, 0.35)
+
+## An item carried off by the water: it rides the surface to the side with ripples behind it.
+func _draw_floated(center: Vector2, radius: float, level: float) -> void:
+	var at := Vector2(center.x + radius * 0.46, level - radius * 0.08)
+	_item(at, radius, 0.27, -0.2)
+	for reach: float in [0.17, 0.3]:
+		draw_arc(at + Vector2(0.0, radius * 0.2), radius * reach, PI * 0.15, PI * 0.85, 10, Color(LINE, 0.9), maxf(1.5, radius * 0.03), true)
+
+## An item thrown: a dotted arc from the spirit up and away, the item at its end.
+func _draw_thrown(center: Vector2, radius: float, _level: float) -> void:
+	var from := center + Vector2(-0.02, -0.34) * radius
+	var control := center + Vector2(0.28, -0.86) * radius
+	var to := center + Vector2(0.56, 0.1) * radius
+	for step in range(1, 6):
+		var t := float(step) / 6.0
+		var dot := from.lerp(control, t).lerp(control.lerp(to, t), t)
+		draw_circle(dot, radius * 0.035, Color(LINE, 0.9), true, -1.0, true)
+	_item(to + Vector2(-0.04, 0.06) * radius, radius, 0.27, 0.7)
+
+## A turn's clock run out: a round clock beside the sad spirit.
+func _draw_clock(center: Vector2, radius: float, _level: float) -> void:
+	var at := Transform2D(0.0, Vector2(radius, radius) * 0.27, 0.0, center + Vector2(0.5, 0.4) * radius)
+	Art.edged(self, at, Art.ellipse(Vector2.ZERO, Vector2(1, 1)), maxf(1.5, radius * 0.03), Art.INK)
+	Art.fill(self, at, Art.ellipse(Vector2.ZERO, Vector2(1, 1)), Art.PAPER)
+	Art.stroke(self, at, PackedVector2Array([Vector2(0, 0.1), Vector2(0, -0.62)]), Art.INK, 0.16)
+	Art.stroke(self, at, PackedVector2Array([Vector2(0, 0.0), Vector2(0.44, 0.22)]), Art.INK, 0.16)
 
 ## The wavy water line across the disc at `level`.
 func _wave(center: Vector2, radius: float, level: float) -> PackedVector2Array:
