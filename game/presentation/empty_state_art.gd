@@ -69,6 +69,10 @@ const SCENES := {
 	"duel_together": [["island", Vector2(0, 28), 176.0], ["spirit", Vector2(-54, 30), {"color": "peach", "eyes": "happy", "sit": true, "lean": 0.1, "tilt": 0.2, "size": 0.34}], ["spirit", Vector2(-28, 30), {"color": "mint", "eyes": "happy", "sit": true, "lean": 0.06, "tilt": 0.1, "size": 0.34}], ["spirit", Vector2(28, 30), {"color": "peach", "eyes": "happy", "sit": true, "lean": -0.06, "tilt": -0.1, "size": 0.34}], ["spirit", Vector2(54, 30), {"color": "mint", "eyes": "happy", "sit": true, "lean": -0.1, "tilt": -0.2, "size": 0.34}], ["heart", Vector2(0, -22), 9.0], ["sparkle", Vector2(-76, -34), 5.0], ["sparkle", Vector2(78, -40), 5.0]],
 	"duel_hug": [["spirit", Vector2(-19, 32), {"color": "peach", "eyes": "happy", "lean": 0.16, "tilt": 0.2}], ["spirit", Vector2(19, 32), {"color": "mint", "eyes": "happy", "lean": -0.16, "tilt": -0.2}], ["heart", Vector2(0, -34), 11.0], ["sparkle", Vector2(-48, -20), 5.0], ["sparkle", Vector2(50, -30), 5.0]],
 	# The empty Open duels column (duels_screen.gd OPEN_EMPTY_ART): a challenge letter, drawn in the round friend picture.
+	# The empty Going tab (duels_screen.gd GOING_EMPTY_ART): both spirits on a small hill, looking up at seven empty star outlines.
+	"duel_going": [["hill", Vector2(0, 44)], ["star_ghost", Vector2(-90, -44), 5.5], ["star_ghost", Vector2(-60, -55), 5.5], ["star_ghost", Vector2(-30, -58.66), 5.5], ["star_ghost", Vector2(0, -60), 5.5], ["star_ghost", Vector2(30, -58.66), 5.5], ["star_ghost", Vector2(60, -55), 5.5], ["star_ghost", Vector2(90, -44), 5.5], ["spirit", Vector2(-20, 44), {"color": "peach", "sit": true, "look": Vector2(0, -1), "size": 0.7}], ["spirit", Vector2(22, 44), {"color": "mint", "sit": true, "look": Vector2(0, -1), "size": 0.7}]],
+	# The empty Finished tab (duels_screen.gd FINISHED_EMPTY_ART): the same spirits happy under seven gold stars, fading from the newest to the oldest of the week.
+	"duel_finished": [["hill", Vector2(0, 44)], ["star", Vector2(-90, -44), 9.00, 1.00], ["star", Vector2(-60, -55), 8.45, 0.89], ["star", Vector2(-30, -58.66), 7.90, 0.78], ["star", Vector2(0, -60), 7.35, 0.67], ["star", Vector2(30, -58.66), 6.80, 0.56], ["star", Vector2(60, -55), 6.25, 0.45], ["star", Vector2(90, -44), 5.70, 0.34], ["spirit", Vector2(-20, 44), {"color": "peach", "eyes": "joy", "sit": true, "lean": 0.08, "tilt": 0.15, "size": 0.7}], ["spirit", Vector2(22, 44), {"color": "mint", "eyes": "joy", "sit": true, "lean": -0.08, "tilt": -0.15, "size": 0.7}]],
 	"open_letter": [["envelope", Vector2(0, 4), -0.14], ["sparkle", Vector2(36, -34), 9.0]],
 	# The Play with your friend icon: two happy faces cheek to cheek, mint behind,
 	# and a heart. Rows with "squish" or "pop" react to the scene state (scene()).
@@ -80,7 +84,7 @@ const SCENES := {
 ## ink edge (box units) round each spirit and prop so peach, mint and pink
 ## hold on cream. The empty Open duels column's letter fills its small round
 ## picture, drawn larger than a wide card's scene.
-const SCENE_LOOKS := {"friends_squeeze": {"box": Vector2(120, 96), "edge": 2.8}, "wardrobe": {"edge": 2.6}, "open_letter": {"box": Vector2(110, 110)}}
+const SCENE_LOOKS := {"friends_squeeze": {"box": Vector2(120, 96), "edge": 2.8}, "wardrobe": {"edge": 2.6}, "open_letter": {"box": Vector2(110, 110)}, "duel_going": {"box": Vector2(248, 132)}, "duel_finished": {"box": Vector2(248, 132)}}
 ## The owner's hanger (assets/ui/hanger.svg) as one stroke: its 256 unit box,
 ## hung from the top of the hook.
 const HANGER_TOP := Vector2(128, 44)
@@ -122,6 +126,9 @@ static func scene(ci: CanvasItem, scene_id: String, slot: Rect2, state: Dictiona
 				var posed := pose(row, state)
 				heart(ci, at, posed.pos, posed.size, edge)
 			"sparkle": sparkle(ci, at, pos, row[2], edge)
+			"star": sparkle(ci, at, pos, row[2], edge, Color(GOLD, row[3]))
+			"star_ghost": dashed(ci, at * ellipse(pos, Vector2(row[2], row[2])), Color(LINE, 0.45), 1.5, 3.0, 3.0)
+			"hill": hill(ci, at, pos)
 			"walk": walk(ci, at, pos, row[2])
 			"polaroid": polaroid(ci, at * Transform2D(row[2], Vector2(1.3, 1.3), 0.0, pos))
 			_: prop(ci, at, row)
@@ -251,6 +258,11 @@ static func island(ci: CanvasItem, at: Transform2D, pos: Vector2, width: float) 
 	fill(ci, at, under, CLIFF)
 	fill(ci, at, ellipse(pos, Vector2(half, width * 0.1)), GRASS)
 
+## A flat low island: a wide grass top over a thin earth rim.
+static func hill(ci: CanvasItem, at: Transform2D, pos: Vector2) -> void:
+	fill(ci, at, ellipse(pos + Vector2(0, 4), Vector2(112, 12)), CLIFF)
+	fill(ci, at, ellipse(pos - Vector2(0, 4), Vector2(112, 12)), GRASS)
+
 static func flag(ci: CanvasItem, at: Transform2D, pos: Vector2) -> void:
 	stroke(ci, at, PackedVector2Array([pos, pos + Vector2(0, -56)]), LINE, 2.6)
 	fill(ci, at, PackedVector2Array([pos + Vector2(1, -56), pos + Vector2(26, -48), pos + Vector2(1, -40)]), GOLD)
@@ -265,11 +277,11 @@ static func heart(ci: CanvasItem, at: Transform2D, pos: Vector2, size: float, ed
 	for part: PackedVector2Array in parts: fill(ci, at, part, HEART)
 
 ## A sparkle; edge as spirit()'s.
-static func sparkle(ci: CanvasItem, at: Transform2D, pos: Vector2, size: float, edge := 0.0) -> void:
+static func sparkle(ci: CanvasItem, at: Transform2D, pos: Vector2, size: float, edge := 0.0, color := GOLD) -> void:
 	var points := PackedVector2Array()
 	for step: int in range(8): points.append(pos + Vector2.from_angle(step * PI * 0.25 - PI * 0.5) * size * (1.0 if step % 2 == 0 else 0.3))
 	if edge > 0.0: edged(ci, at, points, edge, INK)
-	fill(ci, at, points, GOLD)
+	fill(ci, at, points, color)
 
 ## The game's island block: a grass top over two sandy sides, flat shaded.
 ## Points on its top face are given as (along, across) in -1..1.

@@ -573,7 +573,7 @@ func _pages() -> void:
 	lobby.show_tab("going")
 	await process_frame
 	var going_empty: Node = lobby.find_child("DuelsTabEmpty", true, false)
-	_check(going_empty != null and going_empty.art == Lobby.EMPTY_ART and _has_text(going_empty, PlayerCopy.DUELS_NO_GOING_TITLE) and _has_text(going_empty, PlayerCopy.DUELS_NO_DUELS), "an empty Going tab shows its art, title and line")
+	_check(going_empty != null and going_empty.art == Lobby.GOING_EMPTY_ART and Lobby.GOING_EMPTY_ART == "duel_going" and _has_text(going_empty, PlayerCopy.DUELS_NO_GOING_TITLE) and _has_text(going_empty, PlayerCopy.DUELS_NO_DUELS), "an empty Going tab shows its art, title and line")
 	var ghost_tiles: Array = going_empty._layout().cards if going_empty != null else []
 	var ghost_widths_ok := not ghost_tiles.is_empty()
 	for ghost: Rect2 in ghost_tiles: ghost_widths_ok = ghost_widths_ok and is_equal_approx(ghost.size.x, Lobby.TILE_WIDTH) and ghost.size.y > Lobby.TILE_PICTURE_COMPACT
@@ -584,7 +584,7 @@ func _pages() -> void:
 	lobby.show_lobby(Client.valid_lobby({"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [_wire()]}))
 	await process_frame
 	var finished_empty: Node = lobby.find_child("DuelsTabEmpty", true, false)
-	_check(finished_empty != null and finished_empty.art == "rooms_completed" and _has_text(finished_empty, PlayerCopy.DUELS_NO_FINISHED_TITLE) and _has_text(finished_empty, PlayerCopy.DUELS_NO_FINISHED), "an empty Finished tab shows its art, title and line")
+	_check(finished_empty != null and finished_empty.art == Lobby.FINISHED_EMPTY_ART and Lobby.FINISHED_EMPTY_ART == "duel_finished" and Lobby.FINISHED_EMPTY_ART != Lobby.GOING_EMPTY_ART and _has_text(finished_empty, PlayerCopy.DUELS_NO_FINISHED_TITLE) and _has_text(finished_empty, PlayerCopy.DUELS_NO_FINISHED), "an empty Finished tab shows its art, title and line")
 	lobby.close()
 	await process_frame
 

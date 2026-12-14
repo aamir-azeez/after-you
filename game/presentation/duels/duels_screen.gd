@@ -38,8 +38,9 @@ const TILE_PICTURE_COMPACT := 106.0
 const EMPTY_ART := "duels_f"
 ## The empty Open duels column's art (presentation/empty_state.gd SPOTS), the owner's pick.
 const OPEN_EMPTY_ART := "open_a"
-## The empty Finished tab (empty_state.gd SPOTS).
-const FINISHED_EMPTY_ART := "rooms_completed"
+## The empty Going and Finished tabs, each its own art in the first ghost tile (empty_state.gd SPOTS).
+const GOING_EMPTY_ART := "duel_going"
+const FINISHED_EMPTY_ART := "duel_finished"
 ## Gap between tiles; an empty tab's ghost tiles use it too.
 const TILE_GAP := 12
 const Seats = preload("res://presentation/duels/public_seats.gd")
@@ -260,7 +261,7 @@ func _render() -> void:
 		var going := _tab == "going"
 		_tile_scroll.visible = false
 		_empty.visible = true
-		var tab_empty := ThemeRules.empty_state(_empty, EMPTY_ART if going else FINISHED_EMPTY_ART, PlayerCopy.DUELS_NO_GOING_TITLE if going else PlayerCopy.DUELS_NO_FINISHED_TITLE, PlayerCopy.DUELS_NO_DUELS if going else PlayerCopy.DUELS_NO_FINISHED, null, false, Vector3(TILE_WIDTH, TILE_PICTURE_COMPACT if compact else TILE_PICTURE, TILE_GAP))
+		var tab_empty := ThemeRules.empty_state(_empty, GOING_EMPTY_ART if going else FINISHED_EMPTY_ART, PlayerCopy.DUELS_NO_GOING_TITLE if going else PlayerCopy.DUELS_NO_FINISHED_TITLE, PlayerCopy.DUELS_NO_DUELS if going else PlayerCopy.DUELS_NO_FINISHED, null, false, Vector3(TILE_WIDTH, TILE_PICTURE_COMPACT if compact else TILE_PICTURE, TILE_GAP))
 		tab_empty.name = "DuelsTabEmpty"
 
 ## The Going and Finished tabs, the game's own (ThemeRules selected_tab, outlined_tab), each with its count.
