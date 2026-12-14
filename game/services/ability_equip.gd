@@ -20,6 +20,12 @@ static func equipped() -> Dictionary:
 static func in_level(key: String) -> Dictionary:
 	return clean(AbilityState.shared().level_worn(key, equipped()))
 
+## True once each time what is worn differs from what level `key` keeps (and the level has kept one): the moment to say
+## "Your new ability will be equipped when you start a new game" (services/ability_state.gd take_change_note).
+static func change_note_due(key: String) -> bool:
+	in_level(key)
+	return AbilityState.shared().take_change_note(key, str(equipped().get("id", "")))
+
 ## Level `key` is not begun, finished or started over: its next in_level() takes what is worn then.
 static func release_level(key: String) -> void:
 	AbilityState.shared().release_level(key)
