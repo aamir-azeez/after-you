@@ -54,7 +54,7 @@ const ACTIONS := {
 	"notify": {"text": PlayerCopy.MAIN_C4B947AAAE59, "primary": true, "icon": preload("res://assets/ui/whats_new/bell.svg"), "section": "turns", "when": ["!pending", "notifications", "!redo_accept"]},
 	"resume": {"button": "resume", "bind": ["resume"], "when": ["draft"]},
 	"record": {"button": "record", "bind": ["record"], "when": ["!resume_only"]},
-	"refresh": {"button": "refresh", "icon": preload("res://assets/ui/social/arrows-clockwise.svg"), "when": ["online", "!pending"]},
+	"refresh": {"button": "refresh", "icon": preload("res://assets/ui/refresh.svg"), "when": ["online", "!pending"]},
 	"replays": {"button": "replays", "section": "turns", "when": ["online", "watchable"]},
 	"local_replays": {"button": "replays", "when": ["solo", "watchable"]},
 	# A friend's redo request (presentation/redo_flow.gd): one tap plays the

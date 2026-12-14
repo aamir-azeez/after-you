@@ -30,20 +30,32 @@ static func rules(content: VBoxContainer) -> void:
 	for words in [PlayerCopy.RULES_KIND, PlayerCopy.RULES_PRIVATE, PlayerCopy.RULES_FACES, PlayerCopy.RULES_REPORT]:
 		content.add_child(row(INFO, words, RULE_SIZE, UiTokens.MINT))
 
-static func row(icon: Texture2D, words: String, size: int, tint: Color) -> HBoxContainer:
+## One rule line: the mark sits in a cell as tall as the text's first line with the mark centred in it, so it
+## lines up with that line and a wrapped line indents under the words, never under the mark. The one builder for
+## every icon-and-words list (the rules card, the public duel cards' points in duels/public_sheets.gd).
+static func row(icon: Texture2D, words: String, size: int, tint: Color, side: float = 28.0, gap: int = 14) -> HBoxContainer:
 	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 14)
+	line.add_theme_constant_override("separation", gap)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var label := Kit.wrapped(words, size, UiTokens.CREAM)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var cell := CenterContainer.new()
+	cell.name = "RuleMark"
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The font may load after the label is built, so the cell re-reads the first line's height once it is laid out.
+	var fit := func() -> void: cell.custom_minimum_size = Vector2(side, maxf(side, label.get_line_height()))
+	fit.call()
+	label.resized.connect(fit)
+	cell.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var mark := TextureRect.new()
 	mark.texture = icon
 	mark.modulate = tint
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mark.custom_minimum_size = Vector2(28, 28)
-	mark.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	line.add_child(mark)
-	var label := Kit.wrapped(words, size, UiTokens.CREAM)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mark.custom_minimum_size = Vector2(side, side)
+	cell.add_child(mark)
+	line.add_child(cell)
 	line.add_child(label)
 	return line
 

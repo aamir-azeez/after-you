@@ -246,6 +246,14 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	var go := rules_card.find_child("PublicRulesAccept", true, false) as Button
 	_check(read != null and go != null and read.text == PlayerCopy.PUBLIC_RULES_READ and go.text == PlayerCopy.PUBLIC_ACCEPT_JOIN and _inside(read, safe) and _inside(go, safe), "%s: the rules card's Read the rules and Accept and join show" % name)
 	_check(rules_card.title_label.text == PlayerCopy.PUBLIC_RULES_FIRST and _texts(rules_card).has(PlayerCopy.RULES_KIND) and _texts(rules_card).has(PlayerCopy.RULES_REPORT), "%s: the rules card reads the rules inline" % name)
+	var lined := true
+	for mark: Control in rules_card.find_children("RuleMark", "Control", true, false):
+		var label := mark.get_parent().get_child(1) as Label
+		var icon := mark.get_child(0) as Control
+		var icon_mid := icon.get_global_rect().get_center().y
+		var line_mid := label.get_global_rect().position.y + label.get_line_height() / 2.0
+		lined = lined and absf(icon_mid - line_mid) <= 1.0 and label.get_global_rect().position.x >= mark.get_global_rect().end.x
+	_check(lined and not rules_card.find_children("RuleMark", "Control", true, false).is_empty(), "%s: each rule's icon centres on its first text line, words beside it" % name)
 	read.pressed.emit()
 	go.pressed.emit()
 	Sheets.rules_entry_hold(rules_card, true)

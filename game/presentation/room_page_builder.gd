@@ -33,6 +33,7 @@ static func icon_button(button: Button, texture: Texture2D, accessible: String, 
 		button.text = ""
 		button.custom_minimum_size = Vector2(48,48)
 		button.size_flags_horizontal = Control.SIZE_SHRINK_END
+		ControlTheme.icon_square(button, 28.0)
 
 ## A panel row's icon beside its centred label, inked like the label.
 static func panel_row_look(button: Button, texture: Texture2D, cream: bool) -> void:
