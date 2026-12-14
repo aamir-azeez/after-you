@@ -325,6 +325,7 @@ func _test_failed_pending_read(app: Node, api: Node, storage: StatefulSecrets) -
 	_check(_find_button(app.overlay,PlayerCopy.SETTINGS_RECOVER)==null and _find_button(app.overlay,PlayerCopy.SETTINGS_CHECK_IDENTITY)!=null and _find_button(app.overlay,PlayerCopy.RECOVERY_DISCARD)==null,"Settings hides Recover and offers Check saved identity")
 	_check(_find_label(app.overlay,PlayerCopy.UNREAD_CHECK_AGAIN)!=null and _find_label(app.overlay,PlayerCopy.MAIN_3E50EF2B7ECB)==null,"The note asks to check again without pointing to a hidden Recover row")
 	storage.calls.clear()
+	app.toast.dismiss()
 	app.toast.text=""
 	await app.account_flow.recover_identity(LOST_PLAYER,OTHER_CODE)
 	_check(api.calls.is_empty() and storage.calls.is_empty() and storage.values.recovery_pending==unanswered and app.pending_recovery.is_empty() and app.toast.text==PlayerCopy.MAIN_45D3B02F91EE,"A direct recovery call cannot overwrite the unseen saved request")
