@@ -396,7 +396,7 @@ func _fit() -> void:
 		_tip_above = above
 	if tip != null: WhatsNewCard.place_tip(whats_new_button, WhatsNewCard.ABOVE if _tip_above else WhatsNewCard.BESIDE)
 	# The tip beside the button covers the bottom row's rule.
-	_bottom_rule.visible = tip == null or _tip_above
+	_bottom_rule.visible = leaderboard_button.visible and (tip == null or _tip_above)
 	# Too short even then (a small desktop window): the tip gives its room back
 	# and sits over the gap above the bottom row, still on screen.
 	if _tip_room.visible and _margin.get_combined_minimum_size().y > size.y + 0.5:
