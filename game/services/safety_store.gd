@@ -5,6 +5,10 @@ const Typed = preload("res://services/typed_values.gd")
 const RoomStages = preload("res://services/room_stages.gd")
 const MAX_FILE := 96 * 1024
 static var suppressed_rooms: Dictionary = {}
+## Photos the player reported on this phone, "room:turn": hidden from then on (the server hides them for the reporter too, v2/photos.ts hidden_for).
+static var hidden_photos: Dictionary = {}
+static func hide_photo(room: String, turn: String) -> void: hidden_photos[room + ":" + turn] = true
+static func photo_hidden(room: String, turn: String) -> bool: return hidden_photos.has(room + ":" + turn)
 var directory := "user://safety"
 
 func _init(path: String = "user://safety") -> void:

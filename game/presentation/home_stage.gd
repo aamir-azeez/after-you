@@ -976,6 +976,7 @@ func _create_reactions() -> void:
 	_react.settings = settings
 	_react.reacted.connect(_react_on_home)
 	add_child(_react)
+	_react.visible = _exploring
 
 ## A face tapped on Home: the player's pip makes it now, as in a turn.
 func _react_on_home(face: String) -> void:
@@ -1000,6 +1001,8 @@ func _show_explore_controls() -> void:
 	_stick.visible = _exploring
 	_explore_back.visible = _exploring
 	_explore_button.visible = not _exploring
+	# React shows only while exploring (hiding it closes its faces card).
+	if is_instance_valid(_react): _react.visible = _exploring
 	for page: Button in _page_buttons: page.visible = not _exploring
 	_update_explore_action()
 
