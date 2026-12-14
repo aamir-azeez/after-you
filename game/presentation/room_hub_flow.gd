@@ -686,11 +686,12 @@ func _refresh_after_later(hub: CanvasLayer) -> void:
 func _play_match(hub: CanvasLayer, found: Dictionary) -> void:
 	var room_id := str(found.match.room_id)
 	var room := _room_named(room_id)
+	var read_ok := false
 	if room.is_empty() and is_instance_valid(hub) and hub == screen:
-		await hub.refresh()
+		read_ok = await hub.refresh()
 		room = _room_named(room_id)
 	if room.is_empty():
-		message(PlayerCopy.QUEUE_FAILED)
+		message(PlayerCopy.QUEUE_MATCH_GONE if read_ok else PlayerCopy.QUEUE_FAILED)
 		return
 	_open_room(room)
 
@@ -734,7 +735,9 @@ func _queue_leave(entry: Dictionary) -> void:
 	var answer: Dictionary = await queue().leave("friend", str(entry.entry_id))
 	if not is_instance_valid(hub) or hub != screen: return
 	_show_queue(hub)
-	if not answer.get("ok", false): message(PlayerCopy.QUEUE_FAILED)
+	if not answer.get("ok", false):
+		message(QueueKit.leave_refusal(str(answer.get("code", ""))))
+		if str(answer.get("code", "")) == "queue_matching": _read_queue(hub)
 	elif answer.get("refunded", false): message(PlayerCopy.QUEUE_REFUND)
 
 func _host_room(chapter_key: String, visibility: String, source: Control = null) -> void:
