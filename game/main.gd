@@ -554,6 +554,7 @@ func _build_ui() -> void:
 	toast=Toast.new()
 	toast.theme=ui_theme
 	toast.reduced_motion=func() -> bool: return bool(saves.data.settings.get("reduced_motion",false))
+	InGameModal.reduced_motion=func() -> bool: return bool(saves.data.settings.get("reduced_motion",false))
 	toast.in_header=func() -> bool: return friends_flow.is_open() or duels_flow.is_open()
 	add_child(toast)
 
@@ -669,10 +670,11 @@ func _clear_overlay() -> void:
 	overlay.visible=true
 
 ## `dismiss`: what the card's own way out does (Play Solo, Later). A valid one gives the card the shared top-right X (kit/close_x.gd).
-func _card(width: float=560.0, bounded: bool=false, dismiss: Callable=Callable()) -> VBoxContainer:
+## `rise`: the card rises in like every card (InGameModal.rise_in). The frame is the shared card's (UiTokens CARD_*).
+func _card(width: float=560.0, bounded: bool=false, dismiss: Callable=Callable(), rise: bool=false) -> VBoxContainer:
 	_clear_overlay()
 	var shade := ColorRect.new()
-	shade.color=Color(0.025,0.10,0.10,0.68)
+	shade.color=UiTokens.CARD_DIM
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# The world and dialog backdrop fill the screen; only interactive UI is inset.
 	SafeArea.bleed(shade)
@@ -681,13 +683,14 @@ func _card(width: float=560.0, bounded: bool=false, dismiss: Callable=Callable()
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(center)
+	if rise: InGameModal.rise_in(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size=Vector2(width,0)
-	panel.add_theme_stylebox_override("panel",_style(Color("163c36"),24,Color("51786a")))
+	panel.add_theme_stylebox_override("panel",ControlTheme.card_surface(false))
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	for side in ["left","top","right","bottom"]:
-		margin.add_theme_constant_override("margin_"+side,14)
+		margin.add_theme_constant_override("margin_"+side,UiTokens.CARD_PAD_X if side in ["left","right"] else UiTokens.CARD_PAD_Y)
 	panel.add_child(margin)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation",14)
@@ -2410,8 +2413,8 @@ func _show_update_gate() -> void:
 	friends_flow.close()
 	ui.visible=true
 	var view := UpdateGate.view(str(app_status.result.get("min_version","")))
-	var card := _card(600,false,_play_solo_from_update_gate)
-	card.add_child(_label(view.title,34,CREAM,true))
+	var card := _card(600,false,_play_solo_from_update_gate,true)
+	card.add_child(_label(view.title,UiTokens.CARD_TITLE_SIZE,CREAM,true))
 	card.add_child(_paragraph(view.body,560))
 	var update := _button(view.update,_open_update_target)
 	update.name = "UpdateGateUpdate"
@@ -2868,6 +2871,7 @@ func _exit_tree() -> void:
 	# The warning listener is a static that captures this node.
 	ReportWarning.listener = Callable()
 	ExpiredGames.listener = Callable()
+	InGameModal.reduced_motion = Callable()
 	# The next scene draws 3D in this same root viewport.
 	if is_instance_valid(_backdrop_view): _backdrop_view.queue_free()
 	if _world_covered:

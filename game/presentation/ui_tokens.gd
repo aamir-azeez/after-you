@@ -51,3 +51,21 @@ const HOME_STAGE_LEFT := 470.0
 ## Explore this far right of the panel.
 const HOME_TOP := 32.0
 const HOME_STAGE_GAP := 40.0
+
+## The shared card frame (InGameModal's), read by every card: pop-ups, chapter
+## cards, the loading card, the letter's card and the update screen. Inner art
+## (a band, paper, a scene, a progress bar) stays its own.
+const CARD_RADIUS := 22
+const CARD_FILL := Color("1d4a44")
+const CARD_BORDER := Color("3f6b61")
+const CARD_PAD_X := 26.0
+const CARD_PAD_Y := 22.0
+const CARD_BUTTON_HEIGHT := 54
+const CARD_TITLE_SIZE := 28
+## The dim behind a card.
+const CARD_DIM := Color(0.02, 0.08, 0.08, 0.74)
+## One entrance for every card: it rises CARD_RISE px while fading in (CARD_IN_FADE
+## seconds, the rise over CARD_IN_TIME). Instant under Reduce motion.
+const CARD_RISE := 24.0
+const CARD_IN_TIME := 0.25
+const CARD_IN_FADE := 0.2

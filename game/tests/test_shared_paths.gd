@@ -153,6 +153,9 @@ extends SceneTree
 ## guard tightens as each fix lands.
 
 ## Check id -> who fixes it and what is wrong.
+const ControlTheme = preload("res://presentation/control_theme.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const InGameModal = preload("res://presentation/in_game_modal.gd")
 const KNOWN_FAILURES := {
 	"capabilities:res://presentation/reaction_photo_flow.gd": "unowned (shared-paths audit): photo_uploads_enabled is read raw; give it an accessor",
 	"capabilities:res://presentation/replays_flow.gd": "unowned (shared-paths audit): replay_transfer_version is read raw; give it an accessor",
@@ -579,6 +582,7 @@ func _initialize() -> void:
 	_recovery()
 	_leaderboard_icon()
 	_close_x()
+	_card_frame()
 	_duel_times()
 	_cosmetic_prices()
 	_fruits()
@@ -637,6 +641,37 @@ func _close_x() -> void:
 	for path: String in _sources:
 		if path != "res://presentation/kit/close_x.gd" and str(_sources[path]).contains("name = \"ModalClose\""):
 			_check(false, "%s draws its own ModalClose: use CloseX.make or CloseX.pin" % path)
+
+## Every card wears the one shared frame (UiTokens CARD_*): the card builders read the tokens and keep no
+## radius, fill, border, dim or title size of their own. Cancel is the quiet teal; coral Cancel or coral
+## action exists only on a card opened with the destructive flag.
+const CARD_BUILDERS := ["res://presentation/in_game_modal.gd", "res://main.gd", "res://presentation/chapter_controls.gd", "res://presentation/chapter_loading_card.gd", "res://presentation/letter/letter_view.gd"]
+const CARD_OWN_VALUES := ["Color(\"163c36\")", "Color(\"1d4a44\")", "Color(\"3f6b61\")", "Color(\"51786a\")", "Color(0.025, 0.10, 0.10, 0.73)", "Color(0.025,0.10,0.10,0.68)", "Color(0.02,0.08,0.08,0.74)"]
+func _card_frame() -> void:
+	for path: String in CARD_BUILDERS:
+		var source: String = _sources.get(path, "")
+		_check(source.contains("UiTokens.CARD_") or source.contains("card_surface("), "%s builds a card without the shared frame tokens (UiTokens CARD_*, ControlTheme.card_surface)" % path)
+		for own: String in CARD_OWN_VALUES:
+			_check(not source.contains(own), "%s hard-codes %s: a card reads UiTokens CARD_*" % [path, own])
+	var modal_source: String = _sources.get("res://presentation/in_game_modal.gd", "")
+	for line: String in modal_source.split("\n"):
+		if line.contains(".danger("): _check(line.contains("destructive"), "in_game_modal.gd colours coral with no destructive flag: %s" % line.strip_edges())
+	var parent := Control.new()
+	root.add_child(parent)
+	var coral: Color = ControlTheme.DANGER_FILL
+	for destructive: bool in [false, true]:
+		var modal: Control = InGameModal.open(parent, "FrameProbe", "Title")
+		modal.add_actions("Go", func() -> void: pass, "Cancel", destructive)
+		var cancel_fill: Color = (modal.find_child("ModalCancel", true, false).get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+		var confirm_fill: Color = (modal.find_child("ModalConfirm", true, false).get_theme_stylebox("normal") as StyleBoxFlat).bg_color
+		_check((cancel_fill == coral) == false, "Cancel is never coral (destructive %s)" % destructive)
+		_check((confirm_fill == coral) == destructive, "coral is the action of a destructive card and no other (destructive %s)" % destructive)
+		_check(destructive or cancel_fill == UiTokens.SECONDARY, "a plain Cancel is the quiet teal")
+		var panel: PanelContainer = modal.find_child("ModalPanel", true, false)
+		var surface := panel.get_theme_stylebox("panel") as StyleBoxFlat
+		_check(surface.bg_color == UiTokens.CARD_FILL and surface.border_color == UiTokens.CARD_BORDER and surface.corner_radius_top_left == UiTokens.CARD_RADIUS, "the modal's frame is the shared tokens")
+		modal.free()
+	parent.free()
 
 # (a) Pips -------------------------------------------------------------------
 

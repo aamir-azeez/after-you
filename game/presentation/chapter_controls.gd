@@ -17,6 +17,8 @@ signal cover_changed
 const Joystick = preload("res://presentation/joystick.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
+const InGameModal = preload("res://presentation/in_game_modal.gd")
 const Actions = preload("res://presentation/action_buttons.gd")
 const ObjectivePanel = preload("res://presentation/objective_panel.gd")
 const SeedTimerBar = preload("res://presentation/seed_timer_bar.gd")
@@ -658,15 +660,6 @@ func _fit_chapter_title() -> void:
 	_place_wait_row()
 
 
-func _style(color: Color) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(16)
-	style.set_border_width_all(1)
-	style.border_color = Color("54766a")
-	return style
-
-
 func _label(text: String, size: int = 20) -> Label:
 	var label := Label.new()
 	label.text = text
@@ -694,7 +687,7 @@ func button_for(action_id: String, callback: Callable, primary: Variant = null) 
 func button(text: String, callback: Callable, primary: bool=true) -> Button:
 	var button := Button.new()
 	button.text = text
-	button.custom_minimum_size.y = 50
+	button.custom_minimum_size.y = UiTokens.CARD_BUTTON_HEIGHT
 	button.mouse_filter = Control.MOUSE_FILTER_PASS
 	button.pressed.connect(callback)
 	button.set_meta("primary", primary)
@@ -703,17 +696,20 @@ func button(text: String, callback: Callable, primary: bool=true) -> Button:
 
 
 func card(title: String, body: String) -> VBoxContainer:
+	# A card rebuilt over a card (a state change) stays put; one opening over play rises in.
+	var entering := not covering()
 	_open_overlay()
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	overlay.add_child(center)
+	if entering: InGameModal.rise_in(center)
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size.x = 610
 	panel.add_theme_stylebox_override("panel", card_style())
 	center.add_child(panel)
 	var margin := MarginContainer.new()
 	for edge: String in ["left", "top", "right", "bottom"]:
-		margin.add_theme_constant_override("margin_" + edge, 22)
+		margin.add_theme_constant_override("margin_" + edge, UiTokens.CARD_PAD_X if edge in ["left", "right"] else UiTokens.CARD_PAD_Y)
 	panel.add_child(margin)
 	var stack := VBoxContainer.new()
 	stack.add_theme_constant_override("separation", 12)
@@ -727,7 +723,7 @@ func card(title: String, body: String) -> VBoxContainer:
 	stack.minimum_size_changed.connect(func(): _layout_card.call_deferred())
 	# One primary (white) action per card, whichever builder adds the buttons.
 	stack.child_order_changed.connect(func(): _single_primary.call_deferred(stack))
-	var heading_label := _label(title, 32)
+	var heading_label := _label(title, UiTokens.CARD_TITLE_SIZE)
 	heading_label.add_theme_font_override("font", title_font)
 	heading_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading_label.custom_minimum_size.x = 550
@@ -807,7 +803,7 @@ func show_card_layer(layer: Control) -> void:
 
 ## The panel look every card shares.
 func card_style() -> StyleBoxFlat:
-	return _style(Color("163c36"))
+	return ControlTheme.card_surface(false)
 
 ## True while a card dims the world behind it (_open_overlay): the overlay shows
 ## with its shade. An ending scene clears the shade from the overlay, so it never covers.
@@ -835,7 +831,7 @@ func _open_overlay() -> void:
 		child.queue_free()
 	overlay.visible = true
 	modal_shade = ColorRect.new()
-	modal_shade.color = Color(0.025, 0.10, 0.10, 0.73)
+	modal_shade.color = UiTokens.CARD_DIM
 	modal_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	# Controls respect display cutouts; the dimming backdrop covers the whole
 	# world, including those insets. Otherwise a bright side strip remains.

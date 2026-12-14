@@ -1039,7 +1039,7 @@ func _ask_queue_leave(entry: Dictionary, opener: Control) -> void:
 	_modal.label(PlayerCopy.QUEUE_LEAVE_NOTE)
 	var confirm: Button = _modal.add_actions(PlayerCopy.QUEUE_LEAVE_CONFIRM,func():
 		_modal.close(false)
-		queue_leave_requested.emit(entry))
+		queue_leave_requested.emit(entry),"Cancel",true)
 	confirm.grab_focus()
 
 ## A small rounded chip: mint (`lit`) or glass.
@@ -1290,7 +1290,7 @@ func _ask_remove(room: Dictionary, removal: String, opener: Control) -> void:
 	else: _modal.label("The room closes for both of you, and its saved turns are deleted. You can't undo this.")
 	var confirm: Button = _modal.add_actions(label if removal == "close" else "Remove",func():
 		_modal.close(false)
-		room_remove_requested.emit(room,removal))
+		room_remove_requested.emit(room,removal),"Cancel",true)
 	confirm.grab_focus()
 
 ## The status chip, and beside it the friend's end-of-run face on their latest
