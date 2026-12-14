@@ -3,7 +3,7 @@ import { reset, evictDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { canonicalJson, digest, randomToken, type Outcome } from "../src/protocol";
-import { TESTER_CODE_DOMAIN } from "../src/tester-access";
+import { grantFullJourney } from "./full-journey";
 import { HOST_ACCESS_OUTAGE_GRACE_MS } from "../src/v2/host-access";
 import { acceptedRecording, chapter, checkpointV2, initialCheckpoint, recordingV2, boundedValue, MAX_RECORDING_BYTES, MAX_CHECKPOINT_BYTES, MAX_V2_BODY_BYTES } from "../src/v2/protocol";
 import { highAndLowV2, rollingHomeV2, houseForTwoV2 } from "../src/v2/protocol-cooperative";
@@ -38,7 +38,7 @@ import { openStages } from "./open-chain";
 import { JOIN_VERSIONS } from "./relay-chain-key";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
-const key = () => crypto.randomUUID(), source = "d".repeat(40), CODE = "SYNTHETIC-COOPERATIVE-TESTER";
+const key = () => crypto.randomUUID(), source = "d".repeat(40);
 const FLAGS = { HIGH_AND_LOW_V2_CHAPTER_ENABLED: "true", ROLLING_HOME_V2_CHAPTER_ENABLED: "true", A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED: "true" };
 /** Each chapter's two stages as two turns (the first and the closing one) and their flat checkpoints (test/open-chain.ts). */
 const cases = [
@@ -60,9 +60,7 @@ async function call(path: string, method = "GET", account?: Account, body?: unkn
   configured);
 }
 async function account(): Promise<Account> { const response = await call("/v1/identity", "POST", undefined, {}); expect(response.status).toBe(201); return response.json<Account>(); }
-async function grant(host: Account): Promise<void> {
-  expect((await call("/v1/tester-access", "POST", host, { schema_version: 1, code: CODE }, { TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + CODE) })).status).toBe(200);
-}
+const grant = (host: Account): Promise<void> => grantFullJourney(host);
 async function newRoom(host: Account, selected: ChapterAdapter, idempotency_key = key(), overrides: Record<string, unknown> = {}): Promise<RoomSnapshotV2> {
   const response = await call("/v2/rooms", "POST", host, { ...selected.key, idempotency_key }, overrides); expect(response.status).toBe(200); return response.json<RoomSnapshotV2>();
 }

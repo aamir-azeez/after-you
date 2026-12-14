@@ -214,7 +214,7 @@ const WALLET_REPLY := "res://services/wallet_reply.gd"
 const SWITCH_READER := "res://services/relay_online_session.gd"
 
 ## (d) Online clients: a screen that preloads one reaches the server.
-const ONLINE_CLIENTS := ["duels_client", "queue_client", "public_duels_client", "friends_client", "leaderboard_client", "wardrobe_client", "pollen_client", "safety_client", "display_name_client", "bundle_claims", "redo_client", "hard_room_client", "photo_transfer_client", "tester_access", "platform_link_client", "friend_room_events_client", "replay_transfer", "history_sync", "turn_photo_controller", "rooms_api", "relay_online_session", "room_inbox_client"]
+const ONLINE_CLIENTS := ["duels_client", "queue_client", "public_duels_client", "friends_client", "leaderboard_client", "wardrobe_client", "pollen_client", "safety_client", "display_name_client", "bundle_claims", "redo_client", "hard_room_client", "photo_transfer_client", "platform_link_client", "friend_room_events_client", "replay_transfer", "history_sync", "turn_photo_controller", "rooms_api", "relay_online_session", "room_inbox_client"]
 ## Screens that reach the server without holding a button, and why that is fine.
 const OFFLINE_EXEMPT := {
 	"res://presentation/board_feedback_flow.gd": "no button: Home's background board watch",
@@ -257,6 +257,7 @@ const WRITES := {
 	"res://main.gd": [1, "unkeyed: POST /v1/identity (audit: check one lost answer never makes two identities)"],
 	"res://presentation/account_flow.gd": [2, "keyed: identity recovery; DELETE /v1/identity removes one thing"],
 	"res://presentation/display_name_flow.gd": [1, "unkeyed: PUT /v1/profile/username sets the whole name; a repeat of the name held changes nothing and is never charged"],
+	"res://presentation/store_flow.gd": [1, "unkeyed: PUT sets the tester's Full Journey switch; the same answer again changes nothing"],
 	"res://presentation/room_hub_flow.gd": [5, "unkeyed: close, leave and invite lookups end in the same state when repeated"],
 	"res://services/bundle_claims.gd": [1, "unkeyed: claims every purchase the store reports; each purchase token pays once"],
 	"res://services/deleted_identity_ack.gd": [1, "unkeyed: an acknowledgement"],
@@ -278,7 +279,6 @@ const WRITES := {
 	"res://services/relay_room_coordinator.gd": [4, "keyed: turns and stage moves; open turns copies (want, send back, ack) are keyed by recording hash and repeat safely"],
 	"res://services/replay_transfer.gd": [2, "unkeyed: ack and restore name their manifest"],
 	"res://services/safety_client.gd": [6, "keyed: reports; terms, room block, Friends row block, unblock and a public duel unblock set a state"],
-	"res://services/tester_access.gd": [1, "unkeyed: redeeming a code again keeps one grant"],
 	"res://services/turn_notifications.gd": [4, "unkeyed: registration and categories carry a binding epoch"],
 	"res://services/turn_photo_controller.gd": [2, "keyed: photo upload and delete"],
 	"res://services/wardrobe_client.gd": [1, "keyed: spend and equip, the same key on a retry"],

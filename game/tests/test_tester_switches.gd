@@ -1,6 +1,6 @@
 extends SceneTree
-## A tester's own test codes on the phone (services/tester_switches.gd): each code's action, the
-## same code again, per player, kept across a restart, and that no gameplay record is written.
+## A tester's own switches on the phone (services/tester_switches.gd): each switch's action, the
+## same switch again, per player, kept across a restart, and that no gameplay record is written.
 const Switches = preload("res://services/tester_switches.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const HardMode = preload("res://services/hard_mode.gd")
@@ -8,7 +8,6 @@ const HomeKeepsakes = preload("res://services/home_keepsakes.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const KeepsakeStates = preload("res://services/home_keepsake_states.gd")
 const ChapterAccess = preload("res://services/chapter_access.gd")
-const Tester = preload("res://services/tester_access.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const SERVER := "https://switches.test"
 ## Synthetic ids only.
@@ -29,7 +28,7 @@ func check(value: bool, message: String) -> void:
 func _run() -> void:
 	directory = "user://tester-switches-test-" + Crypto.new().generate_random_bytes(8).hex_encode()
 	DirAccess.make_dir_recursive_absolute(directory)
-	_keepsake_codes()
+	_keepsake_switches()
 	_fresh_view_hears_play()
 	_full_journey_switch()
 	_run_export_switch()
@@ -39,7 +38,7 @@ func _run() -> void:
 	_scope_outlives_main()
 	_hard_picker_view()
 	await _chapter_access_holds()
-	_tester_replies()
+	_tester_flag()
 	_restore()
 	print("AFTER YOU TESTER SWITCHES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -56,13 +55,13 @@ func _real_earned() -> Array[Dictionary]:
 	item.friend = false
 	return [item]
 
-func _keepsake_codes() -> void:
-	var store := _store("codes")
+func _keepsake_switches() -> void:
+	var store := _store("keepsakes")
 	var real := _real_earned()
 	var real_hard := {"first-steps@2": {"solo": true, "together": false}}
 	check(store.earned(real) == real and store.hard(real_hard) == real_hard, "With no switch the real marks show")
 	var before: int = store.generation
-	check(store.apply("grant_keepsakes") == {"ok": true, "state": "all"}, "The grant code shows every keepsake")
+	check(store.apply("grant_keepsakes") == {"ok": true, "state": "all"}, "The all keepsakes switch shows every keepsake")
 	check(store.generation > before, "and moves the generation on, so Home builds again")
 	var all: Array[Dictionary] = store.earned(real)
 	check(all.size() == Catalog.all().size(), "Every keepsake place is earned: %d of %d" % [all.size(), Catalog.all().size()])
@@ -73,9 +72,9 @@ func _keepsake_codes() -> void:
 	check(states.keepsakes[0] == states.keepsakes[1] and states.upgrades[0] == states.upgrades[1] and states.hard[0] == states.hard[1], "Home counts every keepsake, upgrade and Hard mark: %s" % [states])
 	var unlocks: Dictionary = ChapterUnlocks.progress(all, hard, {}, true, [])
 	check(ChapterUnlocks.chain().all(func(key: String) -> bool: return ChapterUnlocks.reached(key, unlocks)), "and every chapter in the chain is open")
-	check(store.apply("grant_keepsakes") == {"ok": true, "state": "real"}, "The same code again goes back to the real marks")
+	check(store.apply("grant_keepsakes") == {"ok": true, "state": "real"}, "The same switch again goes back to the real marks")
 	check(store.earned(real) == real and store.hard(real_hard) == real_hard, "which show unchanged")
-	check(store.apply("reset_keepsakes") == {"ok": true, "state": "fresh"}, "The reset code shows a fresh Home")
+	check(store.apply("reset_keepsakes") == {"ok": true, "state": "fresh"}, "The fresh switch shows a fresh Home")
 	check(store.earned(real).is_empty() and store.hard(real_hard).is_empty(), "with no keepsake and no Hard mark")
 	var fresh: Dictionary = ChapterUnlocks.progress(store.earned(real), store.hard(real_hard), {}, true, [])
 	check(ChapterUnlocks.reached(ChapterUnlocks.chain()[0], fresh) and not ChapterUnlocks.reached(ChapterUnlocks.chain()[1], fresh), "and only the first chapter open")
@@ -84,9 +83,9 @@ func _keepsake_codes() -> void:
 	check(touched == {in_room: true}, "A fresh view keeps the chapter of a room the player is in, and reads no journal: %s" % [touched])
 	var with_room: Dictionary = ChapterUnlocks.progress(store.earned(real), store.hard(real_hard), touched, true, [])
 	check(ChapterUnlocks.reached(in_room, with_room) and not ChapterUnlocks.reached(ChapterUnlocks.chain()[1], with_room), "so a friend waiting there is never locked out, and nothing else opens")
-	check(store.apply("grant_keepsakes").state == "all", "The other code switches straight over")
+	check(store.apply("grant_keepsakes").state == "all", "The other switch goes straight over")
 	check(store.apply("reset_keepsakes").state == "fresh" and store.earned(real).is_empty(), "and back, fresh again")
-	check(store.apply("reset_keepsakes").state == "real" and store.earned(real) == real, "The reset code again shows the real marks: nothing was lost")
+	check(store.apply("reset_keepsakes").state == "real" and store.earned(real) == real, "The fresh switch again shows the real marks: nothing was lost")
 	check(store.apply("something_else") == {"ok": false, "state": ""}, "An unknown action changes nothing")
 	signed_in = ""
 	check(not store.apply("grant_keepsakes").ok and store.earned(real) == real, "Without a signed-in player nothing switches")
@@ -218,9 +217,6 @@ func _chapter_access_holds() -> void:
 	Switches.use_shared(store)
 	store.apply("full_journey_off")
 	var access: Node = ChapterAccess.new()
-	access.tester_access_factory = func() -> Node:
-		check(false, "A switched-off tester never reaches the tester receipt")
-		return Node.new()
 	root.add_child(access)
 	access.check_access()
 	check(access.state == "hold" and access.reason == "purchase_required", "A paid scene holds a switched-off tester as it holds a free player: %s %s" % [access.state, access.reason])
@@ -228,12 +224,21 @@ func _chapter_access_holds() -> void:
 	await process_frame
 	Switches.use_shared(null)
 
-func _tester_replies() -> void:
-	for action: String in Switches.ACTIONS:
-		check(Tester._test_action({"schema_version": 1, "player_id": OWNER, "test_action": action}, OWNER), "The tester code service takes the %s answer" % action)
-	for bad: Dictionary in [{"schema_version": 1, "player_id": OTHER, "test_action": "grant_keepsakes"}, {"schema_version": 1, "player_id": OWNER, "test_action": "grant_everything"},
-			{"schema_version": 2, "player_id": OWNER, "test_action": "grant_keepsakes"}, {"schema_version": 1, "player_id": OWNER, "test_action": "grant_keepsakes", "extra": true}]:
-		check(not Tester._test_action(bad, OWNER), "and refuses an answer for someone else, unknown or malformed: %s" % [bad])
+## The capabilities read that lists this player as a tester shows the switches in Settings, per player.
+func _tester_flag() -> void:
+	var store := _store("flag")
+	check(not store.tester(), "A player is no tester by default")
+	store.note_tester(SERVER, OWNER, true)
+	check(store.tester(), "A capabilities read listing the player shows the switches")
+	var generation: int = store.generation
+	store.note_tester(SERVER, OWNER, true)
+	check(store.generation == generation, "An unchanged read writes nothing")
+	signed_in = OTHER
+	check(not store.tester(), "Another player on the phone is no tester")
+	signed_in = OWNER
+	check(_store("flag").tester(), "A restart keeps it")
+	store.note_tester(SERVER, OWNER, false)
+	check(not store.tester(), "A read without it takes the switches away")
 
 func _restore() -> void:
 	HomeKeepsakes.award_observer = Callable()

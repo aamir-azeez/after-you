@@ -415,7 +415,7 @@ jobs:
           live-services: "true"
           # Optional private app_config.json with purchase_mode "app_store" and the appl_ key.
           # Without it the build keeps purchase_mode "tester_only" with no key: on iOS the store
-          # is off and Tester code is hidden in release builds, so nothing can be bought.
+          # is off in release builds, so nothing can be bought.
           app-config-base64: ${{ secrets.IOS_APP_CONFIG_BASE64 }}
           # On since 0.9.0: apple-app-site-association is served at aamirazeez.com/.well-known,
           # and the plugin handles the links.

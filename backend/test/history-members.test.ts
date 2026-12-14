@@ -2,7 +2,6 @@ import { env } from "cloudflare:workers";
 import { reset } from "cloudflare:test";
 import { runInDurableObject } from "./room-objects";
 import { afterEach, describe, expect, it } from "vitest";
-import { initializeHistory } from "../src/v2/storage-schema";
 import { CHAINS, play, value } from "./history-chains";
 import { HISTORY, call, relayPair } from "./history-http";
 
@@ -68,16 +67,5 @@ describe("history support negotiation", () => {
     expect(await stub.eraseForPlayer(host.player_id)).toMatchObject({ ok: true });
     expect((await storage(room.room_id)).members).toEqual({});
     expect(await stub.exportSnapshot(SOURCE)).toMatchObject({ ok: true });
-  });
-
-  it("never adds history tables to Story rooms", async () => {
-    const stub = env.ROOMS_V2.get(env.ROOMS_V2.newUniqueId());
-    await runInDurableObject(stub, (_, ctx) => {
-      for (const version of [6, 7]) {
-        ctx.storage.sql.exec("UPDATE metadata SET schema_version=?", version);
-        expect(initializeHistory(ctx.storage)).toBe(false);
-        expect(ctx.storage.sql.exec("SELECT name FROM sqlite_master WHERE name LIKE 'history_%'").toArray()).toEqual([]);
-      }
-    });
   });
 });

@@ -100,9 +100,9 @@ export function runTicks(checkpoint: CheckpointV2, stages: number): { ticks: num
  * `handed`: the pair's looks from the finishing commit; kept only when it is a whole pair.
  */
 /** `encode`: the room's own encoder (v2/room.ts turnHooks), so the run carries `proof`; without it the run carries `checkpoint`. */
-export async function finishedRun(mutation: MutationV2, context: unknown, handed?: unknown, encode?: (checkpoint: CheckpointV2) => Promise<EncodedProof>): Promise<LeaderboardRun | null> {
+export async function finishedRun(mutation: MutationV2, handed?: unknown, encode?: (checkpoint: CheckpointV2) => Promise<EncodedProof>): Promise<LeaderboardRun | null> {
   const { receipt, room } = mutation;
-  if (context !== undefined || receipt.operation !== "turns") return null;
+  if (receipt.operation !== "turns") return null;
   if (receipt.accepted_revision !== room.revision || receipt.branch !== room.branch) return null;
   return roomRun(room, handed, encode);
 }

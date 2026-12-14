@@ -7,20 +7,19 @@ import { ApiError, digest } from "./protocol";
  * Retry-After 60. Address keys are a SHA-256 of the address's limiter key (ipKey), never the address.
  *
  * - PUBLIC_LIMITER, 20 a minute per address: routes with no identity (identity creation, recovery, app status,
- *   the friend link name page, operator routes, deletion acknowledgement), and the waitlist under its own scope.
+ *   the friend link name page, operator routes, deletion acknowledgement).
  * - AUTH_LIMITER, 600 a minute per address: every signed-in request, before auth() asks the Player whether
  *   its credentials are good, so requests with bad credentials cost no Player request past it. Keyed by
  *   address, never by the claimed player id, so nobody can lock another player out. A phone's busiest minute is about
  *   130 requests (a room's first minute, a history sync and its photos) and photo transfer runs at 54 a minute, so
  *   this leaves room for about four busy phones behind one address (two players in a room on home Wi-Fi, carrier NAT).
  * - PLAYER_LIMITER, 120 a minute per player after auth(); public board reads share it under their own scope.
- * - TESTER_CODE_LIMITER, 5 a minute: tester codes and platform links (their own scopes), and the costly class:
+ * - TESTER_CODE_LIMITER, 5 a minute: platform links (their own scopes), and the costly class:
  *   the routes in COSTLY_ROUTES, each a scope of its own per player, which fan out to many objects, write rows
  *   or call RevenueCat. None of them is a timer on the phone; each is a tap, a purchase or a hosted room.
  * - PHOTO_ACK_LIMITER and PHOTO_TRANSFER_LIMITER, 60 a minute: photo and transfer routes, per player and room.
  * - ROOM_HOST_LIMITER, 30 a minute per player: hosting a room (POST /v1/rooms). A hosted room costs no energy and
  *   a tap makes one room, so this only stops a script from opening rooms in a loop.
- * - WAITLIST_ADDRESS_LIMITER, 1 a minute per inbox.
  */
 
 /**
@@ -64,14 +63,6 @@ export async function limitAuth(request: Request, env: Env): Promise<void> { awa
 export function limitPlayer(env: Env, player: string): Promise<void> { return check(env.PLAYER_LIMITER, player); }
 export function limitRoomHost(env: Env, player: string): Promise<void> { return check(env.ROOM_HOST_LIMITER, player); }
 export async function limitBoardRead(request: Request, env: Env): Promise<void> { await check(env.PLAYER_LIMITER, "leaderboard:" + await addressKey(request)); }
-export async function limitWaitlist(request: Request, env: { PUBLIC_LIMITER: RateLimit }): Promise<void> { await check(env.PUBLIC_LIMITER, await addressKey(request, "waitlist:")); }
-/** `material`: the scope and the inbox key, hashed here. */
-export async function limitWaitlistAddress(env: { WAITLIST_ADDRESS_LIMITER: RateLimit }, material: string): Promise<void> { await check(env.WAITLIST_ADDRESS_LIMITER, await digest(material)); }
-/** Tester codes: one bucket per player and one per address, so fresh identities do not get fresh guesses. */
-export async function limitTesterCode(request: Request, env: Env, owner: string): Promise<void> {
-  await check(env.TESTER_CODE_LIMITER, "owner:" + owner, "tester_rate_limited");
-  await check(env.TESTER_CODE_LIMITER, "ip:" + await addressKey(request), "tester_rate_limited");
-}
 export async function limitPlatformRestore(request: Request, env: Env): Promise<void> { await check(env.TESTER_CODE_LIMITER, "platform-ip:" + await addressKey(request)); }
 export function limitPlatformLink(env: Env, player: string): Promise<void> { return check(env.TESTER_CODE_LIMITER, "platform-player:" + player); }
 export function limitPhotoTransfer(env: Env, owner: string, acknowledgement: boolean): Promise<void> {

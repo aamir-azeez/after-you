@@ -528,7 +528,8 @@ func _load_capabilities(still: Callable) -> bool:
 	# before the Wardrobe announces, so what that redraws already reads the new answer.
 	if not scope.is_empty() and PlatformSupport.is_ios(): StoreSupport.shared().note(str(scope.server), str(scope.owner), app_store_full_journey_supported())
 	if not scope.is_empty(): PollenWallet.shared().set_enabled(str(scope.server), str(scope.owner), pollen_supported())
-	# A listed tester's Full Journey switch, as the server keeps it (services/tester_switches.gd).
+	# Whether the server lists this player as a tester, and their Full Journey switch as it keeps it (services/tester_switches.gd).
+	if not scope.is_empty(): TesterSwitches.shared().note_tester(str(scope.server), str(scope.owner), capabilities.get("tester") == true)
 	if not scope.is_empty(): TesterSwitches.shared().note_full_journey(str(scope.server), str(scope.owner), capabilities.get("full_journey_off") == true)
 	# Export this run, the owner's own phone only: kept the same way, so Replays knows it before any read.
 	if not scope.is_empty(): TesterSwitches.shared().note_run_export(str(scope.server), str(scope.owner), run_export_allowed())

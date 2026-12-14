@@ -21,7 +21,7 @@ import { initializeRoomV2Schema } from "./storage-schema";
 import { compressRows, parseRoom, parseRow, storedRoom, storedRow, storedTurn, type RowData } from "./row-codec";
 import { MAX_TURN_BODY_BYTES, decodeTurnBody, encodeReply, exactTurnFields, type RoomReply, type TurnBody } from "./turn-wire";
 import { requireOwnedFaces } from "./face-packs";
-import { isTester } from "../test-codes";
+import { isTester } from "../config";
 import { finishedRun, openRoomRun, roomRun, stageShares, type LeaderboardRun } from "../leaderboards/run";
 import { runProgress, stageProgress, type RunProgress } from "../duels/ticks";
 import { encodeProof, type EncodedProof } from "../leaderboards/proofs";
@@ -37,17 +37,7 @@ import { hasLivePhotos, noPhotos, photoCensus, retirePhotos } from "./photo-purg
 import { PHOTOS_OFF, photosBetween, roomClosed } from "./photo-gate";
 import { erasePlayerPhotos, getPhoto, readPhoto, getPhotoOperation, mutatePhoto, parsePhotoMutation, PHOTO_TURN_PATTERN, type PhotoMutation } from "./photos";
 import { clearPairReactions, erasePlayerReactions, getPairReactions, getReactionOperation, mutateReaction, parseReaction, type ReactionMutation } from "./reactions";
-import { campaignBoundaryGuard, campaignSource } from "./campaign-source";
-import { campaignRoomAuthority, campaignRoomNegotiation, prepareCampaignHttpAccess, campaignHttpAccessGuard, type CampaignRoomContext } from "./campaign-room-access";
-import { initializeCampaignTarget, activateCampaignTarget } from "./campaign-target";
-import { readCampaignControl, readCampaignOperation } from "./campaign-control";
-import { initializeCampaignRoot, joinCampaignRoot, cancelCampaignJoinRoot } from "./campaign-root";
-import { eraseCampaignChildWithDefinition, eraseCampaignRoot, readCampaignRootTerminal } from "./campaign-deletion";
-import { absentCensus, campaignRoomCensus } from "./campaign-drain";
-import { campaignBindingRead, campaignBindingInitialize, campaignBindingInvite, campaignBindingJoin, campaignBindingCancelJoin, campaignBindingSource, campaignBindingTarget, campaignBindingAdvance, campaignBindingRedo, campaignHostAccess } from "./campaign-bindings";
-import { campaignRedoAccess, campaignRedoFork, campaignRedoInput, campaignRedoMutations, campaignRedoReceipt, sameRedoValue, type CampaignRedoAccept, type CampaignRedoBinding, type CampaignRedoEnvelope, type CampaignRedoMode } from "./campaign-redo";
 import { acceptedRedo, clearRedoRequests, consentToRedo, initializeRedo, isStartOver, mutateRedo, noteTurnSeen, parseRedoMutation, redoState, redoStateV2, resetRedo, startOverConsent, startOverRequest, startOverSource, turnSeen, type RedoSource, type RedoState, type RedoStateV2, type RoomPosition } from "../redo-control";
-import { campaignProductionEnabled } from "./campaign-production";
 import { acknowledgeReplay, captureReplay, checkedRestore, clearReplayTransfer, factsForArchive, matchingTransfer, parseTransferKey, prepareReplayTransfer, readReplayTransfer, restoreReplay, transferredRoom, type ReplayArchive, type ReplayTransfer, type TransferredRoom } from "./replay-transfer";
 import { clearRoomInboxActivity, initializeRoomInboxActivity, recordRemoteRoomActivity, remoteRoomActivity } from "../room-inbox-storage";
 import { balanceOn, noteRoomDead, noteStageTry, noteTurnGap } from "../balance-events";
@@ -197,9 +187,6 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** Whether this object holds a hard room (v2/hard-mode.ts); read at most once per object. */
   private readonly hard = new HardMemo();
-  observeCampaignSource(value: unknown) { return campaignSource(this.ctx.storage, value, false); }
-  campaignTerminalFact(rootId: string) { return readCampaignRootTerminal(this.ctx.storage, rootId); }
-  /** Read-only operator Story drain census (campaign-drain.ts). */
   /** Binding-only, read-only: this room's photo rows and bytes (photo-purge.ts). */
   photoPurgeCensus() { return photoCensus(this.ctx.storage); }
   /** Binding-only: retires every live photo as its owner's own removal. Safe to repeat. */
@@ -213,59 +200,13 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** While photos are retired (PHOTO_PURGE_ENABLED) a room retires its own on its next photo read, so a read never shows a photo. */
   private async retireIfPurging() { if (flags.photoPurge(this.env)) await this.retireLivePhotos(); }
-  campaignDrainCensus(roomId: string) { return campaignRoomCensus(this.ctx.storage, roomId); }
-  campaignHttpRead(owner: string, context: unknown, operation?: string) { return campaignBindingRead(this.ctx.storage, this.env, owner, context, operation); }
-  campaignHttpSettlement(owner: string, context: unknown) { return campaignBindingRead(this.ctx.storage, this.env, owner, context, undefined, true); }
-  campaignHttpInitialize(owner: string, value: unknown, context: unknown, retainedDefinition?: unknown) { return campaignBindingInitialize(this.ctx.storage, this.env, owner, value, context, retainedDefinition); }
-  campaignHttpInvite(owner: string, value: unknown, context: unknown) { return campaignBindingInvite(this.ctx.storage, this.env, owner, value, context); }
-  campaignHttpJoin(owner: string, value: unknown, context: unknown) { return campaignBindingJoin(this.ctx.storage, this.env, owner, value, context); }
-  campaignHttpCancelJoin(owner: string, value: unknown, context: unknown) { return campaignBindingCancelJoin(this.ctx.storage, this.env, owner, value, context); }
-  campaignBoundSource(value: unknown, seal: boolean, definition: unknown) { return campaignBindingSource(this.ctx.storage, value, seal, definition); }
-  campaignBoundTarget(value: unknown, activate: boolean, definition: unknown) { return campaignBindingTarget(this.ctx.storage, value, activate, definition); }
-  campaignHttpAdvance(owner: string, value: unknown, context: unknown, resume: boolean) { return campaignBindingAdvance(this.ctx.storage, this.env, owner, value, context, resume); }
-  campaignHttpRedo(owner: string, context: unknown, index: number, mode: CampaignRedoMode, value?: unknown): Promise<Outcome<CampaignRedoEnvelope>> {
-    return campaignBindingRedo(this.ctx.storage, this.env, owner, context, index, mode, value,
-      (binding, childContext) => this.campaignBoundRedo(owner, binding, mode, value, childContext));
-  }
-  async campaignBoundRedo(owner: string, binding: CampaignRedoBinding, mode: CampaignRedoMode, value: unknown, context: CampaignRoomContext): Promise<Outcome<CampaignRedoEnvelope>> {
-    try {
-      if (mode === "read" || mode === "mutate") {
-        const result = await this.redoInternal(owner, mode === "read" ? undefined : value, context.device_hash, context, binding);
-        return result.ok ? ok({ schema_version: 1, binding, redo: result.value }) : result;
-      }
-      if (mode === "accept") {
-        const input = await campaignRedoInput(value, binding, true);
-        const result = await this.forkInternal(owner, campaignRedoFork(input), context, context.device_hash, input);
-        return result.ok ? ok({ schema_version: 1, binding, receipt: campaignRedoReceipt(result.value.receipt, binding, input.idempotency_key) }) : result;
-      }
-      if (mode !== "operation") return fail(422, "invalid_redo_request");
-      const key = text(value, IDEMPOTENCY_PATTERN), access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, owner, context);
-      campaignRedoAccess(access, binding);
-      const result = await this.operation(owner, key, context);
-      return result.ok ? ok({ schema_version: 1, binding, receipt: campaignRedoReceipt(result.value.receipt, binding, key) }) : result;
-    } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
-  }
-  sealCampaignSource(value: unknown) { return campaignSource(this.ctx.storage, value, true); }
-  initializeCampaignTarget(value: unknown) { return initializeCampaignTarget(this.ctx.storage, value); }
-  activateCampaignTarget(value: unknown) { return activateCampaignTarget(this.ctx.storage, value); }
-  campaignControl(player: string) { return readCampaignControl(this.ctx.storage, player); }
-  campaignOperation(player: string, key: string) { return readCampaignOperation(this.ctx.storage, player, key); }
-  initializeCampaignRoot(value: unknown) { return initializeCampaignRoot(this.ctx.storage, value); }
-  joinCampaignRoot(player: string, value: unknown) { return joinCampaignRoot(this.ctx.storage, player, value); }
-  cancelCampaignJoinRoot(player: string, value: unknown) { return cancelCampaignJoinRoot(this.ctx.storage, player, value); }
-  eraseCampaignChild(value: unknown, definition: unknown) { return eraseCampaignChildWithDefinition(this.ctx.storage, value, definition); }
-  eraseCampaignRoot(player: string, roomId: string, allocation: unknown) { return eraseCampaignRoot(this.ctx.storage, player, roomId, allocation, {
-    erase: (request, definition) => this.env.ROOMS_V2.getByName(request.binding.room_id).eraseCampaignChild(request, definition)
-  }); }
-  campaignRoomAuthority(player: string, room: string) { return campaignRoomAuthority(this.ctx.storage, player, room); }
-  campaignRoomNegotiation(supported: boolean) { return campaignRoomNegotiation(this.ctx.storage, supported === true); }
   private readonly unblocked = new UnblockedPairMemo();
   /**
    * The one pair gate: membership as safetyMembers answers it, then blocks. With the requester's safety token the
    * pair's "not blocked" is remembered until a block changes a token. Answers the pair it checked.
    */
-  private async pairGate(player: string, context: CampaignRoomContext | undefined, safetyToken: string | undefined): Promise<Outcome<RoomPair>> {
-    const members = await this.safetyMembers(player, context); if (!members.ok) return members;
+  private async pairGate(player: string, safetyToken: string | undefined): Promise<Outcome<RoomPair>> {
+    const members = await this.safetyMembers(player); if (!members.ok) return members;
     return await this.pairBlocked(player, members.value.host_id, members.value.guest_id, safetyToken) ? fail(403, "player_blocked") : members;
   }
   /** Whether the pair blocks either way; with `player`'s safety token, a pair seen unblocked under it is not asked again (UnblockedPairMemo). */
@@ -279,42 +220,38 @@ export class RoomV2 extends DurableObject<Env> {
    */
   async notificationConfirm(player: string, hint: RoomHint, safetyToken?: string): Promise<boolean> {
     if (!this.notificationEligible(player, hint)) return false;
-    return (await this.pairGate(player, undefined, safetyToken)).ok;
+    return (await this.pairGate(player, safetyToken)).ok;
   }
   /** The router's check before a room request (pairGate). */
-  async interactionAllowed(player: string, context?: CampaignRoomContext, safetyToken?: string): Promise<Outcome<true>> {
-    const gate = await this.pairGate(player, context, safetyToken);
+  async interactionAllowed(player: string, safetyToken?: string): Promise<Outcome<true>> {
+    const gate = await this.pairGate(player, safetyToken);
     return gate.ok ? ok(true) : gate;
   }
   /** GET /v2/rooms/<id>/presence for an ordinary room: the pair gate, then the partner's lease (presence.ts partnerLease). */
   async partnerPresence(player: string, safetyToken?: string): Promise<Outcome<PartnerLease>> {
-    const gate = await this.pairGate(player, undefined, safetyToken); if (!gate.ok) return gate;
+    const gate = await this.pairGate(player, safetyToken); if (!gate.ok) return gate;
     return partnerLease(this.env, player, gate.value, () => this.safetyMembers(player));
   }
   // Premium turn admission memo; the policy lives in v2/host-access.ts.
   private readonly hostAccess = new HostAccessMemo();
   hostAccessAge(host: string): number | null { return this.hostAccess.age(host); }
   rememberHostAccess(host: string, verified: boolean): void { this.hostAccess.remember(host, verified); }
-  private async project<T>(player: string, context: CampaignRoomContext | undefined, read: () => Outcome<T>): Promise<Outcome<T>> {
+  private async project<T>(read: () => Outcome<T>): Promise<Outcome<T>> {
     try {
-      const access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context);
-      return campaignHttpAccessGuard(this.ctx.storage, access) ?? read();
+      return read();
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
-  // Campaign notification orchestration is not enabled by the control2 foundation.
-  private notificationsAvailable(): boolean { return campaignBoundaryGuard(this.ctx.storage, "campaign_notifications_unavailable") === null; }
-  /** The live hint a change makes (live.ts), or null: the flag is off, or a Story room, which sends none. */
+  /** The live hint a change makes (live.ts), or null: the flag is off,. */
   private liveHintFrom(room: LiveRoomMembers): LiveHint | null {
-    return flags.liveConnection(this.env) && this.notificationsAvailable() ? liveRoomHint(room) : null;
+    return flags.liveConnection(this.env) ? liveRoomHint(room) : null;
   }
   /** After a committed change indexed() does not cover (a join, a redo request): one live hint to the other member. */
   private announce(actor: string, room?: LiveRoomMembers | null): void {
     if (!flags.liveConnection(this.env)) return;
     const members = room === undefined ? this.read() : room;
-    if (members && this.notificationsAvailable()) announceRoomChange(this.env, promise => this.ctx.waitUntil(promise), members, actor);
+    if (members) announceRoomChange(this.env, promise => this.ctx.waitUntil(promise), members, actor);
   }
   async alarm(): Promise<void> {
-    if (!this.notificationsAvailable()) return;
     // The replay clock first (v2/replay-expiry.ts); the hints' final schedule then sets the next alarm.
     this.expiryKnown = false;
     try { await runReplayExpiry(this.ctx.storage, () => this.storedOrNull(), !flags.replayExpiryPaused(this.env), Date.now()); }
@@ -323,7 +260,7 @@ export class RoomV2 extends DurableObject<Env> {
       logWarning("replay_expiry_failed", { code: logCode(error) });
       try { this.ctx.storage.transactionSync(() => { if (replayExpiryDue(this.ctx.storage) !== null) armReplayExpiry(this.ctx.storage, Date.now() + 3_600_000, true); }); } catch { /* the hints' schedule below still owns the alarm */ }
     }
-    return deliverTurnHints(this.ctx.storage, this.env, () => this.notificationsAvailable() ? this.read() : null, () => this.notificationsAvailable());
+    return deliverTurnHints(this.ctx.storage, this.env, () => this.read());
   }
   /** The live room or its replay-transfer record, null once erased. */
   private storedOrNull(): RoomStateV2 | TransferredRoom | null { return this.stored(); }
@@ -337,20 +274,20 @@ export class RoomV2 extends DurableObject<Env> {
    * `state` is the live room the read already holds, so an unfinished room's poll reads nothing more; a
    * finished one checks its clock once per instance (expiryKnown), so later polls read nothing more either.
    */
-  private armOnRead(context: CampaignRoomContext | undefined, state?: RoomStateV2): void {
-    if (context !== undefined || this.expiryKnown || (state !== undefined && !finishedRoom(state)) || flags.replayExpiryPaused(this.env)) return;
+  private armOnRead(state?: RoomStateV2): void {
+    if (this.expiryKnown || (state !== undefined && !finishedRoom(state)) || flags.replayExpiryPaused(this.env)) return;
     if (replayExpiryDue(this.ctx.storage) !== null) { this.expiryKnown = true; return; }
     if (!armable(this.ctx.storage, state ?? this.stored())) return;
     this.expiryKnown = true;
     this.ctx.waitUntil(this.ctx.storage.transaction(async () => {
-      if (campaignBoundaryGuard(this.ctx.storage, "replay_expiry_standalone_only") || !armable(this.ctx.storage, this.stored())) return;
+      if (!armable(this.ctx.storage, this.stored())) return;
       if (armReplayExpiry(this.ctx.storage, Date.now() + REPLAY_KEEP_MS)) await scheduleNotifications(this.ctx.storage);
     }).catch(() => { this.expiryKnown = false; }));
   }
   /** This instance already knows the room's replay clock is armed (armOnRead); the alarm forgets it. */
   private expiryKnown = false;
   notificationEligible(player: string, hint: RoomHint): boolean {
-    const state = this.notificationsAvailable() ? this.read() : null;
+    const state = this.read();
     if (!state || !turnHintEligible(this.ctx.storage, state, player, hint)) return false;
     if (hint.kind !== "redo_requested") return true;
     // A redo request's hint, or a start over's (the same push and opt in).
@@ -471,8 +408,7 @@ export class RoomV2 extends DurableObject<Env> {
    */
   async turnCopies(player: string, action: "want" | "send" | "ack", body: unknown, safetyToken?: string): Promise<Outcome<unknown>> {
     try {
-      const gate = await this.pairGate(player, undefined, safetyToken); if (!gate.ok) return gate;
-      const boundary = campaignBoundaryGuard(this.ctx.storage, "turn_copies_standalone_only"); if (boundary) return boundary;
+      const gate = await this.pairGate(player, safetyToken); if (!gate.ok) return gate;
       const state = this.read();
       if (!state || !this.member(state, player)) return this.unavailable(player);
       if (!chapter(state).open_turns) return fail(409, "open_turns_only");
@@ -596,53 +532,45 @@ export class RoomV2 extends DurableObject<Env> {
   redo(player: string, value?: unknown, deviceHash?: string): Promise<Outcome<RedoState>> { return this.redoInternal(player, value, deviceHash); }
   /**
    * GET and POST /v2/rooms/<id>/redo for a standalone request: the router's pair gate runs here, in this one
-   * call (a Story room answers campaign_client_required as it did there), with the caller's safety token.
+   * call with the caller's safety token.
    */
   /** `version` 2 (POLL_REDO_HEADER "2"): a read answers RedoStateV2, with the room's start over request and Play my turn again. */
-  redoGated(player: string, value: unknown, deviceHash: string | undefined, safetyToken: string | undefined, version = 1): Promise<Outcome<RedoState | RedoStateV2>> { return this.redoInternal(player, value, deviceHash, undefined, undefined, { token: safetyToken }, version); }
-  private async redoInternal(player: string, value?: unknown, deviceHash?: string, context?: CampaignRoomContext, binding?: CampaignRedoBinding, gated?: { token?: string }, version = 1): Promise<Outcome<RedoState>> {
+  redoGated(player: string, value: unknown, deviceHash: string | undefined, safetyToken: string | undefined, version = 1): Promise<Outcome<RedoState | RedoStateV2>> { return this.redoInternal(player, value, deviceHash, { token: safetyToken }, version); }
+  private async redoInternal(player: string, value?: unknown, deviceHash?: string, gated?: { token?: string }, version = 1): Promise<Outcome<RedoState>> {
     try {
-      if (gated) { const gate = await this.pairGate(player, undefined, gated.token); if (!gate.ok) return gate; }
-      if (!binding) { const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_redo_unavailable"); if (boundary) return boundary; }
+      if (gated) { const gate = await this.pairGate(player, gated.token); if (!gate.ok) return gate; }
       const observed = this.read();
       if (!observed || !this.member(observed, player)) return this.unavailable(player);
       if (!gated && await interactionBlocked(this.env, observed.host_id, observed.guest_id)) return fail(403, "player_blocked");
       // A public duel's phone names its partner by a stand-in (duels/public-mask.ts); the redo source holds the ids.
-      const shown = value === undefined || binding ? value : unmaskRedo(value, roomMasks(this.ctx.storage, observed).duel_masks ?? null);
-      const input = value === undefined ? null : binding ? await campaignRedoInput(value, binding, false) : await parseRedoMutation(shown);
-      const access = binding ? await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context) : null;
+      const shown = value === undefined ? value : unmaskRedo(value, roomMasks(this.ctx.storage, observed).duel_masks ?? null);
+      const input = value === undefined ? null : await parseRedoMutation(shown);
       if (deviceHash !== undefined && !await this.env.PLAYERS.getByName(player).authorize(deviceHash)) return fail(401, "invalid_auth");
       // Only a change reaches the partner live; a retried or repeated request sends nothing.
       let changed = false;
       const outcome = await this.ctx.storage.transaction(async () => {
-        if (!binding) { const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_redo_unavailable"); if (boundary) return boundary; }
-        else {
-          const guard = campaignHttpAccessGuard(this.ctx.storage, access, input !== null); if (guard) return guard;
-          campaignRedoAccess(access, binding, input !== null);
-          if (input) campaignRedoMutations(this.env);
-        }
         const state = this.read();
         if (!state || !this.member(state, player)) return this.unavailable(player);
         const source = this.redoSource(state);
         // A public duel's redo reply carries its masks too, so the Worker shows the partner's stand-in in it.
-        if (!input) return ok({ ...(version >= 2 && !binding ? redoStateV2(this.ctx.storage, source, this.position(state), this.replaceOpen(state, player, source)) as unknown as RedoState : redoState(this.ctx.storage, source)),
-          ...(binding ? {} : roomMasks(this.ctx.storage, state)) });
+        if (!input) return ok({ ...(version >= 2 ? redoStateV2(this.ctx.storage, source, this.position(state), this.replaceOpen(state, player, source)) as unknown as RedoState : redoState(this.ctx.storage, source)),
+          ...roomMasks(this.ctx.storage, state) });
         if (this.hard.run(this.ctx.storage)) return fail(409, "hard_run_no_redo");
         // A start over names the live checkpoint where a redo names the first turn (redo-control.ts startOverSource).
-        const over = !binding && isStartOver(input.source, state.checkpoint);
+        const over = isStartOver(input.source, state.checkpoint);
         if (over && input.action === "request") { const refused = this.startOverRefused(state); if (refused) return refused; }
         const target = over ? startOverSource(this.position(state), input.source.second_player_id) : source;
-        // Only a first request on a standalone room reaches the partner; Story rooms stay excluded.
+        // Only a first request reaches the partner.
         const before = target === null ? null : redoState(this.ctx.storage, target).request;
-        const first = !binding && input.action === "request" && target !== null && before === null;
+        const first = input.action === "request" && target !== null && before === null;
         const mutated = mutateRedo(this.ctx.storage, target, player, input);
         changed = mutated.ok && canonicalJson(mutated.value.request) !== canonicalJson(before);
-        const result = mutated.ok && !binding ? ok({ ...mutated.value, ...roomMasks(this.ctx.storage, state) }) : mutated;
-        if (first && result.ok && result.value.request?.status === "pending" && this.notificationsAvailable() &&
+        const result = mutated.ok ? ok({ ...mutated.value, ...roomMasks(this.ctx.storage, state) }) : mutated;
+        if (first && result.ok && result.value.request?.status === "pending" &&
           queueRedoHint(this.ctx.storage, this.env, "relay", state, target.first_player_id, result.value.request.request_id)) await scheduleGameplayNotifications(this.ctx.storage);
         return result;
       });
-      if (input && !binding && outcome.ok && changed) this.announce(player);
+      if (input && outcome.ok && changed) this.announce(player);
       return outcome;
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
@@ -659,7 +587,7 @@ export class RoomV2 extends DurableObject<Env> {
     return parseRow<RecordingV2>(this.ctx.storage.sql.exec<StoredTurn>("SELECT data,player_id,accepted_revision FROM turns WHERE turn_id=?", id).one().data);
   }
   /** Whether this room writes its rows deflated now (row-codec.ts). */
-  private compress(): boolean { return compressRows(this.env, this.ctx.storage); }
+  private compress(): boolean { return compressRows(this.env); }
   /** `note`: false for a commit's own check, which hands nothing to the phone (noteSeen). */
   private view(state: RoomStateV2, player: string, note = true): RoomSnapshotV2 {
     // The open stage's own record stays inside; its reader's view is open_turns.
@@ -686,9 +614,9 @@ export class RoomV2 extends DurableObject<Env> {
       // Open turns: turn 1 only as its fingerprint; the full turns are open_turns.newest and open_turns.closing.
       recording_a: open && recordingA ? fingerprint(recordingA) : recordingA, validation: "structural_client_replay_required", ...(open ? { open_turns: open } : {}) };
   }
-  /** The seen note for a standalone room's first turn (redo-control.ts noteTurnSeen); a Story room keeps none. */
+  /** The seen note for a standalone room's first turn (redo-control.ts noteTurnSeen). */
   private noteSeen(turnId: string, aHash: string): void {
-    if (turnSeen(this.ctx.storage, turnId, aHash) || campaignBoundaryGuard(this.ctx.storage, "campaign_redo_unavailable")) return;
+    if (turnSeen(this.ctx.storage, turnId, aHash)) return;
     noteTurnSeen(this.ctx.storage, turnId, aHash);
   }
   /** The room's place for a start over request (redo-control.ts startOverSource). */
@@ -736,7 +664,7 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /**
    * Whether `player` may play their saved first turn again now (read by every waiting poll, so its cheapest checks go
-   * first; a Story room is refused at the save): a standalone room in play (not hard, not a duel), they
+   * first): a room in play (not hard, not a duel), they
    * played its first turn, the friend's phone has not fetched it, nobody left, and the room has a branch to spare.
    */
   private replaceOpen(state: RoomStateV2, player: string, source: RedoSource | null): boolean {
@@ -752,7 +680,7 @@ export class RoomV2 extends DurableObject<Env> {
    */
   private replaceLatestTurn(state: RoomStateV2, player: string, replaces: string): Outcome<never> | null {
     if (this.hard.run(this.ctx.storage)) return fail(409, "hard_run_no_redo");
-    if (duelLink(this.ctx.storage) || campaignBoundaryGuard(this.ctx.storage, "self_redo_unavailable")) return fail(409, "self_redo_unavailable");
+    if (duelLink(this.ctx.storage)) return fail(409, "self_redo_unavailable");
     if (anyDeparture(this.ctx.storage)) return fail(409, "room_member_left");
     const source = this.redoSource(state), latest = this.latestTurn(state);
     if (!source || !latest || source.first_player_id !== player || source.a_hash !== replaces) return fail(409, "redo_source_changed");
@@ -813,7 +741,6 @@ export class RoomV2 extends DurableObject<Env> {
    * `packedReader`: the host's phone reads packed recordings (v2/packed-rooms.ts).
    */
   initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false, masks?: string[]): Outcome<RoomSnapshotV2> {
-    const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_initialize_required"); if (boundary) return boundary;
     let selected;
     try { selected = chapter(requestedChapter); } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
     if (simulationVersion !== undefined && (!Number.isInteger(simulationVersion) || simulationVersion === selected.simulation_version || !(selected.supported_simulation_versions ?? []).includes(simulationVersion))) return fail(422, "unsupported_simulation_version");
@@ -850,12 +777,12 @@ export class RoomV2 extends DurableObject<Env> {
     return ok(this.view(state, host));
   }
   /** `history` is what the member's request said about keeping attempts (the router passes it for standalone reads). */
-  /** `beside`: what a standalone member read asked for beside the room (Beside); a Story read gets none. */
-  snapshot(player: string, context?: CampaignRoomContext, history?: HistorySupport, beside: Beside = {}): Promise<Outcome<RoomSnapshotV2>> {
-    return this.project(player, context, () => {
-      const state = this.polledState(player, context, history);
-      if (state.ok) this.armOnRead(context, state.value);
-      return state.ok ? ok(this.withBeside(this.view(state.value, player), state.value, player, context === undefined ? beside : {})) : state;
+  /** `beside`: what a standalone member read asked for beside the room (Beside). */
+  snapshot(player: string, history?: HistorySupport, beside: Beside = {}): Promise<Outcome<RoomSnapshotV2>> {
+    return this.project(() => {
+      const state = this.polledState(player, history);
+      if (state.ok) this.armOnRead(state.value);
+      return state.ok ? ok(this.withBeside(this.view(state.value, player), state.value, player, beside)) : state;
     });
   }
   /**
@@ -864,8 +791,8 @@ export class RoomV2 extends DurableObject<Env> {
    * complete. Reads only: no history note, no alarm.
    */
   boardSnapshot(player: string, looks: boolean): Promise<Outcome<RoomSnapshotV2 & { board_looks?: PairLooks }>> {
-    return this.project(player, undefined, () => {
-      const state = this.polledState(player, undefined, undefined);
+    return this.project(() => {
+      const state = this.polledState(player, undefined);
       if (!state.ok) return state;
       const view = this.view(state.value, player);
       return ok(looks && view.active_role === "complete" ? { ...view, board_looks: pairLooks(this.ctx.storage, view.host_id, view.guest_id) } : view);
@@ -878,10 +805,10 @@ export class RoomV2 extends DurableObject<Env> {
    * With `redoVersion` 1 or 2, either reply ends with `redo`: the same state GET /redo reads (RedoStateV2 for 2).
    */
   snapshotIfChanged(player: string, known: KnownRoom, history?: HistorySupport, redoVersion = 0, beside: Beside = {}): Promise<Outcome<PolledRoomV2>> {
-    return this.project<PolledRoomV2>(player, undefined, () => {
-      const state = this.polledState(player, undefined, history);
+    return this.project<PolledRoomV2>(() => {
+      const state = this.polledState(player, history);
       if (!state.ok) return state;
-      this.armOnRead(undefined, state.value);
+      this.armOnRead(state.value);
       // Open turns: a member that names this branch at or past the last closing turn holds it (acknowledgeClosing).
       if (known.branch === state.value.branch && chapter(state.value).open_turns) this.ctx.storage.transactionSync(() => this.acknowledgeClosing(state.value, player, known.revision));
       // Faces and tracks only move with a turn, which moves the revision, so the small reply never needs them; names are left out of it too.
@@ -894,16 +821,16 @@ export class RoomV2 extends DurableObject<Env> {
     });
   }
   /** The checks every member poll shares; a standalone poll also notes the member's history support. */
-  private polledState(player: string, context: CampaignRoomContext | undefined, history: HistorySupport | undefined): Outcome<RoomStateV2> {
+  private polledState(player: string, history: HistorySupport | undefined): Outcome<RoomStateV2> {
     const state = this.read();
     if (!state || !this.member(state, player)) return this.unavailable(player);
     const unsupported = this.unsupported(state); if (unsupported) return unsupported;
-    if (history !== undefined && context === undefined) noteHistorySupport(this.ctx.storage, player, history);
+    if (history !== undefined) noteHistorySupport(this.ctx.storage, player, history);
     return ok(state);
   }
   /** List metadata only: transferred rooms remain discoverable without restoring gameplay. */
   lobbySnapshot(player: string): Promise<Outcome<RoomLobbyV2>> {
-    return this.project<RoomLobbyV2>(player, undefined, () => {
+    return this.project<RoomLobbyV2>(() => {
       const state = this.read();
       if (state) {
         if (!this.member(state, player)) return fail(404, "room_not_found");
@@ -917,29 +844,21 @@ export class RoomV2 extends DurableObject<Env> {
     });
   }
   /** `public_duel`: a public duel's room, whose members may be strangers (presence and the block route treat it so). */
-  safetyMembers(player: string, context?: CampaignRoomContext): Promise<Outcome<RoomPair>> {
-    return this.project(player, context, () => {
+  safetyMembers(player: string): Promise<Outcome<RoomPair>> {
+    return this.project(() => {
       const state = this.memberView(player); if (!state) return fail(404, "room_not_found");
       return ok({ host_id: state.host_id, guest_id: state.guest_id, ...(strangersRoom(this.ctx.storage) ? { public_duel: true as const } : {}) });
     });
   }
-  /** Binding only; ordinary social invites cannot admit campaign members. */
+  /** Binding only. */
   friendInvite(host: string, visitor: string) {
-    const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_social_unavailable"); if (boundary) return boundary;
     const archived = transferredRoom(this.ctx.storage);
     if (archived) return archived.host_id === host && this.member(archived, visitor) ? fail(410, "replay_transferred") : fail(404, "room_not_found");
     return friendRoomInvite(this.ctx.storage, host, visitor);
   }
-  /** Cheap classification before a route considers a premium provider check. */
-  campaignWriteAvailability(): Outcome<never> | null {
-    if (campaignProductionEnabled()) return null;
-    const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_unavailable");
-    return boundary && !boundary.ok && boundary.code === "campaign_unavailable" ? fail(503, boundary.code) : boundary;
-  }
   /** `hardClient`: the joining phone plays hard rooms (X-AfterYou-Hard-Mode). `name`, `pollen` and `look`: as in initialize, for a member who joins or returns.
    * `open`: the level ids the joining phone has open (chapter-unlocks.ts); a new guest whose list leaves out this room's chapter is refused. */
   async join(player: string, invite: string, supportedVersions?: number[], hardClient = false, name?: string | null, pollen?: PollenMember, look?: Look, open?: string[], packedReader = false): Promise<Outcome<RoomSnapshotV2>> {
-    const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_join_required"); if (boundary) return boundary;
     const observed = this.stored();
     if (observed && equalHash(observed.invite_code, invite) && player !== observed.host_id && await interactionBlocked(this.env, observed.host_id, player)) return fail(403, "player_blocked");
     // A public duel side's second player: its board marks their seat entered first (duels/public-rooms.ts), asked once, before the transaction.
@@ -947,7 +866,6 @@ export class RoomV2 extends DurableObject<Env> {
     const admission = observed && equalHash(observed.invite_code, invite) && needsAdmission(pending, player) ? await admitSeat(this.env, pending!, player) : null;
     let joined = false;
     const outcome = await this.ctx.storage.transaction(async () => {
-    const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_join_required"); if (boundary) return boundary;
     const state = this.read();
     const archived = transferredRoom(this.ctx.storage);
     if (!state && archived && equalHash(archived.invite_code, invite) && this.member(archived, player)) return this.unavailable(player);
@@ -978,8 +896,8 @@ export class RoomV2 extends DurableObject<Env> {
     if (joined && outcome.ok) this.announce(player, outcome.value);
     return outcome;
   }
-  operation(player: string, key: string, context?: CampaignRoomContext): Promise<Outcome<MutationV2>> {
-    return this.project(player, context, () => {
+  operation(player: string, key: string): Promise<Outcome<MutationV2>> {
+    return this.project(() => {
       const state = this.read();
       if (!state || !this.member(state, player)) return this.unavailable(player);
       const unsupported = this.unsupported(state); if (unsupported) return unsupported;
@@ -1003,7 +921,6 @@ export class RoomV2 extends DurableObject<Env> {
   async replayTransfer(player: string, includeArchive = true, looks = false): Promise<Outcome<ReplayTransfer & { archive: ReplayArchive | null; turn_looks?: Record<string, Look> }>> {
     const closed = this.strangersHistory(); if (closed) return closed;
     try {
-      const boundary = campaignBoundaryGuard(this.ctx.storage, "replay_transfer_standalone_only"); if (boundary) return boundary;
       // A v1 archive needs every row; once attempt history has offloaded one, only history can bring it back.
       if (offloadedCount(this.ctx.storage)) return fail(409, "history_offload_active");
       const observed = this.memberView(player); if (!observed) return fail(404, "room_not_found");
@@ -1030,7 +947,6 @@ export class RoomV2 extends DurableObject<Env> {
   async acknowledgeReplayTransfer(player: string, input: unknown): Promise<Outcome<ReplayTransfer>> {
     const closed = this.strangersHistory(); if (closed) return closed;
     try {
-      const boundary = campaignBoundaryGuard(this.ctx.storage, "replay_transfer_standalone_only"); if (boundary) return boundary;
       // A v1 archive needs every row; once attempt history has offloaded one, only history can bring it back.
       if (offloadedCount(this.ctx.storage)) return fail(409, "history_offload_active");
       const key = parseTransferKey(input), observed = this.memberView(player);
@@ -1054,7 +970,6 @@ export class RoomV2 extends DurableObject<Env> {
   async restoreReplayTransfer(player: string, input: unknown): Promise<Outcome<{ restored: true; transfer: ReplayTransfer }>> {
     const closed = this.strangersHistory(); if (closed) return closed;
     try {
-      const boundary = campaignBoundaryGuard(this.ctx.storage, "replay_transfer_standalone_only"); if (boundary) return boundary;
       // A v1 archive needs every row; once attempt history has offloaded one, only history can bring it back.
       if (offloadedCount(this.ctx.storage)) return fail(409, "history_offload_active");
       const observed = this.memberView(player); if (!observed) return fail(404, "room_not_found");
@@ -1077,8 +992,7 @@ export class RoomV2 extends DurableObject<Env> {
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   replayTransferOperation(player: string, key: string): Promise<Outcome<{ schema_version: 1; receipt: ReceiptV2; transfer: ReplayTransfer }>> {
-    return this.project(player, undefined, () => {
-      const boundary = campaignBoundaryGuard(this.ctx.storage, "replay_transfer_standalone_only"); if (boundary) return boundary;
+    return this.project(() => {
       const state = this.memberView(player); if (!state) return fail(404, "room_not_found");
       const transfer = readReplayTransfer(this.ctx.storage); if (!transfer) return fail(404, "replay_transfer_not_found");
       const row = this.ctx.storage.sql.exec<{ receipt: string }>("SELECT receipt FROM operations WHERE request_key=?", player + ":" + key).toArray()[0];
@@ -1087,7 +1001,6 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** Standalone member access for attempt history; also records what the request said about support. */
   private async historyAccess(player: string, support?: HistorySupport): Promise<HistoryRoom> {
-    if (campaignBoundaryGuard(this.ctx.storage, "history_standalone_only")) throw new ApiError(409, "history_standalone_only");
     const room = this.memberView(player); if (!room) throw new ApiError(404, "room_not_found");
     if (await interactionBlocked(this.env, room.host_id, room.guest_id)) throw new ApiError(403, "player_blocked");
     if (!archived(room)) { const unsupported = this.unsupported(room); if (unsupported && !unsupported.ok) throw new ApiError(unsupported.status, unsupported.code); }
@@ -1111,7 +1024,7 @@ export class RoomV2 extends DurableObject<Env> {
   async history(player: string, support?: HistorySupport): Promise<Outcome<HistoryView>> {
     try {
       const room = await this.historyAccess(player, support);
-      this.armOnRead(undefined);
+      this.armOnRead();
       if (archived(room) && room.replay_transfer_version === 1) return ok(v1Transferred(this.ctx.storage, room, player));
       return ok(historyView(this.ctx.storage, room, await loadChain(this.ctx.storage, room, false), player));
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
@@ -1170,12 +1083,12 @@ export class RoomV2 extends DurableObject<Env> {
    * retried commit too. Undefined writes and returns nothing more.
    * `look`: the member's look while looks are on, kept as theirs and as this turn's own look (pollen/room-looks.ts).
    */
-  async commit(player: string, value: unknown, context?: CampaignRoomContext, beside: Beside = {}, name?: string | null, pollen?: PollenMember, look?: Look): Promise<Outcome<CommittedV2>> {
+  async commit(player: string, value: unknown, beside: Beside = {}, name?: string | null, pollen?: PollenMember, look?: Look): Promise<Outcome<CommittedV2>> {
     // A duel room's turn tells the partner once, after the duel has it (duels/news.ts sendTurnHints).
     let held: PartnerHint | null = null;
-    const hold = context === undefined && duelLink(this.ctx.storage) ? (hint: PartnerHint) => { held = hint; } : undefined;
-    const outcome = await this.commitTurn(player, value, context, name, pollen, look, hold);
-    if (!outcome.ok || context !== undefined) return outcome;
+    const hold = duelLink(this.ctx.storage) ? (hint: PartnerHint) => { held = hint; } : undefined;
+    const outcome = await this.commitTurn(player, value, name, pollen, look, hold);
+    if (!outcome.ok) return outcome;
     const facts = pollen !== undefined && outcome.value.receipt.recording_hash ? turnFacts(this.ctx.storage, outcome.value.receipt.recording_hash) : null;
     const finished = outcome.value.room;
     const link = duelLink(this.ctx.storage);
@@ -1199,12 +1112,12 @@ export class RoomV2 extends DurableObject<Env> {
    */
   async turnRequest(player: string, body: TurnBody, ask: TurnAsk): Promise<Outcome<TurnAnswer>> {
     try {
-      const gate = await this.pairGate(player, undefined, ask.safety_token); if (!gate.ok) return gate;
+      const gate = await this.pairGate(player, ask.safety_token); if (!gate.ok) return gate;
       const stored = this.read();
       let limits; try { limits = stored ? chapter(stored).limits : undefined; } catch { limits = undefined; }
       const input = await decodeTurnBody(body, limits?.turn_body_bytes ?? MAX_V2_BODY_BYTES);
       requireOwnedFaces(input, ask.face_packs);
-      const snapshot = await this.snapshot(player, undefined, ask.history);
+      const snapshot = await this.snapshot(player, ask.history);
       if (!snapshot.ok) return snapshot;
       if (paid(chapter(snapshot.value)) && !ask.access_checked) {
         boundedTurnValue(input, chapter(snapshot.value).limits);
@@ -1221,7 +1134,7 @@ export class RoomV2 extends DurableObject<Env> {
         if (age === null || age >= HOST_ACCESS_FRESH_MS) return ok({ access: { host_id: host, age } });
         if (!await this.env.PLAYERS.getByName(player).authorize(ask.device_hash, false, undefined)) return fail(401, "identity_unavailable");
       }
-      const committed = await this.commit(player, input, undefined, ask.beside, ask.name, ask.pollen, ask.look);
+      const committed = await this.commit(player, input, ask.beside, ask.name, ask.pollen, ask.look);
       if (!committed.ok) return committed;
       const { pollen_facts, board_looks, duel_link, duel_progress, duel_looks, duel_partner_hint, ...reply } = committed.value;
       const hooks = await this.turnHooks(ask, reply, duel_link ?? null, board_looks, duel_looks, duel_progress);
@@ -1243,7 +1156,7 @@ export class RoomV2 extends DurableObject<Env> {
     // The final checkpoint is encoded once, here, for the board and the duel alike.
     const encode = (checkpoint: CheckpointV2) => encoded ??= encodeProof(checkpoint);
     if (ask.post_run) {
-      try { run = await finishedRun(mutation, undefined, boardLooks, encode); } catch (error) { logWarning("leaderboard_post_failed", { code: logCode(error) }); }
+      try { run = await finishedRun(mutation, boardLooks, encode); } catch (error) { logWarning("leaderboard_post_failed", { code: logCode(error) }); }
     }
     if (link && ask.note_duel) {
       try {
@@ -1255,23 +1168,23 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** A room read (snapshot, or snapshotIfChanged with `known`) written here (turn-wire.ts), deflated for a phone that asks, after the route's pair gate. */
   async snapshotReply(player: string, known: KnownRoom | undefined, history: HistorySupport | undefined, redoVersion: number, beside: Beside, compressed: boolean, safetyToken?: string): Promise<Outcome<RoomReply>> {
-    const gate = await this.pairGate(player, undefined, safetyToken); if (!gate.ok) return gate;
-    const read: Outcome<PolledRoomV2> = known ? await this.snapshotIfChanged(player, known, history, redoVersion, beside) : await this.snapshot(player, undefined, history, beside);
+    const gate = await this.pairGate(player, safetyToken); if (!gate.ok) return gate;
+    const read: Outcome<PolledRoomV2> = known ? await this.snapshotIfChanged(player, known, history, redoVersion, beside) : await this.snapshot(player, history, beside);
     return read.ok ? ok(await encodeReply(read.value, player, compressed)) : read;
   }
   /** operation(), written here for a standalone member. */
   async operationReply(player: string, key: string, compressed: boolean, safetyToken?: string): Promise<Outcome<RoomReply>> {
-    const gate = await this.pairGate(player, undefined, safetyToken); if (!gate.ok) return gate;
+    const gate = await this.pairGate(player, safetyToken); if (!gate.ok) return gate;
     const read = await this.operation(player, key);
     return read.ok ? ok(await encodeReply(read.value, player, compressed)) : read;
   }
   /** pairRecording(), written here for a standalone member. */
   async pairReply(player: string, id: string, compressed: boolean, safetyToken?: string): Promise<Outcome<RoomReply>> {
-    const gate = await this.pairGate(player, undefined, safetyToken); if (!gate.ok) return gate;
+    const gate = await this.pairGate(player, safetyToken); if (!gate.ok) return gate;
     const read = await this.pairRecording(player, id);
     return read.ok ? ok(await encodeReply(read.value, player, compressed)) : read;
   }
-  private async commitTurn(player: string, value: unknown, context?: CampaignRoomContext, name?: string | null, pollen?: PollenMember, look?: Look, hold?: (held: PartnerHint) => void): Promise<Outcome<MutationV2>> {
+  private async commitTurn(player: string, value: unknown, name?: string | null, pollen?: PollenMember, look?: Look, hold?: (held: PartnerHint) => void): Promise<Outcome<MutationV2>> {
     try {
       const input = object(value);
       const raw = object(input.recording);
@@ -1293,19 +1206,16 @@ export class RoomV2 extends DurableObject<Env> {
       if (isPacked(recording) && !packedRoom(this.ctx.storage) && !chapter(observed).open_turns) return fail(422, "packed_recording_not_allowed");
       if (recording.simulation_version !== (observed.simulation_version ?? chapter(observed).simulation_version)) return fail(422, "unsupported_simulation_version");
       const open = chapter(observed).open_turns;
-      if (replaces !== undefined && ((recording.role !== "a" && !open) || context !== undefined)) return fail(409, "self_redo_unavailable");
+      if (replaces !== undefined && (recording.role !== "a" && !open)) return fail(409, "self_redo_unavailable");
       // Open turns: a later turn that does not finish the stage is a pass, sent without a checkpoint.
       const pass = open !== undefined && recording.role === "b" && !recording.completed;
       if (pass && input.checkpoint !== undefined) return fail(422, "pass_with_checkpoint");
       withinTurn(track, recording.duration_ticks);
-      const retryAccess = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context);
-      const retryGuard = campaignHttpAccessGuard(this.ctx.storage, retryAccess); if (retryGuard) return retryGuard;
       const currentRetry = this.read();
       if (!currentRetry || !this.member(currentRetry, player)) return fail(404, "room_not_found");
       const retried = this.retry(currentRetry, player, key, hash); if (retried) return retried;
       // A duel's room never takes a turn with Forgiving catches, whatever the phone's setting (written once at create, so read here; after the retry, so a stored receipt always answers).
       if (duelLink(this.ctx.storage) && recording.catch_assistance !== false) return fail(422, "duel_turn_assisted");
-      if (retryAccess && !campaignProductionEnabled()) return fail(503, "campaign_unavailable");
       if (observed.revision !== revision || observed.branch !== branch) return fail(409, "stale_revision");
       let checkpoint: CheckpointV2 | null = null;
       if (recording.role === "b" && !pass) {
@@ -1318,17 +1228,14 @@ export class RoomV2 extends DurableObject<Env> {
       // transaction that persists turn/checkpoint/receipt and the delivery alarm.
       // Its only await is storage; no provider request participates in acceptance.
       if (await interactionBlocked(this.env, observed.host_id, observed.guest_id)) return fail(403, "player_blocked");
-      const access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context);
       // Set in the commit that first finishes a friend duel's run: its copy for the other pair is encoded after it (duels/their-run.ts).
       let theirRun = false;
       // Balance events (balance-events.ts), set in the commit and written once it has gone through.
       let balance: (() => void) | undefined;
       const outcome = this.indexed(await this.ctx.storage.transaction(async () => {
-        const projectionGuard = campaignHttpAccessGuard(this.ctx.storage, access); if (projectionGuard) return projectionGuard;
         const state = this.read();
         if (!state || !this.member(state, player)) return fail(404, "room_not_found");
         const prior = this.retry(state, player, key, hash); if (prior) return prior;
-        const writeGuard = campaignHttpAccessGuard(this.ctx.storage, access, true); if (writeGuard) return writeGuard;
         if (state.revision !== revision || state.branch !== branch) return fail(409, "stale_revision");
         // Open turns: the partner's turn names a revision past the last closing turn, so their phone holds it.
         if (open) this.acknowledgeClosing(state, player, revision);
@@ -1380,11 +1287,11 @@ export class RoomV2 extends DurableObject<Env> {
         if (open && memory) this.toFingerprint(memory.turn_id, memory.recording);
         // Copies sent back and already handed over go too (turn-copies.ts).
         if (open && !this.copiesAbsent) dropDeliveredCopies(this.ctx.storage);
-        if (context === undefined) recordTries(this.ctx.storage, turn_id, recording.recording_hash, tries);
-        if (context === undefined) recordEndReaction(this.ctx.storage, turn_id, recording.recording_hash, player, face);
-        if (context === undefined) recordRunReactions(this.ctx.storage, turn_id, recording.recording_hash, player, track);
-        if (context === undefined) recordMemberName(this.ctx.storage, player, name);
-        if (context === undefined) { recordMemberLook(this.ctx.storage, player, look); recordTurnLook(this.ctx.storage, recording.recording_hash, player, look); }
+        recordTries(this.ctx.storage, turn_id, recording.recording_hash, tries);
+        recordEndReaction(this.ctx.storage, turn_id, recording.recording_hash, player, face);
+        recordRunReactions(this.ctx.storage, turn_id, recording.recording_hash, player, track);
+        recordMemberName(this.ctx.storage, player, name);
+        { recordMemberLook(this.ctx.storage, player, look); recordTurnLook(this.ctx.storage, recording.recording_hash, player, look); }
         if (recording.role === "a") {
           state.a_turn_id = turn_id;
           if (open) state.open_stage = { passes: [] };
@@ -1397,9 +1304,9 @@ export class RoomV2 extends DurableObject<Env> {
           this.ctx.storage.sql.exec("INSERT INTO pairs VALUES (?,?)", pair_id, storedRow(pair, compress));
           state.completed_pair_ids.push(pair_id!); state.checkpoint = checkpoint!; state.stage_index++; state.a_turn_id = null; delete state.open_stage;
         }
-        if (context === undefined && pollen !== undefined) recordMember(this.ctx.storage, player, pollen);
+        if (pollen !== undefined) recordMember(this.ctx.storage, player, pollen);
         // A replaced turn was already paid for, so its replacement earns nothing more; an open turns pass earns nothing, so a stage pays as two turns do.
-        if (context === undefined && pollen !== undefined && replaces === undefined && !pass) {
+        if (pollen !== undefined && replaces === undefined && !pass) {
           recordTurnFacts(this.ctx.storage, { room_id: state.room_id, recording_hash: recording.recording_hash, turn_id, player, partner: this.partnerOf(state, player),
             host: player === state.host_id, level_id: state.level_id, stage_id, role: recording.role, ticks: recording.duration_ticks, tries,
             premium: paid(chapter(state)), hard: Boolean(current.hard), complete: recording.role === "b" && state.stage_index >= chapter(state).stages.length, accepted_at: Date.now(),
@@ -1414,7 +1321,7 @@ export class RoomV2 extends DurableObject<Env> {
         const receipt: ReceiptV2 = { schema_version: 2, room_id: state.room_id, idempotency_key: key, request_hash: hash, operation: "turns",
           accepted_revision: state.revision, branch: turnBranch, stage_index, stage_id, turn_id, recording_hash: recording.recording_hash, pair_id, checkpoint_hash: state.checkpoint.checkpoint_hash };
         const saved = this.saveReceipt(state, player, receipt);
-        if (context === undefined && balanceOn(this.env)) {
+        if (balanceOn(this.env)) {
           // The partner's last move reached this player at `at` (room_inbox_activity), so now is how long the reply took.
           const at = remoteRoomActivity(this.ctx.storage, player).at, gap = at === null ? NaN : Date.now() - Date.parse(at), fj = pollen?.fj_until ?? 0, level = state.level_id;
           balance = () => {
@@ -1424,10 +1331,8 @@ export class RoomV2 extends DurableObject<Env> {
           };
         }
         recordRemoteRoomActivity(this.ctx.storage, player, state.host_id, state.guest_id);
-        if (this.notificationsAvailable()) {
-          queueTurnHint(this.ctx.storage, this.env, "relay", state, player);
-          await scheduleGameplayNotifications(this.ctx.storage);
-        }
+        queueTurnHint(this.ctx.storage, this.env, "relay", state, player);
+        await scheduleGameplayNotifications(this.ctx.storage);
         return ok(saved);
       }), false, player, hold);
       if (theirRun && outcome.ok) this.ctx.waitUntil(encodeTheirRun(this.ctx.storage));
@@ -1436,48 +1341,21 @@ export class RoomV2 extends DurableObject<Env> {
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   /** `safetyToken`: the caller's, so the block check reuses the pair gate's memo (pairBlocked). */
-  fork(player: string, value: unknown, context?: CampaignRoomContext, redoDeviceHash?: string, safetyToken?: string): Promise<Outcome<MutationV2>> {
-    return this.forkInternal(player, value, context, redoDeviceHash, undefined, safetyToken);
-  }
-  private async forkInternal(player: string, value: unknown, context?: CampaignRoomContext, redoDeviceHash?: string, campaignRedo?: CampaignRedoAccept, safetyToken?: string): Promise<Outcome<MutationV2>> {
+  async fork(player: string, value: unknown, redoDeviceHash?: string, safetyToken?: string): Promise<Outcome<MutationV2>> {
     try {
       const input = object(value); exact(input, ["base_revision", "idempotency_key", "branch", "stage_index", ...(input.redo_request_id === undefined ? [] : ["redo_request_id"])]);
       const redoRequestId = input.redo_request_id === undefined ? undefined : text(input.redo_request_id, /^[a-f0-9]{64}$/);
-      if (redoRequestId !== undefined && !campaignRedo) {
-        const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_redo_unavailable"); if (boundary) return boundary;
-      }
       const revision = integer(input.base_revision, 0, Number.MAX_SAFE_INTEGER), branch = integer(input.branch, 0, MAX_BRANCHES - 1);
       const observed = this.read();
       if (!observed || !this.member(observed, player)) return fail(404, "room_not_found");
       const stageIndex = integer(input.stage_index, 0, chapter(observed).stages.length - 1), key = text(input.idempotency_key, IDEMPOTENCY_PATTERN);
       const hash = await digest(canonicalJson({ operation: "fork", ...input }));
-      if (await this.pairBlocked(player, observed.host_id, observed.guest_id, context === undefined && !campaignRedo ? safetyToken : undefined)) return fail(403, "player_blocked");
-      let access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context);
-      if (campaignRedo) {
-        campaignRedoAccess(access, campaignRedo.binding);
-        const guard = campaignHttpAccessGuard(this.ctx.storage, access); if (guard) return guard;
-        const current = this.read(); if (!current || !this.member(current, player)) return fail(404, "room_not_found");
-        // Accepted retries precede fresh source, consent, flags and purchase
-        // checks, including after the parent publishes a later chapter.
-        const prior = this.retry(current, player, key, hash); if (prior) return prior;
-        campaignRedoMutations(this.env); campaignRedoAccess(access, campaignRedo.binding, true);
-        if (campaignRedo.binding.chapter.premium) await campaignHostAccess(this.env, current.host_id);
-        access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context);
-      }
+      if (await this.pairBlocked(player, observed.host_id, observed.guest_id, safetyToken)) return fail(403, "player_blocked");
       if (redoRequestId !== undefined && redoDeviceHash !== undefined && !await this.env.PLAYERS.getByName(player).authorize(redoDeviceHash)) return fail(401, "invalid_auth");
       return this.indexed(await this.ctx.storage.transaction(async () => {
-        if (redoRequestId !== undefined && !campaignRedo) {
-          const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_redo_unavailable"); if (boundary) return boundary;
-        }
-        const projectionGuard = campaignHttpAccessGuard(this.ctx.storage, access); if (projectionGuard) return projectionGuard;
         const state = this.read();
         if (!state || !this.member(state, player)) return fail(404, "room_not_found");
         const prior = this.retry(state, player, key, hash); if (prior) return prior;
-        const writeGuard = campaignHttpAccessGuard(this.ctx.storage, access, true); if (writeGuard) return writeGuard;
-        if (campaignRedo) {
-          campaignRedoMutations(this.env); campaignRedoAccess(access, campaignRedo.binding, true);
-          if (!sameRedoValue(this.redoSource(state), campaignRedo.source)) return fail(409, "redo_source_changed");
-        }
         if (state.revision !== revision || state.branch !== branch) return fail(409, "stale_revision");
         if (anyDeparture(this.ctx.storage)) return fail(409, "room_member_left");
         // A duel run counts as it first finished: going back would leave nothing the members could post as its proof.
@@ -1485,7 +1363,7 @@ export class RoomV2 extends DurableObject<Env> {
         // A hard room goes back only through its own reset.
         if (this.hard.run(this.ctx.storage)) return fail(409, "hard_run_no_redo");
         // A start over's friend agrees by forking to the first stage (redo-control.ts startOverConsent); the run goes (wipeRun).
-        const over = redoRequestId !== undefined && !campaignRedo && startOverConsent(this.ctx.storage, this.position(state), player, redoRequestId);
+        const over = redoRequestId !== undefined && startOverConsent(this.ctx.storage, this.position(state), player, redoRequestId);
         if (redoRequestId !== undefined) {
           if (over) {
             if (stageIndex !== 0 || duelLink(this.ctx.storage)) return fail(409, "redo_source_changed");
@@ -1507,9 +1385,9 @@ export class RoomV2 extends DurableObject<Env> {
         const saved = this.saveReceipt(state, player, receipt);
         stubReleased(this.ctx.storage, state);
         if (redoRequestId !== undefined) recordRemoteRoomActivity(this.ctx.storage, player, state.host_id, state.guest_id);
-        if (!campaignRedo) { clearTurnHints(this.ctx.storage); await scheduleGameplayNotifications(this.ctx.storage); }
+        clearTurnHints(this.ctx.storage); await scheduleGameplayNotifications(this.ctx.storage);
         return ok(saved);
-      }), true, campaignRedo ? undefined : player);
+      }), true, player);
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   /**
@@ -1576,10 +1454,8 @@ export class RoomV2 extends DurableObject<Env> {
         if (progress && room) stubReleased(this.ctx.storage, state);
         recordRemoteRoomActivity(this.ctx.storage, player, state.host_id, state.guest_id);
         clearTurnHints(this.ctx.storage);
-        if (this.notificationsAvailable()) {
-          queueTurnHint(this.ctx.storage, this.env, "relay", state, player);
-          await scheduleGameplayNotifications(this.ctx.storage);
-        }
+        queueTurnHint(this.ctx.storage, this.env, "relay", state, player);
+        await scheduleGameplayNotifications(this.ctx.storage);
         return ok({ room: this.view(state, player), failure });
       // A reset never reopens a settled room, so the index needs no push (as a turn).
       }), false, player);
@@ -1601,14 +1477,14 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** A hard room's kept slips for its members (GET .../hard). */
   hardFailures(player: string, since = 0): Promise<Outcome<HardFailures>> {
-    return this.project(player, undefined, () => {
+    return this.project(() => {
       if (!this.memberView(player)) return fail(404, "room_not_found");
       const view = failuresView(this.ctx.storage, this.hard, since);
       return view ? ok(view) : fail(409, "not_hard_room");
     });
   }
-  collection(player: string, context?: CampaignRoomContext): Promise<Outcome<{ pairs: { pair_id: string; branch: number; stage_index: number; a_hash: string; b_hash: string; checkpoint_hash: string }[]; active_pair_ids: string[] }>> {
-    return this.project(player, context, () => {
+  collection(player: string): Promise<Outcome<{ pairs: { pair_id: string; branch: number; stage_index: number; a_hash: string; b_hash: string; checkpoint_hash: string }[]; active_pair_ids: string[] }>> {
+    return this.project(() => {
       const state = this.read();
       if (!state || !this.member(state, player)) return this.unavailable(player);
       // A text row (stubs, and rows from before COMPRESSED_ROOMS) is read in SQL; a deflated one is read here, one row at a time.
@@ -1630,15 +1506,15 @@ export class RoomV2 extends DurableObject<Env> {
    * Without `packs` a pack face reads as its everyday stand-in (end-reactions.ts shownFace).
    */
   endReactions(player: string, tracks = false, packs: FaceVersion = 0): Promise<Outcome<EndReactionsList & { run_reactions?: RunReactionsView }>> {
-    return this.project(player, undefined, () => this.memberView(player)
+    return this.project(() => this.memberView(player)
       ? ok({ ...endReactionsList(this.ctx.storage, packs), ...(tracks ? { run_reactions: runReactionsView(this.ctx.storage, packs) } : {}) }) : fail(404, "room_not_found"));
   }
   /** Standalone rooms: every turn's sent try count, live, offloaded or replay-transferred alike. */
   tries(player: string): Promise<Outcome<TurnTriesView>> {
-    return this.project(player, undefined, () => this.memberView(player) ? ok(turnTriesView(this.ctx.storage)) : fail(404, "room_not_found"));
+    return this.project(() => this.memberView(player) ? ok(turnTriesView(this.ctx.storage)) : fail(404, "room_not_found"));
   }
-  pairRecording(player: string, id: string, context?: CampaignRoomContext): Promise<Outcome<PairV2>> {
-    return this.project(player, context, () => {
+  pairRecording(player: string, id: string): Promise<Outcome<PairV2>> {
+    return this.project(() => {
       const state = this.read();
       if (!state || !this.member(state, player)) return this.unavailable(player);
       const row = this.ctx.storage.sql.exec<{ data: RowData }>("SELECT data FROM pairs WHERE pair_id=?", id).toArray()[0];
@@ -1647,16 +1523,15 @@ export class RoomV2 extends DurableObject<Env> {
       return ok(parseRow<PairV2>(row.data));
     });
   }
-  reactions(player: string, pairId: string, context?: CampaignRoomContext) { return this.project(player, context, () => getPairReactions(this.ctx.storage, this.memberView(player), player, pairId)); }
-  reactionOperation(player: string, key: string, context?: CampaignRoomContext) { return this.project(player, context, () => getReactionOperation(this.ctx.storage, this.memberView(player), player, key)); }
-  async react(player: string, pairId: string, value: unknown, context?: CampaignRoomContext): Promise<Outcome<ReactionMutation>> {
+  reactions(player: string, pairId: string) { return this.project(() => getPairReactions(this.ctx.storage, this.memberView(player), player, pairId)); }
+  reactionOperation(player: string, key: string) { return this.project(() => getReactionOperation(this.ctx.storage, this.memberView(player), player, key)); }
+  async react(player: string, pairId: string, value: unknown): Promise<Outcome<ReactionMutation>> {
     try {
-      const available = await this.reactions(player, pairId, context); if (!available.ok) return available;
+      const available = await this.reactions(player, pairId); if (!available.ok) return available;
       const input = await parseReaction(pairId, value);
       const observed = this.stored();
       if (observed && await interactionBlocked(this.env, observed.host_id, observed.guest_id)) return fail(403, "player_blocked");
-      const access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context);
-      return this.ctx.storage.transactionSync(() => campaignHttpAccessGuard(this.ctx.storage, access) ?? mutateReaction(this.ctx.storage, this.memberView(player), player, input));
+      return this.ctx.storage.transactionSync(() => mutateReaction(this.ctx.storage, this.memberView(player), player, input));
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); return fail(500, "reaction_storage_error"); }
   }
   /**
@@ -1671,10 +1546,10 @@ export class RoomV2 extends DurableObject<Env> {
     return null;
   }
   /** GET /v2/rooms/<id>/photo-gate: whether this room takes photos between its two members now, for the phone's button and prompt. */
-  async photoGate(player: string, context?: CampaignRoomContext): Promise<Outcome<{ schema_version: 1; allowed: boolean }>> {
+  async photoGate(player: string): Promise<Outcome<{ schema_version: 1; allowed: boolean }>> {
     const room = this.memberView(player);
     const allowed = room !== null && !roomClosed(this.ctx.storage) && await photosBetween(this.env, room.host_id, room.guest_id);
-    return this.project(player, context, () => ok({ schema_version: 1 as const, allowed }));
+    return this.project(() => ok({ schema_version: 1 as const, allowed }));
   }
   /** After a report on this photo: it is hidden from the reporter from now on (safety-routes.ts). */
   hidePhoto(player: string, turn: string, revision: number, hash: string): Outcome<{ hidden: boolean }> {
@@ -1684,15 +1559,15 @@ export class RoomV2 extends DurableObject<Env> {
     if (!state.hidden_for?.includes(player)) this.ctx.storage.sql.exec("UPDATE photos SET data=? WHERE turn_id=?", JSON.stringify({ ...state, hidden_for: [...(state.hidden_for ?? []), player] }), turn);
     return ok({ hidden: true });
   }
-  async photoDelivery(player: string, turn: string, context?: CampaignRoomContext, report = false, on = true) { await this.retireIfPurging(); return await this.photoReadBlock(player, turn, report, on) ?? this.project(player, context, () => photoDelivery(this.ctx.storage, this.memberView(player), player, turn)); }
-  async acknowledgePhoto(player: string, turn: string, value: unknown, context?: CampaignRoomContext) {
+  async photoDelivery(player: string, turn: string, report = false, on = true) { await this.retireIfPurging(); return await this.photoReadBlock(player, turn, report, on) ?? this.project(() => photoDelivery(this.ctx.storage, this.memberView(player), player, turn)); }
+  async acknowledgePhoto(player: string, turn: string, value: unknown) {
     await this.retireIfPurging();
-    try { const access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context); return this.ctx.storage.transactionSync(() => campaignHttpAccessGuard(this.ctx.storage, access) ?? acknowledgePhoto(this.ctx.storage, this.memberView(player), player, turn, value)); }
+    try { return this.ctx.storage.transactionSync(() => acknowledgePhoto(this.ctx.storage, this.memberView(player), player, turn, value)); }
     catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
-  async photo(player: string, turnId: string, context?: CampaignRoomContext, on = true) { await this.retireIfPurging(); return await this.photoReadBlock(player, turnId, false, on) ?? this.project(player, context, () => getPhoto(this.ctx.storage, this.memberView(player), player, turnId)); }
-  photoOperation(player: string, key: string, context?: CampaignRoomContext) { return this.project(player, context, () => getPhotoOperation(this.ctx.storage, this.memberView(player), player, key)); }
-  async updatePhoto(player: string, turnId: string, value: unknown, remove = false, context?: CampaignRoomContext): Promise<Outcome<PhotoMutation>> {
+  async photo(player: string, turnId: string, on = true) { await this.retireIfPurging(); return await this.photoReadBlock(player, turnId, false, on) ?? this.project(() => getPhoto(this.ctx.storage, this.memberView(player), player, turnId)); }
+  photoOperation(player: string, key: string) { return this.project(() => getPhotoOperation(this.ctx.storage, this.memberView(player), player, key)); }
+  async updatePhoto(player: string, turnId: string, value: unknown, remove = false): Promise<Outcome<PhotoMutation>> {
     try {
       const observed = this.memberView(player);
       if (!observed) return fail(404, "room_not_found");
@@ -1706,10 +1581,9 @@ export class RoomV2 extends DurableObject<Env> {
         if (await interactionBlocked(this.env, observed.host_id, observed.guest_id)) return fail(403, "player_blocked");
         if (!(await this.env.SAFETY_PROFILES.getByName(player).terms(player)).accepted) return fail(403, "terms_acceptance_required");
       }
-      const access = await prepareCampaignHttpAccess(this.ctx.storage, this.env, player, context);
       // Friends now with Photos on both sides: asked before the transaction, only for an upload into an open room.
       const between = !remove && !roomClosed(this.ctx.storage) && await photosBetween(this.env, observed.host_id, observed.guest_id);
-      return this.ctx.storage.transactionSync(() => campaignHttpAccessGuard(this.ctx.storage, access) ?? mutatePhoto(this.ctx.storage, this.memberView(player), player, input, between));
+      return this.ctx.storage.transactionSync(() => mutatePhoto(this.ctx.storage, this.memberView(player), player, input, between));
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); return fail(500, "photo_storage_error"); }
   }
   /**
@@ -1721,7 +1595,6 @@ export class RoomV2 extends DurableObject<Env> {
     // Balance events: a room closed while still in play.
     let dead: (() => void) | undefined;
     const result = await this.ctx.storage.transaction(async () => {
-    const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_delete_required"); if (boundary) return boundary;
     const state = this.stored();
     if (!state && pendingCreation) {
       this.ctx.storage.sql.exec("INSERT OR IGNORE INTO room VALUES (1,?)", '{"deleted":true}'); return ok({ deleted: true });
@@ -1775,7 +1648,6 @@ export class RoomV2 extends DurableObject<Env> {
   async leaveFinished(player: string): Promise<Outcome<{ left: true }>> {
     // The partner's index row picks up partner_left; a leave is not an erasure, so the push stays flag-gated.
     return this.indexed(await this.ctx.storage.transaction(async () => {
-      const boundary = campaignBoundaryGuard(this.ctx.storage, "campaign_leave_unavailable"); if (boundary) return boundary;
       const state = this.memberView(player);
       if (!state) return fail(404, "room_not_found");
       if (this.memberRoomState(player) !== "finished") return fail(409, "room_not_closed");
@@ -1867,7 +1739,7 @@ export class RoomV2 extends DurableObject<Env> {
 const roomNotFound = () => fail(404, "room_not_found");
 answerWhileBlank(RoomV2, {
   join: async () => fail(404, "invite_not_found"), resolvesInvitation: () => false, memberRoomState: () => "gone", notificationEligible: () => false,
-  stageCount: () => 2, campaignRoomNegotiation: () => ok(true), friendInvite: roomNotFound, inboxProjection: roomNotFound, indexEntry: () => observeRoom(roomNotFound),
+  stageCount: () => 2, friendInvite: roomNotFound, inboxProjection: roomNotFound, indexEntry: () => observeRoom(roomNotFound),
   safetyMembers: async () => roomNotFound(), snapshot: async () => roomNotFound(), snapshotIfChanged: async () => roomNotFound(), lobbySnapshot: async () => roomNotFound(),
   operation: async () => roomNotFound(), collection: async () => roomNotFound(), pairRecording: async () => roomNotFound(), reactions: async () => roomNotFound(),
   reactionOperation: async () => roomNotFound(), photo: async () => roomNotFound(), photoGate: async () => roomNotFound(), hidePhoto: () => roomNotFound(), photoOperation: async () => roomNotFound(), photoDelivery: async () => roomNotFound(),
@@ -1876,6 +1748,5 @@ answerWhileBlank(RoomV2, {
   // As a room with no duel answers them (duels/their-run.ts), without making tables first.
   theirRun: async () => fail(410, "their_run_gone"), acknowledgeTheirRun: () => fail(404, "their_run_not_found"), dropTheirRun: () => false,
   pollenTurnFacts: () => fail(404, "pollen_turn_not_found"), pollenClearFacts: () => fail(404, "pollen_clear_not_found"),
-  campaignDrainCensus: () => absentCensus(),
   photoPurgeCensus: () => noPhotos(), photoPurge: async () => ({ retired: 0, failed: 0, failures: [] })
 });

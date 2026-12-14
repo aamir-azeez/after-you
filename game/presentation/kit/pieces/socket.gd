@@ -23,7 +23,8 @@ extends RefCounted
 ##   item_spot(): a rules 20 item spot (core/physical/carried_items.gd) in the
 ##       "item_spot" style its piece resolves to (content/dressing/piece_styles.gd):
 ##       "pedestal", "planter" (garden()), "nest" (relay()), "winch" (winch()),
-##       "cradle" (cradle()), "desk" (desk(): a ring round a solid desk) or "none". A solid
+##       "cradle" (cradle()), "desk" (desk(): a ring round a solid desk), "pad" (a spot on a
+##       pad, drawn by the pad: only the dotted outline, a board's top up) or "none". A solid
 ##       spot (core/solid_footprint.gd) sizes a pedestal's drum to its solid
 ##       circle; a planter takes the spot's radius. rest_height() is how high an
 ##       item resting there sits.
@@ -105,7 +106,7 @@ const WINCH_REACH := 0.38
 const WINCH_COLORS := {"stone": Color("9a8d76"), "wood": Color("7a5d45"), "wood_dark": Color("5f4a38"), "rope": Color("d1b98c"), "metal": Color("4f5458")}
 ## How high an item resting at a spot of each "item_spot" style sits (metres).
 const REST := {"pedestal": PEDESTAL_TOP, "planter": PLANTER + 0.02, "nest": NEST_REST, "winch": WINCH_AXLE, "cradle": CRADLE_TOP, "desk": DESK_TOP,
-	"keep_cradle": 0.30}
+	"keep_cradle": 0.30, "pad": 0.06}
 ## The Lighthouse keep's lens cradle (models/lighthouse_stands.py): its stand and cradle ring part, and how far it
 ## reaches from the spot (m). The ring is the node the world lights while a lens rests there ("CradleRing").
 const HOLDER_MODEL := "res://assets/models/lighthouse_stands.glb"

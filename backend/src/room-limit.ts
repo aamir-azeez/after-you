@@ -13,7 +13,7 @@ export const MAX_ROOM_LINKS = 60;
  * Every room link one player may hold once the room index covers all of them.
  * Lists, the inbox and identity deletion read the index in bounded pages and
  * batches, so their cost does not grow with this number. Readers of links
- * (snapshots, the campaign capture) always accept this many.
+ * (snapshots) always accept this many.
  */
 export const MAX_INDEXED_ROOM_LINKS = 500;
 

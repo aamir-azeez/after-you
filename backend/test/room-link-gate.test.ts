@@ -10,8 +10,7 @@ import { CHAINS, play } from "./history-chains";
 import { RELAY_KEY } from "./relay-chain";
 import { JOIN_VERSIONS } from "./relay-chain-key";
 
-// A room request names a room id. A player who holds no link to that id (and no Story link,
-// whose chapter rooms are not linked one by one) is answered 404 room_not_found by the Player
+// A room request names a room id. A player who holds no link to that id is answered 404 room_not_found by the Player
 // check auth() already makes, before any room object is opened.
 
 afterEach(async () => { await reset(); });
@@ -64,16 +63,6 @@ describe("room link gate", () => {
       expect(await answer(await call(`/v${version}/rooms/${room.room_id}`, "GET", guest))).toBe("200 ok");
       expect(await answer(await call(`/v${version}/rooms/${room.room_id}/presence`, "GET", guest))).toBe("200 ok");
     }
-  });
-
-  it("keeps a player with a Story link on today's path, where the room itself answers", async () => {
-    const who = await account(), id = randomToken(16);
-    await runInDurableObject(env.PLAYERS.getByName(who.player_id), async (_, ctx) => {
-      ctx.storage.sql.exec("INSERT INTO rooms VALUES (?,?)", "s".repeat(22), JSON.stringify({ room_id: "s".repeat(22), invite_code: "", host: false, api_version: 3 }));
-    });
-    const reached = await counted(`/v2/rooms/${id}`, "GET", who);
-    expect(reached.answer).toBe("404 room_not_found");
-    expect(reached.calls).toContain("ROOMS_V2.snapshotReply");
   });
 
   it("refuses a member who left a finished room before opening it, while the partner keeps it", async () => {

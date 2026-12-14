@@ -73,10 +73,8 @@ class FakeStore extends Purchases:
 	func has_entitlement(_entitlement_id: String = "") -> bool: return false
 	func has_subscription() -> bool: return false
 
-## Main with no tester code, no purchase and a ready identity.
+## Main with no purchase and a ready identity.
 class App extends Main:
-	func _tester_checks_enabled() -> bool: return false
-	func _tester_active() -> bool: return false
 	func _relay_identity() -> Dictionary: return {"ready": true, "player_id": "PPPPPPPPPPPPPPPPPPPPPP", "epoch": 1}
 
 func _initialize() -> void: _run.call_deferred()

@@ -153,8 +153,9 @@ const SLOTS := {
 	# Where an item rests (kit/pieces/socket.gd item_spot): nothing drawn, a
 	# stone pedestal, a garden planter, the relay nest, a winch a handle fits
 	# or a lens cradle, a ring round a desk (a solid spot a pip sets things on),
-	# or the Lighthouse keep's lens cradle (kit/pieces/socket.gd holder()).
-	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "keep_cradle": {}},
+	# the Lighthouse keep's lens cradle (kit/pieces/socket.gd holder()), or a pad
+	# a pan holds the item on (the pad is drawn already: only the outline).
+	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "keep_cradle": {}, "pad": {}},
 	# What holds a Lighthouse mirror up (kit/pieces/mirror.gd): its post (the
 	# default) or the keep's timber stand. The mirror turns on its holder in
 	# every style.

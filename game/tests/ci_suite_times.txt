@@ -483,8 +483,6 @@ subscription_access 10
 swing_piece 5.7
 swing_span 1
 tap_reliability 20
-tester_access 7.7
-tester_access_integration 12.7
 tester_switches 6.3
 the_falls 48.7
 the_falls_world 29

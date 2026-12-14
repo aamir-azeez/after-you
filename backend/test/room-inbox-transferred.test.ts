@@ -57,7 +57,7 @@ describe("a finished room whose replay both players saved", () => {
     for (const player of [host, guest]) expect(await inbox(player)).toEqual([expect.objectContaining(finished)]);
     // Each phone downloads the complete replay and acknowledges it, as on leaving the finished room.
     for (const player of [host, guest]) await saveReplay(room.room_id, player);
-    // A 0.6.0 read (no finished-room header) gets the Story boundary instead; this is a 0.6.1+ read.
+    // A 0.6.0 read (no finished-room header) gets campaign_client_required instead; this is a 0.6.1+ read.
     expect((await call(`/v2/rooms/${room.room_id}`, "GET", host, undefined, { "X-AfterYou-Finished-Room": "2" })).status).toBe(410);
     for (const player of [host, guest]) {
       const rooms = await inbox(player);
@@ -89,7 +89,7 @@ describe("a finished room whose replay both players saved", () => {
     const delivered = await call(`/v2/rooms/${room.room_id}/photos/${turn}/ack`, "POST", host, ack);
     expect(delivered.status).toBe(200); expect(await delivered.json()).toMatchObject({ acked: true, removed_reason: "delivered" });
   });
-  it("answers 0.6.0's last-room read with the Story boundary", async () => {
+  it("answers 0.6.0's last-room read with campaign_client_required", async () => {
     const { host, guest, room } = await finishedRoom();
     for (const player of [host, guest]) await saveReplay(room.room_id, player);
     const read = async (header?: string) => {

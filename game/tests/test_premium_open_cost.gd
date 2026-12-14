@@ -8,7 +8,6 @@ const Main = preload("res://tests/unlocked_main.gd")
 const Card = preload("res://presentation/chapter_loading_card.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 const ChapterAccess = preload("res://services/chapter_access.gd")
-const TesterAccess = preload("res://services/tester_access.gd")
 const NativeBridge = preload("res://services/native_bridge.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -24,8 +23,6 @@ const CHAPTER := "rolling-home@2"
 const SCENE := "res://rolling_home_v2.tscn"
 ## The pinned cost of one open behind Main's opening card.
 const OPEN_COST := {"main_reads": 0, "chapter_reads": 0, "cards": 1, "controls": 1}
-## One full read of the saved receipt: the identity twice around the receipt.
-const FULL_READ := 5
 
 var checks := 0
 var failures := 0
@@ -43,18 +40,9 @@ class FakeNative extends Object:
 	var calls: Array[String] = []
 	## Who is calling: "main" until the chapter scene enters the tree.
 	var caller := "main"
-	## While true, a tester receipt read waits for release(): a test decides when Home's read ends.
-	var holding := false
-	var held: Array = []
 	func secure_get(name: String, request_id: String) -> void:
 		calls.append(caller + ": get " + name)
-		var answer := [request_id, "get", JSON.stringify({"found": values.has(name), "value": values.get(name)})]
-		if holding and name.begins_with("tester_"): held.append(answer)
-		else: secure_result.emit.call_deferred(answer[0], answer[1], answer[2])
-	func release() -> void:
-		holding = false
-		for answer: Array in held: secure_result.emit.call_deferred(answer[0], answer[1], answer[2])
-		held.clear()
+		secure_result.emit.call_deferred(request_id, "get", JSON.stringify({"found": values.has(name), "value": values.get(name)}))
 	func secure_put(name: String, value: String, request_id: String) -> void:
 		calls.append(caller + ": put " + name)
 		values[name] = value
@@ -95,15 +83,12 @@ func _run() -> void:
 	Engine.register_singleton(NativeBridge.ANDROID, native)
 	native.values["player_identity"] = JSON.stringify({"player_id": OWNER, "device_token": TOKEN})
 	node_added.connect(_counted)
-	await _tester_open()
 	await _tap_during_capabilities_read()
-	await _cold_tap()
 	await _store_unavailable()
 	await _buyer_open()
 	await _cover_leaves()
 	await _back_while_covered()
 	await _background_while_covered()
-	await _hand_over_rules()
 	node_added.disconnect(_counted)
 	PlatformSupport.override_platform = ""
 	Engine.unregister_singleton(NativeBridge.ANDROID)
@@ -118,20 +103,6 @@ func _run() -> void:
 	print("PREMIUM OPEN COST: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## A tester whose grant Main read at startup taps a paid chapter on Home.
-func _tester_open() -> void:
-	_check(Registry.solo_scene(CHAPTER) == SCENE and Registry.descriptor(CHAPTER).premium, "Fixture: the chapter is a paid one opened in its own scene")
-	native.values[TesterAccess._scope(BASE, OWNER, TOKEN)] = _envelope()
-	var app := await _home()
-	if app == null: return
-	_check(app._tester_active(), "Fixture: Main read the saved tester grant at startup")
-	var opened := await _measure(func(): app.journey_flow.open_solo_chapter(CHAPTER))
-	var screen: Node = current_scene
-	_check(opened.ready and screen.admission.is_granted() and screen.admission.reason == "tester", "The tester's chapter opens to its ready card through tester admission")
-	_check(_same(opened, OPEN_COST), "One tester open costs %s (pinned %s)" % [_cost(opened), OPEN_COST])
-	print("TESTER OPEN: %s, %d frames" % [_cost(opened), opened.frames])
-	await _leave_chapter()
-
 ## A tap on a paid chapter while Home's capabilities read is out (the launch
 ## read, services/capabilities_refresh.gd) finds the room session busy with
 ## that read: the open waits for it on its opening card, never says busy and
@@ -139,6 +110,7 @@ func _tester_open() -> void:
 func _tap_during_capabilities_read() -> void:
 	var app := await _home()
 	if app == null: return
+	store = _store()
 	var held := HeldApi.new()
 	held.hold = true
 	root.add_child(held)
@@ -149,55 +121,35 @@ func _tap_during_capabilities_read() -> void:
 	# The chapter takes Main's place, so the frames after look Main up rather than keep it.
 	var home := {"app": app}
 	var hold_frames := 200
+	var asked := [-1]
 	var each_frame := func(frame: int) -> void:
-		if not held.hold: return
+		if not held.hold:
+			if asked[0] < 0 and store.requests.size() == 1: asked[0] = frame
+			elif asked[0] >= 0 and frame == asked[0] + 3: store.answer(store.requests[0], true)
+			return
 		if is_instance_valid(home.app) and home.app.toast.visible and home.app.toast.text == PlayerCopy.MAIN_A776CD47C8D9: seen.busy_toast = true
 		if native.caller == "chapter": seen.early = true
 		if root.get_node_or_null("ChapterLoadingCard") == null: seen.card = false
 		if frame >= hold_frames:
 			held.hold = false
 			held.release.emit()
-	var opened := await _measure(func(): app.journey_flow.open_solo_chapter(CHAPTER), Callable(), each_frame)
+	var opened := await _measure(func(): app._open_chapter_preview(SCENE), Callable(), each_frame)
 	_check(not seen.busy_toast and seen.card and not seen.early, "While the read is out the tap waits on its opening card, with no busy toast and no chapter yet: %s" % seen)
-	_check(opened.ready and opened.frames > hold_frames and current_scene.admission.reason == "tester", "Once the read lands the same tap opens the chapter (%s, %d frames)" % [_cost(opened), opened.frames])
+	_check(opened.ready and opened.frames > hold_frames and current_scene.admission.reason == "purchase", "Once the read lands the same tap opens the chapter (%s, %d frames)" % [_cost(opened), opened.frames])
 	_check(_same(opened, OPEN_COST), "An open that waited for the read costs %s (pinned %s)" % [_cost(opened), OPEN_COST])
 	held.free()
+	store = null
 	await _leave_chapter()
 
-## A tap made while Home is still reading the saved receipt waits on the
-## opening card, and the chapter still takes Main's read.
-func _cold_tap() -> void:
-	var app := await _home(false)
-	if app == null: return
-	_check(app.tester_access.cache_checking, "Fixture: Home is still reading the saved receipt")
-	var cards: Array = []
-	var opened := await _measure(func():
-		app.journey_flow.open_solo_chapter(CHAPTER)
-		var card: Node = root.get_node_or_null("ChapterLoadingCard")
-		cards.append(card != null and card.visible)
-		native.release())
-	_check(cards == [true], "The tap puts the opening card up at once, before the receipt read ends")
-	_check(opened.ready and opened.chapter_reads == 0 and current_scene.admission.reason == "tester", "The chapter takes Main's read made during the tap (%s)" % _cost(opened))
-	print("COLD TAP: %s, %d frames" % [_cost(opened), opened.frames])
-	await _leave_chapter()
-
-## A player without a tester grant: Main's read found none, so the chapter goes
-## straight to the store check (a GitHub build's store answers "unavailable").
+## A player with no purchase: the chapter goes straight to the store check (a GitHub build's store answers "unavailable").
 func _store_unavailable() -> void:
-	native.values.erase(TesterAccess._scope(BASE, OWNER, TOKEN))
 	var app := await _home()
 	if app == null: return
-	_check(not app._tester_active() and app.tester_access.cache_loaded_for(BASE, OWNER, TOKEN), "Fixture: Main read that there is no tester grant")
 	var opened := await _measure(func(): app._open_chapter_preview(SCENE), func(screen: Node): return screen.mode == "access" and screen.admission.state == "hold")
 	var screen: Node = current_scene
-	_check(not screen._prepared and screen.admission.reason == "provider_unavailable", "Without a grant the chapter holds on the store check, never admitted")
+	_check(not screen._prepared and screen.admission.reason == "provider_unavailable", "Without a purchase the chapter holds on the store check, never admitted")
 	_check(_same(opened, OPEN_COST), "One open the store cannot confirm costs %s (pinned %s)" % [_cost(opened), OPEN_COST])
 	print("STORE UNAVAILABLE: %s, %d frames" % [_cost(opened), opened.frames])
-	native.calls.clear()
-	screen.admission.check_access(true)
-	var deadline := Time.get_ticks_msec() + 5000
-	while screen.admission.state == "checking" and Time.get_ticks_msec() < deadline: await process_frame
-	_check(native.calls.size() == FULL_READ and screen.admission.state == "hold", "Check again reads the saved receipt again in full (%d calls)" % native.calls.size())
 	await _leave_chapter()
 
 ## A buyer: the store answers "entitled" a few frames after the chapter asks,
@@ -261,11 +213,10 @@ func _background_while_covered() -> void:
 	if screen == null: return
 	screen.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	_check(screen.mode == "access" and is_instance_valid(screen.controls) and screen.admission.reason == "backgrounded" and not screen.building(), "The background holds the chapter on its access card")
-	native.calls.clear()
 	screen.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	var deadline := Time.get_ticks_msec() + 5000
 	while store.requests.size() < 2 and Time.get_ticks_msec() < deadline: await process_frame
-	_check(native.calls.size() == FULL_READ and store.requests.size() == 2 and screen.admission.state == "checking", "Coming back reads the saved receipt in full and asks the store again (%d calls)" % native.calls.size())
+	_check(store.requests.size() == 2 and screen.admission.state == "checking", "Coming back asks the store again")
 	store = null
 	await _leave_chapter()
 
@@ -283,48 +234,13 @@ func _covered_open(app: Node) -> Node:
 	_check(covered, "Under Main's card the store check draws nothing and keeps the card up")
 	return screen if covered else null
 
-## Main's read reaches only the scene it opened, at the same API, for the
-## identity that read it.
-func _hand_over_rules() -> void:
-	var scene := SCENE
-	ChapterAccess.hand_over(scene, BASE, true)
-	_check(ChapterAccess._take_hand_over("res://a_house_for_two_v2.tscn", BASE).is_empty() and ChapterAccess._take_hand_over(scene, BASE).is_empty(), "Another scene's claim drops the hand-off unused")
-	ChapterAccess.hand_over(scene, "https://other.example.invalid", true)
-	_check(ChapterAccess._take_hand_over(scene, BASE).is_empty(), "A read for another API is never used")
-	ChapterAccess.hand_over(scene, BASE, true)
-	_check(ChapterAccess._take_hand_over(scene, BASE).get("granted") == true and ChapterAccess._take_hand_over(scene, BASE).is_empty(), "The hand-off is used once")
-	ChapterAccess.hand_over(scene, BASE, true)
-	await process_frame
-	await process_frame
-	_check(ChapterAccess._take_hand_over(scene, BASE).is_empty(), "A hand-off no scene change took in time is never used")
-	native.values[TesterAccess._scope(BASE, OWNER, TOKEN)] = _envelope()
-	var app := await _home()
-	if app == null: return
-	app._hand_over_tester_check(scene)
-	_check(ChapterAccess._take_hand_over(scene, BASE).get("granted") == true, "Main hands over its read for the identity in use")
-	app._invalidate_relay_identity()
-	app._hand_over_tester_check(scene)
-	_check(ChapterAccess._take_hand_over(scene, BASE).is_empty(), "After an identity change Main hands over nothing; the scene reads the receipt itself")
-	await app._load_cached_tester()
-	app._hand_over_tester_check(scene)
-	_check(ChapterAccess._take_hand_over(scene, BASE).get("granted") == true, "Fixture: Main read the receipt again for the identity now in use")
-	var erased: Dictionary = await app.tester_access.erase_binding(BASE, OWNER, TOKEN)
-	app._hand_over_tester_check(scene)
-	_check(erased.get("ok") == true and ChapterAccess._take_hand_over(scene, BASE).is_empty(), "After the receipt is erased Main hands over nothing")
-	root.remove_child(app)
-	app.queue_free()
-	current_scene = null
-	for _frame in range(4): await process_frame
-
-## Home with a saved identity on a phone, its startup receipt read finished.
-func _home(read_finished: bool = true) -> Node:
+## Home with a saved identity on a phone, its startup work finished.
+func _home() -> Node:
 	PlatformSupport.override_platform = ""
-	native.holding = not read_finished
 	var app: Node = Main.new()
 	var path := "user://test-premium-cost-%d.json" % Time.get_ticks_usec()
 	paths.append(path)
 	app.saves = Storage.new(path)
-	app.tester_access_factory = func(): return TesterAccess.new()
 	root.add_child(app)
 	current_scene = app
 	# Main's notification binding read is startup work that lands whenever the
@@ -333,15 +249,9 @@ func _home(read_finished: bool = true) -> Node:
 	app.turn_notifications._read_binding = func() -> Dictionary: return {"ok": true, "value": {}}
 	app.api.base_url = BASE
 	var deadline := Time.get_ticks_msec() + 10000
-	if not read_finished:
-		# Home's receipt read is held open until the tap (FakeNative.release).
-		while not (app.tester_access.cache_checking and native.held.size() > 0 and not app._chapter_open_busy()) and Time.get_ticks_msec() < deadline: await process_frame
-		_check(not app._chapter_open_busy(), "Fixture: Home's startup work is done before the tap")
-		return app
-	while (app._tester_context().is_empty() or app.tester_access.cache_checked_context != app._tester_context()) and Time.get_ticks_msec() < deadline:
-		await process_frame
-	if app.tester_access.cache_checked_context.is_empty():
-		_check(false, "Fixture: Home finished its startup receipt read")
+	while app._identity_context().is_empty() and Time.get_ticks_msec() < deadline: await process_frame
+	if app._identity_context().is_empty():
+		_check(false, "Fixture: Home read its saved identity")
 		return null
 	# An open made while Home's startup refresh runs is refused with a toast: tap only once it is done.
 	while app._chapter_open_busy() and Time.get_ticks_msec() < deadline: await process_frame
@@ -399,10 +309,6 @@ func _store() -> Node:
 	var value: Node = AccessTests.Store.new()
 	value._configuration = {"purchase_mode": "google_play", "entitlement_id": "full_journey_play"}
 	return value
-
-func _envelope() -> String:
-	var receipt := {"schema_version": 1, "granted": true, "access_source": "tester_grant", "entitlement": "full_journey", "player_id": OWNER, "granted_at": "2026-01-01T00:00:00.000Z"}
-	return JSON.stringify({"schema_version": 1, "authority": BASE, "player_id": OWNER, "credential_hash": TOKEN.sha256_text(), "receipt": receipt})
 
 func _remove_saves() -> void:
 	var saved: Array[String] = paths.duplicate()

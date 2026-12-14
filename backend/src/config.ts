@@ -25,14 +25,6 @@ export const APP = Object.freeze({
   playGamesWebClientId: "665737720520-vh41m91imtvb0sol5vtn0vsfhdod7mgq.apps.googleusercontent.com",
   /** The iOS bundle id Game Center signs. */
   gameCenterBundleId: "com.aamirazeez.afteryou",
-  /** The friend link page's Turnstile site key, served by GET /v1/waitlist/ios. Its secret is TURNSTILE_SECRET_KEY. */
-  turnstileSiteKey: "0x4AAAAAAFcV13jW0771Uryu",
-  /** The waitlist email's sender, on a domain verified in Resend, shown as "After You". */
-  waitlistFrom: "waitlist@afteryou.aamirazeez.com",
-  /** The reply-to address on waitlist emails. */
-  waitlistReplyTo: "afteryou-reply@aamirazeez.com",
-  /** The Resend segment (formerly audience) waitlist contacts join. It names the list; only RESEND_API_KEY can use it. */
-  resendSegmentId: "68cf69ad-59d6-4b84-8865-72dbc72f1a49",
   /** The RevenueCat environment real Play purchases are made in. App Review and TestFlight testers exist only on iPhone. */
   playEnvironment: "production",
 });
@@ -115,18 +107,11 @@ export type RevenueCatSettings = {
   /** Player ids whose real Full Journey entitlement counts as a review grant (the hosting check): the App Review identity. Purchases no longer read it: sandbox pays for everyone. */
   readonly reviewer_ids: readonly string[];
   /**
-   * The owner's test identities, who may type test codes (test-codes.ts) and skip the entitlement memo; [] when unset.
+   * The owner's test identities (isTester), who skip the entitlement memo, the level gates and the duel trust checks; [] when unset.
    * Purchases no longer read it: every player's sandbox purchases count as real ones (bundles, hosting, the grant).
    */
   readonly tester_ids: readonly string[];
 };
-/**
- * The testers' own codes (test-codes.ts), by what each does: action -> SHA-256 of TEST_CODE_SALT, the action, ":" and
- * the code. Only players in revenuecat.tester_ids can use one. A salted hash, never the code, so CONFIG may hold it.
- */
-export const TEST_CODE_ACTIONS = Object.freeze(["grant_keepsakes", "reset_keepsakes", "toggle_full_journey"] as const);
-export type TestCodeAction = typeof TEST_CODE_ACTIONS[number];
-const CODE_HASH = /^[0-9a-f]{64}$/;
 /** The highest cosmetic item code (pollen/catalog.json `code`); codes run from 1. */
 export const COSMETIC_CODE_MAX = 999;
 /** The most codes `cosmetics_released` may list. */
@@ -139,8 +124,6 @@ export type ServerConfig = {
   readonly min_client_version: Readonly<Partial<Record<MinimumChannel, string>>>;
   readonly friend_aliases: FriendAliases;
   readonly revenuecat: RevenueCatSettings;
-  /** Each configured test code action and its hash; empty when unset or malformed. */
-  readonly test_codes: ReadonlyMap<TestCodeAction, string>;
   /**
    * Item codes released on top of the catalogue's own `released` items (pollen/catalog.ts catalogFor): built into the
    * app, hidden until listed here. Empty when unset or malformed, so only the items built as released show and sell.
@@ -168,12 +151,11 @@ export type ConfigCheck = { config: ServerConfig; problems: string[]; unknown: s
 const MALFORMED = "(malformed)";
 const NO_ALIASES: FriendAliases = Object.freeze({ byAlias: new Map<string, string>(), byId: new Map<string, string>() });
 const NO_REVENUECAT: RevenueCatSettings = Object.freeze({ play_subscription_product_ids: [], app_store_subscription_product_ids: [], reviewer_ids: [], tester_ids: [] });
-const NO_TEST_CODES: ReadonlyMap<TestCodeAction, string> = new Map();
 const NO_COSMETICS: ReadonlySet<number> = new Set<number>();
 const NO_GATES: ReadonlyMap<GatedKey, Version | null> = new Map();
-export const EMPTY_CONFIG: ServerConfig = Object.freeze({ features: new Set<string>(), min_client_version: Object.freeze({}), friend_aliases: NO_ALIASES, revenuecat: NO_REVENUECAT, test_codes: NO_TEST_CODES,
+export const EMPTY_CONFIG: ServerConfig = Object.freeze({ features: new Set<string>(), min_client_version: Object.freeze({}), friend_aliases: NO_ALIASES, revenuecat: NO_REVENUECAT,
   cosmetics_released: NO_COSMETICS, cosmetics_featured: null, feature_min_version: NO_GATES });
-const TOP_KEYS = ["features", "min_client_version", "friend_aliases", "revenuecat", "test_codes", "cosmetics_released", "cosmetics_featured", "feature_min_version"];
+const TOP_KEYS = ["features", "min_client_version", "friend_aliases", "revenuecat", "cosmetics_released", "cosmetics_featured", "feature_min_version"];
 const STRING_IDS = { project_id: PROJECT_PATTERN, play_entitlement_lookup_id: LOOKUP_PATTERN, play_product_id: PRODUCT_PATTERN, app_store_entitlement_lookup_id: LOOKUP_PATTERN } as const;
 const PRODUCT_LISTS = ["play_subscription_product_ids", "app_store_subscription_product_ids"] as const;
 const PLAYER_LISTS = ["reviewer_ids", "tester_ids"] as const;
@@ -202,18 +184,6 @@ function productsFrom(value: unknown[]): string[] | null {
 /** A player id list (reviewers, testers): at most MAX_LISTED_PLAYERS ids, or null when it is anything else. */
 function playersFrom(value: unknown[]): string[] | null {
   return value.length <= MAX_LISTED_PLAYERS && value.every(item => typeof item === "string" && PLAYER_ID.test(item)) ? value as string[] : null;
-}
-
-/** Test codes: all valid or none (fail closed). An action this code does not know is reported and left out. */
-function testCodesFrom(value: unknown, unknown: string[]): Map<TestCodeAction, string> | null {
-  if (!plainObject(value)) return null;
-  const codes = new Map<TestCodeAction, string>();
-  for (const [action, hash] of Object.entries(value)) {
-    if (!(TEST_CODE_ACTIONS as readonly string[]).includes(action)) { unknown.push(`test_codes.${action}`); continue; }
-    if (typeof hash !== "string" || !CODE_HASH.test(hash) || [...codes.values()].includes(hash)) return null;
-    codes.set(action as TestCodeAction, hash);
-  }
-  return codes;
 }
 
 /**
@@ -296,12 +266,6 @@ export function parseConfig(raw: unknown, knownFlags?: ReadonlySet<string>): Con
       revenuecat = Object.freeze(out);
     }
   }
-  let testCodes = NO_TEST_CODES;
-  if (value.test_codes !== undefined) {
-    const parsed = testCodesFrom(value.test_codes, unknown);
-    if (parsed) testCodes = parsed;
-    else problems.push("test_codes must map test code actions to distinct lowercase SHA-256 hashes");
-  }
   // The release list: all valid or none (fail closed), so a bad edit never releases a code nobody meant.
   let released = NO_COSMETICS;
   if (value.cosmetics_released !== undefined) {
@@ -329,7 +293,7 @@ export function parseConfig(raw: unknown, knownFlags?: ReadonlySet<string>): Con
     }
     gates = out;
   }
-  const config: ServerConfig = Object.freeze({ features, min_client_version: Object.freeze(minimums), friend_aliases: aliases, revenuecat, test_codes: testCodes,
+  const config: ServerConfig = Object.freeze({ features, min_client_version: Object.freeze(minimums), friend_aliases: aliases, revenuecat,
     cosmetics_released: released, cosmetics_featured: featured, feature_min_version: gates });
   return { config, problems, unknown };
 }
@@ -348,4 +312,9 @@ export function serverConfig(env: ServerVars): ServerConfig {
   if (check.problems.length) console.warn(JSON.stringify({ event: "config_invalid", problems: check.problems.join("; ").slice(0, 400) }));
   parsed = { raw, config: check.config };
   return check.config;
+}
+
+/** Whether `playerId` is one of CONFIG's revenuecat.tester_ids. Reads CONFIG only. */
+export function isTester(env: ServerVars, playerId: string): boolean {
+  return serverConfig(env).revenuecat.tester_ids.includes(playerId);
 }

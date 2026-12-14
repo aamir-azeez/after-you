@@ -10,8 +10,8 @@ export const POLLEN_CLIENT = { [CLIENT_HEADER]: POLLEN_SHOP_MIN_VERSION + " play
 export const PRE_SHOP_CLIENT = { [CLIENT_HEADER]: POLLEN_REPLY_MIN_VERSION + " play" };
 
 /** What a test may put in CONFIG: its JSON keys (config.ts ServerConfig), with features as a list. */
-export type ConfigSettings = { features?: string[]; min_client_version?: Record<string, unknown>; friend_aliases?: Record<string, unknown>; revenuecat?: Record<string, unknown>; test_codes?: Record<string, unknown>; cosmetics_released?: unknown; cosmetics_featured?: unknown; feature_min_version?: unknown };
-const CONFIG_KEYS = ["features", "min_client_version", "friend_aliases", "revenuecat", "test_codes", "cosmetics_released", "cosmetics_featured", "feature_min_version"];
+export type ConfigSettings = { features?: string[]; min_client_version?: Record<string, unknown>; friend_aliases?: Record<string, unknown>; revenuecat?: Record<string, unknown>; cosmetics_released?: unknown; cosmetics_featured?: unknown; feature_min_version?: unknown };
+const CONFIG_KEYS = ["features", "min_client_version", "friend_aliases", "revenuecat", "cosmetics_released", "cosmetics_featured", "feature_min_version"];
 /** Vars that moved into CONFIG or APP (config.ts). A test still setting one would test nothing. */
 const MOVED = ["FEATURES", "MIN_CLIENT_VERSION_PLAY", "MIN_CLIENT_VERSION_GITHUB", "MIN_CLIENT_VERSION_APP_STORE", "FRIEND_ALIASES", "RESEND_SEGMENT_ID",
   "REVENUECAT_PROJECT_ID", "REVENUECAT_ENTITLEMENT_LOOKUP_ID", "REVENUECAT_PLAY_ENTITLEMENT_LOOKUP_ID", "REVENUECAT_PLAY_PRODUCT_ID", "REVENUECAT_PLAY_SUBSCRIPTION_PRODUCT_IDS",
@@ -35,7 +35,7 @@ export function configJson(settings: ConfigSettings, options: { raw?: boolean } 
 /**
  * An env for a test, with every setting folded into CONFIG. Tests switch a flag beside the other vars, as
  * `NAME: "true"` (any other value is off), so overrides spread as before: `withConfig({ ...env, ...ON, NAME: "false" })`.
- * CONFIG keys (features, min_client_version, friend_aliases, revenuecat, test_codes, cosmetics_released, cosmetics_featured, feature_min_version) are taken as they are.
+ * CONFIG keys (features, min_client_version, friend_aliases, revenuecat, cosmetics_released, cosmetics_featured, feature_min_version) are taken as they are.
  * A retired flag name, or a var that moved into CONFIG or APP, is refused, so no test sets something nothing reads.
  * The test chapter's creation flag (RELAY_FLAG, Relay Isles@3) is on unless a test names it, so a test that only needs a room
  * does not repeat it; `RELAY_ISLES_V3_CHAPTER_ENABLED: "false"` switches it off, and every other chapter's flag stays off until named.
@@ -57,7 +57,7 @@ export function withConfig<T extends object>(vars: T): T & { CONFIG: string } {
 
 /**
  * A TESTER_CODE_LIMITER whose costly class (src/limits.ts) never refuses, for tests about a route's own answers that send a
- * costly route more often than its 5 a minute; tester code and platform keys still go to `base`'s own limiter.
+ * costly route more often than its 5 a minute; platform keys still go to `base`'s own limiter.
  */
 export function openCostly(base: { TESTER_CODE_LIMITER: RateLimit }): { TESTER_CODE_LIMITER: RateLimit } {
   return { TESTER_CODE_LIMITER: { limit: async options => options.key.startsWith("costly:") ? { success: true } : base.TESTER_CODE_LIMITER.limit(options) } };

@@ -3,7 +3,7 @@ import { reset, evictDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { canonicalJson, digest } from "../src/protocol";
-import { TESTER_CODE_DOMAIN } from "../src/tester-access";
+import { grantFullJourney } from "./full-journey";
 import { conservatoryV2, longWayHomeV3 } from "../src/v2/protocol-journey";
 import { chapter, initialCheckpoint } from "../src/v2/protocol";
 import type { ChapterAdapter } from "../src/v2/chapter-types";
@@ -33,16 +33,16 @@ const cases: { adapter: ChapterAdapter; flag: string; definition: unknown; stage
 ];
 type Account = { player_id: string; device_token: string };
 let requestNo = 0;
-const operationKey = () => crypto.randomUUID(), CODE = "SYNTHETIC-JOURNEY-HOST";
+const operationKey = () => crypto.randomUUID();
 async function call(path: string, flag: string, method = "GET", owner?: Account, body?: unknown) {
-  const configured: Env = withConfig({ ...env, [flag]: "true", TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + CODE),
+  const configured: Env = withConfig({ ...env, [flag]: "true",
     REVENUECAT_SECRET_KEY: "synthetic-only", revenuecat: { project_id: "projSynthetic", play_entitlement_lookup_id: "entlPlay", play_product_id: "prodPlay" } });
   return worker.fetch(new Request("https://after-you.test" + path, { method, headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.3." + ++requestNo,
     ...(owner ? { "X-Player-Id": owner.player_id, Authorization: "Bearer " + owner.device_token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }),
   configured);
 }
 async function account(flag: string): Promise<Account> { const response = await call("/v1/identity", flag, "POST", undefined, {}); expect(response.status).toBe(201); return response.json<Account>(); }
-async function grant(flag: string, owner: Account) { expect((await call("/v1/tester-access", flag, "POST", owner, { schema_version: 1, code: CODE })).status).toBe(200); }
+async function grant(_flag: string, owner: Account) { await grantFullJourney(owner); }
 async function room(flag: string, selected: ChapterAdapter) {
   const host = await account(flag), guest = await account(flag); await grant(flag, host);
   const response = await call("/v2/rooms", flag, "POST", host, { ...selected.key, idempotency_key: operationKey() }); expect(response.status).toBe(200);

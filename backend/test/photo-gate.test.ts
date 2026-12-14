@@ -88,7 +88,7 @@ describe("photos only between friends who both have Photos on", () => {
     expect(value(await room.hidePhoto(GUEST, turn, photo.photo_revision, photo.sha256!))).toEqual({ hidden: true });
     expect(await room.photo(GUEST, turn)).toMatchObject({ ok: false, code: "photo_hidden" });
     expect(value(await room.photo(HOST, turn)).photo?.sha256).toBe(upload.sha256);
-    expect(value(await room.photoDelivery(GUEST, turn, undefined, true)).photo?.sha256).toBe(upload.sha256); // a report may still look at it
+    expect(value(await room.photoDelivery(GUEST, turn, true)).photo?.sha256).toBe(upload.sha256); // a report may still look at it
     expect(value(await room.hidePhoto(HOST, turn, photo.photo_revision, photo.sha256!))).toEqual({ hidden: false });
   });
 });

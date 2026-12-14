@@ -277,14 +277,6 @@ describe("leaving a finished room", () => {
     expect(value(await stub.photo(host.player_id, "t0-0-a")).jpeg_base64).not.toBeNull();
   });
 
-  it("refuses a Story room", async () => {
-    const { guest, room, stub } = await finishedRelay();
-    await runInDurableObject(stub, async (_, ctx) => { ctx.storage.sql.exec("UPDATE metadata SET schema_version=6 WHERE id=1"); });
-    const refused = await leave(2, room.room_id, guest);
-    expect(refused.status).toBe(409); expect(await errorCode(refused)).toBe("campaign_leave_unavailable");
-    expect(await links(guest)).toEqual([room.room_id]);
-  });
-
   it("waits while the partner needs an offloaded attempt back, and offloads nothing after a leave", async () => {
     const { host, guest, room, stub } = await finishedRelay();
     const attempt = (state: "held" | "offloaded", acked: string[], wanted: string[]): AttemptRecord =>
@@ -313,7 +305,7 @@ describe("leaving a finished room", () => {
       const sql = ctx.storage.sql, exec = sql.exec.bind(sql);
       const seen: { query: string; table?: unknown }[] = [];
       Object.defineProperty(sql, "exec", { configurable: true, value: (query: string, ...bindings: unknown[]) => { seen.push({ query, table: bindings[0] }); return exec(query, ...bindings); } });
-      // Only this branch's queries; the campaign boundary keeps its own existing schema reads.
+      // Only this branch's queries.
       const departure = (entry: { query: string; table?: unknown }) => (entry.query === LOOKUP && entry.table === "room_departures") || entry.query.includes("room_departures");
       const poll = async () => { seen.length = 0; value(await instance.snapshot(host.player_id)); value(await instance.lobbySnapshot(host.player_id)); expect(await instance.memberRoomState(host.player_id)).toBe("finished"); };
       await poll();

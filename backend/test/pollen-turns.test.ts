@@ -418,7 +418,7 @@ describe("Pollen storage", () => {
     const commit = "a".repeat(40);
     expect((await env.ROOMS_V2.getByName(current.room_id).exportSnapshot(commit)).ok).toBe(true);
     expect(await env.PLAYERS.getByName(host.player_id).exportSnapshot(commit)).toEqual({ ok: false, status: 400, code: "pollen_snapshot_unsupported" });
-    // The runtime schema check (campaign capture, identity deletion scope) still accepts the wallet.
+    // The runtime schema check (identity deletion) still accepts the wallet.
     await runInDurableObject(env.PLAYERS.getByName(host.player_id), async (_, state) => { expect(() => currentSnapshotSchema(state.storage, "Player")).not.toThrow(); });
     expect((await env.PLAYERS.getByName(guest.player_id).exportSnapshot(commit)).ok).toBe(true);
   });

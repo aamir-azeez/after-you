@@ -28,7 +28,7 @@ Set `JAVA_HOME` to JDK 17 and `ANDROID_HOME` to an SDK containing platform 36 an
 
 On macOS/Linux use `sh ./gradlew` with the same arguments. The package task copies the plugin and both AAR variants into `game/addons/after_you_android`. Enable its `plugin.cfg` in the Godot project, install the matching Android build template, and enable **Use Gradle Build** on the Android export preset. Keep the main Activity launch mode `standard` or `singleTop` so external store verification does not cancel a purchase.
 
-Run `scripts/build-android.ps1 -Configuration Debug` for `After You - Debug.apk`. The default `tester_only` configuration has an empty RevenueCat key and uses existing server-issued tester codes for paid access. It does not configure the purchase SDK. Release APK/AAB builds require an explicit private Google Play configuration. The script has optional toolchain paths and a private output directory parameter. It creates signing material outside the repository, encrypts signing passwords with Windows DPAPI, reapplies the required Activity/network settings, and verifies the exported APK's signature. Back up the keystore and its password securely; a DPAPI password file requires its original Windows user profile and is not a portable password backup by itself.
+Run `scripts/build-android.ps1 -Configuration Debug` for `After You - Debug.apk`. The default `tester_only` configuration has an empty RevenueCat key. It does not configure the purchase SDK. Release APK/AAB builds require an explicit private Google Play configuration. The script has optional toolchain paths and a private output directory parameter. It creates signing material outside the repository, encrypts signing passwords with Windows DPAPI, reapplies the required Activity/network settings, and verifies the exported APK's signature. Back up the keystore and its password securely; a DPAPI password file requires its original Windows user profile and is not a portable password backup by itself.
 
 The downloaded Godot 4.7.2 Android template additionally requires NDK 29.0.14206865. Install the template's matching dependencies rather than assuming that the standalone plugin's SDK requirements cover the complete game. See [Google Play bundle](PLAY_BUILD.md) for the explicit production configuration, existing signing key and AAB validation path. Release never generates a signing key automatically.
 
@@ -69,7 +69,7 @@ The wrapper never grants an entitlement on cancellation, network error or native
 
 RevenueCat Test Store · Test checkout; no real money is charged.
 
-Solo play is unlocked through test purchases. To host premium islands for a friend, redeem your tester access code in Settings.
+Solo play is unlocked through test purchases.
 
 Secret `sk_` keys and mismatched keys are rejected. A process cannot switch store or identity after configuration; save a recovered identity securely and restart the app before reconfiguring it.
 

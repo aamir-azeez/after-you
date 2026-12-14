@@ -10,9 +10,9 @@ extends Node
 ## inbox, and the chapter and visibility last chosen. It asks Main to navigate
 ## through the signals below, and reads Main only through this host contract
 ## (read at call time, so Main or a test can swap a service):
-## - services: api, relay_session, shared_replays, tester_access, live_connection (read once, in _ready)
-## - identity and access: _relay_identity, _ensure_identity, _tester_context,
-##   _tester_checks_enabled, _load_cached_tester, _hosting_lock_reason,
+## - services: api, relay_session, shared_replays, live_connection (read once, in _ready)
+## - identity and access: _relay_identity, _ensure_identity, _identity_context,
+##   _hosting_lock_reason,
 ##   _paid_content_hidden, _online_gated, _friend_display_name, _chapter_marks,
 ##   _chapter_unlocks, fruit_spend_flow (unlock_level, for a chapter its Fruit price locks)
 ## Main's chapter unlocks read known_rooms(), from the same room list client
@@ -45,7 +45,6 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const RoomLeaveSupport = preload("res://services/room_leave_support.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const SharedReplays = preload("res://services/shared_replay_collection.gd")
-const Purchases = preload("res://services/purchases.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const PartnerFriends = preload("res://services/partner_friends.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
@@ -67,7 +66,6 @@ const LIVE_ONLY_INTERVAL_MS := 86400000
 signal home_requested
 signal journey_requested
 signal hosting_locked_requested(chapter_key: String)
-signal tester_access_requested
 signal shared_replay_requested(room_id: String)
 
 var host: Node
@@ -221,7 +219,6 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.room_open_requested.connect(_open_room)
 	screen.cards_redrawn.connect(_follow_tap)
 	screen.host_requested.connect(_host_room)
-	screen.tester_code_requested.connect(_open_tester_code)
 	screen.join_code_requested.connect(_join)
 	screen.retry_requested.connect(_retry)
 	screen.room_remove_requested.connect(_remove_room)
@@ -235,7 +232,6 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.show_notice(notice)
 	_show_queue(screen)
 	_offer_hard(screen)
-	_refresh_together_locks(screen)
 	if refresh: refresh_when_idle(screen)
 
 ## The chapter a hosted or checked room is for becomes the hub's choice.
@@ -305,21 +301,14 @@ func _leave(keep_inbox: bool = false) -> void:
 	if not keep_inbox: inbox = null
 	host.ui.visible = true
 
-## The hub can open before the saved tester code is read; once it is, the
-## hosting locks are drawn again so a tester never keeps a stale lock.
 ## The host panel's Hard chip: shown only once the server says it hosts hard
 ## rooms, as the relay session or the hub's own capabilities read
 ## (services/room_leave_support.gd) last heard.
 func _offer_hard(hub: Node) -> void:
 	if not is_instance_valid(hub): return
 	var session: RefCounted = host.relay_session
-	var hosted: bool = (session != null and session.hard_mode_supported()) or leave_support.hard_offered(host._tester_context())
+	var hosted: bool = (session != null and session.hard_mode_supported()) or leave_support.hard_offered(host._identity_context())
 	hub.set_hard(hosted, host.hard_states(hosted), host_hard)
-
-func _refresh_together_locks(hub: Node) -> void:
-	if not host._tester_checks_enabled() or (is_instance_valid(host.tester_access) and host.tester_access.cache_checked_context == host._tester_context()): return
-	await host._load_cached_tester()
-	if is_instance_valid(hub) and hub == screen and host.mode == MODE_ROOMS: hub.set_chapters(together_chapters())
 
 func refresh_when_idle(hub: CanvasLayer) -> void:
 	# The hub's read takes its turn after a room save or replay delivery still
@@ -330,9 +319,9 @@ func refresh_when_idle(hub: CanvasLayer) -> void:
 	if queue_on(): await _read_queue(hub)
 	# One capabilities read per identity: for Leave room on a finished room,
 	# and for the Hard chip.
-	var identity: String = host._tester_context()
+	var identity: String = host._identity_context()
 	if not _lists_finished_room() and leave_support.known(identity): return
-	await leave_support.read(host.api, identity, func() -> bool: return identity == host._tester_context())
+	await leave_support.read(host.api, identity, func() -> bool: return identity == host._identity_context())
 	if is_instance_valid(hub) and hub == screen:
 		hub.set_leave_finished(_leave_offered())
 		_offer_hard(hub)
@@ -346,7 +335,7 @@ func _lists_finished_room() -> bool:
 	return false
 
 func _leave_offered() -> bool:
-	return leave_support.offered(host._tester_context())
+	return leave_support.offered(host._identity_context())
 
 ## After the hub's confirm step: "close" ends a room still in play for both
 ## members (DELETE), "leave" drops a room the other member closed,
@@ -365,14 +354,14 @@ func _remove_room(room: Dictionary, action: String) -> void:
 		hub.show_notice("")
 		return
 	if version != 2: return
-	var identity: String = host._tester_context()
+	var identity: String = host._identity_context()
 	var path := "/v%d/rooms/%s" % [version,room_id]
 	hub.set_removing(true)
 	var response: Dictionary
 	if action == "close":
 		response = await host.api.request_json(HTTPClient.METHOD_DELETE,path)
 		# Already closed by the other member: the room is gone, so only the link remains.
-		if not response.get("ok",false) and str(response.get("code","")) == "room_not_found" and identity == host._tester_context():
+		if not response.get("ok",false) and str(response.get("code","")) == "room_not_found" and identity == host._identity_context():
 			response = await host.api.request_json(HTTPClient.METHOD_POST,path+"/leave",{"schema_version":1})
 	elif action == "leave_finished":
 		response = await host.api.request_json(HTTPClient.METHOD_POST,path+"/leave",{"schema_version":1,"leave_finished":true})
@@ -382,7 +371,7 @@ func _remove_room(room: Dictionary, action: String) -> void:
 	else:
 		response = await host.api.request_json(HTTPClient.METHOD_POST,path+"/leave",{"schema_version":1})
 	# The server has acted even if the player has moved on; keep this device in step.
-	if response.get("ok",false) and identity == host._tester_context():
+	if response.get("ok",false) and identity == host._identity_context():
 		client.forget(version,room_id)
 		host.forget_removed_room(version,room_id)
 	if not is_instance_valid(hub) or hub != screen: return
@@ -470,8 +459,6 @@ func together_chapters() -> Array[Dictionary]:
 		item.tag = tag
 		if not ChapterUnlocks.lock_entry(item, unlocks) and item.locked:
 			item.lock_reason = reason
-			# Owned through the Test Store: the card says the code is what is missing.
-			if reason == Purchases.HOSTING_NEEDS_TESTER_CODE: item.note = PlayerCopy.HOSTING_NEEDS_TESTER_CODE
 		result.append(item)
 	return result
 
@@ -746,9 +733,6 @@ func _host_room(chapter_key: String, visibility: String, source: Control = null)
 		return
 	var reason: String = host._hosting_lock_reason()
 	if ChapterRegistry.descriptor(chapter_key).get("premium",false) and not reason.is_empty():
-		if reason == Purchases.HOSTING_NEEDS_TESTER_CODE:
-			_open_tester_code()
-			return
 		# Hosting a paid island needs the Full Journey; show how to unlock it
 		# before entering the lobby. Never auto-create a room afterwards.
 		_leave()
@@ -774,13 +758,6 @@ func _host_room_now(chapter_key: String, hard: bool = false) -> void:
 		await host.relay_lobby_flow.lobby_action("create",chapter_key,hard)
 	else:
 		host._return_to_room_hub(host.relay_session.last_error if not host.relay_session.last_error.is_empty() else PlayerCopy.MAIN_73FEF220EAF1)
-
-## A chapter the player owns through the Test Store waits only for a tester
-## code to host, so its card and the host button go straight to that screen.
-func _open_tester_code() -> void:
-	if host.mode != MODE_ROOMS: return
-	_leave()
-	tester_access_requested.emit()
 
 func _join(code: String, source: Control = null) -> void:
 	if host.mode != MODE_ROOMS or not host._relay_identity().ready: return

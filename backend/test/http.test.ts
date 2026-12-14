@@ -6,8 +6,6 @@ import { ApiError, boundedJson, digest, fail, inviteRoomId, newInvite, ok, parse
 const oldIndexHeaders = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8" };
 const OLD_JSON: Record<string, (value: unknown, status?: number) => Response> = {
   index: (value, status = 200) => new Response(JSON.stringify(value), { status, headers: oldIndexHeaders }),
-  campaignRoutes: (value, status = 200) => new Response(JSON.stringify(value), { status,
-    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8" } }),
   v2Routes: value => new Response(JSON.stringify(value), { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8" } }),
   photoTransferRoutes: value => new Response(JSON.stringify(value), { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Type": "application/json; charset=utf-8" } }),
 };

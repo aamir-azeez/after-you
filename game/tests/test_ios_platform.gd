@@ -69,8 +69,6 @@ class FakeIOS extends Object:
 
 ## Main with tester checks and identity readiness set by the test.
 class App extends Main:
-	func _tester_checks_enabled() -> bool: return false
-	func _tester_active() -> bool: return false
 	func _relay_identity() -> Dictionary: return {"ready": true, "player_id": "P".repeat(22), "epoch": 1}
 
 class FakeStore extends Purchases:
@@ -92,7 +90,6 @@ func _run() -> void:
 	await _native_services()
 	await _paywall_and_settings()
 	PlatformSupport.override_platform = ""
-	PlatformSupport.override_release = false
 	for path: String in paths:
 		for suffix: String in ["", ".tmp", ".bak"]:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
@@ -101,13 +98,12 @@ func _run() -> void:
 
 func _platform_helper() -> void:
 	_check(PlatformSupport.platform() == PlatformSupport.DESKTOP and not PlatformSupport.is_ios() and not PlatformSupport.is_phone(), "The test runner is a desktop build")
-	_check(PlatformSupport.tester_code_offered() and PlatformSupport.play_listing_offered(), "Desktop keeps Tester code and the Google Play link")
+	_check(PlatformSupport.play_listing_offered(), "Desktop keeps the Google Play link")
 	PlatformSupport.override_platform = PlatformSupport.IOS
 	_check(PlatformSupport.is_ios() and PlatformSupport.is_phone() and PlatformSupport.store_gated(), "iOS is a phone with store-gated chapters")
 	_check(not PlatformSupport.play_listing_offered(), "iOS never links to Google Play")
-	_check(not PlatformSupport.tester_code_offered_for(false) and PlatformSupport.tester_code_offered_for(true), "iOS offers Tester code in debug builds only")
 	PlatformSupport.override_platform = PlatformSupport.ANDROID
-	_check(PlatformSupport.is_phone() and not PlatformSupport.is_ios() and PlatformSupport.tester_code_offered_for(false) and PlatformSupport.play_listing_offered(), "Android keeps Tester code and Google Play in every build")
+	_check(PlatformSupport.is_phone() and not PlatformSupport.is_ios() and PlatformSupport.play_listing_offered(), "Android keeps Google Play in every build")
 	PlatformSupport.override_platform = ""
 
 func _platform_copy() -> void:
@@ -116,7 +112,6 @@ func _platform_copy() -> void:
 		[PlayerCopy.MAIN_F890477C65DE, PlayerCopy.MAIN_F890477C65DE_IOS],
 		[PlayerCopy.MAIN_570EC629872D, PlayerCopy.MAIN_570EC629872D_IOS],
 		[PlayerCopy.MAIN_EF43E19393E4, PlayerCopy.MAIN_EF43E19393E4_IOS],
-		[PlayerCopy.MAIN_B39BBA0B04B0, PlayerCopy.MAIN_B39BBA0B04B0_IOS],
 		[PlayerCopy.PURCHASES_49387E2DE82E, PlayerCopy.PURCHASES_49387E2DE82E_IOS],
 		[PlayerCopy.TURN_NOTIFICATIONS_6B57E7FA9822, PlayerCopy.TURN_NOTIFICATIONS_6B57E7FA9822_IOS],
 		[PlayerCopy.TURN_NOTIFICATIONS_5015371169FE, PlayerCopy.TURN_NOTIFICATIONS_5015371169FE_IOS],
@@ -132,13 +127,12 @@ func _platform_copy() -> void:
 			_check(PlayerCopy.for_platform(pair[0], pair[1]) == expected, "Platform copy for %s picks the right text: %s" % [platform if not platform.is_empty() else "desktop", expected.left(40)])
 	PlatformSupport.override_platform = ""
 	var ios_texts: Array = pairs.map(func(pair: Array) -> String: return pair[1])
-	ios_texts.append_array([PlayerCopy.MAIN_FC1F8BAE026C, PlayerCopy.MAIN_C93C27D9AB17_NO_TESTER, PlayerCopy.SUBSCRIPTION_TERMS_OF_USE, PlayerCopy.SETTINGS_ACCOUNT_SUMMARY_FREE])
+	ios_texts.append_array([PlayerCopy.MAIN_FC1F8BAE026C, PlayerCopy.MAIN_C93C27D9AB17, PlayerCopy.SUBSCRIPTION_TERMS_OF_USE, PlayerCopy.SETTINGS_ACCOUNT_SUMMARY_FREE])
 	for text: String in ios_texts:
 		_check(not text.is_empty(), "iOS copy is never empty")
 		for word: String in PLATFORM_WORDS:
 			_check(not text.contains(word), "iOS copy names no other platform (%s): %s" % [word, text.left(40)])
 		_check(not text.contains("—") and not text.contains("–"), "iOS copy uses no dashes: " + text.left(40))
-	_check(PlayerCopy.MAIN_C93C27D9AB17.begins_with(PlayerCopy.MAIN_C93C27D9AB17_NO_TESTER) and not PlayerCopy.MAIN_C93C27D9AB17_NO_TESTER.contains("Tester"), "Without Tester code the recovery message drops only its tester sentence")
 
 func _store_rules() -> void:
 	var app_payload := {"schema_version": 1, "mode": "app_store", "entitlements": {"full_journey_play": {"active": true, "store": "APP_STORE", "product_id": "after_you_full_journey_yearly_ios"}}}
@@ -289,29 +283,23 @@ func _paywall_and_settings() -> void:
 	scene.purchases = store
 	scene.add_child(store)
 
-	# Android keeps both ways out of a build without a store.
+	# Android keeps its way out of a build without a store.
 	PlatformSupport.override_platform = PlatformSupport.ANDROID
 	scene.config.merge(TESTER_ONLY, true)
 	scene.store_flow.show_paywall()
 	await process_frame
-	_check(_button(scene, "Get it on Google Play") != null and _button(scene, "Tester code") != null, "Android without a store still offers Google Play and Tester code")
+	_check(_button(scene, "Get it on Google Play") != null and _button(scene, "Tester code") == null, "Android without a store still offers Google Play and no code")
 
-	# An iOS App Store build without a store shows neither.
+	# An iOS App Store build without a store shows no Google Play link.
 	PlatformSupport.override_platform = PlatformSupport.IOS
-	PlatformSupport.override_release = true
 	scene.store_flow.show_paywall()
 	await process_frame
-	_check(_button(scene, "Get it on Google Play") == null and _button(scene, "Tester code") == null, "The iOS paywall has no Google Play link and no Tester code")
+	_check(_button(scene, "Get it on Google Play") == null and _button(scene, "Tester code") == null, "The iOS paywall has no Google Play link and no code")
 	scene.settings_flow.show_settings("account")
 	await process_frame
-	_check(_button(scene, "Tester code") == null and _button(scene, "Account & recovery") != null, "iOS settings hide Tester code and keep Account & recovery")
-	PlatformSupport.override_release = false
-	scene.settings_flow.show_settings("account")
-	await process_frame
-	_check(_button(scene, "Tester code") != null, "An iOS debug build keeps Tester code for testing")
+	_check(_button(scene, "Tester code") == null and _button(scene, "Account & recovery") != null, "iOS settings show no code and keep Account & recovery")
 
 	# The App Store offer: auto-renew terms, Restore, Terms of Use and App Store management.
-	PlatformSupport.override_release = true
 	scene.config.merge(APP_STORE, true)
 	scene.store_flow.purchase_offer = {"offering_id": "offer", "packages": [
 		{"price": "$0.99", "offering_id": "offer", "id": "$rc_monthly", "type": "MONTHLY", "period": "month"},
@@ -326,7 +314,6 @@ func _paywall_and_settings() -> void:
 	await process_frame
 	_check(_label(scene, PlayerCopy.SUBSCRIPTION_ACTIVE_IOS) and _button(scene, PlayerCopy.SUBSCRIPTION_MANAGE) != null, "The unlocked screen points to the App Store")
 	PlatformSupport.override_platform = ""
-	PlatformSupport.override_release = false
 	root.remove_child(scene)
 	scene.free()
 

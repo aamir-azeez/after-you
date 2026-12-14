@@ -6,7 +6,7 @@ extends Node
 ## Host contract (read at call time): api, secrets, saves, home_keepsakes, config, mode,
 ## identity_read_state, IdentityReadState, identity_data, identity_loading, identity_busy,
 ## identity_restart_required, pending_recovery, deleted_identity_owner, _await_secret,
-## _apply_settings, _toast, _report, _follow_identity, _tester_checks_enabled, tester_access,
+## _apply_settings, _toast, _report, _follow_identity,
 ## store_flow (configure_purchases, sync_after_restore), settings_flow, account_flow
 ## (keep_recovery_details and recovery_kept, the one guarded copy; _finish_identity_change).
 ##
@@ -412,11 +412,6 @@ func restore_identity(provider: String, get_credential: Callable, restart: bool)
 		if int(answer.get("status", 0)) in [401, 404]: await host._await_secret(host.secrets.remove_secret(PENDING_SECRET))
 		return answer
 	var identity := {"player_id": str(answer.player_id), "device_token": str(pending.next_device_token), "recovery_code": str(pending.next_recovery_code)}
-	if restart and host._tester_checks_enabled() and is_instance_valid(host.tester_access) and not host.api.player_id.is_empty() and not host.api.device_token.is_empty():
-		var removed_tester: Dictionary = await host.tester_access.erase_binding(host.api.base_url, host.api.player_id, host.api.device_token)
-		if not removed_tester.get("ok", false):
-			host.identity_busy = false
-			return {"ok": false, "code": "storage"}
 	var persisted: Dictionary = await host._await_secret(host.secrets.put_secret("player_identity", JSON.stringify(identity)))
 	if not persisted.get("ok", false) or not Typed.equal(persisted.get("payload", {}).get("stored"), true):
 		# The pending proposal stays: the next try sends it again and the server answers the same.

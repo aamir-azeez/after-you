@@ -27,7 +27,6 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const RelayOnline = preload("res://services/relay_online_session.gd")
 const RelayPreview = preload("res://relay_preview.gd")
 const Purchases = preload("res://services/purchases.gd")
-const TesterAccess = preload("res://services/tester_access.gd")
 const StoreFlow = preload("res://presentation/store_flow.gd")
 const AccountFlow = preload("res://presentation/account_flow.gd")
 const ReplaysFlow = preload("res://presentation/replays_flow.gd")
@@ -125,7 +124,6 @@ const BackupPlan = preload("res://services/backup_plan.gd")
 const AuxiliaryContext = preload("res://services/auxiliary_room_context.gd")
 const SharedReplays = preload("res://services/shared_replay_collection.gd")
 const ChapterLoadingCard = preload("res://presentation/chapter_loading_card.gd")
-const ChapterAccess = preload("res://services/chapter_access.gd")
 const ProofWarmup = preload("res://services/journey_proof_warmup.gd")
 const GlWarmup = preload("res://services/gl_warmup.gd")
 const WorldPrewarm = preload("res://services/world_prewarm.gd")
@@ -237,9 +235,7 @@ var identity_read_state := IdentityReadState.UNCHECKED
 var identity_busy := false
 var identity_data: Dictionary = {}
 var secret_results: Dictionary = {}
-var tester_access_factory: Callable
-var tester_access: Node
-## The store, paywall, purchase, restore and tester-code flow, with its state.
+## The store, paywall, purchase and restore flow, with its state.
 ## Built with Main itself, so harnesses that replace _ready still have it.
 var store_flow: StoreFlow = _host_store_flow()
 ## Account & recovery, identity recovery and deleted-identity cleanup, with their state.
@@ -388,7 +384,7 @@ func _ready() -> void:
 	Wardrobe.shared().scope_source=_names_scope
 	# On iPhone, whether the server takes App Store purchases follows the signed-in player (services/store_support.gd).
 	StoreSupport.shared().scope_source=_names_scope
-	# A tester's own test codes follow the signed-in player too, and hear the keepsakes and Hard
+	# A tester's own switches follow the signed-in player too, and hear the keepsakes and Hard
 	# plays gameplay records, for a fresh view (services/tester_switches.gd).
 	TesterSwitches.shared().scope_source=_names_scope
 	HomeKeepsakes.award_observer=TesterSwitches.shared().note_award
@@ -436,8 +432,6 @@ func _ready() -> void:
 	add_child(secrets)
 	secrets.completed.connect(_secret_completed)
 	secrets.failed.connect(_secret_failed)
-	tester_access = tester_access_factory.call() if tester_access_factory.is_valid() else TesterAccess.new()
-	add_child(tester_access)
 	_setup_turn_notifications()
 	_setup_invite_links()
 	_proof_warmup = ProofWarmup.new()
@@ -949,7 +943,7 @@ func _home_hard_now() -> Array:
 	return [FileAccess.get_modified_time(HardMode.MARKS_PATH), hard_together(), TesterSwitches.shared().generation]
 
 ## The keepsake marks Home, the chapter chain and the Hard picker read: the ledger's, unless a
-## tester's test code switched the view (services/tester_switches.gd). Cloud save and Pollen
+## tester's switch changed the view (services/tester_switches.gd). Cloud save and Pollen
 ## first clears read the ledger itself.
 func _keepsake_earned() -> Array[Dictionary]:
 	return TesterSwitches.shared().earned(home_keepsakes.earned_descriptors())
@@ -958,7 +952,7 @@ func _keepsake_earned() -> Array[Dictionary]:
 func _hard_marks() -> Dictionary:
 	return TesterSwitches.shared().hard(HardMode.new().marks())
 
-## Whether a tester's test code has this player treated as without Full Journey (the server's switch).
+## Whether a tester's switch has this player treated as without Full Journey (the server's switch).
 func _switched_off() -> bool:
 	return TesterSwitches.shared().full_journey_off()
 
@@ -1004,30 +998,8 @@ func _chapter_unlocks() -> Dictionary:
 
 ## hard: a hard open for the scene (HardMode.hand_over), or {}.
 func _open_premium_chapter(scene: String, replay_context: Dictionary = {}, hard: Dictionary = {}) -> void:
-	if _tester_checks_enabled():
-		var view := store_view_generation
-		var lifecycle := lifecycle_generation
-		var context := _tester_context()
-		# A tap before Home has read the saved tester receipt waits for that read
-		# on the chapter's opening card; the open then puts up its own card.
-		var waiting: ChapterLoadingCard = null
-		if not context.is_empty() and is_instance_valid(tester_access) and tester_access.cache_checked_context != context and not is_instance_valid(_chapter_opening):
-			waiting = ChapterLoadingCard.new()
-			waiting.start(get_tree(), scene, bool(saves.data.settings.get("reduced_motion", false)))
-			_chapter_opening = waiting
-			# Main leaving during the read takes its waiting card with it.
-			tree_exiting.connect(waiting.cancel, CONNECT_ONE_SHOT)
-		await _load_cached_tester()
-		if is_instance_valid(waiting):
-			if tree_exiting.is_connected(waiting.cancel): tree_exiting.disconnect(waiting.cancel)
-			waiting.cancel()
-			if _chapter_opening == waiting: _chapter_opening = null
-		if application_backgrounded or view != store_view_generation or lifecycle != lifecycle_generation or context != _tester_context(): return
 	if identity_restart_required or identity_loading or identity_busy:
 		_toast(PlayerCopy.MAIN_FCB8424B7F88)
-		return
-	if _tester_owned():
-		_open_chapter_preview(scene,replay_context,hard)
 		return
 	if not _store_owned():
 		store_flow.show_paywall()
@@ -1079,12 +1051,10 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 	RelayPreview.request_letter_unlocks(_chapter_unlocks)
 	# Every open says whether it is a hard one, so none is left for a later open.
 	HardMode.hand_over(hard)
-	_hand_over_tester_check(scene)
 	if opening.change_scene(scene) != OK:
 		RelayPreview.request_staged_build("")
 		RelayPreview.request_letter_unlocks(Callable())
 		HardMode.drop()
-		ChapterAccess.drop_hand_over()
 		opening.cancel()
 		if not replay_context.is_empty(): SoloReplayLaunch.discard()
 		_toast(PlayerCopy.MAIN_EB8856600899)
@@ -1255,13 +1225,12 @@ func _host_room_hub_flow() -> RoomHubFlow:
 	flow.home_requested.connect(_show_home)
 	flow.journey_requested.connect(func(): journey_flow.show_journey())
 	flow.hosting_locked_requested.connect(func(chapter_key: String): store_flow.show_hosting_locked(chapter_key))
-	flow.tester_access_requested.connect(func(): store_flow.show_tester_access())
 	flow.shared_replay_requested.connect(func(room_id: String): replays_flow.open_shared_replay_room(room_id))
 	return flow
 
 ## An internal child, so a quiet alert retry ends with Main.
 func _host_room_sharing() -> RoomSharing:
-	var sharing := RoomSharing.new(_friends_client, _friend_events, _relay_identity, _tester_context, _current_room_share_allowed, _friends_route_context, _friends_route_current, _room_share_changed)
+	var sharing := RoomSharing.new(_friends_client, _friend_events, _relay_identity, _identity_context, _current_room_share_allowed, _friends_route_context, _friends_route_current, _room_share_changed)
 	add_child(sharing,false,Node.INTERNAL_MODE_BACK)
 	return sharing
 
@@ -1552,12 +1521,10 @@ func _open_google_play() -> void:
 func _hosting_entitled() -> bool:
 	return _hosting_lock_reason().is_empty()
 
-## Why hosting a Full Journey chapter is locked, from the one shared rule: a
-## tester code opens it in every build; in the GitHub Test Store build a
-## purchase opens solo only, so hosting waits for a code; a Google Play purchase
-## opens hosting too. Reads cached entitlement only, never a per-screen store query.
+## Why hosting a Full Journey chapter is locked, from the one shared rule
+## (Purchases.hosting_lock_reason). Reads cached entitlement only, never a per-screen store query.
 func _hosting_lock_reason() -> String:
-	return Purchases.hosting_lock_reason(config,_store_owned(),_tester_owned())
+	return Purchases.hosting_lock_reason(_store_owned())
 
 ## The identity half of the store's readiness: a saved identity that no load,
 ## recovery, restart or deletion holds.
@@ -1791,7 +1758,7 @@ func _room_share_changed(target: Dictionary) -> void:
 	if target.get("api_version") == 2 and is_instance_valid(relay_child) and relay_child.has_method("update_share_controls"): relay_child.update_share_controls()
 
 func _friends_route_context() -> Dictionary:
-	return {"view":store_view_generation,"lifecycle":lifecycle_generation,"identity":_tester_context(),"mode":mode}
+	return {"view":store_view_generation,"lifecycle":lifecycle_generation,"identity":_identity_context(),"mode":mode}
 
 func _friends_route_current(context: Dictionary) -> bool:
 	return not application_backgrounded and _relay_identity().ready and context == _friends_route_context()
@@ -1864,9 +1831,6 @@ func _invalidate_relay_identity(clear_notifications: bool = true) -> void:
 		duels_flow.close()
 		ui.visible = true
 	if is_instance_valid(friend_presence): friend_presence.set_identity({})
-	if is_instance_valid(tester_access):
-		tester_access.forget_cache_check()
-		tester_access.invalidate()
 	if purchases is Purchases: purchases.invalidate_review_access()
 	if clear_notifications and is_instance_valid(turn_notifications):
 		turn_notifications.invalidate_identity()
@@ -1974,7 +1938,7 @@ func _deliver_then_refresh_hub() -> void:
 
 ## A friend code on this phone, made or brought back if needed. `platform`: also the server's
 ## platform account rule (platform_games_flow.gd require_platform) for an online tap; the identity's
-## own screens, the Full Journey store and tester codes pass false (the server never gates them).
+## own screens and the Full Journey store pass false (the server never gates them).
 ## `always`: Restore purchases, which must always work, still offers the Play Games / Game Center
 ## friend code first, but a "Not now" (or none to bring back) makes a new one instead of stopping.
 func _ensure_identity(report: Callable = Callable(), platform: bool = true, always: bool = false) -> bool:
@@ -2566,7 +2530,7 @@ func _notification(what: int) -> void:
 		elif mode in [ReplaysFlow.MODE_SHARED_REPLAYS, ReplaysFlow.MODE_SHARED_MEMORIES] and not is_instance_valid(shared_replay_child): _show_home()
 		elif mode==SettingsFlow.MODE_LICENSE_TEXT:
 			settings_flow.show_licenses()
-		elif mode == StoreFlow.MODE_TESTER_ACCESS:
+		elif mode == StoreFlow.MODE_TESTER_SWITCHES:
 			settings_flow.show_settings(SettingsFlow.ACCOUNT)
 		elif mode==RelayLobbyFlow.MODE_LOBBY:
 			_return_to_room_hub()
@@ -2786,22 +2750,12 @@ func _blocked_safety() -> void:
 	_return_to_room_hub()
 
 
-func _tester_checks_enabled() -> bool:
-	return PlatformSupport.store_gated() or tester_access_factory.is_valid()
-
-func _tester_context() -> String:
+func _identity_context() -> String:
 	if not _relay_identity().ready: return ""
 	return JSON.stringify([api.base_url, api.player_id, _token_digest(), relay_identity_epoch])
 
-func _tester_active() -> bool:
-	return _tester_checks_enabled() and is_instance_valid(tester_access) and not _tester_context().is_empty() and tester_access.active(api.base_url, api.player_id, api.device_token)
-
 func _full_journey_access() -> bool:
-	return _tester_owned() or _store_owned()
-
-## Tester access that opens Full Journey: a saved tester grant, unless the tester switched it off.
-func _tester_owned() -> bool:
-	return _tester_active() and not _switched_off()
+	return _store_owned()
 
 ## A store purchase that opens Full Journey, unless the tester switched it off. The purchase itself stays.
 func _store_owned() -> bool:
@@ -2835,20 +2789,6 @@ func _grant_card_allowed() -> bool:
 ## Home's Full Journey offer: shown while there is something to unlock and buy.
 func _full_journey_offered() -> bool:
 	return not _full_journey_access() and not _paid_content_hidden()
-
-## Paid gates wait on the one saved tester receipt read for this identity.
-func _load_cached_tester() -> void:
-	if not _tester_checks_enabled() or not is_instance_valid(tester_access): return
-	await tester_access.check_cache_once(_tester_context(),_tester_context,api.base_url,api.player_id,api.device_token)
-
-## A paid scene's first access check takes Main's read of the saved tester
-## receipt, written in the frame the scene opens, when that read is for the
-## identity now in use. Otherwise the scene reads the receipt itself.
-func _hand_over_tester_check(scene: String) -> void:
-	if _tester_checks_enabled() and is_instance_valid(tester_access) and tester_access.checked_for(_tester_context(), api.base_url, api.player_id, api.device_token):
-		ChapterAccess.hand_over(scene, api.base_url, _tester_owned())
-	else:
-		ChapterAccess.drop_hand_over()
 
 ## The identity presence and the live socket follow.
 func _online_identity() -> Dictionary:
@@ -2939,10 +2879,10 @@ func _prepare_ordinary_navigation(report: Callable = Callable()) -> bool:
 	if session.busy():
 		_report(report,PlayerCopy.ROOMS_API_DA75E6F7A674)
 		return false
-	var context := {"view":store_view_generation,"lifecycle":lifecycle_generation,"identity":_tester_context(),"mode":mode}
+	var context := {"view":store_view_generation,"lifecycle":lifecycle_generation,"identity":_identity_context(),"mode":mode}
 	var prepared: bool = await session.prepare_archived_navigation()
 	# The player moved on meanwhile: nothing to say on a screen they left.
-	if relay_session != session or application_backgrounded or context != {"view":store_view_generation,"lifecycle":lifecycle_generation,"identity":_tester_context(),"mode":mode}: return false
+	if relay_session != session or application_backgrounded or context != {"view":store_view_generation,"lifecycle":lifecycle_generation,"identity":_identity_context(),"mode":mode}: return false
 	# The session also refuses, without a reason, an identity that is not ready (or changed).
 	if not prepared or not _relay_identity().ready:
 		_report(report,session.last_error if _relay_identity().ready and not session.last_error.is_empty() else PlayerCopy.MAIN_21155817127A)

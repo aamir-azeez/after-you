@@ -4,7 +4,6 @@ import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { canonicalJson, digest } from "../src/protocol";
-import { TESTER_CODE_DOMAIN } from "../src/tester-access";
 import { checkTicks, packRecording, unpackRecording, type Check, type Run } from "../src/v2/recording-codec";
 import { PACKED_HEADER } from "../src/v2/packed-rooms";
 import { turnOfTheTideV3 } from "../src/v2/protocol-journey";
@@ -16,7 +15,6 @@ import { CHAINS } from "./history-chains";
 /** Packed recordings (v2/recording-codec.ts, v2/packed-rooms.ts): the codec, the record checks and which rooms take them. */
 type Account = { player_id: string; device_token: string };
 const tideA = CHAINS.find(chain => chain.name === "turn-of-the-tide")!.stages[0].a as ChapterRecording;
-const code = "SYNTHETIC-PACKED-HOST";
 let requestNo = 0, features: string[] = ["PACKED_RECORDINGS"];
 const shared = env as unknown as Record<string, unknown>;
 afterEach(async () => { features = ["PACKED_RECORDINGS"]; delete shared.CONFIG; await reset(); });
@@ -97,7 +95,7 @@ describe("rooms and packed turns", () => {
   async function configured(): Promise<Env> {
     shared.CONFIG = configJson({ features });
     const { CONFIG: _config, ...base } = shared; void _config;
-    return withConfig({ ...base, features, TESTER_ACCESS_ENABLED: "true", TESTER_CODE_SHA256: await digest(TESTER_CODE_DOMAIN + code) } as never);
+    return withConfig({ ...base, features } as never);
   }
   async function call(path: string, method = "GET", owner?: Account, body?: unknown, reader = false) {
     const headers: Record<string, string> = { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.20." + (++requestNo % 250),

@@ -8,20 +8,12 @@ import { compareVersions, serverConfig, type GatedKey, type Version } from "./co
  * Behaviour that must stay on is code, not a flag (RETIRED_FLAGS).
  */
 export const FLAG_VARS = Object.freeze({
-  /** Tester-code redemption. */
-  testerAccess: "TESTER_ACCESS_ENABLED",
   /** Turn, redo and friend-room push notifications. */
   notifications: "NOTIFICATIONS_ENABLED",
   /** APNs alerts for iOS registrations. Off sends every token the data-only message. */
   iosPush: "IOS_PUSH_ENABLED",
   /** Friend room events (hosting alerts and their inbox). */
   friendRoomEvents: "FRIEND_ROOM_EVENTS_ENABLED",
-  /** Campaign creation and its capability. */
-  campaignCreation: "CAMPAIGN_CREATION_ENABLED",
-  /** Campaign control and redo mutations. */
-  campaignMutations: "CAMPAIGN_MUTATIONS_ENABLED",
-  /** The operator-only Story data count and erase routes under /operator/story/. */
-  storyDrain: "STORY_DRAIN_ENABLED",
   /** Relay photo uploads. */
   relayPhotos: "RELAY_PHOTOS_ENABLED",
   /** Account photo transfer uploads. */
@@ -38,8 +30,6 @@ export const FLAG_VARS = Object.freeze({
   playGames: "PLAY_GAMES_ENABLED",
   /** Game Center identity verification for the same link, unlink and restore routes. */
   gameCenter: "GAME_CENTER_ENABLED",
-  /** The iOS launch waitlist for the friend link page: /v1/waitlist/ios and its confirm route (waitlist.ts). */
-  iosWaitlist: "IOS_WAITLIST_ENABLED",
   /** Display names: PUT /v1/profile/name, names on friends pages and room reads, writes into rooms and the capability (display-names.ts). */
   displayNames: "DISPLAY_NAMES_ENABLED",
   /** Usernames (usernames.ts): picking a unique name, friend-<name> codes, names on every friends row and the capability. Needs DISPLAY_NAMES_ENABLED: off without it. */
@@ -143,7 +133,7 @@ export const RETIRED_FLAGS = Object.freeze(["PRESENCE_ENABLED", "SAFETY_ENFORCEM
   "LONG_WAY_HOME_V2_CHAPTER_ENABLED", "TURN_OF_THE_TIDE_CHAPTER_ENABLED", "LIGHTHOUSE_V2_CHAPTER_ENABLED", "TURN_OF_THE_TIDE_V2_CHAPTER_ENABLED",
   "PRESET_REACTIONS_ENABLED", "PHOTO_DELIVERY_ENABLED", "REPLAY_TRANSFER_ENABLED", "HISTORY_OFFLOAD_ENABLED", "UPDATE_GATE_ENABLED",
   "LEGACY_TRANSFERRED_ROOM_UNBLOCK", "FINISHED_ROOM_LEAVE_ENABLED", "ROOM_INDEX_ENABLED", "TURN_TRIES_ENABLED", "END_REACTIONS_ENABLED",
-  "IN_RUN_REACTIONS_ENABLED", "HARD_MODE_ENABLED"] as const);
+  "IN_RUN_REACTIONS_ENABLED", "HARD_MODE_ENABLED", "TESTER_ACCESS_ENABLED", "IOS_WAITLIST_ENABLED"] as const);
 
 export type FlagName = keyof typeof FLAG_VARS;
 export type FlagVar = typeof FLAG_VARS[FlagName];
@@ -162,18 +152,10 @@ export type ServerVars = {
   REVENUECAT_SECRET_KEY?: string;
   /** Secret. Firebase service account JSON, parsed in notifications.ts. */
   FCM_SERVICE_ACCOUNT_JSON?: string;
-  /** Secret. SHA-256 of the tester code (tester-access.ts). */
-  TESTER_CODE_SHA256?: string;
   /** Secret. The Play Games web client's OAuth client secret. */
   PLAY_GAMES_CLIENT_SECRET?: string;
   /** Secret. The operator credential for every /operator/ route. */
   SAFETY_OPERATOR_TOKEN?: string;
-  /** Secret. A Resend API key; Resend's only key that can add contacts is full access. */
-  RESEND_API_KEY?: string;
-  /** Secret. The Turnstile widget's secret key for siteverify. */
-  TURNSTILE_SECRET_KEY?: string;
-  /** Secret. Signs the waitlist confirm links (waitlist-token.ts); at least 32 characters. */
-  WAITLIST_CONFIRM_SECRET?: string;
 };
 
 /** The one flag rule: CONFIG lists the flag. */

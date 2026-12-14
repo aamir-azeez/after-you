@@ -1,6 +1,6 @@
 import { ApiError } from "../protocol";
 import { entitlement, type Entitlement } from "../entitlement";
-import { isTester } from "../test-codes";
+import { isTester } from "../config";
 
 /**
  * Premium turn admission windows, kept together so a policy change is one line here.
@@ -51,8 +51,7 @@ export type RoomHostAccess = {
  * provider check that admitted the turn, or null when the room's memo (or the outage grace) did.
  */
 export async function requireRoomHostAccess(room: RoomHostAccess, hostId: string, env: Env, onGrant?: (until: number) => void): Promise<Entitlement | null> {
-  // A tester's host is checked every turn, so their Full Journey switch (test-codes.ts) holds at once.
-  // They lose the outage grace too, which only testers notice.
+  // A tester's host is checked every turn. They lose the outage grace too, which only testers notice.
   const tester = isTester(env, hostId);
   const age = tester ? null : await room.hostAccessAge(hostId);
   if (age !== null && age < HOST_ACCESS_FRESH_MS) return null;

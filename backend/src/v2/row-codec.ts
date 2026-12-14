@@ -2,7 +2,6 @@ import { Buffer } from "node:buffer";
 import { ApiError } from "../protocol";
 import { decodeBlobSync, encodeBlobSync } from "../blob-codec";
 import { flags, type ServerVars } from "../flags";
-import { campaignStoragePresent } from "./campaign-storage";
 import { MAX_ROW_BYTES } from "./row-bound";
 
 /**
@@ -16,8 +15,7 @@ import { MAX_ROW_BYTES } from "./row-bound";
  * The JSON inside is exactly the text that would have been stored, so every recording, checkpoint and hash is as before.
  *
  * Readers take both forms whatever the flag says. Nothing converts in bulk: a room row takes the new form the next
- * time the room changes, a turn or pair row never changes once written, and stubs and tombstones stay text. A room
- * with Story (campaign) storage always writes text: its captures read the room row as text (campaign-source.ts).
+ * time the room changes, a turn or pair row never changes once written, and stubs and tombstones stay text.
  *
  * Every stored form is checked against MAX_ROW_BYTES as written (413 turn_too_large), inside the caller's
  * transaction, so a turn whose row would not fit writes nothing.
@@ -52,8 +50,8 @@ function unpacked(bytes: Uint8Array): string {
 }
 
 /** Whether this room writes the deflated forms now. */
-export function compressRows(env: ServerVars, storage: DurableObjectStorage): boolean {
-  return flags.compressedRooms(env) && !campaignStoragePresent(storage);
+export function compressRows(env: ServerVars): boolean {
+  return flags.compressedRooms(env);
 }
 
 /** A turn or pair row's JSON text, from either form. */

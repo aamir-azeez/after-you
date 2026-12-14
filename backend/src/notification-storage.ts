@@ -50,7 +50,7 @@ export function pruneNotificationCategories(storage: DurableObjectStorage): void
   storage.sql.exec("DELETE FROM notification_categories WHERE binding_epoch NOT IN (SELECT binding_epoch FROM notification_registrations)");
 }
 /** Exact, classified operational tables. Gameplay archive schemas stay unchanged. */
-export function notificationAlarmOwned(storage: DurableObjectStorage, kind: string, actual: number | null, consumedForDeletion = false): boolean {
+export function notificationAlarmOwned(storage: DurableObjectStorage, kind: string, actual: number | null): boolean {
   if (kind === "Player") {
     const registrations = storage.sql.exec<{ binding_epoch: string; data: string }>("SELECT binding_epoch,data FROM notification_registrations LIMIT 5").toArray();
     if (actual !== null || registrations.length > MAX_REGISTRATIONS) return false;
@@ -88,26 +88,14 @@ export function notificationAlarmOwned(storage: DurableObjectStorage, kind: stri
   })) return false;
   // A finished room's replay clock (v2/replay-expiry.ts) is the alarm's other owner.
   const expiry = replayExpiryDue(storage);
-  if (actual === null) {
-    if (markers.length === 0 && pending.length === 0 && expiry === null) return true;
-    // Older Story commits scheduled hints although their alarm handler could not
-    // deliver them. Authorized campaign deletion may consume only that exact,
-    // overdue operational state; ordinary ownership checks remain strict.
-    if (!consumedForDeletion || markers.length !== 1 || !Number.isSafeInteger(markers[0].due_at) ||
-      markers[0].due_at <= 0 || markers[0].due_at > Date.now()) return false;
-    actual = markers[0].due_at;
-  }
+  if (actual === null && markers.length === 0 && pending.length === 0 && expiry === null) return true;
   return markers.length === 1 && markers[0].id === 1 && Number.isSafeInteger(markers[0].due_at) && markers[0].due_at === actual && (pending.length > 0 || expiry !== null) &&
     Math.min(...pending.map(row => eventRow(row.data)!.next_at), ...(expiry === null ? [] : [expiry])) === actual;
 }
 export function clearRegistrations(storage: DurableObjectStorage): void { storage.sql.exec("DELETE FROM notification_registrations"); storage.sql.exec("DELETE FROM notification_categories"); }
-/** Called in the SAME async SQLite transaction as gameplay or deletion writes.
- * allowMutation must be a pure read of this DO's persisted state. Callers retain
- * the default storage input gates (no allowConcurrency); this is not an external
- * or mutable in-memory authorization callback. */
-export async function scheduleNotifications(storage: DurableObjectStorage, allowMutation: () => boolean = () => true): Promise<void> {
+/** Called in the SAME async SQLite transaction as gameplay or deletion writes. */
+export async function scheduleNotifications(storage: DurableObjectStorage): Promise<void> {
   const actual = await storage.getAlarm();
-  if (!allowMutation()) return;
   const marker = storage.sql.exec<{ due_at: number }>("SELECT due_at FROM notification_alarm WHERE id=1").toArray()[0];
   if (actual !== null && (!marker || marker.due_at !== actual)) throw new Error("unowned_notification_alarm");
   const rows = storage.sql.exec<{ data: string }>("SELECT data FROM notification_outbox LIMIT 3").toArray();
@@ -171,12 +159,10 @@ export function redoHintCurrent(storage: DurableObjectStorage, source: RedoSourc
 /** No provider I/O inside a SQLite transaction. A crash after send may retry the same event ID.
  * The same persisted-state callback contract as scheduleNotifications applies;
  * recheck it inside the write transaction after every awaited provider delivery. */
-export async function deliverTurnHints(storage: DurableObjectStorage, env: Env & NotificationEnvironment, current: () => RoomMembers | null, allowMutation: () => boolean = () => true): Promise<void> {
-  if (!allowMutation()) return;
+export async function deliverTurnHints(storage: DurableObjectStorage, env: Env & NotificationEnvironment, current: () => RoomMembers | null): Promise<void> {
   const due = storage.sql.exec<{ recipient_id: string; data: string }>("SELECT recipient_id,data FROM notification_outbox LIMIT 3").toArray();
   if (due.length > 2) throw new Error("notification_state_unavailable");
   for (const item of due) {
-    if (!allowMutation()) return;
     const row = eventRow(item.data); if (!row) throw new Error("notification_state_unavailable");
     if (row.next_at > Date.now()) continue;
     const state = current();
@@ -188,7 +174,6 @@ export async function deliverTurnHints(storage: DurableObjectStorage, env: Env &
       catch { result = { delivered: false }; }
     }
     await storage.transaction(async () => {
-      if (!allowMutation()) return;
       // New turn, deletion, or fork may have replaced this row during the send.
       const live = storage.sql.exec<{ data: string }>("SELECT data FROM notification_outbox WHERE recipient_id=?", item.recipient_id).toArray()[0];
       if (!live || live.data !== item.data) return;
@@ -198,11 +183,11 @@ export async function deliverTurnHints(storage: DurableObjectStorage, env: Env &
         const delay = Math.min(86_400_000, Math.max(60_000 * 2 ** (attempts - 1), result.retry_after_ms ?? 0));
         storage.sql.exec("UPDATE notification_outbox SET data=? WHERE recipient_id=?", JSON.stringify({ ...row, attempts, next_at: Date.now() + delay }), item.recipient_id);
       }
-      await scheduleNotifications(storage, allowMutation);
+      await scheduleNotifications(storage);
     });
   }
   // The system consumes the alarm before invoking us, including an early invocation.
-  await storage.transaction(async () => { if (allowMutation()) await scheduleNotifications(storage, allowMutation); });
+  await storage.transaction(async () => { await scheduleNotifications(storage); });
 }
 /** Keep invalid/outdated snapshots from scheduling historical notifications on restore. */
 export async function resetNotificationRuntime(storage: DurableObjectStorage, kind: string): Promise<void> {

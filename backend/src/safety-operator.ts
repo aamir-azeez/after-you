@@ -36,7 +36,7 @@ export async function routeSafetyOperator(request: Request, path: string, env: E
   // later shares a replacement. Never remove that newer photo on an old report.
   const previous = await room.photoOperation(report.target_id, key);
   if (!previous.ok) {
-    const current = unwrap(await room.photoDelivery(report.reporter_id === ERASED_REPORTER ? report.target_id : report.reporter_id, report.photo.turn_id, undefined, true)).photo;
+    const current = unwrap(await room.photoDelivery(report.reporter_id === ERASED_REPORTER ? report.target_id : report.reporter_id, report.photo.turn_id, true)).photo;
     if (!current || current.owner_player_id !== report.target_id || current.sha256 !== report.photo.sha256 || current.photo_revision !== report.photo.photo_revision) throw new ApiError(409, "reported_photo_changed");
     unwrap(await room.updatePhoto(report.target_id, report.photo.turn_id, { idempotency_key: key, recording_hash: current.recording_hash, expected_photo_revision: report.photo.photo_revision, expected_photo_hash: report.photo.sha256 }, true));
   } else {

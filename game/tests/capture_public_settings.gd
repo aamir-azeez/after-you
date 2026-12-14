@@ -13,8 +13,6 @@ const PLAYER := "PPPPPPPPPPPPPPPPPPPPPP"
 const SERVER := "https://capture.example.test"
 
 class App extends Main:
-	func _tester_checks_enabled() -> bool: return false
-	func _tester_active() -> bool: return false
 	func _relay_identity() -> Dictionary: return {"ready": true, "player_id": PLAYER, "epoch": 1}
 
 var _out := "."

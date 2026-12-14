@@ -19,7 +19,7 @@ extends RefCounted
 ##   (a stage mark), its journal on this phone, or a room for it (touched()).
 ##   Being in one does not open the next.
 ## - reached() is the chain alone. Play Solo and Host a room ask it and keep
-##   their own Full Journey lock, store and tester code routing. A join asks
+##   their own Full Journey lock and store routing. A join asks
 ##   it too: the host's Full Journey covers the guest, as it always has.
 ## - open() adds Full Journey: what a duel, which has no host to cover it, asks.
 ## - A chapter with a Fruit price (descriptor "unlock": {"fruits": n}) is

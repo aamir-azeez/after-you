@@ -64,7 +64,7 @@ func _settings_fit(app: Node, area: Rect2) -> void:
 			for previous: Control in navigation:
 				_check(not item.get_global_rect().intersects(previous.get_global_rect()), "Categories do not overlap: " + category + " / " + previous.name)
 			navigation.append(item)
-	for pair: Array in [["graphics", "graphics_quality"], ["account", "tester_code"], ["friends", "turn_notifications"], ["about", "community"], ["about", "whats_new"], ["about", "licenses"]]:
+	for pair: Array in [["graphics", "graphics_quality"], ["friends", "turn_notifications"], ["about", "community"], ["about", "whats_new"], ["about", "licenses"]]:
 		app.settings_flow.show_settings(pair[0])
 		await _settle()
 		var action := _row(app, pair[1])

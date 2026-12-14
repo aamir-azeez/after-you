@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { encode } from "jpeg-js";
 import { allowPhotos } from "./photo-consent";
 import worker from "../src/index";
-import { digest, type Outcome } from "../src/protocol";
+import { type Outcome } from "../src/protocol";
 import { MAX_ACTIVE_ROOM_LINKS, MAX_ROOM_LINKS } from "../src/room-limit";
 import { RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import { JOIN_VERSIONS } from "./relay-chain-key";
@@ -103,7 +103,7 @@ describe("room cap", () => {
       expect(value(await roomV2(done[0].room_id).photo(member.player_id, "t0-0-a")).jpeg_base64).toBe(picture);
       expect((await inbox(member)).rooms.filter(room => done.some(item => item.room_id === room.room_id))).toHaveLength(MAX_ACTIVE_ROOM_LINKS);
     }
-    // A 0.6.1+ read; 0.6.0 (no finished-room header) gets the Story boundary instead.
+    // A 0.6.1+ read; 0.6.0 (no finished-room header) gets campaign_client_required instead.
     expect((await call(`/v2/rooms/${done[1].room_id}`, "GET", guest, undefined, { "X-AfterYou-Finished-Room": "2" })).status).toBe(410);
 
     // Deleting the host still reaches every room through its links, finished ones included.
@@ -138,7 +138,7 @@ describe("room cap", () => {
     await expectLimit(await createV2(host));
   }, 60_000);
 
-  it(`holds at most ${MAX_ROOM_LINKS} links in all, and a full Player still exports and answers campaign reads`, async () => {
+  it(`holds at most ${MAX_ROOM_LINKS} links in all, and a full Player still exports`, async () => {
     const owner = await identity(), player = env.PLAYERS.getByName(owner.player_id);
     const ids = Array.from({ length: MAX_ROOM_LINKS + 1 }, (_, index) => (index.toString(36) + "x".repeat(22)).slice(0, 22));
     for (const id of ids.slice(0, MAX_ROOM_LINKS)) value(await player.addRoom({ room_id: id, invite_code: "", host: false, api_version: 2 }, ids));
@@ -147,6 +147,5 @@ describe("room cap", () => {
     expect((await player.addRoom({ room_id: ids[0], invite_code: "", host: false, api_version: 2 }, ids)).ok).toBe(true);
     const archive = JSON.parse(value(await player.exportSnapshot("f".repeat(40))));
     expect(archive.payload.tables.find((table: { name: string }) => table.name === "rooms").rows).toHaveLength(MAX_ROOM_LINKS);
-    expect(await player.campaignLink("Z".repeat(22), await digest(owner.device_token))).toEqual({ ok: true, value: null });
   });
 });

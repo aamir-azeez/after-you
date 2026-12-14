@@ -7,7 +7,7 @@
       "highlights": [{"icon": "leaf", "text": "The Falls and Fog Marsh, two new places"}, {"icon": "lever", "text": "Either pip can use any control"}, {"icon": "star", "text": "Abilities: Sleep, Swap, Throw and Lifesaver"}, {"icon": "sun", "text": "Earn XP and level up as you play"}, {"icon": "note", "text": "Music for every place, and records to buy for Home"}, {"icon": "people", "text": "Your friend's last turn plays beside you"}, {"icon": "bell", "text": "Softer, cosier sounds, with volume sliders"}, {"icon": "key", "text": "Pick a username and share it as a friend code"}, {"icon": "picture", "text": "Lots of places and pieces got new models"}, {"icon": "spark", "text": "Better performance, so play runs smoother"}],
       "paragraphs": [
         {"text": "0.9.0 is After You's biggest update since 0.1.0. There are two new places, The Falls and Fog Marsh, and your pip can now equip one of four abilities: Sleep, Swap, Throw or Lifesaver. Music has been added. You can now use any control (not limited to either pip), and the game logic has been overhauled. You can also pick usernames now!"},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -21,7 +21,7 @@
         {"text": "Reactions on Home work like they do in play, one bubble at a time with a short wait between faces. A pop-up's View button stays until you leave play, and Show my name now also appears when you change your name."},
         {"text": "On a new phone, or after a reinstall, the game offers to bring back your friend code from Play Games before it makes a new one, and it asks before replacing a friend code already on the phone. Restore purchases still goes ahead if you tap Not now on that offer.", "ios_text": "On a new phone, or after a reinstall, the game offers to bring back your friend code from Game Center before it makes a new one, and it asks before replacing a friend code already on the phone. Restore purchases still goes ahead if you tap Not now on that offer.", "channels": ["play", "app_store"]},
         {"text": "Room history, shared replays, duel runs and your photos now back up to your own Play Games saved games, and your phone's backup keeps more of your turns and reactions. If newer replays stop fitting, the game tells you once. Deleting your account in the app also clears these saved games copies.", "ios_text": "Room history, shared replays, duel runs and your photos now back up to your own Game Center saved games, and your phone's backup keeps more of your turns and reactions. If newer replays stop fitting, the game tells you once. Deleting your account in the app also clears these saved games copies.", "channels": ["play", "app_store"]},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -36,7 +36,7 @@
         {"text": "When a friend asks you into their duel party, you'll see it on Home. You can choose to show your name in public duels and on leaderboards when you first pick it."},
         {"text": "Back now walks you out of the store, Fruits and Pollen pages the way you came, and a Home button sits beside it. Home's buttons, Pollen and Fruits show from the start, and taps right after launch go through."},
         {"text": "A control's letter shows in its pop-up, a lamp's letter sits on the lamp, and the little gates stand straight across each crossing. Report or block is now the flag in the pause menu. No more loud whirring at launch. The earlier islands have been retired so we can focus on chapters."},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -51,7 +51,7 @@
         {"text": "Stuck on a turn your friend left you? Tap Ask for a redo on the turn screen. After a few minutes or a few tries the game offers it too. Your friend sees the request on their room page and can play their turn again with one tap, or keep it as it is. The game asks once whether you'd like an alert when a friend asks you for a redo."},
         {"text": "Each control and the gate it opens now share a small lettered tile in the same colour. Walk up to a control and its tiles brighten at both ends; press it and they glow. A bridge, stair or path that only one pip may use now has a little gate in that pip's colour, and closed stairs have a chain across them. Walk into one and it rattles. A control that belongs to your friend shows a small lock when you try it."},
         {"text": "Play with your friend no longer gets stuck when you open Friends and come straight back. Duel times are compared after the same number of turns, and every chapter list ends with a note that more chapters are coming."},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -66,7 +66,7 @@
         {"text": "When you race a recorded run, the run you race plays each turn beside you as a see-through pip in its player's look, with their name faint above it, or Recorded run if they hide their name. Only the pip shows, so it may walk through things or stand on a lift that's down for you. A small pip on the turn timer marks where that turn finished, and beating the mark beats the turn. Our run shows its ghost too. Race ghost in Settings turns it off."},
         {"text": "Decline on a friend request asks first now, and the card has Block beside it. Remove friend has Block too, so you can block someone right from Friends without sharing a room. When you don't own anything yet, the Wardrobe opens on All items with Owned one tap away, and once you pick a tab it stays there while the Wardrobe finishes loading."},
         {"text": "Joining a public duel on a paid chapter needs Full Journey.", "paid": true},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -81,7 +81,7 @@
         {"text": "While your time waits for its check, a card beside the leaderboard says so. You and your partner see its place right away, and other players see it once the check passes. In What's new, tapping an earlier version opens it where it is, and the list no longer jumps to the end."},
         {"text": "Showing or copying your recovery code asks for your screen lock first, if your phone has one, and the code stays out of screenshots and the recent apps picture. When you pick a name, Use my Play Games name shows straight away, and tapping it signs you in to Play Games if you aren't already.", "ios_text": ""},
         {"text": "The Full Journey row after a turn shows how many of you have it and the Pollen it added, like Full Journey (2 × 10%). Your first monthly Pollen from Full Journey arrives right after you subscribe, and months paid while you were away share one card with their total. On Home, your pip walks round the low dip of the Rolling Rail.", "paid": true},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -96,7 +96,7 @@
         {"text": "Duels update as they happen. A challenge, an answer, a turn or a pair leaving shows in Open duels, on the duel page and in Party straight away while you're online, and within a minute otherwise. Results show as soon as both pairs finish. If you challenge a pair you already have a duel with on that chapter, the game opens that duel."},
         {"text": "Explore has more room to walk. The keepsakes on Home stand further apart, three isles are wider and the Relay Masts face the other way. Your pip slides along whatever it walks into instead of stopping. The other pip keeps wandering while you explore, and both walk about again when you come back. Climb the steps and Turn the tide work from any side: your pip hops round the Giant Steps or the Tide Pool to where it starts. On the Relay Masts, the flag runs up its own cord, along the top line and back the same way."},
         {"text": "Walk up to the Little House and its door swings open for your pip, which can't walk through it while it's shut. Ride the rail works from any side of the Rolling Rail, and your pip keeps its happy face until it lands. The Glasshouse flower stays grown until you push the pump again. After you wake the lamp, the Lighthouse beam keeps turning slowly until you press Rest the lamp.", "paid": true},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -110,7 +110,7 @@
         {"text": "When your pair wins a duel or beats a recorded run, the first place bell from the leaderboards rings the first time you open the result. Duels always play with Forgiving catches off, and duel runs share the chapter's leaderboard with normal runs."},
         {"text": "In a party, each Full Journey member adds 10% Pollen for both of you.", "paid": true},
         {"text": "Opening an online room no longer freezes the screen for a moment. The room's world builds behind its loading card, the way a solo chapter does."},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -123,7 +123,7 @@
         {"text": "The Sleeping Lighthouse has the same waves on its shore, and buying something plays a sound when it goes through.", "paid": true},
         {"text": "Putting something on or taking it off in the Wardrobe has its own sound, and so do Pollen arriving and reaching the top 10 on a leaderboard. Other buttons give a soft tick when you press them, except the ones you play a turn with, which already make their own sounds."},
         {"text": "On tablets and folding phones, the Wardrobe and Pollen from play sit in the middle of the screen at a phone's height, the way Friends and Settings already do, so their cards no longer stretch to the top and bottom.", "ios_text": "On iPad and iPhone Duo, the Wardrobe and Pollen from play sit in the middle of the screen at a phone's height, the way Friends and Settings already do. When the iPhone Duo's camera takes a strip down one side, the game draws a little smaller so nothing ends up under it."},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -136,7 +136,7 @@
         {"text": "Full Journey comes to iPhone too, so a friend on an iPhone can host the paid chapters for you.", "ios_text": "Full Journey comes to iPhone as a subscription, by the month or by the year, with the App Store price shown before you pay. It opens the paid chapters and lets you host them for a friend. Restore purchases brings it back on a new phone, and Manage subscription opens your App Store subscriptions.", "paid": true},
         {"text": "The Pouch and the Jar have new pictures, with their Pollen grains kept inside."},
         {"text": "If Android closes After You while you take a photo for a turn, the game now opens straight back into that room, where your photo waits. A tap on Home still takes you Home.", "ios_text": ""},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -148,7 +148,7 @@
         {"text": "The keepsakes on Home are bigger, and each one does something different. In Explore your pip sets them off as it walks: under the Bell Arch to ring it, up the Giant Steps to climb and slide down, into the cup of the Rolling Rail for a ride, or through the door of the Little House to look inside. Some of them stand on three new isles: a tide isle and two isles behind Home. Tapping a keepsake still plays it.", "ios_text": "The keepsakes on Home are bigger, and each one does something different. In Explore your pip sets them off as it walks: under the Bell Arch to ring it, or up the Giant Steps to climb and slide down. A new tide isle holds the Giant Steps and the Tide Pool. Tapping a keepsake still plays it."},
         {"text": "After a turn that earns Pollen, a Turn saved card shows what it earned row by row: the base, any First try, Gold pace, Silver pace or Hard bonus, a first clear and the total. Each Full Journey player in a room adds 10% for both players, and the Turn saved card says whose Full Journey it was. The Full Journey card explains this in its own panel. In Settings, the Pollen row opens Pollen from play, with your turn bank, the turns you've played with friends and your first chapter clears.", "ios_text": "After a turn that earns Pollen, a Turn saved card shows what it earned row by row: the base, any First try, Gold pace, Silver pace or Hard bonus, a first clear and the total. In Settings, the Pollen row opens Pollen from play, with your turn bank, the turns you've played with friends and your first chapter clears."},
         {"text": "During a run, the left side of the React button is the last face you sent, so one tap sends it again, and React opens the faces card. The faces card marks the face you sent last. In Replays, a turn you played on its first try shows a First try mark."},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     },
     {
@@ -159,7 +159,7 @@
         {"text": "The Pollen a turn earns now shows on one line, once, for both of you, and on the end card too, including after a Hard run. When you accept a friend request, their name shows straight away."},
         {"text": "After a run together, the end card says where your time stands on the leaderboard: being checked, its place, or why it can't count. If Forgiving catches was on, the card has a button to turn it off. Home tells you while a time is being checked, and times are checked more often, so a place shows sooner. Under Your best, the board says why a time has no place, and its note explains which times can rank."},
         {"text": "Forgiving catches is now off on every phone, so your times can count. You can turn it back on in Settings, and a note first tells you that leaderboard times won't count while it's on."},
-        {"text": "This APK uses the RevenueCat Test Store. A test subscription unlocks the paid solo chapters only. Hosting paid chapters for a friend still needs a tester code.", "channels": ["github"]}
+        {"text": "This APK uses the RevenueCat Test Store.", "channels": ["github"]}
       ]
     }
   ]

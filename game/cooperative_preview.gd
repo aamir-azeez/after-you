@@ -5,14 +5,13 @@ const ChapterAccess = preload("res://services/chapter_access.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const LoadingCard = preload("res://presentation/chapter_loading_card.gd")
 var purchase_service_factory: Callable
-var tester_access_factory: Callable
 var admission: Node
 var _prepared := false
 var _admission_save_failed := false
 var _held_mode := "ready"
 
 func _ready() -> void:
-	var requires_access: bool = Registry.descriptor(chapter_key).get("premium", false) and online_session == null and (PlatformSupport.store_gated() or purchase_service_factory.is_valid() or tester_access_factory.is_valid())
+	var requires_access: bool = Registry.descriptor(chapter_key).get("premium", false) and online_session == null and (PlatformSupport.store_gated() or purchase_service_factory.is_valid())
 	if not requires_access:
 		_prepare_chapter()
 		return
@@ -20,9 +19,7 @@ func _ready() -> void:
 	# claimed now, so backing out of the access card leaves none behind.
 	_claim_hard()
 	admission = ChapterAccess.new()
-	admission.opened_scene = scene_file_path
 	admission.purchase_service_factory = purchase_service_factory
-	admission.tester_access_factory = tester_access_factory
 	admission.state_changed.connect(_access_changed)
 	add_child(admission)
 	admission.check_access()
@@ -51,7 +48,7 @@ func building() -> bool:
 ## behind its own opening card (drawn first); injected access services (tests)
 ## build at once.
 func _prepare_after_access() -> void:
-	if purchase_service_factory.is_valid() or tester_access_factory.is_valid():
+	if purchase_service_factory.is_valid():
 		_prepare_chapter()
 		return
 	var card := LoadingCard.new()
