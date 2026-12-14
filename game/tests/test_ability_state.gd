@@ -61,7 +61,9 @@ func _run() -> void:
 	_reads()
 	_wearing()
 	_locking()
+	_change_note()
 	_xp()
+	_xp_locked()
 	_levelups()
 	await _spend()
 	Connectivity.use_shared(null)
@@ -142,6 +144,24 @@ func _wearing() -> void:
 
 # --- The ability a level keeps ----------------------------------------------------------
 
+func _change_note() -> void:
+	var state := _state("note")
+	state.note_view(SERVER, ME, part({"sleep": 1.0, "swap": 1.0, "throw": 1.0}))
+	for id in ["sleep", "swap", "throw"]: state.note_spend(SERVER, ME, {"kind": "ability", "id": id + ":1"})
+	state.wear(SERVER, ME, "sleep")
+	state.level_worn("g", state.equipped())
+	_check(not state.take_change_note("g", "sleep"), "Nothing changed: no note")
+	state.wear(SERVER, ME, "swap")
+	_check(state.take_change_note("g", "swap"), "The first Record after a change says it")
+	_check(not state.take_change_note("g", "swap"), "and only once")
+	_check(not AbilityState.new(state.path).take_change_note("g", "swap"), "also after a restart")
+	_check(state.take_change_note("g", "throw"), "Changing again says it again once")
+	_check(not state.take_change_note("g", "throw"), "and then is quiet")
+	_check(not state.take_change_note("g", "sleep") and state.take_change_note("g", "swap"), "Back to the kept one is quiet and re-arms the note")
+	_check(not state.take_change_note("other", "swap"), "A game that kept nothing never says it")
+	_check(not state.take_change_note("g", ""), "Taking it off says nothing")
+	_check(state.take_change_note("g", "swap"), "but wearing one again does")
+
 func _locking() -> void:
 	var state := _state("locking")
 	state.note_view(SERVER, ME, part({"sleep": 1.0, "swap": 1.0}))
@@ -184,25 +204,34 @@ func _locking() -> void:
 
 # --- XP --------------------------------------------------------------------------------
 
+## XP goes to the ability the level was played with, never to the one worn now.
+func _xp_locked() -> void:
+	var state := _state("xplock")
+	state.note_view(SERVER, ME, part({"sleep": 1.0, "swap": 1.0}))
+	state.wear(SERVER, ME, "sleep")
+	var played: Dictionary = state.level_worn("xp|solo", state.equipped())
+	state.wear(SERVER, ME, "swap")
+	_check(state.note_stage_finished(str(played.id)) == "sleep" and state.xp(SERVER, ME, "sleep") == 1 and state.xp(SERVER, ME, "swap") == 0, "A stage played with Sleep gives Sleep the XP, not the Swap worn since")
+
 func _xp() -> void:
 	var state := _state("xp")
-	_check(state.note_stage_finished() == "", "No XP with nothing worn")
+	_check(state.note_stage_finished("") == "", "No XP with nothing kept")
 	state.note_view(SERVER, ME, part({"sleep": 1.0}))
-	_check(state.note_stage_finished() == "", "No XP while nothing is worn")
+	_check(state.note_stage_finished("swap") == "", "No XP for an ability not owned")
 	state.wear(SERVER, ME, "sleep")
 	var step: Dictionary = state.next_step(SERVER, ME, "sleep")
 	_check(step.level == 2 and step.currency == "pollen" and step.price == 10000 and step.xp_needed == 20 and step.xp == 0 and not step.ready, "The next step of Sleep: level 2 for Pollen, 20 XP, none yet")
-	for stage in 19: state.note_stage_finished()
+	for stage in 19: state.note_stage_finished("sleep")
 	_check(state.xp(SERVER, ME, "sleep") == 19 and not state.next_step(SERVER, ME, "sleep").ready, "A finished stage gives the worn ability 1 XP")
-	_check(state.note_stage_finished() == "sleep" and state.next_step(SERVER, ME, "sleep").ready, "At 20 XP the level up is ready")
+	_check(state.note_stage_finished("sleep") == "sleep" and state.next_step(SERVER, ME, "sleep").ready, "At 20 XP the level up is ready")
 	_check(AbilityState.new(state.path).xp(SERVER, ME, "sleep") == 20, "XP survives a restart")
 	state.note_spend(SERVER, ME, {"kind": "ability", "id": "sleep:2"})
 	var third: Dictionary = state.next_step(SERVER, ME, "sleep")
 	_check(third.level == 3 and third.currency == "fruits" and third.price == 50 and third.xp_needed == 60 and not third.ready, "The last step costs Fruits and 60 XP in all")
-	for stage in 100: state.note_stage_finished()
+	for stage in 100: state.note_stage_finished("sleep")
 	_check(state.xp(SERVER, ME, "sleep") == 60, "XP stops at the last level's need")
 	state.note_spend(SERVER, ME, {"kind": "ability", "id": "sleep:3"})
-	_check(state.next_step(SERVER, ME, "sleep").is_empty() and state.note_stage_finished() == "", "At the top level there is no next step and no more XP")
+	_check(state.next_step(SERVER, ME, "sleep").is_empty() and state.note_stage_finished("sleep") == "", "At the top level there is no next step and no more XP")
 	var buy: Dictionary = state.next_step(SERVER, ME, "swap")
 	_check(buy.level == 1 and buy.currency == "fruits" and buy.price == 100 and buy.xp_needed == 0 and buy.ready, "A first buy needs no XP: Swap costs Fruits")
 
@@ -263,9 +292,9 @@ func _spend() -> void:
 	_check(body.get("kind") == "ability" and body.get("id") == "sleep:1" and body.get("expected_cost") == 5000 and not body.has("xp") and server.sent[0].path == WardrobeClient.SPEND_PATH, "A first buy sends kind ability, id sleep:1 and the price, no XP: %s" % [body])
 	_check(state.level(SERVER, ME, "sleep") == 1, "The receipt keeps the level")
 	server.sent.clear()
-	for stage in 20: state.note_stage_finished()
+	for stage in 20: state.note_stage_finished("")
 	state.wear(SERVER, ME, "sleep")
-	for stage in 20: state.note_stage_finished()
+	for stage in 20: state.note_stage_finished("sleep")
 	server.replies = [_ok({"kind": "ability", "id": "sleep:2", "pieces": [], "cost": 10000.0, "currency": "pollen", "balance": 75000.0})]
 	var up: Dictionary = await client.buy_ability("sleep", 2, 10000)
 	_check(up.ok and server.sent[0].body.id == "sleep:2" and server.sent[0].body.xp == 20 and server.sent[0].body.expected_cost == 10000, "An upgrade sends the next id, its price and the phone's XP: %s" % [server.sent[0].body])
