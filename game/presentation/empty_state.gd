@@ -35,15 +35,16 @@ const SPOTS := {
 	"wardrobe": {"card": "wardrobe", "rows": ["wardrobe"]},
 	# The empty Your duels list in the Duels lobby (duels_screen.gd EMPTY_ART).
 	"duels_f": {"card": "room", "rows": ["duel_together", "duel_hug"]},
+	# The empty Going and Finished tabs, drawn in the first ghost tile's picture (duels_screen.gd GOING_EMPTY_ART, FINISHED_EMPTY_ART).
+	"duel_going": {"card": "room", "rows": ["duel_going"]},
+	"duel_finished": {"card": "room", "rows": ["duel_finished"]},
 	# The empty Open duels column, narrow: one round friend card (duels_screen.gd OPEN_EMPTY_ART).
 	"open_a": {"card": "friend", "rows": ["open_letter"]},
 }
-## Tile layout: the smallest tile besides its picture (lines, pill, lanes and
-## button), the narrowest column kept beside the tiles for the spot's art, title
-## and line, and the gap under the art.
-const TILE_BODY_MIN := 190.0
-const TILE_COLUMN_MIN := 260.0
-const TILE_ART_GAP := 10.0
+## Tile layout: the tile's height under its picture (title bar, pill, lanes and
+## button), and the gap between the tiles and the text under them.
+const TILE_BODY := 182.0
+const TILE_TEXT_GAP := 32.0
 static var _heading: FontVariation
 var art := "rooms"
 ## Draw passes so far; tests read it to prove idle frames draw nothing.
@@ -57,7 +58,8 @@ var extra: Control
 var wide := false
 ## A tile-row list (Duels' tabs) passes its real tile: x the tile width, y the
 ## picture height, z the gap between tiles. Ghost tiles of that size then fill the
-## width, with the spot's first scene centred under them and then the text.
+## width, the spot's first scene drawn in the first tile's picture and the text
+## centred under all the tiles.
 var tile := Vector3.ZERO
 
 func setup(art_id: String, title_text: String, text: String, below: Control = null, wide_layout: bool = false, tile_size: Vector3 = Vector3.ZERO) -> void:
@@ -124,20 +126,17 @@ func _layout() -> Dictionary:
 	var text: Rect2
 	var rows: int
 	if tile.x > 0.0:
-		# Full height tiles from the left as in the real list, as many as leave the
-		# column for the art, title and line; that column is centred in what is left.
-		var count := clampi(int((size.x - TILE_COLUMN_MIN + tile.z) / (tile.x + tile.z)), 1, FADES.size())
+		# Tiles from the left as in the real list, as many as fit the width, the
+		# scene in the first tile's picture and the text centred under them all.
+		var count := clampi(int((size.x + tile.z) / (tile.x + tile.z)), 1, FADES.size())
 		var tiles: Array[Rect2] = []
-		for index: int in range(count): tiles.append(Rect2(index * (tile.x + tile.z), 0, tile.x, size.y))
-		var left := count * (tile.x + tile.z)
-		var column := Rect2(left, 0, maxf(0.0, size.x - left), size.y)
-		text.size.x = minf(column.size.x, TEXT_MAX)
+		for index: int in range(count): tiles.append(Rect2(index * (tile.x + tile.z), 0, tile.x, tile.y + TILE_BODY))
+		var span := count * (tile.x + tile.z) - tile.z
+		text.size.x = minf(span, TEXT_MAX)
 		geo.heights = _block(text.size.x)
 		text.size.y = _total(geo.heights)
-		var art_room: float = (card.slot.y + TILE_ART_GAP) if not spot.rows.is_empty() else 0.0
-		var top := maxf(0.0, (size.y - art_room - text.size.y) * 0.5)
-		geo.art = Rect2(column.get_center().x - card.slot.x * 0.5, top, card.slot.x, card.slot.y)
-		text.position = Vector2(column.get_center().x - text.size.x * 0.5, top + art_room)
+		text.position = Vector2((span - text.size.x) * 0.5, tile.y + TILE_BODY + TILE_TEXT_GAP)
+		geo.art = Rect2(tiles[0].position + Vector2(10, 10), Vector2(tile.x - 20.0, tile.y))
 		geo.cards = tiles
 		geo.text = text
 		return geo
@@ -173,7 +172,7 @@ func _layout() -> Dictionary:
 
 func _get_minimum_size() -> Vector2:
 	var geo := _layout()
-	if tile.x > 0.0: return Vector2(0, tile.y + TILE_BODY_MIN)
+	if tile.x > 0.0: return Vector2(0, geo.text.end.y)
 	var rows: int = maxi(1, geo.spot.get("rows", []).size())
 	var art_height: float = rows * (geo.card.height + ROW_GAP) - ROW_GAP
 	if not geo.side: return Vector2(0, art_height + TEXT_TOP + geo.text.size.y)
