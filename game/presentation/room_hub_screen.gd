@@ -753,8 +753,9 @@ func _render() -> void:
 	if not is_instance_valid(_rooms_list): return
 	var state: Dictionary = client.view() if client != null else {"rooms":[],"stale":true,"error":"Rooms unavailable"}
 	var rooms: Array = state.get("rooms",[])
+	var listed := _listed(rooms)
 	var filtered: Array[Dictionary] = []
-	for value: Variant in rooms:
+	for value: Variant in listed:
 		if not value is Dictionary: continue
 		var completed: bool = value.get("status") == "completed"
 		if (_tab == "Completed" and completed) or (_tab == "Your rooms" and not completed): filtered.append(value)
@@ -769,10 +770,10 @@ func _render() -> void:
 	_notice.visible = not _notice.text.is_empty()
 	_right_column.visible = true
 	var active_count := 0
-	for value: Variant in rooms:
+	for value: Variant in listed:
 		if value is Dictionary and value.get("status") != "completed": active_count += 1
 	_tab_buttons["Your rooms"].text = "Your rooms · %d" % active_count
-	_update_footer(rooms)
+	_update_footer(listed)
 
 ## Rebuilds the cards only when what they show has changed, and never while a
 ## finger is down on one: freeing that button would drop the tap. A rebuild
@@ -1190,7 +1191,14 @@ func _ask_leave(room: Dictionary, opener: Control) -> void:
 	confirm.name = "ModalConfirm"
 
 func _hidden_rooms() -> Array:
-	return client.hidden_rooms() if client != null and client.has_method("hidden_rooms") else []
+	return _listed(client.hidden_rooms()) if client != null and client.has_method("hidden_rooms") else []
+
+## The rooms the list shows: every room except a duel's, which lives on the Duels
+## page only. The tabs, their counts, the footer and Completed's hidden rooms all
+## read this one filter, so they agree.
+func _listed(rooms: Array) -> Array:
+	if not duel_kind.is_valid(): return rooms
+	return rooms.filter(func(room: Variant) -> bool: return not (room is Dictionary and not str(duel_kind.call(str(room.get("room_id","")))).is_empty()))
 
 ## The fold line "Hidden rooms · N" under the finished rooms, and, unfolded, a
 ## smaller dimmed card for each hidden room with Show again.

@@ -47,8 +47,31 @@ func _run() -> void:
 	var dot: Control = hub._tab_buttons["Completed"].get_node("UnreadDot")
 	_check(dot.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The tab dot never steals taps")
 	hub.queue_free()
+	await _duel_rooms_stay_off_list(key, chapters)
 	print("AFTER YOU ROOM HUB ACTIVITY: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
+
+## A duel's room lives on the Duels page only: Your rooms, its count and Completed
+## leave it out, and the friend rooms stay.
+func _duel_rooms_stay_off_list(key: String, chapters: Array[Dictionary]) -> void:
+	var inbox := Inbox.new()
+	for spec: Array in [["friend_live", "your_turn", "friend"], ["duel_live", "your_turn", "duel"], ["friend_done", "completed", "friend"], ["duel_done", "completed", "duel"]]:
+		inbox.rooms.append({"api_version": 2, "room_id": spec[0], "chapter_key": key, "chapter_title": str(Registry.descriptor(key).title), "member_ids": ["me", "friend"], "status": spec[1], "part": 1, "stage_count": 2})
+	var hub := Hub.new()
+	hub.client = inbox
+	hub.set_chapters(chapters)
+	hub.display_name = func(_member: String) -> String: return "Sam"
+	hub.duel_kind = func(room_id: String) -> String: return "friend" if room_id.begins_with("duel_") else ""
+	root.add_child(hub)
+	for i in range(3): await process_frame
+	var ids: Array = hub._visible_rooms.map(func(room: Dictionary) -> String: return str(room.room_id))
+	_check(ids == ["friend_live"], "Your rooms shows only the friend room, not the duel: %s" % str(ids))
+	_check(hub._tab_buttons["Your rooms"].text == "Your rooms · 1", "Your rooms count says 1: " + hub._tab_buttons["Your rooms"].text)
+	hub._select_tab("Completed")
+	await process_frame
+	ids = hub._visible_rooms.map(func(room: Dictionary) -> String: return str(room.room_id))
+	_check(ids == ["friend_done"], "Completed leaves out the finished duel: %s" % str(ids))
+	hub.queue_free()
 
 func _dot(hub: Node, tab: String) -> bool:
 	var dot := (hub._tab_buttons[tab] as Node).get_node_or_null("UnreadDot") as Control
