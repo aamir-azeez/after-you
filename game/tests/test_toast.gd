@@ -1,5 +1,5 @@
 extends "res://tests/test_friends_navigation.gd"
-## The pop-up (presentation/toast.gd): its held line, Reduce motion, safe area
+## The pop-up (presentation/toast.gd): its queue, Reduce motion, safe area
 ## and layer, and Friends news through it: no View on Friends, View elsewhere,
 ## and a View that waits while play is in the way.
 const Toast = preload("res://presentation/toast.gd")
@@ -38,35 +38,63 @@ func _component() -> void:
 	toast.post("Plain line")
 	_check(toast.visible and toast.text == "Plain line" and not toast._action.visible and not toast._icon_disc.visible and toast.label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER,"A plain line keeps today's centred look")
 	_check(is_equal_approx(toast.card.size.x,Toast.WIDTH) and is_equal_approx(toast.card.size.y,Toast.HEIGHT) and is_equal_approx(toast.card.position.y,Toast.TOP),"It keeps today's size and spot")
+	toast.dismiss()
 	var pressed := [0]
 	toast.post("New friend request",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 1)
 	_check(toast.text == "New friend request" and toast._action.visible and toast._action.text == "View" and toast._icon_disc.visible and toast.label.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT,"Friend news gets the icon, left text and its View")
 	_check(toast._action.mouse_filter == Control.MOUSE_FILTER_STOP and toast._bar.visible,"Only View takes taps, and the bar shows the time left")
+	# A second line waits for the first to leave, then shows after a short pause.
 	toast.post("Error line")
-	_check(toast.text == "Error line" and not toast._action.visible and toast._held.get("text") == "New friend request","A plain line shows at once and holds the View line")
-	toast._process(1.0)
-	toast.post("Second error")
-	_check(toast.text == "Second error" and toast._held.get("text") == "New friend request","A plain line replaces a plain line at once and the View line stays held")
+	_check(toast.text == "New friend request" and toast._queue.size() == 1,"A second line waits while the first shows")
 	toast._process(Toast.SHOW_SEC + 0.1)
-	_check(toast.showing() and toast.text == "New friend request" and toast._action.visible and toast._current.left >= Toast.HELD_MIN_SEC,"The held View line comes back once the plain line goes")
-	toast.post("Room available",Toast.FRIENDS_ICON,"View",func() -> void: pass)
-	toast.post("Third error")
-	_check(toast._held.get("text") == "Room available","A newer View line replaces the held one")
-	toast._process(Toast.SHOW_SEC + 0.1)
+	_check(toast.showing() and toast.text == "New friend request" and toast._fade < 0,"The first fades out before the next shows")
+	toast._process(Toast.FADE_SEC * 2.0)
+	_check(not toast.showing() and toast._queue.size() == 1,"Nothing shows in the pause between them")
+	toast._process(Toast.PAUSE_SEC - 0.1)
+	_check(not toast.showing(),"The pause holds the next line back")
+	toast._process(0.2)
+	_check(toast.showing() and toast.text == "Error line" and not toast._action.visible and toast._queue.is_empty(),"The waiting line shows after the pause")
+	toast.post("Error line")
+	_check(toast._queue.is_empty() and toast.text == "Error line","The line showing posted again only starts over")
+	# The same line twice while waiting shows once.
+	toast.post("Dup line",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 10)
+	toast.post("Dup line",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 10)
+	_check(toast._queue.size() == 1,"The same line posted twice while waiting is kept once")
+	# The cap holds and drops the oldest.
+	toast.post("Wait 2")
+	toast.post("Wait 3")
+	toast.post("Wait 4")
+	_check(toast._queue.size() == Toast.QUEUE_MAX and toast._queue[0].text == "Wait 2" and toast._queue[-1].text == "Wait 4","At most QUEUE_MAX wait and the oldest extra is dropped")
+	# A waiting line keeps its View for when it shows.
+	toast.drop_actions()
+	_check(toast._queue.size() == Toast.QUEUE_MAX and toast._queue.all(func(entry: Dictionary) -> bool: return entry.action_text.is_empty()),"Dropping action lines keeps the plain waiting lines")
+	toast.dismiss()
+	_check(toast._queue.is_empty() and not toast.visible,"Dismiss closes the pop-up and forgets the waiting lines")
+	toast.post("Plain line")
+	toast.post("Room available",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 100)
+	_spin(toast,Toast.SHOW_SEC + Toast.FADE_SEC * 2.0 + Toast.PAUSE_SEC + 0.3)
+	_check(toast.text == "Room available" and toast._action.visible,"A View line that waited shows with its View")
 	toast._action.pressed.emit()
-	_check(not toast.visible and pressed[0] == 0 and toast._held.is_empty(),"View runs its own line's action and closes the pop-up")
+	_check(not toast.visible and pressed[0] == 100,"View runs its own line's action and closes the pop-up")
 	toast.post("New friend request",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 1)
 	toast._action.pressed.emit()
 	toast._action.pressed.emit()
-	_check(pressed[0] == 1 and not toast.visible,"View runs once")
-	# The hub takes a plain line for its own notice; a held View line comes back.
-	toast.post("New friend request",Toast.FRIENDS_ICON,"View",func() -> void: pass)
+	_check(pressed[0] == 101 and not toast.visible,"View runs once")
+	# A View closes its line; the line behind it shows after the pause.
+	toast.post("First",Toast.FRIENDS_ICON,"View",func() -> void: pass)
+	toast.post("Behind")
+	toast._action.pressed.emit()
+	_check(not toast.visible and toast._queue.size() == 1,"View closes its line and the next waits")
+	toast._process(Toast.PAUSE_SEC + 0.1)
+	_check(toast.text == "Behind","The line behind shows after the pause")
+	# The hub takes a plain line for its own notice; the next waiting line follows.
+	toast.dismiss()
 	toast.post("Room unavailable")
-	_check(toast.take_plain() == "Room unavailable" and toast.showing() and toast.text == "New friend request" and toast._action.visible,"The hub takes the plain line and the held View line comes back")
-	_check(toast.take_plain() == "" and toast.showing(),"A View line is never taken as a plain notice")
-	toast.post("Plain after")
-	toast.drop_actions()
-	_check(toast.showing() and toast.text == "Plain after" and toast._held.is_empty(),"Dropping action lines keeps the plain line and forgets the held View")
+	toast.post("New friend request",Toast.FRIENDS_ICON,"View",func() -> void: pass)
+	_check(toast.take_plain() == "Room unavailable" and not toast.showing(),"The hub takes the plain line")
+	toast._process(Toast.PAUSE_SEC + 0.1)
+	_check(toast.showing() and toast.text == "New friend request" and toast._action.visible and toast.take_plain() == "","The waiting View line shows next and is never taken as a plain notice")
+	toast.dismiss()
 	toast.post("Room available",Toast.FRIENDS_ICON,"View",func() -> void: pass)
 	toast.drop_actions()
 	_check(not toast.visible,"Dropping action lines closes a View line that shows")
@@ -104,10 +132,15 @@ func _component() -> void:
 	var safe := SafeArea.rect(toast.get_viewport())
 	_check(safe != toast.get_viewport().get_visible_rect() and safe.encloses(toast.card.get_global_rect()) and is_equal_approx(toast.card.position.y,safe.position.y + Toast.TOP) and is_equal_approx(toast.card.get_global_rect().get_center().x,safe.get_center().x),"It keeps inside the safe area under a camera cutout: safe %s card %s" % [safe,toast.card.get_global_rect()])
 	SafeArea.simulate(Rect2())
+	toast.dismiss()
 	toast.post("A long line that wraps ".repeat(8))
 	_check(toast.card.size.y > Toast.HEIGHT and toast.label.get_line_count() >= 2,"A long line grows the card instead of spilling out")
 	toast.queue_free()
 	await process_frame
+
+## Runs the pop-up's own clock for `seconds` in small steps.
+func _spin(toast: Toast,seconds: float) -> void:
+	for _i in int(ceilf(seconds / 0.05)): toast._process(0.05)
 
 func _in_app() -> void:
 	var viewport := SubViewport.new()
@@ -145,7 +178,7 @@ func _in_app() -> void:
 	await process_frame
 	_check(app.toast.card.get_global_rect().grow(0.5).encloses(app.toast.label.get_global_rect()),"On Friends its line sits inside the card: card %s line %s" % [app.toast.card.get_global_rect(),app.toast.label.get_global_rect()])
 	app.friends_flow.screen.notice.emit("Friends unavailable",false)
-	_check(app.toast.text == "Friends unavailable" and not app.toast._icon_disc.visible,"A Friends error keeps its text and the plain look")
+	_check(app.toast.text == "New friend request" and app.toast._queue.size() == 1 and not app.toast._queue[0].icon,"A Friends error waits behind the news and keeps the plain look")
 	app.toast.dismiss()
 	app.friends_flow.screen.close()
 	await process_frame
@@ -180,6 +213,16 @@ func _in_app() -> void:
 	app.notification_flow.service_friends()
 	for _i in 3: await process_frame
 	_check(not app.friends_flow.is_open() and not app.toast.waiting(),"A View from before an identity change does nothing")
+	# With a room open the news shows as the same pop-up with View, behind any line showing.
+	app.toast.dismiss()
+	app.relay_child = Node3D.new()
+	app.toast.post("First line")
+	app.notification_flow._friends_news("Sam sent a friend request")
+	_check(app.toast.text == "First line" and app.toast._queue.size() == 1 and app.toast._queue[0].action_text == Copy.FRIENDS_VIEW,"Friends news in a room waits its turn behind the line showing")
+	_spin(app.toast,Toast.SHOW_SEC + Toast.FADE_SEC * 2.0 + Toast.PAUSE_SEC + 0.3)
+	_check(app.toast.showing() and app.toast.text == "Sam sent a friend request" and app.toast._action.visible,"Then it shows with View in the room")
+	app.relay_child.free()
+	app.relay_child = null
 	# A live request hint on another screen reads the list once and offers View.
 	app.toast.dismiss()
 	requested = true

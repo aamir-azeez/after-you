@@ -141,10 +141,6 @@ class MatchMain extends PollenMain:
 		mode = "duels"
 		duels_flow.up = true
 
-class RoomStub extends Node3D:
-	var notes: Array[String] = []
-	func notification_deferred(message: String) -> void: notes.append(message)
-
 class MemoryStore extends RefCounted:
 	var values: Dictionary = {}
 	func load_scope(scope: String) -> Dictionary:
@@ -471,12 +467,12 @@ func _test_foreground_hosting_hint() -> void:
 	var other := event.duplicate(true); other.host_id = OWNER; other.event_id = OWNER+"_1"
 	screen.notification_flow.foreground_hint(other)
 	_check(not screen.toast.showing(),"A hosting hint for a friend without alerts shows nothing")
-	# A room keeps its own notes on its card.
-	var room := RoomStub.new()
+	# A room gets the same pop-up with View.
+	var room := Node3D.new()
 	screen.add_child(room)
 	screen.relay_child = room
 	screen.notification_flow.foreground_hint(event)
-	_check(not screen.toast.showing() and room.notes.size() == 1 and room.notes[0].ends_with("has a room ready"),"A hosting alert during a room shows on the room card, not the pop-up")
+	_check(screen.toast.showing() and screen.toast.text.ends_with("has a room ready") and screen.toast._action.visible,"A hosting alert during a room shows the pop-up with View too")
 	screen.relay_child = null
 	room.free()
 	screen.free()
