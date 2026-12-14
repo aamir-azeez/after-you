@@ -29,6 +29,11 @@ const WIDE_PAN := 0.05
 ## much lower it looks, so the ring round the feet stays in frame.
 const LOW_PULL := 1.35
 const LOW_DROP := 0.12
+## With a worn back ability (pillow, stones, slingshot, ring: they hang low
+## and spread past both sides): how much farther the camera stands, and how
+## much lower it looks.
+const BACK_PULL := 1.75
+const BACK_DROP := 0.08
 ## With a hat that raises the leaf (kit/wear_fit.gd lift_for, metres): the camera
 ## stands this much farther per metre raised and looks up half of it, so the
 ## raised leaf's top stays in frame and the feet stay where they were.
@@ -83,12 +88,13 @@ static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.
 static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, record_player := false) -> void:
 	var worn := Outfit.from(outfit)
 	var wide := Outfit.wide(worn)
+	var packed := worn.has(Outfit.BACK)
 	var reaching := false
 	for id: String in Outfit.items(worn):
 		if WearFit.reach(id) > REACH_MIN: reaching = true
 	var low := Outfit.low(worn, place)
 	var rise := WearFit.lift_for(str(worn.hat)) if worn.has("hat") else 0.0
-	if not wide and not reaching and not low and rise <= 0.0 and not record_player:
+	if not wide and not reaching and not low and not packed and rise <= 0.0 and not record_player:
 		camera.look_at_from_position(CAMERA_AT, LOOK_AT)
 		return
 	var target := LOOK_AT + Vector3(WIDE_PAN if wide else 0.0, REACH_LIFT if wide or reaching else 0.0, 0)
@@ -96,6 +102,9 @@ static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipO
 	if record_player:
 		target.x += PLAYER_PAN
 		pull = maxf(pull, PLAYER_PULL)
+	if packed:
+		target.y -= BACK_DROP
+		pull = maxf(pull, BACK_PULL)
 	target.y += rise * RISE_LIFT
 	pull += rise * RISE_PULL
 	if low:
