@@ -24,6 +24,7 @@ const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
+const Stage = preload("res://presentation/kit/pip_stage.gd")
 const Outfit = preload("res://services/outfit.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
@@ -87,6 +88,7 @@ static func dropped_pip(item_id: String) -> Control:
 	pip.name = "PollenItemBloomPip"
 	# A result page's pip: a worn foot ring shows here.
 	pip.place = PipOutfit.STAGE
+	pip.face = Stage.CELEBRATE
 	pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	pip.wear(OwnLook.with_pack(Outfit.of(item_id, true)))
 	return pip

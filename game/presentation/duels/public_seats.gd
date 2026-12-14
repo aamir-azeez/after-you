@@ -42,7 +42,7 @@ class Ring extends Control:
 ## One seat: {open, you, label, look} plus `name` (the words under it). A taken
 ## seat that is this player's is their own pip. `slot` picks the pip colour.
 ## With `tap`, the seat is a flat button that calls tap() (a ring to join there). Without `named`, no words under it (a lobby tile).
-static func seat(held: Dictionary, slot: int, edge: float, lit: bool = false, tap: Callable = Callable(), font_size: int = 13, named: bool = true) -> Control:
+static func seat(held: Dictionary, slot: int, edge: float, lit: bool = false, tap: Callable = Callable(), font_size: int = 13, named: bool = true, face: StringName = Kit.PipStage.REST_FACE) -> Control:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -52,7 +52,7 @@ static func seat(held: Dictionary, slot: int, edge: float, lit: bool = false, ta
 		ring.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		column.add_child(ring)
 	else:
-		column.add_child(Kit.pip(Vector2(edge * 0.86, edge), Kit.FIRST_PIP if slot % 2 == 0 else Kit.SECOND_PIP, held.get("you", false), held.get("look", {}), Kit.PipOutfit.STAGE))
+		column.add_child(Kit.pip(Vector2(edge * 0.86, edge), Kit.FIRST_PIP if slot % 2 == 0 else Kit.SECOND_PIP, held.get("you", false), held.get("look", {}), Kit.PipOutfit.STAGE, face))
 	if named:
 		var words := Kit.text(str(held.get("name", "")), font_size, UiTokens.CREAM if not held.get("open", false) else UiTokens.SOFT)
 		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -12,6 +12,13 @@ const Outfit = preload("res://services/outfit.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const WearFit = preload("res://presentation/kit/wear_fit.gd")
 
+const Look = preload("res://presentation/spirit_look.gd")
+## The face every pip rests in, and the one a pip wears on a win (a result,
+## a placing, a prize): every celebrating surface passes CELEBRATE, so the
+## look is set here and nowhere else.
+const REST_FACE := Look.NORMAL
+const CELEBRATE := Look.HAPPY
+
 const CAMERA_AT := Vector3(0.0, 0.66, 2.45)
 const LOOK_AT := Vector3(0.0, 0.53, 0.0)
 const FOV := 24.0
@@ -75,13 +82,14 @@ static func build(view: SubViewport, pip: Node3D, outfit: Dictionary) -> Camera3
 ## A pip for the studio, in `color`, wearing `outfit`, drawn for `place`
 ## (pip_outfit.gd PLACES: a picture of a pip unless a room, result or
 ## Wardrobe page says otherwise).
-static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.STUDIO) -> SpiritVisual:
+static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, face: StringName = REST_FACE) -> SpiritVisual:
 	var made := SpiritVisual.new(color)
 	made.ground_ring.visible = false
 	made.ground_shadow.visible = false
 	made.set_expression_role("a")
 	made.set_place(place)
 	made.wear(outfit)
+	if face != REST_FACE: made.set_expression(face, true)
 	return made
 
 ## Points the camera at the pip, pulled back for an outfit reaching past the

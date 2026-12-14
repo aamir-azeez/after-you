@@ -420,7 +420,7 @@ func _build_pair() -> void:
 		if _gold: outfit.erase("leaf")
 		var pivot := Node3D.new()
 		pair.add_child(pivot)
-		var spirit: Node3D = Stage.pip(colours[index], outfit)
+		var spirit: Node3D = Stage.pip(colours[index], outfit, PipOutfit.STUDIO, Stage.CELEBRATE)
 		var yaw := FACING if index == 0 else -FACING
 		spirit.facing_target = yaw
 		spirit.facing.rotation.y = yaw
