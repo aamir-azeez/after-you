@@ -198,7 +198,7 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 		payload.erase("turn_looks")
 	# So does a packed room's word that both members read packed turns.
 	if payload.has("packed_recordings"):
-		result["packed_recordings"] = payload["packed_recordings"] == true
+		result["packed_recordings"] = Typed.equal(payload["packed_recordings"], true)
 		payload.erase("packed_recordings")
 	# So does a poll's redo state (X-AfterYou-Poll-Redo); redo_client.gd checks it.
 	if payload.has("redo") and payload.has("revision"):

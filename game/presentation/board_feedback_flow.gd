@@ -1,4 +1,5 @@
 extends RefCounted
+const Typed = preload("res://services/typed_values.gd")
 ## What a player hears about a together run's leaderboard time, after the run:
 ## - line_for(): the end-of-run card's line (presentation/board_status_line.gd).
 ##   It shows at once from what the phone knows (the run's own final
@@ -91,7 +92,7 @@ func line_for(snapshot: Dictionary, chapter_key: String) -> Control:
 	line.show_status(guess)
 	var open := OpenTurns.pinned(Registry.definition(chapter_key))
 	# An open turns duel room's run is checked only from a member's post (backend v2/room.ts postedRun), so it is posted whatever the board read says.
-	var proof: bool = open and snapshot.get("duel") == true
+	var proof: bool = open and Typed.equal(snapshot.get("duel"), true)
 	if gated and _should_post(run, guess, kept): _read_then_post(client, run, str(snapshot.room_id), line, proof)
 	elif client != null and not run.assisted:
 		# Open turns fingerprints: the server keeps only fingerprints, so this phone posts the run (WIRE.md section 10), once.

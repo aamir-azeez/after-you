@@ -1,4 +1,5 @@
 extends CanvasLayer
+const Typed = preload("res://services/typed_values.gd")
 ## The app's one pop-up: a cream card near the top of the screen that says a
 ## short line for SHOW_SEC and then goes.
 ##
@@ -266,13 +267,13 @@ func _run_wanted() -> void:
 	action.call()
 
 func _reduced() -> bool:
-	return reduced_motion.is_valid() and reduced_motion.call() == true
+	return reduced_motion.is_valid() and Typed.equal(reduced_motion.call(), true)
 
 ## Sizes the card for its line and sets it in the safe area.
 func _place() -> void:
 	if not is_inside_tree() or _current.is_empty(): return
 	var safe := SafeArea.rect(get_viewport())
-	_header = in_header.is_valid() and in_header.call() == true
+	_header = in_header.is_valid() and Typed.equal(in_header.call(), true)
 	var width := minf(HEADER_WIDTH, safe.size.x * 0.42) if _header else minf(WIDTH, safe.size.x - SIDE_GAP * 2.0)
 	var news := _icon_disc.visible
 	var left := 12.0 if news else 20.0
@@ -321,7 +322,7 @@ func _process(delta: float) -> void:
 			return
 	if _fade < 0: return
 	_current.left -= delta
-	if _header != (in_header.is_valid() and in_header.call() == true): _place()
+	if _header != (in_header.is_valid() and Typed.equal(in_header.call(), true)): _place()
 	_draw_bar()
 	if _current.left > 0.0: return
 	if not _held.is_empty():

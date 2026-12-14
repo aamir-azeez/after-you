@@ -1,4 +1,5 @@
 extends Control
+const Typed = preload("res://services/typed_values.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SafetyStore = preload("res://services/safety_store.gd")
 ## Optional replay memories follow verified physical player slots. One read batch
@@ -200,7 +201,7 @@ func position_over_spirits(camera: Camera3D, actors: Dictionary, safe_rect: Rect
 		# Only the intended role label is replaced by a visible memory. Other
 		# character labels and actors without photos retain their own visibility.
 		for child: Node in actor.get_children():
-			if child is Label3D and child.get_meta("replay_role_badge", false) == true:
+			if child is Label3D and Typed.equal(child.get_meta("replay_role_badge", false), true):
 				covered_badges.append(child)
 	_update_role_badges(covered_badges)
 

@@ -80,7 +80,7 @@ func offer(receipt: Dictionary, continuation: Callable, automatic: bool = false,
 	if _session.has_method("photos_on") and (not _session.photos_on() or not await _session.photo_gate_allowed(str(receipt.get("room_id", "")))):
 		if continuation.is_valid(): continuation.call()
 		return
-	if automatic and resume_entry.is_empty() and prompts_enabled.is_valid() and prompts_enabled.call() == false:
+	if automatic and resume_entry.is_empty() and prompts_enabled.is_valid() and Typed.equal(prompts_enabled.call(), false):
 		invalidate()
 		# Preserve later manual editing even when the player disables prompts.
 		# A local-media failure never rolls back an accepted gameplay turn.
@@ -329,7 +329,7 @@ func _card(title: String, line: String) -> Control:
 	_back_action = _continue
 	var root: Control = _host._photo_overlay()
 	var card: Control = Polaroid.new()
-	card.reduced_motion = reduced_motion.is_valid() and reduced_motion.call() == true
+	card.reduced_motion = reduced_motion.is_valid() and Typed.equal(reduced_motion.call(), true)
 	root.add_child(card)
 	var font: Variant = _host.get("title_font")
 	card.build(title, line, font if font is Font else null)

@@ -1,4 +1,5 @@
 extends RefCounted
+const Typed = preload("res://services/typed_values.gd")
 ## Public, authored keepsake identities. No room, player or friend information.
 ## A registered chapter lists its places in its descriptor ("keepsakes", in
 ## content/chapters/); this file works out the browse order.
@@ -52,8 +53,8 @@ static func variant_count(earned: Array, free_only: bool = false) -> int:
 		if not item is Dictionary: continue
 		var place := by_id(str(item.get("id", "")))
 		if place.is_empty() or (free_only and paid(place)): continue
-		if item.get("solo", false) == true: count += 1
-		if item.get("friend", false) == true: count += 1
+		if Typed.equal(item.get("solo", false), true): count += 1
+		if Typed.equal(item.get("friend", false), true): count += 1
 	return count
 
 ## Whether a place is paid content: a place of a premium chapter (its registry descriptor).

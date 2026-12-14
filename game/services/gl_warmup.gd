@@ -1,4 +1,5 @@
 extends Node
+const Typed = preload("res://services/typed_values.gd")
 ## Compiles the GL programs the chapters draw, once, offscreen, while Home is
 ## idle, so the first open of a chapter after an install or an update, and the
 ## lamps and faded floors its replays reach, never compile a program in a frame.
@@ -218,7 +219,7 @@ static func label_key(label: Label3D) -> Dictionary:
 	fresh.free()
 	var font: Font = label.font if label.font != null else ThemeDB.fallback_font
 	while font is FontVariation and (font as FontVariation).base_font != null: font = (font as FontVariation).base_font
-	if font != null and font.get("multichannel_signed_distance_field") == true: key["msdf"] = true
+	if font != null and Typed.equal(font.get("multichannel_signed_distance_field"), true): key["msdf"] = true
 	return key
 
 ## What the warm-up draws, in order: ["m", index] into MATERIALS, ["s", index]

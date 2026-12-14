@@ -402,7 +402,7 @@ func _load() -> void:
 		var value: Variant = parsed.scopes[key]
 		if not key is String or not key.contains("|") or not value is Dictionary: continue
 		var kept_username: Variant = value.get("username", "")
-		var scope := {"enabled": value.get("enabled") == true, "own": _blank_own(), "names": {}, "usernames": value.get("usernames") == true,
+		var scope := {"enabled": Typed.equal(value.get("enabled"), true), "own": _blank_own(), "names": {}, "usernames": Typed.equal(value.get("usernames"), true),
 			"username": kept_username if kept_username is String and (kept_username.is_empty() or Usernames.valid_remote(kept_username)) else ""}
 		var mine: Variant = value.get("own")
 		if mine is Dictionary and mine.get("choice", "") in CHOICES + [""] and mine.get("state", "") in ["", PENDING, SYNCED, REFUSED]:
@@ -410,7 +410,7 @@ func _load() -> void:
 			var confirmed: Variant = mine.get("confirmed", "")
 			if name is String and (name.is_empty() or _well_formed(name)):
 				scope.own = {"choice": mine.choice, "name": name, "revision": Typed.as_int(mine.get("revision"), 0), "state": mine.state,
-					"code": str(mine.get("code", "")).left(40), "asked": mine.get("asked") == true, "confirmed": confirmed if confirmed is String and _well_formed(confirmed) else ""}
+					"code": str(mine.get("code", "")).left(40), "asked": Typed.equal(mine.get("asked"), true), "confirmed": confirmed if confirmed is String and _well_formed(confirmed) else ""}
 		var names: Variant = value.get("names")
 		if names is Dictionary:
 			for player: Variant in names:

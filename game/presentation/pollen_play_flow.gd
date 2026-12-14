@@ -1,4 +1,5 @@
 extends Node
+const Typed = preload("res://services/typed_values.gd")
 ## Opens the Pollen page (presentation/pollen_play_page.gd, pollen board 7b)
 ## from the balance on any Pollen chip (Home, the Wardrobe, the Pollen store),
 ## from Settings or from the Pollen store's "Earn Pollen free by playing", and
@@ -170,7 +171,7 @@ func _plus_pressed(where: String = "") -> void:
 func _fruits_pressed(where: String = "") -> void:
 	if where == FROM_FRUITS or not fruits_route.is_valid(): return
 	var from := "pollen" if is_open() else "home"
-	_when_answered(func() -> bool: return fruits_route.call(from) == true)
+	_when_answered(func() -> bool: return Typed.equal(fruits_route.call(from), true))
 
 func open_from_home() -> void:
 	_open("home")

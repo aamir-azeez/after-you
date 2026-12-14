@@ -348,7 +348,7 @@ func _normalize_room(value: Dictionary) -> Dictionary:
 		"remote_activity_sequence":int(value.get("remote_activity_sequence",0)),
 		"activity_at":timestamp,
 		"family":str(value.get("family","unknown")),
-	}.merged({"partner_left":true} if value.get("partner_left") == true else {}).merged(_partner_reaction(value)).merged({"redo":value.redo.duplicate()} if valid_redo(value.get("redo")) else {}).merged(_open_turns(value))
+	}.merged({"partner_left":true} if Typed.equal(value.get("partner_left"), true) else {}).merged(_partner_reaction(value)).merged({"redo":value.redo.duplicate()} if valid_redo(value.get("redo")) else {}).merged(_open_turns(value))
 
 ## An open turns room in play (to clients that send X-AfterYou-Open-Turns): its
 ## turn and cap, and the slot that played turn 1, worked out from whose turn
@@ -357,7 +357,7 @@ func _normalize_room(value: Dictionary) -> Dictionary:
 static func _open_turns(value: Dictionary) -> Dictionary:
 	var open: Variant = value.get("open_turns")
 	if not valid_open_turns(open) or value.get("status") not in ["your_turn","waiting_for_their_turn"] or not value.get("membership") is Dictionary: return {}
-	var mine := "p0" if value.membership.get("you_are_host") == true else "p1"
+	var mine := "p0" if Typed.equal(value.membership.get("you_are_host"), true) else "p1"
 	var playing := mine if value.status == "your_turn" else ("p1" if mine == "p0" else "p0")
 	var first := playing if int(open.turn) % 2 == 1 else ("p1" if playing == "p0" else "p0")
 	return {"open_turns": {"turn": int(open.turn), "cap": int(open.cap), "first_slot": first}}
@@ -382,13 +382,13 @@ static func valid_redo(value: Variant) -> bool:
 static func _partner_reaction(value: Dictionary) -> Dictionary:
 	var face := EndReactionStore.Catalog.shown_face(value.get("partner_reaction"))
 	if face.is_empty() or not value.get("membership") is Dictionary: return {}
-	return {"partner_reaction": {"face": face, "color": SpiritLook.SLOT_COLOR_NAMES["p1" if value.membership.get("you_are_host") == true else "p0"]}}
+	return {"partner_reaction": {"face": face, "color": SpiritLook.SLOT_COLOR_NAMES["p1" if Typed.equal(value.membership.get("you_are_host"), true) else "p0"]}}
 
 ## The room partner's display name an entry carries (to clients that send
 ## X-AfterYou-Display-Names while the server shows names), kept for every screen.
 func _note_partner_name(value: Dictionary, membership: Dictionary) -> void:
 	if not value.has("partner_name") or _binding.is_empty(): return
-	var partner: Variant = membership.get("guest_id") if membership.get("you_are_host") == true else membership.get("host_id")
+	var partner: Variant = membership.get("guest_id") if Typed.equal(membership.get("you_are_host"), true) else membership.get("host_id")
 	if partner is String and partner != _binding.player_id: DisplayNames.shared().note_partner(str(_binding.server), str(_binding.player_id), partner, value.partner_name, str(value.get("room_id", "")))
 
 ## How many of the optional keys a room carries: partner_left (true only, to

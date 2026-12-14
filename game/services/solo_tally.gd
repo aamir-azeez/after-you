@@ -122,7 +122,7 @@ func _load() -> void:
 	if open_plays == null or not _count(Typed.as_dict(parsed.get("open")).get("ticks"), MAX_TICKS): return
 	if not pending.is_empty() and (pending_plays == null or not _count(pending.get("ticks"), MAX_TICKS) or not _count(pending.get("seq"), MAX_SEQ) or int(pending.seq) < 1): return
 	if not _count(parsed.get("next_seq"), MAX_SEQ) or int(parsed.next_seq) < 1 or not _count(parsed.get("sent_at"), 9007199254740991): return
-	_on = parsed.get("on") == true
+	_on = Typed.equal(parsed.get("on"), true)
 	_next_seq = Typed.as_int(parsed.next_seq)
 	_sent_at = Typed.as_int(parsed.sent_at)
 	_open = {"ticks": Typed.as_int(parsed.open.ticks), "plays": open_plays}

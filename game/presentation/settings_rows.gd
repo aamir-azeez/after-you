@@ -1,4 +1,5 @@
 extends RefCounted
+const Typed = preload("res://services/typed_values.gd")
 ## Everything Settings holds, as data: the categories in the rail and one row
 ## per setting. presentation/settings_flow.gd draws a category's rows with the
 ## shared builders in presentation/settings_kit.gd and saves through Main.
@@ -209,7 +210,7 @@ static func value_text(row: Dictionary, value: Variant) -> String:
 		for option: Array in row.options:
 			if str(option[0]) == str(value): return str(option[1])
 		return ""
-	var text := PlayerCopy.SETTINGS_ON if value == true else PlayerCopy.SETTINGS_OFF
+	var text := PlayerCopy.SETTINGS_ON if Typed.equal(value, true) else PlayerCopy.SETTINGS_OFF
 	return PlayerCopy.SETTINGS_SUMMARY_NAMED % [row.summary, text] if row.has("summary") else text
 
 ## A category's line under its name in the rail. value_of reads a row's value.

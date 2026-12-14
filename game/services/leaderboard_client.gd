@@ -118,7 +118,7 @@ static func name_shown(owner: String, choice_path: String = CHOICE_PATH) -> bool
 	if owner.is_empty(): return false
 	if _shared != null and _shared._owner == owner and _shared._choice_path == choice_path: return _shared.show_name()
 	var mine: Variant = _read_choices_at(choice_path).get(owner)
-	return mine is Dictionary and mine.get("show") == true
+	return mine is Dictionary and Typed.equal(mine.get("show"), true)
 
 func _tell_listeners() -> void:
 	var tree: SceneTree = _api.get_tree() if is_instance_valid(_api) and _api.is_inside_tree() else null
@@ -263,7 +263,7 @@ static func _hash(value: Variant) -> bool:
 func _read_choice() -> Dictionary:
 	var mine: Variant = _read_choices().get(_owner)
 	if mine is Dictionary and mine.get("show") is bool and mine.get("pending") is bool:
-		return {"show": mine.show, "pending": mine.pending, "synced": mine.get("synced", false) == true}
+		return {"show": mine.show, "pending": mine.pending, "synced": Typed.equal(mine.get("synced", false), true)}
 	return {"show": false, "pending": false, "synced": false}
 
 func _write_choice() -> bool:

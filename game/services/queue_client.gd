@@ -187,7 +187,7 @@ func _settle(mode: String, number: int, response: Dictionary) -> Dictionary:
 	if not data is Dictionary or not _readable(data): return {"ok": false, "code": "invalid_queue", "retryable": true, "status": 0}
 	WalletReply.note_duel(_server(), _owner, data, DuelEnergy.shared())
 	_apply(mode, number, data)
-	return {"ok": true, "entries": entries(mode), "refunded": data.get("refunded") == true}
+	return {"ok": true, "entries": entries(mode), "refunded": Typed.equal(data.get("refunded"), true)}
 
 func _server() -> String:
 	var base: Variant = _api.get("base_url") if is_instance_valid(_api) else null
@@ -265,8 +265,8 @@ static func valid_entry(raw: Variant) -> Dictionary:
 				if id is String and not id.is_empty(): who.append(id)
 		found = {"match_id": made.match_id, "level": str(made.get("level", "")), "room_id": str(made.get("room_id", "")), "duel_id": str(made.get("duel_id", "")),
 			"board": str(made.get("board", "")), "members": who, "expires_ms": Typed.as_int(made.get("expires_in_ms"), -1)}
-	return {"entry_id": entry_id, "state": raw.state, "refunded": raw.get("refunded") == true, "levels": keys, "wait_s": Typed.as_int(raw.get("shortest_wait_s"), -1),
-		"party": raw.get("party") == true, "members": members, "match": found}
+	return {"entry_id": entry_id, "state": raw.state, "refunded": Typed.equal(raw.get("refunded"), true), "levels": keys, "wait_s": Typed.as_int(raw.get("shortest_wait_s"), -1),
+		"party": Typed.equal(raw.get("party"), true), "members": members, "match": found}
 
 static func _sorted(values: Array) -> Array:
 	var copy := values.duplicate()

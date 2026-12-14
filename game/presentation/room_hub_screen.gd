@@ -1165,7 +1165,7 @@ func _ask_leave(room: Dictionary, opener: Control) -> void:
 	if _removing or is_instance_valid(_modal): return
 	var friend := _friend(room)
 	_modal = InGameModal.open(_root,"RoomLeaveModal",PlayerCopy.ROOM_LEAVE_TITLE,PlayerCopy.ROOM_LEAVE_SUBTITLE % [str(room.get("chapter_title","")),friend],opener)
-	_modal.label(PlayerCopy.ROOM_LEAVE_BODY_LAST % friend if room.get("partner_left") == true else PlayerCopy.photo_words(PlayerCopy.ROOM_LEAVE_BODY, PlayerCopy.ROOM_LEAVE_BODY_NO_PHOTOS) % friend)
+	_modal.label(PlayerCopy.ROOM_LEAVE_BODY_LAST % friend if Typed.equal(room.get("partner_left"), true) else PlayerCopy.photo_words(PlayerCopy.ROOM_LEAVE_BODY, PlayerCopy.ROOM_LEAVE_BODY_NO_PHOTOS) % friend)
 	var phone := HBoxContainer.new()
 	phone.name = "LeavePhoneLine"
 	phone.add_theme_constant_override("separation",10)

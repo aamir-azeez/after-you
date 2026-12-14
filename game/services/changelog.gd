@@ -139,7 +139,7 @@ static func earlier_entries(current: String, path: String = PATH, archive_path: 
 ## The one rule for paid lines: with `paid_hidden`, a highlight or paragraph marked
 ## "paid" is left out.
 static func hides_line(line: Dictionary, paid_hidden: bool) -> bool:
-	return paid_hidden and line.get("paid", false) == true
+	return paid_hidden and Typed.equal(line.get("paid", false), true)
 
 ## Entries without their paid highlights (hides_line), and without a version left
 ## with none. Without `paid_hidden`, `entries` come back unchanged.

@@ -1,4 +1,5 @@
 extends Node
+const Typed = preload("res://services/typed_values.gd")
 ## Settings: one page with the player's spirit and the page title on top, a
 ## rail of categories on the left (each with a live summary) and the chosen
 ## category's rows on a cream panel on the right. Every row comes from the
@@ -506,7 +507,7 @@ func _confirm_on(row: Dictionary) -> void:
 	modal.label(str(ask.body))
 	modal.add_actions(str(ask.accept), func():
 		# A second tap before the card goes writes nothing more.
-		if modal.is_queued_for_deletion() or _value(row) == true: return
+		if modal.is_queued_for_deletion() or Typed.equal(_value(row), true): return
 		modal.close(false)
 		if is_open(): _save_change(row, true), PlayerCopy.SETTINGS_CANCEL)
 	modal.closed.connect(refresh)

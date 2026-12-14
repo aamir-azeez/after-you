@@ -605,11 +605,11 @@ func _for_room(room_id: String) -> RefCounted:
 	return result if result is RefCounted else null
 
 func _factory_current() -> bool:
-	return _context_factory == null or (_context_factory.has_method("current") and _context_factory.current() == true)
+	return _context_factory == null or (_context_factory.has_method("current") and Typed.equal(_context_factory.current(), true))
 
 func _context_current(context: RefCounted) -> bool:
 	if _context_factory == null: return context == null
-	return context != null and context.has_method("current") and context.current() == true
+	return context != null and context.has_method("current") and Typed.equal(context.current(), true)
 
 func _net(method: int, path: String, body: Dictionary, ticket: int, context: RefCounted) -> Dictionary:
 	if not _same(ticket):

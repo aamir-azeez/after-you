@@ -1,4 +1,5 @@
 extends RefCounted
+const Typed = preload("res://services/typed_values.gd")
 ## Public duels' glue (boards 1 to 6), owned by the duels flow
 ## (presentation/duels/duels_flow.gd), which hosts the lobby and the pages over
 ## it. Every request goes through services/public_duels_client.gd, and every
@@ -112,7 +113,7 @@ func open_list() -> void:
 ## lobby's word, else the safety client's last answer, else one ask. Anything but a clear "not
 ## accepted" answers true.
 func _rules_accepted() -> bool:
-	if _public().get("rules") == true: return true
+	if Typed.equal(_public().get("rules"), true): return true
 	var safety := _safety()
 	if safety == null or safety.terms_accepted: return true
 	if not await safety.check_terms(): return true

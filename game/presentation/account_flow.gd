@@ -183,7 +183,7 @@ func show_hosting_access(detail: VBoxContainer, response: Dictionary) -> void:
 	if not is_instance_valid(detail): return
 	var items: Array = []
 	var data: Variant=response.get("data")
-	var verified: bool=response.get("ok",false)==true and data is Dictionary and Typed.equal(data.get("status"), "verified") and data.get("full_journey") is bool
+	var verified: bool=Typed.equal(response.get("ok",false), true) and data is Dictionary and Typed.equal(data.get("status"), "verified") and data.get("full_journey") is bool
 	var elsewhere := false
 	if verified and data.full_journey:
 		items.append(SettingsKit.detail_text("Full Journey confirmed",true))

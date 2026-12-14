@@ -447,8 +447,8 @@ func _load() -> void:
 	for key: Variant in parsed.scopes:
 		var value: Variant = parsed.scopes[key]
 		if not key is String or not key.contains("|") or not value is Dictionary: continue
-		var on: bool = value.get("enabled") == true
-		var scope := {"enabled": on, "packs": on and value.get("packs") == true, "part": {}, "paid": [], "unlocks": [], "baseline": value.get("baseline") == true, "opened": []}
+		var on: bool = Typed.equal(value.get("enabled"), true)
+		var scope := {"enabled": on, "packs": on and Typed.equal(value.get("packs"), true), "part": {}, "paid": [], "unlocks": [], "baseline": Typed.equal(value.get("baseline"), true), "opened": []}
 		if value.get("opened") is Array: _open_levels(scope, value.opened)
 		var saved: Variant = value.get("part")
 		if saved is Dictionary and not saved.is_empty(): scope.part = checked_part(saved.merged({"schema_version": 1}))

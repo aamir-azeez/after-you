@@ -132,7 +132,7 @@ func _maybe_offer() -> void:
 		if is_instance_valid(_offer_modal) and platform.link_state != PlatformGames.LINK_OFFER: _offer_modal.close(false)
 		return
 	if is_instance_valid(_offer_modal): return
-	if host.mode != "home" or _modal_open() or is_instance_valid(host.get("_chapter_opening")) or host.get("application_backgrounded") == true:
+	if host.mode != "home" or _modal_open() or is_instance_valid(host.get("_chapter_opening")) or Typed.equal(host.get("application_backgrounded"), true):
 		if not _offer_retry:
 			_offer_retry = true
 			await host.get_tree().create_timer(1.0).timeout
@@ -195,7 +195,7 @@ func before_new_identity(report: Callable = Callable()) -> String:
 ## waits for the next Home moment). Open replays and OK both count as seen, until more stop fitting.
 func _maybe_backup_limit() -> void:
 	if not BackupLimit.due() or is_instance_valid(_limit_modal) or is_instance_valid(_offer_modal): return
-	if host.mode != "home" or _modal_open() or is_instance_valid(host.get("_chapter_opening")) or host.get("application_backgrounded") == true: return
+	if host.mode != "home" or _modal_open() or is_instance_valid(host.get("_chapter_opening")) or Typed.equal(host.get("application_backgrounded"), true): return
 	_limit_modal = InGameModal.open(host.ui, "BackupLimitModal", PlayerCopy.BACKUP_FULL_TITLE, PlayerCopy.BACKUP_FULL_BODY)
 	_limit_modal.closed.connect(func() -> void: BackupLimit.acknowledge())
 	_limit_modal.add_actions(PlayerCopy.BACKUP_FULL_OPEN, func() -> void:
@@ -438,7 +438,7 @@ func restore_identity(provider: String, get_credential: Callable, restart: bool)
 func _pending(provider: String) -> Dictionary:
 	var read: Dictionary = await host._await_secret(host.secrets.get_secret(PENDING_SECRET))
 	var payload: Variant = read.get("payload")
-	if read.get("ok", false) and payload is Dictionary and payload.get("found") == true and payload.get("value") is String:
+	if read.get("ok", false) and payload is Dictionary and Typed.equal(payload.get("found"), true) and payload.get("value") is String:
 		var saved: Variant = JSON.parse_string(payload.value)
 		if _valid_pending(saved, provider): return saved
 	var pending := {"schema_version": 1, "provider": provider, "idempotency_key": RoomsApi.new_key(),

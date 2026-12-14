@@ -100,7 +100,7 @@ func erase_owner(owner: String) -> bool:
 func sync_native(owner: String, local_request: Callable) -> Array[Dictionary]:
 	if _owner(owner) and local_request.is_valid():
 		var found: Variant = await local_request.call("recovered", "")
-		if found is Dictionary and found.get("ok", false) and found.get("recovered") == true and found.get("photo") is Dictionary:
+		if found is Dictionary and found.get("ok", false) and Typed.equal(found.get("recovered"), true) and found.get("photo") is Dictionary:
 			var attached := attach_photo(owner, str(found.get("request_id", "")), found.photo)
 			if attached or not has_request(owner, str(found.get("request_id", ""))):
 				await local_request.call("forget_recovered", str(found.photo.get("photo_id", "")))

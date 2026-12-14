@@ -133,7 +133,7 @@ func can_accept() -> bool: return _can("first_player_id") and _view.get("request
 func can_cancel() -> bool: return _can("second_player_id") and _view.get("request") is Dictionary and _view.request.status == "pending"
 ## Play my turn again (version 2 reads): the server says this player may record their saved
 ## first turn again now, because the friend's phone has not fetched it.
-func replace_open() -> bool: return _can("first_player_id") and _view.get("replace_open") == true
+func replace_open() -> bool: return _can("first_player_id") and Typed.equal(_view.get("replace_open"), true)
 ## The room's start over request as the last version 2 read showed it, or {}.
 func start_over() -> Dictionary:
 	var request: Variant = _view.get("start_over") if _ready_view() else null

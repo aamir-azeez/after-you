@@ -371,7 +371,7 @@ func _load() -> void:
 		for item: Variant in (value.unseen_fruits if value.get("unseen_fruits") is Array else []):
 			var kept := checked_fruit_receipt(item)
 			if not kept.is_empty(): unseen_fruits.append(kept)
-		_scopes[key] = {"pending": value.get("pending") == true, "empty": clampi(Typed.as_int(value.get("empty"), 0), 0, MAX_EMPTY), "since": maxi(0, Typed.as_int(value.get("since"), 0)), "failed": str(value.get("failed")) if str(value.get("failed", "")) in FAILURES else "",
+		_scopes[key] = {"pending": Typed.equal(value.get("pending"), true), "empty": clampi(Typed.as_int(value.get("empty"), 0), 0, MAX_EMPTY), "since": maxi(0, Typed.as_int(value.get("since"), 0)), "failed": str(value.get("failed")) if str(value.get("failed", "")) in FAILURES else "",
 			"unseen": unseen.slice(-MAX_UNSEEN), "unseen_fruits": unseen_fruits.slice(-MAX_UNSEEN)}
 
 func _save() -> bool:

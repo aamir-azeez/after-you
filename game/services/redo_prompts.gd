@@ -113,7 +113,7 @@ func _load() -> void:
 	if gone is Array:
 		for key: Variant in gone:
 			if key is String and key.length() <= 64: _dismissed[key] = true
-	_alerts_asked = value.get("alerts_asked") == true
+	_alerts_asked = Typed.equal(value.get("alerts_asked"), true)
 	_trim(_turns)
 	_trim(_dismissed)
 

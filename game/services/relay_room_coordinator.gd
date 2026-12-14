@@ -689,7 +689,7 @@ func _note_redo(response: Dictionary) -> void:
 ## The room partner's display name that came beside an accepted reply
 ## (rooms_api.gd takes it out of the room), for the names this phone keeps.
 func _note_packed(response: Dictionary) -> void:
-	if response.get("packed_recordings") == true and RoomsApi.packed_supported: _packed_room = true
+	if Typed.equal(response.get("packed_recordings"), true) and RoomsApi.packed_supported: _packed_room = true
 
 ## Whether this phone records the room's turns packed (core/v2/recording_codec.gd).
 ## Open turns record packed whatever this says (core/physical/runtime.gd).
@@ -783,7 +783,7 @@ func commit(recording: Dictionary, tries: int = 0, face: String = "", track: Arr
 	if checked.is_empty(): checked = _verify_recording(recording, _room_now())
 	# Open turns: a pass is saved unfinished, once its memory is over, unless this turn must finish the stage.
 	var open: Variant = _room_now().get("open_turns")
-	var passing: bool = recording.get("role") == "b" and recording.get("completed") == false and open is Dictionary
+	var passing: bool = recording.get("role") == "b" and Typed.equal(recording.get("completed"), false) and open is Dictionary
 	if passing and (bool(open.get("must_finish", false)) or JSON.stringify(recording).to_utf8_buffer().size() > int(open.get("pass_bytes", 0))):
 		return _error("incomplete_recording", PlayerCopy.RELAY_ROOM_COORDINATOR_D74CA6BA0A5A)
 	if not checked.valid or not (checked.get("snapshot", {}).get("can_commit", false) or (passing and checked.get("ready", false))):
@@ -1726,7 +1726,7 @@ func _valid_pending(value: Variant) -> bool:
 	var body: Dictionary = value.body
 	var keys := ["base_revision", "idempotency_key", "branch", "recording"] if value.operation == "turns" else ["base_revision", "idempotency_key", "branch", "stage_index"]
 	# Open turns: a pass is a later turn that does not finish the stage, so it carries no checkpoint.
-	var passing: bool = Typed.equal(value.operation, "turns") and body.get("recording") is Dictionary and Typed.equal(body.recording.get("role"), "b") and body.recording.get("completed") == false and value.origin.get("open_turns") is Dictionary
+	var passing: bool = Typed.equal(value.operation, "turns") and body.get("recording") is Dictionary and Typed.equal(body.recording.get("role"), "b") and Typed.equal(body.recording.get("completed"), false) and value.origin.get("open_turns") is Dictionary
 	if Typed.equal(value.operation, "turns") and body.get("recording") is Dictionary and Typed.equal(body.recording.get("role"), "b") and not passing:
 		keys.append("checkpoint")
 	if Typed.equal(value.operation, "turns") and body.has("tries"):

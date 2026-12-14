@@ -63,13 +63,13 @@ static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dicti
 	var completed: Variant = save_data.get("completed")
 	if completed is Dictionary:
 		for id: Variant in completed:
-			if id is String and _matches(id, LEVEL_ID) and completed[id] == true: bundle.completed[id] = true
+			if id is String and _matches(id, LEVEL_ID) and Typed.equal(completed[id], true): bundle.completed[id] = true
 	var removed: Variant = save_data.get("removed_replays")
 	if removed is Dictionary:
 		for id: Variant in removed:
 			if not id is String or not _matches(id, LEVEL_ID) or not removed[id] is Dictionary: continue
 			for digest: Variant in removed[id]:
-				if digest is String and _matches(digest, DIGEST) and removed[id][digest] == true:
+				if digest is String and _matches(digest, DIGEST) and Typed.equal(removed[id][digest], true):
 					if not bundle.removed_replays.has(id): bundle.removed_replays[id] = {}
 					bundle.removed_replays[id][digest] = true
 	var replays: Variant = save_data.get("replays")
@@ -79,12 +79,12 @@ static func collect(save_data: Dictionary, settings_stamp: int, keepsakes: Dicti
 				bundle.replays[id] = replays[id].duplicate(true)
 	for id: Variant in keepsakes:
 		var mark: Variant = keepsakes[id]
-		if id is String and _matches(id, KEEPSAKE_ID) and mark is Dictionary and (mark.get("solo") == true or mark.get("friend") == true):
-			bundle.keepsakes[id] = {"solo": mark.get("solo") == true, "friend": mark.get("friend") == true}
+		if id is String and _matches(id, KEEPSAKE_ID) and mark is Dictionary and (Typed.equal(mark.get("solo"), true) or Typed.equal(mark.get("friend"), true)):
+			bundle.keepsakes[id] = {"solo": Typed.equal(mark.get("solo"), true), "friend": Typed.equal(mark.get("friend"), true)}
 	for key: Variant in hard:
 		var mark: Variant = hard[key]
-		if key is String and _matches(key, CHAPTER_KEY) and mark is Dictionary and (mark.get("solo") == true or mark.get("together") == true):
-			bundle.hard[key] = {"solo": mark.get("solo") == true, "together": mark.get("together") == true}
+		if key is String and _matches(key, CHAPTER_KEY) and mark is Dictionary and (Typed.equal(mark.get("solo"), true) or Typed.equal(mark.get("together"), true)):
+			bundle.hard[key] = {"solo": Typed.equal(mark.get("solo"), true), "together": Typed.equal(mark.get("together"), true)}
 	for name: Variant in journals:
 		var stages := journal_stages(journals[name])
 		if name is String and _matches(name, JOURNAL_NAME) and stages > 0:

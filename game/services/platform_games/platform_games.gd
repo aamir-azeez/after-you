@@ -1,4 +1,5 @@
 extends Node
+const Typed = preload("res://services/typed_values.gd")
 ## PlatformGames: the one place After You talks to a platform games service (Play Games on
 ## Android, Game Center on iOS, none on desktop). Autoloaded as /root/PlatformGames; screens find
 ## it with PlatformGames.shared(tree) and never branch on the platform themselves.
@@ -290,7 +291,7 @@ func start() -> void:
 	set_process(true)
 	if await _wait_account() and generation == _generation:
 		var capability := await _offer()
-		if generation == _generation and capability.get(kind()) == true:
+		if generation == _generation and Typed.equal(capability.get(kind()), true):
 			await _authenticate(false, generation)
 			if generation == _generation and signed_in(): await _after_sign_in(capability, generation)
 	if generation == _generation:
@@ -333,7 +334,7 @@ func kind() -> String:
 func offered() -> bool:
 	if provider == null or not provider.available() or state == null: return false
 	var held: Dictionary = state.capability()
-	return held.get(kind()) == true
+	return Typed.equal(held.get(kind()), true)
 
 func signed_in() -> bool:
 	return sign_in == SignIn.SIGNED_IN
@@ -596,7 +597,7 @@ func _reconcile_link(capability: Dictionary, generation: int) -> void:
 	var held: Dictionary = state.link(kind())
 	# While the rule is on, a link the server has not marked (held from an older build, or moved away
 	# since) goes to the server once more; the answer marks it.
-	var counted: bool = not platform_required() or (held.get("marked") == true and capability.get("server_linked") != false)
+	var counted: bool = not platform_required() or (Typed.equal(held.get("marked"), true) and capability.get("server_linked") != false)
 	if held.get("player_key") == _player_key and held.get("player_id") == _account.player_id() and counted:
 		link_state = LINK_LINKED
 		changed.emit()
@@ -713,7 +714,7 @@ func accept_offer() -> void:
 func platform_required() -> bool:
 	if state == null: return false
 	var held: Dictionary = state.capability()
-	return held.get("required") == true and held.get("exempt") != true
+	return Typed.equal(held.get("required"), true) and held.get("exempt") != true
 
 ## An online tap with a friend code, while the server may require a platform account: "pass" (go
 ## on: not required, exempt, linked, or no platform service here at all), "sign_in" (ask the player
@@ -912,7 +913,7 @@ func _unlock_achievements_once() -> void:
 
 ## Whether the server offers the platform boards (PLATFORM_BOARDS) beside this platform.
 func boards_offered() -> bool:
-	return offered() and state.capability().get("boards") == true
+	return offered() and Typed.equal(state.capability().get("boards"), true)
 
 ## Whether the leaderboard screen shows the "Google Play Games" / "Game Center" button for our
 ## board `board`: the boards are offered, the platform has that board, and its account can be

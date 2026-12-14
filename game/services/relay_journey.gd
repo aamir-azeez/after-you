@@ -546,7 +546,7 @@ func accept_recording(recording: Dictionary) -> bool:
 		last_error = str(checked.error)
 		return false
 	# Open turns: a later turn that does not finish the stage is a pass, kept to play over next.
-	var passing: bool = role() == "b" and recording.get("completed") == false and checked.get("ready", false)
+	var passing: bool = role() == "b" and Typed.equal(recording.get("completed"), false) and checked.get("ready", false)
 	if not passing and not checked.snapshot.get("can_commit", false):
 		last_error = PlayerCopy.LIGHTHOUSE_JOURNEY_E16BEB3ABB12
 		return false

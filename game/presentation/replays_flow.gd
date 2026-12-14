@@ -1837,7 +1837,7 @@ func save_finished_replay(room_id: String, revision: int = -1, in_play: bool = f
 func _save_finished_replay_once(room_id: String, revision: int, in_play: bool = false) -> bool:
 	var owner: Dictionary = host._relay_identity()
 	var key := str(owner.player_id) + ":" + room_id + ":" + str(revision)
-	if not owner.ready or _shared_archive_attempts.has(key): return _shared_archive_attempts.get(key, false) == true
+	if not owner.ready or _shared_archive_attempts.has(key): return Typed.equal(_shared_archive_attempts.get(key, false), true)
 	host.ensure_relay_session()
 	var session: RefCounted = host.relay_session
 	var delays: Array[float] = [0.0]

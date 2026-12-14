@@ -232,7 +232,7 @@ static func reset_live(simulation: RefCounted, job: Dictionary) -> bool:
 ## a journey's job (proven) under the shared runtime rules.
 static func _trusted_setup(job: Dictionary) -> bool:
 	var chapter := str(job.get("chapter", ""))
-	return job.get("proven", false) == true and _runtime_family(job.get("family")) and Registry.is_cooperative(chapter)
+	return Typed.equal(job.get("proven", false), true) and _runtime_family(job.get("family")) and Registry.is_cooperative(chapter)
 
 ## Whether setting job's turn up replays a recorded turn: a partner turn that
 ## reset_live cannot take as proven.
