@@ -26,6 +26,7 @@ const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenGrant = preload("res://services/pollen_grant.gd")
+const SoloTally = preload("res://services/solo_tally.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
@@ -537,6 +538,7 @@ func _load_capabilities(still: Callable) -> bool:
 	# The shop's featured item (services/featured_shelf.gd); none without the shop, so the built-in shelf shows.
 	if not scope.is_empty(): Wardrobe.shared().note_featured(str(scope.server), str(scope.owner), capabilities.get("pollen_featured_code") if shop_supported() else null)
 	if not scope.is_empty(): PollenWallet.shared().set_item_blooms(str(scope.server), str(scope.owner), item_blooms_supported())
+	SoloTally.shared().set_on(solo_tally_supported())
 	if not scope.is_empty(): PollenGrant.shared().set_enabled(str(scope.server), str(scope.owner), grant_supported())
 	# Before the flush below, so a phone with Fruits on and none kept reads the wallet in it.
 	if not scope.is_empty(): FruitWallet.shared().set_enabled(str(scope.server), str(scope.owner), fruits_supported(), fruit_packs_supported())
@@ -1557,6 +1559,10 @@ func pollen_supported() -> bool:
 ## Free chapter turns may drop a shop item (the receipt's item_bloom).
 func item_blooms_supported() -> bool:
 	return pollen_supported() and Typed.equal(capabilities.get("pollen_item_blooms_version"), 1.0)
+
+## The server takes the phone's solo tally with a clear claim (services/solo_tally.gd).
+func solo_tally_supported() -> bool:
+	return pollen_supported() and Typed.equal(capabilities.get("pollen_solo_tally_version"), 1.0)
 
 ## The server has Fruits on (FRUITS, never without the shop): the wallet read's
 ## Fruits part, Orchard prices, converting, Sunshine and achievements (services/fruit_wallet.gd).
