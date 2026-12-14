@@ -73,6 +73,10 @@ func _run() -> void:
 			PlayerCopy.RELAY_ROOM_COORDINATOR_97B931D8DEE0, PlayerCopy.RELAY_ROOM_COORDINATOR_073A691CD782, PlayerCopy.MAIN_A776CD47C8D9, PlayerCopy.MAIN_21155817127A]:
 		_check(not line.to_lower().contains("receipt") and not line.to_lower().contains("submission") and not line.to_lower().contains("identity") and not line.to_lower().contains("verification"), "no jargon in: " + line)
 	_check(not PlayerCopy.RELAY_ROOM_COORDINATOR_97B931D8DEE0.contains("newer"), "an unreadable turn does not claim a newer version")
+	var portal: Dictionary = await _ask(api, [HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), page])
+	_check(portal.error == PlayerCopy.ERR_PUBLIC_WIFI, "a sign-in page answered with 200 points at public Wi-Fi")
+	var off: Dictionary = await _ask(api, _answer(503, "some_new_feature_disabled"))
+	_check(off.error == PlayerCopy.ERR_FEATURE_OFF and not off.retry_helps, "a switched-off feature without its own line says so")
 	# Whether trying again can help.
 	_check(not RoomsApi.retry_helps("friend_list_full", 409) and not RoomsApi.retry_helps("room_member_left", 409), "a refusal is not offered a retry")
 	_check(not RoomsApi.retry_helps("usernames_disabled", 503), "a switched-off feature is not offered a retry")

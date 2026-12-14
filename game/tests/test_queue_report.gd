@@ -81,7 +81,7 @@ func _run() -> void:
 	hub.queue_free()
 
 	_check(QueueKit.join_refusal("public_paused", 5) == PlayerCopy.PUBLIC_PAUSED, "A paused join says the public-games line")
-	_check(QueueKit.join_refusal("queue_limit_reached", 5) == PlayerCopy.QUEUE_FULL % 5 and QueueKit.join_refusal("x", 5) == PlayerCopy.QUEUE_FAILED, "Other refusals keep their words")
+	_check(QueueKit.join_refusal("queue_limit_reached", 5) == PlayerCopy.QUEUE_FULL % 5 and QueueKit.join_refusal("x", 5) == PlayerCopy.QUEUE_FAILED and QueueKit.join_refusal("x", 5, PlayerCopy.ERR_UNREACHED) == PlayerCopy.ERR_UNREACHED and QueueKit.join_refusal("public_paused", 5, PlayerCopy.ERR_UNREACHED) == PlayerCopy.PUBLIC_PAUSED, "Other refusals keep their words")
 	# Every queue refusal the server gives with a known code has its own words, never the vague retry line.
 	var words := {"terms_acceptance_required": PlayerCopy.PUBLIC_RULES_FIRST, "full_journey_required": PlayerCopy.QUEUE_FULL_JOURNEY, "chapter_not_open": PlayerCopy.QUEUE_NOT_OPEN,
 		"public_duels_off": PlayerCopy.PUBLIC_TURN_ON_FIRST, "chapter_creation_disabled": PlayerCopy.DUELS_CHAPTER_CLOSED}

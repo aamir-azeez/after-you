@@ -18,8 +18,9 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const MODAL := "QueueMatchModal"
 
 ## "about 3 min", "under a minute", or the line for no wait known yet.
-## The words for a refused join (the energy words are the flows' own): a pause, a full list, or the plain failure.
-static func join_refusal(code: String, limit: int) -> String:
+## The words for a refused join (the energy words are the flows' own): a pause, a full list, the
+## server's own line (offline, a wait, busy) when there is one, or the plain failure.
+static func join_refusal(code: String, limit: int, server_line: String = "") -> String:
 	match code:
 		"public_paused": return PlayerCopy.PUBLIC_PAUSED
 		"queue_limit_reached": return PlayerCopy.QUEUE_FULL % limit
@@ -29,7 +30,7 @@ static func join_refusal(code: String, limit: int) -> String:
 		"chapter_not_open": return PlayerCopy.QUEUE_NOT_OPEN
 		"public_duels_off": return PlayerCopy.PUBLIC_TURN_ON_FIRST
 		"chapter_creation_disabled": return PlayerCopy.DUELS_CHAPTER_CLOSED
-	return PlayerCopy.QUEUE_FAILED
+	return server_line if not server_line.is_empty() else PlayerCopy.QUEUE_FAILED
 
 ## The words for a refused Leave: a match being made right now, or the plain failure.
 static func leave_refusal(code: String) -> String:

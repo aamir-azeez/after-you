@@ -52,6 +52,11 @@ var _pollen_event := ""
 var _pollen_until_ms := 0
 var _route_busy := false
 var _deferred_event := ""
+## The tapped alert whose failure was already told, so a retry every few seconds stays quiet.
+var _failed_event := ""
+var _failed_line := ""
+var _hint: Label
+var _offer: Button
 ## A live friends hint came while Friends was closed; one list read is owed.
 var _friends_hint := false
 var _friends_reading := false
@@ -367,7 +372,8 @@ func _open_route(route: Dictionary) -> void:
 		if int(response.get("status", 0)) in [401, 403, 404, 410]:
 			host.turn_notifications.acknowledge_route(route.event_id)
 		# A room the friend closed says so; other failures keep the general note.
-		host._toast(PlayerCopy.ROOMS_API_A7ACF38988EE if RelayOnline._room_gone(response) else PlayerCopy.MAIN_15214ED7911C)
+		var failed_line := PlayerCopy.ROOMS_API_A7ACF38988EE if RelayOnline._room_gone(response) else (PlayerCopy.ERR_UNREACHED if int(response.get("status", 0)) <= 0 else PlayerCopy.MAIN_15214ED7911C)
+		_toast_failure(route, failed_line)
 		return
 	if not _owned_room(room, route):
 		host.turn_notifications.acknowledge_route(route.event_id)
@@ -383,17 +389,24 @@ func _open_route(route: Dictionary) -> void:
 		if not _route_current(route, context): return
 		if not loaded:
 			route_retry_ms = Time.get_ticks_msec() + 15000
-			host._toast(PlayerCopy.MAIN_571E92F64ED1)
+			_toast_failure(route, PlayerCopy.MAIN_571E92F64ED1)
 			return
 	var opened: bool = await host.relay_session.open_room(route.room_id)
 	await host.turn_notifications.refresh_pending_route()
 	if not _route_current(route, context): return
 	if not opened:
 		route_retry_ms = Time.get_ticks_msec() + 15000
-		host._toast(PlayerCopy.MAIN_BE8E691311EE)
+		_toast_failure(route, PlayerCopy.MAIN_BE8E691311EE)
 		return
 	host._enter_online_relay()
 	host.turn_notifications.acknowledge_route(route.event_id)
+
+## A failed open is told once per alert and reason; the quiet retries do not repeat the toast, a new outcome is told.
+func _toast_failure(route: Dictionary, line: String) -> void:
+	if _failed_event == str(route.event_id) and _failed_line == line: return
+	_failed_event = str(route.event_id)
+	_failed_line = line
+	host._toast(line)
 
 func _owned_room(room: Variant, route: Dictionary) -> bool:
 	return room is Dictionary and Typed.equal(room.get("room_id"), route.room_id) and host.api.player_id in [room.get("host_id"), room.get("guest_id")] and TurnNotifications._integer(room.get("revision")) and int(room.revision) >= int(route.revision)

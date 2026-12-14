@@ -116,7 +116,11 @@ static func rows(host: Node) -> Array[Dictionary]:
 			"label": func() -> String: return PlayerCopy.SETTINGS_SHOW_NAME_STRANGERS if host.duels_flow != null and host.duels_flow.public_offered() else PlayerCopy.SETTINGS_LEADERBOARD_NAME,
 			"note": func() -> String: return PlayerCopy.SETTINGS_SHOW_NAME_STRANGERS_NOTE if host.duels_flow != null and host.duels_flow.public_offered() else PlayerCopy.SETTINGS_LEADERBOARD_NAME_NOTE,
 			"get": func() -> bool: return LeaderboardClient.shared(host.api, str(host.api.player_id)).show_name(),
-			"set": func(on: bool) -> bool: return LeaderboardClient.shared(host.api, str(host.api.player_id)).set_show_name(on),
+			"set": func(on: bool) -> bool:
+				var client := LeaderboardClient.shared(host.api, str(host.api.player_id))
+				# A choice the server will not take is told here too, once connected (the board tells it there).
+				if not client.sync_gave_up.is_connected(host._toast): client.sync_gave_up.connect(host._toast)
+				return client.set_show_name(on),
 			"visible_if": func() -> bool: return host._leaderboards_offered() and not str(host.api.player_id).is_empty()},
 		{"id": "notifications_about", "category": FRIENDS, "kind": INFO, "label": PlayerCopy.SETTINGS_NOTIFICATIONS,
 			"note": PlayerCopy.for_platform(PlayerCopy.MAIN_EF43E19393E4, PlayerCopy.MAIN_EF43E19393E4_IOS)},

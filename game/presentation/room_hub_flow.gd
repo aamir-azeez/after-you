@@ -726,7 +726,7 @@ func _queue_join(keys: Array, control: Control) -> void:
 			_show_queue(hub)
 		elif str(answer.get("code", "")) == "energy_empty": message(PlayerCopy.QUEUE_ENERGY_OUT)
 		elif "duels_flow" in host and host.duels_flow != null and host.duels_flow.public().rules_stopped(answer, func() -> void: if is_instance_valid(control): _queue_join(keys, control)): pass
-		else: message(QueueKit.join_refusal(str(answer.get("code", "")), queue().limit("friend"))))
+		else: message(QueueKit.join_refusal(str(answer.get("code", "")), queue().limit("friend"), str(answer.get("error", "")))))
 
 ## The trash on a queue row, after its confirm: leave, and say the sprout is back.
 func _queue_leave(entry: Dictionary) -> void:

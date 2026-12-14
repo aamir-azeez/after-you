@@ -558,7 +558,7 @@ func _queue_go(keys: Array, changing: Dictionary) -> void:
 			_show_queue()
 			return
 		if public().rules_stopped(answer, func() -> void: _queue_go(keys, changing)): return
-		if not energy().refused(screen, answer, control, _partner_label()): host._toast(QueueKit.join_refusal(str(answer.get("code", "")), queue().limit("duel"))))
+		if not energy().refused(screen, answer, control, _partner_label()): host._toast(QueueKit.join_refusal(str(answer.get("code", "")), queue().limit("duel"), str(answer.get("error", "")))))
 
 ## A queue card's Leave: the queue is gone at once, its sprout comes back (the server says so).
 func _queue_leave(entry: Dictionary, control: Control) -> void:

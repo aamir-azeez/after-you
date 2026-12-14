@@ -176,7 +176,7 @@ func _ask(mode: String) -> int:
 func _settle(mode: String, number: int, response: Dictionary) -> Dictionary:
 	if not response.get("ok", false):
 		if str(response.get("code", "")) == "energy_empty": DuelEnergy.shared().note_empty(_server(), _owner)
-		return {"ok": false, "code": str(response.get("code", "")), "retryable": bool(response.get("retryable", true)), "status": int(response.get("status", 0))}
+		return {"ok": false, "code": str(response.get("code", "")), "retryable": bool(response.get("retryable", true)), "status": int(response.get("status", 0)), "error": str(response.get("error", ""))}
 	var data: Variant = response.get("data")
 	if not data is Dictionary or not _readable(data): return {"ok": false, "code": "invalid_queue", "retryable": true, "status": 0}
 	WalletReply.note_duel(_server(), _owner, data, DuelEnergy.shared())
