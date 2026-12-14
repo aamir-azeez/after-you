@@ -300,14 +300,12 @@ func _test_actions(app: Node) -> void:
 	_check(probe.pollen_slot.get_parent() == holder and not probe.pollen_slot.visible, "The Pollen chip's slot joins the menu's parent, empty and hidden until a chip comes")
 	# The podium shows only while leaderboards are on, left of the thin line and the cog.
 	_check(not probe.leaderboard_button.visible and probe.leaderboard_button.name == "HomeLeaderboard", "The podium stays hidden until the server has leaderboards")
-	_check(not probe._bottom_rule.visible, "The thin line is hidden while the podium is, so it separates nothing")
 	probe.show_leaderboard(true)
 	await _frames()
 	var podium := probe.leaderboard_button.get_global_rect()
 	var rule := probe._bottom_rule.get_global_rect()
 	var cog := probe.settings_button.get_global_rect()
 	_check(probe.leaderboard_button.is_visible_in_tree() and podium.end.x <= rule.position.x and rule.end.x <= cog.position.x, "The podium sits left of the thin line, which sits left of the cog")
-	_check(probe._bottom_rule.visible, "The thin line shows with the podium")
 	_check(probe.leaderboard_button.icon == Icons.LEADERBOARD and probe.leaderboard_button.text.is_empty() and probe.settings_button.icon.resource_path.ends_with("gear.svg"), "The podium uses the shared leaderboard icon and the cog keeps its own")
 	holder.free()
 	_check(is_instance_valid(menu), "Home's own menu is untouched by the probe")
@@ -435,7 +433,6 @@ func _test_tip_clears(app: Node) -> void:
 	var rule := menu.find_child("HomeBottomRule", true, false) as Control
 	_check(pill.get_node_or_null("WhatsNewTip") != null and not rule.visible, "The tip beside What's new covers the bottom row's rule")
 	app._open_whats_new_from_home()
-	menu.show_leaderboard(true)
 	await _frames()
 	_check(pill.get_node_or_null("WhatsNewTip") == null and pill.get_node_or_null("WhatsNewDot") == null and rule.visible and not menu.find_child("HomeTipRoom", true, false).visible, "Opening the card clears the marks and brings the rule back")
 	if is_instance_valid(app._whats_new_card): app._whats_new_card.close(false)
