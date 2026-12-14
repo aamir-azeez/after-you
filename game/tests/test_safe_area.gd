@@ -5,6 +5,7 @@ const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const HomeMenu = preload("res://presentation/home_menu.gd")
 
 var checks := 0
 var failures := 0
@@ -145,7 +146,7 @@ func _test_menus(app: Node, safe: Rect2, viewport: Rect2) -> void:
 					var room: Control = app.overlay.find_child("HomeTipRoom", true, false)
 					var above: float = box.get_global_rect().position.y - safe.position.y - menu.get_node("HomeMenuMargin").get_theme_constant("margin_top")
 					var below: float = (room.get_global_rect().position.y if room.visible else whats_new.get_global_rect().position.y) - column.end.y
-					_check(absf(above - below) <= 2.0, "The Home column is centred above the bottom row (%.0f above, %.0f below)" % [above, below])
+					_check(absf(above * HomeMenu.SPARE_BELOW - below * HomeMenu.SPARE_ABOVE) <= 3.0 * HomeMenu.SPARE_BELOW, "The Home column splits its spare height as home_menu.gd SPARE_ABOVE to SPARE_BELOW (%.0f above, %.0f below)" % [above, below])
 					_check(column.end.y <= whats_new.get_global_rect().position.y, "Invite your friends ends above the bottom row")
 			_check(settings != null and settings.is_visible_in_tree() and settings.text.is_empty() and settings.icon != null and settings.accessibility_name == "Settings" and settings.tooltip_text == "Settings", "Settings is a labelled cog icon")
 			if settings != null and whats_new != null:
