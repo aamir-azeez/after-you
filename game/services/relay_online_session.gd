@@ -1600,6 +1600,10 @@ func profiles_supported() -> bool:
 func friend_report_supported() -> bool:
 	return Typed.equal(capabilities.get("friend_report_version"), 1.0)
 
+## The server takes a report on a public duel's stranger by seat (backend src/profile.ts seat_report_version).
+func seat_report_supported() -> bool:
+	return Typed.equal(capabilities.get("seat_report_version"), 1.0)
+
 ## The server has duels open for this build (backend src/duels/routes.ts). Every duel entry hides otherwise.
 func duels_supported() -> bool:
 	return Typed.equal(capabilities.get("duels_version"), 1.0)

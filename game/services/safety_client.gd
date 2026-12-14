@@ -315,6 +315,19 @@ func report_friend(peer_id: String, reason: String) -> bool:
 	if not _persist(next): return _finish(ticket, false)
 	return await _send_report(ticket, body)
 
+## Reports the stranger in `seat` of a public duel the player sat in (the server resolves the seat to the player and never
+## names them), with the same reasons, key, saved report and retries. Needs the server's `seat_report_version` 1.
+func report_seat(board: String, duel_id: String, seat: int, reason: String) -> bool:
+	var ticket := _begin()
+	if ticket < 0: return false
+	if not _state.pending.is_empty(): return _finish(ticket, _fail("pending_report"))
+	var body := {"schema_version": 1, "idempotency_key": RoomsApi.new_key(), "room_family": "duel", "room_id": duel_id.substr(0, 22), "reason": reason, "photo": null, "duel": {"board": board, "duel_id": duel_id, "seat": seat}}
+	if not Store.valid_report(body): return _finish(ticket, _fail("invalid_safety_target"))
+	var next := _state.duplicate(true)
+	next.pending = body
+	if not _persist(next): return _finish(ticket, false)
+	return await _send_report(ticket, body)
+
 func retry_report() -> bool:
 	var ticket := _begin()
 	if ticket < 0: return false
@@ -327,8 +340,8 @@ func _send_report(ticket: int, body: Dictionary) -> bool:
 	if not response.get("ok", false):
 		# The daily limits (per reporter, per player, per room) are final for today: the saved report goes, so Report
 		# is open again later. A full inbox keeps it saved to send again.
-		# So is a friend report the server refuses as no longer a friend (friend_required).
-		if last_code in ["report_rate_limited", "friend_required"] and Typed.same(_state.pending, body):
+		# So is a by-id report the server refuses for no recent match (report_needs_match).
+		if last_code in ["report_rate_limited", "friend_required", "report_needs_match"] and Typed.same(_state.pending, body):
 			var next := _state.duplicate(true)
 			next.pending = {}
 			_persist(next)
@@ -366,7 +379,7 @@ func clear_pending_report() -> bool:
 func _fail(code: String, response: Dictionary = {}) -> bool:
 	last_code = code
 	retry_helps = RoomsApi.result_retry_helps(response) if not response.is_empty() else true
-	var messages := {"identity_changed": PlayerCopy.SAFETY_CLIENT_E8DBB96C75E9, "safety_storage_unavailable": PlayerCopy.SAFETY_CLIENT_E5B7BFAD0236, "pending_report": PlayerCopy.SAFETY_CLIENT_AA344A075EF9, "no_pending_report": PlayerCopy.SAFETY_CLIENT_A6DED400422A, "invalid_safety_target": PlayerCopy.photo_words(PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5, PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5_NO_PHOTOS), "player_blocked": PlayerCopy.SAFETY_CLIENT_1F309E690A7E, "terms_acceptance_required": PlayerCopy.photo_words(PlayerCopy.SAFETY_CLIENT_8C5AB045FF64, PlayerCopy.SAFETY_CLIENT_8C5AB045FF64_NO_PHOTOS), "report_inbox_full": PlayerCopy.SAFETY_CLIENT_BF0E05CF44A2, "friend_required": PlayerCopy.PROFILE_REPORT_NOT_FRIENDS, "unsupported_safety_response": PlayerCopy.SAFETY_CLIENT_7B9885626C58}
+	var messages := {"identity_changed": PlayerCopy.SAFETY_CLIENT_E8DBB96C75E9, "safety_storage_unavailable": PlayerCopy.SAFETY_CLIENT_E5B7BFAD0236, "pending_report": PlayerCopy.SAFETY_CLIENT_AA344A075EF9, "no_pending_report": PlayerCopy.SAFETY_CLIENT_A6DED400422A, "invalid_safety_target": PlayerCopy.photo_words(PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5, PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5_NO_PHOTOS), "player_blocked": PlayerCopy.SAFETY_CLIENT_1F309E690A7E, "terms_acceptance_required": PlayerCopy.photo_words(PlayerCopy.SAFETY_CLIENT_8C5AB045FF64, PlayerCopy.SAFETY_CLIENT_8C5AB045FF64_NO_PHOTOS), "report_inbox_full": PlayerCopy.SAFETY_CLIENT_BF0E05CF44A2, "friend_required": PlayerCopy.PROFILE_REPORT_NOT_FRIENDS, "report_needs_match": PlayerCopy.PROFILE_REPORT_NEEDS_MATCH, "unsupported_safety_response": PlayerCopy.SAFETY_CLIENT_7B9885626C58}
 	if messages.has(code): last_error = str(messages[code])
 	elif response.is_empty(): last_error = PlayerCopy.SAFETY_CLIENT_C000D9B0CCAE if code == "safety_unavailable" else RoomsApi.error_message(code)
 	else: last_error = RoomsApi.error_message(code, HTTPClient.METHOD_GET, "", int(response.get("status", 0)), int(response.get("retry_after_ms", 0)))

@@ -42,7 +42,7 @@ func _transport(_method: int, path: String, body: Dictionary) -> Dictionary:
 		data = {"schema_version": 1, "blocked_players": []}
 	elif path == "/v1/safety/report":
 		posts.append(body.duplicate(true))
-		if refuse: return {"ok": false, "status": 403, "code": "friend_required"}
+		if refuse: return {"ok": false, "status": 403, "code": "report_needs_match"}
 		var material := body.duplicate(true)
 		material.merge({"operation": "safety_report", "reporter_id": OWNER})
 		data = {"schema_version": 1, "received": true, "report_id": (OWNER + ":" + str(body.idempotency_key)).sha256_text(), "request_hash": Canonical.digest(material)}
@@ -82,7 +82,18 @@ func _run() -> void:
 		session.capabilities = item[0]
 		_check(flow.can_report_friend(friend) == item[1], "Capability %s: Report %s" % [item[0], item[1]])
 	session.capabilities = {"friend_report_version": 1.0}
-	_check(not flow.can_report_friend({"player_id": PEER, "status": "pending"}) and not flow.can_report_friend({}), "Not for anyone who is not a friend")
+	_check(not flow.can_report_friend({"player_id": PEER, "status": "pending"}) and not flow.can_report_friend({}), "Not for a pending request or no row")
+	# Anyone met in a match with a known id has it too (the server takes them for 30 days); a seat ref or empty id does not.
+	_check(flow.can_report_player(PEER) and not flow.can_report_player("") and not flow.can_report_player("room:abc:guest"), "Report shows for a played-with player's id only")
+	session.capabilities = {}
+	_check(not flow.can_report_player(PEER), "Not without the server capability")
+	# A public duel's stranger goes by seat: only with the seat capability and a known duel and seat.
+	var seat := {"board": "relay-isles@3", "duel_id": "ab12".repeat(8), "seat": 1}
+	session.capabilities = {"friend_report_version": 1.0}
+	_check(not flow.can_report_seat(seat), "No seat report without seat_report_version")
+	session.capabilities = {"seat_report_version": 1.0}
+	_check(flow.can_report_seat(seat) and not flow.can_report_seat({}), "Seat report shows with the capability and a seat")
+	session.capabilities = {"friend_report_version": 1.0}
 	flow.host.free()
 	flow.free()
 
@@ -96,12 +107,12 @@ func _run() -> void:
 	_check(posts.size() == 1 and posts[0].room_family == "friend" and posts[0].room_id == PEER and posts[0].reason == "harassment", "The reason goes as a friend report")
 	_check(_text(screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3) and client.pending_report().is_empty(), "It says the report was received")
 	screen.close()
-	# Failure: no longer friends says so, nothing stays saved, and Report can be used again.
+	# Failure: no recent match says so, nothing stays saved, and Report can be used again.
 	refuse = true
 	screen = await _screen(client)
 	_button(screen, "Other inappropriate content").pressed.emit()
 	await _settle(screen)
-	_check(_text(screen).contains(PlayerCopy.PROFILE_REPORT_NOT_FRIENDS) and client.pending_report().is_empty(), "No longer friends is said, and nothing stays saved")
+	_check(_text(screen).contains(PlayerCopy.PROFILE_REPORT_NEEDS_MATCH) and client.pending_report().is_empty(), "No recent match is said, and nothing stays saved")
 	screen.close()
 	refuse = false
 	screen = await _screen(client)
@@ -109,5 +120,15 @@ func _run() -> void:
 	await _settle(screen)
 	_check(posts.size() == 3 and _text(screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "Report goes again after a refused send")
 	screen.close()
+	# By seat: the same card and lines, the seat form goes out, and a refusal says the same thing.
+	var seat_screen: CanvasLayer = Screen.new(client)
+	seat_screen.seat_report = {"board": "relay-isles@3", "duel_id": "ab12".repeat(8), "seat": 1}
+	root.add_child(seat_screen)
+	await _settle(seat_screen)
+	_check(_button(seat_screen, "Threats or harassment") != null and _text(seat_screen).contains(PlayerCopy.SAFETY_SCREEN_25F225BDB8EB), "The seat report opens on the same reasons")
+	_button(seat_screen, "Threats or harassment").pressed.emit()
+	await _settle(seat_screen)
+	_check(posts[-1].room_family == "duel" and posts[-1].duel.seat == 1 and not str(posts[-1]).contains(PEER) and _text(seat_screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "The seat goes as a duel report with no player id, and it says received")
+	seat_screen.close()
 	print("Friend report ui: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

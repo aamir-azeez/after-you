@@ -10,6 +10,7 @@ import { MAX_V2_BODY_BYTES, exact, boundedTurnValue } from "./protocol";
 import { advertisedChapters, chapter, creatable, paid } from "./chapters";
 import { MAX_ROOM_STAGES } from "./chapter-types";
 import { stageWithin } from "./room-stage";
+import { noteMatch } from "../match-partners";
 import type { Beside, KnownRoom, PolledRoomV2 } from "./room";
 import { PHOTO_TURN_PATTERN } from "./photos";
 import { REACTION_PAIR_PATTERN } from "./reactions";
@@ -217,6 +218,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     if (!await player.authorize(await bearerDigest(request))) {
       await room.eraseForPlayer(playerId); throw new ApiError(401, "identity_unavailable");
     }
+    await noteMatch(env, [playerId], [joined.value.host_id]);
     return json(joined.value);
   }
   const transferMatch = path.match(/^\/v2\/rooms\/([a-zA-Z0-9_-]{22})\/replay-transfer(?:\/(manifest|ack|restore|operations)(?:\/([a-zA-Z0-9_-]{16,80}))?)?$/);
