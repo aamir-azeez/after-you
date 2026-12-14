@@ -37,7 +37,7 @@ const MAX_ARCHIVE_ENTRIES := 500
 const MAX_ARCHIVE_BYTES := 262144
 ## Icons a highlight can use: assets/ui/whats_new/<name>.svg, and "podium", the
 ## shared leaderboard icon (presentation/whats_new_kit.gd icon_path).
-const ICONS := ["spark", "leaf", "tap", "link", "sun", "people", "home", "bell", "play", "picture", "star", "key", "podium"]
+const ICONS := ["spark", "leaf", "tap", "link", "sun", "people", "home", "bell", "play", "picture", "star", "key", "podium", "lever", "note"]
 ## Every version's full notes. iOS builds don't link here: the GitHub pages talk
 ## about the Android APK.
 const RELEASES_URL := "https://github.com/aamir-azeez/after-you/releases"
