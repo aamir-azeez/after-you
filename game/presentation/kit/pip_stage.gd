@@ -17,7 +17,7 @@ const Look = preload("res://presentation/spirit_look.gd")
 ## a placing, a prize): every celebrating surface passes CELEBRATE, so the
 ## look is set here and nowhere else.
 const REST_FACE := Look.NORMAL
-const CELEBRATE := Look.HAPPY
+const CELEBRATE := Look.PROUD
 
 const CAMERA_AT := Vector3(0.0, 0.66, 2.45)
 const LOOK_AT := Vector3(0.0, 0.53, 0.0)
