@@ -1806,6 +1806,8 @@ func _new_relay_session() -> RefCounted:
 	if pollen_client != null: session.pollen_flush = pollen_client.flush
 	session.replay_archive_cache = shared_replays.cache_transferred_entries
 	session.replay_history_cache = shared_replays.cache_history_pairs
+	# The player's Photos switch (Settings, off by default), which the session follows with the server's own photo switches.
+	session.photos_setting = func() -> bool: return bool(saves.data.settings.get("photos", false))
 	return session
 
 ## Android backs up when the phone is idle; the list it follows is refreshed whenever

@@ -122,7 +122,8 @@ runs:
             fail("PrivacyInfo.xcprivacy must declare NSPrivacyTracking false")
         entries = manifest.get("NSPrivacyCollectedDataTypes", [])
         declared = sorted(entry.get("NSPrivacyCollectedDataType", "") for entry in entries)
-        expected = ["NSPrivacyCollectedDataType" + name for name in ("UserID", "DeviceID", "PhotosorVideos", "GameplayContent", "OtherUserContent")]
+        # Photos are switched off: add PhotosorVideos back here (and photos_or_videos in export_presets.cfg) if photos are ever enabled.
+        expected = ["NSPrivacyCollectedDataType" + name for name in ("UserID", "DeviceID", "GameplayContent", "OtherUserContent")]
         if flag == "true":
             expected.append("NSPrivacyCollectedDataTypePurchaseHistory")
         if declared != sorted(expected):

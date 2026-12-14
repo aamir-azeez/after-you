@@ -755,9 +755,11 @@ func _test_explore_zoom() -> void:
 	stage._exploration.pan_pixels(Vector2(60,-40))
 	var home_zoom: float=stage.zoom_target
 	var home_pan: Vector2=stage._exploration.pan
+	_check(not stage._react.visible,"React is hidden on plain Home")
 	stage._explore_button.pressed.emit()
 	_settle(stage)
 	_check(stage.is_exploring() and stage.zoom_target==Stage.EXPLORE_SIZE and is_equal_approx(camera.size,Stage.EXPLORE_SIZE) and not stage._reset.visible,"Explore opens at its close follow with Reset view hidden")
+	_check(stage._react.visible,"React shows once Explore is open")
 	var spirit: Node3D=app.world.actors.a
 	var center: Vector2=stage._stage_rect().get_center()
 	var left := center-Vector2(60,0)
@@ -880,6 +882,7 @@ func _test_explore_zoom() -> void:
 	stage._explore_back.pressed.emit()
 	_settle(stage)
 	_check(not stage.is_exploring() and is_equal_approx(stage.zoom_target,home_zoom) and stage._exploration.pan==home_pan and is_equal_approx(camera.size,home_zoom),"Back returns Home's zoom and pan from before Explore")
+	_check(not stage._react.visible,"React is hidden again after Explore ends")
 	# A gesture straight after a mode change, while the camera still eases,
 	# stays inside the new mode's bounds.
 	stage._zoom(100.0)

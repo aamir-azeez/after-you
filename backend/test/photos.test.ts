@@ -8,6 +8,7 @@ import { TERMS_VERSION } from "../src/public-policy";
 import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import { checkPhoto, jpegFrame, MAX_PHOTO_BYTES } from "../src/v2/photo-image";
 import { type PhotoMutation } from "../src/v2/photos";
+import { allowPhotos } from "./photo-consent";
 import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import type { RoomSnapshotV2, MutationV2 } from "../src/v2/room";
 import type { RoomV2Archive } from "../src/v2/snapshot";
@@ -43,7 +44,7 @@ async function acceptTerms(...owners: string[]) {
   }
 }
 async function setup() {
-  await acceptTerms(HOST, GUEST);
+  await acceptTerms(HOST, GUEST); await allowPhotos(HOST, GUEST);
   const room = stub(); value(await room.initialize(ROOM, HOST, INVITE, RELAY_KEY)); const state = value(await room.join(GUEST, INVITE, JOIN_VERSIONS));
   const accepted = value(await room.commit(HOST, { base_revision: state.revision, branch: state.branch, idempotency_key: key(), recording: firstA }));
   return { room, state: accepted.room };
@@ -192,8 +193,8 @@ describe("optional photos in the actual RoomV2 runtime", () => {
 describe("portable photo snapshots", () => {
   it("measures the maximum retained image count at the largest allowed edge in actual local workerd", async (context) => {
     const bytes = synthetic(960), payload = await image(bytes), room = stub();
-    expect(bytes.length).toBeLessThanOrEqual(MAX_PHOTO_BYTES); await acceptTerms(HOST);
-    let state = value(await room.initialize(ROOM, HOST, INVITE, RELAY_KEY));
+    expect(bytes.length).toBeLessThanOrEqual(MAX_PHOTO_BYTES); await acceptTerms(HOST); await allowPhotos(HOST, GUEST);
+    let state = value(await room.initialize(ROOM, HOST, INVITE, RELAY_KEY)); state = value(await room.join(GUEST, INVITE, JOIN_VERSIONS));
     const uploadTimes: number[] = []; let last = 0;
     for (let branch = 0; branch < 32; branch++) {
       last = branch;
@@ -254,6 +255,9 @@ describe("public authenticated photo routes", () => {
     expect((await call("/v1/safety/terms", "POST", host, { schema_version: 1, terms_version: TERMS_VERSION })).status).toBe(200);
     const initial = await (await call("/v2/rooms", "POST", host, { idempotency_key:key(), ...RELAY_KEY }, false)).json<RoomSnapshotV2>();
     const accepted = await (await call(`/v2/rooms/${initial.room_id}/turns`, "POST", host, { base_revision:initial.revision, branch:0, idempotency_key:key(), recording:firstA }, false)).json<MutationV2>();
+    const guest = await (await call("/v1/identity", "POST", undefined, {})).json<Account>();
+    expect((await call("/v2/rooms/join", "POST", guest, { invite_code: initial.invite_code, supported_simulation_versions: JOIN_VERSIONS }, false)).status).toBe(200);
+    await allowPhotos(host.player_id, guest.player_id);
     const path = `/v2/rooms/${initial.room_id}/photos/${accepted.receipt.turn_id}`, body = await upload();
     expect((await call(path,"GET")).status).toBe(401);
     const paused = await call(path,"POST",host,body,false);
