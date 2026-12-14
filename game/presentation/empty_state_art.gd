@@ -69,10 +69,10 @@ const SCENES := {
 	"duel_together": [["island", Vector2(0, 28), 176.0], ["spirit", Vector2(-54, 30), {"color": "peach", "eyes": "happy", "sit": true, "lean": 0.1, "tilt": 0.2, "size": 0.34}], ["spirit", Vector2(-28, 30), {"color": "mint", "eyes": "happy", "sit": true, "lean": 0.06, "tilt": 0.1, "size": 0.34}], ["spirit", Vector2(28, 30), {"color": "peach", "eyes": "happy", "sit": true, "lean": -0.06, "tilt": -0.1, "size": 0.34}], ["spirit", Vector2(54, 30), {"color": "mint", "eyes": "happy", "sit": true, "lean": -0.1, "tilt": -0.2, "size": 0.34}], ["heart", Vector2(0, -22), 9.0], ["sparkle", Vector2(-76, -34), 5.0], ["sparkle", Vector2(78, -40), 5.0]],
 	"duel_hug": [["spirit", Vector2(-19, 32), {"color": "peach", "eyes": "happy", "lean": 0.16, "tilt": 0.2}], ["spirit", Vector2(19, 32), {"color": "mint", "eyes": "happy", "lean": -0.16, "tilt": -0.2}], ["heart", Vector2(0, -34), 11.0], ["sparkle", Vector2(-48, -20), 5.0], ["sparkle", Vector2(50, -30), 5.0]],
 	# The empty Open duels column (duels_screen.gd OPEN_EMPTY_ART): a challenge letter, drawn in the round friend picture.
-	# The empty Going tab (duels_screen.gd GOING_EMPTY_ART): both spirits on a small hill, looking up at seven empty star outlines.
-	"duel_going": [["hill", Vector2(0, 44)], ["star_ghost", Vector2(-90, -44), 5.5], ["star_ghost", Vector2(-60, -55), 5.5], ["star_ghost", Vector2(-30, -58.66), 5.5], ["star_ghost", Vector2(0, -60), 5.5], ["star_ghost", Vector2(30, -58.66), 5.5], ["star_ghost", Vector2(60, -55), 5.5], ["star_ghost", Vector2(90, -44), 5.5], ["spirit", Vector2(-20, 44), {"color": "peach", "sit": true, "look": Vector2(0, -1), "size": 0.7}], ["spirit", Vector2(22, 44), {"color": "mint", "sit": true, "look": Vector2(0, -1), "size": 0.7}]],
-	# The empty Finished tab (duels_screen.gd FINISHED_EMPTY_ART): the same spirits happy under seven gold stars, fading from the newest to the oldest of the week.
-	"duel_finished": [["hill", Vector2(0, 44)], ["star", Vector2(-90, -44), 9.00, 1.00], ["star", Vector2(-60, -55), 8.45, 0.89], ["star", Vector2(-30, -58.66), 7.90, 0.78], ["star", Vector2(0, -60), 7.35, 0.67], ["star", Vector2(30, -58.66), 6.80, 0.56], ["star", Vector2(60, -55), 6.25, 0.45], ["star", Vector2(90, -44), 5.70, 0.34], ["spirit", Vector2(-20, 44), {"color": "peach", "eyes": "proud", "sit": true, "lean": 0.08, "tilt": 0.15, "size": 0.7}], ["spirit", Vector2(22, 44), {"color": "mint", "eyes": "proud", "sit": true, "lean": -0.08, "tilt": -0.15, "size": 0.7}]],
+	# The empty Going tab (duels_screen.gd GOING_EMPTY_ART): the pair on their island, a dotted trail to the other pair, dashed.
+	"duel_going": [["island", Vector2(-82, 30), 84.0], ["spirit", Vector2(-95, 30), {"color": "peach", "sit": true, "lean": 0.06, "tilt": 0.1, "size": 0.5}], ["spirit", Vector2(-69, 30), {"color": "mint", "sit": true, "lean": -0.06, "tilt": -0.1, "size": 0.5}], ["dots", Vector2(-34, 22), Vector2(-8, 4), Vector2(22, 22), 6, 1.6], ["ghost_island", Vector2(78, 30), 84.0], ["ghost_pip", Vector2(58, 30), 0.5], ["ghost_pip", Vector2(98, 30), 0.5]],
+	# The empty Finished tab (duels_screen.gd FINISHED_EMPTY_ART): two pairs on their own islands, a short bridge between, a heart and a sparkle above.
+	"duel_finished": [["island", Vector2(-58, 30), 84.0], ["spirit", Vector2(-71, 30), {"color": "peach", "eyes": "proud", "sit": true, "lean": 0.06, "tilt": 0.1, "size": 0.5}], ["spirit", Vector2(-45, 30), {"color": "mint", "eyes": "proud", "sit": true, "lean": -0.06, "tilt": -0.1, "size": 0.5}], ["island", Vector2(58, 30), 84.0], ["spirit", Vector2(45, 30), {"color": "peach", "eyes": "proud", "sit": true, "lean": 0.06, "tilt": 0.1, "size": 0.5}], ["spirit", Vector2(71, 30), {"color": "mint", "eyes": "proud", "sit": true, "lean": -0.06, "tilt": -0.1, "size": 0.5}], ["bridge", Vector2(0, 30)], ["heart", Vector2(0, -34), 8.0], ["sparkle", Vector2(26, -44), 5.0]],
 	"open_letter": [["envelope", Vector2(0, 4), -0.14], ["sparkle", Vector2(36, -34), 9.0]],
 	# The Play with your friend icon: two happy faces cheek to cheek, mint behind,
 	# and a heart. Rows with "squish" or "pop" react to the scene state (scene()).
@@ -126,9 +126,10 @@ static func scene(ci: CanvasItem, scene_id: String, slot: Rect2, state: Dictiona
 				var posed := pose(row, state)
 				heart(ci, at, posed.pos, posed.size, edge)
 			"sparkle": sparkle(ci, at, pos, row[2], edge)
-			"star": sparkle(ci, at, pos, row[2], edge, Color(GOLD, row[3]))
-			"star_ghost": dashed(ci, at * ellipse(pos, Vector2(row[2], row[2])), Color(LINE, 0.45), 1.5, 3.0, 3.0)
-			"hill": hill(ci, at, pos)
+			"dots": trail(ci, at, pos, row[2], row[3], row[4], row[5], Color(LINE, 0.55), 0.0)
+			"ghost_island": ghost_island(ci, at, pos, row[2])
+			"ghost_pip": ghost_pip(ci, at, pos, row[2])
+			"bridge": bridge(ci, at, pos)
 			"walk": walk(ci, at, pos, row[2])
 			"polaroid": polaroid(ci, at * Transform2D(row[2], Vector2(1.3, 1.3), 0.0, pos))
 			_: prop(ci, at, row)
@@ -252,16 +253,30 @@ static func envelope(ci: CanvasItem, at: Transform2D) -> void:
 
 ## The soft rounded island: grass over a rounded earth underside.
 static func island(ci: CanvasItem, at: Transform2D, pos: Vector2, width: float) -> void:
+	fill(ci, at, _island_under(pos, width), CLIFF)
+	fill(ci, at, ellipse(pos, Vector2(width * 0.5, width * 0.1)), GRASS)
+
+static func _island_under(pos: Vector2, width: float) -> PackedVector2Array:
 	var half := width * 0.5
 	var under := PackedVector2Array()
 	for step: int in range(17): under.append(pos + Vector2(cos(PI * step / 16.0) * half * (1.0 - 0.25 * sin(PI * step / 16.0)), sin(PI * step / 16.0) * width * 0.24))
-	fill(ci, at, under, CLIFF)
-	fill(ci, at, ellipse(pos, Vector2(half, width * 0.1)), GRASS)
+	return under
 
-## A flat low island: a wide grass top over a thin earth rim.
-static func hill(ci: CanvasItem, at: Transform2D, pos: Vector2) -> void:
-	fill(ci, at, ellipse(pos + Vector2(0, 4), Vector2(112, 12)), CLIFF)
-	fill(ci, at, ellipse(pos - Vector2(0, 4), Vector2(112, 12)), GRASS)
+## A short plank bridge between two islands, centred on pos.
+static func bridge(ci: CanvasItem, at: Transform2D, pos: Vector2) -> void:
+	fill(ci, at, round_rect(Rect2(pos + Vector2(-22, -3), Vector2(44, 6)), 3.0), SAND)
+	for x: float in [-14.0, 0.0, 14.0]: stroke(ci, at, PackedVector2Array([pos + Vector2(x, -3), pos + Vector2(x, 3)]), Color(INK, 0.3), 1.2)
+
+## The dashed outline of an island that is not there yet.
+static func ghost_island(ci: CanvasItem, at: Transform2D, pos: Vector2, width: float) -> void:
+	var outline := _island_under(pos, width)
+	for step: int in range(1, 16): outline.append(pos + Vector2(-cos(PI * step / 16.0) * width * 0.5, -sin(PI * step / 16.0) * width * 0.1))
+	dashed(ci, at * outline, Color(LINE, 0.5), 1.5, 4.0, 3.0)
+
+## The dashed outline of a sitting spirit's head, feet at pos.
+static func ghost_pip(ci: CanvasItem, at: Transform2D, pos: Vector2, size: float) -> void:
+	var place := at * Transform2D(0.0, Vector2(size, size), 0.0, pos)
+	dashed(ci, place * _rounded(HEAD, _flat_size(Look.HEAD_HALF), Look.HEAD_POWER), Color(LINE, 0.5), 1.5, 4.0, 3.0)
 
 static func flag(ci: CanvasItem, at: Transform2D, pos: Vector2) -> void:
 	stroke(ci, at, PackedVector2Array([pos, pos + Vector2(0, -56)]), LINE, 2.6)
