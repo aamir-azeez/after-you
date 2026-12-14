@@ -62,11 +62,12 @@ signal item_chosen(id: String)
 signal kind_chosen(kind: String)
 ## The Abilities tab of the row (the other tab that is not a slot chip).
 signal tab_chosen(tab: String)
-## The room above the header that the branch needs, so nothing hangs over the title or the tabs.
-const TOP_BAND := 64
+## The room above the title and the tabs: the branch's band, which they tuck under.
+const TOP_BAND := 50
+## The dark plum behind the title and the tabs, so they read where they meet the branch.
+const BAND := Color(0.165, 0.082, 0.188, 0.9)
 
 var _status: Label
-var _margin: MarginContainer
 var _seg: HBoxContainer
 var _cards: ShareRow
 var _card_scroll: ScrollContainer
@@ -90,22 +91,17 @@ func _init() -> void:
 	var decor := Branch.new()
 	decor.name = "OrchardBranch"
 	add_child(decor)
-	_margin = MarginContainer.new()
-	for side: Array in [["left", 30], ["right", 26], ["top", TOP_BAND], ["bottom", 20]]: _margin.add_theme_constant_override("margin_" + side[0], side[1])
-	add_child(_margin)
-	# The title and the tab row stay put under the branch; only what is below them scrolls.
-	var shell := VBoxContainer.new()
-	shell.add_theme_constant_override("separation", 8)
-	_margin.add_child(shell)
-	# The panel never runs past the screen: what is taller than the header and the room scrolls inside it (a drag
-	# or the wheel, no bar), and where there is room the column fills it as before.
+	var margin := MarginContainer.new()
+	for side: Array in [["left", 30], ["right", 26], ["top", TOP_BAND], ["bottom", 20]]: margin.add_theme_constant_override("margin_" + side[0], side[1])
+	add_child(margin)
+	# The panel never runs past the screen: what is taller than the room scrolls inside it as one page (a drag or
+	# the wheel, no bar), title and tabs with it, and where there is room the column fills it as before.
 	var page_scroll := ScrollContainer.new()
 	page_scroll.name = "OrchardScroll"
 	page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	ThemeRules.touch_scroll(page_scroll)
-	page_scroll.clip_contents = true
-	page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	margin.add_child(page_scroll)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -117,25 +113,30 @@ func _init() -> void:
 	var header := HFlowContainer.new()
 	header.add_theme_constant_override("h_separation", 12)
 	header.add_theme_constant_override("v_separation", 8)
-	shell.add_child(header)
-	shell.add_child(page_scroll)
+	column.add_child(header)
+	# The title's lines sit on a dark plum band as wide as the words, the gap beside it left to the branch.
+	var title_room := HBoxContainer.new()
+	title_room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var band := PanelContainer.new()
+	band.name = "OrchardTitleBand"
+	band.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(BAND, 15), 14, 6))
+	title_room.add_child(band)
 	var titles := VBoxContainer.new()
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_theme_constant_override("separation", 0)
+	band.add_child(titles)
 	var title := ShopKit.text(PlayerCopy.ORCHARD_TITLE, 32, OrchardSurface.TEXT, ShopKit.heading_font())
 	titles.add_child(title)
 	var stays := ShopKit.text(PlayerCopy.WARDROBE_STAYS, 17, OrchardSurface.TEXT_SOFT)
 	stays.name = "OrchardStays"
 	titles.add_child(stays)
-	header.add_child(titles)
+	header.add_child(title_room)
 	var seg_panel := PanelContainer.new()
 	seg_panel.name = "OrchardChips"
 	seg_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	seg_panel.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(GLASS, 15), 4, 4))
+	seg_panel.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(BAND, 15), 4, 4))
 	header.add_child(seg_panel)
 	var lines: Array[Label] = [title, stays]
 	decor.keep_between(lines, seg_panel)
-	decor.reserve_changed.connect(func(room: float) -> void: _margin.add_theme_constant_override("margin_top", maxi(TOP_BAND, ceili(room))))
 	_seg = HBoxContainer.new()
 	_seg.add_theme_constant_override("separation", 4)
 	seg_panel.add_child(_seg)
@@ -577,9 +578,6 @@ class Branch extends Control:
 	## The title's lines and the chips, which the gap lies between.
 	var _titles: Array[Label] = []
 	var _chips: Control
-	## Fired with the height the branch needs above the header when the title and the chips stack (else 0).
-	signal reserve_changed(room: float)
-	var _room := -1.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -600,8 +598,6 @@ class Branch extends Control:
 	func span() -> Vector2:
 		var zoom := size.x / FRAME_WIDTH
 		if zoom <= 0.0 or _chips == null or not _chips.is_visible_in_tree() or _chips.size.x <= 0.0: return SPAN + Vector2(SPAN_INSET, -SPAN_INSET)
-		# The chips wrapped under the title: the whole width is free, and the header is pushed below what hangs.
-		if _stacked(): return _stacked_span()
 		var to_here := get_global_transform().affine_inverse()
 		var left := 0.0
 		for label: Label in _titles:
@@ -609,31 +605,9 @@ class Branch extends Control:
 			left = maxf(left, (to_here * label.global_position).x + wide)
 		return Vector2(left / zoom + SPAN_INSET, (to_here * _chips.global_position).x / zoom - SPAN_INSET)
 
-	## Whether the chips wrapped under the title (the header is one column).
-	func _stacked() -> bool:
-		return _chips != null and _chips.is_visible_in_tree() and _chips.size.x > 0.0 and _chips.position.x < 1.0
-
-	## The whole width, for while the title and the chips stack.
-	func _stacked_span() -> Vector2:
-		return Vector2(SPAN_INSET, FRAME_WIDTH - SPAN_INSET)
-
-	## How far down the bough, the twigs, the Fruits and the leaves reach, in panel pixels.
-	static func reach(parts: Dictionary) -> float:
-		var low := 0.0
-		for box: Rect2 in parts.fruits: low = maxf(low, box.end.y)
-		for leaf: Array in parts.leaves: low = maxf(low, (leaf[0] as Vector2).y + float(leaf[1]) * 0.75)
-		for curve: Array in parts.curves:
-			for point: Vector2 in curve[0]: low = maxf(low, point.y + float(curve[1]) * 0.5)
-		return low
-
 	func _draw() -> void:
 		if size.x <= 0.0 or _render == null: return
 		var parts := layout(size.x / FRAME_WIDTH, _render.get_size(), span())
-		# Stacked, the header starts below everything that hangs; beside each other it keeps the board's band.
-		var room := reach(parts) + 8.0 if _stacked() else 0.0
-		if not is_equal_approx(room, _room):
-			_room = room
-			reserve_changed.emit.call_deferred(room)
 		# Stalks first, so they grow out from under the bough and the Fruits.
 		for stalk: Array in parts.stalks: draw_line(stalk[0], stalk[1], stalk[3], stalk[2], true)
 		for curve: Array in parts.curves: draw_polyline(curve[0], BRANCH, curve[1], true)
