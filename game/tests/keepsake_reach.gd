@@ -91,6 +91,23 @@ static func bases(holder: Node, builder: RefCounted, state: Dictionary) -> Array
 	prop.free()
 	return result
 
+## The ground triangles (x, z) of the still meshes under the model parts named
+## in `parts` that reach lower than `below` in the keepsake's frame, as drawn (a
+## porch, its steps, the foot): the measured footprint a pip must stay out of.
+static func low_triangles(holder: Node, builder: RefCounted, state: Dictionary, parts: Array, below: float) -> Array[PackedVector2Array]:
+	var prop := Node3D.new()
+	holder.add_child(prop)
+	builder.build(prop, state)
+	var result: Array[PackedVector2Array] = []
+	for mesh: MeshInstance3D in _meshes(prop):
+		if not parts.has(str(mesh.get_parent().name)): continue
+		var faces := (prop.global_transform.affine_inverse() * mesh.global_transform) * mesh.mesh.get_faces()
+		for tri in range(0, faces.size(), 3):
+			if minf(faces[tri].y, minf(faces[tri + 1].y, faces[tri + 2].y)) >= below: continue
+			result.append(PackedVector2Array([Vector2(faces[tri].x, faces[tri].z), Vector2(faces[tri + 1].x, faces[tri + 1].z), Vector2(faces[tri + 2].x, faces[tri + 2].z)]))
+	prop.free()
+	return result
+
 ## Every shape in `reach`, still and moving.
 static func every_shape(reach: Dictionary) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []

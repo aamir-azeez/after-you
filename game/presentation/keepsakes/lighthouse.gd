@@ -40,6 +40,12 @@ const REACH_FROM := Vector3(0.02, 0.3, 0.3)
 const HARD_LIFT := P.PLINTH_TOP
 ## The keep model's round stone base (radius in the keep's own frame, scaled), so the pip stops at its wall, not inside it.
 const FOOT := 0.77
+## The keep's front porch and steps (door side, +z), measured in the model (porch deck x +-1.0, to z 1.36; steps x +-0.6, to z 1.55), scaled.
+## The round foot alone leaves them open, so the pip walked into the door frame beside them.
+const PORCH_HALF := 1.0 * KEEP_SCALE
+const PORCH_OUT := 1.36 * KEEP_SCALE
+const STEPS_HALF := 0.6 * KEEP_SCALE
+const STEPS_OUT := 1.55 * KEEP_SCALE
 ## Hard's square plinth, wide enough to carry the keep's round foot.
 const PLINTH := 1.56
 const PLINTH_HALF := PLINTH * 0.5
@@ -226,12 +232,14 @@ func trigger() -> Dictionary:
 func walkways() -> Array[Rect2]:
 	return [Rect2(JETTY_END, -JETTY_HALF, -0.55 - JETTY_END, JETTY_HALF * 2.0)]
 
-## The round stone foot, or Hard's square plinth, and the mint boat's pond. The
+## The round stone foot with its porch and steps, or Hard's square plinth, and the mint boat's pond. The
 ## plinth stops at the foot's reach on the jetty side, so the jetty's neck keeps
 ## the room the pip needs to walk out along it.
 func solids(state: Dictionary) -> Array[Rect2]:
 	var result: Array[Rect2] = round_solid(Vector2.ZERO, FOOT)
 	if state.get("hard", false): result = [Rect2(-FOOT_REACH, -PLINTH_HALF, FOOT_REACH + PLINTH_HALF, PLINTH)]
+	result.append(Rect2(-PORCH_HALF, 0.0, PORCH_HALF * 2.0, PORCH_OUT))
+	result.append(Rect2(-STEPS_HALF, 0.0, STEPS_HALF * 2.0, STEPS_OUT))
 	if state.get("together", false): result.append_array(round_solid(Vector2(POND.x, POND.z), 0.56))
 	return result
 
