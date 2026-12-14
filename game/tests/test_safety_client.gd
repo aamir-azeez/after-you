@@ -152,6 +152,18 @@ func _run() -> void:
 	server.refuse_friend = true
 	check(not await client.report_friend(PEER, "harassment") and client.last_code == "report_needs_match" and client.pending_report().is_empty(), "a player who is no longer a friend clears the saved report")
 	server.refuse_friend = false
+	# A stranger of a public duel goes by seat: duel id and seat in the body, no player id anywhere, same save and retry.
+	var duel_id := "ab12".repeat(8)
+	check(not await client.report_seat("relay-isles@3", duel_id, 4, "harassment") and client.last_code == "invalid_safety_target" and client.pending_report().is_empty(), "a seat outside 0 to 3 is refused before any request")
+	server.drop = true
+	check(not await client.report_seat("relay-isles@3", duel_id, 2, "privacy") and client.last_code == "connection_interrupted", "a lost seat report reply stays unresolved")
+	var seat_pending: Dictionary = client.pending_report()
+	check(seat_pending.room_family == "duel" and seat_pending.room_id == duel_id.substr(0, 22) and seat_pending.duel.board == "relay-isles@3" and seat_pending.duel.duel_id == duel_id and int(seat_pending.duel.seat) == 2 and seat_pending.duel.size() == 3 and seat_pending.photo == null and Store.valid_report(seat_pending), "the seat report is saved with the duel and seat only")
+	server.drop = false
+	check(await client.retry_report() and client.pending_report().is_empty() and Canonical.same(server.calls[-1].body, seat_pending), "retry sends the same seat report and settles it")
+	server.refuse_friend = true
+	check(not await client.report_seat("relay-isles@3", duel_id, 2, "harassment") and client.last_code == "report_needs_match" and client.pending_report().is_empty(), "an old or foreign duel clears the saved seat report")
+	server.refuse_friend = false
 	var photo := {"turn_id": "t0-1-b", "photo_revision": 2, "sha256": "photo".sha256_text()}
 	server.drop = true
 	check(not await client.report(TARGET, "privacy", photo), "lost report reply remains unresolved")

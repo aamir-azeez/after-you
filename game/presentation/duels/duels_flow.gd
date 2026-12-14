@@ -863,7 +863,8 @@ func _wire_people(page: ResultPage) -> void:
 		return await public().befriend_seat(page.view, int(person.side) * 2 + int(person.slot))
 	page.person_view = func(person: Dictionary) -> void:
 		var id := str(person.id)
-		var opened: CanvasLayer = friends.show_profile_over(page, id if not id.is_empty() and friends.is_friend(id) else str(person.ref), 70, id)
+		var stranger_seat := {} if not id.is_empty() or not DuelModel.is_public(page.view) else {"board": str(page.view.board), "duel_id": str(page.view.duel_id), "seat": int(person.side) * 2 + int(person.slot)}
+		var opened: CanvasLayer = friends.show_profile_over(page, id if not id.is_empty() and friends.is_friend(id) else str(person.ref), 70, id, stranger_seat)
 		if opened != null: page.hold_back(opened)
 
 ## How often an open duel reads again: DUEL_BACKUP_MS while hints come (`hinted`, the check result is one),

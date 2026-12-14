@@ -87,6 +87,12 @@ func _run() -> void:
 	_check(flow.can_report_player(PEER) and not flow.can_report_player("") and not flow.can_report_player("room:abc:guest"), "Report shows for a played-with player's id only")
 	session.capabilities = {}
 	_check(not flow.can_report_player(PEER), "Not without the server capability")
+	# A public duel's stranger goes by seat: only with the seat capability and a known duel and seat.
+	var seat := {"board": "relay-isles@3", "duel_id": "ab12".repeat(8), "seat": 1}
+	session.capabilities = {"friend_report_version": 1.0}
+	_check(not flow.can_report_seat(seat), "No seat report without seat_report_version")
+	session.capabilities = {"seat_report_version": 1.0}
+	_check(flow.can_report_seat(seat) and not flow.can_report_seat({}), "Seat report shows with the capability and a seat")
 	session.capabilities = {"friend_report_version": 1.0}
 	flow.host.free()
 	flow.free()
@@ -114,5 +120,15 @@ func _run() -> void:
 	await _settle(screen)
 	_check(posts.size() == 3 and _text(screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "Report goes again after a refused send")
 	screen.close()
+	# By seat: the same card and lines, the seat form goes out, and a refusal says the same thing.
+	var seat_screen: CanvasLayer = Screen.new(client)
+	seat_screen.seat_report = {"board": "relay-isles@3", "duel_id": "ab12".repeat(8), "seat": 1}
+	root.add_child(seat_screen)
+	await _settle(seat_screen)
+	_check(_button(seat_screen, "Threats or harassment") != null and _text(seat_screen).contains(PlayerCopy.SAFETY_SCREEN_25F225BDB8EB), "The seat report opens on the same reasons")
+	_button(seat_screen, "Threats or harassment").pressed.emit()
+	await _settle(seat_screen)
+	_check(posts[-1].room_family == "duel" and posts[-1].duel.seat == 1 and not str(posts[-1]).contains(PEER) and _text(seat_screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "The seat goes as a duel report with no player id, and it says received")
+	seat_screen.close()
 	print("Friend report ui: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

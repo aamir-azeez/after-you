@@ -19,6 +19,7 @@ import { isFinal, knownKey, viewFor, type Duel } from "./model";
 import { lastingAnswer, type ShownHeld } from "./payout-receipt";
 import { finishedPublic, heldState, holder, listingOf, newPublicDuel, publicKnown, seatOf, seated, type JoinAs } from "./public";
 import { noteMatch } from "../match-partners";
+import { RECENT_PARTNER_MS } from "../friend-former";
 import { boardOf, chapterRow, duelsAt, duelsOf, fields, openDuels, party, recentStarts } from "./routes";
 import { duelsOn } from "./turn-hook";
 import { announceLobby } from "./news";
@@ -295,6 +296,19 @@ async function report(env: Env, request: Request, player: string, board: string,
   const receipt = unwrap(await inbox.submit({ ...reportBody, reporter_id: player, target_id: target, request_hash: hash, report_id: await digest(player + ":" + key), created_at: now, resolved_at: null }, deviceHash));
   await countReport(env, player, target, now);
   return receipt;
+}
+
+/**
+ * The player in `seat` of a public duel, for the profile Report from a duel's result page (POST /v1/safety/report with
+ * room_family "duel"): the reporter must have sat in that duel and it must have last changed within the 30-day window
+ * (the same as a match partner, friend-former.ts), else report_needs_match. One read of the board; the id never goes back.
+ */
+export async function reportedSeat(env: Env, reporter: string, board: string, duelId: string, seat: number, now: number): Promise<string> {
+  const [duel] = await duelsAt(env, boardOf(board)).read([duelId], reporter);
+  if (!duel?.public || seatOf(duel, reporter) < 0 || now - duel.updated_ms > RECENT_PARTNER_MS) throw new ApiError(403, "report_needs_match");
+  const target = holder(duel, seat);
+  if (target === null || target === reporter) throw new ApiError(404, "seat_empty");
+  return target;
 }
 
 /** A public duel report counts toward the target's pause; pausing takes their open duels off the list. */

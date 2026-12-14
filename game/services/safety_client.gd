@@ -315,6 +315,19 @@ func report_friend(peer_id: String, reason: String) -> bool:
 	if not _persist(next): return _finish(ticket, false)
 	return await _send_report(ticket, body)
 
+## Reports the stranger in `seat` of a public duel the player sat in (the server resolves the seat to the player and never
+## names them), with the same reasons, key, saved report and retries. Needs the server's `seat_report_version` 1.
+func report_seat(board: String, duel_id: String, seat: int, reason: String) -> bool:
+	var ticket := _begin()
+	if ticket < 0: return false
+	if not _state.pending.is_empty(): return _finish(ticket, _fail("pending_report"))
+	var body := {"schema_version": 1, "idempotency_key": RoomsApi.new_key(), "room_family": "duel", "room_id": duel_id.substr(0, 22), "reason": reason, "photo": null, "duel": {"board": board, "duel_id": duel_id, "seat": seat}}
+	if not Store.valid_report(body): return _finish(ticket, _fail("invalid_safety_target"))
+	var next := _state.duplicate(true)
+	next.pending = body
+	if not _persist(next): return _finish(ticket, false)
+	return await _send_report(ticket, body)
+
 func retry_report() -> bool:
 	var ticket := _begin()
 	if ticket < 0: return false

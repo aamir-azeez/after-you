@@ -4,7 +4,7 @@ import { LEGACY_STAGE_COUNT } from "./v2/chapter-types";
 import { STAGE_TURN_PATTERN, roomStages } from "./v2/room-stage";
 import { PUBLIC_DUELS_HEADER, TERMS_VERSION, termsVersionFor } from "./public-policy";
 import { flags } from "./flags";
-import { blockPlayer, countReport, duelBlocks, leaveForBlock, noteRulesAccepted, publicDuelsOn, unblockHandle } from "./duels/public-routes";
+import { blockPlayer, countReport, duelBlocks, leaveForBlock, noteRulesAccepted, publicDuelsOn, reportedSeat, unblockHandle } from "./duels/public-routes";
 import { interactionBlocked, parseReport, type SafetyReport } from "./safety";
 import { campaignRequestContext, type CampaignRoomContext } from "./v2/campaign-room-access";
 const exact = (value: Record<string, unknown>, keys: string[]) => { if (Object.keys(value).length !== keys.length || Object.keys(value).some(key => !keys.includes(key))) throw new ApiError(400, "invalid_safety_request"); };
@@ -123,9 +123,11 @@ export async function routeSafety(request: Request, path: string, owner: string,
       return previous.value;
     }
     // A by-id report names the player in room_id: a friend, a former friend or a match partner of the last 30 days (requireMatch).
-    const friend = body.room_family === "friend";
-    const members = friend ? null : await safetyMembers(env, owner, body.room_family, body.room_id, context);
-    const target = friend ? body.room_id : members!.host_id === owner ? members!.guest_id : members!.host_id;
+    // A stranger of a public duel is named by its seat (room_family "duel"): the server resolves the seat from the duel's own record.
+    const friend = body.room_family === "friend", seatReport = body.room_family === "duel" ? body.duel! : null;
+    const members = friend || seatReport ? null : await safetyMembers(env, owner, body.room_family, body.room_id, context);
+    const target = seatReport ? await reportedSeat(env, owner, seatReport.board, seatReport.duel_id, seatReport.seat, Date.now())
+      : friend ? body.room_id : members!.host_id === owner ? members!.guest_id : members!.host_id;
     if (friend) await requireMatch(env, owner, body.room_id);
     if (!target) throw new ApiError(409, "room_partner_required");
     if (body.photo) {
@@ -135,13 +137,13 @@ export async function routeSafety(request: Request, path: string, owner: string,
     const report: SafetyReport = { ...body, reporter_id: owner, target_id: target, request_hash: hash, report_id: await digest(owner + ":" + body.idempotency_key), created_at: Date.now(), resolved_at: null };
     // The router (index.ts auth) already checked this bearer against the Player for every /v1 call, so the by-id report, which names no room,
     // needs no second check; a room report repeats it here, after its room reads, as a guard against a deletion in between.
-    if (!friend && !await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
+    if (!friend && !seatReport && !await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
     if (context) await safetyMembers(env, owner, body.room_family, body.room_id, context);
     const receipt = unwrap(await inbox.submit(report, deviceHash));
     // A reported photo is hidden from the reporter at once, here and on the phone (v2/photos.ts hidden_for).
     if (body.photo) await env.ROOMS_V2.getByName(body.room_id).hidePhoto(owner, body.photo.turn_id, body.photo.photo_revision, body.photo.sha256);
     // A report on a public duel room's stranger counts toward their pause, as a report from the duel page does.
-    if (members?.public_duel) await countReport(env, owner, target, report.created_at);
+    if (members?.public_duel || seatReport) await countReport(env, owner, target, report.created_at);
     return receipt;
   }
   throw new ApiError(404, "not_found");
