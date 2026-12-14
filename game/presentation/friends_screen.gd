@@ -7,7 +7,7 @@ const DisplayNames = preload("res://services/display_names.gd")
 const PlayerAvatar = preload("res://presentation/player_avatar.gd")
 const OutfitPicture = preload("res://presentation/kit/outfit_picture.gd")
 const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
-const REFRESH_ICON = preload("res://assets/ui/social/arrows-clockwise.svg")
+const REFRESH_ICON = preload("res://assets/ui/refresh.svg")
 const COPY_ICON = preload("res://assets/ui/social/copy.svg")
 const REMOVE_ICON = preload("res://assets/ui/social/minus-circle.svg")
 const SHARE_ICON = preload("res://assets/ui/social/share-network.svg")
@@ -353,6 +353,8 @@ func _icon_button(icon: Texture2D, description: String, action: Callable, enable
 	_secondary(button,true)
 	if description in ["Back", "Decline", "Cancel request", "Remove friend"]:
 		ThemeRules.danger(button,icon)
+	elif description == "Refresh":
+		ThemeRules.icon_square(button, 28.0)
 	return button
 
 func _pad_labeled_icon(button: Button) -> void:

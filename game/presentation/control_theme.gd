@@ -165,6 +165,17 @@ static func secondary(button: Button) -> void:
 	button.add_theme_color_override("icon_focus_color",CREAM)
 	if button is OptionButton: choice_button(button)
 
+## An icon-only button's room: every state's padding shrinks to what leaves the whole `icon_side` icon
+## (the button's own size minus the icon, halved), so a text button's side padding never squeezes the icon.
+static func icon_square(button: Button, icon_side: float) -> void:
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", int(icon_side))
+	var room := maxf(0.0, (minf(button.custom_minimum_size.x, button.custom_minimum_size.y) - icon_side) / 2.0)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var style := button.get_theme_stylebox(state).duplicate()
+		padded(style, room, room)
+		button.add_theme_stylebox_override(state, style)
+
 ## Every button state the theme can tint an icon in.
 const ICON_STATES := ["normal","hover","pressed","hover_pressed","focus","disabled"]
 

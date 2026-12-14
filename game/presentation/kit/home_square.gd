@@ -7,6 +7,7 @@ const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const HOME_ICON = preload("res://assets/ui/whats_new/home.svg")
 const NAME := "MenuHome"
+const HOME_ICON_SIDE := 28
 
 ## The square right after `back` in its row, shown or hidden; made once per
 ## page, so a screen that opens again keeps one.
@@ -33,5 +34,7 @@ static func make(home: Callable, side: Vector2) -> Button:
 	square.expand_icon = true
 	square.focus_mode = Control.FOCUS_ALL
 	ControlTheme.danger(square, HOME_ICON)
+	# The house reads at the Home square's size: a little bigger than Back's arrow, whose 22 px suits a bare line.
+	square.add_theme_constant_override("icon_max_width", HOME_ICON_SIDE)
 	square.pressed.connect(func() -> void: home.call())
 	return square

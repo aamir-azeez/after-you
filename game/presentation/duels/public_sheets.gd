@@ -206,17 +206,4 @@ static func _faces(color: String, on_pick: Variant) -> PanelContainer:
 
 ## One line with its small icon.
 static func _point(icon: Texture2D, words: String) -> HBoxContainer:
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 10)
-	var mark := TextureRect.new()
-	mark.texture = icon
-	mark.modulate = UiTokens.SOFT
-	mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	mark.custom_minimum_size = Vector2(20, 20)
-	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(mark)
-	var label := Kit.wrapped(words, 17, UiTokens.CREAM)
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(label)
-	return line
+	return RulesCard.row(icon, words, 17, UiTokens.SOFT, 20.0, 10)
