@@ -13,7 +13,6 @@ extends "res://presentation/kit/spirit_preview.gd"
 ## With `own`, it is the player's own pip: its colour and outfit come from
 ## services/own_look.gd when it enters the tree.
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
-const Stage = preload("res://presentation/kit/pip_stage.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 
