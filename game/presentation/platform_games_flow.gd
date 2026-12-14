@@ -18,6 +18,7 @@ extends Node
 ## to them. A lost answer is retried with the same proposal and a fresh platform proof.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
+const Toast = preload("res://presentation/toast.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const PlatformGames = preload("res://services/platform_games/platform_games.gd")
@@ -40,7 +41,6 @@ var _account: Account
 var _detail: WeakRef = weakref(null)
 var _offer_modal: Control
 var _offer_retry := false
-var _limit_modal: Control
 ## "Use it" was tapped and the friend code is on its way here.
 var _restoring := false
 
@@ -191,16 +191,18 @@ func before_new_identity(report: Callable = Callable()) -> String:
 
 # ---- "Backup is full" ------------------------------------------------------------------------
 
-## Some newer replays no longer fit a backup: say so once at Home, with no other pop-up open (it
-## waits for the next Home moment). Open replays and OK both count as seen, until more stop fitting.
+## Some newer replays no longer fit a backup: say so once at Home, with no card open (it waits for the
+## next Home moment). It is the shared toast (presentation/toast.gd) with View, which opens the replays.
+## The line counts as seen when it shows, until more stop fitting.
 func _maybe_backup_limit() -> void:
-	if not BackupLimit.due() or is_instance_valid(_limit_modal) or is_instance_valid(_offer_modal): return
+	if not BackupLimit.due() or is_instance_valid(_offer_modal) or not is_instance_valid(host.get("toast")): return
 	if host.mode != "home" or _modal_open() or is_instance_valid(host.get("_chapter_opening")) or Typed.equal(host.get("application_backgrounded"), true): return
-	_limit_modal = InGameModal.open(host.ui, "BackupLimitModal", PlayerCopy.BACKUP_FULL_TITLE, PlayerCopy.BACKUP_FULL_BODY)
-	_limit_modal.closed.connect(func() -> void: BackupLimit.acknowledge())
-	_limit_modal.add_actions(PlayerCopy.BACKUP_FULL_OPEN, func() -> void:
-		_limit_modal.close()
-		host.replays_flow.show_collection(), PlayerCopy.BACKUP_FULL_OK)
+	BackupLimit.acknowledge()
+	host.toast.post(PlayerCopy.BACKUP_FULL_BODY, Toast.INFO_ICON, PlayerCopy.BACKUP_FULL_VIEW, host.replays_flow.show_collection, _replays_ready)
+
+## Whether View may open the replays now: Home up, nothing playing, no card over it.
+func _replays_ready() -> bool:
+	return host.mode == "home" and not host.in_play() and not _modal_open()
 
 func _modal_open() -> bool:
 	for child: Node in host.ui.get_children():

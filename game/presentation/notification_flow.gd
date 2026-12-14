@@ -172,14 +172,16 @@ func foreground_hint(route: Dictionary) -> void:
 	# (services/pollen_client.gd); a read just for this alert is not made.
 	if route.get("kind") == TurnNotifications.POLLEN_KIND: return
 	# A found match with the app open: the queue screens read their own entries and
-	# show the Match found card (queue_client.gd announce), so there is nothing to add.
-	if route.get("kind") == TurnNotifications.MATCH_KIND: return
+	# show the Match found card (queue_client.gd announce). In a room the card would
+	# block play, so it is the shared toast with Play instead (_match_toast).
+	if route.get("kind") == TurnNotifications.MATCH_KIND:
+		if is_instance_valid(host.relay_child): _match_toast(route)
+		return
 	if route.get("kind") == "friend_room_available":
-		# Android shows no banner while the app is open, so say it here. A room
-		# keeps its own notes on its card; elsewhere the pop-up offers View.
+		# Android shows no banner while the app is open, so say it here: the pop-up
+		# offers View, in a room too.
 		var message: String = FriendNicknames.sentence_start(host._friend_display_name(str(route.host_id))) + " has a room ready"
 		if host.friends_flow.is_open(): host.friends_flow.hosting_hint()
-		elif is_instance_valid(host.relay_child): host.relay_child.notification_deferred(message)
 		else: _friends_news(message)
 		return
 	if is_instance_valid(host.relay_child):
@@ -218,12 +220,11 @@ func _can_leave(friends_ok: bool) -> bool:
 func friends_notice(text: String, news: bool) -> void:
 	if is_instance_valid(host.toast): host.toast.post(text, Toast.FRIENDS_ICON if news else null)
 
-## Friends news that arrived on another screen: the pop-up offers View. An
-## open room keeps its own notes on its card instead.
+## Friends news that arrived on another screen, a room included: the pop-up
+## offers View (it waits its turn behind any line showing, presentation/toast.gd).
 func _friends_news(text: String) -> void:
 	if text.is_empty(): return
-	if is_instance_valid(host.relay_child): host.relay_child.notification_deferred(text)
-	elif is_instance_valid(host.toast): host.toast.post(text, Toast.FRIENDS_ICON, PlayerCopy.FRIENDS_VIEW, view_friends.bind(_identity_key()), friends_ready)
+	if is_instance_valid(host.toast): host.toast.post(text, Toast.FRIENDS_ICON, PlayerCopy.FRIENDS_VIEW, view_friends.bind(_identity_key()), friends_ready)
 
 ## The signed-in player changed: their friends news and a waiting View go
 ## (every pop-up's kept View with them, presentation/toast.gd drop_actions).
@@ -334,6 +335,24 @@ func _service_pollen(route: Dictionary) -> void:
 		if host.mode != "home": host._show_home()
 	elif now < _pollen_until_ms: return
 	host.turn_notifications.acknowledge_route(str(route.event_id))
+
+## Match found while a room is open: Play leaves the room as its Home button does (relay_preview.gd leave:
+## the room and an unsent turn stay as they are, the same path as Back), then opens the match like a tapped
+## alert. Ignoring the toast leaves the match in the queue list, where its card shows at the next read.
+func _match_toast(route: Dictionary) -> void:
+	if not is_instance_valid(host.toast): return
+	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_match_from_room.bind(route))
+
+func _play_match_from_room(route: Dictionary) -> void:
+	if _route_busy or not is_instance_valid(host.relay_child): return
+	if not host.relay_child.leave():
+		# A load, a world build or an unsaved turn keeps the player here: the match waits.
+		host._toast(PlayerCopy.MAIN_55E41B8A33F9)
+		return
+	_route_busy = true
+	await host.get_tree().process_frame
+	await _open_match(route)
+	_route_busy = false
 
 ## A tapped Match found alert opens the duel or the room the match made, from the
 ## queue's own matched path (duels_flow.play_match, room_hub_flow.play_match).
