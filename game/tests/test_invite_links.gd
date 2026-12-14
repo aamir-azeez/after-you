@@ -142,7 +142,9 @@ func _run() -> void:
 		native.offer(bad)
 		await _frames(2)
 		_check(app.toasts == [PlayerCopy.FRIEND_CODE_INVALID] and app.invite_link_pending.is_empty() and _modal(app) == null,"An invalid link shows only the existing error: "+bad)
-	# Own code and an existing friend use messages, never a confirmation.
+	# Own code and an existing friend use messages, never a confirmation. The last error's pop-up
+	# would hold a new one back, so each starts with none showing.
+	app.toast.dismiss()
 	native.offer(ShareCodes.link(ShareCodes.FRIEND,HOST))
 	await _frames(2)
 	await app._service_invite_link()
@@ -151,6 +153,7 @@ func _run() -> void:
 	friend_rows = [{"player_id":PEER,"request_id":"R".repeat(22),"status":"accepted","online":false,"expires_after_seconds":0,"join_available":false}]
 	app.friends_client.invalidate()
 	await app.friends_flow.screen._refresh(true)
+	app.toast.dismiss()
 	native.offer(ShareCodes.link(ShareCodes.FRIEND,PEER))
 	await _frames(2)
 	await app._service_invite_link()
