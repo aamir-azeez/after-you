@@ -9,12 +9,13 @@ import { withConfig } from "./config";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import type { RoomInboxEntry } from "../src/room-inbox";
 import { TERMS_VERSION } from "../src/public-policy";
+import { allowPhotos } from "./photo-consent";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 const key = () => crypto.randomUUID();
 let requestNo = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, headers: Record<string, string> = {}): Promise<Response> {
-  const configured: Env = withConfig({ ...env });
+  const configured: Env = withConfig({ ...env, RELAY_PHOTOS_ENABLED: "true" });
   return worker.fetch(new Request("https://after-you.test" + path, { method, headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.7." + (++requestNo % 250), ...headers,
     ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }), configured);
 }
@@ -74,6 +75,7 @@ describe("a finished room whose replay both players saved", () => {
     const stub = env.ROOMS_V2.getByName(room.room_id);
     // Terms are always enforced now, in the room as well as at the router.
     expect((await call("/v1/safety/terms", "POST", guest, { schema_version: 1, terms_version: TERMS_VERSION })).status).toBe(200);
+    await allowPhotos(host.player_id, guest.player_id);
     const uploaded = await stub.updatePhoto(guest.player_id, turn, { idempotency_key: key(), recording_hash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64, sha256 });
     expect(uploaded.ok).toBe(true);
     expect((await call(`/v2/rooms/${room.room_id}/photos/${turn}/ack`, "POST", guest, ack)).status).toBe(200);
@@ -91,7 +93,7 @@ describe("a finished room whose replay both players saved", () => {
     const { host, guest, room } = await finishedRoom();
     for (const player of [host, guest]) await saveReplay(room.room_id, player);
     const read = async (header?: string) => {
-      const configured: Env = withConfig({ ...env });
+      const configured: Env = withConfig({ ...env, RELAY_PHOTOS_ENABLED: "true" });
       const response = await worker.fetch(new Request(`https://after-you.test/v2/rooms/${room.room_id}`, { headers: { "CF-Connecting-IP": "198.18.8." + (++requestNo % 250),
         "X-Player-Id": host.player_id, Authorization: "Bearer " + host.device_token, ...(header ? { "X-AfterYou-Finished-Room": header } : {}) } }), configured);
       return { status: response.status, code: (await response.json<{ error?: { code: string } }>()).error?.code };
@@ -99,7 +101,7 @@ describe("a finished room whose replay both players saved", () => {
     expect(await read()).toEqual({ status: 409, code: "campaign_client_required" });
     expect(await read("2")).toEqual({ status: 410, code: "replay_transferred" });
     const stranger = await account();
-    const configured: Env = withConfig({ ...env });
+    const configured: Env = withConfig({ ...env, RELAY_PHOTOS_ENABLED: "true" });
     const outsider = await worker.fetch(new Request(`https://after-you.test/v2/rooms/${room.room_id}`, { headers: { "CF-Connecting-IP": "198.18.8.1", "X-Player-Id": stranger.player_id, Authorization: "Bearer " + stranger.device_token } }), configured);
     expect(outsider.status).not.toBe(409);
   });
