@@ -24,7 +24,6 @@ const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
-const CardAction = preload("res://presentation/wardrobe_card_action.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const Tabs = preload("res://presentation/wardrobe_tabs.gd")
@@ -60,13 +59,14 @@ const TILE := 77.0
 const RADIUS := 22
 
 signal item_chosen(id: String)
-## The card button's Wear, Take off or Choose (wardrobe_card_action.gd).
-signal action_pressed(id: String)
 signal kind_chosen(kind: String)
 ## The Abilities tab of the row (the other tab that is not a slot chip).
 signal tab_chosen(tab: String)
+## The room above the header that the branch needs, so nothing hangs over the title or the tabs.
+const TOP_BAND := 64
 
 var _status: Label
+var _margin: MarginContainer
 var _seg: HBoxContainer
 var _cards: ShareRow
 var _card_scroll: ScrollContainer
@@ -90,17 +90,22 @@ func _init() -> void:
 	var decor := Branch.new()
 	decor.name = "OrchardBranch"
 	add_child(decor)
-	var margin := MarginContainer.new()
-	for side: Array in [["left", 30], ["right", 26], ["top", 64], ["bottom", 20]]: margin.add_theme_constant_override("margin_" + side[0], side[1])
-	add_child(margin)
-	# The panel never runs past the screen: what is taller than the room scrolls inside it (a drag or the wheel,
-	# no bar), and where there is room the column fills it as before.
+	_margin = MarginContainer.new()
+	for side: Array in [["left", 30], ["right", 26], ["top", TOP_BAND], ["bottom", 20]]: _margin.add_theme_constant_override("margin_" + side[0], side[1])
+	add_child(_margin)
+	# The title and the tab row stay put under the branch; only what is below them scrolls.
+	var shell := VBoxContainer.new()
+	shell.add_theme_constant_override("separation", 8)
+	_margin.add_child(shell)
+	# The panel never runs past the screen: what is taller than the header and the room scrolls inside it (a drag
+	# or the wheel, no bar), and where there is room the column fills it as before.
 	var page_scroll := ScrollContainer.new()
 	page_scroll.name = "OrchardScroll"
 	page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	ThemeRules.touch_scroll(page_scroll)
-	margin.add_child(page_scroll)
+	page_scroll.clip_contents = true
+	page_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -112,7 +117,8 @@ func _init() -> void:
 	var header := HFlowContainer.new()
 	header.add_theme_constant_override("h_separation", 12)
 	header.add_theme_constant_override("v_separation", 8)
-	column.add_child(header)
+	shell.add_child(header)
+	shell.add_child(page_scroll)
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_theme_constant_override("separation", 0)
@@ -129,6 +135,7 @@ func _init() -> void:
 	header.add_child(seg_panel)
 	var lines: Array[Label] = [title, stays]
 	decor.keep_between(lines, seg_panel)
+	decor.reserve_changed.connect(func(room: float) -> void: _margin.add_theme_constant_override("margin_top", maxi(TOP_BAND, ceili(room))))
 	_seg = HBoxContainer.new()
 	_seg.add_theme_constant_override("separation", 4)
 	seg_panel.add_child(_seg)
@@ -282,8 +289,7 @@ func _pickable(id: String, accessible: String, minimum: Vector2) -> Button:
 	button.set_meta("item_id", id)
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		button.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	# Only the card's button takes a tap (wardrobe_card_action.gd); the card is a frame.
-	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.pressed.connect(func() -> void: item_chosen.emit(id))
 	return button
 
 ## The picked ring around `around` (a plinth or tile), shown by _restyle.
@@ -339,14 +345,8 @@ func _card(entry: Dictionary) -> Control:
 	tag.name = "OrchardTag"
 	title.add_child(tag)
 	column.add_child(_price(entry, ShopKit.tile_text(20)))
-	_add_action(column, entry, false)
-	card.custom_minimum_size.y = CARD_SIZE.y + 64 + 44
+	card.custom_minimum_size.y = CARD_SIZE.y + 64
 	return card
-
-## The card's one button (wardrobe_card_action.gd) at the end of `box`.
-func _add_action(box: Container, entry: Dictionary, small: bool) -> void:
-	var button := CardAction.make(entry, small, func(id: String) -> void: item_chosen.emit(id), func(id: String) -> void: action_pressed.emit(id))
-	if button != null: box.add_child(button)
 
 ## The price in Fruits, or Yours and Wearing once owned.
 static func _price(entry: Dictionary, font_size: int) -> Control:
@@ -377,12 +377,6 @@ func _tile(entry: Dictionary) -> Control:
 		mark.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		mark.offset_bottom = -3
 		tile.add_child(mark)
-	var holder := VBoxContainer.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.alignment = BoxContainer.ALIGNMENT_END
-	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	tile.add_child(holder)
-	_add_action(holder, entry, true)
 	return tile
 
 ## An Orchard set: its name and pieces, the full price struck and the set price.
@@ -425,7 +419,6 @@ func _set_card(entry: Dictionary) -> Control:
 	if not bool(entry.owned) and int(entry.full) > int(entry.price):
 		price.add_child(_struck(PollenMoney.grouped(int(entry.full)), 17))
 	price.add_child(_price(entry, 27))
-	_add_action(price, entry, true)
 	return card
 
 ## "Apple hood, Apple leaf and Orchard skin".
@@ -584,6 +577,9 @@ class Branch extends Control:
 	## The title's lines and the chips, which the gap lies between.
 	var _titles: Array[Label] = []
 	var _chips: Control
+	## Fired with the height the branch needs above the header when the title and the chips stack (else 0).
+	signal reserve_changed(room: float)
+	var _room := -1.0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -604,6 +600,8 @@ class Branch extends Control:
 	func span() -> Vector2:
 		var zoom := size.x / FRAME_WIDTH
 		if zoom <= 0.0 or _chips == null or not _chips.is_visible_in_tree() or _chips.size.x <= 0.0: return SPAN + Vector2(SPAN_INSET, -SPAN_INSET)
+		# The chips wrapped under the title: the whole width is free, and the header is pushed below what hangs.
+		if _stacked(): return _stacked_span()
 		var to_here := get_global_transform().affine_inverse()
 		var left := 0.0
 		for label: Label in _titles:
@@ -611,9 +609,31 @@ class Branch extends Control:
 			left = maxf(left, (to_here * label.global_position).x + wide)
 		return Vector2(left / zoom + SPAN_INSET, (to_here * _chips.global_position).x / zoom - SPAN_INSET)
 
+	## Whether the chips wrapped under the title (the header is one column).
+	func _stacked() -> bool:
+		return _chips != null and _chips.is_visible_in_tree() and _chips.size.x > 0.0 and _chips.position.x < 1.0
+
+	## The whole width, for while the title and the chips stack.
+	func _stacked_span() -> Vector2:
+		return Vector2(SPAN_INSET, FRAME_WIDTH - SPAN_INSET)
+
+	## How far down the bough, the twigs, the Fruits and the leaves reach, in panel pixels.
+	static func reach(parts: Dictionary) -> float:
+		var low := 0.0
+		for box: Rect2 in parts.fruits: low = maxf(low, box.end.y)
+		for leaf: Array in parts.leaves: low = maxf(low, (leaf[0] as Vector2).y + float(leaf[1]) * 0.75)
+		for curve: Array in parts.curves:
+			for point: Vector2 in curve[0]: low = maxf(low, point.y + float(curve[1]) * 0.5)
+		return low
+
 	func _draw() -> void:
 		if size.x <= 0.0 or _render == null: return
 		var parts := layout(size.x / FRAME_WIDTH, _render.get_size(), span())
+		# Stacked, the header starts below everything that hangs; beside each other it keeps the board's band.
+		var room := reach(parts) + 8.0 if _stacked() else 0.0
+		if not is_equal_approx(room, _room):
+			_room = room
+			reserve_changed.emit.call_deferred(room)
 		# Stalks first, so they grow out from under the bough and the Fruits.
 		for stalk: Array in parts.stalks: draw_line(stalk[0], stalk[1], stalk[3], stalk[2], true)
 		for curve: Array in parts.curves: draw_polyline(curve[0], BRANCH, curve[1], true)

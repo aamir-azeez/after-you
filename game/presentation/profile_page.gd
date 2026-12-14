@@ -621,7 +621,7 @@ func _outfit(_own: bool) -> Control:
 		grid.add_child(line)
 		for slot: String in slots:
 			var entry := _entry(slot, clean, worn)
-			var card: Control = WardrobePage.card_for(entry, false, false, reduced_motion, false, false, Callable(), Callable(), PlayerCopy.PROFILE_SLOT_WORDS[slot], art, card_width) if not entry.is_empty() else _empty_card(slot, art)
+			var card: Control = WardrobePage.card_for(entry, false, false, reduced_motion, false, false, Callable(), PlayerCopy.PROFILE_SLOT_WORDS[slot], art, card_width) if not entry.is_empty() else _empty_card(slot, art)
 			if entry.is_empty(): card.name = "ProfileEmpty_" + slot
 			card.custom_minimum_size.x = 0
 			card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
