@@ -10,6 +10,7 @@ import { itemBloomRoll, resolveItemBloom, type ItemBloom, type ItemDrops } from 
 import { validTurnFacts } from "./turn-facts";
 import { noteEveryHard } from "./earned";
 import { refId, refStore } from "./claims";
+import type { XpReceipt } from "./player-level";
 import { FRUIT_PREFIX, addToPurse, currencyOfKey, dropPurse } from "./currency";
 
 /**
@@ -66,7 +67,7 @@ export type FruitsReceipt = { balance: number; paid: { id: string; amount: numbe
  * but never in the turn's own total, and is never boosted. `sunshine_left`: Sunshine turns left after one
  * this turn used; `fruits`: achievements it paid. Both only while Fruits are on; older apps ignore them.
  */
-export type PollenReceipt = { schema_version: 1; earned: number; balance: number; turn?: TurnLine; clears: ClearLine[]; item_bloom?: ItemBloom; paid_clears?: ClearLine[]; sunshine_left?: number; fruits?: FruitsReceipt };
+export type PollenReceipt = { schema_version: 1; /** PLAYER_LEVELS: the player XP this credit gave (player-stats.ts). Absent while it is off. */ xp?: XpReceipt; earned: number; balance: number; turn?: TurnLine; clears: ClearLine[]; item_bloom?: ItemBloom; paid_clears?: ClearLine[]; sunshine_left?: number; fruits?: FruitsReceipt };
 /**
  * Given to a credit while Fruits are on (player.ts), so the wallet never reaches into the Fruit modules itself
  * (as ItemDrops does for the wardrobe). Both run inside the credit's transaction.

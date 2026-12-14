@@ -1,6 +1,7 @@
 import { fail, ok, type Outcome } from "../protocol";
 import { FRUIT_PREFIX, purse } from "./currency";
 import { applyLedger, inLedger, ledgerLines } from "./wallet";
+import { gateLevel } from "./player-level";
 
 /**
  * Levels a free player opens once with Fruits (the owner, 2026-11-16: Fog Marsh costs 3 Fruits because it opens Space;
@@ -15,9 +16,13 @@ import { applyLedger, inLedger, ledgerLines } from "./wallet";
  * - The spend route's kind "level" (wardrobe.ts fruitSpend) runs it with the spend's receipt, so the same idempotency key
  *   answers the same receipt, and a level already paid is refused `already_owned` under any key (never a second charge).
  * - Full Journey opens every priced level while it lasts, without a line: its spend is refused `level_free`.
+ * - With PLAYER_LEVELS on, a level in SPACE_LEVELS also needs the `world_space` player level (`level_required`); a tester carries no
+ *   level here, so is never blocked. No Space volume chapter exists yet, so nothing is gated today.
  * Every function runs inside the caller's transaction; none awaits.
  */
 export const LEVEL_PRICES: Readonly<Record<string, number>> = Object.freeze({ "fog-marsh": 3 });
+/** The chapters of the Space volume, which the `world_space` gate covers. Empty until that volume has a chapter. */
+export const SPACE_LEVELS: readonly string[] = Object.freeze([]);
 export const LEVEL_UNLOCK_PREFIX = `${FRUIT_PREFIX}level:`;
 export const LEVEL_ID_PATTERN = /^[a-z0-9-]{1,64}$/;
 export const levelUnlockKey = (levelId: string) => LEVEL_UNLOCK_PREFIX + levelId;
@@ -39,10 +44,11 @@ export function levelsView(storage: DurableObjectStorage, prices: Readonly<Recor
  * Full Journey now (Player.roomFullJourneyUntil, so a tester's switch counts), and every priced level is already open.
  */
 export function unlockLevel(storage: DurableObjectStorage, levelId: string, expected: number, now: number, fullJourney: boolean,
-  prices: Readonly<Record<string, number>> = LEVEL_PRICES): Outcome<{ fruit_balance: number; cost: number }> {
+  prices: Readonly<Record<string, number>> = LEVEL_PRICES, playerLevel?: number, space: readonly string[] = SPACE_LEVELS): Outcome<{ fruit_balance: number; cost: number }> {
   if (!LEVEL_ID_PATTERN.test(levelId) || !Object.hasOwn(prices, levelId)) return fail(404, "unknown_item");
   if (inLedger(storage, levelUnlockKey(levelId))) return fail(409, "already_owned");
   if (fullJourney) return fail(409, "level_free");
+  if (playerLevel !== undefined && space.includes(levelId) && playerLevel < gateLevel("world_space")) return fail(409, "level_required");
   const price = prices[levelId], fruits = purse(storage, "fruits").balance;
   if (fruits < 0) return fail(403, "fruits_blocked");
   if (expected !== price) return fail(409, "pollen_price_changed");

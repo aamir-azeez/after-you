@@ -1,6 +1,7 @@
 import { fail, ok, type Outcome } from "../protocol";
 import { FRUIT_PREFIX, keyIn, purse, type Currency } from "./currency";
 import { applyLedger, ledgerLines, walletBalance } from "./wallet";
+import { gateLevel, type PlayerLevelView } from "./player-level";
 
 /**
  * Abilities a player buys and upgrades (owner, 2026-12-06), in the player's own Player Durable Object. An ability is worn
@@ -16,6 +17,8 @@ import { applyLedger, ledgerLines, walletBalance } from "./wallet";
  * - Paying writes one kept ledger line per step, `ability:<id>:<level>` (kind "ability", Pollen) or `fruit:ability:<id>:<level>`
  *   (kind "fruitability", Fruits), through the shared ledger, so balances, history and refunds work as for every spend. The
  *   lines are the ownership: an ability's level is its highest line. Wallet pruning never touches these kinds.
+ * - With PLAYER_LEVELS on, the buy also needs the player level (player-level.ts gates): the ability's own gate, and the tier's gate
+ *   for level 2 and 3 (`level_required`). Testers carry no level here, so they are never blocked.
  * - Testers are trusted like every spend: their balances come from the grants they are given; no extra rule here.
  * Every function runs inside the caller's transaction; none awaits.
  */
@@ -50,7 +53,7 @@ export const ABILITY_PREFIX = "ability:";
 const abilityKey = (id: string, level: number, currency: Currency) => keyIn(currency, `${ABILITY_PREFIX}${id}:${level}`);
 
 /** The wallet read's abilities part: the rules and the level this player owns of each ability (absent: not owned). */
-export type AbilitiesView = { rules: AbilityRules; levels: Record<string, number> };
+export type AbilitiesView = { rules: AbilityRules; levels: Record<string, number>; /** Only while PLAYER_LEVELS is on: the player level rules and this player's XP and level. */ player_level?: PlayerLevelView };
 
 /** Each owned ability's level: its highest kept step line. Two range reads of at most a dozen lines. */
 export function abilityLevels(storage: DurableObjectStorage): Record<string, number> {
@@ -64,8 +67,8 @@ export function abilityLevels(storage: DurableObjectStorage): Record<string, num
   return Object.fromEntries(Object.entries(levels).sort(([a], [b]) => a < b ? -1 : 1));
 }
 
-export function abilitiesView(storage: DurableObjectStorage, rules: AbilityRules = ABILITY_RULES): AbilitiesView {
-  return { rules, levels: abilityLevels(storage) };
+export function abilitiesView(storage: DurableObjectStorage, rules: AbilityRules = ABILITY_RULES, playerLevel?: PlayerLevelView): AbilitiesView {
+  return { rules, levels: abilityLevels(storage), ...(playerLevel ? { player_level: playerLevel } : {}) };
 }
 
 /** What a step costs: the step's price and currency, or null for a step that does not exist. */
@@ -80,15 +83,17 @@ export type AbilitySpent = { cost: number; currency: Currency; balance: number; 
  * Buys or upgrades to `level` of `abilityId` for the step's price. `expected`: the price the phone's card showed.
  * `xp`: the phone's XP for this ability (an upgrade needs the level's threshold; a first buy needs none).
  * `fruitsOn`: the caller says Fruits are on for the app, needed for a step priced in Fruits.
+ * `playerLevel`: the player's level when the gates apply (PLAYER_LEVELS, not a tester); absent, nothing is gated.
  */
 export function spendAbility(storage: DurableObjectStorage, abilityId: string, level: number, xp: number, expected: number, now: number, fruitsOn: boolean,
-  rules: AbilityRules = ABILITY_RULES): Outcome<AbilitySpent> {
+  rules: AbilityRules = ABILITY_RULES, playerLevel?: number): Outcome<AbilitySpent> {
   const step = stepOf(rules, abilityId, level);
   if (!step || level > rules.max_level) return fail(404, "unknown_item");
   const owned = abilityLevels(storage)[abilityId] ?? 0;
   if (level <= owned) return fail(409, "already_owned");
   if (level > owned + 1) return fail(409, "ability_step_locked");
   if (step.currency === "fruits" && !fruitsOn) return fail(503, "fruits_disabled");
+  if (playerLevel !== undefined && playerLevel < Math.max(gateLevel(abilityId), level > 1 ? gateLevel(`ability_tier_${level}`) : 1)) return fail(409, "level_required");
   const needed = rules.xp[String(level)] ?? 0;
   if (xp < needed) return fail(409, "ability_xp_short");
   const fruits = step.currency === "fruits", balance = fruits ? purse(storage, "fruits").balance : walletBalance(storage, now);
