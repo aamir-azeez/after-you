@@ -299,6 +299,7 @@ func _pip_panel() -> Control:
 	var action_row := HBoxContainer.new()
 	action_row.name = "WardrobeActionRow"
 	action_row.add_theme_constant_override("separation", 8)
+	action_row.custom_minimum_size.y = ACTION_HEIGHT
 	column.add_child(action_row)
 	action_button = ShopKit.content_button(Control.new(), ACTION_HEIGHT)
 	action_button.name = "WardrobeAction"
