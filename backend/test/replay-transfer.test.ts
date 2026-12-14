@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { reset, runInDurableObject, evictDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it } from "vitest";
 import { encode } from "jpeg-js";
+import { allowPhotos } from "./photo-consent";
 import worker from "../src/index";
 import { withConfig } from "./config";
 import { TERMS_VERSION } from "../src/public-policy";
@@ -48,6 +49,7 @@ async function photo(room: Stub) {
   // Uploads need the owner's accepted safety terms, which need a real (synthetic) identity.
   const hash = await digest("t".repeat(43)); await env.PLAYERS.getByName(H).create(H, hash, "b".repeat(64));
   value(await env.SAFETY_PROFILES.getByName(H).accept(H, hash, TERMS_VERSION));
+  await allowPhotos(H, G);
   const accepted = value(await room.updatePhoto(H, "t0-0-a", request));
   return { request, accepted, ack: { recording_hash: one.a.recording_hash, photo_revision: 1, sha256 } };
 }
