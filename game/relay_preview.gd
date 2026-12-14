@@ -1329,7 +1329,9 @@ func _waiting_partner_name(room: Dictionary) -> String:
 var _pollen_seen: Dictionary = {}
 func _add_pollen_line(parent: Container, receipt: Dictionary = {}) -> void:
 	if online_session == null or not online_session.has_method("nickname_scope") or not journey.pending().is_empty(): return
-	var line := PollenResultLine.once(_pollen_seen, mode, online_session.nickname_scope(), receipt if not receipt.is_empty() else journey.last_receipt(), MUTED)
+	# The XP row's beat (presentation/xp_line.gd) plays on the first showing, its low chime when a new level is reached.
+	var motion := {"reduced": bool(settings.get("reduced_motion", false)), "on_level": func() -> void: if is_instance_valid(soundscape): soundscape.play_fixed_cue("ui_level_up")}
+	var line := PollenResultLine.once(_pollen_seen, mode, online_session.nickname_scope(), receipt if not receipt.is_empty() else journey.last_receipt(), MUTED, null, motion)
 	if line == null: return
 	parent.add_child(line)
 	# Pollen arriving sparkles once, the first time its line shows.

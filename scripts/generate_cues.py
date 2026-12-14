@@ -365,6 +365,13 @@ def throw_aim() -> list[float]:
     return one_shot(out, 8.0)
 
 
+def level_up() -> list[float]:
+    """Player level reached: one low round chime, a soft C with a little fifth under it, landing at once."""
+    out = arp((523.25,), 0.0, 0.2, 0.1, (1.0, 0.1))
+    overlay(out, arp((392.0,), 0.0, 0.2, 0.1, (1.0, 0.06)), 0.0, 0.45)
+    return one_shot(out)
+
+
 def ability_equip() -> list[float]:
     """Wardrobe: an ability put on, two quick rising notes G C."""
     return one_shot(arp((783.99, 1046.5), 0.06, 0.085, 0.06))
@@ -521,6 +528,7 @@ CUES = {
     "ability-doze": ability_doze,
     "throw-aim": throw_aim,
     "ability-equip": ability_equip,
+    "level-up": level_up,
     "ability-up-2": ability_up_2,
     "ability-up-3": ability_up_3,
     "flourish-stage": flourish_stage,
@@ -544,6 +552,7 @@ APPROVED = {
     "ability-doze": "266daa6a0a258e97329f5adce067b780316bf5af3dcd3fb88b62c6b24b3afef0",
     "throw-aim": "96ea1cf7ed60a2fc38f98f2f8ea6c8d72374d7271b249909f96824ca8d0bc628",
     "ability-equip": "2d5be209089088862b25830bb72a829fb6536f595a519af1eaebca1fefcfead4",
+    "level-up": "7f7cab0859f6e3265a93dc0ba814f332573161e53745db5da5bacc27e94cb7bb",
     "ability-up-2": "a2f8f8c6fe55591fd131232f318a60b5e753ef8b85d5c4dcc293cf92c48d96b6",
     "ability-up-3": "a1ac4a6220649978f9475ae45073d87923508856f26913ea487b6f008a3a3e47",
     "hop-grass-1": "41d8c94c078769845d6255fdeb9ab91d415d8735e9a52791b883c049924b6c6b",

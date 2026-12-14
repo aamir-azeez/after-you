@@ -174,6 +174,7 @@ const ENVELOPE_UNFOLD := preload("res://assets/audio/envelope-unfold.wav")
 const AWARD_JINGLE := preload("res://assets/audio/award-jingle.wav")
 const ABILITY_UP_2 := preload("res://assets/audio/ability-up-2.wav")
 const ABILITY_UP_3 := preload("res://assets/audio/ability-up-3.wav")
+const LEVEL_UP := preload("res://assets/audio/level-up.wav")
 const FLOURISH_STAGE := preload("res://assets/audio/flourish-stage.wav")
 const FLOURISH_KEEPSAKE := preload("res://assets/audio/flourish-keepsake.wav")
 const FLOURISH_CHAPTER := preload("res://assets/audio/flourish-chapter.wav")
@@ -413,6 +414,8 @@ const CUES := {
 	"ui_ability_equip": {"clip": ABILITY_EQUIP, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
 	"ui_ability_up_2": {"clip": ABILITY_UP_2, "range": Vector2(0.0, 0.0), "db": -5.0, "fixed": true},
 	"ui_ability_up_3": {"clip": ABILITY_UP_3, "range": Vector2(0.0, 0.0), "db": -4.0, "fixed": true},
+	# A player level reached (the end card's XP beat, presentation/xp_line.gd): one low chime.
+	"ui_level_up": {"clip": LEVEL_UP, "range": Vector2(0.0, 0.0), "db": -5.0, "fixed": true},
 	# The chapter letter opening, one fixed pitch each, timed to its tween step: turned over, the seal pops,
 	# the flap lifts, the letter slides out; one soft unfold when reduced motion shows it at once.
 	"ui_letter_flip": {"clip": ENVELOPE_FLIP, "range": Vector2(0.0, 0.0), "db": -7.0, "fixed": true},
@@ -528,6 +531,7 @@ const DUCKS := {
 	"ui_bought": 0.6, "ui_pollen": 0.5, "ui_worn": 0.3,
 	"ui_top_ten": 1.0, "ui_third": 1.6, "ui_second": 2.1, "ui_first": 2.8,
 	"ui_ability_equip": 0.4, "ui_ability_up_2": 0.6, "ui_ability_up_3": 0.8,
+	"ui_level_up": 0.8,
 }
 
 ## A place's echo: a chapter descriptor's "reverb" names one (content/chapters/

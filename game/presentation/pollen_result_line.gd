@@ -32,6 +32,8 @@ const PollenMark = preload("res://presentation/kit/pollen_mark.gd")
 const Breakdown = preload("res://presentation/pollen_breakdown.gd")
 const BreakdownView = preload("res://presentation/pollen_breakdown_view.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
+const PlayerLevel = preload("res://services/player_level.gd")
+const XpLine = preload("res://presentation/xp_line.gd")
 
 const FONT_SIZE := 18
 ## The still pip beside an item bloom.
@@ -93,7 +95,26 @@ static func dropped_pip(item_id: String) -> Control:
 ## nothing to show. `scope` is {server, owner} of the signed-in player.
 ## Plain lines fill the width they are given and wrap only by words when it is
 ## narrow; a line with a flower or a pip keeps its few words on one row beside it.
-static func build(scope: Dictionary, room_id: String, recording_hash: String, color: Color, store: RefCounted = null) -> Control:
+## A receipt that carries XP (the player level, services/player_level.gd) adds its XP row under the Pollen lines
+## (presentation/xp_line.gd; `motion` {reduced, on_level} plays its beat, {} shows it still); one without it is as before.
+static func build(scope: Dictionary, room_id: String, recording_hash: String, color: Color, store: RefCounted = null, motion: Dictionary = {}) -> Control:
+	var pollen := _pollen_block(scope, room_id, recording_hash, color, store)
+	if scope.is_empty() or not PollenSurfaces.shared().earning_visible(): return pollen
+	var wallet: RefCounted = store if store != null else PollenWallet.shared()
+	var receipt: Dictionary = wallet.result_for(str(scope.server), str(scope.owner), room_id, recording_hash)
+	var xp := XpLine.build(receipt, PlayerLevel.shared().rules(str(scope.server), str(scope.owner)), color, motion)
+	if xp == null: return pollen
+	if pollen == null: return xp
+	var both := VBoxContainer.new()
+	both.name = "PollenXpResult"
+	both.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	both.add_theme_constant_override("separation", 8)
+	both.add_child(pollen)
+	both.add_child(xp)
+	if xp.has_meta(XpLine.LEVELED): both.set_meta(XpLine.LEVELED, xp.get_meta(XpLine.LEVELED))
+	return both
+
+static func _pollen_block(scope: Dictionary, room_id: String, recording_hash: String, color: Color, store: RefCounted = null) -> Control:
 	var surfaces: RefCounted = PollenSurfaces.shared()
 	if not surfaces.earning_visible() or scope.is_empty(): return null
 	var wallet: RefCounted = store if store != null else PollenWallet.shared()
@@ -162,7 +183,8 @@ const FIRST_SHOWN := "pollen_first_shown"
 ## room view); `screen` names the screen; `receipt` is the turn's room receipt,
 ## or room_clear(room) for the first clear a room's finish paid this player.
 ## Its first showing carries the FIRST_SHOWN meta, so its screen sounds it once.
-static func once(seen: Dictionary, screen: String, scope: Dictionary, receipt: Dictionary, color: Color, store: RefCounted = null) -> Control:
+## `motion` ({reduced, on_level}) is the XP beat's, played on the first showing only.
+static func once(seen: Dictionary, screen: String, scope: Dictionary, receipt: Dictionary, color: Color, store: RefCounted = null, motion: Dictionary = {}) -> Control:
 	if scope.is_empty(): return null
 	var wallet: RefCounted = store if store != null else PollenWallet.shared()
 	var room_id := str(receipt.get("room_id", ""))
@@ -170,7 +192,7 @@ static func once(seen: Dictionary, screen: String, scope: Dictionary, receipt: D
 	var key := room_id + "|" + recording_hash
 	var again: bool = seen.get(key) == screen
 	if not again and wallet.result_shown(str(scope.server), str(scope.owner), room_id, recording_hash): return null
-	var line := build(scope, room_id, recording_hash, color, wallet)
+	var line := build(scope, room_id, recording_hash, color, wallet, {} if again else motion)
 	if line != null and not again:
 		wallet.mark_shown(str(scope.server), str(scope.owner), room_id, recording_hash)
 		seen[key] = screen

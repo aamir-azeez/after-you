@@ -339,6 +339,7 @@ platform_games_service 2
 platform_name_choice 3
 player_copy 3
 player_copy_render 3
+player_level 2
 playtest_report 2
 pollen_breakdown 2
 pollen_chip 1

@@ -24,7 +24,7 @@ export const PLAYER_LEVEL_RULES: PlayerLevelRules = Object.freeze({
 });
 
 /** The wallet read's player level part (inside `abilities`): the rules and this player's XP and level. */
-export type PlayerLevelView = { rules: PlayerLevelRules; xp: number; level: number };
+export type PlayerLevelView = { rules: PlayerLevelRules; xp: number; level: number; /** A tester: the gates do not apply to them (the same check the spend uses), so the phone locks nothing. */ gates_waived?: true };
 /** What a receipt says about the XP a credit gave. */
 export type XpReceipt = { gain: number; total: number; level: number };
 

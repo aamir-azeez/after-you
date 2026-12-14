@@ -331,7 +331,7 @@ export class Player extends DurableObject<Env> {
     // The Fruits part reads in one transaction: its first read may pay what the player's records already earned (achievements.ts).
     const fruitPart = fruits ? this.fruitsPart(now, withLevels) : undefined;
     return { authorized: true, linked: true, pollen: mode === "shop" ? { ...read, wardrobe, name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now), ...(bundles ? { bundles: bundlesView(this.ctx.storage) } : {}),
-      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, undefined, this.levelsOn() ? this.playerLevelView() : undefined) } : {}) } : { ...read, wardrobe } };
+      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, undefined, this.levelsOn() ? { ...this.playerLevelView(), ...(this.gatesWaived(identity) ? { gates_waived: true as const } : {}) } : undefined) } : {}) } : { ...read, wardrobe } };
   }
   /** Pays back each retired item the player owns, once; a failure never stops the read it rides on (the next read tries again). */
   private refundRetired(): void {
@@ -485,7 +485,7 @@ export class Player extends DurableObject<Env> {
     const now = Date.now();
     // A level unlock (pollen/level-unlocks.ts) is free with Full Journey, as a room counts it (a tester's switch included).
     // PLAYER_LEVELS: the player's level for the gates; a tester (CONFIG list or a redeemed grant) is never blocked, so they carry none.
-    const gate = (request.kind === "ability" || request.kind === "level") && this.levelsOn() && !isTester(this.env, owner) && identity.tester_grant === undefined ? { player_level: this.playerLevelView().level } : {};
+    const gate = (request.kind === "ability" || request.kind === "level") && this.levelsOn() && !this.gatesWaived(identity) ? { player_level: this.playerLevelView().level } : {};
     const levels = request.kind === "level" && levelsOn ? { fullJourney: this.roomFullJourneyUntil(identity) > now, ...gate } : null;
     const done = this.markBalance(owner, request.kind, { kind: request.kind, id: request.id });
     const outcome = spend(this.ctx.storage, op, request, expected, now, this.pollenActive(owner), catalogFor(this.env, reach), fruits, levels, request.kind === "ability" && abilitiesOn ? gate : null);
@@ -544,6 +544,8 @@ export class Player extends DurableObject<Env> {
     if (!flags.playerStats(this.env)) return null;
     try { return note(Date.now()); } catch (error) { logWarning("player_stats_failed", { reason: errorCode(error) }); return null; }
   }
+  /** A tester (CONFIG list or a redeemed grant) is never blocked by the level gates. */
+  private gatesWaived(identity: { player_id: string; tester_grant?: unknown }): boolean { return isTester(this.env, identity.player_id) || identity.tester_grant !== undefined; }
   /** PLAYER_LEVELS with the stats row its XP lives in. */
   private levelsOn(): boolean { return flags.playerStats(this.env) && flags.playerLevels(this.env); }
   /** The receipt with the XP the credit gave (PLAYER_LEVELS), or as it was. */

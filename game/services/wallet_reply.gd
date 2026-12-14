@@ -5,18 +5,20 @@ extends RefCounted
 ## wardrobe while it is on (services/wardrobe.gd), the monthly grant
 ## (services/pollen_grant.gd), the Fruits (services/fruit_wallet.gd) and the
 ## duel energy meter (services/duel_energy.gd) and the abilities
-## (services/ability_state.gd, `abilities` part and "ability" receipts). Each
+## (services/ability_state.gd, `abilities` part and "ability" receipts) and the player level
+## (services/player_level.gd, the `abilities.player_level` part). Each
 ## store checks its own part, so a part that cannot be kept never stops the
 ## others: the server may have paid a monthly instalment inside this very read,
 ## and its card must still show.
 ## A null store is skipped. Returns {wallet, wardrobe, fruits}: whether each kept its part.
-static func note(server: String, owner: String, data: Variant, wallet: RefCounted, wardrobe: RefCounted, grant: RefCounted, fruits: RefCounted, energy: RefCounted, abilities: RefCounted = null) -> Dictionary:
+static func note(server: String, owner: String, data: Variant, wallet: RefCounted, wardrobe: RefCounted, grant: RefCounted, fruits: RefCounted, energy: RefCounted, abilities: RefCounted = null, levels: RefCounted = null) -> Dictionary:
 	var kept_wallet: bool = wallet != null and wallet.note_wallet(server, owner, data)
 	var kept_wardrobe: bool = wardrobe != null and wardrobe.note_view(server, owner, data)
 	if grant != null: grant.note_view(server, owner, data)
 	var kept_fruits: bool = fruits != null and fruits.note_view(server, owner, data)
 	if energy != null: energy.note_view(server, owner, data)
 	if abilities != null: abilities.note_view(server, owner, data)
+	if levels != null: levels.note_view(server, owner, data)
 	return {"wallet": kept_wallet, "wardrobe": kept_wardrobe, "fruits": kept_fruits}
 
 ## One confirmed spend (POST /v1/pollen/spend) recorded the same way in every

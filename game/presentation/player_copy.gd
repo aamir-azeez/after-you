@@ -439,7 +439,17 @@ const ABILITY_ERRORS := {
 	"abilities_disabled": "Abilities aren't on right now.",
 	"fruits_short": "You need more Fruits for this.",
 	"fruits_blocked": "Spending Fruits is paused while they are below zero.",
+	"level_required": "Reach a higher level first.",
 }
+## The player level (services/player_level.gd): the lock chip on a card that needs a level, the line under its
+## button, and the end card's XP row.
+const LEVEL_REACH := "Reach level %d"
+const LEVEL_NEEDS := "Needs level %d. Keep playing to get there."
+const LEVEL_NUMBER := "Level %d"
+const LEVEL_XP_GAIN := "+%s XP"
+const LEVEL_XP_BAR := "%s / %s XP"
+const LEVEL_UP := "Level %d!"
+const LEVEL_FULL_BLOOM := "Full bloom"
 ## Board 5b: the pip switch, the drag hint, the shop line, the Buy button's
 ## words before its grain, and the Earned items' chip.
 const WARDROBE_YOUR_PIP := "Your pip"
