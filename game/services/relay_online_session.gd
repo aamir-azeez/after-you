@@ -413,7 +413,7 @@ func restore_complete_replay(room_id: String) -> Dictionary:
 
 func _restore_context_current(generation: int, owner: String, epoch: int, key: String) -> bool:
 	var current: Variant = _identity.call() if _identity.is_valid() else null
-	return generation == _generation and owner == _owner and epoch == _epoch and key == _server_key() and current is Dictionary and current.get("ready") == true and current.get("player_id") == owner and current.get("epoch") == epoch
+	return generation == _generation and owner == _owner and epoch == _epoch and key == _server_key() and current is Dictionary and Typed.equal(current.get("ready"), true) and current.get("player_id") == owner and current.get("epoch") == epoch
 
 func recover_transferred_operation(room_id: String, key: String, validate_receipt: Callable) -> Dictionary:
 	if not _ready() or _transfer_busy or not validate_receipt.is_valid() or not _transfer_eligibility(room_id).get("ok", false): return {"ok": false, "code": "replay_transfer_unavailable"}
@@ -437,7 +437,7 @@ func recover_transferred_operation(room_id: String, key: String, validate_receip
 	return recovered if generation == _generation and server_key == _server_key() else {"ok": false, "code": "replay_transfer_context_changed"}
 
 func mutations_enabled() -> bool:
-	return _ready() and capabilities.get("mutations_enabled") == true
+	return _ready() and Typed.equal(capabilities.get("mutations_enabled"), true)
 
 func room_ids() -> Array:
 	if not _ready(): return []
@@ -529,8 +529,8 @@ func _load_capabilities(still: Callable) -> bool:
 	if not scope.is_empty() and PlatformSupport.is_ios(): StoreSupport.shared().note(str(scope.server), str(scope.owner), app_store_full_journey_supported())
 	if not scope.is_empty(): PollenWallet.shared().set_enabled(str(scope.server), str(scope.owner), pollen_supported())
 	# Whether the server lists this player as a tester, and their Full Journey switch as it keeps it (services/tester_switches.gd).
-	if not scope.is_empty(): TesterSwitches.shared().note_tester(str(scope.server), str(scope.owner), capabilities.get("tester") == true)
-	if not scope.is_empty(): TesterSwitches.shared().note_full_journey(str(scope.server), str(scope.owner), capabilities.get("full_journey_off") == true)
+	if not scope.is_empty(): TesterSwitches.shared().note_tester(str(scope.server), str(scope.owner), Typed.equal(capabilities.get("tester"), true))
+	if not scope.is_empty(): TesterSwitches.shared().note_full_journey(str(scope.server), str(scope.owner), Typed.equal(capabilities.get("full_journey_off"), true))
 	# Export this run, the owner's own phone only: kept the same way, so Replays knows it before any read.
 	if not scope.is_empty(): TesterSwitches.shared().note_run_export(str(scope.server), str(scope.owner), run_export_allowed())
 	if not scope.is_empty(): Wardrobe.shared().set_enabled(str(scope.server), str(scope.owner), wardrobe_supported(), shop_supported(), bundles_supported())
@@ -949,7 +949,7 @@ func prepare_archived_navigation() -> bool:
 	if not _ready() or not Typed.same(lease,_ordinary_lease()): return false
 	# A room from before its level was updated (Registry.retired) never opens
 	# here: it stops being the room to go back to, and its kept bytes stay.
-	if response.get("ok") == true and Registry.retired(response.get("data")): return _forget_last_room(room_id)
+	if Typed.equal(response.get("ok"), true) and Registry.retired(response.get("data")): return _forget_last_room(room_id)
 	var validator := Coordinator.new(Callable(),func(_scope: String) -> Dictionary: return {"ok":true,"found":false},
 		func(_scope: String,_value: Dictionary) -> Dictionary: return {"ok":false},_identity)
 	validator.supported_simulation_versions = _simulation_versions()
@@ -974,9 +974,9 @@ func prepare_archived_navigation() -> bool:
 ## players saved, "" when it proves neither. The caller checks its lease first.
 func _classify_room_answer(room_id: String, response: Dictionary, validator: RefCounted) -> String:
 	var kind := ""
-	if response.get("ok") == false and response.get("status") == 409 and response.get("code") == "campaign_client_required":
+	if Typed.equal(response.get("ok"), false) and response.get("status") == 409 and response.get("code") == "campaign_client_required":
 		kind = "story"
-	elif response.get("ok") == true and response.get("status") == 200:
+	elif Typed.equal(response.get("ok"), true) and response.get("status") == 200:
 		if validator.verify_room_snapshot(response.get("data")): kind = "ordinary"
 	elif response.get("status") == 410 and response.get("code") == "replay_transferred":
 		# The server answers an unmarked read of a Story room with
@@ -1255,7 +1255,7 @@ func photos_available() -> bool:
 ## A photo is sent and shown only when both players have it on; the server checks that on upload and on read.
 func photos_on() -> bool:
 	# Main always sets photos_setting (main.gd _new_relay_session); a session made without it is a bare one in a test.
-	return photos_available() and (not photos_setting.is_valid() or photos_setting.call() == true)
+	return photos_available() and (not photos_setting.is_valid() or Typed.equal(photos_setting.call(), true))
 
 ## Tells PlayerCopy whether photo wording may show (the same photos_on() check as the photo controls).
 func publish_photo_words() -> void:
@@ -1283,7 +1283,7 @@ func _push_photos_setting() -> void:
 	for _i in range(20):
 		if not _busy: break
 		await Engine.get_main_loop().create_timer(0.5).timeout
-	if await set_photos_setting(photos_setting.call() == true): _photos_pushed = true
+	if await set_photos_setting(Typed.equal(photos_setting.call(), true)): _photos_pushed = true
 
 ## Whether the room takes photos between its two members now (GET /v2/rooms/<id>/photo-gate): friends, both with Photos on, not a public
 ## room. Asked only while this player's switch is on. A server without the route answers as before (allowed); no answer counts as no.
@@ -1299,7 +1299,7 @@ func photo_gate_allowed(room_id: String) -> bool:
 ## The last gate answer for a room, for a row that is drawn without waiting (false until one came).
 func photo_gate_known(room_id: String) -> bool:
 	if not photos_setting_supported(): return photos_on()
-	return photos_on() and _photo_gate.get(room_id, false) == true
+	return photos_on() and Typed.equal(_photo_gate.get(room_id, false), true)
 
 func replay_photo_turns(index: int, pair: Dictionary) -> Array:
 	if not _ready() or coordinator == null or not photos_on():
@@ -1639,7 +1639,7 @@ func public_duels_supported() -> bool:
 func queue_supported(mode: String) -> bool:
 	var value: Variant = capabilities.get("queue_duels" if mode == "duel" else "queue_friends")
 	if mode == "duel" and not duels_supported(): return false
-	return value == true or Typed.equal(value, 1.0)
+	return (value is bool and value) or Typed.equal(value, 1.0)
 
 func nickname_scope() -> Dictionary:
 	## Server and owner that key this device's local friend nicknames and the
@@ -1694,4 +1694,4 @@ func auxiliary_photo_ack_transport(request: Dictionary) -> Dictionary:
 func standalone_room_proven(room_id: String) -> bool:
 	# Pure already-loaded index observation; never calls back into Owner.
 	var identity: Variant = _identity.call() if _identity.is_valid() else null
-	return identity is Dictionary and identity.get("ready") == true and identity.get("player_id") == _owner and identity.get("epoch") == _epoch and _index_loaded and _valid_index(_index) and (room_id in _index.get("standalone_ids",[]) or archived_room_kind(room_id) == "ordinary")
+	return identity is Dictionary and Typed.equal(identity.get("ready"), true) and identity.get("player_id") == _owner and identity.get("epoch") == _epoch and _index_loaded and _valid_index(_index) and (room_id in _index.get("standalone_ids",[]) or archived_room_kind(room_id) == "ordinary")

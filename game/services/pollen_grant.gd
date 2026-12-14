@@ -164,7 +164,7 @@ func _load() -> void:
 		if not key is String or not key.contains("|") or not value is Dictionary: continue
 		var shown: Variant = value.get("shown", "")
 		var kept := checked_grant(value.get("ladder"))
-		var entry := {"enabled": value.get("enabled") == true, "ladder": kept,
+		var entry := {"enabled": Typed.equal(value.get("enabled"), true), "ladder": kept,
 			"shown": shown if shown is String and (shown.is_empty() or _key.search(shown) != null) else "",
 			"shown_at": Typed.as_int(value.get("shown_at")) if _count(value.get("shown_at"), MAX_TIME) else 0,
 			"shown_months": Typed.as_int(value.get("shown_months")) if _count(value.get("shown_months"), 100000) else -1}

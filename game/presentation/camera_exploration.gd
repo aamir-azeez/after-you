@@ -1,4 +1,5 @@
 extends Node
+const Typed = preload("res://services/typed_values.gd")
 signal frame_applied
 ## Presentation-only pan/zoom, and the shake a big change gives the view
 ## (shake(), kit/big_change.gd). Owners provide the authored frame and UI policy.
@@ -50,7 +51,7 @@ func _ready() -> void:
 	process_priority = 100
 
 func is_active() -> bool:
-	return _foreground and active.is_valid() and active.call() == true
+	return _foreground and active.is_valid() and Typed.equal(active.call(), true)
 
 func _input(event: InputEvent) -> void:
 	if manual: return
@@ -110,7 +111,7 @@ func handle_event(event: InputEvent) -> bool:
 	return false
 
 func _allowed(point: Vector2) -> bool:
-	return point.is_finite() and allowed.is_valid() and allowed.call(point) == true
+	return point.is_finite() and allowed.is_valid() and Typed.equal(allowed.call(point), true)
 
 func _rebase_touches() -> void:
 	pinch_span = 0.0
@@ -229,7 +230,7 @@ func _process(delta: float) -> void:
 		cancel_gesture()
 		_clear_kicks()
 		return
-	advance(delta, reduced_motion.is_valid() and reduced_motion.call() == true)
+	advance(delta, reduced_motion.is_valid() and Typed.equal(reduced_motion.call(), true))
 	_shake_clock += maxf(0.0, delta)
 	apply_frame()
 

@@ -174,7 +174,7 @@ func _request(identity: Dictionary, method: int, path: String, body: Dictionary 
 	return result
 
 func _context_current(context: RefCounted) -> bool:
-	return context != null and context.has_method("current") and context.current() == true
+	return context != null and context.has_method("current") and Typed.equal(context.current(), true)
 
 func _context_identity() -> Dictionary:
 	# Pure observer for the external API's before/after identity check.

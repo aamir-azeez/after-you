@@ -213,7 +213,7 @@ func keep_playing(board: String, duel_id: String, answering: int) -> Dictionary:
 func _give_up_call(board: String, duel_id: String, action: String, answering: Variant) -> Dictionary:
 	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, "%s/%s/%s/%s" % [PREFIX, board, duel_id, action], {"schema_version": 1, "answering": answering})
 	var data: Variant = response.get("data")
-	if response.get("ok", false) and data is Dictionary and data.get("duel") == null and data.get("left") == true:
+	if response.get("ok", false) and data is Dictionary and data.get("duel") == null and Typed.equal(data.get("left"), true):
 		_drop_from_lobby(duel_id)
 		return {"ok": true, "duel": {}, "left": true}
 	if not response.get("ok", false) and str(response.get("code", "")) == "give_up_capped":
@@ -507,7 +507,7 @@ func _read_saved() -> Dictionary:
 	if mine.get("rung") is Array:
 		for duel_id: Variant in (mine.rung as Array).slice(maxi((mine.rung as Array).size() - MAX_DUELS * 2, 0)):
 			if _entry(duel_id): rung[duel_id] = true
-	return {"rooms": rooms, "rung": rung, "public_off": mine.get("public_off") == true}
+	return {"rooms": rooms, "rung": rung, "public_off": Typed.equal(mine.get("public_off"), true)}
 
 ## A lobby as the server sent it, or {} when it is not one this build reads.
 static func valid_lobby(value: Variant) -> Dictionary:
@@ -579,7 +579,7 @@ static func valid_view(value: Variant) -> Dictionary:
 		if not result is Dictionary or not result.get("outcome") in OUTCOMES or not result.get("reason") is String: return {}
 		kept_result = {"outcome": result.outcome, "reason": result.reason, "margin_ticks": int(result.margin_ticks) if Typed.whole_number(result.get("margin_ticks")) else -1}
 	var kept := {"duel_id": value.duel_id, "chapter": value.board, "board": value.board, "kind": value.kind, "status": value.status, "steps": int(value.steps),
-		"mine": int(mine), "sides": sides, "ghost": kept_ghost, "result": kept_result, "eligible": value.get("eligible") == true,
+		"mine": int(mine), "sides": sides, "ghost": kept_ghost, "result": kept_result, "eligible": Typed.equal(value.get("eligible"), true),
 		"created_ms": int(value.get("created_ms", 0)), "updated_ms": int(value.get("updated_ms", 0)), "ends_at": _ticks_after(value.get("ends_in_ms"))}
 	# A public duel: its list times, and every side's seats (a friend duel has none).
 	var public: Variant = value.get("public")
@@ -596,7 +596,7 @@ static func _side(value: Variant) -> Dictionary:
 	if not Typed.whole_number(value.get("steps")) or not Typed.whole_number(value.get("ticks")) or not value.get("finished") is bool or not value.get("left") is bool or not value.get("check") in CHECKS: return {}
 	var turn: Variant = value.get("turn")
 	# played: a turn is in (a step is a whole stage); a server from before it says so only through its steps.
-	var side := {"members": value.members.duplicate(), "you": value.you, "steps": int(value.steps), "ticks": int(value.ticks), "played": value.get("played") == true or int(value.steps) > 0,
+	var side := {"members": value.members.duplicate(), "you": value.you, "steps": int(value.steps), "ticks": int(value.ticks), "played": Typed.equal(value.get("played"), true) or int(value.steps) > 0,
 		"turn": int(turn) if Typed.whole_number(turn) and int(turn) < 2 else -1, "finished": value.finished, "left": value.left, "check": value.check, "looks": _looks(value.get("looks")),
 		"splits": _splits(value.get("splits"), int(value.steps), int(value.ticks)),
 		"penalty_splits": _penalty_splits(value.get("penalty_splits"), value.get("penalty_ticks"), int(value.steps), int(value.ticks))}
@@ -616,7 +616,7 @@ static func _side(value: Variant) -> Dictionary:
 		var invite: Variant = value.get("invite_code")
 		side["room_id"] = room if Typed.valid_id(room) else ""
 		side["invite_code"] = invite if invite is String else ""
-		side["hosting"] = value.get("hosting") == true
+		side["hosting"] = Typed.equal(value.get("hosting"), true)
 		var give_up: Variant = value.get("give_up")
 		if give_up != null:
 			if not give_up is Dictionary or not give_up.get("mode") in ["ask", "leave", "none"]: return {}

@@ -150,7 +150,7 @@ static func gather(base: String, player: String, slot_index: int) -> Dictionary:
 		elif kind == "duel":
 			var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
 			if parsed is Dictionary and parsed.get("digest") is String and Bundle._matches(parsed.digest, Bundle.DIGEST) and Typed.whole_number(parsed.get("byte_length")) and parsed.get("body") is String:
-				items[key] = {"kind": kind, "owner": player, "rev": 0, "at": at, "digest": parsed.digest, "data": parsed.body, "meta": {"byte_length": int(parsed.byte_length), "acked": parsed.get("acked") == true}}
+				items[key] = {"kind": kind, "owner": player, "rev": 0, "at": at, "digest": parsed.digest, "data": parsed.body, "meta": {"byte_length": int(parsed.byte_length), "acked": Typed.equal(parsed.get("acked"), true)}}
 		elif kind == "photo":
 			var exported: Dictionary = PhotoLibrary.new(base.path_join("photo-library")).export_entry(player, key.get_slice("/", 2))
 			if exported.get("ok", false) and not exported.entry.deleted:
@@ -209,7 +209,7 @@ func restore(history: RefCounted, key: String, item: Dictionary, player: String)
 	if item.kind == "duel" and parts.size() == 3 and parts[1] == player and _matches(parts[2], DUEL_NAME):
 		var length := int(meta.get("byte_length", 0))
 		if BlobCodec.verified(Marshalls.base64_to_raw(item.data), length, item.digest, DuelTheirRun.LeaderboardReplay.MAX_CANONICAL_BYTES).is_empty(): return false
-		return DuelTheirRun.restore(player, parts[2], {"digest": item.digest, "byte_length": length, "body": item.data, "acked": meta.get("acked") == true}, root.path_join("duel_runs"))
+		return DuelTheirRun.restore(player, parts[2], {"digest": item.digest, "byte_length": length, "body": item.data, "acked": Typed.equal(meta.get("acked"), true)}, root.path_join("duel_runs"))
 	if item.kind == "photo" and parts.size() == 3 and parts[1] == player:
 		var entry: Variant = JSON.parse_string(item.data)
 		if not entry is Dictionary or entry.get("entry_id") != parts[2] or entry.get("sha256") != item.digest or entry.get("deleted") != false: return false

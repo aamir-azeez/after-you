@@ -607,8 +607,8 @@ func _load() -> void:
 		var price: Variant = saved.get("name_price") if saved is Dictionary and Typed.whole_number(saved.get("name_price")) and float(saved.name_price) >= 0.0 else null
 		var kept := checked_view({"wardrobe": saved, "name_price": price, "name_price_next": saved.get("name_price_next") if saved is Dictionary else null, "bundles": saved.get("bundles") if saved is Dictionary else null}) if saved is Dictionary and not saved.is_empty() else {}
 		# A file from before the split has no shop key: the shop reads off until the server says again; bundles likewise.
-		var selling: bool = value.get("enabled") == true and value.get("shop") == true
-		_scopes[key] = {"enabled": value.get("enabled") == true, "shop": selling, "bundles": selling and value.get("bundles") == true, "view": kept}
+		var selling: bool = Typed.equal(value.get("enabled"), true) and Typed.equal(value.get("shop"), true)
+		_scopes[key] = {"enabled": Typed.equal(value.get("enabled"), true), "shop": selling, "bundles": selling and Typed.equal(value.get("bundles"), true), "view": kept}
 		if not kept.is_empty() and valid_tag(value.get("offered_tag")): _scopes[key].offered_tag = value.offered_tag
 		# A pending look only over a kept wardrobe, and only while the rule still keeps it.
 		var waiting := checked_pending(value.get("pending"))

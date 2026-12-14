@@ -69,9 +69,9 @@ func settle_settings() -> bool:
 ## A saved "sound": false (everything muted) sets all three sliders to 0, a
 ## saved "music": false only the music slider; then the two old keys are dropped.
 static func fold_mute_switches(settings: Dictionary) -> void:
-	if settings.get(SWITCH_SOUND, true) == false:
+	if Typed.equal(settings.get(SWITCH_SOUND, true), false):
 		for key: String in ["music_volume", "sound_volume", "ambience_volume"]: settings[key] = 0.0
-	elif settings.get(SWITCH_MUSIC, true) == false:
+	elif Typed.equal(settings.get(SWITCH_MUSIC, true), false):
 		settings.music_volume = 0.0
 	settings.erase(SWITCH_SOUND)
 	settings.erase(SWITCH_MUSIC)

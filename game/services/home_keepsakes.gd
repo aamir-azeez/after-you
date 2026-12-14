@@ -417,7 +417,7 @@ func adopt_earned(marks: Dictionary) -> bool:
 		if not id is String or not mark is Dictionary: continue
 		var item := Catalog.by_id(id)
 		if item.is_empty(): continue
-		var value := {"solo": mark.get("solo") == true, "friend": mark.get("friend") == true}
+		var value := {"solo": Typed.equal(mark.get("solo"), true), "friend": Typed.equal(mark.get("friend"), true)}
 		if value.solo or value.friend: _merge_mark(_pending_awards, id, value)
 	return _flush_pending()
 

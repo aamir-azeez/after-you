@@ -463,7 +463,7 @@ func _load() -> void:
 	for key: Variant in parsed.scopes:
 		var value: Variant = parsed.scopes[key]
 		if not key is String or not key.contains("|") or not value is Dictionary: continue
-		var scope := {"enabled": value.get("enabled") == true, "item_blooms": value.get("item_blooms") == true, "wallet": {}, "claims": [], "results": [], "clears": [], "cleared": []}
+		var scope := {"enabled": Typed.equal(value.get("enabled"), true), "item_blooms": Typed.equal(value.get("item_blooms"), true), "wallet": {}, "claims": [], "results": [], "clears": [], "cleared": []}
 		for list: String in ["clears", "cleared"]:
 			if value.get(list) is Array:
 				for entry: Variant in value[list]:

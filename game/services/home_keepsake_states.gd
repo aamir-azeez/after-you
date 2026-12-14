@@ -1,4 +1,5 @@
 extends RefCounted
+const Typed = preload("res://services/typed_values.gd")
 ## Home's keepsakes: one per card on the Chapters page, and how far each has
 ## come. A view
 ## over records the game already keeps, never an award source: the keepsake
@@ -85,7 +86,7 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 		if not key is String or not mark is Dictionary: continue
 		var level := str(key).get_slice("@", 0)
 		var had: Dictionary = hard_by_level.get(level, {"solo": false, "together": false})
-		hard_by_level[level] = {"solo": had.solo or mark.get("solo") == true, "together": had.together or mark.get("together") == true}
+		hard_by_level[level] = {"solo": had.solo or Typed.equal(mark.get("solo"), true), "together": had.together or Typed.equal(mark.get("together"), true)}
 	var items: Array = []
 	var counts := {"keepsakes": [0, 0], "upgrades": [0, 0], "hard": [0, 0]}
 	var hard_open := false
@@ -98,8 +99,8 @@ static func states(entries_list: Array, earned: Array, hard: Dictionary, togethe
 		for index in range(entry.places.size()):
 			var id: String = entry.places[index]
 			var mark: Dictionary = marks.get(id, {})
-			var solo: bool = mark.get("solo", false) == true
-			var friend: bool = mark.get("friend", false) == true
+			var solo: bool = Typed.equal(mark.get("solo", false), true)
+			var friend: bool = Typed.equal(mark.get("friend", false), true)
 			stages.append([solo, friend])
 			any_stage = any_stage or solo or friend
 			all_solo = all_solo and solo

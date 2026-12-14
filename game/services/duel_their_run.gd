@@ -40,14 +40,14 @@ static func kept_run(owner: String, duel_id: String, ghost: bool = false) -> Dic
 	if not _matches(duel_id, DUEL_ID) or not Typed.valid_id(owner): return {}
 	var value: Variant = AtomicFile.read_json(_path(owner, duel_id, ghost), func(candidate: Variant) -> bool: return candidate is Dictionary)
 	if not value is Dictionary or not value.get("digest") is String or not _matches(value.digest, DIGEST) or not Typed.whole_number(value.get("byte_length")) or not value.get("body") is String: return {}
-	return {"digest": value.digest, "byte_length": int(value.byte_length), "body": value.body, "acked": value.get("acked") == true}
+	return {"digest": value.digest, "byte_length": int(value.byte_length), "body": value.body, "acked": Typed.equal(value.get("acked"), true)}
 
 ## Keeps `kept` for `duel_id`; true once it is on disk. The oldest past MAX_KEPT go.
 static func keep(owner: String, duel_id: String, kept: Dictionary, ghost: bool = false) -> bool:
 	if not _matches(duel_id, DUEL_ID) or not Typed.valid_id(owner): return false
 	var folder := ROOT.path_join(owner)
 	DirAccess.make_dir_recursive_absolute(folder)
-	if not AtomicFile.write_text(_path(owner, duel_id, ghost), JSON.stringify({"digest": kept.digest, "byte_length": kept.byte_length, "body": kept.body, "acked": kept.get("acked") == true})): return false
+	if not AtomicFile.write_text(_path(owner, duel_id, ghost), JSON.stringify({"digest": kept.digest, "byte_length": kept.byte_length, "body": kept.body, "acked": Typed.equal(kept.get("acked"), true)})): return false
 	_prune(folder)
 	return true
 
@@ -62,7 +62,7 @@ static func restore(owner: String, file: String, kept: Dictionary, root: String 
 	for candidate: String in AtomicFile.read_candidates(path):
 		if FileAccess.file_exists(candidate): return true
 	DirAccess.make_dir_recursive_absolute(folder)
-	if not AtomicFile.write_text(path, JSON.stringify({"digest": kept.digest, "byte_length": kept.byte_length, "body": kept.body, "acked": kept.get("acked") == true})): return false
+	if not AtomicFile.write_text(path, JSON.stringify({"digest": kept.digest, "byte_length": kept.byte_length, "body": kept.body, "acked": Typed.equal(kept.get("acked"), true)})): return false
 	_prune(folder)
 	return true
 

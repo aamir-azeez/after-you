@@ -1,4 +1,5 @@
 extends RefCounted
+const Typed = preload("res://services/typed_values.gd")
 ## The single path that hands one file to the phone's own share sheet (Android's
 ## chooser, iOS's activity sheet): AfterYouAndroid or AfterYouIOS share_file writes
 ## the bytes to its own export folder and offers them. Desktop builds, and an iOS
@@ -20,4 +21,4 @@ static func share_file(bytes: PackedByteArray, file_name: String) -> bool:
 	if bytes.is_empty() or bytes.size() > MAX_BYTES or not valid_name(file_name): return false
 	var native := NativeBridge.singleton("share")
 	if not NativeBridge.has_method_on(native, "share_file"): return false
-	return native.callv("share_file", [bytes, file_name, MIME_TYPE]) == true
+	return Typed.equal(native.callv("share_file", [bytes, file_name, MIME_TYPE]), true)

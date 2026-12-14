@@ -56,13 +56,13 @@ static func now_ms() -> int:
 func capability(now: int = now_ms()) -> Dictionary:
 	var held: Dictionary = data.capability
 	if not Typed.whole_number(held.get("checked_ms")) or now < int(held.checked_ms): return {}
-	var on: bool = held.get("play_games") == true or held.get("game_center") == true
+	var on: bool = Typed.equal(held.get("play_games"), true) or Typed.equal(held.get("game_center"), true)
 	if now - int(held.checked_ms) > (CAPABILITY_TTL_MS if on else OFF_CAPABILITY_TTL_MS): return {}
 	return held
 
 func remember_capability(answer: Dictionary, now: int = now_ms()) -> void:
-	data.capability = {"checked_ms": now, "play_games": answer.get("play_games") == true, "web_client_id": str(answer.get("web_client_id", "")), "game_center": answer.get("game_center") == true, "boards": answer.get("boards") == true,
-		"required": answer.get("required") == true, "exempt": answer.get("exempt") == true, "server_linked": answer.get("server_linked") == true}
+	data.capability = {"checked_ms": now, "play_games": Typed.equal(answer.get("play_games"), true), "web_client_id": str(answer.get("web_client_id", "")), "game_center": Typed.equal(answer.get("game_center"), true), "boards": Typed.equal(answer.get("boards"), true),
+		"required": Typed.equal(answer.get("required"), true), "exempt": Typed.equal(answer.get("exempt"), true), "server_linked": Typed.equal(answer.get("server_linked"), true)}
 	save()
 
 func forget_capability() -> void:

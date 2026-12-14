@@ -229,7 +229,7 @@ func recover_turns(room_id: String, scope: Dictionary, view: Dictionary, positio
 			if not asked.get("ok", false): return pending.filter(func(name: String) -> bool: return not name in kept)
 			var data: Variant = asked.get("data")
 			if not data is Dictionary or not data.get("copies") is Array: continue
-			more = more or data.get("more") == true
+			more = more or Typed.equal(data.get("more"), true)
 			var batch_kept: Array = []
 			for copy: Variant in data.copies:
 				if copy is Dictionary and OpenTurnStore.full(copy) and str(copy.recording_hash) in batch and copies.keep_turn(int(missing[copy.recording_hash]), copy): batch_kept.append(copy.recording_hash)

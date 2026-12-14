@@ -1,4 +1,5 @@
 extends RefCounted
+const Typed = preload("res://services/typed_values.gd")
 ## Public duel spots: which seat a join takes and why a row is greyed. Pure, no
 ## nodes or requests. spot_for() mirrors the server's own rule (backend
 ## src/duels/public.ts spotFor), and both are held to one table of cases,
@@ -52,7 +53,7 @@ static func open_flags(sides: Array) -> Array:
 		var seats: Array = side.get("seats", []) if side is Dictionary else []
 		for slot in range(2):
 			var seat: Variant = seats[slot] if slot < seats.size() else null
-			flags.append(seat is Dictionary and seat.get("open") == true)
+			flags.append(seat is Dictionary and Typed.equal(seat.get("open"), true))
 	return flags
 
 ## Why a list row is greyed for this player, or "" when it can be joined.

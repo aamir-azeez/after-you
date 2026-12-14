@@ -109,7 +109,7 @@ func view() -> Dictionary:
 ## When the kept page says this row's dot ends.
 func _read_until(row: Dictionary) -> int:
 	var until := _observed_at + int(row.expires_after_seconds) * 1000
-	if _dots_held and row.online == true: until = maxi(until, mini(_observed_at + LIVE_DOT_HOLD_MS, until + LIVE_REFRESH_MS))
+	if _dots_held and Typed.equal(row.online, true): until = maxi(until, mini(_observed_at + LIVE_DOT_HOLD_MS, until + LIVE_REFRESH_MS))
 	return until
 
 ## When a presence hint says this row's dot ends; 0 with none.

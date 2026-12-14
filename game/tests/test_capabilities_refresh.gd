@@ -90,6 +90,20 @@ func _shared_read() -> void:
 	_check(first.done and second.done and first.ok and second.ok and api.asked == 1 and not session.capabilities.is_empty(), "Both take the one answer: %s %s, %d asked" % [first, second, api.asked])
 	api.free()
 
+## The match queue flag (queue_friends / queue_duels) reads as a bool or a number
+## (JSON carries 1.0 too): true for true and 1.0, false when missing, no script error.
+func _queue_capability() -> void:
+	var api := HeldApi.new()
+	root.add_child(api)
+	var session: RefCounted = Session.new(api, func() -> Dictionary: return {"ready": true, "player_id": api.player_id, "epoch": 1}, SessionStore.new())
+	session.capabilities = {"queue_friends": 1.0}
+	_check(session.queue_supported("friend"), "A queue flag sent as the number 1.0 turns the queue on")
+	session.capabilities = {"queue_friends": true}
+	_check(session.queue_supported("friend"), "A queue flag sent as true turns the queue on")
+	session.capabilities = {}
+	_check(not session.queue_supported("friend"), "A missing queue flag keeps the queue off")
+	api.free()
+
 func _run() -> void:
 	var state: RefCounted = Connectivity.new()
 	Connectivity.use_shared(state)
@@ -173,6 +187,7 @@ func _run() -> void:
 	_check(not known and refresh.pending() and reads == 15, "One that fails goes on without it")
 	refresh.free()
 	await _shared_read()
+	_queue_capability()
 	Connectivity.use_shared(null)
 	print("AFTER YOU CAPABILITIES REFRESH: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)

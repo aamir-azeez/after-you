@@ -94,7 +94,7 @@ func configure_requests(read_preference: Callable, save_preference: Callable) ->
 
 ## A sub-option of turn notifications: it never registers, asks for permission or changes turn status.
 func requests_enabled() -> bool:
-	return enabled() and _request_preference.is_valid() and _request_preference.call() == true
+	return enabled() and _request_preference.is_valid() and Typed.equal(_request_preference.call(), true)
 
 func set_requests_enabled(value: bool) -> bool:
 	if not _save_request_preference.is_valid() or _save_request_preference.call(value) != true: return false
@@ -164,7 +164,7 @@ func _ask_hosting_permission_once() -> void:
 	queue_reconcile()
 
 func enabled() -> bool:
-	return _preference.is_valid() and _preference.call() == true
+	return _preference.is_valid() and Typed.equal(_preference.call(), true)
 
 func busy() -> bool:
 	return _busy or _resetting > 0

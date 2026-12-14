@@ -79,7 +79,7 @@ func _identity() -> Dictionary:
 	return {"ready": host._relay_identity().ready, "settled": not host.identity_loading and host.identity_read_state not in [host.IdentityReadState.UNCHECKED, host.IdentityReadState.LOADING], "owner": host.api.player_id if host.api != null else "", "credential_hash": host._token_digest() if host.api != null and not host.api.device_token.is_empty() else ""}
 
 func _preference() -> bool:
-	return host.saves.data.settings.get("turn_notifications", false) == true
+	return Typed.equal(host.saves.data.settings.get("turn_notifications", false), true)
 
 func _save_preference(value: bool) -> bool:
 	var next: Dictionary = host.saves.data.settings.duplicate(true)
@@ -87,7 +87,7 @@ func _save_preference(value: bool) -> bool:
 	return host.saves.update_values({"settings": next})
 
 func _request_preference() -> bool:
-	return host.saves.data.settings.get("turn_request_notifications", false) == true
+	return Typed.equal(host.saves.data.settings.get("turn_request_notifications", false), true)
 
 func _save_request_preference(value: bool) -> bool:
 	var next: Dictionary = host.saves.data.settings.duplicate(true)

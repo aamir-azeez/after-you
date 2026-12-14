@@ -110,10 +110,10 @@ func note_view(server: String, owner: String, value: Variant) -> bool:
 		changed.emit(server, owner)
 		return false
 	var scope: Dictionary = _scopes.get(key, {"xp": 0})
-	var moved: bool = not scope.has("on") or not bool(scope.on) or scope.rules != rules or int(xp) > int(scope.xp) or ((part as Dictionary).get("gates_waived") == true) != bool(scope.get("waived", false))
+	var moved: bool = not scope.has("on") or not bool(scope.on) or scope.rules != rules or int(xp) > int(scope.xp) or (Typed.equal((part as Dictionary).get("gates_waived"), true)) != bool(scope.get("waived", false))
 	scope.on = true
 	# A tester (the server's own check) has no gates: nothing locks for them.
-	scope.waived = (part as Dictionary).get("gates_waived") == true
+	scope.waived = Typed.equal((part as Dictionary).get("gates_waived"), true)
 	scope.rules = rules
 	scope.xp = maxi(int(scope.xp), int(xp))
 	_scopes[key] = scope

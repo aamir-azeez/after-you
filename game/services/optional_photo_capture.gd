@@ -178,7 +178,7 @@ func _on_result(id: String, operation: String, payload_json: String) -> void:
 		return
 	var target: String = _pending[id].target
 	if operation == "capture":
-		if _keys(parsed, ["status", "uploaded"]) and parsed.status == "skipped" and parsed.uploaded is bool and parsed.uploaded == false:
+		if _keys(parsed, ["status", "uploaded"]) and parsed.status == "skipped" and parsed.uploaded is bool and Typed.equal(parsed.uploaded, false):
 			_forget(id)
 			skipped.emit(id)
 		elif _metadata_valid(parsed):
@@ -219,8 +219,8 @@ func _on_result(id: String, operation: String, payload_json: String) -> void:
 		_forget(id)
 		bytes_ready.emit(id, metadata, bytes)
 	elif operation == "recovered":
-		var none: bool = _keys(parsed, ["recovered"]) and parsed.recovered is bool and parsed.recovered == false
-		var found: bool = _keys(parsed, ["recovered", "request_id", "photo"]) and parsed.recovered is bool and parsed.recovered == true and _matches(parsed.request_id, "^[A-Za-z0-9_-]{1,80}$") and parsed.photo is Dictionary and _metadata_valid(parsed.photo)
+		var none: bool = _keys(parsed, ["recovered"]) and parsed.recovered is bool and Typed.equal(parsed.recovered, false)
+		var found: bool = _keys(parsed, ["recovered", "request_id", "photo"]) and parsed.recovered is bool and Typed.equal(parsed.recovered, true) and _matches(parsed.request_id, "^[A-Za-z0-9_-]{1,80}$") and parsed.photo is Dictionary and _metadata_valid(parsed.photo)
 		if not none and not found:
 			_finish_error(id, operation, "invalid_photo_response")
 			return
@@ -290,7 +290,7 @@ func _exit_tree() -> void:
 ## photos kept before it existed have none and show no date.
 static func _metadata_valid(value: Dictionary) -> bool:
 	var keys_ok: bool = _keys(value, META_KEYS) or (_keys(value, META_KEYS + ["taken_at"]) and _integer(value.taken_at, MAX_TAKEN_AT) and value.taken_at >= MIN_TAKEN_AT)
-	return keys_ok and Typed.equal(value.status, "kept") and Typed.equal(value.mime, "image/jpeg") and value.metadata_removed is bool and value.metadata_removed == true and value.uploaded is bool and value.uploaded == false and _matches(value.photo_id, "^[a-f0-9]{32}$") and _matches(value.sha256, "^[a-f0-9]{64}$") and _integer(value.width, MAX_EDGE) and _integer(value.height, MAX_EDGE) and _integer(value.byte_count, MAX_BYTES)
+	return keys_ok and Typed.equal(value.status, "kept") and Typed.equal(value.mime, "image/jpeg") and value.metadata_removed is bool and Typed.equal(value.metadata_removed, true) and value.uploaded is bool and Typed.equal(value.uploaded, false) and _matches(value.photo_id, "^[a-f0-9]{32}$") and _matches(value.sha256, "^[a-f0-9]{64}$") and _integer(value.width, MAX_EDGE) and _integer(value.height, MAX_EDGE) and _integer(value.byte_count, MAX_BYTES)
 
 static func _integer(value: Variant, maximum: int) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and value >= 1 and value <= maximum and value == int(value)

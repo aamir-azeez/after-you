@@ -133,16 +133,16 @@ static func valid_row(value: Variant) -> Dictionary:
 			var kept := valid_seat(seat)
 			if kept.is_empty(): return {}
 			seats.append(kept)
-		sides.append({"steps": int(side.steps), "played": side.get("played") == true or int(side.steps) > 0, "seats": seats})
+		sides.append({"steps": int(side.steps), "played": Typed.equal(side.get("played"), true) or int(side.steps) > 0, "seats": seats})
 	return {"duel_id": value.duel_id, "board": value.board, "chapter": value.board, "posted_ms": int(value.posted_ms), "open_until_ms": int(value.open_until_ms),
-		"steps": int(value.steps), "mine": value.get("mine") == true, "sides": sides}
+		"steps": int(value.steps), "mine": Typed.equal(value.get("mine"), true), "sides": sides}
 
 ## One seat: {open, label (String, "" for none), you, look}, or {}.
 static func valid_seat(value: Variant) -> Dictionary:
 	if not value is Dictionary or not value.get("open") is bool: return {}
 	var label: Variant = value.get("label")
 	if label != null and (not label is String or label.length() > 40): return {}
-	return {"open": value.open, "label": "" if label == null or value.open else str(label), "you": value.get("you") == true, "look": (value.look as Dictionary).duplicate() if value.get("look") is Dictionary and not value.open else {}}
+	return {"open": value.open, "label": "" if label == null or value.open else str(label), "you": Typed.equal(value.get("you"), true), "look": (value.look as Dictionary).duplicate() if value.get("look") is Dictionary and not value.open else {}}
 
 static func _entry(value: Variant) -> bool:
 	return value is String and value.length() == 32 and value.is_valid_hex_number()

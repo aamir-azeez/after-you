@@ -85,15 +85,15 @@ func keepsakes() -> String:
 
 ## Whether the signed-in player is to be treated as without Full Journey.
 func full_journey_off() -> bool:
-	return _entry(_current_key()).get("full_journey_off", false) == true
+	return Typed.equal(_entry(_current_key()).get("full_journey_off", false), true)
 
 ## Whether the server lists the signed-in player as a tester: Settings shows the switches only then.
 func tester() -> bool:
-	return _entry(_current_key()).get("tester", false) == true
+	return Typed.equal(_entry(_current_key()).get("tester", false), true)
 
 ## Whether the signed-in player may export a run from Replays (services/run_export.gd).
 func run_export() -> bool:
-	return _entry(_current_key()).get("run_export", false) == true
+	return Typed.equal(_entry(_current_key()).get("run_export", false), true)
 
 ## Keepsake places as Home reads them: `real` is HomeKeepsakes.earned_descriptors().
 func earned(real: Array[Dictionary]) -> Array[Dictionary]:
@@ -118,8 +118,8 @@ static func _descriptors(mark_of: Callable) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for item: Dictionary in Catalog.all():
 		var mark: Dictionary = mark_of.call(item)
-		var solo: bool = mark.get("solo", false) == true
-		var friend: bool = mark.get("friend", false) == true
+		var solo: bool = Typed.equal(mark.get("solo", false), true)
+		var friend: bool = Typed.equal(mark.get("friend", false), true)
 		if not solo and not friend: continue
 		item.solo = solo
 		item.friend = friend
@@ -159,7 +159,7 @@ func note_full_journey(server: String, owner: String, off: bool) -> void:
 	if owner.is_empty() or server.strip_edges().is_empty(): return
 	var key := scope_key(server, owner)
 	var entry := _entry(key).duplicate(true)
-	if (entry.get("full_journey_off", false) == true) == off: return
+	if (Typed.equal(entry.get("full_journey_off", false), true)) == off: return
 	if off: entry.full_journey_off = true
 	else: entry.erase("full_journey_off")
 	_put(key, entry)
@@ -169,7 +169,7 @@ func note_tester(server: String, owner: String, listed: bool) -> void:
 	if owner.is_empty() or server.strip_edges().is_empty(): return
 	var key := scope_key(server, owner)
 	var entry := _entry(key).duplicate(true)
-	if (entry.get("tester", false) == true) == listed: return
+	if (Typed.equal(entry.get("tester", false), true)) == listed: return
 	if listed: entry.tester = true
 	else: entry.erase("tester")
 	_put(key, entry)
@@ -179,7 +179,7 @@ func note_run_export(server: String, owner: String, allowed: bool) -> void:
 	if owner.is_empty() or server.strip_edges().is_empty(): return
 	var key := scope_key(server, owner)
 	var entry := _entry(key).duplicate(true)
-	if (entry.get("run_export", false) == true) == allowed: return
+	if (Typed.equal(entry.get("run_export", false), true)) == allowed: return
 	if allowed: entry.run_export = true
 	else: entry.erase("run_export")
 	_put(key, entry)
