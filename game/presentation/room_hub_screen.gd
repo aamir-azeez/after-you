@@ -308,7 +308,9 @@ func _build_host_panel(heading_font: FontVariation) -> void:
 		tab.text = PlayerCopy.QUEUE_PUBLIC if side == "Public" else PlayerCopy.QUEUE_HOST
 		tab.custom_minimum_size = Vector2(0,44)
 		tab.add_theme_font_size_override("font_size",18)
-		tab.pressed.connect(func(): set_public_side(side == "Public"))
+		tab.pressed.connect(func():
+			if side == "Host": _queue_changing = {}
+			set_public_side(side == "Public"))
 		_switch_row.add_child(tab)
 		_switch_buttons[side] = tab
 	_public_group = VBoxContainer.new()
