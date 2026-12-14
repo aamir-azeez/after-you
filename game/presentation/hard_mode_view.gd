@@ -16,6 +16,7 @@ extends RefCounted
 const HardMode = preload("res://services/hard_mode.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const EndingBadge = preload("res://presentation/ending_badge.gd")
+const TurnEndings = preload("res://presentation/turn_endings.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const DisplayNames = preload("res://services/display_names.gd")
@@ -201,11 +202,14 @@ static func friend_of(run: Dictionary) -> String:
 	if name.is_empty() or name == FriendNicknames.FALLBACK: return PlayerCopy.HARD_FRIEND_FALLBACK
 	return DisplayNames.short(name)
 
-## The face on a failed run's band: the spirit that slipped, knocked out,
-## half under water when the tide took it.
+## The picture on a failed run's band: the same turn endings the chapter card shows (turn_endings.gd),
+## in the colour of the pip that slipped. A turn that could not be kept or a second start shows a fall.
+const REASON_KINDS := {"drowned": "drowned", "dropped": "dropped", "failed_turn": "fell", "retry": "fell"}
 static func failure_badge(run: Dictionary) -> Dictionary:
 	var friend := str(run.get("by", "")) == "friend"
-	return {"badge": &"knocked_out", "color": "mint" if friend else "peach", "water": str(run.get("reason", "")) == "drowned"}
+	var badge: Dictionary = TurnEndings.KINDS[REASON_KINDS.get(str(run.get("reason", "")), "fell")].duplicate(true)
+	badge.color = "mint" if friend else "peach"
+	return badge
 
 static func _text(value: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()

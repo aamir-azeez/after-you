@@ -9,7 +9,8 @@ extends RefCounted
 ## _show_ending_beat), so a future failure ending is one more row.
 ##   badge:  the spirit expression on the ending's badge (spirit_look.gd); a
 ##           look without it shows the spirit's usual face.
-##   water:  the badge's spirit sits half under water.
+##   picture: what the badge draws beside the spirit, one per kind (ending_badge.gd PICTURES): bubbles for
+##           a drowned spirit, spray for a fall, the item falling, floating away or thrown, a clock.
 ##   rows:   the card's buttons, row by row: shared action ids
 ##           (action_buttons.gd), "redo" for the screen's redo actions
 ##           (Play last turn again, or a friend room's request) and "start_over"
@@ -21,14 +22,14 @@ extends RefCounted
 ## rules' call (the simulation's keeps_draft()), not the card's.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const KINDS := {
-	"drowned": {"badge": &"knocked_out", "water": true, "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
-	"fell": {"badge": &"dizzy", "water": true, "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
-	"dropped": {"badge": &"surprised", "water": false, "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
+	"drowned": {"badge": &"knocked_out", "picture": "bubbles", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
+	"fell": {"badge": &"dizzy", "picture": "splash", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
+	"dropped": {"badge": &"surprised", "picture": "dropped", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
 	# The item drifts away while the beat plays, so it runs long enough to watch it go.
-	"floated": {"badge": &"surprised", "water": false, "rows": [["try_again"], ["preview", "redo"]], "beat": 120},
+	"floated": {"badge": &"surprised", "picture": "floated", "rows": [["try_again"], ["preview", "redo"]], "beat": 120},
 	# A throw (the Throw ability) that came down in water or off the map.
-	"thrown": {"badge": &"surprised", "water": false, "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
-	"last_turn": {"badge": &"sad", "water": false, "rows": [["try_again"], ["preview", "redo"], ["start_over"]], "beat": 30},
+	"thrown": {"badge": &"surprised", "picture": "thrown", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
+	"last_turn": {"badge": &"sad", "picture": "clock", "rows": [["try_again"], ["preview", "redo"], ["start_over"]], "beat": 30},
 }
 ## Each spirit's colour on a badge, as the world draws them.
 const SLOT_COLORS: Dictionary = preload("res://presentation/spirit_look.gd").SLOT_COLOR_NAMES
