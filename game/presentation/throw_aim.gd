@@ -52,7 +52,9 @@ var _step := -1
 var _turns := 0
 ## Frozen under a pause (hold): no sweep, not shown, the same aim when it comes back.
 var _held := false
-## The range bands as drawn, by power: [screen points], kept for the aim's life.
+## The range bands, by power: [points in the world's axes, metres from the pip's feet], kept for
+## the aim's life and seen through the camera every frame, so a camera that follows the pip
+## mid-aim carries the whole drawing with the world.
 var _bands: Dictionary = {}
 
 func _init() -> void:
@@ -180,13 +182,21 @@ func landing(power: int, degrees: int) -> Dictionary:
 	if not landing_of.is_valid(): return {"point": _point(degrees, float(Abilities.throw_reach(power))), "lost": false}
 	var rest: Dictionary = landing_of.call(power, degrees)
 	var along := Vector3(float(rest.dx), float(rest.dh), float(rest.dz)) / 100.0
-	return {"point": _camera.unproject_position(_pip.global_position + _world.global_basis * along + Vector3(0, LIFT, 0)), "lost": bool(rest.get("lost", false))}
+	return {"point": _seen(along), "lost": bool(rest.get("lost", false))}
 
 ## The screen point `reach_cm` from the pip toward `degrees`, `dh_cm` above its feet.
 func _point(degrees: int, reach_cm: float, dh_cm: float = 0.0) -> Vector2:
-	var along := Vector3(cos(deg_to_rad(float(degrees))) * reach_cm, dh_cm, sin(deg_to_rad(float(degrees))) * reach_cm) / 100.0
-	var at := _pip.global_position + _world.global_basis * along + Vector3(0, LIFT, 0)
-	return _camera.unproject_position(at)
+	return _seen(_offset_at(degrees, reach_cm, dh_cm))
+
+## The offset (metres, in the world's own axes) `reach_cm` from the pip's feet toward
+## `degrees`, `dh_cm` above them.
+static func _offset_at(degrees: int, reach_cm: float, dh_cm: float = 0.0) -> Vector3:
+	return Vector3(cos(deg_to_rad(float(degrees))) * reach_cm, dh_cm, sin(deg_to_rad(float(degrees))) * reach_cm) / 100.0
+
+## Where the camera sees `offset` (the world's own axes) from the pip's feet now, a little
+## above the ground: the pip, the world's turn and the camera as they are this frame.
+func _seen(offset: Vector3) -> Vector2:
+	return _camera.unproject_position(_pip.global_position + _world.global_basis * offset + Vector3(0, LIFT, 0))
 
 ## How far above (below) the pip's feet a throw of `power` toward `degrees` comes down:
 ## the floor the band crosses there, as the marker stands on it.
@@ -195,7 +205,7 @@ func _drop_cm(power: int, degrees: int) -> float:
 
 func _draw() -> void:
 	if not aiming() or not is_instance_valid(_pip) or not is_instance_valid(_camera) or not is_instance_valid(_world): return
-	var origin := _camera.unproject_position(_pip.global_position + Vector3(0, LIFT, 0))
+	var origin := _seen(Vector3.ZERO)
 	var faint := Color(KNOB, 0.35)
 	var far_band := _band_points(100)
 	draw_line(origin, far_band[0], faint, 2.0, true)
@@ -215,13 +225,17 @@ func _draw() -> void:
 		for corner: Vector2 in [Vector2(5, 5), Vector2(5, -5)]: draw_line(to - corner, to + corner, ink, 3.0, true)
 
 ## The band a throw of `power` reaches across the cone, each point on the floor it
-## crosses there (the cone and bands sit on the ground the marker does). Kept by power
-## for the aim's life, and while the power charges only the band in view is asked again, once per charge step, so a slow phone is not hit every frame.
+## crosses there (the cone and bands sit on the ground the marker does), on screen as the
+## camera sees it this frame. Its world points are kept by power for the aim's life, and
+## while the power charges only the band in view is asked again, once per charge step, so a
+## slow phone is not hit every frame; only the cheap projection runs each frame.
 func _band_points(power: int) -> PackedVector2Array:
-	if _bands.has(power): return _bands[power]
+	if not _bands.has(power):
+		var offsets: Array[Vector3] = []
+		var cone := Abilities.THROW_CONE_DEG
+		var reach := float(Abilities.throw_reach(power))
+		for degrees in range(_facing - cone, _facing + cone + 1, 5): offsets.append(_offset_at(degrees, reach, _drop_cm(power, posmod(degrees, 360))))
+		_bands[power] = offsets
 	var points := PackedVector2Array()
-	var cone := Abilities.THROW_CONE_DEG
-	var reach := float(Abilities.throw_reach(power))
-	for degrees in range(_facing - cone, _facing + cone + 1, 5): points.append(_point(degrees, reach, _drop_cm(power, posmod(degrees, 360))))
-	_bands[power] = points
+	for offset: Vector3 in _bands[power]: points.append(_seen(offset))
 	return points

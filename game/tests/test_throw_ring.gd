@@ -5,7 +5,7 @@ extends "res://tests/ability_witness.gd"
 ##   aim, and none from the tick it is thrown;
 ## - the friend's pip beside a live turn (runtime friend_wind) shows exactly that, tick
 ##   for tick, and the live aim (presentation/throw_aim.gd wind) has the same shape; the
-##   aim's marker reads a lost landing, and the aim has no cancel: every aim throws; one
+##   aim's marker reads a lost landing, the cone, bands and marker stay on the world while the camera moves, and the aim has no cancel: every aim throws; one
 ##   phone touch is one tap, a pause freezes the aim, and Pause keeps its own taps;
 ## - the cue under a pip is a ring while it charges, the arrow pointing at the aim
 ##   (turned with the world), and nothing after release; Reduce motion swaps at once.
@@ -92,6 +92,20 @@ func _live_aim() -> void:
 	_check(bool(aim.landing(50, 90).lost), "A lost landing reaches the marker")
 	aim.landing_of = func(_power: int, _dir: int) -> Dictionary: return {"dx": 100, "dz": 0, "dh": 160}
 	_check(not bool(aim.landing(50, 90).lost), "A dry landing does not")
+	# The camera follows the pip mid-aim (the owner's, 2026-12-14): the cone, its bands and the
+	# marker are seen through the camera again every frame, so they stay on the world.
+	var far_before: PackedVector2Array = aim._band_points(100)
+	var mark_before: Vector2 = aim.landing(50, 90).point
+	camera.position += Vector3(2.0, 0.5, 0.0)
+	var lift := Vector3(0, Aim.LIFT, 0)
+	var edge := deg_to_rad(float(90 - Abilities.THROW_CONE_DEG))
+	var reach := float(Abilities.throw_reach(100)) / 100.0
+	var far_after: PackedVector2Array = aim._band_points(100)
+	var far_end := camera.unproject_position(pip.global_position + Vector3(cos(edge) * reach, 1.6, sin(edge) * reach) + lift)
+	var mark_after: Vector2 = aim.landing(50, 90).point
+	var mark_end := camera.unproject_position(pip.global_position + Vector3(1.0, 1.6, 0.0) + lift)
+	_check(far_before[0].distance_to(far_after[0]) > 20.0 and far_after[0].distance_to(far_end) < 0.5, "Moved mid-aim, the camera sees the cone's far band where it lies in the world (%s, wanted %s)" % [str(far_after[0]), str(far_end)])
+	_check(mark_before.distance_to(mark_after) > 20.0 and mark_after.distance_to(mark_end) < 0.5 and aim._seen(Vector3.ZERO).distance_to(camera.unproject_position(pip.global_position + lift)) < 0.5, "and the arc still runs from the pip to the landing (%s, wanted %s)" % [str(mark_after), str(mark_end)])
 	# No cancel: the second tap throws along the sweep, and closes the aim.
 	_check(not aim.has_method("cancel"), "The aim has no cancel")
 	var thrown: Array = []
