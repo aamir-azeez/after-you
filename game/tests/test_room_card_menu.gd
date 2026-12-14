@@ -102,7 +102,7 @@ func _rows_by_offer() -> void:
 			var hide: Button = menu.rows[0]
 			var leave: Button = menu.rows[1]
 			_check(_text(hide, "RowTitle") == PlayerCopy.ROOM_HIDE and _text(hide, "RowDetail") == PlayerCopy.ROOM_HIDE_DETAIL, "Hide from my list says it is only on this phone")
-			_check(_text(leave, "RowTitle") == PlayerCopy.ROOM_LEAVE and _text(leave, "RowDetail") == PlayerCopy.ROOM_LEAVE_DETAIL, "Leave room says what it deletes")
+			_check(_text(leave, "RowTitle") == PlayerCopy.ROOM_LEAVE and _text(leave, "RowDetail") == PlayerCopy.ROOM_LEAVE_DETAIL_NO_PHOTOS, "Leave room says what it deletes")
 			_check((leave.find_child("RowTitle", true, false) as Label).get_theme_color("font_color") == RoomCardMenu.DANGER_TEXT and (hide.find_child("RowTitle", true, false) as Label).get_theme_color("font_color") == RoomCardMenu.CREAM, "Leave room is soft pink; Hide is cream")
 			_check((hide.find_child("RowIcon", true, false) as TextureRect).texture == Hub.HIDE_ICON and (leave.find_child("RowIcon", true, false) as TextureRect).texture == Hub.LEAVE_ICON, "Each row has its icon")
 		if menu != null: menu.close()
@@ -225,7 +225,7 @@ func _leave_card() -> void:
 	var modal: Control = hub.find_child("RoomLeaveModal", true, false)
 	var title := str(inbox.rooms[0].chapter_title)
 	_check(modal != null and _label(modal, PlayerCopy.ROOM_LEAVE_TITLE) and _label(modal, PlayerCopy.ROOM_LEAVE_SUBTITLE % [title, "Sam"]), "The card names the room and the friend")
-	_check(modal != null and _label(modal, PlayerCopy.ROOM_LEAVE_BODY % "Sam") and _label(modal, PlayerCopy.ROOM_LEAVE_PHONE), "The card says what is deleted, what Sam keeps and that the phone's replay stays")
+	_check(modal != null and _label(modal, PlayerCopy.ROOM_LEAVE_BODY_NO_PHOTOS % "Sam") and _label(modal, PlayerCopy.ROOM_LEAVE_PHONE), "The card says what is deleted, what Sam keeps and that the phone's replay stays")
 	var line: Node = modal.find_child("LeavePhoneLine", true, false) if modal != null else null
 	if line != null:
 		var icon := line.find_child("PhoneIcon", true, false) as Control
