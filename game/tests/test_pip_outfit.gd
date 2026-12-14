@@ -492,6 +492,7 @@ func _back_pulls_back() -> void:
 	var trailed := Camera3D.new()
 	Stage.frame(trailed, Outfit.from({"trail": "leaves"}, true), PipOutfit.STUDIO, true)
 	_check(trailed.position.distance_to(Stage.LOOK_AT) > player.position.distance_to(Stage.LOOK_AT), "a worn trail beside the record player pulls the view back so the trail isn't cut")
+	_check(absf(_feet_y(trailed) - _feet_y(plain)) < 0.02, "a worn trail beside the record player keeps the feet where they were")
 	player.free()
 	trailed.free()
 	plain.free()

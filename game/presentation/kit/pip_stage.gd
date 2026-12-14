@@ -44,9 +44,8 @@ const RISE_LIFT := 0.5
 const PLAYER_PULL := 1.22
 const PLAYER_PAN := 0.17
 ## A worn trail trails off to the pip's left, the side the pan pushes out of view: with one, the pan is this
-## fraction of PLAYER_PAN and the camera stands this much farther.
+## fraction of PLAYER_PAN and the view is framed as wide as for a back ability (BACK_PULL, feet kept).
 const PLAYER_TRAIL_PAN := -0.6
-const PLAYER_TRAIL_PULL := 0.12
 
 ## Lights `view` and adds `pip` and a camera framed for `outfit`; returns the
 ## camera.
@@ -92,7 +91,7 @@ static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.
 static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, record_player := false) -> void:
 	var worn := Outfit.from(outfit)
 	var wide := Outfit.wide(worn)
-	var packed := worn.has(Outfit.BACK)
+	var packed := worn.has(Outfit.BACK) or (record_player and worn.has("trail"))
 	var reaching := false
 	for id: String in Outfit.items(worn):
 		if WearFit.reach(id) > REACH_MIN: reaching = true
@@ -106,7 +105,7 @@ static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipO
 	if record_player:
 		var trailed := worn.has("trail")
 		target.x += PLAYER_PAN * (PLAYER_TRAIL_PAN if trailed else 1.0)
-		pull = maxf(pull, PLAYER_PULL + (PLAYER_TRAIL_PULL if trailed else 0.0))
+		pull = maxf(pull, PLAYER_PULL)
 	if packed:
 		pull = maxf(pull, BACK_PULL)
 	target.y += rise * RISE_LIFT
