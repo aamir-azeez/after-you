@@ -339,15 +339,16 @@ func _declined_hosting_can_join() -> void:
 ## A dead connection while reading capabilities reads as unreachable; only a real server answer says no online chapters.
 func _capabilities_outage_line() -> void:
 	var copy := preload("res://presentation/player_copy.gd")
-	for status: int in [0, 503]:
+	for status: int in [0, 404, 503]:
 		var api := _api()
 		var identity := Identity.new()
 		identity.player = HOST
 		api.responder = func(_request: Dictionary):
-			return {"ok":false,"status":status,"code":"connection_interrupted" if status == 0 else "service_unavailable"}
+			return {"ok":false,"status":status,"code":"connection_interrupted" if status == 0 else ("not_found" if status == 404 else "service_unavailable")}
 		var session := Session.new(api,identity.get_value,MemoryStore.new())
 		_check(not await session.load_capabilities(), "Capabilities read fails: %d" % status)
-		_check((session.last_error == copy.RELAY_ONLINE_SESSION_268ED4C8A12F) == (status > 0), "Only a real server answer shows the no-online-chapters line: %d" % status)
+		_check((session.last_error == copy.RELAY_ONLINE_SESSION_268ED4C8A12F) == (status == 404), "Only a missing route shows the no-online-chapters line: %d" % status)
+		if status == 503: _check(session.last_error == copy.ERR_SERVER_BUSY, "A server outage reads as busy")
 		api.queue_free()
 		await process_frame
 
