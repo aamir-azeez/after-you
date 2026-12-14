@@ -305,6 +305,13 @@ func _client() -> void:
 	var again := Client.new(api, ME, SAVE_PATH)
 	_check(again.room_kind(ROOM) == "friend", "it survives a restart")
 	_check(Client.new(api, MAYA, SAVE_PATH).room_kind(ROOM) == "", "and belongs to this player only")
+	var made_id := "m".repeat(22)
+	Client._shared = client
+	Client.note_duel_room(_wire().duel_id, made_id)
+	_check(client.room_kind(made_id) == "friend" and Client.new(api, ME, SAVE_PATH).room_kind(made_id) == "friend", "a private duel's new room is known as a duel's from the moment it is made")
+	Client.note_duel_room("x".repeat(32), "n".repeat(22))
+	_check(client.room_kind("n".repeat(22)) == "", "a room of an unknown duel is left alone")
+	Client._shared = null
 	api.replies["POST /v1/duels/challenge"] = {"ok": true, "data": {"schema_version": 1, "duel": _wire("challenged")}}
 	var key := Client.new_key()
 	var sent: Dictionary = await client.challenge(FINN, BOARD, key)

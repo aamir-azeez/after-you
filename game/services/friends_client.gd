@@ -61,6 +61,8 @@ var _hinted_mid_read := false
 ## The room the server last confirmed as shared with friends (or null), from a
 ## share reply or a list page, so a room card can show it without a list read.
 var _shared: Variant = null
+## Rooms this player closed or left this session: a read that still shows one as shared drops it and tells the server.
+var _closed: Array = []
 
 func _init(api: Node, identity: Callable, transport: Callable = Callable()) -> void:
 	_api = api
@@ -190,6 +192,10 @@ func refresh(manual: bool = false) -> bool:
 	for id: String in _lit.keys():
 		if int(_lit[id].at) <= started: _lit.erase(id)
 	_shared = _page.shared_room
+	var stale := _shared != null and _closed.any(func(room: Dictionary) -> bool: return same_room(_shared,room))
+	if stale:
+		_shared = null
+		_page.shared_room = null
 	_observed_at = started
 	_refresh_floor_ms = int(data.refresh_after_seconds) * 1000
 	_next_manual_refresh = started + _refresh_floor_ms
@@ -201,6 +207,7 @@ func refresh(manual: bool = false) -> bool:
 		_next_refresh = mini(_next_refresh, _last_read_at + LIVE_FLOOR_MS)
 	_take_page()
 	page_read.emit()
+	if stale: await share_room(null)
 	return true
 
 ## A username this player just took (display_name_flow.gd): the kept page shows
@@ -294,6 +301,16 @@ func share_room(room: Variant) -> bool:
 	_shared = room.duplicate(true) if room is Dictionary else null
 	if not _page.is_empty(): _page.shared_room = room.duplicate(true) if room is Dictionary else null
 	return true
+
+## A room this player closed or left stops being the shared one: the card drops it at once and the
+## server is told (the server keeps a share until told otherwise).
+func unshare_closed(version: int, room_id: String) -> void:
+	var closed := {"api_version": version, "room_id": room_id}
+	if not _closed.any(func(room: Dictionary) -> bool: return same_room(room,closed)): _closed = (_closed + [closed]).slice(-8)
+	if not same_room(shared_room(), {"api_version": version, "room_id": room_id}): return
+	_shared = null
+	if not _page.is_empty(): _page.shared_room = null
+	await share_room(null)
 
 func join_friend(row: Dictionary) -> Dictionary:
 	if not _row(row) or not _bind() or busy: return {}
