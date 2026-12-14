@@ -39,12 +39,6 @@ export function purse(storage: DurableObjectStorage, kind: PurseKind): PurseRow 
   if (!present(storage)) return { balance: 0, earned: 0 };
   return storage.sql.exec<PurseRow>("SELECT balance,earned FROM currency_purse WHERE kind=?", kind).toArray()[0] ?? { balance: 0, earned: 0 };
 }
-/** Every row at once (at most PURSE.maxRows), for a read that needs several. */
-export function purseRows(storage: DurableObjectStorage): Map<string, PurseRow> {
-  if (!present(storage)) return new Map();
-  return new Map(storage.sql.exec<{ kind: string; balance: number; earned: number }>("SELECT kind,balance,earned FROM currency_purse LIMIT ?", PURSE.maxRows).toArray()
-    .map(row => [row.kind, { balance: row.balance, earned: row.earned }]));
-}
 /** Writes one kind's row, inside the caller's transaction. */
 export function setPurse(storage: DurableObjectStorage, kind: PurseKind, row: PurseRow): void {
   if (!Number.isSafeInteger(row.balance) || !Number.isSafeInteger(row.earned)) throw new Error("invalid_purse_row");

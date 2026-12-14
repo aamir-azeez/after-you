@@ -1,5 +1,5 @@
 import { packedAsked, packedCapability, packedReader } from "./packed-rooms";
-import { ApiError, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, inviteRoomId, newInvite, object, parseInvite, readBounded, text, unwrap, type Outcome } from "../protocol";
+import { ApiError, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, inviteRoomId, newInvite, object, parseInvite, readBounded, text, unwrap } from "../protocol";
 import { platformCapability } from "../platform-routes";
 import { bytes, json, bearerDigest } from "../http";
 import { flags } from "../flags";
@@ -11,7 +11,7 @@ import { advertisedChapters, chapter, creatable, paid } from "./chapters";
 import { MAX_ROOM_STAGES } from "./chapter-types";
 import { stageWithin } from "./room-stage";
 import { noteMatch } from "../match-partners";
-import type { Beside, KnownRoom, PolledRoomV2 } from "./room";
+import type { Beside, KnownRoom } from "./room";
 import { PHOTO_TURN_PATTERN } from "./photos";
 import { REACTION_PAIR_PATTERN } from "./reactions";
 import { requireInteraction, requirePhotoTerms } from "../safety-routes";
@@ -25,25 +25,25 @@ import { testerCapability } from "../tester-switches";
 import { liveCapability } from "../live";
 import { triesWanted } from "./turn-tries";
 import { endReactionsWanted, facePacksWanted } from "./end-reactions";
-import { requireOwnedFaces, servedFaceVersion } from "./face-packs";
+import { servedFaceVersion } from "./face-packs";
 import { limitRoomTransfer } from "../limits";
 import { runReactionsWanted } from "./run-reactions";
 import { hardWanted, parseMode, parseSince } from "./hard-mode";
 import { CHAPTER_NOT_OPEN, chapterOpen, openChapters } from "./chapter-unlocks";
 import { displayNamesCapability, displayNamesShown } from "../display-names";
 import { usernamesCapability } from "../usernames";
-import { checkedWithEnd, creditCommitted, creditTurn, pollenCapability } from "../pollen/routes";
+import { checkedWithEnd, creditTurn, pollenCapability } from "../pollen/routes";
 import { storeCapability } from "../entitlement";
 import type { PollenMember } from "../pollen/turn-facts";
 import type { Look } from "../pollen/catalog";
 import { looksCapability, looksShown } from "../pollen/looks-routes";
 import { leaderboardsCapability } from "../leaderboards/routes";
 import { profilesCapability } from "../profile";
-import { postFinishedRun, postPreparedRun } from "../leaderboards/submit";
+import { postPreparedRun } from "../leaderboards/submit";
 import { claimDuelRoom, duelsCapability, parseDuelAsk, prepareDuelRoom } from "../duels/routes";
 import { queueCapability } from "../queue/routes";
-import { duelsOn, noteDuelTurn, sendDuelNote } from "../duels/turn-hook";
-import { MAX_TURN_BODY_BYTES, compressedAsked, compressedCapability, exactTurnFields, readTurnBody, replyResponse } from "./turn-wire";
+import { duelsOn, sendDuelNote } from "../duels/turn-hook";
+import { MAX_TURN_BODY_BYTES, compressedAsked, compressedCapability, readTurnBody, replyResponse } from "./turn-wire";
 import type { RoomV2, TurnAsk } from "./room";
 import type { LeaderboardRun } from "../leaderboards/run";
 import { sendTurnHints } from "../duels/news";
@@ -320,20 +320,10 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     throw new ApiError(405, "method_not_allowed");
   }
   if (request.method !== "DELETE") await requireInteraction(env, playerId, "relay", id, safetyToken);
-  if (!operation && request.method === "GET") {
-    const known = knownRoom(request);
-    const beside = besideWanted(request, env);
-    const snapshot: Outcome<PolledRoomV2> = known !== undefined ? await room.snapshotIfChanged(playerId, known, historySupport(request), pollRedo(request), beside)
-      : await room.snapshot(playerId, historySupport(request), beside);
-    if (!snapshot.ok && snapshot.code === "replay_transferred" && legacyTransferredUnblock(request)) throw new ApiError(409, "campaign_client_required");
-    return json(unwrap(snapshot));
-  }
   if (!operation && request.method === "DELETE") {
     await requireInPlay(request, () => room.memberRoomState(playerId));
     const deleted = unwrap(await room.eraseForPlayer(playerId)); await player.removeRoom(id, 2); return json(deleted);
   }
-  if (operation === "operations" && item && request.method === "GET") return json(unwrap(await room.operation(playerId, text(item, IDEMPOTENCY_PATTERN))));
-  if (operation === "pairs" && item && request.method === "GET") { const pairId = text(item, /^p\d{1,2}-[0-7]$/); await stageWithin(room, pairId, "invalid_field"); return json(unwrap(await room.pairRecording(playerId, pairId))); }
   if (operation === "collection" && !item && request.method === "GET") return json(unwrap(await room.collection(playerId)));
   if (operation === "photo-operations" && item && request.method === "GET") return json(unwrap(await room.photoOperation(playerId, text(item, IDEMPOTENCY_PATTERN))));
   if (operation === "reaction-operations" && item && request.method === "GET") return json(unwrap(await room.reactionOperation(playerId, text(item, IDEMPOTENCY_PATTERN))));
@@ -359,52 +349,25 @@ export async function routeV2(request: Request, path: string, playerId: string, 
       return json(unwrap(await room.updatePhoto(playerId, turnId, input, request.method === "DELETE")));
     }
   }
-  if (request.method !== "POST" || item || (operation !== "turns" && operation !== "fork")) throw new ApiError(405, "method_not_allowed");
-  // A receiver turn of a longer chapter may exceed the published body bound; only its own room may raise it.
-  let bodyLimit = MAX_V2_BODY_BYTES;
-  if (operation === "turns" && Number(request.headers.get("content-length")) > bodyLimit) {
-    try { const probe = await room.snapshot(playerId); if (probe.ok) bodyLimit = chapter(probe.value).limits?.turn_body_bytes ?? bodyLimit; } catch { /* keep the published bound */ }
-  }
-  const input = await boundedJson(request, operation === "fork" ? 4096 : bodyLimit);
-  // A face beyond the everyday ones needs owning, before any room call (face-packs.ts): refused, nothing is kept and the phone sends the turn again without it.
-  if (operation === "turns") requireOwnedFaces(input, facePacks);
-  if (operation === "fork" && object(input).redo_request_id !== undefined) await reauthorize(request, playerId, env);
+  if (request.method !== "POST" || item || operation !== "fork") throw new ApiError(405, "method_not_allowed");
+  const input = await boundedJson(request, 4096);
+  if (object(input).redo_request_id !== undefined) await reauthorize(request, playerId, env);
   const snapshot = unwrap(await room.snapshot(playerId, historySupport(request)));
   if (paid(chapter(snapshot))) {
-    boundedTurnValue(input, operation === "turns" ? chapter(snapshot).limits : undefined);
+    boundedTurnValue(input, undefined);
     const body = object(input);
-    if (operation === "fork") exact(body, ["base_revision", "idempotency_key", "branch", "stage_index", ...(body.redo_request_id === undefined ? [] : ["redo_request_id"])]);
-    else exactTurnFields(body);
+    exact(body, ["base_revision", "idempotency_key", "branch", "stage_index", ...(body.redo_request_id === undefined ? [] : ["redo_request_id"])]);
     const key = text(body.idempotency_key, IDEMPOTENCY_PATTERN), previous = await room.operation(playerId, key);
     if (previous.ok) {
       if (previous.value.receipt.request_hash !== await digest(canonicalJson({ operation, ...body }))) throw new ApiError(409, "idempotency_key_reused");
-      // A retried final turn posts its run again; the board answers "known" when the first post arrived.
-      if (operation === "turns") await postFinishedRun(env, previous.value);
-      // A duel's notes are absolute, so a repeat changes nothing; only a duel room (its snapshot says so) asks for its note, as the room is now.
-      if (operation === "turns" && duelsOn(env) && previous.value.room.duel) {
-        const asked = await room.duelNote(playerId);
-        if (asked) await sendDuelNote(env, previous.value.room.room_id, asked.link, asked.made, playerId);
-      }
       return json(previous.value);
     }
     if (previous.code !== "operation_not_found") unwrap(previous);
-    // Access belongs to the room's host even when the guest is taking this turn.
-    // Only the host's own answer is theirs to note, on the call this turn already makes.
-    const { until } = await checkedWithEnd(onGrant => requireRoomHostAccess(room, snapshot.host_id, env, onGrant), pollen !== undefined && playerId === snapshot.host_id);
-    if (until !== undefined) pollen = { fj_until: until };
+    // Access belongs to the room's host even when the guest is taking this fork.
+    const { until } = await checkedWithEnd(onGrant => requireRoomHostAccess(room, snapshot.host_id, env, onGrant), false);
     await reauthorize(request, playerId, env, until);
   }
-  if (operation === "fork") return json(unwrap(await room.fork(playerId, input, await bearerDigest(request), safetyToken)));
-  // A turn with `pollen` freezes its facts and is credited once.
-  // `board_looks`, `duel_link`, `duel_progress`, `duel_looks` and `duel_partner_hint` are server only: they go to the board, the duel and the partner, never into the reply.
-  const { board_looks, duel_link, duel_progress, duel_looks, duel_partner_hint, ...committed } = unwrap(await room.commit(playerId, input, besideWanted(request, env), memberName, pollen, look));
-  // A turn that finished a together run that might place goes to its board (leaderboards/submit.ts); the reply is unchanged.
-  await postFinishedRun(env, committed, board_looks);
-  // A duel room's turn moves its duel (duels/turn-hook.ts); the reply is unchanged.
-  const noted = await noteDuelTurn(env, committed.room, duel_link, duel_progress, playerId, duel_looks, duel_partner_hint?.to);
-  // Its partner hears of it once, now that the duel has it: the room's hint and the duel's in one call, beside the credit.
-  const [, reply] = await Promise.all([duel_partner_hint ? sendTurnHints(env, duel_partner_hint, noted) : null, creditCommitted(request, env, playerId, committed)]);
-  return json(reply);
+  return json(unwrap(await room.fork(playerId, input, await bearerDigest(request), safetyToken)));
 }
 
 /**

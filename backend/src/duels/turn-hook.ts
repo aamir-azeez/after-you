@@ -69,22 +69,10 @@ function nextPlayer(room: RoomSnapshotV2, link: DuelLink): string | null {
 }
 
 /**
- * After an accepted turn in a duel room (v2/routes.ts, beside the board post):
- * one request to the duel's board. Never throws and never changes the turn
- * reply; a lost note is healed by the next turn or the phone's sync. `actor`:
- * who took the turn, whom the duel's news leaves out (duels/news.ts). `looks`:
- * the room's two members' looks, host first, while looks are on (v2/room.ts
- * commit `duel_looks`); they ride in the same note. `covered`: the actor's partner, whom the route tells itself
- * (news.ts sendTurnHints), so the board leaves them out. `progress`: the room's time at this turn (v2/room.ts commit
- * `duel_progress`). Answers the duel as the board noted it, or null.
+ * After an accepted turn in a duel room: one request to the duel's board, for a note the room already made (v2/room.ts turnRequest). Never throws and never changes the turn
+ * reply; a lost note is healed by the next turn or the phone's sync. `actor`: who took the turn, whom the duel's news leaves out (duels/news.ts). `covered`: the actor's partner,
+ * whom the route tells itself (news.ts sendTurnHints). Answers the duel as the board noted it, or null.
  */
-export async function noteDuelTurn(env: Env, room: RoomSnapshotV2, link: DuelLink | null | undefined, progress: RunProgress | null | undefined, actor?: string, looks?: PairLooks, covered?: string): Promise<{ duel_id: string; updated_ms: number } | null> {
-  if (!link || !duelsOn(env)) return null;
-  let made: DuelNote | null;
-  try { made = await roomNote(room, link, progress ?? null, looks, ownProof(room)); } catch (error) { logWarning("duel_note_failed", { code: errorCode(error) }); return null; }
-  return sendDuelNote(env, room.room_id, link, made, actor, covered);
-}
-/** noteDuelTurn's request, for a note the room already made (v2/room.ts turnRequest), so the Worker never holds the room. */
 export async function sendDuelNote(env: Env, roomId: string, link: DuelLink, made: DuelNote | null, actor?: string, covered?: string): Promise<{ duel_id: string; updated_ms: number } | null> {
   if (!duelsOn(env)) return null;
   try {

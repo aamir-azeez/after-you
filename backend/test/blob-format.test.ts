@@ -32,8 +32,7 @@ const RAW_ALLOWED: Record<string, [number, string]> = {
   "v2/room.ts": [7, "the live room tables (room, turns, pairs) a turn writes, and an open turns fingerprint written back as text so SQL tells it from a full turn (open-turns.ts); room history offloads finished attempts as blobs later (history-room.ts)"],
   "v2/history-room.ts": [6, "restoring an offloaded attempt's rows from its decoded blob, and stubbing them when it is offloaded"],
   "v2/replay-transfer.ts": [7, "the replay transfer's own archive and the room rows it stubs and restores"],
-  "v2/row-codec.ts": [2, "the stored row codec itself: the JSON it packs into the shared blob format, and the plain text it gives operator snapshots"],
-  "v2/routes.ts": [1, "a member's read of one pair's recordings (room.pairRecording)"]
+  "v2/row-codec.ts": [2, "the stored row codec itself: the JSON it packs into the shared blob format, and the plain text it gives operator snapshots"]
 };
 
 function rawUses(): Map<string, string[]> {

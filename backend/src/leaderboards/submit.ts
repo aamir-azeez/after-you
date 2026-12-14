@@ -1,37 +1,19 @@
 import { flags } from "../flags";
 import { errorCode, logWarning } from "../log";
-import type { MutationV2 } from "../v2/room";
 import { checkRun } from "./eligibility";
 import { TOP_PLACES } from "./rules";
-import { finishedRun, type LeaderboardRun } from "./run";
+import type { LeaderboardRun } from "./run";
 import type { SubmitStatus } from "./board";
 import { pairAccounts, platformRequiredOn } from "./platform-rule";
-import type { PairLooks } from "./run-looks";
 import { cachedView, storeView } from "./view-cache";
 import { mightPlace } from "./view";
 import { ownerId } from "../owner";
 import { beatsOurRun } from "./our-run";
 
 /**
- * After an accepted turn (v2/routes.ts): when it finished a together run that
- * might place, post it to its board (postRun). Never throws and never changes
- * the turn reply.
- *
- * A retried final turn posts again (a premium chapter's retry too, from its
- * receipt); the board answers "known" when the first post arrived.
- *
- * `looks`: the pair's looks the room handed over with the finishing commit
- * (run-looks.ts), stored with the run in the same request. A retried premium
- * final turn posts from its receipt, which has none, so a run that only
- * reaches its board that way shows the default looks.
+ * After an accepted turn (v2/room.ts turnRequest, run worked out by the room): when it finished a together run that might place, post it to its board (postRun).
+ * Never throws and never changes the turn reply. `run` carries the pair's looks (run-looks.ts), stored with the run in the same request.
  */
-export async function postFinishedRun(env: Env, mutation: MutationV2, looks?: PairLooks): Promise<void> {
-  if (!flags.leaderboards(env)) return;
-  let run: LeaderboardRun | null;
-  try { run = await finishedRun(mutation, looks); } catch (error) { logWarning("leaderboard_post_failed", { code: errorCode(error) }); return; }
-  await postPreparedRun(env, run);
-}
-/** postFinishedRun's post, for a run the room already worked out (v2/room.ts turnRequest), so the Worker never holds the room. */
 export async function postPreparedRun(env: Env, run: LeaderboardRun | null | undefined): Promise<void> {
   if (!run || !flags.leaderboards(env)) return;
   try { await postRun(env, run); } catch (error) { logWarning("leaderboard_post_failed", { code: errorCode(error) }); }

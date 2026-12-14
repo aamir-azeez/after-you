@@ -1232,7 +1232,9 @@ export class RoomV2 extends DurableObject<Env> {
       let theirRun = false;
       // Balance events (balance-events.ts), set in the commit and written once it has gone through.
       let balance: (() => void) | undefined;
-      const outcome = this.indexed(await this.ctx.storage.transaction(async () => {
+      const outcome = this.indexed(await this.ctx.storage.transaction(async txn => {
+        // A refusal returns normally and so commits; with a replacement it must undo the rewind and copied rows, or every retry hits them.
+        const result = await (async (): Promise<Outcome<MutationV2>> => {
         const state = this.read();
         if (!state || !this.member(state, player)) return fail(404, "room_not_found");
         const prior = this.retry(state, player, key, hash); if (prior) return prior;
@@ -1334,6 +1336,9 @@ export class RoomV2 extends DurableObject<Env> {
         queueTurnHint(this.ctx.storage, this.env, "relay", state, player);
         await scheduleGameplayNotifications(this.ctx.storage);
         return ok(saved);
+        })();
+        if (!result.ok && replaces !== undefined) txn.rollback();
+        return result;
       }), false, player, hold);
       if (theirRun && outcome.ok) this.ctx.waitUntil(encodeTheirRun(this.ctx.storage));
       if (balance && outcome.ok) balance();

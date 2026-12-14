@@ -14,11 +14,9 @@ import { flagOn, FLAG_VARS, type ServerVars } from "./flags";
  */
 export type BalanceEnv = ServerVars & { BALANCE?: { writeDataPoint(point: { indexes?: string[]; blobs?: string[]; doubles?: number[] }): void } };
 
-export type BalanceKind = "earn" | "spend" | "purchase" | "limit_hit" | "turn_gap" | "room_dead" | "stage_try" | "queue_wait" | "queue_none";
-/** The limits a `limit_hit` names: the duels queue and friends queue caps (the queue branch calls these), the friend cap and the open games cap. */
-export type LimitMode = "duel_queue" | "friend_queue" | "friends" | "open_games";
-/** The queues a wait or an empty result is noted for. */
-export type QueueMode = "duels" | "friends";
+export type BalanceKind = "earn" | "spend" | "purchase" | "limit_hit" | "turn_gap" | "room_dead" | "stage_try";
+/** The limits a `limit_hit` names: the friend cap and the open games cap. */
+export type LimitMode = "friends" | "open_games";
 
 export function balanceOn(env: ServerVars): boolean { return flagOn(env, FLAG_VARS.balanceEvents); }
 
@@ -89,6 +87,3 @@ export const noteRoomDead = (env: BalanceEnv, player: string, paid: PaidTag, lev
 /** A stage's accepted turn with the tries it took, or a player leaving it (blobs: level, stage; doubles: tries, gave_up 0 or 1). A player's last point names the stage they quit at. */
 export const noteStageTry = (env: BalanceEnv, player: string, paid: PaidTag, level: string, stage: string, tries: number, gaveUp: boolean) =>
   note(env, "stage_try", player, paid, [level, stage], [tries, gaveUp ? 1 : 0]);
-/** Queue call sites, stubs for the queue branch: a matched wait, and a queue that ended with no match (doubles: ms waited). */
-export const noteQueueWait = (env: BalanceEnv, player: string, paid: PaidTag, mode: QueueMode, waitedMs: number) => note(env, "queue_wait", player, paid, [mode], [waitedMs]);
-export const noteQueueNone = (env: BalanceEnv, player: string, paid: PaidTag, mode: QueueMode, waitedMs: number) => note(env, "queue_none", player, paid, [mode], [waitedMs]);
