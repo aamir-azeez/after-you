@@ -112,6 +112,7 @@ class RoomStub extends RefCounted:
 	func busy() -> bool: return false
 	func mutations_enabled() -> bool: return true
 	func turn_tries_supported() -> bool: return false
+	func chapter_pairs() -> Array: return []
 
 ## A journey whose next turn first plays `shown` (OpenTurnStore.playback's
 ## shape) and then follows `prior`.
