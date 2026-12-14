@@ -9,7 +9,10 @@ extends RefCounted
 ##              only (any other tick ignores it)
 ##   "ability": a use of the worn ability: [] for sleep and swap, and
 ##              [power, dir] for throw (power 0 to 100, dir whole degrees 0 to
-##              359, 0 along +x and 90 along +z, the pip's facing plus the aim)
+##              359, 0 along +x and 90 along +z, the pip's facing plus the aim),
+##              and [] for a throw's aim backed out of: nothing flies, the item
+##              stays held, and the full rest starts as for a throw (a record's
+##              use with no numbers, just its tick)
 ## A use the rules refuse (resting, nothing held, not worn this turn) does
 ## nothing and is not recorded. A live pip that wears nothing at its tick 0
 ## takes its ability off, rest and all.

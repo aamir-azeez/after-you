@@ -5,7 +5,7 @@ extends "res://tests/ability_witness.gd"
 ##   aim, and none from the tick it is thrown;
 ## - the friend's pip beside a live turn (runtime friend_wind) shows exactly that, tick
 ##   for tick, and the live aim (presentation/throw_aim.gd wind) has the same shape; the
-##   aim's marker reads a lost landing, and the aim has no cancel: every aim throws; one
+##   aim's marker reads a lost landing, and cancel() closes the aim with no throw; one
 ##   phone touch is one tap, a pause freezes the aim, and Pause keeps its own taps;
 ## - the cue under a pip is a ring while it charges, the arrow pointing at the aim
 ##   (turned with the world), and nothing after release; Reduce motion swaps at once.
@@ -92,13 +92,23 @@ func _live_aim() -> void:
 	_check(bool(aim.landing(50, 90).lost), "A lost landing reaches the marker")
 	aim.landing_of = func(_power: int, _dir: int) -> Dictionary: return {"dx": 100, "dz": 0, "dh": 160}
 	_check(not bool(aim.landing(50, 90).lost), "A dry landing does not")
-	# No cancel: the second tap throws along the sweep, and closes the aim.
-	_check(not aim.has_method("cancel"), "The aim has no cancel")
+	# The second tap throws along the sweep, and closes the aim.
 	var thrown: Array = []
 	aim.aimed.connect(func(power: int, dir: int) -> void: thrown.append([power, dir]))
 	var locked: int = aim._power
 	aim._gui_input(tap)
 	_check(aim.wind().is_empty() and thrown == [[locked, 90 - Abilities.THROW_CONE_DEG]], "The second tap throws along the aim and closes it (%s)" % str(thrown))
+	# Cancel closes the aim in either stage with no throw (the ring fades: wind is {}).
+	var cancels := [0]
+	aim.cancelled.connect(func() -> void: cancels[0] += 1)
+	var sent := thrown.size()
+	for phase: String in ["power", "aim"]:
+		aim.start(world, camera, pip, 0)
+		aim._phase = phase
+		aim.cancel()
+		_check(not aim.aiming() and aim.wind().is_empty() and thrown.size() == sent, "Cancel in the %s stage closes the aim with no throw" % phase)
+	aim.cancel()
+	_check(cancels[0] == 2, "and tells the screen once each, never when no aim is open")
 	# The turn's last tick throws an aim still charging, toward where the pip faces.
 	aim.start(world, camera, pip, 30)
 	aim._clock = 0.3

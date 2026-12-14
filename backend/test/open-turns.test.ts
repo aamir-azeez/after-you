@@ -927,6 +927,10 @@ describe("carry-over turns", () => {
     await expect(adapter.recording({ ...worn, [ABILITY_KEY]: { code: 3, level: 2, uses: "0" } })).rejects.toMatchObject({ code: "recording_hash_mismatch" });
     const duration = t1.duration_ticks as number;
     expect(() => abilityHeader({ code: 1, level: 3, uses: "" }, duration)).not.toThrow();
+    // A throw's aim backed out of is a use with no numbers (its tick alone, as sleep's): the shape the server already takes.
+    // The rest it starts is the client rules' (game core/physical/abilities.gd), replayed by the proof, not a server count.
+    expect(() => abilityHeader({ code: 3, level: 1, uses: "40" }, duration)).not.toThrow();
+    expect(() => abilityHeader({ code: 3, level: 1, uses: "40,60:50:90,200" }, duration)).not.toThrow();
     for (const bad of [{ code: 0, level: 1, uses: "" }, { code: 1, level: 4, uses: "" }, { code: 1, level: 1 }, { code: 1, level: 1, uses: "", x: 1 },
       { code: 3, level: 1, uses: "9,9" }, { code: 3, level: 1, uses: `${duration}` }, { code: 3, level: 1, uses: "5:101:0" }, { code: 3, level: 1, uses: "5:1:360" },
       { code: 3, level: 1, uses: "05" }, { code: 3, level: 1, uses: "5:1" }, { code: 1, level: 1, uses: 4 }])

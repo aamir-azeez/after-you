@@ -4,12 +4,13 @@ extends Control
 ## until a tap locks the power, then a marker sweeps across the cone until a
 ## tap locks the aim and it throws (aimed). Only the two locked whole numbers
 ## reach the simulation, as the recorded use, so the sweep's own timing never
-## changes a turn. Drawn in the stick's cream, like the throw marks. Once open it
-## always ends in a throw (owner, 2026-12-13: aiming well is the skill): there is no
-## cancel; release() throws along the aim as it stands (the turn's last tick), hold()
-## freezes it under a pause and gives the same aim back, and close() is only for a turn
-## that is over or a world that is gone. A tap anywhere but the HUD's own buttons
-## (pass_through) is the aim's.
+## changes a turn. Drawn in the stick's cream, like the throw marks. An open aim
+## ends in a throw or in cancel() (owner, 2026-12-14): the ability button, turned into a
+## cancel while aiming, is the only way out, and the screen records it as a use that
+## starts the full rest. release() throws along the aim as it stands (the turn's last
+## tick), hold() freezes it under a pause and gives the same aim back, and close() is
+## only for a turn that is over or a world that is gone. A tap anywhere but the HUD's
+## own buttons (pass_through) is the aim's.
 const Abilities = preload("res://core/physical/abilities.gd")
 const KNOB := Color("dce8cb")
 ## A throw that would be lost (water, or off the world): the marker and its dots in the
@@ -30,6 +31,8 @@ const CHARGE_STEP := 12
 const CHARGE_LIFT := 7
 
 signal aimed(power: int, dir: int)
+## The aim was backed out of (cancel()): the item stays in hand.
+signal cancelled
 
 ## Where a throw of (power, dir) comes down, from the simulation (simulation.gd
 ## throw_landing, the one landing the throw flies to): a Callable giving {"dx", "dz",
@@ -79,7 +82,7 @@ func start(world: Node3D, camera: Camera3D, pip: Node3D, facing: int) -> void:
 	visible = true
 	queue_redraw()
 
-## Whether an aim is open (held under a pause too): it always ends in a throw or close().
+## Whether an aim is open (held under a pause too): it ends in a throw, cancel() or close().
 func aiming() -> bool:
 	return not _phase.is_empty()
 
@@ -102,12 +105,19 @@ func wind() -> Dictionary:
 	return {"phase": "aim", "power": _power, "dir": posmod(_facing + _offset, 360), "fill": 1.0}
 
 ## Closes the aim without a throw: only for a turn that is over or a world that is gone,
-## never a player's choice.
+## never a player's choice (that is cancel()).
 func close() -> void:
 	_phase = ""
 	_held = false
 	_bands.clear()
 	visible = false
+
+## The player backs out of the aim, in either stage: it closes (the ring fades as on a
+## throw) and `cancelled` tells the screen to record the use. Nothing is thrown.
+func cancel() -> void:
+	if not aiming() or _held: return
+	close()
+	cancelled.emit()
 
 ## Throws now along the aim as it stands: the power the sweep shows (while it still
 ## charges, toward where the pip faces) and the aim's offset. For the turn's last tick.

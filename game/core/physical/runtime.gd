@@ -443,10 +443,11 @@ func _use_ability(slot: String, args: Array) -> void:
 			if not args.is_empty(): return
 			if id == AbilityCatalog.SWAP: state.armed = true
 		AbilityCatalog.THROW:
-			if args.size() != 2 or not _ability_throw(slot, int(args[0]), int(args[1])): return
+			# [] is the aim backed out of: the item stays in hand and the rest starts as for a throw.
+			if not args.is_empty() and (args.size() != 2 or not _ability_throw(slot, int(args[0]), int(args[1]))): return
 		_: return
 	Abilities.spend(state, own)
-	_events.append("ability:%s:%s" % [id, slot])
+	_events.append("ability:%s:%s" % [id, slot] if id != AbilityCatalog.THROW or not args.is_empty() else "ability:throw_cancel:" + slot)
 	if slot == active_slot:
 		_ability_uses.append([tick] + Abilities.use_args(args))
 		# Sleep changes nothing in the world, so the two worlds stay one.

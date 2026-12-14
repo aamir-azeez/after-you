@@ -18,6 +18,8 @@ var ability_id := ""
 var resting := 0.0
 ## Lit while the pip dozes from Sleep: a tap wakes it.
 var dozing := false
+## Lit while a Throw's aim is open: the button is its cancel (a cross), and a tap backs out.
+var cancelling := false
 ## 1 just after a tap with no item to throw, down to 0 (hint_item).
 var hint := 0.0
 var _hint_tween: Tween
@@ -32,11 +34,12 @@ func _init() -> void:
 	visible = false
 
 ## Shows the worn `id` resting `rest` (0 to 1); `usable`: a tap does something now.
-func show_ability(id: String, rest: float, usable: bool, doze: bool = false) -> void:
-	var changed := id != ability_id or not is_equal_approx(rest, resting) or doze != dozing or disabled == usable
+func show_ability(id: String, rest: float, usable: bool, doze: bool = false, cancel: bool = false) -> void:
+	var changed := id != ability_id or not is_equal_approx(rest, resting) or doze != dozing or cancel != cancelling or disabled == usable
 	ability_id = id
 	resting = clampf(rest, 0.0, 1.0)
 	dozing = doze
+	cancelling = cancel
 	disabled = not usable
 	visible = Catalog.has(id)
 	if changed: queue_redraw()
@@ -84,7 +87,13 @@ func _draw_button() -> void:
 			points.append(center + Vector2(cos(angle), sin(angle)) * radius)
 		draw_colored_polygon(points, REST)
 	var ready := resting <= 0.0
-	draw_arc(center, radius - 1.0, 0.0, TAU, 64, Color(KNOB, 0.85 if ready or dozing else 0.3), 3.0 if dozing else 2.0, true)
+	draw_arc(center, radius - 1.0, 0.0, TAU, 64, Color(KNOB, 0.85 if ready or dozing or cancelling else 0.3), 3.0 if dozing or cancelling else 2.0, true)
+	if cancelling:
+		# A cross, as the aim draws a throw that would be lost.
+		var arm := radius * 0.3
+		draw_line(center + Vector2(-arm, -arm), center + Vector2(arm, arm), KNOB, 3.0, true)
+		draw_line(center + Vector2(-arm, arm), center + Vector2(arm, -arm), KNOB, 3.0, true)
+		return
 	_glyph(center, radius * 0.5, Color(KNOB, 1.0 if ready or dozing else 0.45))
 
 func _glyph(center: Vector2, r: float, ink: Color) -> void:
