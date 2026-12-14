@@ -178,7 +178,7 @@ static func _tap_row(row: Dictionary, button: BaseButton, trailing: Control) -> 
 ## top, its name and note below. The whole tile is the CheckButton, so a tap
 ## anywhere flips it; the switch only shows the state. While a finger is down
 ## the tile darkens a little.
-static func toggle_tile(row: Dictionary, pressed: bool, icon_texture: Texture2D) -> Control:
+static func toggle_tile(row: Dictionary, pressed: bool, icon_texture: Texture2D, compact: bool = false) -> Control:
 	var holder := MarginContainer.new()
 	holder.name = str(row.id) + "Row"
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -197,7 +197,7 @@ static func toggle_tile(row: Dictionary, pressed: bool, icon_texture: Texture2D)
 	button.button_down.connect(func(): _tile_surface(button, true))
 	button.button_up.connect(func(): _tile_surface(button, false))
 	holder.add_child(button)
-	var stack := _vbox(4)
+	var stack := _vbox(2 if compact else 4)
 	var top := _hbox(12)
 	var well := PanelContainer.new()
 	well.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -218,7 +218,7 @@ static func toggle_tile(row: Dictionary, pressed: bool, icon_texture: Texture2D)
 	top.add_child(mark)
 	stack.add_child(top)
 	var space := Control.new()
-	space.custom_minimum_size.y = 8
+	space.custom_minimum_size.y = 0 if compact else 8
 	space.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.add_child(space)
 	var title := label(str(row.label), 19, INK, 700)
@@ -226,7 +226,7 @@ static func toggle_tile(row: Dictionary, pressed: bool, icon_texture: Texture2D)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stack.add_child(title)
 	stack.add_child(note(str(row.get("note", ""))))
-	holder.add_child(pad(stack, 22, 18))
+	holder.add_child(pad(stack, 22, 10 if compact else 18))
 	return holder
 
 ## The tile's card: cream with a faint edge, a shade darker while held, and an
@@ -238,11 +238,11 @@ static func _tile_surface(button: BaseButton, held: bool) -> void:
 		button.add_theme_stylebox_override(state, rounded(fill, 18, edge, 2))
 	button.add_theme_stylebox_override("focus", rounded(Color.TRANSPARENT, 18, INK, 2))
 
-## Tiles two to a row. An odd last tile keeps its column's width.
-static func tile_grid() -> GridContainer:
+## Tiles two to a row (`columns`). An odd last tile keeps its column's width.
+static func tile_grid(columns: int = 2) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.name = "Tiles"
-	grid.columns = 2
+	grid.columns = columns
 	grid.add_theme_constant_override("h_separation", TILE_GAP)
 	grid.add_theme_constant_override("v_separation", TILE_GAP)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -407,7 +407,7 @@ static func slider_row(row: Dictionary, value: float, stacked: bool) -> Control:
 	line.add_child(bar)
 	set_level(slider, value)
 	slider.value_changed.connect(func(_level: float) -> void: _paint_level(slider))
-	var holder := pad(line, ROW_PAD, 8)
+	var holder := pad(line, ROW_PAD, 2)
 	holder.name = str(row.id) + "Row"
 	# The row beyond the slider takes the touch too, and hands it on as a drag of the slider.
 	holder.mouse_filter = Control.MOUSE_FILTER_STOP

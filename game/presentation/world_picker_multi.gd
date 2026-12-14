@@ -266,7 +266,6 @@ func _tile(item: Dictionary) -> Button:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.custom_minimum_size.y = 40
 	column.add_child(title)
-	if locked and not config.inline: column.add_child(_label(PlayerCopy.QUEUE_LOCKED, 13, UiTokens.MUTED))
 	if not locked: _on_tap(tile, func() -> void: toggle(key))
 	tiles[key] = tile
 	return tile

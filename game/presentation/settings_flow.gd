@@ -339,12 +339,15 @@ func _build_rows(rows: Array[Dictionary], keep_scroll: bool = false) -> void:
 		child.queue_free()
 	if not keep_scroll: _scroll.scroll_vertical = 0
 	var stacked := _panel_width() < STACK_BELOW
-	# On/off settings are tiles, two to a row, above every other row.
+	# On/off settings are tiles, two to a row, above every other row. A page whose
+	# sliders follow them (Everyday) fits three tiles across in tighter cards, so
+	# the sliders are in view on open.
 	var tiles := rows.filter(func(row: Dictionary) -> bool: return row.kind == Rows.TOGGLE)
 	if not tiles.is_empty():
-		var grid := Kit.tile_grid()
+		var fit_sliders := not stacked and tiles.size() == 3 and rows.any(func(row: Dictionary) -> bool: return row.kind == Rows.SLIDER)
+		var grid := Kit.tile_grid(3 if fit_sliders else 2)
 		for row: Dictionary in tiles:
-			var tile := _row_control(row, stacked)
+			var tile := _row_control(row, stacked, fit_sliders)
 			grid.add_child(tile)
 			_hold_online(row, tile)
 			_live.append({"row": row, "control": tile})
@@ -412,14 +415,14 @@ func _update_fade() -> void:
 func _panel_width() -> float:
 	return host.overlay.size.x - MARGIN_X * 2 - RAIL_WIDTH - GAP - 36.0 - Kit.ROW_PAD * 2
 
-func _row_control(row: Dictionary, stacked: bool) -> Control:
+func _row_control(row: Dictionary, stacked: bool, compact: bool = false) -> Control:
 	var id := str(row.id)
 	var shown_row := row.duplicate()
 	shown_row.label = Rows.text(row.get("label", ""))
 	shown_row.note = Rows.text(row.get("note", ""))
 	match str(row.kind):
 		Rows.TOGGLE:
-			var holder := Kit.toggle_tile(shown_row, bool(_value(row)), row.get("icon"))
+			var holder := Kit.toggle_tile(shown_row, bool(_value(row)), row.get("icon"), compact)
 			var toggle := holder.get_node(id) as CheckButton
 			toggle.toggled.connect(func(on: bool): _change(row, on))
 			(holder.find_child("Switch", true, false) as Kit.Switch).reduced = _reduced_motion()

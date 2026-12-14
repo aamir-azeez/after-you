@@ -352,23 +352,28 @@ func _fake_row(app: Node) -> void:
 	await _settle()
 	_check(_control(app,"fake_new_setting")==null,"Another category does not draw it")
 
-## Everyday and Play are tile grids: two columns, the whole tile is the
-## switch, and an odd last tile keeps its column's width.
+## Everyday and Play are tile grids: two columns (Everyday three across, so its
+## sliders show on open), the whole tile is the switch, and an odd last tile keeps its column's width.
 func _tiles(app: Node) -> void:
 	for category: String in [Flow.EVERYDAY,Flow.PLAY]:
 		app.settings_flow.show_settings(category)
 		await _settle()
 		var grid := app.overlay.find_child("Tiles",true,false) as GridContainer
 		var ids: Array = Rows.in_category(Rows.rows(app),category).filter(func(row: Dictionary) -> bool: return row.kind == Rows.TOGGLE).map(func(row: Dictionary) -> String: return row.id)
-		_check(grid != null and grid.columns==2 and grid.get_child_count()==ids.size(),"%s draws its on/off settings as a two-column tile grid" % category)
+		_check(grid != null and grid.columns==(3 if category==Flow.EVERYDAY else 2) and grid.get_child_count()==ids.size(),"%s draws its on/off settings as a tile grid" % category)
 		if grid == null or ids.is_empty(): continue
 		var first := _control(app,ids[0]) as Control
 		var last := _control(app,ids[-1]) as Control
-		_check(absf(first.size.x-last.size.x)<1.0,"Every tile in %s keeps the same width, an odd last one too" % category)
-		if ids.size() % 2 == 1: _check(last.get_global_rect().end.x < grid.get_global_rect().end.x - first.size.x * 0.5,"An odd last tile leaves the second cell empty")
+		_check(absf(first.size.x-last.size.x)<=1.0,"Every tile in %s keeps the same width (to a pixel), an odd last one too" % category)
+		if ids.size() % grid.columns != 0: _check(last.get_global_rect().end.x < grid.get_global_rect().end.x - first.size.x * 0.5,"An odd last tile leaves the second cell empty")
 		var rows_after: Array = app.overlay.find_child("SettingsRows",true,false).find_children("*","Button",true,false).filter(func(button: Button) -> bool: return not grid.is_ancestor_of(button))
 		for button: Button in rows_after:
 			_check(button.get_global_rect().position.y >= grid.get_global_rect().end.y - 0.5,"Rows sit below the tiles: "+str(button.name))
+		if category == Flow.EVERYDAY:
+			var view: Rect2 = app.settings_flow._scroll.get_global_rect()
+			for slider_id: String in ["music_volume","sound_volume","ambience_volume"]:
+				var row_rect := (_control(app,slider_id) as Control).get_global_rect()
+				_check(row_rect.position.y >= view.position.y and row_rect.end.y <= view.end.y - 0.5,"%s is fully in view on open, no scrolling" % slider_id)
 	app.settings_flow.show_settings(Flow.EVERYDAY)
 	await _settle()
 	var tile := _control(app,"skip_waits") as CheckButton
