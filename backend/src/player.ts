@@ -65,7 +65,7 @@ import { LIVE_FRIENDS_REFRESH_SECONDS, acceptLiveSocket, liveUnauthorized, close
 type RecoveryReceipt = { previous_recovery_hash: string; request_hash: string };
 /** `full_journey_off`: a tester's own switch (test-codes.ts): treated as without Full Journey until switched back. Absent otherwise. */
 /** `platform_linked`: a Play Games or Game Center account opens this player (platform-gate.ts); absent reads as not linked. */
-type Identity = { player_id: string; device_hash: string; recovery_hash: string; state: "active" | "deleting"; created_at: string; tester_grant?: TesterGrant; full_journey_off?: true; recovery_receipt?: RecoveryReceipt; social?: SocialState; platform_linked?: true } & DisplayNameFields & UsernameFields;
+type Identity = { player_id: string; device_hash: string; recovery_hash: string; state: "active" | "deleting"; created_at: string; tester_grant?: TesterGrant; full_journey_off?: true; photos?: true; recovery_receipt?: RecoveryReceipt; social?: SocialState; platform_linked?: true } & DisplayNameFields & UsernameFields;
 type FriendPublicationState = { schema_version: 1; epoch_counter: number; current: FriendPublication | null };
 function isPublicationState(value: unknown): value is FriendPublicationState {
   return isObject(value) && Object.keys(value).length === 3 && value.schema_version === 1 && Number.isSafeInteger(value.epoch_counter) && Number(value.epoch_counter) >= 0 &&
@@ -1110,6 +1110,25 @@ export class Player extends DurableObject<Env> {
     this.entitlementMemo = null;
     this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
     return ok({ full_journey_off: identity.full_journey_off === true });
+  }
+  /**
+   * GET and PUT /v1/profile/photos: the Settings switch for sharing photos, off by default (an older phone never sets it, so it counts as
+   * off). `on` undefined reads it. One identity write, only on a change. A photo is sent and shown only when both room members have it on.
+   */
+  photosSetting(owner: string, deviceHash: string, on?: boolean): Outcome<{ schema_version: 1; on: boolean }> {
+    const identity = this.authorized(deviceHash);
+    if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
+    if (on !== undefined && (identity.photos === true) !== on) {
+      if (on) identity.photos = true; else delete identity.photos;
+      this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
+    }
+    return ok({ schema_version: 1, on: identity.photos === true });
+  }
+  /** Binding only (v2/photo-gate.ts): whether `peer` is an accepted friend of this player, and whether this player has Photos on. */
+  photoConsent(owner: string, peer: string): { friend: boolean; on: boolean } {
+    const identity = this.identity();
+    if (!identity || identity.player_id !== owner || identity.state !== "active") return { friend: false, on: false };
+    return { friend: this.social(identity).links.some(link => link.player_id === peer && link.accepted), on: identity.photos === true };
   }
   testerAccess(owner: string, deviceHash: string): Outcome<TesterAccess> {
     if (!this.authorize(deviceHash) || this.identity()?.player_id !== owner) return fail(401, "invalid_auth");

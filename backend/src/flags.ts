@@ -26,6 +26,8 @@ export const FLAG_VARS = Object.freeze({
   relayPhotos: "RELAY_PHOTOS_ENABLED",
   /** Account photo transfer uploads. */
   photoTransfer: "PHOTO_TRANSFER_ENABLED",
+  /** Photos are retired (photo-purge.ts): uploads and transfers stay closed, every photo and transfer reads as removed (a room retires its own on its next photo read), and the operator-only count and purge routes under /operator/photos/ open. */
+  photoPurge: "PHOTO_PURGE_ENABLED",
   /** The Play plus App Store hosting check in place of the Play-only one. */
   appStoreEntitlements: "APP_STORE_ENTITLEMENTS_ENABLED",
   /** The live socket (GET /v1/live), its capability and the hints room and friend changes send to it. */

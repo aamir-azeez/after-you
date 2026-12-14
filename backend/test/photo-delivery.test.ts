@@ -6,6 +6,7 @@ import { canonicalJson, digest, type Outcome } from "../src/protocol";
 import { validateRoomV2 } from "../src/v2/snapshot";
 import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import { acceptTerms } from "./terms";
+import { allowPhotos } from "./photo-consent";
 const { a, b, checkpoint } = RELAY_STAGES[0];
 const H = "H".repeat(22), G = "G".repeat(22), R = "R".repeat(22), I = "AB".repeat(10), SOURCE = "f".repeat(40);
 const key = () => crypto.randomUUID();
@@ -17,7 +18,7 @@ async function setup() {
   const bytes = new Uint8Array(encode({ data: new Uint8Array(8 * 8 * 4).fill(127), width: 8, height: 8 }, 45).data);
   const jpeg_base64 = btoa(String.fromCharCode(...bytes)), sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(v => v.toString(16).padStart(2, "0")).join("");
   const upload = { idempotency_key: key(), recording_hash: a.recording_hash, expected_photo_revision: 0, expected_photo_hash: null, jpeg_base64, sha256 };
-  await acceptTerms(H);
+  await acceptTerms(H); await allowPhotos(H, G);
   value(await room.updatePhoto(H, "t0-0-a", upload));
   return { room, upload, ack: { recording_hash: a.recording_hash, photo_revision: 1, sha256 }, before: value(await room.snapshot(H)) };
 }
