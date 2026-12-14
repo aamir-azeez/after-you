@@ -1106,8 +1106,9 @@ export class Player extends DurableObject<Env> {
     if (!PRESENCE_SESSION.test(session) || typeof online !== "boolean") return fail(400, "invalid_presence_request");
     return this.ctx.storage.transaction(async () => {
       const alarm = await this.ctx.storage.getAlarm();
-      if (!this.authorize(deviceHash) || this.identity()?.player_id !== owner) return fail(401, "invalid_auth");
-      if (!presenceAlarmOwned(this.ctx.storage, alarm)) return fail(503, "presence_unavailable");
+      const identity = this.authorized(deviceHash);
+      if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
+      if (!presenceAlarmOwned(this.ctx.storage, alarm, false, identity)) return fail(503, "presence_unavailable");
       prunePresence(this.ctx.storage);
       const now = Date.now();
       const lease = this.ctx.storage.sql.exec<{ device_hash: string; expires_at: number }>("SELECT device_hash,expires_at FROM presence_leases WHERE session_id=?", session).toArray()[0];

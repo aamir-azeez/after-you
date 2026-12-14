@@ -42,8 +42,15 @@ import type { RoomStateV2 } from "./room";
 export const REPLAY_KEEP_MS = 365 * 86_400_000;
 export const REPLAY_EXPIRY_TABLE = { name: "replay_expiry", schema: "CREATE TABLE replay_expiry (id INTEGER PRIMARY KEY CHECK(id=1), due_at INTEGER NOT NULL)" } as const;
 
+/** Looked up once per room instance; a write or drop forgets the answer, so a rolled-back transaction can never leave it wrong. */
+const tables = new WeakMap<DurableObjectStorage, boolean>();
 function present(storage: DurableObjectStorage): boolean {
-  return storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", REPLAY_EXPIRY_TABLE.name).toArray().length > 0;
+  let known = tables.get(storage);
+  if (known === undefined) {
+    known = storage.sql.exec("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", REPLAY_EXPIRY_TABLE.name).toArray().length > 0;
+    tables.set(storage, known);
+  }
+  return known;
 }
 /** When the clock runs out, or null when the room has none. */
 export function replayExpiryDue(storage: DurableObjectStorage): number | null {
@@ -56,11 +63,13 @@ export function armReplayExpiry(storage: DurableObjectStorage, due: number, repl
   if (!replace && replayExpiryDue(storage) !== null) return false;
   storage.sql.exec(REPLAY_EXPIRY_TABLE.schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
   storage.sql.exec("INSERT OR REPLACE INTO replay_expiry VALUES (1,?)", due);
+  tables.delete(storage);
   return true;
 }
 /** Drops the clock (a restore, an erase, or the clock done). The caller schedules the alarm. */
 export function clearReplayExpiry(storage: DurableObjectStorage): void {
   storage.sql.exec("DROP TABLE IF EXISTS replay_expiry");
+  tables.delete(storage);
 }
 /** The table as sqlite_master lists it, so snapshot schema checks let it pass; it is never exported. */
 export function isReplayExpiryTable(row: { name: string; sql: string }): boolean {

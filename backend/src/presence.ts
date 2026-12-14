@@ -38,14 +38,18 @@ export function clearPresence(storage: DurableObjectStorage): void { storage.sql
 export function prunePresence(storage: DurableObjectStorage, now = Date.now()): void {
   storage.sql.exec("DELETE FROM presence_leases WHERE expires_at<=?", now);
 }
-/** Only this exact operational state may be omitted from portable snapshots.
+/** `known`: the identity the caller already parsed, so the row is not read again.
+ * Only this exact operational state may be omitted from portable snapshots.
  * An earlier alarm is valid after a read prunes expired leases or identity
  * rotation removes them. Unowned alarms and malformed rows remain a hold. */
-export function presenceAlarmOwned(storage: DurableObjectStorage, actual: number | null, consumed = false): boolean {
+export function presenceAlarmOwned(storage: DurableObjectStorage, actual: number | null, consumed = false, known?: unknown): boolean {
   const leases = storage.sql.exec<Lease>("SELECT session_id,device_hash,expires_at FROM presence_leases LIMIT 9").toArray();
   const markers = storage.sql.exec<{ id: number; due_at: number }>("SELECT id,due_at FROM presence_alarm LIMIT 2").toArray();
-  const raw = storage.sql.exec<{ data: string }>("SELECT data FROM identity WHERE id=1").toArray()[0];
-  let identity: unknown = null; try { if (raw) identity = JSON.parse(raw.data); } catch { return false; }
+  let identity: unknown = known ?? null;
+  if (known === undefined) {
+    const raw = storage.sql.exec<{ data: string }>("SELECT data FROM identity WHERE id=1").toArray()[0];
+    try { if (raw) identity = JSON.parse(raw.data); } catch { return false; }
+  }
   if (leases.length > MAX_PRESENCE_SESSIONS || leases.some(row => !PRESENCE_SESSION.test(row.session_id) || !HASH_PATTERN.test(row.device_hash) ||
     !Number.isSafeInteger(row.expires_at) || row.expires_at <= 0 || !isObject(identity) || identity.state !== "active" || row.device_hash !== identity.device_hash)) return false;
   if (!markers.length) return actual === null && leases.length === 0;
