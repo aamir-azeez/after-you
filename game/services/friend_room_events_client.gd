@@ -187,7 +187,7 @@ func _request(method: int, path: String, body: Dictionary, still: Callable = Cal
 		last_error = "Friend activity unavailable"
 		return {"ok":false,"code":"invalid_response"}
 	if not response.get("ok",false):
-		last_error = "Friend activity unavailable"
+		last_error = RoomsApi.error_message(str(response.get("code","")),method,path,int(response.get("status",0)),int(response.get("retry_after_ms",0)))
 		return response
 	if not response.get("data") is Dictionary:
 		last_error = "Friend activity unavailable"

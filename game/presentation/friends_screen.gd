@@ -911,7 +911,7 @@ func _set_hosting_alert(peer: Dictionary, enabled: bool) -> void:
 		if is_instance_valid(notification_transport): notification_transport.set_hosting_friend(str(peer.player_id),enabled,str(peer.request_id))
 		_say("Hosting alerts saved" if enabled else "Hosting alerts turned off")
 	else:
-		_say("Hosting alerts could not be updated")
+		_say(event_client.last_error if not event_client.last_error.is_empty() else "Hosting alerts could not be updated")
 	_busy = false
 	_render()
 
@@ -1255,11 +1255,14 @@ func _act(action: String, peer: Dictionary = {}) -> void:
 		"unshare": await client.share_room(null)
 		"join": descriptor = await client.join_friend(peer)
 	if not _current(): return
-	if action != "join" and _foreground and client.last_error.is_empty() and client.refresh_due():
-		await client.refresh()
+	# A request the other side changed meanwhile (taken back, answered): the list is read again, so the stale row goes.
+	var changed: bool = client.last_code == "friend_request_changed"
+	var failure: String = client.last_error
+	if action != "join" and _foreground and (failure.is_empty() or changed) and client.refresh_due(changed):
+		await client.refresh(changed)
 		if not _current(): return
 	_busy = false
-	_say(blocked_line if action == "block" else client.last_error)
+	_say(blocked_line if action == "block" else failure if changed else client.last_error)
 	if not descriptor.is_empty() and _foreground:
 		join_requested.emit(descriptor)
 		close()

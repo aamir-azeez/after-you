@@ -28,6 +28,7 @@ extends Node
 ## Main asks is_open() and drives the screen through close(), hosting_hint(),
 ## refresh() and confirm_invite_link(). refresh() calls the screen's private
 ## _refresh, as Main's alert routing did.
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const FriendsScreen = preload("res://presentation/friends_screen.gd")
 const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
 const SharedReplayLaunch = preload("res://presentation/shared_replay_launch.gd")
@@ -117,8 +118,7 @@ func open(from_home: bool) -> void:
 func _block_friend(row: Dictionary) -> String:
 	var safety: RefCounted = Safety.new(host.api, host._relay_identity)
 	if await safety.block_friend(row): return ""
-	if safety.last_code == "friend_unavailable": return "Friend unavailable"
-	return safety.last_error if safety.last_code in ["rate_limited", "request_busy", "identity_changed"] else "Friends unavailable"
+	return safety.last_error if not safety.last_error.is_empty() else "Friends unavailable"
 
 ## Reads the server's capabilities when this session has not yet, and syncs the name choice.
 func _offer_leaderboards(page: CanvasLayer) -> void:
@@ -224,6 +224,11 @@ func befriend(id: String) -> bool:
 	var client: RefCounted = host._friends_client(true)
 	if id.is_empty() or client == null: return false
 	return await client.add_friend(id)
+
+## The words for the last Add friend that failed: the shared server-code map's line, else the general one.
+func befriend_failure() -> String:
+	var client: RefCounted = host._friends_client(false)
+	return client.last_error if client != null and not client.last_error.is_empty() else PlayerCopy.PEOPLE_FAILED
 
 ## Your own friend code, shared as Home's invite does (the share sheet, else copied).
 func _share_my_id() -> void:

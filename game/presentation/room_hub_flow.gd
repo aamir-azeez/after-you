@@ -384,7 +384,7 @@ func _remove_room(room: Dictionary, action: String) -> void:
 	hub.set_removing(false)
 	if response.get("ok",false): hub.show_notice("")
 	else:
-		hub.show_notice(str(response.get("error",PlayerCopy.ROOMS_API_1C556A121773)))
+		hub.show_notice(str(response.get("error",PlayerCopy.ERR_UNKNOWN)))
 		refresh_when_idle(hub)
 
 ## Show again on a hidden room: it returns to the list on this device.

@@ -38,6 +38,7 @@ const DisplayNameClient = preload("res://services/display_name_client.gd")
 const Prompt = preload("res://presentation/display_name_prompt.gd")
 const Chip = preload("res://presentation/display_name_chip.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
 const PlatformGames = preload("res://services/platform_games/platform_games.gd")
 const GamesProvider = preload("res://services/platform_games/games_provider.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
@@ -191,12 +192,19 @@ func _save_username(_choice: String, name: String) -> Dictionary:
 		_refresh_wardrobe(true)
 		return {"closed": true}
 	var code := str(response.get("code", ""))
-	if not PlayerCopy.USERNAME_ERRORS.has(code): code = "network"
+	# A code with no line of its own here (a wait, a busy tap, usernames off, an outage) says its reason
+	# in the shared server-code words, the wait included (RoomsApi.error_message).
+	var said := ""
+	if not PlayerCopy.USERNAME_ERRORS.has(code) or code == "username_limited":
+		said = RoomsApi.error_message(code, HTTPClient.METHOD_PUT, Usernames.PATH, int(response.get("status", 0)), int(response.get("retry_after_ms", 0)))
+		code = "network"
 	_refresh_wardrobe(code in ["pollen_short", "name_change_price"])
 	# The price shown was out of date (or never read): the open card reads it again.
 	var open: Variant = _prompt.get_ref() if _prompt != null else null
 	if code == "name_change_price" and open is Control and is_instance_valid(open): _read_username(open, true)
-	return {"closed": false, "code": refusal_code(code)}
+	var refusal := {"closed": false, "code": refusal_code(code)}
+	if not said.is_empty(): refusal["text"] = said
+	return refusal
 
 ## A username the server confirmed: kept, the chips redraw and Friends shows the new code.
 func _keep_username(current: Dictionary, name: String) -> void:

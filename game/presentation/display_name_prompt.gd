@@ -33,7 +33,7 @@ extends Node
 ##   platform_account (Callable () -> String, optional): the signed-in account's
 ##     key, "" for none; asked when a name is read and on every platform_changed;
 ##   read_platform (Callable () -> {"ok", "name"}): awaited when that row is picked;
-##   save (Callable (choice, name) -> {"closed": bool, "code": String}): awaited on Save;
+##   save (Callable (choice, name) -> {"closed": bool, "code": String, optional "text": String}): awaited on Save;
 ##   reduced_motion (bool), haptic (Callable, optional): the pip's grab tick;
 ##   dismissed (Callable, optional): called when the card closes with nothing saved;
 ##   price (Dictionary, optional): {price, balance, shown, next} while the shop is
@@ -716,7 +716,8 @@ func _save() -> void:
 	_busy = false
 	_show_price()
 	if answer is Dictionary and not answer.get("closed", true):
-		_error.text = _error_words(str(answer.get("code", "")))
+		# A refusal can bring its own line (a wait, an outage): the shared server-code words.
+		_error.text = str(answer.text) if answer.has("text") else _error_words(str(answer.get("code", "")))
 		_show()
 		return
 	_saved = true

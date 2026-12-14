@@ -86,7 +86,7 @@ func _run() -> void:
 	check((await client.join_friend(page().friends[0])).is_empty() and calls.size() == count + 1,"mismatched room invitation rejected after an actual descriptor reply")
 	now += Client.JOIN_COOLDOWN_MS
 	response = {"ok":false,"code":"friend_not_joinable"}
-	check((await client.join_friend(page().friends[0])).is_empty() and client.last_error == "Room unavailable","A no-longer-shared room gets a useful error")
+	check((await client.join_friend(page().friends[0])).is_empty() and client.last_error == PlayerCopy.ERR_LINES.friend_not_joinable,"A no-longer-shared room gets a useful error")
 	check(not client.view().friends[0].join_available,"Unavailable descriptor retires a stale cached Join affordance")
 	now += Client.JOIN_COOLDOWN_MS
 	var offline := client.view().friends[0] as Dictionary
@@ -114,7 +114,7 @@ func _run() -> void:
 	now += 120001
 	# A busy tap (the server limits each kind of tap on its own) holds only itself, never the list or Join.
 	response = {"ok":false,"code":"rate_limited","retry_after_ms":60000}
-	check(not await client.accept_friend({"player_id":PEER,"request_id":REQUEST}) and client.last_error == PlayerCopy.ROOMS_API_5743C6A33E2A,"A busy tap says requests are capped for now")
+	check(not await client.accept_friend({"player_id":PEER,"request_id":REQUEST}) and client.last_error == PlayerCopy.ERR_SLOW_DOWN + " " + PlayerCopy.wait_line(60000),"A busy tap says how long to wait")
 	check(client.join_wait_ms() == 0,"A busy tap never holds Join or the list")
 	response = {"ok":true,"data":page()}
 	hold = true

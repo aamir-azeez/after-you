@@ -512,7 +512,8 @@ func _failure_text(answer: Dictionary) -> String:
 		"party_required": return PlayerCopy.DUELS_NO_PARTY
 		"chapter_creation_disabled": return PlayerCopy.DUELS_CHAPTER_CLOSED
 		"duel_not_found", "duel_not_running": return PlayerCopy.PUBLIC_GONE
-	return PlayerCopy.DUELS_ACTION_FAILED
+	# Everything else says its own reason (full block list, a report limit and its wait, an outage).
+	return RoomsApi.error_message(str(answer.get("code", "")), HTTPClient.METHOD_GET, "", int(answer.get("status", 0)), int(answer.get("retry_after_ms", 0)))
 
 func _say(text: String) -> bool:
 	host()._toast(text)

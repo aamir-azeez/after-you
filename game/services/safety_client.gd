@@ -110,7 +110,7 @@ func _net(generation: int, method: int, path: String, body: Dictionary = {}) -> 
 	if not response is Dictionary: _fail("unsupported_safety_response"); return {}
 	if response.get("ignored", false): return _context_hold()
 	if response.get("ok", false) != true:
-		_fail(str(response.get("code", "safety_unavailable")))
+		_fail(str(response.get("code", "safety_unavailable")), response)
 	return response
 
 func _context_hold() -> Dictionary:
@@ -352,13 +352,18 @@ func _accept_receipt(value: Variant, body: Dictionary) -> bool:
 	return _persist(next)
 
 func clear_pending_report() -> bool:
-	if busy or not _bound(): return false
+	if busy: return _fail("request_busy")
+	if not _bound(): return _fail("identity_changed")
 	var next := _state.duplicate(true)
 	next.pending = {}
 	return _persist(next) # Explicit local discard; does not retract a sent report.
 
-func _fail(code: String) -> bool:
+## Says why a request failed. Codes only this phone makes keep their own line; every server code
+## (and an outage or no answer) gets the shared line (RoomsApi.error_message), wait included.
+func _fail(code: String, response: Dictionary = {}) -> bool:
 	last_code = code
-	var messages := {"identity_changed": PlayerCopy.SAFETY_CLIENT_E8DBB96C75E9, "request_busy": PlayerCopy.SAFETY_CLIENT_D4DB530907F7, "safety_storage_unavailable": PlayerCopy.SAFETY_CLIENT_E5B7BFAD0236, "pending_report": PlayerCopy.SAFETY_CLIENT_AA344A075EF9, "no_pending_report": PlayerCopy.SAFETY_CLIENT_A6DED400422A, "invalid_safety_target": PlayerCopy.photo_words(PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5, PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5_NO_PHOTOS), "player_blocked": PlayerCopy.SAFETY_CLIENT_1F309E690A7E, "terms_acceptance_required": PlayerCopy.photo_words(PlayerCopy.SAFETY_CLIENT_8C5AB045FF64, PlayerCopy.SAFETY_CLIENT_8C5AB045FF64_NO_PHOTOS), "rate_limited": PlayerCopy.SAFETY_CLIENT_2C00A599AC6E, "report_rate_limited": PlayerCopy.SAFETY_CLIENT_106225E15EA5, "report_inbox_full": PlayerCopy.SAFETY_CLIENT_BF0E05CF44A2, "friend_required": PlayerCopy.PROFILE_REPORT_NOT_FRIENDS, "unsupported_safety_response": PlayerCopy.SAFETY_CLIENT_7B9885626C58}
-	last_error = str(messages.get(code, PlayerCopy.SAFETY_CLIENT_C000D9B0CCAE))
+	var messages := {"identity_changed": PlayerCopy.SAFETY_CLIENT_E8DBB96C75E9, "safety_storage_unavailable": PlayerCopy.SAFETY_CLIENT_E5B7BFAD0236, "pending_report": PlayerCopy.SAFETY_CLIENT_AA344A075EF9, "no_pending_report": PlayerCopy.SAFETY_CLIENT_A6DED400422A, "invalid_safety_target": PlayerCopy.photo_words(PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5, PlayerCopy.SAFETY_CLIENT_C1E9BD8057C5_NO_PHOTOS), "player_blocked": PlayerCopy.SAFETY_CLIENT_1F309E690A7E, "terms_acceptance_required": PlayerCopy.photo_words(PlayerCopy.SAFETY_CLIENT_8C5AB045FF64, PlayerCopy.SAFETY_CLIENT_8C5AB045FF64_NO_PHOTOS), "report_inbox_full": PlayerCopy.SAFETY_CLIENT_BF0E05CF44A2, "friend_required": PlayerCopy.PROFILE_REPORT_NOT_FRIENDS, "unsupported_safety_response": PlayerCopy.SAFETY_CLIENT_7B9885626C58}
+	if messages.has(code): last_error = str(messages[code])
+	elif response.is_empty(): last_error = PlayerCopy.SAFETY_CLIENT_C000D9B0CCAE if code == "safety_unavailable" else RoomsApi.error_message(code)
+	else: last_error = RoomsApi.error_message(code, HTTPClient.METHOD_GET, "", int(response.get("status", 0)), int(response.get("retry_after_ms", 0)))
 	return false
