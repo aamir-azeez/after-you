@@ -1,4 +1,5 @@
 import { env } from "cloudflare:workers";
+import { allowPhotos } from "./photo-consent";
 import { reset, runInDurableObject, evictDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { encode } from "jpeg-js";
@@ -25,6 +26,7 @@ async function pair(family = "relay") {
   const host = await create(), guest = await create(); const prefix = family === "relay" ? "/v2/rooms" : "/v1/rooms";
   const room = await (await call(prefix, "POST", host, { idempotency_key: crypto.randomUUID(), ...(family === "relay" ? RELAY_KEY : {}) })).json<RoomSnapshotV2>();
   expect((await call(prefix + "/join", "POST", guest, { invite_code: room.invite_code, ...(family === "relay" ? { supported_simulation_versions: JOIN_VERSIONS } : {}) })).status).toBe(200);
+  if (family === "relay") await allowPhotos(host.player_id, guest.player_id);
   return { host, guest, room, path: prefix + "/" + room.room_id, target: { schema_version: 1, room_family: family, room_id: room.room_id } };
 }
 let reportSerial = 0;
@@ -48,7 +50,7 @@ describe("public policies and authenticated safety", () => {
   it("names the Pollen purchase record, both stores and the duel run copy in the privacy policy", async () => {
     const body = await (await call("/privacy")).text();
     expect(body).toContain("<p>Effective 15 November 2026.</p>");
-    expect(body).toContain("<p>Your progress, replays and room history can be kept in your own Google Play Games or Game Center account, and in your phone's own backup (Google or iCloud), so they come back if you reinstall or change phones. Your photos can be kept in your Play Games or Game Center account too. These copies live in your own account, not on our servers. Replays include your friend's moves from the rooms you played together. Deleting your account in the app deletes every saved game the app keeps in your Play Games or Game Center account: replays, room history, photos and the copy of your solo progress. The app does not save them there again until you start a new online identity. If your phone is offline or signed out at that moment, the app finishes the deletion the next time you sign in. Google and iCloud phone backups belong to Google and Apple, so the app cannot delete them. A copy already in your phone's backup stays until your phone replaces it with a newer one, and a newer one no longer holds your deleted account's rooms, replays or photos.</p>");
+    expect(body).toContain("<p>Your progress, replays and room history can be kept in your own Google Play Games or Game Center account, and in your phone's own backup (Google or iCloud), so they come back if you reinstall or change phones. These copies live in your own account, not on our servers. Replays include your friend's moves from the rooms you played together. Deleting your account in the app deletes every saved game the app keeps in your Play Games or Game Center account: replays, room history and the copy of your solo progress. The app does not save them there again until you start a new online identity. If your phone is offline or signed out at that moment, the app finishes the deletion the next time you sign in. Google and iCloud phone backups belong to Google and Apple, so the app cannot delete them. A copy already in your phone's backup stays until your phone replaces it with a newer one, and a newer one no longer holds your deleted account's rooms or replays.</p>");
     expect(body).not.toContain("out of iCloud Backup");
     expect(body).toContain("Deleting your online identity deletes them. If you buy Pollen, we keep a record of each purchase (the bundle, its date, its price, and Google Play's order number or the App Store's transaction ID) so we can credit it once and take it back if it is refunded. After you delete your online identity, we still keep each purchase's order number");
     expect(body).toContain("The Play edition uses Google Play and the iPhone edition uses the App Store, each with RevenueCat for purchase validation");
@@ -147,10 +149,10 @@ describe("public policies and authenticated safety", () => {
     expect((await operator(path + "/remove-photo", { schema_version: 1, photo_revision: 2, sha256 })).status).toBe(409);
     const deletion = { schema_version: 1, photo_revision: 1, sha256 };
     expect(await (await operator(path + "/remove-photo", deletion)).json()).toEqual({ schema_version: 1, removed: true });
-    expect(value(await stub.photo(p.guest.player_id, "t0-0-a")).jpeg_base64).toBeNull();
+    expect(value(await stub.photo(p.host.player_id, "t0-0-a")).jpeg_base64).toBeNull();
     value(await stub.updatePhoto(p.host.player_id, "t0-0-a", { ...upload, idempotency_key: crypto.randomUUID(), expected_photo_revision: 2 }));
     expect((await operator(path + "/remove-photo", deletion)).status).toBe(200);
-    expect(value(await stub.photo(p.guest.player_id, "t0-0-a")).jpeg_base64).toBe(upload.jpeg_base64);
+    expect(value(await stub.photo(p.host.player_id, "t0-0-a")).jpeg_base64).toBe(upload.jpeg_base64);
     expect((await operator(path + "/block", { schema_version: 1 })).status).toBe(200);
     expect((await call(p.path, "GET", p.host)).status).toBe(403);
     expect((await operator(path + "/resolve", { schema_version: 1 })).status).toBe(200);
@@ -170,7 +172,7 @@ describe("public policies and authenticated safety", () => {
     value(await stub.updatePhoto(p.host.player_id, "t0-0-a", { ...upload, idempotency_key: crypto.randomUUID(), expected_photo_revision: 2 }));
     expect((await call("/v1/safety/report", "POST", p.guest, { ...p.target, idempotency_key: reportKey, reason: "privacy", photo: { turn_id: "t0-0-a", photo_revision: 3, sha256 } })).status).toBe(200);
     expect((await operator("reports/" + reportId + "/remove-photo", { schema_version: 1, photo_revision: 3, sha256 })).status).toBe(409);
-    expect(value(await stub.photo(p.guest.player_id, "t0-0-a")).photo?.photo_revision).toBe(3);
+    expect(value(await stub.photo(p.host.player_id, "t0-0-a")).photo?.photo_revision).toBe(3);
     expect(value(await env.SAFETY_INBOX.getByName("moderation-v1").getReport(reportId)).resolved_at).toBeNull();
   });
 });

@@ -621,6 +621,20 @@ func save_setting(key: String, value: Variant) -> bool:
 	host._apply_settings()
 	return true
 
+## The Photos switch (Settings > Friends): off by default; the server keeps it too, and a photo goes only between two players who both have it on.
+func choose_photos(on: bool) -> bool:
+	if OfflineHold.refuse(host._toast): return false
+	if not save_setting("photos", on): return false
+	_send_photos(on)
+	return true
+
+func _send_photos(on: bool) -> void:
+	if host.relay_session == null or await host.relay_session.set_photos_setting(on): return
+	# The server kept its old answer: the switch goes back, never ahead of it.
+	if is_open() and bool(host.saves.data.settings.get("photos", false)) == on: save_setting("photos", not on)
+	host._toast(PlayerCopy.MAIN_34B82590B663)
+	refresh()
+
 ## The photo card's Don't ask again (a chapter room's save_photo_prompt_preference).
 func save_photo_prompt_preference(enabled: bool) -> bool:
 	var next: Dictionary = host.saves.data.settings.duplicate(true)
