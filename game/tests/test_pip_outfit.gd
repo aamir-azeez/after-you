@@ -487,6 +487,13 @@ func _back_pulls_back() -> void:
 	_check(packed.position.distance_to(Stage.LOOK_AT) > plain.position.distance_to(Stage.LOOK_AT), "a worn back ability pulls the view back")
 	# The feet (world y 0 at the pip's origin) keep their place in the picture, so the floor under the pip still meets them.
 	_check(absf(_feet_y(packed) - _feet_y(plain)) < 0.02, "a worn back ability keeps the feet where they were")
+	var player := Camera3D.new()
+	Stage.frame(player, Outfit.from({}), PipOutfit.STUDIO, true)
+	var trailed := Camera3D.new()
+	Stage.frame(trailed, Outfit.from({"trail": "leaves"}, true), PipOutfit.STUDIO, true)
+	_check(trailed.position.distance_to(Stage.LOOK_AT) > player.position.distance_to(Stage.LOOK_AT), "a worn trail beside the record player pulls the view back so the trail isn't cut")
+	player.free()
+	trailed.free()
 	plain.free()
 	packed.free()
 

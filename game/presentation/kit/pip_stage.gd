@@ -43,6 +43,10 @@ const RISE_LIFT := 0.5
 ## the camera stands, and how far it moves toward the player's side.
 const PLAYER_PULL := 1.22
 const PLAYER_PAN := 0.17
+## A worn trail trails off to the pip's left, the side the pan pushes out of view: with one, the pan is this
+## fraction of PLAYER_PAN and the camera stands this much farther.
+const PLAYER_TRAIL_PAN := -0.6
+const PLAYER_TRAIL_PULL := 0.12
 
 ## Lights `view` and adds `pip` and a camera framed for `outfit`; returns the
 ## camera.
@@ -100,8 +104,9 @@ static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipO
 	var target := LOOK_AT + Vector3(WIDE_PAN if wide else 0.0, REACH_LIFT if wide or reaching else 0.0, 0)
 	var pull := WIDE_PULL if wide else (REACH_PULL if reaching else 1.0)
 	if record_player:
-		target.x += PLAYER_PAN
-		pull = maxf(pull, PLAYER_PULL)
+		var trailed := worn.has("trail")
+		target.x += PLAYER_PAN * (PLAYER_TRAIL_PAN if trailed else 1.0)
+		pull = maxf(pull, PLAYER_PULL + (PLAYER_TRAIL_PULL if trailed else 0.0))
 	if packed:
 		pull = maxf(pull, BACK_PULL)
 	target.y += rise * RISE_LIFT
