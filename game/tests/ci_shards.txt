@@ -98,6 +98,7 @@ duel_room 2
 duels 3
 duels_flow 1
 empty_state 2
+end_fit 3
 end_reactions 2
 ending_badge 1
 ending_marsh 3

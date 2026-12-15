@@ -21,6 +21,7 @@ const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const ResultLine = preload("res://presentation/pollen_result_line.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Typed = preload("res://services/typed_values.gd")
+const PlayerLevel = preload("res://services/player_level.gd")
 
 # Synthetic ids only.
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
@@ -221,6 +222,27 @@ func _check_layout(preview: Preview, redraw: Callable, context: String) -> void:
 	redraw.call()
 	await _settle()
 
+## The finished room's panel at a phone, a wide phone and a tablet shape: nothing scrolls, and every button (pinned under
+## the content) and the XP row sit whole inside the screen.
+func _check_end_fit(preview: Preview) -> void:
+	var viewport := preview.get_parent() as SubViewport
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 720), Vector2i(1280, 960)]:
+		viewport.size = size
+		preview._show_completed()
+		await _settle()
+		var screen := Rect2(Vector2.ZERO, Vector2(size))
+		var scroll := preview.overlay.find_child("RoomActionsScroll", true, false) as ScrollContainer
+		_check(scroll != null and scroll.get_v_scroll_bar().max_value <= scroll.size.y + 0.5, "The end card fits without scrolling at %s (%.0f of %.0f)" % [size, scroll.get_v_scroll_bar().max_value if scroll != null else -1.0, scroll.size.y if scroll != null else -1.0])
+		var footer := preview.overlay.find_child("RoomActionsFooter", true, false) as Control
+		_check(footer != null and footer.visible and footer.get_child_count() > 0, "The end card's buttons are pinned in the footer at %s" % size)
+		for button: Button in preview.overlay.find_children("*", "Button", true, false):
+			if button.is_visible_in_tree() and button.size.x > 0.0: _check(screen.encloses(button.get_global_rect()), "'%s' is whole inside the screen at %s (%s)" % [button.text, size, button.get_global_rect()])
+		var xp := preview.overlay.find_child("PlayerXpLine", true, false) as Control
+		_check(xp != null and screen.encloses(xp.get_global_rect()), "The XP row is inside the screen at %s" % size)
+	viewport.size = SIZES[0]
+	preview._show_completed()
+	await _settle()
+
 ## A long line (why a turn paid a little) in a narrow scroll box wraps by words.
 func _long_line_wraps_by_words() -> void:
 	var store := PollenWallet.new(wallet_path + "-narrow")
@@ -269,7 +291,10 @@ func _room_flow() -> void:
 	credits = {fixtures["relay-a"].recording_hash: _detailed(89.0, ["first_try", "gold_pace"], [25.0, 15.0], 2.0),
 		fixtures["relay-b"].recording_hash: boosted,
 		fixtures["garden-b"].recording_hash: _detailed(89.0, ["first_try"], [25.0]),
-		fixtures["garden-c"].recording_hash: _detailed(89.0, ["first_try"], [25.0], 1.0, 300.0)}
+		fixtures["garden-c"].recording_hash: _detailed(89.0, ["first_try"], [25.0], 1.0, 300.0, {"xp": {"gain": 60.0, "total": 380.0, "level": 3.0}})}
+	# The level rules the closing turn's XP row reads (the end card's shared XP row).
+	PlayerLevel.shared().note_view(SERVER, GUEST, {"abilities": {"player_level": {"rules": {"max_level": 30.0, "cost": {"base": 100.0, "step": 50.0},
+		"xp": {"new_stage": 20.0, "replay": 5.0, "first_of_day": 10.0, "duel": 40.0}, "gates": {}}, "xp": 320.0, "level": 2.0}}})
 	# Each bonus with its percent and the Pollen it added ("+[grain] 22"; Base and This turn have no plus): 22 + 14 is the 36 the server added.
 	var bloom_rows := ["Base", "89", "First try (25%)", "+", "22", "Gold pace (15%)", "+", "14", "This turn", "125", "A lucky bloom: ×2", "250"]
 
@@ -371,6 +396,8 @@ func _room_flow() -> void:
 	await _play(guest, "garden-c")
 	_check(guest.mode == "complete" and _words(_line(guest)) == ["Base", "89", "First try (25%)", "+", "22", "This turn", "111", "First clear", "300", "Pollen earned", "411"], "The end card shows the finishing turn's rows and its first clear, with no Turn saved first: " + str(_words(_line(guest))))
 	await _check_layout(guest, guest._show_completed, "closing player's end card")
+	_check(guest.overlay.find_child("PlayerXpLine", true, false) != null, "The end card shows the shared XP row when the receipt carries XP")
+	await _check_end_fit(guest)
 	await _close(guest)
 
 	# The host sees the finished room: their last credit showed already, so the end card has none.

@@ -15,6 +15,9 @@ const Storage = preload("res://services/local_save.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
+const PollenWallet = preload("res://services/pollen_wallet.gd")
+const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
+const PlayerLevel = preload("res://services/player_level.gd")
 const AccessTests = preload("res://tests/test_chapter_access.gd")
 const AGAIN := PlayerCopy.REDO_PLAY_AGAIN
 const KEEP := PlayerCopy.REDO_KEEP
@@ -33,6 +36,7 @@ func _run() -> void:
 	await _stage_kept()
 	await _pause_and_review()
 	await _finished_chapter()
+	await _finished_xp()
 	await _start_over()
 	await _narrow_card()
 	await _closed_contexts()
@@ -130,6 +134,44 @@ func _pause_and_review() -> void:
 	await _tap(app, "Resume")
 	_check(app.mode == "play" and app.sim.tick == tick, "Resume goes on from the paused turn")
 	await _close(app)
+
+## A solo chapter's first clear that gave XP: its end card shows the shared XP row once the claim's answer is in, and the
+## panel's buttons stay whole inside the screen with nothing scrolling.
+func _finished_xp() -> void:
+	var server := "https://solo-xp.example.test"
+	var owner := "SSSSSSSSSSSSSSSSSSSSSS"
+	var wallet_path := _new_path("solo-xp-wallet")
+	PollenWallet.use_shared(PollenWallet.new(wallet_path))
+	PollenSurfaces.set_shared_for_tests(true)
+	PlayerLevel.shared().note_view(server, owner, {"abilities": {"player_level": {"rules": {"max_level": 30.0, "cost": {"base": 100.0, "step": 50.0},
+		"xp": {"new_stage": 20.0, "replay": 5.0, "first_of_day": 10.0, "duel": 40.0}, "gates": {}}, "xp": 320.0, "level": 2.0}}})
+	var path := _seeded("end-xp")
+	var app := _open(Registry.RELAY, path)
+	app.pollen_scope = func() -> Dictionary: return {"server": server, "owner": owner}
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
+		_check(app.journey.accept_recording(_fixture(name)), "Finished fixture accepts " + name)
+	app._show_ready()
+	await _settle()
+	_check(app.mode == "complete" and app.overlay.find_child("PlayerXpLine", true, false) == null, "No receipt yet, no XP row on the solo end card")
+	var wallet := PollenWallet.shared()
+	var key := "level:" + Registry.RELAY.get_slice("@", 0)
+	_check(wallet.queue_clear(server, owner, key), "The first solo clear waits to be claimed")
+	wallet.settle_clear(server, owner, key, {"status": "credited", "level_id": Registry.RELAY.get_slice("@", 0), "receipt": {"schema_version": 1.0, "earned": 300.0, "balance": 300.0, "clears": [], "xp": {"gain": 60.0, "total": 380.0, "level": 3.0}}})
+	await _settle()
+	_check(app.overlay.find_child("PlayerXpLine", true, false) != null, "The claim's answer brings the shared XP row to the solo end card")
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 720), Vector2i(1280, 960)]:
+		root.size = size
+		app._show_completed()
+		await _settle()
+		var screen := Rect2(Vector2.ZERO, Vector2(size))
+		var scroll := app.overlay.find_child("RoomActionsScroll", true, false) as ScrollContainer
+		_check(scroll != null and scroll.get_v_scroll_bar().max_value <= scroll.size.y + 0.5, "The solo end card fits without scrolling at %s" % size)
+		for button: Button in app.overlay.find_children("*", "Button", true, false):
+			if button.is_visible_in_tree() and button.size.x > 0.0: _check(screen.encloses(button.get_global_rect()), "'%s' is whole inside the screen at %s" % [button.text, size])
+	root.size = Vector2i(1280, 720)
+	await _close(app)
+	PollenWallet.use_shared(null)
+	PollenSurfaces.set_shared_for_tests(null)
 
 ## The chapter end on the panel: its two lines, then Play my turn again, Start
 ## over and Replays, and nothing else.

@@ -33,7 +33,6 @@ const PollenMark = preload("res://presentation/kit/pollen_mark.gd")
 const Breakdown = preload("res://presentation/pollen_breakdown.gd")
 const BreakdownView = preload("res://presentation/pollen_breakdown_view.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
-const PlayerLevel = preload("res://services/player_level.gd")
 const XpLine = preload("res://presentation/xp_line.gd")
 
 const FONT_SIZE := 18
@@ -104,7 +103,7 @@ static func build(scope: Dictionary, room_id: String, recording_hash: String, co
 	if scope.is_empty() or not PollenSurfaces.shared().earning_visible(): return pollen
 	var wallet: RefCounted = store if store != null else PollenWallet.shared()
 	var receipt: Dictionary = wallet.result_for(str(scope.server), str(scope.owner), room_id, recording_hash)
-	var xp := XpLine.build(receipt, PlayerLevel.shared().rules(str(scope.server), str(scope.owner)), color, motion)
+	var xp := XpLine.for_scope(scope, receipt, color, motion)
 	if xp == null: return pollen
 	if pollen == null: return xp
 	var both := VBoxContainer.new()
@@ -209,6 +208,10 @@ static func once(seen: Dictionary, screen: String, scope: Dictionary, receipt: D
 ## (the friend of the player whose turn finished it), kept from its clear claim.
 static func room_clear(room_id: String) -> Dictionary:
 	return {"room_id": room_id, "recording_hash": PollenWallet.ROOM_CLEAR}
+
+## The receipt `once` takes for a chapter's first solo clear: its XP row (the clear's Pollen is not shown on the solo card).
+static func solo_clear(level_id: String) -> Dictionary:
+	return {"room_id": PollenWallet.SOLO_ROOM, "recording_hash": PollenWallet.SOLO_CLEAR + level_id}
 
 ## Calls `noted` (server, owner, room_id, recording_hash) whenever a credit is
 ## kept, so a screen still up for it can show its line; `unwatch` stops it.
