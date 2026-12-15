@@ -33,8 +33,6 @@ const SPOTS := {
 	"replays_solo": {"card": "replay", "preview": "footprints"},
 	"replays_together": {"card": "replay", "rows": ["polaroid"]},
 	"wardrobe": {"card": "wardrobe", "rows": ["wardrobe"]},
-	# The empty Your duels list in the Duels lobby (duels_screen.gd EMPTY_ART).
-	"duels_f": {"card": "room", "rows": ["duel_together", "duel_hug"]},
 	# The empty Going and Finished tabs, drawn in the first ghost tile's picture (duels_screen.gd GOING_EMPTY_ART, FINISHED_EMPTY_ART).
 	"duel_going": {"card": "room", "rows": ["duel_going"]},
 	"duel_finished": {"card": "room", "rows": ["duel_finished"]},
