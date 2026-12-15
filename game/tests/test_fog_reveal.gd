@@ -99,6 +99,7 @@ func _paths(evidence: Dictionary) -> void:
 	if watching == null:
 		holder.free()
 		return
+	_check_smooth_edge(watching)
 	watching.show_paths(paths)
 	var clock := _settle(watching, 0.0)
 	var history_mask: PackedByteArray = watching.mask_bytes().duplicate()
@@ -240,3 +241,25 @@ func _settle(cover: RefCounted, clock: float) -> float:
 		frames += 1
 	_check(not cover.painting(), "the cover's paint finishes within bounded frames (%d)" % frames)
 	return clock
+
+## A stamp walked forward opens the fog in small steps, never a texel (half a
+## metre) at a time: the row of texels through a stamp's middle changes by a
+## small share between one stamp step (a quarter texel) of the middle and the next, also
+## across a texel border (a stamp snapped to a whole texel jumps by most of it).
+func _check_smooth_edge(cover: RefCounted) -> void:
+	var worst := 0
+	var previous := {}
+	for step in range(0, 17):
+		var middle := 4.0 + step * 0.25
+		var cell := floori(middle)
+		var kernel: Array = cover._kernel(1.3, Vector2(middle - cell, 0.5))
+		var offsets: PackedInt32Array = kernel[0]
+		var values: PackedByteArray = kernel[1]
+		var row := {}
+		for index in range(offsets.size()):
+			if absi(offsets[index]) <= int(kernel[2]): row[cell + offsets[index]] = int(values[index])
+		for texel: int in range(0, 14):
+			var now := int(row.get(texel, 0))
+			if not previous.is_empty(): worst = maxi(worst, absi(now - int(previous.get(texel, 0))))
+		previous = row
+	_check(worst <= 100, "a stamp walked forward changes no texel by more than 100 of 255 a step (worst %d)" % worst)

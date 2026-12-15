@@ -16,7 +16,7 @@ extends RefCounted
 ## Only drawing: nothing reaches the simulation. The cleared fog is one small
 ## mask (MASK_CELL metres a texel, the floors plus MASK_MARGIN), painted on the
 ## CPU a bounded number of texels a frame and sent to the GPU at most every
-## UPLOAD_GAP seconds. It is the brightest of its stamps, one a metre walked
+## UPLOAD_GAP seconds. It is the brightest of its stamps, one every STAMP_STEP walked, placed within a texel (_kernel), so the way ahead opens smoothly
 ## (each a function of its square alone), so the order they are painted in
 ## never matters: a new turn whose history only grew paints just what is new,
 ## and a retry goes back to the mask as it stood before the turn. The mask
@@ -60,13 +60,15 @@ const MAX_LANTERNS := 4
 ## UPLOAD_GAP seconds while it changes.
 const MASK_CELL := 0.5
 const MASK_MARGIN := 7.0
-const STAMP_STEP := 1.0
+const STAMP_STEP := 0.125
 const RISE_STEP := 0.1
 const TEXELS_A_FRAME := 2400
 const POINT_COST := 4
-const UPLOAD_GAP := 0.1
+const UPLOAD_GAP := 0.033
 ## How long a new camera view holds before the mask is painted for it (s).
 const VIEW_SETTLE := 0.25
+## Places a stamp may take inside a texel, each way (see _kernel).
+const SUBSTEPS := 4
 
 const SHADER := """
 shader_type spatial;
@@ -443,8 +445,9 @@ func _want_live(at: Vector3, radius: float, key: Variant) -> void:
 func _paint(stamp: Array, into_next: bool) -> int:
 	var at: Vector3 = stamp[0]
 	var seen := Vector2(at.x, at.z) - (at.y - _base) * _slope
-	var cell := Vector2i(((seen - _rect.position) / MASK_CELL).floor())
-	var kernel: Array = _kernel(float(stamp[1]))
+	var spot := (seen - _rect.position) / MASK_CELL
+	var cell := Vector2i(spot.floor())
+	var kernel: Array = _kernel(float(stamp[1]), spot - Vector2(cell))
 	var offsets: PackedInt32Array = kernel[0]
 	var values: PackedByteArray = kernel[1]
 	var reach: int = kernel[2]
@@ -462,22 +465,27 @@ func _paint(stamp: Array, into_next: bool) -> int:
 			_dirty = true
 	return offsets.size()
 
-## A disc's texels as offsets from its middle texel and their openness, made
-## once per radius for this mask's width.
-func _kernel(radius: float) -> Array:
-	if _kernels.has(radius): return _kernels[radius]
+## A disc's texels as offsets from the texel holding its middle and their
+## openness, made once per radius, width and sub-texel place of the middle
+## (SUBSTEPS a texel each way), so a stamp sits where its square is and the
+## clearing grows in small steps along the way walked, never a texel at a time.
+func _kernel(radius: float, inside: Vector2) -> Array:
+	var sub := Vector2i((inside * SUBSTEPS).floor()).clamp(Vector2i.ZERO, Vector2i(SUBSTEPS - 1, SUBSTEPS - 1))
+	var id := Vector4(radius, _size.x, sub.x, sub.y)
+	if _kernels.has(id): return _kernels[id]
+	var middle := (Vector2(sub) + Vector2(0.5, 0.5)) / SUBSTEPS
 	var r := radius / MASK_CELL
-	var reach := ceili(r)
+	var reach := ceili(r) + 1
 	var offsets := PackedInt32Array()
 	var values := PackedByteArray()
 	for y in range(-reach, reach + 1):
 		for x in range(-reach, reach + 1):
-			var d := Vector2(x, y).length() / r
+			var d := (Vector2(x, y) + Vector2(0.5, 0.5) - middle).length() / r
 			if d >= 1.0: continue
 			offsets.append(y * _size.x + x)
 			values.append(int(round(255.0 * (1.0 - smoothstep(0.5, 1.0, d)))))
-	_kernels[radius] = [offsets, values, reach]
-	return _kernels[radius]
+	_kernels[id] = [offsets, values, reach]
+	return _kernels[id]
 
 func _upload() -> void:
 	_image.set_data(_size.x, _size.y, false, Image.FORMAT_L8, _bytes)
