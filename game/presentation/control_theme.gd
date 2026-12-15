@@ -431,6 +431,28 @@ static func _choice_list_theme(font: Font, font_size: int) -> Theme:
 	look.set_constant("h_separation","Button",12)
 	return look
 
+## A scroll's view reaching `room` past its box on every side while `content` stays where it would be without it, so
+## an outline drawn outside a card (the picked Orchard card's ring) is never cut by the scroll's clip. The one place
+## a card row or page scroll gets that room; add the returned box where the scroll would have gone.
+static func with_room(scroll: ScrollContainer, content: Control, room: int) -> MarginContainer:
+	var reach := MarginContainer.new()
+	reach.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reach.size_flags_horizontal = scroll.size_flags_horizontal
+	reach.size_flags_vertical = scroll.size_flags_vertical
+	var inset := MarginContainer.new()
+	inset.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inset.size_flags_vertical = content.size_flags_vertical
+	for side: String in ["left", "right", "top", "bottom"]:
+		reach.add_theme_constant_override("margin_" + side, -room)
+		inset.add_theme_constant_override("margin_" + side, room)
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	reach.add_child(scroll)
+	scroll.add_child(inset)
+	inset.add_child(content)
+	return reach
+
 static func touch_scroll(scroll: ScrollContainer) -> ScrollContainer:
 	## Lets a drag that starts anywhere in the list scroll it, as the licenses
 	## list always has: controls that do not take drags themselves pass the

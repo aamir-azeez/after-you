@@ -1,39 +1,34 @@
-extends PanelContainer
-## The Wardrobe's Orchard (Fruits board 4a), the right panel while the Orchard
-## chip is picked (presentation/wardrobe_page.gd shows it in place of the
-## cream shop panel): the plum Orchard (kit/orchard_surface.gd) with a branch,
-## leaves and Fruits overhead; "The Orchard" and "Every item stays in the shop"
-## beside the slot chips (Hat, Body, Leaf) with the Orchard chip picked; the
-## Orchard items on cream plinths, each on a still pip wearing it
+extends VBoxContainer
+## The Wardrobe's Orchard (Fruits board 4a): what the shop panel shows in place of
+## the item grid while the Orchard chip is picked (presentation/wardrobe_page.gd).
+## The panel, its All items and Owned tabs, "Every item stays in the shop", the
+## Featured this week shelf and the chip row are the shop's own, drawn by the
+## same code in the Orchard's plum (kit/orchard_surface.gd); this holds only the
+## Orchard's cards: the items on cream plinths, each on a still pip wearing it
 ## (kit/pip_avatar.gd), with its name, its tier's tag and its Fruit price (or
 ## Yours and Wearing); the sprigs as leaf tiles under "Sprigs · 20 each"; and
 ## each Orchard set's card with its pieces, the full price struck and the set
 ## price. The picked card or tile has the ripe ring.
 ##
-## A view only: render(model, line) redraws from the Wardrobe's model
+## A view only: render(model) redraws from the Wardrobe's model
 ## (presentation/wardrobe_flow.gd); a tap asks through the signals. Cards are
 ## made again only when what they show changes; a new pick only moves the ring.
-## The branch draws once per resize, never per frame.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const OrchardSurface = preload("res://presentation/kit/orchard_surface.gd")
-const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
-const FruitMark = preload("res://presentation/kit/fruit_mark.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
-const Tabs = preload("res://presentation/wardrobe_tabs.gd")
 const Sprig = preload("res://presentation/pip_wear/sprig.gd")
 
 const FRUITS := "fruits"
-## The plinth's cream, the ring of the picked card, and the branch.
+## The plinth's cream and the ring of the picked card.
 const PLINTH := Color("f3efdf")
 const RIPE := OrchardSurface.PEACH
-const BRANCH := Color("2a1226")
-const LEAF_DARK := Color("7da05e")
+## A sprig tile's leaf where the sprig has no colour of its own.
 const LEAF_LIGHT := Color("93b874")
 ## The selector's and the set card's dark glass on plum, and the set card's rim.
 const GLASS := Color(0.078, 0.031, 0.086, 0.45)
@@ -48,8 +43,8 @@ const CARD_NAME_GAP := 10.0
 ## Where the row scrolls, the cards widen (up to CARD_SIZE.x) so whole cards
 ## fill the view with this much of the next one peeking in at its edge.
 const CARD_PEEK := 0.45
-## How far the cards' scroll view reaches past the cards on every side, so the
-## picked card's ring (6 out from its plinth) is never clipped.
+## How far a scroll view reaches past its cards on every side, so the picked
+## card's ring (6 out from its plinth) is never clipped.
 const RING_ROOM := 8
 const SET_SIZE := Vector2(515, 103)
 const SET_NARROW := 400.0
@@ -58,16 +53,7 @@ const TILE := 77.0
 const RADIUS := 22
 
 signal item_chosen(id: String)
-signal kind_chosen(kind: String)
-## The Abilities tab of the row (the other tab that is not a slot chip).
-signal tab_chosen(tab: String)
-## The room above the title and the tabs: the branch's band, which they tuck under.
-const TOP_BAND := 50
-## The dark plum behind the title and the tabs, so they read where they meet the branch.
-const BAND := Color(0.165, 0.082, 0.188, 0.9)
 
-var _status: Label
-var _seg: HBoxContainer
 var _cards: ShareRow
 var _card_scroll: ScrollContainer
 var _scrolled_to := ""
@@ -84,74 +70,13 @@ var reduced := false
 func _init() -> void:
 	name = "WardrobeOrchard"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_theme_stylebox_override("panel", ThemeRules.padded(StyleBoxEmpty.new(), 0, 0))
-	draw.connect(func() -> void: OrchardSurface.paint(self, RADIUS, false))
-	resized.connect(queue_redraw)
-	var decor := Branch.new()
-	decor.name = "OrchardBranch"
-	add_child(decor)
-	var margin := MarginContainer.new()
-	for side: Array in [["left", 30], ["right", 26], ["top", TOP_BAND], ["bottom", 20]]: margin.add_theme_constant_override("margin_" + side[0], side[1])
-	add_child(margin)
-	# The panel never runs past the screen: what is taller than the room scrolls inside it as one page (a drag or
-	# the wheel, no bar), title and tabs with it, and where there is room the column fills it as before.
-	var page_scroll := ScrollContainer.new()
-	page_scroll.name = "OrchardScroll"
-	page_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	page_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	ThemeRules.touch_scroll(page_scroll)
-	margin.add_child(page_scroll)
-	var column := VBoxContainer.new()
-	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	# Tight, so the bigger shop tiles (ShopKit.TILE_SCALE) still fit a phone's height.
-	column.add_theme_constant_override("separation", 8)
-	page_scroll.add_child(column)
-	# The title, then the chips beside it, or under it where the panel is too
-	# narrow for both, so the page is never wider than the screen.
-	var header := HFlowContainer.new()
-	header.add_theme_constant_override("h_separation", 12)
-	header.add_theme_constant_override("v_separation", 8)
-	column.add_child(header)
-	# The title's lines sit on a dark plum band as wide as the words, the gap beside it left to the branch.
-	var title_room := HBoxContainer.new()
-	title_room.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var band := PanelContainer.new()
-	band.name = "OrchardTitleBand"
-	band.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(BAND, 15), 14, 6))
-	title_room.add_child(band)
-	var titles := VBoxContainer.new()
-	titles.add_theme_constant_override("separation", 0)
-	band.add_child(titles)
-	var title := ShopKit.text(PlayerCopy.ORCHARD_TITLE, 32, OrchardSurface.TEXT, ShopKit.heading_font())
-	titles.add_child(title)
-	var stays := ShopKit.text(PlayerCopy.WARDROBE_STAYS, 17, OrchardSurface.TEXT_SOFT)
-	stays.name = "OrchardStays"
-	titles.add_child(stays)
-	header.add_child(title_room)
-	var seg_panel := PanelContainer.new()
-	seg_panel.name = "OrchardChips"
-	seg_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	seg_panel.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(BAND, 15), 4, 4))
-	header.add_child(seg_panel)
-	var lines: Array[Label] = [title, stays]
-	decor.keep_between(lines, seg_panel)
-	_seg = HBoxContainer.new()
-	_seg.add_theme_constant_override("separation", 4)
-	seg_panel.add_child(_seg)
-	_status = ShopKit.text("", 16, OrchardSurface.TEXT_SOFT)
-	_status.name = "OrchardStatus"
-	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	column.add_child(_status)
+	add_theme_constant_override("separation", 12)
 	_cards = ShareRow.new(24)
 	_cards.name = "OrchardItems"
 	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_child(_scrolling(_cards))
-	var filler := Control.new()
-	filler.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(filler)
+	add_child(_scrolling(_cards))
 	var bottom := ShareRow.new(24)
-	column.add_child(bottom)
+	add_child(bottom)
 	var sprig_column := VBoxContainer.new()
 	sprig_column.name = "OrchardSprigs"
 	sprig_column.add_theme_constant_override("separation", 10)
@@ -180,26 +105,17 @@ func _init() -> void:
 ## the width exactly as without it; where they don't, the cards keep their
 ## size and the row scrolls (a drag or the wheel, no bar), the next card
 ## peeking in at the edge. A drag scrolls and never picks; a tap still picks
-## (ThemeRules.touch_scroll). The view reaches RING_ROOM past the cards and the
-## cards sit back in by as much, so they stand where they would without it.
+## (ThemeRules.touch_scroll). The view reaches RING_ROOM past the cards
+## (ThemeRules.with_room), so the picked card's ring is never cut at either end.
 func _scrolling(row: Control) -> Control:
-	var reach := MarginContainer.new()
-	reach.name = "OrchardItemsReach"
-	reach.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card_scroll = ScrollContainer.new()
 	_card_scroll.name = "OrchardItemsScroll"
 	_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	reach.add_child(_card_scroll)
-	var inset := MarginContainer.new()
-	inset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for side: String in ["left", "right", "top", "bottom"]:
-		reach.add_theme_constant_override("margin_" + side, -RING_ROOM)
-		inset.add_theme_constant_override("margin_" + side, RING_ROOM)
-	_card_scroll.add_child(inset)
-	inset.add_child(row)
 	ThemeRules.touch_scroll(_card_scroll)
 	_card_scroll.resized.connect(_size_cards)
+	var reach := ThemeRules.with_room(_card_scroll, row, RING_ROOM)
+	reach.name = "OrchardItemsReach"
 	return reach
 
 ## Whether the cards' row is wider than its view (it scrolls).
@@ -214,19 +130,17 @@ static func is_sprig(entry: Dictionary) -> bool:
 static func tier_word(tier: String) -> String:
 	return str(PlayerCopy.ORCHARD_TIERS.get(tier, ""))
 
-## Redraws from the Wardrobe's model; `line` is the status or offline note ("" for none).
-func render(model: Dictionary, line: String) -> void:
+## Redraws from the Wardrobe's model.
+func render(model: Dictionary) -> void:
 	_model = model
-	_status.text = line
-	_status.visible = not line.is_empty()
-	var entries: Array = (model.get("items", []) as Array).filter(func(entry: Dictionary) -> bool: return entry.get("currency") == FRUITS and entry.get("slot") != "record")
+	var owned_only := bool(model.get("owned_only", false))
+	var entries: Array = (model.get("items", []) as Array).filter(func(entry: Dictionary) -> bool: return entry.get("currency") == FRUITS and entry.get("slot") != "record" and (not owned_only or bool(entry.get("owned", false))))
 	var cards: Array = entries.filter(func(entry: Dictionary) -> bool: return not is_sprig(entry))
 	var sprigs: Array = entries.filter(is_sprig)
 	var sets: Array = model.get("sets", [])
-	var key := var_to_str([cards, sprigs, sets, model.get("kinds", []), model.get("abilities_on", false)])
+	var key := var_to_str([cards, sprigs, sets])
 	if key != _key:
 		_key = key
-		_fill_seg(model)
 		_fill(_cards, cards.map(_card))
 		_even_cards()
 		_fill(_sprigs, sprigs.map(_tile))
@@ -247,38 +161,6 @@ static func _fill(box: Container, made: Array) -> void:
 		box.remove_child(child)
 		child.queue_free()
 	for node: Control in made: box.add_child(node)
-
-## The slot chips on plum, then the Orchard chip, picked.
-func _fill_seg(model: Dictionary) -> void:
-	_fill(_seg, [])
-	# The same tab list as the cream shop's row (wardrobe_tabs.gd).
-	for tab: String in Tabs.list(model.get("kinds", []), true, bool(model.get("abilities_on", false))):
-		if tab == Tabs.ORCHARD:
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 8)
-			row.add_child(CurrencyMark.beside(FRUITS, 20))
-			row.add_child(ShopKit.text(PlayerCopy.ORCHARD_TAB, 18, OrchardSurface.PEACH_INK, ShopKit.bold_font()))
-			var on := ShopKit.content_button(row, 40)
-			on.name = "OrchardKind_orchard"
-			on.accessibility_name = PlayerCopy.ORCHARD_TAB
-			_chip_style(on, true)
-			_seg.add_child(on)
-			continue
-		var chip := Button.new()
-		chip.name = "OrchardKind_" + tab
-		chip.text = PlayerCopy.ABILITIES_TAB if tab == Tabs.ABILITIES else str(PlayerCopy.WARDROBE_SLOTS.get(tab, tab))
-		chip.custom_minimum_size = Vector2(0, 40)
-		chip.add_theme_font_size_override("font_size", 18)
-		_chip_style(chip, false)
-		if tab == Tabs.ABILITIES: chip.pressed.connect(func() -> void: tab_chosen.emit(Tabs.ABILITIES))
-		else: chip.pressed.connect(func() -> void: kind_chosen.emit(tab))
-		_seg.add_child(chip)
-
-static func _chip_style(chip: Button, picked: bool) -> void:
-	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var fill := RIPE if picked else (Color.TRANSPARENT if state in ["normal", "focus"] else Color(OrchardSurface.PLUM_LIGHT, 0.6))
-		chip.add_theme_stylebox_override(state, ThemeRules.padded(ThemeRules.rounded(fill, 11), 16, 4))
-		chip.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state, OrchardSurface.PEACH_INK if picked else OrchardSurface.TEXT_SOFT)
 
 ## A transparent button that shows the ring (its child "OrchardRing") while picked.
 func _pickable(id: String, accessible: String, minimum: Vector2) -> Button:
@@ -529,144 +411,6 @@ class Leaf extends Control:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	func _draw() -> void:
 		LeafArt.draw(self, size * 0.5, minf(size.x, size.y) * 0.64, 0.0, colour)
-
-## The branch over the Orchard (board 4a), drawn in the board's own frame
-## (1715 wide) scaled to the panel's width: the bough and three twigs, four
-## leaves and three Fruits (kit/fruit_mark.gd's render). Every part is placed
-## from a point on the bough or a twig (layout()): each Fruit hangs from a
-## green stalk that runs into its own stem, each leaf joins on a short stalk
-## of its own green, and each twig starts on the bough, so nothing floats.
-## What hangs below the bough spreads across the gap between the title and
-## the chips (span()), so a 16:9 phone's narrower panel keeps it clear of
-## them too; test_wardrobe_flow.gd checks it at the phones' widths. Once per
-## resize, and again when the title or the chips move.
-class Branch extends Control:
-	const FRAME_WIDTH := 1715.0
-	## [cubic curve, width]: the bough's two halves (x only grows along them),
-	## then the twig that rises from the bough on the right.
-	const CURVES := [
-		[[Vector2(-20, 70), Vector2(260, 30), Vector2(520, 120), Vector2(820, 80)], 16.0],
-		[[Vector2(820, 80), Vector2(1120, 40), Vector2(1380, 30), Vector2(1740, 96)], 16.0],
-		[[Vector2(1169, 49), Vector2(1200, 30), Vector2(1250, 18), Vector2(1300, 22)], 8.0]]
-	const TWIG := 8.0
-	## A twig a Fruit hangs from, seen from its end: its start on the bough,
-	## then its two middle points from its start and from its end.
-	const TWIG_LEFT := [Vector2(-115, -24), Vector2(32, 18), Vector2(-43, 1)]
-	const TWIG_RIGHT := [Vector2(-108, -30), Vector2(28, 16), Vector2(-35, -2)]
-	## The gap between the title and the chips on the 1600x738 board, in frame
-	## units, for while the header is not laid out; and how far inside the
-	## gap's ends what hangs keeps.
-	const SPAN := Vector2(401, 1171)
-	const SPAN_INSET := 30.0
-	## Below the bough, across the gap: [how far across, twig ([] hangs from
-	## the bough), the stalk down to the Fruit's stem, side]. The stalk is long
-	## enough to show past the twig and above the Fruit's own leaf.
-	const HUNG := [[0.165, TWIG_LEFT, Vector2(0, 24), 64.0], [0.51, [], Vector2(0, 27), 66.0], [0.886, TWIG_RIGHT, Vector2(0, 24), 64.0]]
-	## A leaf hanging off the bough in the gap: [how far across, stalk length,
-	## the way it points in degrees (0 right, 90 down), side, light].
-	const HUNG_LEAVES := [[0.31, 16.0, 70.0, 60.0, true]]
-	## Leaves above the bough: [curve, how far along it, stalk length, degrees, side, light].
-	const LEAVES := [[0, 0.2, 16.0, -140.0, 56.0, false], [2, 1.0, 10.0, 10.0, 56.0, false], [1, 0.8, 16.0, -35.0, 54.0, true]]
-	const FRUIT_STALK := 4.5
-	const LEAF_STALK := 4.0
-	## How far a stalk runs on into the Fruit's stem, and into the leaf's thin
-	## base, per side.
-	const TUCK := 0.03
-	const LEAF_TUCK := 0.12
-	var _render: Texture2D
-	## The title's lines and the chips, which the gap lies between.
-	var _titles: Array[Label] = []
-	var _chips: Control
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		# The bough runs off both edges; the panel's own rounded edge ends it.
-		clip_contents = true
-		_render = FruitMark.render()
-		resized.connect(queue_redraw)
-
-	## Hangs the Fruits between the end of `titles` and the start of `chips`.
-	func keep_between(titles: Array[Label], chips: Control) -> void:
-		_titles = titles
-		_chips = chips
-		for each: Control in titles: each.item_rect_changed.connect(queue_redraw)
-		chips.item_rect_changed.connect(queue_redraw)
-
-	## The gap between the title and the chips in frame units at this size,
-	## inset by SPAN_INSET; SPAN while they are not laid out.
-	func span() -> Vector2:
-		var zoom := size.x / FRAME_WIDTH
-		if zoom <= 0.0 or _chips == null or not _chips.is_visible_in_tree() or _chips.size.x <= 0.0: return SPAN + Vector2(SPAN_INSET, -SPAN_INSET)
-		var to_here := get_global_transform().affine_inverse()
-		var left := 0.0
-		for label: Label in _titles:
-			var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-			left = maxf(left, (to_here * label.global_position).x + wide)
-		return Vector2(left / zoom + SPAN_INSET, (to_here * _chips.global_position).x / zoom - SPAN_INSET)
-
-	func _draw() -> void:
-		if size.x <= 0.0 or _render == null: return
-		var parts := layout(size.x / FRAME_WIDTH, _render.get_size(), span())
-		# Stalks first, so they grow out from under the bough and the Fruits.
-		for stalk: Array in parts.stalks: draw_line(stalk[0], stalk[1], stalk[3], stalk[2], true)
-		for curve: Array in parts.curves: draw_polyline(curve[0], BRANCH, curve[1], true)
-		for leaf: Array in parts.leaves: LeafArt.draw(self, leaf[0], leaf[1], leaf[2], LEAF_LIGHT if leaf[3] else LEAF_DARK)
-		for box: Rect2 in parts.fruits: FruitMark.draw_render(self, _render, box)
-
-	## The branch at `zoom` (panel pixels per frame unit), the Fruit's render
-	## being `picture_size`, what hangs spread across `gap` (frame units):
-	## curves [points, width], stalks [from, to, width, colour] (from on a
-	## curve), leaves [centre, side, degrees, light] for LeafArt.draw, and the
-	## Fruits' draw_render boxes.
-	static func layout(zoom: float, picture_size: Vector2, gap: Vector2) -> Dictionary:
-		var parts := {"curves": [], "stalks": [], "leaves": [], "fruits": []}
-		for curve: Array in CURVES: parts.curves.append([_bezier(curve[0], zoom), curve[1] * zoom])
-		for fruit: Array in HUNG:
-			var x := lerpf(gap.x, gap.y, fruit[0])
-			var twig: Array = fruit[1]
-			var from := bough_at(x)
-			if not twig.is_empty():
-				var start := bough_at(x + twig[0].x)
-				from = Vector2(x, start.y - twig[0].y)
-				parts.curves.append([_bezier([start, start + twig[1], from + twig[2], from], zoom), TWIG * zoom])
-			var stem: Vector2 = (from + fruit[2]) * zoom
-			var side: float = fruit[3] * zoom
-			parts.stalks.append([from * zoom, stem + (fruit[2] as Vector2).normalized() * side * TUCK, FRUIT_STALK * zoom, FruitMark.GREEN])
-			parts.fruits.append(FruitMark.hung_box(picture_size, stem, side))
-		for leaf: Array in HUNG_LEAVES: _leaf(parts, bough_at(lerpf(gap.x, gap.y, leaf[0])), leaf.slice(1), zoom)
-		for leaf: Array in LEAVES: _leaf(parts, _point(CURVES[leaf[0]][0], leaf[1]), leaf.slice(2), zoom)
-		return parts
-
-	## A leaf on a stalk from `from` (frame units): [stalk length, degrees, side, light].
-	static func _leaf(parts: Dictionary, from: Vector2, leaf: Array, zoom: float) -> void:
-		var way := Vector2.from_angle(deg_to_rad(leaf[1]))
-		var base: Vector2 = (from + way * leaf[0]) * zoom
-		var side: float = leaf[2] * zoom
-		# LeafArt's base is its unit frame's (-0.7, 0.7) corner and it points
-		# along (1, -1): turned 45 degrees past the way it points.
-		var degrees: float = leaf[1] + 45.0
-		parts.stalks.append([from * zoom, base + way * side * LEAF_TUCK, LEAF_STALK * zoom, LEAF_LIGHT if leaf[3] else LEAF_DARK])
-		parts.leaves.append([base - Vector2(-0.35, 0.35).rotated(deg_to_rad(degrees)) * side, side, degrees, leaf[3]])
-
-	## The point on the bough's centre line at `x` (frame units).
-	static func bough_at(x: float) -> Vector2:
-		var curve: Array = CURVES[0][0] if x <= (CURVES[0][0][3] as Vector2).x else CURVES[1][0]
-		var low := 0.0
-		var high := 1.0
-		for step in range(24):
-			var mid := (low + high) * 0.5
-			if _point(curve, mid).x < x: low = mid
-			else: high = mid
-		return _point(curve, (low + high) * 0.5)
-
-	static func _point(curve: Array, t: float) -> Vector2:
-		var u := 1.0 - t
-		return curve[0] * u * u * u + curve[1] * 3.0 * u * u * t + curve[2] * 3.0 * u * t * t + curve[3] * t * t * t
-
-	static func _bezier(curve: Array, zoom: float) -> PackedVector2Array:
-		var points := PackedVector2Array()
-		for step in range(25): points.append(_point(curve, step / 24.0) * zoom)
-		return points
 
 ## A row that gives each child its least width, then shares what is left
 ## equally up to each child's cap (its ShareRow.CAP meta, or no cap for one

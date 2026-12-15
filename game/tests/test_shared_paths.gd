@@ -359,7 +359,6 @@ const CURRENCY_MARK_SURFACES := {
 	"res://presentation/pollen_breakdown_view.gd": "the result rows' amounts",
 	"res://presentation/wardrobe_page.gd": "the Wardrobe's prices",
 	"res://presentation/wardrobe_sheets.gd": "the Wardrobe's confirm and short cards",
-	"res://presentation/wardrobe_orchard.gd": "the Orchard shelf (Fruits board 4a)",
 	"res://presentation/fruit_convert_sheet.gd": "Fruits into Pollen (Fruits board 8)",
 	"res://presentation/fruit_wallet_view.gd": "the Fruits page's balance (Fruits board 6a)",
 	"res://presentation/toast.gd": "a currency line's mark in the pop-up's disc (a Fruit goal's +10 Fruits)",

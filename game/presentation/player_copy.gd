@@ -625,9 +625,8 @@ const FRUIT_GRANT_NEXT := "From Full Journey.\nNext month: %s Pollen and %s Frui
 
 # Orchard shelf (Fruits boards 4a and 4b: presentation/wardrobe_page.gd,
 # wardrobe_orchard.gd, wardrobe_flow.gd, wardrobe_sheets.gd). Amounts come in grouped.
-## The Wardrobe's fourth chip and the plum panel's title.
+## The Wardrobe's Orchard chip.
 const ORCHARD_TAB := "Orchard"
-const ORCHARD_TITLE := "The Orchard"
 ## Each Orchard tier's word: the card's tag (in capitals) and the big pip's line.
 const ORCHARD_TIERS := {"fruit_hat": "Hat", "fruit_body": "Body", "fruit_small": "Small", "sprig": "Sprig", "fruit_big": "Big", "fruit_plain": "Plain"}
 ## Under the big pip while an Orchard item is picked ("Orchard hat · drag to turn your pip").
