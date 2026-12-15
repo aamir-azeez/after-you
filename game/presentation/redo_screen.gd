@@ -3,6 +3,8 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const BACK_ICON = preload("res://assets/ui/back.svg")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const RefreshClock = preload("res://services/refresh_schedule.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 signal closed
 var client: RefCounted
 var accepted := false
@@ -117,11 +119,17 @@ func _render() -> void:
 	elif request == null and not _busy: _label("No redo request")
 	_button("Refresh",_refresh)
 
+var _refresh_gap := RefreshClock.ManualGap.new()
+
 func _refresh() -> void:
 	if not _current() or not _foreground or _busy: return
+	if _refresh_gap.wait_ms(Time.get_ticks_msec()) > 0:
+		OfflineHold.say_reason(PlayerCopy.REFUSED_REFRESH_WAIT)
+		return
 	_busy = true
 	_render()
 	await client.refresh()
+	_refresh_gap.done(Time.get_ticks_msec())
 	if not _current(): return
 	_busy = false
 	_render()
