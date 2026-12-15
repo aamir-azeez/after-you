@@ -247,6 +247,7 @@ func _run() -> void:
 	await _abilities_tab()
 	await _ability_max_level()
 	await _ability_wear_taps()
+	await _one_tryon()
 	await _ability_gates()
 	await _tab_rows()
 	await _records_choose()
@@ -1561,15 +1562,15 @@ func _abilities_tab() -> void:
 			var by_turns := AbilityCatalog.cooldown_unit(id) == AbilityCatalog.UNIT_TURNS
 			_check(not line.is_empty() and (by_turns or number in line), "%s level %d: its line is built from the catalog's number %s: %s" % [id, level, number, line])
 	_check(t.flow.model().preview.get("back", "") == "", "No back item is tried before a card is tapped or worn")
-	t.flow.pick_ability("swap")
+	t.flow.select("swap")
 	await _frames()
 	_check(t.flow.model().preview.get("back", "") == "swap:2", "A tapped card puts its back item on the preview pip, at the level owned")
-	t.flow.pick_ability("throw")
+	t.flow.select("throw")
 	_check(t.flow.model().preview.get("back", "") == "throw:1", "One not bought yet shows at level 1")
 	t.flow.wear_ability("sleep")
 	_check(state.worn(SERVER, ME) == "sleep" and t.flow.model().preview.get("back", "") == "sleep:1", "Wearing one shows it too")
-	t.flow.set_kind("hat")
-	_check(t.flow.model().preview.get("back", "") == "", "Away from the tab the preview is the cosmetics' again")
+	t.flow.set_tab("all")
+	_check(t.flow.model().preview.get("back", "") == "sleep:1", "Away from the tab the preview is the cosmetics' again, over the worn ability")
 	t.host.queue_free()
 	await _frames(2)
 
@@ -1603,6 +1604,57 @@ func _ability_wear_taps() -> void:
 	var again: RefCounted = AbilityState.new(file)
 	again.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0, "swap": 2.0}))
 	_check(again.worn(SERVER, ME) == "", "It stays off after a restart")
+	t.host.queue_free()
+	await _frames(2)
+
+## The wardrobe has one try-on: abilities and cosmetics go through the same pick, so only the last one tried
+## stays, on top of the owned look (the worn ability), whichever tab or card it came from.
+func _one_tryon() -> void:
+	var t := _setup(true, false)
+	var state: RefCounted = AbilityState.new(_path("abilities-tryon"))
+	t.flow.client.abilities = state
+	t.fake.replies = [_answer([], {}, 24000)]
+	t.flow.show_wardrobe()
+	await _frames(3)
+	# The shop's read lands first; the abilities the server sells are noted after it.
+	state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0, "swap": 2.0}))
+	t.flow.set_tab("abilities")
+	t.flow.wear_ability("sleep")
+	var tried := func() -> Dictionary:
+		var preview: Dictionary = t.flow.model().preview
+		return {"back": str(preview.get("back", "")), "body": str(preview.get("body", "")), "hat": str(preview.get("hat", ""))}
+	# Ability, then a cosmetic in another tab.
+	t.flow.select("throw")
+	_check(tried.call() == {"back": "throw:1", "body": "", "hat": ""}, "An unowned ability is tried on over nothing else: %s" % str(tried.call()))
+	t.flow.set_tab("all")
+	t.flow.set_kind("body")
+	t.flow.select("tide")
+	_check(tried.call() == {"back": "sleep:1", "body": "tide", "hat": ""}, "A cosmetic after an ability: the ability is gone, the owned look stays: %s" % str(tried.call()))
+	# The cosmetic does not follow to the Abilities tab; the next ability replaces nothing but the owned look.
+	t.flow.set_tab("abilities")
+	_check(tried.call() == {"back": "sleep:1", "body": "", "hat": ""}, "The Abilities tab shows the owned look, not the cosmetic tried elsewhere: %s" % str(tried.call()))
+	t.flow.select("throw")
+	t.flow.select("lifesaver")
+	_check(tried.call() == {"back": "lifesaver:1", "body": "", "hat": ""}, "An ability after an ability: only the last one stays: %s" % str(tried.call()))
+	# A cosmetic, then an ability, then another cosmetic.
+	t.flow.set_tab("all")
+	t.flow.set_kind("hat")
+	t.flow.select("straw_hat")
+	t.flow.set_tab("abilities")
+	t.flow.select("throw")
+	_check(tried.call() == {"back": "throw:1", "body": "", "hat": ""}, "An ability after a cosmetic: the cosmetic is gone: %s" % str(tried.call()))
+	t.flow.set_tab("all")
+	t.flow.set_kind("body")
+	_check(tried.call().back == "sleep:1", "Back in a cosmetic tab the ability tried is gone: %s" % str(tried.call()))
+	t.flow.select("tide")
+	_check(tried.call() == {"back": "sleep:1", "body": "tide", "hat": ""}, "A cosmetic after a cosmetic and an ability: %s" % str(tried.call()))
+	# Leaving the wardrobe forgets the try-on.
+	t.flow.set_tab("abilities")
+	t.flow.select("throw")
+	t.flow.show_wardrobe()
+	await _frames()
+	t.flow.set_tab("abilities")
+	_check(tried.call() == {"back": "sleep:1", "body": "", "hat": ""}, "Reopening starts from the owned look: %s" % str(tried.call()))
 	t.host.queue_free()
 	await _frames(2)
 
