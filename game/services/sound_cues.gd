@@ -175,6 +175,8 @@ const AWARD_JINGLE := preload("res://assets/audio/award-jingle.wav")
 const ABILITY_UP_2 := preload("res://assets/audio/ability-up-2.wav")
 const ABILITY_UP_3 := preload("res://assets/audio/ability-up-3.wav")
 const LEVEL_UP := preload("res://assets/audio/level-up.wav")
+## The Bell Arch keepsake's fruit landing back in its bowl (scripts/generate_cues.py).
+const BOWL_PLOP := preload("res://assets/audio/bowl-plop.wav")
 const FLOURISH_STAGE := preload("res://assets/audio/flourish-stage.wav")
 const FLOURISH_KEEPSAKE := preload("res://assets/audio/flourish-keepsake.wav")
 const FLOURISH_CHAPTER := preload("res://assets/audio/flourish-chapter.wav")
@@ -361,6 +363,8 @@ const CUES := {
 	# Water a Home keepsake pours, drips or rocks: small drops and a soft slosh.
 	"drip": {"clip": DRIP, "range": Vector2(-2.0, 5.0), "db": -6.0, "fixed": true},
 	"slosh": {"clip": SLOSH, "range": Vector2(-2.0, 1.0), "db": -5.0, "fixed": true},
+	# The Bell Arch's fruit dropping back into its bowl: a soft round plop.
+	"bowl_plop": {"clip": BOWL_PLOP, "range": Vector2(-1.0, 1.0), "db": -6.0, "fixed": true},
 	# Quiet confirmations on screens, each at one exact pitch (a zero-width span):
 	# a pressed button, an item worn or taken off, a purchase the server
 	# confirmed, Pollen arriving, and a leaderboard top 10 by tier.
