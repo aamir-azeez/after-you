@@ -361,7 +361,7 @@ func _test_wardrobe_row(app: Node) -> void:
 	var pip: Control = menu.wardrobe_button.find_child("HomeWardrobePip", true, false)
 	_check(menu.wardrobe_button.visible and pip != null and pip.still and pip.own, "Once it is on the row shows, with the player's own pip as a still picture")
 	# The pip fills the icon slot: what it draws (its opaque part, as scaled into the control) is at least as tall as the 24 px line icons.
-	_check(pip.fixed_fov == HomeMenu.WARDROBE_PIP_FOV, "The row's pip is drawn in the Home view that ignores the outfit")
+	_check(pip.fixed_fov == HomeMenu.WARDROBE_PIP_FOV * load("res://presentation/kit/pip_stage.gd").ZOOM_OUT, "The row's pip is drawn in the Home view that ignores the outfit")
 	var drawn := _drawn_height(pip)
 	_check(drawn >= HomeMenu.ICON_SLOT, "The row's pip draws at least as tall as the icon slot: %.1f px of %.0f" % [drawn, HomeMenu.ICON_SLOT])
 	_check(drawn <= menu.wardrobe_button.size.y, "and stays inside the row: %.1f px of %.0f" % [drawn, menu.wardrobe_button.size.y])
