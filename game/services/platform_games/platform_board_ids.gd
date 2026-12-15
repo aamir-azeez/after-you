@@ -12,16 +12,18 @@ extends RefCounted
 ## are the platforms' own and keep their earlier times until they are reset in the consoles.
 
 const BOARDS := {
-	"first-steps@2": {"game_center": "afteryou.first_steps.v2", "play_games": ""},
-	"relay-isles@3": {"game_center": "afteryou.relay_isles.v3", "play_games": ""},
-	"high-and-low@2": {"game_center": "afteryou.high_and_low.v2", "play_games": ""},
-	"rolling-home@2": {"game_center": "afteryou.rolling_home.v2", "play_games": ""},
-	"a-house-for-two@2": {"game_center": "afteryou.a_house_for_two.v2", "play_games": ""},
-	"conservatory@2": {"game_center": "afteryou.conservatory.v2", "play_games": ""},
-	"the-wishing-well@2": {"game_center": "afteryou.the_wishing_well.v2", "play_games": ""},
-	"long-way-home@3": {"game_center": "afteryou.long_way_home.v3", "play_games": ""},
-	"sleeping-lighthouse@3": {"game_center": "afteryou.sleeping_lighthouse.v3", "play_games": ""},
-	"turn-of-the-tide@3": {"game_center": "afteryou.turn_of_the_tide.v3", "play_games": ""},
+	"the-falls@1": {"game_center": "afteryou.the_falls.v1", "play_games": "CgkIyOW9iLATEAIQJA"},
+	"first-steps@2": {"game_center": "afteryou.first_steps.v2", "play_games": "CgkIyOW9iLATEAIQIQ"},
+	"relay-isles@3": {"game_center": "afteryou.relay_isles.v3", "play_games": "CgkIyOW9iLATEAIQIg"},
+	"high-and-low@2": {"game_center": "afteryou.high_and_low.v2", "play_games": "CgkIyOW9iLATEAIQIw"},
+	"rolling-home@2": {"game_center": "afteryou.rolling_home.v2", "play_games": "CgkIyOW9iLATEAIQKQ"},
+	"a-house-for-two@2": {"game_center": "afteryou.a_house_for_two.v2", "play_games": "CgkIyOW9iLATEAIQKg"},
+	"conservatory@2": {"game_center": "afteryou.conservatory.v2", "play_games": "CgkIyOW9iLATEAIQKw"},
+	"the-wishing-well@2": {"game_center": "afteryou.the_wishing_well.v2", "play_games": "CgkIyOW9iLATEAIQJQ"},
+	"fog-marsh@1": {"game_center": "afteryou.fog_marsh.v1", "play_games": "CgkIyOW9iLATEAIQJg"},
+	"long-way-home@3": {"game_center": "afteryou.long_way_home.v3", "play_games": "CgkIyOW9iLATEAIQLA"},
+	"sleeping-lighthouse@3": {"game_center": "afteryou.sleeping_lighthouse.v3", "play_games": "CgkIyOW9iLATEAIQKA"},
+	"turn-of-the-tide@3": {"game_center": "afteryou.turn_of_the_tide.v3", "play_games": "CgkIyOW9iLATEAIQJw"},
 }
 
 ## The platform's id for our board `board` on `kind` (games_provider.gd PLAY_GAMES or GAME_CENTER), or "".
