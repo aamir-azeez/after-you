@@ -290,6 +290,15 @@ func _render() -> void:
 		_: _panel.add_child(_note(PlayerCopy.PROFILE_LOADING, false))
 	for key: String in _tab_buttons: _style_tab(_tab_buttons[key], key == _tab)
 
+## The shown name, or "" when the page has none (a duel stranger the server never names): the report pop-up words its title for that.
+func shown_name() -> String:
+	var shown := _shown_name()
+	return "" if shown == PlayerCopy.PROFILE_NAME_FALLBACK else shown
+
+## A card another flow opened over this page (the report pop-up): Back closes it first.
+func hold_modal(modal: Control) -> void:
+	_modal = modal
+
 func _shown_name() -> String:
 	var given := str(_profile.get("name", ""))
 	var shown := str(name_for.call(given)) if name_for.is_valid() else given

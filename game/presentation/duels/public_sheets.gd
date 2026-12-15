@@ -18,7 +18,6 @@ const Kit = preload("res://presentation/duels/duel_kit.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
-const SafetyScreen = preload("res://presentation/safety_screen.gd")
 const RulesCard = preload("res://presentation/kit/rules_card.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const FaceStore = preload("res://services/end_reaction_store.gd")
@@ -121,27 +120,6 @@ static func block(root: Control, name: String, partner: bool, confirm: Callable)
 		confirm.call(), PlayerCopy.DUELS_NOT_NOW)
 	go.name = "PublicBlockConfirm"
 	OfflineHold.hold_online(go)
-	return modal
-
-## The report reasons for `name`; confirm(reason) runs after the card closes.
-static func report(root: Control, name: String, confirm: Callable) -> Control:
-	var modal := Modal.open(root, "PublicReportCard", PlayerCopy.PUBLIC_REPORT_TITLE % name)
-	modal.widen(WIDE)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	modal.content.add_child(grid)
-	for reason: Array in SafetyScreen.REASONS:
-		var button := Kit.button(str(reason[0]), Callable(), false, 50)
-		button.name = "Reason_" + str(reason[1])
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var code := str(reason[1])
-		button.pressed.connect(func() -> void:
-			modal.close(false)
-			confirm.call(code))
-		grid.add_child(button)
-	modal.refresh_focus_order()
 	return modal
 
 ## The Reactions grid inside the card (board 6.3): your reaction slots in your colour, as every

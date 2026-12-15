@@ -1484,6 +1484,8 @@ const PUBLIC_BLOCK_LEAVE := "Block and leave"
 const PUBLIC_BLOCKED := "Blocked. You won't be put in a duel together again."
 const PUBLIC_REPORTED := "Thanks. We'll look at your report."
 const PUBLIC_REPORT_TITLE := "Report %s?"
+const REPORT_POPUP_UNNAMED := "Report this player?"
+const REPORT_POPUP_SEND := "Send report"
 const PUBLIC_PAUSED := "You're paused from public games for now. Games with friends still work."
 const REPORT_WARNING_TITLE := "A warning"
 const REPORT_WARNING_BODY := "A few players reported you in public games. If it happens again, you'll be paused from public games for 3 days."
@@ -2326,7 +2328,6 @@ const REACTION_PHOTO_STRIP_BEA648A9F221 := "Report photo or block player"
 const SAFETY_SCREEN_BF2F0442C98C := "Checking with the service, please hold on… Your game and kept photos are unchanged."
 const SAFETY_SCREEN_BF2F0442C98C_NO_PHOTOS := "Checking with the service, please hold on… Your game is unchanged."
 # Community and privacy screen — Heading or explanatory text (render)
-const SAFETY_SCREEN_25F225BDB8EB := "Choose the reason for your report. This will send the room and photo reference to the developer for review, but will not upload another copy of the photo. Do not give out personal details in subsequent evidence."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_2FEE2DCBAAB6 := "This prevents new shared-room interaction and photo delivery between you in both directions. Their pictures will be concealed in common replays. Images that are already in your personal library remain in your personal library. Copies cannot be recalled from another person's device. Your recorded contributions are kept."
 const SAFETY_SCREEN_2FEE2DCBAAB6_NO_PHOTOS := "This prevents new shared-room interaction between you in both directions. Copies cannot be recalled from another person's device. Your recorded contributions are kept."
@@ -3420,7 +3421,6 @@ const TEXT := {
 	"reaction_photo_strip.12957d25e292": REACTION_PHOTO_STRIP_12957D25E292,
 	"reaction_photo_strip.bea648a9f221": REACTION_PHOTO_STRIP_BEA648A9F221,
 	"safety_screen.bf2f0442c98c": SAFETY_SCREEN_BF2F0442C98C,
-	"safety_screen.25f225bdb8eb": SAFETY_SCREEN_25F225BDB8EB,
 	"safety_screen.2fee2dcbaab6": SAFETY_SCREEN_2FEE2DCBAAB6,
 	"safety_screen.9922536928e7": SAFETY_SCREEN_9922536928E7,
 	"safety_screen.ea0ecd988d13": SAFETY_SCREEN_EA0ECD988D13,

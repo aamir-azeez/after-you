@@ -590,6 +590,7 @@ func _initialize() -> void:
 	_recovery()
 	_leaderboard_icon()
 	_close_x()
+	_report_popup()
 	_card_frame()
 	_duel_times()
 	_cosmetic_prices()
@@ -642,6 +643,29 @@ func _self_checks() -> void:
 	_check(_found(RAW_PAIR_TURNS["a pair's shape checked by its size"], "if pair.size() != 2: return\n") == 1 and _found(RAW_PAIR_TURNS["its closing turn played over its first turn alone"], "var prior := pair.a if role == \"b\" else {}\n") == 1 and _found(RAW_PAIR_TURNS["only its first and closing turns read"], "for role: String in [\"a\", \"b\"]:\n\tvar r: Dictionary = entry.pair[role]\n") == 1, "Raw two-turn pair readings are found")
 	_check(_found(RAW_PAIR_TURNS["a pair's shape checked by its size"], "if names.size() == 2: pass\n") == 0 and _found(PAIR_TURN_READ, "var turn: Dictionary = pair.b\n") == 1 and _found(PAIR_TURN_READ, "var t := OpenTurns.pair_turns(pair)\n") == 0, "A size that is no pair is no reading; a pair's closing turn read by name is")
 	_check(_writers("var c := ConfigFile.new()\nc.save(PATH)\n") == [2] and _writers("var c := ConfigFile.new()\nAtomicFile.write_text(PATH, c.encode_to_text())\n").is_empty(), "A ConfigFile saved by itself is a write; one through AtomicFile is not")
+
+## Every report goes through the one shared pop-up (presentation/report_popup.gd): each entry point opens it, and no other
+## script builds reason buttons, owns the reason codes or calls the safety client's report_friend and report_seat.
+## The old full-page report (safety_screen.gd) is gone: that screen only rules, blocks and Settings.
+const REPORT_ENTRIES := {
+	"res://presentation/room_hub_flow.gd": "the room list's Report",
+	"res://presentation/friends_flow.gd": "a profile's Report, for friends and duel strangers",
+	"res://presentation/shared_replay_view.gd": "a replay's Report and a photo's Report",
+	"res://relay_preview.gd": "a room's Report and a photo's Report",
+	"res://presentation/duels/public_duels_flow.gd": "the duel stranger card's Report",
+}
+const REPORT_CODE_HOMES := ["res://presentation/report_popup.gd", "res://services/safety_store.gd", "res://services/public_duels_client.gd"]
+func _report_popup() -> void:
+	for path: String in REPORT_ENTRIES:
+		_check(_found("ReportPopup\\.open\\(", str(_sources.get(path, ""))) >= 1, "%s (%s) opens the shared ReportPopup" % [path, REPORT_ENTRIES[path]])
+	for path: String in _sources:
+		var source: String = _sources[path]
+		if path != "res://presentation/report_popup.gd":
+			_check(_found("\\.report_friend\\(|\\.report_seat\\(", source) == 0 or path == "res://services/safety_client.gd", "%s sends a report itself: open ReportPopup with the target" % path)
+			_check(not source.contains("\"Reason_"), "%s builds its own reason buttons: they are ReportPopup's" % path)
+		if path not in REPORT_CODE_HOMES: _check(not source.contains("\"child_safety\""), "%s names the report reason codes: they live in ReportPopup.REASONS" % path)
+		_check(not source.contains("Other inappropriate content") and not source.contains("SAFETY_SCREEN_25F225BDB8EB"), "%s keeps the old report page's words: the pop-up says Something else" % path)
+		if path != "res://presentation/safety_screen.gd": _check(_found("open_on\\s*=\\s*\"report\"|\\.friend_id\\s*=\\s*friend\\b|\\.seat_report\\s*=", source) == 0 or path == "res://presentation/chapter_controls.gd", "%s opens the old report page: use ReportPopup" % path)
 
 ## Every card the player can dismiss wears the one shared top-right X (kit/close_x.gd): the modal builds it
 ## in, and the cards built another way pin it. No other script draws its own ModalClose.

@@ -7,7 +7,7 @@ extends RefCounted
 ## (friends_flow.gd) both open it here.
 ##
 ## Host contract: saves (settings), api, _relay_identity, _set_world_visible,
-## soundscape, application_backgrounded, shared_replay_child, add_child.
+## soundscape, application_backgrounded, shared_replay_child, add_child, _toast.
 const SharedReplayView = preload("res://presentation/shared_replay_view.gd")
 
 ## A viewer for `entries` with the host's settings and identity, not yet shown;
@@ -19,6 +19,7 @@ static func make(host: Node, entries: Array) -> Node3D:
 	view.settings = host.saves.data.settings.duplicate(true)
 	view.api = host.api
 	view.identity = host._relay_identity
+	if host.has_method("_toast"): view.toast = Callable(host, "_toast")
 	return view
 
 static func show(host: Node, view: Node3D) -> void:

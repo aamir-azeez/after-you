@@ -1,13 +1,13 @@
 extends SceneTree
-## Report on a friend's profile (presentation/friends_flow.gd can_report_friend, safety_screen.gd friend_id):
+## Report on a friend's profile (presentation/friends_flow.gd can_report_friend, the shared report_popup.gd):
 ## - it shows only for an accepted friend while the server sends `friend_report_version` 1;
-## - the page opens on the reasons, a reason sends client.report_friend and says it was received;
+## - the pop-up opens on the reasons, a reason and Send report send client.report_friend and a toast says it was received;
 ## - a refused send (no longer friends) says so and leaves Report usable: nothing stays saved, so it can go again;
 ## - on a friend's overview opened by the flow, a tap on Report opens the reasons over it (the overview waits hidden and
-##   comes back on Cancel), and a tap on Block asks first, then blocks and closes the overview.
+##   stays up behind it and takes Back), and a tap on Block asks first, then blocks and closes the overview.
 const Client = preload("res://services/safety_client.gd")
 const Store = preload("res://services/safety_store.gd")
-const Screen = preload("res://presentation/safety_screen.gd")
+const ReportPopup = preload("res://presentation/report_popup.gd")
 const FriendsFlow = preload("res://presentation/friends_flow.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
@@ -21,6 +21,9 @@ const PEER := "GGGGGGGGGGGGGGGGGGGGGG"
 class FlowHost extends Node:
 	var relay_session: RefCounted
 	var application_backgrounded := false
+	var toasts: Array = []
+	func _toast(line: String) -> void:
+		toasts.append(line)
 	func _init(session: RefCounted) -> void:
 		relay_session = session
 
@@ -88,6 +91,7 @@ var failures := 0
 var refuse := false
 var nameless := false
 var posts: Array = []
+var toasts: Array = []
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -133,17 +137,23 @@ func _text(node: Node) -> String:
 	for child: Node in node.find_children("*", "Label", true, false): all += (child as Label).text + "\n"
 	return all
 
-func _settle(screen: Node) -> void:
+func _settle(_screen: Node) -> void:
 	for _i in 20:
 		await process_frame
-	while screen._busy: await process_frame
 
-func _screen(client: RefCounted) -> CanvasLayer:
-	var screen: CanvasLayer = Screen.new(client)
-	screen.friend_id = PEER
-	root.add_child(screen)
-	await _settle(screen)
-	return screen
+func _toast(line: String) -> void:
+	toasts.append(line)
+
+## The pop-up for `target` over the root, and the reason picked and sent as a player does: toggle, then Send report.
+func _popup(target: Dictionary) -> CanvasLayer:
+	var popup: CanvasLayer = ReportPopup.open(root, target, _toast)
+	await _settle(popup)
+	return popup
+
+func _send(popup: CanvasLayer, code: String) -> void:
+	(popup.find_child("Reason_" + code, true, false) as Button).button_pressed = true
+	popup.send_button.pressed.emit()
+	await _settle(popup)
 
 func _run() -> void:
 	# Shown with the capability for an accepted friend, hidden without it or for anyone else.
@@ -171,37 +181,26 @@ func _run() -> void:
 
 	var store := Store.new("user://friend-report-ui-" + str(Time.get_ticks_usec()))
 	var client := Client.new(null, _identity, store, _transport)
-	# Success: the reasons first, a reason sends the friend report, and the page says it was received.
-	var screen := await _screen(client)
-	_check(_button(screen, "Threats or harassment") != null and _text(screen).contains(PlayerCopy.SAFETY_SCREEN_25F225BDB8EB), "It opens on the reasons")
-	_button(screen, "Threats or harassment").pressed.emit()
-	await _settle(screen)
+	# Success: the reasons first, a reason and Send report send the friend report, and a toast says it was received.
+	var popup := await _popup({"name": "Pebble", "client": client, "friend": PEER})
+	_check(popup.find_child("Reason_harassment", true, false) != null and _text(popup).contains("Report Pebble?"), "It opens on the reasons, titled with the name")
+	await _send(popup, "harassment")
 	_check(posts.size() == 1 and posts[0].room_family == "friend" and posts[0].room_id == PEER and posts[0].reason == "harassment", "The reason goes as a friend report")
-	_check(_text(screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3) and client.pending_report().is_empty(), "It says the report was received")
-	screen.close()
+	_check(toasts[-1] == PlayerCopy.SAFETY_SCREEN_258F2B933FD3 and client.pending_report().is_empty() and not is_instance_valid(popup), "It says the report was received, and the pop-up is gone")
 	# Failure: no recent match says so, nothing stays saved, and Report can be used again.
 	refuse = true
-	screen = await _screen(client)
-	_button(screen, "Other inappropriate content").pressed.emit()
-	await _settle(screen)
-	_check(_text(screen).contains(PlayerCopy.PROFILE_REPORT_NEEDS_MATCH) and client.pending_report().is_empty(), "No recent match is said, and nothing stays saved")
-	screen.close()
+	popup = await _popup({"name": "Pebble", "client": client, "friend": PEER})
+	await _send(popup, "other")
+	_check(toasts[-1] == PlayerCopy.PROFILE_REPORT_NEEDS_MATCH and client.pending_report().is_empty(), "No recent match is said, and nothing stays saved")
 	refuse = false
-	screen = await _screen(client)
-	_button(screen, "Hateful content").pressed.emit()
-	await _settle(screen)
-	_check(posts.size() == 3 and _text(screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "Report goes again after a refused send")
-	screen.close()
+	popup = await _popup({"name": "Pebble", "client": client, "friend": PEER})
+	await _send(popup, "hate")
+	_check(posts.size() == 3 and toasts[-1] == PlayerCopy.SAFETY_SCREEN_258F2B933FD3, "Report goes again after a refused send")
 	# By seat: the same card and lines, the seat form goes out, and a refusal says the same thing.
-	var seat_screen: CanvasLayer = Screen.new(client)
-	seat_screen.seat_report = {"board": "relay-isles@3", "duel_id": "ab12".repeat(8), "seat": 1}
-	root.add_child(seat_screen)
-	await _settle(seat_screen)
-	_check(_button(seat_screen, "Threats or harassment") != null and _text(seat_screen).contains(PlayerCopy.SAFETY_SCREEN_25F225BDB8EB), "The seat report opens on the same reasons")
-	_button(seat_screen, "Threats or harassment").pressed.emit()
-	await _settle(seat_screen)
-	_check(posts[-1].room_family == "duel" and posts[-1].duel.seat == 1 and not str(posts[-1]).contains(PEER) and _text(seat_screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "The seat goes as a duel report with no player id, and it says received")
-	seat_screen.close()
+	popup = await _popup({"name": "", "client": client, "seat": {"board": "relay-isles@3", "duel_id": "ab12".repeat(8), "seat": 1}})
+	_check(_text(popup).contains(PlayerCopy.REPORT_POPUP_UNNAMED), "An unnamed stranger is titled Report this player?")
+	await _send(popup, "harassment")
+	_check(posts[-1].room_family == "duel" and posts[-1].duel.seat == 1 and not str(posts[-1]).contains(PEER) and toasts[-1] == PlayerCopy.SAFETY_SCREEN_258F2B933FD3, "The seat goes as a duel report with no player id, and it says received")
 	await _overview()
 	await _entry_points()
 	await _identity_everywhere()
@@ -235,30 +234,25 @@ func _overview() -> void:
 	var block: Button = page.find_child("ProfileBlock", true, false)
 	_check(report != null and block != null, "The overview has Report and Block")
 	if report == null or block == null: return
-	# Report: the reasons open over the overview, which waits hidden; Cancel brings it back.
+	# Report: the pop-up opens over the overview, which stays up behind it; its X closes it without sending.
 	report.pressed.emit()
-	var safety: CanvasLayer = flow._safety_page
-	_check(is_instance_valid(safety) and safety.is_inside_tree() and safety.friend_id == PEER, "Report opens the report page for this friend")
-	if not is_instance_valid(safety): return
-	await _settle(safety)
-	_check(_button(safety, "Threats or harassment") != null and _text(safety).contains(PlayerCopy.SAFETY_SCREEN_25F225BDB8EB) and not page.visible, "It opens on the reasons, over the hidden overview")
+	var popup: CanvasLayer = flow._safety_page
+	_check(is_instance_valid(popup) and popup.is_inside_tree() and page.visible, "Report opens the pop-up over the overview")
+	if not is_instance_valid(popup): return
+	await _settle(popup)
+	_check(popup.find_child("Reason_harassment", true, false) != null and _text(popup).contains("Report Pebble?"), "It opens on the reasons, titled with the name")
 	report.pressed.emit()
-	_check(flow._safety_page == safety, "A second tap opens no second page")
-	_button(safety, "Cancel").pressed.emit()
-	await _settle(page)
-	_check(not is_instance_valid(safety) and page.visible and is_instance_valid(page), "Cancel closes it and the overview shows again")
-	# Report again from the same overview, then a reason sends and says so.
-	report.pressed.emit()
-	safety = flow._safety_page
-	await _settle(safety)
+	_check(flow._safety_page == popup, "A second tap opens no second pop-up")
 	var sent := posts.size()
-	_button(safety, "Hateful content").pressed.emit()
-	await _settle(safety)
-	_check(posts.size() == sent + 1 and posts[-1].room_id == PEER and _text(safety).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "A second Report sends and says it was received")
-	_button(safety, "Back").pressed.emit()
+	(popup.modal.find_child("ModalClose", true, false) as Button).pressed.emit()
 	await _settle(page)
-	_check(page.visible, "Back shows the overview again")
-	# Block: asks first, then blocks this friend and the overview closes with a line.
+	_check(not is_instance_valid(popup) and page.visible and posts.size() == sent, "X closes it without sending, and the overview is still there")
+	# Report again from the same overview, then a reason and Send report send it and say so.
+	report.pressed.emit()
+	popup = flow._safety_page
+	await _settle(popup)
+	await _send(popup, "hate")
+	_check(posts.size() == sent + 1 and posts[-1].room_id == PEER and host.toasts[-1] == PlayerCopy.SAFETY_SCREEN_258F2B933FD3 and page.visible, "A second Report sends and says it was received")
 	block.pressed.emit()
 	await _settle(page)
 	var modal: Control = page.find_child("ProfileBlockModal", true, false)
@@ -313,36 +307,29 @@ func _entry_points() -> void:
 		if report == null: continue
 		var sent := posts.size()
 		report.pressed.emit()
-		var safety: CanvasLayer = flow._safety_page
-		_check(is_instance_valid(safety) and safety.visible and safety.is_inside_tree() and safety.get_parent() == page.get_parent(), "%s: the reasons page is up in the overview's parent" % label)
-		if not is_instance_valid(safety): continue
-		await _settle(safety)
-		var under: Node = page.get_parent()
-		_check(safety.layer > page.layer and (not under is CanvasLayer or safety.layer > (under as CanvasLayer).layer), "%s: the reasons draw above the overview and the screen under it" % label)
-		_check(not page.visible and _button(safety, "Threats or harassment") != null, "%s: the overview waits hidden, the reasons show" % label)
-		_button(safety, "Cancel").pressed.emit()
+		var popup: CanvasLayer = flow._safety_page
+		_check(is_instance_valid(popup) and popup.is_inside_tree() and popup.get_parent() == page, "%s: the pop-up is up over the overview" % label)
+		if not is_instance_valid(popup): continue
+		await _settle(popup)
+		_check(popup.layer > page.layer and popup.modal.get_viewport_rect().size.y >= popup.modal.find_child("ModalPanel", true, false).size.y and popup.find_child("Reason_harassment", true, false) != null, "%s: it draws above the overview and fits the screen" % label)
+		popup.go_back()
 		await _settle(page)
-		_check(page.visible and (not is_instance_valid(flow._safety_page) or flow._safety_page.is_queued_for_deletion()), "%s: Cancel returns to the overview" % label)
+		_check(page.visible and (not is_instance_valid(flow._safety_page) or flow._safety_page.is_queued_for_deletion()) and posts.size() == sent, "%s: Back closes it without sending" % label)
 		report.pressed.emit()
-		safety = flow._safety_page
-		await _settle(safety)
-		_button(safety, "Hateful content").pressed.emit()
-		await _settle(safety)
-		_check(posts.size() == sent + 1 and _text(safety).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "%s: a reason sends and says it was received" % label)
-		_button(safety, "Back").pressed.emit()
-		await _settle(page)
-		_check(page.visible and is_instance_valid(page) and not page.is_queued_for_deletion(), "%s: Back shows the overview again" % label)
+		popup = flow._safety_page
+		await _settle(popup)
+		await _send(popup, "hate")
+		_check(posts.size() == sent + 1 and host.toasts[-1] == PlayerCopy.SAFETY_SCREEN_258F2B933FD3, "%s: a reason sends and says it was received" % label)
+		_check(page.visible and is_instance_valid(page) and not page.is_queued_for_deletion(), "%s: the overview is still there" % label)
 		page.close()
 		await process_frame
 	# A room's own Report (the hub, a room panel) opens under a screen on layer 50: it still draws and takes taps above it.
 	var under := CanvasLayer.new()
 	under.layer = 50
 	root.add_child(under)
-	var room_safety: CanvasLayer = Screen.new(Client.new(null, _identity, Store.new("user://friend-report-ui-room-" + str(Time.get_ticks_usec())), _transport), {"room_family": "relay", "room_id": "RRRRRRRRRRRRRRRRRRRRRR", "peer_id": PEER, "photos": []})
-	room_safety.open_on = "report"
-	under.add_child(room_safety)
-	await _settle(room_safety)
-	_check(room_safety.layer > under.layer and _button(room_safety, "Threats or harassment") != null and _button(room_safety, "Read community rules") == null, "A room's Report opens on the reasons, above the screen it was opened from")
+	var room_popup: CanvasLayer = ReportPopup.open(under, {"name": "", "client": Client.new(null, _identity, Store.new("user://friend-report-ui-room-" + str(Time.get_ticks_usec())), _transport), "room": {"room_family": "relay", "room_id": "RRRRRRRRRRRRRRRRRRRRRR", "peer_id": PEER, "photos": []}}, _toast)
+	await _settle(room_popup)
+	_check(room_popup.layer > under.layer and room_popup.find_child("Reason_harassment", true, false) != null, "A room's Report opens on the reasons, above the screen it was opened from")
 	under.queue_free()
 	host.queue_free()
 	await process_frame

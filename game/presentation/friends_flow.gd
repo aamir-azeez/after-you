@@ -43,7 +43,7 @@ const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const Safety = preload("res://services/safety_client.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const Usernames = preload("res://services/usernames.gd")
-const SafetyScreen = preload("res://presentation/safety_screen.gd")
+const ReportPopup = preload("res://presentation/report_popup.gd")
 const ProfilePage = preload("res://presentation/profile_page.gd")
 const ProfileClient = preload("res://services/profile_client.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
@@ -69,7 +69,7 @@ var _return_home := false
 ## The profile page up now, the kept profile reads (services/profile_client.gd) and the safety page a Report opened.
 var _profile_page: CanvasLayer
 var _profile_client: RefCounted
-var _safety_page: CanvasLayer
+var _safety_page: CanvasLayer  # the report pop-up
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -379,22 +379,17 @@ func can_report_player(id: String) -> bool:
 func can_report_seat(seat_report: Dictionary) -> bool:
 	return not seat_report.is_empty() and host.relay_session != null and host.relay_session.seat_report_supported()
 
-## Report from any player's overview, whatever opened it (Friends, a duel result, a room, a board): the safety page
-## opens in the overview's own parent and ABOVE it (layer), so it is the top-most input owner; the overview waits
-## hidden behind it and comes back on Cancel, Back or a sent report. Nothing opens without a live overview.
+## Report from any player's overview, whatever opened it (Friends, a duel result, a room, a board): the shared
+## report pop-up (report_popup.gd) opens over the overview, which stays up behind its dim and takes Back through
+## the page (hold_modal). Nothing opens without a live overview.
 func _report_friend(page: CanvasLayer, friend: String, seat_report: Dictionary = {}) -> void:
 	if is_instance_valid(_safety_page) and not _safety_page.is_queued_for_deletion(): return
 	if not is_instance_valid(page) or not page.is_inside_tree() or host.application_backgrounded: return
-	page.visible = false
-	var back := func() -> void:
-		if is_instance_valid(page): page.visible = true
-	_safety_page = SafetyScreen.new(Safety.new(host.api, host._relay_identity), {}, back, back)
-	_safety_page.friend_id = friend
-	_safety_page.seat_report = seat_report
-	page.get_parent().add_child(_safety_page)
-	# Its _ready sets layer 50, the Friends screen's own layer (a tie that tree order does not settle across
-	# parents): raise it over the overview after that, or the reasons draw behind Friends and eat the taps.
-	_safety_page.layer = page.layer + 10
+	var target := {"name": page.shown_name(), "client": Safety.new(host.api, host._relay_identity)}
+	if seat_report.is_empty(): target["friend"] = friend
+	else: target["seat"] = seat_report
+	_safety_page = ReportPopup.open(page, target, host._toast)
+	page.hold_modal(_safety_page.modal)
 
 ## A leaderboard run's replay in the shared replay viewer, full screen as Replays
 ## plays one (presentation/shared_replay_launch.gd). Friends and the board hide

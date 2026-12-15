@@ -1831,12 +1831,10 @@ func _play_shared_entries(entries: Array) -> void:
 	SharedReplayLaunch.show(host,view)
 
 func _leave_shared_replay() -> void:
-	var blocked: bool = is_instance_valid(host.shared_replay_child) and host.shared_replay_child.blocked_exit
 	SharedReplayLaunch.close(host)
 	host.ui.visible=true
 	host.lifecycle_generation+=1
-	if blocked: show_shared_replays()
-	elif host._relay_identity().ready: show_shared_replay_room(shared_replay_room)
+	if host._relay_identity().ready: show_shared_replay_room(shared_replay_room)
 	else: show_shared_replays()
 
 ## After leaving a chapter room's play (Main's _leave_online_relay), saves that

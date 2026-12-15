@@ -54,7 +54,7 @@ const CREAM := Color("eceddb")
 const MODE_ROOMS := "rooms"
 const RefreshClock = preload("res://services/refresh_schedule.gd")
 const QueueClient = preload("res://services/queue_client.gd")
-const SafetyScreen = preload("res://presentation/safety_screen.gd")
+const ReportPopup = preload("res://presentation/report_popup.gd")
 const Safety = preload("res://services/safety_client.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
@@ -103,7 +103,7 @@ var _live_reads := RefreshClock.new()
 ## The queue's own read while Your rooms is up and a queue waits (REFRESH QUEUE_INTERVAL_MS), and a Match found card shown now.
 var _queue_reads := RefreshClock.new()
 var _match_card: Control
-var _safety_page: CanvasLayer
+var _safety_page: CanvasLayer  # the report pop-up
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -248,7 +248,8 @@ func is_open() -> bool:
 
 ## Android Back or Escape while the hub is up: the hub's own Back.
 func go_back() -> void:
-	screen.go_back()
+	if is_instance_valid(_safety_page) and not _safety_page.is_queued_for_deletion(): _safety_page.go_back()
+	else: screen.go_back()
 
 ## Draws the chapter cards again, for a change in hosting access.
 func redraw_chapters() -> void:
@@ -559,7 +560,7 @@ func _add_partner_friend(room: Dictionary, partner: String) -> void:
 func _stranger_room(room: Dictionary) -> bool:
 	return queue_on() and queue().stranger_room("friend", str(room.get("room_id", "")))
 
-## Report or block from a stranger-matched room's menu: the shared reasons page, with the room named.
+## Report from a stranger-matched room's menu: the shared report pop-up, with the room named.
 func _report_partner(room: Dictionary) -> void:
 	var hub := screen
 	if not is_open() or is_instance_valid(_safety_page) or not _stranger_room(room): return
@@ -569,9 +570,8 @@ func _report_partner(room: Dictionary) -> void:
 	var done := func() -> void:
 		_safety_page = null
 		if is_instance_valid(hub): hub.refresh()
-	_safety_page = SafetyScreen.new(Safety.new(host.api, host._relay_identity, null, Callable(), host._room_context_factory()), context, done, done)
-	_safety_page.open_on = "report"
-	hub.add_child(_safety_page)
+	var target := {"name": _member_name(partner, room), "client": Safety.new(host.api, host._relay_identity, null, Callable(), host._room_context_factory()), "room": context}
+	_safety_page = ReportPopup.open(hub, target, host._toast, done)
 
 ## A member's name on a room's card ("" for this player). In a public duel's room the partner
 ## is who the duel says (services/room_partner_names.gd), never "a friend" for a stand-in id.

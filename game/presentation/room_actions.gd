@@ -83,7 +83,7 @@ const ACTIONS := {
 	"add_friend": {"text": PlayerCopy.ROOM_ADD_FRIEND, "icon": preload("res://assets/ui/social/plus.svg"), "when": ["online", "partner_addable"]},
 	"friend_requested": {"text": PlayerCopy.ROOM_FRIEND_REQUESTED, "icon": preload("res://assets/ui/check.svg"), "when": ["online", "partner_requested"]},
 	"safety": {"text": PlayerCopy.REPORT_OR_BLOCK, "icon": Icons.REPORT, "when": ["online", "safety"]},
-	# The panel's two icon buttons beside the partner's name: the shared reasons page, and Block's question.
+	# The panel's two icon buttons beside the partner's name: the shared report pop-up, and Block's question.
 	"report": {"text": PlayerCopy.ROOM_REPORT, "icon": Icons.REPORT, "when": ["online", "safety"]},
 	"block": {"text": PlayerCopy.ROOM_BLOCK, "icon": preload("res://assets/ui/room/block.svg"), "when": ["online", "safety"]},
 	"back": {"button": "back", "when": []},

@@ -1,6 +1,6 @@
 extends CanvasLayer
 const PlayerCopy = preload("res://presentation/player_copy.gd")
-## Explicit community rules, reporting and blocking. Back stays available.
+## Explicit community rules and blocking. Back stays available. Reporting is the shared pop-up (report_popup.gd).
 const Client = preload("res://services/safety_client.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const BACK_ICON = preload("res://assets/ui/back.svg")
@@ -9,16 +9,11 @@ const Modal = preload("res://presentation/in_game_modal.gd")
 const RulesCard = preload("res://presentation/kit/rules_card.gd")
 const ContactButton = preload("res://presentation/kit/contact_button.gd")
 const ContactUs = preload("res://services/contact_us.gd")
-const REASONS := [["Sexual content", "sexual_content"], ["Child safety", "child_safety"], ["Threats or harassment", "harassment"], ["Hateful content", "hate"], ["Someone's private information", "privacy"], ["Other inappropriate content", "other"]]
 var client: RefCounted
 var context: Dictionary = {}
 var terms_only := false
-## A friend's id when the page opens straight on their report (Friends profile): reasons, then client.report_friend.
-var friend_id := ""
-## A public duel stranger's seat {board, duel_id, seat} when the page opens on their report (a duel result's profile); the server names no id.
-var seat_report: Dictionary = {}
-## A room's Report or Block button (room context): "report" opens on the reasons, "block" on the question, over the
-## screen it was opened from, never on the community page ("" = that page, as Settings opens it). Cancel closes.
+## A room's Block button (room context): "block" opens on the question, over the screen it was opened from, never
+## on the community page ("" = that page, as Settings opens it). Cancel closes.
 var open_on := ""
 var _closed: Callable
 var _blocked: Callable
@@ -30,7 +25,6 @@ var _alive := true
 var _busy := false
 var _message := ""
 var _page := "home"
-var _photo: Variant = null
 var _heading_font: FontVariation
 ## Rules only (the photo flow): the rules as a card over the photo (rules_card.gd), never a full page.
 var _card: Control
@@ -97,7 +91,7 @@ func _ready() -> void:
 	SafeArea.watch(self, _layout)
 	_layout()
 	if not _owner_context.is_empty() and not Client.valid_room(context): open_on = ""
-	if _direct(): _page = open_on if open_on in ["report", "block"] else "report"
+	if _direct(): _page = "block"
 	_render()
 	if not _owner_context.is_empty(): await _load()
 
@@ -150,12 +144,6 @@ func _render() -> void:
 		_label(PlayerCopy.photo_words(PlayerCopy.SAFETY_SCREEN_BF2F0442C98C, PlayerCopy.SAFETY_SCREEN_BF2F0442C98C_NO_PHOTOS))
 		_button("Back", close)
 		return
-	if _page == "report":
-		_label("Report this photo" if _photo is Dictionary else "Report this player", 25)
-		_label(PlayerCopy.SAFETY_SCREEN_25F225BDB8EB)
-		for reason: Array in REASONS: _button(reason[0], func(): _report(reason[1]))
-		_button("Cancel", close if _direct() else func(): _page = "home"; _render())
-		return
 	if _page == "done":
 		_button("Back", close)
 		return
@@ -163,7 +151,7 @@ func _render() -> void:
 		_label("Block this player?", 25)
 		_label(PlayerCopy.photo_words(PlayerCopy.SAFETY_SCREEN_2FEE2DCBAAB6, PlayerCopy.SAFETY_SCREEN_2FEE2DCBAAB6_NO_PHOTOS))
 		_button("Block player", _block)
-		_button("Cancel", close if open_on == "block" else func(): _page = "home"; _render())
+		_button("Cancel", close if _direct() else func(): _page = "home"; _render())
 		return
 	if _page == "clear_report":
 		_label(PlayerCopy.SAFETY_SCREEN_9922536928E7, 25)
@@ -191,11 +179,6 @@ func _render() -> void:
 			# Hidden while the last refusal is one that sending again cannot change.
 			if client.retry_helps: _button("Retry same report", func(): _report_request(true))
 			_button("Clear local report request…", func(): _page = "clear_report"; _render())
-		if Client.valid_room(context):
-			var photos: Array = context.get("photos", [])
-			for index in range(photos.size()):
-				var photo: Dictionary = photos[index].duplicate(true)
-				_button("Report photo " + str(index + 1), func(): _photo = photo; _page = "report"; _render(), pending.is_empty())
 		var blocked: Array = client.blocked_players()
 		if not blocked.is_empty():
 			_label("Players you blocked", 25)
@@ -273,25 +256,9 @@ func _unblock_duel(handle: String) -> void:
 	_message = "" if ok else client.last_error
 	_render()
 
-## Whether the page opened straight on a profile's report (by id or by seat), not from the safety home.
+## Whether the page opened straight on Block's question, not from the safety home.
 func _direct() -> bool:
-	return not friend_id.is_empty() or not seat_report.is_empty() or not open_on.is_empty()
-
-func _report(reason: String) -> void:
-	if _busy or not _current(): return
-	_busy = true
-	_render()
-	var ok: bool
-	if not seat_report.is_empty(): ok = await client.report_seat(str(seat_report.board), str(seat_report.duel_id), int(seat_report.seat), reason)
-	elif friend_id.is_empty(): ok = await client.report(context, reason, _photo)
-	else: ok = await client.report_friend(friend_id, reason)
-	if not _current(): return
-	_busy = false
-	_page = "done" if _direct() else "home"
-	friend_id = ""
-	seat_report = {}
-	_message = PlayerCopy.SAFETY_SCREEN_258F2B933FD3 if ok else client.last_error
-	_render()
+	return open_on == "block"
 
 func _report_request(retry: bool) -> void:
 	if _busy or not _current(): return
