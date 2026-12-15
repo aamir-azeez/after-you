@@ -315,7 +315,7 @@ func _layout(size: Vector2i) -> void:
 	var presses := [0]
 	pill.pressed.connect(func(): presses[0] += 1)
 	await _tap(made[0], box.get_center(), WOBBLE)
-	for frame: int in range(4): await process_frame
+	await _settle()
 	var card := _card(app)
 	_check(presses[0] == 1 and card != null, "A wobbling tap on the button opens the card once at " + str(size))
 	if card != null:
@@ -657,9 +657,17 @@ func _move(target: Viewport, at: Vector2, relative: Vector2) -> void:
 	drag.velocity = relative * 60.0
 	target.push_input(drag, true)
 
+## Two frames, then until the card's rise-in (InGameModal.rise_in) has landed, so
+## every measure is of the card at rest.
 func _settle() -> void:
 	await process_frame
 	await process_frame
+	for frame: int in range(600):
+		var rising := false
+		for center: Node in root.find_children("ModalCenter", "Control", true, false):
+			if absf((center as Control).position.y) > 0.01: rising = true
+		if not rising: return
+		await process_frame
 
 func _check(condition: bool, description: String) -> void:
 	checks += 1
