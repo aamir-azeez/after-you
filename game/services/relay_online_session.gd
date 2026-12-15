@@ -893,6 +893,7 @@ func _ordinary_coordinator() -> RefCounted:
 	result.redo_sink = _note_polled_redo
 	result.own_turn_look_sink = _note_own_turn_look
 	result.pollen_finished_sink = _note_finished_room
+	result.pollen_stages_sink = _note_pollen_stages
 	result.restore_replay_transfer = restore_complete_replay
 	result.recover_replay_operation = recover_transferred_operation
 	return result
@@ -1509,8 +1510,19 @@ func _note_pollen(room: String, recording_hash: String, pollen: Variant, finishe
 	var store: RefCounted = PollenWallet.shared()
 	if scope.is_empty() or not store.enabled(str(scope.server), str(scope.owner)): return
 	if finished: store.mark_cleared(str(scope.server), str(scope.owner), "room:" + room)
+	# Stage pay (backend STAGE_POLLEN): a turn that pays nothing itself has nothing to claim.
+	store.note_stage_pay(str(scope.server), str(scope.owner), pollen)
+	if pollen is Dictionary and pollen.get("stage_pay") == true: return
 	if store.note_receipt(str(scope.server), str(scope.owner), room, recording_hash, pollen): return
 	store.queue_claim(str(scope.server), str(scope.owner), room, recording_hash)
+
+## A room read's stage receipts (stage pay): kept for the stage cleared card, with
+## a claim for the latest closing turn when its receipt did not come (PollenWallet note_stages).
+func _note_pollen_stages(room: String, pollen: Variant, closing: String) -> void:
+	var scope := nickname_scope()
+	var store: RefCounted = PollenWallet.shared()
+	if scope.is_empty() or not store.enabled(str(scope.server), str(scope.owner)): return
+	store.note_stages(str(scope.server), str(scope.owner), room, pollen, closing)
 
 ## A room this player saw finished by the other player: its first clear waits to be claimed,
 ## so a partner credit that did not land when the chapter finished is recovered.

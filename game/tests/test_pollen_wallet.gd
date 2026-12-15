@@ -42,6 +42,7 @@ func _run() -> void:
 	_damaged_file()
 	_clear_owner()
 	_rooms_api()
+	_stage_pay()
 	_result_line()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
@@ -258,13 +259,49 @@ func _clear_owner() -> void:
 func _rooms_api() -> void:
 	_check(PollenWallet.HEADER in RoomsApi.capability_headers(HTTPClient.METHOD_GET, "/v2/capabilities"), "The capability asks for Pollen")
 	_check(PollenWallet.HEADER in RoomsApi.capability_headers(HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/turns"), "So does a turn")
-	for case: Array in [[HTTPClient.METHOD_GET, "/v2/rooms/" + ROOM], [HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/fork"], [HTTPClient.METHOD_GET, "/v1/room-inbox"], [HTTPClient.METHOD_POST, "/v2/rooms"]]:
+	_check(PollenWallet.HEADER in RoomsApi.capability_headers(HTTPClient.METHOD_GET, "/v2/rooms/" + ROOM), "So does a room read, for its stage receipts")
+	for case: Array in [[HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/fork"], [HTTPClient.METHOD_GET, "/v1/room-inbox"], [HTTPClient.METHOD_POST, "/v2/rooms"]]:
 		_check(not PollenWallet.HEADER in RoomsApi.capability_headers(case[0], case[1]), "%s does not" % case[1])
 	var api := RoomsApi.new()
 	var body := JSON.stringify({"receipt": {"turn_id": "t0-0-a"}, "room": {"room_id": ROOM}, "pollen": {"schema_version": 1, "pending": true}}).to_utf8_buffer()
 	var result: Dictionary = api._result([HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), body], HTTPClient.METHOD_POST, "/v2/rooms/" + ROOM + "/turns")
 	_check(result.get("pollen") == {"schema_version": 1.0, "pending": true} and not result.data.has("pollen") and result.data.keys() == ["receipt", "room"], "The credit leaves the turn reply, so the receipt kept is unchanged")
 	api.free()
+
+## Stage pay (backend STAGE_POLLEN): what turns it on and off, and how a room
+## read's stage receipts become this player's results.
+func _stage_pay() -> void:
+	var stage := PollenWallet.checked_receipt(_receipt(116.0, 116.0, {"stage": true}))
+	_check(stage.turn.get("stage") == true and not PollenWallet.checked_receipt(_receipt()).turn.has("stage"), "A stage's receipt keeps its mark; a turn's has none")
+	_check(PollenWallet.checked_receipt(_receipt(116.0, 116.0, {"stage": 1.0})).is_empty(), "A broken stage mark drops the receipt")
+	var path := _path("stage-pay")
+	var store: RefCounted = PollenWallet.new(path)
+	_check(not store.stage_pay(SERVER, ME), "Off until a server says")
+	store.note_stage_pay(SERVER, ME, {"schema_version": 1.0, "pending": true})
+	_check(not store.stage_pay(SERVER, ME), "A pending answer says nothing")
+	store.note_stage_pay(SERVER, ME, {"schema_version": 1.0, "stage_pay": true})
+	_check(store.stage_pay(SERVER, ME) and PollenWallet.new(path).stage_pay(SERVER, ME), "A turn that pays nothing itself turns it on, kept through a restart")
+	_check(not store.stage_pay(SERVER, OTHER), "per player")
+	store.note_stage_pay(SERVER, ME, _receipt())
+	_check(not store.stage_pay(SERVER, ME), "A turn's own receipt (a server that pays per turn) turns it off")
+	store.note_stage_pay(SERVER, ME, _receipt(116.0, 116.0, {"stage": true}))
+	_check(store.stage_pay(SERVER, ME), "and a stage's receipt on again")
+	# A room read's stage receipts, by the closing turn's hash.
+	store = _store()
+	store.note_receipt(SERVER, ME, ROOM, _hash(1), _receipt())
+	_check(store.stage_result(SERVER, ME, ROOM).is_empty(), "A turn's result is not a stage's")
+	store.note_stages(SERVER, ME, ROOM, {"schema_version": 1.0, "stages": {_hash(2): _receipt(116.0, 214.0, {"stage": true}), "nothex": _receipt(1.0, 1.0, {"stage": true})}}, _hash(2))
+	_check(store.stage_pay(SERVER, ME) and not store.result_for(SERVER, ME, ROOM, _hash(2)).is_empty() and store.result_for(SERVER, ME, ROOM, "nothex").is_empty(), "A room read keeps each good stage receipt and turns stage pay on")
+	_check(store.stage_result(SERVER, ME, ROOM) == {"room_id": ROOM, "recording_hash": _hash(2)} and store.claims(SERVER, ME).is_empty(), "It is the stage's line to show, with nothing left to claim")
+	store.mark_shown(SERVER, ME, ROOM, _hash(2))
+	store.note_stages(SERVER, ME, ROOM, {"schema_version": 1.0, "stages": {_hash(2): _receipt(116.0, 214.0, {"stage": true})}}, _hash(2))
+	_check(store.result_shown(SERVER, ME, ROOM, _hash(2)), "The same receipt read again stays shown")
+	store.note_stages(SERVER, ME, ROOM, {"schema_version": 1.0, "stages": {}}, _hash(3))
+	_check(store.claims(SERVER, ME).map(func(entry: Dictionary) -> String: return entry.recording_hash) == [_hash(3)], "A closing turn whose receipt did not come waits as a claim")
+	store.note_stages(SERVER, ME, ROOM, {"schema_version": 1.0, "stages": {_hash(3): _receipt(93.0, 307.0, {"stage": true})}}, _hash(3))
+	_check(store.claims(SERVER, ME).is_empty() and store.stage_result(SERVER, ME, ROOM).recording_hash == _hash(3), "and goes when a later read brings it")
+	store.note_stages(SERVER, ME, ROOM, {"schema_version": 1.0}, _hash(4))
+	_check(store.claims(SERVER, ME).is_empty(), "A read with no stages (a server that pays per turn) claims nothing")
 
 func _result_line() -> void:
 	var receipt := PollenWallet.checked_receipt(_receipt(98.0, 98.0))

@@ -30,14 +30,14 @@ import { purse } from "./pollen/currency";
 import type { ProfileSource } from "./profile";
 import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
-import { creditClear, creditSoloClear, creditTurn, dropWallet, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
+import { creditClear, creditSoloClear, creditTurn, dropWallet, stageReceipts, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
 import { dropStats, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
 import type { TurnFacts } from "./pollen/turn-facts";
 import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, spend, wardrobeView, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
 import { dropEarned, validEarnedItems } from "./pollen/earned";
-import { anyBundlesOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, type WardrobeMode } from "./pollen/features";
+import { anyBundlesOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
 import { fruitHistoryView, fruitsView, type FruitsView } from "./pollen/fruits-view";
 import { abilitiesView, type AbilitiesView } from "./pollen/abilities";
 import { duelMoment, settleAchievements, settleStartedAchievements, type Moment } from "./pollen/achievements";
@@ -283,12 +283,13 @@ export class Player extends DurableObject<Env> {
    * `pollen` (a turn while Pollen earning is on) the player's Full Journey end. With `packs` (a turn from
    * a phone that sends faces beyond the everyday ones) also every face the player owns, for v2/face-packs.ts.
    */
-  authorizeRoom(deviceHash: string, roomId: string, pollen = false, looks = false, packs = false): { authorized: boolean; linked: boolean; platform?: boolean; safety_token?: string; display_name?: string | null; fj_until?: number; look?: Look; owned_faces?: string[] } {
+  /** `stages`: a room read while stage pay is on (pollen/routes.ts pollenStagesRoute) also carries this member's stage receipts for the room, read in this same call. */
+  authorizeRoom(deviceHash: string, roomId: string, pollen = false, looks = false, packs = false, stages = false): { authorized: boolean; linked: boolean; platform?: boolean; safety_token?: string; display_name?: string | null; fj_until?: number; look?: Look; owned_faces?: string[]; pollen_stages?: Record<string, PollenReceipt> } {
     const identity = this.authorized(deviceHash);
     if (!identity) return { authorized: false, linked: false };
     const linked = this.ctx.storage.sql.exec("SELECT 1 FROM rooms WHERE room_id=?", roomId).toArray().length > 0;
     return { authorized: true, linked, platform: identity.platform_linked === true, safety_token: this.safetyToken, display_name: identity.display_name ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks),
-      ...(packs ? { owned_faces: ownedFaceIds(this.ctx.storage) } : {}) };
+      ...(packs ? { owned_faces: ownedFaceIds(this.ctx.storage) } : {}), ...(stages && linked ? { pollen_stages: stageReceipts(this.ctx.storage, roomId, Date.now()) } : {}) };
   }
   /**
    * authorize() plus the wallet or its history (GET /v1/pollen and /v1/pollen/history), from one call.
@@ -620,7 +621,7 @@ export class Player extends DurableObject<Env> {
   /** Binding only: a friend duel's win bonus, once per duel (pollen/duel-pay.ts). */
   creditDuelWin(owner: string, win: DuelWin): Outcome<DuelWinAnswer> {
     const done = this.markBalance(owner, "duel_win", null);
-    const credited = creditDuelWin(this.ctx.storage, win, Date.now(), this.pollenActive(owner), RATES, this.fruitMoment({ duel_win: true }));
+    const credited = creditDuelWin(this.ctx.storage, win, Date.now(), this.pollenActive(owner), RATES, { ...this.fruitMoment({ duel_win: true }), taper: stagePayOn(this.env) });
     done();
     if (credited.ok) this.stats(now => noteDuel(this.ctx.storage, { duel_id: win.duel_id, won: true }, now, this.levelsOn()));
     return credited;
@@ -647,7 +648,7 @@ export class Player extends DurableObject<Env> {
     if (extra.room_id !== null && active()) this.stats(at => noteDuel(this.ctx.storage, { duel_id: extra.duel_id, won: win !== undefined }, at, this.levelsOn()));
     // A public duel's win never counts as a friend duel win: it counts toward the public wins, and finishing one is its own goal.
     const answer = { extra: creditDuelExtra(this.ctx.storage, extra, now, active, RATES, this.fruitMoment({ public_duel: true })),
-      ...(win ? { win: creditDuelWin(this.ctx.storage, win, now, active, RATES, { ...this.fruitMoment({ public_win: true }), public: true, trusted: isTester(this.env, owner) }) } : {}) };
+      ...(win ? { win: creditDuelWin(this.ctx.storage, win, now, active, RATES, { ...this.fruitMoment({ public_win: true }), public: true, trusted: isTester(this.env, owner), taper: stagePayOn(this.env) }) } : {}) };
     done();
     return answer;
   }

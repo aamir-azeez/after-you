@@ -24,6 +24,8 @@ import { APP_STORE_BUNDLES_READY, APP_STORE_FRUIT_PACKS_READY, PLAY_FRUIT_PACKS_
  * off: no capability, no wallet part, no charge, no face field.
  */
 export function earningOn(env: ServerVars): boolean { return flags.pollenEarn(env) && pollenSecret(env) !== null; }
+/** Stage pay (STAGE_POLLEN) needs earning: a completed stage pays both members from the closing turn's facts, and the turn's own facts are frozen only then. */
+export function stagePayOn(env: ServerVars): boolean { return earningOn(env) && flags.stagePollen(env); }
 export function wardrobeOn(env: ServerVars): boolean { return earningOn(env) && flags.pollenWardrobe(env); }
 export function shopOn(env: ServerVars): boolean { return wardrobeOn(env) && flags.pollenShop(env); }
 /** Face cosmetics (FACE_SINGLES): need the wardrobe, which holds what is owned and the loadout beside the look; buying one needs the shop too. */

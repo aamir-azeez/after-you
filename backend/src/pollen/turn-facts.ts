@@ -31,6 +31,15 @@ export type TurnFacts = {
   duel?: true;
   /** Only beside `duel`, in a public duel's room (duels/room-link.ts duelHeld): the premium is held until the duel ends. */
   duel_held?: true;
+  /**
+   * Stage pay (STAGE_POLLEN, POLLEN-RULES.md "Stage pay"): facts frozen once per completed stage by its closing turn,
+   * for both members. `ticks` is then the stage's time on the open turns timeline (both pips), `tries` 1 when no turn of
+   * the stage was restarted (1 + the stage's restarts otherwise, or null when a phone kept no count), and `role` the
+   * member's pip ("a" the host's, "b" the guest's), so each member has one weekly slot per stage and pip as before.
+   * `partner_id` names the other member, whose own view partnerFacts gives. Absent everywhere else.
+   */
+  stage?: true;
+  partner_id?: string;
 };
 
 const [FACTS, MEMBERS] = POLLEN_ROOM_TABLES;
@@ -45,9 +54,11 @@ const KEYS = ["schema_version", "room_id", "recording_hash", "turn_id", "player_
 /** The exact shape, as the Player checks facts that reach it. */
 export function validTurnFacts(value: unknown): value is TurnFacts {
   if (!isObject(value)) return false;
-  const duel = Object.hasOwn(value, "duel"), held = Object.hasOwn(value, "duel_held");
+  const duel = Object.hasOwn(value, "duel"), held = Object.hasOwn(value, "duel_held"), stage = Object.hasOwn(value, "stage");
   if (duel && value.duel !== true || held && (value.duel_held !== true || !duel)) return false;
-  if (Object.keys(value).length !== KEYS.length + Number(duel) + Number(held) || !KEYS.every(key => Object.hasOwn(value, key))) return false;
+  if (stage && (value.stage !== true || typeof value.partner_id !== "string" || !ID_PATTERN.test(value.partner_id) || value.partner_id === value.player_id || value.together !== true)) return false;
+  if (!stage && Object.hasOwn(value, "partner_id")) return false;
+  if (Object.keys(value).length !== KEYS.length + Number(duel) + Number(held) + 2 * Number(stage) || !KEYS.every(key => Object.hasOwn(value, key))) return false;
   return value.schema_version === 1 && typeof value.room_id === "string" && ID_PATTERN.test(value.room_id) && typeof value.recording_hash === "string" && HASH_PATTERN.test(value.recording_hash) &&
     typeof value.turn_id === "string" && /^t[0-9]{1,2}-[0-9]{1,2}-[a-t]$/.test(value.turn_id) && typeof value.player_id === "string" && ID_PATTERN.test(value.player_id) &&
     count(value.accepted_at, 1) && typeof value.week === "string" && ISO_WEEK_PATTERN.test(value.week) && value.week === isoWeek(value.accepted_at) &&
@@ -98,6 +109,16 @@ export function recordMember(storage: DurableObjectStorage, player: string, memb
   storage.sql.exec("INSERT OR REPLACE INTO pollen_members VALUES (?,?)", player, member.fj_until);
 }
 
+/**
+ * The other member's view of a stage's facts: the same stage, time, tries, room boost and duel, from their side (their
+ * pip, whether they host, whose Full Journey is whose). Facts that are not a stage's come back unchanged.
+ */
+export function partnerFacts(facts: TurnFacts): TurnFacts {
+  if (!facts.stage || facts.partner_id === undefined) return facts;
+  return { ...facts, player_id: facts.partner_id, partner_id: facts.player_id, role: facts.role === "a" ? "b" : "a", host: !facts.host,
+    subscriber: facts.partner_subscriber, partner_subscriber: facts.subscriber };
+}
+
 export type AcceptedTurn = {
   room_id: string; recording_hash: string; turn_id: string; player: string; partner: string | null; host: boolean;
   level_id: string; stage_id: string; role: "a" | "b"; ticks: number; tries: number | undefined;
@@ -106,6 +127,8 @@ export type AcceptedTurn = {
   duel?: boolean;
   /** A public duel's room, whose premium is held. */
   duel_held?: boolean;
+  /** Stage pay: the stage this closing turn completed, timed and counted over all its turns (TurnFacts `stage`); needs a partner. */
+  stage?: { ticks: number; tries: number | null };
 };
 
 /**
@@ -119,6 +142,8 @@ export function recordTurnFacts(storage: DurableObjectStorage, turn: AcceptedTur
     accepted_at: turn.accepted_at, week: isoWeek(turn.accepted_at), level_id: turn.level_id, stage_id: turn.stage_id, role: turn.role,
     ticks: turn.ticks, tries: turn.tries ?? null, premium: turn.premium, hard: turn.hard, host: turn.host, together: turn.partner !== null, complete: turn.complete,
     subscriber, partner_subscriber, boost_percent: boostPercent(Number(subscriber) + Number(partner_subscriber)), ...(turn.duel ? { duel: true as const } : {}), ...(turn.duel && turn.duel_held ? { duel_held: true as const } : {}) };
+  // A stage's facts: its time and tries, and the committer's pip, so both members' slots and pay read from one row.
+  if (turn.stage && turn.partner !== null) Object.assign(facts, { ticks: turn.stage.ticks, tries: turn.stage.tries, role: turn.host ? "a" : "b", stage: true as const, partner_id: turn.partner });
   create(storage, FACTS);
   storage.sql.exec("INSERT OR IGNORE INTO pollen_turn_facts VALUES (?,?,?,?)", facts.recording_hash, facts.player_id, facts.accepted_at, JSON.stringify(facts));
   storage.sql.exec("DELETE FROM pollen_turn_facts WHERE recording_hash IN (SELECT recording_hash FROM pollen_turn_facts ORDER BY accepted_at DESC, recording_hash LIMIT -1 OFFSET ?)", MAX_FACTS);

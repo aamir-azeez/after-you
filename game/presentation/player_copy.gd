@@ -264,6 +264,10 @@ const POLLEN_ROW_PERCENT := "%s (%d%%)"
 const POLLEN_ROW_BOOST := "Full Journey (%d%%)"
 const POLLEN_ROW_BOOST_EACH := "Full Journey (%d × %d%%)"
 const POLLEN_ROW_THIS_TURN := "This turn"
+## Stage pay (backend STAGE_POLLEN): a completed stage's receipt names the stage where a turn's names the turn. Waiting for the owner's approval.
+const POLLEN_ROW_THIS_STAGE := "This stage"
+const POLLEN_BANK_EMPTY_STAGES := "Your full pay stages this week are used up, so it pays a little."
+const POLLEN_LATE_STAGE := "This stage was from an earlier week, so it pays a little."
 ## A public duel turn's held duel extra, outside "This turn": it pays when the duel ends.
 const POLLEN_ROW_DUEL_HELD := "Duel bonus +%s, paid when the duel ends"
 const POLLEN_ROW_FIRST_CLEAR := "First clear"
@@ -1429,6 +1433,8 @@ const DUEL_PAY_PREMIUM := "Duel bonus (%d%%)"
 const DUEL_PAY_WIN := "Win bonus"
 const DUEL_PAY_WIN_CAP := "Win bonus (3 a week, used up)"
 const DUEL_PAY_WIN_SAME := "Win bonus (once a week per pair)"
+## Stage pay's taper (backend duel-pay.ts repeat_pair): a repeat win over the same pair that week pays less. Waiting for the owner's approval.
+const DUEL_PAY_WIN_SMALLER := "Smaller win bonus (you beat this pair this week already)"
 ## The one time bonus for a pair's first win over Our run on a chapter.
 const DUEL_PAY_GHOST_FIRST := "First time beating Our run"
 const DUEL_PAY_TOTAL := "Total"

@@ -114,7 +114,8 @@ async function reauthorize(request: Request, playerId: string, env: Env, fullJou
  * and `look` the look the caller wears while looks are on (pollen/looks-routes.ts). `facePacks` is the reaction
  * packs the caller owns, on a turn from a phone that sends pack faces (face-packs.ts); a turn's pack face needs its pack.
  */
-export async function routeV2(request: Request, path: string, playerId: string, env: Env, safetyToken?: string, memberName?: string | null, pollen?: PollenMember, look?: Look, facePacks?: string[], platformLinked = false): Promise<Response> {
+/** `pollenStages`: the member's stage receipts for the room a room read names, while stage pay is on (pollen/routes.ts stagesReply), which the read carries as `pollen`. */
+export async function routeV2(request: Request, path: string, playerId: string, env: Env, safetyToken?: string, memberName?: string | null, pollen?: PollenMember, look?: Look, facePacks?: string[], platformLinked = false, pollenStages?: unknown): Promise<Response> {
   const player = env.PLAYERS.getByName(playerId);
   if (path === "/v2/capabilities" && request.method === "GET") return json({ api_version: 2,
     mutations_enabled: true, recording_version: 2, simulation_version: 2,
@@ -306,7 +307,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   if (!operation && request.method === "GET") {
     const reply = await room.snapshotReply(playerId, knownRoom(request), historySupport(request), pollRedo(request), besideWanted(request, env), compressedAsked(request), safetyToken);
     if (!reply.ok && reply.code === "replay_transferred" && legacyTransferredUnblock(request)) throw new ApiError(409, "campaign_client_required");
-    return replyResponse(unwrap(reply));
+    return replyResponse(unwrap(reply), pollenStages);
   }
   if (operation === "operations" && item && request.method === "GET") return replyResponse(unwrap(await room.operationReply(playerId, text(item, IDEMPOTENCY_PATTERN), compressedAsked(request), safetyToken)));
   if (operation === "pairs" && item && request.method === "GET") { const pairId = text(item, /^p\d{1,2}-[0-7]$/); await stageWithin(room, pairId, "invalid_field"); return replyResponse(unwrap(await room.pairReply(playerId, pairId, compressedAsked(request), safetyToken))); }

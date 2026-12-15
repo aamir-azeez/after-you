@@ -42,6 +42,8 @@ export const FLAG_VARS = Object.freeze({
   profiles: "PROFILES",
   /** Pollen earned from accepted turns and first clears, the wallet routes and the turn reply field (pollen/). */
   pollenEarn: "POLLEN_EARN",
+  /** Stage pay (POLLEN-RULES.md "Stage pay", PROPOSED): a completed stage pays both members once, from the closing turn's frozen facts, in place of paying the first and closing turns; repeat duel wins over a pair taper. Off, turns pay as before. Needs POLLEN_EARN. */
+  stagePollen: "STAGE_POLLEN",
   /** The wardrobe (pollen/wardrobe.ts, pollen/earned.ts): owned and earned items and the look on the wallet read, wearing and taking off, and the replay job delivering board rewards. Every Hard is recorded while earning is on. Needs POLLEN_EARN. */
   pollenWardrobe: "POLLEN_WARDROBE",
   /** The shop (pollen/spend.ts): buying, prices and the catalogue on the wallet read, and the name change price. Needs POLLEN_WARDROBE. */

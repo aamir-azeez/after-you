@@ -424,7 +424,7 @@ static func pay_lines(pay: Dictionary, bonus: Dictionary, with_boost: bool = tru
 		if int(pay.duel) > 0 and int(held.get("amount", 0)) <= 0: lines.append([PlayerCopy.DUEL_PAY_PREMIUM % int(pay.duel_percent), int(pay.duel)])
 		if boosted: lines.append([Breakdown.boost_label(int(pay.boost_percent)), int(pay.boost)])
 	if not bonus.is_empty():
-		lines.append([PlayerCopy.DUEL_PAY_GHOST_FIRST if ghost else PlayerCopy.DUEL_PAY_WIN if bonus.counted else _bonus_note(str(bonus.reason)), int(bonus.amount)])
+		lines.append([PlayerCopy.DUEL_PAY_GHOST_FIRST if ghost else PlayerCopy.DUEL_PAY_WIN_SMALLER if bonus.counted and str(bonus.get("reason", "")) == "repeat_pair" else PlayerCopy.DUEL_PAY_WIN if bonus.counted else _bonus_note(str(bonus.reason)), int(bonus.amount)])
 	if int(held.get("amount", 0)) > 0:
 		if held.get("state") == "paid": lines.append([PlayerCopy.PUBLIC_DUEL_BONUS, int(held.amount)])
 		elif held.get("state") == "forfeit": note = held_note(str(held.get("reason", "")))

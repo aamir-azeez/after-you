@@ -20,7 +20,13 @@ extends RefCounted
 ## - clears: first clears waiting to be claimed (POST /v1/pollen/clear-claims):
 ##   "room:<room_id>" for a room this player saw finished together, and
 ##   "level:<level_id>" for a chapter finished solo. Each is sent until the
-##   server confirms it, then remembered in `cleared` so it is never sent again.
+##   server confirms it, then remembered in `cleared` so it is never sent again;
+## - stage_pay: the server pays Pollen per completed stage (backend STAGE_POLLEN),
+##   as its last turn reply or receipt said: a stage's receipt carries
+##   `turn.stage`, a turn that pays nothing itself answers {stage_pay: true}, and
+##   a turn's receipt without `turn.stage` (a server that pays per turn) clears it.
+##   While it holds, Turn saved shows no Pollen lines and the stage cleared card
+##   shows the stage's (relay_preview.gd).
 ##
 ## Every value read from the file or a server reply is checked; anything that
 ## fails is dropped. A file that cannot be read reads as empty, and the client
@@ -139,6 +145,10 @@ static func checked_receipt(value: Variant) -> Dictionary:
 		kept["turn"] = {"kind": turn.kind, "amount": Typed.as_int(turn.amount), "total": Typed.as_int(turn.total), "bonuses": bonuses.duplicate(),
 			"bonus_percent": Typed.as_int(turn.bonus_percent), "bloom": Typed.as_int(turn.bloom), "bloom_extra": Typed.as_int(turn.bloom_extra),
 			"boost_percent": Typed.as_int(turn.boost_percent), "boost": Typed.as_int(turn.boost), "reason": reason, "boost_from": from.duplicate()}
+		# A completed stage's pay (backend STAGE_POLLEN), not a turn's.
+		if turn.has("stage"):
+			if not Typed.equal(turn.stage, true): return {}
+			kept.turn["stage"] = true
 		# For the results card's own rows: the base, and each bonus's percent (a server
 		# from before them sends neither; the card then shows the plain line).
 		if turn.has("base"):
@@ -219,7 +229,7 @@ func _scope(server: String, owner: String, create: bool = false) -> Dictionary:
 	var key := scope_key(server, owner)
 	if not _scopes.has(key):
 		if not create: return {}
-		_scopes[key] = {"enabled": false, "item_blooms": false, "wallet": {}, "claims": [], "results": [], "clears": [], "cleared": []}
+		_scopes[key] = {"enabled": false, "item_blooms": false, "stage_pay": false, "wallet": {}, "claims": [], "results": [], "clears": [], "cleared": []}
 	return _scopes[key]
 
 ## Whether the server said Pollen earning is on for this player.
@@ -246,6 +256,58 @@ func set_item_blooms(server: String, owner: String, on: bool) -> void:
 	if scope.is_empty() or bool(scope.get("item_blooms", false)) == on: return
 	scope.item_blooms = on
 	_save()
+
+## Whether the server pays per completed stage (see `stage_pay` above).
+func stage_pay(server: String, owner: String) -> bool:
+	return bool(_scope(server, owner).get("stage_pay", false))
+
+## What a turn reply's `pollen` says about stage pay: a stage's receipt or the
+## {stage_pay: true} answer turns it on, a turn's own receipt (a server that pays
+## per turn) turns it off, and anything else leaves it.
+func note_stage_pay(server: String, owner: String, pollen: Variant) -> void:
+	if not pollen is Dictionary: return
+	var on: Variant = null
+	if Typed.equal(pollen.get("stage_pay"), true): on = true
+	elif pollen.get("turn") is Dictionary: on = Typed.equal(pollen.turn.get("stage"), true)
+	var scope := _scope(server, owner, on == true)
+	if on == null or scope.is_empty() or bool(scope.get("stage_pay", false)) == on: return
+	scope.stage_pay = on
+	_save()
+
+## The newest stage pay result kept for a room, as the receipt
+## pollen_result_line.gd once takes ({room_id, recording_hash}), or {}: the stage
+## cleared card's line, whichever member played the closing turn (once shows it
+## once, and again only on a redraw of the same screen).
+func stage_result(server: String, owner: String, room_id: String) -> Dictionary:
+	var scope := _scope(server, owner)
+	if scope.is_empty(): return {}
+	for index in range(scope.results.size() - 1, -1, -1):
+		var entry: Dictionary = scope.results[index]
+		if entry.room_id == room_id and (entry.receipt as Dictionary).get("turn", {}).get("stage", false) == true:
+			return {"room_id": room_id, "recording_hash": entry.recording_hash}
+	return {}
+
+## A room read's stage receipts (backend wallet.ts stageReceipts, by the closing
+## turn's hash): each one not kept yet is kept as that turn's result, so the
+## member who did not play the closing turn gets the stage's line. Its presence
+## says the server pays per stage. `closing` is the hash of the turn that closed
+## the room's latest stage ("" when unknown): when no receipt for it came, it
+## waits as a claim (a partner credit that did not land), dropped again as soon
+## as a later read or claim brings its receipt.
+func note_stages(server: String, owner: String, room_id: String, pollen: Variant, closing: String = "") -> void:
+	if not pollen is Dictionary or not pollen.get("stages") is Dictionary or not valid_room(room_id): return
+	var scope := _scope(server, owner, true)
+	if scope.is_empty(): return
+	if not bool(scope.get("stage_pay", false)):
+		scope.stage_pay = true
+		_save()
+	# The server lists them newest first; kept oldest first, so the newest stays the newest result.
+	var hashes: Array = pollen.stages.keys()
+	hashes.reverse()
+	for recording_hash: Variant in hashes:
+		if recording_hash is String and valid_hash(recording_hash) and result_for(server, owner, room_id, recording_hash).is_empty():
+			note_receipt(server, owner, room_id, recording_hash, pollen.stages[recording_hash])
+	if valid_hash(closing) and result_for(server, owner, room_id, closing).is_empty(): queue_claim(server, owner, room_id, closing)
 
 ## The last confirmed wallet ({} until the server has said).
 func wallet(server: String, owner: String) -> Dictionary:
@@ -475,7 +537,7 @@ func _load() -> void:
 	for key: Variant in parsed.scopes:
 		var value: Variant = parsed.scopes[key]
 		if not key is String or not key.contains("|") or not value is Dictionary: continue
-		var scope := {"enabled": Typed.equal(value.get("enabled"), true), "item_blooms": Typed.equal(value.get("item_blooms"), true), "wallet": {}, "claims": [], "results": [], "clears": [], "cleared": []}
+		var scope := {"enabled": Typed.equal(value.get("enabled"), true), "item_blooms": Typed.equal(value.get("item_blooms"), true), "stage_pay": Typed.equal(value.get("stage_pay"), true), "wallet": {}, "claims": [], "results": [], "clears": [], "cleared": []}
 		for list: String in ["clears", "cleared"]:
 			if value.get(list) is Array:
 				for entry: Variant in value[list]:
