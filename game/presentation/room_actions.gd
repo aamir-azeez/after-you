@@ -2,18 +2,14 @@ extends RefCounted
 ## The in-chapter room's actions: one row per action, and where each room panel
 ## state shows it. relay_preview.gd draws a state by walking its slots in order;
 ## this table owns which actions appear, their order, their labels, their
-## icons, their Room options section, when they apply and how each slot draws
+## icons, when they apply and how each slot draws
 ## them (LOOKS). The screen's _room_action_hooks() holds each row's handler, as
 ## method references, so renaming a handler is a parse error.
 ##
 ## Moving a plain row is moving its id between two lists of one state in
-## LAYOUT, for example from "turn" to "options" in "waiting_panel". Room options
-## lists every row of a state's options slot that applies, grouped by its
-## section, so a row may also sit in a panel slot of the same state.
+## LAYOUT, for example from "turn" to "pair" in "waiting_panel".
 ## A widget row (the invitation code field or button, Share, Turn alerts' status
-## line, Room options) has a screen hook that builds and wires it. In Room
-## options the invitation code and Share answer on their own row, so they also
-## have a hook that wires that row.
+## line) has a screen hook that builds and wires it.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 const ActionButtons = preload("res://presentation/action_buttons.gd")
@@ -32,9 +28,8 @@ const RETRY_ICON := preload("res://assets/ui/retry.svg")
 ## id: the action.
 ##   button: an action_buttons.gd id (its label, icon and look), or
 ##   text: the label of a plain card button, primary: its cream look on a card.
-##   icon: its icon on the wide room panel and in Room options (a header action
-##   is icon only); a shared button brings its own.
-##   section: its Room options group (SECTIONS); a row in an options slot has one.
+##   icon: its icon on the wide room panel (a strip action is icon only);
+##   a shared button brings its own.
 ##   bind: the arguments its handler (the screen's run hook) takes;
 ##   with_receipt: the handler also takes the turn receipt the row was drawn for.
 ##   line: a line under the row where its slot's look shows lines.
@@ -45,17 +40,16 @@ const RETRY_ICON := preload("res://assets/ui/retry.svg")
 ##   a divider.
 ##   when: facts the screen must report true, in order ("!" negates).
 const ACTIONS := {
-	"copy_code": {"text": "Copy invitation code", "icon": preload("res://assets/ui/social/copy.svg"), "section": "invite", "when": ["invited", "!joined"]},
+	"copy_code": {"text": "Copy invitation code", "icon": preload("res://assets/ui/social/copy.svg"), "when": ["invited", "!joined"]},
 	"copy_code_button": {"text": "Copy invitation code", "when": ["invited", "!joined"]},
-	"share": {"text": SHARE, "icon": preload("res://assets/ui/social/share-network.svg"), "line": SHARE_SCOPE, "section": "invite", "when": ["share"]},
+	"share": {"text": SHARE, "icon": preload("res://assets/ui/social/share-network.svg"), "line": SHARE_SCOPE, "when": ["share"]},
 	"check_saved": {"button": "check_saved", "when": ["pending"]},
 	"keep_held": {"text": PlayerCopy.RELAY_PREVIEW_D4FF2D8D4CDF, "when": ["held"]},
 	"alerts": {"text": "Notifications", "heading": true, "when": ["!pending", "alerts", "!redo_accept"]},
-	"notify": {"text": PlayerCopy.MAIN_C4B947AAAE59, "primary": true, "icon": preload("res://assets/ui/whats_new/bell.svg"), "section": "turns", "when": ["!pending", "notifications", "!redo_accept"]},
+	"notify": {"text": PlayerCopy.MAIN_C4B947AAAE59, "primary": true, "icon": preload("res://assets/ui/whats_new/bell.svg"), "when": ["!pending", "notifications", "!redo_accept"]},
 	"resume": {"button": "resume", "bind": ["resume"], "when": ["draft"]},
 	"record": {"button": "record", "bind": ["record"], "when": ["!resume_only"]},
-	"refresh": {"button": "refresh", "icon": preload("res://assets/ui/refresh.svg"), "when": ["online", "!pending"]},
-	"replays": {"button": "replays", "section": "turns", "when": ["online", "watchable"]},
+	"replays": {"button": "replays", "when": ["online", "watchable"]},
 	"local_replays": {"button": "replays", "when": ["solo", "watchable"]},
 	# A friend's redo request (presentation/redo_flow.gd): one tap plays the
 	# turn again, or the turn is kept. It leads the waiting panel.
@@ -78,7 +72,7 @@ const ACTIONS := {
 	"start_over_status": {"text": PlayerCopy.START_OVER_ASK, "when": ["!hard", "start_over_answered"]},
 	"start_over_agree": {"text": PlayerCopy.START_OVER_AGREE, "primary": true, "icon": RETRY_ICON, "danger": true, "when": ["!hard", "start_over_answer"]},
 	"start_over_keep": {"text": PlayerCopy.START_OVER_KEEP, "when": ["!hard", "start_over_answer"]},
-	"photo": {"text": "Photo for your last contribution", "icon": preload("res://assets/ui/room/camera.svg"), "section": "turns", "with_receipt": true, "when": ["online", "photo"]},
+	"photo": {"text": "Photo for your last contribution", "icon": preload("res://assets/ui/room/camera.svg"), "with_receipt": true, "when": ["online", "photo"]},
 	# A finished solo hard run starts again from its first stage (services/hard_mode.gd).
 	"hard_again": {"text": PlayerCopy.HARD_AGAIN, "primary": true, "when": ["hard", "solo"]},
 	# A finished chapter with an ending scene plays it again (presentation/ending_flow.gd).
@@ -86,21 +80,13 @@ const ACTIONS := {
 	"new_room": {"text": "New room", "primary": true, "when": ["online"]},
 	# A room partner who is not a friend yet: the ordinary friend request
 	# (services/partner_friends.gd), then "Request sent" until they answer.
-	"add_friend": {"text": PlayerCopy.ROOM_ADD_FRIEND, "icon": preload("res://assets/ui/social/plus.svg"), "section": "partner", "when": ["online", "partner_addable"]},
-	"friend_requested": {"text": PlayerCopy.ROOM_FRIEND_REQUESTED, "icon": preload("res://assets/ui/check.svg"), "section": "partner", "when": ["online", "partner_requested"]},
-	"safety": {"text": PlayerCopy.REPORT_OR_BLOCK, "icon": Icons.REPORT, "section": "safety", "when": ["online", "safety"]},
-	"room_options": {"text": "Room options", "icon": preload("res://assets/ui/room/dots.svg"), "when": ["options"]},
-	"your_rooms": {"text": "Your rooms", "icon": preload("res://assets/ui/room/door-exit.svg"), "when": []},
+	"add_friend": {"text": PlayerCopy.ROOM_ADD_FRIEND, "icon": preload("res://assets/ui/social/plus.svg"), "when": ["online", "partner_addable"]},
+	"friend_requested": {"text": PlayerCopy.ROOM_FRIEND_REQUESTED, "icon": preload("res://assets/ui/check.svg"), "when": ["online", "partner_requested"]},
+	"safety": {"text": PlayerCopy.REPORT_OR_BLOCK, "icon": Icons.REPORT, "when": ["online", "safety"]},
+	# The panel's two icon buttons beside the partner's name: the shared reasons page, and Block's question.
+	"report": {"text": PlayerCopy.ROOM_REPORT, "icon": Icons.REPORT, "when": ["online", "safety"]},
+	"block": {"text": PlayerCopy.ROOM_BLOCK, "icon": preload("res://assets/ui/room/block.svg"), "when": ["online", "safety"]},
 	"back": {"button": "back", "when": []},
-}
-
-## Room options groups, in order: the heading and the sheet column each sits
-## in. danger draws the section's rows in the coral warning colour.
-const SECTIONS := {
-	"invite": {"title": PlayerCopy.ROOM_OPTIONS_INVITE, "column": 0},
-	"turns": {"title": PlayerCopy.ROOM_OPTIONS_TURNS, "column": 1},
-	"partner": {"title": PlayerCopy.ROOM_OPTIONS_PARTNER, "column": 0},
-	"safety": {"title": PlayerCopy.ROOM_OPTIONS_SAFETY, "column": 1, "danger": true},
 }
 
 ## How a slot draws its rows. Every card slot draws "card"; a panel slot draws
@@ -112,7 +98,7 @@ const SECTIONS := {
 ##   row's line and heading (ACTIONS) show.
 const LOOKS := {
 	"card": {"height": [50, 50], "field": [52, 52], "field_font": [20, 20], "copy_width": [140, 140], "line": true, "heading": true},
-	"header": {"icon_only": true},
+	"strip": {"icon_only": true},
 	"status": {},
 	"invite": {"icon": true, "height": [64, 54], "field": [56, 50], "field_font": [18, 18], "copy_width": [124, 124]},
 	"primary": {"icon": true, "cream": true, "height": [64, 54]},
@@ -123,10 +109,10 @@ const LOOKS := {
 
 ## state: {slot: action ids in screen order}. A state is drawn slot by slot.
 ## Panel states (the wide side panel of an online room) use:
-##   header: icons in the panel's title row; status: lines under the waiting
+##   strip: the icon buttons at the right of
+##   the friend strip's name row; status: lines under the waiting
 ##   heading; invite: under the friend strip; primary: the cream actions;
-##   turn: outlined rows; pair: the last line, whose rows share it; options:
-##   the Room options sheet.
+##   turn: outlined rows; pair: the last line, whose rows share it.
 ## A panel state is one column of the owner's mapping: my turn (a solo
 ## chapter's too), my turn before the friend joins, waiting, waiting before the
 ## friend joins, a sent turn with no receipt yet (panel_state picks it), and the
@@ -135,60 +121,52 @@ const LOOKS := {
 ## screen) and use invite, turn and, after the sync status line, more.
 const LAYOUT := {
 	"ready_panel": {
-		"header": ["refresh"],
+		"strip": ["report", "block"],
 		"primary": ["start_over_agree", "resume", "record"],
 		"turn": ["start_over_keep", "redo_self_keep", "redo_self", "redo", "redo_status", "redo_retry"],
-		"pair": ["room_options", "local_replays"],
+		"pair": ["local_replays"],
 		"last": ["start_over", "start_over_status"],
-		"options": ["share", "replays", "photo", "add_friend", "friend_requested", "safety"],
 	},
 	"ready_panel_invite": {
-		"header": ["refresh"],
+		"strip": ["report", "block"],
 		"invite": ["copy_code", "share"],
 		"primary": ["resume", "record"],
-		"pair": ["room_options"],
-		"options": ["copy_code", "share", "photo"],
 	},
 	"waiting_panel": {
-		"header": ["refresh"],
+		"strip": ["report", "block"],
 		"status": ["alerts"],
 		"primary": ["redo_play", "start_over_agree", "redo_self", "notify"],
 		"turn": ["redo_keep", "start_over_keep", "redo_retry"],
-		"pair": ["room_options", "your_rooms"],
 		"last": ["start_over", "start_over_status"],
-		"options": ["share", "replays", "photo", "add_friend", "friend_requested", "safety"],
 	},
 	"waiting_panel_invite": {
-		"header": ["refresh"],
+		"strip": ["report", "block"],
 		"status": ["alerts"],
 		"invite": ["copy_code"],
 		"primary": ["share"],
 		"turn": ["notify"],
-		"pair": ["room_options", "your_rooms"],
-		"options": ["copy_code", "share", "photo"],
 	},
 	"waiting_panel_pending": {
+		"strip": ["report", "block"],
 		"invite": ["copy_code"],
 		"primary": ["check_saved"],
 		"turn": ["keep_held"],
-		"pair": ["room_options", "your_rooms"],
-		"options": ["copy_code", "share", "replays", "add_friend", "friend_requested", "safety"],
 	},
 	"ready_card": {
 		"invite": ["copy_code_button", "share"],
-		"turn": ["start_over_agree", "start_over_keep", "redo_self_keep", "resume", "record", "redo_self", "redo", "redo_status", "redo_retry", "refresh", "local_replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
+		"turn": ["start_over_agree", "start_over_keep", "redo_self_keep", "resume", "record", "redo_self", "redo", "redo_status", "redo_retry", "local_replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
 	},
 	"waiting_card": {
 		"invite": ["copy_code"],
-		"turn": ["check_saved", "keep_held", "redo_play", "redo_keep", "start_over_agree", "start_over_keep", "redo_self", "redo_retry", "alerts", "notify", "refresh", "share"],
+		"turn": ["check_saved", "keep_held", "redo_play", "redo_keep", "start_over_agree", "start_over_keep", "redo_self", "redo_retry", "alerts", "notify", "share"],
 		"more": ["replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
 	},
 	"complete_panel": {
+		"strip": ["report", "block"],
 		"primary": ["hard_again", "new_room"],
 		"turn": ["ending", "redo_self"],
-		"pair": ["replays", "local_replays", "room_options"],
+		"pair": ["replays", "local_replays"],
 		"last": ["start_over"],
-		"options": ["photo", "add_friend", "friend_requested", "safety"],
 	},
 	"complete": {
 		"turn": ["hard_again", "ending", "redo_self", "replays", "local_replays", "new_room", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
@@ -247,39 +225,8 @@ static func lead(state: String, fact: Callable) -> String:
 static func shown(state: String, slot: String, fact: Callable) -> Array[String]:
 	var ids: Array[String] = []
 	for id: String in LAYOUT.get(state, {}).get(slot, []):
-		if id == "room_options":
-			# One option left is no sheet: it shows as a normal button here instead.
-			var left := option_ids(state, fact)
-			if left.size() == 1:
-				ids.append(left[0])
-				continue
 		if applies(id, fact, state): ids.append(id)
 	return ids
-
-## The rows Room options lists for a state: its options slot that apply now and
-## are not already a visible button on the screen (a row the panel or card
-## draws itself is never repeated in the sheet), so a state whose options are
-## all on screen has no Room options button. A sheet never holds one row: that
-## row shows as its own button in the room_options place (see shown).
-static func option_ids(state: String, fact: Callable) -> Array[String]:
-	var visible := {}
-	for slot: String in ["header"] + DRAW_ORDER:
-		for id: String in LAYOUT.get(state, {}).get(slot, []):
-			if id != "room_options" and applies(id, fact, state): visible[id] = true
-	return shown(state, "options", fact).filter(func(id: String) -> bool: return not visible.has(id))
-
-## Room options for one state: two columns, each a list of
-## {"section": name, "ids": [...]}, sections in SECTIONS order and rows in the
-## state's options order. Empty sections are left out.
-static func option_columns(state: String, fact: Callable) -> Array:
-	var ids := option_ids(state, fact)
-	var columns := [[], []]
-	# Two rows share one row: one in each column, with no headings.
-	if ids.size() == 2: return [[{"section": ACTIONS[ids[0]].get("section", ""), "ids": [ids[0]], "bare": true}], [{"section": ACTIONS[ids[1]].get("section", ""), "ids": [ids[1]], "bare": true}]]
-	for section: String in SECTIONS:
-		var rows := ids.filter(func(id: String): return ACTIONS[id].get("section", "") == section)
-		if not rows.is_empty(): columns[SECTIONS[section].column].append({"section": section, "ids": rows})
-	return columns
 
 static func applies(id: String, fact: Callable, state: String = "") -> bool:
 	for name: String in ACTIONS[id].when:

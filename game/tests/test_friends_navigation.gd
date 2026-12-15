@@ -200,19 +200,12 @@ func _direct_room_actions(viewport: SubViewport, app: Node, api: FakeApi) -> voi
 	await preview._service_online_refresh()
 	_check(preview.running and api.calls.size() == reads,"Active gameplay does not poll for friend arrival")
 	preview._show_ready()
-	_check(_button_named(preview,"Stop sharing room") == null,"Once the friend joins, sharing moves into Room options")
-	preview._open_room_options()
-	api.hold_next = true
-	var share: Button = _button_named(preview,"Stop sharing room")
-	_check(share != null,"After a direct share Room options offers Stop sharing room")
-	if share != null: share.pressed.emit()
-	await process_frame
+	_check(_button_named(preview,"Stop sharing room") == null,"Once the friend joins, the room panel offers no sharing")
 	preview._leave()
 	app._show_home()
-	api.release.emit()
 	await process_frame
 	await process_frame
-	_check(app.mode == "home" and not app.friends_flow.is_open(),"A late share reply cannot reopen a room or Friends after leaving")
+	_check(app.mode == "home" and not app.friends_flow.is_open(),"Leaving a joined room goes home without reopening a room or Friends")
 
 func _tap_direct_share(viewport: SubViewport, screen: Node, label: String = "Share current room") -> void:
 	var share: Button = _button_named(screen,label)

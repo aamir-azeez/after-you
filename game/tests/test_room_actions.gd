@@ -2,7 +2,7 @@ extends SceneTree
 ## The room action table (presentation/room_actions.gd): every action has a
 ## label and a place (test_room_action_hooks.gd checks its handler); each panel state is one column of the owner's
 ## mapping (2026-10-18) and each card state lists today's actions in today's
-## order; Room options groups rows by section; and the solo chapter's cards
+## order; the panel strip carries Report and Block; and the solo chapter's cards
 ## draw exactly what the table says.
 const RoomActions = preload("res://presentation/room_actions.gd")
 const ActionButtons = preload("res://presentation/action_buttons.gd")
@@ -17,68 +17,60 @@ const SETTINGS := {"haptics": false, "reduced_motion": true, "assistance": true,
 ## card placements copied from the hand-built cards this table replaced.
 const GOLDEN := {
 	"ready_panel": {
-		"header": ["refresh"],
+		"strip": ["report", "block"],
 		"primary": ["start_over_agree", "resume", "record"],
 		"turn": ["start_over_keep", "redo_self_keep", "redo_self", "redo", "redo_status", "redo_retry"],
-		"pair": ["room_options", "local_replays"],
+		"pair": ["local_replays"],
 		"last": ["start_over", "start_over_status"],
-		"options": ["share", "replays", "photo", "add_friend", "friend_requested", "safety"],
 	},
 	"ready_panel_invite": {
-		"header": ["refresh"],
+		"strip": ["report", "block"],
 		"invite": ["copy_code", "share"],
 		"primary": ["resume", "record"],
-		"pair": ["room_options"],
-		"options": ["copy_code", "share", "photo"],
 	},
 	"waiting_panel": {
-		"header": ["refresh"],
+		"strip": ["report", "block"],
 		"status": ["alerts"],
 		"primary": ["redo_play", "start_over_agree", "redo_self", "notify"],
 		"turn": ["redo_keep", "start_over_keep", "redo_retry"],
-		"pair": ["room_options", "your_rooms"],
 		"last": ["start_over", "start_over_status"],
-		"options": ["share", "replays", "photo", "add_friend", "friend_requested", "safety"],
 	},
 	"waiting_panel_invite": {
-		"header": ["refresh"],
+		"strip": ["report", "block"],
 		"status": ["alerts"],
 		"invite": ["copy_code"],
 		"primary": ["share"],
 		"turn": ["notify"],
-		"pair": ["room_options", "your_rooms"],
-		"options": ["copy_code", "share", "photo"],
 	},
 	"waiting_panel_pending": {
+		"strip": ["report", "block"],
 		"invite": ["copy_code"],
 		"primary": ["check_saved"],
 		"turn": ["keep_held"],
-		"pair": ["room_options", "your_rooms"],
-		"options": ["copy_code", "share", "replays", "add_friend", "friend_requested", "safety"],
 	},
 	"ready_card": {
 		"invite": ["copy_code_button", "share"],
-		"turn": ["start_over_agree", "start_over_keep", "redo_self_keep", "resume", "record", "redo_self", "redo", "redo_status", "redo_retry", "refresh", "local_replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
+		"turn": ["start_over_agree", "start_over_keep", "redo_self_keep", "resume", "record", "redo_self", "redo", "redo_status", "redo_retry", "local_replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
 	},
 	"waiting_card": {
 		"invite": ["copy_code"],
-		"turn": ["check_saved", "keep_held", "redo_play", "redo_keep", "start_over_agree", "start_over_keep", "redo_self", "redo_retry", "alerts", "notify", "refresh", "share"],
+		"turn": ["check_saved", "keep_held", "redo_play", "redo_keep", "start_over_agree", "start_over_keep", "redo_self", "redo_retry", "alerts", "notify", "share"],
 		"more": ["replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
 	},
 	"complete_panel": {
+		"strip": ["report", "block"],
 		"primary": ["hard_again", "new_room"],
 		"turn": ["ending", "redo_self"],
-		"pair": ["replays", "local_replays", "room_options"],
+		"pair": ["replays", "local_replays"],
 		"last": ["start_over"],
-		"options": ["photo", "add_friend", "friend_requested", "safety"],
 	},
 	"complete": {
 		"turn": ["hard_again", "ending", "redo_self", "replays", "local_replays", "new_room", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
 	},
 }
-const PANEL_SLOTS := ["header", "status", "invite", "primary", "turn", "pair", "last", "options"]
+const PANEL_SLOTS := ["strip", "status", "invite", "primary", "turn", "pair", "last"]
 const CARD_SLOTS := ["invite", "turn", "more"]
-## A panel's drawn rows in screen order (the header's icons and Room options' sheet aside).
+## A panel's drawn rows in screen order (the strip's icons aside).
 const PANEL_ROWS := ["invite", "primary", "turn", "pair", "last"]
 
 var checks := 0
@@ -114,11 +106,10 @@ func _rows() -> void:
 		_check(row.has("button") != row.has("text"), "Action is either a shared button or a plain labelled button: " + id)
 		_check(placed.has(id), "Action has at least one place: " + id)
 		_check(row.has("when"), "Action says when it applies: " + id)
-		_check(not row.has("section") or RoomActions.SECTIONS.has(row.section), "A row's Room options section exists: " + id)
 	_check(RoomActions.ACTIONS.photo.get("with_receipt", false) and RoomActions.ACTIONS.photo.get("bind", []).is_empty(), "The photo handler takes one argument, the receipt")
 
 ## Each state lists today's actions in today's order; no state shows an action
-## twice; custom actions sit only in invite or turn slots; header actions are
+## twice; custom actions sit only in invite or turn slots; strip actions are
 ## plain rows with an icon.
 func _layout() -> void:
 	_check(RoomActions.LAYOUT == GOLDEN, "Every panel state is its mapping column and every card keeps today's placements")
@@ -130,21 +121,12 @@ func _layout() -> void:
 			for id: String in RoomActions.LAYOUT[state][slot]:
 				_check(RoomActions.ACTIONS.has(id), "Placed action exists: %s in %s" % [id, state])
 				var row: Dictionary = RoomActions.ACTIONS[id]
-				# Room options also lists rows its panel shows.
-				if slot != "options":
-					_check(not seen.has(id), "A state shows an action once: %s in %s" % [id, state])
-					seen[id] = true
-				if slot == "options":
-					_check(row.has("section") and RoomActions.icon(id) != null, "A Room options row has a section and an icon: %s in %s" % [id, state])
-				elif panel:
+				_check(not seen.has(id), "A state shows an action once: %s in %s" % [id, state])
+				seen[id] = true
+				if panel:
 					_check(RoomActions.LOOKS.has(slot), "A panel slot has a look: %s.%s" % [state, slot])
-				if slot == "header": _check(row.has("icon"), "A header action has an icon: " + id)
+				if slot == "strip": _check(row.has("icon"), "A strip action has an icon: " + id)
 		_check(panel == state.contains("_panel"), "Panel states are named as panels: " + state)
-	var sections: Array = RoomActions.SECTIONS.keys()
-	_check(sections == ["invite", "turns", "partner", "safety"] and RoomActions.SECTIONS.values().all(func(section: Dictionary): return section.column in [0, 1] and not str(section.title).is_empty()), "Room options has its four sections, each in a column")
-	_check(RoomActions.SECTIONS.partner.title == "Friends" and RoomActions.ACTIONS.add_friend.section == "partner" and RoomActions.ACTIONS.friend_requested.section == "partner", "Add friend and Request sent sit under Room partner")
-	_check([RoomActions.SECTIONS.invite.title, RoomActions.SECTIONS.turns.title, RoomActions.SECTIONS.safety.title] == ["Invite", "Turns", "Safety"], "The owner's section headings")
-	_check(RoomActions.SECTIONS.safety.get("danger", false) and RoomActions.SECTIONS.values().filter(func(section: Dictionary): return section.get("danger", false)).size() == 1, "Only Safety is drawn in the warning colour")
 	_check(RoomActions.REDO_ACTIONS == ["redo", "redo_status", "redo_retry"], "The review card adds the room's redo rows, as the room's cards do")
 	_check(RoomActions.TURN_REDO_ACTIONS == RoomActions.REDO_ACTIONS + ["redo_self"], "Pause and a turn ending's card add Play last turn again too, from the one rule set")
 	var solo_paused := func(name: String, _state: String) -> bool: return name in ["solo", "redo_self"]
@@ -154,7 +136,7 @@ func _layout() -> void:
 	# the invitation field and Share's line, and the Notifications heading.
 	var record := RoomActions.look("ready_panel", "primary", false)
 	_check(record.cream and record.icon and record.height == 64 and RoomActions.look("ready_panel", "primary", true).height == 54, "A panel's primary rows are cream, with an icon, 64 tall (54 on a short screen)")
-	_check(RoomActions.look("waiting_panel", "pair", false).fill and RoomActions.look("ready_panel", "turn", false).height == 52 and RoomActions.look("ready_panel", "header", false).icon_only, "Outlined panel rows are 52 tall, the last line's rows share it, and the header is icon only")
+	_check(RoomActions.look("waiting_panel", "pair", false).fill and RoomActions.look("ready_panel", "turn", false).height == 52, "Outlined panel rows are 52 tall, and the last line's rows share it")
 	_check(not RoomActions.look("ready_panel", "turn", false).cream and not RoomActions.look("complete_panel", "pair", false).cream and not RoomActions.look("ready_card", "turn", false).has("cream"), "Turn and pair rows stay outlined under the cream Record; a card row keeps its own look")
 	_check(RoomActions.look("ready_panel_invite", "invite", false).field == 56 and RoomActions.look("ready_panel_invite", "invite", true).field == 50 and not RoomActions.look("ready_panel_invite", "invite", false).has("line"), "The panel's invitation field is 56 tall (50 short) and Share has no line under it")
 	var card := RoomActions.look("waiting_card", "turn", true)
@@ -188,58 +170,43 @@ func _facts() -> void:
 	_check(RoomActions.shown("complete_panel", "turn", ended) == ["ending", "redo_self"] and RoomActions.shown("complete", "turn", ended)[0] == "ending", "A finished chapter with an ending scene offers it again first")
 	var hard_solo := _facts_from({"solo": true, "hard": true, "redo_self": true, "start_over_ask": true})
 	_check(RoomActions.shown("ready_panel", "turn", hard_solo).is_empty() and RoomActions.shown("complete", "turn", hard_solo) == ["hard_again", "back"], "A hard run offers neither")
-	var host := _facts_from({"online": true, "invited": true, "share": true, "my_turn": true, "photo": true, "about": true, "options": true})
+	var host := _facts_from({"online": true, "invited": true, "share": true, "my_turn": true, "photo": true, "about": true})
 	_check(RoomActions.panel_state("ready", host) == "ready_panel_invite", "A host before the friend joins is on the invite column")
 	_check(RoomActions.shown("ready_panel_invite", "invite", host) == ["copy_code", "share"], "A host before the friend joins copies the code and shares inline")
-	_check(RoomActions.shown("ready_panel_invite", "primary", host) == ["record"] and RoomActions.shown("ready_panel_invite", "pair", host) == ["photo"], "Then Record, and the one option left (Photo) as its own button, with no Room options sheet")
-	_check(RoomActions.shown("ready_panel_invite", "header", host) == ["refresh"], "The ready panel keeps Refresh in its header")
-	_check(RoomActions.shown("ready_panel_invite", "options", host) == ["copy_code", "share", "photo"] and RoomActions.option_ids("ready_panel_invite", host) == ["photo"], "Room options never repeats the invitation buttons the panel already shows")
-	var lobby := _facts_from({"online": true, "invited": true, "share": true, "my_turn": true})
-	_check(RoomActions.option_ids("ready_panel_invite", lobby).is_empty(), "In the lobby, where Copy invitation code and Share are buttons, Room options has nothing to list, so its button is not shown")
-	var mid_game := _facts_from({"online": true, "joined": true, "share": true, "my_turn": true})
-	_check(RoomActions.option_ids("ready_panel", mid_game) == ["share"], "Mid-game, where they are not on screen, Room options offers Share")
-	_check(RoomActions.option_columns("ready_panel", _facts_from({"online": true, "joined": true, "share": true, "watchable": true})) == [[{"section": "invite", "ids": ["share"], "bare": true}], [{"section": "turns", "ids": ["replays"], "bare": true}]], "A sheet of two rows lays them side by side in one row")
-	var guest := _facts_from({"online": true, "joined": true, "redo": true, "my_turn": true, "watchable": true, "photo": true, "about": true, "safety": true, "options": true})
+	_check(RoomActions.shown("ready_panel_invite", "primary", host) == ["record"] and RoomActions.shown("ready_panel_invite", "pair", host).is_empty() and RoomActions.shown("ready_panel_invite", "strip", host).is_empty(), "Then Record alone: no Room options row, and no Report or Block while the room has no partner to report")
+	var guest := _facts_from({"online": true, "joined": true, "redo": true, "my_turn": true, "watchable": true, "photo": true, "about": true, "safety": true})
 	_check(RoomActions.panel_state("ready", guest) == "ready_panel", "A guest's turn is the my turn column")
-	_check(RoomActions.shown("ready_panel", "primary", guest) == ["record"] and RoomActions.shown("ready_panel", "turn", guest).is_empty() and RoomActions.shown("ready_panel", "pair", guest) == ["room_options"], "My turn shows only Record and Room options")
-	_check(RoomActions.shown("ready_panel", "options", guest) == ["replays", "photo", "safety"], "My turn's Room options: Replays, Photo, Report (Ask for a redo is on the turn card)")
-	var waiting := _facts_from({"online": true, "joined": true, "notifications": true, "share": true, "redo": true, "watchable": true, "photo": true, "about": true, "safety": true, "options": true})
+	_check(RoomActions.shown("ready_panel", "primary", guest) == ["record"] and RoomActions.shown("ready_panel", "turn", guest).is_empty() and RoomActions.shown("ready_panel", "pair", guest).is_empty() and RoomActions.shown("ready_panel", "strip", guest) == ["report", "block"], "My turn shows Record, with Report and Block beside the partner's name")
+	var waiting := _facts_from({"online": true, "joined": true, "notifications": true, "share": true, "redo": true, "watchable": true, "photo": true, "about": true, "safety": true})
 	_check(RoomActions.panel_state("waiting", waiting) == "waiting_panel", "A host waiting with a friend is the waiting column")
-	_check(RoomActions.shown("waiting_panel", "primary", waiting) == ["notify"] and RoomActions.shown("waiting_panel", "pair", waiting) == ["room_options", "your_rooms"], "Waiting with a friend: Notify, then Room options beside Your rooms")
-	_check(RoomActions.shown("waiting_panel", "options", waiting) == ["share", "replays", "photo", "safety"] and RoomActions.option_ids("waiting_panel", waiting) == ["share", "replays", "photo", "safety"], "Waiting Room options: Share, Replays, Photo, Report (Notify is never in the sheet; it is the panel's own button)")
-	var columns := RoomActions.option_columns("waiting_panel", waiting)
-	_check(columns == [[{"section": "invite", "ids": ["share"]}], [{"section": "turns", "ids": ["replays", "photo"]}, {"section": "safety", "ids": ["safety"]}]], "Room options puts Invite on the left, Turns and Safety on the right: " + str(columns))
-	_check(RoomActions.shown("waiting_card", "turn", waiting) == ["notify", "refresh", "share"], "The narrow waiting card keeps Refresh in its list, and a friend's request only when there is one")
+	_check(RoomActions.shown("waiting_panel", "primary", waiting) == ["notify"] and RoomActions.shown("waiting_panel", "pair", waiting).is_empty() and RoomActions.shown("waiting_panel", "strip", waiting) == ["report", "block"], "Waiting with a friend: Notify, no Room options or Your rooms row, Report and Block in the strip")
+	_check(RoomActions.shown("waiting_card", "turn", waiting) == ["notify", "share"], "The narrow waiting card lists its rows, and a friend's request only when there is one")
 	_check(RoomActions.shown("waiting_card", "more", waiting) == ["replays", "safety", "photo", "back"], "The narrow waiting card ends with Replays, Report, Photo and Back")
 	# A partner who is not a friend: Add friend under Room partner, on the left;
 	# once sent, Request sent in its place. Never in solo play.
-	var addable := _facts_from({"online": true, "joined": true, "notifications": true, "share": true, "redo": true, "watchable": true, "photo": true, "about": true, "safety": true, "options": true, "partner_addable": true})
-	_check(RoomActions.option_ids("waiting_panel", addable) == ["share", "replays", "photo", "add_friend", "safety"], "A partner who is not a friend: Room options offers Add friend")
-	_check(RoomActions.option_columns("waiting_panel", addable)[0] == [{"section": "invite", "ids": ["share"]}, {"section": "partner", "ids": ["add_friend"]}], "Add friend sits under Room partner in the left column")
-	var requested := _facts_from({"online": true, "joined": true, "my_turn": true, "about": true, "safety": true, "options": true, "partner_requested": true})
-	_check(RoomActions.shown("ready_panel", "options", requested) == ["friend_requested", "safety"], "Once sent, Request sent takes its place")
+	var addable := _facts_from({"online": true, "joined": true, "notifications": true, "share": true, "redo": true, "watchable": true, "photo": true, "about": true, "safety": true, "partner_addable": true})
 	_check(RoomActions.shown("waiting_card", "more", addable) == ["replays", "add_friend", "safety", "photo", "back"], "The narrow waiting card offers it too")
 	_check(RoomActions.shown("complete", "turn", _facts_from({"online": true, "partner_addable": true})) == ["new_room", "add_friend", "back"], "and the finished chapter's card")
 	_check(not RoomActions.shown("complete", "turn", _facts_from({"solo": true, "partner_addable": true})).has("add_friend"), "Solo play never offers it")
-	var before_join := _facts_from({"online": true, "invited": true, "notifications": true, "share": true, "photo": true, "about": true, "options": true})
+	var before_join := _facts_from({"online": true, "invited": true, "notifications": true, "share": true, "photo": true, "about": true})
 	_check(RoomActions.panel_state("waiting", before_join) == "waiting_panel_invite", "A host waiting before the friend joins is the waiting invite column")
 	_check(RoomActions.shown("waiting_panel_invite", "invite", before_join) == ["copy_code"] and RoomActions.shown("waiting_panel_invite", "primary", before_join) == ["share"], "Before the friend joins, the code and a cream Share")
-	_check(RoomActions.shown("waiting_panel_invite", "turn", before_join) == ["notify"] and RoomActions.option_ids("waiting_panel_invite", before_join) == ["photo"] and RoomActions.shown("waiting_panel_invite", "pair", before_join) == ["photo", "your_rooms"], "Before the friend joins, Notify is its own button; the one option left (Photo) is a button too, so there is no Room options sheet")
-	var answer := _facts_from({"online": true, "joined": true, "redo": true, "redo_accept": true, "alerts": true, "notifications": true, "about": true, "options": true})
+	_check(RoomActions.shown("waiting_panel_invite", "turn", before_join) == ["notify"] and RoomActions.shown("waiting_panel_invite", "pair", before_join).is_empty(), "Before the friend joins, Notify is its own button, with no Room options row")
+	var answer := _facts_from({"online": true, "joined": true, "redo": true, "redo_accept": true, "alerts": true, "notifications": true, "about": true})
 	_check(RoomActions.shown("waiting_panel", "primary", answer) == ["redo_play"] and RoomActions.shown("waiting_panel", "turn", answer) == ["redo_keep"], "A friend's redo request leads the waiting panel: Play my turn again, then Keep it as it is")
-	_check(RoomActions.shown("waiting_panel", "status", answer).is_empty() and RoomActions.shown("waiting_panel", "options", answer).is_empty(), "The request replaces the alerts lines, and the panel has no Room options")
+	_check(RoomActions.shown("waiting_panel", "status", answer).is_empty(), "The request replaces the alerts lines")
 	var ask := _facts_from({"online": true, "joined": true, "redo": true, "redo_ask": true, "my_turn": true})
 	_check(RoomActions.shown("ready_panel", "turn", ask) == ["redo"] and RoomActions.shown("ready_card", "turn", ask).has("redo"), "The second player asks from the turn card")
 	var asked := _facts_from({"online": true, "joined": true, "redo": true, "redo_answered": true, "my_turn": true})
 	_check(RoomActions.shown("ready_panel", "turn", asked) == ["redo_status"], "Asked or kept takes the button's place")
 	_check(RoomActions.shown("ready_panel", "turn", _facts_from({"online": true, "hard": true, "redo": true, "redo_ask": true})).is_empty(), "Never in a hard run")
 	_check(RoomActions.shown("waiting_panel", "turn", _facts_from({"online": true, "redo_unsettled": true})) == ["redo_retry"], "A request whose reply was lost keeps Retry request")
-	var pending_before_join := _facts_from({"online": true, "invited": true, "share": true, "pending": true, "about": true, "options": true})
-	_check(RoomActions.shown("waiting_panel_pending", "invite", pending_before_join) == ["copy_code"] and RoomActions.option_ids("waiting_panel_pending", pending_before_join) == ["share"], "A pending turn before the friend joins keeps the code inline and lists Share in Room options")
-	var pending := _facts_from({"online": true, "joined": true, "pending": true, "held": true, "watchable": true, "about": true, "safety": true, "options": true})
+	var pending_before_join := _facts_from({"online": true, "invited": true, "share": true, "pending": true, "about": true})
+	_check(RoomActions.shown("waiting_panel_pending", "invite", pending_before_join) == ["copy_code"], "A pending turn before the friend joins keeps the code inline")
+	var pending := _facts_from({"online": true, "joined": true, "pending": true, "held": true, "watchable": true, "about": true, "safety": true})
 	_check(RoomActions.panel_state("waiting", pending) == "waiting_panel_pending" and RoomActions.panel_state("ready", pending) == "ready_panel", "A sent turn without a receipt is the pending column")
 	_check(RoomActions.shown("waiting_panel_pending", "primary", pending) == ["check_saved"] and RoomActions.shown("waiting_panel_pending", "turn", pending) == ["keep_held"], "A held turn: Check status, then keep it")
-	_check(RoomActions.shown("waiting_panel_pending", "options", pending) == ["replays", "safety"] and RoomActions.shown("waiting_panel_pending", "header", pending).is_empty(), "A pending turn's Room options: Replays, Report; no Refresh")
+	_check(RoomActions.shown("waiting_panel_pending", "strip", pending) == ["report", "block"], "A pending turn has Report and Block")
 	var online_done := _facts_from({"online": true, "watchable": true, "safety": true})
 	_check(RoomActions.shown("complete", "turn", online_done) == ["replays", "new_room", "safety", "back"], "A finished room: Replays, New room, Report, Back")
 	var source := FileAccess.get_file_as_string("res://relay_preview.gd")
@@ -251,7 +218,7 @@ func _facts() -> void:
 
 ## Labels come from the shared buttons or the row.
 func _labels() -> void:
-	_check(RoomActions.label("record") == "Record" and RoomActions.label("refresh") == "Refresh", "Shared buttons keep their own labels")
+	_check(RoomActions.label("record") == "Record", "Shared buttons keep their own labels")
 	_check(RoomActions.label("share") == "Share current room" and RoomActions.SHARE_SCOPE == "All friends", "Share keeps its labels")
 	_check(RoomActions.label("redo_self") == "Play last turn again" and RoomActions.label("start_over") == "Start over", "Solo and rooms share Play my turn again and Start over")
 	_check(RoomActions.label("redo") == "Ask for a redo" and RoomActions.label("redo_play") == "Play last turn again" and RoomActions.label("redo_keep") == "Keep it as it is" and RoomActions.label("redo_retry") == "Retry request", "The redo rows' labels")

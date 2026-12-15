@@ -55,18 +55,11 @@ func _run() -> void:
 	var accepted_pairs: Array=initial.completed_pair_ids.duplicate()
 	_check(preview.journey.my_turn() and preview.role=="b" and initial.first_player_id==GUEST,"The actual second player receives the handoff control after role alternation")
 	# My turn: Record, then Ask for a redo under it as a plain row (concept
-	# board 1, extra-turn-ready), never a second cream primary; Room options no
-	# longer lists it.
+	# board 1, extra-turn-ready), never a second cream primary.
 	await _settle()
 	var redo_action := _find_button(preview.overlay,"Ask for a redo")
 	_check(redo_action!=null and not _is_cream_primary(redo_action),"The ready card offers Ask for a redo under Record as a plain row")
-	preview._open_room_options()
-	_check(_option_row(preview,"Ask for a redo")==null,"Room options no longer lists it")
-	var report_action := _option_row(preview,PlayerCopy.REPORT_OR_BLOCK)
-	_check(report_action!=null and not _is_cream_primary(report_action),"Room options lists the safety action, never as a cream primary")
-	preview._room_options_modal.close(false)
-	await _settle()
-	# The pause card keeps Report or block as the flag at its top right, and it opens the same sheet.
+	# The pause card keeps Report or block as the flag at its top right, and it opens the reasons page straight away.
 	preview._pause()
 	await _settle()
 	var flag: Button = preview.overlay.find_child("CardReport",true,false)
@@ -75,11 +68,12 @@ func _run() -> void:
 	if flag!=null: flag.pressed.emit()
 	await _settle()
 	_check(preview.mode=="safety" and is_instance_valid(preview._safety_screen),"The flag opens the report and block sheet")
+	_check(preview._safety_screen.open_on=="report" and preview._safety_screen._page=="report","The flag opens on the reasons, not the community page")
 	if is_instance_valid(preview._safety_screen):
 		preview._safety_screen.queue_free()
 		preview._close_safety()
 	await _settle()
-	_check(preview.mode=="ready" and preview._room_state_current(),"Closing the request panel returns to the ready panel")
+	_check(preview.mode=="ready" and not preview._room_state.is_empty(),"Closing the request panel returns to the ready panel")
 	# A paused turn's card offers Ask for a redo too, as the ready card does.
 	_start_turn(preview)
 	preview.advance_input({"move_x":0.0,"move_z":0.0,"interact":false})
@@ -332,12 +326,6 @@ func _find_button(node: Node, text: String) -> Button:
 	for child: Node in node.get_children():
 		var found := _find_button(child,text)
 		if found!=null: return found
-	return null
-
-func _option_row(preview: Node, label: String) -> Button:
-	if not is_instance_valid(preview._room_options_modal): return null
-	for button: Button in preview._room_options_modal.find_children("*","Button",true,false):
-		if button.accessibility_name==label: return button
 	return null
 
 func _is_cream_primary(button: Button) -> bool:

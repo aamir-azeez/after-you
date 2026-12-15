@@ -1,14 +1,14 @@
 extends SceneTree
 ## Every room action (presentation/room_actions.gd) resolves on every screen
 ## that draws room actions (its _room_action_hooks): a plain row's handler takes
-## the arguments the row gives it, a widget row's builder, Room options wiring
+## the arguments the row gives it, a widget row's builder
 ## and drawn hook exist with their arguments, a subclass's override answers,
 ## and nothing else hosts room actions unchecked.
 const RoomActions = preload("res://presentation/room_actions.gd")
 ## The screens that draw room actions: relay_preview.gd and every script that
 ## extends it.
 const HOSTS := ["res://relay_preview.gd", "res://cooperative_preview.gd"]
-const KINDS := ["run", "widget", "option", "drawn"]
+const KINDS := ["run", "widget", "drawn"]
 
 var checks := 0
 var failures := 0
@@ -66,18 +66,13 @@ func _resolves(path: String) -> void:
 	var hooks := _hooks(screen)
 	for id: String in hooks:
 		_check(RoomActions.ACTIONS.has(id), "A hook belongs to a room action: %s on %s" % [id, path.get_file()])
-		_check(hooks[id].keys().all(func(kind: String): return kind in KINDS), "A hook is run, widget, option or drawn: %s on %s" % [id, path.get_file()])
-	var in_options := {}
-	for state: String in RoomActions.LAYOUT:
-		for id: String in RoomActions.LAYOUT[state].get("options", []): in_options[id] = true
+		_check(hooks[id].keys().all(func(kind: String): return kind in KINDS), "A hook is run, widget or drawn: %s on %s" % [id, path.get_file()])
 	for id: String in RoomActions.ACTIONS:
 		var row: Dictionary = RoomActions.ACTIONS[id]
 		var hook: Dictionary = hooks.get(id, {})
 		var where := "%s on %s" % [id, path.get_file()]
 		_check(hook.has("run") != hook.has("widget"), "A row has a handler or a widget, not both: " + where)
 		_check(not hook.has("widget") or row.get("bind", []).is_empty() and not row.get("with_receipt", false), "A widget row is wired only by its widget: " + where)
-		_check(not hook.has("option") or hook.has("widget"), "Only a widget row wires its own Room options row: " + where)
-		_check(not hook.has("widget") or not in_options.has(id) or hook.has("option"), "A widget row in Room options wires its sheet row: " + where)
 		for kind: String in hook:
 			var callable: Callable = hook[kind]
 			_check(callable.is_valid() and callable.get_object() == screen, "The %s hook resolves on the screen: %s" % [kind, where])
@@ -85,7 +80,7 @@ func _resolves(path: String) -> void:
 			if method.is_empty(): continue
 			var most: int = method.args.size()
 			var least: int = most - method.default_args.size()
-			var takes: int = {"widget": 4, "option": 2, "drawn": 1}.get(kind, row.get("bind", []).size() + (1 if row.get("with_receipt", false) else 0))
+			var takes: int = {"widget": 4, "drawn": 1}.get(kind, row.get("bind", []).size() + (1 if row.get("with_receipt", false) else 0))
 			_check(takes >= least and takes <= most, "The %s hook %s takes the %d arguments it is given: %s" % [kind, callable.get_method(), takes, where])
 	screen.free()
 

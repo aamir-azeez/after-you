@@ -28,6 +28,7 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const RefreshClock = preload("res://services/refresh_schedule.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
@@ -104,6 +105,8 @@ var _compact := false
 var _stacked := false
 var _alive := true
 var _generation := 0
+## The Refresh icon's shared gap (services/refresh_schedule.gd).
+var _refresh_gap := RefreshClock.ManualGap.new()
 var _modal: Control
 var _celebration: Control
 ## The checking ids each board last showed, so a run that passed since fades in.
@@ -158,7 +161,7 @@ func _ready() -> void:
 	all_time.size_flags_vertical = Control.SIZE_SHRINK_END
 	all_time.custom_minimum_size.y = 52
 	header.add_child(all_time)
-	header.add_child(_icon_button(REFRESH_ICON, "Refresh", func(): _load(true)))
+	header.add_child(_icon_button(REFRESH_ICON, "Refresh", _refresh_tap))
 	_body = HBoxContainer.new()
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	layout.add_child(_body)
@@ -383,6 +386,12 @@ func show_board(board: String) -> void:
 			_choose(key)
 			return
 
+func _refresh_tap() -> void:
+	if _refresh_gap.wait_ms(Time.get_ticks_msec()) > 0:
+		notice.emit(PlayerCopy.REFUSED_REFRESH_WAIT, false)
+		return
+	_load(true)
+
 func _load(fresh: bool) -> void:
 	if client == null or _selected.is_empty():
 		_state = "failed"
@@ -397,6 +406,7 @@ func _load(fresh: bool) -> void:
 		_state = "loading"
 		_render_board()
 	var answer: Dictionary = await client.board(board, fresh)
+	if fresh: _refresh_gap.done(Time.get_ticks_msec())
 	if generation != _generation or not _alive: return
 	if answer.get("ok", false):
 		_view = answer.view

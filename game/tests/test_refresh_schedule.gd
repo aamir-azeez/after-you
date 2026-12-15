@@ -2,6 +2,9 @@ extends SceneTree
 
 const Schedule = preload("res://services/refresh_schedule.gd")
 const Backoff = preload("res://services/poll_backoff.gd")
+const RoomRefreshFlow = preload("res://presentation/room_refresh_flow.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 var checks := 0
 var failures := 0
 
@@ -27,6 +30,7 @@ func _run() -> void:
 	_test_idle_backoff_resets()
 	_test_live_hint_and_pace()
 	_test_hint_gap()
+	await _test_manual_gap()
 	print("REFRESH SCHEDULE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -330,3 +334,46 @@ func _test_hint_gap() -> void:
 	_check(clock.hint(10700, -1, 10000) and clock.request_now(10700) and clock.next_due_ms() == 10700, "A manual read is never spaced")
 	clock.bind("other", 10800, 900000)
 	_check(clock.hint(10900, -1, 10000) and clock.next_due_ms() == 10900, "A new context does not count the old one's reads")
+
+
+## The shared manual gap: a tap inside MANUAL_MIN_GAP_MS of the last finished read sends nothing and
+## toasts once; a tap after it reads; the automatic poll keeps its own schedule.
+func _test_manual_gap() -> void:
+	var clock := Schedule.new()
+	clock.bind("room", 0, 3000)
+	var toasts: Array[String] = []
+	OfflineHold.say_default = func(text: String) -> void: toasts.append(text)
+	var host := Node.new()
+	host.set_script(_gap_host_script())
+	host.refresh_schedule = clock
+	var flow := RoomRefreshFlow.new(host)
+	# An automatic poll runs on schedule and finishes at 3100.
+	var token: Dictionary = clock.begin_if_due(3000, true, false)
+	_check(not token.is_empty(), "The automatic poll still starts on schedule")
+	clock.complete(token, 3100, true)
+	_check(clock.manual_gap.wait_ms(3100) == Schedule.MANUAL_MIN_GAP_MS, "The gap runs from the automatic read's end")
+	var due_before := clock.next_due_ms()
+	# Two manual taps inside the gap: nothing is read, one toast each tap, same reason.
+	await flow.tap(4000)
+	await flow.tap(7000)
+	_check(toasts == [PlayerCopy.REFUSED_REFRESH_WAIT, PlayerCopy.REFUSED_REFRESH_WAIT], "A tap inside the gap says why and nothing is sent")
+	_check(clock.next_due_ms() == due_before and not clock.busy(), "Refused taps leave the poll schedule alone")
+	# After the gap the tap is the manual read: it asks for a read now and gets one.
+	_check(clock.manual_gap.wait_ms(8100) == 0, "The gap is over 5 s after the last finished read")
+	await flow.tap(8100)
+	_check(toasts.size() == 2, "A tap after the gap does not toast")
+	_check(clock.request_now(8100) and not clock.begin_if_due(8100, true, false).is_empty(), "A tap after the gap sends a read")
+	# A failed read counts as finished too, and a screen's own gap behaves the same.
+	var gap := Schedule.ManualGap.new()
+	_check(gap.wait_ms(0) == 0, "A gap with no read yet is open")
+	gap.done(1000)
+	_check(gap.wait_ms(1001) == 4999 and gap.wait_ms(6000) == 0, "A screen's own gap closes 5 s after done")
+	OfflineHold.say_default = Callable()
+	host.free()
+
+
+func _gap_host_script() -> GDScript:
+	var script := GDScript.new()
+	script.source_code = "extends Node\nvar refresh_schedule\nvar online_session = null\nvar running := false\nvar _room_context_lost := false\nvar backgrounded := false\n"
+	script.reload()
+	return script

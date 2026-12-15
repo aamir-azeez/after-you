@@ -1648,13 +1648,11 @@ const PHOTO_RESUME_TITLE := "Your photo is waiting"
 const PHOTO_RESUME_BODY := "After You closed while the camera was open. Open the room to send the photo with your turn."
 const PHOTO_RESUME_MISSING_BODY := "After You closed while the camera was open. Open the room to take the photo again."
 const PHOTO_RESUME_OPEN := "Open room"
-# Room options section headings (owner approved 2026-10-18).
-const ROOM_OPTIONS_INVITE := "Invite"
-const ROOM_OPTIONS_TURNS := "Turns"
-const ROOM_OPTIONS_SAFETY := "Safety"
-## The way to report or block a room partner: the Room options row and the pause cards' flag.
+## The way to report or block a room partner: the pause cards' flag and a card's Report or block row.
 const REPORT_OR_BLOCK := "Report or block player"
-const ROOM_OPTIONS_PARTNER := "Friends"
+## The two icon buttons beside the partner's name on the room panel (their tooltips and names).
+const ROOM_REPORT := "Report player"
+const ROOM_BLOCK := "Block player"
 # A friend's redo request in Together rooms (presentation/redo_flow.gd,
 # presentation/redo_home_card.gd). %s is the friend's name.
 const REDO_ASK := "Ask for a redo"
@@ -2154,7 +2152,7 @@ const RELAY_PREVIEW_9D001B9A783F := "Automatic updates paused. Go back to rooms 
 # Relay chapter — update online sync status
 const RELAY_PREVIEW_8E35E137EA15 := "Looking for your friend's turn…"
 # Relay chapter — update online sync status; Automatic room refresh delayed. %d = seconds until next retry.
-const RELAY_PREVIEW_EF61644814DA := "Connection delayed · retrying in %d seconds. Refresh also works."
+const RELAY_PREVIEW_EF61644814DA := "Connection delayed · retrying in %d seconds."
 # Relay chapter — update online sync status
 const RELAY_PREVIEW_F85672E29DEB := "Up to date · checking while you're here."
 # Relay chapter — update online sync status
@@ -2629,7 +2627,7 @@ const RELAY_ROOM_COORDINATOR_44F9E57FF773 := "The returned room is older than th
 # Shared chapter rehearsal, room and save errors — Status or error (accept receipt)
 const RELAY_ROOM_COORDINATOR_666CD1F2C6F9 := "Two different states used the same room revision."
 # Shared chapter rehearsal, room and save errors — Status or error (accept snapshot)
-const RELAY_ROOM_COORDINATOR_97B931D8DEE0 := "This turn can't be shown on this phone yet. Update After You, then tap Refresh."
+const RELAY_ROOM_COORDINATOR_97B931D8DEE0 := "This turn can't be shown on this phone yet. Update After You, then open the room again."
 ## Open turns: this phone lost earlier turns of the room and gets them back from the friend's phone.
 const OPEN_TURNS_MISSING := "Getting your earlier turns back from your friend's phone."
 # Shared chapter rehearsal, room and save errors — Status or error (accept snapshot)

@@ -9,8 +9,8 @@ const LEADERBOARD = preload("res://assets/ui/social/podium.svg")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 
-## REPORT: the flag (assets/ui/room) on every Report button, the Room options
-## Report or block row and the race picker's Race.
+## REPORT: the flag (assets/ui/room) on every Report button, the room panel's
+## Report icon, the Report or block row and the race picker's Race.
 const REPORT = preload("res://assets/ui/room/flag.svg")
 ## Report's flag button is this square, and its flag this wide.
 const REPORT_TARGET := 44.0

@@ -39,6 +39,7 @@ const RoomStages = preload("res://services/room_stages.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
+const RefreshClock = preload("res://services/refresh_schedule.gd")
 const SharedReplays = preload("res://services/shared_replay_collection.gd")
 const SoloReplayCollection = preload("res://services/solo_replay_collection.gd")
 const SoloReplayIndex = preload("res://services/solo_replay_index.gd")
@@ -1252,7 +1253,7 @@ func _draw_shared_replay_empty(message: String="", settled: bool=true) -> void:
 	left.add_child(host._paragraph(PlayerCopy.MAIN_529CFAE68DF1,630))
 	_add_shared_replay_loading_bar(left,shell.wide)
 	var status: String=message if not message.is_empty() else host.shared_replays.last_error
-	var refresh: Button = host._button("Refresh shared rooms",_refresh_shared_replay_rooms,false)
+	var refresh: Button = host._button("Refresh shared rooms",func(): _shared_refresh_tap(_refresh_shared_replay_rooms),false)
 	refresh.disabled=host.shared_replays.busy()
 	if host.shared_replays.local_loading():
 		if not status.is_empty(): left.add_child(host._paragraph(status,630))
@@ -1267,6 +1268,18 @@ func _draw_shared_replay_empty(message: String="", settled: bool=true) -> void:
 	HardReplays.add_section(self,left,hard_runs(HardMode.TOGETHER))
 	shell.preview_panel.visible=false
 
+## The Refresh buttons of the Together pages share one manual gap (services/refresh_schedule.gd).
+var _shared_refresh_gap := RefreshClock.ManualGap.new()
+
+func _shared_refresh_gap_open() -> bool:
+	if _shared_refresh_gap.wait_ms(Time.get_ticks_msec()) > 0:
+		OfflineHold.say_reason(PlayerCopy.REFUSED_REFRESH_WAIT, host._toast)
+		return false
+	return true
+
+func _shared_refresh_tap(read: Callable) -> void:
+	if _shared_refresh_gap_open(): await read.call()
+
 func _refresh_shared_replay_rooms() -> void:
 	# Replays already on this phone stay; new downloads wait for the update.
 	if host._update_gate_active():
@@ -1277,6 +1290,7 @@ func _refresh_shared_replay_rooms() -> void:
 	var view: int = host.store_view_generation
 	var owner: Dictionary = host._relay_identity()
 	var okay: bool=await host.shared_replays.refresh_rooms()
+	_shared_refresh_gap.done(Time.get_ticks_msec())
 	if host.mode not in [MODE_SHARED_REPLAYS,MODE_SHARED_MEMORIES] or view!=host.store_view_generation or owner!=host._relay_identity(): return
 	if _default_shared_replay_key().is_empty():
 		_draw_shared_replay_empty(PlayerCopy.MAIN_A931AA250D92 if okay else host.shared_replays.last_error)
@@ -1575,13 +1589,13 @@ func _open_shared_options() -> void:
 	if host.shared_replays==null: return
 	var modal := InGameModal.open(host.ui,"SharedReplayOptions","Options")
 	var busy: bool=host.shared_replays.busy() or _shared_photo_sync or _shared_archive_sync
-	var refresh: Button = host._button("Refresh memories",func(): modal.close(); _refresh_shared_replay_memories(),false)
+	var refresh: Button = host._button("Refresh memories",func(): if not _shared_refresh_gap_open(): return; modal.close(); _refresh_shared_replay_memories(),false)
 	refresh.disabled=busy
 	modal.content.add_child(refresh)
 	# Keep server room discovery reachable now that Together opens straight
 	# into a room instead of a list; it refreshes the "Choose another room"
 	# set and stays on the current room when it is still present.
-	var rooms: Button = host._button("Find more rooms",func(): modal.close(); _refresh_shared_replay_rooms(),false)
+	var rooms: Button = host._button("Find more rooms",func(): if not _shared_refresh_gap_open(): return; modal.close(); _refresh_shared_replay_rooms(),false)
 	rooms.disabled=busy
 	modal.content.add_child(rooms)
 	var photos: Button = null
@@ -1666,6 +1680,7 @@ func _refresh_shared_replay_memories() -> bool:
 	if not await TouchInput.redraw_when_released(host.overlay,func() -> bool: return _shared_room_current(context) and not host.shared_replays.busy(),
 		func() -> void: _draw_shared_room_status(context,host.shared_replays.memories(key),"Checking completed stages…")): return false
 	var rows: Array=await host.shared_replays.refresh_memories(key)
+	_shared_refresh_gap.done(Time.get_ticks_msec())
 	if _shared_room_current(context): await _redraw_shared_room(context,"",func() -> Array: return rows)
 	return true
 

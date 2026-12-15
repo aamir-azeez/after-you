@@ -43,7 +43,6 @@ const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
 const RoomReadyPanel = preload("res://presentation/room_ready_panel.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
 const RoomFriendStrip = preload("res://presentation/room_friend_strip.gd")
-const RoomOptionsSheet = preload("res://presentation/room_options_sheet.gd")
 const RoomPageBuilder = preload("res://presentation/room_page_builder.gd")
 const WaitFraming = preload("res://presentation/wait_framing.gd")
 ## Seconds the room panel's camera takes to ease into a new framing.
@@ -71,7 +70,6 @@ const MINT := Color("a6d9c4")
 const MUTED := Color("afc7bd")
 const COMPLETION_DURATION := 3.0
 const SoloReplayLaunch = preload("res://services/solo_replay_launch.gd")
-const InGameModal = preload("res://presentation/in_game_modal.gd")
 const TurnTries = preload("res://services/turn_tries.gd")
 const EndReactionScreen = preload("res://presentation/end_reaction_screen.gd")
 const RunReactions = preload("res://presentation/run_reactions.gd")
@@ -266,11 +264,8 @@ var notification_hint: Label
 var notification_offer: Button
 var _waiting_notify_section := false
 var _waiting_notify_offered := false
-var _room_options_modal: Control
-## The room action table state drawn now ("" for any other card), and the mode
-## it was drawn in. Room options act only while both still hold.
+## The room action table state drawn now ("" for any other card).
 var _room_state := ""
-var _room_state_mode := ""
 var completion_remaining := 0.0
 var _completion_is_replay := false
 var backgrounded := false
@@ -757,7 +752,6 @@ func _leave_room_page() -> void:
 	_end_glance()
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(false)
 	_restore_ready_world()
-	_close_room_options()
 	_room_ready_panel = null
 	_set_room_state("")
 	_ready_turn_buttons.clear()
@@ -861,10 +855,6 @@ func _show_ready() -> void:
 
 func _set_room_state(state: String) -> void:
 	_room_state = state
-	_room_state_mode = mode if not state.is_empty() else ""
-
-func _room_state_current() -> bool:
-	return not _room_state.is_empty() and mode == _room_state_mode
 
 ## One draw's facts for the room action table: each is read at most once, in
 ## the order the rows ask for them.
@@ -872,13 +862,10 @@ func _room_facts() -> Callable:
 	return _room_fact.bind({})
 
 func _room_fact(name: String, state: String, known: Dictionary) -> bool:
-	# Only "options" depends on the state it is read for. It reads false while
-	# it is being read, so no row can make it read itself.
-	var key := name + ":" + state if name == "options" else name
-	if not known.has(key):
-		known[key] = false
-		known[key] = _read_room_fact(name, state, known)
-	return known[key]
+	if not known.has(name):
+		known[name] = false
+		known[name] = _read_room_fact(name, state, known)
+	return known[name]
 
 func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 	match name:
@@ -917,7 +904,6 @@ func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 		"safety": return _safety_available()
 		"partner_addable": return _partner_friend_state() == PartnerFriends.ADDABLE
 		"partner_requested": return _partner_friend_state() == PartnerFriends.REQUESTED
-		"options": return RoomActions.option_ids(state, _room_fact.bind(known)).size() > 1
 	push_error("Unknown room action fact: " + name)
 	return false
 
@@ -926,8 +912,6 @@ func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 ##   arguments.
 ##   widget: builds and wires a widget row. It takes (parent, id, facts, look)
 ##   and returns the row's button, if any.
-##   option: wires a widget row's Room options row, taking the row and the id;
-##   without one a row runs its run hook once the sheet closes.
 ##   drawn: told about the row's button once it is drawn.
 ## Method references, not names, so renaming or moving a handler is a parse
 ## error. They still call by name, so a subclass's override answers.
@@ -935,16 +919,15 @@ var _room_hooks: Dictionary = {}
 func _room_action_hooks() -> Dictionary:
 	if not _room_hooks.is_empty(): return _room_hooks
 	_room_hooks = {
-		"copy_code": {"widget": _add_invitation_code_row, "option": _wire_copy_code_option},
+		"copy_code": {"widget": _add_invitation_code_row},
 		"copy_code_button": {"widget": _add_copy_code_button},
-		"share": {"widget": _add_share_row, "option": _wire_share_option},
-		"check_saved": {"run": _online_refresh},
+		"share": {"widget": _add_share_row},
+		"check_saved": {"run": _online_refresh_tap},
 		"keep_held": {"run": _keep_held_turn},
 		"alerts": {"widget": _add_alerts_status},
 		"notify": {"run": _enable_turn_notifications, "drawn": _track_notify_offer},
 		"resume": {"run": _turn_tap, "drawn": _track_turn_button},
 		"record": {"run": _turn_tap, "drawn": _track_turn_button},
-		"refresh": {"run": _online_refresh},
 		"replays": {"run": _play_replays},
 		"local_replays": {"run": _show_local_replays},
 		"redo_play": {"run": _redo_play, "drawn": _track_redo_play},
@@ -964,9 +947,9 @@ func _room_action_hooks() -> Dictionary:
 		"new_room": {"run": _create_another_room, "drawn": _track_new_room_button},
 		"add_friend": {"run": _add_partner_friend},
 		"friend_requested": {"run": _partner_friend_requested},
-		"safety": {"run": _open_safety},
-		"room_options": {"widget": _add_room_options_button},
-		"your_rooms": {"run": _leave},
+		"safety": {"run": _open_report},
+		"report": {"run": _open_report},
+		"block": {"run": _open_block},
 		"back": {"widget": _add_card_home},
 	}
 	return _room_hooks
@@ -1016,7 +999,6 @@ func _add_room_panel_actions(card: VBoxContainer, facts: Callable) -> void:
 	if not RoomActions.shown(state, "last", facts).is_empty():
 		card.add_child(HSeparator.new())
 		_add_room_actions(card, state, "last", facts)
-	_add_room_actions(_room_ready_panel.header, state, "header", facts)
 
 ## Adds one table row when it applies, drawn in `look` (RoomActions.look), and
 ## returns its button. A plain row is one button; a widget row is built by its
@@ -1076,13 +1058,6 @@ func _add_share_row(parent: Container, id: String, _facts: Callable, look: Dicti
 	parent.add_child(status)
 	_wire_share(share, status)
 	return share
-
-func _add_room_options_button(parent: Container, id: String, _facts: Callable, _look: Dictionary) -> Button:
-	var button := RoomPageBuilder.panel_button(RoomActions.label(id), false)
-	button.name = "RoomOptions"
-	button.pressed.connect(_open_room_options.bind(button))
-	parent.add_child(button)
-	return button
 
 ## Turn alerts' status line ("Turn notifications are on", or a problem). It
 ## shows only when it has something to say; Notify is its own row.
@@ -1476,7 +1451,7 @@ func _room_gone() -> bool:
 func _show_room_gone() -> void:
 	mode = "room_gone"
 	var card := _card(ROOM_CLOSED, PlayerCopy.ROOMS_API_A7ACF38988EE)
-	var rooms := _button(RoomActions.label("your_rooms"), _leave)
+	var rooms := _button("Your rooms", _leave)
 	rooms.name = "YourRooms"
 	card.add_child(rooms)
 
@@ -1605,7 +1580,6 @@ func _room_shared() -> bool:
 
 ## Restyles the Share controls in place after this room's sharing changes.
 func update_share_controls(message: String = "") -> void:
-	# Room options sits beside the overlay, under the same UI root.
 	if not is_instance_valid(ui): return
 	for share: Button in ui.find_children("ShareCurrentRoom", "Button", true, false): _style_share(share, message)
 
@@ -1615,69 +1589,13 @@ func _style_share(share: Button, message: String = "") -> void:
 	var state: Dictionary = room_share_state.call(_share_target()) if room_share_state.is_valid() else {}
 	var shared: bool = state.get("shared", false)
 	var text: String = RoomActions.STOP_SHARING if shared else RoomActions.SHARE
-	# A Room options row shows its label in its own title.
-	if share.has_meta("title"): (share.get_meta("title") as Label).text = text
-	else: share.text = text
+	share.text = text
 	share.accessibility_name = text
 	share.tooltip_text = text if share.icon != null else ""
 	share.disabled = _sharing_room or state.get("busy", false) or online_session.busy()
 	var status: Variant = share.get_meta("status", null)
 	if status is Label and is_instance_valid(status):
 		RoomPageBuilder.set_feedback(status, message if not message.is_empty() else RoomActions.SHARED if shared else str(status.get_meta("idle_text", "")))
-
-
-func _open_room_options(opener: Control = null) -> void:
-	if is_instance_valid(_room_options_modal) or not _room_state_current() or running or _leaving: return
-	var facts := _room_facts()
-	var columns := RoomActions.option_columns(_room_state, facts)
-	if columns.all(func(column: Array): return column.is_empty()): return
-	_room_options_modal = InGameModal.open(ui, "RoomOptionsModal", RoomActions.label("room_options"), str(chapter.title), opener)
-	_room_options_modal.closed.connect(func(): _room_options_modal = null)
-	_room_options_modal.widen(880)
-	var content: VBoxContainer = _room_options_modal.content
-	content.add_theme_constant_override("separation", 14)
-	content.add_child(RoomFriendStrip.card(_friend_strip(journey.snapshot().get("guest_id") != null, "", 52.0), _room_stage_title()))
-	# The modal's heading, card and padding take about 280 of the screen's height.
-	var sheet := RoomOptionsSheet.new(content, ui.size.y - 280.0)
-	for side in range(columns.size()):
-		for group: Dictionary in columns[side]:
-			var section: Dictionary = RoomActions.SECTIONS[group.section]
-			if not group.get("bare", false): sheet.heading(side, section.title)
-			for id: String in group.ids:
-				_wire_room_option(sheet.row(side, RoomActions.icon(id), RoomActions.label(id, facts), section.get("danger", false)), id)
-
-## A Room options row runs its action once the sheet closes, unless the row
-## has an option hook that wires it.
-func _wire_room_option(row: Button, id: String) -> void:
-	var hooks: Dictionary = _room_action_hooks()[id]
-	if hooks.has("option"):
-		hooks.option.call(row, id)
-		return
-	assert(not hooks.has("widget"), "A widget room action needs its own Room options row: " + id)
-	row.pressed.connect(_room_option.bind(_room_action_handler(id)))
-
-## Option rows (option hooks): each takes the sheet row and the id, and
-## answers in place on the row's second line.
-
-func _wire_copy_code_option(row: Button, _id: String) -> void:
-	row.pressed.connect(_copy_invitation.bind(row.get_meta("subtitle")))
-
-func _wire_share_option(row: Button, id: String) -> void:
-	var status: Label = row.get_meta("subtitle")
-	status.text = str(RoomActions.ACTIONS[id].line)
-	status.visible = true
-	_wire_share(row, status)
-
-
-func _room_option(action: Callable) -> void:
-	_close_room_options()
-	if not _room_state_current() or running or _leaving: return
-	action.call()
-
-
-func _close_room_options() -> void:
-	if is_instance_valid(_room_options_modal): _room_options_modal.close(false)
-	_room_options_modal = null
 
 
 func _refresh_waiting_panel() -> void:
@@ -1923,7 +1841,10 @@ func _add_friend_status(card: VBoxContainer, joined: bool) -> void:
 
 ## The friend strip at the top of the wide room panel.
 func _add_friend_strip(parent: VBoxContainer, joined: bool, waiting_line: String = "") -> void:
-	parent.add_child(_friend_strip(joined, waiting_line, 44.0 if _room_ready_panel.short_layout else 52.0))
+	var strip := _friend_strip(joined, waiting_line, 44.0 if _room_ready_panel.short_layout else 52.0)
+	parent.add_child(strip)
+	# Report and Block: icon buttons at the right of the name row (room_actions.gd "strip" slot).
+	_add_room_actions(strip, _room_state, "strip", _room_facts())
 
 ## The friend's avatar, name and presence; before a friend joins, the waiting
 ## title with `waiting_line` under it. Presence waits for the friend too.
@@ -1981,6 +1902,10 @@ static func _copy_with_display_server(code: String) -> bool:
 ## _process and tests call these names on the screen.
 func _online_refresh() -> void:
 	await refresh_flow.manual()
+
+## The Check saved turn button (inside the manual gap: a toast, no read).
+func _online_refresh_tap() -> void:
+	await refresh_flow.tap()
 
 func _service_online_refresh() -> void:
 	await refresh_flow.service()
@@ -4357,9 +4282,6 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		# Back over a leaderboard celebration closes it, never the room under it.
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(ui) and LeaderboardCelebration.close_over(ui): return
-		if is_instance_valid(_room_options_modal):
-			_close_room_options()
-			return
 		# Back from the chapter letter returns to the level page.
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and mode == "room_details":
 			_show_ready()
@@ -4462,17 +4384,26 @@ func _report_partner_photo(reference: Dictionary) -> void:
 	_safety_photos = [reference.photo.duplicate(true)]
 	_open_safety()
 
-func _open_safety() -> void:
+## Report and Block for this room's partner: the shared reasons page, or Block's question, over this screen.
+func _open_report() -> void:
+	_open_safety("report")
+
+func _open_block() -> void:
+	_open_safety("block")
+
+## `open_on` "report" or "block" opens that page straight away; "" opens the community page (a photo's report).
+func _open_safety(open_on: String = "") -> void:
 	if online_session == null or is_instance_valid(_safety_screen): return
 	if mode == "play" and not _persist_draft(): return
 	var context: Dictionary = online_session.safety_context()
 	if context.is_empty(): return
-	context["photos"] = _safety_photos.duplicate(true)
+	context["photos"] = [] if not open_on.is_empty() else _safety_photos.duplicate(true)
 	running = false
 	mode = "safety"
 	_clear_reaction_view()
 	controls.visible = false
 	_safety_screen = SafetyScreen.new(online_session.safety_client(), context, _close_safety, _blocked_safety)
+	_safety_screen.open_on = open_on
 	add_child(_safety_screen)
 
 func _close_safety() -> void:

@@ -36,6 +36,10 @@ const DUEL_CHECK_INTERVAL_MS := 60000
 const DUELS_LOBBY_BACKUP_MS := 900000
 const DUEL_BACKUP_MS := 600000
 const FAILURE_DELAYS_MS := [5000, 15000, 30000]
+## Every manual refresh button waits this long after the last finished read of its
+## own (automatic or manual) before it sends another; the tap inside the gap sends
+## nothing and shows PlayerCopy.REFUSED_REFRESH_WAIT. Retry-After and failure backoff stay as they are.
+const MANUAL_MIN_GAP_MS := 5000
 const PollBackoff = preload("res://services/poll_backoff.gd")
 
 var _context := ""
@@ -58,6 +62,21 @@ var _gap_from := -1
 ## When the read out now began, and when the last successful read in this context began (-1: none).
 var _read_began := -1
 var _covered_from := -1
+## Measured from the last finished read here, for this scheduler's manual button.
+var manual_gap := ManualGap.new()
+
+
+## The one manual refresh gap. A screen without a scheduler keeps its own and calls
+## done() when its read finishes; wait_ms() is what is left of MANUAL_MIN_GAP_MS.
+class ManualGap extends RefCounted:
+	var _done_at := -1
+
+	func done(now_ms: int) -> void:
+		_done_at = now_ms
+
+	func wait_ms(now_ms: int) -> int:
+		if _done_at < 0: return 0
+		return clampi(_done_at + MANUAL_MIN_GAP_MS - now_ms, 0, MANUAL_MIN_GAP_MS)
 
 
 func bind(context_key: String, now_ms: int, interval_ms: int = ROOM_INTERVAL_MS) -> void:
@@ -174,6 +193,7 @@ func complete(token: Dictionary, now_ms: int, success: bool, retry_after_ms: int
 		return false
 	var current: bool = int(_active.generation) == _generation and not _context.is_empty()
 	_active = {}
+	manual_gap.done(now)
 	_cooldown_until = maxi(_cooldown_until, now + maxi(0, retry_after_ms))
 	if not current:
 		return false

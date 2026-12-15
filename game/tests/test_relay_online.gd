@@ -505,7 +505,7 @@ func _real_ui_flow() -> void:
 	_check(app.soundscape.covered and not app.soundscape.ambience.playing and not preview.soundscape.backgrounded,"Android resume keeps retained parent's audio suspended while child owns sound")
 	_check(not app.world.is_processing(),"Android resume keeps the hidden parent world suspended")
 	_check(preview.journey==app.relay_session.coordinator and preview.mode=="ready","Online presentation uses tested room coordinator instead of solo save")
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Record"] and _header_texts(preview) == ["[icon] Back", "[icon] Refresh"],"The host's ready panel before the friend joins: Copy, Share current room, Record (no Room options: its rows are already buttons), with Refresh in the header %s %s" % [str(_panel_texts(preview)), str(_header_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Record"] and _header_texts(preview) == ["[icon] Back"],"The host's ready panel before the friend joins: Copy, Share current room, Record, with only Back in the header %s %s" % [str(_panel_texts(preview)), str(_header_texts(preview))])
 	await _check_panel_fits(preview,viewport,"host's turn before the friend joins")
 	var clipboard := {"calls":0,"text":"unchanged","works":true}
 	preview.clipboard_copy = func(text: String):
@@ -559,7 +559,7 @@ func _real_ui_flow() -> void:
 	await _check_waiting_layout(preview,viewport,"host waiting before the friend joins")
 	var creams: Array = _visible_buttons(preview).filter(_is_cream).map(func(button: Button): return button.text)
 	_check(creams == ["Share current room"],"Before the friend joins, Share holds the waiting panel's one cream action %s" % [str(creams)])
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Notify me when my friend returns", "Your rooms"],"The host's waiting panel before the friend joins: Copy, Share current room, Notify as their own buttons (no Photo row while photos are off), Your rooms, with no Room options sheet %s" % [str(_panel_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Notify me when my friend returns"],"The host's waiting panel before the friend joins: Copy, Share current room, Notify as their own buttons (no Photo row while photos are off), with no Room options or Your rooms row %s" % [str(_panel_texts(preview))])
 	var waiting_copy: Label = preview.overlay.find_child("RelayCopyStatus",true,false)
 	preview.clipboard_copy = func(_text: String): return true
 	if waiting_copy != null: preview._copy_invitation(waiting_copy)
@@ -841,30 +841,39 @@ func _check_waiting_layout(preview, viewport: SubViewport, context: String) -> v
 	for frame in range(60):
 		if preview._camera_tween == null or not preview._camera_tween.is_running(): break
 		await process_frame
-	var options := _button_named(preview,"Room options")
-	var listed := 0
-	for column: Array in RoomActions.option_columns(preview._room_state,preview._room_facts()):
-		for group: Dictionary in column: listed += group.ids.size()
-	# A sheet never holds one row: fewer than two rows means no Room options button.
-	if listed < 2:
-		_check(options == null,"One option or none has no Room options button: "+context)
+	_check(_button_named(preview,"Room options") == null and _button_named(preview,"Your rooms") == null,"The panel has no Room options or Your rooms button: "+context)
+	await _check_report_block_buttons(preview,context)
+
+## Report and Block: small icon buttons at the right of the partner's name row, through the shared safety page
+## (the reasons over the screen, Block asking first), whenever the room has a partner to report.
+func _check_report_block_buttons(preview, context: String) -> void:
+	var report := _button_named(preview,RoomActions.label("report"))
+	var block := _button_named(preview,RoomActions.label("block"))
+	if not preview._safety_available():
+		_check(report == null and block == null,"No Report or Block before there is a partner: "+context)
 		return
-	_check(options != null and options.is_visible_in_tree(),"Room options is on the waiting panel: "+context)
-	if options == null: return
-	options.pressed.emit()
-	var modal: Node = preview.ui.find_child("RoomOptionsModal",true,false)
-	var labels: Array = _option_rows(preview).map(func(button: Button): return button.accessibility_name)
-	_check(not labels.has("About this chapter") and _header_texts(preview).has("[icon] Refresh"),"Room options has no chapter details row and Refresh sits in the title row: "+context)
-	var facts: Callable = preview._room_facts()
-	var table: Array = []
-	for column: Array in RoomActions.option_columns(preview._room_state,facts):
-		for group: Dictionary in column: table.append_array(group.ids.map(func(id: String): return RoomActions.label(id,facts)))
-	_check(labels == table,"Room options lists exactly the table's rows, by section %s: %s" % [str(labels),context])
-	if modal == null: return
-	_check(modal.find_child("RoomFriendCard",true,false) != null,"Room options opens with the friend card: "+context)
-	preview._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_check(report != null and block != null and report.is_visible_in_tree() and block.is_visible_in_tree(),"Report and Block are on the panel: "+context)
+	if report == null or block == null: return
+	var strip: Node = preview.overlay.find_child("RoomFriendStrip",true,false)
+	_check(report.get_parent() == strip and block.get_parent() == strip and report.size.x >= 44.0 and report.size.y >= 44.0 and block.size.x >= 44.0 and block.size.y >= 44.0 and report.text.is_empty() and report.icon != null and block.icon != null,"They sit in the friend strip row as icon buttons with usable tap targets: "+context)
+	report.pressed.emit()
 	await process_frame
-	_check(preview.mode=="online_waiting" and not is_instance_valid(preview._room_options_modal),"Android Back closes Room options before leaving the room: "+context)
+	var screen: CanvasLayer = preview._safety_screen
+	_check(is_instance_valid(screen) and preview.mode == "safety" and screen.open_on == "report" and screen._page == "report" and screen.layer >= 50,"Report opens the shared reasons page over the room: "+context)
+	if is_instance_valid(screen):
+		screen.close()
+		await process_frame
+	_check(preview.mode != "safety" and not is_instance_valid(preview._safety_screen),"Cancel returns to the room: "+context)
+	block = _button_named(preview,RoomActions.label("block"))
+	_check(block != null,"The panel is drawn again with Block: "+context)
+	if block == null: return
+	block.pressed.emit()
+	await process_frame
+	screen = preview._safety_screen
+	_check(is_instance_valid(screen) and screen.open_on == "block" and screen._page == "block","Block asks first, on its own question: "+context)
+	if is_instance_valid(screen):
+		screen.close()
+		await process_frame
 
 ## The envelope sits on the level page, bottom left, and opens the chapter letter
 ## over it; its Back tag and Android Back return to the level page, never the
@@ -894,12 +903,6 @@ func _check_chapter_letter(preview, context: String) -> void:
 	_check(preview.mode == "play" and not (preview.find_child("ChapterLetter",true,false) != null and preview.find_child("ChapterLetter",true,false).is_visible_in_tree()),"The play screen has no envelope: "+context)
 	preview._show_ready()
 	await process_frame
-
-## Room options' rows, column by column, as drawn.
-func _option_rows(preview) -> Array:
-	if not is_instance_valid(preview._room_options_modal): return []
-	var columns: Node = preview._room_options_modal.find_child("RoomOptionsColumns",true,false)
-	return [] if columns == null else columns.find_children("*","Button",true,false)
 
 ## The wide panel shows everything without a scroll bar at this size.
 func _check_panel_fits(preview, viewport: SubViewport, context: String) -> void:
@@ -931,8 +934,6 @@ func _is_cream(button: Button) -> bool:
 
 func _button_named(app, text: String) -> Button:
 	var roots: Array = [app.overlay]
-	# An open Room options sheet sits beside the overlay.
-	if "_room_options_modal" in app and is_instance_valid(app._room_options_modal): roots.append(app._room_options_modal)
 	for root_node: Node in roots:
 		for button: Button in root_node.find_children("*","Button",true,false):
 			if button.text==text or button.accessibility_name==text:
