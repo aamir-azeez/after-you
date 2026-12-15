@@ -30,6 +30,7 @@ extends RefCounted
 ## _relay_identity(), _top_modal(), _friend_display_name(), _show_duels().
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const FriendPip = preload("res://presentation/kit/friend_pip.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
@@ -138,6 +139,7 @@ func open_card(room: Dictionary) -> void:
 	_shown_key = _key(room)
 	var friend := _friend(room)
 	var over := _start_over(room)
+	_view = func() -> void: host.friends_flow.show_room_of(card, room)
 	var play := _build("RedoAskCard", friend, room.get("member_ids", []).find(friend) == 0, (PlayerCopy.START_OVER_ASKED_FOR if over else PlayerCopy.REDO_ASKED_FOR) % FriendNicknames.sentence_start(host._friend_display_name(friend)), _line(room), func() -> void:
 		RedoPrompts.shared().dismiss(_key(room))
 		_close()
@@ -156,6 +158,7 @@ func open_invite(invite: Dictionary) -> void:
 	_close()
 	_shown_key = _invite_key(invite)
 	var friend := str(invite.from)
+	_view = func() -> void: host.friends_flow.show_profile_over(card, friend, 70, friend)
 	var open := _build("DuelInviteCard", friend, false, PlayerCopy.DUELS_PARTY_INVITED.trim_suffix(".") % FriendNicknames.sentence_start(host._friend_display_name(friend)), "", func() -> void:
 		RedoPrompts.shared().dismiss(_invite_key(invite))
 		_close())
@@ -172,7 +175,7 @@ func _build(node_name: String, friend: String, first: bool, title: String, line:
 	card.widen(520.0)
 	# A long name or line wraps inside the card's width instead of pushing it off the screen.
 	card.title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var pip := FriendPip.make(friend, first, 64.0)
+	var pip: Control = ProfileTap.over(FriendPip.make(friend, first, 64.0), "RedoCardPlayer", _view)
 	card.header.add_child(pip)
 	card.header.move_child(pip, 0)
 	card.header.add_theme_constant_override("separation", 16)
@@ -202,6 +205,9 @@ func _build(node_name: String, friend: String, first: bool, title: String, line:
 	# The card goes with Home: any other page (a push opened, a menu tap) closes it.
 	if not host.get_tree().process_frame.is_connected(_watch): host.get_tree().process_frame.connect(_watch)
 	return play
+
+## The friend the card names: a tap on their pip opens their overview (friends_flow.gd), set by the card that is built.
+var _view: Callable
 
 func _watch() -> void:
 	if is_instance_valid(card) and _on_home() and not _opening: return

@@ -4,6 +4,7 @@ extends RefCounted
 ## config. The picker is built by each screen from presentation/world_picker.gd.
 const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const Kit = preload("res://presentation/duels/duel_kit.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -40,7 +41,8 @@ static func config(items: Array[Dictionary], picked: Array[String], go: Callable
 	return setup
 
 ## "Your party [pips] You and Maya queue together", the strip over the grid; null without a partner.
-static func party_strip(me: String, partner: Variant, name_of: Callable, partner_look: Dictionary) -> Control:
+## `view_partner` (optional) opens the partner's overview from their pip.
+static func party_strip(me: String, partner: Variant, name_of: Callable, partner_look: Dictionary, view_partner: Callable = Callable()) -> Control:
 	if partner == null: return null
 	var box := Kit.panel("QueueParty", Kit.LANE_FILL, Kit.PANEL_EDGE, 12, 10.0)
 	var line := HBoxContainer.new()
@@ -48,7 +50,12 @@ static func party_strip(me: String, partner: Variant, name_of: Callable, partner
 	line.add_theme_constant_override("separation", 12)
 	box.add_child(line)
 	line.add_child(Kit.text(PlayerCopy.DUELS_YOUR_PARTY, 20, UiTokens.CREAM, true))
-	line.add_child(Kit.pips(Vector2(26, 32), [me, partner], me, [{}, partner_look]))
+	var pair := Kit.pips(Vector2(26, 32), [me, partner], me, [{}, partner_look])
+	if view_partner.is_valid():
+		var pip := pair.get_child(1)
+		pair.remove_child(pip)
+		pair.add_child(ProfileTap.over(pip, "QueuePartner", view_partner))
+	line.add_child(pair)
 	var words := Kit.text(PlayerCopy.QUEUE_PARTY_LINE % [PlayerCopy.DUEL_YOU, str(name_of.call(partner))], 16, UiTokens.SOFT)
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

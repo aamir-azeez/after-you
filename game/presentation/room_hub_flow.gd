@@ -528,11 +528,9 @@ func _history_chapter(summary: Dictionary) -> String:
 ## path of friends_flow.gd show_room_partner. A room of one member has none.
 func _partner_profile(room: Dictionary, open: bool) -> bool:
 	var friends: Variant = host.get("friends_flow")
-	var members: Array = room.get("member_ids", [])
-	if friends == null or members.size() != 2: return false
-	var room_id := str(room.get("room_id", ""))
-	if not open: return not friends.room_partner_ref(room_id, str(members[0]), str(members[1])).is_empty()
-	return friends.show_room_partner(screen, room_id, str(members[0]), str(members[1])) != null
+	if friends == null: return false
+	if not open: return friends.room_has_overview(room)
+	return friends.show_room_of(screen, room) != null
 
 ## Whether a finished room's menu offers to add its partner as a friend
 ## (services/partner_friends.gd, Main's partner_friends): {"state", "partner"}.

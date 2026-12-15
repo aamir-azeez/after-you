@@ -3,6 +3,7 @@ extends RefCounted
 ## the wide room panel. Before a friend joins it shows a quiet placeholder avatar and the caller's title.
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const FriendPip = preload("res://presentation/kit/friend_pip.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const USERS_ICON = preload("res://assets/ui/social/users.svg")
 const CREAM := Color("eceddb")
 const MUTED := Color("afc7bd")
@@ -10,18 +11,25 @@ const MUTED := Color("afc7bd")
 ## friend_id: the joined friend's player id, or "" before anyone joins; their
 ## pip (kit/friend_pip.gd) in the host's colour when `friend_hosts`.
 ## status: the line under the title (a presence badge or a plain label), or null.
-static func build(friend_id: String, title: String, status: Label, heading_font: Font, avatar_size: float, friend_hosts: bool = false) -> HBoxContainer:
+## view_friend: when valid, a tap on the friend's pip or name runs it (their overview, friends_flow.gd show_room_partner);
+## the status line and the strip's other buttons keep their own taps.
+static func build(friend_id: String, title: String, status: Label, heading_font: Font, avatar_size: float, friend_hosts: bool = false, view_friend: Callable = Callable()) -> HBoxContainer:
 	var strip := HBoxContainer.new()
 	strip.name = "RoomFriendStrip"
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	strip.add_theme_constant_override("separation", 14)
-	strip.add_child(_avatar(friend_id, avatar_size, friend_hosts))
+	var avatar := _avatar(friend_id, avatar_size, friend_hosts)
+	if view_friend.is_valid():
+		var pip_tap := ProfileTap.over(avatar, "RoomFriendPipTap", view_friend)
+		pip_tap.custom_minimum_size = Vector2(48.0, 48.0).max(avatar.custom_minimum_size)
+		strip.add_child(pip_tap)
+	else:
+		strip.add_child(avatar)
 	var text := VBoxContainer.new()
 	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	text.add_theme_constant_override("separation", 0)
-	strip.add_child(text)
 	var name := Label.new()
 	# Tests read the friend's status under this name.
 	name.name = "RoomFriendStatus"
@@ -32,6 +40,8 @@ static func build(friend_id: String, title: String, status: Label, heading_font:
 	name.add_theme_color_override("font_color", CREAM)
 	text.add_child(name)
 	if status != null: text.add_child(status)
+	# The name and the status line under it are one tap target (at least 48 tall), size flags kept by ProfileTap.
+	strip.add_child(ProfileTap.over(text, "RoomFriendNameTap", view_friend) if view_friend.is_valid() else text)
 	return strip
 
 ## A plain status line for the strip, in its muted colour.

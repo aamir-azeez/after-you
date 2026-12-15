@@ -263,6 +263,9 @@ func hint(granted: bool) -> void:
 	var due := maxi(int(clock_ms.call()), (_last_read_at + LIVE_FLOOR_MS) if granted else _next_manual_refresh)
 	_next_refresh = mini(_next_refresh, due)
 
+## How long a tap waits for a request already in flight before it gives up.
+const IDLE_WAIT_MS := 6000
+
 func add_friend(code: String) -> bool:
 	# Accepts friend-<id>, a legacy bare ID or an invite link; the API receives only the bare ID.
 	# A username or short name (friend-aamir) is sent as is and the server resolves it.
@@ -382,7 +385,12 @@ func _bind() -> bool:
 	return true
 
 func _request(method: int, path: String, body: Dictionary = {}) -> Dictionary:
-	if not _bind() or busy: return {}
+	# A tap (Add, Accept, Share, Remove) that lands while the list is being read waits its turn: the list read ends
+	# in a moment, and a bare return here made Add friend answer "could not send" for a request that never went.
+	if method != HTTPClient.METHOD_GET and busy: await _until_idle()
+	if not _bind() or busy:
+		last_error = "Friends unavailable"
+		return {}
 	busy = true
 	last_error = ""
 	last_code = ""
@@ -410,6 +418,13 @@ func _request(method: int, path: String, body: Dictionary = {}) -> Dictionary:
 		# The one shared map (RoomsApi.error_message) says why: full list, wait, gone room, outage.
 		last_error = Api.error_message(code,method,path,int(response.get("status",0)),int(response.get("retry_after_ms",0)))
 	return response
+
+## Waits (at most IDLE_WAIT_MS) for the request in flight to end.
+func _until_idle() -> void:
+	var waited := 0
+	while busy and waited < IDLE_WAIT_MS:
+		await Engine.get_main_loop().create_timer(0.05).timeout
+		waited += 50
 
 ## A display name as the wire carries it: null or a short string.
 static func _name_shape(value: Variant) -> bool:

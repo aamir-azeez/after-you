@@ -234,6 +234,27 @@ func show_room_partner(over: Node, room_id: String, host_id: String, guest_id: S
 	var me := str(host.api.player_id)
 	return show_profile_over(over, ref, 70, guest_id if host_id == me else host_id)
 
+## A room row's two members as [host, guest]: a room list entry names them `member_ids`, a room's own snapshot
+## `host_id` and `guest_id`. [] when it does not name two.
+static func room_members(room: Dictionary) -> Array:
+	var members: Array = room.get("member_ids", [])
+	if members.size() == 2: return members
+	if room.get("host_id") != null and room.get("guest_id") != null: return [room.host_id, room.guest_id]
+	return []
+
+## Whether `room` (a room list entry or snapshot) has another member whose overview can open now.
+func room_has_overview(room: Dictionary) -> bool:
+	var members := room_members(room)
+	return members.size() == 2 and not room_partner_ref(str(room.get("room_id", "")), str(members[0]), str(members[1])).is_empty()
+
+## The overview of `room`'s other member over `over` (show_room_partner); a room without two members says so.
+func show_room_of(over: Node, room: Dictionary) -> CanvasLayer:
+	var members := room_members(room)
+	if members.size() != 2:
+		OfflineHold.say_reason(PlayerCopy.REFUSED_UNAVAILABLE)
+		return null
+	return show_room_partner(over, str(room.get("room_id", "")), str(members[0]), str(members[1]))
+
 ## A profile page over Friends: `ref` is "me" (Home's avatar: `from_home` sends Back straight Home), a friend's
 ## id with their Friends row `row`, or a seat ref ("duel:..." or "room:...") the profile client allows. Your own
 ## always opens (from what this phone keeps); anyone else's needs the server's profiles and says so when it
