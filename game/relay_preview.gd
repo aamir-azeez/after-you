@@ -35,6 +35,7 @@ const WorldPrewarm = preload("res://services/world_prewarm.gd")
 const ReactionPhotos = preload("res://presentation/reaction_photo_flow.gd")
 const ReactionStrip = preload("res://presentation/reaction_photo_strip.gd")
 const SafetyScreen = preload("res://presentation/safety_screen.gd")
+const ReportPopup = preload("res://presentation/report_popup.gd")
 const RedoClient = preload("res://services/redo_client.gd")
 const RaceGhostView = preload("res://presentation/race_ghost_view.gd")
 const RedoScreen = preload("res://presentation/redo_screen.gd")
@@ -114,8 +115,8 @@ var live_connection: Node:
 			value.missed_hints.connect(refresh_flow.live_caught_up)
 var presence_hud: Label
 var _safety_screen: CanvasLayer
+var _report_popup: CanvasLayer
 var _redo_screen: CanvasLayer
-var _safety_photos: Array = []
 var online_refresh_queued := false
 var online_request_generation := 0
 var reaction_photos_enabled := ReactionPhotos.FEATURE_ENABLED
@@ -215,7 +216,7 @@ var action_pressed := false
 var _ability_press: Variant = null
 ## Whether this screen has asked yet whether its level is new (_kept_ability).
 var _ability_level_seen := false
-var _ability_toast: Toast
+var _toast_line: Toast
 ## The ability bursts (kit/ability_fx.gd) still showing, advanced each frame.
 var _ability_bursts: Array = []
 ## The Throw's trails in flight (item id to trail), ended by the item's landing or loss.
@@ -762,7 +763,6 @@ func _leave_room_page() -> void:
 	_room_ready_panel = null
 	_set_room_state("")
 	_ready_turn_buttons.clear()
-	if is_instance_valid(reaction_strip) and mode == "replay": _safety_photos = reaction_strip.report_targets()
 	running=false
 	action_pressed=false
 
@@ -2756,11 +2756,15 @@ func _kept_ability_id() -> String:
 ## The first Record after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
 func _note_ability_change() -> void:
 	if _kept_ability() == null or not AbilityEquip.change_note_due(_ability_level_key()): return
-	if not is_instance_valid(_ability_toast):
-		_ability_toast = Toast.new()
-		_ability_toast.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
-		add_child(_ability_toast)
-	_ability_toast.post(PlayerCopy.ABILITY_NEW_GAME_NOTE)
+	_toast(PlayerCopy.ABILITY_NEW_GAME_NOTE)
+
+## One line in this screen's own toast, made on first use.
+func _toast(line: String) -> void:
+	if not is_instance_valid(_toast_line):
+		_toast_line = Toast.new()
+		_toast_line.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
+		add_child(_toast_line)
+	_toast_line.post(line)
 
 ## A level this screen opens that nothing was played or saved in yet, or that is finished, is new: it takes the ability
 ## worn now. Everything else (a retry, a taken-back turn, the next stage, a resume) keeps the one it started with.
@@ -4148,7 +4152,6 @@ func _pause() -> void:
 	if mode == "play" and not _persist_draft():
 		return
 	var previous := mode
-	if is_instance_valid(reaction_strip): _safety_photos = reaction_strip.report_targets()
 	# An open throw aim waits under the pause, frozen, for Resume (_start_play).
 	if _throw_aiming(): controls.throw_aim.hold(true)
 	_show_paused(previous)
@@ -4404,6 +4407,9 @@ func _notification(what: int) -> void:
 	if not _handles_screen_notifications(): return
 	if is_instance_valid(_redo_screen) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: return
 	if is_instance_valid(_safety_screen) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: return
+	if is_instance_valid(_report_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
+		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _report_popup.go_back()
+		return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		backgrounded = true
 		if is_instance_valid(soundscape):
@@ -4525,30 +4531,42 @@ func _safety_available() -> bool:
 	return online_session != null and online_session.has_method("safety_context") and not online_session.safety_context().is_empty()
 
 func _report_partner_photo(reference: Dictionary) -> void:
-	_safety_photos = [reference.photo.duplicate(true)]
-	_open_safety()
+	_open_report(reference.photo.duplicate(true))
 
-## Report and Block for this room's partner: the shared reasons page, or Block's question, over this screen.
-func _open_report() -> void:
-	_open_safety("report")
-
-func _open_block() -> void:
-	_open_safety("block")
-
-## `open_on` "report" or "block" opens that page straight away; "" opens the community page (a photo's report).
-func _open_safety(open_on: String = "") -> void:
-	if online_session == null or is_instance_valid(_safety_screen): return
-	if mode == "play" and not _persist_draft(): return
-	var context: Dictionary = online_session.safety_context()
+## Report for this room's partner: the shared report pop-up over this screen (a photo's Report adds the photo).
+func _open_report(photo: Variant = null) -> void:
+	if is_instance_valid(_report_popup): return
+	var context := _enter_safety()
 	if context.is_empty(): return
-	context["photos"] = [] if not open_on.is_empty() else _safety_photos.duplicate(true)
+	var target := {"name": _waiting_partner_name(journey.snapshot() if journey != null else {}), "client": online_session.safety_client(), "room": context}
+	if photo is Dictionary: target["photo"] = photo
+	_report_popup = ReportPopup.open(self, target, _toast, _close_report)
+
+func _close_report() -> void:
+	_report_popup = null
+	controls.visible = true
+	_show_ready()
+
+## Block's question for this room's partner, over this screen.
+func _open_block() -> void:
+	if online_session == null or is_instance_valid(_safety_screen): return
+	var context := _enter_safety()
+	if context.is_empty(): return
+	_safety_screen = SafetyScreen.new(online_session.safety_client(), context, _close_safety, _blocked_safety)
+	_safety_screen.open_on = "block"
+	add_child(_safety_screen)
+
+## Pauses play and clears the room's views for a safety card; returns the room's safety context ({} when it has none).
+func _enter_safety() -> Dictionary:
+	if online_session == null: return {}
+	if mode == "play" and not _persist_draft(): return {}
+	var context: Dictionary = online_session.safety_context()
+	if context.is_empty(): return {}
 	running = false
 	mode = "safety"
 	_clear_reaction_view()
 	controls.visible = false
-	_safety_screen = SafetyScreen.new(online_session.safety_client(), context, _close_safety, _blocked_safety)
-	_safety_screen.open_on = open_on
-	add_child(_safety_screen)
+	return context
 
 func _close_safety() -> void:
 	_safety_screen = null
