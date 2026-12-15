@@ -56,6 +56,16 @@ const NONE_DASH := "–"
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 ## The outfit tab's rows, as the board draws them: four cards, then three wider ones.
 const OUTFIT_ROWS := [["hat", "body", "leaf", "trail"], ["rest_face", "record", "back"]]
+## The pip's column and the panel share the width in these parts. The column is wide enough that the pip, drawn
+## at its fixed view shape (the record player and the trail inside it), grows to the column's height.
+const STAGE_SHARE := 1.2
+const PANEL_SHARE := 2.0
+## The stat chips take this many parts of the panel's width to the best times' one.
+const CHIPS_SHARE := 1.0
+const BEST_SHARE := 1.0
+## A chip's words grow with its height, between these sizes (value, label).
+const VALUE_FONT := Vector2(28.0, 42.0)
+const LABEL_FONT := Vector2(15.0, 21.0)
 const GENERAL := "general"
 const OUTFIT := "outfit"
 
@@ -176,7 +186,7 @@ func _ready() -> void:
 	_stage.name = "ProfileStage"
 	_stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_stage.size_flags_stretch_ratio = 0.9
+	_stage.size_flags_stretch_ratio = STAGE_SHARE
 	_stage.custom_minimum_size = Vector2(240, 0)
 	_stage.resized.connect(_place_pip)
 	body.add_child(_stage)
@@ -187,7 +197,7 @@ func _ready() -> void:
 	_panel.name = "ProfilePanel"
 	_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_panel.size_flags_stretch_ratio = 2.0
+	_panel.size_flags_stretch_ratio = PANEL_SHARE
 	_panel.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(PANEL_FILL, 20, UiTokens.PANEL_EDGE), 14.0, 12.0))
 	body.add_child(_panel)
 	_safe = HBoxContainer.new()
@@ -460,7 +470,8 @@ func _worn() -> Dictionary:
 ## The pip stands on the stage's floor, as tall as the stage allows.
 func _place_pip() -> void:
 	if not is_instance_valid(_pip) or not is_instance_valid(_stage): return
-	var height := minf(_stage.size.y - 26.0, 420.0)
+	# Clear of the record pill above and the floor shadow below; width is what usually limits it.
+	var height := _stage.size.y - 56.0
 	# Wider with the record player beside it, so the picture holds both.
 	var ratio := 1.1 if not _shown_record.is_empty() else 0.78
 	height = minf(height, _stage.size.x / ratio)
@@ -508,12 +519,13 @@ func _general(own: bool) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "ProfileGeneral"
 	row.add_theme_constant_override("separation", 18)
-	# The tiles are as tall as their words and sit at the top, in rows of two (a last odd one takes the whole row),
-	# so no slot is left empty; the best times take the rest of the height beside them.
+	# The chips fill their column: rows of two (a last odd one takes the whole row) spread over the panel's
+	# full height, and their words grow with them; the best times take the rest of the width beside them.
 	var tiles := VBoxContainer.new()
 	tiles.name = "ProfileStats"
 	tiles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tiles.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tiles.size_flags_stretch_ratio = CHIPS_SHARE
 	tiles.add_theme_constant_override("separation", 10)
 	row.add_child(tiles)
 	var all: Array[Control] = []
@@ -528,6 +540,7 @@ func _general(own: bool) -> Control:
 	for index in range(0, all.size(), 2):
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 10)
+		line.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		tiles.add_child(line)
 		for tile: Control in all.slice(index, index + 2): line.add_child(tile)
 	row.add_child(_best_times())
@@ -537,7 +550,7 @@ func _tile(node_name: String, label: String, value: String, icon: Texture2D, uni
 	var tile := PanelContainer.new()
 	tile.name = "ProfileStat_" + node_name
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tile.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(TILE_FILL, 18, TILE_EDGE), 16.0, 8.0))
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -565,13 +578,14 @@ func _tile(node_name: String, label: String, value: String, icon: Texture2D, uni
 	number.name = "Value"
 	line.add_child(number)
 	if not unit.is_empty() and value != NONE_DASH: line.add_child(_text(unit, 18, UiTokens.MUTED))
+	_grow_with(tile, [words], number)
 	return tile
 
 func _journey_tile() -> Control:
 	var tile := PanelContainer.new()
 	tile.name = "ProfileStat_FullJourney"
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tile.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(FJ_FILL, 18, FJ_EDGE), 16.0, 8.0))
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -581,13 +595,24 @@ func _journey_tile() -> Control:
 	var since := _text(PlayerCopy.PROFILE_SINCE % _month_text(str(_profile.since)), 22, UiTokens.CREAM, true)
 	since.name = "Value"
 	column.add_child(since)
+	_grow_with(tile, [column.get_child(0)], since, 0.6)
 	return tile
+
+## A chip's label and value follow its height (a tall chip on a roomy phone reads bigger, a short one keeps the base size).
+## `value_scale` shrinks the value for a longer line ("since Mar 2026").
+func _grow_with(tile: Control, labels: Array, value: Label, value_scale := 1.0) -> void:
+	tile.resized.connect(func() -> void:
+		var h := tile.size.y
+		for label: Label in labels:
+			label.add_theme_font_size_override("font_size", int(clampf(h * 0.14, LABEL_FONT.x, LABEL_FONT.y)))
+		value.add_theme_font_size_override("font_size", int(clampf(h * 0.30 * value_scale, VALUE_FONT.x * value_scale, VALUE_FONT.y * value_scale))))
 
 func _best_times() -> Control:
 	var column := VBoxContainer.new()
 	column.name = "ProfileBest"
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.size_flags_stretch_ratio = BEST_SHARE
 	column.add_theme_constant_override("separation", 4)
 	column.add_child(_text(PlayerCopy.PROFILE_BEST_TIMES.to_upper(), 15, UiTokens.SOFT, true))
 	var best: Dictionary = _profile.get("best", {})
