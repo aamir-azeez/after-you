@@ -39,6 +39,8 @@ export type QueueMatch = {
   /** Times it came back `exhausted`; each puts it behind the others for a lease, and past QUEUE_RULES.exhausted_looks it is let go. */
   looks?: number;
   state: "proposed" | "matched"; matched_at?: number; room_id?: string; duel_id?: string;
+  /** Players who tapped Accept on the match card: they count as answered at the settle, whoever's turn it is in the room. */
+  accepted?: string[];
 };
 /** `replayed`: the key's sprout was spent earlier (a ledger line outlives the entry), so a new entry under it is refused, never marked charged. */
 export type QueueJoin = { entry_id: string; players: string[]; levels: string[]; boards: string[]; fj: boolean; energy_key: string; charged: boolean; replayed?: boolean };
@@ -253,6 +255,16 @@ export class MatchQueue extends DurableObject<Env> {
     return answer("gone", entry.refund_due.map(id => ({ entry_id: entryId, player: id, energy_key: entry.energy_key })));
   }
 
+  /** Accept on a matched entry's card: the player counts as having answered at the settle. Repeats change nothing. */
+  accept(player: string, entryId: string): "accepted" | "gone" | "unknown" {
+    const entry = this.entries.get(entryId);
+    if (!entry || !entry.players.includes(player)) return "unknown";
+    const match = entry.state === "matched" && !entry.dismissed && entry.match_id ? this.matches.get(entry.match_id) : undefined;
+    if (!match) return "gone";
+    if (!(match.accepted ?? []).includes(player)) this.putMatch({ ...match, accepted: [...(match.accepted ?? []), player] });
+    return "accepted";
+  }
+
   /** Refunds that landed: each player comes off its entry's list, and the entry reads refunded once the last one is in. Repeats change nothing. */
   refunded(landed: { entry_id: string; player: string }[]): void {
     for (const { entry_id, player } of landed) {
@@ -302,8 +314,8 @@ export class MatchQueue extends DurableObject<Env> {
       const chosen = group.map(each => this.entries.get(each.entry_id)!);
       const matchId = hex(16), board = pickBoard(sharedBoards(chosen), matchId);
       if (!board) { this.fresh.delete(anchor.entry_id); continue; }
-      // Friend rooms: the longer waiter hosts. Duels: two sides of two.
-      const players = mode === "duel" ? duelSeats(chosen) : [...chosen].sort((a, b) => a.joined_at - b.joined_at || (a.entry_id < b.entry_id ? -1 : 1)).flatMap(entry => entry.players);
+      // Friend rooms: the newest join (whose queue tap made the match, so is online now) hosts and plays first. Duels: two sides of two.
+      const players = mode === "duel" ? duelSeats(chosen) : [...chosen].sort((a, b) => b.joined_at - a.joined_at || (a.entry_id < b.entry_id ? -1 : 1)).flatMap(entry => entry.players);
       if (!players || players.length !== seatsOf(mode)) { this.fresh.delete(anchor.entry_id); continue; }
       const match: QueueMatch = { match_id: matchId, board, level: levelOf(board), entries: chosen.map(entry => entry.entry_id), players, invite: newInvite(),
         masks: [randomToken(16), randomToken(16)], created_at: now, lease_until: now + QUEUE_RULES.lease_ms, tries: 1, state: "proposed" };
@@ -400,7 +412,7 @@ export class MatchQueue extends DurableObject<Env> {
   }
 
   /**
-   * A match past QUEUE_RULES.match_ms, settled from who answered (`answered`: players who played their part). Everyone
+   * A match past QUEUE_RULES.match_ms, settled from who answered (`answered`: players who played their part, plus whoever tapped Accept). Everyone
    * answered: done. Otherwise whoever answered waits again first (old joined_at) while under the limit, and the silent
    * side's queues end with nothing given back. A dismissed entry is never queued again.
    */
@@ -408,7 +420,8 @@ export class MatchQueue extends DurableObject<Env> {
     const match = this.matches.get(matchId);
     if (!match || match.state !== "matched" || now - (match.matched_at ?? match.created_at) < QUEUE_RULES.match_ms) return false;
     const chosen = match.entries.map(id => this.entries.get(id)).filter((entry): entry is QueueEntry => !!entry && entry.match_id === matchId && entry.state === "matched");
-    const answeredBy = (entry: QueueEntry) => entry.players.every(player => answered.includes(player));
+    const said = [...answered, ...(match.accepted ?? [])];
+    const answeredBy = (entry: QueueEntry) => entry.players.every(player => said.includes(player));
     const everyone = chosen.length > 0 && chosen.every(answeredBy);
     this.ctx.storage.transactionSync(() => {
       for (const entry of chosen) {

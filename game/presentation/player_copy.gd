@@ -2803,6 +2803,7 @@ const ERR_LINES := {
 	"duel_not_found": "That duel is no longer open.",
 	"duel_not_running": "That duel is no longer open.",
 	"duel_left": "That duel is no longer open.",
+	"duel_host_first": "Your teammate opens this one first. Try again in a moment.",
 	"duel_not_over": "That duel isn't over yet.",
 	"duel_finished_for_you": "You've already finished this duel.",
 	"give_up_alone": "You can't give up a duel you're playing alone.",
@@ -3966,15 +3967,16 @@ const QUEUE_NOT_OPEN := "One of you hasn't opened some of these levels yet. Pick
 const QUEUE_MATCH_TITLE := "Match found"
 const QUEUE_MATCH_WITH := "You and %s"
 const QUEUE_MATCH_BOTH := "You both picked this level."
-const QUEUE_MATCH_PLAY := "Play"
+const QUEUE_MATCH_PLAY := "Accept"
 const QUEUE_MATCH_LATER := "Later"
-const QUEUE_MATCH_STAYS := "This match stays open for 2 days."
+const QUEUE_MATCH_STAYS := "Accept within 2 days to keep this match."
 const QUEUE_REFUND := "Your sprout is back."
 const EXPIRED_CHALLENGE_MINE := "Your duel challenge got no answer, so it ended."
 const EXPIRED_CHALLENGE_THEIRS := "A duel challenge waited for you and ended."
 const EXPIRED_DUEL_STALLED := "Nobody played in time, so your duel ended."
 const EXPIRED_DUEL_NOBODY := "Nobody joined your public duel, so it ended."
 const EXPIRED_QUEUE := "Your queue ended with no game played."
+const EXPIRED_QUEUE_ROOM := "Your match ended after a month with no turns."
 const EXPIRED_INVITE := "This invitation ran out. Ask for a new room code."
 const EXPIRED_GO_CHALLENGE := "Challenge again"
 const EXPIRED_GO_DUEL := "New duel"

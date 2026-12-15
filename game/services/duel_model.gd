@@ -85,6 +85,14 @@ static func your_turn(view: Dictionary, me: String) -> bool:
 	# No turn yet: the first room has not been made, and either of you may open it.
 	return true
 
+## Whether your side's room is not made yet and your teammate (seat 0 of a queue-made duel) is the one to open it: the
+## server names their turn (backend duels/public.ts seatZeroHold) before any run is played, so the page shows no Play.
+static func waiting_on_teammate(view: Dictionary, me: String) -> bool:
+	if not is_public(view) or view.status != "running": return false
+	var side: Dictionary = view.sides[view.mine]
+	if side.finished or side.left or side.played or side.turn < 0: return false
+	return side.members[side.turn] != me and str(side.get("room_id", "")).is_empty()
+
 ## Whether `view` is a public duel (backend duels public routes): its seats fill from the list.
 static func is_public(view: Dictionary) -> bool:
 	return view.has("public")

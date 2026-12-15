@@ -17,6 +17,8 @@ export const QUEUE_RULES = Object.freeze({
   max_levels: 64,
   /** A match nobody answers ends this long after it was made; whoever answered goes back in line first. */
   match_ms: 2 * DAY,
+  /** A queue match room (friend rooms only) with no turn from either player for this long ends for both, as the room itself (v2/room.ts expireIdle); any accepted turn restarts it. */
+  room_idle_ms: 30 * DAY,
   /** A queue with no match ends this long after it started waiting, its sprout given back. */
   waiting_ms: 2 * DAY,
   /** Priority for a Full Journey player, added to the time waited. Money is never read. */

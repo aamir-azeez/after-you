@@ -1,7 +1,7 @@
 import { fail, ok, type Outcome } from "../protocol";
 import type { ChapterKey } from "../v2/chapter-types";
 import { CHALLENGE_TTL_MS, PROOF_WAIT_MS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "./rules";
-import { enterSeat, forfeitSide, giveUpMode, openSeats, publicDeadlines, publicForget, publicKnown, publicLeave, publicSeatsView, publicView, publicWaitingSlot, stallForfeits, type PublicState } from "./public";
+import { enterSeat, forfeitSide, giveUpMode, openSeats, publicDeadlines, publicForget, publicKnown, publicLeave, publicSeatsView, publicView, publicWaitingSlot, seatZeroHold, stallForfeits, type PublicState } from "./public";
 import { keptLook, servedLook } from "../leaderboards/run-looks";
 import type { Look } from "../pollen/catalog";
 import type { PayoutReceipt } from "./payout-receipt";
@@ -355,7 +355,8 @@ export function decline(duel: Duel, player: string, now: number): Outcome<Duel> 
  * The first member of a side to open the duel claims its room with the room
  * they are about to create; everyone after gets that room, to join. A claim
  * whose room never appeared (`roomAbsent`, checked by the caller) passes to
- * either member after ROOM_CLAIM_TAKEOVER_MS. Answers the side's room.
+ * either member after ROOM_CLAIM_TAKEOVER_MS. In a duel the match queue made, seat 0 claims first: seat 1 is refused (duel_host_first)
+ * until seat 0 has claimed or SEAT_ZERO_FIRST_MS passed. Answers the side's room.
  */
 export function claimRoom(duel: Duel, player: string, proposal: { room_id: string; invite_code: string }, now: number, roomAbsent = false): Outcome<SideRoom> {
   const index = sideOf(duel, player);
@@ -364,6 +365,8 @@ export function claimRoom(duel: Duel, player: string, proposal: { room_id: strin
   if (duel.status !== "running") return fail(409, "duel_not_running");
   const side = duel.sides[index as 0 | 1]!;
   if (side.left) return fail(409, "duel_left");
+  // A queue-made duel's seat 0 makes the room (the later joiner plays first): seat 1 waits for them, for a while.
+  if (seatZeroHold(duel, side, now) && side.members[0] !== player) return fail(409, "duel_host_first");
   const stale = side.room !== null && side.room.room_id !== proposal.room_id && side.revision === 0 && roomAbsent && now - side.room.claimed_ms >= ROOM_CLAIM_TAKEOVER_MS;
   if (side.room === null || stale) {
     side.room = { room_id: proposal.room_id, invite_code: proposal.invite_code, host: player, claimed_ms: now };
@@ -626,7 +629,8 @@ export function viewFor(duel: Duel, viewer: string, looks = false, now?: number)
     const own = index === mine;
     // A public duel shows an id only to its own player and to a player who already knows it (duels/public.ts publicKnown).
     const members = side.members.map(id => id !== null && (duel.public ? publicKnown(duel, viewer, id) : own || known.has(knownKey(viewer, id))) ? id : null);
-    const turn = side.turn === null ? publicWaitingSlot(duel, side) : side.members.indexOf(side.turn);
+    // A queue-made side whose room seat 0 has not made yet: seat 0's turn (the client shows "<teammate>'s turn", no Play, for seat 1).
+    const turn = side.turn === null ? (now !== undefined && seatZeroHold(duel, side, now) ? 0 : publicWaitingSlot(duel, side)) : side.members.indexOf(side.turn);
     // A run that counted without its check (waived) shows none, so no phone says it waits for one.
     return { members, you: own, steps: side.steps, ticks: side.ticks, played: side.last_ms !== null, turn: turn < 0 ? null : turn, finished: side.finished_ms !== null, left: side.left, check: side.waived ? "none" : side.check,
       ...(own ? { room_id: side.room?.room_id ?? null, invite_code: side.room?.invite_code ?? null, hosting: side.room?.host === viewer } : {}),

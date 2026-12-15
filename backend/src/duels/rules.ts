@@ -41,6 +41,12 @@ export const STALL_MS = 30 * 86_400_000;
 export const PROOF_WAIT_MS = 3 * 86_400_000;
 /** A side's room claim whose room never appeared may be taken over by the partner after this long. */
 export const ROOM_CLAIM_TAKEOVER_MS = 120_000;
+/**
+ * A queue-made duel's side room is made by its seat 0 member (the later joiner of their team, so the first pip and the first turn).
+ * Seat 1 opening the duel first is told to wait this long after the match was made; after it either member may make the room,
+ * so a silent seat 0 never holds the side (the duel's own settle still ends a duel nobody plays).
+ */
+export const SEAT_ZERO_FIRST_MS = 6 * 3_600_000;
 /** A party invite fades after this long. */
 export const PARTY_INVITE_TTL_MS = 7 * 86_400_000;
 /** Party invites a player may hold at once; the oldest goes past it. */
