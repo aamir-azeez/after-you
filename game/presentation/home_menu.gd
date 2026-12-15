@@ -53,11 +53,14 @@ const TIP_ROOM := 50.0
 const CHEVRON := preload("res://assets/ui/settings/chevron.svg")
 ## Sizes for a full-height screen, and for one with less room (cutout insets).
 const REGULAR := {"wordmark": 88, "subtitle": 20, "play": 76, "row": 52, "invite": 56, "gaps": [14, 24, 8, 10, 14], "top": 24, "bottom": 16, "play_font": 23, "row_font": 21}
+## Full-size title and Play with slimmer rows and gaps, for when one more row (Duels) just tips regular over:
+## the column keeps filling the height instead of dropping to compact and leaving room under Invite.
+const SNUG := {"wordmark": 88, "subtitle": 20, "play": 72, "row": 48, "invite": 52, "gaps": [8, 16, 4, 6, 10], "top": 20, "bottom": 14, "play_font": 23, "row_font": 20}
 const COMPACT := {"wordmark": 64, "subtitle": 18, "play": 64, "row": 48, "invite": 52, "gaps": [6, 14, 4, 6, 8], "top": 16, "bottom": 12, "play_font": 21, "row_font": 20}
 ## For a short window (a desktop one, say): every target still 48 high.
 const TIGHT := {"wordmark": 50, "subtitle": 16, "play": 60, "row": 48, "invite": 48, "gaps": [4, 8, 2, 4, 4], "top": 10, "bottom": 8, "play_font": 20, "row_font": 19}
 ## Largest first; the menu takes the first that fits its height.
-const DENSITIES := {"regular": REGULAR, "compact": COMPACT, "tight": TIGHT}
+const DENSITIES := {"regular": REGULAR, "snug": SNUG, "compact": COMPACT, "tight": TIGHT}
 
 var play_button: Button
 var home_avatar: Control
