@@ -21,6 +21,7 @@ const PollenWallet = preload("res://services/pollen_wallet.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
+const ReactionSlots = preload("res://services/reaction_slots.gd")
 
 # Synthetic ids only.
 const ME := "aaaaaaaaaaaaaaaaaaaaaa"
@@ -84,6 +85,7 @@ static func answer(items: Array = [], look: Dictionary = {}, revision: int = 0, 
 
 func _run() -> void:
 	_checked_views()
+	_face_fields()
 	_file_and_damage()
 	_clear_owner()
 	_looks_in_order()
@@ -154,6 +156,20 @@ func _checked_views() -> void:
 	var halfway := answer()
 	halfway.wardrobe.look_revision = 1.5
 	_check(Wardrobe.checked_view(halfway).is_empty(), "A revision that is not whole is refused")
+
+## The Wardrobe's Reactions chip shows only while the kept view carries the server's face fields (ReactionSlots.kept), so a wallet
+## answer that stops carrying them (a server with FACE_SINGLES off, or a stand-in wallet like the owner test build's) hides the chip.
+func _face_fields() -> void:
+	var with_faces := answer(["daisy"])
+	with_faces.wardrobe.merge({"faces": ["aww"], "reactions": ["happy", "aww", "sad", "squeeze", "", ""], "reaction_slots": 4.0})
+	var kept := Wardrobe.checked_view(with_faces)
+	_check(ReactionSlots.kept(kept) and kept.faces == ["aww"] and kept.reactions[1] == "aww" and kept.reaction_slots == 4, "The face fields of a wallet answer are kept, so the Reactions chip shows")
+	_check(not ReactionSlots.kept(Wardrobe.checked_view(answer(["daisy"]))), "A wallet answer with no face fields keeps no slots, so no Reactions chip")
+	var bad_slots := ["happy", "aww"]
+	for broken: Variant in [bad_slots, ["happy", "happy", "", "", "", ""], null]:
+		var off := answer(["daisy"])
+		off.wardrobe.merge({"faces": [], "reactions": broken, "reaction_slots": 4.0})
+		_check(not ReactionSlots.kept(Wardrobe.checked_view(off)) and not Wardrobe.checked_view(off).is_empty(), "Slots off the contract are left out of an otherwise kept wardrobe: %s" % str(broken))
 
 func _file_and_damage() -> void:
 	var path := _path("wardrobe")
