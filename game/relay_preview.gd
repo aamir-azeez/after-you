@@ -3914,7 +3914,7 @@ func _draw_completed(finished_now: bool) -> void:
 			lead.add_child(news_box)
 		top = RoomPageBuilder.group(news_box, 4)
 		_add_news(top, {"heading": _end_heading(), "sub": str(chapter.completion_text), "pollen": false})
-		if wide:
+		if wide and online_session != null:
 			var columns := HBoxContainer.new()
 			columns.name = "EndPollenColumns"
 			columns.add_theme_constant_override("separation", 18)
@@ -3933,7 +3933,7 @@ func _draw_completed(finished_now: bool) -> void:
 	else:
 		card = _card(_end_heading(), str(chapter.completion_text) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
 		top = card
-	# The turn that finished the chapter earned here, with its first clear.
+	# The turn that finished the chapter earned here, with its first clear. A solo card has no friend to share columns with: its Pollen and XP rows take the whole width.
 	_add_end_pollen(top, right)
 	var rest: VBoxContainer = below if below != null else top
 	if online_session != null and board_line.is_valid() and journey != null and journey.has_method("snapshot"):

@@ -362,6 +362,21 @@ export function creditSoloClear(storage: DurableObjectStorage, levelId: string, 
 }
 
 /**
+ * The Pollen a repeat solo clear paid (player-stats.ts payRepeat, SOLO_REPEAT_XP): added to the balance and to lifetime earned, inside the
+ * caller's transaction, once. It writes no ledger line: the stats row counted the finish id once, which is what keeps a retry from paying twice,
+ * and a line per repeat would grow the claims table for a few Pollen. Answers the balance after it.
+ */
+export function creditRepeatPollen(storage: DurableObjectStorage, amount: number, now: number, active: () => boolean, rates: Rates = RATES): Outcome<number> {
+  if (!active()) return fail(404, "identity_absent");
+  if (!count(amount, 1)) return fail(400, "invalid_pollen_clear");
+  ensureTables(storage);
+  const wallet = current(storage, now, rates);
+  wallet.balance += amount; wallet.earned += amount;
+  save(storage, wallet, now, rates);
+  return ok(wallet.balance);
+}
+
+/**
  * The player's Full Journey end as last noted (0 for none). It rides on the identity checks of
  * turns, creates and joins, so a wallet that fails its check reads as none here rather than
  * stopping play; its credits still stop until it is looked at.

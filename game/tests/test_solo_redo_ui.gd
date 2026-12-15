@@ -145,6 +145,7 @@ func _finished_xp() -> void:
 	PollenSurfaces.set_shared_for_tests(true)
 	PlayerLevel.shared().note_view(server, owner, {"abilities": {"player_level": {"rules": {"max_level": 30.0, "cost": {"base": 100.0, "step": 50.0},
 		"xp": {"new_stage": 20.0, "replay": 5.0, "first_of_day": 10.0, "duel": 40.0}, "gates": {}}, "xp": 320.0, "level": 2.0}}})
+	PollenWallet.shared().set_enabled(server, owner, true)
 	var path := _seeded("end-xp")
 	var app := _open(Registry.RELAY, path)
 	app.pollen_scope = func() -> Dictionary: return {"server": server, "owner": owner}
@@ -172,9 +173,14 @@ func _finished_xp() -> void:
 	var level_id := Registry.RELAY.get_slice("@", 0)
 	var repeat_key := "solo:%s:%s" % [level_id, app._finish_id]
 	_check(wallet.queue_clear(server, owner, repeat_key), "A solo finish waits as its own claim")
-	wallet.settle_clear(server, owner, repeat_key, {"status": "credited", "level_id": level_id, "finish": app._finish_id, "receipt": {"schema_version": 1.0, "earned": 0.0, "balance": 300.0, "clears": [], "xp": {"gain": 20.0, "total": 400.0, "level": 3.0, "note": "repeat"}}})
+	wallet.settle_clear(server, owner, repeat_key, {"status": "credited", "level_id": level_id, "finish": app._finish_id, "receipt": {"schema_version": 1.0, "earned": 20.0, "balance": 320.0, "clears": [], "xp": {"gain": 20.0, "total": 400.0, "level": 3.0, "note": "repeat", "pollen": 20.0}}})
 	app._show_completed()
 	await _settle()
+	var pollen_row: Node = app.overlay.find_child("PollenResultLine", true, false)
+	_check(pollen_row != null and pollen_row.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text == "+20 Pollen"), "A repeat's Pollen shows in the card's Pollen row")
+	var xp_row := app.overlay.find_child("PlayerXpLine", true, false) as Control
+	var panel_box := _panel(app) as Control
+	_check(xp_row != null and panel_box != null and xp_row.size.x > panel_box.size.x * 0.8, "The solo XP row spans the panel's width, not a right-hand column: %s of %s" % [xp_row.size.x if xp_row != null else -1.0, panel_box.size.x if panel_box != null else -1.0])
 	var note := app.overlay.find_child("XpNote", true, false) as Label
 	_check(note != null and note.text == PlayerCopy.LEVEL_XP_REPEAT, "A repeat clear's row carries the repeat note")
 	var gained := app.overlay.find_child("XpGain", true, false) as Label
@@ -182,11 +188,12 @@ func _finished_xp() -> void:
 	app._finish_id = "fedcba9876543210"
 	repeat_key = "solo:%s:%s" % [level_id, app._finish_id]
 	wallet.queue_clear(server, owner, repeat_key)
-	wallet.settle_clear(server, owner, repeat_key, {"status": "credited", "level_id": level_id, "finish": app._finish_id, "receipt": {"schema_version": 1.0, "earned": 0.0, "balance": 300.0, "clears": [], "xp": {"gain": 0.0, "total": 400.0, "level": 3.0, "note": "cap"}}})
+	wallet.settle_clear(server, owner, repeat_key, {"status": "credited", "level_id": level_id, "finish": app._finish_id, "receipt": {"schema_version": 1.0, "earned": 0.0, "balance": 320.0, "clears": [], "xp": {"gain": 0.0, "total": 400.0, "level": 3.0, "note": "cap", "pollen": 0.0}}})
 	app._show_completed()
 	await _settle()
 	gained = app.overlay.find_child("XpGain", true, false) as Label
 	_check(gained != null and gained.text == PlayerCopy.LEVEL_XP_CAP and app.overlay.find_child("XpNote", true, false) == null, "A finish the daily cap paid nothing for says so in the row")
+	_check(app.overlay.find_child("PollenResultLine", true, false) == null, "and shows no zero Pollen row")
 	app._finish_id = ""
 	app._show_completed()
 	await _settle()

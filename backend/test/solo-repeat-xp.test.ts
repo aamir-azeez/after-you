@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { FLAG_VARS } from "../src/flags";
 import { noteSolo, playerXp, validStats } from "../src/player-stats";
-import { SOLO_REPEAT_XP_CAP } from "../src/pollen/player-level";
+import { SOLO_REPEAT_POLLEN_CAP, SOLO_REPEAT_XP_CAP } from "../src/pollen/player-level";
 import { POLLEN_HEADER } from "../src/pollen/routes";
 import { POLLEN_CLIENT, withConfig } from "./config";
 
@@ -23,7 +23,7 @@ describe("repeat solo XP in the stats row", () => {
   it("pays a first clear in full, then a quarter for a repeat with the repeat note", async () => {
     await inPlayer(storage => {
       expect(noteSolo(storage, { level_id: "first-steps", finish: finish(1) }, NOW, true, true)).toEqual({ gain: 110, total: 110, level: 2, day_bonus: 30 });
-      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(2) }, NOW, true, true)).toEqual({ gain: 20, total: 130, level: 2, note: "repeat" });
+      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(2) }, NOW, true, true)).toEqual({ gain: 20, total: 130, level: 2, note: "repeat", pollen: 20 });
     });
   });
   it("names the first-of-the-day bonus on the first XP of a UTC day, not on the second, and never on a repeat", async () => {
@@ -50,9 +50,9 @@ describe("repeat solo XP in the stats row", () => {
     await inPlayer(storage => {
       noteSolo(storage, { level_id: "sleeping-lighthouse", finish: finish(1) }, NOW, true, true);
       const base = playerXp(storage).xp;
-      // Six stages pay 60 a repeat: two whole repeats, then the cap cuts the third (160 - 120 = 40).
-      expect(noteSolo(storage, { level_id: "sleeping-lighthouse", finish: finish(2) }, NOW, true, true)).toMatchObject({ gain: 60, note: "repeat" });
-      expect(noteSolo(storage, { level_id: "sleeping-lighthouse", finish: finish(3) }, NOW, true, true)).toMatchObject({ gain: 60, note: "repeat" });
+      // Six stages pay 60 XP a repeat: two whole repeats, then the cap cuts the third (160 - 120 = 40). Their Pollen (60 wanted) is cut to the day's 30 at once, then none: the cap note.
+      expect(noteSolo(storage, { level_id: "sleeping-lighthouse", finish: finish(2) }, NOW, true, true)).toMatchObject({ gain: 60, note: "cap", pollen: 30 });
+      expect(noteSolo(storage, { level_id: "sleeping-lighthouse", finish: finish(3) }, NOW, true, true)).toMatchObject({ gain: 60, note: "cap", pollen: 0 });
       expect(noteSolo(storage, { level_id: "sleeping-lighthouse", finish: finish(4) }, NOW, true, true)).toMatchObject({ gain: 40, note: "cap" });
       expect(noteSolo(storage, { level_id: "sleeping-lighthouse", finish: finish(5) }, NOW, true, true)).toMatchObject({ gain: 0, note: "cap", total: base + SOLO_REPEAT_XP_CAP });
       // A level never cleared pays in full with no note, cap reached or not, and takes nothing from the cap.
@@ -61,7 +61,28 @@ describe("repeat solo XP in the stats row", () => {
       expect(row).toMatchObject({ rep_xp: SOLO_REPEAT_XP_CAP, rep_day: Math.floor(NOW / DAY) });
       expect(validStats(row)).toBe(true);
       // The next UTC day the cap is fresh.
-      expect(noteSolo(storage, { level_id: "sleeping-lighthouse", finish: finish(7) }, NOW + DAY, true, true)).toMatchObject({ gain: 60, note: "repeat" });
+      expect(noteSolo(storage, { level_id: "sleeping-lighthouse", finish: finish(7) }, NOW + DAY, true, true)).toMatchObject({ gain: 60, note: "cap", pollen: 30 });
+    });
+  });
+  it("pays 10 Pollen a repeated stage up to 30 a UTC day, cuts the one that crosses the cap, and starts again the next day", async () => {
+    await inPlayer(storage => {
+      noteSolo(storage, { level_id: "first-steps", finish: finish(1) }, NOW, true, true);
+      const day = Math.floor(NOW / DAY);
+      const row = () => JSON.parse(storage.sql.exec<{ data: string }>("SELECT data FROM player_stats").one().data);
+      // Two stages pay 20 Pollen a repeat: a whole one, then the cap cuts the second (30 - 20 = 10), then none.
+      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(2) }, NOW, true, true)).toMatchObject({ gain: 20, note: "repeat", pollen: 20 });
+      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(3) }, NOW, true, true)).toMatchObject({ gain: 20, note: "cap", pollen: 10 });
+      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(4) }, NOW, true, true)).toMatchObject({ gain: 20, note: "cap", pollen: 0 });
+      expect(row()).toMatchObject({ rep_day: day, rep_pollen: SOLO_REPEAT_POLLEN_CAP });
+      expect(validStats(row())).toBe(true);
+      // A retried finish pays nothing more, whatever came after it.
+      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(2) }, NOW + 5000, true, true)).toEqual({ gain: 0, total: expect.any(Number), level: expect.any(Number) });
+      // The next UTC day starts a fresh 30; the first clear paid no repeat Pollen.
+      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(5) }, NOW + DAY, true, true)).toMatchObject({ gain: 20, note: "repeat", pollen: 20 });
+      expect(row()).toMatchObject({ rep_day: day + 1, rep_pollen: 20 });
+      // A first clear and a repeat made with the switch off pay no Pollen.
+      expect(noteSolo(storage, { level_id: "the-falls", finish: finish(6) }, NOW + DAY, true, true)?.pollen).toBeUndefined();
+      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(7) }, NOW + DAY, true, false)?.pollen).toBeUndefined();
     });
   });
   it("adds no game, play or ticks for a repeat (the tally counts those) and pays no day bonus", async () => {
@@ -106,21 +127,29 @@ describe("repeat solo XP through the Worker", () => {
         ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) },
       body: body === undefined ? undefined : JSON.stringify(body) }), withConfig(Object.assign(plain(env), { POLLEN_SECRET: SECRET, features })) as unknown as Env);
   }
-  type Result = { results: { status: string; finish?: string; receipt?: { earned: number; xp?: { gain: number; total: number; note?: string } } }[] };
+  type Result = { results: { status: string; finish?: string; receipt?: { earned: number; balance: number; xp?: { gain: number; total: number; note?: string } } }[] };
   const claim = async (account: Account, id: string | undefined, features?: string[]) =>
     (await (await call("/v1/pollen/clear-claims", "POST", account, { schema_version: 1, claims: [{ level_id: "first-steps", ...(id ? { finish: id } : {}) }] }, features)).json<Result>()).results[0];
 
-  it("pays the first clear in full, a repeat a quarter with no Pollen, echoes the finish id and pays a replayed finish once", async () => {
+  it("pays the first clear in full, a repeat a quarter with 10 Pollen a stage, echoes the finish id and pays a replayed finish once", async () => {
     const made = await call("/v1/identity", "POST", undefined, {}, BASE);
     const account = await made.json<Account>();
     const first = await claim(account, finish(1));
     expect(first).toMatchObject({ status: "credited", finish: finish(1), receipt: { xp: { gain: 110 } } });
     expect(first.receipt!.earned).toBeGreaterThan(0);
     const repeat = await claim(account, finish(2));
-    expect(repeat).toMatchObject({ status: "credited", finish: finish(2), receipt: { earned: 0, xp: { gain: 20, total: 130, note: "repeat" } } });
-    expect((await claim(account, finish(2))).receipt!.xp).toMatchObject({ gain: 0, total: 130 });
+    expect(repeat).toMatchObject({ status: "credited", finish: finish(2), receipt: { earned: 20, xp: { gain: 20, total: 130, note: "repeat" } } });
+    expect(repeat.receipt!.balance).toBe(first.receipt!.balance + 20);
+    // The wallet read holds it once, however many times the same finish is sent again.
+    const retried = await claim(account, finish(2));
+    expect(retried.receipt!.xp).toMatchObject({ gain: 0, total: 130 });
+    expect(retried.receipt!.earned).toBe(0);
+    expect((await (await call("/v1/pollen", "GET", account)).json<{ balance: number }>()).balance).toBe(repeat.receipt!.balance);
     // Off, the same repeat pays nothing.
     expect((await claim(account, finish(3), BASE)).receipt!.xp).toMatchObject({ gain: 0, total: 130 });
+    // The day's 30 Pollen: the next repeat takes the last 10 and says the limit was reached, the one after pays none.
+    expect((await claim(account, finish(8))).receipt).toMatchObject({ earned: 10, xp: { gain: 20, note: "cap" } });
+    expect((await claim(account, finish(9))).receipt).toMatchObject({ earned: 0, balance: repeat.receipt!.balance + 10, xp: { gain: 20, note: "cap" } });
     // A finish id must be 16 hex characters.
     const bad = await call("/v1/pollen/clear-claims", "POST", account, { schema_version: 1, claims: [{ level_id: "first-steps", finish: "x" }] });
     expect(bad.status).toBe(400);

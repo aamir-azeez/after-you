@@ -1,7 +1,7 @@
 import { isObject } from "./protocol";
 import { PLAYER_STATS_TABLES } from "./storage-schema";
 import { fullJourneyUntil } from "./pollen/wallet";
-import { PLAYER_LEVEL_RULES, SOLO_REPEAT_XP_CAP, addXp, levelOf, utcDay, type XpReceipt } from "./pollen/player-level";
+import { PLAYER_LEVEL_RULES, SOLO_REPEAT_POLLEN, SOLO_REPEAT_POLLEN_CAP, SOLO_REPEAT_XP_CAP, addXp, levelOf, utcDay, type XpReceipt } from "./pollen/player-level";
 import { CHAPTERS } from "./v2/chapters";
 
 /**
@@ -36,7 +36,7 @@ import { CHAPTERS } from "./v2/chapters";
  */
 export type StatsRow = {
   v: 1; xp: number; xp_day: number; stages: Record<string, number>; time_ticks: number; games: number; solo_games: number; duels: number; duel_wins: number; fj_since: number;
-  plays: Record<string, number>; best: Record<string, number>; seen: string[]; tally_at?: number; /** The UTC day of `rep_xp`, and the repeat XP paid that day (both or neither). */ rep_day?: number; rep_xp?: number;
+  plays: Record<string, number>; best: Record<string, number>; seen: string[]; tally_at?: number; /** The UTC day of `rep_xp`, and the repeat XP paid that day (both or neither). */ rep_day?: number; rep_xp?: number; /** The repeat Pollen paid on `rep_day` (SOLO_REPEAT_POLLEN_CAP at most); absent until one is paid. */ rep_pollen?: number;
 };
 /** What the Player hands out (B3's profile read shows `favourite_level` to others): no keys, no counters of retries. */
 export type StatsView = {
@@ -57,9 +57,9 @@ const maskMap = (value: unknown): value is Record<string, number> => isObject(va
   Object.entries(value).every(([level, n]) => LEVEL.test(level) && count(n, 255));
 
 export function validStats(value: unknown): value is StatsRow {
-  const extras = ["tally_at", "rep_day", "rep_xp"].filter(name => isObject(value) && Object.hasOwn(value, name));
+  const extras = ["tally_at", "rep_day", "rep_xp", "rep_pollen"].filter(name => isObject(value) && Object.hasOwn(value, name));
   return isObject(value) && Object.keys(value).length === 13 + extras.length && (!extras.includes("tally_at") || count(value.tally_at, MAX_TIME)) &&
-    extras.includes("rep_day") === extras.includes("rep_xp") && (!extras.includes("rep_day") || count(value.rep_day) && count(value.rep_xp, SOLO_REPEAT_XP_CAP)) && value.v === 1 && count(value.xp, MAX_XP) && count(value.xp_day) && maskMap(value.stages) && count(value.time_ticks) && count(value.games) && count(value.solo_games) &&
+    extras.includes("rep_day") === extras.includes("rep_xp") && (!extras.includes("rep_day") || count(value.rep_day) && count(value.rep_xp, SOLO_REPEAT_XP_CAP)) && (!extras.includes("rep_pollen") || extras.includes("rep_day") && count(value.rep_pollen, SOLO_REPEAT_POLLEN_CAP)) && value.v === 1 && count(value.xp, MAX_XP) && count(value.xp_day) && maskMap(value.stages) && count(value.time_ticks) && count(value.games) && count(value.solo_games) &&
     count(value.duels) && count(value.duel_wins) && count(value.fj_since, MAX_TIME) && levelMap(value.plays) && levelMap(value.best) &&
     Array.isArray(value.seen) && value.seen.length <= SEEN_KEPT && value.seen.every(key => typeof key === "string" && KEY.test(key));
 }
@@ -134,8 +134,8 @@ const stageBit = (level: string, stage: string): number => {
   return index < 0 || index >= MAX_STAGES ? 1 : 1 << index;
 };
 /** What one write gave: XP so far in this write, as the receipt will say. */
-type Given = { gain: number; touched: boolean; total: number; note?: "repeat" | "cap"; day_bonus?: number };
-const receipt = (given: Given): XpReceipt | null => given.touched ? { gain: given.gain, total: given.total, level: levelOf(given.total), ...(given.note ? { note: given.note } : {}), ...(given.day_bonus ? { day_bonus: given.day_bonus } : {}) } : null;
+type Given = { gain: number; touched: boolean; total: number; note?: "repeat" | "cap"; day_bonus?: number; pollen?: number };
+const receipt = (given: Given): XpReceipt | null => given.touched ? { gain: given.gain, total: given.total, level: levelOf(given.total), ...(given.note ? { note: given.note } : {}), ...(given.day_bonus ? { day_bonus: given.day_bonus } : {}), ...(given.pollen !== undefined ? { pollen: given.pollen } : {}) } : null;
 /**
  * Pays the stages in `bits` of `level`: +40 for each not in the mask (and sets it), +10 for each already in it when `replays` says they count,
  * and +30 once for the first payment of the UTC day.
@@ -193,16 +193,22 @@ export function noteClear(storage: DurableObjectStorage, clear: { room_id: strin
   return receipt(given);
 }
 const FINISH = /^[a-f0-9]{16}$/;
-/** Pays a repeat solo clear: `xp.replay` a stage, no day bonus, at most SOLO_REPEAT_XP_CAP a UTC day. */
+/**
+ * Pays a repeat solo clear: `xp.replay` a stage (no day bonus, at most SOLO_REPEAT_XP_CAP a UTC day) and SOLO_REPEAT_POLLEN Pollen a stage (at most
+ * SOLO_REPEAT_POLLEN_CAP a day, the same UTC day). The Pollen is only counted here: the Player credits `given.pollen` to the wallet in the same transaction.
+ */
 function payRepeat(row: StatsRow, now: number, given: Given, stages: number): void {
   const day = utcDay(now);
-  if (row.rep_day !== day) { row.rep_day = day; row.rep_xp = 0; }
+  if (row.rep_day !== day) { row.rep_day = day; row.rep_xp = 0; delete row.rep_pollen; }
   const want = stages * PLAYER_LEVEL_RULES.xp.replay, pay = Math.min(want, Math.max(0, SOLO_REPEAT_XP_CAP - (row.rep_xp ?? 0)));
+  const wantPollen = stages * SOLO_REPEAT_POLLEN, pollen = Math.min(wantPollen, Math.max(0, SOLO_REPEAT_POLLEN_CAP - (row.rep_pollen ?? 0)));
   const before = row.xp;
   row.xp = addXp(row.xp, pay);
   row.rep_xp = (row.rep_xp ?? 0) + pay;
+  if (pollen > 0) row.rep_pollen = (row.rep_pollen ?? 0) + pollen;
   given.gain += row.xp - before;
-  given.note = pay < want ? "cap" : "repeat";
+  given.pollen = pollen;
+  given.note = pay < want || pollen < wantPollen ? "cap" : "repeat";
 }
 /**
  * A solo clear the phone claims: `ticks` is what it measured, bounded here. `finish` (a run id the phone made, SOLO_REPEAT_XP): the claim counts once by it,

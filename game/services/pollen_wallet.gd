@@ -525,9 +525,11 @@ func settle_clear(server: String, owner: String, key: String, answer: Variant) -
 			if receipt.has("xp"): line["xp"] = receipt.xp
 			_keep_result(scope, room, ROOM_CLEAR, line)
 		# A solo finish's XP (a first clear, or a repeat with its note), for the solo end card: kept under its finish id, else under the chapter.
+		# A repeat's Pollen (SOLO_REPEAT_XP: 10 a stage, 30 a day) shows in the card's Pollen row; a first clear's Pollen is not shown on the solo card.
 		if (key.begins_with("level:") or not parts.is_empty()) and receipt.has("xp"):
 			solo = SOLO_CLEAR + (str(parts[1]) if not parts.is_empty() else key.substr(6))
-			_keep_result(scope, SOLO_ROOM, solo, {"earned": 0, "balance": receipt.balance, "clears": [], "xp": receipt.xp})
+			var repeat_pollen: int = int(receipt.earned) if not parts.is_empty() and lines.is_empty() else 0
+			_keep_result(scope, SOLO_ROOM, solo, {"earned": repeat_pollen, "balance": receipt.balance, "clears": [], "xp": receipt.xp})
 	else:
 		scope.clears.append(key)
 	_save()

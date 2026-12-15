@@ -26,9 +26,12 @@ export const PLAYER_LEVEL_RULES: PlayerLevelRules = Object.freeze({
 /** The wallet read's player level part (inside `abilities`): the rules and this player's XP and level. */
 export type PlayerLevelView = { rules: PlayerLevelRules; xp: number; level: number; /** A tester: the gates do not apply to them (the same check the spend uses), so the phone locks nothing. */ gates_waived?: true };
 /** What a receipt says about the XP a credit gave. */
-export type XpReceipt = { gain: number; total: number; level: number; /** A solo repeat clear's pay (SOLO_REPEAT_XP): "repeat" paid in full, "cap" cut or ended by the day's cap. */ note?: "repeat" | "cap"; /** The part of `gain` that is the first-of-the-day bonus. Absent when there was none; a repeat never has one. */ day_bonus?: number };
+export type XpReceipt = { gain: number; total: number; level: number; /** A solo repeat clear's pay (SOLO_REPEAT_XP): "repeat" paid in full, "cap" cut or ended by the day's cap. */ note?: "repeat" | "cap"; /** A solo repeat's Pollen (SOLO_REPEAT_XP), already inside the credit's `earned`; 0 when the day's Pollen cap paid none. */ pollen?: number; /** The part of `gain` that is the first-of-the-day bonus. Absent when there was none; a repeat never has one. */ day_bonus?: number };
 /** The most XP repeat solo clears pay in one UTC day (two first clears of the shortest chapter, First Steps). First clears are never limited by it. */
 export const SOLO_REPEAT_XP_CAP = 160;
+/** What a repeat solo clear also pays in Pollen (owner, 2026-12-15): `SOLO_REPEAT_POLLEN` a stage, at most `SOLO_REPEAT_POLLEN_CAP` a UTC day (the day XP's cap resets on). Credited through the wallet in the same claim. */
+export const SOLO_REPEAT_POLLEN = 10;
+export const SOLO_REPEAT_POLLEN_CAP = 30;
 
 /** XP needed to go from level `level` to the next. */
 export const levelCost = (level: number, rules: PlayerLevelRules = PLAYER_LEVEL_RULES): number => rules.cost.base + rules.cost.step * level;
