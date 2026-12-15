@@ -656,6 +656,8 @@ func _open_picker(page: CanvasLayer, chapter: String, opener: Control) -> void:
 	var picker: Control = RacePicker.open(page, chapter, _partner_name(), opener)
 	if picker == null: return
 	picker.race_requested.connect(_picker_race.bind(page, chapter, picker))
+	var friends: Variant = host.get("friends_flow")
+	if friends != null: picker.view_player = func(key: String, row: Dictionary, slot: int) -> void: friends.show_board_player(page, key, row, slot)
 	# Every row would grey from a lobby read that may be old, and a greyed row
 	# can't be tapped for the server to say otherwise: read the lobby once first.
 	if client().at_limit():

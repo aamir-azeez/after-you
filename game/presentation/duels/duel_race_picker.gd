@@ -32,6 +32,7 @@ const DashedBox = preload("res://presentation/kit/dashed_box.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
 const DuelModel = preload("res://services/duel_model.gd")
+const Runs = preload("res://services/leaderboard_runs.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 ## The sheet is at most this wide, and keeps this much of the screen's height
@@ -50,6 +51,8 @@ const BANNER_HEIGHT := 48.0
 signal race_requested(source: String, entry_id: Variant, control: Control)
 
 var chapter_key := ""
+## (board, row, slot): that player's overview (friends_flow.gd show_board_player); unset, a row is only a run to race.
+var view_player: Callable
 var compact := false
 ## Whether starting and joining cost energy (services/duel_energy.gd): the cost chips show only then.
 var energy_cost := false
@@ -114,7 +117,9 @@ func show_board(rows: Array, mine_by_id: Dictionary, full: bool, limit: int, dev
 		var cell := Rows.race_cell(race, compact, pending)
 		if not pending: _cost(cell)
 		if race.is_valid(): OfflineHold.hold_online(cell)
-		_list.add_child(Rows.ranked(row, mine_by_id.has(row.entry_id), compact, [cell]))
+		var board := Runs.board_key(chapter_key)
+		var opener := (func(slot: int) -> void: view_player.call(board, row, slot)) if view_player.is_valid() else Callable()
+		_list.add_child(Rows.ranked(row, mine_by_id.has(row.entry_id), compact, [cell], opener))
 	if not rows.is_empty(): _fit(rows.size() * ROW_HEIGHT + (rows.size() - 1) * ROW_GAP, full)
 	modal.refresh_focus_order()
 

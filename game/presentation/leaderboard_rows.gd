@@ -25,6 +25,7 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const DashedBox = preload("res://presentation/kit/dashed_box.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const BoardStatus = preload("res://services/board_status.gd")
@@ -105,15 +106,16 @@ static func header(compact: bool, trailing: float) -> Control:
 
 ## A ranked run, with `trailing` (the caller's cells) after its time; `mine` lights the row.
 ## A `pending` row has the clock, and its first pip is this player's own.
-## `open_pip`(slot) opens that player's overview: a pip is a button then, so the row's Watch beside it stays its own tap.
+## `open_pip`(slot) opens that player's overview: a pip and the name beside it are buttons then (the name's tap picks the
+## player whose name it lands on), so the row's Watch beside it stays its own tap.
 static func ranked(row: Dictionary, mine: bool, compact: bool, trailing: Array[Control], open_pip: Callable = Callable()) -> Control:
 	var box := _row(MINE_FILL if mine else ROW_FILL, MINE_EDGE if mine else ROW_EDGE, TARGET + 2.0)
 	box.name = "LeaderboardRow%d" % int(row.rank)
 	var line: HBoxContainer = box.get_child(0)
 	var pending := bool(row.get("pending", false))
 	_place(line, int(row.rank), bool(row.get("gold_leaf", false)), compact, 0.0, pending)
-	_pips(line, pending, compact, row.get("looks", []), open_pip if not pending else Callable())
-	_name(line, pair_title(row), compact)
+	_pips(line, pending, compact, row.get("looks", []), open_pip)
+	_name(line, pair_title(row), compact, row.get("names"), open_pip)
 	_time(line, int(row.ticks), compact)
 	for cell: Control in trailing: line.add_child(cell)
 	return box
@@ -241,12 +243,26 @@ static func _pip_button(pip: Control, slot: int, open_pip: Callable) -> Button:
 	button.pressed.connect(func() -> void: open_pip.call(slot))
 	return button
 
-static func _name(line: HBoxContainer, text: String, compact: bool) -> void:
+static func _name(line: HBoxContainer, text: String, compact: bool, names: Variant = null, open_pip: Callable = Callable()) -> void:
 	var label := _label(text, 19 if compact else 21, UiTokens.CREAM)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.clip_text = true
-	line.add_child(label)
+	if not open_pip.is_valid():
+		line.add_child(label)
+		return
+	var holder: Array[Control] = []
+	holder.append(ProfileTap.over(label, "LeaderboardName", func() -> void:
+		open_pip.call(name_slot(names, label.get_theme_font("font"), label.get_theme_font_size("font_size"), holder[0].get_local_mouse_position().x - label.position.x))))
+	line.add_child(holder[0])
+
+## Which player of "Ada and Bo" a tap at `x` (in the text) lands on: 0 up to the middle of "and", else 1.
+## Names that are hidden ("A pair") have one slot to ask for, 0.
+static func name_slot(names: Variant, font: Font, size: int, x: float) -> int:
+	if not names is Array or names.size() != 2: return 0
+	var first := font.get_string_size(str(names[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	var through_and := font.get_string_size(PlayerCopy.LEADERBOARD_NAMES % [names[0], ""], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return 0 if x < (first + through_and) / 2.0 else 1
 
 static func _time(line: HBoxContainer, ticks: int, compact: bool) -> void:
 	_cell(line, _label(Runs.time_text(ticks), 22 if compact else 25, UiTokens.CREAM, true), _width(TIME, compact), HORIZONTAL_ALIGNMENT_CENTER)
