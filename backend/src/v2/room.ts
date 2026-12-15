@@ -935,6 +935,7 @@ export class RoomV2 extends DurableObject<Env> {
     return { room, record: stored };
   }
   async history(player: string, support?: HistorySupport): Promise<Outcome<HistoryView>> {
+    const closed = this.strangersHistory(); if (closed) return closed;
     try {
       const room = await this.historyAccess(player, support);
       this.armOnRead(undefined);
@@ -1417,8 +1418,9 @@ export class RoomV2 extends DurableObject<Env> {
       return ok(parseRow<PairV2>(row.data));
     });
   }
-  reactions(player: string, pairId: string, context?: CampaignRoomContext) { return this.project(player, context, () => getPairReactions(this.ctx.storage, this.memberView(player), player, pairId)); }
-  reactionOperation(player: string, key: string, context?: CampaignRoomContext) { return this.project(player, context, () => getReactionOperation(this.ctx.storage, this.memberView(player), player, key)); }
+  /** Pair reactions name their author by real id, and strangers never use them (the game has no such call): a stand-in room refuses them. */
+  reactions(player: string, pairId: string, context?: CampaignRoomContext) { return this.project(player, context, () => duelLink(this.ctx.storage)?.masks ? fail(409, "public_duel_reactions_off") : getPairReactions(this.ctx.storage, this.memberView(player), player, pairId)); }
+  reactionOperation(player: string, key: string, context?: CampaignRoomContext) { return this.project(player, context, () => duelLink(this.ctx.storage)?.masks ? fail(409, "public_duel_reactions_off") : getReactionOperation(this.ctx.storage, this.memberView(player), player, key)); }
   async react(player: string, pairId: string, value: unknown, context?: CampaignRoomContext): Promise<Outcome<ReactionMutation>> {
     try {
       const available = await this.reactions(player, pairId, context); if (!available.ok) return available;

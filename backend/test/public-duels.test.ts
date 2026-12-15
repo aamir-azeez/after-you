@@ -402,7 +402,7 @@ describe("public duels", () => {
     expect((await boardDuel(posted.duel_id)).public!.seats[1].entered).toBe(true);
   });
 
-  it("show a stranger only as a stand-in in an unchanged poll's redo state too, for redo versions 1 and 2", async () => {
+  it("show a stranger only as a stand-in in an unchanged poll's redo state too, for redo versions 1 and 2, and refuse history and pair reactions", async () => {
     const [poster, lone] = await Promise.all([player(), player()]);
     const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
     const room = await ok<RoomSnapshotV2>(openRoom(poster, posted));
@@ -423,6 +423,17 @@ describe("public duels", () => {
         expect(text).toContain(account.player_id);
         expect(body).not.toHaveProperty("duel_masks");
       }
+      // History and pair reactions name members by real id: a stand-in room refuses them both, like its other history reads.
+      const refused = async (path: string, method = "GET", headers: Record<string, string> = {}, body?: unknown) => {
+        const answer = await call(`/v2/rooms/${room.room_id}${path}`, method, account, body, ON, headers);
+        const text = await answer.text();
+        expect(text, path).not.toContain(other.player_id);
+        return `${answer.status} ${(JSON.parse(text) as { error?: { code?: string } }).error?.code}`;
+      };
+      expect(await refused("/history", "GET", { "X-AfterYou-History": "1" })).toBe("409 public_duel_history_off");
+      expect(await refused("/reactions/p0-0")).toBe("409 public_duel_reactions_off");
+      expect(await refused("/reactions/p0-0", "POST", {}, { schema_version: 1, idempotency_key: crypto.randomUUID(), reaction: "heart" })).toBe("409 public_duel_reactions_off");
+      expect(await refused(`/reaction-operations/${crypto.randomUUID()}`)).toBe("409 public_duel_reactions_off");
     }
   });
 
