@@ -1690,6 +1690,8 @@ const START_OVER_CONFIRM_BODY := "The room goes back to the first stage for both
 const START_OVER_CONFIRM := "Start over"
 const START_OVER_CANCEL := "Cancel"
 # Solo chapters' Start over card (presentation/redo_flow.gd), in place of the room's line.
+## The heading of a chapter finished solo; a room's finish keeps the partner line (RELAY_PREVIEW_8D42D9E99BAF).
+const SOLO_CHAPTER_DONE := "You finished it."
 const SOLO_START_OVER_BODY := "The chapter goes back to the first stage. A copy of this attempt stays in Replays on this device."
 
 const HOUSE_SUMMARY := "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald."
