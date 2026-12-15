@@ -47,6 +47,7 @@ func _run() -> void:
 	await _still_one_a_frame()
 	await _skips_and_idles()
 	_lru()
+	_fixed_view()
 	await _sites()
 	print("PIP AVATAR: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -197,6 +198,22 @@ func _still_one_a_frame() -> void:
 	_check(a.texture != b.texture and b.texture != c.texture and c.texture != null, "Each different pip gets its own texture")
 	for pip: Control in [a, b, c]: pip.queue_free()
 	await process_frame
+
+## Home's small pips look the same way for every outfit: a worn item never pulls the camera back.
+func _fixed_view() -> void:
+	var Stage = load("res://presentation/kit/pip_stage.gd")
+	var plain := Camera3D.new()
+	var dressed := Camera3D.new()
+	root.add_child(plain)
+	root.add_child(dressed)
+	Stage.frame(plain, {}, &"studio", false, 19.0)
+	Stage.frame(dressed, Outfit.of("lighthouse_lamp", true), &"studio", false, 19.0)
+	_check(plain.global_transform.is_equal_approx(dressed.global_transform) and is_equal_approx(dressed.fov, 19.0), "A fixed view frames every outfit the same")
+	Stage.frame(dressed, Outfit.of("lighthouse_lamp", true))
+	_check(not plain.global_transform.is_equal_approx(dressed.global_transform) and is_equal_approx(dressed.fov, Stage.FOV), "while the shared studio still pulls back for a raised leaf")
+	_check(Snapshots.key(Look.PEACH, {}, Vector2i(10, 10), 0.0, &"studio", Stage.REST_FACE, 19.0) != Snapshots.key(Look.PEACH, {}, Vector2i(10, 10), 0.0), "and a fixed view is its own still picture")
+	plain.free()
+	dressed.free()
 
 func _skips_and_idles() -> void:
 	var before := Snapshots.renders

@@ -91,8 +91,8 @@ func _fit_view() -> void:
 
 func _show_still() -> void:
 	_still_drawn = still_size()
-	_wanted = Snapshots.key(_color, outfit, still_size(), rest_yaw, place, face)
-	var cached := Snapshots.request(_color, outfit, still_size(), rest_yaw, _on_still, place, face)
+	_wanted = Snapshots.key(_color, outfit, still_size(), rest_yaw, place, face, fixed_fov)
+	var cached := Snapshots.request(_color, outfit, still_size(), rest_yaw, _on_still, place, face, fixed_fov)
 	if cached != null: texture = cached
 
 func _on_still(key: String, drawn_texture: Texture2D) -> void:

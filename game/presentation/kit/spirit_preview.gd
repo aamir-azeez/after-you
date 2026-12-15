@@ -51,6 +51,9 @@ var outfit: Dictionary = {}
 ## Where it is drawn (pip_outfit.gd PLACES): a picture of a pip, a room or
 ## result page's pip (STAGE) or the Wardrobe's; set before it enters the tree.
 var place: StringName = PipOutfit.STUDIO
+## Above 0: the camera ignores the outfit and looks with this field of view (Stage.frame fixed_fov), so a worn
+## item never shrinks the pip; set before it enters the tree.
+var fixed_fov := 0.0
 var _view: SubViewport
 var _spirit: SpiritVisual
 var _camera: Camera3D
@@ -95,6 +98,7 @@ func _ready() -> void:
 	if _rest_face != Look.NORMAL: _spirit.set_expression(_rest_face, true)
 	_face()
 	_camera = Stage.build(_view, _spirit, outfit)
+	if fixed_fov > 0.0: Stage.frame(_camera, outfit, place, false, fixed_fov)
 	texture = _view.get_texture()
 	_apply_record_player(true)
 	resized.connect(_fit_view)
@@ -116,7 +120,7 @@ func wear(worn: Dictionary) -> void:
 	outfit = worn.duplicate()
 	if _spirit == null: return
 	_spirit.wear(outfit)
-	Stage.frame(_camera, outfit, place, _record_player != null)
+	Stage.frame(_camera, outfit, place, _record_player != null, fixed_fov)
 	_step(0.0)
 
 ## Stands the little record player beside the pip (`on`), its disc turning and arm on
@@ -161,7 +165,7 @@ func _apply_record_player(reframe: bool) -> void:
 		_record_player.set_playing(_record_playing, _reduced or reframe)
 		_record_notes.active = _record_playing
 		_record_notes.reduced = _reduced
-	if reframe and _camera != null: Stage.frame(_camera, outfit, place, _record_player != null)
+	if reframe and _camera != null: Stage.frame(_camera, outfit, place, _record_player != null, fixed_fov)
 	_record_busy = _record_player != null
 
 func set_reduced(reduced: bool) -> void:

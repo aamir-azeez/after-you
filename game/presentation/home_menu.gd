@@ -27,7 +27,11 @@ const OwnLook = preload("res://services/own_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 ## The Wardrobe row's icon: the player's own pip in its look, a still picture
 ## from the shared renderer (kit/pip_snapshots.gd), so Home gains no live view.
-const WARDROBE_PIP := Vector2(30, 38)
+## The Wardrobe row's icon slot (the line icons' 24 px) and its pip: a view a little larger than the slot, centred on it,
+## looked at tighter than the shared studio (Stage fixed_fov) so the head and body fill it for every outfit.
+const ICON_SLOT := 24.0
+const WARDROBE_PIP := Vector2(56, 44)
+const WARDROBE_PIP_FOV := 21.0
 
 const PANEL_WIDTH := UiTokens.HOME_PANEL_WIDTH
 ## The column runs from 64 to 32 short of the panel's edge; the bottom row
@@ -295,20 +299,23 @@ func refresh_wardrobe_look() -> void:
 		_wardrobe_pip.queue_free()
 	_wardrobe_pip = PipAvatar.new(true, PipAvatar.PEACH, WARDROBE_PIP, true, true)
 	_wardrobe_pip.name = "HomeWardrobePip"
+	_wardrobe_pip.fixed_fov = WARDROBE_PIP_FOV
 	_wardrobe_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wardrobe_pip.anchor_top = 0.5
 	_wardrobe_pip.anchor_bottom = 0.5
-	_wardrobe_pip.offset_left = 9.0
-	_wardrobe_pip.offset_right = 9.0 + WARDROBE_PIP.x
-	_wardrobe_pip.offset_top = -WARDROBE_PIP.y * 0.5 - 2.0
-	_wardrobe_pip.offset_bottom = WARDROBE_PIP.y * 0.5 - 2.0
+	# The row's text pad is 12 px, so the slot's centre is 12 + ICON_SLOT / 2 from the row's left edge.
+	var centre := 12.0 + ICON_SLOT * 0.5
+	_wardrobe_pip.offset_left = centre - WARDROBE_PIP.x * 0.5
+	_wardrobe_pip.offset_right = centre + WARDROBE_PIP.x * 0.5
+	_wardrobe_pip.offset_top = -WARDROBE_PIP.y * 0.5
+	_wardrobe_pip.offset_bottom = WARDROBE_PIP.y * 0.5
 	wardrobe_button.add_child(_wardrobe_pip)
 
 ## The Wardrobe row: like the others, with an empty icon the size of theirs so
 ## its words line up, and the pip drawn over that slot. Hidden until the server
 ## has the wardrobe on.
 func _wardrobe_row(parent: Container, action: Callable) -> Button:
-	var blank := Image.create(24, 24, false, Image.FORMAT_RGBA8)
+	var blank := Image.create(int(ICON_SLOT), int(ICON_SLOT), false, Image.FORMAT_RGBA8)
 	var button := _row(parent, PlayerCopy.WARDROBE_OPEN, ImageTexture.create_from_image(blank), action, "HomeWardrobe")
 	button.tooltip_text = PlayerCopy.WARDROBE_OPEN
 	button.accessibility_name = PlayerCopy.WARDROBE_OPEN

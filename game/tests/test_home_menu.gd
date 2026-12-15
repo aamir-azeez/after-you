@@ -124,6 +124,15 @@ func _run() -> void:
 	print("AFTER YOU HOME MENU: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
+## The height, in screen pixels, a still pip's body draws at. Headless draws no pixels, so it is the share of the view the
+## body fills in the shared studio (STUDIO_FILL, measured on a capture: 29 px of a 38 px view at Stage.FOV), scaled by
+## the narrower field of view a fixed view looks with (the view is as tall as the control; the field of view is vertical).
+const STUDIO_FILL := 0.76
+
+func _drawn_height(pip: Control) -> float:
+	var Stage: Variant = load("res://presentation/kit/pip_stage.gd")
+	return pip.size.y * STUDIO_FILL * tan(deg_to_rad(Stage.FOV) * 0.5) / tan(deg_to_rad(pip.fixed_fov) * 0.5)
+
 func _frames() -> void:
 	for frame in range(4): await process_frame
 
@@ -351,6 +360,13 @@ func _test_wardrobe_row(app: Node) -> void:
 	menu = _menu(app)
 	var pip: Control = menu.wardrobe_button.find_child("HomeWardrobePip", true, false)
 	_check(menu.wardrobe_button.visible and pip != null and pip.still and pip.own, "Once it is on the row shows, with the player's own pip as a still picture")
+	# The pip fills the icon slot: what it draws (its opaque part, as scaled into the control) is at least as tall as the 24 px line icons.
+	_check(pip.fixed_fov == HomeMenu.WARDROBE_PIP_FOV, "The row's pip is drawn in the Home view that ignores the outfit")
+	var drawn := _drawn_height(pip)
+	_check(drawn >= HomeMenu.ICON_SLOT, "The row's pip draws at least as tall as the icon slot: %.1f px of %.0f" % [drawn, HomeMenu.ICON_SLOT])
+	_check(drawn <= menu.wardrobe_button.size.y, "and stays inside the row: %.1f px of %.0f" % [drawn, menu.wardrobe_button.size.y])
+	var centre := pip.global_position.y + pip.size.y * 0.5
+	_check(absf(centre - (menu.wardrobe_button.global_position.y + menu.wardrobe_button.size.y * 0.5)) <= 1.0, "and sits centred on the row")
 	_check(menu.wardrobe_button.get_parent() == menu.replays_button.get_parent() and menu.wardrobe_button.get_index() == menu.replays_button.get_index() + 1, "It sits under Replays in the same column")
 	var column := menu.find_child("HomeMenuMargin", true, false) as Control
 	_check(column.get_combined_minimum_size().y <= menu.size.y + 0.5, "The column still fits the screen with the row")
