@@ -134,8 +134,8 @@ const stageBit = (level: string, stage: string): number => {
   return index < 0 || index >= MAX_STAGES ? 1 : 1 << index;
 };
 /** What one write gave: XP so far in this write, as the receipt will say. */
-type Given = { gain: number; touched: boolean; total: number; note?: "repeat" | "cap" };
-const receipt = (given: Given): XpReceipt | null => given.touched ? { gain: given.gain, total: given.total, level: levelOf(given.total), ...(given.note ? { note: given.note } : {}) } : null;
+type Given = { gain: number; touched: boolean; total: number; note?: "repeat" | "cap"; day_bonus?: number };
+const receipt = (given: Given): XpReceipt | null => given.touched ? { gain: given.gain, total: given.total, level: levelOf(given.total), ...(given.note ? { note: given.note } : {}), ...(given.day_bonus ? { day_bonus: given.day_bonus } : {}) } : null;
 /**
  * Pays the stages in `bits` of `level`: +40 for each not in the mask (and sets it), +10 for each already in it when `replays` says they count,
  * and +30 once for the first payment of the UTC day.
@@ -149,10 +149,12 @@ function payStages(row: StatsRow, now: number, given: Given, level: string, bits
     if (mask & bit) { if (replays) gain += xp.replay; } else gain += xp.new_stage;
   }
   row.stages[level] = mask | bits;
-  if (gain > 0 && row.xp_day !== utcDay(now)) { gain += xp.first_of_day; row.xp_day = utcDay(now); }
+  let bonus = 0;
+  if (gain > 0 && row.xp_day !== utcDay(now)) { bonus = xp.first_of_day; gain += bonus; row.xp_day = utcDay(now); }
   const before = row.xp;
   row.xp = addXp(row.xp, gain);
   given.gain += row.xp - before;
+  if (bonus) given.day_bonus = (given.day_bonus ?? 0) + Math.min(bonus, row.xp - before);
 }
 /** A duel played: +25, no day bonus. */
 function payDuel(row: StatsRow): void { row.xp = addXp(row.xp, PLAYER_LEVEL_RULES.xp.duel); }

@@ -22,8 +22,17 @@ afterEach(async () => { await reset(); });
 describe("repeat solo XP in the stats row", () => {
   it("pays a first clear in full, then a quarter for a repeat with the repeat note", async () => {
     await inPlayer(storage => {
-      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(1) }, NOW, true, true)).toEqual({ gain: 110, total: 110, level: 2 });
+      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(1) }, NOW, true, true)).toEqual({ gain: 110, total: 110, level: 2, day_bonus: 30 });
       expect(noteSolo(storage, { level_id: "first-steps", finish: finish(2) }, NOW, true, true)).toEqual({ gain: 20, total: 130, level: 2, note: "repeat" });
+    });
+  });
+  it("names the first-of-the-day bonus on the first XP of a UTC day, not on the second, and never on a repeat", async () => {
+    await inPlayer(storage => {
+      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(1) }, NOW, true, true)).toMatchObject({ gain: 110, day_bonus: 30 });
+      expect(noteSolo(storage, { level_id: "sleeping-lighthouse", finish: finish(2) }, NOW + 1000, true, true)?.day_bonus).toBeUndefined();
+      expect(noteSolo(storage, { level_id: "first-steps", finish: finish(3) }, NOW + 2000, true, true)?.day_bonus).toBeUndefined();
+      // The next UTC day the bonus comes back, on a new stage's pay.
+      expect(noteSolo(storage, { level_id: "the-falls", finish: finish(4) }, NOW + DAY, true, true)?.day_bonus).toBe(30);
     });
   });
   it("pays one finish once, whatever the retries", async () => {
