@@ -1,7 +1,7 @@
 import { isObject } from "./protocol";
 import { PLAYER_STATS_TABLES } from "./storage-schema";
 import { fullJourneyUntil } from "./pollen/wallet";
-import { PLAYER_LEVEL_RULES, addXp, levelOf, utcDay, type XpReceipt } from "./pollen/player-level";
+import { PLAYER_LEVEL_RULES, SOLO_REPEAT_XP_CAP, addXp, levelOf, utcDay, type XpReceipt } from "./pollen/player-level";
 import { CHAPTERS } from "./v2/chapters";
 
 /**
@@ -13,6 +13,10 @@ import { CHAPTERS } from "./v2/chapters";
  *   (Player.creditTurn on the finishing turn, creditTogetherClear for the partner). Both paths may reach the same
  *   player for one room, so the game is kept once by its key `c:<room>`; a best time is a minimum, so a repeat only improves it.
  * - A solo clear adds a solo game, the phone's ticks to `time_ticks` and a play (Player.creditSoloClear). Solo never sets `best`.
+ * - A solo finish the phone claims with a `finish` id (noteSolo, SOLO_REPEAT_XP): counted once by `f:<finish>`. One that completes the level's stages is a first
+ *   clear and pays as above; one that finds every stage already in the mask is a repeat: it pays `xp.replay` a stage (a quarter of a first clear) with no day bonus,
+ *   counts only toward the day's repeat XP (`rep_day`, `rep_xp`, at most SOLO_REPEAT_XP_CAP a UTC day) and adds no game, play or ticks (the tally counts those).
+ *   The receipt's `xp.note` says "repeat", or "cap" when the cap cut or ended the pay. Off, a repeat pays nothing.
  * - A solo tally (noteTally) is the phone's own count of its solo play since its last confirmed send: ticks, and plays per level (each a solo game). It rides on a
  *   clear-claims request, counted once by its sequence number (`y:<seq>`), bounded by the real time since the last tally (`tally_at`) and by the known levels,
  *   and feeds these counters only: it pays no XP, Pollen or anything else.
@@ -32,7 +36,7 @@ import { CHAPTERS } from "./v2/chapters";
  */
 export type StatsRow = {
   v: 1; xp: number; xp_day: number; stages: Record<string, number>; time_ticks: number; games: number; solo_games: number; duels: number; duel_wins: number; fj_since: number;
-  plays: Record<string, number>; best: Record<string, number>; seen: string[]; tally_at?: number;
+  plays: Record<string, number>; best: Record<string, number>; seen: string[]; tally_at?: number; /** The UTC day of `rep_xp`, and the repeat XP paid that day (both or neither). */ rep_day?: number; rep_xp?: number;
 };
 /** What the Player hands out (B3's profile read shows `favourite_level` to others): no keys, no counters of retries. */
 export type StatsView = {
@@ -53,7 +57,9 @@ const maskMap = (value: unknown): value is Record<string, number> => isObject(va
   Object.entries(value).every(([level, n]) => LEVEL.test(level) && count(n, 255));
 
 export function validStats(value: unknown): value is StatsRow {
-  return isObject(value) && (Object.keys(value).length === 13 || Object.keys(value).length === 14 && count(value.tally_at, MAX_TIME)) && value.v === 1 && count(value.xp, MAX_XP) && count(value.xp_day) && maskMap(value.stages) && count(value.time_ticks) && count(value.games) && count(value.solo_games) &&
+  const extras = ["tally_at", "rep_day", "rep_xp"].filter(name => isObject(value) && Object.hasOwn(value, name));
+  return isObject(value) && Object.keys(value).length === 13 + extras.length && (!extras.includes("tally_at") || count(value.tally_at, MAX_TIME)) &&
+    extras.includes("rep_day") === extras.includes("rep_xp") && (!extras.includes("rep_day") || count(value.rep_day) && count(value.rep_xp, SOLO_REPEAT_XP_CAP)) && value.v === 1 && count(value.xp, MAX_XP) && count(value.xp_day) && maskMap(value.stages) && count(value.time_ticks) && count(value.games) && count(value.solo_games) &&
     count(value.duels) && count(value.duel_wins) && count(value.fj_since, MAX_TIME) && levelMap(value.plays) && levelMap(value.best) &&
     Array.isArray(value.seen) && value.seen.length <= SEEN_KEPT && value.seen.every(key => typeof key === "string" && KEY.test(key));
 }
@@ -128,8 +134,8 @@ const stageBit = (level: string, stage: string): number => {
   return index < 0 || index >= MAX_STAGES ? 1 : 1 << index;
 };
 /** What one write gave: XP so far in this write, as the receipt will say. */
-type Given = { gain: number; touched: boolean; total: number };
-const receipt = (given: Given): XpReceipt | null => given.touched ? { gain: given.gain, total: given.total, level: levelOf(given.total) } : null;
+type Given = { gain: number; touched: boolean; total: number; note?: "repeat" | "cap" };
+const receipt = (given: Given): XpReceipt | null => given.touched ? { gain: given.gain, total: given.total, level: levelOf(given.total), ...(given.note ? { note: given.note } : {}) } : null;
 /**
  * Pays the stages in `bits` of `level`: +40 for each not in the mask (and sets it), +10 for each already in it when `replays` says they count,
  * and +30 once for the first payment of the UTC day.
@@ -184,15 +190,37 @@ export function noteClear(storage: DurableObjectStorage, clear: { room_id: strin
   });
   return receipt(given);
 }
-/** A solo clear the phone claims: `ticks` is what it measured, bounded here. */
-export function noteSolo(storage: DurableObjectStorage, solo: { level_id: string; ticks?: number }, now: number, xpOn = false): XpReceipt | null {
-  if (!LEVEL.test(solo.level_id)) return null;
+const FINISH = /^[a-f0-9]{16}$/;
+/** Pays a repeat solo clear: `xp.replay` a stage, no day bonus, at most SOLO_REPEAT_XP_CAP a UTC day. */
+function payRepeat(row: StatsRow, now: number, given: Given, stages: number): void {
+  const day = utcDay(now);
+  if (row.rep_day !== day) { row.rep_day = day; row.rep_xp = 0; }
+  const want = stages * PLAYER_LEVEL_RULES.xp.replay, pay = Math.min(want, Math.max(0, SOLO_REPEAT_XP_CAP - (row.rep_xp ?? 0)));
+  const before = row.xp;
+  row.xp = addXp(row.xp, pay);
+  row.rep_xp = (row.rep_xp ?? 0) + pay;
+  given.gain += row.xp - before;
+  given.note = pay < want ? "cap" : "repeat";
+}
+/**
+ * A solo clear the phone claims: `ticks` is what it measured, bounded here. `finish` (a run id the phone made, SOLO_REPEAT_XP): the claim counts once by it,
+ * and a finish that finds the level's every stage done is a repeat (payRepeat) when `repeatOn`, else it pays nothing. A claim with no finish is the
+ * first-clear claim as before, except that with `repeatOn` it pays no replay XP on a level already done.
+ */
+export function noteSolo(storage: DurableObjectStorage, solo: { level_id: string; ticks?: number; finish?: string }, now: number, xpOn = false, repeatOn = false): XpReceipt | null {
+  if (!LEVEL.test(solo.level_id) || solo.finish !== undefined && !FINISH.test(solo.finish)) return null;
   const ticks = solo.ticks === undefined ? 0 : ticksOf(solo.ticks) ?? 0;
   const given: Given = { gain: 0, touched: xpOn, total: 0 };
   mutate(storage, now, row => {
     given.total = row.xp;
-    if (!first(row, `s:${solo.level_id}-${ticks}`)) return false;
-    if (xpOn) payStages(row, now, given, solo.level_id, (1 << stagesOf(solo.level_id)) - 1, true);
+    const stages = stagesOf(solo.level_id), full = (1 << stages) - 1, done = ((row.stages[solo.level_id] ?? 0) & full) === full;
+    if (!first(row, solo.finish !== undefined ? `f:${solo.finish}` : `s:${solo.level_id}-${ticks}`)) return false;
+    if (solo.finish !== undefined && done) {
+      if (xpOn && repeatOn) payRepeat(row, now, given, stages);
+      given.total = row.xp;
+      return true;
+    }
+    if (xpOn && !(repeatOn && done)) payStages(row, now, given, solo.level_id, full, true);
     given.total = row.xp;
     row.solo_games++; row.time_ticks = Math.min(MAX_TIME, row.time_ticks + ticks); play(row, solo.level_id);
     return true;

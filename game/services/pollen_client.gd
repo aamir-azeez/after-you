@@ -245,12 +245,15 @@ func _settle_claims(context: Dictionary, batch: Array, response: Dictionary) -> 
 		progressed = progressed or answer.get("status") in ["credited", "refused"]
 	return progressed
 
-## A chapter just finished solo (relay_preview.gd): its first clear is claimed now, so the end card gets its XP
-## without waiting for the next launch or resume. A clear already settled or waiting queues nothing.
-func note_solo_clear(level: String) -> void:
+## A chapter just finished solo (relay_preview.gd): it is claimed now, so the end card gets its XP without waiting
+## for the next launch or resume. `finish` is the run's id (16 hex characters, made once per finish): the server pays a
+## first clear in full and a repeat less, once per id (SOLO_REPEAT_XP). With no id (a card reopened) only a first clear
+## not settled or waiting is queued, as at launch.
+func note_solo_clear(level: String, finish: String = "") -> void:
 	var context := scope()
 	if context.is_empty(): return
-	if wallet.queue_clear(context.server, context.owner, "level:" + level): flush()
+	var key := "solo:%s:%s" % [level, finish] if not finish.is_empty() else "level:" + level
+	if wallet.queue_clear(context.server, context.owner, key): flush()
 
 ## Chapters finished solo that have no first clear settled yet wait to be claimed.
 func _queue_solo(context: Dictionary) -> void:
@@ -258,7 +261,8 @@ func _queue_solo(context: Dictionary) -> void:
 	var levels: Variant = solo_levels.call()
 	if not levels is Array: return
 	for level: Variant in levels:
-		if level is String: wallet.queue_clear(context.server, context.owner, "level:" + level)
+		# A finish just made waits as its own claim, which settles the first clear too.
+		if level is String and not wallet.solo_waiting(context.server, context.owner, level): wallet.queue_clear(context.server, context.owner, "level:" + level)
 
 ## Records each first clear's answer; false when the request itself failed or nothing moved.
 func _settle_clears(context: Dictionary, batch: Array, response: Dictionary) -> bool:

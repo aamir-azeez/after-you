@@ -603,13 +603,13 @@ export class Player extends DurableObject<Env> {
   }
   /**
    * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (the stored
-   * fj_until; no provider call), and a subscriber's room of one gets one subscriber's boost.
+   * fj_until; no provider call), and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo).
    */
-  creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number): Outcome<PollenReceipt> {
+  creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number, finish?: string): Outcome<PollenReceipt> {
     const done = this.markBalance(owner, "solo_clear", null);
     const credited = creditSoloClear(this.ctx.storage, levelId, premium, Date.now(), this.pollenActive(owner));
     done();
-    const xp = credited.ok ? this.stats(now => noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}) }, now, this.levelsOn())) : null;
+    const xp = credited.ok ? this.stats(now => noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}), ...(finish !== undefined ? { finish } : {}) }, now, this.levelsOn(), flags.soloRepeatXp(this.env))) : null;
     return this.withXp(credited, xp);
   }
   /** Binding only: the phone's solo tally (player-stats.ts noteTally), counted once per seq. Nothing is paid; PLAYER_STATS off ignores it. */

@@ -4,7 +4,7 @@
  * (`abilities.player_level.rules`), so the phone shows what the server checks and keeps no copy. Pure: no storage, no clock.
  *
  * - Level n to n+1 costs `base + step * n` XP (60 + 15 n); XP stops at the top level.
- * - XP: a stage cleared for the first time +40, a replayed one +10, the first stage of each UTC day +30 more, a duel played +25.
+ * - XP: a stage cleared for the first time +40, a replayed one +10 (a repeat solo clear pays this per stage, at most SOLO_REPEAT_XP_CAP a day), the first stage of each UTC day +30 more, a duel played +25.
  * - Gates (`gates`): the player level an ability, an ability tier or a world needs. Enforced server-side behind PLAYER_LEVELS
  *   (abilities.ts spendAbility, level-unlocks.ts unlockLevel); testers are never blocked.
  */
@@ -26,7 +26,9 @@ export const PLAYER_LEVEL_RULES: PlayerLevelRules = Object.freeze({
 /** The wallet read's player level part (inside `abilities`): the rules and this player's XP and level. */
 export type PlayerLevelView = { rules: PlayerLevelRules; xp: number; level: number; /** A tester: the gates do not apply to them (the same check the spend uses), so the phone locks nothing. */ gates_waived?: true };
 /** What a receipt says about the XP a credit gave. */
-export type XpReceipt = { gain: number; total: number; level: number };
+export type XpReceipt = { gain: number; total: number; level: number; /** A solo repeat clear's pay (SOLO_REPEAT_XP): "repeat" paid in full, "cap" cut or ended by the day's cap. */ note?: "repeat" | "cap" };
+/** The most XP repeat solo clears pay in one UTC day (two first clears of the shortest chapter, First Steps). First clears are never limited by it. */
+export const SOLO_REPEAT_XP_CAP = 160;
 
 /** XP needed to go from level `level` to the next. */
 export const levelCost = (level: number, rules: PlayerLevelRules = PLAYER_LEVEL_RULES): number => rules.cost.base + rules.cost.step * level;

@@ -196,14 +196,17 @@ func _remember_current(server: String, owner: String) -> bool:
 	remember(server, owner, int(told.level), float(told.have) / float(told.need) if int(told.need) > 0 else 1.0)
 	return true
 
-## A receipt's XP part as kept ({gain, total, level}), or {} when it is not the contract's.
+## A receipt's XP part as kept ({gain, total, level, note?}), or {} when it is not the contract's.
 static func checked_xp(value: Variant) -> Dictionary:
 	if not value is Dictionary: return {}
 	for field: String in ["gain", "total", "level"]:
 		var amount: Variant = value.get(field)
 		if not Typed.whole_number(amount) or float(amount) < 0.0 or float(amount) > float(MAX_XP): return {}
 	if int(value.level) < 1 or int(value.level) > MAX_LEVEL or int(value.total) < int(value.gain): return {}
-	return {"gain": int(value.gain), "total": int(value.total), "level": int(value.level)}
+	var kept := {"gain": int(value.gain), "total": int(value.total), "level": int(value.level)}
+	# A solo repeat clear's reason for paying less (SOLO_REPEAT_XP): "repeat", or "cap" when the day's cap cut or ended it.
+	if value.get("note") in ["repeat", "cap"]: kept["note"] = value.note
+	return kept
 
 # --- What the screens read ---------------------------------------------------------------------
 

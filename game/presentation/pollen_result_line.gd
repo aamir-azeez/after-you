@@ -209,9 +209,9 @@ static func once(seen: Dictionary, screen: String, scope: Dictionary, receipt: D
 static func room_clear(room_id: String) -> Dictionary:
 	return {"room_id": room_id, "recording_hash": PollenWallet.ROOM_CLEAR}
 
-## The receipt `once` takes for a chapter's first solo clear: its XP row (the clear's Pollen is not shown on the solo card).
-static func solo_clear(level_id: String) -> Dictionary:
-	return {"room_id": PollenWallet.SOLO_ROOM, "recording_hash": PollenWallet.SOLO_CLEAR + level_id}
+## The receipt `once` takes for a solo finish (`finish`: its run id, else the chapter's first clear found at launch): its XP row (the clear's Pollen is not shown on the solo card).
+static func solo_clear(level_id: String, finish: String = "") -> Dictionary:
+	return {"room_id": PollenWallet.SOLO_ROOM, "recording_hash": PollenWallet.SOLO_CLEAR + (finish if not finish.is_empty() else level_id)}
 
 ## Calls `noted` (server, owner, room_id, recording_hash) whenever a credit is
 ## kept, so a screen still up for it can show its line; `unwatch` stops it.

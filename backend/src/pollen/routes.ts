@@ -274,7 +274,7 @@ function chapterLevel(levelId: string): { premium: boolean } | null {
  * /v1/pollen routes, after auth(). `view` is what auth() read for GET /v1/pollen and its history.
  * - POST /v1/pollen/turn-claims {schema_version: 1, claims: [{room_id, recording_hash}]}: turns whose
  *   credit did not land; each reads the turn's frozen facts from its room and credits them once.
- * - POST /v1/pollen/clear-claims {schema_version: 1, claims: [{room_id} | {level_id}]}: a first clear
+ * - POST /v1/pollen/clear-claims {schema_version: 1, claims: [{room_id} | {level_id, ticks?, finish?}]}: a first clear
  *   made together in a room (read from the turn that finished it), or a solo first clear the app reports.
  *   A room's clear the finishing turn already paid answers earned 0 with what it paid as `paid_clears`.
  * Each claim answers credited (with its receipt), refused (with a code; final) or retry. An app older
@@ -312,7 +312,7 @@ export async function routePollen(request: Request, path: string, playerId: stri
     const tally = sent === undefined ? null : tallyOf(sent);
     if (sent !== undefined && tally === null) throw new ApiError(400, "invalid_pollen_claim");
     const claims = tally !== null && isObject(rest) && Array.isArray(rest.claims) && rest.claims.length === 0 && Object.keys(rest).length === 2 && rest.schema_version === 1 ? [] : claimsOf(rest, claim => only(claim, ["room_id"]) && typeof claim.room_id === "string" && ID_PATTERN.test(claim.room_id) ||
-      Object.hasOwn(claim, "level_id") && Object.keys(claim).every(key => key === "level_id" || key === "ticks") && typeof claim.level_id === "string" && /^[a-z0-9-]{1,64}$/.test(claim.level_id) && (claim.ticks === undefined || typeof claim.ticks === "number"));
+      Object.hasOwn(claim, "level_id") && Object.keys(claim).every(key => key === "level_id" || key === "ticks" || key === "finish") && typeof claim.level_id === "string" && /^[a-z0-9-]{1,64}$/.test(claim.level_id) && (claim.ticks === undefined || typeof claim.ticks === "number") && (claim.finish === undefined || typeof claim.finish === "string" && /^[a-f0-9]{16}$/.test(claim.finish)));
     if (tally !== null && flags.playerStats(env)) {
       const plays = Object.fromEntries(Object.entries(tally.plays).filter(([level]) => chapterLevel(level) !== null));
       try { if (await player.creditSoloTally(playerId, { ...tally, plays })) tallied = { seq: tally.seq }; } catch { /* the phone sends the same seq again */ }
@@ -320,7 +320,7 @@ export async function routePollen(request: Request, path: string, playerId: stri
     for (const claim of claims) {
       if (typeof claim.level_id === "string") {
         const level = chapterLevel(claim.level_id);
-        results.push({ level_id: claim.level_id, ...(level === null ? { status: "refused" as const, code: "unsupported_chapter" } : claimResult(await settle(() => player.creditSoloClear(playerId, claim.level_id as string, level.premium, claim.ticks as number | undefined)))) });
+        results.push({ level_id: claim.level_id, ...(claim.finish !== undefined ? { finish: claim.finish } : {}), ...(level === null ? { status: "refused" as const, code: "unsupported_chapter" } : claimResult(await settle(() => player.creditSoloClear(playerId, claim.level_id as string, level.premium, claim.ticks as number | undefined, claim.finish as string | undefined)))) });
         continue;
       }
       const room_id = claim.room_id as string;

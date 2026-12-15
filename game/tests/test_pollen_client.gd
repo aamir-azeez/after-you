@@ -60,6 +60,7 @@ func _run() -> void:
 	await _bounded()
 	await _identity_change()
 	await _first_clears()
+	await _solo_finishes()
 	await _wardrobe_offered()
 	Catalog.set_offered([])
 	for path: String in _paths:
@@ -261,6 +262,34 @@ func _first_clears() -> void:
 	t.client.flush()
 	await _settle(t.client)
 	_check(t.fake.sent.size() == 4 and t.store.clear_claims(t.api.base_url, ME).size() == 1, "A newly finished chapter is claimed; a server pause keeps it")
+	t.api.queue_free()
+
+## A solo finish just made goes as its own claim with a run id, the server tells a first clear from a repeat, a finish waiting
+## keeps the launch-time claim for its chapter out, and an answer settles the chapter's first clear but never the id.
+func _solo_finishes() -> void:
+	var t := _setup()
+	t.store.note_wallet(t.api.base_url, ME, {"schema_version": 1.0, "balance": 0.0, "earned": 0.0, "bank": 12.0})
+	var solo: Array = ["first-steps"]
+	t.client.solo_levels = func() -> Array: return solo
+	var one := "0123456789abcdef"
+	var two := "fedcba9876543210"
+	t.fake.replies = [{"ok": false, "status": 0, "code": "connection_interrupted"}]
+	t.client.note_solo_clear("first-steps", one)
+	await _settle(t.client)
+	_check(t.store.solo_waiting(t.api.base_url, ME, "first-steps") and t.store.clear_claims(t.api.base_url, ME) == [{"key": "solo:first-steps:" + one, "claim": {"level_id": "first-steps", "finish": one}}], "Offline, the finish waits as a claim with its run id: " + str(t.store.clear_claims(t.api.base_url, ME)))
+	t.fake.replies = [_clears_credited(0)]
+	t.client.flush()
+	await _settle(t.client)
+	_check(t.fake.sent.back().body == {"schema_version": 1, "claims": [{"level_id": "first-steps", "finish": one}]}, "The launch-time claim for its chapter is not queued beside the waiting finish: " + str(t.fake.sent.back().body))
+	_check(t.store.cleared(t.api.base_url, ME, "level:first-steps") and t.store.clear_claims(t.api.base_url, ME).is_empty(), "A finish's answer settles its chapter's first clear")
+	t.fake.replies = [_clears_credited(0)]
+	t.client.note_solo_clear("first-steps", two)
+	await _settle(t.client)
+	_check(t.fake.sent.back().body == {"schema_version": 1, "claims": [{"level_id": "first-steps", "finish": two}]}, "A repeat finish of a settled chapter is claimed with its own id: " + str(t.fake.sent.back().body))
+	var sent: int = t.fake.sent.size()
+	t.client.note_solo_clear("first-steps", "not-a-finish-id")
+	await _settle(t.client)
+	_check(t.fake.sent.size() == sent and t.store.clear_claims(t.api.base_url, ME).is_empty(), "A malformed run id is never queued")
 	t.api.queue_free()
 
 ## A wallet answer with the wardrobe on and the shop off, offering `offered`.
