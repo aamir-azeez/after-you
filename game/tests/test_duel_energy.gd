@@ -152,6 +152,7 @@ func _run() -> void:
 	await _replies()
 	await _refill_spend()
 	await _lobby()
+	await _header_meter()
 	await _pages()
 	await _flow(online)
 	await _refill_card(online)
@@ -350,7 +351,7 @@ func _lobby() -> void:
 			var label: Label = meter.find_child("EnergyLabel", true, false)
 			var next: Label = meter.find_child("EnergyNext", true, false)
 			_check(label.text == "Energy 3 of 5" and next.visible and next.text == "Next in 6 min", "It reads Energy 3 of 5, Next in 6 min: %s / %s" % [label.text, next.text])
-			_check(screen._subtitle.text == "", "The quiet line gives way to the meter")
+			_check(screen._subtitle.text == "", "No quiet line stands beside the title")
 			var timer: Timer = null
 			for child: Node in meter.get_children(true):
 				if child is Timer: timer = child
@@ -370,13 +371,50 @@ func _lobby() -> void:
 			_check(said != null and said.text == "Maya is waiting for energy", "The partner's wait stays under Accept through the lobby's redraw")
 		else:
 			_check(chips.is_empty() and meter == null, "Energy off: no chip and no meter")
-			_check(screen._subtitle.text == PlayerCopy.DUELS_SUBTITLE, "and the quiet line stays")
+			_check(screen._subtitle.text == "", "and no quiet line takes its place")
 		screen.close()
 		await _frames(2)
 	# The colours of the plan's table.
 	_check(EnergyChip.FILL == Color("193d39") and EnergyChip.RING == Color("a6d9c4") and EnergyChip.NUMBER == Color("eceddb") and EnergyChip.RING_WIDTH == 1.5, "The chip's fill, ring and number are the plan's")
 	_check(SproutMark.LEAF_LIGHT == Color("d9f59d") and SproutMark.LEAF_DEEP == Color("8fca5c") and SproutMark.STEM == Color("7fae55") and SproutMark.EMPTY == Color("5f8478") and SproutMark.EMPTY_WIDTH == 2.4, "The sprout's greens and outline are the plan's")
 	_check(EnergyMeter.PILL_FILL == Color("18433e") and EnergyMeter.PILL_RING == Color("2f6359") and EnergyMeter.LINE == Color("afc6be") and EnergyMeter.LABEL == UiTokens.CREAM, "The meter pill's colours are the plan's")
+
+## The meter stands in the Duels header, made before the server's answer about energy lands, and shows at
+## part and at full Energy. Duels opened before that answer used to be left without it.
+func _header_meter() -> void:
+	var clock := Clock.new()
+	clock.ms = int(Time.get_unix_time_from_system() * 1000.0)
+	var store: RefCounted = DuelEnergy.new()
+	store.clock = clock.now
+	var main := FakeMain.new()
+	main.api = FakeApi.new()
+	main.add_child(main.api)
+	root.add_child(main)
+	var host := FakeFlow.new()
+	host.host = main
+	main.add_child(host)
+	var meter: Control = EnergyFlow.new(host, store).meter()
+	_check(meter != null and not meter.visible, "Before the server's answer: the meter is made, hidden")
+	var screen := DuelsScreen.new()
+	screen.me = ME
+	screen.name_of = func(_id: Variant) -> String: return ""
+	screen.energy_meter = meter
+	root.add_child(screen)
+	screen.show_lobby({"party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [], "limits": {"friend": 30, "ghost": 30}})
+	await _frames(3)
+	_check(meter.get_parent() == screen._header and screen._subtitle.text == "", "It stands in the Duels header, with no quiet line beside the title")
+	store.set_enabled(SERVER, ME, true)
+	store.note_view(SERVER, ME, {"energy": part(3, 5, clock.ms + 960000, clock.ms)})
+	await _frames(2)
+	var label: Label = meter.find_child("EnergyLabel", true, false)
+	_check(meter.visible and meter.is_visible_in_tree() and label.text == "Energy 3 of 5", "The answer lands after Duels opened: the meter shows at part Energy: %s" % label.text)
+	store.note_view(SERVER, ME, {"energy": part(5, 5, clock.ms - 1, clock.ms + 1)})
+	await _frames(2)
+	_check(meter.visible and meter.is_visible_in_tree() and label.text == "Energy 5 of 5", "and stays at full Energy: %s" % label.text)
+	_check(meter.get_global_rect().end.x <= screen.root.get_viewport_rect().size.x and meter.size.x > 0.0, "inside the page, at the header's right")
+	screen.close()
+	main.queue_free()
+	await _frames(2)
 
 func _has_chip(button: Node) -> bool:
 	return button != null and button.find_child(EnergyChip.NAME, true, false) != null
@@ -483,7 +521,7 @@ func _flow(online: Online) -> void:
 		_check(not energy.refused(page, {"ok": false, "code": code}, send), "%s stays the caller's usual line" % code)
 	page.close()
 	store.set_enabled(SERVER, ME, false)
-	_check(not energy.shown() and energy.meter() == null and not energy.blocks(page, send), "Energy off: no meter, and a start is never stopped here")
+	_check(not energy.shown() and not energy.meter().visible and not energy.blocks(page, send), "Energy off: the meter stays hidden, and a start is never stopped here")
 	main.queue_free()
 	await _frames(2)
 

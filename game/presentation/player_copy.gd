@@ -1251,7 +1251,6 @@ const LEADERBOARD_REPLAY_ACCOUNT_CHANGED := "Your account changed. Go back to th
 ## Duels (presentation/duels/). New player text for the owner's text pass.
 const HOME_DUELS := "Duels"
 const DUELS_TITLE := "Duels"
-const DUELS_SUBTITLE := "Play whenever you like."
 const DUELS_START := "Start a duel"
 const DUELS_YOUR_PARTY := "Your party"
 const DUELS_PARTY := "Party"
