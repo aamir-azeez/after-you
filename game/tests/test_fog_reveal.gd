@@ -100,6 +100,7 @@ func _paths(evidence: Dictionary) -> void:
 		holder.free()
 		return
 	_check_smooth_edge(watching)
+	_check_trail_edge(level, lanterns, holder)
 	watching.show_paths(paths)
 	var clock := _settle(watching, 0.0)
 	var history_mask: PackedByteArray = watching.mask_bytes().duplicate()
@@ -263,3 +264,45 @@ func _check_smooth_edge(cover: RefCounted) -> void:
 			if not previous.is_empty(): worst = maxi(worst, absi(now - int(previous.get(texel, 0))))
 		previous = row
 	_check(worst <= 100, "a stamp walked forward changes no texel by more than 100 of 255 a step (worst %d)" % worst)
+
+## The way walked is not a straight tube: a straight walk stamped every
+## STAMP_STEP clears a band whose width (the openness summed down each column of
+## texels, in texels) varies along the walk, by a bounded amount, and the same
+## walk stamped again clears the same.
+func _check_trail_edge(level: Dictionary, lanterns: Dictionary, holder: Node3D) -> void:
+	var widths: Array = []
+	var bands: Array = []
+	for pass_number in range(2):
+		var cover: RefCounted = FogCover.build("fog", level.islands, lanterns, holder)
+		var start: Vector2 = cover._rect.position + Vector2(12.0, cover._rect.size.y * 0.5)
+		for step in range(0, 160):
+			var at := Vector3(start.x + step * FogCover.STAMP_STEP, cover._base, start.y)
+			cover._paint([at, cover._path_radius(at)], false)
+		var first := int((start.x + 4.0 - cover._rect.position.x) / FogCover.MASK_CELL)
+		var last := int((start.x + 16.0 - cover._rect.position.x) / FogCover.MASK_CELL)
+		var columns := PackedFloat32Array()
+		for column in range(first, last):
+			var total := 0.0
+			for row in range(cover._size.y): total += float(cover._bytes[row * cover._size.x + column]) / 255.0
+			columns.append(total)
+		widths.append(columns)
+		bands.append(cover._bytes.duplicate())
+	var run: PackedFloat32Array = widths[0]
+	var low := run[0]
+	var high := run[0]
+	var radius_low := 99.0
+	var radius_high := 0.0
+	var step_worst := 0.0
+	var previous := -1.0
+	for step in range(0, 400):
+		var radius: float = FogCover.new()._path_radius(Vector3(step * FogCover.STAMP_STEP, 0.0, 3.0))
+		radius_low = minf(radius_low, radius)
+		radius_high = maxf(radius_high, radius)
+		if previous >= 0.0: step_worst = maxf(step_worst, absf(radius - previous))
+		previous = radius
+	for value: float in run:
+		low = minf(low, value)
+		high = maxf(high, value)
+	_check(high - low >= 0.5, "a straight walk clears a band that is not a straight tube: width %.2f to %.2f texels" % [low, high])
+	_check(radius_high - radius_low >= 0.3 and step_worst <= 0.11 and radius_low >= FogCover.PATH_RADIUS * 0.55 and radius_high <= FogCover.PATH_RADIUS * 1.45, "the trail's width varies by a bounded amount, slowly (%.2f to %.2f m, worst %.2f a step)" % [radius_low, radius_high, step_worst])
+	_check(bands[0] == bands[1], "the same walk clears the same trail every time")
