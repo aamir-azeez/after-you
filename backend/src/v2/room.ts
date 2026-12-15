@@ -1341,7 +1341,7 @@ export class RoomV2 extends DurableObject<Env> {
         const pair_id = recording.role === "b" && !pass ? `p${turnBranch}-${stage_index}` : null;
         // Stage pay: the turns of the stage this closing turn completes, read before the stage moves on. A stage this
         // room already paid (on an earlier branch, before a redo or start over) pays nothing more (stagePaid).
-        const stagePay = pollen !== undefined && stagePayOn(this.env), stageIds = stagePay && pair_id !== null && !stagePaid(this.ctx.storage, stage_id) ? [...this.stageTurns(state).map(turn => turn.turn_id), turn_id] : null;
+        const stagePay = pollen !== undefined && stagePayOn(this.env), stageIds = stagePay && pair_id !== null && !stagePaid(this.ctx.storage, stage_id, Boolean(current.hard)) ? [...this.stageTurns(state).map(turn => turn.turn_id), turn_id] : null;
         state.revision++;
         // Each row is written in its stored form and measured; one past MAX_ROW_BYTES throws turn_too_large and the transaction keeps nothing.
         const compress = this.compress();

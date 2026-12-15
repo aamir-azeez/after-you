@@ -79,8 +79,9 @@ export function price(input: PriceInput, rates: Rates = RATES): TurnPrice {
   if (facts.tries === 1) bonuses.push("first_try");
   const speed = pace(facts, rates);
   if (speed) bonuses.push(speed === "gold" ? "gold_pace" : "silver_pace");
-  // Hard pays only in a paid chapter, to its host, while the host has Full Journey.
-  if (facts.premium && facts.hard && facts.host && facts.subscriber) bonuses.push("hard");
+  // A turn's Hard bonus is paid only in a paid chapter, to its host, while the host has Full Journey. A completed stage in a Hard
+  // friend room (stage facts are frozen only with a friend) pays it to both members, in any chapter (owner-pending, POLLEN-RULES.md "Hard rooms").
+  if (facts.hard && (facts.stage === true || facts.premium && facts.host && facts.subscriber)) bonuses.push("hard");
   const bonus_percents = bonuses.map(bonus => rates.bonus_percent[bonus]);
   const bonus_percent = bonus_percents.reduce((sum, percent) => sum + percent, 0);
   // A stage pays its tier's stage base; a turn its base.

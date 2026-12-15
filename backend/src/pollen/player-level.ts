@@ -26,7 +26,8 @@ export const PLAYER_LEVEL_RULES: PlayerLevelRules = Object.freeze({
 /** The wallet read's player level part (inside `abilities`): the rules and this player's XP and level. */
 export type PlayerLevelView = { rules: PlayerLevelRules; xp: number; level: number; /** A tester: the gates do not apply to them (the same check the spend uses), so the phone locks nothing. */ gates_waived?: true };
 /** What a receipt says about the XP a credit gave. */
-export type XpReceipt = { gain: number; total: number; level: number };
+/** `hard`: the credit paid a Hard room stage, so its gain is the Hard amount (the end card adds a small "Hard" note). */
+export type XpReceipt = { gain: number; total: number; level: number; hard?: true };
 
 /** XP needed to go from level `level` to the next. */
 export const levelCost = (level: number, rules: PlayerLevelRules = PLAYER_LEVEL_RULES): number => rules.cost.base + rules.cost.step * level;

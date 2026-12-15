@@ -145,6 +145,42 @@ describe("stage pay through the Worker", () => {
     await call("/v1/pollen/turn-claims", "POST", host, claim);
     expect(await wallet(host)).toEqual(hostBefore);
   });
+  it("pays a stage in a Hard room even after the same level paid in a normal room, once each, and pays nothing after a Hard start over", async () => {
+    const host = await create(), guest = await create();
+    let normal = await room(host, guest);
+    normal = (await turn(normal, host, firstA, undefined, { tries: 1 })).room;
+    const first = receipt(await turn(normal, guest, firstB, middle, { tries: 1 }));
+    expect(first.turn).toMatchObject({ stage: true, base: 93, bonuses: ["first_try"], amount: 116 });
+    const afterNormal = await wallet(host);
+    // A new Hard room of the same level and the same two players: the same stage pays again, with the Hard bonus, at full bank rate.
+    const HARD = { ...ASK, "X-AfterYou-Hard-Mode": "1" };
+    const made = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY, mode: "hard" }, env, HARD);
+    expect(made.status).toBe(200);
+    const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: (await made.json<RoomSnapshotV2>()).invite_code, supported_simulation_versions: JOIN_VERSIONS }, env, HARD);
+    expect(joined.status).toBe(200);
+    let hard = await joined.json<RoomSnapshotV2>();
+    const send = async (current: RoomSnapshotV2, account: Account, recording: unknown, checkpoint?: unknown) => {
+      const sent = await call(`/v2/rooms/${current.room_id}/turns`, "POST", account, turnBody(current, recording, checkpoint, { tries: 1 }), env, HARD);
+      expect(sent.status).toBe(200); return sent.json<Reply>();
+    };
+    hard = (await send(hard, host, firstA)).room;
+    const closed = await send(hard, guest, firstB, middle), paid = receipt(closed);
+    expect(paid.turn).toMatchObject({ stage: true, base: 93, bonuses: ["first_try", "hard"], bonus_percent: 75, amount: 163, kind: "bank" });
+    const afterHard = await wallet(host);
+    expect(afterHard.bank).toBe(afterNormal.bank - 1);
+    expect(afterHard.balance).toBeGreaterThan(afterNormal.balance + 150);
+    // Starting the Hard run over (a slip) and finishing that stage again pays nothing more.
+    hard = closed.room;
+    const slip = await call(`/v2/rooms/${hard.room_id}/hard-reset`, "POST", host, { base_revision: hard.revision, branch: hard.branch, idempotency_key: key(), reason: "failed_turn", stage_index: hard.stage_index, role: hard.active_role }, env, HARD);
+    expect(slip.status).toBe(200);
+    hard = (await slip.json<{ room: RoomSnapshotV2 }>()).room;
+    const [again] = await unassistedRelay();
+    hard = (await send(hard, host, again.a)).room;
+    const closing = await call(`/v2/rooms/${hard.room_id}/turns`, "POST", guest, turnBody(hard, again.b, again.checkpoint, { tries: 1 }), env, HARD);
+    expect(closing.status).toBe(200);
+    expect((await closing.json<Reply>()).pollen).toEqual({ schema_version: 1, stage_pay: true });
+    expect(await wallet(host)).toEqual(afterHard);
+  });
   it("pays the partner's stage and first clear through a claim when the commit could not reach them", async () => {
     const host = await create(), guest = await create();
     let current = await room(host, guest);
@@ -195,11 +231,24 @@ describe("stage pricing", () => {
     const hard = price({ facts: stage({ level_id: "long-way-home", premium: true, hard: true, subscriber: true, boost_percent: 10 }), bank: true, tail_index: 0, bloom: 3 });
     expect(hard).toMatchObject({ base: 216, bonuses: ["hard"], amount: 324, bloom: 1, boost: 32, total: 356 });
     const guest = price({ facts: partnerFacts(stage({ level_id: "long-way-home", premium: true, hard: true, subscriber: true, boost_percent: 10 })), bank: true, tail_index: 0, bloom: 1 });
-    expect(guest).toMatchObject({ base: 173, bonuses: [], amount: 173, boost: 17 });
+    // The Hard bonus is paid to both members of a Hard friend room for a stage, in any chapter (owner-pending, POLLEN-RULES.md "Hard rooms").
+    expect(guest).toMatchObject({ base: 173, bonuses: ["hard"], amount: 260, boost: 26 });
+    expect(price({ facts: stage({ hard: true }), bank: true, tail_index: 0, bloom: 1 })).toMatchObject({ base: 93, bonuses: ["hard"], bonus_percents: [50], amount: 140 });
+    expect(price({ facts: stage({ hard: true, tries: 1 }), bank: true, tail_index: 0, bloom: 1 })).toMatchObject({ bonuses: ["first_try", "hard"], amount: 163 });
     // A turn's facts still price as before.
     const { stage: _s, partner_id: _p, ...turn } = stage(); void _s; void _p;
     expect(price({ facts: turn, bank: true, tail_index: 0, bloom: 1 })).not.toHaveProperty("stage");
     expect(price({ facts: turn, bank: true, tail_index: 0, bloom: 1 }).base).toBe(89);
+  });
+  it("keeps a weekly slot for Hard apart from the same stage in normal rooms, and pays each once at the bank rate", async () => {
+    await inPlayer(async storage => {
+      const normal = value(await credit(storage, stage())).turn!, hard = value(await credit(storage, stage({ hard: true }))).turn!;
+      expect([normal.kind, normal.amount, normal.reason]).toEqual(["bank", 93, undefined]);
+      expect([hard.kind, hard.amount, hard.bonuses, hard.reason]).toEqual(["bank", 140, ["hard"], undefined]);
+      // Each mode's slot is paid now: the same stage again, in either mode, pays the tail.
+      const [again, hardAgain] = [value(await credit(storage, stage())).turn!, value(await credit(storage, stage({ hard: true }))).turn!];
+      expect([again.kind, again.reason, hardAgain.kind, hardAgain.reason]).toEqual(["after_bank", "repeat", "after_bank", "repeat"]);
+    });
   });
   it("reads pace from the whole stage's best time", () => {
     const paced: Rates = { ...RATES, pace: { ...RATES.pace, stage_best_ticks: { "first-steps|first-path": 1000 } } };

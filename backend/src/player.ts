@@ -598,7 +598,7 @@ export class Player extends DurableObject<Env> {
     const done = this.markBalance(owner, "clear", null);
     const credited = creditClear(this.ctx.storage, { level_id: levelId, hard, boost_percent: boost, ...(roomId ? { room_id: roomId } : {}), together: true }, Date.now(), this.pollenActive(owner), RATES, this.fruitHooks(reach));
     done();
-    const xp = credited.ok && roomId ? this.stats(now => noteClear(this.ctx.storage, { room_id: roomId, level_id: levelId, ...(runTicks !== undefined ? { run_ticks: runTicks } : {}) }, now, this.levelsOn())) : null;
+    const xp = credited.ok && roomId ? this.stats(now => noteClear(this.ctx.storage, { room_id: roomId, level_id: levelId, ...(hard ? { hard } : {}), ...(runTicks !== undefined ? { run_ticks: runTicks } : {}) }, now, this.levelsOn())) : null;
     return this.withXp(credited, xp);
   }
   /**

@@ -203,7 +203,9 @@ static func checked_xp(value: Variant) -> Dictionary:
 		var amount: Variant = value.get(field)
 		if not Typed.whole_number(amount) or float(amount) < 0.0 or float(amount) > float(MAX_XP): return {}
 	if int(value.level) < 1 or int(value.level) > MAX_LEVEL or int(value.total) < int(value.gain): return {}
-	return {"gain": int(value.gain), "total": int(value.total), "level": int(value.level)}
+	var kept := {"gain": int(value.gain), "total": int(value.total), "level": int(value.level)}
+	if value.get("hard") == true: kept["hard"] = true
+	return kept
 
 # --- What the screens read ---------------------------------------------------------------------
 

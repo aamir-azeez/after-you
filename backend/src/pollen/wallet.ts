@@ -269,7 +269,7 @@ export async function creditTurn(storage: DurableObjectStorage, env: ServerVars,
     const wallet = current(storage, now, rates);
     const zero = (turn: TurnLine): Outcome<PollenReceipt> => ok({ schema_version: 1, earned: 0, balance: wallet.balance, turn, clears: [] });
     if (chapterTier(facts.level_id, rates) === null) return zero(price({ facts, bank: false, tail_index: 0, bloom: 1 }, rates));
-    const week = String(weekIndex(facts.accepted_at)), slot = `${facts.level_id}|${facts.stage_id}|${facts.role}`;
+    const week = String(weekIndex(facts.accepted_at)), slot = `${facts.level_id}|${facts.stage_id}|${facts.role}${facts.hard ? "|hard" : ""}`;
     const state: WeekState = wallet.weeks[week] ?? { slots: [], tail: 0 };
     const repeat = state.slots.includes(slot), late = Number(week) < weekIndex(now) && now - facts.accepted_at > LATE_GRACE_MS, bank = !repeat && !late && wallet.bank > 0, tailIndex = state.tail;
     if (bank) { wallet.bank--; state.slots.push(slot); }

@@ -39,6 +39,7 @@ static func build(receipt: Dictionary, rules: Dictionary, ink: Color, motion: Di
 	var after := PlayerLevel.progress_of(rules, int(told.total))
 	var before := PlayerLevel.progress_of(rules, int(told.total) - int(told.gain))
 	var beat := Beat.new()
+	beat.hard = bool(told.get("hard", false))
 	beat.setup(rules, int(told.gain), before, after, ink, motion)
 	if int(after.level) > int(before.level): beat.set_meta(LEVELED, int(after.level))
 	return beat
@@ -63,6 +64,8 @@ class Beat extends VBoxContainer:
 	var _count: Label
 	var _age := 0.0
 	var _leveled := false
+	## The credit paid a Hard room stage: the gain carries a small "(Hard)" note.
+	var hard := false
 	var _moving := false
 	var _chimed := false
 	var _card: Control
@@ -101,7 +104,7 @@ class Beat extends VBoxContainer:
 		row.add_child(column)
 		var words := HBoxContainer.new()
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var gained := ShopKit.text(PlayerCopy.LEVEL_XP_GAIN % PollenMoney.grouped(gain), 20, UiTokens.CREAM, ShopKit.bold_font())
+		var gained := ShopKit.text((PlayerCopy.LEVEL_XP_GAIN_HARD if hard else PlayerCopy.LEVEL_XP_GAIN) % PollenMoney.grouped(gain), 20, UiTokens.CREAM, ShopKit.bold_font())
 		gained.name = "XpGain"
 		gained.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.add_child(gained)
