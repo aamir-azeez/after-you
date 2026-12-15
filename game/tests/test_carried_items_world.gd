@@ -29,7 +29,6 @@ var failures := 0
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
-	# The seed style asks a world for its meshes (presentation/seed_visual.gd).
 	var holder := IslandWorld.new()
 	root.add_child(holder)
 	for style: String in Styles.SLOTS.carried_item:

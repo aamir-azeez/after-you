@@ -471,7 +471,7 @@ func load_level(level: Dictionary) -> void:
 		terrain.add_child(actor)
 		actors[role]=actor
 		actor_targets[role]=actor.position
-	seed = SeedVisual.create(self,0.13,Color("ffda83"),actors.a.position+Vector3(0,0.8,0),terrain)
+	seed = SeedVisual.create(0.13,Color("ffda83"),actors.a.position+Vector3(0,0.8,0),terrain)
 	var sm := seed.material_override as StandardMaterial3D
 	sm.emission_enabled=true
 	sm.emission=Color("e6b767")
