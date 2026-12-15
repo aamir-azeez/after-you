@@ -613,7 +613,10 @@ func message(text: String) -> void:
 	host._settle_room_flow()
 
 func _open_room(room: Dictionary, source: Control = null) -> void:
-	if host.mode != MODE_ROOMS or not host._relay_identity().ready: return
+	if host.mode != MODE_ROOMS: return
+	if not host._relay_identity().ready:
+		message(PlayerCopy.REFUSED_ACCOUNT_OPENING)
+		return
 	var version := int(room.get("api_version",0))
 	var room_id := str(room.get("room_id",""))
 	if room_id.is_empty(): return
@@ -741,7 +744,10 @@ func _queue_leave(entry: Dictionary) -> void:
 	elif answer.get("refunded", false): message(PlayerCopy.QUEUE_REFUND)
 
 func _host_room(chapter_key: String, visibility: String, source: Control = null) -> void:
-	if host.mode != MODE_ROOMS or not host._relay_identity().ready: return
+	if host.mode != MODE_ROOMS: return
+	if not host._relay_identity().ready:
+		message(PlayerCopy.REFUSED_ACCOUNT_OPENING)
+		return
 	var unlocks: Dictionary = host._chapter_unlocks()
 	if not ChapterUnlocks.reached(chapter_key, unlocks):
 		message(ChapterUnlocks.reason(chapter_key, unlocks))
@@ -783,7 +789,10 @@ func _host_room_now(chapter_key: String, hard: bool = false) -> void:
 		host._return_to_room_hub(host.relay_session.last_error if not host.relay_session.last_error.is_empty() else PlayerCopy.MAIN_73FEF220EAF1)
 
 func _join(code: String, source: Control = null) -> void:
-	if host.mode != MODE_ROOMS or not host._relay_identity().ready: return
+	if host.mode != MODE_ROOMS: return
+	if not host._relay_identity().ready:
+		message(PlayerCopy.REFUSED_ACCOUNT_OPENING)
+		return
 	# Accept room-<code> and unprefixed input; a friend code gets a clear local error.
 	var parsed := ShareCodes.parse(code,ShareCodes.ROOM)
 	if not parsed.ok:

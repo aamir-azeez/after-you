@@ -56,6 +56,7 @@ const PollenClient = preload("res://services/pollen_client.gd")
 const PollenGrant = preload("res://services/pollen_grant.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
+const OwnProfile = preload("res://services/own_profile.gd")
 const PollenGrantCard = preload("res://presentation/pollen_grant_card.gd")
 # Fruits page and play.
 const FruitsPageFlow = preload("res://presentation/fruits_page_flow.gd")
@@ -794,7 +795,10 @@ func _open_wardrobe_from_home() -> void:
 ## phone is offline. Taps while one waits wait with it.
 func open_when_answered(open: Callable) -> void:
 	if open.call() == true or _answer_waiting: return
-	if capabilities_refresh == null or not capabilities_refresh.pending(): return
+	if capabilities_refresh == null or not capabilities_refresh.pending():
+		# Nothing more is coming: the server says it is off, or the phone cannot reach it. Never a silent tap.
+		if not OfflineHold.refuse(): OfflineHold.say_reason(PlayerCopy.REFUSED_UNAVAILABLE)
+		return
 	_answer_waiting = true
 	var screen := mode
 	await capabilities_refresh.until_read()
@@ -1741,6 +1745,7 @@ func _show_duels(report: Callable = Callable()) -> void:
 			return
 	if not duels_flow.supported():
 		_refresh_home_switches()
+		_report(report,PlayerCopy.REFUSED_DUELS_OFF)
 		return
 	room_hub_flow.drop()
 	duels_flow.open()
@@ -1755,12 +1760,12 @@ func _show_expired_game(kind: String, extra: Dictionary) -> void:
 		if to_rooms: room_hub_flow.show_rooms()
 		else: _show_duels(), func() -> bool: return not in_play() and not identity_busy and _top_modal() == null)
 
-func _show_friends(report: Callable = Callable()) -> void:
+func _show_friends(report: Callable = Callable(), platform: bool = true) -> void:
 	if _online_gated(): return
 	var from_home := mode == "home"
 	var view := store_view_generation
 	var lifecycle := lifecycle_generation
-	if not await _ensure_identity(report): return
+	if not await _ensure_identity(report, platform): return
 	if view != store_view_generation or lifecycle != lifecycle_generation or application_backgrounded or friends_flow.is_open(): return
 	# Friends is a full-screen takeover. Release the room hub so it cannot sit
 	# behind the Friends layer and intercept input while Friends is open.
@@ -2379,15 +2384,18 @@ func _open_leaderboard_from_home() -> void:
 ## Home's avatar: your profile over Friends, Back going straight Home. Nothing happens unless the server has profiles on.
 func _open_profile_from_home() -> void:
 	if mode != "home" or application_backgrounded: return
-	# Like the Wardrobe row: waits for the first answer, says the phone is offline if none comes, stays quiet when profiles are off.
-	await open_when_answered(func() -> bool:
-		if relay_session == null or not relay_session.profiles_supported(): return false
-		_open_own_profile()
-		return true)
+	_open_own_profile()
 
+## Your own overview always opens: from what this phone keeps (services/own_profile.gd), with the server's
+## numbers added when profiles are on and it answers. It asks for no platform account, as Friends' own tap does.
 func _open_own_profile() -> void:
-	await _show_friends()
+	await _show_friends(Callable(), false)
 	if friends_flow.is_open(): friends_flow.open_profile("me", true)
+
+## Your own overview from what this phone keeps (ProfilePage.local_profile).
+func _own_profile_local() -> Dictionary:
+	var scope := _names_scope()
+	return OwnProfile.build(str(scope.get("server", "")), str(scope.get("owner", "")))
 
 ## Change outfit on your own profile: the Wardrobe, with Friends and the profile gone behind it.
 func _change_outfit_from_profile() -> void:

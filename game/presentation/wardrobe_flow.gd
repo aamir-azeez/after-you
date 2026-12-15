@@ -489,9 +489,15 @@ func act(id: String) -> void:
 	if bool(entry.owned):
 		if not bool(entry.get("set", false)): await _wear(entry)
 		return
-	if not bool(entry.sold) or bool(entry.locked) or not shop(): return
+	if bool(entry.locked):
+		var chapter := str(entry.get("unlock_name", ""))
+		_toast(PlayerCopy.REFUSED_ITEM_LOCKED_BY % chapter if not chapter.is_empty() else PlayerCopy.REFUSED_ITEM_LOCKED)
+		return
+	if not bool(entry.sold) or not shop(): return
 	var fruit: bool = entry.currency == FRUITS
-	if fruit and not orchard(): return
+	if fruit and not orchard():
+		_toast(PlayerCopy.ORCHARD_ERRORS.fruits_disabled)
+		return
 	if not _client().online():
 		_offline_reason()
 		return
@@ -499,7 +505,11 @@ func act(id: String) -> void:
 	if not _known(fruit):
 		await refresh()
 		entry = _entry(id)
-		if not _known(fruit) or not is_open() or entry.is_empty() or not bool(entry.sold) or bool(entry.owned): return
+		if not is_open(): return
+		if not _known(fruit):
+			_toast(PlayerCopy.WARDROBE_ERROR)
+			return
+		if entry.is_empty() or not bool(entry.sold) or bool(entry.owned): return
 	if fruit and _fruit_balance() < 0:
 		_toast(PlayerCopy.ORCHARD_ERRORS.fruits_blocked)
 		return
@@ -777,9 +787,14 @@ func _ability_back() -> Dictionary:
 ## short card while the balance is short, else the confirm card, then the spend.
 func ability_step(id: String, upgrade: bool) -> void:
 	var scope: Dictionary = _client().scope()
-	if not is_open() or scope.is_empty() or _client().busy() or not shop(): return
+	if not is_open() or _client().busy(): return
+	if scope.is_empty() or not shop():
+		_toast(PlayerCopy.REFUSED_UNAVAILABLE)
+		return
 	var step: Dictionary = _client().abilities.next_step(str(scope.server), str(scope.owner), id)
-	if step.is_empty() or (upgrade and not bool(step.ready)): return
+	if step.is_empty() or (upgrade and not bool(step.ready)):
+		_toast(PlayerCopy.REFUSED_UNAVAILABLE)
+		return
 	var lock: int = _client().levels.ability_lock(str(scope.server), str(scope.owner), id, int(step.level))
 	if lock > 0:
 		_toast(PlayerCopy.LEVEL_NEEDS % lock)
@@ -790,7 +805,10 @@ func ability_step(id: String, upgrade: bool) -> void:
 	var fruit: bool = str(step.currency) == FRUITS
 	if not _known(fruit):
 		await refresh()
-		if not _known(fruit) or not is_open(): return
+		if not is_open(): return
+		if not _known(fruit):
+			_toast(PlayerCopy.WARDROBE_ERROR)
+			return
 	if fruit and _fruit_balance() < 0:
 		_toast(PlayerCopy.ORCHARD_ERRORS.fruits_blocked)
 		return

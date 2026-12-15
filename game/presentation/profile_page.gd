@@ -86,6 +86,10 @@ var block_player: Callable
 var report_player: Callable
 var change_outfit: Callable
 var share_id: Callable
+## () -> Dictionary: your own overview from what this phone keeps (name, level, Pollen), shaped like
+## ProfileClient.clean(). With it, your own page never waits on the server and never shows an error card:
+## it opens at once, and a server answer (when there is one) only adds to it.
+var local_profile: Callable
 
 var _alive := true
 var _generation := 0
@@ -233,19 +237,32 @@ func _layout() -> void:
 ## Reads the profile. A newer read (a Try again, a second open) replaces this one while it is out, and the
 ## older answer is dropped by the client and again here.
 func _load(force: bool) -> void:
-	if client == null: return
 	_generation += 1
 	var mine := _generation
-	_state = "loading"
-	_render()
+	var kept := _own_local()
+	if not kept.is_empty():
+		_profile = kept
+		_state = "ready"
+		_render()
+	elif client == null: return
+	else:
+		_state = "loading"
+		_render()
+	if client == null: return
 	var answer: Dictionary = await client.read(ref, force)
 	if not _alive or mine != _generation or answer.get("stale", false): return
 	if answer.get("ok", false):
 		_profile = answer.profile
 		_state = "ready"
-	else:
+	elif kept.is_empty():
 		_state = "missing" if answer.get("missing", false) else "failed"
 	_render()
+
+## Your own overview from this phone, or {} for any other page.
+func _own_local() -> Dictionary:
+	if ref != "me" or not local_profile.is_valid(): return {}
+	var mine: Variant = local_profile.call()
+	return (mine as Dictionary).duplicate(true) if mine is Dictionary else {}
 
 func _render() -> void:
 	if not is_instance_valid(_panel): return
@@ -356,7 +373,7 @@ func _quiet(words: String, icon: Texture2D, node_name: String, pressed: Callable
 	button.flat = true
 	button.add_theme_constant_override("icon_max_width", 16)
 	button.add_theme_font_size_override("font_size", 16)
-	button.custom_minimum_size = Vector2(0, 44)
+	button.custom_minimum_size = Vector2(0, 34)
 	button.focus_mode = Control.FOCUS_NONE
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
 		button.add_theme_stylebox_override(state, ThemeRules.padded(StyleBoxEmpty.new(), 6.0, 4.0))
@@ -463,7 +480,7 @@ func _tab_button(words: String, icon: Texture2D, key: String) -> Button:
 	button.add_theme_constant_override("icon_max_width", 24)
 	button.add_theme_constant_override("h_separation", 10)
 	button.add_theme_font_size_override("font_size", 22)
-	button.custom_minimum_size = Vector2(0, 56)
+	button.custom_minimum_size = Vector2(0, 46)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.focus_mode = Control.FOCUS_NONE
 	button.pressed.connect(func() -> void: _choose(key))
@@ -491,22 +508,28 @@ func _general(own: bool) -> Control:
 	var row := HBoxContainer.new()
 	row.name = "ProfileGeneral"
 	row.add_theme_constant_override("separation", 18)
-	var tiles := GridContainer.new()
+	# The tiles are as tall as their words and sit at the top, in rows of two (a last odd one takes the whole row),
+	# so no slot is left empty; the best times take the rest of the height beside them.
+	var tiles := VBoxContainer.new()
 	tiles.name = "ProfileStats"
-	tiles.columns = 2
 	tiles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tiles.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	tiles.add_theme_constant_override("h_separation", 10)
-	tiles.add_theme_constant_override("v_separation", 10)
+	tiles.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	tiles.add_theme_constant_override("separation", 10)
 	row.add_child(tiles)
-	tiles.add_child(_tile("Time", PlayerCopy.PROFILE_TIME_PLAYED, _time_text(_profile.get("time_ticks", -1)), CLOCK_ICON))
-	if own: tiles.add_child(_tile("Games", PlayerCopy.PROFILE_GAMES, _number(_profile.get("games", -1)), PLAY_ICON))
-	tiles.add_child(_tile("Duels", PlayerCopy.PROFILE_DUELS, _number(_profile.get("duels", -1)), USERS_ICON))
-	if own: tiles.add_child(_tile("Solo", PlayerCopy.PROFILE_SOLO, _number(_profile.get("solo_games", -1)), USER_ICON))
-	tiles.add_child(_tile("Won", PlayerCopy.PROFILE_DUELS_WON, _number(_profile.get("win_percent", -1)), null, "%"))
-	if own and _profile.has("pollen"): tiles.add_child(_tile("Pollen", PlayerCopy.PROFILE_POLLEN, PollenMoney.grouped(int(_profile.pollen)), null))
-	if own and _profile.has("fruits"): tiles.add_child(_tile("Fruits", PlayerCopy.PROFILE_FRUITS, PollenMoney.grouped(int(_profile.fruits)), null))
-	if not str(_profile.get("since", "")).is_empty(): tiles.add_child(_journey_tile())
+	var all: Array[Control] = []
+	all.append(_tile("Time", PlayerCopy.PROFILE_TIME_PLAYED, _time_text(_profile.get("time_ticks", -1)), CLOCK_ICON))
+	if own: all.append(_tile("Games", PlayerCopy.PROFILE_GAMES, _number(_profile.get("games", -1)), PLAY_ICON))
+	all.append(_tile("Duels", PlayerCopy.PROFILE_DUELS, _number(_profile.get("duels", -1)), USERS_ICON))
+	if own: all.append(_tile("Solo", PlayerCopy.PROFILE_SOLO, _number(_profile.get("solo_games", -1)), USER_ICON))
+	all.append(_tile("Won", PlayerCopy.PROFILE_DUELS_WON, _number(_profile.get("win_percent", -1)), null, "%"))
+	if own and _profile.has("pollen"): all.append(_tile("Pollen", PlayerCopy.PROFILE_POLLEN, PollenMoney.grouped(int(_profile.pollen)), null))
+	if own and _profile.has("fruits"): all.append(_tile("Fruits", PlayerCopy.PROFILE_FRUITS, PollenMoney.grouped(int(_profile.fruits)), null))
+	if not str(_profile.get("since", "")).is_empty(): all.append(_journey_tile())
+	for index in range(0, all.size(), 2):
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		tiles.add_child(line)
+		for tile: Control in all.slice(index, index + 2): line.add_child(tile)
 	row.add_child(_best_times())
 	return row
 
@@ -514,7 +537,7 @@ func _tile(node_name: String, label: String, value: String, icon: Texture2D, uni
 	var tile := PanelContainer.new()
 	tile.name = "ProfileStat_" + node_name
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tile.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	tile.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(TILE_FILL, 18, TILE_EDGE), 16.0, 8.0))
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -548,7 +571,7 @@ func _journey_tile() -> Control:
 	var tile := PanelContainer.new()
 	tile.name = "ProfileStat_FullJourney"
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tile.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tile.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	tile.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(FJ_FILL, 18, FJ_EDGE), 16.0, 8.0))
 	var column := VBoxContainer.new()
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -565,7 +588,7 @@ func _best_times() -> Control:
 	column.name = "ProfileBest"
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", 5)
+	column.add_theme_constant_override("separation", 4)
 	column.add_child(_text(PlayerCopy.PROFILE_BEST_TIMES.to_upper(), 15, UiTokens.SOFT, true))
 	var best: Dictionary = _profile.get("best", {})
 	for key: String in chapter_keys:
@@ -574,14 +597,14 @@ func _best_times() -> Control:
 		var row := PanelContainer.new()
 		row.name = "ProfileBest_" + key.get_slice("@", 0)
 		row.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		row.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(ROW_FILL, 12), 14.0, 2.0))
+		row.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(ROW_FILL, 12), 14.0, 0.0))
 		var line := HBoxContainer.new()
 		row.add_child(line)
-		var level := _text(str(item.get("title", key)), 17 if _compact else 19, UiTokens.SOFT)
+		var level := _text(str(item.get("title", key)), 16 if _compact else 18, UiTokens.SOFT)
 		level.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		level.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		line.add_child(level)
-		var time := _text(Runs.time_text(ticks) if ticks > 0 else NONE_DASH, 22 if _compact else 24, UiTokens.CREAM if ticks > 0 else Color("6f9488"), true)
+		var time := _text(Runs.time_text(ticks) if ticks > 0 else NONE_DASH, 19 if _compact else 21, UiTokens.CREAM if ticks > 0 else Color("6f9488"), true)
 		time.name = "Time"
 		line.add_child(time)
 		column.add_child(row)
