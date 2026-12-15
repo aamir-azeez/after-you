@@ -20,7 +20,7 @@ const GOLDEN := {
 		"strip": ["report", "block"],
 		"primary": ["start_over_agree", "resume", "record"],
 		"turn": ["start_over_keep", "redo_self_keep", "redo_self", "redo", "redo_status", "redo_retry"],
-		"pair": ["local_replays"],
+		"pair": ["replays", "local_replays"],
 		"last": ["start_over", "start_over_status"],
 	},
 	"ready_panel_invite": {
@@ -33,6 +33,7 @@ const GOLDEN := {
 		"status": ["alerts"],
 		"primary": ["redo_play", "start_over_agree", "redo_self", "notify"],
 		"turn": ["redo_keep", "start_over_keep", "redo_retry"],
+		"pair": ["replays"],
 		"last": ["start_over", "start_over_status"],
 	},
 	"waiting_panel_invite": {
@@ -47,6 +48,7 @@ const GOLDEN := {
 		"invite": ["copy_code"],
 		"primary": ["check_saved"],
 		"turn": ["keep_held"],
+		"pair": ["replays"],
 	},
 	"ready_card": {
 		"invite": ["copy_code_button", "share"],
@@ -176,10 +178,10 @@ func _facts() -> void:
 	_check(RoomActions.shown("ready_panel_invite", "primary", host) == ["record"] and RoomActions.shown("ready_panel_invite", "pair", host).is_empty() and RoomActions.shown("ready_panel_invite", "strip", host).is_empty(), "Then Record alone: no Room options row, and no Report or Block while the room has no partner to report")
 	var guest := _facts_from({"online": true, "joined": true, "redo": true, "my_turn": true, "watchable": true, "photo": true, "about": true, "safety": true})
 	_check(RoomActions.panel_state("ready", guest) == "ready_panel", "A guest's turn is the my turn column")
-	_check(RoomActions.shown("ready_panel", "primary", guest) == ["record"] and RoomActions.shown("ready_panel", "turn", guest).is_empty() and RoomActions.shown("ready_panel", "pair", guest).is_empty() and RoomActions.shown("ready_panel", "strip", guest) == ["report", "block"], "My turn shows Record, with Report and Block beside the partner's name")
+	_check(RoomActions.shown("ready_panel", "primary", guest) == ["record"] and RoomActions.shown("ready_panel", "turn", guest).is_empty() and RoomActions.shown("ready_panel", "pair", guest) == ["replays"] and RoomActions.shown("ready_panel", "strip", guest) == ["report", "block"], "My turn shows Record, Replays on the last line, with Report and Block beside the partner's name")
 	var waiting := _facts_from({"online": true, "joined": true, "notifications": true, "share": true, "redo": true, "watchable": true, "photo": true, "about": true, "safety": true})
 	_check(RoomActions.panel_state("waiting", waiting) == "waiting_panel", "A host waiting with a friend is the waiting column")
-	_check(RoomActions.shown("waiting_panel", "primary", waiting) == ["notify"] and RoomActions.shown("waiting_panel", "pair", waiting).is_empty() and RoomActions.shown("waiting_panel", "strip", waiting) == ["report", "block"], "Waiting with a friend: Notify, no Room options or Your rooms row, Report and Block in the strip")
+	_check(RoomActions.shown("waiting_panel", "primary", waiting) == ["notify"] and RoomActions.shown("waiting_panel", "pair", waiting) == ["replays"] and RoomActions.shown("waiting_panel", "strip", waiting) == ["report", "block"], "Waiting with a friend: Notify, Replays on the last line, no Room options or Your rooms row, Report and Block in the strip")
 	_check(RoomActions.shown("waiting_card", "turn", waiting) == ["notify", "share"], "The narrow waiting card lists its rows, and a friend's request only when there is one")
 	_check(RoomActions.shown("waiting_card", "more", waiting) == ["replays", "safety", "photo", "back"], "The narrow waiting card ends with Replays, Report, Photo and Back")
 	# A partner who is not a friend: Add friend under Room partner, on the left;
@@ -207,6 +209,8 @@ func _facts() -> void:
 	_check(RoomActions.panel_state("waiting", pending) == "waiting_panel_pending" and RoomActions.panel_state("ready", pending) == "ready_panel", "A sent turn without a receipt is the pending column")
 	_check(RoomActions.shown("waiting_panel_pending", "primary", pending) == ["check_saved"] and RoomActions.shown("waiting_panel_pending", "turn", pending) == ["keep_held"], "A held turn: Check status, then keep it")
 	_check(RoomActions.shown("waiting_panel_pending", "strip", pending) == ["report", "block"], "A pending turn has Report and Block")
+	var no_turns := _facts_from({"online": true, "joined": true, "safety": true})
+	_check(RoomActions.shown("ready_panel", "pair", no_turns).is_empty() and RoomActions.shown("waiting_panel_pending", "pair", pending) == ["replays"], "Replays stays hidden until the room has a turn to watch")
 	var online_done := _facts_from({"online": true, "watchable": true, "safety": true})
 	_check(RoomActions.shown("complete", "turn", online_done) == ["replays", "new_room", "safety", "back"], "A finished room: Replays, New room, Report, Back")
 	var source := FileAccess.get_file_as_string("res://relay_preview.gd")
