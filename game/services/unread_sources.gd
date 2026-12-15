@@ -38,16 +38,21 @@ static func chapter_ids(unlocks: Dictionary) -> Dictionary:
 		if ChapterUnlocks.reached(key, unlocks): ids.append(key)
 	return {"ids": ids, "ready": not bool(unlocks.get("unsettled", false))}
 
+## True when a room has news for you: unread activity, or a redo or start over request waiting on you.
+## Home and every room hub surface (card dot, tab dot, footer count) use this one answer.
+static func room_news(client: RefCounted, room: Dictionary) -> bool:
+	if client == null: return false
+	if client.unread(room): return true
+	var redo: Variant = room.get("redo")
+	return redo is Dictionary and str(redo.get("state", "")) in ["asked_you", "start_over_asked_you"]
+
 ## What the room list says is new: {play: a friend room is unread or has a redo or start over request for you, duels: the same for a duel's room, invites: friends asking you into their party}.
 ## `duel_room`: Callable(room_id) -> String, non-empty for a duel's room.
 static func rooms(client: RefCounted, duel_room: Callable) -> Dictionary:
 	var out := {"play": false, "duels": false, "invites": false}
 	if client == null: return out
 	for room: Dictionary in client.view().get("rooms", []):
-		var news: bool = client.unread(room)
-		var redo: Variant = room.get("redo")
-		if redo is Dictionary and str(redo.get("state", "")) in ["asked_you", "start_over_asked_you"]: news = true
-		if not news: continue
+		if not room_news(client, room): continue
 		if duel_room.is_valid() and not str(duel_room.call(str(room.get("room_id", "")))).is_empty(): out.duels = true
 		else: out.play = true
 	out.invites = not client.duel_invites().is_empty()

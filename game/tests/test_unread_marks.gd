@@ -86,7 +86,31 @@ func _service() -> void:
 	scope = {"server": "https://a.test", "owner": "aaaaaaaaaaaaaaaaaaaaaa"}
 	_check(marks.clear_owner("aaaaaaaaaaaaaaaaaaaaaa") and marks.raised("duels").is_empty(), "account deletion forgets a player's marks")
 
+class NewsClient extends RefCounted:
+	var rooms: Array = []
+	var unread_ids := {}
+	func view() -> Dictionary: return {"rooms": rooms}
+	func unread(room: Dictionary) -> bool: return unread_ids.has(room.get("room_id"))
+	func duel_invites() -> Array: return []
+
+func _room_news() -> void:
+	var client := NewsClient.new()
+	var asked := {"room_id": "r1", "redo": {"state": "asked_you", "stage_index": 1}}
+	client.rooms = [asked, {"room_id": "r2", "redo": {"state": "you_asked", "stage_index": 1}}]
+	var none := func(_id: String) -> String: return ""
+	_check(Sources.room_news(client, asked) and not Sources.room_news(client, client.rooms[1]), "a redo asked of you is room news, one you asked is not")
+	_check(Sources.rooms(client, none).play, "Home dots a redo asked of you")
+	client.rooms = [{"room_id": "r1", "redo": {"state": "start_over_asked_you", "stage_index": 1}}]
+	_check(Sources.room_news(client, client.rooms[0]) and Sources.rooms(client, none).play, "and a start over request")
+	client.rooms = [{"room_id": "r1", "redo": {"state": "kept", "stage_index": 1}}]
+	_check(not Sources.room_news(client, client.rooms[0]) and not Sources.rooms(client, none).play, "answered, the dot clears")
+	client.unread_ids["r1"] = true
+	_check(Sources.room_news(client, client.rooms[0]) and Sources.rooms(client, none).play, "unread activity is room news")
+	client.unread_ids.clear()
+	_check(not Sources.room_news(client, client.rooms[0]) and not Sources.room_news(null, client.rooms[0]), "seen, it clears")
+
 func _sources() -> void:
+	_room_news()
 	var marks := _fresh()
 	var got := Sources.wardrobe_ids({"items": ["hat"], "offered": ["hat", "scarf"]})
 	_check(got.ids == ["hat", "scarf"] and got.ready and not Sources.wardrobe_ids({}).ready, "wardrobe ids are owned plus offered, ready once read")
