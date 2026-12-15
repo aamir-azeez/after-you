@@ -63,6 +63,17 @@ func remember(server: String, owner: String, level: int, progress: float) -> voi
 	_last[key] = now
 	if memory_path != "": AtomicFile.write_text(memory_path, JSON.stringify(_last))
 
+## What Home and the profile show for a scope ({level, progress}): what the server counts now, else the last level
+## kept in the save (a launch before any read, the server down), else level 1. {} only when the server said it counts
+## no levels for this player.
+func shown(server: String, owner: String) -> Dictionary:
+	var told := progress(server, owner)
+	if not told.is_empty():
+		return {"level": int(told.level), "progress": float(told.have) / float(told.need) if int(told.need) > 0 else 1.0}
+	if bool(_scopes.get(scope_key(server, owner), {}).get("off", false)): return {}
+	var last := last_known(server, owner)
+	return last if not last.is_empty() else {"level": 1, "progress": 0.0}
+
 ## Whether a read or receipt has told this store anything about the scope yet.
 func has_scope(server: String, owner: String) -> bool:
 	return _scopes.has(scope_key(server, owner))
@@ -144,19 +155,23 @@ func note_view(server: String, owner: String, value: Variant) -> bool:
 	var key := scope_key(server, owner)
 	if rules.is_empty() or not Typed.whole_number(xp) or float(xp) < 0.0 or float(xp) > float(MAX_XP):
 		# A first answer without the part also makes the scope known (off), so a level kept from before stops standing in.
-		if not _scopes.has(key): _scopes[key] = {"xp": 0, "on": false}
-		elif not bool(_scopes[key].on): return false
-		_scopes[key].on = false
+		var seen: Dictionary = _scopes.get(key, {"xp": 0})
+		if bool(seen.get("off", false)): return false
+		seen.on = false
+		seen.off = true
+		_scopes[key] = seen
 		changed.emit(server, owner)
 		return false
 	var scope: Dictionary = _scopes.get(key, {"xp": 0})
 	var moved: bool = not scope.has("on") or not bool(scope.on) or scope.rules != rules or int(xp) > int(scope.xp) or (Typed.equal((part as Dictionary).get("gates_waived"), true)) != bool(scope.get("waived", false))
 	scope.on = true
+	scope.off = false
 	# A tester (the server's own check) has no gates: nothing locks for them.
 	scope.waived = Typed.equal((part as Dictionary).get("gates_waived"), true)
 	scope.rules = rules
 	scope.xp = maxi(int(scope.xp), int(xp))
 	_scopes[key] = scope
+	_remember_current(server, owner)
 	if moved: changed.emit(server, owner)
 	return true
 
@@ -170,7 +185,15 @@ func note_receipt(server: String, owner: String, receipt: Variant) -> bool:
 	if int(told.total) <= int(scope.xp): return false
 	scope.xp = int(told.total)
 	_scopes[key] = scope
+	if not _remember_current(server, owner): remember(server, owner, int(told.level), 0.0 if int(told.level) != int(last_known(server, owner).get("level", 0)) else float(last_known(server, owner).progress))
 	changed.emit(server, owner)
+	return true
+
+## Keeps the level and fill the rules and XP give now as the last known; false while the rules are not known.
+func _remember_current(server: String, owner: String) -> bool:
+	var told := progress(server, owner)
+	if told.is_empty(): return false
+	remember(server, owner, int(told.level), float(told.have) / float(told.need) if int(told.need) > 0 else 1.0)
 	return true
 
 ## A receipt's XP part as kept ({gain, total, level}), or {} when it is not the contract's.

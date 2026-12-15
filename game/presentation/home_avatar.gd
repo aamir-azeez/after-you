@@ -29,6 +29,8 @@ const BADGE_BORDER := Color("123a3d")
 ## The still pip was fitted to a 46 px picture; it scales with the picture.
 const PIP_SIZE := Vector2(44, 62)
 const PIP_FIT := 46.0
+## The picture's framing is 12% wider than the studio's, so the pip sits a little farther back in the circle (owner, 2026-12-15).
+const ZOOM_OUT := 1.12
 
 ## The player's level (0 while there is none) and how far toward the next one (0 to 1).
 var level := 0
@@ -39,7 +41,6 @@ var _badge: Control
 var _store: RefCounted = null
 var _server := ""
 var _owner := ""
-var _live := false
 var _diameter := DIAMETER
 ## The font of the level number; the theme default until the menu gives it the heading font.
 var font: Font = null
@@ -58,7 +59,7 @@ func _init() -> void:
 	_pip = PipAvatar.new(true, PipAvatar.PEACH, PIP_SIZE, true, true)
 	_pip.name = "HomeAvatarPip"
 	# The board's framing for every outfit: a hat, leaf or back item never pulls the camera back and shrinks the pip.
-	_pip.fixed_fov = PipStage.FOV
+	_pip.fixed_fov = PipStage.FOV * ZOOM_OUT
 	_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip.add_child(_pip)
 	# The level badge is its own layer above the picture, so the pip never covers it.
@@ -98,33 +99,22 @@ func set_level(new_level: int, new_progress: float = 0.0) -> void:
 	queue_redraw()
 	_badge.queue_redraw()
 
-## The level the shared store (services/player_level.gd) keeps for this player, and it follows that store's changes
-## until the avatar is freed. The ring stays hidden offline (`live` false), while the server counts no levels for
-## them, and at level 0.
-func show_from(store: RefCounted, server: String, owner: String, live: bool) -> void:
+## The level the shared store (services/player_level.gd) shows for this player, and it follows that store's changes
+## until the avatar is freed. It shows on the first frame, from the server's count, else the level kept in the save,
+## else level 1; only the server saying it counts no levels hides it.
+func show_from(store: RefCounted, server: String, owner: String) -> void:
 	if _store != store:
 		if _store != null and _store.changed.is_connected(_on_store_changed): _store.changed.disconnect(_on_store_changed)
 		_store = store
 		if not _store.changed.is_connected(_on_store_changed): _store.changed.connect(_on_store_changed)
 	_server = server
 	_owner = owner
-	_live = live
-	var told: Dictionary = store.progress(server, owner) if live else {}
-	if not told.is_empty() and int(told.level) >= 1:
-		var need := int(told.need)
-		var fill := float(told.have) / float(need) if need > 0 else 1.0
-		set_level(int(told.level), fill)
-		store.remember(server, owner, int(told.level), fill)
-		return
-	# Before any read has landed (just launched) the last level shown stands in, from the save.
-	var last: Dictionary = store.last_known(server, owner) if not store.has_scope(server, owner) else {}
-	if not last.is_empty():
-		set_level(int(last.level), float(last.progress))
-		return
-	set_level(0)
+	var shown: Dictionary = store.shown(server, owner)
+	if shown.is_empty(): set_level(0)
+	else: set_level(int(shown.level), float(shown.progress))
 
 func _on_store_changed(server: String, owner: String) -> void:
-	if server == _server and owner == _owner: show_from(_store, _server, _owner, _live)
+	if server == _server and owner == _owner: show_from(_store, _server, _owner)
 
 ## Whether the ring and number show.
 func ring_visible() -> bool:

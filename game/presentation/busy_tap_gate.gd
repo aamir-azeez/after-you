@@ -64,17 +64,20 @@ func tap(control: Control, label: String, ready: Callable, run: Callable, still:
 				# Its owner may redraw the screen now, so a finger on it lifts first.
 				if is_instance_valid(_area): await TouchInput.until_released(_area)
 				if serial != _serial: return
+				if not is_instance_valid(_area): return _abandon()
 				_give_back()
 				if expired.is_valid(): expired.call()
 				return
 			await tree.process_frame
 			if serial != _serial: return
+			if not is_instance_valid(_area): return _abandon()
 			if still.is_valid() and not still.call():
 				_give_back()
 				return
 		# A finger still down on the screen lifts first, so nothing is rebuilt under it.
 		if is_instance_valid(_area): await TouchInput.until_released(_area)
 		if serial != _serial: return
+		if not is_instance_valid(_area): return _abandon()
 		if still.is_valid() and not still.call():
 			_give_back()
 			return
@@ -95,6 +98,14 @@ func tap(control: Control, label: String, ready: Callable, run: Callable, still:
 	if serial == _serial and _waiting.is_empty():
 		_waiting = held
 		_give_back()
+
+## The screen was freed while a tap waited (a screen change, the game closing): the callables of its owner
+## capture objects that are gone with it, so none of them is called again.
+func _abandon() -> void:
+	_serial += 1
+	_waiting = {}
+	_running_hold = {}
+	running = false
 
 ## A screen that redrew while a tap waits hands over the new copy of the
 ## tapped control, which then carries the label.
