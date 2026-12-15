@@ -154,7 +154,7 @@ func _names() -> void:
 	var dual := DuelModel.pay_lines({"turns": 2, "plain": 100, "blooms": 0, "duel": 20, "duel_percent": 20, "boost": 0, "boost_percent": 0, "total": 120}, {}, true, false, {"amount": 60, "state": "paid", "reason": ""})
 	_check(dual.lines.filter(func(line: Array) -> bool: return str(line[0]).begins_with(PlayerCopy.PUBLIC_DUEL_BONUS)).size() == 1, "A public duel shows one Duel bonus row, never a premium and a held one")
 	_check(DuelsClient._pay({"turns": 2, "plain": 100, "blooms": 0, "duel": 0, "duel_percent": 0, "boost": 0, "boost_percent": 0, "total": 100, "xp": {"gain": 25.0, "total": 125.0, "level": 2.0}}).xp == {"gain": 25, "total": 125, "level": 2}, "A duel's pay keeps the XP its receipt carries")
-	_check(DuelsClient._pay({"turns": 2, "plain": 100, "blooms": 0, "duel": 0, "duel_percent": 0, "boost": 0, "boost_percent": 0, "total": 100, "xp": {"gain": 75.0, "total": 200.0, "level": 3.0}}).xp == {"gain": 75, "total": 200, "level": 3}, "A won duel's pay keeps its played plus win XP as one total")
+	_check(DuelsClient._pay({"turns": 2, "plain": 100, "blooms": 0, "duel": 0, "duel_percent": 0, "boost": 0, "boost_percent": 0, "total": 100, "xp": {"gain": 75.0, "total": 200.0, "level": 3.0, "win": 50.0}}).xp == {"gain": 75, "total": 200, "level": 3, "win": 50}, "A won duel's pay keeps its played plus win XP as one total")
 	var lost := DuelModel.pay_lines({}, {}, true, false, {"amount": 60, "state": "forfeit", "reason": "left"})
 	_check(lost.lines.is_empty() and lost.note == PlayerCopy.PUBLIC_HELD_LEFT, "A forfeited duel bonus says why in one line, outside the total")
 

@@ -232,6 +232,17 @@ func _xp_line() -> void:
 	root.add_child(both)
 	_check((both.find_child("XpNote", true, false) as Label).text == "Repeat clear" and both.find_children("XpNote", "", true, false).size() == 1, "A repeat note takes the place of the day note")
 	_check(not PlayerLevel.checked_xp({"gain": 40, "total": 140, "level": 2, "day_bonus": 99}).has("day_bonus") and not PlayerLevel.checked_xp({"gain": 40, "total": 140, "level": 2, "day_bonus": "x"}).has("day_bonus"), "A day bonus bigger than the gain or not a number is dropped")
+	# A duel result's win XP gets "+N XP win" in the same note slot; no win (or a win of 0) leaves it empty; a repeat's smaller share shows as paid.
+	for won: int in [50, 25, 13]:
+		var win_row: Control = XpLine.build({"xp": {"gain": 25 + won, "total": 170, "level": 2, "win": won}}, rules, Color.WHITE)
+		root.add_child(win_row)
+		_check((win_row.find_child("XpNote", true, false) as Label).text == "+%d XP win" % won, "A duel receipt with %d win XP says so in the note" % won)
+		win_row.queue_free()
+	var lost_row: Control = XpLine.build({"xp": {"gain": 25, "total": 170, "level": 2}}, rules, Color.WHITE)
+	root.add_child(lost_row)
+	_check(lost_row.find_child("XpNote", true, false) == null, "A duel with no win XP has no note")
+	lost_row.queue_free()
+	_check(not PlayerLevel.checked_xp({"gain": 25, "total": 170, "level": 2, "win": 0}).has("win") and not PlayerLevel.checked_xp({"gain": 25, "total": 170, "level": 2, "win": 50}).has("win") and PlayerLevel.checked_xp({"gain": 75, "total": 170, "level": 2, "win": 50}).win == 50, "A win of 0, bigger than the gain or not a number is dropped")
 	day_row.queue_free()
 	both.queue_free()
 	_check(not still.is_processing(), "and nothing moves")

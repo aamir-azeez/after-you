@@ -32,7 +32,7 @@ import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTE
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
 import { creditClear, creditRepeatPollen, creditSoloClear, creditTurn, dropWallet, stageReceipts, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
-import { dropStats, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
+import { dropStats, duelWinXp, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
 import type { TurnFacts } from "./pollen/turn-facts";
 import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, spend, wardrobeView, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
@@ -651,8 +651,8 @@ export class Player extends DurableObject<Env> {
     const pay = duelRoomPay(this.ctx.storage, roomId), over = ended?.duel_id ?? shownDuel;
     // The duel's XP for the result page (played plus the win share the win bonus paid, so the caller asks it after the bonus); the total is theirs now.
     if (over && this.levelsOn() && this.identity()?.state === "active") {
-      const gain = duelXpGain(duelWinPercent(this.ctx.storage, over)), total = playerXp(this.ctx.storage);
-      return { ...pay, xp: { gain, total: Math.max(total.xp, gain), level: total.level } };
+      const percent = duelWinPercent(this.ctx.storage, over), gain = duelXpGain(percent), win = duelWinXp(percent), total = playerXp(this.ctx.storage);
+      return { ...pay, xp: { gain, total: Math.max(total.xp, gain), level: total.level, ...(win > 0 ? { win } : {}) } };
     }
     return pay;
   }

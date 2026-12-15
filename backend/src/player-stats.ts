@@ -164,9 +164,11 @@ function payStages(row: StatsRow, now: number, given: Given, level: string, bits
 /** A duel played: +25, no day bonus. */
 function payDuel(row: StatsRow): void { row.xp = addXp(row.xp, PLAYER_LEVEL_RULES.xp.duel); }
 /** A duel won on time: +50 times `percent` (the Pollen win bonus's share, duel-pay.ts winPercent), no day bonus. */
-function payDuelWin(row: StatsRow, percent: number): void { row.xp = addXp(row.xp, halfUp(PLAYER_LEVEL_RULES.xp.duel_win * percent, 100)); }
+function payDuelWin(row: StatsRow, percent: number): void { row.xp = addXp(row.xp, duelWinXp(percent)); }
 /** What an ended duel gave this player in XP, for the duel result page: played, plus the win share. Reads only. */
-export function duelXpGain(winPercent: number): number { return PLAYER_LEVEL_RULES.xp.duel + halfUp(PLAYER_LEVEL_RULES.xp.duel_win * winPercent, 100); }
+export function duelXpGain(winPercent: number): number { return PLAYER_LEVEL_RULES.xp.duel + duelWinXp(winPercent); }
+/** The win part of that gain: +50 times the win share (50, 25, 13 on the repeat list), 0 when no win paid. */
+export function duelWinXp(winPercent: number): number { return halfUp(PLAYER_LEVEL_RULES.xp.duel_win * winPercent, 100); }
 
 /**
  * A together turn: its ticks, once per turn. `clear`: the turn finished the chapter, so the game is noted in the same

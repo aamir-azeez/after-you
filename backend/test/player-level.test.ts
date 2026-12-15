@@ -3,7 +3,7 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { FLAG_VARS } from "../src/flags";
-import { duelXpGain, noteClear, noteDuel, noteSolo, noteTurn, playerXp } from "../src/player-stats";
+import { duelWinXp, duelXpGain, noteClear, noteDuel, noteSolo, noteTurn, playerXp } from "../src/player-stats";
 import { creditDuelWin, duelWinPercent, winPercent } from "../src/pollen/duel-pay";
 import { RATES } from "../src/pollen/rates";
 import { PLAYER_LEVEL_RULES, addXp, gateLevel, levelCost, levelOf, maxXp, xpForLevel } from "../src/pollen/player-level";
@@ -155,7 +155,7 @@ describe("XP in the stats row", () => {
       noteTurn(storage, { room_id: ROOM("q"), recording_hash: HASH(n), ticks: 10, level_id: "first-steps", stage_id: stageId, role, stage: true }, now, undefined, true);
     await inPlayer(storage => {
       // Stage pay gives each member one credit with its role set by host or guest: a host's "a" pays too.
-      expect(stage(storage, 1, "a", NOW)).toEqual({ gain: 70, total: 70, level: 1 });
+      expect(stage(storage, 1, "a", NOW)).toEqual({ gain: 70, total: 70, level: 1, day_bonus: 30 });
       // The same credit retried (same recording) pays nothing more; the next stage pays its +40.
       expect(stage(storage, 1, "a", NOW + 1000)).toMatchObject({ gain: 0, total: 70 });
       expect(stage(storage, 2, "b", NOW + 2000, "a-place-to-grow")).toEqual({ gain: 40, total: 110, level: 2 });
@@ -185,6 +185,7 @@ describe("XP in the stats row", () => {
       // What the result page shows: played plus the share, from the win line.
       expect([duelWinPercent(storage, "w1"), duelWinPercent(storage, "w2"), duelWinPercent(storage, "w3"), duelWinPercent(storage, "lost")]).toEqual([100, 50, 25, 0]);
       expect([100, 50, 25, 0].map(duelXpGain)).toEqual([75, 50, 38, 25]);
+      expect([100, 50, 25, 0].map(duelWinXp)).toEqual([50, 25, 13, 0]);
     });
   });
   it("stops at level 30", async () => {
