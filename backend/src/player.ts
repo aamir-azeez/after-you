@@ -30,7 +30,7 @@ import { purse } from "./pollen/currency";
 import type { ProfileSource } from "./profile";
 import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
-import { creditClear, creditSoloClear, creditTurn, dropWallet, stageReceipts, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
+import { creditClear, creditRepeatPollen, creditSoloClear, creditTurn, dropWallet, stageReceipts, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
 import { dropStats, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
@@ -603,14 +603,25 @@ export class Player extends DurableObject<Env> {
   }
   /**
    * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (the stored
-   * fj_until; no provider call), and a subscriber's room of one gets one subscriber's boost.
+   * fj_until; no provider call), and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo).
    */
-  creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number): Outcome<PollenReceipt> {
+  creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number, finish?: string): Outcome<PollenReceipt> {
     const done = this.markBalance(owner, "solo_clear", null);
     const credited = creditSoloClear(this.ctx.storage, levelId, premium, Date.now(), this.pollenActive(owner));
+    // A repeat's Pollen (SOLO_REPEAT_XP) is credited in the same transaction as the stats row that counted its finish id, so one never lands without the other.
+    let balance = 0;
+    const xp = credited.ok ? this.stats(now => this.ctx.storage.transactionSync(() => {
+      const noted = noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}), ...(finish !== undefined ? { finish } : {}) }, now, this.levelsOn(), flags.soloRepeatXp(this.env));
+      if (noted?.pollen) {
+        const paid = creditRepeatPollen(this.ctx.storage, noted.pollen, now, this.pollenActive(owner));
+        if (!paid.ok) throw new Error(paid.code);
+        balance = paid.value;
+      }
+      return noted;
+    })) : null;
     done();
-    const xp = credited.ok ? this.stats(now => noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}) }, now, this.levelsOn())) : null;
-    return this.withXp(credited, xp);
+    const out = this.withXp(credited, xp);
+    return out.ok && xp?.pollen ? ok({ ...out.value, earned: out.value.earned + xp.pollen, balance }) : out;
   }
   /** Binding only: the phone's solo tally (player-stats.ts noteTally), counted once per seq. Nothing is paid; PLAYER_STATS off ignores it. */
   creditSoloTally(owner: string, tally: Tally): boolean {

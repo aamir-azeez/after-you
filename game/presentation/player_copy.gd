@@ -456,6 +456,11 @@ const LEVEL_NEEDS := "Needs level %d. Keep playing to get there."
 const LEVEL_XP_GAIN := "+%s XP"
 ## A Hard room stage's XP (PROPOSED words, owner-pending): the same row with a small note.
 const LEVEL_XP_GAIN_HARD := "+%s XP (Hard)"
+## The XP row's small note on a solo repeat clear, and when the day's repeat limit is reached (no XP given).
+const LEVEL_XP_REPEAT := "Repeat clear"
+const LEVEL_XP_CAP := "Daily repeat limit reached"
+## The XP row's small note when the gain holds the first-of-the-day bonus.
+const LEVEL_XP_DAY := "+%s first game today"
 const LEVEL_XP_BAR := "%s / %s XP"
 const LEVEL_UP := "Level %d!"
 const LEVEL_FULL_BLOOM := "Full bloom"

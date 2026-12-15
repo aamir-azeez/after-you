@@ -60,6 +60,9 @@ func _run() -> void:
 	await _bounded()
 	await _identity_change()
 	await _first_clears()
+	await _solo_finishes()
+	await _solo_repeat_offline()
+	await _rejected_claim()
 	await _wardrobe_offered()
 	Catalog.set_offered([])
 	for path: String in _paths:
@@ -261,6 +264,104 @@ func _first_clears() -> void:
 	t.client.flush()
 	await _settle(t.client)
 	_check(t.fake.sent.size() == 4 and t.store.clear_claims(t.api.base_url, ME).size() == 1, "A newly finished chapter is claimed; a server pause keeps it")
+	t.api.queue_free()
+
+## A solo finish just made goes as its own claim with a run id, the server tells a first clear from a repeat, a finish waiting
+## keeps the launch-time claim for its chapter out, and an answer settles the chapter's first clear but never the id.
+func _solo_finishes() -> void:
+	var t := _setup()
+	t.store.note_wallet(t.api.base_url, ME, {"schema_version": 1.0, "balance": 0.0, "earned": 0.0, "bank": 12.0})
+	var solo: Array = ["first-steps"]
+	t.client.solo_levels = func() -> Array: return solo
+	var one := "0123456789abcdef"
+	var two := "fedcba9876543210"
+	# The server has not said it counts finish ids: the plain first-clear claim goes, as to an older server.
+	t.client.note_solo_clear("first-steps", one)
+	_check(t.store.clear_claims(t.api.base_url, ME) == [{"key": "level:first-steps", "claim": {"level_id": "first-steps"}}], "Without the capability a finish queues the plain claim: " + str(t.store.clear_claims(t.api.base_url, ME)))
+	t.fake.replies = [_clears_credited(0)]
+	await _settle(t.client)
+	t.store.settle_clear(t.api.base_url, ME, "level:first-steps", {"status": "refused"})
+	t.store.set_solo_repeat(t.api.base_url, ME, true)
+	t.fake.replies = [{"ok": false, "status": 0, "code": "connection_interrupted"}]
+	t.client.note_solo_clear("first-steps", one)
+	await _settle(t.client)
+	_check(t.store.solo_waiting(t.api.base_url, ME, "first-steps") and t.store.clear_claims(t.api.base_url, ME) == [{"key": "solo:first-steps:" + one, "claim": {"level_id": "first-steps", "finish": one}}], "Offline, the finish waits as a claim with its run id: " + str(t.store.clear_claims(t.api.base_url, ME)))
+	t.fake.replies = [_clears_credited(0)]
+	t.client.flush()
+	await _settle(t.client)
+	_check(t.fake.sent.back().body == {"schema_version": 1, "claims": [{"level_id": "first-steps", "finish": one}]}, "The launch-time claim for its chapter is not queued beside the waiting finish: " + str(t.fake.sent.back().body))
+	_check(t.store.cleared(t.api.base_url, ME, "level:first-steps") and t.store.clear_claims(t.api.base_url, ME).is_empty(), "A finish's answer settles its chapter's first clear")
+	t.fake.replies = [_clears_credited(0)]
+	t.client.note_solo_clear("first-steps", two)
+	await _settle(t.client)
+	_check(t.fake.sent.back().body == {"schema_version": 1, "claims": [{"level_id": "first-steps", "finish": two}]}, "A repeat finish of a settled chapter is claimed with its own id: " + str(t.fake.sent.back().body))
+	var sent: int = t.fake.sent.size()
+	t.client.note_solo_clear("first-steps", "not-a-finish-id")
+	await _settle(t.client)
+	_check(t.fake.sent.size() == sent and t.store.clear_claims(t.api.base_url, ME).is_empty(), "A malformed run id is never queued")
+	t.api.queue_free()
+
+## A repeat finish made offline waits in the same queue as a first clear, rides the one batched clear request when the phone is back
+## (no request of its own, none on a timer), is paid once whatever the retries, and its Pollen reaches the wallet and the solo end card's result.
+func _solo_repeat_offline() -> void:
+	var t := _setup()
+	t.store.note_wallet(t.api.base_url, ME, {"schema_version": 1.0, "balance": 40.0, "earned": 40.0, "bank": 12.0})
+	t.store.set_solo_repeat(t.api.base_url, ME, true)
+	t.store.queue_clear(t.api.base_url, ME, "level:first-steps")
+	t.store.settle_clear(t.api.base_url, ME, "level:first-steps", {"status": "refused"})
+	var solo: Array = ["first-steps"]
+	t.client.solo_levels = func() -> Array: return solo
+	var one := "0123456789abcdef"
+	var two := "fedcba9876543210"
+	# Offline: both repeats of a chapter already cleared wait, each under its own run id, and nothing is sent twice.
+	t.fake.replies = [{"ok": false, "status": 0, "code": "connection_interrupted"}, {"ok": false, "status": 0, "code": "connection_interrupted"}]
+	t.client.note_solo_clear("first-steps", one)
+	await _settle(t.client)
+	t.client.note_solo_clear("first-steps", two)
+	await _settle(t.client)
+	var waiting: Array = t.store.clear_claims(t.api.base_url, ME).map(func(entry: Dictionary) -> String: return entry.key)
+	_check(waiting == ["solo:first-steps:" + one, "solo:first-steps:" + two], "Offline repeats wait as claims, one per finish: " + str(waiting))
+	_check(t.store.result_for(t.api.base_url, ME, t.store.SOLO_ROOM, t.store.SOLO_CLEAR + one).is_empty(), "Offline, the end card has no receipt, so it shows no pay row")
+	# Back online: one request carries both; the first finish's reply is lost, so both are sent again, and are paid once.
+	var paid := func(body: Dictionary) -> Dictionary:
+		var results: Array = []
+		for claim: Dictionary in body.claims:
+			var answer := claim.duplicate()
+			answer.merge({"status": "credited", "receipt": {"schema_version": 1.0, "earned": 10.0, "balance": 50.0, "clears": [], "xp": {"gain": 10.0, "total": 110.0, "level": 2.0, "note": "repeat", "pollen": 10.0}}})
+			results.append(answer)
+		return {"ok": true, "data": {"schema_version": 1.0, "results": results}}
+	t.fake.replies = [{"ok": false, "status": 0, "code": "connection_interrupted"}, paid]
+	var before: int = t.fake.sent.size()
+	t.client.flush()
+	await _settle(t.client)
+	_check(t.fake.sent.size() - before == 1 and t.store.clear_claims(t.api.base_url, ME).size() == 2, "A lost reply keeps both claims queued")
+	t.client.flush()
+	await _settle(t.client)
+	_check(t.fake.sent.size() - before == 2 and t.fake.sent.back().body.claims.size() == 2, "The repeats go together in one clear request (resent once after a lost reply): " + str(t.fake.sent.size() - before))
+	_check(t.store.clear_claims(t.api.base_url, ME).is_empty(), "Both repeats are settled")
+	var kept: Dictionary = t.store.result_for(t.api.base_url, ME, t.store.SOLO_ROOM, t.store.SOLO_CLEAR + one)
+	_check(int(kept.get("earned", -1)) == 10 and kept.xp.note == "repeat", "The repeat's Pollen is kept for the solo end card: " + str(kept))
+	_check(int(t.store.wallet(t.api.base_url, ME).balance) == 50, "The wallet takes the balance the server answered, not a sum of its own")
+	var sent: int = t.fake.sent.size()
+	t.client.flush()
+	await _settle(t.client)
+	_check(t.fake.sent.size() == sent, "Nothing is sent once everything is settled")
+	t.api.queue_free()
+
+## A 400 on a clear claim never blocks the queue: the batch is resent one claim at a time and only the rejected one is dropped.
+func _rejected_claim() -> void:
+	var t := _setup()
+	t.store.note_wallet(t.api.base_url, ME, {"schema_version": 1.0, "balance": 0.0, "earned": 0.0, "bank": 12.0})
+	t.store.queue_clear(t.api.base_url, ME, "level:first-steps")
+	t.store.queue_clear(t.api.base_url, ME, "level:high-and-low")
+	var reject_first := func(body: Dictionary) -> Dictionary:
+		if body.claims[0].level_id == "first-steps": return {"ok": false, "status": 400, "code": "invalid_pollen_claim"}
+		return _clears_credited(5).call(body)
+	t.fake.replies = [reject_first, reject_first, reject_first]
+	t.client.flush()
+	await _settle(t.client)
+	_check(t.fake.sent.size() == 3 and t.fake.sent[0].body.claims.size() == 2 and t.fake.sent[1].body.claims.size() == 1 and t.fake.sent[2].body.claims == [{"level_id": "high-and-low"}], "A 400 resends the claims one at a time: " + str(t.fake.sent.map(func(s: Dictionary) -> int: return s.body.claims.size())))
+	_check(t.store.clear_claims(t.api.base_url, ME).is_empty() and t.store.cleared(t.api.base_url, ME, "level:high-and-low"), "The rejected claim is dropped and the one behind it settles")
 	t.api.queue_free()
 
 ## A wallet answer with the wardrobe on and the shop off, offering `offered`.

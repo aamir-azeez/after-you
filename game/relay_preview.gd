@@ -130,6 +130,10 @@ var world: Node3D
 var soundscape: Node
 ## The chapter finished on this visit (_begin_completion), played or watched.
 var _completion_live := false
+## A solo chapter finished live gets one run id (16 hex characters), claimed once: the server pays a first clear in full and a repeat
+## less, once per id, and the end card's XP row is kept under it. Empty for a finish watched or a card reopened.
+var _finish_id := ""
+var _finish_claimed := false
 ## The chapter's ending scene plays before its card: the chapter finished in
 ## this screen's own live turn, or (a room) the friend's closing turn landed
 ## while this screen had the room open and was played back here. A replay's
@@ -1312,7 +1316,7 @@ func _waiting_partner_name(room: Dictionary) -> String:
 var _pollen_seen: Dictionary = {}
 ## () -> {server, owner} of the signed-in player (Main._names_scope), the solo end card's XP row reads its level rules with.
 var pollen_scope: Callable
-## (level id) -> void, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear).
+## (level id, finish id) -> void, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear).
 var solo_finished: Callable
 
 ## Whose credits this screen shows: the room's player, or a solo game's signed-in player; {} when there is none.
@@ -1324,6 +1328,8 @@ func _add_pollen_line(parent: Container, receipt: Dictionary = {}) -> void:
 	if scope.is_empty() or (online_session != null and not journey.pending().is_empty()): return
 	# The XP row's beat (presentation/xp_line.gd) plays on the first showing, its low chime when a new level is reached.
 	var motion := {"reduced": bool(settings.get("reduced_motion", false)), "on_level": func() -> void: if is_instance_valid(soundscape): soundscape.play_fixed_cue("ui_level_up")}
+	# A solo journey keeps no room receipt: with none given there is nothing to show (its finish names its own receipt).
+	if receipt.is_empty() and online_session == null: return
 	var line := PollenResultLine.once(_pollen_seen, mode, scope, receipt if not receipt.is_empty() else journey.last_receipt(), MUTED, null, motion)
 	if line == null: return
 	parent.add_child(line)
@@ -1368,7 +1374,7 @@ func _fill_end_pollen() -> void:
 		_add_pollen_line(_end_pollen, PollenResultLine.room_clear(str(journey.snapshot().get("room_id", ""))))
 	else:
 		# A solo game's first clear: the XP it gave, once the claim's answer is in.
-		_add_pollen_line(_end_pollen, PollenResultLine.solo_clear(chapter_key.get_slice("@", 0)))
+		_add_pollen_line(_end_pollen, PollenResultLine.solo_clear(chapter_key.get_slice("@", 0), _finish_id))
 	_end_pollen.visible = _end_pollen.get_child_count() > 0
 	if not is_instance_valid(_end_right): return
 	for line: Node in _end_right.get_children():
@@ -1388,7 +1394,7 @@ func _fill_end_pollen() -> void:
 
 func _pollen_noted(_server: String, _owner: String, room_id: String, recording_hash: String) -> void:
 	if mode != "complete" or not is_instance_valid(_end_pollen) or not _end_pollen.is_inside_tree(): return
-	var mine: bool = room_id == str(journey.snapshot().get("room_id", "")) if online_session != null else PollenResultLine.solo_clear(chapter_key.get_slice("@", 0)) == {"room_id": room_id, "recording_hash": recording_hash}
+	var mine: bool = room_id == str(journey.snapshot().get("room_id", "")) if online_session != null else PollenResultLine.solo_clear(chapter_key.get_slice("@", 0), _finish_id) == {"room_id": room_id, "recording_hash": recording_hash}
 	if mine: _fill_end_pollen()
 
 
@@ -3114,7 +3120,10 @@ func _finish() -> void:
 func _begin_completion(from_replay: bool) -> void:
 	# The chapter finishes on this visit, played or watched as a memory: its end card rings the Bell sound.
 	_completion_live = true
-	if not from_replay: _ending_due = true
+	if not from_replay:
+		_ending_due = true
+		_finish_id = Crypto.new().generate_random_bytes(8).hex_encode()
+		_finish_claimed = false
 	running = false
 	mode = "bloom"
 	_update_run_pill(Journey.tick_of(sim))
@@ -3885,7 +3894,9 @@ func _draw_completed(finished_now: bool) -> void:
 		_ring_bell_sound()
 		soundscape.duck(Soundscape.CARD_DUCK)
 	if hard_flow.complete(): return
-	if online_session == null and solo_finished.is_valid(): solo_finished.call(chapter_key.get_slice("@", 0))
+	if online_session == null and solo_finished.is_valid() and not _finish_claimed:
+		solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
+		_finish_claimed = not _finish_id.is_empty()
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
 	var compact := _room_panel_fits()
@@ -3920,7 +3931,7 @@ func _draw_completed(finished_now: bool) -> void:
 			lead.add_child(news_box)
 		top = RoomPageBuilder.group(news_box, 4)
 		_add_news(top, {"heading": _end_heading(), "sub": str(chapter.completion_text), "pollen": false})
-		if wide:
+		if wide and online_session != null:
 			var columns := HBoxContainer.new()
 			columns.name = "EndPollenColumns"
 			columns.add_theme_constant_override("separation", 18)
@@ -3939,7 +3950,7 @@ func _draw_completed(finished_now: bool) -> void:
 	else:
 		card = _card(_end_heading(), str(chapter.completion_text) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
 		top = card
-	# The turn that finished the chapter earned here, with its first clear.
+	# The turn that finished the chapter earned here, with its first clear. A solo card has no friend to share columns with: its Pollen and XP rows take the whole width.
 	_add_end_pollen(top, right)
 	var rest: VBoxContainer = below if below != null else top
 	if online_session != null and board_line.is_valid() and journey != null and journey.has_method("snapshot"):

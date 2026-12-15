@@ -57,7 +57,8 @@ const HASH_PATTERN := "^[a-f0-9]{64}$"
 ## Where a room's first clear is kept among the results, in place of a turn's recording hash.
 const ROOM_CLEAR := "room-clear"
 ## A chapter's first solo clear is kept among the results too: under this room id (22 characters, as a room's), its
-## `recording_hash` SOLO_CLEAR + the chapter key. Its receipt carries the XP the clear gave, for the solo end card.
+## `recording_hash` SOLO_CLEAR + the finish id of a solo finish just made (or the chapter key for a first clear found at launch). Its receipt
+## carries the XP the finish gave (a repeat's with its note), for the solo end card.
 const SOLO_ROOM := "solo-first-clear-level"
 const SOLO_CLEAR := "solo-"
 
@@ -72,6 +73,7 @@ signal item_dropped(server: String, owner: String, item_id: String)
 static var _shared: RefCounted = null
 static var _hash := RegEx.create_from_string(HASH_PATTERN)
 static var _level := RegEx.create_from_string(LEVEL_PATTERN)
+static var _finish := RegEx.create_from_string("^[a-f0-9]{16}$")
 static var _item := RegEx.create_from_string(ITEM_PATTERN)
 
 var path := PATH
@@ -257,6 +259,17 @@ func set_item_blooms(server: String, owner: String, on: bool) -> void:
 	scope.item_blooms = on
 	_save()
 
+## Whether the server said it counts repeat solo finishes (its capabilities, SOLO_REPEAT_XP): only then does a claim carry a finish id.
+func solo_repeat(server: String, owner: String) -> bool:
+	var scope := _scope(server, owner)
+	return not scope.is_empty() and bool(scope.enabled) and bool(scope.get("solo_repeat", false))
+
+func set_solo_repeat(server: String, owner: String, on: bool) -> void:
+	var scope := _scope(server, owner, on)
+	if scope.is_empty() or bool(scope.get("solo_repeat", false)) == on: return
+	scope.solo_repeat = on
+	_save()
+
 ## Whether the server pays per completed stage (see `stage_pay` above).
 func stage_pay(server: String, owner: String) -> bool:
 	return bool(_scope(server, owner).get("stage_pay", false))
@@ -429,11 +442,25 @@ func settle_claim(server: String, owner: String, room_id: String, recording_hash
 
 # --- First clears ------------------------------------------------------------
 
-## A first clear's key: "room:<room_id>" (finished together) or "level:<level_id>" (finished solo).
+## A first clear's key: "room:<room_id>" (finished together), "level:<level_id>" (finished solo, found at launch) or
+## "solo:<level_id>:<finish id>" (a solo finish just made: the server tells a first clear from a repeat, once per finish id).
 static func valid_clear(key: Variant) -> bool:
 	if not key is String: return false
 	if key.begins_with("room:"): return valid_room(key.substr(5))
+	if key.begins_with("solo:"): return solo_key_parts(key).size() == 2
 	return key.begins_with("level:") and _level.search(key.substr(6)) != null
+
+## "solo:<level>:<finish>" as [level, finish], or [] when the key is not one. A finish id is 16 hex characters (the server's rule).
+static func solo_key_parts(key: String) -> Array:
+	var parts := key.substr(5).split(":")
+	if parts.size() != 2 or _level.search(parts[0]) == null or _finish.search(parts[1]) == null: return []
+	return [parts[0], parts[1]]
+
+## Whether a solo finish of `level` waits to be claimed (its launch-time first-clear claim is not queued beside it).
+func solo_waiting(server: String, owner: String, level: String) -> bool:
+	for key: String in _scope(server, owner).get("clears", []):
+		if key.begins_with("solo:") and solo_key_parts(key).front() == level: return true
+	return false
 
 ## Queues a first clear to claim, unless it waits already or the server settled it.
 func queue_clear(server: String, owner: String, key: String) -> bool:
@@ -460,6 +487,9 @@ func clear_claims(server: String, owner: String, limit: int = MAX_CLEARS) -> Arr
 	var scope := _scope(server, owner)
 	if scope.is_empty(): return []
 	return scope.clears.slice(0, limit).map(func(key: String) -> Dictionary:
+		if key.begins_with("solo:"):
+			var parts := solo_key_parts(key)
+			return {"key": key, "claim": {"level_id": parts[0], "finish": parts[1]}}
 		return {"key": key, "claim": {"room_id": key.substr(5)} if key.begins_with("room:") else {"level_id": key.substr(6)}})
 
 ## The server's answer to one first clear: credited or refused settles it for good (a refusal
@@ -472,7 +502,10 @@ func settle_clear(server: String, owner: String, key: String, answer: Variant) -
 	var room := ""
 	var solo := ""
 	if answer.get("status") in ["credited", "refused"]:
-		_remember_cleared(scope, key)
+		# A solo finish settles its chapter's first clear for good ("level:"); the finish id itself is never claimed twice (the server counts it once).
+		var parts := solo_key_parts(key) if key.begins_with("solo:") else []
+		var level_key: String = "level:" + str(parts[0]) if not parts.is_empty() else key
+		if not level_key in scope.cleared: _remember_cleared(scope, level_key)
 		var receipt := checked_receipt(answer.get("receipt"))
 		if not receipt.is_empty() and not (scope.wallet as Dictionary).is_empty(): scope.wallet.balance = receipt.balance
 		# A first clear may pay an achievement (its first chapter together): the Fruit store keeps it.
@@ -491,10 +524,12 @@ func settle_clear(server: String, owner: String, key: String, answer: Variant) -
 			# The XP the clear gave (the friend of the player whose turn finished the room has it only here).
 			if receipt.has("xp"): line["xp"] = receipt.xp
 			_keep_result(scope, room, ROOM_CLEAR, line)
-		# A chapter's first solo clear: its XP, for the solo end card.
-		if key.begins_with("level:") and receipt.has("xp"):
-			solo = SOLO_CLEAR + key.substr(6)
-			_keep_result(scope, SOLO_ROOM, solo, {"earned": 0, "balance": receipt.balance, "clears": [], "xp": receipt.xp})
+		# A solo finish's XP (a first clear, or a repeat with its note), for the solo end card: kept under its finish id, else under the chapter.
+		# A repeat's Pollen (SOLO_REPEAT_XP: 10 a stage, 30 a day) shows in the card's Pollen row; a first clear's Pollen is not shown on the solo card.
+		if (key.begins_with("level:") or not parts.is_empty()) and receipt.has("xp"):
+			solo = SOLO_CLEAR + (str(parts[1]) if not parts.is_empty() else key.substr(6))
+			var repeat_pollen: int = int(receipt.earned) if not parts.is_empty() and lines.is_empty() else 0
+			_keep_result(scope, SOLO_ROOM, solo, {"earned": repeat_pollen, "balance": receipt.balance, "clears": [], "xp": receipt.xp})
 	else:
 		scope.clears.append(key)
 	_save()

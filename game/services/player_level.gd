@@ -196,7 +196,7 @@ func _remember_current(server: String, owner: String) -> bool:
 	remember(server, owner, int(told.level), float(told.have) / float(told.need) if int(told.need) > 0 else 1.0)
 	return true
 
-## A receipt's XP part as kept ({gain, total, level}), or {} when it is not the contract's.
+## A receipt's XP part as kept ({gain, total, level, note?, day_bonus?}), or {} when it is not the contract's.
 static func checked_xp(value: Variant) -> Dictionary:
 	if not value is Dictionary: return {}
 	for field: String in ["gain", "total", "level"]:
@@ -205,6 +205,11 @@ static func checked_xp(value: Variant) -> Dictionary:
 	if int(value.level) < 1 or int(value.level) > MAX_LEVEL or int(value.total) < int(value.gain): return {}
 	var kept := {"gain": int(value.gain), "total": int(value.total), "level": int(value.level)}
 	if value.get("hard") == true: kept["hard"] = true
+	# A solo repeat clear's reason for paying less (SOLO_REPEAT_XP): "repeat", or "cap" when the day's cap cut or ended it.
+	if value.get("note") in ["repeat", "cap"]: kept["note"] = value.note
+	# The first-of-the-day bonus inside `gain` (an older server sends none); a bad value is dropped, never a reason to hide the row.
+	var bonus: Variant = value.get("day_bonus")
+	if Typed.whole_number(bonus) and float(bonus) > 0.0 and int(bonus) <= int(value.gain): kept["day_bonus"] = int(bonus)
 	return kept
 
 # --- What the screens read ---------------------------------------------------------------------

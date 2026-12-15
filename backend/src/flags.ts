@@ -44,6 +44,8 @@ export const FLAG_VARS = Object.freeze({
   pollenEarn: "POLLEN_EARN",
   /** Stage pay (POLLEN-RULES.md "Stage pay", PROPOSED): a completed stage pays both members once, from the closing turn's frozen facts, in place of paying the first and closing turns; repeat duel wins over a pair taper. Off, turns pay as before. Needs POLLEN_EARN. */
   stagePollen: "STAGE_POLLEN",
+  /** Solo repeat XP (player-stats.ts noteSolo, POLLEN-RULES.md "Solo repeat XP", PROPOSED): a solo finish of a chapter already cleared pays a quarter of a first clear's XP, up to a daily cap, and its receipt says why it paid less. Needs PLAYER_LEVELS. Off, a repeat pays nothing. Flip it with min app 0.9.0 (older apps send no finish id). */
+  soloRepeatXp: "SOLO_REPEAT_XP",
   /** The wardrobe (pollen/wardrobe.ts, pollen/earned.ts): owned and earned items and the look on the wallet read, wearing and taking off, and the replay job delivering board rewards. Every Hard is recorded while earning is on. Needs POLLEN_EARN. */
   pollenWardrobe: "POLLEN_WARDROBE",
   /** The shop (pollen/spend.ts): buying, prices and the catalogue on the wallet read, and the name change price. Needs POLLEN_WARDROBE. */

@@ -221,6 +221,19 @@ func _xp_line() -> void:
 	root.add_child(still)
 	_check((still.find_child("XpGain", true, false) as Label).text == "+40 XP" and (still.find_child("XpCount", true, false) as Label).text == "65 / 90 XP" and not still.has_meta(XpLine.LEVELED), "A static row shows what the credit gave and where the bar stands: %s" % (still.find_child("XpCount", true, false) as Label).text)
 	_check(is_equal_approx((still.find_child("XpBar", true, false) as Control).get("fill"), 65.0 / 90.0) and (still.find_child("LevelBadge", true, false) as Control).get("level") == 2, "its bar and badge sit after the credit")
+	# The first-of-the-day bonus rides inside the gain and gets one small note; no bonus, no note; a repeat's note wins; a bad value is dropped.
+	_check(still.find_child("XpNote", true, false) == null, "No bonus in the receipt: no note")
+	var day_receipt := {"xp": {"gain": 70, "total": 170, "level": 2, "day_bonus": 30}}
+	var day_row: Control = XpLine.build(day_receipt, rules, Color.WHITE)
+	root.add_child(day_row)
+	var day_note := day_row.find_child("XpNote", true, false) as Label
+	_check(day_note != null and day_note.text == "+30 first game today" and (day_row.find_child("XpGain", true, false) as Label).text == "+70 XP", "A receipt with the day bonus shows the note under the total: %s" % (day_note.text if day_note else "none"))
+	var both: Control = XpLine.build({"xp": {"gain": 10, "total": 170, "level": 2, "note": "repeat", "day_bonus": 5}}, rules, Color.WHITE)
+	root.add_child(both)
+	_check((both.find_child("XpNote", true, false) as Label).text == "Repeat clear" and both.find_children("XpNote", "", true, false).size() == 1, "A repeat note takes the place of the day note")
+	_check(not PlayerLevel.checked_xp({"gain": 40, "total": 140, "level": 2, "day_bonus": 99}).has("day_bonus") and not PlayerLevel.checked_xp({"gain": 40, "total": 140, "level": 2, "day_bonus": "x"}).has("day_bonus"), "A day bonus bigger than the gain or not a number is dropped")
+	day_row.queue_free()
+	both.queue_free()
 	_check(not still.is_processing(), "and nothing moves")
 	still.queue_free()
 	# A Hard room stage's credit carries `hard`, and the row adds the small note.
