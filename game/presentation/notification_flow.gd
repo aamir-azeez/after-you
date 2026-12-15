@@ -81,7 +81,7 @@ func configure_service(service: Node, native: Node) -> void:
 	service.foreground_hint.connect(foreground_hint)
 	service.route_available.connect(func():
 		# A monthly Pollen tap only opens Home, so it has no room to announce.
-		if service.pending_route().get("kind") in [TurnNotifications.POLLEN_KIND, TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND]: return
+		if service.pending_route().get("kind") in [TurnNotifications.POLLEN_KIND, TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND, TurnNotifications.LEFT_KIND]: return
 		# Only where Main's own screens show; a room or Friends says why on its own.
 		if is_instance_valid(host.toast) and is_instance_valid(host.ui) and host.ui.visible: host._toast(PlayerCopy.MAIN_6FE6B224FD24))
 
@@ -190,6 +190,11 @@ func foreground_hint(route: Dictionary) -> void:
 	if route.get("kind") == TurnNotifications.GAVE_UP_KIND:
 		ExpiredGames.note(str(host.api.player_id), ExpiredGames.PARTNER_GAVE_UP, str(route.duel_id), {"line": host.duels_flow.partner_gave_up_line(str(route.duel_id))})
 		return
+	# A queue room's other player left it, with the app open: the shared toast at once, wherever the player is. The room
+	# list read tells the same leave too (room_inbox_client.gd match_left) and finds it seen.
+	if route.get("kind") == TurnNotifications.LEFT_KIND:
+		_match_left(route)
+		return
 	if route.get("kind") == "friend_room_available":
 		# Android shows no banner while the app is open, so say it here: the pop-up
 		# offers View, in a room too.
@@ -218,7 +223,7 @@ func hosting_view_ready(_events: Array) -> void:
 func route_safe(route: Dictionary) -> bool:
 	# Home for monthly Pollen; never from the lobby, whose own Back closes it.
 	if route.get("kind") == TurnNotifications.POLLEN_KIND: return host.mode != RelayLobbyFlow.MODE_LOBBY and _can_leave(false) and host.turn_notifications.accepts(route)
-	if route.get("kind") in [TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND]: return _can_leave(false) and host.turn_notifications.accepts(route)
+	if route.get("kind") in [TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND, TurnNotifications.LEFT_KIND]: return _can_leave(false) and host.turn_notifications.accepts(route)
 	if not _can_leave(route.get("kind") == "friend_room_available"): return false
 	return host.turn_notifications.accepts(route)
 
@@ -288,6 +293,10 @@ func service_friends() -> void:
 func friends_ready() -> bool:
 	return _can_leave(true)
 
+## "Your match left this room.", once per room (expired_games.gd), with Find a new match.
+func _match_left(route: Dictionary) -> void:
+	ExpiredGames.note(str(host.api.player_id), ExpiredGames.QUEUE_ROOM_LEFT, str(route.room_id))
+
 ## View on the pop-up, run once leaving this screen is safe (friends_ready):
 ## Friends opens. A View from another identity, or with Friends up, does nothing.
 func view_friends(identity: String) -> void:
@@ -328,6 +337,12 @@ func service_route() -> void:
 		elif not host.application_backgrounded and _deferred_event != route.event_id:
 			_deferred_event = route.event_id
 			host._toast(PlayerCopy.MAIN_55E41B8A33F9)
+		return
+	# A tapped queue room partner's leave has nothing to open (the room is gone): it is the toast, which offers a new
+	# match, and is used up at once.
+	if route.get("kind") == TurnNotifications.LEFT_KIND:
+		host.turn_notifications.acknowledge_route(str(route.event_id))
+		_match_left(route)
 		return
 	# A tapped teammate's give-up opens Duels, where the result card is; the toast already told it if the app was open.
 	if route.get("kind") == TurnNotifications.GAVE_UP_KIND:

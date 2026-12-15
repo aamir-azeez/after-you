@@ -8,7 +8,7 @@ import type { DuelView } from "../src/duels/model";
 import { POLLEN_CLIENT, configJson as baseConfigJson, openCostly } from "./config";
 import { madePublicDuel } from "./public-duel";
 
-// The teammate's give-up push (duels/routes.ts giveUpRoute tellTeammate, player.ts deliverGaveUpNotification): one push to the
+// The teammate's give-up push (duels/routes.ts giveUpRoute, public-match-rules.ts tellPartner, player.ts deliverPartnerLeftNotification): one push to the
 // giver's teammate on the request that ended the duel, never to the giver or the other pair, once per duel. FCM is a mock; synthetic ids only.
 type Account = { player_id: string; device_token: string };
 const SECRET = "synthetic-pollen-secret-for-tests-only-0010";
@@ -111,7 +111,7 @@ describe("the teammate's give-up push", () => {
     await ok(giveUp(b2, duel));
     expect(gaveUpPushes().length).toBe(1);
     // The same hint sent again to the same Player is dropped by its finished-push memory.
-    await env.PLAYERS.getByName(b2.player_id).deliverGaveUpNotification(b2.player_id, makeGaveUpHint(duel.duel_id));
+    await env.PLAYERS.getByName(b2.player_id).deliverPartnerLeftNotification(b2.player_id, makeGaveUpHint(duel.duel_id));
     expect(gaveUpPushes().length).toBe(1);
     expect(pushes.some(message => message.token === "synthetic-android-token-a1" || message.token === "synthetic-android-token-a2")).toBe(false);
   });
@@ -143,7 +143,7 @@ describe("the teammate's give-up push", () => {
     const seen = (await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${made.duel_id}`, "GET", a1))).duel;
     expect(seen.sides[0]).toMatchObject({ left: true, gave_up_by: 1, seats: [{ open: false, you: true }, { open: false, you: false }] });
     expect(seen.public).toMatchObject({ seats_open: 0 });
-    // The giver's own row counts it toward the cap (rules.ts MAX_GIVE_UPS); the teammate's does not.
+    // The giver's own row counts it toward the cap (public-match-rules.ts max_leaves); the teammate's does not.
     const giveUps = async (account: Account) => (await env.LEADERBOARD_MEMBERS.getByName(account.player_id).partyRead(Date.now())).give_ups ?? [];
     expect((await giveUps(a2)).map(item => item.duel_id)).toEqual([made.duel_id]);
     expect(await giveUps(a1)).toEqual([]);

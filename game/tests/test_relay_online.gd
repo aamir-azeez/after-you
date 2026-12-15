@@ -876,18 +876,18 @@ func _check_report_block_buttons(preview, context: String) -> void:
 	_check(report.get_parent() == strip and block.get_parent() == strip and report.size.x >= 44.0 and report.size.y >= 44.0 and block.size.x >= 44.0 and block.size.y >= 44.0 and report.text.is_empty() and report.icon != null and block.icon != null,"They sit in the friend strip row as icon buttons with usable tap targets: "+context)
 	report.pressed.emit()
 	await process_frame
-	var screen: CanvasLayer = preview._safety_screen
-	_check(is_instance_valid(screen) and preview.mode == "safety" and screen.open_on == "report" and screen._page == "report" and screen.layer >= 50,"Report opens the shared reasons page over the room: "+context)
-	if is_instance_valid(screen):
-		screen.close()
+	var popup: CanvasLayer = preview._report_popup
+	_check(is_instance_valid(popup) and preview.mode == "safety" and popup.find_child("Reason_harassment",true,false) != null and popup.layer >= 50,"Report opens the shared report pop-up over the room: "+context)
+	if is_instance_valid(popup):
+		popup.go_back()
 		await process_frame
-	_check(preview.mode != "safety" and not is_instance_valid(preview._safety_screen),"Cancel returns to the room: "+context)
+	_check(preview.mode != "safety" and not is_instance_valid(preview._report_popup),"Closing it returns to the room: "+context)
 	block = _button_named(preview,RoomActions.label("block"))
 	_check(block != null,"The panel is drawn again with Block: "+context)
 	if block == null: return
 	block.pressed.emit()
 	await process_frame
-	screen = preview._safety_screen
+	var screen: CanvasLayer = preview._safety_screen
 	_check(is_instance_valid(screen) and screen.open_on == "block" and screen._page == "block","Block asks first, on its own question: "+context)
 	if is_instance_valid(screen):
 		screen.close()

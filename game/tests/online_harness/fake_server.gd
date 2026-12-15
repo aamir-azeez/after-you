@@ -659,7 +659,7 @@ func _inbox(player: String, headers: Dictionary) -> Dictionary:
 	for link: Dictionary in players[player].links:
 		var room: Variant = rooms.get(link.room_id)
 		if not room is Dictionary or room.deleted or player not in [room.host_id, room.guest_id]:
-			var closed: bool = room is Dictionary and room.deleted and headers.get("x-afteryou-room-inbox") == "2"
+			var closed: bool = room is Dictionary and room.deleted and headers.get("x-afteryou-room-inbox") in ["2", "3"]
 			result.append({"room_id": link.room_id, "family": "relay", "api_version": 2, "chapter": {"id": null, "version": null},
 				"membership": {"host_id": null, "guest_id": null, "you_are_host": link.host}, "status": "closed" if closed else "unavailable",
 				"revision": null, "remote_activity_sequence": 0, "activity_at": null})

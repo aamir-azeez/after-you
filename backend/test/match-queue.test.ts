@@ -18,6 +18,7 @@ import { noteFullJourney } from "../src/pollen/wallet";
 import { LIVE_PATH } from "../src/live";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
 import { QUEUE_RULES, queueName, type QueueMode } from "../src/queue/rules";
+import { PUBLIC_MATCH_RULES } from "../src/public-match-rules";
 import { sideAnswered, sweepQueues } from "../src/queue/routes";
 import { SpendKept, onceMore } from "../src/duels/energy-charge";
 import type { MatchQueue, QueueEntry, QueueMatch } from "../src/queue/match-queue";
@@ -298,12 +299,45 @@ describe("the match queue", () => {
     await join("e1", ["p1"], t0);
     await join("e2", ["p2"], t0 + 60_000, true);
     await join("e3", ["p3"], t0 + 120_000);
-    const claimed = await inQueue("friend", queue => queue.claim("friend", t0 + 180_000));
-    // p2 waited less than p1 but has the bonus, so the pair is p1 and p2; p2 joined last and hosts.
+    const claimed = await inQueue("friend", queue => queue.claim("friend", t0 + 600_000));
+    // (Long after every join, so the online bonus plays no part.) p2 waited less than p1 but has the bonus, so the pair is p1 and p2; p2 joined last and hosts.
     expect(claimed?.players).toEqual(["p2", "p1"]);
     // A join carries no money, only the Full Journey mark.
-    expect(Object.keys(await storedEntry("friend", "e3")).sort()).toEqual(["boards", "charged", "ended_at", "energy_key", "entry_id", "fj", "joined_at", "levels", "match_id",
+    expect(Object.keys(await storedEntry("friend", "e3")).sort()).toEqual(["boards", "charged", "ended_at", "energy_key", "entry_id", "fj", "joined_at", "last_seen", "levels", "match_id",
       "matched_at", "players", "refund_due", "refunded", "state", "waiting_since"]);
+  });
+
+  it("slightly prefers players seen online lately: a read within the window adds a bonus smaller than a long wait", async () => {
+    const t0 = Date.UTC(2026, 11, 1), MIN = 60_000, { online_window_ms: WINDOW, online_bonus_ms: BONUS } = QUEUE_RULES;
+    const enter = (queue: MatchQueue, id: string, at: number) => queue.enter("friend", { entry_id: id, players: ["p" + id], levels: [RELAY], boards: [RELAY], fj: false, energy_key: "qf-" + id, charged: false }, at);
+    // Joins e1 and e2 together (e1 first in ties), a third joins at the claim; `seen` says which was last read when.
+    const pick = (seen: Record<string, number | null>, claimAt: number) => inQueue("friend", queue => {
+      enter(queue, "e1", t0); enter(queue, "e2", t0); enter(queue, "a", claimAt);
+      for (const id of ["e1", "e2"]) (queue as unknown as { fresh: Set<string> }).fresh.delete(id);
+      for (const [id, at] of Object.entries(seen)) {
+        const held = (queue as unknown as { entries: Map<string, QueueEntry> }).entries.get(id)!;
+        if (at === null) delete held.last_seen; else queue.view("p" + id, at);
+      }
+      return queue.claim("friend", claimAt)!.players.filter(player => player !== "pa");
+    });
+    expect(BONUS).toBeLessThan(60 * MIN);
+    // Equal waits: the one read recently is picked over the older id.
+    expect(await pick({ e1: null, e2: t0 + 10 * MIN - MIN }, t0 + 10 * MIN)).toEqual(["pe2"]);
+    await reset();
+    // Read just outside the window, or an entry stored with no last_seen: no bonus, the tie goes to the older id.
+    expect(await pick({ e1: null, e2: t0 + 10 * MIN - WINDOW }, t0 + 10 * MIN)).toEqual(["pe1"]);
+    await reset();
+    expect(await pick({ e1: null, e2: null }, t0 + 10 * MIN)).toEqual(["pe1"]);
+    await reset();
+    // An hour's wait with no read beats an online player who has just joined.
+    const hour = await inQueue("friend", queue => {
+      enter(queue, "old", t0); enter(queue, "new", t0 + 60 * MIN - 1000); enter(queue, "a", t0 + 60 * MIN);
+      for (const id of ["old", "new"]) (queue as unknown as { fresh: Set<string> }).fresh.delete(id);
+      (queue as unknown as { entries: Map<string, QueueEntry> }).entries.get("old")!.last_seen = undefined;
+      queue.view("pnew", t0 + 60 * MIN - 500);
+      return queue.claim("friend", t0 + 60 * MIN)!.players.filter(player => player !== "pa");
+    });
+    expect(hour).toEqual(["pold"]);
   });
 
   it("seats duel solos as {1,3} and {2,4} with the later joiner of each team first, and keeps a queued pair together", async () => {
@@ -364,8 +398,9 @@ describe("the match queue", () => {
     expect((await storedEntry("friend", matched.entry_id)).state).toBe("expired");
   });
 
-  it("ends a queue match room for both players after 30 days with no turn, and a turn on day 29 restarts the clock", async () => {
-    const t0 = Date.now(), DAYS = 86_400_000;
+  it("ends a queue match room for both players after the public match idle time (7 days) with no turn, and a turn on day 6 restarts the clock", async () => {
+    const t0 = Date.now(), DAYS = 86_400_000, IDLE = PUBLIC_MATCH_RULES.idle_ms;
+    expect(IDLE).toBe(7 * DAYS);
     const [a, b, c, d] = [await player(), await player(), await player(), await player()];
     await ok(join(a, "friend"));
     const first = (await ok(join(b, "friend"))).entries[0].match!.room_id;
@@ -374,12 +409,12 @@ describe("the match queue", () => {
     const stage = (id: string, who: Account) => call(`/v2/rooms/${id}`, "GET", who);
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      // d (the newest join) hosts the second room and takes the first turn on day 29.
-      vi.setSystemTime(t0 + 29 * DAYS);
+      // d (the newest join) hosts the second room and takes the first turn the day before the limit.
+      vi.setSystemTime(t0 + IDLE - DAYS);
       const room = await ok<{ revision: number; branch: number }>(stage(second, d));
       await ok(call(`/v2/rooms/${second}/turns`, "POST", d, { base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording: RELAY_STAGES[0].a }));
-      // Day 30 and a bit: the first room (no turn) ends for both; the second (a turn the day before) lives.
-      vi.setSystemTime(t0 + 30 * DAYS + 60_000);
+      // Just past the limit: the first room (no turn) ends for both; the second (a turn the day before) lives.
+      vi.setSystemTime(t0 + IDLE + 60_000);
       expect(await codeOf(stage(first, b))).toBe("404 room_not_found");
       expect(await codeOf(stage(first, a))).toBe("404 room_not_found");
       // Both lists keep the row, read as closed and expired (told once by the app), and the room holds no turns.
@@ -389,8 +424,10 @@ describe("the match queue", () => {
       }
       expect((await stage(second, c)).status).toBe(200);
       expect((await ok<{ rooms: { room_id: string; status: string }[] }>(call("/v1/room-inbox", "GET", c, undefined, ON, { "X-AfterYou-Room-Inbox": "2" }))).rooms.find(row => row.room_id === second)?.status).not.toBe("closed");
-      // 30 days after that turn it ends too.
-      vi.setSystemTime(t0 + 59 * DAYS + 60_000);
+      // The limit after that turn, it ends too: counted from the last activity, not from the start.
+      vi.setSystemTime(t0 + 2 * IDLE - DAYS - 60_000);
+      expect((await stage(second, c)).status).toBe(200);
+      vi.setSystemTime(t0 + 2 * IDLE - DAYS + 60_000);
       expect(await codeOf(stage(second, d))).toBe("404 room_not_found");
       expect((await ok<{ rooms: { room_id: string; expired?: true }[] }>(call("/v1/room-inbox", "GET", d, undefined, ON, { "X-AfterYou-Room-Inbox": "2" }))).rooms.find(row => row.room_id === second)?.expired).toBe(true);
     } finally { vi.useRealTimers(); }

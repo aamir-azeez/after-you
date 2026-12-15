@@ -1,6 +1,8 @@
 extends SceneTree
 const Client = preload("res://services/room_inbox_client.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 var ready := true
 var epoch := 1
 var response: Dictionary
@@ -123,6 +125,7 @@ func _run() -> void:
 	check(not Client.valid_page({"schema_version":1,"rooms":[invalid_snapshot]}),"metadata projection rejects unexpected nested fields")
 	await _transferred_room_case()
 	await _account_switch_case()
+	await _match_left_case()
 	if failures == 0: print("ROOM_INBOX_CLIENT_TESTS_PASSED")
 	quit(1 if failures else 0)
 
@@ -162,6 +165,35 @@ func _transferred_room_case() -> void:
 	hub.local = func() -> Array: return [history]
 	var resolved: Array = hub.view().rooms
 	check(resolved.size() == 1 and resolved[0].chapter_title == "The Wishing Well" and resolved[0].status == "completed","local history names a cached <null> row: %s" % [resolved])
+	api.queue_free()
+
+## A queue room its other player closed (or left by erasing their account) reads closed with `match_left`: told once,
+## through the shared expired-games toast ("Your match left this room."), however often the list is read.
+func _match_left_case() -> void:
+	for suffix: String in ["", ".tmp", ".backup"]:
+		if FileAccess.file_exists(ExpiredGames.PATH + suffix): DirAccess.remove_absolute(ExpiredGames.PATH + suffix)
+	var api := FakeApi.new()
+	api.base_url = "https://left.test" + str(Time.get_ticks_usec())
+	root.add_child(api)
+	var hub := Client.new(api,identity,transport)
+	var left := server_room("nnnnnnnnnnnnnnnnnnnnnn",1,"closed")
+	left.match_left = true
+	var ended := server_room("oooooooooooooooooooooo",1,"closed")
+	ended.expired = true
+	check(Client.valid_page({"schema_version":1,"rooms":[left,ended]}),"A closed queue room may say its other player left, or that it ended by itself")
+	for bad: Variant in [false, 1, "true", null]:
+		var wrong := left.duplicate(true)
+		wrong.match_left = bad
+		check(not Client.valid_page({"schema_version":1,"rooms":[wrong]}),"match_left is true or absent: "+str(bad))
+	var told: Array = []
+	ExpiredGames.listener = func(kind: String, extra: Dictionary) -> void: told.append(ExpiredGames.words(kind, extra))
+	response = {"ok":true,"data":{"schema_version":1,"rooms":[left,ended]}}
+	check(await hub.refresh() and await hub.refresh(),"the list reads both closed rooms")
+	check(told == [{"line":PlayerCopy.QUEUE_ROOM_LEFT,"go":PlayerCopy.EXPIRED_GO_QUEUE},{"line":PlayerCopy.EXPIRED_QUEUE_ROOM,"go":PlayerCopy.EXPIRED_GO_QUEUE}],"Each is told once with its own line and Find a new match: %s" % [told])
+	check(PlayerCopy.QUEUE_ROOM_LEFT == "Your match left this room." and PlayerCopy.EXPIRED_QUEUE_ROOM == "Your match ended after a week with no turns.","The lines name the leave and the week")
+	ExpiredGames.listener = Callable()
+	for suffix: String in ["", ".tmp", ".backup"]:
+		if FileAccess.file_exists(ExpiredGames.PATH + suffix): DirAccess.remove_absolute(ExpiredGames.PATH + suffix)
 	api.queue_free()
 
 ## The player changes on this phone while a refresh is out: the reply belongs

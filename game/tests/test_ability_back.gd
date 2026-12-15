@@ -24,6 +24,7 @@ const Look = preload("res://presentation/spirit_look.gd")
 const SlotLooks = preload("res://presentation/slot_looks.gd")
 const AbilityState = preload("res://services/ability_state.gd")
 const AbilityEquip = preload("res://services/ability_equip.gd")
+const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const AbilityStateTest = preload("res://tests/test_ability_state.gd")
 
 ## A hat's added triangles (tests/test_pip_outfit.gd HAT_TRIANGLES).
@@ -59,6 +60,7 @@ func _check(value: bool, message: String) -> void:
 func _run() -> void:
 	_outfit_rules()
 	_models()
+	await _card_yaw()
 	_worn()
 	_swap_worn()
 	_sleeping()
@@ -69,6 +71,22 @@ func _run() -> void:
 		if child is Spirit: child.free()
 	print("ABILITY BACK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## An item card's pip that wears only an ability pack rests turned to its back; a card of any other item, a card with
+## other items, and a player's pip wearing only a pack (not a card) keep the front view.
+func _card_yaw() -> void:
+	var size := Vector2i(96, 118)
+	var worn := {"hat": "daisy", "back": "sleep:1"}
+	for pair: Array in [[{"back": "sleep:1"}, true], [{"back": "throw:3"}, true], [Outfit.of("daisy"), false], [worn, false], [{}, false], [{"back": "sleep:1"}, false, false]]:
+		var pip := PipAvatar.new(true, Look.PEACH, Vector2(size), true)
+		pip.item_card = pair.size() < 3
+		pip.outfit = pair[0]
+		root.add_child(pip)
+		var yaw: float = PipAvatar.BACK_YAW if pair[1] else PipAvatar.REST_YAW
+		_check(pip._wanted == Snapshots.key(Look.PEACH, pair[0], pip.still_size(), yaw, pip.place, pip.face, pip.fixed_fov), "a still pip wearing %s rests at %s" % [str(pair[0]), "the back view" if pair[1] else "the front view"])
+		pip.free()
+	_check(Outfit.back_only({"back": "sleep:2"}) and not Outfit.back_only({"back": "nap:1"}) and not Outfit.back_only(worn), "back_only is a valid pack with nothing else")
+	_check(absf(PipAvatar.BACK_YAW) > PI / 2.0, "the back view faces away from the camera")
 
 func _outfit_rules() -> void:
 	_check(Outfit.back_of("sleep", 2) == "sleep:2", "back_of names ability and level")

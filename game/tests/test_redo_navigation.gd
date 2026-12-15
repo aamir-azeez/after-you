@@ -59,7 +59,7 @@ func _run() -> void:
 	await _settle()
 	var redo_action := _find_button(preview.overlay,"Ask for a redo")
 	_check(redo_action!=null and not _is_cream_primary(redo_action),"The ready card offers Ask for a redo under Record as a plain row")
-	# The pause card keeps Report or block as the flag at its top right, and it opens the reasons page straight away.
+	# The pause card keeps Report or block as the flag at its top right, and it opens the shared report pop-up straight away.
 	preview._pause()
 	await _settle()
 	var flag: Button = preview.overlay.find_child("CardReport",true,false)
@@ -67,11 +67,11 @@ func _run() -> void:
 	_check(_find_button(preview.overlay,PlayerCopy.REPORT_OR_BLOCK)==null,"The pause card has no Report or block row any more")
 	if flag!=null: flag.pressed.emit()
 	await _settle()
-	_check(preview.mode=="safety" and is_instance_valid(preview._safety_screen),"The flag opens the report and block sheet")
-	_check(preview._safety_screen.open_on=="report" and preview._safety_screen._page=="report","The flag opens on the reasons, not the community page")
-	if is_instance_valid(preview._safety_screen):
-		preview._safety_screen.queue_free()
-		preview._close_safety()
+	_check(preview.mode=="safety" and is_instance_valid(preview._report_popup),"The flag opens the report pop-up")
+	_check(is_instance_valid(preview._report_popup) and preview._report_popup.find_child("Reason_harassment",true,false)!=null and not is_instance_valid(preview._safety_screen),"The flag opens on the reasons, not the community page")
+	if is_instance_valid(preview._report_popup):
+		preview._report_popup.go_back()
+		await _settle()
 	await _settle()
 	_check(preview.mode=="ready" and not preview._room_state.is_empty(),"Closing the request panel returns to the ready panel")
 	# A paused turn's card offers Ask for a redo too, as the ready card does.

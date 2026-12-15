@@ -8,6 +8,8 @@ extern NSString *const AYPollenKind;
 extern NSString *const AYMatchKind;
 /// A duel teammate gave up: its only field beside the usual ones is the duel id.
 extern NSString *const AYGaveUpKind;
+/// A queue match room's other player left it: its only field beside the usual ones is the room id.
+extern NSString *const AYLeftKind;
 
 /// Validation shared by every native service. The rules match the Android bridge
 /// (BridgePolicy.kt, InviteLink.kt, NotificationPolicy.kt). Nothing here grants access.

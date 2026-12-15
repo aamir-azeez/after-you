@@ -16,7 +16,7 @@ extends RefCounted
 ## Only drawing: nothing reaches the simulation. The cleared fog is one small
 ## mask (MASK_CELL metres a texel, the floors plus MASK_MARGIN), painted on the
 ## CPU a bounded number of texels a frame and sent to the GPU at most every
-## UPLOAD_GAP seconds. It is the brightest of its stamps, one a metre walked
+## UPLOAD_GAP seconds. It is the brightest of its stamps, one every STAMP_STEP walked, placed within a texel (_kernel), so the way ahead opens smoothly
 ## (each a function of its square alone), so the order they are painted in
 ## never matters: a new turn whose history only grew paints just what is new,
 ## and a retry goes back to the mask as it stood before the turn. The mask
@@ -60,13 +60,22 @@ const MAX_LANTERNS := 4
 ## UPLOAD_GAP seconds while it changes.
 const MASK_CELL := 0.5
 const MASK_MARGIN := 7.0
-const STAMP_STEP := 1.0
+const STAMP_STEP := 0.125
 const RISE_STEP := 0.1
 const TEXELS_A_FRAME := 2400
 const POINT_COST := 4
-const UPLOAD_GAP := 0.1
+const UPLOAD_GAP := 0.033
 ## How long a new camera view holds before the mask is painted for it (s).
 const VIEW_SETTLE := 0.25
+## The way walked clears PATH_RADIUS plus or minus WOBBLE (a share), by two
+## slow noises (wavelengths in metres), in steps of WOBBLE_QUANT metres so
+## only a few kernels are ever made.
+const WOBBLE := 0.4
+const WOBBLE_LONG := 2.6
+const WOBBLE_SHORT := 1.1
+const WOBBLE_QUANT := 0.05
+## Places a stamp may take inside a texel, each way (see _kernel).
+const SUBSTEPS := 4
 
 const SHADER := """
 shader_type spatial;
@@ -264,7 +273,7 @@ func paths_changed(change: Dictionary) -> void:
 	for index in range(int(change.from_points), _paths.live_points.size()):
 		var entry: Array = _paths.live_points[index]
 		var key := _point_key(int(entry[1]), int(entry[2]), int(entry[3]))
-		_want_live(_key_at(key), PATH_RADIUS, key)
+		_want_live(_key_at(key), _path_radius(_key_at(key)), key)
 
 ## Each snapshot: the lanterns `levers` (the world's) shows lit push the fog
 ## back, the others let it return. A new turn, a retry and the first snapshot
@@ -383,7 +392,7 @@ func _read_live() -> void:
 	if _paths == null: return
 	for entry: Array in _paths.live_points:
 		var key := _point_key(int(entry[1]), int(entry[2]), int(entry[3]))
-		_want(_key_at(key), PATH_RADIUS, key, true)
+		_want(_key_at(key), _path_radius(_key_at(key)), key, true)
 
 ## This frame's share, at most TEXELS_A_FRAME texels: the live turn's stamps
 ## onto the mask on screen, the queued stamps, then more of the history;
@@ -399,7 +408,7 @@ func _paint_some() -> void:
 			budget -= POINT_COST
 			var key := _point_key(_history[_read], _history[_read + 1], _history[_read + 2])
 			_read += 3
-			if not _stamped.has(key): _want(_key_at(key), PATH_RADIUS, key, false)
+			if not _stamped.has(key): _want(_key_at(key), _path_radius(_key_at(key)), key, false)
 		elif not _live_read:
 			_reach_live()
 		elif _swapping:
@@ -422,6 +431,26 @@ func _point_key(x_cm: int, z_cm: int, h_cm: int) -> Vector3i:
 	var at := _ground * Vector3(x_cm / 100.0, h_cm / 100.0, z_cm / 100.0)
 	return Vector3i(floori(at.x / STAMP_STEP), floori(at.z / STAMP_STEP), floori(at.y / RISE_STEP + 0.001))
 
+## The way walked is cleared a little wider here, a little narrower there: the
+## radius follows a slow value noise of the stamp's ground square (terrain
+## metres), so the same spot always clears the same, in every replay, and the
+## edge never moves faster along the walk than a stamp step can follow.
+func _path_radius(at: Vector3) -> float:
+	var n := 0.65 * _value_noise(at.x / WOBBLE_LONG, at.z / WOBBLE_LONG, 1.0) + 0.35 * _value_noise(at.x / WOBBLE_SHORT, at.z / WOBBLE_SHORT, 7.0)
+	return roundf(PATH_RADIUS * (1.0 - WOBBLE + 2.0 * WOBBLE * n) / WOBBLE_QUANT) * WOBBLE_QUANT
+
+static func _value_noise(x: float, y: float, salt: float) -> float:
+	var x0 := floorf(x)
+	var y0 := floorf(y)
+	var fx := smoothstep(0.0, 1.0, x - x0)
+	var fy := smoothstep(0.0, 1.0, y - y0)
+	var a := lerpf(_cell(x0, y0, salt), _cell(x0 + 1.0, y0, salt), fx)
+	var b := lerpf(_cell(x0, y0 + 1.0, salt), _cell(x0 + 1.0, y0 + 1.0, salt), fx)
+	return lerpf(a, b, fy)
+
+static func _cell(x: float, y: float, salt: float) -> float:
+	return fposmod(sin(x * 12.9898 + y * 78.233 + salt * 37.719) * 43758.5453, 1.0)
+
 func _key_at(key: Vector3i) -> Vector3:
 	return Vector3((key.x + 0.5) * STAMP_STEP, key.z * RISE_STEP, (key.y + 0.5) * STAMP_STEP)
 
@@ -443,8 +472,9 @@ func _want_live(at: Vector3, radius: float, key: Variant) -> void:
 func _paint(stamp: Array, into_next: bool) -> int:
 	var at: Vector3 = stamp[0]
 	var seen := Vector2(at.x, at.z) - (at.y - _base) * _slope
-	var cell := Vector2i(((seen - _rect.position) / MASK_CELL).floor())
-	var kernel: Array = _kernel(float(stamp[1]))
+	var spot := (seen - _rect.position) / MASK_CELL
+	var cell := Vector2i(spot.floor())
+	var kernel: Array = _kernel(float(stamp[1]), spot - Vector2(cell))
 	var offsets: PackedInt32Array = kernel[0]
 	var values: PackedByteArray = kernel[1]
 	var reach: int = kernel[2]
@@ -462,22 +492,27 @@ func _paint(stamp: Array, into_next: bool) -> int:
 			_dirty = true
 	return offsets.size()
 
-## A disc's texels as offsets from its middle texel and their openness, made
-## once per radius for this mask's width.
-func _kernel(radius: float) -> Array:
-	if _kernels.has(radius): return _kernels[radius]
+## A disc's texels as offsets from the texel holding its middle and their
+## openness, made once per radius, width and sub-texel place of the middle
+## (SUBSTEPS a texel each way), so a stamp sits where its square is and the
+## clearing grows in small steps along the way walked, never a texel at a time.
+func _kernel(radius: float, inside: Vector2) -> Array:
+	var sub := Vector2i((inside * SUBSTEPS).floor()).clamp(Vector2i.ZERO, Vector2i(SUBSTEPS - 1, SUBSTEPS - 1))
+	var id := Vector4(radius, _size.x, sub.x, sub.y)
+	if _kernels.has(id): return _kernels[id]
+	var middle := (Vector2(sub) + Vector2(0.5, 0.5)) / SUBSTEPS
 	var r := radius / MASK_CELL
-	var reach := ceili(r)
+	var reach := ceili(r) + 1
 	var offsets := PackedInt32Array()
 	var values := PackedByteArray()
 	for y in range(-reach, reach + 1):
 		for x in range(-reach, reach + 1):
-			var d := Vector2(x, y).length() / r
+			var d := (Vector2(x, y) + Vector2(0.5, 0.5) - middle).length() / r
 			if d >= 1.0: continue
 			offsets.append(y * _size.x + x)
 			values.append(int(round(255.0 * (1.0 - smoothstep(0.5, 1.0, d)))))
-	_kernels[radius] = [offsets, values, reach]
-	return _kernels[radius]
+	_kernels[id] = [offsets, values, reach]
+	return _kernels[id]
 
 func _upload() -> void:
 	_image.set_data(_size.x, _size.y, false, Image.FORMAT_L8, _bytes)

@@ -1,4 +1,5 @@
 import { creditDuelExtra, creditDuelWin, creditGhostWin, duelRoomPay, duelWinPercent, winPercent, type CreditOptions, type DuelExtra, type DuelExtraAnswer, type DuelRoomPay, type DuelWin, type DuelWinAnswer, type GhostWin } from "./pollen/duel-pay";
+import { erasingV2Rooms } from "./public-match-rules";
 import { DurableObject } from "cloudflare:workers";
 import { playerStanding, type Standing } from "./leaderboards/standing";
 import { answerWhileBlank, openLazyStorage } from "./lazy-storage";
@@ -16,7 +17,7 @@ import { PLATFORM_LINKS_OBJECT } from "./platform-links";
 import { readCreation, validChapterCreation, type ChapterCreation } from "./v2/creation-intent";
 import { sameChapter } from "./v2/chapters";
 import type { ChapterKey } from "./v2/chapter-types";
-import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validGaveUpHint, validMatchHint, validRoomHint, validNotificationToken, type GaveUpHint, type IosRegistration, type MatchHint, type RoomHint, type SendResult } from "./notifications";
+import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validGaveUpHint, validMatchHint, validMatchLeftHint, validRoomHint, validNotificationToken, type GaveUpHint, type IosRegistration, type MatchHint, type MatchLeftHint, type RoomHint, type SendResult } from "./notifications";
 import { pushPhones, sendToPhones, type FinishedPushes } from "./notification-phones";
 import { clearRegistrations, initializeNotifications, pruneNotificationCategories, type DeliveryResult } from "./notification-storage";
 import { checkedFriendPublication, checkedFriendSubscription, FRIEND_PUBLICATION_OPS_TABLE, FRIEND_PUBLICATION_TABLE, FRIEND_SUBSCRIPTIONS_TABLE, MAX_FRIEND_SUBSCRIPTIONS, MAX_PUBLICATION_RECEIPTS, PUBLICATION_ID_PATTERN, type FriendPublication, type FriendSubscription } from "./friend-room-event-storage";
@@ -1327,17 +1328,18 @@ export class Player extends DurableObject<Env> {
     await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: "match", hint, authorized: hash => this.authorize(hash) });
   }
   /**
-   * Binding only (duels/routes.ts giveUpRoute, once, on the give-up request itself): the "Your teammate gave up this duel." push to
-   * this player's own phones of the current device, as deliverMatchNotification sends the found-match one: the main notification
-   * setting, best effort, one try per phone, never retried; the event is the duel, so a retried give-up is dropped by the finished-push memory.
+   * Binding only (public-match-rules.ts tellPartner, once, on the request that ended the match): a public match partner's leave
+   * pushed to this player's own phones of the current device, as deliverMatchNotification sends the found-match one: "Your
+   * teammate gave up this duel." for a duel, "Your match left this room." for a queue room. The main notification setting,
+   * best effort, one try per phone, never retried; the event is the duel or room, so a retry is dropped by the finished-push memory.
    */
-  async deliverGaveUpNotification(owner: string, hint: GaveUpHint): Promise<void> {
-    if (!validGaveUpHint(hint) || !notificationsConfigured(this.env)) return;
+  async deliverPartnerLeftNotification(owner: string, hint: GaveUpHint | MatchLeftHint): Promise<void> {
+    if (!(validGaveUpHint(hint) || validMatchLeftHint(hint)) || !notificationsConfigured(this.env)) return;
     const identity = this.identity(); if (!identity || identity.state !== "active" || identity.player_id !== owner) return;
     const now = Date.now();
     const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
     if (!phones?.length) return;
-    await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: "gaveup", hint, authorized: hash => this.authorize(hash) });
+    await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: hint.kind === "duel_partner_gave_up" ? "gaveup" : "left", hint, authorized: hash => this.authorize(hash) });
   }
   recover(recoveryHash: string, nextDeviceHash: string, nextRecoveryHash: string, requestHash: string): Outcome<{ player_id: string; recovered: true }> {
     const identity = this.identity();
@@ -1556,7 +1558,7 @@ export class Player extends DurableObject<Env> {
     try {
       const identity = this.identity();
       if (identity?.state !== "deleting") { clearRoomErasure(storage); return; }
-      const dispatcher = roomDeletionDispatcher(this.env.ROOMS, (link, id) => this.env.ROOMS_V2.getByName(link.room_id).eraseForPlayer(id, link.host));
+      const dispatcher = roomDeletionDispatcher(this.env.ROOMS, erasingV2Rooms(this.env));
       const before = new Set(pending.failed);
       const rooms = deletionOrder(storage, this.listRooms().filter(link => roomLinkVersion(link) === 1 || roomLinkVersion(link) === 2));
       const batch = [...rooms.filter(link => !before.has(link.room_id)), ...rooms.filter(link => before.has(link.room_id))].slice(0, ROOM_DELETION_BATCH);

@@ -625,9 +625,8 @@ const FRUIT_GRANT_NEXT := "From Full Journey.\nNext month: %s Pollen and %s Frui
 
 # Orchard shelf (Fruits boards 4a and 4b: presentation/wardrobe_page.gd,
 # wardrobe_orchard.gd, wardrobe_flow.gd, wardrobe_sheets.gd). Amounts come in grouped.
-## The Wardrobe's fourth chip and the plum panel's title.
+## The Wardrobe's Orchard chip.
 const ORCHARD_TAB := "Orchard"
-const ORCHARD_TITLE := "The Orchard"
 ## Each Orchard tier's word: the card's tag (in capitals) and the big pip's line.
 const ORCHARD_TIERS := {"fruit_hat": "Hat", "fruit_body": "Body", "fruit_small": "Small", "sprig": "Sprig", "fruit_big": "Big", "fruit_plain": "Plain"}
 ## Under the big pip while an Orchard item is picked ("Orchard hat · drag to turn your pip").
@@ -1379,8 +1378,9 @@ const GIVE_UP_SPOT_BODY := "Your spot is given back."
 ## Your teammate gave up: the notice (in-app and as a notification) and the finished card's line.
 const DUEL_PARTNER_GAVE_UP := "%s gave up this duel."
 const DUEL_PARTNER_GAVE_UP_THEM := "Your teammate gave up this duel."
-## Too many give ups lately (backend duels/rules.ts MAX_GIVE_UPS): starting or joining a duel waits.
-const GIVE_UP_CAPPED := "You've given up a few duels today. Try again later."
+## Too many leaves lately, duels given up and public rooms closed together (backend public-match-rules.ts max_leaves):
+## starting a duel or joining either queue waits.
+const GIVE_UP_CAPPED := "You've left a few games today. Try again later."
 ## Names, turns and results.
 const DUEL_YOU := "You"
 const DUEL_PAIR := "%s + %s"
@@ -1477,6 +1477,8 @@ const PUBLIC_BLOCK_LEAVE := "Block and leave"
 const PUBLIC_BLOCKED := "Blocked. You won't be put in a duel together again."
 const PUBLIC_REPORTED := "Thanks. We'll look at your report."
 const PUBLIC_REPORT_TITLE := "Report %s?"
+const REPORT_POPUP_UNNAMED := "Report this player?"
+const REPORT_POPUP_SEND := "Send report"
 const PUBLIC_PAUSED := "You're paused from public games for now. Games with friends still work."
 const REPORT_WARNING_TITLE := "A warning"
 const REPORT_WARNING_BODY := "A few players reported you in public games. If it happens again, you'll be paused from public games for 3 days."
@@ -2319,7 +2321,6 @@ const REACTION_PHOTO_STRIP_BEA648A9F221 := "Report photo or block player"
 const SAFETY_SCREEN_BF2F0442C98C := "Checking with the service, please hold on… Your game and kept photos are unchanged."
 const SAFETY_SCREEN_BF2F0442C98C_NO_PHOTOS := "Checking with the service, please hold on… Your game is unchanged."
 # Community and privacy screen — Heading or explanatory text (render)
-const SAFETY_SCREEN_25F225BDB8EB := "Choose the reason for your report. This will send the room and photo reference to the developer for review, but will not upload another copy of the photo. Do not give out personal details in subsequent evidence."
 # Community and privacy screen — Heading or explanatory text (render)
 const SAFETY_SCREEN_2FEE2DCBAAB6 := "This prevents new shared-room interaction and photo delivery between you in both directions. Their pictures will be concealed in common replays. Images that are already in your personal library remain in your personal library. Copies cannot be recalled from another person's device. Your recorded contributions are kept."
 const SAFETY_SCREEN_2FEE2DCBAAB6_NO_PHOTOS := "This prevents new shared-room interaction between you in both directions. Copies cannot be recalled from another person's device. Your recorded contributions are kept."
@@ -3413,7 +3414,6 @@ const TEXT := {
 	"reaction_photo_strip.12957d25e292": REACTION_PHOTO_STRIP_12957D25E292,
 	"reaction_photo_strip.bea648a9f221": REACTION_PHOTO_STRIP_BEA648A9F221,
 	"safety_screen.bf2f0442c98c": SAFETY_SCREEN_BF2F0442C98C,
-	"safety_screen.25f225bdb8eb": SAFETY_SCREEN_25F225BDB8EB,
 	"safety_screen.2fee2dcbaab6": SAFETY_SCREEN_2FEE2DCBAAB6,
 	"safety_screen.9922536928e7": SAFETY_SCREEN_9922536928E7,
 	"safety_screen.ea0ecd988d13": SAFETY_SCREEN_EA0ECD988D13,
@@ -3982,7 +3982,9 @@ const EXPIRED_CHALLENGE_THEIRS := "A duel challenge waited for you and ended."
 const EXPIRED_DUEL_STALLED := "Nobody played in time, so your duel ended."
 const EXPIRED_DUEL_NOBODY := "Nobody joined your public duel, so it ended."
 const EXPIRED_QUEUE := "Your queue ended with no game played."
-const EXPIRED_QUEUE_ROOM := "Your match ended after a month with no turns."
+const EXPIRED_QUEUE_ROOM := "Your match ended after a week with no turns."
+## The other player of a queue match room closed it or erased their account: the notice (in-app and as a notification).
+const QUEUE_ROOM_LEFT := "Your match left this room."
 const EXPIRED_INVITE := "This invitation ran out. Ask for a new room code."
 const EXPIRED_GO_CHALLENGE := "Challenge again"
 const EXPIRED_GO_DUEL := "New duel"

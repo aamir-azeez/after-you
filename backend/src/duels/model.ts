@@ -35,7 +35,7 @@ import { validPenalty, validSplits } from "./ticks";
  * partner (`gave_up_by`, the pip's slot, tells the partner who): the other pair wins a friend or public duel (reason
  * "left", so no win bonus, which pays only "faster"), a ghost race ends with no result. A phone's old "leave" on a
  * running duel is the same give up (leave). The other ways out are a challenge's Not now or taking it back, blocking
- * your own public partner (public.ts) and account erasure (forgetPlayer). Habitual give ups hold new duels (rules.ts MAX_GIVE_UPS), counted on the giver's own party row (routes.ts).
+ * your own public partner (public.ts) and account erasure (forgetPlayer). Habitual give ups hold new games (public-match-rules.ts), counted on the giver's own party row (routes.ts).
  *
  * Time rules are read lazily (settle): a challenge fades after
  * CHALLENGE_TTL_MS, and a running duel nobody has played for STALL_MS ends

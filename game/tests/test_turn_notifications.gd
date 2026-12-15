@@ -221,6 +221,8 @@ func _run() -> void:
 	await _test_match_route()
 	_test_gave_up_shapes()
 	await _test_gave_up_notice()
+	_test_left_shapes()
+	await _test_left_notice()
 	for name: String in DirAccess.get_files_at(categories_dir): DirAccess.remove_absolute(categories_dir.path_join(name))
 	DirAccess.remove_absolute(categories_dir)
 	print("TURN NOTIFICATIONS: %d checks, %d failures" % [checks, failures])
@@ -839,6 +841,62 @@ func _test_gave_up_shapes() -> void:
 	for update: Dictionary in [{"duel_id": ROOM}, {"duel_id": "D1".repeat(16)}, {"event_id": "gaveup_" + "e1".repeat(16)}, {"event_id": "match_" + "d1".repeat(16)}, {"schema_version": "2"}, {"binding_epoch": "short"}, {"room_id": ROOM}, {"duel_id": "d1".repeat(16) + "\n"}]:
 		var invalid := _gave_up_route(); invalid.merge(update, true)
 		_check(not Notifications.valid_route(invalid), "A malformed or widened give-up hint is refused: " + JSON.stringify(update))
+
+func _left_route(epoch: String = EPOCH, room: String = ROOM) -> Dictionary:
+	return {"schema_version": "1", "event_id": "left_" + room, "kind": "match_partner_left", "room_id": room, "binding_epoch": epoch}
+
+## A queue room partner's leave has its own exact five keys: the room and an event id made from it.
+func _test_left_shapes() -> void:
+	_check(Notifications.valid_route(_left_route()), "The exact leave hint is accepted")
+	for field: String in _left_route().keys():
+		var missing := _left_route(); missing.erase(field)
+		_check(not Notifications.valid_route(missing), "A leave hint missing a field is refused: " + field)
+		var typed := _left_route(); typed[field] = 7
+		_check(not Notifications.valid_route(typed), "A leave hint with a wrongly typed field is refused: " + field)
+	for update: Dictionary in [{"room_id": "short"}, {"event_id": "left_" + "Z".repeat(22)}, {"event_id": "gaveup_" + ROOM}, {"schema_version": "2"}, {"binding_epoch": "short"}, {"duel_id": "d1".repeat(16)}, {"room_id": ROOM + "\n"}]:
+		var invalid := _left_route(); invalid.merge(update, true)
+		_check(not Notifications.valid_route(invalid), "A malformed or widened leave hint is refused: " + JSON.stringify(update))
+
+## With the app open the alert is the shared toast at once, once per room; the room list's read of the same leave finds it
+## seen. A tap is the same toast wherever the player is (the room is gone, so nothing opens) and is used up.
+func _test_left_notice() -> void:
+	for suffix: String in ["", ".tmp", ".backup"]:
+		if FileAccess.file_exists(ExpiredGames.PATH + suffix): DirAccess.remove_absolute(ExpiredGames.PATH + suffix)
+	var f := _fixture()
+	f.state.stored = _bind_value(); f.native.bound = EPOCH; f.native.route = _left_route()
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(f.service.accepts(_left_route()) and f.service.pending_route() == _left_route(), "With notifications on, a leave alert under the current binding is the pending route")
+	_check(not f.service.accepts(_left_route("D".repeat(22))), "A leave alert for another binding is refused")
+	var screen := MatchMain.new()
+	screen.api = f.api; screen.turn_notifications = f.service
+	screen.identity_read_state = screen.IdentityReadState.LOADED
+	screen.saves.path = "user://notification-left-test.json"
+	var duels := DuelsStub.new(screen); var hub := HubStub.new(screen)
+	screen.duels_flow = duels; screen.room_hub_flow = hub
+	root.add_child(screen)
+	screen.toast = Toast.new()
+	screen.add_child(screen.toast)
+	var lines: Array[String] = []
+	ExpiredGames.listener = func(kind: String, extra: Dictionary) -> void: lines.append(str(ExpiredGames.words(kind, extra).line))
+	screen.notification_flow.foreground_hint(_left_route())
+	screen.notification_flow.foreground_hint(_left_route())
+	_check(lines == [PlayerCopy.QUEUE_ROOM_LEFT], "An open game says '%s' once, however often the alert repeats" % PlayerCopy.QUEUE_ROOM_LEFT)
+	_check(not ExpiredGames.note(OWNER, ExpiredGames.QUEUE_ROOM_LEFT, ROOM), "The room list's read of the same leave finds it seen and tells nothing more")
+	_check(not lines[0].contains(ROOM), "No id reaches the notice")
+	# A tap, even during a level: the toast for a room not told yet, and the alert is used up; nothing opens.
+	var other := "Y".repeat(22)
+	f.native.route = _left_route(EPOCH, other); await f.service.refresh_pending_route()
+	screen.mode = "play"
+	await screen.notification_flow.service_route()
+	_check(lines.size() == 2 and lines[1] == PlayerCopy.QUEUE_ROOM_LEFT, "A tapped leave is told once")
+	_check(f.service.pending_route().is_empty() and f.native.route.is_empty() and screen.duel_opens == 0 and hub.opened == 0 and screen.mode == "play", "A tapped leave is used up, opens nothing and never pulls the player out of a level")
+	f.state.desired = false
+	_check(not f.service.accepts(_left_route()), "With notifications off, a leave alert is refused")
+	ExpiredGames.listener = Callable()
+	screen.free()
+	for suffix: String in ["", ".tmp", ".backup"]:
+		for path: String in ["user://notification-left-test.json", ExpiredGames.PATH]:
+			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
 
 ## With the app open the alert is the shared toast at once, once: with the teammate's name when the duel is kept, else the
 ## plain line; the lobby read of the same give-up (tell_duel) finds it seen. A tap opens Duels, once, and waits during a level.

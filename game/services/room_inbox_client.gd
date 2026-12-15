@@ -172,9 +172,12 @@ func refresh() -> bool:
 		# Rooms from the earlier islands are no longer in the game: they are not listed.
 		if room.get("family") == "legacy": continue
 		_rooms.append(_normalize_room(room))
-		# A queue match that ended after a month with no turns reads closed with `expired`: told once, like any expired game.
+		# A queue match that ended after a week with no turns reads closed with `expired`, one its other player left with
+		# `match_left`: each told once, like any expired game (the push may have told the second already).
 		if Typed.equal(room.get("expired"), true) and not _binding.is_empty():
 			ExpiredGames.note(str(_binding.player_id), ExpiredGames.QUEUE_ROOM, str(room.room_id))
+		elif Typed.equal(room.get("match_left"), true) and not _binding.is_empty():
+			ExpiredGames.note(str(_binding.player_id), ExpiredGames.QUEUE_ROOM_LEFT, str(room.room_id))
 		var key := room_key(RoomsApi.json_int(room.api_version),str(room.room_id))
 		# Existing rooms begin at a read baseline. Only later remote activity is
 		# marked unread, avoiding a false alert for the whole prior room history.
@@ -407,7 +410,7 @@ func _note_partner_name(value: Dictionary, membership: Dictionary) -> void:
 ## send X-AfterYou-End-Reactions while the server shows them) and partner_name
 ## (to clients that send X-AfterYou-Display-Names while the server shows them).
 static func _optional_keys(value: Dictionary) -> int:
-	return int(value.has("partner_left")) + int(value.has("partner_reaction")) + int(value.has("partner_name")) + int(value.has("redo")) + int(value.has("open_turns")) + int(value.has("expired"))
+	return int(value.has("partner_left")) + int(value.has("partner_reaction")) + int(value.has("partner_name")) + int(value.has("redo")) + int(value.has("open_turns")) + int(value.has("expired")) + int(value.has("match_left"))
 
 static func room_key(api_version: int, room_id: String) -> String:
 	return str(api_version) + ":" + room_id
@@ -458,6 +461,7 @@ static func valid_server_room(value: Variant) -> bool:
 	if value.has("redo") and not valid_redo(value.redo): return false
 	if value.has("open_turns") and not valid_open_turns(value.open_turns): return false
 	if value.has("expired") and not Typed.equal(value.expired, true): return false
+	if value.has("match_left") and not Typed.equal(value.match_left, true): return false
 	# A name is only checked for shape; one that breaks the name rules is ignored later.
 	if value.has("partner_name") and value.partner_name != null and (not value.partner_name is String or value.partner_name.length() > 64): return false
 	if not value.get("room_id") is String or not Presence.valid_id(value.room_id): return false

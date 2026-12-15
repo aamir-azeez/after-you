@@ -40,7 +40,7 @@ const FACE_STEP := 0.25
 const COURSES_UNDER := 0.35
 ## The bed model is this wide across (m); its streams are drawn in this many rows.
 const BED_WIDE := 2.3
-const BED_ROWS := 16
+const BED_ROWS := 40
 
 ## The shelf (static) and the curtain (returned: shown while the path is shut)
 ## for path `rect` (m, plan) at `height` (m, in `parent`'s space: the deck's
@@ -144,7 +144,7 @@ static func build(rect: Rect2, height: float, parent: Node3D, pool: float = POOL
 			points.append(Vector3(x, point.y, point.z))
 			falling.append(run[1][row])
 			widths.append(full)
-		Props._falls_strip(tool, full, points, falling, [], 0.7, widths)
+		Props._falls_strip(tool, full, points, falling, [], 0.7, widths, full)
 		# The spring bubbling up: a ring spreading out and a few drops.
 		Props._falls_foam(tool, Vector3(x, LIP_TOP + 0.07, head_z + 0.2), Vector2(SPRING_WIDE * 0.7, SPRING_WIDE * 0.7))
 		Props._falls_spray(tool, Vector3(x, LIP_TOP + 0.08, head_z + 0.2), SPRING_WIDE * 0.8, 0.0)

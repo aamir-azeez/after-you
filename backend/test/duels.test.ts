@@ -13,8 +13,9 @@ import { forgetViews } from "../src/leaderboards/view-cache";
 import { forgetReplays } from "../src/leaderboards/replays";
 import { accept, blankSide, newFriendDuel, newGhostRace, type DuelView } from "../src/duels/model";
 import { DuelStore } from "../src/duels/store";
-import { blankParty, giveUpFreeAt } from "../src/duels/party";
-import { GIVE_UP_WINDOW_MS, MAX_GIVE_UPS, MAX_BOARD_DUELS, MAX_DUEL_PROOF_CHARS, MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, MAX_SETTLED_ON_FULL, STALL_MS, UNCLAIMED_RACE_MS } from "../src/duels/rules";
+import { blankParty } from "../src/duels/party";
+import { PUBLIC_MATCH_RULES, leaveFreeAt } from "../src/public-match-rules";
+import { MAX_BOARD_DUELS, MAX_DUEL_PROOF_CHARS, MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, MAX_SETTLED_ON_FULL, STALL_MS, UNCLAIMED_RACE_MS } from "../src/duels/rules";
 import { entryId, pairKey, type LeaderboardRun } from "../src/leaderboards/run";
 import { encodeProof } from "../src/leaderboards/proofs";
 import type { CheckpointV2 } from "../src/v2/protocol";
@@ -24,6 +25,7 @@ import { countAllRequests, countingEnv, meterRows } from "./meter";
 import { ledgerLines, walletBalance } from "../src/pollen/wallet";
 import { PLATFORM_LINKS_OBJECT } from "../src/platform-links";
 import { POLLEN_CLIENT, configJson as baseConfigJson, openCostly } from "./config";
+const { leave_window_ms: GIVE_UP_WINDOW_MS, max_leaves: MAX_GIVE_UPS } = PUBLIC_MATCH_RULES;
 
 // Duels end to end through the Worker: parties, challenges, limits, give ups, hints, board guards,
 // pay and erasure. A duel's rooms are not made here (test/open-chapter-duels.test.ts plays them): a side's finished run reaches the board as its room would report it. Synthetic identities only: every account is made by POST /v1/identity here.
@@ -372,12 +374,12 @@ describe("give up", () => {
   it("count give ups only inside the window, so the hold ends when the oldest one is a day old", () => {
     const now = 10 * GIVE_UP_WINDOW_MS;
     const row = (...ages: number[]) => ({ ...blankParty(), give_ups: ages.map((age, index) => ({ duel_id: String(index), at: now - age })) });
-    expect(giveUpFreeAt([row(1000, 2000)], now)).toBeNull();
+    expect(leaveFreeAt([row(1000, 2000)], now)).toBeNull();
     // Three in the window: free when the oldest of the last three is a window old.
-    expect(giveUpFreeAt([row(1000, 2000, 3000)], now)).toBe(now - 3000 + GIVE_UP_WINDOW_MS);
-    expect(giveUpFreeAt([row(1000, 2000, 3000)], now + GIVE_UP_WINDOW_MS - 3000)).toBeNull();
+    expect(leaveFreeAt([row(1000, 2000, 3000)], now)).toBe(now - 3000 + GIVE_UP_WINDOW_MS);
+    expect(leaveFreeAt([row(1000, 2000, 3000)], now + GIVE_UP_WINDOW_MS - 3000)).toBeNull();
     // One a window old no longer counts: the window resets for it.
-    expect(giveUpFreeAt([row(1000, 2000, GIVE_UP_WINDOW_MS + 1)], now)).toBeNull();
+    expect(leaveFreeAt([row(1000, 2000, GIVE_UP_WINDOW_MS + 1)], now)).toBeNull();
   });
 });
 

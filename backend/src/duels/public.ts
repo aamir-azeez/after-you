@@ -3,7 +3,8 @@ import { shownName } from "../display-names";
 import type { Look } from "../pollen/catalog";
 import type { ChapterKey } from "../v2/chapter-types";
 import { decide, giveUp, isFinal, knownKey, lastActivity, wearLooks, type Deadline, type Duel, type GiveUpMode, type SeatView, type Side } from "./model";
-import { MAX_PUBLIC_DUEL_MS, PUBLIC_STALL_MS, SEAT_ZERO_FIRST_MS } from "./rules";
+import { MAX_PUBLIC_DUEL_MS, SEAT_ZERO_FIRST_MS } from "./rules";
+import { idleEndsAt } from "../public-match-rules";
 
 /**
  * Public duels: a friend duel with players who may not know each other, made by the match queue (queue/matching.ts).
@@ -18,8 +19,8 @@ import { MAX_PUBLIC_DUEL_MS, PUBLIC_STALL_MS, SEAT_ZERO_FIRST_MS } from "./rules
  * Give up (model.ts giveUp): one pip ends their side at once, entered or not, and both seats of a side that gave up
  * forfeit their held extra, as a leaver's does.
  *
- * Time rules, read lazily like every duel's (publicDeadlines): a duel nobody played for PUBLIC_STALL_MS, or older
- * than MAX_PUBLIC_DUEL_MS, ends as stalled.
+ * Time rules, read lazily like every duel's (publicDeadlines): a duel nobody played for the public match idle time
+ * (public-match-rules.ts idleEndsAt, shared with queue rooms), or older than MAX_PUBLIC_DUEL_MS, ends as stalled.
  *
  * The held duel extra (pollen/duel-pay.ts creditDuelExtra) is paid at the end to every seat not in the result's
  * `forfeit`, and only when both sides were fully seated at some point (`full_once`).
@@ -167,7 +168,7 @@ export function publicDeadlines(duel: Duel): Deadline[] {
   if (duel.status !== "running") return [];
   const state = duel.public!;
   return [...(storedOpenSeat(duel) ? [{ at: state.posted_ms, ends: "nobody_joined" as const }] : []),
-    { at: lastActivity(duel) + PUBLIC_STALL_MS, ends: "stalled" }, { at: state.posted_ms + MAX_PUBLIC_DUEL_MS, ends: "stalled" }];
+    { at: idleEndsAt(lastActivity(duel)), ends: "stalled" }, { at: state.posted_ms + MAX_PUBLIC_DUEL_MS, ends: "stalled" }];
 }
 
 /**

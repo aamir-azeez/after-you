@@ -323,7 +323,13 @@ func refresh() -> void:
 func set_tab(tab: String) -> void:
 	_stop_preview()
 	var shown := model()
-	if tab in ["orchard", "abilities"] and not str(shown.tab) in ["orchard", "abilities"]: _shop_tab = str(shown.tab)
+	var inside := str(shown.tab) in ["orchard", "abilities"]
+	if tab in ["orchard", "abilities"] and not inside: _shop_tab = str(shown.tab)
+	# All items and Owned on the Orchard or Abilities filter that tab (model.ownership) and stay on it.
+	if tab in ["all", "owned"] and inside:
+		_shop_tab = tab
+		_redraw()
+		return
 	_tab = _allowed_tab(tab if tab in ["all", "owned", "orchard", "abilities"] else "all", bool(shown.all_items), bool(shown.orchard), bool(shown.abilities_on))
 	_kind = ""
 	_redraw()
@@ -677,7 +683,6 @@ func model() -> Dictionary:
 		if sold and not fruit: (by_tier.get_or_add(entry.tier, []) as Array).append(id)
 	var offline: bool = not _client().online()
 	var featured: Array = FeaturedShelf.shelf(week if week >= 0 else FeaturedShelf.this_week(), by_tier, "" if offline else _server_featured()).map(func(slot: Dictionary) -> String: return slot.id) if selling else []
-	var sets: Array = _orchard_sets(view, owned, offered, look) if fruits_on else []
 	# All items shows with the shop, and without it while an earned item is listed and not owned.
 	var all_items: bool = selling or items.any(func(entry: Dictionary) -> bool: return entry.tier == Catalog.EARNED and not bool(entry.owned))
 	var owns_any: bool = items.any(func(entry: Dictionary) -> bool: return bool(entry.owned))
@@ -685,6 +690,8 @@ func model() -> Dictionary:
 	var tab := _allowed_tab(_tab if not _tab.is_empty() else _start_tab(selling, owns_any), all_items, fruits_on, abilities_on)
 	# The slot chips list only slots with something in this tab (in the Orchard, the tab they go back to); a chip with nothing left falls back to the first.
 	var chips_tab := tab if not tab in ["orchard", "abilities"] else _allowed_tab(_shop_tab if not _shop_tab.is_empty() else "all", all_items)
+	# The Orchard's sets: buy offers under All items, the sets the player completed under Owned (the one filter every card goes through).
+	var sets: Array = _orchard_sets(view, owned, offered, look).filter(func(entry: Dictionary) -> bool: return bool(entry.owned) == (chips_tab == "owned")) if fruits_on else []
 	var kinds: Array = []
 	for chip: String in Catalog.chips():
 		if items.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == chip and Page.in_tab(entry, chips_tab)): kinds.append(chip)
@@ -698,7 +705,7 @@ func model() -> Dictionary:
 	var listed: Array = items.filter(func(entry: Dictionary) -> bool: return Page.in_tab(entry, tab))
 	var reacting: bool = tab != "orchard" and _kind == REACTIONS and reacting_on
 	# The Abilities tab's cards are picks like any item: a pick is an entry of the tab shown, so only the tab's own pick is ever tried on.
-	var ability_view: Dictionary = abilities_model() if tab == "abilities" else {}
+	var ability_view: Dictionary = abilities_model(chips_tab == "owned") if tab == "abilities" else {}
 	var ability_picks: Array = (ability_view.get("entries", []) as Array).map(_ability_pick_entry)
 	var picks: Array = ability_picks if tab == "abilities" else (listed + sets if tab == "orchard" else (reaction_entries if reacting else listed))
 	var first_slotted := ""
@@ -722,7 +729,7 @@ func model() -> Dictionary:
 	var settings: Dictionary = host.saves.data.settings if host != null and host.get("saves") != null else {}
 	var records := {"playing": playing, "switches": items.any(func(entry: Dictionary) -> bool: return entry.slot == Records.SLOT and bool(entry.owned)),
 		"home": Records.switch_on(settings, true), "menus": Records.switch_on(settings, false)}
-	return {"records": records, "balance": _balance() if _surfaces().wallet_visible() else -1, "balance_known": _surfaces().wallet_visible() and _balance_known(), "fruits": PollenChip.fruits_for(_client().scope(), _surfaces(), _client().fruits), "status": _status, "retry": _retry, "shop": selling, "all_items": all_items, "bundles": bundles() and not offline, "tab": tab, "kind": kind, "kinds": kinds,
+	return {"records": records, "balance": _balance() if _surfaces().wallet_visible() else -1, "balance_known": _surfaces().wallet_visible() and _balance_known(), "fruits": PollenChip.fruits_for(_client().scope(), _surfaces(), _client().fruits), "status": _status, "retry": _retry, "shop": selling, "all_items": all_items, "bundles": bundles() and not offline, "tab": tab, "ownership": chips_tab, "owned_only": chips_tab == "owned", "kind": kind, "kinds": kinds,
 		"buy_offline": selling and offline, "note": PlayerCopy.WARDROBE_OFFLINE_NOTE if offline and not view.is_empty() else "",
 		"abilities_on": abilities_on, "abilities_view": ability_view,
 		"orchard": fruits_on, "sets": sets, "fruits_blocked": fruits_on and _fruit_balance() < 0,
@@ -738,7 +745,8 @@ func abilities_visible() -> bool:
 
 ## The Abilities tab's model (presentation/wardrobe_abilities.gd): each ability the server
 ## sells, commonest rarity first, with the level owned, whether it is worn, and its next step.
-func abilities_model() -> Dictionary:
+## `owned_only` (the Owned toggle) lists only those the player has bought.
+func abilities_model(owned_only: bool = false) -> Dictionary:
 	var scope: Dictionary = _client().scope()
 	if scope.is_empty(): return {}
 	var server := str(scope.server)
@@ -758,6 +766,7 @@ func abilities_model() -> Dictionary:
 			"picked": id == ability_picked(), "step": step,
 			# The player level the next step needs while it is not reached (services/player_level.gd), else 0: the card shows locked.
 			"lock": 0 if step.is_empty() else _client().levels.ability_lock(server, owner, id, int(step.level))})
+	if owned_only: entries = entries.filter(func(entry: Dictionary) -> bool: return int(entry.level) > 0)
 	return {"status": _status, "entries": entries}
 
 ## The ability whose card the Abilities tab marks as the big pip's: the one picked (_selected, the wardrobe's one try-on), else the one worn, "" for none.
@@ -852,9 +861,11 @@ func wear_ability(id: String) -> void:
 		Soundscape.play_on(host, "ui_taken_off" if taking_off else "ui_ability_equip")
 	_redraw()
 
-## The Orchard's sets as the page lists them: each set the server sells for
-## Fruits whose pieces it offers and that has a piece the player lacks, at the
-## server's cost for it (services/wardrobe.gd set_cost; no cost, no card): {id,
+## The Orchard's sets: each set the server sells for Fruits whose pieces it
+## offers. One with a piece the player lacks is a buy offer at the server's cost
+## for it (services/wardrobe.gd set_cost; no cost, no card); one with every
+## piece owned is a completed set, owned and priceless. The model lists the
+## first under All items and the second under Owned: {id,
 ## set, name, pieces (names, in name order), outfit (every piece worn), price,
 ## full, currency, owned, sold, worn, locked, tier, slot}.
 ## The preview's outfit: a leaf being looked at shows, so a hat that would
@@ -867,13 +878,14 @@ func _orchard_sets(view: Dictionary, owned: Array, offered: Array, look: Diction
 	for set_id: String in (view.get("fruit_sets", {}) as Dictionary):
 		var cost := Wardrobe.set_cost(view, set_id, owned)
 		var pieces := Wardrobe.set_pieces(view, set_id)
-		if cost.is_empty() or cost.currency != FRUITS or not pieces.all(func(id: String) -> bool: return id in offered and Catalog.has(id) and not Catalog.slot(id).is_empty()): continue
+		var complete: bool = not pieces.is_empty() and pieces.all(func(id: String) -> bool: return id in owned)
+		if (cost.is_empty() and not complete) or (not cost.is_empty() and cost.currency != FRUITS) or not pieces.all(func(id: String) -> bool: return id in offered and Catalog.has(id) and not Catalog.slot(id).is_empty()): continue
 		var outfit := {}
 		for id: String in pieces: outfit[Catalog.slot(id)] = id
 		var names: Array = pieces.map(func(id: String) -> String: return Catalog.display_name(id))
 		names.sort()
 		sets.append({"id": set_id, "set": true, "name": PlayerCopy.WARDROBE_SET % str(PlayerCopy.ORCHARD_SETS.get(set_id, set_id.capitalize())), "pieces": names, "outfit": outfit,
-			"price": int(cost.cost), "full": int(cost.full), "currency": FRUITS, "owned": (cost.pieces as Array).is_empty(), "sold": true, "locked": false,
+			"price": 0 if complete else int(cost.cost), "full": 0 if complete else int(cost.full), "currency": FRUITS, "owned": complete, "sold": not complete, "locked": false,
 			"worn": outfit.keys().all(func(slot: String) -> bool: return look.get(slot) == outfit[slot]), "tier": "set", "slot": ""})
 	return sets
 

@@ -100,8 +100,8 @@ internal class NotificationStore(context: Context) : SQLiteOpenHelper(context, d
             }
             // A Pollen amount is not a sequence (a catch-up pays more than the next month), so only
             // its event id dedupes it; its watermark row still marks the newest one as latest.
-            // A found match and a teammate's give-up have no sequence either: each is its own event.
-            if (!event.isPollen && !event.isMatch && !event.isGaveUp) db.rawQuery("SELECT revision FROM watermark WHERE kind=? AND room_id=? AND family=?", arrayOf(event.kind, event.roomId, event.family)).use {
+            // A found match, a teammate's give-up and a queue room partner's leave have no sequence either: each is its own event.
+            if (!event.isPollen && !event.isMatch && !event.isGaveUp && !event.isLeft) db.rawQuery("SELECT revision FROM watermark WHERE kind=? AND room_id=? AND family=?", arrayOf(event.kind, event.roomId, event.family)).use {
                 if (it.moveToFirst() && it.getLong(0) >= event.revision) return@transaction
             }
             db.insertOrThrow("events", null, values(event, now))

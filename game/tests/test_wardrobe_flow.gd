@@ -69,7 +69,6 @@ const Bundles = preload("res://services/pollen_bundles.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
-const FruitMark = preload("res://presentation/kit/fruit_mark.gd")
 const Orchard = preload("res://presentation/wardrobe_orchard.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const Soundscape = preload("res://services/soundscape.gd")
@@ -237,7 +236,7 @@ func _run() -> void:
 	await _start_tab()
 	await _orchard_money_safety()
 	await _orchard_tab()
-	await _orchard_branch()
+	await _orchard_owned_sets()
 	await _fits_every_screen()
 	await _orchard_scrolls()
 	await _orchard_confirm()
@@ -1037,6 +1036,26 @@ func _orchard_money_safety() -> void:
 	full.host.queue_free()
 	await _frames(2)
 
+## Owned on the Orchard lists a set the player completed (owned, no price, Yours) and never one with a piece missing; All items lists neither a completed set nor any owned wording for it.
+func _orchard_owned_sets() -> void:
+	var piece_ids := ["apple_hood", "orchard_skin", "apple_leaf"]
+	for complete: bool in [true, false]:
+		var t := await _orchard_setup(piece_ids if complete else ["apple_hood", "orchard_skin"], 350)
+		(t.host.overlay.find_child("WardrobeKind_orchard", true, false) as Button).pressed.emit()
+		await _frames(2)
+		var label := "A completed set" if complete else "An incomplete set"
+		var sets_box: Node = t.host.overlay.find_child("OrchardSets", true, false)
+		_check(t.flow.model().sets.size() == (0 if complete else 1) and sets_box.get_child_count() == (0 if complete else 1), "%s under All items: a buy offer only while a piece is missing" % label)
+		(t.host.overlay.find_child("WardrobeTab_owned", true, false) as Button).pressed.emit()
+		await _frames(2)
+		var model: Dictionary = t.flow.model()
+		_check(model.tab == "orchard" and model.ownership == "owned" and model.sets.size() == (1 if complete else 0) and sets_box.get_child_count() == (1 if complete else 0), "%s under Owned: %s" % [label, "shown" if complete else "not shown"])
+		if complete:
+			var card: Node = sets_box.find_child("OrchardSet_orchard", true, false)
+			_check(card != null and model.sets[0].owned and not model.sets[0].sold and model.sets[0].price == 0 and PlayerCopy.WARDROBE_OWNED_TAG in _texts(card) and not _texts(card).any(func(text: String) -> bool: return text.contains("295") or text.contains("Buy")), "The completed set's card says Yours, with no price and no Buy: %s" % [_texts(card)])
+		t.host.queue_free()
+		await _frames(2)
+
 ## Board 4a: the Orchard tab, its cards, sprigs and set; the plum Buy.
 func _orchard_tab() -> void:
 	var t := await _orchard_setup([], 350)
@@ -1044,8 +1063,16 @@ func _orchard_tab() -> void:
 	var model: Dictionary = t.flow.model()
 	var page: Node = t.host.overlay
 	var orchard: Control = page.find_child("WardrobeOrchard", true, false)
-	_check(model.tab == "orchard" and orchard.visible and not (page.find_child("WardrobeShopPanel", true, false) as Control).visible, "The Orchard chip opens the Orchard in place of the cream shop")
-	_check(PlayerCopy.ORCHARD_TITLE in _texts(orchard) and PlayerCopy.WARDROBE_STAYS in _texts(orchard), "The Orchard says its title and that every item stays")
+	var shop: Control = page.find_child("WardrobeShopPanel", true, false)
+	_check(model.tab == "orchard" and orchard.visible and shop.visible and shop.is_ancestor_of(orchard), "The Orchard chip opens the Orchard's cards in the shop panel's list")
+	_check(PlayerCopy.WARDROBE_STAYS in _texts(shop) and page.find_child("WardrobeTab_all", true, false).visible and page.find_child("WardrobeTab_owned", true, false).visible, "The Orchard has the shop's own tabs and note, and no title card of its own")
+	# The shared toggle: Owned filters the Orchard to what is owned (nothing yet, no set offers), on the same tab; All items brings it back.
+	(page.find_child("WardrobeTab_owned", true, false) as Button).pressed.emit()
+	await _frames(2)
+	_check(t.flow.model().tab == "orchard" and t.flow.model().ownership == "owned" and orchard.find_child("OrchardItems", true, false).get_child_count() == 0 and orchard.find_child("OrchardSets", true, false).get_child_count() == 0, "Owned on the Orchard stays on it and lists nothing the player lacks")
+	(page.find_child("WardrobeTab_all", true, false) as Button).pressed.emit()
+	await _frames(2)
+	_check(t.flow.model().tab == "orchard" and t.flow.model().ownership == "all" and orchard.find_child("OrchardItems", true, false).get_child_count() == 5, "All items on the Orchard brings the five cards back")
 	var cards: Array = orchard.find_child("OrchardItems", true, false).get_children().map(func(card: Node) -> String: return card.name)
 	_check(cards == ["OrchardCard_apple_hood", "OrchardCard_blueberry_hood", "OrchardCard_blossom_crown", "OrchardCard_orchard_skin", "OrchardCard_apple_leaf"], "Five Orchard cards in order: " + str(cards))
 	var cap: Node = orchard.find_child("OrchardCard_apple_hood", true, false)
@@ -1074,12 +1101,12 @@ func _orchard_tab() -> void:
 	var sent: Dictionary = spends.back().body if not spends.is_empty() else {"kind": "", "id": "", "expected_cost": 0}
 	_check(sent.kind == "set" and sent.id == "orchard" and sent.expected_cost == 295, "Its Buy sends the set at 295")
 	_check(t.flow.model().sets.is_empty() and t.flow.model().balance == 24000 and t.fruits.balance(SERVER, ME) == 55, "The pieces are owned (no set card once nothing is missing), the Pollen untouched and the Fruits down to 55")
-	(page.find_child("OrchardKind_hat", true, false) as Button).pressed.emit()
+	(page.find_child("WardrobeKind_hat", true, false) as Button).pressed.emit()
 	_check(t.flow.model().tab == "all" and t.flow.model().kind == "hat", "Hat on the Orchard's chips goes back to All items on hats")
 	t.flow.set_tab("owned")
 	_check(t.flow.model().items.filter(func(entry: Dictionary) -> bool: return entry.owned).map(func(entry: Dictionary) -> String: return entry.id).has("apple_hood"), "Owned lists the Orchard pieces too")
 	t.flow.set_tab("orchard")
-	(page.find_child("OrchardKind_body", true, false) as Button).pressed.emit()
+	(page.find_child("WardrobeKind_body", true, false) as Button).pressed.emit()
 	_check(t.flow.model().tab == "owned" and t.flow.model().kind == "body", "From Owned, the Orchard's slot chips go back to Owned")
 	t.host.queue_free()
 	await _frames(2)
@@ -1093,74 +1120,6 @@ func _orchard_tab() -> void:
 		_check(words.back() == row[2] and (full != null) == not (row[1] as Array).is_empty() and (full == null or full.text == row[1][1]), "Owning %s the set costs %s: %s" % [row[0], row[2], words])
 		s.host.queue_free()
 		await _frames(2)
-
-## Board 4a's branch: every stalk starts on the bough or a twig, each Fruit's
-## stalk runs into the render's own stem, each twig starts on the bough, and
-## no part covers the title, the chips or the cards, or leaves the panel, at
-## the phones' logical sizes (16:9, the 1600x738 phone, 20:9).
-func _orchard_branch() -> void:
-	var t := await _orchard_setup([], 200)
-	t.flow.set_tab("orchard")
-	await _frames()
-	var page: Control = t.host.overlay
-	var orchard: Control = page.find_child("WardrobeOrchard", true, false)
-	var branch: Control = orchard.find_child("OrchardBranch", true, false)
-	var render := Image.load_from_file(ProjectSettings.globalize_path(FruitMark.RENDER))
-	var stem := render.get_pixelv(Vector2i(FruitMark.RENDER_STEM))
-	_check(stem.a > 0.9 and stem.g > stem.r, "The render's stem is at RENDER_STEM: %s" % stem)
-	for screen: Vector2 in SCREENS:
-		page.size = screen
-		await _frames()
-		var parts: Dictionary = Orchard.Branch.layout(branch.size.x / Orchard.Branch.FRAME_WIDTH, Vector2(render.get_size()), branch.span())
-		var curves: Array = parts.curves
-		var on_branch := func(point: Vector2, skip: int) -> bool:
-			for index in range(curves.size()):
-				if index == skip: continue
-				var line: PackedVector2Array = curves[index][0]
-				for at in range(line.size() - 1):
-					if point.distance_to(Geometry2D.get_closest_point_to_segment(point, line[at], line[at + 1])) <= curves[index][1] * 0.5: return true
-			return false
-		var loose: Array = []
-		for index in range(2, curves.size()): if not on_branch.call(curves[index][0][0], index): loose.append("twig %d" % index)
-		for stalk: Array in parts.stalks: if not on_branch.call(stalk[0], -1): loose.append("stalk at %s" % stalk[0])
-		for index in range(parts.fruits.size()):
-			var box: Rect2 = parts.fruits[index]
-			var scale := box.size.y / render.get_height()
-			var pixel := Vector2i(((parts.stalks[index][1] as Vector2) - box.position - Vector2((box.size.x - render.get_width() * scale) * 0.5, 0.0)) / scale)
-			if render.get_pixelv(pixel).a < 0.9: loose.append("Fruit %d's stalk ends at %s, off its stem" % [index, pixel])
-		for index in range(parts.leaves.size()):
-			var leaf: Array = parts.leaves[index]
-			var outline: PackedVector2Array = Transform2D(deg_to_rad(leaf[2]), Vector2(leaf[1], leaf[1]) * 0.5, 0.0, leaf[0]) * Orchard.LeafArt.outline
-			if not Geometry2D.is_point_in_polygon(parts.stalks[parts.fruits.size() + index][1], outline): loose.append("leaf %d's stalk ends outside it" % index)
-		_check(loose.is_empty(), "%s: every twig and stalk starts on the branch, every Fruit's stalk runs into its stem and every leaf's into the leaf: %s" % [screen, loose])
-		var to_branch := branch.get_global_transform().affine_inverse()
-		var blocked := {"the chips": to_branch * orchard.find_child("OrchardChips", true, false).get_global_rect(), "the cards": to_branch * orchard.find_child("OrchardItems", true, false).get_global_rect()}
-		# The title sits on its own dark band over the bough, so the branch may run behind it; only the Fruits' gap is kept clear.
-		var shapes: Array = []
-		for box: Rect2 in parts.fruits: shapes.append(box.grow_individual(-box.size.x * 0.17, 0, -box.size.x * 0.17, 0))
-		for leaf: Array in parts.leaves:
-			var outline: PackedVector2Array = Transform2D(deg_to_rad(leaf[2]), Vector2(leaf[1], leaf[1]) * 0.5, 0.0, leaf[0]) * Orchard.LeafArt.outline
-			var bounds := Rect2(outline[0], Vector2.ZERO)
-			for point: Vector2 in outline: bounds = bounds.expand(point)
-			shapes.append(bounds)
-		for curve: Array in curves:
-			for point: Vector2 in curve[0]: shapes.append(Rect2(point, Vector2.ZERO).grow(curve[1] * 0.5))
-		var hits: Array = []
-		var panel := Rect2(Vector2.ZERO, branch.size).grow(-2.0)
-		for shape: Rect2 in shapes:
-			for what: String in blocked: if shape.intersects(blocked[what]): hits.append("%s covers %s" % [shape, what])
-		for shape: Rect2 in shapes.slice(0, parts.fruits.size() + parts.leaves.size()): if not panel.encloses(shape): hits.append("%s leaves the panel" % shape)
-		# One page: the title and the tabs scroll with the cards (they are inside the scroll), start in the branch's
-		# band and sit on a dark plum band; the branch takes no taps.
-		var page_scroll: Control = orchard.find_child("OrchardScroll", true, false)
-		var band: Control = orchard.find_child("OrchardTitleBand", true, false)
-		var chips: Control = orchard.find_child("OrchardChips", true, false)
-		_check(page_scroll.is_ancestor_of(band) and page_scroll.is_ancestor_of(chips) and page_scroll.is_ancestor_of(orchard.find_child("OrchardItems", true, false)), "%s: the title, the tabs and the cards scroll together as one page" % screen)
-		_check(band.global_position.y - orchard.global_position.y <= Orchard.TOP_BAND + 4.0 and chips.global_position.y - orchard.global_position.y <= Orchard.TOP_BAND + 16.0, "%s: the title and the tabs start in the branch's band, no gap above them" % screen)
-		_check(branch.mouse_filter == Control.MOUSE_FILTER_IGNORE and branch.get_index() < page_scroll.get_parent().get_index(), "%s: the branch sits under the page and takes no taps" % screen)
-		_check(blocked.size() == 2 and hits.is_empty(), "%s (panel %.0f wide): the branch keeps off the chips and the cards and stays in the panel: %s" % [screen, branch.size.x, hits])
-	t.host.queue_free()
-	await _frames(2)
 
 ## The safe areas the Wardrobe gets on landscape screens, in units (the root
 ## stretch is canvas_items, expand, at 1280x720, and SafeArea.fit_width keeps a
@@ -1198,7 +1157,7 @@ func _fits_every_screen() -> void:
 			var outside: Array = []
 			_outside(page, Rect2(Vector2.ZERO, screen).grow(0.5), outside)
 			_check(outside.is_empty(), "%s: every control is on screen: %s" % [label, outside.slice(0, 6)])
-			var right := {"orchard": "WardrobeOrchard"}.get(view[0], "WardrobeShopPanel") as String
+			var right := "WardrobeShopPanel"
 			var blocks: Array = ["WardrobeHeader", "WardrobePipPanel", right].map(func(id: String) -> Control: return page.find_child(id, true, false))
 			var covered := false
 			for a in range(blocks.size()):
@@ -1208,6 +1167,8 @@ func _fits_every_screen() -> void:
 			var scroll_bar: ScrollContainer = page.find_child("WardrobeScroll", true, false)
 			_check(scroll_bar.vertical_scroll_mode == ScrollContainer.SCROLL_MODE_SHOW_NEVER and not scroll_bar.get_v_scroll_bar().visible, "%s: the shop page shows no scrollbar" % label)
 			if view == ["all", "hat"]: _shelf_one_line(page, t.flow.model().featured, label)
+			var featured_here := not (t.flow.model().featured as Array).is_empty()
+			_check((page.find_child("WardrobeShelf", true, false) as Control).visible == (featured_here and t.flow.model().ownership != "owned"), "%s: the featured shelf shows on every shop tab when this week has featured items" % label)
 			for grid_name: String in ["WardrobeItems", "ReactionFaces"]: _grid_fills(page, grid_name, label)
 	t.host.queue_free()
 	await _frames(2)
@@ -1286,6 +1247,15 @@ func _outside(node: Node, inside: Rect2, found: Array) -> void:
 		if rect.has_area() and not inside.encloses(rect): found.append("%s %s" % [node.name, rect])
 	for child: Node in node.get_children(): _outside(child, inside, found)
 
+## The scrolls and clipping boxes above `node`.
+func _clips_above(node: Node) -> Array:
+	var found: Array = []
+	var up := node.get_parent()
+	while up != null:
+		if up is ScrollContainer or (up is Control and (up as Control).clip_contents): found.append(up)
+		up = up.get_parent()
+	return found
+
 ## Where the Orchard's cards don't all fit (a 16:9 phone) they keep one size
 ## and their full names and the row scrolls sideways, the next card peeking in
 ## at the edge; the wheel scrolls it, a tap on a card still picks it on the
@@ -1322,6 +1292,22 @@ func _orchard_scrolls() -> void:
 	var peeking := cards.filter(func(card: Control) -> bool: return card.get_global_rect().position.x < view.end.x and card.get_global_rect().end.x > view.end.x)
 	var shown := (view.end.x - (peeking[0] as Control).get_global_rect().position.x) / width if peeking.size() == 1 else 0.0
 	_check(peeking.size() == 1 and shown > 0.3 and shown < 0.6, "and the next card peeks in at the right edge, about half of it: %.2f of %s" % [shown, peeking.map(func(card: Control) -> String: return card.name)])
+	# The picked ring (drawn outside its card) fits inside every scroll clip above it at both ends of the row.
+	for end: String in ["start", "end"]:
+		scroll.scroll_horizontal = 0 if end == "start" else int(scroll.get_h_scroll_bar().max_value)
+		await _frames(2)
+		var pick: Control = cards[0] if end == "start" else cards[cards.size() - 1]
+		var ring := pick.find_child("OrchardRing", true, false) as Panel
+		var ringed := ring.visible
+		ring.visible = true
+		var drawn := ring.get_global_rect().grow(ring.get_theme_stylebox("panel").get_expand_margin(SIDE_LEFT))
+		var cut: Array = []
+		for clip: Node in _clips_above(ring):
+			if not (clip as Control).get_global_rect().encloses(drawn): cut.append("%s %s" % [clip.name, (clip as Control).get_global_rect()])
+		_check(cut.is_empty(), "%s's ring %s fits every scroll clip at the row's %s: %s" % [pick.name, drawn, end, cut])
+		ring.visible = ringed
+	scroll.scroll_horizontal = 0
+	await _frames(2)
 	var tap_at := (cards[1] as Control).get_global_rect().get_center()
 	for pressed: bool in [true, false]:
 		var tap := InputEventMouseButton.new()
@@ -1734,6 +1720,14 @@ func _ability_gates() -> void:
 	_check(t.host.toasts == [PlayerCopy.LEVEL_NEEDS % 9] and t.host.ui.get_child_count() == 0 and t.fake.sent.size() == sent_before, "Buying it opens no card, sends nothing and says what is missing: %s" % [t.host.toasts])
 	levels.note_view(SERVER, ME, PlayerLevelTest.answer(float(PlayerLevelStore.xp_for_level(PlayerLevelStore.checked_rules(PlayerLevelTest.rules_json()), 9))))
 	_check(entry.call("throw").lock == 0 and entry.call("swap").lock == 0 and entry.call("lifesaver").lock == 0, "At level 9 they open")
+	# The shared toggle: Owned filters Abilities to the abilities bought, on the same tab; All items brings them back.
+	t.flow.set_tab("owned")
+	await _frames(2)
+	var owned_ids: Array = (t.flow.model().abilities_view.entries as Array).map(func(each: Dictionary) -> String: return each.id)
+	_check(t.flow.model().tab == "abilities" and t.flow.model().ownership == "owned" and owned_ids == ["sleep"] and overlay.find_child("AbilityCard_throw", true, false) == null, "Owned on Abilities stays on the tab and lists only what is owned: %s" % [owned_ids])
+	t.flow.set_tab("all")
+	await _frames(2)
+	_check(t.flow.model().tab == "abilities" and t.flow.model().ownership == "all" and (t.flow.model().abilities_view.entries as Array).size() > 1, "All items brings every ability back")
 	t.host.queue_free()
 	await _frames(2)
 
@@ -1768,7 +1762,7 @@ func _tab_rows() -> void:
 	_check(EvenRow.plan(400.0, 76.0, 8.0, 8) == [4, 4] and EvenRow.plan(700.0, 76.0, 8.0, 7) == [7] and EvenRow.plan(400.0, 76.0, 8.0, 7) == [4, 3] and EvenRow.plan(50.0, 76.0, 8.0, 3) == [1, 1, 1], "Tabs go on the fewest even lines that keep every label")
 	t.flow.set_tab("orchard")
 	await _frames(3)
-	_check(ids.call(overlay.find_child("OrchardChips", true, false).get_child(0), "OrchardKind_") == list, "The Orchard's tab row is the same list, Abilities included: %s" % [ids.call(overlay.find_child("OrchardChips", true, false).get_child(0), "OrchardKind_")])
+	_check(ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_") == list, "The Orchard shows the same tab row, Abilities included")
 	t.host.queue_free()
 	await _frames(2)
 

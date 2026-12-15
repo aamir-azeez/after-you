@@ -91,6 +91,7 @@ dressing_mixes 1
 drift_camera 1
 duel_energy 3
 duel_give_up 2
+duel_keepsakes 2
 duel_looks 1
 duel_page_layout 3
 duel_penalty 2
@@ -418,6 +419,7 @@ replay_start_while_away 3
 replay_transfer 3
 replay_transfer_delivery 2
 replay_transfer_session 2
+report_popup 1
 report_warning 1
 request_queue 2
 resume_child_sound 3

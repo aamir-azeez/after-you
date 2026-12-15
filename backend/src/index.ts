@@ -1,4 +1,5 @@
 import { routeTesterSwitch } from "./tester-switches";
+import { erasingV2Rooms } from "./public-match-rules";
 import { routePhotosSetting } from "./photos-setting";
 import { routePhotoTransfer } from "./photo-transfer-routes";
 import { PHOTO_PURGE_PREFIX, routePhotoPurge } from "./photo-purge-routes";
@@ -13,7 +14,7 @@ import { routeFriends } from "./friends-routes";
 import { routeProfile } from "./profile";
 import { USERNAME_PATH, routeUsername } from "./usernames";
 import { friendNotifications, publishSocialRoom, socialInbox } from "./social-routes";
-import { ROOM_INBOX_CLOSED_HEADER, ROOM_INBOX_FRIEND_REQUESTS_HEADER, ROOM_INBOX_LEAVE_HEADER, ROOM_INBOX_OPEN_TURNS_HEADER, ROOM_INBOX_REDO_HEADER, redoInboxVersion } from "./room-inbox";
+import { ROOM_INBOX_CLOSED_HEADER, closedInboxVersion, ROOM_INBOX_FRIEND_REQUESTS_HEADER, ROOM_INBOX_LEAVE_HEADER, ROOM_INBOX_OPEN_TURNS_HEADER, ROOM_INBOX_REDO_HEADER, redoInboxVersion } from "./room-inbox";
 import { endReactionsWanted } from "./v2/end-reactions";
 import { DISPLAY_NAME_PATH, displayNamesShown, friendLinkCode, namesRoomRoute, routeDisplayName, routeFriendLinkName } from "./display-names";
 import { leaveRoom, requireInPlay } from "./room-leave";
@@ -159,7 +160,7 @@ export default {
       if (path === LIVE_PATH && flags.liveConnection(env)) return await forwardLiveUpgrade(request, player, await bearerDigest(request));
       if (path === "/v1/room-inbox") {
         if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");
-        const showClosed = request.headers.get(ROOM_INBOX_CLOSED_HEADER) === "2", showLeft = request.headers.get(ROOM_INBOX_LEAVE_HEADER) === "1";
+        const showClosed = closedInboxVersion(request.headers.get(ROOM_INBOX_CLOSED_HEADER)), showLeft = request.headers.get(ROOM_INBOX_LEAVE_HEADER) === "1";
         // The face on the friend's latest turn, only for clients that show it.
         const showReactions = endReactionsWanted(request), showNames = displayNamesShown(request, env);
         // A friend's duel party invites, for Home's notice: only on the first page, only for clients that show them.
@@ -228,7 +229,7 @@ export default {
         // and a failure here never holds up the deletion.
         if (flags.leaderboards(env)) await forgetLeaderboardPlayer(env, playerId);
         else await forgetLeaderboardPlayerIfKnown(env, playerId).catch(() => undefined);
-        const dispatcher = roomDeletionDispatcher(env.ROOMS, (link, id) => env.ROOMS_V2.getByName(link.room_id).eraseForPlayer(id, link.host));
+        const dispatcher = roomDeletionDispatcher(env.ROOMS, erasingV2Rooms(env));
         return result(await deleteLinkedIdentity(playerId, player, dispatcher, deviceHash));
       }
       if (path === "/v1/entitlement" && request.method === "GET") {

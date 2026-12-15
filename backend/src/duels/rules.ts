@@ -23,15 +23,7 @@ export const PARTY_ACTIONS = ["invite", "accept", "dismiss", "cancel", "leave"] 
 export const MAX_DUELS_PER_PAIR = 30;
 /** A challenge nobody answers fades after this long. Every open duel's phone shows how long is left (model.ts endsAt). */
 export const CHALLENGE_TTL_MS = 7 * 86_400_000;
-/**
- * Duels a player gave up (model.ts giveUp) within GIVE_UP_WINDOW_MS, friend and public duels together; ghost races do not
- * count. At this many the player starts, accepts and queues no new duel until the oldest leaves the window (routes.ts
- * giveUpHold, give_up_capped with `again_in_ms`); a give up itself always ends the duel. Counted on the giver's own party row
- * (party.ts give_ups), so a new party does not reset it (owner, 2026-12-15; 3 in a day, a habit and not a bad evening).
- */
-export const MAX_GIVE_UPS = 3;
-/** The window those give ups are counted in: a day. */
-export const GIVE_UP_WINDOW_MS = 86_400_000;
+// Giving up counts toward the hold on new games shared with public rooms (public-match-rules.ts PUBLIC_MATCH_RULES max_leaves, leave_window_ms).
 /** A running duel with no turn from anyone for this long ends unfinished: no win and no loss. Any turn starts it again. */
 export const STALL_MS = 30 * 86_400_000;
 /**
@@ -102,8 +94,7 @@ export const UNCLAIMED_SINCE_MS = Date.UTC(2026, 10, 3);
 export const MAX_SETTLED_ON_FULL = 32;
 
 // ---- Public duels (duels/public.ts), owner decisions 2026-11-03 ----
-/** A public duel with no turn from anyone for this long ends unfinished (friend duels keep STALL_MS). */
-export const PUBLIC_STALL_MS = 14 * 86_400_000;
+// A public duel with no turn from anyone for a while ends unfinished: public-match-rules.ts idle_ms, shared with queue rooms (friend duels keep STALL_MS).
 /** The longest a public duel runs, from posting, before it ends as stalled: its held turn claims must outlive it (pollen/wallet.ts prune). */
 export const MAX_PUBLIC_DUEL_MS = 90 * 86_400_000;
 /** Different reporters within PUBLIC_REPORT_WINDOW_MS that pause a player's public duels (for PUBLIC_PAUSE_LADDER_MS, unless an operator holds or clears it). */

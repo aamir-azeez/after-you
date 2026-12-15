@@ -359,7 +359,6 @@ const CURRENCY_MARK_SURFACES := {
 	"res://presentation/pollen_breakdown_view.gd": "the result rows' amounts",
 	"res://presentation/wardrobe_page.gd": "the Wardrobe's prices",
 	"res://presentation/wardrobe_sheets.gd": "the Wardrobe's confirm and short cards",
-	"res://presentation/wardrobe_orchard.gd": "the Orchard shelf (Fruits board 4a)",
 	"res://presentation/fruit_convert_sheet.gd": "Fruits into Pollen (Fruits board 8)",
 	"res://presentation/fruit_wallet_view.gd": "the Fruits page's balance (Fruits board 6a)",
 	"res://presentation/toast.gd": "a currency line's mark in the pop-up's disc (a Fruit goal's +10 Fruits)",
@@ -521,7 +520,7 @@ const RAW_PAIR_ALLOWED := {
 const HopPathScript = preload("res://core/physical/hop_path.gd")
 const CarriedItemsScript = preload("res://core/physical/carried_items.gd")
 const HandsSignsScript = preload("res://presentation/kit/hands_signs.gd")
-const GUARD_SUITES := ["shared_paths", "full_screen_bleed", "pollen_mark", "connectivity", "owner_marks", "pair_tags", "fall_effect", "piece_styles", "open_hints", "contact_shadows", "throw_look", "open_turns_replays_1", "open_turns_rooms_1", "hop_path", "hop_row", "preview_skip"]
+const GUARD_SUITES := ["shared_paths", "full_screen_bleed", "pollen_mark", "connectivity", "owner_marks", "pair_tags", "fall_effect", "piece_styles", "open_hints", "contact_shadows", "throw_look", "open_turns_replays_1", "open_turns_rooms_1", "hop_path", "hop_row", "preview_skip", "duel_keepsakes"]
 ## (ac) The screens that play a recorded turn, each with the controls' Fast-forward and Skip to end.
 const PLAYBACK_SURFACES := ["res://relay_preview.gd", "res://presentation/shared_replay_view.gd"]
 const PLAYBACK_STARTS := "\\.(?:begin_replay|begin_playback)\\("
@@ -590,6 +589,7 @@ func _initialize() -> void:
 	_recovery()
 	_leaderboard_icon()
 	_close_x()
+	_report_popup()
 	_card_frame()
 	_duel_times()
 	_cosmetic_prices()
@@ -615,6 +615,7 @@ func _initialize() -> void:
 	_mix()
 	_thrown()
 	_stage_turns()
+	_coop_keepsakes()
 	_playback_controls()
 	_suites()
 	for id: String in KNOWN_FAILURES:
@@ -642,6 +643,29 @@ func _self_checks() -> void:
 	_check(_found(RAW_PAIR_TURNS["a pair's shape checked by its size"], "if pair.size() != 2: return\n") == 1 and _found(RAW_PAIR_TURNS["its closing turn played over its first turn alone"], "var prior := pair.a if role == \"b\" else {}\n") == 1 and _found(RAW_PAIR_TURNS["only its first and closing turns read"], "for role: String in [\"a\", \"b\"]:\n\tvar r: Dictionary = entry.pair[role]\n") == 1, "Raw two-turn pair readings are found")
 	_check(_found(RAW_PAIR_TURNS["a pair's shape checked by its size"], "if names.size() == 2: pass\n") == 0 and _found(PAIR_TURN_READ, "var turn: Dictionary = pair.b\n") == 1 and _found(PAIR_TURN_READ, "var t := OpenTurns.pair_turns(pair)\n") == 0, "A size that is no pair is no reading; a pair's closing turn read by name is")
 	_check(_writers("var c := ConfigFile.new()\nc.save(PATH)\n") == [2] and _writers("var c := ConfigFile.new()\nAtomicFile.write_text(PATH, c.encode_to_text())\n").is_empty(), "A ConfigFile saved by itself is a write; one through AtomicFile is not")
+
+## Every report goes through the one shared pop-up (presentation/report_popup.gd): each entry point opens it, and no other
+## script builds reason buttons, owns the reason codes or calls the safety client's report_friend and report_seat.
+## The old full-page report (safety_screen.gd) is gone: that screen only rules, blocks and Settings.
+const REPORT_ENTRIES := {
+	"res://presentation/room_hub_flow.gd": "the room list's Report",
+	"res://presentation/friends_flow.gd": "a profile's Report, for friends and duel strangers",
+	"res://presentation/shared_replay_view.gd": "a replay's Report and a photo's Report",
+	"res://relay_preview.gd": "a room's Report and a photo's Report",
+	"res://presentation/duels/public_duels_flow.gd": "the duel stranger card's Report",
+}
+const REPORT_CODE_HOMES := ["res://presentation/report_popup.gd", "res://services/safety_store.gd", "res://services/public_duels_client.gd"]
+func _report_popup() -> void:
+	for path: String in REPORT_ENTRIES:
+		_check(_found("ReportPopup\\.open\\(", str(_sources.get(path, ""))) >= 1, "%s (%s) opens the shared ReportPopup" % [path, REPORT_ENTRIES[path]])
+	for path: String in _sources:
+		var source: String = _sources[path]
+		if path != "res://presentation/report_popup.gd":
+			_check(_found("\\.report_friend\\(|\\.report_seat\\(", source) == 0 or path == "res://services/safety_client.gd", "%s sends a report itself: open ReportPopup with the target" % path)
+			_check(not source.contains("\"Reason_"), "%s builds its own reason buttons: they are ReportPopup's" % path)
+		if path not in REPORT_CODE_HOMES: _check(not source.contains("\"child_safety\""), "%s names the report reason codes: they live in ReportPopup.REASONS" % path)
+		_check(not source.contains("Other inappropriate content") and not source.contains("SAFETY_SCREEN_25F225BDB8EB"), "%s keeps the old report page's words: the pop-up says Something else" % path)
+		if path != "res://presentation/safety_screen.gd": _check(_found("open_on\\s*=\\s*\"report\"|\\.friend_id\\s*=\\s*friend\\b|\\.seat_report\\s*=", source) == 0 or path == "res://presentation/chapter_controls.gd", "%s opens the old report page: use ReportPopup" % path)
 
 ## Every card the player can dismiss wears the one shared top-right X (kit/close_x.gd): the modal builds it
 ## in, and the cards built another way pin it. No other script draws its own ModalClose.
@@ -1618,6 +1642,31 @@ func _unread_dots() -> void:
 	for path: String in ["res://presentation/home_menu.gd", "res://presentation/wardrobe_page.gd", "res://presentation/world_picker.gd", "res://presentation/duels/duels_screen.gd", "res://presentation/friends_screen.gd", "res://presentation/room_hub_screen.gd"]:
 		_check(_sources.get(path, "").contains("preload(\"" + kit + "\")"), "%s shows unread news without the kit dot" % path)
 	_check(users >= 6, "The unread dot has its screens")
+
+# (ag) Co-op keepsakes ---------------------------------------------------------
+
+## Every co-op finish (a friend room, a public queue room, a duel's room: all one kind of room) marks keepsakes
+## through HomeKeepsakes.record_friend_prefix and nothing else: only the room coordinator's accepted-snapshot path and
+## the replay collection's backfill call it, and the coordinator's call sits under no duel, public or queue test, so
+## a mode never decides alone whether its clear counts. Only home_keepsakes.gd awards (_award, _dispatch).
+const COOP_KEEPSAKE_CALLERS := ["res://services/relay_room_coordinator.gd", "res://services/shared_replay_collection.gd"]
+func _coop_keepsakes() -> void:
+	var callers: Array[String] = []
+	for path: String in _sources:
+		if path.begins_with("res://tests/") or path == "res://services/home_keepsakes.gd": continue
+		var source: String = _sources[path]
+		_check(_found("\\.(?:_award|_dispatch)\\(", source) == 0, "%s awards a keepsake itself: record through HomeKeepsakes.record_friend_prefix or record_solo_prefix" % path)
+		if source.contains("record_friend_prefix("): callers.append(path)
+	callers.sort()
+	_check(callers == COOP_KEEPSAKE_CALLERS, "record_friend_prefix callers are %s, want %s: a co-op finish records through the room coordinator or the replay collection alone" % [callers, COOP_KEEPSAKE_CALLERS])
+	var lines: PackedStringArray = _sources["res://services/relay_room_coordinator.gd"].split("\n")
+	var calls := 0
+	for index in range(lines.size()):
+		if not lines[index].contains("record_friend_prefix("): continue
+		calls += 1
+		var gate: String = lines[index - 1] + lines[index]
+		_check(_found("(?i)duel|public|queue|stranger", gate) == 0, "The coordinator's record_friend_prefix call is gated by a mode (%s): every co-op finish counts alike" % gate.strip_edges())
+	_check(calls == 2, "The coordinator records a co-op finish at its two places (a receipt and an accepted snapshot)")
 
 # Helpers --------------------------------------------------------------------
 

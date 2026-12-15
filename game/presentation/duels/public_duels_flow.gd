@@ -16,6 +16,7 @@ const Typed = preload("res://services/typed_values.gd")
 const PublicClient = preload("res://services/public_duels_client.gd")
 const DuelModel = preload("res://services/duel_model.gd")
 const Sheets = preload("res://presentation/duels/public_sheets.gd")
+const ReportPopup = preload("res://presentation/report_popup.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const ServerSwitches = preload("res://services/server_switches.gd")
 const LeaderboardClient = preload("res://services/leaderboard_client.gd")
@@ -229,7 +230,7 @@ func stranger(page: CanvasLayer, view: Dictionary, index: int, slot: int) -> voi
 	var partner: bool = index == view.mine
 	var over: bool = view.status != "running"
 	var actions := {
-		"report": func() -> void: page.hold_modal(Sheets.report(page.root, name, func(reason: String) -> void: _report(view, seat, reason))),
+		"report": func() -> void: page.hold_modal(ReportPopup.open(page, {"name": name, "send": func(reason: String) -> bool: return await _report(view, seat, reason)}, host()._toast).modal),
 		"block": func() -> void: page.hold_modal(Sheets.block(page.root, name, partner and not over, func() -> void: _block(page, view, seat))),
 	}
 	if over: actions["befriend"] = func() -> void: _befriend(view, seat)
@@ -238,10 +239,11 @@ func stranger(page: CanvasLayer, view: Dictionary, index: int, slot: int) -> voi
 	var settings: Dictionary = host().settings_flow.show_settings() if "settings_flow" in host() and host().settings_flow != null else {}
 	page.hold_modal(Sheets.stranger(page.root, who, settings, actions))
 
-func _report(view: Dictionary, seat: int, reason: String) -> void:
-	if OfflineHold.refuse(host()._toast): return
+func _report(view: Dictionary, seat: int, reason: String) -> bool:
+	if OfflineHold.refuse(host()._toast): return false
 	var answer := await _keyed("report|%s|%d|%s" % [view.duel_id, seat, reason], func(key: String) -> Dictionary: return await client().report(str(view.board), str(view.duel_id), seat, reason, key))
 	host()._toast(PlayerCopy.PUBLIC_REPORTED if answer.get("ok", false) else _failure_text(answer))
+	return answer.get("ok", false)
 
 func _block(page: CanvasLayer, view: Dictionary, seat: int) -> void:
 	if OfflineHold.refuse(host()._toast): return

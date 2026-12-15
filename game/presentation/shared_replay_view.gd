@@ -11,7 +11,7 @@ const RoomStages = preload("res://services/room_stages.gd")
 const Controls = preload("res://presentation/chapter_controls.gd")
 const Strip = preload("res://presentation/reaction_photo_strip.gd")
 const Session = preload("res://services/relay_online_session.gd")
-const SafetyScreen = preload("res://presentation/safety_screen.gd")
+const ReportPopup = preload("res://presentation/report_popup.gd")
 const Safety = preload("res://services/safety_client.gd")
 const Soundscape = preload("res://services/soundscape.gd")
 const ChapterSoundMap = preload("res://services/chapter_sound_map.gd")
@@ -71,9 +71,9 @@ var _display_title := ""
 var _binding: Dictionary = {}
 var _photos: RefCounted
 var _tick_time := 0.0
-var _safety_screen: CanvasLayer
-var _safety_photos: Array = []
-var blocked_exit := false
+var _report_popup: CanvasLayer
+## Main's toast (the report pop-up says it was received there); unset in a tool.
+var toast: Callable
 var completion_remaining := 0.0
 var _paused_completion := false
 ## The bridges at the previous tick, for cues that name the bridge that opened.
@@ -428,7 +428,6 @@ func _pause() -> void:
 	running = false
 	mode = "paused"
 	if is_instance_valid(strip):
-		_safety_photos = strip.report_targets()
 		strip.clear()
 	var card: VBoxContainer = controls.card(_words.paused, _words.paused_body)
 	card.add_child(controls.button_for("resume", _resume))
@@ -529,7 +528,6 @@ func _exit_tree() -> void:
 		_validation_progress.cancel()
 		Reaper.adopt(_validation_worker)
 		_validation_worker = null
-	if is_instance_valid(_safety_screen): _safety_screen.client.invalidate()
 	if is_instance_valid(strip): strip.clear()
 	if _photos != null: _photos.invalidate_identity()
 
@@ -541,7 +539,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_pause() if running or mode == "bloom" else _leave()
 
 func _notification(what: int) -> void:
-	if is_instance_valid(_safety_screen) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: return
+	if is_instance_valid(_report_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
+		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _report_popup.go_back()
+		return
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		backgrounded = true
 		if running or mode == "bloom": _pause()
@@ -553,28 +553,22 @@ func _notification(what: int) -> void:
 		_pause() if running or mode == "bloom" else _leave()
 
 func _report_photo(reference: Dictionary) -> void:
-	_safety_photos = [reference.photo.duplicate(true)]
-	_open_safety()
+	_open_report(reference.photo.duplicate(true))
 
-## Report on the card: the shared reasons page over the replay.
-func _open_report() -> void:
-	_open_safety("report")
-
-## `open_on` "report" opens the reasons straight away; "" opens the community page (a photo's report).
-func _open_safety(open_on: String = "") -> void:
-	if not _current() or is_instance_valid(_safety_screen) or _board_run(): return
+## Report on the card (or on a photo): the shared report pop-up over the replay.
+func _open_report(photo: Variant = null) -> void:
+	if not _current() or is_instance_valid(_report_popup) or _board_run(): return
 	var peer: String = entry.room.guest_id if entry.room.host_id == _binding.player_id else entry.room.host_id
-	var room := {"room_family": "relay", "room_id": entry.room.room_id, "peer_id": peer, "photos": [] if not open_on.is_empty() else _safety_photos.duplicate(true)}
+	var target := {"name": friend_name, "client": Safety.new(api, identity, null, Callable(), context_factory), "room": {"room_family": "relay", "room_id": entry.room.room_id, "peer_id": peer, "photos": []}}
+	if photo is Dictionary: target["photo"] = photo
 	running = false
 	mode = "safety"
 	if is_instance_valid(strip): strip.clear()
 	controls.visible = false
-	_safety_screen = SafetyScreen.new(Safety.new(api, identity, null, Callable(), context_factory), room, _close_safety, func(): blocked_exit = true; _leave())
-	_safety_screen.open_on = open_on
-	add_child(_safety_screen)
+	_report_popup = ReportPopup.open(self, target, toast, _close_report)
 
-func _close_safety() -> void:
-	_safety_screen = null
+func _close_report() -> void:
+	_report_popup = null
 	controls.visible = true
 	running = true
 	_pause()

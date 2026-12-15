@@ -138,6 +138,28 @@ class NotificationPolicyTest {
         assertNull(NotificationPolicy.parse(valid() + ("kind" to "duel_partner_gave_up")))
     }
 
+    private fun left() = mapOf("schema_version" to "1", "event_id" to "left_" + "R".repeat(22),
+        "kind" to "match_partner_left", "room_id" to "R".repeat(22), "binding_epoch" to "a".repeat(22))
+
+    @Test fun queueRoomPartnerLeftUsesItsOwnFiveKeySchemaAndTheApprovedLine() {
+        val parsed = NotificationPolicy.parse(left())
+        assertNotNull(parsed)
+        assertTrue(parsed!!.isLeft)
+        assertEquals(left(), parsed.fields())
+        assertEquals("Your match left this room.", PlayerCopy.NOTIFICATIONDELIVERY_LEFT_TITLE)
+        assertEquals(NotificationDelivery.TURN_CHANNEL, NotificationDelivery.channelFor("match_partner_left"))
+    }
+
+    @Test fun queueRoomPartnerLeftRejectsBadShapes() {
+        for (key in left().keys) assertNull(NotificationPolicy.parse(left() - key))
+        assertNull(NotificationPolicy.parse(left() + ("url" to "x")))
+        assertNull(NotificationPolicy.parse(left() + ("room_id" to "short")))
+        assertNull(NotificationPolicy.parse(left() + ("event_id" to "left_" + "S".repeat(22))))
+        assertNull(NotificationPolicy.parse(left() + ("binding_epoch" to "short")))
+        assertNull(NotificationPolicy.parse(left() + ("kind" to "duel_partner_gave_up")))
+        assertNull(NotificationPolicy.parse(valid() + ("kind" to "match_partner_left")))
+    }
+
     @Test fun monthlyPollenUsesItsOwnExactFiveKeySchema() {
         val parsed = NotificationPolicy.parse(pollen())
         assertNotNull(parsed)

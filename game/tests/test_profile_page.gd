@@ -16,6 +16,9 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
+const FriendsClient = preload("res://services/friends_client.gd")
+const FriendsScreen = preload("res://presentation/friends_screen.gd")
+const Nicknames = preload("res://services/friend_nicknames.gd")
 const FriendsFlow = preload("res://presentation/friends_flow.gd")
 const LeaderboardRows = preload("res://presentation/leaderboard_rows.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
@@ -104,6 +107,7 @@ func _run() -> void:
 	await _reads()
 	await _pages()
 	await _offline_own()
+	await _own_overview_requests()
 	Catalog.set_offered([])
 	_capability()
 	api.queue_free()
@@ -338,6 +342,56 @@ func _offline_own() -> void:
 	var flow := FriendsFlow.new(FlowHost.new(null))
 	_check(not flow.profile_available() and shown == [PlayerCopy.PROFILE_UNAVAILABLE], "Someone else's overview with no profiles on says so")
 	OfflineHold.say_default = Callable()
+
+## Opening your own overview sends no burst: Friends under it (overview_host) reads and polls nothing, and the page's
+## one profile read is kept, so opening it again sends none. A Friends page opened the usual way does read, as the control.
+func _own_overview_requests() -> void:
+	var keys: Array[String] = []
+	keys.assign(Registry.offered_keys())
+	replies = {"/v1/profile/me": {"ok": true, "data": _profile(true)}}
+	var local := {"own": true, "name": "Robin", "level": 4, "pollen": 120, "best": {}, "outfit": {}, "record": "", "since": "", "favourite": ""}
+	var sent: Array = []
+	var friends := FriendsClient.new(api, _identity, func(method: int, path: String, _body: Dictionary) -> Dictionary:
+		sent.append("%d %s" % [method, path])
+		return {"ok": false, "status": 429, "code": "rate_limited", "retry_after_ms": 60000})
+	var inbox := _Inbox.new(sent)
+	var control := FriendsScreen.new()
+	control.client = friends
+	control.event_client = inbox
+	control.nickname_store = Nicknames.new("user://own-overview-nicks-%d.json" % Time.get_ticks_usec())
+	root.add_child(control)
+	await _settle()
+	_check(sent.size() >= 1, "A Friends page opened the usual way reads the list")
+	control.queue_free()
+	sent.clear()
+	var host := FriendsScreen.new()
+	host.overview_host = true
+	host.client = friends
+	host.event_client = inbox
+	host.nickname_store = Nicknames.new("user://own-overview-nicks-%d.json" % Time.get_ticks_usec())
+	root.add_child(host)
+	await _settle()
+	host.hosting_hint()
+	await _settle()
+	_check(sent.is_empty(), "Friends under your own overview sends no request: %s" % str(sent))
+	calls.clear()
+	var client := _client()
+	for _i: int in 3:
+		var page := _page(client, "me", keys, func(p: CanvasLayer) -> void: p.local_profile = func() -> Dictionary: return local)
+		await _settle()
+		_check(page.state() == "ready", "Your overview is up from what the phone keeps")
+		page.close()
+	_check(calls == ["/v1/profile/me"], "Opening your overview three times sends one profile read in all: %s" % str(calls))
+	host.queue_free()
+
+class _Inbox extends RefCounted:
+	var busy := false
+	var sent: Array
+	func _init(into: Array) -> void: sent = into
+	func inbox() -> Dictionary:
+		sent.append("inbox")
+		return {"ok": false}
+	func hosting_preferences() -> Dictionary: return {}
 
 func _button(node: Node, words: String) -> Button:
 	for child: Node in node.find_children("*", "Button", true, false):
