@@ -23,8 +23,9 @@ extends RefCounted
 ## newer than the last one applied changes what is kept, so a read that was out when a leave
 ## went never brings the entry back. A left entry stays hidden even from a later read until
 ## the server stops listing it. Every answer is checked before use; one this build cannot
-## read is a failure, never a partial list. Nothing is kept on disk: Match found is shown
-## once per match in a session (announce, mark_shown).
+## read is a failure, never a partial list. Match found is shown once per match, ever: the
+## shown mark is kept in the seen file (services/expired_games.gd keep, per player) so Later and a
+## restart both stay quiet (announce, mark_shown). The entry stays in the list as its room.
 const Typed = preload("res://services/typed_values.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const WalletReply = preload("res://services/wallet_reply.gd")
@@ -58,6 +59,8 @@ var _left: Dictionary = {}
 var _shown: Dictionary = {}
 ## Rooms a match made, kept for the session even after the entry leaves the list: a stranger's room (stranger_room).
 var _matched_rooms: Dictionary = {}
+## The file the shown marks live in (a test points it elsewhere).
+var seen_path := ExpiredGames.PATH
 static var _shared: RefCounted
 
 ## One client per signed-in player, so the screens share it.
@@ -100,8 +103,12 @@ func entry(mode: String, entry_id: String) -> Dictionary:
 ## The first matched entry whose Match found card was not shown yet, or {}.
 func announce(mode: String) -> Dictionary:
 	for item: Dictionary in entries(mode):
-		if item.state == "matched" and not _shown.has(_match_key(item)): return item
+		if item.state == "matched" and not shown(item): return item
 	return {}
+
+## Whether Match found was already shown for this matched entry, in this session or an earlier one.
+func shown(item: Dictionary) -> bool:
+	return _shown.has(_match_key(item)) or ExpiredGames.seen(_owner, ExpiredGames.MATCH_SHOWN, _match_key(item), seen_path)
 
 ## Whether `room_id` is a room this player's queue match made: its partner is a stranger, so Report is offered.
 func stranger_room(mode: String, room_id: String) -> bool:
@@ -111,6 +118,7 @@ func stranger_room(mode: String, room_id: String) -> bool:
 
 func mark_shown(item: Dictionary) -> void:
 	_shown[_match_key(item)] = true
+	ExpiredGames.keep(_owner, ExpiredGames.MATCH_SHOWN, _match_key(item), seen_path)
 
 static func _match_key(item: Dictionary) -> String:
 	return str(item.get("match", {}).get("match_id", item.entry_id))

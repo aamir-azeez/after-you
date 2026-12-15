@@ -44,6 +44,8 @@ const LocalSave = preload("res://services/local_save.gd")
 const RelayLobbyFlow = preload("res://presentation/relay_lobby_flow.gd")
 const RedoPrompts = preload("res://services/redo_prompts.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
+const QueueClient = preload("res://services/queue_client.gd")
+const RefreshClock = preload("res://services/refresh_schedule.gd")
 var host: Node
 ## A tapped alert that could not open waits until this time before another try.
 var route_retry_ms := 0
@@ -59,6 +61,10 @@ var _hint: Label
 var _offer: Button
 ## A live friends hint came while Friends was closed; one list read is owed.
 var _friends_hint := false
+## Match found anywhere in the menus: the queue's own read while a queue waits, and the check for a new match.
+var _match_reads := RefreshClock.new()
+var _match_check_ms := 0
+var _match_playing := false
 var _friends_reading := false
 var _view_opening := false
 
@@ -176,6 +182,7 @@ func foreground_hint(route: Dictionary) -> void:
 	# block play, so it is the shared toast with Play instead (_match_toast).
 	if route.get("kind") == TurnNotifications.MATCH_KIND:
 		if is_instance_valid(host.relay_child): _match_toast(route)
+		elif route.get("mode") == "friend": _read_match()
 		return
 	if route.get("kind") == "friend_room_available":
 		# Android shows no banner while the app is open, so say it here: the pop-up
@@ -335,6 +342,54 @@ func _service_pollen(route: Dictionary) -> void:
 		if host.mode != "home": host._show_home()
 	elif now < _pollen_until_ms: return
 	host.turn_notifications.acknowledge_route(str(route.event_id))
+
+const MATCH_CHECK_MS := 500
+
+## Match found for public Play with a friend, wherever the player is in the menus (owner, 2026-12-14): the
+## shared pop-up with Play, once per match (queue_client.gd keeps the mark across restarts, so a match
+## shown, or left alone, never shows again; its room is in Your rooms as usual). Over a level, a room or
+## a replay it waits until a menu is up. Your rooms draws its own card (room_hub_flow.gd _announce).
+func _process(_delta: float) -> void:
+	if not host.has_method("_match_notice_free") or not host._match_notice_free() or not _match_ready(): return
+	var now := Time.get_ticks_msec()
+	_match_reads.bind("match/" + str(host.api.player_id), now, RefreshClock.QUEUE_INTERVAL_MS)
+	var ticket: Dictionary = _match_reads.begin_if_due(now, _match_queue().waiting("friend"), false)
+	if not ticket.is_empty():
+		await _read_match()
+		_match_reads.complete(ticket, Time.get_ticks_msec(), true)
+	if now >= _match_check_ms:
+		_match_check_ms = now + MATCH_CHECK_MS
+		match_notice()
+
+func _match_ready() -> bool:
+	return host.get("api") != null and not str(host.api.player_id).is_empty() and host.get("room_hub_flow") != null and host.room_hub_flow.queue_on()
+
+func _match_queue() -> RefCounted:
+	return QueueClient.shared(host.api, str(host.api.player_id))
+
+func _read_match() -> void:
+	if not host._match_notice_free() or not _match_ready(): return
+	var answer: Dictionary = await _match_queue().read("friend")
+	if answer.get("ok", false): match_notice()
+
+## Posts the pop-up for the first match not shown yet, when a menu (not Your rooms) is up.
+func match_notice() -> bool:
+	if not host._match_notice_free() or not _match_ready() or host.room_hub_flow.is_open() or not is_instance_valid(host.toast): return false
+	var kept := _match_queue()
+	var found: Dictionary = kept.announce("friend")
+	if found.is_empty(): return false
+	kept.mark_shown(found)
+	var room_id := str(found.match.get("room_id", ""))
+	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_found.bind(room_id), host._match_notice_free)
+	return true
+
+## Play on the pop-up: Your rooms with the match's room, as a tapped alert does.
+func _play_found(room_id: String) -> void:
+	if _match_playing or room_id.is_empty(): return
+	_match_playing = true
+	if not host.room_hub_flow.is_open(): host.room_hub_flow.open_hub("", false)
+	await host.room_hub_flow.play_match(room_id)
+	_match_playing = false
 
 ## Match found while a room is open: Play leaves the room as its Home button does (relay_preview.gd leave:
 ## the room and an unsent turn stay as they are, the same path as Back), then opens the match like a tapped
