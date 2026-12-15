@@ -84,7 +84,7 @@ export type WalletView = { schema_version: 1; balance: number; earned: number; b
  * its skill bonuses, a lucky bloom (2 or 3) and why it paid the after-bank rate.
  * `bundle`, `order` and `usd_cents`: a bundle's or a bundle refund's line (bundle-settle.ts).
  */
-export type HistoryEntry = { kind: string; amount: number; at: number; level_id?: string; stage_id?: string; role?: string; bonuses?: TurnPrice["bonuses"]; bloom?: number; reason?: TurnLine["reason"]; sunshine?: number; bundle?: string; order?: string; usd_cents?: number };
+export type HistoryEntry = { kind: string; amount: number; at: number; level_id?: string; stage_id?: string; role?: string; bonuses?: TurnPrice["bonuses"]; bloom?: number; reason?: TurnLine["reason"]; sunshine?: number; /** A completed stage's pay (stage pay), not a turn's. */ stage?: true; bundle?: string; order?: string; usd_cents?: number };
 /** A chapter's first clear: what it pays before any room boost, and what it paid once it has (`paid`, with its boost). */
 export type FirstClear = { level_id: string; price: number; paid?: number };
 /**
@@ -305,6 +305,27 @@ export async function creditTurn(storage: DurableObjectStorage, env: ServerVars,
   });
 }
 
+/** Stage receipts a room read carries (stageReceipts): at most this many, newest first. */
+export const STAGE_RECEIPTS = 4;
+/**
+ * The newest stage pay receipts this wallet holds for one room, by the closing turn's recording hash, each with the
+ * balance now: what a member's room read carries (player.ts authorizeRoom), so the member who did not play the closing
+ * turn sees their stage pay with no request of its own. Reads only; a wallet with no tables, or a bad row, reads nothing.
+ */
+export function stageReceipts(storage: DurableObjectStorage, roomId: string, now: number, rates: Rates = RATES): Record<string, PollenReceipt> {
+  const found: Record<string, PollenReceipt> = {};
+  try {
+    if (!present(storage)) return found;
+    const prefix = turnClaimKey(roomId, "");
+    const rows = storage.sql.exec<{ claim_key: string; data: string }>("SELECT claim_key,data FROM pollen_claims WHERE claim_key>=? AND claim_key<? AND json_extract(data,'$.receipt.turn.stage')=1 ORDER BY created_at DESC LIMIT ?",
+      prefix, prefixEnd(prefix), STAGE_RECEIPTS).toArray();
+    if (!rows.length) return found;
+    const balance = current(storage, now, rates).balance;
+    for (const row of rows) found[row.claim_key.slice(prefix.length)] = { ...(JSON.parse(row.data) as StoredClaim).receipt, balance };
+  } catch { return {}; }
+  return found;
+}
+
 /** Credits a first clear (and a first Hard clear) once per chapter. Nothing new to pay writes nothing. */
 export function creditClear(storage: DurableObjectStorage, claim: ClearClaim, now: number, active: () => boolean, rates: Rates = RATES, fruits?: FruitHooks): Outcome<PollenReceipt> {
   return storage.transactionSync((): Outcome<PollenReceipt> => {
@@ -393,6 +414,7 @@ export function historyView(storage: DurableObjectStorage, now: number, rates: R
       if (turn.bloom > 1) entry.bloom = turn.bloom;
       if (turn.reason) entry.reason = turn.reason;
       if (turn.sunshine) entry.sunshine = turn.sunshine;
+      if (turn.stage) entry.stage = true;
     }
     if (row.kind === "bundle" || row.kind === "bundlerefund") Object.assign(entry, receiptFields(detail));
     return entry;

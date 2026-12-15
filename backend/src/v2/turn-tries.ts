@@ -61,6 +61,18 @@ export function retriesOf(storage: DurableObjectStorage, turnIds: readonly strin
   return storage.sql.exec<{ n: number }>(`SELECT COALESCE(SUM(tries-1),0) AS n FROM turn_tries WHERE turn_id IN (${marks})`, ...turnIds).one().n;
 }
 
+/**
+ * A completed stage's tries for its pay (pollen/turn-facts.ts `stage`): 1 when no turn of it was restarted, 1 plus its
+ * restarts otherwise (at most MAX_TRIES), or null when a turn of it has no kept count (an older phone), so an unknown
+ * stage never earns First try. One query, only when the table exists.
+ */
+export function stageTries(storage: DurableObjectStorage, turnIds: readonly string[]): number | null {
+  if (!turnIds.length || !present(storage)) return null;
+  const marks = turnIds.map(() => "?").join(",");
+  const row = storage.sql.exec<{ n: number; extra: number }>(`SELECT COUNT(*) AS n, COALESCE(SUM(tries-1),0) AS extra FROM turn_tries WHERE turn_id IN (${marks})`, ...turnIds).one();
+  return row.n === turnIds.length ? Math.min(MAX_TRIES, 1 + row.extra) : null;
+}
+
 /** For the full room erase and a snapshot restore. */
 export function clearTurnTries(storage: DurableObjectStorage): void {
   storage.sql.exec("DROP TABLE IF EXISTS turn_tries");

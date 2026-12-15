@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "tiers": {
-    "short": { "base": 89, "first_clear": 1200, "blooms": true },
-    "long": { "base": 148, "first_clear": 2000, "blooms": true },
-    "paid": { "base": 166, "first_clear": 2000, "blooms": false },
-    "finale": { "base": 207, "first_clear": 2500, "blooms": false }
+    "short": { "base": 89, "stage_base": 93, "first_clear": 1200, "blooms": true },
+    "long": { "base": 148, "stage_base": 154, "first_clear": 2000, "blooms": true },
+    "paid": { "base": 166, "stage_base": 173, "first_clear": 2000, "blooms": false },
+    "finale": { "base": 207, "stage_base": 216, "first_clear": 2500, "blooms": false }
   },
   "chapters": {
     "relay-isles": "short",
@@ -23,12 +23,12 @@
   "guest_paid_tier": "paid",
   "bonus_percent": { "first_try": 25, "gold_pace": 15, "silver_pace": 5, "hard": 50 },
   "boost_percent_per_subscriber": 10,
-  "duels": { "turn_percent": 50, "win_bonus": 250, "wins_per_week": 3, "ghost_win_bonus": 100 },
+  "duels": { "turn_percent": 50, "win_bonus": 250, "wins_per_week": 3, "ghost_win_bonus": 100, "repeat_win_percents": [ 100, 50, 25 ] },
   "bank": { "start": 12, "refill": 12, "cap": 36 },
   "tail": [ { "pay": 10, "turns": 36 }, { "pay": 1, "turns": 64 } ],
   "blooms": { "modulus": 10000, "triple_below": 200, "double_below": 1000 },
   "item_blooms": { "modulus": 1000000, "tiers": [ { "tier": "special", "below": 2 }, { "tier": "epic", "below": 162 }, { "tier": "rare", "below": 1762 }, { "tier": "uncommon", "below": 4262 }, { "tier": "common", "below": 9262 } ] },
   "grant": { "first": 4500, "step": 250, "top": 12000, "lifetime_thanks": 4500 },
-  "pace": { "gold_percent": 120, "silver_percent": 150, "floor_percent": 80, "best_ticks": {} },
+  "pace": { "gold_percent": 120, "silver_percent": 150, "floor_percent": 80, "best_ticks": {}, "stage_best_ticks": {} },
   "claims": { "turn_claim_days": 28, "turn_prune_days": 35, "weeks_kept": 6 }
 }

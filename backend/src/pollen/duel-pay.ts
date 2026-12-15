@@ -1,6 +1,7 @@
 import { fail, ok, type Outcome } from "../protocol";
 import { DAY_MS, RATES, type Rates } from "./rates";
 import { weekIndex } from "./week";
+import { halfUp } from "./earn";
 import { applyLedger, ledgerLines, walletBalance, type LedgerEntry } from "./wallet";
 
 /**
@@ -15,6 +16,9 @@ import { applyLedger, ledgerLines, walletBalance, type LedgerEntry } from "./wal
  * A public duel win also carries the Fruits goals' farming guard (pollen/achievements.ts public_wins): past
  * PAIR_GOAL_WINS wins over the same opposing pair that week it counts toward no goal, and its line keeps
  * `goal_reason` "same_pair" so every read answers the same; a tester's always counts.
+ * While stage pay is on (`taper`, POLLEN-RULES.md "Stage pay"), a repeat win over the same pair that week pays a smaller
+ * share instead of nothing: the nth win over the pair pays rates.duels.repeat_win_percents[n - 1] of the bonus (0 past the
+ * list), every earlier line over the pair counted, paid or not. A smaller paid repeat keeps the reason "repeat_pair".
  *
  * The ghost bonus: each player of a pair that beats Our run on a board gets
  * rates.duels.ghost_win_bonus the first time, as the ledger line `ghostwin:<board>`, kept for good,
@@ -34,7 +38,7 @@ import { applyLedger, ledgerLines, walletBalance, type LedgerEntry } from "./wal
 /** `opponent`: the opposing pair's key; `opponent_pair`: its id key too when `opponent` is its account key (leaderboards/pair-accounts.ts). */
 export type DuelWin = { duel_id: string; opponent: string; decided_ms: number; opponent_pair?: string };
 export type GhostWin = { duel_id: string; board: string };
-export type BonusReason = "weekly_cap" | "same_pair" | "board_paid";
+export type BonusReason = "weekly_cap" | "same_pair" | "repeat_pair" | "board_paid";
 /** `goal_reason`: why a public duel win counts toward no Fruits goal (the farming guard), absent when it counts. */
 export type GoalReason = "same_pair";
 export type DuelWinAnswer = { amount: number; counted: boolean; reason?: BonusReason; goal_reason?: GoalReason; balance: number };
@@ -53,7 +57,7 @@ const EXTRA_PREFIX = "duelextra:";
 const WIN_PREFIX = "duelwin:";
 const GHOST_PREFIX = "ghostwin:";
 const MAX_WEEK_LINES = 256;
-const REASONS: readonly unknown[] = ["weekly_cap", "same_pair", "board_paid"];
+const REASONS: readonly unknown[] = ["weekly_cap", "same_pair", "repeat_pair", "board_paid"];
 type Held = { amount: number; reason?: unknown; goal_reason?: unknown };
 
 /**
@@ -79,9 +83,10 @@ function creditOnce(storage: DurableObjectStorage, key: string, now: number, act
  * toward the goals (achievements.ts, while Fruits are on: a friend duel win counts only when it paid; a public duel win
  * counts unless the farming guard held it back);
  * `public`: a public duel's win, kept on the line so it never counts as a friend duel win;
- * `trusted`: a tester's public win, which the farming guard never holds back.
+ * `trusted`: a tester's public win, which the farming guard never holds back;
+ * `taper`: stage pay is on (pollen/features.ts stagePayOn), so a repeat win over the same pair pays a smaller share.
  */
-export type CreditOptions = { fresh?: (storage: DurableObjectStorage, paid: boolean, counts?: boolean) => void; public?: boolean; trusted?: boolean };
+export type CreditOptions = { fresh?: (storage: DurableObjectStorage, paid: boolean, counts?: boolean) => void; public?: boolean; trusted?: boolean; taper?: boolean };
 export function creditDuelWin(storage: DurableObjectStorage, win: DuelWin, now: number, active: () => boolean, rates: Rates = RATES, options: CreditOptions = {}): Outcome<DuelWinAnswer> {
   const key = WIN_PREFIX + win.duel_id;
   let counts = true;
@@ -94,9 +99,13 @@ export function creditDuelWin(storage: DurableObjectStorage, win: DuelWin, now: 
     const theirs = samePairKeys(weekLines.map(line => line.detail), win.opponent_pair ? [win.opponent, win.opponent_pair] : [win.opponent]);
     const met = lines.some(line => keysOf(line.detail).some(id => theirs.has(id)));
     // The farming guard: every earlier win over the same pair that week, paid or held back, is one of its PAIR_GOAL_WINS.
-    counts = !options.public || !!options.trusted || weekLines.filter(line => keysOf(line.detail).some(id => theirs.has(id))).length < PAIR_GOAL_WINS;
-    const reason = lines.length >= rates.duels.wins_per_week ? "weekly_cap" : met ? "same_pair" : undefined;
-    return ok({ key, kind: "duelwin", amount: reason ? 0 : rates.duels.win_bonus, detail: { duel_id: win.duel_id, week, opponent: win.opponent, ...(win.opponent_pair ? { opponent_pair: win.opponent_pair } : {}), ...(reason ? { reason } : {}),
+    const before = weekLines.filter(line => keysOf(line.detail).some(id => theirs.has(id))).length;
+    counts = !options.public || !!options.trusted || before < PAIR_GOAL_WINS;
+    const capped = lines.length >= rates.duels.wins_per_week;
+    // Stage pay's taper: the share for this win over the pair, 0 past the list; off, only the first win over a pair pays.
+    const amount = capped ? 0 : options.taper ? halfUp(rates.duels.win_bonus * (rates.duels.repeat_win_percents[before] ?? 0), 100) : met ? 0 : rates.duels.win_bonus;
+    const reason = capped ? "weekly_cap" : options.taper ? (before === 0 ? undefined : amount > 0 ? "repeat_pair" : "same_pair") : met ? "same_pair" : undefined;
+    return ok({ key, kind: "duelwin", amount, detail: { duel_id: win.duel_id, week, opponent: win.opponent, ...(win.opponent_pair ? { opponent_pair: win.opponent_pair } : {}), ...(reason ? { reason } : {}),
       ...(options.public ? { public: true } : {}), ...(counts ? {} : { goal_reason: "same_pair" }) } });
   }, (detail, amount) => ({ amount, reason: detail.reason, goal_reason: detail.goal_reason }), fresh && ((storage, paid) => fresh(storage, paid, counts)));
 }
@@ -177,6 +186,7 @@ function extraAnswer(amount: number, detail: Record<string, unknown>, balance: n
 }
 
 function answer(amount: number, reason: unknown, balance: number, goal?: unknown): DuelWinAnswer {
+  // A smaller repeat win over a pair (repeat_pair) pays and counts like any paid win.
   return { amount, counted: amount > 0, ...(REASONS.includes(reason) ? { reason: reason as BonusReason } : {}), ...(goal === "same_pair" ? { goal_reason: goal } : {}), balance };
 }
 

@@ -1,8 +1,8 @@
 import { ApiError, HASH_PATTERN, IDEMPOTENCY_PATTERN, ID_PATTERN, boundedJson, canonicalJson, digest, isObject, unwrap, type Outcome } from "../protocol";
-import { flags, type Reach, type ServerVars } from "../flags";
+import { LEDGER, flags, type Reach, type ServerVars } from "../flags";
 import { tallyOf } from "../player-stats";
 import { bearerDigest } from "../http";
-import { abilitiesOn, anyBundlesOn, appStoreBundlesOn, appStoreFruitPacksOn, bundlesOn, earningOn, energyOn, fruitPacksOn, fruitsOn, grantOn, itemBloomsOn, levelUnlocksOn, shopOn, wardrobeMode, wardrobeOn, type WardrobeMode } from "./features";
+import { stagePayOn, abilitiesOn, anyBundlesOn, appStoreBundlesOn, appStoreFruitPacksOn, bundlesOn, earningOn, energyOn, fruitPacksOn, fruitsOn, grantOn, itemBloomsOn, levelUnlocksOn, shopOn, wardrobeMode, wardrobeOn, type WardrobeMode } from "./features";
 import { LEVEL_ID_PATTERN } from "./level-unlocks";
 import { ABILITY_SPEND_ID, MAX_XP } from "./abilities";
 import { ITEM_ID_PATTERN, featuredCodeFor, offeredTagFor, type Look } from "./catalog";
@@ -11,7 +11,7 @@ import { servedFaceVersion } from "../v2/face-packs";
 import { FACE_SINGLES_VERSION } from "../v2/end-reactions";
 import { CHAPTERS, paid } from "../v2/chapters";
 import type { Entitlement } from "../entitlement";
-import type { PollenMember, TurnFacts } from "./turn-facts";
+import { partnerFacts, type PollenMember, type TurnFacts } from "./turn-facts";
 import type { HistoryView, PollenReceipt, WalletView } from "./wallet";
 import type { GrantHint } from "./grant";
 import { clientHeader, clientReach, compareVersions } from "../app-status";
@@ -71,7 +71,12 @@ export const MAX_CLAIMS_PER_REQUEST = 4;
 export const NO_END = 8_640_000_000_000_000;
 
 /** The turn reply's `pollen` field: the credit's receipt, or `pending` when it did not land (the phone claims it later). */
-export type PollenReply = PollenReceipt | { schema_version: 1; pending: true };
+/**
+ * A turn reply's `pollen`: the credit's receipt, `pending` when it did not land (the phone claims it), or, while stage pay
+ * is on, `stage_pay` for a turn that pays nothing itself (only a stage's closing turn freezes facts), so the phone neither
+ * claims it nor shows a line, and knows the stage's pay comes on its stage cleared card.
+ */
+export type PollenReply = PollenReceipt | { schema_version: 1; pending: true } | { schema_version: 1; stage_pay: true };
 
 /**
  * The oldest app that draws Pollen replies right. 0.7.2 lays out the Pollen line after a turn wrongly
@@ -168,6 +173,15 @@ const TURN_ROUTE = /^\/v2\/rooms\/[A-Za-z0-9_-]{22}\/turns$/;
 export function pollenTurnRoute(request: Request, path: string, env: ServerVars): boolean {
   return request.method === "POST" && TURN_ROUTE.test(path) && pollenEarning(env);
 }
+const ROOM_READ = /^\/v2\/rooms\/[A-Za-z0-9_-]{22}$/;
+/** A room read by a phone that asks for Pollen while stage pay is on: auth() then also reads the member's stage receipts for the room (wallet.ts stageReceipts). */
+export function pollenStagesRoute(request: Request, path: string, env: ServerVars): boolean {
+  return request.method === "GET" && ROOM_READ.test(path) && stagePayOn(env) && pollenWanted(request);
+}
+/** What a room read carries beside it for stage pay: `stages` by closing turn hash, each receipt as this app may see it; every stage-pay room read carries it, so its presence says stage pay is on. */
+export function stagesReply(request: Request, env: ServerVars, stages: Record<string, PollenReceipt>): { schema_version: 1; stages: Record<string, PollenReceipt> } {
+  return { schema_version: 1, stages: Object.fromEntries(Object.entries(stages).map(([hash, receipt]) => [hash, receiptFor(request, env, receipt)])) };
+}
 /** Create and join while the flag is on: auth() reads the Full Journey end with the device check, to copy into the room. */
 export function pollenMemberRoute(request: Request, path: string, env: ServerVars): boolean {
   return request.method === "POST" && (path === "/v2/rooms" || path === "/v2/rooms/join") && pollenEarning(env);
@@ -211,12 +225,21 @@ export function paidUntil(access: Entitlement, until: number | undefined): numbe
 }
 
 /** One turn's credit from the frozen facts and the room's members (v2/routes.ts takes both from the room's turn hooks): the `pollen` field, or undefined with no facts or for a phone that did not ask. */
+/**
+ * Stage pay (facts with `stage`): the closing turn credits both members, each from their own side (partnerFacts), the two
+ * Player requests a stage cost as its first and closing turns did; the partner's credit pays their first clears too. The
+ * partner's phone reads its receipt beside its next room read (stageReceipts) or claims the closing turn's hash.
+ */
 export async function creditTurn(request: Request, env: Env, playerId: string, facts: TurnFacts | undefined, members: { host_id: string; guest_id: string | null }, runTicks?: number): Promise<PollenReply | undefined> {
-  if (!facts) return undefined;
-  const partner = facts.complete && facts.together ? (facts.host ? members.guest_id : members.host_id) : null;
+  if (!facts) return stagePayOn(env) && pollenWanted(request) ? { schema_version: 1, stage_pay: true } : undefined;
+  const stage = facts.stage === true && facts.partner_id !== undefined;
+  const partner = stage ? facts.partner_id! : facts.complete && facts.together ? (facts.host ? members.guest_id : members.host_id) : null;
   const [own] = await Promise.all([
     settle(() => env.PLAYERS.getByName(playerId).creditTurn(playerId, facts, pollenShopClient(request), clientReach(request), runTicks)),
-    partner ? settle(() => env.PLAYERS.getByName(partner).creditTogetherClear(partner, facts.level_id, facts.hard, facts.boost_percent, facts.room_id, null, runTicks)) : null
+    // The partner's app is not this request's: their stage follows the ledger (flags.ts LEDGER), so it rolls item blooms and spends Sunshine as their own
+    // turn would, and their phone sees the receipt and any item on its next room or wallet read.
+    partner === null ? null : stage ? settle(() => env.PLAYERS.getByName(partner).creditTurn(partner, partnerFacts(facts), true, LEDGER, runTicks))
+      : settle(() => env.PLAYERS.getByName(partner).creditTogetherClear(partner, facts.level_id, facts.hard, facts.boost_percent, facts.room_id, null, runTicks))
   ]);
   if (!pollenWanted(request)) return undefined;
   return own?.ok ? receiptFor(request, env, own.value) : { schema_version: 1, pending: true };

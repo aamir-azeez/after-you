@@ -26,7 +26,7 @@ import { finishedRun, openRoomRun, roomRun, stageShares, type LeaderboardRun } f
 import { runProgress, stageProgress, type RunProgress } from "../duels/ticks";
 import { encodeProof, type EncodedProof } from "../leaderboards/proofs";
 import { ownProof, roomNote, type DuelNote } from "../duels/turn-hook";
-import { clearTurnTries, parseTries, recordTries, retriesOf, turnTriesView, type TurnTriesView } from "./turn-tries";
+import { clearTurnTries, parseTries, recordTries, retriesOf, stageTries, turnTriesView, type TurnTriesView } from "./turn-tries";
 import { acknowledgeCopies, askCopies, clearTurnCopies, dropDeliveredCopies, keepCopies, parseAsked, parseSent, wantedBy } from "./turn-copies";
 import { clearEndReactions, endReactionsList, endReactionsView, eraseEndReactionsOf, parseEndReaction, recordEndReaction, type EndReactionsList, type EndReactionsView, type FaceVersion } from "./end-reactions";
 import { clearRunReactions, eraseRunReactionsOf, parseRunReactions, partnerTrack, recordRunReactions, runReactionsView, withinTurn, type RunReactionsView } from "./run-reactions";
@@ -51,7 +51,8 @@ import { partnerLease, type PartnerLease, type RoomPair } from "../presence";
 import { observeRoom, pushRoomIndex } from "../room-index-sync";
 import { announceRoomChange, liveRecipient, liveRoomHint, type LiveHint, type LiveRoomMembers, type PartnerHint } from "../live";
 import { clearMemberNames, eraseMemberName, memberName, recordMemberName } from "../display-names";
-import { clearPollenRoom, completionFacts, memberUntil, recordMember, recordTurnFacts, turnFacts, type PollenMember, type TurnFacts } from "../pollen/turn-facts";
+import { clearPollenRoom, completionFacts, memberUntil, partnerFacts, recordMember, recordTurnFacts, turnFacts, type PollenMember, type TurnFacts } from "../pollen/turn-facts";
+import { stagePayOn } from "../pollen/features";
 import { clearLooks, eraseMemberLook, eraseTurnLooksOf, memberLook, recordMemberLook, recordTurnLook, turnLooks } from "../pollen/room-looks";
 import type { Look } from "../pollen/catalog";
 import { pairLooks, type PairLooks } from "../leaderboards/run-looks";
@@ -518,6 +519,20 @@ export class RoomV2 extends DurableObject<Env> {
       }
       return stageProgress(times, selected.stages.length, extras);
     } catch { return null; }
+  }
+  /**
+   * A completed stage's time and tries for stage pay (pollen/turn-facts.ts `stage`): its turns' shares of the open turns
+   * timeline (stageShares, assisted turns included, as catch assistance counts everywhere else) and the restarts the phones
+   * told. `closing` is the turn being committed, already inserted; the earlier ones are read from their rows. Never throws.
+   */
+  private stagePayFacts(ids: readonly string[], closing: RecordingV2): { ticks: number; tries: number | null } {
+    let ticks = closing.duration_ticks;
+    try {
+      const turns = [...ids.slice(0, -1).map(id => this.turn(id)), closing];
+      const total = stageShares(turns).reduce((sum, share) => sum + share, 0);
+      if (Number.isSafeInteger(total) && total >= 0) ticks = total;
+    } catch { /* the closing turn's own time */ }
+    return { ticks, tries: stageTries(this.ctx.storage, ids) };
   }
   /** One finished open turns stage's time and its extras (retries and extra turns, duels/ticks.ts stageProgress), or null when its turns are not the ones its pair names or one is assisted. */
   private stageTime(pairId: string, index: number): { time: number; extras: number } | null {
@@ -1281,6 +1296,8 @@ export class RoomV2 extends DurableObject<Env> {
         // Open turns name a turn by its number's letter; the first two are a and b, as before.
         const stage_index = state.stage_index, stage_id = current.stage_id, turn_id = open ? turnId(turnBranch, stage_index, this.nextTurn(state)) : `t${turnBranch}-${stage_index}-${recording.role}`;
         const pair_id = recording.role === "b" && !pass ? `p${turnBranch}-${stage_index}` : null;
+        // Stage pay: the turns of the stage this closing turn completes, read before the stage moves on.
+        const stagePay = pollen !== undefined && stagePayOn(this.env), stageIds = stagePay && pair_id !== null ? [...this.stageTurns(state).map(turn => turn.turn_id), turn_id] : null;
         state.revision++;
         // Each row is written in its stored form and measured; one past MAX_ROW_BYTES throws turn_too_large and the transaction keeps nothing.
         const compress = this.compress();
@@ -1308,11 +1325,13 @@ export class RoomV2 extends DurableObject<Env> {
         }
         if (pollen !== undefined) recordMember(this.ctx.storage, player, pollen);
         // A replaced turn was already paid for, so its replacement earns nothing more; an open turns pass earns nothing, so a stage pays as two turns do.
-        if (pollen !== undefined && replaces === undefined && !pass) {
-          recordTurnFacts(this.ctx.storage, { room_id: state.room_id, recording_hash: recording.recording_hash, turn_id, player, partner: this.partnerOf(state, player),
+        // Stage pay: only the closing turn freezes facts, once for the stage and both members (a replacement too, as no earlier turn of the stage was paid).
+        const partner = this.partnerOf(state, player);
+        if (pollen !== undefined && !pass && (stagePay ? stageIds !== null && partner !== null : replaces === undefined)) {
+          recordTurnFacts(this.ctx.storage, { room_id: state.room_id, recording_hash: recording.recording_hash, turn_id, player, partner,
             host: player === state.host_id, level_id: state.level_id, stage_id, role: recording.role, ticks: recording.duration_ticks, tries,
             premium: paid(chapter(state)), hard: Boolean(current.hard), complete: recording.role === "b" && state.stage_index >= chapter(state).stages.length, accepted_at: Date.now(),
-            duel: duelPremium(duelLink(this.ctx.storage)), duel_held: duelHeld(duelLink(this.ctx.storage)) });
+            duel: duelPremium(duelLink(this.ctx.storage)), duel_held: duelHeld(duelLink(this.ctx.storage)), ...(stageIds ? { stage: this.stagePayFacts(stageIds, recording) } : {}) });
         }
         // A duel room's run is over for the duel once it first finishes (duels/room-link.ts).
         if (recording.role === "b" && !pass && state.stage_index >= chapter(state).stages.length) {
@@ -1714,8 +1733,10 @@ export class RoomV2 extends DurableObject<Env> {
   acknowledgeTheirRun(viewer: string, digest: string): Outcome<{ kept: boolean }> { return acknowledgeTheirRun(this.ctx.storage, viewer, digest); }
   /** Binding only: the board's sweep drops the copy (keep over) or an erased player from it. */
   dropTheirRun(duelId: string, player: string | null): boolean { return dropTheirRun(this.ctx.storage, duelId, player); }
+  /** A stage's facts (stage pay) answer either member, each from their own side (partnerFacts). */
   pollenTurnFacts(player: string, recordingHash: string): Outcome<TurnFacts> {
     const facts = turnFacts(this.ctx.storage, recordingHash);
+    if (facts?.stage && facts.partner_id === player) return ok(partnerFacts(facts));
     return facts && facts.player_id === player ? ok(facts) : fail(404, "pollen_turn_not_found");
   }
   /**
