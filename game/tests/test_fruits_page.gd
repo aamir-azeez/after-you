@@ -168,6 +168,7 @@ func _run() -> void:
 	await _convert_sheet(online)
 	await _spends(online)
 	await _page()
+	_goal_steps()
 	await _toasts()
 	await _hud_pill()
 	Connectivity.use_shared(null)
@@ -478,6 +479,24 @@ func _page() -> void:
 	flow.open("home")
 	_check(not flow.is_open(), "and it does not open while Fruits are hidden")
 	host.free()
+
+## A goal of 10 steps or fewer shows dots; a longer one shows a bar as wide as 10 dots and the count.
+func _goal_steps() -> void:
+	var small := GoalsView.row({"id": "together_five", "goal": 5, "progress": 3, "fruits": 10, "live": true, "paid": false})
+	_check(small.find_child("FruitGoalSteps", true, false) != null and small.find_child("FruitGoalBar", true, false) == null, "A goal of 5 steps shows dots")
+	var ten := GoalsView.row({"id": "together_five", "goal": 10, "progress": 4, "fruits": 10, "live": true, "paid": false})
+	_check(ten.find_child("FruitGoalSteps", true, false) != null and ten.find_child("FruitGoalBar", true, false) == null, "A goal of 10 steps still shows dots")
+	var big := GoalsView.row({"id": "together_five", "goal": 100, "progress": 3, "fruits": 50, "live": true, "paid": false})
+	var bar: Control = big.find_child("FruitGoalBar", true, false)
+	var track: Control = big.find_child("FruitGoalBarTrack", true, false)
+	_check(big.find_child("FruitGoalSteps", true, false) == null and bar != null, "A goal of 100 steps shows a bar, no dots")
+	_check(track != null and track.custom_minimum_size.x == GoalsView.Steps.width(GoalsView.DOTS_MAX) and track.get("fill_color") == GoalsView.PLUM_INK, "The bar is as wide as 10 dots, in plum")
+	_check(track != null and is_equal_approx(float(track.get("fill")), 0.03), "The bar fills 3 of 100")
+	var count := big.find_child("FruitGoalCount", true, false) as Label
+	_check(count != null and count.text == "3 / 100", "A count follows the bar: %s" % [count.text if count != null else ""])
+	big.free()
+	ten.free()
+	small.free()
 
 func _toasts() -> void:
 	var host := Host.new()
