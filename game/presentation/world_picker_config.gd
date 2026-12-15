@@ -60,7 +60,6 @@ var embedded := false
 var picked: Array[String] = []
 var queue: Callable
 var title := ""
-var note := ""
 ## A line above the grid with the party's pips (a Control the screen made), or null.
 var strip: Control = null
 ## The line left of the big button (In 2 of 5 queues) and what it counts: queues held and allowed.

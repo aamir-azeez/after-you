@@ -350,7 +350,6 @@ func _pick() -> void:
 	setup.picked = all
 	setup.queue = func(keys: Array) -> void: got.append(keys)
 	setup.title = PlayerCopy.QUEUE_PICK_TITLE
-	setup.note = PlayerCopy.QUEUE_PICK_NOTE
 	setup.energy_cost = true
 	setup.queues_held = 2
 	setup.back = func() -> void: got.append("back")
@@ -385,6 +384,9 @@ func _pick() -> void:
 	_check(picker.picked_keys().size() == 5, "Pick all picks every open level, never a locked one")
 	_check(multi.find_child("VolumeLine", true, false) == null and multi.find_child("VolumeName0", true, false) == null, "One volume draws no line and no name")
 	_check(multi.find_child("QueueCount", true, false) != null and (multi.find_child("QueueCount", true, false) as Label).text == "In 2 of 5 queues", "The footer counts the queues")
+	var footer_count := multi.find_child("QueueCount", true, false) as Control
+	var footer_dots := multi.find_child("QueueDots", true, false) as Control
+	_check(footer_count != null and footer_dots != null and absf(footer_dots.get_global_rect().position.x - footer_count.get_global_rect().position.x) <= 1.0, "The footer dots sit under the count, left edge to left edge")
 	# A tap runs on the press, the first time.
 	multi.queue_button.button_down.emit()
 	_check(got.size() == 1 and got[0].size() == 5, "Queue runs on the press with the picked levels")
