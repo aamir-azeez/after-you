@@ -18,6 +18,7 @@ const Catalog = preload("res://services/cosmetic_catalog.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const FriendsFlow = preload("res://presentation/friends_flow.gd")
 const LeaderboardRows = preload("res://presentation/leaderboard_rows.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
 
 const ME := "aaaaaaaaaaaaaaaaaaaaaa"
@@ -100,6 +101,7 @@ func _run() -> void:
 	_cleaning()
 	await _reads()
 	await _pages()
+	await _offline_own()
 	Catalog.set_offered([])
 	_capability()
 	api.queue_free()
@@ -312,6 +314,28 @@ func _pages() -> void:
 	await _settle()
 	_check(missing.state() == "ready" and _text(missing, "ProfileName") == "Quinn", "Try again reads it again")
 	missing.close()
+
+## Your own overview with no server: it opens at once from what the phone keeps, has no error card, and keeps
+## its own look when the read fails or there is no client at all. Someone else's refuses with a toast line.
+func _offline_own() -> void:
+	var keys: Array[String] = []
+	keys.assign(Registry.offered_keys())
+	var local := {"own": true, "name": "Robin", "level": 4, "pollen": 120, "best": {}, "outfit": {}, "record": "", "since": "", "favourite": ""}
+	replies["/v1/profile/me"] = {"ok": false, "status": 500, "code": "server_error"}
+	var failing := _page(_client(), "me", keys, func(page: CanvasLayer) -> void: page.local_profile = func() -> Dictionary: return local)
+	await _settle()
+	_check(failing.state() == "ready" and _text(failing, "ProfileName") == "Robin" and failing.find_child("ProfileRetry", true, false) == null and failing.find_child("ProfileNote", true, false) == null, "Your page stays on what the phone keeps when the read fails")
+	_check(failing.find_child("ProfileLevel", true, false) != null and failing.find_child("ProfileStat_Pollen", true, false) != null, "With its level and Pollen")
+	failing.close()
+	var alone := _page(null, "me", keys, func(page: CanvasLayer) -> void: page.local_profile = func() -> Dictionary: return local)
+	await _settle()
+	_check(alone.state() == "ready" and _text(alone, "ProfileName") == "Robin", "Your page opens with no client at all")
+	alone.close()
+	var shown: Array[String] = []
+	OfflineHold.say_default = func(text: String) -> void: shown.append(text)
+	var flow := FriendsFlow.new(FlowHost.new(null))
+	_check(not flow.profile_available() and shown == [PlayerCopy.PROFILE_UNAVAILABLE], "Someone else's overview with no profiles on says so")
+	OfflineHold.say_default = Callable()
 
 func _button(node: Node, words: String) -> Button:
 	for child: Node in node.find_children("*", "Button", true, false):

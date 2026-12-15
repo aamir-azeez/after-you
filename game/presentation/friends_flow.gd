@@ -29,6 +29,7 @@ extends Node
 ## refresh() and confirm_invite_link(). refresh() calls the screen's private
 ## _refresh, as Main's alert routing did.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Typed = preload("res://services/typed_values.gd")
 const FriendsScreen = preload("res://presentation/friends_screen.gd")
 const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
@@ -171,9 +172,19 @@ func profiles_on() -> bool:
 func profile_refs_on() -> bool:
 	return profiles_on() and host.relay_session.profile_refs_supported()
 
+## Whether someone else's overview can open now. When it cannot (the server has no profiles, or the phone is
+## offline) the toast says so, so a tap never does nothing.
+func profile_available() -> bool:
+	if not profiles_on():
+		OfflineHold.say_reason(PlayerCopy.PROFILE_UNAVAILABLE)
+		return false
+	return not OfflineHold.refuse()
+
 ## The overview of the player in `slot` of run `entry_id` on board `key`, over `over` (the leaderboard page).
 func show_board_player(over: Node, key: String, entry_id: String, slot: int) -> CanvasLayer:
-	if not profile_refs_on(): return null
+	if not profile_refs_on():
+		OfflineHold.say_reason(PlayerCopy.PROFILE_UNAVAILABLE)
+		return null
 	return show_profile_over(over, "board:%s:%s:%d" % [key, entry_id, slot])
 
 ## The overview ref for the other member of a room ("" when there is none to open): a friend by id, else their role in the
@@ -189,26 +200,37 @@ func room_partner_ref(room_id: String, host_id: String, guest_id: String) -> Str
 ## The overview of a room's other member over `over` (room_partner_ref); null when there is none.
 func show_room_partner(over: Node, room_id: String, host_id: String, guest_id: String) -> CanvasLayer:
 	var ref := room_partner_ref(room_id, host_id, guest_id)
-	if ref.is_empty(): return null
+	if ref.is_empty():
+		OfflineHold.say_reason(PlayerCopy.PROFILE_UNAVAILABLE if not profiles_on() else PlayerCopy.REFUSED_UNAVAILABLE)
+		return null
 	var me := str(host.api.player_id)
 	return show_profile_over(over, ref, 70, guest_id if host_id == me else host_id)
 
 ## A profile page over Friends: `ref` is "me" (Home's avatar: `from_home` sends Back straight Home), a friend's
-## id with their Friends row `row`, or a seat ref ("duel:..." or "room:...") the profile client allows. Nothing
-## opens unless the server has profiles on, and a second tap on the page already up changes nothing.
+## id with their Friends row `row`, or a seat ref ("duel:..." or "room:...") the profile client allows. Your own
+## always opens (from what this phone keeps); anyone else's needs the server's profiles and says so when it
+## cannot. A second tap on the page already up changes nothing.
 func open_profile(ref: String, from_home: bool = false, row: Dictionary = {}) -> void:
 	if not is_open(): return
 	var page := _profile_for(ref, from_home, row)
 	if page != null: screen.open_overlay(page)
 
-## The profile page for `ref`, ready to add, or null while nothing may open: Friends is not needed, but the server
-## must have profiles on, and a second ask for the page already up changes nothing.
+## The profile page for `ref`, ready to add, or null while nothing may open: your own always may; anyone else's
+## needs the server's profiles on and the phone online (else a toast says so), and a second ask for the page
+## already up changes nothing.
 func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: String = "", seat_report: Dictionary = {}) -> CanvasLayer:
-	if host.application_backgrounded or not profiles_on() or not ProfileClient.valid_ref(ref): return null
+	if host.application_backgrounded: return null
+	if not ProfileClient.valid_ref(ref):
+		OfflineHold.say_reason(PlayerCopy.REFUSED_UNAVAILABLE)
+		return null
+	var is_me := ref == ProfileClient.ME
+	if not is_me and not profile_available(): return null
 	if is_instance_valid(_profile_page) and not _profile_page.is_queued_for_deletion() and _profile_page.ref == ref: return null
 	if _profile_client == null: _profile_client = ProfileClient.new(host.api, host._relay_identity)
 	var page := ProfilePage.new()
-	page.client = _profile_client
+	# Your own page without server profiles never asks the server: it is built from this phone alone.
+	page.client = _profile_client if not is_me or profiles_on() else null
+	if is_me: page.local_profile = host._own_profile_local
 	page.ref = ref
 	page.soundscape = host.get("soundscape")
 	page.reduced_motion = bool(host.saves.data.settings.get("reduced_motion", false))

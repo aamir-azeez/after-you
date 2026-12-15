@@ -1134,7 +1134,9 @@ func _refresh(manual: bool = false) -> void:
 	if not _current() or not _foreground or _busy: return
 	# Both social reads share the list refresh deadline; cached reads must not
 	# turn repeated hints or reopening this page into extra inbox requests.
-	if not client.refresh_due(manual): return
+	if not client.refresh_due(manual):
+		if manual: notice.emit(PlayerCopy.REFUSED_REFRESH_WAIT, false)
+		return
 	var before: Dictionary = client.view()
 	_busy = true
 	_refreshing = true

@@ -88,10 +88,15 @@ static func set_enabled(button: BaseButton, enabled: bool) -> void:
 ## returns true; online it returns false and the caller goes on.
 static func refuse(say: Callable = Callable()) -> bool:
 	if Connectivity.shared().online(): return false
-	var sink := say if say.is_valid() else say_default
-	if sink.is_valid(): sink.call(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
+	say_reason(PlayerCopy.OFFLINE_NEEDS_CONNECTION, say)
 	Connectivity.shared().check_now()
 	return true
+
+## The one way a refused tap says why: `text` goes to the screen's `say`, else Main's toast. A tap that is
+## turned down (gated, locked, off, offline) never ends in a bare return; it calls this first.
+static func say_reason(text: String, say: Callable = Callable()) -> void:
+	var sink := say if say.is_valid() else say_default
+	if sink.is_valid(): sink.call(text)
 
 ## Whether `button` is greyed out by a hold now.
 static func held(button: BaseButton) -> bool:
