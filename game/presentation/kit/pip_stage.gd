@@ -36,11 +36,6 @@ const WIDE_PAN := 0.05
 ## much lower it looks, so the ring round the feet stays in frame.
 const LOW_PULL := 1.35
 const LOW_DROP := 0.12
-## With a worn back ability (pillow, stones, slingshot, ring: they hang low
-## and spread past both sides): how much farther the camera stands. The look
-## point rises with it so the feet stay where they were, on the floor drawn
-## under the pip.
-const BACK_PULL := 1.75
 ## With a hat that raises the leaf (kit/wear_fit.gd lift_for, metres): the camera
 ## stands this much farther per metre raised and looks up half of it, so the
 ## raised leaf's top stays in frame and the feet stay where they were.
@@ -50,9 +45,6 @@ const RISE_LIFT := 0.5
 ## the camera stands, and how far it moves toward the player's side.
 const PLAYER_PULL := 1.22
 const PLAYER_PAN := 0.17
-## A worn trail trails off to the pip's left, the side the pan pushes out of view: with one, the pan is this
-## fraction of PLAYER_PAN and the view is framed as wide as for a back ability (BACK_PULL, feet kept).
-const PLAYER_TRAIL_PAN := -0.6
 
 ## Lights `view` and adds `pip` and a camera framed for `outfit`; returns the
 ## camera.
@@ -84,6 +76,7 @@ static func build(view: SubViewport, pip: Node3D, outfit: Dictionary) -> Camera3
 ## Wardrobe page says otherwise).
 static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, face: StringName = REST_FACE) -> SpiritVisual:
 	var made := SpiritVisual.new(color)
+	made.use_fine_meshes()
 	made.ground_ring.visible = false
 	made.ground_shadow.visible = false
 	made.set_expression_role("a")
@@ -99,28 +92,22 @@ static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.
 static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, record_player := false) -> void:
 	var worn := Outfit.from(outfit)
 	var wide := Outfit.wide(worn)
-	var packed := worn.has(Outfit.BACK) or (record_player and worn.has("trail"))
 	var reaching := false
 	for id: String in Outfit.items(worn):
 		if WearFit.reach(id) > REACH_MIN: reaching = true
 	var low := Outfit.low(worn, place)
 	var rise := WearFit.lift_for(str(worn.hat)) if worn.has("hat") else 0.0
-	if not wide and not reaching and not low and not packed and rise <= 0.0 and not record_player:
+	if not wide and not reaching and not low and rise <= 0.0 and not record_player:
 		camera.look_at_from_position(CAMERA_AT, LOOK_AT)
 		return
 	var target := LOOK_AT + Vector3(WIDE_PAN if wide else 0.0, REACH_LIFT if wide or reaching else 0.0, 0)
 	var pull := WIDE_PULL if wide else (REACH_PULL if reaching else 1.0)
 	if record_player:
-		var trailed := worn.has("trail")
-		target.x += PLAYER_PAN * (PLAYER_TRAIL_PAN if trailed else 1.0)
+		target.x += PLAYER_PAN
 		pull = maxf(pull, PLAYER_PULL)
-	if packed:
-		pull = maxf(pull, BACK_PULL)
 	target.y += rise * RISE_LIFT
 	pull += rise * RISE_PULL
 	if low:
 		target.y -= LOW_DROP
 		pull = maxf(pull, LOW_PULL)
-	if packed:
-		target.y = LOOK_AT.y * pull
 	camera.look_at_from_position(target + (CAMERA_AT - LOOK_AT) * pull, target)

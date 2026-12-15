@@ -191,7 +191,7 @@ var _orchard: Orchard
 ## The Abilities tab (presentation/wardrobe_abilities.gd), the shop list's cards while picked.
 var _abilities: Abilities
 var _empty: Control
-var _pip_box: CenterContainer
+var _pip_box: MarginContainer
 var _reduced := false
 var _view := "you"
 var _model: Dictionary = {}
@@ -269,7 +269,8 @@ func _pip_panel() -> Control:
 	column.add_theme_constant_override("separation", 6)
 	panel.add_child(column)
 	column.add_child(_view_switch())
-	_pip_box = CenterContainer.new()
+	# Fills the panel's spare height: the floor and the big pip both stretch to it.
+	_pip_box = MarginContainer.new()
 	_pip_box.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(_pip_box)
 	# The soft round floor the big pip stands on (board 5b), drawn once behind it.

@@ -343,6 +343,15 @@ func _travel_point() -> Vector3:
 		return parent.global_transform*travel_target if parent!=null and is_inside_tree() else travel_target
 	return global_position if is_inside_tree() else position
 
+## Swaps in the finer head, torso and feet (spirit_meshes.gd) for a big preview, where the
+## world's meshes show facets. Previews only (kit/pip_stage.gd).
+func use_fine_meshes() -> void:
+	head.mesh=Meshes.head_fine()
+	torso.mesh=Meshes.torso_fine()
+	for foot in feet:
+		for part in foot.get_children():
+			if part is MeshInstance3D: part.mesh=Meshes.foot_fine()
+
 ## Draws the spirit as a pip in `where` (pip_outfit.gd PLACES), dressing it
 ## again if that changes what it wears shows.
 func set_place(where: StringName) -> void:
