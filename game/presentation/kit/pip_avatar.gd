@@ -16,10 +16,12 @@ const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 
-## A still pip that wears only an ability pack (an item card's pip) rests turned to show the pack on its back,
-## a three-quarter back view, whichever screen draws the card.
+## An item card's pip (the Wardrobe's card, the overview's Outfit card, the sheets, the Pollen result card) that wears only an
+## ability pack rests turned to show the pack on its back, a three-quarter back view. Pips of players stay front.
 const BACK_YAW := PI - REST_YAW
 
+## Set by an item card's pip (see BACK_YAW); every other pip keeps its front view.
+var item_card := false
 ## Drawn as a still texture instead of live.
 var still := false
 ## The player's own pip (services/own_look.gd).
@@ -95,7 +97,7 @@ func _fit_view() -> void:
 
 func _show_still() -> void:
 	_still_drawn = still_size()
-	var yaw := BACK_YAW if Outfit.back_only(outfit) else rest_yaw
+	var yaw := BACK_YAW if item_card and Outfit.back_only(outfit) else rest_yaw
 	_wanted = Snapshots.key(_color, outfit, still_size(), yaw, place, face, fixed_fov)
 	var cached := Snapshots.request(_color, outfit, still_size(), yaw, _on_still, place, face, fixed_fov)
 	if cached != null: texture = cached

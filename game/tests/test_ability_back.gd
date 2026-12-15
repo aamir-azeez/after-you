@@ -72,13 +72,14 @@ func _run() -> void:
 	print("ABILITY BACK: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## Every still pip that wears only an ability pack (an item card's pip, wherever it is drawn) rests turned to its back;
-## a card of any other item, and a pip wearing a pack with other items, keep the front view.
+## An item card's pip that wears only an ability pack rests turned to its back; a card of any other item, a card with
+## other items, and a player's pip wearing only a pack (not a card) keep the front view.
 func _card_yaw() -> void:
 	var size := Vector2i(96, 118)
 	var worn := {"hat": "daisy", "back": "sleep:1"}
-	for pair: Array in [[{"back": "sleep:1"}, true], [{"back": "throw:3"}, true], [Outfit.of("daisy"), false], [worn, false], [{}, false]]:
+	for pair: Array in [[{"back": "sleep:1"}, true], [{"back": "throw:3"}, true], [Outfit.of("daisy"), false], [worn, false], [{}, false], [{"back": "sleep:1"}, false, false]]:
 		var pip := PipAvatar.new(true, Look.PEACH, Vector2(size), true)
+		pip.item_card = pair.size() < 3
 		pip.outfit = pair[0]
 		root.add_child(pip)
 		var yaw: float = PipAvatar.BACK_YAW if pair[1] else PipAvatar.REST_YAW

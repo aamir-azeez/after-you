@@ -868,6 +868,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 			if card_width > 0.0: pip_size.x = minf(pip_size.x, card_width - 2.0 * CARD_PAD - 12.0)
 		var pip := PipAvatar.new(reduced, SpiritLook.PEACH, pip_size, true)
 		pip.place = PipOutfit.WARDROBE
+		pip.item_card = true
 		# An entry may bring its own look (another player's pack item); an item card shows only that item, never the worn ability pack.
 		pip.outfit = (entry.look as Dictionary).duplicate() if entry.get("look") is Dictionary else Outfit.of(str(entry.id))
 		pip.animate_moving = true
