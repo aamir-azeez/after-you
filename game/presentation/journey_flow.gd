@@ -18,6 +18,8 @@ extends Node
 ## Main opens it through show_journey() (Home's Play Solo, StoreFlow's and
 ## RoomHubFlow's journey requests and the update screen's Play Solo) and
 ## refreshes it through refresh_marks() and access_changed().
+const UnreadMarks = preload("res://services/unread_marks.gd")
+const UnreadSources = preload("res://services/unread_sources.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ChapterThumbnailCatalog = preload("res://services/chapter_thumbnail_catalog.gd")
@@ -63,6 +65,7 @@ func show_journey() -> void:
 	config.mode = WorldPickerConfig.SOLO
 	config.entries = shown
 	config.marks = marks
+	config.news = unseen_chapters()
 	config.play = open_solo_chapter
 	config.back = host._show_home
 	config.hard = HardMode.SOLO
@@ -132,6 +135,11 @@ func _open_hard_chapter(key: String) -> void:
 	var request := {"chapter_key": key, "kind": "play"}
 	if ChapterRegistry.descriptor(key).premium: host._open_premium_chapter(ChapterRegistry.solo_scene(key), {}, request)
 	else: host._open_chapter_preview(ChapterRegistry.solo_scene(key), {}, request)
+
+## The chain chapters the player has reached and not seen yet (services/unread_marks.gd), for the picker's dots and Home's rows.
+func unseen_chapters() -> Array:
+	var chapters := UnreadSources.chapter_ids(host._chapter_unlocks())
+	return UnreadMarks.shared().unseen(UnreadSources.CHAPTERS, chapters.ids, chapters.ready)
 
 ## The Chapters page's cards, as given to its picker (which shows free ones
 ## first): every chapter with its own Solo card, in offered order. A chapter

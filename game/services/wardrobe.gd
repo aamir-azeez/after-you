@@ -58,6 +58,7 @@ extends RefCounted
 ## The active scope is the signed-in player's (scope_source, Main's _names_scope):
 ## services/own_look.gd reads the look from it, and its offered items tell the
 ## catalogue what the server releases (services/cosmetic_catalog.gd set_offered).
+const UnreadMarks = preload("res://services/unread_marks.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
@@ -385,6 +386,9 @@ func note_spend(server: String, owner: String, receipt: Variant) -> bool:
 	for set_id: String in costs.keys():
 		if ((scope.view.get("fruit_sets", {}) as Dictionary).get(set_id, []) as Array).any(func(id: String) -> bool: return id in pieces): costs.erase(set_id)
 	_save()
+	# What the player just bought is not news to them: no unread dot on it (earned drops and releases keep theirs).
+	var marks := UnreadMarks.shared()
+	if list == "items" and marks.key() == UnreadMarks.scope_key(server, owner): marks.mark_seen("wardrobe", pieces)
 	_announce(server, owner)
 	return true
 

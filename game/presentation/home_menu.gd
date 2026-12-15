@@ -22,6 +22,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 const WhatsNewCard = preload("res://presentation/whats_new_card.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
+const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
 const PipStage = preload("res://presentation/kit/pip_stage.gd")
 const HomeAvatar = preload("res://presentation/home_avatar.gd")
 const OwnLook = preload("res://services/own_look.gd")
@@ -275,6 +276,22 @@ func set_play_icon(icon: Control) -> void:
 		if icon.has_method(PLAY_ICON_FOLLOW): icon.call(PLAY_ICON_FOLLOW, play_button)
 	_pad_play()
 
+## The unread dots (kit/unread_dot.gd), one per row, each at the end of its row's words: the Wardrobe's pip
+## and the rows' icons are busy or dark, the end of the line is always clear. `states`: play, solo, duels,
+## wardrobe (true to show) and friends (the number of requests waiting; 0 shows none, a pill shows the count).
+func set_dots(states: Dictionary) -> void:
+	for row: Array in _dot_rows():
+		var count := int(states.get(row[0], 0)) if row[0] == "friends" else 0
+		var shown := count > 0 if row[0] == "friends" else bool(states.get(row[0], false))
+		UnreadDot.show_on(row[1], shown, count, UnreadDot.AFTER_TEXT)
+
+func _dot_rows() -> Array:
+	return [["play", play_button], ["solo", solo_button], ["friends", friends_button], ["duels", duels_button], ["wardrobe", wardrobe_button]]
+
+func _refit_dots() -> void:
+	for row: Array in _dot_rows():
+		if is_instance_valid(row[1]): UnreadDot.refit(row[1])
+
 ## Shows or hides the Wardrobe row (the server's wardrobe capability), then
 ## fits the column to the height again. Its pip is drawn only while it shows.
 func show_wardrobe(available: bool) -> void:
@@ -455,6 +472,7 @@ func _apply(density_name: String) -> void:
 	leaderboard_button.custom_minimum_size = Vector2(density.row, density.row)
 	invite_button.custom_minimum_size.y = density.invite
 	invite_button.add_theme_font_size_override("font_size", int(density.row_font))
+	_refit_dots()
 
 func _draw_panel() -> void:
 	# From the screen's left edge to the panel's right edge, with a fine edge line.

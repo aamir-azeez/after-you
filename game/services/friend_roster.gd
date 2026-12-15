@@ -9,6 +9,7 @@ extends RefCounted
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const DisplayNames = preload("res://services/display_names.gd")
+const UnreadMarks = preload("res://services/unread_marks.gd")
 const PATH := "user://friend_roster.json"
 const VERSION := 1
 const STATUSES := ["accepted", "outgoing", "incoming"]
@@ -21,6 +22,8 @@ static var _shared: RefCounted = null
 
 var path := PATH
 var _scopes: Dictionary = {}
+## The waiting requests the room list last said, per scope, until a friends list read replaces it (memory only).
+var _hints: Dictionary = {}
 
 static func shared() -> RefCounted:
 	if _shared == null: _shared = load("res://services/friend_roster.gd").new()
@@ -44,15 +47,43 @@ func status(server: String, owner: String, player: String) -> String:
 func known(server: String, owner: String) -> bool:
 	return _scopes.has(_key(server, owner))
 
+## How many friend requests wait for this player: what the room list last said (it rides that read, so it
+## is fresher than this list while Home is up), else the incoming rows of the last friends list read.
+func incoming_count(server: String, owner: String) -> int:
+	var key := _key(server, owner)
+	if _hints.has(key): return int(_hints[key])
+	var count := 0
+	for status: Variant in _scopes.get(key, {}).values():
+		if status == "incoming": count += 1
+	return count
+
+## The room list's own count of waiting requests (kept in memory; the next friends list read replaces it).
+func note_incoming_count(server: String, owner: String, count: int) -> void:
+	if owner.is_empty() or server.strip_edges().is_empty() or count < 0: return
+	var key := _key(server, owner)
+	if _hints.get(key, -1) == count: return
+	_hints[key] = count
+	UnreadMarks.shared().touch()
+
 ## A friends list page replaces what an earlier page said.
 func take_page(server: String, owner: String, page: Dictionary) -> void:
 	if owner.is_empty() or server.strip_edges().is_empty(): return
 	var rows := {}
 	for row: Variant in page.get("friends", []):
 		if row is Dictionary and row.get("player_id") is String and row.get("status") in STATUSES: rows[row.player_id] = row.status
-	if _scopes.get(_key(server, owner)) == rows: return
+	_hints.erase(_key(server, owner))
+	var before: Dictionary = _scopes.get(_key(server, owner), {})
+	if before == rows:
+		UnreadMarks.shared().touch()
+		return
+	# A request this player sent that is now a friend is news, once (their Friends row shows a dot).
+	var marks := UnreadMarks.shared()
+	if marks.key() == UnreadMarks.scope_key(server, owner):
+		for player: String in rows:
+			if rows[player] == "accepted" and before.get(player) == "outgoing": marks.raise("friend_accepted", player)
 	_scopes[_key(server, owner)] = rows
 	_save()
+	marks.touch()
 
 ## A request this player just sent; the next list read confirms or replaces it.
 func note_request(server: String, owner: String, player: String) -> void:

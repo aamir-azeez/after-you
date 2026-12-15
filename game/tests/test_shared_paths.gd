@@ -609,6 +609,7 @@ func _initialize() -> void:
 	_water_worlds()
 	_hops()
 	_hands()
+	_unread_dots()
 	_contact_shadows()
 	_fades()
 	_music()
@@ -1597,6 +1598,24 @@ func _stage_turns() -> void:
 		_check(not reads or through, "%s reads a stage pair's turns without the shared reader: preload core/physical/open_turns.gd (or a service in STAGE_TURN_READERS) and read them there" % path)
 	for path: String in RAW_PAIR_ALLOWED:
 		_check(seen.has(path) and (_found(PAIR_TURN_READ, _sources[path]) > 0 or RAW_PAIR_TURNS.values().any(func(pattern: String) -> bool: return _found(pattern, _sources[path]) > 0)), "RAW_PAIR_ALLOWED names %s, which reads no pair raw now: delete it" % path)
+
+# (af) Unread dots -------------------------------------------------------------
+
+## Every unread dot comes from presentation/kit/unread_dot.gd (the room hub's yellow, with its ring, and the count
+## pill), and every list of what is new goes through services/unread_marks.gd: no screen paints the dot's yellow, names
+## a node "UnreadDot" or keeps a seen list of its own.
+func _unread_dots() -> void:
+	var kit := "res://presentation/kit/unread_dot.gd"
+	var users := 0
+	for path: String in _sources:
+		if path.begins_with("res://tests/") or path == kit: continue
+		var source: String = _sources[path]
+		_check(_found("(?i)(unread|dot)[^\\n]*f4d77b|f4d77b[^\\n]*(unread|dot)", source) == 0, "%s paints the unread dot's yellow itself: make the dot with kit/unread_dot.gd" % path)
+		_check(_found("\"UnreadDot\"", source) == 0 and _found("\"WhatsNewDot\"", source) <= int(path == "res://presentation/whats_new_card.gd") * 4, "%s names an unread dot itself: UnreadDot.show_on or UnreadDot.make" % path)
+		if source.contains("preload(\"" + kit + "\")"): users += 1
+	for path: String in ["res://presentation/home_menu.gd", "res://presentation/wardrobe_page.gd", "res://presentation/world_picker.gd", "res://presentation/duels/duels_screen.gd", "res://presentation/friends_screen.gd", "res://presentation/room_hub_screen.gd"]:
+		_check(_sources.get(path, "").contains("preload(\"" + kit + "\")"), "%s shows unread news without the kit dot" % path)
+	_check(users >= 6, "The unread dot has its screens")
 
 # Helpers --------------------------------------------------------------------
 

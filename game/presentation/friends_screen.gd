@@ -1,6 +1,9 @@
 extends CanvasLayer
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
+const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
+const UnreadMarks = preload("res://services/unread_marks.gd")
+const UnreadSources = preload("res://services/unread_sources.gd")
 const FriendsClient = preload("res://services/friends_client.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const DisplayNames = preload("res://services/display_names.gd")
@@ -154,7 +157,12 @@ class CodeButton extends Button:
 	func _has_point(point: Vector2) -> bool:
 		return Rect2(Vector2.ZERO, Vector2(size.x, maxf(size.y, hit_height))).has_point(point)
 
+## The friends whose accepted request this screen showed: news no more once it closes.
+var _accepted_shown: Array = []
+
 func _ready() -> void:
+	tree_exiting.connect(func() -> void:
+		for id: String in _accepted_shown: UnreadMarks.shared().lower(UnreadSources.FRIEND_ACCEPTED, id))
 	layer = 50
 	_context = client.context()
 	_nicknames = nickname_store if nickname_store != null else FriendNicknames.new()
@@ -845,10 +853,16 @@ func _friend_row(peer: Dictionary, parent: Node) -> void:
 	if peer.status == "incoming":
 		var accept := _online(_button("Accept",func(): _act("accept",peer),not _busy,actions))
 		accept.custom_minimum_size.x = 112
+		# A request waiting for your answer: the dot sits on the button that answers it.
+		UnreadDot.show_on(accept, true)
 		# Decline asks first, so Block sits beside it on the same card.
 		_online(_icon_button(REMOVE_ICON,"Decline",func(): _remove = peer.duplicate(true); _render(),not _busy,actions))
 	elif peer.status == "outgoing": _online(_icon_button(REMOVE_ICON,"Cancel request",func(): _act("remove",peer),not _busy,actions))
 	else:
+		# A request you sent that was accepted: the row shows a dot until this screen has shown it once.
+		if peer.status == "accepted" and str(peer.player_id) in UnreadMarks.shared().raised(UnreadSources.FRIEND_ACCEPTED):
+			UnreadDot.show_on(name_row, true, 0, UnreadDot.INLINE)
+			if not _accepted_shown.has(str(peer.player_id)): _accepted_shown.append(str(peer.player_id))
 		var action_width := 112 if _compact else 128
 		if peer.join_available:
 			var join := _online(_button("Join",func(): _act("join",peer),not _busy,actions))
