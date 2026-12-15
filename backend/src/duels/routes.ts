@@ -276,10 +276,8 @@ async function giveUpRoute(env: Env, player: string, key: string, duel: Duel, no
   const answer = unwrap(await duelsAt(env, key).act(duel.duel_id, { kind: "give_up", player }));
   await countGiveUp(env, answer.duel, player, now);
   if (duel.status === "running") await tellTeammate(env, answer.duel, player);
-  // A public seat given back before entering its room: the player is no longer in the duel (public.ts).
-  const view = viewFor(answer.duel, player, looksOn(env), now);
   // The partner is told at once (the board announces a leave, model.ts milestone), so their duel page and lobby read it.
-  return view ? { schema_version: 1, duel: view } : { schema_version: 1, duel: null, left: true };
+  return { schema_version: 1, duel: viewFor(answer.duel, player, looksOn(env), now) };
 }
 
 /**
@@ -510,9 +508,7 @@ async function duelAction(env: Env, reach: Reach, player: string, key: string, d
   }
   if (action === "decline" || action === "leave") {
     const answer = unwrap(await duelsAt(env, key).act(duelId, { kind: action, player }));
-    // A public seat left before entering is given back: the leaver is no longer in the duel (public.ts).
-    const view = viewFor(answer.duel, player, shownLooks, now);
-    return view ? { schema_version: 1, duel: view } : { schema_version: 1, duel: null, left: true };
+    return { schema_version: 1, duel: viewFor(answer.duel, player, shownLooks, now) };
   }
   // sync: the phone saw its room ahead of the duel; note the room as it is now.
   const room = duel.sides[mine as 0 | 1]!.room;

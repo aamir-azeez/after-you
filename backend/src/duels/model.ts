@@ -1,7 +1,7 @@
 import { fail, ok, type Outcome } from "../protocol";
 import type { ChapterKey } from "../v2/chapter-types";
 import { CHALLENGE_TTL_MS, PROOF_WAIT_MS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "./rules";
-import { enterSeat, forfeitSide, giveUpMode, openSeats, publicDeadlines, publicForget, publicKnown, publicLeave, publicSeatsView, publicView, publicWaitingSlot, seatZeroHold, stallForfeits, type PublicState } from "./public";
+import { enterSeat, forfeitSide, giveUpMode, publicDeadlines, publicForget, publicKnown, publicLeave, publicSeatsView, publicView, publicWaitingSlot, seatZeroHold, stallForfeits, type PublicState } from "./public";
 import { keptLook, servedLook } from "../leaderboards/run-looks";
 import type { Look } from "../pollen/catalog";
 import type { PayoutReceipt } from "./payout-receipt";
@@ -34,9 +34,8 @@ import { validPenalty, validSplits } from "./ticks";
  * Give up (giveUp, owner 2026-12-15): one pip's give up ends the duel for their side at once, with no answer from the
  * partner (`gave_up_by`, the pip's slot, tells the partner who): the other pair wins a friend or public duel (reason
  * "left", so no win bonus, which pays only "faster"), a ghost race ends with no result. A phone's old "leave" on a
- * running duel is the same give up (leave). The other ways out are a challenge's Not now or taking it back, giving back
- * a public seat before entering its room, blocking your own public partner (public.ts) and account erasure
- * (forgetPlayer). Habitual give ups hold new duels (rules.ts MAX_GIVE_UPS), counted on the giver's own party row (routes.ts).
+ * running duel is the same give up (leave). The other ways out are a challenge's Not now or taking it back, blocking
+ * your own public partner (public.ts) and account erasure (forgetPlayer). Habitual give ups hold new duels (rules.ts MAX_GIVE_UPS), counted on the giver's own party row (routes.ts).
  *
  * Time rules are read lazily (settle): a challenge fades after
  * CHALLENGE_TTL_MS, and a running duel nobody has played for STALL_MS ends
@@ -109,6 +108,7 @@ export type Side = {
 /** `replay_hash`: a board run's replay as its row named it when the race began (absent on races made before it was kept). */
 /** `splits`: the run's time after each turn, from its kept replay (absent on races made before it, or when the replay was gone). */
 export type Ghost = { source: "board" | "developer"; entry_id: string | null; rank: number | null; ticks: number; names: string[] | null; replay_hash?: string; looks?: Look[]; splits?: number[] };
+/** "nobody_joined": only a public duel stored with an open seat (public.ts storedOpenSeat), and older results. */
 export type ResultReason = "faster" | "draw" | "left" | "failed_check" | "unchecked" | "stalled" | "erased" | "nobody_joined";
 /**
  * `winner`: the side index that won (1 is the ghost in a ghost race), or null for a draw or no result.
@@ -142,8 +142,8 @@ export type Duel = {
   /** Once final: each seat's pay as its first paying read showed it (payout-receipt.ts). Never in a view. */
   receipts?: Record<string, PayoutReceipt>;
   /**
-   * A public duel (duels/public.ts): its seats come from the match queue, so a member is null while that seat is open, and
-   * its sides' `pair_key` stays "" (the Worker derives a pair's key when it needs one). Kind stays "friend", so turns,
+   * A public duel (duels/public.ts): its seats come from the match queue, so a member is null only once that player was
+   * erased, and its sides' `pair_key` stays "" (the Worker derives a pair's key when it needs one). Kind stays "friend", so turns,
    * results and the run copies work as in any friend duel.
    */
   public?: PublicState;
@@ -447,9 +447,8 @@ export function leave(duel: Duel, player: string, now: number, blocked = false):
 }
 
 /**
- * What a side's Give up does for its own pips (served on the view, viewFor): "ask" the other pip; "leave" at once (a
- * public seat whose player never entered its room, given back); or "none" (over, finished, or a public side
- * whose seat beside is open: it ends by itself, public.ts publicDeadlines).
+ * What a side's Give up does for its own pips (served on the view, viewFor): "ask", the give up that ends the side;
+ * "leave", withdrawing a public duel its last player never entered (public.ts giveUpMode); or "none" (over or finished).
  */
 export type GiveUpMode = "ask" | "leave" | "none";
 export function giveUpModeOf(duel: Duel, index: 0 | 1, player: string): GiveUpMode {
@@ -459,9 +458,9 @@ export function giveUpModeOf(duel: Duel, index: 0 | 1, player: string): GiveUpMo
 }
 
 /**
- * Give up, by one pip of a running side: the side ends at once (endByGiveUp). Repeats answer the same. A public seat
- * never entered is given back (publicLeave). The wire mode name "ask" is kept for the phones of 0.8.x, which read it as
- * "Give up is offered"; their button now ends the duel too.
+ * Give up, by one pip of a running side: the side ends at once (endByGiveUp), whether or not a public seat had entered
+ * its room. Repeats answer the same. The last player in a public duel withdraws it instead (publicLeave). The wire mode
+ * name "ask" is kept for the phones of 0.8.x, which read it as "Give up is offered"; their button now ends the duel too.
  */
 export function giveUp(duel: Duel, player: string, now: number): Outcome<Duel> {
   const index = sideOf(duel, player);
@@ -525,9 +524,7 @@ export function forgetPlayer(duel: Duel, player: string, now: number): boolean {
 export type Milestone = { shared: string; rooms: (string | null)[] };
 export function milestone(duel: Duel): Milestone {
   return {
-    // A public duel's seats are news too (one taken or given back), told to everyone in it; a friend duel's milestone is as before.
-    shared: JSON.stringify([duel.status, duel.accepted_ms, duel.sides.map(side => side && [side.finished_ms !== null, side.left, side.check, side.steps, side.ticks, side.turn]),
-      ...(duel.public ? [openSeats(duel)] : [])]),
+    shared: JSON.stringify([duel.status, duel.accepted_ms, duel.sides.map(side => side && [side.finished_ms !== null, side.left, side.check, side.steps, side.ticks, side.turn])]),
     rooms: duel.sides.map(side => side?.room?.room_id ?? null)
   };
 }
@@ -559,7 +556,7 @@ export type SideView = {
   room_id?: string | null; invite_code?: string | null; hosting?: boolean;
   /** While looks are on: what each member wears, in `members` order, {} for the default; also for a member whose id is hidden. */
   looks?: Look[];
-  /** Public duels only: each seat open or taken, the viewer's or not, and its label (duels/public.ts). */
+  /** Public duels only: each seat the viewer's or not, and its label (duels/public.ts); `open` is always false, kept for 0.8.x phones. */
   seats?: SeatView[];
   /** The time after each step played, when the side's notes brought them (Side.splits). */
   splits?: number[];
@@ -580,7 +577,7 @@ export type DuelView = {
   mine: 0 | 1; sides: [SideView, SideView | null]; ghost: Ghost | null;
   result: { outcome: "won" | "lost" | "draw" | "none"; reason: ResultReason; margin_ticks: number | null; decided_ms: number } | null;
   eligible: boolean | null;
-  public?: { posted_ms: number; open_until_ms: number; seats_open: number };
+  public?: { posted_ms: number; open_until_ms: number; seats_open: 0 };
   /** While open, with the server's clock (`now`): how long until it ends by itself if nothing changes (endsAt). */
   ends_in_ms?: number;
 };

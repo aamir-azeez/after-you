@@ -68,7 +68,14 @@ func _run() -> void:
 
 func _replies() -> void:
 	var view := DuelsClient.valid_view(_public_view())
-	_check(view.has("public") and view.sides[0].seats[0].you and not view.sides[0].seats[1].open and view.sides[1].seats[0].label == "Kite", "A public duel view keeps its seats and list times")
+	_check(view.has("public") and view.sides[0].seats[0].you and view.sides[1].seats[0].label == "Kite", "A public duel view keeps its seats")
+	_check(view.sides.all(func(side: Dictionary) -> bool: return side.seats.all(func(seat: Dictionary) -> bool: return not seat.has("open"))), "and keeps no open seat: every seat is taken (backend duels/public.ts)")
+	var bare := _public_view()
+	bare.public.erase("open_until_ms")
+	bare.public.erase("seats_open")
+	for side: Dictionary in bare.sides:
+		for seat: Dictionary in side.seats: seat.erase("open")
+	_check(not DuelsClient.valid_view(bare).is_empty(), "A view without the open-seat fields 0.8.x phones need still reads")
 	var broken := _public_view()
 	broken.sides[1].erase("seats")
 	_check(DuelsClient.valid_view(broken).is_empty(), "A public duel with a side missing its seats is refused")
@@ -82,15 +89,16 @@ func _replies() -> void:
 	_check(DuelsClient._held({"amount": 40, "state": "forfeit", "reason": "left"}) == {"amount": 40, "state": "forfeit", "reason": "left"} and DuelsClient._held({"amount": 40, "state": "kept"}).is_empty(), "The held extra reads only in its three states")
 	_check(DuelsClient._pay({"turns": 2, "plain": 100, "blooms": 0, "duel": 0, "duel_percent": 50, "boost": 0, "boost_percent": 0, "total": 100, "held": 50}).held == 50, "A public duel's pay keeps its held part")
 
-## A public duel as the server sends it to this player, beside Kite with the other pair open.
-static func _public_view(mine_open: bool = false, other: Array = [false, true]) -> Dictionary:
+## A public duel as the server sends it to this player: an unnamed stranger beside you, Kite and another stranger
+## on the other pair. Every seat is taken; `open`, `open_until_ms` and `seats_open` stay on the wire for 0.8.x phones.
+static func _public_view() -> Dictionary:
 	return {"schema_version": 1, "duel_id": "c".repeat(32), "kind": "friend", "board": BOARD, "status": "running", "steps": 12,
 		"created_ms": 1, "accepted_ms": 2, "updated_ms": 3, "mine": 0, "ghost": null, "result": null, "eligible": true,
-		"public": {"posted_ms": 1, "open_until_ms": 9, "seats_open": 1 + int(mine_open)},
-		"sides": [{"members": [ME, null], "you": true, "steps": 0 if mine_open else 1, "ticks": 630, "turn": 0, "finished": false, "left": false, "check": "none", "room_id": ROOM, "invite_code": "abcdefabcdefabcdefab", "hosting": true,
-			"seats": [{"open": false, "you": true, "label": null}, {"open": mine_open, "you": false, "label": null}], "looks": [{}, {"hat": "daisy"}]},
+		"public": {"posted_ms": 1, "open_until_ms": 1, "seats_open": 0},
+		"sides": [{"members": [ME, null], "you": true, "steps": 1, "ticks": 630, "turn": 0, "finished": false, "left": false, "check": "none", "room_id": ROOM, "invite_code": "abcdefabcdefabcdefab", "hosting": true,
+			"seats": [{"open": false, "you": true, "label": null}, {"open": false, "you": false, "label": null}], "looks": [{}, {"hat": "daisy"}]},
 			{"members": [null, null], "you": false, "steps": 1, "ticks": 630, "turn": 1, "finished": false, "left": false, "check": "none",
-			"seats": [{"open": other[0], "you": false, "label": null if other[0] else "Kite"}, {"open": other[1], "you": false, "label": null}], "looks": [{"hat": "daisy"}, {}]}]}
+			"seats": [{"open": false, "you": false, "label": "Kite"}, {"open": false, "you": false, "label": null}], "looks": [{"hat": "daisy"}, {}]}]}
 
 ## Seat 1 of a queue-made side whose room seat 0 has not made yet: the server names seat 0's turn, no run played, no room.
 static func _held_view() -> Dictionary:
@@ -110,11 +118,9 @@ static func _held_view() -> Dictionary:
 func _names() -> void:
 	var name_of := func(id: Variant) -> String: return "You" if id == ME else "Maya" if id == MAYA else ""
 	var view := DuelsClient.valid_view(_public_view())
-	_check(DuelModel.pair_title(view, 1, name_of) == "Kite + open spot", "A named stranger with an open spot: %s" % DuelModel.pair_title(view, 1, name_of))
+	_check(DuelModel.pair_title(view, 1, name_of) == "Kite + A player", "A named stranger beside an unnamed one: %s" % DuelModel.pair_title(view, 1, name_of))
 	_check(DuelModel.pair_title(view, 0, name_of) == "You + A player", "Your unnamed stranger partner: %s" % DuelModel.pair_title(view, 0, name_of))
-	var open_pair := DuelsClient.valid_view(_public_view(false, [true, true]))
-	_check(DuelModel.pair_title(open_pair, 1, name_of) == PlayerCopy.PUBLIC_OPEN_PAIR and DuelModel.turn_line(open_pair, 1, name_of) == PlayerCopy.PUBLIC_NOBODY_YET, "An open pair says so, with Nobody yet")
-	var strangers := _public_view(false, [false, false])
+	var strangers := _public_view()
 	strangers.sides[1].seats[0].label = null
 	var both := DuelsClient.valid_view(strangers)
 	_check(DuelModel.pair_title(both, 1, name_of) == PlayerCopy.LEADERBOARD_A_PAIR, "Two unnamed strangers are A pair, as the leaderboard says")
@@ -126,24 +132,30 @@ func _names() -> void:
 	opened.sides[0].room_id = ROOM
 	var seen := DuelsClient.valid_view(opened)
 	_check(DuelModel.your_turn(seen, ME) and not DuelModel.waiting_on_teammate(seen, ME), "Once seat 0's room exists seat 1 reads the normal state")
-	var alone := DuelsClient.valid_view(_public_view(true))
-	alone.sides[0].turn = -1
-	_check(DuelModel.your_turn(alone, ME) and DuelModel.turn_line(alone, 0, name_of) == PlayerCopy.DUEL_YOUR_TURN, "Alone on a new pair, you go first")
-	_check(DuelModel.partner_name(alone, ME, name_of) == "", "An open seat beside you has no partner name")
-	var waiting := DuelsClient.valid_view(_public_view(true))
-	waiting.sides[0].turn = 1
-	_check(not DuelModel.your_turn(waiting, ME) and DuelModel.turn_line(waiting, 0, name_of) == PlayerCopy.PUBLIC_WAITING_PARTNER, "The next turn belongs to a partner who hasn't joined")
-	_check(DuelModel.action(waiting, ME) == "open", "so the tile opens the duel, with no Play")
-	# A stranger takes the open seat after your first turn (the server points the turn at their seat, backend public.ts publicWaitingSlot).
+	var first := DuelsClient.valid_view(_public_view())
+	first.sides[0].turn = -1
+	first.sides[0].steps = 0
+	_check(DuelModel.your_turn(first, ME) and DuelModel.turn_line(first, 0, name_of) == PlayerCopy.DUEL_YOUR_TURN, "Before any turn, you may go first")
+	_check(DuelModel.partner_name(first, ME, name_of) == PlayerCopy.PUBLIC_DUEL_PARTNER, "Your unnamed partner is your partner")
+	# After your first turn the server points the turn at your partner's seat, entered or not (backend public.ts publicWaitingSlot).
 	var taken := DuelsClient.valid_view(_public_view())
 	taken.sides[0].turn = 1
-	_check(not DuelModel.your_turn(taken, ME) and DuelModel.turn_line(taken, 0, name_of) == PlayerCopy.DUEL_THEIR_TURN % PlayerCopy.PUBLIC_DUEL_PARTNER, "Their turn once a stranger sits beside you: %s" % DuelModel.turn_line(taken, 0, name_of))
+	_check(not DuelModel.your_turn(taken, ME) and DuelModel.turn_line(taken, 0, name_of) == PlayerCopy.DUEL_THEIR_TURN % PlayerCopy.PUBLIC_DUEL_PARTNER, "Their turn next: %s" % DuelModel.turn_line(taken, 0, name_of))
+	_check(DuelModel.action(taken, ME) == "open", "so the tile opens the duel, with no Play")
+	# A partner who gave up before entering ends your side like any give up (backend duels/model.ts giveUp): never an open spot.
+	var sent := _public_view()
+	sent.status = "decided"
+	sent.sides[0].left = true
+	sent.sides[0].gave_up_by = 1
+	sent.result = {"outcome": "lost", "reason": "left", "margin_ticks": null}
+	var quit := DuelsClient.valid_view(sent)
+	_check(DuelModel.turn_line(quit, 0, name_of) == PlayerCopy.DUEL_GAVE_UP and DuelModel.gave_up_by(quit, 0, ME) == "partner" and DuelModel.pair_title(quit, 0, name_of) == "You + A player", "A teammate's give up shows as theirs, beside you in their seat")
 	var theirs := DuelsClient.valid_view(_public_view())
 	theirs.sides[0].members = [null, MAYA]
 	theirs.sides[0].seats = [{"open": false, "you": false, "label": "Kite"}, {"open": false, "you": true, "label": ""}]
 	theirs.sides[0].turn = 1
 	_check(DuelModel.your_turn(theirs, MAYA) and DuelModel.action(theirs, MAYA) == "play" and DuelModel.turn_line(theirs, 0, func(id: Variant) -> String: return "You" if id == MAYA else "") == PlayerCopy.DUEL_YOUR_TURN, "and the stranger who took it plays next")
-	_check(DuelModel.looks(view, 1)[0] == {"hat": "daisy"} and DuelModel.looks(view, 1)[1] == {}, "A stranger wears their look; an open seat wears nothing")
+	_check(DuelModel.looks(view, 1)[0] == {"hat": "daisy"} and DuelModel.looks(view, 1)[1] == {}, "A stranger wears their look, one who wears nothing plain")
 	_check(not DuelModel.seat_stranger(view, 0, 0) and DuelModel.seat_stranger(view, 0, 1) and DuelModel.seat_stranger(view, 1, 0), "You are no stranger; the other seats are")
 	var ended := DuelsClient.valid_view(_public_view())
 	ended.status = "unfinished"
@@ -199,17 +211,22 @@ func _safety() -> void:
 		_check(RoomsApi.capability_headers(HTTPClient.METHOD_GET, path).has(RoomsApi.PUBLIC_DUELS_SAFETY_HEADER), "%s asks with the public duels header, so the server sends their rules and duel blocks" % path)
 	_check(not RoomsApi.capability_headers(HTTPClient.METHOD_GET, "/v1/friends").has(RoomsApi.PUBLIC_DUELS_SAFETY_HEADER), "Other routes do not send it")
 
-# A seat given back ------------------------------------------------------------
+# Give up ----------------------------------------------------------------------
 
 func _leave() -> void:
 	var api := FakeApi.new()
 	var client: RefCounted = DuelsClient.new(api, "", "user://test-public-duels.json")
 	client._lobby = {"party": {}, "duels": [DuelsClient.valid_view(_public_view())], "limits": {}}
-	api.answer = {"ok": true, "status": 200, "data": {"schema_version": 1, "duel": null, "left": true}}
-	# Give up on a seat never entered gives it back (backend duels/public.ts giveUpMode "leave").
+	# Give up on a seat never entered is a give up like any other (backend duels/model.ts giveUp): the answer is the ended duel.
+	var gave := _public_view()
+	gave.status = "decided"
+	gave.sides[0].left = true
+	gave.sides[0].gave_up_by = 0
+	gave.result = {"outcome": "lost", "reason": "left", "margin_ticks": null}
+	api.answer = {"ok": true, "status": 200, "data": {"schema_version": 1, "duel": gave}}
 	var answer: Dictionary = await client.give_up(BOARD, "c".repeat(32))
-	_check(answer.ok and answer.left and (answer.duel as Dictionary).is_empty(), "A seat given back answers left with no duel")
-	_check(client.last_lobby().duels.is_empty(), "and the duel leaves the kept lobby")
+	_check(answer.ok and answer.duel.status == "decided" and answer.duel.sides[0].left and DuelModel.gave_up_by(answer.duel, 0, ME) == "you", "A give up before entering answers the ended duel")
+	_check(client.last_lobby().duels.size() == 1 and client.last_lobby().duels[0].status == "decided", "and the duel stays in the kept lobby, ended")
 	# A public duel's room is known as one, for the room screens and the history passes that skip it.
 	var shared: RefCounted = DuelsClient.shared(api, ME)
 	shared._remember([DuelsClient.valid_view(_public_view())])

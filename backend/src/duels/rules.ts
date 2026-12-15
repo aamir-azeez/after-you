@@ -102,8 +102,6 @@ export const UNCLAIMED_SINCE_MS = Date.UTC(2026, 10, 3);
 export const MAX_SETTLED_ON_FULL = 32;
 
 // ---- Public duels (duels/public.ts), owner decisions 2026-11-03 ----
-/** A public duel's open seat (a leaver's, given back) stays open this long after the duel began; a seat still open then ends the duel as nobody_joined. */
-export const PUBLIC_OPEN_MS = 7 * 86_400_000;
 /** A public duel with no turn from anyone for this long ends unfinished (friend duels keep STALL_MS). */
 export const PUBLIC_STALL_MS = 14 * 86_400_000;
 /** The longest a public duel runs, from posting, before it ends as stalled: its held turn claims must outlive it (pollen/wallet.ts prune). */

@@ -57,7 +57,6 @@ static func _name(id: Variant, _own_side: bool, name_of: Callable) -> String:
 	return str(name_of.call(id))
 
 ## Whose turn a side shows: "Your turn", "Maya's turn", "Waiting for Noor", "Finished", "Gave up", or "".
-## A public duel's side with open seats says "Nobody yet" or "Waiting for a partner" instead.
 static func turn_line(view: Dictionary, index: int, name_of: Callable) -> String:
 	if index == 1 and view.kind == "ghost": return PlayerCopy.DUEL_RECORDED
 	var side: Dictionary = view.sides[index]
@@ -65,10 +64,7 @@ static func turn_line(view: Dictionary, index: int, name_of: Callable) -> String
 	if side.finished: return PlayerCopy.DUEL_FINISHED
 	if view.status != "running": return ""
 	if is_public(view):
-		var open := open_seats(view, index)
-		if open == 2: return PlayerCopy.PUBLIC_NOBODY_YET
-		if side.turn >= 0 and bool(seat(view, index, side.turn).get("open", false)): return PlayerCopy.PUBLIC_WAITING_PARTNER
-		if side.turn < 0: return PlayerCopy.DUEL_YOUR_TURN if side.you else PlayerCopy.PUBLIC_WAITING_PARTNER if open == 1 else PlayerCopy.DUEL_NOT_STARTED
+		if side.turn < 0: return PlayerCopy.DUEL_YOUR_TURN if side.you else PlayerCopy.DUEL_NOT_STARTED
 		if not side.you and seat_stranger(view, index, side.turn) and str(seat(view, index, side.turn).get("label", "")).is_empty(): return PlayerCopy.PUBLIC_WAITING_THEM
 	if side.turn < 0: return PlayerCopy.DUEL_NOT_STARTED
 	var id: Variant = side.members[side.turn]
@@ -93,62 +89,50 @@ static func waiting_on_teammate(view: Dictionary, me: String) -> bool:
 	if side.finished or side.left or side.played or side.turn < 0: return false
 	return side.members[side.turn] != me and str(side.get("room_id", "")).is_empty()
 
-## Whether `view` is a public duel (backend duels public routes): its seats fill from the list.
+## Whether `view` is a public duel (backend duels public routes): the match queue made it.
 static func is_public(view: Dictionary) -> bool:
 	return view.has("public")
 
-## A public duel's seat at `slot` of side `index`: {open, you, label}, or {} for any other duel.
+## A public duel's seat at `slot` of side `index`: {you, label}, or {} for any other duel.
 static func seat(view: Dictionary, index: int, slot: int) -> Dictionary:
 	if not is_public(view) or index < 0 or index >= view.sides.size() or not view.sides[index] is Dictionary: return {}
 	var seats: Array = view.sides[index].get("seats", [])
 	return seats[slot] if slot >= 0 and slot < seats.size() else {}
 
-## How many seats of side `index` are still open (0 for any duel that is not public).
-static func open_seats(view: Dictionary, index: int) -> int:
-	var count := 0
-	for slot in range(2):
-		if bool(seat(view, index, slot).get("open", false)): count += 1
-	return count
-
 ## Whether the seat holds a player this phone has no id for: a stranger.
 static func seat_stranger(view: Dictionary, index: int, slot: int) -> bool:
 	var held := seat(view, index, slot)
-	return not held.is_empty() and not held.open and not held.you and view.sides[index].members[slot] == null
+	return not held.is_empty() and not held.you and view.sides[index].members[slot] == null
 
-## The name under a public seat: "Open", "You", a friend's name, a stranger's shown name or "A player".
+## The name under a public seat: "You", a friend's name, a stranger's shown name or "A player".
 static func seat_name(view: Dictionary, index: int, slot: int, name_of: Callable) -> String:
 	var held := seat(view, index, slot)
 	if held.is_empty(): return _name(view.sides[index].members[slot], true, name_of)
-	if held.open: return PlayerCopy.PUBLIC_OPEN
 	if held.you: return PlayerCopy.DUEL_YOU
 	var shown := _seat_shown(view, index, slot, name_of)
 	return shown if not shown.is_empty() else PlayerCopy.PUBLIC_A_PLAYER
 
-## A taken seat's name when this phone has one (a friend by id, a stranger's shown name), else "".
+## A seat's name when this phone has one (a friend by id, a stranger's shown name), else "".
 static func _seat_shown(view: Dictionary, index: int, slot: int, name_of: Callable) -> String:
 	var id: Variant = view.sides[index].members[slot]
 	if id != null: return _name(id, true, name_of)
 	return str(seat(view, index, slot).get("label", ""))
 
-## A public side's title: "Open pair", "Kite + open spot", "You + Kite", "Juniper + A player" or "A pair".
+## A public side's title: "You + Kite", "Juniper + A player" or "A pair".
 static func _public_pair_title(view: Dictionary, index: int, name_of: Callable) -> String:
 	var names: Array[String] = [seat_name(view, index, 0, name_of), seat_name(view, index, 1, name_of)]
-	var open: Array[bool] = [bool(seat(view, index, 0).get("open", false)), bool(seat(view, index, 1).get("open", false))]
-	if open[0] and open[1]: return PlayerCopy.PUBLIC_OPEN_PAIR
-	if open[0] or open[1]: return PlayerCopy.PUBLIC_OPEN_SPOT % names[1 if open[0] else 0]
 	if names[0] == PlayerCopy.PUBLIC_A_PLAYER and names[1] == PlayerCopy.PUBLIC_A_PLAYER: return LeaderboardRows.pair_title({})
 	if names[1] == PlayerCopy.DUEL_YOU: names.reverse()
 	return PlayerCopy.DUEL_PAIR % [names[0], names[1]]
 
 ## The partner this player shares a side with, as the duel page names them: a name, a stranger's shown name,
-## "your partner", or "" while their seat is open.
+## or "your partner".
 static func partner_name(view: Dictionary, me: String, name_of: Callable) -> String:
 	var side: Dictionary = view.sides[view.mine]
 	for slot in range(2):
 		if is_public(view):
 			var held := seat(view, view.mine, slot)
 			if held.get("you", false): continue
-			if held.get("open", false): return ""
 			var shown := _seat_shown(view, view.mine, slot, name_of)
 			return shown if not shown.is_empty() else PlayerCopy.PUBLIC_DUEL_PARTNER
 		var id: Variant = side.members[slot]
@@ -170,7 +154,7 @@ static func people(view: Dictionary, me: String, name_of: Callable) -> Array:
 			var id: Variant = view.sides[index].members[slot]
 			if is_public(view):
 				var held := seat(view, index, slot)
-				if held.is_empty() or held.get("open", false) or held.get("you", false): continue
+				if held.is_empty() or held.get("you", false): continue
 			elif id == null or str(id) == me: continue
 			var ref := ""
 			if view.has("board") and view.has("duel_id"): ref = "duel:%s:%s:%d" % [view.board, view.duel_id, index * 2 + slot]
@@ -196,11 +180,10 @@ static func looks(view: Dictionary, index: int) -> Array:
 	var held: Variant = source.get("looks") if source is Dictionary else null
 	var kept: Array = held if held is Array and held.size() == 2 else [{}, {}]
 	if not is_public(view): return kept
-	# A public duel: an open seat wears nothing, a stranger what stranger_look allows.
+	# A public duel: a stranger wears what stranger_look allows.
 	var shown: Array = []
 	for slot in range(2):
-		var seat_now := seat(view, index, slot)
-		shown.append({} if seat_now.get("open", false) else stranger_look(kept[slot]) if seat_stranger(view, index, slot) else kept[slot])
+		shown.append(stranger_look(kept[slot]) if seat_stranger(view, index, slot) else kept[slot])
 	return shown
 
 ## What a side's lane shows, the one path every duel surface takes for its time and dots (tests/test_shared_paths.gd):
@@ -299,8 +282,9 @@ static func time_left_urgent(ms: int) -> bool:
 	return ms < DAY_MS
 
 ## What Give up shows on this player's own side (backend duels/model.ts giveUp): {mode "ask" | "leave"},
-## or {} when there is none to show (over, finished, a public seat with nobody beside, or a server
-## without Give up). One pip's give up ends the duel for the pair at once ("ask" is the wire name).
+## or {} when there is none to show (over, finished, or a server without Give up). One pip's give up
+## ends the duel for the pair at once ("ask" is the wire name); "leave" is the last player in a public
+## duel withdrawing it.
 static func give_up(view: Dictionary) -> Dictionary:
 	var own: Variant = view.sides[view.mine]
 	if view.status != "running" or not own is Dictionary or not own.has("give_up") or own.give_up.mode == "none" or own.finished or own.left: return {}

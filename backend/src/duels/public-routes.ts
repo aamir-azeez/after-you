@@ -140,9 +140,9 @@ async function block(env: Env, request: Request, player: string, board: string, 
 export async function leaveForBlock(env: Env, player: string, board: string, duelId: string): Promise<boolean> {
   const answer = await duelsAt(env, board).act(duelId, { kind: "leave", player, blocked: true });
   if (!answer.ok) return false;
+  // Their side ended by this leave, entered or not.
   const seat = seatOf(answer.value.duel, player);
-  // Gone from the seat (it was given back) or their side ended by this leave.
-  return seat < 0 || answer.value.duel.sides.some(side => side?.left_by === seat);
+  return answer.value.duel.sides.some(side => side?.left_by === seat);
 }
 
 /**

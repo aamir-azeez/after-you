@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { accept, awaitsCheck, blankSide, claimRoom, deadlines, decide, decline, endsAt, forgetPlayer, giveUp, isOpen, knownKey, leave, milestone, newFriendDuel, newsRecipients, newGhostRace, players, progress as progressWith, score, settle, sideOf, verdict, viewFor, waiveChecks, type Duel, type ProgressNote } from "../src/duels/model";
-import { CHALLENGE_TTL_MS, GIVE_UP_WINDOW_MS, MAX_DUELS_PER_PAIR, MAX_GIVE_UPS, MAX_MEMBER_DUELS, MAX_PUBLIC_DUEL_MS, MAX_RECENT_DUELS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS, RETRY_PENALTY_TICKS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "../src/duels/rules";
+import { CHALLENGE_TTL_MS, GIVE_UP_WINDOW_MS, MAX_DUELS_PER_PAIR, MAX_GIVE_UPS, MAX_MEMBER_DUELS, MAX_PUBLIC_DUEL_MS, MAX_RECENT_DUELS, PUBLIC_STALL_MS, RETRY_PENALTY_TICKS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "../src/duels/rules";
 import { applyParty, blankParty, giveUpFreeAt, noteLook } from "../src/duels/party";
 import { replaySplits, runProgress, stageProgress, validPenalty, validSplits } from "../src/duels/ticks";
 import { stageShares } from "../src/leaderboards/run";
 import { timelineShares } from "../src/v2/open-turns";
 import { SEAT_ZERO_FIRST_MS } from "../src/duels/rules";
-import { newPublicDuel, openSeats, publicWaitingSlot } from "../src/duels/public";
+import { newPublicDuel, publicWaitingSlot } from "../src/duels/public";
 import { encodeBlob } from "../src/blob-codec";
 import type { CheckpointV2 } from "../src/v2/protocol";
 import { price } from "../src/pollen/earn";
@@ -18,13 +18,14 @@ import { isoWeek } from "../src/pollen/week";
 const [A1, A2, B1, B2, X] = ["a1".padEnd(22, "a"), "a2".padEnd(22, "a"), "b1".padEnd(22, "b"), "b2".padEnd(22, "b"), "xx".padEnd(22, "x")];
 const CHAPTER = { level_id: "relay-isles", level_version: 3, definition_hash: "f".repeat(64) };
 const T0 = 1_800_000_000_000;
-/** Seats `players` in a public duel with open seats, as a rejoin once did (the queue now seats all four): `seat` for one player, else the first whole open pair. */
-function claimSeats(duel: Duel, claim: { players: string[]; as: "alone" | "party"; seat: number | null; labels: (string | null)[]; avoid: string[]; known: string[] }, now: number) {
-  const open = openSeats(duel), seat = claim.as === "party" ? [0, 2].find(first => open[first] && open[first + 1])! : claim.seat!;
-  claim.players.forEach((player, index) => { duel.sides[(seat + index) >> 1]!.members[(seat + index) & 1] = player; duel.public!.seats[seat + index] = { label: claim.labels[index] ?? null }; });
-  if (!openSeats(duel).some(Boolean)) duel.public!.full_once = true;
-  duel.updated_ms = now;
-  return { ok: true, value: { seat } };
+/** A public duel as the match queue makes one: all four seated, A1 and A2 on side 0. */
+const matched = (now = T0, id = "p".repeat(32)) => newPublicDuel({ duel_id: id, board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1, A2, B1, B2], labels: [null, null, null, null], known: [] }, now);
+/** A public duel stored before seats stopped being given back, holding an open seat: `seat`'s player left before entering. */
+function storedOpen(seat: number, now = T0): Duel {
+  const duel = matched(now);
+  duel.sides[seat >> 1]!.members[seat & 1] = null;
+  duel.public!.seats[seat] = { label: null };
+  return duel;
 }
 /** A turn's note with duel run checks on (DUEL_RUN_CHECKS), as most of these cases are; "duel run checks off" below passes false. */
 const progress = (duel: Duel, note: ProgressNote, now: number) => progressWith(duel, note, now, true);
@@ -212,15 +213,66 @@ describe("duel state machine", () => {
     expect(JSON.stringify(erased)).not.toContain(A2);
   });
 
-  it("a public duel's give up ends the giver's side at once and forfeits both its seats", () => {
-    const duel = newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1], labels: [null], known: [] }, T0);
-    claimSeats(duel, { players: [A2], as: "alone", seat: 1, labels: [null], avoid: [], known: [] }, T0 + 1);
-    claimSeats(duel, { players: [B1, B2], as: "party", seat: null, labels: [null, null], avoid: [], known: [] }, T0 + 2);
-    duel.public!.seats[0].entered = true;
-    // A seat never entered is given back instead.
-    expect(viewFor(duel, A2)!.sides[0].give_up!.mode).toBe("leave");
-    expect(giveUp(duel, A1, T0 + 3).ok).toBe(true);
-    expect([duel.status, duel.result!.winner, duel.result!.reason, duel.public!.forfeit, duel.sides[0].members]).toEqual(["decided", 1, "left", [0, 1], [A1, A2]]);
+  it("a public duel's give up ends the giver's side at once and forfeits both its seats, entered or not", () => {
+    for (const entered of [true, false]) {
+      const duel = matched();
+      if (entered) duel.public!.seats[1].entered = true;
+      expect(viewFor(duel, A2)!.sides[0].give_up!.mode).toBe("ask");
+      expect(giveUp(duel, A2, T0 + 3).ok).toBe(true);
+      expect([duel.status, duel.result!.winner, duel.result!.reason, duel.public!.forfeit, duel.sides[0].members, duel.sides[0].gave_up_by], String(entered))
+        .toEqual(["decided", 1, "left", [0, 1], [A1, A2], A2]);
+      // The partner sees who gave up, never an open seat.
+      expect(viewFor(duel, A1)!.sides[0]).toMatchObject({ left: true, gave_up_by: 1, seats: [{ open: false, you: true }, { open: false, you: false }] });
+    }
+  });
+
+  it("a block of your own public partner before entering ends the side, costing neither seat its held extra", () => {
+    const duel = matched();
+    expect(leave(duel, A1, T0 + 2, true).ok).toBe(true);
+    expect([duel.sides[0].left, duel.sides[0].left_by, duel.sides[0].members, duel.public!.forfeit, duel.status]).toEqual([true, 0, [A1, A2], undefined, "running"]);
+  });
+
+  it("an erased public player who never entered ends their side, as one who entered does", () => {
+    for (const entered of [true, false]) {
+      const duel = matched();
+      if (entered) duel.public!.seats[1].entered = true;
+      expect(forgetPlayer(duel, A2, T0 + 2)).toBe(true);
+      expect([duel.sides[0].left, duel.sides[0].left_by, duel.sides[0].members, duel.public!.seats[1], duel.public!.forfeit], String(entered))
+        .toEqual([true, 1, [A1, null], { label: null, gone: true }, [1]]);
+      expect(viewFor(duel, A1)!.sides[0]).toMatchObject({ left: true, seats: [{ open: false, you: true }, { open: false, you: false, label: null }] });
+      // The other pair finishing wins it.
+      expect(claimRoom(duel, B1, { room_id: "rb", invite_code: "ib" }, T0 + 3).ok).toBe(true);
+      progress(duel, note("rb", 9, 900, true), T0 + 4);
+      verdict(duel, duel.sides[1]!.entry_id!, "passed", T0 + 5);
+      expect([duel.status, duel.result!.winner, duel.result!.reason]).toEqual(["decided", 1, "left"]);
+    }
+  });
+
+  it("a stored public duel with an open seat ends at its first settle as nobody_joined, as its spot running out would have", () => {
+    const duel = storedOpen(1);
+    expect(settle(duel, T0 + 1)).toBe(true);
+    expect([duel.status, duel.result!.reason, duel.result!.winner]).toEqual(["unfinished", "nobody_joined", null]);
+    // Its last player alone keeps the withdraw (a stored duel its poster never filled).
+    const posted = newPublicDuel({ duel_id: "q".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1], labels: [null], known: [] }, T0);
+    expect(viewFor(posted, A1)!.sides[0].give_up!.mode).toBe("leave");
+    expect(forgetPlayer(posted, A1, T0 + 1)).toBe(true);
+    expect(posted.status).toBe("withdrawn");
+  });
+
+  it("no public duel view shows an open seat, however its players go", () => {
+    const shown = (duel: Duel) => [A1, A2, B1, B2].flatMap(id => viewFor(duel, id)?.sides.flatMap(side => side?.seats ?? []) ?? []);
+    const cases: Duel[] = [matched()];
+    const gaveUp = matched(); giveUp(gaveUp, A1, T0 + 1); cases.push(gaveUp);
+    const erased = matched(); forgetPlayer(erased, B2, T0 + 1); cases.push(erased);
+    const both = matched(); forgetPlayer(both, A2, T0 + 1); forgetPlayer(both, B1, T0 + 2); cases.push(both);
+    const blocked = matched(); leave(blocked, B1, T0 + 1, true); cases.push(blocked);
+    const stored = storedOpen(2); settle(stored, T0 + 1); cases.push(stored);
+    for (const duel of cases) {
+      const seats = shown(duel);
+      expect(seats.length).toBeGreaterThan(0);
+      expect(seats.every(seat => seat.open === false)).toBe(true);
+      for (const id of [A1, A2, B1, B2]) { const view = viewFor(duel, id); if (view) expect(view.public).toMatchObject({ seats_open: 0 }); }
+    }
   });
 
   it("serves Give up to its own side only, and nothing once a duel is over", () => {
@@ -437,39 +489,36 @@ describe("duel splits", () => {
 });
 
 describe("public waiting seat", () => {
-  const post = (players: string[]) => newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players, labels: players.map(() => null), known: [] }, T0);
-  /** `host` opens their side's room and plays its first turn before anyone else is in it: the room names no turn. */
-  const firstTurn = (duel: Duel, host: string, room: string, at = T0 + 10) => {
+  const post = () => matched();
+  /** `host` opens their side's room and plays its first turn before anyone else is in it: the room names no turn. Seat 1 hosts once seat 0's window passed. */
+  const firstTurn = (duel: Duel, host: string, room: string, at = T0 + SEAT_ZERO_FIRST_MS) => {
     expect(claimRoom(duel, host, { room_id: room, invite_code: "i" + room }, at).ok).toBe(true);
     expect(progress(duel, { room_id: room, revision: 2, steps: 1, ticks: 30, turn: null, complete: false, at_ms: at + 1, entry_id: null, splits: [30] }, at + 1).ok).toBe(true);
   };
-  const lone = (seat: number, player: string) => ({ players: [player], as: "alone" as const, seat, labels: [null], avoid: [], known: [] });
-
   it("point at the seat beside the room's host, in either slot and on either side, never storing or entering it", () => {
-    const duel = post([A1]);
+    const duel = post();
     firstTurn(duel, A1, "r0");
     expect([publicWaitingSlot(duel, duel.sides[0]), viewFor(duel, A1)!.sides[0].turn, duel.sides[0].turn, duel.public!.seats[1].entered]).toEqual([1, 1, null, undefined]);
-    // A joiner on side 1 takes seat 3 (slot 1), opens that side's room and plays first: side 1 waits on slot 0.
-    expect(claimSeats(duel, lone(3, B2), T0 + 20)).toMatchObject({ ok: true, value: { seat: 3 } });
-    firstTurn(duel, B2, "r1", T0 + 30);
+    // Seat 3 (slot 1) opens side 1's room and plays first: side 1 waits on slot 0.
+    firstTurn(duel, B2, "r1", T0 + SEAT_ZERO_FIRST_MS + 30);
     expect([viewFor(duel, A1)!.sides[1]!.turn, viewFor(duel, B2)!.sides[1]!.turn, duel.public!.seats[2].entered]).toEqual([0, 0, undefined]);
-    // A party that posted together, the partner hosting: the poster plays next, named to both.
-    const party = post([A1, A2]);
+    // The partner hosting: seat 0 plays next, named to both.
+    const party = post();
     firstTurn(party, A2, "r2");
     expect([viewFor(party, A1)!.sides[0].turn, viewFor(party, A2)!.sides[0].turn, party.public!.seats[0].entered]).toEqual([0, 0, undefined]);
   });
 
   it("point nowhere before a first turn, once the room names a turn, for a finished, left or hostless side, after the end, or in a friend duel", () => {
-    const fresh = post([A1, A2]);
+    const fresh = post();
     expect(claimRoom(fresh, A1, { room_id: "r0", invite_code: "i0" }, T0 + 10).ok).toBe(true);
     expect(publicWaitingSlot(fresh, fresh.sides[0])).toBe(-1);
-    const named = post([A1, A2]);
+    const named = post();
     firstTurn(named, A1, "r0");
     expect(progress(named, { room_id: "r0", revision: 3, steps: 2, ticks: 60, turn: A1, complete: false, at_ms: T0 + 40, entry_id: null }, T0 + 40).ok).toBe(true);
     expect([publicWaitingSlot(named, named.sides[0]), viewFor(named, A2)!.sides[0].turn]).toEqual([-1, 0]);
     for (const change of [(duel: Duel) => { duel.sides[0].finished_ms = T0 + 50; }, (duel: Duel) => { duel.sides[0].left = true; }, (duel: Duel) => { duel.sides[0].room!.host = null; },
       (duel: Duel) => { duel.status = "unfinished"; }]) {
-      const duel = post([A1, A2]);
+      const duel = post();
       firstTurn(duel, A1, "r0");
       change(duel);
       expect(publicWaitingSlot(duel, duel.sides[0])).toBe(-1);
@@ -830,10 +879,9 @@ describe("duel deadlines", () => {
     const played = running();
     progress(played, note("ra", 3, 500), T0 + 5_000);
     const race = ghost();
-    const listed = newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1], labels: [null], known: [] }, T0);
-    const full = newPublicDuel({ duel_id: "q".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1, A2], labels: [null, null], known: [] }, T0);
-    claimSeats(full, { players: [B1, B2], as: "party", seat: null, labels: [null, null], avoid: [], known: [] }, T0 + 1);
-    return [["challenge", friend()], ["unclaimed duel", unclaimed], ["played duel", played], ["race", race], ["listed public", listed], ["full public", full]];
+    const stored = storedOpen(3);
+    const full = matched(T0, "q".repeat(32));
+    return [["challenge", friend()], ["unclaimed duel", unclaimed], ["played duel", played], ["race", race], ["stored open public", stored], ["full public", full]];
   };
 
   it("settle ends an open duel exactly when its earliest deadline comes, and endsAt is that moment", () => {
@@ -845,15 +893,16 @@ describe("duel deadlines", () => {
     }
   });
 
-  it("names each rule's moment: a challenge's week, a stall, the unclaimed limits, a public duel's open spots, stall and age", () => {
-    const [[, challenge], [, unclaimed], [, played], [, race], [, listed], [, full]] = cases();
+  it("names each rule's moment: a challenge's week, a stall, the unclaimed limits, a stored public duel's open seat, stall and age", () => {
+    const [[, challenge], [, unclaimed], [, played], [, race], [, stored], [, full]] = cases();
     expect(endsAt(challenge)).toBe(T0 + CHALLENGE_TTL_MS);
     expect(endsAt(unclaimed)).toBe(T0 + 10 + UNCLAIMED_DUEL_MS);
     expect(endsAt(played)).toBe(T0 + 3_000 + STALL_MS);
     expect(endsAt(race)).toBe(T0 + UNCLAIMED_RACE_MS);
-    expect(endsAt(listed)).toBe(T0 + PUBLIC_OPEN_MS);
+    expect(endsAt(stored)).toBe(T0);
     expect(endsAt(full)).toBe(Math.min(T0 + PUBLIC_STALL_MS, T0 + MAX_PUBLIC_DUEL_MS));
-    expect(deadlines(listed).map(item => item.ends)).toEqual(["nobody_joined", "stalled", "stalled"]);
+    expect(deadlines(stored).map(item => item.ends)).toEqual(["nobody_joined", "stalled", "stalled"]);
+    expect(deadlines(full).map(item => item.ends)).toEqual(["stalled", "stalled"]);
     expect(viewFor(played, A1, false, T0 + 6_000)!.ends_in_ms).toBe(STALL_MS - 3_000);
     // Without the server's clock, and once over, a view says nothing of it.
     expect(viewFor(played, A1)!.ends_in_ms).toBeUndefined();

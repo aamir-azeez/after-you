@@ -11,14 +11,14 @@ extends "res://presentation/duels/duel_page_base.gd"
 ## giveUp). Its question asks your friend; once asked, your card says you are
 ## waiting, with Take it back; your friend's card becomes the question, Give up
 ## or Keep playing, the same shape as Start over in rooms. At the cap it greys
-## with when it frees up, on both cards. A public seat never entered gives its
-## spot back at once instead, and a seat with nobody beside it has none. The
-## time left tag stands beside the title (Kit.time_tag).
+## with when it frees up, on both cards. The last player in a public duel who
+## never entered withdraws it instead. The time left tag stands beside the title
+## (Kit.time_tag).
 ## The flow (duels_flow.gd) reads the duel again while this page is up and
 ## hands it in through show_duel(); nothing here polls or draws per frame.
 ## A public duel (boards 3 to 6) adds the PUBLIC tag, draws its seats through
-## public_seats.gd (an open seat is a ring, a stranger a pip you can tap for
-## their card: stranger_requested), and
+## public_seats.gd (a stranger is a pip you can tap for their card:
+## stranger_requested), and
 ## shows the duel extra held for you so far (`held`, from the detail read).
 const DuelModel = preload("res://services/duel_model.gd")
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
@@ -215,7 +215,6 @@ func _render_card() -> void:
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(words)
 	var partner := _partner_name()
-	var open_beside := DuelModel.is_public(view) and partner.is_empty()
 	var giving := DuelModel.give_up(view)
 	if own.left:
 		# Your side is out: nothing left to play here.
@@ -230,9 +229,9 @@ func _render_card() -> void:
 		words.add_child(Kit.wrapped(DuelModel.checking_line(view), 19))
 	elif mine_now:
 		words.add_child(Kit.text(PlayerCopy.DUEL_YOUR_TURN_TITLE, 46 if not compact else 38, UiTokens.CREAM, true))
-		words.add_child(Kit.wrapped(_first_line(own, partner, open_beside), 20))
+		words.add_child(Kit.wrapped(_first_line(own, partner), 20))
 	else:
-		words.add_child(Kit.wrapped(PlayerCopy.PUBLIC_WAITING_PARTNER if open_beside else PlayerCopy.DUEL_WAITING_TITLE % partner, 38, UiTokens.CREAM, true))
+		words.add_child(Kit.wrapped(PlayerCopy.DUEL_WAITING_TITLE % partner, 38, UiTokens.CREAM, true))
 		words.add_child(Kit.wrapped(PlayerCopy.DUEL_WAITING_BODY, 19))
 	_card.add_child(head)
 	# Your teammate opens this side's room first: their turn, nothing to tap yet.
@@ -245,7 +244,7 @@ func _render_card() -> void:
 		_card.add_child(play)
 		if not giving.is_empty(): _card.add_child(_give_up_button(giving, 52))
 
-## The coral Give up: its question first, or straight to giving the spot back (a public seat never entered).
+## The coral Give up: its question first, or the last player in a public duel withdrawing it.
 func _give_up_button(giving: Dictionary, height: float) -> Button:
 	var button := Button.new()
 	button.name = "DuelGiveUp"
@@ -267,16 +266,14 @@ func _question_body() -> String:
 	var winners := DuelModel.other_pair_names(view, name_of)
 	return PlayerCopy.GIVE_UP_BODY % winners if not winners.is_empty() else PlayerCopy.GIVE_UP_BODY_PAIR
 
-## Your partner's name, "your partner", or "" while a public duel's seat beside you is open.
+## Your partner's name, or "your partner".
 func _partner_name() -> String:
 	return DuelModel.partner_name(view, me, name_of)
 
 ## The line under Your turn: the partner's path, the first turn, or a public duel's first step.
-func _first_line(own: Dictionary, partner: String, open_beside: bool) -> String:
-	if own.get("played", own.steps > 0) and not open_beside: return PlayerCopy.DUEL_PARTNER_LEFT_PATH % partner
-	if not DuelModel.is_public(view): return PlayerCopy.DUEL_FIRST_TURN
-	if open_beside: return PlayerCopy.PUBLIC_GO_FIRST
-	return PlayerCopy.DUEL_PARTNER_LEFT_PATH % partner if own.get("played", own.steps > 0) else PlayerCopy.PUBLIC_EITHER_FIRST % partner
+func _first_line(own: Dictionary, partner: String) -> String:
+	if own.get("played", own.steps > 0): return PlayerCopy.DUEL_PARTNER_LEFT_PATH % partner
+	return PlayerCopy.PUBLIC_EITHER_FIRST % partner if DuelModel.is_public(view) else PlayerCopy.DUEL_FIRST_TURN
 
 ## Whether the pip in this seat opens an overview: another player's, on a duel that is not a ghost race.
 func _can_view(index: int, slot: int) -> bool:
@@ -288,17 +285,17 @@ func _can_view(index: int, slot: int) -> bool:
 func _viewable(column: Control, index: int, slot: int) -> Control:
 	return ProfileTap.over(column, "DuelPlayer%d_%d" % [index, slot], func() -> void: view_player.call(index, slot))
 
-## A public side's seats: rings for open seats, pips with names, a stranger's pip tappable for their card.
+## A public side's seats: pips with names, a stranger's pip tappable for their card.
 func _public_seats(row: HBoxContainer, index: int) -> void:
 	var seats := Seats.view_seats(view, index, me, name_of)
 	var edge := 92.0 if not compact else 74.0
 	for slot in range(2):
 		var tap := Callable()
 		if view_player.is_valid():
-			# Any filled seat but yours opens that player's overview, a partner too (the flow's one path).
-			if not seats[slot].get("open", false) and not seats[slot].get("you", false): tap = func() -> void: view_player.call(index, slot)
+			# Any seat but yours opens that player's overview, a partner too (the flow's one path).
+			if not seats[slot].get("you", false): tap = func() -> void: view_player.call(index, slot)
 		elif DuelModel.seat_stranger(view, index, slot): tap = func() -> void: stranger_requested.emit(view, index, slot)
-		var made := Seats.seat(seats[slot], slot, edge, false, tap, 19)
+		var made := Seats.seat(seats[slot], slot, edge, tap, 19)
 		made.name = "DuelSeat%d_%d" % [index, slot]
 		row.add_child(made)
 
