@@ -84,6 +84,7 @@ static func dropped_item(scope: Dictionary, receipt: Dictionary, store: RefCount
 static func dropped_pip(item_id: String) -> Control:
 	var pip := PipAvatar.new(true, OwnLook.color(), PIP_SIZE, true)
 	pip.name = "PollenItemBloomPip"
+	pip.item_card = true
 	# A result page's pip: a worn foot ring shows here.
 	pip.place = PipOutfit.STAGE
 	pip.face = Stage.CELEBRATE

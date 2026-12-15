@@ -87,6 +87,9 @@ var _content: VBoxContainer
 var _context: Dictionary = {}
 var _alive := true
 var _foreground := true
+## Friends is only the backdrop of your own overview (main.gd _open_own_profile): it reads nothing and polls
+## nothing, so opening your overview sends no friends or inbox requests and nothing here toasts under it.
+var overview_host := false
 var _busy := false
 ## The last error an automatic refresh said, so a poll that keeps failing the
 ## same way says it once.
@@ -226,6 +229,7 @@ func _ready() -> void:
 	_render()
 	# Opening the page reads the list as soon as a manual refresh may: hints that
 	# came while it was closed, and the slow timed read, leave it older otherwise.
+	if overview_host: return
 	client.hint(false)
 	await _refresh()
 
@@ -263,7 +267,7 @@ func _process(_delta: float) -> void:
 	if not _current(): close(); return
 	# An automatic refresh disables the page's buttons, so it waits for a tap
 	# in progress to finish.
-	if _foreground and not _busy and not client.busy and client.refresh_due() and not TouchInput.press_held(_content): _refresh()
+	if _foreground and not overview_host and not _busy and not client.busy and client.refresh_due() and not TouchInput.press_held(_content): _refresh()
 	if _render_waiting and not TouchInput.press_held(_content): _render()
 	if _foreground and not _busy and Time.get_ticks_msec() >= _next_local_refresh:
 		_next_local_refresh = Time.get_ticks_msec() + 500
@@ -1219,7 +1223,7 @@ func _apply_social(data: Dictionary) -> void:
 ## A hosting push arrived while this screen is open. Android shows no banner
 ## then, so read the inbox now rather than at the next list refresh.
 func hosting_hint() -> void:
-	if not _current() or not _foreground or _busy or event_client == null or event_client.busy or client.busy: return
+	if overview_host or not _current() or not _foreground or _busy or event_client == null or event_client.busy or client.busy: return
 	var now := Time.get_ticks_msec()
 	if now < _hint_next_ms: return
 	_hint_next_ms = now + 10000

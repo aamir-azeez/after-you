@@ -75,7 +75,7 @@ func _init(main: Node = null) -> void:
 	host = main
 
 ## Builds Friends once Main's entry checks have passed and the hub has gone.
-func open(from_home: bool) -> void:
+func open(from_home: bool, overview_host: bool = false) -> void:
 	_return_home = from_home
 	var client: RefCounted = host._friends_client(true)
 	var events: RefCounted = host._friend_events()
@@ -90,6 +90,7 @@ func open(from_home: bool) -> void:
 	host._sync_presence()
 	host.ui.visible = false
 	screen = FriendsScreen.new()
+	screen.overview_host = overview_host
 	screen.client = client
 	screen.event_client = events
 	screen.nickname_store = host.friend_nicknames

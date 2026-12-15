@@ -83,6 +83,7 @@ static func confirm_of(parent: Control, spec: Dictionary) -> Control:
 		var pip := PipAvatar.new(true, SpiritLook.PEACH, Vector2(96, 118), true)
 		pip.place = PipOutfit.WARDROBE
 		pip.name = "WardrobeConfirmPip"
+		pip.item_card = true
 		var outfit: Dictionary = spec.get("outfit", {})
 		pip.outfit = outfit if not outfit.is_empty() else Outfit.of(str(spec.get("id", "")))
 		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
