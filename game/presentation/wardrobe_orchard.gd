@@ -133,10 +133,12 @@ static func tier_word(tier: String) -> String:
 ## Redraws from the Wardrobe's model.
 func render(model: Dictionary) -> void:
 	_model = model
-	var entries: Array = (model.get("items", []) as Array).filter(func(entry: Dictionary) -> bool: return entry.get("currency") == FRUITS and entry.get("slot") != "record")
+	var owned_only := bool(model.get("owned_only", false))
+	var entries: Array = (model.get("items", []) as Array).filter(func(entry: Dictionary) -> bool: return entry.get("currency") == FRUITS and entry.get("slot") != "record" and (not owned_only or bool(entry.get("owned", false))))
 	var cards: Array = entries.filter(func(entry: Dictionary) -> bool: return not is_sprig(entry))
 	var sprigs: Array = entries.filter(is_sprig)
-	var sets: Array = model.get("sets", [])
+	# A set card offers the pieces still missing, so Owned lists none.
+	var sets: Array = [] if owned_only else model.get("sets", [])
 	var key := var_to_str([cards, sprigs, sets])
 	if key != _key:
 		_key = key

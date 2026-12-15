@@ -507,12 +507,14 @@ func render(model: Dictionary) -> void:
 	_retry.visible = bool(model.get("retry", false))
 	var shop := bool(model.get("shop", PollenSurfaces.shared().shop_visible()))
 	var tab := str(model.get("tab", "all"))
+	# The All items / Owned toggle's side: the tab itself, or on Orchard and Abilities the one remembered for them.
+	var ownership := str(model.get("ownership", tab))
 	_tabs.all.visible = bool(model.get("all_items", shop))
 	_stays.visible = shop
 	var orchard := tab == "orchard"
 	if (LOOK_ORCHARD if orchard else LOOK_POLLEN) != _look: _set_look(LOOK_ORCHARD if orchard else LOOK_POLLEN)
 	for key: String in _tabs:
-		if key == tab: _pill(_tabs[key], true)
+		if key == ownership: _pill(_tabs[key], true)
 		else: _pill(_tabs[key], false)
 	var view := str(model.get("view", "you"))
 	if view != _view:
@@ -569,7 +571,7 @@ func render(model: Dictionary) -> void:
 		_grid.visible = false
 		_reactions.render(model.get("reactions", {}))
 	# This week's featured list shows on every shop tab (not Owned) whatever the chip, and hides only when it is empty.
-	_shelf.visible = shop and tab != "owned" and not featured.is_empty()
+	_shelf.visible = shop and ownership != "owned" and not featured.is_empty()
 	_show_selected(by_id.get(str(model.get("selected", "")), {}), shop, bool(model.get("buy_offline", false)), bool(model.get("fruits_blocked", false)))
 	if ability_tab:
 		action_button.visible = false
@@ -615,7 +617,7 @@ func _update_dots(model: Dictionary, shop: bool, tab: String, kind: String, feat
 			if card is Control and card.has_meta("item_id"): UnreadDot.show_on(card as Control, str(card.get_meta("item_id")) in unseen)
 	for key: String in _tabs:
 		var any := elsewhere.any(func(entry: Dictionary) -> bool: return in_tab(entry, key))
-		UnreadDot.show_on(_tabs[key], any and key != tab)
+		UnreadDot.show_on(_tabs[key], any and key != str(model.get("ownership", tab)))
 	for chip_button: Node in _kinds.get_children():
 		var name_of_kind := str(chip_button.name).trim_prefix("WardrobeKind_")
 		var has := false

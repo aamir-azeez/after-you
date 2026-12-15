@@ -323,7 +323,13 @@ func refresh() -> void:
 func set_tab(tab: String) -> void:
 	_stop_preview()
 	var shown := model()
-	if tab in ["orchard", "abilities"] and not str(shown.tab) in ["orchard", "abilities"]: _shop_tab = str(shown.tab)
+	var inside := str(shown.tab) in ["orchard", "abilities"]
+	if tab in ["orchard", "abilities"] and not inside: _shop_tab = str(shown.tab)
+	# All items and Owned on the Orchard or Abilities filter that tab (model.ownership) and stay on it.
+	if tab in ["all", "owned"] and inside:
+		_shop_tab = tab
+		_redraw()
+		return
 	_tab = _allowed_tab(tab if tab in ["all", "owned", "orchard", "abilities"] else "all", bool(shown.all_items), bool(shown.orchard), bool(shown.abilities_on))
 	_kind = ""
 	_redraw()
@@ -720,9 +726,9 @@ func model() -> Dictionary:
 	var settings: Dictionary = host.saves.data.settings if host != null and host.get("saves") != null else {}
 	var records := {"playing": playing, "switches": items.any(func(entry: Dictionary) -> bool: return entry.slot == Records.SLOT and bool(entry.owned)),
 		"home": Records.switch_on(settings, true), "menus": Records.switch_on(settings, false)}
-	return {"records": records, "balance": _balance() if _surfaces().wallet_visible() else -1, "balance_known": _surfaces().wallet_visible() and _balance_known(), "fruits": PollenChip.fruits_for(_client().scope(), _surfaces(), _client().fruits), "status": _status, "retry": _retry, "shop": selling, "all_items": all_items, "bundles": bundles() and not offline, "tab": tab, "kind": kind, "kinds": kinds,
+	return {"records": records, "balance": _balance() if _surfaces().wallet_visible() else -1, "balance_known": _surfaces().wallet_visible() and _balance_known(), "fruits": PollenChip.fruits_for(_client().scope(), _surfaces(), _client().fruits), "status": _status, "retry": _retry, "shop": selling, "all_items": all_items, "bundles": bundles() and not offline, "tab": tab, "ownership": chips_tab, "owned_only": chips_tab == "owned", "kind": kind, "kinds": kinds,
 		"buy_offline": selling and offline, "note": PlayerCopy.WARDROBE_OFFLINE_NOTE if offline and not view.is_empty() else "",
-		"abilities_on": abilities_on, "abilities_view": abilities_model() if tab == "abilities" else {},
+		"abilities_on": abilities_on, "abilities_view": abilities_model(chips_tab == "owned") if tab == "abilities" else {},
 		"orchard": fruits_on, "sets": sets, "fruits_blocked": fruits_on and _fruit_balance() < 0,
 		"more": more, "selected": selected, "view": _view_mode, "preview": _preview(Outfit.from(preview), picked), "preview_face": face, "featured": featured, "items": items,
 		"reaction_entries": reaction_entries, "reactions": {"slots": slots, "open": ReactionSlots.open_count(view), "unlock": unlock, "faces": faces, "selected": selected,
@@ -736,7 +742,8 @@ func abilities_visible() -> bool:
 
 ## The Abilities tab's model (presentation/wardrobe_abilities.gd): each ability the server
 ## sells, commonest rarity first, with the level owned, whether it is worn, and its next step.
-func abilities_model() -> Dictionary:
+## `owned_only` (the Owned toggle) lists only those the player has bought.
+func abilities_model(owned_only: bool = false) -> Dictionary:
 	var scope: Dictionary = _client().scope()
 	if scope.is_empty(): return {}
 	var server := str(scope.server)
@@ -756,6 +763,7 @@ func abilities_model() -> Dictionary:
 			"picked": id == ability_picked(), "step": step,
 			# The player level the next step needs while it is not reached (services/player_level.gd), else 0: the card shows locked.
 			"lock": 0 if step.is_empty() else _client().levels.ability_lock(server, owner, id, int(step.level))})
+	if owned_only: entries = entries.filter(func(entry: Dictionary) -> bool: return int(entry.level) > 0)
 	return {"status": _status, "entries": entries}
 
 ## The ability the Abilities tab shows on the big pip: the one tapped, else the one worn, "" for none.
