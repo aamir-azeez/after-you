@@ -524,6 +524,14 @@ describe("public waiting seat", () => {
 
 describe("a public duel side's room", () => {
   const make = () => newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1, A2, B1, B2], labels: [null, null, null, null], known: [] }, T0);
+  it("shows seat 1 their teammate's turn while seat 0 has no room, until seat 0 opens or the window ends", () => {
+    const duel = make(), turnOf = (viewer: string, side: 0 | 1, at: number) => viewFor(duel, viewer, false, at)!.sides[side]!.turn;
+    // Both of the side's players read seat 0's turn; the other side reads its own seat 0 the same way.
+    expect([turnOf(A1, 0, T0 + 5), turnOf(A2, 0, T0 + 5), turnOf(B1, 1, T0 + 5)]).toEqual([0, 0, 0]);
+    expect(claimRoom(duel, A1, { room_id: "r1", invite_code: "i1" }, T0 + 6).ok).toBe(true);
+    expect([turnOf(A1, 0, T0 + 7), turnOf(A2, 0, T0 + 7), turnOf(B2, 1, T0 + 7)]).toEqual([null, null, 0]);
+    expect(turnOf(B1, 1, T0 + SEAT_ZERO_FIRST_MS)).toBeNull();
+  });
   it("is made by seat 0 first: seat 1 waits, then joins its room, and is let through when seat 0 never comes", () => {
     const duel = make();
     expect(claimRoom(duel, A2, { room_id: "r2", invite_code: "i2" }, T0 + 1)).toMatchObject({ ok: false, code: "duel_host_first" });

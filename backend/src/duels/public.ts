@@ -3,7 +3,7 @@ import { shownName } from "../display-names";
 import type { Look } from "../pollen/catalog";
 import type { ChapterKey } from "../v2/chapter-types";
 import { decide, giveUp, isFinal, knownKey, lastActivity, wearLooks, type Deadline, type Duel, type GiveUpMode, type SeatView, type Side } from "./model";
-import { MAX_PUBLIC_DUEL_MS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS } from "./rules";
+import { MAX_PUBLIC_DUEL_MS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS, SEAT_ZERO_FIRST_MS } from "./rules";
 
 /**
  * Public duels: a friend duel with players who may not know each other, made by the match queue (queue/matching.ts).
@@ -202,6 +202,15 @@ export function publicWaitingSlot(duel: Duel, side: Side): number {
   if (!duel.public || duel.status !== "running" || side.turn !== null || side.last_ms === null || side.finished_ms !== null || side.left || host === null) return -1;
   const slot = side.members.indexOf(host);
   return slot < 0 ? -1 : 1 - slot;
+}
+
+/**
+ * A queue-made duel's side whose room seat 0 has not made yet, inside SEAT_ZERO_FIRST_MS of the match: seat 0 is the one to
+ * open it. Seat 1's claim is refused meanwhile (model.ts claimRoom) and the view names seat 0's turn (viewFor), so seat 1
+ * sees their teammate's turn instead of a Play button. Seat 0's own phone reads the same turn as its own.
+ */
+export function seatZeroHold(duel: Duel, side: Side, now: number): boolean {
+  return duel.public?.matched === true && duel.status === "running" && side.room === null && !side.left && side.finished_ms === null && side.members[0] !== null && now - duel.created_ms < SEAT_ZERO_FIRST_MS;
 }
 
 /** What this seat's held extra came to: paid, or why not. */

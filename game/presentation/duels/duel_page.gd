@@ -238,7 +238,8 @@ func _render_card() -> void:
 		words.add_child(Kit.wrapped(PlayerCopy.PUBLIC_WAITING_PARTNER if open_beside else PlayerCopy.DUEL_WAITING_TITLE % partner, 38, UiTokens.CREAM, true))
 		words.add_child(Kit.wrapped(PlayerCopy.DUEL_WAITING_BODY, 19))
 	_card.add_child(head)
-	if not own.finished:
+	# Your teammate opens this side's room first: their turn, nothing to tap yet.
+	if not own.finished and not DuelModel.waiting_on_teammate(view, me):
 		var play := Kit.button(PlayerCopy.DUEL_PLAY_TURN if mine_now else PlayerCopy.DUEL_VIEW_TURNS, Callable(), mine_now, 70 if not compact else 60)
 		play.name = "DuelPlay"
 		Kit.icon_on(play, ARROW_ICON, false, 30)
