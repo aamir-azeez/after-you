@@ -724,6 +724,11 @@ func _orchard_chip() -> Button:
 	row.add_child(CurrencyMark.beside("fruits", TAB_FONT))
 	row.add_child(ShopKit.text(PlayerCopy.ORCHARD_TAB, TAB_FONT, INK))
 	var button := ShopKit.content_button(row, 40)
+	# As narrow as the other chips: the Fruit and the word plus the chips' padding, measured in the tree
+	# (content_button's own width is measured before the theme applies, too wide for one line of eight).
+	var fit := func() -> void: button.custom_minimum_size.x = row.get_combined_minimum_size().x + TAB_PAD * 2
+	fit.call()
+	row.minimum_size_changed.connect(fit)
 	button.name = "WardrobeKind_orchard"
 	button.accessibility_name = PlayerCopy.ORCHARD_TAB
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
