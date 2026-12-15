@@ -25,6 +25,8 @@ export type QueueState = "waiting" | "paused" | "proposed" | "matched" | "left" 
 export type QueueEntry = {
   entry_id: string; players: string[]; levels: string[]; boards: string[]; fj: boolean;
   joined_at: number; waiting_since: number; state: QueueState;
+  /** When its player last joined or read the queue (QUEUE_RULES.online_window_ms); absent on older entries, which read as not online. Reads only update the in-memory copy, never a row. */
+  last_seen?: number;
   /** A sprout was spent for each player at the join, under energy_key, and none of it has been kept by a match. */
   charged: boolean; energy_key: string;
   match_id: string | null; matched_at: number | null; ended_at: number | null;
@@ -211,7 +213,7 @@ export class MatchQueue extends DurableObject<Env> {
     if (join.players.length < 1 || join.players.length > Math.min(2, seatsOf(mode) - 1)) return answer("full", join.entry_id);
     if (join.players.some(player => this.queuedCount(player) >= QUEUE_RULES.limit)) return answer("limit", join.entry_id);
     if (this.waitingCount() >= QUEUE_RULES.max_waiting) return answer("full", join.entry_id);
-    this.put({ entry_id: join.entry_id, players: [...join.players], levels: [...join.levels], boards: [...join.boards], fj: join.fj, joined_at: now, waiting_since: now,
+    this.put({ entry_id: join.entry_id, players: [...join.players], levels: [...join.levels], boards: [...join.boards], fj: join.fj, joined_at: now, waiting_since: now, last_seen: now,
       state: "waiting", charged: join.charged, energy_key: join.energy_key, match_id: null, matched_at: null, ended_at: null, refund_due: [], refunded: false }, false);
     return answer("joined", join.entry_id);
   }
@@ -220,6 +222,8 @@ export class MatchQueue extends DurableObject<Env> {
   view(player: string, now: number, refunds: number = QUEUE_RULES.refund_batch, settles: number = QUEUE_RULES.settle_batch): QueueView {
     this.tidy(now);
     const mine = [...this.entries.values()].filter(entry => entry.players.includes(player));
+    // The poll the app already makes says its player is online; kept in memory only (no row written, no extra request). An evicted object forgets it and the entry reads offline until the next read.
+    for (const entry of mine) if (entry.state === "waiting") entry.last_seen = now;
     return { entries: this.shown(mine, player, now), limit: QUEUE_RULES.limit, paused: mine.some(entry => entry.state === "paused"), dirty: this.dirty(now),
       refunds: this.refundsDue(player, refunds), settles: this.settlesDue(now, settles) };
   }
@@ -295,7 +299,8 @@ export class MatchQueue extends DurableObject<Env> {
       this.putMatch(resumed);
       return this.proposal(resumed);
     }
-    const score = (entry: QueueEntry) => now - entry.joined_at + (entry.fj ? QUEUE_RULES.fj_bonus_ms : 0);
+    const score = (entry: QueueEntry) => now - entry.joined_at + (entry.fj ? QUEUE_RULES.fj_bonus_ms : 0)
+      + (entry.last_seen !== undefined && now - entry.last_seen < QUEUE_RULES.online_window_ms ? QUEUE_RULES.online_bonus_ms : 0);
     const candidate = (entry: QueueEntry): Candidate => ({ entry_id: entry.entry_id, players: entry.players, boards: entry.boards, score: score(entry) });
     const cost = (a: readonly string[], b: readonly string[]) => {
       let total = 0;

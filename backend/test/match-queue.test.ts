@@ -299,12 +299,45 @@ describe("the match queue", () => {
     await join("e1", ["p1"], t0);
     await join("e2", ["p2"], t0 + 60_000, true);
     await join("e3", ["p3"], t0 + 120_000);
-    const claimed = await inQueue("friend", queue => queue.claim("friend", t0 + 180_000));
-    // p2 waited less than p1 but has the bonus, so the pair is p1 and p2; p2 joined last and hosts.
+    const claimed = await inQueue("friend", queue => queue.claim("friend", t0 + 600_000));
+    // (Long after every join, so the online bonus plays no part.) p2 waited less than p1 but has the bonus, so the pair is p1 and p2; p2 joined last and hosts.
     expect(claimed?.players).toEqual(["p2", "p1"]);
     // A join carries no money, only the Full Journey mark.
-    expect(Object.keys(await storedEntry("friend", "e3")).sort()).toEqual(["boards", "charged", "ended_at", "energy_key", "entry_id", "fj", "joined_at", "levels", "match_id",
+    expect(Object.keys(await storedEntry("friend", "e3")).sort()).toEqual(["boards", "charged", "ended_at", "energy_key", "entry_id", "fj", "joined_at", "last_seen", "levels", "match_id",
       "matched_at", "players", "refund_due", "refunded", "state", "waiting_since"]);
+  });
+
+  it("slightly prefers players seen online lately: a read within the window adds a bonus smaller than a long wait", async () => {
+    const t0 = Date.UTC(2026, 11, 1), MIN = 60_000, { online_window_ms: WINDOW, online_bonus_ms: BONUS } = QUEUE_RULES;
+    const enter = (queue: MatchQueue, id: string, at: number) => queue.enter("friend", { entry_id: id, players: ["p" + id], levels: [RELAY], boards: [RELAY], fj: false, energy_key: "qf-" + id, charged: false }, at);
+    // Joins e1 and e2 together (e1 first in ties), a third joins at the claim; `seen` says which was last read when.
+    const pick = (seen: Record<string, number | null>, claimAt: number) => inQueue("friend", queue => {
+      enter(queue, "e1", t0); enter(queue, "e2", t0); enter(queue, "a", claimAt);
+      for (const id of ["e1", "e2"]) (queue as unknown as { fresh: Set<string> }).fresh.delete(id);
+      for (const [id, at] of Object.entries(seen)) {
+        const held = (queue as unknown as { entries: Map<string, QueueEntry> }).entries.get(id)!;
+        if (at === null) delete held.last_seen; else queue.view("p" + id, at);
+      }
+      return queue.claim("friend", claimAt)!.players.filter(player => player !== "pa");
+    });
+    expect(BONUS).toBeLessThan(60 * MIN);
+    // Equal waits: the one read recently is picked over the older id.
+    expect(await pick({ e1: null, e2: t0 + 10 * MIN - MIN }, t0 + 10 * MIN)).toEqual(["pe2"]);
+    await reset();
+    // Read just outside the window, or an entry stored with no last_seen: no bonus, the tie goes to the older id.
+    expect(await pick({ e1: null, e2: t0 + 10 * MIN - WINDOW }, t0 + 10 * MIN)).toEqual(["pe1"]);
+    await reset();
+    expect(await pick({ e1: null, e2: null }, t0 + 10 * MIN)).toEqual(["pe1"]);
+    await reset();
+    // An hour's wait with no read beats an online player who has just joined.
+    const hour = await inQueue("friend", queue => {
+      enter(queue, "old", t0); enter(queue, "new", t0 + 60 * MIN - 1000); enter(queue, "a", t0 + 60 * MIN);
+      for (const id of ["old", "new"]) (queue as unknown as { fresh: Set<string> }).fresh.delete(id);
+      (queue as unknown as { entries: Map<string, QueueEntry> }).entries.get("old")!.last_seen = undefined;
+      queue.view("pnew", t0 + 60 * MIN - 500);
+      return queue.claim("friend", t0 + 60 * MIN)!.players.filter(player => player !== "pa");
+    });
+    expect(hour).toEqual(["pold"]);
   });
 
   it("seats duel solos as {1,3} and {2,4} with the later joiner of each team first, and keeps a queued pair together", async () => {
