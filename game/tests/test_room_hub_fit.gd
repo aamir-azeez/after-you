@@ -60,6 +60,7 @@ class Inbox extends RefCounted:
 	var rooms: Array = []
 	func view() -> Dictionary: return {"rooms": rooms, "stale": false, "error": ""}
 	func unread(_room: Dictionary) -> bool: return false
+	func confirmed(_room: Dictionary) -> bool: return true
 	func confirm_room_rendered(_version: int, _id: String) -> bool: return false
 	func refresh() -> bool: return true
 
@@ -80,6 +81,10 @@ func _test_screen(size: Vector2i, insets: Vector4, name: String, whole: bool) ->
 	kept.set_enabled(SERVER, ME, true)
 	kept.note_view(SERVER, ME, {"energy": {"schema_version": 1.0, "energy": 3.0, "max": 7.0, "full_at": T0 + 2400000.0, "step_ms": 600000.0, "now": float(T0), "refill_fruits": 20.0, "base_max": 7.0, "full_journey_max": 10.0}})
 	var inbox := Inbox.new()
+	for index in range(3):
+		inbox.rooms.append({"api_version": 2, "room_id": ("RST"[index]).repeat(22), "chapter_key": ["high-and-low@2", "sleeping-lighthouse@3", "turn-of-the-tide@3"][index],
+			"chapter_title": ["High and Low", "Sleeping Lighthouse", "Turn of the Tide"][index], "member_ids": ["me", "friend"], "status": ["your_turn", "waiting_for_their_turn", "waiting_for_their_turn"][index],
+			"revision": 6, "remote_activity_sequence": 0, "activity_at": 0, "family": "relay", "open_turns": {"turn": 3, "cap": 10, "first_slot": "p1"}})
 	var hub := Hub.new()
 	hub.client = inbox
 	hub.set_chapters(_chapters())
@@ -91,6 +96,7 @@ func _test_screen(size: Vector2i, insets: Vector4, name: String, whole: bool) ->
 		hub.set_public_side(side == "Public")
 		await _settle()
 		_fits(hub, safe, "%s, %s" % [name, side], whole)
+		if side == "Public": _cards(hub, "%s, room cards" % name, whole)
 	hub.queue_free()
 	await _settle()
 
@@ -126,3 +132,30 @@ func _fits(hub: CanvasLayer, safe: Rect2, context: String, whole: bool) -> void:
 		var tiles := hub.find_children("Level_*", "Button", true, false)
 		_check(go != null and tiles.size() == Registry.offered_keys().size(), "%s: every level tile and the Queue button are there (%d)" % [context, tiles.size()])
 		if go != null: _check(safe.grow(0.5).encloses(go.get_global_rect()) or go.get_global_rect().end.y > safe.end.y, "%s: Queue sits inside the safe width: %s" % [context, go.get_global_rect()])
+
+## Each room card has its Open and trash buttons in the top row, level with the level name, and nothing in the card
+## is clipped or runs past the list. The panel's switch sits at the panel's right edge.
+func _cards(hub: CanvasLayer, context: String, whole: bool) -> void:
+	var list: Control = hub._rooms_list
+	var cards := list.get_children().filter(func(node: Node) -> bool: return node is PanelContainer and node.is_visible_in_tree())
+	_check(cards.size() == 3, "%s: three cards drawn (%d)" % [context, cards.size()])
+	for card: Control in cards:
+		var heading: Label = null
+		for label: Label in card.find_children("*", "Label", true, false):
+			if label.get_theme_font_size("font_size") == 22: heading = label; break
+		var open: Button = null
+		for button: Button in card.find_children("*", "Button", true, false):
+			if button.text != "": open = button; break
+		var remove := card.find_child("RemoveRoom", true, false) as Control
+		_check(heading != null and open != null and remove != null, "%s: a card has its name and both buttons" % context)
+		if heading == null or open == null or remove == null: continue
+		_check(open.get_global_rect().position.y < heading.get_global_rect().end.y + 8.0, "%s: Open sits level with %s, not mid-card: %s vs %s" % [context, heading.text, open.get_global_rect(), heading.get_global_rect()])
+		_check(remove.get_global_rect().position.y < heading.get_global_rect().end.y + 8.0, "%s: the trash sits in the top row too" % context)
+		_check(card.get_global_rect().grow(0.5).encloses(open.get_global_rect()) and card.get_global_rect().grow(0.5).encloses(remove.get_global_rect()), "%s: the buttons stay inside the card" % context)
+		for label: Label in card.find_children("*", "Label", true, false):
+			if not label.is_visible_in_tree() or label.text == "": continue
+			_check(label.size.x + 0.5 >= label.get_minimum_size().x and card.get_global_rect().grow(0.5).encloses(label.get_global_rect()), "%s: \"%s\" is not clipped (%s in %s)" % [context, label.text, label.get_global_rect(), card.get_global_rect()])
+	var title_row := hub.find_child("TitleRow", true, false) as Control
+	var switch := hub.find_child("QueueSwitch", true, false) as Control
+	if title_row != null and switch != null and switch.is_visible_in_tree():
+		_check(absf(switch.get_global_rect().end.x - title_row.get_global_rect().end.x) < 1.5, "%s: the Public / Host a room switch hugs the header's right edge: %s vs %s" % [context, switch.get_global_rect(), title_row.get_global_rect()])

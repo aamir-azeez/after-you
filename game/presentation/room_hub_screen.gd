@@ -39,6 +39,11 @@ const ACTIVE_STATUSES := ["waiting_for_friend","your_turn","waiting_for_their_tu
 const CREAM := Color("eceddb")
 const MUTED := Color("afc6be")
 const PANEL := Color("173f39")
+## A room card's Open, Continue or Watch replay button width.
+const ROOM_ACTION_WIDTH := 96.0
+## The two columns' shares: the rooms list is the narrow one, so the levels panel has room.
+const LEFT_RATIO := 1.0
+const RIGHT_RATIO := 1.4
 const SURFACE := Color("1b4941")
 signal closed
 ## Taps pass the control they came from, so the app's busy-tap gate can label it.
@@ -240,7 +245,7 @@ func _ready() -> void:
 	_rooms_column = VBoxContainer.new()
 	_rooms_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rooms_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_rooms_column.size_flags_stretch_ratio = 1.0
+	_rooms_column.size_flags_stretch_ratio = LEFT_RATIO
 	_rooms_column.add_theme_constant_override("separation",10)
 	_body.add_child(_rooms_column)
 	_notice = Label.new()
@@ -268,7 +273,7 @@ func _ready() -> void:
 	_right_scroll = ScrollContainer.new()
 	_right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_right_scroll.size_flags_stretch_ratio = 1.4
+	_right_scroll.size_flags_stretch_ratio = RIGHT_RATIO
 	_right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_right_scroll.follow_focus = true
 	# Host controls and the chapter picker pass drags to this column too.
@@ -297,12 +302,15 @@ func _build_host_panel(heading_font: FontVariation) -> void:
 	title.add_theme_font_override("font",heading_font)
 	title.add_theme_font_size_override("font_size",28)
 	# Play with a friend's switch: Public (the queue) or Host a room (today's panel, unchanged).
-	# A flow row: the switch drops under the title when the two do not fit side by side, so the panel never runs wider than its column.
-	var title_row := HFlowContainer.new()
+	# The title takes the slack, so the switch hugs the panel's right edge; a title that is too long for
+	# the panel wraps (it never pushes the switch out of the panel).
+	var title_row := HBoxContainer.new()
 	title_row.name = "TitleRow"
-	title_row.add_theme_constant_override("h_separation",16)
-	title_row.add_theme_constant_override("v_separation",6)
+	title_row.add_theme_constant_override("separation",16)
 	box.add_child(title_row)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_row.add_child(title)
 	_switch_row = HBoxContainer.new()
 	_switch_row.name = "QueueSwitch"
@@ -911,7 +919,7 @@ func _add_room_card(room: Dictionary) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	card.add_child(row)
-	var picture := _room_picture(str(room.chapter_key),Vector2(128,80))
+	var picture := _room_picture(str(room.chapter_key),Vector2(112,80))
 	if picture != null: row.add_child(picture)
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -927,6 +935,7 @@ func _add_room_card(room: Dictionary) -> void:
 	heading.add_theme_font_size_override("font_size",22)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_row.add_child(heading)
 	if duel_kind.is_valid() and not str(duel_kind.call(str(room.get("room_id", "")))).is_empty(): title_row.add_child(_duel_tag())
 	# The unread dot stays inside the details column so every action lines up.
@@ -960,7 +969,7 @@ func _add_room_card(room: Dictionary) -> void:
 	details.add_child(_status_line(room, status))
 	var action := Button.new()
 	action.text = "Watch replay" if status == "completed" else "Continue" if status == "your_turn" else "Open"
-	action.custom_minimum_size = Vector2(132,50)
+	action.custom_minimum_size = Vector2(ROOM_ACTION_WIDTH,50)
 	action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	action.mouse_filter = Control.MOUSE_FILTER_PASS
 	action.disabled = status in ["unavailable","offline","closed"]
@@ -969,16 +978,17 @@ func _add_room_card(room: Dictionary) -> void:
 	if status != "your_turn": _secondary(action)
 	action.pressed.connect(func(): room_open_requested.emit(room.duplicate(true), action))
 	_room_actions[str(room.get("room_id",""))] = action
-	row.add_child(action)
+	# The buttons sit in the card's top row, level with the level name, so the status line under it has the card's width.
+	title_row.add_child(action)
 	if status == "completed":
-		row.add_child(_menu_button(room,action))
+		title_row.add_child(_menu_button(room,action))
 		return
 	var removal := _removal(room)
 	if removal.is_empty(): return
 	var remove := _trash_button(_removal_label(removal))
 	remove.disabled = _removing
 	remove.pressed.connect(func(): _ask_remove(room.duplicate(true),removal,remove))
-	row.add_child(remove)
+	title_row.add_child(remove)
 
 ## Whether the queue rows lead Your rooms now.
 func _queue_rows() -> bool:
