@@ -376,6 +376,15 @@ func _pick() -> void:
 	var shown_picture := false
 	for node in on_tile.find_children("*", "TextureRect", true, false): shown_picture = shown_picture or (node as TextureRect).texture != null
 	_check(shown_picture, "A picked tile still holds its level picture")
+	var shown_size := false
+	for node in on_tile.find_children("*", "TextureRect", true, false): shown_size = shown_size or ((node as TextureRect).texture != null and (node as TextureRect).size.x > 40.0 and (node as TextureRect).size.y > 30.0)
+	_check(shown_size, "A picked tile's picture is laid out at a visible size, the tick never covering the whole tile")
+	_check(badge.size.x < on_tile.size.x and badge.size.y <= on_tile.size.y, "The tick badge sits inside the picture, smaller than the tile")
+	var explainers := 0
+	for node in picker.find_children("*", "Label", true, false):
+		var words := (node as Label).text
+		if words.contains("finds you a friend") or words.contains("Tap a level") or words.contains("stay grey"): explainers += 1
+	_check(explainers == 0, "The level picker has no explainer text under its tiles")
 	multi.toggle(items[1].key)
 	_check(not veil.visible and not badge.visible, "A dropped level is the plain picture")
 	multi.toggle(items[1].key)
