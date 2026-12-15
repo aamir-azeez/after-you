@@ -25,6 +25,7 @@ const PageFrame = preload("res://presentation/kit/page_frame.gd")
 const DuelModel = preload("res://services/duel_model.gd")
 const DuelPenalty = preload("res://services/duel_penalty.gd")
 const TryPill = preload("res://presentation/try_pill.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const CLOCK_ICON = preload("res://assets/ui/social/clock.svg")
 const BACKGROUND := Color("123936")
 const PANEL_FILL := Color("163f3b")
@@ -226,14 +227,19 @@ static func on_picture(picture: Control, tag: Control, at: Vector2 = Vector2(6, 
 ## looks): the member who is `me` is this player's own pip in their own look,
 ## wherever they sit; every other wears `looks` at its slot.
 ## `place`: pip_outfit.gd PLACES (STAGE on a duel's own page and its result).
-static func pips(pip_size: Vector2, members: Array = [null, null], me: String = "", looks: Array = [], separation: int = 4, place: StringName = PipOutfit.STUDIO, face: StringName = PipStage.REST_FACE) -> HBoxContainer:
+## `tap`(slot): when valid, each pip of a member opens that player's overview (kit/profile_tap.gd, named "PipTap<slot>").
+static func pips(pip_size: Vector2, members: Array = [null, null], me: String = "", looks: Array = [], separation: int = 4, place: StringName = PipOutfit.STUDIO, face: StringName = PipStage.REST_FACE, tap: Callable = Callable()) -> HBoxContainer:
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", separation)
 	pair.alignment = BoxContainer.ALIGNMENT_CENTER
 	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for index in range(2):
 		var member: Variant = members[index] if index < members.size() else null
-		pair.add_child(pip(pip_size, FIRST_PIP if index == 0 else SECOND_PIP, member != null and not me.is_empty() and member == me, looks[index] if index < looks.size() else {}, place, face))
+		var made := pip(pip_size, FIRST_PIP if index == 0 else SECOND_PIP, member != null and not me.is_empty() and member == me, looks[index] if index < looks.size() else {}, place, face)
+		if tap.is_valid() and member != null:
+			var slot := index
+			made = ProfileTap.over(made, "PipTap%d" % slot, func() -> void: tap.call(slot))
+		pair.add_child(made)
 	return pair
 
 ## A single still pip: the player's own when `own`, otherwise wearing `look`,
