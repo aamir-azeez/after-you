@@ -2,13 +2,17 @@ extends SceneTree
 ## Report on a friend's profile (presentation/friends_flow.gd can_report_friend, safety_screen.gd friend_id):
 ## - it shows only for an accepted friend while the server sends `friend_report_version` 1;
 ## - the page opens on the reasons, a reason sends client.report_friend and says it was received;
-## - a refused send (no longer friends) says so and leaves Report usable: nothing stays saved, so it can go again.
+## - a refused send (no longer friends) says so and leaves Report usable: nothing stays saved, so it can go again;
+## - on a friend's overview opened by the flow, a tap on Report opens the reasons over it (the overview waits hidden and
+##   comes back on Cancel), and a tap on Block asks first, then blocks and closes the overview.
 const Client = preload("res://services/safety_client.gd")
 const Store = preload("res://services/safety_store.gd")
 const Screen = preload("res://presentation/safety_screen.gd")
 const FriendsFlow = preload("res://presentation/friends_flow.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const ProfileClient = preload("res://services/profile_client.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 const OWNER := "HHHHHHHHHHHHHHHHHHHHHH"
 const PEER := "GGGGGGGGGGGGGGGGGGGGGG"
 
@@ -17,6 +21,42 @@ class FlowHost extends Node:
 	var application_backgrounded := false
 	func _init(session: RefCounted) -> void:
 		relay_session = session
+
+## Main as the flow reads it to open a friend's overview and its Report and Block (friends_flow.gd host contract).
+class OverviewHost extends FlowHost:
+	var api: Node
+	var saves := {"data": {"settings": {}}}
+	var friend_nicknames := Nicknames.new()
+	var notification_flow := Notices.new()
+	func _relay_identity() -> Dictionary:
+		return {"ready": true, "player_id": OWNER, "epoch": 1}
+	func _paid_content_hidden() -> bool:
+		return false
+	func _friends_client(_make: bool) -> RefCounted:
+		return null
+
+## Friends as the flow opens a page over it.
+class FriendsStub extends CanvasLayer:
+	func open_overlay(page: CanvasLayer) -> void:
+		add_child(page)
+
+class Nicknames extends RefCounted:
+	func display_name(_base: String, _me: String, _friend: String, given: String) -> String:
+		return given
+
+class Notices extends Node:
+	var lines: Array = []
+	func friends_notice(text: String, _news: bool) -> void:
+		lines.append(text)
+
+## The app's request queue as the safety and profile clients call it: the same answers as _transport.
+class Api extends Node:
+	var base_url := "https://example.test"
+	var player_id := OWNER
+	var device_token := "test-credential"
+	var answer: Callable
+	func request_json(method: int, path: String, body: Dictionary = {}, _still: Callable = Callable()) -> Dictionary:
+		return await answer.call(method, path, body)
 
 var checks := 0
 var failures := 0
@@ -40,6 +80,12 @@ func _transport(_method: int, path: String, body: Dictionary) -> Dictionary:
 		data = {"schema_version": 1, "terms_version": Client.TERMS_VERSION, "accepted": true, "accepted_at": "2026-09-16T00:00:00.000Z"}
 	elif path == "/v1/safety/blocks":
 		data = {"schema_version": 1, "blocked_players": []}
+	elif path == "/v1/safety/blocks/" + PEER:
+		posts.append({"blocked": PEER})
+		data = {"schema_version": 1, "blocked": true, "player_id": PEER}
+	elif path == "/v1/profile/" + PEER:
+		data = {"schema_version": 1, "own": false, "display_name": "Pebble", "username": null, "level": 3, "time_ticks": 30 * 600, "duels": 2, "win_percent": 50,
+			"full_journey_since": null, "best": {}, "favourite_level": null, "outfit": {"h": "0a1b2c3d", "ids": {}}, "record": null}
 	elif path == "/v1/safety/report":
 		posts.append(body.duplicate(true))
 		if refuse: return {"ok": false, "status": 403, "code": "report_needs_match"}
@@ -130,5 +176,70 @@ func _run() -> void:
 	await _settle(seat_screen)
 	_check(posts[-1].room_family == "duel" and posts[-1].duel.seat == 1 and not str(posts[-1]).contains(PEER) and _text(seat_screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "The seat goes as a duel report with no player id, and it says received")
 	seat_screen.close()
+	await _overview()
 	print("Friend report ui: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## A friend's overview as the flow opens it from Friends: Report and Block are tapped as the player taps them.
+func _overview() -> void:
+	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
+	session.capabilities = {"profiles_version": 1.0, "friend_report_version": 1.0}
+	var host := OverviewHost.new(session)
+	host.api = Api.new()
+	host.api.answer = _transport
+	root.add_child(host)
+	host.add_child(host.api)
+	host.add_child(host.notification_flow)
+	var flow := FriendsFlow.new(host)
+	host.add_child(flow)
+	flow.screen = FriendsStub.new()
+	host.add_child(flow.screen)
+	var row := {"player_id": PEER, "request_id": "RRRRRRRRRRRRRRRRRRRRRR", "status": "accepted", "username": null}
+	flow.open_profile(PEER, false, row)
+	var page: CanvasLayer = flow._profile_page
+	_check(page != null and page.get_parent() == flow.screen, "The flow opens the friend's overview")
+	if page == null: return
+	for _i in 120:
+		if page.state() == "ready": break
+		await process_frame
+	await _settle(page)
+	var report: Button = page.find_child("ProfileReport", true, false)
+	var block: Button = page.find_child("ProfileBlock", true, false)
+	_check(report != null and block != null, "The overview has Report and Block")
+	if report == null or block == null: return
+	# Report: the reasons open over the overview, which waits hidden; Cancel brings it back.
+	report.pressed.emit()
+	var safety: CanvasLayer = flow._safety_page
+	_check(is_instance_valid(safety) and safety.is_inside_tree() and safety.friend_id == PEER, "Report opens the report page for this friend")
+	if not is_instance_valid(safety): return
+	await _settle(safety)
+	_check(_button(safety, "Threats or harassment") != null and _text(safety).contains(PlayerCopy.SAFETY_SCREEN_25F225BDB8EB) and not page.visible, "It opens on the reasons, over the hidden overview")
+	report.pressed.emit()
+	_check(flow._safety_page == safety, "A second tap opens no second page")
+	_button(safety, "Cancel").pressed.emit()
+	await _settle(page)
+	_check(not is_instance_valid(safety) and page.visible and is_instance_valid(page), "Cancel closes it and the overview shows again")
+	# Report again from the same overview, then a reason sends and says so.
+	report.pressed.emit()
+	safety = flow._safety_page
+	await _settle(safety)
+	var sent := posts.size()
+	_button(safety, "Hateful content").pressed.emit()
+	await _settle(safety)
+	_check(posts.size() == sent + 1 and posts[-1].room_id == PEER and _text(safety).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "A second Report sends and says it was received")
+	_button(safety, "Back").pressed.emit()
+	await _settle(page)
+	_check(page.visible, "Back shows the overview again")
+	# Block: asks first, then blocks this friend and the overview closes with a line.
+	block.pressed.emit()
+	await _settle(page)
+	var modal: Control = page.find_child("ProfileBlockModal", true, false)
+	_check(modal != null and not posts.has({"blocked": PEER}), "Block asks first")
+	if modal == null: return
+	_button(modal, PlayerCopy.PROFILE_BLOCK).pressed.emit()
+	for _i in 30:
+		if not is_instance_valid(page): break
+		await process_frame
+	_check(posts.has({"blocked": PEER}) and not is_instance_valid(page) and host.notification_flow.lines.has(PlayerCopy.PROFILE_BLOCKED), "Block sends, the overview closes and says so")
+	host.queue_free()
+	await process_frame
