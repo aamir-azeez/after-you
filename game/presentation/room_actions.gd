@@ -28,7 +28,7 @@ const RETRY_ICON := preload("res://assets/ui/retry.svg")
 ## id: the action.
 ##   button: an action_buttons.gd id (its label, icon and look), or
 ##   text: the label of a plain card button, primary: its cream look on a card.
-##   icon: its icon on the wide room panel (a header or strip action is icon only);
+##   icon: its icon on the wide room panel (a strip action is icon only);
 ##   a shared button brings its own.
 ##   bind: the arguments its handler (the screen's run hook) takes;
 ##   with_receipt: the handler also takes the turn receipt the row was drawn for.
@@ -49,7 +49,6 @@ const ACTIONS := {
 	"notify": {"text": PlayerCopy.MAIN_C4B947AAAE59, "primary": true, "icon": preload("res://assets/ui/whats_new/bell.svg"), "when": ["!pending", "notifications", "!redo_accept"]},
 	"resume": {"button": "resume", "bind": ["resume"], "when": ["draft"]},
 	"record": {"button": "record", "bind": ["record"], "when": ["!resume_only"]},
-	"refresh": {"button": "refresh", "icon": preload("res://assets/ui/refresh.svg"), "when": ["online", "!pending"]},
 	"replays": {"button": "replays", "when": ["online", "watchable"]},
 	"local_replays": {"button": "replays", "when": ["solo", "watchable"]},
 	# A friend's redo request (presentation/redo_flow.gd): one tap plays the
@@ -99,7 +98,6 @@ const ACTIONS := {
 ##   row's line and heading (ACTIONS) show.
 const LOOKS := {
 	"card": {"height": [50, 50], "field": [52, 52], "field_font": [20, 20], "copy_width": [140, 140], "line": true, "heading": true},
-	"header": {"icon_only": true},
 	"strip": {"icon_only": true},
 	"status": {},
 	"invite": {"icon": true, "height": [64, 54], "field": [56, 50], "field_font": [18, 18], "copy_width": [124, 124]},
@@ -111,7 +109,7 @@ const LOOKS := {
 
 ## state: {slot: action ids in screen order}. A state is drawn slot by slot.
 ## Panel states (the wide side panel of an online room) use:
-##   header: icons in the panel's title row; strip: the icon buttons at the right of
+##   strip: the icon buttons at the right of
 ##   the friend strip's name row; status: lines under the waiting
 ##   heading; invite: under the friend strip; primary: the cream actions;
 ##   turn: outlined rows; pair: the last line, whose rows share it.
@@ -124,7 +122,6 @@ const LOOKS := {
 const LAYOUT := {
 	"ready_panel": {
 		"strip": ["report", "block"],
-		"header": ["refresh"],
 		"primary": ["start_over_agree", "resume", "record"],
 		"turn": ["start_over_keep", "redo_self_keep", "redo_self", "redo", "redo_status", "redo_retry"],
 		"pair": ["local_replays"],
@@ -132,13 +129,11 @@ const LAYOUT := {
 	},
 	"ready_panel_invite": {
 		"strip": ["report", "block"],
-		"header": ["refresh"],
 		"invite": ["copy_code", "share"],
 		"primary": ["resume", "record"],
 	},
 	"waiting_panel": {
 		"strip": ["report", "block"],
-		"header": ["refresh"],
 		"status": ["alerts"],
 		"primary": ["redo_play", "start_over_agree", "redo_self", "notify"],
 		"turn": ["redo_keep", "start_over_keep", "redo_retry"],
@@ -146,7 +141,6 @@ const LAYOUT := {
 	},
 	"waiting_panel_invite": {
 		"strip": ["report", "block"],
-		"header": ["refresh"],
 		"status": ["alerts"],
 		"invite": ["copy_code"],
 		"primary": ["share"],
@@ -160,11 +154,11 @@ const LAYOUT := {
 	},
 	"ready_card": {
 		"invite": ["copy_code_button", "share"],
-		"turn": ["start_over_agree", "start_over_keep", "redo_self_keep", "resume", "record", "redo_self", "redo", "redo_status", "redo_retry", "refresh", "local_replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
+		"turn": ["start_over_agree", "start_over_keep", "redo_self_keep", "resume", "record", "redo_self", "redo", "redo_status", "redo_retry", "local_replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
 	},
 	"waiting_card": {
 		"invite": ["copy_code"],
-		"turn": ["check_saved", "keep_held", "redo_play", "redo_keep", "start_over_agree", "start_over_keep", "redo_self", "redo_retry", "alerts", "notify", "refresh", "share"],
+		"turn": ["check_saved", "keep_held", "redo_play", "redo_keep", "start_over_agree", "start_over_keep", "redo_self", "redo_retry", "alerts", "notify", "share"],
 		"more": ["replays", "add_friend", "friend_requested", "safety", "photo", "start_over", "start_over_status", "back"],
 	},
 	"complete_panel": {

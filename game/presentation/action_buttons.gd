@@ -36,7 +36,6 @@ const DEFINITIONS := {
 	# A chapter save that could not be verified (relay_preview.gd _show_error).
 	"start_over": {"label": "Start over", "icon": "retry", "primary": true, "hint": PlayerCopy.START_OVER_HINT},
 	"leave_unsaved": {"label": "Leave without saving", "icon": "back", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_46C4ED81FF3A},
-	"refresh": {"label": "Refresh", "icon": "retry", "primary": false, "hint": "Check for updates."},
 	"check_saved": {"label": "Check status", "icon": "retry", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_2C04AA881C37},
 	"replay": {"label": "Replay", "icon": "play", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_AFC0AFCCC64C},
 	"replays": {"label": "Replays", "icon": "play", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_6ABB187E5B3A},

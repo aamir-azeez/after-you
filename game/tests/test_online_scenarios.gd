@@ -202,7 +202,7 @@ func _close_while_partner_mid_turn() -> void:
 	await h.finish()
 
 func _check_or_refresh(device: Node) -> void:
-	if not h.press(device, "check_saved"): h.press(device, "refresh")
+	if not h.press(device, "check_saved"): h.nudge(device)
 
 ## Replies lost after the server saved, requests that never arrived, outages.
 func _lost_replies() -> void:

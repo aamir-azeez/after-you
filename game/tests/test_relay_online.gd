@@ -505,7 +505,7 @@ func _real_ui_flow() -> void:
 	_check(app.soundscape.covered and not app.soundscape.ambience.playing and not preview.soundscape.backgrounded,"Android resume keeps retained parent's audio suspended while child owns sound")
 	_check(not app.world.is_processing(),"Android resume keeps the hidden parent world suspended")
 	_check(preview.journey==app.relay_session.coordinator and preview.mode=="ready","Online presentation uses tested room coordinator instead of solo save")
-	_check(_panel_texts(preview) == ["Copy", "Share current room", "Record"] and _header_texts(preview) == ["[icon] Back", "[icon] Refresh"],"The host's ready panel before the friend joins: Copy, Share current room, Record, with Refresh in the header %s %s" % [str(_panel_texts(preview)), str(_header_texts(preview))])
+	_check(_panel_texts(preview) == ["Copy", "Share current room", "Record"] and _header_texts(preview) == ["[icon] Back"],"The host's ready panel before the friend joins: Copy, Share current room, Record, with only Back in the header %s %s" % [str(_panel_texts(preview)), str(_header_texts(preview))])
 	await _check_panel_fits(preview,viewport,"host's turn before the friend joins")
 	var clipboard := {"calls":0,"text":"unchanged","works":true}
 	preview.clipboard_copy = func(text: String):

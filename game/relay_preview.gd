@@ -928,7 +928,6 @@ func _room_action_hooks() -> Dictionary:
 		"notify": {"run": _enable_turn_notifications, "drawn": _track_notify_offer},
 		"resume": {"run": _turn_tap, "drawn": _track_turn_button},
 		"record": {"run": _turn_tap, "drawn": _track_turn_button},
-		"refresh": {"run": _online_refresh_tap},
 		"replays": {"run": _play_replays},
 		"local_replays": {"run": _show_local_replays},
 		"redo_play": {"run": _redo_play, "drawn": _track_redo_play},
@@ -1000,7 +999,6 @@ func _add_room_panel_actions(card: VBoxContainer, facts: Callable) -> void:
 	if not RoomActions.shown(state, "last", facts).is_empty():
 		card.add_child(HSeparator.new())
 		_add_room_actions(card, state, "last", facts)
-	_add_room_actions(_room_ready_panel.header, state, "header", facts)
 
 ## Adds one table row when it applies, drawn in `look` (RoomActions.look), and
 ## returns its button. A plain row is one button; a widget row is built by its
@@ -1905,7 +1903,7 @@ static func _copy_with_display_server(code: String) -> bool:
 func _online_refresh() -> void:
 	await refresh_flow.manual()
 
-## The Refresh and Check saved turn buttons (inside the manual gap: a toast, no read).
+## The Check saved turn button (inside the manual gap: a toast, no read).
 func _online_refresh_tap() -> void:
 	await refresh_flow.tap()
 

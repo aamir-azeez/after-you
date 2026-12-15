@@ -1,6 +1,6 @@
 extends RefCounted
 ## A room screen's online reads, as the screen shows them: the manual read
-## (Check saved turn, Refresh), the scheduled poll that runs from the screen's
+## (Check saved turn), the scheduled poll that runs from the screen's
 ## _process, the owed redraw, the read a manual refresh left while the phone
 ## was away, the live socket's hints and the sync status line
 ## (services/refresh_schedule.gd keeps the cadence, cooldown and retry-after).
@@ -41,7 +41,7 @@ func _init(screen: Node) -> void:
 func forget_owed_redraw() -> void:
 	_owed_redraw_context = ""
 
-## The Refresh and Check saved turn buttons: inside the shared manual gap
+## The Check saved turn button: inside the shared manual gap
 ## (RefreshSchedule.MANUAL_MIN_GAP_MS since the last finished read) nothing is sent and the
 ## tap says why; otherwise it is the manual read. Own actions call manual() directly.
 func tap(now_ms: int = -1) -> void:
