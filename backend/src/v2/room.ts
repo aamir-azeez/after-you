@@ -713,7 +713,10 @@ export class RoomV2 extends DurableObject<Env> {
         : this.withBeside(this.view(state.value, player), state.value, player, beside);
       if (!redoVersion) return ok(reply);
       const source = this.redoSource(state.value);
-      return ok({ ...reply, redo: redoVersion >= 2 ? redoStateV2(this.ctx.storage, source, this.position(state.value), this.replaceOpen(state.value, player, source)) : redoState(this.ctx.storage, source) });
+      // The masks go beside it too, so the small unchanged reply's redo shows the partner by their stand-in like
+      // every other reply (encodeReply masks and drops them): never the real id.
+      return ok({ ...reply, redo: redoVersion >= 2 ? redoStateV2(this.ctx.storage, source, this.position(state.value), this.replaceOpen(state.value, player, source)) : redoState(this.ctx.storage, source),
+        ...duelMasks(duelLink(this.ctx.storage), state.value) });
     });
   }
   /** The checks every member poll shares; a standalone poll also notes the member's history support. */

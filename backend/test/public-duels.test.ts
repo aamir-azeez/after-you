@@ -402,6 +402,30 @@ describe("public duels", () => {
     expect((await boardDuel(posted.duel_id)).public!.seats[1].entered).toBe(true);
   });
 
+  it("show a stranger only as a stand-in in an unchanged poll's redo state too, for redo versions 1 and 2", async () => {
+    const [poster, lone] = await Promise.all([player(), player()]);
+    const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
+    const room = await ok<RoomSnapshotV2>(openRoom(poster, posted));
+    const [a1] = await firstStage();
+    await ok(call(`/v2/rooms/${room.room_id}/turns`, "POST", poster, turn(room, a1)));
+    const mine = (await ok<{ duel: DuelView }>(join(lone, posted))).duel;
+    const held = await ok<RoomSnapshotV2>(call("/v2/rooms/join", "POST", lone, { invite_code: mine.sides[0].invite_code }));
+    const known = { "X-AfterYou-Known-Room": `${held.revision}.${held.branch}`, "X-AfterYou-Poll-Redo": "1" };
+    for (const [account, other] of [[lone, poster], [poster, lone]] as [Account, Account][]) {
+      for (const extras of [{}, { "X-AfterYou-Redo-Extras": "1" }] as Record<string, string>[]) {
+        const answer = await call(`/v2/rooms/${room.room_id}`, "GET", account, undefined, ON, { ...known, ...extras });
+        const text = await answer.text();
+        expect(answer.status, text).toBe(200);
+        const body = JSON.parse(text) as { unchanged?: true; redo?: { source?: { first_player_id: string; second_player_id: string } } };
+        expect(body.unchanged).toBe(true);
+        expect(body.redo?.source).toBeTruthy();
+        expect(text).not.toContain(other.player_id);
+        expect(text).toContain(account.player_id);
+        expect(body).not.toHaveProperty("duel_masks");
+      }
+    }
+  });
+
   it("read a list page again for auth and the reader's Member row only, and read their own blocks afresh once a block changes their safety token", async () => {
     const [poster, reader] = await Promise.all([player(), player()]);
     const posted = (await ok<{ duel: DuelView }>(post(poster))).duel;
