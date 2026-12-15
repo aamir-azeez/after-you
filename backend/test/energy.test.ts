@@ -34,24 +34,24 @@ describe("the energy meter", () => {
   });
   it("spends 1 per duel once, refuses when empty, and gives a refused start back once", async () => {
     await inPlayer(storage => {
-      for (let n = 0; n < 5; n++) expect(value(spendEnergy(storage, "duel-" + n, T0)).fresh).toBe(true);
+      for (let n = 0; n < ENERGY_RULES.max; n++) expect(value(spendEnergy(storage, "duel-" + n, T0)).fresh).toBe(true);
       expect(value(spendEnergy(storage, "duel-0", T0))).toMatchObject({ fresh: false, view: { energy: 0 } });
-      expect(spendEnergy(storage, "duel-5", T0)).toMatchObject({ ok: false, status: 409, code: "energy_empty" });
-      expect(energyView(storage, T0 + STEP)).toMatchObject({ energy: 1, max: 5, full_at: T0 + 5 * STEP });
-      expect(refundEnergy(storage, "duel-4", T0).energy).toBe(1);
-      expect(refundEnergy(storage, "duel-4", T0).energy).toBe(1);
+      expect(spendEnergy(storage, "duel-x", T0)).toMatchObject({ ok: false, status: 409, code: "energy_empty" });
+      expect(energyView(storage, T0 + STEP)).toMatchObject({ energy: 1, max: ENERGY_RULES.max, full_at: T0 + ENERGY_RULES.max * STEP });
+      expect(refundEnergy(storage, "duel-0", T0).energy).toBe(1);
+      expect(refundEnergy(storage, "duel-0", T0).energy).toBe(1);
       // Given back: the same duel's retry pays again, once.
-      expect(value(spendEnergy(storage, "duel-4", T0))).toMatchObject({ fresh: true, view: { energy: 0 } });
+      expect(value(spendEnergy(storage, "duel-0", T0))).toMatchObject({ fresh: true, view: { energy: 0 } });
       // Never a Pollen line in the history.
       expect(historyView(storage, T0).entries).toEqual([]);
     });
   });
-  it("holds 7 with Full Journey", async () => {
+  it("holds 10 with Full Journey", async () => {
     await inPlayer(storage => {
       noteFullJourney(storage, T0 + 30 * 86_400_000, T0);
-      expect(energyView(storage, T0)).toMatchObject({ energy: 7, max: 7 });
-      for (let n = 0; n < 7; n++) value(spendEnergy(storage, "fj-" + n, T0));
-      expect(spendEnergy(storage, "fj-7", T0)).toMatchObject({ code: "energy_empty" });
+      expect(energyView(storage, T0)).toMatchObject({ energy: 10, max: 10 });
+      for (let n = 0; n < 10; n++) value(spendEnergy(storage, "fj-" + n, T0));
+      expect(spendEnergy(storage, "fj-x", T0)).toMatchObject({ code: "energy_empty" });
     });
   });
   it("refills to the top for 20 Fruits, only below it", async () => {
@@ -60,7 +60,7 @@ describe("the energy meter", () => {
       expect(refillEnergy(storage, 20, T0)).toMatchObject({ ok: false, status: 409, code: "energy_full" });
       value(spendEnergy(storage, "r-1", T0)); value(spendEnergy(storage, "r-2", T0));
       expect(refillEnergy(storage, 10, T0)).toMatchObject({ code: "pollen_price_changed" });
-      expect(value(refillEnergy(storage, 20, T0))).toMatchObject({ fruit_balance: 5, energy: { energy: 5 } });
+      expect(value(refillEnergy(storage, 20, T0))).toMatchObject({ fruit_balance: 5, energy: { energy: ENERGY_RULES.max } });
       expect(purse(storage, "fruits").balance).toBe(5);
     });
   });
@@ -77,14 +77,14 @@ async function create(): Promise<Account> {
   return made.json<Account>();
 }
 const spends = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, state) => ledgerLines(state.storage, "energy:", 16).length);
-const empty = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, state) => { for (let n = 0; n < 5; n++) value(spendEnergy(state.storage, "drain-" + n, Date.now())); });
+const empty = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, state) => { for (let n = 0; n < ENERGY_RULES.max; n++) value(spendEnergy(state.storage, "drain-" + n, Date.now())); });
 
 describe("a duel start or join", () => {
   it("charges each of the pair once, answers the starter's meter, and charges nothing while ENERGY is off", async () => {
     const [a, b] = [await create(), await create()];
     expect(energyOn(ON, null)).toBe(true);
     const done = await withEnergy(ON, null, a.player_id, [a.player_id, b.player_id], "duel-ok", async () => "made");
-    expect(done).toMatchObject({ value: "made", energy: { energy: 4, max: 5 } });
+    expect(done).toMatchObject({ value: "made", energy: { energy: ENERGY_RULES.max - 1, max: ENERGY_RULES.max } });
     await withEnergy(ON, null, a.player_id, [a.player_id, b.player_id], "duel-ok", async () => "made");
     expect([await spends(a), await spends(b)]).toEqual([1, 1]);
     expect(await withEnergy(OFF, null, a.player_id, [a.player_id, b.player_id], "duel-off", async () => "made")).toEqual({ value: "made", energy: null });
@@ -118,7 +118,7 @@ describe("the reads", () => {
   it("carry the meter on the wallet read only while ENERGY is on, writing no row", async () => {
     const account = await create();
     const on = await (await call("/v1/pollen", account, ON)).json<Record<string, unknown>>();
-    expect(on.energy).toMatchObject({ energy: 5, max: 5, step_ms: STEP, refill_fruits: 20 });
+    expect(on.energy).toMatchObject({ energy: ENERGY_RULES.max, max: ENERGY_RULES.max, step_ms: STEP, refill_fruits: 20 });
     expect(await (await call("/v1/pollen", account, OFF)).json()).not.toHaveProperty("energy");
     const metered = await meterRows({ player: env.PLAYERS.getByName(account.player_id) }, () => call("/v1/pollen", account, ON));
     expect(metered.rows.player.written).toBe(0);

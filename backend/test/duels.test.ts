@@ -1,6 +1,7 @@
 import { env } from "cloudflare:workers";
 import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ENERGY_RULES } from "../src/pollen/energy";
 import worker from "../src/index";
 import { Player } from "../src/player";
 import { LIVE_PATH } from "../src/live";
@@ -957,18 +958,18 @@ describe("duel energy on starts and accepts", () => {
   const spends = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, ctx) => ledgerLines(ctx.storage, "energy:", 64).length);
   const drain = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, ctx) => {
     const { spendEnergy } = await import("../src/pollen/energy");
-    for (let n = 0; n < 5; n++) spendEnergy(ctx.storage, "drain-" + n, Date.now());
+    for (let n = 0; n < ENERGY_RULES.max; n++) spendEnergy(ctx.storage, "drain-" + n, Date.now());
   });
   const send = (from: Account, to: Account, key: string) => call("/v1/duels/challenge", "POST", from, { schema_version: 1, idempotency_key: key, friend: to.player_id, board: RELAY }, ENERGY_ON);
   it("charges each of the starting pair once, a retry nothing more, and the accepting pair once each", async () => {
     const { a1, a2, b1, b2 } = await pairs();
     const key = crypto.randomUUID();
     const sent = await ok<{ duel: DuelView; energy: { energy: number } }>(send(a1, b1, key));
-    expect(sent.energy).toMatchObject({ energy: 4 });
+    expect(sent.energy).toMatchObject({ energy: ENERGY_RULES.max - 1 });
     await ok(send(a1, b1, key));
     expect([await spends(a1), await spends(a2), await spends(b1), await spends(b2)]).toEqual([1, 1, 0, 0]);
     const accepted = await ok<{ duel: DuelView; energy: { energy: number } }>(call(`/v1/duels/${RELAY}/${sent.duel.duel_id}/accept`, "POST", b1, { schema_version: 1 }, ENERGY_ON));
-    expect(accepted.energy).toMatchObject({ energy: 4 });
+    expect(accepted.energy).toMatchObject({ energy: ENERGY_RULES.max - 1 });
     // Accepting again answers the running duel and charges nothing.
     await ok(call(`/v1/duels/${RELAY}/${sent.duel.duel_id}/accept`, "POST", b2, { schema_version: 1 }, ENERGY_ON));
     expect([await spends(b1), await spends(b2)]).toEqual([1, 1]);

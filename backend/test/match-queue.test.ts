@@ -9,7 +9,10 @@ import { deriveJobToken } from "../src/leaderboards/job-token";
 import { roomMasks } from "../src/v2/public-room";
 import { MAX_MEMBER_DUELS } from "../src/duels/rules";
 import { forgetViews } from "../src/leaderboards/view-cache";
-import { energyView } from "../src/pollen/energy";
+import { ENERGY_RULES, energyView } from "../src/pollen/energy";
+
+/** A free player's full meter (pollen/energy.ts), the one pool every public queue spends from. */
+const TOP = ENERGY_RULES.max;
 import { purse, setPurse } from "../src/pollen/currency";
 import { noteFullJourney } from "../src/pollen/wallet";
 import { LIVE_PATH } from "../src/live";
@@ -133,7 +136,7 @@ describe("the match queue", () => {
     expect(await codeOf(call("/v1/queue/friend", "POST", a, { schema_version: 1, idempotency_key: crypto.randomUUID(), levels: [RELAY], extra: 1 }))).toBe("400 invalid_queue_request");
     expect(PAID.length).toBeGreaterThan(0);
     expect(await codeOf(join(a, "friend", [PAID[0]]))).toBe("403 full_journey_required");
-    expect(await energyOf(a)).toBe(5);
+    expect(await energyOf(a)).toBe(TOP);
     await fullJourney(a);
     expect((await ok(join(a, "friend", [PAID[0]]))).entries).toHaveLength(1);
   });
@@ -157,19 +160,34 @@ describe("the match queue", () => {
     await ok(join(a, "duel", [y, z], undefined, FREE_ENERGY));
   });
 
+  it("spends one Energy pool for both kinds of public queue, 7 for a free player and 10 with Full Journey", async () => {
+    expect([ENERGY_RULES.max, ENERGY_RULES.full_journey_max]).toEqual([7, 10]);
+    const [free, fj] = [await player(), await player()];
+    await fullJourney(fj);
+    for (const [account, top] of [[free, 7], [fj, 10]] as [Account, number][]) {
+      // Alternate the two kinds: the duel queue and the friend queue take from the same meter.
+      // A different level set each time (a repeat of one merges), within each mode's own 5.
+      const sets = Array.from({ length: 7 }, (_, bits) => FREE.slice(0, 3).filter((_level, index) => (bits + 1) >> index & 1));
+      for (let n = 0; n < top; n++) await ok(join(account, n % 2 ? "friend" : "duel", sets[n >> 1]));
+      expect(await energyOf(account)).toBe(0);
+      expect(await codeOf(join(account, "friend", [FREE[2]]))).toBe("409 energy_empty");
+      expect(await codeOf(join(account, "duel", [FREE[1]]))).toBe("409 energy_empty");
+    }
+  });
+
   it("queues a party as one entry that counts against both and charges both", async () => {
     const [a, b] = [await player(), await player()];
     await partner(a, b);
     const joined = await ok(join(a, "duel"));
     expect(joined.entries).toEqual([expect.objectContaining({ party: true, members: [a.player_id, b.player_id], state: "waiting" })]);
-    expect([await energyOf(a), await energyOf(b)]).toEqual([4, 4]);
+    expect([await energyOf(a), await energyOf(b)]).toEqual([TOP - 1, TOP - 1]);
     expect((await ok(me(b, "duel"))).entries.map(entry => entry.entry_id)).toEqual([joined.entry_id]);
     for (const level of FREE.slice(1, 5)) await ok(join(a, "duel", [level], undefined, FREE_ENERGY));
     expect(await codeOf(join(b, "duel", [FREE[1], FREE[2]], undefined, FREE_ENERGY))).toBe("409 queue_limit_reached");
     // A leave by either gives both their sprout back.
     const left = await ok(leave(b, "duel", joined.entry_id!));
     expect(left.refunded).toBe(true);
-    expect([await energyOf(a), await energyOf(b)]).toEqual([5, 5]);
+    expect([await energyOf(a), await energyOf(b)]).toEqual([TOP, TOP]);
   });
 
   it("takes retries and taps in any order without paying twice or queueing again", async () => {
@@ -177,26 +195,26 @@ describe("the match queue", () => {
     const first = await ok(join(a, "friend", [RELAY], key));
     const again = await ok(join(a, "friend", [RELAY], key));
     expect(again.entry_id).toBe(first.entry_id);
-    expect(await energyOf(a)).toBe(4);
+    expect(await energyOf(a)).toBe(TOP - 1);
     // The same levels under a new key are the same queue, paid once.
     expect((await ok(join(a, "friend", [RELAY]))).entry_id).toBe(first.entry_id);
-    expect(await energyOf(a)).toBe(4);
+    expect(await energyOf(a)).toBe(TOP - 1);
     expect((await ok(me(a, "friend"))).entries).toHaveLength(1);
     // A leave of an entry nobody has: 404, which the app takes as left.
     expect(await codeOf(leave(a, "friend", "f".repeat(32)))).toBe("404 queue_entry_not_found");
     const left = await ok(leave(a, "friend", first.entry_id!));
-    expect([left.refunded, left.entries.length, left.energy?.energy]).toEqual([true, 0, 5]);
+    expect([left.refunded, left.entries.length, left.energy?.energy]).toEqual([true, 0, TOP]);
     // A second leave and a late retry of the join change nothing.
     expect((await ok(leave(a, "friend", first.entry_id!))).refunded).toBe(false);
     const late = await ok(join(a, "friend", [RELAY], key));
     expect(late.entries).toEqual([]);
-    expect(await energyOf(a)).toBe(5);
+    expect(await energyOf(a)).toBe(TOP);
   });
 
-  it("gives the sprout back on a leave and on an expiry, never past 5, or 7 with Full Journey", async () => {
+  it("gives the sprout back on a leave and on an expiry, never past the top (7, or 10 with Full Journey)", async () => {
     const [p5, p7] = [await player(), await player()];
     await fullJourney(p7);
-    for (const [account, top] of [[p5, 5], [p7, 7]] as [Account, number][]) {
+    for (const [account, top] of [[p5, ENERGY_RULES.max], [p7, ENERGY_RULES.full_journey_max]] as [Account, number][]) {
       const held = await ok(join(account, "friend"));
       expect(await energyOf(account)).toBe(top - 1);
       await refill(account);
@@ -212,11 +230,11 @@ describe("the match queue", () => {
     // An expiry with the meter below the top gives exactly one back.
     const c = await player();
     await ok(join(c, "friend"));
-    expect(await energyOf(c)).toBe(4);
+    expect(await energyOf(c)).toBe(TOP - 1);
     await sweep(Date.now() + QUEUE_RULES.waiting_ms + 1000);
-    expect(await energyOf(c)).toBe(5);
+    expect(await energyOf(c)).toBe(TOP);
     await sweep(Date.now() + QUEUE_RULES.waiting_ms + 2000);
-    expect(await energyOf(c)).toBe(5);
+    expect(await energyOf(c)).toBe(TOP);
   });
 
   it("makes a friend room for two strangers, masked, with the longer waiter hosting, and keeps the sprouts", async () => {
@@ -237,11 +255,11 @@ describe("the match queue", () => {
     expect(await links(b)).toContain(mine.match!.room_id);
     const room = await runInDurableObject(env.ROOMS_V2.getByName(mine.match!.room_id), async (instance: { queuePlayed(): { host_id: string; guest_id: string | null } | null }) => instance.queuePlayed());
     expect(room).toMatchObject({ host_id: a.player_id, guest_id: b.player_id });
-    expect([await energyOf(a), await energyOf(b)]).toEqual([4, 4]);
+    expect([await energyOf(a), await energyOf(b)]).toEqual([TOP - 1, TOP - 1]);
     // A matched entry's leave only hides it; nothing comes back.
     expect((await ok(leave(a, "friend", theirs.entry_id))).refunded).toBe(false);
     expect((await ok(me(a, "friend"))).entries).toEqual([]);
-    expect(await energyOf(a)).toBe(4);
+    expect(await energyOf(a)).toBe(TOP - 1);
   });
 
   it("makes a full duel from a party and two players, the party on one side", async () => {
@@ -259,7 +277,7 @@ describe("the match queue", () => {
     expect([...duel.sides[1]!.members].sort()).toEqual([c.player_id, d.player_id].sort());
     expect(duel.public?.full_once).toBe(true);
     expect((await ok(call(`/v1/duels/${RELAY}/${match.duel_id}`, "GET", c))).schema_version).toBe(1);
-    for (const account of [a, b, c, d]) expect(await energyOf(account)).toBe(4);
+    for (const account of [a, b, c, d]) expect(await energyOf(account)).toBe(TOP - 1);
   });
 
   it("never mixes the modes: a duel queue and a friend queue on the same level never meet", async () => {
@@ -329,7 +347,7 @@ describe("the match queue", () => {
     expect(room?.host_id).toBe(a.player_id);
     // b's queue shows as ended and gives nothing back.
     expect((await ok(me(b, "friend"))).entries).toEqual([expect.objectContaining({ state: "expired", refunded: false })]);
-    expect(await energyOf(b)).toBe(4);
+    expect(await energyOf(b)).toBe(TOP - 1);
   });
 
   it("ends a match nobody played at the hourly sweep with nothing back", async () => {
@@ -339,7 +357,7 @@ describe("the match queue", () => {
     await sweep(Date.now() + QUEUE_RULES.match_ms + 1000);
     for (const account of [a, b]) {
       expect((await ok(me(account, "friend"))).entries).toEqual([expect.objectContaining({ state: "expired", refunded: false })]);
-      expect(await energyOf(account)).toBe(4);
+      expect(await energyOf(account)).toBe(TOP - 1);
     }
   });
 
@@ -423,13 +441,13 @@ describe("the match queue", () => {
     expect(again).toEqual([expect.objectContaining({ state: "matched" })]);
     expect(again[0].match!.room_id).toBe(room.room_id);
     expect(await links(a)).toEqual([room.room_id]);
-    expect([await energyOf(a), await energyOf(b)]).toEqual([4, 4]);
+    expect([await energyOf(a), await energyOf(b)]).toEqual([TOP - 1, TOP - 1]);
     // A duel too: the one it made is found, not made twice.
     for (const account of [c, d, e]) await ok(join(account, "duel"));
     const duel = (await ok(join(f, "duel"))).entries[0].match!;
     await inQueue("duel", queue => rewind(queue, duel.match_id));
     expect((await ok(me(c, "duel"))).entries).toEqual([expect.objectContaining({ state: "matched", match: expect.objectContaining({ duel_id: duel.duel_id }) })]);
-    expect(await energyOf(c)).toBe(4);
+    expect(await energyOf(c)).toBe(TOP - 1);
   });
 
   it("lets a claim that ran out of tries with no game go, its group sitting out a while", async () => {
@@ -478,7 +496,7 @@ describe("the match queue", () => {
     const a = await player();
     const waiting = await ok(join(a, "friend"));
     await sweep(Date.now() + QUEUE_RULES.waiting_ms + 1000, OFF);
-    expect(await energyOf(a)).toBe(5);
+    expect(await energyOf(a)).toBe(TOP);
     expect((await ok(me(a, "friend"))).entries).toEqual([expect.objectContaining({ entry_id: waiting.entry_id, state: "expired", refunded: true })]);
     const job = { Authorization: "Bearer " + await deriveJobToken(OPERATOR) };
     const queues = (body: unknown, headers: Record<string, string> = job) => call("/operator/leaderboards/queues", "POST", undefined, body, NO_LEADERBOARDS, headers);
@@ -533,7 +551,7 @@ describe("the match queue", () => {
     const first = await ok(join(a, "friend", [RELAY], key));
     const other = FREE.find(level => level !== RELAY)!;
     expect(await codeOf(join(a, "friend", [other], key))).toBe("409 idempotency_key_reused");
-    expect(await energyOf(a)).toBe(4);
+    expect(await energyOf(a)).toBe(TOP - 1);
     expect((await ok(me(a, "friend"))).entries).toEqual([expect.objectContaining({ entry_id: first.entry_id, levels: [RELAY] })]);
     expect((await ok(join(a, "friend", [RELAY], key))).entry_id).toBe(first.entry_id);
   });
@@ -610,10 +628,10 @@ describe("the match queue", () => {
     const first = await ok(join(a, "friend", [RELAY], key));
     // The entry is forgotten (kept_ms) while the spend line, kept longer, is still on the books.
     await inQueue("friend", queue => (queue as unknown as { forget(id: string): void }).forget(first.entry_id!));
-    expect(await energyOf(a)).toBe(4);
+    expect(await energyOf(a)).toBe(TOP - 1);
     expect(await codeOf(join(a, "friend", [RELAY], key))).toBe("409 idempotency_key_reused");
     expect((await ok(me(a, "friend"))).entries).toEqual([]);
-    expect(await energyOf(a)).toBe(4);
+    expect(await energyOf(a)).toBe(TOP - 1);
   });
 
   it("takes back the room it made when its claim was let go before the finish landed", async () => {
@@ -675,7 +693,7 @@ describe("the match queue", () => {
       await setPause(a, Date.now() + DAY);
       expect(await codeOf(join(a, "friend"))).toBe("403 public_paused");
       expect(await codeOf(join(a, "duel"))).toBe("403 public_paused");
-      expect(await energyOf(a)).toBe(5);
+      expect(await energyOf(a)).toBe(TOP);
       await setPause(a, Date.now() - 1000);
       expect((await ok(join(a, "friend"))).entries[0].state).toBe("waiting");
     });
