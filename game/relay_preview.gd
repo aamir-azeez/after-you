@@ -2166,6 +2166,7 @@ func advance_input(input: Dictionary) -> void:
 		_live_tries = turn_tries.start(_try_slot)
 	state = _refusals.annotate(state, input)
 	_wait().step(state, _sounds_of(state), mode == "play")
+	_note_refusals(state)
 	_run_player().step(int(state.tick))
 	_update_hud(state)
 	ability_turn.ability_effects(state, before)
@@ -2390,6 +2391,15 @@ func _toast(line: String) -> void:
 		_toast_line.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
 		add_child(_toast_line)
 	_toast_line.post(line)
+
+## A push of the live pip the world can explain (a ramp the water spoils) says why in a pop-up: a refused tap
+## always shows its reason. Only the player's own turn speaks; the memory and replays stay quiet.
+func _note_refusals(state: Dictionary) -> void:
+	if mode != "play" or not is_instance_valid(world) or not world.has_method("refusal_note"): return
+	for event: Variant in state.get("refused", []):
+		if not event is Dictionary or str(event.get("slot", "")) != str(state.get("active_slot", "")): continue
+		var line: String = world.refusal_note(state, event)
+		if not line.is_empty(): _toast(line)
 
 ## Open turns: Finish while the memory still plays. The pip dozes where it
 ## stands, the wait runs with its Fast-forward and Skip to end, and the turn

@@ -243,9 +243,15 @@ static func desk(root: Node3D, spot: Dictionary) -> void:
 ## the colour its spot's `style` shows best on. Returns its node, which the
 ## world hides while the item rests there and pulses (pulse()) while it is missing.
 static func outline(root: Node3D, item_style: String, lift: float, style: String = "") -> Node3D:
-	var size: Vector2 = CarriedItemKit.FOOTPRINTS[item_style] + Vector2.ONE * OUTLINE_GROW
+	return rect_outline(root, CarriedItemKit.FOOTPRINTS[item_style] + Vector2.ONE * OUTLINE_GROW, lift, style in OUTLINE_LIGHT_STYLES)
+
+## The same dotted outline round a flat rectangle of `size` (m, x by z) centred
+## under `root`, `lift` metres up: the one look for "something belongs here".
+## `light` draws it cream, for dark or watery ground; else ink. A ramp the water
+## spoils shows its deck this way (presentation/tide_world.gd).
+static func rect_outline(root: Node3D, size: Vector2, lift: float, light: bool = false) -> Node3D:
 	var corners := PackedVector2Array([Vector2(-size.x, -size.y) * 0.5, Vector2(size.x, -size.y) * 0.5, Vector2(size.x, size.y) * 0.5, Vector2(-size.x, size.y) * 0.5])
-	return _dotted(root, corners, Vector3(0, lift + 0.008, 0), style in OUTLINE_LIGHT_STYLES)
+	return _dotted(root, corners, Vector3(0, lift + 0.008, 0), light)
 
 ## The same dotted outline as a ghost of a ball a holder waits for: the round
 ## silhouette of a ball `radius` metres across its middle, standing upright with
