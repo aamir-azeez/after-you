@@ -176,9 +176,11 @@ func _locked_cards() -> void:
 	var buy: Button = locked.find_child("AbilityBuy", true, false)
 	_check(buy != null and buy.disabled and locked.modulate.a < 1.0, "its button is greyed and the card dimmed, still in its place")
 	_check(buy.get_child_count() > 0 and buy.accessibility_name.contains("5,000"), "with its price showing: %s" % buy.accessibility_name)
-	_check((locked.find_child("AbilityNeed", true, false) as Label).text == "Needs level 9. Keep playing to get there.", "and the line under it says what is missing")
+	_check(locked.find_child("AbilityNeed", true, false) == null, "and no line sits under it")
 	var up: Button = view.find_child("AbilityCard_swap", true, false).find_child("AbilityUpgrade", true, false)
-	_check(up != null and up.disabled and view.find_child("AbilityCard_swap", true, false).find_child("LockChip", true, false) != null, "A level up that needs a level is locked the same way")
+	var up_chip: Control = view.find_child("AbilityCard_swap", true, false).find_child("LockChip", true, false)
+	_check(up != null and up.disabled and up_chip != null, "A level up that needs a level is locked the same way")
+	_check((up_chip.get_child(0) as Label).text == "Upgrade: Reach level 4" and not (chip.get_child(0) as Label).text.begins_with("Upgrade:"), "an upgrade gate says Upgrade: Reach level 4, an unlock gate just Reach level 9")
 	view.queue_free()
 	await process_frame
 
