@@ -967,7 +967,11 @@ static func _waterfall(root: Node3D, s: float, spec: Dictionary) -> void:
 ## tongue of water can twist as it falls. `sheet` 1 marks a sheet hanging free
 ## of rock: thicker water with soft ragged sides (falls_water.gdshader). `widths`
 ## gives each row's own width (a stream that fans out); `w` is every row's without.
-static func _falls_strip(surface: SurfaceTool, w: float, points: Array, falling: Array, across: Array = [], sheet: float = 0.0, widths: Array = []) -> void:
+## `fan` (the widest row, m) makes a widening stream's streaks radiate from its
+## narrow end instead of running parallel: `fan` rides in the vertex colour's red
+## (0.55 to 0.95 for 0.2 to 8 m, the same on every row so it never jitters; 1 is
+## no fan), which the shader reads.
+static func _falls_strip(surface: SurfaceTool, w: float, points: Array, falling: Array, across: Array = [], sheet: float = 0.0, widths: Array = [], fan: float = 0.0) -> void:
 	var along: Array = [0.0]
 	for index in range(1, points.size()): along.append(float(along.back()) + (points[index] as Vector3).distance_to(points[index - 1]))
 	var length := float(along.back())
@@ -979,7 +983,7 @@ static func _falls_strip(surface: SurfaceTool, w: float, points: Array, falling:
 			for edge: float in [0.0, 1.0]:
 				corners.append([(points[row] as Vector3) + side * ((edge - 0.5) * row_w), Vector2(edge, float(along[row])), float(falling[row]), row_w])
 		for corner: int in [0, 1, 3, 0, 3, 2]:
-			surface.set_color(Color(1.0, corners[corner][2], sheet, 1))
+			surface.set_color(Color(1.0 if fan <= 0.0 else 0.55 + 0.4 * clampf(fan / 8.0, 0.025, 1.0), corners[corner][2], sheet, 1))
 			surface.set_uv(corners[corner][1])
 			surface.set_uv2(Vector2(corners[corner][3], length))
 			surface.set_normal(Vector3.BACK)

@@ -49,6 +49,8 @@ const WET_RUN := 0.5
 const BANDS := [Color(0.95, 0.42, 0.38), Color(0.98, 0.72, 0.36), Color(0.98, 0.93, 0.48), Color(0.52, 0.86, 0.52), Color(0.45, 0.66, 0.95), Color(0.62, 0.48, 0.88)]
 ## How see-through a rainbow is at its brightest.
 const RAINBOW_ALPHA := 0.42
+## How far (m) a rainbow stands out from the wall toward the camera.
+const RAINBOW_CLEAR := 0.6
 
 ## Builds the dressing's gorge under the world's terrain.
 ## Await it: the build pauses between stacks (world._build_step).
@@ -297,7 +299,11 @@ static func _rainbow(parent: Node3D, centre: Vector3, radius: float, from: Vecto
 	arc.material_override = mat
 	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	arc.position = centre
-	# Turned to the camera across and tipped back toward it: the arc's face
-	# (+z) points along the view, back toward where the camera stands.
-	arc.basis = Basis.looking_at(-from.normalized(), Vector3.UP)
+	# Turned to the camera across and standing upright: the arc's face (+z)
+	# points back toward where the camera stands. A tipped arc cut through the
+	# wall's rocks and the fall's ghost stones (hard steps in its bands), so it
+	# stands flat and a little clear of the wall, still behind the water.
+	var toward := Vector3(from.x, 0.0, from.z).normalized()
+	arc.basis = Basis.looking_at(-toward, Vector3.UP)
+	arc.position += toward * RAINBOW_CLEAR
 	parent.add_child(arc)

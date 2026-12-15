@@ -91,12 +91,24 @@ void fragment() {
 		float to_end = length_m - UV.y;
 		// Faster and longer streaks once the water drops.
 		float along = UV.y - clock * mix(1.1, 2.1, falling);
-		float stretch = mix(1.6, 0.55, falling);
-		float a = noise(vec2(across * 7.0, along * stretch));
-		float b = noise(vec2(across * 19.0 + 3.1, along * stretch * 2.3));
+		// The streaks lengthen as soon as the water bends over the lip (not only
+		// at the foot), so the crest and face read as running water, never a
+		// flat slab of round flecks. The flat river above keeps its ripples.
+		// A widening stream (the springs' beds): its streaks fan out from the
+		// narrow end, each on its own line of UV.x, instead of running parallel.
+		// COLOR.r carries the widest row's width (m, 0.55 to 0.95 for 0 to 8; 1: no fan).
+		float fan_wide = COLOR.r < 0.97 ? (COLOR.r - 0.55) * 20.0 : width;
+		float across_fan = UV.x * fan_wide;
+		// Where the fan is narrow its lines crowd together: the detail fades out
+		// there (no pixel-fine zigzag) and the streaks come in as it widens.
+		float detail = smoothstep(0.4, 0.9, width / max(fan_wide, width));
+		float run = smoothstep(0.0, 0.4, falling);
+		float stretch = mix(1.6, 0.5, run);
+		float a = noise(vec2(across_fan * 7.0, along * stretch));
+		float b = noise(vec2(across_fan * 19.0 + 3.1, along * stretch * mix(2.3, 1.2, run)));
 		// Streaks that pull apart the nearer the foot: more gaps.
 		float apart = falling * (1.0 - smoothstep(0.0, 2.2, to_end));
-		float streak = smoothstep(mix(0.52, 0.4, sheet) + apart * 0.1, 0.86, a * 0.62 + b * 0.38);
+		float streak = smoothstep(mix(0.52, 0.4, sheet) + apart * 0.1, 0.86, mix(0.5, a * 0.62 + b * 0.38, detail));
 		// The round crest: where the water bends over the lip it is thick, bright
 		// and a little clearer in its body, then it settles into the fall.
 		float crest = smoothstep(0.05, 0.3, falling) * (1.0 - smoothstep(0.5, 0.95, falling));
@@ -111,7 +123,10 @@ void fragment() {
 		// A free sheet's edge catches the light in a thin fringe, not a hard line.
 		float fringe = sheet * (1.0 - smoothstep(0.0, ragged * 0.6, edge)) * 0.35;
 		// Fine glints running down with the water.
-		float glint = step(0.993, hash12(floor(vec2(across * 26.0, along * 9.0)))) * falling;
+		// Soft, long glints running down with the water (not square dots).
+		vec2 gcell = vec2(across * 22.0, along * 2.6);
+		vec2 gin = sin(fract(gcell) * 3.14159);
+		float glint = step(0.99, hash12(floor(gcell))) * gin.x * gin.y * falling;
 		float bright = clamp(streak * 0.85 + white * 0.55 + glint + crest * 0.45 + fringe, 0.0, 1.0);
 		col = mix(water_color.rgb * mix(0.92, 1.0, falling), foam_color.rgb, bright);
 		// Thick at the crest, thinner and holed toward the foot.
