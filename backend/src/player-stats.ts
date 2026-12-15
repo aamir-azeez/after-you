@@ -16,7 +16,7 @@ import { CHAPTERS } from "./v2/chapters";
  * - A solo finish the phone claims with a `finish` id (noteSolo, SOLO_REPEAT_XP): counted once by `f:<finish>`. One that completes the level's stages is a first
  *   clear and pays as above; one that finds every stage already in the mask is a repeat: it pays `xp.replay` a stage (a quarter of a first clear) with no day bonus,
  *   counts only toward the day's repeat XP (`rep_day`, `rep_xp`, at most SOLO_REPEAT_XP_CAP a UTC day) and adds no game, play or ticks (the tally counts those).
- *   The receipt's `xp.note` says "repeat", or "cap" when the cap cut or ended the pay. Off, a repeat pays nothing.
+ *   The receipt's `xp.note` says "repeat", or "cap" when the XP cap cut or ended the pay (a Pollen-only cap stays "repeat"). Off, a repeat pays nothing.
  * - A solo tally (noteTally) is the phone's own count of its solo play since its last confirmed send: ticks, and plays per level (each a solo game). It rides on a
  *   clear-claims request, counted once by its sequence number (`y:<seq>`), bounded by the real time since the last tally (`tally_at`) and by the known levels,
  *   and feeds these counters only: it pays no XP, Pollen or anything else.
@@ -208,7 +208,7 @@ function payRepeat(row: StatsRow, now: number, given: Given, stages: number): vo
   if (pollen > 0) row.rep_pollen = (row.rep_pollen ?? 0) + pollen;
   given.gain += row.xp - before;
   given.pollen = pollen;
-  given.note = pay < want || pollen < wantPollen ? "cap" : "repeat";
+  given.note = pay < want ? "cap" : "repeat";  // a Pollen-only cap keeps "repeat": the XP still paid in full
 }
 /**
  * A solo clear the phone claims: `ticks` is what it measured, bounded here. `finish` (a run id the phone made, SOLO_REPEAT_XP): the claim counts once by it,

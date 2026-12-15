@@ -177,7 +177,8 @@ func _finished_xp() -> void:
 	app._show_completed()
 	await _settle()
 	var pollen_row: Node = app.overlay.find_child("PollenResultLine", true, false)
-	_check(pollen_row != null and pollen_row.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text == "+20 Pollen"), "A repeat's Pollen shows in the card's Pollen row")
+	_check(pollen_row != null and pollen_row.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text == "20"), "A repeat's Pollen shows in the card's Pollen row as a Pollen row with its amount")
+	_check(pollen_row != null and pollen_row.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text == PlayerCopy.POLLEN_PLAY_TITLE), "and that row says Pollen on the left")
 	var xp_row := app.overlay.find_child("PlayerXpLine", true, false) as Control
 	var panel_box := _panel(app) as Control
 	_check(xp_row != null and panel_box != null and xp_row.size.x > panel_box.size.x * 0.8, "The solo XP row spans the panel's width, not a right-hand column: %s of %s" % [xp_row.size.x if xp_row != null else -1.0, panel_box.size.x if panel_box != null else -1.0])
@@ -194,6 +195,17 @@ func _finished_xp() -> void:
 	gained = app.overlay.find_child("XpGain", true, false) as Label
 	_check(gained != null and gained.text == PlayerCopy.LEVEL_XP_CAP and app.overlay.find_child("XpNote", true, false) == null, "A finish the daily cap paid nothing for says so in the row")
 	_check(app.overlay.find_child("PollenResultLine", true, false) == null, "and shows no zero Pollen row")
+	# A Pollen-only cap: the XP paid in full, so the row keeps its XP and says "Repeat clear", not the limit note.
+	app._finish_id = "1111222233334444"
+	var pollen_key := "solo:%s:%s" % [level_id, app._finish_id]
+	wallet.queue_clear(server, owner, pollen_key)
+	wallet.settle_clear(server, owner, pollen_key, {"status": "credited", "level_id": level_id, "finish": app._finish_id, "receipt": {"schema_version": 1.0, "earned": 0.0, "balance": 320.0, "clears": [], "xp": {"gain": 20.0, "total": 400.0, "level": 3.0, "note": "repeat", "pollen": 0.0}}})
+	app._show_completed()
+	await _settle()
+	gained = app.overlay.find_child("XpGain", true, false) as Label
+	note = app.overlay.find_child("XpNote", true, false) as Label
+	_check(gained != null and gained.text == "+20 XP" and note != null and note.text == PlayerCopy.LEVEL_XP_REPEAT, "A Pollen-only cap keeps the XP and shows Repeat clear")
+	_check(app.overlay.find_child("PollenResultLine", true, false) == null, "and shows no zero Pollen row for it")
 	app._finish_id = ""
 	app._show_completed()
 	await _settle()

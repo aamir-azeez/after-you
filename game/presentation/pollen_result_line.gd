@@ -29,7 +29,6 @@ const Outfit = preload("res://services/outfit.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
-const PollenMark = preload("res://presentation/kit/pollen_mark.gd")
 const Breakdown = preload("res://presentation/pollen_breakdown.gd")
 const BreakdownView = preload("res://presentation/pollen_breakdown_view.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
@@ -130,18 +129,20 @@ static func _pollen_block(scope: Dictionary, room_id: String, recording_hash: St
 	var text := lines(receipt, surfaces.full_journey_visible())
 	var fruit_rows := Breakdown.fruit_rows(receipt) if fruits else ([] as Array[Dictionary])
 	if text.is_empty() and fruit_rows.is_empty(): return null
-	# The earned amount, when there is one, is the first line, with the Pollen mark (kit/pollen_mark.gd) before it.
+	# The earned amount, when there is one, is the first line: a full-width "Pollen" row with its amount on the right, the same row as the room card's "This turn" (pollen_breakdown_view.gd).
 	var marked := int(receipt.get("earned", 0)) > 0
 	var box := VBoxContainer.new()
 	box.name = "PollenResultLine"
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 2)
 	for line: String in text:
-		var icon: Control = null
 		if marked:
-			icon = PollenMark.beside(FONT_SIZE)
 			marked = false
-		elif line.begins_with("*"):
+			var earned: Array[Dictionary] = [{"kind": "earned", "label": PlayerCopy.POLLEN_PLAY_TITLE, "value": PollenMoney.grouped(int(receipt.earned)), "grain": true, "plus": false}]
+			box.add_child(BreakdownView.build(earned, color, dropped_pip, func() -> Control: return Flower.new()))
+			continue
+		var icon: Control = null
+		if line.begins_with("*"):
 			icon = Flower.new()
 			line = line.substr(1)
 		elif line.begins_with("@") and line.contains("|"):

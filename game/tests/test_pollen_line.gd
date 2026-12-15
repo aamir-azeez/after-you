@@ -382,7 +382,7 @@ func _room_flow() -> void:
 	wallet.settle_claim(SERVER, GUEST, ROOM, fixtures["garden-a"].recording_hash, {"status": "credited", "receipt": _credit(64.0)})
 	guest._show_online_waiting()
 	await _settle()
-	_check(_words(_line(guest)) == ["+64 Pollen", "First try: +25%"], "A credit that lands later shows on the waiting screen, as the plain line an older receipt has: " + str(_words(_line(guest))))
+	_check(_words(_line(guest)) == ["Pollen", "64", "First try: +25%"], "A credit that lands later shows on the waiting screen, as the plain line an older receipt has: " + str(_words(_line(guest))))
 	await _check_layout(guest, guest._show_online_waiting, "guest's waiting panel")
 	await _close(guest)
 
