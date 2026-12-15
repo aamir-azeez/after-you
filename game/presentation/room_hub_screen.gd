@@ -4,6 +4,7 @@ extends CanvasLayer
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
+const Sources = preload("res://services/unread_sources.gd")
 const InboxClient = preload("res://services/room_inbox_client.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
@@ -871,7 +872,7 @@ func _room_cards_key(filtered: Array[Dictionary], list_status: String) -> int:
 		var names: Array[String] = []
 		for member: Variant in room.get("member_ids",[]):
 			names.append(_member_shown(str(member), room))
-		parts.append([room, client != null and client.unread(room), _removal(room), _menu_ids(room), names])
+		parts.append([room, Sources.room_news(client, room), _removal(room), _menu_ids(room), names])
 	if _tab == "Completed": parts.append([_hidden_open, _hidden_rooms().map(func(room: Dictionary) -> Array: return [room, _friend(room)])])
 	return hash(parts)
 
@@ -888,7 +889,7 @@ func _update_footer(rooms: Array) -> void:
 	var completed_unread := false
 	# The footer counts every unread room; each tab's dot shows where they are.
 	for value: Variant in rooms:
-		if not value is Dictionary or client == null or not client.unread(value): continue
+		if not value is Dictionary or not Sources.room_news(client, value): continue
 		unread_count += 1
 		if value.get("status") == "completed": completed_unread = true
 		else: active_unread = true
@@ -933,7 +934,7 @@ func _add_room_card(room: Dictionary) -> void:
 	title_row.add_child(heading)
 	if duel_kind.is_valid() and not str(duel_kind.call(str(room.get("room_id", "")))).is_empty(): title_row.add_child(_duel_tag())
 	# The unread dot stays inside the details column so every action lines up.
-	if client != null and client.unread(room):
+	if Sources.room_news(client, room):
 		var unread_dot := UnreadDot.make()
 		unread_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		title_row.add_child(unread_dot)
