@@ -1,5 +1,6 @@
 import { fail, ok, type Outcome } from "../protocol";
-import { GIVE_UP_WINDOW_MS, MAX_GIVE_UPS, MAX_MEMBER_DUELS, MAX_PARTY_INVITES, PARTY_INVITE_TTL_MS } from "./rules";
+import { MAX_MEMBER_DUELS, MAX_PARTY_INVITES, PARTY_INVITE_TTL_MS } from "./rules";
+import { notedLeaves } from "../public-match-rules";
 import { keptLook } from "../leaderboards/run-looks";
 import { lookText, type Look } from "../pollen/catalog";
 
@@ -32,7 +33,10 @@ export type PartyState = {
   settled: string[];
   /** The player's own look as of their latest duel read; absent for the default. */
   look?: Look;
-  /** Friend and public duels this player gave up (model.ts giveUp), within GIVE_UP_WINDOW_MS: the hold on new duels (giveUpFreeAt). */
+  /**
+   * Leaves this player made within the window (public-match-rules.ts): duels they gave up (model.ts giveUp), friend and
+   * public, and public rooms they closed (keyed "room_" and the room). The hold on new games (leaveHold). `duel_id` is the key.
+   */
   give_ups?: { duel_id: string; at: number }[];
 };
 export type PartyOp =
@@ -126,12 +130,9 @@ export function applyParty(state: PartyState, owner: string, op: PartyOp, now: n
     case "settle_wins":
       state.settled = [...new Set([...state.settled, ...op.ids])].slice(-MAX_MEMBER_DUELS * 2);
       break;
-    case "give_up": {
-      const kept = (state.give_ups ?? []).filter(item => now - item.at < GIVE_UP_WINDOW_MS && item.duel_id !== op.duel_id);
-      const held = (state.give_ups ?? []).find(item => item.duel_id === op.duel_id);
-      state.give_ups = [...kept, held ?? { duel_id: op.duel_id, at: op.at }].sort((a, b) => a.at - b.at).slice(-MAX_GIVE_UPS * 2);
+    case "give_up":
+      state.give_ups = notedLeaves(state.give_ups, op.duel_id, op.at, now);
       break;
-    }
   }
   return ok({ state, previous, ...(withdrawn ? { withdrawn } : {}) });
 }
@@ -142,19 +143,6 @@ export function noteLook(state: PartyState, look: Look): boolean {
   if ((kept && lookText(kept)) === (held && lookText(held))) return false;
   if (kept) state.look = kept; else delete state.look;
   return true;
-}
-
-/**
- * When a player whose row is in `states` may start a duel again: null while under MAX_GIVE_UPS in the last
- * GIVE_UP_WINDOW_MS, else the moment they are back under it (their oldest counted give up leaves the window).
- */
-export function giveUpFreeAt(states: readonly PartyState[], now: number): number | null {
-  let free: number | null = null;
-  for (const state of states) {
-    const times = (state.give_ups ?? []).map(item => item.at).filter(at => now - at < GIVE_UP_WINDOW_MS).sort((a, b) => a - b);
-    if (times.length >= MAX_GIVE_UPS) free = Math.max(free ?? 0, times[times.length - MAX_GIVE_UPS] + GIVE_UP_WINDOW_MS);
-  }
-  return free;
 }
 
 /** Whether two rows name each other: a party that counts. */

@@ -12,8 +12,18 @@ import { unpackCheckpoint } from "./v2/row-codec";
 import { firstSlot } from "./v2/open-turns";
 
 export type RoomInboxStatus = "waiting_for_friend" | "your_turn" | "waiting_for_their_turn" | "completed" | "unavailable" | "closed";
-/** Clients from 0.5.2 send this header and understand the "closed" status; older clients validate the status list exactly. */
+/**
+ * Clients from 0.5.2 send this header and understand the "closed" status; older clients validate the status list exactly.
+ * "2": closed rooms, a queue room that ended by itself marked `expired`; "3" (clients that tell a queue partner's leave):
+ * also `match_left` on a queue room its other player left. Each entry's keys are checked exactly, so a field goes only to
+ * clients that ask for it.
+ */
 export const ROOM_INBOX_CLOSED_HEADER = "X-AfterYou-Room-Inbox";
+/** 0 (no closed rooms), 2 or 3, from ROOM_INBOX_CLOSED_HEADER. */
+export type ClosedVersion = 0 | 2 | 3;
+export function closedInboxVersion(header: string | null): ClosedVersion {
+  return header === "3" ? 3 : header === "2" ? 2 : 0;
+}
 /** Clients that offer Leave room send this ("1"); a room the other member left then carries partner_left. */
 export const ROOM_INBOX_LEAVE_HEADER = "X-AfterYou-Room-Leave";
 /** Clients that show redo requests on Home send this ("1"); with X-AfterYou-Redo-Extras: 1 start over requests too; a room in play with a current request then carries `redo`. */
@@ -48,8 +58,10 @@ export type RoomInboxEntry = {
   redo?: InboxRedo;
   /** Only for clients that send ROOM_INBOX_OPEN_TURNS_HEADER, on an open turns room in play (v2/open-turns.ts): the turn being played and the stage's cap. */
   open_turns?: { turn: number; cap: number };
-  /** Only on a "closed" entry (clients that send ROOM_INBOX_CLOSED_HEADER): a queue match that ended after a month with no turns, not one a member closed. */
+  /** Only on a "closed" entry (clients that send ROOM_INBOX_CLOSED_HEADER): a queue match that ended by itself with no turns for the public match idle time, not one a member closed. */
   expired?: true;
+  /** Only on a "closed" entry (clients that send ROOM_INBOX_CLOSED_HEADER "3"): a queue match room its other player left (closed, or erased their account). */
+  match_left?: true;
 };
 export type RoomInboxProjection = Omit<RoomInboxEntry, "family" | "api_version">;
 
@@ -58,9 +70,10 @@ function closedRoom(storage: DurableObjectStorage): boolean {
   return storage.sql.exec("SELECT 1 AS closed FROM room WHERE id=1 AND json_extract(data,'$.deleted') IS 1").toArray().length > 0;
 }
 
-/** A queue match room that ended after a month with no turns (v2/room.ts expireIdle): its tombstone says so. */
-function expiredRoom(storage: DurableObjectStorage): boolean {
-  return storage.sql.exec("SELECT 1 AS expired FROM room WHERE id=1 AND json_extract(data,'$.expired') IS 1").toArray().length > 0;
+/** How a closed room's tombstone reads (v2/room.ts eraseRoom): a queue match room that ended by itself (expireIdle) or that its other player left, else plainly closed. */
+function closedCode(storage: DurableObjectStorage): "room_expired" | "room_left" | "room_closed" {
+  const row = storage.sql.exec<{ expired: number | null; left: number | null }>("SELECT json_extract(data,'$.expired') AS expired,json_extract(data,'$.left') AS left FROM room WHERE id=1").toArray()[0];
+  return row?.expired === 1 ? "room_expired" : row?.left === 1 ? "room_left" : "room_closed";
 }
 
 function partnerLeft(storage: DurableObjectStorage, row: { host_id: string; guest_id: string | null }, player: string): { partner_left?: true } {
@@ -106,7 +119,7 @@ export function relayInboxProjection(storage: DurableObjectStorage, player: stri
     room_id: string; revision: number; stage_index: number; branch: number; level_id: string; level_version: number;
     definition_hash: string; host_id: string; guest_id: string | null; a_turn_id: string | null; checkpoint_hash: string | null; packed_checkpoint: string | null; updated_at: string; passes: number | null; next_first_slot: string | null;
   }>("SELECT json_extract(data,'$.room_id') AS room_id,json_extract(data,'$.revision') AS revision,json_extract(data,'$.stage_index') AS stage_index,json_extract(data,'$.branch') AS branch,json_extract(data,'$.level_id') AS level_id,json_extract(data,'$.level_version') AS level_version,json_extract(data,'$.definition_hash') AS definition_hash,json_extract(data,'$.host_id') AS host_id,json_extract(data,'$.guest_id') AS guest_id,json_extract(data,'$.a_turn_id') AS a_turn_id,json_extract(data,'$.checkpoint.checkpoint_hash') AS checkpoint_hash,CASE WHEN json_type(data,'$.checkpoint')='text' THEN json_extract(data,'$.checkpoint') END AS packed_checkpoint,json_extract(data,'$.updated_at') AS updated_at,json_array_length(data,'$.open_stage.passes') AS passes,json_extract(data,'$.checkpoint.next_first_slot') AS next_first_slot FROM room WHERE id=1 AND json_extract(data,'$.deleted') IS NOT 1").toArray()[0];
-  if (!row && closedRoom(storage)) return fail(410, expiredRoom(storage) ? "room_expired" : "room_closed");
+  if (!row && closedRoom(storage)) return fail(410, closedCode(storage));
   if (!row || !isMember(storage, row, player)) return fail(404, "room_not_found");
   let active: string | null = null, open: { turn: number; cap: number } | undefined;
   try {
@@ -182,20 +195,24 @@ export type InboxSource = () => Promise<Outcome<RoomInboxProjection> | null> | O
 /**
  * The one way an inbox entry is built, for the original and the indexed inbox.
  * Story and unknown links, failed reads and refused reads give the fallback
- * entry (with showClosed, a room another member erased reads "closed"); a room
+ * entry (with showClosed, a room another member erased reads "closed", marked `expired` or, at 3, `match_left` as its tombstone says); a room
  * whose pair is blocked in either direction is left out (null). partner_left
  * is kept only with showLeft, partner_reaction only with showReactions (a pack face as its everyday
  * stand-in unless facePacks: v2/end-reactions.ts shownFace), and with showNames every
  * entry carries partner_name, checked again against the name rules (an index row may be a day old). `redo` is kept only with showRedo (1: redo requests, 2: start over requests too), `open_turns` only with showOpenTurns.
  */
-export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed: boolean, showLeft: boolean, blocked: (host: string, guest: string | null) => Promise<boolean>, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false): Promise<RoomInboxEntry | null> {
+export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed: ClosedVersion, showLeft: boolean, blocked: (host: string, guest: string | null) => Promise<boolean>, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false): Promise<RoomInboxEntry | null> {
   const version = roomLinkVersion(link);
   const named = (entry: RoomInboxEntry, name: unknown = null): RoomInboxEntry => showNames ? { ...entry, partner_name: shownName(name) } : entry;
   if (version !== 1 && version !== 2) return named(fallback(link));
   try {
     const result = await source();
     if (!result) return named(fallback(link));
-    if (!result.ok) return named(showClosed && result.status === 410 && result.code === "room_expired" ? { ...fallback(link, "closed"), expired: true } : fallback(link, showClosed && result.status === 410 ? "closed" : "unavailable"));
+    if (!result.ok) {
+      if (!showClosed || result.status !== 410) return named(fallback(link, "unavailable"));
+      const marked = result.code === "room_expired" ? { expired: true as const } : result.code === "room_left" && showClosed === 3 ? { match_left: true as const } : {};
+      return named({ ...fallback(link, "closed"), ...marked });
+    }
     const { partner_left, partner_reaction, partner_name, redo, open_turns, ...value } = result.value;
     if (await blocked(value.membership.host_id!, value.membership.guest_id)) return null;
     return named({ ...value, family: version === 1 ? "legacy" : "relay", api_version: version, ...(showLeft && partner_left ? { partner_left } : {}),

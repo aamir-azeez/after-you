@@ -1379,8 +1379,9 @@ const GIVE_UP_SPOT_BODY := "Your spot is given back."
 ## Your teammate gave up: the notice (in-app and as a notification) and the finished card's line.
 const DUEL_PARTNER_GAVE_UP := "%s gave up this duel."
 const DUEL_PARTNER_GAVE_UP_THEM := "Your teammate gave up this duel."
-## Too many give ups lately (backend duels/rules.ts MAX_GIVE_UPS): starting or joining a duel waits.
-const GIVE_UP_CAPPED := "You've given up a few duels today. Try again later."
+## Too many leaves lately, duels given up and public rooms closed together (backend public-match-rules.ts max_leaves):
+## starting a duel or joining either queue waits.
+const GIVE_UP_CAPPED := "You've left a few games today. Try again later."
 ## Names, turns and results.
 const DUEL_YOU := "You"
 const DUEL_PAIR := "%s + %s"
@@ -3982,7 +3983,9 @@ const EXPIRED_CHALLENGE_THEIRS := "A duel challenge waited for you and ended."
 const EXPIRED_DUEL_STALLED := "Nobody played in time, so your duel ended."
 const EXPIRED_DUEL_NOBODY := "Nobody joined your public duel, so it ended."
 const EXPIRED_QUEUE := "Your queue ended with no game played."
-const EXPIRED_QUEUE_ROOM := "Your match ended after a month with no turns."
+const EXPIRED_QUEUE_ROOM := "Your match ended after a week with no turns."
+## The other player of a queue match room closed it or erased their account: the notice (in-app and as a notification).
+const QUEUE_ROOM_LEFT := "Your match left this room."
 const EXPIRED_INVITE := "This invitation ran out. Ask for a new room code."
 const EXPIRED_GO_CHALLENGE := "Challenge again"
 const EXPIRED_GO_DUEL := "New duel"

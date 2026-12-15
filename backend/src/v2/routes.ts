@@ -1,4 +1,5 @@
 import { packedAsked, packedCapability, packedReader } from "./packed-rooms";
+import { publicRoomLeft } from "../public-match-rules";
 import { ApiError, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, inviteRoomId, newInvite, object, parseInvite, readBounded, text, unwrap } from "../protocol";
 import { platformCapability } from "../platform-routes";
 import { bytes, json, bearerDigest } from "../http";
@@ -323,7 +324,10 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   if (request.method !== "DELETE") await requireInteraction(env, playerId, "relay", id, safetyToken);
   if (!operation && request.method === "DELETE") {
     await requireInPlay(request, () => room.memberRoomState(playerId));
-    const deleted = unwrap(await room.eraseForPlayer(playerId)); await player.removeRoom(id, 2); return json(deleted);
+    const { match_partner: partner, ...deleted } = unwrap(await room.eraseForPlayer(playerId)); await player.removeRoom(id, 2);
+    // A queue room's other player is told, and the close counts toward the hold on new games (public-match-rules.ts).
+    if (partner) await publicRoomLeft(env, { room_id: id, player: playerId, partner }, "closed", Date.now());
+    return json(deleted);
   }
   if (operation === "collection" && !item && request.method === "GET") return json(unwrap(await room.collection(playerId)));
   if (operation === "photo-operations" && item && request.method === "GET") return json(unwrap(await room.photoOperation(playerId, text(item, IDEMPOTENCY_PATTERN))));

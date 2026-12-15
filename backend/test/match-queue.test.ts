@@ -18,6 +18,7 @@ import { noteFullJourney } from "../src/pollen/wallet";
 import { LIVE_PATH } from "../src/live";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
 import { QUEUE_RULES, queueName, type QueueMode } from "../src/queue/rules";
+import { PUBLIC_MATCH_RULES } from "../src/public-match-rules";
 import { sideAnswered, sweepQueues } from "../src/queue/routes";
 import { SpendKept, onceMore } from "../src/duels/energy-charge";
 import type { MatchQueue, QueueEntry, QueueMatch } from "../src/queue/match-queue";
@@ -364,8 +365,9 @@ describe("the match queue", () => {
     expect((await storedEntry("friend", matched.entry_id)).state).toBe("expired");
   });
 
-  it("ends a queue match room for both players after 30 days with no turn, and a turn on day 29 restarts the clock", async () => {
-    const t0 = Date.now(), DAYS = 86_400_000;
+  it("ends a queue match room for both players after the public match idle time (7 days) with no turn, and a turn on day 6 restarts the clock", async () => {
+    const t0 = Date.now(), DAYS = 86_400_000, IDLE = PUBLIC_MATCH_RULES.idle_ms;
+    expect(IDLE).toBe(7 * DAYS);
     const [a, b, c, d] = [await player(), await player(), await player(), await player()];
     await ok(join(a, "friend"));
     const first = (await ok(join(b, "friend"))).entries[0].match!.room_id;
@@ -374,12 +376,12 @@ describe("the match queue", () => {
     const stage = (id: string, who: Account) => call(`/v2/rooms/${id}`, "GET", who);
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      // d (the newest join) hosts the second room and takes the first turn on day 29.
-      vi.setSystemTime(t0 + 29 * DAYS);
+      // d (the newest join) hosts the second room and takes the first turn the day before the limit.
+      vi.setSystemTime(t0 + IDLE - DAYS);
       const room = await ok<{ revision: number; branch: number }>(stage(second, d));
       await ok(call(`/v2/rooms/${second}/turns`, "POST", d, { base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording: RELAY_STAGES[0].a }));
-      // Day 30 and a bit: the first room (no turn) ends for both; the second (a turn the day before) lives.
-      vi.setSystemTime(t0 + 30 * DAYS + 60_000);
+      // Just past the limit: the first room (no turn) ends for both; the second (a turn the day before) lives.
+      vi.setSystemTime(t0 + IDLE + 60_000);
       expect(await codeOf(stage(first, b))).toBe("404 room_not_found");
       expect(await codeOf(stage(first, a))).toBe("404 room_not_found");
       // Both lists keep the row, read as closed and expired (told once by the app), and the room holds no turns.
@@ -389,8 +391,10 @@ describe("the match queue", () => {
       }
       expect((await stage(second, c)).status).toBe(200);
       expect((await ok<{ rooms: { room_id: string; status: string }[] }>(call("/v1/room-inbox", "GET", c, undefined, ON, { "X-AfterYou-Room-Inbox": "2" }))).rooms.find(row => row.room_id === second)?.status).not.toBe("closed");
-      // 30 days after that turn it ends too.
-      vi.setSystemTime(t0 + 59 * DAYS + 60_000);
+      // The limit after that turn, it ends too: counted from the last activity, not from the start.
+      vi.setSystemTime(t0 + 2 * IDLE - DAYS - 60_000);
+      expect((await stage(second, c)).status).toBe(200);
+      vi.setSystemTime(t0 + 2 * IDLE - DAYS + 60_000);
       expect(await codeOf(stage(second, d))).toBe("404 room_not_found");
       expect((await ok<{ rooms: { room_id: string; expired?: true }[] }>(call("/v1/room-inbox", "GET", d, undefined, ON, { "X-AfterYou-Room-Inbox": "2" }))).rooms.find(row => row.room_id === second)?.expired).toBe(true);
     } finally { vi.useRealTimers(); }

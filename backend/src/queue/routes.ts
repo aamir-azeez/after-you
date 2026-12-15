@@ -18,7 +18,8 @@ import type { LiveHint } from "../live";
 import type { ChapterAdapter } from "../v2/chapter-types";
 import { onceMore, withEnergy } from "../duels/energy-charge";
 import { addPublicRefs, joiners, labelOf, publicDuelsOn, type Seated } from "../duels/public-routes";
-import { duelsAt, giveUpHold, party, recentStarts } from "../duels/routes";
+import { duelsAt, party, recentStarts } from "../duels/routes";
+import { leaveHold } from "../public-match-rules";
 import { newPublicDuel } from "../duels/public";
 import { knownKey, type Duel, type Side } from "../duels/model";
 import { duelHintsOn } from "../duels/news";
@@ -103,11 +104,12 @@ async function enter(request: Request, env: Env, mode: QueueMode, player: string
     if (!chapterOpen(row.adapter.key.level_id, open)) throw new ApiError(403, CHAPTER_NOT_OPEN);
     if (paid(row.adapter) && !fj) throw new ApiError(403, "full_journey_required");
   }
-  // A player who gave up too many duels lately queues no duel for the rest of the window (duels/routes.ts giveUpHold).
-  if (mode === "duel") giveUpHold(await party(env, player).partyRead(now), now);
   const entryId = (await digest(`after-you queue v1\n${mode}\n${player}\n${key}`)).slice(0, 32);
   // A party queues duels together, as one entry counting against both; a friend room seats one player per entry.
   const team = await joiners(env, player, mode === "duel" ? "auto" : "alone", now);
+  // A player who left too many public games lately (duels given up, public rooms closed) queues in neither mode for the
+  // rest of the window (public-match-rules.ts leaveHold), from the party row joiners already read.
+  leaveHold(team.rows[0].party, now);
   await partnersMayQueue(env, team.players.filter(id => id !== player), rows as { adapter: ChapterAdapter }[], open !== undefined);
   const reach = clientReach(request), q = queueAt(env, mode);
   const asked: QueueJoin = { entry_id: entryId, players: team.players, levels: levels as string[], boards: (rows as { board: string }[]).map(row => row.board), fj,

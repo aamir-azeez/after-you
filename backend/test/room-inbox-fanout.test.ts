@@ -38,7 +38,7 @@ function fakeEnv(project: (id: string) => Promise<Outcome<RoomInboxProjection>>)
 describe("room inbox fan-out", () => {
   it("checks the block list once per pair and reads only a few rooms at a time", async () => {
     const { env: stub, counts } = fakeEnv(async id => ok(projection(Number(id.slice(1)))));
-    const { body } = await indexedRoomInbox(ME, stub, false, false, 0);
+    const { body } = await indexedRoomInbox(ME, stub, 0, false, 0);
     expect(body.rooms).toHaveLength(20);
     expect(counts.hasBlocked).toBeLessThanOrEqual(2);
     expect(counts.maxInFlight).toBeLessThanOrEqual(ROOM_INBOX_CONCURRENCY);
@@ -50,7 +50,7 @@ describe("room inbox fan-out", () => {
     const broken = roomId(7);
     const { env: stub } = fakeEnv(async id => { if (id === broken) throw new Error("room_storage_unavailable"); return ok(projection(Number(id.slice(1)))); });
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    const { body } = await indexedRoomInbox(ME, stub, true, false, 0);
+    const { body } = await indexedRoomInbox(ME, stub, 2, false, 0);
     expect(warn.mock.calls.map(args => JSON.parse(String(args[0])))).toEqual([{ event: "room_inbox_entry_failed", api_version: 2, reason: "room_storage_unavailable" }]);
     expect(JSON.stringify(warn.mock.calls)).not.toContain(broken);
     expect(body.rooms).toHaveLength(20);
@@ -73,11 +73,11 @@ describe("room inbox friend request count", () => {
 
   it("carries friend_requests only when asked, inside the one index page call", async () => {
     const asked = withCount(3);
-    const { body } = await indexedRoomInbox(ME, asked.env, false, false, 0, false, false, 0, 0, false, true);
+    const { body } = await indexedRoomInbox(ME, asked.env, 0, false, 0, false, false, 0, 0, false, true);
     expect(body.friend_requests).toBe(3);
     expect(asked.seen).toEqual([["inbox", 0, true]]);
     const plain = withCount(3);
-    const old = await indexedRoomInbox(ME, plain.env, false, false, 0);
+    const old = await indexedRoomInbox(ME, plain.env, 0, false, 0);
     expect("friend_requests" in old.body).toBe(false);
     expect(plain.seen).toEqual([["inbox", 0, false]]);
   });

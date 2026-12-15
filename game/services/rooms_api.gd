@@ -322,8 +322,9 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	# turns' looks beside a room's reads and turns, and every turn's look beside a
 	# replay transfer. rooms_api takes the looks out of the reply.
 	if looks_path(method, path): headers.append(LOOKS_HEADER)
-	# The inbox then reports a room another member closed as "closed".
-	if path == "/v1/room-inbox": headers.append("X-AfterYou-Room-Inbox: 2")
+	# The inbox then reports a room another member closed as "closed": a queue room that ended by itself marked
+	# `expired`, one its other player left marked `match_left` (3).
+	if path == "/v1/room-inbox": headers.append("X-AfterYou-Room-Inbox: 3")
 	# A finished room the other member left then says so (partner_left), for Leave room's confirm step.
 	if path == "/v1/room-inbox": headers.append("X-AfterYou-Room-Leave: 1")
 	# A room in play with a current redo request then says so (redo), for Home's request card.

@@ -59,7 +59,7 @@ import { pairLooks, type PairLooks } from "../leaderboards/run-looks";
 import { CHAPTER_NOT_OPEN, chapterOpen } from "./chapter-unlocks";
 import { admitToDuelLink, clearDuelLink, duelHeld, duelJoinAllowed, duelLink, duelPremium, markDuelDone, needsAdmission, recordDuelLink, sameDuelLink, type DuelLink } from "../duels/room-link";
 import { clearPublicRoom, publicRoomMasks, recordPublicRoom, roomMasks, samePublicRoom, strangersRoom } from "./public-room";
-import { QUEUE_RULES } from "../queue/rules";
+import { idleEndsAt } from "../public-match-rules";
 import { admitSeat } from "../duels/public-rooms";
 import { setTheirRunViewers } from "../duels/their-run";
 import { unmaskRedo, type DuelMasks } from "../duels/public-mask";
@@ -844,8 +844,8 @@ export class RoomV2 extends DurableObject<Env> {
     }));
   }
   /**
-   * A queue match room (public Play with a friend, never a duel's) that no turn has touched for QUEUE_RULES.room_idle_ms
-   * ends for both players, lazily on the next read of it (no alarm, no timer): the room is erased as a trash tap does and
+   * A queue match room (public Play with a friend, never a duel's) that no turn has touched for the public match idle time
+   * (public-match-rules.ts idleEndsAt, shared with public duels) ends for both players, lazily on the next read of it (no alarm, no timer): the room is erased as a trash tap does and
    * both lists show it as expired (each player removes the row themselves). `updated_at` moves with the room's accepted writes: the match joining, each turn or pass, a hard reset.
    * A finished room is a kept replay and never expires.
    */
@@ -865,14 +865,14 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** Marks `state` for expiry; the time test comes first and is in memory, so only a stale room reads anything more. */
   private noteIdle(state: RoomStateV2): void {
-    if (state.guest_id === null || Date.now() - Date.parse(state.updated_at) < QUEUE_RULES.room_idle_ms) return;
+    if (state.guest_id === null || Date.now() < idleEndsAt(Date.parse(state.updated_at))) return;
     if (!publicRoomMasks(this.ctx.storage) || duelLink(this.ctx.storage) || this.memberRoomState(state.host_id) === "finished") return;
     this.idleDue = state;
   }
   private async expireIdle(state: RoomStateV2): Promise<void> {
     const members = [state.host_id, state.guest_id as string];
     // The tombstone says it ended by itself, so both lists read the room as expired (room-inbox.ts) rather than closed by a member.
-    await this.ctx.storage.transaction(() => this.eraseRoom(true));
+    await this.ctx.storage.transaction(() => this.eraseRoom("expired"));
     pushRoomIndex(this.ctx, this.env, state.room_id, 2, members, member => this.projection(member));
   }
   /** The checks every member poll shares; a standalone poll also notes the member's history support. */
@@ -1665,12 +1665,17 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /**
    * The erase always tells the other member's room index, so no index row
-   * keeps the erased member's id (room-index-sync.ts).
+   * keeps the erased member's id (room-index-sync.ts). A queue match room still in play
+   * (public Play with a friend, never a duel's) names its other player as `match_partner`, and its tombstone says a member
+   * left it, so the partner's list reads it so (room-inbox.ts); the caller tells them (public-match-rules.ts publicRoomLeft)
+   * and never passes the field on. One already idle past the public match limit reads expired instead, as its next read
+   * would have made it, and names nobody.
    */
-  async eraseForPlayer(player: string, pendingCreation = false): Promise<Outcome<{ deleted: boolean }>> {
+  async eraseForPlayer(player: string, pendingCreation = false): Promise<Outcome<{ deleted: boolean; match_partner?: string }>> {
     let erased: { room_id: string; partner: string | null; hint: LiveHint | null } | null = null;
     // Balance events: a room closed while still in play.
     let dead: (() => void) | undefined;
+    let matchPartner: string | null = null;
     const result = await this.ctx.storage.transaction(async () => {
     const state = this.stored();
     if (!state && pendingCreation) {
@@ -1678,22 +1683,28 @@ export class RoomV2 extends DurableObject<Env> {
     }
     if (!state || !this.member(state, player)) return fail(404, "room_not_found");
       erased = { room_id: state.room_id, partner: player === state.host_id ? state.guest_id : state.host_id, hint: this.liveHintFrom(state) };
-      if (balanceOn(this.env) && this.memberRoomState(player) === "in_play") {
+      const inPlay = this.memberRoomState(player) === "in_play";
+      if (balanceOn(this.env) && inPlay) {
         const level = state.level_id, index = state.stage_index, stages = chapter(state).stages, stage = stages[index]?.id ?? "", fj = memberUntil(this.ctx.storage, player);
         dead = () => { const paidNow = fj > Date.now(); noteRoomDead(this.env, player, paidNow, level, index, stages.length); noteStageTry(this.env, player, paidNow, level, stage, 0, true); };
       }
-    await this.eraseRoom();
+      // A queue room already idle past the public match limit ended by itself (noteIdle): closing it is no leave.
+      const queueRoom = inPlay && erased.partner !== null && publicRoomMasks(this.ctx.storage) !== null && !duelLink(this.ctx.storage);
+      const idle = queueRoom && Date.now() >= idleEndsAt(Date.parse(state.updated_at));
+      if (queueRoom && !idle) matchPartner = erased.partner;
+    await this.eraseRoom(idle ? "expired" : matchPartner ? "left" : "closed");
     return ok({ deleted: true });
     });
     const done = erased as { room_id: string; partner: string | null; hint: LiveHint | null } | null;
     // The erase push always reaches the partner; a live hint rides on it.
     if (result.ok && dead) dead();
     if (result.ok && done?.partner) pushRoomIndex(this.ctx, this.env, done.room_id, 2, [done.partner], member => this.projection(member), done.hint ? { to: done.partner, hint: done.hint } : undefined);
-    return result;
+    return result.ok && matchPartner ? ok({ ...result.value, match_partner: matchPartner }) : result;
   }
   /** Erases the whole room for both members; the caller owns the transaction and has checked membership. */
-  private async eraseRoom(expired = false): Promise<void> {
-    this.ctx.storage.sql.exec("UPDATE room SET data=? WHERE id=1", expired ? '{"deleted":true,"expired":true}' : '{"deleted":true}');
+  /** `tombstone`: what the members' lists read (room-inbox.ts): closed by a member, a queue room that ended by itself, or one its other player left. */
+  private async eraseRoom(tombstone: "closed" | "expired" | "left" = "closed"): Promise<void> {
+    this.ctx.storage.sql.exec("UPDATE room SET data=? WHERE id=1", tombstone === "closed" ? '{"deleted":true}' : `{"deleted":true,"${tombstone}":true}`);
     clearRoomInboxActivity(this.ctx.storage);
     this.ctx.storage.sql.exec("DELETE FROM turns"); this.ctx.storage.sql.exec("DELETE FROM pairs"); this.ctx.storage.sql.exec("DELETE FROM operations");
     this.ctx.storage.sql.exec("DELETE FROM photos"); this.ctx.storage.sql.exec("DELETE FROM photo_operations"); clearDelivery(this.ctx.storage);
