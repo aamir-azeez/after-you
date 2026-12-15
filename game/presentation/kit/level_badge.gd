@@ -43,8 +43,8 @@ func _draw() -> void:
 	var petal: Color = PetalMark.BODY if top else MINT
 	for index in PETALS:
 		var angle := TAU * index / PETALS - PI / 2.0
-		draw_circle(middle + Vector2.from_angle(angle) * half * PETAL_AT, half * PETAL_R, petal)
-	draw_circle(middle, half * HEART_R, petal)
+		draw_circle(middle + Vector2.from_angle(angle) * half * PETAL_AT, half * PETAL_R, petal, true, -1.0, true)
+	draw_circle(middle, half * HEART_R, petal, true, -1.0, true)
 	if top: draw_arc(middle, half * RING_R, 0.0, TAU, 48, INK, maxf(1.5, half * 0.06), true)
 	var font := ShopKit.bold_font()
 	var text := str(level)
