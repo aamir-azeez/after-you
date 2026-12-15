@@ -1648,7 +1648,7 @@ func _ability_max_level() -> void:
 	await _frames(3)
 	_check(taking_off.call() == ["AbilityCard_swap"] and state.worn(SERVER, ME) == "swap", "Quick taps leave one card on Take off")
 	var tagged: Array = overlay.find_children("WardrobeTag", "Control", true, false).map(func(tag: Node) -> String: return tag.get_parent().get_parent().get_parent().name)
-	_check(tagged == ["AbilityCard_swap"] and _texts(overlay.find_child("AbilitiesNote", true, false)) == [PlayerCopy.ABILITIES_NOTE] and PlayerCopy.ABILITIES_NOTE == "Takes effect on a new level.", "Only the worn card has the Wearing tag, and the line above says it takes effect on a new level: %s" % [tagged])
+	_check(tagged == ["AbilityCard_swap"] and _texts(overlay.find_child("AbilitiesNote", true, false)) == [PlayerCopy.ABILITIES_NOTE] and PlayerCopy.ABILITIES_NOTE == "Takes effect on a new game.", "Only the worn card has the Wearing tag, and the line above says it takes effect on a new game: %s" % [tagged])
 	_check(not "Wearing" in _texts(overlay.find_child("AbilityCard_swap", true, false).find_child("AbilityLevels", true, false)), "The level lines no longer say Wearing")
 	t.host.queue_free()
 	await _frames(2)

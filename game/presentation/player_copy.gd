@@ -417,7 +417,7 @@ const WARDROBE_ERRORS := {
 const WARDROBE_ERROR := "That didn't go through. Try again."
 ## The Wardrobe's Abilities tab (presentation/wardrobe_abilities.gd): worn on the pip's back, levels 1 to 3.
 const ABILITIES_TAB := "Abilities"
-const ABILITIES_NOTE := "Takes effect on a new level."
+const ABILITIES_NOTE := "Takes effect on a new game."
 const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lifesaver": "Lifesaver"}
 const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"
@@ -447,6 +447,7 @@ const ABILITY_ERRORS := {
 ## The player level (services/player_level.gd): the lock chip on a card that needs a level, the line under its
 ## button, and the end card's XP row.
 const LEVEL_REACH := "Reach level %d"
+const LEVEL_UPGRADE_REACH := "Upgrade: Reach level %d"
 const LEVEL_NEEDS := "Needs level %d. Keep playing to get there."
 const LEVEL_XP_GAIN := "+%s XP"
 const LEVEL_XP_BAR := "%s / %s XP"

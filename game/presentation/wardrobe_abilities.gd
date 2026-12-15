@@ -16,7 +16,7 @@ extends VBoxContainer
 ##   status (a line, "" for none), entries: Array of {id, name, rarity, level,
 ##   max_level, worn, picked (the card the big pip wears, tapped or the worn one), step: {level, currency, price, xp_needed, xp, ready} or {},
 ##   lock (the player level its next step needs while not reached, else 0: the card stays in place, dimmed, price showing, with a
-##   "Reach level N" chip on its art and a line under the button; the button is greyed)}.
+##   "Reach level N" chip on its art, the button greyed)}.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const TierFrame = preload("res://presentation/kit/tier_frame.gd")
@@ -111,7 +111,7 @@ func _card(entry: Dictionary) -> Control:
 	var art := _art(str(entry.id))
 	var lock := int(entry.get("lock", 0))
 	if lock > 0:
-		art = _locked_art(art, lock)
+		art = _locked_art(art, lock, int(entry.level) > 0)
 		card.modulate = Color(1, 1, 1, LOCKED_ALPHA)
 	if art != null: column.add_child(art)
 	column.add_child(_levels(entry))
@@ -124,7 +124,6 @@ func _card(entry: Dictionary) -> Control:
 		column.add_child(_wear_button(entry))
 		if not step.is_empty():
 			column.add_child(_step_button(entry, PlayerCopy.ABILITY_LEVEL_UP_FOR, "AbilityUpgrade", upgrade_pressed))
-			if lock > 0: column.add_child(_need_line(lock))
 		elif level >= int(entry.max_level): column.add_child(_max_button())
 	else:
 		# One not owned: Preview puts it on the big pip (wardrobe_card_action.gd); an owned one has Wear.
@@ -132,7 +131,6 @@ func _card(entry: Dictionary) -> Control:
 		column.add_child(preview)
 		if not step.is_empty():
 			column.add_child(_step_button(entry, PlayerCopy.WARDROBE_BUY_FOR, "AbilityBuy", buy_pressed))
-			if lock > 0: column.add_child(_need_line(lock))
 	return card
 
 ## One row per level: what it gives (ability_lines.gd). The level reached is bold (and says Wearing while worn),
@@ -170,9 +168,9 @@ func _art(id: String) -> Control:
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return picture
 
-## The art with the "Reach level N" chip over its top left corner; the chip alone in the art's place while the file is not there.
-static func _locked_art(art: Control, need: int) -> Control:
-	var chip := ShopKit.lock_chip(PlayerCopy.LEVEL_REACH % need)
+## The art with the "Reach level N" chip ("Upgrade: Reach level N" on an ability already owned) over its top left corner; the chip alone in the art's place while the file is not there.
+static func _locked_art(art: Control, need: int, upgrade: bool) -> Control:
+	var chip := ShopKit.lock_chip((PlayerCopy.LEVEL_UPGRADE_REACH if upgrade else PlayerCopy.LEVEL_REACH) % need)
 	if art == null: return chip
 	var holder := Control.new()
 	holder.name = "AbilityArtLocked"
@@ -183,13 +181,6 @@ static func _locked_art(art: Control, need: int) -> Control:
 	chip.position = Vector2(4, 4)
 	holder.add_child(chip)
 	return holder
-
-## The line under a locked card's button: what is missing.
-static func _need_line(need: int) -> Label:
-	var words := ShopKit.text(PlayerCopy.LEVEL_NEEDS % need, 14, INK_SOFT)
-	words.name = "AbilityNeed"
-	words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return words
 
 static func art_path(id: String) -> String:
 	return ART_DIR + id + ".png"
