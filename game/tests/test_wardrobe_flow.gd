@@ -236,6 +236,7 @@ func _run() -> void:
 	await _start_tab()
 	await _orchard_money_safety()
 	await _orchard_tab()
+	await _orchard_owned_sets()
 	await _fits_every_screen()
 	await _orchard_scrolls()
 	await _orchard_confirm()
@@ -1033,6 +1034,26 @@ func _orchard_money_safety() -> void:
 	_check(not full.flow.model().more and Flow._buyable_slots(full.flow.model().items).is_empty() and full.flow.model().orchard, "Get more only counts what sells for Pollen")
 	full.host.queue_free()
 	await _frames(2)
+
+## Owned on the Orchard lists a set the player completed (owned, no price, Yours) and never one with a piece missing; All items lists neither a completed set nor any owned wording for it.
+func _orchard_owned_sets() -> void:
+	var piece_ids := ["apple_hood", "orchard_skin", "apple_leaf"]
+	for complete: bool in [true, false]:
+		var t := await _orchard_setup(piece_ids if complete else ["apple_hood", "orchard_skin"], 350)
+		(t.host.overlay.find_child("WardrobeKind_orchard", true, false) as Button).pressed.emit()
+		await _frames(2)
+		var label := "A completed set" if complete else "An incomplete set"
+		var sets_box: Node = t.host.overlay.find_child("OrchardSets", true, false)
+		_check(t.flow.model().sets.size() == (0 if complete else 1) and sets_box.get_child_count() == (0 if complete else 1), "%s under All items: a buy offer only while a piece is missing" % label)
+		(t.host.overlay.find_child("WardrobeTab_owned", true, false) as Button).pressed.emit()
+		await _frames(2)
+		var model: Dictionary = t.flow.model()
+		_check(model.tab == "orchard" and model.ownership == "owned" and model.sets.size() == (1 if complete else 0) and sets_box.get_child_count() == (1 if complete else 0), "%s under Owned: %s" % [label, "shown" if complete else "not shown"])
+		if complete:
+			var card: Node = sets_box.find_child("OrchardSet_orchard", true, false)
+			_check(card != null and model.sets[0].owned and not model.sets[0].sold and model.sets[0].price == 0 and PlayerCopy.WARDROBE_OWNED_TAG in _texts(card) and not _texts(card).any(func(text: String) -> bool: return text.contains("295") or text.contains("Buy")), "The completed set's card says Yours, with no price and no Buy: %s" % [_texts(card)])
+		t.host.queue_free()
+		await _frames(2)
 
 ## Board 4a: the Orchard tab, its cards, sprigs and set; the plum Buy.
 func _orchard_tab() -> void:
