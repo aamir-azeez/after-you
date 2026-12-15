@@ -435,8 +435,21 @@ func _pages() -> void:
 	result.view = Client.valid_view(_wire("decided", {"result": {"outcome": "won", "reason": "faster", "margin_ticks": 720}, "sides": [_wire().sides[0].merged({"steps": 12, "finished": true, "check": "passed"}, true), _wire().sides[1].merged({"steps": 12, "finished": true, "check": "passed"}, true)]}))
 	result.pay = {"turns": 6, "plain": 600, "blooms": 0, "duel": 300, "duel_percent": 50, "boost": 60, "boost_percent": 10, "total": 960}
 	result.win_bonus = {"amount": 250, "counted": true, "reason": ""}
+	var viewed: Array = []
+	result.view_player = func(index: int, slot: int) -> void: viewed.append([index, slot])
 	lobby.open_overlay(result)
 	await process_frame
+	# Every member's pip in either card, your own too, hands its side and slot to the one overview opener.
+	var expected: Array = []
+	for index: int in [0, 1]:
+		for slot: int in [0, 1]:
+			var pip_tap := result.find_child("ResultSide%d" % index, true, false).find_child("PipTap%d" % slot, true, false) as Button
+			var seated: bool = result.view.sides[index].members[slot] != null
+			_check((pip_tap != null) == seated, "result card %d pip %d is tappable exactly when someone sits there" % [index, slot])
+			if pip_tap != null:
+				pip_tap.pressed.emit()
+				expected.append([index, slot])
+	_check(expected.size() >= 3 and viewed == expected, "tapping a result card pip calls the overview opener with its side and slot: %s" % [viewed])
 	_check(result.find_child("DuelResultHeadline", true, false).text == "You and Maya won" and _has_text(result, PlayerCopy.DUEL_WINNER), "the winner's title and card")
 	var pollen: Node = result.find_child("DuelPollen", true, false)
 	_check(pollen != null and _has_text(pollen, PlayerCopy.DUEL_PAY_PREMIUM % 50) and _has_text(pollen, PlayerCopy.DUEL_PAY_WIN) and _has_text(pollen, "1,210"), "Pollen earned lists the duel's real pay and its total")

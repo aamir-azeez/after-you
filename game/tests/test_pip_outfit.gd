@@ -97,6 +97,7 @@ func _run() -> void:
 	_fall_path()
 	_placement()
 	_in_frame()
+	_back_keeps_size()
 	_body_shape()
 	_animation()
 	_seed_lift()
@@ -475,6 +476,17 @@ func _in_frame() -> void:
 				if not camera.is_position_in_frustum(point): outside += 1
 			_check(outside == 0, "%s stays inside the %dx%d view: %d points outside" % [id, size.x, size.y, outside])
 			view.free()
+
+## A worn back ability or trail never changes the framing: the pip keeps its full size (it may clip instead).
+func _back_keeps_size() -> void:
+	for record_player: bool in [false, true]:
+		var plain := Camera3D.new()
+		Stage.frame(plain, Outfit.from({}), PipOutfit.STUDIO, record_player)
+		var worn := Camera3D.new()
+		Stage.frame(worn, Outfit.from({Outfit.BACK: Outfit.back_of("swap", 3), "trail": "leaves"}, true), PipOutfit.STUDIO, record_player)
+		_check(worn.position.is_equal_approx(plain.position) and worn.basis.is_equal_approx(plain.basis), "a back ability and a trail frame the pip as big as a plain one (record player %s)" % record_player)
+		plain.free()
+		worn.free()
 
 ## A body item may change the body's shape: the same pose, carry point and
 ## steps as a plain pip, and the head never replaced.
