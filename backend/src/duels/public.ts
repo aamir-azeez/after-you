@@ -36,6 +36,8 @@ export type PublicState = {
   seats: PublicSeat[];
   /** Both sides were fully seated at some point: the held extra may pay. */
   full_once?: true;
+  /** All four seats came with the post (the match queue made it): seat 0 of a side makes its room first (model.ts claimRoom). */
+  matched?: true;
   /** Seats that forfeited their held extra while the duel ran (a leave); the result adds a stall's. */
   forfeit?: number[];
 };
@@ -62,6 +64,7 @@ export function newPublicDuel(post: PublicPost, now: number): Duel {
     created_ms: now, accepted_ms: now, updated_ms: now, starter: post.players[0], sides: [blank(), blank()], ghost: null, known: [...new Set(post.known)].sort(),
     eligible: true, result: null, modifiers: [], public: { posted_ms: now, open_until_ms: now + PUBLIC_OPEN_MS, seats: [0, 1, 2, 3].map(() => ({ label: null })) } };
   seatPlayers(duel, 0, post.players, post.labels, post.looks);
+  if (post.players.length === 4) duel.public!.matched = true;
   return duel;
 }
 

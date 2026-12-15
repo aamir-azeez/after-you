@@ -1,7 +1,7 @@
 extends RefCounted
 ## The one place a game that ran out of time is told to the player (owner, 2026-12-14): an online room
 ## invite, a duel challenge nobody answered, a running duel nobody played in time, a public duel nobody
-## joined, a queue or a match found that ended with no game. Each reader (services/duels_client.gd,
+## joined, a queue or a match found that ended with no game, a queue match room with no turn for a month. Each reader (services/duels_client.gd,
 ## services/queue_client.gd, presentation/relay_lobby_flow.gd) calls `note` with what it saw; the first
 ## time for one game it keeps the game as seen and calls `listener` (main.gd posts
 ## the shared toast with `words`), never again for the same game. The seen set is per player id, in
@@ -25,9 +25,11 @@ const DUEL_NOBODY := "duel_nobody"
 const QUEUE_DUEL := "queue_duel"
 const QUEUE_FRIEND := "queue_friend"
 const INVITE := "invite"
+## A queue match room that ended after a month with no turns (the room list read it as closed and expired).
+const QUEUE_ROOM := "queue_room"
 ## Not a case to tell: the Match found popup was shown for this match (keep and seen only).
 const MATCH_SHOWN := "match_shown"
-const KINDS := [CHALLENGE_MINE, CHALLENGE_THEIRS, DUEL_STALLED, DUEL_NOBODY, QUEUE_DUEL, QUEUE_FRIEND, INVITE]
+const KINDS := [CHALLENGE_MINE, CHALLENGE_THEIRS, DUEL_STALLED, DUEL_NOBODY, QUEUE_DUEL, QUEUE_FRIEND, INVITE, QUEUE_ROOM]
 
 ## Called with (kind, extra) when a game the player has not been told about expired.
 static var listener: Callable = Callable()
@@ -64,6 +66,7 @@ static func words(kind: String, extra: Dictionary = {}) -> Dictionary:
 		DUEL_STALLED: out = {"line": PlayerCopy.EXPIRED_DUEL_STALLED, "go": PlayerCopy.EXPIRED_GO_DUEL}
 		DUEL_NOBODY: out = {"line": PlayerCopy.EXPIRED_DUEL_NOBODY, "go": PlayerCopy.EXPIRED_GO_QUEUE}
 		INVITE: out = {"line": PlayerCopy.EXPIRED_INVITE, "go": PlayerCopy.EXPIRED_GO_INVITE}
+		QUEUE_ROOM: out = {"line": PlayerCopy.EXPIRED_QUEUE_ROOM, "go": PlayerCopy.EXPIRED_GO_QUEUE}
 	if kind in [QUEUE_DUEL, QUEUE_FRIEND] and extra.get("refunded", false): out.line += " " + PlayerCopy.QUEUE_REFUND
 	return out
 

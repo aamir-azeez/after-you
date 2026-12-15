@@ -841,7 +841,7 @@ export class RoomV2 extends DurableObject<Env> {
   /**
    * A queue match room (public Play with a friend, never a duel's) that no turn has touched for QUEUE_RULES.room_idle_ms
    * ends for both players, lazily on the next read of it (no alarm, no timer): the room is erased as a trash tap does and
-   * both lists drop it. `updated_at` moves with the room's accepted writes: the match joining, each turn or pass, a hard reset.
+   * both lists show it as expired (each player removes the row themselves). `updated_at` moves with the room's accepted writes: the match joining, each turn or pass, a hard reset.
    * A finished room is a kept replay and never expires.
    */
   private async expireIdle(): Promise<void> {
@@ -849,9 +849,12 @@ export class RoomV2 extends DurableObject<Env> {
     if (!state || state.guest_id === null || !publicRoomMasks(this.ctx.storage) || duelLink(this.ctx.storage)) return;
     if (Date.now() - Date.parse(state.updated_at) < QUEUE_RULES.room_idle_ms || this.memberRoomState(state.host_id) === "finished") return;
     const members = [state.host_id, state.guest_id];
-    await this.ctx.storage.transaction(async () => { await this.eraseRoom(); });
+    await this.ctx.storage.transaction(async () => {
+      await this.eraseRoom();
+      // The tombstone says it ended by itself, so both lists read the room as expired (room-inbox.ts) rather than closed by a member.
+      this.ctx.storage.sql.exec("UPDATE room SET data=? WHERE id=1", '{"deleted":true,"expired":true}');
+    });
     pushRoomIndex(this.ctx, this.env, state.room_id, 2, members, member => this.projection(member));
-    for (const member of members) { try { await this.env.PLAYERS.getByName(member).removeRoom(state.room_id, 2); } catch (error) { logWarning("queue_room_expiry_unlink", { code: logCode(error) }); } }
   }
   /** The checks every member poll shares; a standalone poll also notes the member's history support. */
   private polledState(player: string, history: HistorySupport | undefined): Outcome<RoomStateV2> {

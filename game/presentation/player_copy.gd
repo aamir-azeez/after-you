@@ -2803,6 +2803,7 @@ const ERR_LINES := {
 	"duel_not_found": "That duel is no longer open.",
 	"duel_not_running": "That duel is no longer open.",
 	"duel_left": "That duel is no longer open.",
+	"duel_host_first": "Your teammate opens this one first. Try again in a moment.",
 	"duel_not_over": "That duel isn't over yet.",
 	"duel_finished_for_you": "You've already finished this duel.",
 	"give_up_alone": "You can't give up a duel you're playing alone.",
@@ -3975,6 +3976,7 @@ const EXPIRED_CHALLENGE_THEIRS := "A duel challenge waited for you and ended."
 const EXPIRED_DUEL_STALLED := "Nobody played in time, so your duel ended."
 const EXPIRED_DUEL_NOBODY := "Nobody joined your public duel, so it ended."
 const EXPIRED_QUEUE := "Your queue ended with no game played."
+const EXPIRED_QUEUE_ROOM := "Your match ended after a month with no turns."
 const EXPIRED_INVITE := "This invitation ran out. Ask for a new room code."
 const EXPIRED_GO_CHALLENGE := "Challenge again"
 const EXPIRED_GO_DUEL := "New duel"

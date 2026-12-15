@@ -55,6 +55,7 @@ func _initialize() -> void:
 	toast.post(ExpiredGames.words(ExpiredGames.INVITE).line, Toast.CLOCK_ICON, "Go", func() -> void: pass)
 	toast.post(ExpiredGames.words(ExpiredGames.DUEL_NOBODY).line, Toast.CLOCK_ICON, "Go", func() -> void: pass)
 	_check(toast.text == ExpiredGames.words(ExpiredGames.INVITE).line and toast._queue.size() == 1, "A second expired game waits behind the first")
+	_check(ExpiredGames.words(ExpiredGames.QUEUE_ROOM).line == PlayerCopy.EXPIRED_QUEUE_ROOM and ExpiredGames.words(ExpiredGames.QUEUE_ROOM).go == PlayerCopy.EXPIRED_GO_QUEUE, "A queue room that ran out of turns has its own line and offers a new match")
 	_check(ExpiredGames.words(ExpiredGames.QUEUE_FRIEND, {"refunded": true}).line.ends_with(PlayerCopy.QUEUE_REFUND) and not ExpiredGames.words(ExpiredGames.QUEUE_FRIEND, {}).line.ends_with(PlayerCopy.QUEUE_REFUND), "A refunded queue says the sprout is back")
 	toast.free()
 	_clean()

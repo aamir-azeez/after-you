@@ -5,6 +5,7 @@ import { applyParty, blankParty, giveUpFreeAt, noteLook } from "../src/duels/par
 import { replaySplits, runProgress, stageProgress, validPenalty, validSplits } from "../src/duels/ticks";
 import { stageShares } from "../src/leaderboards/run";
 import { timelineShares } from "../src/v2/open-turns";
+import { SEAT_ZERO_FIRST_MS } from "../src/duels/rules";
 import { newPublicDuel, openSeats, publicWaitingSlot } from "../src/duels/public";
 import { encodeBlob } from "../src/blob-codec";
 import type { CheckpointV2 } from "../src/v2/protocol";
@@ -518,6 +519,21 @@ describe("public waiting seat", () => {
     const duel = running();
     progress(duel, { ...note("ra", 2, 30, false, 1), turn: null }, T0 + 10_000);
     expect([publicWaitingSlot(duel, duel.sides[0]), viewFor(duel, A2)!.sides[0].turn]).toEqual([-1, null]);
+  });
+});
+
+describe("a public duel side's room", () => {
+  const make = () => newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1, A2, B1, B2], labels: [null, null, null, null], known: [] }, T0);
+  it("is made by seat 0 first: seat 1 waits, then joins its room, and is let through when seat 0 never comes", () => {
+    const duel = make();
+    expect(claimRoom(duel, A2, { room_id: "r2", invite_code: "i2" }, T0 + 1)).toMatchObject({ ok: false, code: "duel_host_first" });
+    expect(duel.sides[0]!.room).toBeNull();
+    // Seat 0 opens: its room is the side's, and seat 1 then gets it to join.
+    expect(claimRoom(duel, A1, { room_id: "r1", invite_code: "i1" }, T0 + 2)).toMatchObject({ ok: true, value: { room_id: "r1", host: A1 } });
+    expect(claimRoom(duel, A2, { room_id: "r2", invite_code: "i2" }, T0 + 3)).toMatchObject({ ok: true, value: { room_id: "r1", host: A1 } });
+    // The other side is its own: seat 1 there waits too, and nobody is held forever when seat 0 stays away.
+    expect(claimRoom(duel, B2, { room_id: "rb2", invite_code: "ib2" }, T0 + 4)).toMatchObject({ ok: false, code: "duel_host_first" });
+    expect(claimRoom(duel, B2, { room_id: "rb2", invite_code: "ib2" }, T0 + SEAT_ZERO_FIRST_MS)).toMatchObject({ ok: true, value: { room_id: "rb2", host: B2 } });
   });
 });
 

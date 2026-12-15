@@ -382,14 +382,17 @@ describe("the match queue", () => {
       vi.setSystemTime(t0 + 30 * DAYS + 60_000);
       expect(await codeOf(stage(first, b))).toBe("404 room_not_found");
       expect(await codeOf(stage(first, a))).toBe("404 room_not_found");
-      expect(await links(a)).not.toContain(first);
-      expect(await links(b)).not.toContain(first);
+      // Both lists keep the row, read as closed and expired (told once by the app), and the room holds no turns.
+      for (const who of [a, b]) {
+        const rooms = (await ok<{ rooms: { room_id: string; status: string; expired?: true }[] }>(call("/v1/room-inbox", "GET", who, undefined, ON, { "X-AfterYou-Room-Inbox": "2" }))).rooms;
+        expect(rooms.find(row => row.room_id === first)).toMatchObject({ status: "closed", expired: true });
+      }
       expect((await stage(second, c)).status).toBe(200);
-      expect(await links(c)).toContain(second);
+      expect((await ok<{ rooms: { room_id: string; status: string }[] }>(call("/v1/room-inbox", "GET", c, undefined, ON, { "X-AfterYou-Room-Inbox": "2" }))).rooms.find(row => row.room_id === second)?.status).not.toBe("closed");
       // 30 days after that turn it ends too.
       vi.setSystemTime(t0 + 59 * DAYS + 60_000);
       expect(await codeOf(stage(second, d))).toBe("404 room_not_found");
-      expect(await links(d)).not.toContain(second);
+      expect((await ok<{ rooms: { room_id: string; expired?: true }[] }>(call("/v1/room-inbox", "GET", d, undefined, ON, { "X-AfterYou-Room-Inbox": "2" }))).rooms.find(row => row.room_id === second)?.expired).toBe(true);
     } finally { vi.useRealTimers(); }
   });
 

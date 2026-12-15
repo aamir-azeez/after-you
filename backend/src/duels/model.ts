@@ -1,6 +1,6 @@
 import { fail, ok, type Outcome } from "../protocol";
 import type { ChapterKey } from "../v2/chapter-types";
-import { CHALLENGE_TTL_MS, PROOF_WAIT_MS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "./rules";
+import { CHALLENGE_TTL_MS, PROOF_WAIT_MS, ROOM_CLAIM_TAKEOVER_MS, SEAT_ZERO_FIRST_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "./rules";
 import { enterSeat, forfeitSide, giveUpMode, openSeats, publicDeadlines, publicForget, publicKnown, publicLeave, publicSeatsView, publicView, publicWaitingSlot, stallForfeits, type PublicState } from "./public";
 import { keptLook, servedLook } from "../leaderboards/run-looks";
 import type { Look } from "../pollen/catalog";
@@ -355,7 +355,8 @@ export function decline(duel: Duel, player: string, now: number): Outcome<Duel> 
  * The first member of a side to open the duel claims its room with the room
  * they are about to create; everyone after gets that room, to join. A claim
  * whose room never appeared (`roomAbsent`, checked by the caller) passes to
- * either member after ROOM_CLAIM_TAKEOVER_MS. Answers the side's room.
+ * either member after ROOM_CLAIM_TAKEOVER_MS. In a duel the match queue made, seat 0 claims first: seat 1 is refused (duel_host_first)
+ * until seat 0 has claimed or SEAT_ZERO_FIRST_MS passed. Answers the side's room.
  */
 export function claimRoom(duel: Duel, player: string, proposal: { room_id: string; invite_code: string }, now: number, roomAbsent = false): Outcome<SideRoom> {
   const index = sideOf(duel, player);
@@ -364,6 +365,8 @@ export function claimRoom(duel: Duel, player: string, proposal: { room_id: strin
   if (duel.status !== "running") return fail(409, "duel_not_running");
   const side = duel.sides[index as 0 | 1]!;
   if (side.left) return fail(409, "duel_left");
+  // A queue-made duel's seat 0 makes the room (the later joiner plays first): seat 1 waits for them, for a while.
+  if (duel.public?.matched && side.room === null && side.members[0] !== null && side.members[0] !== player && now - duel.created_ms < SEAT_ZERO_FIRST_MS) return fail(409, "duel_host_first");
   const stale = side.room !== null && side.room.room_id !== proposal.room_id && side.revision === 0 && roomAbsent && now - side.room.claimed_ms >= ROOM_CLAIM_TAKEOVER_MS;
   if (side.room === null || stale) {
     side.room = { room_id: proposal.room_id, invite_code: proposal.invite_code, host: player, claimed_ms: now };
