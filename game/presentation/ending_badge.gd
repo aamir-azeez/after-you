@@ -1,8 +1,8 @@
 extends Control
 ## A turn ending's round badge (turn_endings.gd): the spirit's head drawn flat
 ## with the ending's expression (empty_state_art.gd, the game's own face
-## shapes) and the picture of what ended the turn (PICTURES): bubbles, spray, a falling,
-## floating or thrown item, a clock, a slip on a pebble, a ring arrow. Drawn once; nothing moves, so Reduce motion needs nothing.
+## shapes) and the picture of what ended the turn (PICTURES): bubbles, a pit, a falling,
+## floating or thrown item, a clock, a padlock, a ring arrow. Drawn once; nothing moves, so Reduce motion needs nothing.
 ##   var badge := EndingBadge.new(); badge.setup(ending, 118.0)
 const Art = preload("res://presentation/empty_state_art.gd")
 const RIM := Color("2a6d70")
@@ -14,24 +14,13 @@ const BUBBLE := Color("eceddb")
 ## where it looks, the water line's height when there is water, and the `_draw_<draw>` that adds the cause.
 const PICTURES := {
 	"bubbles": {"draw": "bubbles", "water": 0.30},
-	"splash": {"draw": "splash", "water": 0.30},
 	"dropped": {"draw": "dropped", "head": Vector2(-0.2, -0.05), "half": 0.46, "look": Vector2(1.0, 1.0)},
-	"floated": {"draw": "floated", "head": Vector2(-0.22, -0.2), "half": 0.44, "look": Vector2(1.0, 1.0), "water": 0.42},
 	"thrown": {"draw": "thrown", "head": Vector2(-0.2, 0.02), "half": 0.46, "look": Vector2(1.0, -0.6)},
 	"clock": {"draw": "clock", "head": Vector2(-0.2, -0.05), "half": 0.46},
-	"slipped": {"draw": "slipped", "head": Vector2(-0.16, -0.14), "half": 0.46, "tilt": 0.32, "look": Vector2(1.0, 0.8)},
-	"again": {"draw": "again", "head": Vector2(0.0, 0.0), "half": 0.42},
-	# Scratch options (options-2.png), one name each so a pick is a one-line wire-up.
-	"slip_rope": {"draw": "slip_rope", "head": Vector2(-0.1, -0.2), "half": 0.46, "look": Vector2(0.4, 1.0)},
-	"slip_stone": {"draw": "slip_stone", "head": Vector2(0.0, -0.32), "half": 0.42, "look": Vector2(0.0, 1.0)},
-	"slip_ladder": {"draw": "slip_ladder", "head": Vector2(-0.34, 0.3), "half": 0.42, "look": Vector2(1.0, 0.7)},
 	"slip_lock": {"draw": "slip_lock", "head": Vector2(-0.2, -0.05), "half": 0.46},
-	"fell_cliff": {"draw": "fell_cliff", "head": Vector2(-0.4, 0.3), "half": 0.4, "look": Vector2(1.0, -1.0)},
+	"again": {"draw": "again", "head": Vector2(0.0, 0.0), "half": 0.42},
 	"fell_pit": {"draw": "fell_pit", "head": Vector2(0.0, 0.2), "half": 0.4, "look": Vector2(0.0, -1.0)},
-	"fell_stone": {"draw": "fell_stone", "head": Vector2(-0.34, 0.2), "half": 0.4, "look": Vector2(1.0, -0.5), "water": 0.42},
-	"float_shore": {"draw": "float_shore", "head": Vector2(-0.46, 0.02), "half": 0.4, "look": Vector2(1.0, 0.4), "water": 0.3},
 	"float_dock": {"draw": "float_dock", "head": Vector2(-0.46, -0.06), "half": 0.4, "look": Vector2(1.0, 0.4), "water": 0.3},
-	"float_bob": {"draw": "float_bob", "head": Vector2(-0.22, -0.2), "half": 0.44, "look": Vector2(1.0, 1.0), "water": 0.42},
 }
 
 var _ending: Dictionary = {}
@@ -70,16 +59,6 @@ func _draw_bubbles(center: Vector2, radius: float, _level: float) -> void:
 	for spec: Array in [[0.55, -0.62, 0.07], [0.68, -0.40, 0.05], [0.40, -0.80, 0.04]]:
 		draw_arc(center + Vector2(float(spec[0]), float(spec[1])) * radius, float(spec[2]) * radius, 0.0, TAU, 16, Color(BUBBLE, 0.9), maxf(1.5, radius * 0.025), true)
 
-## A spirit that fell in: filled drops thrown up, and a fan of spray at the water line.
-func _draw_splash(center: Vector2, radius: float, level: float) -> void:
-	for spec: Array in [[-0.66, -0.34, 0.07], [0.7, -0.5, 0.06], [-0.46, -0.72, 0.045], [0.52, -0.78, 0.04]]:
-		Art.fill(self, Transform2D(0.0, Vector2(radius, radius), 0.0, center + Vector2(float(spec[0]), float(spec[1])) * radius), Art.ellipse(Vector2.ZERO, Vector2(float(spec[2]), float(spec[2]) * 1.25)), Color(LINE, 0.95))
-	for side: float in [-1.0, 1.0]:
-		for angle: float in [-0.5, -0.1, 0.3]:
-			var from := Vector2(center.x + side * radius * 0.7, level)
-			var tip := from + Vector2(side * sin(angle), -cos(angle)) * radius * 0.2
-			draw_line(from, tip, LINE, maxf(2.0, radius * 0.035), true)
-
 ## The thing a spirit lost: a small gold pack with a lid, a strap and a handle, in the badge's own flat colours.
 func _item(center: Vector2, radius: float, grow: float, tilt: float) -> void:
 	var at := Transform2D(tilt, Vector2(radius, radius) * grow, 0.0, center)
@@ -98,13 +77,6 @@ func _draw_dropped(center: Vector2, radius: float, _level: float) -> void:
 	for x: float in [0.4, 0.58, 0.76]:
 		draw_line(center + Vector2(x, -0.12 - 0.1 * float(x == 0.58)) * radius, center + Vector2(x, 0.1 - 0.1 * float(x == 0.58)) * radius, LINE, maxf(2.0, radius * 0.04), true)
 	_item(center + Vector2(0.5, 0.4) * radius, radius, 0.27, 0.35)
-
-## An item carried off by the water: it rides the surface to the side with ripples behind it.
-func _draw_floated(center: Vector2, radius: float, level: float) -> void:
-	var at := Vector2(center.x + radius * 0.46, level - radius * 0.08)
-	_item(at, radius, 0.27, -0.2)
-	for reach: float in [0.17, 0.3]:
-		draw_arc(at + Vector2(0.0, radius * 0.2), radius * reach, PI * 0.15, PI * 0.85, 10, Color(LINE, 0.9), maxf(1.5, radius * 0.03), true)
 
 ## An item thrown: a dotted arc from the spirit up and away, the item at its end.
 func _draw_thrown(center: Vector2, radius: float, _level: float) -> void:
@@ -144,16 +116,6 @@ func _water(center: Vector2, radius: float, level: float) -> PackedVector2Array:
 		points.append(center + Vector2(cos(angle), sin(angle)) * radius)
 	return points
 
-## A smooth pebble the spirit slid on, with speed lines behind its feet (a Hard turn that could not be kept).
-func _draw_slipped(center: Vector2, radius: float, _level: float) -> void:
-	for spec: Array in [[0.46, -0.45, -0.22], [0.56, -0.38, -0.12], [0.66, -0.45, -0.2]]:
-		draw_line(center + Vector2(float(spec[1]), float(spec[0])) * radius, center + Vector2(float(spec[2]), float(spec[0])) * radius, LINE, maxf(2.0, radius * 0.04), true)
-	var at := Transform2D(-0.12, Vector2(radius, radius), 0.0, center + Vector2(0.4, 0.55) * radius)
-	var stone := Art.ellipse(Vector2.ZERO, Vector2(0.36, 0.2))
-	Art.edged(self, at, stone, maxf(1.5, radius * 0.03), Art.INK)
-	Art.fill(self, at, stone, Art.STEP.lightened(0.25))
-	Art.fill(self, at, Art.ellipse(Vector2(-0.08, -0.05), Vector2(0.12, 0.045)), Art.PAPER)
-
 ## A ring arrow curling round the spirit: a stage started over (Hard).
 func _draw_again(center: Vector2, radius: float, _level: float) -> void:
 	var start := deg_to_rad(-35.0)
@@ -166,8 +128,6 @@ func _draw_again(center: Vector2, radius: float, _level: float) -> void:
 	var along := (tip - points[points.size() - 2]).normalized()
 	var side := along.orthogonal()
 	draw_colored_polygon(PackedVector2Array([tip + along * radius * 0.24, tip + side * radius * 0.17, tip - side * radius * 0.17]), LINE)
-
-# --- Scratch options (options-2.png). Shapes are in radii from the disc's centre, y down. ---
 
 ## The disc, for cutting shapes that run past the rim.
 func _disc() -> PackedVector2Array:
@@ -183,15 +143,6 @@ func _solid(center: Vector2, radius: float, points: PackedVector2Array, color: C
 		if edged: Art.edged(self, at, part, maxf(1.5, radius * 0.03), Art.INK)
 		Art.fill(self, at, part, color)
 
-## The shape `points` turned by `angle` about `pivot` and moved so the pivot sits at `to`.
-func _moved(points: PackedVector2Array, pivot: Vector2, angle: float, to: Vector2) -> PackedVector2Array:
-	return Transform2D(angle, to) * _shifted(points, pivot)
-
-func _shifted(points: PackedVector2Array, pivot: Vector2) -> PackedVector2Array:
-	var out := PackedVector2Array()
-	for point in points: out.append(point - pivot)
-	return out
-
 ## Earth with a grass top, cut to the disc.
 func _ground(center: Vector2, radius: float, x: float, y: float, w: float, h: float) -> void:
 	_solid(center, radius, _rect(x, y, w, h), Art.CLIFF)
@@ -200,43 +151,6 @@ func _ground(center: Vector2, radius: float, x: float, y: float, w: float, h: fl
 ## The rim drawn over whatever ran past it.
 func _rim(center: Vector2, radius: float) -> void:
 	draw_arc(center, radius * 0.97, 0.0, TAU, 64, RIM, radius * 0.08, true)
-
-## A rope parted in two, both ends frayed, drooping below the spirit.
-func _draw_slip_rope(center: Vector2, radius: float, _level: float) -> void:
-	var rope := Color("d2b676")
-	for side: float in [-1.0, 1.0]:
-		var path := PackedVector2Array()
-		for step in range(9):
-			var t := float(step) / 8.0
-			path.append(center + Vector2(side * lerpf(0.2, 0.6, t), 0.5 + t * t * 0.16 + t * 0.02) * radius)
-		draw_polyline(path, Art.INK, radius * 0.17, true)
-		draw_polyline(path, rope, radius * 0.115, true)
-		for index in range(1, 8, 2):
-			var dash := path[index]
-			draw_line(dash + Vector2(-0.025, -0.05) * radius, dash + Vector2(0.025, 0.05) * radius, Art.INK, maxf(1.5, radius * 0.025), true)
-		for spread: float in [-0.9, 0.0, 0.9]:
-			var tip := path[0] + Vector2(-side * 0.11, spread * 0.09) * radius
-			draw_line(path[0], tip, Art.INK, maxf(3.0, radius * 0.06), true)
-			draw_line(path[0], tip, rope, maxf(1.5, radius * 0.03), true)
-
-## A stepping stone split down the middle on the ground: the two halves lean apart.
-func _draw_slip_stone(center: Vector2, radius: float, _level: float) -> void:
-	_ground(center, radius, -1.0, 0.72, 2.0, 0.5)
-	var stone := Geometry2D.intersect_polygons(Art.ellipse(Vector2.ZERO, Vector2(0.42, 0.3)), _rect(-1.0, -1.0, 2.0, 1.12))[0]
-	var stone_color := Art.STEP.lightened(0.25)
-	for side: float in [-1.0, 1.0]:
-		var half := Geometry2D.intersect_polygons(stone, _rect(0.0 if side > 0.0 else -1.0, -1.0, 1.0, 2.0))[0]
-		_solid(center, radius, _moved(half, Vector2(side * 0.3, 0.2), side * 0.05, Vector2(side * 0.31, 0.7)), stone_color)
-	_rim(center, radius)
-
-## A ladder standing on the ground with one rung gone.
-func _draw_slip_ladder(center: Vector2, radius: float, _level: float) -> void:
-	_ground(center, radius, -1.0, 0.66, 2.0, 0.5)
-	for x: float in [0.4, 0.76]:
-		_solid(center, radius, Art.round_rect(Rect2(x - 0.045, -0.3, 0.09, 1.0), 0.04), Art.SAND)
-	for y: float in [-0.15, 0.03, 0.57]:
-		_solid(center, radius, Art.round_rect(Rect2(0.4, y - 0.035, 0.36, 0.07), 0.03), Art.SAND.darkened(0.12))
-	_rim(center, radius)
 
 ## A gold padlock beside the spirit: the turn is locked out, not kept.
 func _draw_slip_lock(center: Vector2, radius: float, _level: float) -> void:
@@ -254,30 +168,11 @@ func _draw_slip_lock(center: Vector2, radius: float, _level: float) -> void:
 	Art.fill(self, at, Art.ellipse(Vector2(0.0, 0.14), Vector2(0.1, 0.1)), Art.INK)
 	Art.fill(self, at, Art.round_rect(Rect2(-0.04, 0.14, 0.08, 0.28), 0.03), Art.INK)
 
-## A tall cliff the spirit fell from, the spirit at its foot looking up.
-func _draw_fell_cliff(center: Vector2, radius: float, _level: float) -> void:
-	_ground(center, radius, -1.0, 0.6, 2.0, 0.5)
-	_ground(center, radius, 0.3, -0.3, 1.0, 1.5)
-	_rim(center, radius)
-
 ## A pit in the ground, the spirit down in it.
 func _draw_fell_pit(center: Vector2, radius: float, _level: float) -> void:
 	_solid(center, radius, _rect(-0.5, 0.25, 1.0, 1.0), Color(RIM, 0.9), false)
 	_ground(center, radius, -1.0, 0.25, 0.5, 1.0)
 	_ground(center, radius, 0.5, 0.25, 0.5, 1.0)
-	_rim(center, radius)
-
-## A stepping stone the spirit fell off, standing in the water beside it.
-func _draw_fell_stone(center: Vector2, radius: float, level: float) -> void:
-	var y := (level - center.y) / radius
-	_solid(center, radius, _moved(Art.ellipse(Vector2.ZERO, Vector2(0.34, 0.2)), Vector2.ZERO, 0.0, Vector2(0.56, y - 0.02)), Art.STEP.lightened(0.25))
-	draw_polygon_water_over(center, radius, level, 0.2, 0.95)
-
-## The bank the spirit stands on, with the item out on the water.
-func _draw_float_shore(center: Vector2, radius: float, level: float) -> void:
-	_item(Vector2(center.x + radius * 0.5, level - radius * 0.07), radius, 0.27, -0.2)
-	draw_polygon_water_over(center, radius, level, 0.2, 0.8)
-	_ground(center, radius, -1.0, 0.3, 1.0, 1.0)
 	_rim(center, radius)
 
 ## A dock with the item drifting off the end.
@@ -288,11 +183,6 @@ func _draw_float_dock(center: Vector2, radius: float, level: float) -> void:
 		_solid(center, radius, Art.round_rect(Rect2(x - 0.05, 0.3, 0.1, 0.55), 0.03), Art.SAND.darkened(0.2))
 	_solid(center, radius, Art.round_rect(Rect2(-1.0, 0.22, 0.9, 0.13), 0.03), Art.SAND)
 	_rim(center, radius)
-
-## The item bobbing low in the water, no ripples.
-func _draw_float_bob(center: Vector2, radius: float, level: float) -> void:
-	_item(Vector2(center.x + radius * 0.34, level - radius * 0.06), radius, 0.3, -0.18)
-	draw_polygon_water_over(center, radius, level, 0.0, 0.7)
 
 ## Water drawn again over the foot of an item so it sits in the water, not on it (the same colour the translucent water shows).
 func draw_polygon_water_over(center: Vector2, radius: float, level: float, from_x: float, to_x: float) -> void:
