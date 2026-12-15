@@ -521,7 +521,7 @@ const RAW_PAIR_ALLOWED := {
 const HopPathScript = preload("res://core/physical/hop_path.gd")
 const CarriedItemsScript = preload("res://core/physical/carried_items.gd")
 const HandsSignsScript = preload("res://presentation/kit/hands_signs.gd")
-const GUARD_SUITES := ["shared_paths", "full_screen_bleed", "pollen_mark", "connectivity", "owner_marks", "pair_tags", "fall_effect", "piece_styles", "open_hints", "contact_shadows", "throw_look", "open_turns_replays_1", "open_turns_rooms_1", "hop_path", "hop_row", "preview_skip"]
+const GUARD_SUITES := ["shared_paths", "full_screen_bleed", "pollen_mark", "connectivity", "owner_marks", "pair_tags", "fall_effect", "piece_styles", "open_hints", "contact_shadows", "throw_look", "open_turns_replays_1", "open_turns_rooms_1", "hop_path", "hop_row", "preview_skip", "duel_keepsakes"]
 ## (ac) The screens that play a recorded turn, each with the controls' Fast-forward and Skip to end.
 const PLAYBACK_SURFACES := ["res://relay_preview.gd", "res://presentation/shared_replay_view.gd"]
 const PLAYBACK_STARTS := "\\.(?:begin_replay|begin_playback)\\("
@@ -615,6 +615,7 @@ func _initialize() -> void:
 	_mix()
 	_thrown()
 	_stage_turns()
+	_coop_keepsakes()
 	_playback_controls()
 	_suites()
 	for id: String in KNOWN_FAILURES:
@@ -1615,6 +1616,31 @@ func _unread_dots() -> void:
 	for path: String in ["res://presentation/home_menu.gd", "res://presentation/wardrobe_page.gd", "res://presentation/world_picker.gd", "res://presentation/duels/duels_screen.gd", "res://presentation/friends_screen.gd", "res://presentation/room_hub_screen.gd"]:
 		_check(_sources.get(path, "").contains("preload(\"" + kit + "\")"), "%s shows unread news without the kit dot" % path)
 	_check(users >= 6, "The unread dot has its screens")
+
+# (ag) Co-op keepsakes ---------------------------------------------------------
+
+## Every co-op finish (a friend room, a public queue room, a duel's room: all one kind of room) marks keepsakes
+## through HomeKeepsakes.record_friend_prefix and nothing else: only the room coordinator's accepted-snapshot path and
+## the replay collection's backfill call it, and the coordinator's call sits under no duel, public or queue test, so
+## a mode never decides alone whether its clear counts. Only home_keepsakes.gd awards (_award, _dispatch).
+const COOP_KEEPSAKE_CALLERS := ["res://services/relay_room_coordinator.gd", "res://services/shared_replay_collection.gd"]
+func _coop_keepsakes() -> void:
+	var callers: Array[String] = []
+	for path: String in _sources:
+		if path.begins_with("res://tests/") or path == "res://services/home_keepsakes.gd": continue
+		var source: String = _sources[path]
+		_check(_found("\\.(?:_award|_dispatch)\\(", source) == 0, "%s awards a keepsake itself: record through HomeKeepsakes.record_friend_prefix or record_solo_prefix" % path)
+		if source.contains("record_friend_prefix("): callers.append(path)
+	callers.sort()
+	_check(callers == COOP_KEEPSAKE_CALLERS, "record_friend_prefix callers are %s, want %s: a co-op finish records through the room coordinator or the replay collection alone" % [callers, COOP_KEEPSAKE_CALLERS])
+	var lines: PackedStringArray = _sources["res://services/relay_room_coordinator.gd"].split("\n")
+	var calls := 0
+	for index in range(lines.size()):
+		if not lines[index].contains("record_friend_prefix("): continue
+		calls += 1
+		var gate: String = lines[index - 1] + lines[index]
+		_check(_found("(?i)duel|public|queue|stranger", gate) == 0, "The coordinator's record_friend_prefix call is gated by a mode (%s): every co-op finish counts alike" % gate.strip_edges())
+	_check(calls == 2, "The coordinator records a co-op finish at its two places (a receipt and an accepted snapshot)")
 
 # Helpers --------------------------------------------------------------------
 
