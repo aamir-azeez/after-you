@@ -378,6 +378,7 @@ const ENERGY_METER := "res://presentation/duels/energy_meter.gd"
 const ENERGY_METER_SURFACES := {
 	"res://presentation/duels/duel_energy_flow.gd": "the Duels lobby header's pill (meter())",
 	"res://presentation/duels/energy_out_card.gd": "the out-of-energy card's meter",
+	"res://presentation/room_hub_flow.gd": "Play with a friend's Public side, at the header's right (the same pill)",
 }
 ## (r) The one chapter picker, and each screen that builds one with where.
 const CHAPTER_PICKER := "res://presentation/world_picker.gd"
