@@ -377,10 +377,12 @@ static func run_reaction_path(method: int, path: String) -> bool:
 	var parts := path.split("/")
 	return method == HTTPClient.METHOD_GET and path.begins_with("/v2/rooms/") and parts.size() == 5 and parts[3].length() == 22 and parts[4] == "end-reactions"
 
-## The requests that ask for Pollen: the capability and a room's turns.
+## The requests that ask for Pollen: the capability, a room's turns, and a room's
+## read (which carries this player's stage receipts while the server pays per stage).
 static func pollen_path(method: int, path: String) -> bool:
 	if path == "/v2/capabilities": return method == HTTPClient.METHOD_GET
 	var parts := path.split("/")
+	if method == HTTPClient.METHOD_GET: return path.begins_with("/v2/rooms/") and parts.size() == 4 and parts[3].length() == 22
 	return method == HTTPClient.METHOD_POST and path.begins_with("/v2/rooms/") and parts.size() == 5 and parts[3].length() == 22 and parts[4] == "turns"
 
 ## The requests that ask for looks: the capability, a room's read and turns (as

@@ -66,15 +66,16 @@ static func rows(receipt: Dictionary, full_journey: bool = true, fruits: bool = 
 			# A friend duel's turn: its premium, as the duel result page names it (duel_model.gd pay_lines).
 			if int(turn.get("duel", 0)) > 0: out.append(_row("duel", PlayerCopy.DUEL_PAY_PREMIUM % int(turn.duel_percent), PollenMoney.grouped(int(turn.duel)), true))
 			if sunshine_row: out.append(_row("sunshine", PlayerCopy.FRUIT_SUNSHINE_ROW, PollenMoney.grouped(sunshine), true))
-		# This turn: everything but a bloom's extra, which the bloom row adds.
-		out.append(_row("total", PlayerCopy.POLLEN_ROW_THIS_TURN, PollenMoney.grouped(int(turn.total) - int(turn.bloom_extra)), true))
+		# This turn (This stage, for a completed stage's pay): everything but a bloom's extra, which the bloom row adds.
+		var stage: bool = turn.get("stage", false) == true
+		out.append(_row("total", PlayerCopy.POLLEN_ROW_THIS_STAGE if stage else PlayerCopy.POLLEN_ROW_THIS_TURN, PollenMoney.grouped(int(turn.total) - int(turn.bloom_extra)), true))
 		if int(turn.bloom) > 1: out.append(_row("bloom", PlayerCopy.POLLEN_BLOOM % int(turn.bloom), PollenMoney.grouped(int(turn.total)), true))
 		# A public duel turn's duel extra, held outside the total until the duel ends.
 		if int(turn.get("duel_held", 0)) > 0: out.append(_row("reason", PlayerCopy.POLLEN_ROW_DUEL_HELD % PollenMoney.grouped(int(turn.duel_held))))
 		match str(turn.get("reason", "")):
 			"repeat": out.append(_row("reason", PlayerCopy.POLLEN_REPEAT))
-			"bank_empty": out.append(_row("reason", PlayerCopy.POLLEN_BANK_EMPTY))
-			"late": out.append(_row("reason", PlayerCopy.POLLEN_LATE))
+			"bank_empty": out.append(_row("reason", PlayerCopy.POLLEN_BANK_EMPTY_STAGES if stage else PlayerCopy.POLLEN_BANK_EMPTY))
+			"late": out.append(_row("reason", PlayerCopy.POLLEN_LATE_STAGE if stage else PlayerCopy.POLLEN_LATE))
 	var item: Dictionary = receipt.get("item_bloom", {})
 	if item.has("item_id"):
 		var named := Catalog.display_name(str(item.item_id))

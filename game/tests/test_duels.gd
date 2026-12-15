@@ -102,6 +102,7 @@ func _model() -> void:
 	var quiet := DuelModel.pay_lines(pay, {}, false)
 	_check(quiet.total == 1071 and quiet.lines.size() == 2, "where Full Journey is not named, the boost folds into the turns line")
 	_check(DuelModel.pay_lines({}, {"amount": 0, "counted": false, "reason": "same_pair"}).lines[0][0] == PlayerCopy.DUEL_PAY_WIN_SAME, "a win that did not count says why")
+	_check(DuelModel.pay_lines({}, {"amount": 125, "counted": true, "reason": "repeat_pair"}).lines[0] == [PlayerCopy.DUEL_PAY_WIN_SMALLER, 125], "a repeat win over the same pair says its bonus is smaller")
 	# A public win's goals line, from the server's answers: the second win over a pair that week, the third, and the next week.
 	var goals: Array = [{"amount": 0, "counted": false, "reason": "same_pair"}, {"amount": 0, "counted": false, "reason": "same_pair", "goal_reason": "same_pair"}, {"amount": 250, "counted": true}]
 	_check(goals.map(func(answer: Dictionary) -> String: return DuelModel.goal_line(Client._bonus(answer))) == ["", PlayerCopy.PUBLIC_WIN_NOT_COUNTED, ""], "only a win past two over the same pair a week says it counts toward no goal")

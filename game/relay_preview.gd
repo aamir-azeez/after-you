@@ -1164,7 +1164,8 @@ func _add_news(parent: VBoxContainer, news: Dictionary, card: bool = false) -> v
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	parent.add_child(heading)
 	RoomPageBuilder.waiting_lines(parent, str(news.get("sub", "")), "", PackedStringArray())
-	if news.get("pollen", true): _add_pollen_line(parent)
+	# The stage just kept is the stage cleared card: under stage pay it shows the stage's Pollen, whoever closed it.
+	if news.get("pollen", true): _add_pollen_line(parent, _stage_result() if str(news.heading) == str(chapter.checkpoint_title) else {})
 	if not card: return
 	for index in range(parent.get_child_count() - before): parent.move_child(parent.get_child(before + index), index)
 
@@ -1341,6 +1342,15 @@ func _add_pollen_line(parent: Container, receipt: Dictionary = {}) -> void:
 	# Pollen arriving sparkles once, the first time its line shows.
 	if line.has_meta(PollenResultLine.FIRST_SHOWN) and is_instance_valid(soundscape): soundscape.play_fixed_cue("ui_pollen")
 
+## Stage pay (services/pollen_wallet.gd stage_pay): the newest stage result for
+## this room, as _add_pollen_line takes it (which shows it once), or {}.
+## The member who did not close the stage gets theirs beside a room read.
+func _stage_result() -> Dictionary:
+	if online_session == null or not online_session.has_method("nickname_scope"): return {}
+	var scope: Dictionary = online_session.nickname_scope()
+	if scope.is_empty(): return {}
+	return PollenWallet.shared().stage_result(str(scope.server), str(scope.owner), str(journey.snapshot().get("room_id", "")))
+
 ## The end card's Pollen: the finishing turn's credit, and the first clear the
 ## finish paid the friend, which their phone learns from its clear claim, often
 ## after the card is up; it joins the card then.
@@ -1360,6 +1370,9 @@ func _fill_end_pollen() -> void:
 		_end_pollen.remove_child(line)
 		line.queue_free()
 	_add_pollen_line(_end_pollen)
+	# Stage pay: the last stage's line for the member who did not close it (the closer's is the line above).
+	var stage := _stage_result()
+	if not stage.is_empty() and stage.recording_hash != str(journey.last_receipt().get("recording_hash", "")): _add_pollen_line(_end_pollen, stage)
 	_add_pollen_line(_end_pollen, PollenResultLine.room_clear(str(journey.snapshot().get("room_id", ""))))
 	_end_pollen.visible = _end_pollen.get_child_count() > 0
 
@@ -3408,25 +3421,33 @@ func _show_turn_saved() -> bool:
 	mode = "turn_saved"
 	var holder := VBoxContainer.new()
 	_add_pollen_line(holder)
-	if holder.get_child_count() == 0:
+	var receipt: Dictionary = journey.last_receipt()
+	var scope: Dictionary = online_session.nickname_scope() if online_session.has_method("nickname_scope") else {}
+	var wallet: RefCounted = PollenWallet.shared()
+	# Stage pay (services/pollen_wallet.gd stage_pay): every turn gets Turn saved with its summary and partner row and no
+	# Pollen lines; the turn that closed a stage gets the stage cleared card with the stage's Pollen instead.
+	var stage_pay: bool = not scope.is_empty() and wallet.stage_pay(str(scope.server), str(scope.owner))
+	# A turn still sending goes on at once either way: its receipt is not this turn's yet.
+	if holder.get_child_count() == 0 and (not stage_pay or (journey.has_method("pending") and not journey.pending().is_empty())):
 		holder.free()
 		mode = previous
 		return false
-	var line := holder.get_child(0)
-	holder.remove_child(line)
+	var line: Control = holder.get_child(0) if holder.get_child_count() > 0 else null
+	if line != null: holder.remove_child(line)
 	holder.free()
-	var receipt: Dictionary = journey.last_receipt()
+	var paid: Dictionary = {} if scope.is_empty() else wallet.result_for(str(scope.server), str(scope.owner), str(receipt.get("room_id", "")), str(receipt.get("recording_hash", "")))
+	var cleared: bool = line != null and Typed.as_dict(paid.get("turn")).get("stage", false) == true
 	var partner := _waiting_partner_name(journey.snapshot())
 	var shown_partner := partner if not partner.is_empty() else FriendNicknames.FALLBACK
 	# A first turn leaves a path for the friend; a following one is played with them.
-	var card := _plain_card(PlayerCopy.POLLEN_TURN_SAVED, (PlayerCopy.POLLEN_TURN_SAVED_FOR if role == "a" else PlayerCopy.POLLEN_TURN_SAVED_WITH) % [str(chapter.title), int(receipt.get("stage_index", 0)) + 1, shown_partner])
-	card.add_child(line)
+	var card := _plain_card(str(chapter.checkpoint_title), str(chapter.checkpoint_text)) if cleared else _plain_card(PlayerCopy.POLLEN_TURN_SAVED, (PlayerCopy.POLLEN_TURN_SAVED_FOR if role == "a" else PlayerCopy.POLLEN_TURN_SAVED_WITH) % [str(chapter.title), int(receipt.get("stage_index", 0)) + 1, shown_partner])
+	if line != null: card.add_child(line)
 	soundscape.duck(Soundscape.CARD_DUCK)
 	var actions := HBoxContainer.new()
 	actions.name = "TurnSavedActions"
 	actions.add_theme_constant_override("separation", 12)
 	card.add_child(actions)
-	var dropped := line.find_child("PollenItemBloom", true, false) != null
+	var dropped := line != null and line.find_child("PollenItemBloom", true, false) != null
 	var item := str(PollenResultLine.dropped_item(online_session.nickname_scope(), receipt))
 	if dropped and wear_item.is_valid() and wear_available.is_valid() and bool(wear_available.call()) and not item.is_empty():
 		var wear := _button(PlayerCopy.POLLEN_WEAR_IT, _wear_dropped.bind(item), false)

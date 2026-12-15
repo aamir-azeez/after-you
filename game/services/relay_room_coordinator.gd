@@ -76,6 +76,10 @@ var partner_name_sink: Callable
 var pollen_sink: Callable
 ## (room_id: String) -> void: this player saw the room's chapter finished (a read of a finished room).
 var pollen_finished_sink: Callable
+## (room_id: String, pollen: Dictionary, closing: String) -> void: a room read's stage receipts while the
+## server pays per stage (backend wallet.ts stageReceipts), with the hash of the turn that closed the latest
+## stage ("" when the checkpoint names none), so a stage's line reaches the member who did not close it.
+var pollen_stages_sink: Callable
 ## (partner_id: String, look: Variant) -> void: the room partner's look that came beside an
 ## accepted read or turn reply (rooms_api.gd keeps turns' own looks itself).
 var partner_look_sink: Callable
@@ -667,10 +671,18 @@ func refresh() -> bool:
 		_note_partner_name(response)
 		_note_partner_look(response)
 		_note_packed(response)
+		# Stage pay: this member's stage receipts ride beside the read (rooms_api.gd takes them out of the room).
+		if response.get("pollen") is Dictionary and pollen_stages_sink.is_valid(): pollen_stages_sink.call(_room, response.pollen, _closing_hash())
 		# A finished room: its first clear waits to be claimed, unless this player's own turn finished it.
 		if chapter_complete() and pollen_finished_sink.is_valid(): pollen_finished_sink.call(_room)
 	return accepted
 
+
+## The turn that closed the room's latest stage: the last of an open turns
+## checkpoint's turn_hashes, or "" (no stage closed yet, or a checkpoint that names none).
+func _closing_hash() -> String:
+	var hashes: Variant = checkpoint().get("turn_hashes")
+	return str(hashes.back()) if hashes is Array and not hashes.is_empty() and int(snapshot().get("stage_index", 0)) > 0 else ""
 
 ## The room's end reactions that came beside an accepted read or turn reply
 ## (rooms_api.gd takes them out of the room), kept on this phone, and with them

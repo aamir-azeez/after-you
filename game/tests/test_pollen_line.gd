@@ -35,6 +35,8 @@ var fixtures: Dictionary = {}
 var sent: Array = []
 ## recording hash -> the turn reply's `pollen` for that turn.
 var credits: Dictionary = {}
+## Stage pay: what each player's room read carries beside the room (backend stageReceipts).
+var stage_reads: Dictionary = {}
 var checks := 0
 var failures := 0
 var wallet_path := ""
@@ -53,6 +55,7 @@ func _run() -> void:
 	PollenSurfaces.set_shared_for_tests(true)
 	await _long_line_wraps_by_words()
 	await _room_flow()
+	await _stage_flow()
 	PollenWallet.use_shared(null)
 	PollenSurfaces.set_shared_for_tests(null)
 	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
@@ -94,7 +97,9 @@ func _server(request: Dictionary, api: Online.FakeApi) -> Dictionary:
 		return _ok({"rooms": [api.server.view(owner)]})
 	if path == "/v2/rooms/" + ROOM:
 		api.server._read(owner, request.get("headers", PackedStringArray()))
-		return _ok(api.server.view(owner))
+		var read := _ok(api.server.view(owner))
+		if stage_reads.has(owner): read["pollen"] = stage_reads[owner]
+		return read
 	if "/operations/" in path:
 		# A receipt check answers the accepted turn without its credit, as the server does.
 		var key := path.get_file()
@@ -390,6 +395,87 @@ func _room_flow() -> void:
 	await _close(host)
 	api.queue_free()
 	await _settle()
+
+## Stage pay (backend STAGE_POLLEN): Turn saved keeps its summary with no Pollen
+## lines; the stage cleared card shows the stage's Pollen, at once for the player
+## who closed it and beside the room read for the friend, and the end card the same.
+func _stage_flow() -> void:
+	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
+	var path := "user://test-pollen-line-stages-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode()
+	PollenWallet.use_shared(PollenWallet.new(path))
+	var api := Online.FakeApi.new()
+	api.responder = _server.bind(api)
+	root.add_child(api)
+	var store := Online.MemoryStore.new()
+	var marker := {"schema_version": 1.0, "stage_pay": true}
+	var paid := _detailed(93.0, ["first_try"], [25.0])
+	paid.turn["stage"] = true
+	credits = {}
+	for name: String in ["relay-a", "relay-b", "garden-a", "garden-b"]: credits[fixtures[name].recording_hash] = marker
+	credits[fixtures["relay-c"].recording_hash] = paid
+	credits[fixtures["garden-c"].recording_hash] = paid
+	stage_reads = {}
+	var stage_rows := ["Base", "93", "First try (25%)", "+", "23", PlayerCopy.POLLEN_ROW_THIS_STAGE, "116"]
+
+	var host := await _open(api, store, HOST)
+	await _play(host, "relay-a")
+	_check(host.mode == "turn_saved" and _line(host) == null and _label_texts(host).has("Turn saved") and _label_texts(host).any(func(text: String) -> bool: return text.begins_with("The Relay Isles · stage 1 · your turn for")),
+		"Under stage pay a first turn's Turn saved keeps its summary with no Pollen lines: " + str(_label_texts(host)))
+	_press(host, "TurnSavedDone")
+	await _settle()
+	await _close(host)
+	var guest := await _open(api, store, GUEST)
+	await _play(guest, "relay-b")
+	_check(guest.mode == "turn_saved" and _line(guest) == null and _label_texts(guest).any(func(text: String) -> bool: return text.begins_with("The Relay Isles · stage 1 · your turn with")), "and so does a pass, naming the friend")
+	_press(guest, "TurnSavedDone")
+	await _settle()
+	await _close(guest)
+	_check(PollenWallet.shared().claims(SERVER, GUEST).is_empty() and PollenWallet.shared().claims(SERVER, HOST).is_empty(), "A turn that pays nothing itself is never claimed")
+
+	# The host closes the stage: the stage cleared card, with the stage's rows.
+	host = await _open(api, store, HOST)
+	await _play(host, "relay-c")
+	var title := str(host.chapter.checkpoint_title)
+	_check(host.mode == "turn_saved" and _label_texts(host).has(title) and not _label_texts(host).has("Turn saved") and _words(_line(host)) == stage_rows, "The closing turn shows the stage cleared card with the stage's Pollen: " + str(_label_texts(host)) + " " + str(_words(_line(host))))
+	await _check_layout(host, func() -> void: host._show_turn_saved(), "closer's stage cleared card")
+	_press(host, "TurnSavedDone")
+	await _settle()
+	_check(_line(host) == null, "Done goes on, never showing it again")
+	await _close(host)
+
+	# The guest's room read brings their share: the stage cleared news shows it, once.
+	stage_reads[GUEST] = {"schema_version": 1.0, "stages": {fixtures["relay-c"].recording_hash: paid}}
+	guest = await _open(api, store, GUEST)
+	_check(guest.mode == "ready" and guest.role == "a" and _label_texts(guest).has(title) and _words(_line(guest)) == stage_rows, "The friend's stage cleared news shows the same stage Pollen from the room read: " + str(_words(_line(guest))))
+	await _close(guest)
+	guest = await _open(api, store, GUEST)
+	_check(_line(guest) == null, "Reopening never shows it again")
+	await _play(guest, "garden-a")
+	_check(guest.mode == "turn_saved" and _line(guest) == null, "The next stage's first turn has no lines either")
+	_press(guest, "TurnSavedDone")
+	await _settle()
+	await _close(guest)
+	host = await _open(api, store, HOST)
+	await _play(host, "garden-b")
+	_press(host, "TurnSavedDone")
+	await _settle()
+	await _close(host)
+
+	# The guest finishes the chapter: the end card shows the last stage's rows once.
+	guest = await _open(api, store, GUEST)
+	await _play(guest, "garden-c")
+	_check(guest.mode == "complete" and _words(_line(guest)) == stage_rows, "The end card shows the last stage's Pollen once: " + str(_words(_line(guest))))
+	await _close(guest)
+	stage_reads[HOST] = {"schema_version": 1.0, "stages": {fixtures["garden-c"].recording_hash: paid, fixtures["relay-c"].recording_hash: paid}}
+	host = await _open(api, store, HOST)
+	_check(host.mode == "complete" and _words(_line(host)) == stage_rows, "The friend's end card shows their share of the last stage: " + str(_words(_line(host))))
+	await _close(host)
+	api.queue_free()
+	stage_reads = {}
+	await _settle()
+	PollenWallet.use_shared(null)
+	for suffix: String in ["", ".tmp", ".backup"]:
+		if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
 
 func _check(condition: bool, message: String) -> void:
 	checks += 1
