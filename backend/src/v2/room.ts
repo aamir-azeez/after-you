@@ -1044,6 +1044,7 @@ export class RoomV2 extends DurableObject<Env> {
     return { room, record: stored };
   }
   async history(player: string, support?: HistorySupport): Promise<Outcome<HistoryView>> {
+    const closed = this.strangersHistory(); if (closed) return closed;
     try {
       const room = await this.historyAccess(player, support);
       this.armOnRead();
@@ -1516,7 +1517,9 @@ export class RoomV2 extends DurableObject<Env> {
     return this.project(() => {
       if (!this.memberView(player)) return fail(404, "room_not_found");
       const view = failuresView(this.ctx.storage, this.hard, since);
-      return view ? ok(view) : fail(409, "not_hard_room");
+      if (!view) return fail(409, "not_hard_room");
+      const state = this.read();
+      return ok(state ? { ...view, ...roomMasks(this.ctx.storage, state) } : view);
     });
   }
   collection(player: string): Promise<Outcome<{ pairs: { pair_id: string; branch: number; stage_index: number; a_hash: string; b_hash: string; checkpoint_hash: string }[]; active_pair_ids: string[] }>> {
@@ -1559,8 +1562,9 @@ export class RoomV2 extends DurableObject<Env> {
       return ok(parseRow<PairV2>(row.data));
     });
   }
-  reactions(player: string, pairId: string) { return this.project(() => getPairReactions(this.ctx.storage, this.memberView(player), player, pairId)); }
-  reactionOperation(player: string, key: string) { return this.project(() => getReactionOperation(this.ctx.storage, this.memberView(player), player, key)); }
+  /** Pair reactions name their author by real id, and strangers never use them (the game has no such call): a stand-in room refuses them. */
+  reactions(player: string, pairId: string) { return this.project(() => strangersRoom(this.ctx.storage) ? fail(409, "public_duel_reactions_off") : getPairReactions(this.ctx.storage, this.memberView(player), player, pairId)); }
+  reactionOperation(player: string, key: string) { return this.project(() => strangersRoom(this.ctx.storage) ? fail(409, "public_duel_reactions_off") : getReactionOperation(this.ctx.storage, this.memberView(player), player, key)); }
   async react(player: string, pairId: string, value: unknown): Promise<Outcome<ReactionMutation>> {
     try {
       const available = await this.reactions(player, pairId); if (!available.ok) return available;
@@ -1595,8 +1599,10 @@ export class RoomV2 extends DurableObject<Env> {
     if (!state.hidden_for?.includes(player)) this.ctx.storage.sql.exec("UPDATE photos SET data=? WHERE turn_id=?", JSON.stringify({ ...state, hidden_for: [...(state.hidden_for ?? []), player] }), turn);
     return ok({ hidden: true });
   }
-  async photoDelivery(player: string, turn: string, report = false, on = true) { await this.retireIfPurging(); return await this.photoReadBlock(player, turn, report, on) ?? this.project(() => photoDelivery(this.ctx.storage, this.memberView(player), player, turn)); }
+  /** A delivery names both members by real id, and a stand-in room takes no photos (photos.ts mutatePhoto): it refuses the read and the ack. */
+  async photoDelivery(player: string, turn: string, report = false, on = true) { if (strangersRoom(this.ctx.storage)) return fail(403, "public_duel_photos_off"); await this.retireIfPurging(); return await this.photoReadBlock(player, turn, report, on) ?? this.project(() => photoDelivery(this.ctx.storage, this.memberView(player), player, turn)); }
   async acknowledgePhoto(player: string, turn: string, value: unknown) {
+    if (strangersRoom(this.ctx.storage)) return fail(403, "public_duel_photos_off");
     await this.retireIfPurging();
     try { return this.ctx.storage.transactionSync(() => acknowledgePhoto(this.ctx.storage, this.memberView(player), player, turn, value)); }
     catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
