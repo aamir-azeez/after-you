@@ -7,7 +7,7 @@ extends RefCounted
 ## - opened(): the lobby opened: a meter missing or older than its fresh time is
 ##   read with the wallet (services/pollen_client.gd flush, its energy part
 ##   through services/wallet_reply.gd), so the meter shows without a read nobody made.
-## - meter(): the lobby header's pill (energy_meter.gd), or null.
+## - meter(): the lobby header's pill (energy_meter.gd), made for every signed-in player; it hides itself while energy is off.
 ## - blocks(): a start or join tapped while the kept meter says 0 opens the
 ##   out-of-energy card at once, and nothing is sent.
 ## - refused(): what the server said instead of starting: energy_empty opens the
@@ -60,9 +60,12 @@ func opened() -> void:
 	if player.is_empty() or not store.ask_fresh(str(player.server), str(player.owner)): return
 	_read()
 
-## The lobby header's meter, or null while energy is off.
+## The lobby header's meter for the signed-in player, or null without one. It is made whether or not the
+## server's answer about energy has landed yet and shows itself the moment a meter is kept (full or not), so
+## opening Duels before that answer never leaves the header without it; with energy off it stays hidden.
 func meter() -> Control:
-	return EnergyMeter.pill(store, scope()) if shown() else null
+	var player := scope()
+	return EnergyMeter.pill(store, player) if not player.is_empty() else null
 
 ## A start or join tapped on `page` from `control`: true (and the out-of-energy
 ## card opens) when the kept meter says none is left, so nothing is sent.
@@ -114,7 +117,11 @@ func refill(page: CanvasLayer, opener: Control = null) -> void:
 
 ## Reads the wallet for the meter (its stale mark makes the flush read it).
 func _read() -> void:
-	var pollen: Variant = host().get("pollen_client")
+	read_wallet(host())
+
+## The one wallet read a screen with the meter asks for through `main` (the pollen client dedups a read already out).
+static func read_wallet(main: Node) -> void:
+	var pollen: Variant = main.get("pollen_client")
 	if pollen != null and pollen.has_method("flush"): pollen.flush()
 
 ## Says `words` right under the row `control` sits in (the nearest column

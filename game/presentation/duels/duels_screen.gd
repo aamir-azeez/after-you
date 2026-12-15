@@ -66,8 +66,8 @@ var view_player: Callable
 var view_friend: Callable
 ## The party's room boost percent this phone knows of (this player's own Full Journey).
 var boost_percent := 0
-## The energy meter's pill beside the title (presentation/duels/energy_meter.gd), or null while
-## the server charges no energy; set by the flow before the lobby opens.
+## The energy meter's pill beside the title (presentation/duels/energy_meter.gd); set by the flow before
+## the lobby opens. It hides itself while the server charges no energy or no meter is kept yet.
 var energy_meter: Control = null
 ## Whether starting and joining cost energy: the cost chips show only then.
 var energy_cost := false
@@ -96,7 +96,6 @@ var _tab_row: HBoxContainer
 
 func page_name() -> String: return "DuelsScreen"
 func title_text() -> String: return PlayerCopy.DUELS_TITLE
-func subtitle_text() -> String: return PlayerCopy.DUELS_SUBTITLE
 
 func header_action() -> Control:
 	var start := Kit.button(PlayerCopy.DUELS_START, func(): start_requested.emit())

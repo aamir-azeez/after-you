@@ -60,6 +60,7 @@ const QueueKit = preload("res://presentation/queue_kit.gd")
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const EnergyMeter = preload("res://presentation/duels/energy_meter.gd")
+const EnergyFlow = preload("res://presentation/duels/duel_energy_flow.gd")
 const DuelKit = preload("res://presentation/duels/duel_kit.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 ## The hub has no timer of its own: its hint-driven reads never come due by time.
@@ -663,6 +664,8 @@ func _show_queue(hub: CanvasLayer) -> void:
 	if not energy: hub.set_energy_meter(null)
 	elif not hub.has_energy_meter():
 		var base := str(host.api.base_url)
+		# A meter missing or older than its fresh time is read once, with the wallet, as Duels does when it opens.
+		if DuelEnergy.shared().ask_fresh(base, str(host.api.player_id)): EnergyFlow.read_wallet(host)
 		hub.set_energy_meter(EnergyMeter.pill(DuelEnergy.shared(), {"server": base, "owner": str(host.api.player_id)}))
 	if on: _announce(hub)
 
