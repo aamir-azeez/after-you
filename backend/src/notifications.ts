@@ -24,7 +24,13 @@ export type PollenHint = { schema_version: "1"; event_id: string; kind: "pollen_
  * same match is the same event; `target_id`: the duel (32 hex) or room (22 characters) it made. No names and no player data.
  */
 export type MatchHint = { schema_version: "1"; event_id: string; kind: "match_found"; mode: "duel" | "friend"; target_id: string };
-export type PushHint = RoomHint | FriendRoomHint | PollenHint | MatchHint;
+/**
+ * A duel's teammate gave up and the duel is over for their pair (duels/routes.ts giveUpRoute). `event_id`: "gaveup_" and the
+ * duel's id (32 hex), so a retried give-up is the same event; `duel_id`: the duel. No names and no player data: the alert says
+ * "Your teammate gave up this duel." and the open game names them from its own name resolver.
+ */
+export type GaveUpHint = { schema_version: "1"; event_id: string; kind: "duel_partner_gave_up"; duel_id: string };
+export type PushHint = RoomHint | FriendRoomHint | PollenHint | MatchHint | GaveUpHint;
 /** "rejected": FCM refused this message for this token in a way a retry cannot fix. The token is kept. */
 export type SendResult = { status: "sent" | "cancelled" | "invalid_token" | "rejected" | "retry" | "unconfigured"; retry_after_ms?: number };
 export const BINDING_PATTERN = /^[A-Za-z0-9_-]{22}$/;
@@ -87,6 +93,14 @@ export function validMatchHint(value: unknown): value is MatchHint {
 export function makeMatchHint(matchId: string, mode: "duel" | "friend", targetId: string): MatchHint {
   return { schema_version: "1", event_id: `match_${matchId}`, kind: "match_found", mode, target_id: targetId };
 }
+export function validGaveUpHint(value: unknown): value is GaveUpHint {
+  if (!isObject(value) || Object.keys(value).length !== 4) return false;
+  return value.schema_version === "1" && value.kind === "duel_partner_gave_up" && typeof value.duel_id === "string" && /^[a-f0-9]{32}$/.test(value.duel_id) &&
+    value.event_id === `gaveup_${value.duel_id}`;
+}
+export function makeGaveUpHint(duelId: string): GaveUpHint {
+  return { schema_version: "1", event_id: `gaveup_${duelId}`, kind: "duel_partner_gave_up", duel_id: duelId };
+}
 /** Thousands always grouped with a comma, whatever the phone's language: the same rule as the apps (4,500). */
 export function pollenAmount(amount: string): string { return amount.replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
 /** Sent only by the iOS app, on a registration POST. Absent means Android, whose row is unchanged. */
@@ -116,7 +130,7 @@ export function pushCategoryAllowed(env: NotificationEnvironment, registration: 
 }
 /** The same words as Android's NotificationDelivery and the iOS plugin's local notification. No player data. */
 export const PUSH_TITLES: Record<PushHint["kind"], string> = {
-  turn_ready: "Your friend left a turn", redo_requested: "Your friend asked for a redo", redo_accepted: "Your friend is playing their turn again", redo_declined: "Your friend kept their turn", friend_room_available: "Friend rooms", pollen_monthly: "Your monthly Pollen is here", match_found: "Match found!"
+  turn_ready: "Your friend left a turn", redo_requested: "Your friend asked for a redo", redo_accepted: "Your friend is playing their turn again", redo_declined: "Your friend kept their turn", friend_room_available: "Friend rooms", pollen_monthly: "Your monthly Pollen is here", match_found: "Match found!", duel_partner_gave_up: "Your teammate gave up this duel."
 };
 export const PUSH_BODY = "Open After You to see your shared moment.";
 /** The monthly Pollen push's body, as the apps word it. */
@@ -130,9 +144,9 @@ async function sha256Hex(value: string): Promise<string> {
  * validates for tap routing. No content-available: the plugin would then post a second, local notification. */
 export async function apnsAlert(hint: PushHint, nowMs = Date.now()): Promise<Record<string, unknown>> {
   // The plugin's own grouping key, so a newer alert for the same room and kind replaces the older one; one key for every monthly Pollen alert.
-  const pollen = hint.kind === "pollen_monthly", match = hint.kind === "match_found";
-  const digest = await sha256Hex(pollen ? hint.kind : match ? hint.event_id : `${hint.room_family}:${hint.room_id}:${hint.kind}`);
-  const body = pollen ? pollenPushBody(hint.amount) : match ? matchPushBody(hint.mode) : PUSH_BODY;
+  const pollen = hint.kind === "pollen_monthly", match = hint.kind === "match_found", gaveUp = hint.kind === "duel_partner_gave_up";
+  const digest = await sha256Hex(pollen ? hint.kind : match || gaveUp ? hint.event_id : `${hint.room_family}:${hint.room_id}:${hint.kind}`);
+  const body = pollen ? pollenPushBody(hint.amount) : match ? matchPushBody(hint.mode) : gaveUp ? "" : PUSH_BODY;
   return {
     headers: { "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(Math.floor(nowMs / 1000) + NOTIFICATION_TTL_MS / 1000), "apns-collapse-id": digest },
     payload: { aps: { alert: { title: PUSH_TITLES[hint.kind], body }, sound: "default", "thread-id": pollen ? "after_you_pollen" : `after_you_update:${digest}` } }
@@ -222,7 +236,7 @@ export class FcmSender {
   }
   async send(token: string, epoch: string, hint: PushHint, stillCurrent: () => boolean | Promise<boolean> = () => true, platform: "android" | "ios" = "android"): Promise<SendResult> {
     const config = account(this.env); if (!config) return { status: "unconfigured" };
-    if (!validNotificationToken(token) || !BINDING_PATTERN.test(epoch) || !(validRoomHint(hint) || validFriendRoomHint(hint) || validPollenHint(hint) || validMatchHint(hint))) { logWarning("push_send_failed", { outcome: "retry", reason: "invalid_input" }); return { status: "retry" }; }
+    if (!validNotificationToken(token) || !BINDING_PATTERN.test(epoch) || !(validRoomHint(hint) || validFriendRoomHint(hint) || validPollenHint(hint) || validMatchHint(hint) || validGaveUpHint(hint))) { logWarning("push_send_failed", { outcome: "retry", reason: "invalid_input" }); return { status: "retry" }; }
     try {
       const access = await this.accessToken(config); if (!access) { logWarning("push_send_failed", { outcome: "retry", reason: "oauth_unavailable" }); return { status: "retry" }; }
       // OAuth may yield long enough for recovery, deletion or token replacement.

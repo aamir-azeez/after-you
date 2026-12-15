@@ -512,6 +512,12 @@ func _play_match(found: Dictionary) -> void:
 func play_match(duel_id: String) -> void:
 	await _play_match({"match": {"duel_id": duel_id}})
 
+## The notice for a teammate's give-up (the push, notification_flow.gd): "Maya gave up this duel." with the name the duel pages
+## show (a stand-in in a stranger duel, never an id), or "Your teammate gave up this duel." while the duel is not kept yet.
+func partner_gave_up_line(duel_id: String) -> String:
+	var view := _kept_duel(duel_id)
+	return PlayerCopy.DUEL_PARTNER_GAVE_UP_THEM if view.is_empty() else DuelModel.partner_gave_up_line(view, str(host.api.player_id), _name_of)
+
 func _kept_duel(duel_id: String) -> Dictionary:
 	for view: Dictionary in client().last_lobby().get("duels", []):
 		if str(view.duel_id) == duel_id: return view

@@ -42,8 +42,8 @@ export function pushPhones(storage: DurableObjectStorage, env: NotificationEnvir
 }
 
 export type PhoneSend = {
-  /** The finished-memory key's first part: "room" (turn and redo), "friend", "pollen" or "match". */
-  family: "room" | "friend" | "pollen" | "match";
+  /** The finished-memory key's first part: "room" (turn and redo), "friend", "pollen", "match" or "gaveup". */
+  family: "room" | "friend" | "pollen" | "match" | "gaveup";
   hint: PushHint;
   /** The Player's device check for a row's device_hash. */
   authorized: (deviceHash: string) => boolean;
