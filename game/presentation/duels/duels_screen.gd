@@ -34,7 +34,6 @@ const TILE_WIDTH := 268.0
 const TILE_PICTURE := 132.0
 const TILE_PICTURE_COMPACT := 106.0
 ## The empty lobby's art (presentation/empty_state.gd SPOTS), the owner's pick.
-const EMPTY_ART := "duels_f"
 ## The empty Open duels column's art (presentation/empty_state.gd SPOTS), the owner's pick.
 const OPEN_EMPTY_ART := "open_a"
 ## The empty Going and Finished tabs, each its own art in the first ghost tile (empty_state.gd SPOTS).
@@ -76,10 +75,8 @@ var _party_box: Control
 var _open_list: VBoxContainer
 var _tiles: HBoxContainer
 var _tile_scroll: ScrollContainer
-## Holds the empty lobby's art in place of the tiles while there is no duel at all.
+## Holds an empty tab's ghost tiles, art, title and line in place of the tiles.
 var _empty: VBoxContainer
-## The art the empty lobby draws; EMPTY_ART unless a capture asks for another.
-var empty_art := EMPTY_ART
 var _overlay: CanvasLayer
 var _gate: BusyTapGate
 ## The Your duels tab shown: "going" or "finished". A new lobby page opens on Going.
@@ -231,12 +228,6 @@ func _render() -> void:
 	for view: Dictionary in open: _open_list.add_child(_challenge_card(view))
 	# No challenge: the column's own small empty art, above the Race a recorded run card and never over it.
 	if open.is_empty(): ThemeRules.empty_state(_open_list, OPEN_EMPTY_ART, "", PlayerCopy.DUELS_NO_OPEN)
-	if _lobby.duels.is_empty() and _queue_cards() == 0:
-		# Nothing at all yet: the hand drawn empty art every list uses (presentation/empty_state.gd).
-		_tile_scroll.visible = false
-		_empty.visible = true
-		ThemeRules.empty_state(_empty, empty_art, PlayerCopy.DUELS_EMPTY_TITLE, PlayerCopy.DUELS_NO_DUELS)
-		return
 	var tiles: Array = sections.going if _tab == "going" else sections.finished
 	# A queue waits at the front of Going, before the duels it may turn into.
 	if _tab == "going" and queue_on:
@@ -247,7 +238,7 @@ func _render() -> void:
 	for view: Dictionary in tiles: _tiles.add_child(_tile(view))
 	if _tab == "finished" and not sections.not_played.is_empty(): _tiles.add_child(_not_played(sections.not_played))
 	elif tiles.is_empty() and not (_tab == "going" and _queue_cards() > 0):
-		# An empty tab: ghost tiles the real tiles' size, over its title and line, across the whole panel.
+		# An empty tab, with duels or none at all: ghost tiles the real tiles' size, its own art, title and line.
 		var going := _tab == "going"
 		_tile_scroll.visible = false
 		_empty.visible = true

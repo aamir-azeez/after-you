@@ -1260,7 +1260,6 @@ const DUELS_RACE_RECORDED_NOTE := "Pick a time on the leaderboard."
 ## The empty Open duels column's line, under its letter (empty_state.gd open_a).
 const DUELS_NO_OPEN := "Your friends' challenges arrive here."
 const DUELS_NO_DUELS := "Your duels show here once one starts."
-const DUELS_EMPTY_TITLE := "No duels yet"
 const DUELS_NO_GOING_TITLE := "No ongoing duels"
 const DUELS_NO_FINISHED_TITLE := "Nothing finished yet"
 const DUELS_LOADING := "Loading your duels"
