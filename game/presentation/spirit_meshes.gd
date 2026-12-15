@@ -18,6 +18,18 @@ static func torso() -> ArrayMesh:
 static func foot() -> ArrayMesh:
 	return _cached("foot", func() -> ArrayMesh: return _superellipsoid(Look.FOOT_HALF, 2.0, 8, 16))
 
+## Finer head, torso and foot for big pip previews only (kit/pip_stage.gd): at that size the
+## world's cheaper ones show facets. In-world spirits never use these, so the world's
+## triangle budget stays as it was.
+static func head_fine() -> ArrayMesh:
+	return _cached("head_fine", func() -> ArrayMesh: return _superellipsoid(Look.HEAD_HALF, Look.HEAD_POWER, 28, 56))
+
+static func torso_fine() -> ArrayMesh:
+	return _cached("torso_fine", func() -> ArrayMesh: return _superellipsoid(Look.TORSO_HALF, Look.TORSO_POWER, 16, 32))
+
+static func foot_fine() -> ArrayMesh:
+	return _cached("foot_fine", func() -> ArrayMesh: return _superellipsoid(Look.FOOT_HALF, 2.0, 12, 24))
+
 static func leaf() -> ArrayMesh:
 	return _cached("leaf", _leaf)
 
