@@ -834,8 +834,9 @@ func wear_ability(id: String) -> void:
 	var scope: Dictionary = _client().scope()
 	if scope.is_empty(): return
 	var state: RefCounted = _client().abilities
-	_ability_pick = id
 	var taking_off: bool = state.worn(str(scope.server), str(scope.owner)) == id
+	# Taking it off clears the tried one too, so the big pip's pack goes with it (else the pick keeps showing it).
+	_ability_pick = "" if taking_off else id
 	if state.wear(str(scope.server), str(scope.owner), "" if taking_off else id):
 		Soundscape.play_on(host, "ui_taken_off" if taking_off else "ui_ability_equip")
 	_redraw()

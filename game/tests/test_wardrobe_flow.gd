@@ -247,6 +247,7 @@ func _run() -> void:
 	await _records_listen()
 	await _abilities_tab()
 	await _ability_max_level()
+	await _ability_wear_taps()
 	await _ability_gates()
 	await _tab_rows()
 	await _records_choose()
@@ -1583,6 +1584,39 @@ func _abilities_tab() -> void:
 	_check(state.worn(SERVER, ME) == "sleep" and t.flow.model().preview.get("back", "") == "sleep:1", "Wearing one shows it too")
 	t.flow.set_tab("all")
 	_check(t.flow.model().preview.get("back", "") == "", "Away from the tab the preview is the cosmetics' again")
+	t.host.queue_free()
+	await _frames(2)
+
+## The card buttons on the Abilities tab: the card itself takes no tap (a tap that redrew the cards ate the button's
+## press, so the first Wear only previewed), the first Wear wears, Preview on one not owned tries it on without wearing,
+## and Take off clears the worn ability, the big pip's pack and the saved file.
+func _ability_wear_taps() -> void:
+	var t := _setup(true, false)
+	var file := _path("abilities-wear")
+	var state: RefCounted = AbilityState.new(file)
+	state.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0, "swap": 2.0}))
+	t.flow.client.abilities = state
+	t.flow.show_wardrobe()
+	await _frames()
+	t.flow.set_tab("abilities")
+	await _frames(3)
+	var overlay: Node = t.host.overlay
+	var button := func(id: String, node_name: String) -> Button: return overlay.find_child("AbilityCard_" + id, true, false).find_child(node_name, true, false)
+	_check((overlay.find_child("AbilityCard_sleep", true, false) as Control).gui_input.get_connections().is_empty(), "A card takes no tap of its own, only its buttons")
+	_check(button.call("sleep", "CardAction") == null and button.call("throw", "CardAction") != null and PlayerCopy.WARDROBE_PREVIEW in _texts(button.call("throw", "CardAction")), "Preview shows on a card not owned, not on an owned one")
+	button.call("throw", "CardAction").pressed.emit()
+	await _frames(3)
+	_check(state.worn(SERVER, ME) == "" and t.flow.model().preview.get("back", "") == "throw:1", "Preview tries it on the big pip and wears nothing")
+	button.call("sleep", "AbilityWear").pressed.emit()
+	await _frames(3)
+	_check(state.worn(SERVER, ME) == "sleep" and PlayerCopy.WARDROBE_TAKE_OFF in _texts(button.call("sleep", "AbilityWear")), "The first Wear tap wears it")
+	button.call("sleep", "AbilityWear").pressed.emit()
+	await _frames(3)
+	_check(state.worn(SERVER, ME) == "" and state.equipped().is_empty() and t.flow.model().preview.get("back", "") == "", "Take off clears the worn ability and the pack on the big pip")
+	_check(PlayerCopy.WARDROBE_WEAR in _texts(button.call("sleep", "AbilityWear")), "The button says Wear again")
+	var again: RefCounted = AbilityState.new(file)
+	again.note_view(SERVER, ME, AbilityStateTest.part({"sleep": 1.0, "swap": 2.0}))
+	_check(again.worn(SERVER, ME) == "", "It stays off after a restart")
 	t.host.queue_free()
 	await _frames(2)
 
