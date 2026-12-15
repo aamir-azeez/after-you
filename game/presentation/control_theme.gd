@@ -588,8 +588,12 @@ static func _watch_icon_label_parent(button: Button) -> void:
 
 ## An ancestor of `button` got narrower: the margins go back to the natural inset (the button may now get less width than its
 ## centred margins held up), then the group is centred again on the next frame, after the container's own layout. Wider or the same: nothing.
-static func _relax_icon_label(button: Button, ancestor: Control) -> void:
-	if not is_instance_valid(button) or not is_instance_valid(ancestor) or not button.has_meta("center_icon_label_inset"): return
+static func _relax_icon_label(button_ref: Variant, ancestor_ref: Variant) -> void:
+	# Untyped on purpose: a freed button or ancestor must reach the validity check, not fail the typed argument.
+	if not is_instance_valid(button_ref) or not is_instance_valid(ancestor_ref): return
+	var button := button_ref as Button
+	var ancestor := ancestor_ref as Control
+	if button == null or ancestor == null or not button.has_meta("center_icon_label_inset"): return
 	var seen: Dictionary = button.get_meta("center_icon_label_seen", {})
 	var before: float = float(seen.get(ancestor.get_instance_id(), ancestor.size.x))
 	seen[ancestor.get_instance_id()] = ancestor.size.x
@@ -607,14 +611,17 @@ static func _relax_icon_label(button: Button, ancestor: Control) -> void:
 	# The next frame: the container has taken the smaller minimum and laid the button out by then.
 	if button.is_inside_tree(): button.get_tree().process_frame.connect(func() -> void: _recenter_icon_label_later(button), CONNECT_ONE_SHOT)
 
-static func _recenter_icon_label_later(button: Button) -> void:
-	if is_instance_valid(button) and button.is_inside_tree(): await button.get_tree().process_frame
+static func _recenter_icon_label_later(button: Variant) -> void:
+	if is_instance_valid(button) and (button as Node).is_inside_tree(): await (button as Node).get_tree().process_frame
 	_recenter_icon_label(button)
 
-static func _recenter_icon_label(button: Button) -> void:
+static func _recenter_icon_label(target: Variant) -> void:
 	# Each state keeps its own duplicated stylebox so shared theme styles are
 	# never mutated; only the left/right margins move to centre the group.
-	if not is_instance_valid(button) or button.icon == null or button.text.strip_edges().is_empty():
+	# Untyped on purpose: deferred calls can arrive after the button was freed.
+	if not is_instance_valid(target): return
+	var button := target as Button
+	if button == null or button.icon == null or button.text.strip_edges().is_empty():
 		return
 	# Fixed-size anchored controls (gameplay HUD) set their own width; symmetric
 	# centring margins would inflate their minimum size, so skip them.
