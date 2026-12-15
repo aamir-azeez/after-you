@@ -2152,7 +2152,7 @@ const RELAY_PREVIEW_9D001B9A783F := "Automatic updates paused. Go back to rooms 
 # Relay chapter — update online sync status
 const RELAY_PREVIEW_8E35E137EA15 := "Looking for your friend's turn…"
 # Relay chapter — update online sync status; Automatic room refresh delayed. %d = seconds until next retry.
-const RELAY_PREVIEW_EF61644814DA := "Connection delayed · retrying in %d seconds. Refresh also works."
+const RELAY_PREVIEW_EF61644814DA := "Connection delayed · retrying in %d seconds."
 # Relay chapter — update online sync status
 const RELAY_PREVIEW_F85672E29DEB := "Up to date · checking while you're here."
 # Relay chapter — update online sync status
@@ -2627,7 +2627,7 @@ const RELAY_ROOM_COORDINATOR_44F9E57FF773 := "The returned room is older than th
 # Shared chapter rehearsal, room and save errors — Status or error (accept receipt)
 const RELAY_ROOM_COORDINATOR_666CD1F2C6F9 := "Two different states used the same room revision."
 # Shared chapter rehearsal, room and save errors — Status or error (accept snapshot)
-const RELAY_ROOM_COORDINATOR_97B931D8DEE0 := "This turn can't be shown on this phone yet. Update After You, then tap Refresh."
+const RELAY_ROOM_COORDINATOR_97B931D8DEE0 := "This turn can't be shown on this phone yet. Update After You, then open the room again."
 ## Open turns: this phone lost earlier turns of the room and gets them back from the friend's phone.
 const OPEN_TURNS_MISSING := "Getting your earlier turns back from your friend's phone."
 # Shared chapter rehearsal, room and save errors — Status or error (accept snapshot)
