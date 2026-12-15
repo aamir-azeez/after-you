@@ -1305,6 +1305,8 @@ const DUELS_PARTY_BOOST_EXPLAIN := "Each Full Journey member adds 10% Pollen for
 const DUELS_PARTY_INVITE := "Invite a friend"
 const DUELS_PARTY_FRIENDS_ONLY := "Only your friends can join your party."
 const DUELS_PARTY_ASK := "Ask"
+## Shown for any invite or Say yes while the party already has two (the server's party_full says the same).
+const DUELS_PARTY_FULL := "Your party is full. Leave it to invite someone else."
 const DUELS_PARTY_ASKED := "Asked"
 const DUELS_PARTY_SAY_YES := "Say yes"
 ## Home's card for a friend's invite (presentation/redo_home_card.gd), whose title is DUELS_PARTY_INVITED without its full stop.
@@ -2830,6 +2832,7 @@ const ERR_LINES := {
 	"challenge_expired": "That challenge ran out of time. Your list is updated.",
 	"challenge_pair_gone": "Your pair split up, so that challenge closed. Your list is updated.",
 	"party_invite_gone": "That invite was taken back.",
+	"party_full": DUELS_PARTY_FULL,
 	"duel_not_yours": "That duel isn't yours.",
 	"queue_full": ERR_SERVER_BUSY,
 }

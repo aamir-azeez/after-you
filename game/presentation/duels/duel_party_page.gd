@@ -30,6 +30,10 @@ func subtitle_text() -> String: return PlayerCopy.DUELS_PARTY_SUBTITLE
 func opened() -> void:
 	_gate = BusyTapGate.new(root)
 
+## Whether `party` (the lobby's) already has two: a partner who names this player back. A full party invites nobody and says yes to nobody.
+static func is_full(party: Dictionary) -> bool:
+	return party.get("partner") != null and bool(party.get("intact", false))
+
 func show_party(next: Dictionary) -> void:
 	party = next
 	if is_instance_valid(_list): _render()

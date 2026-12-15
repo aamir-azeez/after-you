@@ -169,9 +169,9 @@ describe("duels while off", () => {
 });
 
 describe("duel parties", () => {
-  it("form only between friends, with the friend's consent, and a new party leaves the old one", async () => {
+  it("form only between friends, with the friend's consent, and a full party neither invites nor says yes until it is left", async () => {
     const [a, b, c, stranger] = await Promise.all([create(), create(), create(), create()]);
-    await befriend(a, b); await befriend(a, c);
+    await befriend(a, b); await befriend(a, c); await befriend(b, c);
     expect((await call("/v1/duels/party/invite", "POST", a, { schema_version: 1, friend: stranger.player_id })).status).toBe(403);
     await ok(call("/v1/duels/party/invite", "POST", a, { schema_version: 1, friend: b.player_id }));
     expect((await lobby(b)).party.invites_in).toEqual([a.player_id]);
@@ -181,7 +181,18 @@ describe("duel parties", () => {
     await ok(call("/v1/duels/party/accept", "POST", b, { schema_version: 1, from: a.player_id }));
     expect((await lobby(a)).party).toMatchObject({ partner: b.player_id, intact: true, invite_out: null });
     expect((await lobby(b)).party).toMatchObject({ partner: a.player_id, intact: true, invites_in: [] });
-    await partner(a, c);
+    // A full party (two) invites nobody and cannot say yes to a pending invite until it is left (party_full), on either end.
+    const full = async (path: string, who: Account, fields: Record<string, string>) => {
+      const answer = await call(path, "POST", who, { schema_version: 1, ...fields });
+      expect([answer.status, ((await answer.json()) as { error: { code: string } }).error.code]).toEqual([409, "party_full"]);
+    };
+    await full("/v1/duels/party/invite", a, { friend: c.player_id });
+    await full("/v1/duels/party/invite", b, { friend: c.player_id });
+    await ok(call("/v1/duels/party/invite", "POST", c, { schema_version: 1, friend: a.player_id }));
+    await full("/v1/duels/party/accept", a, { from: c.player_id });
+    expect((await lobby(a)).party).toMatchObject({ partner: b.player_id, intact: true, invites_in: [c.player_id] });
+    await ok(call("/v1/duels/party/leave", "POST", a, { schema_version: 1 }));
+    await ok(call("/v1/duels/party/accept", "POST", a, { schema_version: 1, from: c.player_id }));
     expect((await lobby(a)).party).toMatchObject({ partner: c.player_id, intact: true });
     expect((await lobby(b)).party.partner).toBeNull();
     // An invite taken back can no longer be accepted.

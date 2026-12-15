@@ -421,6 +421,10 @@ func _open_party() -> void:
 	page.party = client().last_lobby().get("party", {})
 	page.party_action.connect(func(action: String, friend: String, control: Control) -> void:
 		if _offline(): return
+		# A full party: a toast, nothing sent (the server's party_full says the same).
+		if action in ["invite", "accept"] and PartyPage.is_full(page.party):
+			host._toast(PlayerCopy.DUELS_PARTY_FULL)
+			return
 		page.tap(control, func() -> void: await _party(page, action, friend)))
 	screen.open_overlay(page)
 	var friends := await _friends()

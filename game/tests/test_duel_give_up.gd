@@ -83,6 +83,14 @@ func _sections() -> void:
 	var expect := {"challenged": "challenge", "running": "going", "decided": "finished", "unfinished": "finished", "declined": "not_played", "withdrawn": "not_played", "expired": "not_played", "pair_gone": "not_played"}
 	for status: String in expect:
 		_check(DuelModel.section(Client.valid_view(_wire("1a", status))) == expect[status], "%s sits on %s" % [status, expect[status]])
+	# Give up needs both pips of a side (backend duels/model.ts giveUp): your ask alone leaves the duel running on Going, asked;
+	# the other pip's agree ends it, and it lands on Finished at once with its result (the other pair wins, reason "left").
+	var asked := Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "ask", "asked": 0, "asked_at": 4}}))
+	_check(DuelModel.section(asked) == "going" and DuelModel.give_up(asked, ME, 0).asked == "you", "your give up alone is an ask: the duel stays on Going")
+	var gave_up := Client.valid_view(_wire("1a", "decided", {"left": true, "finished": false, "turn": null}, {"result": {"outcome": "lost", "reason": "left", "margin_ticks": 0, "decided_ms": 9}}))
+	_check(not gave_up.is_empty() and DuelModel.section(gave_up) == "finished" and gave_up.result.reason == "left", "a duel both pips gave up on sits on Finished with its result")
+	var race_over := Client.valid_view(_wire("1a", "unfinished", {"left": true, "finished": false, "turn": null}, {"result": {"outcome": "none", "reason": "left", "margin_ticks": 0, "decided_ms": 9}}))
+	_check(not race_over.is_empty() and DuelModel.section(race_over) == "finished", "a ghost race given up (no winner) sits on Finished too")
 	var sent := Client.valid_view(_wire("1a", "declined"))
 	var got := Client.valid_view(_wire("1a", "declined", {}, {"mine": 1}))
 	_check(DuelModel.not_played_line(sent) == PlayerCopy.DUELS_NOT_PLAYED_SAID and DuelModel.not_played_line(got) == PlayerCopy.DUELS_NOT_PLAYED_YOU_SAID, "not now, by them or by you")

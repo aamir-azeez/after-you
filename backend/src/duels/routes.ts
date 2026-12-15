@@ -352,11 +352,15 @@ async function partyRoute(env: Env, action: string, player: string, input: unkno
     await party(env, previous).partyApply(previous, { kind: "unpartner", partner: from }, now);
     told.push(previous);
   };
+  // A party is two: a player whose party is full (partner named back, pairOf intact) neither invites nor says yes until they leave it.
+  // `with`: a repeat accept from the partner already held is safe.
+  const full = async (id: string, withId: string | null = null) => { const pair = await pairOf(env, id, now); return pair.intact && pair.partner !== withId; };
   // A friend whose row changed is told even when a later step fails: the backup read heals the rest.
   try {
     if (action === "invite") {
       const friend = playerId(fields(input, ["friend"]).friend);
       if (!await friends(env, player, friend)) throw new ApiError(403, "party_friends_only");
+      if (await full(player)) throw new ApiError(409, "party_full");
       await apply(friend, { kind: "invited", from: player });
       told.push(friend);
       // Asking another friend takes back the invite to the one asked before, so their Home stops showing it.
@@ -365,6 +369,7 @@ async function partyRoute(env: Env, action: string, player: string, input: unkno
     } else if (action === "accept") {
       const from = playerId(fields(input, ["from"]).from);
       if (!await friends(env, player, from)) throw new ApiError(403, "party_friends_only");
+      if (await full(player, from) || await full(from, player)) throw new ApiError(409, "party_full");
       // The inviter's own row first: their invite must still stand.
       const confirmed = await party(env, from).partyApply(from, { kind: "confirm", partner: player }, now);
       if (!confirmed.ok) { await party(env, player).partyApply(player, { kind: "dismiss", from }, now); throw new ApiError(confirmed.status, confirmed.code); }

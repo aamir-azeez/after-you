@@ -39,6 +39,10 @@ const OPEN_EMPTY_ART := "open_a"
 ## The empty Going and Finished tabs, each its own art in the first ghost tile (empty_state.gd SPOTS).
 const GOING_EMPTY_ART := "duel_going"
 const FINISHED_EMPTY_ART := "duel_finished"
+## What every tab's body keeps under the tile picture, whichever tab shows: the tallest tile (278), a scroll bar under a long row
+## (8) and an empty tab's art with its title and line (276). The body's height is this plus the picture's, so the panel, and the
+## left column beside it, never change height when the tab does (test_duels_tab_steady.gd).
+const TILE_BELOW := 288.0
 ## Gap between tiles; an empty tab's ghost tiles use it too.
 const TILE_GAP := 12
 const Seats = preload("res://presentation/duels/public_seats.gd")
@@ -199,10 +203,13 @@ func _build() -> void:
 	ThemeRules.touch_scroll(tile_scroll)
 	right_column.add_child(tile_scroll)
 	_tile_scroll = tile_scroll
+	var body_height := (TILE_PICTURE_COMPACT if compact else TILE_PICTURE) + TILE_BELOW
+	tile_scroll.custom_minimum_size.y = body_height
 	_empty = VBoxContainer.new()
 	_empty.name = "DuelsEmpty"
 	_empty.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_empty.visible = false
+	_empty.custom_minimum_size.y = body_height
 	right_column.add_child(_empty)
 	_tiles = HBoxContainer.new()
 	_tiles.name = "DuelsTiles"
