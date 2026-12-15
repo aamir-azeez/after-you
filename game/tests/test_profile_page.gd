@@ -52,6 +52,8 @@ class FlowHost extends Node:
 	## No friends list is kept in this suite, so nobody is a friend.
 	func _friends_client(_make: bool) -> RefCounted:
 		return null
+	func _names_scope() -> Dictionary:
+		return {"server": "https://test.invalid", "owner": "MMMMMMMMMMMMMMMMMMMMMM"}
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -348,6 +350,7 @@ func _button(node: Node, words: String) -> Button:
 ## hands one only for a listed row that shows both names, while the server takes the ref.
 func _leaderboard_pips() -> void:
 	var row := {"rank": 1, "entry_id": "a".repeat(32), "ticks": 3000, "names": ["Ada", "Bo"], "gold_leaf": false, "looks": []}
+	_board_taps(row)
 	var plain: Control = LeaderboardRows.ranked(row, false, false, [])
 	_check(plain.find_child("LeaderboardPip0", true, false) == null, "No opener: the pips are only pips")
 	plain.free()
@@ -360,17 +363,51 @@ func _leaderboard_pips() -> void:
 	var screen := LeaderboardScreen.new()
 	var seen: Array = []
 	var on := [false]
-	screen.view_player = func(board: String, entry: String, slot: int) -> void: seen.append([board, entry, slot])
-	screen.profile_refs_on = func() -> bool: return on[0]
-	_check(not screen._pip_opener("relay-isles@3", row).is_valid(), "No opener while the server lacks profile refs")
-	on[0] = true
+	_check(not screen._pip_opener("relay-isles@3", row).is_valid(), "No opener until the flow hands one over")
+	screen.view_player = func(board: String, shown: Dictionary, slot: int) -> void: seen.append([board, shown.entry_id, slot])
 	var opener: Callable = screen._pip_opener("relay-isles@3", row)
-	_check(opener.is_valid(), "An opener once it takes them")
+	_check(opener.is_valid(), "An opener once the flow hands one over")
 	opener.call(1)
-	_check(seen == [["relay-isles@3", "a".repeat(32), 1]], "The opener hands the board, the entry and the slot to the flow")
-	_check(not screen._pip_opener("relay-isles@3", {"entry_id": "a".repeat(32), "names": null}).is_valid(), "A pair that hides its names has none")
-	_check(not screen._pip_opener("relay-isles@3", {"entry_id": "a".repeat(32), "names": ["Ada", "Bo"], "pending": true}).is_valid(), "Nor a run still waiting for its check")
+	_check(seen == [["relay-isles@3", "a".repeat(32), 1]], "The opener hands the board, the row and the slot to the flow")
+	_check(screen._pip_opener("relay-isles@3", {"entry_id": "a".repeat(32), "names": null}).is_valid() and screen._pip_opener("relay-isles@3", {"entry_id": "a".repeat(32), "names": ["Ada", "Bo"], "pending": true}).is_valid(), "Hidden names and waiting runs get one too: the flow says why they cannot open")
 	screen.free()
+
+## A tap on a row's pip or name reaches the opener with that player's slot; the flow's ref for the slot, and the toast
+## when there is none.
+func _board_taps(row: Dictionary) -> void:
+	var opened: Array = []
+	var line: Control = LeaderboardRows.ranked(row, false, false, [], func(slot: int) -> void: opened.append(slot))
+	(line.find_child("LeaderboardName", true, false) as Button).pressed.emit()
+	_check(opened.size() == 1 and opened[0] in [0, 1], "The name is a button that opens a player")
+	line.free()
+	var plain: Control = LeaderboardRows.ranked(row, false, false, [])
+	_check(plain.find_child("LeaderboardName", true, false) == null, "No opener: the name is only text")
+	plain.free()
+	var font := ThemeDB.fallback_font
+	var first := font.get_string_size("Ada", HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+	var through := font.get_string_size(PlayerCopy.LEADERBOARD_NAMES % ["Ada", ""], HORIZONTAL_ALIGNMENT_LEFT, -1, 21).x
+	_check(LeaderboardRows.name_slot(["Ada", "Bo"], font, 21, 1.0) == 0 and LeaderboardRows.name_slot(["Ada", "Bo"], font, 21, first - 1.0) == 0, "A tap on the first name picks slot 0")
+	_check(LeaderboardRows.name_slot(["Ada", "Bo"], font, 21, through + 1.0) == 1 and LeaderboardRows.name_slot(["Ada", "Bo"], font, 21, through + 100.0) == 1, "A tap on the second name picks slot 1")
+	_check(LeaderboardRows.name_slot(null, font, 21, 500.0) == 0, "Hidden names have one slot to ask for")
+	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
+	var flow := FriendsFlow.new(FlowHost.new(session))
+	var key := "relay-isles@3"
+	var id := "a".repeat(32)
+	_check(flow.board_player_ref(key, row, 1) == "board:%s:%s:1" % [key, id], "A listed row's player is its board ref")
+	_check(flow.board_player_ref(key, {"entry_id": id, "names": null}, 0).is_empty(), "A row that hides its names has no ref")
+	_check(flow.board_player_ref(key, {"entry_id": "", "names": ["Ada", "Bo"]}, 0).is_empty(), "Nor a row with no entry id")
+	_check(flow.board_player_ref(key, {"entry_id": id, "names": ["Ada", "Bo"], "pending": true}, 0) == "me" and flow.board_player_ref(key, {"entry_id": id, "names": ["Ada", "Bo"], "pending": true}, 1).is_empty(), "A waiting run's first pip is you, its partner has no ref yet")
+	var mine: String = load("res://services/display_names.gd").shared().own_shown("https://test.invalid", "MMMMMMMMMMMMMMMMMMMMMM")
+	_check(flow.board_player_ref(key, {"entry_id": id, "names": ["Ada", mine]}, 1) == "me" and flow.board_player_ref(key, {"entry_id": id, "names": ["Ada", mine]}, 0) == "board:%s:%s:0" % [key, id], "The name that is yours opens your own overview, the other one theirs")
+	_check(flow.board_player_ref(key, {"entry_id": id, "names": [mine, mine]}, 0).begins_with("board:"), "Two alike names are neither taken for you")
+	var shown: Array = []
+	OfflineHold.say_default = func(text: String) -> void: shown.append(text)
+	_check(flow.show_board_player(flow, key, {"entry_id": id, "names": null}, 0) == null and shown == [PlayerCopy.REFUSED_UNAVAILABLE], "A row without a ref toasts")
+	shown.clear()
+	_check(flow.show_board_player(flow, key, row, 0) == null and shown == [PlayerCopy.PROFILE_UNAVAILABLE], "A server without profile refs toasts")
+	OfflineHold.say_default = Callable()
+	flow.host.free()
+	flow.free()
 
 func _capability() -> void:
 	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
@@ -392,7 +429,7 @@ func _capability() -> void:
 	session.capabilities = {"profiles_version": 1.0}
 	_check(flow.profiles_on(), "The capability turns it on")
 	# Requests and leaderboard players need profile_refs_version too: on profiles alone nothing opens or shows.
-	_check(not flow.profile_refs_on() and flow.show_board_player(flow, "relay-isles@3", "a".repeat(32), 0) == null, "Profiles alone: no leaderboard player opens")
+	_check(not flow.profile_refs_on() and flow.show_board_player(flow, "relay-isles@3", {"entry_id": "a".repeat(32), "names": ["Ada", "Bo"]}, 0) == null, "Profiles alone: no leaderboard player opens")
 	session.capabilities = {"profiles_version": 1.0, "profile_refs_version": 1.0}
 	_check(flow.profile_refs_on(), "Profile refs on with both")
 	session.capabilities = {"profile_refs_version": 1.0}

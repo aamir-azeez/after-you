@@ -41,6 +41,7 @@ const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const Safety = preload("res://services/safety_client.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const Usernames = preload("res://services/usernames.gd")
 const SafetyScreen = preload("res://presentation/safety_screen.gd")
 const ProfilePage = preload("res://presentation/profile_page.gd")
@@ -149,8 +150,7 @@ func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	board.player_id = str(host.api.player_id)
 	board.chapter_filter = func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))
 	board.chapter_locked = _chapter_locked
-	board.profile_refs_on = profile_refs_on
-	board.view_player = func(key: String, entry_id: String, slot: int) -> void: show_board_player(board, key, entry_id, slot)
+	board.view_player = func(key: String, row: Dictionary, slot: int) -> void: show_board_player(board, key, row, slot)
 	board.notice.connect(host.notification_flow.friends_notice)
 	if from_home: board.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
 	board.watch_requested.connect(func(parts: Array, chapter_key: String) -> void: _watch_replay(board, parts, chapter_key))
@@ -180,12 +180,40 @@ func profile_available() -> bool:
 		return false
 	return not OfflineHold.refuse()
 
-## The overview of the player in `slot` of run `entry_id` on board `key`, over `over` (the leaderboard page).
-func show_board_player(over: Node, key: String, entry_id: String, slot: int) -> CanvasLayer:
-	if not profile_refs_on():
+## The overview of the player in `slot` of the board row `row` (leaderboard_rows.gd) on board `key`, over `over`.
+## Your own player opens from this phone (offline too): a waiting run's first pip, or the name on the row that is
+## yours. Anyone else's needs the server to read the ref and the phone online; a row that hides its names has no
+## ref. Each refusal says why through a toast.
+func show_board_player(over: Node, key: String, row: Dictionary, slot: int) -> CanvasLayer:
+	var ref := board_player_ref(key, row, slot)
+	if ref.is_empty():
+		OfflineHold.say_reason(PlayerCopy.REFUSED_UNAVAILABLE)
+		return null
+	if ref != ProfileClient.ME and not profile_refs_on():
 		OfflineHold.say_reason(PlayerCopy.PROFILE_UNAVAILABLE)
 		return null
-	return show_profile_over(over, "board:%s:%s:%d" % [key, entry_id, slot])
+	return show_profile_over(over, ref)
+
+## The overview ref of the player in `slot` of `row`: "me" for your own, "board:..." for another listed player,
+## "" when the row has none (names hidden, or a waiting run's partner).
+func board_player_ref(key: String, row: Dictionary, slot: int) -> String:
+	var pending := bool(row.get("pending", false))
+	if pending: return ProfileClient.ME if slot == 0 else ""
+	var names: Variant = row.get("names")
+	if not names is Array or names.size() != 2 or str(row.get("entry_id", "")).is_empty(): return ""
+	if slot == _own_name_slot(names): return ProfileClient.ME
+	return "board:%s:%s:%d" % [key, str(row.entry_id), slot]
+
+## The slot of `names` that is your own shown name, or -1 (also when both read alike, so neither is taken for you).
+func _own_name_slot(names: Array) -> int:
+	var scope: Dictionary = host._names_scope()
+	var mine: String = DisplayNames.shared().own_shown(str(scope.get("server", "")), str(scope.get("owner", "")))
+	var found := -1
+	for slot in range(names.size()):
+		if str(names[slot]) != mine: continue
+		if found >= 0: return -1
+		found = slot
+	return found
 
 ## The overview ref for the other member of a room ("" when there is none to open): a friend by id, else their role in the
 ## room (the server reads a room ref for a member of it). `host_id` and `guest_id` as the room names them.
