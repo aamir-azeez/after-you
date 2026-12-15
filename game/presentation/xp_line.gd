@@ -41,7 +41,7 @@ static func build(receipt: Dictionary, rules: Dictionary, ink: Color, motion: Di
 	var before := PlayerLevel.progress_of(rules, int(told.total) - int(told.gain))
 	var beat := Beat.new()
 	beat.hard = bool(told.get("hard", false))
-	beat.setup(rules, int(told.gain), before, after, ink, motion, str(told.get("note", "")), int(told.get("day_bonus", 0)))
+	beat.setup(rules, int(told.gain), before, after, ink, motion, str(told.get("note", "")), int(told.get("day_bonus", 0)), int(told.get("win", 0)))
 	if int(after.level) > int(before.level): beat.set_meta(LEVELED, int(after.level))
 	return beat
 
@@ -79,7 +79,7 @@ class Beat extends VBoxContainer:
 	static func words_of(progress: Dictionary) -> String:
 		return PlayerCopy.LEVEL_FULL_BLOOM if bool(progress.max) else PlayerCopy.LEVEL_XP_BAR % [PollenMoney.grouped(int(progress.have)), PollenMoney.grouped(int(progress.need))]
 
-	func setup(rules: Dictionary, gain: int, before: Dictionary, after: Dictionary, ink: Color, motion: Dictionary, note: String = "", day_bonus: int = 0) -> void:
+	func setup(rules: Dictionary, gain: int, before: Dictionary, after: Dictionary, ink: Color, motion: Dictionary, note: String = "", day_bonus: int = 0, win: int = 0) -> void:
 		name = "PlayerXpLine"
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_theme_constant_override("separation", 6)
@@ -115,9 +115,9 @@ class Beat extends VBoxContainer:
 		_count.name = "XpCount"
 		words.add_child(_count)
 		column.add_child(words)
-		# One note at most: a repeat never has the day bonus, so the repeat and cap notes come first.
-		if note == "repeat" or (note == "cap" and gain > 0) or (note.is_empty() and day_bonus > 0):
-			var why := ShopKit.text(PlayerCopy.LEVEL_XP_REPEAT if note == "repeat" else PlayerCopy.LEVEL_XP_CAP if note == "cap" else PlayerCopy.LEVEL_XP_DAY % PollenMoney.grouped(day_bonus), 14, ink)
+		# One note at most: a repeat never has the day bonus, so the repeat and cap notes come first; a duel result names its win XP.
+		if note == "repeat" or (note == "cap" and gain > 0) or (note.is_empty() and (win > 0 or day_bonus > 0)):
+			var why := ShopKit.text(PlayerCopy.LEVEL_XP_REPEAT if note == "repeat" else PlayerCopy.LEVEL_XP_CAP if note == "cap" else PlayerCopy.LEVEL_XP_WIN % PollenMoney.grouped(win) if win > 0 else PlayerCopy.LEVEL_XP_DAY % PollenMoney.grouped(day_bonus), 14, ink)
 			why.name = "XpNote"
 			column.add_child(why)
 		_bar = Abilities.Bar.new()

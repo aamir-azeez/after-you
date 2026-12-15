@@ -461,6 +461,8 @@ const LEVEL_XP_REPEAT := "Repeat clear"
 const LEVEL_XP_CAP := "Daily repeat limit reached"
 ## The XP row's small note when the gain holds the first-of-the-day bonus.
 const LEVEL_XP_DAY := "+%s first game today"
+## The XP row's small note on a duel result, with the win XP the duel paid (50, or a repeat win's smaller share).
+const LEVEL_XP_WIN := "+%s XP win"
 const LEVEL_XP_BAR := "%s / %s XP"
 const LEVEL_UP := "Level %d!"
 const LEVEL_FULL_BLOOM := "Full bloom"

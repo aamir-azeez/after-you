@@ -709,7 +709,7 @@ describe("duel board guards", () => {
 
 describe("payout receipts on an ended duel", () => {
   type Detail = Awaited<ReturnType<typeof detail>>;
-  const FIRST_WIN = ["PLAYERS.authorize", "LEADERBOARD_BOARDS.duelRead", "PLAYERS.duelRoomPay", "PLAYERS.creditDuelWin", "LEADERBOARD_BOARDS.duelReceipt"];
+  const FIRST_WIN = ["PLAYERS.authorize", "LEADERBOARD_BOARDS.duelRead", "PLAYERS.creditDuelWin", "PLAYERS.duelRoomPay", "LEADERBOARD_BOARDS.duelReceipt"];
   const LATER = ["PLAYERS.authorize", "LEADERBOARD_BOARDS.duelRead"];
   const NO_POLLEN = { ...ON, CONFIG: configJson({ features: ["LEADERBOARDS", "DUELS"] }) };
   /** The board's stored row of a duel, as text and as its receipts by seat. */

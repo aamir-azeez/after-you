@@ -210,6 +210,9 @@ static func checked_xp(value: Variant) -> Dictionary:
 	# The first-of-the-day bonus inside `gain` (an older server sends none); a bad value is dropped, never a reason to hide the row.
 	var bonus: Variant = value.get("day_bonus")
 	if Typed.whole_number(bonus) and float(bonus) > 0.0 and int(bonus) <= int(value.gain): kept["day_bonus"] = int(bonus)
+	# A duel result's win XP, inside `gain` (the win share the win bonus paid); absent or bad means no win note.
+	var win: Variant = value.get("win")
+	if Typed.whole_number(win) and float(win) > 0.0 and int(win) <= int(value.gain): kept["win"] = int(win)
 	return kept
 
 # --- What the screens read ---------------------------------------------------------------------
