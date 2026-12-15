@@ -497,6 +497,15 @@ def fuel_puff() -> list[float]:
     return soft_finish(out, 1800.0)
 
 
+def bowl_plop() -> list[float]:
+    """The Bell Arch's fruit dropping back into its bowl: a soft round plop (one low blip that glides up)
+    and a tinier second one as the bowl settles. Pure sines, low and rounded, nothing sharp."""
+    out = silence(0.26)
+    overlay(out, droplet(330.0, 560.0, 0.1, 0.045), 0.0, 1.0)
+    overlay(out, droplet(420.0, 640.0, 0.07, 0.03), 0.095, 0.4)
+    return one_shot(mellow(out, 3500.0), 6.0)
+
+
 def award_jingle() -> list[float]:
     """The award letter's jingle: a quick kalimba run on the After You motif (sol do mi) up to a
     held high do, a soft high mi over it, then a small rising sparkle. Pure notes, no top overtone."""
@@ -537,6 +546,7 @@ CUES = {
     "fuel-glug": fuel_glug,
     "fuel-puff": fuel_puff,
     "award-jingle": award_jingle,
+    "bowl-plop": bowl_plop,
     **surface_cues(),
 }
 APPROVED = {
@@ -564,6 +574,7 @@ APPROVED = {
     "flourish-chapter": "0924eaf8be7eccbec84554e8df63b14cff933207bc9c3c3173d9fba268bc3eb7",
     "fuel-glug": "ddecd8fd383d240b439db9b710fb7e138349cc5909acb0cc144ad385c16c8aca",
     "fuel-puff": "123b42f27a9ded542dc8a269cc63738f827cc2209ad6c42899f551ee7861dcd9",
+    "bowl-plop": "0eba14724e8b400d04474325bffcbda09f1f600d42a8386544dd37f2b9ed1cca",
     "award-jingle": "0192f577a5e434f8784e4dfc0e5090ff682d8a98e411d0dc18b9da436bdbf5dd",
     "step-wood-1": "c2fb00b9f8d222dddaa6722535deacdd634e04e1c9d56099b7def065783fb62d",
     "step-wood-2": "225d6098b08aed89300e672f62d8ded108b86630e9e0685ce79094e347907da1",

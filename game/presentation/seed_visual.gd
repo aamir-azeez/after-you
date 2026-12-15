@@ -8,6 +8,8 @@ const LEAF := Color("a2bd81")
 const WHITE := Color("f6f4ea")
 const META := "seed_visual"
 const LEAF_COUNT := 1
+## A lean seed's body and leaf facets round (half as many rings).
+const LEAN_SEGMENTS := 10
 ## Icon proportions in keepsake units: the body is 0.576 tall and a little narrower.
 const BODY_HALF_HEIGHT := 0.288
 const BODY_RADIUS := 0.27
@@ -24,38 +26,41 @@ const GLOW_ALPHA := 0.7
 ## resting or flying seed sits where the old round seed of that radius sat.
 ## The body owns its material (callers tint and light it); the stem and leaf
 ## show the kit's shared looks and are never changed in place; the glow has
-## its own.
-static func create(world: Node3D, radius: float, color: Color, at: Vector3, parent: Node3D) -> MeshInstance3D:
+## its own. `lean` draws a seed that is only ever shown as it is, small on
+## Home (the Bell Arch keepsake's): no glow, the kit's shared look for its
+## colour and about a quarter of the faces.
+static func create(radius: float, color: Color, at: Vector3, parent: Node3D, lean: bool = false) -> MeshInstance3D:
 	var scale := radius / BODY_HALF_HEIGHT
 	var shape := SphereMesh.new()
 	shape.radius = BODY_RADIUS * scale
 	shape.height = BODY_HALF_HEIGHT * 2.0 * scale
-	shape.radial_segments = 16
-	shape.rings = 8
-	var body: MeshInstance3D = world.mesh_node(shape, color, at, parent)
+	shape.radial_segments = LEAN_SEGMENTS if lean else 16
+	shape.rings = LEAN_SEGMENTS / 2 if lean else 8
+	var body: MeshInstance3D = Primitives.mesh_node(shape, Primitives.shared_material(color), at, parent)
 	# Carried, thrown and planted seeds are tinted and lit in place.
-	Primitives.own_material(body)
+	if not lean: Primitives.own_material(body)
 	body.name = "Seed"
 	body.set_meta(META, true)
-	var stem: MeshInstance3D = world.cylinder(STEM.radius * scale, STEM.height * scale, LEAF, STEM.at * scale, body)
+	var stem: MeshInstance3D = Primitives.mesh_node(Primitives.cached_shape(Primitives.cylinder_mesh(STEM.radius * scale, STEM.height * scale, -1.0, 6 if lean else 24)), Primitives.shared_material(LEAF), STEM.at * scale, body)
 	stem.name = "SeedStem"
 	stem.rotation.z = STEM.tilt
-	var leaf: MeshInstance3D = world.sphere(LEAF_RADIUS * scale, LEAF, LEAF_AT * scale, body)
+	var leaf: MeshInstance3D = Primitives.mesh_node(Primitives.cached_shape(_leaf_mesh(LEAF_RADIUS * scale, lean)), Primitives.shared_material(LEAF), LEAF_AT * scale, body)
 	leaf.name = "SeedLeaf0"
 	leaf.scale = LEAF_SCALE
 	leaf.rotation.z = LEAF_TILT
+	if lean: return body
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * shape.radius * GLOW_SIZE
 	var fade := Gradient.new()
 	fade.set_color(0, Color(1, 1, 1, 1))
 	fade.set_color(1, Color(1, 1, 1, 0))
-	var halo := GradientTexture2D.new()
-	halo.gradient = fade
-	halo.fill = GradientTexture2D.FILL_RADIAL
-	halo.fill_from = Vector2(0.5, 0.5)
-	halo.fill_to = Vector2(0.5, 0.0)
-	halo.width = 64
-	halo.height = 64
+	var texture := GradientTexture2D.new()
+	texture.gradient = fade
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(0.5, 0.0)
+	texture.width = 64
+	texture.height = 64
 	var glow := MeshInstance3D.new()
 	glow.name = "SeedGlow"
 	glow.mesh = quad
@@ -66,11 +71,18 @@ static func create(world: Node3D, radius: float, color: Color, at: Vector3, pare
 	glow_material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
 	glow_material.no_depth_test = false
 	glow_material.render_priority = -1
-	glow_material.albedo_texture = halo
+	glow_material.albedo_texture = texture
 	glow_material.albedo_color = Color(color, GLOW_ALPHA)
 	glow.material_override = glow_material
 	body.add_child(glow)
 	return body
+
+static func _leaf_mesh(radius: float, lean: bool) -> SphereMesh:
+	var shape := Primitives.sphere_mesh(radius)
+	if lean:
+		shape.radial_segments = 8
+		shape.rings = 4
+	return shape
 
 static func leaves(body: Node) -> Array[Node]:
 	var found: Array[Node] = []

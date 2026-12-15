@@ -122,8 +122,7 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 			Parts.box(Vector3(0.012, 0.047, 0.232), NAVY.lightened(0.25), Vector3(-0.078, 0.02, 0), root)
 			Parts.disc(0.035, 0.008, Parts.GOLD, Vector3(0.01, 0.045, -0.02), root)
 		"seed":
-			# The seed's builder asks the world for its meshes: the terrain's parent.
-			SeedVisual.create(options.get("world", parent.get_parent()), SEED_RADIUS, SEED_GOLD, Vector3(0, SEED_RADIUS, 0), root)
+			SeedVisual.create(SEED_RADIUS, SEED_GOLD, Vector3(0, SEED_RADIUS, 0), root)
 		"winch_handle":
 			_pose = Node3D.new()
 			_pose.name = "HandlePose"
