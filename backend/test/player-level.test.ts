@@ -83,13 +83,13 @@ describe("XP in the stats row", () => {
     const hardClose = (storage: DurableObjectStorage, room: string, n: number, stage: string, now: number) =>
       noteTurn(storage, { room_id: ROOM(room), recording_hash: HASH(n), ticks: 10, level_id: "first-steps", stage_id: stage, role: "b", hard: true }, now, undefined, true);
     await inPlayer(storage => {
-      expect(close(storage, "a", 1, "first-steps", "a-little-lift", NOW)).toEqual({ gain: 70, total: 70, level: 1 });
+      expect(close(storage, "a", 1, "first-steps", "a-little-lift", NOW)).toEqual({ gain: 70, total: 70, level: 1, day_bonus: 30 });
       // The same stage in a Hard room: new again (+40, the day bonus was paid), times 1.5.
       expect(hardClose(storage, "b", 2, "a-little-lift", NOW + 1000)).toEqual({ gain: 60, total: 130, level: 2, hard: true });
       // A replay in Hard: +10 times 1.5, rounded half up.
       expect(hardClose(storage, "c", 3, "a-little-lift", NOW + 2000)).toEqual({ gain: 15, total: 145, level: 2, hard: true });
       // The day bonus is multiplied too: a replay on a new day pays (10 + 30) x 1.5.
-      expect(hardClose(storage, "d", 4, "a-little-lift", NOW + DAY)).toEqual({ gain: 60, total: 205, level: 3, hard: true });
+      expect(hardClose(storage, "d", 4, "a-little-lift", NOW + DAY)).toEqual({ gain: 60, total: 205, level: 3, hard: true, day_bonus: 45 });
       // Normal play is unchanged.
       expect(close(storage, "e", 5, "first-steps", "a-little-lift", NOW + DAY + 1000)).toEqual({ gain: 10, total: 215, level: 3 });
     });
