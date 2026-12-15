@@ -54,6 +54,7 @@ const ShareCodes = preload("res://services/share_codes.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const PartnerFriends = preload("res://services/partner_friends.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const DuelPenalty = preload("res://services/duel_penalty.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
@@ -1932,9 +1933,16 @@ func _friend_strip(joined: bool, waiting_line: String, avatar_size: float) -> HB
 		return RoomFriendStrip.build("", WAITING_FOR_FRIEND, RoomFriendStrip.line(waiting_line) if not waiting_line.is_empty() else null, title_font, avatar_size)
 	var room: Dictionary = journey.snapshot()
 	var status: Label = _presence_badge() if _presence_available() else RoomFriendStrip.line(FRIEND_JOINED)
-	var strip := RoomFriendStrip.build(_partner_id(room), FriendNicknames.sentence_start(_waiting_partner_name(room)), status, title_font, avatar_size, room.get("player_slot") != "p0")
+	var strip := RoomFriendStrip.build(_partner_id(room), FriendNicknames.sentence_start(_waiting_partner_name(room)), status, title_font, avatar_size, room.get("player_slot") != "p0", _partner_view(room))
 	EndReactionScreen.attach_friend_latest(_end_reaction_context(), strip)
 	return strip
+
+## A tap on the room's friend (pip or name) opens their overview through the shared path; invalid for a public duel's
+## stand-in partner, who has no room to ask by (the duel's own seats open it).
+func _partner_view(room: Dictionary) -> Callable:
+	var room_id := str(room.get("room_id", ""))
+	if people_flow == null or room_id.is_empty() or not RoomPartnerNames.public_partner(room_id, func(_friend: String) -> String: return "").is_empty(): return Callable()
+	return func() -> void: people_flow.show_room_partner(self, room_id, str(room.get("host_id", "")), str(room.get("guest_id", "")))
 
 ## The stage the room panel is on, as its title row says it.
 func _room_stage_title() -> String:
@@ -4443,17 +4451,23 @@ func _partner_friend_state() -> String:
 	var room: Dictionary = journey.snapshot()
 	return partner_friends.state(_partner_id(room), "relay", str(room.get("room_id", "")))
 
-## Add friend: the ordinary friend request to this room's partner.
+## Add friend: the ordinary friend request to this room's partner (the one Friends and the overview send). A tap that
+## cannot go says why in a toast, and the answer is a toast too: the deferred note sits under the panel, out of sight.
 func _add_partner_friend() -> void:
-	if _partner_friend_state() != PartnerFriends.ADDABLE: return
+	if OfflineHold.refuse(): return
+	if _partner_friend_state() != PartnerFriends.ADDABLE:
+		OfflineHold.say_reason(PlayerCopy.ROOM_ADD_FRIEND_FAILED)
+		return
 	var partner := _partner_id(journey.snapshot())
 	var line := PlayerCopy.add_friend_sent(_waiting_partner_name(journey.snapshot()))
 	var sent: bool = await partner_friends.send(partner)
 	if not is_inside_tree(): return
-	notification_deferred(line if sent else PlayerCopy.ROOM_ADD_FRIEND_FAILED)
+	var failure: String = people_flow.befriend_failure() if people_flow != null else PlayerCopy.ROOM_ADD_FRIEND_FAILED
+	OfflineHold.say_reason(line if sent else failure)
+	if sent and not running and mode in ["ready", "online_waiting"]: _show_ready()
 
 func _partner_friend_requested() -> void:
-	notification_deferred(PlayerCopy.ROOM_FRIEND_REQUESTED)
+	OfflineHold.say_reason(PlayerCopy.ROOM_FRIEND_REQUESTED)
 
 func _safety_available() -> bool:
 	return online_session != null and online_session.has_method("safety_context") and not online_session.safety_context().is_empty()

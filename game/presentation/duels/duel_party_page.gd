@@ -5,12 +5,15 @@ extends "res://presentation/duels/duel_page_base.gd"
 ## now, and your friends list to ask from (friends only). Leave party empties
 ## the place. Requests go through the flow (duels_flow.gd), which hands the
 ## lobby back through show_party().
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
 
 ## "invite", "accept", "dismiss", "cancel" or "leave", with the friend's id where it has one.
 signal party_action(action: String, friend: String, control: Control)
 
 var name_of: Callable
+## (id): opens that friend's overview (duels_flow.gd); invalid until the flow sets it.
+var view_friend: Callable
 ## Accepted friends: [{id, name}].
 var friends: Array = []
 ## Whether this build names Full Journey (services/pollen_surfaces.gd).
@@ -75,7 +78,8 @@ func _render_top() -> void:
 	row.add_theme_constant_override("separation", 28)
 	_top.add_child(row)
 	row.add_child(_slot(PlayerCopy.DUEL_YOU, Kit.FIRST_PIP, true, true))
-	row.add_child(_slot(_name(partner) if partner != null else PlayerCopy.DUELS_PARTY_EMPTY_SLOT, Kit.SECOND_PIP, false, partner != null, party.get("partner_look", {}) if partner != null else {}))
+	var partner_slot := _slot(_name(partner) if partner != null else PlayerCopy.DUELS_PARTY_EMPTY_SLOT, Kit.SECOND_PIP, false, partner != null, party.get("partner_look", {}) if partner != null else {})
+	row.add_child(ProfileTap.over(partner_slot, "PartyPartner", func() -> void: view_friend.call(str(partner))) if partner != null and view_friend.is_valid() else partner_slot)
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -107,7 +111,8 @@ func _row(id: String, words: String, buttons: Array) -> Control:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 12)
 	card.add_child(line)
-	line.add_child(Kit.pip(Vector2(40, 48), Kit.SECOND_PIP, false, Kit.last_seen(id)))
+	var pip := Kit.pip(Vector2(40, 48), Kit.SECOND_PIP, false, Kit.last_seen(id))
+	line.add_child(ProfileTap.over(pip, "PartyFriend", func() -> void: view_friend.call(id)) if view_friend.is_valid() else pip)
 	var label := Kit.text(words, 20)
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

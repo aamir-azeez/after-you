@@ -297,6 +297,8 @@ func open() -> void:
 	screen = DuelsScreen.new()
 	screen.me = str(host.api.player_id)
 	screen.name_of = _name_of
+	screen.view_player = func(view: Dictionary, index: int, slot: int) -> void: _view_person(screen, view, index, slot)
+	screen.view_friend = func(id: String) -> void: _view_friend(screen, id)
 	screen.boost_percent = PollenBreakdown.BOOST_PERCENT_EACH if host._full_journey_access() and _surfaces().full_journey_visible() else 0
 	screen.energy_cost = energy().shown()
 	screen.energy_meter = energy().meter()
@@ -414,6 +416,7 @@ func _open_party() -> void:
 	if not is_open(): return
 	var page := PartyPage.new()
 	page.name_of = _name_of
+	page.view_friend = func(id: String) -> void: _view_friend(page, id)
 	page.show_boost = _surfaces().full_journey_visible()
 	page.party = client().last_lobby().get("party", {})
 	page.party_action.connect(func(action: String, friend: String, control: Control) -> void:
@@ -525,7 +528,7 @@ func _open_queue_pick(changing: Dictionary = {}) -> void:
 	var setup := QueuePick.config(items, QueuePick.start_picked(offered, open, changing.get("levels", [])), func(keys: Array) -> void: _queue_go(keys, changing), _close_queue_pick)
 	setup.title = PlayerCopy.QUEUE_PICK_TITLE
 	setup.note = PlayerCopy.QUEUE_PICK_NOTE
-	setup.strip = QueuePick.party_strip(str(host.api.player_id), partner, _name_of, party.get("partner_look", {}))
+	setup.strip = QueuePick.party_strip(str(host.api.player_id), partner, _name_of, party.get("partner_look", {}), func() -> void: _view_friend(screen, str(partner)))
 	var held := queue()
 	setup.queues_held = held.count("duel") if held.known("duel") else -1
 	setup.queues_limit = held.limit("duel")
@@ -877,8 +880,17 @@ func _open_person(over: Node, view: Dictionary, person: Dictionary) -> void:
 
 ## A running duel's pip in `index`, `slot`: that player's overview.
 func _view_seat(page: Node, index: int, slot: int) -> void:
-	for person: Dictionary in DuelModel.people(page.view, str(host.api.player_id), _name_of):
-		if int(person.side) == index and int(person.slot) == slot: _open_person(page, page.view, person)
+	_view_person(page, page.view, index, slot)
+
+## The player in `view`'s side `index`, `slot`, over `over` (a lobby tile's pip or a duel page's seat).
+func _view_person(over: Node, view: Dictionary, index: int, slot: int) -> void:
+	for person: Dictionary in DuelModel.people(view, str(host.api.player_id), _name_of):
+		if int(person.side) == index and int(person.slot) == slot: _open_person(over, view, person)
+
+## A friend (a party partner or an invite's sender) over `over`: their overview through the one path.
+func _view_friend(over: Node, id: String) -> void:
+	var friends: Variant = host.get("friends_flow")
+	if friends != null and not id.is_empty(): friends.show_profile_over(over, id, 70, id)
 
 ## Your partner of a queued duel the lobby already holds, as DuelModel.people names them ({} when it is not there yet).
 func _match_partner(view: Dictionary) -> Dictionary:

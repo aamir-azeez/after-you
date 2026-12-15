@@ -39,6 +39,11 @@ extends SceneTree
 ##     (no FruitMark.make or beside anywhere else), and each screen that takes a
 ##     mark from it is in CURRENCY_MARK_SURFACES with where. Older Pollen-only
 ##     screens still take the grain from kit/pollen_mark.gd (test_pollen_mark.gd).
+## (ad) other players: every screen that shows another player's pip or name opens that player's overview on a
+##     tap, through friends_flow.gd (show_profile_over, show_room_partner, show_room_of, open_profile). Each
+##     script that builds a player widget (a friend pip, the friend strip, the people strip, duel pips and seats,
+##     a ProfileTap) is in PLAYER_SURFACES with where, and reaches one of PLAYER_ROUTES, or is in PLAYER_EXEMPT
+##     with why it has no tap; test_overview_taps.gd presses the widgets.
 ## (q) duel energy: kit/energy_chip.gd alone makes the cost chip and kit/sprout_mark.gd
 ##     alone draws a sprout (the plan's greens appear nowhere else); each screen
 ##     that wears the chip is in ENERGY_CHIP_SURFACES and each that shows the meter
@@ -171,7 +176,6 @@ const KNOWN_FAILURES := {
 	"offline:res://presentation/safety_screen.gd": "unowned (shared-paths audit): unblock and report buttons stay live offline",
 	"offline:res://presentation/shared_replay_view.gd": "unowned (shared-paths audit): report and block in a replay stay live offline",
 	"offline:res://presentation/notification_flow.gd": "unowned (shared-paths audit): a room alert tapped offline says the room could not be opened on every retry",
-	"offline:res://relay_preview.gd": "unowned (shared-paths audit): New room on the end card and redo requests stay live offline (turns themselves are kept)",
 }
 
 ## (a) The scripts that draw a pip.
@@ -592,6 +596,7 @@ func _initialize() -> void:
 	_fruits()
 	_currency_marks()
 	_energy()
+	_players()
 	_chapter_lists()
 	_falls()
 	_level_hints()
@@ -1250,6 +1255,59 @@ func _energy() -> void:
 		_check(chips.has(path), "ENERGY_CHIP_SURFACES names %s, which wears no chip through presentation/kit/energy_chip.gd now: delete it" % path)
 	for path: String in ENERGY_METER_SURFACES:
 		_check(meters.has(path), "ENERGY_METER_SURFACES names %s, which shows no meter through presentation/duels/energy_meter.gd now: delete it" % path)
+
+# (ad) Other players ----------------------------------------------------------------
+
+## A script that builds a widget showing another player: a friend's pip, the room's friend strip, the people strip,
+## duel pips and seats, a quiet tap over a player, or a Friends row's View.
+const PLAYER_WIDGET := "FriendPip\\.make\\(|RoomFriendStrip\\.build\\(|PeopleStrip\\.build\\(|\\bKit\\.pips?\\(|Seats\\.seat\\(|ProfileTap\\.over\\(|TurnLooks\\.shared\\(\\)\\.member\\(|\\bview_profile\\b"
+## What a tap on such a widget calls: the one open-overview path.
+const PLAYER_ROUTES := ["show_profile_over(", "show_room_partner(", "show_room_of(", "open_profile(", "_partner_view(", "view_player", "view_friend", "view_profile", "person_view", "partner_profile", "view_partner"]
+const PLAYER_SURFACES := {
+	"res://relay_preview.gd": "the room panel's friend strip (pip and name) and Turn saved's people strip",
+	"res://presentation/room_friend_strip.gd": "the friend strip's pip and name taps",
+	"res://presentation/redo_flow.gd": "the redo nudge's friend pip",
+	"res://presentation/redo_home_card.gd": "Home's asked-you card and duel invite card",
+	"res://presentation/room_hub_flow.gd": "Match found for a room, and Your rooms' partner rows",
+	"res://presentation/room_hub_screen.gd": "a room row's partner name",
+	"res://presentation/replays_flow.gd": "the shared replays header's partner name",
+	"res://presentation/friends_screen.gd": "Friends rows (View) and request rows",
+	"res://presentation/duels/duels_flow.gd": "Match found for a duel, the lobby's tiles, party and queue strip",
+	"res://presentation/duels/duels_screen.gd": "the lobby's tiles' pips and the party partner",
+	"res://presentation/duels/duel_party_page.gd": "the party page's partner and friend rows",
+	"res://presentation/duels/duel_page.gd": "a running duel's seats and pips",
+	"res://presentation/duels/duel_result_page.gd": "the result page's people strip and pip cards (another session owns its taps)",
+	"res://presentation/queue_pick.gd": "the queue pick's party strip",
+	"res://presentation/friends_flow.gd": "the opener itself: Friends rows, the overview over any page, Home's own overview",
+}
+const PLAYER_EXEMPT := {
+	"res://presentation/kit/turn_line.gd": "the in-level turn chip over play: it never takes a tap, the room panel carries the partner",
+	"res://presentation/kit/friend_pip.gd": "the pip maker; each surface adds the tap",
+	"res://presentation/kit/rules_card.gd": "an illustration of two pips, nobody in particular",
+	"res://presentation/duels/duel_kit.gd": "the pip maker",
+	"res://presentation/duels/duel_challenge_page.gd": "a pick row: the tap chooses the friend to challenge",
+	"res://presentation/duels/public_seats.gd": "the seat maker; its callers pass the tap",
+	"res://presentation/duels/public_sheets.gd": "the stranger's own card (Report, Block, Add friend)",
+	"res://presentation/leaderboard_rows.gd": "the leaderboard: another session owns its taps",
+	"res://presentation/leaderboard_celebration.gd": "the leaderboard celebration: another session owns its taps",
+}
+
+func _players() -> void:
+	var seen := {}
+	for path: String in _sources:
+		var source: String = _sources[path]
+		if _found(PLAYER_WIDGET, source) == 0: continue
+		seen[path] = true
+		_check(PLAYER_SURFACES.has(path) or PLAYER_EXEMPT.has(path), "%s shows another player: add it to PLAYER_SURFACES (a tap opens their overview through friends_flow.gd) or to PLAYER_EXEMPT with why" % path)
+	for path: String in PLAYER_SURFACES:
+		_check(seen.has(path), "PLAYER_SURFACES names %s, which builds no player widget now: delete it" % path)
+		var routed := false
+		for call: String in PLAYER_ROUTES: routed = routed or str(_sources.get(path, "")).contains(call)
+		_check(routed, "%s shows another player but never reaches the open-overview path (%s): a tap on the pip or name must open their overview" % [path, ", ".join(PLAYER_ROUTES)])
+		_check(not PLAYER_EXEMPT.has(path), "%s is both a player surface and exempt" % path)
+	for path: String in PLAYER_EXEMPT:
+		_check(seen.has(path), "PLAYER_EXEMPT names %s, which builds no player widget now: delete it" % path)
+
 
 # (v) UI icons ------------------------------------------------------------------
 

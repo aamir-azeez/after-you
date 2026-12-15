@@ -43,6 +43,7 @@ const FINISHED_EMPTY_ART := "duel_finished"
 ## Gap between tiles; an empty tab's ghost tiles use it too.
 const TILE_GAP := 12
 const Seats = preload("res://presentation/duels/public_seats.gd")
+const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
@@ -61,6 +62,9 @@ signal queue_leave_requested(entry: Dictionary, control: Control)
 ## This player's id, and func(id) -> String naming a player ("You", a friend's name or "").
 var me := ""
 var name_of: Callable
+## (view, side, slot): opens that player's overview; (id): a friend's. Set by the flow (duels_flow.gd), which owns the one path.
+var view_player: Callable
+var view_friend: Callable
 ## The party's room boost percent this phone knows of (this player's own Full Journey).
 var boost_percent := 0
 ## The energy meter's pill beside the title (presentation/duels/energy_meter.gd), or null while
@@ -305,7 +309,9 @@ func _render_party() -> void:
 	pips.add_theme_constant_override("separation", 18)
 	# Full Journey shows under your own pip while it counts here (boost_percent: never on iPhone).
 	pips.add_child(_named_pip(PlayerCopy.DUEL_YOU, Kit.FIRST_PIP, true, boost_percent > 0, {}, boost_percent > 0))
-	if partner != null: pips.add_child(_named_pip(str(name_of.call(partner)) if name_of.is_valid() else "", Kit.SECOND_PIP, false, false, party.get("partner_look", {}), boost_percent > 0))
+	if partner != null:
+		var partner_pip := _named_pip(str(name_of.call(partner)) if name_of.is_valid() else "", Kit.SECOND_PIP, false, false, party.get("partner_look", {}), boost_percent > 0)
+		pips.add_child(ProfileTap.over(partner_pip, "DuelsPartyPlayer", func() -> void: view_friend.call(str(partner))) if view_friend.is_valid() else partner_pip)
 	line.add_child(pips)
 	var middle := VBoxContainer.new()
 	middle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -380,7 +386,7 @@ func _challenge_card(view: Dictionary) -> Control:
 	column.add_child(title)
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 6)
-	pair.add_child(Kit.pips(Vector2(30, 40), DuelModel.members(view, 1 - view.mine), me, DuelModel.looks(view, 1 - view.mine)))
+	pair.add_child(_viewable(Kit.pips(Vector2(30, 40), DuelModel.members(view, 1 - view.mine), me, DuelModel.looks(view, 1 - view.mine)), view, 1 - int(view.mine)))
 	var who := Kit.text(DuelModel.pair_title(view, 1 - view.mine, name_of).replace(" + ", " and "), 17, UiTokens.SOFT)
 	who.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -531,7 +537,7 @@ func _lane(view: Dictionary, index: int) -> Control:
 	column.add_child(who)
 	var pips: Control = Kit.pips(Vector2(30, 40), DuelModel.members(view, index), me, DuelModel.looks(view, index)) if not DuelModel.is_public(view) else _public_pips(view, index)
 	if index == 1 and view.kind == "ghost": pips.modulate = Color(1, 1, 1, 0.55)
-	column.add_child(pips)
+	column.add_child(_viewable(pips, view, index))
 	# The pair ahead shows its time after as many turns as the pair behind; its dots say how many (DuelModel.lane).
 	var lane := DuelModel.lane(view, index)
 	column.add_child(Kit.lane_dots(lane, TILE_WIDTH * 0.5 - 24.0, 10.0))
@@ -552,6 +558,20 @@ func _lane(view: Dictionary, index: int) -> Control:
 		line.add_child(chip)
 		column.add_child(line)
 	return column
+
+## `pair` (a side's two pips) with each other player's pip behind a quiet button that opens their overview
+## (view_player; kit/profile_tap.gd). Yours, an open seat and a ghost's stand-in stay plain.
+func _viewable(pair: Control, view: Dictionary, index: int) -> Control:
+	if not view_player.is_valid(): return pair
+	var people: Array = DuelModel.people(view, me, name_of)
+	for slot in range(mini(2, pair.get_child_count())):
+		if not people.any(func(person: Dictionary) -> bool: return int(person.side) == index and int(person.slot) == slot): continue
+		var pip := pair.get_child(slot)
+		pair.remove_child(pip)
+		var tapped := ProfileTap.over(pip, "TilePlayer%d_%d" % [index, slot], func() -> void: view_player.call(view, index, slot))
+		pair.add_child(tapped)
+		pair.move_child(tapped, slot)
+	return pair
 
 ## A public side on a tile: pips and dashed rings, no names (public_seats.gd).
 func _public_pips(view: Dictionary, index: int) -> Control:
