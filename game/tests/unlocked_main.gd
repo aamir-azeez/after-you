@@ -11,4 +11,4 @@ var real := false
 
 func _chapter_unlocks() -> Dictionary:
 	if real: return super._chapter_unlocks()
-	return UnlockFixture.all_played(_full_journey_access()) if unlocks == null else unlocks
+	return _fruit_prices_free(UnlockFixture.all_played(_full_journey_access()) if unlocks == null else unlocks)

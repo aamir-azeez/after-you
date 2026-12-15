@@ -3,6 +3,7 @@ extends "res://tests/test_home_scene_navigation.gd"
 ## offline test profile. Store responses are synthetic; no purchase is made.
 const Driver = preload("res://tests/world_picker_driver.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Unlocks = preload("res://services/chapter_unlocks.gd")
 
 func _run() -> void:
 	root.size = Vector2i(1280,720)
@@ -21,6 +22,14 @@ func _run() -> void:
 	print("CHAPTER NAVIGATION: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
 
+## A Full Journey chapter to a player without it: premium, or priced in Fruits.
+func _paid(key: String) -> bool:
+	return Registry.descriptor(key).premium or Unlocks.price(key) > 0
+
+## What a locked chapter's card says: Full Journey, or the reason a chapter priced in Fruits is locked.
+func _access(app: Node, key: String) -> String:
+	return "Full Journey" if Registry.descriptor(key).premium else Unlocks.reason(key, app._chapter_unlocks(), true)
+
 func _navigate(key: String) -> void:
 	change_scene_to_file("res://main.tscn")
 	if not await _wait_for_scene("res://main.tscn"): return
@@ -37,7 +46,7 @@ func _navigate(key: String) -> void:
 	app.purchases._configuration = {"purchase_mode":"google_play","entitlement_id":"full_journey_play"}
 	app.purchases.customer_info = {}
 	var item := Registry.descriptor(key)
-	var solo_label := str(item.title) + " · Solo" + (" · Full Journey" if item.premium else "")
+	var solo_label := str(item.title) + " · Solo" + (" · " + _access(app,key) if _paid(key) else "")
 	app.journey_flow.show_journey()
 	var solo := _chapter_solo(app,key)
 	_check(solo != null,"Journey exposes the authored chapter: " + key)
@@ -49,7 +58,7 @@ func _navigate(key: String) -> void:
 	_check(app.room_hub_flow.selected_chapter == key,"Hosting selects this chapter before checking connection: " + key)
 	var label := solo_label
 	solo.pressed.emit()
-	if item.premium:
+	if _paid(key):
 		await process_frame
 		_check(current_scene == app and app.mode == "paywall","A nonbuyer reaches Full Journey from " + label)
 		# A configured synthetic Play identity permits the real parent route.
@@ -86,7 +95,7 @@ func _chapter_solo(app: Node, key: String) -> Button:
 	var title: Label = row.find_child("Title",true,false)
 	var access: Label = row.find_child("Caption",true,false)
 	if title == null or title.text != str(item.title) or access == null: return null
-	if not access.text.begins_with("Full Journey" if item.premium else "Free to play"): return null
+	if not access.text.begins_with(_access(app,key) if _paid(key) else "Free to play"): return null
 	if play.get_meta("completion_variant","") != "solo": return null
 	return play
 

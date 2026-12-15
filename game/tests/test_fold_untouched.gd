@@ -161,9 +161,10 @@ func _run() -> void:
 			var locks: Variant = waters.locks if waters != null else null
 			if locks is Node3D and is_instance_valid(locks):
 				var stone := terrain.find_child("WaterLockStone", false, false)
-				# A stage whose water meets only walkways has doors and no stone.
+				# A stage whose water meets only walkways has doors and no stone; one with
+				# no locks at all (The Falls, Fog Marsh) has neither, and still nothing folds.
 				_check(stone != null and (stone.get_child_count() == 0 or planned.any(func(entry: Array) -> bool: return stone.is_ancestor_of(entry[0]))), name + ": the water locks' stone walls, where the stage has any, fold")
-				_check(not (locks as Node3D).door_nodes().is_empty() and not planned.any(func(entry: Array) -> bool: return (locks as Node3D).is_ancestor_of(entry[0])), name + ": no water-lock door, post or water sheet folds")
+				_check(not planned.any(func(entry: Array) -> bool: return (locks as Node3D).is_ancestor_of(entry[0])), name + ": no water-lock door, post or water sheet folds")
 			var before: Array = planned.map(func(entry: Array) -> Array: return _state(entry[0], entry[1], terrain))
 			var paths: Array = planned.map(func(entry: Array) -> String: return str(terrain.get_path_to(entry[0])))
 			var untouched := true

@@ -29,6 +29,8 @@ extends RefCounted
 ##   false) it stays a Full Journey chapter: its card says so and nothing is
 ##   offered. Play Solo and Host a room offer the spend (fruit_offered);
 ##   a join is covered by the host, as Full Journey is.
+## - A build that sells nothing (`fruit_levels.free`, Main._paid_content_hidden) has
+##   no Fruit prices: the chapter is free there.
 ## - Keys outside the chain and replays are never gated.
 ## - While the keepsake ledger is held (unreadable) or still being rebuilt from
 ##   the journals, its marks may be missing: the caller asks unsettled(), so
@@ -124,6 +126,7 @@ static func price(key: String) -> int:
 ## it has one, they have no Full Journey and have not paid it.
 static func fruit_locked(key: String, state: Dictionary) -> bool:
 	if price(key) <= 0 or bool(state.get("full_journey", false)): return false
+	if bool((state.get("fruit_levels", {}) as Dictionary).get("free", false)): return false
 	var paid: Variant = (state.get("fruit_levels", {}) as Dictionary).get("open", [])
 	return not (paid is Array and key.get_slice("@", 0) in paid)
 
