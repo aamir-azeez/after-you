@@ -227,7 +227,7 @@ func show_wardrobe(from: String = "settings") -> void:
 	_page.ability_buy.connect(func(id: String) -> void: await ability_step(id, false))
 	_page.ability_upgrade.connect(func(id: String) -> void: await ability_step(id, true))
 	_page.ability_wear.connect(wear_ability)
-	_page.ability_pick.connect(pick_ability)
+	_page.ability_pick.connect(select)
 	# However the page goes (Back, the store, a mode change), changed slots go once.
 	_page.tree_exiting.connect(_save_slots)
 	# A record being tried goes quiet with the page.
@@ -391,7 +391,8 @@ static func _start_tab(selling: bool, owns_any: bool) -> String:
 func select(id: String) -> void:
 	var shown := model()
 	_keep_tab(shown)
-	_selected = id if Catalog.has(id) or id == CLASSIC or ReactionCatalog.is_face(id) or not _entry_in(shown.sets, id).is_empty() else ""
+	# One try-on for everything: an item, a set, a face or an ability (the Abilities tab's cards pick through here too).
+	_selected = id if Catalog.has(id) or AbilityCatalog.has(id) or id == CLASSIC or ReactionCatalog.is_face(id) or not _entry_in(shown.sets, id).is_empty() else ""
 	_swapping = false
 	# A Bell sound item is heard, not seen: picking it plays it once.
 	if not Catalog.sound(_selected).is_empty(): Soundscape.play_on(host, Catalog.sound(_selected))
@@ -430,8 +431,6 @@ func _page_leaving() -> void:
 	_leaving = false
 
 var _leaving := false
-## The ability whose card was tapped last (ability_picked() falls back to the worn one).
-var _ability_pick := ""
 
 func _stop_preview() -> void:
 	var sound := _soundscape()
@@ -698,19 +697,22 @@ func model() -> Dictionary:
 	var reaction_entries: Array = faces + ([unlock] if not unlock.is_empty() else [])
 	var listed: Array = items.filter(func(entry: Dictionary) -> bool: return Page.in_tab(entry, tab))
 	var reacting: bool = tab != "orchard" and _kind == REACTIONS and reacting_on
-	var picks: Array = listed + sets if tab == "orchard" else (reaction_entries if reacting else listed)
+	# The Abilities tab's cards are picks like any item: a pick is an entry of the tab shown, so only the tab's own pick is ever tried on.
+	var ability_view: Dictionary = abilities_model() if tab == "abilities" else {}
+	var ability_picks: Array = (ability_view.get("entries", []) as Array).map(_ability_pick_entry)
+	var picks: Array = ability_picks if tab == "abilities" else (listed + sets if tab == "orchard" else (reaction_entries if reacting else listed))
 	var first_slotted := ""
 	for face: Variant in slots: if first_slotted.is_empty() and str(face) != "": first_slotted = str(face)
-	var selected := _selected if not _entry_in(picks, _selected).is_empty() else (first_slotted if reacting else _default_pick(listed, look, featured if tab == "all" else []))
-	var picked := _entry_in(items + sets + reaction_entries, selected)
+	var selected := _selected if not _entry_in(picks, _selected).is_empty() else ("" if tab == "abilities" else (first_slotted if reacting else _default_pick(listed, look, featured if tab == "all" else [])))
+	var picked := _entry_in(items + sets + reaction_entries + ability_picks, selected)
 	# With no chip picked, the chip of the picked item's slot, so its card is on screen; none in the Orchard.
 	var kind: String = ""
 	var picked_chip := Catalog.chip(str(picked.get("slot", "")))
 	if reacting: kind = REACTIONS
 	elif tab != "orchard": kind = _kind if _kind in kinds and _kind != REACTIONS else (picked_chip if not picked.is_empty() and picked_chip in kinds else (str(kinds[0]) if not kinds.is_empty() else ""))
 	var preview := Outfit.from(look)
-	preview.merge(_ability_back() if tab == "abilities" else OwnLook.with_pack({}), true)
-	if not picked.is_empty() and bool(picked.get("set", false)): preview.merge(picked.outfit, true)
+	preview.merge(OwnLook.with_pack({}, _client().abilities.equipped()), true)
+	if not picked.is_empty() and (bool(picked.get("set", false)) or bool(picked.get("ability", false))): preview.merge(picked.outfit, true)
 	elif not picked.is_empty() and picked.get("classic", false): preview.erase("rest_face")
 	elif not picked.is_empty() and not bool(picked.worn) and picked.slot in Catalog.slots(): preview[str(picked.slot)] = str(picked.id)
 	# The big pip makes the picked face (moving on its own face clock), else its resting face.
@@ -722,7 +724,7 @@ func model() -> Dictionary:
 		"home": Records.switch_on(settings, true), "menus": Records.switch_on(settings, false)}
 	return {"records": records, "balance": _balance() if _surfaces().wallet_visible() else -1, "balance_known": _surfaces().wallet_visible() and _balance_known(), "fruits": PollenChip.fruits_for(_client().scope(), _surfaces(), _client().fruits), "status": _status, "retry": _retry, "shop": selling, "all_items": all_items, "bundles": bundles() and not offline, "tab": tab, "kind": kind, "kinds": kinds,
 		"buy_offline": selling and offline, "note": PlayerCopy.WARDROBE_OFFLINE_NOTE if offline and not view.is_empty() else "",
-		"abilities_on": abilities_on, "abilities_view": abilities_model() if tab == "abilities" else {},
+		"abilities_on": abilities_on, "abilities_view": ability_view,
 		"orchard": fruits_on, "sets": sets, "fruits_blocked": fruits_on and _fruit_balance() < 0,
 		"more": more, "selected": selected, "view": _view_mode, "preview": _preview(Outfit.from(preview), picked), "preview_face": face, "featured": featured, "items": items,
 		"reaction_entries": reaction_entries, "reactions": {"slots": slots, "open": ReactionSlots.open_count(view), "unlock": unlock, "faces": faces, "selected": selected,
@@ -758,30 +760,21 @@ func abilities_model() -> Dictionary:
 			"lock": 0 if step.is_empty() else _client().levels.ability_lock(server, owner, id, int(step.level))})
 	return {"status": _status, "entries": entries}
 
-## The ability the Abilities tab shows on the big pip: the one tapped, else the one worn, "" for none.
+## The ability whose card the Abilities tab marks as the big pip's: the one picked (_selected, the wardrobe's one try-on), else the one worn, "" for none.
 func ability_picked() -> String:
 	var scope: Dictionary = _client().scope()
 	if scope.is_empty(): return ""
 	var state: RefCounted = _client().abilities
 	var sold: Array[String] = state.sold_ids(str(scope.server), str(scope.owner))
-	if _ability_pick in sold: return _ability_pick
+	if _selected in sold: return _selected
 	var worn: String = state.worn(str(scope.server), str(scope.owner))
 	return worn if worn in sold else ""
 
-## A tap on ability `id`'s card: the big pip tries it on (the same preview the cosmetics use).
-func pick_ability(id: String) -> void:
-	if not AbilityCatalog.has(id): return
-	_ability_pick = id
-	_redraw()
-
-## The back item the picked ability puts on the preview pip, at the level owned (level 1 for one not bought
-## yet). An ability with no model file yet (pip_wear/ability_back.gd) shows the pip bare: the model is the hook.
-func _ability_back() -> Dictionary:
-	var id := ability_picked()
-	if id.is_empty(): return {}
-	var scope: Dictionary = _client().scope()
-	var level: int = _client().abilities.level(str(scope.server), str(scope.owner), id)
-	return {Outfit.BACK: Outfit.back_of(id, maxi(level, 1))}
+## An ability card as a pick (the shape a set is): its back item at the level owned (level 1 for one not bought
+## yet) is the outfit the preview pip tries on over the owned look. An ability with no model file yet
+## (pip_wear/ability_back.gd) shows the pip bare: the model is the hook.
+static func _ability_pick_entry(entry: Dictionary) -> Dictionary:
+	return {"id": entry.id, "ability": true, "worn": entry.worn, "owned": int(entry.level) > 0, "outfit": {Outfit.BACK: Outfit.back_of(str(entry.id), maxi(int(entry.level), 1))}}
 
 ## Buying (`upgrade` false) or levelling up (true) ability `id` at the price its card showed: the
 ## short card while the balance is short, else the confirm card, then the spend.
@@ -853,8 +846,8 @@ func wear_ability(id: String) -> void:
 	if scope.is_empty(): return
 	var state: RefCounted = _client().abilities
 	var taking_off: bool = state.worn(str(scope.server), str(scope.owner)) == id
-	# Taking it off clears the tried one too, so the big pip's pack goes with it (else the pick keeps showing it).
-	_ability_pick = "" if taking_off else id
+	# Taking it off clears the try-on too, so the big pip's pack goes with it (else the pick keeps showing it).
+	_selected = "" if taking_off else id
 	if state.wear(str(scope.server), str(scope.owner), "" if taking_off else id):
 		Soundscape.play_on(host, "ui_taken_off" if taking_off else "ui_ability_equip")
 	_redraw()

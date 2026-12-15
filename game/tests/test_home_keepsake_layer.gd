@@ -32,9 +32,9 @@ const TREE_XS := [2.95, 4.45, -4.65, -3.15]
 const WATER_CUES := ["drip", "slosh"]
 ## Every beat earned: a keepsake that strikes several kit bells in a beat
 ## (kit/pieces/bell.gd) sounds each at its strike, the n-th bell one pitch
-## step on: its cues as [cue, variant], in time order.
+## step on, and the Bell Arch's seed plops back into each bowl: its cues as [cue, variant], in time order.
 const BELLS_HEARD := {
-	"first-steps": [["bell_rung", 0], ["lift_ready", 0], ["bell_rung", 1], ["tower_bell", 0], ["tower_bell", 1], ["tower_bell", 2], ["island_bloomed", 0]],
+	"first-steps": [["bell_rung", 0], ["bell_rung", 1], ["bowl_plop", 0], ["bowl_plop", 1], ["lift_ready", 0], ["tower_bell", 0], ["tower_bell", 1], ["island_bloomed", 0]],
 }
 ## Every beat earned: each water keepsake's water as [cue, variant], in time order.
 const WATER_HEARD := {
@@ -156,7 +156,7 @@ func _check_states_and_updates() -> void:
 	_check(layer.shown_ids() == ["first-steps", "relay-isles", "high-and-low"], "Two keepsakes and the next outline show: %s" % [layer.shown_ids()])
 	var lift: Node3D = layer.prop_node("first-steps")
 	var next: Node3D = layer.prop_node("high-and-low")
-	_check(lift != null and lift.find_child("Footing", true, false) != null and layer.parts_of("first-steps").has("lift"), "The Bell Arch stands on its Hard plinths with its moving lift")
+	_check(lift != null and lift.find_child("Footing", true, false) != null and layer.parts_of("first-steps").has("bowl") and layer.parts_of("first-steps").has("seed"), "The Bell Arch stands on its Hard plinths with its springboard bowl and seed")
 	_check(next != null and next.get_node_or_null("Outline") != null and layer.parts_of("high-and-low").is_empty(), "The next keepsake is an outline with nothing to move")
 	var veil := next.get_node("Outline") as MeshInstance3D
 	_check(veil.mesh.get_surface_count() == 1 and veil.material_override.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED and veil.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "An outline is one merged mesh with the see-through veil")

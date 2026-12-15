@@ -704,6 +704,9 @@ func _pips() -> void:
 			_rule("pips:" + path, _found(LOOK_SOURCE, _sources[path]) > 0, "%s makes pips but reads no look (OwnLook, TurnLooks, SlotLooks or a given outfit)" % path)
 		elif kind == "preview":
 			_rule("pips:" + path, _found("OwnLook\\.with_pack\\(", _sources[path]) == 0, "%s shows an item on a plain pip with the worn ability pack: an item preview carries only that item (Outfit.of), so drop OwnLook.with_pack" % path)
+	# The wardrobe has one try-on (_selected): an ability card picks through select() like any item, never its own pick or preview state.
+	var wardrobe_flow: String = _sources.get("res://presentation/wardrobe_flow.gd", "")
+	_rule("tryon:wardrobe_flow", not wardrobe_flow.is_empty() and _found("\\b(_ability_pick|_ability_back|pick_ability)\\b", wardrobe_flow) == 0, "presentation/wardrobe_flow.gd keeps an ability try-on of its own: an ability is picked through select() into _selected, so one try-on rule covers items, sets and abilities")
 	for path: String in PIP_MAKERS:
 		_check(reached.has(path), "PIP_MAKERS names %s, which makes no pip now: delete it" % path)
 	var worlds := {}
