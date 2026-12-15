@@ -94,9 +94,21 @@ static func attach(container: Node, value: Dictionary) -> Control:
 	var friend: Dictionary = value.get("friend", {}) if value.get("friend") is Dictionary else {}
 	if not bool(value.get("pick", false)) and not Store.is_face(value.get("locked")) and not Store.is_face(friend.get("face")): return null
 	var row: Control = load(SCRIPT_PATH).new()
+	# A status line just above (the friend's presence) joins the row, so the two
+	# share one line: status on one side, the React pill on the other.
+	var status := _status_above(container)
+	if status != null and not Store.is_face(friend.get("face")):
+		value = value.duplicate()
+		value["status"] = status
 	row.setup(value)
 	container.add_child(row)
 	return row
+
+## The card's presence line when it is the last thing on the card, or null.
+static func _status_above(container: Node) -> Label:
+	if container.get_child_count() == 0: return null
+	var last := container.get_child(container.get_child_count() - 1)
+	return last as Label if last is Label and last.name == "FriendPresence" else null
 
 ## A bubble on its own over `parent` at `at` (its tail's tip), popping in and
 ## fading away after `hold` seconds, then freed. For a rewatched turn's end and
@@ -187,7 +199,15 @@ func setup(value: Dictionary) -> void:
 	elif can_pick() and not run.is_empty(): chosen = Store.picked(run)
 	var friend := _friend_part()
 	var own := _own_part()
-	var spacer := Control.new()
+	var spacer: Control = value.get("status") as Label if value.get("status") is Label else Control.new()
+	if spacer is Label:
+		# The status takes the spacer's place: it fills the row's free width,
+		# centred in height with the pill, clipped rather than pushing it off.
+		if spacer.get_parent() != null: spacer.get_parent().remove_child(spacer)
+		spacer.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		(spacer as Label).clip_text = true
+		(spacer as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if left_handed() else HORIZONTAL_ALIGNMENT_LEFT
+		spacer.custom_minimum_size.x = 0.0
 	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# The pill sits on the player's hand side; the friend's face on the other.
