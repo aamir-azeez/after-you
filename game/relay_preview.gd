@@ -1328,6 +1328,8 @@ func _add_pollen_line(parent: Container, receipt: Dictionary = {}) -> void:
 	if scope.is_empty() or (online_session != null and not journey.pending().is_empty()): return
 	# The XP row's beat (presentation/xp_line.gd) plays on the first showing, its low chime when a new level is reached.
 	var motion := {"reduced": bool(settings.get("reduced_motion", false)), "on_level": func() -> void: if is_instance_valid(soundscape): soundscape.play_fixed_cue("ui_level_up")}
+	# A solo journey keeps no room receipt: with none given there is nothing to show (its finish names its own receipt).
+	if receipt.is_empty() and online_session == null: return
 	var line := PollenResultLine.once(_pollen_seen, mode, scope, receipt if not receipt.is_empty() else journey.last_receipt(), MUTED, null, motion)
 	if line == null: return
 	parent.add_child(line)
