@@ -45,14 +45,16 @@ static func highlight_list(highlights: Array) -> VBoxContainer:
 	var list := VBoxContainer.new()
 	list.name = "WhatsNewHighlights"
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# A long list (a big release) sits a little tighter so it still fits a 720 high screen.
-	list.add_theme_constant_override("separation", 16 if highlights.size() <= 4 else 10)
+	# A long list (a big release) sits a little tighter, with smaller tiles, so the card
+	# keeps its margin above and below on a 720 high screen.
+	var long := highlights.size() > 4
+	list.add_theme_constant_override("separation", 8 if long else 16)
 	for item: Dictionary in highlights:
 		var row := HBoxContainer.new()
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_theme_constant_override("separation", 16)
 		list.add_child(row)
-		row.add_child(tile(str(item.icon), 40.0, TILE, ICON_TINT))
+		row.add_child(tile(str(item.icon), 36.0 if long else 40.0, TILE, ICON_TINT))
 		var line := Label.new()
 		line.text = str(item.text)
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

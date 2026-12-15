@@ -7,6 +7,7 @@ const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Kit = preload("res://presentation/whats_new_kit.gd")
+const SettingsKit = preload("res://presentation/settings_kit.gd")
 ## The Earlier versions list. Its script is loaded only when a player opens it, so
 ## Home and Settings never pay for it.
 const HISTORY := "res://presentation/whats_new_history.gd"
@@ -41,7 +42,12 @@ static func open(parent: Control, entry: Dictionary, earlier: Callable, see_all:
 	body.add_theme_constant_override("separation", modal.content.get_theme_constant("separation"))
 	modal.content.add_child(body)
 	_gap(body, 12.0)
-	body.add_child(Kit.highlight_list(entry.highlights))
+	var list := Kit.highlight_list(entry.highlights)
+	body.add_child(list)
+	var fit := func() -> void: _fit_highlights(modal, list)
+	modal.resized.connect(fit)
+	list.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
+	fit.call_deferred()
 	_gap(body, 14.0)
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 14)
@@ -116,6 +122,42 @@ static func _switch(modal: InGameModal, list: bool) -> void:
 static func _keyboard_focus(modal: Control) -> bool:
 	var focused := modal.get_viewport().gui_get_focus_owner()
 	return focused != null and modal.is_ancestor_of(focused) and focused.has_focus(true)
+
+## The highlights take their full height while the panel keeps a margin above and
+## below on screen. Only when they cannot, they sit in a scroll area (made then,
+## and dropped again once they fit) so the rest of the card keeps its place.
+static func _fit_highlights(modal: Control, list: Control) -> void:
+	if not is_instance_valid(modal) or not is_instance_valid(list) or not list.is_inside_tree(): return
+	var panel := modal.content.get_parent() as Control
+	var holder := list.get_parent() as Control
+	var scroll := holder as ScrollContainer
+	var want := list.get_combined_minimum_size().y
+	var slot := scroll.custom_minimum_size.y if scroll != null else want
+	var room := modal.size.y - EDGE_MARGIN * 2.0 - (panel.get_combined_minimum_size().y - slot)
+	if scroll == null and want > room:
+		scroll = ScrollContainer.new()
+		scroll.name = "WhatsNewHighlightsScroll"
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var body := holder
+		var at := list.get_index()
+		body.remove_child(list)
+		scroll.add_child(list)
+		body.add_child(scroll)
+		body.move_child(scroll, at)
+		ControlTheme.touch_scroll(scroll)
+		SettingsKit.style_scroll(scroll, false)
+	if scroll != null:
+		if want <= room:
+			var body := scroll.get_parent()
+			var at := scroll.get_index()
+			scroll.remove_child(list)
+			body.remove_child(scroll)
+			scroll.free()
+			body.add_child(list)
+			body.move_child(list, at)
+		else:
+			scroll.custom_minimum_size.y = maxf(0.0, room)
 
 ## The list scrolls inside the panel, which stays inside the screen: the card's
 ## height less the panel's padding, its header and a margin above and below.

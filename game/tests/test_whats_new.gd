@@ -322,7 +322,7 @@ func _layout(size: Vector2i) -> void:
 		var panel := card.find_child("ModalPanel", true, false) as Control
 		var got := card.find_child("WhatsNewGotIt", true, false) as Control
 		var all := card.find_child("WhatsNewEarlier", true, false) as Control
-		_check(panel != null and screen.encloses(panel.get_global_rect()), "The card fits on screen without scrolling at " + str(size))
+		_check(panel != null and screen.grow(-24.0).encloses(panel.get_global_rect()), "The card fits on screen with a margin and without scrolling at " + str(size))
 		_check(got != null and all != null and screen.encloses(got.get_global_rect()) and screen.encloses(all.get_global_rect()), "Both card buttons are on screen at " + str(size))
 		_check(got != null and all != null and not got.get_global_rect().intersects(all.get_global_rect()) and all.get_global_rect().position.x < got.get_global_rect().position.x, "Earlier versions sits left of Got it, apart, at " + str(size))
 		_check(got != null and got.size.y >= 48.0 and all.size.y >= 48.0, "The card buttons are full touch height at " + str(size))
@@ -665,7 +665,7 @@ func _settle() -> void:
 	for frame: int in range(600):
 		var rising := false
 		for center: Node in root.find_children("ModalCenter", "Control", true, false):
-			if absf((center as Control).position.y) > 0.01: rising = true
+			if (center as Control).position.y != 0.0: rising = true
 		if not rising: return
 		await process_frame
 
