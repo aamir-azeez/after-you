@@ -36,6 +36,8 @@ static const NSTimeInterval AYPermissionTimeout = 90.0;
 static NSString *const AYCopyTurnTitle = @"Your friend left a turn";
 static NSString *const AYCopyHostingTitle = @"Friend rooms";
 static NSString *const AYCopyRedoTitle = @"Your friend asked for a redo";
+static NSString *const AYCopyRedoAcceptedTitle = @"Your friend is playing their turn again";
+static NSString *const AYCopyRedoDeclinedTitle = @"Your friend kept their turn";
 static NSString *const AYCopyBody = @"Open After You to see your shared moment.";
 static NSString *const AYCopyPollenTitle = @"Your monthly Pollen is here";
 // %@ is the amount, grouped by AYPolicy groupedAmount.
@@ -276,7 +278,8 @@ static NSString *AYJson(NSDictionary *value) {
 		content.title = AYCopyMatchTitle;
 		content.body = [event[@"mode"] isEqualToString:@"duel"] ? AYCopyMatchDuelBody : AYCopyMatchRoomBody;
 	} else {
-		content.title = [kind isEqualToString:@"friend_room_available"] ? AYCopyHostingTitle : ([kind isEqualToString:@"redo_requested"] ? AYCopyRedoTitle : AYCopyTurnTitle);
+		NSDictionary<NSString *, NSString *> *titles = @{ @"friend_room_available" : AYCopyHostingTitle, @"redo_requested" : AYCopyRedoTitle, @"redo_accepted" : AYCopyRedoAcceptedTitle, @"redo_declined" : AYCopyRedoDeclinedTitle };
+		content.title = titles[kind] ?: AYCopyTurnTitle;
 		content.body = AYCopyBody;
 	}
 	content.sound = [UNNotificationSound defaultSound];

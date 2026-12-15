@@ -385,6 +385,7 @@ recovery_details 2
 recovery_discard 3
 recovery_import 1
 recovery_lock 3
+redo_answers 2
 redo_client 3
 redo_cooldown 2
 redo_navigation 3

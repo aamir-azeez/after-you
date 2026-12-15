@@ -15,6 +15,17 @@ const OVER_ACTIONS := ["over_request", "over_decline", "over_cancel", "over_acce
 ## Refusals that settle a request for good: the pending one is dropped, as for a changed source.
 const SETTLED := ["redo_source_changed","redo_request_missing","stale_revision","room_not_found","room_deleted","player_blocked","redo_request_pending","start_over_unavailable","nothing_to_fork","room_history_full","room_member_left","wrong_redo_player"]
 
+## refresh()'s code when the room's redo state names a later room position than this phone holds.
+const ROOM_MOVED := "redo_room_moved"
+
+## A redo read (either version) whose source is a later room position than `source`: none at all, or
+## a larger revision. Only its shape is read; the room read that follows checks the room itself.
+static func moved_on(value: Variant, source: Dictionary) -> bool:
+	if not value is Dictionary or not value.has("source") or source.is_empty(): return false
+	var now: Variant = value.source
+	if now == null: return true
+	return now is Dictionary and Typed.as_int(now.get("revision"), -1) > Typed.as_int(source.get("revision"), -1)
+
 class DiskStore:
 	extends RefCounted
 	var journal := Journal.new()
@@ -79,7 +90,6 @@ func bind_room(family: String, room: Dictionary) -> bool:
 		invalidate()
 		_binding = context
 	if family != "relay" or not _id(room.get("room_id")) or context.player_id not in [room.get("host_id"),room.get("guest_id")]: return _fail("room_not_found")
-	if not pending().is_empty() and (_room.get("room_id") != room.room_id or _family != family): return _fail("request_busy")
 	_family = family
 	_room = room.duplicate(true)
 	_source = source_for(family, room)
@@ -120,6 +130,10 @@ func _note_run(view: Dictionary) -> void:
 func bound_room_id(family: String) -> String:
 	return str(_room.get("room_id","")) if family == _family and _storage_ready and _same(_generation) else ""
 func view() -> Dictionary: return _view.duplicate(true) if _same(_generation) else {}
+## This player's own redo request as the last read showed it (they are its second player), or {}.
+func own_request() -> Dictionary:
+	var request: Variant = _view.get("request") if _same(_generation) else null
+	return request.duplicate(true) if request is Dictionary and Typed.equal(request.get("source", {}).get("second_player_id"), _binding.get("player_id")) else {}
 func can_request() -> bool: return _can("second_player_id") and _view.get("request") == null and not (_view.get("start_over") is Dictionary and _view.start_over.get("status") == "pending")
 func can_accept() -> bool: return _can("first_player_id") and _view.get("request") is Dictionary and _view.request.status == "pending"
 func can_cancel() -> bool: return _can("second_player_id") and _view.get("request") is Dictionary and _view.request.status == "pending"
@@ -158,7 +172,14 @@ func refresh() -> bool:
 	if not _same(generation): return false
 	busy = false
 	if not response.get("ok",false): return _fail(str(response.get("code","redo_unavailable")))
-	if not _valid_view(response.get("data")): return _fail("redo_source_changed")
+	if not _valid_view(response.get("data")):
+		# The room moved on past the turn this phone holds (the friend took their turn back, or a new
+		# turn landed): a room read shows it, so there is nothing to say yet (redo_flow.gd answers).
+		if moved_on(response.get("data"), _source):
+			last_code = ROOM_MOVED
+			last_error = ""
+			return false
+		return _fail("redo_source_changed")
 	_view = response.data.duplicate(true)
 	_note_run(_view)
 	last_code = ""
@@ -186,7 +207,11 @@ func _prepare(action: String) -> bool:
 	var checkpoint_hash := str(_room.get("checkpoint",{}).get("checkpoint_hash",""))
 	var stage_id := str(_room.get("stage_id",""))
 	if action in ["accept", "over_accept"]:
-		body = {"base_revision":source.revision,"idempotency_key":RoomsApi.new_key(),"redo_request_id":Canonical.digest(source)}
+		# The request's id as the server sent it: in a room whose partner is shown by a stand-in
+		# (public rooms, duels/public-mask.ts) the server hashed the real ids, never the shown ones.
+		var asked: Variant = start_over() if over else _view.get("request")
+		if not asked is Dictionary or not _hex64(asked.get("request_id")): return _fail("redo_unavailable")
+		body = {"base_revision":source.revision,"idempotency_key":RoomsApi.new_key(),"redo_request_id":str(asked.request_id)}
 		body.merge({"branch":source.branch,"stage_index":0 if over else source.stage_index})
 	if action == "over_accept":
 		# The fork goes back to the first stage: its checkpoint and stage.
@@ -217,7 +242,7 @@ func retry(allow_mutations: bool = true) -> bool:
 		if not _same(generation): return false
 		if not response.get("ok",false) and not (response.get("status")==404 and response.get("code")=="operation_not_found"):
 			busy = false
-			return _failed_reply(response)
+			return _failed_reply(response, operation)
 	if not response.get("ok",false):
 		if not allow_mutations:
 			busy = false
@@ -230,22 +255,53 @@ func retry(allow_mutations: bool = true) -> bool:
 	if not _same(generation): return false
 	busy = false
 	if not response.get("ok",false):
-		return _failed_reply(response)
-	if agreeing:
-		if not _accepted_response(response.get("data"),operation): return _fail("unsupported_redo_response")
-	elif operation.action.begins_with(OVER):
-		# A start over's answer is that request's own state: it goes in the view's start_over.
-		var data: Variant = response.get("data")
-		if not valid_view(data, operation.source) or data.request == null: return _fail("redo_source_changed")
-		_view["start_over"] = data.request.duplicate(true)
-	else:
-		if not _valid_view(response.get("data")): return _fail("redo_source_changed")
-		_view = response.data.duplicate(true)
+		return _failed_reply(response, operation)
+	if agreeing and not _accepted_response(response.get("data"),operation): return _fail("unsupported_redo_response")
+	# A request, decline or cancel the server answered is done there: it leaves this phone first, so
+	# an answer this build cannot read never holds the room (the next read shows what the server holds).
 	var next := _state.duplicate(true)
 	next.pending = {}
 	if not _persist(next): return false
 	accepted = agreeing
-	if accepted: _view = {}
+	last_code = ""
+	last_error = ""
+	if accepted:
+		_view = {}
+		return true
+	var data: Variant = response.get("data")
+	if operation.action.begins_with(OVER) and valid_view(data, operation.source) and data.request != null:
+		# A start over's answer is that request's own state: it goes in the view's start_over.
+		_view["start_over"] = data.request.duplicate(true)
+	elif not operation.action.begins_with(OVER) and _valid_view(data): _view = data.duplicate(true)
+	else:
+		await refresh()
+		last_code = ""
+		last_error = ""
+	return true
+
+## Cancel a saved request whose reply never came: it leaves this phone at once, so it holds nothing,
+## not this room and never another. A request the server may already hold is withdrawn once (a
+## cancel the server never needed answers redo_request_missing, which is fine); then the room is
+## read, so it shows what the server holds. An agreement is only forgotten: the room read that
+## follows shows whether it went through. Safe twice and in any order, like every redo write.
+func abandon() -> bool:
+	if busy or not _storage_ready or not _same(_generation) or pending().is_empty(): return _fail("redo_unavailable")
+	var operation := pending()
+	var next := _state.duplicate(true)
+	next.pending = {}
+	if not _persist(next): return false
+	_fresh_key = ""
+	_view = {}
+	accepted = false
+	last_code = ""
+	last_error = ""
+	var generation := _generation
+	if operation.action in ["request", "over_request"]:
+		busy = true
+		await _net(HTTPClient.METHOD_POST, _path() + "/redo", {"action":"cancel","source":operation.source.duplicate(true)}, generation)
+		if not _same(generation): return true
+		busy = false
+	await refresh()
 	last_code = ""
 	last_error = ""
 	return true
@@ -253,9 +309,13 @@ func retry(allow_mutations: bool = true) -> bool:
 func _transfer_receipt_valid(receipt: Variant, operation: Dictionary) -> bool:
 	return _same(_generation) and Typed.same(pending(), operation) and valid_fork_receipt(receipt, operation.source, operation.body, operation.checkpoint_hash, operation.stage_id)
 
-func _failed_reply(response: Dictionary) -> bool:
+func _failed_reply(response: Dictionary, operation: Dictionary) -> bool:
 	var code := str(response.get("code","redo_unavailable"))
-	if code in SETTLED:
+	var status := int(response.get("status", 0))
+	# A request, decline or cancel the server refused for good is dropped too: asking again is a new,
+	# safe tap. Only no answer (or a wait) keeps it to retry. An agreement keeps its exact key unless settled.
+	var answered: bool = status > 0 and not RoomsApi.retry_helps(code, status) and operation.get("action") not in ["accept", "over_accept"]
+	if code in SETTLED or answered:
 		var cleared := _state.duplicate(true)
 		cleared.pending = {}
 		if not _persist(cleared): return false
@@ -299,7 +359,15 @@ static func valid_view(value: Variant, source: Dictionary, room: Dictionary = {}
 	return _valid_request(value.request, source)
 
 static func _valid_request(request: Variant, source: Variant) -> bool:
-	return request is Dictionary and source is Dictionary and request.size()==3 and Typed.equal(request.get("request_id"), Canonical.digest(source)) and Typed.same(request.get("source"),source) and request.get("status") in ["pending","declined","cancelled","accepted"]
+	# The id is the server's own, kept as it came: it hashes the source with the real ids, which a
+	# room that shows the partner by a stand-in never sends, so it is never worked out here.
+	return request is Dictionary and source is Dictionary and request.size()==3 and _hex64(request.get("request_id")) and Typed.same(request.get("source"),source) and request.get("status") in ["pending","declined","cancelled","accepted"]
+
+static func _hex64(value: Variant) -> bool:
+	if not value is String or value.length() != 64: return false
+	for character: String in value:
+		if character not in "0123456789abcdef": return false
+	return true
 
 func _accepted_response(value: Variant, operation: Dictionary) -> bool:
 	if not value is Dictionary: return false
@@ -336,7 +404,7 @@ static func valid_journal(value: Dictionary, owner: String, family: String, room
 	var expected_owner: String = operation.source.first_player_id if action in ["accept","decline"] else operation.source.second_player_id
 	if owner != expected_owner: return false
 	if action != "accept": return body.size()==2 and Typed.equal(body.get("action"), action) and Typed.same(body.get("source"),operation.source)
-	return body.size()==5 and Typed.equal(body.get("base_revision"), operation.source.revision) and Typed.equal(body.get("redo_request_id"), Canonical.digest(operation.source)) and body.get("idempotency_key") is String and body.idempotency_key.length()==36 and Typed.equal(body.get("branch"), operation.source.branch) and Typed.equal(body.get("stage_index"), 0 if over else operation.source.stage_index)
+	return body.size()==5 and Typed.equal(body.get("base_revision"), operation.source.revision) and _hex64(body.get("redo_request_id")) and body.get("idempotency_key") is String and body.idempotency_key.length()==36 and Typed.equal(body.get("branch"), operation.source.branch) and Typed.equal(body.get("stage_index"), 0 if over else operation.source.stage_index)
 
 static func source_for(family: String, room: Dictionary) -> Dictionary:
 	if family != "relay" or not Typed.equal(room.get("active_role"), "b") or not _id(room.get("host_id")) or not _id(room.get("guest_id")) or room.get("first_player_id") not in [room.get("host_id"),room.get("guest_id")]: return {}

@@ -391,7 +391,8 @@ static const int AYMaxRooms = 128;
 	if ([kind isEqualToString:@"friend_room_available"]) {
 		return saved && [row[1] longLongValue] != 0;
 	}
-	if ([kind isEqualToString:@"redo_requested"]) {
+	// A redo request and the friend's answer to yours ride the redo option.
+	if ([@[ @"redo_requested", @"redo_accepted", @"redo_declined" ] containsObject:kind]) {
 		return saved && [row[2] longLongValue] != 0;
 	}
 	// Monthly Pollen rides the main notifications switch, off until the game saves it.

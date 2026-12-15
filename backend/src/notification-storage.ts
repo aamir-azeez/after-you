@@ -1,8 +1,8 @@
 import { isObject } from "./protocol";
 import { flags } from "./flags";
 import { errorCode, logWarning } from "./log";
-import { BINDING_PATTERN, validIosRegistration, MAX_REGISTRATIONS, makeHint, makeRedoHint, validRoomHint, validNotificationToken, MAX_DELIVERY_ATTEMPTS, NOTIFICATION_TTL_MS, type NotificationEnvironment, type RoomHint } from "./notifications";
-import { redoState, type RedoSource } from "./redo-control";
+import { BINDING_PATTERN, validIosRegistration, MAX_REGISTRATIONS, makeHint, makeRedoHint, validRoomHint, validNotificationToken, MAX_DELIVERY_ATTEMPTS, NOTIFICATION_TTL_MS, type NotificationEnvironment, type RedoKind, type RoomHint } from "./notifications";
+import { redoAnswerCurrent, redoState, type RedoSource } from "./redo-control";
 import { replayExpiryDue } from "./v2/replay-expiry";
 import { checkedFriendPublication, checkedFriendSubscription, FRIEND_PUBLICATION_OPS_TABLE, FRIEND_PUBLICATION_TABLE, FRIEND_SUBSCRIPTIONS_TABLE, MAX_FRIEND_SUBSCRIPTIONS, MAX_PUBLICATION_RECEIPTS } from "./friend-room-event-storage";
 
@@ -134,9 +134,10 @@ export function queueTurnHint(storage: DurableObjectStorage, env: NotificationEn
   storage.sql.exec("INSERT OR REPLACE INTO notification_outbox VALUES (?,?)", recipient, JSON.stringify(row));
 }
 /** Same outbox slot as turn hints: a later turn by the requester replaces it, and a fork clears it. */
-export function queueRedoHint(storage: DurableObjectStorage, env: NotificationEnvironment, family: "legacy" | "relay", room: RoomMembers, recipient: string, requestId: string): boolean {
+/** `kind`: a request (to the first player) or its answer (redo_accepted, redo_declined: to the asker). */
+export function queueRedoHint(storage: DurableObjectStorage, env: NotificationEnvironment, family: "legacy" | "relay", room: RoomMembers, recipient: string, requestId: string, kind: RedoKind = "redo_requested"): boolean {
   if (!flags.notifications(env) || (recipient !== room.host_id && recipient !== room.guest_id)) return false;
-  const now = Date.now(), hint = makeRedoHint(family, room.room_id, room.revision, requestId);
+  const now = Date.now(), hint = makeRedoHint(family, room.room_id, room.revision, requestId, kind);
   const row: EventRow = { hint, created_at: now, attempts: 0, next_at: now + 1000 };
   storage.sql.exec("INSERT OR REPLACE INTO notification_outbox VALUES (?,?)", recipient, JSON.stringify(row));
   return true;
@@ -151,6 +152,7 @@ export function turnHintEligible(storage: DurableObjectStorage, state: RoomMembe
 }
 /** A redo hint is sent only while its exact request is still pending and addressed to the first player. */
 export function redoHintCurrent(storage: DurableObjectStorage, source: RedoSource | null, recipient: string, hint: RoomHint): boolean {
+  if (hint.kind === "redo_accepted" || hint.kind === "redo_declined") return redoAnswerCurrent(storage, recipient, hint.kind, hint.event_id);
   if (hint.kind !== "redo_requested") return true;
   if (!source || source.first_player_id !== recipient) return false;
   try { const request = redoState(storage, source).request; return request?.status === "pending" && `redo_${request.request_id}` === hint.event_id; }

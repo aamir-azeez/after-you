@@ -5,8 +5,13 @@ import { errorCode, logWarning, upstreamCode } from "./log";
 export type NotificationEnvironment = ServerVars;
 export type TurnHint = { schema_version: "1"; event_id: string; kind: "turn_ready"; room_id: string; room_family: "legacy" | "relay"; revision: string };
 export type FriendRoomHint = { schema_version: "1"; event_id: string; kind: "friend_room_available"; host_id: string; room_id: string; room_family: "legacy" | "relay"; publication_epoch: string };
-/** A partner's redo request. Same six keys as TurnHint; revision is the requested turn's room revision. */
-export type RedoHint = { schema_version: "1"; event_id: string; kind: "redo_requested"; room_id: string; room_family: "legacy" | "relay"; revision: string };
+/**
+ * A partner's redo request, or the partner's answer to this player's own request (redo_accepted: they play their
+ * turn again; redo_declined: they kept it). Same six keys as TurnHint; revision is the room revision it was queued at.
+ * event_id: "redo_" and the request id; an answer adds its kind's word ("redo_accepted_<id>").
+ */
+export type RedoKind = "redo_requested" | "redo_accepted" | "redo_declined";
+export type RedoHint = { schema_version: "1"; event_id: string; kind: RedoKind; room_id: string; room_family: "legacy" | "relay"; revision: string };
 export type RoomHint = TurnHint | RedoHint;
 /**
  * A monthly grant instalment the Player's alarm paid (pollen/grant-alarm.ts). `amount`: the Pollen it paid
@@ -37,13 +42,17 @@ export function validHint(value: unknown): value is TurnHint {
 export function makeHint(family: "legacy" | "relay", roomId: string, revision: number): TurnHint {
   return { schema_version: "1", event_id: `${family}_${roomId}_${revision}`, kind: "turn_ready", room_id: roomId, room_family: family, revision: String(revision) };
 }
-export function makeRedoHint(family: "legacy" | "relay", roomId: string, revision: number, requestId: string): RedoHint {
-  return { schema_version: "1", event_id: `redo_${requestId}`, kind: "redo_requested", room_id: roomId, room_family: family, revision: String(revision) };
+export function makeRedoHint(family: "legacy" | "relay", roomId: string, revision: number, requestId: string, kind: RedoKind = "redo_requested"): RedoHint {
+  return { schema_version: "1", event_id: redoEventId(kind, requestId), kind, room_id: roomId, room_family: family, revision: String(revision) };
 }
+/** "redo_<id>" for a request, "redo_accepted_<id>" and "redo_declined_<id>" for its answers. */
+export const redoEventId = (kind: RedoKind, requestId: string): string => kind === "redo_requested" ? `redo_${requestId}` : `${kind}_${requestId}`;
+const REDO_EVENT: Record<RedoKind, RegExp> = { redo_requested: /^redo_[a-f0-9]{64}$/, redo_accepted: /^redo_accepted_[a-f0-9]{64}$/, redo_declined: /^redo_declined_[a-f0-9]{64}$/ };
 export function validRedoHint(value: unknown): value is RedoHint {
   if (!isObject(value) || Object.keys(value).length !== 6) return false;
-  return value.schema_version === "1" && typeof value.event_id === "string" && /^redo_[a-f0-9]{64}$/.test(value.event_id) &&
-    value.kind === "redo_requested" && typeof value.room_id === "string" && /^[A-Za-z0-9_-]{22}$/.test(value.room_id) &&
+  const kind = value.kind;
+  return value.schema_version === "1" && (kind === "redo_requested" || kind === "redo_accepted" || kind === "redo_declined") &&
+    typeof value.event_id === "string" && REDO_EVENT[kind].test(value.event_id) && typeof value.room_id === "string" && /^[A-Za-z0-9_-]{22}$/.test(value.room_id) &&
     (value.room_family === "legacy" || value.room_family === "relay") && typeof value.revision === "string" && /^[1-9][0-9]{0,15}$/.test(value.revision) && Number.isSafeInteger(Number(value.revision));
 }
 export function validRoomHint(value: unknown): value is RoomHint { return validHint(value) || validRedoHint(value); }
@@ -107,7 +116,7 @@ export function pushCategoryAllowed(env: NotificationEnvironment, registration: 
 }
 /** The same words as Android's NotificationDelivery and the iOS plugin's local notification. No player data. */
 export const PUSH_TITLES: Record<PushHint["kind"], string> = {
-  turn_ready: "Your friend left a turn", redo_requested: "Your friend asked for a redo", friend_room_available: "Friend rooms", pollen_monthly: "Your monthly Pollen is here", match_found: "Match found!"
+  turn_ready: "Your friend left a turn", redo_requested: "Your friend asked for a redo", redo_accepted: "Your friend is playing their turn again", redo_declined: "Your friend kept their turn", friend_room_available: "Friend rooms", pollen_monthly: "Your monthly Pollen is here", match_found: "Match found!"
 };
 export const PUSH_BODY = "Open After You to see your shared moment.";
 /** The monthly Pollen push's body, as the apps word it. */

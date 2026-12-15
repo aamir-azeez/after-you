@@ -191,6 +191,11 @@ func foreground_hint(route: Dictionary) -> void:
 		if host.friends_flow.is_open(): host.friends_flow.hosting_hint()
 		else: _friends_news(message)
 		return
+	# The friend answered this player's redo request: that room's own read shows its pop-up
+	# (redo_flow.gd answered); anywhere else the shared toast says it, with Open.
+	if route.get("kind") in TurnNotifications.REDO_ANSWERS and not _in_room(str(route.room_id)):
+		_redo_answer_toast(route)
+		return
 	if is_instance_valid(host.relay_child):
 		host.relay_child.notification_room_hint(route.room_id)
 	# The ordinary refresh schedulers enforce mode, identity, busy and cooldown
@@ -394,6 +399,26 @@ func _play_found(room_id: String) -> void:
 ## Match found while a room is open: Play leaves the room as its Home button does (relay_preview.gd leave:
 ## the room and an unsent turn stay as they are, the same path as Back), then opens the match like a tapped
 ## alert. Ignoring the toast leaves the match in the queue list, where its card shows at the next read.
+## Whether the room page open now is `room_id`'s.
+func _in_room(room_id: String) -> bool:
+	return is_instance_valid(host.relay_child) and host.relay_session != null and host.relay_session.last_room() == room_id
+
+func _redo_answer_toast(route: Dictionary) -> void:
+	if not is_instance_valid(host.toast): return
+	var friend := FriendNicknames.sentence_start(FriendNicknames.FALLBACK)
+	var line: String = (PlayerCopy.REDO_YES_TOAST if route.kind == "redo_accepted" else PlayerCopy.REDO_NO_TOAST) % friend
+	host.toast.post(line, Toast.FRIENDS_ICON, PlayerCopy.REDO_HELD_OPEN, _open_answer.bind(route))
+
+## Open on the toast: the room, as a tapped alert opens it, once leaving this screen is safe.
+func _open_answer(route: Dictionary) -> void:
+	if _route_busy: return
+	if not route_safe(route):
+		host._toast(PlayerCopy.MAIN_55E41B8A33F9)
+		return
+	_route_busy = true
+	await _open_route(route)
+	_route_busy = false
+
 func _match_toast(route: Dictionary) -> void:
 	if not is_instance_valid(host.toast): return
 	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_match_from_room.bind(route))

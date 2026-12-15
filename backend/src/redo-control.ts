@@ -43,6 +43,16 @@ function stored(storage: DurableObjectStorage): RedoRequest | null {
   if (!validRequest(value)) throw new ApiError(503, "redo_state_unavailable");
   return value;
 }
+/**
+ * An answer's push (redo_accepted, redo_declined) is still news: the room's one stored request is the one it names,
+ * answered that way, and the recipient asked for it. A newer request in its place drops it.
+ */
+export function redoAnswerCurrent(storage: DurableObjectStorage, recipient: string, kind: "redo_accepted" | "redo_declined", eventId: string): boolean {
+  try {
+    const request = stored(storage);
+    return !!request && request.status === (kind === "redo_accepted" ? "accepted" : "declined") && request.source.second_player_id === recipient && `${kind}_${request.request_id}` === eventId;
+  } catch { return false; }
+}
 export function redoRuntimeValid(storage: DurableObjectStorage): boolean { try { stored(storage); return true; } catch { return false; } }
 export function redoState(storage: DurableObjectStorage, source: RedoSource | null): RedoState {
   const current = stored(storage);

@@ -174,10 +174,13 @@ NSString *const AYMatchKind = @"match_found";
 	if (![self validEventId:event] || !AYMatches(@"[A-Za-z0-9_-]{22}", data[@"room_id"]) || ![self validEpoch:data[@"binding_epoch"]]) {
 		return nil;
 	}
-	if (![@[ @"turn_ready", @"friend_room_available", @"redo_requested" ] containsObject:kind] || ![@[ @"legacy", @"relay" ] containsObject:data[@"room_family"]]) {
+	if (![@[ @"turn_ready", @"friend_room_available", @"redo_requested", @"redo_accepted", @"redo_declined" ] containsObject:kind] || ![@[ @"legacy", @"relay" ] containsObject:data[@"room_family"]]) {
 		return nil;
 	}
 	if ([kind isEqualToString:@"redo_requested"] && !AYMatches(@"redo_[a-f0-9]{64}", event)) {
+		return nil;
+	}
+	if (([kind isEqualToString:@"redo_accepted"] || [kind isEqualToString:@"redo_declined"]) && !AYMatches([kind stringByAppendingString:@"_[a-f0-9]{64}"], event)) {
 		return nil;
 	}
 	if (!AYMatches(@"[1-9][0-9]{0,15}", rawRevision) || rawRevision.longLongValue > 9007199254740991LL) {

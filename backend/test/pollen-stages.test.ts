@@ -3,7 +3,7 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { POLLEN_CLIENT, configJson, withConfig } from "./config";
-import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
+import { JOIN_VERSIONS, RELAY_KEY, RELAY_STAGES, unassistedRelay } from "./relay-chain";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
 import { POLLEN_HEADER } from "../src/pollen/routes";
 import { creditTurn, type PollenReceipt, type WalletView } from "../src/pollen/wallet";
@@ -118,6 +118,32 @@ describe("stage pay through the Worker", () => {
     const stranger = await create();
     const refused = await (await call("/v1/pollen/turn-claims", "POST", stranger, claim)).json<{ results: { status: string; code?: string }[] }>();
     expect(refused.results[0]).toMatchObject({ status: "refused" });
+  });
+  it("pays a stage at most once per room: completed again on a later branch it pays nothing and credits no one", async () => {
+    const host = await create(), guest = await create();
+    let current = await room(host, guest);
+    current = (await turn(current, host, firstA, undefined, { tries: 1 })).room;
+    const paid = await turn(current, guest, firstB, middle, { tries: 1 });
+    receipt(paid);
+    const [hostBefore, guestBefore] = [await wallet(host), await wallet(guest)];
+    current = paid.room;
+    // Back to the first stage on a new branch (a start over, a hard slip or any fork), then that stage again with
+    // a different closing turn: the room already paid it, so it freezes no facts and asks no Player for a credit.
+    const forked = await call(`/v2/rooms/${current.room_id}/fork`, "POST", host, { base_revision: current.revision, branch: current.branch, stage_index: 0, idempotency_key: key() });
+    expect(forked.status).toBe(200);
+    current = (await forked.json<MutationV2>()).room;
+    const [again] = await unassistedRelay();
+    current = (await turn(current, host, again.a, undefined, { tries: 1 })).room;
+    const closing = await counted(`/v2/rooms/${current.room_id}/turns`, "POST", guest, turnBody(current, again.b, again.checkpoint, { tries: 1 }));
+    expect(closing.response.status).toBe(200);
+    expect(closing.calls.filter(name => name.startsWith("PLAYERS.credit"))).toEqual([]);
+    expect((await closing.response.json<Reply>()).pollen).toEqual({ schema_version: 1, stage_pay: true });
+    expect(await wallet(host)).toEqual(hostBefore);
+    expect(await wallet(guest)).toEqual(guestBefore);
+    // A claim of the new closing turn pays nothing either.
+    const claim = { schema_version: 1, claims: [{ room_id: current.room_id, recording_hash: again.b.recording_hash }] };
+    await call("/v1/pollen/turn-claims", "POST", host, claim);
+    expect(await wallet(host)).toEqual(hostBefore);
   });
   it("pays the partner's stage and first clear through a claim when the commit could not reach them", async () => {
     const host = await create(), guest = await create();

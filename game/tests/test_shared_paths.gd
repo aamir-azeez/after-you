@@ -285,7 +285,7 @@ const WRITES := {
 	"res://services/photo_transfer_client.gd": [3, "keyed: sessions and restore acks"],
 	"res://services/platform_games/platform_link_client.gd": [5, "keyed: link and restore; unlink sets a state"],
 	"res://services/pollen_client.gd": [2, "unkeyed: each claim names its room and recording, which pay once"],
-	"res://services/redo_client.gd": [2, "keyed: fork and redo"],
+	"res://services/redo_client.gd": [3, "keyed: fork and redo; Cancel request withdraws its own request by source, which repeats safely"],
 	"res://services/relay_online_session.gd": [2, "keyed: room create and duel rooms; the Photos switch PUT sets a state"],
 	"res://services/relay_room_coordinator.gd": [4, "keyed: turns and stage moves; open turns copies (want, send back, ack) are keyed by recording hash and repeat safely"],
 	"res://services/replay_transfer.gd": [2, "unkeyed: ack and restore name their manifest"],

@@ -1262,7 +1262,8 @@ export class Player extends DurableObject<Env> {
   /** Binding only. The router never accepts caller-authored notification events. */
   async deliverTurnNotification(hint: RoomHint): Promise<DeliveryResult> {
     if (!validRoomHint(hint)) return { delivered: true };
-    const redo = hint.kind === "redo_requested";
+    // Every redo push (a request and its answers) rides the redo opt in.
+    const redo = hint.kind !== "turn_ready";
     const identity = this.identity(); if (!identity || identity.state !== "active") return { delivered: true };
     const link = this.ctx.storage.sql.exec<{ data: string }>("SELECT data FROM rooms WHERE room_id=?", hint.room_id).toArray()[0];
     if (!link || roomLinkVersion(JSON.parse(link.data)) !== (hint.room_family === "legacy" ? 1 : 2)) return { delivered: true };

@@ -22,7 +22,8 @@ internal object NotificationDelivery {
     }
     fun categoryEnabled(context: Context, kind: String): Boolean = when (kind) {
         "friend_room_available" -> categories(context).getBoolean("hosting", false)
-        "redo_requested" -> categories(context).getBoolean("requests", false)
+        // A redo request and the friend's answer to yours ride the redo option.
+        "redo_requested", "redo_accepted", "redo_declined" -> categories(context).getBoolean("requests", false)
         // Monthly Pollen rides the main notifications switch; Godot always saves it.
         NotificationPolicy.POLLEN_KIND -> categories(context).getBoolean("turns", false)
         // A found match rides the main notifications switch too.
@@ -102,6 +103,8 @@ internal object NotificationDelivery {
             .setContentTitle(when (event.kind) {
                 "friend_room_available" -> "Friend rooms"
                 "redo_requested" -> PlayerCopy.NOTIFICATIONDELIVERY_REDO_REQUESTED
+                "redo_accepted" -> PlayerCopy.NOTIFICATIONDELIVERY_REDO_ACCEPTED
+                "redo_declined" -> PlayerCopy.NOTIFICATIONDELIVERY_REDO_DECLINED
                 NotificationPolicy.POLLEN_KIND -> PlayerCopy.NOTIFICATIONDELIVERY_POLLEN_TITLE
                 NotificationPolicy.MATCH_KIND -> PlayerCopy.NOTIFICATIONDELIVERY_MATCH_TITLE
                 else -> "Your friend left a turn"

@@ -189,6 +189,8 @@ func redo_client() -> RefCounted:
 		_redo.recover_replay_operation = recover_transferred_operation
 	return _redo
 
+## The last room, when its saved redo request never settled: the rooms page names it (a note with
+## Open, never a lock). It holds nothing else; that room's own screen offers Retry and Cancel.
 func pending_redo_room() -> String:
 	if not _ready() or _index.last_room.is_empty(): return ""
 	var room_id: String = _index.last_room
@@ -643,7 +645,8 @@ func can_leave() -> bool:
 	if coordinator != null and (coordinator.read_only or not coordinator.pending().is_empty()):
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_1BE2F671819A
 		return false
-	return _redo_navigation_ready()
+	# A saved redo request holds only its own room (redo_client.gd keeps it in that room's scope).
+	return true
 
 ## `hard`: a hard room (services/hard_mode.gd), only where the server plays them.
 func create_room(chapter: String = Registry.RELAY, hard: bool = false) -> String:
@@ -816,9 +819,8 @@ func open_room(room_id: String) -> bool:
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_28632F597E2A
 		return false
 	if coordinator != null and not coordinator.pending().is_empty() and room_id != _index.last_room:
-		last_error = PlayerCopy.RELAY_ONLINE_SESSION_9584CB32FD17
+		last_error = _turn_still_sending()
 		return false
-	if not _redo_navigation_ready(room_id): return false
 	# A room this phone has not proven to be an ordinary chapter room is read
 	# and checked before it is selected.
 	if not standalone_room_proven(room_id):
@@ -1375,6 +1377,10 @@ func _ready() -> bool:
 		return false
 	return true
 
+## The toast for a turn of the current room that has not reached the server yet: it names the room and the way out.
+func _turn_still_sending() -> String:
+	return PlayerCopy.TURN_STILL_SENDING % str(_room_summaries.get(_index.last_room, {}).get("title", RoomChapterTitle.title(str(_room_chapters.get(_index.last_room, "")))))
+
 func _can_lobby_mutate() -> bool:
 	if not _ready() or busy() or not mutations_enabled():
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_D8B61E4543F4
@@ -1384,26 +1390,7 @@ func _can_lobby_mutate() -> bool:
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_93A87697D639
 		return false
 	if coordinator != null and not coordinator.pending().is_empty():
-		last_error = PlayerCopy.RELAY_ONLINE_SESSION_D442C4316FCF
-		return false
-	return _redo_navigation_ready()
-
-func _redo_navigation_ready(target_room: String = "") -> bool:
-	if _redo != null and not _redo.pending().is_empty() and _redo.pending().source.room_id != target_room:
-		last_error = PlayerCopy.RELAY_ONLINE_SESSION_9584CB32FD17
-		return false
-	# Read the selected room's durable control journal before changing last_room.
-	# Recovery of that same room remains possible even if the control save is
-	# unreadable; another chapter cannot hide or replace the uncertain request.
-	var previous: String = _index.last_room
-	if previous.is_empty() or target_room == previous: return true
-	if archived_room_kind(previous) == "story": return true
-	if not standalone_room_proven(previous):
-		last_error = PlayerCopy.MAIN_571E92F64ED1
-		return false
-	var loaded := _load_redo_journal(previous)
-	if not loaded.get("ok",false) or not loaded.value.get("pending",{}).is_empty():
-		last_error = PlayerCopy.RELAY_ONLINE_SESSION_9584CB32FD17
+		last_error = _turn_still_sending()
 		return false
 	return true
 
