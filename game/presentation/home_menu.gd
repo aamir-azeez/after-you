@@ -22,6 +22,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 const WhatsNewCard = preload("res://presentation/whats_new_card.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
+const PipStage = preload("res://presentation/kit/pip_stage.gd")
 const HomeAvatar = preload("res://presentation/home_avatar.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Outfit = preload("res://services/outfit.gd")
@@ -299,7 +300,7 @@ func refresh_wardrobe_look() -> void:
 		_wardrobe_pip.queue_free()
 	_wardrobe_pip = PipAvatar.new(true, PipAvatar.PEACH, WARDROBE_PIP, true, true)
 	_wardrobe_pip.name = "HomeWardrobePip"
-	_wardrobe_pip.fixed_fov = WARDROBE_PIP_FOV
+	_wardrobe_pip.fixed_fov = WARDROBE_PIP_FOV * PipStage.ZOOM_OUT
 	_wardrobe_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_wardrobe_pip.anchor_top = 0.5
 	_wardrobe_pip.anchor_bottom = 0.5

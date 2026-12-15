@@ -29,8 +29,6 @@ const BADGE_BORDER := Color("123a3d")
 ## The still pip was fitted to a 46 px picture; it scales with the picture.
 const PIP_SIZE := Vector2(44, 62)
 const PIP_FIT := 46.0
-## The picture's framing is 12% wider than the studio's, so the pip sits a little farther back in the circle (owner, 2026-12-15).
-const ZOOM_OUT := 1.12
 
 ## The player's level (0 while there is none) and how far toward the next one (0 to 1).
 var level := 0
@@ -59,7 +57,7 @@ func _init() -> void:
 	_pip = PipAvatar.new(true, PipAvatar.PEACH, PIP_SIZE, true, true)
 	_pip.name = "HomeAvatarPip"
 	# The board's framing for every outfit: a hat, leaf or back item never pulls the camera back and shrinks the pip.
-	_pip.fixed_fov = PipStage.FOV * ZOOM_OUT
+	_pip.fixed_fov = PipStage.FOV * PipStage.ZOOM_OUT
 	_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip.add_child(_pip)
 	# The level badge is its own layer above the picture, so the pip never covers it.
