@@ -595,9 +595,9 @@ func _match_card() -> void:
 	var modal := QueueKit.match_card(holder, entry, "You and Maya", null, func() -> void: played.append("play"), func() -> void: played.append("later"))
 	await _frames(2)
 	var words := _text_of(modal)
-	_check(words.contains(PlayerCopy.QUEUE_MATCH_TITLE) and words.contains("You and Maya") and words.contains("stays open for 2 days"), "The card says Match found, who, and 2 days: " + words)
+	_check(words.contains(PlayerCopy.QUEUE_MATCH_TITLE) and words.contains("You and Maya") and words.contains("Accept within 2 days to keep this match."), "The card says Match found, who, and 2 days: " + words)
 	var buttons := modal.find_children("*", "Button", true, false).map(func(button: Node) -> String: return (button as Button).text)
-	_check(PlayerCopy.QUEUE_MATCH_PLAY in buttons and PlayerCopy.QUEUE_MATCH_LATER in buttons, "Play and Later")
+	_check(PlayerCopy.QUEUE_MATCH_PLAY in buttons and PlayerCopy.QUEUE_MATCH_LATER in buttons, "Accept and Later")
 	(modal.find_child("ModalCancel", true, false) as Button).pressed.emit()
 	await _frames(2)
 	_check(played == ["later"] and not is_instance_valid(modal) or modal.is_queued_for_deletion(), "Later closes the card and keeps the room")
@@ -652,7 +652,7 @@ func _match_popup() -> void:
 	server.match_first("friend")
 	await flow._read_match()
 	var lines: Array = host.toast.lines
-	_check(lines.size() == 1 and lines[0].line == PlayerCopy.QUEUE_MATCH_TITLE and lines[0].go == PlayerCopy.QUEUE_MATCH_PLAY, "A match found on Home shows the shared pop-up there, with Play")
+	_check(lines.size() == 1 and lines[0].line == PlayerCopy.QUEUE_MATCH_TITLE and lines[0].go == PlayerCopy.QUEUE_MATCH_PLAY, "A match found on Home shows the shared pop-up there, with Accept")
 	_check(not flow.match_notice() and lines.size() == 1, "The same match does not show twice, even asked again")
 	# Over a level: nothing, and the match waits for the menu.
 	server.match_first("friend")

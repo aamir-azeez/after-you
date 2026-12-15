@@ -34,6 +34,7 @@ import type { JoinAnswer, QueueJoin, QueueProposal, QueueRefund, QueueSettle, Qu
  *   sprout per player at the join (duels/energy-charge.ts withEnergy, keyed by the entry), given back on a leave or an
  *   expiry with no match; a match keeps it. A retry with the same key answers the same entry and never pays twice.
  * - GET    /v1/queue/<mode>/me: the player's entries.
+ * - POST   /v1/queue/friend/<entry_id>/accept: the Accept tap on a match card; it counts as answering at the settle.
  * - DELETE /v1/queue/<mode>/<entry_id>: leave. Leaving twice, or an entry that is gone, answers the list.
  * Every one of them also does the queue's due work on the way (tend): refunds owed, matches past their window settled,
  * the caller's paused queues woken, and new matches made while some entry has not been looked at yet. So an idle read
@@ -45,6 +46,7 @@ import type { JoinAnswer, QueueJoin, QueueProposal, QueueRefund, QueueSettle, Qu
  */
 const JOIN_PATH = /^\/v1\/queue\/(duel|friend)$/;
 const ME_PATH = /^\/v1\/queue\/(duel|friend)\/me$/;
+const ACCEPT_PATH = /^\/v1\/queue\/(friend)\/([A-Za-z0-9_-]{1,80})\/accept$/;
 const ENTRY_PATH = /^\/v1\/queue\/(duel|friend)\/([A-Za-z0-9_-]{1,80})$/;
 
 /** Each chapter as the app names it ("level_id@version"), with its board. */
@@ -66,9 +68,15 @@ export function queueJoinRoute(request: Request, path: string): boolean { return
 const queueAt = (env: Env, mode: QueueMode) => env.MATCH_QUEUE.getByName(queueName(mode));
 
 export async function routeQueue(request: Request, path: string, player: string, env: Env, now: number, pollen?: PollenMember, waitUntil?: WaitUntil): Promise<unknown | null> {
-  const join = JOIN_PATH.exec(path), me = ME_PATH.exec(path), entry = me ? null : ENTRY_PATH.exec(path);
-  const mode = (join ?? me ?? entry)?.[1] as QueueMode | undefined;
+  const join = JOIN_PATH.exec(path), me = ME_PATH.exec(path), accept = ACCEPT_PATH.exec(path), entry = me || accept ? null : ENTRY_PATH.exec(path);
+  const mode = (join ?? me ?? accept ?? entry)?.[1] as QueueMode | undefined;
   if (!mode || !queueOn(env, mode)) return null;
+  if (accept) {
+    if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
+    const status = await queueAt(env, mode).accept(player, accept[2]);
+    if (status === "unknown") throw new ApiError(404, "queue_entry_not_found");
+    return { schema_version: 1, accepted: status === "accepted" };
+  }
   if (join) { if (request.method !== "POST") throw new ApiError(405, "method_not_allowed"); return enter(request, env, mode, player, now, pollen, waitUntil); }
   if (me) { if (request.method !== "GET") throw new ApiError(405, "method_not_allowed"); return read(env, mode, player, now, waitUntil); }
   if (request.method !== "DELETE") throw new ApiError(405, "method_not_allowed");
@@ -305,7 +313,7 @@ async function undoRoom(env: Env, proposal: QueueProposal): Promise<void> {
 /**
  * The game for a claimed group, after the checks that need other objects: a player who is gone loses the queue, one
  * no longer open to strangers or at the games cap has it paused, and a pair where one blocked the other is let go and
- * never grouped again. Then a duel (four seats, both sides full, running at once) or a friend room (the longer waiter hosts).
+ * never grouped again. Then a duel (four seats, both sides full, running at once) or a friend room (the newest join hosts).
  */
 async function make(env: Env, mode: QueueMode, proposal: QueueProposal, now: number, waitUntil?: WaitUntil): Promise<Made> {
   const ids = proposal.players;

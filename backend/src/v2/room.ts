@@ -58,7 +58,8 @@ import type { Look } from "../pollen/catalog";
 import { pairLooks, type PairLooks } from "../leaderboards/run-looks";
 import { CHAPTER_NOT_OPEN, chapterOpen } from "./chapter-unlocks";
 import { admitToDuelLink, clearDuelLink, duelHeld, duelJoinAllowed, duelLink, duelPremium, markDuelDone, needsAdmission, recordDuelLink, sameDuelLink, type DuelLink } from "../duels/room-link";
-import { clearPublicRoom, recordPublicRoom, roomMasks, samePublicRoom, strangersRoom } from "./public-room";
+import { clearPublicRoom, publicRoomMasks, recordPublicRoom, roomMasks, samePublicRoom, strangersRoom } from "./public-room";
+import { QUEUE_RULES } from "../queue/rules";
 import { admitSeat } from "../duels/public-rooms";
 import { setTheirRunViewers } from "../duels/their-run";
 import { unmaskRedo, type DuelMasks } from "../duels/public-mask";
@@ -793,7 +794,8 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** `history` is what the member's request said about keeping attempts (the router passes it for standalone reads). */
   /** `beside`: what a standalone member read asked for beside the room (Beside). */
-  snapshot(player: string, history?: HistorySupport, beside: Beside = {}): Promise<Outcome<RoomSnapshotV2>> {
+  async snapshot(player: string, history?: HistorySupport, beside: Beside = {}): Promise<Outcome<RoomSnapshotV2>> {
+    await this.expireIdle();
     return this.project(() => {
       const state = this.polledState(player, history);
       if (state.ok) this.armOnRead(state.value);
@@ -819,7 +821,8 @@ export class RoomV2 extends DurableObject<Env> {
    * an unchanged room answers with a small reply instead of the full view.
    * With `redoVersion` 1 or 2, either reply ends with `redo`: the same state GET /redo reads (RedoStateV2 for 2).
    */
-  snapshotIfChanged(player: string, known: KnownRoom, history?: HistorySupport, redoVersion = 0, beside: Beside = {}): Promise<Outcome<PolledRoomV2>> {
+  async snapshotIfChanged(player: string, known: KnownRoom, history?: HistorySupport, redoVersion = 0, beside: Beside = {}): Promise<Outcome<PolledRoomV2>> {
+    await this.expireIdle();
     return this.project<PolledRoomV2>(() => {
       const state = this.polledState(player, history);
       if (!state.ok) return state;
@@ -835,6 +838,21 @@ export class RoomV2 extends DurableObject<Env> {
       return ok({ ...reply, redo: redoVersion >= 2 ? redoStateV2(this.ctx.storage, source, this.position(state.value), this.replaceOpen(state.value, player, source)) : redoState(this.ctx.storage, source) });
     });
   }
+  /**
+   * A queue match room (public Play with a friend, never a duel's) that no turn has touched for QUEUE_RULES.room_idle_ms
+   * ends for both players, lazily on the next read of it (no alarm, no timer): the room is erased as a trash tap does and
+   * both lists drop it. `updated_at` moves with the room's accepted writes: the match joining, each turn or pass, a hard reset.
+   * A finished room is a kept replay and never expires.
+   */
+  private async expireIdle(): Promise<void> {
+    const state = this.read();
+    if (!state || state.guest_id === null || !publicRoomMasks(this.ctx.storage) || duelLink(this.ctx.storage)) return;
+    if (Date.now() - Date.parse(state.updated_at) < QUEUE_RULES.room_idle_ms || this.memberRoomState(state.host_id) === "finished") return;
+    const members = [state.host_id, state.guest_id];
+    await this.ctx.storage.transaction(async () => { await this.eraseRoom(); });
+    pushRoomIndex(this.ctx, this.env, state.room_id, 2, members, member => this.projection(member));
+    for (const member of members) { try { await this.env.PLAYERS.getByName(member).removeRoom(state.room_id, 2); } catch (error) { logWarning("queue_room_expiry_unlink", { code: logCode(error) }); } }
+  }
   /** The checks every member poll shares; a standalone poll also notes the member's history support. */
   private polledState(player: string, history: HistorySupport | undefined): Outcome<RoomStateV2> {
     const state = this.read();
@@ -844,7 +862,8 @@ export class RoomV2 extends DurableObject<Env> {
     return ok(state);
   }
   /** List metadata only: transferred rooms remain discoverable without restoring gameplay. */
-  lobbySnapshot(player: string): Promise<Outcome<RoomLobbyV2>> {
+  async lobbySnapshot(player: string): Promise<Outcome<RoomLobbyV2>> {
+    await this.expireIdle();
     return this.project<RoomLobbyV2>(() => {
       const state = this.read();
       if (state) {

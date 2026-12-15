@@ -273,7 +273,7 @@ const WRITES := {
 	"res://services/bundle_claims.gd": [1, "unkeyed: claims every purchase the store reports; each purchase token pays once"],
 	"res://services/deleted_identity_ack.gd": [1, "unkeyed: an acknowledgement"],
 	"res://services/display_name_client.gd": [2, "unkeyed: PUT sets the whole name"],
-	"res://services/queue_client.gd": [2, "keyed: a join carries its level set's idempotency key until the server answers; a leave names its queue and ends the same when repeated"],
+	"res://services/queue_client.gd": [3, "keyed: a join carries its level set's idempotency key until the server answers; a leave names its queue and ends the same when repeated; an accept names its entry and counts once when repeated"],
 	"res://services/duels_client.gd": [6, "keyed: challenge and ghost race, one key per tap; answers, acks and party moves name what they change; give up and keep playing name the ask they answer"],
 	"res://services/public_duels_client.gd": [2, "keyed: a report carries its attempt's key; the switch sets a state; block and Add friend name a seat and end the same when repeated"],
 	"res://services/friend_presence.gd": [2, "unkeyed: sets online or offline"],

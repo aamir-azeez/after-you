@@ -38,8 +38,6 @@ const STATES := ["waiting", "paused", "matched", "expired"]
 const LIMIT := 5
 const MAX_ENTRIES := 12
 const MAX_LEVELS := 64
-## An unanswered match ends after this long (backend), the longest the card says.
-const MATCH_DAYS := 2
 
 var _api: Node
 var _owner: String
@@ -146,6 +144,15 @@ func join(mode: String, levels: Array) -> Dictionary:
 	# A server's answer, a refusal included, settles the key: the next tap is a new join. A lost reply keeps it.
 	if response.get("ok", false) or (int(response.get("status", 0)) >= 400 and int(response.get("status", 0)) < 500 and not bool(response.get("retryable", false))): _keys.erase(signature)
 	return _settle(mode, number, response)
+
+## Accept on a friend match's card or toast: the server counts the tap as this player's answer, so a player whose
+## partner plays first is never expired for waiting. Fire and forget: a failed tap changes nothing the player sees.
+func accept(room_id: String) -> void:
+	if room_id.is_empty(): return
+	for item: Dictionary in entries("friend"):
+		if item.state == "matched" and str(item.match.get("room_id", "")) == room_id:
+			await _api.request_json(HTTPClient.METHOD_POST, PREFIX + "friend/" + str(item.entry_id).uri_encode() + "/accept")
+			return
 
 ## Leaves the queue `entry_id`. It is hidden at once; an entry the server no longer has counts as left.
 func leave(mode: String, entry_id: String) -> Dictionary:
