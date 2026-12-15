@@ -13,6 +13,8 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const ProfileClient = preload("res://services/profile_client.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const DisplayNames = preload("res://services/display_names.gd")
+const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const OWNER := "HHHHHHHHHHHHHHHHHHHHHH"
 const PEER := "GGGGGGGGGGGGGGGGGGGGGG"
 
@@ -42,6 +44,27 @@ class FriendsStub extends CanvasLayer:
 	func open_overlay(page: CanvasLayer) -> void:
 		add_child(page)
 
+## The friends list as the flow reads it, and the real name resolver (a friend's overview names and id).
+class ListClient extends RefCounted:
+	var rows: Array = []
+	func view() -> Dictionary:
+		return {"friends": rows}
+
+class RealNicknames extends Nicknames:
+	var real: RefCounted
+	func display_name(base: String, me: String, friend: String, given: String) -> String:
+		return real.display_name(base, me, friend, given)
+
+class IdentityHost extends OverviewHost:
+	var list := ListClient.new()
+	func _init(session: RefCounted) -> void:
+		super(session)
+		var real := RealNicknames.new()
+		real.real = FriendNicknames.new("user://friend-report-ui-nicknames-" + str(Time.get_ticks_usec()) + ".json")
+		friend_nicknames = real
+	func _friends_client(_make: bool) -> RefCounted:
+		return list
+
 class Nicknames extends RefCounted:
 	func display_name(_base: String, _me: String, _friend: String, given: String) -> String:
 		return given
@@ -63,6 +86,7 @@ class Api extends Node:
 var checks := 0
 var failures := 0
 var refuse := false
+var nameless := false
 var posts: Array = []
 
 func _initialize() -> void: _run.call_deferred()
@@ -86,7 +110,7 @@ func _transport(_method: int, path: String, body: Dictionary) -> Dictionary:
 		posts.append({"blocked": PEER})
 		data = {"schema_version": 1, "blocked": true, "player_id": PEER}
 	elif path == "/v1/profile/" + PEER:
-		data = {"schema_version": 1, "own": false, "display_name": "Pebble", "username": null, "level": 3, "time_ticks": 30 * 600, "duels": 2, "win_percent": 50,
+		data = {"schema_version": 1, "own": false, "display_name": null if nameless else "Pebble", "username": null, "level": 3, "time_ticks": 30 * 600, "duels": 2, "win_percent": 50,
 			"full_journey_since": null, "best": {}, "favourite_level": null, "outfit": {"h": "0a1b2c3d", "ids": {}}, "record": null}
 	elif path == "/v1/safety/report":
 		posts.append(body.duplicate(true))
@@ -180,6 +204,7 @@ func _run() -> void:
 	seat_screen.close()
 	await _overview()
 	await _entry_points()
+	await _identity_everywhere()
 	print("Friend report ui: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -321,3 +346,61 @@ func _entry_points() -> void:
 	under.queue_free()
 	host.queue_free()
 	await process_frame
+
+## Whoever opens a player's overview sees the same name, and only a friend's shows the friend id: a player the server
+## gave no name reads as their generated name from a Friends row and from a board or room alike, a friend's id shows
+## from every opener, a stranger's never does.
+func _identity_everywhere() -> void:
+	nameless = true
+	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
+	session.capabilities = {"profiles_version": 1.0, "friend_report_version": 1.0}
+	var host := IdentityHost.new(session)
+	host.api = Api.new()
+	host.api.answer = _transport
+	root.add_child(host)
+	host.add_child(host.api)
+	host.add_child(host.notification_flow)
+	var store := DisplayNames.new("user://friend-report-ui-names-" + str(Time.get_ticks_usec()) + ".json")
+	DisplayNames.use_shared(store)
+	store.set_enabled(host.api.base_url, OWNER, true)
+	var generated := DisplayNames.anonymous_name(PEER)
+	_check(not generated.is_empty(), "The test player has a generated name")
+	var flow := FriendsFlow.new(host)
+	host.add_child(flow)
+	flow.screen = FriendsStub.new()
+	host.add_child(flow.screen)
+	var over := CanvasLayer.new()
+	host.add_child(over)
+	var row := {"player_id": PEER, "request_id": "RRRRRRRRRRRRRRRRRRRRRR", "status": "accepted", "username": null}
+	var names: Array[String] = []
+	for friends: bool in [false, true]:
+		host.list.rows = [row] if friends else []
+		var cases := [
+			["Friends row", func() -> CanvasLayer:
+				flow.open_profile(PEER, false, row if friends else {"player_id": PEER, "status": "none"})
+				return flow._profile_page],
+			["board or room", func() -> CanvasLayer: return flow.show_profile_over(over, PEER, 70, PEER)],
+		]
+		for entry: Array in cases:
+			var label: String = "%s (%s)" % [entry[0], "friend" if friends else "not a friend"]
+			var page: CanvasLayer = entry[1].call()
+			_check(page != null, "%s: opens" % label)
+			if page == null: continue
+			for _i in 120:
+				if page.state() == "ready": break
+				await process_frame
+			await _settle(page)
+			var shown := (page.find_child("ProfileName", true, false) as Label).text
+			names.append(shown)
+			_check(shown == generated, "%s: the nameless player shows the generated name (%s)" % [label, shown])
+			var tag: Button = page.find_child("ProfileId", true, false)
+			if friends: _check(tag != null and page.is_friend and tag.text.contains(PEER), "%s: the friend id shows" % label)
+			else: _check(tag == null and not page.is_friend, "%s: a stranger's id stays hidden" % label)
+			page.close()
+			await process_frame
+			await process_frame
+	_check(names.size() == 4 and names.all(func(n: String) -> bool: return n == names[0]), "One player reads the same name from every opener")
+	DisplayNames.use_shared(null)
+	host.queue_free()
+	await process_frame
+	nameless = false
