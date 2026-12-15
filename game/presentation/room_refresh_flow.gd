@@ -20,7 +20,6 @@ extends RefCounted
 ## _online_refresh_context and poll_changed as forwarders for its room
 ## actions, its _process and tests.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
-const OfflineHold = preload("res://presentation/offline_hold.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const POLL_MODES := ["ready", "online_waiting", "complete"]
@@ -40,16 +39,6 @@ func _init(screen: Node) -> void:
 ## The card is being redrawn, so no redraw is owed.
 func forget_owed_redraw() -> void:
 	_owed_redraw_context = ""
-
-## The Check saved turn button: inside the shared manual gap
-## (RefreshSchedule.MANUAL_MIN_GAP_MS since the last finished read) nothing is sent and the
-## tap says why; otherwise it is the manual read. Own actions call manual() directly.
-func tap(now_ms: int = -1) -> void:
-	var now := Time.get_ticks_msec() if now_ms < 0 else now_ms
-	if host.refresh_schedule.manual_gap.wait_ms(now) > 0:
-		OfflineHold.say_reason(PlayerCopy.REFUSED_REFRESH_WAIT)
-		return
-	await manual()
 
 ## The manual read: the explicit action keeps the exact saved direction.
 func manual() -> void:

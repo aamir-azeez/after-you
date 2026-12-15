@@ -925,7 +925,7 @@ func _room_action_hooks() -> Dictionary:
 		"copy_code": {"widget": _add_invitation_code_row},
 		"copy_code_button": {"widget": _add_copy_code_button},
 		"share": {"widget": _add_share_row},
-		"check_saved": {"run": _online_refresh_tap},
+		"check_saved": {"run": _online_refresh},
 		"keep_held": {"run": _keep_held_turn},
 		"alerts": {"widget": _add_alerts_status},
 		"notify": {"run": _enable_turn_notifications, "drawn": _track_notify_offer},
@@ -1944,10 +1944,6 @@ static func _copy_with_display_server(code: String) -> bool:
 ## _process and tests call these names on the screen.
 func _online_refresh() -> void:
 	await refresh_flow.manual()
-
-## The Check saved turn button (inside the manual gap: a toast, no read).
-func _online_refresh_tap() -> void:
-	await refresh_flow.tap()
 
 func _service_online_refresh() -> void:
 	await refresh_flow.service()

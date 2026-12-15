@@ -342,7 +342,7 @@ func _hub() -> void:
 	_check(rooms.get_v_scroll_bar().max_value > rooms.get_v_scroll_bar().page, "Eight rooms overflow the rooms list")
 	var heading: Label = null
 	for label: Label in hub._rooms_list.find_children("*", "Label", true, false):
-		if rooms.get_global_rect().encloses(label.get_global_rect()) and label.get_theme_font_size("font_size") == 24: heading = label; break
+		if rooms.get_global_rect().encloses(label.get_global_rect()) and label.get_theme_font_size("font_size") == 22: heading = label; break
 	if heading != null:
 		await _drag(root, heading.get_global_rect().get_center(), Vector2(0, -100))
 		_check(rooms.scroll_vertical > 0 and opened[0] == 0, "A drag from a room card's title scrolls the rooms list")
