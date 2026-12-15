@@ -30,7 +30,7 @@ class LinkMain:
 	var toasts: Array[String] = []
 	var friends_fail := false
 	var friends_opens := 0
-	func _show_friends(_report: Callable = Callable()) -> void:
+	func _show_friends(_report: Callable = Callable(), _platform: bool = true) -> void:
 		friends_opens += 1
 		if friends_fail: return
 		await super._show_friends()
