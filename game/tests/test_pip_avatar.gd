@@ -21,6 +21,10 @@ const Stage = preload("res://presentation/kit/pip_stage.gd")
 const SettingsSpirit = preload("res://presentation/settings_spirit.gd")
 const Chip = preload("res://presentation/display_name_chip.gd")
 const Outfit = preload("res://services/outfit.gd")
+const OwnLook = preload("res://services/own_look.gd")
+const AbilityEquip = preload("res://services/ability_equip.gd")
+const WardrobePage = preload("res://presentation/wardrobe_page.gd")
+const ResultLine = preload("res://presentation/pollen_result_line.gd")
 const IslandWorld = preload("res://presentation/island_world.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const DT := 1.0 / 60.0
@@ -49,6 +53,7 @@ func _run() -> void:
 	_lru()
 	_fixed_view()
 	await _sites()
+	await _item_previews()
 	print("PIP AVATAR: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -265,4 +270,23 @@ func _sites() -> void:
 	await _frames(8)
 	_check(chip.preview.name == "DisplayNameChipPip" and chip.preview.own and chip.preview.still and chip.preview.texture != null, "The Friends chip shows the player's own still pip")
 	chip.queue_free()
+	await process_frame
+
+## An item preview carries only that item: the player wears an ability, yet a
+## Wardrobe card and the dropped-item pip show the plain pip with the item alone
+## (services/outfit.gd of), while the full-outfit pip still wears the pack.
+func _item_previews() -> void:
+	AbilityEquip.use_source(func() -> Variant: return {"id": "throw", "level": 1})
+	_check(OwnLook.outfit().has(Outfit.BACK), "The player's full outfit wears the worn ability pack")
+	var item := "daisy"
+	var card := WardrobePage.card_for({"id": item, "name": "Daisy", "tier": "common", "slot": "leaf", "owned": true, "worn": true, "sold": false, "price": 0}, false, false, true, false, false, Callable())
+	root.add_child(card)
+	var found := card.find_children("PipAvatar", "", true, false)
+	_check(found.size() == 1 and found[0].outfit == Outfit.of(item) and not found[0].outfit.has(Outfit.BACK), "A Wardrobe item card's pip wears that item alone, no ability pack")
+	card.queue_free()
+	var dropped: Control = ResultLine.dropped_pip(item)
+	root.add_child(dropped)
+	_check(dropped.outfit == Outfit.of(item, true) and not dropped.outfit.has(Outfit.BACK), "The dropped-item pip wears that item alone, no ability pack")
+	dropped.queue_free()
+	AbilityEquip.use_source(Callable())
 	await process_frame

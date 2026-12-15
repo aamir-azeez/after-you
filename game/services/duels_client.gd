@@ -40,10 +40,8 @@ extends RefCounted
 ## - time left: an open duel's view carries `ends_in_ms` (backend duels/model.ts endsAt),
 ##   kept as `ends_at`, this phone's ticks when it ends by itself, or -1 (none sent).
 ## - give up (backend duels/model.ts giveUp): a running duel's own side carries `give_up`
-##   {mode ask|leave|none, asked (the slot that asked, -1 for none), asked_at, again_at}. Only a
-##   server that has Give up sends it; without it the page offers none. `again_at` (ticks, -1 for
-##   none) is the pair's give up cap: only the lobby read sends it, so this client keeps it per
-##   duel (_caps) and puts it on every newer copy of that duel, and a give_up_capped refusal sets it.
+##   {mode ask|leave|none}; one pip's give up ends the duel for the pair at once (the wire name "ask" is
+##   kept for older apps). A side that gave up carries `gave_up_by`, the slot of the pip who did.
 const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
@@ -75,8 +73,6 @@ var _ghosts_at := -GHOSTS_KEEP_MS
 var _hints := false
 ## {rooms: {room_id: kind}, rung: {duel_id: true} oldest first} for this player.
 var _saved: Dictionary = {}
-## Each running duel's give up cap as the latest lobby read or refusal said: duel_id -> again_at (ticks).
-var _caps: Dictionary = {}
 ## The ghost races this session read, by the room each is played in (room_id -> the newest view), for the race ghost (services/race_ghost.gd).
 var _ghost_rooms: Dictionary = {}
 
@@ -199,50 +195,16 @@ func act(board: String, duel_id: String, action: String) -> Dictionary:
 	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, "%s/%s/%s/%s" % [PREFIX, board, duel_id, action], {"schema_version": 1})
 	return _duel_answer(response)
 
-## Give up on a running duel (backend duels/routes.ts give-up): the ask, or the agree when
-## `answering` names the friend's ask (its asked_at; -1 to ask). A public seat never entered
-## is given back: {ok, duel: {}, left: true}, and this player is no longer in the duel,
-## so it leaves the kept lobby. A refusal at the cap carries `again_at`
-## and greys Give up on every copy this phone keeps.
-func give_up(board: String, duel_id: String, answering: int) -> Dictionary:
-	return await _give_up_call(board, duel_id, "give-up", answering if answering >= 0 else null)
-
-## Keep playing: takes back your own ask, or says no to your friend's, the one `answering` names.
-func keep_playing(board: String, duel_id: String, answering: int) -> Dictionary:
-	return await _give_up_call(board, duel_id, "keep-playing", answering)
-
-func _give_up_call(board: String, duel_id: String, action: String, answering: Variant) -> Dictionary:
-	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, "%s/%s/%s/%s" % [PREFIX, board, duel_id, action], {"schema_version": 1, "answering": answering})
+## Give up on a running duel (backend duels/routes.ts give-up): it ends the duel for this pair at once.
+## A public seat never entered is given back: {ok, duel: {}, left: true}, and this player is no longer
+## in the duel, so it leaves the kept lobby.
+func give_up(board: String, duel_id: String) -> Dictionary:
+	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, "%s/%s/%s/give-up" % [PREFIX, board, duel_id], {"schema_version": 1})
 	var data: Variant = response.get("data")
 	if response.get("ok", false) and data is Dictionary and data.get("duel") == null and Typed.equal(data.get("left"), true):
 		_drop_from_lobby(duel_id)
 		return {"ok": true, "duel": {}, "left": true}
-	if not response.get("ok", false) and str(response.get("code", "")) == "give_up_capped":
-		var error: Variant = data.get("error") if data is Dictionary else null
-		var again: Variant = error.get("again_in_ms") if error is Dictionary else null
-		if Typed.whole_number(again): _note_cap(duel_id, Time.get_ticks_msec() + int(again))
 	return _duel_answer(response)
-
-## Keeps a duel's give up cap and puts it on the kept lobby's copy.
-func _note_cap(duel_id: String, again_at: int) -> void:
-	_caps[duel_id] = again_at
-	var duels: Array = _lobby.get("duels", [])
-	for index in range(duels.size()):
-		if duels[index].duel_id != duel_id: continue
-		var kept := _lobby.duplicate()
-		kept.duels = duels.duplicate()
-		kept.duels[index] = _with_cap(duels[index])
-		_lobby = kept
-		return
-
-## `view` with the cap this client keeps for it, when its own side offers Give up and carries none.
-func _with_cap(view: Dictionary) -> Dictionary:
-	var own: Variant = view.sides[view.mine]
-	if not own is Dictionary or not own.has("give_up") or int(own.give_up.again_at) >= 0 or not _caps.has(view.duel_id): return view
-	if int(_caps[view.duel_id]) <= Time.get_ticks_msec(): return view
-	var copy := view.duplicate(true)
-	copy.sides[copy.mine].give_up.again_at = int(_caps[view.duel_id])
-	return copy
 
 func _drop_from_lobby(duel_id: String) -> void:
 	if _lobby.is_empty(): return
@@ -397,7 +359,6 @@ func _duel_answer(response: Dictionary, detail: bool = false) -> Dictionary:
 	WalletReply.note_duel(_server(), _owner, data, DuelEnergy.shared())
 	var view := valid_view(data.get("duel") if data is Dictionary else null)
 	if view.is_empty(): return {"ok": false, "code": "invalid_duels"}
-	view = _with_cap(view)
 	_remember([view])
 	_keep_in_lobby(view)
 	var answer := {"ok": true, "duel": view}
@@ -429,17 +390,11 @@ func _keep_in_lobby(view: Dictionary) -> void:
 ## went out before an action (Leave) answers with older copies of its duels:
 ## the newer copies kept here stay. Duels the server dropped stay dropped.
 func _take(checked: Dictionary, sent_ms: int) -> Dictionary:
-	# The lobby is the read that knows the give up cap: it sets or clears each duel's.
-	for view: Dictionary in checked.duels:
-		var own: Variant = view.sides[view.mine]
-		if not own is Dictionary or not own.has("give_up"): continue
-		if int(own.give_up.again_at) >= 0: _caps[view.duel_id] = int(own.give_up.again_at)
-		else: _caps.erase(view.duel_id)
 	var held: Dictionary = {}
 	for view: Dictionary in _lobby.get("duels", []): held[view.duel_id] = view
 	for index in range(checked.duels.size()):
 		var fresh: Dictionary = checked.duels[index]
-		if held.has(fresh.duel_id) and _older(fresh, held[fresh.duel_id]): checked.duels[index] = _with_cap(held[fresh.duel_id])
+		if held.has(fresh.duel_id) and _older(fresh, held[fresh.duel_id]): checked.duels[index] = held[fresh.duel_id]
 	_lobby = checked
 	_lobby_sent_ms = maxi(_lobby_sent_ms, sent_ms)
 	_remember(checked.duels)
@@ -605,6 +560,9 @@ static func _side(value: Variant) -> Dictionary:
 		"turn": int(turn) if Typed.whole_number(turn) and int(turn) < 2 else -1, "finished": value.finished, "left": value.left, "check": value.check, "looks": _looks(value.get("looks")),
 		"splits": _splits(value.get("splits"), int(value.steps), int(value.ticks)),
 		"penalty_splits": _penalty_splits(value.get("penalty_splits"), value.get("penalty_ticks"), int(value.steps), int(value.ticks))}
+	# The pip who gave up (a slot), on a side that gave up: the teammate's notice and the result line name them.
+	var by: Variant = value.get("gave_up_by")
+	side["gave_up_by"] = int(by) if Typed.whole_number(by) and int(by) < 2 else -1
 	# A public duel's seats: open, this player's own, and a stranger's label ("" when they show no name).
 	if value.has("seats"):
 		var seats: Variant = value.seats
@@ -625,9 +583,7 @@ static func _side(value: Variant) -> Dictionary:
 		var give_up: Variant = value.get("give_up")
 		if give_up != null:
 			if not give_up is Dictionary or not give_up.get("mode") in ["ask", "leave", "none"]: return {}
-			var asked: Variant = give_up.get("asked")
-			side["give_up"] = {"mode": give_up.mode, "asked": int(asked) if Typed.whole_number(asked) and int(asked) < 2 else -1,
-				"asked_at": int(give_up.asked_at) if Typed.whole_number(give_up.get("asked_at")) else -1, "again_at": _ticks_after(give_up.get("again_in_ms"))}
+			side["give_up"] = {"mode": give_up.mode}
 	return side
 
 ## This phone's ticks `value` milliseconds from now, or -1 when it is not a whole number.

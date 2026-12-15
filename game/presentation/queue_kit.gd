@@ -30,6 +30,7 @@ static func join_refusal(code: String, limit: int, server_line: String = "") -> 
 		"chapter_not_open": return PlayerCopy.QUEUE_NOT_OPEN
 		"public_duels_off": return PlayerCopy.PUBLIC_TURN_ON_FIRST
 		"chapter_creation_disabled": return PlayerCopy.DUELS_CHAPTER_CLOSED
+		"give_up_capped": return PlayerCopy.GIVE_UP_CAPPED
 	return server_line if not server_line.is_empty() else PlayerCopy.QUEUE_FAILED
 
 ## The words for a refused Leave: a match being made right now, or the plain failure.
@@ -92,9 +93,9 @@ static func status_text(entry: Dictionary) -> String:
 	if entry.state == "paused": return PlayerCopy.QUEUE_PAUSED
 	return PlayerCopy.QUEUE_WAIT_LINE % wait_text(int(entry.wait_s))
 
-## The Match found card over `root`: the level's picture, who you got, Play and Later, and how long
+## The Match found card over `root`: the level's picture, who you got, Accept and Later, and how long
 ## it stays open. `who`: "You and Maya"; `looks`: the pips beside it (a Control or null).
-## Play calls `play`, Later (and Back) call `later`; both close the card. Returns the modal.
+## Accept calls `play`, Later (and Back) call `later`; both close the card. Returns the modal.
 static func match_card(root: Control, entry: Dictionary, who: String, pips: Control, play: Callable, later: Callable) -> Control:
 	var level := str(entry.match.get("level", ""))
 	if level.is_empty() and not entry.levels.is_empty(): level = str(entry.levels[0])

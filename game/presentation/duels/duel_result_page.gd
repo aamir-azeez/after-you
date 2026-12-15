@@ -122,7 +122,7 @@ func _render() -> void:
 		cards.add_child(_card(index, won))
 	_content.add_child(cards)
 	# The gap, then why a public win counts toward no goal, in one line that wraps so the page still fits a phone.
-	var line := (DuelModel.result_line(view, name_of) + " " + (DuelModel.goal_line(win_bonus) if show_fruits else "")).strip_edges()
+	var line := (DuelModel.result_line(view, name_of, me) + " " + (DuelModel.goal_line(win_bonus) if show_fruits else "")).strip_edges()
 	if not line.is_empty():
 		var gap := Kit.wrapped(line, 22 if not short else 20, UiTokens.SOFT, true)
 		gap.name = "DuelResultLine"

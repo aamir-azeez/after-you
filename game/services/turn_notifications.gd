@@ -21,6 +21,10 @@ const POLLEN_KIND := "pollen_monthly"
 ## "duel" or "friend", `target_id` the duel or room the match made. It names no room_id.
 const MATCH_KIND := "match_found"
 const MATCH_KEYS := ["schema_version","event_id","kind","mode","target_id","binding_epoch"]
+## A duel's teammate gave up and the duel is over for the pair (backend notifications.ts GaveUpHint): `duel_id` is the
+## duel, `event_id` "gaveup_" and its id. It names no room and no player; it rides the main notifications switch.
+const GAVE_UP_KIND := "duel_partner_gave_up"
+const GAVE_UP_KEYS := ["schema_version","event_id","kind","duel_id","binding_epoch"]
 const POLLEN_KEYS := ["schema_version","event_id","kind","amount","binding_epoch"]
 const CATEGORIES_PATH := "/v1/notifications/categories"
 # A server without the categories endpoint answers 404; back off without touching turn status.
@@ -488,7 +492,7 @@ func accepts(route: Variant) -> bool:
 ## redo requests their sub-option, and a room ready the friend it names.
 func _kind_on(route: Dictionary) -> bool:
 	match route.kind:
-		"turn_ready", POLLEN_KIND, MATCH_KIND: return enabled()
+		"turn_ready", POLLEN_KIND, MATCH_KIND, GAVE_UP_KIND: return enabled()
 		# A redo request, and the friend's answer to yours (backend notifications.ts RedoKind).
 		"redo_requested", "redo_accepted", "redo_declined": return requests_enabled()
 	return hosting_enabled() and _hosting_ids().has(str(route.host_id))
@@ -524,6 +528,7 @@ static func valid_route(value: Variant) -> bool:
 	if not value is Dictionary: return false
 	if Typed.equal(value.get("kind"), POLLEN_KIND): return _valid_pollen(value)
 	if Typed.equal(value.get("kind"), MATCH_KIND): return _valid_match(value)
+	if Typed.equal(value.get("kind"), GAVE_UP_KIND): return _valid_gave_up(value)
 	var hosting: bool = Typed.equal(value.get("kind"), "friend_room_available")
 	var keys: Array = ["schema_version","event_id","kind","room_id","room_family","binding_epoch","host_id","publication_epoch"] if hosting else ["schema_version","event_id","kind","room_id","room_family","revision","binding_epoch"]
 	if value.size() != keys.size(): return false
@@ -550,6 +555,13 @@ static func _valid_match(value: Dictionary) -> bool:
 		if not value.get(key) is String: return false
 	var target_ok: bool = _matches(value.target_id, "^[a-f0-9]{32}\\z") if value.mode == "duel" else (value.mode == "friend" and _matches(value.target_id, "^[A-Za-z0-9_-]{22}\\z"))
 	return value.schema_version == "1" and Typed.valid_id(value.binding_epoch) and _matches(value.event_id, "^match_[a-f0-9]{32}\\z") and target_ok
+
+## A teammate's give-up route: exactly its five string keys, the duel id 32 hex.
+static func _valid_gave_up(value: Dictionary) -> bool:
+	if value.size() != GAVE_UP_KEYS.size(): return false
+	for key: String in GAVE_UP_KEYS:
+		if not value.get(key) is String: return false
+	return value.schema_version == "1" and Typed.valid_id(value.binding_epoch) and _matches(value.duel_id, "^[a-f0-9]{32}\\z") and value.event_id == "gaveup_" + value.duel_id
 
 static func valid_token(value: Variant) -> bool:
 	return value is String and value.length() >= 16 and value.length() <= 4096 and _matches(value, "^[!-~]+$")

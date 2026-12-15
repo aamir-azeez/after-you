@@ -539,6 +539,7 @@ func _load_capabilities(still: Callable) -> bool:
 	# The shop's featured item (services/featured_shelf.gd); none without the shop, so the built-in shelf shows.
 	if not scope.is_empty(): Wardrobe.shared().note_featured(str(scope.server), str(scope.owner), capabilities.get("pollen_featured_code") if shop_supported() else null)
 	if not scope.is_empty(): PollenWallet.shared().set_item_blooms(str(scope.server), str(scope.owner), item_blooms_supported())
+	if not scope.is_empty(): PollenWallet.shared().set_solo_repeat(str(scope.server), str(scope.owner), solo_repeat_supported())
 	SoloTally.shared().set_on(solo_tally_supported())
 	if not scope.is_empty(): PollenGrant.shared().set_enabled(str(scope.server), str(scope.owner), grant_supported())
 	# Before the flush below, so a phone with Fruits on and none kept reads the wallet in it.
@@ -796,7 +797,7 @@ const DEFINITIVE_LOBBY_REFUSALS := {
 	402: ["host_unlock_required"],
 	403: ["player_blocked", ChapterUnlocks.JOIN_REFUSAL, "duel_pair_only"],
 	404: ["invite_not_found", "duel_not_found"],
-	409: ["room_full", "room_limit_reached", "room_version_conflict", "room_exists", "idempotency_chapter_mismatch", "idempotency_simulation_mismatch", "idempotency_version_mismatch", "duel_room_taken", "duel_not_running", "duel_left", "idempotency_duel_mismatch"],
+	409: ["room_full", "room_limit_reached", "room_version_conflict", "room_exists", "idempotency_chapter_mismatch", "idempotency_simulation_mismatch", "idempotency_version_mismatch", "duel_room_taken", "duel_host_first", "duel_not_running", "duel_left", "idempotency_duel_mismatch"],
 	410: ["invite_expired", "replay_transferred", "room_deleted"],
 	422: ["unsupported_chapter", "unsupported_simulation_version", "invalid_duel_room", "duel_chapter_mismatch"],
 	# Duels switched off: a duel's room is never made, so the create must not wait for it.
@@ -1550,6 +1551,10 @@ func app_store_full_journey_supported() -> bool:
 ## The server pays Pollen for turns (services/pollen_wallet.gd).
 func pollen_supported() -> bool:
 	return Typed.equal(capabilities.get("pollen_version"), 1.0)
+
+## The server counts repeat solo finishes (SOLO_REPEAT_XP): a solo clear claim may carry a finish id.
+func solo_repeat_supported() -> bool:
+	return pollen_supported() and Typed.equal(capabilities.get("pollen_solo_repeat_version"), 1.0)
 
 ## Free chapter turns may drop a shop item (the receipt's item_bloom).
 func item_blooms_supported() -> bool:

@@ -22,6 +22,7 @@ atomic_file 1
 audio_integration 2
 auxiliary_room_context 2
 award_letter 1
+back_button_fit 3
 backup_plan 2
 ball_ownership 1
 beam_field 1
@@ -97,6 +98,7 @@ duel_play_order 3
 duel_room 2
 duels 3
 duels_flow 1
+duels_tab_steady 3
 empty_state 2
 end_fit 3
 end_reactions 2
@@ -108,6 +110,7 @@ ending_play_3 3
 ending_play_4 3
 ending_reach 2
 ending_scenes 3
+energy_meter_arrival 2
 error_messages 1
 expired_games 1
 explore_room 1

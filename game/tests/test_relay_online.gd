@@ -843,6 +843,24 @@ func _check_waiting_layout(preview, viewport: SubViewport, context: String) -> v
 		await process_frame
 	_check(_button_named(preview,"Room options") == null and _button_named(preview,"Your rooms") == null,"The panel has no Room options or Your rooms button: "+context)
 	await _check_report_block_buttons(preview,context)
+	await _check_replays_button(preview,context)
+
+## Replays: a button on the panel's last line once the room has a turn to watch, hidden before; a tap
+## opens this room's replays (the same collection view the finished panel's row opens).
+func _check_replays_button(preview, context: String) -> void:
+	var button := _button_named(preview,"Replays")
+	if preview._pairs().is_empty():
+		_check(button == null,"No Replays before the room has a turn to watch: "+context)
+		return
+	_check(button != null and button.is_visible_in_tree() and button.size.y >= 48.0 and preview._room_ready_panel.actions.is_ancestor_of(button),"Replays is on the panel's button rows with a usable tap target: "+context)
+	if button == null: return
+	var before: String = preview.mode
+	preview.replay_pair_index = -1
+	button.pressed.emit()
+	await process_frame
+	_check(preview.replay_pair_index == 0 and preview.mode == "replay","Replays plays this room's first stage turns again: %s (was %s, now %s)" % [context,before,preview.mode])
+	preview._show_ready()
+	await process_frame
 
 ## Report and Block: small icon buttons at the right of the partner's name row, through the shared safety page
 ## (the reasons over the screen, Block asking first), whenever the room has a partner to report.

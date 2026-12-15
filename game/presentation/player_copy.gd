@@ -456,6 +456,11 @@ const LEVEL_NEEDS := "Needs level %d. Keep playing to get there."
 const LEVEL_XP_GAIN := "+%s XP"
 ## A Hard room stage's XP (PROPOSED words, owner-pending): the same row with a small note.
 const LEVEL_XP_GAIN_HARD := "+%s XP (Hard)"
+## The XP row's small note on a solo repeat clear, and when the day's repeat limit is reached (no XP given).
+const LEVEL_XP_REPEAT := "Repeat clear"
+const LEVEL_XP_CAP := "Daily repeat limit reached"
+## The XP row's small note when the gain holds the first-of-the-day bonus.
+const LEVEL_XP_DAY := "+%s first game today"
 const LEVEL_XP_BAR := "%s / %s XP"
 const LEVEL_UP := "Level %d!"
 const LEVEL_FULL_BLOOM := "Full bloom"
@@ -1307,6 +1312,8 @@ const DUELS_PARTY_BOOST_EXPLAIN := "Each Full Journey member adds 10% Pollen for
 const DUELS_PARTY_INVITE := "Invite a friend"
 const DUELS_PARTY_FRIENDS_ONLY := "Only your friends can join your party."
 const DUELS_PARTY_ASK := "Ask"
+## Shown for any invite or Say yes while the party already has two (the server's party_full says the same).
+const DUELS_PARTY_FULL := "Your party is full. Leave it to invite someone else."
 const DUELS_PARTY_ASKED := "Asked"
 const DUELS_PARTY_SAY_YES := "Say yes"
 ## Home's card for a friend's invite (presentation/redo_home_card.gd), whose title is DUELS_PARTY_INVITED without its full stop.
@@ -1357,34 +1364,21 @@ const DUEL_TIME_LEFT_DAY := "1 day"
 const DUEL_TIME_LEFT_DAYS := "%d days"
 const DUEL_TIME_LEFT_HOUR := "1 hour"
 const DUEL_TIME_LEFT_HOURS := "%d hours"
-## Give up: both of a pair agree (backend duels/model.ts giveUp). The question names the friend who answers.
+## Give up: one pip's give up ends the duel for the pair at once (backend duels/model.ts giveUp).
 const GIVE_UP := "Give up"
 const GIVE_UP_TITLE := "Give up this duel?"
 const GIVE_UP_TITLE_RACE := "Give up this race?"
-const GIVE_UP_BODY := "%s has to agree too. Then %s win."
-const GIVE_UP_BODY_PAIR := "%s has to agree too. Then the other pair wins."
-const GIVE_UP_BODY_RACE := "%s has to agree too. The race ends with no result."
-## A stranger beside you who shows no name.
-const GIVE_UP_BESIDE := "The player beside you"
-const GIVE_UP_ASK := "Ask %s"
-const GIVE_UP_ASK_THEM := "Ask them"
+const GIVE_UP_BODY := "Your pair gives up for good. Then %s win."
+const GIVE_UP_BODY_PAIR := "Your pair gives up for good. Then the other pair wins."
+const GIVE_UP_BODY_RACE := "The race ends with no result."
 const GIVE_UP_KEEP := "Keep playing"
 ## A public seat never entered is given back at once.
 const GIVE_UP_SPOT_BODY := "Your spot is given back."
-const GIVE_UP_ASKED := "You asked to give up."
-const GIVE_UP_WAITING := "Waiting for %s to agree."
-const GIVE_UP_WAITING_THEM := "Waiting for them to agree."
-const GIVE_UP_TAKE_BACK := "Take it back"
-## Your friend took their ask back before your Give up reached the server.
-const GIVE_UP_TAKEN_BACK := "Your friend took it back."
-const GIVE_UP_ASKED_YOU := "%s wants to give up"
-const GIVE_UP_ASKED_YOU_THEM := "They want to give up"
-const GIVE_UP_IF_YOU_AGREE := "If you agree, %s win."
-const GIVE_UP_IF_YOU_AGREE_PAIR := "If you agree, the other pair wins."
-const GIVE_UP_IF_YOU_AGREE_RACE := "If you agree, the race ends with no result."
-## At the cap of 3 a week (services/duel_model.gd give_up_again_text).
-const GIVE_UP_AGAIN_DAY := "Give up again in 1 day"
-const GIVE_UP_AGAIN_DAYS := "Give up again in %d days"
+## Your teammate gave up: the notice (in-app and as a notification) and the finished card's line.
+const DUEL_PARTNER_GAVE_UP := "%s gave up this duel."
+const DUEL_PARTNER_GAVE_UP_THEM := "Your teammate gave up this duel."
+## Too many give ups lately (backend duels/rules.ts MAX_GIVE_UPS): starting or joining a duel waits.
+const GIVE_UP_CAPPED := "You've given up a few duels today. Try again later."
 ## Names, turns and results.
 const DUEL_YOU := "You"
 const DUEL_PAIR := "%s + %s"
@@ -1707,6 +1701,8 @@ const START_OVER_CONFIRM_BODY := "The room goes back to the first stage for both
 const START_OVER_CONFIRM := "Start over"
 const START_OVER_CANCEL := "Cancel"
 # Solo chapters' Start over card (presentation/redo_flow.gd), in place of the room's line.
+## The heading of a chapter finished solo; a room's finish keeps the partner line (RELAY_PREVIEW_8D42D9E99BAF).
+const SOLO_CHAPTER_DONE := "You finished it."
 const SOLO_START_OVER_BODY := "The chapter goes back to the first stage. A copy of this attempt stays in Replays on this device."
 
 const HOUSE_SUMMARY := "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald."
@@ -2818,8 +2814,10 @@ const ERR_LINES := {
 	"duel_not_found": "That duel is no longer open.",
 	"duel_not_running": "That duel is no longer open.",
 	"duel_left": "That duel is no longer open.",
+	"duel_host_first": "Your teammate opens this one first. Try again in a moment.",
 	"duel_not_over": "That duel isn't over yet.",
 	"duel_finished_for_you": "You've already finished this duel.",
+	"give_up_capped": GIVE_UP_CAPPED,
 	"give_up_alone": "You can't give up a duel you're playing alone.",
 	"party_friends_only": "Only friends can do this. Add them as a friend first.",
 	"duel_friends_only": "Only friends can do this. Add them as a friend first.",
@@ -2845,6 +2843,7 @@ const ERR_LINES := {
 	"challenge_expired": "That challenge ran out of time. Your list is updated.",
 	"challenge_pair_gone": "Your pair split up, so that challenge closed. Your list is updated.",
 	"party_invite_gone": "That invite was taken back.",
+	"party_full": DUELS_PARTY_FULL,
 	"duel_not_yours": "That duel isn't yours.",
 	"queue_full": ERR_SERVER_BUSY,
 }
@@ -3979,15 +3978,16 @@ const QUEUE_NOT_OPEN := "One of you hasn't opened some of these levels yet. Pick
 const QUEUE_MATCH_TITLE := "Match found"
 const QUEUE_MATCH_WITH := "You and %s"
 const QUEUE_MATCH_BOTH := "You both picked this level."
-const QUEUE_MATCH_PLAY := "Play"
+const QUEUE_MATCH_PLAY := "Accept"
 const QUEUE_MATCH_LATER := "Later"
-const QUEUE_MATCH_STAYS := "This match stays open for 2 days."
+const QUEUE_MATCH_STAYS := "Accept within 2 days to keep this match."
 const QUEUE_REFUND := "Your sprout is back."
 const EXPIRED_CHALLENGE_MINE := "Your duel challenge got no answer, so it ended."
 const EXPIRED_CHALLENGE_THEIRS := "A duel challenge waited for you and ended."
 const EXPIRED_DUEL_STALLED := "Nobody played in time, so your duel ended."
 const EXPIRED_DUEL_NOBODY := "Nobody joined your public duel, so it ended."
 const EXPIRED_QUEUE := "Your queue ended with no game played."
+const EXPIRED_QUEUE_ROOM := "Your match ended after a month with no turns."
 const EXPIRED_INVITE := "This invitation ran out. Ask for a new room code."
 const EXPIRED_GO_CHALLENGE := "Challenge again"
 const EXPIRED_GO_DUEL := "New duel"

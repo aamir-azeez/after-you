@@ -662,14 +662,21 @@ func _show_queue(hub: CanvasLayer) -> void:
 	var kept := queue()
 	var energy: bool = on and DuelEnergy.shared().enabled(str(host.api.base_url), str(host.api.player_id))
 	hub.set_queue(on, kept.queued("friend") if on else [], kept.limit("friend"), energy)
-	# The same Energy meter the Duels header shows (energy_meter.gd pill), read from the one kept meter.
-	if not energy: hub.set_energy_meter(null)
+	# The same Energy meter the Duels header shows (energy_meter.gd pill), made whenever the queue is on: it hides
+	# itself until the one kept meter has a value and shows the moment one arrives.
+	var store := DuelEnergy.shared()
+	if not store.changed.is_connected(_energy_changed): store.changed.connect(_energy_changed)
+	if not on: hub.set_energy_meter(null)
 	elif not hub.has_energy_meter():
 		var base := str(host.api.base_url)
 		# A meter missing or older than its fresh time is read once, with the wallet, as Duels does when it opens.
-		if DuelEnergy.shared().ask_fresh(base, str(host.api.player_id)): EnergyFlow.read_wallet(host)
-		hub.set_energy_meter(EnergyMeter.pill(DuelEnergy.shared(), {"server": base, "owner": str(host.api.player_id)}))
+		if store.ask_fresh(base, str(host.api.player_id)): EnergyFlow.read_wallet(host)
+		hub.set_energy_meter(EnergyMeter.pill(store, {"server": base, "owner": str(host.api.player_id)}))
 	if on: _announce(hub)
+
+## Energy switched on or a value kept: the Queue cost chip follows (the meter draws itself).
+func _energy_changed(_server: String, _owner: String) -> void:
+	if is_open() and queue_on(): _show_queue(screen)
 
 func _read_queue(hub: CanvasLayer) -> void:
 	var answer: Dictionary = await queue().read("friend")
@@ -698,6 +705,7 @@ func _refresh_after_later(hub: CanvasLayer) -> void:
 ## Play: the room the match made, from a fresh list when the kept one lacks it.
 func _play_match(hub: CanvasLayer, found: Dictionary) -> void:
 	var room_id := str(found.match.room_id)
+	queue().accept(room_id)
 	var room := _room_named(room_id)
 	var read_ok := false
 	if room.is_empty() and is_instance_valid(hub) and hub == screen:

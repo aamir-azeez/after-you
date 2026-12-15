@@ -58,7 +58,8 @@ import type { Look } from "../pollen/catalog";
 import { pairLooks, type PairLooks } from "../leaderboards/run-looks";
 import { CHAPTER_NOT_OPEN, chapterOpen } from "./chapter-unlocks";
 import { admitToDuelLink, clearDuelLink, duelHeld, duelJoinAllowed, duelLink, duelPremium, markDuelDone, needsAdmission, recordDuelLink, sameDuelLink, type DuelLink } from "../duels/room-link";
-import { clearPublicRoom, recordPublicRoom, roomMasks, samePublicRoom, strangersRoom } from "./public-room";
+import { clearPublicRoom, publicRoomMasks, recordPublicRoom, roomMasks, samePublicRoom, strangersRoom } from "./public-room";
+import { QUEUE_RULES } from "../queue/rules";
 import { admitSeat } from "../duels/public-rooms";
 import { setTheirRunViewers } from "../duels/their-run";
 import { unmaskRedo, type DuelMasks } from "../duels/public-mask";
@@ -798,11 +799,11 @@ export class RoomV2 extends DurableObject<Env> {
   /** `history` is what the member's request said about keeping attempts (the router passes it for standalone reads). */
   /** `beside`: what a standalone member read asked for beside the room (Beside). */
   snapshot(player: string, history?: HistorySupport, beside: Beside = {}): Promise<Outcome<RoomSnapshotV2>> {
-    return this.project(() => {
+    return this.expiring(() => this.project(() => {
       const state = this.polledState(player, history);
       if (state.ok) this.armOnRead(state.value);
       return state.ok ? ok(this.withBeside(this.view(state.value, player), state.value, player, beside)) : state;
-    });
+    }));
   }
   /**
    * A finished standalone room as its member sees it, for posting its run again (leaderboards/routes.ts POST_PATH),
@@ -824,7 +825,7 @@ export class RoomV2 extends DurableObject<Env> {
    * With `redoVersion` 1 or 2, either reply ends with `redo`: the same state GET /redo reads (RedoStateV2 for 2).
    */
   snapshotIfChanged(player: string, known: KnownRoom, history?: HistorySupport, redoVersion = 0, beside: Beside = {}): Promise<Outcome<PolledRoomV2>> {
-    return this.project<PolledRoomV2>(() => {
+    return this.expiring(() => this.project<PolledRoomV2>(() => {
       const state = this.polledState(player, history);
       if (!state.ok) return state;
       this.armOnRead(state.value);
@@ -840,21 +841,55 @@ export class RoomV2 extends DurableObject<Env> {
       // every other reply (encodeReply masks and drops them): never the real id, and the phone can check it.
       return ok({ ...reply, redo: redoVersion >= 2 ? redoStateV2(this.ctx.storage, source, this.position(state.value), this.replaceOpen(state.value, player, source)) : redoState(this.ctx.storage, source),
         ...roomMasks(this.ctx.storage, state.value) });
-    });
+    }));
+  }
+  /**
+   * A queue match room (public Play with a friend, never a duel's) that no turn has touched for QUEUE_RULES.room_idle_ms
+   * ends for both players, lazily on the next read of it (no alarm, no timer): the room is erased as a trash tap does and
+   * both lists show it as expired (each player removes the row themselves). `updated_at` moves with the room's accepted writes: the match joining, each turn or pass, a hard reset.
+   * A finished room is a kept replay and never expires.
+   */
+  private idleDue: RoomStateV2 | null = null;
+  /**
+   * Runs a read that loads the room; when that read saw the room idle past the limit (noteIdle), expires it and runs the read again.
+   * The check uses the state the read already loaded, so a fresh room costs no storage read, row or call beyond the read itself.
+   */
+  private async expiring<T>(run: () => Promise<Outcome<T>>): Promise<Outcome<T>> {
+    this.idleDue = null;
+    const first = await run();
+    const due = this.idleDue as RoomStateV2 | null;
+    if (!due) return first;
+    this.idleDue = null;
+    await this.expireIdle(due);
+    return run();
+  }
+  /** Marks `state` for expiry; the time test comes first and is in memory, so only a stale room reads anything more. */
+  private noteIdle(state: RoomStateV2): void {
+    if (state.guest_id === null || Date.now() - Date.parse(state.updated_at) < QUEUE_RULES.room_idle_ms) return;
+    if (!publicRoomMasks(this.ctx.storage) || duelLink(this.ctx.storage) || this.memberRoomState(state.host_id) === "finished") return;
+    this.idleDue = state;
+  }
+  private async expireIdle(state: RoomStateV2): Promise<void> {
+    const members = [state.host_id, state.guest_id as string];
+    // The tombstone says it ended by itself, so both lists read the room as expired (room-inbox.ts) rather than closed by a member.
+    await this.ctx.storage.transaction(() => this.eraseRoom(true));
+    pushRoomIndex(this.ctx, this.env, state.room_id, 2, members, member => this.projection(member));
   }
   /** The checks every member poll shares; a standalone poll also notes the member's history support. */
   private polledState(player: string, history: HistorySupport | undefined): Outcome<RoomStateV2> {
     const state = this.read();
     if (!state || !this.member(state, player)) return this.unavailable(player);
+    this.noteIdle(state);
     const unsupported = this.unsupported(state); if (unsupported) return unsupported;
     if (history !== undefined) noteHistorySupport(this.ctx.storage, player, history);
     return ok(state);
   }
   /** List metadata only: transferred rooms remain discoverable without restoring gameplay. */
   lobbySnapshot(player: string): Promise<Outcome<RoomLobbyV2>> {
-    return this.project<RoomLobbyV2>(() => {
+    return this.expiring(() => this.project<RoomLobbyV2>(() => {
       const state = this.read();
       if (state) {
+        this.noteIdle(state);
         if (!this.member(state, player)) return fail(404, "room_not_found");
         return this.unsupported(state) ?? ok(this.view(state, player));
       }
@@ -863,7 +898,7 @@ export class RoomV2 extends DurableObject<Env> {
       const { invite_code: _invite, ...metadata } = archived; void _invite;
       // Every client knows a finished room whose replays left the server as version 1.
       return ok<RoomLobbyV2>({ ...metadata, replay_transfer_version: 1, api_version: 2, active_role: "complete" });
-    });
+    }));
   }
   /** `public_duel`: a public duel's room, whose members may be strangers (presence and the block route treat it so). */
   safetyMembers(player: string): Promise<Outcome<RoomPair>> {
@@ -1044,6 +1079,7 @@ export class RoomV2 extends DurableObject<Env> {
     return { room, record: stored };
   }
   async history(player: string, support?: HistorySupport): Promise<Outcome<HistoryView>> {
+    const closed = this.strangersHistory(); if (closed) return closed;
     try {
       const room = await this.historyAccess(player, support);
       this.armOnRead();
@@ -1516,7 +1552,9 @@ export class RoomV2 extends DurableObject<Env> {
     return this.project(() => {
       if (!this.memberView(player)) return fail(404, "room_not_found");
       const view = failuresView(this.ctx.storage, this.hard, since);
-      return view ? ok(view) : fail(409, "not_hard_room");
+      if (!view) return fail(409, "not_hard_room");
+      const state = this.read();
+      return ok(state ? { ...view, ...roomMasks(this.ctx.storage, state) } : view);
     });
   }
   collection(player: string): Promise<Outcome<{ pairs: { pair_id: string; branch: number; stage_index: number; a_hash: string; b_hash: string; checkpoint_hash: string }[]; active_pair_ids: string[] }>> {
@@ -1559,8 +1597,9 @@ export class RoomV2 extends DurableObject<Env> {
       return ok(parseRow<PairV2>(row.data));
     });
   }
-  reactions(player: string, pairId: string) { return this.project(() => getPairReactions(this.ctx.storage, this.memberView(player), player, pairId)); }
-  reactionOperation(player: string, key: string) { return this.project(() => getReactionOperation(this.ctx.storage, this.memberView(player), player, key)); }
+  /** Pair reactions name their author by real id, and strangers never use them (the game has no such call): a stand-in room refuses them. */
+  reactions(player: string, pairId: string) { return this.project(() => strangersRoom(this.ctx.storage) ? fail(409, "public_duel_reactions_off") : getPairReactions(this.ctx.storage, this.memberView(player), player, pairId)); }
+  reactionOperation(player: string, key: string) { return this.project(() => strangersRoom(this.ctx.storage) ? fail(409, "public_duel_reactions_off") : getReactionOperation(this.ctx.storage, this.memberView(player), player, key)); }
   async react(player: string, pairId: string, value: unknown): Promise<Outcome<ReactionMutation>> {
     try {
       const available = await this.reactions(player, pairId); if (!available.ok) return available;
@@ -1595,8 +1634,10 @@ export class RoomV2 extends DurableObject<Env> {
     if (!state.hidden_for?.includes(player)) this.ctx.storage.sql.exec("UPDATE photos SET data=? WHERE turn_id=?", JSON.stringify({ ...state, hidden_for: [...(state.hidden_for ?? []), player] }), turn);
     return ok({ hidden: true });
   }
-  async photoDelivery(player: string, turn: string, report = false, on = true) { await this.retireIfPurging(); return await this.photoReadBlock(player, turn, report, on) ?? this.project(() => photoDelivery(this.ctx.storage, this.memberView(player), player, turn)); }
+  /** A delivery names both members by real id, and a stand-in room takes no photos (photos.ts mutatePhoto): it refuses the read and the ack. */
+  async photoDelivery(player: string, turn: string, report = false, on = true) { if (strangersRoom(this.ctx.storage)) return fail(403, "public_duel_photos_off"); await this.retireIfPurging(); return await this.photoReadBlock(player, turn, report, on) ?? this.project(() => photoDelivery(this.ctx.storage, this.memberView(player), player, turn)); }
   async acknowledgePhoto(player: string, turn: string, value: unknown) {
+    if (strangersRoom(this.ctx.storage)) return fail(403, "public_duel_photos_off");
     await this.retireIfPurging();
     try { return this.ctx.storage.transactionSync(() => acknowledgePhoto(this.ctx.storage, this.memberView(player), player, turn, value)); }
     catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
@@ -1651,8 +1692,8 @@ export class RoomV2 extends DurableObject<Env> {
     return result;
   }
   /** Erases the whole room for both members; the caller owns the transaction and has checked membership. */
-  private async eraseRoom(): Promise<void> {
-    this.ctx.storage.sql.exec("UPDATE room SET data=? WHERE id=1", '{"deleted":true}');
+  private async eraseRoom(expired = false): Promise<void> {
+    this.ctx.storage.sql.exec("UPDATE room SET data=? WHERE id=1", expired ? '{"deleted":true,"expired":true}' : '{"deleted":true}');
     clearRoomInboxActivity(this.ctx.storage);
     this.ctx.storage.sql.exec("DELETE FROM turns"); this.ctx.storage.sql.exec("DELETE FROM pairs"); this.ctx.storage.sql.exec("DELETE FROM operations");
     this.ctx.storage.sql.exec("DELETE FROM photos"); this.ctx.storage.sql.exec("DELETE FROM photo_operations"); clearDelivery(this.ctx.storage);

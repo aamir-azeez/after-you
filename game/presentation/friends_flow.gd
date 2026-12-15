@@ -47,6 +47,7 @@ const SafetyScreen = preload("res://presentation/safety_screen.gd")
 const ProfilePage = preload("res://presentation/profile_page.gd")
 const ProfileClient = preload("res://services/profile_client.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
+const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const InviteShare = preload("res://services/invite_share.gd")
 const OwnLook = preload("res://services/own_look.gd")
 ## A leaderboard celebration sounds on the host's soundscape (play_on).
@@ -292,12 +293,6 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 		page.change_outfit = host._change_outfit_from_profile
 	elif not row.is_empty():
 		var friend := str(row.player_id)
-		page.is_friend = row.get("status") == "accepted"
-		var base := str(host.api.base_url)
-		var me := str(host.api.player_id)
-		page.name_for = func(given: String) -> String: return host.friend_nicknames.display_name(base, me, friend, given)
-		var username := str(row.get("username", ""))
-		page.id_text = ShareCodes.display(ShareCodes.FRIEND, Usernames.key(username) if Usernames.valid_remote(row.get("username")) else friend)
 		page.block_player = func() -> String: return await _block_friend(row)
 		if can_report_friend(row): page.report_player = func() -> void: _report_friend(page, friend)
 	elif can_report_player(report_id):
@@ -307,10 +302,29 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 		if not known.is_empty(): page.block_player = func() -> String: return await _block_friend(known)
 	elif can_report_seat(seat_report):
 		page.report_player = func() -> void: _report_friend(page, "", seat_report)
+	if ref != ProfileClient.ME: _identify(page, str(row.get("player_id", "")) if not row.is_empty() else (report_id if not report_id.is_empty() else ref), row)
 	page.notice.connect(host.notification_flow.friends_notice)
 	if from_home: page.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
 	_profile_page = page
 	return page
+
+## The one place a page for another player gets its name and, for an accepted friend, the friend badge and id,
+## whichever screen opened it (a Friends row, a board, a duel, a room): the same player reads the same everywhere.
+## `player_id` is "" for a seat ref (a stranger's id stays hidden), then the page keeps the server's name or "Player".
+func _identify(page: ProfilePage, player_id: String, row: Dictionary) -> void:
+	if not Typed.valid_id(player_id):
+		page.name_for = Callable()
+		return
+	var known := row if not row.is_empty() else _friend_row(player_id)
+	var base := str(host.api.base_url)
+	var me := str(host.api.player_id)
+	page.name_for = func(given: String) -> String:
+		var shown: String = host.friend_nicknames.display_name(base, me, player_id, given)
+		return "" if shown == FriendNicknames.FALLBACK else shown
+	if known.get("status") != "accepted": return
+	page.is_friend = true
+	var username := str(known.get("username", ""))
+	page.id_text = ShareCodes.display(ShareCodes.FRIEND, Usernames.key(username) if Usernames.valid_remote(known.get("username")) else player_id)
 
 ## A profile page over an end page (a duel's result, Turn saved) that is not Friends: `ref` is a friend's id or a
 ## seat ref, `over` the page it covers, and `layer_above` the layer it draws on. Nothing opens without profiles on.

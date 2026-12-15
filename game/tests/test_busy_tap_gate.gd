@@ -35,6 +35,7 @@ func _run() -> void:
 	await _finger_lift(screen, viewport)
 	await _expiry_after_lift(screen, viewport)
 	await _running_and_follow(screen)
+	await _screen_freed(viewport)
 	viewport.queue_free()
 	await process_frame
 	print("BUSY TAP GATE: %d checks, %d failures" % [checks, failures])
@@ -164,3 +165,18 @@ func _pointer(viewport: SubViewport, point: Vector2, pressed: bool) -> void:
 	event.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
 	event.pressed = pressed
 	viewport.push_input(event, true)
+
+## A screen freed while a tap waits (a screen change, the game closing): the owner's callables capture it, so none is called again.
+func _screen_freed(viewport: SubViewport) -> void:
+	var gone := Control.new()
+	viewport.add_child(gone)
+	var gate := BusyTapGate.new(gone)
+	var button := _button(gone, "Begin")
+	var calls := [0]
+	var ran := [0]
+	gate.tap(button, "Checking…", func() -> bool: calls[0] += 1; return false, func() -> void: ran[0] += 1, func() -> bool: calls[0] += 1; return gone.is_inside_tree())
+	await process_frame
+	var before: int = calls[0]
+	gone.free()
+	await _frames(3)
+	_check(calls[0] == before and ran[0] == 0 and not gate.waiting() and not gate.running, "A tap waiting on a screen that was freed calls nothing more and lets go of the gate")

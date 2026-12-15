@@ -35,12 +35,13 @@ const LEVELED := "xp_leveled"
 ## {reduced: bool, on_level: Callable} for the first showing.
 static func build(receipt: Dictionary, rules: Dictionary, ink: Color, motion: Dictionary = {}) -> Control:
 	var told := PlayerLevel.checked_xp(receipt.get("xp"))
-	if told.is_empty() or rules.is_empty() or int(told.gain) <= 0: return null
+	# A repeat clear the day's cap paid nothing for still shows its row, to say why (SOLO_REPEAT_XP).
+	if told.is_empty() or rules.is_empty() or (int(told.gain) <= 0 and told.get("note") != "cap"): return null
 	var after := PlayerLevel.progress_of(rules, int(told.total))
 	var before := PlayerLevel.progress_of(rules, int(told.total) - int(told.gain))
 	var beat := Beat.new()
 	beat.hard = bool(told.get("hard", false))
-	beat.setup(rules, int(told.gain), before, after, ink, motion)
+	beat.setup(rules, int(told.gain), before, after, ink, motion, str(told.get("note", "")), int(told.get("day_bonus", 0)))
 	if int(after.level) > int(before.level): beat.set_meta(LEVELED, int(after.level))
 	return beat
 
@@ -78,7 +79,7 @@ class Beat extends VBoxContainer:
 	static func words_of(progress: Dictionary) -> String:
 		return PlayerCopy.LEVEL_FULL_BLOOM if bool(progress.max) else PlayerCopy.LEVEL_XP_BAR % [PollenMoney.grouped(int(progress.have)), PollenMoney.grouped(int(progress.need))]
 
-	func setup(rules: Dictionary, gain: int, before: Dictionary, after: Dictionary, ink: Color, motion: Dictionary) -> void:
+	func setup(rules: Dictionary, gain: int, before: Dictionary, after: Dictionary, ink: Color, motion: Dictionary, note: String = "", day_bonus: int = 0) -> void:
 		name = "PlayerXpLine"
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_theme_constant_override("separation", 6)
@@ -104,7 +105,9 @@ class Beat extends VBoxContainer:
 		row.add_child(column)
 		var words := HBoxContainer.new()
 		words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var gained := ShopKit.text((PlayerCopy.LEVEL_XP_GAIN_HARD if hard else PlayerCopy.LEVEL_XP_GAIN) % PollenMoney.grouped(gain), 20, UiTokens.CREAM, ShopKit.bold_font())
+		# The cap note replaces "+0 XP"; the repeat note sits under the row's words. A Hard stage's gain says "(Hard)".
+		var gain_words := PlayerCopy.LEVEL_XP_CAP if note == "cap" and gain <= 0 else (PlayerCopy.LEVEL_XP_GAIN_HARD if hard else PlayerCopy.LEVEL_XP_GAIN) % PollenMoney.grouped(gain)
+		var gained := ShopKit.text(gain_words, 20 if gain > 0 else 16, UiTokens.CREAM, ShopKit.bold_font())
 		gained.name = "XpGain"
 		gained.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		words.add_child(gained)
@@ -112,6 +115,11 @@ class Beat extends VBoxContainer:
 		_count.name = "XpCount"
 		words.add_child(_count)
 		column.add_child(words)
+		# One note at most: a repeat never has the day bonus, so the repeat and cap notes come first.
+		if note == "repeat" or (note == "cap" and gain > 0) or (note.is_empty() and day_bonus > 0):
+			var why := ShopKit.text(PlayerCopy.LEVEL_XP_REPEAT if note == "repeat" else PlayerCopy.LEVEL_XP_CAP if note == "cap" else PlayerCopy.LEVEL_XP_DAY % PollenMoney.grouped(day_bonus), 14, ink)
+			why.name = "XpNote"
+			column.add_child(why)
 		_bar = Abilities.Bar.new()
 		_bar.name = "XpBar"
 		_bar.custom_minimum_size = Vector2(0, BAR_HEIGHT)

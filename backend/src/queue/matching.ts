@@ -60,11 +60,24 @@ export function bestGroup(anchor: Candidate, pool: readonly Candidate[], seats: 
   return found ? [anchor, ...found.picked] : null;
 }
 
-/** Four seats as two sides of two: an entry of two is a side; solos fill the rest in the order given. */
-export function duelSeats(group: readonly Pick<Candidate, "players">[]): string[] | null {
-  const pairs = group.filter(entry => entry.players.length === 2).map(entry => [...entry.players]);
-  const solos = group.filter(entry => entry.players.length === 1).map(entry => entry.players[0]);
-  const sides: string[][] = [...pairs];
-  for (let index = 0; index < solos.length; index += 2) sides.push(solos.slice(index, index + 2));
-  return sides.length === 2 && sides.every(side => side.length === 2) ? sides.flat() : null;
+/**
+ * Four seats as two sides of two. An entry of two is a side, kept in the order it queued. Solos fill the rest in join order
+ * 1, 2, 3, 4 as {1, 3} and {2, 4}, each side seated with its later joiner first (3 and 4: the ones most likely online as the
+ * match is made, so the first pip of their pair's room). The side holding the newest join is seated first, so the player whose
+ * join completed the match is seat 0 and the duel's `starter`.
+ */
+export function duelSeats(group: readonly { players: readonly string[]; joined_at: number; entry_id: string }[]): string[] | null {
+  const byJoin = (a: { joined_at: number; entry_id: string }, b: { joined_at: number; entry_id: string }) => a.joined_at - b.joined_at || (a.entry_id < b.entry_id ? -1 : 1);
+  const sides: { players: string[]; at: number; id: string }[] = group.filter(entry => entry.players.length === 2).map(entry => ({ players: [...entry.players], at: entry.joined_at, id: entry.entry_id }));
+  const solos = group.filter(entry => entry.players.length === 1).sort(byJoin);
+  // The open spots take solos by join order: the first and third are one team, the second and fourth the other.
+  const open = 2 - sides.length;
+  for (let team = 0; team < open; team++) {
+    const picked = solos.filter((_, index) => index % open === team);
+    if (picked.length !== 2) return null;
+    sides.push({ players: [picked[1].players[0], picked[0].players[0]], at: picked[1].joined_at, id: picked[1].entry_id });
+  }
+  if (sides.length !== 2 || !sides.every(side => side.players.length === 2)) return null;
+  sides.sort((a, b) => b.at - a.at || (a.id < b.id ? -1 : 1));
+  return sides.flatMap(side => side.players);
 }

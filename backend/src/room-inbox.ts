@@ -46,12 +46,19 @@ export type RoomInboxEntry = {
   redo?: InboxRedo;
   /** Only for clients that send ROOM_INBOX_OPEN_TURNS_HEADER, on an open turns room in play (v2/open-turns.ts): the turn being played and the stage's cap. */
   open_turns?: { turn: number; cap: number };
+  /** Only on a "closed" entry (clients that send ROOM_INBOX_CLOSED_HEADER): a queue match that ended after a month with no turns, not one a member closed. */
+  expired?: true;
 };
 export type RoomInboxProjection = Omit<RoomInboxEntry, "family" | "api_version">;
 
 /** A room erased by a member (closed, or their identity deleted) keeps only a tombstone row. */
 function closedRoom(storage: DurableObjectStorage): boolean {
   return storage.sql.exec("SELECT 1 AS closed FROM room WHERE id=1 AND json_extract(data,'$.deleted') IS 1").toArray().length > 0;
+}
+
+/** A queue match room that ended after a month with no turns (v2/room.ts expireIdle): its tombstone says so. */
+function expiredRoom(storage: DurableObjectStorage): boolean {
+  return storage.sql.exec("SELECT 1 AS expired FROM room WHERE id=1 AND json_extract(data,'$.expired') IS 1").toArray().length > 0;
 }
 
 function partnerLeft(storage: DurableObjectStorage, row: { host_id: string; guest_id: string | null }, player: string): { partner_left?: true } {
@@ -97,7 +104,7 @@ export function relayInboxProjection(storage: DurableObjectStorage, player: stri
     room_id: string; revision: number; stage_index: number; branch: number; level_id: string; level_version: number;
     definition_hash: string; host_id: string; guest_id: string | null; a_turn_id: string | null; checkpoint_hash: string | null; packed_checkpoint: string | null; updated_at: string; passes: number | null; next_first_slot: string | null;
   }>("SELECT json_extract(data,'$.room_id') AS room_id,json_extract(data,'$.revision') AS revision,json_extract(data,'$.stage_index') AS stage_index,json_extract(data,'$.branch') AS branch,json_extract(data,'$.level_id') AS level_id,json_extract(data,'$.level_version') AS level_version,json_extract(data,'$.definition_hash') AS definition_hash,json_extract(data,'$.host_id') AS host_id,json_extract(data,'$.guest_id') AS guest_id,json_extract(data,'$.a_turn_id') AS a_turn_id,json_extract(data,'$.checkpoint.checkpoint_hash') AS checkpoint_hash,CASE WHEN json_type(data,'$.checkpoint')='text' THEN json_extract(data,'$.checkpoint') END AS packed_checkpoint,json_extract(data,'$.updated_at') AS updated_at,json_array_length(data,'$.open_stage.passes') AS passes,json_extract(data,'$.checkpoint.next_first_slot') AS next_first_slot FROM room WHERE id=1 AND json_extract(data,'$.deleted') IS NOT 1").toArray()[0];
-  if (!row && closedRoom(storage)) return fail(410, "room_closed");
+  if (!row && closedRoom(storage)) return fail(410, expiredRoom(storage) ? "room_expired" : "room_closed");
   if (!row || !isMember(storage, row, player)) return fail(404, "room_not_found");
   let active: string | null = null, open: { turn: number; cap: number } | undefined;
   try {
@@ -186,7 +193,7 @@ export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed
   try {
     const result = await source();
     if (!result) return named(fallback(link));
-    if (!result.ok) return named(fallback(link, showClosed && result.status === 410 ? "closed" : "unavailable"));
+    if (!result.ok) return named(showClosed && result.status === 410 && result.code === "room_expired" ? { ...fallback(link, "closed"), expired: true } : fallback(link, showClosed && result.status === 410 ? "closed" : "unavailable"));
     const { partner_left, partner_reaction, partner_name, redo, open_turns, ...value } = result.value;
     if (await blocked(value.membership.host_id!, value.membership.guest_id)) return null;
     return named({ ...value, family: version === 1 ? "legacy" : "relay", api_version: version, ...(showLeft && partner_left ? { partner_left } : {}),

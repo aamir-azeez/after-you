@@ -16,7 +16,7 @@ import { PLATFORM_LINKS_OBJECT } from "./platform-links";
 import { readCreation, validChapterCreation, type ChapterCreation } from "./v2/creation-intent";
 import { sameChapter } from "./v2/chapters";
 import type { ChapterKey } from "./v2/chapter-types";
-import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validMatchHint, validRoomHint, validNotificationToken, type IosRegistration, type MatchHint, type RoomHint, type SendResult } from "./notifications";
+import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validGaveUpHint, validMatchHint, validRoomHint, validNotificationToken, type GaveUpHint, type IosRegistration, type MatchHint, type RoomHint, type SendResult } from "./notifications";
 import { pushPhones, sendToPhones, type FinishedPushes } from "./notification-phones";
 import { clearRegistrations, initializeNotifications, pruneNotificationCategories, type DeliveryResult } from "./notification-storage";
 import { checkedFriendPublication, checkedFriendSubscription, FRIEND_PUBLICATION_OPS_TABLE, FRIEND_PUBLICATION_TABLE, FRIEND_SUBSCRIPTIONS_TABLE, MAX_FRIEND_SUBSCRIPTIONS, MAX_PUBLICATION_RECEIPTS, PUBLICATION_ID_PATTERN, type FriendPublication, type FriendSubscription } from "./friend-room-event-storage";
@@ -30,7 +30,7 @@ import { purse } from "./pollen/currency";
 import type { ProfileSource } from "./profile";
 import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
-import { creditClear, creditSoloClear, creditTurn, dropWallet, stageReceipts, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
+import { creditClear, creditRepeatPollen, creditSoloClear, creditTurn, dropWallet, stageReceipts, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
 import { dropStats, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
@@ -603,14 +603,25 @@ export class Player extends DurableObject<Env> {
   }
   /**
    * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (the stored
-   * fj_until; no provider call), and a subscriber's room of one gets one subscriber's boost.
+   * fj_until; no provider call), and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo).
    */
-  creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number): Outcome<PollenReceipt> {
+  creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number, finish?: string): Outcome<PollenReceipt> {
     const done = this.markBalance(owner, "solo_clear", null);
     const credited = creditSoloClear(this.ctx.storage, levelId, premium, Date.now(), this.pollenActive(owner));
+    // A repeat's Pollen (SOLO_REPEAT_XP) is credited in the same transaction as the stats row that counted its finish id, so one never lands without the other.
+    let balance = 0;
+    const xp = credited.ok ? this.stats(now => this.ctx.storage.transactionSync(() => {
+      const noted = noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}), ...(finish !== undefined ? { finish } : {}) }, now, this.levelsOn(), flags.soloRepeatXp(this.env));
+      if (noted?.pollen) {
+        const paid = creditRepeatPollen(this.ctx.storage, noted.pollen, now, this.pollenActive(owner));
+        if (!paid.ok) throw new Error(paid.code);
+        balance = paid.value;
+      }
+      return noted;
+    })) : null;
     done();
-    const xp = credited.ok ? this.stats(now => noteSolo(this.ctx.storage, { level_id: levelId, ...(ticks !== undefined ? { ticks } : {}) }, now, this.levelsOn())) : null;
-    return this.withXp(credited, xp);
+    const out = this.withXp(credited, xp);
+    return out.ok && xp?.pollen ? ok({ ...out.value, earned: out.value.earned + xp.pollen, balance }) : out;
   }
   /** Binding only: the phone's solo tally (player-stats.ts noteTally), counted once per seq. Nothing is paid; PLAYER_STATS off ignores it. */
   creditSoloTally(owner: string, tally: Tally): boolean {
@@ -1314,6 +1325,19 @@ export class Player extends DurableObject<Env> {
     const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
     if (!phones?.length) return;
     await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: "match", hint, authorized: hash => this.authorize(hash) });
+  }
+  /**
+   * Binding only (duels/routes.ts giveUpRoute, once, on the give-up request itself): the "Your teammate gave up this duel." push to
+   * this player's own phones of the current device, as deliverMatchNotification sends the found-match one: the main notification
+   * setting, best effort, one try per phone, never retried; the event is the duel, so a retried give-up is dropped by the finished-push memory.
+   */
+  async deliverGaveUpNotification(owner: string, hint: GaveUpHint): Promise<void> {
+    if (!validGaveUpHint(hint) || !notificationsConfigured(this.env)) return;
+    const identity = this.identity(); if (!identity || identity.state !== "active" || identity.player_id !== owner) return;
+    const now = Date.now();
+    const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
+    if (!phones?.length) return;
+    await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: "gaveup", hint, authorized: hash => this.authorize(hash) });
   }
   recover(recoveryHash: string, nextDeviceHash: string, nextRecoveryHash: string, requestHash: string): Outcome<{ player_id: string; recovered: true }> {
     const identity = this.identity();

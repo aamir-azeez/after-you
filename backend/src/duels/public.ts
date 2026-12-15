@@ -3,7 +3,7 @@ import { shownName } from "../display-names";
 import type { Look } from "../pollen/catalog";
 import type { ChapterKey } from "../v2/chapter-types";
 import { decide, giveUp, isFinal, knownKey, lastActivity, wearLooks, type Deadline, type Duel, type GiveUpMode, type SeatView, type Side } from "./model";
-import { MAX_PUBLIC_DUEL_MS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS } from "./rules";
+import { MAX_PUBLIC_DUEL_MS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS, SEAT_ZERO_FIRST_MS } from "./rules";
 
 /**
  * Public duels: a friend duel with players who may not know each other, made by the match queue (queue/matching.ts).
@@ -15,7 +15,7 @@ import { MAX_PUBLIC_DUEL_MS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS } from "./rules";
  * is open again when they leave. Labels are the player's shown name, kept only when they chose to show it
  * ("Show my name", leaderboards/member.ts), checked again whenever they are served; null draws as "A player".
  *
- * Give up (model.ts giveUp): whoever holds the seat beside you answers, friend or stranger, and both seats of a side
+ * Give up (model.ts giveUp): one pip ends their side at once, and both seats of a side
  * that gave up forfeit their held extra, as a leaver's does. A side whose seat beside is open has no Give up: it ends
  * by itself (nobody_joined). A seat never entered is still given back at once (publicLeave).
  *
@@ -36,6 +36,8 @@ export type PublicState = {
   seats: PublicSeat[];
   /** Both sides were fully seated at some point: the held extra may pay. */
   full_once?: true;
+  /** All four seats came with the post (the match queue made it): seat 0 of a side makes its room first (model.ts claimRoom). */
+  matched?: true;
   /** Seats that forfeited their held extra while the duel ran (a leave); the result adds a stall's. */
   forfeit?: number[];
 };
@@ -62,6 +64,7 @@ export function newPublicDuel(post: PublicPost, now: number): Duel {
     created_ms: now, accepted_ms: now, updated_ms: now, starter: post.players[0], sides: [blank(), blank()], ghost: null, known: [...new Set(post.known)].sort(),
     eligible: true, result: null, modifiers: [], public: { posted_ms: now, open_until_ms: now + PUBLIC_OPEN_MS, seats: [0, 1, 2, 3].map(() => ({ label: null })) } };
   seatPlayers(duel, 0, post.players, post.labels, post.looks);
+  if (post.players.length === 4) duel.public!.matched = true;
   return duel;
 }
 
@@ -91,8 +94,6 @@ function dropPlayer(duel: Duel, seat: number, now: number): void {
   side.members[seat & 1] = null;
   if (side.turn === player) side.turn = null;
   if (side.room?.host === player) side.room.host = null;
-  // The seat beside changes hands: an ask either of them made has nobody to answer it now.
-  delete side.give_up;
   duel.known = duel.known.filter(key => !key.split("|").includes(player));
   if (duel.starter === player) duel.starter = null;
   duel.updated_ms = now;
@@ -116,7 +117,7 @@ function endSide(duel: Duel, seat: number, now: number, blocked: boolean): void 
 /**
  * Leave, by seat (PLAN 5). A seat whose player never entered the room is given back, or, held by the last
  * player in the duel, withdraws it. After entering, only a block of your own partner (`blocked`) ends the side alone,
- * costing neither of you the held extra; any other leave is the ask to give up (model.ts giveUp).
+ * costing neither of you the held extra; any other leave is a give up (model.ts giveUp), which ends the side at once.
  */
 export function publicLeave(duel: Duel, player: string, now: number, blocked: boolean): Outcome<Duel> {
   if (isFinal(duel)) return ok(duel);
@@ -129,13 +130,13 @@ export function publicLeave(duel: Duel, player: string, now: number, blocked: bo
     return ok(duel);
   }
   if (side.left) return ok(duel);
-  if (!blocked) return giveUp(duel, player, now, null);
+  if (!blocked) return giveUp(duel, player, now);
   endSide(duel, seat, now, blocked);
   decide(duel, now);
   return ok(duel);
 }
 
-/** A public seat's Give up (model.ts giveUpModeOf): given back at once before entering, else asked of the seat beside, while someone holds it. */
+/** A public seat's Give up (model.ts giveUpModeOf): given back at once before entering, else a give up (ending the side at once), while someone holds the seat beside. */
 export function giveUpMode(duel: Duel, player: string): GiveUpMode {
   const seat = seatOf(duel, player);
   if (seat < 0) return "none";
@@ -143,7 +144,7 @@ export function giveUpMode(duel: Duel, player: string): GiveUpMode {
   return holder(duel, seat ^ 1) === null ? "none" : "ask";
 }
 
-/** A side whose pips agreed to give up: both its seats forfeit their held extra (heldState says "left"). */
+/** A side that gave up: both its seats forfeit their held extra (heldState says "left"). */
 export function forfeitSide(duel: Duel, index: 0 | 1): void {
   const state = duel.public!;
   state.forfeit = [...new Set([...(state.forfeit ?? []), index * 2, index * 2 + 1])].sort();
@@ -199,6 +200,15 @@ export function publicWaitingSlot(duel: Duel, side: Side): number {
   if (!duel.public || duel.status !== "running" || side.turn !== null || side.last_ms === null || side.finished_ms !== null || side.left || host === null) return -1;
   const slot = side.members.indexOf(host);
   return slot < 0 ? -1 : 1 - slot;
+}
+
+/**
+ * A queue-made duel's side whose room seat 0 has not made yet, inside SEAT_ZERO_FIRST_MS of the match: seat 0 is the one to
+ * open it. Seat 1's claim is refused meanwhile (model.ts claimRoom) and the view names seat 0's turn (viewFor), so seat 1
+ * sees their teammate's turn instead of a Play button. Seat 0's own phone reads the same turn as its own.
+ */
+export function seatZeroHold(duel: Duel, side: Side, now: number): boolean {
+  return duel.public?.matched === true && duel.status === "running" && side.room === null && !side.left && side.finished_ms === null && side.members[0] !== null && now - duel.created_ms < SEAT_ZERO_FIRST_MS;
 }
 
 /** What this seat's held extra came to: paid, or why not. */

@@ -133,6 +133,20 @@ int main(void) {
 		crossed = [duelMatch mutableCopy];
 		crossed[@"url"] = @"x";
 		check([AYPolicy notificationFromPayload:crossed] == nil, @"A match hint with an extra key is rejected");
+		// A teammate's give-up: its own exact five keys, the duel and an event id made from it.
+		NSDictionary *gaveUp = @{ @"schema_version" : @"1", @"event_id" : [@"gaveup_" stringByAppendingString:repeat(@"d1", 16)], @"kind" : @"duel_partner_gave_up", @"duel_id" : repeat(@"d1", 16), @"binding_epoch" : epoch };
+		check([[AYPolicy notificationFromPayload:gaveUp] isEqualToDictionary:gaveUp], @"A teammate's give-up is accepted with its five fields");
+		for (NSString *key in gaveUp) {
+			NSMutableDictionary *missing = [gaveUp mutableCopy];
+			[missing removeObjectForKey:key];
+			check([AYPolicy notificationFromPayload:missing] == nil, [@"A give-up hint missing a key is rejected: " stringByAppendingString:key]);
+		}
+		NSMutableDictionary *wrongEvent = [gaveUp mutableCopy];
+		wrongEvent[@"event_id"] = [@"gaveup_" stringByAppendingString:repeat(@"e1", 16)];
+		check([AYPolicy notificationFromPayload:wrongEvent] == nil, @"A give-up whose event id names another duel is rejected");
+		NSMutableDictionary *extra = [gaveUp mutableCopy];
+		extra[@"url"] = @"x";
+		check([AYPolicy notificationFromPayload:extra] == nil, @"A give-up hint with an extra key is rejected");
 		NSDictionary *grouping = @{ @"1" : @"1", @"999" : @"999", @"1000" : @"1,000", @"4500" : @"4,500", @"576000" : @"576,000", @"1234567" : @"1,234,567" };
 		for (NSString *digits in grouping) {
 			check([[AYPolicy groupedAmount:digits] isEqualToString:grouping[digits]], [@"Pollen amounts are grouped with commas: " stringByAppendingString:digits]);

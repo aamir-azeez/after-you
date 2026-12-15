@@ -124,7 +124,7 @@ const LAYOUT := {
 		"strip": ["report", "block"],
 		"primary": ["start_over_agree", "resume", "record"],
 		"turn": ["start_over_keep", "redo_self_keep", "redo_self", "redo", "redo_status", "redo_retry"],
-		"pair": ["local_replays"],
+		"pair": ["replays", "local_replays"],
 		"last": ["start_over", "start_over_status"],
 	},
 	"ready_panel_invite": {
@@ -137,6 +137,7 @@ const LAYOUT := {
 		"status": ["alerts"],
 		"primary": ["redo_play", "start_over_agree", "redo_self", "notify"],
 		"turn": ["redo_keep", "start_over_keep", "redo_retry"],
+		"pair": ["replays"],
 		"last": ["start_over", "start_over_status"],
 	},
 	"waiting_panel_invite": {
@@ -151,6 +152,7 @@ const LAYOUT := {
 		"invite": ["copy_code"],
 		"primary": ["check_saved"],
 		"turn": ["keep_held"],
+		"pair": ["replays"],
 	},
 	"ready_card": {
 		"invite": ["copy_code_button", "share"],

@@ -24,13 +24,14 @@ export const MAX_DUELS_PER_PAIR = 30;
 /** A challenge nobody answers fades after this long. Every open duel's phone shows how long is left (model.ts endsAt). */
 export const CHALLENGE_TTL_MS = 7 * 86_400_000;
 /**
- * Give ups (model.ts giveUp) a pip may take part in within GIVE_UP_WINDOW_MS, friend and public duels together; ghost
- * races do not count. Counted per pip on their own party row (party.ts give_ups), so a new party does not reset it, and
- * a pair may give up only while both its pips are under it (owner, 2026-11-16).
+ * Duels a player gave up (model.ts giveUp) within GIVE_UP_WINDOW_MS, friend and public duels together; ghost races do not
+ * count. At this many the player starts, accepts and queues no new duel until the oldest leaves the window (routes.ts
+ * giveUpHold, give_up_capped with `again_in_ms`); a give up itself always ends the duel. Counted on the giver's own party row
+ * (party.ts give_ups), so a new party does not reset it (owner, 2026-12-15; 3 in a day, a habit and not a bad evening).
  */
 export const MAX_GIVE_UPS = 3;
-/** As long as a challenge waits (CHALLENGE_TTL_MS). */
-export const GIVE_UP_WINDOW_MS = CHALLENGE_TTL_MS;
+/** The window those give ups are counted in: a day. */
+export const GIVE_UP_WINDOW_MS = 86_400_000;
 /** A running duel with no turn from anyone for this long ends unfinished: no win and no loss. Any turn starts it again. */
 export const STALL_MS = 30 * 86_400_000;
 /**
@@ -41,6 +42,12 @@ export const STALL_MS = 30 * 86_400_000;
 export const PROOF_WAIT_MS = 3 * 86_400_000;
 /** A side's room claim whose room never appeared may be taken over by the partner after this long. */
 export const ROOM_CLAIM_TAKEOVER_MS = 120_000;
+/**
+ * A queue-made duel's side room is made by its seat 0 member (the later joiner of their team, so the first pip and the first turn).
+ * Seat 1 opening the duel first is told to wait this long after the match was made; after it either member may make the room,
+ * so a silent seat 0 never holds the side (the duel's own settle still ends a duel nobody plays).
+ */
+export const SEAT_ZERO_FIRST_MS = 6 * 3_600_000;
 /** A party invite fades after this long. */
 export const PARTY_INVITE_TTL_MS = 7 * 86_400_000;
 /** Party invites a player may hold at once; the oldest goes past it. */

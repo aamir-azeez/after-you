@@ -46,6 +46,7 @@ static NSString *const AYCopyPollenBody = @"+%@ Pollen from Full Journey";
 static NSString *const AYCopyMatchTitle = @"Match found!";
 static NSString *const AYCopyMatchDuelBody = @"Your duel is ready.";
 static NSString *const AYCopyMatchRoomBody = @"Your room is ready.";
+static NSString *const AYCopyGaveUpTitle = @"Your teammate gave up this duel.";
 static NSString *const AYPollenThread = @"after_you_pollen";
 
 static int64_t AYNowMs(void) {
@@ -274,6 +275,9 @@ static NSString *AYJson(NSDictionary *value) {
 	if (pollen) {
 		content.title = AYCopyPollenTitle;
 		content.body = [NSString stringWithFormat:AYCopyPollenBody, [AYPolicy groupedAmount:event[@"amount"]]];
+	} else if ([kind isEqualToString:AYGaveUpKind]) {
+		content.title = AYCopyGaveUpTitle;
+		content.body = @"";
 	} else if ([kind isEqualToString:AYMatchKind]) {
 		content.title = AYCopyMatchTitle;
 		content.body = [event[@"mode"] isEqualToString:@"duel"] ? AYCopyMatchDuelBody : AYCopyMatchRoomBody;
@@ -287,7 +291,7 @@ static NSString *AYJson(NSDictionary *value) {
 	// One visible notification per room and kind, and one for monthly Pollen (the server's
 	// apns-collapse-id): a newer hint replaces the older one.
 	BOOL match = [kind isEqualToString:AYMatchKind];
-	NSString *key = pollen ? kind : (match ? event[@"event_id"] : [NSString stringWithFormat:@"%@:%@:%@", event[@"room_family"], event[@"room_id"], kind]);
+	NSString *key = pollen ? kind : ((match || [kind isEqualToString:AYGaveUpKind]) ? event[@"event_id"] : [NSString stringWithFormat:@"%@:%@:%@", event[@"room_family"], event[@"room_id"], kind]);
 	NSString *tag = [AYTagPrefix stringByAppendingString:[AYNotificationStore sha256:key]];
 	content.threadIdentifier = pollen ? AYPollenThread : tag;
 	UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:tag content:content trigger:nil];

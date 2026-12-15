@@ -6,6 +6,8 @@ NS_ASSUME_NONNULL_BEGIN
 extern NSString *const AYPollenKind;
 /// A found match: its mode is "duel" or "friend", its target the duel or room made.
 extern NSString *const AYMatchKind;
+/// A duel teammate gave up: its only field beside the usual ones is the duel id.
+extern NSString *const AYGaveUpKind;
 
 /// Validation shared by every native service. The rules match the Android bridge
 /// (BridgePolicy.kt, InviteLink.kt, NotificationPolicy.kt). Nothing here grants access.

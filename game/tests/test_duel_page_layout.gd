@@ -74,7 +74,7 @@ func _run() -> void:
 ## A running duel as the server sends it, with this phone's side as `own` says.
 static func _duel(kind: String, own: Dictionary) -> Dictionary:
 	var side := {"members": [ME, MAYA], "you": true, "steps": 6, "ticks": 1620, "turn": 0, "finished": false, "left": false, "check": "none", "room_id": "RRRRRRRRRRRRRRRRRRRRRR", "invite_code": "abcdefabcdefabcdefab", "hosting": true,
-		"give_up": {"mode": "ask", "asked": null, "asked_at": null}}
+		"give_up": {"mode": "ask"}}
 	side.merge(own, true)
 	var wire := {"schema_version": 1, "duel_id": "d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0", "kind": kind, "board": BOARD, "status": "running", "steps": 12,
 		"created_ms": 1, "accepted_ms": 2, "updated_ms": 3, "mine": 0, "ghost": null, "result": null, "eligible": true, "ends_in_ms": 29 * 86_400_000,
@@ -90,9 +90,9 @@ func _test_screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	SafeArea.poll(self)
 	await _settle()
 	var safe := SafeArea.rect(root)
-	# Give up's cards too (board forfeit-finished A5, A6): your ask waiting, and your friend's question, the tallest card.
+	# Give up's card too: your teammate gave up and named.
 	var states := {"your turn": {}, "waiting": {"turn": 1}, "finished": {"finished": true, "steps": 12, "turn": null}, "left": {"left": true},
-		"you asked": {"give_up": {"mode": "ask", "asked": 0, "asked_at": 5}}, "asked you": {"turn": 1, "give_up": {"mode": "ask", "asked": 1, "asked_at": 5}},
+		"partner gave up": {"left": true, "gave_up_by": 1},
 		# Both pairs finished stage 4: the "Ahead by ..." strip shows above the cards (DuelModel.ahead_line).
 		"strip": {"steps": 4}, "strip waiting": {"steps": 4, "turn": 1}}
 	# Short names, and a partner with the longest name the game shows (services/display_names.gd MAX_LENGTH).
@@ -142,7 +142,7 @@ func _check_page(page: CanvasLayer, safe: Rect2, context: String) -> void:
 	if not context.ends_with("Marigold"): _check(not scrolls, "%s: the page fits without scrolling (%.0f of %.0f)" % [context, scroll.get_v_scroll_bar().max_value, scroll.size.y])
 	# The lowest control on the card: Give up, your ask's box, or Keep playing on your friend's question.
 	var lowest: Control = card
-	for last: String in ["DuelGiveUp", "DuelGiveUpAsked", "DuelGiveUpKeep"]:
+	for last: String in ["DuelGiveUp"]:
 		var found := page.root.find_child(last, true, false) as Control
 		if found != null: lowest = found
 	if context.contains(" your turn,") or context.contains(" waiting,"): _check(lowest.name == "DuelGiveUp", "%s: a running duel offers Give up" % context)
@@ -210,7 +210,7 @@ static func _duel_wire(kind: String, id: String, status: String = "running") -> 
 	var wire := {"schema_version": 1, "duel_id": id.repeat(16), "kind": kind, "board": BOARD, "status": status, "steps": 12,
 		"created_ms": 1, "accepted_ms": 2, "updated_ms": 3, "mine": 0, "ghost": null, "eligible": true, "ends_in_ms": null if decided else 29 * 86_400_000,
 		"result": {"outcome": "won", "reason": "faster", "margin_ticks": 720, "decided_ms": 9} if decided else null,
-		"sides": [{"members": [ME, MAYA], "you": true, "steps": 12 if decided else 6, "ticks": 3240, "turn": null if decided else 0, "finished": decided, "left": false, "check": "passed" if decided else "none", "room_id": "RRRRRRRRRRRRRRRRRRRRRR", "invite_code": "abcdefabcdefabcdefab", "hosting": true}.merged({} if decided else {"give_up": {"mode": "ask", "asked": null, "asked_at": null}}),
+		"sides": [{"members": [ME, MAYA], "you": true, "steps": 12 if decided else 6, "ticks": 3240, "turn": null if decided else 0, "finished": decided, "left": false, "check": "passed" if decided else "none", "room_id": "RRRRRRRRRRRRRRRRRRRRRR", "invite_code": "abcdefabcdefabcdefab", "hosting": true}.merged({} if decided else {"give_up": {"mode": "ask"}}),
 			{"members": [FINN, null], "you": false, "steps": 12 if decided else 4, "ticks": 3960, "turn": null if decided else 1, "finished": decided, "left": false, "check": "passed" if decided else "none"}]}
 	if kind == "ghost":
 		wire.sides[1] = null

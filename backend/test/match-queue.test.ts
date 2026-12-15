@@ -3,7 +3,7 @@ import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
 import { CHAPTERS, paid } from "../src/v2/chapters";
-import { JOIN_VERSIONS, RELAY_FLAG, RELAY_KEY } from "./relay-chain";
+import { JOIN_VERSIONS, RELAY_FLAG, RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import { boardKey, boardKeys } from "../src/leaderboards/boards";
 import { deriveJobToken } from "../src/leaderboards/job-token";
 import { roomMasks } from "../src/v2/public-room";
@@ -237,7 +237,7 @@ describe("the match queue", () => {
     expect(await energyOf(c)).toBe(TOP);
   });
 
-  it("makes a friend room for two strangers, masked, with the longer waiter hosting, and keeps the sprouts", async () => {
+  it("makes a friend room for two strangers, masked, with the newest join hosting (so first to play), and keeps the sprouts", async () => {
     const [a, b] = [await player(), await player()];
     await ok(join(a, "friend"));
     const made = await ok(join(b, "friend"));
@@ -254,7 +254,8 @@ describe("the match queue", () => {
     expect(await links(a)).toContain(mine.match!.room_id);
     expect(await links(b)).toContain(mine.match!.room_id);
     const room = await runInDurableObject(env.ROOMS_V2.getByName(mine.match!.room_id), async (instance: { queuePlayed(): { host_id: string; guest_id: string | null } | null }) => instance.queuePlayed());
-    expect(room).toMatchObject({ host_id: a.player_id, guest_id: b.player_id });
+    // b's queue tap made the match, so b is online now and hosts: pip p0 plays the first stage.
+    expect(room).toMatchObject({ host_id: b.player_id, guest_id: a.player_id, host: false, guest: false });
     expect([await energyOf(a), await energyOf(b)]).toEqual([TOP - 1, TOP - 1]);
     // A matched entry's leave only hides it; nothing comes back.
     expect((await ok(leave(a, "friend", theirs.entry_id))).refunded).toBe(false);
@@ -273,8 +274,10 @@ describe("the match queue", () => {
     expect(match.duel_id).toMatch(/^[a-f0-9]{32}$/);
     const duel = await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (_, state) =>
       JSON.parse(state.storage.sql.exec<{ data: string }>("SELECT data FROM duels WHERE duel_id=?", match.duel_id).one().data) as Duel);
-    expect(duel.sides[0]!.members).toEqual([a.player_id, b.player_id]);
-    expect([...duel.sides[1]!.members].sort()).toEqual([c.player_id, d.player_id].sort());
+    // d's join completed the match: d's team sits first with d leading, and the party stays together in its own order.
+    expect(duel.sides[0]!.members).toEqual([d.player_id, c.player_id]);
+    expect(duel.sides[1]!.members).toEqual([a.player_id, b.player_id]);
+    expect(duel.starter).toBe(d.player_id);
     expect(duel.public?.full_once).toBe(true);
     expect((await ok(call(`/v1/duels/${RELAY}/${match.duel_id}`, "GET", c))).schema_version).toBe(1);
     for (const account of [a, b, c, d]) expect(await energyOf(account)).toBe(TOP - 1);
@@ -296,11 +299,28 @@ describe("the match queue", () => {
     await join("e2", ["p2"], t0 + 60_000, true);
     await join("e3", ["p3"], t0 + 120_000);
     const claimed = await inQueue("friend", queue => queue.claim("friend", t0 + 180_000));
-    // p2 waited less than p1 but has the bonus; p1 hosts as the longer waiter.
-    expect(claimed?.players).toEqual(["p1", "p2"]);
+    // p2 waited less than p1 but has the bonus, so the pair is p1 and p2; p2 joined last and hosts.
+    expect(claimed?.players).toEqual(["p2", "p1"]);
     // A join carries no money, only the Full Journey mark.
     expect(Object.keys(await storedEntry("friend", "e3")).sort()).toEqual(["boards", "charged", "ended_at", "energy_key", "entry_id", "fj", "joined_at", "levels", "match_id",
       "matched_at", "players", "refund_due", "refunded", "state", "waiting_since"]);
+  });
+
+  it("seats duel solos as {1,3} and {2,4} with the later joiner of each team first, and keeps a queued pair together", async () => {
+    const t0 = Date.UTC(2026, 11, 1), put = (id: string, players: string[], at: number) => inQueue("duel", queue => queue.enter("duel",
+      { entry_id: id, players, levels: [RELAY], boards: [RELAY], fj: false, energy_key: "qd-" + id, charged: false }, at));
+    for (const [n, id] of ["s1", "s2", "s3", "s4"].entries()) await put(id, ["p" + (n + 1)], t0 + n * 60_000);
+    const four = await inQueue("duel", queue => queue.claim("duel", t0 + 300_000));
+    // Teams {p1,p3} and {p2,p4}: p4 made the match, so its team sits first and each team seats its later joiner first.
+    expect(four?.players).toEqual(["p4", "p2", "p3", "p1"]);
+    await inQueue("duel", queue => queue.release(four!.match_id, {}, t0 + 300_000));
+    for (const entry of ["s1", "s2", "s3", "s4"]) await inQueue("duel", queue => queue.leave("p" + entry.slice(1), entry, t0 + 400_000));
+    // A pair that queued together stays a team in its own order; the two solos fill the other team, later joiner first.
+    await put("pair", ["q1", "q2"], t0 + 500_000);
+    await put("x1", ["r1"], t0 + 560_000);
+    await put("x2", ["r2"], t0 + 620_000);
+    const mixed = await inQueue("duel", queue => queue.claim("duel", t0 + 700_000));
+    expect(mixed?.players).toEqual(["r2", "r1", "q1", "q2"]);
   });
 
   it("never groups a pair where one blocked the other", async () => {
@@ -328,6 +348,54 @@ describe("the match queue", () => {
     expect((await ok(me(b, "friend"))).entries[0].state).toBe("matched");
   });
 
+  it("counts an Accept tap as answering, so a player waiting on their partner's turn is not expired", async () => {
+    const [a, b] = [await player(), await player()];
+    const joinedA = await ok(join(a, "friend"));
+    const matched = (await ok(join(b, "friend"))).entries[0];
+    const mine = (await ok(me(a, "friend"))).entries[0];
+    expect(await codeOf(call(`/v1/queue/friend/${mine.entry_id}/accept`, "POST", b))).toBe("404 queue_entry_not_found");
+    expect(await ok(call(`/v1/queue/friend/${mine.entry_id}/accept`, "POST", a))).toEqual({ schema_version: 1, accepted: true });
+    // Repeats change nothing.
+    expect(await ok(call(`/v1/queue/friend/${mine.entry_id}/accept`, "POST", a))).toEqual({ schema_version: 1, accepted: true });
+    const later = Date.now() + QUEUE_RULES.match_ms + 1000;
+    // Nobody took a turn: the room shows no answer, yet a accepted and b did not.
+    expect(await inQueue("friend", queue => queue.settle(matched.match!.match_id, [], later))).toBe(true);
+    expect((await storedEntry("friend", joinedA.entry_id!)).state).toBe("waiting");
+    expect((await storedEntry("friend", matched.entry_id)).state).toBe("expired");
+  });
+
+  it("ends a queue match room for both players after 30 days with no turn, and a turn on day 29 restarts the clock", async () => {
+    const t0 = Date.now(), DAYS = 86_400_000;
+    const [a, b, c, d] = [await player(), await player(), await player(), await player()];
+    await ok(join(a, "friend"));
+    const first = (await ok(join(b, "friend"))).entries[0].match!.room_id;
+    await ok(join(c, "friend"));
+    const second = (await ok(join(d, "friend"))).entries[0].match!.room_id;
+    const stage = (id: string, who: Account) => call(`/v2/rooms/${id}`, "GET", who);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      // d (the newest join) hosts the second room and takes the first turn on day 29.
+      vi.setSystemTime(t0 + 29 * DAYS);
+      const room = await ok<{ revision: number; branch: number }>(stage(second, d));
+      await ok(call(`/v2/rooms/${second}/turns`, "POST", d, { base_revision: room.revision, branch: room.branch, idempotency_key: crypto.randomUUID(), recording: RELAY_STAGES[0].a }));
+      // Day 30 and a bit: the first room (no turn) ends for both; the second (a turn the day before) lives.
+      vi.setSystemTime(t0 + 30 * DAYS + 60_000);
+      expect(await codeOf(stage(first, b))).toBe("404 room_not_found");
+      expect(await codeOf(stage(first, a))).toBe("404 room_not_found");
+      // Both lists keep the row, read as closed and expired (told once by the app), and the room holds no turns.
+      for (const who of [a, b]) {
+        const rooms = (await ok<{ rooms: { room_id: string; status: string; expired?: true }[] }>(call("/v1/room-inbox", "GET", who, undefined, ON, { "X-AfterYou-Room-Inbox": "2" }))).rooms;
+        expect(rooms.find(row => row.room_id === first)).toMatchObject({ status: "closed", expired: true });
+      }
+      expect((await stage(second, c)).status).toBe(200);
+      expect((await ok<{ rooms: { room_id: string; status: string }[] }>(call("/v1/room-inbox", "GET", c, undefined, ON, { "X-AfterYou-Room-Inbox": "2" }))).rooms.find(row => row.room_id === second)?.status).not.toBe("closed");
+      // 30 days after that turn it ends too.
+      vi.setSystemTime(t0 + 59 * DAYS + 60_000);
+      expect(await codeOf(stage(second, d))).toBe("404 room_not_found");
+      expect((await ok<{ rooms: { room_id: string; expired?: true }[] }>(call("/v1/room-inbox", "GET", d, undefined, ON, { "X-AfterYou-Room-Inbox": "2" }))).rooms.find(row => row.room_id === second)?.expired).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("settles a match after 2 days: the side that answered goes back first with its old place, the silent side ends with nothing back", async () => {
     const [a, b, c] = [await player(), await player(), await player()];
     const joinedA = await ok(join(a, "friend"));
@@ -340,11 +408,11 @@ describe("the match queue", () => {
     const requeued = await storedEntry("friend", joinedA.entry_id!);
     expect([requeued.state, requeued.joined_at]).toEqual(["waiting", joinedAt]);
     expect(await storedEntry("friend", matched.entry_id)).toMatchObject({ state: "expired", refunded: false });
-    // The next read matches a with c, a hosting as the longer waiter.
+    // The next read matches a with c; c joined last, so c hosts.
     const next = (await ok(me(c, "friend"))).entries[0];
     expect(next.state).toBe("matched");
     const room = await runInDurableObject(env.ROOMS_V2.getByName(next.match!.room_id), async (instance: { queuePlayed(): { host_id: string } | null }) => instance.queuePlayed());
-    expect(room?.host_id).toBe(a.player_id);
+    expect(room?.host_id).toBe(c.player_id);
     // b's queue shows as ended and gives nothing back.
     expect((await ok(me(b, "friend"))).entries).toEqual([expect.objectContaining({ state: "expired", refunded: false })]);
     expect(await energyOf(b)).toBe(TOP - 1);

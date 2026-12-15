@@ -4,7 +4,7 @@
  * (`abilities.player_level.rules`), so the phone shows what the server checks and keeps no copy. Pure: no storage, no clock.
  *
  * - Level n to n+1 costs `base + step * n` XP (60 + 15 n); XP stops at the top level.
- * - XP: a stage cleared for the first time +40, a replayed one +10, the first stage of each UTC day +30 more, a duel played +25, a duel won on time +50 more (a repeat win over the same pair pays rates.duels.repeat_win_percents of it).
+ * - XP: a stage cleared for the first time +40, a replayed one +10 (a repeat solo clear pays this per stage, at most SOLO_REPEAT_XP_CAP a day), the first stage of each UTC day +30 more, a duel played +25, a duel won on time +50 more (a repeat win over the same pair pays rates.duels.repeat_win_percents of it).
  * - Gates (`gates`): the player level an ability, an ability tier or a world needs. Enforced server-side behind PLAYER_LEVELS
  *   (abilities.ts spendAbility, level-unlocks.ts unlockLevel); testers are never blocked.
  */
@@ -27,7 +27,12 @@ export const PLAYER_LEVEL_RULES: PlayerLevelRules = Object.freeze({
 export type PlayerLevelView = { rules: PlayerLevelRules; xp: number; level: number; /** A tester: the gates do not apply to them (the same check the spend uses), so the phone locks nothing. */ gates_waived?: true };
 /** What a receipt says about the XP a credit gave. */
 /** `hard`: the credit paid a Hard room stage, so its gain is the Hard amount (the end card adds a small "Hard" note). */
-export type XpReceipt = { gain: number; total: number; level: number; hard?: true };
+export type XpReceipt = { gain: number; total: number; level: number; hard?: true; /** A solo repeat clear's pay (SOLO_REPEAT_XP): "repeat" paid in full, "cap" cut or ended by the day's cap. */ note?: "repeat" | "cap"; /** A solo repeat's Pollen (SOLO_REPEAT_XP), already inside the credit's `earned`; 0 when the day's Pollen cap paid none. */ pollen?: number; /** The part of `gain` that is the first-of-the-day bonus. Absent when there was none; a repeat never has one. */ day_bonus?: number };
+/** The most XP repeat solo clears pay in one UTC day (two first clears of the shortest chapter, First Steps). First clears are never limited by it. */
+export const SOLO_REPEAT_XP_CAP = 160;
+/** What a repeat solo clear also pays in Pollen (owner, 2026-12-15): `SOLO_REPEAT_POLLEN` a stage, at most `SOLO_REPEAT_POLLEN_CAP` a UTC day (the day XP's cap resets on). Credited through the wallet in the same claim. */
+export const SOLO_REPEAT_POLLEN = 10;
+export const SOLO_REPEAT_POLLEN_CAP = 30;
 
 /** XP needed to go from level `level` to the next. */
 export const levelCost = (level: number, rules: PlayerLevelRules = PLAYER_LEVEL_RULES): number => rules.cost.base + rules.cost.step * level;

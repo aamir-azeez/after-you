@@ -68,12 +68,12 @@ describe("XP in the stats row", () => {
     noteTurn(storage, { room_id: ROOM(room), recording_hash: HASH(n), ticks: 10, level_id: level, stage_id: stage, role }, now, clear, true);
   it("pays +40 for a stage not finished before, +10 for a replayed one, and +30 once on the first of a UTC day", async () => {
     await inPlayer(storage => {
-      expect(close(storage, "a", 1, "first-steps", "a-little-lift", NOW)).toEqual({ gain: 70, total: 70, level: 1 });
+      expect(close(storage, "a", 1, "first-steps", "a-little-lift", NOW)).toEqual({ gain: 70, total: 70, level: 1, day_bonus: 30 });
       expect(close(storage, "a", 2, "first-steps", "a-place-to-grow", NOW + 3_600_000)).toEqual({ gain: 40, total: 110, level: 2 });
       // The same stage again, in another room: a replay.
       expect(close(storage, "b", 3, "first-steps", "a-little-lift", NOW + 7_200_000)).toEqual({ gain: 10, total: 120, level: 2 });
       // Another UTC day: the day bonus comes back once, also on a replay.
-      expect(close(storage, "c", 4, "first-steps", "a-little-lift", NOW + DAY)).toEqual({ gain: 40, total: 160, level: 2 });
+      expect(close(storage, "c", 4, "first-steps", "a-little-lift", NOW + DAY)).toEqual({ gain: 40, total: 160, level: 2, day_bonus: 30 });
       expect(close(storage, "c", 5, "first-steps", "a-place-to-grow", NOW + DAY + 1000)).toEqual({ gain: 10, total: 170, level: 3 });
       // The day rolls at UTC midnight, not after 24 hours.
       const midnight = Math.floor((NOW + DAY) / DAY) * DAY + DAY;
@@ -85,13 +85,13 @@ describe("XP in the stats row", () => {
     const hardClose = (storage: DurableObjectStorage, room: string, n: number, stage: string, now: number) =>
       noteTurn(storage, { room_id: ROOM(room), recording_hash: HASH(n), ticks: 10, level_id: "first-steps", stage_id: stage, role: "b", hard: true }, now, undefined, true);
     await inPlayer(storage => {
-      expect(close(storage, "a", 1, "first-steps", "a-little-lift", NOW)).toEqual({ gain: 70, total: 70, level: 1 });
+      expect(close(storage, "a", 1, "first-steps", "a-little-lift", NOW)).toEqual({ gain: 70, total: 70, level: 1, day_bonus: 30 });
       // The same stage in a Hard room: new again (+40, the day bonus was paid), times 1.5.
       expect(hardClose(storage, "b", 2, "a-little-lift", NOW + 1000)).toEqual({ gain: 60, total: 130, level: 2, hard: true });
       // A replay in Hard: +10 times 1.5, rounded half up.
       expect(hardClose(storage, "c", 3, "a-little-lift", NOW + 2000)).toEqual({ gain: 15, total: 145, level: 2, hard: true });
       // The day bonus is multiplied too: a replay on a new day pays (10 + 30) x 1.5.
-      expect(hardClose(storage, "d", 4, "a-little-lift", NOW + DAY)).toEqual({ gain: 60, total: 205, level: 3, hard: true });
+      expect(hardClose(storage, "d", 4, "a-little-lift", NOW + DAY)).toEqual({ gain: 60, total: 205, level: 3, hard: true, day_bonus: 45 });
       // Normal play is unchanged.
       expect(close(storage, "e", 5, "first-steps", "a-little-lift", NOW + DAY + 1000)).toEqual({ gain: 10, total: 215, level: 3 });
     });
@@ -107,7 +107,7 @@ describe("XP in the stats row", () => {
   it("pays the stages a chapter clear reaches that the player did not close, once, and nothing on a replayed chapter", async () => {
     await inPlayer(storage => {
       // The Falls has four stages: the finishing turn closes the last, the clear brings in the other three.
-      expect(close(storage, "a", 1, "the-falls", "the-last-stones", NOW, { level_id: "the-falls" })).toEqual({ gain: 40 + 30 + 120, total: 190, level: 3 });
+      expect(close(storage, "a", 1, "the-falls", "the-last-stones", NOW, { level_id: "the-falls" })).toEqual({ gain: 40 + 30 + 120, total: 190, level: 3, day_bonus: 30 });
       expect(close(storage, "a", 1, "the-falls", "the-last-stones", NOW, { level_id: "the-falls" })).toEqual({ gain: 0, total: 190, level: 3 });
       // The partner's own claim for the same room adds nothing.
       expect(noteClear(storage, { room_id: ROOM("a"), level_id: "the-falls" }, NOW, true)).toEqual({ gain: 0, total: 190, level: 3 });
@@ -116,12 +116,12 @@ describe("XP in the stats row", () => {
     });
     await inPlayer(storage => {
       // A partner who closed no stage gets all four at the clear, with the day bonus.
-      expect(noteClear(storage, { room_id: ROOM("a"), level_id: "the-falls" }, NOW, true)).toEqual({ gain: 190, total: 190, level: 3 });
+      expect(noteClear(storage, { room_id: ROOM("a"), level_id: "the-falls" }, NOW, true)).toEqual({ gain: 190, total: 190, level: 3, day_bonus: 30 });
     });
   });
   it("pays a solo clear for every stage of its level, new then replayed, and counts a retry once", async () => {
     await inPlayer(storage => {
-      expect(noteSolo(storage, { level_id: "first-steps", ticks: 900 }, NOW, true)).toEqual({ gain: 110, total: 110, level: 2 });
+      expect(noteSolo(storage, { level_id: "first-steps", ticks: 900 }, NOW, true)).toEqual({ gain: 110, total: 110, level: 2, day_bonus: 30 });
       expect(noteSolo(storage, { level_id: "first-steps", ticks: 900 }, NOW, true)).toEqual({ gain: 0, total: 110, level: 2 });
       expect(noteSolo(storage, { level_id: "first-steps", ticks: 901 }, NOW, true)).toEqual({ gain: 20, total: 130, level: 2 });
       // Six stages in the Lighthouse, and a level the server does not know counts as one stage.
@@ -192,7 +192,7 @@ describe("XP in the stats row", () => {
       noteSolo(storage, { level_id: "unlisted-level" }, NOW, true);
       const row = JSON.parse(storage.sql.exec<{ data: string }>("SELECT data FROM player_stats").one().data);
       storage.sql.exec("UPDATE player_stats SET data=?", JSON.stringify({ ...row, xp: 8260 }));
-      expect(close(storage, "z", 1, "first-steps", "a-little-lift", NOW + 5 * DAY)).toEqual({ gain: 5, total: 8265, level: 30 });
+      expect(close(storage, "z", 1, "first-steps", "a-little-lift", NOW + 5 * DAY)).toEqual({ gain: 5, total: 8265, level: 30, day_bonus: 5 });
       expect(close(storage, "y", 2, "first-steps", "a-place-to-grow", NOW + 5 * DAY)).toEqual({ gain: 0, total: 8265, level: 30 });
       noteDuel(storage, { duel_id: "d1", won: true }, NOW, true);
       expect(playerXp(storage)).toEqual({ xp: 8265, level: 30 });
@@ -296,7 +296,7 @@ describe("through the Worker", () => {
     const account = await create();
     type Result = { results: { status: string; receipt?: { xp?: { gain: number; total: number; level: number } } }[] };
     const first = await (await claim(account, 100)).json<Result>();
-    expect(first.results[0].receipt?.xp).toEqual({ gain: 110, total: 110, level: 2 });
+    expect(first.results[0].receipt?.xp).toEqual({ gain: 110, total: 110, level: 2, day_bonus: 30 });
     const retry = await (await claim(account, 100)).json<Result>();
     expect(retry.results[0].receipt?.xp).toEqual({ gain: 0, total: 110, level: 2 });
     const read = await (await call("/v1/pollen", "GET", account)).json<Read>();

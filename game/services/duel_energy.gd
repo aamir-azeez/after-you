@@ -170,7 +170,9 @@ func note_empty(server: String, owner: String) -> void:
 ## -1 while unknown (a refusal said empty and the read is still out).
 func meter(server: String, owner: String) -> Dictionary:
 	var scope := _scope(server, owner)
-	if scope.is_empty() or not bool(scope.enabled) or (scope.part as Dictionary).is_empty(): return {}
+	# A kept part shows whether or not the capability answer has landed (the server sends one only while energy is on;
+	# switching it off clears it), so a value that arrives first is never held back.
+	if scope.is_empty() or (scope.part as Dictionary).is_empty(): return {}
 	var part: Dictionary = scope.part
 	var top := int(part.max)
 	if bool(scope.empty): return {"energy": 0, "max": top, "next_ms": -1, "refill_fruits": int(part.refill_fruits)}

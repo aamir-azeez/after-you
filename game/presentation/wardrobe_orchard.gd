@@ -24,7 +24,6 @@ const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
-const OwnLook = preload("res://services/own_look.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const Tabs = preload("res://presentation/wardrobe_tabs.gd")
 const Sprig = preload("res://presentation/pip_wear/sprig.gd")
@@ -328,7 +327,7 @@ func _card(entry: Dictionary) -> Control:
 	column.add_child(plinth)
 	var pip := PipAvatar.new(reduced, SpiritLook.PEACH, CARD_PIP, true)
 	pip.place = PipOutfit.WARDROBE
-	pip.outfit = OwnLook.with_pack(Outfit.of(str(entry.id)))
+	pip.outfit = Outfit.of(str(entry.id))
 	pip.animate_moving = true
 	pip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	plinth.add_child(pip)

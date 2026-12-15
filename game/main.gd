@@ -877,9 +877,9 @@ func _refresh_home_pollen() -> void:
 	# A row shown before the server's first answer greys with Play and Duels once reads keep failing.
 	if home_menu_view.wardrobe_button.visible and not wardrobe_flow.available(): OfflineHold.hold(home_menu_view.wardrobe_button)
 	_refresh_pollen_chip()
-	# The avatar's level ring: the signed-in player's level from the shared store, hidden offline or with none.
+	# The avatar's level ring: the player's level from the shared store, or the saved one, or 1; hidden only when the server counts none.
 	var scope := _names_scope()
-	home_menu_view.show_level(PlayerLevel.shared(), str(scope.get("server", "")), str(scope.get("owner", "")), Connectivity.shared().online())
+	home_menu_view.show_level(PlayerLevel.shared(), str(scope.get("server", "")), str(scope.get("owner", "")))
 
 ## A public switch changed (services/server_switches.gd): Home's Duels row follows at once.
 func _refresh_home_switches() -> void:
@@ -1944,6 +1944,7 @@ func _enter_online_relay() -> void:
 		relay_child.wear_available = wardrobe_flow.available
 	relay_child.board_line = board_feedback.line_for
 	relay_child.pollen_scope = _names_scope
+	if pollen_client != null: relay_child.solo_finished = pollen_client.note_solo_clear
 	relay_child.people_flow = friends_flow
 	relay_child.closed.connect(_leave_online_relay)
 	relay_child.new_room_requested.connect(func(key: String) -> void: _new_room_after_leave = key)

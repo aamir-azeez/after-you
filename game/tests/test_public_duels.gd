@@ -92,6 +92,19 @@ static func _public_view(mine_open: bool = false, other: Array = [false, true]) 
 			{"members": [null, null], "you": false, "steps": 1, "ticks": 630, "turn": 1, "finished": false, "left": false, "check": "none",
 			"seats": [{"open": other[0], "you": false, "label": null if other[0] else "Kite"}, {"open": other[1], "you": false, "label": null}], "looks": [{"hat": "daisy"}, {}]}]}
 
+## Seat 1 of a queue-made side whose room seat 0 has not made yet: the server names seat 0's turn, no run played, no room.
+static func _held_view() -> Dictionary:
+	var view := _public_view()
+	view.sides[0].members = [MAYA, ME]
+	view.sides[0].steps = 0
+	view.sides[0].turn = 0
+	view.sides[0].played = false
+	view.sides[0].room_id = null
+	view.sides[0].invite_code = null
+	view.sides[0].hosting = false
+	view.sides[0].seats = [{"open": false, "you": false, "label": ""}, {"open": false, "you": true, "label": null}]
+	return view
+
 # Names --------------------------------------------------------------------------
 
 func _names() -> void:
@@ -105,6 +118,14 @@ func _names() -> void:
 	strangers.sides[1].seats[0].label = null
 	var both := DuelsClient.valid_view(strangers)
 	_check(DuelModel.pair_title(both, 1, name_of) == PlayerCopy.LEADERBOARD_A_PAIR, "Two unnamed strangers are A pair, as the leaderboard says")
+	var held := DuelsClient.valid_view(_held_view())
+	_check(not DuelModel.your_turn(held, ME) and DuelModel.waiting_on_teammate(held, ME) and DuelModel.action(held, ME) == "open", "Seat 1 before the room exists: no turn, no Play, waiting on the teammate")
+	_check(DuelModel.turn_line(held, 0, name_of) == PlayerCopy.DUEL_THEIR_TURN % "Maya", "and the line is their teammate's turn: %s" % DuelModel.turn_line(held, 0, name_of))
+	var opened := _held_view()
+	opened.sides[0].turn = -1
+	opened.sides[0].room_id = ROOM
+	var seen := DuelsClient.valid_view(opened)
+	_check(DuelModel.your_turn(seen, ME) and not DuelModel.waiting_on_teammate(seen, ME), "Once seat 0's room exists seat 1 reads the normal state")
 	var alone := DuelsClient.valid_view(_public_view(true))
 	alone.sides[0].turn = -1
 	_check(DuelModel.your_turn(alone, ME) and DuelModel.turn_line(alone, 0, name_of) == PlayerCopy.DUEL_YOUR_TURN, "Alone on a new pair, you go first")
@@ -186,7 +207,7 @@ func _leave() -> void:
 	client._lobby = {"party": {}, "duels": [DuelsClient.valid_view(_public_view())], "limits": {}}
 	api.answer = {"ok": true, "status": 200, "data": {"schema_version": 1, "duel": null, "left": true}}
 	# Give up on a seat never entered gives it back (backend duels/public.ts giveUpMode "leave").
-	var answer: Dictionary = await client.give_up(BOARD, "c".repeat(32), -1)
+	var answer: Dictionary = await client.give_up(BOARD, "c".repeat(32))
 	_check(answer.ok and answer.left and (answer.duel as Dictionary).is_empty(), "A seat given back answers left with no duel")
 	_check(client.last_lobby().duels.is_empty(), "and the duel leaves the kept lobby")
 	# A public duel's room is known as one, for the room screens and the history passes that skip it.
@@ -281,6 +302,7 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	_check(held != null and held.text.contains("45"), "%s: the duel extra held so far shows" % name)
 	var card := duel.root.find_child("DuelTurnCard", true, false) as Control
 	_check(card != null and _inside(card, safe), "%s: the turn card shows whole (%s in %s)" % [name, card.get_global_rect() if card != null else Rect2(), safe])
+	_check(duel.root.find_child("DuelPlay", true, false) != null, "%s: your own turn shows its button" % name)
 	var strangers := []
 	duel.stranger_requested.connect(func(_view: Dictionary, index: int, slot: int) -> void: strangers.append([index, slot]))
 	var kite := duel.root.find_child("DuelSeat1_0", true, false)
@@ -313,6 +335,16 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	_check((rules_first.find_child("PublicTurnOn", true, false) as Button).text == PlayerCopy.PUBLIC_FIRST_CONTINUE, "%s: with the switch on by default it says Continue, the rules next" % name)
 	rules_first.close()
 	duel.close()
+	await _settle()
+	var teammate := DuelPage.new()
+	teammate.me = ME
+	teammate.name_of = name_of
+	teammate.view = DuelsClient.valid_view(_held_view())
+	lobby.open_overlay(teammate)
+	await _settle()
+	_check(teammate.root.find_child("DuelPlay", true, false) == null, "%s: seat 1 before their teammate's room has no Play button" % name)
+	teammate.close()
+	await _settle()
 	await _settle()
 	# The result's held extra.
 	var result := ResultPage.new()

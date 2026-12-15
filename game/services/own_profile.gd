@@ -12,7 +12,7 @@ static func build(server: String, owner: String) -> Dictionary:
 	var result := {"own": true, "name": "", "best": {}, "outfit": {}, "record": "", "since": "", "favourite": ""}
 	if server.is_empty() or owner.is_empty(): return result
 	result.name = DisplayNames.shared().own_shown(server, owner)
-	var level: int = PlayerLevel.shared().level(server, owner)
+	var level: int = int(PlayerLevel.shared().shown(server, owner).get("level", 0))
 	if level >= 1: result.level = level
 	var wallet: Dictionary = PollenWallet.shared().wallet(server, owner)
 	if wallet.has("earned"): result.pollen = int(wallet.earned)
