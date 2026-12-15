@@ -158,7 +158,6 @@ func _header(column: VBoxContainer) -> void:
 	var title := _label(config.title, 32 if not config.inline else 26, UiTokens.CREAM, true)
 	title.name = "QueueTitle"
 	words.add_child(title)
-	if not config.inline and not config.note.is_empty(): words.add_child(_label(config.note, 17, UiTokens.SOFT, false, true))
 	if config.inline:
 		row.add_child(_count_chip())
 		return
@@ -283,7 +282,10 @@ func _footer(column: VBoxContainer) -> void:
 		var count := _label(PlayerCopy.QUEUE_COUNT % [config.queues_held, config.queues_limit], 16, UiTokens.CREAM, true)
 		count.name = "QueueCount"
 		left.add_child(count)
-		left.add_child(dots(config.queues_held, config.queues_limit))
+		var pips := dots(config.queues_held, config.queues_limit)
+		# Under the count, left-aligned with its text (the dots' default is centred).
+		pips.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		left.add_child(pips)
 	if not config.footer_note.is_empty() and not config.inline: left.add_child(_label(config.footer_note, 15, UiTokens.SOFT, false, true))
 	if left.get_child_count() > 0 and not config.inline: row.add_child(left)
 	queue_button = Button.new()
