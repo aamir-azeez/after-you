@@ -90,7 +90,9 @@ extends SceneTree
 ##     import grows the texture and every control that sizes from it). 2D draws
 ##     use mipmaps by default (project.godot canvas_textures/default_texture_filter)
 ##     and no control sets its own mipmap filter. claude-20261010/tools/ui-icon-import.py
-##     converts a newly added svg.
+##     converts a newly added svg. An icon the 3D world draws (WORLD_ICONS) keeps the
+##     texture importer with mipmaps: a DPITexture only oversamples 2D draws, and the
+##     world must never change because a UI import did.
 ## (w) turn guides: on open turns nothing says a turn's part is done. No script
 ##     reads a "part_done" key, and only cooperative_world
 ##     builds presentation/kit/goal_beacon.gd, the late guide every open turns chapter
@@ -1252,13 +1254,25 @@ func _energy() -> void:
 
 # (v) UI icons ------------------------------------------------------------------
 
+## assets/ui svgs that the 3D world draws as a material texture, with where. Each
+## imports with the texture importer and mipmaps (CompressedTexture2D), never as a
+## DPITexture; claude-20261010/tools/ui-icon-import.py reads this list and skips them.
+const WORLD_ICONS := {
+	"res://assets/ui/hands.svg": "the both-hands sign at a crossing's foot (presentation/kit/hands_signs.gd, kit/label_bubble.gd build_icon)",
+}
+
 func _ui_icons() -> void:
 	_check(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter", 1)) == Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "2D draws use mipmaps by default (project.godot rendering/textures/canvas_textures/default_texture_filter=2, Linear Mipmap)")
 	var icons := _scripts("res://assets/ui", ".svg")
 	_check(icons.size() > 50, "The scan finds the UI icons: %d" % icons.size())
 	for path: String in icons:
 		var settings := FileAccess.get_file_as_string(path + ".import")
+		if WORLD_ICONS.has(path):
+			_check(settings.contains("importer=\"texture\"") and settings.contains("mipmaps/generate=true"), "%s is drawn in the 3D world (%s), so it imports with the texture importer and mipmaps, never as a DPITexture: restore its .import" % [path, WORLD_ICONS[path]])
+			continue
 		_check(settings.contains("importer=\"svg\"") and settings.contains("type=\"DPITexture\""), "%s imports as a DPITexture: run claude-20261010/tools/ui-icon-import.py on game/" % path)
+	for path: String in WORLD_ICONS:
+		_check(icons.has(path), "WORLD_ICONS names %s, which is not an svg under assets/ui now: delete it" % path)
 	for path: String in _sources:
 		_check(_found("\\btexture_filter\\s*=\\s*(?:CanvasItem\\.)?TEXTURE_FILTER_LINEAR_WITH_MIPMAPS", _sources[path]) == 0, "%s sets its own mipmap filter, which is the 2D default now: delete the line" % path)
 

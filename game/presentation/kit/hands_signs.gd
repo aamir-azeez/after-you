@@ -4,7 +4,8 @@ extends RefCounted
 ## core/physical/carried_items.gd): a pip that steps onto it carrying
 ## something drops it and the turn ends. So a small bubble with two hands in
 ## it (assets/ui/hands.svg, in the one label bubble, kit/label_bubble.gd icon
-## mode) stands at each foot of such a crossing while it is open and a pip
+## mode; a mipmapped texture import, never a DPITexture: WORLD_ICONS in
+## tests/test_shared_paths.gd) stands at each foot of such a crossing while it is open and a pip
 ## carrying something stands near that foot, level with it, and only then. A
 ## one-way stair (a pull-up rope ladder) has its foot only.
 ##
