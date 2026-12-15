@@ -29,7 +29,6 @@ const ShortCardBuy = preload("res://presentation/short_card_buy.gd")
 const Bundles = preload("res://services/pollen_bundles.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
-const OwnLook = preload("res://services/own_look.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 const OrchardSurface = preload("res://presentation/kit/orchard_surface.gd")
@@ -85,7 +84,7 @@ static func confirm_of(parent: Control, spec: Dictionary) -> Control:
 		pip.place = PipOutfit.WARDROBE
 		pip.name = "WardrobeConfirmPip"
 		var outfit: Dictionary = spec.get("outfit", {})
-		pip.outfit = OwnLook.with_pack(outfit if not outfit.is_empty() else Outfit.of(str(spec.get("id", ""))))
+		pip.outfit = outfit if not outfit.is_empty() else Outfit.of(str(spec.get("id", "")))
 		pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(pip)
 	var table := GridContainer.new()
