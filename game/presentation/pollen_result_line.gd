@@ -89,7 +89,7 @@ static func dropped_pip(item_id: String) -> Control:
 	pip.place = PipOutfit.STAGE
 	pip.face = Stage.CELEBRATE
 	pip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	pip.wear(OwnLook.with_pack(Outfit.of(item_id, true)))
+	pip.wear(Outfit.of(item_id, true))
 	return pip
 
 ## The line for one of the viewer's turns in a room, or null when there is
