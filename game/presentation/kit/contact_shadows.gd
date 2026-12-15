@@ -88,8 +88,6 @@ const GROUND_GROUP := &"contact_ground"
 const GROUND_RECT_META := &"contact_ground_rect"
 const GROUND_PIECES_META := &"contact_ground_pieces"
 const GROUND_WORN_META := &"contact_ground_worn"
-## Whether pips leave footprints on a ground (kit/footprint_trail.gd): false for plank decks.
-const GROUND_PRINTS_META := &"contact_ground_prints"
 ## What the ground sounds like underfoot (kit/surfaces.gd step_at): wood, stone, grass, sand, or none set.
 const GROUND_STEP_META := &"contact_ground_step"
 ## On a marked root: its feet, [[centre Vector2, half Vector2, y, round,
@@ -291,8 +289,7 @@ static func prop(root: Node3D, spec: Dictionary) -> void:
 ## neighbours) names them as `pieces`, inside `rect`: one ground, so a foot by
 ## a seam is baked whole, with shade drawn only over them. A shared floor
 ## builder calls it once per floor it lays; the layer bakes what stands on it.
-## `prints` false for a plank deck, which keeps no footprints.
-static func ground(parent: Node3D, rect: Rect2, top: float, worn: bool, pieces: Array[Rect2] = [], prints: bool = true) -> Node3D:
+static func ground(parent: Node3D, rect: Rect2, top: float, worn: bool, pieces: Array[Rect2] = []) -> Node3D:
 	var node := Node3D.new()
 	node.name = "Ground"
 	node.position = Vector3(0, top, 0)
@@ -301,7 +298,6 @@ static func ground(parent: Node3D, rect: Rect2, top: float, worn: bool, pieces: 
 	if drawn.is_empty(): drawn.append(rect)
 	node.set_meta(GROUND_PIECES_META, drawn)
 	node.set_meta(GROUND_WORN_META, worn)
-	node.set_meta(GROUND_PRINTS_META, prints)
 	node.add_to_group(GROUND_GROUP)
 	parent.add_child(node)
 	# Its overlay comes with it, whole from the start: the floor's quad in the
@@ -322,14 +318,14 @@ static func ground(parent: Node3D, rect: Rect2, top: float, worn: bool, pieces: 
 
 ## ground() for a floor drawn as `pieces_cm` ([x0, z0, x1, z1] cm in parent
 ## space, meeting edge to edge: WalkReach.pieces), over their bounds.
-static func ground_cm(parent: Node3D, pieces_cm: Array, top: float, worn: bool, prints: bool = true) -> Node3D:
+static func ground_cm(parent: Node3D, pieces_cm: Array, top: float, worn: bool) -> Node3D:
 	var pieces: Array[Rect2] = []
 	var bounds := Rect2()
 	for piece: Array in pieces_cm:
 		var rect := Rect2(Vector2(float(piece[0]), float(piece[1])) / 100.0, Vector2(float(piece[2] - piece[0]), float(piece[3] - piece[1])) / 100.0)
 		bounds = rect if pieces.is_empty() else bounds.merge(rect)
 		pieces.append(rect)
-	return ground(parent, bounds, top, worn, pieces, prints)
+	return ground(parent, bounds, top, worn, pieces)
 
 ## Whether a ground's drawn top holds `at` (its own x, z), `grow` metres past
 ## its pieces' sides.

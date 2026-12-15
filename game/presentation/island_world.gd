@@ -20,6 +20,7 @@ const CameraExploration = preload("res://presentation/camera_exploration.gd")
 const KeepsakeCatalog = preload("res://services/home_keepsake_catalog.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
+const TrailKit = preload("res://presentation/kit/trail_kit.gd")
 const SpaceBackdrop = preload("res://presentation/kit/space_backdrop.gd")
 const ObjectMotionTrail = preload("res://presentation/object_motion_trail.gd")
 ## The look of anything thrown: the seed here, carried items on the journey engine.
@@ -202,6 +203,7 @@ func _ready() -> void:
 	add_child(contact_shadows)
 	footprints = FootprintTrail.new()
 	footprints.set_quality(_motion_quality)
+	TrailKit.set_quality(_motion_quality)
 	add_child(footprints)
 	relight("day")
 	get_tree().process_frame.connect(_on_tree_frame)
@@ -223,6 +225,7 @@ func apply_graphics_quality(quality: String) -> void:
 	_motion_quality = GraphicsPolicy.normalize(quality)
 	if is_instance_valid(contact_shadows): contact_shadows.set_quality(_motion_quality)
 	if is_instance_valid(footprints): footprints.set_quality(_motion_quality)
+	TrailKit.set_quality(_motion_quality)
 	for trail: Node3D in _motion_trails:
 		if is_instance_valid(trail): trail.set_quality(_motion_quality)
 	if not is_node_ready(): return

@@ -4,11 +4,10 @@ extends Node3D
 ## MultiMesh in a fixed pool (the oldest print is reused when it is full), one
 ## draw call; nothing is made while pips walk.
 ##
-## Where: only on a ground registered with ContactShadows.ground (sand, grass,
-## dirt, tile and every indoor floor), inside its drawn top by EDGE, at the
-## print's own height. Never on a crossing, a plank deck (a style with
-## "prints": false, kit/surfaces.gd), water or a stepping stone: none of those
-## registers a ground, so the surface info decides, never a level.
+## Where: under every step a pip takes, on any surface it walks on (floor,
+## bridge, plank deck, stepping stone), at the pip's own height and tilted to
+## the slope it walks up or down, so a print never floats or sinks. No level
+## and no registered ground decides.
 ##
 ## When: the pip's own `stepped` signal, the same contact the footstep sound
 ## plays on, so a replay or a memory prints exactly as a live pip does.
@@ -26,10 +25,12 @@ const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const SHADER = preload("res://presentation/kit/footprint.gdshader")
 const NODE_NAME := "FootprintTrail"
 ## Seconds a print takes to fade out.
-const LIFE := 4.0
-## Prints at most on screen (a pool), by graphics quality.
-const POOL := 48
-const POOL_LOW := 24
+const LIFE := 6.0
+## Prints at most on screen (a pool), by graphics quality: two walking pips
+## step about six times a second each, so a pool holds a whole life of both
+## (2 x 6 x LIFE = 72) before the oldest print is reused.
+const POOL := 72
+const POOL_LOW := 36
 ## Clock updates a second (the fps cap of the fade).
 const TICK_HZ := 20.0
 ## A print's size (m) across and along the step, how far each foot sits off the pip's line (the
@@ -39,9 +40,13 @@ const SIDE := Look.FOOT_SPREAD
 const AHEAD := Look.FOOT_REST.z + SpiritVisual.STRIDE_LENGTH / 4.0
 ## Over the floor, just over the ground shade (kit/contact_shadows.gd SHADE_TOP).
 const LIFT := ContactShadows.SHADE_TOP + 0.004
-## How far a pip's feet may be from a ground's top (m) and how far inside its edge a print stays.
-const LEVEL := 0.06
-const EDGE := 0.08
+## A print tilts to the surface a pip walks up or down: from its last step, if
+## that was between MIN_RUN and MAX_RUN metres away (a step, not a placement),
+## never more than MAX_PITCH radians. The pip's last foot is kept on the pip.
+const LAST_FOOT_META := &"footprint_last_foot"
+const MIN_RUN := 0.05
+const MAX_RUN := 1.0
+const MAX_PITCH := 0.5
 ## Birth time of an unused slot: long gone.
 const NEVER := -1.0e6
 
@@ -122,21 +127,10 @@ func age_of(index: int) -> float:
 func pool_size() -> int:
 	return _pool
 
-## The registered ground `at` (world space) stands on that keeps footprints, or
-## null: the one whose top is at its height and whose drawn pieces hold the
-## point, EDGE inside their sides.
-static func ground_at(grounds: Array, at: Vector3) -> Node3D:
-	for ground: Node3D in grounds:
-		if not is_instance_valid(ground) or not ground.is_inside_tree(): continue
-		if not bool(ground.get_meta(ContactShadows.GROUND_PRINTS_META, true)): continue
-		if absf(at.y - ground.global_position.y) > LEVEL: continue
-		var local := ground.to_local(at)
-		for piece: Rect2 in ground.get_meta(ContactShadows.GROUND_PIECES_META):
-			if local.x >= piece.position.x + EDGE and local.x <= piece.end.x - EDGE and local.z >= piece.position.y + EDGE and local.z <= piece.end.y - EDGE: return ground
-	return null
-
 ## A step by `pip` (a SpiritVisual's `stepped`): alternate feet, facing where
-## it walks. False when it prints nothing.
+## it walks, on whatever it walks on (a bridge, deck or stone too; the pip's own
+## height is the surface's). A pip wearing a trail drops that mark on the same
+## spot instead (kit/trail_kit.gd). False when it leaves nothing.
 func step(pip: Node3D) -> bool:
 	if not is_instance_valid(pip) or not pip.visible: return false
 	var turned: Node3D = pip.get("facing") if pip.get("facing") is Node3D else pip
@@ -146,19 +140,42 @@ func step(pip: Node3D) -> bool:
 	var phase := float(pip.get("step_phase")) if pip.get("step_phase") != null else 0.0
 	var side := -1 if phase >= PI else 1
 	var swing := float(pip.get("motion_blend")) if pip.get("motion_blend") != null else 1.0
-	return stamp(pip.global_position, yaw, side, AHEAD * swing)
+	var at := pip.global_position
+	var pitch := _pitch_of(pip, at)
+	var walk: Variant = pip.trail_walk() if pip.has_method("trail_walk") else null
+	if walk != null: return walk.drop(foot_spot(at, yaw, side, AHEAD * swing, pitch), yaw, pitch)
+	return stamp(at, yaw, side, AHEAD * swing, pitch)
 
-## Prints one foot at `at` (world space, the pip's feet) heading `yaw`, `side` 1
-## right or -1 left, `ahead` m forward of `at`; false when it stands on no ground that keeps prints.
-func stamp(at: Vector3, yaw: float, side: int, ahead_by: float = 0.0) -> bool:
-	if _many == null or not is_inside_tree(): return false
-	var ground := ground_at(get_tree().get_nodes_in_group(ContactShadows.GROUND_GROUP), at)
-	if ground == null: return false
+## Where one foot's print sits: at `at` (the pip's feet), `side` 1 right or -1
+## left, `ahead_by` m forward along `yaw`, on a surface rising `pitch` radians
+## that way, a hair over it.
+static func foot_spot(at: Vector3, yaw: float, side: int, ahead_by: float, pitch: float) -> Vector3:
 	var ahead := Vector3(sin(yaw), 0, cos(yaw))
 	var right := Vector3(ahead.z, 0, -ahead.x)
-	var spot := Vector3(at.x, ground.global_position.y + LIFT, at.z) + right * SIDE * side + ahead * ahead_by
+	return Vector3(at.x, at.y + LIFT + ahead_by * tan(pitch), at.z) + right * SIDE * side + ahead * ahead_by
+
+## How steeply the surface under `pip` rises along its walk (radians), from its
+## last step: a ramp or a slope tilts the print to lie on it, a stair or a
+## jump between steps does not, and the tilt is capped.
+func _pitch_of(pip: Node3D, at: Vector3) -> float:
+	var had := pip.has_meta(LAST_FOOT_META)
+	var last: Vector3 = pip.get_meta(LAST_FOOT_META) if had else at
+	pip.set_meta(LAST_FOOT_META, at)
+	if not had: return 0.0
+	var run := Vector2(at.x - last.x, at.z - last.z).length()
+	if run < MIN_RUN or run > MAX_RUN: return 0.0
+	return clampf(atan2(at.y - last.y, run), -MAX_PITCH, MAX_PITCH)
+
+## Prints one foot at `at` (world space, the pip's feet) heading `yaw`, `side` 1
+## right or -1 left, `ahead` m forward of `at`, on a surface rising `pitch`
+## radians along the heading; false with no pool yet.
+func stamp(at: Vector3, yaw: float, side: int, ahead_by: float = 0.0, pitch: float = 0.0) -> bool:
+	if _many == null or not is_inside_tree(): return false
+	var spot := foot_spot(at, yaw, side, ahead_by, pitch)
 	last_spot = spot
-	_many.set_instance_transform(_next, Transform3D(Basis(Vector3.UP, yaw), to_local(spot)))
+	var right := Vector3(cos(yaw), 0, -sin(yaw))
+	var basis := Basis(right, -pitch) * Basis(Vector3.UP, yaw)
+	_many.set_instance_transform(_next, Transform3D(basis, to_local(spot)))
 	_many.set_instance_custom_data(_next, Color(_clock, 0, 0, 0))
 	_births[_next] = _clock
 	_next = (_next + 1) % _pool
