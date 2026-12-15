@@ -546,7 +546,7 @@
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
-				"completion_text": "You're both at home.",
+				"completion_text": "",
 				"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 				"ending": "",
 				"key": "long-way-home@3",
@@ -1518,7 +1518,7 @@
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at home.",
+						"completion_text": "",
 						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 						"ending": "",
 						"key": "long-way-home@3",
@@ -1820,7 +1820,7 @@
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at home.",
+						"completion_text": "",
 						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 						"ending": "",
 						"key": "long-way-home@3",
@@ -2001,7 +2001,7 @@
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at home.",
+						"completion_text": "",
 						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 						"ending": "",
 						"key": "long-way-home@3",
@@ -2207,7 +2207,7 @@
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at home.",
+						"completion_text": "",
 						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 						"ending": "",
 						"key": "long-way-home@3",
@@ -2403,7 +2403,7 @@
 					{
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
-						"completion_text": "You're both at home.",
+						"completion_text": "",
 						"definition_hash": "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f",
 						"ending": "",
 						"key": "long-way-home@3",

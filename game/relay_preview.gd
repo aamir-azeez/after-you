@@ -41,6 +41,8 @@ const RedoScreen = preload("res://presentation/redo_screen.gd")
 const RedoFlow = preload("res://presentation/redo_flow.gd")
 const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
 const RoomReadyPanel = preload("res://presentation/room_ready_panel.gd")
+const XpLine = preload("res://presentation/xp_line.gd")
+const BreakdownView = preload("res://presentation/pollen_breakdown_view.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
 const RoomFriendStrip = preload("res://presentation/room_friend_strip.gd")
 const RoomPageBuilder = preload("res://presentation/room_page_builder.gd")
@@ -1307,11 +1309,19 @@ func _waiting_partner_name(room: Dictionary) -> String:
 ## being sent has no credit yet, and the last receipt is then an earlier turn's.
 ## `receipt` is another credit's ({} for that turn), as the end card's room clear.
 var _pollen_seen: Dictionary = {}
+## () -> {server, owner} of the signed-in player (Main._names_scope), the solo end card's XP row reads its level rules with.
+var pollen_scope: Callable
+
+## Whose credits this screen shows: the room's player, or a solo game's signed-in player; {} when there is none.
+func _pollen_scope() -> Dictionary:
+	if online_session != null: return online_session.nickname_scope() if online_session.has_method("nickname_scope") else {}
+	return pollen_scope.call() if pollen_scope.is_valid() else {}
 func _add_pollen_line(parent: Container, receipt: Dictionary = {}) -> void:
-	if online_session == null or not online_session.has_method("nickname_scope") or not journey.pending().is_empty(): return
+	var scope := _pollen_scope()
+	if scope.is_empty() or (online_session != null and not journey.pending().is_empty()): return
 	# The XP row's beat (presentation/xp_line.gd) plays on the first showing, its low chime when a new level is reached.
 	var motion := {"reduced": bool(settings.get("reduced_motion", false)), "on_level": func() -> void: if is_instance_valid(soundscape): soundscape.play_fixed_cue("ui_level_up")}
-	var line := PollenResultLine.once(_pollen_seen, mode, online_session.nickname_scope(), receipt if not receipt.is_empty() else journey.last_receipt(), MUTED, null, motion)
+	var line := PollenResultLine.once(_pollen_seen, mode, scope, receipt if not receipt.is_empty() else journey.last_receipt(), MUTED, null, motion)
 	if line == null: return
 	parent.add_child(line)
 	# Pollen arriving sparkles once, the first time its line shows.
@@ -1321,9 +1331,12 @@ func _add_pollen_line(parent: Container, receipt: Dictionary = {}) -> void:
 ## finish paid the friend, which their phone learns from its clear claim, often
 ## after the card is up; it joins the card then.
 var _end_pollen: VBoxContainer = null
-func _add_end_pollen(card: Container) -> void:
+## A wide end panel's right column: the Fruit lines and the XP row move there from the Pollen lines.
+var _end_right: VBoxContainer = null
+func _add_end_pollen(card: Container, right: VBoxContainer = null) -> void:
 	_end_pollen = null
-	if online_session == null: return
+	_end_right = right
+	if _pollen_scope().is_empty(): return
 	_end_pollen = VBoxContainer.new()
 	_end_pollen.name = "EndPollenLines"
 	_end_pollen.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1335,12 +1348,33 @@ func _fill_end_pollen() -> void:
 	for line: Node in _end_pollen.get_children():
 		_end_pollen.remove_child(line)
 		line.queue_free()
-	_add_pollen_line(_end_pollen)
-	_add_pollen_line(_end_pollen, PollenResultLine.room_clear(str(journey.snapshot().get("room_id", ""))))
+	if online_session != null:
+		_add_pollen_line(_end_pollen)
+		_add_pollen_line(_end_pollen, PollenResultLine.room_clear(str(journey.snapshot().get("room_id", ""))))
+	else:
+		# A solo game's first clear: the XP it gave, once the claim's answer is in.
+		_add_pollen_line(_end_pollen, PollenResultLine.solo_clear(chapter_key.get_slice("@", 0)))
 	_end_pollen.visible = _end_pollen.get_child_count() > 0
+	if not is_instance_valid(_end_right): return
+	for line: Node in _end_right.get_children():
+		_end_right.remove_child(line)
+		line.queue_free()
+	# The Fruit lines first, then the XP row.
+	var moved: Array[Node] = []
+	var found: Array[Node] = _end_pollen.find_children("*", "Control", true, false)
+	for node: Node in found:
+		if node.has_meta(BreakdownView.FRUIT_ID): moved.append(node)
+	for node: Node in found:
+		if node is XpLine.Beat: moved.append(node)
+	for node: Node in moved:
+		node.get_parent().remove_child(node)
+		_end_right.add_child(node)
+	_end_right.visible = _end_right.get_child_count() > 0
 
-func _pollen_noted(_server: String, _owner: String, room_id: String, _recording_hash: String) -> void:
-	if mode == "complete" and is_instance_valid(_end_pollen) and _end_pollen.is_inside_tree() and room_id == str(journey.snapshot().get("room_id", "")): _fill_end_pollen()
+func _pollen_noted(_server: String, _owner: String, room_id: String, recording_hash: String) -> void:
+	if mode != "complete" or not is_instance_valid(_end_pollen) or not _end_pollen.is_inside_tree(): return
+	var mine: bool = room_id == str(journey.snapshot().get("room_id", "")) if online_session != null else PollenResultLine.solo_clear(chapter_key.get_slice("@", 0)) == {"room_id": room_id, "recording_hash": recording_hash}
+	if mine: _fill_end_pollen()
 
 
 ## Each slot's pip in its own player's look (presentation/slot_looks.gd). A live
@@ -3820,24 +3854,67 @@ func _draw_completed(finished_now: bool) -> void:
 	var compact := _room_panel_fits()
 	var card: VBoxContainer
 	var top: VBoxContainer
+	# A wide screen draws the end panel in two columns, Pollen beside Fruits and XP, with its buttons pinned under them.
+	var wide := false
+	var right: VBoxContainer = null
+	var below: VBoxContainer = null
 	if compact:
 		card = _ordinary_room_card("", "")
+		wide = _room_ready_panel.widen()
+		var lead: Container = card
+		if wide:
+			# Your friend and the heading share the top row.
+			lead = HBoxContainer.new()
+			lead.add_theme_constant_override("separation", 20)
+			card.add_child(lead)
+		var friend_box: VBoxContainer = card
+		if wide:
+			friend_box = VBoxContainer.new()
+			friend_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			lead.add_child(friend_box)
 		# A room's end keeps its friend strip, as every room page does.
-		if online_session != null: _add_friend_strip(card, journey.snapshot().get("guest_id") != null)
-		top = RoomPageBuilder.group(card, 4)
+		if online_session != null: _add_friend_strip(friend_box, journey.snapshot().get("guest_id") != null)
+		var news_box: VBoxContainer = card
+		if wide:
+			news_box = VBoxContainer.new()
+			news_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			news_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			lead.add_child(news_box)
+		top = RoomPageBuilder.group(news_box, 4)
 		_add_news(top, {"heading": PlayerCopy.RELAY_PREVIEW_8D42D9E99BAF, "sub": str(chapter.completion_text), "pollen": false})
+		if wide:
+			var columns := HBoxContainer.new()
+			columns.name = "EndPollenColumns"
+			columns.add_theme_constant_override("separation", 18)
+			card.add_child(columns)
+			var left := VBoxContainer.new()
+			left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			left.size_flags_stretch_ratio = 1.1
+			columns.add_child(left)
+			right = VBoxContainer.new()
+			right.name = "EndPollenRight"
+			right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			right.add_theme_constant_override("separation", 8)
+			columns.add_child(right)
+			below = RoomPageBuilder.group(card, 4)
+			top = left
 	else:
 		card = _card(PlayerCopy.RELAY_PREVIEW_8D42D9E99BAF, str(chapter.completion_text) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
 		top = card
 	# The turn that finished the chapter earned here, with its first clear.
-	_add_end_pollen(top)
+	_add_end_pollen(top, right)
+	var rest: VBoxContainer = below if below != null else top
 	if online_session != null and board_line.is_valid() and journey != null and journey.has_method("snapshot"):
 		var line: Variant = board_line.call(journey.snapshot(), chapter_key)
-		if line is Control: top.add_child(line)
-	EndReactionScreen.attach_completed(_end_reaction_context(), top)
+		if line is Control: rest.add_child(line)
+	EndReactionScreen.attach_completed(_end_reaction_context(), rest)
 	if compact:
 		_set_room_state("complete_panel")
-		_add_room_panel_actions(card, _room_facts())
+		if wide:
+			_room_ready_panel.footer.visible = true
+			_add_room_panel_actions(_room_ready_panel.footer, _room_facts())
+		else:
+			_add_room_panel_actions(card, _room_facts())
 		return
 	_set_room_state("complete")
 	_add_room_actions(card, "complete", "turn", _room_facts())

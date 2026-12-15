@@ -25,6 +25,8 @@ var stack_layer := 61
 var root: Control
 var body: Control
 var compact := false
+## A safe area under 800 high (every phone's landscape): a page with a full card uses its tighter sizes.
+var short := false
 var _margin: MarginContainer
 var _title: Label
 var _subtitle: Label
@@ -135,8 +137,10 @@ func _layout() -> void:
 	var tall := SafeArea.centred(safe.size.y, SafeArea.PAGE_HEIGHT, 12 if now_compact else 16)
 	SafeArea.pad(_margin, rect, safe, side, tall, side, tall)
 	_title.add_theme_font_size_override("font_size", 40 if now_compact else 50)
-	if now_compact != compact or body.get_child_count() == 0:
+	var now_short := safe.size.y < 800.0
+	if now_compact != compact or now_short != short or body.get_child_count() == 0:
 		compact = now_compact
+		short = now_short
 		Kit.clear(body)
 		_build()
 		# A page whose lists scroll on their own (Kit.scrolling_list) does not scroll as well: never a scroll inside a scroll.

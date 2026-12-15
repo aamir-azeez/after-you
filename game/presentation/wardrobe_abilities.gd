@@ -258,6 +258,9 @@ class Bar extends Control:
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+	## A track and its fill with softly rounded corners (smooth edges); the fill never leaves the track.
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), BAR_BACK, true)
-		if fill > 0.0: draw_rect(Rect2(Vector2.ZERO, Vector2(size.x * fill, size.y)), BAR_FILL, true)
+		var radius := int(minf(size.y * 0.4, 5.0))
+		draw_style_box(ThemeRules.rounded(BAR_BACK, radius), Rect2(Vector2.ZERO, size))
+		var filled := clampf(fill, 0.0, 1.0) * size.x
+		if filled > 0.0: draw_style_box(ThemeRules.rounded(BAR_FILL, mini(radius, int(filled / 2.0))), Rect2(Vector2.ZERO, Vector2(filled, size.y)))

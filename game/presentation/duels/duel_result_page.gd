@@ -19,6 +19,7 @@ const Seats = preload("res://presentation/duels/public_seats.gd")
 const Backdrop = preload("res://presentation/duels/duel_result_backdrop.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const PeopleStrip = preload("res://presentation/kit/people_strip.gd")
+const XpLine = preload("res://presentation/xp_line.gd")
 
 signal watch_requested(view: Dictionary, control: Control)
 ## Watch their run: the other pair's run, after a friend duel (services/duel_their_run.gd).
@@ -48,7 +49,14 @@ var person_add: Callable
 var person_view: Callable
 ## A tapped pip: `view_player`(index, slot) opens that player's overview, your own too (duels_flow.gd _view_seat).
 var view_player: Callable
+## The XP row (presentation/xp_line.gd) for this duel's `pay.xp` ({gain, total, level}, when the server's receipt carries it):
+## `xp_scope` {server, owner} reads the level rules; `xp_motion` {reduced, on_level} plays its beat on the first showing only.
+var xp_scope: Dictionary = {}
+var xp_motion: Dictionary = {}
+var _xp_played := false
 var _column: VBoxContainer
+var _content: VBoxContainer
+var _buttons: HBoxContainer
 var _backdrop: Control
 
 func page_name() -> String: return "DuelResult"
@@ -66,10 +74,15 @@ func show_result(next: Dictionary, paid: Dictionary = {}, bonus: Dictionary = {}
 func _build() -> void:
 	_column = VBoxContainer.new()
 	_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	# Tight rows, so the larger pips and three buttons fit a 720 high screen.
 	_column.add_theme_constant_override("separation", 4)
 	body.add_child(_column)
+	# The content centres in the room above the buttons, which stay at the page's bottom.
+	_content = VBoxContainer.new()
+	_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_content.alignment = BoxContainer.ALIGNMENT_CENTER
+	_content.add_theme_constant_override("separation", 4)
+	_column.add_child(_content)
 	_render()
 
 ## Breathing room between the stacked rows (the column itself stays tight).
@@ -79,22 +92,27 @@ func _gap(height: int) -> Control:
 	return spacer
 
 func _render() -> void:
-	Kit.clear(_column)
+	Kit.clear(_content)
+	if is_instance_valid(_buttons):
+		_column.remove_child(_buttons)
+		_buttons.queue_free()
 	if view.is_empty(): return
 	var key := str(view.chapter)
 	var paid := DuelModel.pay_lines(pay, win_bonus, show_boost, view.kind == "ghost", held)
+	# The XP row first: its first showing plays the beat once, a redraw shows it settled.
+	var xp := _xp()
 	# The full page (Pollen card too) stays tight so it still fits; the roomy gaps only where there is space.
-	var roomy: bool = not (show_pollen and not paid.lines.is_empty())
+	var roomy: bool = not short and not (show_pollen and not paid.lines.is_empty())
 	set_title("", "")
 	if is_instance_valid(_backdrop): _backdrop.show_chapter(_picture_key())
-	var title := Kit.text(DuelModel.result_title(view, name_of), 46 if not compact else 40, UiTokens.CREAM, true)
+	var title := Kit.text(DuelModel.result_title(view, name_of), 46 if not short else 40, UiTokens.CREAM, true)
 	title.name = "DuelResultHeadline"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_column.add_child(title)
-	var chapter := Kit.text(RoomChapterTitle.title(key, str(Registry.descriptor(key).get("title", key))), 24, UiTokens.SOFT, true)
+	_content.add_child(title)
+	var chapter := Kit.text(RoomChapterTitle.title(key, str(Registry.descriptor(key).get("title", key))), 24 if not short else 22, UiTokens.SOFT, true)
 	chapter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_column.add_child(chapter)
-	if roomy: _column.add_child(_gap(10))
+	_content.add_child(chapter)
+	if roomy: _content.add_child(_gap(10))
 	var cards := HBoxContainer.new()
 	cards.alignment = BoxContainer.ALIGNMENT_CENTER
 	cards.add_theme_constant_override("separation", 18)
@@ -102,46 +120,50 @@ func _render() -> void:
 	for index: int in [view.mine, 1 - view.mine]:
 		var won: bool = result is Dictionary and ((result.outcome == "won" and index == view.mine) or (result.outcome == "lost" and index != view.mine))
 		cards.add_child(_card(index, won))
-	_column.add_child(cards)
+	_content.add_child(cards)
 	# The gap, then why a public win counts toward no goal, in one line that wraps so the page still fits a phone.
 	var line := (DuelModel.result_line(view, name_of) + " " + (DuelModel.goal_line(win_bonus) if show_fruits else "")).strip_edges()
 	if not line.is_empty():
-		var gap := Kit.wrapped(line, 22, UiTokens.SOFT, true)
+		var gap := Kit.wrapped(line, 22 if not short else 20, UiTokens.SOFT, true)
 		gap.name = "DuelResultLine"
-		if roomy: _column.add_child(_gap(12))
+		if roomy: _content.add_child(_gap(12))
 		gap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		_column.add_child(gap)
+		_content.add_child(gap)
+	# What stands beside the Pollen card: the people met, then the XP row under them.
+	var side := VBoxContainer.new()
+	side.name = "DuelPollenSide"
+	side.size_flags_vertical = Control.SIZE_SHRINK_END
+	side.add_theme_constant_override("separation", 8)
 	var strip := _people()
-	if show_pollen and not paid.lines.is_empty():
-		var card := _pollen(paid)
-		if strip == null:
-			_column.add_child(card)
-		else:
-			# The strip stands right of the Pollen card, as the board draws it.
-			var beside := HBoxContainer.new()
-			beside.name = "DuelPollenBeside"
-			beside.alignment = BoxContainer.ALIGNMENT_CENTER
-			beside.add_theme_constant_override("separation", 14)
-			beside.add_child(card)
-			strip.size_flags_vertical = Control.SIZE_SHRINK_END
-			beside.add_child(strip)
-			_column.add_child(beside)
-			strip = null
-	if strip != null: _column.add_child(strip)
+	if strip != null: side.add_child(strip)
+	if xp != null:
+		xp.custom_minimum_size.x = 330.0 if compact else 400.0
+		side.add_child(xp)
+	var card: Control = _pollen(paid) if show_pollen and not paid.lines.is_empty() else null
+	if card != null and side.get_child_count() > 0:
+		# The side stands right of the Pollen card, as the board draws it.
+		var beside := HBoxContainer.new()
+		beside.name = "DuelPollenBeside"
+		beside.alignment = BoxContainer.ALIGNMENT_CENTER
+		beside.add_theme_constant_override("separation", 14)
+		beside.add_child(card)
+		beside.add_child(side)
+		_content.add_child(beside)
+	elif card != null:
+		_content.add_child(card)
+	elif side.get_child_count() > 0:
+		side.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		_content.add_child(side)
 	if show_pollen and not str(paid.note).is_empty():
-		# Why the held duel extra was not paid, with its amount beside the Pollen mark.
-		var note := HBoxContainer.new()
+		# Why the held duel bonus was not paid, in one short line.
+		var note := Kit.text(str(paid.note), 19, UiTokens.SOFT)
 		note.name = "DuelHeldNote"
-		note.alignment = BoxContainer.ALIGNMENT_CENTER
-		note.add_theme_constant_override("separation", 8)
-		note.add_child(Kit.text(str(paid.note), 19, UiTokens.SOFT))
-		note.add_child(PollenMark.beside(19))
-		note.add_child(Kit.text(PollenMoney.grouped(int(paid.note_amount)), 19, UiTokens.SOFT, true))
-		_column.add_child(note)
-	if roomy: _column.add_child(_gap(12))
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 22)
+		note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_content.add_child(note)
+	_buttons = HBoxContainer.new()
+	_buttons.name = "DuelResultButtons"
+	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_buttons.add_theme_constant_override("separation", 22)
 	# Three buttons share the row when the other pair's run can be watched too.
 	var theirs := DuelModel.their_run_ready(view)
 	var width := 300 if theirs else 400
@@ -151,20 +173,29 @@ func _render() -> void:
 		Kit.icon_on(watch, PLAY_ICON, true, 34)
 		watch.custom_minimum_size.x = width
 		watch.pressed.connect(func(): watch_requested.emit(view, watch))
-		buttons.add_child(watch)
+		_buttons.add_child(watch)
 	if theirs:
 		var their := Kit.button(PlayerCopy.DUEL_WATCH_THEIRS, Callable(), false, 56)
 		their.name = "DuelWatchTheirs"
 		Kit.icon_on(their, PLAY_ICON, true, 34)
 		their.custom_minimum_size.x = width
 		their.pressed.connect(func(): their_run_requested.emit(view, their))
-		buttons.add_child(their)
+		_buttons.add_child(their)
 	var back := Kit.button(PlayerCopy.DUEL_BACK_TO_DUELS, close, true, 56)
 	back.name = "DuelBackToDuels"
 	back.custom_minimum_size.x = width
 	back.add_theme_font_size_override("font_size", 24)
-	buttons.add_child(back)
-	_column.add_child(buttons)
+	_buttons.add_child(back)
+	# Pinned under the content, at the page's bottom.
+	_column.add_child(_buttons)
+
+## The XP row for this duel's receipt (`pay.xp`), or null while the server sends none. The beat plays once.
+func _xp() -> Control:
+	var told: Variant = pay.get("xp")
+	if not told is Dictionary: return null
+	var row := XpLine.for_scope(xp_scope, {"xp": told}, UiTokens.SOFT, {} if _xp_played else xp_motion)
+	if row != null: _xp_played = true
+	return row
 
 ## The strip of the people met in this duel, or null (profiles off, or nobody to list).
 func _people() -> Control:
@@ -195,12 +226,12 @@ func _card(index: int, won: bool) -> Control:
 	column.add_child(head)
 	var middle := HBoxContainer.new()
 	middle.add_theme_constant_override("separation", 14)
-	var pips: Control = Kit.pips(Vector2(84, 100) if not compact else Vector2(70, 84), DuelModel.members(view, index), me, DuelModel.looks(view, index), 4, Kit.PipOutfit.STAGE, Kit.PipStage.CELEBRATE if won else Kit.PipStage.REST_FACE, _tap_for(index)) if not DuelModel.is_public(view) else _public_pips(index, won)
+	var pips: Control = Kit.pips(Vector2(84, 100) if not short else Vector2(70, 84), DuelModel.members(view, index), me, DuelModel.looks(view, index), 4, Kit.PipOutfit.STAGE, Kit.PipStage.CELEBRATE if won else Kit.PipStage.REST_FACE, _tap_for(index)) if not DuelModel.is_public(view) else _public_pips(index, won)
 	if index == 1 and view.kind == "ghost": pips.modulate = Color(1, 1, 1, 0.55)
 	middle.add_child(pips)
 	# An ended duel's lanes show whole times (DuelModel.lane compares only while it runs).
 	var lane := DuelModel.lane(view, index)
-	var time := Kit.text(DuelModel.time_text(int(lane.ticks)), 54 if not compact else 46, UiTokens.CREAM, true)
+	var time := Kit.text(DuelModel.time_text(int(lane.ticks)), 54 if not short else 46, UiTokens.CREAM, true)
 	time.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# The retries and extra turns the time holds, as the coral chip under it (board C).
@@ -236,7 +267,7 @@ func _public_pips(index: int, won: bool) -> Control:
 		if view_player.is_valid():
 			if not seats[slot].get("open", false): tap = func() -> void: view_player.call(index, slot)
 		elif DuelModel.seat_stranger(view, index, slot): tap = func() -> void: stranger_requested.emit(view, index, slot)
-		var made := Seats.seat(seats[slot], slot, 84.0 if not compact else 70.0, false, tap, 15, true, Kit.PipStage.CELEBRATE if won else Kit.PipStage.REST_FACE)
+		var made := Seats.seat(seats[slot], slot, 84.0 if not short else 70.0, false, tap, 15, true, Kit.PipStage.CELEBRATE if won else Kit.PipStage.REST_FACE)
 		made.name = "ResultSeat%d_%d" % [index, slot]
 		pair.add_child(made)
 	return pair

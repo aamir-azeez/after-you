@@ -413,23 +413,24 @@ static func checking_line(view: Dictionary) -> String:
 ## server sends only on the race that paid it.
 ## `with_boost`: false where this build names no Full Journey (services/pollen_surfaces.gd); the boost then folds into the turns' line.
 ## `held`: a public duel's held duel extra (services/duels_client.gd): paid, it is one more line in the
-## total; not paid, it comes back as `note` with its amount, outside the total.
+## total; not paid, it comes back as `note` (one short line saying why), outside the total.
 static func pay_lines(pay: Dictionary, bonus: Dictionary, with_boost: bool = true, ghost: bool = false, held: Dictionary = {}) -> Dictionary:
 	var lines: Array = []
 	var note := ""
 	if not pay.is_empty() and int(pay.turns) > 0:
 		var boosted := with_boost and int(pay.boost) > 0
 		lines.append([PlayerCopy.DUEL_PAY_TURNS, int(pay.plain) + int(pay.blooms) + (0 if boosted else int(pay.boost))])
-		if int(pay.duel) > 0: lines.append([PlayerCopy.DUEL_PAY_PREMIUM % int(pay.duel_percent), int(pay.duel)])
+		# A public duel holds its whole duel bonus (the `held` line below), so it never shows a second one.
+		if int(pay.duel) > 0 and int(held.get("amount", 0)) <= 0: lines.append([PlayerCopy.DUEL_PAY_PREMIUM % int(pay.duel_percent), int(pay.duel)])
 		if boosted: lines.append([Breakdown.boost_label(int(pay.boost_percent)), int(pay.boost)])
 	if not bonus.is_empty():
 		lines.append([PlayerCopy.DUEL_PAY_GHOST_FIRST if ghost else PlayerCopy.DUEL_PAY_WIN if bonus.counted else _bonus_note(str(bonus.reason)), int(bonus.amount)])
 	if int(held.get("amount", 0)) > 0:
-		if held.get("state") == "paid": lines.append([PlayerCopy.PUBLIC_HELD_PAID, int(held.amount)])
+		if held.get("state") == "paid": lines.append([PlayerCopy.PUBLIC_DUEL_BONUS, int(held.amount)])
 		elif held.get("state") == "forfeit": note = held_note(str(held.get("reason", "")))
 	var total := 0
 	for line: Array in lines: total += int(line[1])
-	return {"lines": lines, "total": total, "note": note, "note_amount": int(held.get("amount", 0)) if not note.is_empty() else 0}
+	return {"lines": lines, "total": total, "note": note}
 
 ## Why a public duel win counts toward no Fruits goal (services/duels_client.gd `goal_reason`, the
 ## server's farming guard: past two wins over the same pair a week), else "".

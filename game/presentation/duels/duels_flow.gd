@@ -932,6 +932,8 @@ func _open_result(view: Dictionary) -> void:
 	page.show_pollen = _surfaces().earning_visible() and host.relay_session != null and host.relay_session.pollen_supported()
 	var spends: Variant = host.get("fruit_spend_flow")
 	page.show_fruits = spends is Node and spends.visible()
+	page.xp_scope = host._names_scope() if host.has_method("_names_scope") else {}
+	page.xp_motion = {"reduced": _reduced_motion(), "on_level": func() -> void: Soundscape.play_on(host, "ui_level_up")}
 	page.view = view
 	page.watch_requested.connect(func(next: Dictionary, control: Control) -> void: _play(next))
 	page.their_run_requested.connect(func(next: Dictionary, _control: Control) -> void: _watch_theirs(page, next))
@@ -948,6 +950,10 @@ func _open_result(view: Dictionary) -> void:
 	if cue.is_empty() or not client().bell_due(answer.duel): return
 	client().mark_rung(str(answer.duel.duel_id))
 	Soundscape.play_on(host, cue)
+
+func _reduced_motion() -> bool:
+	var saves: Variant = host.get("saves")
+	return saves != null and bool(saves.data.settings.get("reduced_motion", false))
 
 ## Plays the other pair's run in the shared replay viewer, from this phone's
 ## copy or fetched once (services/duels_client.gd their_run); the result page

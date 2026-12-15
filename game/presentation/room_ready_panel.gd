@@ -8,10 +8,13 @@ const SHADE := Color(0.055, 0.17, 0.16, 0.8)
 const SHADE_FADE := 72.0
 var scene_space: Control
 var actions: VBoxContainer
+## The actions pinned under the scrolling content, at the panel's bottom (the finished chapter's buttons).
+var footer: VBoxContainer
 var header: HBoxContainer
 ## The page's left column: the stage text, the scene and the envelope under it.
 var introduction: VBoxContainer
 var short_layout := false
+var _panel: PanelContainer
 
 func build(chapter: String, turn: String, hint: String, heading_font: Font, back: Callable) -> VBoxContainer:
 	# Empty turn/hint text omits those rows.
@@ -61,6 +64,7 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	introduction.add_child(scene_space)
 	_add_title_shade()
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.name = "RoomActionsPanel"
 	panel.custom_minimum_size.x = 380
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -75,12 +79,21 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	for edge: String in ["left","right","top","bottom"]:
 		inset.add_theme_constant_override("margin_"+edge,padding)
 	panel.add_child(inset)
+	var stack := VBoxContainer.new()
+	stack.add_theme_constant_override("separation", 12)
+	stack.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	inset.add_child(stack)
 	var scroll := ScrollContainer.new()
 	scroll.name = "RoomActionsScroll"
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	inset.add_child(scroll)
+	stack.add_child(scroll)
+	footer = VBoxContainer.new()
+	footer.name = "RoomActionsFooter"
+	footer.add_theme_constant_override("separation", 12)
+	footer.visible = false
+	stack.add_child(footer)
 	actions = VBoxContainer.new()
 	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_theme_constant_override("separation",12 if short_layout else 16)
@@ -92,18 +105,28 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 		# viewport owns only the overflow left after that.
 		var row := get_viewport_rect().size.y-56-header.get_combined_minimum_size().y-24
 		var gaps := maxi(actions.get_children().filter(func(child: Node) -> bool: return child is Control and child.visible).size()-1,0)
-		var loose := actions.get_combined_minimum_size().y+(16-actions.get_theme_constant("separation"))*gaps
+		# The pinned footer keeps its own room; the scroll gets what is left above it.
+		var pinned := footer.get_combined_minimum_size().y+stack.get_theme_constant("separation") if footer.visible else 0.0
+		var loose := actions.get_combined_minimum_size().y+(16-actions.get_theme_constant("separation"))*gaps+pinned
 		var tight := short_layout or loose > row-56
 		var pad := 20 if tight else 28
 		if actions.get_theme_constant("separation") != (12 if tight else 16):
 			actions.add_theme_constant_override("separation",12 if tight else 16)
 			for edge: String in ["left","right","top","bottom"]:
 				inset.add_theme_constant_override("margin_"+edge,pad)
-		scroll.custom_minimum_size.y = minf(actions.get_combined_minimum_size().y,maxf(0,row-2*pad))
+		scroll.custom_minimum_size.y = minf(actions.get_combined_minimum_size().y,maxf(0,row-2*pad-pinned))
+	footer.minimum_size_changed.connect(fit.call_deferred)
 	actions.minimum_size_changed.connect(fit.call_deferred)
 	columns.resized.connect(fit.call_deferred)
 	fit.call_deferred()
 	return actions
+
+## Gives the panel more of the row (the finished chapter's two columns), leaving the scene the rest.
+## False on a screen too narrow to spare it.
+func widen() -> bool:
+	if get_viewport_rect().size.x < 1100.0: return false
+	_panel.size_flags_stretch_ratio = 2.2
+	return true
 
 ## A soft shade behind the title and hint rows, so they stay readable when the
 ## room camera brings the scene up under them. It reaches the screen's top and

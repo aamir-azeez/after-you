@@ -129,9 +129,12 @@ func _names() -> void:
 	ended.result = {"outcome": "none", "reason": "nobody_joined", "margin_ticks": -1}
 	_check(DuelModel.result_line(ended) == PlayerCopy.PUBLIC_RESULT_NOBODY, "Nobody joined has its own line")
 	var paid := DuelModel.pay_lines({}, {}, true, false, {"amount": 60, "state": "paid", "reason": ""})
-	_check(paid.lines == [[PlayerCopy.PUBLIC_HELD_PAID, 60]] and paid.total == 60, "A paid held extra adds to the total")
+	_check(paid.lines == [[PlayerCopy.PUBLIC_DUEL_BONUS, 60]] and paid.total == 60, "A paid held extra adds to the total")
+	var dual := DuelModel.pay_lines({"turns": 2, "plain": 100, "blooms": 0, "duel": 20, "duel_percent": 20, "boost": 0, "boost_percent": 0, "total": 120}, {}, true, false, {"amount": 60, "state": "paid", "reason": ""})
+	_check(dual.lines.filter(func(line: Array) -> bool: return str(line[0]).begins_with(PlayerCopy.PUBLIC_DUEL_BONUS)).size() == 1, "A public duel shows one Duel bonus row, never a premium and a held one")
+	_check(DuelsClient._pay({"turns": 2, "plain": 100, "blooms": 0, "duel": 0, "duel_percent": 0, "boost": 0, "boost_percent": 0, "total": 100, "xp": {"gain": 25.0, "total": 125.0, "level": 2.0}}).xp == {"gain": 25, "total": 125, "level": 2}, "A duel's pay keeps the XP its receipt carries")
 	var lost := DuelModel.pay_lines({}, {}, true, false, {"amount": 60, "state": "forfeit", "reason": "left"})
-	_check(lost.lines.is_empty() and lost.note == PlayerCopy.PUBLIC_HELD_LEFT and lost.note_amount == 60, "A forfeited held extra says why, outside the total")
+	_check(lost.lines.is_empty() and lost.note == PlayerCopy.PUBLIC_HELD_LEFT, "A forfeited duel bonus says why in one line, outside the total")
 
 # The switch as the phone keeps it -----------------------------------------------
 

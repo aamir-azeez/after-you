@@ -43,6 +43,11 @@ static func build(receipt: Dictionary, rules: Dictionary, ink: Color, motion: Di
 	if int(after.level) > int(before.level): beat.set_meta(LEVELED, int(after.level))
 	return beat
 
+## The row for a receipt as `scope` ({server, owner}) reads its rules, or null: the one call every end screen makes.
+static func for_scope(scope: Dictionary, receipt: Dictionary, ink: Color, motion: Dictionary = {}) -> Control:
+	if scope.is_empty(): return null
+	return build(receipt, PlayerLevel.shared().rules(str(scope.server), str(scope.owner)), ink, motion)
+
 ## The bar's fill for a progress, 0 to 1.
 static func fraction(progress: Dictionary) -> float:
 	return Beat.fraction(progress)

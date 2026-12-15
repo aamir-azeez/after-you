@@ -53,6 +53,7 @@ const ExpiredGames = preload("res://services/expired_games.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const WalletReply = preload("res://services/wallet_reply.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
+const PlayerLevel = preload("res://services/player_level.gd")
 const PREFIX := "/v1/duels"
 const SAVE_PATH := "user://duels.json"
 const GHOSTS_KEEP_MS := 60_000
@@ -672,6 +673,9 @@ static func _pay(value: Variant) -> Dictionary:
 	if value.has("held"):
 		if not Typed.whole_number(value.held): return {}
 		pay["held"] = int(value.held)
+	# The XP the duel gave, when the server's receipt carries it (the end page's XP row); an odd one is dropped.
+	var xp := PlayerLevel.checked_xp(value.get("xp"))
+	if not xp.is_empty(): pay["xp"] = xp
 	return pay
 
 ## A public duel's held duel extra for this player: {amount, state running|paid|forfeit, reason}, or {}.

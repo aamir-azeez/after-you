@@ -94,6 +94,7 @@ duel_room 6.7
 duels 6
 duels_flow 23
 empty_state 55.7
+end_fit 10
 end_reactions 12.7
 ending_marsh 15.7
 ending_play_1 55.3

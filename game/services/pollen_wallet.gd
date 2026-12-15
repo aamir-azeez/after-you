@@ -50,6 +50,10 @@ const ITEM_PATTERN := "^[a-z0-9_]{1,40}$"
 const HASH_PATTERN := "^[a-f0-9]{64}$"
 ## Where a room's first clear is kept among the results, in place of a turn's recording hash.
 const ROOM_CLEAR := "room-clear"
+## A chapter's first solo clear is kept among the results too: under this room id (22 characters, as a room's), its
+## `recording_hash` SOLO_CLEAR + the chapter key. Its receipt carries the XP the clear gave, for the solo end card.
+const SOLO_ROOM := "solo-first-clear-level"
+const SOLO_CLEAR := "solo-"
 
 ## A result was kept for one of this player's turns, or for a room's first clear
 ## (`recording_hash` ROOM_CLEAR): a screen still up for it may show its line now.
@@ -404,6 +408,7 @@ func settle_clear(server: String, owner: String, key: String, answer: Variant) -
 	if scope.is_empty() or not answer is Dictionary or not key in scope.clears: return
 	scope.clears.erase(key)
 	var room := ""
+	var solo := ""
 	if answer.get("status") in ["credited", "refused"]:
 		_remember_cleared(scope, key)
 		var receipt := checked_receipt(answer.get("receipt"))
@@ -421,11 +426,18 @@ func settle_clear(server: String, owner: String, key: String, answer: Variant) -
 			var line := {"earned": earned, "balance": receipt.balance, "clears": lines}
 			# Achievements this claim paid show on the room's end card with its first clear.
 			if receipt.has("fruits"): line["fruits"] = receipt.fruits
+			# The XP the clear gave (the friend of the player whose turn finished the room has it only here).
+			if receipt.has("xp"): line["xp"] = receipt.xp
 			_keep_result(scope, room, ROOM_CLEAR, line)
+		# A chapter's first solo clear: its XP, for the solo end card.
+		if key.begins_with("level:") and receipt.has("xp"):
+			solo = SOLO_CLEAR + key.substr(6)
+			_keep_result(scope, SOLO_ROOM, solo, {"earned": 0, "balance": receipt.balance, "clears": [], "xp": receipt.xp})
 	else:
 		scope.clears.append(key)
 	_save()
 	if not room.is_empty(): result_noted.emit(server, owner, room, ROOM_CLEAR)
+	if not solo.is_empty(): result_noted.emit(server, owner, SOLO_ROOM, solo)
 
 ## Whether a first clear is settled (tests and the client's queueing).
 func cleared(server: String, owner: String, key: String) -> bool:
@@ -479,7 +491,7 @@ func _load() -> void:
 			scope.claims = scope.claims.slice(maxi(0, scope.claims.size() - MAX_CLAIMS))
 		if value.get("results") is Array:
 			for entry: Variant in value.results:
-				if not entry is Dictionary or not valid_room(entry.get("room_id")) or not (valid_hash(entry.get("recording_hash")) or entry.get("recording_hash") == ROOM_CLEAR): continue
+				if not entry is Dictionary or not valid_room(entry.get("room_id")) or not (valid_hash(entry.get("recording_hash")) or entry.get("recording_hash") == ROOM_CLEAR or str(entry.get("recording_hash", "")).begins_with(SOLO_CLEAR)): continue
 				var receipt := checked_receipt(Typed.as_dict(entry.get("receipt")).merged({"schema_version": 1}))
 				if not receipt.is_empty(): scope.results.append({"room_id": entry.room_id, "recording_hash": entry.recording_hash, "receipt": receipt, "shown": entry.get("shown") != false})
 			scope.results = scope.results.slice(maxi(0, scope.results.size() - MAX_RESULTS))
