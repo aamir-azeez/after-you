@@ -6,6 +6,7 @@ import { CHAPTERS } from "../src/v2/chapters";
 import { forgetFcmAccess, makeGaveUpHint, validGaveUpHint } from "../src/notifications";
 import type { DuelView } from "../src/duels/model";
 import { POLLEN_CLIENT, configJson as baseConfigJson, openCostly } from "./config";
+import { madePublicDuel } from "./public-duel";
 
 // The teammate's give-up push (duels/routes.ts giveUpRoute tellTeammate, player.ts deliverGaveUpNotification): one push to the
 // giver's teammate on the request that ended the duel, never to the giver or the other pair, once per duel. FCM is a mock; synthetic ids only.
@@ -125,6 +126,27 @@ describe("the teammate's give-up push", () => {
     const off = await runningDuel({ token: "synthetic-iphone-hosting-02", headers: iosHeaders("hosting") });
     await ok(giveUp(off.b1, off.duel));
     expect(gaveUpPushes()).toEqual([]);
+  });
+
+  it("a public seat that never entered its room gives up the same way: the side ends, the teammate is pushed and told, and it counts", async () => {
+    const [a1, a2, b1, b2] = await Promise.all([create(), create(), create(), create()]);
+    await register(a1, "a".repeat(22), "synthetic-android-token-a1");
+    await register(a2, "b".repeat(22), "synthetic-android-token-a2");
+    const made = await madePublicDuel([a1, a2, b1, b2].map(account => account.player_id), RELAY);
+    expect(made.public!.seats.some(seat => seat.entered)).toBe(false);
+    const answer = await ok<{ duel: DuelView; left?: boolean }>(giveUp(a2, made as unknown as DuelView));
+    expect(answer.left).toBeUndefined();
+    expect(answer.duel).toMatchObject({ status: "decided", result: { outcome: "lost", reason: "left" } });
+    expect(answer.duel.sides[0]).toMatchObject({ left: true, gave_up_by: 1 });
+    expect(gaveUpPushes().map(message => message.token)).toEqual(["synthetic-android-token-a1"]);
+    // The teammate reads the side as ended by the give up, never as an open spot.
+    const seen = (await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${made.duel_id}`, "GET", a1))).duel;
+    expect(seen.sides[0]).toMatchObject({ left: true, gave_up_by: 1, seats: [{ open: false, you: true }, { open: false, you: false }] });
+    expect(seen.public).toMatchObject({ seats_open: 0 });
+    // The giver's own row counts it toward the cap (rules.ts MAX_GIVE_UPS); the teammate's does not.
+    const giveUps = async (account: Account) => (await env.LEADERBOARD_MEMBERS.getByName(account.player_id).partyRead(Date.now())).give_ups ?? [];
+    expect((await giveUps(a2)).map(item => item.duel_id)).toEqual([made.duel_id]);
+    expect(await giveUps(a1)).toEqual([]);
   });
 
   it("sends nothing with notifications off", async () => {

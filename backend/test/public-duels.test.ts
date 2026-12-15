@@ -180,8 +180,8 @@ describe("public duels", () => {
   });
 
   it("block by seat, leaving the duel for your own partner, and list the block by handle only", async () => {
-    const [poster, lone] = await Promise.all([player(), player()]);
-    const duel = await made([poster, lone], false);
+    const [poster, lone, b1, b2] = await Promise.all([player(), player(), player(), player()]);
+    const duel = await made([poster, lone, b1, b2], false);
     const blocked = await ok<{ blocked: boolean; left: boolean }>(call(`/v1/duels/public/${RELAY}/${duel.duel_id}/block`, "POST", lone, { schema_version: 1, seat: 0 }));
     expect(blocked).toEqual({ schema_version: 1, blocked: true, left: true });
     const list = await ok<{ blocked_players: string[]; duel_blocks: { handle: string; label: string | null }[] }>(call("/v1/safety/blocks", "GET", lone, undefined, ON, { [PUBLIC_DUELS_HEADER]: "1" }));
@@ -373,8 +373,8 @@ describe("public duels", () => {
   });
 
   it("send a friend request by seat only once the duel is over, which the asker's own list does not show until accepted", async () => {
-    const [poster, lone] = await Promise.all([player(), player()]);
-    const posted = await made([poster, lone]);
+    const [poster, lone, b1, b2] = await Promise.all([player(), player(), player(), player()]);
+    const posted = await made([poster, lone, b1, b2]);
     const ask = () => call(`/v1/duels/public/${RELAY}/${posted.duel_id}/friend`, "POST", lone, { schema_version: 1, seat: 0 });
     expect((await errorOf(ask())).code).toBe("duel_not_over");
     await rewriteDuel(posted.duel_id, duel => { duel.status = "unfinished"; duel.result = { winner: null, reason: "stalled", decided_ms: Date.now(), margin_ticks: null }; });
@@ -390,7 +390,7 @@ describe("public duels", () => {
   it("share one limit of 30 with friend duels and ghost races: a friend challenge past it is refused, and so is a race", async () => {
     const [a1, a2, b1, b2] = await Promise.all([player(), player(), player(), player()]);
     await partner(a1, a2); await partner(b1, b2); await befriend(a1, b1);
-    for (let index = 0; index < MAX_DUELS_PER_PAIR; index++) await made([a1]);
+    for (let index = 0; index < MAX_DUELS_PER_PAIR; index++) await made([a1, a2, b1, b2]);
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", a1))).public).toMatchObject({ running: MAX_DUELS_PER_PAIR });
     const challenge = call("/v1/duels/challenge", "POST", a1, { schema_version: 1, idempotency_key: crypto.randomUUID(), friend: b1.player_id, board: RELAY });
     expect((await errorOf(challenge)).code).toBe("duel_limit_reached");

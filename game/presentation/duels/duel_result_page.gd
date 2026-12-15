@@ -257,17 +257,16 @@ func _tap_for(index: int) -> Callable:
 	if not view_player.is_valid(): return Callable()
 	return func(slot: int) -> void: view_player.call(index, slot)
 
-## A public side's pips (public_seats.gd), any filled seat tappable (their overview, else a stranger's card).
+## A public side's pips (public_seats.gd), any seat tappable (their overview, else a stranger's card).
 func _public_pips(index: int, won: bool) -> Control:
 	var seats := Seats.view_seats(view, index, me, name_of)
 	var pair := HBoxContainer.new()
 	pair.add_theme_constant_override("separation", 4)
 	for slot in range(2):
 		var tap := Callable()
-		if view_player.is_valid():
-			if not seats[slot].get("open", false): tap = func() -> void: view_player.call(index, slot)
+		if view_player.is_valid(): tap = func() -> void: view_player.call(index, slot)
 		elif DuelModel.seat_stranger(view, index, slot): tap = func() -> void: stranger_requested.emit(view, index, slot)
-		var made := Seats.seat(seats[slot], slot, 84.0 if not short else 70.0, false, tap, 15, true, Kit.PipStage.CELEBRATE if won else Kit.PipStage.REST_FACE)
+		var made := Seats.seat(seats[slot], slot, 84.0 if not short else 70.0, tap, 15, true, Kit.PipStage.CELEBRATE if won else Kit.PipStage.REST_FACE)
 		made.name = "ResultSeat%d_%d" % [index, slot]
 		pair.add_child(made)
 	return pair

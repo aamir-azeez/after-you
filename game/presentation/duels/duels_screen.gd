@@ -565,13 +565,11 @@ func _lane(view: Dictionary, index: int) -> Control:
 	# The pair ahead shows its time after as many turns as the pair behind; its dots say how many (DuelModel.lane).
 	var lane := DuelModel.lane(view, index)
 	column.add_child(Kit.lane_dots(lane, TILE_WIDTH * 0.5 - 24.0, 10.0))
-	# An open pair has no time yet (board 5C).
-	var nobody := DuelModel.open_seats(view, index) == 2
-	var time := Kit.text(PlayerCopy.PUBLIC_NOBODY_YET if nobody else DuelModel.time_text(int(lane.ticks)), 16 if nobody else 24, UiTokens.SOFT if nobody else UiTokens.CREAM, not nobody)
+	var time := Kit.text(DuelModel.time_text(int(lane.ticks)), 24, UiTokens.CREAM, true)
 	time.name = "TileTime%d" % index
 	time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	# The retries and extra turns the time holds, as the coral chip beside it (board A).
-	var chip := null if nobody else Kit.penalty_chip(lane, 11)
+	var chip := Kit.penalty_chip(lane, 11)
 	if chip == null:
 		column.add_child(time)
 	else:
@@ -584,7 +582,7 @@ func _lane(view: Dictionary, index: int) -> Control:
 	return column
 
 ## `pair` (a side's two pips) with each other player's pip behind a quiet button that opens their overview
-## (view_player; kit/profile_tap.gd). Yours, an open seat and a ghost's stand-in stay plain.
+## (view_player; kit/profile_tap.gd). Yours and a ghost's stand-in stay plain.
 func _viewable(pair: Control, view: Dictionary, index: int) -> Control:
 	if not view_player.is_valid(): return pair
 	var people: Array = DuelModel.people(view, me, name_of)
@@ -597,7 +595,7 @@ func _viewable(pair: Control, view: Dictionary, index: int) -> Control:
 		pair.move_child(tapped, slot)
 	return pair
 
-## A public side on a tile: pips and dashed rings, no names (public_seats.gd).
+## A public side on a tile: pips, no names (public_seats.gd).
 func _public_pips(view: Dictionary, index: int) -> Control:
 	var seats := Seats.view_seats(view, index, me, name_of)
 	var pair := HBoxContainer.new()
@@ -605,7 +603,7 @@ func _public_pips(view: Dictionary, index: int) -> Control:
 	pair.add_theme_constant_override("separation", 4)
 	pair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for slot in range(2):
-		pair.add_child(Seats.seat(seats[slot], slot, 36.0, false, Callable(), 13, false))
+		pair.add_child(Seats.seat(seats[slot], slot, 36.0, Callable(), 13, false))
 	return pair
 
 func _ghost_row() -> Control:

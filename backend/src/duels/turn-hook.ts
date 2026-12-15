@@ -59,9 +59,8 @@ export function ownProof(room: RoomSnapshotV2, encode?: (checkpoint: CheckpointV
 /**
  * Whose move the room waits for. The room names the guest's slot by its guest, and a host may play the
  * first turn before the partner joins, so a friend duel's or ghost race's room with no guest yet waits
- * for the pair's other member, whom the link names. A public room's other seat may still be open or
- * not yet entered (public.ts enterSeat), so it stays as the room says, and views point at that seat
- * (public.ts publicWaitingSlot).
+ * for the pair's other member, whom the link names. A public room's other seat may not be entered yet
+ * (public.ts enterSeat), so it stays as the room says, and views point at that seat (public.ts publicWaitingSlot).
  */
 function nextPlayer(room: RoomSnapshotV2, link: DuelLink): string | null {
   if (room.active_player_id !== null || room.guest_id !== null || link.public || link.members.length !== 2 || !link.members.includes(room.host_id)) return room.active_player_id;

@@ -786,7 +786,7 @@ func _open_duel(view: Dictionary) -> void:
 		if synced.get("ok", false): _show_duel(page, synced.duel)
 
 ## Give up on the open duel's page (backend duels/model.ts giveUp), one at a time. One pip's tap ends
-## the duel for the pair: the answer swaps in the result, and a public spot given back closes the page.
+## the duel for the pair: the answer swaps in the result.
 func _give_up(page: CanvasLayer, view: Dictionary) -> void:
 	if _offline() or _giving_up: return
 	_giving_up = true
@@ -799,11 +799,6 @@ func _give_up(page: CanvasLayer, view: Dictionary) -> void:
 		_toast_failure(answer)
 		var fresh: Dictionary = await client().duel(view.board, view.duel_id)
 		if fresh.get("ok", false): _show_duel(page, fresh.duel)
-		return
-	# A public seat given back before its room was entered: this player is out of the duel.
-	if answer.get("left", false) and (answer.duel as Dictionary).is_empty():
-		if is_instance_valid(page): page.close()
-		_refresh()
 		return
 	_show_duel(page, answer.duel)
 
@@ -821,8 +816,6 @@ func _read_duel(page: CanvasLayer, ticket: Dictionary) -> void:
 ## before Give up, changes nothing.
 func _show_duel(page: CanvasLayer, duel: Dictionary) -> void:
 	if not is_instance_valid(page) or not page.alive() or int(duel.updated_ms) < int(page.view.get("updated_ms", 0)): return
-	# A public duel whose open seat beside you just filled says so, once, quietly.
-	if duel.status == "running" and DuelModel.open_seats(duel, duel.mine) < DuelModel.open_seats(page.view, page.view.get("mine", 0)): host._toast(PlayerCopy.PUBLIC_PARTNER_JOINED)
 	if duel.status == "running":
 		page.show_duel(duel)
 	else:

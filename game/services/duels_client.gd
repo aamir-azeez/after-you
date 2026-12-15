@@ -22,7 +22,7 @@ extends RefCounted
 ##   so only offered items ever show. A server without them reads as the default.
 ## - public duels (services/public_duels_client.gd): a public duel is a friend
 ##   duel made by the match queue. Its view carries `public` and each side
-##   `seats` ({open, you, label}); members hold ids only for this player and the
+##   `seats` ({you, label}); members hold ids only for this player and the
 ##   players this phone already knows, so a stranger is a seat, never an id. Its
 ##   room is kept as kind "public" (public_room()), which room screens read to
 ##   offer no friend request, nickname or photo on the stand-in partner. The
@@ -196,21 +196,9 @@ func act(board: String, duel_id: String, action: String) -> Dictionary:
 	return _duel_answer(response)
 
 ## Give up on a running duel (backend duels/routes.ts give-up): it ends the duel for this pair at once.
-## A public seat never entered is given back: {ok, duel: {}, left: true}, and this player is no longer
-## in the duel, so it leaves the kept lobby.
 func give_up(board: String, duel_id: String) -> Dictionary:
 	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_POST, "%s/%s/%s/give-up" % [PREFIX, board, duel_id], {"schema_version": 1})
-	var data: Variant = response.get("data")
-	if response.get("ok", false) and data is Dictionary and data.get("duel") == null and Typed.equal(data.get("left"), true):
-		_drop_from_lobby(duel_id)
-		return {"ok": true, "duel": {}, "left": true}
 	return _duel_answer(response)
-
-func _drop_from_lobby(duel_id: String) -> void:
-	if _lobby.is_empty(): return
-	var kept := _lobby.duplicate()
-	kept.duels = (_lobby.get("duels", []) as Array).filter(func(view: Dictionary) -> bool: return view.duel_id != duel_id)
-	_lobby = kept
 
 ## {ok, parts} for the other pair's run in friend duel `view`, in chapter `chapter_key`,
 ## or {ok: false, code}. The phone's own copy plays first; otherwise the server's
@@ -309,7 +297,7 @@ func _party(action: String, body: Dictionary) -> Dictionary:
 func _partner_seat(own: Dictionary) -> Dictionary:
 	var seats: Array = own.get("seats", [])
 	for slot in range(mini(2, seats.size())):
-		if seats[slot].get("you", false) or seats[slot].get("open", false): continue
+		if seats[slot].get("you", false): continue
 		var id: Variant = own.members[slot]
 		return {"label": str(seats[slot].get("label", "")), "friend": str(id) if id is String and id != _owner else ""}
 	return {"label": "", "friend": ""}
@@ -541,12 +529,12 @@ static func valid_view(value: Variant) -> Dictionary:
 	var kept := {"duel_id": value.duel_id, "chapter": value.board, "board": value.board, "kind": value.kind, "status": value.status, "steps": int(value.steps),
 		"mine": int(mine), "sides": sides, "ghost": kept_ghost, "result": kept_result, "eligible": Typed.equal(value.get("eligible"), true),
 		"created_ms": int(value.get("created_ms", 0)), "updated_ms": int(value.get("updated_ms", 0)), "ends_at": _ticks_after(value.get("ends_in_ms"))}
-	# A public duel: its list times, and every side's seats (a friend duel has none).
+	# A public duel: when it was made, and every side's seats (a friend duel has none).
 	var public: Variant = value.get("public")
 	if public != null:
-		if value.kind != "friend" or not public is Dictionary or not Typed.whole_number(public.get("posted_ms")) or not Typed.whole_number(public.get("open_until_ms")) or not Typed.whole_number(public.get("seats_open")): return {}
+		if value.kind != "friend" or not public is Dictionary or not Typed.whole_number(public.get("posted_ms")): return {}
 		if sides.any(func(side: Variant) -> bool: return not side is Dictionary or not side.has("seats")): return {}
-		kept["public"] = {"posted_ms": int(public.posted_ms), "open_until_ms": int(public.open_until_ms), "seats_open": int(public.seats_open)}
+		kept["public"] = {"posted_ms": int(public.posted_ms)}
 	return kept
 
 static func _side(value: Variant) -> Dictionary:
@@ -563,16 +551,16 @@ static func _side(value: Variant) -> Dictionary:
 	# The pip who gave up (a slot), on a side that gave up: the teammate's notice and the result line name them.
 	var by: Variant = value.get("gave_up_by")
 	side["gave_up_by"] = int(by) if Typed.whole_number(by) and int(by) < 2 else -1
-	# A public duel's seats: open, this player's own, and a stranger's label ("" when they show no name).
+	# A public duel's seats: this player's own, and a stranger's label ("" when they show no name).
 	if value.has("seats"):
 		var seats: Variant = value.seats
 		if not seats is Array or seats.size() != 2: return {}
 		var kept_seats: Array = []
 		for seat: Variant in seats:
-			if not seat is Dictionary or not seat.get("open") is bool or not seat.get("you") is bool: return {}
+			if not seat is Dictionary or not seat.get("you") is bool: return {}
 			var label: Variant = seat.get("label")
 			if label != null and (not label is String or label.length() > 40): return {}
-			kept_seats.append({"open": seat.open, "you": seat.you, "label": "" if label == null or seat.open else str(label)})
+			kept_seats.append({"you": seat.you, "label": "" if label == null else str(label)})
 		side["seats"] = kept_seats
 	if value.you:
 		var room: Variant = value.get("room_id")
