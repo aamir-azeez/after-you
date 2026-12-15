@@ -39,12 +39,13 @@ func _guarded_redo_recovery() -> void:
 		return
 	var held: Dictionary = store.values[redo_scope].duplicate(true)
 	var calls: int = api.calls.size()
-	_check(not await online.open_room(OTHER) and api.calls.size() == calls and online.last_room() == ROOM,"Warm redo hold blocks the unknown-room probe before HTTP or selection")
+	_check(await online.open_room(OTHER) and online.last_room() == OTHER,"Warm: a saved redo request never holds another room's probe")
+	_check(await online.open_room(ROOM) and online.last_room() == ROOM,"Warm: its own room opens again")
 	context = _registered(api,identity,store)
 	online = context.online
 	_check(await online.load_lobby(),"A cold session still lists ordinary rooms")
 	calls = api.calls.size()
-	_check(not await online.open_room(OTHER) and api.calls.size() == calls and online.last_room() == ROOM,"Cold redo journal blocks ordinary probe before target cache or index writes")
+	_check(await online.open_room(OTHER) and online.last_room() == OTHER,"Cold: the saved redo journal holds no other room either")
 	_check(await online.open_room(ROOM),"Same-room recovery remains reachable")
 	client = online.redo_client()
 	_check(client.bind_room("relay",online.coordinator.snapshot()) and client.pending().action == "accept","Cold redo restores the original accepted-fork request")

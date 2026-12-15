@@ -51,7 +51,7 @@ import { partnerLease, type PartnerLease, type RoomPair } from "../presence";
 import { observeRoom, pushRoomIndex } from "../room-index-sync";
 import { announceRoomChange, liveRecipient, liveRoomHint, type LiveHint, type LiveRoomMembers, type PartnerHint } from "../live";
 import { clearMemberNames, eraseMemberName, memberName, recordMemberName } from "../display-names";
-import { clearPollenRoom, completionFacts, memberUntil, partnerFacts, recordMember, recordTurnFacts, turnFacts, type PollenMember, type TurnFacts } from "../pollen/turn-facts";
+import { clearPollenRoom, completionFacts, memberUntil, partnerFacts, recordMember, recordTurnFacts, stagePaid, turnFacts, type PollenMember, type TurnFacts } from "../pollen/turn-facts";
 import { stagePayOn } from "../pollen/features";
 import { clearLooks, eraseMemberLook, eraseTurnLooksOf, memberLook, recordMemberLook, recordTurnLook, turnLooks } from "../pollen/room-looks";
 import type { Look } from "../pollen/catalog";
@@ -291,6 +291,7 @@ export class RoomV2 extends DurableObject<Env> {
   notificationEligible(player: string, hint: RoomHint): boolean {
     const state = this.read();
     if (!state || !turnHintEligible(this.ctx.storage, state, player, hint)) return false;
+    if (hint.kind === "redo_accepted" || hint.kind === "redo_declined") return redoHintCurrent(this.ctx.storage, null, player, hint);
     if (hint.kind !== "redo_requested") return true;
     // A redo request's hint, or a start over's (the same push and opt in).
     try { return redoHintCurrent(this.ctx.storage, this.redoSource(state), player, hint) || redoHintCurrent(this.ctx.storage, startOverRequest(this.ctx.storage, this.position(state))?.source ?? null, player, hint); } catch { return false; }
@@ -584,6 +585,9 @@ export class RoomV2 extends DurableObject<Env> {
         const result = mutated.ok ? ok({ ...mutated.value, ...roomMasks(this.ctx.storage, state) }) : mutated;
         if (first && result.ok && result.value.request?.status === "pending" &&
           queueRedoHint(this.ctx.storage, this.env, "relay", state, target.first_player_id, result.value.request.request_id)) await scheduleGameplayNotifications(this.ctx.storage);
+        // A redo kept (declined) tells the asker once, in the app and as a push; a start over's answer shows in the room.
+        if (!over && target !== null && input.action === "decline" && before?.status === "pending" && result.ok && result.value.request?.status === "declined" &&
+          queueRedoHint(this.ctx.storage, this.env, "relay", state, target.second_player_id, result.value.request.request_id, "redo_declined")) await scheduleGameplayNotifications(this.ctx.storage);
         return result;
       });
       if (input && outcome.ok && changed) this.announce(player);
@@ -833,7 +837,10 @@ export class RoomV2 extends DurableObject<Env> {
         : this.withBeside(this.view(state.value, player), state.value, player, beside);
       if (!redoVersion) return ok(reply);
       const source = this.redoSource(state.value);
-      return ok({ ...reply, redo: redoVersion >= 2 ? redoStateV2(this.ctx.storage, source, this.position(state.value), this.replaceOpen(state.value, player, source)) : redoState(this.ctx.storage, source) });
+      // The masks go beside it too, so the small unchanged reply's redo shows the partner by their stand-in like
+      // every other reply (encodeReply masks and drops them): never the real id, and the phone can check it.
+      return ok({ ...reply, redo: redoVersion >= 2 ? redoStateV2(this.ctx.storage, source, this.position(state.value), this.replaceOpen(state.value, player, source)) : redoState(this.ctx.storage, source),
+        ...roomMasks(this.ctx.storage, state.value) });
     }));
   }
   /**
@@ -1072,6 +1079,7 @@ export class RoomV2 extends DurableObject<Env> {
     return { room, record: stored };
   }
   async history(player: string, support?: HistorySupport): Promise<Outcome<HistoryView>> {
+    const closed = this.strangersHistory(); if (closed) return closed;
     try {
       const room = await this.historyAccess(player, support);
       this.armOnRead();
@@ -1331,8 +1339,9 @@ export class RoomV2 extends DurableObject<Env> {
         // Open turns name a turn by its number's letter; the first two are a and b, as before.
         const stage_index = state.stage_index, stage_id = current.stage_id, turn_id = open ? turnId(turnBranch, stage_index, this.nextTurn(state)) : `t${turnBranch}-${stage_index}-${recording.role}`;
         const pair_id = recording.role === "b" && !pass ? `p${turnBranch}-${stage_index}` : null;
-        // Stage pay: the turns of the stage this closing turn completes, read before the stage moves on.
-        const stagePay = pollen !== undefined && stagePayOn(this.env), stageIds = stagePay && pair_id !== null ? [...this.stageTurns(state).map(turn => turn.turn_id), turn_id] : null;
+        // Stage pay: the turns of the stage this closing turn completes, read before the stage moves on. A stage this
+        // room already paid (on an earlier branch, before a redo or start over) pays nothing more (stagePaid).
+        const stagePay = pollen !== undefined && stagePayOn(this.env), stageIds = stagePay && pair_id !== null && !stagePaid(this.ctx.storage, stage_id) ? [...this.stageTurns(state).map(turn => turn.turn_id), turn_id] : null;
         state.revision++;
         // Each row is written in its stored form and measured; one past MAX_ROW_BYTES throws turn_too_large and the transaction keeps nothing.
         const compress = this.compress();
@@ -1435,6 +1444,8 @@ export class RoomV2 extends DurableObject<Env> {
         // A chapter's branch limit counts only attempts the server holds in full; offloaded ones are hashes. A start over
         // holds nothing after it, so only the branch number's own limit applies.
         if (over ? state.branch + 1 >= MAX_BRANCHES : !this.branchRoom(state)) return fail(409, "room_history_full");
+        // The friend who asked for this redo hears that it was agreed (redo_accepted), after the fork clears the outbox.
+        const asker = redoRequestId !== undefined && !over ? this.redoSource(state)?.second_player_id ?? null : null;
         if (over) this.wipeRun(state.branch + 1);
         this.rewind(state, stageIndex); state.revision++;
         if (redoRequestId !== undefined) acceptedRedo(this.ctx.storage);
@@ -1444,7 +1455,9 @@ export class RoomV2 extends DurableObject<Env> {
         const saved = this.saveReceipt(state, player, receipt);
         stubReleased(this.ctx.storage, state);
         if (redoRequestId !== undefined) recordRemoteRoomActivity(this.ctx.storage, player, state.host_id, state.guest_id);
-        clearTurnHints(this.ctx.storage); await scheduleGameplayNotifications(this.ctx.storage);
+        clearTurnHints(this.ctx.storage);
+        if (asker !== null && redoRequestId !== undefined) queueRedoHint(this.ctx.storage, this.env, "relay", state, asker, redoRequestId, "redo_accepted");
+        await scheduleGameplayNotifications(this.ctx.storage);
         return ok(saved);
       }), true, player);
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
@@ -1539,7 +1552,9 @@ export class RoomV2 extends DurableObject<Env> {
     return this.project(() => {
       if (!this.memberView(player)) return fail(404, "room_not_found");
       const view = failuresView(this.ctx.storage, this.hard, since);
-      return view ? ok(view) : fail(409, "not_hard_room");
+      if (!view) return fail(409, "not_hard_room");
+      const state = this.read();
+      return ok(state ? { ...view, ...roomMasks(this.ctx.storage, state) } : view);
     });
   }
   collection(player: string): Promise<Outcome<{ pairs: { pair_id: string; branch: number; stage_index: number; a_hash: string; b_hash: string; checkpoint_hash: string }[]; active_pair_ids: string[] }>> {
@@ -1582,8 +1597,9 @@ export class RoomV2 extends DurableObject<Env> {
       return ok(parseRow<PairV2>(row.data));
     });
   }
-  reactions(player: string, pairId: string) { return this.project(() => getPairReactions(this.ctx.storage, this.memberView(player), player, pairId)); }
-  reactionOperation(player: string, key: string) { return this.project(() => getReactionOperation(this.ctx.storage, this.memberView(player), player, key)); }
+  /** Pair reactions name their author by real id, and strangers never use them (the game has no such call): a stand-in room refuses them. */
+  reactions(player: string, pairId: string) { return this.project(() => strangersRoom(this.ctx.storage) ? fail(409, "public_duel_reactions_off") : getPairReactions(this.ctx.storage, this.memberView(player), player, pairId)); }
+  reactionOperation(player: string, key: string) { return this.project(() => strangersRoom(this.ctx.storage) ? fail(409, "public_duel_reactions_off") : getReactionOperation(this.ctx.storage, this.memberView(player), player, key)); }
   async react(player: string, pairId: string, value: unknown): Promise<Outcome<ReactionMutation>> {
     try {
       const available = await this.reactions(player, pairId); if (!available.ok) return available;
@@ -1618,8 +1634,10 @@ export class RoomV2 extends DurableObject<Env> {
     if (!state.hidden_for?.includes(player)) this.ctx.storage.sql.exec("UPDATE photos SET data=? WHERE turn_id=?", JSON.stringify({ ...state, hidden_for: [...(state.hidden_for ?? []), player] }), turn);
     return ok({ hidden: true });
   }
-  async photoDelivery(player: string, turn: string, report = false, on = true) { await this.retireIfPurging(); return await this.photoReadBlock(player, turn, report, on) ?? this.project(() => photoDelivery(this.ctx.storage, this.memberView(player), player, turn)); }
+  /** A delivery names both members by real id, and a stand-in room takes no photos (photos.ts mutatePhoto): it refuses the read and the ack. */
+  async photoDelivery(player: string, turn: string, report = false, on = true) { if (strangersRoom(this.ctx.storage)) return fail(403, "public_duel_photos_off"); await this.retireIfPurging(); return await this.photoReadBlock(player, turn, report, on) ?? this.project(() => photoDelivery(this.ctx.storage, this.memberView(player), player, turn)); }
   async acknowledgePhoto(player: string, turn: string, value: unknown) {
+    if (strangersRoom(this.ctx.storage)) return fail(403, "public_duel_photos_off");
     await this.retireIfPurging();
     try { return this.ctx.storage.transactionSync(() => acknowledgePhoto(this.ctx.storage, this.memberView(player), player, turn, value)); }
     catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }

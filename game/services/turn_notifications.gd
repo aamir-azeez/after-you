@@ -9,6 +9,9 @@ const RefreshClock = preload("res://services/refresh_schedule.gd")
 signal changed
 signal foreground_hint(route: Dictionary)
 signal route_available
+## The friend's answer to this player's redo request; with the request itself, the redo kinds.
+const REDO_ANSWERS := ["redo_accepted", "redo_declined"]
+const REDO_KINDS := ["redo_requested", "redo_accepted", "redo_declined"]
 
 const REGISTRATION_PATH := "/v1/notifications/registration"
 ## The monthly Full Journey Pollen the server just paid. It names no room, rides
@@ -486,7 +489,8 @@ func accepts(route: Variant) -> bool:
 func _kind_on(route: Dictionary) -> bool:
 	match route.kind:
 		"turn_ready", POLLEN_KIND, MATCH_KIND: return enabled()
-		"redo_requested": return requests_enabled()
+		# A redo request, and the friend's answer to yours (backend notifications.ts RedoKind).
+		"redo_requested", "redo_accepted", "redo_declined": return requests_enabled()
 	return hosting_enabled() and _hosting_ids().has(str(route.host_id))
 
 func _received(route: Dictionary) -> void:
@@ -526,8 +530,9 @@ static func valid_route(value: Variant) -> bool:
 	for key: String in keys:
 		if not value.get(key) is String: return false
 	var sequence: String = value.publication_epoch if hosting else value.revision
-	if value.schema_version != "1" or value.kind not in ["turn_ready","friend_room_available","redo_requested"] or value.room_family != "relay" or not Typed.valid_id(value.room_id) or not Typed.valid_id(value.binding_epoch) or not _matches(value.event_id,"^[A-Za-z0-9_-]{16,128}$") or not _matches(sequence,"^[1-9][0-9]{0,15}$") or int(sequence) > 9007199254740991: return false
+	if value.schema_version != "1" or value.kind not in ["turn_ready","friend_room_available"] + REDO_KINDS or value.room_family != "relay" or not Typed.valid_id(value.room_id) or not Typed.valid_id(value.binding_epoch) or not _matches(value.event_id,"^[A-Za-z0-9_-]{16,128}$") or not _matches(sequence,"^[1-9][0-9]{0,15}$") or int(sequence) > 9007199254740991: return false
 	if value.kind == "redo_requested" and not _matches(value.event_id,"^redo_[a-f0-9]{64}$"): return false
+	if value.kind in REDO_ANSWERS and not _matches(value.event_id,"^" + str(value.kind) + "_[a-f0-9]{64}$"): return false
 	return not hosting or (Typed.valid_id(value.host_id) and value.event_id == value.host_id + "_" + sequence)
 
 ## A monthly Pollen route: exactly its five string keys and no room.

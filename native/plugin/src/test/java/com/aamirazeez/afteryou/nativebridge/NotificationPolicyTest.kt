@@ -71,6 +71,16 @@ class NotificationPolicyTest {
         assertNull(NotificationPolicy.parse(hint + ("kind" to "reaction")))
     }
 
+    @Test fun redoAnswersUseTheTurnShapeWithTheirOwnEventIds() {
+        for (kind in listOf("redo_accepted", "redo_declined")) {
+            val hint = valid() + mapOf("kind" to kind, "event_id" to kind + "_" + "a1".repeat(32))
+            assertEquals(hint, NotificationPolicy.parse(hint)!!.fields())
+            assertNull(NotificationPolicy.parse(hint + ("event_id" to "redo_" + "a1".repeat(32))))
+            assertNull(NotificationPolicy.parse(hint + ("event_id" to kind + "_" + "A1".repeat(32))))
+        }
+        assertNull(NotificationPolicy.parse(valid() + mapOf("kind" to "redo_accepted", "event_id" to "redo_declined_" + "a1".repeat(32))))
+    }
+
     private fun pollen() = mapOf("schema_version" to "1", "event_id" to "pollen_" + "0a".repeat(16),
         "kind" to "pollen_monthly", "amount" to "4500", "binding_epoch" to "a".repeat(22))
 

@@ -25,8 +25,8 @@ extends RefCounted
 ## running, backgrounded, _leaving, _room_context_lost; calls _hard_on(),
 ## _ordinary_redo_available(), _waiting_partner_name(), _partner_id(),
 ## _show_ready(), _show_online_waiting(), _online_refresh(), _begin(),
-## _after_visible_wait(), _drop_prefetch(), _solo_turn_changed(), _ability_level_restarted(), _note_refusal() and
-## offer_redo_alerts.
+## _after_visible_wait(), _drop_prefetch(), _solo_turn_changed(), _ability_level_restarted(), _note_refusal(),
+## _leave_turn_for_redo() and offer_redo_alerts.
 const RedoClient = preload("res://services/redo_client.gd")
 const RedoPrompts = preload("res://services/redo_prompts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -113,7 +113,10 @@ func ensure_read() -> void:
 	var redo := client()
 	if redo.busy or not redo.bind_room("relay", room) or not redo.view().is_empty(): return
 	_read_for = key
-	if not await redo.refresh() or not _same_room(room): return
+	var read: bool = await redo.refresh()
+	if not _same_room(room): return
+	note_answers()
+	if not read: return
 	if host.mode == "ready": host._show_ready()
 	elif host.mode == "play": update_hud()
 
@@ -141,7 +144,10 @@ func live_hint() -> void:
 	var request: Variant = client().view().get("request")
 	if not request is Dictionary or request.get("status") != "pending" or not host.journey.my_turn(): return
 	var room: Dictionary = host.journey.snapshot()
-	if await client().refresh() and _same_room(room): update_hud()
+	var read: bool = await client().refresh()
+	if not _same_room(room): return
+	note_answers()
+	if read: update_hud()
 
 # --- asking ----------------------------------------------------------------------
 
@@ -158,7 +164,11 @@ func ask(control: Control = null) -> void:
 		if not _same_room(room): return
 		if host.mode == "play": update_hud()
 		elif host.mode == "ready": host._show_ready()
-		if asked: _offer_alerts())
+		if asked:
+			note_answers()
+			_offer_alerts()
+		# A refused ask always says why (a toast), never a silent tap.
+		elif not client().last_error.is_empty(): OfflineHold.say_reason(client().last_error))
 	# The tap path gives the chip its old words back when it ends: draw what is true now.
 	if is_instance_valid(host) and host.mode == "play": update_hud()
 
@@ -197,6 +207,54 @@ func nudge_before(tries: int, slot: String, start: Callable) -> bool:
 		start.call()
 		if asking[0]: ask())
 	return true
+
+# --- the friend's answer to this player's request ---------------------------------------
+
+## This player's own request as last seen waiting ({room_id, revision, branch}), until the friend answers.
+var _asked: Dictionary = {}
+var _answer_card: Control
+
+## After every redo read of the room (relay_preview.gd _refresh_redo, live_hint, ensure_read, ask): keeps
+## this player's own request while it waits, and says once how the friend answered. Kept: a pop-up (a
+## toast while the turn plays, so it never takes a tap) and the turn goes on. Agreed: the room moved on
+## to a new branch (or, mid-turn, the redo read says so): this turn ends at once, since the friend plays
+## theirs again, and a pop-up says why. The system alert for either comes from the server (redo_accepted,
+## redo_declined), for when this room is not open.
+func note_answers() -> void:
+	if not available(): return
+	var room: Dictionary = host.journey.snapshot()
+	var room_id := str(room.get("room_id", ""))
+	var own: Dictionary = client().own_request()
+	if not own.is_empty() and str(own.source.get("room_id", "")) == room_id:
+		if own.status == "pending":
+			_asked = {"room_id": room_id, "revision": int(own.source.revision), "branch": int(own.source.branch)}
+			return
+		if own.status == "declined" and _asked.get("room_id") == room_id and int(_asked.revision) == int(own.source.revision):
+			_asked = {}
+			_answered(false)
+		return
+	if _asked.get("room_id") != room_id: return
+	var branch := int(room.get("branch", -1))
+	if branch > int(_asked.branch) or client().last_code == RedoClient.ROOM_MOVED:
+		_asked = {}
+		_answered(true)
+	elif branch == int(_asked.branch) and int(room.get("revision", -1)) > int(_asked.revision):
+		# This player took their turn instead: the request is over, with nothing to say.
+		_asked = {}
+
+func _answered(accepted: bool) -> void:
+	var friend := partner()
+	if not accepted and host.running:
+		OfflineHold.say_reason(PlayerCopy.REDO_KEPT % friend + ". " + PlayerCopy.REDO_NO_LINE)
+		update_hud()
+		return
+	if accepted: host._leave_turn_for_redo()
+	if is_instance_valid(_answer_card): _answer_card.close(false)
+	var card := InGameModal.open(host.controls.ui, "RedoAnswer", PlayerCopy.REDO_YES_TITLE % friend if accepted else PlayerCopy.REDO_KEPT % friend)
+	card.widen(500.0)
+	card.label(PlayerCopy.REDO_YES_LINE if accepted else PlayerCopy.REDO_NO_LINE)
+	card.add_actions(PlayerCopy.REDO_ANSWER_OK, func() -> void: if is_instance_valid(card): card.close(), "")
+	_answer_card = card
 
 # --- answering a friend's request ---------------------------------------------------
 

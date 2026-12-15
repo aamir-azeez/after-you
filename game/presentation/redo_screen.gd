@@ -101,6 +101,8 @@ func _render() -> void:
 	if not client.pending().is_empty():
 		_label("Redo accepted; finishing recovery" if client.has_method("settlement_pending") and client.settlement_pending() else "Request pending")
 		_button("Retry request",func(): _act("retry"))
+		# The way out: the saved request goes and the room is as the server holds it.
+		_button(PlayerCopy.REDO_CANCEL_SAVED,func(): _act("abandon"))
 		return
 	if not allow_mutations:
 		_button("Refresh",_refresh)
@@ -136,7 +138,7 @@ func _refresh() -> void:
 
 func _act(action: String) -> void:
 	if not _current() or not _foreground or _busy: return
-	if not allow_mutations and action != "retry": return
+	if not allow_mutations and action not in ["retry", "abandon"]: return
 	_busy = true
 	_render()
 	match action:
@@ -145,6 +147,7 @@ func _act(action: String) -> void:
 		"decline": await client.decline()
 		"cancel": await client.cancel()
 		"retry": await client.retry(allow_mutations)
+		"abandon": await client.abandon()
 	if not _current(): return
 	_busy = false
 	accepted = client.accepted

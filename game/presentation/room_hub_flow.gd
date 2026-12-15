@@ -230,7 +230,7 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.queue_join_requested.connect(_queue_join)
 	screen.queue_levels_requested.connect(func(entry: Dictionary) -> void: if is_open(): screen.change_queue(entry))
 	screen.queue_leave_requested.connect(_queue_leave)
-	screen.set_held_request(_held_room_request())
+	screen.set_held_request.callv(_held_room_request())
 	screen.set_leave_finished(_leave_offered())
 	host.add_child(screen)
 	screen.show_notice(notice)
@@ -319,7 +319,7 @@ func refresh_when_idle(hub: CanvasLayer) -> void:
 	# out, and keeps its saved list meanwhile.
 	if not is_instance_valid(hub) or hub != screen: return
 	await hub.refresh()
-	if is_instance_valid(hub) and hub == screen: hub.set_held_request(_held_room_request())
+	if is_instance_valid(hub) and hub == screen: hub.set_held_request.callv(_held_room_request())
 	if queue_on(): await _read_queue(hub)
 	# One capabilities read per identity: for Leave room on a finished room,
 	# and for the Hard chip.
@@ -391,12 +391,14 @@ func _show_room(room: Dictionary) -> void:
 	inbox.show_again(room)
 	screen.show_notice("")
 
-## A create or join request saved before its reply arrived, or a room with an
-## unfinished redo request. Either blocks other rooms until it is retried.
-func _held_room_request() -> String:
-	if host.relay_session == null: return ""
-	if not host.relay_session.pending_lobby().is_empty(): return "lobby"
-	return "redo" if not host.relay_session.pending_redo_room().is_empty() else ""
+## A create or join request saved before its reply arrived (it holds other rooms until it is
+## retried), or a room with an unfinished redo request (only a note naming that room: it holds
+## nothing else). Returns [kind, the redo room's title].
+func _held_room_request() -> Array:
+	if host.relay_session == null: return ["", ""]
+	if not host.relay_session.pending_lobby().is_empty(): return ["lobby", ""]
+	var room_id: String = host.relay_session.pending_redo_room()
+	return ["redo", host.relay_session.room_title(room_id)] if not room_id.is_empty() else ["", ""]
 
 func _retry(kind: String) -> void:
 	if host.mode != MODE_ROOMS or host.relay_session == null or not host._relay_identity().ready: return

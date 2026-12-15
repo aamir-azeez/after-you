@@ -549,6 +549,16 @@ func _test_redo_requests() -> void:
 	for update: Dictionary in [{"event_id": "synthetic_event_00000001"}, {"event_id": "redo_" + "A1".repeat(32)}, {"event_id": "redo_" + "a1".repeat(31)}, {"publication_epoch": "1"}, {"host_id": OWNER}]:
 		var invalid := redo.duplicate(true); invalid.merge(update, true)
 		_check(not Notifications.valid_route(invalid), "A redo request needs its own event id and no hosting fields")
+	# The friend's answer to this player's request: the same shape, each kind with its own event id.
+	for kind: String in ["redo_accepted", "redo_declined"]:
+		var answer := redo.duplicate(true)
+		answer.kind = kind
+		answer.event_id = kind + "_" + "a1".repeat(32)
+		_check(Notifications.valid_route(answer), "A redo answer (%s) uses the turn hint shape" % kind)
+		for event: String in ["redo_" + "a1".repeat(32), kind + "_" + "A1".repeat(32), ("redo_declined_" if kind == "redo_accepted" else "redo_accepted_") + "a1".repeat(32)]:
+			var wrong := answer.duplicate(true)
+			wrong.event_id = event
+			_check(not Notifications.valid_route(wrong), "A redo answer needs its own kind's event id")
 	var f := _requests_fixture(false)
 	await f.service.service(Time.get_ticks_msec(), true, true)
 	var registered_text: String = f.service.status_text

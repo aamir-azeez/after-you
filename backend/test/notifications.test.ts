@@ -497,6 +497,40 @@ describe("partner redo request notifications", () => {
     expect(forked.status).toBe(200);
     expect((await hints(stub)).filter(row => row.hint.kind === "redo_requested")).toEqual([]);
   });
+  it.each(["decline", "accept"] as const)("tells the asker's opted-in device once when the friend answers (%s)", async answer => {
+    const { host, guest, room, stub, path } = await redoReady();
+    expect((await register(guest, "g".repeat(22), "synthetic-guest-fcm-token")).status).toBe(200);
+    expect((await categories(guest, true, "g".repeat(22))).status).toBe(200);
+    const requested = await askRedo(path, room.room_id, guest), source = requested.source!;
+    provider(); await drain(stub);
+    const kind = answer === "accept" ? "redo_accepted" : "redo_declined";
+    const answered = answer === "accept"
+      ? await call(path + "/" + room.room_id + "/fork", "POST", host, { base_revision: source.revision, branch: source.branch, stage_index: source.stage_index, idempotency_key: crypto.randomUUID(), redo_request_id: requested.request!.request_id })
+      : await call(`${path}/${room.room_id}/redo`, "POST", host, { action: "decline", source });
+    expect(answered.status).toBe(200);
+    const revision = answer === "accept" ? (await answered.json<MutationV2>()).room.revision : source.revision;
+    const hint = { schema_version: "1", event_id: `${kind}_${requested.request!.request_id}`, kind, room_id: room.room_id, room_family: "relay", revision: String(revision) };
+    expect(await hints(stub)).toEqual([{ recipient: guest.player_id, hint }]);
+    // A repeated decline is the same answer: it queues nothing new.
+    if (answer === "decline") { const queued = await rows(stub); expect((await call(`${path}/${room.room_id}/redo`, "POST", host, { action: "decline", source })).status).toBe(200); expect(await rows(stub)).toEqual(queued); }
+    const sent = provider(); await drain(stub);
+    expect(sent.messages).toHaveLength(1); expect(sent.messages[0].token).toBe("synthetic-guest-fcm-token");
+    expect(sent.messages[0].data).toEqual({ ...hint, binding_epoch: "g".repeat(22) });
+    expect(await rows(stub)).toEqual([]);
+  });
+  it("drops a decline's push when a newer request takes the room's place before it is sent", async () => {
+    const { host, guest, room, stub, path } = await redoReady();
+    expect((await register(guest, "g".repeat(22), "synthetic-guest-fcm-token")).status).toBe(200);
+    expect((await categories(guest, true, "g".repeat(22))).status).toBe(200);
+    const requested = await askRedo(path, room.room_id, guest);
+    provider(); await drain(stub);
+    expect((await call(`${path}/${room.room_id}/redo`, "POST", host, { action: "decline", source: requested.source })).status).toBe(200);
+    expect(await rows(stub)).toHaveLength(1);
+    // The asker plays their turn: the stage moves on, and a request after it replaces the stored one.
+    await runInDurableObject(stub, async (_instance, ctx) => { ctx.storage.sql.exec("UPDATE redo_control SET data=json_set(data,'$.status','pending') WHERE id=1"); });
+    const sent = provider(); await drain(stub);
+    expect(sent.messages).toEqual([]);
+  });
   it("an opt-out during the provider token request cancels the send", async () => {
     const { host, guest, room, path, after } = await redoReady(), player = env.PLAYERS.getByName(host.player_id);
     const requested = await askRedo(path, room.room_id, guest);

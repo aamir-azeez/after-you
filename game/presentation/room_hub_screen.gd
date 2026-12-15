@@ -134,6 +134,7 @@ var _stacked := false
 var _visible_rooms: Array[Dictionary] = []
 var _message := ""
 var _held := ""
+var _held_title := ""
 var _held_panel: PanelContainer
 var _modal: Control
 var _removing := false
@@ -434,7 +435,7 @@ func _build_held_panel() -> void:
 	box.add_theme_constant_override("separation",10)
 	_held_panel.add_child(box)
 	var text := Label.new()
-	text.text = "Complete the saved request before entering another room."
+	text.name = "HeldText"
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_theme_color_override("font_color",MUTED)
 	box.add_child(text)
@@ -446,16 +447,19 @@ func _build_held_panel() -> void:
 	box.add_child(retry)
 	_update_held()
 
-## Shows the retry for a held request; an empty kind hides it.
-func set_held_request(kind: String) -> void:
+## Shows the retry for a held request; an empty kind hides it. A redo request names its room
+## (`title`) and only offers to open it: it holds no other room.
+func set_held_request(kind: String, title: String = "") -> void:
 	_held = kind if kind in ["lobby","redo"] else ""
+	_held_title = title
 	_update_held()
 
 func _update_held() -> void:
 	if not is_instance_valid(_held_panel): return
 	_held_panel.visible = not _held.is_empty()
 	var retry := _held_panel.find_child("RetryHeld",true,false) as Button
-	retry.text = "Retry saved create / join request" if _held == "lobby" else "Retry request"
+	(_held_panel.find_child("HeldText",true,false) as Label).text = "Complete the saved request before entering another room." if _held == "lobby" else PlayerCopy.REDO_HELD_NOTE % _held_title
+	retry.text = "Retry saved create / join request" if _held == "lobby" else PlayerCopy.REDO_HELD_OPEN
 	retry.tooltip_text = retry.text
 
 ## The match queue state from the flow: whether the server has it, this player's waiting and paused queues,

@@ -8,6 +8,8 @@ internal object NotificationPolicy {
     private val matchKeys = setOf("schema_version", "event_id", "kind", "mode", "target_id", "binding_epoch")
     private val opaque = Regex("[A-Za-z0-9_-]{16,128}")
     private val redoEvent = Regex("redo_[a-f0-9]{64}")
+    /** The friend's answer to this player's redo request: its kind's word and the request id. */
+    private val redoAnswerEvent = mapOf("redo_accepted" to Regex("redo_accepted_[a-f0-9]{64}"), "redo_declined" to Regex("redo_declined_[a-f0-9]{64}"))
     private val room = Regex("[A-Za-z0-9_-]{22}")
     private val integer = Regex("[1-9][0-9]{0,15}")
     private val pollenEvent = Regex("pollen_[a-f0-9]{32}")
@@ -44,8 +46,9 @@ internal object NotificationPolicy {
         if (!hosting && data.keys != keys) return null
         val rawRevision = data.getValue(if (hosting) "publication_epoch" else "revision")
         if (!validEventId(event) || !room.matches(roomId) || !validEpoch(epoch)) return null
-        if (kind !in setOf("turn_ready", "friend_room_available", "redo_requested") || family !in setOf("legacy", "relay")) return null
+        if (kind !in setOf("turn_ready", "friend_room_available", "redo_requested", "redo_accepted", "redo_declined") || family !in setOf("legacy", "relay")) return null
         if (kind == "redo_requested" && !redoEvent.matches(event)) return null
+        if (redoAnswerEvent[kind]?.matches(event) == false) return null
         if (!integer.matches(rawRevision)) return null
         val revision = rawRevision.toLongOrNull() ?: return null
         if (revision > MAX_REVISION) return null

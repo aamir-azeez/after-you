@@ -34,6 +34,9 @@ internal object PlayerCopy {
     const val NOTIFICATIONDELIVERY_D4901221095C = "Open After You to see your shared moment."
     // notificationdelivery.redo_requested
     const val NOTIFICATIONDELIVERY_REDO_REQUESTED = "Your friend asked for a redo"
+    // notificationdelivery.redo_accepted and redo_declined: the friend's answer to your redo request
+    const val NOTIFICATIONDELIVERY_REDO_ACCEPTED = "Your friend is playing their turn again"
+    const val NOTIFICATIONDELIVERY_REDO_DECLINED = "Your friend kept their turn"
     // notificationdelivery.pollen_title (also the lock screen text)
     const val NOTIFICATIONDELIVERY_POLLEN_TITLE = "Your monthly Pollen is here"
     // notificationdelivery.pollen_body: %s is the amount, grouped by pollenAmount

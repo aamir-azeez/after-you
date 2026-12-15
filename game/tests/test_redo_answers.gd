@@ -1,0 +1,137 @@
+extends SceneTree
+## The asker's side of a redo (presentation/redo_flow.gd note_answers): the friend keeps their turn
+## (a pop-up, or a toast while the turn plays, and the turn goes on) or agrees (this turn ends at once
+## and a pop-up says the friend is playing theirs again). Each answer shows once. Deterministic: a stub
+## redo client and a stub room page, no network and no timers.
+const RedoFlow = preload("res://presentation/redo_flow.gd")
+const RedoClient = preload("res://services/redo_client.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
+const ME := "GGGGGGGGGGGGGGGGGGGGGG"
+const FRIEND := "HHHHHHHHHHHHHHHHHHHHHH"
+const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
+
+class StubRedo:
+	extends RefCounted
+	var own: Dictionary = {}
+	var last_code := ""
+	var busy := false
+	func own_request() -> Dictionary: return own.duplicate(true)
+	func view() -> Dictionary: return {"request": own} if not own.is_empty() else {}
+class StubSession:
+	extends RefCounted
+	var redo := StubRedo.new()
+	func redo_client() -> RefCounted: return redo
+class StubJourney:
+	extends RefCounted
+	var room := {"room_id": ROOM, "revision": 2, "branch": 0}
+	func snapshot() -> Dictionary: return room.duplicate(true)
+	func my_turn() -> bool: return true
+class StubControls:
+	extends RefCounted
+	var ui := Control.new()
+class StubPage:
+	extends Node
+	var online_session := StubSession.new()
+	var journey := StubJourney.new()
+	var controls := StubControls.new()
+	var running := false
+	var mode := "ready"
+	var left := 0
+	func _ordinary_redo_available() -> bool: return true
+	func _hard_on() -> bool: return false
+	func _waiting_partner_name(_room: Dictionary) -> String: return "Sam"
+	func _leave_turn_for_redo() -> void: left += 1
+
+var checks := 0
+var failures := 0
+func _initialize() -> void: _run.call_deferred()
+func _check(value: bool, label: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		push_error(label)
+
+func _source(revision: int, branch: int) -> Dictionary:
+	return {"room_id": ROOM, "revision": revision, "branch": branch, "stage_index": 0, "a_hash": "a".repeat(64), "first_player_id": FRIEND, "second_player_id": ME}
+func _request(status: String, revision: int = 2, branch: int = 0) -> Dictionary:
+	return {"request_id": "9".repeat(64), "source": _source(revision, branch), "status": status}
+func _cards(page: StubPage) -> Array:
+	return page.controls.ui.get_children().filter(func(node: Node) -> bool: return node.name.begins_with("RedoAnswer") and not node.is_queued_for_deletion())
+func _says(card: Node, text: String) -> bool:
+	for label: Node in card.find_children("*", "Label", true, false):
+		if (label as Label).text == text: return true
+	return false
+
+func _run() -> void:
+	var toasts: Array = []
+	OfflineHold.say_default = func(text: String) -> void: toasts.append(text)
+	var page := StubPage.new()
+	root.add_child(page)
+	root.add_child(page.controls.ui)
+	var flow := RedoFlow.new(page)
+	var redo: StubRedo = page.online_session.redo
+	# Asked: nothing to say while it waits.
+	redo.own = _request("pending")
+	flow.note_answers()
+	_check(_cards(page).is_empty() and toasts.is_empty(),"A waiting request says nothing")
+	# Kept: a pop-up on the room page, and the turn goes on.
+	redo.own = _request("declined")
+	flow.note_answers()
+	var cards := _cards(page)
+	_check(cards.size() == 1 and _says(cards[0], PlayerCopy.REDO_KEPT % "Sam") and _says(cards[0], PlayerCopy.REDO_NO_LINE),"Kept: the asker gets a pop-up naming the friend")
+	_check(page.left == 0,"Kept: the asker keeps their turn")
+	flow.note_answers()
+	_check(_cards(page).size() == 1,"Kept: it shows once")
+	cards[0].close(false)
+	await process_frame
+	# Kept while the turn plays: a toast, never a card that takes a tap from the turn.
+	redo.own = _request("pending")
+	flow.note_answers()
+	page.running = true
+	redo.own = _request("declined")
+	flow.note_answers()
+	_check(_cards(page).is_empty() and toasts.size() == 1 and str(toasts[0]).begins_with(PlayerCopy.REDO_KEPT % "Sam"),"Kept mid-turn: a toast, and play goes on")
+	_check(page.left == 0,"Kept mid-turn: the turn is not taken")
+	# Agreed mid-turn: the redo read says the room moved on; the turn ends and a pop-up says why.
+	page.running = true
+	redo.own = _request("pending")
+	flow.note_answers()
+	redo.own = {}
+	redo.last_code = RedoClient.ROOM_MOVED
+	flow.note_answers()
+	cards = _cards(page)
+	_check(page.left == 1,"Agreed mid-turn: the asker is taken out of their turn")
+	_check(cards.size() == 1 and _says(cards[0], PlayerCopy.REDO_YES_TITLE % "Sam") and _says(cards[0], PlayerCopy.REDO_YES_LINE),"Agreed: a pop-up says the friend is playing their turn again")
+	flow.note_answers()
+	_check(page.left == 1 and _cards(page).size() == 1,"Agreed: it shows once")
+	cards[0].close(false)
+	await process_frame
+	# Agreed seen from the room read: a new branch.
+	page.running = false
+	redo.last_code = ""
+	redo.own = _request("pending")
+	flow.note_answers()
+	redo.own = {}
+	page.journey.room = {"room_id": ROOM, "revision": 3, "branch": 1}
+	flow.note_answers()
+	_check(page.left == 2 and _cards(page).size() == 1,"Agreed from a room read: the turn ends and the pop-up shows")
+	_cards(page)[0].close(false)
+	await process_frame
+	# The asker played their own turn instead: the request is over, with nothing to say.
+	redo.own = _request("pending", 3, 1)
+	flow.note_answers()
+	redo.own = {}
+	page.journey.room = {"room_id": ROOM, "revision": 4, "branch": 1}
+	flow.note_answers()
+	_check(page.left == 2 and _cards(page).is_empty(),"A turn played instead says nothing")
+	# Another room's answer never shows here.
+	redo.own = _request("declined")
+	flow.note_answers()
+	_check(_cards(page).is_empty(),"An answer for another position shows nothing")
+	OfflineHold.say_default = Callable()
+	page.queue_free()
+	page.controls.ui.queue_free()
+	await process_frame
+	print("After You redo answers: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)

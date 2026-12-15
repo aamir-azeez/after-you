@@ -7,6 +7,7 @@ import type { RoomSnapshotV2, MutationV2 } from "../src/v2/room";
 import type { RedoState } from "../src/redo-control";
 import { RELAY_KEY, RELAY_STAGES, JOIN_VERSIONS } from "./relay-chain";
 import { withConfig } from "./config";
+import { recordPublicRoom } from "../src/v2/public-room";
 import legacyA from "../../game/tests/fixtures/first-light-a.json";
 import legacyB from "../../game/tests/fixtures/first-light-b.json";
 
@@ -51,6 +52,37 @@ async function pairLegacy() {
 afterEach(async () => { await reset(); });
 
 describe("partner redo requests", () => {
+  it("in a room that shows the partner by a stand-in, every redo reply and the polled redo use it, and the server's request id works", async () => {
+    const { host, guest, room, path } = await pairV2();
+    // A public room (the match queue's marker): each member sees the other by a stand-in id.
+    const masks = ["m".repeat(22), "n".repeat(22)];
+    await runInDurableObject(env.ROOMS_V2.getByName(room.room_id), async (_instance, ctx) => {
+      recordPublicRoom(ctx.storage, masks);
+    });
+    const extras = { "X-AfterYou-Redo-Extras": "1" };
+    const offered = await json<RedoState>(call(path + "/redo", "GET", guest, undefined, extras));
+    expect(offered.source).toMatchObject({ first_player_id: masks[0], second_player_id: guest.player_id });
+    const asked = await call(path + "/redo", "POST", guest, { action: "request", source: offered.source });
+    expect(asked.status).toBe(200);
+    const text = await asked.text(), requested = JSON.parse(text) as RedoState;
+    // The reply the asker's phone got (wrangler.log 2026-12-15: 200 OK, then the phone stuck): the shown source, and
+    // an id the server hashed from the real ids. The phone keeps the id as sent and never works it out from the source.
+    expect(text).not.toContain(host.player_id);
+    expect(requested.source).toEqual(offered.source);
+    expect(requested.request).toMatchObject({ status: "pending", source: offered.source });
+    expect(requested.request!.request_id).toMatch(/^[a-f0-9]{64}$/);
+    // The small unchanged poll's redo is masked like the full read (it showed the real host id before).
+    const polled = await call(path, "GET", guest, undefined, { "X-AfterYou-Poll-Redo": "1", ...extras, "X-AfterYou-Known-Room": `${room.revision}.${room.branch}` });
+    const pollText = await polled.text();
+    expect(pollText).not.toContain(host.player_id);
+    expect(JSON.parse(pollText)).toMatchObject({ unchanged: true, redo: { source: offered.source, request: { request_id: requested.request!.request_id } } });
+    expect(JSON.parse(pollText)).not.toHaveProperty("duel_masks");
+    // The friend agrees with the id their own read showed, which is the same id.
+    const theirs = await json<RedoState>(call(path + "/redo", "GET", host));
+    expect(theirs.request!.request_id).toBe(requested.request!.request_id);
+    expect(theirs.source).toMatchObject({ first_player_id: host.player_id, second_player_id: masks[1] });
+    await json<MutationV2>(call(path + "/fork", "POST", host, acceptance(room, theirs)));
+  });
   it("shows a current request on Home only to clients that ask, never across a later turn", async () => {
     const { host, guest, room, path } = await pairV2();
     type Inbox = { rooms: { room_id: string; redo?: { state: string; stage_index: number } }[] };

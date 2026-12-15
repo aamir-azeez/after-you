@@ -150,6 +150,17 @@ export function recordTurnFacts(storage: DurableObjectStorage, turn: AcceptedTur
   return facts;
 }
 
+/**
+ * Stage pay pays a stage at most once per room (POLLEN-RULES.md "Stage pay", redone turns): whether this room already
+ * froze a stage's facts for `stageId` on any branch. A stage completed again after a redo, Play my turn again, a start
+ * over or a hard slip pays nothing more, and gives no XP (the Player's XP rides the same credit). Reads the one table,
+ * which keeps every stage row: under stage pay a room holds at most one row a stage, far below MAX_FACTS.
+ */
+export function stagePaid(storage: DurableObjectStorage, stageId: string): boolean {
+  if (!present(storage, FACTS.name)) return false;
+  return storage.sql.exec("SELECT 1 FROM pollen_turn_facts WHERE json_extract(data,'$.stage')=1 AND json_extract(data,'$.stage_id')=? LIMIT 1", stageId).toArray().length > 0;
+}
+
 /** A stored row's facts, or null: reading facts never throws, so it can never fail an accepted turn's reply. */
 function parsed(row: { data: string } | undefined): TurnFacts | null {
   if (!row) return null;

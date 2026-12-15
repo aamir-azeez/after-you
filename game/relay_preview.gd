@@ -1831,6 +1831,17 @@ func _open_redo() -> void:
 			else: online_refresh_queued = true)
 	add_child(_redo_screen)
 
+## The friend agreed to this player's redo request and plays their turn again now: this player's turn
+## ends where it is (redo_flow.gd answered), and the room read that follows shows the friend's turn.
+func _leave_turn_for_redo() -> void:
+	# On the ready page the room read that told it is already drawing the friend's turn.
+	if not is_inside_tree() or _leaving or mode not in ["play", "paused", "drowning", "review"]: return
+	_close_throw_aim()
+	running = false
+	_show_online_waiting()
+	if not backgrounded and not online_session.busy(): _online_refresh()
+	else: online_refresh_queued = true
+
 func _restore_paused_draft() -> void:
 	if not _reset_live(true):
 		hard_flow.resume_failed()
@@ -1865,7 +1876,13 @@ func _note_refusal(reason: String) -> void:
 	controls.modal_stack.add_child(note)
 	controls.modal_stack.move_child(note, mini(2, controls.modal_stack.get_child_count() - 1))
 
+## The redo state after a room read, then the friend's answer to this player's own request, if any (redo_flow.gd note_answers).
 func _refresh_redo() -> bool:
+	var changed := await _read_redo()
+	if is_inside_tree() and not _leaving and not _room_context_lost and not backgrounded: redo_flow.note_answers()
+	return changed
+
+func _read_redo() -> bool:
 	if not _ordinary_redo_available() or backgrounded or _room_context_lost or not journey.pending().is_empty(): return false
 	var client: RefCounted = online_session.redo_client()
 	if client.busy: return false

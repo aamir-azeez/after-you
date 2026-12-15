@@ -1674,6 +1674,21 @@ const REDO_NOT_NOW := "Not now"
 const REDO_PLAY_AGAIN := "Play last turn again"
 const REDO_KEEP := "Keep it as it is"
 const REDO_RETRY := "Retry request"
+## The saved redo request's way out (redo_screen.gd): it goes, and the room is as the server holds it.
+const REDO_CANCEL_SAVED := "Cancel request"
+## The asker's pop-ups when the friend answers (redo_flow.gd answered): %s is the friend's name.
+const REDO_YES_TITLE := "%s is playing their turn again"
+const REDO_YES_LINE := "Your turn comes back after theirs."
+const REDO_NO_LINE := "Keep going with yours."
+const REDO_ANSWER_OK := "OK"
+## The same news as a pop-up toast anywhere else in the app (notification_flow.gd).
+const REDO_YES_TOAST := "%s said yes to your redo"
+const REDO_NO_TOAST := "%s kept their turn"
+## A room whose turn is still sending holds only itself: other rooms say which one and what to do.
+## The rooms page's note for a room whose redo request never settled: a note, never a lock (room_hub_screen.gd).
+const REDO_HELD_NOTE := "Your redo request in %s is still sending. Open it to retry or cancel."
+const REDO_HELD_OPEN := "Open room"
+const TURN_STILL_SENDING := "Your turn in %s is still sending. Open it to send it again."
 const REDO_AGAIN_NOTE := "Your turn again"
 const REDO_ALERTS_TITLE := "Tell you when a friend asks for a redo?"
 const REDO_ALERTS_YES := "Yes, tell me"
@@ -2551,7 +2566,6 @@ const RELAY_ONLINE_SESSION_DD6B81F86F45 := "The verified room does not match the
 # Online chapter room status and errors — Status or error (open room)
 const RELAY_ONLINE_SESSION_28632F597E2A := "The current room's save could not be read. Reopen the same room and see if it has saved before switching."
 # Online chapter room status and errors — Status or error (open room)
-const RELAY_ONLINE_SESSION_9584CB32FD17 := "Check the saved submission in your current chapter room before switching."
 # Online chapter room status and errors — Status or error (photo hint error)
 const RELAY_ONLINE_SESSION_E8DD10D9AA25 := "The photo reference could not be saved on this device. Save that reference again now to retain the ability to edit photos later, or proceed without a photo. Your contribution has already been saved."
 # Online chapter room status and errors — Status or error (ready)
@@ -2565,7 +2579,6 @@ const RELAY_ONLINE_SESSION_D8B61E4543F4 := "Online chapter creation and submissi
 # Online chapter room status and errors — Status or error (can lobby mutate)
 const RELAY_ONLINE_SESSION_93A87697D639 := "The current room's save could not be read. Before starting or joining another room, reopen the same room."
 # Online chapter room status and errors — Status or error (can lobby mutate)
-const RELAY_ONLINE_SESSION_D442C4316FCF := "Look at the status of the current room's saved submission first."
 # Online chapter room status and errors — Status or error (write index)
 const RELAY_ONLINE_SESSION_E491F4F0F93A := "Couldn't save this room on your phone. Free up some space and try again."
 # Online chapter room status and errors — Status or error (failure)
@@ -3522,14 +3535,12 @@ const TEXT := {
 	"relay_online_session.22a1e8b58248": RELAY_ONLINE_SESSION_22A1E8B58248,
 	"relay_online_session.dd6b81f86f45": RELAY_ONLINE_SESSION_DD6B81F86F45,
 	"relay_online_session.28632f597e2a": RELAY_ONLINE_SESSION_28632F597E2A,
-	"relay_online_session.9584cb32fd17": RELAY_ONLINE_SESSION_9584CB32FD17,
 	"relay_online_session.e8dd10d9aa25": RELAY_ONLINE_SESSION_E8DD10D9AA25,
 	"relay_online_session.96b0dae51346": RELAY_ONLINE_SESSION_96B0DAE51346,
 	"relay_online_session.89150fd11b4c": RELAY_ONLINE_SESSION_89150FD11B4C,
 	"relay_online_session.a9b9b58dcc87": RELAY_ONLINE_SESSION_A9B9B58DCC87,
 	"relay_online_session.d8b61e4543f4": RELAY_ONLINE_SESSION_D8B61E4543F4,
 	"relay_online_session.93a87697d639": RELAY_ONLINE_SESSION_93A87697D639,
-	"relay_online_session.d442c4316fcf": RELAY_ONLINE_SESSION_D442C4316FCF,
 	"relay_online_session.e491f4f0f93a": RELAY_ONLINE_SESSION_E491F4F0F93A,
 	"relay_online_session.9c59acb8fc3a": RELAY_ONLINE_SESSION_9C59ACB8FC3A,
 	"relay_room_coordinator.d83fb37b5cfc": RELAY_ROOM_COORDINATOR_D83FB37B5CFC,
