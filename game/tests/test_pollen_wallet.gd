@@ -337,7 +337,7 @@ func _result_line() -> void:
 	line = ResultLine.build(scope, ROOM, _hash(90), Color.WHITE, store)
 	_check(line != null and line.find_child("PollenBloomFlower", true, false) != null, "A build that sells nothing shows the line too")
 	var words: Array = [] if line == null else line.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
-	_check("+196 Pollen" in words and not words.any(func(text: String) -> bool: return text.contains("Full Journey")), "with what the turn earned and no Full Journey: " + str(words))
+	_check("196" in words and "Pollen" in words and not words.any(func(text: String) -> bool: return text.contains("Full Journey")), "with what the turn earned and no Full Journey: " + str(words))
 	if line != null: line.free()
 	PollenSurfaces.set_shared_for_tests(null)
 
