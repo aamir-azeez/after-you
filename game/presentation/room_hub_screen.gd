@@ -149,6 +149,10 @@ var _rooms_waiting := false
 var queue_on := false
 var queue_entries: Array = []
 var queue_limit := 5
+## The header's Energy meter (presentation/duels/energy_meter.gd, the one the Duels header shows): in a slot at the
+## title's right that shows only on the Public side, and only once the flow gave it one (the server charges energy).
+var _header: HBoxContainer
+var _energy_slot: HBoxContainer
 ## Whether the energy cost chip shows on Queue (the server charges the sprout when it is joined).
 var queue_energy := false
 var _public_side := true
@@ -193,6 +197,7 @@ func _ready() -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation",14)
 	_layout.add_child(header)
+	_header = header
 	var back := Button.new()
 	back.text = "Back"
 	back.custom_minimum_size = Vector2(0,52)
@@ -457,6 +462,25 @@ func set_queue(on: bool, entries: Array, limit: int, energy: bool = false) -> vo
 	_apply_side()
 	_render()
 
+func has_energy_meter() -> bool:
+	return is_instance_valid(_energy_slot)
+
+## The Energy meter for the header's right (the flow makes it with energy_meter.gd), or null while the server charges none.
+## Set again on every queue redraw; the same meter stays.
+func set_energy_meter(meter: Control) -> void:
+	if meter == null:
+		if is_instance_valid(_energy_slot): _energy_slot.queue_free()
+		_energy_slot = null
+		return
+	if has_energy_meter() or not is_instance_valid(_header):
+		meter.free()
+		return
+	_energy_slot = HBoxContainer.new()
+	_energy_slot.name = "EnergySlot"
+	_energy_slot.visible = public_side()
+	_energy_slot.add_child(meter)
+	_header.add_child(_energy_slot)
+
 ## Public (the queue) or Host a room (today's panel). Public is the default.
 func set_public_side(public: bool) -> void:
 	_public_side = public
@@ -470,6 +494,7 @@ func _apply_side() -> void:
 	var public := public_side()
 	_host_group.visible = not public
 	_public_group.visible = public
+	if is_instance_valid(_energy_slot): _energy_slot.visible = public
 	for side: String in _switch_buttons:
 		var picked: bool = (side == "Public") == public
 		var tab: Button = _switch_buttons[side]

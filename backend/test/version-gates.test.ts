@@ -13,6 +13,7 @@ import { POLLEN_HEADER, receiptFor } from "../src/pollen/routes";
 import { CATALOG, OFFERED_TAG, catalogFor } from "../src/pollen/catalog";
 import { energyOn, faceSinglesOn, fruitsOn } from "../src/pollen/features";
 import { withEnergy } from "../src/duels/energy-charge";
+import { ENERGY_RULES } from "../src/pollen/energy";
 import { DUELS_HEADER } from "../src/duels/routes";
 import { FACE_PACKS_HEADER } from "../src/v2/end-reactions";
 import { ledgerLines } from "../src/pollen/wallet";
@@ -147,7 +148,7 @@ describe("through the Worker", () => {
     expect(caps).toEqual(await read("/v2/capabilities", player, ALL_ON, NEW));
     const wallet = await read("/v1/pollen", player, GATED, NEW) as { fruits?: unknown; energy?: unknown; wardrobe: { offered: string[]; prices: Record<string, number> } };
     expect(wallet.fruits).toBeDefined();
-    expect(wallet.energy).toMatchObject({ energy: 5, max: 5 });
+    expect(wallet.energy).toMatchObject({ energy: ENERGY_RULES.max, max: ENERGY_RULES.max });
     expect(wallet.wardrobe.offered).toEqual(expect.arrayContaining(["paper_boat", "glass_house", "knit", "sea_glass", "aww"]));
     expect(wallet.wardrobe.prices).toHaveProperty("paper_boat");
   });
@@ -227,7 +228,7 @@ describe("duel energy", () => {
   it("charges a 0.8.1 starter, and a partner only once their own meter has been used, so an older app's partner never pays", async () => {
     const [a, b] = [await account(), await account()];
     const v081 = version("0.8.1");
-    expect(await withEnergy(vars(), v081, a.player_id, [a.player_id, b.player_id], "duel-1", async () => "made")).toMatchObject({ energy: { energy: 4 } });
+    expect(await withEnergy(vars(), v081, a.player_id, [a.player_id, b.player_id], "duel-1", async () => "made")).toMatchObject({ energy: { energy: ENERGY_RULES.max - 1 } });
     expect([await spends(a), await spends(b)]).toEqual([1, 0]);
     // b starts from 0.8.1 too: b pays, and a (whose meter was used) pays as the partner.
     await withEnergy(vars(), v081, b.player_id, [b.player_id, a.player_id], "duel-2", async () => "made");

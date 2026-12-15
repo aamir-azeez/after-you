@@ -5,7 +5,7 @@ extends SceneTree
 ##   and one sprout), leave idempotent, a stale read never brings a left entry back, five queues per mode
 ##   and each mode apart, replace, matched entries announced once, expired entries told once;
 ## - the sprout (owner, 2026-12-13): spent at join, refunded on leave and on expiry, never above the
-##   meter's own max (5, and 7 with Full Journey), a join with none left refused as energy_empty;
+##   meter's own max (7, and 10 with Full Journey), one pool for Duels and Play with a friend, a join with none left refused as energy_empty;
 ## - the level pick (world_picker.gd QUEUE mode): every open level starts picked, locked ones grey,
 ##   Pick all and Clear, the Queue button's count and sprout chip, taps on the press, the volume line
 ##   hidden with one volume and shown with two;
@@ -19,6 +19,7 @@ const QueueKit = preload("res://presentation/queue_kit.gd")
 const DuelKit = preload("res://presentation/duels/duel_kit.gd")
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
+const EnergyMeter = preload("res://presentation/duels/energy_meter.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
 const DuelsScreen = preload("res://presentation/duels/duels_screen.gd")
 const Hub = preload("res://presentation/room_hub_screen.gd")
@@ -43,8 +44,8 @@ class Server extends Node:
 	var base_url := "https://queue.example.test"
 	var player_id := "qqqqqqqqqqqqqqqqqqqqqq"
 	var queues := {"duel": [], "friend": []}
-	var energy := 5
-	var top := 5
+	var energy := 7
+	var top := 7
 	var clock := 1800014400000
 	var keyed: Dictionary = {}
 	var calls: Array = []
@@ -56,7 +57,7 @@ class Server extends Node:
 	func _part() -> Dictionary:
 		clock += 1000
 		var full_at: int = clock + (top - energy) * 600000
-		return {"schema_version": 1.0, "energy": float(energy), "max": float(top), "full_at": float(full_at), "step_ms": 600000.0, "now": float(clock), "refill_fruits": 20.0, "base_max": 5.0, "full_journey_max": 7.0}
+		return {"schema_version": 1.0, "energy": float(energy), "max": float(top), "full_at": float(full_at), "step_ms": 600000.0, "now": float(clock), "refill_fruits": 20.0, "base_max": 7.0, "full_journey_max": 10.0}
 
 	func _entries(mode: String) -> Array:
 		return (queues[mode] as Array).duplicate(true)
@@ -195,13 +196,13 @@ func _joins() -> void:
 	_check(one.ok and two.ok, "Two taps at once both answer")
 	_check(client.count("duel") == 1 and server.queues.duel.size() == 1, "Two taps at once are one queue")
 	_check(server.calls[0].body.idempotency_key == server.calls[1].body.idempotency_key, "Both taps carry one idempotency key")
-	_check(server.energy == 4, "One sprout for two taps: %d" % server.energy)
+	_check(server.energy == server.top - 1, "One sprout for two taps: %d" % server.energy)
 	# A reply lost on the way: the same tap again is the same queue, never a second sprout.
 	server.lose_next_reply = true
 	var lost := await client.join("duel", ["c"])
 	_check(not lost.ok and lost.retryable, "A lost reply is a retryable failure")
 	var again := await client.join("duel", ["c"])
-	_check(again.ok and client.count("duel") == 2 and server.energy == 3, "The retry finds the queue the lost reply made: %d queues, %d sprouts" % [client.count("duel"), server.energy])
+	_check(again.ok and client.count("duel") == 2 and server.energy == server.top - 2, "The retry finds the queue the lost reply made: %d queues, %d sprouts" % [client.count("duel"), server.energy])
 	var keys := server.calls.filter(func(call: Dictionary) -> bool: return call.body.get("levels") == ["c"]).map(func(call: Dictionary) -> String: return call.body.idempotency_key)
 	_check(keys.size() == 2 and keys[0] == keys[1], "The retry reuses the key")
 	# Settled: the next tap on the same set is a new join (the server merges it).
@@ -225,7 +226,7 @@ func _joins() -> void:
 	server.queue_free()
 
 func _sprout() -> void:
-	for top: int in [5, 7]:
+	for top: int in [7, 10]:
 		var server := Server.new()
 		server.top = top
 		server.energy = top
@@ -514,6 +515,12 @@ func _hub() -> void:
 		hub.queue_levels_requested.connect(func(entry: Dictionary) -> void: asked.append(["levels", entry.entry_id]))
 		hub.queue_leave_requested.connect(func(entry: Dictionary) -> void: asked.append(["leave", entry.entry_id]))
 		hub.set_queue(on, [_entry("q1", [keys[0], keys[1]], 240)], 5, true)
+		# The Energy meter the Duels header shows, at the title's right on the Public side only.
+		var kept := DuelEnergy.new()
+		kept.clock = func() -> int: return 1800014400000
+		kept.set_enabled(SERVER, ME, true)
+		kept.note_view(SERVER, ME, {"energy": {"schema_version": 1.0, "energy": 3.0, "max": 7.0, "full_at": 1800016800000.0, "step_ms": 600000.0, "now": 1800014400000.0, "refill_fruits": 20.0, "base_max": 7.0, "full_journey_max": 10.0}})
+		hub.set_energy_meter(EnergyMeter.pill(kept, {"server": SERVER, "owner": ME}))
 		await _frames(3)
 		var switch := hub.find_child("QueueSwitch", true, false) as Control
 		var host_side := hub.find_child("HostSide", true, false) as Control
@@ -523,6 +530,9 @@ func _hub() -> void:
 			hub.queue_free()
 			continue
 		_check(switch.visible and public_side.visible and not host_side.visible, "Queue on: Public is the side shown")
+		var slot := hub.find_child("EnergySlot", true, false) as Control
+		var meter := hub.find_child("EnergyMeter", true, false) as Control
+		_check(slot != null and slot.visible and meter != null and meter.visible and _text_of(meter).contains(PlayerCopy.ENERGY_METER % [3, 7]), "Public shows the Energy meter at the top right: " + (_text_of(meter) if meter != null else "none"))
 		_check(hub.queue_picker() != null and hub.queue_picker().multi.find_child("QueueGo", true, false) != null, "Public shows the pick and the Queue button")
 		var go: Button = hub.queue_picker().multi.find_child("QueueGo", true, false)
 		_check(go.text == PlayerCopy.QUEUE_BUTTON and go.find_child(EnergyChip.NAME, true, false) != null, "Queue wears the sprout chip")
@@ -532,6 +542,7 @@ func _hub() -> void:
 		(hub.find_child("Switch_Host", true, false) as Button).pressed.emit()
 		await _frames(2)
 		_check(host_side.visible and not public_side.visible and hub.find_child("HostRoom", true, false) != null, "Host a room shows today's panel")
+		_check(not slot.visible, "Host a room hides the Energy meter")
 		(hub.find_child("Switch_Public", true, false) as Button).pressed.emit()
 		var row := hub.find_child("Queue_q1", true, false)
 		_check(row != null, "The queue row leads Your rooms: %s %s %s %s" % [hub.queue_on, hub.queue_entries.size(), hub._queue_rows(), hub._tab])

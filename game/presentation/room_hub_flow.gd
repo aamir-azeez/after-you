@@ -59,6 +59,7 @@ const Safety = preload("res://services/safety_client.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
+const EnergyMeter = preload("res://presentation/duels/energy_meter.gd")
 const DuelKit = preload("res://presentation/duels/duel_kit.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 ## The hub has no timer of its own: its hint-driven reads never come due by time.
@@ -659,6 +660,11 @@ func _show_queue(hub: CanvasLayer) -> void:
 	var kept := queue()
 	var energy: bool = on and DuelEnergy.shared().enabled(str(host.api.base_url), str(host.api.player_id))
 	hub.set_queue(on, kept.queued("friend") if on else [], kept.limit("friend"), energy)
+	# The same Energy meter the Duels header shows (energy_meter.gd pill), read from the one kept meter.
+	if not energy: hub.set_energy_meter(null)
+	elif not hub.has_energy_meter():
+		var base := str(host.api.base_url)
+		hub.set_energy_meter(EnergyMeter.pill(DuelEnergy.shared(), {"server": base, "owner": str(host.api.player_id)}))
 	if on: _announce(hub)
 
 func _read_queue(hub: CanvasLayer) -> void:
