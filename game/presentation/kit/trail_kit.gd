@@ -13,17 +13,18 @@ extends RefCounted
 ##
 ## The rules the board sets, all here:
 ## - Marks come only while the pip moves and stop the moment it stands; each
-##   fades to nothing over its own life (0.8 s at most), so the floor is clear
-##   soon after. No ribbon: one mark at a time, alternating under each foot.
-## - At most MAX_MARKS live per pip (twelve for a pair); a new mark takes the
-##   oldest one's place.
+##   fades to nothing over its own life (LIFE, the one every trail shares: at
+##   least as long as a footprint's, FootprintTrail.LIFE), so the floor is
+##   clear soon after. No ribbon: one mark at a time, alternating under each foot.
+## - At most MAX_MARKS live per pip (MAX_MARKS_LOW on the low quality tier); a
+##   new mark takes the oldest one's place.
 ## - At most OPACITY strong, unlit, flat on the floor just above it (LIFT),
 ##   writing no depth and drawn before the pair tags (RENDER_PRIORITY), so pads,
 ##   floor letters and tags stay on top of it.
 ## - Reduce motion: no trail at all.
 ## - The same walk makes the same marks: a mark is dropped each time the pip
-##   has walked one spacing (LIVE_MARKS live behind a pip walking at
-##   WALK_SPEED over a mark's life), at the
+##   has walked one spacing (SPACING_TIME of walking at
+##   WALK_SPEED; the low tier walks LOW_SPACING times that), at the
 ##   exact point along its recorded path (SpiritVisual.travel_target, the
 ##   world's tick positions, not the eased drawing), whatever the frame rate, and
 ##   its look (side, turn, drift, colour) comes from an integer hash of its
@@ -43,6 +44,7 @@ extends RefCounted
 ## mark is dropped. Cached meshes and the material are released at session end
 ## (kit/pip_wear_kit.gd).
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
+const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
 const FlatShapes = preload("res://presentation/kit/flat_shapes.gd")
 const FallEffect = preload("res://presentation/kit/fall_effect.gd")
 const Look = preload("res://presentation/spirit_look.gd")
@@ -62,12 +64,23 @@ const VEIL := &"veil"
 const CLOCK := &"trail_clock"
 ## A pip width (the head's width), metres: the board's unit.
 const PIP_WIDTH := Look.HEAD_HALF.x * 2.0
-const MAX_MARKS := 6
+## Seconds a mark lives: the one life every trail shares, half a second over
+## footprints' (kit/footprint_trail.gd LIFE, 6 s), so it follows them if they
+## change. A recipe may set its own "life", never under that
+## (test_skins_trails.gd).
+const LIFE := FootprintTrail.LIFE + 0.5
+## Seconds of walking between marks: the board's dotted row (a mark a fifth of
+## a second), kept as the life grew, so the row got longer, not sparser.
+const SPACING_TIME := 0.2
+## The low tier drops a mark this many times as far apart, keeping the same
+## life with half the marks.
+const LOW_SPACING := 2.0
+## Marks a pip's trail holds: enough for a walk over a whole life, one over.
+const MAX_MARKS := 34
+const MAX_MARKS_LOW := 18
 const OPACITY := 0.6
-## How many marks show behind a pip walking at WALK_SPEED: the board's
-## walking row, a short dotted line (never more than MAX_MARKS). A trail's
-## spacing comes from its life, so every trail keeps this many.
-const LIVE_MARKS := 4
+## The life the still SAMPLE row was drawn for: its marks turn as they did then.
+const SAMPLE_LIFE := 0.8
 ## Metres above the floor the pip stands on: over the floor's lines (6 mm),
 ## under the pair tags (9.5 mm) and pads.
 const LIFT := 0.0085
@@ -106,7 +119,7 @@ const DEFAULTS := {
 	## The two colours a mark picks between.
 	"colors": [Color("af895a"), Color("d3a66c")],
 	## A mark's life (seconds).
-	"life": 0.8,
+	"life": LIFE,
 	## How far a mark drifts over the floor (pip widths a second) and turns
 	## (degrees a second).
 	"drift": 0.06,
@@ -134,6 +147,20 @@ const SAMPLE_SCALE := 0.8
 ## so it reads on the Wardrobe's dark and pale panels, as the board's cards do.
 const SAMPLE_OPACITY := 0.8
 
+## The graphics quality trails are drawn at (GraphicsPolicy.QUALITIES), set by
+## the world; a stamp that moves with it makes each walking trail start again.
+## Low keeps fewer, wider apart marks (the same life). Worlds call this with
+## their quality, as they do for footprints.
+static func set_quality(quality: String) -> void:
+	var low := quality == "low"
+	if low == Walk._low: return
+	Walk._low = low
+	Walk._stamp += 1
+
+## Marks a walking pip's trail holds at the current quality.
+static func mark_cap() -> int:
+	return Walk.mark_cap()
+
 ## Puts the trail `overrides` names (a recipe) on the pip `look` dresses.
 ## Returns its node.
 static func wear(look: RefCounted, overrides: Dictionary) -> MultiMeshInstance3D:
@@ -147,6 +174,7 @@ static func wear(look: RefCounted, overrides: Dictionary) -> MultiMeshInstance3D
 	marks.use_custom_data = true
 	marks.mesh = mesh(made)
 	marks.instance_count = MAX_MARKS
+	marks.visible_instance_count = mark_cap()
 	node.multimesh = marks
 	node.set_meta(RECIPE_META, made)
 	node.set_meta(VEIL_META, VEIL)
@@ -188,8 +216,8 @@ static func recipe(overrides: Dictionary) -> Dictionary:
 	return made
 
 ## Metres the pip walks between marks.
-static func spacing(made: Dictionary) -> float:
-	return Walk._spacing(made)
+static func spacing(_made: Dictionary = {}) -> float:
+	return Walk._spacing()
 
 ## The recipe's shared mesh: one mark, its width across.
 static func mesh(made: Dictionary) -> Mesh:
@@ -232,6 +260,8 @@ static func mark_look(made: Dictionary, number: int, pip_seed: int) -> Dictionar
 static func _sample(node: MultiMeshInstance3D, made: Dictionary) -> void:
 	var marks := node.multimesh
 	marks.visible_instance_count = SAMPLE.size()
+	# The row is a picture of a moment of the old short life: it turns as it did.
+	node.set_instance_shader_parameter(&"trail_spin", deg_to_rad(float(made.spin)) * SAMPLE_LIFE / float(made.life))
 	var upright := Basis(Vector3.RIGHT, PI * 0.5).scaled(Vector3.ONE * SAMPLE_SCALE)
 	var life := float(made.life)
 	for index in range(SAMPLE.size()):
@@ -260,9 +290,15 @@ class Walk:
 	var walked := 0.0
 	var clock := 0.0
 	var number := 0
+	## The graphics quality's low flag and a stamp that moves with it (set by
+	## TrailKit.set_quality): a walking trail starts again when it changes.
+	static var _low := false
+	static var _stamp := 0
 	## Steps left before the warm-up draw (TrailKit.wear) hides the node.
 	const WARM_STEPS := 3
 	var warm := WARM_STEPS
+	## The quality stamp the spacing and cap were taken at.
+	var _seen := 0
 	## When the last mark fades, by the clock; marks live while clock < this.
 	var live_until := -1.0
 	## What each instance was last given (its place and custom data), kept
@@ -273,12 +309,16 @@ class Walk:
 	func _init(trail: MultiMeshInstance3D, wanted: Dictionary) -> void:
 		node = trail
 		made = wanted
-		gap = _spacing(wanted)
+		gap = _spacing()
+		_seen = _stamp
 		clear()
 		node.visible = true
 
-	static func _spacing(wanted: Dictionary) -> float:
-		return maxf(0.05, WALK_SPEED * float(wanted.life) / LIVE_MARKS)
+	static func mark_cap() -> int:
+		return MAX_MARKS_LOW if _low else MAX_MARKS
+
+	static func _spacing() -> float:
+		return WALK_SPEED * SPACING_TIME * (LOW_SPACING if _low else 1.0)
 
 	static func mark_look(wanted: Dictionary, count: int, pip_seed: int) -> Dictionary:
 		var draws := FallEffect.fall_draws(count, 0, pip_seed)
@@ -306,6 +346,11 @@ class Walk:
 	## `pip_seed` its slot's (PipOutfit slot_seed).
 	func step(at: Vector3, delta: float, reduced: bool, pip_seed: int = 0) -> void:
 		pip_key = pip_seed
+		if _seen != _stamp:
+			_seen = _stamp
+			gap = _spacing()
+			node.multimesh.visible_instance_count = mark_cap()
+			clear()
 		if warm > 0:
 			warm -= 1
 			if warm == 0 and not live(): node.visible = false
@@ -365,11 +410,12 @@ class Walk:
 		var look := mark_look(made, number, pip_key)
 		var across := Vector2(-heading.y, heading.x) * float(look.side)
 		var spot := Vector3(point.x + across.x, point.y + LIFT, point.z + across.y)
-		var index := number % MAX_MARKS
+		var cap := mark_cap()
+		var index := number % cap
 		var custom := Color(birth, float(look.turn), float(look.heading), float(look.tint))
 		node.multimesh.set_instance_transform(index, Transform3D(Basis.IDENTITY, spot))
 		node.multimesh.set_instance_custom_data(index, custom)
-		if spots.size() < MAX_MARKS:
+		if spots.size() < cap:
 			spots.append(spot)
 			customs.append(custom)
 		else:

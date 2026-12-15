@@ -26,10 +26,12 @@ const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const SHADER = preload("res://presentation/kit/footprint.gdshader")
 const NODE_NAME := "FootprintTrail"
 ## Seconds a print takes to fade out.
-const LIFE := 4.0
-## Prints at most on screen (a pool), by graphics quality.
-const POOL := 48
-const POOL_LOW := 24
+const LIFE := 6.0
+## Prints at most on screen (a pool), by graphics quality: two walking pips
+## step about six times a second each, so a pool holds a whole life of both
+## (2 x 6 x LIFE = 72) before the oldest print is reused.
+const POOL := 72
+const POOL_LOW := 36
 ## Clock updates a second (the fps cap of the fade).
 const TICK_HZ := 20.0
 ## A print's size (m) across and along the step, how far each foot sits off the pip's line (the

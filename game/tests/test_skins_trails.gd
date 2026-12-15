@@ -8,7 +8,8 @@ extends SceneTree
 ##   safety ovals, shared torso materials and the feet's colours;
 ## - the flat shapes (kit/flat_shapes.gd): a few triangles each, inside their sizes;
 ## - the trail kit (kit/trail_kit.gd): marks only while walking, one spacing
-##   apart along the path, at most six live, the same marks at any frame rate,
+##   apart along the path, at most MAX_MARKS live, each living as long as a
+##   footprint (a recipe's life never under FootprintTrail.LIFE), fewer and wider apart on Low, the same marks at any frame rate,
 ##   nothing once the pip stands and its marks fade, gone on a placement and
 ##   under Reduce motion, no marks along a jump, a still sample in pictures,
 ##   and the race ghost's veil;
@@ -29,6 +30,7 @@ const Stage = preload("res://presentation/kit/pip_stage.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const RaceGhost = preload("res://presentation/race_ghost_view.gd")
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
+const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const SKINS := ["knit", "night_sky", "patchwork", "blue_pottery", "autumn", "sea_glass"]
@@ -57,6 +59,7 @@ func _run() -> void:
 	_skins()
 	_shapes()
 	_trail_walk()
+	_trail_low()
 	_trail_frame_rates()
 	_trail_recorded_path()
 	_trail_rules()
@@ -181,7 +184,8 @@ func _trail_walk() -> void:
 		_check(trail != null and trail.top_level and trail.visible and _marks(trail).is_empty(), "%s draws its first frames with no mark, to warm its program" % id)
 		_stand(spirit, 1.0, 1.0 / 60.0)
 		_check(not trail.visible and _marks(trail).is_empty(), "%s then hides and leaves nothing while the pip stands" % id)
-		_walk(spirit, 3.0, 1.0 / 60.0)
+		_check(float(made.life) >= FootprintTrail.LIFE, "%s's marks live at least as long as footprints (%.1f s of %.1f s)" % [id, float(made.life), FootprintTrail.LIFE])
+		_walk(spirit, 6.0, 1.0 / 60.0)
 		var marks := _marks(trail)
 		_check(trail.visible and not marks.is_empty() and marks.size() <= TrailKit.MAX_MARKS, "%s shows at most %d marks while walking: %d" % [id, TrailKit.MAX_MARKS, marks.size()])
 		var spacing := TrailKit.spacing(made)
@@ -202,6 +206,26 @@ func _trail_walk() -> void:
 		_stand(spirit, 1.0, 1.0 / 60.0)
 		_check(walk.clock == clock, "%s does nothing while the pip stands with no marks" % id)
 		spirit.free()
+
+## Low keeps the same life with half the marks: wider apart, a smaller cap,
+## each mark's look still the hash of its number.
+func _trail_low() -> void:
+	var full := TrailKit.spacing()
+	_check(TrailKit.MAX_MARKS * TrailKit.spacing() >= TrailKit.WALK_SPEED * TrailKit.LIFE and TrailKit.LIFE >= FootprintTrail.LIFE, "The full cap covers a whole life of walking, and the shared life is at least footprints'")
+	var spirit := _spirit()
+	spirit.wear(Outfit.of("leaves", true))
+	var trail := _trail(spirit)
+	TrailKit.set_quality("low")
+	_walk(spirit, 8.0, 1.0 / 60.0)
+	var marks := _marks(trail)
+	_check(not marks.is_empty() and marks.size() <= TrailKit.MAX_MARKS_LOW and trail.multimesh.visible_instance_count == TrailKit.MAX_MARKS_LOW, "Low holds at most %d marks: %d" % [TrailKit.MAX_MARKS_LOW, marks.size()])
+	_check(is_equal_approx(TrailKit.spacing(), full * TrailKit.LOW_SPACING) and TrailKit.MAX_MARKS_LOW * TrailKit.spacing() >= TrailKit.WALK_SPEED * TrailKit.LIFE, "Low spaces marks wider so its cap still covers the whole life")
+	var made: Dictionary = trail.get_meta(TrailKit.RECIPE_META)
+	_check(float(made.life) >= FootprintTrail.LIFE and TrailKit.mark_look(made, 3, 7) == TrailKit.mark_look(made, 3, 7), "Low keeps the life and the hashed look")
+	TrailKit.set_quality("balanced")
+	_walk(spirit, 8.0, 1.0 / 60.0)
+	_check(_marks(trail).size() > TrailKit.MAX_MARKS_LOW and _marks(trail).size() <= TrailKit.MAX_MARKS and is_equal_approx(TrailKit.spacing(), full), "Back on Balanced the full row returns")
+	spirit.free()
 
 ## The same walk at 30 and 60 frames a second drops the same marks.
 func _trail_frame_rates() -> void:
@@ -283,7 +307,7 @@ func _trail_rules() -> void:
 	spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
 	for lap in range(3):
 		_walk(spirit, 20.0, 1.0 / 30.0)
-		_stand(spirit, 1.0, 1.0 / 30.0)
+		_stand(spirit, TrailKit.LIFE + 0.5, 1.0 / 30.0)
 	_walk(spirit, 0.5, 1.0 / 30.0)
 	_check(walk.clock < 1.0 and not _marks(trail).is_empty(), "The trail clock starts again after the marks fade, so births stay small: %.2f" % walk.clock)
 	_walk(spirit, 70.0, 1.0 / 30.0)
@@ -303,7 +327,7 @@ func _trail_rules() -> void:
 	var other := _spirit()
 	other.wear(Outfit.of("leaves", true))
 	_check(_trail(other).material_override == material, "Every trail draws with one shared material")
-	_check(trail.multimesh.instance_count == TrailKit.MAX_MARKS and trail.multimesh.mesh.get_surface_count() == 1, "One instanced node of six marks per pip")
+	_check(trail.multimesh.instance_count == TrailKit.MAX_MARKS and trail.multimesh.mesh.get_surface_count() == 1, "One instanced node of MAX_MARKS marks per pip")
 	RaceGhost._veil(other, Look.PEACH)
 	var veiled: Variant = _trail(other).get_instance_shader_parameter(TrailKit.VEIL)
 	_check(veiled == null or is_equal_approx(float(veiled), RaceGhost.VEIL), "The race ghost's trail fades with it")

@@ -95,7 +95,8 @@ func _check_pool(world: Node3D, trail: Node3D) -> void:
 		var cap: int = FootprintTrail.POOL_LOW if quality == "low" else FootprintTrail.POOL
 		for index in range(cap * 3): trail.stamp(Vector3(index * 0.1 - 10, 0, 0), 0.0, 1)
 		_check(trail.live() == cap and trail.pool_size() == cap, "%s holds at most %d prints, has %d" % [quality, cap, trail.live()])
-	_check(FootprintTrail.POOL_LOW < FootprintTrail.POOL and FootprintTrail.POOL <= 64, "The pool is small and Low smaller")
+	_check(FootprintTrail.POOL >= 2.0 * 6.0 * FootprintTrail.LIFE, "The pool holds a whole life of two walking pips' steps before reusing a print")
+	_check(FootprintTrail.POOL_LOW < FootprintTrail.POOL and FootprintTrail.POOL <= 72, "The pool is small and Low smaller")
 	trail.set_quality("balanced")
 	lawn.free()
 
