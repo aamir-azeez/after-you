@@ -240,7 +240,7 @@ func _ready() -> void:
 	_rooms_column = VBoxContainer.new()
 	_rooms_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rooms_column.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_rooms_column.size_flags_stretch_ratio = 1.25
+	_rooms_column.size_flags_stretch_ratio = 1.0
 	_rooms_column.add_theme_constant_override("separation",10)
 	_body.add_child(_rooms_column)
 	_notice = Label.new()
@@ -268,7 +268,7 @@ func _ready() -> void:
 	_right_scroll = ScrollContainer.new()
 	_right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_right_scroll.size_flags_stretch_ratio = 0.9
+	_right_scroll.size_flags_stretch_ratio = 1.4
 	_right_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_right_scroll.follow_focus = true
 	# Host controls and the chapter picker pass drags to this column too.
@@ -297,10 +297,12 @@ func _build_host_panel(heading_font: FontVariation) -> void:
 	title.add_theme_font_override("font",heading_font)
 	title.add_theme_font_size_override("font_size",28)
 	# Play with a friend's switch: Public (the queue) or Host a room (today's panel, unchanged).
-	var title_row := HBoxContainer.new()
-	title_row.add_theme_constant_override("separation",10)
+	# A flow row: the switch drops under the title when the two do not fit side by side, so the panel never runs wider than its column.
+	var title_row := HFlowContainer.new()
+	title_row.name = "TitleRow"
+	title_row.add_theme_constant_override("h_separation",16)
+	title_row.add_theme_constant_override("v_separation",6)
 	box.add_child(title_row)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title)
 	_switch_row = HBoxContainer.new()
 	_switch_row.name = "QueueSwitch"
@@ -909,7 +911,7 @@ func _add_room_card(room: Dictionary) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	card.add_child(row)
-	var picture := _room_picture(str(room.chapter_key),Vector2(154,96))
+	var picture := _room_picture(str(room.chapter_key),Vector2(128,80))
 	if picture != null: row.add_child(picture)
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -922,7 +924,7 @@ func _add_room_card(room: Dictionary) -> void:
 	var heading := Label.new()
 	heading.text = str(room.get("chapter_title","A journey"))
 	if _heading_font != null: heading.add_theme_font_override("font",_heading_font)
-	heading.add_theme_font_size_override("font_size",24)
+	heading.add_theme_font_size_override("font_size",22)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(heading)

@@ -428,6 +428,7 @@ room_gone_poll 2
 room_held_drafts 3
 room_hide_current 2
 room_hub_activity 3
+room_hub_fit 3
 room_inbox_client 1
 room_limit_message 2
 room_probe 2

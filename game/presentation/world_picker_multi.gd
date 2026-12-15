@@ -26,7 +26,14 @@ const SHEET_EDGE := Color("2d5a53")
 const TILE_FILL := Color("1b4641")
 const TILE_EDGE := Color("2d5a53")
 const LOCKED_FILL := Color("143a36")
+## Tiles per row: four while each tile keeps at least TILE_MIN wide, three when the panel is narrower (a 4:3 tablet's right panel).
 const COLUMNS := 4
+const NARROW_COLUMNS := 3
+const TILE_MIN := 100.0
+## An inline tile's height with a one-line name, and with a name that wraps; TILE_PAD is its column's side margins.
+const TILE_HEIGHT_ONE_LINE := 88.0
+const TILE_HEIGHT_TWO_LINES := 120.0
+const TILE_PAD := 12.0
 
 signal closed
 
@@ -38,6 +45,7 @@ var tiles: Dictionary = {}
 var _keys: Array[String] = []
 var _locked: Dictionary = {}
 var _count: Label
+var _title_labels: Array[Label] = []
 var _sheet: PanelContainer
 
 func _init(setup: WorldPickerConfig) -> void:
@@ -209,6 +217,7 @@ func _groups(into: VBoxContainer) -> void:
 func _grid(keys: Array[String]) -> GridContainer:
 	var grid := GridContainer.new()
 	grid.columns = COLUMNS
+	grid.resized.connect(func() -> void: _fit_columns.call_deferred(grid))
 	grid.add_theme_constant_override("h_separation", 10)
 	grid.add_theme_constant_override("v_separation", 10)
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -216,6 +225,25 @@ func _grid(keys: Array[String]) -> GridContainer:
 		for item: Dictionary in config.entries:
 			if str(item.key) == key: grid.add_child(_tile(item))
 	return grid
+
+func _fit_columns(grid: GridContainer) -> void:
+	if not is_instance_valid(grid): return
+	var gap := float(grid.get_theme_constant("h_separation"))
+	var wanted := COLUMNS if (grid.size.x - gap * (COLUMNS - 1)) / COLUMNS >= TILE_MIN else NARROW_COLUMNS
+	if grid.columns != wanted: grid.columns = wanted
+	if not config.inline: return
+	# Inline tiles shrink to a one-line name when every level name fits the tile's width, so the panel gets shorter.
+	var tile_width := (grid.size.x - gap * (wanted - 1)) / wanted - TILE_PAD
+	var one_line := true
+	for label: Label in _title_labels:
+		if is_instance_valid(label) and label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x > tile_width:
+			one_line = false
+			break
+	for key: String in tiles:
+		var tile: Button = tiles[key]
+		if is_instance_valid(tile): tile.custom_minimum_size.y = TILE_HEIGHT_ONE_LINE if one_line else TILE_HEIGHT_TWO_LINES
+	for label: Label in _title_labels:
+		if is_instance_valid(label): label.custom_minimum_size.y = 20.0 if one_line else 40.0
 
 func _tile(item: Dictionary) -> Button:
 	var key := str(item.key)
@@ -259,12 +287,13 @@ func _tile(item: Dictionary) -> Button:
 	badge.draw.connect(_draw_badge.bind(badge, locked))
 	badge.resized.connect(badge.queue_redraw)
 	picture.add_child(badge)
-	var title := _label(str(item.get("title", key)), 16, UiTokens.MUTED if locked else UiTokens.CREAM, not locked)
+	var title := _label(str(item.get("title", key)), 16 if not config.inline else 14, UiTokens.MUTED if locked else UiTokens.CREAM, not locked)
 	# The full level name, wrapping to a second line, never cut.
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.custom_minimum_size.y = 40
 	column.add_child(title)
+	_title_labels.append(title)
 	if not locked: _on_tap(tile, func() -> void: toggle(key))
 	tiles[key] = tile
 	return tile
