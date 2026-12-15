@@ -17,12 +17,14 @@ export const QUEUE_RULES = Object.freeze({
   max_levels: 64,
   /** A match nobody answers ends this long after it was made; whoever answered goes back in line first. */
   match_ms: 2 * DAY,
-  /** A queue match room (friend rooms only) with no turn from either player for this long ends for both, as the room itself (v2/room.ts expireIdle); any accepted turn restarts it. */
-  room_idle_ms: 30 * DAY,
+  // A queue match room's idle limit is the public match one (public-match-rules.ts idle_ms), shared with public duels.
   /** A queue with no match ends this long after it started waiting, its sprout given back. */
   waiting_ms: 2 * DAY,
   /** Priority for a Full Journey player, added to the time waited. Money is never read. */
   fj_bonus_ms: 10 * MINUTE,
+  /** Slight priority for a player online now: an entry whose player's app read the queue (or joined) within online_window_ms gets online_bonus_ms added to its score. */
+  online_bonus_ms: 10 * MINUTE,
+  online_window_ms: 2 * MINUTE,
   /** A partner met this recently counts against a match by recent_penalty_ms; each player keeps the newest recent_keep. */
   recent_ms: 7 * DAY,
   recent_penalty_ms: DAY,

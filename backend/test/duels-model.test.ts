@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { accept, awaitsCheck, blankSide, claimRoom, deadlines, decide, decline, endsAt, forgetPlayer, giveUp, isOpen, knownKey, leave, milestone, newFriendDuel, newsRecipients, newGhostRace, players, progress as progressWith, score, settle, sideOf, verdict, viewFor, waiveChecks, type Duel, type ProgressNote } from "../src/duels/model";
-import { CHALLENGE_TTL_MS, GIVE_UP_WINDOW_MS, MAX_DUELS_PER_PAIR, MAX_GIVE_UPS, MAX_MEMBER_DUELS, MAX_PUBLIC_DUEL_MS, MAX_RECENT_DUELS, PUBLIC_STALL_MS, RETRY_PENALTY_TICKS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "../src/duels/rules";
-import { applyParty, blankParty, giveUpFreeAt, noteLook } from "../src/duels/party";
+import { CHALLENGE_TTL_MS, MAX_DUELS_PER_PAIR, MAX_MEMBER_DUELS, MAX_PUBLIC_DUEL_MS, MAX_RECENT_DUELS, RETRY_PENALTY_TICKS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "../src/duels/rules";
+import { applyParty, blankParty, noteLook } from "../src/duels/party";
+import { PUBLIC_MATCH_RULES, leaveFreeAt } from "../src/public-match-rules";
+const { idle_ms: PUBLIC_STALL_MS, leave_window_ms: GIVE_UP_WINDOW_MS, max_leaves: MAX_GIVE_UPS } = PUBLIC_MATCH_RULES;
 import { replaySplits, runProgress, stageProgress, validPenalty, validSplits } from "../src/duels/ticks";
 import { stageShares } from "../src/leaderboards/run";
 import { timelineShares } from "../src/v2/open-turns";
@@ -919,14 +921,14 @@ describe("give up cap", () => {
   it("counts each pip's give ups in the window, once per duel, and frees the pair when its last capped pip is back under", () => {
     const now = T0 + GIVE_UP_WINDOW_MS;
     const under = gaveUp([T0 + 1, T0 + 2]);
-    expect(giveUpFreeAt([under, blankParty()], now)).toBeNull();
+    expect(leaveFreeAt([under, blankParty()], now)).toBeNull();
     const capped = gaveUp([T0 + 100, T0 + 200, T0 + 300]);
     expect(MAX_GIVE_UPS).toBe(3);
-    expect(giveUpFreeAt([blankParty(), capped], T0 + 400)).toBe(T0 + 100 + GIVE_UP_WINDOW_MS);
+    expect(leaveFreeAt([blankParty(), capped], T0 + 400)).toBe(T0 + 100 + GIVE_UP_WINDOW_MS);
     // The oldest leaving the window frees it.
-    expect(giveUpFreeAt([capped], T0 + 100 + GIVE_UP_WINDOW_MS)).toBeNull();
+    expect(leaveFreeAt([capped], T0 + 100 + GIVE_UP_WINDOW_MS)).toBeNull();
     const later = gaveUp([T0 + 500, T0 + 600, T0 + 700]);
-    expect(giveUpFreeAt([capped, later], T0 + 800)).toBe(T0 + 500 + GIVE_UP_WINDOW_MS);
+    expect(leaveFreeAt([capped, later], T0 + 800)).toBe(T0 + 500 + GIVE_UP_WINDOW_MS);
     // The same duel again counts once.
     const repeated = gaveUp([T0 + 1]);
     applyParty(repeated, A1, { kind: "give_up", duel_id: "0".repeat(32), at: T0 + 9 }, T0 + 9);

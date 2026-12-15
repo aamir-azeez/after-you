@@ -1,4 +1,3 @@
-import { makeGaveUpHint, notificationsConfigured } from "../notifications";
 import { withEnergy } from "./energy-charge";
 import { clientReach } from "../app-status";
 import type { Reach } from "../flags";
@@ -16,7 +15,8 @@ import type { DuelRoomPay, DuelWin, DuelWinAnswer } from "../pollen/duel-pay";
 import { creatable } from "../v2/chapters";
 import { blankSide, isFinal, isOpen, knownKey, newFriendDuel, newGhostRace, sideOf, viewFor, type Duel, type DuelView, type Ghost, type ProgressNote, type Side, type SideRoom } from "./model";
 import type { DuelAction, FinishProof } from "./store";
-import { giveUpFreeAt, mutual, type DuelRef, type PartyOp, type PartyState } from "./party";
+import { mutual, type DuelRef, type PartyOp, type PartyState } from "./party";
+import { countLeave, leaveHold, tellPartner } from "../public-match-rules";
 import type { MemberState } from "../leaderboards/member";
 import { CHALLENGE_TTL_MS, PARTY_ACTIONS, MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, RESULT_SHOWN_MS } from "./rules";
 import { duelsOn } from "./turn-hook";
@@ -269,44 +269,26 @@ async function lobby(env: Env, player: string, now: number, look?: Look): Promis
 
 /**
  * Give up (model.ts giveUp): the player's side ends at once, whoever else is in it; also a phone's old "leave" on a running
- * duel, which is the same. Once the side gave up, the giver's own party row counts it (countGiveUp, the hold on new duels:
- * giveUpHold). A ghost race counts nothing. Requests: the board read and act, plus 1 for the row.
+ * duel, which is the same. Once the side gave up, it counts on the giver's own party row and the teammate is told, both by the
+ * public match rules (public-match-rules.ts countLeave, tellPartner); the hold on new games is leaveHold. A ghost race counts
+ * and tells nothing. Requests: the board read and act, plus 1 for the row and 1 for the push.
  */
 async function giveUpRoute(env: Env, player: string, key: string, duel: Duel, now: number): Promise<unknown> {
   const answer = unwrap(await duelsAt(env, key).act(duel.duel_id, { kind: "give_up", player }));
-  await countGiveUp(env, answer.duel, player, now);
-  if (duel.status === "running") await tellTeammate(env, answer.duel, player);
+  const side = answer.duel.sides.find(each => each?.gave_up_by === player);
+  if (answer.duel.kind === "friend" && side) {
+    const match = { duel_id: duel.duel_id };
+    // A friend or public side that gave up counts once; a repeat writes nothing.
+    await countLeave(env, player, match, answer.duel.result?.decided_ms ?? now, now);
+    // Only the request that ended the duel (it was still running when this request read it) pushes the giver's teammate,
+    // never the giver and never the other pair (they read the result as before).
+    const mate = side.members.find(id => id !== null && id !== player);
+    if (duel.status === "running" && mate) await tellPartner(env, mate, match);
+  }
   // The partner is told at once (the board announces a leave, model.ts milestone), so their duel page and lobby read it.
   return { schema_version: 1, duel: viewFor(answer.duel, player, looksOn(env), now) };
 }
 
-/**
- * The give-up that ended the duel (the duel was still running when this request read it, so a retry never gets here) pushes the
- * giver's teammate, never the giver and never the other pair (they read the result as before). One Player request, on this request
- * and only with notifications configured; its once-only key is the duel (notifications.ts GaveUpHint). A ghost race has no result to tell.
- */
-async function tellTeammate(env: Env, duel: Duel, player: string): Promise<void> {
-  const side = duel.sides.find(each => each?.gave_up_by === player);
-  const mate = side?.members.find(id => id !== null && id !== player);
-  if (duel.kind !== "friend" || !mate || !notificationsConfigured(env)) return;
-  await env.PLAYERS.getByName(mate).deliverGaveUpNotification(mate, makeGaveUpHint(duel.duel_id)).catch(() => undefined);
-}
-
-/** A friend or public side that gave up counts once on the giver's party row (party.ts give_up); a repeat writes nothing. */
-async function countGiveUp(env: Env, duel: Duel, player: string, now: number): Promise<void> {
-  const side = duel.sides.find(each => each?.gave_up_by === player);
-  if (duel.kind !== "friend" || !side) return;
-  await party(env, player).partyApply(player, { kind: "give_up", duel_id: duel.duel_id, at: duel.result?.decided_ms ?? now }, now);
-}
-
-/**
- * A player who gave up MAX_GIVE_UPS duels within GIVE_UP_WINDOW_MS (rules.ts) starts, accepts and queues no new duel until
- * the oldest of them leaves the window: 409 give_up_capped with `again_in_ms`. From the row the route already read.
- */
-export function giveUpHold(state: PartyState, now: number): void {
-  const free = giveUpFreeAt([state], now);
-  if (free !== null && now < free) throw new ApiError(409, "give_up_capped", { again_in_ms: free - now });
-}
 
 /**
  * Each board's times to race: its top runs from the view (cached when it can be) and Our run (`developer`, null for
@@ -405,7 +387,7 @@ async function challenge(env: Env, reach: Reach, player: string, input: unknown,
   // A pair already holding many recent duels takes no more, so its open ones never drop off its list; nor does one start more.
   if (recentStarts(theirs.state.duels, now) >= MAX_RECENT_DUELS) throw new ApiError(409, "opponent_busy");
   if (recentStarts(mine.state.duels, now) >= MAX_RECENT_DUELS) throw new ApiError(409, "duel_limit_reached");
-  giveUpHold(mine.state, now);
+  leaveHold(mine.state, now);
   // While the platform rule is on a pair is also its two platform accounts (leaderboards/pair-accounts.ts).
   const [aKeys, bKeys] = await duelPairKeys(env, [a, b]);
   const { duels } = await duelsOf(env, mine.state.duels, player);
@@ -462,7 +444,7 @@ async function ghostRace(env: Env, reach: Reach, player: string, input: unknown,
     ghost = { source: "board", entry_id: top.entry_id, rank: top.rank, ticks: top.ticks, names: null, ...(top.replay_hash ? { replay_hash: top.replay_hash } : {}), ...(shownLooks && top.looks ? { looks: top.looks } : {}) };
   }
   if (recentStarts(mine.state.duels, now) >= MAX_RECENT_DUELS) throw new ApiError(409, "duel_limit_reached");
-  giveUpHold(mine.state, now);
+  leaveHold(mine.state, now);
   const a = [player, mine.partner] as [string, string], [aKeys] = await duelPairKeys(env, [a]);
   const { duels } = await duelsOf(env, mine.state.duels, player);
   if (openDuels(duels, a, aKeys) >= MAX_DUELS_PER_PAIR) throw new ApiError(409, "duel_limit_reached");
@@ -493,7 +475,7 @@ async function duelAction(env: Env, reach: Reach, player: string, key: string, d
     let intact = false;
     if (partner && duel.status === "challenged") {
       const pair = await pairOf(env, player, now);
-      giveUpHold(pair.state, now);
+      leaveHold(pair.state, now);
       intact = pair.intact && pair.partner === partner;
       if (intact) {
         const { duels } = await duelsOf(env, pair.state.duels.filter(ref => ref.duel_id !== duelId), player);

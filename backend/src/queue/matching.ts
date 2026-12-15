@@ -2,7 +2,7 @@
  * Who meets whom (queue/match-queue.ts claim), pure: no storage, no clock beyond the scores handed in. An anchor (a fresh
  * entry) takes the best group that fills the mode's seats: every entry in it shares at least one level with all the
  * others, no player is in two entries, and no pair in it is avoided (a block). An entry's score is its time waited plus
- * the Full Journey bonus; a pair met in the last week costs the group a day. The best group is the one with the highest
+ * the Full Journey bonus and the small online bonus; a pair met in the last week costs the group a day. The best group is the one with the highest
  * total, ties going to the older entry ids, so the longest waiters meet first.
  */
 export type Candidate = { entry_id: string; players: readonly string[]; boards: readonly string[]; score: number };

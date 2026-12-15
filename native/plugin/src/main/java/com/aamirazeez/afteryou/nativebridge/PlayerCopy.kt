@@ -55,6 +55,9 @@ internal object PlayerCopy {
     // notificationdelivery.gave_up_title (the approved line, shown as the title with no body)
     const val NOTIFICATIONDELIVERY_GAVE_UP_TITLE = "Your teammate gave up this duel."
 
+    // notificationdelivery.left_title (a queue room's other player left; shown as the title with no body)
+    const val NOTIFICATIONDELIVERY_LEFT_TITLE = "Your match left this room."
+
     fun matchBody(mode: String): String = if (mode == "duel") NOTIFICATIONDELIVERY_MATCH_DUEL_BODY else NOTIFICATIONDELIVERY_MATCH_ROOM_BODY
 
     fun pollenBody(amount: Long): String = NOTIFICATIONDELIVERY_POLLEN_BODY.replace("%s", pollenAmount(amount))

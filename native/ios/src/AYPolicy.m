@@ -13,6 +13,7 @@ static BOOL AYMatches(NSString *pattern, NSString *value) {
 NSString *const AYPollenKind = @"pollen_monthly";
 NSString *const AYMatchKind = @"match_found";
 NSString *const AYGaveUpKind = @"duel_partner_gave_up";
+NSString *const AYLeftKind = @"match_partner_left";
 
 @implementation AYPolicy
 
@@ -152,6 +153,14 @@ NSString *const AYGaveUpKind = @"duel_partner_gave_up";
 	if ([keys isEqualToSet:gaveUpKeys]) {
 		BOOL valid = [data[@"schema_version"] isEqualToString:@"1"] && [data[@"kind"] isEqualToString:AYGaveUpKind] &&
 				AYMatches(@"[a-f0-9]{32}", data[@"duel_id"]) && [data[@"event_id"] isEqualToString:[@"gaveup_" stringByAppendingString:data[@"duel_id"]]] &&
+				[self validEpoch:data[@"binding_epoch"]];
+		return valid ? [data copy] : nil;
+	}
+	// A queue room partner's leave has its own exact five keys: the room it closed, and an event id made from it.
+	NSSet *leftKeys = [NSSet setWithArray:@[ @"schema_version", @"event_id", @"kind", @"room_id", @"binding_epoch" ]];
+	if ([keys isEqualToSet:leftKeys]) {
+		BOOL valid = [data[@"schema_version"] isEqualToString:@"1"] && [data[@"kind"] isEqualToString:AYLeftKind] &&
+				AYMatches(@"[A-Za-z0-9_-]{22}", data[@"room_id"]) && [data[@"event_id"] isEqualToString:[@"left_" stringByAppendingString:data[@"room_id"]]] &&
 				[self validEpoch:data[@"binding_epoch"]];
 		return valid ? [data copy] : nil;
 	}
