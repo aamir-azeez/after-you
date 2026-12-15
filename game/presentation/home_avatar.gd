@@ -7,6 +7,7 @@ extends Control
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const OwnLook = preload("res://services/own_look.gd")
+const PipStage = preload("res://presentation/kit/pip_stage.gd")
 
 signal pressed
 
@@ -56,6 +57,8 @@ func _init() -> void:
 	add_child(_clip)
 	_pip = PipAvatar.new(true, PipAvatar.PEACH, PIP_SIZE, true, true)
 	_pip.name = "HomeAvatarPip"
+	# The board's framing for every outfit: a hat, leaf or back item never pulls the camera back and shrinks the pip.
+	_pip.fixed_fov = PipStage.FOV
 	_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip.add_child(_pip)
 	# The level badge is its own layer above the picture, so the pip never covers it.
@@ -107,11 +110,18 @@ func show_from(store: RefCounted, server: String, owner: String, live: bool) -> 
 	_owner = owner
 	_live = live
 	var told: Dictionary = store.progress(server, owner) if live else {}
-	if told.is_empty() or int(told.level) < 1:
-		set_level(0)
+	if not told.is_empty() and int(told.level) >= 1:
+		var need := int(told.need)
+		var fill := float(told.have) / float(need) if need > 0 else 1.0
+		set_level(int(told.level), fill)
+		store.remember(server, owner, int(told.level), fill)
 		return
-	var need := int(told.need)
-	set_level(int(told.level), float(told.have) / float(need) if need > 0 else 1.0)
+	# Before any read has landed (just launched) the last level shown stands in, from the save.
+	var last: Dictionary = store.last_known(server, owner) if not store.has_scope(server, owner) else {}
+	if not last.is_empty():
+		set_level(int(last.level), float(last.progress))
+		return
+	set_level(0)
 
 func _on_store_changed(server: String, owner: String) -> void:
 	if server == _server and owner == _owner: show_from(_store, _server, _owner, _live)

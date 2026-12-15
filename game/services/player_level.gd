@@ -9,6 +9,10 @@ extends RefCounted
 ## - XP and the level only grow (a late read never takes them back).
 ## Every value read from a reply is checked; anything that fails is dropped.
 const Typed = preload("res://services/typed_values.gd")
+const AtomicFile = preload("res://services/atomic_file.gd")
+
+## Where the shared store keeps the last level it showed per scope, so Home can draw it before the first read lands.
+const MEMORY_PATH := "user://player_level_last.json"
 
 const MAX_XP := 100000000
 ## The most levels any rule set may have (the server's is 30).
@@ -20,14 +24,48 @@ signal changed(server: String, owner: String)
 static var _shared: RefCounted = null
 
 var _scopes: Dictionary = {}
+## The last level shown per scope ({level, progress}), kept in the file at `memory_path` (empty: kept in memory only).
+var memory_path := ""
+var _last: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/player_level.gd").new()
+	if _shared == null:
+		_shared = load("res://services/player_level.gd").new()
+		_shared.use_memory(MEMORY_PATH)
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.
 static func use_shared(store: RefCounted) -> void:
 	_shared = store
+
+## Keeps the last shown level in the file at `path` and reads what it holds.
+func use_memory(path: String) -> void:
+	memory_path = path
+	_last = {}
+	if path == "": return
+	var parsed: Variant = AtomicFile.read_json(path, func(value: Variant) -> bool: return value is Dictionary)
+	if not parsed is Dictionary: return
+	for key: Variant in parsed:
+		var value: Variant = parsed[key]
+		if not key is String or not value is Dictionary: continue
+		if Typed.whole_number(value.get("level")) and int(value.level) >= 1 and int(value.level) <= MAX_LEVEL and value.get("progress") is float and float(value.progress) >= 0.0 and float(value.progress) <= 1.0:
+			_last[key] = {"level": int(value.level), "progress": float(value.progress)}
+
+## The last level shown for a scope ({level, progress}), or {} when none was kept.
+func last_known(server: String, owner: String) -> Dictionary:
+	return (_last.get(scope_key(server, owner), {}) as Dictionary).duplicate()
+
+## Keeps `level` and `progress` as the last shown for a scope; the file is written only when it changed.
+func remember(server: String, owner: String, level: int, progress: float) -> void:
+	var key := scope_key(server, owner)
+	var now := {"level": level, "progress": snappedf(clampf(progress, 0.0, 1.0), 0.001)}
+	if level < 1 or _last.get(key, {}) == now: return
+	_last[key] = now
+	if memory_path != "": AtomicFile.write_text(memory_path, JSON.stringify(_last))
+
+## Whether a read or receipt has told this store anything about the scope yet.
+func has_scope(server: String, owner: String) -> bool:
+	return _scopes.has(scope_key(server, owner))
 
 static func scope_key(server: String, owner: String) -> String:
 	return server + "|" + owner
@@ -105,7 +143,9 @@ func note_view(server: String, owner: String, value: Variant) -> bool:
 	var xp: Variant = (part as Dictionary).get("xp") if part is Dictionary else null
 	var key := scope_key(server, owner)
 	if rules.is_empty() or not Typed.whole_number(xp) or float(xp) < 0.0 or float(xp) > float(MAX_XP):
-		if not _scopes.has(key) or not bool(_scopes[key].on): return false
+		# A first answer without the part also makes the scope known (off), so a level kept from before stops standing in.
+		if not _scopes.has(key): _scopes[key] = {"xp": 0, "on": false}
+		elif not bool(_scopes[key].on): return false
 		_scopes[key].on = false
 		changed.emit(server, owner)
 		return false

@@ -45,6 +45,7 @@ func _run() -> void:
 	await _locked_cards()
 	await _xp_line()
 	_home_avatar()
+	_first_open_badge()
 	print("PLAYER LEVEL: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -80,6 +81,34 @@ func _home_avatar() -> void:
 	_check(not avatar.ring_visible() and not opened.ring_visible(), "The server counting no levels (flag off) hides the ring")
 	avatar.queue_free()
 	opened.queue_free()
+
+## The last level shown is kept in a file, so Home's badge draws on the first frame after a launch, before any read lands.
+func _first_open_badge() -> void:
+	var path := "user://test_player_level_last.json"
+	var first := PlayerLevel.new()
+	first.use_memory(path)
+	first.note_view(SERVER, ME, answer(140.0))
+	var shown: HomeAvatar = HomeAvatar.new()
+	root.add_child(shown)
+	shown.show_from(first, SERVER, ME, true)
+	_check(shown.level == 2 and FileAccess.file_exists(path), "A level shown is kept in the save")
+	var launched := PlayerLevel.new()
+	launched.use_memory(path)
+	var avatar: HomeAvatar = HomeAvatar.new()
+	root.add_child(avatar)
+	avatar.show_from(launched, SERVER, ME, false)
+	_check(avatar.ring_visible() and avatar.level == 2 and avatar.badge_text() == "2", "After a launch Home's badge shows the last known level at once, offline and before any read")
+	_check(absf(avatar.progress - 65.0 / 90.0) < 0.001, "with its ring filled as it was: %f" % avatar.progress)
+	var other: HomeAvatar = HomeAvatar.new()
+	root.add_child(other)
+	other.show_from(launched, SERVER, OTHER, true)
+	_check(not other.ring_visible(), "Another player's badge stays hidden")
+	launched.note_view(SERVER, ME, {"abilities": {}})
+	avatar.show_from(launched, SERVER, ME, true)
+	_check(not avatar.ring_visible(), "A read saying the server counts no levels hides the remembered one")
+	for node: Node in [shown, avatar, other]: node.queue_free()
+	for suffix: String in ["", ".tmp", ".backup"]:
+		if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
 
 func _rules() -> Dictionary:
 	return PlayerLevel.checked_rules(rules_json())

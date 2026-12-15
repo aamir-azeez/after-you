@@ -89,7 +89,12 @@ static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.
 ## pip's outline or a wide one, or one
 ## with a low item drawn in `place` (as the
 ## pip wears it: cleaned, so an item it can't wear never moves the camera).
-static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, record_player := false) -> void:
+static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, record_player := false, fixed_fov := 0.0) -> void:
+	# A fixed view (Home's small pips) ignores the outfit: the pip keeps its size and a worn item may clip.
+	camera.fov = fixed_fov if fixed_fov > 0.0 else FOV
+	if fixed_fov > 0.0:
+		camera.look_at_from_position(CAMERA_AT, LOOK_AT)
+		return
 	var worn := Outfit.from(outfit)
 	var wide := Outfit.wide(worn)
 	var reaching := false
