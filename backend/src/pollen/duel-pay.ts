@@ -2,7 +2,8 @@ import { fail, ok, type Outcome } from "../protocol";
 import { DAY_MS, RATES, type Rates } from "./rates";
 import { weekIndex } from "./week";
 import { halfUp } from "./earn";
-import { applyLedger, ledgerLines, walletBalance, type LedgerEntry } from "./wallet";
+import { applyLedger, ledgerLine, ledgerLines, walletBalance, type LedgerEntry } from "./wallet";
+import type { XpReceipt } from "./player-level";
 
 /**
  * A duel's Pollen on the player's own wallet (POLLEN-RULES.md "Duels and ghost races").
@@ -45,7 +46,7 @@ export type DuelWinAnswer = { amount: number; counted: boolean; reason?: BonusRe
 /** Public duel wins over one opposing pair in a week that count toward the Fruits goals. */
 export const PAIR_GOAL_WINS = 2;
 /** `held`: the duel premium the turns hold for the end of a public duel (absent from `total`). */
-export type DuelRoomPay = { turns: number; plain: number; blooms: number; duel: number; duel_percent: number; boost: number; boost_percent: number; total: number; held: number };
+export type DuelRoomPay = { turns: number; plain: number; blooms: number; duel: number; duel_percent: number; boost: number; boost_percent: number; total: number; held: number; xp?: XpReceipt };
 /**
  * A public duel's held extra for one player: `paid` false with the reason when forfeited (duels/public.ts heldState).
  * `finished`: the duel was played to its end with neither side giving up (duels/public.ts finishedPublic).
@@ -109,6 +110,11 @@ export function creditDuelWin(storage: DurableObjectStorage, win: DuelWin, now: 
       ...(options.public ? { public: true } : {}), ...(counts ? {} : { goal_reason: "same_pair" }) } });
   }, (detail, amount) => ({ amount, reason: detail.reason, goal_reason: detail.goal_reason }), fresh && ((storage, paid) => fresh(storage, paid, counts)));
 }
+
+/** The share of the win bonus a paid win line was (100, 50, 25 on the repeat list; 0 when held back), which the win XP follows. */
+export const winPercent = (amount: number, rates: Rates = RATES): number => rates.duels.win_bonus > 0 ? Math.min(100, Math.round(amount * 100 / rates.duels.win_bonus)) : amount > 0 ? 100 : 0;
+/** The win share of `duelId`'s win line on this wallet, or 0 (no win on time, held back). Reads only. */
+export const duelWinPercent = (storage: DurableObjectStorage, duelId: string, rates: Rates = RATES): number => winPercent(ledgerLine(storage, WIN_PREFIX + duelId)?.amount ?? 0, rates);
 
 /** The first win over Our run on a board. Never pruned (wallet.ts prunes only turns and duel wins), so it pays once for good. */
 export function creditGhostWin(storage: DurableObjectStorage, win: GhostWin, now: number, active: () => boolean, rates: Rates = RATES, options: CreditOptions = {}): Outcome<DuelWinAnswer> {

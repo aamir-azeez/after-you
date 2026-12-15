@@ -4,7 +4,7 @@
  * (`abilities.player_level.rules`), so the phone shows what the server checks and keeps no copy. Pure: no storage, no clock.
  *
  * - Level n to n+1 costs `base + step * n` XP (60 + 15 n); XP stops at the top level.
- * - XP: a stage cleared for the first time +40, a replayed one +10, the first stage of each UTC day +30 more, a duel played +25.
+ * - XP: a stage cleared for the first time +40, a replayed one +10, the first stage of each UTC day +30 more, a duel played +25, a duel won on time +50 more (a repeat win over the same pair pays rates.duels.repeat_win_percents of it).
  * - Gates (`gates`): the player level an ability, an ability tier or a world needs. Enforced server-side behind PLAYER_LEVELS
  *   (abilities.ts spendAbility, level-unlocks.ts unlockLevel); testers are never blocked.
  */
@@ -12,14 +12,14 @@ export type PlayerLevelRules = {
   max_level: number;
   /** Level n to n+1 costs base + step * n. */
   cost: { base: number; step: number };
-  xp: { new_stage: number; replay: number; first_of_day: number; duel: number };
+  xp: { new_stage: number; replay: number; first_of_day: number; duel: number; duel_win: number };
   /** The player level each ability (by id), ability tier (`ability_tier_2`, `ability_tier_3`) and world (`world_space`) needs. */
   gates: Readonly<Record<string, number>>;
 };
 export const PLAYER_LEVEL_RULES: PlayerLevelRules = Object.freeze({
   max_level: 30,
   cost: Object.freeze({ base: 60, step: 15 }),
-  xp: Object.freeze({ new_stage: 40, replay: 10, first_of_day: 30, duel: 25 }),
+  xp: Object.freeze({ new_stage: 40, replay: 10, first_of_day: 30, duel: 25, duel_win: 50 }),
   gates: Object.freeze({ sleep: 1, swap: 3, ability_tier_2: 4, lifesaver: 6, throw: 9, ability_tier_3: 10, world_space: 12 })
 });
 

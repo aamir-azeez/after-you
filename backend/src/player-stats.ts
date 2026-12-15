@@ -25,7 +25,8 @@ import { CHAPTERS } from "./v2/chapters";
  *   chapter's stage list, at most 8) this player has finished. A stage-closing turn of theirs (role "b", counted once by its `t:` key) pays +40 for a
  *   stage not in the mask, else +10; the chapter's clear (`c:` key, which the partner's claim reaches too) pays +40 for every stage still not in the
  *   mask, so the partner's stages come in at the end of the chapter; a solo clear pays every stage of its level the same way. The first payment of
- *   each UTC day (`xp_day`) adds +30; a duel counted once by its `d:` key +25. A retried claim finds its key and gives 0. Off, `xp`, `xp_day` and
+ *   each UTC day (`xp_day`) adds +30; a duel counted once by its `d:` key +25, and a duel won on time +50 more, once by its `x:` key,
+ *   times the share the Pollen win bonus paid for it (100, 50, 25 percent for the 1st, 2nd and 3rd win over one pair in a week; 0 past the weekly limit). A retried claim finds its key and gives 0. Off, `xp`, `xp_day` and
  *   `stages` stay empty.
  *
  * `seen` keeps the last few keys so a retried claim counts once; a retry older than that counts again, which stays
@@ -154,19 +155,24 @@ function payStages(row: StatsRow, now: number, given: Given, level: string, bits
 }
 /** A duel played: +25, no day bonus. */
 function payDuel(row: StatsRow): void { row.xp = addXp(row.xp, PLAYER_LEVEL_RULES.xp.duel); }
+/** A duel won on time: +50 times `percent` (the Pollen win bonus's share, duel-pay.ts winPercent), no day bonus. */
+function payDuelWin(row: StatsRow, percent: number): void { row.xp = addXp(row.xp, halfUp(PLAYER_LEVEL_RULES.xp.duel_win * percent, 100)); }
+/** What an ended duel gave this player in XP, for the duel result page: played, plus the win share. Reads only. */
+export function duelXpGain(winPercent: number): number { return PLAYER_LEVEL_RULES.xp.duel + halfUp(PLAYER_LEVEL_RULES.xp.duel_win * winPercent, 100); }
 
 /**
  * A together turn: its ticks, once per turn. `clear`: the turn finished the chapter, so the game is noted in the same
  * write (`run_ticks`: the room's finished run, from the room's own timing).
  */
-export function noteTurn(storage: DurableObjectStorage, turn: { room_id: string; recording_hash: string; ticks: number; level_id?: string; stage_id?: string; role?: string; hard?: boolean }, now: number,
+export function noteTurn(storage: DurableObjectStorage, turn: { room_id: string; recording_hash: string; ticks: number; level_id?: string; stage_id?: string; role?: string; stage?: boolean; hard?: boolean }, now: number,
   clear?: { level_id: string; run_ticks?: number }, xpOn = false): XpReceipt | null {
   const given: Given = { gain: 0, touched: false, total: 0 };
   mutate(storage, now, row => {
     const before = row.xp;
     const added = addTurn(row, turn);
-    // The stage-closing turn finishes its stage for this player, once per turn.
-    if (xpOn && turn.role === "b" && turn.level_id && turn.stage_id && LEVEL.test(turn.level_id)) {
+    // The stage-closing turn finishes its stage for this player, once per turn. Under stage pay (`stage` facts, one per member, friend and duel rooms alike)
+    // each member's credit is that stage's close and its role is host or guest, so both are paid.
+    if (xpOn && (turn.role === "b" || turn.stage === true) && turn.level_id && turn.stage_id && LEVEL.test(turn.level_id)) {
       given.touched = true;
       if (added) payStages(row, now, given, turn.level_id, stageBit(turn.level_id, turn.stage_id), true, turn.hard === true);
     }
@@ -232,15 +238,20 @@ export function noteTally(storage: DurableObjectStorage, tally: Tally, now: numb
     return true;
   });
 }
-/** An ended duel this player played in: one duel, and a win when they won it. A win noted after the duel counts the win only. */
-export function noteDuel(storage: DurableObjectStorage, duel: { duel_id: string; won: boolean }, now: number, xpOn = false): void {
+/**
+ * An ended duel this player played in: one duel, and a win when they won it. A win noted after the duel counts the win only.
+ * `winPercent`: given by the win bonus credit (duel-pay.ts winPercent), it pays the win XP once by `x:<duel>`; a note without it (the duel read) pays played XP only.
+ */
+export function noteDuel(storage: DurableObjectStorage, duel: { duel_id: string; won: boolean }, now: number, xpOn = false, winPercent?: number): void {
   const id = duel.duel_id.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40);
   if (id === "") return;
   mutate(storage, now, row => {
     const played = first(row, `d:${id}`), won = duel.won && first(row, `w:${id}`);
     if (played) { row.duels++; if (xpOn) payDuel(row); }
     if (won) row.duel_wins++;
-    return played || won;
+    const winXp = xpOn && duel.won && winPercent !== undefined && first(row, `x:${id}`);
+    if (winXp) payDuelWin(row, winPercent);
+    return played || won || winXp;
   });
 }
 

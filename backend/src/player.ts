@@ -1,4 +1,4 @@
-import { creditDuelExtra, creditDuelWin, creditGhostWin, duelRoomPay, type CreditOptions, type DuelExtra, type DuelExtraAnswer, type DuelRoomPay, type DuelWin, type DuelWinAnswer, type GhostWin } from "./pollen/duel-pay";
+import { creditDuelExtra, creditDuelWin, creditGhostWin, duelRoomPay, duelWinPercent, winPercent, type CreditOptions, type DuelExtra, type DuelExtraAnswer, type DuelRoomPay, type DuelWin, type DuelWinAnswer, type GhostWin } from "./pollen/duel-pay";
 import { DurableObject } from "cloudflare:workers";
 import { playerStanding, type Standing } from "./leaderboards/standing";
 import { answerWhileBlank, openLazyStorage } from "./lazy-storage";
@@ -32,7 +32,7 @@ import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTE
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
 import { creditClear, creditSoloClear, creditTurn, dropWallet, stageReceipts, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
-import { dropStats, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
+import { dropStats, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
 import type { TurnFacts } from "./pollen/turn-facts";
 import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, spend, wardrobeView, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
@@ -623,7 +623,8 @@ export class Player extends DurableObject<Env> {
     const done = this.markBalance(owner, "duel_win", null);
     const credited = creditDuelWin(this.ctx.storage, win, Date.now(), this.pollenActive(owner), RATES, { ...this.fruitMoment({ duel_win: true }), taper: stagePayOn(this.env) });
     done();
-    if (credited.ok) this.stats(now => noteDuel(this.ctx.storage, { duel_id: win.duel_id, won: true }, now, this.levelsOn()));
+    // The win XP follows the share the bonus paid (a repeat win over the pair pays less; none past the weekly limit).
+    if (credited.ok) this.stats(now => noteDuel(this.ctx.storage, { duel_id: win.duel_id, won: true }, now, this.levelsOn(), winPercent(credited.value.amount)));
     return credited;
   }
   /** Binding only: the first win over Our run on a board, once per board (pollen/duel-pay.ts). */
@@ -633,10 +634,16 @@ export class Player extends DurableObject<Env> {
     done(); return outcome;
   }
   /** Binding only: what the player's turns in a duel's room paid, for its result card. Reads only. */
-  duelRoomPay(roomId: string, ended?: { duel_id: string; won: boolean }): DuelRoomPay {
+  duelRoomPay(roomId: string, ended?: { duel_id: string; won: boolean }, shownDuel?: string): DuelRoomPay {
     // `ended`: the duel is over and this player's side had a room, so it counts in their stats (once per duel); the read itself writes nothing.
     if (ended && this.identity()?.state === "active") this.stats(now => noteDuel(this.ctx.storage, ended, now, this.levelsOn()));
-    return duelRoomPay(this.ctx.storage, roomId);
+    const pay = duelRoomPay(this.ctx.storage, roomId), over = ended?.duel_id ?? shownDuel;
+    // The duel's XP for the result page (played plus the win share the win bonus paid, so the caller asks it after the bonus); the total is theirs now.
+    if (over && this.levelsOn() && this.identity()?.state === "active") {
+      const gain = duelXpGain(duelWinPercent(this.ctx.storage, over)), total = playerXp(this.ctx.storage);
+      return { ...pay, xp: { gain, total: Math.max(total.xp, gain), level: total.level } };
+    }
+    return pay;
   }
   /**
    * Binding only: a public duel's end for this player, in one request: the held extra, and the win bonus when `win`
@@ -644,12 +651,15 @@ export class Player extends DurableObject<Env> {
    */
   settlePublicDuel(owner: string, extra: DuelExtra, win?: DuelWin): { extra: Outcome<DuelExtraAnswer>; win?: Outcome<DuelWinAnswer> } {
     const active = this.pollenActive(owner), now = Date.now(), done = this.markBalance(owner, "public_duel", null);
-    // A public duel's end counts for a player whose side played in a room; `win` is given only for a win on time.
-    if (extra.room_id !== null && active()) this.stats(at => noteDuel(this.ctx.storage, { duel_id: extra.duel_id, won: win !== undefined }, at, this.levelsOn()));
     // A public duel's win never counts as a friend duel win: it counts toward the public wins, and finishing one is its own goal.
     const answer = { extra: creditDuelExtra(this.ctx.storage, extra, now, active, RATES, this.fruitMoment({ public_duel: true })),
       ...(win ? { win: creditDuelWin(this.ctx.storage, win, now, active, RATES, { ...this.fruitMoment({ public_win: true }), public: true, trusted: isTester(this.env, owner), taper: stagePayOn(this.env) }) } : {}) };
     done();
+    // A public duel's end counts for a player whose side played in a room; `win` is given only for a win on time. Noted after the credits so the win XP follows the share the win paid (a win not on time is no win here, and pays none).
+    if (extra.room_id !== null && active()) {
+      const paid = answer.win?.ok ? answer.win.value.amount : undefined;
+      this.stats(at => noteDuel(this.ctx.storage, { duel_id: extra.duel_id, won: win !== undefined }, at, this.levelsOn(), paid === undefined ? undefined : winPercent(paid)));
+    }
     return answer;
   }
   /**

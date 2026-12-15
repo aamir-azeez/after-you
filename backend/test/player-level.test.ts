@@ -3,7 +3,9 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { FLAG_VARS } from "../src/flags";
-import { noteClear, noteDuel, noteSolo, noteTurn, playerXp } from "../src/player-stats";
+import { duelXpGain, noteClear, noteDuel, noteSolo, noteTurn, playerXp } from "../src/player-stats";
+import { creditDuelWin, duelWinPercent, winPercent } from "../src/pollen/duel-pay";
+import { RATES } from "../src/pollen/rates";
 import { PLAYER_LEVEL_RULES, addXp, gateLevel, levelCost, levelOf, maxXp, xpForLevel } from "../src/pollen/player-level";
 import { ABILITY_RULES, spendAbility } from "../src/pollen/abilities";
 import { unlockLevel } from "../src/pollen/level-unlocks";
@@ -50,7 +52,7 @@ describe("the curve", () => {
   });
   it("keeps the owner's gates and amounts in one frozen table", () => {
     expect(PLAYER_LEVEL_RULES.gates).toEqual({ sleep: 1, swap: 3, ability_tier_2: 4, lifesaver: 6, throw: 9, ability_tier_3: 10, world_space: 12 });
-    expect(PLAYER_LEVEL_RULES.xp).toEqual({ new_stage: 40, replay: 10, first_of_day: 30, duel: 25 });
+    expect(PLAYER_LEVEL_RULES.xp).toEqual({ new_stage: 40, replay: 10, first_of_day: 30, duel: 25, duel_win: 50 });
     expect(PLAYER_LEVEL_RULES.max_level).toBe(30);
     expect(Object.isFrozen(PLAYER_LEVEL_RULES) && Object.isFrozen(PLAYER_LEVEL_RULES.gates)).toBe(true);
     expect(gateLevel("nothing")).toBe(1);
@@ -146,6 +148,43 @@ describe("XP in the stats row", () => {
       expect(playerXp(storage).xp).toBe(50);
       // The day bonus is still waiting for the first stage.
       expect(close(storage, "z", 1, "first-steps", "a-little-lift", NOW)).toMatchObject({ gain: 70, total: 120 });
+    });
+  });
+  it("pays a duel room's stage once for each member, host or guest, like a friend room's", async () => {
+    const stage = (storage: DurableObjectStorage, n: number, role: string, now: number, stageId = "a-little-lift") =>
+      noteTurn(storage, { room_id: ROOM("q"), recording_hash: HASH(n), ticks: 10, level_id: "first-steps", stage_id: stageId, role, stage: true }, now, undefined, true);
+    await inPlayer(storage => {
+      // Stage pay gives each member one credit with its role set by host or guest: a host's "a" pays too.
+      expect(stage(storage, 1, "a", NOW)).toEqual({ gain: 70, total: 70, level: 1 });
+      // The same credit retried (same recording) pays nothing more; the next stage pays its +40.
+      expect(stage(storage, 1, "a", NOW + 1000)).toMatchObject({ gain: 0, total: 70 });
+      expect(stage(storage, 2, "b", NOW + 2000, "a-place-to-grow")).toEqual({ gain: 40, total: 110, level: 2 });
+    });
+  });
+  it("pays +50 more to the winner of a duel on time, nothing more to the loser, and tapers a repeat win over the same pair", async () => {
+    const MONDAY = Date.UTC(2026, 11, 14, 9);
+    await inPlayer(storage => {
+      const win = (id: string, opponent: string, at: number) => {
+        const line = creditDuelWin(storage, { duel_id: id, opponent, decided_ms: at }, at, () => true, RATES, { taper: true });
+        if (!line.ok) throw new Error("win");
+        noteDuel(storage, { duel_id: id, won: true }, at, true, winPercent(line.value.amount));
+      };
+      noteDuel(storage, { duel_id: "lost", won: false }, MONDAY, true);
+      expect(playerXp(storage).xp).toBe(25);
+      win("w1", "pair-a", MONDAY + 1);
+      expect(playerXp(storage).xp).toBe(25 + 25 + 50);
+      win("w2", "pair-a", MONDAY + 2);
+      expect(playerXp(storage).xp).toBe(100 + 25 + 25);
+      win("w3", "pair-a", MONDAY + 3);
+      expect(playerXp(storage).xp).toBe(150 + 25 + 13);
+      // A retried win pays nothing again, and the duel read (no share) adds only the played XP, once.
+      win("w3", "pair-a", MONDAY + 3);
+      noteDuel(storage, { duel_id: "w4", won: true }, MONDAY + 4, true);
+      noteDuel(storage, { duel_id: "w4", won: true }, MONDAY + 4, true);
+      expect(playerXp(storage).xp).toBe(188 + 25);
+      // What the result page shows: played plus the share, from the win line.
+      expect([duelWinPercent(storage, "w1"), duelWinPercent(storage, "w2"), duelWinPercent(storage, "w3"), duelWinPercent(storage, "lost")]).toEqual([100, 50, 25, 0]);
+      expect([100, 50, 25, 0].map(duelXpGain)).toEqual([75, 50, 38, 25]);
     });
   });
   it("stops at level 30", async () => {
