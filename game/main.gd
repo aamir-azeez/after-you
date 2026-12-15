@@ -1780,7 +1780,7 @@ func _show_expired_game(kind: String, extra: Dictionary) -> void:
 		if to_rooms: room_hub_flow.show_rooms()
 		else: _show_duels(), func() -> bool: return not in_play() and not identity_busy and _top_modal() == null)
 
-func _show_friends(report: Callable = Callable(), platform: bool = true) -> void:
+func _show_friends(report: Callable = Callable(), platform: bool = true, overview_host: bool = false) -> void:
 	if _online_gated(): return
 	var from_home := mode == "home"
 	var view := store_view_generation
@@ -1790,7 +1790,7 @@ func _show_friends(report: Callable = Callable(), platform: bool = true) -> void
 	# Friends is a full-screen takeover. Release the room hub so it cannot sit
 	# behind the Friends layer and intercept input while Friends is open.
 	room_hub_flow.drop()
-	friends_flow.open(from_home)
+	friends_flow.open(from_home, overview_host)
 
 ## Friends leads to Play with a friend or a room: the hub's mode is set before
 ## the Friends layer closes, so its close callback does not navigate again.
@@ -2410,8 +2410,9 @@ func _open_profile_from_home() -> void:
 
 ## Your own overview always opens: from what this phone keeps (services/own_profile.gd), with the server's
 ## numbers added when profiles are on and it answers. It asks for no platform account, as Friends' own tap does.
+## Friends under it only backs the page (overview_host): it reads nothing, so the open sends one cached profile read.
 func _open_own_profile() -> void:
-	await _show_friends(Callable(), false)
+	await _show_friends(Callable(), false, true)
 	if friends_flow.is_open(): friends_flow.open_profile("me", true)
 
 ## Your own overview from what this phone keeps (ProfilePage.local_profile).

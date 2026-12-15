@@ -56,6 +56,12 @@ static func back_ability(back: String) -> String:
 static func back_level(back: String) -> int:
 	return int(back.split(":")[1]) if not back_ability(back).is_empty() else 0
 
+## Whether `value` wears an ability back item and nothing else: an item card's pip for an ability pack
+## (presentation/kit/pip_avatar.gd turns such a pip to show its back).
+static func back_only(value: Variant) -> bool:
+	var clean := from(value, true)
+	return clean.size() == 1 and clean.has(BACK)
+
 ## One item, alone in its slot ({} when it can't be worn).
 static func of(id: String, unreleased: bool = false) -> Dictionary:
 	return from({Catalog.slot(id): id}, unreleased)
