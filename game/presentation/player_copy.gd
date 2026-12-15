@@ -454,6 +454,8 @@ const LEVEL_REACH := "Reach level %d"
 const LEVEL_UPGRADE_REACH := "Upgrade: Reach level %d"
 const LEVEL_NEEDS := "Needs level %d. Keep playing to get there."
 const LEVEL_XP_GAIN := "+%s XP"
+## A Hard room stage's XP (PROPOSED words, owner-pending): the same row with a small note.
+const LEVEL_XP_GAIN_HARD := "+%s XP (Hard)"
 const LEVEL_XP_BAR := "%s / %s XP"
 const LEVEL_UP := "Level %d!"
 const LEVEL_FULL_BLOOM := "Full bloom"

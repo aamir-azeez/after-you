@@ -19,6 +19,8 @@ export type Rates = {
   bonus_percent: { first_try: number; gold_pace: number; silver_pace: number; hard: number };
   /** Each Full Journey member of a room adds this much for both players. */
   boost_percent_per_subscriber: number;
+  /** Hard rooms (owner-pending): every XP a Hard room stage pays is this percent of the normal amount (150 = x1.5), rounded half up. Stage Pollen in a Hard room adds bonus_percent.hard instead. */
+  hard_xp_percent: number;
   /**
    * Friend duels (POLLEN-RULES.md "Duels and ghost races"): a duel bank turn adds turn_percent of its
    * base plus bonuses, worked out together with the room boost and rounded once; each player of the
@@ -67,6 +69,7 @@ export function checkedRates(value: unknown): Rates {
   if (!rates.tiers[rates.guest_paid_tier]) fail("guest_paid_tier");
   if (!Object.values(rates.bonus_percent ?? {}).every(percent => count(percent))) fail("bonus_percent");
   if (!count(rates.boost_percent_per_subscriber)) fail("boost");
+  if (!count(rates.hard_xp_percent, 100)) fail("hard_xp_percent");
   if (!count(rates.duels?.turn_percent) || !count(rates.duels.win_bonus) || !count(rates.duels.wins_per_week, 1) || !count(rates.duels.ghost_win_bonus) ||
     !Array.isArray(rates.duels.repeat_win_percents) || rates.duels.repeat_win_percents.length < 1 || !rates.duels.repeat_win_percents.every((percent, index, all) => count(percent) && percent <= 100 && (index === 0 || percent <= all[index - 1]))) fail("duels");
   if (!count(rates.bank?.start) || !count(rates.bank?.refill) || !count(rates.bank?.cap, 1) || rates.bank.start > rates.bank.cap) fail("bank");

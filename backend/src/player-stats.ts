@@ -1,3 +1,5 @@
+import { RATES } from "./pollen/rates";
+import { halfUp } from "./pollen/earn";
 import { isObject } from "./protocol";
 import { PLAYER_STATS_TABLES } from "./storage-schema";
 import { fullJourneyUntil } from "./pollen/wallet";
@@ -128,22 +130,24 @@ const stageBit = (level: string, stage: string): number => {
   return index < 0 || index >= MAX_STAGES ? 1 : 1 << index;
 };
 /** What one write gave: XP so far in this write, as the receipt will say. */
-type Given = { gain: number; touched: boolean; total: number };
-const receipt = (given: Given): XpReceipt | null => given.touched ? { gain: given.gain, total: given.total, level: levelOf(given.total) } : null;
+type Given = { gain: number; touched: boolean; total: number; hard?: true };
+const receipt = (given: Given): XpReceipt | null => given.touched ? { gain: given.gain, total: given.total, level: levelOf(given.total), ...(given.hard ? { hard: true as const } : {}) } : null;
 /**
  * Pays the stages in `bits` of `level`: +40 for each not in the mask (and sets it), +10 for each already in it when `replays` says they count,
  * and +30 once for the first payment of the UTC day.
  */
-function payStages(row: StatsRow, now: number, given: Given, level: string, bits: number, replays: boolean): void {
-  const xp = PLAYER_LEVEL_RULES.xp, mask = row.stages[level] ?? 0;
-  if (!(level in row.stages) && Object.keys(row.stages).length >= MAX_LEVELS) return;
+function payStages(row: StatsRow, now: number, given: Given, level: string, bits: number, replays: boolean, hard = false): void {
+  // A Hard room's stages keep their own mask and pay hard_xp_percent of every amount (owner-pending, POLLEN-RULES.md "Hard rooms").
+  const xp = PLAYER_LEVEL_RULES.xp, key = hard ? `${level}-hard` : level, mask = row.stages[key] ?? 0;
+  if (!(key in row.stages) && Object.keys(row.stages).length >= MAX_LEVELS) return;
   let gain = 0;
   for (let bit = 1; bit <= 128; bit <<= 1) {
     if (!(bits & bit)) continue;
     if (mask & bit) { if (replays) gain += xp.replay; } else gain += xp.new_stage;
   }
-  row.stages[level] = mask | bits;
+  row.stages[key] = mask | bits;
   if (gain > 0 && row.xp_day !== utcDay(now)) { gain += xp.first_of_day; row.xp_day = utcDay(now); }
+  if (hard) { gain = halfUp(gain * RATES.hard_xp_percent, 100); if (gain > 0) given.hard = true; }
   const before = row.xp;
   row.xp = addXp(row.xp, gain);
   given.gain += row.xp - before;
@@ -155,7 +159,7 @@ function payDuel(row: StatsRow): void { row.xp = addXp(row.xp, PLAYER_LEVEL_RULE
  * A together turn: its ticks, once per turn. `clear`: the turn finished the chapter, so the game is noted in the same
  * write (`run_ticks`: the room's finished run, from the room's own timing).
  */
-export function noteTurn(storage: DurableObjectStorage, turn: { room_id: string; recording_hash: string; ticks: number; level_id?: string; stage_id?: string; role?: string }, now: number,
+export function noteTurn(storage: DurableObjectStorage, turn: { room_id: string; recording_hash: string; ticks: number; level_id?: string; stage_id?: string; role?: string; hard?: boolean }, now: number,
   clear?: { level_id: string; run_ticks?: number }, xpOn = false): XpReceipt | null {
   const given: Given = { gain: 0, touched: false, total: 0 };
   mutate(storage, now, row => {
@@ -164,9 +168,9 @@ export function noteTurn(storage: DurableObjectStorage, turn: { room_id: string;
     // The stage-closing turn finishes its stage for this player, once per turn.
     if (xpOn && turn.role === "b" && turn.level_id && turn.stage_id && LEVEL.test(turn.level_id)) {
       given.touched = true;
-      if (added) payStages(row, now, given, turn.level_id, stageBit(turn.level_id, turn.stage_id), true);
+      if (added) payStages(row, now, given, turn.level_id, stageBit(turn.level_id, turn.stage_id), true, turn.hard === true);
     }
-    const counted = clear ? addClear(row, { room_id: turn.room_id, ...clear }, xpOn ? () => { given.touched = true; payStages(row, now, given, clear.level_id, (1 << stagesOf(clear.level_id)) - 1, false); } : undefined) : false;
+    const counted = clear ? addClear(row, { room_id: turn.room_id, ...clear }, xpOn ? () => { given.touched = true; payStages(row, now, given, clear.level_id, (1 << stagesOf(clear.level_id)) - 1, false, turn.hard === true); } : undefined) : false;
     if (xpOn && clear) given.touched = true;
     given.total = row.xp;
     return counted || added || row.xp !== before;
@@ -174,10 +178,10 @@ export function noteTurn(storage: DurableObjectStorage, turn: { room_id: string;
   return receipt(given);
 }
 /** A chapter finished together that this player's own turn did not finish (the partner's clear, or a claim): see addClear. */
-export function noteClear(storage: DurableObjectStorage, clear: { room_id: string; level_id: string; run_ticks?: number }, now: number, xpOn = false): XpReceipt | null {
+export function noteClear(storage: DurableObjectStorage, clear: { room_id: string; level_id: string; run_ticks?: number; hard?: boolean }, now: number, xpOn = false): XpReceipt | null {
   const given: Given = { gain: 0, touched: false, total: 0 };
   mutate(storage, now, row => {
-    const counted = addClear(row, clear, xpOn ? () => { payStages(row, now, given, clear.level_id, (1 << stagesOf(clear.level_id)) - 1, false); } : undefined);
+    const counted = addClear(row, clear, xpOn ? () => { payStages(row, now, given, clear.level_id, (1 << stagesOf(clear.level_id)) - 1, false, clear.hard === true); } : undefined);
     if (xpOn) given.touched = true;
     given.total = row.xp;
     return counted;

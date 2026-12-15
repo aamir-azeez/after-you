@@ -156,9 +156,10 @@ export function recordTurnFacts(storage: DurableObjectStorage, turn: AcceptedTur
  * over or a hard slip pays nothing more, and gives no XP (the Player's XP rides the same credit). Reads the one table,
  * which keeps every stage row: under stage pay a room holds at most one row a stage, far below MAX_FACTS.
  */
-export function stagePaid(storage: DurableObjectStorage, stageId: string): boolean {
+export function stagePaid(storage: DurableObjectStorage, stageId: string, hard = false): boolean {
   if (!present(storage, FACTS.name)) return false;
-  return storage.sql.exec("SELECT 1 FROM pollen_turn_facts WHERE json_extract(data,'$.stage')=1 AND json_extract(data,'$.stage_id')=? LIMIT 1", stageId).toArray().length > 0;
+  // The mode is part of the key: a room is born normal or Hard and keeps it, so this agrees with the room, and a row frozen in the other mode never counts.
+  return storage.sql.exec("SELECT 1 FROM pollen_turn_facts WHERE json_extract(data,'$.stage')=1 AND json_extract(data,'$.stage_id')=? AND json_extract(data,'$.hard')=? LIMIT 1", stageId, hard ? 1 : 0).toArray().length > 0;
 }
 
 /** A stored row's facts, or null: reading facts never throws, so it can never fail an accepted turn's reply. */

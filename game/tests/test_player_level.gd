@@ -223,6 +223,13 @@ func _xp_line() -> void:
 	_check(is_equal_approx((still.find_child("XpBar", true, false) as Control).get("fill"), 65.0 / 90.0) and (still.find_child("LevelBadge", true, false) as Control).get("level") == 2, "its bar and badge sit after the credit")
 	_check(not still.is_processing(), "and nothing moves")
 	still.queue_free()
+	# A Hard room stage's credit carries `hard`, and the row adds the small note.
+	var hard_receipt: Dictionary = receipt.call(60, 140)
+	hard_receipt.xp["hard"] = true
+	var hard_row: Control = XpLine.build(hard_receipt, rules, Color.WHITE)
+	root.add_child(hard_row)
+	_check((hard_row.find_child("XpGain", true, false) as Label).text == "+60 XP (Hard)" and PlayerLevel.checked_xp({"gain": 60, "total": 140, "level": 2, "hard": true}).get("hard", false) == true and not PlayerLevel.checked_xp({"gain": 60, "total": 140, "level": 2}).has("hard"), "A Hard credit's row says (Hard) after the gain")
+	hard_row.queue_free()
 	# A credit that reaches level 2 (75 XP): 60 before, 100 after.
 	var chimes := [0]
 	var motion := {"reduced": false, "on_level": func() -> void: chimes[0] += 1}
