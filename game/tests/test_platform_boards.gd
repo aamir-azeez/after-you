@@ -129,10 +129,12 @@ func _run() -> void:
 func _ids() -> void:
 	var offered: Array = []
 	for key: String in Registry.offered_keys(): offered.append(Runs.board_key(key))
-	offered.sort()
+	var registered: Array = []
+	for key: String in Registry.keys(): registered.append(Runs.board_key(key))
 	var configured: Array = Ids.BOARDS.keys()
-	configured.sort()
-	_check(configured == offered, "Every offered chapter version has one row of platform ids, and no other row: %s" % [configured])
+	var unlisted: Array = offered.filter(func(board: String) -> bool: return not configured.has(board))
+	var stray: Array = configured.filter(func(board: String) -> bool: return not registered.has(board))
+	_check(unlisted.is_empty() and stray.is_empty(), "Every offered chapter version has one row of platform ids, and every row is a registered chapter version: missing %s, stray %s" % [unlisted, stray])
 	var seen := {}
 	var shape := RegEx.create_from_string("^afteryou\\.[a-z_]+\\.v[0-9]+$")
 	for board: String in Ids.BOARDS:
@@ -142,7 +144,7 @@ func _ids() -> void:
 		seen[id] = true
 		var play := Ids.id(board, GamesProvider.PLAY_GAMES)
 		_check(play.is_empty() or RegEx.create_from_string(NativeProvider.BOARD_ID).search(play) != null, "A Play Games id has the shape the plugin takes")
-	_check(Ids.boards(GamesProvider.GAME_CENTER).size() == 10 and Ids.id("unknown@1", GamesProvider.GAME_CENTER).is_empty() and Ids.id(RELAY, GamesProvider.NONE).is_empty(), "Unknown boards and platforms have no id")
+	_check(Ids.boards(GamesProvider.GAME_CENTER).size() == 12 and Ids.id("unknown@1", GamesProvider.GAME_CENTER).is_empty() and Ids.id(RELAY, GamesProvider.NONE).is_empty(), "Unknown boards and platforms have no id")
 
 ## Hundredths cut down like our tenths; Play Games gets them times 10.
 func _units() -> void:
@@ -309,7 +311,7 @@ func _service() -> void:
 	var android := _service_with(play, "android")
 	await android.post_boards()
 	_check(off_provider.posts.is_empty() and signed_out_provider.posts.is_empty() and not off.board_offered(RELAY), "Off or signed out: nothing goes up and no button shows")
-	_check(not android.board_offered(RELAY) and play.posts.is_empty(), "Play Games without board ids: nothing goes up and no button shows: %s" % [play.posts])
+	_check(android.board_offered(RELAY) and play.posts.size() == 1 and play.posts[0][0] == Ids.id(RELAY, GamesProvider.PLAY_GAMES), "Play Games with its board id offers the board and posts once to it: %s" % [play.posts])
 	_check(Service.LEADERBOARD_LISTENERS == LeaderboardClient.LISTENERS, "The service listens on the group the leaderboard client tells")
 	# A run that could place waits; the board read that shows it ranked (the end card's, Home's or
 	# the board screen's, all through the shared client) is what posts it, a moment later.
