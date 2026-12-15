@@ -79,7 +79,12 @@ func _run() -> void:
 ## Where a card's play button goes: the scene its chapter opens
 ## (Chapters.solo_scene), through the premium gate for a premium chapter.
 static func _route(card_key: String) -> String:
-	return ("premium:" if Chapters.descriptor(card_key).premium else "free:")+Chapters.solo_scene(card_key)
+	return ("premium:" if _paid(card_key) else "free:")+Chapters.solo_scene(card_key)
+
+## A Full Journey chapter to a player without it: premium, or priced in Fruits
+## (a price shows the same lock and caption while the server sells no levels).
+static func _paid(key: String) -> bool:
+	return Chapters.descriptor(key).premium or Unlocks.price(key) > 0
 
 ## Offered chapters, each with its own Solo card.
 static func _solo_keys() -> Array[String]:
@@ -223,7 +228,7 @@ func _picker(app: Node, viewport: SubViewport) -> void:
 	_check(keys == _expected_keys(),"Free chapters come first, then the Lighthouse leads every other Full Journey chapter, one line each"+context)
 	for row: Control in picker.rows:
 		var key := str(row.get_meta("chapter_key"))
-		var premium: bool = Chapters.descriptor(key).premium
+		var premium: bool = _paid(key)
 		var locked := premium
 		var tick := row.find_child("ChapterDone",true,false) as Control
 		var complete: bool = key == Chapters.FIRST_STEPS
@@ -245,8 +250,10 @@ func _picker(app: Node, viewport: SubViewport) -> void:
 		var art := row.find_child("LevelPicture",true,false) as CanvasItem
 		_check((art.self_modulate == ChapterArt.LOCKED_PICTURE_TINT and art.material != null and float(art.material.get_shader_parameter("saturation")) <= 0.35) if locked else (art.self_modulate == Color.WHITE and art.material == null),"Locked art is dimmed and desaturated; free art is untouched: "+key)
 		var caption := row.find_child("Caption",true,false) as Label
-		_check(caption.text.begins_with("Full Journey" if premium else "Free to play"),"The caption says free or Full Journey: "+key)
-		_check(play.accessibility_name == title.text+(" · Full Journey" if locked else " · Solo") and play.get_meta("completion_variant") == "solo","Play is named and keeps this chapter's solo identity: "+key)
+		# A chapter priced in Fruits says why it is locked, as every locked card does.
+		var access := "Full Journey" if Chapters.descriptor(key).premium else Unlocks.reason(key, app._chapter_unlocks(), true) if locked else "Free to play"
+		_check(caption.text.begins_with(access),"The caption says free or Full Journey: "+key)
+		_check(play.accessibility_name == title.text+(" · "+access if locked else " · Solo") and play.get_meta("completion_variant") == "solo","Play is named and keeps this chapter's solo identity: "+key)
 		var at: int = picker.rows.find(row)
 		if at > 0: _check(picker._scroll.get_global_rect().grow(1.0).encloses(picker.rows[at-1].get_global_rect()) or picker._scroll.scroll_vertical == 0,"The line above the opened one stays whole in view: "+key+context)
 		picker._scroll.ensure_control_visible(row)
@@ -276,7 +283,7 @@ func _picker(app: Node, viewport: SubViewport) -> void:
 	await _settle()
 	for row: Control in picker.rows:
 		var owned_key := str(row.get_meta("chapter_key"))
-		if not Chapters.descriptor(owned_key).premium: continue
+		if not _paid(owned_key): continue
 		var owned_play := Driver.button(picker,owned_key)
 		await _settle()
 		var owned_art := row.find_child("LevelPicture",true,false) as CanvasItem

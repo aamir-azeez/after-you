@@ -1010,6 +1010,19 @@ func _chapter_marks() -> Dictionary:
 ## so every chapter is open and joins say nothing (ChapterUnlocks.unsettled).
 var _unlocks_kept: Array = []
 func _chapter_unlocks() -> Dictionary:
+	return _fruit_prices_free(_unlock_progress())
+
+## A build that sells nothing (_paid_content_hidden) sells no Fruit price either:
+## a chapter priced in Fruits is free there (ChapterUnlocks.fruit_locked).
+func _fruit_prices_free(state: Dictionary) -> Dictionary:
+	if not _paid_content_hidden(): return state
+	var levels: Dictionary = (state.get("fruit_levels", {}) as Dictionary).duplicate()
+	levels["free"] = true
+	var freed := state.duplicate()
+	freed["fruit_levels"] = levels
+	return freed
+
+func _unlock_progress() -> Dictionary:
 	# A tester's switched view (services/tester_switches.gd) does not wait on the ledger.
 	var view: String = TesterSwitches.shared().keepsakes()
 	var fruit_levels := _fruit_levels()

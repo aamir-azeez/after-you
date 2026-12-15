@@ -408,6 +408,146 @@
 			},
 			"world_script": "res://presentation/journey_world.gd"
 		},
+		"fog-marsh@1": {
+			"definition_digest": "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812",
+			"definition_typed_digest": "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812",
+			"descriptor": {
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "The pipsport is stamped.",
+				"definition_hash": "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812",
+				"ending": "fog_marsh",
+				"key": "fog-marsh@1",
+				"level_id": "fog-marsh",
+				"level_version": 1,
+				"local_path": "user://fog-marsh-journey-v1.json",
+				"premium": false,
+				"recording_version": 7,
+				"simulation_version": 20,
+				"stage_count": 3,
+				"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
+				"title": "Fog Marsh"
+			},
+			"initial_checkpoint_hash": "011e2307272c3c49c34398a1519d8e276b30002a6c66f1354abf594a1514664a",
+			"initial_checkpoint_typed_digest": "ed99e2d6f5204c75940f7842c6c77c7361a6195245306cb7b1ff4757f3c80350",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://fog-marsh-journey-v1.json",
+			"keepsake_places": [
+				"fog-marsh/where-the-stream-went",
+				"fog-marsh/catch-the-pipsport"
+			],
+			"paid_entry": {},
+			"preferred_rules": [
+				20,
+				"int"
+			],
+			"previous_checkpoint": {
+				"both_fields": "ed99e2d6f5204c75940f7842c6c77c7361a6195245306cb7b1ff4757f3c80350",
+				"final": {
+					"fixture": "journey/fog-marsh-final-checkpoint.json",
+					"fixture_hash": "ed801011f121de918194a029e48620aeac0ed0440aa802e578e9299a735ec925",
+					"previous_hash": "76bbc0977148a88edd2929b12cee32544596f1f8e529d17a5d3ad7f0903d99b7",
+					"previous_stage_index": "f:2.000000",
+					"previous_typed_digest": "483899e5aa8642bffc2e331a62294e4f125bfee1ae1afdd5a1ff40ce727a3175"
+				},
+				"initial": {},
+				"mid": {
+					"fixture": "journey/where-the-stream-went-checkpoint.json",
+					"fixture_hash": "0ec87570e676eb4879147aea324be84f2182aa5b0c69f0dee25ecf1e0498e3f6",
+					"previous_hash": "011e2307272c3c49c34398a1519d8e276b30002a6c66f1354abf594a1514664a",
+					"previous_stage_index": "f:0.000000",
+					"previous_typed_digest": "b46a506cc854ecc85eca81a85677b71cc063bfcdd66f9cbb75a292e0add79fd8"
+				},
+				"no_proof": {}
+			},
+			"reset_simulation": {
+				"default": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "7a06b64be9e581bb28e658e1b295e187c627317fc76823988b3c8734f86d9fdc"
+				},
+				"recording_1": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				},
+				"recording_20": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "7a06b64be9e581bb28e658e1b295e187c627317fc76823988b3c8734f86d9fdc"
+				},
+				"recording_99": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				}
+			},
+			"resolve": {
+				"descriptor": "fog-marsh@1",
+				"float_version": "fog-marsh@1",
+				"other_version": "",
+				"tampered_hash": "",
+				"triple": "fog-marsh@1"
+			},
+			"scene": {
+				"exists": true,
+				"packed": true,
+				"properties": {
+					"chapter_key": "fog-marsh@1",
+					"script": "res://cooperative_preview.gd"
+				},
+				"root_name": "FogMarsh",
+				"root_type": "Node3D"
+			},
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20]",
+			"solo_scene": "res://fog_marsh.tscn",
+			"stage_ids": [
+				"where-the-stream-went",
+				"catch-the-pipsport",
+				"carry-it-home"
+			],
+			"stage_presentation": {
+				"carry-it-home": {
+					"hint_a": "The lift rises when its bottom pan is heavier than its top one. The ladder needs both hands.",
+					"hint_b": "Hold the post office door from the step outside. Put the pipsport on the stamp desk.",
+					"is_authored_stage": false,
+					"title": "Carry It Home",
+					"typed_digest": "d39b7bf216f9c5e75aed094ef881eee2423cace249580c774035fe7cac8167b6"
+				},
+				"catch-the-pipsport": {
+					"hint_a": "One of you holds the plank board while the other crosses. Turn the current wheel and see where the pipsport drifts.",
+					"hint_b": "Hold the board on the reed island to bring it ashore. Set it on the pedestal once the lantern is lit.",
+					"is_authored_stage": false,
+					"title": "Catch the Pipsport",
+					"typed_digest": "ea08317b3f79cae7a65b4bc21004fe516a3b821ee5b1ca865e47f98c361a187b"
+				},
+				"where-the-stream-went": {
+					"hint_a": "Each lever lowers boards for the other one. Follow the boards to the jetty.",
+					"hint_b": "Light the lantern and watch the water move. The rope wheel on the jetty fetches the raft.",
+					"is_authored_stage": false,
+					"title": "Where the Stream Went",
+					"typed_digest": "916f0504ca7faf5698695ddc7186d002f05a6d3c3f841b60db059c9f111fb123"
+				}
+			},
+			"supported_rules": [
+				[
+					20,
+					"int"
+				]
+			],
+			"supported_rules_text": "[20]",
+			"thumbnail": {
+				"key": "fog-marsh@1",
+				"texture": "res://assets/chapter_thumbnails/fog-marsh.png"
+			},
+			"world_script": "res://presentation/fog_marsh_world.gd"
+		},
 		"high-and-low@2": {
 			"definition_digest": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
 			"definition_typed_digest": "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0",
@@ -1122,6 +1262,154 @@
 			},
 			"world_script": "res://presentation/journey_world.gd"
 		},
+		"the-falls@1": {
+			"definition_digest": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
+			"definition_typed_digest": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
+			"descriptor": {
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "You're both at the top of the falls.",
+				"definition_hash": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
+				"ending": "the_falls",
+				"key": "the-falls@1",
+				"level_id": "the-falls",
+				"level_version": 1,
+				"local_path": "user://the-falls-journey-v1.json",
+				"premium": false,
+				"recording_version": 7,
+				"simulation_version": 20,
+				"stage_count": 4,
+				"summary": "The falls are so loud today that I've shouted at you for ten minutes, and you'd never hear me from there, so I'm writing instead. The wheel is turning, the stones in the pool keep hiding, and there's a raft tied up at the bottom. I think it's for us. Bring the pipsport, and keep a good grip on it.",
+				"title": "The Falls"
+			},
+			"initial_checkpoint_hash": "3411add7566cb74cb022f4c9e891b1db6aac166ec6dcc35ebed869ea5bd18229",
+			"initial_checkpoint_typed_digest": "461766fb1e0056ed90e568ad8461f653e97fcdb94495e4368261c33e37dc66f5",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://the-falls-journey-v1.json",
+			"keepsake_places": [
+				"the-falls/foot-of-the-falls",
+				"the-falls/the-old-mill"
+			],
+			"paid_entry": {},
+			"preferred_rules": [
+				20,
+				"int"
+			],
+			"previous_checkpoint": {
+				"both_fields": "461766fb1e0056ed90e568ad8461f653e97fcdb94495e4368261c33e37dc66f5",
+				"final": {
+					"fixture": "journey/the-falls-final-checkpoint.json",
+					"fixture_hash": "43be6eb3811caa59effd9cbcbe8e1dfcc99a24f3ee8586968d9e8ad03cebf1d1",
+					"previous_hash": "98c9405136442526e698b8c811e9f00ef4fbccb08bafdf8aaec030aaaa7e7e60",
+					"previous_stage_index": "f:3.000000",
+					"previous_typed_digest": "68a73b5b675c0b0d1991d42f4636ad64f57ede293fabbc0bf70d50cec02f437c"
+				},
+				"initial": {},
+				"mid": {
+					"fixture": "journey/foot-of-the-falls-checkpoint.json",
+					"fixture_hash": "813f9ad31c16fb96abe496655760b5d1b0919a6d14ee18a9f03ad30841f88ac2",
+					"previous_hash": "3411add7566cb74cb022f4c9e891b1db6aac166ec6dcc35ebed869ea5bd18229",
+					"previous_stage_index": "f:0.000000",
+					"previous_typed_digest": "bf0f26114cb183c7c67f12fe83c033346f3f46b2e0cd89522c2d851de56880c3"
+				},
+				"no_proof": {}
+			},
+			"reset_simulation": {
+				"default": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "757abd851cfcf21e542a7737d72afb747d8894f17dffb2bf3225c4da27bf4152"
+				},
+				"recording_1": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				},
+				"recording_20": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "757abd851cfcf21e542a7737d72afb747d8894f17dffb2bf3225c4da27bf4152"
+				},
+				"recording_99": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				}
+			},
+			"resolve": {
+				"descriptor": "the-falls@1",
+				"float_version": "the-falls@1",
+				"other_version": "",
+				"tampered_hash": "",
+				"triple": "the-falls@1"
+			},
+			"scene": {
+				"exists": true,
+				"packed": true,
+				"properties": {
+					"chapter_key": "the-falls@1",
+					"script": "res://cooperative_preview.gd"
+				},
+				"root_name": "TheFalls",
+				"root_type": "Node3D"
+			},
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20]",
+			"solo_scene": "res://the_falls.tscn",
+			"stage_ids": [
+				"foot-of-the-falls",
+				"the-old-mill",
+				"behind-the-falls",
+				"the-last-stones"
+			],
+			"stage_presentation": {
+				"behind-the-falls": {
+					"hint_a": "The rope bridge only holds while someone stands on a crank board. The west crank also winds the basket across.",
+					"hint_b": "Pull the lever up top to dry the path behind the falls.",
+					"is_authored_stage": false,
+					"title": "Behind the Falls",
+					"typed_digest": "96b6ab80c8179148ff2466b50f849d44caf84559c30644dd89c6671a4567a731"
+				},
+				"foot-of-the-falls": {
+					"hint_a": "Turn the mill wheel and watch what the pool does.",
+					"hint_b": "Load the far pan to lower the bridge. Stand by the crank to lift the bucket.",
+					"is_authored_stage": false,
+					"title": "Foot of the Falls",
+					"typed_digest": "7d848e6fe661ec11d99c496af8080755fc004bc609c90b44c301dfd3cc8fc8e2"
+				},
+				"the-last-stones": {
+					"hint_a": "Turn the stream wheel to see what it shows each way. The lookout crank keeps the bridge tight.",
+					"hint_b": "The leap needs both hands, so set the pipsport down first. The far gate opens from a board or a bar.",
+					"is_authored_stage": false,
+					"title": "The Last Stones",
+					"typed_digest": "e1d41f544594fa7f53f26a7b0a300711acca87278275a1ee6a4dfc382814c25c"
+				},
+				"the-old-mill": {
+					"hint_a": "Stand on the board by the river and the big wheel turns. Watch where the water goes.",
+					"hint_b": "The sack lift only rises while a board is held. The attic ladder is bolted from above.",
+					"is_authored_stage": false,
+					"title": "The Old Mill",
+					"typed_digest": "e371976ad93c4431016f1fa1e6e0f08999a71b2a26899f26af07303e742f69fc"
+				}
+			},
+			"supported_rules": [
+				[
+					20,
+					"int"
+				]
+			],
+			"supported_rules_text": "[20]",
+			"thumbnail": {
+				"key": "the-falls@1",
+				"texture": "res://assets/chapter_thumbnails/the-falls.png"
+			},
+			"world_script": "res://presentation/the_falls_world.gd"
+		},
 		"the-wishing-well@2": {
 			"definition_digest": "d5663eeadef0ac4e72b3d6d8521320d24e691345240ccc4fbb3822bfe5aa35b4",
 			"definition_typed_digest": "d5663eeadef0ac4e72b3d6d8521320d24e691345240ccc4fbb3822bfe5aa35b4",
@@ -1565,6 +1853,40 @@
 						"stage_count": 2,
 						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "You're both at the top of the falls.",
+						"definition_hash": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
+						"ending": "the_falls",
+						"key": "the-falls@1",
+						"level_id": "the-falls",
+						"level_version": 1,
+						"local_path": "user://the-falls-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 4,
+						"summary": "The falls are so loud today that I've shouted at you for ten minutes, and you'd never hear me from there, so I'm writing instead. The wheel is turning, the stones in the pool keep hiding, and there's a raft tied up at the bottom. I think it's for us. Bring the pipsport, and keep a good grip on it.",
+						"title": "The Falls"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "The pipsport is stamped.",
+						"definition_hash": "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812",
+						"ending": "fog_marsh",
+						"key": "fog-marsh@1",
+						"level_id": "fog-marsh",
+						"level_version": 1,
+						"local_path": "user://fog-marsh-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 3,
+						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
+						"title": "Fog Marsh"
 					}
 				],
 				"error": "",
@@ -1610,6 +1932,11 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"flipped_premium_fog-marsh@1": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"flipped_premium_high-and-low@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -1631,6 +1958,11 @@
 				"valid": false
 			},
 			"flipped_premium_sleeping-lighthouse@3": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"flipped_premium_the-falls@1": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -1867,6 +2199,40 @@
 						"stage_count": 2,
 						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "You're both at the top of the falls.",
+						"definition_hash": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
+						"ending": "the_falls",
+						"key": "the-falls@1",
+						"level_id": "the-falls",
+						"level_version": 1,
+						"local_path": "user://the-falls-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 4,
+						"summary": "The falls are so loud today that I've shouted at you for ten minutes, and you'd never hear me from there, so I'm writing instead. The wheel is turning, the stones in the pool keep hiding, and there's a raft tied up at the bottom. I think it's for us. Bring the pipsport, and keep a good grip on it.",
+						"title": "The Falls"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "The pipsport is stamped.",
+						"definition_hash": "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812",
+						"ending": "fog_marsh",
+						"key": "fog-marsh@1",
+						"level_id": "fog-marsh",
+						"level_version": 1,
+						"local_path": "user://fog-marsh-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 3,
+						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
+						"title": "Fog Marsh"
 					}
 				],
 				"error": "",
@@ -2048,6 +2414,40 @@
 						"stage_count": 2,
 						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "You're both at the top of the falls.",
+						"definition_hash": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
+						"ending": "the_falls",
+						"key": "the-falls@1",
+						"level_id": "the-falls",
+						"level_version": 1,
+						"local_path": "user://the-falls-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 4,
+						"summary": "The falls are so loud today that I've shouted at you for ten minutes, and you'd never hear me from there, so I'm writing instead. The wheel is turning, the stones in the pool keep hiding, and there's a raft tied up at the bottom. I think it's for us. Bring the pipsport, and keep a good grip on it.",
+						"title": "The Falls"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "The pipsport is stamped.",
+						"definition_hash": "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812",
+						"ending": "fog_marsh",
+						"key": "fog-marsh@1",
+						"level_id": "fog-marsh",
+						"level_version": 1,
+						"local_path": "user://fog-marsh-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 3,
+						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
+						"title": "Fog Marsh"
 					}
 				],
 				"error": "",
@@ -2254,6 +2654,40 @@
 						"stage_count": 2,
 						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "You're both at the top of the falls.",
+						"definition_hash": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
+						"ending": "the_falls",
+						"key": "the-falls@1",
+						"level_id": "the-falls",
+						"level_version": 1,
+						"local_path": "user://the-falls-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 4,
+						"summary": "The falls are so loud today that I've shouted at you for ten minutes, and you'd never hear me from there, so I'm writing instead. The wheel is turning, the stones in the pool keep hiding, and there's a raft tied up at the bottom. I think it's for us. Bring the pipsport, and keep a good grip on it.",
+						"title": "The Falls"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "The pipsport is stamped.",
+						"definition_hash": "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812",
+						"ending": "fog_marsh",
+						"key": "fog-marsh@1",
+						"level_id": "fog-marsh",
+						"level_version": 1,
+						"local_path": "user://fog-marsh-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 3,
+						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
+						"title": "Fog Marsh"
 					}
 				],
 				"error": "",
@@ -2450,6 +2884,40 @@
 						"stage_count": 2,
 						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "You're both at the top of the falls.",
+						"definition_hash": "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33",
+						"ending": "the_falls",
+						"key": "the-falls@1",
+						"level_id": "the-falls",
+						"level_version": 1,
+						"local_path": "user://the-falls-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 4,
+						"summary": "The falls are so loud today that I've shouted at you for ten minutes, and you'd never hear me from there, so I'm writing instead. The wheel is turning, the stones in the pool keep hiding, and there's a raft tied up at the bottom. I think it's for us. Bring the pipsport, and keep a good grip on it.",
+						"title": "The Falls"
+					},
+					{
+						"checkpoint_text": "Your friend can carry on from here.",
+						"checkpoint_title": "A path kept",
+						"completion_text": "The pipsport is stamped.",
+						"definition_hash": "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812",
+						"ending": "fog_marsh",
+						"key": "fog-marsh@1",
+						"level_id": "fog-marsh",
+						"level_version": 1,
+						"local_path": "user://fog-marsh-journey-v1.json",
+						"premium": false,
+						"recording_version": 7,
+						"simulation_version": 20,
+						"stage_count": 3,
+						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
+						"title": "Fog Marsh"
 					}
 				],
 				"error": "",
@@ -2466,6 +2934,11 @@
 				"valid": false
 			},
 			"unsupported_version_first-steps@2": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"unsupported_version_fog-marsh@1": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -2495,6 +2968,11 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"unsupported_version_the-falls@1": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"unsupported_version_the-wishing-well@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -2516,6 +2994,11 @@
 				"valid": false
 			},
 			"wrong_recording_version_first-steps@2": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
+			"wrong_recording_version_fog-marsh@1": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
@@ -2545,6 +3028,11 @@
 				"error": "The chapter version or access policy of the service is not supported.",
 				"valid": false
 			},
+			"wrong_recording_version_the-falls@1": {
+				"chapters": [],
+				"error": "The chapter version or access policy of the service is not supported.",
+				"valid": false
+			},
 			"wrong_recording_version_the-wishing-well@2": {
 				"chapters": [],
 				"error": "The chapter version or access policy of the service is not supported.",
@@ -2561,10 +3049,12 @@
 				"first-steps@2",
 				"relay-isles@3",
 				"high-and-low@2",
+				"the-falls@1",
 				"rolling-home@2",
 				"a-house-for-two@2",
 				"conservatory@2",
 				"the-wishing-well@2",
+				"fog-marsh@1",
 				"long-way-home@3",
 				"sleeping-lighthouse@3",
 				"turn-of-the-tide@3"
@@ -2611,6 +3101,20 @@
 					"id": "high-and-low/down-and-around",
 					"stage_id": "down-and-around",
 					"title": "Down and Around"
+				},
+				{
+					"chapter_key": "the-falls@1",
+					"family": "the-falls",
+					"id": "the-falls/foot-of-the-falls",
+					"stage_id": "foot-of-the-falls",
+					"title": "Foot of the Falls"
+				},
+				{
+					"chapter_key": "the-falls@1",
+					"family": "the-falls",
+					"id": "the-falls/the-old-mill",
+					"stage_id": "the-old-mill",
+					"title": "The Old Mill"
 				},
 				{
 					"chapter_key": "rolling-home@2",
@@ -2667,6 +3171,20 @@
 					"id": "the-wishing-well/back-for-you",
 					"stage_id": "back-for-you",
 					"title": "Back for You"
+				},
+				{
+					"chapter_key": "fog-marsh@1",
+					"family": "fog-marsh",
+					"id": "fog-marsh/where-the-stream-went",
+					"stage_id": "where-the-stream-went",
+					"title": "Where the Stream Went"
+				},
+				{
+					"chapter_key": "fog-marsh@1",
+					"family": "fog-marsh",
+					"id": "fog-marsh/catch-the-pipsport",
+					"stage_id": "catch-the-pipsport",
+					"title": "Catch the Pipsport"
 				},
 				{
 					"chapter_key": "long-way-home@3",
@@ -2750,16 +3268,20 @@
 			"the-wishing-well@2",
 			"long-way-home@3",
 			"sleeping-lighthouse@3",
-			"turn-of-the-tide@3"
+			"turn-of-the-tide@3",
+			"the-falls@1",
+			"fog-marsh@1"
 		],
 		"offered_keys_order": [
 			"first-steps@2",
 			"relay-isles@3",
 			"high-and-low@2",
+			"the-falls@1",
 			"rolling-home@2",
 			"a-house-for-two@2",
 			"conservatory@2",
 			"the-wishing-well@2",
+			"fog-marsh@1",
 			"long-way-home@3",
 			"sleeping-lighthouse@3",
 			"turn-of-the-tide@3"
@@ -2790,6 +3312,10 @@
 					"key": "first-steps@2",
 					"texture": "res://assets/chapter_thumbnails/first-steps.png"
 				},
+				"fog-marsh@1": {
+					"key": "fog-marsh@1",
+					"texture": "res://assets/chapter_thumbnails/fog-marsh.png"
+				},
 				"high-and-low@2": {
 					"key": "high-and-low@2",
 					"texture": "res://assets/chapter_thumbnails/high-and-low.png"
@@ -2814,6 +3340,10 @@
 					"key": "sleeping-lighthouse@3",
 					"texture": "res://assets/paid_levels/sleeping-lighthouse.png"
 				},
+				"the-falls@1": {
+					"key": "the-falls@1",
+					"texture": "res://assets/chapter_thumbnails/the-falls.png"
+				},
 				"the-wishing-well@2": {
 					"key": "the-wishing-well@2",
 					"texture": "res://assets/chapter_thumbnails/the-wishing-well.png"
@@ -2834,7 +3364,9 @@
 				"the-wishing-well@2",
 				"long-way-home@3",
 				"sleeping-lighthouse@3",
-				"turn-of-the-tide@3"
+				"turn-of-the-tide@3",
+				"the-falls@1",
+				"fog-marsh@1"
 			]
 		},
 		"unknown_key": {

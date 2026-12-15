@@ -8,7 +8,6 @@ const DATA := {
 	"world": "res://presentation/fog_marsh_world.gd",
 	"scene": "res://fog_marsh.tscn",
 	"local_path": "user://fog-marsh-journey-v1.json",
-	"released": false,
 	"copy": {
 		"title": PlayerCopy.FOG_MARSH_TITLE,
 		"summary": PlayerCopy.FOG_MARSH_SUMMARY,

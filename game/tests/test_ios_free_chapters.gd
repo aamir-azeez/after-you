@@ -15,6 +15,7 @@ const PlatformSupport = preload("res://services/platform_support.gd")
 const Purchases = preload("res://services/purchases.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Storage = preload("res://services/local_save.gd")
 const Keepsakes = preload("res://services/home_keepsakes.gd")
 const Hub = preload("res://presentation/room_hub_screen.gd")
@@ -79,19 +80,22 @@ func _run() -> void:
 
 	# The reference: what desktop development builds show today.
 	var baseline: Dictionary = await _surfaces(app, "", TESTER_ONLY)
+	# A free chapter priced in Fruits (descriptor "unlock") shows locked too, while the server sells no levels.
 	var paid_cards := 0
+	var priced_cards := 0
 	for key: String in Registry.offered_keys():
 		if Registry.descriptor(key).premium: paid_cards += 1
-	_check(baseline.paid_cards == paid_cards and baseline.locked_cards == baseline.paid_cards, "Play Solo lists every paid chapter locked")
+		elif Unlocks.price(key) > 0: priced_cards += 1
+	_check(baseline.paid_cards == paid_cards and baseline.priced_cards == priced_cards and baseline.locked_cards == paid_cards + priced_cards, "Play Solo lists every paid chapter locked")
 	_check(baseline.free_cards > 0 and baseline.home_offer and baseline.hosting_row, "The Full Journey offer and hosting access are there")
-	_check(baseline.together_paid > 0 and baseline.together_locked == baseline.together_paid, "Play with your friend lists the paid chapters locked")
+	_check(baseline.together_paid > 0 and baseline.together_locked == baseline.together_paid + baseline.together_priced, "Play with your friend lists the paid chapters locked")
 	_check(baseline.summary == PlayerCopy.SETTINGS_ACCOUNT_SUMMARY, "Account keeps its purchases summary")
 	_check(baseline.grant_card, "The monthly Full Journey Pollen card may show")
 	_check(baseline.store_rows == [false, false], "A desktop build without a store has no Full Journey or Restore row")
 	baseline.erase("store_rows")
 	var together_modes := 2 if app.hard_together() else 1
 	var upgrades: int = States.states(States.entries(), [], {}, app.hard_together()).upgrades[1]
-	_check(baseline.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 10], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, 10]]),
+	_check(baseline.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 12], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, 12]]),
 		"Home counts every keepsake, its upgrades and the Hard upgrades, a started paid chapter not yet among them: " + baseline.keepsakes)
 	_check(baseline.keepsake_places == _sorted(States.entries().map(func(entry: Dictionary) -> String: return entry.id)), "Every chapter card's keepsake has its place on Home")
 	var lines := _changelog_lines(false)
@@ -127,9 +131,9 @@ func _run() -> void:
 		var free_places: Array = Catalog.all().filter(func(item: Dictionary) -> bool: return "free_chapter_" + str(item.family).replace("-", "_") in free.free_card_names)
 		var free_total: int = free_places.reduce(func(total: int, item: Dictionary) -> int: return total + 2, 0)
 		var free_hard: int = HardMode.eligible_keys().filter(func(key: String) -> bool: return "free_chapter_" + key.get_slice("@", 0).replace("-", "_") in free.free_card_names).size()
-		_check(free_total == 16 and free_hard == 4, "The free chapters hold 16 keepsake places and 4 hard chapters" + label)
+		_check(free_total == 24 and free_hard == 6, "The free chapters hold 24 keepsake places and 6 hard chapters" + label)
 		var free_upgrades: int = States.states(States.entries(true), [], {}, app.hard_together()).upgrades[1]
-		_check(free.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 4], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, free_upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, free_hard]]), "Home counts only the free keepsakes and their upgrades, leaving out a paid place earned with a friend: " + free.keepsakes + label)
+		_check(free.keepsakes == " · ".join([PlayerCopy.KEEPSAKE_COUNT % [1, 6], PlayerCopy.KEEPSAKE_UPGRADE_COUNT % [0, free_upgrades], PlayerCopy.KEEPSAKE_HARD_COUNT % [0, free_hard]]), "Home counts only the free keepsakes and their upgrades, leaving out a paid place earned with a friend: " + free.keepsakes + label)
 		_check(free.keepsake_places == _sorted(States.entries(true).map(func(entry: Dictionary) -> String: return entry.id)), "Only the free chapters stand on Home, so no paid outline is browsed" + label)
 		var free_lines := _changelog_lines(true)
 		_check(free.whats_new.opened and free.whats_new.card == free_lines.card and free.whats_new.earlier == free_lines.earlier and free.whats_new.versions == free_lines.versions, "What's new still opens, without a paid highlight or a version left with none" + label)
@@ -317,12 +321,14 @@ func _surfaces(app: Node, platform: String, config: Dictionary) -> Dictionary:
 	seen.paid_cards = cards.filter(func(card: Node) -> bool: return Registry.descriptor(str(card.get_meta("chapter_key"))).premium).size()
 	seen.free_card_names = cards.filter(func(card: Node) -> bool: return not Registry.descriptor(str(card.get_meta("chapter_key"))).premium).map(func(card: Node) -> String: return "free_chapter_" + str(card.get_meta("chapter_key")).get_slice("@", 0).replace("-", "_"))
 	seen.free_cards = seen.free_card_names.size()
+	seen.priced_cards = cards.filter(func(card: Node) -> bool: return not Registry.descriptor(str(card.get_meta("chapter_key"))).premium and Unlocks.price(str(card.get_meta("chapter_key"))) > 0).size()
 	seen.locked_cards = cards.filter(func(card: Node) -> bool: return bool(card.get_meta("full_journey_locked", false))).size()
 	seen.columns = 1
 	# A grid reflows over its visible cards; a card left in but hidden would leave a hole.
 	seen.hidden_cards = cards.filter(func(card: Node) -> bool: return not (card as Control).visible).size()
 	var together: Array[Dictionary] = app.room_hub_flow.together_chapters()
 	seen.together_paid = together.filter(func(item: Dictionary) -> bool: return item.premium).size()
+	seen.together_priced = together.filter(func(item: Dictionary) -> bool: return not item.premium and Unlocks.price(str(item.key)) > 0).size()
 	seen.together_free = together.size() - seen.together_paid
 	seen.together_locked = together.filter(func(item: Dictionary) -> bool: return item.locked).size()
 	app._show_home()

@@ -29,7 +29,7 @@ func _suite() -> String:
 ## Which world fingerprint suites' chapters each coverage suite walks.
 const SPLIT := {
 	"gl_warmup_coverage": ["world_fingerprint"],
-	"gl_warmup_coverage_journey": ["world_fingerprint_physical", "world_fingerprint_journey"],
+	"gl_warmup_coverage_journey": ["world_fingerprint_physical", "world_fingerprint_journey", "world_fingerprint_falls", "world_fingerprint_marsh"],
 }
 
 ## The world fingerprint suites whose chapters this suite walks.

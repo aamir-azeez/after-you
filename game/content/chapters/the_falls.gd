@@ -8,7 +8,6 @@ const DATA := {
 	"world": "res://presentation/the_falls_world.gd",
 	"scene": "res://the_falls.tscn",
 	"local_path": "user://the-falls-journey-v1.json",
-	"released": false,
 	# Free, shown right after High and Low.
 	"shown_after": "high-and-low",
 	"copy": {
