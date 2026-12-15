@@ -87,7 +87,9 @@ extends SceneTree
 ## (v) UI icons: every svg under assets/ui imports with mipmaps and 2D draws use
 ##     them by default (project.godot canvas_textures/default_texture_filter), so
 ##     an icon drawn far smaller than its source stays whole; no control sets its
-##     own mipmap filter.
+##     own mipmap filter. Each imports with svg/scale so its raster is at least
+##     UI_ICON_MIN_PX wide (a 24 px icon rasterised at 1.0 and drawn at 50+ px
+##     on a phone comes out blurry); claude-20261010/tools/ui-icon-scale.py sets it.
 ## (w) turn guides: on open turns nothing says a turn's part is done. No script
 ##     reads a "part_done" key, and only cooperative_world
 ##     builds presentation/kit/goal_beacon.gd, the late guide every open turns chapter
@@ -1249,6 +1251,20 @@ func _energy() -> void:
 
 # (v) UI icons ------------------------------------------------------------------
 
+## The narrowest raster a UI icon may import at: phones draw a 28 px design icon at about 53 px.
+const UI_ICON_MIN_PX := 96
+
+func _svg_scale(import_text: String) -> float:
+	var scale := RegEx.create_from_string("svg/scale=([0-9.]+)").search(import_text)
+	return float(scale.get_string(1)) if scale != null else 1.0
+
+## The svg's own width in px: its width attribute, else its viewBox width.
+func _svg_width(source: String) -> float:
+	var tag := RegEx.create_from_string("<svg[^>]*>").search(source).get_string()
+	var found := RegEx.create_from_string("\\swidth=\"([0-9.]+)\"").search(tag)
+	if found == null: found = RegEx.create_from_string("viewBox=\"[-0-9.]+ [-0-9.]+ ([0-9.]+)").search(tag)
+	return float(found.get_string(1))
+
 func _ui_icons() -> void:
 	_check(int(ProjectSettings.get_setting("rendering/textures/canvas_textures/default_texture_filter", 1)) == Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS, "2D draws use mipmaps by default (project.godot rendering/textures/canvas_textures/default_texture_filter=2, Linear Mipmap)")
 	var icons := _scripts("res://assets/ui", ".svg")
@@ -1256,6 +1272,10 @@ func _ui_icons() -> void:
 	for path: String in icons:
 		var settings := FileAccess.get_file_as_string(path + ".import")
 		_check(settings.contains("mipmaps/generate=true"), "%s imports with mipmaps: commit %s.import with mipmaps/generate=true" % [path, path.get_file()])
+		var svg_scale := _svg_scale(settings)
+		var source := FileAccess.get_file_as_string(path)
+		var width := _svg_width(source)
+		_check(width * svg_scale >= UI_ICON_MIN_PX, "%s rasterises at %d px (width %d, svg/scale=%s), under %d: run claude-20261010/tools/ui-icon-scale.py on game/" % [path, int(width * svg_scale), int(width), str(svg_scale), UI_ICON_MIN_PX])
 	for path: String in _sources:
 		_check(_found("\\btexture_filter\\s*=\\s*(?:CanvasItem\\.)?TEXTURE_FILTER_LINEAR_WITH_MIPMAPS", _sources[path]) == 0, "%s sets its own mipmap filter, which is the 2D default now: delete the line" % path)
 
