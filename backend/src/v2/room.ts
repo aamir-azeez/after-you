@@ -794,13 +794,12 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** `history` is what the member's request said about keeping attempts (the router passes it for standalone reads). */
   /** `beside`: what a standalone member read asked for beside the room (Beside). */
-  async snapshot(player: string, history?: HistorySupport, beside: Beside = {}): Promise<Outcome<RoomSnapshotV2>> {
-    await this.expireIdle();
-    return this.project(() => {
+  snapshot(player: string, history?: HistorySupport, beside: Beside = {}): Promise<Outcome<RoomSnapshotV2>> {
+    return this.expiring(() => this.project(() => {
       const state = this.polledState(player, history);
       if (state.ok) this.armOnRead(state.value);
       return state.ok ? ok(this.withBeside(this.view(state.value, player), state.value, player, beside)) : state;
-    });
+    }));
   }
   /**
    * A finished standalone room as its member sees it, for posting its run again (leaderboards/routes.ts POST_PATH),
@@ -821,9 +820,8 @@ export class RoomV2 extends DurableObject<Env> {
    * an unchanged room answers with a small reply instead of the full view.
    * With `redoVersion` 1 or 2, either reply ends with `redo`: the same state GET /redo reads (RedoStateV2 for 2).
    */
-  async snapshotIfChanged(player: string, known: KnownRoom, history?: HistorySupport, redoVersion = 0, beside: Beside = {}): Promise<Outcome<PolledRoomV2>> {
-    await this.expireIdle();
-    return this.project<PolledRoomV2>(() => {
+  snapshotIfChanged(player: string, known: KnownRoom, history?: HistorySupport, redoVersion = 0, beside: Beside = {}): Promise<Outcome<PolledRoomV2>> {
+    return this.expiring(() => this.project<PolledRoomV2>(() => {
       const state = this.polledState(player, history);
       if (!state.ok) return state;
       this.armOnRead(state.value);
@@ -836,7 +834,7 @@ export class RoomV2 extends DurableObject<Env> {
       if (!redoVersion) return ok(reply);
       const source = this.redoSource(state.value);
       return ok({ ...reply, redo: redoVersion >= 2 ? redoStateV2(this.ctx.storage, source, this.position(state.value), this.replaceOpen(state.value, player, source)) : redoState(this.ctx.storage, source) });
-    });
+    }));
   }
   /**
    * A queue match room (public Play with a friend, never a duel's) that no turn has touched for QUEUE_RULES.room_idle_ms
@@ -844,32 +842,47 @@ export class RoomV2 extends DurableObject<Env> {
    * both lists show it as expired (each player removes the row themselves). `updated_at` moves with the room's accepted writes: the match joining, each turn or pass, a hard reset.
    * A finished room is a kept replay and never expires.
    */
-  private async expireIdle(): Promise<void> {
-    const state = this.read();
-    if (!state || state.guest_id === null || !publicRoomMasks(this.ctx.storage) || duelLink(this.ctx.storage)) return;
-    if (Date.now() - Date.parse(state.updated_at) < QUEUE_RULES.room_idle_ms || this.memberRoomState(state.host_id) === "finished") return;
-    const members = [state.host_id, state.guest_id];
-    await this.ctx.storage.transaction(async () => {
-      await this.eraseRoom();
-      // The tombstone says it ended by itself, so both lists read the room as expired (room-inbox.ts) rather than closed by a member.
-      this.ctx.storage.sql.exec("UPDATE room SET data=? WHERE id=1", '{"deleted":true,"expired":true}');
-    });
+  private idleDue: RoomStateV2 | null = null;
+  /**
+   * Runs a read that loads the room; when that read saw the room idle past the limit (noteIdle), expires it and runs the read again.
+   * The check uses the state the read already loaded, so a fresh room costs no storage read, row or call beyond the read itself.
+   */
+  private async expiring<T>(run: () => Promise<Outcome<T>>): Promise<Outcome<T>> {
+    this.idleDue = null;
+    const first = await run();
+    const due = this.idleDue as RoomStateV2 | null;
+    if (!due) return first;
+    this.idleDue = null;
+    await this.expireIdle(due);
+    return run();
+  }
+  /** Marks `state` for expiry; the time test comes first and is in memory, so only a stale room reads anything more. */
+  private noteIdle(state: RoomStateV2): void {
+    if (state.guest_id === null || Date.now() - Date.parse(state.updated_at) < QUEUE_RULES.room_idle_ms) return;
+    if (!publicRoomMasks(this.ctx.storage) || duelLink(this.ctx.storage) || this.memberRoomState(state.host_id) === "finished") return;
+    this.idleDue = state;
+  }
+  private async expireIdle(state: RoomStateV2): Promise<void> {
+    const members = [state.host_id, state.guest_id as string];
+    // The tombstone says it ended by itself, so both lists read the room as expired (room-inbox.ts) rather than closed by a member.
+    await this.ctx.storage.transaction(() => this.eraseRoom(true));
     pushRoomIndex(this.ctx, this.env, state.room_id, 2, members, member => this.projection(member));
   }
   /** The checks every member poll shares; a standalone poll also notes the member's history support. */
   private polledState(player: string, history: HistorySupport | undefined): Outcome<RoomStateV2> {
     const state = this.read();
     if (!state || !this.member(state, player)) return this.unavailable(player);
+    this.noteIdle(state);
     const unsupported = this.unsupported(state); if (unsupported) return unsupported;
     if (history !== undefined) noteHistorySupport(this.ctx.storage, player, history);
     return ok(state);
   }
   /** List metadata only: transferred rooms remain discoverable without restoring gameplay. */
-  async lobbySnapshot(player: string): Promise<Outcome<RoomLobbyV2>> {
-    await this.expireIdle();
-    return this.project<RoomLobbyV2>(() => {
+  lobbySnapshot(player: string): Promise<Outcome<RoomLobbyV2>> {
+    return this.expiring(() => this.project<RoomLobbyV2>(() => {
       const state = this.read();
       if (state) {
+        this.noteIdle(state);
         if (!this.member(state, player)) return fail(404, "room_not_found");
         return this.unsupported(state) ?? ok(this.view(state, player));
       }
@@ -878,7 +891,7 @@ export class RoomV2 extends DurableObject<Env> {
       const { invite_code: _invite, ...metadata } = archived; void _invite;
       // Every client knows a finished room whose replays left the server as version 1.
       return ok<RoomLobbyV2>({ ...metadata, replay_transfer_version: 1, api_version: 2, active_role: "complete" });
-    });
+    }));
   }
   /** `public_duel`: a public duel's room, whose members may be strangers (presence and the block route treat it so). */
   safetyMembers(player: string): Promise<Outcome<RoomPair>> {
@@ -1661,8 +1674,8 @@ export class RoomV2 extends DurableObject<Env> {
     return result;
   }
   /** Erases the whole room for both members; the caller owns the transaction and has checked membership. */
-  private async eraseRoom(): Promise<void> {
-    this.ctx.storage.sql.exec("UPDATE room SET data=? WHERE id=1", '{"deleted":true}');
+  private async eraseRoom(expired = false): Promise<void> {
+    this.ctx.storage.sql.exec("UPDATE room SET data=? WHERE id=1", expired ? '{"deleted":true,"expired":true}' : '{"deleted":true}');
     clearRoomInboxActivity(this.ctx.storage);
     this.ctx.storage.sql.exec("DELETE FROM turns"); this.ctx.storage.sql.exec("DELETE FROM pairs"); this.ctx.storage.sql.exec("DELETE FROM operations");
     this.ctx.storage.sql.exec("DELETE FROM photos"); this.ctx.storage.sql.exec("DELETE FROM photo_operations"); clearDelivery(this.ctx.storage);
