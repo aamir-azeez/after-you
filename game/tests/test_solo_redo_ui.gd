@@ -148,10 +148,17 @@ func _finished_xp() -> void:
 	var path := _seeded("end-xp")
 	var app := _open(Registry.RELAY, path)
 	app.pollen_scope = func() -> Dictionary: return {"server": server, "owner": owner}
+	var claimed: Array[String] = []
+	app.solo_finished = func(level: String) -> void: claimed.append(level)
 	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
 		_check(app.journey.accept_recording(_fixture(name)), "Finished fixture accepts " + name)
 	app._show_ready()
 	await _settle()
+	_check(claimed == [Registry.RELAY.get_slice("@", 0)], "A solo finish claims its first clear at once, not at the next launch: " + str(claimed))
+	var heading := app.overlay.find_child("TurnNewsHeading", true, false) as Label
+	var shell := _panel(app) as Control
+	_check(heading != null and heading.text == PlayerCopy.SOLO_CHAPTER_DONE, "A solo finish says so, not the partner's line")
+	_check(heading != null and shell != null and heading.get_global_rect().position.x - shell.get_global_rect().position.x < 60.0, "The solo heading starts at the panel's left edge, no empty slot beside it")
 	_check(app.mode == "complete" and app.overlay.find_child("PlayerXpLine", true, false) == null, "No receipt yet, no XP row on the solo end card")
 	var wallet := PollenWallet.shared()
 	var key := "level:" + Registry.RELAY.get_slice("@", 0)
@@ -181,7 +188,7 @@ func _finished_chapter() -> void:
 	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
 		_check(app.journey.accept_recording(_fixture(name)), "Finished fixture accepts " + name)
 	app._show_ready()
-	_check(app.mode == "complete" and _panel(app) != null and _heading(app) == PlayerCopy.RELAY_PREVIEW_8D42D9E99BAF and _card_text(app).contains(str(app.chapter.completion_text)), "The chapter end heads the panel with its own lines")
+	_check(app.mode == "complete" and _panel(app) != null and _heading(app) == PlayerCopy.SOLO_CHAPTER_DONE and _card_text(app).contains(str(app.chapter.completion_text)), "The chapter end heads the panel with its own lines")
 	_check(_texts(app) == [AGAIN, "Replays", OVER], "Play my turn again, Replays, then Start over last: " + str(_texts(app)))
 	_check(Registry.letter(app.chapter_key).is_empty() or app.overlay.find_child("ChapterLetter", true, false) != null, "The finished chapter's page keeps the envelope, as every room page does")
 	await _tap(app, AGAIN)

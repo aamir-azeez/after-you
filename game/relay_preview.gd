@@ -1312,6 +1312,8 @@ func _waiting_partner_name(room: Dictionary) -> String:
 var _pollen_seen: Dictionary = {}
 ## () -> {server, owner} of the signed-in player (Main._names_scope), the solo end card's XP row reads its level rules with.
 var pollen_scope: Callable
+## (level id) -> void, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear).
+var solo_finished: Callable
 
 ## Whose credits this screen shows: the room's player, or a solo game's signed-in player; {} when there is none.
 func _pollen_scope() -> Dictionary:
@@ -3866,6 +3868,7 @@ func _draw_completed(finished_now: bool) -> void:
 		_ring_bell_sound()
 		soundscape.duck(Soundscape.CARD_DUCK)
 	if hard_flow.complete(): return
+	if online_session == null and solo_finished.is_valid(): solo_finished.call(chapter_key.get_slice("@", 0))
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
 	var compact := _room_panel_fits()
@@ -3884,13 +3887,14 @@ func _draw_completed(finished_now: bool) -> void:
 			lead = HBoxContainer.new()
 			lead.add_theme_constant_override("separation", 20)
 			card.add_child(lead)
-		var friend_box: VBoxContainer = card
-		if wide:
-			friend_box = VBoxContainer.new()
-			friend_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			lead.add_child(friend_box)
-		# A room's end keeps its friend strip, as every room page does.
-		if online_session != null: _add_friend_strip(friend_box, journey.snapshot().get("guest_id") != null)
+		# A room's end keeps its friend strip, as every room page does; a solo game has no friend, so no slot is kept for one.
+		if online_session != null:
+			var friend_box: VBoxContainer = card
+			if wide:
+				friend_box = VBoxContainer.new()
+				friend_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				lead.add_child(friend_box)
+			_add_friend_strip(friend_box, journey.snapshot().get("guest_id") != null)
 		var news_box: VBoxContainer = card
 		if wide:
 			news_box = VBoxContainer.new()
@@ -3898,7 +3902,7 @@ func _draw_completed(finished_now: bool) -> void:
 			news_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			lead.add_child(news_box)
 		top = RoomPageBuilder.group(news_box, 4)
-		_add_news(top, {"heading": PlayerCopy.RELAY_PREVIEW_8D42D9E99BAF, "sub": str(chapter.completion_text), "pollen": false})
+		_add_news(top, {"heading": _end_heading(), "sub": str(chapter.completion_text), "pollen": false})
 		if wide:
 			var columns := HBoxContainer.new()
 			columns.name = "EndPollenColumns"
@@ -3916,7 +3920,7 @@ func _draw_completed(finished_now: bool) -> void:
 			below = RoomPageBuilder.group(card, 4)
 			top = left
 	else:
-		card = _card(PlayerCopy.RELAY_PREVIEW_8D42D9E99BAF, str(chapter.completion_text) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
+		card = _card(_end_heading(), str(chapter.completion_text) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
 		top = card
 	# The turn that finished the chapter earned here, with its first clear.
 	_add_end_pollen(top, right)
@@ -3936,6 +3940,10 @@ func _draw_completed(finished_now: bool) -> void:
 	_set_room_state("complete")
 	_add_room_actions(card, "complete", "turn", _room_facts())
 	_add_chapter_letter(card)
+
+## The end card's heading: a room says its friend carried the path on, a solo game says it is finished.
+func _end_heading() -> String:
+	return PlayerCopy.RELAY_PREVIEW_8D42D9E99BAF if online_session != null else PlayerCopy.SOLO_CHAPTER_DONE
 
 ## The finished chapter's Watch the ending: its scene again, then the card.
 func _watch_ending() -> void:

@@ -245,6 +245,13 @@ func _settle_claims(context: Dictionary, batch: Array, response: Dictionary) -> 
 		progressed = progressed or answer.get("status") in ["credited", "refused"]
 	return progressed
 
+## A chapter just finished solo (relay_preview.gd): its first clear is claimed now, so the end card gets its XP
+## without waiting for the next launch or resume. A clear already settled or waiting queues nothing.
+func note_solo_clear(level: String) -> void:
+	var context := scope()
+	if context.is_empty(): return
+	if wallet.queue_clear(context.server, context.owner, "level:" + level): flush()
+
 ## Chapters finished solo that have no first clear settled yet wait to be claimed.
 func _queue_solo(context: Dictionary) -> void:
 	if not solo_levels.is_valid(): return

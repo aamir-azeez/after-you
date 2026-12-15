@@ -1944,6 +1944,7 @@ func _enter_online_relay() -> void:
 		relay_child.wear_available = wardrobe_flow.available
 	relay_child.board_line = board_feedback.line_for
 	relay_child.pollen_scope = _names_scope
+	if pollen_client != null: relay_child.solo_finished = pollen_client.note_solo_clear
 	relay_child.people_flow = friends_flow
 	relay_child.closed.connect(_leave_online_relay)
 	relay_child.new_room_requested.connect(func(key: String) -> void: _new_room_after_leave = key)
