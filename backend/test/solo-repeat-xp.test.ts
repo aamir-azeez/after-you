@@ -117,4 +117,10 @@ describe("repeat solo XP through the Worker", () => {
     expect(bad.status).toBe(400);
     expect(FLAG_VARS.soloRepeatXp).toBe("SOLO_REPEAT_XP");
   });
+  it("tells the phone it may send finish ids only while the switch, stats and levels are all on", async () => {
+    const account = await (await call("/v1/identity", "POST", undefined, {}, BASE)).json<Account>();
+    expect(await (await call("/v2/capabilities", "GET", account)).json()).toMatchObject({ pollen_solo_repeat_version: 1 });
+    expect(await (await call("/v2/capabilities", "GET", account, undefined, BASE)).json()).not.toHaveProperty("pollen_solo_repeat_version");
+    expect(await (await call("/v2/capabilities", "GET", account, undefined, ["POLLEN_EARN", "PLAYER_STATS", "SOLO_REPEAT_XP"])).json()).not.toHaveProperty("pollen_solo_repeat_version");
+  });
 });

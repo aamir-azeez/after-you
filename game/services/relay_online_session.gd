@@ -537,6 +537,7 @@ func _load_capabilities(still: Callable) -> bool:
 	# The shop's featured item (services/featured_shelf.gd); none without the shop, so the built-in shelf shows.
 	if not scope.is_empty(): Wardrobe.shared().note_featured(str(scope.server), str(scope.owner), capabilities.get("pollen_featured_code") if shop_supported() else null)
 	if not scope.is_empty(): PollenWallet.shared().set_item_blooms(str(scope.server), str(scope.owner), item_blooms_supported())
+	if not scope.is_empty(): PollenWallet.shared().set_solo_repeat(str(scope.server), str(scope.owner), solo_repeat_supported())
 	SoloTally.shared().set_on(solo_tally_supported())
 	if not scope.is_empty(): PollenGrant.shared().set_enabled(str(scope.server), str(scope.owner), grant_supported())
 	# Before the flush below, so a phone with Fruits on and none kept reads the wallet in it.
@@ -1563,6 +1564,10 @@ func app_store_full_journey_supported() -> bool:
 ## The server pays Pollen for turns (services/pollen_wallet.gd).
 func pollen_supported() -> bool:
 	return Typed.equal(capabilities.get("pollen_version"), 1.0)
+
+## The server counts repeat solo finishes (SOLO_REPEAT_XP): a solo clear claim may carry a finish id.
+func solo_repeat_supported() -> bool:
+	return pollen_supported() and Typed.equal(capabilities.get("pollen_solo_repeat_version"), 1.0)
 
 ## Free chapter turns may drop a shop item (the receipt's item_bloom).
 func item_blooms_supported() -> bool:

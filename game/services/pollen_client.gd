@@ -126,6 +126,7 @@ func flush() -> void:
 func _run() -> void:
 	_sending = true
 	var requests := 0
+	var isolating := false
 	while requests < MAX_REQUESTS:
 		_again = false
 		var context := scope()
@@ -137,7 +138,7 @@ func _run() -> void:
 			if scope() != context or not _settle_claims(context, batch, response): break
 			continue
 		_queue_solo(context)
-		var clears: Array = wallet.clear_claims(context.server, context.owner, PER_REQUEST)
+		var clears: Array = wallet.clear_claims(context.server, context.owner, 1 if isolating else PER_REQUEST)
 		# The solo tally goes with a clear claim that goes anyway, or alone when it is due (services/solo_tally.gd).
 		var tally: Dictionary = solo_tally.take(int(Time.get_unix_time_from_system()), not clears.is_empty(), func(level: String) -> bool: return not wallet.cleared(context.server, context.owner, "level:" + level))
 		if not clears.is_empty() or not tally.is_empty():
@@ -146,6 +147,13 @@ func _run() -> void:
 			if not tally.is_empty(): body["tally"] = tally
 			var answer: Dictionary = await _request(HTTPClient.METHOD_POST, CLEARS_PATH, body)
 			if scope() != context: break
+			# A 400 names no claim: resend one at a time, and a single claim the server rejects is dropped (settled as refused) so it never blocks the queue behind it.
+			if answer.get("status") == 400 and not clears.is_empty():
+				if clears.size() > 1: isolating = true
+				else:
+					push_warning("pollen: clear claim dropped after a 400: " + str(clears[0].key))
+					wallet.settle_clear(context.server, context.owner, clears[0].key, {"status": "refused"})
+				continue
 			var counted: Variant = Typed.as_dict(answer.get("data")).get("tally")
 			if not tally.is_empty() and answer.get("ok", false) and counted is Dictionary: solo_tally.confirm(counted.get("seq"), int(Time.get_unix_time_from_system()))
 			if clears.is_empty():
@@ -252,7 +260,8 @@ func _settle_claims(context: Dictionary, batch: Array, response: Dictionary) -> 
 func note_solo_clear(level: String, finish: String = "") -> void:
 	var context := scope()
 	if context.is_empty(): return
-	var key := "solo:%s:%s" % [level, finish] if not finish.is_empty() else "level:" + level
+	# A finish id goes only when the server said it counts them; an older server rejects the unknown field.
+	var key := "solo:%s:%s" % [level, finish] if not finish.is_empty() and wallet.solo_repeat(context.server, context.owner) else "level:" + level
 	if wallet.queue_clear(context.server, context.owner, key): flush()
 
 ## Chapters finished solo that have no first clear settled yet wait to be claimed.

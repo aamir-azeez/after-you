@@ -259,6 +259,17 @@ func set_item_blooms(server: String, owner: String, on: bool) -> void:
 	scope.item_blooms = on
 	_save()
 
+## Whether the server said it counts repeat solo finishes (its capabilities, SOLO_REPEAT_XP): only then does a claim carry a finish id.
+func solo_repeat(server: String, owner: String) -> bool:
+	var scope := _scope(server, owner)
+	return not scope.is_empty() and bool(scope.enabled) and bool(scope.get("solo_repeat", false))
+
+func set_solo_repeat(server: String, owner: String, on: bool) -> void:
+	var scope := _scope(server, owner, on)
+	if scope.is_empty() or bool(scope.get("solo_repeat", false)) == on: return
+	scope.solo_repeat = on
+	_save()
+
 ## Whether the server pays per completed stage (see `stage_pay` above).
 func stage_pay(server: String, owner: String) -> bool:
 	return bool(_scope(server, owner).get("stage_pay", false))
