@@ -84,6 +84,11 @@ const Reactions = preload("res://presentation/wardrobe_reactions.gd")
 const Abilities = preload("res://presentation/wardrobe_abilities.gd")
 const RecordPill = preload("res://presentation/kit/record_pill.gd")
 const Records = preload("res://services/records.gd")
+const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
+const UnreadMarks = preload("res://services/unread_marks.gd")
+const UnreadSources = preload("res://services/unread_sources.gd")
+const WardrobeStore = preload("res://services/wardrobe.gd")
+const AbilityStore = preload("res://services/ability_state.gd")
 ## The category tabs' side padding and text size: small enough that all eight share one line (kit/even_row.gd).
 const TAB_PAD := 8
 const TAB_FONT := 14
@@ -197,11 +202,15 @@ var _view := "you"
 var _model: Dictionary = {}
 ## What the cards were last built from; a redraw that changes only the pick restyles them instead.
 var _cards_key := ""
+## The tab and slot chip the unread dots were last worked out for: leaving one marks what it showed as seen.
+var _dots_for := ""
 
 func _init(reduced: bool = false, soundscape: Node = null) -> void:
 	_reduced = reduced
 	_soundscape = soundscape
 	name = "WardrobePage"
+	# What the page showed is seen once it is left.
+	tree_exiting.connect(func() -> void: UnreadMarks.shared().commit_glances())
 	theme = ShopKit.page_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var shade := ColorRect.new()
@@ -554,6 +563,44 @@ func render(model: Dictionary) -> void:
 		var toggle: CheckButton = _record_switches[switch_key]
 		var on := bool(records.get("home" if switch_key == Records.HOME_KEY else "menus", true))
 		if toggle.button_pressed != on: toggle.set_pressed_no_signal(on)
+	_update_dots(model, shop, tab, kind, featured, shown)
+
+## The unread dots (kit/unread_dot.gd): the cards on show are glanced (seen once the tab or chip changes or the page
+## closes, so their dots stay while the player looks), and the tabs and chips show a dot for what sits under them.
+func _update_dots(model: Dictionary, shop: bool, tab: String, kind: String, featured: Array, shown: Array) -> void:
+	var marks := UnreadMarks.shared()
+	var here := tab + "|" + kind
+	if here != _dots_for:
+		marks.commit_glances()
+		_dots_for = here
+	var friend := str(model.get("view", "you")) == "friend"
+	var view: Dictionary = WardrobeStore.shared().active_view()
+	var worn := UnreadSources.wardrobe_ids(view)
+	var unseen: Array = [] if friend else marks.unseen(UnreadSources.WARDROBE, worn.ids, worn.ready)
+	var scope: String = WardrobeStore.shared().active_key()
+	var steps: Dictionary = UnreadSources.ability_ids(AbilityStore.shared(), scope.get_slice("|", 0), scope.get_slice("|", 1)) if not scope.is_empty() else {"ids": [], "ready": false}
+	var step_news: Array = [] if friend else marks.unseen(UnreadSources.ABILITIES, steps.ids, steps.ready)
+	if tab == "abilities": marks.glance(UnreadSources.ABILITIES, step_news)
+	elif tab != "orchard":
+		for entry: Dictionary in featured + shown:
+			if str(entry.id) in unseen: marks.glance(UnreadSources.WARDROBE, [str(entry.id)])
+	var on_screen: Array = marks.glanced(UnreadSources.WARDROBE)
+	var items: Array = model.get("items", [])
+	var elsewhere := items.filter(func(entry: Dictionary) -> bool: return str(entry.id) in unseen and not str(entry.id) in on_screen)
+	for grid: Container in [_featured, _grid]:
+		for card: Node in grid.get_children():
+			if card is Control and card.has_meta("item_id"): UnreadDot.show_on(card as Control, str(card.get_meta("item_id")) in unseen)
+	for key: String in _tabs:
+		var any := elsewhere.any(func(entry: Dictionary) -> bool: return in_tab(entry, key))
+		UnreadDot.show_on(_tabs[key], any and key != tab)
+	for chip_button: Node in _kinds.get_children():
+		var name_of_kind := str(chip_button.name).trim_prefix("WardrobeKind_")
+		var has := false
+		match name_of_kind:
+			"orchard": has = elsewhere.any(func(entry: Dictionary) -> bool: return in_tab(entry, "orchard")) and tab != "orchard"
+			"abilities": has = not step_news.is_empty() and tab != "abilities"
+			_: has = elsewhere.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == name_of_kind) and (name_of_kind != kind or tab == "abilities" or tab == "orchard")
+		UnreadDot.show_on(chip_button as Control, has)
 
 ## Whether `entry` lists in `tab`: the Orchard lists what is sold for Fruits
 ## (the records aside), Owned what is owned (either currency), All items the rest

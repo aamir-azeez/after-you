@@ -7,6 +7,8 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
+const FriendRoster = preload("res://services/friend_roster.gd")
+const UnreadMarks = preload("res://services/unread_marks.gd")
 const EndReactionStore = preload("res://services/end_reaction_store.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
@@ -164,6 +166,8 @@ func refresh() -> bool:
 	# A server without them (off, or rolled back) lists none.
 	_duel_invites = (data.get("duel_invites", []) as Array).duplicate(true)
 	_duel_invites_sent_ms = sent
+	# Home's Friends count follows this read (a server without the field says nothing, and the last friends list stands).
+	if data.has("friend_requests"): FriendRoster.shared().note_incoming_count(str(_binding.server), str(_binding.player_id), int(data.friend_requests))
 	for room: Dictionary in data.rooms:
 		# Rooms from the earlier islands are no longer in the game: they are not listed.
 		if room.get("family") == "legacy": continue
@@ -177,6 +181,7 @@ func refresh() -> bool:
 		if not _seen.has(key): _seen[key] = int(room.remote_activity_sequence)
 	stale = false
 	_save()
+	UnreadMarks.shared().touch()
 	return true
 
 ## The friends asking this player into their duel party, as the latest read
@@ -197,7 +202,9 @@ func confirm_room_rendered(api_version: int, room_id: String) -> bool:
 		if row.api_version == api_version and row.room_id == room_id:
 			_seen[identity] = int(row.remote_activity_sequence)
 			found = true
-	if found: _save()
+	if found:
+		_save()
+		UnreadMarks.shared().touch()
 	return found
 
 func unread(room: Dictionary) -> bool:
@@ -424,8 +431,10 @@ static func ordered(rooms: Array, seen: Dictionary, current_player: String = "")
 	return result
 
 static func valid_page(value: Variant) -> bool:
-	if not value is Dictionary or value.size() != 2 + int(value.has("duel_invites")) or not Typed.equal(value.get("schema_version"), 1) or not value.get("rooms") is Array or value.rooms.size() > 100: return false
+	if not value is Dictionary or value.size() != 2 + int(value.has("duel_invites")) + int(value.has("friend_requests")) or not Typed.equal(value.get("schema_version"), 1) or not value.get("rooms") is Array or value.rooms.size() > 100: return false
 	if value.has("duel_invites") and not valid_duel_invites(value.duel_invites): return false
+	# The first page's count of friend requests waiting (to clients that send X-AfterYou-Friend-Requests); the server caps it at 10.
+	if value.has("friend_requests") and (not Typed.whole_number(value.friend_requests) or value.friend_requests < 0 or value.friend_requests > 50): return false
 	var keys := {}
 	for item: Variant in value.rooms:
 		if not valid_server_room(item) and not valid_room(item): return false

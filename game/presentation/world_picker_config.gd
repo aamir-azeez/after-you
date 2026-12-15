@@ -28,6 +28,8 @@ var entries: Array[Dictionary] = []
 ## The progress the ticks read: ChapterCompletion.chapters(). Replaced later by
 ## the picker's refresh_marks().
 var marks: Dictionary = {}
+## Chain keys (ChapterUnlocks.chain_key) of chapters the player has not seen since they opened: their line shows an unread dot.
+var news: Array = []
 ## (key: String) -> void: the opened chapter's button.
 var play: Callable
 ## The player left the picker from its first page.

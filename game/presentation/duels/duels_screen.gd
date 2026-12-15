@@ -46,6 +46,9 @@ const TILE_BELOW := 288.0
 ## Gap between tiles; an empty tab's ghost tiles use it too.
 const TILE_GAP := 12
 const Seats = preload("res://presentation/duels/public_seats.gd")
+const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
+const UnreadMarks = preload("res://services/unread_marks.gd")
+const UnreadSources = preload("res://services/unread_sources.gd")
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const EnergyChip = preload("res://presentation/kit/energy_chip.gd")
@@ -89,6 +92,8 @@ var _overlay: CanvasLayer
 var _gate: BusyTapGate
 ## The Your duels tab shown: "going" or "finished". A new lobby page opens on Going.
 var _tab := "going"
+## The finished duels the Finished tab shows now: their results are seen once it is left.
+var _results_shown: Array = []
 ## The match queue (queue_duels): the card in Your duels, the count chip and the pair line show only while
 ## the server has it (the flow sets this). Without it the lobby is exactly as it was.
 var queue_on := false
@@ -117,6 +122,7 @@ func header_beside() -> Control:
 
 func opened() -> void:
 	_gate = BusyTapGate.new(root)
+	tree_exiting.connect(_commit_results)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST: go_back()
@@ -149,6 +155,8 @@ func show_lobby(lobby: Dictionary, failed: bool = false) -> void:
 	if not lobby.is_empty():
 		_lobby = lobby
 		_state = "ready"
+		# What this read found new (a challenge, your move, a result) is kept for Home's Duels row too.
+		if not failed: UnreadSources.sync_duels(UnreadMarks.shared(), lobby, me)
 	elif _lobby.is_empty():
 		_state = "failed" if failed else "loading"
 	if is_instance_valid(_tiles): _render()
@@ -228,7 +236,11 @@ func _render() -> void:
 	var sections := {"challenge": [], "going": [], "finished": [], "not_played": []}
 	if _state == "ready":
 		for view: Dictionary in _lobby.duels: sections[DuelModel.section(view)].append(view)
-	_render_tabs(sections.going.size() + _queue_cards(), sections.finished.size() + sections.not_played.size())
+	var marks := UnreadMarks.shared()
+	var news_results := UnreadSources.duel_news(marks, "result")
+	_results_shown = sections.finished.map(func(view: Dictionary) -> String: return str(view.duel_id)) if _tab == "finished" else []
+	var waiting_turn: bool = sections.going.any(func(view: Dictionary) -> bool: return DuelModel.action(view, me) == "play")
+	_render_tabs(sections.going.size() + _queue_cards(), sections.finished.size() + sections.not_played.size(), {"going": waiting_turn and _tab != "going", "finished": _tab != "finished" and sections.finished.any(func(view: Dictionary) -> bool: return str(view.duel_id) in news_results)})
 	if _state != "ready":
 		_open_list.add_child(Kit.wrapped(PlayerCopy.DUELS_LOADING if _state == "loading" else PlayerCopy.DUELS_FAILED, 18))
 		return
@@ -256,7 +268,7 @@ func _render() -> void:
 		tab_empty.name = "DuelsTabEmpty"
 
 ## The Going and Finished tabs, the game's own (ThemeRules selected_tab, outlined_tab), each with its count.
-func _render_tabs(going: int, finished: int) -> void:
+func _render_tabs(going: int, finished: int, news: Dictionary = {}) -> void:
 	Kit.clear(_tab_row)
 	for tab: String in ["going", "finished"]:
 		var button := Button.new()
@@ -268,6 +280,7 @@ func _render_tabs(going: int, finished: int) -> void:
 		else: ThemeRules.outlined_tab(button)
 		button.pressed.connect(func() -> void: show_tab(tab))
 		_tab_row.add_child(button)
+		UnreadDot.show_on(button, bool(news.get(tab, false)))
 	if queue_on:
 		var spacer := Control.new()
 		spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -277,10 +290,18 @@ func _render_tabs(going: int, finished: int) -> void:
 ## Shows the Going or Finished tab, from its start.
 func show_tab(tab: String) -> void:
 	if tab == _tab or not tab in ["going", "finished"]: return
+	_commit_results()
 	_tab = tab
 	if is_instance_valid(_tiles):
 		_render()
 		_tile_scroll.scroll_horizontal = 0
+
+## The results the Finished tab showed are seen (and no longer news on Home).
+func _commit_results() -> void:
+	if _results_shown.is_empty(): return
+	var shown := _results_shown
+	_results_shown = []
+	UnreadSources.results_seen(UnreadMarks.shared(), shown)
 
 ## The Finished tab's challenges that never started, faded, after the result tiles: a list that scrolls on its own.
 func _not_played(views: Array) -> Control:
@@ -345,6 +366,8 @@ func _render_party() -> void:
 	party_button.custom_minimum_size.x = 200
 	Kit.icon_on(party_button, preload("res://assets/ui/settings/chevron.svg"), false, 20)
 	line.add_child(party_button)
+	# A friend asking you into their party waits behind this button.
+	UnreadDot.show_on(party_button, not (party.get("invites_in", []) as Array).is_empty())
 
 func _named_pip(label: String, color: Color, own: bool, full_journey: bool = false, look: Dictionary = {}, small: bool = false) -> Control:
 	var column := VBoxContainer.new()
@@ -368,6 +391,8 @@ func _challenge_card(view: Dictionary) -> Control:
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 12)
 	card.add_child(line)
+	# A challenge to you waits for your answer.
+	UnreadDot.show_on(card, not played_out and int(view.mine) == 1)
 	if played_out: card.modulate = Color(1, 1, 1, 0.78)
 	else:
 		var picture := Kit.picture(view.chapter, Vector2(118, 96) if not compact else Vector2(96, 84))
@@ -425,6 +450,8 @@ func _tile(view: Dictionary) -> Control:
 	var lit := action == "play"
 	var card := Kit.panel("Tile_" + str(view.duel_id).left(8), Kit.CARD_FILL, Kit.HIGHLIGHT_EDGE if lit else Kit.PANEL_EDGE, 16, 10.0)
 	card.custom_minimum_size.x = TILE_WIDTH
+	# Your move, or a result you have not looked at.
+	UnreadDot.show_on(card, lit or str(view.duel_id) in UnreadSources.duel_news(UnreadMarks.shared(), "result"))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	card.add_child(column)

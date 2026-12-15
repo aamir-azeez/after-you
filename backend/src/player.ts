@@ -5,7 +5,7 @@ import { answerWhileBlank, openLazyStorage } from "./lazy-storage";
 import { FLAG_VARS, LEDGER, flags, gated, type Reach } from "./flags";
 import { isTester } from "./config";
 import { ApiError, ID_PATTERN, equalHash, fail, isObject, ok, randomToken, type Outcome } from "./protocol";
-import { emptySocial, FRIEND_BLOCK_CLEAR_MS, FRIEND_BLOCK_HIDDEN_MS, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, LARGE_FRIEND_CAP, MAX_FRIENDS, MAX_INCOMING_REQUESTS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
+import { emptySocial, pendingRequestCount, FRIEND_BLOCK_CLEAR_MS, FRIEND_BLOCK_HIDDEN_MS, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, LARGE_FRIEND_CAP, MAX_FRIENDS, MAX_INCOMING_REQUESTS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
 import { initializeSchema } from "./storage-schema";
 import { exportSnapshot, restoreSnapshot, snapshotResult } from "./snapshot";
 import { ROOM_DELETION_BATCH, eraseRoomLinks, roomDeletionDispatcher, roomLinkVersion, validRoomLink, type RoomLink } from "./room-links";
@@ -1488,7 +1488,13 @@ export class Player extends DurableObject<Env> {
   }
   /** Linked rooms the index holds as finished or gone. */
   roomIndexSettled(): string[] { return roomIndexCount(this.ctx.storage).settled; }
-  roomIndexPage(family: RoomFamily, offset: number): RoomIndexPage { return roomIndexPage(this.ctx.storage, family, offset); }
+  /** `withRequests`: the answer also counts the friend requests waiting (Home's badge), read from the identity row in this same call: no extra request. */
+  roomIndexPage(family: RoomFamily, offset: number, withRequests = false): RoomIndexPage & { friend_requests?: number } {
+    const page = roomIndexPage(this.ctx.storage, family, offset);
+    if (!withRequests) return page;
+    const identity = this.identity();
+    return { ...page, friend_requests: identity?.state === "active" ? pendingRequestCount(this.social(identity).links, identity.player_id, Date.now()) : 0 };
+  }
   /** v1 and v2 links the index cannot vouch for as settled, for a refused reservation to read. */
   roomIndexUnsettled(limit: number): RoomLink[] { return roomIndexUnsettled(this.ctx.storage, limit); }
   beginDelete(supportedVersions: number[] = [1], deviceHash?: string): Outcome<RoomLink[]> {

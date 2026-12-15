@@ -14,6 +14,10 @@ extends Control
 ## tick; Hard has its chip and marks. Reduce motion: no fades or wobble.
 const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
+const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
+const UnreadMarks = preload("res://services/unread_marks.gd")
+const UnreadSources = preload("res://services/unread_sources.gd")
+const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const HardMode = preload("res://services/hard_mode.gd")
@@ -130,6 +134,8 @@ func _init(setup: WorldPickerConfig = null) -> void:
 	state = config.start
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	# The lines shown are seen once the picker is left (or a chapter started): their dots stay while it is up.
+	tree_exiting.connect(func() -> void: UnreadMarks.shared().commit_glances(UnreadSources.CHAPTERS))
 
 ## Every flow shows the same order and one line per chapter.
 static func _arranged(items: Array[Dictionary]) -> Array[Dictionary]:
@@ -564,6 +570,12 @@ func _row(index: int, done: bool) -> PanelContainer:
 	title.name = "Title"
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(title)
+	var chain_key := ChapterUnlocks.chain_key(str(item.key))
+	if not chain_key.is_empty() and (chain_key in config.news or bool(item.get("news", false))):
+		var news := UnreadDot.make()
+		news.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(news)
+		UnreadMarks.shared().glance(UnreadSources.CHAPTERS, [chain_key])
 	# A locked chapter keeps its lock beside the name; the opened line says why.
 	if locked:
 		var lock := TextureRect.new()

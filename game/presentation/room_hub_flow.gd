@@ -455,10 +455,13 @@ func together_chapters() -> Array[Dictionary]:
 	var free_only: bool = host._paid_content_hidden()
 	var known: bool = host.relay_session != null and not host.relay_session.capabilities.is_empty()
 	var unlocks: Dictionary = host._chapter_unlocks()
+	var news: Array = host.journey_flow.unseen_chapters() if host.get("journey_flow") != null else []
 	var result: Array[Dictionary] = []
 	for offered: String in ChapterRegistry.offered_keys():
 		var item := ChapterArt.entry(offered)
 		if free_only and item.premium: continue
+		# A chapter the chain reached that the player has not seen: its picker line shows an unread dot.
+		item.news = ChapterUnlocks.chain_key(offered) in news
 		var tag := ""
 		if known and not host.relay_session.supports_creation(offered): tag = " · unavailable online"
 		item.locked = item.premium and not reason.is_empty()

@@ -163,6 +163,9 @@ const Safety = preload("res://services/safety_client.gd")
 const SafetyScreen = preload("res://presentation/safety_screen.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const HomeMenu = preload("res://presentation/home_menu.gd")
+const HomeDots = preload("res://presentation/home_dots.gd")
+const UnreadMarks = preload("res://services/unread_marks.gd")
+const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
 const INK := UiTokens.INK
 const CREAM := UiTokens.CREAM
 const MINT := UiTokens.MINT
@@ -385,6 +388,9 @@ func _ready() -> void:
 	pollen_client=PollenClient.new(api,_names_scope)
 	# The player's own look follows the signed-in player (services/own_look.gd).
 	Wardrobe.shared().scope_source=_names_scope
+	# The unread dots follow the signed-in player (and the Reduce motion setting, in _apply_settings), and Home redraws them on any change.
+	UnreadMarks.shared().scope_source=_names_scope
+	UnreadMarks.shared().changed.connect(_refresh_home_dots)
 	# On iPhone, whether the server takes App Store purchases follows the signed-in player (services/store_support.gd).
 	StoreSupport.shared().scope_source=_names_scope
 	# A tester's own switches follow the signed-in player too, and hear the keepsakes and Hard
@@ -880,6 +886,12 @@ func _refresh_home_pollen() -> void:
 	# The avatar's level ring: the player's level from the shared store, or the saved one, or 1; hidden only when the server counts none.
 	var scope := _names_scope()
 	home_menu_view.show_level(PlayerLevel.shared(), str(scope.get("server", "")), str(scope.get("owner", "")))
+	_refresh_home_dots()
+
+## Home's unread dots (presentation/home_dots.gd): from local data, so no request.
+func _refresh_home_dots() -> void:
+	if mode != "home" or not is_instance_valid(home_menu_view) or not home_menu_view.is_inside_tree(): return
+	home_menu_view.set_dots(HomeDots.new(self).states())
 
 ## A public switch changed (services/server_switches.gd): Home's Duels row follows at once.
 func _refresh_home_switches() -> void:
@@ -1193,6 +1205,7 @@ func _apply_settings() -> void:
 	if is_instance_valid(friend_presence): friend_presence.set_enabled(bool(saves.data.settings.get("share_online_status", true)))
 	soundscape.configure(saves.data.settings)
 	world.reduced_motion=bool(saves.data.settings.get("reduced_motion",false))
+	UnreadDot.reduced_motion=world.reduced_motion
 	world.big_change_shake=bool(saves.data.settings.get("haptics",true))
 
 ## An internal child: it leaves Main's own child order alone.

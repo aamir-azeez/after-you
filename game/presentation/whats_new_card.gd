@@ -3,6 +3,7 @@ extends RefCounted
 ## and the marks on the Home button (a dot and a small tip) while those highlights
 ## are unseen. The Home button and the Settings row open the same card through
 ## Main._open_whats_new_card.
+const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -17,8 +18,6 @@ const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 const PANEL_PADDING := 22.0
 const EDGE_MARGIN := 24.0
 
-const DOT := Color("f0b38a")
-const DOT_RING := Color("163c36")
 const CREAM := Kit.CREAM
 const INK := Color("14352f")
 
@@ -179,17 +178,14 @@ const BESIDE := "beside"
 ## is a size smaller; place_tip() moves the tip later.
 static func mark_unseen(button: Control, version: String, placement: String = BELOW) -> void:
 	if button.get_node_or_null("WhatsNewDot") != null: return
-	var dot := Panel.new()
+	# The game's one unread dot (kit/unread_dot.gd), here with the tip's own name and place.
+	var dot := UnreadDot.make()
 	dot.name = "WhatsNewDot"
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ring := ControlTheme.rounded(DOT, 8, DOT_RING)
-	ring.set_border_width_all(2)
-	dot.add_theme_stylebox_override("panel", ring)
 	dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	dot.offset_left = -8.0
+	dot.offset_left = -10.0
 	dot.offset_right = 6.0
 	dot.offset_top = -6.0
-	dot.offset_bottom = 8.0
+	dot.offset_bottom = 10.0
 	if placement != BELOW and button is Button and (button as Button).icon != null:
 		# A badge on the icon's top-right corner.
 		var inset := (button as Button).get_theme_stylebox("normal").content_margin_left
@@ -198,10 +194,10 @@ static func mark_unseen(button: Control, version: String, placement: String = BE
 		dot.anchor_right = 0.0
 		dot.anchor_top = 0.5
 		dot.anchor_bottom = 0.5
-		dot.offset_left = inset + icon_size - 9.0
-		dot.offset_right = dot.offset_left + 14.0
-		dot.offset_top = -icon_size * 0.5 - 5.0
-		dot.offset_bottom = dot.offset_top + 14.0
+		dot.offset_left = inset + icon_size - 10.0
+		dot.offset_right = dot.offset_left + UnreadDot.SIDE
+		dot.offset_top = -icon_size * 0.5 - 6.0
+		dot.offset_bottom = dot.offset_top + UnreadDot.SIDE
 	button.add_child(dot)
 	# A small diamond, half covered by the tip, points at the button.
 	var pointer := Panel.new()

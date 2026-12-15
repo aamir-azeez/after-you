@@ -50,13 +50,14 @@ function stored(row: RoomIndexRow | null): Outcome<RoomInboxProjection> | null {
  * marks `read` are read live and stored, the rest come from their rows, and
  * every entry is built by inboxEntry, as in roomInbox.
  */
-export async function indexedRoomInbox(playerId: string, env: Env, showClosed: boolean, showLeft: boolean, offset: number, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false): Promise<{ body: { schema_version: 1; rooms: RoomInboxEntry[] }; next: number | null }> {
-  const page = await env.PLAYERS.getByName(playerId).roomIndexPage("inbox", offset);
+export async function indexedRoomInbox(playerId: string, env: Env, showClosed: boolean, showLeft: boolean, offset: number, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false, withRequests = false): Promise<{ body: { schema_version: 1; rooms: RoomInboxEntry[]; friend_requests?: number }; next: number | null }> {
+  const page = await env.PLAYERS.getByName(playerId).roomIndexPage("inbox", offset, withRequests);
   const live = await readAndRecord(env, playerId, [...page.rooms.filter(room => room.read).map(room => room.link), ...page.recheck]);
   const blocked = partnerBlocks(env, playerId);
   const entries = await pooled(page.rooms, ROOM_INBOX_CONCURRENCY, room => inboxEntry(room.link,
     () => room.read ? live.get(room.link.room_id)?.outcome ?? null : stored(room.row), showClosed, showLeft, blocked, showReactions, showNames, facePacks, showRedo, showOpenTurns));
-  return { body: inboxBody(entries), next: page.next };
+  // Only a client that asked (the header) gets the count; it rides the index page call above, so it adds no request.
+  return { body: { ...inboxBody(entries), ...(withRequests && page.friend_requests !== undefined ? { friend_requests: page.friend_requests } : {}) }, next: page.next };
 }
 
 /**

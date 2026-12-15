@@ -58,3 +58,27 @@ describe("room inbox fan-out", () => {
     expect(body.rooms.filter(room => room.status === "your_turn")).toHaveLength(19);
   });
 });
+
+describe("room inbox friend request count", () => {
+  const withCount = (requests: number | undefined) => {
+    const base = fakeEnv(async id => ok(projection(Number(id.slice(1)))));
+    const players = (base.env as unknown as { PLAYERS: { getByName: () => Record<string, unknown> } }).PLAYERS;
+    const stub = players.getByName();
+    const seen: unknown[][] = [];
+    const page = stub.roomIndexPage as () => Promise<object>;
+    stub.roomIndexPage = async (...args: unknown[]) => { seen.push(args); return { ...(await page()), ...(requests === undefined ? {} : { friend_requests: requests }) }; };
+    players.getByName = () => stub;
+    return { env: base.env, seen };
+  };
+
+  it("carries friend_requests only when asked, inside the one index page call", async () => {
+    const asked = withCount(3);
+    const { body } = await indexedRoomInbox(ME, asked.env, false, false, 0, false, false, 0, 0, false, true);
+    expect(body.friend_requests).toBe(3);
+    expect(asked.seen).toEqual([["inbox", 0, true]]);
+    const plain = withCount(3);
+    const old = await indexedRoomInbox(ME, plain.env, false, false, 0);
+    expect("friend_requests" in old.body).toBe(false);
+    expect(plain.seen).toEqual([["inbox", 0, false]]);
+  });
+});

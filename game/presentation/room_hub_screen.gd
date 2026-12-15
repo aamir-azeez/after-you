@@ -3,6 +3,7 @@ extends CanvasLayer
 ## creates a room, polls a server, or marks activity seen during an open tap.
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
+const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
 const InboxClient = preload("res://services/room_inbox_client.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
@@ -226,16 +227,6 @@ func _ready() -> void:
 		tab_button.pressed.connect(func(): _select_tab(tab_name))
 		_tabs.add_child(tab_button)
 		_tab_buttons[tab_name] = tab_button
-		# Same yellow dot as the room cards, pinned to the tab's top-right corner.
-		var tab_dot := Panel.new()
-		tab_dot.name = "UnreadDot"
-		tab_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		tab_dot.add_theme_stylebox_override("panel",ThemeRules.rounded(Color("f4d77b"),5))
-		tab_dot.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-		tab_dot.position = Vector2(-16,6)
-		tab_dot.size = Vector2(10,10)
-		tab_dot.visible = false
-		tab_button.add_child(tab_dot)
 	_style_tabs()
 	# Each column scrolls on its own; the body itself never scrolls.
 	_body = BoxContainer.new()
@@ -913,8 +904,7 @@ func _update_footer(rooms: Array) -> void:
 func _set_tab_dot(tab_name: String, shown: bool) -> void:
 	var button: Button = _tab_buttons.get(tab_name)
 	if not is_instance_valid(button): return
-	var dot := button.get_node_or_null("UnreadDot") as Control
-	if dot != null: dot.visible = shown
+	UnreadDot.show_on(button,shown)
 
 func _add_room_card(room: Dictionary) -> void:
 	var card := _panel()
@@ -944,11 +934,8 @@ func _add_room_card(room: Dictionary) -> void:
 	if duel_kind.is_valid() and not str(duel_kind.call(str(room.get("room_id", "")))).is_empty(): title_row.add_child(_duel_tag())
 	# The unread dot stays inside the details column so every action lines up.
 	if client != null and client.unread(room):
-		var unread_dot := Panel.new()
-		unread_dot.custom_minimum_size = Vector2(10,10)
+		var unread_dot := UnreadDot.make()
 		unread_dot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		unread_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		unread_dot.add_theme_stylebox_override("panel",ThemeRules.rounded(Color("f4d77b"),5))
 		title_row.add_child(unread_dot)
 	var meta: Array[String] = []
 	var names: Array[String] = []

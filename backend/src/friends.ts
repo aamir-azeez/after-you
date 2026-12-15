@@ -43,6 +43,10 @@ export function validSocial(v: unknown, owner: string): v is SocialState {
     v.links.every(x => isObject(x) && exact(x, ["player_id", "request_id", "requested_by", "accepted", "created_at"]) && typeof x.player_id === "string" && ID_PATTERN.test(x.player_id) && x.player_id !== owner &&
       typeof x.request_id === "string" && ID_PATTERN.test(x.request_id) && (x.requested_by === owner || x.requested_by === x.player_id) && typeof x.accepted === "boolean" && Number.isSafeInteger(x.created_at) && Number(x.created_at) > 0);
 }
+/** Requests others sent this owner that wait for an answer and have not run out (the badge on Home's Friends row), at most MAX_INCOMING_REQUESTS. */
+export function pendingRequestCount(links: readonly FriendLink[], owner: string, now: number): number {
+  return Math.min(MAX_INCOMING_REQUESTS, links.filter(link => !link.accepted && link.requested_by !== owner && link.created_at + FRIEND_REQUEST_TTL_MS > now).length);
+}
 export function sameFriendLink(a: FriendLink, b: FriendLink, owner: string): boolean {
   return b.player_id === owner && a.request_id === b.request_id && a.requested_by === b.requested_by;
 }
