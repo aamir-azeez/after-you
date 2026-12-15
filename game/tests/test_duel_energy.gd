@@ -393,7 +393,8 @@ func _header_meter() -> void:
 	var host := FakeFlow.new()
 	host.host = main
 	main.add_child(host)
-	var meter: Control = EnergyFlow.new(host, store).meter()
+	var flow: RefCounted = EnergyFlow.new(host, store)
+	var meter: Control = flow.meter()
 	_check(meter != null and not meter.visible, "Before the server's answer: the meter is made, hidden")
 	var screen := DuelsScreen.new()
 	screen.me = ME
@@ -404,6 +405,8 @@ func _header_meter() -> void:
 	await _frames(3)
 	_check(meter.get_parent() == screen._header and screen._subtitle.text == "", "It stands in the Duels header, with no quiet line beside the title")
 	store.set_enabled(SERVER, ME, true)
+	flow.opened()
+	_check(main.pollen_client.flushes == 1 and not meter.visible, "Opening Duels with no meter kept asks for one wallet read; nothing shows until it lands")
 	store.note_view(SERVER, ME, {"energy": part(3, 5, clock.ms + 960000, clock.ms)})
 	await _frames(2)
 	var label: Label = meter.find_child("EnergyLabel", true, false)

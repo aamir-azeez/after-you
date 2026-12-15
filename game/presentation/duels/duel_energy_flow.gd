@@ -117,7 +117,11 @@ func refill(page: CanvasLayer, opener: Control = null) -> void:
 
 ## Reads the wallet for the meter (its stale mark makes the flush read it).
 func _read() -> void:
-	var pollen: Variant = host().get("pollen_client")
+	read_wallet(host())
+
+## The one wallet read a screen with the meter asks for through `main` (the pollen client dedups a read already out).
+static func read_wallet(main: Node) -> void:
+	var pollen: Variant = main.get("pollen_client")
 	if pollen != null and pollen.has_method("flush"): pollen.flush()
 
 ## Says `words` right under the row `control` sits in (the nearest column
