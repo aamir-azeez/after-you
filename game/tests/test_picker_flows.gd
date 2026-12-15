@@ -31,7 +31,7 @@ class Routes extends Main:
 	func _open_chapter_preview(scene: String, _replay_context: Dictionary = {}, _hard: Dictionary = {}) -> void: routed.append("free:"+scene)
 	func _open_premium_chapter(scene: String, _replay_context: Dictionary = {}, _hard: Dictionary = {}) -> void: routed.append("premium:"+scene)
 	func _new_relay_lobby_flow() -> RelayLobbyFlow: return RoutesLobby.new(self)
-	func _show_friends(_report: Callable = Callable()) -> void: routed.append("friends")
+	func _show_friends(_report: Callable = Callable(), _platform: bool = true) -> void: routed.append("friends")
 
 ## Records where a chapter's Play with your friend leads, instead of opening rooms.
 class RoutesLobby extends RelayLobbyFlow:
