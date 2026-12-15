@@ -35,7 +35,7 @@ func _run() -> void:
 			["provider_deletion_pending", 503], ["deletion_in_progress", 503], ["deletion_not_ready", 409],
 			["room_partner_required", 409], ["invalid_safety_request", 400], ["usernames_disabled", 503], ["room_finished", 409],
 			["challenge_withdrawn", 409], ["challenge_declined", 409], ["challenge_decided", 409], ["challenge_unfinished", 409], ["challenge_running", 409], ["challenge_expired", 409], ["challenge_pair_gone", 409],
-			["party_invite_gone", 409], ["party_full", 409], ["duel_not_yours", 403], ["energy_unavailable", 503], ["duels_busy", 503],
+			["party_invite_gone", 409], ["party_full", 409], ["give_up_capped", 409], ["duel_not_yours", 403], ["energy_unavailable", 503], ["duels_busy", 503],
 			["hard_run_complete", 409], ["hard_not_your_turn", 409], ["hard_run_retry", 409], ["recording_context_mismatch", 409],
 			["turn_must_finish", 409], ["turn_already_seen", 409], ["unsupported_chapter", 422], ["unsupported_catalog", 422]]:
 		var answer: Dictionary = await _ask(api, _answer(pair[1], pair[0]))

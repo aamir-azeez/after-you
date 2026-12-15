@@ -30,6 +30,7 @@ static func join_refusal(code: String, limit: int, server_line: String = "") -> 
 		"chapter_not_open": return PlayerCopy.QUEUE_NOT_OPEN
 		"public_duels_off": return PlayerCopy.PUBLIC_TURN_ON_FIRST
 		"chapter_creation_disabled": return PlayerCopy.DUELS_CHAPTER_CLOSED
+		"give_up_capped": return PlayerCopy.GIVE_UP_CAPPED
 	return server_line if not server_line.is_empty() else PlayerCopy.QUEUE_FAILED
 
 ## The words for a refused Leave: a match being made right now, or the plain failure.

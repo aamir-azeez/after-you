@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accept, awaitsCheck, blankSide, claimRoom, deadlines, decide, decline, endsAt, forgetPlayer, giveUp, giveUpCounts, isOpen, keepPlaying, knownKey, leave, milestone, newFriendDuel, newsRecipients, newGhostRace, players, progress as progressWith, score, settle, sideOf, verdict, viewFor, waiveChecks, type Duel, type ProgressNote } from "../src/duels/model";
+import { accept, awaitsCheck, blankSide, claimRoom, deadlines, decide, decline, endsAt, forgetPlayer, giveUp, isOpen, knownKey, leave, milestone, newFriendDuel, newsRecipients, newGhostRace, players, progress as progressWith, score, settle, sideOf, verdict, viewFor, waiveChecks, type Duel, type ProgressNote } from "../src/duels/model";
 import { CHALLENGE_TTL_MS, GIVE_UP_WINDOW_MS, MAX_DUELS_PER_PAIR, MAX_GIVE_UPS, MAX_MEMBER_DUELS, MAX_PUBLIC_DUEL_MS, MAX_RECENT_DUELS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS, RETRY_PENALTY_TICKS, ROOM_CLAIM_TAKEOVER_MS, STALL_MS, UNCLAIMED_DUEL_MS, UNCLAIMED_RACE_MS, UNCLAIMED_SINCE_MS } from "../src/duels/rules";
 import { applyParty, blankParty, giveUpFreeAt, noteLook } from "../src/duels/party";
 import { replaySplits, runProgress, stageProgress, validPenalty, validSplits } from "../src/duels/ticks";
@@ -167,107 +167,66 @@ describe("duel state machine", () => {
     expect(unjudged.result).toMatchObject({ winner: null, reason: "unchecked" });
   });
 
-  it("give up ends a duel only once both pips agree, and the other pair wins at once", () => {
+  it("one pip's give up ends the duel for their side at once, and the other pair wins", () => {
     const duel = running();
     progress(duel, note("ra", 3, 500), T0 + 10);
-    expect(giveUp(duel, B2, T0 + 20, null).ok).toBe(true);
-    expect(duel.status).toBe("running");
-    expect(duel.sides[1]!.give_up).toEqual({ by: B2, at: T0 + 20 });
-    // Asking again keeps the first ask; the other pair has no ask to answer.
-    expect(giveUp(duel, B2, T0 + 21, null).ok).toBe(true);
-    expect(duel.sides[1]!.give_up!.at).toBe(T0 + 20);
-    expect(giveUp(duel, A1, T0 + 22, T0 + 20)).toMatchObject({ ok: false, code: "give_up_taken_back" });
-    expect(duel.sides[0].give_up).toBeUndefined();
-    // The other pip agrees: over now, before the winners finish, with no time to compare.
-    expect(giveUp(duel, B1, T0 + 30, T0 + 20).ok).toBe(true);
+    // No answer from the partner is needed: over now, before the winners finish, with no time to compare.
+    expect(giveUp(duel, B2, T0 + 20).ok).toBe(true);
     expect(duel.status).toBe("decided");
-    expect(duel.result).toMatchObject({ winner: 0, reason: "left", decided_ms: T0 + 30, margin_ticks: null });
-    expect(duel.sides[1]).toMatchObject({ left: true, gave_up: true, turn: null });
-    expect(duel.sides[1]!.give_up).toBeUndefined();
+    expect(duel.result).toMatchObject({ winner: 0, reason: "left", decided_ms: T0 + 20, margin_ticks: null });
+    expect(duel.sides[1]).toMatchObject({ left: true, gave_up: true, gave_up_by: B2, turn: null });
     expect(viewFor(duel, B1)!.result).toMatchObject({ outcome: "lost", reason: "left" });
+    // Who gave up is served by slot to both pairs, so the partner is told and the other pair reads that a team gave up.
+    expect(viewFor(duel, B1)!.sides[1]!.gave_up_by).toBe(1);
+    expect(viewFor(duel, A1)!.sides[1]!.gave_up_by).toBe(1);
+    expect(viewFor(duel, A1)!.sides[0].gave_up_by).toBeUndefined();
     // Again, or after the end, changes nothing.
-    expect(giveUp(duel, B1, T0 + 50, null).ok).toBe(true);
+    expect(giveUp(duel, B1, T0 + 50).ok).toBe(true);
     expect(leave(duel, A1, T0 + 51).ok).toBe(true);
     expect(duel.result!.winner).toBe(0);
+    expect(duel.sides[1]!.gave_up_by).toBe(B2);
   });
 
-  it("an old phone's leave on a running duel is the ask, a second leave agrees, and both asking at once agree", () => {
+  it("an old phone's leave on a running duel is the same give up, and a side that gave up changes nothing more", () => {
     const duel = running();
     expect(leave(duel, B1, T0 + 1).ok).toBe(true);
-    expect(duel.status).toBe("running");
-    expect(duel.sides[1]).toMatchObject({ left: false, give_up: { by: B1, at: T0 + 1 } });
-    // One pip alone never ends the side: its room still counts.
-    expect(progress(duel, note("rb", 2, 100), T0 + 2).ok).toBe(true);
-    expect(duel.sides[1]!.steps).toBe(1);
-    expect(leave(duel, B2, T0 + 3).ok).toBe(true);
     expect(duel.result).toMatchObject({ winner: 0, reason: "left" });
-    // A side that gave up changes nothing more, even if its room plays on.
+    expect(duel.sides[1]).toMatchObject({ left: true, gave_up_by: B1 });
     progress(duel, note("rb", 9, 100, true), T0 + 4);
-    expect(duel.sides[1]).toMatchObject({ left: true, finished_ms: null, steps: 1 });
-    const both = running();
-    expect(giveUp(both, A1, T0 + 1, null).ok).toBe(true);
-    expect(giveUp(both, A2, T0 + 2, null).ok).toBe(true);
-    expect(both.result).toMatchObject({ winner: 1, reason: "left" });
+    expect(duel.sides[1]).toMatchObject({ left: true, finished_ms: null });
   });
 
-  it("keep playing takes back only the ask it names, and a pair that finished has no give up", () => {
+  it("a pair that finished has no give up", () => {
     const duel = running();
-    expect(giveUp(duel, A1, T0 + 5, null).ok).toBe(true);
-    // A stale tap naming an older ask leaves this one.
-    expect(keepPlaying(duel, A2, T0 + 6, T0 + 4).ok).toBe(true);
-    expect(duel.sides[0].give_up).toEqual({ by: A1, at: T0 + 5 });
-    expect(keepPlaying(duel, A2, T0 + 7, T0 + 5).ok).toBe(true);
-    expect(duel.sides[0].give_up).toBeUndefined();
-    // An agree that comes after the ask went never asks in its place.
-    expect(giveUp(duel, A2, T0 + 8, T0 + 5)).toMatchObject({ ok: false, code: "give_up_taken_back" });
-    expect(duel.sides[0].give_up).toBeUndefined();
-    expect(giveUp(duel, A1, T0 + 9, null).ok).toBe(true);
-    expect(keepPlaying(duel, A1, T0 + 10, T0 + 9).ok).toBe(true);
-    expect(duel.sides[0].give_up).toBeUndefined();
-    // Finishing clears an ask, and then there is no give up.
-    expect(giveUp(duel, A1, T0 + 11, null).ok).toBe(true);
     progress(duel, note("ra", 9, 2000, true), T0 + 30);
-    expect(duel.sides[0].give_up).toBeUndefined();
-    expect(giveUp(duel, A2, T0 + 31, null)).toMatchObject({ ok: false, code: "duel_finished_for_you" });
+    expect(giveUp(duel, A2, T0 + 31)).toMatchObject({ ok: false, code: "duel_finished_for_you" });
     expect(leave(duel, A1, T0 + 31)).toMatchObject({ ok: false, code: "duel_finished_for_you" });
     expect(viewFor(duel, A1)!.sides[0].give_up).toEqual({ mode: "none", asked: null, asked_at: null });
   });
 
-  it("forget an ask with the duel's end and with an erased asker's id", () => {
+  it("forget the giver's id with an erased account", () => {
     const erased = running();
-    expect(giveUp(erased, A2, T0 + 5, null).ok).toBe(true);
+    expect(giveUp(erased, A2, T0 + 5).ok).toBe(true);
     expect(forgetPlayer(erased, A2, T0 + 6)).toBe(true);
-    expect(erased.status).toBe("unfinished");
     expect(JSON.stringify(erased)).not.toContain(A2);
-    const stalled = running();
-    giveUp(stalled, B1, T0 + 5, null);
-    expect(settle(stalled, T0 + 5 + STALL_MS)).toBe(true);
-    expect(stalled.sides[1]!.give_up).toBeUndefined();
   });
 
-  it("let a public seat beside an ask agree even before entering its room, ending the duel for both seats", () => {
+  it("a public duel's give up ends the giver's side at once and forfeits both its seats", () => {
     const duel = newPublicDuel({ duel_id: "p".repeat(32), board: "relay-isles@3", chapter: CHAPTER, steps: 4, players: [A1], labels: [null], known: [] }, T0);
     claimSeats(duel, { players: [A2], as: "alone", seat: 1, labels: [null], avoid: [], known: [] }, T0 + 1);
     claimSeats(duel, { players: [B1, B2], as: "party", seat: null, labels: [null, null], avoid: [], known: [] }, T0 + 2);
     duel.public!.seats[0].entered = true;
-    // Alone in their seat, A2 would give it back; A1 asks first, so A2's Give up agrees.
+    // A seat never entered is given back instead.
     expect(viewFor(duel, A2)!.sides[0].give_up!.mode).toBe("leave");
-    expect(giveUpCounts(duel, 0, A2)).toBe(false);
-    expect(giveUp(duel, A1, T0 + 3, null).ok).toBe(true);
-    expect(viewFor(duel, A2)!.sides[0].give_up).toEqual({ mode: "leave", asked: 0, asked_at: T0 + 3 });
-    expect(giveUpCounts(duel, 0, A2)).toBe(true);
-    expect(giveUp(duel, A2, T0 + 4, T0 + 3).ok).toBe(true);
+    expect(giveUp(duel, A1, T0 + 3).ok).toBe(true);
     expect([duel.status, duel.result!.winner, duel.result!.reason, duel.public!.forfeit, duel.sides[0].members]).toEqual(["decided", 1, "left", [0, 1], [A1, A2]]);
   });
 
-  it("serves the ask to its own side only, by slot", () => {
+  it("serves Give up to its own side only, and nothing once a duel is over", () => {
     const duel = running();
     expect(viewFor(duel, A1)!.sides[0].give_up).toEqual({ mode: "ask", asked: null, asked_at: null });
-    giveUp(duel, A2, T0 + 5, null);
-    expect(viewFor(duel, A1)!.sides[0].give_up).toEqual({ mode: "ask", asked: 1, asked_at: T0 + 5 });
     expect(viewFor(duel, B1)!.sides[1]!.give_up).toEqual({ mode: "ask", asked: null, asked_at: null });
     expect(viewFor(duel, B1)!.sides[0].give_up).toBeUndefined();
-    // A challenge or a duel that is over has none.
     expect(viewFor(friend(), A1)!.sides[0].give_up).toBeUndefined();
   });
 
@@ -359,8 +318,7 @@ describe("duel state machine", () => {
     expect(viewFor(tied, A2)!.result!.outcome).toBe("draw");
     const left = ghost();
     leave(left, A1, T0 + 1);
-    expect(left.status).toBe("running");
-    expect(giveUp(left, A2, T0 + 2, T0 + 1).ok).toBe(true);
+    expect(giveUp(left, A2, T0 + 2).ok).toBe(true);
     // A race given up ends with no result.
     expect(left.status).toBe("unfinished");
     expect(left.result).toMatchObject({ winner: null, reason: "left" });
@@ -725,18 +683,10 @@ describe("duel news", () => {
     expect(progress(duel, note("ra", 4, 400, true), T0 + 6).ok).toBe(true);
     expect(newsRecipients(before, duel, A1).sort()).toEqual([A2, B1, B2].sort());
     before = milestone(duel);
-    // An ask to give up is news to the asker's partner only; taking it back too.
-    expect(giveUp(duel, B1, T0 + 7, null).ok).toBe(true);
-    expect(newsRecipients(before, duel, B1)).toEqual([B2]);
-    before = milestone(duel);
-    expect(keepPlaying(duel, B1, T0 + 7, T0 + 7).ok).toBe(true);
-    expect(newsRecipients(before, duel, B1)).toEqual([B2]);
-    expect(giveUp(duel, B1, T0 + 8, null).ok).toBe(true);
-    before = milestone(duel);
-    // The agree ends the duel: everyone hears it.
-    expect(giveUp(duel, B2, T0 + 9, T0 + 8).ok).toBe(true);
+    // A give up ends the duel: the giver's partner and the other pair hear it at once (the partner's notice), never the giver.
+    expect(giveUp(duel, B1, T0 + 7).ok).toBe(true);
     expect(duel.status).toBe("decided");
-    expect(newsRecipients(before, duel, B2).sort()).toEqual([A1, A2, B1].sort());
+    expect(newsRecipients(before, duel, B1).sort()).toEqual([A1, A2, B2].sort());
     expect(newsRecipients(milestone(duel), duel, null)).toEqual([]);
     const checked = running();
     expect(progress(checked, note("ra", 4, 400, true), T0 + 6).ok).toBe(true);

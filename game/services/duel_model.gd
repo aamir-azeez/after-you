@@ -290,34 +290,26 @@ static func time_left_text(ms: int) -> String:
 static func time_left_urgent(ms: int) -> bool:
 	return ms < DAY_MS
 
-## What Give up shows on this player's own side (backend duels/model.ts giveUp), at `now` (ticks):
-## {mode "ask" | "leave", asked "" | "you" | "friend", asked_at, again_ms (-1 while under the cap)},
+## What Give up shows on this player's own side (backend duels/model.ts giveUp): {mode "ask" | "leave"},
 ## or {} when there is none to show (over, finished, a public seat with nobody beside, or a server
-## without Give up).
-static func give_up(view: Dictionary, me: String, now: int) -> Dictionary:
+## without Give up). One pip's give up ends the duel for the pair at once ("ask" is the wire name).
+static func give_up(view: Dictionary) -> Dictionary:
 	var own: Variant = view.sides[view.mine]
 	if view.status != "running" or not own is Dictionary or not own.has("give_up") or own.give_up.mode == "none" or own.finished or own.left: return {}
-	var held: Dictionary = own.give_up
-	var asked := ""
-	if int(held.asked) >= 0: asked = "you" if own.members[int(held.asked)] == me or bool(seat(view, view.mine, int(held.asked)).get("you", false)) else "friend"
-	# A ghost race never counts toward the cap.
-	var again := -1 if view.kind == "ghost" or int(held.again_at) < 0 else int(held.again_at) - now
-	return {"mode": held.mode, "asked": asked, "asked_at": int(held.asked_at), "again_ms": again if again > 0 else -1}
+	return {"mode": own.give_up.mode}
 
-## Give up greyed at the cap: "Give up again in 2 days", rounded up, so it is never too soon.
-static func give_up_again_text(ms: int) -> String:
-	var days := maxi(1, ceili(float(ms) / DAY_MS))
-	return PlayerCopy.GIVE_UP_AGAIN_DAY if days == 1 else PlayerCopy.GIVE_UP_AGAIN_DAYS % days
+## Who of the pair gave up, for the side `index`: "you", "partner", or "" when nobody did (or an older server sent no slot).
+static func gave_up_by(view: Dictionary, index: int, me: String) -> String:
+	var side: Variant = view.sides[index]
+	if not side is Dictionary or not side.get("left", false) or int(side.get("gave_up_by", -1)) < 0: return ""
+	var slot := int(side.gave_up_by)
+	if str(side.members[slot]) == me or bool(seat(view, index, slot).get("you", false)): return "you"
+	return "partner"
 
-## The friend beside you who answers a give up: their name, a stranger's shown name, or "" for a
-## stranger who shows none.
-static func give_up_friend(view: Dictionary, me: String, name_of: Callable) -> String:
-	if not is_public(view): return partner_name(view, me, name_of)
-	for slot in range(2):
-		var held := seat(view, view.mine, slot)
-		if held.get("you", false) or held.get("open", false): continue
-		return _seat_shown(view, view.mine, slot, name_of)
-	return ""
+## "Maya gave up this duel.", or "Your teammate gave up this duel." while their name is not known.
+static func partner_gave_up_line(view: Dictionary, me: String, name_of: Callable) -> String:
+	var name := partner_name(view, me, name_of)
+	return PlayerCopy.DUEL_PARTNER_GAVE_UP_THEM if name.is_empty() or name == PlayerCopy.DUEL_PARTNER else PlayerCopy.DUEL_PARTNER_GAVE_UP % name
 
 ## The other pair as a give up names them: "Finn and Noor", or "" when the duel names nobody there.
 static func other_pair_names(view: Dictionary, name_of: Callable) -> String:
@@ -356,7 +348,7 @@ static func result_cue(view: Dictionary) -> String:
 	return "ui_first" if result is Dictionary and result.get("outcome") == "won" else ""
 
 ## The line under the result's cards. `name_of` names the pair that gave up for the winners.
-static func result_line(view: Dictionary, name_of: Callable = Callable()) -> String:
+static func result_line(view: Dictionary, name_of: Callable = Callable(), me: String = "") -> String:
 	var result: Variant = view.result
 	if not result is Dictionary: return checking_line(view)
 	match result.reason:
@@ -367,7 +359,9 @@ static func result_line(view: Dictionary, name_of: Callable = Callable()) -> Str
 		"left":
 			# A side ends this way when its pips gave up (backend duels/model.ts giveUp): a race is your own pair's.
 			if view.kind == "ghost": return PlayerCopy.DUEL_RESULT_GAVE_UP_RACE
-			if result.outcome == "lost": return PlayerCopy.DUEL_RESULT_GAVE_UP
+			if result.outcome == "lost":
+				if not me.is_empty() and gave_up_by(view, view.mine, me) == "partner": return partner_gave_up_line(view, me, name_of)
+				return PlayerCopy.DUEL_RESULT_GAVE_UP
 			var names := other_pair_names(view, name_of)
 			return PlayerCopy.DUEL_RESULT_OTHER_GAVE_UP if names.is_empty() else PlayerCopy.DUEL_RESULT_THEY_GAVE_UP % names
 		"failed_check": return PlayerCopy.DUEL_RESULT_CHECK

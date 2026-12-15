@@ -13,7 +13,8 @@ import { forgetViews } from "../src/leaderboards/view-cache";
 import { forgetReplays } from "../src/leaderboards/replays";
 import { accept, blankSide, newFriendDuel, newGhostRace, type DuelView } from "../src/duels/model";
 import { DuelStore } from "../src/duels/store";
-import { MAX_BOARD_DUELS, MAX_DUEL_PROOF_CHARS, MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, MAX_SETTLED_ON_FULL, STALL_MS, UNCLAIMED_RACE_MS } from "../src/duels/rules";
+import { blankParty, giveUpFreeAt } from "../src/duels/party";
+import { GIVE_UP_WINDOW_MS, MAX_GIVE_UPS, MAX_BOARD_DUELS, MAX_DUEL_PROOF_CHARS, MAX_DUELS_PER_PAIR, MAX_RECENT_DUELS, MAX_SETTLED_ON_FULL, STALL_MS, UNCLAIMED_RACE_MS } from "../src/duels/rules";
 import { entryId, pairKey, type LeaderboardRun } from "../src/leaderboards/run";
 import { encodeProof } from "../src/leaderboards/proofs";
 import type { CheckpointV2 } from "../src/v2/protocol";
@@ -37,10 +38,8 @@ const ON = { CONFIG: configJson({ features: ["LEADERBOARDS", "DUELS", "POLLEN_EA
 const NO_DUELS = { ...ON, CONFIG: configJson({ features: ["LEADERBOARDS", "POLLEN_EARN"] }) };
 const RELAY = "relay-isles@3";
 const DAY = 86_400_000;
-/** A give up's requests (duels/routes.ts giveUpRoute), measured 2026-11-16: sign-in, board read, both pips' rows (the cap), the board's act; hints only while live hints are on. */
-const GIVE_UP_ASK_CALLS = ["PLAYERS.authorize", "LEADERBOARD_BOARDS.duelRead", "LEADERBOARD_MEMBERS.partyRead", "LEADERBOARD_MEMBERS.partyRead", "LEADERBOARD_BOARDS.duelAct"];
-/** The agree adds each pip's count on their own row (one row written each). */
-const GIVE_UP_AGREE_CALLS = [...GIVE_UP_ASK_CALLS, "LEADERBOARD_MEMBERS.partyApply", "LEADERBOARD_MEMBERS.partyApply"];
+/** A give up's requests (duels/routes.ts giveUpRoute): sign-in, board read, the board's act, the giver's own row. Measured below. */
+const GIVE_UP_CALLS = ["PLAYERS.authorize", "LEADERBOARD_BOARDS.duelRead", "LEADERBOARD_BOARDS.duelAct", "LEADERBOARD_MEMBERS.partyApply"];
 let address = 0;
 
 async function call(path: string, method = "GET", account?: Account, body?: unknown, vars: Record<string, string> = ON, headers: Record<string, string> = {}, base: Env = env): Promise<Response> {
@@ -301,24 +300,22 @@ describe("friend duels", () => {
     expect(Number(/^const DUEL_LIMIT := (\d+)\s*$/m.exec(gameDuelsClient)?.[1])).toBe(MAX_DUELS_PER_PAIR);
   });
 
-  it("take an old phone's leave on a running duel as the ask to give up, and end at erasure", async () => {
+  it("take an old phone's leave on a running duel as a give up, and end at erasure", async () => {
     const { a1, a2, b1, b2 } = await pairs(true);
     const sent = (await ok<{ duel: DuelView }>(challenge(a1, b1))).duel;
     await ok(call(`/v1/duels/${RELAY}/${sent.duel_id}/accept`, "POST", b1, { schema_version: 1 }));
-    const asked = (await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${sent.duel_id}/leave`, "POST", b2, { schema_version: 1 }))).duel;
-    expect(asked).toMatchObject({ status: "running", sides: [{}, { left: false, give_up: { mode: "ask", asked: 1 } }] });
+    const gone = (await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${sent.duel_id}/leave`, "POST", b2, { schema_version: 1 }))).duel;
+    expect(gone).toMatchObject({ status: "decided", result: { outcome: "lost", reason: "left" }, sides: [{}, { left: true, gave_up_by: 1 }] });
     expect((await call("/v1/identity", "DELETE", a2)).status).toBe(200);
     const after = (await lobby(a1));
     expect(after.party).toMatchObject({ partner: null });
-    expect(after.duels[0]).toMatchObject({ status: "unfinished", result: { outcome: "none", reason: "erased" } });
+    expect(after.duels[0]).toMatchObject({ status: "decided", result: { outcome: "won", reason: "left" } });
   });
 });
 
 describe("give up", () => {
-  const giveUp = (account: Account, duel: DuelView, answering: number | null, vars = ON, target: Env = env) =>
-    call(`/v1/duels/${RELAY}/${duel.duel_id}/give-up`, "POST", account, { schema_version: 1, answering }, vars, {}, target);
-  const keepPlaying = (account: Account, duel: DuelView, answering: number) =>
-    call(`/v1/duels/${RELAY}/${duel.duel_id}/keep-playing`, "POST", account, { schema_version: 1, answering });
+  const giveUp = (account: Account, duel: DuelView, vars = ON, target: Env = env, body: Record<string, unknown> = { schema_version: 1 }) =>
+    call(`/v1/duels/${RELAY}/${duel.duel_id}/give-up`, "POST", account, body, vars, {}, target);
   const giveUps = async (account: Account) => (await env.LEADERBOARD_MEMBERS.getByName(account.player_id).partyRead(Date.now())).give_ups ?? [];
   async function accepted(a1: Account, b1: Account): Promise<DuelView> {
     const duel = (await ok<{ duel: DuelView }>(challenge(a1, b1))).duel;
@@ -326,86 +323,62 @@ describe("give up", () => {
     return duel;
   }
 
-  it("end a friend duel at once once both pips agree, with no win bonus, counted on both pips' rows, at a measured cost", async () => {
+  it("end a friend duel at once on one pip's give up, with no win bonus, counted on the giver's row only, at a measured cost", async () => {
     const { a1, a2, b1, b2 } = await pairs();
     const duel = await accepted(a1, b1);
-    // The ask: the board read, both pips' party rows (the cap), the board's act and the partner's hint.
-    const asked = await countAllRequests(env, target => ok<{ duel: DuelView }>(giveUp(b1, duel, null, ON, target)));
-    expect(asked.value.duel).toMatchObject({ status: "running", sides: [{}, { give_up: { mode: "ask", asked: 0 } }] });
-    expect(asked.calls).toEqual(GIVE_UP_ASK_CALLS);
-    const ask = asked.value.duel.sides[1]!.give_up!;
-    // The friend sees it on the lobby; the other pair never does.
-    const theirs = (await lobby(b2)).duels.find(view => view.duel_id === duel.duel_id)!;
-    expect(theirs.sides[1]!.give_up).toEqual({ mode: "ask", asked: 0, asked_at: ask.asked_at });
-    expect(theirs.ends_in_ms).toBeGreaterThan(0);
-    const other = (await lobby(a1)).duels.find(view => view.duel_id === duel.duel_id)!;
-    expect(other.sides[1]!.give_up).toBeUndefined();
-    expect(other.sides[0].give_up).toEqual({ mode: "ask", asked: null, asked_at: null });
-    // The agree ends it: the other pair wins, and each pip's row counts it once.
-    const agreed = await countAllRequests(env, target => ok<{ duel: DuelView }>(giveUp(b2, duel, ask.asked_at, ON, target)));
-    expect(agreed.value.duel).toMatchObject({ status: "decided", result: { outcome: "lost", reason: "left" } });
-    expect(agreed.value.duel.ends_in_ms).toBeUndefined();
-    expect(agreed.calls).toEqual(GIVE_UP_AGREE_CALLS);
+    // One tap: the board read and act, the giver's party row, no partner answer needed (the partner's hint is not a request here).
+    const gone = await countAllRequests(env, target => ok<{ duel: DuelView }>(giveUp(b1, duel, ON, target)));
+    expect(gone.value.duel).toMatchObject({ status: "decided", result: { outcome: "lost", reason: "left" }, sides: [{}, { left: true, gave_up_by: 0 }] });
+    expect(gone.value.duel.ends_in_ms).toBeUndefined();
+    expect(gone.calls).toEqual(GIVE_UP_CALLS);
+    // The partner reads that their teammate gave up, and so does the other pair.
+    const partnerView = (await lobby(b2)).duels.find(view => view.duel_id === duel.duel_id)!;
+    expect(partnerView).toMatchObject({ status: "decided", result: { outcome: "lost", reason: "left" }, sides: [{}, { gave_up_by: 0 }] });
+    expect((await lobby(a1)).duels.find(view => view.duel_id === duel.duel_id)!.sides[1]).toMatchObject({ gave_up_by: 0 });
+    // Only the giver's own row counts it, once.
     expect((await giveUps(b1)).map(item => item.duel_id)).toEqual([duel.duel_id]);
-    expect((await giveUps(b2)).map(item => item.duel_id)).toEqual([duel.duel_id]);
+    expect(await giveUps(b2)).toEqual([]);
     expect(await giveUps(a1)).toEqual([]);
-    // A repeat answers the same and counts nothing more.
-    await ok(giveUp(b2, duel, ask.asked_at));
-    expect(await giveUps(b2)).toHaveLength(1);
+    // A repeat, and a 0.8.x phone's body, answer the same and count nothing more.
+    await ok(giveUp(b1, duel));
+    await ok(giveUp(b2, duel, ON, env, { schema_version: 1, answering: null }));
+    expect(await giveUps(b1)).toHaveLength(1);
     // The winners' read pays no win bonus and never asks the wallet for one.
     const won = await countAllRequests(env, target => ok<{ duel: DuelView; win_bonus?: Any }>(call(`/v1/duels/${RELAY}/${duel.duel_id}`, "GET", a1, undefined, ON, {}, target)));
     expect(won.value.duel.result).toMatchObject({ outcome: "won", reason: "left" });
     expect(won.value.win_bonus).toBeUndefined();
     expect(won.calls.filter(name => /creditDuelWin|creditGhostWin/.test(name))).toEqual([]);
     expect((await lobby(a2)).duels.find(view => view.duel_id === duel.duel_id)!.result).toMatchObject({ outcome: "won", reason: "left" });
+    // The old ask and keep-playing routes are gone.
+    expect((await call(`/v1/duels/${RELAY}/${duel.duel_id}/keep-playing`, "POST", b1, { schema_version: 1, answering: 1 })).status).toBe(404);
   }, 60_000);
 
-  it("take an ask back or say keep playing only for the ask named, and refuse an agree whose ask went", async () => {
-    const { a1, b1, b2 } = await pairs();
-    const duel = await accepted(a1, b1);
-    const ask = (await ok<{ duel: DuelView }>(giveUp(b1, duel, null))).duel.sides[1]!.give_up!;
-    expect((await ok<{ duel: DuelView }>(keepPlaying(b2, duel, ask.asked_at! - 1))).duel.sides[1]!.give_up!.asked).toBe(0);
-    expect((await ok<{ duel: DuelView }>(keepPlaying(b2, duel, ask.asked_at!))).duel.sides[1]!.give_up).toEqual({ mode: "ask", asked: null, asked_at: null });
-    const refused = await giveUp(b2, duel, ask.asked_at);
+  it("hold a player who gave up three duels in a day from starting, accepting or queueing, until the oldest leaves the window", async () => {
+    const { a1, b1 } = await pairs();
+    for (let index = 0; index < MAX_GIVE_UPS; index++) await ok(giveUp(b1, await accepted(a1, b1)));
+    expect(await giveUps(b1)).toHaveLength(MAX_GIVE_UPS);
+    // The give up that made the third was allowed; the next duel is not: a challenge b1 sends, one b1 would accept, a queue.
+    const refused = await challenge(b1, a1);
     expect(refused.status).toBe(409);
-    expect(await errorCode(refused)).toBe("give_up_taken_back");
-    expect((await detail(b1, duel)).duel).toMatchObject({ status: "running", sides: [{}, { give_up: { asked: null } }] });
-    // A bad answer is refused before anything is read.
-    expect((await call(`/v1/duels/${RELAY}/${duel.duel_id}/keep-playing`, "POST", b1, { schema_version: 1, answering: null })).status).toBe(400);
-  });
+    const body = await refused.json<{ error: { code: string; again_in_ms: number } }>();
+    expect(body.error.code).toBe("give_up_capped");
+    expect(body.error.again_in_ms).toBeGreaterThan(GIVE_UP_WINDOW_MS - 60_000);
+    expect(body.error.again_in_ms).toBeLessThanOrEqual(GIVE_UP_WINDOW_MS);
+    const sent = (await ok<{ duel: DuelView }>(challenge(a1, b1))).duel;
+    const accept = await call(`/v1/duels/${RELAY}/${sent.duel_id}/accept`, "POST", b1, { schema_version: 1 });
+    expect([accept.status, await errorCode(accept)]).toEqual([409, "give_up_capped"]);
+  }, 120_000);
 
-  it("hold each pip to three give ups a week, whatever their party, and count none for a ghost race", async () => {
-    const { a1, b1, b2 } = await pairs();
-    const now = Date.now();
-    // B1 gave up three duels this week, with any party.
-    for (const index of [1, 2, 3]) await env.LEADERBOARD_MEMBERS.getByName(b1.player_id).partyApply(b1.player_id, { kind: "give_up", duel_id: String(index).padStart(32, "0"), at: now - index * 1000 }, now);
-    const duel = await accepted(a1, b1);
-    // Both pips see it greyed, with how long until one frees up: the oldest leaves the week.
-    for (const pip of [b1, b2]) {
-      const view = (await lobby(pip)).duels.find(item => item.duel_id === duel.duel_id)!;
-      const again = view.sides[1]!.give_up!.again_in_ms!;
-      expect(again).toBeGreaterThan(7 * DAY - 3000 - 60_000);
-      expect(again).toBeLessThanOrEqual(7 * DAY - 3000);
-    }
-    for (const pip of [b1, b2]) {
-      const refused = await giveUp(pip, duel, null);
-      expect(refused.status).toBe(409);
-      const body = await refused.json<{ error: { code: string; again_in_ms: number } }>();
-      expect(body.error.code).toBe("give_up_capped");
-      expect(body.error.again_in_ms).toBeGreaterThan(0);
-    }
-    // So is an old phone's leave, and the duel goes on.
-    expect((await call(`/v1/duels/${RELAY}/${duel.duel_id}/leave`, "POST", b2, { schema_version: 1 })).status).toBe(409);
-    expect((await detail(b1, duel)).duel).toMatchObject({ status: "running", sides: [{}, { left: false, give_up: { asked: null } }] });
-    // A ghost race is never held to it and adds nothing to it.
-    const race = (await ok<{ duel: DuelView }>(call("/v1/duels/ghost", "POST", b1, { schema_version: 1, idempotency_key: crypto.randomUUID(), board: RELAY, source: "board", entry_id: await rankedRun() }))).duel;
-    const raceAsk = (await ok<{ duel: DuelView }>(giveUp(b1, race, null))).duel.sides[0].give_up!;
-    expect(raceAsk.again_in_ms).toBeUndefined();
-    const over = (await ok<{ duel: DuelView }>(giveUp(b2, race, raceAsk.asked_at))).duel;
-    expect(over).toMatchObject({ status: "unfinished", result: { outcome: "none", reason: "left" } });
-    expect(await giveUps(b2)).toEqual([]);
-    expect(await giveUps(b1)).toHaveLength(3);
-  }, 60_000);
+  it("count give ups only inside the window, so the hold ends when the oldest one is a day old", () => {
+    const now = 10 * GIVE_UP_WINDOW_MS;
+    const row = (...ages: number[]) => ({ ...blankParty(), give_ups: ages.map((age, index) => ({ duel_id: String(index), at: now - age })) });
+    expect(giveUpFreeAt([row(1000, 2000)], now)).toBeNull();
+    // Three in the window: free when the oldest of the last three is a window old.
+    expect(giveUpFreeAt([row(1000, 2000, 3000)], now)).toBe(now - 3000 + GIVE_UP_WINDOW_MS);
+    expect(giveUpFreeAt([row(1000, 2000, 3000)], now + GIVE_UP_WINDOW_MS - 3000)).toBeNull();
+    // One a window old no longer counts: the window resets for it.
+    expect(giveUpFreeAt([row(1000, 2000, GIVE_UP_WINDOW_MS + 1)], now)).toBeNull();
+  });
 });
 
 describe("duel erasure", () => {

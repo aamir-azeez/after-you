@@ -30,10 +30,8 @@ const PollenMoney = preload("res://services/pollen_money.gd")
 
 ## Play your turn or View turns: the flow opens (or makes, or joins) the pair's room.
 signal play_requested(view: Dictionary, control: Control)
-## Give up: the ask, or the agree when `answering` names your friend's ask (-1 to ask).
-signal give_up_requested(view: Dictionary, answering: int)
-## Keep playing: takes back the ask `answering` names, yours or your friend's.
-signal keep_playing_requested(view: Dictionary, answering: int)
+## Give up: ends the duel for your pair at once.
+signal give_up_requested(view: Dictionary)
 ## A stranger's pip was tapped: side `index`, seat `slot` (public duels only).
 signal stranger_requested(view: Dictionary, index: int, slot: int)
 ## (index, slot): opens that player's overview over this page; set only while the server has profiles on. Every other
@@ -218,15 +216,14 @@ func _render_card() -> void:
 	head.add_child(words)
 	var partner := _partner_name()
 	var open_beside := DuelModel.is_public(view) and partner.is_empty()
-	var giving := DuelModel.give_up(view, me, Time.get_ticks_msec())
+	var giving := DuelModel.give_up(view)
 	if own.left:
 		# Your side is out: nothing left to play here.
 		words.add_child(Kit.text(PlayerCopy.DUEL_GAVE_UP, 40, UiTokens.CREAM, true))
-		words.add_child(Kit.wrapped(PlayerCopy.DUEL_RESULT_GAVE_UP, 19))
+		# A teammate's give up is named; your own is "Your pair gave up."
+		var by := DuelModel.gave_up_by(view, view.mine, me)
+		words.add_child(Kit.wrapped(DuelModel.partner_gave_up_line(view, me, name_of) if by == "partner" else PlayerCopy.DUEL_RESULT_GAVE_UP, 19))
 		_card.add_child(head)
-		return
-	if giving.get("asked") == "friend":
-		_render_asked_you(head, words, giving)
 		return
 	if own.finished:
 		words.add_child(Kit.text(PlayerCopy.DUEL_FINISHED, 40, UiTokens.CREAM, true))
@@ -245,91 +242,29 @@ func _render_card() -> void:
 		play.add_theme_font_size_override("font_size", 28 if mine_now else 24)
 		play.pressed.connect(func(): play_requested.emit(view, play))
 		_card.add_child(play)
-		if giving.get("asked") == "you":
-			# Your ask's box is taller than Give up: the card closes up a little so it still fits a phone.
-			_card.add_theme_constant_override("separation", 6)
-			_card.add_child(_asked_box(int(giving.asked_at)))
-		elif not giving.is_empty(): _card.add_child(_give_up_button(giving, 52))
+		if not giving.is_empty(): _card.add_child(_give_up_button(giving, 52))
 
-## The coral Give up: its question first (ask), or straight to giving the spot back (a public seat never
-## entered); greyed with when it frees up while the pair is at its cap.
+## The coral Give up: its question first, or straight to giving the spot back (a public seat never entered).
 func _give_up_button(giving: Dictionary, height: float) -> Button:
-	var capped: bool = int(giving.again_ms) > 0 and giving.mode == "ask"
 	var button := Button.new()
 	button.name = "DuelGiveUp"
-	button.text = DuelModel.give_up_again_text(int(giving.again_ms)) if capped else PlayerCopy.GIVE_UP
+	button.text = PlayerCopy.GIVE_UP
 	button.custom_minimum_size = Vector2(0, height)
 	button.add_theme_font_size_override("font_size", 22)
 	ThemeRules.danger(button)
-	button.disabled = capped
 	button.pressed.connect(func() -> void:
-		if giving.mode == "leave": ask("DuelGiveUpModal", PlayerCopy.GIVE_UP_TITLE, PlayerCopy.GIVE_UP_SPOT_BODY, PlayerCopy.GIVE_UP, func(): give_up_requested.emit(view, -1), PlayerCopy.GIVE_UP_KEEP, true)
-		else: ask("DuelGiveUpModal", _question_title(), _question_body(), _ask_words(), func(): give_up_requested.emit(view, -1), PlayerCopy.GIVE_UP_KEEP, true))
+		if giving.mode == "leave": ask("DuelGiveUpModal", PlayerCopy.GIVE_UP_TITLE, PlayerCopy.GIVE_UP_SPOT_BODY, PlayerCopy.GIVE_UP, func(): give_up_requested.emit(view), PlayerCopy.GIVE_UP_KEEP, true)
+		else: ask("DuelGiveUpModal", _question_title(), _question_body(), PlayerCopy.GIVE_UP, func(): give_up_requested.emit(view), PlayerCopy.GIVE_UP_KEEP, true))
 	return button
-
-## Your own ask, waiting for your friend: the words and Take it back.
-func _asked_box(asked_at: int) -> Control:
-	var box := Kit.panel("DuelGiveUpAsked", Kit.LANE_FILL, Kit.PANEL_EDGE, 14, 8.0)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	box.add_child(row)
-	var friend := _friend()
-	var words := Kit.wrapped(PlayerCopy.GIVE_UP_ASKED + "\n" + (PlayerCopy.GIVE_UP_WAITING % friend if not friend.is_empty() else PlayerCopy.GIVE_UP_WAITING_THEM), 17 if compact else 18, UiTokens.CREAM)
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(words)
-	var back := Kit.button(PlayerCopy.GIVE_UP_TAKE_BACK, func(): keep_playing_requested.emit(view, asked_at), false, 44 if compact else 48)
-	back.name = "DuelGiveUpTakeBack"
-	back.custom_minimum_size.x = 170 if compact else 190
-	back.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(back)
-	return box
-
-## Your friend asked: the card is their question, Give up (coral, greyed at the cap) or Keep playing.
-func _render_asked_you(head: HBoxContainer, words: VBoxContainer, giving: Dictionary) -> void:
-	var friend := _friend()
-	var title := Kit.shrinking(PlayerCopy.GIVE_UP_ASKED_YOU % friend if not friend.is_empty() else PlayerCopy.GIVE_UP_ASKED_YOU_THEM, 32 if compact else 36, 22)
-	title.name = "DuelGiveUpAskedYou"
-	words.add_child(title)
-	words.add_child(Kit.wrapped(_answer_line(), 19))
-	_card.add_child(head)
-	var agree := Button.new()
-	agree.name = "DuelGiveUpAgree"
-	var capped := int(giving.again_ms) > 0
-	agree.text = DuelModel.give_up_again_text(int(giving.again_ms)) if capped else PlayerCopy.GIVE_UP
-	agree.custom_minimum_size = Vector2(0, 56 if compact else 64)
-	agree.add_theme_font_size_override("font_size", 24)
-	ThemeRules.danger(agree)
-	agree.disabled = capped
-	agree.pressed.connect(func(): give_up_requested.emit(view, int(giving.asked_at)))
-	_card.add_child(agree)
-	var keep := Kit.button(PlayerCopy.GIVE_UP_KEEP, func(): keep_playing_requested.emit(view, int(giving.asked_at)), false, 52 if compact else 60)
-	keep.name = "DuelGiveUpKeep"
-	_card.add_child(keep)
-
-## The friend beside you who answers a give up, by name, or "" for a stranger who shows none.
-func _friend() -> String:
-	return DuelModel.give_up_friend(view, me, name_of)
 
 func _question_title() -> String:
 	return PlayerCopy.GIVE_UP_TITLE_RACE if view.kind == "ghost" else PlayerCopy.GIVE_UP_TITLE
 
-## "Maya has to agree too. Then Finn and Noor win.", or the race's or a nameless pair's words.
+## "Then Finn and Noor win.", or the race's or a nameless pair's words.
 func _question_body() -> String:
-	var friend := _friend()
-	var who := friend if not friend.is_empty() else PlayerCopy.GIVE_UP_BESIDE
-	if view.kind == "ghost": return PlayerCopy.GIVE_UP_BODY_RACE % who
+	if view.kind == "ghost": return PlayerCopy.GIVE_UP_BODY_RACE
 	var winners := DuelModel.other_pair_names(view, name_of)
-	return PlayerCopy.GIVE_UP_BODY % [who, winners] if not winners.is_empty() else PlayerCopy.GIVE_UP_BODY_PAIR % who
-
-func _ask_words() -> String:
-	var friend := _friend()
-	return PlayerCopy.GIVE_UP_ASK % friend if not friend.is_empty() else PlayerCopy.GIVE_UP_ASK_THEM
-
-## "If you agree, Finn and Noor win.", or the race's or a nameless pair's words.
-func _answer_line() -> String:
-	if view.kind == "ghost": return PlayerCopy.GIVE_UP_IF_YOU_AGREE_RACE
-	var winners := DuelModel.other_pair_names(view, name_of)
-	return PlayerCopy.GIVE_UP_IF_YOU_AGREE % winners if not winners.is_empty() else PlayerCopy.GIVE_UP_IF_YOU_AGREE_PAIR
+	return PlayerCopy.GIVE_UP_BODY % winners if not winners.is_empty() else PlayerCopy.GIVE_UP_BODY_PAIR
 
 ## Your partner's name, "your partner", or "" while a public duel's seat beside you is open.
 func _partner_name() -> String:

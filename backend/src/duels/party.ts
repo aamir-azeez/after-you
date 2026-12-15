@@ -32,7 +32,7 @@ export type PartyState = {
   settled: string[];
   /** The player's own look as of their latest duel read; absent for the default. */
   look?: Look;
-  /** Friend and public duels this player gave up with their pair (model.ts giveUp), within GIVE_UP_WINDOW_MS: the cap (giveUpFreeAt). */
+  /** Friend and public duels this player gave up (model.ts giveUp), within GIVE_UP_WINDOW_MS: the hold on new duels (giveUpFreeAt). */
   give_ups?: { duel_id: string; at: number }[];
 };
 export type PartyOp =
@@ -145,8 +145,8 @@ export function noteLook(state: PartyState, look: Look): boolean {
 }
 
 /**
- * When a pair whose pips' rows are `states` may give up again: null while every pip is under MAX_GIVE_UPS in the last
- * GIVE_UP_WINDOW_MS, else the moment the last of them is back under it (its oldest counted give up leaves the window).
+ * When a player whose row is in `states` may start a duel again: null while under MAX_GIVE_UPS in the last
+ * GIVE_UP_WINDOW_MS, else the moment they are back under it (their oldest counted give up leaves the window).
  */
 export function giveUpFreeAt(states: readonly PartyState[], now: number): number | null {
   let free: number | null = null;

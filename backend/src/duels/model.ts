@@ -31,12 +31,12 @@ import { validPenalty, validSplits } from "./ticks";
  *   race with no result. Checks turned off settle a run still waiting as
  *   passed (waiveChecks).
  *
- * Give up (giveUp, owner 2026-11-16): one pip of a side asks (`give_up`), the other agrees, and the duel ends at once:
- * the other pair wins a friend or public duel (reason "left", so no win bonus, which pays only "faster"), a ghost race
- * ends with no result. One pip never ends a side alone: a phone's old "leave" on a running duel is the ask too
- * (leave), and the only solo ways out left are a challenge's Not now or taking it back, giving back a public seat
- * before entering its room, blocking your own public partner (public.ts) and account erasure (forgetPlayer). The cap
- * (rules.ts MAX_GIVE_UPS) is the route's, on the pips' own party rows (routes.ts).
+ * Give up (giveUp, owner 2026-12-15): one pip's give up ends the duel for their side at once, with no answer from the
+ * partner (`gave_up_by`, the pip's slot, tells the partner who): the other pair wins a friend or public duel (reason
+ * "left", so no win bonus, which pays only "faster"), a ghost race ends with no result. A phone's old "leave" on a
+ * running duel is the same give up (leave). The other ways out are a challenge's Not now or taking it back, giving back
+ * a public seat before entering its room, blocking your own public partner (public.ts) and account erasure
+ * (forgetPlayer). Habitual give ups hold new duels (rules.ts MAX_GIVE_UPS), counted on the giver's own party row (routes.ts).
  *
  * Time rules are read lazily (settle): a challenge fades after
  * CHALLENGE_TTL_MS, and a running duel nobody has played for STALL_MS ends
@@ -98,10 +98,10 @@ export type Side = {
   looks?: Look[];
   /** Public duels only: the seat (0 to 3) whose player left after entering the room, which ended this side (duels/public.ts). */
   left_by?: number;
-  /** A member asked to give up (giveUp) and waits for the other: who, and when (the ask an answer names). */
-  give_up?: { by: string; at: number };
-  /** The side ended by both its pips agreeing to give up: their party rows count it (routes.ts). */
+  /** The side ended by a give up: their party rows count it (routes.ts). */
   gave_up?: true;
+  /** Who gave up: the pip's id, so the partner is told and the giver's own row counts it (routes.ts countGiveUp). */
+  gave_up_by?: string;
   /** A finished run waiting for the replay check with no proof yet (an open turns room): when it fails for want of one (missingProof). Never in a view. */
   proof_due_ms?: number;
 };
@@ -275,7 +275,7 @@ export function conclude(duel: Duel, winner: 0 | 1 | null, reason: ResultReason,
   duel.status = winner !== null || reason === "draw" ? "decided" : "unfinished";
   duel.result = { winner, reason, decided_ms: now, margin_ticks: margin, ...(forfeit.length ? { forfeit } : {}) };
   // An ask to give up means nothing once the duel is over, and it names a player: it goes.
-  for (const side of duel.sides) if (side) { side.turn = null; delete side.give_up; }
+  for (const side of duel.sides) if (side) side.turn = null;
   duel.updated_ms = now;
   return true;
 }
@@ -393,8 +393,6 @@ export function progress(duel: Duel, note: ProgressNote, now: number, checks: bo
   const looks = note.looks;
   if (looks) wearLooks(side, id => Object.hasOwn(looks, id) ? looks[id] : undefined);
   if (note.complete) {
-    // A pair that finished has nothing left to give up.
-    delete side.give_up;
     side.finished_ms = note.at_ms;
     side.entry_id = note.entry_id;
     side.check = awaitsCheck(duel, side.ticks, checks) ? "waiting" : "none";
@@ -434,7 +432,7 @@ export function verdict(duel: Duel, entryId: string, check: "passed" | "failed" 
 /**
  * A member's "leave" (a 0.8.1 or 0.8.2 phone's Leave duel, a public block): before an answer it is a decline (or
  * taking a challenge back); a public seat goes as public.ts publicLeave says; any other running duel is the ask to give
- * up (giveUp), or the agreement when the other pip asked, so one pip never ends a side alone.
+ * up (giveUp), which ends the side at once.
  */
 export function leave(duel: Duel, player: string, now: number, blocked = false): Outcome<Duel> {
   const index = sideOf(duel, player);
@@ -442,7 +440,7 @@ export function leave(duel: Duel, player: string, now: number, blocked = false):
   settle(duel, now);
   if (duel.public) return publicLeave(duel, player, now, blocked);
   if (duel.status === "challenged") return decline(duel, player, now);
-  return giveUp(duel, player, now, null);
+  return giveUp(duel, player, now);
 }
 
 /**
@@ -458,23 +456,11 @@ export function giveUpModeOf(duel: Duel, index: 0 | 1, player: string): GiveUpMo
 }
 
 /**
- * Whether `player`'s Give up now would count toward the cap (rules.ts MAX_GIVE_UPS): a friend or public duel (never a
- * ghost race) where it asks the other pip or agrees with their ask; not a public seat given back before entering.
+ * Give up, by one pip of a running side: the side ends at once (endByGiveUp). Repeats answer the same. A public seat
+ * never entered is given back (publicLeave). The wire mode name "ask" is kept for the phones of 0.8.x, which read it as
+ * "Give up is offered"; their button now ends the duel too.
  */
-export function giveUpCounts(duel: Duel, index: 0 | 1, player: string): boolean {
-  const side = duel.sides[index];
-  if (duel.kind !== "friend" || duel.status !== "running" || !side || side.left || side.finished_ms !== null) return false;
-  return giveUpModeOf(duel, index, player) === "ask" || (side.give_up !== undefined && side.give_up.by !== player);
-}
-
-/**
- * Give up, by one pip of a running side. With nothing asked yet (or the ask its own), it asks; when the other pip
- * asked, it agrees and the duel ends at once (endByGiveUp). `answering`: the ask a phone's agree names (its `at`), or
- * null for an ask, which also agrees with one the other pip made meanwhile: both asked. An agree whose ask was taken
- * back is refused (give_up_taken_back), so a stale tap never asks in its place. Repeats answer the same. A public
- * seat never entered is given back (publicLeave).
- */
-export function giveUp(duel: Duel, player: string, now: number, answering: number | null): Outcome<Duel> {
+export function giveUp(duel: Duel, player: string, now: number): Outcome<Duel> {
   const index = sideOf(duel, player);
   if (index < 0) return fail(403, "duel_not_yours");
   settle(duel, now);
@@ -482,41 +468,24 @@ export function giveUp(duel: Duel, player: string, now: number, answering: numbe
   if (duel.status !== "running") return fail(409, "challenge_" + duel.status);
   const side = duel.sides[index as 0 | 1]!;
   if (side.finished_ms !== null) return fail(409, "duel_finished_for_you");
-  // The other pip asked: this agrees, whoever holds the seat beside them (a public seat never entered too).
-  const asked = side.give_up;
-  if (asked && asked.by !== player) { endByGiveUp(duel, index as 0 | 1, now); return ok(duel); }
   const mode = giveUpModeOf(duel, index as 0 | 1, player);
   if (mode === "leave") return publicLeave(duel, player, now, false);
   if (mode === "none") return fail(409, "give_up_alone");
-  if (answering !== null) return fail(409, "give_up_taken_back");
-  if (!asked) { side.give_up = { by: player, at: now }; duel.updated_ms = now; }
+  endByGiveUp(duel, index as 0 | 1, player, now);
   return ok(duel);
 }
 
 /**
- * Keep playing: the asker takes their ask back, or the other pip says no. Only the ask it names (`answering`, its
- * `at`) goes, so a stale tap never clears a later ask. Repeats answer the same.
- */
-export function keepPlaying(duel: Duel, player: string, now: number, answering: number): Outcome<Duel> {
-  const index = sideOf(duel, player);
-  if (index < 0) return fail(403, "duel_not_yours");
-  settle(duel, now);
-  const side = duel.sides[index as 0 | 1]!;
-  if (duel.status === "running" && side.give_up?.at === answering) { delete side.give_up; duel.updated_ms = now; }
-  return ok(duel);
-}
-
-/**
- * Both pips agreed: the side has left. A friend or public duel goes to the other pair at once (reason "left", which
+ * One pip gave up: the side has left. A friend or public duel goes to the other pair at once (reason "left", which
  * pays no win bonus: routes.ts winBonus and public-routes.ts settlePublic pay only "faster"), and a public side's two
  * seats forfeit their held extra; a ghost race ends with no result.
  */
-function endByGiveUp(duel: Duel, index: 0 | 1, now: number): void {
+function endByGiveUp(duel: Duel, index: 0 | 1, player: string, now: number): void {
   const side = duel.sides[index]!;
   side.left = true;
   side.gave_up = true;
+  side.gave_up_by = player;
   side.turn = null;
-  delete side.give_up;
   if (duel.public) forfeitSide(duel, index);
   conclude(duel, duel.kind === "ghost" ? null : (1 - index) as 0 | 1, "left", now, null);
 }
@@ -531,10 +500,10 @@ export function forgetPlayer(duel: Duel, player: string, now: number): boolean {
     if (side.looks) wearLooks(side, id => id === player ? {} : undefined);
     // The account key came from their platform link: it goes with their id.
     if (side.members.includes(player)) delete side.account_key;
+    if (side.gave_up_by === player) delete side.gave_up_by;
     side.members = side.members.map(id => id === player ? null : id) as [string | null, string | null];
     if (side.room?.host === player) side.room.host = null;
     if (side.turn === player) side.turn = null;
-    if (side.give_up?.by === player) delete side.give_up;
   }
   if (duel.starter === player) duel.starter = null;
   duel.known = duel.known.filter(key => !key.split("|").includes(player));
@@ -550,15 +519,13 @@ export function forgetPlayer(duel: Duel, player: string, now: number): boolean {
  * time and whose turn it is that both duel pages show. `rooms[i]` goes only to side i, whose members open or
  * join that room. A repeated or older turn moves nothing, so it tells nobody.
  */
-export type Milestone = { shared: string; rooms: (string | null)[]; asks: (number | null)[] };
+export type Milestone = { shared: string; rooms: (string | null)[] };
 export function milestone(duel: Duel): Milestone {
   return {
     // A public duel's seats are news too (one taken or given back), told to everyone in it; a friend duel's milestone is as before.
     shared: JSON.stringify([duel.status, duel.accepted_ms, duel.sides.map(side => side && [side.finished_ms !== null, side.left, side.check, side.steps, side.ticks, side.turn]),
       ...(duel.public ? [openSeats(duel)] : [])]),
-    rooms: duel.sides.map(side => side?.room?.room_id ?? null),
-    // A give up asked or taken back is news to that side only: the other pair never hears of it.
-    asks: duel.sides.map(side => side?.give_up?.at ?? null)
+    rooms: duel.sides.map(side => side?.room?.room_id ?? null)
   };
 }
 
@@ -571,7 +538,7 @@ export function newsRecipients(before: Milestone | null, duel: Duel, actor: stri
   const now = milestone(duel), told = new Set<string>();
   const members = (side: Side | null): string[] => ((side?.members ?? []) as (string | null)[]).filter((id): id is string => id !== null);
   if (!before || before.shared !== now.shared) for (const id of players(duel)) told.add(id);
-  else duel.sides.forEach((side, index) => { if (before.rooms[index] !== now.rooms[index] || before.asks[index] !== now.asks[index]) for (const id of members(side)) told.add(id); });
+  else duel.sides.forEach((side, index) => { if (before.rooms[index] !== now.rooms[index]) for (const id of members(side)) told.add(id); });
   if (actor) told.delete(actor);
   if (covered) told.delete(covered);
   return [...told];
@@ -596,11 +563,12 @@ export type SideView = {
   /** The part of `ticks` that is retries and extra turns, a second each, in all and after each step (Side.penalty_ticks); absent when none. */
   penalty_ticks?: number; penalty_splits?: number[];
   /**
-   * Own side of a running duel only: what Give up does (GiveUpMode), the slot of the pip who asked and their ask's
-   * `at` (an answer names it), or nulls. `again_in_ms`: while the pair is at its give up cap, how long until it may
-   * give up again (only on the lobby, which already reads the pips' party rows: routes.ts withGiveUpCap).
+   * Own side of a running duel only: what Give up does (GiveUpMode). `asked` and `asked_at` are always null, kept for the
+   * phones of 0.8.x, which read them.
    */
-  give_up?: { mode: GiveUpMode; asked: number | null; asked_at: number | null; again_in_ms?: number };
+  give_up?: { mode: GiveUpMode; asked: null; asked_at: null };
+  /** A side that gave up: the slot (in `members`) of the pip who did, so the partner and the other pair are told. */
+  gave_up_by?: number;
 };
 export type SeatView = { open: boolean; you: boolean; label: string | null };
 export type DuelView = {
@@ -634,7 +602,8 @@ export function viewFor(duel: Duel, viewer: string, looks = false, now?: number)
       // Only splits that still fit the side's steps and time (a side last noted by older code may hold stale ones).
       ...(validSplits(side.splits, side.steps, side.ticks) ? { splits: [...side.splits] } : {}),
       ...(validPenalty(side.penalty_splits, side.penalty_ticks, side.steps, side.ticks) ? { penalty_ticks: side.penalty_ticks, penalty_splits: [...side.penalty_splits] } : {}),
-      ...(own && duel.status === "running" ? { give_up: giveUpView(duel, side, index, viewer) } : {}) };
+      ...(side.gave_up_by !== undefined && side.members.indexOf(side.gave_up_by) >= 0 ? { gave_up_by: side.members.indexOf(side.gave_up_by) } : {}),
+      ...(own && duel.status === "running" ? { give_up: { mode: giveUpModeOf(duel, index, viewer), asked: null, asked_at: null } } : {}) };
   };
   const ends = now === undefined ? null : endsAt(duel);
   const result = duel.result;
@@ -646,12 +615,6 @@ export function viewFor(duel: Duel, viewer: string, looks = false, now?: number)
     result: result && outcome ? { outcome, reason: result.reason, margin_ticks: result.margin_ticks, decided_ms: result.decided_ms } : null,
     eligible: duel.eligible, ...(duel.public ? { public: publicView(duel) } : {}), ...(ends !== null ? { ends_in_ms: Math.max(0, ends - now!) } : {})
   };
-}
-
-/** The viewer's own side's Give up, by slot: never an id, so a stranger beside you stays one. */
-function giveUpView(duel: Duel, side: Side, index: 0 | 1, viewer: string): NonNullable<SideView["give_up"]> {
-  const ask = side.give_up, slot = ask ? side.members.indexOf(ask.by) : -1;
-  return { mode: giveUpModeOf(duel, index, viewer), asked: slot < 0 ? null : slot, asked_at: slot < 0 ? null : ask!.at };
 }
 
 /** Two looks as a view serves them, each checked again on the way out ({} for the default or anything else). */

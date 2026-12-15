@@ -766,8 +766,7 @@ func _open_duel(view: Dictionary) -> void:
 	page.stranger_requested.connect(func(next: Dictionary, index: int, slot: int) -> void: public().stranger(page, next, index, slot))
 	var friends: Variant = host.get("friends_flow")
 	if friends != null and friends.profiles_on(): page.view_player = func(index: int, slot: int) -> void: _view_seat(page, index, slot)
-	page.give_up_requested.connect(func(next: Dictionary, answering: int) -> void: _give_up(page, next, answering, true))
-	page.keep_playing_requested.connect(func(next: Dictionary, answering: int) -> void: _give_up(page, next, answering, false))
+	page.give_up_requested.connect(func(next: Dictionary) -> void: _give_up(page, next))
 	screen.open_overlay(page)
 	# A public duel's page shows the duel extra held so far: its first timed read goes at once and brings it.
 	if view.has("public"):
@@ -780,27 +779,18 @@ func _open_duel(view: Dictionary) -> void:
 		var synced: Dictionary = await client().act(view.board, view.duel_id, "sync")
 		if synced.get("ok", false): _show_duel(page, synced.duel)
 
-## Give up (`giving`) or Keep playing on the open duel's page (backend duels/model.ts giveUp), one at a
-## time. The answer shows at once: the page redraws (your ask, or it taken back), a duel the agree
-## ended swaps in its result, and a public spot given back closes the page. At the cap the page greys
-## Give up (the client keeps the cap the refusal carries); an ask taken back meanwhile says so.
-func _give_up(page: CanvasLayer, view: Dictionary, answering: int, giving: bool) -> void:
+## Give up on the open duel's page (backend duels/model.ts giveUp), one at a time. One pip's tap ends
+## the duel for the pair: the answer swaps in the result, and a public spot given back closes the page.
+func _give_up(page: CanvasLayer, view: Dictionary) -> void:
 	if _offline() or _giving_up: return
 	_giving_up = true
-	var answer: Dictionary
-	if giving: answer = await client().give_up(view.board, view.duel_id, answering)
-	else: answer = await client().keep_playing(view.board, view.duel_id, answering)
+	var answer: Dictionary = await client().give_up(view.board, view.duel_id)
 	_giving_up = false
 	if not is_open(): return
 	# The lobby under the page shows the duel as it is now too (services/duels_client.gd keeps the answer).
 	screen.show_lobby(client().last_lobby())
 	if not answer.get("ok", false):
-		var code := str(answer.get("code", ""))
-		if code == "give_up_capped":
-			if is_instance_valid(page) and page.alive(): page.show_duel(_latest(view))
-			return
-		if code == "give_up_taken_back": host._toast(PlayerCopy.GIVE_UP_TAKEN_BACK)
-		else: _toast_failure(answer)
+		_toast_failure(answer)
 		var fresh: Dictionary = await client().duel(view.board, view.duel_id)
 		if fresh.get("ok", false): _show_duel(page, fresh.duel)
 		return
