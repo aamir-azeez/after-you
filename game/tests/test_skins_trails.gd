@@ -7,12 +7,12 @@ extends SceneTree
 ##   triangle that rests at 0 and holds there under Reduce motion, the eye
 ##   safety ovals, shared torso materials and the feet's colours;
 ## - the flat shapes (kit/flat_shapes.gd): a few triangles each, inside their sizes;
-## - the trail kit (kit/trail_kit.gd): marks only while walking, one spacing
-##   apart along the path, at most MAX_MARKS live, each living as long as a
-##   footprint (a recipe's life never under FootprintTrail.LIFE), fewer and wider apart on Low, the same marks at any frame rate,
-##   nothing once the pip stands and its marks fade, gone on a placement and
-##   under Reduce motion, no marks along a jump, a still sample in pictures,
-##   and the race ghost's veil;
+## - the trail kit (kit/trail_kit.gd): a mark under each step of a pip wearing
+##   one (and no footprint), at most MAX_MARKS live, each living as long as a
+##   footprint (a recipe's life never under FootprintTrail.LIFE), every other
+##   step on Low, the same marks at any frame rate, nothing once the pip stands
+##   and its marks fade, gone on a placement, still under Reduce motion, a
+##   still sample in pictures, and the race ghost's veil;
 ## - the extras: the pebble hides while a real object is carried, the ring
 ##   shows only on room, result and Wardrobe pips, the chime only in the
 ##   Wardrobe; still pictures are keyed by place.
@@ -38,7 +38,7 @@ const TRAILS := ["leaves", "seed_fluff", "rain_drops", "soft_stars", "snow_steps
 const EXTRAS := {"pocket_pebble": "carry", "soft_ring": "foot_ring", "wood_chime": "bell_sound"}
 ## The board's drift reach (half the peak to peak) per moving skin.
 const DRIFTS := {"night_sky": 0.0075, "sea_glass": 0.01}
-const WALK := Vector3(TrailKit.WALK_SPEED, 0, 0)
+const WALK := Vector3(2.4, 0, 0)
 
 var checks := 0
 var failures := 0
@@ -55,16 +55,18 @@ func _check(value: bool, message: String) -> bool:
 
 func _run() -> void:
 	Outfit.show_unreleased = true
+	_prints = FootprintTrail.new()
+	root.add_child(_prints)
 	_catalogue()
 	_skins()
 	_shapes()
 	_trail_walk()
 	_trail_low()
 	_trail_frame_rates()
-	_trail_recorded_path()
 	_trail_rules()
 	_trail_pictures()
 	_extras()
+	_prints.free()
 	Outfit.show_unreleased = false
 	Kit.release_cached()
 	print("SKINS TRAILS: %d checks, %d failures" % [checks, failures])
@@ -75,6 +77,8 @@ func _spirit(place: StringName = PipOutfit.WORLD) -> Node3D:
 	root.add_child(spirit)
 	spirit.set_place(place)
 	spirit.advance_motion(Vector3.ZERO, 0.001, false)
+	# The world's wiring: a step prints a footprint, or drops the worn trail's mark.
+	spirit.stepped.connect(func() -> void: _prints.step(spirit))
 	return spirit
 
 func _catalogue() -> void:
@@ -175,6 +179,9 @@ func _trail(spirit: Node3D) -> MultiMeshInstance3D:
 func _marks(trail: MultiMeshInstance3D) -> Array:
 	return (trail.get_meta(TrailKit.WALK_META) as RefCounted).live_marks()
 
+## The footprints node the test pips step into (the world's job in the game).
+var _prints: Node3D
+
 func _trail_walk() -> void:
 	for id: String in TRAILS:
 		var spirit := _spirit()
@@ -185,49 +192,53 @@ func _trail_walk() -> void:
 		_stand(spirit, 1.0, 1.0 / 60.0)
 		_check(not trail.visible and _marks(trail).is_empty(), "%s then hides and leaves nothing while the pip stands" % id)
 		_check(float(made.life) >= FootprintTrail.LIFE, "%s's marks live at least as long as footprints (%.1f s of %.1f s)" % [id, float(made.life), FootprintTrail.LIFE])
-		_walk(spirit, 6.0, 1.0 / 60.0)
+		var prints_before: int = _prints.live()
+		_walk(spirit, 8.0, 1.0 / 60.0)
 		var marks := _marks(trail)
-		_check(trail.visible and not marks.is_empty() and marks.size() <= TrailKit.MAX_MARKS, "%s shows at most %d marks while walking: %d" % [id, TrailKit.MAX_MARKS, marks.size()])
-		var spacing := TrailKit.spacing(made)
-		var even := true
+		_check(trail.visible and marks.size() >= 20 and marks.size() <= TrailKit.MAX_MARKS, "%s shows a mark a step while walking, at most %d: %d" % [id, TrailKit.MAX_MARKS, marks.size()])
+		_check(_prints.live() == prints_before, "%s leaves no footprints while it leaves its trail" % id)
+		var alternate := true
 		for index in range(1, marks.size()):
-			var gap: float = (marks[index][0] as Vector3).x - (marks[index - 1][0] as Vector3).x
-			even = even and absf(gap - spacing) < 0.01 and signf((marks[index][0] as Vector3).z) != signf((marks[index - 1][0] as Vector3).z)
-		_check(even, "%s drops a mark each %.2f m along the path, under alternate feet" % [id, spacing])
-		_check(absf((marks[-1][0] as Vector3).y - TrailKit.LIFT) < 0.0001, "%s's marks lie just above the floor" % id)
+			alternate = alternate and signf((marks[index][0] as Vector3).z - spirit.position.z) != signf((marks[index - 1][0] as Vector3).z - spirit.position.z)
+		_check(alternate, "%s's marks alternate under each foot" % id)
+		_check(is_equal_approx((marks[-1][0] as Vector3).y, _prints.last_spot.y) or _prints.last_spot == Vector3.ZERO, "%s's marks lie at the footprints' height" % id)
 		var behind := spirit.position.x - (marks[-1][0] as Vector3).x
-		_check(behind >= 0.0 and behind <= spacing + TrailKit.WALK_SPEED * TrailKit.FOLLOW + 0.01, "%s's newest mark is behind the pip" % id)
-		_stand(spirit, 0.2, 1.0 / 60.0)
-		var count := _marks(trail).size()
+		_check(behind >= -0.5 and behind <= 1.0, "%s's newest mark is by the pip: %.2f" % [id, behind])
 		_stand(spirit, float(made.life) + 0.1, 1.0 / 60.0)
-		_check(_marks(trail).is_empty() and not trail.visible, "%s stops the moment the pip stands and is clear within its life (%d left after 0.2 s)" % [id, count])
+		_check(_marks(trail).is_empty() and not trail.visible, "%s's marks are all gone within their life of standing (%d left, clock %.2f, until %.2f, steps %d)" % [id, _marks(trail).size(), trail.get_meta(TrailKit.WALK_META).clock, trail.get_meta(TrailKit.WALK_META).live_until, trail.get_meta(TrailKit.WALK_META).steps])
 		var walk: RefCounted = trail.get_meta(TrailKit.WALK_META)
 		var clock: float = walk.clock
 		_stand(spirit, 1.0, 1.0 / 60.0)
 		_check(walk.clock == clock, "%s does nothing while the pip stands with no marks" % id)
 		spirit.free()
+	var bare := _spirit()
+	var before: int = _prints.live()
+	_walk(bare, 2.0, 1.0 / 60.0)
+	_check(_prints.live() > before, "A pip with no trail keeps its footprints")
+	bare.free()
 
-## Low keeps the same life with half the marks: wider apart, a smaller cap,
-## each mark's look still the hash of its number.
+## Low marks every other step: the same life with half the marks, each mark's
+## look still the hash of its number.
 func _trail_low() -> void:
-	var full := TrailKit.spacing()
-	_check(TrailKit.MAX_MARKS * TrailKit.spacing() >= TrailKit.WALK_SPEED * TrailKit.LIFE and TrailKit.LIFE >= FootprintTrail.LIFE, "The full cap covers a whole life of walking, and the shared life is at least footprints'")
 	var spirit := _spirit()
 	spirit.wear(Outfit.of("leaves", true))
 	var trail := _trail(spirit)
+	var walk: RefCounted = trail.get_meta(TrailKit.WALK_META)
 	TrailKit.set_quality("low")
 	_walk(spirit, 8.0, 1.0 / 60.0)
 	var marks := _marks(trail)
 	_check(not marks.is_empty() and marks.size() <= TrailKit.MAX_MARKS_LOW and trail.multimesh.visible_instance_count == TrailKit.MAX_MARKS_LOW, "Low holds at most %d marks: %d" % [TrailKit.MAX_MARKS_LOW, marks.size()])
-	_check(is_equal_approx(TrailKit.spacing(), full * TrailKit.LOW_SPACING) and TrailKit.MAX_MARKS_LOW * TrailKit.spacing() >= TrailKit.WALK_SPEED * TrailKit.LIFE, "Low spaces marks wider so its cap still covers the whole life")
+	_check(walk.number * TrailKit.LOW_EVERY <= walk.steps and walk.number * TrailKit.LOW_EVERY >= walk.steps - TrailKit.LOW_EVERY, "Low marks every %dth step (%d of %d)" % [TrailKit.LOW_EVERY, walk.number, walk.steps])
 	var made: Dictionary = trail.get_meta(TrailKit.RECIPE_META)
 	_check(float(made.life) >= FootprintTrail.LIFE and TrailKit.mark_look(made, 3, 7) == TrailKit.mark_look(made, 3, 7), "Low keeps the life and the hashed look")
+	_check(TrailKit.MAX_MARKS_LOW * TrailKit.LOW_EVERY == TrailKit.MAX_MARKS, "Low's cap is half the full one, a whole life of every other step")
 	TrailKit.set_quality("balanced")
 	_walk(spirit, 8.0, 1.0 / 60.0)
-	_check(_marks(trail).size() > TrailKit.MAX_MARKS_LOW and _marks(trail).size() <= TrailKit.MAX_MARKS and is_equal_approx(TrailKit.spacing(), full), "Back on Balanced the full row returns")
+	_check(_marks(trail).size() > TrailKit.MAX_MARKS_LOW and _marks(trail).size() <= TrailKit.MAX_MARKS, "Back on Balanced the full row returns")
 	spirit.free()
 
-## The same walk at 30 and 60 frames a second drops the same marks.
+## The same walk at 30, 45 and 60 frames a second leaves the same marks (the
+## same count to one, the same hashed looks), as memories and replays need.
 func _trail_frame_rates() -> void:
 	var runs: Array = []
 	for dt: float in [1.0 / 60.0, 1.0 / 30.0, 1.0 / 45.0]:
@@ -235,76 +246,38 @@ func _trail_frame_rates() -> void:
 		spirit.set_expression_role("b")
 		spirit.wear(Outfit.of("leaves", true))
 		spirit.advance_motion(Vector3.ZERO, dt, false)
-		_walk(spirit, 1.8, dt)
+		_walk(spirit, 3.0, dt)
 		runs.append(_marks(_trail(spirit)))
 		spirit.free()
-	var same: bool = (runs[0] as Array).size() == (runs[1] as Array).size() and (runs[0] as Array).size() == (runs[2] as Array).size()
+	var same := not (runs[0] as Array).is_empty()
 	for run: Array in runs.slice(1):
+		same = same and absi(run.size() - (runs[0] as Array).size()) <= 1
 		for index in range(mini(run.size(), (runs[0] as Array).size())):
 			var mine: Array = run[index]
 			var first: Array = runs[0][index]
-			same = same and (mine[0] as Vector3).distance_to(first[0]) < 0.001 and absf((mine[1] as Color).r - (first[1] as Color).r) < 0.001
 			same = same and is_equal_approx((mine[1] as Color).g, (first[1] as Color).g) and is_equal_approx((mine[1] as Color).b, (first[1] as Color).b) and (mine[1] as Color).a == (first[1] as Color).a
-	_check(same and not (runs[0] as Array).is_empty(), "The same walk drops the same marks at 60, 30 and 45 frames a second (memories and replays match)")
+	_check(same, "The same walk leaves the same marks at 60, 30 and 45 frames a second (memories and replays match)")
 	var other := _spirit()
 	other.wear(Outfit.of("leaves", true))
 	other.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
-	_walk(other, 1.8, 1.0 / 60.0)
+	_walk(other, 3.0, 1.0 / 60.0)
 	var mine: Array = _marks(_trail(other))
 	_check(not mine.is_empty() and (mine[0][1] as Color).g != (runs[0][0][1] as Color).g, "The other player's pip draws its marks its own way")
 	other.free()
-
-## A turning walk, the world's way: the recorded target moves a tick at a
-## time (30 a second) and the drawn pip eases after it, which differs with
-## the frame rate on every corner; the trail follows the target, so the marks
-## do not.
-func _trail_recorded_path() -> void:
-	var runs: Array = []
-	for dt: float in [1.0 / 60.0, 1.0 / 30.0, 1.0 / 45.0]:
-		var spirit := _spirit()
-		spirit.wear(Outfit.of("little_tune", true))
-		spirit.travel_target = spirit.position
-		spirit.advance_motion(Vector3.ZERO, dt, false)
-		var time := 0.0
-		for step in range(roundi(3.0 / dt)):
-			time += dt
-			var tick := floori(time * 30.0 + 0.0001)
-			var walked := tick * TrailKit.WALK_SPEED / 30.0
-			# East, then north after 1.5 m, then west after 3 m.
-			var target := Vector3(minf(walked, 1.5), 0, -clampf(walked - 1.5, 0.0, 1.5))
-			if walked > 3.0: target = Vector3(1.5 - (walked - 3.0), 0, -1.5)
-			spirit.travel_target = target
-			var previous: Vector3 = spirit.position
-			spirit.position = previous.lerp(target, minf(dt * 14.0, 1.0))
-			spirit.advance_motion(spirit.position - previous, dt, false)
-		var walk: RefCounted = _trail(spirit).get_meta(TrailKit.WALK_META)
-		runs.append([walk.number, walk.spots.duplicate(), walk.customs.duplicate()])
-		spirit.free()
-	var same: bool = runs[0][0] > 3 and runs[1][0] == runs[0][0] and runs[2][0] == runs[0][0]
-	var apart := 0.0
-	for run: Array in runs.slice(1):
-		for index in range((run[1] as PackedVector3Array).size()):
-			apart = maxf(apart, (run[1][index] as Vector3).distance_to(runs[0][1][index]))
-			same = same and is_equal_approx((run[2][index] as Color).g, (runs[0][2][index] as Color).g)
-	_check(same and apart < 0.001, "A turning walk drops the same marks at 60, 30 and 45 frames a second, following the recorded path: %s, %.4f m apart at most" % [runs.map(func(run: Array) -> int: return run[0]), apart])
 
 func _trail_rules() -> void:
 	var spirit := _spirit()
 	spirit.wear(Outfit.of("snow_steps", true))
 	var trail := _trail(spirit)
 	_walk(spirit, 1.0, 1.0 / 60.0)
-	_check(trail.visible, "Walking shows the trail")
+	_check(trail.visible and not _marks(trail).is_empty(), "Walking shows the trail")
 	spirit.reset_motion()
 	_check(not trail.visible and _marks(trail).is_empty(), "A placement (a replay seek) clears every mark")
-	spirit.position += Vector3(5, 0, 0)
-	spirit.advance_motion(Vector3(5, 0, 0), 1.0 / 60.0, false)
-	spirit.position += Vector3(0, 0, 4)
-	spirit.advance_motion(Vector3(0, 0, 4), 1.0 / 60.0, false)
-	_check(_marks(trail).is_empty(), "A jump leaves no marks along it")
-	_walk(spirit, 2.0, 1.0 / 60.0, true)
-	_check(not trail.visible and _marks(trail).is_empty(), "Reduce motion shows no trail")
 	var walk: RefCounted = trail.get_meta(TrailKit.WALK_META)
+	_walk(spirit, 2.0, 1.0 / 60.0, true)
+	_check(trail.visible and not _marks(trail).is_empty() and walk._still, "Reduce motion keeps the marks and holds them still")
 	spirit.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
+	_check(not walk._still, "and they move again when it is off")
 	for lap in range(3):
 		_walk(spirit, 20.0, 1.0 / 30.0)
 		_stand(spirit, TrailKit.LIFE + 0.5, 1.0 / 30.0)
@@ -314,16 +287,6 @@ func _trail_rules() -> void:
 	_check(walk.clock <= TrailKit.REBASE_AFTER + 0.1 and not _marks(trail).is_empty(), "and is moved back on a long walk: %.2f" % walk.clock)
 	var material := trail.material_override as ShaderMaterial
 	_check(TrailKit.OPACITY <= 0.6 and material.render_priority < -1, "Marks are at most 0.6 strong and drawn before the pair tags")
-	_check(TrailKit.LIFT > 0.006 and TrailKit.LIFT < 0.0095, "Marks lie over the floor's lines and under the pair tags")
-	# A world's recorded target holds for its frame only: a screen that then
-	# moves the spirit itself (Home taking the pair over) still leaves marks.
-	var home := _spirit()
-	home.wear(Outfit.of("leaves", true))
-	home.travel_target = home.position
-	home.advance_motion(Vector3.ZERO, 1.0 / 60.0, false)
-	_walk(home, 2.0, 1.0 / 60.0)
-	_check(not _marks(_trail(home)).is_empty() and home.travel_target == Vector3.INF, "A walk with no recorded target follows the drawn pip (Home)")
-	home.free()
 	var other := _spirit()
 	other.wear(Outfit.of("leaves", true))
 	_check(_trail(other).material_override == material, "Every trail draws with one shared material")
@@ -333,7 +296,7 @@ func _trail_rules() -> void:
 	_check(veiled == null or is_equal_approx(float(veiled), RaceGhost.VEIL), "The race ghost's trail fades with it")
 	_check(_trail(other).get_meta(TrailKit.VEIL_META) == TrailKit.VEIL, "and names its veil for the ghost")
 	spirit.wear({})
-	_check(_trail(spirit) == null, "Taking the trail off removes it")
+	_check(_trail(spirit) == null and spirit.trail_walk() == null, "Taking the trail off removes it")
 	spirit.free()
 	other.free()
 

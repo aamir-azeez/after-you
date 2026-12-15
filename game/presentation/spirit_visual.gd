@@ -563,6 +563,11 @@ func _clear_reaction() -> void:
 ## decides walking for the start and stop events instead of the drawn speed,
 ## which eases out for a fraction of a second after the target stops. Home and
 ## replays without it read the drawn speed, as before.
+## The walking trail this pip wears (kit/trail_kit.gd Walk), or null: its steps
+## drop that instead of footprints (FootprintTrail.step).
+func trail_walk() -> RefCounted:
+	return _wearing.trail_walk() if _wearing != null else null
+
 func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, moving: Variant = null) -> void:
 	if delta<=0.0:
 		return

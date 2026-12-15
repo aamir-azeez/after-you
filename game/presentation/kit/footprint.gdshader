@@ -8,7 +8,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabl
 
 uniform vec3 tint = vec3(0.36, 0.30, 0.22);
 uniform float strength = 0.34;
-uniform float life = 4.0;
+uniform float life = 6.0;
 // The trail's clock (seconds), set a few times a second.
 uniform float now = 0.0;
 

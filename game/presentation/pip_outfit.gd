@@ -88,6 +88,8 @@ var _seed_own := 0.0
 var _seed_with_leaf := 0.0
 var _seed_follows_leaf := false
 var _carrying := false
+## The walking trail this outfit draws (a world pip's; kit/trail_kit.gd), or null.
+var _trail_walk: RefCounted = null
 var _radius := -1.0
 var _nodes: Array[Node] = []
 ## The slot whose art is running, the nodes each slot's art added, and the
@@ -340,6 +342,13 @@ func _pose(seconds: float) -> void:
 	if tick == _tick: return
 	_tick = tick
 	for step: Callable in _steps: step.call(self, float(tick) / ANIMATION_HZ)
+
+## The trail kit hands the outfit the walking trail it draws.
+func set_trail_walk(walk: RefCounted) -> void:
+	_trail_walk = walk
+
+func trail_walk() -> RefCounted:
+	return _trail_walk
 
 ## The nodes this outfit added (tests).
 func nodes() -> Array[Node]:

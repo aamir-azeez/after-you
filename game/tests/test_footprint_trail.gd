@@ -1,14 +1,17 @@
 extends SceneTree
-## Footprints (presentation/kit/footprint_trail.gd): a pip's step prints on a
-## ground that keeps prints (sand, grass, tile, indoor floors), never on a
-## plank deck, a gap (bridge, water, stepping stone: no ground) or the edge,
-## fades out on its own clock, and the pool is capped. Driven by hand, so no
+## Footprints (presentation/kit/footprint_trail.gd): a pip's step prints on
+## whatever it walks on (every floor style, a plank deck, a bridge, a stone),
+## at the pip's own height and tilted to its slope, a pip wearing a trail
+## leaves that instead, a print fades out on its own clock, and the pool is
+## capped. Driven by hand, so no
 ## timing is real.
 const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Surfaces = preload("res://presentation/kit/surfaces.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
+const Outfit = preload("res://services/outfit.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
+const PipOutfit = preload("res://presentation/pip_outfit.gd")
 
 var checks := 0
 var failures := 0
@@ -37,9 +40,8 @@ func _run() -> void:
 	print("FOOTPRINT TRAIL: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## Each style by what the surface info says; the gap between floors prints nothing.
+## Every style prints (and is heard), and a step prints anywhere a pip walks.
 func _check_surfaces(world: Node3D, trail: Node3D) -> void:
-	var kept: Array[String] = []
 	for style: String in Surfaces.STYLES:
 		var floor := Node3D.new()
 		world.add_child(floor)
@@ -52,23 +54,17 @@ func _check_surfaces(world: Node3D, trail: Node3D) -> void:
 			continue
 		_check(Surfaces.STEP_OF.has(style) and SoundCues.STEP_SURFACES.has(Surfaces.STEP_OF[style]), "%s has a step sound surface" % style)
 		_check(Surfaces.step_at([ground], Vector3(2, 0, 2)) == Surfaces.STEP_OF.get(style, "?"), "%s is heard as %s underfoot" % [style, Surfaces.STEP_OF.get(style, "?")])
-		var wants: bool = bool(Surfaces.STYLES[style].get("prints", true))
-		var printed: bool = trail.stamp(Vector3(2, 0, 2), 0.0, 1)
-		_check(printed == wants, "%s prints: %s" % [style, printed])
-		if printed: kept.append(style)
+		_check(trail.stamp(Vector3(2, 0, 2), 0.0, 1), "%s prints" % style)
 		floor.free()
-	for style: String in ["grass", "sand", "tile", "sandstone", "reed_bank"]: _check(style in kept, "%s keeps prints" % style)
-	for style: String in ["deck", "timber", "boardwalk"]: _check(style not in kept, "%s keeps none" % style)
-	# Two floors with a gap (a bridge, water or stepping stones lie there, no ground).
+	# Anywhere a pip walks: in the gap between floors (a bridge, a stone), at a floor's edge, at another height (a raised deck).
 	var lawn := ContactShadows.ground(world, Rect2(0, 0, 4, 4), 0.0, true)
-	var far := ContactShadows.ground(world, Rect2(8, 0, 4, 4), 0.0, true)
-	_check(trail.stamp(Vector3(2, 0, 2), 0.0, 1), "A step well inside a floor prints")
-	_check(not trail.stamp(Vector3(6, 0, 2), 0.0, 1), "A step in the gap between floors prints nothing")
-	_check(not trail.stamp(Vector3(0.03, 0, 2), 0.0, 1), "A step at a floor's very edge prints nothing")
-	_check(not trail.stamp(Vector3(2, 0.5, 2), 0.0, 1), "A pip standing at another height (a raised crossing) prints nothing")
-	_check(trail.stamp(Vector3(10, 0.03, 2), 0.0, -1), "A step a little off the top still prints")
+	_check(trail.stamp(Vector3(6, 0, 2), 0.0, 1), "A step in the gap between floors (a bridge, a stone) prints")
+	_check(trail.stamp(Vector3(0.03, 0, 2), 0.0, 1), "A step at a floor's very edge prints")
+	_check(trail.stamp(Vector3(2, 0.5, 2), 0.0, 1) and is_equal_approx(trail.last_spot.y, 0.5 + FootprintTrail.LIFT), "A step on a raised deck prints at the deck's height, a hair over it")
+	var flat := FootprintTrail.foot_spot(Vector3(2, 0, 2), 0.0, 1, 0.2, 0.0)
+	var uphill := FootprintTrail.foot_spot(Vector3(2, 0, 2), 0.0, 1, 0.2, 0.4)
+	_check(is_equal_approx(flat.y, FootprintTrail.LIFT) and is_equal_approx(uphill.y - flat.y, 0.2 * tan(0.4)), "A foot ahead on a slope sits on the slope, not in or over it")
 	lawn.free()
-	far.free()
 
 ## Nodes in the ground group under `parent`.
 func get_nodes_in_group_of(parent: Node) -> Array:
@@ -115,8 +111,27 @@ func _check_pip(world: Node3D, trail: Node3D) -> void:
 		var printed: bool = trail.step(pip)
 		xs.append(trail.last_spot.x - 2.0 if printed else 99.0)
 	_check(is_equal_approx(xs[0], -FootprintTrail.SIDE) and is_equal_approx(xs[1], FootprintTrail.SIDE), "Left and right feet print a foot's spread either side of the pip: %s" % [xs])
+	# A pip wearing a trail leaves that and no prints, in every mood of motion; without one it prints.
+	pip.set_place(PipOutfit.WORLD)
+	Outfit.show_unreleased = true
+	pip.wear(Outfit.of("leaves", true))
+	Outfit.show_unreleased = false
+	pip.advance_motion(Vector3.ZERO, 0.001, false)
+	before = trail.live()
+	_check(pip.trail_walk() != null and trail.step(pip) and trail.live() == before and pip.trail_walk().number == 1, "A pip wearing a trail drops a trail mark, not a footprint")
+	pip.advance_motion(Vector3.ZERO, 0.001, true)
+	_check(trail.step(pip) and trail.live() == before and pip.trail_walk().number == 2, "Under Reduce motion it still leaves its trail")
+	pip.wear({})
+	_check(pip.trail_walk() == null and trail.step(pip) and trail.live() == before + 1, "A pip with its trail taken off prints footprints")
+	# Rising ground lifts the foot: a step up a slope lies higher than a step on the flat.
+	pip.position = Vector3(2, 0, 2)
+	trail.step(pip)
+	pip.position = Vector3(2.4, 0.2, 2)
+	trail.step(pip)
+	_check(trail.last_spot.y >= 0.2 + FootprintTrail.LIFT - 0.0001, "A print up a slope lies at its height")
+	pip.position = Vector3(2, 0, 2)
 	pip.position = Vector3(6, 0, 2)
-	_check(not trail.step(pip), "A pip off the floor prints nothing")
+	_check(trail.step(pip), "A pip off any floor (a bridge) prints")
 	pip.position = Vector3(2, 0, 2)
 	pip.hide()
 	_check(not trail.step(pip), "A hidden pip prints nothing")
