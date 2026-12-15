@@ -13,8 +13,6 @@ extends RefCounted
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
-const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
-const Orchard = preload("res://presentation/kit/orchard_surface.gd")
 const DashedBox = preload("res://presentation/kit/dashed_box.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const PollenHistory = preload("res://services/pollen_history.gd")
@@ -27,6 +25,7 @@ const PLUM_INK := Color("7a3a64")
 const DOT_EMPTY := Color("dcd3c0")
 const RING := Color("b8ad95")
 const BADGE := 50.0
+const ART_DIR := "res://assets/ui/goals/"
 ## Goals listed before the link opens them all.
 const FEW := 6
 const ROW_SIZE := 18
@@ -61,7 +60,7 @@ static func row(goal: Dictionary) -> Control:
 	line.add_theme_constant_override("separation", 16)
 	var paid := bool(goal.get("paid", false))
 	var live := bool(goal.get("live", true))
-	line.add_child(_paid_badge() if paid else _amount_badge(int(goal.fruits)))
+	line.add_child(_badge(str(goal.id), paid))
 	var words := VBoxContainer.new()
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -79,45 +78,51 @@ static func row(goal: Dictionary) -> Control:
 	elif not paid and live and int(goal.get("goal", 1)) > 1:
 		words.add_child(Steps.new(int(goal.goal), int(goal.get("progress", 0))))
 	if paid: line.add_child(_paid_amount(int(goal.fruits)))
+	else: line.add_child(_to_earn(int(goal.fruits)))
 	if not live and not paid: line.modulate.a = GREYED
 	return line
 
-## The round plum badge with the Fruit in it.
-static func _paid_badge() -> Control:
-	var badge := PanelContainer.new()
-	badge.name = "FruitGoalPaid"
+## The goal's own art (assets/ui/goals/<id>.png, the Play Games and Game Center
+## icon) in a round badge: in full colour once paid, faded in a dashed ring while
+## still to reach. A goal with no art keeps a plain plum disc.
+static func _badge(id: String, paid: bool) -> Control:
+	var badge := Control.new()
+	badge.name = "FruitGoalPaid" if paid else "FruitGoalAmount"
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.custom_minimum_size = Vector2(BADGE, BADGE)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var disc := Orchard.flat(int(BADGE / 2.0), Orchard.PLUM_DARK, Orchard.PLUM_LIGHT)
-	disc.shadow_color = Color(0, 0, 0, 0.18)
-	disc.shadow_size = 4
-	disc.shadow_offset = Vector2(0, 2)
-	badge.add_theme_stylebox_override("panel", disc)
-	var centre := CenterContainer.new()
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.add_child(centre)
-	centre.add_child(CurrencyMark.make(CurrencyMark.FRUITS, 30.0))
+	var art := TextureRect.new()
+	art.name = "FruitGoalArt"
+	art.texture = _art(id)
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_SCALE
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if not paid: art.modulate = Color(1, 1, 1, 0.42)
+	badge.add_child(art)
+	if not paid:
+		var ring := Panel.new()
+		ring.set_anchors_preset(Control.PRESET_FULL_RECT)
+		ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var box := DashedBox.new()
+		box.radius = BADGE / 2.0
+		box.color = RING
+		box.dash = 4.0
+		box.gap = 3.0
+		ring.add_theme_stylebox_override("panel", box)
+		badge.add_child(ring)
 	return badge
 
-## The Fruits a goal pays, in a dashed circle.
-static func _amount_badge(fruits: int) -> Control:
-	var badge := PanelContainer.new()
-	badge.name = "FruitGoalAmount"
-	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.custom_minimum_size = Vector2(BADGE, BADGE)
-	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var ring: StyleBox = DashedBox.new()
-	ring.radius = BADGE / 2.0
-	ring.color = RING
-	ring.dash = 4.0
-	ring.gap = 3.0
-	badge.add_theme_stylebox_override("panel", ring)
-	var amount := ShopKit.text(PollenMoney.grouped(fruits), 17, SOFT_INK, ShopKit.bold_font())
-	amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	amount.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	badge.add_child(amount)
-	return badge
+static func _art(id: String) -> Texture2D:
+	var path := ART_DIR + id + ".png"
+	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+
+## "+10" in soft ink: what a goal still to reach pays.
+static func _to_earn(fruits: int) -> Control:
+	var amount := ShopKit.text(PlayerCopy.FRUIT_GOAL_PAID % PollenMoney.grouped(fruits), 16, SOFT_INK, ShopKit.bold_font())
+	amount.name = "FruitGoalToEarn"
+	amount.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return amount
 
 ## "✓ +10" in plum.
 static func _paid_amount(fruits: int) -> Control:
