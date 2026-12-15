@@ -40,7 +40,9 @@ const DELTA := 1.0 / 60.0
 const SUITES := {
 	"world_fingerprint": ["first-steps@2", "relay-isles@3", "the-wishing-well@2", "turn-of-the-tide@3"],
 	"world_fingerprint_physical": ["high-and-low@2", "rolling-home@2", "a-house-for-two@2"],
+	"world_fingerprint_falls": ["the-falls@1"],
 	"world_fingerprint_journey": ["conservatory@2", "long-way-home@3", "sleeping-lighthouse@3"],
+	"world_fingerprint_marsh": ["fog-marsh@1"],
 }
 ## Properties never fingerprinted on resources: identity and bookkeeping only.
 const SKIPPED_PROPERTIES := ["resource_local_to_scene", "resource_path", "resource_name", "resource_scene_unique_id", "script"]

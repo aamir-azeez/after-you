@@ -27,7 +27,7 @@ const WRITE_ARGUMENT := "--write-golden"
 const WRITE_ENV := "AFTER_YOU_WRITE_GOLDEN"
 
 ## Chapters whose registry outputs, replays, worlds and sounds are pinned.
-const GOLDEN_KEYS: Array[String] = ["first-steps@2", "relay-isles@3", "high-and-low@2", "rolling-home@2", "a-house-for-two@2", "conservatory@2", "the-wishing-well@2", "long-way-home@3", "sleeping-lighthouse@3", "turn-of-the-tide@3"]
+const GOLDEN_KEYS: Array[String] = ["first-steps@2", "relay-isles@3", "high-and-low@2", "rolling-home@2", "a-house-for-two@2", "conservatory@2", "the-wishing-well@2", "long-way-home@3", "sleeping-lighthouse@3", "turn-of-the-tide@3", "the-falls@1", "fog-marsh@1"]
 ## Registered chapters not pinned yet: the unreleased ones (released: false in
 ## their descriptor), so the goldens ignore a chapter in development. It moves
 ## to GOLDEN_KEYS when it ships: add its fixture chain to test_replay_golden.gd

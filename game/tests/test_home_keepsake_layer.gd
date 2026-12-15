@@ -169,7 +169,7 @@ func _check_states_and_updates() -> void:
 	var baked: Array = world.contact_shadows._still
 	var from_outline := baked.filter(func(entry: Array) -> bool: return is_instance_valid(entry[0]) and (entry[0] == next or next.is_ancestor_of(entry[0]) or (entry[0] as Node).is_ancestor_of(next)))
 	_check(not baked.is_empty() and from_outline.is_empty(), "The bake Home draws grounds the earned keepsakes and nothing of an outline")
-	_check(stage._keepsake_count.text == "Keepsakes 2 / %d · Upgrades 2 / %d · Hard 1 / 10" % [States.entries().size(), States.states(States.entries(), [], {}, true).upgrades[1]], "The count line: %s" % stage._keepsake_count.text)
+	_check(stage._keepsake_count.text == "Keepsakes 2 / %d · Upgrades 2 / %d · Hard 1 / 12" % [States.entries().size(), States.states(States.entries(), [], {}, true).upgrades[1]], "The count line: %s" % stage._keepsake_count.text)
 	# Unchanged marks rebuild nothing, even as fresh copies, and a burst rebuilds once.
 	var builds: int = layer.builds
 	for repeat in range(4): stage.set_keepsakes(items.duplicate(true))

@@ -123,6 +123,55 @@
 				"stage_id": "bring-it-home"
 			}
 		],
+		"the-falls@1": [
+			{
+				"a": [
+					"37 bridge_opened_water bridge_opened:stones|bridge_opened:stones",
+					"37 valve_turned selector:pool|selector:pool",
+					"37 water_fall water:pool|water"
+				],
+				"b": [
+					"37 bridge_opened_water bridge_opened:stones|bridge_opened:stones",
+					"37 valve_turned selector:pool|selector:pool",
+					"37 water_fall water:pool|water",
+					"242 item_up_paper_1 b|item_taken:pipsport",
+					"387 item_down_paper_1 b|item_put:pipsport",
+					"534 bridge_opened_water bridge_opened:footbridge|bridge_opened:footbridge",
+					"534 pad_pressed pad:pan|pad:pan"
+				],
+				"stage_id": "foot-of-the-falls"
+			},
+			{
+				"a": [],
+				"b": [
+					"413 item_down_paper_1 b|item_put:pipsport"
+				],
+				"stage_id": "the-old-mill"
+			},
+			{
+				"a": [
+					"193 item_down_paper_1 a|item_put:pipsport",
+					"318 bridge_opened_water bridge_opened:rope-bridge|bridge_opened:rope-bridge",
+					"318 pad_pressed pad:crank|pad:crank",
+					"710 item_drifted:pipsport a|item_drifted:pipsport"
+				],
+				"b": [
+					"193 item_down_paper_1 b|item_put:pipsport",
+					"318 bridge_opened_water bridge_opened:rope-bridge|bridge_opened:rope-bridge",
+					"318 pad_pressed pad:crank|pad:crank",
+					"710 item_drifted:pipsport b|item_drifted:pipsport",
+					"906 item_up_paper_1 b|item_taken:pipsport",
+					"994 item_placed b|item_put:pipsport",
+					"1019 pad_pressed pad:east-crank|pad:east-crank"
+				],
+				"stage_id": "behind-the-falls"
+			},
+			{
+				"a": [],
+				"b": [],
+				"stage_id": "the-last-stones"
+			}
+		],
 		"the-wishing-well@2": [
 			{
 				"a": [

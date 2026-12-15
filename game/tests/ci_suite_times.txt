@@ -531,7 +531,9 @@ when_label 0.3
 worker_quit 17.7
 world_cover 10.7
 world_fingerprint 52.3
+world_fingerprint_falls 60.0
 world_fingerprint_journey 79.3
+world_fingerprint_marsh 60.0
 world_fingerprint_physical 31.3
 world_kit 7.3
 world_looks 37.7

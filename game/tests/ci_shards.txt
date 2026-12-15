@@ -551,7 +551,9 @@ when_label 2
 worker_quit 2
 world_cover 3
 world_fingerprint 2
+world_fingerprint_falls 2
 world_fingerprint_journey 1
+world_fingerprint_marsh 2
 world_fingerprint_physical 2
 world_kit 3
 world_looks 2
