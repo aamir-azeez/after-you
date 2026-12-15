@@ -254,6 +254,8 @@ static func _style(button: Button, fill: Color) -> void:
 ## The XP bar: a rounded track and its fill, drawn once per resize.
 class Bar extends Control:
 	var fill := 0.0
+	## The fill's colour; the XP bar keeps its green.
+	var fill_color := BAR_FILL
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -263,4 +265,4 @@ class Bar extends Control:
 		var radius := int(minf(size.y * 0.4, 5.0))
 		draw_style_box(ThemeRules.rounded(BAR_BACK, radius), Rect2(Vector2.ZERO, size))
 		var filled := clampf(fill, 0.0, 1.0) * size.x
-		if filled > 0.0: draw_style_box(ThemeRules.rounded(BAR_FILL, mini(radius, int(filled / 2.0))), Rect2(Vector2.ZERO, Vector2(filled, size.y)))
+		if filled > 0.0: draw_style_box(ThemeRules.rounded(fill_color, mini(radius, int(filled / 2.0))), Rect2(Vector2.ZERO, Vector2(filled, size.y)))
