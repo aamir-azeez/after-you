@@ -11,11 +11,11 @@ const OwnLook = preload("res://services/own_look.gd")
 signal pressed
 
 ## Home's size steps (home_menu.gd DENSITIES); the avatar is drawn in fractions of its diameter, as on the
-## owner-approved board (profile-concepts-1213 v3-board-2-home): a ring 7.3% thick, the picture 78% wide, a
+## owner-approved board (profile-concepts-1213 v3-board-2-home): a ring 9% thick, the picture 78% wide, a
 ## round level badge at the bottom right.
 const DIAMETER := 96.0
-const RING_CENTER := 0.4375
-const RING_WIDTH := 0.0729
+const RING_CENTER := 0.455
+const RING_WIDTH := 0.09
 const PICTURE := 0.78
 const BADGE_H := 0.27
 const BADGE_MIN_W := 0.3125
@@ -34,6 +34,7 @@ var level := 0
 var progress := 0.0
 var _pip: PipAvatar
 var _clip: Panel
+var _badge: Control
 var _store: RefCounted = null
 var _server := ""
 var _owner := ""
@@ -57,6 +58,12 @@ func _init() -> void:
 	_pip.name = "HomeAvatarPip"
 	_pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_clip.add_child(_pip)
+	# The level badge is its own layer above the picture, so the pip never covers it.
+	_badge = Control.new()
+	_badge.name = "HomeAvatarBadge"
+	_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_badge.draw.connect(_draw_badge)
+	add_child(_badge)
 	set_diameter(DIAMETER)
 
 func diameter() -> float:
@@ -74,16 +81,19 @@ func set_diameter(value: float) -> void:
 	_clip.add_theme_stylebox_override("panel", mask)
 	_clip.size = Vector2(picture, picture)
 	_clip.position = Vector2(value, value) * 0.5 - _clip.size * 0.5
+	_badge.size = Vector2(value, value)
 	var fit := picture / PIP_FIT
 	_pip.size = PIP_SIZE * fit
 	_pip.position = Vector2((picture - _pip.size.x) * 0.5, fit)
 	queue_redraw()
+	_badge.queue_redraw()
 
 ## Shows `new_level` (0 hides the ring and number) and the fill toward the next.
 func set_level(new_level: int, new_progress: float = 0.0) -> void:
 	level = maxi(new_level, 0)
 	progress = clampf(new_progress, 0.0, 1.0)
 	queue_redraw()
+	_badge.queue_redraw()
 
 ## The level the shared store (services/player_level.gd) keeps for this player, and it follows that store's changes
 ## until the avatar is freed. The ring stays hidden offline (`live` false), while the server counts no levels for
@@ -137,9 +147,9 @@ func _draw() -> void:
 		draw_arc(middle, radius, start, end, maxi(int(steps * progress), 3), UiTokens.MINT, width, true)
 		# Round ends, as the board's ring has.
 		for angle: float in [start, end]: draw_circle(middle + Vector2.from_angle(angle) * radius, width * 0.5, UiTokens.MINT)
-	_draw_badge()
 
 func _draw_badge() -> void:
+	if not ring_visible(): return
 	var d := _diameter
 	var f: Font = font if font != null else get_theme_default_font()
 	var size := maxi(roundi(d * BADGE_FONT), 8)
@@ -156,6 +166,6 @@ func _draw_badge() -> void:
 	round_box.set_border_width_all(ceili(edge))
 	round_box.set_corner_radius_all(ceili(h * 0.5))
 	round_box.anti_aliasing = true
-	draw_style_box(round_box, box)
+	_badge.draw_style_box(round_box, box)
 	var baseline := box.get_center().y + (f.get_ascent(size) - f.get_descent(size)) * 0.5
-	draw_string(f, Vector2(box.get_center().x - text_w * 0.5, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, UiTokens.INK)
+	_badge.draw_string(f, Vector2(box.get_center().x - text_w * 0.5, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, UiTokens.INK)
