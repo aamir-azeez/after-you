@@ -554,7 +554,7 @@ func _add_partner_friend(room: Dictionary, partner: String) -> void:
 func _stranger_room(room: Dictionary) -> bool:
 	return queue_on() and queue().stranger_room("friend", str(room.get("room_id", "")))
 
-## Report or block from a stranger-matched room's menu: the one safety page, with the room named, as a relay room opens it.
+## Report or block from a stranger-matched room's menu: the shared reasons page, with the room named.
 func _report_partner(room: Dictionary) -> void:
 	var hub := screen
 	if not is_open() or is_instance_valid(_safety_page) or not _stranger_room(room): return
@@ -565,6 +565,7 @@ func _report_partner(room: Dictionary) -> void:
 		_safety_page = null
 		if is_instance_valid(hub): hub.refresh()
 	_safety_page = SafetyScreen.new(Safety.new(host.api, host._relay_identity, null, Callable(), host._room_context_factory()), context, done, done)
+	_safety_page.open_on = "report"
 	hub.add_child(_safety_page)
 
 ## A member's name on a room's card ("" for this player). In a public duel's room the partner

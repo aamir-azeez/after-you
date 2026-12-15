@@ -1648,13 +1648,11 @@ const PHOTO_RESUME_TITLE := "Your photo is waiting"
 const PHOTO_RESUME_BODY := "After You closed while the camera was open. Open the room to send the photo with your turn."
 const PHOTO_RESUME_MISSING_BODY := "After You closed while the camera was open. Open the room to take the photo again."
 const PHOTO_RESUME_OPEN := "Open room"
-# Room options section headings (owner approved 2026-10-18).
-const ROOM_OPTIONS_INVITE := "Invite"
-const ROOM_OPTIONS_TURNS := "Turns"
-const ROOM_OPTIONS_SAFETY := "Safety"
-## The way to report or block a room partner: the Room options row and the pause cards' flag.
+## The way to report or block a room partner: the pause cards' flag and a card's Report or block row.
 const REPORT_OR_BLOCK := "Report or block player"
-const ROOM_OPTIONS_PARTNER := "Friends"
+## The two icon buttons beside the partner's name on the room panel (their tooltips and names).
+const ROOM_REPORT := "Report player"
+const ROOM_BLOCK := "Block player"
 # A friend's redo request in Together rooms (presentation/redo_flow.gd,
 # presentation/redo_home_card.gd). %s is the friend's name.
 const REDO_ASK := "Ask for a redo"

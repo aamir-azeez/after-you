@@ -433,7 +433,7 @@ func _pause() -> void:
 	var card: VBoxContainer = controls.card(_words.paused, _words.paused_body)
 	card.add_child(controls.button_for("resume", _resume))
 	card.add_child(controls.button_for("replay", _start))
-	if not _board_run(): controls.card_report(_open_safety)
+	if not _board_run(): controls.card_report(_open_report)
 	card.add_child(controls.button_for("back", _leave))
 
 ## The next part of the replay goes on skipping when Skip to end is under way.
@@ -466,7 +466,7 @@ func _show_finished() -> void:
 	if is_instance_valid(strip): strip.clear()
 	var card: VBoxContainer = controls.card(_words.done, _words.done_body)
 	card.add_child(controls.button_for("replay", _start))
-	if not _board_run(): card.add_child(controls.button(PlayerCopy.REPORT_OR_BLOCK, _open_safety))
+	if not _board_run(): card.add_child(controls.button(PlayerCopy.REPORT_OR_BLOCK, _open_report))
 	card.add_child(controls.button_for("back", _leave))
 
 func _process(delta: float) -> void:
@@ -556,15 +556,21 @@ func _report_photo(reference: Dictionary) -> void:
 	_safety_photos = [reference.photo.duplicate(true)]
 	_open_safety()
 
-func _open_safety() -> void:
+## Report on the card: the shared reasons page over the replay.
+func _open_report() -> void:
+	_open_safety("report")
+
+## `open_on` "report" opens the reasons straight away; "" opens the community page (a photo's report).
+func _open_safety(open_on: String = "") -> void:
 	if not _current() or is_instance_valid(_safety_screen) or _board_run(): return
 	var peer: String = entry.room.guest_id if entry.room.host_id == _binding.player_id else entry.room.host_id
-	var room := {"room_family": "relay", "room_id": entry.room.room_id, "peer_id": peer, "photos": _safety_photos.duplicate(true)}
+	var room := {"room_family": "relay", "room_id": entry.room.room_id, "peer_id": peer, "photos": [] if not open_on.is_empty() else _safety_photos.duplicate(true)}
 	running = false
 	mode = "safety"
 	if is_instance_valid(strip): strip.clear()
 	controls.visible = false
 	_safety_screen = SafetyScreen.new(Safety.new(api, identity, null, Callable(), context_factory), room, _close_safety, func(): blocked_exit = true; _leave())
+	_safety_screen.open_on = open_on
 	add_child(_safety_screen)
 
 func _close_safety() -> void:

@@ -1,7 +1,6 @@
 extends RefCounted
 ## The room's friend strip: the friend's avatar, name and status line. It tops
-## the wide room panel and, with the stage line, is Room options' card. Before
-## a friend joins it shows a quiet placeholder avatar and the caller's title.
+## the wide room panel. Before a friend joins it shows a quiet placeholder avatar and the caller's title.
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const FriendPip = preload("res://presentation/kit/friend_pip.gd")
 const USERS_ICON = preload("res://assets/ui/social/users.svg")
@@ -43,22 +42,6 @@ static func line(text: String) -> Label:
 	label.add_theme_font_size_override("font_size", 16)
 	label.add_theme_color_override("font_color", MUTED)
 	return label
-
-## Room options' card: the strip on a darker panel, the stage line at its right.
-static func card(strip: HBoxContainer, stage_line: String) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.name = "RoomFriendCard"
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", ControlTheme.padded(ControlTheme.rounded(Color("173f39"), 16, Color("3f6b61")), 16.0, 12.0))
-	if not stage_line.is_empty():
-		var stage := line(stage_line)
-		stage.name = "RoomFriendCardStage"
-		stage.autowrap_mode = TextServer.AUTOWRAP_OFF
-		stage.add_theme_font_size_override("font_size", 18)
-		stage.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		strip.add_child(stage)
-	panel.add_child(strip)
-	return panel
 
 static func _avatar(friend_id: String, size: float, friend_hosts: bool) -> Control:
 	if not friend_id.is_empty():

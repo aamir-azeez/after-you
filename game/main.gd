@@ -281,7 +281,7 @@ var fruit_unlock_toasts: FruitUnlockToasts = _host_fruit_unlock_toasts()
 # End of Fruits page and play.
 ## Play Solo: the Chapters page and which chapter a card opens.
 var journey_flow: JourneyFlow = _host_journey_flow()
-## Adding a room partner as a friend (room options and the room list's menu).
+## Adding a room partner as a friend (the room list's menu).
 var partner_friends: RefCounted = PartnerFriends.new(_names_scope, _friends_client)
 ## Sends Pollen claims that wait and reads the wallet when this phone has none
 ## (services/pollen_client.gd): when the server's capabilities are read, and on resume.

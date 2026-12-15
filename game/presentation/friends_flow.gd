@@ -253,6 +253,9 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 		if can_report_friend(row): page.report_player = func() -> void: _report_friend(page, friend)
 	elif can_report_player(report_id):
 		page.report_player = func() -> void: _report_friend(page, report_id)
+		# A friend met in a duel or room can be blocked from here too: Block needs their row on the Friends list.
+		var known := _friend_row(report_id)
+		if not known.is_empty(): page.block_player = func() -> String: return await _block_friend(known)
 	elif can_report_seat(seat_report):
 		page.report_player = func() -> void: _report_friend(page, "", seat_report)
 	page.notice.connect(host.notification_flow.friends_notice)
@@ -272,13 +275,17 @@ func show_profile_over(over: Node, ref: String, layer_above: int = 70, report_id
 	page.layer = layer_above
 	return page
 
+## The accepted Friends row of `id` on the list this phone last read; {} when there is none.
+func _friend_row(id: String) -> Dictionary:
+	var client: RefCounted = host._friends_client(false)
+	if client == null or id.is_empty(): return {}
+	for row: Dictionary in client.view().get("friends", []):
+		if row.player_id == id and row.get("status") == "accepted": return row
+	return {}
+
 ## Whether `id` is an accepted friend on the list this phone last read.
 func is_friend(id: String) -> bool:
-	var client: RefCounted = host._friends_client(false)
-	if client == null or id.is_empty(): return false
-	for row: Dictionary in client.view().get("friends", []):
-		if row.player_id == id and row.get("status") == "accepted": return true
-	return false
+	return not _friend_row(id).is_empty()
 
 ## Asks `id` to be a friend (the friend request every Add friend sends); true once it went.
 func befriend(id: String) -> bool:
@@ -309,17 +316,22 @@ func can_report_player(id: String) -> bool:
 func can_report_seat(seat_report: Dictionary) -> bool:
 	return not seat_report.is_empty() and host.relay_session != null and host.relay_session.seat_report_supported()
 
-## Report from a friend's profile: the safety page opens on the reasons, then confirms or says why not; the profile
-## waits behind it and Report stays usable after a failed send.
+## Report from any player's overview, whatever opened it (Friends, a duel result, a room, a board): the safety page
+## opens in the overview's own parent and ABOVE it (layer), so it is the top-most input owner; the overview waits
+## hidden behind it and comes back on Cancel, Back or a sent report. Nothing opens without a live overview.
 func _report_friend(page: CanvasLayer, friend: String, seat_report: Dictionary = {}) -> void:
-	if not is_open() or is_instance_valid(_safety_page): return
+	if is_instance_valid(_safety_page) and not _safety_page.is_queued_for_deletion(): return
+	if not is_instance_valid(page) or not page.is_inside_tree() or host.application_backgrounded: return
 	page.visible = false
 	var back := func() -> void:
 		if is_instance_valid(page): page.visible = true
 	_safety_page = SafetyScreen.new(Safety.new(host.api, host._relay_identity), {}, back, back)
 	_safety_page.friend_id = friend
 	_safety_page.seat_report = seat_report
-	screen.add_child(_safety_page)
+	page.get_parent().add_child(_safety_page)
+	# Its _ready sets layer 50, the Friends screen's own layer (a tie that tree order does not settle across
+	# parents): raise it over the overview after that, or the reasons draw behind Friends and eat the taps.
+	_safety_page.layer = page.layer + 10
 
 ## A leaderboard run's replay in the shared replay viewer, full screen as Replays
 ## plays one (presentation/shared_replay_launch.gd). Friends and the board hide

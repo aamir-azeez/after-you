@@ -37,6 +37,8 @@ class OverviewHost extends FlowHost:
 
 ## Friends as the flow opens a page over it.
 class FriendsStub extends CanvasLayer:
+	func _init() -> void:
+		layer = 50  # friends_screen.gd's own layer
 	func open_overlay(page: CanvasLayer) -> void:
 		add_child(page)
 
@@ -177,6 +179,7 @@ func _run() -> void:
 	_check(posts[-1].room_family == "duel" and posts[-1].duel.seat == 1 and not str(posts[-1]).contains(PEER) and _text(seat_screen).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "The seat goes as a duel report with no player id, and it says received")
 	seat_screen.close()
 	await _overview()
+	await _entry_points()
 	print("Friend report ui: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -241,5 +244,80 @@ func _overview() -> void:
 		if not is_instance_valid(page): break
 		await process_frame
 	_check(posts.has({"blocked": PEER}) and not is_instance_valid(page) and host.notification_flow.lines.has(PlayerCopy.PROFILE_BLOCKED), "Block sends, the overview closes and says so")
+	host.queue_free()
+	await process_frame
+
+## Report from every place the overview opens (Friends, a duel result or room hub through show_profile_over, a stranger
+## by seat): the reasons page is visible, in the overview's parent and above its layer (so it owns the taps, not the
+## screen under it), Cancel brings the overview back, a reason sends and says so, and the overview never closes.
+func _entry_points() -> void:
+	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
+	session.capabilities = {"profiles_version": 1.0, "friend_report_version": 1.0, "seat_report_version": 1.0}
+	var host := OverviewHost.new(session)
+	host.api = Api.new()
+	host.api.answer = _transport
+	root.add_child(host)
+	host.add_child(host.api)
+	host.add_child(host.notification_flow)
+	var flow := FriendsFlow.new(host)
+	host.add_child(flow)
+	flow.screen = FriendsStub.new()
+	host.add_child(flow.screen)
+	var row := {"player_id": PEER, "request_id": "RRRRRRRRRRRRRRRRRRRRRR", "status": "accepted", "username": null}
+	var result_screen := CanvasLayer.new()
+	result_screen.layer = 50
+	host.add_child(result_screen)
+	var seat := {"board": "relay-isles@3", "duel_id": "ab12".repeat(8), "seat": 1}
+	var cases := [
+		["Friends list", func() -> CanvasLayer:
+			flow.open_profile(PEER, false, row)
+			return flow._profile_page],
+		["duel or room by id", func() -> CanvasLayer: return flow.show_profile_over(result_screen, PEER, 70, PEER)],
+		["duel stranger by seat", func() -> CanvasLayer: return flow.show_profile_over(result_screen, PEER, 70, "", seat)],
+	]
+	for entry: Array in cases:
+		var label: String = entry[0]
+		var page: CanvasLayer = entry[1].call()
+		_check(page != null, "%s: the overview opens" % label)
+		if page == null: continue
+		for _i in 120:
+			if page.state() == "ready": break
+			await process_frame
+		var report: Button = page.find_child("ProfileReport", true, false)
+		_check(report != null, "%s: the overview has Report" % label)
+		if report == null: continue
+		var sent := posts.size()
+		report.pressed.emit()
+		var safety: CanvasLayer = flow._safety_page
+		_check(is_instance_valid(safety) and safety.visible and safety.is_inside_tree() and safety.get_parent() == page.get_parent(), "%s: the reasons page is up in the overview's parent" % label)
+		if not is_instance_valid(safety): continue
+		await _settle(safety)
+		var under: Node = page.get_parent()
+		_check(safety.layer > page.layer and (not under is CanvasLayer or safety.layer > (under as CanvasLayer).layer), "%s: the reasons draw above the overview and the screen under it" % label)
+		_check(not page.visible and _button(safety, "Threats or harassment") != null, "%s: the overview waits hidden, the reasons show" % label)
+		_button(safety, "Cancel").pressed.emit()
+		await _settle(page)
+		_check(page.visible and (not is_instance_valid(flow._safety_page) or flow._safety_page.is_queued_for_deletion()), "%s: Cancel returns to the overview" % label)
+		report.pressed.emit()
+		safety = flow._safety_page
+		await _settle(safety)
+		_button(safety, "Hateful content").pressed.emit()
+		await _settle(safety)
+		_check(posts.size() == sent + 1 and _text(safety).contains(PlayerCopy.SAFETY_SCREEN_258F2B933FD3), "%s: a reason sends and says it was received" % label)
+		_button(safety, "Back").pressed.emit()
+		await _settle(page)
+		_check(page.visible and is_instance_valid(page) and not page.is_queued_for_deletion(), "%s: Back shows the overview again" % label)
+		page.close()
+		await process_frame
+	# A room's own Report (the hub, a room panel) opens under a screen on layer 50: it still draws and takes taps above it.
+	var under := CanvasLayer.new()
+	under.layer = 50
+	root.add_child(under)
+	var room_safety: CanvasLayer = Screen.new(Client.new(null, _identity, Store.new("user://friend-report-ui-room-" + str(Time.get_ticks_usec())), _transport), {"room_family": "relay", "room_id": "RRRRRRRRRRRRRRRRRRRRRR", "peer_id": PEER, "photos": []})
+	room_safety.open_on = "report"
+	under.add_child(room_safety)
+	await _settle(room_safety)
+	_check(room_safety.layer > under.layer and _button(room_safety, "Threats or harassment") != null and _button(room_safety, "Read community rules") == null, "A room's Report opens on the reasons, above the screen it was opened from")
+	under.queue_free()
 	host.queue_free()
 	await process_frame

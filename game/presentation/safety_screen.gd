@@ -17,6 +17,9 @@ var terms_only := false
 var friend_id := ""
 ## A public duel stranger's seat {board, duel_id, seat} when the page opens on their report (a duel result's profile); the server names no id.
 var seat_report: Dictionary = {}
+## A room's Report or Block button (room context): "report" opens on the reasons, "block" on the question, over the
+## screen it was opened from, never on the community page ("" = that page, as Settings opens it). Cancel closes.
+var open_on := ""
 var _closed: Callable
 var _blocked: Callable
 var _root: Control
@@ -42,6 +45,11 @@ func _init(service: RefCounted = null, room: Dictionary = {}, on_closed: Callabl
 
 func _ready() -> void:
 	layer = 50
+	# Over the screen it was opened from: an ancestor canvas layer at 50 or more (Friends, the room hub) is a tie
+	# that tree order does not settle across parents, and the page would draw and take taps behind it.
+	var above := get_parent()
+	while above != null and not above is CanvasLayer: above = above.get_parent()
+	if above is CanvasLayer: layer = maxi(layer, (above as CanvasLayer).layer + 10)
 	_owner_context = client._context()
 	_root = Control.new()
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -88,7 +96,8 @@ func _ready() -> void:
 	scroll.add_child(_content)
 	SafeArea.watch(self, _layout)
 	_layout()
-	if _direct(): _page = "report"
+	if not _owner_context.is_empty() and not Client.valid_room(context): open_on = ""
+	if _direct(): _page = open_on if open_on in ["report", "block"] else "report"
 	_render()
 	if not _owner_context.is_empty(): await _load()
 
@@ -147,11 +156,14 @@ func _render() -> void:
 		for reason: Array in REASONS: _button(reason[0], func(): _report(reason[1]))
 		_button("Cancel", close if _direct() else func(): _page = "home"; _render())
 		return
+	if _page == "done":
+		_button("Back", close)
+		return
 	if _page == "block":
 		_label("Block this player?", 25)
 		_label(PlayerCopy.photo_words(PlayerCopy.SAFETY_SCREEN_2FEE2DCBAAB6, PlayerCopy.SAFETY_SCREEN_2FEE2DCBAAB6_NO_PHOTOS))
 		_button("Block player", _block)
-		_button("Cancel", func(): _page = "home"; _render())
+		_button("Cancel", close if open_on == "block" else func(): _page = "home"; _render())
 		return
 	if _page == "clear_report":
 		_label(PlayerCopy.SAFETY_SCREEN_9922536928E7, 25)
@@ -180,12 +192,10 @@ func _render() -> void:
 			if client.retry_helps: _button("Retry same report", func(): _report_request(true))
 			_button("Clear local report request…", func(): _page = "clear_report"; _render())
 		if Client.valid_room(context):
-			_button("Report this player", func(): _photo = null; _page = "report"; _render(), pending.is_empty())
 			var photos: Array = context.get("photos", [])
 			for index in range(photos.size()):
 				var photo: Dictionary = photos[index].duplicate(true)
 				_button("Report photo " + str(index + 1), func(): _photo = photo; _page = "report"; _render(), pending.is_empty())
-			_button("Block this player…", func(): _page = "block"; _render())
 		var blocked: Array = client.blocked_players()
 		if not blocked.is_empty():
 			_label("Players you blocked", 25)
@@ -265,7 +275,7 @@ func _unblock_duel(handle: String) -> void:
 
 ## Whether the page opened straight on a profile's report (by id or by seat), not from the safety home.
 func _direct() -> bool:
-	return not friend_id.is_empty() or not seat_report.is_empty()
+	return not friend_id.is_empty() or not seat_report.is_empty() or not open_on.is_empty()
 
 func _report(reason: String) -> void:
 	if _busy or not _current(): return
@@ -277,7 +287,7 @@ func _report(reason: String) -> void:
 	else: ok = await client.report_friend(friend_id, reason)
 	if not _current(): return
 	_busy = false
-	_page = "home"
+	_page = "done" if _direct() else "home"
 	friend_id = ""
 	seat_report = {}
 	_message = PlayerCopy.SAFETY_SCREEN_258F2B933FD3 if ok else client.last_error
@@ -312,7 +322,7 @@ func _block() -> void:
 		elif _closed.is_valid(): _closed.call()
 		queue_free()
 	else:
-		_page = "home"
+		_page = "done" if _direct() else "home"
 		_message = client.last_error
 		_render()
 

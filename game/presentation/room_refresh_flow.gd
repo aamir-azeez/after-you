@@ -116,7 +116,7 @@ func context() -> String:
 func add_sync_status(card: VBoxContainer, only_when_delayed: bool = false) -> void:
 	host.online_sync_status = host._label(PlayerCopy.RELAY_PREVIEW_7A4E91C6BB33, 16)
 	host.online_sync_status.name = "RoomSyncStatus"
-	# The side panel keeps the routine cadence in Room options and shows only delays.
+	# The side panel shows only delays.
 	if only_when_delayed: host.online_sync_status.set_meta("only_when_delayed", true)
 	card.add_child(host.online_sync_status)
 	update_sync_status(Time.get_ticks_msec())
