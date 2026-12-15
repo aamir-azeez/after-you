@@ -10,7 +10,7 @@ extends RefCounted
 ##   badge:  the spirit expression on the ending's badge (spirit_look.gd); a
 ##           look without it shows the spirit's usual face.
 ##   picture: what the badge draws beside the spirit, one per kind (ending_badge.gd PICTURES): bubbles for
-##           a drowned spirit, spray for a fall, the item falling, floating away or thrown, a clock, a slip, a ring arrow.
+##           a drowned spirit, a pit for a fall, the item falling, floating off a dock or thrown, a clock, a padlock, a ring arrow.
 ##   rows:   the card's buttons, row by row: shared action ids
 ##           (action_buttons.gd), "redo" for the screen's redo actions
 ##           (Play last turn again, or a friend room's request) and "start_over"
@@ -23,14 +23,14 @@ extends RefCounted
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const KINDS := {
 	"drowned": {"badge": &"knocked_out", "picture": "bubbles", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
-	"fell": {"badge": &"dizzy", "picture": "splash", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
+	"fell": {"badge": &"dizzy", "picture": "fell_pit", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
 	"dropped": {"badge": &"surprised", "picture": "dropped", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
 	# The item drifts away while the beat plays, so it runs long enough to watch it go.
-	"floated": {"badge": &"surprised", "picture": "floated", "rows": [["try_again"], ["preview", "redo"]], "beat": 120},
+	"floated": {"badge": &"surprised", "picture": "float_dock", "rows": [["try_again"], ["preview", "redo"]], "beat": 120},
 	# A throw (the Throw ability) that came down in water or off the map.
 	"thrown": {"badge": &"surprised", "picture": "thrown", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
 	# Hard mode's own endings (hard_mode_view.gd REASON_KINDS): a turn the run could not keep, a stage started over.
-	"slipped": {"badge": &"surprised", "picture": "slipped", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
+	"slipped": {"badge": &"annoyed", "picture": "slip_lock", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
 	"started_over": {"badge": &"annoyed", "picture": "again", "rows": [["try_again"], ["preview", "redo"]], "beat": 30},
 	"last_turn": {"badge": &"sad", "picture": "clock", "rows": [["try_again"], ["preview", "redo"], ["start_over"]], "beat": 30},
 }
