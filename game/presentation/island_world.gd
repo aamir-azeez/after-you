@@ -1728,6 +1728,11 @@ func _present_stage_marks(state: Dictionary) -> void:
 func _marks_state(state: Dictionary) -> Dictionary:
 	return state
 
+## The line to show when `event` (one of `state`'s "refused" events) is a push into something the world can say
+## more about, such as a ramp the water spoils; "" for none (a world with such pieces overrides it).
+func refusal_note(_state: Dictionary, _event: Dictionary) -> String:
+	return ""
+
 ## Shows the snapshot on the route barriers; a new push into one (the
 ## snapshot's "refused") bumps the spirit back, and a step cut at a drop
 ## (kind EDGE) makes it teeter over the edge.

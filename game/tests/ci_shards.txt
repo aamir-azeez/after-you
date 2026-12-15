@@ -377,6 +377,7 @@ queue 2
 queue_report 2
 race_ghost 1
 race_ghost_2 1
+ramp_hint 2
 reaction_photos 3
 recent_rooms 2
 recorded_routes 3

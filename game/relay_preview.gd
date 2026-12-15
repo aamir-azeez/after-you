@@ -2512,6 +2512,7 @@ func advance_input(input: Dictionary) -> void:
 		_live_tries = turn_tries.start(_try_slot)
 	state = _refusals.annotate(state, input)
 	_wait().step(state, _sounds_of(state), mode == "play")
+	_note_refusals(state)
 	_run_player().step(int(state.tick))
 	_update_hud(state)
 	_ability_effects(state, before)
@@ -2756,11 +2757,24 @@ func _kept_ability_id() -> String:
 ## The first Record after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
 func _note_ability_change() -> void:
 	if _kept_ability() == null or not AbilityEquip.change_note_due(_ability_level_key()): return
+	_say(PlayerCopy.ABILITY_NEW_GAME_NOTE)
+
+## This screen's own pop-up line (the app's one toast look).
+func _say(line: String) -> void:
 	if not is_instance_valid(_ability_toast):
 		_ability_toast = Toast.new()
 		_ability_toast.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
 		add_child(_ability_toast)
-	_ability_toast.post(PlayerCopy.ABILITY_NEW_GAME_NOTE)
+	_ability_toast.post(line)
+
+## A push of the live pip the world can explain (a ramp the water spoils) says why in a pop-up: a refused tap
+## always shows its reason. Only the player's own turn speaks; the memory and replays stay quiet.
+func _note_refusals(state: Dictionary) -> void:
+	if mode != "play" or not is_instance_valid(world) or not world.has_method("refusal_note"): return
+	for event: Variant in state.get("refused", []):
+		if not event is Dictionary or str(event.get("slot", "")) != str(state.get("active_slot", "")): continue
+		var line: String = world.refusal_note(state, event)
+		if not line.is_empty(): _say(line)
 
 ## A level this screen opens that nothing was played or saved in yet, or that is finished, is new: it takes the ability
 ## worn now. Everything else (a retry, a taken-back turn, the next stage, a resume) keeps the one it started with.

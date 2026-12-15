@@ -241,12 +241,18 @@ static func desk(root: Node3D, spot: Dictionary) -> void:
 ## the colour its spot's `style` shows best on. Returns its node, which the
 ## world hides while the item rests there and pulses (pulse()) while it is missing.
 static func outline(root: Node3D, item_style: String, lift: float, style: String = "") -> Node3D:
+	return rect_outline(root, CarriedItemKit.FOOTPRINTS[item_style] + Vector2.ONE * OUTLINE_GROW, lift, style in OUTLINE_LIGHT_STYLES)
+
+## The same dotted outline round a flat rectangle of `size` (m, x by z) centred
+## under `root`, `lift` metres up: the one look for "something belongs here".
+## `light` draws it cream, for dark or watery ground; else ink. A ramp the water
+## spoils shows its deck this way (presentation/tide_world.gd).
+static func rect_outline(root: Node3D, size: Vector2, lift: float, light: bool = false) -> Node3D:
 	var node := Node3D.new()
 	node.name = "Outline"
 	node.position = Vector3(0, lift + 0.008, 0)
 	root.add_child(node)
-	var size: Vector2 = CarriedItemKit.FOOTPRINTS[item_style] + Vector2.ONE * OUTLINE_GROW
-	var material := Primitives.fresh_material(OUTLINE_CREAM if style in OUTLINE_LIGHT_STYLES else OUTLINE_INK, 1.0)
+	var material := Primitives.fresh_material(OUTLINE_CREAM if light else OUTLINE_INK, 1.0)
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
