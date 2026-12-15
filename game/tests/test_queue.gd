@@ -11,9 +11,12 @@ extends SceneTree
 ##   hidden with one volume and shown with two;
 ## - Duels: the queue card, "In N of 5 queues", the shortest wait, the pair line; with the capability off
 ##   the lobby is exactly as before;
+## - Match found anywhere in the menus (notification_flow.gd match_notice): the shared pop-up on Home, once
+##   per match across Later, Your rooms and a restart, a second match once, nothing over a level;
 ## - Play with a friend: the Public / Host a room switch, the queue row (Levels and a confirmed Leave),
 ##   nothing new while the capability is off; the Match found card.
 const QueueClient = preload("res://services/queue_client.gd")
+const NotificationFlow = preload("res://presentation/notification_flow.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
 const DuelKit = preload("res://presentation/duels/duel_kit.gd")
@@ -153,7 +156,13 @@ func _store(server: Server) -> RefCounted:
 func _meter(store: RefCounted) -> Dictionary:
 	return store.meter(SERVER, ME)
 
+## The shown marks are kept on disk: every test that announces starts and ends without them.
+func _forget_seen() -> void:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ExpiredGames.PATH))
+	QueueClient._shared = null
+
 func _run() -> void:
+	_forget_seen()
 	root.size = Vector2i(1280, 720)
 	_entries()
 	await _joins()
@@ -165,6 +174,8 @@ func _run() -> void:
 	await _chip_dots()
 	await _hub()
 	await _match_card()
+	await _match_popup()
+	_forget_seen()
 	DuelEnergy.use_shared(null)
 	print("AFTER YOU QUEUE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
@@ -316,6 +327,7 @@ func _out_of_order() -> void:
 	broken.queue_free()
 
 func _expiry_and_match() -> void:
+	_forget_seen()
 	var server := Server.new()
 	root.add_child(server)
 	_store(server)
@@ -594,3 +606,84 @@ func _match_card() -> void:
 	(again.find_child("MatchPlay", true, false) as Button).pressed.emit()
 	_check(played == ["later", "play"], "Play opens the match")
 	holder.queue_free()
+
+
+## What Main and the pop-up show the flow: a menu mode, a level, the queue's room flow.
+class PopupToast extends Node:
+	var lines: Array = []
+	func post(line: String, _icon: Variant = null, action_text: String = "", action: Callable = Callable(), _ready: Callable = Callable()) -> void:
+		lines.append({"line": line, "go": action_text, "action": action})
+
+class PopupHub extends Node:
+	var open := false
+	var played: Array = []
+	func queue_on() -> bool: return true
+	func is_open() -> bool: return open
+	func open_hub(_notice: String = "", _refresh: bool = true) -> void: open = true
+	func play_match(room_id: String) -> void: played.append(room_id)
+
+class PopupHost extends Node:
+	var api: Node
+	var mode := "home"
+	var relay_child: Node
+	var _chapter_opening: Node
+	var application_backgrounded := false
+	var toast: Node
+	var room_hub_flow: Node
+	func _match_notice_free() -> bool:
+		return not application_backgrounded and not is_instance_valid(relay_child) and not is_instance_valid(_chapter_opening) and mode in ["home", "settings", "wardrobe", "friends", "duels"]
+
+func _match_popup() -> void:
+	_forget_seen()
+	var server := Server.new()
+	root.add_child(server)
+	_store(server)
+	var host := PopupHost.new()
+	host.api = server
+	host.toast = PopupToast.new()
+	host.room_hub_flow = PopupHub.new()
+	root.add_child(host)
+	host.add_child(host.toast)
+	host.add_child(host.room_hub_flow)
+	var flow := NotificationFlow.new(host)
+	var client := QueueClient.shared(server, ME)
+	await client.join("friend", ["a"])
+	await client.join("friend", ["b"])
+	server.match_first("friend")
+	await flow._read_match()
+	var lines: Array = host.toast.lines
+	_check(lines.size() == 1 and lines[0].line == PlayerCopy.QUEUE_MATCH_TITLE and lines[0].go == PlayerCopy.QUEUE_MATCH_PLAY, "A match found on Home shows the shared pop-up there, with Play")
+	_check(not flow.match_notice() and lines.size() == 1, "The same match does not show twice, even asked again")
+	# Over a level: nothing, and the match waits for the menu.
+	server.match_first("friend")
+	host.relay_child = Node.new()
+	host.add_child(host.relay_child)
+	await client.read("friend")
+	await flow._read_match()
+	_check(not flow.match_notice() and lines.size() == 1, "Over a level the pop-up waits")
+	host.relay_child.free()
+	host.relay_child = null
+	_check(flow.match_notice() and lines.size() == 2, "Back in a menu the waiting match shows once")
+	# Later on the rooms screen, then reopening it: nothing, and the room stays in the list.
+	host.room_hub_flow.open = true
+	_check(not flow.match_notice(), "Your rooms has its own card, the pop-up stays out of it")
+	host.room_hub_flow.open = false
+	_check(client.announce("friend").is_empty(), "Reopening the rooms screen finds no match to announce")
+	_check(client.entries("friend").filter(func(item: Dictionary) -> bool: return item.state == "matched").size() == 2, "The matches stay as rooms in the list")
+	# A restart: a new client reads the same save.
+	QueueClient._shared = null
+	var again := QueueClient.shared(server, ME)
+	await again.read("friend")
+	_check(again.announce("friend").is_empty() and not flow.match_notice() and lines.size() == 2, "After a restart nothing shows again")
+	# A different match shows once.
+	await again.join("friend", ["c"])
+	server.match_first("friend")
+	await flow._read_match()
+	_check(lines.size() == 3 and not flow.match_notice() and lines.size() == 3, "A new match shows once")
+	# Play opens the room once, a tap again does nothing more.
+	lines[2].action.call()
+	await _frames(2)
+	_check(host.room_hub_flow.open and host.room_hub_flow.played.size() == 1, "Play opens the match's room in Your rooms")
+	host.free()
+	server.queue_free()
+	_forget_seen()

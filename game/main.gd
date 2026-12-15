@@ -846,6 +846,13 @@ func _read_capabilities_now() -> Variant:
 func _capabilities_read_allowed() -> bool:
 	return not is_instance_valid(relay_child) and not is_instance_valid(_chapter_opening) and mode in ["home", SettingsFlow.MODE_SETTINGS, WardrobeFlow.MODE_WARDROBE, PollenStoreFlow.MODE_POLLEN_STORE, FruitsPageFlow.MODE, PollenPlayFlow.MODE]
 
+## Match found (public Play with a friend) shows as the shared pop-up over these menus, never over a
+## level, a room, a replay or a chapter on its way in (presentation/notification_flow.gd match_notice). Your rooms has its own card.
+const MATCH_NOTICE_MODES := ["home", SettingsFlow.MODE_SETTINGS, WardrobeFlow.MODE_WARDROBE, PollenStoreFlow.MODE_POLLEN_STORE, FruitsPageFlow.MODE, PollenPlayFlow.MODE, FriendsFlow.MODE_FRIENDS, DuelsFlow.MODE_DUELS]
+
+func _match_notice_free() -> bool:
+	return not application_backgrounded and not is_instance_valid(relay_child) and not is_instance_valid(_chapter_opening) and mode in MATCH_NOTICE_MODES
+
 ## A tap on the player's own pip on the island: the Wardrobe, only while Home
 ## is free for a card (nothing over it, no turn, no held finger). False leaves
 ## the tap to the greeting.

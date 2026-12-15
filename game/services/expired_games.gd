@@ -25,6 +25,8 @@ const DUEL_NOBODY := "duel_nobody"
 const QUEUE_DUEL := "queue_duel"
 const QUEUE_FRIEND := "queue_friend"
 const INVITE := "invite"
+## Not a case to tell: the Match found popup was shown for this match (keep and seen only).
+const MATCH_SHOWN := "match_shown"
 const KINDS := [CHALLENGE_MINE, CHALLENGE_THEIRS, DUEL_STALLED, DUEL_NOBODY, QUEUE_DUEL, QUEUE_FRIEND, INVITE]
 
 ## Called with (kind, extra) when a game the player has not been told about expired.
@@ -69,6 +71,14 @@ static func words(kind: String, extra: Dictionary = {}) -> Dictionary:
 ## listener, or not a known case). `extra` is for the toast's words ({refunded: true} for a queue).
 static func note(owner: String, kind: String, id: String, extra: Dictionary = {}, path: String = PATH) -> bool:
 	if owner.is_empty() or id.is_empty() or not kind in KINDS or not listener.is_valid() or seen(owner, kind, id, path): return false
+	keep(owner, kind, id, path)
+	listener.call(kind, extra)
+	return true
+
+## Remembers that game `id` of case `kind` was shown to `owner`, in the same seen file (capped, atomic).
+## Also the Match found popup's "already shown" mark (services/queue_client.gd), which tells nothing more.
+static func keep(owner: String, kind: String, id: String, path: String = PATH) -> void:
+	if owner.is_empty() or id.is_empty() or seen(owner, kind, id, path): return
 	var held := _read(path)
 	var keys: Array = held.get(owner, [])
 	keys.append(key_of(kind, id))
@@ -77,8 +87,6 @@ static func note(owner: String, kind: String, id: String, extra: Dictionary = {}
 	while held.size() >= MAX_PLAYERS: held.erase(held.keys()[0])
 	held[owner] = keys
 	AtomicFile.write_text(path, JSON.stringify(held))
-	listener.call(kind, extra)
-	return true
 
 ## A duel view read from the lobby: tells its expiry when it has one, and returns whether it did.
 ## The case follows the server's own word: a challenge nobody answered (`status` expired; `mine` 0 sent it),
