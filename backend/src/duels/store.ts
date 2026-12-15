@@ -4,7 +4,7 @@ import type { CheckpointV2 } from "../v2/protocol";
 import type { ReplayWork } from "../leaderboards/board";
 import { REVIEW_REASONS } from "../leaderboards/rules";
 import type { ChapterKey } from "../v2/chapter-types";
-import { accept, awaitsCheck, claimRoom, decide, decline, forgetPlayer, giveUp, isFinal, keepPlaying, leave, milestone, missingProof, newsRecipients, progress, settle, sideOf, verdict, waiveChecks, type Duel, type Milestone, type ProgressNote, type Side, type SideRoom } from "./model";
+import { accept, awaitsCheck, claimRoom, decide, decline, forgetPlayer, giveUp, isFinal, leave, milestone, missingProof, newsRecipients, progress, settle, sideOf, verdict, waiveChecks, type Duel, type Milestone, type ProgressNote, type Side, type SideRoom } from "./model";
 import type { DuelNews } from "./news";
 import { MAX_BOARD_DUELS, MAX_DUEL_PROOFS, MAX_DUEL_PROOF_CHARS, MAX_SETTLED_ON_FULL, STALL_MS } from "./rules";
 import { enterSeat, relabel } from "./public";
@@ -64,9 +64,8 @@ export type DuelAction =
   | { kind: "accept"; player: string; intact: boolean }
   | { kind: "decline"; player: string }
   | { kind: "leave"; player: string; blocked?: boolean }
-  /** Give up (model.ts giveUp): ask, or agree with the ask `answering` names. Keep playing takes the named ask back. */
-  | { kind: "give_up"; player: string; answering: number | null }
-  | { kind: "keep_playing"; player: string; answering: number }
+  /** Give up (model.ts giveUp): ends the player's side at once. */
+  | { kind: "give_up"; player: string }
   | { kind: "claim"; player: string; room_id: string; invite_code: string; room_absent: boolean }
   /** Public duels: the side's room admits a seated player as its guest (public.ts enterSeat). */
   | { kind: "enter"; player: string; side: 0 | 1 };
@@ -142,8 +141,7 @@ export class DuelStore {
       if (action.kind === "accept") answer = accept(duel, action.player, now, action.intact);
       else if (action.kind === "decline") answer = decline(duel, action.player, now);
       else if (action.kind === "leave") answer = leave(duel, action.player, now, action.blocked === true);
-      else if (action.kind === "give_up") answer = giveUp(duel, action.player, now, action.answering);
-      else if (action.kind === "keep_playing") answer = keepPlaying(duel, action.player, now, action.answering);
+      else if (action.kind === "give_up") answer = giveUp(duel, action.player, now);
       else if (action.kind === "enter") { settle(duel, now); answer = enterSeat(duel, action.side, action.player, now); }
       else {
         answer = claimRoom(duel, action.player, { room_id: action.room_id, invite_code: action.invite_code }, now, action.room_absent);

@@ -15,7 +15,7 @@ import { MAX_PUBLIC_DUEL_MS, PUBLIC_OPEN_MS, PUBLIC_STALL_MS, SEAT_ZERO_FIRST_MS
  * is open again when they leave. Labels are the player's shown name, kept only when they chose to show it
  * ("Show my name", leaderboards/member.ts), checked again whenever they are served; null draws as "A player".
  *
- * Give up (model.ts giveUp): whoever holds the seat beside you answers, friend or stranger, and both seats of a side
+ * Give up (model.ts giveUp): one pip ends their side at once, and both seats of a side
  * that gave up forfeit their held extra, as a leaver's does. A side whose seat beside is open has no Give up: it ends
  * by itself (nobody_joined). A seat never entered is still given back at once (publicLeave).
  *
@@ -94,8 +94,6 @@ function dropPlayer(duel: Duel, seat: number, now: number): void {
   side.members[seat & 1] = null;
   if (side.turn === player) side.turn = null;
   if (side.room?.host === player) side.room.host = null;
-  // The seat beside changes hands: an ask either of them made has nobody to answer it now.
-  delete side.give_up;
   duel.known = duel.known.filter(key => !key.split("|").includes(player));
   if (duel.starter === player) duel.starter = null;
   duel.updated_ms = now;
@@ -119,7 +117,7 @@ function endSide(duel: Duel, seat: number, now: number, blocked: boolean): void 
 /**
  * Leave, by seat (PLAN 5). A seat whose player never entered the room is given back, or, held by the last
  * player in the duel, withdraws it. After entering, only a block of your own partner (`blocked`) ends the side alone,
- * costing neither of you the held extra; any other leave is the ask to give up (model.ts giveUp).
+ * costing neither of you the held extra; any other leave is a give up (model.ts giveUp), which ends the side at once.
  */
 export function publicLeave(duel: Duel, player: string, now: number, blocked: boolean): Outcome<Duel> {
   if (isFinal(duel)) return ok(duel);
@@ -132,13 +130,13 @@ export function publicLeave(duel: Duel, player: string, now: number, blocked: bo
     return ok(duel);
   }
   if (side.left) return ok(duel);
-  if (!blocked) return giveUp(duel, player, now, null);
+  if (!blocked) return giveUp(duel, player, now);
   endSide(duel, seat, now, blocked);
   decide(duel, now);
   return ok(duel);
 }
 
-/** A public seat's Give up (model.ts giveUpModeOf): given back at once before entering, else asked of the seat beside, while someone holds it. */
+/** A public seat's Give up (model.ts giveUpModeOf): given back at once before entering, else a give up (ending the side at once), while someone holds the seat beside. */
 export function giveUpMode(duel: Duel, player: string): GiveUpMode {
   const seat = seatOf(duel, player);
   if (seat < 0) return "none";
@@ -146,7 +144,7 @@ export function giveUpMode(duel: Duel, player: string): GiveUpMode {
   return holder(duel, seat ^ 1) === null ? "none" : "ask";
 }
 
-/** A side whose pips agreed to give up: both its seats forfeit their held extra (heldState says "left"). */
+/** A side that gave up: both its seats forfeit their held extra (heldState says "left"). */
 export function forfeitSide(duel: Duel, index: 0 | 1): void {
   const state = duel.public!;
   state.forfeit = [...new Set([...(state.forfeit ?? []), index * 2, index * 2 + 1])].sort();

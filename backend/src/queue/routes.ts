@@ -18,7 +18,7 @@ import type { LiveHint } from "../live";
 import type { ChapterAdapter } from "../v2/chapter-types";
 import { onceMore, withEnergy } from "../duels/energy-charge";
 import { addPublicRefs, joiners, labelOf, publicDuelsOn, type Seated } from "../duels/public-routes";
-import { duelsAt, party, recentStarts } from "../duels/routes";
+import { duelsAt, giveUpHold, party, recentStarts } from "../duels/routes";
 import { newPublicDuel } from "../duels/public";
 import { knownKey, type Duel, type Side } from "../duels/model";
 import { duelHintsOn } from "../duels/news";
@@ -103,6 +103,8 @@ async function enter(request: Request, env: Env, mode: QueueMode, player: string
     if (!chapterOpen(row.adapter.key.level_id, open)) throw new ApiError(403, CHAPTER_NOT_OPEN);
     if (paid(row.adapter) && !fj) throw new ApiError(403, "full_journey_required");
   }
+  // A player who gave up too many duels lately queues no duel for the rest of the window (duels/routes.ts giveUpHold).
+  if (mode === "duel") giveUpHold(await party(env, player).partyRead(now), now);
   const entryId = (await digest(`after-you queue v1\n${mode}\n${player}\n${key}`)).slice(0, 32);
   // A party queues duels together, as one entry counting against both; a friend room seats one player per entry.
   const team = await joiners(env, player, mode === "duel" ? "auto" : "alone", now);

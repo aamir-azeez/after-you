@@ -18,6 +18,7 @@ archived_story_rooms 7
 atomic_file 1
 audio_integration 11.7
 auxiliary_room_context 8
+back_button_fit 8
 backup_plan 0.7
 ball_ownership 6.7
 beam_field 0.3
@@ -93,6 +94,7 @@ duel_play_order 14
 duel_room 6.7
 duels 6
 duels_flow 23
+duels_tab_steady 10
 empty_state 55.7
 end_fit 10
 end_reactions 12.7

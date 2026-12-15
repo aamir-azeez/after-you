@@ -17,6 +17,8 @@ const DuelPage = preload("res://presentation/duels/duel_page.gd")
 const GhostPage = preload("res://presentation/duels/duel_ghost_page.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
+const DuelModel = preload("res://services/duel_model.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const FINN := "FFFFFFFFFFFFFFFFFFFFFF"
@@ -475,13 +477,12 @@ func _polling(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	await _frames(2)
 
 ## Give up shows at once from the server's answer (board forfeit-finished A3 to A7): the coral
-## Give up asks, the page and the lobby under it show the ask with Take it back, a read that went
-## out before cannot bring the old duel back, Take it back puts Give up back, a refusal at the
-## cap greys it with when it frees up, and an agree that ends the duel swaps in its result. No
-## running duel offers a solo Leave any more.
+## Give up ends the duel for the pair at once: one tap sends one request, a read that went out before
+## cannot bring the old duel back, and the answer's result shows. A teammate's give up reads as their
+## line on the card and the result, and is told once. No running duel offers a solo Leave.
 func _giving_up(api: FakeApi, flow: Node) -> void:
 	var duel_path := "/v1/duels/%s/%s" % [BOARD, DUEL]
-	var offer := {"give_up": {"mode": "ask", "asked": null, "asked_at": null}}
+	var offer := {"give_up": {"mode": "ask"}}
 	api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [_view(offer)]}}
 	flow.open()
 	flow.set_process(false)
@@ -491,73 +492,34 @@ func _giving_up(api: FakeApi, flow: Node) -> void:
 	await _frames(3)
 	var page: CanvasLayer = flow.screen.overlay()
 	_check(page != null and page.find_child("DuelGiveUp", true, false) != null and page.find_child("DuelLeave", true, false) == null, "a running duel offers Give up, never Leave")
-	var asked := _view({"give_up": {"mode": "ask", "asked": 0, "asked_at": 7}})
-	asked.updated_ms = 10
-	api.replies["POST %s/give-up" % duel_path] = {"ok": true, "data": {"schema_version": 1, "duel": asked}}
-	# Reads of the duel and of the lobby go out before Give up and answer after it, with the older duel.
-	api.replies["GET " + duel_path] = {"ok": true, "data": {"schema_version": 1, "duel": _view(offer)}}
-	api.delays = {"GET " + duel_path: 8, "GET /v1/duels": 8}
-	var reads := func(path: String) -> int: return api.requests.filter(func(item: Array) -> bool: return item[0] == "GET" and item[1] == path).size()
-	var duel_reads: int = reads.call(duel_path) + 1
-	var lobby_reads: int = reads.call("/v1/duels") + 1
-	var at := Time.get_ticks_msec() + 2000000
-	flow._tick(at)
-	flow._tick(at + Clock.DUEL_INTERVAL_MS)
-	flow._refresh()
-	page.give_up_requested.emit(running, -1)
-	# A second tap while the first is out sends nothing more.
-	page.give_up_requested.emit(running, -1)
-	await _frames(3)
-	var sent := api.requests.filter(func(item: Array) -> bool: return item[0] == "POST" and item[1] == duel_path + "/give-up")
-	_check(sent.size() == 1 and sent[0][2] == {"schema_version": 1, "answering": null}, "Give up asks once, naming no ask: %s" % [sent])
-	_check(page.find_child("DuelGiveUpAsked", true, false) != null and page.find_child("DuelGiveUp", true, false) == null and page.find_child("DuelPlay", true, false) != null, "the page shows the ask with Take it back at once, and play goes on")
-	var kept: Dictionary = flow.client().last_lobby()
-	_check(kept.duels.size() == 1 and kept.duels[0].sides[0].give_up.asked == 0, "the lobby under it keeps the ask too")
-	await _frames(10)
-	api.delays = {}
-	_check(reads.call(duel_path) == duel_reads and reads.call("/v1/duels") == lobby_reads, "both older reads were out before Give up")
-	_check(page.find_child("DuelGiveUpAsked", true, false) != null, "a read that went out before Give up does not bring the old duel back")
-	# Take it back names the ask it takes back.
-	var back := _view(offer)
-	back.updated_ms = 11
-	api.replies["POST %s/keep-playing" % duel_path] = {"ok": true, "data": {"schema_version": 1, "duel": back}}
-	(page.find_child("DuelGiveUpTakeBack", true, false) as Button).pressed.emit()
-	await _frames(3)
-	var took := api.requests.filter(func(item: Array) -> bool: return item[1] == duel_path + "/keep-playing")
-	_check(took.size() == 1 and took[0][2] == {"schema_version": 1, "answering": 7}, "Take it back names the ask")
-	_check(page.find_child("DuelGiveUp", true, false) != null and page.find_child("DuelGiveUpAsked", true, false) == null, "Give up is back once the ask is taken back")
-	# At the cap the server refuses: Give up greys with when it frees up, on this copy and the lobby's.
-	api.replies["POST %s/give-up" % duel_path] = {"ok": false, "code": "give_up_capped", "status": 409, "data": {"error": {"code": "give_up_capped", "again_in_ms": 2 * 86_400_000 - 60_000}}}
-	page.give_up_requested.emit(page.view, -1)
-	await _frames(3)
-	var greyed := page.find_child("DuelGiveUp", true, false) as Button
-	_check(greyed != null and greyed.disabled and greyed.text == PlayerCopy.GIVE_UP_AGAIN_DAYS % 2, "at the cap Give up greys: %s" % [greyed.text if greyed else "none"])
-	_check(flow.client().last_lobby().duels[0].sides[0].give_up.again_at > Time.get_ticks_msec(), "the lobby's copy keeps the cap")
-	# Your friend asked: the card is their question; agreeing ends the duel and swaps in its result.
-	var friend_asked := _view({"give_up": {"mode": "ask", "asked": 1, "asked_at": 9}})
-	friend_asked.updated_ms = 12
-	# Every copy the client hands on carries the cap it keeps.
-	page.show_duel(flow.client()._with_cap(Client.valid_view(friend_asked)))
-	await _frames(2)
-	var agree := page.find_child("DuelGiveUpAgree", true, false) as Button
-	_check(agree != null and agree.disabled and page.find_child("DuelGiveUpKeep", true, false) != null and page.find_child("DuelPlay", true, false) == null, "your friend's ask greys its Give up at the cap too, beside Keep playing")
-	friend_asked.updated_ms = 13
-	api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [friend_asked]}}
-	flow.client()._caps.clear()
-	page.show_duel(Client.valid_view(friend_asked))
-	await _frames(2)
-	agree = page.find_child("DuelGiveUpAgree", true, false) as Button
-	_check(agree != null and not agree.disabled and agree.text == PlayerCopy.GIVE_UP, "under the cap your friend's ask offers Give up")
-	var ended := _view({"left": true, "turn": null}, "decided")
-	ended.updated_ms = 20
+	var ended := _view({"left": true, "turn": null, "gave_up_by": 0}, "decided")
+	ended.updated_ms = 10
 	ended.result = {"outcome": "lost", "reason": "left"}
 	api.replies["POST %s/give-up" % duel_path] = {"ok": true, "data": {"schema_version": 1, "duel": ended}}
 	api.replies["GET " + duel_path] = {"ok": true, "data": {"schema_version": 1, "duel": ended}}
-	agree.pressed.emit()
+	page.give_up_requested.emit(running)
+	# A second tap while the first is out sends nothing more.
+	page.give_up_requested.emit(running)
 	await _frames(3)
-	var agreed := api.requests.filter(func(item: Array) -> bool: return item[1] == duel_path + "/give-up")
-	_check(agreed[-1][2] == {"schema_version": 1, "answering": 9}, "Give up on your friend's ask names it")
-	_check(flow.screen.overlay() is ResultPage, "a duel the agree ended shows its result at once")
+	var sent := api.requests.filter(func(item: Array) -> bool: return item[0] == "POST" and item[1] == duel_path + "/give-up")
+	_check(sent.size() == 1 and sent[0][2] == {"schema_version": 1}, "Give up sends once, with no answer to give: %s" % [sent])
+	_check(flow.screen.overlay() is ResultPage, "one pip's give up shows the duel's result at once")
+	# A teammate's give up: the card and the result name them, and it is told once.
+	var theirs := Client.valid_view(_view({"left": true, "turn": null, "gave_up_by": 1}, "decided"))
+	theirs.result = {"outcome": "lost", "reason": "left"}
+	_check(DuelModel.gave_up_by(theirs, 0, ME) == "partner" and DuelModel.gave_up_by(Client.valid_view(ended), 0, ME) == "you", "the pip who gave up is told apart")
+	_check(DuelModel.result_line(theirs, func(_id: String) -> String: return "Maya", ME) == PlayerCopy.DUEL_PARTNER_GAVE_UP % "Maya", "the result names the teammate who gave up")
+	var told: Array = []
+	ExpiredGames.listener = func(kind: String, _extra: Dictionary) -> void: told.append(kind)
+	var path := "user://test-gave-up-told.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	theirs.updated_ms = 0
+	_check(ExpiredGames.tell_duel(ME, theirs, path) and not ExpiredGames.tell_duel(ME, theirs, path) and told == [ExpiredGames.PARTNER_GAVE_UP], "a teammate's give up is told once")
+	var mine_view := Client.valid_view(ended)
+	mine_view.updated_ms = 0
+	_check(not ExpiredGames.tell_duel(ME, mine_view, path), "your own give up tells you nothing")
+	ExpiredGames.listener = Callable()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	flow.close()
 	await _frames(2)
 
@@ -1159,6 +1121,14 @@ func _rules_card(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	await flow._party(accepted, "accept", MAYA)
 	await _frames(4)
 	_check(api.requests.any(func(item: Array) -> bool: return item[1] == "/v1/duels/party/accept") and accepted.find_child("PublicFirstTime", true, false) != null, "a party invite accepted shows the rules card after it")
+	# A full party (two) invites nobody and says yes to nobody until it is left: the toast, nothing sent (backend party_full says the same).
+	accepted.show_party({"partner": MAYA, "intact": true, "invites_in": [FINN], "invite_out": null})
+	var sent_before: int = api.requests.size()
+	main.toasts.clear()
+	for action: String in ["invite", "accept"]: accepted.party_action.emit(action, FINN, null)
+	_check(api.requests.size() == sent_before and main.toasts == [PlayerCopy.DUELS_PARTY_FULL, PlayerCopy.DUELS_PARTY_FULL] and PlayerCopy.DUELS_PARTY_FULL == "Your party is full. Leave it to invite someone else.", "a full party's invite and say yes each toast and send nothing: %s" % [main.toasts])
+	accepted.show_party({"partner": null, "intact": false, "invites_in": [FINN], "invite_out": null})
+	_check(not (accepted.get_script().is_full(accepted.party)), "a party with no partner is not full")
 	accepted.close()
 	await _frames(2)
 	flow.close()

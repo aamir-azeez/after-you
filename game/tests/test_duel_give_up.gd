@@ -10,6 +10,7 @@ const Client = preload("res://services/duels_client.gd")
 const Lobby = preload("res://presentation/duels/duels_screen.gd")
 const DuelPage = preload("res://presentation/duels/duel_page.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const QueueKit = preload("res://presentation/queue_kit.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
@@ -33,7 +34,7 @@ func _name_of(id: Variant) -> String:
 ## A duel as the server sends it, from this player's side 0. `id`: two hex characters, repeated.
 func _wire(id: String, status: String = "running", own: Dictionary = {}, extra: Dictionary = {}) -> Dictionary:
 	var side := {"members": [ME, MAYA], "you": true, "steps": 3, "ticks": 3240, "turn": 0, "finished": false, "left": false, "check": "none", "room_id": ROOM, "invite_code": "abcdefabcdefabcdefab", "hosting": true}
-	if status == "running": side["give_up"] = {"mode": "ask", "asked": null, "asked_at": null}
+	if status == "running": side["give_up"] = {"mode": "ask"}
 	side.merge(own, true)
 	var view := {"schema_version": 1, "duel_id": id.repeat(16), "kind": "friend", "board": BOARD, "status": status, "steps": 12,
 		"created_ms": 1, "accepted_ms": 2, "updated_ms": 3, "mine": 0, "ghost": null, "result": null, "eligible": true,
@@ -56,7 +57,7 @@ func _client() -> void:
 	var before := Time.get_ticks_msec()
 	var view := Client.valid_view(_wire("1a"))
 	_check(int(view.ends_at) >= before + 29 * DAY and int(view.ends_at) <= Time.get_ticks_msec() + 29 * DAY, "ends_in_ms is kept as this phone's ticks when it ends")
-	_check(view.sides[0].give_up == {"mode": "ask", "asked": -1, "asked_at": -1, "again_at": -1}, "the own side's give up reads: %s" % [view.sides[0].give_up])
+	_check(view.sides[0].give_up == {"mode": "ask"}, "the own side's give up reads: %s" % [view.sides[0].give_up])
 	_check(not view.sides[1].has("give_up"), "the other pair carries none")
 	var older := Client.valid_view(_wire("1a", "running", {}, {"ends_in_ms": null}))
 	older.sides[0].erase("give_up")
@@ -65,8 +66,10 @@ func _client() -> void:
 	server_without.sides[0].erase("give_up")
 	_check(not Client.valid_view(server_without).sides[0].has("give_up"), "a server without Give up sends none, so the page offers none")
 	_check(Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "quit"}})).is_empty(), "an unknown give up mode is refused whole")
-	var capped := Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "ask", "asked": 1, "asked_at": 5, "again_in_ms": 2 * DAY}}))
-	_check(capped.sides[0].give_up.asked == 1 and capped.sides[0].give_up.asked_at == 5 and int(capped.sides[0].give_up.again_at) > Time.get_ticks_msec(), "an ask and the cap read")
+	var wired_by := Client.valid_view(_wire("1a", "decided", {"left": true, "turn": null, "gave_up_by": 1}, {"result": {"outcome": "lost", "reason": "left", "margin_ticks": 0, "decided_ms": 9}}))
+	_check(wired_by.sides[0].gave_up_by == 1 and view.sides[0].gave_up_by == -1, "the slot of the pip who gave up reads, -1 for none")
+	_check(DuelModel.gave_up_by(wired_by, 0, ME) == "partner" and DuelModel.gave_up_by(Client.valid_view(_wire("1a", "decided", {"left": true, "turn": null, "gave_up_by": 0}, {"result": {"outcome": "lost", "reason": "left", "margin_ticks": 0, "decided_ms": 9}})), 0, ME) == "you", "who gave up is told apart")
+	_check(DuelModel.result_line(wired_by, _name_of, ME) == PlayerCopy.DUEL_PARTNER_GAVE_UP % "Maya" and DuelModel.result_line(wired_by, _name_of) == PlayerCopy.DUEL_RESULT_GAVE_UP, "the result names the teammate who gave up")
 
 func _time_left() -> void:
 	var cases := [[29 * DAY, "4 weeks"], [14 * DAY, "2 weeks"], [7 * DAY, "1 week"], [7 * DAY - 1, "6 days"], [DAY, "1 day"], [DAY - 1, "23 hours"], [5 * HOUR + 59 * 60_000, "5 hours"], [HOUR, "1 hour"], [59 * 60_000, "1 hour"], [0, "1 hour"]]
@@ -77,12 +80,17 @@ func _time_left() -> void:
 	_check(DuelModel.time_left_ms(view, int(view.ends_at) - 3 * DAY) == 3 * DAY, "time left counts down on this phone's clock")
 	var over := Client.valid_view(_wire("1a", "decided", {}, {"result": {"outcome": "won", "reason": "faster", "margin_ticks": 30}}))
 	_check(DuelModel.time_left_ms(over, 0) == -1, "a duel that is over has no time left")
-	_check(DuelModel.give_up_again_text(2 * DAY - 60_000) == PlayerCopy.GIVE_UP_AGAIN_DAYS % 2 and DuelModel.give_up_again_text(HOUR) == PlayerCopy.GIVE_UP_AGAIN_DAY, "Give up again rounds up to whole days")
 
 func _sections() -> void:
 	var expect := {"challenged": "challenge", "running": "going", "decided": "finished", "unfinished": "finished", "declined": "not_played", "withdrawn": "not_played", "expired": "not_played", "pair_gone": "not_played"}
 	for status: String in expect:
 		_check(DuelModel.section(Client.valid_view(_wire("1a", status))) == expect[status], "%s sits on %s" % [status, expect[status]])
+	# One pip's give up ends the duel for the pair at once (backend duels/model.ts giveUp): it lands on Finished with its
+	# result (the other pair wins, reason "left").
+	var gave_up := Client.valid_view(_wire("1a", "decided", {"left": true, "finished": false, "turn": null}, {"result": {"outcome": "lost", "reason": "left", "margin_ticks": 0, "decided_ms": 9}}))
+	_check(not gave_up.is_empty() and DuelModel.section(gave_up) == "finished" and gave_up.result.reason == "left", "a duel both pips gave up on sits on Finished with its result")
+	var race_over := Client.valid_view(_wire("1a", "unfinished", {"left": true, "finished": false, "turn": null}, {"result": {"outcome": "none", "reason": "left", "margin_ticks": 0, "decided_ms": 9}}))
+	_check(not race_over.is_empty() and DuelModel.section(race_over) == "finished", "a ghost race given up (no winner) sits on Finished too")
 	var sent := Client.valid_view(_wire("1a", "declined"))
 	var got := Client.valid_view(_wire("1a", "declined", {}, {"mine": 1}))
 	_check(DuelModel.not_played_line(sent) == PlayerCopy.DUELS_NOT_PLAYED_SAID and DuelModel.not_played_line(got) == PlayerCopy.DUELS_NOT_PLAYED_YOU_SAID, "not now, by them or by you")
@@ -91,19 +99,14 @@ func _sections() -> void:
 	_check(DuelModel.not_played_line(Client.valid_view(_wire("1a", "pair_gone"))) == PlayerCopy.DUELS_NOT_PLAYED_SPLIT, "a pair split up")
 
 func _give_up_state() -> void:
-	var now := Time.get_ticks_msec()
 	var plain := Client.valid_view(_wire("1a"))
-	_check(DuelModel.give_up(plain, ME, now) == {"mode": "ask", "asked": "", "asked_at": -1, "again_ms": -1}, "a running duel offers Give up")
-	_check(DuelModel.give_up(Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "ask", "asked": 0, "asked_at": 4}})), ME, now).asked == "you", "your own ask")
-	_check(DuelModel.give_up(Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "ask", "asked": 1, "asked_at": 4}})), ME, now).asked == "friend", "your friend's ask")
-	_check(DuelModel.give_up(Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "none", "asked": null, "asked_at": null}})), ME, now).is_empty(), "none when the server says none")
-	_check(DuelModel.give_up(Client.valid_view(_wire("1a", "running", {"finished": true, "give_up": {"mode": "none", "asked": null, "asked_at": null}})), ME, now).is_empty(), "none once your pair finished")
-	var capped := Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "ask", "asked": null, "asked_at": null, "again_in_ms": 2 * DAY}}))
-	_check(DuelModel.give_up(capped, ME, now).again_ms > DAY, "at the cap it says how long until it frees up")
-	var race := capped.duplicate(true)
-	race.kind = "ghost"
-	_check(DuelModel.give_up(race, ME, now).again_ms == -1, "a ghost race is never held to the cap")
-	_check(DuelModel.other_pair_names(plain, _name_of) == "Finn and Noor" and DuelModel.give_up_friend(plain, ME, _name_of) == "Maya", "the question names your friend and the other pair")
+	_check(DuelModel.give_up(plain) == {"mode": "ask"}, "a running duel offers Give up")
+	_check(DuelModel.give_up(Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "none"}}))).is_empty(), "none when the server says none")
+	_check(DuelModel.give_up(Client.valid_view(_wire("1a", "running", {"finished": true, "give_up": {"mode": "none"}}))).is_empty(), "none once your pair finished")
+	_check(DuelModel.give_up(Client.valid_view(_wire("1a", "decided", {"left": true}))).is_empty(), "none once the duel is over")
+	_check(DuelModel.other_pair_names(plain, _name_of) == "Finn and Noor", "the question names the other pair")
+	# Too many give ups lately: starting, accepting and queueing all say why on the tap.
+	_check(QueueKit.join_refusal("give_up_capped", 3) == PlayerCopy.GIVE_UP_CAPPED and PlayerCopy.ERR_LINES["give_up_capped"] == PlayerCopy.GIVE_UP_CAPPED, "a capped player is told why")
 
 func _lobby() -> void:
 	var lobby: CanvasLayer = Lobby.new()
@@ -159,26 +162,20 @@ func _page() -> void:
 	give_up.pressed.emit()
 	await process_frame
 	var modal: Node = page.root.find_child("DuelGiveUpModal", true, false)
-	_check(modal != null and _has_text(modal, PlayerCopy.GIVE_UP_TITLE) and _has_text(modal, PlayerCopy.GIVE_UP_BODY % ["Maya", "Finn and Noor"]) and _has_text(modal, PlayerCopy.GIVE_UP_ASK % "Maya") and _has_text(modal, PlayerCopy.GIVE_UP_KEEP), "A4: the question asks Maya")
-	var asked := [-2]
-	page.give_up_requested.connect(func(_view: Dictionary, answering: int) -> void: asked[0] = answering)
+	_check(modal != null and _has_text(modal, PlayerCopy.GIVE_UP_TITLE) and _has_text(modal, PlayerCopy.GIVE_UP_BODY % "Finn and Noor") and _has_text(modal, PlayerCopy.GIVE_UP_KEEP), "A4: the question names who wins")
+	var sent := [0]
+	page.give_up_requested.connect(func(_view: Dictionary) -> void: sent[0] += 1)
 	(modal.find_child("ModalConfirm", true, false) as Button).pressed.emit()
 	await process_frame
-	_check(asked[0] == -1, "Ask Maya sends the ask")
-	page.show_duel(Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "ask", "asked": 0, "asked_at": 4}}, {"updated_ms": 4})))
+	_check(sent[0] == 1, "Give up sends one give up, with no answer to wait for")
+	page.show_duel(Client.valid_view(_wire("1a", "decided", {"left": true, "turn": null, "gave_up_by": 1}, {"updated_ms": 4, "result": {"outcome": "lost", "reason": "left", "margin_ticks": 0, "decided_ms": 9}})))
 	await process_frame
-	var box: Node = page.root.find_child("DuelGiveUpAsked", true, false)
-	_check(box != null and _has_text(box, PlayerCopy.GIVE_UP_ASKED + "\n" + PlayerCopy.GIVE_UP_WAITING % "Maya") and page.root.find_child("DuelGiveUp", true, false) == null, "A5: you asked, waiting for Maya, with Take it back")
-	page.show_duel(Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "ask", "asked": 1, "asked_at": 4}}, {"updated_ms": 5})))
+	_check(_has_text(page.root, PlayerCopy.DUEL_PARTNER_GAVE_UP % "Maya") and page.root.find_child("DuelGiveUp", true, false) == null, "the card names the teammate who gave up")
+	page.show_duel(Client.valid_view(_wire("1a", "decided", {"left": true, "turn": null, "gave_up_by": 0}, {"updated_ms": 5, "result": {"outcome": "lost", "reason": "left", "margin_ticks": 0, "decided_ms": 9}})))
 	await process_frame
-	var agree := page.root.find_child("DuelGiveUpAgree", true, false) as Button
-	_check(agree != null and _has_text(page.root, PlayerCopy.GIVE_UP_ASKED_YOU % "Maya") and _has_text(page.root, PlayerCopy.GIVE_UP_IF_YOU_AGREE % "Finn and Noor") and page.root.find_child("DuelGiveUpKeep", true, false) != null and page.root.find_child("DuelPlay", true, false) == null, "A6: your friend's question replaces the card")
-	agree.pressed.emit()
-	_check(asked[0] == 4, "Give up on it names the ask")
-	page.show_duel(Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "ask", "asked": null, "asked_at": null, "again_in_ms": 2 * DAY - 60_000}}, {"updated_ms": 6})))
+	_check(_has_text(page.root, PlayerCopy.DUEL_RESULT_GAVE_UP), "your own give up reads as your pair's")
+	page.show_duel(Client.valid_view(_wire("1a", "running", {}, {"updated_ms": 6})))
 	await process_frame
-	give_up = page.root.find_child("DuelGiveUp", true, false) as Button
-	_check(give_up != null and give_up.disabled and give_up.text == PlayerCopy.GIVE_UP_AGAIN_DAYS % 2, "A7: greyed at the cap with when it frees up")
 	var race := _wire("1a", "running", {}, {"updated_ms": 7, "kind": "ghost", "ghost": {"source": "developer", "ticks": 3000, "rank": null, "names": null}})
 	race.sides[1] = null
 	page.show_duel(Client.valid_view(race))
@@ -186,9 +183,9 @@ func _page() -> void:
 	(page.root.find_child("DuelGiveUp", true, false) as Button).pressed.emit()
 	await process_frame
 	modal = page.root.find_child("DuelGiveUpModal", true, false)
-	_check(modal != null and _has_text(modal, PlayerCopy.GIVE_UP_TITLE_RACE) and _has_text(modal, PlayerCopy.GIVE_UP_BODY_RACE % "Maya"), "a race asks with its own words")
+	_check(modal != null and _has_text(modal, PlayerCopy.GIVE_UP_TITLE_RACE) and _has_text(modal, PlayerCopy.GIVE_UP_BODY_RACE), "a race asks with its own words")
 	page.close_sheet()
-	page.show_duel(Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "none", "asked": null, "asked_at": null}}, {"updated_ms": 8})))
+	page.show_duel(Client.valid_view(_wire("1a", "running", {"give_up": {"mode": "none"}}, {"updated_ms": 8})))
 	await process_frame
 	_check(page.root.find_child("DuelGiveUp", true, false) == null and page.root.find_child("DuelLeave", true, false) == null, "no Give up, and no solo Leave, where the server offers none")
 	page.queue_free()

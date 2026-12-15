@@ -206,7 +206,7 @@ func _leave() -> void:
 	client._lobby = {"party": {}, "duels": [DuelsClient.valid_view(_public_view())], "limits": {}}
 	api.answer = {"ok": true, "status": 200, "data": {"schema_version": 1, "duel": null, "left": true}}
 	# Give up on a seat never entered gives it back (backend duels/public.ts giveUpMode "leave").
-	var answer: Dictionary = await client.give_up(BOARD, "c".repeat(32), -1)
+	var answer: Dictionary = await client.give_up(BOARD, "c".repeat(32))
 	_check(answer.ok and answer.left and (answer.duel as Dictionary).is_empty(), "A seat given back answers left with no duel")
 	_check(client.last_lobby().duels.is_empty(), "and the duel leaves the kept lobby")
 	# A public duel's room is known as one, for the room screens and the history passes that skip it.

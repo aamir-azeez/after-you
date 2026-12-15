@@ -556,7 +556,12 @@ static func center_icon_label(button: Button, min_inset: float = 16.0) -> void:
 	## A labelled icon button should read as one centred group: the icon, the
 	## usual gap, then the label. Both sit left-aligned so they stay adjacent,
 	## and equal left/right content margins recentre that group whenever the
-	## button resizes. Only buttons laid out by a Container are recentred, so
+	## button resizes. The margins follow the width, and margins raise the
+	## button's minimum size, so a width once granted would never be given back
+	## (a Back that grew stayed wide, its label pushed out of the pill): when the
+	## container around the button changes size, the margins drop to the
+	## natural inset first and are set again once the container has laid the
+	## button out (_relax_icon_label). Only buttons laid out by a Container are recentred, so
 	## fixed-size anchored HUD controls keep their own geometry. Icon-only and
 	## text-only buttons keep the engine's own centring.
 	if button.icon == null or button.text.strip_edges().is_empty():
@@ -565,6 +570,45 @@ static func center_icon_label(button: Button, min_inset: float = 16.0) -> void:
 	if not button.has_meta("center_icon_label_wired"):
 		button.set_meta("center_icon_label_wired", true)
 		button.resized.connect(func(): _recenter_icon_label(button))
+		button.tree_entered.connect(func(): _watch_icon_label_parent(button))
+		if button.is_inside_tree(): _watch_icon_label_parent(button)
+	_recenter_icon_label(button)
+
+## Every container above `button` is watched: the one right around it cannot shrink while the button holds its old width up
+## (its minimum is the button's), so it is a narrower ancestor that tells.
+static func _watch_icon_label_parent(button: Button) -> void:
+	var ancestor := button.get_parent() as Control
+	var seen: Dictionary = button.get_meta("center_icon_label_seen", {})
+	while ancestor != null:
+		if not seen.has(ancestor.get_instance_id()):
+			seen[ancestor.get_instance_id()] = ancestor.size.x
+			ancestor.resized.connect(func() -> void: _relax_icon_label(button, ancestor))
+		ancestor = ancestor.get_parent() as Control
+	button.set_meta("center_icon_label_seen", seen)
+
+## An ancestor of `button` got narrower: the margins go back to the natural inset (the button may now get less width than its
+## centred margins held up), then the group is centred again on the next frame, after the container's own layout. Wider or the same: nothing.
+static func _relax_icon_label(button: Button, ancestor: Control) -> void:
+	if not is_instance_valid(button) or not is_instance_valid(ancestor) or not button.has_meta("center_icon_label_inset"): return
+	var seen: Dictionary = button.get_meta("center_icon_label_seen", {})
+	var before: float = float(seen.get(ancestor.get_instance_id(), ancestor.size.x))
+	seen[ancestor.get_instance_id()] = ancestor.size.x
+	button.set_meta("center_icon_label_seen", seen)
+	if ancestor.size.x >= before: return
+	var inset: float = float(button.get_meta("center_icon_label_inset"))
+	for state: String in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+		if not button.has_theme_stylebox_override(state): continue
+		var current := button.get_theme_stylebox(state)
+		if current.content_margin_left == inset and current.content_margin_right == inset: continue
+		var style := current.duplicate() as StyleBox
+		style.content_margin_left = inset
+		style.content_margin_right = inset
+		button.add_theme_stylebox_override(state, style)
+	# The next frame: the container has taken the smaller minimum and laid the button out by then.
+	if button.is_inside_tree(): button.get_tree().process_frame.connect(func() -> void: _recenter_icon_label_later(button), CONNECT_ONE_SHOT)
+
+static func _recenter_icon_label_later(button: Button) -> void:
+	if is_instance_valid(button) and button.is_inside_tree(): await button.get_tree().process_frame
 	_recenter_icon_label(button)
 
 static func _recenter_icon_label(button: Button) -> void:
