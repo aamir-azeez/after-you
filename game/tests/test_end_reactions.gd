@@ -29,6 +29,7 @@ func _run() -> void:
 	_store()
 	await _picker()
 	await _faces_card()
+	await _status_row()
 	await _bubbles_and_freeing()
 	_sound()
 	_rooms_api()
@@ -185,6 +186,40 @@ func _has_label(node: Node, text: String) -> bool:
 	for child: Node in node.get_children():
 		if _has_label(child, text): return true
 	return false
+
+## The presence line above the pill joins its row: same vertical centre, status on
+## the near side and the pill on the far one; alone, each still shows.
+func _status_row() -> void:
+	root.size = Vector2i(1280, 720)
+	for lefty: bool in [false, true]:
+		var host := _host(Vector2(566, 0))
+		var badge := Label.new()
+		badge.name = "FriendPresence"
+		badge.text = "Friend offline"
+		host.add_child(badge)
+		var row: Control = EndReactions.attach(host, {"run": HASH_A, "pick": true, "settings": {"left_handed": lefty}})
+		await process_frame
+		await process_frame
+		_check(host.get_child_count() == 1 and badge.get_parent() == row, "The status line moves into the reaction row, no row of its own")
+		var status_mid: float = badge.get_global_rect().get_center().y
+		var pill_mid: float = row.pill.get_global_rect().get_center().y
+		_check(absf(status_mid - pill_mid) <= 2.0, "Status and React pill share one vertical centre")
+		var status_left: bool = badge.get_global_rect().position.x < row.pill.get_global_rect().position.x
+		_check(status_left != lefty, "Status sits opposite the pill, which is on the hand side")
+		host.queue_free()
+		await process_frame
+	var alone := _host(Vector2(566, 0))
+	var only = EndReactions.attach(alone, {"run": HASH_A, "pick": true})
+	await process_frame
+	_check(only.pill != null and absf(only.pill.get_global_rect().end.x - alone.get_global_rect().end.x) <= 2.0, "React alone stays right-aligned")
+	alone.queue_free()
+	var status_only := _host(Vector2(566, 0))
+	var lone := Label.new()
+	lone.name = "FriendPresence"
+	status_only.add_child(lone)
+	_check(EndReactions.attach(status_only, {"run": HASH_A}) == null and lone.get_parent() == status_only, "Without a React pill the status stays as it was")
+	status_only.queue_free()
+	await process_frame
 
 func _faces_card() -> void:
 	var store := Store.new(_path("card"))
