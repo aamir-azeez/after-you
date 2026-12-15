@@ -46,6 +46,7 @@ const RedoPrompts = preload("res://services/redo_prompts.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const QueueClient = preload("res://services/queue_client.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
 var host: Node
 ## A tapped alert that could not open waits until this time before another try.
 var route_retry_ms := 0
@@ -80,7 +81,7 @@ func configure_service(service: Node, native: Node) -> void:
 	service.foreground_hint.connect(foreground_hint)
 	service.route_available.connect(func():
 		# A monthly Pollen tap only opens Home, so it has no room to announce.
-		if service.pending_route().get("kind") in [TurnNotifications.POLLEN_KIND, TurnNotifications.MATCH_KIND]: return
+		if service.pending_route().get("kind") in [TurnNotifications.POLLEN_KIND, TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND]: return
 		# Only where Main's own screens show; a room or Friends says why on its own.
 		if is_instance_valid(host.toast) and is_instance_valid(host.ui) and host.ui.visible: host._toast(PlayerCopy.MAIN_6FE6B224FD24))
 
@@ -184,6 +185,11 @@ func foreground_hint(route: Dictionary) -> void:
 		if is_instance_valid(host.relay_child): _match_toast(route)
 		elif route.get("mode") == "friend": _read_match()
 		return
+	# A teammate's give-up with the app open: the shared toast at once, wherever the player is. The Duels lobby read tells the
+	# same give-up too (expired_games.gd) and finds it seen.
+	if route.get("kind") == TurnNotifications.GAVE_UP_KIND:
+		ExpiredGames.note(str(host.api.player_id), ExpiredGames.PARTNER_GAVE_UP, str(route.duel_id), {"line": host.duels_flow.partner_gave_up_line(str(route.duel_id))})
+		return
 	if route.get("kind") == "friend_room_available":
 		# Android shows no banner while the app is open, so say it here: the pop-up
 		# offers View, in a room too.
@@ -212,7 +218,7 @@ func hosting_view_ready(_events: Array) -> void:
 func route_safe(route: Dictionary) -> bool:
 	# Home for monthly Pollen; never from the lobby, whose own Back closes it.
 	if route.get("kind") == TurnNotifications.POLLEN_KIND: return host.mode != RelayLobbyFlow.MODE_LOBBY and _can_leave(false) and host.turn_notifications.accepts(route)
-	if route.get("kind") == TurnNotifications.MATCH_KIND: return _can_leave(false) and host.turn_notifications.accepts(route)
+	if route.get("kind") in [TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND]: return _can_leave(false) and host.turn_notifications.accepts(route)
 	if not _can_leave(route.get("kind") == "friend_room_available"): return false
 	return host.turn_notifications.accepts(route)
 
@@ -318,6 +324,17 @@ func service_route() -> void:
 		if route_safe(route):
 			_route_busy = true
 			await _open_match(route)
+			_route_busy = false
+		elif not host.application_backgrounded and _deferred_event != route.event_id:
+			_deferred_event = route.event_id
+			host._toast(PlayerCopy.MAIN_55E41B8A33F9)
+		return
+	# A tapped teammate's give-up opens Duels, where the result card is; the toast already told it if the app was open.
+	if route.get("kind") == TurnNotifications.GAVE_UP_KIND:
+		if route_safe(route):
+			_route_busy = true
+			host.turn_notifications.acknowledge_route(str(route.event_id))
+			await host._show_duels()
 			_route_busy = false
 		elif not host.application_backgrounded and _deferred_event != route.event_id:
 			_deferred_event = route.event_id

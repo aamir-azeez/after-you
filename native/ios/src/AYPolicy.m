@@ -12,6 +12,7 @@ static BOOL AYMatches(NSString *pattern, NSString *value) {
 
 NSString *const AYPollenKind = @"pollen_monthly";
 NSString *const AYMatchKind = @"match_found";
+NSString *const AYGaveUpKind = @"duel_partner_gave_up";
 
 @implementation AYPolicy
 
@@ -144,6 +145,14 @@ NSString *const AYMatchKind = @"match_found";
 		BOOL valid = [data[@"schema_version"] isEqualToString:@"1"] && [data[@"kind"] isEqualToString:AYPollenKind] &&
 				AYMatches(@"pollen_[a-f0-9]{32}", data[@"event_id"]) && [self validEventId:data[@"event_id"]] &&
 				AYMatches(@"[1-9][0-9]{0,6}", data[@"amount"]) && [self validEpoch:data[@"binding_epoch"]];
+		return valid ? [data copy] : nil;
+	}
+	// A teammate's give-up has its own exact five keys: the duel it ended, and an event id made from it.
+	NSSet *gaveUpKeys = [NSSet setWithArray:@[ @"schema_version", @"event_id", @"kind", @"duel_id", @"binding_epoch" ]];
+	if ([keys isEqualToSet:gaveUpKeys]) {
+		BOOL valid = [data[@"schema_version"] isEqualToString:@"1"] && [data[@"kind"] isEqualToString:AYGaveUpKind] &&
+				AYMatches(@"[a-f0-9]{32}", data[@"duel_id"]) && [data[@"event_id"] isEqualToString:[@"gaveup_" stringByAppendingString:data[@"duel_id"]]] &&
+				[self validEpoch:data[@"binding_epoch"]];
 		return valid ? [data copy] : nil;
 	}
 	// A found match has its own exact six keys too: a mode and the duel or room it made.

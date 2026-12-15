@@ -5,6 +5,7 @@ internal object NotificationPolicy {
     private val keys = setOf("schema_version", "event_id", "kind", "room_id", "room_family", "revision", "binding_epoch")
     private val friendKeys = setOf("schema_version", "event_id", "kind", "host_id", "room_id", "room_family", "publication_epoch", "binding_epoch")
     private val pollenKeys = setOf("schema_version", "event_id", "kind", "amount", "binding_epoch")
+    private val gaveUpKeys = setOf("schema_version", "event_id", "kind", "duel_id", "binding_epoch")
     private val matchKeys = setOf("schema_version", "event_id", "kind", "mode", "target_id", "binding_epoch")
     private val opaque = Regex("[A-Za-z0-9_-]{16,128}")
     private val redoEvent = Regex("redo_[a-f0-9]{64}")
@@ -20,6 +21,8 @@ internal object NotificationPolicy {
     const val POLLEN_KIND = "pollen_monthly"
     /** A queue just matched this player: its mode is "duel" or "friend", its target the duel or room made. */
     const val MATCH_KIND = "match_found"
+    /** A duel teammate gave up and the duel is over for the pair. Its id is the 32 hex duel; the event id is "gaveup_" and that id. */
+    const val GAVE_UP_KIND = "duel_partner_gave_up"
     const val MAX_REVISION = 9_007_199_254_740_991L
     const val MAX_EVENTS = 256
     const val MAX_ROOMS = 128
@@ -34,6 +37,7 @@ internal object NotificationPolicy {
         // Its own exact key set, checked before any room key is read.
         if (data.keys == pollenKeys) return parsePollen(data)
         if (data.keys == matchKeys) return parseMatch(data)
+        if (data.keys == gaveUpKeys) return parseGaveUp(data)
         if (data.keys != keys && data.keys != friendKeys) return null
         if (data["schema_version"] != "1") return null
         val event = data.getValue("event_id")
@@ -54,6 +58,15 @@ internal object NotificationPolicy {
         if (revision > MAX_REVISION) return null
         if (hosting && event != data.getValue("host_id") + "_" + rawRevision) return null
         return TurnNotification(event, kind, roomId, family, revision, epoch)
+    }
+
+    private fun parseGaveUp(data: Map<String, String>): TurnNotification? {
+        if (data["schema_version"] != "1" || data["kind"] != GAVE_UP_KIND) return null
+        val event = data.getValue("event_id")
+        val duel = data.getValue("duel_id")
+        val epoch = data.getValue("binding_epoch")
+        if (!duelId.matches(duel) || event != "gaveup_$duel" || !validEpoch(epoch)) return null
+        return TurnNotification.gaveUp(event, duel, epoch)
     }
 
     private fun parseMatch(data: Map<String, String>): TurnNotification? {
@@ -93,12 +106,16 @@ internal data class TurnNotification(
     companion object {
         fun pollen(eventId: String, amount: Long, epoch: String) =
             TurnNotification(eventId, NotificationPolicy.POLLEN_KIND, "", "", amount, epoch)
+        /** A teammate's give-up fills roomId with the duel id; it has no family or revision. */
+        fun gaveUp(eventId: String, duelId: String, epoch: String) =
+            TurnNotification(eventId, NotificationPolicy.GAVE_UP_KIND, duelId, "", 0, epoch)
         /** A found match fills roomId with the duel or room id and family with its mode; it has no revision. */
         fun match(eventId: String, mode: String, targetId: String, epoch: String) =
             TurnNotification(eventId, NotificationPolicy.MATCH_KIND, targetId, mode, 0, epoch)
     }
     val isPollen: Boolean get() = kind == NotificationPolicy.POLLEN_KIND
     val isMatch: Boolean get() = kind == NotificationPolicy.MATCH_KIND
+    val isGaveUp: Boolean get() = kind == NotificationPolicy.GAVE_UP_KIND
     /** "duel" or "friend", for a found match only. */
     val mode: String get() = family
     /** The Pollen paid, for a monthly Pollen hint only. */
@@ -106,6 +123,8 @@ internal data class TurnNotification(
 
     fun fields(): Map<String, String> = if (isPollen) mapOf(
         "schema_version" to "1", "event_id" to eventId, "kind" to kind, "amount" to amount.toString(), "binding_epoch" to epoch
+    ) else if (isGaveUp) mapOf(
+        "schema_version" to "1", "event_id" to eventId, "kind" to kind, "duel_id" to roomId, "binding_epoch" to epoch
     ) else if (isMatch) mapOf(
         "schema_version" to "1", "event_id" to eventId, "kind" to kind, "mode" to mode, "target_id" to roomId, "binding_epoch" to epoch
     ) else if (kind == "friend_room_available") mapOf(

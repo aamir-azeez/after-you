@@ -9,6 +9,7 @@ const PlatformSupport = preload("res://services/platform_support.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 const Toast = preload("res://presentation/toast.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const ExpiredGames = preload("res://services/expired_games.gd")
 const OWNER := "AAAAAAAAAAAAAAAAAAAAAA"
 const ROOM := "BBBBBBBBBBBBBBBBBBBBBB"
 const EPOCH := "CCCCCCCCCCCCCCCCCCCCCC"
@@ -126,6 +127,9 @@ class DuelsStub extends DuelsFlow:
 	var played: Array[String] = []
 	func is_open() -> bool: return up
 	func play_match(duel_id: String) -> void: played.append(duel_id)
+	## The name the duel pages would show for the teammate; "" is a duel the phone has not kept.
+	var mate := ""
+	func partner_gave_up_line(_duel_id: String) -> String: return PlayerCopy.DUEL_PARTNER_GAVE_UP % mate if not mate.is_empty() else PlayerCopy.DUEL_PARTNER_GAVE_UP_THEM
 
 class HubStub extends RoomHubFlow:
 	var up := false
@@ -215,6 +219,8 @@ func _run() -> void:
 	await _test_pollen_route()
 	_test_match_shapes()
 	await _test_match_route()
+	_test_gave_up_shapes()
+	await _test_gave_up_notice()
 	for name: String in DirAccess.get_files_at(categories_dir): DirAccess.remove_absolute(categories_dir.path_join(name))
 	DirAccess.remove_absolute(categories_dir)
 	print("TURN NOTIFICATIONS: %d checks, %d failures" % [checks, failures])
@@ -817,4 +823,69 @@ func _test_match_route() -> void:
 	for suffix: String in ["", ".tmp", ".backup"]:
 		var path := "user://notification-match-test.json" + suffix
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(path)
+	_drop(f)
+
+func _gave_up_route(epoch: String = EPOCH) -> Dictionary:
+	return {"schema_version": "1", "event_id": "gaveup_" + "d1".repeat(16), "kind": "duel_partner_gave_up", "duel_id": "d1".repeat(16), "binding_epoch": epoch}
+
+## The teammate's give-up alert has its own exact five keys: the duel and an event id made from it.
+func _test_gave_up_shapes() -> void:
+	_check(Notifications.valid_route(_gave_up_route()), "The exact give-up hint is accepted")
+	for field: String in _gave_up_route().keys():
+		var missing := _gave_up_route(); missing.erase(field)
+		_check(not Notifications.valid_route(missing), "A give-up hint missing a field is refused: " + field)
+		var typed := _gave_up_route(); typed[field] = 7
+		_check(not Notifications.valid_route(typed), "A give-up hint with a wrongly typed field is refused: " + field)
+	for update: Dictionary in [{"duel_id": ROOM}, {"duel_id": "D1".repeat(16)}, {"event_id": "gaveup_" + "e1".repeat(16)}, {"event_id": "match_" + "d1".repeat(16)}, {"schema_version": "2"}, {"binding_epoch": "short"}, {"room_id": ROOM}, {"duel_id": "d1".repeat(16) + "\n"}]:
+		var invalid := _gave_up_route(); invalid.merge(update, true)
+		_check(not Notifications.valid_route(invalid), "A malformed or widened give-up hint is refused: " + JSON.stringify(update))
+
+## With the app open the alert is the shared toast at once, once: with the teammate's name when the duel is kept, else the
+## plain line; the lobby read of the same give-up (tell_duel) finds it seen. A tap opens Duels, once, and waits during a level.
+func _test_gave_up_notice() -> void:
+	for suffix: String in ["", ".tmp", ".backup"]:
+		if FileAccess.file_exists(ExpiredGames.PATH + suffix): DirAccess.remove_absolute(ExpiredGames.PATH + suffix)
+	var f := _fixture()
+	f.state.stored = _bind_value(); f.native.bound = EPOCH; f.native.route = _gave_up_route()
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(f.service.accepts(_gave_up_route()) and f.service.pending_route() == _gave_up_route(), "With notifications on, a give-up alert under the current binding is the pending route")
+	_check(not f.service.accepts(_gave_up_route("D".repeat(22))), "A give-up alert for another binding is refused")
+	var screen := MatchMain.new()
+	screen.api = f.api; screen.turn_notifications = f.service
+	screen.identity_read_state = screen.IdentityReadState.LOADED
+	screen.saves.path = "user://notification-gave-up-test.json"
+	var duels := DuelsStub.new(screen); var hub := HubStub.new(screen)
+	screen.duels_flow = duels; screen.room_hub_flow = hub
+	root.add_child(screen)
+	screen.toast = Toast.new()
+	screen.add_child(screen.toast)
+	var lines: Array[String] = []
+	ExpiredGames.listener = func(kind: String, extra: Dictionary) -> void: lines.append(str(ExpiredGames.words(kind, extra).line))
+	duels.mate = "Maya"
+	screen.notification_flow.foreground_hint(_gave_up_route())
+	screen.notification_flow.foreground_hint(_gave_up_route())
+	_check(lines == [PlayerCopy.DUEL_PARTNER_GAVE_UP % "Maya"], "An open game says '%s' once, however often the alert repeats" % (PlayerCopy.DUEL_PARTNER_GAVE_UP % "Maya"))
+	var view := {"duel_id": "d1".repeat(16), "status": "decided", "mine": 0, "updated_ms": 0, "sides": [{"left": true, "gave_up_by": 1, "members": [OWNER, "partner-id"]}, {"members": ["a", "b"]}]}
+	_check(not ExpiredGames.tell_duel(OWNER, view), "The lobby read of the same give-up finds it seen and tells nothing more")
+	_check(lines.size() == 1, "The same give-up never shows twice")
+	duels.mate = ""
+	var other := _gave_up_route(); other.duel_id = "e2".repeat(16); other.event_id = "gaveup_" + "e2".repeat(16)
+	screen.notification_flow.foreground_hint(other)
+	_check(lines.size() == 2 and lines[1] == PlayerCopy.DUEL_PARTNER_GAVE_UP_THEM, "A duel the phone has not kept gets the plain line, never an id")
+	_check(not lines[1].contains("e2") and not lines[0].contains("d1"), "No id reaches the notice")
+	# A tap: waits during a level, then opens Duels once and is used up.
+	f.native.route = _gave_up_route(); await f.service.refresh_pending_route()
+	screen.mode = "play"
+	await screen.notification_flow.service_route()
+	_check(screen.duel_opens == 0 and not f.service.pending_route().is_empty(), "A give-up tap never pulls the player out of a level; it waits")
+	screen.mode = "journey"
+	await screen.notification_flow.service_route()
+	_check(screen.duel_opens == 1 and f.service.pending_route().is_empty() and f.native.route.is_empty(), "A give-up tap opens Duels once and is used up")
+	f.state.desired = false
+	_check(not f.service.accepts(_gave_up_route()), "With notifications off, a give-up alert is refused")
+	ExpiredGames.listener = Callable()
+	screen.free()
+	for suffix: String in ["", ".tmp", ".backup"]:
+		for path: String in ["user://notification-gave-up-test.json", ExpiredGames.PATH]:
+			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
 	_drop(f)

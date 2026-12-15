@@ -28,7 +28,8 @@ const QUEUE_FRIEND := "queue_friend"
 const INVITE := "invite"
 ## A queue match room that ended after a month with no turns (the room list read it as closed and expired).
 const QUEUE_ROOM := "queue_room"
-## Not expired but told the same once: your teammate gave up the duel (it ended for your pair at once).
+## Not expired but told the same once: your teammate gave up the duel (it ended for your pair at once). The give-up push
+## (presentation/notification_flow.gd) tells it first with the teammate's name; the lobby read after it finds it seen.
 const PARTNER_GAVE_UP := "partner_gave_up"
 ## Not a case to tell: the Match found popup was shown for this match (keep and seen only).
 const MATCH_SHOWN := "match_shown"
@@ -70,7 +71,8 @@ static func words(kind: String, extra: Dictionary = {}) -> Dictionary:
 		DUEL_NOBODY: out = {"line": PlayerCopy.EXPIRED_DUEL_NOBODY, "go": PlayerCopy.EXPIRED_GO_QUEUE}
 		INVITE: out = {"line": PlayerCopy.EXPIRED_INVITE, "go": PlayerCopy.EXPIRED_GO_INVITE}
 		QUEUE_ROOM: out = {"line": PlayerCopy.EXPIRED_QUEUE_ROOM, "go": PlayerCopy.EXPIRED_GO_QUEUE}
-		PARTNER_GAVE_UP: out = {"line": PlayerCopy.DUEL_PARTNER_GAVE_UP_THEM, "go": PlayerCopy.EXPIRED_GO_DUEL}
+		# `extra.line` is the push's notice, which names the teammate when the duel is known (duels_flow.gd partner_gave_up_line).
+		PARTNER_GAVE_UP: out = {"line": str(extra.get("line", PlayerCopy.DUEL_PARTNER_GAVE_UP_THEM)), "go": PlayerCopy.EXPIRED_GO_DUEL}
 	if kind in [QUEUE_DUEL, QUEUE_FRIEND] and extra.get("refunded", false): out.line += " " + PlayerCopy.QUEUE_REFUND
 	return out
 

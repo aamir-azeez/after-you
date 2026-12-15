@@ -117,6 +117,27 @@ class NotificationPolicyTest {
         assertNull(NotificationPolicy.parse(valid() + ("kind" to "match_found")))
     }
 
+    private fun gaveUp() = mapOf("schema_version" to "1", "event_id" to "gaveup_" + "d1".repeat(16),
+        "kind" to "duel_partner_gave_up", "duel_id" to "d1".repeat(16), "binding_epoch" to "a".repeat(22))
+
+    @Test fun teammateGaveUpUsesItsOwnFiveKeySchemaAndTheApprovedLine() {
+        val parsed = NotificationPolicy.parse(gaveUp())
+        assertNotNull(parsed)
+        assertTrue(parsed!!.isGaveUp)
+        assertEquals(gaveUp(), parsed.fields())
+        assertEquals("Your teammate gave up this duel.", PlayerCopy.NOTIFICATIONDELIVERY_GAVE_UP_TITLE)
+        assertEquals(NotificationDelivery.TURN_CHANNEL, NotificationDelivery.channelFor("duel_partner_gave_up"))
+    }
+
+    @Test fun teammateGaveUpRejectsBadShapes() {
+        for (key in gaveUp().keys) assertNull(NotificationPolicy.parse(gaveUp() - key))
+        assertNull(NotificationPolicy.parse(gaveUp() + ("url" to "x")))
+        assertNull(NotificationPolicy.parse(gaveUp() + ("duel_id" to "D1".repeat(16))))
+        assertNull(NotificationPolicy.parse(gaveUp() + ("event_id" to "gaveup_" + "e1".repeat(16))))
+        assertNull(NotificationPolicy.parse(gaveUp() + ("binding_epoch" to "short")))
+        assertNull(NotificationPolicy.parse(valid() + ("kind" to "duel_partner_gave_up")))
+    }
+
     @Test fun monthlyPollenUsesItsOwnExactFiveKeySchema() {
         val parsed = NotificationPolicy.parse(pollen())
         assertNotNull(parsed)

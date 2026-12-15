@@ -1,3 +1,4 @@
+import { makeGaveUpHint, notificationsConfigured } from "../notifications";
 import { withEnergy } from "./energy-charge";
 import { clientReach } from "../app-status";
 import type { Reach } from "../flags";
@@ -274,10 +275,23 @@ async function lobby(env: Env, player: string, now: number, look?: Look): Promis
 async function giveUpRoute(env: Env, player: string, key: string, duel: Duel, now: number): Promise<unknown> {
   const answer = unwrap(await duelsAt(env, key).act(duel.duel_id, { kind: "give_up", player }));
   await countGiveUp(env, answer.duel, player, now);
+  if (duel.status === "running") await tellTeammate(env, answer.duel, player);
   // A public seat given back before entering its room: the player is no longer in the duel (public.ts).
   const view = viewFor(answer.duel, player, looksOn(env), now);
   // The partner is told at once (the board announces a leave, model.ts milestone), so their duel page and lobby read it.
   return view ? { schema_version: 1, duel: view } : { schema_version: 1, duel: null, left: true };
+}
+
+/**
+ * The give-up that ended the duel (the duel was still running when this request read it, so a retry never gets here) pushes the
+ * giver's teammate, never the giver and never the other pair (they read the result as before). One Player request, on this request
+ * and only with notifications configured; its once-only key is the duel (notifications.ts GaveUpHint). A ghost race has no result to tell.
+ */
+async function tellTeammate(env: Env, duel: Duel, player: string): Promise<void> {
+  const side = duel.sides.find(each => each?.gave_up_by === player);
+  const mate = side?.members.find(id => id !== null && id !== player);
+  if (duel.kind !== "friend" || !mate || !notificationsConfigured(env)) return;
+  await env.PLAYERS.getByName(mate).deliverGaveUpNotification(mate, makeGaveUpHint(duel.duel_id)).catch(() => undefined);
 }
 
 /** A friend or public side that gave up counts once on the giver's party row (party.ts give_up); a repeat writes nothing. */

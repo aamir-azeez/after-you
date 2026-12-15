@@ -26,7 +26,7 @@ internal object NotificationDelivery {
         "redo_requested", "redo_accepted", "redo_declined" -> categories(context).getBoolean("requests", false)
         // Monthly Pollen rides the main notifications switch; Godot always saves it.
         NotificationPolicy.POLLEN_KIND -> categories(context).getBoolean("turns", false)
-        // A found match rides the main notifications switch too.
+        // A found match and a teammate's give-up ride the main notifications switch too.
         else -> categories(context).getBoolean("turns", kind == "turn_ready")
     }
     const val EVENT_EXTRA = "after_you_event_id"
@@ -107,11 +107,13 @@ internal object NotificationDelivery {
                 "redo_declined" -> PlayerCopy.NOTIFICATIONDELIVERY_REDO_DECLINED
                 NotificationPolicy.POLLEN_KIND -> PlayerCopy.NOTIFICATIONDELIVERY_POLLEN_TITLE
                 NotificationPolicy.MATCH_KIND -> PlayerCopy.NOTIFICATIONDELIVERY_MATCH_TITLE
+                NotificationPolicy.GAVE_UP_KIND -> PlayerCopy.NOTIFICATIONDELIVERY_GAVE_UP_TITLE
                 else -> "Your friend left a turn"
             })
             .setContentText(when {
                 event.isPollen -> PlayerCopy.pollenBody(event.amount)
                 event.isMatch -> PlayerCopy.matchBody(event.mode)
+                event.isGaveUp -> ""
                 else -> PlayerCopy.NOTIFICATIONDELIVERY_D4901221095C
             })
             .setCategory(if (event.isPollen) null else NotificationCompat.CATEGORY_SOCIAL)
