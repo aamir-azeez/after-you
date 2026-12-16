@@ -173,7 +173,7 @@ func _first_stage(level: Dictionary) -> void:
 	_check(chips[1].modulate == LabelBubble.ACTIVE_INK and (chips[1].get_meta("backing").material_override as StandardMaterial3D).albedo_color == LabelBubble.ACTIVE_FILL, "The current tide value is filled in its bubble")
 	_check(chips[0].modulate.a < 0.5 and chips[2].modulate.a < 0.5 and (chips[0].get_meta("backing").material_override as StandardMaterial3D).albedo_color.a == 0.0, "The other tide values fade back")
 	bubble.sync()
-	_check(bubble.body.material_override == LabelBubble.body_material(false, false) and is_equal_approx(chips[0].pixel_size, LabelBubble.PIXEL_SIZE), "The tide wheel uses the shared cream bubble with dark letters")
+	_check(bubble.worn_look() == LabelBubble.body_material(false, false) and is_equal_approx(chips[0].pixel_size, LabelBubble.PIXEL_SIZE), "The tide wheel uses the shared cream bubble with dark letters")
 	# The tide wheel is the control: a valve on the wheel's own spot, no lever
 	# handle and no hand wheel beside it, its arrow a long bar, the harbour's
 	# wave sign on the post behind it, and no water blue on the first spirit's
@@ -553,7 +553,7 @@ func _bubbles(world: Node3D, stage: Dictionary) -> void:
 ## code and down by half the body, the tail and the stretch.
 func _plane_tail(bubble: LabelBubble) -> Vector2:
 	var body: MeshInstance3D = bubble.body
-	var stretch: Variant = body.get_instance_shader_parameter(LabelBubble.STRETCH)
+	var stretch: Variant = (body.material_override as ShaderMaterial).get_shader_parameter(LabelBubble.STRETCH)
 	return LabelBubble.plane_point(body.global_position) + Vector2(body.scale.z - LabelBubble.TAIL_CODE, (body.scale.y - LabelBubble.TAIL) * 0.5 + LabelBubble.TAIL + (float(stretch) if stretch != null else 0.0))
 
 ## The winch's ramp lowers into the slipway the moment the winch is turned,

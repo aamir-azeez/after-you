@@ -16,8 +16,12 @@ uniform vec3 tint = vec3(0.50, 0.47, 0.40);
 // A single quad (a pip's) gives the shape here instead and is sized in metres.
 uniform bool from_instance = true;
 uniform vec4 shape = vec4(0.1, 0.1, 0.2, 1.0);
-// The world's strength (the graphics quality softens it).
-instance uniform float shadow_strength = 0.55;
+// The world's strength (the graphics quality softens it). A plain material
+// uniform, never one set per instance: GL Compatibility reads those
+// from one shared texture by a per-draw offset, and on phones a pip
+// rebuilt in a later turn read garbage there, drawing black or pink blocks
+// over exactly this shadow's disc inside the pip's ring.
+uniform float shadow_strength = 0.55;
 
 varying vec2 local;
 varying vec4 form;
@@ -38,6 +42,8 @@ void fragment() {
 	vec2 inside = max(form.xy - corner, vec2(0.0));
 	float outside = length(max(abs(local) - inside, vec2(0.0))) - corner;
 	float fade = clamp(1.0 - outside / max(form.z, 0.001), 0.0, 1.0);
-	float dark = shadow_strength * weight * fade * fade * (3.0 - 2.0 * fade);
+	// Clamped, and NaN fails the test: a bad value can only lose the shade.
+	float dark = clamp(shadow_strength * weight, 0.0, 1.0) * fade * fade * (3.0 - 2.0 * fade);
+	if (!(dark > 0.0)) dark = 0.0;
 	ALBEDO = mix(vec3(1.0), tint, dark);
 }

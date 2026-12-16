@@ -246,7 +246,12 @@ func _check_label_bubbles() -> void:
 	var bubble: Node3D = LabelBubble.create(holder, Vector3(1, 0.8, 0), ["low", "half", "high"], "half")
 	var other: Node3D = LabelBubble.create(holder, Vector3(4, 0.8, 0), ["porch"])
 	_check(bubble.get_parent() == holder and bubble.labels.size() == 3 and bubble.labels[0].text == "LOW" and other.labels[0].text == "PORCH", "A bubble shows its raw values upper-cased")
-	_check(bubble.body.mesh == other.body.mesh and bubble.body.material_override == other.body.material_override and bubble.labels[0].font == other.labels[0].font, "Bubbles share their body mesh, body material and font")
+	_check(bubble.body.mesh == other.body.mesh and bubble.worn_look() == other.worn_look() and bubble.labels[0].font == other.labels[0].font, "Bubbles share their body mesh, body material and font")
+	# Tails ride on each body's own material, never instance uniforms (GL
+	# Compatibility on phones read garbage there and threw tails all over).
+	var body_code := (bubble.body.material_override as ShaderMaterial).shader.code
+	_check(not "instance uniform" in body_code and body_code.contains("tail_stretch < 2.0 ? max(tail_stretch, -tail) : 0.0") and body_code.contains("tail_sink > -8.0 && tail_sink < 8.0"), "A bubble's tail reads plain uniforms, held to finite ranges")
+	_check(bubble.body.material_override != other.body.material_override and (bubble.body.material_override as ShaderMaterial).shader == bubble.worn_look().shader, "Each bubble body wears its own copy of the shared look")
 	var pills: Array = []
 	for label: Label3D in bubble.labels: pills.append(label.get_meta("backing"))
 	_check(pills[0].mesh != pills[1].mesh and pills[0].material_override != pills[1].material_override and (pills[0].material_override as StandardMaterial3D).albedo_texture == (pills[1].material_override as StandardMaterial3D).albedo_texture, "Each pill keeps its own quad and material over one shared texture")
@@ -266,7 +271,7 @@ func _check_label_bubbles() -> void:
 	_check(bubble.lift < 100.0 and bubble.plane_tail().distance_to(tip) < 0.001, "A lift past the longest tail is cut short and the tip stays put")
 	var other_tip: Vector2 = other.plane_tail()
 	bubble.set_lift(0.0)
-	_check(bubble.body.material_override == other.body.material_override and other.plane_tail().is_equal_approx(other_tip), "A lift stretches only that bubble's tail; the shared material is unchanged")
+	_check(bubble.worn_look() == other.worn_look() and bubble.body.material_override != other.body.material_override and other.plane_tail().is_equal_approx(other_tip), "A lift stretches only that bubble's tail; the shared material is unchanged")
 	_check_sentence_bubble(holder, other)
 	holder.free()
 
@@ -276,7 +281,7 @@ func _check_sentence_bubble(holder: Node3D, word: Node3D) -> void:
 	var short: Node3D = LabelBubble.new()
 	short.build_sentence(holder, Vector3(-3, 0.8, 0), "Not quite yet…")
 	_check(short.labels[0].text == "Not quite yet…" and short.values == ["Not quite yet…"], "A sentence keeps its own case on one line")
-	_check(short.body.material_override == word.body.material_override and (short.labels[0].get_meta("backing").material_override as StandardMaterial3D).albedo_color.a == 0.0, "A sentence is a plain bubble: no pill is filled")
+	_check(short.worn_look() == word.worn_look() and (short.labels[0].get_meta("backing").material_override as StandardMaterial3D).albedo_color.a == 0.0, "A sentence is a plain bubble: no pill is filled")
 	var tip: Vector2 = short.plane_tail()
 	var height: float = short.body.scale.y
 	var long := "This crossing won't budge till someone's holding the far step…"
