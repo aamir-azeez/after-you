@@ -151,7 +151,12 @@ func friend_alias() -> String:
 ## The player's username from the current page, with its capitals (e.g. "TheBlueBeanie"), or "".
 func username() -> String:
 	var name: Variant = view().get("username","")
-	return name if Usernames.valid_remote(name) else ""
+	if Usernames.valid_remote(name): return name
+	# Before the friends list is read (just after launch), the username this phone kept answers.
+	var who := context()
+	if who.is_empty(): return ""
+	var kept: String = DisplayNames.shared().username(str(who.base_url), str(who.player_id))
+	return kept if Usernames.valid_remote(kept) else ""
 
 ## What this player shares: their username in lowercase when they have one, else
 ## the short name, else their player ID.

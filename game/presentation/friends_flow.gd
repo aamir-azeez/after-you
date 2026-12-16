@@ -289,7 +289,9 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 	if ref == ProfileClient.ME:
 		var own: RefCounted = host._friends_client(true)
 		page.own_outfit = OwnLook.outfit
-		page.id_text = ShareCodes.display(ShareCodes.FRIEND, own.share_id())
+		page.id_text = _own_code(own)
+		# The friends list answers after launch: the code then fills in on the open page, never the raw player id first.
+		if own.view().is_empty(): own.page_read.connect(_fill_own_code.bind(page, own), CONNECT_ONE_SHOT)
 		page.share_id = _share_my_id
 		page.change_outfit = host._change_outfit_from_profile
 	elif not row.is_empty():
@@ -308,6 +310,16 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 	if from_home: page.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
 	_profile_page = page
 	return page
+
+## Your code on your own page: "" until the friends list has said whether you have a username or short name, so the
+## raw player id never shows as the code first (a player with neither shares the id from then on).
+func _own_code(own: RefCounted) -> String:
+	if own.view().is_empty() and own.username().is_empty(): return ""
+	return ShareCodes.display(ShareCodes.FRIEND, own.share_id())
+
+## The friends list answered: the open own page takes its code (a page closed meanwhile is skipped).
+func _fill_own_code(page, own: RefCounted) -> void:
+	if is_instance_valid(page) and not page.is_queued_for_deletion(): page.set_code(_own_code(own))
 
 ## The one place a page for another player gets its name and, for an accepted friend, the friend badge and id,
 ## whichever screen opened it (a Friends row, a board, a duel, a room): the same player reads the same everywhere.

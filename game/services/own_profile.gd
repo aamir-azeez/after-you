@@ -11,7 +11,9 @@ const PollenWallet = preload("res://services/pollen_wallet.gd")
 static func build(server: String, owner: String) -> Dictionary:
 	var result := {"own": true, "name": "", "best": {}, "outfit": {}, "record": "", "since": "", "favourite": ""}
 	if server.is_empty() or owner.is_empty(): return result
-	result.name = DisplayNames.shared().own_shown(server, owner)
+	# The username this phone saved (the claim or the friends list confirmed it) shows before the server answers.
+	var saved: String = DisplayNames.shared().username(server, owner)
+	result.name = saved if not saved.is_empty() else DisplayNames.shared().own_shown(server, owner)
 	var level: int = int(PlayerLevel.shared().shown(server, owner).get("level", 0))
 	if level >= 1: result.level = level
 	var wallet: Dictionary = PollenWallet.shared().wallet(server, owner)
