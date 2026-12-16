@@ -65,6 +65,7 @@ func _run() -> void:
 	_friends_page()
 	_client_shapes()
 	await _prompt()
+	await _edit_old_name()
 	await _flow()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
@@ -145,6 +146,45 @@ func _prompt() -> void:
 	_check(Prompt.choice_cost({"price": 1000}, {"choice": "typed", "name": "TheBlueBeanie", "fold": true}, "typed", "theblueBEANIE") == 0, "Capitals alone cost nothing")
 	_check(Prompt.choice_cost({"price": 1000}, {"choice": "typed", "name": "TheBlueBeanie", "fold": true}, "typed", "Other.Name") == 1000, "A new name costs the price")
 	modal.close()
+	await _frames(2)
+
+## 0.9.1: a prefilled old name edits one letter at a time, and a late suggestion never
+## puts text back (an emptied field is the player's, a focused field has a live keyboard).
+func _edit_old_name() -> void:
+	for username_mode: bool in [false, true]:
+		var own := {"choice": "typed", "name": "OldPip", "fold": username_mode}
+		var modal: Control = Prompt.open(page, {"username": username_mode, "edit": true, "own": own, "save": func(_c: String, _n: String) -> Dictionary: return {"closed": true}})
+		await _frames(3)
+		var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
+		var field: LineEdit = prompt.field
+		var mode := "username" if username_mode else "display name"
+		_check(field.text == "OldPip" and field.caret_column == 6, "%s: the old name is plain text with the caret at its end" % mode)
+		for step: int in 3:
+			var at := field.caret_column
+			field.delete_text(at - 1, at)
+			field.caret_column = at - 1
+			field.text_changed.emit(field.text)
+		_check(field.text == "Old" and field.caret_column == 3, "%s: three backspaces take three letters" % mode)
+		prompt.set_suggestion("Maple.Leaf")
+		_check(field.text == "Old", "%s: a suggestion never replaces the name being edited" % mode)
+		field.insert_text_at_caret("Pi")
+		field.text_changed.emit(field.text)
+		_check(field.text == "OldPi" and field.caret_column == 5, "%s: typing goes in at the caret" % mode)
+		field.delete_text(0, field.text.length())
+		field.text_changed.emit(field.text)
+		prompt.set_suggestion("Maple.Leaf")
+		_check(field.text.is_empty(), "%s: an emptied field is not refilled by a late suggestion" % mode)
+		modal.close()
+		await _frames(2)
+	var fresh: Control = Prompt.open(page, {"username": true, "own": {"choice": "typed", "name": "", "fold": true}, "save": func(_c: String, _n: String) -> Dictionary: return {"closed": true}})
+	await _frames(3)
+	var late: Node = fresh.find_child("DisplayNamePrompt", true, false)
+	_check(not late.field.has_focus(), "The keyboard waits for the suggestion")
+	late.set_suggestion("Maple.Leaf")
+	await _frames(2)
+	_check(late.field.text == "Maple.Leaf" and late.field.caret_column == 10, "The suggestion lands before focus, caret at the end")
+	_check(late.field.has_focus(), "Then the field takes focus on the final text")
+	fresh.close()
 	await _frames(2)
 
 func _flow() -> void:
