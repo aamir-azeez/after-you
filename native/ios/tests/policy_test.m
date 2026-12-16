@@ -144,9 +144,9 @@ int main(void) {
 		NSMutableDictionary *wrongEvent = [gaveUp mutableCopy];
 		wrongEvent[@"event_id"] = [@"gaveup_" stringByAppendingString:repeat(@"e1", 16)];
 		check([AYPolicy notificationFromPayload:wrongEvent] == nil, @"A give-up whose event id names another duel is rejected");
-		NSMutableDictionary *extra = [gaveUp mutableCopy];
-		extra[@"url"] = @"x";
-		check([AYPolicy notificationFromPayload:extra] == nil, @"A give-up hint with an extra key is rejected");
+		NSMutableDictionary *gaveUpExtra = [gaveUp mutableCopy];
+		gaveUpExtra[@"url"] = @"x";
+		check([AYPolicy notificationFromPayload:gaveUpExtra] == nil, @"A give-up hint with an extra key is rejected");
 		// A queue room partner's leave: its own exact five keys, the room and an event id made from it.
 		NSDictionary *left = @{ @"schema_version" : @"1", @"event_id" : [@"left_" stringByAppendingString:repeat(@"R", 22)], @"kind" : @"match_partner_left", @"room_id" : repeat(@"R", 22), @"binding_epoch" : epoch };
 		check([[AYPolicy notificationFromPayload:left] isEqualToDictionary:left], @"A queue room partner's leave is accepted with its five fields");
