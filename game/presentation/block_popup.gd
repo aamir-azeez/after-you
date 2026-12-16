@@ -2,6 +2,7 @@ extends CanvasLayer
 ## The one block pop-up: the kit's InGameModal asking "Block <name>?" with Block and Keep. Every block entry point
 ## opens it through BlockPopup.open(parent, name, confirm, on_closed): a friend's overview and a room's Block button.
 ## The popup closes first, then confirm() sends the block (each caller keeps its own sending and its own line).
+## An optional `note` adds one line under the question (the duel card's partner line); empty adds nothing.
 const Modal = preload("res://presentation/in_game_modal.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -11,17 +12,17 @@ var _root: Control
 
 ## Opens the pop-up over `parent`; returns it (go_back() closes it, as Android Back does). on_closed runs when it
 ## closes, confirmed or not.
-static func open(parent: Node, who: String, confirm: Callable, on_closed: Callable = Callable()) -> CanvasLayer:
+static func open(parent: Node, who: String, confirm: Callable, on_closed: Callable = Callable(), note: String = "") -> CanvasLayer:
 	var popup: CanvasLayer = load("res://presentation/block_popup.gd").new()
 	popup.name = "BlockPopup"
 	parent.add_child(popup)
-	popup._build(who, confirm, on_closed)
+	popup._build(who, confirm, on_closed, note)
 	return popup
 
 func go_back() -> void:
 	if is_instance_valid(modal): modal.go_back()
 
-func _build(who: String, confirm: Callable, on_closed: Callable) -> void:
+func _build(who: String, confirm: Callable, on_closed: Callable, note: String) -> void:
 	# Over the screen it was opened from: a tie with an ancestor canvas layer is not settled by tree order.
 	layer = 80
 	var above := get_parent()
@@ -35,6 +36,7 @@ func _build(who: String, confirm: Callable, on_closed: Callable) -> void:
 	SafeArea.watch(self, _inset)
 	_inset()
 	modal = Modal.open(_root, "BlockPopupCard", PlayerCopy.PROFILE_BLOCK_TITLE % who)
+	if note != "": modal.label(note)
 	modal.label(PlayerCopy.PROFILE_BLOCK_BODY)
 	var ask := func() -> void:
 		modal.close(false)

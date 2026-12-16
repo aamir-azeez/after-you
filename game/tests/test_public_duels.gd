@@ -23,6 +23,7 @@ const ReplaysFlow = preload("res://presentation/replays_flow.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
+const BlockPopup = preload("res://presentation/block_popup.gd")
 const ME := "MMMMMMMMMMMMMMMMMMMMMM"
 const MAYA := "AAAAAAAAAAAAAAAAAAAAAA"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
@@ -342,6 +343,16 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	(stranger.find_child("PublicBlock", true, false) as Button).pressed.emit()
 	await _settle()
 	_check(blocks[0] == 1 and not is_instance_valid(stranger), "%s: Block on a stranger's card runs its block action once, the card closed" % name)
+	# The block pop-up's extra line: a partner's block says you leave the duel and the bonus is paid; a stranger's has none.
+	var partner_pop := BlockPopup.open(duel.root, "Kite", func() -> void: pass, Callable(), PublicFlow.block_note(true, "Kite"))
+	await _settle()
+	_check(_labels_have(partner_pop, "Kite is your partner, so you leave this duel.") and _labels_have(partner_pop, "The duel bonus your turns earned is still paid."), "%s: a partner's block says you leave the duel and the bonus is still paid" % name)
+	partner_pop.queue_free()
+	var stranger_pop := BlockPopup.open(duel.root, "Kite", func() -> void: pass, Callable(), PublicFlow.block_note(false, "Kite"))
+	await _settle()
+	_check(not _labels_have(stranger_pop, "is your partner") and not _labels_have(stranger_pop, "bonus") and stranger_pop.find_child("BlockPopupCard", true, false) != null, "%s: a stranger's block has no duel line" % name)
+	stranger_pop.queue_free()
+	await _settle()
 	var first := Sheets.first_time(duel.root, false, func(_named: bool) -> void: pass)
 	await _settle()
 	_check(first.find_child("PublicShowNameSwitch", true, false) != null and _inside(first.find_child("PublicTurnOn", true, false), safe), "%s: the first-time card has the name switch and Turn on" % name)
@@ -408,3 +419,6 @@ static func _inside(control: Control, safe: Rect2) -> bool:
 
 static func _texts(node: Node) -> Array:
 	return node.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+
+static func _labels_have(node: Node, part: String) -> bool:
+	return _texts(node).any(func(text: String) -> bool: return text.contains(part))

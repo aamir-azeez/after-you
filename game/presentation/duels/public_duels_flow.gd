@@ -108,6 +108,11 @@ func _first_time(then: Callable) -> void:
 
 ## The safety answers that stop a turn-on until the rules are read again: the rules refused, or a safety
 ## reply this phone could not read (safety_client.gd). Each gets the rules card rather than only a toast.
+## The block pop-up's extra line: only a partner's block leaves your duel; a stranger's needs none.
+static func block_note(partner: bool, name: String) -> String:
+	if not partner: return ""
+	return (PlayerCopy.PUBLIC_BLOCK_PARTNER % name) + " " + PlayerCopy.PUBLIC_BLOCK_PAID
+
 static func rules_stop(code: String) -> bool:
 	return code in ["terms_acceptance_required", "unsupported_safety_response"]
 
@@ -232,7 +237,7 @@ func stranger(page: CanvasLayer, view: Dictionary, index: int, slot: int) -> voi
 	var over: bool = view.status != "running"
 	var actions := {
 		"report": func() -> void: page.hold_modal(ReportPopup.open(page, {"name": name, "send": func(reason: String) -> bool: return await _report(view, seat, reason)}, host()._toast).modal),
-		"block": func() -> void: page.hold_modal(BlockPopup.open(page, name, func() -> void: _block(page, view, seat)).modal),
+		"block": func() -> void: page.hold_modal(BlockPopup.open(page, name, func() -> void: _block(page, view, seat), Callable(), block_note(partner, name)).modal),
 	}
 	if over: actions["befriend"] = func() -> void: _befriend(view, seat)
 	var who := {"name": name, "partner": partner, "color": "peach" if slot == 0 else "mint", "look": DuelModel.looks(view, index)[slot], "over": over,
