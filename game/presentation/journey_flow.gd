@@ -35,8 +35,13 @@ const MODE_JOURNEY := "journey"
 var host: Node
 ## The Chapters page's picker while it is drawn.
 var picker: WorldPicker
-## Play Solo's Hard chip (services/hard_mode.gd), kept for the session.
-var hard := false
+## Play Solo's Hard chip (services/hard_mode.gd), kept for the session. Main
+## is built again on every return Home, so the chip lives on the script: a
+## Hard run left mid-way reopens on its own journal, never the chapter's.
+static var _hard_kept := false
+var hard: bool:
+	get: return _hard_kept
+	set(on): _hard_kept = on
 ## Full Journey access the open chapter grid was drawn with.
 var _grid_access_drawn := false
 ## The marks and the locked cards the open chapter grid was drawn with: new

@@ -4161,7 +4161,8 @@ func _pause() -> void:
 func _show_paused(previous: String) -> void:
 	mode = "paused"
 	soundscape.stop_reunion()
-	var card := _card("Take your time.", "")
+	# A hard run's pause says why it has no Try again.
+	var card := _card("Take your time.", hard_flow.pause_note())
 	if previous == "play":
 		card.add_child(_action_button("resume", _start_play))
 		card.add_child(_action_button("retry", _begin))

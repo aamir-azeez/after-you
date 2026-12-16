@@ -5,7 +5,7 @@ extends RefCounted
 ## its seams: _ready (claim), _begin (start), the first tick (draft), a resume
 ## that fails, _show_review (verdict and body), _show_ready and the waiting
 ## panel (held turns, the room's own states), _show_completed (finish), the
-## HUD (label) and its card buttons (offers). Everything hard mode draws on
+## HUD (label), the pause card's line (pause_note) and its card buttons (offers). Everything hard mode draws on
 ## the screen lives here: the failure card, the room full card and the
 ## finished card.
 const HardMode = preload("res://services/hard_mode.gd")
@@ -101,6 +101,10 @@ func verdict(verified: Dictionary, review: Dictionary) -> bool:
 ## The review card's line above Save turn: a hard run's, else none.
 func review_body() -> String:
 	return PlayerCopy.HARD_REVIEW_BODY if on() else ""
+
+## The pause card's line: a hard run's, else none.
+func pause_note() -> String:
+	return PlayerCopy.HARD_OPEN_NOTE if on() else ""
 
 ## The ready card's extra line.
 func ready_note() -> String:

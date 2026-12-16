@@ -19,6 +19,7 @@ const HardReplays = preload("res://presentation/hard_replays.gd")
 const HardRunFlow = preload("res://presentation/hard_run_flow.gd")
 const BackupPlan = preload("res://services/backup_plan.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
+const JourneyFlow = preload("res://presentation/journey_flow.gd")
 const KEY := "relay-isles@3"
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
@@ -223,6 +224,18 @@ func _hand_off() -> void:
 	HardMode.hand_over({"chapter_key": KEY, "kind": "play"})
 	HardMode.drop()
 	_check(HardMode.claim(KEY).is_empty(), "An open that failed drops its hand-off")
+	# Main is built again on every return Home: Play Solo's Hard chip outlives it,
+	# so a Hard run left mid-way reopens on its own journal.
+	var left := JourneyFlow.new()
+	left.hard = true
+	left.free()
+	var home := JourneyFlow.new()
+	_check(home.hard, "The Hard chip stays on when Main is built again on the way Home")
+	home.hard = false
+	home.free()
+	var later := JourneyFlow.new()
+	_check(not later.hard, "Turned off, it stays off")
+	later.free()
 
 func _solo_journal() -> void:
 	var target := HardMode.journal_path(KEY)
