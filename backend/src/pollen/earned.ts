@@ -25,7 +25,7 @@ export const EVERY_HARD = "every_hard";
  */
 export const EVERY_HARD_LEVELS: readonly string[] = Object.freeze([
   "first-steps", "relay-isles", "high-and-low", "rolling-home", "a-house-for-two",
-  "conservatory", "long-way-home", "the-wishing-well", "turn-of-the-tide", "sleeping-lighthouse"
+  "conservatory", "long-way-home", "the-wishing-well", "turn-of-the-tide", "the-falls", "fog-marsh", "sleeping-lighthouse"
 ]);
 export const boardSource = (board: string) => `board:${board}`;
 
