@@ -147,6 +147,7 @@ func _nothing_to_retry_and_second_start() -> void:
 	_check(app.controls.try_pill.visible and app.controls.try_pill.label.text == PlayerCopy.HARD_IN_PLAY % [1, 2], "In play the pill says Hard and the stage, never a try")
 	app._pause()
 	_check(app.mode == "paused" and _button(app.overlay, "Resume") != null and app.overlay.find_child("CardHome", true, false) != null, "Pause offers Resume and Home")
+	_check(_visible_body(app).contains(PlayerCopy.HARD_OPEN_NOTE), "The pause card says why it has no Try again: " + _visible_body(app))
 	_no_retry(app, "The pause card")
 	# Any second start ends the run, however it is reached.
 	app._begin()

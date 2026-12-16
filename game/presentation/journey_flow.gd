@@ -35,8 +35,16 @@ const MODE_JOURNEY := "journey"
 var host: Node
 ## The Chapters page's picker while it is drawn.
 var picker: WorldPicker
-## Play Solo's Hard chip (services/hard_mode.gd), kept for the session.
-var hard := false
+## Play Solo's Hard chip (services/hard_mode.gd), kept in the main save's
+## settings as "hard_chip" (off for new players), so it survives Main being
+## built again on every return Home and an app restart. A Hard run left
+## mid-way reopens on its own journal, never the chapter's.
+var hard: bool:
+	get: return bool(host.saves.data.settings.get("hard_chip", false))
+	set(on):
+		var next: Dictionary = host.saves.data.settings.duplicate(true)
+		next.hard_chip = on
+		host.saves.update_values({"settings": next})
 ## Full Journey access the open chapter grid was drawn with.
 var _grid_access_drawn := false
 ## The marks and the locked cards the open chapter grid was drawn with: new

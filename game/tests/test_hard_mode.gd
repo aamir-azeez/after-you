@@ -19,6 +19,8 @@ const HardReplays = preload("res://presentation/hard_replays.gd")
 const HardRunFlow = preload("res://presentation/hard_run_flow.gd")
 const BackupPlan = preload("res://services/backup_plan.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
+const JourneyFlow = preload("res://presentation/journey_flow.gd")
+const LocalSave = preload("res://services/local_save.gd")
 const KEY := "relay-isles@3"
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
@@ -223,6 +225,38 @@ func _hand_off() -> void:
 	HardMode.hand_over({"chapter_key": KEY, "kind": "play"})
 	HardMode.drop()
 	_check(HardMode.claim(KEY).is_empty(), "An open that failed drops its hand-off")
+	# The Hard chip is kept in the main save's settings: Main is built again on
+	# every return Home, and an app restart reloads the save from disk.
+	var chip_path := _path("chip")
+	var saves := LocalSave.new(chip_path)
+	saves.load_data()
+	var first := _chip_flow(saves)
+	_check(not first.hard, "The Hard chip starts off for a new player")
+	first.hard = true
+	_check(first.hard and saves.data.settings.get("hard_chip", false), "The Hard chip turns on in the save")
+	var on := _chip_flow(_chip_restart(chip_path))
+	_check(on.hard, "The Hard chip stays on after a restart reloads the save")
+	on.hard = false
+	_check(not on.hard, "The Hard chip turns off in the save")
+	var off := _chip_flow(_chip_restart(chip_path))
+	_check(not off.hard, "Turned off, the Hard chip stays off after a restart")
+	for flow: JourneyFlow in [first, on, off]:
+		flow.host.free()
+		flow.free()
+
+## A JourneyFlow hosted by a stand-in for Main that owns only the save.
+class ChipHost extends Node:
+	var saves: LocalSave
+	func _init(store: LocalSave) -> void: saves = store
+
+func _chip_flow(store: LocalSave) -> JourneyFlow:
+	return JourneyFlow.new(ChipHost.new(store))
+
+## The save at `path` loaded again, as an app restart loads it.
+func _chip_restart(path: String) -> LocalSave:
+	var store := LocalSave.new(path)
+	store.load_data()
+	return store
 
 func _solo_journal() -> void:
 	var target := HardMode.journal_path(KEY)
