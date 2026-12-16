@@ -356,7 +356,7 @@ func _coming_soon(app: Node, viewport: SubViewport) -> void:
 		SafeArea.simulate(safe if inset != Vector4.ZERO else Rect2())
 		app._apply_safe_area(safe)
 		for page: Array in [[false,false,"Play Solo"],[true,false,"Play Solo on Hard"],[false,true,"Play Solo with nothing sold"]]:
-			app.journey_flow.hard = page[0]
+			app.saves.data.settings.hard_chip = page[0]
 			app.free_only = page[1]
 			app.journey_flow.show_journey()
 			await _settle()
@@ -364,7 +364,7 @@ func _coming_soon(app: Node, viewport: SubViewport) -> void:
 			await _settle()
 			await _settle()
 			await _check_coming_soon(app.journey_flow.picker,safe,str(page[2])+context)
-		app.journey_flow.hard = false
+		app.saves.data.settings.hard_chip = false
 		app.free_only = false
 		var hub := Hub.new()
 		hub.set_chapters(app.room_hub_flow.together_chapters())
