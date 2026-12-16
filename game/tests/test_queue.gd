@@ -514,7 +514,10 @@ func _hub() -> void:
 	var chapters: Array[Dictionary] = []
 	for index in range(4):
 		chapters.append({"key": str(keys[index]), "title": "Level %d" % index, "stage_count": 2, "unlock_reason": "" if index < 3 else "Finish the level before."})
+	# A Full Journey level the player lacks: locked with no unlock reason (room_hub_flow.gd together_chapters).
+	chapters.append({"key": str(keys[4]), "title": "Level 4", "stage_count": 2, "unlock_reason": "", "locked": true, "lock_reason": "full_journey"})
 	var asked: Array = []
+	var toasts: Array = []
 	for on: bool in [false, true]:
 		var inbox := Inbox.new()
 		inbox.rooms = _hub_rooms(2)
@@ -525,6 +528,7 @@ func _hub() -> void:
 		root.add_child(hub)
 		hub.queue_join_requested.connect(func(levels: Array, _control: Control) -> void: asked.append(["join", levels]))
 		hub.queue_levels_requested.connect(func(entry: Dictionary) -> void: asked.append(["levels", entry.entry_id]))
+		hub.queue_locked_tapped.connect(func(reason: String) -> void: toasts.append(reason))
 		hub.queue_leave_requested.connect(func(entry: Dictionary) -> void: asked.append(["leave", entry.entry_id]))
 		hub.set_queue(on, [_entry("q1", [keys[0], keys[1]], 240)], 5, true)
 		# The Energy meter the Duels header shows, at the title's right on the Public side only.
@@ -549,6 +553,11 @@ func _hub() -> void:
 		var go: Button = hub.queue_picker().multi.find_child("QueueGo", true, false)
 		_check(go.text == PlayerCopy.QUEUE_BUTTON and go.find_child(EnergyChip.NAME, true, false) != null, "Queue wears the sprout chip")
 		_check(hub.queue_picker().picked_keys().size() == 3, "Open levels start picked, the locked one stays out: %d" % hub.queue_picker().picked_keys().size())
+		var fj_tile: Button = hub.queue_picker().multi.tiles[str(keys[4])]
+		fj_tile.pressed.emit()
+		(hub.queue_picker().multi.tiles[str(keys[3])] as Button).pressed.emit()
+		_check(toasts == [PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY, "Finish the level before."] and hub.queue_picker().picked_keys().size() == 3 and asked.is_empty(),
+			"A locked level tap says why (Full Journey, or its own reason) and queues nothing: %s" % [toasts])
 		go.button_down.emit()
 		_check(asked.size() == 1 and asked[0][0] == "join" and asked[0][1].size() == 3, "Queue asks to join with the picked levels")
 		(hub.find_child("Switch_Host", true, false) as Button).pressed.emit()
