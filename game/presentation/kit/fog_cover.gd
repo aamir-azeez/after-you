@@ -76,6 +76,9 @@ const WOBBLE_SHORT := 1.1
 const WOBBLE_QUANT := 0.05
 ## Places a stamp may take inside a texel, each way (see _kernel).
 const SUBSTEPS := 4
+## A stamp's place is rounded to 1/SPOT_SNAP of a texel first, so float noise in the view
+## (an ulp, which differs between machines) never moves a stamp to another kernel.
+const SPOT_SNAP := 64.0
 
 const SHADER := """
 shader_type spatial;
@@ -472,7 +475,7 @@ func _want_live(at: Vector3, radius: float, key: Variant) -> void:
 func _paint(stamp: Array, into_next: bool) -> int:
 	var at: Vector3 = stamp[0]
 	var seen := Vector2(at.x, at.z) - (at.y - _base) * _slope
-	var spot := (seen - _rect.position) / MASK_CELL
+	var spot := ((seen - _rect.position) / MASK_CELL * SPOT_SNAP).round() / SPOT_SNAP
 	var cell := Vector2i(spot.floor())
 	var kernel: Array = _kernel(float(stamp[1]), spot - Vector2(cell))
 	var offsets: PackedInt32Array = kernel[0]
