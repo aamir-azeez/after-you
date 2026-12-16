@@ -42,7 +42,8 @@ vi.mock("../src/v2/chapters", async original => {
   const carried = journeyAdapter(definition as never, { ...body, checkpoint_hash: await hash(canonical(body)), proof } as never, CARRY.definition_hash, 7);
   const mocked = (value: unknown) => value !== null && typeof value === "object" && (value as Record<string, unknown>).level_id === CARRY.level_id && (value as Record<string, unknown>).level_version === CARRY.level_version && (value as Record<string, unknown>).definition_hash === CARRY.definition_hash ? carried : null;
   return { ...actual, chapter: (value: unknown) => mocked(value) ?? actual.chapter(value), chapterKey: (value: unknown) => mocked(value) ? { ...carried.key } : actual.chapterKey(value),
-    chapterFlag: (entry: unknown) => entry === carried ? "" : actual.chapterFlag(entry as never), creatable: (entry: unknown, e: Env) => entry === carried || actual.creatable(entry as never, e) };
+    chapterFlag: (entry: unknown) => entry === carried ? "" : actual.chapterFlag(entry as never), creatable: (entry: unknown, e: Env) => entry === carried || actual.creatable(entry as never, e),
+    versionOffered: (id: unknown, version: unknown) => (id === CARRY.level_id && version === CARRY.level_version) || actual.versionOffered(id, version) };
 });
 const FLAGS = { TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED: "true", NOTIFICATIONS_ENABLED: "false" };
 const NEW_CLIENT = [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21];
