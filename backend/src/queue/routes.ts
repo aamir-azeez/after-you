@@ -17,7 +17,7 @@ import type { PollenMember } from "../pollen/turn-facts";
 import type { LiveHint } from "../live";
 import type { ChapterAdapter } from "../v2/chapter-types";
 import { onceMore, withEnergy } from "../duels/energy-charge";
-import { addPublicRefs, joiners, labelOf, publicDuelsOn, type Seated } from "../duels/public-routes";
+import { addPublicRefs, joiners, publicDuelsOn, seenName, type Seated } from "../duels/public-routes";
 import { duelsAt, party, recentStarts } from "../duels/routes";
 import { leaveHold } from "../public-match-rules";
 import { newPublicDuel } from "../duels/public";
@@ -26,7 +26,7 @@ import { duelHintsOn } from "../duels/news";
 import { MAX_MEMBER_DUELS, MAX_RECENT_DUELS } from "../duels/rules";
 import { LEVEL_PRICES } from "../pollen/level-unlocks";
 import { QUEUE_HEADER, QUEUE_MODES, QUEUE_RULES, queueName, type QueueMode } from "./rules";
-import type { JoinAnswer, QueueJoin, QueueProposal, QueueRefund, QueueSettle, QueueView, ReleaseNote } from "./match-queue";
+import type { JoinAnswer, Made as MadeGame, QueueJoin, QueueProposal, QueueRefund, QueueSettle, QueueView, ReleaseNote } from "./match-queue";
 
 /**
  * The match queue's routes (queue/match-queue.ts holds the queue; the app's side is game/services/queue_client.gd), after
@@ -248,7 +248,7 @@ async function ready(env: Env, mode: QueueMode, player: string, now: number): Pr
   return !roomLimitReached(linked, await settleFromRoomIndex(env, player), MAX_INDEXED_ROOM_LINKS);
 }
 
-type Made = { kind: "made"; made: { room_id?: string; duel_id?: string }; at: number } | { kind: "release"; note: ReleaseNote } | { kind: "hold" };
+type Made = { kind: "made"; made: MadeGame; at: number } | { kind: "release"; note: ReleaseNote } | { kind: "hold" };
 
 /** Up to `attempts` groups claimed and made into games; a group that can't be made is let go and the next best tried. */
 async function matchAll(env: Env, mode: QueueMode, now: number, attempts: number = QUEUE_RULES.tries, waitUntil?: WaitUntil): Promise<boolean> {
@@ -339,14 +339,32 @@ async function make(env: Env, mode: QueueMode, proposal: QueueProposal, now: num
     const lock = ids.filter((_, index) => !access[index]?.fj);
     if (lock.length) return { kind: "release", note: { lock } };
   }
-  return mode === "duel" ? makeDuel(env, proposal, adapter, rows.map(row => row.seated), now) : makeRoom(env, proposal, adapter, waitUntil);
+  const seated = rows.map(row => row.seated), facts = await matchFacts(env, ids);
+  return mode === "duel" ? makeDuel(env, proposal, adapter, seated, facts, now) : makeRoom(env, proposal, adapter, seated, facts, waitUntil);
 }
 
-async function makeDuel(env: Env, proposal: QueueProposal, adapter: ChapterAdapter, seated: Seated[], now: number): Promise<Made> {
+type MatchFacts = { friends: (a: string, b: string) => boolean; names: (string | null)[] };
+/**
+ * Who of a match's players are friends (accepted both ways) and each one's stored name, in the order of `ids`: one
+ * Player request per player (Player.matchFacts), which also stands in for the name read a shown player always cost.
+ * A read that fails counts as no one's friend and no name, so it can only show less.
+ */
+async function matchFacts(env: Env, ids: readonly string[]): Promise<MatchFacts> {
+  const facts = await pooled([...ids], 4, async id => {
+    try { return await env.PLAYERS.getByName(id).matchFacts(id, ids.filter(other => other !== id)); } catch { return null; }
+  });
+  const listed = (a: string, b: string) => facts[ids.indexOf(a)]?.friends.includes(b) === true;
+  return { friends: (a, b) => a !== b && listed(a, b) && listed(b, a), names: facts.map(fact => fact?.display_name ?? null) };
+}
+
+async function makeDuel(env: Env, proposal: QueueProposal, adapter: ChapterAdapter, seated: Seated[], facts: MatchFacts, now: number): Promise<Made> {
   const ids = proposal.players, duelId = proposal.match_id;
-  const labels = await Promise.all(ids.map((id, index) => labelOf(env, id, seated[index].member)));
+  // Seat labels are what strangers see; a friend sees a friend by id (known), as in a friend duel (duels/routes.ts knownAcross).
+  const labels = ids.map((_, index) => seenName(false, seated[index].member, facts.names[index]));
+  const parties = proposal.entries.filter(entry => entry.players.length === 2).map(entry => knownKey(entry.players[0], entry.players[1]));
+  const friends = ids.flatMap((a, i) => ids.slice(i + 1).filter(b => facts.friends(a, b)).map(b => knownKey(a, b)));
   const duel: Duel = newPublicDuel({ duel_id: duelId, board: proposal.board, chapter: { ...adapter.key }, steps: adapter.stages.length, players: ids, labels,
-    looks: looksOn(env) ? seated.map(row => row.party.look) : undefined, known: proposal.entries.filter(entry => entry.players.length === 2).map(entry => knownKey(entry.players[0], entry.players[1])) }, now);
+    looks: looksOn(env) ? seated.map(row => row.party.look) : undefined, known: [...parties, ...friends] }, now);
   // A retried claim finds the duel its first try made (the board answers the one it holds).
   const made = await duelsAt(env, proposal.board).create(duel);
   // The board has no room for it (full of unsettled duels): let the group go for a while rather than hold it.
@@ -356,8 +374,13 @@ async function makeDuel(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   return { kind: "made", made: { duel_id: duelId }, at: made.updated_ms };
 }
 
-async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapter, waitUntil?: WaitUntil): Promise<Made> {
+async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapter, seated: Seated[], facts: MatchFacts, waitUntil?: WaitUntil): Promise<Made> {
   const [host, guest] = proposal.players, roomId = await inviteRoomId(proposal.invite, 2);
+  // Friends play it as a friend room; a stranger sees the other's name only while they show it (seenName).
+  const known = facts.friends(host, guest), shown = seated.map(row => row.member.show_name);
+  const labels = [0, 1].map(index => seenName(false, seated[index].member, facts.names[index]));
+  // The room's copy of each name the partner may see, from the start (later turns keep it current); none for one they may not.
+  const nameFor = (index: number): string | undefined => flags.displayNames(env) ? seenName(known, seated[index].member, facts.names[index]) ?? undefined : undefined;
   const hostPlayer = env.PLAYERS.getByName(host), guestPlayer = env.PLAYERS.getByName(guest);
   const capped = (id: string, code: string): Made => ({ kind: "release", note: code === "room_limit_reached" ? { pause: [id] } : code === "identity_unavailable" ? { drop: [id] } : {} });
   const guestLink = await reserveWithinRoomLimit(env, guest, settled => guestPlayer.addRoom({ room_id: roomId, invite_code: "", host: false, api_version: 2 }, settled), settleFromRoomIndex, waitUntil);
@@ -366,16 +389,16 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   const intent = await reserveWithinRoomLimit(env, host, settled => hostPlayer.reserveChapterRoom(`queue-${proposal.match_id}`, { room_id: roomId, invite_code: proposal.invite, host: true, api_version: 2 }, { ...adapter.key }, undefined, settled), settleFromRoomIndex, waitUntil);
   if (!intent.ok) { await guestPlayer.removeRoom(roomId, 2); return capped(host, intent.code); }
   const room = env.ROOMS_V2.getByName(roomId);
-  const made = await room.initialize(roomId, host, proposal.invite, intent.value.chapter, intent.value.simulation_version, undefined, undefined, undefined, undefined, undefined, false, proposal.masks);
+  const made = await room.initialize(roomId, host, proposal.invite, intent.value.chapter, intent.value.simulation_version, undefined, nameFor(0), undefined, undefined, undefined, false, proposal.masks, { known, shown });
   // The guest picked this level from the ones their app plays, so they play the rules it pins.
-  const joined = made.ok ? await room.join(guest, proposal.invite, [intent.value.simulation_version ?? adapter.simulation_version]) : made;
+  const joined = made.ok ? await room.join(guest, proposal.invite, [intent.value.simulation_version ?? adapter.simulation_version], false, nameFor(1)) : made;
   if (!joined.ok) {
     if (made.ok) await room.eraseForPlayer(host);
     await Promise.all([hostPlayer.removeRoom(roomId, 2), guestPlayer.removeRoom(roomId, 2)]);
     return { kind: "release", note: { avoid: [[host, guest]] } };
   }
   await noteMatch(env, [host, guest]);
-  return { kind: "made", made: { room_id: roomId }, at: Date.now() };
+  return { kind: "made", made: { room_id: roomId, ...(known ? { known: true as const } : { labels }) }, at: Date.now() };
 }
 
 /**

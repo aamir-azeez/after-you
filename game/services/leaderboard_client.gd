@@ -5,11 +5,14 @@ extends RefCounted
 ##   VIEW_KEEP_MS, so moving between chapters asks the server once each. Every
 ##   board read from the server goes to services/leaderboard_placings.gd,
 ##   which notes this player's runs it confirms in the top 10.
-## - the name choice ("Show my name on leaderboards", off by default): kept on
-##   the phone and sent with PUT /v1/leaderboards/me. A choice the server has
-##   not taken yet stays pending and goes again on the next sync(). With
-##   nothing pending, sync() reads the server's once per install (so a
-##   reinstall shows it right) and otherwise asks nothing.
+## - the name choice ("Show my name to players I don't know", on by default
+##   from 0.9.1): kept on the phone and sent with PUT /v1/leaderboards/me. A
+##   choice the server has not taken yet stays pending and goes again on the
+##   next sync(). With nothing pending, sync() reads the server's once per
+##   install (so a reinstall shows it right) and otherwise asks nothing. The
+##   read says this build knows the default (rooms_api.gd NAME_DEFAULT_HEADER),
+##   so the server turns on the name of a player who never chose; a copy read
+##   before 0.9.1 (no `default_read`) is read once more for that.
 ## - report(): POST .../entries/<entry>/report.
 ## - post_room(): POST /v1/leaderboards/post, a finished room's run posted again
 ##   while posts need platform accounts (presentation/board_feedback_flow.gd).
@@ -50,7 +53,7 @@ var _resends := 0
 var _owner: String
 var _choice_path := CHOICE_PATH
 var _views: Dictionary = {}
-## {show, pending, synced} for this player.
+## {show, pending, synced, default_read} for this player.
 var _choice: Dictionary = {}
 
 static var _shared: RefCounted
@@ -94,9 +97,14 @@ func kept_views() -> Dictionary:
 func show_name() -> bool:
 	return bool(_choice.get("show", false))
 
+## Whether the phone's copy is the server's (read or sent) or a choice on its way there; false while it is only
+## the default, so a screen that asks for the choice sends it even when it keeps the value.
+func choice_known() -> bool:
+	return bool(_choice.get("synced", false)) or bool(_choice.get("pending", false))
+
 ## Saves the choice on the phone at once and sends it; true when kept.
 func set_show_name(show: bool) -> bool:
-	_choice = {"show": show, "pending": true, "synced": bool(_choice.get("synced", false))}
+	_choice = {"show": show, "pending": true, "synced": bool(_choice.get("synced", false)), "default_read": bool(_choice.get("default_read", false))}
 	var kept := _write_choice()
 	sync()
 	_tell_listeners()
@@ -158,7 +166,7 @@ func _sync_once() -> void:
 	_resends = 0
 	# A newer choice made while this one was out stays pending.
 	if _choice.get("pending", false) and _choice.show != sending.get("show"): return
-	_choice = {"show": data.show_name, "pending": false, "synced": true}
+	_choice = {"show": data.show_name, "pending": false, "synced": true, "default_read": true}
 	_write_choice()
 
 func _resend_after(wait_ms: int) -> void:
@@ -260,11 +268,14 @@ static func _entry(value: Variant) -> bool:
 static func _hash(value: Variant) -> bool:
 	return value is String and value.length() == 64 and value.is_valid_hex_number() and value == value.to_lower()
 
+## A player with no copy starts on (the default, which the first read makes the server's too). A copy read
+## before 0.9.1 counts as unread once, so the next sync() reads it again under the default.
 func _read_choice() -> Dictionary:
 	var mine: Variant = _read_choices().get(_owner)
 	if mine is Dictionary and mine.get("show") is bool and mine.get("pending") is bool:
-		return {"show": mine.show, "pending": mine.pending, "synced": Typed.equal(mine.get("synced", false), true)}
-	return {"show": false, "pending": false, "synced": false}
+		var read := Typed.equal(mine.get("default_read", false), true)
+		return {"show": mine.show, "pending": mine.pending, "synced": Typed.equal(mine.get("synced", false), true) and read, "default_read": read}
+	return {"show": true, "pending": false, "synced": false}
 
 func _write_choice() -> bool:
 	if _owner.is_empty(): return false

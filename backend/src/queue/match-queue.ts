@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { boardChapter } from "../leaderboards/boards";
 import { paid } from "../v2/chapters";
 import { newInvite, randomToken } from "../protocol";
+import { shownName } from "../display-names";
 import { QUEUE_RULES, seatsOf, type QueueMode } from "./rules";
 import { bestGroup, duelSeats, pickBoard, sharedBoards, type Candidate } from "./matching";
 
@@ -43,7 +44,13 @@ export type QueueMatch = {
   state: "proposed" | "matched"; matched_at?: number; room_id?: string; duel_id?: string;
   /** Players who tapped Accept on the match card: they count as answered at the settle, whoever's turn it is in the room. */
   accepted?: string[];
-};
+} & MadeFacts;
+/**
+ * What the Worker knew of a friend room's pair when it made the room (queue/routes.ts makeRoom): `known`, the two are
+ * friends, so each card names the other by id; else `labels`, each player's name as a stranger may see it (host, guest).
+ */
+export type MadeFacts = { known?: true; labels?: (string | null)[] };
+export type Made = { room_id?: string; duel_id?: string } & MadeFacts;
 /** `replayed`: the key's sprout was spent earlier (a ledger line outlives the entry), so a new entry under it is refused, never marked charged. */
 export type QueueJoin = { entry_id: string; players: string[]; levels: string[]; boards: string[]; fj: boolean; energy_key: string; charged: boolean; replayed?: boolean };
 export type JoinAnswer = { kind: "joined" | "held" | "merged" | "limit" | "full" | "ended" | "reused"; entry_id: string; view: QueueView };
@@ -51,7 +58,7 @@ export type JoinAnswer = { kind: "joined" | "held" | "merged" | "limit" | "full"
 export type QueueProposal = { match_id: string; board: string; level: string; entries: { entry_id: string; players: string[] }[]; players: string[]; invite: string; masks: string[]; tries: number; exhausted?: true };
 export type QueueRefund = { entry_id: string; player: string; energy_key: string };
 export type QueueSettle = { match_id: string; board: string; players: string[]; room_id?: string; duel_id?: string };
-export type ShownMatch = { match_id: string; level: string; board: string; room_id: string; duel_id: string; members: string[]; expires_in_ms: number };
+export type ShownMatch = { match_id: string; level: string; board: string; room_id: string; duel_id: string; members: string[]; expires_in_ms: number; partner_name?: string };
 export type ShownEntry = { entry_id: string; state: "waiting" | "paused" | "matched" | "expired"; refunded: boolean; levels: string[]; shortest_wait_s: number; party: boolean; members: string[]; match?: ShownMatch };
 export type QueueView = { entries: ShownEntry[]; limit: number; paused: boolean; dirty: boolean; refunds: QueueRefund[]; settles: QueueSettle[] };
 export type LeaveAnswer = { status: "left" | "gone" | "matching" | "unknown"; refunds: QueueRefund[]; entries: ShownEntry[]; limit: number };
@@ -345,7 +352,7 @@ export class MatchQueue extends DurableObject<Env> {
   }
 
   /** The group's game is made: its entries are matched and their sprouts kept; partners and waits are noted. */
-  finish(matchId: string, made: { room_id?: string; duel_id?: string }, now: number): boolean | "again" {
+  finish(matchId: string, made: Made, now: number): boolean | "again" {
     const match = this.matches.get(matchId);
     if (!match) return false;
     // A repeat for a match already finished (a retry taking up the same claim) is "again": true, but nothing new to tell the players.
@@ -483,19 +490,27 @@ export class MatchQueue extends DurableObject<Env> {
         party: entry.players.length === 2, members: [...entry.players] };
       const match = entry.state === "matched" && entry.match_id ? this.matches.get(entry.match_id) : undefined;
       if (match) shown.match = { match_id: match.match_id, level: match.level, board: match.board, room_id: match.room_id ?? "", duel_id: match.duel_id ?? "",
-        members: this.membersFor(match, entry, player), expires_in_ms: Math.max(0, (match.matched_at ?? match.created_at) + QUEUE_RULES.match_ms - now) };
+        members: this.membersFor(match, entry, player), expires_in_ms: Math.max(0, (match.matched_at ?? match.created_at) + QUEUE_RULES.match_ms - now), ...this.partnerName(match, player) };
       return shown;
     });
   }
 
   /**
    * Who a match card shows: the player's own entry, and in a friend room the partner as the room names them (its
-   * stand-in, v2/public-room.ts), so no stranger's id reaches a phone. A duel's other players show on the duel itself.
+   * stand-in, v2/public-room.ts, or a friend's own id), so no stranger's id reaches a phone. A duel's other players show on the duel itself.
    */
   private membersFor(match: QueueMatch, entry: QueueEntry, player: string): string[] {
     if (!match.room_id) return [...entry.players];
     const host = match.players[0] === player;
-    return [player, match.masks[host ? 1 : 0]];
+    // Two friends see each other as friends do: by id, so the card names them as the friends list does.
+    return [player, match.known ? match.players[host ? 1 : 0] : match.masks[host ? 1 : 0]];
+  }
+
+  /** A friend room's partner's name as a stranger may see it (shownName again, so a block list update hides it), or nothing. */
+  private partnerName(match: QueueMatch, player: string): { partner_name?: string } {
+    if (!match.room_id || match.known || !match.labels) return {};
+    const name = shownName(match.labels[match.players[0] === player ? 1 : 0]);
+    return name === null ? {} : { partner_name: name };
   }
 
   private noteRecent(player: string, partners: readonly string[], now: number): void {

@@ -110,7 +110,7 @@ static func rows(host: Node) -> Array[Dictionary]:
 			"get": func() -> bool: return host.duels_flow.public_switch(),
 			"set": func(on: bool) -> bool: return host.duels_flow.public_choose(on),
 			"visible_if": func() -> bool: return host.duels_flow != null and host.duels_flow.public_offered() and not str(host.api.player_id).is_empty()},
-		# Shown while the server has leaderboards open (presentation/leaderboard_screen.gd, Main._leaderboards_offered); off by default.
+		# Shown while the server has leaderboards open (presentation/leaderboard_screen.gd, Main._leaderboards_offered); on by default (services/leaderboard_client.gd).
 		# While public duels are open the same choice also names you to players you don't know there, and its words say so.
 		{"id": "leaderboard_name", "online": true, "icon": Icons.LEADERBOARD, "category": FRIENDS, "kind": TOGGLE,
 			"label": func() -> String: return PlayerCopy.SETTINGS_SHOW_NAME_STRANGERS if host.duels_flow != null and host.duels_flow.public_offered() else PlayerCopy.SETTINGS_LEADERBOARD_NAME,

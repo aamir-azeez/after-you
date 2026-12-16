@@ -90,7 +90,7 @@ const COSMETIC_RECORD_STARGAZING := "Stargazing"
 # Display names (services/display_names.gd, presentation/display_name_prompt.gd).
 const DISPLAY_NAME_ASK := "What's the name of your " + CREATURE + "?"
 const DISPLAY_NAME_ASK_NOTE := "Friends and people you share a room with see it on rooms and replays."
-## The name prompt's switch while no name is chosen yet: the leaderboard name choice (services/leaderboard_client.gd), off by default.
+## The name prompt's switch while no name is chosen yet: the leaderboard name choice (services/leaderboard_client.gd), on by default.
 const DISPLAY_NAME_ASK_SHOW_NAME := "Show my name in public duels and on leaderboards"
 const DISPLAY_NAME_ASK_SHOW_NAME_LATER := "(can be changed later)"
 ## The prompt's title when it is opened from Friends to change the name.

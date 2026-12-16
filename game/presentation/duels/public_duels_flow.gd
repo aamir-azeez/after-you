@@ -192,7 +192,7 @@ func _turn_on(show_name: Variant, set_switch: bool) -> bool:
 		if not await _rules_entry(safety): return false
 	if show_name is bool:
 		var names: RefCounted = LeaderboardClient.shared(host().api, str(host().api.player_id))
-		if names.show_name() != show_name: names.set_show_name(show_name)
+		if names.show_name() != show_name or not names.choice_known(): names.set_show_name(show_name)
 	if not set_switch: return true
 	var answer: Dictionary = await client().set_on(true)
 	if not answer.get("ok", false): return _say(_failure_text(answer))

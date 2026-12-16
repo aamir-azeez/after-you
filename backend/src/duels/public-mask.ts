@@ -7,9 +7,14 @@
  *
  * Scope: an object holding `duel_masks`, or holding a direct child that does (a turn reply's `room`), is masked as a
  * whole, so a beside field next to the room (partner_name) goes too. Nothing outside that object changes, so a list
- * of rooms masks each entry by its own room.
+ * of rooms masks each entry by its own room. The partner's name stays only when the masks say the partner shows it to
+ * strangers (`host_shown` / `guest_shown`), which is what a stranger may see of them (duels/public-routes.ts labelOf).
  */
-export type DuelMasks = { host: string; guest: string; host_id: string; guest_id: string | null };
+/**
+ * `host_shown` / `guest_shown`: that member chose to show their name to players they don't know (a queue room,
+ * v2/public-room.ts), so the other member's phone keeps `partner_name` beside the room; without it the name goes.
+ */
+export type DuelMasks = { host: string; guest: string; host_id: string; guest_id: string | null; host_shown?: true; guest_shown?: true };
 const MARK = "\"duel_masks\"";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -25,17 +30,23 @@ function masksOf(value: Record<string, unknown>): DuelMasks | null {
   return null;
 }
 
-/** Every string equal to an id in `swap` becomes its stand-in; masks and partner names go. */
-function swapAll(value: unknown, swap: ReadonlyMap<string, string>): unknown {
+/** Every string equal to an id in `swap` becomes its stand-in; masks go, and partner names unless `named`. */
+function swapAll(value: unknown, swap: ReadonlyMap<string, string>, named: boolean): unknown {
   if (typeof value === "string") return swap.get(value) ?? value;
-  if (Array.isArray(value)) return value.map(item => swapAll(item, swap));
+  if (Array.isArray(value)) return value.map(item => swapAll(item, swap, named));
   if (!isRecord(value)) return value;
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) {
-    if (key === "duel_masks" || key === "partner_name") continue;
-    out[key] = swapAll(item, swap);
+    if (key === "duel_masks" || (key === "partner_name" && !named)) continue;
+    out[key] = swapAll(item, swap, named);
   }
   return out;
+}
+
+/** Whether `viewer`'s partner in these masks shows their name to strangers. */
+function partnerShown(masks: DuelMasks, viewer: string): boolean {
+  if (viewer === masks.host_id) return masks.guest_shown === true;
+  return masks.guest_id !== null && viewer === masks.guest_id && masks.host_shown === true;
 }
 
 /** The value as `viewer`'s phone may see it. */
@@ -47,7 +58,7 @@ export function maskPublicRooms(value: unknown, viewer: string): unknown {
     const swap = new Map<string, string>();
     if (masks.host_id !== viewer) swap.set(masks.host_id, masks.host);
     if (masks.guest_id !== null && masks.guest_id !== viewer) swap.set(masks.guest_id, masks.guest);
-    return swapAll(value, swap);
+    return swapAll(value, swap, partnerShown(masks, viewer));
   }
   const out: Record<string, unknown> = {};
   for (const [key, item] of Object.entries(value)) out[key] = maskPublicRooms(item, viewer);

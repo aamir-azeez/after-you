@@ -31,6 +31,7 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const WalletReply = preload("res://services/wallet_reply.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const PREFIX := "/v1/queue/"
 const MODES := ["duel", "friend"]
 const STATES := ["waiting", "paused", "matched", "expired"]
@@ -275,6 +276,9 @@ static func valid_entry(raw: Variant) -> Dictionary:
 				if id is String and not id.is_empty(): who.append(id)
 		found = {"match_id": made.match_id, "level": str(made.get("level", "")), "room_id": str(made.get("room_id", "")), "duel_id": str(made.get("duel_id", "")),
 			"board": str(made.get("board", "")), "members": who, "expires_ms": Typed.as_int(made.get("expires_in_ms"), -1)}
+		# A friend room's stranger who shows their name (backend queue/match-queue.ts partnerName); checked as any name from a room.
+		var named: Variant = made.get("partner_name")
+		if named is String and DisplayNames.valid_remote(named): found["partner_name"] = named
 	return {"entry_id": entry_id, "state": raw.state, "refunded": Typed.equal(raw.get("refunded"), true), "levels": keys, "wait_s": Typed.as_int(raw.get("shortest_wait_s"), -1),
 		"party": Typed.equal(raw.get("party"), true), "members": members, "match": found}
 

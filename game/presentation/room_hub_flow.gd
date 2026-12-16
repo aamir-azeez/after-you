@@ -694,7 +694,9 @@ func _announce(hub: CanvasLayer) -> void:
 	var me := str(host.api.player_id)
 	var others: Array = found.match.members.filter(func(id: Variant) -> bool: return str(id) != me)
 	var other: Variant = others[0] if not others.is_empty() else null
-	var who := PlayerCopy.QUEUE_MATCH_WITH % (_member_name(str(other)) if other != null else PlayerCopy.DUEL_PARTNER)
+	# A stranger who shows their name is named by the match (no room read has noted it yet); a friend by the friends list.
+	var shown := str(found.match.get("partner_name", ""))
+	var who := PlayerCopy.QUEUE_MATCH_WITH % (shown if not shown.is_empty() else _member_name(str(other)) if other != null else PlayerCopy.DUEL_PARTNER)
 	var pips: Control = DuelKit.pips(Vector2(30, 40), [me, other], me, [{}, {}])
 	# The room the match made, once the hub holds it: the partner's overview opens from the pips (a stranger by their role in it).
 	var made := _room_named(str(found.match.get("room_id", "")))

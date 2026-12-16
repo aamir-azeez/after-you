@@ -33,6 +33,12 @@ import { duelRunChecksOn, sendDuelNote } from "../duels/turn-hook";
  */
 export const LEADERBOARDS_PREFIX = "/v1/leaderboards/";
 export const LEADERBOARDS_HEADER = "X-AfterYou-Leaderboards";
+/**
+ * Sent on GET /v1/leaderboards/me by a phone that knows the name choice is on by default (0.9.1): the read turns on the
+ * name of a player who never chose (member.ts name_unset) and answers it, so phone and server agree. An older phone,
+ * which may hold an earlier "off" and never reads again, is answered as the server holds it.
+ */
+export const NAME_DEFAULT_HEADER = "X-AfterYou-Name-Default";
 const BOARD_PATH = /^\/v1\/leaderboards\/([a-z0-9-]{1,48}@[1-9][0-9]{0,3})$/;
 const REPLAY_PATH = /^\/v1\/leaderboards\/([a-z0-9-]{1,48}@[1-9][0-9]{0,3})\/replay\/([a-f0-9]{32})$/;
 const REPORT_PATH = /^\/v1\/leaderboards\/([a-z0-9-]{1,48}@[1-9][0-9]{0,3})\/entries\/([a-f0-9]{32})\/report$/;
@@ -68,7 +74,12 @@ export async function routeLeaderboardRead(request: Request, path: string, env: 
 export async function routeLeaderboards(request: Request, path: string, playerId: string, env: Env): Promise<unknown | null> {
   if (!path.startsWith(LEADERBOARDS_PREFIX) || !flags.leaderboards(env)) return null;
   if (path === ME_PATH) {
-    if (request.method === "GET") return { schema_version: 1, show_name: (await env.LEADERBOARD_MEMBERS.getByName(playerId).read()).show_name };
+    if (request.method === "GET") {
+      const held = await env.LEADERBOARD_MEMBERS.getByName(playerId).read();
+      // The default once, as a choice (syncMemberName: the boards and public duels take the name too).
+      if (held.name_unset && !held.erased && request.headers.get(NAME_DEFAULT_HEADER) === "1") return { schema_version: 1, show_name: (await syncMemberName(env, playerId, true)).show_name };
+      return { schema_version: 1, show_name: held.show_name };
+    }
     if (request.method !== "PUT") throw new ApiError(405, "method_not_allowed");
     const input = await boundedJson(request, 1024);
     if (!isObject(input) || Object.keys(input).length !== 2 || input.schema_version !== 1 || typeof input.show_name !== "boolean") throw new ApiError(400, "invalid_leaderboard_request");

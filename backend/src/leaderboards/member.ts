@@ -10,8 +10,8 @@ import { termsCovered } from "../public-policy";
 
 /**
  * One player's leaderboard settings, one Durable Object per player id: whether
- * they show their name on boards ("Show my name on leaderboards", off by
- * default) and the boards that hold a run of theirs, so a name change or an
+ * they show their name on boards and to players they don't know ("Show my name
+ * to players I don't know"; on by default from 0.9.1, see `name_unset`) and the boards that hold a run of theirs, so a name change or an
  * operator clear reaches only those boards.
  *
  * `revision` goes up on every change and every name sync, and boards keep the
@@ -51,7 +51,14 @@ export function strikesAt(strikes: PublicStrikes | undefined, now: number): numb
   return clean >= PUBLIC_STRIKE_RESET_MS ? 0 : clean >= PUBLIC_STRIKE_DROP_MS ? Math.max(0, strikes.n - 1) : strikes.n;
 }
 export type DuelBlock = { handle: string; id: string; label: string | null; at: number };
-export type MemberState = { schema_version: 1; show_name: boolean; boards: string[]; revision: number; erased?: true;
+/**
+ * `name_unset`: the player never chose whether to show their name (owner, 2026-12-16: on by default). A player with no row
+ * reads with it, and any row written since keeps it until a choice (touch). While it holds `show_name` stays false, as a
+ * 0.9.0 phone that already read "off" still shows it; a phone that knows the default (NAME_DEFAULT_HEADER, 0.9.1) turns
+ * it on at its first read (leaderboards/routes.ts). A row from before it is a choice already made, kept as it is: a
+ * stored false there may be a switch turned off.
+ */
+export type MemberState = { schema_version: 1; show_name: boolean; boards: string[]; revision: number; erased?: true; name_unset?: true;
   public_off?: true; blocked_by?: string[]; public_reports?: PublicReport[]; public_paused?: true; public_until?: number; public_held?: true; public_strikes?: PublicStrikes; public_warned_at?: number; duel_blocks?: DuelBlock[];
   rules_version?: string };
 
@@ -70,6 +77,8 @@ export const MEMBER_REPEAT_GAP_MS = 10 * 60_000;
 export const MEMBER_CHANGES_PER_HOUR = 6;
 
 function blank(): MemberState { return { schema_version: 1, show_name: false, boards: [], revision: 0 }; }
+/** A member nobody wrote to: never chose a name (name_unset), as read() answers with no row. */
+function unwritten(): MemberState { return { ...blank(), name_unset: true }; }
 
 export class LeaderboardMember extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
@@ -80,7 +89,7 @@ export class LeaderboardMember extends DurableObject<Env> {
   }
   read(): MemberState {
     const row = this.ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_member WHERE id=1").toArray()[0];
-    if (!row) return blank();
+    if (!row) return unwritten();
     const state = { ...blank(), ...JSON.parse(row.data) as MemberState }, now = Date.now();
     if (!state.public_paused || state.public_held) return state;
     if (state.public_until === undefined) {
@@ -99,7 +108,7 @@ export class LeaderboardMember extends DurableObject<Env> {
   /** Name choice changes this hour (memory only): MEMBER_CHANGES_PER_HOUR. */
   private readonly changes = new MemoryBudget(MEMBER_CHANGES_PER_HOUR, 3_600_000);
   /**
-   * Sets the name choice (or, with `show` undefined, keeps it) and moves the revision on; returns the state, whose boards the caller tells.
+   * Sets the name choice (or, with `show` undefined, keeps it, unset or not) and moves the revision on; returns the state, whose boards the caller tells.
    * A choice the member already holds writes nothing and keeps the revision, so the boards save only where they missed one
    * (a reply lost after a partial update). `quiet`: nothing was done, a repeat within MEMBER_REPEAT_GAP_MS of the last or a change past
    * MEMBER_CHANGES_PER_HOUR; the route answers it retryable, so the phone keeps its choice and sends it again later.
@@ -109,14 +118,15 @@ export class LeaderboardMember extends DurableObject<Env> {
       const state = this.read();
       if (state.erased) return state;
       const now = Date.now();
-      if (show !== undefined && show === state.show_name) {
+      // A first choice is a change even when it keeps the value: it ends name_unset.
+      if (show !== undefined && show === state.show_name && !state.name_unset) {
         if (now - this.repeatedAt < MEMBER_REPEAT_GAP_MS) return { ...state, quiet: true as const };
         this.repeatedAt = now;
         return state;
       }
       // A real change rewrites the player's rows on every board: a few an hour (memory only).
       if (show !== undefined && !this.changes.take(now)) return { ...state, quiet: true as const };
-      if (show !== undefined) state.show_name = show;
+      if (show !== undefined) { state.show_name = show; delete state.name_unset; }
       state.revision++;
       this.write(state);
       return state;
@@ -298,4 +308,4 @@ export class LeaderboardMember extends DurableObject<Env> {
 }
 
 // A player who never touched leaderboards reads as the default and stores nothing.
-answerWhileBlank(LeaderboardMember, { read: () => blank(), partyRead: () => blankParty(), publicRead: () => ({ party: blankParty(), member: blank() }), removeDuelBlock: () => null });
+answerWhileBlank(LeaderboardMember, { read: () => unwritten(), partyRead: () => blankParty(), publicRead: () => ({ party: blankParty(), member: unwritten() }), removeDuelBlock: () => null });
