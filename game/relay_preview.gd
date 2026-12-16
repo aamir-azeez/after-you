@@ -34,7 +34,7 @@ const BarrierRefusals = preload("res://presentation/barrier_refusals.gd")
 const WorldPrewarm = preload("res://services/world_prewarm.gd")
 const ReactionPhotos = preload("res://presentation/reaction_photo_flow.gd")
 const ReactionStrip = preload("res://presentation/reaction_photo_strip.gd")
-const SafetyScreen = preload("res://presentation/safety_screen.gd")
+const BlockPopup = preload("res://presentation/block_popup.gd")
 const ReportPopup = preload("res://presentation/report_popup.gd")
 const RedoClient = preload("res://services/redo_client.gd")
 const RaceGhostView = preload("res://presentation/race_ghost_view.gd")
@@ -114,7 +114,7 @@ var live_connection: Node:
 			value.room_changed.connect(refresh_flow.on_live_room_changed)
 			value.missed_hints.connect(refresh_flow.live_caught_up)
 var presence_hud: Label
-var _safety_screen: CanvasLayer
+var _block_popup: CanvasLayer
 var _report_popup: CanvasLayer
 var _redo_screen: CanvasLayer
 var online_refresh_queued := false
@@ -989,10 +989,11 @@ func _add_room_actions(parent: Container, state: String, slot: String, facts: Ca
 func _add_room_panel_actions(card: VBoxContainer, facts: Callable) -> void:
 	var state := _room_state
 	if not RoomActions.shown(state, "invite", facts).is_empty(): _add_room_actions(RoomPageBuilder.group(card, 8), state, "invite", facts)
-	# The divider sets the turn's actions apart; an invitation that leads the
-	# panel's actions (a cream Share) stays one block with the code above it.
+	# The divider sets the turn's actions apart (RoomPageBuilder.divide: never around nothing); an invitation that
+	# leads the panel's actions (a cream Share) stays one block with the code above it.
 	var primary := RoomActions.shown(state, "primary", facts)
-	if card.get_child_count() > 0 and (primary.is_empty() or RoomActions.ACTIONS[primary[0]].get("section", "") != "invite"): card.add_child(HSeparator.new())
+	var main_rows := primary.size() + RoomActions.shown(state, "turn", facts).size() + RoomActions.shown(state, "pair", facts).size()
+	if main_rows > 0 and (primary.is_empty() or RoomActions.ACTIONS[primary[0]].get("section", "") != "invite"): RoomPageBuilder.divide(card)
 	_add_room_actions(card, state, "primary", facts)
 	_add_room_actions(card, state, "turn", facts)
 	var line := HBoxContainer.new()
@@ -1004,7 +1005,7 @@ func _add_room_panel_actions(card: VBoxContainer, facts: Callable) -> void:
 	line.visible = line.get_child_count() > 0
 	# A destructive action (Start over) comes last and set apart.
 	if not RoomActions.shown(state, "last", facts).is_empty():
-		card.add_child(HSeparator.new())
+		RoomPageBuilder.divide(card)
 		_add_room_actions(card, state, "last", facts)
 
 ## Adds one table row when it applies, drawn in `look` (RoomActions.look), and
@@ -4303,7 +4304,6 @@ func _exit_tree() -> void:
 	if _world_covered:
 		_world_covered = false
 		get_viewport().disable_3d = false
-	if is_instance_valid(_safety_screen): _safety_screen.client.invalidate()
 	_clear_reaction_view()
 	if is_instance_valid(reaction_photos):
 		reaction_photos.invalidate()
@@ -4373,7 +4373,7 @@ func completion_counting() -> bool:
 var _world_covered := false
 
 func _service_world_cover() -> void:
-	var covered := is_instance_valid(_safety_screen) or is_instance_valid(_redo_screen)
+	var covered := is_instance_valid(_redo_screen)
 	if covered == _world_covered: return
 	_world_covered = covered
 	get_viewport().disable_3d = covered
@@ -4406,7 +4406,9 @@ func _handles_screen_notifications() -> bool:
 func _notification(what: int) -> void:
 	if not _handles_screen_notifications(): return
 	if is_instance_valid(_redo_screen) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: return
-	if is_instance_valid(_safety_screen) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: return
+	if is_instance_valid(_block_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
+		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _block_popup.go_back()
+		return
 	if is_instance_valid(_report_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _report_popup.go_back()
 		return
@@ -4547,14 +4549,28 @@ func _close_report() -> void:
 	controls.visible = true
 	_show_ready()
 
-## Block's question for this room's partner, over this screen.
+## Block's question for this room's partner: the shared block pop-up over this screen (BlockPopup).
 func _open_block() -> void:
-	if online_session == null or is_instance_valid(_safety_screen): return
+	if online_session == null or is_instance_valid(_block_popup): return
 	var context := _enter_safety()
 	if context.is_empty(): return
-	_safety_screen = SafetyScreen.new(online_session.safety_client(), context, _close_safety, _blocked_safety)
-	_safety_screen.open_on = "block"
-	add_child(_safety_screen)
+	var partner := _waiting_partner_name(journey.snapshot() if journey != null else {})
+	_block_popup = BlockPopup.open(self, partner, _block_partner.bind(context), _close_block)
+
+func _close_block() -> void:
+	_block_popup = null
+	controls.visible = true
+	_show_ready()
+
+## Sends the block (the pop-up has closed and the room is back): a blocked partner closes the room, a refusal says why in a toast.
+func _block_partner(context: Dictionary) -> void:
+	var safety: RefCounted = online_session.safety_client()
+	var ok: bool = await safety.block(context)
+	if not is_inside_tree(): return
+	if ok:
+		_blocked_partner()
+		return
+	_toast(str(safety.last_error))
 
 ## Pauses play and clears the room's views for a safety card; returns the room's safety context ({} when it has none).
 func _enter_safety() -> Dictionary:
@@ -4568,13 +4584,7 @@ func _enter_safety() -> Dictionary:
 	controls.visible = false
 	return context
 
-func _close_safety() -> void:
-	_safety_screen = null
-	controls.visible = true
-	_show_ready()
-
-func _blocked_safety() -> void:
-	_safety_screen = null
+func _blocked_partner() -> void:
 	running = false
 	_clear_reaction_view()
 	if is_instance_valid(reaction_photos): reaction_photos.invalidate()

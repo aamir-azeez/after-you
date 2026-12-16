@@ -31,8 +31,7 @@ func _run() -> void:
 	var directory := "user://safety-ui-" + str(Time.get_ticks_usec())
 	var service := Client.new(api, identity.current, Store.new(directory))
 	var closed: Array = []
-	var blocked: Array = []
-	var screen := Screen.new(service, Harness.TARGET, func(): closed.append(true), func(): blocked.append(true))
+	var screen := Screen.new(service, func(): closed.append(true))
 	viewport.add_child(screen)
 	await frames()
 	check(button(screen, "Privacy policy") != null and button(screen, "Read community rules") != null, "public policy links visible")
@@ -70,17 +69,13 @@ func _run() -> void:
 	check(button(screen, "Report this player") == null and button(screen, "Block this player…") == null and button(screen, "Report photo 1") == null, "the community page has no Report or Block buttons")
 	screen.queue_free()
 	await frames()
-	screen = Screen.new(service, Harness.TARGET, func(): closed.append(true), func(): blocked.append(true))
-	screen.open_on = "block"
-	viewport.add_child(screen)
-	await frames()
-	check(button(screen, "Block player") != null and blocked.is_empty(), "block requires explicit confirmation")
-	button(screen, "Block player").pressed.emit()
-	await frames()
-	check(blocked.size() == 1 and not is_instance_valid(screen), "confirmed block closes playback controls once")
-	check(not Store.new(directory).partner_allowed(Harness.OWNER, "relay", Harness.ROOM, Harness.PEER), "block is persisted before caller exits")
+	# Blocking is the shared block pop-up's (block_popup.gd); the page keeps no block question of its own.
+	var probe := Screen.new(service)
+	check(not "open_on" in probe and not probe.has_method("_block"), "the safety page has no block page")
+	probe.free()
+	check(await service.block(Harness.TARGET) and not Store.new(directory).partner_allowed(Harness.OWNER, "relay", Harness.ROOM, Harness.PEER), "block is persisted before caller exits")
 	service = Client.new(api, identity.current, Store.new(directory))
-	screen = Screen.new(service, {}, func(): closed.append(true), Callable(), true)
+	screen = Screen.new(service, func(): closed.append(true), true)
 	viewport.add_child(screen)
 	await frames()
 	check(button(screen, "Report this player") == null and button(screen, "Back to your photo") != null, "photo terms view has no implicit report/block action")

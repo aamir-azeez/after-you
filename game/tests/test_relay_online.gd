@@ -4,6 +4,7 @@ const Main = preload("res://main.gd")
 const RoomEntry = preload("res://tests/room_entry.gd")
 const Preview = preload("res://relay_preview.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
+const RoomPageBuilder = preload("res://presentation/room_page_builder.gd")
 const Session = preload("res://services/relay_online_session.gd")
 const DiskStore = preload("res://services/relay_online_store.gd")
 const Save = preload("res://services/local_save.gd")
@@ -843,7 +844,17 @@ func _check_waiting_layout(preview, viewport: SubViewport, context: String) -> v
 		await process_frame
 	_check(_button_named(preview,"Room options") == null and _button_named(preview,"Your rooms") == null,"The panel has no Room options or Your rooms button: "+context)
 	await _check_report_block_buttons(preview,context)
+	_check_no_stray_dividers(preview.overlay,context)
 	await _check_replays_button(preview,context)
+
+## A divider never sits next to nothing: in every column of the panel, something drawn comes before it and after it,
+## and no two dividers touch (empty or hidden sections leave no line).
+func _check_no_stray_dividers(top: Node, context: String) -> void:
+	for line: Node in top.find_children("*","HSeparator",true,false):
+		if not (line as Control).is_visible_in_tree(): continue
+		var siblings := line.get_parent().get_children().filter(func(node: Node) -> bool: return node is HSeparator or RoomPageBuilder.has_content(node))
+		var at := siblings.find(line)
+		_check(at > 0 and at < siblings.size() - 1 and not siblings[at - 1] is HSeparator and not siblings[at + 1] is HSeparator,"A divider sets two drawn sections apart (%s, %s): %s" % [line.get_parent().name,line.name,context])
 
 ## Replays: a button on the panel's last line once the room has a turn to watch, hidden before; a tap
 ## opens this room's replays (the same collection view the finished panel's row opens).
@@ -862,7 +873,7 @@ func _check_replays_button(preview, context: String) -> void:
 	preview._show_ready()
 	await process_frame
 
-## Report and Block: small icon buttons at the right of the partner's name row, through the shared safety page
+## Report and Block: small icon buttons at the right of the partner's name row, through the shared pop-ups
 ## (the reasons over the screen, Block asking first), whenever the room has a partner to report.
 func _check_report_block_buttons(preview, context: String) -> void:
 	var report := _button_named(preview,RoomActions.label("report"))
@@ -887,11 +898,12 @@ func _check_report_block_buttons(preview, context: String) -> void:
 	if block == null: return
 	block.pressed.emit()
 	await process_frame
-	var screen: CanvasLayer = preview._safety_screen
-	_check(is_instance_valid(screen) and screen.open_on == "block" and screen._page == "block","Block asks first, on its own question: "+context)
-	if is_instance_valid(screen):
-		screen.close()
+	var block_card: CanvasLayer = preview._block_popup
+	_check(is_instance_valid(block_card) and preview.mode == "safety" and block_card.find_child("BlockPopupCard",true,false) != null and block_card.layer >= 50 and not preview.get_children().any(func(node: Node) -> bool: return node is CanvasLayer and node.get_script() != null and str(node.get_script().resource_path).ends_with("safety_screen.gd")),"Block asks first in the shared block pop-up, not the old safety page: "+context)
+	if is_instance_valid(block_card):
+		block_card.go_back()
 		await process_frame
+	_check(preview.mode != "safety" and not is_instance_valid(preview._block_popup),"Keeping them returns to the room: "+context)
 
 ## The envelope sits on the level page, bottom left, and opens the chapter letter
 ## over it; its Back tag and Android Back return to the level page, never the

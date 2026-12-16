@@ -21,7 +21,7 @@ const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const RecordPill = preload("res://presentation/kit/record_pill.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
-const InGameModal = preload("res://presentation/in_game_modal.gd")
+const BlockPopup = preload("res://presentation/block_popup.gd")
 const WardrobePage = preload("res://presentation/wardrobe_page.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
@@ -417,13 +417,7 @@ func _add() -> void:
 
 func _ask_block() -> void:
 	if _busy or (is_instance_valid(_modal) and not _modal.is_queued_for_deletion()) or not block_player.is_valid(): return
-	var who := _shown_name()
-	_modal = InGameModal.open(_root, "ProfileBlockModal", PlayerCopy.PROFILE_BLOCK_TITLE % who)
-	_modal.label(PlayerCopy.PROFILE_BLOCK_BODY)
-	var confirm := func() -> void:
-		_modal.close(false)
-		_block()
-	_modal.add_actions(PlayerCopy.PROFILE_BLOCK, confirm, PlayerCopy.PROFILE_BLOCK_KEEP, true)
+	_modal = BlockPopup.open(self, _shown_name(), _block).modal
 
 func _block() -> void:
 	if _busy: return

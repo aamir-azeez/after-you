@@ -5,6 +5,7 @@ extends SceneTree
 ## order; the panel strip carries Report and Block; and the solo chapter's cards
 ## draw exactly what the table says.
 const RoomActions = preload("res://presentation/room_actions.gd")
+const RoomPageBuilder = preload("res://presentation/room_page_builder.gd")
 const ActionButtons = preload("res://presentation/action_buttons.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -88,6 +89,7 @@ func _run() -> void:
 	_layout()
 	_facts()
 	_labels()
+	_dividers()
 	await _solo_cards()
 	for path: String in paths:
 		if FileAccess.file_exists(path): DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
@@ -221,6 +223,26 @@ func _facts() -> void:
 		_check(source.contains("\t\t\"%s\": return " % name), "The room screen reads the fact: " + name)
 
 ## Labels come from the shared buttons or the row.
+## RoomPageBuilder.divide sets sections apart only where something is drawn on both sides: not first in the
+## column, not after an empty line, a hidden row or an empty column, and never twice in a row.
+func _dividers() -> void:
+	var card := VBoxContainer.new()
+	root.add_child(card)
+	_check(RoomPageBuilder.divide(card) == null and card.get_child_count() == 0, "No divider opens an empty column")
+	var hint := Label.new()
+	card.add_child(hint)
+	var hidden := Button.new()
+	hidden.visible = false
+	card.add_child(hidden)
+	var line := HBoxContainer.new()
+	card.add_child(line)
+	_check(RoomPageBuilder.divide(card) == null, "No divider after an empty line, a hidden row or an empty column")
+	hint.text = "Turn notifications are on for this device."
+	var first := RoomPageBuilder.divide(card)
+	_check(first != null and first.get_parent() == card, "A divider follows a drawn line")
+	_check(RoomPageBuilder.divide(card) == null, "Never two dividers in a row")
+	card.free()
+
 func _labels() -> void:
 	_check(RoomActions.label("record") == "Record", "Shared buttons keep their own labels")
 	_check(RoomActions.label("share") == "Share current room" and RoomActions.SHARE_SCOPE == "All friends", "Share keeps its labels")

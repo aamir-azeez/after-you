@@ -255,7 +255,7 @@ func _overview() -> void:
 	_check(posts.size() == sent + 1 and posts[-1].room_id == PEER and host.toasts[-1] == PlayerCopy.SAFETY_SCREEN_258F2B933FD3 and page.visible, "A second Report sends and says it was received")
 	block.pressed.emit()
 	await _settle(page)
-	var modal: Control = page.find_child("ProfileBlockModal", true, false)
+	var modal: Control = page.find_child("BlockPopupCard", true, false)
 	_check(modal != null and not posts.has({"blocked": PEER}), "Block asks first")
 	if modal == null: return
 	_button(modal, PlayerCopy.PROFILE_BLOCK).pressed.emit()

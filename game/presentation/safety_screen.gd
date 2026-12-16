@@ -1,7 +1,6 @@
 extends CanvasLayer
 const PlayerCopy = preload("res://presentation/player_copy.gd")
-## Explicit community rules and blocking. Back stays available. Reporting is the shared pop-up (report_popup.gd).
-const Client = preload("res://services/safety_client.gd")
+## Explicit community rules and unblocking. Back stays available. Reporting is the shared pop-up (report_popup.gd).
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const BACK_ICON = preload("res://assets/ui/back.svg")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -10,13 +9,8 @@ const RulesCard = preload("res://presentation/kit/rules_card.gd")
 const ContactButton = preload("res://presentation/kit/contact_button.gd")
 const ContactUs = preload("res://services/contact_us.gd")
 var client: RefCounted
-var context: Dictionary = {}
 var terms_only := false
-## A room's Block button (room context): "block" opens on the question, over the screen it was opened from, never
-## on the community page ("" = that page, as Settings opens it). Cancel closes.
-var open_on := ""
 var _closed: Callable
-var _blocked: Callable
 var _root: Control
 var _margin: MarginContainer
 var _content: VBoxContainer
@@ -30,11 +24,9 @@ var _heading_font: FontVariation
 var _card: Control
 var _just_accepted := false
 
-func _init(service: RefCounted = null, room: Dictionary = {}, on_closed: Callable = Callable(), on_blocked: Callable = Callable(), rules_only: bool = false) -> void:
+func _init(service: RefCounted = null, on_closed: Callable = Callable(), rules_only: bool = false) -> void:
 	client = service
-	context = room.duplicate(true)
 	_closed = on_closed
-	_blocked = on_blocked
 	terms_only = rules_only
 
 func _ready() -> void:
@@ -90,8 +82,6 @@ func _ready() -> void:
 	scroll.add_child(_content)
 	SafeArea.watch(self, _layout)
 	_layout()
-	if not _owner_context.is_empty() and not Client.valid_room(context): open_on = ""
-	if _direct(): _page = "block"
 	_render()
 	if not _owner_context.is_empty(): await _load()
 
@@ -143,15 +133,6 @@ func _render() -> void:
 	if _busy:
 		_label(PlayerCopy.photo_words(PlayerCopy.SAFETY_SCREEN_BF2F0442C98C, PlayerCopy.SAFETY_SCREEN_BF2F0442C98C_NO_PHOTOS))
 		_button("Back", close)
-		return
-	if _page == "done":
-		_button("Back", close)
-		return
-	if _page == "block":
-		_label("Block this player?", 25)
-		_label(PlayerCopy.photo_words(PlayerCopy.SAFETY_SCREEN_2FEE2DCBAAB6, PlayerCopy.SAFETY_SCREEN_2FEE2DCBAAB6_NO_PHOTOS))
-		_button("Block player", _block)
-		_button("Cancel", close if _direct() else func(): _page = "home"; _render())
 		return
 	if _page == "clear_report":
 		_label(PlayerCopy.SAFETY_SCREEN_9922536928E7, 25)
@@ -256,10 +237,6 @@ func _unblock_duel(handle: String) -> void:
 	_message = "" if ok else client.last_error
 	_render()
 
-## Whether the page opened straight on Block's question, not from the safety home.
-func _direct() -> bool:
-	return open_on == "block"
-
 func _report_request(retry: bool) -> void:
 	if _busy or not _current(): return
 	_busy = true
@@ -274,24 +251,6 @@ func _clear_report() -> void:
 	_message = PlayerCopy.SAFETY_SCREEN_084C3C974A7B if client.clear_pending_report() else client.last_error
 	_page = "home"
 	_render()
-
-func _block() -> void:
-	if _busy or not _current(): return
-	_busy = true
-	_render()
-	var ok: bool = await client.block(context)
-	if not _current(): return
-	_busy = false
-	if ok:
-		_alive = false
-		client.invalidate()
-		if _blocked.is_valid(): _blocked.call()
-		elif _closed.is_valid(): _closed.call()
-		queue_free()
-	else:
-		_page = "done" if _direct() else "home"
-		_message = client.last_error
-		_render()
 
 func _unblock(player: String) -> void:
 	if _busy or not _current(): return
