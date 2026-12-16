@@ -334,14 +334,14 @@ func _screen(size: Vector2i, insets: Vector4, name: String) -> void:
 	_check(stranger.find_child("PublicStrangerFaces", true, false) != null and stranger.find_children("Face_*", "Button", true, false).size() == 8, "%s: the Reactions grid sits inside the card" % name)
 	stranger.close()
 	actions["befriend"] = func() -> void: pass
+	var blocks := [0]
+	actions["block"] = func() -> void: blocks[0] += 1
 	stranger = Sheets.stranger(duel.root, {"name": "Kite", "partner": true, "color": "peach", "over": true, "duel_id": "c".repeat(32)}, {}, actions)
 	await _settle()
 	_check(stranger.find_child("PublicAddFriend", true, false) != null, "%s: after the duel, Add friend" % name)
-	stranger.close()
-	var block := Sheets.block(duel.root, "Kite", true, func() -> void: pass)
+	(stranger.find_child("PublicBlock", true, false) as Button).pressed.emit()
 	await _settle()
-	_check((block.find_child("PublicBlockConfirm", true, false) as Button).text == PlayerCopy.PUBLIC_BLOCK_LEAVE, "%s: blocking your partner reads Block and leave" % name)
-	block.close()
+	_check(blocks[0] == 1 and not is_instance_valid(stranger), "%s: Block on a stranger's card runs its block action once, the card closed" % name)
 	var first := Sheets.first_time(duel.root, false, func(_named: bool) -> void: pass)
 	await _settle()
 	_check(first.find_child("PublicShowNameSwitch", true, false) != null and _inside(first.find_child("PublicTurnOn", true, false), safe), "%s: the first-time card has the name switch and Turn on" % name)

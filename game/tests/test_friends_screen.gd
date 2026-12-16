@@ -569,6 +569,11 @@ func _decline_asks_and_blocks() -> void:
 	view._render()
 	await process_frame
 	check(find_button(view,"Block") != null and find_button(view,"Block").get_parent() == find_button(view,"Cancel").get_parent(),"Block sits on the Decline card beside Cancel")
+	find_button(view,"Block").pressed.emit()
+	await process_frame
+	check(blocked.is_empty() and view.find_child("BlockPopupCard",true,false) != null,"Block asks first in the shared block pop-up and sends nothing yet")
+	view._modal.close(false)
+	await process_frame
 	await view._act("block",view._remove)
 	check(blocked.size() == 1 and blocked[0].player_id == sender and blocked[0].request_id == request_id and calls.size() == count,"Block goes through the block path with the row, not a Friends request")
 	check(friends.view().friends.size() == 1 and view._remove.is_empty() and heard.has("Friend unavailable"),"A refused block keeps the row and says why")

@@ -672,6 +672,8 @@ func _report_popup() -> void:
 const BLOCK_ENTRIES := {
 	"res://presentation/profile_page.gd": "a friend's or stranger's overview Block",
 	"res://relay_preview.gd": "a room panel's Block",
+	"res://presentation/friends_screen.gd": "a friend's remove card Block",
+	"res://presentation/duels/public_duels_flow.gd": "a duel stranger's card Block",
 }
 func _block_popup() -> void:
 	for path: String in BLOCK_ENTRIES:
@@ -680,6 +682,7 @@ func _block_popup() -> void:
 		if path == "res://presentation/block_popup.gd": continue
 		var source: String = _sources[path]
 		_check(not source.contains("PROFILE_BLOCK_TITLE") or path == "res://presentation/player_copy.gd", "%s words the block question itself: it is BlockPopup's" % path)
+		_check(not source.contains("PublicBlockCard") and not source.contains("PublicBlockConfirm"), "%s has its own block card: BlockPopup asks" % path)
 		_check(_found("open_on\\s*=\\s*\"block\"", source) == 0, "%s opens the old block page: use BlockPopup" % path)
 
 ## Every card the player can dismiss wears the one shared top-right X (kit/close_x.gd): the modal builds it

@@ -16,6 +16,7 @@ const Typed = preload("res://services/typed_values.gd")
 const PublicClient = preload("res://services/public_duels_client.gd")
 const DuelModel = preload("res://services/duel_model.gd")
 const Sheets = preload("res://presentation/duels/public_sheets.gd")
+const BlockPopup = preload("res://presentation/block_popup.gd")
 const ReportPopup = preload("res://presentation/report_popup.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const ServerSwitches = preload("res://services/server_switches.gd")
@@ -231,7 +232,7 @@ func stranger(page: CanvasLayer, view: Dictionary, index: int, slot: int) -> voi
 	var over: bool = view.status != "running"
 	var actions := {
 		"report": func() -> void: page.hold_modal(ReportPopup.open(page, {"name": name, "send": func(reason: String) -> bool: return await _report(view, seat, reason)}, host()._toast).modal),
-		"block": func() -> void: page.hold_modal(Sheets.block(page.root, name, partner and not over, func() -> void: _block(page, view, seat))),
+		"block": func() -> void: page.hold_modal(BlockPopup.open(page, name, func() -> void: _block(page, view, seat)).modal),
 	}
 	if over: actions["befriend"] = func() -> void: _befriend(view, seat)
 	var who := {"name": name, "partner": partner, "color": "peach" if slot == 0 else "mint", "look": DuelModel.looks(view, index)[slot], "over": over,
