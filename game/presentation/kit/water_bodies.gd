@@ -630,6 +630,11 @@ func ride(body: String, follow: Callable, sways: bool = false, floats: Node3D = 
 func ripple_from(node: Node3D, strength: float = 1.0, centre: Vector3 = Vector3.ZERO) -> void:
 	look.ripple_from(node, strength, WaterLook.Looks.FLOAT_HEIGHT, centre)
 
+## Moves the rings to where their sources stand now. A snapshot does it (occupy); a scene that moves things on its own clock between
+## snapshots (an ending) calls this each frame. Writes nothing while no source moved.
+func follow_rings() -> void:
+	look.present()
+
 ## Calls every swaying rider with its body's shown level.
 func bob() -> void:
 	for rider: Array in _riders:

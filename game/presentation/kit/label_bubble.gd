@@ -105,6 +105,12 @@ const MAX_TAIL := 2.0
 ## The per-instance shader uniform: how much longer than TAIL the tail is
 ## drawn, so its tip reaches the anchor wherever the body stands.
 const STRETCH := &"tail_stretch"
+## A tail never runs flatter than this: its sideways run is at most this many
+## times its drop (about 34 degrees), so it still points down at its anchor
+## instead of lying along the body's edge. Placement lifts the body for it.
+const MAX_RUN := 1.5
+## How quickly a body glides to a new lean or lift (per second, exponential).
+const GLIDE := 14.0
 ## The per-instance shader uniform: how far behind the body's centre (metres
 ## along the view) the tail's tip lies, on its anchor's card.
 const SINK := &"tail_sink"
@@ -224,6 +230,12 @@ var _forward := Vector3.FORWARD
 var view := VIEW
 ## How far the body is raised to clear a spirit (metres); the tail stretches.
 var lift := 0.0
+## Whether a new lean or lift is eased in (a world sets it unless Reduce motion)
+## instead of snapping. `lift` and `lean` are always where placement wants the
+## body; _shown_lift and _shown_lean are where it stands on its way there.
+var glide := false
+var _shown_lift := 0.0
+var _shown_lean := 0.0
 ## How far the body slides sideways on screen (metres, screen right) to stand
 ## beside a spirit; the tail leans to keep its tip on the anchor.
 var lean := 0.0
@@ -409,6 +421,7 @@ func set_lift(metres: float) -> void:
 	metres = minf(metres, max_lift())
 	if is_equal_approx(metres, lift): return
 	lift = metres
+	if not glide: _shown_lift = lift
 	_place()
 
 ## Slides the body, pills and letters `metres` sideways on screen (screen
@@ -417,6 +430,7 @@ func set_lift(metres: float) -> void:
 func set_lean(metres: float) -> void:
 	if is_equal_approx(metres, lean): return
 	lean = metres
+	if not glide: _shown_lean = lean
 	_place()
 
 ## Moves the tail's tip to `at` (parent space), as a lever's knob tilts; the
@@ -448,16 +462,25 @@ func is_bobbing() -> bool:
 ## it from its own frame, so a held world (a pause, a card) holds its bubbles
 ## still too.
 func advance_bob(delta: float) -> void:
-	if not _bob or delta <= 0.0: return
-	_bob_time += delta
-	position = _right * lean + Vector3(0, lift + _bob_offset(), 0)
+	if delta <= 0.0: return
+	var gliding := not (is_equal_approx(_shown_lift, lift) and is_equal_approx(_shown_lean, lean))
+	if gliding and not glide:
+		_shown_lift = lift
+		_shown_lean = lean
+	elif gliding:
+		var k := 1.0 - exp(-GLIDE * delta)
+		_shown_lift = lift if absf(lift - _shown_lift) < 0.002 else lerpf(_shown_lift, lift, k)
+		_shown_lean = lean if absf(lean - _shown_lean) < 0.002 else lerpf(_shown_lean, lean, k)
+	if not _bob and not gliding: return
+	if _bob: _bob_time += delta
+	_place()
 
 func _bob_offset() -> float:
 	return sin(_bob_time * BOB_SPEED) * BOB_HEIGHT if _bob else 0.0
 
 ## The node's offset from its parent's origin: the lean, the lift and the bob.
 func _place() -> void:
-	position = _right * lean + Vector3(0, lift + _bob_offset(), 0)
+	position = _right * _shown_lean + Vector3(0, _shown_lift + _bob_offset(), 0)
 	_fit_tail()
 
 ## Points the tail at the anchor on the fixed view plane, wherever the body now
@@ -521,6 +544,12 @@ func plane_span(settled: bool = false) -> Rect2:
 ## How far the tip lies below the body's centre on the view plane (metres).
 func _tip_drop() -> float:
 	return (body.scale.y - TAIL) * 0.5 + TAIL + _stretch
+
+## How far (screen metres) a body box `rect` (as plane_rect) must rise so its
+## tail to `tip` is no flatter than MAX_RUN; 0 when it already points down.
+static func flat_lift(rect: Rect2, tip: Vector2) -> float:
+	var root := tail_root(rect, tip)
+	return maxf(absf(tip.x - root.x) / MAX_RUN - (tip.y - root.y), 0.0)
 
 ## Where the root of the tail meets the body on the view plane, for a body box
 ## as plane_rect gives it and the tip: as the shader draws it, under the tip
