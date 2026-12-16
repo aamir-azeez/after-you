@@ -10,10 +10,11 @@ export type MemberRoomState = "in_play" | "finished" | "gone";
  * (room-inbox.ts), which both rooms and the room index use: a room waiting for
  * a friend or a turn is in play, a completed one is finished, and an erased
  * room (410) or one the caller is not in (404) is gone. Any other answer counts
- * as in play, so a failure can only keep a room counted, never free one.
+ * as in play, so a failure can only keep a room counted, never free one, except
+ * a room on a retired level version (409 unsupported_chapter), which nobody can play and counts as gone.
  */
 export function memberStateOf(outcome: Outcome<RoomInboxProjection>): MemberRoomState {
-  if (!outcome.ok) return outcome.status === 404 || outcome.status === 410 ? "gone" : "in_play";
+  if (!outcome.ok) return outcome.status === 404 || outcome.status === 410 || (outcome.status === 409 && outcome.code === "unsupported_chapter") ? "gone" : "in_play";
   return outcome.value.status === "completed" ? "finished" : "in_play";
 }
 

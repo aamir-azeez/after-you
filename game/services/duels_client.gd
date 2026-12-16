@@ -53,6 +53,7 @@ const WalletReply = preload("res://services/wallet_reply.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const PlayerLevel = preload("res://services/player_level.gd")
 const PREFIX := "/v1/duels"
+const Registry = preload("res://services/chapter_registry.gd")
 const SAVE_PATH := "user://duels.json"
 const GHOSTS_KEEP_MS := 60_000
 const MAX_DUELS := 64
@@ -470,6 +471,8 @@ static func valid_lobby(value: Variant) -> Dictionary:
 	for item: Variant in value.duels:
 		var view := valid_view(item)
 		if view.is_empty(): return {}
+		# A duel on a level version that is no longer in the game (0.9.1) is not listed; the server drops it too (duels/routes.ts duelsOf).
+		if Registry.retired_key(str(view.board)): continue
 		duels.append(view)
 	if duels.size() > MAX_DUELS: return {}
 	var kept := {"party": {"partner": partner, "intact": party.intact, "invites_in": party.invites_in.duplicate(), "invite_out": out, "partner_look": _look(party.get("partner_look"))}, "duels": duels,

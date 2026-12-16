@@ -155,9 +155,19 @@ static func retired(value: Variant) -> bool:
 		return false
 	var key := "%s@%d" % [value.level_id, int(value.level_version)]
 	if key in keys(): return value.definition_hash != descriptor(key).definition_hash
-	for held: String in keys():
-		if held.get_slice("@", 0) == value.level_id and int(held.get_slice("@", 1)) > int(value.level_version): return true
-	return false
+	return retired_key(key)
+
+## True for a "<level>@<version>" key of a level this build plays whose version is no longer in the game (a newer
+## version of the level is registered): the one test for rooms, duels and saved replays of retired versions, which
+## 0.9.1 removes from every list and cache. An unknown level or a newer app's version is not retired.
+static func retired_key(key: String) -> bool:
+	return key.contains("@") and key not in keys() and latest_key(key) != key
+
+## retired_key for a room, save or checkpoint dictionary (its level_id and level_version); a same-version room under a
+## changed definition is `retired` but not a retired version.
+static func retired_version(value: Variant) -> bool:
+	if not value is Dictionary or not value.get("level_id") is String or not Typed.whole_number(value.get("level_version")): return false
+	return retired_key("%s@%d" % [value.level_id, int(value.level_version)])
 
 static func simulation_script(key: String) -> Script:
 	return _scripts.get(_family(key).get("simulation", ""))

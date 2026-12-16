@@ -261,7 +261,7 @@ func identity() -> Dictionary: return {"ready": true, "player_id": ME, "epoch": 
 func inbox_transport(_method: int, _path: String, _body: Dictionary) -> Dictionary: return {"ok": true, "data": page.duplicate(true)}
 
 func _server(id: String, sequence: int = 0) -> Dictionary:
-	return {"room_id": id, "family": "relay", "api_version": 2, "chapter": {"id": "relay-isles", "version": 2},
+	return {"room_id": id, "family": "relay", "api_version": 2, "chapter": {"id": "relay-isles", "version": 3},
 		"membership": {"host_id": ME, "guest_id": FRIEND, "you_are_host": true},
 		"status": "completed", "revision": 3, "remote_activity_sequence": sequence, "activity_at": null}
 

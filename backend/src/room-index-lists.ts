@@ -1,7 +1,8 @@
 import { fail, type Outcome, type RoomSnapshot } from "./protocol";
 import { errorCode, logWarning } from "./log";
 import { roomLinkVersion, type RoomLink } from "./room-links";
-import { ROOM_INBOX_CONCURRENCY, inboxBody, inboxEntry, pooled, type ClosedVersion, type RoomInboxEntry, type RoomInboxProjection } from "./room-inbox";
+import { retireRooms } from "./retired-rooms";
+import { ROOM_INBOX_CONCURRENCY, inboxBody, inboxEntry, pooled, retiredAnswer, type ClosedVersion, type RoomInboxEntry, type RoomInboxProjection } from "./room-inbox";
 import type { FaceVersion } from "./v2/end-reactions";
 import { partnerBlocks } from "./safety";
 import { memberStateOf } from "./room-leave";
@@ -36,7 +37,11 @@ async function observe(env: Env, playerId: string, link: RoomLink): Promise<Room
 /** Reads `links` live, four at a time, and stores what they said in one Player call (none when nothing was read). */
 async function readAndRecord(env: Env, playerId: string, links: readonly RoomLink[]): Promise<Map<string, RoomObservation | null>> {
   const observations = await pooled(links, ROOM_INBOX_CONCURRENCY, link => observe(env, playerId, link));
-  if (links.length) await env.PLAYERS.getByName(playerId).recordRoomIndex(playerId, links.map((link, index) => ({ room_id: link.room_id, api_version: roomLinkVersion(link), observation: observations[index] })));
+  // A room on a level version that is no longer offered is retired instead of recorded (retired-rooms.ts).
+  const retired = links.filter((link, index) => retiredAnswer(observations[index]?.outcome ?? null, roomLinkVersion(link)));
+  const kept = links.map((link, index) => ({ link, index })).filter(({ link }) => !retired.includes(link));
+  if (kept.length) await env.PLAYERS.getByName(playerId).recordRoomIndex(playerId, kept.map(({ link, index }) => ({ room_id: link.room_id, api_version: roomLinkVersion(link), observation: observations[index] })));
+  await retireRooms(env, playerId, retired);
   return new Map(links.map((link, index) => [link.room_id, observations[index]]));
 }
 
@@ -54,6 +59,8 @@ export async function indexedRoomInbox(playerId: string, env: Env, showClosed: C
   const page = await env.PLAYERS.getByName(playerId).roomIndexPage("inbox", offset, withRequests);
   const live = await readAndRecord(env, playerId, [...page.rooms.filter(room => room.read).map(room => room.link), ...page.recheck]);
   const blocked = partnerBlocks(env, playerId);
+  // Rooms shown from their stored row that name a retired version (or the tombstone a partner's retire left) go too.
+  await retireRooms(env, playerId, page.rooms.filter(room => !room.read && retiredAnswer(room.row?.outcome ?? null, roomLinkVersion(room.link))).map(room => room.link));
   const entries = await pooled(page.rooms, ROOM_INBOX_CONCURRENCY, room => inboxEntry(room.link,
     () => room.read ? live.get(room.link.room_id)?.outcome ?? null : stored(room.row), showClosed, showLeft, blocked, showReactions, showNames, facePacks, showRedo, showOpenTurns));
   // Only a client that asked (the header) gets the count; it rides the index page call above, so it adds no request.
@@ -74,6 +81,7 @@ async function roomViews<T extends { host_id: string; guest_id: string | null }>
       const view = await read(link.room_id);
       if (view.ok) return await blocked(view.value.host_id, view.value.guest_id) ? null : view.value;
       if (view.status === 404) await player.removeRoom(link.room_id, version);
+      else if (view.status === 422 && view.code === "unsupported_chapter" && version === 2) await retireRooms(env, playerId, [link]);
       else logWarning("room_list_entry_failed", { api_version: version, status: view.status });
     } catch (error) { logWarning("room_list_entry_failed", { api_version: version, reason: errorCode(error) }); }
     return null;

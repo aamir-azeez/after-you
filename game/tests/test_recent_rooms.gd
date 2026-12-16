@@ -152,7 +152,7 @@ const CODE := "A1A1A1A1A1A1A1A1A1A1"
 static func _before_update(room: Dictionary) -> Dictionary:
 	var value := room.duplicate(true)
 	value.level_id = "high-and-low"
-	value.level_version = 1
+	value.level_version = 2
 	value.definition_hash = OLD_HASH
 	return value
 func _room_before_update() -> void:

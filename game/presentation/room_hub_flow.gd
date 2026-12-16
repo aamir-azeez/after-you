@@ -41,6 +41,7 @@ const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const ChapterThumbnailCatalog = preload("res://services/chapter_thumbnail_catalog.gd")
 const RoomInboxClient = preload("res://services/room_inbox_client.gd")
+const RetiredRoomMarks = preload("res://services/retired_room_marks.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const RoomLeaveSupport = preload("res://services/room_leave_support.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
@@ -441,6 +442,10 @@ func known_rooms() -> Dictionary:
 		chapters.append(str(room.chapter_key))
 		if room.status == "completed": finished.append(str(room.chapter_key))
 	for room: Dictionary in _saved_replay_rooms(false): chapters.append(str(room.chapter_key))
+	# Rooms on retired level versions are gone from every list, but what they unlocked stays (services/retired_room_marks.gd).
+	var kept := RetiredRoomMarks.marks(str(host.api.player_id))
+	chapters.append_array(kept.chapters)
+	finished.append_array(kept.finished)
 	return {"chapters": chapters, "finished": finished}
 
 ## Chapter picker entries for Play with a friend. The hub lists offered chapters

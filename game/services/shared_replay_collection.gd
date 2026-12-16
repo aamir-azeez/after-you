@@ -4,6 +4,7 @@ const Reaper = preload("res://services/worker_reaper.gd")
 ## Participant-bound replay cache. All remote work is GET-only. The active room,
 ## lobby, pending request and rehearsal stores are never changed by this service.
 const Store = preload("res://services/shared_replay_store.gd")
+const RetiredMarks = preload("res://services/retired_room_marks.gd")
 const RoomRunReset = preload("res://services/room_run_reset.gd")
 const OnlineStore = preload("res://services/relay_online_store.gd")
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
@@ -330,9 +331,11 @@ func _ready_owner(load_index: bool = true) -> bool:
 		var value: Variant = saved.get("value")
 		if not value is Dictionary or value.size() != 3 or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("owner"), _owner) or not value.get("rooms") is Dictionary or value.rooms.size() > 256:
 			return _hold(PlayerCopy.SHARED_REPLAY_COLLECTION_B8854381546B)
-		for key: Variant in value.rooms:
-			if not key is String or not _valid_room(value.rooms[key], _owner) or key != _room_key(value.rooms[key]): return _hold(PlayerCopy.SHARED_REPLAY_COLLECTION_62B26750A2CB)
-		_rooms = _chapter_rooms(value.rooms)
+		var kept: Dictionary = _without_retired(value.rooms)
+		for key: Variant in kept:
+			if not key is String or not _valid_room(kept[key], _owner) or key != _room_key(kept[key]): return _hold(PlayerCopy.SHARED_REPLAY_COLLECTION_62B26750A2CB)
+		if kept.size() != value.rooms.size(): _forget_retired(value.rooms, kept)
+		_rooms = _chapter_rooms(kept)
 	_index_loaded = true
 	return true
 
@@ -592,9 +595,10 @@ static func verify_keepsake_snapshot(source: Dictionary) -> Dictionary:
 		var value: Variant = loaded.get("value") if loaded.get("found", false) else {"schema_version": 1, "owner": source.owner, field: {}}
 		if not value is Dictionary or value.size() != 3 or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("owner"), source.owner) or not value.get(field) is Dictionary or value[field].size() > (256 if field == "rooms" else 65): return {"ok": false, "ids": []}
 		if field == "rooms":
-			for key: Variant in value.rooms:
-				if not key is String or not _valid_room(value.rooms[key], source.owner) or key != _room_key(value.rooms[key]): return {"ok": false, "ids": []}
-			return {"ok": true, "ids": [], "rooms": value.rooms}
+			var kept: Dictionary = _without_retired(value.rooms)
+			for key: Variant in kept:
+				if not key is String or not _valid_room(kept[key], source.owner) or key != _room_key(kept[key]): return {"ok": false, "ids": []}
+			return {"ok": true, "ids": [], "rooms": kept}
 		entries = value.entries
 	else:
 		entries = source.entries
@@ -947,6 +951,29 @@ func _hold(message: String) -> bool: _cache_hold = true; return _error(message)
 func _reject_game_save(_scope_value: String, _value: Dictionary) -> Dictionary: return {"ok": false}
 static func _room_key(room: Dictionary) -> String: return str(room.family) + ":" + str(room.room_id)
 static func _room_path(room: Dictionary) -> String: return "/v2/rooms/" + str(room.room_id)
+## `rooms` without the chapter rooms on a level version that is no longer in the game (Registry.retired_key): they can
+## never replay, so the index drops them instead of holding the whole collection on a room it cannot check.
+static func _without_retired(rooms: Dictionary) -> Dictionary:
+	var kept: Dictionary = {}
+	for key: Variant in rooms:
+		var room: Variant = rooms[key]
+		if room is Dictionary and room.get("family") == "chapter" and Registry.retired_key(str(room.get("chapter_key", ""))): continue
+		kept[key] = room
+	return kept
+
+## Saves the index without the retired rooms and removes their cached replays and removal markers. A failed save keeps
+## them in the file; the next load drops them again.
+func _forget_retired(rooms: Dictionary, kept: Dictionary) -> void:
+	# What the rooms gave the player (the chapter they opened) is kept first (services/retired_room_marks.gd).
+	for key: Variant in rooms:
+		if not kept.has(key) and rooms[key] is Dictionary: RetiredMarks.note(_owner, str(rooms[key].get("chapter_key", "")), false)
+	if not _store.save_scope(_scope("index"), {"schema_version": 1, "owner": _owner, "rooms": kept}): return
+	if not _store.has_method("remove_scope"): return
+	for key: Variant in rooms:
+		if kept.has(key): continue
+		_store.remove_scope(_scope(str(key)))
+		_store.remove_scope(_scope("removed:" + str(key)))
+
 ## The chapter rooms of a saved index.
 static func _chapter_rooms(rooms: Dictionary) -> Dictionary:
 	var result: Dictionary = {}

@@ -5,6 +5,8 @@ const ExpiredGames = preload("res://services/expired_games.gd")
 const Presence = preload("res://services/friend_presence.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const RetiredMarks = preload("res://services/retired_room_marks.gd")
 const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const FriendRoster = preload("res://services/friend_roster.gd")
@@ -74,7 +76,7 @@ func _resolved(rooms: Array[Dictionary], history: Array[Dictionary]) -> Array[Di
 	var sources: Array = [saved if saved is Array else [], history]
 	for index in sources.size():
 		for item: Variant in sources[index]:
-			if not valid_room(item) or unresolved(item): continue
+			if not valid_room(item) or unresolved(item) or retired(item): continue
 			var item_key := room_key(int(item.api_version),str(item.room_id))
 			if index == 0: replays[item_key] = true
 			known[item_key] = item
@@ -102,6 +104,15 @@ static func unresolved(room: Dictionary) -> bool:
 	var key := str(room.get("chapter_key",""))
 	return key.is_empty() or key == "unknown" or key.begins_with("<")
 
+## A room on a level version that is no longer in the game (0.9.1): never listed, counted or cached; the server
+## retires it too (backend/src/retired-rooms.ts), this drops what an older cache or this phone's history still holds.
+func retired(room: Dictionary) -> bool:
+	var key := str(room.get("chapter_key",""))
+	if not Registry.retired_key(key): return false
+	# What the room gave the player (its chapter, its clear) is kept before it goes (services/retired_room_marks.gd).
+	if not _binding.is_empty(): RetiredMarks.note(str(_binding.get("player_id","")),key,room.get("status") == "completed")
+	return true
+
 func _shown(room: Dictionary) -> bool:
 	# Rooms of the earlier islands (version 1) are no longer in the game.
 	if int(room.get("api_version",0)) == 1: return false
@@ -117,7 +128,7 @@ func _local_rooms() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	if not value is Array: return result
 	for item: Variant in value:
-		if not valid_room(item): continue
+		if not valid_room(item) or retired(item): continue
 		var room: Dictionary = (item as Dictionary).duplicate(true)
 		var key := room_key(int(room.api_version),str(room.room_id))
 		result.append(room)
@@ -171,7 +182,9 @@ func refresh() -> bool:
 	for room: Dictionary in data.rooms:
 		# Rooms from the earlier islands are no longer in the game: they are not listed.
 		if room.get("family") == "legacy": continue
-		_rooms.append(_normalize_room(room))
+		var shown_room := _normalize_room(room)
+		if retired(shown_room): continue
+		_rooms.append(shown_room)
 		# A queue match that ended after a week with no turns reads closed with `expired`, one its other player left with
 		# `match_left`: each told once, like any expired game (the push may have told the second already).
 		if Typed.equal(room.get("expired"), true) and not _binding.is_empty():
@@ -300,7 +313,8 @@ func _load() -> void:
 	var key := _cache_section()
 	var value: Variant = config.get_value(key,"rooms",[])
 	if value is Array and valid_page({"schema_version":1,"rooms":value}):
-		for room: Dictionary in value: _rooms.append(room.duplicate(true))
+		for room: Dictionary in value:
+			if not retired(room): _rooms.append(room.duplicate(true))
 	var seen: Variant = config.get_value(key,"seen",{})
 	if seen is Dictionary:
 		for identity: Variant in seen:
