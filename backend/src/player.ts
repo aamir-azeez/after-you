@@ -514,7 +514,7 @@ export class Player extends DurableObject<Env> {
     return ok(this.ctx.storage.transactionSync(() => refundEnergy(this.ctx.storage, duelId, Date.now())));
   }
   /**
-   * Binding only (the match queue, queue/routes.ts): whether this player has Full Journey now as last noted (a tester's switch counts) and the
+   * Binding only (the match queue, queue/routes.ts): whether this player has Full Journey now as last noted, or is a tester (a tester's switch counts) and the
    * priced levels they opened with Fruits. No provider call. Null for a player who is not active.
    */
   queueAccess(owner: string): { fj: boolean; levels: string[] } | null {
@@ -522,7 +522,15 @@ export class Player extends DurableObject<Env> {
     if (!identity || identity.player_id !== owner || identity.state !== "active") return null;
     let levels: string[] = [];
     try { levels = paidLevels(this.ctx.storage); } catch { levels = []; }
-    return { fj: this.roomFullJourneyUntil(identity) > Date.now(), levels };
+    return { fj: this.queueFullJourney(identity, Date.now()), levels };
+  }
+  /**
+   * Full Journey for the match queue, the one definition its join, party and match-time checks share: a noted end still ahead, or a
+   * tester (CONFIG list or a redeemed grant) who has no purchase to note. A tester who switched Full Journey off holds none.
+   */
+  private queueFullJourney(identity: Identity, now: number): boolean {
+    if (this.roomFullJourneyUntil(identity) > now) return true;
+    return identity.full_journey_off !== true && (isTester(this.env, identity.player_id) || identity.tester_grant !== undefined);
   }
   /** Binding only: wears a look (POST /v1/pollen/equip, pollen/wardrobe.ts equip). */
   pollenEquip(owner: string, deviceHash: string, op: OpKey, look: unknown, revision: number, reactions?: unknown, reach: Reach = null): Outcome<EquipReceipt> {

@@ -651,6 +651,44 @@ describe("the match queue", () => {
     expect(await links(c)).toEqual([]);
   });
 
+  describe("a tester's Full Journey", () => {
+    /** The tester list reaches both the Worker and the Player objects (which keep their own env). */
+    const testing = (testers: Account[]) => ({ ...ON, CONFIG: configJson({ features: [...new Set([...BASE, "ENERGY", "MATCH_QUEUE_DUELS", "MATCH_QUEUE_FRIENDS"])], revenuecat: { tester_ids: testers.map(t => t.player_id) } }) });
+    const setConfig = (accounts: Account[], config: string) => Promise.all(accounts.map(account => runInDurableObject(env.PLAYERS.getByName(account.player_id), instance => { (Reflect.get(instance, "env") as Record<string, unknown>).CONFIG = config; })));
+    const withTesters = async (testers: Account[], others: Account[], work: (config: Record<string, unknown>) => Promise<void>) => {
+      const config = testing(testers);
+      await setConfig([...testers, ...others], config.CONFIG);
+      try { await work(config); } finally { await setConfig([...testers, ...others], ON.CONFIG); }
+    };
+
+    it("lets a tester with no purchase queue a paid chapter, and refuses a normal player or a tester who switched it off", async () => {
+      const [tester, off, plain] = [await player(), await player(), await player()];
+      await withTesters([tester, off], [plain], async config => {
+        expect((await ok(join(tester, "friend", [PAID[0]], undefined, config))).entries).toHaveLength(1);
+        expect(await codeOf(join(plain, "friend", [PAID[0]], undefined, config))).toBe("403 full_journey_required");
+        await ok(call("/v1/tester/full-journey-off", "PUT", off, { schema_version: 1, off: true }, config));
+        expect(await codeOf(join(off, "friend", [PAID[0]], undefined, config))).toBe("403 full_journey_required");
+        await ok(call("/v1/tester/full-journey-off", "PUT", off, { schema_version: 1, off: false }, config));
+        expect((await ok(join(off, "friend", [PAID[0]], undefined, config))).entries).toHaveLength(1);
+      });
+    });
+
+    it("counts a tester partner in a party, and passes the match-time recheck for a tester beside a Full Journey player", async () => {
+      const [tester, buyer, plain, other, lone] = [await player(), await player(), await player(), await player(), await player()];
+      await partner(buyer, tester);
+      await partner(lone, plain);
+      await fullJourney(buyer); await fullJourney(lone); await fullJourney(other);
+      await withTesters([tester], [buyer, plain, other, lone], async config => {
+        expect((await ok(join(buyer, "duel", [PAID[0]], undefined, config))).entries).toHaveLength(1);
+        expect(await codeOf(join(lone, "duel", [PAID[0]], undefined, config))).toBe("403 full_journey_required");
+        await ok(join(tester, "friend", [PAID[0]], undefined, config));
+        await ok(join(other, "friend", [PAID[0]], undefined, config));
+        await sweep(Date.now(), config);
+        for (const account of [tester, other]) expect((await ok(me(account, "friend", config))).entries).toEqual([expect.objectContaining({ state: "matched" })]);
+      });
+    });
+  });
+
   it("answers the same key for other levels 409 idempotency_key_reused, spending nothing", async () => {
     const a = await player(), key = crypto.randomUUID();
     const first = await ok(join(a, "friend", [RELAY], key));

@@ -99,10 +99,13 @@ async function enter(request: Request, env: Env, mode: QueueMode, player: string
   const rows = (levels as string[]).map(level => LEVELS.get(level));
   if (rows.some(row => !row)) throw new ApiError(422, "unknown_queue_level");
   const open = openChapters(request), fj = (pollen?.fj_until ?? 0) > now;
+  // A paid level needs Full Journey as the Player holds it (queueAccess, which also counts a tester): the noted end the route already read, else one read.
+  let held = fj;
+  const holdsFullJourney = async () => held ||= (await env.PLAYERS.getByName(player).queueAccess(player))?.fj === true;
   for (const row of rows as { adapter: ChapterAdapter }[]) {
     if (!creatable(row.adapter, env)) throw new ApiError(503, "chapter_creation_disabled");
     if (!chapterOpen(row.adapter.key.level_id, open)) throw new ApiError(403, CHAPTER_NOT_OPEN);
-    if (paid(row.adapter) && !fj) throw new ApiError(403, "full_journey_required");
+    if (paid(row.adapter) && !await holdsFullJourney()) throw new ApiError(403, "full_journey_required");
   }
   const entryId = (await digest(`after-you queue v1\n${mode}\n${player}\n${key}`)).slice(0, 32);
   // A party queues duels together, as one entry counting against both; a friend room seats one player per entry.
