@@ -473,6 +473,9 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			continue
 		if _materials.has(id): (_materials[id] as StandardMaterial3D).albedo_color.a = clampf(float(prop.alpha), 0.0, 1.0)
 		if _item_fades.has(id): (_item_fades[id] as RefCounted).set_alpha(float(prop.alpha))
+	# The world's snapshot, which moves the water's rings in play, is not presented while the scene plays: the rings follow what floats from here.
+	var waters: Variant = _world.get("waters")
+	if waters != null and not _hull_foam.is_empty(): waters.follow_rings()
 	var screen: Dictionary = now.get("screen", {})
 	if is_instance_valid(_tint):
 		var wash: Color = screen.get("tint", Color.BLACK)
@@ -921,6 +924,13 @@ func _build_layer(overlay: Control) -> void:
 	_tint.visible = false
 	_layer.add_child(_tint)
 	SafeArea.bleed(_tint)
+	# The bars sit in a host bled to the whole visible screen (the layer sits inside the safe inset, so bars anchored to it stop short
+	# of a camera cutout); they stay anchored to the host.
+	var bar_host := Control.new()
+	bar_host.name = "Bars"
+	bar_host.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layer.add_child(bar_host)
+	SafeArea.bleed(bar_host)
 	for edge: String in ["Top", "Bottom"]:
 		var bar := ColorRect.new()
 		bar.name = edge + "Bar"
@@ -931,7 +941,7 @@ func _build_layer(overlay: Control) -> void:
 		bar.anchor_top = 0.0 if edge == "Top" else 1.0
 		bar.anchor_bottom = 0.0 if edge == "Top" else 1.0
 		bar.visible = false
-		_layer.add_child(bar)
+		bar_host.add_child(bar)
 		_bars.append(bar)
 	_caption = Label.new()
 	_caption.name = "Caption"
@@ -1030,7 +1040,7 @@ func _draw_prompt() -> void:
 	var height := maxf(PROMPT_ICON, column) + PROMPT_PAD.y + PROMPT_PAD.w
 	_jump.size = Vector2(chrome + text_width, height)
 	_jump.pivot_offset = _jump.size * 0.5
-	_jump.position = safe.get_center() - view.get_visible_rect().position - _jump.size * 0.5
+	_jump.position = _layer_point(safe.get_center()) - _jump.size * 0.5
 	# The icon sits centred on the left, the two lines centred beside it.
 	_ring.position = Vector2(PROMPT_PAD.x, (height - PROMPT_ICON) * 0.5)
 	var text_left := PROMPT_PAD.x + PROMPT_ICON + PROMPT_GAP
@@ -1073,13 +1083,18 @@ func _along(path: PackedVector2Array, fraction: float) -> PackedVector2Array:
 		want -= seg
 	return out
 
+## A viewport point in the scene layer's own space. The layer sits inside the safe inset (a cutout side moves its origin), so a point from
+## SafeArea.rect is never read against the visible rect's corner.
+func _layer_point(point: Vector2) -> Vector2:
+	return _layer.get_global_transform().affine_inverse() * point
+
 ## Puts the Skip button in the safe area's bottom right (by position from the top left, so a later layout never undoes it).
 func _place_skip() -> void:
 	if not is_instance_valid(_skip_button) or not is_instance_valid(_world): return
 	var view := _world.get_viewport()
 	var safe := SafeArea.rect(view)
 	_skip_button.size = SKIP_SIZE
-	_skip_button.position = safe.end - view.get_visible_rect().position - SKIP_SIZE - Vector2.ONE * SKIP_MARGIN
+	_skip_button.position = _layer_point(safe.end) - SKIP_SIZE - Vector2.ONE * SKIP_MARGIN
 
 func _end(watched: bool, tell: bool = true) -> void:
 	playing = false
