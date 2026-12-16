@@ -171,7 +171,7 @@ func build_ladder(stair: Dictionary) -> void:
 	var pulls: bool = stair.has("one_way")
 	if pulls and leap_look(str(stair.id)) == "rope_walk":
 		piece = RopeLadder.build(_world._piece_style("ladder", str(stair.id)), rect, minf(foot, head), maxf(foot, head), str(stair.axis) == "x", rising, _world.terrain)
-	else: piece = Ladder.build(rect, foot, head, str(stair.axis) == "x", rising, _world.terrain, Ladder.OVERRUN, false, pulls)
+	else: piece = Ladder.build(rect, foot, head, str(stair.axis) == "x", rising, _world.terrain, Ladder.OVERRUN, false, pulls, pulls and _world._piece_style("ladder_pull", str(stair.id)) == "plate")
 	var foot_at := rect.get_center()
 	var half := (rect.size.x if str(stair.axis) == "x" else rect.size.y) * 0.5 * (-1.0 if rising else 1.0)
 	if str(stair.axis) == "x": foot_at.x += half
@@ -296,6 +296,7 @@ func present(state: Dictionary, immediate: bool) -> void:
 			var at := Vector2(float(player.x), float(player.z)) / 100.0
 			var height := float(player.get("height", 0)) / 100.0
 			if str(player.get("surface_id", "")) == id or (at.distance_to(ladder.foot) < FOOT_REACH and height < float(ladder.low) + 0.2): hung = true
+		ladder.piece.reduced_motion = _world.reduced_motion
 		ladder.piece.set_pulled(not hung, immediate)
 	if fog != null: fog.present(state.get("levers", {}))
 	if cover != null: cover.present(state.get("levers", {}))
