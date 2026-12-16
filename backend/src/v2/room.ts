@@ -1671,7 +1671,8 @@ export class RoomV2 extends DurableObject<Env> {
    * and never passes the field on. One already idle past the public match limit reads expired instead, as its next read
    * would have made it, and names nobody.
    */
-  async eraseForPlayer(player: string, pendingCreation = false): Promise<Outcome<{ deleted: boolean; match_partner?: string }>> {
+  /** `retire` (retired-rooms.ts): the room's level version is no longer offered, so its tombstone reads "retired" and the lists leave it out instead of showing it closed. */
+  async eraseForPlayer(player: string, pendingCreation = false, retire = false): Promise<Outcome<{ deleted: boolean; match_partner?: string }>> {
     let erased: { room_id: string; partner: string | null; hint: LiveHint | null } | null = null;
     // Balance events: a room closed while still in play.
     let dead: (() => void) | undefined;
@@ -1692,7 +1693,7 @@ export class RoomV2 extends DurableObject<Env> {
       const queueRoom = inPlay && erased.partner !== null && publicRoomMasks(this.ctx.storage) !== null && !duelLink(this.ctx.storage);
       const idle = queueRoom && Date.now() >= idleEndsAt(Date.parse(state.updated_at));
       if (queueRoom && !idle) matchPartner = erased.partner;
-    await this.eraseRoom(idle ? "expired" : matchPartner ? "left" : "closed");
+    await this.eraseRoom(retire ? "retired" : idle ? "expired" : matchPartner ? "left" : "closed");
     return ok({ deleted: true });
     });
     const done = erased as { room_id: string; partner: string | null; hint: LiveHint | null } | null;
@@ -1703,7 +1704,7 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** Erases the whole room for both members; the caller owns the transaction and has checked membership. */
   /** `tombstone`: what the members' lists read (room-inbox.ts): closed by a member, a queue room that ended by itself, or one its other player left. */
-  private async eraseRoom(tombstone: "closed" | "expired" | "left" = "closed"): Promise<void> {
+  private async eraseRoom(tombstone: "closed" | "expired" | "left" | "retired" = "closed"): Promise<void> {
     this.ctx.storage.sql.exec("UPDATE room SET data=? WHERE id=1", tombstone === "closed" ? '{"deleted":true}' : `{"deleted":true,"${tombstone}":true}`);
     clearRoomInboxActivity(this.ctx.storage);
     this.ctx.storage.sql.exec("DELETE FROM turns"); this.ctx.storage.sql.exec("DELETE FROM pairs"); this.ctx.storage.sql.exec("DELETE FROM operations");

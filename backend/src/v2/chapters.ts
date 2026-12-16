@@ -34,6 +34,15 @@ export function chapter(value: unknown): ChapterAdapter {
   if (!found) throw new ApiError(422, "unsupported_chapter");
   return found;
 }
+/** The one "is this level version still offered" check: whether any CHAPTERS row has this level id and version (flags only gate creating, so an unreleased chapter is still offered). A room, duel or record keyed to a version that is not here was retired (0.9.1). */
+export function versionOffered(levelId: unknown, levelVersion: unknown): boolean {
+  return entries.some(entry => entry.key.level_id === levelId && entry.key.level_version === levelVersion);
+}
+/** versionOffered for a board key "level_id@level_version" (a duel's board). */
+export function boardOffered(board: string): boolean {
+  const at = board.lastIndexOf("@");
+  return at > 0 && versionOffered(board.slice(0, at), Number(board.slice(at + 1)));
+}
 export function chapterKey(value: unknown): ChapterKey { return { ...chapter(value).key }; }
 export function sameChapter(a: ChapterKey, b: ChapterKey): boolean {
   return a.level_id === b.level_id && a.level_version === b.level_version && a.definition_hash === b.definition_hash;

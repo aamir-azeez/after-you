@@ -55,13 +55,9 @@ describe("a create naming a deleted chapter", () => {
 describe("a stored room keyed to a deleted chapter", () => {
   it.each(DELETED)("reads, lists, takes a turn and runs its alarm without a 500 for $level_id@$level_version", async key => {
     const { host, guest, room, stub } = await strandedRoom(key);
-    // Reading the room answers an API error, and the member lists still answer, with the room marked unavailable.
+    // Reading the room answers an API error.
     const read = await call(`/v2/rooms/${room.room_id}`, "GET", host);
     expect(await errorOf(read)).toBe("422 unsupported_chapter");
-    const index = await call("/v2/rooms", "GET", host); expect(index.status, "index").toBe(200); await index.text();
-    const inbox = await call("/v1/room-inbox", "GET", host); expect(inbox.status, "inbox").toBe(200);
-    const inboxRows = (await inbox.json<{ rooms: { room_id: string; status: string }[] }>()).rooms;
-    expect(inboxRows.filter(entry => entry.room_id === room.room_id).map(entry => entry.status)).toEqual(["unavailable"]);
     // The partner's turn is refused with an API error, never accepted on a chapter that is gone.
     const turn = await call(`/v2/rooms/${room.room_id}/turns`, "POST", guest, { base_revision: room.revision + 1, branch: room.branch, idempotency_key: crypto.randomUUID(), recording: RELAY_STAGES[0].b });
     expect(await errorOf(turn)).toBe("422 unsupported_chapter");
@@ -70,6 +66,11 @@ describe("a stored room keyed to a deleted chapter", () => {
       armReplayExpiry(ctx.storage, Date.now() - 1);
       await expect((instance as unknown as { alarm(): Promise<void> }).alarm()).resolves.toBeUndefined();
     });
+    // The member lists still answer, and leave the room out: the first read retires it (test/retired-rooms.test.ts).
+    const index = await call("/v2/rooms", "GET", host); expect(index.status, "index").toBe(200); await index.text();
+    const inbox = await call("/v1/room-inbox", "GET", host); expect(inbox.status, "inbox").toBe(200);
+    const inboxRows = (await inbox.json<{ rooms: { room_id: string }[] }>()).rooms;
+    expect(inboxRows.filter(entry => entry.room_id === room.room_id)).toEqual([]);
   });
 });
 

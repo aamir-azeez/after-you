@@ -12,7 +12,7 @@ import { cachedView, storeView } from "../leaderboards/view-cache";
 import { pollenEarning } from "../pollen/routes";
 import { RATES } from "../pollen/rates";
 import type { DuelRoomPay, DuelWin, DuelWinAnswer } from "../pollen/duel-pay";
-import { creatable } from "../v2/chapters";
+import { boardOffered, creatable } from "../v2/chapters";
 import { blankSide, isFinal, isOpen, knownKey, newFriendDuel, newGhostRace, sideOf, viewFor, type Duel, type DuelView, type Ghost, type ProgressNote, type Side, type SideRoom } from "./model";
 import type { DuelAction, FinishProof } from "./store";
 import { mutual, type DuelRef, type PartyOp, type PartyState } from "./party";
@@ -155,10 +155,14 @@ async function pairOf(env: Env, player: string, now: number, look?: Look): Promi
   return { state, partner: state.partner, intact: mutual(player, state, state.partner, theirs.party), looks: [state.look, theirs.party.look], partnerState: theirs.party, ...(open ? { members: [mine.member, theirs.member] } : {}) };
 }
 
-/** The duels `player`'s pointers name, settled now, read one request per board. */
+/**
+ * The duels `player`'s pointers name, settled now, read one request per board. A pointer on a board whose level version is
+ * no longer offered (v2/chapters.ts boardOffered) is not read at all (no board request) and comes back `missing`, so the
+ * lobby's one drop_duels write removes it for this player, lazily and with no sweep.
+ */
 export async function duelsOf(env: Env, refs: readonly DuelRef[], player: string): Promise<{ duels: Duel[]; missing: string[] }> {
   const byBoard = new Map<string, string[]>();
-  for (const ref of refs) byBoard.set(ref.board, [...(byBoard.get(ref.board) ?? []), ref.duel_id]);
+  for (const ref of refs.filter(each => boardOffered(each.board))) byBoard.set(ref.board, [...(byBoard.get(ref.board) ?? []), ref.duel_id]);
   const lists = await pooled([...byBoard], BOARD_CONCURRENCY, async ([key, ids]) => duelsAt(env, key).read(ids, player));
   const duels = lists.flat() as Duel[];
   const found = new Set(duels.map(duel => duel.duel_id));

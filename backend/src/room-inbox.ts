@@ -3,7 +3,7 @@ import { errorCode, logWarning } from "./log";
 import { roomLinkVersion, type RoomLink } from "./room-links";
 import { remoteRoomActivity } from "./room-inbox-storage";
 import { departed, isMember } from "./room-departure";
-import { chapter } from "./v2/chapters";
+import { chapter, versionOffered } from "./v2/chapters";
 import { partnerFace, shownFace, type Face, type FaceVersion } from "./v2/end-reactions";
 import { partnerNameField, shownName } from "./display-names";
 import { roomMasks } from "./v2/public-room";
@@ -71,9 +71,9 @@ function closedRoom(storage: DurableObjectStorage): boolean {
 }
 
 /** How a closed room's tombstone reads (v2/room.ts eraseRoom): a queue match room that ended by itself (expireIdle) or that its other player left, else plainly closed. */
-function closedCode(storage: DurableObjectStorage): "room_expired" | "room_left" | "room_closed" {
-  const row = storage.sql.exec<{ expired: number | null; left: number | null }>("SELECT json_extract(data,'$.expired') AS expired,json_extract(data,'$.left') AS left FROM room WHERE id=1").toArray()[0];
-  return row?.expired === 1 ? "room_expired" : row?.left === 1 ? "room_left" : "room_closed";
+function closedCode(storage: DurableObjectStorage): "room_expired" | "room_left" | "room_retired" | "room_closed" {
+  const row = storage.sql.exec<{ expired: number | null; left: number | null; retired: number | null }>("SELECT json_extract(data,'$.expired') AS expired,json_extract(data,'$.left') AS left,json_extract(data,'$.retired') AS retired FROM room WHERE id=1").toArray()[0];
+  return row?.retired === 1 ? "room_retired" : row?.expired === 1 ? "room_expired" : row?.left === 1 ? "room_left" : "room_closed";
 }
 
 function partnerLeft(storage: DurableObjectStorage, row: { host_id: string; guest_id: string | null }, player: string): { partner_left?: true } {
@@ -168,6 +168,19 @@ function partnerReaction(storage: DurableObjectStorage, row: { host_id: string; 
   return face === undefined ? {} : { partner_reaction: face };
 }
 
+/**
+ * A room on a level version that is no longer offered (v2/chapters.ts versionOffered), as one answer reads it: the live
+ * read's 409 unsupported_chapter, the 410 tombstone a retiring erase leaves, or a stored projection naming a retired
+ * version. Such a room is left out of every list for every client, and the first read that sees it retires it
+ * (retired-rooms.ts). `version` is the link's api version; only relay-family rooms (2) carry a versioned chapter.
+ */
+export function retiredAnswer(outcome: Outcome<RoomInboxProjection> | null, version: number): boolean {
+  if (!outcome || version !== 2) return false;
+  if (!outcome.ok) return (outcome.status === 409 && outcome.code === "unsupported_chapter") || (outcome.status === 410 && outcome.code === "room_retired");
+  const { id, version: level } = outcome.value.chapter;
+  return id !== null && !versionOffered(id, level);
+}
+
 /** The entry for a link with no readable projection: a Story or unknown link, or a failed or refused read. */
 export function fallback(link: RoomLink, status: RoomInboxStatus = "unavailable"): RoomInboxEntry {
   const version = roomLinkVersion(link);
@@ -208,6 +221,7 @@ export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed
   try {
     const result = await source();
     if (!result) return named(fallback(link));
+    if (retiredAnswer(result, version)) return null;
     if (!result.ok) {
       if (!showClosed || result.status !== 410) return named(fallback(link, "unavailable"));
       const marked = result.code === "room_expired" ? { expired: true as const } : result.code === "room_left" && showClosed === 3 ? { match_left: true as const } : {};

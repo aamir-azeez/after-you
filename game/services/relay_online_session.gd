@@ -566,6 +566,8 @@ func load_lobby() -> bool:
 		if not room is Dictionary or not Typed.equal(room.get("api_version"), 2) or not _id(room.get("room_id")) or _owner not in [room.get("host_id"), room.get("guest_id")]:
 			last_error = PlayerCopy.RELAY_ONLINE_SESSION_EDC8E84089EF
 			return false
+		# A room on a level version that is no longer in the game is not listed (0.9.1); the server retires it too.
+		if Registry.retired_version(room): continue
 		var chapter_key := Registry.resolve(room)
 		observed[room.room_id] = chapter_key
 		summaries[room.room_id] = _room_summary(room, chapter_key)
@@ -575,7 +577,7 @@ func load_lobby() -> bool:
 	# untouched, including a hidden or unreadable target needing recovery.
 	for id: String in _transferred_rooms:
 		var retained: Dictionary = _transferred_rooms[id]
-		if retained.server_key != _server_key(): continue
+		if retained.server_key != _server_key() or Registry.retired_version(retained.manifest.room): continue
 		observed[id] = Registry.resolve(retained.manifest.room)
 		summaries[id] = _room_summary(retained.manifest.room, observed[id])
 		summaries[id].active_role = "complete"
