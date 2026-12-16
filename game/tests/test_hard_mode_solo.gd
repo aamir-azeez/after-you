@@ -333,6 +333,10 @@ func _whole_run() -> void:
 	_fresh()
 	var seen: Array = []
 	var app := _screen(func(extras: VBoxContainer, context: Dictionary) -> void: seen.append([str(extras.name), str(context.kind), bool(context.together)]))
+	var claimed: Array = []
+	app.solo_finished = func(level: String, finish: String) -> String:
+		claimed.append([level, finish])
+		return finish
 	await process_frame
 	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
 		app._show_ready()
@@ -347,6 +351,7 @@ func _whole_run() -> void:
 	_check(app.journey.chapter_complete() and app.mode == "complete", "The whole chapter in one go finishes the run")
 	_check(HardMode.new(_marks).completed(KEY, HardMode.SOLO) and not HardMode.new(_marks).completed(KEY, HardMode.TOGETHER), "A finished solo run marks Hard solo")
 	_check(app.overlay.find_child("HardBand", true, false) != null and _label_text(app, "HardTitle") == PlayerCopy.HARD_COMPLETE_TITLE, "The finished run has its own card")
+	_check(claimed.size() == 1 and claimed[0][0] == KEY.get_slice("@", 0) and str(claimed[0][1]).length() == 16, "A finished Hard run claims its solo XP at once, as a normal finish does: " + str(claimed))
 	_check(not seen.is_empty() and seen.all(func(call: Array) -> bool: return call == ["EndingExtras", "complete", false]), "Each finished card hosts the end card hook once (%s)" % str(seen))
 	_check(_runs(KEY).filter(func(run: Dictionary) -> bool: return run.kind == HardMode.COMPLETE).size() == 1, "The finished run is kept for Replays")
 	_no_retry(app, "The finished card")
