@@ -849,6 +849,13 @@ const HARD_MARK_TOGETHER := "Hard with a friend"
 # A chapter card while Hard is on.
 const HARD_LOCKED_NOTE := "Finish this chapter to unlock Hard"
 const HARD_OPEN_NOTE := "Hard · No retries"
+# The Chapters page while Hard is on: the pill by its title.
+const HARD_PAGE_PILL := "Hard · no retries"
+# A chapter card's strip for a solo run waiting in the other mode, and its button.
+const HARD_RUN_WAITING := "Hard run · stage %d of %d"
+const NORMAL_RUN_WAITING := "Normal run · stage %d of %d"
+const HARD_CONTINUE := "Continue Hard"
+const NORMAL_CONTINUE := "Continue Normal"
 const HARD_LOCKED_TOAST := "Finish this chapter once, solo or with a friend, to unlock Hard."
 const HARD_HOST_UNAVAILABLE := "Hard rooms aren't open yet."
 # A room made under an earlier definition of its level (ChapterRegistry.retired):

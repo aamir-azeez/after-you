@@ -83,6 +83,16 @@ func _run() -> void:
 		check(not Client.valid_page({"schema_version":1,"rooms":[open_room]}),"An open turns count out of shape is refused: "+str(bad))
 	open_room.erase("open_turns")
 	check(not client._normalize_room(open_room).has("open_turns"),"A room without the count draws no dots")
+	# Hard rooms: the row carries hard (true only, to apps that send X-AfterYou-Room-Hard) for the room card's pill.
+	var hard_room := relay_room.duplicate(true)
+	hard_room.hard = true
+	check(Client.valid_page({"schema_version":1,"rooms":[hard_room]}),"A Hard room's row may carry hard")
+	var hard_view: Dictionary = client._normalize_room(hard_room)
+	check(hard_view.get("hard") == true and Client.valid_room(hard_view),"A kept Hard room keeps hard")
+	check(not client._normalize_room(relay_room).has("hard"),"An ordinary room's row carries no hard")
+	for bad: Variant in [false, "yes", 1, null]:
+		hard_room.hard = bad
+		check(not Client.valid_page({"schema_version":1,"rooms":[hard_room]}),"A hard flag out of shape is refused: "+str(bad))
 	check(not client.unread(server_old),"first observation establishes a read baseline")
 	server_old.remote_activity_sequence = 3
 	response = {"ok":true,"data":{"schema_version":1,"rooms":[server_old,server_new]}}

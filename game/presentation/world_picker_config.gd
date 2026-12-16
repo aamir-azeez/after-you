@@ -43,6 +43,12 @@ var hard_states: Dictionary = {}
 var hard_chip := false
 var hard_on := false
 var on_hard: Callable
+## A solo run waiting in the mode the Hard chip is not on: (key: String) -> Dictionary
+## ({"mode": "normal" or "hard", "stage", "stages"}, or {} for none) read when a chapter's
+## card opens, and (key: String) -> void for its Continue button, which switches the chip
+## to that mode and opens the run (presentation/journey_flow.gd).
+var waiting: Callable
+var on_continue: Callable
 ## The page the picker opens on: "worlds" or "flora" (the contents). `open_key`
 ## opens that chapter's line there and scrolls it into view.
 var start := "worlds"

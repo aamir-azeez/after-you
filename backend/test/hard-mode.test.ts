@@ -58,6 +58,17 @@ describe("hard rooms", () => {
     expect(await (await call("/v2/capabilities", "GET", host, undefined, ON, ASK)).json()).toMatchObject({ hard_mode_version: 1 });
   });
 
+  it("mark their row on the room list only for apps that mark Hard rooms", async () => {
+    const { host, room } = await hardRoom();
+    const plain = await create(), made = await call("/v2/rooms", "POST", plain, { idempotency_key: key(), ...RELAY_KEY }, ON);
+    const ordinary = await made.json<RoomSnapshotV2>();
+    type Row = { room_id: string; hard?: true };
+    const row = async (who: Account, roomId: string, marks: boolean) => (await (await call("/v1/room-inbox", "GET", who, undefined, ON, marks ? { "X-AfterYou-Room-Hard": "1" } : {})).json<{ rooms: Row[] }>()).rooms.find(entry => entry.room_id === roomId)!;
+    expect((await row(host, room.room_id, true)).hard).toBe(true);
+    expect("hard" in await row(host, room.room_id, false)).toBe(false);
+    expect("hard" in await row(plain, ordinary.room_id, true)).toBe(false);
+  });
+
   it("leave an ordinary room's storage and view as they were", async () => {
     const host = await create(), guest = await create();
     const odd = await call("/v2/rooms", "POST", host, { idempotency_key: key(), ...RELAY_KEY, mode: "easy" }, ON);

@@ -53,6 +53,10 @@ const NIGHT := Color("121c3c")
 const NIGHT_EDGE := Color("3e508c")
 const NIGHT_INK := Color("b0bee2")
 const SELECTED_ROW := Color("1b443e")
+## Hard on (hard_mode_view.gd lit colours): the header's tint and its lit line.
+const HARD_TINT := Color("1b4541")
+const HARD_TITLE := Color("8fb7a9")
+const RUN_STRIP := Color(0.04, 0.13, 0.13, 0.84)
 const MARGIN := 22
 const ROW_HEIGHT := 74.0
 ## Icons on a button never draw larger than this, whatever size their texture is.
@@ -76,6 +80,9 @@ var _body: Control
 var _heading: Label
 var _scroll: ScrollContainer
 var _hard_chip: Button
+## Hard on: the header's tint behind the title and chips rows (built once, sized after a layout).
+var _tint: ColorRect
+var _tint_rule: Control
 var _wide := false
 var _details: Dictionary = {}
 var _tween: Tween
@@ -163,6 +170,7 @@ func _ready() -> void:
 	ground.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	SafeArea.bleed(ground)
 	add_child(ground)
+	if _hard_page(): _build_tint()
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -189,8 +197,12 @@ func _ready() -> void:
 	_heading.name = "WorldHeading"
 	_heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(_heading)
+	if _hard_page():
+		_heading.add_theme_color_override("font_color", HARD_TITLE)
+		header.add_child(_hard_pill())
 	var line := ColorRect.new()
-	line.color = RULE
+	line.color = HardModeView.SOLO_LIT if _hard_page() else RULE
+	_tint_rule = line
 	line.custom_minimum_size.y = 2
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(line)
@@ -203,6 +215,71 @@ func _ready() -> void:
 	_wide = _is_wide()
 	_show(state)
 	if not config.open_key.is_empty(): open_chapter(config.open_key)
+
+## Hard is on (Play Solo's chip): the page wears it, in the Hard colours.
+func _hard_page() -> bool:
+	return config.hard_chip and config.hard_on and config.has_hard()
+
+## A full-width band behind the title and the chips row, sized by _place_tint.
+func _build_tint() -> void:
+	var holder := Control.new()
+	holder.name = "HardTintHolder"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(holder)
+	SafeArea.bleed(holder)
+	_tint = ColorRect.new()
+	_tint.name = "HardTint"
+	_tint.color = HARD_TINT
+	_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_tint.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	holder.add_child(_tint)
+
+## The band runs from the top to under the chips row (or under the line, where a page has none).
+func _place_tint() -> void:
+	if not is_instance_valid(_tint) or not is_inside_tree(): return
+	await get_tree().process_frame
+	if not is_instance_valid(_tint) or not is_instance_valid(_tint_rule) or not is_inside_tree(): return
+	var chips := _body.get_node_or_null("WorldChips") as Control
+	var bottom := _tint_rule.global_position.y + _tint_rule.size.y + 4.0
+	if chips != null: bottom = chips.global_position.y + chips.size.y + 6.0
+	_tint.offset_bottom = bottom - _tint.get_parent().global_position.y
+
+## "Hard · no retries" by the page title: the peak and the words in the lit colour.
+func _hard_pill() -> PanelContainer:
+	var pill := PanelContainer.new()
+	pill.name = "HardPagePill"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var style := _flat(Color.TRANSPARENT, HardModeView.SOLO_LIT, 18, 2)
+	style.content_margin_left = 10
+	style.content_margin_right = 14
+	style.content_margin_top = 4
+	style.content_margin_bottom = 4
+	pill.add_theme_stylebox_override("panel", style)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 6)
+	pill.add_child(row)
+	var peak := HardModeView.mark(HardMode.SOLO, HardMode.OPEN, 22.0)
+	peak.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(peak)
+	var words := _text(PlayerCopy.HARD_PAGE_PILL, 20, HardModeView.SOLO_LIT)
+	words.name = "HardPageWords"
+	row.add_child(words)
+	return pill
+
+## The Hard chip while on, as the board draws it: the selected pill with a lit edge and the peak.
+func _light_hard_chip(chip: Button) -> void:
+	for state_name: String in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		var lit := chip.get_theme_stylebox(state_name).duplicate() as StyleBoxFlat
+		lit.border_color = HardModeView.SOLO_LIT
+		lit.set_border_width_all(2)
+		lit.content_margin_left = 40
+		chip.add_theme_stylebox_override(state_name, lit)
+	var peak := HardModeView.mark(HardMode.SOLO, HardMode.OPEN, 22.0)
+	peak.name = "HardChipPeak"
+	peak.position = Vector2(14, 13)
+	chip.add_child(peak)
 
 ## The queue's level pick (world_picker_multi.gd): the levels as tiles, many picked at once.
 ## Back, the dim and Android Back all leave through config.back.
@@ -314,6 +391,7 @@ func _show(next: String) -> void:
 		_tween.tween_property(_body, "modulate:a", 1.0, 0.22)
 	else:
 		_body.modulate.a = 1.0
+	_place_tint()
 
 # --- Worlds ---
 
@@ -445,7 +523,8 @@ func _chips(active: String) -> void:
 	chips.name = "WorldChips"
 	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chips.add_theme_constant_override("separation", 8)
-	var flora := _pill(str(TITLES[FLORA]), PAPER if active == FLORA else Color("1b2f33"), Color("1d3f3a") if active == FLORA else PAPER, 18)
+	var lit := PAPER if not _hard_page() else HARD_TITLE
+	var flora := _pill(str(TITLES[FLORA]), lit if active == FLORA else Color("1b2f33"), Color("1d3f3a") if active == FLORA else PAPER, 18)
 	flora.name = "ChipFlora"
 	flora.custom_minimum_size.y = 42
 	flora.button_down.connect(open_world.bind(FLORA))
@@ -464,6 +543,7 @@ func _chips(active: String) -> void:
 		chips.add_child(spacer)
 		_hard_chip = HardModeView.chip(config.hard_on)
 		_hard_chip.toggled.connect(_hard_toggled)
+		if config.hard_on: _light_hard_chip(_hard_chip)
 		chips.add_child(_hard_chip)
 	_body.add_child(chips)
 
@@ -776,6 +856,8 @@ func _fill_detail(index: int, detail: VBoxContainer) -> void:
 	if locked:
 		art.self_modulate = ChapterArt.LOCKED_PICTURE_TINT
 		art.material = ChapterArt.locked_picture_material()
+	var waiting := _run_waiting(str(item.key))
+	if not waiting.is_empty(): frame.add_child(_run_strip(str(item.key), waiting))
 	detail.add_child(frame)
 	var caption := _text(_caption(item, done), 18, GOLD if locked else MINT)
 	caption.name = "Caption"
@@ -802,6 +884,74 @@ func _fill_detail(index: int, detail: VBoxContainer) -> void:
 	# Acts on release, so a drag that starts on it scrolls the list instead.
 	go.pressed.connect(_play_selected)
 	detail.add_child(go)
+
+## A solo run waiting in the mode the chip is not on, from the screen: {mode, stage, stages} or {}.
+func _run_waiting(key: String) -> Dictionary:
+	if not config.waiting.is_valid(): return {}
+	var run: Variant = config.waiting.call(key)
+	if not run is Dictionary or str(run.get("mode", "")) not in ["hard", "normal"]: return {}
+	return run
+
+## The strip along the picture's bottom: "Hard run · stage 2 of 2" and Continue Hard (or the Normal pair).
+func _run_strip(key: String, run: Dictionary) -> PanelContainer:
+	var hard: bool = str(run.mode) == "hard"
+	var tone := HardModeView.SOLO_LIT if hard else MINT
+	var strip := PanelContainer.new()
+	strip.name = "RunStrip"
+	strip.set_meta("run_mode", str(run.mode))
+	strip.size_flags_vertical = Control.SIZE_SHRINK_END
+	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var back := _flat(RUN_STRIP)
+	back.content_margin_left = 12
+	back.content_margin_right = 12
+	back.content_margin_top = 8
+	back.content_margin_bottom = 8
+	strip.add_theme_stylebox_override("panel", back)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 12)
+	strip.add_child(row)
+	var pill := PanelContainer.new()
+	pill.name = "RunStripPill"
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var edge := _flat(Color.TRANSPARENT, tone, 16, 2)
+	edge.content_margin_left = 10
+	edge.content_margin_right = 12
+	edge.content_margin_top = 4
+	edge.content_margin_bottom = 4
+	pill.add_theme_stylebox_override("panel", edge)
+	var inside := HBoxContainer.new()
+	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inside.add_theme_constant_override("separation", 6)
+	pill.add_child(inside)
+	if hard: inside.add_child(HardModeView.mark(HardMode.SOLO, HardMode.OPEN, 20.0))
+	var words := _text((PlayerCopy.HARD_RUN_WAITING if hard else PlayerCopy.NORMAL_RUN_WAITING) % [int(run.stage), int(run.stages)], 18, tone if hard else PAPER)
+	words.name = "RunStripWords"
+	inside.add_child(words)
+	row.add_child(pill)
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(spacer)
+	var go := _pill(PlayerCopy.HARD_CONTINUE if hard else PlayerCopy.NORMAL_CONTINUE, Color.TRANSPARENT, tone if hard else PAPER, 20)
+	go.name = "RunContinue"
+	go.custom_minimum_size = Vector2(200, 48)
+	go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	for state_name: String in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
+		var outlined := go.get_theme_stylebox(state_name).duplicate() as StyleBoxFlat
+		outlined.bg_color = Color(tone, 0.16) if state_name in ["hover", "pressed", "hover_pressed"] else Color.TRANSPARENT
+		outlined.border_color = tone
+		outlined.set_border_width_all(2)
+		go.add_theme_stylebox_override(state_name, outlined)
+	go.accessibility_name = go.text
+	# Acts on release, so a drag that starts on it scrolls the list instead.
+	go.pressed.connect(_continue_run.bind(key))
+	row.add_child(go)
+	return strip
+
+func _continue_run(key: String) -> void:
+	if config.on_continue.is_valid(): config.on_continue.call(key)
 
 ## The envelope beside the stage line: the chapter's letter, as About this chapter shows it.
 ## A letter the player cannot read yet (ChapterUnlocks.letter_open) is greyed and faded; a tap does nothing.
