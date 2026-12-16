@@ -593,7 +593,10 @@ func _last_turn(level: Dictionary, on_screen: bool) -> void:
 	var ending := TurnEndings.of(verified.get("snapshot", {}), true)
 	_check(ending.get("kind") == "last_turn" and ending.get("rows") == [["try_again"], ["preview", "redo"], ["start_over"]], "%s: Solo's last turn over unfinished ends on the turn ending card (%s)" % [chapter, ending.get("kind")])
 	_check(not OpenTurns.keepable(verified, last) and not journey.accept_recording(last) and int(journey.open_turns().get("turn", 0)) == cap, "%s: the last turn is never saved as a pass past the cap" % chapter)
-	if on_screen: await _last_turn_screen(chapter, path, cap)
+	if on_screen:
+		await _last_turn_screen(chapter, path, cap)
+		await _timeout_screen(chapter, 0)
+		await _timeout_screen(chapter, 1)
 	await _last_turn_room(chapter, cap)
 
 ## The screen on the last turn: its card offers each way on, and each works.
@@ -634,6 +637,25 @@ func _last_turn_screen(chapter: String, path: String, cap: int) -> void:
 					turn = int(screen.journey.open_turns().get("turn", 0))
 					_check(screen.journey.pairs().is_empty() and turn == 1 and screen.journey.passes().is_empty(), "%s: the level starts over from its first turn (turn %d)" % [label, turn])
 		await _close_screen(screen)
+
+## A turn left to run out its whole time (after `before` saved idle turns): its card offers Try again like every other ending.
+func _timeout_screen(chapter: String, before: int) -> void:
+	var path := _journal_path(chapter, "timeout-%d" % before)
+	var journey := _journal(chapter, path)
+	for turn in range(before):
+		if not _check(journey.accept_recording(_idle_turn(journey.create_live_simulation(false))), "%s: idle turn %d is saved (%s)" % [chapter, turn + 1, journey.last_error]): return
+	var screen := await _open_screen(chapter, path, Vector2i(1280, 720))
+	screen._begin()
+	var label := "%s screen, turn %d run to its limit" % [chapter, before + 1]
+	while screen.mode == "play" and int(screen.sim.tick) < int(screen.sim.duration_limit()) - 2:
+		screen.sim.step(STILL)
+	var steps := 0
+	while screen.mode == "play" and steps < 100000:
+		screen.advance_input(STILL)
+		steps += 1
+	var texts := _texts(screen)
+	_check(screen.mode == "review" and texts.has("Preview") and texts.has("Try again"), "%s: its card offers Try again beside Preview (mode %s, %s)" % [label, screen.mode, str(texts)])
+	await _close_screen(screen)
 
 ## A room on its last turn: the cap's turn may not pass and ends on the same card.
 func _last_turn_room(chapter: String, cap: int) -> void:
