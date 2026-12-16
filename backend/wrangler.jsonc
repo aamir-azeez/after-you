@@ -41,7 +41,8 @@
       { "name": "LEADERBOARD_MEMBERS", "class_name": "LeaderboardMember" },
       { "name": "POLLEN_CLAIMS", "class_name": "PollenClaims" },
       { "name": "USERNAMES", "class_name": "UsernameIndex" },
-      { "name": "MATCH_QUEUE", "class_name": "MatchQueue" }
+      { "name": "MATCH_QUEUE", "class_name": "MatchQueue" },
+      { "name": "PUBLIC_DUEL_DIRECTORY", "class_name": "PublicDuelDirectory" }
     ]
   },
   "analytics_engine_datasets": [
@@ -75,8 +76,7 @@
     { "tag": "pollen-claims-v1", "new_sqlite_classes": ["PollenClaims"] },
     { "tag": "public-duels-v1", "new_sqlite_classes": ["PublicDuelDirectory"] },
     { "tag": "usernames-v1", "new_sqlite_classes": ["UsernameIndex"] },
-    { "tag": "match-queue-v1", "new_sqlite_classes": ["MatchQueue"] },
-    { "tag": "public-duels-retired", "deleted_classes": ["PublicDuelDirectory"] }
+    { "tag": "match-queue-v1", "new_sqlite_classes": ["MatchQueue"] }
   ],
   "ratelimits": [
     { "name": "TESTER_CODE_LIMITER", "namespace_id": "583705", "simple": { "limit": 5, "period": 60 } },

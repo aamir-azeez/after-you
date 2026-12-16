@@ -47,6 +47,7 @@ import { PLATFORM_REQUIRED, gatedWrite, platformExempt, platformRequired, wantsP
 export { Room } from "./room";
 export { RoomV2 } from "./v2/room";
 export { LeaderboardBoard } from "./leaderboards/board";
+export { PublicDuelDirectory } from "./duels/directory";
 export { LeaderboardMember } from "./leaderboards/member";
 export { PollenClaims } from "./pollen/claims";
 export { UsernameIndex } from "./username-index";
