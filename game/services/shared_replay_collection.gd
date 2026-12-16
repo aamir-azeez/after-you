@@ -4,6 +4,7 @@ const Reaper = preload("res://services/worker_reaper.gd")
 ## Participant-bound replay cache. All remote work is GET-only. The active room,
 ## lobby, pending request and rehearsal stores are never changed by this service.
 const Store = preload("res://services/shared_replay_store.gd")
+const RetiredMarks = preload("res://services/retired_room_marks.gd")
 const RoomRunReset = preload("res://services/room_run_reset.gd")
 const OnlineStore = preload("res://services/relay_online_store.gd")
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
@@ -963,6 +964,9 @@ static func _without_retired(rooms: Dictionary) -> Dictionary:
 ## Saves the index without the retired rooms and removes their cached replays and removal markers. A failed save keeps
 ## them in the file; the next load drops them again.
 func _forget_retired(rooms: Dictionary, kept: Dictionary) -> void:
+	# What the rooms gave the player (the chapter they opened) is kept first (services/retired_room_marks.gd).
+	for key: Variant in rooms:
+		if not kept.has(key) and rooms[key] is Dictionary: RetiredMarks.note(_owner, str(rooms[key].get("chapter_key", "")), false)
 	if not _store.save_scope(_scope("index"), {"schema_version": 1, "owner": _owner, "rooms": kept}): return
 	if not _store.has_method("remove_scope"): return
 	for key: Variant in rooms:

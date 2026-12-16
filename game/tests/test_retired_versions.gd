@@ -6,6 +6,8 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Inbox = preload("res://services/room_inbox_client.gd")
 const Duels = preload("res://services/duels_client.gd")
 const Collection = preload("res://services/shared_replay_collection.gd")
+const Unlocks = preload("res://services/chapter_unlocks.gd")
+const Marks = preload("res://services/retired_room_marks.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
@@ -57,6 +59,7 @@ func _run() -> void:
 	await _inbox()
 	_duels()
 	_replays()
+	await _unlock_kept()
 	print("retired versions: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)
 
@@ -118,4 +121,34 @@ func _replays() -> void:
 	_check(listed == [NEW_ROOM], "a saved room on a retired version no longer holds the collection or lists: " + str(listed) + " " + collection.last_error)
 	_check(not store.values["shared-replays:" + HOST + ":index"].rooms.has(old_key), "the saved index is rewritten without it")
 	_check(store.removed.has("shared-replays:" + HOST + ":" + old_key), "its cached replays are removed")
+	api.queue_free()
+
+## A player whose only clear of a chapter was in a retired-version room keeps the next chapter open after the prune.
+func _unlock_kept() -> void:
+	var chain := Unlocks.chain()
+	var level := chain[0].get_slice("@", 0)
+	var owner := "UUUUUUUUUUUUUUUUUUUUUU"
+	var api := Api.new()
+	api.player_id = owner
+	api.base_url += str(Time.get_ticks_usec())
+	root.add_child(api)
+	var identity := func() -> Dictionary: return {"ready": true, "player_id": owner, "epoch": 1}
+	var finished_room := _server_room(OLD_ROOM, level, 0)
+	finished_room.status = "completed"
+	finished_room.membership.host_id = owner
+	var before := Marks.marks(owner)
+	_check(before.chapters.is_empty() and before.finished.is_empty(), "no marks before the prune")
+	# An older build's cache holds the finished retired room; the new build drops it at load and keeps what it gave.
+	var older := Inbox.new(api, identity, _transport)
+	older._bind(true)
+	older._rooms = [older._normalize_room(finished_room)]
+	older._save()
+	var newer := Inbox.new(api, identity, _transport)
+	newer._bind(true)
+	_check(newer.listed().is_empty(), "the retired room is gone from the list")
+	var marks := Marks.marks(owner)
+	var state := Unlocks.progress([], {}, Unlocks.touched(marks.chapters, false), false, marks.finished)
+	_check(Unlocks.reached(chain[1], state), "the next chapter stays open: " + str(marks))
+	var stranger := Marks.marks("VVVVVVVVVVVVVVVVVVVVVV")
+	_check(not Unlocks.reached(chain[1], Unlocks.progress([], {}, Unlocks.touched(stranger.chapters, false), false, stranger.finished)), "another player gets nothing from it")
 	api.queue_free()

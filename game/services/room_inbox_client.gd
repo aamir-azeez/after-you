@@ -6,6 +6,7 @@ const Presence = preload("res://services/friend_presence.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const RetiredMarks = preload("res://services/retired_room_marks.gd")
 const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const FriendRoster = preload("res://services/friend_roster.gd")
@@ -105,8 +106,12 @@ static func unresolved(room: Dictionary) -> bool:
 
 ## A room on a level version that is no longer in the game (0.9.1): never listed, counted or cached; the server
 ## retires it too (backend/src/retired-rooms.ts), this drops what an older cache or this phone's history still holds.
-static func retired(room: Dictionary) -> bool:
-	return Registry.retired_key(str(room.get("chapter_key","")))
+func retired(room: Dictionary) -> bool:
+	var key := str(room.get("chapter_key",""))
+	if not Registry.retired_key(key): return false
+	# What the room gave the player (its chapter, its clear) is kept before it goes (services/retired_room_marks.gd).
+	if not _binding.is_empty(): RetiredMarks.note(str(_binding.get("player_id","")),key,room.get("status") == "completed")
+	return true
 
 func _shown(room: Dictionary) -> bool:
 	# Rooms of the earlier islands (version 1) are no longer in the game.

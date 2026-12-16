@@ -4,6 +4,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
 const Store = preload("res://services/relay_online_store.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const RetiredMarks = preload("res://services/retired_room_marks.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
@@ -567,7 +568,9 @@ func load_lobby() -> bool:
 			last_error = PlayerCopy.RELAY_ONLINE_SESSION_EDC8E84089EF
 			return false
 		# A room on a level version that is no longer in the game is not listed (0.9.1); the server retires it too.
-		if Registry.retired_version(room): continue
+		if Registry.retired_version(room):
+			RetiredMarks.note(_owner, "%s@%d" % [room.get("level_id"), int(room.get("level_version"))], str(room.get("active_role", "")) == "complete")
+			continue
 		var chapter_key := Registry.resolve(room)
 		observed[room.room_id] = chapter_key
 		summaries[room.room_id] = _room_summary(room, chapter_key)
@@ -577,7 +580,10 @@ func load_lobby() -> bool:
 	# untouched, including a hidden or unreadable target needing recovery.
 	for id: String in _transferred_rooms:
 		var retained: Dictionary = _transferred_rooms[id]
-		if retained.server_key != _server_key() or Registry.retired_version(retained.manifest.room): continue
+		if retained.server_key != _server_key(): continue
+		if Registry.retired_version(retained.manifest.room):
+			RetiredMarks.note(_owner, "%s@%d" % [retained.manifest.room.get("level_id"), int(retained.manifest.room.get("level_version"))], true)
+			continue
 		observed[id] = Registry.resolve(retained.manifest.room)
 		summaries[id] = _room_summary(retained.manifest.room, observed[id])
 		summaries[id].active_role = "complete"
