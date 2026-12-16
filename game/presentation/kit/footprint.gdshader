@@ -16,6 +16,12 @@ varying float age;
 
 void vertex() {
 	age = (now - INSTANCE_CUSTOM.x) / life;
+	// A print outside its life has no area, so no fragment reads its age: an
+	// age that is not finite (a birth GL Compatibility's half precision could
+	// not hold) fails both tests too. Interpolated, such an age is NaN on
+	// phone GPUs, which pass NaN through the discard below and draw black.
+	float shown = age > -1.0 && age < 1.0 ? 1.0 : 0.0;
+	VERTEX *= shown;
 }
 
 void fragment() {
@@ -27,5 +33,5 @@ void fragment() {
 	float fade = clamp(1.0 - age, 0.0, 1.0);
 	ALBEDO = tint;
 	ALPHA = shape * strength * fade * fade;
-	if (age >= 1.0 || ALPHA <= 0.004) discard;
+	if (!(age < 1.0) || !(ALPHA > 0.004)) discard;
 }

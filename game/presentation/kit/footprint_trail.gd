@@ -47,8 +47,18 @@ const LAST_FOOT_META := &"footprint_last_foot"
 const MIN_RUN := 0.05
 const MAX_RUN := 1.0
 const MAX_PITCH := 0.5
-## Birth time of an unused slot: long gone.
-const NEVER := -1.0e6
+## Birth time of an unused slot: long gone. GL Compatibility keeps a
+## MultiMesh's custom data at half precision (16-bit floats, at most 65504), so
+## this stays well inside it: -1e6 reached the shader as -Inf, which a phone's
+## GPU turned into NaN and drew a stale slot as a black quad.
+const NEVER := -1.0e4
+## The clock goes back to 0 once no print is left, and once it passes this many
+## seconds while prints live (every birth moved with it), so a birth stays
+## small and exact at half precision however long a level has been walked.
+const REBASE_AFTER := 60.0
+## An empty slot's place: no area, so it never draws, whatever its buffer held
+## before (a phone may hand a new pool an old one's memory).
+const GONE := Transform3D(Basis(Vector3.ZERO, Vector3.ZERO, Vector3.ZERO), Vector3.ZERO)
 
 var _many: MultiMesh
 var _look: ShaderMaterial
@@ -95,6 +105,7 @@ func _resize(size: int) -> void:
 	_births.fill(NEVER)
 	_next = 0
 	for index in range(size):
+		_many.set_instance_transform(index, GONE)
 		_many.set_instance_custom_data(index, Color(NEVER, 0, 0, 0))
 
 func _process(delta: float) -> void:
@@ -107,8 +118,24 @@ func advance(delta: float) -> void:
 	_carry += delta
 	if _carry < 1.0 / TICK_HZ: return
 	_carry = 0.0
+	var showing := live()
+	if showing == 0 or _clock >= REBASE_AFTER: _rebase()
 	_show_clock()
-	if live() == 0: set_process(false)
+	if showing == 0: set_process(false)
+
+## Moves the clock back to 0 and every live print's birth with it (their ages
+## stay as they were); a gone print's slot is emptied.
+func _rebase() -> void:
+	var shift := _clock
+	_clock = 0.0
+	for index in range(_births.size()):
+		if _births[index] == NEVER: continue
+		var born := _births[index] - shift
+		var gone := -born >= LIFE
+		_births[index] = NEVER if gone else born
+		if _many == null: continue
+		if gone: _many.set_instance_transform(index, GONE)
+		_many.set_instance_custom_data(index, Color(_births[index], 0, 0, 0))
 
 func _show_clock() -> void:
 	if _look != null: _look.set_shader_parameter("now", _clock)

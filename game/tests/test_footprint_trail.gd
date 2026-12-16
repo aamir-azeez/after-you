@@ -35,6 +35,7 @@ func _run() -> void:
 	_check_fade(trail)
 	_check_pool(world, trail)
 	_check_pip(world, trail)
+	_check_long_walk(trail)
 	_check_sources()
 	world.free()
 	print("FOOTPRINT TRAIL: %d checks, %d failures" % [checks, failures])
@@ -139,6 +140,47 @@ func _check_pip(world: Node3D, trail: Node3D) -> void:
 	lawn.free()
 
 ## The old bridge footprints are gone with their name.
+## GL Compatibility keeps a print's birth at half precision (16-bit floats): an
+## empty slot's birth stays finite there, three long turns of walking keep
+## every birth small and exact (the clock goes back, the prints' ages with it,
+## none lost and none brought back), and an emptied slot has no area, so a
+## stale place from an earlier turn never draws (the black quads at the feet
+## on phones, The Falls, 0.9.1).
+func _check_long_walk(trail: Node3D) -> void:
+	_check(absf(FootprintTrail.NEVER) <= 65504.0 and -FootprintTrail.NEVER / FootprintTrail.LIFE >= 100.0, "An empty slot's birth stays finite at half precision and long gone")
+	trail.set_quality("balanced")
+	var step := 1.0 / 6.0
+	var steady := int(FootprintTrail.LIFE / step)
+	var widest := 0.0
+	var latest := 0.0
+	var counts := Vector2i(1 << 30, 0)
+	for index in range(int(3 * 600.0 / step)):
+		trail.stamp(Vector3(fmod(index * 0.05, 100.0) - 50.0, 0, 0), 0.0, 1 if index % 2 == 0 else -1)
+		trail.advance(step)
+		latest = maxf(latest, float(trail.get("_clock")))
+		for born: float in (trail.get("_births") as PackedFloat32Array):
+			if born != FootprintTrail.NEVER: widest = maxf(widest, absf(born))
+		if index >= steady:
+			counts.x = mini(counts.x, trail.live())
+			counts.y = maxi(counts.y, trail.live())
+	_check(latest <= FootprintTrail.REBASE_AFTER + 1.0, "Thirty minutes of walking keep the clock under a minute: %.1f s" % latest)
+	_check(widest <= FootprintTrail.REBASE_AFTER + 1.0, "Every birth stays small and exact at half precision: %.1f" % widest)
+	_check(counts.x >= steady - 1 and counts.y <= steady + 1, "A steady walk keeps the same prints through every rebase, none lost or back: %s, wanted %d" % [counts, steady])
+	var many: MultiMesh = (trail.get_node("Prints") as MultiMeshInstance3D).multimesh
+	many.set_instance_transform(0, Transform3D(Basis.IDENTITY, Vector3.ONE))
+	if many.get_instance_transform(0).origin == Vector3.ONE:
+		trail.set_quality("balanced")
+		var with_area := 0
+		for index in range(many.instance_count):
+			if many.get_instance_transform(index).basis.determinant() != 0.0: with_area += 1
+		_check(with_area == 0, "An emptied pool draws nothing where earlier prints were: %d slots keep an area" % with_area)
+	else:
+		print("NOTE this renderer keeps no MultiMesh instance data; the emptied slots are checked by the footprint probe capture")
+	trail.advance(FootprintTrail.LIFE + 1.0)
+	trail.set_quality("balanced")
+
 func _check_sources() -> void:
+	var shader := FileAccess.get_file_as_string("res://presentation/kit/footprint.gdshader")
+	_check(shader.find("VERTEX *= shown") != -1 and shader.find("!(age < 1.0)") != -1, "A dead or broken print has no area and never draws (footprint.gdshader)")
 	var source := FileAccess.get_file_as_string("res://presentation/light_world.gd")
 	_check(source.find("RememberedFootsteps") == -1 and source.find("var footprint") == -1 and source.find("a68c60") == -1, "The lighthouse bridge draws no footprints of its own")
