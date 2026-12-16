@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://qtby0g0ajwtb"
+path="res://.godot/imported/lever.glb-f29dc4fac52de8766e826acc87ac3f38.scn"
 
 [deps]
 
 source_file="res://assets/models/lever.glb"
+dest_files=["res://.godot/imported/lever.glb-f29dc4fac52de8766e826acc87ac3f38.scn"]
 
 [params]
 

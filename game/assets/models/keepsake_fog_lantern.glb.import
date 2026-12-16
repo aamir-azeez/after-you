@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bt08uqbefq60s"
+path="res://.godot/imported/keepsake_fog_lantern.glb-7bab96b6414fe524e7e16ad96ff66e44.scn"
 
 [deps]
 
 source_file="res://assets/models/keepsake_fog_lantern.glb"
+dest_files=["res://.godot/imported/keepsake_fog_lantern.glb-7bab96b6414fe524e7e16ad96ff66e44.scn"]
 
 [params]
 

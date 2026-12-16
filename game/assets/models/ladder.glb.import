@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bx83mprrgq34e"
+path="res://.godot/imported/ladder.glb-02070dde028ae1d8f53eafc8a345bcb8.scn"
 
 [deps]
 
 source_file="res://assets/models/ladder.glb"
+dest_files=["res://.godot/imported/ladder.glb-02070dde028ae1d8f53eafc8a345bcb8.scn"]
 
 [params]
 

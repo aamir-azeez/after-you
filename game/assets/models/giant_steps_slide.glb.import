@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bhjb6018adwmh"
+path="res://.godot/imported/giant_steps_slide.glb-2ffb78b9d5fee49381fee17de0e7089a.scn"
 
 [deps]
 
 source_file="res://assets/models/giant_steps_slide.glb"
+dest_files=["res://.godot/imported/giant_steps_slide.glb-2ffb78b9d5fee49381fee17de0e7089a.scn"]
 
 [params]
 

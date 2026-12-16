@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://c4ddtd0trchr0"
+path="res://.godot/imported/little_house.glb-02f7138ea9798d22c53a0e9c960844b0.scn"
 
 [deps]
 
 source_file="res://assets/models/little_house.glb"
+dest_files=["res://.godot/imported/little_house.glb-02f7138ea9798d22c53a0e9c960844b0.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://1l1il0jvbxu5"
+path="res://.godot/imported/reed_bed.glb-798376fed1d3682602be52c96970b308.scn"
 
 [deps]
 
 source_file="res://assets/models/reed_bed.glb"
+dest_files=["res://.godot/imported/reed_bed.glb-798376fed1d3682602be52c96970b308.scn"]
 
 [params]
 

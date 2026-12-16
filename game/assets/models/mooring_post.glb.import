@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cu6t8qet4srxh"
+path="res://.godot/imported/mooring_post.glb-f9bbc20c220f8401abf5dd8d7c27bdfc.scn"
 
 [deps]
 
 source_file="res://assets/models/mooring_post.glb"
+dest_files=["res://.godot/imported/mooring_post.glb-f9bbc20c220f8401abf5dd8d7c27bdfc.scn"]
 
 [params]
 

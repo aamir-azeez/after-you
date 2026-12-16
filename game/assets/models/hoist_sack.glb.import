@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bh8twb3fege4o"
+path="res://.godot/imported/hoist_sack.glb-7ce7e852028f44fb255ddb39c3bdf62f.scn"
 
 [deps]
 
 source_file="res://assets/models/hoist_sack.glb"
+dest_files=["res://.godot/imported/hoist_sack.glb-7ce7e852028f44fb255ddb39c3bdf62f.scn"]
 
 [params]
 

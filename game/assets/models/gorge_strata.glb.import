@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ciba2cufr84pg"
+path="res://.godot/imported/gorge_strata.glb-de8a050bc0be9e28888ca2b77f6b46ce.scn"
 
 [deps]
 
 source_file="res://assets/models/gorge_strata.glb"
+dest_files=["res://.godot/imported/gorge_strata.glb-de8a050bc0be9e28888ca2b77f6b46ce.scn"]
 
 [params]
 

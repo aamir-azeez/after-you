@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cwyexomgex31i"
+path="res://.godot/imported/wishing_well.glb-7d94bb21eb172baf1b8e50a00dcd73ab.scn"
 
 [deps]
 
 source_file="res://assets/models/wishing_well.glb"
+dest_files=["res://.godot/imported/wishing_well.glb-7d94bb21eb172baf1b8e50a00dcd73ab.scn"]
 
 [params]
 

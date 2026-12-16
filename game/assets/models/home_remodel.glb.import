@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://b2f81wqea3dxf"
+path="res://.godot/imported/home_remodel.glb-a3bc3ef09079bbdf013552fccf69121b.scn"
 
 [deps]
 
 source_file="res://assets/models/home_remodel.glb"
+dest_files=["res://.godot/imported/home_remodel.glb-a3bc3ef09079bbdf013552fccf69121b.scn"]
 
 [params]
 

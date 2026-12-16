@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://d0urn5cyt8wmp"
+path="res://.godot/imported/sailboat.glb-065dba1f09f2a1aa365de9f6fcf80638.scn"
 
 [deps]
 
 source_file="res://assets/models/sailboat.glb"
+dest_files=["res://.godot/imported/sailboat.glb-065dba1f09f2a1aa365de9f6fcf80638.scn"]
 
 [params]
 

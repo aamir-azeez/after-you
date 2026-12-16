@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cpeutxpv6tjkc"
+path="res://.godot/imported/ability_sleep_3.glb-3964b9d8234013a0ed616ccae91bd437.scn"
 
 [deps]
 
 source_file="res://assets/models/ability_sleep_3.glb"
+dest_files=["res://.godot/imported/ability_sleep_3.glb-3964b9d8234013a0ed616ccae91bd437.scn"]
 
 [params]
 

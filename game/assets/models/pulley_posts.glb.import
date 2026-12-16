@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cba7gyqimvfyb"
+path="res://.godot/imported/pulley_posts.glb-cfefb7dc877c0543ba7b45b446089ced.scn"
 
 [deps]
 
 source_file="res://assets/models/pulley_posts.glb"
+dest_files=["res://.godot/imported/pulley_posts.glb-cfefb7dc877c0543ba7b45b446089ced.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://byryyv4v6mdwq"
+path="res://.godot/imported/bush.glb-1587d984bb2980c95c9efb865b64ffca.scn"
 
 [deps]
 
 source_file="res://assets/models/bush.glb"
+dest_files=["res://.godot/imported/bush.glb-1587d984bb2980c95c9efb865b64ffca.scn"]
 
 [params]
 

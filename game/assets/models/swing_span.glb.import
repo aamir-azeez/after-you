@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://xxqm7sqrvr68"
+path="res://.godot/imported/swing_span.glb-19b8867ea48ce88d3132eb990b1fe611.scn"
 
 [deps]
 
 source_file="res://assets/models/swing_span.glb"
+dest_files=["res://.godot/imported/swing_span.glb-19b8867ea48ce88d3132eb990b1fe611.scn"]
 
 [params]
 

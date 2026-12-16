@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://btgp1mkqux77"
+path="res://.godot/imported/rope_bridge_deck.glb-221e3f88a302749e32d8a59339831537.scn"
 
 [deps]
 
 source_file="res://assets/models/rope_bridge_deck.glb"
+dest_files=["res://.godot/imported/rope_bridge_deck.glb-221e3f88a302749e32d8a59339831537.scn"]
 
 [params]
 

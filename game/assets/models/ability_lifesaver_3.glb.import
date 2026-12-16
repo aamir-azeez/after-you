@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://c3pwsyvcmt1l7"
+path="res://.godot/imported/ability_lifesaver_3.glb-753e73d9ffe25cb1ec894d50f7ad0b8e.scn"
 
 [deps]
 
 source_file="res://assets/models/ability_lifesaver_3.glb"
+dest_files=["res://.godot/imported/ability_lifesaver_3.glb-753e73d9ffe25cb1ec894d50f7ad0b8e.scn"]
 
 [params]
 

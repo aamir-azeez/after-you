@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dwoosavcrpesf"
+path="res://.godot/imported/falls_cliff.glb-8dbe8e39ed36d0d7ff3446b6cf1d4b43.scn"
 
 [deps]
 
 source_file="res://assets/models/falls_cliff.glb"
+dest_files=["res://.godot/imported/falls_cliff.glb-8dbe8e39ed36d0d7ff3446b6cf1d4b43.scn"]
 
 [params]
 

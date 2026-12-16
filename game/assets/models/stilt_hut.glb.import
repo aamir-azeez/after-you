@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bffqnhbp6nwko"
+path="res://.godot/imported/stilt_hut.glb-3173f316f52b43b53b1a49e3f0088b71.scn"
 
 [deps]
 
 source_file="res://assets/models/stilt_hut.glb"
+dest_files=["res://.godot/imported/stilt_hut.glb-3173f316f52b43b53b1a49e3f0088b71.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cjrsbfumkyvp6"
+path="res://.godot/imported/marsh_stamp.glb-3c1ab733a8818b01952d03560f352800.scn"
 
 [deps]
 
 source_file="res://assets/models/marsh_stamp.glb"
+dest_files=["res://.godot/imported/marsh_stamp.glb-3c1ab733a8818b01952d03560f352800.scn"]
 
 [params]
 

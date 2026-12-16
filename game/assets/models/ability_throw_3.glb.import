@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bq5403yd8qrsm"
+path="res://.godot/imported/ability_throw_3.glb-ccaaa76d548e39a0a85358deebdac0c1.scn"
 
 [deps]
 
 source_file="res://assets/models/ability_throw_3.glb"
+dest_files=["res://.godot/imported/ability_throw_3.glb-ccaaa76d548e39a0a85358deebdac0c1.scn"]
 
 [params]
 

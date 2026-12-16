@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ro707fwerrck"
+path="res://.godot/imported/ball_pads.glb-7024c1fa556cc1e464049f0c2eec5266.scn"
 
 [deps]
 
 source_file="res://assets/models/ball_pads.glb"
+dest_files=["res://.godot/imported/ball_pads.glb-7024c1fa556cc1e464049f0c2eec5266.scn"]
 
 [params]
 

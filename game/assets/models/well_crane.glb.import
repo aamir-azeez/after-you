@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://b8rw6k8xgaphy"
+path="res://.godot/imported/well_crane.glb-07d8f2670da55f1f81efa04fe7ea3d1c.scn"
 
 [deps]
 
 source_file="res://assets/models/well_crane.glb"
+dest_files=["res://.godot/imported/well_crane.glb-07d8f2670da55f1f81efa04fe7ea3d1c.scn"]
 
 [params]
 

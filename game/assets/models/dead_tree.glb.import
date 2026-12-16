@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://by41cfrs1ukpi"
+path="res://.godot/imported/dead_tree.glb-8b8b67ba9566cf531a7460661c826349.scn"
 
 [deps]
 
 source_file="res://assets/models/dead_tree.glb"
+dest_files=["res://.godot/imported/dead_tree.glb-8b8b67ba9566cf531a7460661c826349.scn"]
 
 [params]
 

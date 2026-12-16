@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://n60va6muhwfg"
+path="res://.godot/imported/rowboat.glb-c1da448ab95e726c17093cac4b198539.scn"
 
 [deps]
 
 source_file="res://assets/models/rowboat.glb"
+dest_files=["res://.godot/imported/rowboat.glb-c1da448ab95e726c17093cac4b198539.scn"]
 
 [params]
 

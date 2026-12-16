@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ck8m1ft4ysqd0"
+path="res://.godot/imported/ability_swap_2.glb-eafaacdbeb87e4b2eed356305e588088.scn"
 
 [deps]
 
 source_file="res://assets/models/ability_swap_2.glb"
+dest_files=["res://.godot/imported/ability_swap_2.glb-eafaacdbeb87e4b2eed356305e588088.scn"]
 
 [params]
 

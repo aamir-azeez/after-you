@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dmumyx3rt1yv2"
+path="res://.godot/imported/flower_patch.glb-ee1fa7593945da0c8ba6076611102e99.scn"
 
 [deps]
 
 source_file="res://assets/models/flower_patch.glb"
+dest_files=["res://.godot/imported/flower_patch.glb-ee1fa7593945da0c8ba6076611102e99.scn"]
 
 [params]
 

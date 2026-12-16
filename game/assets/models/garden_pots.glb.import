@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dw55y064mfbpq"
+path="res://.godot/imported/garden_pots.glb-756d0da51ac45ea25cc719d15c73e0fd.scn"
 
 [deps]
 
 source_file="res://assets/models/garden_pots.glb"
+dest_files=["res://.godot/imported/garden_pots.glb-756d0da51ac45ea25cc719d15c73e0fd.scn"]
 
 [params]
 

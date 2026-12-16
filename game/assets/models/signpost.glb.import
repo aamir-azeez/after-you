@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bqvf4iomb7gnd"
+path="res://.godot/imported/signpost.glb-2b63daf7948e273fbabce779e5fc6e41.scn"
 
 [deps]
 
 source_file="res://assets/models/signpost.glb"
+dest_files=["res://.godot/imported/signpost.glb-2b63daf7948e273fbabce779e5fc6e41.scn"]
 
 [params]
 

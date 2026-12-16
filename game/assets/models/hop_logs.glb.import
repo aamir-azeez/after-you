@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ds755fm0yspl5"
+path="res://.godot/imported/hop_logs.glb-aa6345c5861a5c88bff57ed361de7d0d.scn"
 
 [deps]
 
 source_file="res://assets/models/hop_logs.glb"
+dest_files=["res://.godot/imported/hop_logs.glb-aa6345c5861a5c88bff57ed361de7d0d.scn"]
 
 [params]
 

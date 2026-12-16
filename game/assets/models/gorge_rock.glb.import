@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://udl8xcn107w1"
+path="res://.godot/imported/gorge_rock.glb-278c4296e75806ba7ea39ca174189a61.scn"
 
 [deps]
 
 source_file="res://assets/models/gorge_rock.glb"
+dest_files=["res://.godot/imported/gorge_rock.glb-278c4296e75806ba7ea39ca174189a61.scn"]
 
 [params]
 

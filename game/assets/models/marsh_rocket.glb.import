@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://fy5ndtyd3sd4"
+path="res://.godot/imported/marsh_rocket.glb-d8580fc39bae5594002ec5bb7442f9d1.scn"
 
 [deps]
 
 source_file="res://assets/models/marsh_rocket.glb"
+dest_files=["res://.godot/imported/marsh_rocket.glb-d8580fc39bae5594002ec5bb7442f9d1.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ciji8b88tndd8"
+path="res://.godot/imported/wild_bits.glb-9b3dc97653b16e565e0cd0b4e0e0b7d6.scn"
 
 [deps]
 
 source_file="res://assets/models/wild_bits.glb"
+dest_files=["res://.godot/imported/wild_bits.glb-9b3dc97653b16e565e0cd0b4e0e0b7d6.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ius7k3fmrofe"
+path="res://.godot/imported/crossing_anchor.glb-bff0b8d37d9a82b3557058bc993921d1.scn"
 
 [deps]
 
 source_file="res://assets/models/crossing_anchor.glb"
+dest_files=["res://.godot/imported/crossing_anchor.glb-bff0b8d37d9a82b3557058bc993921d1.scn"]
 
 [params]
 

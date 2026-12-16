@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cc07wn0o0esrv"
+path="res://.godot/imported/wall_bits.glb-8a1812e04e8a9910dc090c804a53fd31.scn"
 
 [deps]
 
 source_file="res://assets/models/wall_bits.glb"
+dest_files=["res://.godot/imported/wall_bits.glb-8a1812e04e8a9910dc090c804a53fd31.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://5tbn55e0o0w8"
+path="res://.godot/imported/record_player.glb-773475879b7a61b5c1fc3b728a344b02.scn"
 
 [deps]
 
 source_file="res://assets/models/record_player.glb"
+dest_files=["res://.godot/imported/record_player.glb-773475879b7a61b5c1fc3b728a344b02.scn"]
 
 [params]
 

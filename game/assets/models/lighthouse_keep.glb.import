@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://b6gvie74v04a6"
+path="res://.godot/imported/lighthouse_keep.glb-175c516b2d03b0a24ac1f6dc345197a4.scn"
 
 [deps]
 
 source_file="res://assets/models/lighthouse_keep.glb"
+dest_files=["res://.godot/imported/lighthouse_keep.glb-175c516b2d03b0a24ac1f6dc345197a4.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://filypw60qxrc"
+path="res://.godot/imported/harbour_bits.glb-f3c620ad69ce6e586cbe4ff39c96832a.scn"
 
 [deps]
 
 source_file="res://assets/models/harbour_bits.glb"
+dest_files=["res://.godot/imported/harbour_bits.glb-f3c620ad69ce6e586cbe4ff39c96832a.scn"]
 
 [params]
 

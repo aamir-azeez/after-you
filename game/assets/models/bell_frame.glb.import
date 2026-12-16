@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://4puues5yqnri"
+path="res://.godot/imported/bell_frame.glb-7c15b7f681a65b8541c5f9bc2de5ea09.scn"
 
 [deps]
 
 source_file="res://assets/models/bell_frame.glb"
+dest_files=["res://.godot/imported/bell_frame.glb-7c15b7f681a65b8541c5f9bc2de5ea09.scn"]
 
 [params]
 

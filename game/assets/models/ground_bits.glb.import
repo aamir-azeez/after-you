@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://310o8qg4gf7g"
+path="res://.godot/imported/ground_bits.glb-1c9b46e41fba8d5dcd46cbaa72c5eab1.scn"
 
 [deps]
 
 source_file="res://assets/models/ground_bits.glb"
+dest_files=["res://.godot/imported/ground_bits.glb-1c9b46e41fba8d5dcd46cbaa72c5eab1.scn"]
 
 [params]
 

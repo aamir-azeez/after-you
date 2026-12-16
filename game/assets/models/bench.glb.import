@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://hrxmsrd8qktr"
+path="res://.godot/imported/bench.glb-67c4dd1a3055ef614b82e5d1be7138f7.scn"
 
 [deps]
 
 source_file="res://assets/models/bench.glb"
+dest_files=["res://.godot/imported/bench.glb-67c4dd1a3055ef614b82e5d1be7138f7.scn"]
 
 [params]
 

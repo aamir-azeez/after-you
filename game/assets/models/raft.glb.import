@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dujm4wmjt8jrf"
+path="res://.godot/imported/raft.glb-9e5f67d20f40d4293aa211b1b8adf7bd.scn"
 
 [deps]
 
 source_file="res://assets/models/raft.glb"
+dest_files=["res://.godot/imported/raft.glb-9e5f67d20f40d4293aa211b1b8adf7bd.scn"]
 
 [params]
 

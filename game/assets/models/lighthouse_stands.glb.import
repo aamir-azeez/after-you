@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://civpcaswwmtia"
+path="res://.godot/imported/lighthouse_stands.glb-58e47ffef8587c272fbb18c69088975b.scn"
 
 [deps]
 
 source_file="res://assets/models/lighthouse_stands.glb"
+dest_files=["res://.godot/imported/lighthouse_stands.glb-58e47ffef8587c272fbb18c69088975b.scn"]
 
 [params]
 

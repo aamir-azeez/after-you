@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dh086j2k3lr5c"
+path="res://.godot/imported/lamp_feeder.glb-c79e55c2462a3addabda7c9b1a4bc118.scn"
 
 [deps]
 
 source_file="res://assets/models/lamp_feeder.glb"
+dest_files=["res://.godot/imported/lamp_feeder.glb-c79e55c2462a3addabda7c9b1a4bc118.scn"]
 
 [params]
 

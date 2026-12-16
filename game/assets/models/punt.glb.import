@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bwvrramaffi5r"
+path="res://.godot/imported/punt.glb-3ce3c09b5985dd34659d434284321699.scn"
 
 [deps]
 
 source_file="res://assets/models/punt.glb"
+dest_files=["res://.godot/imported/punt.glb-3ce3c09b5985dd34659d434284321699.scn"]
 
 [params]
 

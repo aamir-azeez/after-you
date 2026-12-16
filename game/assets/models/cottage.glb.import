@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dw84et1v5i7ta"
+path="res://.godot/imported/cottage.glb-a4a867597c79f900e871b540cda48cf8.scn"
 
 [deps]
 
 source_file="res://assets/models/cottage.glb"
+dest_files=["res://.godot/imported/cottage.glb-a4a867597c79f900e871b540cda48cf8.scn"]
 
 [params]
 

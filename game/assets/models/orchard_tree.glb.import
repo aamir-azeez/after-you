@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bd0tdqexx65v8"
+path="res://.godot/imported/orchard_tree.glb-87597cd2311c47cb3a8b665a7568a7a6.scn"
 
 [deps]
 
 source_file="res://assets/models/orchard_tree.glb"
+dest_files=["res://.godot/imported/orchard_tree.glb-87597cd2311c47cb3a8b665a7568a7a6.scn"]
 
 [params]
 

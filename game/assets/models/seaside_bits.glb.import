@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dpsl4iol55skb"
+path="res://.godot/imported/seaside_bits.glb-f279cc881456208eb3ef3dbbcd043ae4.scn"
 
 [deps]
 
 source_file="res://assets/models/seaside_bits.glb"
+dest_files=["res://.godot/imported/seaside_bits.glb-f279cc881456208eb3ef3dbbcd043ae4.scn"]
 
 [params]
 

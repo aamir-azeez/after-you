@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://d2leum0aehqkh"
+path="res://.godot/imported/watering_can.glb-6294af4ef0222cce93328a3adf836c08.scn"
 
 [deps]
 
 source_file="res://assets/models/watering_can.glb"
+dest_files=["res://.godot/imported/watering_can.glb-6294af4ef0222cce93328a3adf836c08.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://der0ggripyuny"
+path="res://.godot/imported/lens_crank.glb-575fc0580c30ee205acb65b925dc1d20.scn"
 
 [deps]
 
 source_file="res://assets/models/lens_crank.glb"
+dest_files=["res://.godot/imported/lens_crank.glb-575fc0580c30ee205acb65b925dc1d20.scn"]
 
 [params]
 

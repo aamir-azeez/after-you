@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://ctg4ufu1rpn4c"
+path="res://.godot/imported/sunken_boat.glb-426f5e2144b5bda15d0f71f2ee89e36d.scn"
 
 [deps]
 
 source_file="res://assets/models/sunken_boat.glb"
+dest_files=["res://.godot/imported/sunken_boat.glb-426f5e2144b5bda15d0f71f2ee89e36d.scn"]
 
 [params]
 

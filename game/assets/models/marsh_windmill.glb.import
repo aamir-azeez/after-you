@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://csn5ys8wb6rkd"
+path="res://.godot/imported/marsh_windmill.glb-38f0ab5a837a117d02b83bddb1fb3bc9.scn"
 
 [deps]
 
 source_file="res://assets/models/marsh_windmill.glb"
+dest_files=["res://.godot/imported/marsh_windmill.glb-38f0ab5a837a117d02b83bddb1fb3bc9.scn"]
 
 [params]
 

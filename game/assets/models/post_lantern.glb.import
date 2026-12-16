@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://cnp4hwwfj4uv5"
+path="res://.godot/imported/post_lantern.glb-cb13d8d886a1841cdfdd91533e87630e.scn"
 
 [deps]
 
 source_file="res://assets/models/post_lantern.glb"
+dest_files=["res://.godot/imported/post_lantern.glb-cb13d8d886a1841cdfdd91533e87630e.scn"]
 
 [params]
 

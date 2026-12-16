@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://b4g66va5qu1pf"
+path="res://.godot/imported/winch_handle.glb-049df31d090a56f74e776de416aca980.scn"
 
 [deps]
 
 source_file="res://assets/models/winch_handle.glb"
+dest_files=["res://.godot/imported/winch_handle.glb-049df31d090a56f74e776de416aca980.scn"]
 
 [params]
 

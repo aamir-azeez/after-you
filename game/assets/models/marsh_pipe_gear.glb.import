@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://b61eo3ixhir3k"
+path="res://.godot/imported/marsh_pipe_gear.glb-3296208975c6796d0fe931686f7cc3ee.scn"
 
 [deps]
 
 source_file="res://assets/models/marsh_pipe_gear.glb"
+dest_files=["res://.godot/imported/marsh_pipe_gear.glb-3296208975c6796d0fe931686f7cc3ee.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dtk6oyt6adysy"
+path="res://.godot/imported/keepsake_mill.glb-8cc0283e24cd9501c1ccf17442fb590a.scn"
 
 [deps]
 
 source_file="res://assets/models/keepsake_mill.glb"
+dest_files=["res://.godot/imported/keepsake_mill.glb-8cc0283e24cd9501c1ccf17442fb590a.scn"]
 
 [params]
 

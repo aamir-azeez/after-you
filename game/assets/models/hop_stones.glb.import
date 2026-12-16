@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://brwfgxmiukfwn"
+path="res://.godot/imported/hop_stones.glb-6011023e048bdba0d8d6c3ce47301ce6.scn"
 
 [deps]
 
 source_file="res://assets/models/hop_stones.glb"
+dest_files=["res://.godot/imported/hop_stones.glb-6011023e048bdba0d8d6c3ce47301ce6.scn"]
 
 [params]
 

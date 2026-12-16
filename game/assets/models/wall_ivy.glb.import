@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://criq3pob4v3fh"
+path="res://.godot/imported/wall_ivy.glb-c26e5d74f6ba706ad0486cbbe72d588d.scn"
 
 [deps]
 
 source_file="res://assets/models/wall_ivy.glb"
+dest_files=["res://.godot/imported/wall_ivy.glb-c26e5d74f6ba706ad0486cbbe72d588d.scn"]
 
 [params]
 

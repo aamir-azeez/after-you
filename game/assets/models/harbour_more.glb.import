@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://bgaxuij5n71n3"
+path="res://.godot/imported/harbour_more.glb-d2818bc0ac2397ab580431b04d5d06e2.scn"
 
 [deps]
 
 source_file="res://assets/models/harbour_more.glb"
+dest_files=["res://.godot/imported/harbour_more.glb-d2818bc0ac2397ab580431b04d5d06e2.scn"]
 
 [params]
 

@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://d3tdk8xpgjmc"
+path="res://.godot/imported/ride_wheel.glb-ba951d7fdc4240dccf8c77568b0a45a0.scn"
 
 [deps]
 
 source_file="res://assets/models/ride_wheel.glb"
+dest_files=["res://.godot/imported/ride_wheel.glb-ba951d7fdc4240dccf8c77568b0a45a0.scn"]
 
 [params]
 
