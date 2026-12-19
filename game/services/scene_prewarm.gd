@@ -19,6 +19,10 @@ extends Node
 ##   Leaving Home while the worker still loads hands the worker to the reaper
 ##   and holds nothing; an open of the same scene meanwhile waits on the same
 ##   load. A later idle Home loads it again if it is still needed.
+## - The same worker then loads the screens() Home opens on a tap but no
+##   longer preloads (main.gd LAZY_SCREENS, services/lazy_scripts.gd) that are
+##   still cold, so a first tap finds its screen loaded; they are held the same
+##   way (held_screens()).
 ## - Presentation only: nothing it loads is changed or run. Headless runs
 ##   (tests, tools) never load unless a test enables it.
 const Registry = preload("res://services/chapter_registry.gd")
@@ -31,11 +35,15 @@ const IDLE_SECONDS := 1.5
 
 ## Scenes loaded this session, by path.
 static var _held: Dictionary = {}
+## Screen scripts loaded this session, by path.
+static var _held_screens: Dictionary = {}
 
 ## True while the player is idle at Home; set by the owner.
 var idle: Callable
 ## The registry keys the player can open now, most likely first; set by the owner.
 var chapters: Callable
+## Screen script paths to load after the scene, most likely first; set by the owner.
+var screens: Array = []
 var enabled := DisplayServer.get_name() != "headless"
 var idle_seconds := IDLE_SECONDS
 
@@ -61,9 +69,14 @@ static func cold(path: String) -> bool:
 static func held() -> Array:
 	return _held.keys()
 
-## Lets go of every held scene (SessionRelease at shutdown; tests).
+## The screen scripts held this session, for tests.
+static func held_screens() -> Array:
+	return _held_screens.keys()
+
+## Lets go of every held scene and screen (SessionRelease at shutdown; tests).
 static func release() -> void:
 	_held.clear()
+	_held_screens.clear()
 
 ## True while the worker loads a scene.
 func running() -> bool:
@@ -104,12 +117,13 @@ func _process(delta: float) -> void:
 	if _idle_for < idle_seconds: return
 	_visit_done = true
 	var scene := _next_scene()
-	if scene.is_empty(): return
+	var cold_screens := _cold_screens()
+	if scene.is_empty() and cold_screens.is_empty(): return
 	StartupTrace.note("scene_prewarm.load")
 	var loader := Thread.new()
 	Reaper.ensure()
-	# A static function and a copy of the path: no node crosses to the worker.
-	if loader.start(Callable(get_script(), "_load").bind(scene)) != OK: return
+	# A static function and copies of the paths: no node crosses to the worker.
+	if loader.start(Callable(get_script(), "_load_all").bind(scene, cold_screens)) != OK: return
 	_loader = loader
 	_loading = scene
 
@@ -121,16 +135,35 @@ func _next_scene() -> String:
 		if cold(scene): return scene
 	return ""
 
+## The screens() whose script is not loaded yet.
+func _cold_screens() -> Array:
+	var result: Array = []
+	for path: Variant in screens:
+		if path is String and not _held_screens.has(path) and ResourceLoader.exists(path) and not ResourceLoader.has_cached(path): result.append(path)
+	return result
+
 ## Runs on the worker.
 static func _load(path: String) -> Resource:
 	return ResourceLoader.load(path)
+
+## Runs on the worker: the scene ("" for none) first, then the screens.
+## {"scene": the scene or null, "screens": {path: script}}.
+static func _load_all(path: String, screen_paths: Array) -> Dictionary:
+	var loaded := {"scene": _load(path) if not path.is_empty() else null, "screens": {}}
+	for screen: String in screen_paths:
+		var script := ResourceLoader.load(screen)
+		if script != null: loaded.screens[screen] = script
+	return loaded
 
 ## Joins the worker and holds what it loaded.
 func _take() -> void:
 	StartupTrace.note("scene_prewarm.take")
 	var loaded: Variant = _loader.wait_to_finish()
 	_loader = null
-	if loaded is PackedScene:
-		_held[_loading] = loaded
+	var scene: Variant = loaded.get("scene") if loaded is Dictionary else null
+	var screens_loaded: Variant = loaded.get("screens") if loaded is Dictionary else null
+	if scene is PackedScene: _held[_loading] = scene
+	if screens_loaded is Dictionary: _held_screens.merge(screens_loaded)
+	if scene is PackedScene or not _held_screens.is_empty():
 		SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release"))
 	_loading = ""

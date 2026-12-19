@@ -8,10 +8,12 @@ extends SceneTree
 ##   screen shares one screen script, so the scene it loads leaves every other
 ##   chapter's scene warm and the next visit loads nothing.
 ## - An open of a held scene gets it.
-## - Its held scenes go with SessionRelease's release.
+## - Then the cold screens() (main.gd LAZY_SCREENS), held the same way.
+## - Its held scenes and screens go with SessionRelease's release.
 const ScenePrewarm = preload("res://services/scene_prewarm.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FIRST := "first-steps@2"
 const WELL := "the-wishing-well@2"
 const SCREEN_SCRIPT := "res://cooperative_preview.gd"
@@ -88,9 +90,18 @@ func _run() -> void:
 		await process_frame
 		any = any or warm.running()
 	_check(not any and ScenePrewarm.held() == [first_scene], "With every scene warm a visit loads nothing")
+	# A lazy screen (main.gd LAZY_SCREENS): loaded on the worker after the scenes, held, and told apart unloaded.
+	var screen := "res://presentation/pollen_purchases_view.gd"
+	_check(not ResourceLoader.has_cached(screen) and not LazyScripts.is_a(RefCounted.new(), screen) and not LazyScripts.is_a(null, screen), "The lazy screen is not loaded at the start, and is_a loads nothing")
+	var with_screens := _prewarm(func() -> bool: return true, both)
+	with_screens.screens = [screen, screen]
+	home2.add_child(with_screens)
+	await _until(func() -> bool: return ScenePrewarm.held_screens().has(screen) and not with_screens.running())
+	_check(ScenePrewarm.held_screens() == [screen] and ResourceLoader.has_cached(screen) and ScenePrewarm.held() == [first_scene], "A visit with every scene warm loads the cold screen once (%s)" % [ScenePrewarm.held_screens()])
+	_check(LazyScripts.is_a(load(screen).new(), screen) and not LazyScripts.is_a(load(screen).new(), SCREEN_SCRIPT), "is_a knows a lazy screen by its path")
 	home2.queue_free()
 	ScenePrewarm.release()
-	_check(ScenePrewarm.held().is_empty(), "release() lets every held scene go")
+	_check(ScenePrewarm.held().is_empty() and ScenePrewarm.held_screens().is_empty(), "release() lets every held scene and screen go")
 	opened = null
 	await process_frame
 	await process_frame

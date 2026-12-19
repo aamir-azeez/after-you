@@ -135,6 +135,10 @@ const GlWarmup = preload("res://services/gl_warmup.gd")
 const StartupTrace = preload("res://services/startup_trace.gd")
 const WorldPrewarm = preload("res://services/world_prewarm.gd")
 const ScenePrewarm = preload("res://services/scene_prewarm.gd")
+## Screens Home opens on a tap, loaded then rather than at boot (services/lazy_scripts.gd),
+## most likely first: the scene prewarm loads them on its worker once Home is idle.
+const LAZY_SCREENS := [RELAY_PREVIEW, RoomHubFlow.ROOM_HUB_SCREEN_PATH, FriendsFlow.FRIENDS_SCREEN_PATH, DuelsFlow.DUELS_SCREEN_PATH,
+	WardrobeFlow.PAGE_PATH, PollenStoreFlow.PAGE_PATH, PollenPlayFlow.PAGE_PATH]
 ## What's new: this version's notes have not been opened since an update.
 var _whats_new_unseen := false
 var _whats_new_card: Control
@@ -465,6 +469,7 @@ func _ready() -> void:
 	# settled (services/scene_prewarm.gd).
 	_scene_prewarm = ScenePrewarm.new()
 	_scene_prewarm.chapters = journey_flow.openable_chapters
+	_scene_prewarm.screens = LAZY_SCREENS
 	_scene_prewarm.idle = func() -> bool: return mode in ["home", JourneyFlow.MODE_JOURNEY] and not application_backgrounded and not is_instance_valid(relay_child) and not is_instance_valid(_chapter_opening) and _keepsakes_reconcile_frame < 0 and not _home_settling() and not (is_instance_valid(_gl_warmup) and _gl_warmup.running())
 	add_child(_scene_prewarm)
 	# Heavy chapter worlds, built unseen once Home has settled and nothing
