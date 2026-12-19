@@ -1,9 +1,9 @@
 extends "res://presentation/object_motion_trail.gd"
 ## The rolling stripe is exposed around the spin axis; the silhouette stays sharp.
 ## The ball shows its band smeared across the exposure, and the raised band
-## fades by how much of the exposure it still covers. Every ball and band share
-## one material each; each instance sets its own colour, axis and angle.
-const Cache = preload("res://presentation/motion_trail_cache.gd")
+## fades by how much of the exposure it still covers. Each ball and band has its
+## own material, made once in _ready (plain uniforms, never instance uniforms:
+## GL Compatibility on phones can read garbage from those).
 const SPIN_SHADER = preload("res://presentation/ball_rotation_blur.gdshader")
 const BAND_SHADER = preload("res://presentation/ball_band_blur.gdshader")
 const BALL_COLOR := &"ball_color"
@@ -17,15 +17,9 @@ var _band: MeshInstance3D
 var _ball: GeometryInstance3D
 var _original_material: Material
 var _original_band_material: Material
+var _spin_material: ShaderMaterial
+var _band_material: ShaderMaterial
 var _spinning := false
-
-static func spin_material() -> ShaderMaterial:
-	if Cache.spin_material == null: Cache.spin_material = _shared(SPIN_SHADER)
-	return Cache.spin_material
-
-static func band_material() -> ShaderMaterial:
-	if Cache.band_material == null: Cache.band_material = _shared(BAND_SHADER)
-	return Cache.band_material
 
 static func _shared(shader: Shader) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
@@ -49,12 +43,14 @@ func _ready() -> void:
 	_original_material = _ball.material_override
 	_original_band_material = _band.material_override
 	var width := band_half_width(_band, radius)
-	_ball.set_instance_shader_parameter(BAND_HALF_WIDTH, width)
-	_band.set_instance_shader_parameter(BAND_HALF_WIDTH, width)
+	_spin_material = _shared(SPIN_SHADER)
+	_band_material = _shared(BAND_SHADER)
+	_spin_material.set_shader_parameter(BAND_HALF_WIDTH, width)
+	_band_material.set_shader_parameter(BAND_HALF_WIDTH, width)
 	var sharp_band := _original_band_material as BaseMaterial3D
 	if sharp_band != null:
-		_ball.set_instance_shader_parameter(BAND_COLOR, sharp_band.albedo_color)
-		_band.set_instance_shader_parameter(BAND_COLOR, sharp_band.albedo_color)
+		_spin_material.set_shader_parameter(BAND_COLOR, sharp_band.albedo_color)
+		_band_material.set_shader_parameter(BAND_COLOR, sharp_band.albedo_color)
 	process_priority = 90
 
 func _hide_motion() -> void:
@@ -71,14 +67,14 @@ func _draw_motion(_point: Vector3, speed: float, strength: float) -> void:
 	axis = axis.normalized()
 	var angle := minf(speed / radius * float(_preset.spin), float(_preset.max_spin)) * strength
 	var basis := _ball.global_basis
-	_ball.set_instance_shader_parameter(BALL_COLOR, tint)
-	_ball.set_instance_shader_parameter(SPIN_AXIS, (basis.inverse() * axis).normalized())
-	_ball.set_instance_shader_parameter(EXPOSURE_ANGLE, angle)
-	_band.set_instance_shader_parameter(BALL_CENTER, _ball.global_position)
-	_band.set_instance_shader_parameter(BAND_NORMAL, basis.x.normalized())
-	_band.set_instance_shader_parameter(SPIN_AXIS, axis)
-	_band.set_instance_shader_parameter(EXPOSURE_ANGLE, angle)
+	_spin_material.set_shader_parameter(BALL_COLOR, tint)
+	_spin_material.set_shader_parameter(SPIN_AXIS, (basis.inverse() * axis).normalized())
+	_spin_material.set_shader_parameter(EXPOSURE_ANGLE, angle)
+	_band_material.set_shader_parameter(BALL_CENTER, _ball.global_position)
+	_band_material.set_shader_parameter(BAND_NORMAL, basis.x.normalized())
+	_band_material.set_shader_parameter(SPIN_AXIS, axis)
+	_band_material.set_shader_parameter(EXPOSURE_ANGLE, angle)
 	if not _spinning:
 		_spinning = true
-		_ball.material_override = spin_material()
-		_band.material_override = band_material()
+		_ball.material_override = _spin_material
+		_band.material_override = _band_material

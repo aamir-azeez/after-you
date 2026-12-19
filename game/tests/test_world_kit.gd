@@ -28,6 +28,7 @@ func _run() -> void:
 	_check_badges()
 	await _check_badge_separation()
 	_check_label_bubbles()
+	_check_no_instance_uniforms()
 	_check_looks()
 	_check_view_fit()
 	_check_wall_fade()
@@ -240,6 +241,34 @@ func _check_view_fit() -> void:
 
 ## One speech bubble for every lever, switch and place: raw values shown
 ## upper-cased, the chosen value filled, shared body pieces, own pills.
+## Shaders and scripts that may still use per-instance values, and why. Empty:
+## GL Compatibility on phones reads instance uniforms from one shared texture by
+## a per-draw offset and can read garbage after objects are rebuilt, so every
+## per-object value is a plain parameter of the object's own (or the shared) material.
+const INSTANCE_UNIFORM_ALLOWED := {}
+
+func _check_no_instance_uniforms() -> void:
+	var declared := RegEx.create_from_string("(?m)^\\s*instance\\s+uniform\\b")
+	var found: Array[String] = []
+	_scan_instance_uniforms("res://", declared, found)
+	for path: String in found:
+		_check(INSTANCE_UNIFORM_ALLOWED.has(path), "%s uses an instance uniform or set_instance_shader_parameter: make it a plain material parameter (see contact_shadow.gdshader)" % path)
+	for path: String in INSTANCE_UNIFORM_ALLOWED:
+		_check(path in found, "INSTANCE_UNIFORM_ALLOWED names %s, which no longer uses one: delete it" % path)
+	_check(declared.search("instance uniform float a;") != null and declared.search("// not an instance uniform\nuniform float a;") == null, "The instance uniform scan finds a declaration, not a comment")
+
+func _scan_instance_uniforms(directory: String, declared: RegEx, found: Array[String]) -> void:
+	var dir := DirAccess.open(directory)
+	if dir == null: return
+	for sub: String in dir.get_directories():
+		if sub != "tests" and not sub.begins_with("."): _scan_instance_uniforms(directory.path_join(sub), declared, found)
+	for file: String in dir.get_files():
+		var path := directory.path_join(file)
+		var shader := file.ends_with(".gdshader") or file.ends_with(".gdshaderinc")
+		if not shader and not file.ends_with(".gd"): continue
+		var source := FileAccess.get_file_as_string(path)
+		if (shader and declared.search(source) != null) or (not shader and "set_instance_shader_parameter(" in source): found.append(path)
+
 func _check_label_bubbles() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)

@@ -90,8 +90,9 @@ func _sync() -> void:
 	var shader := _uniforms(code)
 	var values := FallEffect.uniforms(FallEffect.recipe({"id": "test:defaults"}))
 	var names := {}
+	var per_pip := [str(FallEffect.CLOCK), str(FallEffect.SEED), str(FallEffect.VEIL)]
 	for name: String in shader:
-		if not shader[name][2]: names[name] = true
+		if not name in per_pip: names[name] = true
 	var keys := {}
 	for key: StringName in values: keys[str(key)] = true
 	_check(names.keys().size() == keys.keys().size() and names.keys().all(func(name: String) -> bool: return keys.has(name)), "The material sets exactly the shader's uniforms: shader %s, material %s" % [names.keys(), keys.keys()])
@@ -113,10 +114,7 @@ func _sync() -> void:
 	no_default.sort()
 	_check(no_default == ["head_center", "head_half", "torso_center", "torso_half"], "Only the pip's own shapes have no shader default (the kit always sets them): %s" % [no_default])
 	var instances: Array = shader.keys().filter(func(name: String) -> bool: return shader[name][2])
-	instances.sort()
-	var expected := [str(FallEffect.CLOCK), str(FallEffect.SEED), str(FallEffect.VEIL)]
-	expected.sort()
-	_check(instances == expected and shader[str(FallEffect.CLOCK)][0] == "float" and shader[str(FallEffect.SEED)][0] == "float", "The instance uniforms are the kit's clock, seed and veil: %s" % [instances])
+	_check(instances.is_empty() and per_pip.all(func(name: String) -> bool: return shader.has(name) and shader[name][0] == "float"), "The pip's clock, seed and veil are plain float uniforms, never instance uniforms: %s" % [instances])
 	var fields: Array = FallEffect.DEFAULTS.keys().filter(func(field: String) -> bool: return not FallEffect.PATH_FIELDS.has(field))
 	fields.sort()
 	var bake := BAKE_FIELDS.duplicate()
@@ -125,7 +123,7 @@ func _sync() -> void:
 	var flat := code.replace(" ", "").replace("\t", "").replace("\r", "").replace("\n", "")
 	var hashing := "x^=x>>16u;x*=%du;x^=x>>15u;x*=%du;x^=x>>16u;" % [FallEffect.HASH[0], FallEffect.HASH[1]]
 	_check(flat.contains(hashing), "The shader hashes with the mirror's lowbias32 constants")
-	var keying := "mix_word((uint(index)*%du+uint(fall)*%du)^uint(%s))" % [FallEffect.KEY[0], FallEffect.KEY[1], FallEffect.SEED]
+	var keying := "mix_word((uint(index)*%du+uint(fall)*%du)^uint(seed))" % [FallEffect.KEY[0], FallEffect.KEY[1]]
 	_check(flat.contains(keying), "and keys a fall by the mirror's multipliers and the pip's seed")
 	_check(flat.contains("returnfloat(mix_word(key+uint(at))>>8u)/16777216.0;") and mirror.replace(" ", "").contains("float(_mix((key+at)&WORD)>>8)/16777216.0"), "and turns a word into a draw the same way")
 	_check(not code.contains("TIME"), "It moves on the pip's clock, never TIME")

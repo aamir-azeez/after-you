@@ -1,3 +1,14 @@
+// Plain material values, never instance uniforms (GL Compatibility on phones
+// reads those from a shared texture by a per-draw offset and can read garbage).
+// A bad value (NaN, Inf, zero length) falls to the fallback: it can only lose
+// the blur, never draw black or pink blocks.
+float clamp_finite(float v, float lo, float hi) {
+	return v > lo ? min(v, hi) : lo;
+}
+vec3 safe_direction(vec3 v, vec3 fallback) {
+	float len = length(v);
+	return (len > 0.0001 && len < 1000000.0) ? v / len : fallback;
+}
 // Shared by the ball and its band: how much of a spin exposure the band covers
 // at direction `d` from the ball centre. The band is every direction within
 // `half_width` of the plane with unit normal `n`; the ball turns about unit

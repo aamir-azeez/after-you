@@ -19,8 +19,7 @@ extends RefCounted
 ## wide), "colors" the two colours a fall picks between; the rest are the
 ## shader's path values (fall_effect.gdshader, the same names).
 ##
-## The shader places every shape from the pip's own clock (one instance
-## uniform set at the idle card rate, like every moving item), not the
+## The shader places every shape from the pip's own clock (one parameter set at the idle card rate, like every moving item), not the
 ## engine's running time: that would make calm screens redraw every frame,
 ## and this way a replay, a still and a live preview agree. The shapes show
 ## only while that clock runs: a still pip, a pip under Reduce motion and a
@@ -28,7 +27,8 @@ extends RefCounted
 ## tests, and test_fall_effect.gd checks the two agree.
 ##
 ## One node, one mesh, one draw call per pip; its clock, seed and see-through
-## strength (the race ghost) are instance uniforms.
+## strength (the race ghost) are plain parameters of the pip's own copy of the
+## material (Kit.own_look), never instance uniforms.
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const SHADER = preload("res://presentation/kit/fall_effect.gdshader")
@@ -38,10 +38,10 @@ const FlatShapes = preload("res://presentation/kit/flat_shapes.gd")
 const NODE_NAME := "Fall"
 ## The node's meta holding its recipe (resolved), so tests find every fall.
 const RECIPE_META := &"fall_recipe"
-## The node's meta naming the instance uniform that fades it (race_ghost_view.gd
+## The node's meta naming the material parameter that fades it (race_ghost_view.gd
 ## VEIL_UNIFORM): a plain see-through material can't place the shapes.
 const VEIL_META := &"veil_uniform"
-## The shader's instance uniforms: the pip's clock, its seed, its strength.
+## The shader's per pip parameters: the pip's clock, its seed, its strength.
 const CLOCK := &"fall_clock"
 const SEED := &"fall_seed"
 const VEIL := &"veil"
@@ -139,13 +139,14 @@ static func wear(look: RefCounted, overrides: Dictionary) -> MeshInstance3D:
 	fall.set_meta(VEIL_META, VEIL)
 	fall.set_meta(RECIPE_META, made)
 	_dressed += 1
-	fall.set_instance_shader_parameter(SEED, float(pip_seed(_dressed)))
+	Kit.own_look(fall)
+	Kit.set_own(fall, SEED, float(pip_seed(_dressed)))
 	# Shown once the pip's clock runs: never on a still, under Reduce motion
 	# (its clock holds at 0) or on a hidden pip (never advanced).
 	look.animate(func(_worn: RefCounted, seconds: float) -> void:
 		var falling := seconds > 0.0
 		if fall.visible != falling: fall.visible = falling
-		if falling: fall.set_instance_shader_parameter(CLOCK, seconds))
+		if falling: Kit.set_own(fall, CLOCK, seconds))
 	return fall
 
 ## DEFAULTS with `overrides` over them. An unknown field, an unknown shape or

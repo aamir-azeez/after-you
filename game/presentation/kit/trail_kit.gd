@@ -35,7 +35,7 @@ extends RefCounted
 ##
 ## One node per pip: a MultiMeshInstance3D of MAX_MARKS instances of the
 ## recipe's shape (its mesh baked once per recipe) with the one shared trail
-## material (kit/trail.gdshader); per pip values are instance uniforms, per
+## material (kit/trail.gdshader); per pip values are parameters of the pip's own copy of it (Kit.own_look), per
 ## mark values the instance's transform and custom data, written only when a
 ## mark is dropped. Cached meshes and the material are released at session end
 ## (kit/pip_wear_kit.gd).
@@ -53,7 +53,7 @@ const NODE_NAME := "Trail"
 ## since a GPU-less run keeps no instance data).
 const RECIPE_META := &"trail_recipe"
 const WALK_META := &"trail_walk"
-## The node's meta naming the instance uniform that fades it (race_ghost_view.gd).
+## The node's meta naming the material parameter that fades it (race_ghost_view.gd).
 const VEIL_META := &"veil_uniform"
 const VEIL := &"veil"
 const CLOCK := &"trail_clock"
@@ -139,6 +139,7 @@ static func wear(look: RefCounted, overrides: Dictionary) -> MultiMeshInstance3D
 	node.name = NODE_NAME
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.material_override = material()
+	Kit.own_look(node)
 	var marks := MultiMesh.new()
 	marks.transform_format = MultiMesh.TRANSFORM_3D
 	marks.use_custom_data = true
@@ -149,12 +150,12 @@ static func wear(look: RefCounted, overrides: Dictionary) -> MultiMeshInstance3D
 	node.set_meta(RECIPE_META, made)
 	node.set_meta(VEIL_META, VEIL)
 	var colors: Array = made.colors
-	node.set_instance_shader_parameter(&"trail_opacity", OPACITY)
-	node.set_instance_shader_parameter(&"trail_life", float(made.life))
-	node.set_instance_shader_parameter(&"trail_drift", float(made.drift) * PIP_WIDTH)
-	node.set_instance_shader_parameter(&"trail_spin", deg_to_rad(float(made.spin)))
-	node.set_instance_shader_parameter(&"trail_color_a", _raw(colors[0]))
-	node.set_instance_shader_parameter(&"trail_color_b", _raw(colors[1]))
+	Kit.set_own(node, &"trail_opacity", OPACITY)
+	Kit.set_own(node, &"trail_life", float(made.life))
+	Kit.set_own(node, &"trail_drift", float(made.drift) * PIP_WIDTH)
+	Kit.set_own(node, &"trail_spin", deg_to_rad(float(made.spin)))
+	Kit.set_own(node, &"trail_color_a", _raw(colors[0]))
+	Kit.set_own(node, &"trail_color_b", _raw(colors[1]))
 	look.attach(look.root(), node)
 	if look.place() != PipOutfit.WORLD:
 		_sample(node, made)
@@ -208,7 +209,7 @@ static func mesh(made: Dictionary) -> Mesh:
 		made_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		return made_mesh)
 
-## The one material every trail draws with.
+## The one material every trail starts from (each pip copies it: Kit.own_look).
 static func material() -> Material:
 	return Kit.cached_material("trail", func() -> Material:
 		var shading := ShaderMaterial.new()
@@ -232,8 +233,8 @@ static func _sample(node: MultiMeshInstance3D, made: Dictionary) -> void:
 		marks.set_instance_transform(index, Transform3D(upright, spot[0]))
 		# Born at clock 0, so full strength and not yet turned.
 		marks.set_instance_custom_data(index, Color(0.0, float(spot[1]), TAU * index / SAMPLE.size(), float(index % 2)))
-	node.set_instance_shader_parameter(&"trail_drift", 0.0)
-	node.set_instance_shader_parameter(&"trail_opacity", SAMPLE_OPACITY)
+	Kit.set_own(node, &"trail_drift", 0.0)
+	Kit.set_own(node, &"trail_opacity", SAMPLE_OPACITY)
 
 ## A palette colour as the shader takes it (as baked vertex colours are).
 static func _raw(color: Color) -> Vector3:
@@ -312,15 +313,15 @@ class Walk:
 			if warm == 0 and not live(): node.visible = false
 		if reduced != _still:
 			_still = reduced
-			node.set_instance_shader_parameter(&"trail_drift", 0.0 if reduced else float(made.drift) * PIP_WIDTH)
-			node.set_instance_shader_parameter(&"trail_spin", 0.0 if reduced else deg_to_rad(float(made.spin)))
+			Kit.set_own(node, &"trail_drift", 0.0 if reduced else float(made.drift) * PIP_WIDTH)
+			Kit.set_own(node, &"trail_spin", 0.0 if reduced else deg_to_rad(float(made.spin)))
 		if not live():
 			# Every mark gone: the clock starts again from 0.
 			if clock != 0.0: _rebase(clock)
 			return
 		if clock > REBASE_AFTER: _rebase(clock)
 		clock += maxf(delta, 0.0)
-		node.set_instance_shader_parameter(CLOCK, clock)
+		Kit.set_own(node, CLOCK, clock)
 		if not live() and node.visible: node.visible = false
 
 	## Moves the clock back by `shift` seconds, every mark's birth with it.
@@ -365,6 +366,6 @@ class Walk:
 		var bounds := AABB(spots[0], Vector3.ZERO)
 		for each: Vector3 in spots: bounds = bounds.expand(each)
 		node.custom_aabb = bounds.grow(MARGIN)
-		node.set_instance_shader_parameter(CLOCK, clock)
+		Kit.set_own(node, CLOCK, clock)
 		if not node.visible: node.visible = true
 		return true

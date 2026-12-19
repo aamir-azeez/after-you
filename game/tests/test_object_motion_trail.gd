@@ -183,13 +183,13 @@ func recorded_ball() -> void:
 			if not lifecycle_checked and world._physical_balls[id].material_override is ShaderMaterial:
 				var ball: MeshInstance3D = world._physical_balls[id]
 				var original: Material = world._ball_materials[id]
-				var first_angle := float(ball.get_instance_shader_parameter(&"exposure_angle"))
-				check(trail._band.visible and trail._band.material_override == BallBlur.band_material() and first_angle > 0.0,"Moving ball exposes its stripe around the spin axis and fades its raised band into it")
+				var first_angle := float(_spin_of(trail).get_shader_parameter(&"exposure_angle"))
+				check(trail._band.visible and trail._band.material_override == trail._band_material and first_angle > 0.0,"Moving ball exposes its stripe around the spin axis and fades its raised band into it")
 				var full_angle := minf(trail._velocity.length() / trail.radius * float(trail._preset.spin), float(trail._preset.max_spin))
 				check(first_angle < full_angle * 0.5,"A push eases into blur instead of snapping to its full exposure")
-				check(ball.get_instance_shader_parameter(&"ball_color") == trail.tint,"Rotational blur preserves owner tint")
-				check(ball.material_override == BallBlur.spin_material() and float(trail._band.get_instance_shader_parameter(&"exposure_angle")) == first_angle,"Every rolling ball and band share one blur material each, driven by the same exposure")
-				var band_width := float(ball.get_instance_shader_parameter(&"band_half_width"))
+				check(_spin_of(trail).get_shader_parameter(&"ball_color") == trail.tint,"Rotational blur preserves owner tint")
+				check(ball.material_override == trail._spin_material and trail._spin_material != trail._band_material and float(trail._band_material.get_shader_parameter(&"exposure_angle")) == first_angle,"Each rolling ball and band has its own blur material, driven by the same exposure")
+				var band_width := float(_spin_of(trail).get_shader_parameter(&"band_half_width"))
 				check(is_equal_approx(band_width, BallBlur.band_half_width(trail._band, trail.radius)) and band_width > 0.25 and band_width < 0.35,"The blurred stripe at rest is as wide as the sharp band it replaces")
 				trail._process(0.0)
 				var sharp_band: Material = trail._original_band_material
@@ -207,3 +207,6 @@ func recorded_ball() -> void:
 	check(rolling and stopped and lifecycle_checked and sim.snapshot().complete,"Retained ball recording rolls and completes unchanged")
 	world.queue_free()
 	await process_frame
+
+func _spin_of(trail: Node3D) -> ShaderMaterial:
+	return trail._spin_material
