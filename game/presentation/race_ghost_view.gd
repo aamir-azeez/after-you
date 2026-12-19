@@ -16,12 +16,13 @@ const Badges = preload("res://presentation/kit/badges.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const Track = preload("res://services/race_ghost_track.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const GHOST_FACE = preload("res://presentation/spirit_face_ghost.gdshader")
 ## The pip's strength (board 4A: half), its name's, and how much paler it is than a live pip.
 const VEIL := 0.5
-## A part's meta naming the instance uniform its own shader fades it by.
+## A part's meta naming the material parameter its own shader fades it by.
 const VEIL_UNIFORM := &"veil_uniform"
 const NAME_ALPHA := 0.55
 const PALER := 0.18
@@ -115,7 +116,7 @@ func _process(delta: float) -> void:
 ## Half strength on every part, its outfit too: the face draws with its
 ## see-through variant (spirit_face_ghost.gdshader, so its eyes still move) and
 ## every other part with a see-through copy of its material. A part whose own
-## shader places it names the instance uniform that fades it (meta
+## shader places it names the material parameter that fades it (meta
 ## VEIL_UNIFORM: a falling wear effect, kit/fall_effect.gd) and keeps its shader at
 ## VEIL strength. A part a body cosmetic draws with its own shader (the Tide
 ## torso) shows as the plain body, and the face loses that cosmetic's pattern: the ghost shows the outfit's
@@ -131,13 +132,13 @@ static func _veil(node: Node, body: Color) -> void:
 		var material: Material = mesh_part.material_override if mesh_part.material_override != null else mesh_part.get_active_material(0)
 		if material == face_material: continue
 		if mesh_part.has_meta(VEIL_UNIFORM):
-			mesh_part.set_instance_shader_parameter(mesh_part.get_meta(VEIL_UNIFORM), VEIL)
+			Kit.set_own(mesh_part, mesh_part.get_meta(VEIL_UNIFORM), VEIL)
 			continue
 		if material is ShaderMaterial: material = Primitives.shared_material(body, 0.9)
 		if material is BaseMaterial3D: mesh_part.material_override = _veiled(material)
 	# A worn trail's marks (kit/trail_kit.gd) fade with the ghost too.
 	for part: Node in node.find_children("*", "MultiMeshInstance3D", true, false):
-		if part.has_meta(VEIL_UNIFORM): (part as GeometryInstance3D).set_instance_shader_parameter(part.get_meta(VEIL_UNIFORM), VEIL)
+		if part.has_meta(VEIL_UNIFORM): Kit.set_own(part as GeometryInstance3D, part.get_meta(VEIL_UNIFORM), VEIL)
 	var shadow: Variant = node.get("ground_shadow")
 	if shadow is Node3D: (shadow as Node3D).visible = false
 	var ring: Variant = node.get("ground_ring")

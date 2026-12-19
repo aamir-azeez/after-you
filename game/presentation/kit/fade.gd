@@ -13,13 +13,14 @@ extends RefCounted
 ## draws exactly as before; restore() puts everything back for good.
 ##   - A look of the BaseMaterial3D kind is copied (copy_look).
 ##   - A part with a veil uniform (meta VEIL_META: a falling wear effect, a
-##     worn trail) is faded through that instance uniform.
+##     worn trail) is faded through that parameter of its own material.
 ##   - A spirit's face draws with its see-through shader variant
 ##     (spirit_face_ghost.gdshader) while it fades, the way the race ghost does;
 ##     a body cosmetic's own torso shader shows as the plain body meanwhile.
 ##   - A spirit's ground shadow and ring go once it is half gone.
 ##   - Any other shader look has no alpha to fade and is left whole.
 ## Presentation only.
+const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
 const FallEffect = preload("res://presentation/kit/fall_effect.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const GHOST_FACE = preload("res://presentation/spirit_face_ghost.gdshader")
@@ -39,7 +40,7 @@ class Slot:
 class Part:
 	var node: GeometryInstance3D
 	var slots: Array[Slot] = []
-	## The instance uniform that fades this part, if it has one.
+	## The material parameter that fades this part, if it has one.
 	var veil: StringName = &""
 	## The spirit's face this part's look is, with the shader it drew with.
 	var face: Variant
@@ -152,7 +153,7 @@ func _apply(part: Part) -> void:
 		node.visible = part.shown and (whole or strength >= SHADOW_GONE)
 		return
 	if part.veil != &"":
-		node.set_instance_shader_parameter(part.veil, null if whole else strength)
+		Kit.set_own(node, part.veil, 1.0 if whole else strength)
 		return
 	if part.face != null:
 		if whole and part.ghosted:

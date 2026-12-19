@@ -174,11 +174,11 @@ static func node(check: Callable, label: String, recipe: Dictionary, make: Calla
 		if fall.transform != posed: moved += 1
 	check.call(moved == 0, "%s: moved by the shader alone: the node never moves" % label)
 	var ticks := 0
-	var clock: Variant = fall.get_instance_shader_parameter(FallEffect.CLOCK)
+	var clock: Variant = (fall.material_override as ShaderMaterial).get_shader_parameter(FallEffect.CLOCK)
 	for frame in range(60):
 		pip.advance_motion(Vector3.ZERO, DT, false)
-		if fall.get_instance_shader_parameter(FallEffect.CLOCK) != clock: ticks += 1
-		clock = fall.get_instance_shader_parameter(FallEffect.CLOCK)
+		if (fall.material_override as ShaderMaterial).get_shader_parameter(FallEffect.CLOCK) != clock: ticks += 1
+		clock = (fall.material_override as ShaderMaterial).get_shader_parameter(FallEffect.CLOCK)
 	check.call(ticks >= 10 and ticks <= 12, "%s: on the pip's own clock at the idle rate: %d steps in 1 s" % [label, ticks])
 	for frame in range(30): pip.advance_motion(Vector3.ZERO, DT, true)
 	check.call(not fall.visible, "%s: under Reduce motion none fall" % label)
@@ -186,11 +186,11 @@ static func node(check: Callable, label: String, recipe: Dictionary, make: Calla
 	check.call(fall.visible, "%s: and they fall again when it is off" % label)
 	var second: Node3D = make.call()
 	var second_fall: MeshInstance3D = falls(second)[0]
-	check.call(second_fall.material_override == fall.material_override and second_fall.mesh == fall.mesh, "%s: two pips share its mesh and material" % label)
-	check.call(not is_equal_approx(float(second_fall.get_instance_shader_parameter(FallEffect.SEED)), float(fall.get_instance_shader_parameter(FallEffect.SEED))), "%s: and each falls with its own seed" % label)
+	check.call((second_fall.material_override as ShaderMaterial).shader == (fall.material_override as ShaderMaterial).shader and second_fall.material_override != fall.material_override and second_fall.mesh == fall.mesh, "%s: two pips share its mesh and shader, each with its own material" % label)
+	check.call(not is_equal_approx(float((second_fall.material_override as ShaderMaterial).get_shader_parameter(FallEffect.SEED)), float((fall.material_override as ShaderMaterial).get_shader_parameter(FallEffect.SEED))), "%s: and each falls with its own seed" % label)
 	check.call(FallEffect.VEIL_META == RaceGhost.VEIL_UNIFORM and fall.get_meta(FallEffect.VEIL_META) == FallEffect.VEIL, "%s: the race ghost fades it through its own shader" % label)
 	RaceGhost._veil(second, Look.PEACH)
-	check.call(second_fall.material_override == fall.material_override and is_equal_approx(float(second_fall.get_instance_shader_parameter(FallEffect.VEIL)), RaceGhost.VEIL), "%s: so a ghost wearing it keeps it falling, see-through" % label)
+	check.call((second_fall.material_override as ShaderMaterial).shader == (fall.material_override as ShaderMaterial).shader and is_equal_approx(float((second_fall.material_override as ShaderMaterial).get_shader_parameter(FallEffect.VEIL)), RaceGhost.VEIL), "%s: so a ghost wearing it keeps it falling, see-through" % label)
 	second.free()
 	pip.free()
 

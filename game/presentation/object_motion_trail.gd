@@ -3,7 +3,7 @@ extends Node3D
 ## moves, and how the exposure eases in and fades out. Every blur (rolling
 ## ball, thrown seed, any other object) extends this and takes its look from
 ## motion_blur_profile.gd. Presentation only; no particles. This base draws a
-## soft capsule behind the object, with one material shared by every capsule.
+## soft capsule behind the object; each capsule has its own material, made once.
 const Profile = preload("res://presentation/motion_blur_profile.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const SOFT_SHADER = preload("res://presentation/object_motion_trail.gdshader")
@@ -22,8 +22,8 @@ var _idle := 0.0
 var _elapsed := 0.0
 var _engaged := 0.0
 var _initialized := false
+var _capsule_material: ShaderMaterial
 static var _capsule_mesh: CapsuleMesh
-static var _capsule_material: ShaderMaterial
 
 func configure(world: Node3D, object: Node3D, object_radius: float) -> void:
 	_world = world
@@ -37,11 +37,11 @@ func _ready() -> void:
 		_capsule_mesh.height = 2.0
 		_capsule_mesh.radial_segments = 12
 		_capsule_mesh.rings = 3
-		_capsule_material = ShaderMaterial.new()
-		_capsule_material.shader = SOFT_SHADER
 	_mesh = MeshInstance3D.new()
 	_mesh.mesh = _capsule_mesh
 	_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_capsule_material = ShaderMaterial.new()
+	_capsule_material.shader = SOFT_SHADER
 	_mesh.material_override = _capsule_material
 	add_child(_mesh)
 	_mesh.hide()
@@ -120,5 +120,5 @@ func _draw_motion(point: Vector3, speed: float, strength: float) -> void:
 	var end := point - axis * radius * 0.45
 	_mesh.global_transform = Transform3D(Basis(across, axis, across.cross(axis)), end - axis * length * 0.5)
 	_mesh.scale = Vector3(width * 2.0, maxf(width, length * 0.5), width * 2.0)
-	_mesh.set_instance_shader_parameter(TRAIL_COLOR, Color(tint.r, tint.g, tint.b, float(_preset.opacity) * strength))
+	_capsule_material.set_shader_parameter(TRAIL_COLOR, Color(tint.r, tint.g, tint.b, float(_preset.opacity) * strength))
 	_mesh.show()

@@ -56,9 +56,12 @@ uniform vec3 torso_half;
 uniform float torso_power = 2.4;
 // The pip's clock (seconds), its seed (a whole number below 65536), and its
 // strength (the race ghost draws it see-through).
-instance uniform float fall_clock = 0.0;
-instance uniform float fall_seed = 0.0;
-instance uniform float veil = 1.0;
+// Plain parameters of each pip's own material copy, never instance uniforms
+// (GL Compatibility on phones can read garbage from those); a bad value is
+// held finite and in range here.
+uniform float fall_clock = 0.0;
+uniform float fall_seed = 0.0;
+uniform float veil = 1.0;
 
 varying float fade;
 varying vec3 tint;
@@ -93,9 +96,11 @@ void vertex() {
 	int index = int(UV.x + 0.5);
 	float turns = index % 2 == 0 ? slots.x : slots.y;
 	float turn_time = loop / turns;
-	float at = mod(fall_clock + turn_time * float(index) / count, loop);
+	float clock = abs(fall_clock) < 1000000.0 ? fall_clock : 0.0;
+	float seed = fall_seed > 0.0 ? min(fall_seed, 65535.0) : 0.0;
+	float at = mod(clock + turn_time * float(index) / count, loop);
 	int fall = min(int(floor(at / turn_time)), int(turns) - 1);
-	uint key = mix_word((uint(index) * 2654435769u + uint(fall) * 2246822507u) ^ uint(fall_seed));
+	uint key = mix_word((uint(index) * 2654435769u + uint(fall) * 2246822507u) ^ uint(seed));
 	float time = mix(fall_time.x, min(fall_time.y, turn_time), draw(key, 1));
 	float u = (at - float(fall) * turn_time - draw(key, 0) * (turn_time - time)) / time;
 	bool waiting = u < 0.0 || u >= 1.0;
@@ -123,5 +128,5 @@ void fragment() {
 	ALBEDO = tint;
 	ROUGHNESS = 0.9;
 	EMISSION = tint * glow;
-	ALPHA = fade * veil;
+	ALPHA = fade * (veil > 0.0 ? min(veil, 1.0) : 0.0);
 }

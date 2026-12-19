@@ -49,7 +49,7 @@ static func cached_mesh(key: String, build: Callable) -> Mesh:
 
 ## The material made by `build` (a Callable returning a Material) for `key`,
 ## built the first time and shared after (a shader every pip wearing the item
-## draws with; a pip's own values go in instance uniforms).
+## draws with, copied per pip by own_look for the pip's own values).
 static func cached_material(key: String, build: Callable) -> Material:
 	var found: Material = _materials.get(key)
 	if found != null: return found
@@ -57,6 +57,21 @@ static func cached_material(key: String, build: Callable) -> Material:
 	_materials[key] = found
 	_keep()
 	return found
+
+## A pip's own copy of the shader material on `node` (its override), made once
+## when the node is dressed and kept for its life, so the pip's values (its
+## clock, seed, colours, see-through strength) are plain material parameters.
+## Never per-instance uniforms: GL Compatibility on phones reads those from one
+## shared texture by a per-draw offset and can read garbage after objects are
+## rebuilt, drawing black or pink blocks (contact_shadow.gdshader says more).
+static func own_look(node: GeometryInstance3D) -> ShaderMaterial:
+	var own := (node.material_override as ShaderMaterial).duplicate() as ShaderMaterial
+	node.material_override = own
+	return own
+
+## Sets a shader value on the pip's own material (own_look made it).
+static func set_own(node: GeometryInstance3D, name: StringName, value: Variant) -> void:
+	(node.material_override as ShaderMaterial).set_shader_parameter(name, value)
 
 ## How many meshes are kept (tests).
 static func cached_count() -> int:
