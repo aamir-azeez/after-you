@@ -18,6 +18,8 @@ const RESTORE_PROBE_TTL_MS := 24 * 3600 * 1000
 
 var path := PATH
 var data: Dictionary = {}
+## The last set_cloud could not be written to the file.
+var _unsaved := false
 
 func _init(file_path: String = PATH) -> void:
 	path = file_path
@@ -106,9 +108,12 @@ func remember_restore_probe(player_key: String, now: int = now_ms()) -> void:
 func cloud(key: String, fallback: Variant = null) -> Variant:
 	return data.cloud.get(key, fallback)
 
-func set_cloud(values: Dictionary) -> void:
+## True when the values are in the file (or were there already). The values stay in memory either way.
+func set_cloud(values: Dictionary) -> bool:
 	var next: Dictionary = data.cloud.duplicate()
 	next.merge(values, true)
-	if next == data.cloud: return
+	# After a save that failed, the same values are written again instead of counted as done.
+	if next == data.cloud and not _unsaved: return true
 	data.cloud = next
-	save()
+	_unsaved = not save()
+	return not _unsaved

@@ -124,6 +124,8 @@ var _erasing := false
 ## Bumped when work that ran through Main is abandoned (Main left): an older coroutine that
 ## wakes up later sees a different number and changes nothing.
 var _generation := 0
+## The refusal toast of a marker made for another platform account was shown this sign-in.
+var _erase_refusal_told := false
 ## A pipeline was cut short by Main leaving; the next attach starts again.
 var _interrupted := false
 ## The player said "Not now" to bringing a friend code back: Home does not ask again this session
@@ -195,7 +197,7 @@ func _set_cloud_sources(account: RefCounted) -> void:
 ## Sync soon. pull: also read the cloud; a replay slot pulls only until it first synced on this
 ## install (a new phone or a reinstall), so later launches never download every slot again.
 func _cloud_flush(pull: bool = false) -> void:
-	if cloud == null or erase_pending(): return
+	if cloud == null or erase_blocks_cloud(): return
 	cloud.flush(pull)
 	for sync: RefCounted in replays: sync.flush(pull and not sync.synced_once())
 
@@ -204,35 +206,91 @@ func _cloud_flush(pull: bool = false) -> void:
 ## keeps the phone from putting them back until a new online identity exists. Never blocks the
 ## deletion: the slots still to clear are written down first (ERASE_KEY), so signed out, offline
 ## or a platform error is retried at the next sign-in, and calling again is safe at any moment.
-func erase_backups(owner: String) -> void:
-	if owner.length() != 22 or not _ensure_provider(): return
+func erase_backups(owner: String) -> bool:
+	if owner.length() != 22: return true
+	if not _ensure_provider():
+		# No platform service in this build: nothing to clear. A phone that has one but cannot reach
+		# it now still writes the marker, so the work is never forgotten.
+		if provider == null: return true
+		if state == null: _open_state(State.PATH)
 	_cloud_stop()
 	# A marker already there (a retry, a second tap) keeps what it has left.
 	var left: Array = [CloudSync.SLOT]
 	for index: int in ReplayBundle.SLOTS: left.append(ReplayBundle.slot_name(index))
-	if erase_pending(): left = state.cloud(ERASE_KEY).get("left", [])
-	state.set_cloud({ERASE_KEY: {"owner": owner, "left": left}})
+	var binding := _erase_binding(owner)
+	if erase_pending():
+		var held: Dictionary = state.cloud(ERASE_KEY)
+		if held.get("owner", "") == owner:
+			left = held.get("left", [])
+			# A marker keeps the account it was made for, known or not: a retry never adopts whoever signed in since.
+			binding = {"provider": held.get("provider", kind()), "player_key": str(held.get("player_key", ""))}
+	var written: bool = state.set_cloud({ERASE_KEY: {"owner": owner, "left": left, "provider": binding.provider, "player_key": binding.player_key}})
+	if not written: return false
 	await _run_erase()
+	return true
+
+## The account whose Saved Games this deletion may clear: the platform account linked to the
+## deleted friend code, else the one signed in right now. Unknown ("") when neither is known: the
+## marker still holds Saved Games back, but nothing is ever deleted for it.
+func _erase_binding(owner: String) -> Dictionary:
+	var linked: Dictionary = state.link(kind())
+	if linked.get("player_id") == owner: return {"provider": kind(), "player_key": str(linked.player_key)}
+	# An account linked to another friend code is not this deletion's.
+	if linked.is_empty() and signed_in() and not _player_key.is_empty(): return {"provider": kind(), "player_key": _player_key}
+	return {"provider": kind(), "player_key": ""}
 
 ## The erase marker: while it exists the phone writes no Saved Games, and it names what is left.
 func erase_pending() -> bool:
 	return state != null and state.cloud(ERASE_KEY) is Dictionary
+
+## Whether the marker holds back this account's Saved Games. Another platform account than the
+## marked one is let go once a new friend code is in place; the marked one stays held.
+func erase_blocks_cloud() -> bool:
+	if not erase_pending(): return false
+	var held: Dictionary = state.cloud(ERASE_KEY)
+	var marked := str(held.get("player_key", ""))
+	var other := signed_in() and not marked.is_empty() and marked != _player_key
+	return not (other and _account != null and _account.identity_state() == "ready" and _account.player_id() != held.get("owner", ""))
+
+## True while the signed-in platform account is exactly the one the marker was made for.
+func _erase_account_ok(held: Dictionary) -> bool:
+	var marked := str(held.get("player_key", ""))
+	return provider != null and provider.available() and signed_in() and not marked.is_empty() and marked == _player_key and str(held.get("provider", "")) == kind()
 
 func _run_erase() -> void:
 	if _erasing or not erase_pending(): return
 	_erasing = true
 	var deadline := Time.get_ticks_msec() + ERASE_WAIT_MS
 	while _sync_busy() and Time.get_ticks_msec() < deadline: await get_tree().process_frame
-	var held: Dictionary = state.cloud(ERASE_KEY)
+	var held: Dictionary = state.cloud(ERASE_KEY) if erase_pending() else {}
 	var left: Array = held.get("left", []).duplicate()
 	for slot_name: String in held.get("left", []):
 		if provider == null or not provider.available() or not signed_in(): break
+		# Native delete acts on whoever is signed in, so the account is checked here, right before it
+		# and again after the wait; a different or unknown account is never touched.
+		if not _erase_account_ok(held):
+			_tell_erase_refused()
+			break
 		var answer: Dictionary = await provider.snapshot_delete(slot_name)
+		# A newer marker (another deletion) is never overwritten with this round's older copy.
+		var current: Variant = state.cloud(ERASE_KEY)
+		if not current is Dictionary or current.get("owner") != held.get("owner") or current.get("player_key") != held.get("player_key"): break
+		if not _erase_account_ok(held):
+			_tell_erase_refused()
+			break
 		if answer.get("ok", false):
 			left.erase(slot_name)
-			state.set_cloud({ERASE_KEY: {"owner": held.get("owner", ""), "left": left}})
+			var next := held.duplicate()
+			next.left = left
+			state.set_cloud({ERASE_KEY: next})
 		elif answer.get("code", "") in ["signed_out", "unavailable", "offline", "not_configured"]: break
 	_erasing = false
+
+## One toast a sign-in, only for an account that is signed in and is not the marked one.
+func _tell_erase_refused() -> void:
+	if not signed_in() or _erase_refusal_told: return
+	_erase_refusal_told = true
+	notice.emit(PlayerCopy.PLATFORM_GAMES_ERASE_OTHER_ACCOUNT % display_name())
 
 func _sync_busy() -> bool:
 	return cloud != null and (cloud.busy or replays.any(func(sync: RefCounted) -> bool: return sync.busy))
@@ -243,8 +301,12 @@ func _resume_erase() -> void:
 	await _run_erase()
 	if not erase_pending() or _account == null: return
 	var held: Dictionary = state.cloud(ERASE_KEY)
-	if held.get("left", []).is_empty() and _account.identity_state() == "ready" and _account.player_id() != held.get("owner", ""):
+	if _account.identity_state() != "ready" or _account.player_id() == held.get("owner", ""): return
+	# Done, or made for an account nobody can name (an older marker, or none known when it was made):
+	# that work is dropped, never run against whoever is signed in.
+	if held.get("left", []).is_empty() or str(held.get("player_key", "")).is_empty():
 		state.set_cloud({ERASE_KEY: null})
+		_erase_refusal_told = false
 
 func _cloud_stop() -> void:
 	if cloud == null: return
@@ -572,6 +634,7 @@ func _authenticate(interactive: bool, generation: int) -> void:
 func _on_account_changed() -> void:
 	# Another account signed in: nothing about the old one carries over.
 	_player_key = ""
+	_erase_refusal_told = false
 	link_state = LINK_NONE
 	sign_in = SignIn.SIGNED_OUT
 	offer_declined = false
@@ -665,7 +728,7 @@ func _offer_for_new_phone(capability: Dictionary, generation: int) -> void:
 			link_state = LINK_NONE
 			await _reconcile_link(capability, generation)
 			return
-		if await _account.has_pending_restore(kind()):
+		if await _account.has_pending_restore(kind(), _player_key):
 			# The player already said yes and the answer was lost: finish that restore.
 			if generation == _generation:
 				changed.emit()
@@ -772,8 +835,11 @@ func _restore(capability: Dictionary, restart: bool, generation: int) -> Diction
 	link_state = LINK_RESTORING
 	changed.emit()
 	var account := _account
+	var key := _player_key
 	var get_credential := func() -> Dictionary: return await _credential(capability)
-	var answer: Dictionary = await account.restore_identity(kind(), get_credential, restart)
+	# The proposal belongs to this platform account: the flow asks again before it stores anything.
+	var same_account := func() -> bool: return generation == _generation and signed_in() and _player_key == key
+	var answer: Dictionary = await account.restore_identity(kind(), key, get_credential, restart, same_account)
 	if generation != _generation: return {"ok": false, "code": "abandoned"}
 	busy = false
 	if answer.get("ok", false):
@@ -783,6 +849,7 @@ func _restore(capability: Dictionary, restart: bool, generation: int) -> Diction
 	else:
 		link_state = LINK_ERROR
 		link_code = str(answer.get("code", "failed"))
+		if link_code == "account_changed": notice.emit(PlayerCopy.PLATFORM_GAMES_RESTORE_OTHER_ACCOUNT)
 	changed.emit()
 	return answer
 
@@ -823,7 +890,7 @@ func forget_identity() -> void:
 # ---- Cloud save ------------------------------------------------------------------------------
 
 func _cloud_allowed() -> bool:
-	return cloud != null and signed_in() and offered() and not erase_pending()
+	return cloud != null and signed_in() and offered() and not erase_blocks_cloud()
 
 ## Progress may have changed (a chapter finished, Settings closed): sync after a quiet moment.
 func note_progress() -> void:

@@ -47,6 +47,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	_resume_after_close()
 	_failed_write_finishes_later()
+	_temporary_marker_and_unrecorded_failure()
 	_marker_merges_and_reads_safely()
 	_no_marker_is_cheap()
 	_restore()
@@ -169,6 +170,23 @@ func _failed_write_finishes_later() -> void:
 	_seed([OWNER, NEW])
 	check(_stores().forget(OWNER, SERVER, nicknames) and _holding(OWNER).is_empty() and _holding(NEW).size() == ALL, "A deletion whose clears all succeed forgets only that player")
 	check(not FileAccess.file_exists(_path("marker")), "and leaves no marker behind")
+
+## A05: a launch whose marker is only the copy a cut-off write left (or only the backup) still finishes
+## the clears, and a deletion whose marker cannot be written and whose clear fails says nothing is recorded.
+func _temporary_marker_and_unrecorded_failure() -> void:
+	_seed([OWNER, NEW])
+	_write(_path("marker") + AtomicFile.TMP, {"schema_version": 1, "owners": [{"owner": OWNER, "server": SERVER}]})
+	check(not FileAccess.file_exists(_path("marker")), "Only the temporary copy of the marker exists")
+	_stores().resume(nicknames)
+	check(_holding(OWNER).is_empty() and _holding(NEW).size() == ALL, "A launch with only a temporary marker still forgets the deleted player alone")
+	check(_stores().waiting().is_empty(), "and leaves no marker copy behind")
+	_seed([OWNER, NEW])
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(_path("marker") + AtomicFile.TMP))
+	DirAccess.make_dir_absolute(ProjectSettings.globalize_path(_path("wallet") + AtomicFile.TMP))
+	var stores := _stores()
+	check(not stores.forget(OWNER, SERVER, nicknames) and stores.waiting().is_empty(), "A failed clear with no writable marker is reported, with no record: the caller keeps its own")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_path("marker") + AtomicFile.TMP))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(_path("wallet") + AtomicFile.TMP))
 
 ## A second deletion while one waits keeps both; an invalid or damaged marker
 ## never clears anyone.
