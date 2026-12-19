@@ -57,6 +57,18 @@ func _run() -> void:
 	api.reply = unknown
 	var raw: Dictionary = await api.request_raw(HTTPClient.METHOD_GET, ROOM + "/history/0")
 	_said(raw, PlayerCopy.ERR_UNKNOWN, false, "an unknown error on a room attempt read")
+	# A completed byte read is the bytes as they came, never read as text: a body that looks like JSON stays bytes.
+	var looks_like_json := JSON.stringify({"error": {"code": "room_full"}}).to_utf8_buffer()
+	api.reply = [HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["x-afteryou-body-length: 5"]), looks_like_json]
+	var history: Dictionary = await api.request_raw(HTTPClient.METHOD_GET, ROOM + "/history/1")
+	_check(history.get("ok") == true and history.get("bytes") == looks_like_json and str(history.get("code", "")).is_empty(), "A byte download is returned untouched, not parsed: %s" % [history.get("code")])
+	# A cut-off transfer and a structured refusal keep their shape.
+	api.reply = [HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED, 200, PackedStringArray(), looks_like_json]
+	var cut: Dictionary = await api.request_raw(HTTPClient.METHOD_GET, ROOM + "/history/1")
+	_check(cut.get("ok") != true and cut.get("bytes") == PackedByteArray(), "A transfer that did not complete is not a success")
+	api.reply = [HTTPRequest.RESULT_SUCCESS, 409, PackedStringArray(), looks_like_json]
+	var refused: Dictionary = await api.request_raw(HTTPClient.METHOD_GET, ROOM + "/history/1")
+	_check(refused.get("ok") != true and refused.get("code") == "room_full" and refused.get("error") == PlayerCopy.ROOMS_API_5CC5F70801E3, "A structured refusal keeps its code and line")
 	# A server code with its own line keeps that line on every route.
 	api.reply = [HTTPRequest.RESULT_SUCCESS, 409, PackedStringArray(), JSON.stringify({"error": {"code": "room_full"}}).to_utf8_buffer()]
 	for route: Array in [[HTTPClient.METHOD_POST, "/v2/rooms/join"], TURN_ROUTES[0]]:

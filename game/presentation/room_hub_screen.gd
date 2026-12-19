@@ -111,6 +111,9 @@ var _rooms_list: VBoxContainer
 var _tabs: HBoxContainer
 var _notice: Label
 var _footer: Label
+## Shown while the server has older rooms than the list holds.
+var _older_button: Button
+var _older_busy := false
 var _heading_font: FontVariation
 var _chapter_choice: Button
 ## Hard rooms: shown once the server says it hosts them, for a chapter whose
@@ -265,6 +268,12 @@ func _ready() -> void:
 	_footer.add_theme_color_override("font_color",Color("f4d77b"))
 	_footer.visible = false
 	_rooms_column.add_child(_footer)
+	_older_button = Button.new()
+	_older_button.text = PlayerCopy.HUB_OLDER_ROOMS
+	_older_button.visible = false
+	ThemeRules.secondary(_older_button)
+	_older_button.pressed.connect(_load_older)
+	_rooms_column.add_child(_older_button)
 	_right_scroll = ScrollContainer.new()
 	_right_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_right_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -812,7 +821,8 @@ func _render() -> void:
 	var list_status := "ready" if client != null and not state.get("stale",true) else "offline" if not str(state.get("error","")).is_empty() or not rooms.is_empty() else "loading"
 	_draw_room_cards(filtered,list_status)
 	# A tap's reason sits above the list's own state line, never in place of it.
-	var list_state := ("Displaying saved rooms when offline" if not rooms.is_empty() else str(state.get("error",""))) if state.get("stale",true) else ""
+	# The server's own reason (a wait, an update, a lost sign-in) is shown, with the saved rooms named beside it.
+	var list_state := "\n".join([str(state.get("error","")),"Displaying saved rooms when offline" if not rooms.is_empty() else ""].filter(func(line: String) -> bool: return not line.is_empty())) if state.get("stale",true) else ""
 	_notice.text = "\n".join([_message, list_state].filter(func(line: String) -> bool: return not line.is_empty()))
 	_notice.visible = not _notice.text.is_empty()
 	_right_column.visible = true
@@ -821,6 +831,22 @@ func _render() -> void:
 		if value is Dictionary and value.get("status") != "completed": active_count += 1
 	_tab_buttons["Your rooms"].text = "Your rooms · %d" % active_count
 	_update_footer(listed)
+	_older_button.visible = client != null and client.has_method("has_older") and client.has_older()
+
+## Asks for the next older page of rooms. The tap answers at once; a refusal says why above the list.
+func _load_older() -> void:
+	if _older_busy or client == null or not client.has_method("load_older"): return
+	_older_busy = true
+	_message = ""
+	_older_button.text = PlayerCopy.HUB_OLDER_LOADING
+	_older_button.disabled = true
+	var ok: bool = await client.load_older()
+	_older_busy = false
+	if not is_instance_valid(_older_button): return
+	_older_button.text = PlayerCopy.HUB_OLDER_ROOMS
+	_older_button.disabled = false
+	if not ok: _message = str(client.last_error) if not str(client.last_error).is_empty() else PlayerCopy.ROOMS_API_7795AD99E31E
+	_render()
 
 ## Rebuilds the cards only when what they show has changed, and never while a
 ## finger is down on one: freeing that button would drop the tap. A rebuild

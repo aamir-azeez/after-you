@@ -36,6 +36,8 @@ const LOOKS_HEADER := "X-AfterYou-Looks: 1"
 ## server that refuses the blob (415 json_required, an older server) gets the
 ## very same turn again as JSON, and this build sends JSON from then on.
 const COMPRESSED_HEADER := "X-AfterYou-Compressed: 1"
+const ROOM_NEXT_HEADER := "x-afteryou-room-next"
+const ROOM_PAGE_HEADER := "X-AfterYou-Room-Page"
 const BODY_LENGTH_HEADER := "x-afteryou-body-length"
 const BODY_DIGEST_HEADER := "x-afteryou-body-digest"
 ## This build draws a friend's saved picture (presentation/kit/outfit_picture.gd): friends rows carry
@@ -58,6 +60,9 @@ var base_url := ""
 var player_id := ""
 var device_token := ""
 var _queue := RequestQueue.new()
+## Big downloads (a room attempt, a replay transfer) wait in their own lane, so a slow one never
+## holds a tap or a refresh in the main queue. Writes and every other read stay in the main queue.
+var _downloads := RequestQueue.new()
 ## Main's API tells the app whether the server is reached (services/connectivity.gd); others say nothing.
 var connectivity: RefCounted = null
 ## A request came back 426 client_update_required (a route that refuses this build).
@@ -88,7 +93,7 @@ func _request_json(method: int, path: String, body: Dictionary, extra: PackedStr
 	if compressed_supported and compressed_turn_path(method,path):
 		return await _queue.run(func() -> Dictionary: return await _compressed_turn(path,headers,payload),
 			_refused.bind(method,path),_same_identity(still),"")
-	return await _queue.run(func() -> Dictionary: return _result(await _send(method,path,headers,payload),method,path),
+	return await _lane(method,path,false).run(func() -> Dictionary: return _result(await _send(method,path,headers,payload),method,path),
 		_refused.bind(method,path),_same_identity(still),_read_key(method,path,headers))
 
 ## A turn sent as the blob of its JSON. The idempotency key's request hash
@@ -114,12 +119,18 @@ func request_raw(method: int, path: String, body: PackedByteArray = PackedByteAr
 	var headers := capability_headers(method,path)
 	if method != HTTPClient.METHOD_GET: headers[0] = "Content-Type: application/octet-stream"
 	_append_credentials(headers)
-	return await _queue.run(func() -> Dictionary: return _raw_result(method,path,await _send_raw(method,path,headers,body)),
+	return await _lane(method,path,true).run(func() -> Dictionary: return _raw_result(method,path,await _send_raw(method,path,headers,body)),
 		_refused.bind(method,path),_same_identity(still),_read_key(method,path,headers,"raw"))
 
 ## A screen that closed releases its waiting requests (RequestQueue.drop_unwanted).
 func drop_unwanted_requests() -> void:
 	_queue.drop_unwanted()
+	_downloads.drop_unwanted()
+
+## The lane a request waits in: reads of bytes and of a replay transfer take the download lane.
+func _lane(method: int, path: String, raw: bool) -> RequestQueue:
+	if method == HTTPClient.METHOD_GET and (raw or RegEx.create_from_string("^/v2/rooms/[A-Za-z0-9_-]{22}/replay-transfer$").search(path) != null): return _downloads
+	return _queue
 
 ## Credentials are read when the request is asked for, never when its turn comes.
 func _append_credentials(headers: PackedStringArray) -> void:
@@ -145,10 +156,14 @@ static func _refused(code: String, method: int = HTTPClient.METHOD_GET, path: St
 		"error":PlayerCopy.ROOMS_API_DA75E6F7A674 if full else for_route(PlayerCopy.ROOMS_API_7795AD99E31E,method,path)}
 
 func _raw_result(method: int, path: String, response: Array) -> Dictionary:
+	# A completed binary read is the bytes as they came: no text conversion, inflating or JSON parsing.
+	if not response.is_empty() and method == HTTPClient.METHOD_GET and response[0]==HTTPRequest.RESULT_SUCCESS and int(response[1])>=200 and int(response[1])<300:
+		if connectivity != null: connectivity.note_response(response)
+		return {"ok":true,"status":int(response[1]),"data":{},"error":"","code":"","retry_after_ms":0,"retry_helps":false,"retryable":true,"bytes":response[3]}
 	var result := _result(response,method,path)
 	if not response.is_empty():
 		var status := int(response[1])
-		result["bytes"] = response[3] if status >= 200 and status < 300 else PackedByteArray()
+		result["bytes"] = response[3] if response[0]==HTTPRequest.RESULT_SUCCESS and status >= 200 and status < 300 else PackedByteArray()
 		if response[0]==HTTPRequest.RESULT_SUCCESS and status>=200 and status<300 and method == HTTPClient.METHOD_GET: result["ok"] = true
 	return result
 
@@ -172,7 +187,10 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 	var wait_ms := retry_after_ms(response[2])
 	var body_seconds: Variant = server_error.get("retry_after_seconds") if server_error is Dictionary else null
 	if (body_seconds is int or body_seconds is float) and body_seconds > 0: wait_ms = clampi(int(body_seconds),1,86400)*1000
+	var next_page := header_value(response[2],ROOM_NEXT_HEADER)
 	var result := {"ok":response[0]==HTTPRequest.RESULT_SUCCESS and status>=200 and status<300 and parsed is Dictionary,"status":status,"data":payload,"error":error_message(code,method,path,status,wait_ms),"code":code,"retry_after_ms":wait_ms,"retry_helps":retry_helps(code,status),"retryable":bool(server_error.get("retryable",true)) if server_error is Dictionary else true}
+	# The room inbox says where its next page starts, when one follows (backend room-index.ts).
+	if next_page.is_valid_int() and int(next_page) > 0: result["room_next"] = int(next_page)
 	# A room's end reactions ride beside its read or turn reply. They leave the
 	# reply here, so the room that is checked and kept is exactly what it was.
 	if payload.has("end_reactions"):
