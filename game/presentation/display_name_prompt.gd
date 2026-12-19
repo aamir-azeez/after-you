@@ -120,6 +120,10 @@ var _platform_name := ""
 var _platform_account := ""
 var _busy := false
 var _saved := false
+## Whether the player has typed in the field, and whether the keyboard waits for the suggestion.
+var _edited := false
+var _awaiting_suggestion := false
+const SUGGESTION_WAIT := 1.5
 
 ## Opens the prompt over `parent` and returns the modal (InGameModal).
 static func open(parent: Control, context: Dictionary, opener: Control = null) -> Control:
@@ -235,8 +239,16 @@ func _build(card: Control) -> void:
 			else:
 				field.text = str(own.get("name", ""))
 		_: field.text = str(own.get("name", ""))
+	field.caret_column = field.text.length()
 	_show()
-	if _choice == "typed" and not _context.get("edit", false): field.grab_focus.call_deferred()
+	if _choice == "typed" and not _context.get("edit", false):
+		# A username card waits for its suggestion before the keyboard opens: text put in
+		# under a live keyboard leaves the keyboard's own copy stale, and the next
+		# backspace wipes or restores the whole name (0.9.1).
+		if _username_mode() and field.text.is_empty():
+			_awaiting_suggestion = true
+			get_tree().create_timer(SUGGESTION_WAIT).timeout.connect(settle)
+		else: field.grab_focus.call_deferred()
 
 func _tag() -> Control:
 	var holder := PanelContainer.new()
@@ -434,6 +446,7 @@ func _drop_platform() -> void:
 	if _choice == "platform": _choice = "typed"
 
 func _typed(_text: String) -> void:
+	_edited = true
 	_choice = "typed"
 	_error.text = ""
 	_show()
@@ -550,10 +563,19 @@ func close_quietly() -> void:
 ## A name the server suggested (the display name, when it passes as a username
 ## and nobody has it): it fills the field only while the player has typed nothing.
 func set_suggestion(name: String) -> void:
-	if _busy or not field.text.strip_edges().is_empty() or name.is_empty(): return
-	field.text = name
-	field.caret_column = name.length()
-	_show()
+	# Never once the player has typed (an emptied field is theirs) or while the field
+	# has focus (the keyboard holds its own copy of the text).
+	if not _busy and not _edited and not field.has_focus() and field.text.strip_edges().is_empty() and not name.is_empty():
+		field.text = name
+		field.caret_column = name.length()
+		_show()
+	settle()
+
+## The suggestion arrived, failed or timed out: the keyboard may open now, on the final text.
+func settle() -> void:
+	if not _awaiting_suggestion: return
+	_awaiting_suggestion = false
+	if is_instance_valid(field) and field.is_inside_tree() and not _busy: field.grab_focus()
 
 ## Whether `choice` with `name` changes the name: not anonymous, not empty, not the name already set.
 ## A username (`own` with fold) changes only when more than its capitals change.

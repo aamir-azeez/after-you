@@ -163,6 +163,7 @@ func _read_username(modal: Control, editing: bool) -> void:
 	if not response.get("ok", false) or not data is Dictionary:
 		# The card stays open and says why the held name and price did not load.
 		var failed: Node = modal.find_child("DisplayNamePrompt", true, false) if is_instance_valid(modal) and not modal.is_queued_for_deletion() else null
+		if failed != null and failed.has_method("settle"): failed.settle()
 		if failed != null and failed.has_method("say"): failed.say(RoomsApi.result_line(response, HTTPClient.METHOD_GET, Usernames.PATH) if not response.is_empty() else PlayerCopy.ERR_UNREACHED)
 		return
 	var held: Variant = data.get("username")
@@ -179,7 +180,7 @@ func _read_username(modal: Control, editing: bool) -> void:
 			"next": int(data.get("pollen_price_next", -1)), "offer": Wardrobe.shared().view(str(current.server), str(current.owner)).get("bundles", {})}
 		prompt.set_price(_prompt_price)
 	var suggestion: Variant = data.get("suggestion")
-	if suggestion is String and Usernames.problem(suggestion, _own_alias()).is_empty(): prompt.set_suggestion(suggestion)
+	prompt.set_suggestion(suggestion if suggestion is String and Usernames.problem(suggestion, _own_alias()).is_empty() else "")
 
 ## The prompt's Save in username mode: PUT /v1/profile/username, waiting for
 ## the answer, which the card shows when it is a no.
