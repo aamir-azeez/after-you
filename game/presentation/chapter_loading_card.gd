@@ -159,6 +159,7 @@ func change_scene(scene: String) -> Error:
 		_loading = ""
 		var packed := ResourceLoader.load_threaded_get(scene) as PackedScene
 		if packed != null: return ScreenSwitch.to_packed(tree, packed)
+	_release_load()
 	return ScreenSwitch.to_file(tree, scene)
 
 ## The chapters whose solo scene is scene: their scripts load on the card's
@@ -186,7 +187,10 @@ static func chapters_for_scene(scene: String) -> Array:
 func _prepare(scene: String, saves: Array, owner_id: int = 0, prime: Array = []) -> void:
 	if not shown or _closed or not is_inside_tree(): return
 	var tree := get_tree()
-	if not scene.is_empty() and ResourceLoader.load_threaded_request(scene) == OK: _loading = scene
+	if not scene.is_empty():
+		# A dropped open hands a load still running to the reaper (_release()).
+		Reaper.ensure()
+		if ResourceLoader.load_threaded_request(scene) == OK: _loading = scene
 	var weight := 0.0
 	if not saves.is_empty() or not prime.is_empty():
 		_proof_run = ProofRun.new()
@@ -211,6 +215,7 @@ func _prepare(scene: String, saves: Array, owner_id: int = 0, prime: Array = [])
 				load_part = float(progress[0]) if not progress.is_empty() else 0.0
 			elif status != ResourceLoader.THREAD_LOAD_LOADED:
 				# The open loads it itself, as before.
+				Reaper.adopt_load(_loading)
 				_loading = ""
 		var proof_part := 1.0
 		if _proof_thread != null:
@@ -351,16 +356,24 @@ func _finish(measured: bool) -> void:
 	queue_free()
 
 ## Never waits: a running proof is asked to stop after its stage and handed
-## to the reaper; a finished load is collected so the loader lets it go.
+## to the reaper; the scene load is collected, by the reaper if it still runs,
+## so the loader lets it go and no load outlives the app.
 func _release() -> void:
 	if _proof_thread != null:
 		_proof_run.stop()
 		Reaper.adopt(_proof_thread)
 		_proof_thread = null
 		_proof_run = null
+	_release_load()
+
+func _release_load() -> void:
 	if not _loading.is_empty():
-		if ResourceLoader.load_threaded_get_status(_loading) == ResourceLoader.THREAD_LOAD_LOADED: ResourceLoader.load_threaded_get(_loading)
+		Reaper.adopt_load(_loading)
 		_loading = ""
+
+## Freed any other way (the app quitting mid-open): still let everything go.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE or what == NOTIFICATION_PREDELETE: _release()
 
 
 func _build(reduced_motion: bool) -> void:

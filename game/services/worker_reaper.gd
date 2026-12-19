@@ -12,10 +12,17 @@ extends Node
 ## This node joins each handed-over thread once it has finished, and joins
 ## whatever is left when it leaves the tree itself, so no worker outlives the
 ## scripts it runs. It lives under the root, so a scene change never frees it.
+##
+## A ResourceLoader threaded request its owner drops while it still loads goes
+## to adopt_load() the same way: collected once it ends, or waited for when the
+## reaper leaves the tree. Godot cannot cancel one, and a load still compiling
+## scripts while the engine shuts down fails with parse errors.
 const NODE_NAME := "WorkerReaper"
 const SCRIPT_PATH := "res://services/worker_reaper.gd"
 
 var _threads: Array[Thread] = []
+## ResourceLoader.load_threaded_request paths handed over and not collected yet.
+var _loads: Array[String] = []
 ## A reaper made while the root was busy waits for its deferred add; later
 ## hand-overs in that frame find it here.
 static var _pending: WeakRef
@@ -37,6 +44,27 @@ static func adopt(thread: Thread) -> void:
 		return
 	reaper._threads.append(thread)
 	reaper.set_process(true)
+
+## Takes over one load_threaded_request of path that its owner no longer
+## wants and collects it (load_threaded_get) once it ends. With no reaper set
+## up by ensure(), collects it at once, waiting for the load.
+static func adopt_load(path: String) -> void:
+	var status := ResourceLoader.load_threaded_get_status(path) if not path.is_empty() else ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: return
+	if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		ResourceLoader.load_threaded_get(path)
+		return
+	var reaper: Variant = _instance(false)
+	if reaper == null:
+		ResourceLoader.load_threaded_get(path)
+		return
+	reaper._loads.append(path)
+	reaper.set_process(true)
+
+## True while a load of path is handed over and not collected yet.
+static func holds_load(path: String) -> bool:
+	var reaper: Variant = _instance(false)
+	return reaper != null and reaper._loads.has(path)
 
 ## Runs work on a worker the reaper owns from its start, and returns work's
 ## result once it ends, waiting a frame at a time. Await it. work must be safe
@@ -108,7 +136,14 @@ func _process(_delta: float) -> void:
 			thread.wait_to_finish()
 			_threads.remove_at(index)
 		index -= 1
-	if _threads.is_empty(): set_process(false)
+	index = _loads.size() - 1
+	while index >= 0:
+		var status := ResourceLoader.load_threaded_get_status(_loads[index])
+		if status != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_get(_loads[index])
+			_loads.remove_at(index)
+		index -= 1
+	if _threads.is_empty() and _loads.is_empty(): set_process(false)
 
 func _notification(what: int) -> void:
 	# Leaving the tree only happens at shutdown; blocking is acceptable there.
@@ -116,3 +151,6 @@ func _notification(what: int) -> void:
 		for thread: Thread in _threads:
 			if thread.is_started(): thread.wait_to_finish()
 		_threads.clear()
+		for path: String in _loads:
+			if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: ResourceLoader.load_threaded_get(path)
+		_loads.clear()

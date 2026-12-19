@@ -11,6 +11,9 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const TIDE := "turn-of-the-tide@3"
+const Reaper = preload("res://services/worker_reaper.gd")
+const COLD_SCENE := "res://first_steps_v2.tscn"
+const COLD_SCRIPT := "res://relay_preview.gd"
 
 var checks := 0
 var failures := 0
@@ -27,6 +30,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	Card.costs_path = "user://chapter-open-times-test-%s.json" % Crypto.new().generate_random_bytes(4).hex_encode()
+	await _dropped_open_load()
 	await _card_alone()
 	await _bar_motion()
 	await _prepare_keeps_frames()
@@ -42,6 +46,27 @@ func _run() -> void:
 	await create_timer(0.15).timeout
 	print("CHAPTER LOADING CARD: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## An open dropped while its scene still loads on the loader's workers: the
+## load is handed to the reaper, which waits for it when it leaves the tree
+## (as at quit). A load left running into shutdown compiled the chapter screen
+## scripts while the engine tore them down (parse errors after the last check).
+## Runs first, while the chapter screen script is still cold.
+func _dropped_open_load() -> void:
+	_check(not ResourceLoader.has_cached(COLD_SCRIPT), "The chapter screen script is cold at the start")
+	Reaper.ensure()
+	await process_frame
+	var card := Card.new()
+	card.start(self, "dropped-open", true)
+	card.prepare(COLD_SCENE, false)
+	_check(ResourceLoader.load_threaded_get_status(COLD_SCENE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS, "The scene still loads when the open is dropped")
+	card.cancel()
+	_check(Reaper.holds_load(COLD_SCENE), "A dropped open hands its running load to the reaper")
+	var reaper := root.get_node(Reaper.NODE_NAME)
+	root.remove_child(reaper)
+	_check(not Reaper.holds_load(COLD_SCENE) and ResourceLoader.load_threaded_get_status(COLD_SCENE) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE, "The reaper waits for and collects the load when it leaves the tree")
+	reaper.free()
+	await process_frame
 
 func _card_alone() -> void:
 	_check(Card.last_cost_usec("never-opened") == -1 and Card.expected_slow("never-opened"), "A chapter never opened here shows the card")
