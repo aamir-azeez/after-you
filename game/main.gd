@@ -25,7 +25,9 @@ const Typed = preload("res://services/typed_values.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const RelayOnline = preload("res://services/relay_online_session.gd")
-const RelayPreview = preload("res://relay_preview.gd")
+## The chapter screen, loaded when a chapter or room opens (behind its card),
+## never with Home: it brings most of the chapter code with it.
+const RELAY_PREVIEW := "res://relay_preview.gd"
 const Purchases = preload("res://services/purchases.gd")
 const StoreFlow = preload("res://presentation/store_flow.gd")
 const AccountFlow = preload("res://presentation/account_flow.gd")
@@ -1105,13 +1107,14 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 		opening.cancel()
 		_toast(PlayerCopy.REPLAY_COULD_NOT_OPEN)
 		return
-	RelayPreview.request_staged_build(scene)
-	RelayPreview.request_letter_unlocks(_chapter_unlocks)
+	var relay_preview: GDScript = load(RELAY_PREVIEW)
+	relay_preview.request_staged_build(scene)
+	relay_preview.request_letter_unlocks(_chapter_unlocks)
 	# Every open says whether it is a hard one, so none is left for a later open.
 	HardMode.hand_over(hard)
 	if opening.change_scene(scene) != OK:
-		RelayPreview.request_staged_build("")
-		RelayPreview.request_letter_unlocks(Callable())
+		relay_preview.request_staged_build("")
+		relay_preview.request_letter_unlocks(Callable())
 		HardMode.drop()
 		opening.cancel()
 		if not replay_context.is_empty(): SoloReplayLaunch.discard()
@@ -1961,7 +1964,7 @@ func _enter_online_relay() -> void:
 	_set_world_visible(false)
 	ui.visible = false
 	soundscape.set_covered(true)
-	relay_child = RelayPreview.new()
+	relay_child = load(RELAY_PREVIEW).new()
 	relay_child.chapter_key = relay_session.chapter_key()
 	relay_child.online_session = relay_session
 	relay_child.letter_unlocks = _chapter_unlocks
