@@ -428,7 +428,12 @@ func _lift_bubbles() -> void:
 ## on screen up), in whole centimetres. A climb over scenery that carries it
 ## onto a spirit it cleared below climbs over that spirit too.
 func _need(rect: Rect2, rise: float, bubble: LabelBubble) -> float:
-	var need := _spirit_need(rect,rise,0.0)
+	# A tail that leans far past the body's edge must still point down at its
+	# control: that lift is the floor the clearing starts from, so scenery and
+	# spirits are judged where the bubble really stands.
+	var tip := LabelBubble.plane_point((bubble.get_parent() as Node3D).to_global(bubble.anchor),_view_from)
+	var flat := LabelBubble.flat_lift(rect,tip)/rise
+	var need := _spirit_need(rect,rise,flat)
 	for _pass in range(4):
 		var climb := _scenery_need(Rect2(rect.position-Vector2(0,need*rise),rect.size),bubble)
 		need += climb
@@ -438,9 +443,6 @@ func _need(rect: Rect2, rise: float, bubble: LabelBubble) -> float:
 			if raised.intersects(other): need += (raised.end.y-other.position.y)/rise+BUBBLE_CLEARANCE
 		if climb <= 0.0: break
 		need = _spirit_need(rect,rise,need)
-	# A tail that leans far past the body's edge must still point down at its control.
-	var tip := LabelBubble.plane_point((bubble.get_parent() as Node3D).to_global(bubble.anchor),_view_from)
-	need = maxf(need,LabelBubble.flat_lift(rect,tip)/rise)
 	return ceilf(need*100.0)/100.0
 
 ## `need`, or more where the bubble at `rect` raised by it still covers a spirit.
