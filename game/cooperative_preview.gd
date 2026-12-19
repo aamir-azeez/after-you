@@ -54,7 +54,7 @@ func _prepare_after_access() -> void:
 	var card := LoadingCard.new()
 	card.start(get_tree(), scene_file_path + "#access", bool(settings.get("reduced_motion", false)))
 	var build := func(): if is_inside_tree() and not _leaving: _prepare_chapter()
-	card.run(build, chapter_key if journey == null else "")
+	card.run(build, chapter_key if journey == null else "", chapter_key)
 
 func _access_changed(state: String, _reason: String) -> void:
 	if _leaving or not is_inside_tree(): return

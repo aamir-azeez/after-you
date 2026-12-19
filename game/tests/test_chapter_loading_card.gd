@@ -163,7 +163,9 @@ func _prepare_keeps_frames() -> void:
 		phases.append(bar.shimmer_phase)
 	process_frame.connect(watch)
 	var scene := Registry.solo_scene(TIDE)
-	await card._prepare(scene, [{"chapter": TIDE, "path": path}])
+	_check(Card.chapters_opening(scene) == [TIDE] and Card.chapters_opening("").is_empty(), "A scene opens its own chapter, whose scripts the card's worker loads")
+	await card._prepare(scene, [{"chapter": TIDE, "path": path}], 0, Card.chapters_opening(scene))
+	_check(Registry.primed(TIDE), "The opening chapter's scripts are loaded before the screen is made")
 	process_frame.disconnect(watch)
 	var forward := true
 	for index in range(1, values.size()): forward = forward and values[index] >= values[index - 1]
