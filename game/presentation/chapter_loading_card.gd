@@ -148,7 +148,7 @@ func drawn() -> void:
 ## owner, when given, is the screen this open is for: if it is freed
 ## meanwhile, the open is over and the card leaves.
 func prepare(scene: String, prove_save: bool = true, owner: Object = null) -> void:
-	await _prepare(scene, chapters_for_scene(scene) if prove_save else [], owner.get_instance_id() if owner != null else 0)
+	await _prepare(scene, chapters_for_scene(scene) if prove_save else [], owner.get_instance_id() if owner != null else 0, chapters_opening(scene))
 
 ## change_scene_to_file for the open, using the scene prepare() loaded. The old
 ## screen's nodes are freed over the next frames (services/screen_switch.gd).
@@ -161,6 +161,15 @@ func change_scene(scene: String) -> Error:
 		if packed != null: return ScreenSwitch.to_packed(tree, packed)
 	return ScreenSwitch.to_file(tree, scene)
 
+## The chapters whose solo scene is scene: their scripts load on the card's
+## worker (ChapterRegistry.prime), never in the screen's first frame.
+static func chapters_opening(scene: String) -> Array:
+	var result: Array = []
+	if scene.is_empty(): return result
+	for chapter: String in Registry.keys():
+		if Registry.solo_scene(chapter) == scene: result.append(chapter)
+	return result
+
 ## The solo chapters a scene opens whose saved journey can be proved ahead.
 static func chapters_for_scene(scene: String) -> Array:
 	var result: Array = []
@@ -172,18 +181,19 @@ static func chapters_for_scene(scene: String) -> Array:
 	return result
 
 ## owner_id: the object whose open this is (0 for none); when it is freed the
-## open is over and the card leaves.
-func _prepare(scene: String, saves: Array, owner_id: int = 0) -> void:
+## open is over and the card leaves. prime: chapters whose scripts the worker
+## loads first.
+func _prepare(scene: String, saves: Array, owner_id: int = 0, prime: Array = []) -> void:
 	if not shown or _closed or not is_inside_tree(): return
 	var tree := get_tree()
 	if not scene.is_empty() and ResourceLoader.load_threaded_request(scene) == OK: _loading = scene
 	var weight := 0.0
-	if not saves.is_empty():
+	if not saves.is_empty() or not prime.is_empty():
 		_proof_run = ProofRun.new()
 		Reaper.ensure()
 		var thread := Thread.new()
 		# A static function and private copies: no node crosses to the worker.
-		if thread.start(Callable(get_script(), "_prove_saves").bind(saves.duplicate(true), _proof_run)) == OK:
+		if thread.start(Callable(get_script(), "_prove_saves").bind(saves.duplicate(true), _proof_run, prime.duplicate())) == OK:
 			_proof_thread = thread
 			weight = PROOF_WEIGHT
 		else:
@@ -236,10 +246,14 @@ static func creeping(real: float, waited_usec: int) -> float:
 	if real >= PREPARED: return real
 	return real + (PREPARED - real) * CREEP_SHARE * (1.0 - exp(-maxf(waited_usec, 0) / CREEP_USEC))
 
-## The worker: proves each saved generation of saves (the save, a write in
-## progress and its backup, as load_data reads them) through the proofs'
-## warm-up, counting replayed stages as progress.
-static func _prove_saves(saves: Array, run: ProofRun) -> void:
+## The worker: loads the prime chapters' scripts, then proves each saved
+## generation of saves (the save, a write in progress and its backup, as
+## load_data reads them) through the proofs' warm-up, counting replayed stages
+## as progress.
+static func _prove_saves(saves: Array, run: ProofRun, prime: Array = []) -> void:
+	for chapter: String in prime:
+		if run.stopped(): return
+		Registry.prime(chapter)
 	var found: Array = []
 	var total := 0
 	for source: Dictionary in saves:
@@ -294,15 +308,19 @@ func _while_building(screen: Object) -> void:
 
 ## Runs work behind the card (after it is drawn) and leaves after the next
 ## frame. For a chapter that builds itself in place, outside a scene change;
-## its saved journey is proved first on a worker, as prepare() does.
-func run(work: Callable, prove_chapter: String = "") -> void:
+## its saved journey is proved first on a worker, as prepare() does, and the
+## worker loads prime_chapter's scripts (and prove_chapter's) before work runs.
+func run(work: Callable, prove_chapter: String = "", prime_chapter: String = "") -> void:
 	await drawn()
 	if _closed: return
 	var saves: Array = []
 	for source: Dictionary in chapters_for_scene(Registry.solo_scene(prove_chapter)):
 		if source.chapter == prove_chapter: saves.append(source)
 	var owner_id := work.get_object_id()
-	await _prepare("", saves, owner_id)
+	var prime: Array = []
+	for chapter: String in [prove_chapter, prime_chapter]:
+		if not chapter.is_empty() and not prime.has(chapter): prime.append(chapter)
+	await _prepare("", saves, owner_id, prime)
 	if _closed: return
 	if owner_id != 0 and not is_instance_id_valid(owner_id):
 		cancel()

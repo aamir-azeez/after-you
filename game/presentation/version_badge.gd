@@ -2,7 +2,12 @@ extends CanvasLayer
 ## Keep screenshots identifiable without consuming a gameplay control's space.
 
 const SafeArea = preload("res://presentation/safe_area.gd")
+const StartupTrace = preload("res://services/startup_trace.gd")
 var badge: Label
+
+## The first autoload: the engine has started when it is made (services/startup_trace.gd).
+func _init() -> void:
+	StartupTrace.mark("engine")
 
 func _ready() -> void:
 	layer=100

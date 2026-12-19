@@ -25,7 +25,7 @@ const Typed = preload("res://services/typed_values.gd")
 ## unset, the Fruit half still shows and its tap does nothing). A screen already
 ## under this one in the history opens in its own place there, so screens never
 ## stack into a loop.
-const Page = preload("res://presentation/pollen_play_page.gd")
+const PAGE_PATH := "res://presentation/pollen_play_page.gd"
 const PollenChip = preload("res://presentation/kit/pollen_chip.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
@@ -57,7 +57,7 @@ var fruits: RefCounted
 var fruit_spends: Node
 ## Scope key -> the balance a chip last showed.
 static var _shown: Dictionary = {}
-var _page: Page
+var _page: Control
 ## The page's chip, made once per opening so its gain shows through the redraws.
 var _page_chip: Control
 var _history: Dictionary = {}
@@ -200,7 +200,7 @@ func _open(from: String) -> void:
 	if not available(): return
 	host.mode = MODE
 	host._clear_overlay()
-	_page = Page.new(host.get("title_font"))
+	_page = load(PAGE_PATH).new(host.get("title_font"))
 	_page.back_pressed.connect(func() -> void: back_requested.emit())
 	_page.retry_pressed.connect(refresh)
 	_page.sunshine_buy_pressed.connect(_sunshine_pressed)

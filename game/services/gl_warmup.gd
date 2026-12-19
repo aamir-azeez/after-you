@@ -45,6 +45,7 @@ const GoalBeacon = preload("res://presentation/kit/goal_beacon.gd")
 const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const RouteBarriers = preload("res://presentation/kit/route_barriers.gd")
 const HeldPresses = preload("res://services/held_presses.gd")
+const StartupTrace = preload("res://services/startup_trace.gd")
 ## Every body of water (presentation/kit/water_look.gd).
 const WATER_SURFACE = preload("res://presentation/kit/water_surface.gdshader")
 ## The running water of The Falls' pours and curtains (kit/props.gd) and Fog Marsh's fog (kit/fog_cover.gd).
@@ -265,6 +266,7 @@ func _open() -> void:
 		return
 	# The order is kept for the whole run, so a resumed warm-up goes on
 	# exactly where it stopped.
+	StartupTrace.note("gl_warmup.open")
 	if _order.is_empty(): _order = order(str(next_chapter.call()) if next_chapter.is_valid() else "")
 	_items.clear()
 	var shader_list := shaders()
@@ -343,6 +345,7 @@ func _label(at: Vector3) -> Label3D:
 
 func _show(index: int) -> void:
 	var item: Dictionary = _items[index]
+	if StartupTrace.noting(): StartupTrace.note("gl_warmup.draw:%d:%s" % [index, _item_name(item)])
 	var material: Material = item.get("material")
 	for quad: MeshInstance3D in [_lit, _unlit]:
 		quad.material_override = material
@@ -352,6 +355,15 @@ func _show(index: int) -> void:
 		if item.has("label"): _label_as(label, item.label)
 	_shown = index
 	_drawn = false
+
+## An item's name in a startup trace: its shader's file, its material's
+## feature key, or its label key, and whether it is lit.
+static func _item_name(item: Dictionary) -> String:
+	var material: Variant = item.get("material")
+	var name := "label"
+	if material is ShaderMaterial: name = str((material as ShaderMaterial).shader.resource_path.get_file()) if (material as ShaderMaterial).shader != null else "shader"
+	elif material is BaseMaterial3D: name = JSON.stringify(material_key(material))
+	return "%s%s" % [name, "" if item.has("label") else (":lit" if bool(item.get("lit")) else ":unlit")]
 
 ## Sets a label's key; its font is the bubbles' font, which draws from a
 ## distance field exactly when the key says so.

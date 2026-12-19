@@ -25,7 +25,9 @@ const Typed = preload("res://services/typed_values.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const RelayOnline = preload("res://services/relay_online_session.gd")
-const RelayPreview = preload("res://relay_preview.gd")
+## The chapter screen, loaded when a chapter or room opens (behind its card),
+## never with Home: it brings most of the chapter code with it.
+const RELAY_PREVIEW := "res://relay_preview.gd"
 const Purchases = preload("res://services/purchases.gd")
 const StoreFlow = preload("res://presentation/store_flow.gd")
 const AccountFlow = preload("res://presentation/account_flow.gd")
@@ -130,8 +132,13 @@ const SharedReplays = preload("res://services/shared_replay_collection.gd")
 const ChapterLoadingCard = preload("res://presentation/chapter_loading_card.gd")
 const ProofWarmup = preload("res://services/journey_proof_warmup.gd")
 const GlWarmup = preload("res://services/gl_warmup.gd")
+const StartupTrace = preload("res://services/startup_trace.gd")
 const WorldPrewarm = preload("res://services/world_prewarm.gd")
 const ScenePrewarm = preload("res://services/scene_prewarm.gd")
+## Screens Home opens on a tap, loaded then rather than at boot (services/lazy_scripts.gd),
+## most likely first: the scene prewarm loads them on its worker once Home is idle.
+const LAZY_SCREENS := [RELAY_PREVIEW, RoomHubFlow.ROOM_HUB_SCREEN_PATH, FriendsFlow.FRIENDS_SCREEN_PATH, DuelsFlow.DUELS_SCREEN_PATH,
+	WardrobeFlow.PAGE_PATH, PollenStoreFlow.PAGE_PATH, PollenPlayFlow.PAGE_PATH]
 ## What's new: this version's notes have not been opened since an update.
 var _whats_new_unseen := false
 var _whats_new_card: Control
@@ -333,6 +340,10 @@ var update_gate_dismissed := false
 ## Opens the Update button's store page; empty uses OS.shell_open. Tests replace it.
 var update_gate_open_url: Callable
 
+func _init() -> void:
+	# main.tscn, its scripts and this node are loaded (services/startup_trace.gd).
+	StartupTrace.mark("main_loaded")
+
 func _ready() -> void:
 	var heading := FontVariation.new()
 	heading.base_font=title_font
@@ -353,8 +364,10 @@ func _ready() -> void:
 	# Kept hard runs name their friend as this phone names them now.
 	HardModeView.friend_name = _friend_display_name
 	_decide_whats_new()
+	StartupTrace.mark("saves")
 	home_keepsakes.load_data()
 	home_keepsakes.activate()
+	StartupTrace.mark("keepsakes")
 	if soundscape==null:
 		soundscape=Soundscape.new()
 	# Configure before entering the tree: saved mute must also mute startup.
@@ -441,6 +454,7 @@ func _ready() -> void:
 	add_child(secrets)
 	secrets.completed.connect(_secret_completed)
 	secrets.failed.connect(_secret_failed)
+	StartupTrace.mark("services")
 	_setup_turn_notifications()
 	_setup_invite_links()
 	_proof_warmup = ProofWarmup.new()
@@ -455,6 +469,7 @@ func _ready() -> void:
 	# settled (services/scene_prewarm.gd).
 	_scene_prewarm = ScenePrewarm.new()
 	_scene_prewarm.chapters = journey_flow.openable_chapters
+	_scene_prewarm.screens = LAZY_SCREENS
 	_scene_prewarm.idle = func() -> bool: return mode in ["home", JourneyFlow.MODE_JOURNEY] and not application_backgrounded and not is_instance_valid(relay_child) and not is_instance_valid(_chapter_opening) and _keepsakes_reconcile_frame < 0 and not _home_settling() and not (is_instance_valid(_gl_warmup) and _gl_warmup.running())
 	add_child(_scene_prewarm)
 	# Heavy chapter worlds, built unseen once Home has settled and nothing
@@ -471,6 +486,7 @@ func _ready() -> void:
 	thumbnails.playing = func() -> bool: return is_instance_valid(relay_child) or is_instance_valid(shared_replay_child)
 	thumbnails.warm_paths = journey_flow.thumbnail_paths
 	add_child(thumbnails)
+	StartupTrace.mark("warmers")
 	world=World.new()
 	add_child(world)
 	_sync_world_processing()
@@ -485,15 +501,18 @@ func _ready() -> void:
 	soundscape.listen_to(world,"home")
 	world.load_level(HomeLayout.LEVEL)
 	world.present(HomeLayout.opening(),true)
+	StartupTrace.mark("home_world")
 	_build_theme()
 	# Before any list exists: lists wait for a finger's slop before scrolling.
 	TouchInput.install(get_viewport())
 	_build_ui()
+	StartupTrace.mark("ui")
 	SafeArea.watch(self,_refresh_safe_area)
 	_refresh_safe_area()
 	_refresh_safe_area.call_deferred()
 	_apply_settings()
 	_show_home()
+	StartupTrace.mark("home_shown")
 	# Home shows at once; the update screen replaces it if the answer says so.
 	app_status = AppStatus.new()
 	app_status.base_url = api.base_url
@@ -514,6 +533,8 @@ func _ready() -> void:
 		if arg.begins_with("--capture="):
 			capture_path=arg.trim_prefix("--capture=")
 	get_tree().auto_accept_quit=false
+	StartupTrace.mark("ready_end")
+	StartupTrace.finish(get_tree())
 
 func _build_theme() -> void:
 	ui_theme=Theme.new()
@@ -1091,13 +1112,14 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 		opening.cancel()
 		_toast(PlayerCopy.REPLAY_COULD_NOT_OPEN)
 		return
-	RelayPreview.request_staged_build(scene)
-	RelayPreview.request_letter_unlocks(_chapter_unlocks)
+	var relay_preview: GDScript = load(RELAY_PREVIEW)
+	relay_preview.request_staged_build(scene)
+	relay_preview.request_letter_unlocks(_chapter_unlocks)
 	# Every open says whether it is a hard one, so none is left for a later open.
 	HardMode.hand_over(hard)
 	if opening.change_scene(scene) != OK:
-		RelayPreview.request_staged_build("")
-		RelayPreview.request_letter_unlocks(Callable())
+		relay_preview.request_staged_build("")
+		relay_preview.request_letter_unlocks(Callable())
 		HardMode.drop()
 		opening.cancel()
 		if not replay_context.is_empty(): SoloReplayLaunch.discard()
@@ -1947,7 +1969,7 @@ func _enter_online_relay() -> void:
 	_set_world_visible(false)
 	ui.visible = false
 	soundscape.set_covered(true)
-	relay_child = RelayPreview.new()
+	relay_child = load(RELAY_PREVIEW).new()
 	relay_child.chapter_key = relay_session.chapter_key()
 	relay_child.online_session = relay_session
 	relay_child.letter_unlocks = _chapter_unlocks

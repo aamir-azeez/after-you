@@ -31,8 +31,8 @@ extends Node
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Typed = preload("res://services/typed_values.gd")
-const FriendsScreen = preload("res://presentation/friends_screen.gd")
-const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
+const FRIENDS_SCREEN_PATH := "res://presentation/friends_screen.gd"
+const LEADERBOARD_SCREEN_PATH := "res://presentation/leaderboard_screen.gd"
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const SharedReplayLaunch = preload("res://presentation/shared_replay_launch.gd")
 const LeaderboardClient = preload("res://services/leaderboard_client.gd")
@@ -44,7 +44,7 @@ const Safety = preload("res://services/safety_client.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const Usernames = preload("res://services/usernames.gd")
 const ReportPopup = preload("res://presentation/report_popup.gd")
-const ProfilePage = preload("res://presentation/profile_page.gd")
+const PROFILE_PAGE_PATH := "res://presentation/profile_page.gd"
 const ProfileClient = preload("res://services/profile_client.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
@@ -89,7 +89,7 @@ func open(from_home: bool, overview_host: bool = false) -> void:
 	host.mode = MODE_FRIENDS
 	host._sync_presence()
 	host.ui.visible = false
-	screen = FriendsScreen.new()
+	screen = load(FRIENDS_SCREEN_PATH).new()
 	screen.overview_host = overview_host
 	screen.client = client
 	screen.event_client = events
@@ -143,7 +143,7 @@ func _offer_leaderboards(page: CanvasLayer) -> void:
 ## celebration's View board.
 func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	if not is_open() or host.application_backgrounded: return
-	var board := LeaderboardScreen.new()
+	var board = load(LEADERBOARD_SCREEN_PATH).new()
 	board.chapter_key = chapter_key
 	board.reduced_motion = bool(host.saves.data.settings.get("reduced_motion", false))
 	board.play_cue = func(cue: String) -> void: Soundscape.play_on(host, cue)
@@ -278,7 +278,7 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 	if not is_me and not profile_available(): return null
 	if is_instance_valid(_profile_page) and not _profile_page.is_queued_for_deletion() and _profile_page.ref == ref: return null
 	if _profile_client == null: _profile_client = ProfileClient.new(host.api, host._relay_identity)
-	var page := ProfilePage.new()
+	var page = load(PROFILE_PAGE_PATH).new()
 	# Your own page without server profiles never asks the server: it is built from this phone alone.
 	page.client = _profile_client if not is_me or profiles_on() else null
 	if is_me: page.local_profile = host._own_profile_local
@@ -324,7 +324,7 @@ func _fill_own_code(page, own: RefCounted) -> void:
 ## The one place a page for another player gets its name and, for an accepted friend, the friend badge and id,
 ## whichever screen opened it (a Friends row, a board, a duel, a room): the same player reads the same everywhere.
 ## `player_id` is "" for a seat ref (a stranger's id stays hidden), then the page keeps the server's name or "Player".
-func _identify(page: ProfilePage, player_id: String, row: Dictionary) -> void:
+func _identify(page, player_id: String, row: Dictionary) -> void:
 	if not Typed.valid_id(player_id):
 		page.name_for = Callable()
 		return

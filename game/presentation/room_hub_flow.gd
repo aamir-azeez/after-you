@@ -36,7 +36,7 @@ const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const RelayLobbyFlow = preload("res://presentation/relay_lobby_flow.gd")
-const RoomHubScreen = preload("res://presentation/room_hub_screen.gd")
+const ROOM_HUB_SCREEN_PATH := "res://presentation/room_hub_screen.gd"
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const ChapterThumbnailCatalog = preload("res://services/chapter_thumbnail_catalog.gd")
@@ -202,7 +202,7 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	host.mode=MODE_ROOMS
 	host.ui.visible=false
 	inbox = rooms_client()
-	screen = RoomHubScreen.new()
+	screen = load(ROOM_HUB_SCREEN_PATH).new()
 	screen.client = inbox
 	screen.restore_choice(selected_chapter,host_visibility)
 	screen.set_chapters(together_chapters())

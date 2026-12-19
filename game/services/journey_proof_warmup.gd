@@ -16,6 +16,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
+const StartupTrace = preload("res://services/startup_trace.gd")
 const IDLE_SECONDS := 2.0
 const MAX_SAVE_BYTES := Journey.MAX_SAVE_BYTES
 
@@ -73,6 +74,7 @@ func start() -> bool:
 	_run = Run.new()
 	# Joined by _process once it ends, or by the reaper after a leave.
 	Reaper.ensure()
+	StartupTrace.note("proof_warmup.start")
 	var thread := Thread.new()
 	# A static function and private copies: no node crosses to the worker.
 	if thread.start(Callable(get_script(), "_work").bind(sources.duplicate(true), _run)) != OK:
@@ -84,6 +86,7 @@ func start() -> bool:
 func _process(delta: float) -> void:
 	if _thread != null:
 		if not _thread.is_alive():
+			StartupTrace.note("proof_warmup.join")
 			_thread.wait_to_finish()
 			_thread = null
 			last_results = _run.results()

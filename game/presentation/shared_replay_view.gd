@@ -177,7 +177,11 @@ func _ready() -> void:
 	_validation_worker = Thread.new()
 	var check := Callable(get_script(), "valid_board_sequence").bind(sequence, leaderboard_chapter, _validation_progress) if _board_run() \
 		else Callable(get_script(), "valid_sequence").bind(sequence, str(_binding.player_id), _validation_progress)
-	if _validation_worker.start(check) != OK:
+	# The worker also loads the chapter's scripts, so the world is made without a load.
+	var first: Variant = sequence[0] if not sequence.is_empty() else null
+	var room: Variant = (first as Dictionary).get("room") if first is Dictionary else null
+	var chapter := str((room as Dictionary).get("chapter_key", "")) if room is Dictionary else ""
+	if _validation_worker.start(Callable(get_script(), "_primed_check").bind(check, chapter)) != OK:
 		_validation_worker = null
 		_show_error(_unverified_text())
 
@@ -243,6 +247,11 @@ static func _words_for(board: bool) -> Dictionary:
 
 ## One part, or a chapter's parts in stage order from its first stage, each
 ## checkpoint nested in the next part's proof.
+## Runs on the validation worker: loads chapter's scripts, then checks.
+static func _primed_check(check: Callable, chapter: String) -> bool:
+	Registry.prime(chapter)
+	return check.call()
+
 static func valid_sequence(values: Array, owner: String, progress: RefCounted = null) -> bool:
 	return _valid_parts(values, func(value: Variant) -> bool: return Collection.verify_entry(value, owner), progress)
 

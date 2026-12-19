@@ -35,7 +35,7 @@ extends Node
 ## friend code at once (friends_flow username_changed).
 const DisplayNames = preload("res://services/display_names.gd")
 const DisplayNameClient = preload("res://services/display_name_client.gd")
-const Prompt = preload("res://presentation/display_name_prompt.gd")
+const PROMPT_PATH := "res://presentation/display_name_prompt.gd"
 const Chip = preload("res://presentation/display_name_chip.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
@@ -138,7 +138,7 @@ func _open_username(parent: Control, editing: bool, opener: Control, hint_later:
 		"price": {},
 		"get_pollen": func(link: Control) -> void: _open_short(parent, link),
 	}
-	var modal: Control = Prompt.open(parent, context, opener)
+	var modal: Control = load(PROMPT_PATH).open(parent, context, opener)
 	_prompt = weakref(modal)
 	_read_username(modal, editing)
 
@@ -189,7 +189,7 @@ func _save_username(_choice: String, name: String) -> Dictionary:
 	if current.is_empty(): return {"closed": true}
 	var body := {"schema_version": 1, "username": name}
 	# While the shop is on, the price shown beside Save goes too, so the server never charges one the player did not see.
-	if Wardrobe.shared().shop(str(current.server), str(current.owner)): body["pollen_price"] = Prompt.choice_cost(_prompt_price, _own_username(), "typed", name)
+	if Wardrobe.shared().shop(str(current.server), str(current.owner)): body["pollen_price"] = load(PROMPT_PATH).choice_cost(_prompt_price, _own_username(), "typed", name)
 	var response: Dictionary = await _username_request(HTTPClient.METHOD_PUT, body)
 	if scope() != current: return {"closed": true}
 	var data: Variant = response.get("data")
@@ -257,7 +257,7 @@ func _open(parent: Control, editing: bool, opener: Control, hint_later: bool = f
 	if _name_choice_offered():
 		context["name_shown"] = LeaderboardClient.shared(host.api, str(host.api.player_id)).show_name()
 		context["show_name"] = _choose_show_name
-	var modal: Control = Prompt.open(parent, context, opener)
+	var modal: Control = load(PROMPT_PATH).open(parent, context, opener)
 	_prompt = weakref(modal)
 	# An offer this session never learned (a launch read that failed) is read again; the card follows it.
 	if platform != null: platform.ensure_started()
@@ -388,7 +388,7 @@ func _save(choice: String, name: String) -> Dictionary:
 	var current := scope()
 	if current.is_empty(): return {"closed": true}
 	var own: Dictionary = DisplayNames.shared().own(current.server, current.owner)
-	var shown := Prompt.choice_cost(_prompt_price, own, choice, name)
+	var shown: int = load(PROMPT_PATH).choice_cost(_prompt_price, own, choice, name)
 	if DisplayNames.shared().choose(current.server, current.owner, choice, name).is_empty():
 		var wrong := DisplayNames.problem(name) if choice != "anonymous" else ""
 		return {"closed": false, "code": wrong if not wrong.is_empty() else "characters"}
