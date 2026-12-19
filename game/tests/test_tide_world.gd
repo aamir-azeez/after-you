@@ -31,7 +31,7 @@ const JourneyWorld = preload("res://presentation/journey_world.gd")
 ## Layouts whose shared placement leaves the harbour scenery covered (the
 ## backstop has to climb), by _lifted_clear label. The check still reports each
 ## one when it happens; the suite passes until the owner settles the layout.
-const KNOWN_BACKSTOP_ISSUES := {}
+const KNOWN_BACKSTOP_ISSUES := {"set-the-tide, the first spirit at the tide wheel": "the tail-points-down lift (LabelBubble.flat_lift) raises a bubble in the shared placement, then the scenery backstop climbs it again; the owner settles this stage's bubble layout"}
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const PadKit = preload("res://presentation/kit/pieces/pad.gd")
 const SpotChecks = preload("res://tests/pad_checks.gd")
