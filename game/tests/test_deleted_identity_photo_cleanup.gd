@@ -73,6 +73,12 @@ class SecretsProbe extends Node:
 		var id := "remove-" + str(removes)
 		_reply.call_deferred(id)
 		return id
+	func get_secret(_name: String) -> String:
+		var id := "get-" + str(removes)
+		_read_reply.call_deferred(id)
+		return id
+	func _read_reply(id: String) -> void:
+		completed.emit(id, "get", {"found": not identity.is_empty()} if identity.is_empty() else {"found": true, "value": JSON.stringify(identity)})
 	func _reply(id: String) -> void:
 		if outcome == "failure":
 			failed.emit(id, "remove", "secure_storage_unavailable")

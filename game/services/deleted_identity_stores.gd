@@ -48,13 +48,18 @@ func forget(owner: String, server: String, nicknames: RefCounted) -> bool:
 	var marked := _note(owner, server, STORES)
 	# The clears run even without a marker, as they always have.
 	var left := clear(owner, server, nicknames)
-	if marked: _note(owner, server, left)
-	return left.is_empty()
+	if left.is_empty():
+		if marked: _note(owner, server, left)
+		return true
+	# Something is still to clear: the marker must name exactly that. A first write that failed is tried
+	# once more now; when it still cannot be written the caller learns it (waiting() has no entry).
+	_note(owner, server, left)
+	return false
 
 ## App start: finishes the clears a failed write or a closed app left. Without
 ## a marker this is one file check.
 func resume(nicknames: RefCounted) -> void:
-	if not FileAccess.file_exists(path): return
+	if not _has_marker(): return
 	var waiting_now: Array = []
 	for entry: Dictionary in _read():
 		var left := clear(entry.owner, entry.server, nicknames, entry.stores)
@@ -67,9 +72,17 @@ func clear(owner: String, server: String, nicknames: RefCounted, stores: Array =
 	if not Typed.valid_id(owner): return stores.duplicate()
 	return stores.filter(func(store: String) -> bool: return not _clear(store, owner, server, nicknames))
 
+## Whether a marker for this deletion is on file (its stores may be fewer by now).
+func recorded(owner: String, server: String) -> bool:
+	return _read().any(func(entry: Dictionary) -> bool: return entry.owner == owner and entry.server == server)
+
 ## Deletions still waiting (tests).
 func waiting() -> Array:
-	return _read() if FileAccess.file_exists(path) else []
+	return _read() if _has_marker() else []
+
+## A marker or a copy a cut-off write left (the new copy, the backup): any of them counts.
+func _has_marker() -> bool:
+	return AtomicFile.read_candidates(path).any(func(candidate: String) -> bool: return FileAccess.file_exists(candidate))
 
 func _clear(store: String, owner: String, server: String, nicknames: RefCounted) -> bool:
 	match store:

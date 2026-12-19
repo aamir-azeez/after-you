@@ -13,18 +13,24 @@ const CloudSync = preload("res://services/platform_games/cloud_save_sync.gd")
 
 const OWNER := "PPPPPPPPPPPPPPPPPPPPPP"
 const NEWER := "NNNNNNNNNNNNNNNNNNNNNN"
+const KEY_A := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+const KEY_B := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 
 class FakeProvider extends "res://services/platform_games/games_provider.gd":
 	var deleted: Array = []
 	var answers: Dictionary = {}
 	var opens := 0
+	var up := true
+	## Runs while a delete is in flight (an account switch in the middle of a slot).
+	var during: Callable = Callable()
 	func kind() -> String: return PLAY_GAMES
-	func available() -> bool: return true
+	func available() -> bool: return up
 	func snapshot_open(_name: String) -> Dictionary:
 		opens += 1
 		return {"ok": false, "code": "failed"}
 	func snapshot_delete(name: String) -> Dictionary:
 		await Engine.get_main_loop().process_frame
+		if during.is_valid(): during.call()
 		var answer: Dictionary = answers.get(name, {"ok": true})
 		if answer.ok: deleted.append(name)
 		return answer.duplicate()
@@ -67,13 +73,19 @@ func _all_slots() -> Array:
 	for index: int in ReplayBundle.SLOTS: names.append(ReplayBundle.slot_name(index))
 	return names
 
-func _service(provider: RefCounted, account: RefCounted, name: String, signed_in: bool = true) -> Node:
+func _service(provider: RefCounted, account: RefCounted, name: String, signed_in: bool = true, key: String = KEY_A) -> Node:
 	var service: Node = Service.new()
 	service.configure(provider, _dir.path_join(name + ".json"))
 	root.add_child(service)
 	service.attach(account)
-	if signed_in: service.sign_in = Service.SignIn.SIGNED_IN
+	if signed_in:
+		service.sign_in = Service.SignIn.SIGNED_IN
+		service._player_key = key
 	return service
+
+func _sign_in_as(service: Node, key: String) -> void:
+	service.sign_in = Service.SignIn.SIGNED_IN
+	service._player_key = key
 
 func _left(service: Node) -> Array:
 	return service.state.cloud(Service.ERASE_KEY, {}).get("left", [])
@@ -86,6 +98,8 @@ func _run() -> void:
 	await _signed_out_then_back()
 	await _crossed_calls()
 	await _hold_and_lift_cases()
+	await _other_account_is_never_touched()
+	await _unavailable_provider_and_failed_write()
 	await _native()
 	for name: String in DirAccess.get_files_at(_dir): DirAccess.remove_absolute(_dir.path_join(name))
 	DirAccess.remove_absolute(_dir)
@@ -132,9 +146,11 @@ func _failures_and_retry() -> void:
 func _signed_out_then_back() -> void:
 	var provider := FakeProvider.new()
 	var service := _service(provider, FakeAccount.new(), "out", false)
+	# The account linked to the deleted friend code is the one whose slots go, whoever signs in first.
+	service.state.remember_link("play_games", KEY_A, OWNER)
 	await service.erase_backups(OWNER)
 	_check(provider.deleted.is_empty() and _left(service).size() == 11 and not service._cloud_allowed(), "Signed out: nothing is asked and nothing is written")
-	service.sign_in = Service.SignIn.SIGNED_IN
+	_sign_in_as(service, KEY_A)
 	await service._resume_erase()
 	_check(provider.deleted == _all_slots() and _left(service).is_empty(), "The next sign-in deletes every slot")
 	service.queue_free()
@@ -174,6 +190,77 @@ func _hold_and_lift_cases() -> void:
 	await service._resume_erase()
 	_check(not service.erase_pending(), "A new identity lifts it")
 	service.queue_free()
+
+## A01: an unfinished erase for account A never deletes anything on account B, whether B signs in
+## first, switches in the middle of a slot, or the marker comes from an older build with no account.
+func _other_account_is_never_touched() -> void:
+	var provider := FakeProvider.new()
+	var service := _service(provider, FakeAccount.new(), "other", false)
+	service.state.remember_link("play_games", KEY_A, OWNER)
+	await service.erase_backups(OWNER)
+	var told: Array = []
+	service.notice.connect(func(text: String) -> void: told.append(text))
+	_sign_in_as(service, KEY_B)
+	await service._resume_erase()
+	_check(provider.deleted.is_empty() and _left(service).size() == 11, "Another account signing in deletes nothing and the marker keeps all eleven")
+	_check(told.size() == 1 and "different" in told[0], "and a toast says why: %s" % [told])
+	await service._resume_erase()
+	_check(told.size() == 1, "The toast is told once a sign-in")
+	_check(service.state.cloud(Service.ERASE_KEY).get("player_key") == KEY_A, "The marker still names account A")
+	_sign_in_as(service, KEY_A)
+	await service._resume_erase()
+	_check(provider.deleted == _all_slots() and _left(service).is_empty(), "Account A signing back in finishes its own work")
+	service.queue_free()
+	# B switches in while a slot is being deleted: that slot is not counted and nothing more goes.
+	var racing := FakeProvider.new()
+	var phone := _service(racing, FakeAccount.new(), "racing")
+	racing.during = func() -> void:
+		_sign_in_as(phone, KEY_B)
+	await phone.erase_backups(OWNER)
+	_check(racing.deleted.size() == 1 and _left(phone).size() == 11, "A switch during a slot stops the round and counts nothing as done")
+	phone.queue_free()
+	# A marker from an older build names no account: nothing is deleted, and a new identity drops it.
+	var legacy_provider := FakeProvider.new()
+	var legacy := _service(legacy_provider, FakeAccount.new(), "legacy")
+	legacy.state.set_cloud({Service.ERASE_KEY: {"owner": OWNER, "left": _all_slots()}})
+	await legacy._resume_erase()
+	_check(legacy_provider.deleted.is_empty() and legacy.erase_pending(), "An older marker with no account deletes nothing")
+	var account: RefCounted = legacy._account
+	account.player = NEWER
+	await legacy._resume_erase()
+	_check(legacy_provider.deleted.is_empty() and not legacy.erase_pending(), "and is dropped once a new identity is in place, still deleting nothing")
+	legacy.queue_free()
+	# Signed in as B on a phone whose marker names A, with a new friend code: B's own saves are not held back.
+	var held := _service(FakeProvider.new(), FakeAccount.new(), "held", false)
+	held.state.remember_link("play_games", KEY_A, OWNER)
+	await held.erase_backups(OWNER)
+	_sign_in_as(held, KEY_B)
+	_check(held.erase_blocks_cloud(), "The same friend code still holds every account back")
+	held._account.player = NEWER
+	_check(not held.erase_blocks_cloud(), "A new friend code lets another account's saves go on")
+	_sign_in_as(held, KEY_A)
+	_check(held.erase_blocks_cloud(), "while the marked account stays held until its slots are gone")
+	held.queue_free()
+
+## A04: the marker is written whatever the provider's state, and a marker that cannot be saved is reported.
+func _unavailable_provider_and_failed_write() -> void:
+	var down := FakeProvider.new()
+	down.up = false
+	var service := _service(down, FakeAccount.new(), "down", false)
+	var written: bool = await service.erase_backups(OWNER)
+	_check(written and service.erase_pending() and _left(service).size() == 11 and down.deleted.is_empty(), "A provider that is not available still gets its marker")
+	_check(service.state.cloud(Service.ERASE_KEY).get("player_key") == "", "and with no known account it deletes nothing later")
+	var restart := Service.new()
+	restart.configure(FakeProvider.new(), _dir.path_join("down.json"))
+	_check(restart.erase_pending(), "The marker is in the file for the next launch")
+	restart.free()
+	service.queue_free()
+	var unwritable := FakeProvider.new()
+	var broken := _service(unwritable, FakeAccount.new(), "broken")
+	broken.state.path = _dir.path_join("no-such-folder/state.json")
+	var ok: bool = await broken.erase_backups(OWNER)
+	_check(not ok and unwritable.deleted.is_empty(), "A marker that cannot be written is reported and nothing is deleted without it")
+	broken.queue_free()
 
 func _native() -> void:
 	var native := FakeNative.new()

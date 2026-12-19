@@ -1555,6 +1555,10 @@ const PLATFORM_GAMES_CONFLICT := "Linked to another friend code. Choose one to k
 const PLATFORM_GAMES_OTHER_ACCOUNT := "Your friend code is linked to a different account."
 ## A toast; %s is "Play Games" or "Game Center".
 const PLATFORM_GAMES_CONFLICT_NOTICE := "Your %s account has another friend code. Choose one in Settings."
+## A toast; %s is "Play Games" or "Game Center". A deletion waits on another account's saved games.
+const PLATFORM_GAMES_ERASE_OTHER_ACCOUNT := "Saved games of a deleted friend code wait on a different %s account. Nothing was removed from this one."
+## A toast: the account changed while a restore was on its way.
+const PLATFORM_GAMES_RESTORE_OTHER_ACCOUNT := "The games account changed, so nothing was restored. Try again."
 const PLATFORM_GAMES_RESTORED := "Your friend code is back."
 ## The one-tap question on a phone with no friend code, and in Settings later.
 const PLATFORM_GAMES_OFFER_TITLE := "Use your friend code from your other phone?"
@@ -2080,6 +2084,8 @@ const MAIN_143D1D0DB2C5 := "The encrypted identity needs to be read successfully
 # Clear deleted identity — message
 const MAIN_6D018CBB9D68 := "Couldn't read the saved deletion confirmation. Do not delete the app data and try again."
 # Clear deleted identity — message
+const ACCOUNT_CLEANUP_CLOUD_MARKER := "The server deletion completed, but the saved games cleanup could not be written down on this device. Retry device cleanup."
+const ACCOUNT_CLEANUP_STORES := "The server deletion completed, but part of the cleanup of this device's shared files could not be written down. Retry device cleanup."
 const MAIN_9C9B9DFD3CC2 := "The server deletion completed, but its cleanup request could not be saved on this device. Retry device cleanup."
 # Clear deleted identity — message
 const MAIN_88E7AC6A1F3D := "Removing this identity’s local photos and encrypted credentials…"

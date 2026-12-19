@@ -717,7 +717,11 @@ func clear_deleted_identity() -> void:
 		_show_deleted_identity_cleanup(PlayerCopy.MAIN_35527882CDA5)
 		return
 	# Best effort: the deleted player's replays and photos leave Play Games or Game Center saved games.
-	await host.platform_games_flow.erase_backups(owner)
+	# The marker that names what is left is written first; without it the cleanup stops here and retries.
+	if not await host.platform_games_flow.erase_backups(owner):
+		deletion_cleanup_busy=false
+		_show_deleted_identity_cleanup(PlayerCopy.ACCOUNT_CLEANUP_CLOUD_MARKER)
+		return
 	if not host.saves.update_values({"room":{}},["pending_turn","room_draft"]):
 		deletion_cleanup_busy=false
 		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_949AD8CB8BF2, PlayerCopy.MAIN_949AD8CB8BF2_NO_PHOTOS))
@@ -733,7 +737,9 @@ func clear_deleted_identity() -> void:
 		return
 	var result: Dictionary=await host._await_secret(host.secrets.remove_secret("player_identity"))
 	var removal: Variant=result.get("payload")
-	if not result.get("ok",false) or not removal is Dictionary or removal.size()!=1 or not removal.get("removed") is bool or not removal.removed:
+	# A retry after the secret went already finds it gone.
+	var removed: bool = result.get("ok",false) and removal is Dictionary and removal.size()==1 and removal.get("removed") is bool and (removal.removed or await _identity_secret_absent())
+	if not removed:
 		deletion_cleanup_busy=false
 		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_3820D398892A, PlayerCopy.MAIN_3820D398892A_NO_PHOTOS))
 		return
@@ -741,7 +747,11 @@ func clear_deleted_identity() -> void:
 	await host.platform_games_flow.forget_identity()
 	# The stores every player of this phone shares forget only this player. One
 	# that cannot write now finishes on the next launch (services/deleted_identity_stores.gd).
-	DeletedStores.new().forget(owner, host.api.base_url, host.friend_nicknames)
+	# When that cannot even be written down the cleanup stops with a retry, and the marker above stays.
+	if not DeletedStores.new().forget(owner, host.api.base_url, host.friend_nicknames) and not DeletedStores.new().recorded(owner, host.api.base_url):
+		deletion_cleanup_busy=false
+		_show_deleted_identity_cleanup(PlayerCopy.ACCOUNT_CLEANUP_STORES)
+		return
 	# Android's backup list is written again now, so the next backup names none of the removed files.
 	if host.has_method("_write_backup_plan"): host._write_backup_plan()
 	host.identity_read_state=host.IdentityReadState.MISSING
@@ -759,6 +769,11 @@ func clear_deleted_identity() -> void:
 	card.add_child(host._label(PlayerCopy.MAIN_5367370EB8BE,30,CREAM,true))
 	card.add_child(host._paragraph(PlayerCopy.MAIN_DB7ADD49F62D))
 	card.add_child(host._button("Close After You",func(): host.get_tree().quit()))
+
+func _identity_secret_absent() -> bool:
+	var read: Dictionary = await host._await_secret(host.secrets.get_secret("player_identity"))
+	var payload: Variant = read.get("payload")
+	return read.get("ok",false) and payload is Dictionary and Typed.equal(payload.get("found"), false)
 
 func _show_deleted_identity_cleanup(message: String, retry: bool=true) -> void:
 	host.mode=MODE_ACCOUNT_CLEANUP

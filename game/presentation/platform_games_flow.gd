@@ -85,9 +85,9 @@ func note_progress() -> void:
 	if platform != null: platform.note_progress()
 
 ## The identity is being erased: its replays and photos leave the Saved Games slots too.
-func erase_backups(owner: String) -> void:
+func erase_backups(owner: String) -> bool:
 	var platform := games()
-	if platform != null: await platform.erase_backups(owner)
+	return await platform.erase_backups(owner) if platform != null else true
 
 ## The identity was erased: the server dropped its links; drop this phone's record too, and a
 ## platform restore still waiting in secure storage (an iPhone reinstall keeps it otherwise).
@@ -399,10 +399,11 @@ func config_web_client_id() -> String:
 
 ## Moves the linked identity to this phone. restart: this phone had its own identity, so the app
 ## restarts into the restored one like a recovery; otherwise (no identity yet) it is adopted now.
-func restore_identity(provider: String, get_credential: Callable, restart: bool) -> Dictionary:
+func restore_identity(provider: String, player_key: String, get_credential: Callable, restart: bool, same_account: Callable = Callable()) -> Dictionary:
+	if player_key.is_empty(): return {"ok": false, "code": "account_changed"}
 	if host.identity_busy or host.identity_loading: return {"ok": false, "code": "busy"}
 	host.identity_busy = true
-	var pending := await _pending(provider)
+	var pending := await _pending(provider, player_key)
 	if pending.is_empty():
 		host.identity_busy = false
 		return {"ok": false, "code": "storage"}
@@ -410,11 +411,19 @@ func restore_identity(provider: String, get_credential: Callable, restart: bool)
 	if not credential.get("ok", false):
 		host.identity_busy = false
 		return credential
+	# The account may have changed while the credential was read: nothing is sent or stored for another one.
+	if same_account.is_valid() and not same_account.call():
+		host.identity_busy = false
+		return {"ok": false, "code": "account_changed"}
 	var answer: Dictionary = await LinkClient.new(host.api).restore(provider, credential.credential, pending)
 	if not answer.get("ok", false):
 		host.identity_busy = false
 		if int(answer.get("status", 0)) in [401, 404]: await host._await_secret(host.secrets.remove_secret(PENDING_SECRET))
 		return answer
+	if same_account.is_valid() and not same_account.call():
+		# The answer is the first account's: keep the proposal (the server answers it the same again) and adopt nothing.
+		host.identity_busy = false
+		return {"ok": false, "code": "account_changed"}
 	var identity := {"player_id": str(answer.player_id), "device_token": str(pending.next_device_token), "recovery_code": str(pending.next_recovery_code)}
 	var persisted: Dictionary = await host._await_secret(host.secrets.put_secret("player_identity", JSON.stringify(identity)))
 	if not persisted.get("ok", false) or not Typed.equal(persisted.get("payload", {}).get("stored"), true):
@@ -439,29 +448,32 @@ func restore_identity(provider: String, get_credential: Callable, restart: bool)
 	return {"ok": true, "player_id": identity.player_id}
 
 ## The saved proposal for this provider, or a new one saved before use. {} when storage fails.
-func _pending(provider: String) -> Dictionary:
+func _pending(provider: String, player_key: String) -> Dictionary:
 	var read: Dictionary = await host._await_secret(host.secrets.get_secret(PENDING_SECRET))
 	var payload: Variant = read.get("payload")
 	if read.get("ok", false) and payload is Dictionary and Typed.equal(payload.get("found"), true) and payload.get("value") is String:
 		var saved: Variant = JSON.parse_string(payload.value)
-		if _valid_pending(saved, provider): return saved
-	var pending := {"schema_version": 1, "provider": provider, "idempotency_key": RoomsApi.new_key(),
+		if _valid_pending(saved, provider, player_key): return saved
+	# One proposal at a time, for one platform account; another account's (or an older one that names
+	# none) is replaced by a fresh one, so consent never carries over to a different account.
+	var pending := {"schema_version": 1, "provider": provider, "player_key": player_key, "idempotency_key": RoomsApi.new_key(),
 		"next_device_token": RecoveryDetails.new_secret(), "next_recovery_code": RecoveryDetails.new_secret()}
 	var stored: Dictionary = await host._await_secret(host.secrets.put_secret(PENDING_SECRET, JSON.stringify(pending)))
 	return pending if stored.get("ok", false) and Typed.equal(stored.get("payload", {}).get("stored"), true) else {}
 
-static func _valid_pending(value: Variant, provider: String) -> bool:
-	return value is Dictionary and value.size() == 5 and Typed.equal(value.get("schema_version"), 1) and Typed.equal(value.get("provider"), provider) \
+static func _valid_pending(value: Variant, provider: String, player_key: String) -> bool:
+	return not player_key.is_empty() and value is Dictionary and value.size() == 6 and Typed.equal(value.get("player_key"), player_key) and Typed.equal(value.get("schema_version"), 1) and Typed.equal(value.get("provider"), provider) \
 		and value.get("idempotency_key") is String and value.get("next_device_token") is String and value.get("next_recovery_code") is String \
 		and RecoveryDetails.field_matches(value.next_device_token, RecoveryDetails.SECRET_PATTERN) and RecoveryDetails.field_matches(value.next_recovery_code, RecoveryDetails.SECRET_PATTERN) \
 		and value.next_device_token != value.next_recovery_code
 
-## The player said yes earlier and the answer was lost: a saved proposal for this provider exists.
-func has_pending_restore(provider: String) -> bool:
+## The player said yes earlier and the answer was lost: a saved proposal for this provider and
+## this platform account exists.
+func has_pending_restore(provider: String, player_key: String) -> bool:
 	var read: Dictionary = await host._await_secret(host.secrets.get_secret(PENDING_SECRET))
 	var payload: Variant = read.get("payload")
 	if not read.get("ok", false) or not payload is Dictionary or payload.get("found") != true or not payload.get("value") is String: return false
-	return _valid_pending(JSON.parse_string(payload.value), provider)
+	return _valid_pending(JSON.parse_string(payload.value), provider, player_key)
 
 func cloud_sources() -> RefCounted:
 	var platform := games()
@@ -494,17 +506,17 @@ class Account extends RefCounted:
 	func config_web_client_id() -> String:
 		var flow := _flow_node()
 		return flow.config_web_client_id() if flow != null else ""
-	func restore_identity(provider: String, get_credential: Callable, restart: bool) -> Dictionary:
+	func restore_identity(provider: String, player_key: String, get_credential: Callable, restart: bool, same_account: Callable = Callable()) -> Dictionary:
 		var flow := _flow_node()
 		if flow == null: return {"ok": false, "code": "busy"}
-		return await flow.restore_identity(provider, get_credential, restart)
+		return await flow.restore_identity(provider, player_key, get_credential, restart, same_account)
 	func cloud_sources() -> RefCounted:
 		var flow := _flow_node()
 		return flow.cloud_sources() if flow != null else null
 	func replay_sources(index: int) -> RefCounted:
 		var flow := _flow_node()
 		return flow.replay_sources(index) if flow != null else null
-	func has_pending_restore(provider: String) -> bool:
+	func has_pending_restore(provider: String, player_key: String) -> bool:
 		var flow := _flow_node()
 		if flow == null: return false
-		return await flow.has_pending_restore(provider)
+		return await flow.has_pending_restore(provider, player_key)

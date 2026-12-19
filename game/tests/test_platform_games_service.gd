@@ -73,6 +73,8 @@ class FakeAccount extends RefCounted:
 	var restores: Array = []
 	var restore_answer: Dictionary = {"ok": true, "player_id": "q".repeat(22)}
 	var pending_restore := false
+	## The platform account the saved proposal belongs to ("" = whoever asks).
+	var pending_key := ""
 	## The state the identity moves to after the check (the player opened Rooms).
 	var becomes := ""
 	func api() -> Node: return api_node
@@ -84,8 +86,8 @@ class FakeAccount extends RefCounted:
 	func recovery_code() -> String: return "r".repeat(43)
 	func config_web_client_id() -> String: return web_client
 	func cloud_sources() -> RefCounted: return null
-	func has_pending_restore(_provider: String) -> bool: return pending_restore
-	func restore_identity(provider: String, get_credential: Callable, restart: bool) -> Dictionary:
+	func has_pending_restore(_provider: String, player_key: String) -> bool: return pending_restore and (pending_key.is_empty() or pending_key == player_key)
+	func restore_identity(provider: String, _player_key: String, get_credential: Callable, restart: bool, _same_account: Callable = Callable()) -> Dictionary:
 		var credential: Dictionary = await get_credential.call()
 		restores.append({"provider": provider, "restart": restart, "credential": credential})
 		if restore_answer.get("ok", false) and not restart: identity = "ready"
@@ -467,6 +469,23 @@ func _run() -> void:
 	await resumed_service.start()
 	_check(resumed.restores.size() == 1 and resumed_service.linked(), "A lost yes is finished without a second prompt")
 	resumed_service.queue_free()
+	# A02: a saved yes belongs to its platform account; another account on this provider gets a fresh offer.
+	api.answers = {"/v1/platform/restore": [_on(), linked_answer]}
+	var inherited := _account(api)
+	inherited.identity = "missing"
+	inherited.pending_restore = true
+	inherited.pending_key = "f".repeat(64)
+	var inherited_service := _service(FakeProvider.new(), api, inherited, "inherited")
+	await inherited_service.start()
+	_check(inherited.restores.is_empty() and inherited_service.offer_pending(), "Another account does not inherit a saved yes: it is asked again")
+	inherited_service.queue_free()
+	# The saved proposal itself: valid for its own account only; an older one naming none is never used.
+	var proposal := {"schema_version": 1, "provider": "play_games", "player_key": "a".repeat(64), "idempotency_key": "k", "next_device_token": "x".repeat(43), "next_recovery_code": "y".repeat(43)}
+	_check(Flow._valid_pending(proposal, "play_games", "a".repeat(64)), "A saved proposal is valid for its own platform account")
+	_check(not Flow._valid_pending(proposal, "play_games", "b".repeat(64)) and not Flow._valid_pending(proposal, "play_games", ""), "and for no other, nor an unknown one")
+	var older := proposal.duplicate()
+	older.erase("player_key")
+	_check(not Flow._valid_pending(older, "play_games", "a".repeat(64)), "A proposal from an older build, naming no account, is not used")
 	# Unlinked: Settings can link again, and a retry checks again even after "no link" today.
 	api.answers = {"/v2/capabilities": [_ok(CAPABILITY)], "/v1/platform/link": [_ok({"schema_version": 1, "provider": "play_games", "status": "linked", "changed": true}), _ok({"schema_version": 1, "provider": "play_games", "status": "linked", "changed": true})], "/v1/platform/unlink": [_ok({"schema_version": 1, "provider": "play_games", "unlinked": true})]}
 	var relinking := _service(FakeProvider.new(), api, _account(api), "relink")
