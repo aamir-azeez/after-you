@@ -30,6 +30,8 @@ export const ROOM_INBOX_LEAVE_HEADER = "X-AfterYou-Room-Leave";
 export const ROOM_INBOX_REDO_HEADER = "X-AfterYou-Room-Redo";
 /** Clients that draw an open turns room's turn line on the room list send this ("1"); such a room in play then carries `open_turns`. */
 export const ROOM_INBOX_OPEN_TURNS_HEADER = "X-AfterYou-Open-Turns";
+/** Clients that mark Hard rooms on the room list send this ("1"); a hard room then carries `hard: true`. */
+export const ROOM_INBOX_HARD_HEADER = "X-AfterYou-Room-Hard";
 /** Clients that show a count on Home's Friends row send this ("1"); the first page then carries friend_requests (the waiting requests), read inside the room index call. */
 export const ROOM_INBOX_FRIEND_REQUESTS_HEADER = "X-AfterYou-Friend-Requests";
 /** 0 (no redo), 1, or 2 with X-AfterYou-Redo-Extras: 1 (start over requests too). */
@@ -58,6 +60,8 @@ export type RoomInboxEntry = {
   redo?: InboxRedo;
   /** Only for clients that send ROOM_INBOX_OPEN_TURNS_HEADER, on an open turns room in play (v2/open-turns.ts): the turn being played and the stage's cap. */
   open_turns?: { turn: number; cap: number };
+  /** Only for clients that send ROOM_INBOX_HARD_HEADER, on a hard room (v2/hard-mode.ts): always true. */
+  hard?: true;
   /** Only on a "closed" entry (clients that send ROOM_INBOX_CLOSED_HEADER): a queue match that ended by itself with no turns for the public match idle time, not one a member closed. */
   expired?: true;
   /** Only on a "closed" entry (clients that send ROOM_INBOX_CLOSED_HEADER "3"): a queue match room its other player left (closed, or erased their account). */
@@ -114,7 +118,7 @@ export function legacyInboxProjection(storage: DurableObjectStorage, player: str
  * still reads as the finished chapter rather than an unknown room.
  */
 /** `names` (the display names flag): the projection also carries the other member's stored name, when there is one (display-names.ts). */
-export function relayInboxProjection(storage: DurableObjectStorage, player: string, names = false): Outcome<RoomInboxProjection> {
+export function relayInboxProjection(storage: DurableObjectStorage, player: string, names = false, hard = false): Outcome<RoomInboxProjection> {
   const row = storage.sql.exec<{
     room_id: string; revision: number; stage_index: number; branch: number; level_id: string; level_version: number;
     definition_hash: string; host_id: string; guest_id: string | null; a_turn_id: string | null; checkpoint_hash: string | null; packed_checkpoint: string | null; updated_at: string; passes: number | null; next_first_slot: string | null;
@@ -146,6 +150,7 @@ export function relayInboxProjection(storage: DurableObjectStorage, player: stri
     // A compressed room's checkpoint hash is unpacked only once a request names this position (v2/row-codec.ts).
     ...(row.guest_id ? inboxRedo(storage, player, row, () => checkpointHash(row)) : {}),
     ...(open ? { open_turns: open } : {}),
+    ...(hard ? { hard: true as const } : {}),
     // A public duel's or queue room: the Worker shows the partner's stand-in, never their id (duels/public-mask.ts).
     ...roomMasks(storage, row)
   });
@@ -212,9 +217,9 @@ export type InboxSource = () => Promise<Outcome<RoomInboxProjection> | null> | O
  * whose pair is blocked in either direction is left out (null). partner_left
  * is kept only with showLeft, partner_reaction only with showReactions (a pack face as its everyday
  * stand-in unless facePacks: v2/end-reactions.ts shownFace), and with showNames every
- * entry carries partner_name, checked again against the name rules (an index row may be a day old). `redo` is kept only with showRedo (1: redo requests, 2: start over requests too), `open_turns` only with showOpenTurns.
+ * entry carries partner_name, checked again against the name rules (an index row may be a day old). `redo` is kept only with showRedo (1: redo requests, 2: start over requests too), `open_turns` only with showOpenTurns, `hard` only with showHard.
  */
-export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed: ClosedVersion, showLeft: boolean, blocked: (host: string, guest: string | null) => Promise<boolean>, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false): Promise<RoomInboxEntry | null> {
+export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed: ClosedVersion, showLeft: boolean, blocked: (host: string, guest: string | null) => Promise<boolean>, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false, showHard = false): Promise<RoomInboxEntry | null> {
   const version = roomLinkVersion(link);
   const named = (entry: RoomInboxEntry, name: unknown = null): RoomInboxEntry => showNames ? { ...entry, partner_name: shownName(name) } : entry;
   if (version !== 1 && version !== 2) return named(fallback(link));
@@ -227,12 +232,12 @@ export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed
       const marked = result.code === "room_expired" ? { expired: true as const } : result.code === "room_left" && showClosed === 3 ? { match_left: true as const } : {};
       return named({ ...fallback(link, "closed"), ...marked });
     }
-    const { partner_left, partner_reaction, partner_name, redo, open_turns, ...value } = result.value;
+    const { partner_left, partner_reaction, partner_name, redo, open_turns, hard, ...value } = result.value;
     if (await blocked(value.membership.host_id!, value.membership.guest_id)) return null;
     return named({ ...value, family: version === 1 ? "legacy" : "relay", api_version: version, ...(showLeft && partner_left ? { partner_left } : {}),
       ...(showReactions && partner_reaction !== undefined ? { partner_reaction: shownFace(partner_reaction, facePacks) } : {}),
       ...(redo !== undefined && (showRedo >= 2 || (showRedo === 1 && !redo.state.startsWith("start_over_"))) ? { redo } : {}),
-      ...(showOpenTurns && open_turns !== undefined ? { open_turns } : {}) }, partner_name);
+      ...(showOpenTurns && open_turns !== undefined ? { open_turns } : {}), ...(showHard && hard ? { hard } : {}) }, partner_name);
   } catch (error) { logWarning("room_inbox_entry_failed", { api_version: version, reason: errorCode(error) }); return named(fallback(link)); }
 }
 

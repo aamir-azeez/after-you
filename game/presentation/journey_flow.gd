@@ -28,6 +28,7 @@ const WorldPicker = preload("res://presentation/world_picker.gd")
 const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const HardMode = preload("res://services/hard_mode.gd")
+const SoloRunWaiting = preload("res://services/solo_run_waiting.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 ## Main's mode on this page.
 const MODE_JOURNEY := "journey"
@@ -81,6 +82,8 @@ func show_journey() -> void:
 	config.hard_chip = true
 	config.hard_on = hard
 	config.on_hard = _hard_toggled
+	config.waiting = waiting_run
+	config.on_continue = continue_run
 	config.start = page
 	config.open_key = open_key
 	config.reduced_motion = bool(host.saves.data.settings.get("reduced_motion",false))
@@ -97,6 +100,19 @@ func show_journey() -> void:
 func _hard_toggled(on: bool) -> void:
 	hard = on
 	show_journey()
+
+## The chapter's solo run waiting in the mode the chip is not on (a Hard run while
+## the chip is Normal, a Normal run while it is Hard), for its card's strip.
+func waiting_run(key: String) -> Dictionary:
+	return SoloRunWaiting.waiting(key, SoloRunWaiting.NORMAL if hard else SoloRunWaiting.HARD)
+
+## The strip's Continue: the chip switches to that run's mode and the run opens
+## where it was left. The page is drawn again first, so a refusal's toast
+## (a chapter not reached yet) shows over a page that already wears the mode.
+func continue_run(key: String) -> void:
+	hard = not hard
+	show_journey()
+	open_solo_chapter(key)
 
 ## Runs a Play Solo card's play button: the chapter's solo scene, through the
 ## premium gate when the chapter is premium. A chapter the chain has not

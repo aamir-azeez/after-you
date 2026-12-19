@@ -300,7 +300,7 @@ export class RoomV2 extends DurableObject<Env> {
   /** Binding only: the member's inbox projection with this room's clock, for their room index. */
   indexEntry(player: string) { return observeRoom(() => this.projection(player)); }
   /** A member's inbox projection; it carries the partner's name only while display names are on. */
-  private projection(player: string) { return relayInboxProjection(this.ctx.storage, player, flags.displayNames(this.env)); }
+  private projection(player: string) { return relayInboxProjection(this.ctx.storage, player, flags.displayNames(this.env), this.hard.run(this.ctx.storage) !== null); }
   /**
    * After a committed change, sends each member's projection to their room
    * index (room-index-sync.ts), but only when the room is now settled for its

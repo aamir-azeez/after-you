@@ -932,6 +932,7 @@ func _add_room_card(room: Dictionary) -> void:
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	title_row.add_child(heading)
+	if bool(room.get("hard", false)): _name_then_hard_tag(title_row, heading)
 	if duel_kind.is_valid() and not str(duel_kind.call(str(room.get("room_id", "")))).is_empty(): title_row.add_child(_duel_tag())
 	# The unread dot stays inside the details column so every action lines up.
 	if Sources.room_news(client, room):
@@ -1087,6 +1088,38 @@ func _chip(text: String, lit: bool, node_name: String) -> PanelContainer:
 ## The small Duel tag on a duel's room card.
 func _duel_tag() -> PanelContainer:
 	return _tag(PlayerCopy.DUEL_TAG,"DuelTag")
+
+## A Hard room's mint pill beside its chapter name: the name takes the width it needs (up to NAME_WIDTH,
+## then it wraps) so the pill sits against it, and a spacer takes the rest of the row.
+const NAME_WIDTH := 240.0
+func _name_then_hard_tag(title_row: HBoxContainer, heading: Label) -> void:
+	var font: Font = _heading_font if _heading_font != null else heading.get_theme_font("font")
+	heading.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	heading.custom_minimum_size.x = minf(font.get_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,22).x + 4.0,NAME_WIDTH)
+	title_row.add_child(_hard_tag())
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_row.add_child(spacer)
+
+## The small mint "Hard" pill (the together colour) with the peak, after a Hard room's name.
+func _hard_tag() -> PanelContainer:
+	var tag := _tag(PlayerCopy.HARD_CHIP,"HardTag")
+	var label := tag.get_child(0) as Label
+	label.name = "HardTagWords"
+	var style := ThemeRules.rounded(Color.TRANSPARENT,12,HardModeView.TOGETHER_LIT)
+	ThemeRules.padded(style,8.0,2.0)
+	tag.add_theme_stylebox_override("panel",style)
+	tag.remove_child(label)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation",4)
+	tag.add_child(row)
+	var peak := HardModeView.mark(HardMode.TOGETHER,HardMode.OPEN,16.0)
+	peak.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(peak)
+	row.add_child(label)
+	return tag
 
 ## A small outlined tag after a room card's title (Duel, Public).
 func _tag(text: String, node_name: String) -> PanelContainer:
