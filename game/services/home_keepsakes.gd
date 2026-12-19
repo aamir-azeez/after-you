@@ -43,6 +43,8 @@ var read_only := false
 var _path := PATH
 var _storage: RefCounted
 var _earned: Dictionary = {}
+## Counts the changes to the earned marks, so a caller knows when its view of them is stale.
+var revision := 0
 var _pending_awards: Dictionary = {}
 var _loaded := false
 var _jobs: Array[Dictionary] = []
@@ -116,6 +118,7 @@ func load_data() -> void:
 	read_only = false
 	last_error = ""
 	_earned.clear()
+	revision += 1
 	cancel_backfill()
 	_scanned.clear()
 	_scan_memory.clear()
@@ -147,6 +150,7 @@ func load_data() -> void:
 			_hold(LOAD_ERROR)
 			return
 		_earned = _storage.data.home_keepsakes.earned.duplicate(true)
+		revision += 1
 	for candidate: String in unreadable:
 		if not _preserve_unreadable(candidate):
 			_hold(LOAD_ERROR)
@@ -444,6 +448,7 @@ func _flush_pending() -> bool:
 	for id: String in _pending_awards:
 		if not _earned.has(id): fresh.append(id)
 	_earned = marks
+	revision += 1
 	_pending_awards.clear()
 	last_error = ""
 	if not fresh.is_empty() and unlock_observer.is_valid(): unlock_observer.call(fresh)

@@ -56,6 +56,8 @@ static var _launch: Dictionary = {}
 ## Hears every Hard play recorded in the phone's own marks file (offered key, mode), done before or
 ## not. Main sets it to TesterSwitches.note_hard.
 static var record_observer: Callable
+## Counts this phone's own marks writes, so Home hands its keepsakes the marks again only after one.
+static var revision := 0
 ## Run files are written on workers (keep_run) and read here; one at a time.
 static var _files := Mutex.new()
 static var _tasks: Array[int] = []
@@ -235,6 +237,7 @@ func _write(next: Dictionary) -> bool:
 		if not AtomicFile.keep_unreadable(candidate): return false
 	if not AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "marks": next}, "", false), true): return false
 	_marks = next
+	if path == MARKS_PATH: revision += 1
 	return true
 
 func _load() -> void:

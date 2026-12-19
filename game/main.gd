@@ -76,6 +76,7 @@ const Soundscape = preload("res://services/soundscape.gd")
 const TurnNotifications = preload("res://services/turn_notifications.gd")
 const HostingNotificationPreferences = preload("res://services/hosting_notification_preferences.gd")
 const FriendPresence = preload("res://services/friend_presence.gd")
+const ChangeGate = preload("res://services/change_gate.gd")
 const FriendsClient = preload("res://services/friends_client.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const FriendRoomEventsClient = preload("res://services/friend_room_events_client.gd")
@@ -198,6 +199,7 @@ var _keepsakes_reconcile_frame := -1
 var _keepsake_identity: Dictionary = {}
 ## The Hard marks file's change time and the together Hard switch Home last saw.
 var _home_hard_stamp: Array = []
+var _home_keepsake_stamp: Array = []
 var api: Node
 var purchases: Node
 var secrets: Node
@@ -990,9 +992,9 @@ func _set_home_hard(stage: Control) -> void:
 	_home_hard_stamp = _home_hard_now()
 	stage.set_hard(_hard_marks(), hard_together())
 
-## What _set_home_hard depends on: the marks file, the together Hard switch and the tester switches.
+## What _set_home_hard depends on: the marks file (its write count), the together Hard switch and the tester switches.
 func _home_hard_now() -> Array:
-	return [FileAccess.get_modified_time(HardMode.MARKS_PATH), hard_together(), TesterSwitches.shared().generation]
+	return [HardMode.revision, hard_together(), TesterSwitches.shared().generation]
 
 ## The keepsake marks Home, the chapter chain and the Hard picker read: the ledger's, unless a
 ## tester's switch changed the view (services/tester_switches.gd). Cloud save and Pollen
@@ -1108,6 +1110,7 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 		opening.cancel()
 		return
 	if is_instance_valid(friend_presence): friend_presence.monitor_room("", "")
+	_presence_gate.reset()
 	if not replay_context.is_empty() and not _write_solo_replay_context(replay_context):
 		opening.cancel()
 		_toast(PlayerCopy.REPLAY_COULD_NOT_OPEN)
@@ -1918,6 +1921,7 @@ func _invalidate_relay_identity(clear_notifications: bool = true) -> void:
 		duels_flow.close()
 		ui.visible = true
 	if is_instance_valid(friend_presence): friend_presence.set_identity({})
+	_presence_gate.reset()
 	if purchases is Purchases: purchases.invalidate_review_access()
 	if clear_notifications and is_instance_valid(turn_notifications):
 		turn_notifications.invalidate_identity()
@@ -2568,7 +2572,11 @@ func _service_home_keepsakes(delta: float) -> void:
 	if mode == JourneyFlow.MODE_JOURNEY:
 		journey_flow.refresh_marks()
 	elif is_instance_valid(home_stage_view):
-		home_stage_view.set_keepsakes(_keepsake_earned())
+		# The ledger is read and compared only after it, a view or a tester's switch changed.
+		var keepsake_stamp := [home_stage_view.get_instance_id(), home_keepsakes.revision, TesterSwitches.shared().generation, TesterSwitches.shared().keepsakes(), str(api.player_id) if api != null else ""]
+		if keepsake_stamp != _home_keepsake_stamp:
+			_home_keepsake_stamp = keepsake_stamp
+			home_stage_view.set_keepsakes(_keepsake_earned())
 		if _home_hard_now() != _home_hard_stamp: _set_home_hard(home_stage_view)
 		var offer := overlay.get_node_or_null("HomeFullJourney") as Button
 		if offer != null: offer.visible = _full_journey_offered()
@@ -2909,15 +2917,21 @@ func _sync_live() -> void:
 	live_connection.api = api
 	live_connection.set_identity(_online_identity())
 
+var _presence_gate := ChangeGate.new()
+
 func _sync_presence() -> void:
 	if not is_instance_valid(friend_presence): return
-	friend_presence.set_identity(_online_identity())
-	var family := ""
+	var identity := _online_identity()
 	var room := ""
-	if is_instance_valid(relay_child) and relay_session != null:
-		family = "v2"
-		room = relay_session.last_room()
-	if family == "v2" and not RoomPartnerNames.presence_shown(room):
+	if is_instance_valid(relay_child) and relay_session != null: room = relay_session.last_room()
+	var shown := room.is_empty() or RoomPartnerNames.presence_shown(room)
+	# The binding (a room context, hashed) is rebuilt only when one of its inputs changes, never every frame.
+	var inputs := [friend_presence.get_instance_id(), identity, api.get_instance_id() if api != null else 0, room, shown, relay_session.get_instance_id() if relay_session != null else 0, relay_session.context_revision() if relay_session != null else [], shared_replays.get_instance_id() if shared_replays != null else 0]
+	if not _presence_gate.changed(inputs): return
+	friend_presence.set_identity(identity)
+	var family := ""
+	if not room.is_empty(): family = "v2"
+	if family == "v2" and not shown:
 		# A public duel's room never shows its partner's presence, so it reads none (the server answers it unread too).
 		friend_presence.monitor_room("", "")
 	elif family == "v2":

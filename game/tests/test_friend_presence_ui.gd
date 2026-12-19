@@ -43,6 +43,14 @@ func _room_ui(key: String) -> void:
 	duels._saved = kept
 	app._sync_presence()
 	_check(service._room == room_id, "and the same room reads it again once it is not public: " + key)
+	# A settled room rebuilds and hashes its binding once, not every frame.
+	var runs_before: int = app._presence_gate.runs
+	var context_before: RefCounted = service._room_context
+	for frame in 60: app._sync_presence()
+	_check(app._presence_gate.runs == runs_before and service._room_context == context_before, "A settled room's presence binding is not rebuilt per frame: " + key)
+	app.relay_session._evidence_revision += 1
+	app._sync_presence()
+	_check(app._presence_gate.runs == runs_before + 1 and service._room == room_id, "A changed room kind rebuilds it once: " + key)
 	preview.set_process(false)
 	preview.set_physics_process(false)
 	await process_frame

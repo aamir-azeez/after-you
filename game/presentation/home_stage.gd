@@ -81,6 +81,9 @@ const MOUSE_TAP := -2
 # Menus and chapter scenes are transient; this view lasts only this app session.
 static var _retained_view: Dictionary = {}
 var zoom_target := DEFAULT_SIZE
+## How many times the layout ran (tests count them).
+var layouts := 0
+var _layout_stamp: Array = []
 var zoom_size := DEFAULT_SIZE
 var _world: Node3D
 var _active: Callable
@@ -358,7 +361,38 @@ func _pill(node_name: String, text: String, icon: Texture2D) -> Button:
 static func _fit_pill(button: Button) -> void:
 	button.size = Vector2(ceilf(button.get_combined_minimum_size().x), PILL_HEIGHT)
 
+## What _layout reads that other code sets: this screen's geometry and mode,
+## the header actions it keeps clear of, and the size, visibility and text of the
+## controls it places. Equal to the last layout's means placing them again
+## would change nothing.
+func _layout_inputs() -> Array:
+	var inputs: Array = [size, global_position, zoom_target, _view().pan, _exploring, _hint.text]
+	for control: Control in [_reset, _explore_button, _explore_back, _react, _record_pill, _keepsake_box, _keepsake_content, _keepsake_count, _keepsake_status, _keepsake_title, _keepsake_variant_icons]:
+		if not is_instance_valid(control): continue
+		inputs.append(control.visible)
+		inputs.append(control.get_combined_minimum_size())
+	if is_instance_valid(_keepsake_title): inputs.append(_keepsake_title.text)
+	if is_instance_valid(_keepsake_count): inputs.append(_keepsake_count.text)
+	if is_instance_valid(_keepsake_status): inputs.append(_keepsake_status.text)
+	for action: Control in _header_actions:
+		var shown := is_instance_valid(action) and action.is_visible_in_tree()
+		inputs.append(shown)
+		if shown: inputs.append(action.get_global_rect())
+	return inputs
+
+## The per-frame layout: places everything only when an input of it changed
+## since the last time (`layouts` counts the runs, for tests).
+func _layout_if_changed() -> void:
+	if not is_instance_valid(_reset) or not is_instance_valid(_hint): return
+	if _layout_inputs() == _layout_stamp: return
+	_layout()
+
 func _layout() -> void:
+	layouts += 1
+	_place_everything()
+	_layout_stamp = _layout_inputs()
+
+func _place_everything() -> void:
 	if not is_instance_valid(_reset): return
 	var rect := _stage_rect()
 	_reset.visible = not is_equal_approx(zoom_target,_base_size()) or not _view().pan.is_zero_approx()
@@ -844,7 +878,7 @@ func _process(delta: float) -> void:
 	if _exploring:
 		for node: CanvasItem in _explore_hidden:
 			if is_instance_valid(node) and node.visible: node.visible = false
-	_layout()
+	_layout_if_changed()
 	# Settled sizes stop changing, so a still camera draws nothing new.
 	if _world.reduced_motion or absf(zoom_size-zoom_target) < 0.001: zoom_size = zoom_target
 	else: zoom_size = lerpf(zoom_size,zoom_target,1.0-exp(-12.0*step))
