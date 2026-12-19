@@ -177,7 +177,7 @@ func _chapter_cover() -> void:
 	viewport.add_child(preview)
 	await _frames(3)
 	_check(not viewport.disable_3d, "A chapter draws its world")
-	for field: String in ["_safety_screen", "_redo_screen"]:
+	for field: String in ["_redo_screen"]:
 		var screen := CanvasLayer.new()
 		preview.set(field, screen)
 		await _frames(2)

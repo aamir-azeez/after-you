@@ -64,6 +64,29 @@ static func group(parent: VBoxContainer, separation: int) -> VBoxContainer:
 	parent.add_child(column)
 	return column
 
+## Whether `node` draws anything a divider could set apart: a visible control that is not a divider, an empty line
+## or a column with nothing in it.
+static func has_content(node: Node) -> bool:
+	if not node is Control or not (node as Control).visible or node is HSeparator: return false
+	if node is Label: return not (node as Label).text.is_empty()
+	if node is Button or not node is Container: return true
+	for child: Node in node.get_children():
+		if has_content(child): return true
+	return false
+
+## Adds a divider to the panel column `card` only where it sets one section apart from another: something drawn
+## above it, and no divider already last. Empty or hidden sections leave no line behind. Returns the divider, or
+## null when none was needed.
+static func divide(card: Container) -> HSeparator:
+	var last: Node = null
+	for child: Node in card.get_children():
+		if child is HSeparator or has_content(child): last = child
+	if last == null or last is HSeparator: return null
+	var line := HSeparator.new()
+	line.name = "RoomPanelDivider"
+	card.add_child(line)
+	return line
+
 ## A result line under Copy or Share, hidden until a result arrives.
 static func feedback_label(label_name: String) -> Label:
 	# set_feedback shows it with its text.

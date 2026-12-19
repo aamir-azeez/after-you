@@ -68,7 +68,7 @@ func _run() -> void:
 	if flag!=null: flag.pressed.emit()
 	await _settle()
 	_check(preview.mode=="safety" and is_instance_valid(preview._report_popup),"The flag opens the report pop-up")
-	_check(is_instance_valid(preview._report_popup) and preview._report_popup.find_child("Reason_harassment",true,false)!=null and not is_instance_valid(preview._safety_screen),"The flag opens on the reasons, not the community page")
+	_check(is_instance_valid(preview._report_popup) and preview._report_popup.find_child("Reason_harassment",true,false)!=null and not is_instance_valid(preview._block_popup),"The flag opens on the reasons, not the community page")
 	if is_instance_valid(preview._report_popup):
 		preview._report_popup.go_back()
 		await _settle()

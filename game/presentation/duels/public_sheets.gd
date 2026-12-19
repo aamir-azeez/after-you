@@ -9,7 +9,6 @@ extends RefCounted
 ##   once the duel is over. The server has no route for a face outside a turn,
 ##   so a face picked here only sets the default face your next turn's pill
 ##   offers (services/end_reaction_store.gd use_last); nothing is sent.
-## - block(): what blocking does: leaving the duel when it's your partner.
 ## - report(): the six report reasons, as the community rules list them.
 ## The flow (public_duels_flow.gd) does every request; a card only says what
 ## was tapped. Each card closes itself before its action runs.
@@ -28,7 +27,6 @@ const OfflineHold = preload("res://presentation/offline_hold.gd")
 const FACES_ICON = preload("res://assets/ui/social/users.svg")
 const NAME_ICON = preload("res://assets/ui/social/user.svg")
 const FLAG_ICON = preload("res://assets/ui/room/flag.svg")
-const INFO_ICON = preload("res://assets/ui/social/info.svg")
 const WIDE := 620.0
 
 ## The first time public duels are used with the switch off, or before the community
@@ -102,24 +100,6 @@ static func stranger(root: Control, who: Dictionary, _settings: Dictionary, acti
 	add.call("PublicBlock", PlayerCopy.PUBLIC_BLOCK, "block")
 	if who.get("over", false) and not who.get("friend_sent", false): add.call("PublicAddFriend", PlayerCopy.PUBLIC_ADD_FRIEND, "befriend")
 	modal.refresh_focus_order()
-	return modal
-
-## What a block does (board 6.4): `partner` true leaves the duel. confirm() runs after the card closes.
-static func block(root: Control, name: String, partner: bool, confirm: Callable) -> Control:
-	var modal := Modal.open(root, "PublicBlockCard", PlayerCopy.PUBLIC_BLOCK_TITLE % name)
-	modal.widen(WIDE)
-	modal.label(PlayerCopy.PUBLIC_BLOCK_LINE % [name, name], 18).add_theme_color_override("font_color", UiTokens.SOFT)
-	if partner:
-		modal.content.add_child(_point(INFO_ICON, PlayerCopy.PUBLIC_BLOCK_PARTNER % name))
-		modal.content.add_child(_point(INFO_ICON, PlayerCopy.PUBLIC_BLOCK_PAID))
-	else:
-		modal.content.add_child(_point(INFO_ICON, PlayerCopy.PUBLIC_BLOCK_OTHER % name))
-	modal.content.add_child(_point(INFO_ICON, PlayerCopy.PUBLIC_BLOCK_UNDO))
-	var go: Button = modal.add_actions(PlayerCopy.PUBLIC_BLOCK_LEAVE if partner else PlayerCopy.PUBLIC_BLOCK, func() -> void:
-		modal.close(false)
-		confirm.call(), PlayerCopy.DUELS_NOT_NOW)
-	go.name = "PublicBlockConfirm"
-	OfflineHold.hold_online(go)
 	return modal
 
 ## The Reactions grid inside the card (board 6.3): your reaction slots in your colour, as every

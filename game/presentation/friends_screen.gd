@@ -19,6 +19,7 @@ const USERS_ICON = preload("res://assets/ui/social/users.svg")
 const PENCIL_ICON = preload("res://assets/ui/social/pencil-simple.svg")
 const CHECK_ICON = preload("res://assets/ui/check.svg")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
+const BlockPopup = preload("res://presentation/block_popup.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const Usernames = preload("res://services/usernames.gd")
 const InviteShare = preload("res://services/invite_share.gd")
@@ -443,7 +444,7 @@ func _render() -> void:
 		choices.add_theme_constant_override("separation",12)
 		confirmation.add_child(choices)
 		_online(_button("Decline" if request else "Remove",func(): _act("remove",_remove),not _busy,choices))
-		if block_player.is_valid(): _secondary(_online(_button("Block",func(): _act("block",_remove),not _busy,choices)))
+		if block_player.is_valid(): _secondary(_online(_button("Block",func(): _ask_block(_remove),not _busy,choices)))
 		_secondary(_button("Cancel",func(): _remove = {}; _render(),not _busy,choices))
 		_update_countdowns()
 		return
@@ -1249,6 +1250,11 @@ func _say(text: String, news: bool = false) -> void:
 func _forget_peer(peer: Dictionary) -> void:
 	if is_instance_valid(notification_transport): notification_transport.set_hosting_friend(str(peer.player_id),false)
 	_nicknames.clear_friend(str(_context.get("base_url","")),str(_context.get("player_id","")),str(peer.get("player_id","")))
+
+## Block on the remove card asks in the shared block pop-up first; its Block sends the row through the block path.
+func _ask_block(peer: Dictionary) -> void:
+	if _busy or (is_instance_valid(_modal) and not _modal.is_queued_for_deletion()) or not block_player.is_valid(): return
+	_modal = BlockPopup.open(self, _display_name(str(peer.get("player_id", ""))), _act.bind("block", peer)).modal
 
 func _act(action: String, peer: Dictionary = {}) -> void:
 	# Enter in the code field and a tap kept for after a refresh come here too, past the greyed buttons.

@@ -173,7 +173,6 @@ const KNOWN_FAILURES := {
 	"offline:res://presentation/photo_transfer_screen.gd": "unowned (shared-paths audit): the transfer screen's buttons stay live offline",
 	"offline:res://presentation/platform_games_flow.gd": "unowned (shared-paths audit): the Settings row and its link and restore buttons never grey",
 	"offline:res://presentation/account_flow.gd": "unowned (shared-paths audit): recovery and delete confirmations stay live offline",
-	"offline:res://presentation/safety_screen.gd": "unowned (shared-paths audit): unblock and report buttons stay live offline",
 	"offline:res://presentation/shared_replay_view.gd": "unowned (shared-paths audit): report and block in a replay stay live offline",
 	"offline:res://presentation/notification_flow.gd": "unowned (shared-paths audit): a room alert tapped offline says the room could not be opened on every retry",
 }
@@ -590,6 +589,7 @@ func _initialize() -> void:
 	_leaderboard_icon()
 	_close_x()
 	_report_popup()
+	_block_popup()
 	_card_frame()
 	_duel_times()
 	_cosmetic_prices()
@@ -666,6 +666,24 @@ func _report_popup() -> void:
 		if path not in REPORT_CODE_HOMES: _check(not source.contains("\"child_safety\""), "%s names the report reason codes: they live in ReportPopup.REASONS" % path)
 		_check(not source.contains("Other inappropriate content") and not source.contains("SAFETY_SCREEN_25F225BDB8EB"), "%s keeps the old report page's words: the pop-up says Something else" % path)
 		if path != "res://presentation/safety_screen.gd": _check(_found("open_on\\s*=\\s*\"report\"|\\.friend_id\\s*=\\s*friend\\b|\\.seat_report\\s*=", source) == 0 or path == "res://presentation/chapter_controls.gd", "%s opens the old report page: use ReportPopup" % path)
+
+## Every block of a room partner or a friend goes through the one shared pop-up (presentation/block_popup.gd): each entry
+## point opens it, and no other script words its question. The old block page (safety_screen.gd) is gone.
+const BLOCK_ENTRIES := {
+	"res://presentation/profile_page.gd": "a friend's or stranger's overview Block",
+	"res://relay_preview.gd": "a room panel's Block",
+	"res://presentation/friends_screen.gd": "a friend's remove card Block",
+	"res://presentation/duels/public_duels_flow.gd": "a duel stranger's card Block",
+}
+func _block_popup() -> void:
+	for path: String in BLOCK_ENTRIES:
+		_check(_found("BlockPopup\\.open\\(", str(_sources.get(path, ""))) >= 1, "%s (%s) opens the shared BlockPopup" % [path, BLOCK_ENTRIES[path]])
+	for path: String in _sources:
+		if path == "res://presentation/block_popup.gd": continue
+		var source: String = _sources[path]
+		_check(not source.contains("PROFILE_BLOCK_TITLE") or path == "res://presentation/player_copy.gd", "%s words the block question itself: it is BlockPopup's" % path)
+		_check(not source.contains("PublicBlockCard") and not source.contains("PublicBlockConfirm"), "%s has its own block card: BlockPopup asks" % path)
+		_check(_found("open_on\\s*=\\s*\"block\"", source) == 0, "%s opens the old block page: use BlockPopup" % path)
 
 ## Every card the player can dismiss wears the one shared top-right X (kit/close_x.gd): the modal builds it
 ## in, and the cards built another way pin it. No other script draws its own ModalClose.

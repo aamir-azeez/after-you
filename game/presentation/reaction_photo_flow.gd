@@ -462,10 +462,10 @@ func _share() -> void:
 		_checking_rules = false
 		if not _current(generation): return
 		if not checked or not safety.terms_accepted:
-			_terms_screen = SafetyScreen.new(safety, {}, func():
+			_terms_screen = SafetyScreen.new(safety, func():
 				_terms_screen = null
 				if _current(generation): _show_card()
-			, Callable(), true)
+			, true)
 			add_child(_terms_screen)
 			return
 		if not _preview_matches_selection(): _show_card(PlayerCopy.REACTION_PHOTO_FLOW_6A7F3CBB1BFE); return

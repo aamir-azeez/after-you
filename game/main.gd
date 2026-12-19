@@ -2825,7 +2825,7 @@ func _open_safety(return_to: String = "settings") -> void:
 	safety_return = return_to
 	mode = "safety"
 	ui.visible = false
-	safety_screen = SafetyScreen.new(Safety.new(api, _relay_identity, null, Callable(), _room_context_factory()), {}, _close_safety, _blocked_safety)
+	safety_screen = SafetyScreen.new(Safety.new(api, _relay_identity, null, Callable(), _room_context_factory()), _close_safety)
 	add_child(safety_screen)
 
 func _close_safety() -> void:
@@ -2833,12 +2833,6 @@ func _close_safety() -> void:
 	ui.visible = true
 	if safety_return == "account": settings_flow.show_settings(SettingsFlow.ACCOUNT)
 	else: settings_flow.show_settings(SettingsFlow.ABOUT)
-
-func _blocked_safety() -> void:
-	safety_screen = null
-	ui.visible = true
-	_return_to_room_hub()
-
 
 func _identity_context() -> String:
 	if not _relay_identity().ready: return ""
