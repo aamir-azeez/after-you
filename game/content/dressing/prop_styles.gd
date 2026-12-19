@@ -137,6 +137,9 @@ const SLOTS := {
 	"bridge_sound": {"rope": {}, "water": {}},
 	"raft": {"logs": {}},
 	"ladder": {"rope": {}},
+	# What lets a pull-up ladder down (kit/pieces/ladder.gd): nothing drawn, or a pressure plate on the
+	# landing at its foot joined to the roller by a cord. Only the look; a pip at the foot does it either way.
+	"ladder_pull": {"none": {}, "plate": {}},
 	# What a crossing that needs both hands looks like (carried_items.gd
 	# hands_routes, minus the stepping stones): the shared ladder everywhere
 	# ("ladder": a laid ladder over a gap, the standing one up a climb, a pull-up
@@ -179,14 +182,14 @@ const SLOTS := {
 
 ## Slots that pick a kit piece's look rather than a prop to stand: the resolved
 ## dressing carries the pick as a field of the same name ("tag": "stone_tile").
-const LOOK_SLOTS := ["tag", "barrier", "lever", "selector", "pad", "ball_pad", "goal", "lift", "deck", "bridge_sound", "raft", "ladder", "leap", "fog", "spillway", "carried_item", "current", "pulley", "seabed", "item_spot", "swing", "span", "link", "mirror"]
+const LOOK_SLOTS := ["tag", "barrier", "lever", "selector", "pad", "ball_pad", "goal", "lift", "deck", "bridge_sound", "raft", "ladder", "ladder_pull", "leap", "fog", "spillway", "carried_item", "current", "pulley", "seabed", "item_spot", "swing", "span", "link", "mirror"]
 
 ## The pick for a slot that neither the theme nor the level names.
 const DEFAULT_PICKS := {
 	"lamp": "lantern", "tree": "orchard", "shrub": "flowering", "trim": "flowers", "scatter": "tufts",
 	"bank": "meadow", "fence": "hedge", "railing": "picket", "bench": "bench", "path": "stones",
 	"clutter": "crates", "landmark": "cottage", "wall_hanging": "shelf", "tag": "painted_tile", "barrier": "rope",
-	"lever": "plain", "selector": "plain", "pad": "board", "ball_pad": "woven_mat", "goal": "bell", "lift": "plain", "deck": "plank", "bridge_sound": "rope", "raft": "logs", "ladder": "rope", "leap": "ladder", "fog": "mist", "spillway": "trickle", "carried_item": "parcel", "current": "ripples", "pulley": "lantern_hook", "seabed": "sand", "item_spot": "none", "swing": "crane_bucket", "span": "plank", "mirror": "post", "link": "workshop",
+	"lever": "plain", "selector": "plain", "pad": "board", "ball_pad": "woven_mat", "goal": "bell", "lift": "plain", "deck": "plank", "bridge_sound": "rope", "raft": "logs", "ladder": "rope", "ladder_pull": "none", "leap": "ladder", "fog": "mist", "spillway": "trickle", "carried_item": "parcel", "current": "ripples", "pulley": "lantern_hook", "seabed": "sand", "item_spot": "none", "swing": "crane_bucket", "span": "plank", "mirror": "post", "link": "workshop",
 }
 
 ## Kinds drawn along "from" to "to" by themselves; any other kind given a line

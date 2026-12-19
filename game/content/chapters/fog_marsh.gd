@@ -66,6 +66,6 @@ const DATA := {
 	# Each block's own looks (content/blocks/defaults.gd), and the pieces no
 	# block styles: the stepping stones, and the post office lantern.
 	"block_source": ["res://core/journey/fog_marsh_catalog.gd", "source"],
-	"piece_styles": {"reed-stones": "stones", "swirl-stones": "stones", "home-lantern": "lantern", "desk": "desk", "pan": "pad", "top-pan": "pad", "current": "valve"},
+	"piece_styles": {"reed-stones": "stones", "swirl-stones": "stones", "home-lantern": "lantern", "desk": "desk", "pan": "pad", "top-pan": "pad", "current": "valve", "rope-ladder": "plate"},
 	"server": {"flag": "FOG_MARSH_CHAPTER_ENABLED", "max_branches": 7},
 }
