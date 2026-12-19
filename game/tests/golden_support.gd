@@ -25,6 +25,8 @@ const Families = preload("res://services/chapter_families.gd")
 const GOLDEN_DIR := "res://tests/fixtures/golden/"
 const WRITE_ARGUMENT := "--write-golden"
 const WRITE_ENV := "AFTER_YOU_WRITE_GOLDEN"
+## Most differing paths listed per golden failure (and per fingerprint node dump).
+const MAX_DIFFERENCES := 300
 
 ## Chapters whose registry outputs, replays, worlds and sounds are pinned.
 const GOLDEN_KEYS: Array[String] = ["first-steps@2", "relay-isles@3", "high-and-low@2", "rolling-home@2", "a-house-for-two@2", "conservatory@2", "the-wishing-well@2", "long-way-home@3", "sleeping-lighthouse@3", "turn-of-the-tide@3", "the-falls@1", "fog-marsh@1"]
@@ -123,11 +125,11 @@ static func check(name: String, value: Dictionary, advisory: Array = []) -> Dict
 			for key: Variant in _union(old, now):
 				if old.get(key) == now.get(key): continue
 				var differences: Array[String] = []
-				difference(old.get(key), now.get(key), "", differences, 12)
+				difference(old.get(key), now.get(key), "", differences, MAX_DIFFERENCES)
 				target.append("Chapter %s differs from golden %s: %s" % [key, name, "; ".join(differences)])
 		else:
 			var differences: Array[String] = []
-			difference(old, now, "", differences, 12)
+			difference(old, now, "", differences, MAX_DIFFERENCES)
 			target.append("Section %s differs from golden %s: %s" % [section, name, "; ".join(differences)])
 	result.ok = result.messages.is_empty()
 	return result

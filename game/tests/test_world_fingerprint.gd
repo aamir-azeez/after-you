@@ -119,15 +119,19 @@ func _check_split() -> void:
 	for key: String in Golden.GOLDEN_KEYS:
 		_check(counted.get(key, 0) == 1, "Pinned chapter %s is fingerprinted in exactly one suite (SUITES in tests/test_world_fingerprint.gd)" % key)
 
-## On a mismatch, replays the differing passes with node lines kept and prints
-## the current lines of every changed top-level branch, so a CI-only failure
-## can be diffed against a local AFTER_YOU_FINGERPRINT_DUMP in one round.
+## On a mismatch, replays the differing passes with node lines kept and prints,
+## per changed scenario, the golden and actual hash of each changed top-level
+## branch, then the actual node lines of those branches (path, class and every
+## property by name), up to Golden.MAX_DIFFERENCES per chapter. The golden keeps
+## branch hashes only; to see the golden value of a property, diff against a
+## local AFTER_YOU_FINGERPRINT_DUMP of the commit that last passed.
 func _explain(golden: String, chapters: Dictionary) -> void:
 	var path := Golden.GOLDEN_DIR + golden
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
 	if not parsed is Dictionary or not parsed.get("chapters") is Dictionary: return
 	for key: String in chapters:
-		var printed := 0
+		var listed := 0
+		var total := 0
 		for pass_name: String in ["normal", "reduced"]:
 			var now: Dictionary = chapters[key].get(pass_name, {})
 			var before: Dictionary = parsed.chapters.get(key, {}).get(pass_name, {})
@@ -138,11 +142,17 @@ func _explain(golden: String, chapters: Dictionary) -> void:
 				var branches: Dictionary = {}
 				var old_branches: Dictionary = old.get("subtrees", {})
 				for slot: String in now[scenario].subtrees:
-					if str(old_branches.get(slot, "")) != str(now[scenario].subtrees[slot]): branches[slot.get_slice("#", 0)] = true
+					var golden_hash := str(old_branches.get(slot, "missing"))
+					var actual_hash := str(now[scenario].subtrees[slot])
+					if golden_hash == actual_hash: continue
+					branches[slot.get_slice("#", 0)] = true
+					print("FINGERPRINT BRANCH %s %s %s %s golden %s actual %s" % [key, pass_name, scenario, slot, golden_hash, actual_hash])
 				for slot: String in old_branches:
-					if not now[scenario].subtrees.has(slot): branches[slot.get_slice("#", 0)] = true
+					if now[scenario].subtrees.has(slot): continue
+					branches[slot.get_slice("#", 0)] = true
+					print("FINGERPRINT BRANCH %s %s %s %s golden %s actual missing" % [key, pass_name, scenario, slot, str(old_branches[slot])])
 				wanted[scenario] = branches
-				print("FINGERPRINT DIFF %s %s %s branches %s story_camera %s" % [key, pass_name, scenario, JSON.stringify(branches.keys()), JSON.stringify(now[scenario].story_camera)])
+				print("FINGERPRINT DIFF %s %s %s branches %s nodes golden %s actual %s hash golden %s actual %s story_camera %s" % [key, pass_name, scenario, JSON.stringify(branches.keys()), int(old.get("nodes", -1)), now[scenario].nodes, str(old.get("hash", "missing")).substr(0, 16), str(now[scenario].hash).substr(0, 16), JSON.stringify(now[scenario].story_camera)])
 			if wanted.is_empty() or not _stages.has(key): continue
 			_collect = true
 			_captured.clear()
@@ -152,9 +162,11 @@ func _explain(golden: String, chapters: Dictionary) -> void:
 				for line: String in _captured.get("%s %s" % [pass_name, scenario], []):
 					var parts := line.get_slice(" ", 0).split("/")
 					if parts.size() < 3 or not wanted[scenario].has(parts[2]): continue
-					if printed >= 400: break
+					total += 1
+					if listed >= Golden.MAX_DIFFERENCES: continue
 					print("FINGERPRINT NOW %s %s %s %s" % [key, pass_name, scenario, line])
-					printed += 1
+					listed += 1
+		if total > listed: print("FINGERPRINT NOW %s: %d nodes in changed branches, first %d listed" % [key, total, listed])
 
 func _hashes(pass_result: Dictionary) -> Dictionary:
 	var result: Dictionary = {}
@@ -339,15 +351,16 @@ func _fingerprint(world: Node3D, key: String, reduced: bool, scenario: String) -
 			file.store_string("\n".join(PackedStringArray(lines)) + "\n")
 			file.close()
 	var result := {"hash": top.hash, "order_hash": top.order, "nodes": top.count, "classes": classes, "subtrees": subtrees,
-		"camera": _describe(camera, cache) if is_instance_valid(camera) else "", "story_camera": story}
+		"camera": _signature(_describe(camera, cache)) if is_instance_valid(camera) else "", "story_camera": story}
 	_fingerprint_usec += Time.get_ticks_usec() - started
 	return result
 
 ## Returns {hash, order, count, children: [[name, hash]]} for node and its subtree.
 func _node(node: Node, cache: Dictionary, classes: Dictionary, lines: Array, path: String) -> Dictionary:
-	var own := _describe(node, cache)
+	var props := _describe(node, cache)
+	var own := _signature(props)
 	var here := path + "/" + _name(node)
-	if _collect or not _dump_root.is_empty(): lines.append(here + " " + own)
+	if _collect or not _dump_root.is_empty(): lines.append(here + " " + JSON.stringify(props))
 	classes[node.get_class()] = int(classes.get(node.get_class(), 0)) + 1
 	var hashes: Array = []
 	var ordered: Array = []
@@ -374,37 +387,42 @@ func _name(node: Node) -> String:
 	if name.begins_with(copied) and name.substr(copied.length()).is_valid_int(): return "@" + node.get_class()
 	return name
 
-func _describe(node: Node, cache: Dictionary) -> String:
-	var fields: Array = [node.get_class(), _name(node)]
+## Named properties of one node, in hash order. _signature joins the values
+## (the fingerprint hashes that string); a dump keeps the names so a diff reads.
+func _describe(node: Node, cache: Dictionary) -> Dictionary:
+	var props: Dictionary = {"class": node.get_class(), "name": _name(node)}
 	if node is Node3D:
-		fields.append_array([node.visible, _value(node.global_transform, 0)])
+		props.merge({"visible": node.visible, "global_transform": _value(node.global_transform, 0)})
 	if node is GeometryInstance3D:
-		fields.append_array([node.cast_shadow, _value(node.transparency, 0), _resource(node.material_override, cache, 0), _resource(node.material_overlay, cache, 0)])
+		props.merge({"cast_shadow": node.cast_shadow, "transparency": _value(node.transparency, 0), "material_override": _resource(node.material_override, cache, 0), "material_overlay": _resource(node.material_overlay, cache, 0)})
 	if node is MeshInstance3D:
-		fields.append(_resource(node.mesh, cache, 0))
+		props["mesh"] = _resource(node.mesh, cache, 0)
 		var surfaces: Array = []
 		for index in range(node.get_surface_override_material_count()): surfaces.append(_resource(node.get_surface_override_material(index), cache, 0))
-		fields.append(surfaces)
+		props["surfaces"] = surfaces
 	if node is MultiMeshInstance3D:
-		fields.append(_multimesh(node.multimesh, cache))
+		props["multimesh"] = _multimesh(node.multimesh, cache)
 	if node is Label3D:
-		fields.append_array([node.text, node.font_size, _value(node.pixel_size, 0), node.outline_size, _value(node.modulate, 0), _value(node.outline_modulate, 0),
-			node.billboard, node.no_depth_test, node.double_sided, node.fixed_size, node.horizontal_alignment, node.vertical_alignment, _value(node.width, 0), node.render_priority, node.outline_render_priority, _resource(node.font, cache, 0)])
+		props.merge({"text": node.text, "font_size": node.font_size, "pixel_size": _value(node.pixel_size, 0), "outline_size": node.outline_size, "label_modulate": _value(node.modulate, 0), "outline_modulate": _value(node.outline_modulate, 0),
+			"billboard": node.billboard, "no_depth_test": node.no_depth_test, "double_sided": node.double_sided, "fixed_size": node.fixed_size, "horizontal_alignment": node.horizontal_alignment, "vertical_alignment": node.vertical_alignment, "width": _value(node.width, 0), "render_priority": node.render_priority, "outline_render_priority": node.outline_render_priority, "font": _resource(node.font, cache, 0)})
 	if node is SpriteBase3D:
-		fields.append_array([_value(node.modulate, 0), _value(node.pixel_size, 0), node.billboard])
-		if node is Sprite3D: fields.append(_resource(node.texture, cache, 0))
+		props.merge({"modulate": _value(node.modulate, 0), "sprite_pixel_size": _value(node.pixel_size, 0), "sprite_billboard": node.billboard})
+		if node is Sprite3D: props["texture"] = _resource(node.texture, cache, 0)
 	if node is Light3D:
-		fields.append_array([_value(node.light_color, 0), _value(node.light_energy, 0), _value(node.light_indirect_energy, 0), node.shadow_enabled])
-		if node is DirectionalLight3D: fields.append(_value(node.directional_shadow_max_distance, 0))
-		if node is OmniLight3D: fields.append_array([_value(node.omni_range, 0), _value(node.omni_attenuation, 0)])
-		if node is SpotLight3D: fields.append_array([_value(node.spot_range, 0), _value(node.spot_angle, 0)])
+		props.merge({"light_color": _value(node.light_color, 0), "light_energy": _value(node.light_energy, 0), "light_indirect_energy": _value(node.light_indirect_energy, 0), "shadow_enabled": node.shadow_enabled})
+		if node is DirectionalLight3D: props["directional_shadow_max_distance"] = _value(node.directional_shadow_max_distance, 0)
+		if node is OmniLight3D: props.merge({"omni_range": _value(node.omni_range, 0), "omni_attenuation": _value(node.omni_attenuation, 0)})
+		if node is SpotLight3D: props.merge({"spot_range": _value(node.spot_range, 0), "spot_angle": _value(node.spot_angle, 0)})
 	if node is WorldEnvironment:
-		fields.append(_resource(node.environment, cache, 0))
+		props["environment"] = _resource(node.environment, cache, 0)
 	if node is Camera3D:
-		fields.append_array([node.projection, _value(node.size, 0), _value(node.fov, 0), _value(node.h_offset, 0), _value(node.v_offset, 0), node.keep_aspect, _value(node.near, 0), _value(node.far, 0), node.current])
+		props.merge({"projection": node.projection, "size": _value(node.size, 0), "fov": _value(node.fov, 0), "h_offset": _value(node.h_offset, 0), "v_offset": _value(node.v_offset, 0), "keep_aspect": node.keep_aspect, "near": _value(node.near, 0), "far": _value(node.far, 0), "current": node.current})
 	if node is GPUParticles3D or node is CPUParticles3D:
-		fields.append_array([node.emitting, node.amount, _value(node.lifetime, 0)])
-	return JSON.stringify(fields)
+		props.merge({"emitting": node.emitting, "amount": node.amount, "lifetime": _value(node.lifetime, 0)})
+	return props
+
+func _signature(props: Dictionary) -> String:
+	return JSON.stringify(props.values())
 
 ## Quantised, platform-stable values: lengths and factors to 1/1000, colours to 1/255.
 func _value(value: Variant, depth: int) -> Variant:
