@@ -244,11 +244,11 @@ func trigger() -> Dictionary:
 func ride_start(_state: Dictionary, from: Vector3) -> Variant:
 	return start_in(trigger().area, from)
 
-## The house, the ledge's post, the steps, the pool with the wheel and plank,
+## The house with its porch, the ledge's post, the steps, the pool with the wheel and plank,
 ## the wheel's pit wall and the trough's post, the tank; the together post;
 ## Hard's footing and the bridge over the gap to it.
 func solids(state: Dictionary) -> Array[Rect2]:
-	var result: Array[Rect2] = [Rect2(-2.75, -0.7, 1.05, 1.3), Rect2(-1.25, 0.31, 0.1, 0.1), Rect2(-1.62, 0.93, 0.36, 1.16),
+	var result: Array[Rect2] = [Rect2(-2.75, -0.7, 1.05, 1.8), Rect2(-1.25, 0.31, 0.1, 0.1), Rect2(-1.62, 0.93, 0.36, 1.16),
 		Rect2(-1.2, -0.47, 2.95, 1.75), Rect2(-1.1, -0.8, 2.3, 0.27), Rect2(0.0, -1.5, 0.7, 0.7)]
 	if state.get("together", false): result.append(Rect2(1.88, 1.18, 0.14, 0.14))
 	if state.get("hard", false): result.append_array([Rect2(-0.48, 1.44, 0.96, 0.4), Rect2(-0.42, 1.26, 0.84, 0.2)])
