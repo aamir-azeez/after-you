@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { ApiError, HASH_PATTERN, IDEMPOTENCY_PATTERN, ID_PATTERN, canonicalJson, digest, equalHash, fail, object, ok, text, type Outcome } from "./protocol";
 import { KNOWN_TERMS_VERSIONS, TERMS_VERSION, termsCovered } from "./public-policy";
-import { ERASURE_SCHEMA, checkedErasure, erasureReceipt, readErasure, requestProviderErasure, writeErasure } from "./account-erasure";
+import { ERASURE_SCHEMA, checkedErasure, erasureReceipt, readErasure, requestProviderErasure, writeErasure, type ErasureJob } from "./account-erasure";
 import { isAlarmMetadataTable } from "./notification-storage";
 import { answerWhileBlank, openLazyStorage } from "./lazy-storage";
 import { LEGACY_STAGE_COUNT, MAX_ROOM_STAGES } from "./v2/chapter-types";
@@ -27,6 +27,19 @@ export const REPORT_TTL = 90 * 86400000;
  */
 export const ERASURE_FAST_ATTEMPTS = 8;
 export const ERASURE_STALLED_RETRY_MS = 86_400_000;
+/**
+ * A completed deletion's receipt (owner id, device hash, Player object id: all pseudonymous) lets the deleting phone's
+ * retries and acknowledgement still pass. The phone acknowledges at once, which removes it; a phone that never comes
+ * back has it removed by the alarm ERASURE_RECEIPT_DAYS after the deletion was asked for, and never sooner than
+ * ERASURE_RECEIPT_MIN_DAYS after it completed. An acknowledgement after that is a harmless repeat (acknowledgeDeletion).
+ */
+export const ERASURE_RECEIPT_DAYS = 30;
+export const ERASURE_RECEIPT_MIN_DAYS = 7;
+const DAY_MS = 86_400_000;
+/** When a completed receipt's alarm may remove it. */
+export function erasureReceiptExpiry(job: ErasureJob, completedAt = job.created_at): number {
+  return Math.max(job.created_at + ERASURE_RECEIPT_DAYS * DAY_MS, completedAt + ERASURE_RECEIPT_MIN_DAYS * DAY_MS);
+}
 export const REPORT_INBOX_ROWS = 1000;
 export const OPEN_REPORT_CAP = 900;
 export const REPORTS_PER_REPORTER = 10;
@@ -155,7 +168,12 @@ export class SafetyProfile extends DurableObject<Env> {
     await Promise.all([this.env.FRIEND_ROOM_EVENTS.getByName(owner).revoke(peer), this.env.FRIEND_ROOM_EVENTS.getByName(peer).revoke(owner)].map(operation => operation.catch(() => undefined)));
   }
   eraseOwner(owner: string): void { this.read(owner); const job = readErasure(this.ctx.storage); if (job && job.owner !== owner) throw new ApiError(409, "invalid_erasure_owner"); this.ctx.storage.sql.exec("DELETE FROM safety_profile"); }
-  deletionReceipt(owner: string, deviceHash: string): boolean { return erasureReceipt(this.ctx.storage, owner, deviceHash); }
+  /** A receipt kept by an older server has no expiry alarm yet; the deleting phone's retry that meets it gives it one. */
+  async deletionReceipt(owner: string, deviceHash: string): Promise<boolean> {
+    if (!erasureReceipt(this.ctx.storage, owner, deviceHash)) return false;
+    await this.expireReceipt(readErasure(this.ctx.storage)!, false);
+    return true;
+  }
   async acknowledgeDeletion(owner: string, deviceHash: string): Promise<Outcome<{ schema_version: 1; acknowledged: true }>> {
     text(owner, ID_PATTERN); text(deviceHash, HASH_PATTERN);
     // A deletion of more than 60 rooms answers 200 while the Player's alarm is
@@ -187,7 +205,7 @@ export class SafetyProfile extends DurableObject<Env> {
     text(owner, ID_PATTERN); text(deviceHash, HASH_PATTERN); text(playerObjectId, HASH_PATTERN);
     let job = readErasure(this.ctx.storage);
     if (job && (job.owner !== owner || !equalHash(job.device_hash, deviceHash) || job.player_object_id !== playerObjectId)) return false;
-    if (job?.state === "complete") return true;
+    if (job?.state === "complete") { await this.expireReceipt(job, false); return true; }
     const target = this.env.PLAYERS.get(this.env.PLAYERS.idFromString(playerObjectId));
     if (!await target.deletionInProgress(owner) || !await target.authorize(deviceHash, true)) return false;
     job = readErasure(this.ctx.storage);
@@ -209,14 +227,14 @@ export class SafetyProfile extends DurableObject<Env> {
     const job = readErasure(this.ctx.storage); if (!job || job.owner !== owner || job.state === "pending") throw new ApiError(409, "erasure_not_accepted");
     if (job.state !== "complete") {
       job.state = "complete"; job.next_at = null;
-      await this.ctx.storage.transaction(async () => { writeErasure(this.ctx.storage, job); await this.ctx.storage.deleteAlarm(); });
+      await this.ctx.storage.transaction(async () => { writeErasure(this.ctx.storage, job); await this.ctx.storage.setAlarm(erasureReceiptExpiry(job, Date.now())); });
     }
   }
   async alarm(): Promise<void> { await this.processErasure(true); }
   private async processErasure(finishAccount: boolean): Promise<void> {
     if (this.erasureBusy) return;
     const job = readErasure(this.ctx.storage); if (!job) { await this.ctx.storage.deleteAlarm(); return; }
-    if (job.state === "complete") { await this.ctx.storage.deleteAlarm(); return; }
+    if (job.state === "complete") { await this.expireReceipt(job, finishAccount); return; }
     if (finishAccount && job.next_at !== null && job.next_at > Date.now()) { await this.ctx.storage.setAlarm(job.next_at); return; }
     this.erasureBusy = true;
     try {
@@ -245,10 +263,30 @@ export class SafetyProfile extends DurableObject<Env> {
       }
     } finally { this.erasureBusy = false; }
   }
+  /**
+   * A completed receipt: the alarm removes it once erasureReceiptExpiry has passed (the completion time is not stored, so a
+   * receipt whose alarm comes sooner is kept to the later of the two bounds a fresh look can know), else sets that alarm.
+   * Another path (an older receipt with no alarm, met on a retry) only sets it.
+   */
+  private async expireReceipt(job: ErasureJob, alarm: boolean): Promise<void> {
+    const due = erasureReceiptExpiry(job);
+    if (alarm && Date.now() >= due) {
+      await this.ctx.storage.transaction(async () => {
+        const current = readErasure(this.ctx.storage);
+        if (current?.state === "complete" && current.owner === job.owner && equalHash(current.device_hash, job.device_hash)) this.ctx.storage.sql.exec("DELETE FROM safety_erasure");
+        await this.ctx.storage.deleteAlarm();
+      });
+      return;
+    }
+    if (alarm) await this.ctx.storage.setAlarm(due);
+    // A receipt with no alarm yet (an older server's) is met by its phone's retry: it is kept at least ERASURE_RECEIPT_MIN_DAYS from now.
+    else if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(Math.max(due, Date.now() + ERASURE_RECEIPT_MIN_DAYS * DAY_MS));
+  }
   async exportSnapshot(owner: string): Promise<string> {
     const alarm = await this.ctx.storage.getAlarm(); knownSchema(this.ctx.storage, [PROFILE_SCHEMA, ERASURE_SCHEMA]);
     const erasure = readErasure(this.ctx.storage);
-    if (erasure && erasure.owner !== owner || alarm !== null && alarm !== erasure?.next_at) throw new ApiError(409, "unsupported_safety_alarm");
+    // A completed receipt's only alarm is its expiry, which a restore sets again.
+    if (erasure && erasure.owner !== owner || alarm !== null && alarm !== erasure?.next_at && erasure?.state !== "complete") throw new ApiError(409, "unsupported_safety_alarm");
     const checked = this.read(owner);
     const profile = this.ctx.storage.sql.exec("SELECT id FROM safety_profile").toArray().length ? checked : null;
     const payload = { format: "after-you-safety-profile", schema_version: 1, owner, profile, erasure };
@@ -276,7 +314,7 @@ export class SafetyProfile extends DurableObject<Env> {
           // A job past its fast tries is on its daily retry, so it gets its alarm too.
           if (erasure.next_at !== null && erasure.state !== "complete") {
             erasure.next_at = Math.max(Date.now() + 1000, erasure.next_at); await this.ctx.storage.setAlarm(erasure.next_at);
-          }
+          } else if (erasure.state === "complete") await this.ctx.storage.setAlarm(Math.max(Date.now() + 1000, erasureReceiptExpiry(erasure)));
           writeErasure(this.ctx.storage, erasure);
         }
         return ok({ restored: true });
@@ -295,7 +333,7 @@ answerWhileBlank(SafetyProfile, {
   blocks: owner => { text(owner, ID_PATTERN); return { schema_version: 1, blocked_players: [] }; },
   // Nobody wrote it, so nobody accepted any rules here.
   publicGate: owner => { text(owner, ID_PATTERN); return { accepted: false, blocked_players: [] }; },
-  deletionReceipt: () => false,
+  deletionReceipt: async () => false,
   // As a profile with empty tables answers: an erasure still running holds the acknowledgement (a blank profile is now usual,
   // since the block checks above no longer create one).
   acknowledgeDeletion: async function (this: unknown, owner: string, deviceHash: string) {
