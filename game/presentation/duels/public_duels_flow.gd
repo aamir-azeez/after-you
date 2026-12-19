@@ -237,7 +237,7 @@ func stranger(page: CanvasLayer, view: Dictionary, index: int, slot: int) -> voi
 	var over: bool = view.status != "running"
 	var actions := {
 		"report": func() -> void: page.hold_modal(ReportPopup.open(page, {"name": name, "send": func(reason: String) -> bool: return await _report(view, seat, reason)}, host()._toast).modal),
-		"block": func() -> void: page.hold_modal(BlockPopup.open(page, name, func() -> void: _block(page, view, seat), Callable(), block_note(partner, name)).modal),
+		"block": func() -> void: page.hold_modal(BlockPopup.open(page, name, func() -> void: _block(page, view, seat), Callable(), block_note(partner, name), false).modal),
 	}
 	if over: actions["befriend"] = func() -> void: _befriend(view, seat)
 	var who := {"name": name, "partner": partner, "color": "peach" if slot == 0 else "mint", "look": DuelModel.looks(view, index)[slot], "over": over,
