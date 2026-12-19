@@ -167,6 +167,7 @@ func _run() -> void:
 	await _sunshine_card()
 	await _convert_sheet(online)
 	await _spends(online)
+	await _convert_toast()
 	await _page()
 	_goal_steps()
 	await _toasts()
@@ -380,6 +381,43 @@ func _spends(online: Online) -> void:
 	flow.convert(parent)
 	_check(flow.sheet() != null and flow.sheet().name == "WardrobeShort", "Under one step, the short card opens")
 	flow._close_sheet()
+	host.free()
+
+## The convert toast names the Pollen the spend made, from the server's answer: 20 Fruits became 12,000 Pollen.
+## The receipt is the shape pollen/wardrobe.ts fruitSpend sends (the balance after, the Fruits and Pollen converted).
+func _convert_toast() -> void:
+	var server := Server.new()
+	var host := Host.new()
+	root.add_child(host)
+	var flow: Node = SpendFlow.new(host)
+	host.add_child(flow)
+	var parent := Control.new()
+	parent.size = Vector2(1561, 720)
+	host.overlay.add_child(parent)
+	flow.client = _client("convert_toast", _fruits("convert_toast", _part(20, 0)), server, 24000)
+	server.answer = {"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "spend", "kind": "convert", "id": "20", "pieces": [], "cost": 20.0,
+		"balance": 36000.0, "currency": "fruits", "fruit_balance": 0.0, "pollen": 12000.0}}
+	flow.convert(parent)
+	var sheet: Control = flow.sheet()
+	var more: Button = sheet.find_child("FruitConvertMore", true, false) if sheet != null else null
+	if more != null: more.pressed.emit()
+	var confirm: Button = sheet.find_child("FruitConvertConfirm", true, false) if sheet != null else null
+	if confirm != null: confirm.pressed.emit()
+	for i in range(8): await process_frame
+	_check(server.sent.size() == 1 and server.sent[0][2].kind == "convert" and server.sent[0][2].id == "20", "Converting 20 Fruits sends one convert: %s" % [server.sent])
+	_check(host.said.back() == "20 Fruits became 12,000 Pollen.", "The toast says the Pollen made, not 0: %s" % [host.said.back()])
+	# An answer without the `pollen` amount: the Pollen the balance went up by (48,000 less the 36,000 it was) is the amount.
+	flow.client = _client("convert_toast_gap", _fruits("convert_toast_gap", _part(20, 0)), server, 36000)
+	server.answer = {"ok": true, "status": 200, "data": {"schema_version": 1.0, "op": "spend", "kind": "convert", "id": "20", "pieces": [], "cost": 20.0,
+		"balance": 48000.0, "currency": "fruits", "fruit_balance": 0.0}}
+	flow.convert(parent)
+	sheet = flow.sheet()
+	more = sheet.find_child("FruitConvertMore", true, false) if sheet != null else null
+	if more != null: more.pressed.emit()
+	confirm = sheet.find_child("FruitConvertConfirm", true, false) if sheet != null else null
+	if confirm != null: confirm.pressed.emit()
+	for i in range(8): await process_frame
+	_check(host.said.back() == "20 Fruits became 12,000 Pollen.", "Without the amount, the balance's rise is the Pollen it made: %s" % [host.said.back()])
 	host.free()
 
 func _page() -> void:

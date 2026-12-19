@@ -171,16 +171,27 @@ func _convert(parent: Control, opener: Control, count: int) -> void:
 	if _client().busy():
 		_say(error_line("busy"))
 		return
+	var here := _scope()
+	var before := int(_client().wallet.wallet(str(here.server), str(here.owner)).get("balance", 0))
 	var answer: Dictionary = await _client().convert(count)
 	var code := str(answer.get("code", ""))
 	if answer.get("ok", false):
 		Soundscape.play_on(host, "ui_bought")
-		_say(PlayerCopy.FRUIT_CONVERT_DONE % [PollenMoney.grouped(count), PollenMoney.grouped(int(answer.receipt.get("pollen", 0)))])
+		_say(PlayerCopy.FRUIT_CONVERT_DONE % [PollenMoney.grouped(count), PollenMoney.grouped(pollen_added(answer.receipt, before))])
 		spent.emit(WardrobeClient.CONVERT)
 	elif code == "fruits_short" and is_instance_valid(parent) and parent.is_inside_tree():
 		var scope := _scope()
 		_short(parent, count, _client().fruits.balance(str(scope.server), str(scope.owner)), opener)
 	else: _say(error_line(code))
+
+## The Pollen a convert made: the receipt's `pollen` when it is a number, else the Pollen balance the receipt leaves less
+## the one before the turn (`before`). A reply that carries no amount never reads as 0 Pollen.
+static func pollen_added(receipt: Dictionary, before: int) -> int:
+	var amount: Variant = receipt.get("pollen")
+	if typeof(amount) == TYPE_INT or typeof(amount) == TYPE_FLOAT: return int(amount)
+	var balance_after: Variant = receipt.get("balance")
+	if typeof(balance_after) == TYPE_INT or typeof(balance_after) == TYPE_FLOAT: return int(balance_after) - before
+	return 0
 
 ## The duel energy refill from `parent` (the duel page the out-of-energy card
 ## was on), from `opener`. Returns the card it opened (the confirm or the short
