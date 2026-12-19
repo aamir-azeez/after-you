@@ -64,6 +64,7 @@ chapter_unlocks 1
 choice_buttons 2
 ci_shards 3
 clipping 2
+cloud_restore 1
 compressed_rooms_client 1
 connectivity 3
 conservatory_v2 2

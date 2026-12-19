@@ -92,12 +92,15 @@ func run() -> Dictionary:
 	if sources == null or not sources.ready() or not sources.at_home():
 		return _later("not_ready", DEBOUNCE_MS)
 	_due_at = -1
-	var stamp: String = sources.stamp()
+	busy = true
+	# Due only for a note or a pull: look at the collection again unless another slot just did.
+	if sources.has_method("refresh") and (_force or bool(_state.cloud(key_prefix + "dirty", true))): sources.refresh()
+	var stamp: String = await sources.stamp()
 	if not _force and stamp == str(_state.cloud(key_prefix + "source_stamp", "")) and not bool(_state.cloud(key_prefix + "dirty", true)):
+		busy = false
 		return {"ok": true, "wrote": false, "applied": false}
 	var forced := _force
 	_force = false
-	busy = true
 	var outcome := await _sync(sources, stamp)
 	busy = false
 	last_code = str(outcome.get("code", ""))
@@ -127,6 +130,7 @@ static func _offload(work: Callable) -> Variant:
 	return await Reaper.run(work, true)
 
 func _sync(sources: RefCounted, stamp: String) -> Dictionary:
+	var who: Variant = sources.owner() if sources.has_method("owner") else null
 	var local: Dictionary = await sources.collect()
 	if local.is_empty(): return {"ok": false, "code": "not_ready"}
 	var opened: Dictionary = await _provider.snapshot_open(slot)
@@ -181,11 +185,12 @@ func _sync(sources: RefCounted, stamp: String) -> Dictionary:
 		return {"adds": codec_script.adds_to(final_merged, local), "writes": writes, "bytes": codec_script.encode(final_merged) if writes else PackedByteArray()})
 	# Progress saved while this run waited is not in `local`: apply nothing over it now, still write
 	# the joined copy (it holds nothing older than the cloud had), and come back for the rest.
-	var changed_meanwhile: bool = sources != _sources or not sources.ready() or sources.stamp() != stamp
+	if sources.has_method("invalidate"): sources.invalidate()
+	var changed_meanwhile: bool = sources != _sources or not sources.ready() or await sources.stamp() != stamp
 	var applied := false
 	if plan.adds and not changed_meanwhile and sources.at_home():
 		applied = await sources.apply(merged)
-	var after: String = sources.stamp() if sources.ready() else ""
+	var after: String = await sources.stamp() if sources.ready() else ""
 	var wrote := false
 	if plan.writes:
 		var committed: Dictionary = await _provider.snapshot_commit(handle, plan.bytes, description)
@@ -195,6 +200,11 @@ func _sync(sources: RefCounted, stamp: String) -> Dictionary:
 		await _provider.snapshot_discard(handle)
 	var settled: bool = not changed_meanwhile and (applied or not plan.adds)
 	_state.set_cloud({key_prefix + "source_stamp": after if settled else stamp, key_prefix + "dirty": not settled})
-	if not settled: return {"ok": false, "code": "changed", "wrote": wrote, "applied": applied}
+	if not settled:
+		# A write that failed keeps the restore pending: it retries, slowing down while it keeps failing.
+		var incomplete: bool = plan.adds and not changed_meanwhile and sources.get("failed") is int and sources.get("failed") > 0
+		return {"ok": false, "code": "restore_incomplete" if incomplete else "changed", "wrote": wrote, "applied": applied}
+	# The account changed during the commit: this run settled nothing for the new one.
+	if who != null and sources.owner() != who: return {"ok": false, "code": "changed", "wrote": wrote, "applied": applied}
 	if sources.has_method("settled"): sources.settled()
 	return {"ok": true, "wrote": wrote, "applied": applied}

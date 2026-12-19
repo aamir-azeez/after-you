@@ -1549,6 +1549,7 @@ const PLATFORM_GAMES_SIGN_IN_TIMEOUT := "Sign in took too long. Tap Sign in to t
 const PLATFORM_GAMES_SIGN_IN_FAILED := "Sign in didn't work. Tap Sign in to try again."
 const PLATFORM_GAMES_SIGNED_IN := "Signed in."
 const PLATFORM_GAMES_OFFLINE := "Offline. Trying again later…"
+const PLATFORM_GAMES_RESTORE_INCOMPLETE := "Some of your backup could not be saved on this phone. Free up some space and it will try again."
 const PLATFORM_GAMES_TRY_LATER := "Couldn't connect. Trying again later…"
 ## A link the server turned down for good (the sign in or recovery code was not accepted): trying later won't change it.
 const PLATFORM_GAMES_LINK_REFUSED := "That sign in wasn't accepted. Sign out of the games account, sign back in, then try again."
