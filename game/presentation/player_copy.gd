@@ -969,6 +969,9 @@ const HUB_OPENING_ROOM := "Opening room…"
 const HUB_JOINING := "Joining…"
 const ROOM_CHECKING := "Checking room…"
 const HUB_OPENING := "Opening…"
+# The room list's button for rooms past the first page.
+const HUB_OLDER_ROOMS := "Show older rooms"
+const HUB_OLDER_LOADING := "Loading older rooms…"
 # A hub tap whose wait for the earlier request ran out.
 const HUB_FRIENDS_WAIT_EXPIRED := "The last request is still running. Tap Friends again in a moment."
 const HUB_JOIN_WAIT_EXPIRED := "The last request is still running. Tap Join again in a moment."

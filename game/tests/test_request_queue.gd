@@ -35,6 +35,22 @@ class Api extends RoomsApi:
 		await answer
 		return [HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify({"path": path}).to_utf8_buffer()]
 
+## A RoomsApi whose byte downloads wait for the test while everything else answers at once.
+class LaneApi extends RoomsApi:
+	signal answer
+	var sent: Array = []
+	var next_header := ""
+	func _ready() -> void: base_url = "https://lane.test"
+	func _send(method: int, path: String, _headers: PackedStringArray, _body: String) -> Array:
+		sent.append({"method": method, "path": path})
+		var headers := PackedStringArray()
+		if not next_header.is_empty(): headers.append("X-AfterYou-Room-Next: " + next_header)
+		return [HTTPRequest.RESULT_SUCCESS, 200, headers, JSON.stringify({"ok": true}).to_utf8_buffer()]
+	func _send_raw(method: int, path: String, _headers: PackedStringArray, _body: PackedByteArray) -> Array:
+		sent.append({"method": method, "path": path})
+		await answer
+		return [HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), PackedByteArray([1, 2, 3])]
+
 var checks := 0
 var failures := 0
 func _initialize() -> void: _run.call_deferred()
@@ -51,6 +67,7 @@ func _run() -> void:
 	await _failures()
 	await _full()
 	await _rooms_api()
+	await _download_lane()
 	print("REQUEST QUEUE: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -225,5 +242,46 @@ func _rooms_api() -> void:
 	open[0] = false
 	api.answer.emit()
 	_check(api.sent.size() == 1 and stale_reply.get("cancelled") == true, "A request whose screen closed while it waited never goes out")
+	api.queue_free()
+	await process_frame
+
+## A slow download never holds a tap; writes still go one at a time in order.
+func _download_lane() -> void:
+	var api := LaneApi.new()
+	api.player_id = "player-one"
+	api.device_token = "token-one"
+	root.add_child(api)
+	var room := "/v2/rooms/AAAAAAAAAAAAAAAAAAAAAA"
+	var got := {}
+	var download := func() -> void: got["download"] = await api.request_raw(HTTPClient.METHOD_GET, room + "/history/0")
+	var tap := func() -> void: got["tap"] = await api.request_json(HTTPClient.METHOD_POST, "/v1/invitations/resolve", {"schema_version": 1})
+	download.call()
+	tap.call()
+	await process_frame
+	_check(api.sent.size() == 2 and api.sent[1].path == "/v1/invitations/resolve" and got.get("tap", {}).get("ok") == true, "A tap goes out and answers while a download is still out")
+	_check(not got.has("download"), "The download is still waiting")
+	api.answer.emit()
+	await process_frame
+	_check(got.get("download", {}).get("ok") == true and got.download.bytes == PackedByteArray([1, 2, 3]), "The download lands with its bytes")
+	# Downloads share one lane: a second waits for the first, and an account change skips it.
+	got.clear()
+	api.sent.clear()
+	download.call()
+	var second := func() -> void: got["second"] = await api.request_raw(HTTPClient.METHOD_GET, room + "/history/1")
+	second.call()
+	_check(api.sent.size() == 1, "A second download waits for the first")
+	api.player_id = "player-two"
+	api.device_token = "token-two"
+	api.answer.emit()
+	await process_frame
+	_check(got.get("second", {}).get("code") == RequestQueue.CANCELLED, "A download asked under the old account is skipped")
+	# The inbox's next page offset rides beside its reply.
+	api.player_id = "player-one"
+	api.next_header = "100"
+	var page: Dictionary = await api.request_json(HTTPClient.METHOD_GET, "/v1/room-inbox")
+	_check(page.get("room_next") == 100, "The next page offset is read from the reply header")
+	api.next_header = "junk"
+	page = await api.request_json(HTTPClient.METHOD_GET, "/v1/room-inbox")
+	_check(not page.has("room_next"), "A malformed offset is ignored")
 	api.queue_free()
 	await process_frame

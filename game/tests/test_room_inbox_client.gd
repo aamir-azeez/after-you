@@ -3,6 +3,7 @@ const Client = preload("res://services/room_inbox_client.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
 var ready := true
 var epoch := 1
 var response: Dictionary
@@ -136,6 +137,8 @@ func _run() -> void:
 	await _transferred_room_case()
 	await _account_switch_case()
 	await _match_left_case()
+	await _pages_case()
+	await _refusal_case()
 	if failures == 0: print("ROOM_INBOX_CLIENT_TESTS_PASSED")
 	quit(1 if failures else 0)
 
@@ -224,6 +227,62 @@ func _account_switch_case() -> void:
 	check(not await client.refresh(),"a refresh whose account changed while it was out reports failure")
 	check(client.view().rooms.is_empty(),"the new account sees none of the earlier account's rooms: %s" % [client.view().rooms])
 	player = "aaaaaaaaaaaaaaaaaaaaaa"
+	api.queue_free()
+
+## A fresh phone with more rooms than one page: the older pages load on demand and merge by room id.
+func _pages_case() -> void:
+	var api := FakeApi.new()
+	api.base_url = "https://pages.test" + str(Time.get_ticks_usec())
+	root.add_child(api)
+	var rooms: Array = []
+	for index in 250: rooms.append(server_room("r%021d" % index,1))
+	var asked: Array = []
+	var fail := [{}]
+	var client := Client.new(api,identity,func(_method: int,_path: String,body: Dictionary) -> Dictionary:
+		await process_frame
+		var offset := int(body.get("room_page",0))
+		asked.append(offset)
+		if not (fail[0] as Dictionary).is_empty(): return fail[0]
+		var page := {"ok":true,"data":{"schema_version":1,"rooms":rooms.slice(offset,offset + 100)}}
+		if offset + 100 < rooms.size(): page["room_next"] = offset + 100
+		return page)
+	check(not client.has_older() and not await client.load_older() and asked.is_empty(),"nothing older is asked for before the first read")
+	check(await client.refresh() and client.view().rooms.size() == 100 and client.has_older(),"the first page lists 100 rooms and says older ones follow")
+	# A failed older page keeps the list and says why; the page can be asked again.
+	fail[0] = {"ok":false,"status":429,"code":"rate_limited","retry_after_ms":30000}
+	check(not await client.load_older() and client.view().rooms.size() == 100 and client.has_older(),"a refused older page keeps the rooms and the page to ask again")
+	check(client.last_error == RoomsApi.result_line(fail[0]) and client.last_error != "Rooms unavailable" and not client.view().stale,"the refusal's own line is kept and the first page is not marked stale: " + client.last_error)
+	fail[0] = {}
+	# Two taps at once send one request.
+	var landed := []
+	var tap := func() -> void: landed.append(await client.load_older())
+	tap.call()
+	var second: bool = await client.load_older()
+	while landed.is_empty(): await process_frame
+	check(not second and asked.count(100) == 2 and client.view().rooms.size() == 200,"a second tap while a page is out sends nothing and the page lands once")
+	check(client.has_older() and await client.load_older() and client.view().rooms.size() == 250 and not client.has_older(),"the last page ends the older rooms")
+	check(asked == [0,100,100,200],"pages are asked for at the offsets the server sent: %s" % [asked])
+	# A refresh keeps the older rooms already loaded and merges by room id.
+	check(await client.refresh() and client.view().rooms.size() == 250 and not client.has_older() and asked[-1] == 0,"a refresh keeps loaded older rooms without duplicates and does not ask for them again")
+	check(client.confirmed({"api_version":2,"room_id":"r%021d" % 0}) and not client.confirmed({"api_version":2,"room_id":"r%021d" % 200}),"a room read only from an older page is not confirmed by a first page read")
+	api.queue_free()
+
+## A refused or failed read says why in the player's words and keeps the saved rooms, stale.
+func _refusal_case() -> void:
+	var api := FakeApi.new()
+	api.base_url = "https://refusal.test" + str(Time.get_ticks_usec())
+	root.add_child(api)
+	var reply := [{"ok":true,"data":{"schema_version":1,"rooms":[server_room("uuuuuuuuuuuuuuuuuuuuuu",1)]}}]
+	var client := Client.new(api,identity,func(_method: int,_path: String,_body: Dictionary) -> Dictionary: return reply[0])
+	check(await client.refresh(),"the rooms load once")
+	for case: Array in [["rate limited",{"ok":false,"status":429,"code":"rate_limited","retry_after_ms":45000}],["update required",{"ok":false,"status":426,"code":"client_update_required"}],["expired session",{"ok":false,"status":401,"code":"invalid_auth"}],["offline",{"ok":false,"status":0}]]:
+		reply[0] = case[1]
+		var expected := RoomsApi.result_line(case[1])
+		check(not await client.refresh() and client.last_error == expected and expected != "Rooms unavailable","A refresh refused as %s says why: %s" % [case[0],client.last_error])
+		var kept: Dictionary = client.view()
+		check(kept.stale and kept.rooms.size() == 1 and kept.error == expected,"and keeps the saved rooms stale (%s)" % case[0])
+	reply[0] = {"ok":true,"data":{"schema_version":1,"rooms":"nope"}}
+	check(not await client.refresh() and client.last_error == "Rooms unavailable" and client.view().rooms.size() == 1,"a malformed reply reads as unavailable and keeps the rooms")
 	api.queue_free()
 
 var failures := 0

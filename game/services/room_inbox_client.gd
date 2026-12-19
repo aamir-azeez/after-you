@@ -19,6 +19,8 @@ const UNAVAILABLE_TITLE := "Unavailable room"
 ## A room taken off the list for good (closed or left), not just hidden: its
 ## entry in the hidden map never comes back, and it is not a hidden room.
 const FORGOTTEN := 1 << 40
+## Rooms one account can have listed once every page is loaded (backend MAX_INDEXED_ROOM_LINKS).
+const MAX_CACHED_ROOMS := 500
 var busy := false
 var last_error := ""
 var _api: Node
@@ -38,6 +40,15 @@ var _seen: Dictionary = {}
 ## sequence seen then. New activity in such a room shows it again.
 var _hidden: Dictionary = {}
 var stale := true
+## Where the next older page of rooms starts on the server (X-AfterYou-Room-Next), or -1 when none follows.
+var _next_offset := -1
+## Rooms that came from older pages, by room key; a refresh keeps them while older rooms remain.
+var _older: Dictionary = {}
+## True while an older page is out.
+var loading_older := false
+## Where the older pages loaded so far end (the server's next offset after them), -1 once they reach the end, 0 when unknown.
+var _older_next := 0
+signal settled
 ## The friends asking this player into their duel party, from the latest read
 ## that carried them ([{from, at}], oldest first), and when that read was sent
 ## (ticks). Kept in memory only: Home's card never shows an invite from disk.
@@ -151,6 +162,8 @@ func _merge(primary: Array, secondary: Array) -> Array[Dictionary]:
 	return result
 
 func refresh() -> bool:
+	# An older page in flight finishes first, so the two reads never write the list together.
+	while loading_older: await settled
 	if not _bind() or busy:
 		if busy or not _rooms.is_empty(): stale = true
 		return false
@@ -158,47 +171,129 @@ func refresh() -> bool:
 	last_error = ""
 	var binding := _binding.duplicate(true)
 	var sent := Time.get_ticks_msec()
-	var response: Variant = await _transport.call(HTTPClient.METHOD_GET,"/v1/room-inbox",{}) if _transport.is_valid() else await _api.request_json(HTTPClient.METHOD_GET,"/v1/room-inbox",{},func() -> bool: return context() == binding)
+	var response: Variant = await _read(0,binding)
 	if context() != binding:
 		busy = false
 		_bind(true)
+		settled.emit()
 		return false
 	busy = false
-	if not response is Dictionary or not response.get("ok",false):
-		last_error = "Rooms unavailable"
-		stale = true
+	var data: Variant = response.get("data") if response is Dictionary else null
+	if not response is Dictionary or not response.get("ok",false) or not valid_page(data):
+		_note_failure(response)
+		settled.emit()
 		return false
-	var data: Variant = response.get("data")
-	if not valid_page(data):
-		last_error = "Rooms unavailable"
-		stale = true
-		return false
+	var previous := _rooms.duplicate()
 	_rooms.clear()
+	_next_offset = int(response.get("room_next",-1))
 	# A server without them (off, or rolled back) lists none.
 	_duel_invites = (data.get("duel_invites", []) as Array).duplicate(true)
 	_duel_invites_sent_ms = sent
 	# Home's Friends count follows this read (a server without the field says nothing, and the last friends list stands).
 	if data.has("friend_requests"): FriendRoster.shared().note_incoming_count(str(_binding.server), str(_binding.player_id), int(data.friend_requests))
-	for room: Dictionary in data.rooms:
-		# Rooms from the earlier islands are no longer in the game: they are not listed.
-		if room.get("family") == "legacy": continue
-		var shown_room := _normalize_room(room)
-		if retired(shown_room): continue
-		_rooms.append(shown_room)
-		# A queue match that ended after a week with no turns reads closed with `expired`, one its other player left with
-		# `match_left`: each told once, like any expired game (the push may have told the second already).
-		if Typed.equal(room.get("expired"), true) and not _binding.is_empty():
-			ExpiredGames.note(str(_binding.player_id), ExpiredGames.QUEUE_ROOM, str(room.room_id))
-		elif Typed.equal(room.get("match_left"), true) and not _binding.is_empty():
-			ExpiredGames.note(str(_binding.player_id), ExpiredGames.QUEUE_ROOM_LEFT, str(room.room_id))
-		var key := room_key(RoomsApi.json_int(room.api_version),str(room.room_id))
-		# Existing rooms begin at a read baseline. Only later remote activity is
-		# marked unread, avoiding a false alert for the whole prior room history.
-		if not _seen.has(key): _seen[key] = int(room.remote_activity_sequence)
+	var first := {}
+	for room: Dictionary in data.rooms: first[_key_of(room)] = true
+	for room: Dictionary in data.rooms: _take(room)
+	# Rooms already loaded from older pages stay while older rooms remain; the first page wins for a room on both.
+	var kept := {}
+	if _next_offset >= 0:
+		for row: Dictionary in previous:
+			var key := room_key(int(row.api_version),str(row.room_id))
+			if _older.has(key) and not first.has(key):
+				_rooms.append(row)
+				kept[key] = true
+	_older = kept
+	# Older rooms already loaded are not asked for again: the next page starts after them.
+	if not kept.is_empty() and _older_next != 0: _next_offset = _older_next
+	else: _older_next = 0
 	stale = false
 	_save()
 	UnreadMarks.shared().touch()
+	settled.emit()
 	return true
+
+## Whether an older page of rooms can be asked for.
+func has_older() -> bool:
+	return _next_offset >= 0 and _bind()
+
+## Asks for the next older page of rooms and merges it by room id into the list. A failure keeps what is
+## listed, leaves the page to ask again and says why in last_error.
+func load_older() -> bool:
+	while busy and not loading_older: await settled
+	if loading_older: return false
+	if not _bind() or _next_offset < 0: return false
+	busy = true
+	loading_older = true
+	last_error = ""
+	var binding := _binding.duplicate(true)
+	var response: Variant = await _read(_next_offset,binding)
+	loading_older = false
+	busy = false
+	if context() != binding:
+		_bind(true)
+		settled.emit()
+		return false
+	var data: Variant = response.get("data") if response is Dictionary else null
+	if not response is Dictionary or not response.get("ok",false) or not valid_page(data):
+		_note_failure(response,false)
+		settled.emit()
+		return false
+	_next_offset = int(response.get("room_next",-1))
+	_older_next = _next_offset
+	var listed := {}
+	for row: Dictionary in _rooms: listed[room_key(int(row.api_version),str(row.room_id))] = true
+	for room: Dictionary in data.rooms:
+		var taken := _take(room,true)
+		# A room already listed from the first page stays a first page room.
+		if not taken.is_empty() and (not listed.has(taken) or _older.has(taken)): _older[taken] = true
+	_save()
+	UnreadMarks.shared().touch()
+	settled.emit()
+	return true
+
+## One inbox read: the first page, or the page that starts at `offset`.
+func _read(offset: int, binding: Dictionary) -> Variant:
+	if _transport.is_valid(): return await _transport.call(HTTPClient.METHOD_GET,"/v1/room-inbox",{"room_page":offset} if offset > 0 else {})
+	var still := func() -> bool: return context() == binding
+	if offset <= 0: return await _api.request_json(HTTPClient.METHOD_GET,"/v1/room-inbox",{},still)
+	return await _api.request_json_with_headers(HTTPClient.METHOD_GET,"/v1/room-inbox",{},PackedStringArray([RoomsApi.ROOM_PAGE_HEADER + ": %d" % offset]),still)
+
+## A refused or failed read keeps the saved rooms and says why, in the player's words (RoomsApi.result_line).
+func _note_failure(response: Variant, mark_stale: bool = true) -> void:
+	if mark_stale: stale = true
+	if response is Dictionary and response.get("cancelled",false): return
+	if response is Dictionary and not response.get("ok",false):
+		last_error = RoomsApi.result_line(response,HTTPClient.METHOD_GET,"/v1/room-inbox")
+	else:
+		last_error = "Rooms unavailable"
+
+static func _key_of(room: Dictionary) -> String:
+	return room_key(RoomsApi.json_int(room.get("api_version")),str(room.get("room_id","")))
+
+## Takes one room of a read into the list; returns its key, or "" for a room that is not listed.
+## `replace` swaps a room already listed for the newer read of it.
+func _take(room: Dictionary, replace: bool = false) -> String:
+	# Rooms from the earlier islands are no longer in the game: they are not listed.
+	if room.get("family") == "legacy": return ""
+	var shown_room := _normalize_room(room)
+	if retired(shown_room): return ""
+	var key := room_key(RoomsApi.json_int(room.api_version),str(room.room_id))
+	var at := -1
+	if replace:
+		for index in _rooms.size():
+			if room_key(int(_rooms[index].api_version),str(_rooms[index].room_id)) == key: at = index
+	if at >= 0: _rooms[at] = shown_room
+	else: _rooms.append(shown_room)
+	# A queue match that ended after a week with no turns reads closed with `expired`, one its other player left with
+	# `match_left`: each told once, like any expired game (the push may have told the second already).
+	if Typed.equal(room.get("expired"), true) and not _binding.is_empty():
+		ExpiredGames.note(str(_binding.player_id), ExpiredGames.QUEUE_ROOM, str(room.room_id))
+	elif Typed.equal(room.get("match_left"), true) and not _binding.is_empty():
+		ExpiredGames.note(str(_binding.player_id), ExpiredGames.QUEUE_ROOM_LEFT, str(room.room_id))
+	# Existing rooms begin at a read baseline. Only later remote activity is
+	# marked unread, avoiding a false alert for the whole prior room history.
+	if not _seen.has(key): _seen[key] = int(room.remote_activity_sequence)
+	return key
 
 ## The friends asking this player into their duel party, as the latest read
 ## listed them: [{from, at}], oldest first.
@@ -237,8 +332,11 @@ func listed() -> Array[Dictionary]:
 ## is current enough to close or remove it.
 func confirmed(room: Dictionary) -> bool:
 	if stale or not _bind(): return false
+	var key := room_key(int(room.get("api_version",0)),str(room.get("room_id","")))
+	# A room from an older page was read when that page loaded, not by the latest read.
+	if _older.has(key): return false
 	for row: Dictionary in _rooms:
-		if int(row.api_version) == int(room.get("api_version",0)) and str(row.room_id) == str(room.get("room_id","")): return true
+		if room_key(int(row.api_version),str(row.room_id)) == key: return true
 	return false
 
 ## Takes a room off this player's list on this device. A finished room stays
@@ -263,6 +361,7 @@ func forget(api_version: int, room_id: String) -> void:
 	for row: Dictionary in _rooms:
 		if room_key(int(row.api_version),str(row.room_id)) != key: kept.append(row)
 	_rooms = kept
+	_older.erase(key)
 	_seen.erase(key)
 	# Local history may still carry the room; keep it off the list there too.
 	_hidden[key] = FORGOTTEN
@@ -291,6 +390,9 @@ func _bind(force: bool = false) -> bool:
 	if current.is_empty():
 		_binding = {}
 		_duel_invites = []
+		_next_offset = -1
+		_older_next = 0
+		_older.clear()
 		_rooms.clear()
 		_seen.clear()
 		_hidden.clear()
@@ -300,6 +402,9 @@ func _bind(force: bool = false) -> bool:
 		_binding = current
 		_duel_invites = []
 		_duel_invites_sent_ms = -1
+		_next_offset = -1
+		_older_next = 0
+		_older.clear()
 		_rooms.clear()
 		_seen.clear()
 		_hidden.clear()
@@ -312,9 +417,15 @@ func _load() -> void:
 	if config == null: return
 	var key := _cache_section()
 	var value: Variant = config.get_value(key,"rooms",[])
-	if value is Array and valid_page({"schema_version":1,"rooms":value}):
+	if value is Array and valid_page({"schema_version":1,"rooms":value},MAX_CACHED_ROOMS):
 		for room: Dictionary in value:
 			if not retired(room): _rooms.append(room.duplicate(true))
+		var older: Variant = config.get_value(key,"older",[])
+		if older is Array:
+			for identity: Variant in older:
+				if identity is String and identity.length() <= 40: _older[identity] = true
+		var older_next: Variant = config.get_value(key,"older_next",0)
+		if _older.size() > 0 and older_next is int and older_next >= -1: _older_next = older_next
 	var seen: Variant = config.get_value(key,"seen",{})
 	if seen is Dictionary:
 		for identity: Variant in seen:
@@ -331,6 +442,8 @@ func _save() -> void:
 	if config == null: config = ConfigFile.new()
 	var key := _cache_section()
 	config.set_value(key,"rooms",_rooms)
+	config.set_value(key,"older",_older.keys())
+	config.set_value(key,"older_next",_older_next)
 	config.set_value(key,"seen",_seen)
 	# Bounded, newest kept: the oldest entries hide rooms long gone from the list.
 	while _hidden.size() > 256: _hidden.erase(_hidden.keys()[0])
@@ -448,8 +561,8 @@ static func ordered(rooms: Array, seen: Dictionary, current_player: String = "")
 		return str(a.get("room_id","")) < str(b.get("room_id","")))
 	return result
 
-static func valid_page(value: Variant) -> bool:
-	if not value is Dictionary or value.size() != 2 + int(value.has("duel_invites")) + int(value.has("friend_requests")) or not Typed.equal(value.get("schema_version"), 1) or not value.get("rooms") is Array or value.rooms.size() > 100: return false
+static func valid_page(value: Variant, max_rooms: int = 100) -> bool:
+	if not value is Dictionary or value.size() != 2 + int(value.has("duel_invites")) + int(value.has("friend_requests")) or not Typed.equal(value.get("schema_version"), 1) or not value.get("rooms") is Array or value.rooms.size() > max_rooms: return false
 	if value.has("duel_invites") and not valid_duel_invites(value.duel_invites): return false
 	# The first page's count of friend requests waiting (to clients that send X-AfterYou-Friend-Requests); the server caps it at 10.
 	if value.has("friend_requests") and (not Typed.whole_number(value.friend_requests) or value.friend_requests < 0 or value.friend_requests > 50): return false
