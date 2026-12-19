@@ -203,8 +203,10 @@ func _take_stage() -> void:
 	_stage = stage
 
 ## The chapter's definition and its save's played pairs (_saved_pairs).
-## Runs on the reader.
+## Runs on the reader, which also loads the chapter's scripts (the world
+## script _open makes), so the main thread never loads one.
 static func _read(key: String, path: String) -> Dictionary:
+	Registry.prime(key)
 	return {"definition": Registry.definition(key), "pairs": _saved_pairs(path)}
 
 ## Turns of the save at path that are both played (one per finished stage),

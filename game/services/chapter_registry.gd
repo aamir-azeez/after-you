@@ -15,10 +15,14 @@ const RELAY := "relay-isles@3"
 const FIRST_STEPS := "first-steps@2"
 const LIGHTHOUSE := "sleeping-lighthouse@3"
 
-## Every catalog, engine and world script a chapter or family names, loaded
-## once when this file loads (when its preloads used to load, so no chapter
-## open pays for it) and only read afterwards, so workers need no lock.
-static var _scripts: Dictionary = _load_scripts()
+## The catalog, engine and world scripts chapters and families name, each
+## loaded the first time something asks for it (_script), so Home loads none of
+## them. Workers (replay checks, warmers) and the main thread may ask at once:
+## one Mutex guards the table, and the load runs outside it (ResourceLoader
+## gives every caller the same Script), so a worker's load never holds a main
+## thread lookup. prime() loads a chapter's ahead of use; prime_all() every one.
+static var _scripts: Dictionary = {}
+static var _scripts_lock := Mutex.new()
 ## Registered chapters held back from the pickers (a descriptor's released:
 ## false). An unreleased key stays loadable for saves, replays, rooms and
 ## keepsakes; it is only not offered.
@@ -76,7 +80,7 @@ static func picker_order(items: Array, rank_of: Callable) -> Array:
 static func definition(key: String) -> Dictionary:
 	var source: Array = _chapter(key).get("definition", [])
 	if source.is_empty(): return {}
-	return Solid.with_hands(_scripts[source[0]].callv(source[1], source.slice(2)))
+	return Solid.with_hands(_script(source[0]).callv(source[1], source.slice(2)))
 
 ## descriptor() digests the whole bundled definition, up to 8 ms for the
 ## larger chapters, and a journey load asks for every chapter's. The bundled
@@ -170,7 +174,7 @@ static func retired_version(value: Variant) -> bool:
 	return retired_key("%s@%d" % [value.level_id, int(value.level_version)])
 
 static func simulation_script(key: String) -> Script:
-	return _scripts.get(_family(key).get("simulation", ""))
+	return _script(str(_family(key).get("simulation", "")))
 
 ## `chain`: open turns only (core/physical/open_turns.gd), the stage's turns before `prior`.
 static func reset_simulation(simulation: RefCounted, key: String, level: Dictionary, stage_id: String, checkpoint: Dictionary, prior: Dictionary, role: String, recording: Dictionary = {}, chain: Array = []) -> bool:
@@ -195,12 +199,12 @@ static func preferred_rules(key: String) -> int:
 	return int(versions[-1]) if not versions.is_empty() else -1
 
 static func world_script(key: String) -> Script:
-	return _scripts.get(_chapter(key).get("world", ""))
+	return _script(str(_chapter(key).get("world", "")))
 
 static func initial_checkpoint(key: String) -> Dictionary:
 	var initial: Array = _family(key).get("initial", [])
 	if initial.is_empty(): return {}
-	var catalog: Script = _scripts[initial[0]]
+	var catalog: Script = _script(initial[0])
 	return catalog.initial_checkpoint(definition(key)) if initial[1] else catalog.initial_checkpoint()
 
 static func stage_presentation(key: String, stage: Dictionary) -> Dictionary:
@@ -290,14 +294,46 @@ static func turn_intro(key: String, stage_index: int) -> String:
 static func _family(key: String) -> Dictionary:
 	return Families.row(str(Index.data(key).get("family", "")))
 
-static func _load_scripts() -> Dictionary:
-	var result: Dictionary = {}
-	for key: String in Index.keys():
-		var chapter := Index.data(key)
-		var family := Families.row(str(chapter.get("family", "")))
-		for path: String in [chapter.definition[0], chapter.world, family.simulation, family.initial[0]]:
-			if not result.has(path): result[path] = load(path)
-	result.make_read_only()
+## The script at path, loaded on first use; null for "" (an unknown chapter).
+static func _script(path: String) -> Script:
+	if path.is_empty(): return null
+	_scripts_lock.lock()
+	var held: Script = _scripts.get(path)
+	_scripts_lock.unlock()
+	if held != null: return held
+	var loaded := load(path) as Script
+	_scripts_lock.lock()
+	if not _scripts.has(path): _scripts[path] = loaded
+	held = _scripts[path]
+	_scripts_lock.unlock()
+	return held
+
+## The script paths key's chapter and family name; [] for an unknown key.
+static func script_paths(key: String) -> Array[String]:
+	var result: Array[String] = []
+	if not key in keys(): return result
+	var chapter := Index.data(key)
+	var family := Families.row(str(chapter.get("family", "")))
+	for path: String in [chapter.definition[0], chapter.world, family.simulation, family.initial[0]]:
+		if not result.has(path): result.append(path)
+	return result
+
+## Loads key's chapter scripts now, so a later use on this or any thread
+## finds them loaded. Safe from a worker.
+static func prime(key: String) -> void:
+	for path: String in script_paths(key): _script(path)
+
+## Loads every chapter's scripts (tests, tools, the solver).
+static func prime_all() -> void:
+	for key: String in keys(): prime(key)
+
+## Whether key's chapter scripts are all loaded already.
+static func primed(key: String) -> bool:
+	_scripts_lock.lock()
+	var result := true
+	for path: String in script_paths(key):
+		if not _scripts.has(path): result = false
+	_scripts_lock.unlock()
 	return result
 
 static func _unreleased() -> Array[String]:

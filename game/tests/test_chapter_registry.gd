@@ -94,7 +94,31 @@ func _caps() -> Dictionary:
 	return OldOnlineTests.room_level_caps({"api_version":2,"recording_version":2,"simulation_version":2,"mutations_enabled":true,
 		"validation":"structural_client_replay_required","chapters":chapters})
 
+## Chapter scripts load on first use, from any thread, once: every thread gets
+## the one Script the main thread gets, and prime_all() leaves none unloaded.
+func _lazy_scripts() -> void:
+	_check(Registry.script_paths("no-such-level@1").is_empty() and Registry.world_script("no-such-level@1") == null and Registry.simulation_script("no-such-level@1") == null, "An unknown chapter names no scripts and loads none")
+	Registry.prime("no-such-level@1")
+	var key: String = Registry.keys()[-1]
+	var workers: Array[Thread] = []
+	for i in 4:
+		var worker := Thread.new()
+		worker.start(func() -> Array:
+			Registry.prime(key)
+			return [Registry.world_script(key), Registry.simulation_script(key)])
+		workers.append(worker)
+	var main := [Registry.world_script(key), Registry.simulation_script(key)]
+	for worker: Thread in workers:
+		var got: Array = worker.wait_to_finish()
+		_check(got[0] == main[0] and got[1] == main[1] and got[0] != null, "Workers and the main thread share one loaded chapter script")
+	_check(main[0] == load(Registry.script_paths(key)[1]), "A chapter's world script is the one its descriptor names")
+	_check(Registry.primed(key), "A primed chapter's scripts are all loaded")
+	Registry.prime_all()
+	for each: String in Registry.keys():
+		_check(Registry.primed(each) and Registry.script_paths(each).size() >= 3, "prime_all loads every chapter's scripts: " + each)
+
 func _run() -> void:
+	_lazy_scripts()
 	_resolution_compatibility()
 	_descriptor_memo()
 	_check(Registry.keys().slice(0, Golden.GOLDEN_KEYS.size()) == Golden.GOLDEN_KEYS, "Published chapter order remains stable; new chapters are appended")
