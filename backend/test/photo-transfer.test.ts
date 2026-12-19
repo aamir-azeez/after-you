@@ -178,13 +178,20 @@ describe("temporary owner photo transfer", () => {
     expect(value(await b.transfer.inventory(b.owner.player_id, b.device)).session?.session_id).toBe(b.sessionId);
     await runInDurableObject(a.transfer, (_, ctx) => { expect(ctx.storage.sql.exec("SELECT name FROM sqlite_master WHERE name LIKE 'transfer_%'").toArray()).toEqual([]); });
   });
-  it("keeps writes disabled by default, allows reads/cleanup with flagoff, and scopes upload/ACK rates independently", async () => {
+  it("refuses every transfer route while paused, keeps the stored transfer for when it is on, and scopes upload/ACK rates independently", async () => {
     const { owner, transfer, device, sessionId } = await setup(), photo = await entry(owner), accepted = value(await transfer.upload(owner.player_id, device, sessionId, body([photo])));
-    expect((await call("/v1/photo-transfer/sessions", "POST", owner, { schema_version: 1, idempotency_key: key() }, { PHOTO_TRANSFER_ENABLED: "false" })).status).toBe(503);
-    expect((await call("/v1/photo-transfer", "GET", owner, undefined, { PHOTO_TRANSFER_ENABLED: "false" })).status).toBe(200);
+    const OFF = { PHOTO_TRANSFER_ENABLED: "false" }, refused = async (response: Response) => { expect(response.status).toBe(503); expect(await response.text()).toContain("photo_transfer_disabled"); };
+    await refused(await call("/v1/photo-transfer/sessions", "POST", owner, { schema_version: 1, idempotency_key: key() }, OFF));
+    await refused(await call("/v1/photo-transfer", "GET", owner, undefined, OFF));
+    await refused(await call("/v1/photo-transfer/read", "POST", owner, { schema_version: 1, entry_ids: [photo.entry_id] }, OFF));
+    await refused(await call("/v1/photo-transfer/restore-ack", "POST", owner, body(accepted.receipt.entries), OFF));
+    await refused(await call("/v1/photo-transfer/operations/" + key(), "GET", owner, undefined, OFF));
+    // Paused, not retired: nothing was removed.
+    expect(value(await transfer.inventory(owner.player_id, device)).session?.session_id).toBe(sessionId);
+    expect((await call("/v1/photo-transfer", "GET", owner)).status).toBe(200);
     const blocked = { limit: async () => ({ success: false }) } as RateLimit;
     const read = await call("/v1/photo-transfer/read", "POST", owner, { schema_version: 1, entry_ids: [photo.entry_id] }, { PHOTO_TRANSFER_LIMITER: blocked }); expect(read.status).toBe(429); expect(read.headers.get("Retry-After")).toBe("60");
-    const ack = await call("/v1/photo-transfer/restore-ack", "POST", owner, body(accepted.receipt.entries), { PHOTO_TRANSFER_LIMITER: blocked, PHOTO_TRANSFER_ENABLED: "false" }); expect(ack.status).toBe(200);
+    const ack = await call("/v1/photo-transfer/restore-ack", "POST", owner, body(accepted.receipt.entries), { PHOTO_TRANSFER_LIMITER: blocked }); expect(ack.status).toBe(200);
   });
   it("fails admission daily/total capacity closed without evicting existing reservations", async () => {
     const ledger = env.PHOTO_TRANSFER_BUDGET.getByName("photo-transfer-budget-v1"), owner = "X".repeat(22);

@@ -266,7 +266,11 @@ describe("public authenticated photo routes", () => {
     expect((await (await call("/v2/capabilities","GET",host)).json<{photo_uploads_enabled:boolean}>()).photo_uploads_enabled).toBe(true);
     const result = await call(path,"POST",host,body); expect(result.status).toBe(200); expect(result.headers.get("Cache-Control")).toBe("no-store");
     const photo = await result.json<PhotoMutation>();
-    expect((await call(path,"GET",host,undefined,false)).status).toBe(200);
+    // Paused: the owner's own read and the delivery are refused too, the photo stays stored (it reads again once on), and delete still works.
+    const ownRead = await call(path,"GET",host,undefined,false); expect(ownRead.status).toBe(403); expect(await ownRead.text()).toContain("photos_off");
+    expect((await call(`${path}/delivery`,"GET",host,undefined,false)).status).toBe(403);
+    expect((await call(`${path}/ack`,"POST",guest,{ recording_hash: firstA.recording_hash, photo_revision: photo.receipt.photo_revision, sha256: photo.receipt.photo_hash },false)).status).toBe(403);
+    expect((await call(path,"GET",host)).status).toBe(200);
     expect((await call(`/v2/rooms/${initial.room_id}/photo-operations/${body.idempotency_key}`,"GET",host,undefined,false)).status).toBe(200);
     expect((await call(path,"DELETE",host,removal(photo),false)).status).toBe(200);
     value(await env.ROOMS_V2.getByName(initial.room_id).updatePhoto(host.player_id, "t0-0-a", await upload(synthetic(), 2, null)));

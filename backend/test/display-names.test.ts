@@ -522,6 +522,8 @@ describe("capability and request costs", () => {
     const plainRead = await counted(`/v2/rooms/${current.room_id}`, "GET", guest, undefined, ON, {});
     const namedRead = await counted(`/v2/rooms/${current.room_id}`, "GET", guest, undefined, ON, ASK);
     expect(namedRead.calls).toEqual(plainRead.calls);
+    // The first read indexes the room; both measured reads then find the guest's waiting row fresh alike.
+    await counted("/v1/room-inbox", "GET", guest, undefined, ON, {});
     const plainInbox = await counted("/v1/room-inbox", "GET", guest, undefined, ON, {});
     const namedInbox = await counted("/v1/room-inbox", "GET", guest, undefined, ON, ASK);
     expect(namedInbox.calls).toEqual(plainInbox.calls);

@@ -6,7 +6,7 @@ import worker from "../src/index";
 import { digest, canonicalJson, randomToken } from "../src/protocol";
 import { readErasure, writeErasure, type ErasureJob } from "../src/account-erasure";
 import { TERMS_VERSION } from "../src/public-policy";
-import { ERASURE_FAST_ATTEMPTS, ERASURE_STALLED_RETRY_MS } from "../src/safety";
+import { ERASURE_FAST_ATTEMPTS, ERASURE_RECEIPT_DAYS, ERASURE_RECEIPT_MIN_DAYS, ERASURE_STALLED_RETRY_MS } from "../src/safety";
 import { configJson } from "./config";
 type Account = { player_id: string; device_token: string; recovery_code: string };
 const realNow = Date.now.bind(Date);
@@ -68,6 +68,41 @@ describe("durable account and provider erasure", () => {
     expect((await call("/v1/identity/deletion-ack", "POST", { ...a, device_token: "x".repeat(43) }, { schema_version: 1 })).status).toBe(401);
     for (let i = 0; i < 2; i++) expect(await (await call("/v1/identity/deletion-ack", "POST", a, { schema_version: 1 })).json()).toEqual({ schema_version: 1, acknowledged: true });
     expect(await job(a)).toBeNull(); expect((await call("/v1/identity", "DELETE", a)).status).toBe(401);
+  });
+  it("removes a completed receipt no phone acknowledges after ERASURE_RECEIPT_DAYS, keeping it until then", async () => {
+    const a = await create(), stub = await configured(a), DAY = 86_400_000;
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
+    expect((await call("/v1/identity", "DELETE", a)).status).toBe(200);
+    const done = (await job(a))!; expect(done).toMatchObject({ state: "complete", next_at: null });
+    const alarm = () => runInDurableObject(stub, async (_, ctx) => ctx.storage.getAlarm());
+    expect(await alarm()).toBe(done.created_at + ERASURE_RECEIPT_DAYS * DAY);
+    // An early wake keeps the receipt, so a lost DELETE reply can still be retried.
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(await job(a)).toEqual(done); expect(await alarm()).toBe(done.created_at + ERASURE_RECEIPT_DAYS * DAY);
+    expect((await call("/v1/identity", "DELETE", a)).status).toBe(200);
+    vi.spyOn(Date, "now").mockReturnValue(done.created_at + ERASURE_RECEIPT_DAYS * DAY + 1000);
+    expect(await runDurableObjectAlarm(stub)).toBe(true);
+    expect(await job(a)).toBeNull(); expect(await alarm()).toBeNull();
+    // The receipt is gone: a retry is refused, and the phone's late acknowledgement is a harmless repeat.
+    expect((await call("/v1/identity", "DELETE", a)).status).toBe(401);
+    expect(await (await call("/v1/identity/deletion-ack", "POST", a, { schema_version: 1 })).json()).toEqual({ schema_version: 1, acknowledged: true });
+  });
+  it("keeps a late completion's receipt ERASURE_RECEIPT_MIN_DAYS, and gives an older server's receipt its expiry on a retry", async () => {
+    const a = await create(), stub = await configured(a), DAY = 86_400_000;
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
+    expect((await call("/v1/identity", "DELETE", a)).status).toBe(200);
+    const done = (await job(a))!;
+    // A receipt an older server completed: no alarm, made 29 days ago.
+    await runInDurableObject(stub, async (_, ctx) => { writeErasure(ctx.storage, { ...done, created_at: Date.now() - 29 * DAY }); await ctx.storage.deleteAlarm(); });
+    expect((await call("/v1/identity", "DELETE", a)).status).toBe(200);
+    const kept = (await job(a))!, alarm = await runInDurableObject(stub, async (_, ctx) => ctx.storage.getAlarm());
+    expect(alarm).toBe(Date.now() + ERASURE_RECEIPT_MIN_DAYS * DAY);
+    // Completed on day 28 of its request: the alarm waits a full ERASURE_RECEIPT_MIN_DAYS after completion.
+    await runInDurableObject(stub, async (_, ctx) => {
+      writeErasure(ctx.storage, { ...kept, state: "accepted", next_at: Date.now() }); await ctx.storage.deleteAlarm();
+    });
+    await runInDurableObject(stub, async instance => { await (instance as unknown as { markErasureComplete(owner: string): Promise<void> }).markErasureComplete(a.player_id); });
+    expect(await runInDurableObject(stub, async (_, ctx) => ctx.storage.getAlarm())).toBe(Date.now() + ERASURE_RECEIPT_MIN_DAYS * DAY);
   });
   it("holds provider failure durably and an alarm finishes cloud cleanup after the request closes", async () => {
     const a = await create(); await configured(a); const provider = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }));

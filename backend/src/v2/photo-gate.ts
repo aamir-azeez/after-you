@@ -1,4 +1,5 @@
 import { duelLink } from "../duels/room-link";
+import { flags, type ServerVars } from "../flags";
 
 /**
  * Who may share photos in a room (owner rule, 2026-12-13): only two players who are friends right now and who both
@@ -7,6 +8,8 @@ import { duelLink } from "../duels/room-link";
  * upload, on a read of a photo that exists, and on the phone's gate read; a room with no photo costs nothing.
  */
 export const PHOTOS_OFF = "photos_off";
+/** Relay photos switched off but not retired (PHOTO_PURGE_ENABLED): every read and delivery is refused, stored photos are kept, and only delete stays open. */
+export function photosPaused(env: ServerVars): boolean { return !flags.relayPhotos(env) && !flags.photoPurge(env); }
 
 /** Whether the room itself closes photos: a public duel's room (duels/room-link.ts), or a room the match queue made for public Play with a friend. */
 export function roomClosed(storage: DurableObjectStorage): boolean {

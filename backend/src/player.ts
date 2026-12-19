@@ -11,7 +11,7 @@ import { initializeSchema } from "./storage-schema";
 import { exportSnapshot, restoreSnapshot, snapshotResult } from "./snapshot";
 import { ROOM_DELETION_BATCH, eraseRoomLinks, roomDeletionDispatcher, roomLinkVersion, validRoomLink, type RoomLink } from "./room-links";
 import { roomLimitReached, roomLinkBound } from "./room-limit";
-import { clearRoomErasure, deletionOrder, dropRoomIndex, recordRoomObservation, removeRoomIndexRow, roomErasureDelay, roomErasurePending, roomIndexCount, roomIndexPage, roomIndexUnsettled, writeRoomErasure, type RoomFamily, type RoomIndexPage, type RoomObservation } from "./room-index";
+import { clearRoomErasure, deletionOrder, dropRoomIndex, markRoomIndexChanged, recordRoomObservation, ROOM_INDEX_ACTION_SETTLE_MS, removeRoomIndexRow, roomErasureDelay, roomErasurePending, roomIndexCount, roomIndexPage, roomIndexUnsettled, writeRoomErasure, type RoomFamily, type RoomIndexPage, type RoomObservation } from "./room-index";
 import { errorCode, logWarning } from "./log";
 import { PLATFORM_LINKS_OBJECT } from "./platform-links";
 import { readCreation, validChapterCreation, type ChapterCreation } from "./v2/creation-intent";
@@ -136,6 +136,13 @@ export class Player extends DurableObject<Env> {
    */
   async liveHint(owner: string, hint: LiveHint): Promise<boolean> {
     if (!flags.liveConnection(this.env) || !validLiveHint(hint)) return false;
+    // The room changed after its index row was observed (a held duel hint), so the next inbox read reads it live (room-index.ts).
+    if (hint.kind === "room") markRoomIndexChanged(this.ctx.storage, hint.room_id);
+    return this.deliverHint(owner, hint);
+  }
+  /** liveHint after its row note: a hint that rode on an index push (noteRoomIndex) comes after the row it describes. */
+  private async deliverHint(owner: string, hint: LiveHint): Promise<boolean> {
+    if (!flags.liveConnection(this.env) || !validLiveHint(hint)) return false;
     const identity = this.identity();
     if (!identity || identity.state !== "active" || identity.player_id !== owner) { closeLiveSockets(this.ctx); return false; }
     if (!liveSockets(this.ctx, identity.device_hash).length) return false;
@@ -171,13 +178,22 @@ export class Player extends DurableObject<Env> {
     const link = this.social(identity).links.find(x => x.player_id === peer);
     return !!link && link.accepted && link.request_id === requestId;
   }
+  /**
+   * When the next friends list read may come, kept in memory so a read writes no row. The stored `next_refresh_at`
+   * still counts (an older server wrote it; 0 after a friend change). A new instance starts open, as a cold read
+   * already pays the full price.
+   */
+  private friendsRefreshAt = 0;
+  private friendsFloor(social: SocialState): number { return Math.max(social.next_refresh_at, this.friendsRefreshAt); }
   /** A hint makes the next friends list read due LIVE_FRIENDS_REFRESH_SECONDS after the last one, not FRIEND_REFRESH_SECONDS. */
   private grantFriendsRefresh(identity: Identity): void {
-    const social = this.social(identity), now = Date.now();
+    const social = this.social(identity), now = Date.now(), floor = this.friendsFloor(social);
     // Already open, or already granted: a second hint never shortens it again.
-    if (social.next_refresh_at - now <= LIVE_FRIENDS_REFRESH_SECONDS * 1000) return;
-    const granted = Math.max(0, social.next_refresh_at - (FRIEND_REFRESH_SECONDS - LIVE_FRIENDS_REFRESH_SECONDS) * 1000);
-    if (granted < social.next_refresh_at) { social.next_refresh_at = granted; this.writeSocial(identity, social, false); }
+    if (floor - now <= LIVE_FRIENDS_REFRESH_SECONDS * 1000) return;
+    const granted = Math.max(0, floor - (FRIEND_REFRESH_SECONDS - LIVE_FRIENDS_REFRESH_SECONDS) * 1000);
+    this.friendsRefreshAt = granted;
+    // Only a floor an older server stored still needs a write to shorten.
+    if (social.next_refresh_at > granted) { social.next_refresh_at = granted; this.writeSocial(identity, social, false); }
   }
   /**
    * A friend change made in this object for this player. `accepted`: a link
@@ -285,10 +301,12 @@ export class Player extends DurableObject<Env> {
    * a phone that sends faces beyond the everyday ones) also every face the player owns, for v2/face-packs.ts.
    */
   /** `stages`: a room read while stage pay is on (pollen/routes.ts pollenStagesRoute) also carries this member's stage receipts for the room, read in this same call. */
-  authorizeRoom(deviceHash: string, roomId: string, pollen = false, looks = false, packs = false, stages = false): { authorized: boolean; linked: boolean; platform?: boolean; safety_token?: string; display_name?: string | null; fj_until?: number; look?: Look; owned_faces?: string[]; pollen_stages?: Record<string, PollenReceipt> } {
+  authorizeRoom(deviceHash: string, roomId: string, pollen = false, looks = false, packs = false, stages = false, write = false): { authorized: boolean; linked: boolean; platform?: boolean; safety_token?: string; display_name?: string | null; fj_until?: number; look?: Look; owned_faces?: string[]; pollen_stages?: Record<string, PollenReceipt> } {
     const identity = this.authorized(deviceHash);
     if (!identity) return { authorized: false, linked: false };
     const linked = this.ctx.storage.sql.exec("SELECT 1 FROM rooms WHERE room_id=?", roomId).toArray().length > 0;
+    // The member's own write may change their row: the inbox reads it live until the write has landed (room-index.ts).
+    if (write && linked) markRoomIndexChanged(this.ctx.storage, roomId, ROOM_INDEX_ACTION_SETTLE_MS);
     return { authorized: true, linked, platform: identity.platform_linked === true, safety_token: this.safetyToken, display_name: identity.display_name ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks),
       ...(packs ? { owned_faces: ownedFaceIds(this.ctx.storage) } : {}), ...(stages && linked ? { pollen_stages: stageReceipts(this.ctx.storage, roomId, Date.now()) } : {}) };
   }
@@ -729,7 +747,7 @@ export class Player extends DurableObject<Env> {
     return identity.social ?? emptySocial();
   }
   private writeSocial(identity: Identity, social: SocialState, invalidate = true): void {
-    if (invalidate) social.next_refresh_at = 0;
+    if (invalidate) { social.next_refresh_at = 0; this.friendsRefreshAt = 0; }
     identity.social = social;
     this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
   }
@@ -747,10 +765,11 @@ export class Player extends DurableObject<Env> {
       if (memo) this.noteFriendBlocks(memo, social.links);
       return ok({ ...social, ...(withName ? { display_name: identity.display_name ?? null } : {}), ...(withUsername ? { username: identity.username ?? null } : {}), ...(memo ? { block_memo: this.friendBlocksKnown(social.links) } : {}) });
     }
-    if (social.next_refresh_at > now) return fail(429, "friends_refresh_limited");
-    social.links = social.links.filter(link => link.accepted || link.created_at + FRIEND_REQUEST_TTL_MS > now);
-    social.next_refresh_at = now + FRIEND_REFRESH_SECONDS * 1000;
-    this.writeSocial(identity, social, false);
+    if (this.friendsFloor(social) > now) return fail(429, "friends_refresh_limited");
+    this.friendsRefreshAt = now + FRIEND_REFRESH_SECONDS * 1000;
+    // The identity row is written only when an expired request actually drops off; the floor lives in memory.
+    const kept = social.links.filter(link => link.accepted || link.created_at + FRIEND_REQUEST_TTL_MS > now);
+    if (kept.length !== social.links.length) { social.links = kept; this.writeSocial(identity, social, false); }
     return ok(blocks === true ? { ...social, block_memo: this.friendBlocksKnown(social.links), presence_until: this.presenceExpiryForIdentity(identity) } : social);
   }
   /** Binding only; list callers must also check the opposite edge and blocks. */
@@ -1373,7 +1392,7 @@ export class Player extends DurableObject<Env> {
     if (!equalHash(identity.recovery_hash, recoveryHash)) return fail(401, "invalid_recovery");
     if (equalHash(nextDeviceHash, nextRecoveryHash) || equalHash(nextDeviceHash, identity.device_hash) || equalHash(nextRecoveryHash, identity.device_hash) || equalHash(nextDeviceHash, recoveryHash) || equalHash(nextRecoveryHash, recoveryHash)) return fail(400, "invalid_rotation");
     identity.device_hash = nextDeviceHash; identity.recovery_hash = nextRecoveryHash;
-    if (identity.social) { identity.social.shared_room = null; identity.social.next_refresh_at = 0; }
+    if (identity.social) { identity.social.shared_room = null; identity.social.next_refresh_at = 0; } this.friendsRefreshAt = 0;
     identity.recovery_receipt = { previous_recovery_hash: recoveryHash, request_hash: requestHash };
     // One SQLite write atomically commits both credential hashes and the receipt.
     this.ctx.storage.transactionSync(() => {
@@ -1398,7 +1417,7 @@ export class Player extends DurableObject<Env> {
     if (equalHash(nextDeviceHash, nextRecoveryHash) || equalHash(nextDeviceHash, identity.device_hash) || equalHash(nextRecoveryHash, identity.device_hash) || equalHash(nextDeviceHash, identity.recovery_hash) || equalHash(nextRecoveryHash, identity.recovery_hash)) return fail(400, "invalid_rotation");
     const previous = identity.recovery_hash;
     identity.device_hash = nextDeviceHash; identity.recovery_hash = nextRecoveryHash;
-    if (identity.social) { identity.social.shared_room = null; identity.social.next_refresh_at = 0; }
+    if (identity.social) { identity.social.shared_room = null; identity.social.next_refresh_at = 0; } this.friendsRefreshAt = 0;
     identity.recovery_receipt = { previous_recovery_hash: previous, request_hash: requestHash };
     // Restored through its platform account, so that account opens it (platform-gate.ts).
     identity.platform_linked = true;
@@ -1498,7 +1517,7 @@ export class Player extends DurableObject<Env> {
     const identity = this.identity();
     if (identity?.state === "active" && identity.player_id === owner) recordRoomObservation(this.ctx.storage, roomId, version, observation);
     // A live hint that rode on this push (room-index-sync.ts).
-    if (hint) this.ctx.waitUntil(this.liveHint(owner, hint).catch(() => false));
+    if (hint) this.ctx.waitUntil(this.deliverHint(owner, hint).catch(() => false));
   }
   /** The router's live reads from an indexed list; null marks a read that failed. */
   recordRoomIndex(owner: string, observations: { room_id: string; api_version: number; observation: RoomObservation | null }[]): void {

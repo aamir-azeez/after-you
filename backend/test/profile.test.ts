@@ -3,6 +3,7 @@ import { reset, runInDurableObject } from "cloudflare:test";
 import { levelOf, xpForLevel } from "../src/pollen/player-level";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
+import { openFriendsFloor } from "./friends-floor";
 import { POLLEN_CLIENT, openCostly, withConfig } from "./config";
 import { JOIN_VERSIONS, RELAY_KEY } from "./relay-chain";
 import { digest } from "../src/protocol";
@@ -185,10 +186,7 @@ describe("the profile read", () => {
 describe("the outfit field on friends rows", () => {
   const rows = async (viewer: Account, headers: Record<string, string>, vars = ON) => {
     // The list has its own 30 second floor; tests read it as a fresh phone would after it.
-    await inPlayer(viewer, storage => {
-      const identity = JSON.parse(storage.sql.exec<{ data: string }>("SELECT data FROM identity WHERE id=1").one().data);
-      if (identity.social) { identity.social.next_refresh_at = 0; storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity)); }
-    });
+    await openFriendsFloor(viewer.player_id);
     const r = await call("/v1/friends", "GET", viewer, undefined, vars, headers); const t = await r.text(); expect(r.status, t).toBe(200); return (JSON.parse(t) as { friends: Any[] }).friends; };
   it("goes only to phones that send the header, on accepted rows, in the shape the phone checks", async () => {
     const a = await create(), b = await create(), c = await create(); await befriend(a, b); await wear(b, { hat: "daisy" });

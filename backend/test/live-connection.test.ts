@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { evictDurableObject, reset, runInDurableObject } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { openFriendsFloor } from "./friends-floor";
 import { withConfig } from "./config";
 import { Player } from "../src/player";
 import { SafetyProfile } from "../src/safety";
@@ -236,28 +237,34 @@ describe("room hints", () => {
     expect(await env.PLAYERS.getByName(guest.player_id).liveHint(host.player_id, { kind: "room", room_id: room.room_id, revision: 1 })).toBe(false);
   });
 
-  it("cost one hint RPC per change with the flag on, and none with the flag off", async () => {
+  it("cost one call per change, the hint riding on the partner's index push, and no hint with the flag off", async () => {
     const hints = vi.spyOn(Player.prototype, "liveHint"), indexed = vi.spyOn(Player.prototype, "noteRoomIndex");
     const host = await account(), guest = await account();
     const room = await relayRoom(host);
     for (const stub of [env.ROOMS_V2.getByName(room.room_id), env.PLAYERS.getByName(host.player_id), env.PLAYERS.getByName(guest.player_id)]) await objectFlags(stub, ON);
     const hostSocket = await connect(host), guestSocket = await connect(guest);
     expect((await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS })).status).toBe(200);
+    await until(() => roomEvents(hostSocket).length === 1);
     await settle();
-    expect(hints).toHaveBeenCalledTimes(1);
-    // A turn in play pushes no index row: the partner's hint is its own single call.
+    // The host's index push carries the hint: one call, and no separate hint RPC.
+    expect(indexed).toHaveBeenCalledTimes(1); expect(hints).not.toHaveBeenCalled();
+    // A turn in play pushes the partner's row with the hint on it, again one call.
     const joined = await (await call(`/v2/rooms/${room.room_id}`, "GET", guest)).json<RoomSnapshotV2>();
     const stage = CHAINS[0].stages[0], partner = stage.a.player_slot === "p0" ? guestSocket : hostSocket;
     const turned = await playA(env.ROOMS_V2.getByName(room.room_id), joined, stage, { host: host.player_id, guest: guest.player_id });
     await until(() => roomEvents(partner).some(m => (m as { seq: number }).seq === turned.revision));
-    expect(hints).toHaveBeenCalledTimes(2);
-    expect(indexed).not.toHaveBeenCalled();
+    await settle();
+    expect(indexed).toHaveBeenCalledTimes(2); expect(hints).not.toHaveBeenCalled();
     for (const stub of [env.ROOMS_V2.getByName(room.room_id), env.PLAYERS.getByName(host.player_id), env.PLAYERS.getByName(guest.player_id)]) await objectFlags(stub, { LIVE_CONNECTION_ENABLED: "false" });
+    const before = [roomEvents(hostSocket).length, roomEvents(guestSocket).length];
     const state = await (await call(`/v2/rooms/${room.room_id}`, "GET", guest)).json<RoomSnapshotV2>();
     await fork(env.ROOMS_V2.getByName(room.room_id), state, 0, host.player_id);
     await settle();
-    expect(hints).toHaveBeenCalledTimes(2);
+    // Off: the fork's index pushes (both members) carry no hint.
+    expect(indexed).toHaveBeenCalledTimes(4); expect(hints).not.toHaveBeenCalled();
+    expect([roomEvents(hostSocket).length, roomEvents(guestSocket).length]).toEqual(before);
   });
+
 });
 
 describe("friend hints", () => {
@@ -390,11 +397,7 @@ const onlineEvents = (socket: Socket) => socket.messages.filter(m => typeof m ==
 const goOnline = async (who: Account, session = SESSION) => expect((await call("/v1/presence", "POST", who, { schema_version: 1, session_id: session, online: true })).status).toBe(200);
 /** One Friends page read: the owner's own refresh floor is opened first, so a second read in a test is not limited. */
 const watch = async (who: Account): Promise<{ player_id: string; request_id: string }[]> => {
-  await runInDurableObject(env.PLAYERS.getByName(who.player_id), (_instance, state) => {
-    const identity = JSON.parse(state.storage.sql.exec<{ data: string }>("SELECT data FROM identity WHERE id=1").one().data);
-    identity.social.next_refresh_at = 0;
-    state.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
-  });
+  await openFriendsFloor(who.player_id);
   const read = await call("/v1/friends", "GET", who); expect(read.status).toBe(200);
   return (await read.json<{ friends: { player_id: string; request_id: string }[] }>()).friends;
 };

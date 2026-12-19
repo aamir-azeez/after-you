@@ -6,12 +6,13 @@ import { digest, type Outcome } from "../src/protocol";
 import { readErasure, writeErasure } from "../src/account-erasure";
 import { MAX_ACTIVE_ROOM_LINKS, MAX_INDEXED_ROOM_LINKS, MAX_ROOM_LINKS } from "../src/room-limit";
 import { ROOM_DELETION_BATCH, type RoomLink } from "../src/room-links";
-import { ROOM_INBOX_PAGE, ROOM_INDEX_BUDGET, ROOM_INDEX_RECHECKS, ROOM_LIST_PAGE, ROOM_NEXT_HEADER, ROOM_PAGE_HEADER } from "../src/room-index";
+import { ROOM_INBOX_PAGE, ROOM_INDEX_BUDGET, ROOM_INDEX_RECHECKS, ROOM_INDEX_WAITING_FRESH_MS, ROOM_LIST_PAGE, ROOM_NEXT_HEADER, ROOM_PAGE_HEADER, markRoomIndexChanged } from "../src/room-index";
 import { RELAY_KEY, RELAY_STAGES } from "./relay-chain";
 import { JOIN_VERSIONS } from "./relay-chain-key";
 import { configJson, withConfig } from "./config";
 import type { RoomSnapshotV2 } from "../src/v2/room";
 import type { RoomInboxProjection } from "../src/room-inbox";
+import { countAllRequests, meterAllRows } from "./meter";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Inbox = { schema_version: 1; rooms: { room_id: string; status: string; api_version: number; membership: { host_id: string | null; guest_id: string | null } }[] };
@@ -319,8 +320,8 @@ describe("room index rows", () => {
     // Warm: rows are fresh, so nothing is read live.
     const warm = await measured("/v1/room-inbox", host, { "X-AfterYou-Room-Inbox": "2" });
     expect(warm.text).toBe(first.text);
-    // Warm: only the 20 rooms in play are read live.
-    expect(warm.counter.methods["ROOMS_V2.indexEntry"] ?? 0).toBe(20);
+    // Warm: of the 20 rooms in play only the 10 where it is the host's turn are read live; the 10 waiting for a friend are fresh (ROOM_INDEX_WAITING_FRESH_MS).
+    expect(warm.counter.methods["ROOMS_V2.indexEntry"] ?? 0).toBe(10);
     // Cold: an hour later every row is past its window. Rows in play are read, settled rows only through the re-checks.
     await age(host);
     const cold = await measured("/v1/room-inbox", host, { "X-AfterYou-Room-Inbox": "2" });
@@ -567,8 +568,8 @@ describe("room index costs and erasure", () => {
     };
     const on = await day();
     console.log("ROOM_INDEX_COST typical day", JSON.stringify({ on }));
-    // Pushes only when a room finishes (2 each, 5 rooms).
-    expect(on.pushes).toBe(10);
+    // Pushes when a room finishes (2 each, 5 rooms), and one to the partner for each turn that leaves the room in play (3 per room).
+    expect(on.pushes).toBe(25);
   }, 180_000);
 
   it("finishes a deletion above 60 links whose provider erasure is held, when the device's acknowledgement retries", async () => {
@@ -662,4 +663,54 @@ describe("room index costs and erasure", () => {
     const listed = await (await leaving("/v1/room-inbox", "GET", host, undefined, { "X-AfterYou-Room-Leave": "1" })).json<{ rooms: { room_id: string; partner_left?: true }[] }>();
     expect(listed.rooms.find(room => room.room_id === done.room_id)?.partner_left).toBe(true);
   }, 30_000);
+});
+
+describe("inbox refresh cost", () => {
+  /**
+   * 20 rooms in play: 10 where it is the owner's turn and 10 waiting on the partner (the Free plan audit's "inbox
+   * refresh with 20 live rooms"). Every Durable Object request the refresh makes (the router's and the objects' own)
+   * and every row written anywhere are counted. Before this change each refresh read all 20 rooms live and wrote all
+   * 20 rows; now an unchanged refresh reads only the rooms where it is the owner's turn and writes nothing.
+   */
+  it("reads the rooms that may have changed, writes no unchanged row, and still shows a partner's turn at once", async () => {
+    const owner = await identity(), mine: RoomSnapshotV2[] = [], waiting: { room: RoomSnapshotV2; host: Account }[] = [];
+    for (let i = 0; i < 10; i++) mine.push(await directRoom(owner, await directIdentity()));
+    for (let i = 0; i < 10; i++) { const host = await directIdentity(); waiting.push({ room: await directRoom(host, owner), host }); }
+    const refresh = async () => {
+      const { value, rows } = await meterAllRows(() => countAllRequests(settings(), async counted => {
+        const response = await worker.fetch(request("/v1/room-inbox", "GET", owner), counted); expect(response.status).toBe(200); return response.json<Inbox>();
+      }));
+      const status = Object.fromEntries(value.value.rooms.map(room => [room.room_id, room.status]));
+      return { do_requests: value.calls.length, live_reads: value.calls.filter(name => name.endsWith(".indexEntry")).length, rows_written: rows.written, status };
+    };
+    const first = await refresh(), again = await refresh();
+    // The partner plays in one waiting room: the room pushes the owner's row, so the next refresh shows it without a live read.
+    const played = waiting[0], [player, recording] = turnsOf(played.host, owner)[0];
+    value(await roomV2(played.room.room_id).commit(player.player_id, { base_revision: played.room.revision, branch: played.room.branch, idempotency_key: key(), recording }));
+    await eventually(() => indexRow(owner, played.room.room_id), row => projection(row!).status === "your_turn");
+    const afterTurn = await refresh();
+    // A room hint (a held duel hint) marks a row changed: it is read live once.
+    await runInDurableObject(env.PLAYERS.getByName(owner.player_id), async (_, ctx) => markRoomIndexChanged(ctx.storage, waiting[1].room.room_id));
+    const hinted = await refresh();
+    // A cold Player starts from its stored rows; the waiting rows' window still holds, and a change marked before the
+    // instance went away is still read live once (the mark is stored on a row that could be served fresh).
+    await runInDurableObject(env.PLAYERS.getByName(owner.player_id), async (_, ctx) => markRoomIndexChanged(ctx.storage, waiting[2].room.room_id));
+    await evictDurableObject(env.PLAYERS.getByName(owner.player_id));
+    const coldMarked = await refresh(), cold = await refresh();
+    // Past the window every waiting row is read live again.
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + ROOM_INDEX_WAITING_FRESH_MS + 1000);
+    const late = await refresh();
+    clock.mockRestore();
+    const shown = (run: typeof first) => ({ do_requests: run.do_requests, live_reads: run.live_reads, rows_written: run.rows_written });
+    console.log("ROOM_INBOX_COST 20 rooms in play", JSON.stringify({ first: shown(first), again: shown(again), after_partner_turn: shown(afterTurn), hinted: shown(hinted), cold_marked: shown(coldMarked), cold: shown(cold), past_window: shown(late) }));
+    expect(first.live_reads).toBe(20);
+    expect(again.live_reads).toBe(10); expect(again.rows_written).toBe(0);
+    expect(again.status).toEqual(first.status);
+    expect(afterTurn.status[played.room.room_id]).toBe("your_turn"); expect(afterTurn.live_reads).toBe(11); expect(afterTurn.rows_written).toBe(0);
+    // The read that catches up with a stored change mark clears it: one row.
+    expect(hinted.live_reads).toBe(12); expect(hinted.rows_written).toBe(1);
+    expect(coldMarked.live_reads).toBe(12); expect(coldMarked.rows_written).toBe(1); expect(cold.live_reads).toBe(11); expect(cold.rows_written).toBe(0);
+    expect(late.live_reads).toBe(20); expect(late.rows_written).toBe(0);
+    for (const run of [again, afterTurn, hinted, coldMarked, cold, late]) expect(Object.keys(run.status).sort()).toEqual(Object.keys(first.status).sort());
+  }, 120_000);
 });

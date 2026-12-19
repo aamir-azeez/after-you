@@ -8,6 +8,9 @@ import { limitPhotoTransfer } from "./limits";
 export async function routePhotoTransfer(request: Request, path: string, owner: string, env: Env): Promise<Response> {
   const upload = path === "/v1/photo-transfer/sessions" || /^\/v1\/photo-transfer\/[^/]+\/entries$/.test(path);
   if (upload && (!flags.photoTransfer(env) || flags.photoPurge(env))) throw new ApiError(503, "photo_transfer_disabled");
+  // Paused (off, not retired): inventory, reads, restore acknowledgements and receipts are refused too; stored data is kept as is.
+  // Retired (PHOTO_PURGE_ENABLED) keeps its own answers: every transfer reads as removed.
+  if (!flags.photoTransfer(env) && !flags.photoPurge(env)) throw new ApiError(503, "photo_transfer_disabled");
   await limitPhotoTransfer(env, owner, path === "/v1/photo-transfer/restore-ack");
   const device = await bearerDigest(request), transfer = env.PHOTO_TRANSFERS.getByName(owner);
   let value: unknown;
