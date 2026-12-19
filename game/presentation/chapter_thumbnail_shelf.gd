@@ -1,4 +1,5 @@
 extends Node
+const StartupTrace = preload("res://services/startup_trace.gd")
 ## Loads the chapter pictures picker cards and the room hub show on the
 ## loader's threads and keeps them while Main is up, so opening the Chapters
 ## page or the room hub never decodes a 1280x720 picture in a frame.
@@ -119,6 +120,7 @@ func _warm() -> void:
 		if not path.is_empty() and not _kept.has(path) and path != _loading and not path in _wanted and not path in _ahead: _ahead.append(path)
 
 func _start(path: String) -> void:
+	StartupTrace.note("thumbnails.load")
 	if _kept.has(path):
 		_arrive(path, _kept[path])
 	elif not ResourceLoader.exists(path):

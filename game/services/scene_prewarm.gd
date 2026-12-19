@@ -25,6 +25,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const HeldPresses = preload("res://services/held_presses.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
+const StartupTrace = preload("res://services/startup_trace.gd")
 const SCRIPT_PATH := "res://services/scene_prewarm.gd"
 const IDLE_SECONDS := 1.5
 
@@ -104,6 +105,7 @@ func _process(delta: float) -> void:
 	_visit_done = true
 	var scene := _next_scene()
 	if scene.is_empty(): return
+	StartupTrace.note("scene_prewarm.load")
 	var loader := Thread.new()
 	Reaper.ensure()
 	# A static function and a copy of the path: no node crosses to the worker.
@@ -125,6 +127,7 @@ static func _load(path: String) -> Resource:
 
 ## Joins the worker and holds what it loaded.
 func _take() -> void:
+	StartupTrace.note("scene_prewarm.take")
 	var loaded: Variant = _loader.wait_to_finish()
 	_loader = null
 	if loaded is PackedScene:

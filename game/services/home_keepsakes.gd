@@ -3,6 +3,7 @@ extends RefCounted
 ## IDs and two earned variants persist here; successful gameplay never depends
 ## on a keepsake write succeeding.
 const AtomicFile = preload("res://services/atomic_file.gd")
+const StartupTrace = preload("res://services/startup_trace.gd")
 const Storage = preload("res://services/local_save.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
@@ -288,6 +289,7 @@ func _start_worker(job: Dictionary, snapshot: Dictionary, validator: RefCounted)
 	# reaper by deactivate(), or in PREDELETE from its own fields (never
 	# through a self method there).
 	Reaper.ensure()
+	StartupTrace.note("keepsakes.verify")
 	_worker = Thread.new()
 	# Bind the Script's static function, not this owning service, to avoid a
 	# reference cycle and keep teardown independent of the worker callable.

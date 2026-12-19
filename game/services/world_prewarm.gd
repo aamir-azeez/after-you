@@ -40,6 +40,7 @@ const ScreenSwitch = preload("res://services/screen_switch.gd")
 const ProofWarmup = preload("res://services/journey_proof_warmup.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const HeldPresses = preload("res://services/held_presses.gd")
+const StartupTrace = preload("res://services/startup_trace.gd")
 
 const IDLE_SECONDS := 1.5
 ## The wall time each idle frame gives the build, and then the fold.
@@ -153,6 +154,7 @@ func _process(delta: float) -> void:
 		_open()
 		return
 	if _building:
+		StartupTrace.note("world_prewarm.build")
 		_world.build_tick.emit()
 		return
 	if _fold.is_empty():
@@ -173,6 +175,7 @@ func _choose() -> void:
 		if _looked.has(key): continue
 		_looked[key] = true
 		var path := str(ChapterIndex.data(key).get("local_path", ""))
+		StartupTrace.note("world_prewarm.read")
 		var reader := Thread.new()
 		Reaper.ensure()
 		# A static function and copies of the key and path: no node crosses to
@@ -185,6 +188,7 @@ func _choose() -> void:
 
 ## Joins the reader and picks the stage; a stage warmed already ends here.
 func _take_stage() -> void:
+	StartupTrace.note("world_prewarm.stage")
 	var read: Variant = _reader.wait_to_finish()
 	_reader = null
 	_definition = read.get("definition", {}) if read is Dictionary else {}
@@ -217,6 +221,7 @@ static func _warmed_key(key: String, stage: Dictionary) -> String:
 
 ## Makes the hidden view and starts the world's build, paced by this node.
 func _open() -> void:
+	StartupTrace.note("world_prewarm.open")
 	_view = SubViewport.new()
 	_view.name = "WorldPrewarm"
 	_view.size = VIEW_SIZE
@@ -241,6 +246,7 @@ func _build(world: Node3D, definition: Dictionary, stage_id: String) -> void:
 ## Folds the built terrain as a chapter screen would (island_world's own
 ## options), a slice an idle frame.
 func _start_fold() -> void:
+	StartupTrace.note("world_prewarm.fold")
 	# The links and their sockets are laid at a chapter's first present and fold
 	# with the scenery, so they are laid before it here too.
 	# Laying reads the meshes that draw, so the world shows (to its hidden view,

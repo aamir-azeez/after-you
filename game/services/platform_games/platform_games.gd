@@ -50,6 +50,7 @@ const PlatformSupport = preload("res://services/platform_support.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const BoardIds = preload("res://services/platform_games/platform_board_ids.gd")
 const AchievementIds = preload("res://services/platform_games/platform_achievement_ids.gd")
+const StartupTrace = preload("res://services/startup_trace.gd")
 ## Loaded on first use, never with this autoload: they bring the chapter registry with them.
 const BOARD_POLICY := "res://services/platform_games/platform_boards.gd"
 const BOARD_STORE := "res://services/platform_games/platform_board_store.gd"
@@ -159,6 +160,8 @@ func _ready() -> void:
 	# A phone build waits START_DELAY_MS before even asking the plugin, so the first frames pay nothing.
 	if provider == null and _native_present() and _autostart: _start_later()
 	elif provider != null and provider.available(): _prepare()
+	# The last autoload is ready; main.tscn loads next (services/startup_trace.gd).
+	StartupTrace.mark("autoloads")
 
 func _native_present() -> bool:
 	return DisplayServer.get_name() != "headless" and NativeBridge.singleton("games") != null
@@ -267,6 +270,7 @@ func configure(test_provider: RefCounted, state_path: String) -> void:
 func _start_later() -> void:
 	await get_tree().create_timer(START_DELAY_MS / 1000.0).timeout
 	# An online tap may have started it already (before_new_identity).
+	StartupTrace.note("platform_games.start")
 	if _launched or not _ensure_provider(): return
 	await start()
 

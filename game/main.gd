@@ -130,6 +130,7 @@ const SharedReplays = preload("res://services/shared_replay_collection.gd")
 const ChapterLoadingCard = preload("res://presentation/chapter_loading_card.gd")
 const ProofWarmup = preload("res://services/journey_proof_warmup.gd")
 const GlWarmup = preload("res://services/gl_warmup.gd")
+const StartupTrace = preload("res://services/startup_trace.gd")
 const WorldPrewarm = preload("res://services/world_prewarm.gd")
 const ScenePrewarm = preload("res://services/scene_prewarm.gd")
 ## What's new: this version's notes have not been opened since an update.
@@ -333,6 +334,10 @@ var update_gate_dismissed := false
 ## Opens the Update button's store page; empty uses OS.shell_open. Tests replace it.
 var update_gate_open_url: Callable
 
+func _init() -> void:
+	# main.tscn, its scripts and this node are loaded (services/startup_trace.gd).
+	StartupTrace.mark("main_loaded")
+
 func _ready() -> void:
 	var heading := FontVariation.new()
 	heading.base_font=title_font
@@ -353,8 +358,10 @@ func _ready() -> void:
 	# Kept hard runs name their friend as this phone names them now.
 	HardModeView.friend_name = _friend_display_name
 	_decide_whats_new()
+	StartupTrace.mark("saves")
 	home_keepsakes.load_data()
 	home_keepsakes.activate()
+	StartupTrace.mark("keepsakes")
 	if soundscape==null:
 		soundscape=Soundscape.new()
 	# Configure before entering the tree: saved mute must also mute startup.
@@ -441,6 +448,7 @@ func _ready() -> void:
 	add_child(secrets)
 	secrets.completed.connect(_secret_completed)
 	secrets.failed.connect(_secret_failed)
+	StartupTrace.mark("services")
 	_setup_turn_notifications()
 	_setup_invite_links()
 	_proof_warmup = ProofWarmup.new()
@@ -471,6 +479,7 @@ func _ready() -> void:
 	thumbnails.playing = func() -> bool: return is_instance_valid(relay_child) or is_instance_valid(shared_replay_child)
 	thumbnails.warm_paths = journey_flow.thumbnail_paths
 	add_child(thumbnails)
+	StartupTrace.mark("warmers")
 	world=World.new()
 	add_child(world)
 	_sync_world_processing()
@@ -485,15 +494,18 @@ func _ready() -> void:
 	soundscape.listen_to(world,"home")
 	world.load_level(HomeLayout.LEVEL)
 	world.present(HomeLayout.opening(),true)
+	StartupTrace.mark("home_world")
 	_build_theme()
 	# Before any list exists: lists wait for a finger's slop before scrolling.
 	TouchInput.install(get_viewport())
 	_build_ui()
+	StartupTrace.mark("ui")
 	SafeArea.watch(self,_refresh_safe_area)
 	_refresh_safe_area()
 	_refresh_safe_area.call_deferred()
 	_apply_settings()
 	_show_home()
+	StartupTrace.mark("home_shown")
 	# Home shows at once; the update screen replaces it if the answer says so.
 	app_status = AppStatus.new()
 	app_status.base_url = api.base_url
@@ -514,6 +526,8 @@ func _ready() -> void:
 		if arg.begins_with("--capture="):
 			capture_path=arg.trim_prefix("--capture=")
 	get_tree().auto_accept_quit=false
+	StartupTrace.mark("ready_end")
+	StartupTrace.finish(get_tree())
 
 func _build_theme() -> void:
 	ui_theme=Theme.new()
