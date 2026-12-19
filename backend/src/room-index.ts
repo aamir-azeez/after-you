@@ -20,12 +20,21 @@ export const ROOM_INDEX_READS = 60;
 /** Rows one inbox request may re-check, oldest check first, so every row past its window is re-verified within ceil(rows / 8) inbox reads. */
 export const ROOM_INDEX_RECHECKS = 8;
 /**
- * How long a finished or gone row is served without a live read. Rows in play
- * are always read live. A room pushes when it becomes finished, when a fork or
- * advance reopens it and when it is erased, so the window only bounds how long
- * a lost push can last.
+ * How long a finished or gone row is served without a live read. A room pushes
+ * when it becomes finished, when a fork or advance reopens it and when it is
+ * erased, so the window only bounds how long a lost push can last.
  */
 export const ROOM_INDEX_SETTLED_FRESH_MS = 24 * 3_600_000;
+/**
+ * How long a v2 row in play that waits on the partner (their turn, or a guest to
+ * join) is served without a live read. A partner's change to such a room pushes
+ * this member's row (v2/room.ts indexed and announce) or sends a room hint that
+ * marks it changed, and the member's own write marks it changed as it is
+ * authorized (markRoomIndexChanged), so the window only bounds how long a lost
+ * push or an unpushed detail can last. Rows where it is this member's turn, v1
+ * rows and changed rows are read live as before.
+ */
+export const ROOM_INDEX_WAITING_FRESH_MS = 120_000;
 /** Rooms on one inbox page. Clients from 0.6.0 refuse an inbox of more than 100. */
 export const ROOM_INBOX_PAGE = 100;
 /** Rooms on one GET /v1/rooms or /v2/rooms page, today's proven size for full room snapshots. */
@@ -62,7 +71,38 @@ export type RoomIndexPage = { rooms: IndexedRoom[]; recheck: RoomLink[]; next: n
 export type RoomFamily = "inbox" | "legacy" | "relay";
 
 type JoinedRow = { data: string; state: RoomIndexState | null; api_version: number | null; activity_ms: number | null; observed_at: number | null; checked_at: number | null; entry: string | null };
-type Candidate = { link: RoomLink; position: number; row: RoomIndexRow | null; checked: number; activity: number };
+/** `checked` and `observed` take this instance's unwritten marks (seenMarks) into account; `changed`: a room hint came that no observation has caught up with. */
+type Candidate = { link: RoomLink; position: number; row: RoomIndexRow | null; checked: number; observed: number; changed: boolean; activity: number };
+
+/**
+ * What this Player instance saw of its rows without writing them: an observation
+ * that matches the stored row only moves these marks, so an unchanged inbox
+ * refresh writes no row. `changed_at`: when a room hint said the room changed, kept
+ * until an observation made at or after it lands (0: none). Memory only, one map per
+ * object's storage: a new instance starts from the stored rows.
+ */
+type SeenMark = { observed_at: number; checked_at: number; changed_at: number };
+const seenRows = new WeakMap<DurableObjectStorage, Map<string, SeenMark>>();
+function seenMarks(storage: DurableObjectStorage): Map<string, SeenMark> {
+  let marks = seenRows.get(storage);
+  if (!marks) seenRows.set(storage, marks = new Map());
+  return marks;
+}
+/** How long after a member's own write to a room (marked as it is authorized) its row is read live: the write commits within it. */
+export const ROOM_INDEX_ACTION_SETTLE_MS = 10_000;
+/** A stored check of -1 on a row in play: a change was announced that no observation has caught up with (it survives the instance). */
+const UNSEEN_CHANGE = -1;
+/**
+ * The room changed, or is about to: a room hint reached the Player (player.ts liveHint), or the member's own write to the
+ * room is being authorized (player.ts authorizeRoom, `settle` ROOM_INDEX_ACTION_SETTLE_MS). Its row is read live until an
+ * observation made after that lands. A row waitingFresh could serve also stores the mark (one row write, only for such a
+ * row), so a new instance does not serve it either.
+ */
+export function markRoomIndexChanged(storage: DurableObjectStorage, roomId: string, settle = 0): void {
+  const marks = seenMarks(storage), mark = marks.get(roomId);
+  marks.set(roomId, { observed_at: mark?.observed_at ?? 0, checked_at: mark?.checked_at ?? 0, changed_at: Math.max(mark?.changed_at ?? 0, Date.now() + settle) });
+  orMissing(() => storage.sql.exec(`UPDATE room_index SET checked_at=${UNSEEN_CHANGE} WHERE room_id=? AND api_version=2 AND state='in_play' AND checked_at>=0 AND json_extract(entry,'$.value.status') IN ('waiting_for_their_turn','waiting_for_friend')`, roomId), null);
+}
 
 /**
  * The tables exist only once used, so most Players have none. Statements on
@@ -78,9 +118,11 @@ export function ensureRoomIndex(storage: DurableObjectStorage): void {
 /** Drops both operational tables, after an erasure or a snapshot restore. */
 export function dropRoomIndex(storage: DurableObjectStorage): void {
   for (const table of ROOM_INDEX_TABLES) storage.sql.exec(`DROP TABLE IF EXISTS ${table.name}`);
+  seenRows.delete(storage);
 }
 export function removeRoomIndexRow(storage: DurableObjectStorage, roomId: string): void {
   orMissing(() => storage.sql.exec("DELETE FROM room_index WHERE room_id=?", roomId), null);
+  seenMarks(storage).delete(roomId);
 }
 
 /**
@@ -133,28 +175,45 @@ function linkedVersion(storage: DurableObjectStorage, roomId: string): number | 
 export function recordRoomObservation(storage: DurableObjectStorage, roomId: string, version: number, observation: RoomObservation | null, now = Date.now()): void {
   if (!indexed(version) || linkedVersion(storage, roomId) !== version) return;
   ensureRoomIndex(storage);
-  const old = orMissing(() => storage.sql.exec<{ observed_at: number }>("SELECT observed_at FROM room_index WHERE room_id=?", roomId).toArray()[0], undefined);
+  const old = orMissing(() => storage.sql.exec<{ state: RoomIndexState; api_version: number; activity_ms: number; observed_at: number; checked_at: number; entry: string | null }>("SELECT state,api_version,activity_ms,observed_at,checked_at,entry FROM room_index WHERE room_id=?", roomId).toArray()[0], undefined);
+  const marks = seenMarks(storage);
+  // Marks describe the stored row only; a row made afresh starts without one.
+  if (!old) marks.delete(roomId);
+  const mark = marks.get(roomId);
   const state = observation ? observedState(observation.outcome) : null;
-  if (state === null || (old && observation!.observed_at < old.observed_at)) {
-    if (old) storage.sql.exec("UPDATE room_index SET checked_at=? WHERE room_id=?", now, roomId);
+  if (state === null || (old && observation!.observed_at < Math.max(old.observed_at, mark?.observed_at ?? 0))) {
+    // A failed or older observation never clears an unseen change.
+    if (old) storage.sql.exec(`UPDATE room_index SET checked_at=CASE WHEN checked_at=${UNSEEN_CHANGE} THEN ${UNSEEN_CHANGE} ELSE ? END WHERE room_id=?`, now, roomId);
     else storage.sql.exec("INSERT INTO room_index VALUES (?,?,?,?,?,?,?)", roomId, version, "unchecked", 0, 0, now, null);
     return;
   }
-  const outcome = observation!.outcome;
-  storage.sql.exec("INSERT OR REPLACE INTO room_index VALUES (?,?,?,?,?,?,?)", roomId, version, state,
-    outcome.ok ? Date.parse(outcome.value.activity_at ?? "") || 0 : 0, observation!.observed_at, now, JSON.stringify(outcome));
+  const outcome = observation!.outcome, entry = JSON.stringify(outcome), activity = outcome.ok ? Date.parse(outcome.value.activity_at ?? "") || 0 : 0;
+  // A hint newer than this observation stays pending: a read that began before the change cannot make the row fresh.
+  const changedAt = mark && mark.changed_at > observation!.observed_at ? mark.changed_at : 0;
+  if (old && old.state === state && old.api_version === version && old.activity_ms === activity && old.entry === entry) {
+    // The room says what the row already holds: nothing is written. A settled row still stores its check, which starts its 24 h window.
+    marks.set(roomId, { observed_at: observation!.observed_at, checked_at: now, changed_at: changedAt });
+    // An observation made after a stored unseen change clears it (one write, only then).
+    if (state === "finished" || state === "gone" || (old.checked_at === UNSEEN_CHANGE && !changedAt)) storage.sql.exec("UPDATE room_index SET checked_at=? WHERE room_id=?", now, roomId);
+    return;
+  }
+  storage.sql.exec("INSERT OR REPLACE INTO room_index VALUES (?,?,?,?,?,?,?)", roomId, version, state, activity, observation!.observed_at, changedAt && old?.checked_at === UNSEEN_CHANGE ? UNSEEN_CHANGE : now, entry);
+  if (changedAt) marks.set(roomId, { observed_at: observation!.observed_at, checked_at: now, changed_at: changedAt });
+  else marks.delete(roomId);
 }
 
 /** Every link, newest first, with its row (null when absent or of another version). */
 function joined(storage: DurableObjectStorage): Candidate[] {
   const plain = () => storage.sql.exec<JoinedRow>("SELECT data,NULL AS state,NULL AS api_version,NULL AS activity_ms,NULL AS observed_at,NULL AS checked_at,NULL AS entry FROM rooms ORDER BY rowid DESC").toArray();
   const rows = orMissing(() => storage.sql.exec<JoinedRow>("SELECT r.data AS data,i.state AS state,i.api_version AS api_version,i.activity_ms AS activity_ms,i.observed_at AS observed_at,i.checked_at AS checked_at,i.entry AS entry FROM rooms r LEFT JOIN room_index i ON i.room_id=r.room_id ORDER BY r.rowid DESC").toArray(), null) ?? plain();
+  const marks = seenMarks(storage);
   return rows.map((value, position) => {
     const link = JSON.parse(value.data) as RoomLink;
     const row = value.state !== null && value.api_version === roomLinkVersion(link)
       ? { state: value.state, observed_at: value.observed_at!, checked_at: value.checked_at!, outcome: value.entry === null ? null : JSON.parse(value.entry) as Outcome<RoomInboxProjection> }
       : null;
-    return { link, position, row, checked: row?.checked_at ?? -1, activity: value.activity_ms ?? 0 };
+    const mark = row ? marks.get(link.room_id) : undefined;
+    return { link, position, row, checked: row ? Math.max(row.checked_at, mark?.checked_at ?? 0) : -1, observed: row ? Math.max(row.observed_at, mark?.observed_at ?? 0) : 0, changed: (mark?.changed_at ?? 0) > 0, activity: value.activity_ms ?? 0 };
   });
 }
 
@@ -164,10 +223,18 @@ function tier(candidate: Candidate): number {
   if (!indexed(roomLinkVersion(candidate.link))) return 2;
   return settledState(candidate.row) ? 1 : 0;
 }
-/** Whether a row needs a live read: no row or no lasting answer yet, a room in play, or a settled row checked longer ago than its window. */
+/** A v2 row in play that waits on the partner, observed within ROOM_INDEX_WAITING_FRESH_MS with no change marked since (markRoomIndexChanged). */
+function waitingFresh(candidate: Candidate, now: number): boolean {
+  const outcome = candidate.row?.outcome;
+  return roomLinkVersion(candidate.link) === 2 && !candidate.changed && candidate.row!.checked_at !== UNSEEN_CHANGE && !!outcome?.ok && (outcome.value.status === "waiting_for_their_turn" || outcome.value.status === "waiting_for_friend") &&
+    now - candidate.observed < ROOM_INDEX_WAITING_FRESH_MS;
+}
+/** Whether a row needs a live read: no row or no lasting answer yet, a room in play (unless waitingFresh), or a settled row checked longer ago than its window. */
 function due(candidate: Candidate, now: number): boolean {
   const row = candidate.row;
-  return !row || row.state === "unchecked" || row.state === "in_play" || now - row.checked_at >= ROOM_INDEX_SETTLED_FRESH_MS;
+  if (!row || row.state === "unchecked") return true;
+  if (row.state === "in_play") return !waitingFresh(candidate, now);
+  return now - candidate.checked >= ROOM_INDEX_SETTLED_FRESH_MS;
 }
 
 /**
@@ -175,7 +242,7 @@ function due(candidate: Candidate, now: number): boolean {
  * (rooms in play and unindexed links first, then settled rooms, then links the
  * index never holds; newest activity first within each, then newest link), put
  * back in link order. For the inbox, unindexed and unchecked links and rows in
- * play on the page are marked `read`, unindexed first and
+ * play on the page (but fresh rows waiting on the partner, waitingFresh) are marked `read`, unindexed first and
  * then the oldest check, up to ROOM_INDEX_READS. Settled rows are never read
  * just for being on the page: up to ROOM_INDEX_RECHECKS rows past their window,
  * on or off the page, are re-checked by oldest check. The v1 and v2 lists read

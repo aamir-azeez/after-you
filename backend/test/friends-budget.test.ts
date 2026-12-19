@@ -1,9 +1,11 @@
 import { env } from "cloudflare:workers";
-import { reset, runInDurableObject } from "cloudflare:test";
+import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { openFriendsFloor } from "./friends-floor";
 import { openCostly, withConfig } from "./config";
 import { digest } from "../src/protocol";
+import { meterAllRows } from "./meter";
 
 type Account = { player_id: string; device_token: string };
 type Link = { player_id: string; request_id: string; status: string };
@@ -27,13 +29,7 @@ async function befriend(owner: Account, count: number): Promise<Account[]> {
   return friends;
 }
 /** Opens the list's 30 s floor, as the next poll would find it. */
-async function openFloor(a: Account) {
-  await runInDurableObject(env.PLAYERS.getByName(a.player_id), (_instance, ctx) => {
-    const row = ctx.storage.sql.exec<{ data: string }>("SELECT data FROM identity WHERE id=1").one(), identity = JSON.parse(row.data);
-    identity.social.next_refresh_at = 0;
-    ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
-  });
-}
+const openFloor = (a: Account) => openFriendsFloor(a.player_id);
 /** Every Durable Object namespace in `env`, wrapped so each method call on any of its stubs counts as one request. */
 function counted(): { env: Partial<Env>; total: () => number; by: Map<string, number> } {
   const by = new Map<string, number>(), out: Record<string, unknown> = {};
@@ -54,11 +50,13 @@ function counted(): { env: Partial<Env>; total: () => number; by: Map<string, nu
   }
   return { env: out as Partial<Env>, total: () => [...by.values()].reduce((a, b) => a + b, 0), by };
 }
-async function measuredRead(owner: Account): Promise<{ total: number; by: Map<string, number>; friends: number }> {
+/** One list read after the floor opened: its DO requests and the rows every object wrote for it. */
+async function measuredRead(owner: Account): Promise<{ total: number; by: Map<string, number>; friends: number; written: number }> {
   await openFloor(owner);
-  const counter = counted(), r = await call("/v1/friends", "GET", owner, undefined, counter.env);
+  const counter = counted();
+  const { value: r, rows } = await meterAllRows(async () => { const r = await call("/v1/friends", "GET", owner, undefined, counter.env); await r.clone().text(); return r; });
   if (r.status !== 200) throw new Error(r.status + " " + await r.text());
-  return { total: counter.total(), by: counter.by, friends: (await r.json<List>()).friends.length };
+  return { total: counter.total(), by: counter.by, friends: (await r.json<List>()).friends.length, written: rows.written };
 }
 afterEach(async () => { vi.restoreAllMocks(); await reset(); });
 
@@ -68,6 +66,7 @@ afterEach(async () => { vi.restoreAllMocks(); await reset(); });
  * a repeat read costs 3 + N (8, 23 and 53 for 5, 20 and 50 friends); a Player that hibernated between 120 s polls
  * pays the first-read price 4 + 2N again (14, 44 and 104). A friend sharing a room adds one Room DO request on top
  * of either. Before this budget every read cost 3 + 4N (two edge reads and two block reads per friend).
+ * A read writes no row: the 30 s floor lives in the Player's memory (it used to rewrite the identity row every read).
  */
 const READ_BUDGET = (friends: number) => 3 + friends;
 const FIRST_READ_BUDGET = (friends: number) => 4 + 2 * friends;
@@ -79,7 +78,8 @@ describe("friends list request budget", () => {
       const owner = await create();
       await befriend(owner, size);
       const first = await measuredRead(owner), again = await measuredRead(owner);
-      console.log(`friends=${size} first=${first.total} again=${again.total}`, JSON.stringify(Object.fromEntries(first.by)), JSON.stringify(Object.fromEntries(again.by)));
+      console.log(`friends=${size} first=${first.total} again=${again.total} rows_written first=${first.written} again=${again.written}`, JSON.stringify(Object.fromEntries(first.by)), JSON.stringify(Object.fromEntries(again.by)));
+      expect(first.written).toBe(0); expect(again.written).toBe(0);
       expect(first.friends).toBe(size); expect(again.friends).toBe(size);
       expect(first.total).toBeLessThanOrEqual(FIRST_READ_BUDGET(size));
       expect(again.total).toBeLessThanOrEqual(READ_BUDGET(size));

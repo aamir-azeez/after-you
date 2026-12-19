@@ -136,7 +136,6 @@ function attachment(socket: WebSocket): Attachment | null {
 }
 function close(socket: WebSocket, code: number, reason: string): void { try { socket.close(code, reason); } catch { /* already closed */ } }
 
-type Waiter = (promise: Promise<unknown>) => void;
 type PlayerHints = { getByName(name: string): { liveHint(owner: string, hint: LiveHint): Promise<boolean> } };
 /** A change's one hint to the member who did not act, held back for the caller to send (a duel room's turn, duels/news.ts sendTurnHints). */
 export type PartnerHint = { to: string; hint: LiveHint };
@@ -149,13 +148,6 @@ export function liveRecipient(room: Pick<LiveRoomMembers, "host_id" | "guest_id"
   return other && other !== actor ? other : null;
 }
 
-/** After a room write commits: one hint to the partner, best effort. Off: no call at all. */
-export function announceRoomChange(env: ServerVars & { PLAYERS: PlayerHints }, wait: Waiter, room: LiveRoomMembers, actor: string): void {
-  if (!flags.liveConnection(env)) return;
-  const recipient = liveRecipient(room, actor);
-  if (!recipient) return;
-  wait(env.PLAYERS.getByName(recipient).liveHint(recipient, liveRoomHint(room)).catch(() => false));
-}
 /** The same hint to each player named (a duel's few players), one RPC each, best effort. The caller checks its own flags. */
 export function hintPlayers(env: { PLAYERS: PlayerHints }, recipients: readonly string[], hint: LiveHint): Promise<unknown> {
   return Promise.all([...new Set(recipients)].map(id => env.PLAYERS.getByName(id).liveHint(id, hint).catch(() => false)));

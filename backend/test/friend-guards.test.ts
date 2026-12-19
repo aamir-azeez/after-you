@@ -1,7 +1,8 @@
 import { env } from "cloudflare:workers";
-import { reset, runInDurableObject } from "cloudflare:test";
+import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
+import { openFriendsFloor } from "./friends-floor";
 import { openCostly, withConfig } from "./config";
 import { countingEnv, meterAllRows, meterRows } from "./meter";
 import { MAX_FRIENDS, MAX_INCOMING_REQUESTS } from "../src/friends";
@@ -23,10 +24,7 @@ const request = (a: Account, b: Account) => call("/v1/friends/request", "POST", 
 const remove = (a: Account, b: Account, id: string) => call("/v1/friends/" + b.player_id, "DELETE", a, { schema_version: 1, request_id: id });
 const list = async (a: Account) => {
   // The list has its own 30 second floor; tests read it as a fresh phone would after it.
-  await runInDurableObject(env.PLAYERS.getByName(a.player_id), async (_, ctx) => {
-    const row = ctx.storage.sql.exec<{ data: string }>("SELECT data FROM identity WHERE id=1").one(), identity = JSON.parse(row.data);
-    if (identity.social) { identity.social.next_refresh_at = 0; ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity)); }
-  });
+  await openFriendsFloor(a.player_id);
   const r = await call("/v1/friends", "GET", a); expect(r.status).toBe(200); return (await r.json<List>()).friends;
 };
 afterEach(async () => { vi.restoreAllMocks(); await reset(); });

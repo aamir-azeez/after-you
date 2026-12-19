@@ -49,7 +49,7 @@ import { answerWhileBlank, openLazyStorage } from "../lazy-storage";
 import { UnblockedPairMemo } from "./block-memo";
 import { partnerLease, type PartnerLease, type RoomPair } from "../presence";
 import { observeRoom, pushRoomIndex } from "../room-index-sync";
-import { announceRoomChange, liveRecipient, liveRoomHint, type LiveHint, type LiveRoomMembers, type PartnerHint } from "../live";
+import { liveRecipient, liveRoomHint, type LiveHint, type LiveRoomMembers, type PartnerHint } from "../live";
 import { clearMemberNames, eraseMemberName, memberName, recordMemberName } from "../display-names";
 import { clearPollenRoom, completionFacts, memberUntil, partnerFacts, recordMember, recordTurnFacts, stagePaid, turnFacts, type PollenMember, type TurnFacts } from "../pollen/turn-facts";
 import { stagePayOn } from "../pollen/features";
@@ -247,11 +247,18 @@ export class RoomV2 extends DurableObject<Env> {
   private liveHintFrom(room: LiveRoomMembers): LiveHint | null {
     return flags.liveConnection(this.env) ? liveRoomHint(room) : null;
   }
-  /** After a committed change indexed() does not cover (a join, a redo request): one live hint to the other member. */
+  /**
+   * After a committed change indexed() does not cover (a join, a redo request): the other member's room index gets
+   * the room's new projection, with the live hint riding on it while the live socket is on (one call either way).
+   */
   private announce(actor: string, room?: LiveRoomMembers | null): void {
-    if (!flags.liveConnection(this.env)) return;
     const members = room === undefined ? this.read() : room;
-    if (members) announceRoomChange(this.env, promise => this.ctx.waitUntil(promise), members, actor);
+    const partner = members ? liveRecipient(members, actor) : null;
+    if (members && partner) this.pushPartner(members, partner, this.liveHintFrom(members));
+  }
+  /** The partner's index row follows a change they did not make, so a row waiting on this member stays fresh without a live read (room-index.ts waitingFresh). */
+  private pushPartner(room: LiveRoomMembers, partner: string, hint: LiveHint | null): void {
+    pushRoomIndex(this.ctx, this.env, room.room_id, 2, [partner], member => this.projection(member), hint ? { to: partner, hint } : undefined);
   }
   async alarm(): Promise<void> {
     // The replay clock first (v2/replay-expiry.ts); the hints' final schedule then sets the next alarm.
@@ -303,13 +310,15 @@ export class RoomV2 extends DurableObject<Env> {
   private projection(player: string) { return relayInboxProjection(this.ctx.storage, player, flags.displayNames(this.env), this.hard.run(this.ctx.storage) !== null); }
   /**
    * After a committed change, sends each member's projection to their room
-   * index (room-index-sync.ts), but only when the room is now settled for its
-   * members (finished, replay-transferred) or `reopened` says it may have been
-   * before (a fork). The index reads rooms in play live, so ordinary turns
-   * need no push.
+   * index (room-index-sync.ts) when the room is now settled for its members
+   * (finished, replay-transferred) or `reopened` says it may have been before
+   * (a fork). A change in play with an `actor` pushes only the member who did
+   * not act, whose row may be waiting on this change (room-index.ts
+   * waitingFresh); the actor's own row reads live, as it is their turn there.
    *
    * With `actor`, the member who did not act also gets one live hint
-   * (live.ts): on the index push when there is one, else on its own call.
+   * (live.ts), riding on their index push; a held hint (`hold`) goes later and
+   * marks their row changed when it lands (player.ts liveHint).
    */
   /** `hold`: takes the partner's live hint instead of sending it, for a change still in play (a duel room's turn, commit). */
   private indexed<T>(outcome: Outcome<T>, reopened = false, actor?: string, hold?: (held: PartnerHint) => void): Outcome<T> {
@@ -323,7 +332,7 @@ export class RoomV2 extends DurableObject<Env> {
     if (reopened || memberStateOf(project(state.host_id)) !== "in_play") {
       pushRoomIndex(this.ctx, this.env, state.room_id, 2, [state.host_id, state.guest_id], project, hint && partner ? { to: partner, hint } : undefined);
     } else if (hint && hold && partner) hold({ to: partner, hint });
-    else if (hint) announceRoomChange(this.env, promise => this.ctx.waitUntil(promise), state, actor!);
+    else if (partner) this.pushPartner(state, partner, hint);
     return outcome;
   }
   /** Whether this member's chapter has a stage left (or waits for a friend), is finished (archived replays too), or is gone. */
@@ -1611,14 +1620,17 @@ export class RoomV2 extends DurableObject<Env> {
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); return fail(500, "reaction_storage_error"); }
   }
   /**
-   * Why a member may not read this turn's photo now, or null (photo-gate.ts): only a photo that exists is checked, and
-   * never for its owner. `on`: photos are switched on by the server (the router passes it). `report`: a report on the photo looks at it whatever the rules now say.
+   * Why a member may not read this turn's photo now, or null (photo-gate.ts): only a photo that exists is checked, and,
+   * while photos are on, never for its owner. `on`: photos are switched on by the server (the router passes it). `report`: a report on the photo looks at it whatever the rules now say.
    */
   private async photoReadBlock(player: string, turn: string, report: boolean, on = true): Promise<Outcome<never> | null> {
     const room = this.memberView(player), state = room ? readPhoto(this.ctx.storage, turn) : null;
-    if (!room || !state?.sha256 || state.owner_player_id === player || report) return null;
+    if (!room || !state?.sha256 || report) return null;
+    // Switched off: a stored photo is read by nobody, its owner included; it stays stored and its owner may still delete it.
+    if (!on) return fail(403, PHOTOS_OFF);
+    if (state.owner_player_id === player) return null;
     if (state.hidden_for?.includes(player)) return fail(403, "photo_hidden");
-    if (!on || roomClosed(this.ctx.storage) || !await photosBetween(this.env, room.host_id, room.guest_id)) return fail(403, PHOTOS_OFF);
+    if (roomClosed(this.ctx.storage) || !await photosBetween(this.env, room.host_id, room.guest_id)) return fail(403, PHOTOS_OFF);
     return null;
   }
   /** GET /v2/rooms/<id>/photo-gate: whether this room takes photos between its two members now, for the phone's button and prompt. */

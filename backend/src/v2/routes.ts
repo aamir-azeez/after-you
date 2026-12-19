@@ -14,6 +14,7 @@ import { stageWithin } from "./room-stage";
 import { noteMatch } from "../match-partners";
 import type { Beside, KnownRoom } from "./room";
 import { PHOTO_TURN_PATTERN } from "./photos";
+import { PHOTOS_OFF, photosPaused } from "./photo-gate";
 import { REACTION_PAIR_PATTERN } from "./reactions";
 import { requireInteraction, requirePhotoTerms } from "../safety-routes";
 import { MAX_REPLAY_ARCHIVE_BYTES } from "./replay-transfer";
@@ -261,6 +262,8 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     await requireInteraction(env, playerId, "relay", roomId, safetyToken);
     if (action === "delivery" && request.method === "GET") return json(unwrap(await target.photoDelivery(playerId, turnId, false, flags.relayPhotos(env))));
     if (action === "ack" && request.method === "POST") {
+      // Paused photos (off, not retired) take no delivery acknowledgement; retired photos keep their own removed answers.
+      if (photosPaused(env)) throw new ApiError(403, PHOTOS_OFF);
       await limitRoomTransfer(env, "photo", playerId, roomId);
       return json(unwrap(await target.acknowledgePhoto(playerId, turnId, await boundedJson(request, 4096))));
     }
@@ -339,7 +342,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
       return json(unwrap(await room.react(playerId, pairId, await boundedJson(request, 4096))));
     }
   }
-  // While photos are switched off nothing is offered or shown: the gate says no and a received photo is refused (the owner's own read and delete still work).
+  // While photos are switched off nothing is offered or shown: the gate says no, a stored photo is refused to every member, its owner too (Room photoReadBlock), and only delete still works.
   if (operation === "photo-gate" && !item && request.method === "GET") return flags.relayPhotos(env) ? json(unwrap(await room.photoGate(playerId))) : json({ schema_version: 1, allowed: false });
   if (operation === "photos" && item) {
     const turnId = text(item, PHOTO_TURN_PATTERN, "invalid_photo_turn"); await stageWithin(room, turnId, "invalid_photo_turn");
