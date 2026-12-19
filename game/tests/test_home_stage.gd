@@ -138,6 +138,26 @@ func _test_gestures_and_wander() -> void:
 	await process_frame
 	stage._process(0.0)
 	_check(stage._is_active() and world.home_presentation_owner==stage.get_instance_id(),"Only the active home stage owns home actor/camera presentation")
+	# A settled screen stops laying out; any input it reads brings the layout back once.
+	for warm in 4: stage._process(0.0)
+	var laid: int = stage.layouts
+	for frame in 60: stage._process(0.0)
+	_check(stage.layouts == laid,"A settled Home stage does not lay out again every frame")
+	stage._hint.text = "A different hint, long enough to measure again"
+	stage._process(0.0)
+	_check(stage.layouts == laid + 1 and stage._hint_width.has(stage._hint.text),"A changed hint text lays the stage out once")
+	stage.zoom_target = Stage.DEFAULT_SIZE * 0.7
+	stage._process(0.0)
+	_check(stage.layouts == laid + 2 and stage._reset.visible,"A zoom away from the default shows Reset view at once")
+	stage.zoom_target = Stage.DEFAULT_SIZE
+	stage._process(0.0)
+	_check(not stage._reset.visible,"and back to the default hides it again")
+	laid = stage.layouts
+	stage.size = Vector2(stage.size.x - 40.0, stage.size.y)
+	stage._process(0.0)
+	_check(stage.layouts > laid,"A resized screen lays out again")
+	stage.size = Vector2(stage.size.x + 40.0, stage.size.y)
+	stage._process(0.0)
 	var point := stage._stage_rect().get_center()
 	_touch(stage,0,point-Vector2(60,0),true)
 	_drag(stage,0,point-Vector2(20,0))

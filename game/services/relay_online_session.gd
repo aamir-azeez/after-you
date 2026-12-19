@@ -94,6 +94,8 @@ var _owner := ""
 var _epoch := -1
 var _busy := false
 var _generation := 0
+## Bumped whenever what archived_room_kind answers can change besides an identity change.
+var _evidence_revision := 0
 var _room_selection_generation := 0
 var _opening := false
 ## A screen's capabilities read is out or waiting (load_capabilities with `still`):
@@ -132,6 +134,7 @@ func invalidate_identity() -> void:
 	_transferred_rooms.clear()
 	_archived_room_evidence.clear()
 	_archived_evidence_lifetime.clear()
+	_evidence_revision += 1
 	_released_room_note = ""
 	_auxiliary_factory = null
 	if _safety != null: _safety.invalidate()
@@ -598,7 +601,9 @@ func load_lobby() -> bool:
 	# Like a standalone proof, a read that found a room ordinary counts only while
 	# the list shows the room; a room the list dropped is read again before use.
 	for id: String in _archived_room_evidence.keys():
-		if _archived_room_evidence[id] == "ordinary" and not observed.has(id): _archived_room_evidence.erase(id)
+		if _archived_room_evidence[id] == "ordinary" and not observed.has(id):
+			_archived_room_evidence.erase(id)
+			_evidence_revision += 1
 	return true
 
 func _room_summary(room: Dictionary, chapter_key: String) -> Dictionary:
@@ -995,6 +1000,7 @@ func _classify_room_answer(room_id: String, response: Dictionary, validator: Ref
 	if not Typed.same(lifetime,_archived_evidence_lifetime): _archived_room_evidence.clear()
 	_archived_evidence_lifetime = lifetime
 	_archived_room_evidence[room_id] = kind
+	_evidence_revision += 1
 	return kind
 
 ## The server no longer has this room for the player: closed, left or removed.
@@ -1680,6 +1686,12 @@ func auxiliary_context_factory() -> RefCounted:
 		"device_hash":str(_api.device_token).sha256_text(),"base_url":str(_api.base_url)}
 	_auxiliary_factory = AuxiliaryContext.new(self,lifetime)
 	return _auxiliary_factory
+
+## What decides which targets auxiliary_context_factory hands out: changes when
+## the lifetime or a room's server-observed kind does, so callers can skip
+## asking again while it holds.
+func context_revision() -> Array:
+	return [_generation, _evidence_revision]
 
 func auxiliary_lifetime_current(value: Dictionary) -> bool:
 	# Pure identity observation: room selection does not retire older photos.

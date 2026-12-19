@@ -14,6 +14,7 @@ func _run() -> void:
 	await _await_retirement()
 	await _external_presence()
 	await _held_factory()
+	await _revision()
 	print("Auxiliary room context: %d checks, %d failures" % [checks,failures])
 	quit(0 if failures == 0 else 1)
 
@@ -160,4 +161,17 @@ func _held_factory() -> void:
 		_check(not target.current() and (await target.request(_envelope("/v2/rooms/"+ORDINARY+"/photos/t0-0-a"))).get("ignored") == true and c.h.calls.size() == count,"A held "+purpose+" target never falls back to the ordinary transport")
 	var detached := AuxiliaryContext.new(null,{})
 	_check(not detached.current() and (await detached.for_room(ORDINARY,"replay").request(_envelope("/v2/rooms/"+ORDINARY))).get("ignored") == true and c.h.calls.size() == count,"A factory with no session holds every request")
+	c.h.free()
+
+func _revision() -> void:
+	var c := await _setup()
+	var online: RefCounted = c.online
+	var first: Array = online.context_revision()
+	_check(online.context_revision() == first,"Asking for the context revision twice changes nothing")
+	var story := {"ok":false,"status":409,"code":"campaign_client_required"}
+	online._classify_room_answer(NEXT_ROOM,story,null)
+	var after_evidence: Array = online.context_revision()
+	_check(after_evidence != first and online.archived_room_kind(NEXT_ROOM) == "story","A server-observed room kind changes the revision")
+	online.invalidate_identity()
+	_check(online.context_revision() != after_evidence,"An identity invalidation changes the revision")
 	c.h.free()

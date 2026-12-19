@@ -252,6 +252,10 @@ var _bob_time := 0.0
 var _stretch := 0.0
 var _sink := 0.0
 ## This body's own material and the shared variant whose look it copies.
+## How many times sync fitted the bubble (the rest returned early; tests count them).
+var fits := 0
+var _inputs_now: Array = []
+var _inputs_fitted: Array = []
 var _look: ShaderMaterial
 var _worn: ShaderMaterial
 
@@ -631,6 +635,10 @@ func _process(_delta: float) -> void:
 ## any world has moved, resized or restyled pills. Cheap when nothing moved.
 func sync() -> void:
 	if labels.is_empty() or not is_instance_valid(body): return
+	# Nothing the fit reads moved: the pills, body, tail and look are already right.
+	_read_inputs(_inputs_now)
+	if _inputs_now == _inputs_fitted: return
+	fits += 1
 	# The fixed journey view, never the live camera: placement must not depend
 	# on the viewport, the platform or how many frames ran before framing.
 	_axes_from(view)
@@ -666,6 +674,29 @@ func sync() -> void:
 		if label.modulate.get_luminance() <= 0.55: light = false
 	var material := body_material(light, labels[0].no_depth_test, view)
 	_wear(material)
+	# Taken after the fit, which itself moves pills and body.
+	_read_inputs(_inputs_fitted)
+
+## Everything sync reads, in `into` (kept between frames, so it allocates nothing).
+func _read_inputs(into: Array) -> void:
+	into.resize(7 + labels.size() * 6)
+	into[0] = view
+	into[1] = anchor
+	into[2] = position
+	into[3] = body.position
+	into[4] = body.scale
+	into[5] = lift
+	into[6] = labels.size()
+	var at := 7
+	for label: Label3D in labels:
+		var pill: MeshInstance3D = label.get_meta("backing")
+		into[at] = pill.position
+		into[at + 1] = pill.scale
+		into[at + 2] = (pill.mesh as QuadMesh).size
+		into[at + 3] = label.position
+		into[at + 4] = label.modulate
+		into[at + 5] = label.no_depth_test
+		at += 6
 
 func _onto_row(node: Node3D, row: float) -> void:
 	var off := row - node.position.dot(_up)

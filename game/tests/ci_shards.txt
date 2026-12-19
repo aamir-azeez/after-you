@@ -215,6 +215,7 @@ keepsake_leave 3
 keepsake_props 1
 keyboard_lift 3
 keyboard_lift_wired 1
+label_bubble_sync 2
 label_bubble_tails 2
 ladder_plate 2
 layout 3
