@@ -61,13 +61,14 @@ extends Node
 ## socket that comes back after dropping reads both once (missed_hints), and
 ## the moment it drops the pace goes back to the one above.
 const ServerSwitches = preload("res://services/server_switches.gd")
-const DuelsScreen = preload("res://presentation/duels/duels_screen.gd")
-const DuelPage = preload("res://presentation/duels/duel_page.gd")
-const ResultPage = preload("res://presentation/duels/duel_result_page.gd")
-const PartyPage = preload("res://presentation/duels/duel_party_page.gd")
-const ChallengePage = preload("res://presentation/duels/duel_challenge_page.gd")
-const GhostPage = preload("res://presentation/duels/duel_ghost_page.gd")
-const RacePicker = preload("res://presentation/duels/duel_race_picker.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
+const DUELS_SCREEN_PATH := "res://presentation/duels/duels_screen.gd"
+const DUEL_PAGE_PATH := "res://presentation/duels/duel_page.gd"
+const RESULT_PAGE_PATH := "res://presentation/duels/duel_result_page.gd"
+const PARTY_PAGE_PATH := "res://presentation/duels/duel_party_page.gd"
+const CHALLENGE_PAGE_PATH := "res://presentation/duels/duel_challenge_page.gd"
+const GHOST_PAGE_PATH := "res://presentation/duels/duel_ghost_page.gd"
+const RACE_PICKER_PATH := "res://presentation/duels/duel_race_picker.gd"
 const Rows = preload("res://presentation/leaderboard_rows.gd")
 const LeaderboardClient = preload("res://services/leaderboard_client.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
@@ -85,7 +86,7 @@ const Soundscape = preload("res://services/soundscape.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
 const HintReads = preload("res://services/duel_hint_reads.gd")
 const RelayLobbyFlow = preload("res://presentation/relay_lobby_flow.gd")
-const PublicFlow = preload("res://presentation/duels/public_duels_flow.gd")
+const PUBLIC_FLOW_PATH := "res://presentation/duels/public_duels_flow.gd"
 const EnergyFlow = preload("res://presentation/duels/duel_energy_flow.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Kit = preload("res://presentation/duels/duel_kit.gd")
@@ -192,7 +193,7 @@ func _ask_lobby(now: int, covered_since: int = -1, gap_ms: int = 0) -> void:
 ## Whether a page other than Party is over the lobby.
 func _under_page() -> bool:
 	var overlay: CanvasLayer = screen.overlay()
-	return overlay != null and not overlay is PartyPage
+	return overlay != null and not LazyScripts.is_a(overlay, PARTY_PAGE_PATH)
 
 ## Starts the next hinted duel's own read, one at a time, while the lobby is in
 ## front with no read of its own out or asked for (that read covers it). When
@@ -246,7 +247,7 @@ func _bind(now: int) -> CanvasLayer:
 	var hinted := _hints_live()
 	_lobby_reads.bind("lobby/%d" % screen.get_instance_id(), now, RefreshClock.DUELS_LOBBY_BACKUP_MS if hinted else _unhinted_lobby_ms())
 	var page: CanvasLayer = screen.overlay()
-	if not page is DuelPage or not page.alive() or page.view.is_empty():
+	if not LazyScripts.is_a(page, DUEL_PAGE_PATH) or not page.alive() or page.view.is_empty():
 		_duel_reads.bind("", now)
 		return null
 	_duel_reads.bind("duel/%d/%s" % [page.get_instance_id(), page.view.duel_id], now, refresh_ms(page.view, hinted))
@@ -294,7 +295,7 @@ func open() -> void:
 	if is_open() or not supported(): return
 	host.mode = MODE_DUELS
 	host.ui.visible = false
-	screen = DuelsScreen.new()
+	screen = load(DUELS_SCREEN_PATH).new()
 	screen.me = str(host.api.player_id)
 	screen.name_of = _name_of
 	screen.view_player = func(view: Dictionary, index: int, slot: int) -> void: _view_person(screen, view, index, slot)
@@ -339,7 +340,7 @@ func _left() -> void:
 
 ## Whether a lobby this flow opened is up, so its reads may run.
 func _reading() -> bool:
-	return is_open() and screen is DuelsScreen
+	return is_open() and LazyScripts.is_a(screen, DUELS_SCREEN_PATH)
 
 ## Reads the lobby at once; a read already out, which may predate an action, is followed by one more.
 func _refresh() -> void:
@@ -362,7 +363,7 @@ func _read_lobby(ticket: Dictionary) -> void:
 	var ghosts := _race_ghost()
 	if ghosts != null and answer.get("ok", false): ghosts.release_ended(answer.lobby)
 	var overlay: CanvasLayer = screen.overlay()
-	if answer.get("ok", false) and overlay is PartyPage: overlay.show_party(answer.lobby.party)
+	if answer.get("ok", false) and LazyScripts.is_a(overlay, PARTY_PAGE_PATH): overlay.show_party(answer.lobby.party)
 	# The rules card once Duels opened, from its first answer, unless a page other than Party is up by then (the next read asks).
 	if answer.get("ok", false) and _rules_due and not _under_page():
 		_rules_due = false
@@ -410,11 +411,11 @@ func _toast_failure(answer: Dictionary) -> void:
 
 ## The Party page over the open lobby (Home's invite card), unless it is already up.
 func open_party() -> void:
-	if is_open() and not screen.overlay() is PartyPage: _open_party()
+	if is_open() and not LazyScripts.is_a(screen.overlay(), PARTY_PAGE_PATH): _open_party()
 
 func _open_party() -> void:
 	if not is_open(): return
-	var page := PartyPage.new()
+	var page = load(PARTY_PAGE_PATH).new()
 	page.name_of = _name_of
 	page.view_friend = func(id: String) -> void: _view_friend(page, id)
 	page.show_boost = _surfaces().full_journey_visible()
@@ -422,7 +423,7 @@ func _open_party() -> void:
 	page.party_action.connect(func(action: String, friend: String, control: Control) -> void:
 		if _offline(): return
 		# A full party: a toast, nothing sent (the server's party_full says the same).
-		if action in ["invite", "accept"] and PartyPage.is_full(page.party):
+		if action in ["invite", "accept"] and load(PARTY_PAGE_PATH).is_full(page.party):
 			host._toast(PlayerCopy.DUELS_PARTY_FULL)
 			return
 		page.tap(control, func() -> void: await _party(page, action, friend)))
@@ -586,7 +587,7 @@ func _queue_leave(entry: Dictionary, control: Control) -> void:
 
 func _open_challenge() -> void:
 	if not is_open(): return
-	var page := ChallengePage.new()
+	var page = load(CHALLENGE_PAGE_PATH).new()
 	page.chapters = _open_chapters()
 	page.energy_cost = energy().shown()
 	var partner: Variant = client().last_lobby().get("party", {}).get("partner")
@@ -649,7 +650,7 @@ func _send_once(asked: String, request: Callable) -> Dictionary:
 
 func _open_ghosts() -> void:
 	if not is_open(): return
-	var page := GhostPage.new()
+	var page = load(GHOST_PAGE_PATH).new()
 	page.chapters = _open_chapters()
 	page.energy_cost = energy().shown()
 	page.race_requested.connect(func(chapter: String, source: String, entry_id: Variant, control: Control) -> void:
@@ -666,7 +667,7 @@ func _open_ghosts() -> void:
 ## Its Race taps go through the page's gate like the page's own.
 func _open_picker(page: CanvasLayer, chapter: String, opener: Control) -> void:
 	if not is_open() or not is_instance_valid(page): return
-	var picker: Control = RacePicker.open(page, chapter, _partner_name(), opener)
+	var picker: Control = load(RACE_PICKER_PATH).open(page, chapter, _partner_name(), opener)
 	if picker == null: return
 	picker.race_requested.connect(_picker_race.bind(page, chapter, picker))
 	var friends: Variant = host.get("friends_flow")
@@ -675,7 +676,7 @@ func _open_picker(page: CanvasLayer, chapter: String, opener: Control) -> void:
 	# can't be tapped for the server to say otherwise: read the lobby once first.
 	if client().at_limit():
 		var answer: Dictionary = await client().lobby()
-		if is_open() and answer.get("ok", false) and screen is DuelsScreen: screen.show_lobby(answer.lobby)
+		if is_open() and answer.get("ok", false) and LazyScripts.is_a(screen, DUELS_SCREEN_PATH): screen.show_lobby(answer.lobby)
 	await _fill_picker(page, picker, chapter, false)
 
 ## A Race on the picker, through the page's gate; a sheet closed before the finger lifted sends nothing.
@@ -764,7 +765,7 @@ func _latest(view: Dictionary) -> Dictionary:
 
 func _open_duel(view: Dictionary) -> void:
 	if not is_open(): return
-	var page := DuelPage.new()
+	var page = load(DUEL_PAGE_PATH).new()
 	page.me = str(host.api.player_id)
 	page.name_of = _name_of
 	page.view = view
@@ -842,7 +843,7 @@ static func lobby_refresh_ms(lobby: Dictionary, hinted: bool = false) -> int:
 ## The result page's people strip: only while the server has profiles on. A friend this phone knows opens by id, anyone
 ## else by their seat in the duel; Add friend goes by the stranger's seat on a public duel, else by the player's id.
 var _asked_ids: Dictionary = {}
-func _wire_people(page: ResultPage) -> void:
+func _wire_people(page) -> void:
 	var friends: Variant = host.get("friends_flow")
 	page.people_on = friends != null and friends.profiles_on()
 	if not page.people_on: return
@@ -918,7 +919,7 @@ static func refresh_ms(view: Dictionary, hinted: bool = false) -> int:
 
 func _open_result(view: Dictionary) -> void:
 	if not is_open(): return
-	var page := ResultPage.new()
+	var page = load(RESULT_PAGE_PATH).new()
 	page.me = str(host.api.player_id)
 	page.name_of = _name_of
 	page.show_boost = _surfaces().full_journey_visible()
@@ -1111,7 +1112,7 @@ func _back_to(view: Dictionary, notice: String) -> void:
 
 ## Public duels' glue (public_duels_flow.gd), made once.
 func public() -> RefCounted:
-	if _public == null: _public = PublicFlow.new(self)
+	if _public == null: _public = load(PUBLIC_FLOW_PATH).new(self)
 	return _public
 
 ## True (and the reason shows) while the phone is offline: a duel request is never sent then.

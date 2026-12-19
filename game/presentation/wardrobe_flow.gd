@@ -113,7 +113,7 @@ const WearFit = preload("res://presentation/kit/wear_fit.gd")
 const FeaturedShelf = preload("res://services/featured_shelf.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
-const Page = preload("res://presentation/wardrobe_page.gd")
+const PAGE_PATH := "res://presentation/wardrobe_page.gd"
 const Sheets = preload("res://presentation/wardrobe_sheets.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
@@ -148,7 +148,7 @@ var host: Node
 var client: RefCounted
 ## What this build shows (services/pollen_surfaces.gd); tests set their own.
 var surfaces: RefCounted
-var _page: Page
+var _page: Control
 var _sheet: WeakRef = null
 ## The tab the player picked ("all", "owned" or "orchard"); empty until they pick one (_start_tab decides it).
 var _tab := ""
@@ -215,7 +215,7 @@ func show_wardrobe(from: String = "settings") -> void:
 	host.mode = MODE_WARDROBE
 	host._clear_overlay()
 	var reduced: bool = bool(host.saves.data.settings.get("reduced_motion", false)) if host.get("saves") != null else false
-	_page = Page.new(reduced, _soundscape())
+	_page = load(PAGE_PATH).new(reduced, _soundscape())
 	_page.back_pressed.connect(func() -> void: back_requested.emit())
 	_page.tab_chosen.connect(set_tab)
 	_page.kind_chosen.connect(set_kind)
@@ -693,8 +693,9 @@ func model() -> Dictionary:
 	# The Orchard's sets: buy offers under All items, the sets the player completed under Owned (the one filter every card goes through).
 	var sets: Array = _orchard_sets(view, owned, offered, look).filter(func(entry: Dictionary) -> bool: return bool(entry.owned) == (chips_tab == "owned")) if fruits_on else []
 	var kinds: Array = []
+	var page_script: Script = load(PAGE_PATH)
 	for chip: String in Catalog.chips():
-		if items.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == chip and Page.in_tab(entry, chips_tab)): kinds.append(chip)
+		if items.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == chip and page_script.in_tab(entry, chips_tab)): kinds.append(chip)
 	# The reaction slots and faces, while the server keeps slots.
 	var reacting_on := ReactionSlots.kept(view)
 	if reacting_on: kinds.append(REACTIONS)
@@ -702,7 +703,7 @@ func model() -> Dictionary:
 	var faces: Array = ReactionSlots.faces(view, slots, selling) if reacting_on else []
 	var unlock: Dictionary = ReactionSlots.unlock_entry(view, selling) if reacting_on else {}
 	var reaction_entries: Array = faces + ([unlock] if not unlock.is_empty() else [])
-	var listed: Array = items.filter(func(entry: Dictionary) -> bool: return Page.in_tab(entry, tab))
+	var listed: Array = items.filter(func(entry: Dictionary) -> bool: return page_script.in_tab(entry, tab))
 	var reacting: bool = tab != "orchard" and _kind == REACTIONS and reacting_on
 	# The Abilities tab's cards are picks like any item: a pick is an entry of the tab shown, so only the tab's own pick is ever tried on.
 	var ability_view: Dictionary = abilities_model(chips_tab == "owned") if tab == "abilities" else {}
