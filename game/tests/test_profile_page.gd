@@ -23,6 +23,9 @@ const FriendsFlow = preload("res://presentation/friends_flow.gd")
 const LeaderboardRows = preload("res://presentation/leaderboard_rows.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
+const DisplayNames = preload("res://services/display_names.gd")
+const OwnProfile = preload("res://services/own_profile.gd")
+const Usernames = preload("res://services/usernames.gd")
 
 const ME := "aaaaaaaaaaaaaaaaaaaaaa"
 const FRIEND := "bbbbbbbbbbbbbbbbbbbbbb"
@@ -107,6 +110,7 @@ func _run() -> void:
 	await _reads()
 	await _pages()
 	await _offline_own()
+	await _quick_own()
 	await _own_overview_requests()
 	Catalog.set_offered([])
 	_capability()
@@ -192,6 +196,35 @@ func _reads() -> void:
 	identity_ready = false
 	_check(not (await client.read("me")).ok, "No identity, no read")
 	identity_ready = true
+
+## Your overview opened before the server answers, with a username this phone saved: the name is that username,
+## never the player id. The code waits until the friends list says what it is, then shows in place.
+func _quick_own() -> void:
+	var names := DisplayNames.new("user://test-overview-name-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode())
+	DisplayNames.use_shared(names)
+	names.set_username(api.base_url, ME, "TheBlueBeanie")
+	var keys: Array[String] = []
+	keys.assign(Registry.offered_keys())
+	gates.clear()
+	replies["/v1/profile/me"] = {"ok": true, "hold": true, "data": _profile(true, {"display_name": null, "username": "TheBlueBeanie"})}
+	var page := _page(_client(), "me", keys, func(made: CanvasLayer) -> void: made.local_profile = func() -> Dictionary: return OwnProfile.build(api.base_url, ME))
+	await _settle()
+	_check(page.state() == "ready" and _text(page, "ProfileName") == "TheBlueBeanie", "Before the server answers, the saved username shows: %s" % _text(page, "ProfileName"))
+	_check(_text(page, "ProfileName") != ME, "The player id never shows as the name")
+	_check(page.find_child("ProfileId", true, false) == null, "The code waits: no tag before the friends list answers")
+	page.set_code("friend-" + ME)
+	await _settle()
+	_check(page.find_child("ProfileId", true, false) != null, "The code fills in on the open page once it is known")
+	page.set_code("")
+	await _settle()
+	_check(page.find_child("ProfileId", true, false) == null, "A code that is gone hides again")
+	var friends: RefCounted = FriendsClient.new(api, _identity)
+	_check(friends.username() == "TheBlueBeanie" and friends.share_id() == Usernames.key("TheBlueBeanie"), "Before the friends list, the kept username is the share name")
+	gates.back().append({"ok": true, "data": _profile(true, {"display_name": "Robin", "username": "TheBlueBeanie"})})
+	await _settle()
+	_check(_text(page, "ProfileName") == "Robin", "The server's answer replaces the name in place")
+	page.close()
+	DisplayNames.use_shared(null)
 
 # The page's checks -------------------------------------------------------------------------------------
 

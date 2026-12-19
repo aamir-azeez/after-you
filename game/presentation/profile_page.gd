@@ -234,6 +234,11 @@ func close() -> void:
 func state() -> String:
 	return _state
 
+## Sets the code under the name. Your own code can arrive after the page opened (the friends list answers later).
+func set_code(code: String) -> void:
+	id_text = code
+	if is_instance_valid(_meta): _render_meta(bool(_profile.get("own", ref == "me")))
+
 func _layout() -> void:
 	if not is_instance_valid(_margin): return
 	var rect := get_viewport().get_visible_rect()
