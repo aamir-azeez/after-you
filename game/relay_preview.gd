@@ -135,6 +135,8 @@ var _completion_live := false
 ## less, once per id, and the end card's XP row is kept under it. Empty for a finish watched or a card reopened.
 var _finish_id := ""
 var _finish_claimed := false
+## The finish went as the chapter's plain first clear (the server does not count finish ids): its XP is kept under the chapter.
+var _finish_as_chapter := false
 ## The chapter's ending scene plays before its card: the chapter finished in
 ## this screen's own live turn, or (a room) the friend's closing turn landed
 ## while this screen had the room open and was played back here. A replay's
@@ -1316,7 +1318,8 @@ func _waiting_partner_name(room: Dictionary) -> String:
 var _pollen_seen: Dictionary = {}
 ## () -> {server, owner} of the signed-in player (Main._names_scope), the solo end card's XP row reads its level rules with.
 var pollen_scope: Callable
-## (level id, finish id) -> void, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear).
+## (level id, finish id) -> String, Main: claims a chapter finished solo at once (services/pollen_client.gd note_solo_clear) and
+## returns the run id its XP is kept under ("" for the chapter's first clear, when the server does not count finish ids).
 var solo_finished: Callable
 
 ## Whose credits this screen shows: the room's player, or a solo game's signed-in player; {} when there is none.
@@ -1374,7 +1377,7 @@ func _fill_end_pollen() -> void:
 		_add_pollen_line(_end_pollen, PollenResultLine.room_clear(str(journey.snapshot().get("room_id", ""))))
 	else:
 		# A solo game's first clear: the XP it gave, once the claim's answer is in.
-		_add_pollen_line(_end_pollen, PollenResultLine.solo_clear(chapter_key.get_slice("@", 0), _finish_id))
+		_add_pollen_line(_end_pollen, _solo_receipt())
 	_end_pollen.visible = _end_pollen.get_child_count() > 0
 	if not is_instance_valid(_end_right): return
 	for line: Node in _end_right.get_children():
@@ -1394,8 +1397,12 @@ func _fill_end_pollen() -> void:
 
 func _pollen_noted(_server: String, _owner: String, room_id: String, recording_hash: String) -> void:
 	if mode != "complete" or not is_instance_valid(_end_pollen) or not _end_pollen.is_inside_tree(): return
-	var mine: bool = room_id == str(journey.snapshot().get("room_id", "")) if online_session != null else PollenResultLine.solo_clear(chapter_key.get_slice("@", 0), _finish_id) == {"room_id": room_id, "recording_hash": recording_hash}
+	var mine: bool = room_id == str(journey.snapshot().get("room_id", "")) if online_session != null else _solo_receipt() == {"room_id": room_id, "recording_hash": recording_hash}
 	if mine: _fill_end_pollen()
+
+## The solo end card's XP receipt: this finish's run id, else the chapter's first clear (pollen_result_line.gd solo_clear).
+func _solo_receipt() -> Dictionary:
+	return PollenResultLine.solo_clear(chapter_key.get_slice("@", 0), "" if _finish_as_chapter else _finish_id)
 
 
 ## Each slot's pip in its own player's look (presentation/slot_looks.gd). A live
@@ -3128,6 +3135,7 @@ func _begin_completion(from_replay: bool) -> void:
 		_ending_due = true
 		_finish_id = Crypto.new().generate_random_bytes(8).hex_encode()
 		_finish_claimed = false
+		_finish_as_chapter = false
 	running = false
 	mode = "bloom"
 	_update_run_pill(Journey.tick_of(sim))
@@ -3897,10 +3905,12 @@ func _draw_completed(finished_now: bool) -> void:
 		if is_instance_valid(soundscape): soundscape.play_fixed_cue("flourish_chapter")
 		_ring_bell_sound()
 		soundscape.duck(Soundscape.CARD_DUCK)
-	if hard_flow.complete(): return
+	# A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
 	if online_session == null and solo_finished.is_valid() and not _finish_claimed:
-		solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
+		var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
+		_finish_as_chapter = kept is String and str(kept).is_empty()
 		_finish_claimed = not _finish_id.is_empty()
+	if hard_flow.complete(): return
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
 	var compact := _room_panel_fits()

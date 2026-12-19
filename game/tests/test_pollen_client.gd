@@ -276,14 +276,15 @@ func _solo_finishes() -> void:
 	var one := "0123456789abcdef"
 	var two := "fedcba9876543210"
 	# The server has not said it counts finish ids: the plain first-clear claim goes, as to an older server.
-	t.client.note_solo_clear("first-steps", one)
+	_check(t.client.note_solo_clear("first-steps", one) == "", "Without the capability the end card reads the XP under the chapter, where the plain claim keeps it")
 	_check(t.store.clear_claims(t.api.base_url, ME) == [{"key": "level:first-steps", "claim": {"level_id": "first-steps"}}], "Without the capability a finish queues the plain claim: " + str(t.store.clear_claims(t.api.base_url, ME)))
 	t.fake.replies = [_clears_credited(0)]
 	await _settle(t.client)
 	t.store.settle_clear(t.api.base_url, ME, "level:first-steps", {"status": "refused"})
+	_check(t.client.note_solo_clear("first-steps", two) == two, "A repeat the server does not count reads under its own run id, so no older row shows")
 	t.store.set_solo_repeat(t.api.base_url, ME, true)
 	t.fake.replies = [{"ok": false, "status": 0, "code": "connection_interrupted"}]
-	t.client.note_solo_clear("first-steps", one)
+	_check(t.client.note_solo_clear("first-steps", one) == one, "With the capability the end card reads the XP under the run id")
 	await _settle(t.client)
 	_check(t.store.solo_waiting(t.api.base_url, ME, "first-steps") and t.store.clear_claims(t.api.base_url, ME) == [{"key": "solo:first-steps:" + one, "claim": {"level_id": "first-steps", "finish": one}}], "Offline, the finish waits as a claim with its run id: " + str(t.store.clear_claims(t.api.base_url, ME)))
 	t.fake.replies = [_clears_credited(0)]

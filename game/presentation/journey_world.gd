@@ -276,6 +276,7 @@ func _selector_bubble_shift(_control: Dictionary) -> float:
 func _label_bubble(values: Array, at: Vector3, parent: Node3D, shift: float = 0.0, names: Array = []) -> LabelBubble:
 	var bubble := LabelBubble.new()
 	bubble.build(parent,at,values,shift,names)
+	bubble.glide = not reduced_motion
 	if not reduced_motion: bubble.set_bob(true)
 	_bubbles.append(bubble)
 	return bubble
@@ -334,6 +335,7 @@ func _advance_bubbles(delta: float) -> void:
 	for bubble: LabelBubble in _bubbles:
 		if not is_instance_valid(bubble) or not bubble.visible: continue
 		if bubble.is_bobbing() == reduced_motion: bubble.set_bob(not reduced_motion)
+		bubble.glide = not reduced_motion
 		bubble.advance_bob(delta)
 
 ## A world shown again (a staged build stays hidden until it is whole) gathers
@@ -436,6 +438,9 @@ func _need(rect: Rect2, rise: float, bubble: LabelBubble) -> float:
 			if raised.intersects(other): need += (raised.end.y-other.position.y)/rise+BUBBLE_CLEARANCE
 		if climb <= 0.0: break
 		need = _spirit_need(rect,rise,need)
+	# A tail that leans far past the body's edge must still point down at its control.
+	var tip := LabelBubble.plane_point((bubble.get_parent() as Node3D).to_global(bubble.anchor),_view_from)
+	need = maxf(need,LabelBubble.flat_lift(rect,tip)/rise)
 	return ceilf(need*100.0)/100.0
 
 ## `need`, or more where the bubble at `rect` raised by it still covers a spirit.
@@ -916,6 +921,7 @@ func _build_items(stage: Dictionary) -> void:
 			await _build_step()
 	# Each foot's two hands sign, shown while a carrier stands near it.
 	for bubble: LabelBubble in hands_signs.build(view, terrain):
+		bubble.glide = not reduced_motion
 		if not reduced_motion: bubble.set_bob(true)
 		_bubbles.append(bubble)
 	# A throw's mark is a cream ring with the throw icon where the thrower

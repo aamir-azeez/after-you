@@ -70,10 +70,57 @@ func _run() -> void:
 		_chapter(key)
 		built += 1
 	_check(built >= 4 and _staged >= 5 and _lifted > 0 and _leaned > 0, "Every chapter with bubbles is built, and spirits really raise and push aside some bubbles (%d chapters, %d stages with bubbles, %d lifted, %d leaning)" % [built, _staged, _lifted, _leaned])
+	_camera_and_glide()
 	_check(_met > 0 and _hidden > 0, "Some tails really run behind a spirit at their control (%d tails met a spirit, %d hidden by it)" % [_met, _hidden])
 	print("Highest lift %.2f m, longest tail %.2f m (cap %.2f m); %d tails met a spirit, %d hidden behind one" % [_highest, _longest, LabelBubble.MAX_TAIL, _met, _hidden])
 	print("LABEL BUBBLE TAILS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## The tail tip on the screen, read through a real orthographic camera at the
+## journey view, stays on the anchor's screen point at every pan and zoom, near
+## the screen's edge, while the body glides to a new lean and lift (no frame
+## moves it further than a small step), and a body that leans far past its
+## control is lifted until the tail points down at it (flat_lift).
+func _camera_and_glide() -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	root.add_child(viewport)
+	var terrain := Node3D.new()
+	viewport.add_child(terrain)
+	var camera := Camera3D.new()
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	viewport.add_child(camera)
+	var anchor := Vector3(0.3, 0.4, -0.2)
+	var bubble := LabelBubble.create(terrain, anchor, ["HIGH", "MID", "LOW"], "HIGH")
+	bubble.glide = true
+	var lean_to := 1.4
+	bubble.set_lean(lean_to)
+	bubble.set_lift(0.3)
+	var last := Vector3.INF
+	var steps := 0
+	while steps < 200:
+		steps += 1
+		bubble.advance_bob(DELTA)
+		var shown := bubble.position
+		if last != Vector3.INF: _check(shown.distance_to(last) < 0.35, "A gliding bubble never jumps (%.3f m in one frame)" % shown.distance_to(last))
+		last = shown
+		for pan: Vector2 in [Vector2.ZERO, Vector2(2.5, -1.0), Vector2(-6.0, 3.0)]:
+			for size: float in [4.0, 7.0, 11.0]:
+				camera.size = size
+				camera.global_position = anchor + LabelBubble.VIEW * 2.0
+				camera.look_at(anchor, Vector3.UP)
+				camera.global_position += camera.global_transform.basis.x * pan.x + camera.global_transform.basis.y * pan.y
+				var want := camera.unproject_position(terrain.to_global(anchor))
+				var got: Vector2 = bubble.tail_tip(camera)
+				_check(got.distance_to(want) < 2.0, "The tail tip stays on its anchor's screen point (pan %s, size %.0f, frame %d: %s vs %s)" % [pan, size, steps, got, want])
+		if is_equal_approx(bubble.position.x, bubble._right.x * lean_to) and steps > 60: break
+	_check(bubble.position.is_equal_approx(bubble._right * lean_to + Vector3(0, bubble.lift + bubble._bob_offset(), 0)), "A glide ends on the lean and lift placement asked for")
+	var rect := Rect2(-1.0, -1.0, 2.0, 0.6 + LabelBubble.TAIL)
+	var tip := Vector2(3.0, 0.4)
+	var rise: float = LabelBubble.flat_lift(rect, tip)
+	var foot: Vector2 = LabelBubble.tail_root(Rect2(rect.position - Vector2(0, rise), rect.size), tip)
+	_check(rise > 0.0 and absf(tip.x - foot.x) <= (tip.y - foot.y) * LabelBubble.MAX_RUN + 0.001, "A tail leaning past the body's edge is lifted to point down (run %.2f, drop %.2f)" % [absf(tip.x - foot.x), tip.y - foot.y])
+	viewport.free()
 
 ## A world uses the bubble when its script, or any script it extends, names it.
 static func _uses_bubbles(script: Script) -> bool:

@@ -22,23 +22,30 @@ const PETAL_SIZE := Vector3(0.072, 0.009, 0.046)
 const PETAL_SEGMENTS := 8
 const GAP := 0.003
 ## Resting petals: [direction from the part's centre, turn (radians) of the
-## petal's long side]. On the head they keep away from the eyes and the top,
-## where a carried seed rests.
+## petal's long side]. They ring the pip, front, sides and back, so a turned
+## pip shows them too. On the head they keep away from the eyes and the top,
+## where a carried seed rests; on the torso they sit low, under the head's
+## overhang, one every sixth of the way round.
 const HEAD_PETALS := [
 	[Vector3(-0.3, -0.2, 0.22), 0.5],
-	[Vector3(0.2, 0.2, 0.24), -0.3],
-	[Vector3(0.33, -0.1, 0.05), 1.2],
-	[Vector3(-0.15, 0.2, -0.2), 0.2],
+	[Vector3(0.34, -0.1, 0.05), 1.2],
+	[Vector3(0.2, 0.12, -0.26), -0.3],
+	[Vector3(-0.33, 0.02, -0.12), 0.2],
 ]
 const TORSO_PETALS := [
-	[Vector3(0.35, -0.12, 0.9), -0.4],
-	[Vector3(-0.45, -0.35, 0.85), 0.9],
-	[Vector3(0.75, -0.35, 0.45), 0.3],
-	[Vector3(-0.8, -0.15, -0.2), -0.6],
+	[Vector3(0.34, -0.15, 0.94), -0.4],
+	[Vector3(0.98, -0.3, 0.17), 0.3],
+	[Vector3(0.64, -0.1, -0.77), 0.9],
+	[Vector3(-0.34, -0.25, -0.94), -0.2],
+	[Vector3(-0.98, -0.12, -0.17), -0.6],
+	[Vector3(-0.64, -0.3, 0.77), 0.9],
 ]
 
-## The falling petals (kit/fall_effect.gd DEFAULTS for the rest).
-const FALL := {"id": "orchard_skin", "shape": &"petal", "colors": [PETAL, PETAL_DEEP]}
+## The falling petals (kit/fall_effect.gd DEFAULTS for the rest): half start
+## behind the head, every start turns a little wider, and below the chin each
+## may swing as far as the pip's back, so they fall round the pip, not only
+## before its face. Wider starts would leave the narrowest pip view.
+const FALL := {"id": "orchard_skin", "shape": &"petal", "colors": [PETAL, PETAL_DEEP], "front": 0.5, "sector": 0.55, "drift": PI}
 
 static func wear(look: RefCounted) -> void:
 	look.mesh(look.head(), Kit.cached_mesh("orchard_skin:head", _head), Kit.vertex_material())

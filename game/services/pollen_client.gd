@@ -256,13 +256,17 @@ func _settle_claims(context: Dictionary, batch: Array, response: Dictionary) -> 
 ## A chapter just finished solo (relay_preview.gd): it is claimed now, so the end card gets its XP without waiting
 ## for the next launch or resume. `finish` is the run's id (16 hex characters, made once per finish): the server pays a
 ## first clear in full and a repeat less, once per id (SOLO_REPEAT_XP). With no id (a card reopened) only a first clear
-## not settled or waiting is queued, as at launch.
-func note_solo_clear(level: String, finish: String = "") -> void:
+## not settled or waiting is queued, as at launch. Returns the run id the end card reads the XP under: the finish id when
+## the claim carries it, "" when it goes as the chapter's first clear (its result is kept under the chapter, pollen_wallet.gd
+## settle_clear), and the finish id again when nothing pays (a repeat the server does not count), so no old row shows.
+func note_solo_clear(level: String, finish: String = "") -> String:
 	var context := scope()
-	if context.is_empty(): return
+	if context.is_empty(): return finish
 	# A finish id goes only when the server said it counts them; an older server rejects the unknown field.
-	var key := "solo:%s:%s" % [level, finish] if not finish.is_empty() and wallet.solo_repeat(context.server, context.owner) else "level:" + level
+	var counted: bool = not finish.is_empty() and wallet.solo_repeat(context.server, context.owner)
+	var key := "solo:%s:%s" % [level, finish] if counted else "level:" + level
 	if wallet.queue_clear(context.server, context.owner, key): flush()
+	return finish if counted or wallet.cleared(context.server, context.owner, key) else ""
 
 ## Chapters finished solo that have no first clear settled yet wait to be claimed.
 func _queue_solo(context: Dictionary) -> void:

@@ -102,13 +102,23 @@ void fragment() {
 		// Where the fan is narrow its lines crowd together: the detail fades out
 		// there (no pixel-fine zigzag) and the streaks come in as it widens.
 		float detail = smoothstep(0.4, 0.9, width / max(fan_wide, width));
-		float run = smoothstep(0.0, 0.4, falling);
-		float stretch = mix(1.6, 0.5, run);
+		float run = smoothstep(0.0, 0.25, falling);
+		float stretch = mix(0.9, 0.5, run);
+		float run_b = stretch * mix(1.4, 1.2, run);
 		float a = noise(vec2(across_fan * 7.0, along * stretch));
-		float b = noise(vec2(across_fan * 19.0 + 3.1, along * stretch * mix(2.3, 1.2, run)));
+		float b = noise(vec2(across_fan * 19.0 + 3.1, along * run_b));
+		// On the flat shelves (run 0) the ripples are long and soft, never round flecks.
+		// Seen from far (a wide or zoomed-out camera, a small screen) a noise cell
+		// shrinks under a few pixels and its flecks crawl as white speckle. Each
+		// octave fades to its average once its cells are under about 3 pixels, so
+		// the face stays smooth water from any camera and graphics level.
+		vec2 foot_a = fwidth(vec2(across_fan * 7.0, along * stretch));
+		vec2 foot_b = fwidth(vec2(across_fan * 19.0, along * run_b));
+		a = mix(a, 0.5, smoothstep(0.2, 0.45, max(foot_a.x, foot_a.y)));
+		b = mix(b, 0.5, smoothstep(0.2, 0.45, max(foot_b.x, foot_b.y)));
 		// Streaks that pull apart the nearer the foot: more gaps.
 		float apart = falling * (1.0 - smoothstep(0.0, 2.2, to_end));
-		float streak = smoothstep(mix(0.52, 0.4, sheet) + apart * 0.1, 0.86, mix(0.5, a * 0.62 + b * 0.38, detail));
+		float streak = smoothstep(mix(0.52, 0.4, sheet) + apart * 0.1, mix(1.0, 0.86, run), mix(0.5, a * 0.62 + b * 0.38, detail));
 		// The round crest: where the water bends over the lip it is thick, bright
 		// and a little clearer in its body, then it settles into the fall.
 		float crest = smoothstep(0.05, 0.3, falling) * (1.0 - smoothstep(0.5, 0.95, falling));
@@ -126,7 +136,7 @@ void fragment() {
 		// Soft, long glints running down with the water (not square dots).
 		vec2 gcell = vec2(across * 22.0, along * 2.6);
 		vec2 gin = sin(fract(gcell) * 3.14159);
-		float glint = step(0.99, hash12(floor(gcell))) * gin.x * gin.y * falling;
+		float glint = step(0.99, hash12(floor(gcell))) * gin.x * gin.y * falling * (1.0 - smoothstep(0.25, 0.5, max(fwidth(gcell.x), fwidth(gcell.y))));
 		float bright = clamp(streak * 0.85 + white * 0.55 + glint + crest * 0.45 + fringe, 0.0, 1.0);
 		col = mix(water_color.rgb * mix(0.92, 1.0, falling), foam_color.rgb, bright);
 		// Thick at the crest, thinner and holed toward the foot.

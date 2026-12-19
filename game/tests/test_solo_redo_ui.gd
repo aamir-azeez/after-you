@@ -37,6 +37,7 @@ func _run() -> void:
 	await _pause_and_review()
 	await _finished_chapter()
 	await _finished_xp()
+	await _finished_xp_by_chapter()
 	await _start_over()
 	await _narrow_card()
 	await _closed_contexts()
@@ -219,6 +220,44 @@ func _finished_xp() -> void:
 		for button: Button in app.overlay.find_children("*", "Button", true, false):
 			if button.is_visible_in_tree() and button.size.x > 0.0: _check(screen.encloses(button.get_global_rect()), "'%s' is whole inside the screen at %s" % [button.text, size])
 	root.size = Vector2i(1280, 720)
+	await _close(app)
+	PollenWallet.use_shared(null)
+	PollenSurfaces.set_shared_for_tests(null)
+
+## A chapter finished live while the server does not count finish ids (SOLO_REPEAT_XP off): the claim goes as the chapter's
+## first clear and its XP is kept under the chapter, so the end card reads it there, not under the run id it never got.
+func _finished_xp_by_chapter() -> void:
+	var server := "https://solo-xp-chapter.example.test"
+	var owner := "TTTTTTTTTTTTTTTTTTTTTT"
+	PollenWallet.use_shared(PollenWallet.new(_new_path("solo-xp-chapter-wallet")))
+	PollenSurfaces.set_shared_for_tests(true)
+	PlayerLevel.shared().note_view(server, owner, {"abilities": {"player_level": {"rules": {"max_level": 30.0, "cost": {"base": 100.0, "step": 50.0},
+		"xp": {"new_stage": 20.0, "replay": 5.0, "first_of_day": 10.0, "duel": 40.0}, "gates": {}}, "xp": 320.0, "level": 2.0}}})
+	var wallet := PollenWallet.shared()
+	wallet.set_enabled(server, owner, true)
+	var app := _open(Registry.RELAY, _seeded("end-xp-chapter"))
+	app.pollen_scope = func() -> Dictionary: return {"server": server, "owner": owner}
+	var level_id := Registry.RELAY.get_slice("@", 0)
+	var key := "level:" + level_id
+	var claimed: Array = []
+	# As services/pollen_client.gd note_solo_clear answers without the capability: the plain claim, read under the chapter.
+	app.solo_finished = func(level: String, finish: String) -> String:
+		claimed.append([level, finish])
+		wallet.queue_clear(server, owner, "level:" + level)
+		return ""
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
+		_check(app.journey.accept_recording(_fixture(name)), "Finished fixture accepts " + name)
+	app._begin_completion(false)
+	var finish: String = app._finish_id
+	app._show_completed()
+	await _settle()
+	_check(claimed == [[level_id, finish]] and finish.length() == 16, "A live finish claims once with its run id: " + str(claimed))
+	_check(app.overlay.find_child("PlayerXpLine", true, false) == null, "No answer yet, no XP row")
+	wallet.settle_clear(server, owner, key, {"status": "credited", "level_id": level_id, "receipt": {"schema_version": 1.0, "earned": 300.0, "balance": 300.0, "clears": [], "xp": {"gain": 60.0, "total": 380.0, "level": 3.0}}})
+	await _settle()
+	var gained := app.overlay.find_child("XpGain", true, false) as Label
+	_check(app.overlay.find_child("PlayerXpLine", true, false) != null and gained != null and gained.text == "+60 XP", "The chapter's first clear brings its XP row to the live finish's end card")
+	_check(app.overlay.find_child("XpNote", true, false) == null, "with its full XP and no repeat note")
 	await _close(app)
 	PollenWallet.use_shared(null)
 	PollenSurfaces.set_shared_for_tests(null)
