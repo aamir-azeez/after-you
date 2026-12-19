@@ -815,6 +815,16 @@ export class Player extends DurableObject<Env> {
     });
   }
   /** Binding only (the friend link page): the active identity's stored name, or null. Nothing else leaves. With `username`, only while this player holds that name. */
+  /**
+   * Binding only: what the match queue needs of this player for a match (queue/routes.ts matchFacts), in one call:
+   * which of `peers` are their accepted friends, and their stored name. Null unless `owner` is this active player.
+   */
+  matchFacts(owner: string, peers: string[]): { friends: string[]; display_name: string | null } | null {
+    const identity = this.identity();
+    if (!identity || identity.player_id !== owner || identity.state !== "active") return null;
+    const links = this.social(identity).links;
+    return { friends: peers.filter(peer => peer !== owner && links.some(link => link.player_id === peer && link.accepted)), display_name: identity.display_name ?? null };
+  }
   publicDisplayName(owner: string, username?: string): string | null {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner || identity.state !== "active" || (username !== undefined && !holdsUsername(identity, username, Date.now()))) return null;
@@ -1650,7 +1660,7 @@ export class Player extends DurableObject<Env> {
 answerWhileBlank(Player, { authorize: () => false, authorizeAccess: () => ({ authorized: false, linked: true, platform: false }), notePlatformLink: () => false,
   authorizeRoom: () => ({ authorized: false, linked: false }), rotateSafetyToken: () => undefined,
   authorizeNamed: () => ({ authorized: false, linked: true }), authorizeWallet: async () => ({ authorized: false, linked: true }),
-  creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditSoloTally: () => false, creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), publicDisplayName: () => null,
+  creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditSoloTally: () => false, creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), publicDisplayName: () => null, matchFacts: () => null,
   usernameHolds: () => false, usernameView: () => fail(401, "invalid_auth"), claimUsername: async () => fail(401, "invalid_auth"),
   deletingWith: () => false, noteRoomIndex: () => undefined, leaderboardStanding: () => null,
   // Friend calls can name any player id: one nobody made answers as an empty identity and stores nothing.

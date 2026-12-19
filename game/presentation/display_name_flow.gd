@@ -315,10 +315,11 @@ func _after_bundle() -> void:
 func _name_choice_offered() -> bool:
 	return host != null and host.has_method("_leaderboards_offered") and host._leaderboards_offered() and is_instance_valid(host.get("api")) and not str(host.api.player_id).is_empty()
 
-## The prompt's switch, written as Settings writes it, only when it changed (each write is a server request).
+## The prompt's switch, written as Settings writes it, only when it changed or the phone holds only the
+## default so far (each write is a server request), so what the player saw is what the server keeps.
 func _choose_show_name(on: bool) -> void:
 	var names: RefCounted = LeaderboardClient.shared(host.api, str(host.api.player_id))
-	if names.show_name() != on: names.set_show_name(on)
+	if names.show_name() != on or not names.choice_known(): names.set_show_name(on)
 
 ## The Friends header's Display name chip, or null while names are off.
 func chip() -> Control:

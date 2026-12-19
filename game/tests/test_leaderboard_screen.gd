@@ -6,6 +6,7 @@ extends SceneTree
 ## board's states and its celebrations: tests/test_leaderboard_celebration.gd.
 const Runs = preload("res://services/leaderboard_runs.gd")
 const Client = preload("res://services/leaderboard_client.gd")
+const AtomicFile = preload("res://services/atomic_file.gd")
 const Screen = preload("res://presentation/leaderboard_screen.gd")
 const Rows = preload("res://presentation/leaderboard_rows.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -154,10 +155,15 @@ func _choice() -> void:
 	var api := FakeApi.new()
 	root.add_child(api)
 	var client := Client.new(api, OWNER, CHOICE_PATH)
-	_check(not client.show_name(), "names are off by default")
-	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": true}}
+	_check(client.show_name() and not client.choice_known(), "the name shows by default, as the first read makes it on the server too")
+	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": false}}
 	await client.sync()
-	_check(client.show_name(), "with nothing pending the server's choice is read, as after a reinstall")
+	_check(not client.show_name() and client.choice_known(), "with nothing pending the server's choice is read, as after a reinstall")
+	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": true}}
+	_clear(CHOICE_PATH)
+	client = Client.new(api, OWNER, CHOICE_PATH)
+	await client.sync()
+	_check(client.show_name(), "a server that turned the default on is read as on")
 	api.replies["PUT /v1/leaderboards/me"] = {"ok": false, "code": "service_unavailable"}
 	_check(client.set_show_name(false), "a choice is kept on the phone at once")
 	for frame in range(4): await process_frame
@@ -179,6 +185,17 @@ func _choice() -> void:
 	for frame in range(6): await process_frame
 	_check(api.requests.map(func(request: Array) -> Variant: return request[2].show_name) == [true, false], "four flips send the first and the last choice only: %s" % [api.requests])
 	_check(not again.show_name() and not Client.new(api, OWNER, CHOICE_PATH).show_name(), "the last choice is the one kept")
+	# A copy read before the default (no default_read) is read once more, under the default; after that, never.
+	AtomicFile.write_text(CHOICE_PATH, JSON.stringify({OWNER: {"show": false, "pending": false, "synced": true}}))
+	var older := Client.new(api, OWNER, CHOICE_PATH)
+	_check(not older.show_name() and not older.choice_known(), "an older read copy shows as it was until read again")
+	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": true}}
+	api.requests.clear()
+	await older.sync()
+	_check(api.requests.size() == 1 and api.requests[0][0] == "GET" and older.show_name(), "it is read once more: %s" % [api.requests])
+	api.requests.clear()
+	await Client.new(api, OWNER, CHOICE_PATH).sync()
+	_check(api.requests.is_empty(), "and never again: %s" % [api.requests])
 	api.queue_free()
 
 func _screen() -> void:

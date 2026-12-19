@@ -45,10 +45,14 @@ export function publicDuelsCapability(request: Request, env: ServerVars, header:
 export type Seated = { party: PartyState; member: MemberState };
 const read = async (env: Env, id: string, now: number, look?: Look): Promise<Seated> => (await party(env, id).publicRead(now, look)) as unknown as Seated;
 
-/** What a stranger sees of `player`: their shown name only while they chose to show it, else null ("A player"). One Player read when shown. */
-export async function labelOf(env: Env, player: string, member: MemberState): Promise<string | null> {
-  if (!member.show_name) return null;
-  try { return shownName(await env.PLAYERS.getByName(player).publicDisplayName(player)); } catch { return null; }
+/**
+ * The one naming rule for players the match queue brings together (queue/routes.ts, and the masks that carry it,
+ * v2/public-room.ts): a friend sees a friend's name; anyone else sees it only while the player chose to show it to
+ * players they don't know, else null (the phone's "A player" or generated name). `name` is the player's stored name,
+ * checked again against the name rules and the block list.
+ */
+export function seenName(friends: boolean, member: Pick<MemberState, "show_name">, name: string | null | undefined): string | null {
+  return friends || member.show_name ? shownName(name) : null;
 }
 
 export type Team = { players: string[]; rows: Seated[]; looks: (Look | undefined)[];

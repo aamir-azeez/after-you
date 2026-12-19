@@ -58,7 +58,7 @@ import type { Look } from "../pollen/catalog";
 import { pairLooks, type PairLooks } from "../leaderboards/run-looks";
 import { CHAPTER_NOT_OPEN, chapterOpen } from "./chapter-unlocks";
 import { admitToDuelLink, clearDuelLink, duelHeld, duelJoinAllowed, duelLink, duelPremium, markDuelDone, needsAdmission, recordDuelLink, sameDuelLink, type DuelLink } from "../duels/room-link";
-import { clearPublicRoom, publicRoomMasks, recordPublicRoom, roomMasks, samePublicRoom, strangersRoom } from "./public-room";
+import { clearPublicRoom, publicRoomMasks, recordPublicRoom, roomMasks, samePublicRoom, strangersRoom, type PublicRoomFacts } from "./public-room";
 import { idleEndsAt } from "../public-match-rules";
 import { admitSeat } from "../duels/public-rooms";
 import { setTheirRunViewers } from "../duels/their-run";
@@ -759,8 +759,9 @@ export class RoomV2 extends DurableObject<Env> {
    * `look`: the host's look while looks are on (pollen/room-looks.ts recordMemberLook); undefined writes nothing.
    * `duel`: the duel this room is made for (duels/room-link.ts); a retry must name the same one.
    * `packedReader`: the host's phone reads packed recordings (v2/packed-rooms.ts).
+   * `masks`, `publicFacts`: a match queue room's stand-ins and what the queue knew of the pair (v2/public-room.ts).
    */
-  initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false, masks?: string[]): Outcome<RoomSnapshotV2> {
+  initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false, masks?: string[], publicFacts?: PublicRoomFacts): Outcome<RoomSnapshotV2> {
     let selected;
     try { selected = chapter(requestedChapter); } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
     if (simulationVersion !== undefined && (!Number.isInteger(simulationVersion) || simulationVersion === selected.simulation_version || !(selected.supported_simulation_versions ?? []).includes(simulationVersion))) return fail(422, "unsupported_simulation_version");
@@ -788,7 +789,7 @@ export class RoomV2 extends DurableObject<Env> {
       this.ctx.storage.sql.exec("INSERT INTO room VALUES (1,?)", storedRoom(state, this.compress()));
       if (mode === "hard") initializeHard(this.ctx.storage, this.hard);
       if (duel) recordDuelLink(this.ctx.storage, duel);
-      if (masks) recordPublicRoom(this.ctx.storage, masks);
+      if (masks) recordPublicRoom(this.ctx.storage, masks, publicFacts);
       if (packedReader) noteReader(this.ctx.storage, "host");
       recordMemberName(this.ctx.storage, host, name);
       recordMember(this.ctx.storage, host, pollen);
