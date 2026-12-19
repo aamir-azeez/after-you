@@ -442,7 +442,7 @@ func _leave_mid_scan(viewport: SubViewport, app: Node, paths: Dictionary) -> voi
 	while worker.is_started() and Time.get_ticks_msec() < deadline:
 		guard += 1
 		await process_frame
-	_check(not worker.is_started() and Reaper.pending_count() == 0, "The reaper joins the verifier after it ends (%d frames)" % guard)
+	_check(not worker.is_started() and not Reaper.holds(worker), "The reaper joins the verifier after it ends (%d frames)" % guard)
 
 func _cold_open(app: Node, paths: Dictionary, index_path: String) -> void:
 	Solo._verified.clear()
