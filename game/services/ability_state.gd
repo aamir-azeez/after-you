@@ -37,6 +37,8 @@ static var _shared: RefCounted = null
 static var _id := RegEx.create_from_string(ID_PATTERN)
 
 var path := PATH
+## The last save failed (see unsaved).
+var _unsaved := false
 var _scopes: Dictionary = {}
 ## The ability each level in play keeps (level_worn()): "<scope>#<level key>" -> {id, level}, oldest first.
 var _locks: Dictionary = {}
@@ -342,4 +344,14 @@ func _load() -> void:
 			if told is String and (told.is_empty() or valid_id(told)): _locks[key]["told"] = told
 
 func _save() -> bool:
-	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "active": _active, "scopes": _scopes, "locks": _locks}))
+	_unsaved = not AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "active": _active, "scopes": _scopes, "locks": _locks}))
+	return not _unsaved
+
+## True while the last save failed: what is in memory (a claim, a receipt) is the
+## only copy and the next save writes it whole.
+func unsaved() -> bool:
+	return _unsaved
+
+## Writes again when the last save failed. True when nothing is left unsaved.
+func retry_save() -> bool:
+	return not _unsaved or _save()

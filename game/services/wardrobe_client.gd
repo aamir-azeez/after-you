@@ -48,6 +48,7 @@ const FruitWallet = preload("res://services/fruit_wallet.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const AbilityState = preload("res://services/ability_state.gd")
 const PlayerLevel = preload("res://services/player_level.gd")
+const SpendKeys = preload("res://services/spend_keys.gd")
 
 const WALLET_PATH := "/v1/pollen"
 const SPEND_PATH := "/v1/pollen/spend"
@@ -85,6 +86,8 @@ var energy: RefCounted
 var abilities: RefCounted
 ## The player level kept from the same reads (services/player_level.gd).
 var levels: RefCounted
+## The keys of purchases the server has not answered for sure, kept on disk (services/spend_keys.gd).
+var keys: RefCounted
 var _api: Node
 ## () -> {server, owner} of the signed-in player, or {} (Main's _names_scope).
 var _scope: Callable
@@ -105,6 +108,7 @@ func _init(api: Node, scope_source: Callable, transport: Callable = Callable(), 
 	energy = energy_store if energy_store != null else DuelEnergy.shared()
 	abilities = ability_store if ability_store != null else AbilityState.shared()
 	levels = PlayerLevel.shared()
+	keys = SpendKeys.shared()
 
 ## {server, owner} while the server has said the wardrobe is on, else {}.
 func scope() -> Dictionary:
@@ -208,15 +212,27 @@ func _spend(kind: String, id: String, cost: int, fruit_only: bool, extra: Dictio
 	if not online(): return {"ok": false, "code": "offline", "receipt": {}}
 	if _busy: return {"ok": false, "code": "busy", "receipt": {}}
 	_busy = true
-	var body := {"schema_version": 1, "idempotency_key": new_key(), "kind": kind, "id": id, "expected_cost": cost}
+	# The key of a request the server has not answered for sure comes back with it, so a
+	# committed spend whose reply was lost is answered, never made twice (services/spend_keys.gd).
+	var request := SpendKeys.signature(kind, id, cost, extra)
+	var kept: Dictionary = keys.key_for(str(context.server), str(context.owner), request, new_key)
+	var body := {"schema_version": 1, "idempotency_key": kept.key, "kind": kind, "id": id, "expected_cost": cost}
 	body.merge(extra)
 	var response := await _send(SPEND_PATH, body)
 	var answer := _answer(response)
+	# Any answer below 500 is the server's last word on this key; no answer keeps it for the next tap.
+	if response.get("ok", false) or (int(response.get("status", 0)) > 0 and int(response.get("status", 0)) < 500):
+		keys.settle(str(context.server), str(context.owner), request)
 	if answer.ok and scope() == context:
-		WalletReply.note_spend(context.server, context.owner, answer.receipt, wallet, store, fruits, energy, abilities)
+		# A receipt the server replays may be older than what shows: the balances it carries are
+		# left out, and the wallet is read below.
+		var receipt: Dictionary = answer.receipt
+		if kept.reused: receipt = WalletReply.without_balances(receipt)
+		WalletReply.note_spend(context.server, context.owner, receipt, wallet, store, fruits, energy, abilities)
 		changed.emit()
 	_busy = false
 	if not answer.ok and answer.code in STALE: await refresh()
+	elif answer.ok and kept.reused: await refresh()
 	else: _sync_later()
 	return answer
 
@@ -301,6 +317,9 @@ func _note_wallet(context: Dictionary, response: Dictionary) -> Dictionary:
 	# Every store the read feeds keeps its part, the grant's too (services/wallet_reply.gd).
 	var kept: Dictionary = WalletReply.note(context.server, context.owner, data, wallet, store, grant, fruits, energy, abilities, levels)
 	var noted: bool = kept.wallet and kept.wardrobe
+	# A receipt or level a failed save left only in memory is written again.
+	fruits.retry_save()
+	abilities.retry_save()
 	if noted: changed.emit()
 	return {"ok": noted, "code": "" if noted else "invalid_response"}
 

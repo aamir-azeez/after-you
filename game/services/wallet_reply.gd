@@ -33,6 +33,13 @@ static func note_spend(server: String, owner: String, receipt: Variant, wallet: 
 	if fruits != null: fruits.note_spend(server, owner, receipt)
 	if energy != null: energy.note_spend(server, owner, receipt)
 
+## `receipt` without the numbers that were true only when it was made (the balances and the
+## Sunshine turns left), for a receipt the server may be replaying: what it bought still counts.
+static func without_balances(receipt: Dictionary) -> Dictionary:
+	var kept := receipt.duplicate()
+	for key: String in ["balance", "fruit_balance", "sunshine_left"]: kept.erase(key)
+	return kept
+
 ## A duel start or join reply (services/duels_client.gd, the friend and public
 ## routes alike): the requesting player's energy meter after the spend.
 static func note_duel(server: String, owner: String, data: Variant, energy: RefCounted) -> void:

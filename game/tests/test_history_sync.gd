@@ -129,6 +129,49 @@ func _run() -> void:
 	_check(not result.get("ok", false) and result.status == 503, "A failed download stops the pass for a later retry")
 	server.fail_get = ""
 
+	# A file damaged after its verified save is never confirmed: it is downloaded again while held.
+	var damaged := Store.new(root + "-e")
+	var guard := Sync.new(server.call_api, scope.read, damaged)
+	server.view.attempts[0].state = "held"
+	server.view.attempts[0].acked_by_you = false
+	server.view.attempts[0].wanted_by_partner = false
+	server.blobs[0] = tagged
+	scope.value.gameplay_pending = true
+	result = await guard.sync_room(ROOM)
+	_check(result.get("ok", false) and damaged.has_verified(SERVER, OWNER, ROOM, 0, vectors.links[0]), "The saved attempt reads back whole")
+	var damaged_path: String = damaged.room_directory(SERVER, OWNER, ROOM).path_join(damaged.index(SERVER, OWNER, ROOM)[0].file)
+	var rotten := tagged.duplicate()
+	rotten[rotten.size() - 3] ^= 0x55
+	var handle := FileAccess.open(damaged_path, FileAccess.WRITE)
+	handle.store_buffer(rotten)
+	handle.close()
+	_check(damaged.has(SERVER, OWNER, ROOM, 0, vectors.links[0]) and not damaged.has_verified(SERVER, OWNER, ROOM, 0, vectors.links[0]), "A damaged file still has its index entry but does not verify")
+	scope.value.gameplay_pending = false
+	server.calls.clear()
+	server.blobs[0] = cut
+	result = await guard.sync_room(ROOM)
+	_check(not server.calls.has("POST /v2/rooms/%s/history/0/ack" % ROOM) and not server.view.attempts[0].acked_by_you, "A damaged copy that cannot be downloaded again is not confirmed")
+	server.blobs[0] = tagged
+	server.calls.clear()
+	result = await guard.sync_room(ROOM)
+	_check(result.get("ok", false) and result.acknowledged == [0] and server.calls.has("GET /v2/rooms/%s/history/0" % ROOM) and damaged.has_verified(SERVER, OWNER, ROOM, 0, vectors.links[0]), "A damaged copy is downloaded again, then confirmed")
+	# Offloaded and damaged: the friend's phone is asked, nothing damaged is sent back.
+	handle = FileAccess.open(damaged_path, FileAccess.WRITE)
+	handle.store_buffer(rotten)
+	handle.close()
+	server.uploads.clear()
+	server.view.attempts[0].state = "offloaded"
+	server.view.attempts[0].wanted_by_partner = true
+	result = await guard.sync_room(ROOM)
+	_check(result.get("ok", false) and server.uploads.is_empty() and result.missing == [0], "A damaged copy is never sent back; the attempt is asked for again")
+	damaged.erase_owner(OWNER)
+	DirAccess.remove_absolute(root + "-e/" + SERVER.left(16))
+	DirAccess.remove_absolute(root + "-e")
+	server.view.attempts[0].state = "held"
+	server.view.attempts[0].acked_by_you = true
+	server.view.attempts[0].wanted_by_partner = false
+	scope.value.gameplay_pending = false
+
 	# Offloaded: the friend's phone asks; this phone sends its exact bytes.
 	server.view.attempts[0].state = "offloaded"
 	server.view.attempts[0].wanted_by_partner = true
