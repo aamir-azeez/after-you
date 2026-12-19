@@ -935,7 +935,9 @@ func set_quality(quality: String) -> void:
 				if (_baked[ground] as Dictionary).has(kind): _baked[ground][kind].signature = 0
 		_dirty = true
 	if _draw == null: return
-	_draw.set_instance_shader_parameter("shadow_strength", GraphicsPolicy.contact_shadow_strength(_quality))
+	# On the shared material (quality is one setting for every world), never
+	# per instance (contact_shadow.gdshader says why).
+	(_draw.material_override as ShaderMaterial).set_shader_parameter("shadow_strength", GraphicsPolicy.contact_shadow_strength(_quality))
 	for ground: Variant in _baked:
 		if is_instance_valid(ground): _shade_quality(ground as Node3D)
 

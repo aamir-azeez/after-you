@@ -371,7 +371,7 @@ func _on_card(bubble: LabelBubble, anchor: Vector3) -> bool:
 	var material := bubble.body.material_override as ShaderMaterial
 	var names: Dictionary = (LabelBubble as Script).get_script_constant_map()
 	if material == null or not names.has("SINK") or "depth_test_disabled" in material.shader.code or not "tail_sink" in material.shader.code: return false
-	var sink: Variant = bubble.body.get_instance_shader_parameter(names.SINK)
+	var sink: Variant = material.get_shader_parameter(names.SINK)
 	var slope: Variant = material.get_shader_parameter("card_slope")
 	var forward := -bubble.view.normalized()
 	var up := forward.cross(Vector3.UP).normalized().cross(forward).normalized()
@@ -448,7 +448,7 @@ func _tail_length(bubble: LabelBubble) -> float:
 	return float(material.get_shader_parameter("tail")) + _stretch(bubble)
 
 func _stretch(bubble: LabelBubble) -> float:
-	var value: Variant = bubble.body.get_instance_shader_parameter(LabelBubble.STRETCH)
+	var value: Variant = (bubble.body.material_override as ShaderMaterial).get_shader_parameter(LabelBubble.STRETCH)
 	return float(value) if value != null else 0.0
 
 ## Every bubble shown: a hidden one is neither drawn nor placed.

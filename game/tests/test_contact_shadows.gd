@@ -7,6 +7,7 @@ extends SceneTree
 ## MultiMesh that follows it and hides what is hidden, carried or afloat.
 ## Every chapter stage's world bakes them (test_world_looks checks it there).
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const Styles = preload("res://content/dressing/prop_styles.gd")
@@ -504,7 +505,9 @@ func _check_layer() -> void:
 	_check(_index(layer, item.root) >= 0, "An item set down has its shadow again")
 	layer.set_quality("low")
 	_check(not bool((overlay.material_override as ShaderMaterial).get_shader_parameter("detail")), "Low drops the worn grass's detail")
+	_check(is_equal_approx(float(ContactShadows.material().get_shader_parameter("shadow_strength")), GraphicsPolicy.contact_shadow_strength("low")), "Low lightens the live shadows on their shared material")
 	layer.set_quality("balanced")
+	_check(is_equal_approx(float(ContactShadows.material().get_shader_parameter("shadow_strength")), GraphicsPolicy.contact_shadow_strength("balanced")), "Balanced puts their strength back")
 	_check(bool((overlay.material_override as ShaderMaterial).get_shader_parameter("detail")), "Balanced keeps it")
 	Cutaway.set_faded(world, true)
 	_check(not overlay.visible, "A faded floor hides its shade")
@@ -537,4 +540,12 @@ func _check_pip() -> void:
 	root.add_child(pip)
 	var shadow: MeshInstance3D = pip.ground_shadow
 	_check((shadow.material_override as ShaderMaterial).shader == ContactShadows.SHADER and is_equal_approx((shadow.mesh as PlaneMesh).size.x, SpiritVisual.SHADOW_RADIUS * 2.0), "A pip's shadow is the contact shadows' look, as wide as before")
+	# GL Compatibility reads instance uniforms from one shared texture by a
+	# per-draw offset; on phones a pip rebuilt in a later turn read garbage
+	# there and drew black or pink blocks inside its ring. Plain uniforms only,
+	# and a strength that can only lose the shade when it is bad.
+	var code := ContactShadows.SHADER.code
+	_check(not "instance uniform" in code and code.contains("clamp(shadow_strength * weight, 0.0, 1.0)") and code.contains("if (!(dark > 0.0)) dark = 0.0;"), "The contact shadow reads no instance uniform and keeps its shade finite and in range")
+	var shape: Vector4 = (shadow.material_override as ShaderMaterial).get_shader_parameter("shape")
+	_check(is_finite(shape.x) and is_finite(shape.y) and shape.z > 0.0 and is_finite(shape.w), "A pip's shadow shape is finite with a real fade: %s" % shape)
 	pip.free()

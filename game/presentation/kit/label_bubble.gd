@@ -50,10 +50,13 @@ extends Node3D
 ##
 ## Shared once for every bubble: the body shader, its four material variants,
 ## the unit body quad, the pill texture and the font. Nothing is allocated per
-## frame; a highlight only changes colours, the body swaps between cached materials,
-## and the body refits only when its pills move or resize. Each body tells the
-## shared shader its own tail stretch through one per-instance uniform, sent
-## only when it changes.
+## frame; a highlight only changes colours, the body takes on another cached
+## variant's look, and the body refits only when its pills move or resize. Each
+## body wears its own material (made once, copying its variant) holding its
+## tail's stretch and sink as plain uniforms, sent only when they change. Never
+## instance uniforms: GL Compatibility reads those from one shared texture by a
+## per-draw offset, and on phones bubbles rebuilt in a later turn read garbage
+## there and threw their tails all over the screen.
 
 const NUNITO = preload("res://assets/fonts/nunito.ttf")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
@@ -102,7 +105,7 @@ const BOB_SPEED := 2.1
 ## room for the highest lift any chapter asks for (Turn of the Tide climbs its
 ## tide bubble about 2.4 m over a spirit and its gauges, a 1.7 m tail).
 const MAX_TAIL := 2.0
-## The per-instance shader uniform: how much longer than TAIL the tail is
+## The body's shader uniform: how much longer than TAIL the tail is
 ## drawn, so its tip reaches the anchor wherever the body stands.
 const STRETCH := &"tail_stretch"
 ## A tail never runs flatter than this: its sideways run is at most this many
@@ -111,7 +114,7 @@ const STRETCH := &"tail_stretch"
 const MAX_RUN := 1.5
 ## How quickly a body glides to a new lean or lift (per second, exponential).
 const GLIDE := 14.0
-## The per-instance shader uniform: how far behind the body's centre (metres
+## The body's shader uniform: how far behind the body's centre (metres
 ## along the view) the tail's tip lies, on its anchor's card.
 const SINK := &"tail_sink"
 
@@ -126,8 +129,8 @@ uniform float tail = 0.18;
 uniform float tail_code = 8.0;
 uniform float card_slope = 1.25;
 uniform float neck = 0.05;
-instance uniform float tail_stretch = 0.0;
-instance uniform float tail_sink = 0.0;
+uniform float tail_stretch = 0.0;
+uniform float tail_sink = 0.0;
 varying vec2 local;
 varying vec2 size;
 varying float tail_x;
@@ -136,7 +139,11 @@ varying float tail_length;
 void vertex() {
 	size = vec2(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz));
 	tail_x = length(MODEL_MATRIX[2].xyz) - tail_code;
-	tail_length = max(tail + tail_stretch, 0.0);
+	// Clamped to the longest tail any world asks for (MAX_TAIL): NaN fails
+	// both tests, so a bad value draws a settled tail, never a wild one.
+	float stretch = tail_stretch < 2.0 ? max(tail_stretch, -tail) : 0.0;
+	float sunk = tail_sink > -8.0 && tail_sink < 8.0 ? tail_sink : 0.0;
+	tail_length = tail + stretch;
 	// The quad spans the body and the tail below it, down to the tip and wide
 	// enough for a tip that lies beyond the body's side. Its four rows: the
 	// body's top and straight edge, flat at the body's depth; then the neck
@@ -149,10 +156,10 @@ void vertex() {
 	float sink = 0.0;
 	if (VERTEX.y < -0.3) {
 		y = tip - 0.02;
-		sink = tail_sink + 0.02 * card_slope;
+		sink = sunk + 0.02 * card_slope;
 	} else if (VERTEX.y < 0.0) {
 		y = -top - min(neck, tail_length * 0.5);
-		sink = tail_sink - (y - tip) * card_slope;
+		sink = sunk - (y - tip) * card_slope;
 	} else if (VERTEX.y < 0.3) {
 		y = -top;
 	}
@@ -244,6 +251,9 @@ var _bob_time := 0.0
 ## The tail stretch and sink last sent to the shader (their defaults are 0).
 var _stretch := 0.0
 var _sink := 0.0
+## This body's own material and the shared variant whose look it copies.
+var _look: ShaderMaterial
+var _worn: ShaderMaterial
 
 ## A new bubble under parent with its tail's tip at anchor_at (parent space).
 ## options are raw values; selected is a raw value or an index (null: none
@@ -357,7 +367,7 @@ func _build(parent: Node3D, at: Vector3, options: Array, shown: Array[String], s
 	body = MeshInstance3D.new()
 	body.name = "BubbleBody"
 	body.mesh = _shared_body_mesh()
-	body.material_override = body_material(false, false, view)
+	_wear(body_material(false, false, view))
 	body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# The quad's bounds hold the settled tail; a stretched one reaches further.
 	body.extra_cull_margin = MAX_TAIL
@@ -496,11 +506,11 @@ func _fit_tail() -> void:
 	var stretch := -offset.dot(_up) - (body.scale.y - TAIL) * 0.5 - TAIL
 	if absf(stretch - _stretch) >= 0.0001:
 		_stretch = stretch
-		body.set_instance_shader_parameter(STRETCH, stretch)
+		_look.set_shader_parameter(STRETCH, stretch)
 	var sink := offset.dot(_forward)
 	if absf(sink - _sink) >= 0.0001:
 		_sink = sink
-		body.set_instance_shader_parameter(SINK, sink)
+		_look.set_shader_parameter(SINK, sink)
 
 ## The body's rectangle on screen with its settled tail's height below it
 ## (the box placement works with, as plane_rect); settled = as if not lifted.
@@ -655,7 +665,7 @@ func sync() -> void:
 	for label: Label3D in labels:
 		if label.modulate.get_luminance() <= 0.55: light = false
 	var material := body_material(light, labels[0].no_depth_test, view)
-	if body.material_override != material: body.material_override = material
+	_wear(material)
 
 func _onto_row(node: Node3D, row: float) -> void:
 	var off := row - node.position.dot(_up)
@@ -723,6 +733,25 @@ static func body_material(light_text: bool, over: bool, view: Vector3 = VIEW) ->
 	_bodies[key] = cached
 	_release_at_exit()
 	return cached
+
+## Gives the body `variant`'s look (one of body_material's) on its own
+## material, keeping its tail's stretch and sink.
+func _wear(variant: ShaderMaterial) -> void:
+	if _look == null:
+		_look = ShaderMaterial.new()
+		body.material_override = _look
+	if _worn == variant: return
+	_worn = variant
+	_look.shader = variant.shader
+	for name: String in ["fill", "edge", "edge_width", "radius", "tail", "tail_code", "card_slope", "neck"]:
+		_look.set_shader_parameter(name, variant.get_shader_parameter(name))
+	_look.render_priority = variant.render_priority
+	_look.set_shader_parameter(STRETCH, _stretch)
+	_look.set_shader_parameter(SINK, _sink)
+
+## The shared variant this body's look copies (body_material's).
+func worn_look() -> ShaderMaterial:
+	return _worn
 
 static func _shared_body_mesh() -> QuadMesh:
 	if _body_mesh == null:
