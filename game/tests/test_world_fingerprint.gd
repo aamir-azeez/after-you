@@ -403,7 +403,7 @@ func _describe(node: Node, cache: Dictionary) -> Dictionary:
 	if node is MultiMeshInstance3D:
 		props["multimesh"] = _multimesh(node.multimesh, cache)
 	if node is Label3D:
-		props.merge({"text": node.text, "font_size": node.font_size, "pixel_size": _value(node.pixel_size, 0), "outline_size": node.outline_size, "label_modulate": _value(node.modulate, 0), "outline_modulate": _value(node.outline_modulate, 0),
+		props.merge({"text": _value(node.text, 0), "font_size": node.font_size, "pixel_size": _value(node.pixel_size, 0), "outline_size": node.outline_size, "label_modulate": _value(node.modulate, 0), "outline_modulate": _value(node.outline_modulate, 0),
 			"billboard": node.billboard, "no_depth_test": node.no_depth_test, "double_sided": node.double_sided, "fixed_size": node.fixed_size, "horizontal_alignment": node.horizontal_alignment, "vertical_alignment": node.vertical_alignment, "width": _value(node.width, 0), "render_priority": node.render_priority, "outline_render_priority": node.outline_render_priority, "font": _resource(node.font, cache, 0)})
 	if node is SpriteBase3D:
 		props.merge({"modulate": _value(node.modulate, 0), "sprite_pixel_size": _value(node.pixel_size, 0), "sprite_billboard": node.billboard})
@@ -424,12 +424,17 @@ func _describe(node: Node, cache: Dictionary) -> Dictionary:
 func _signature(props: Dictionary) -> String:
 	return JSON.stringify(props.values())
 
-## Quantised, platform-stable values: lengths and factors to 1/1000, colours to 1/255.
+## Quantised, platform-stable values: lengths and factors to 1/1000, colours to 1/255,
+## text with LF line endings.
 func _value(value: Variant, depth: int) -> Variant:
 	match typeof(value):
 		TYPE_FLOAT:
 			return roundi(value * 1000.0) if is_finite(value) else str(value)
-		TYPE_INT, TYPE_BOOL, TYPE_STRING, TYPE_NIL:
+		TYPE_STRING:
+			# Text from a script's multi-line literal (an inline shader's code)
+			# carries the checkout's line endings: CRLF on a Windows clone.
+			return value.replace("\r\n", "\n")
+		TYPE_INT, TYPE_BOOL, TYPE_NIL:
 			return value
 		TYPE_STRING_NAME, TYPE_NODE_PATH:
 			return str(value)
