@@ -140,6 +140,9 @@ func _sync_room(room_id: String) -> Dictionary:
 	for item: Dictionary in view.attempts:
 		var position := int(item.position)
 		var local: bool = store.has(scope.server_key, scope.owner, room_id, position, item.link)
+		# A held attempt this phone is about to confirm must read back whole: a file damaged after its
+		# save counts as missing, so it is downloaded again while the server still holds it.
+		if local and item.state == "held" and not item.acked_by_you: local = store.has_verified(scope.server_key, scope.owner, room_id, position, item.link)
 		if item.state == "held":
 			if not local:
 				var saved := await download(room_id, scope, view, position)
@@ -158,14 +161,15 @@ func _sync_room(room_id: String) -> Dictionary:
 				lacking += still.size()
 				# Nothing came back after GIVE_UP_ASKS asks: confirm anyway, those parts stay results with no replay.
 				turns_ok = still.is_empty() or OpenTurnStore.new(scope.owner, room_id).fruitless_asks() >= OpenTurnStore.GIVE_UP_ASKS
-			if local and quiet and turns_ok and not item.acked_by_you and store.has(scope.server_key, scope.owner, room_id, position, item.link):
+			if local and quiet and turns_ok and not item.acked_by_you and store.has_verified(scope.server_key, scope.owner, room_id, position, item.link):
 				var ack: Dictionary = await _transport.call(HTTPClient.METHOD_POST, path(room_id, position, "ack"), {"schema_version": 1, "link": item.link}, false)
 				if not ack.get("ok", false): return ack
 				acknowledged.append(position)
-		elif local and item.wanted_by_partner:
+		elif local and item.wanted_by_partner and store.has_verified(scope.server_key, scope.owner, room_id, position, item.link):
 			var sent := await upload(room_id, scope, position)
 			if not sent.get("ok", false): return sent
-		elif not local:
+		elif not local or item.wanted_by_partner:
+			# Also a copy that no longer reads: the friend's phone is asked for it again.
 			# A new or restored phone: ask the friend's phone for it (the server keeps one request).
 			missing.append(position)
 			var asked := await want(room_id, position)

@@ -19,6 +19,10 @@ const STARTED_OVER := ".started-over-"
 ## and renames it back if the new copy cannot land. COPY copies it there, so
 ## `path` itself stays whole until the new copy replaces it.
 enum Backup { NONE, MOVE, COPY }
+## The most bytes a candidate may hold before it is read into memory (a damaged
+## restore must not allocate its whole size). Above the largest save kept here
+## (the solo save cap, 3.5 MiB).
+const MAX_READ_BYTES := 16 * 1024 * 1024
 ## Where a write stopped. DONE when the new copy is in place.
 enum Step { DONE, OPEN, VERIFY, BACKUP, RENAME }
 
@@ -59,12 +63,22 @@ static func replace(path: String, bytes: PackedByteArray, backup: Backup = Backu
 static func read_candidates(path: String, tmp_suffix: String = TMP) -> Array[String]:
 	return [path, path + tmp_suffix, path + BACKUP]
 
+## True when `path` opens and holds at most `limit` bytes: the length is read
+## from the open handle, before anything is read into memory.
+static func fits(path: String, limit: int = MAX_READ_BYTES) -> bool:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null: return false
+	var length := file.get_length()
+	file.close()
+	return length <= limit
+
 ## The text of `path`, or of the copy a write cut off between its steps left
 ## behind (the new copy, then the backup). `accept` checks a candidate's text;
 ## the first one it accepts is returned. "" when none is readable and accepted.
 static func read_text(path: String, accept: Callable = Callable(), tmp_suffix: String = TMP) -> String:
 	for candidate: String in read_candidates(path, tmp_suffix):
 		if not FileAccess.file_exists(candidate): continue
+		if not fits(candidate): continue
 		var bytes := FileAccess.get_file_as_bytes(candidate)
 		if bytes.is_empty() and FileAccess.get_open_error() != OK: continue
 		var text := bytes.get_string_from_utf8()
@@ -90,6 +104,7 @@ static func read_config(path: String, tmp_suffix: String = TMP) -> ConfigFile:
 static func read_json(path: String, accept: Callable = Callable(), tmp_suffix: String = TMP) -> Variant:
 	for candidate: String in read_candidates(path, tmp_suffix):
 		if not FileAccess.file_exists(candidate): continue
+		if not fits(candidate): continue
 		var text := FileAccess.get_file_as_string(candidate)
 		if text.is_empty(): continue
 		var json := JSON.new()

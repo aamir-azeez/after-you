@@ -112,6 +112,7 @@ func _copy_rename_failure() -> void:
 func _fallback_read() -> void:
 	var path := DIR + "/read.json"
 	var valid := func(text: String) -> bool: return JSON.parse_string(text) is Dictionary
+	var dictionary_value := func(value: Variant) -> bool: return value is Dictionary
 	_clear(path)
 	_check(AtomicFile.read_text(path) == "", "Nothing saved reads as empty")
 	_write_raw(path, "{\"v\":1}")
@@ -128,7 +129,23 @@ func _fallback_read() -> void:
 	_check(AtomicFile.read_text(path, valid) == "", "Nothing accepted reads as empty")
 	_write_raw(path + ".new", "{\"v\":3}")
 	_check(AtomicFile.read_text(path, valid, ".new") == "{\"v\":3}", "A store's own copy suffix is read")
+	# A candidate above the byte limit is skipped by its length, never read: the next copy answers.
 	_clear(path)
+	var huge := FileAccess.open(path, FileAccess.WRITE)
+	huge.store_string("{\"v\":1}")
+	huge.store_buffer(_spaces(AtomicFile.MAX_READ_BYTES))
+	huge.close()
+	_write_raw(path + ".backup", "{\"v\":0}")
+	_check(not AtomicFile.fits(path) and AtomicFile.fits(path + ".backup"), "fits reads a candidate's length from its open handle")
+	_check(AtomicFile.read_text(path, valid) == "{\"v\":0}", "An oversized file is skipped for the backup")
+	_check(AtomicFile.read_json(path, dictionary_value) == {"v": 0.0}, "An oversized JSON file is skipped for the backup")
+	_clear(path)
+
+static func _spaces(count: int) -> PackedByteArray:
+	var bytes := PackedByteArray()
+	bytes.resize(count)
+	bytes.fill(32)
+	return bytes
 
 func _json_read() -> void:
 	var path := DIR + "/json.json"

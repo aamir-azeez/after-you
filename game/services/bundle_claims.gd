@@ -60,6 +60,8 @@ static var _shared: RefCounted = null
 static var _order := RegEx.create_from_string(ORDER_PATTERN)
 
 var path := PATH
+## The last save failed (see unsaved).
+var _unsaved := false
 var wardrobe: RefCounted
 var wallet: RefCounted
 ## The Fruits a claim's answer feeds (services/fruit_wallet.gd).
@@ -181,6 +183,7 @@ func claim_once() -> Dictionary:
 
 ## Sends a waiting claim, if any. Safe to call at any time.
 func flush() -> void:
+	retry_save()
 	if _sending or not pending(): return
 	await _send(scope())
 
@@ -375,4 +378,14 @@ func _load() -> void:
 			"unseen": unseen.slice(-MAX_UNSEEN), "unseen_fruits": unseen_fruits.slice(-MAX_UNSEEN)}
 
 func _save() -> bool:
-	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "scopes": _scopes}))
+	_unsaved = not AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "scopes": _scopes}))
+	return not _unsaved
+
+## True while the last save failed: what is in memory (a claim, a receipt) is the
+## only copy and the next save writes it whole.
+func unsaved() -> bool:
+	return _unsaved
+
+## Writes again when the last save failed. True when nothing is left unsaved.
+func retry_save() -> bool:
+	return not _unsaved or _save()

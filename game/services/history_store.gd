@@ -9,9 +9,12 @@ const NativeFiles = preload("res://services/native_files.gd")
 const BlobCodec = preload("res://services/blob_codec.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Typed = preload("res://services/typed_values.gd")
+const AtomicFile = preload("res://services/atomic_file.gd")
 
 const ROOT := "user://history"
 const MAX_ATTEMPT_BYTES := 4 * 1024 * 1024
+## Room for the encoding byte (and deflate's own overhead on bytes that do not shrink) above the canonical cap.
+const MAX_TAG_BYTES := 64 * 1024
 const MAX_ATTEMPTS := 32
 const MAX_INDEX_BYTES := 64 * 1024
 const ENCODING_RAW := BlobCodec.ENCODING_RAW
@@ -84,12 +87,21 @@ func has(server_key: String, owner: String, room_id: String, position: int, atte
 	var entry: Dictionary = index(server_key, owner, room_id).get(position, {})
 	return entry.get("link") == attempt_link and FileAccess.file_exists(room_directory(server_key, owner, room_id).path_join(entry.file))
 
+## True when this phone has exactly the attempt with this link and its bytes still check
+## against the index (length, deflate and SHA-256). The one gate before telling the server
+## this phone keeps it (history_sync.gd ack).
+func has_verified(server_key: String, owner: String, room_id: String, position: int, attempt_link: String) -> bool:
+	if not has(server_key, owner, room_id, position, attempt_link): return false
+	return read_attempt(server_key, owner, room_id, position).get("ok", false)
+
 ## The stored bytes as sent and their canonical content, checked against the index's digest.
 func read_attempt(server_key: String, owner: String, room_id: String, position: int) -> Dictionary:
 	var entry: Dictionary = index(server_key, owner, room_id).get(position, {})
 	if entry.is_empty(): return {"ok": false, "code": "history_missing"}
 	var path := room_directory(server_key, owner, room_id).path_join(entry.file)
 	if not FileAccess.file_exists(path): return {"ok": false, "code": "history_missing"}
+	# The length comes from the open handle, before the file is read into memory.
+	if not AtomicFile.fits(path, MAX_ATTEMPT_BYTES + MAX_TAG_BYTES): return {"ok": false, "code": "history_corrupt"}
 	var tagged := FileAccess.get_file_as_bytes(path)
 	var bytes := verified_bytes(tagged, entry)
 	if bytes.is_empty(): return {"ok": false, "code": "history_corrupt"}

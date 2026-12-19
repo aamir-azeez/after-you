@@ -35,6 +35,7 @@ func _initialize() -> void:
 func _run() -> void:
 	_receipts()
 	_claims()
+	_failed_save()
 	_results()
 	_clears()
 	_room_clears()
@@ -117,6 +118,18 @@ func _claims() -> void:
 	store.settle_claim(SERVER, ME, ROOM, _hash(51), {"status": "credited", "receipt": {"schema_version": 1.0}})
 	_check(not _hash(51) in store.claims(SERVER, ME, 100, now).map(func(entry: Dictionary) -> String: return entry.recording_hash), "A credited claim whose receipt is broken still goes: the server paid it")
 	_check(not store.queue_claim(SERVER, ME, ROOM, _hash(52), now), "A turn with a confirmed result is never claimed again")
+
+func _failed_save() -> void:
+	# A claim queued while the disk refuses the save stays pending, and the next save that works writes it.
+	var good := _path("retry")
+	var store := PollenWallet.new("user://missing-folder-%s/wallet.json" % Crypto.new().generate_random_bytes(4).hex_encode())
+	var now := 1_800_000_000_000
+	_check(store.queue_claim(SERVER, ME, ROOM, _hash(1), now) and store.unsaved(), "A claim is kept pending when its save fails")
+	_check(store.claims(SERVER, ME, 32, now).size() == 1 and store.unsaved(), "It is still sent while unsaved")
+	store.path = good
+	_check(store.claims(SERVER, ME, 32, now).size() == 1 and not store.unsaved(), "The next pass writes it")
+	var reopened := PollenWallet.new(good)
+	_check(reopened.claims(SERVER, ME, 32, now).size() == 1, "A restart after that still has the claim")
 
 func _results() -> void:
 	var store := _store()

@@ -11,6 +11,7 @@ extends RefCounted
 ## Every clear touches only that player's entries, so going again is harmless,
 ## even once a new identity plays here.
 const AtomicFile = preload("res://services/atomic_file.gd")
+const SpendKeys = preload("res://services/spend_keys.gd")
 const Typed = preload("res://services/typed_values.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const FriendRoster = preload("res://services/friend_roster.gd")
@@ -30,7 +31,7 @@ const PlatformBoardStore = preload("res://services/platform_games/platform_board
 const PATH := "user://deleted_identity_stores.json"
 const VERSION := 1
 ## Every store cleared, in order, by the name a marker keeps for one still to finish.
-const STORES := ["nicknames", "names", "friends", "wallet", "wardrobe", "runs", "duels", "bundle_claims", "monthly_pollen", "store_support", "placings", "name_choice", "tester_switches", "platform_boards", "fruits", "abilities"]
+const STORES := ["nicknames", "names", "friends", "wallet", "wardrobe", "runs", "duels", "bundle_claims", "monthly_pollen", "store_support", "placings", "name_choice", "tester_switches", "platform_boards", "fruits", "abilities", "spend_keys"]
 ## Deletions kept waiting; more than this keeps the newest.
 const MAX_OWNERS := 8
 const MAX_SERVER := 2048
@@ -102,6 +103,7 @@ func _clear(store: String, owner: String, server: String, nicknames: RefCounted)
 		"platform_boards": return PlatformBoardStore.forget_verdicts()
 		"fruits": return FruitWallet.shared().clear_owner(owner)
 		"abilities": return AbilityState.shared().clear_owner(owner)
+		"spend_keys": return SpendKeys.shared().clear_owner(owner)
 	return false
 
 ## Keeps `stores` as what `owner` still needs (none drops the entry). False when

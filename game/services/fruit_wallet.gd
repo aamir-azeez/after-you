@@ -63,6 +63,8 @@ static var _id := RegEx.create_from_string(ID_PATTERN)
 static var _level := RegEx.create_from_string(LEVEL_PATTERN)
 
 var path := PATH
+## The last save failed (see unsaved).
+var _unsaved := false
 var _scopes: Dictionary = {}
 ## Scope keys whose answered read had no Fruits part this build could keep (memory
 ## only): needs_read asks no more this launch, so a server that sends none costs one read.
@@ -465,4 +467,14 @@ func _load() -> void:
 		_scopes[key] = scope
 
 func _save() -> bool:
-	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "scopes": _scopes}))
+	_unsaved = not AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "scopes": _scopes}))
+	return not _unsaved
+
+## True while the last save failed: what is in memory (a claim, a receipt) is the
+## only copy and the next save writes it whole.
+func unsaved() -> bool:
+	return _unsaved
+
+## Writes again when the last save failed. True when nothing is left unsaved.
+func retry_save() -> bool:
+	return not _unsaved or _save()

@@ -77,6 +77,8 @@ static var _finish := RegEx.create_from_string("^[a-f0-9]{16}$")
 static var _item := RegEx.create_from_string(ITEM_PATTERN)
 
 var path := PATH
+## The last save failed (see unsaved).
+var _unsaved := false
 var _scopes: Dictionary = {}
 ## The Fruits each confirmed receipt also feeds (services/fruit_wallet.gd), the
 ## shared one unless a test sets its own.
@@ -401,7 +403,9 @@ static func _result_shown(scope: Dictionary, room_id: String, recording_hash: St
 		if entry.room_id == room_id and entry.recording_hash == recording_hash: return bool(entry.shown)
 	return false
 
-## An accepted turn whose credit did not come back confirmed: kept to claim.
+## An accepted turn whose credit did not come back confirmed: kept to claim. The
+## claim stays queued in memory when the save fails (unsaved() says so) and is
+## written again by the next save or claims() pass.
 ## `now_ms` is this phone's clock, used only to let old claims go.
 func queue_claim(server: String, owner: String, room_id: String, recording_hash: String, now_ms: int = -1) -> bool:
 	var scope := _scope(server, owner, true)
@@ -418,6 +422,8 @@ func queue_claim(server: String, owner: String, room_id: String, recording_hash:
 func claims(server: String, owner: String, limit: int = MAX_CLAIMS, now_ms: int = -1) -> Array:
 	var scope := _scope(server, owner)
 	if scope.is_empty(): return []
+	# A claim queued while the disk refused the save is written as soon as a save works again.
+	retry_save()
 	var now := now_ms if now_ms >= 0 else int(Time.get_unix_time_from_system() * 1000.0)
 	var kept := _fresh(scope.claims, now)
 	if kept.size() != scope.claims.size():
@@ -595,4 +601,14 @@ func _load() -> void:
 		_scopes[key] = scope
 
 func _save() -> bool:
-	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "scopes": _scopes}))
+	_unsaved = not AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "scopes": _scopes}))
+	return not _unsaved
+
+## True while the last save failed: what is in memory (a claim, a receipt) is the
+## only copy and the next save writes it whole.
+func unsaved() -> bool:
+	return _unsaved
+
+## Writes again when the last save failed. True when nothing is left unsaved.
+func retry_save() -> bool:
+	return not _unsaved or _save()

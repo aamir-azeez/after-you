@@ -26,6 +26,7 @@ const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const PollenClient = preload("res://services/pollen_client.gd")
+const SpendKeys = preload("res://services/spend_keys.gd")
 
 # Synthetic ids only.
 const SERVER := "https://fruits.example.test"
@@ -90,6 +91,7 @@ func _run() -> void:
 	_clear_receipts()
 	await _spends()
 	await _spend_refusals()
+	await _unresolved_convert()
 	await _claims()
 	_history()
 	_wardrobe_prices()
@@ -448,6 +450,7 @@ func _client(fake: Fake, online: Online = null) -> Dictionary:
 	WalletReply.note(SERVER, ME, answer(part(40.0)), wallet, wardrobe, grant, fruits, null)
 	var client: RefCounted = WardrobeClient.new(null, func() -> Dictionary: return {"server": SERVER, "owner": ME}, fake.call_it, wardrobe, wallet, grant, fruits)
 	client.connectivity = online if online != null else Online.new()
+	client.keys = SpendKeys.new(_path("keys"))
 	return {"client": client, "wardrobe": wardrobe, "wallet": wallet, "fruits": fruits}
 
 static func _ok(data: Dictionary) -> Dictionary:
@@ -490,6 +493,44 @@ func _spends() -> void:
 	t.fruits.set_enabled(SERVER, ME, false)
 	var disabled: Dictionary = await t.client.convert(10)
 	_check(not disabled.ok and disabled.code == "fruits_disabled" and fake.sent.is_empty(), "With Fruits off a convert is refused")
+
+## A convert whose answer never came keeps its key on disk: the next tap, after a restart too, sends the
+## same key (the server answers the first receipt, never a second conversion), and the receipt it
+## replays does not put its older balance on screen.
+func _unresolved_convert() -> void:
+	var fake := Fake.new()
+	fake.tree = self
+	var t := _client(fake)
+	var lost := {"ok": false, "status": 0, "code": "connection_interrupted"}
+	fake.replies = [lost, lost, lost]
+	var first: Dictionary = await t.client.convert(10)
+	var key: String = fake.sent[0].body.idempotency_key
+	_check(not first.ok and fake.sent.size() == 3 and fake.sent.all(func(sent: Dictionary) -> bool: return sent.body.idempotency_key == key), "Three lost sends of a convert share one key")
+	var again := _client(fake)
+	again.client.keys = SpendKeys.new(t.client.keys.path)
+	fake.sent.clear()
+	var stale := _ok({"kind": "convert", "currency": "fruits", "balance": 5000.0, "fruit_balance": 99.0, "pollen": 3000.0})
+	fake.replies = [stale, _ok(answer(part(5.0), 9000.0))]
+	var second: Dictionary = await again.client.convert(10)
+	_check(second.ok and fake.sent[0].body.idempotency_key == key, "After a restart the same request goes with the key that never got an answer")
+	_check(fake.sent.size() == 2 and fake.sent[1].path == WardrobeClient.WALLET_PATH and fake.sent[1].method == HTTPClient.METHOD_GET, "A replayed answer is followed by a wallet read")
+	_check(again.wallet.wallet(SERVER, ME).balance == 9000 and again.fruits.balance(SERVER, ME) == 5, "The replayed receipt's older balances never show: %s" % [again.wallet.wallet(SERVER, ME)])
+	fake.sent.clear()
+	fake.replies = [_ok({"kind": "convert", "currency": "fruits", "balance": 12000.0, "fruit_balance": 0.0, "pollen": 3000.0})]
+	var third: Dictionary = await again.client.convert(10)
+	_check(third.ok and fake.sent.size() == 1 and fake.sent[0].body.idempotency_key != key, "Once answered, a deliberate second convert is a new request")
+	# A refusal is an answer too: the key goes.
+	fake.sent.clear()
+	fake.replies = [lost, lost, lost]
+	await again.client.buy("item", "daisy", 1000)
+	var key5: String = fake.sent[0].body.idempotency_key
+	fake.sent.clear()
+	fake.replies = [{"ok": false, "status": 409, "code": "pollen_price_changed"}, _ok(answer(part(1.0)))]
+	await again.client.buy("item", "daisy", 1000)
+	fake.sent.clear()
+	fake.replies = [lost, lost, lost]
+	await again.client.buy("item", "daisy", 1000)
+	_check(fake.sent[0].body.idempotency_key != key5, "A definite refusal lets the key go")
 
 func _spend_refusals() -> void:
 	for code: String in ["fruits_short", "fruits_blocked", "sunshine_active", "pollen_price_changed"]:
