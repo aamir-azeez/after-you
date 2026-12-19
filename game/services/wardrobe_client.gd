@@ -231,7 +231,8 @@ func _spend(kind: String, id: String, cost: int, fruit_only: bool, extra: Dictio
 		WalletReply.note_spend(context.server, context.owner, receipt, wallet, store, fruits, energy, abilities)
 		changed.emit()
 	_busy = false
-	if not answer.ok and answer.code in STALE: await refresh()
+	# A reply that came but is no receipt may still have charged: the wallet is read.
+	if not answer.ok and (answer.code in STALE or response.get("ok", false)): await refresh()
 	elif answer.ok and kept.reused: await refresh()
 	else: _sync_later()
 	return answer
