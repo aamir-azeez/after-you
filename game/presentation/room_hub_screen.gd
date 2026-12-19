@@ -78,6 +78,8 @@ signal cards_redrawn
 ## a queue row's Levels (to change its levels) and its confirmed Leave.
 signal queue_join_requested(levels: Array, control: Control)
 signal queue_levels_requested(entry: Dictionary)
+## A locked level tapped on the Public side's pick: why it is locked (room_hub_flow.gd toasts it).
+signal queue_locked_tapped(reason: String)
 signal queue_leave_requested(entry: Dictionary)
 
 var client: RefCounted
@@ -518,16 +520,23 @@ func _fill_public() -> void:
 	var open: Array = []
 	for chapter: Dictionary in chapters:
 		offered.append(str(chapter.get("key","")))
-		if str(chapter.get("unlock_reason","")).is_empty(): open.append(str(chapter.get("key","")))
+		# Locked also covers a Full Journey chapter without it: its queue is for players who all hold it (a friend's private room stays open to join).
+		if str(chapter.get("unlock_reason","")).is_empty() and not bool(chapter.get("locked",false)): open.append(str(chapter.get("key","")))
 	var items := QueuePick.entries(offered,open,func(key: String) -> String: return str(chapters[_chapter_index(key)].get("title",key)))
 	var setup := QueuePick.config(items,QueuePick.start_picked(offered,open,_queue_changing.get("levels",[])),func(keys: Array) -> void: queue_join_requested.emit(keys,_queue_picker.multi.queue_button),func() -> void: pass)
 	setup.title = PlayerCopy.QUEUE_PICK_FRIEND_TITLE
+	setup.locked_tap = func(key: String) -> void: queue_locked_tapped.emit(_queue_lock_reason(key))
 	setup.inline = true
 	setup.android_back = false
 	setup.energy_cost = queue_energy
 	setup.button_text_override = PlayerCopy.QUEUE_SAVE if not _queue_changing.is_empty() else ""
 	_queue_picker = WorldPicker.new(setup)
 	_public_group.add_child(_queue_picker)
+
+## Why a locked level cannot be queued: its own unlock reason, else the Full Journey line.
+func _queue_lock_reason(key: String) -> String:
+	var reason := _unlock_reason(key)
+	return reason if not reason.is_empty() else PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY
 
 ## A queue row's Levels: the Public side opens with that queue's levels picked, and Save levels replaces it.
 func change_queue(entry: Dictionary) -> void:

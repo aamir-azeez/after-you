@@ -80,6 +80,8 @@ var button_text_override := ""
 var energy_cost := false
 ## The grid sits inside a screen's panel (Play with a friend's Public side) instead of over it as a sheet.
 var inline := false
+## QUEUE mode: called with the key when a locked level is tapped (a toast saying why). Without it a locked tile is inert.
+var locked_tap: Callable
 ## Volumes: [{title, keys}]. With one (Earth) the grid has no line and no name; with more, a thin
 ## line and the volume's name sit between the groups and each picks together.
 var volumes: Array = []

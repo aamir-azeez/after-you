@@ -537,6 +537,7 @@ func _open_queue_pick(changing: Dictionary = {}) -> void:
 	var partner: Variant = party.get("partner") if party.get("intact", false) else null
 	var setup := QueuePick.config(items, QueuePick.start_picked(offered, open, changing.get("levels", [])), func(keys: Array) -> void: _queue_go(keys, changing), _close_queue_pick)
 	setup.title = PlayerCopy.QUEUE_PICK_TITLE
+	setup.locked_tap = func(key: String) -> void: host._toast(ChapterUnlocks.reason(key, host._chapter_unlocks()))
 	setup.strip = QueuePick.party_strip(str(host.api.player_id), partner, _name_of, party.get("partner_look", {}), func() -> void: _view_friend(screen, str(partner)))
 	var held := queue()
 	setup.queues_held = held.count("duel") if held.known("duel") else -1

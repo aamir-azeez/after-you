@@ -631,6 +631,20 @@ describe("the match queue", () => {
     expect((await rows()).length).toBe(QUEUE_RULES.max_recent);
   });
 
+  it("keeps the paid-level lock for old clients, and lets a tester's noted purchase queue", async () => {
+    const [free, tester] = [await player(), await player()];
+    const testers = { ...ON, CONFIG: configJson({ features: [...new Set([...BASE, "ENERGY", "MATCH_QUEUE_DUELS", "MATCH_QUEUE_FRIENDS"])], revenuecat: { tester_ids: [tester.player_id] } }) };
+    // Neither mode takes a paid level from a player without Full Journey, whatever the phone sent; a free level still queues.
+    for (const mode of ["friend", "duel"] as QueueMode[]) {
+      expect(await codeOf(join(free, mode, [PAID[0]], crypto.randomUUID(), testers))).toBe("403 full_journey_required");
+      expect(await codeOf(join(free, mode, [PAID[0], RELAY], crypto.randomUUID(), testers))).toBe("403 full_journey_required");
+    }
+    expect((await ok(join(free, "friend", [RELAY], crypto.randomUUID(), testers))).entries).toHaveLength(1);
+    // A tester's sandbox purchase is noted like any other, so it queues the paid level (the tester's off switch is tester-switches.test.ts).
+    await fullJourney(tester);
+    expect((await ok(join(tester, "friend", [PAID[0]], crypto.randomUUID(), testers))).entries).toHaveLength(1);
+  });
+
   it("holds a party's partner to the paid levels, and drops paid levels from a queue whose player lost Full Journey", async () => {
     const [a, b] = [await player(), await player()];
     await partner(a, b);

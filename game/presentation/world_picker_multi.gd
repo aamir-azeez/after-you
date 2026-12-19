@@ -251,11 +251,11 @@ func _tile(item: Dictionary) -> Button:
 	var tile := Button.new()
 	tile.name = "Level_" + key
 	tile.focus_mode = Control.FOCUS_ALL
-	tile.disabled = locked
+	tile.disabled = locked and not config.locked_tap.is_valid()
 	tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tile.custom_minimum_size = Vector2(0, 140 if not config.inline else 120)
 	tile.accessibility_name = str(item.get("title", key))
-	tile.mouse_default_cursor_shape = Control.CURSOR_ARROW if locked else Control.CURSOR_POINTING_HAND
+	tile.mouse_default_cursor_shape = Control.CURSOR_ARROW if locked and not config.locked_tap.is_valid() else Control.CURSOR_POINTING_HAND
 	var column := VBoxContainer.new()
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	column.offset_left = 6
@@ -295,6 +295,7 @@ func _tile(item: Dictionary) -> Button:
 	column.add_child(title)
 	_title_labels.append(title)
 	if not locked: _on_tap(tile, func() -> void: toggle(key))
+	elif config.locked_tap.is_valid(): _on_tap(tile, func() -> void: config.locked_tap.call(key))
 	tiles[key] = tile
 	return tile
 
