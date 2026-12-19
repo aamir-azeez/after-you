@@ -26,6 +26,8 @@ const AtomicFile = preload("res://services/atomic_file.gd")
 const BackupLimit = preload("res://services/backup_limit.gd")
 const Typed = preload("res://services/typed_values.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const Reaper = preload("res://services/worker_reaper.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const DUEL_NAME := "^(ghost-)?[a-f0-9]{32}\\.json$"
 const SHARED_NAME := "^[a-f0-9]{64}\\.json$"
@@ -33,6 +35,15 @@ const SERVER := "^[a-f0-9]{16}$"
 const PHOTO_ENTRY := "^[a-f0-9]{64}\\.json$"
 const TURN_FILE := "^s[0-7]-[a-f0-9]{64}$"
 const TURNS := "turns"
+## restore_result(): written or already here; refused for good (it failed its own checks, so it
+## stays in the slot and is never written); a write failed (full storage), so a later run tries again.
+enum Result { SKIPPED, DONE, RETRY }
+## Restore time on the main thread before it hands the frame back (microseconds).
+const FRAME_BUDGET_US := 4000
+## How long one scan of the collection serves every slot's stamp and collect.
+const INVENTORY_TTL_MS := 15000
+## A slot that is due only for a note re-scans if the shared scan is older than this.
+const INVENTORY_FRESH_MS := 10000
 
 var slot := 0
 ## Tests: where the files are, the owner id and the backup-limit file.
@@ -42,6 +53,16 @@ var limit_path := BackupLimit.PATH
 var _host: WeakRef
 var _state: RefCounted
 var _wrote_shared := false
+## Tests: the restore's frame budget, and how many times it handed a frame back.
+var budget_us := FRAME_BUDGET_US
+var yields := 0
+## Items of the last apply() that could not be written and will be tried again.
+var failed := 0
+var _toasted := false
+## The one scan of the collection every slot shares: {"key", "at", "stamps", "by_slot"}.
+static var _inventory := {}
+static var inventory_scans := 0
+static var clock_ms: Callable = Time.get_ticks_msec
 
 ## state: the platform games state, which remembers the player this slot was restored for.
 func _init(host: Node, slot_index: int, state: RefCounted = null) -> void:
@@ -68,12 +89,59 @@ func at_home() -> bool:
 	var host := _main()
 	return owner_override != "" or (host != null and host.mode == "home")
 
-## Every candidate file of this slot, by size and modified time, with no reads.
+## Every candidate file of this slot, by size and modified time, with no reads. All ten slots'
+## stamps come from one scan of the collection, made on a worker and kept for INVENTORY_TTL_MS.
 func stamp() -> String:
-	var parts := PackedStringArray([owner()])
-	for entry: Array in listing(root, owner()):
-		if Bundle.slot_of(entry[0]) == slot: parts.append("%s:%d:%d" % [entry[0], FileAccess.get_modified_time(entry[1]), _size(entry[1])])
-	return "|".join(parts).sha256_text()
+	var player := owner()
+	if player.is_empty(): return "".sha256_text()
+	var found: Dictionary = await _shared(player)
+	return found.stamps[slot] if not found.is_empty() else ""
+
+## The scan for this root and player: from memory when recent, else one pass on a worker.
+func _shared(player: String) -> Dictionary:
+	var key := root + "|" + player
+	var tree := Engine.get_main_loop() as SceneTree
+	while _inventory.get("scanning", false) and tree != null: await tree.process_frame
+	var held: Dictionary = _inventory
+	if held.get("key") == key and int(clock_ms.call()) - int(held.at) < INVENTORY_TTL_MS: return held
+	_inventory = {"scanning": true}
+	warm()
+	Reaper.ensure()
+	var task_root := root
+	var scanned: Variant = await Reaper.run(func() -> Dictionary: return scan(task_root, player), true)
+	if not scanned is Dictionary:
+		_inventory = {}
+		return {}
+	scanned["key"] = key
+	scanned["at"] = int(clock_ms.call())
+	inventory_scans += 1
+	_inventory = scanned
+	return scanned
+
+## Something changed here: the next stamp or collect scans again. only_if_older: keep a scan
+## made this recently (slots due in one pass share it).
+func invalidate(only_if_older_ms: int = 0) -> void:
+	if only_if_older_ms > 0 and int(clock_ms.call()) - int(_inventory.get("at", -1000000)) < only_if_older_ms: return
+	_inventory = {}
+
+## A slot is due for a sync: scan again unless the scan is from this same pass.
+func refresh() -> void:
+	invalidate(INVENTORY_FRESH_MS)
+
+## Worker: {"stamps": the ten slots' stamps, "by_slot": [key, path] of each slot} from one listing.
+static func scan(base: String, player: String) -> Dictionary:
+	var parts: Array = []
+	var by_slot: Array = []
+	for index: int in Bundle.SLOTS:
+		parts.append(PackedStringArray([player]))
+		by_slot.append([])
+	for entry: Array in listing(base, player):
+		var index := Bundle.slot_of(entry[0])
+		by_slot[index].append(entry)
+		parts[index].append("%s:%d:%d" % [entry[0], FileAccess.get_modified_time(entry[1]), _size(entry[1])])
+	var stamps: Array = []
+	for index: int in Bundle.SLOTS: stamps.append("|".join(parts[index]).sha256_text())
+	return {"stamps": stamps, "by_slot": by_slot}
 
 ## [key, path] of every file that may hold this player's items. Room keys are per attempt and
 ## are filled in from each room's index when collected.
@@ -106,10 +174,13 @@ func collect() -> Dictionary:
 	var player := owner()
 	if player.is_empty(): return {}
 	warm()
+	var found: Dictionary = await _shared(player)
+	if found.is_empty(): return {}
 	var task_root := root
 	var task_slot := slot
+	var entries: Array = found.by_slot[slot]
 	var result := {}
-	var task := WorkerThreadPool.add_task(func() -> void: result.merge(gather(task_root, player, task_slot)))
+	var task := WorkerThreadPool.add_task(func() -> void: result.merge(gather(task_root, player, task_slot, entries)))
 	var tree := Engine.get_main_loop() as SceneTree
 	while not WorkerThreadPool.is_task_completed(task):
 		await tree.process_frame
@@ -122,10 +193,11 @@ func collect() -> Dictionary:
 	return bundle
 
 ## Worker: key -> item for this player's files in `slot`. Reads only; skips anything odd.
-static func gather(base: String, player: String, slot_index: int) -> Dictionary:
+## entries: this slot's [key, path] from scan(); left out, the collection is listed here.
+static func gather(base: String, player: String, slot_index: int, entries: Variant = null) -> Dictionary:
 	var items := {}
 	var indexes := {}
-	for entry: Array in listing(base, player):
+	for entry: Array in (entries if entries is Array else listing(base, player)):
 		var key: String = entry[0]
 		var path: String = entry[1]
 		if Bundle.slot_of(key) != slot_index: continue
@@ -169,23 +241,48 @@ static func _shared_owner(value: Dictionary, file_name: String) -> String:
 	if not scope is String or scope.sha256_text() + ".json" != file_name: return ""
 	return scope.get_slice(":", 1)
 
-## The first time for this player here, writes what this phone lacks of their items. True:
-## anything that failed its check is left in the slot and never written here.
+## The first time for this player here, writes what this phone lacks of their items, a few
+## milliseconds a frame. True only when every item is on the phone or was refused for good (it
+## failed its own checks and stays in the slot): then this player is marked restored. A write that
+## failed (full storage) leaves the restore pending, so the next run tries again, and says why.
 func apply(merged: Dictionary) -> bool:
 	var player := owner()
 	if player.is_empty() or not at_home(): return false
 	var restored_key := "r%d_restored_for" % (slot + 1)
 	if _state != null and _state.cloud(restored_key) == player: return true
 	var history := HistoryStore.new(root.path_join("history"))
+	var tree := Engine.get_main_loop() as SceneTree
 	_wrote_shared = false
-	for key: String in merged.get("items", {}):
-		var item: Dictionary = merged.items[key]
-		if item.owner == player and Bundle.slot_of(key) == slot: restore(history, key, item, player)
-	settled()
+	failed = 0
+	var items: Dictionary = merged.get("items", {})
+	var turn_started := Time.get_ticks_usec()
+	var aborted := false
+	for key: String in items:
+		var item: Dictionary = items[key]
+		if item.owner == player and Bundle.slot_of(key) == slot and restore_result(history, key, item, player) == Result.RETRY: failed += 1
+		if tree != null and Time.get_ticks_usec() - turn_started >= budget_us:
+			yields += 1
+			await tree.process_frame
+			# The account changed or Home was left meanwhile: stop; the next run starts over.
+			if owner() != player or not at_home():
+				aborted = true
+				break
+			turn_started = Time.get_ticks_usec()
+	invalidate()
 	# The shared replay collection keeps its index in memory: it reads the restored files afresh.
 	var host := _main()
 	var collection: Variant = host.get("shared_replays") if host != null else null
 	if _wrote_shared and collection is Object and collection.has_method("invalidate_identity"): collection.invalidate_identity()
+	if aborted:
+		failed = 0
+		return false
+	if failed > 0:
+		if not _toasted and host != null and host.has_method("_toast"):
+			_toasted = true
+			host._toast(PlayerCopy.PLATFORM_GAMES_RESTORE_INCOMPLETE)
+		return false
+	_toasted = false
+	settled()
 	return true
 
 ## A run finished with this phone and the slot joined: from now on nothing is restored here for
@@ -196,39 +293,54 @@ func settled() -> void:
 
 ## One item through its owner's checks; true once this phone has it.
 func restore(history: RefCounted, key: String, item: Dictionary, player: String) -> bool:
+	return restore_result(history, key, item, player) == Result.DONE
+
+## One item through its owner's checks: DONE (on the phone), SKIPPED (refused for good) or RETRY.
+func restore_result(history: RefCounted, key: String, item: Dictionary, player: String) -> int:
 	var parts := key.split("/")
 	var meta: Dictionary = item.meta
 	if item.kind == "room" and parts.size() == 5 and parts[1] == player and parts[2] == TURNS and Typed.valid_id(parts[3]) and _matches(parts[4], TURN_FILE):
 		var record: Variant = JSON.parse_string(str(item.data))
-		if not OpenTurnStore.full(record) or record.recording_hash != parts[4].get_slice("-", 1) or record.recording_hash != item.digest: return false
-		return OpenTurnStore.new(player, parts[3], root.path_join("open-turns")).keep_turn(int(parts[4].substr(1, 1)), record)
+		if not OpenTurnStore.full(record) or record.recording_hash != parts[4].get_slice("-", 1) or record.recording_hash != item.digest or not OpenTurnStore.hash_ok(record): return Result.SKIPPED
+		return _written(OpenTurnStore.new(player, parts[3], root.path_join("open-turns")).keep_turn(int(parts[4].substr(1, 1)), record))
 	if item.kind == "room" and parts.size() == 5 and parts[1] == player and _matches(parts[2], SERVER) and str(meta.get("server")) == parts[2] and str(meta.get("room")) == parts[3]:
 		var record := {"position": int(meta.get("position", -1)), "link": meta.get("link"), "digest": item.digest, "byte_length": int(meta.get("byte_length", 0))}
-		if parts[4] != "%d-%s" % [record.position, str(record.link).left(16)]: return false
-		return history.restore(parts[2], player, parts[3], record, Marshalls.base64_to_raw(item.data))
+		if parts[4] != "%d-%s" % [record.position, str(record.link).left(16)] or not Typed.valid_id(parts[3]): return Result.SKIPPED
+		var tagged := Marshalls.base64_to_raw(item.data)
+		if history.restore(parts[2], player, parts[3], record, tagged): return Result.DONE
+		# Failed: the item itself is bad (never written) or the phone could not write it (tried again).
+		return Result.SKIPPED if HistoryStore.verified_bytes(tagged, record).is_empty() else Result.RETRY
 	if item.kind == "duel" and parts.size() == 3 and parts[1] == player and _matches(parts[2], DUEL_NAME):
 		var length := int(meta.get("byte_length", 0))
-		if BlobCodec.verified(Marshalls.base64_to_raw(item.data), length, item.digest, DuelTheirRun.LeaderboardReplay.MAX_CANONICAL_BYTES).is_empty(): return false
-		return DuelTheirRun.restore(player, parts[2], {"digest": item.digest, "byte_length": length, "body": item.data, "acked": Typed.equal(meta.get("acked"), true)}, root.path_join("duel_runs"))
+		if BlobCodec.verified(Marshalls.base64_to_raw(item.data), length, item.digest, DuelTheirRun.LeaderboardReplay.MAX_CANONICAL_BYTES).is_empty(): return Result.SKIPPED
+		return _written(DuelTheirRun.restore(player, parts[2], {"digest": item.digest, "byte_length": length, "body": item.data, "acked": Typed.equal(meta.get("acked"), true)}, root.path_join("duel_runs")))
 	if item.kind == "photo" and parts.size() == 3 and parts[1] == player:
 		var entry: Variant = JSON.parse_string(item.data)
-		if not entry is Dictionary or entry.get("entry_id") != parts[2] or entry.get("sha256") != item.digest or entry.get("deleted") != false: return false
+		if not entry is Dictionary or entry.get("entry_id") != parts[2] or entry.get("sha256") != item.digest or entry.get("deleted") != false: return Result.SKIPPED
 		var library := PhotoLibrary.new(root.path_join("photo-library"))
-		if library.export_entry(player, parts[2]).get("ok", false): return true
-		return library.import_entry(player, entry).get("ok", false)
+		if library.export_entry(player, parts[2]).get("ok", false): return Result.DONE
+		var imported: Dictionary = library.import_entry(player, entry)
+		if imported.get("ok", false): return Result.DONE
+		return Result.SKIPPED if str(imported.get("error", "")).begins_with("invalid") else Result.RETRY
 	if item.kind == "shared" and parts.size() == 2 and _matches(parts[1], SHARED_NAME):
 		var text: String = item.data
 		var parsed: Variant = JSON.parse_string(text)
-		if text.sha256_text() != item.digest or not parsed is Dictionary or _shared_owner(parsed, parts[1]) != player: return false
+		if text.sha256_text() != item.digest or not parsed is Dictionary or _shared_owner(parsed, parts[1]) != player: return Result.SKIPPED
 		var checked := SharedReplayStore.decode_scope({"ok": true, "scope": parsed.shared_replay_scope, "raw": [text.to_utf8_buffer()]})
-		if not checked.get("ok", false) or not checked.get("found", false): return false
+		if not checked.get("ok", false) or not checked.get("found", false): return Result.SKIPPED
 		var path := root.path_join("shared-replays").path_join(parts[1])
 		for candidate: String in AtomicFile.read_candidates(path):
-			if FileAccess.file_exists(candidate): return true
+			if not FileAccess.file_exists(candidate): continue
+			var held: Variant = JSON.parse_string(FileAccess.get_file_as_string(candidate))
+			if held is Dictionary and _shared_owner(held, parts[1]) == player: return Result.DONE
 		DirAccess.make_dir_recursive_absolute(path.get_base_dir())
-		_wrote_shared = AtomicFile.write_text(path, text) or _wrote_shared
-		return _wrote_shared
-	return false
+		var wrote := AtomicFile.write_text(path, text)
+		if wrote: _wrote_shared = true
+		return _written(wrote)
+	return Result.SKIPPED
+
+static func _written(wrote: bool) -> int:
+	return Result.DONE if wrote else Result.RETRY
 
 static func _files(path: String) -> Array:
 	return Array(DirAccess.get_files_at(path)) if DirAccess.dir_exists_absolute(path) else []
