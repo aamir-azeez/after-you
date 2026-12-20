@@ -186,3 +186,5 @@ func arrive() -> void:
 	if not available(): return
 	_ensure()
 	tick()
+	# This seat reads typed chat from the turn's start, or the server never sends it the friend's lines.
+	flow.ready()
