@@ -15,7 +15,7 @@ extends Control
 ## (services/own_look.gd) beside their partner's as services/turn_looks.gd last
 ## heard it. Both stand in one small 3D view lit by kit/pip_stage.gd's studio.
 ## It draws every frame only while the pair moves, then holds its last frame
-## and draws no more. The Top 10 rosette is the real ribbon's mesh
+## and draws no more. The Top 10 rosette is the ribbon's own drawing
 ## (pip_wear/top_ten_ribbon.gd), and on first place each leaf turns to the
 ## Gold leaf cosmetic's own material and then wears the cosmetic itself
 ## (pip_wear/gold_leaf.gd). The stars, leaves, arch, curves and marks are drawn

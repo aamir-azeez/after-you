@@ -3,7 +3,6 @@ extends RefCounted
 ## item is, what it costs and whether it is offered. Pure: no saves, no
 ## server, no nodes. What a pip may wear is services/outfit.gd.
 const Index = preload("res://content/cosmetics/index.gd")
-const ModelLooks = preload("res://content/cosmetics/model_looks.gd")
 const INDEX_PATH := "res://content/cosmetics/index.gd"
 
 const EARNED := "earned"
@@ -204,5 +203,4 @@ static func leaf_stem(id: String) -> bool:
 
 ## The presentation/pip_wear/ script that dresses a pip in it, or "".
 static func art(id: String) -> String:
-	if ModelLooks.on(id): return ModelLooks.ART
 	return str(Index.data(id).get("art", ""))

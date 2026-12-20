@@ -1,11 +1,13 @@
 extends SceneTree
 ## The Blender-kit hats and leaves (content/cosmetics/model_looks.gd): every entry names a real hat or
-## leaf item and a real part of its model, paints exactly that part's slots (a glowing slot a table),
-## and the old/new switch picks the right art for the catalogue (services/cosmetic_catalog.gd art).
+## leaf item and a real part of its model, paints exactly that part's slots, and the item's descriptor
+## names the model art script (presentation/pip_wear/model_wear.gd).
 const ModelLooks = preload("res://content/cosmetics/model_looks.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const Index = preload("res://content/cosmetics/index.gd")
+
+const ART := "res://presentation/pip_wear/model_wear.gd"
 
 var checks := 0
 var failures := 0
@@ -33,12 +35,12 @@ func _run() -> void:
 		for name: String in slots: _check(colors.has(name), "%s paints its slot %s" % [id, name])
 		for name: String in colors: _check(slots.has(name), "%s has no colour for a slot the part lacks: %s" % [id, name])
 		_check(part.begins_with(slot + "_"), "%s's part is named for its slot: %s" % [id, part])
-		ModelLooks.force = "new"
-		_check(Catalog.art(id) == ModelLooks.ART, "%s is drawn by the model art when new" % id)
-		ModelLooks.force = "old"
-		_check(Catalog.art(id) == str(Index.data(id).get("art", "")) and not Catalog.art(id).is_empty(), "%s keeps its code-built art when old" % id)
-	ModelLooks.force = ""
-	for id: String in ModelLooks.KEEP_OLD: _check(ModelLooks.LOOKS.has(id), "%s is kept old but has no new look" % id)
+		_check(Catalog.art(id) == ART, "%s is drawn by the model art" % id)
+	var used: Array = ModelLooks.LOOKS.values().map(func(look: Dictionary) -> String: return str(look.part))
+	for path: String in [ModelLooks.HATS, ModelLooks.LEAVES]:
+		for part: String in Models.parts(path): _check(used.has(part), "%s: the part %s is used by a look" % [path, part])
+	for id: String in Index.ids():
+		if Catalog.art(id) == ART: _check(ModelLooks.LOOKS.has(id), "%s names the model art but has no look" % id)
 	Models.release_cached()
 	print("MODEL LOOKS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures > 0 else 0)

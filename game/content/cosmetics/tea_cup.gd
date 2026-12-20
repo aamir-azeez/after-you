@@ -6,7 +6,7 @@ const DATA := {
 	"slot": "hat",
 	"tier": "rare",
 	"name": PlayerCopy.COSMETIC_TEA_CUP,
-	"art": "res://presentation/pip_wear/vessel_hat.gd",
+	"art": "res://presentation/pip_wear/model_wear.gd",
 	"code": 205,
 	## Held back until the server's release list names it.
 	"released": false,

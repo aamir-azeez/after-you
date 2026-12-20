@@ -49,7 +49,7 @@ const MAX_TRIANGLES := 640
 const HAT_TRIANGLES := 300
 const LEAF_TRIANGLES := 150
 ## The items that board made, held to its budgets.
-const POLLEN_BOARD := ["paper_boat", "rain_cap", "flower_pot", "wool_cap", "mushroom", "tea_cup", "wave_cap", "glass_house", "bud", "feather", "maple", "twin_sprout", "warm_tip", "pond_bud"]
+const POLLEN_BOARD := ["paper_boat", "rain_cap", "flower_pot", "wool_cap", "mushroom", "tea_cup", "wave_cap", "glass_house", "bud", "feather", "maple", "twin_sprout", "warm_tip"]
 ## Nothing solid comes nearer the eyes' anchors than this (the open eye's outer
 ## radius is up to about 0.10).
 const EYE_CLEAR := 0.11

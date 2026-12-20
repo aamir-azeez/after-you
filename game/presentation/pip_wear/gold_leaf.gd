@@ -30,11 +30,6 @@ static func wear(look: RefCounted) -> void:
 	var leaf: MeshInstance3D = look.leaf()
 	look.swap_mesh(leaf, Kit.cached_mesh("gold_leaf", func() -> Mesh: return Kit.scaled(Meshes.leaf(), LEAF_SCALE)))
 	look.set_material(leaf, material())
-	sparkle(look)
-
-## The sparkles and glow that twinkle beside the leaf (the Blender-kit gold leaf, model_glow.gd, draws them too).
-static func sparkle(look: RefCounted) -> void:
-	var leaf: MeshInstance3D = look.leaf()
 	var follow: Node3D = look.attach(leaf, Kit.follow(look.leaf_rest()))
 	var stars := Kit.stars("gold_leaf", SPARKLES, SPARKLE)
 	stars.position = SPARKLES_AT

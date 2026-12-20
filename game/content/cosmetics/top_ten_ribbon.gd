@@ -8,7 +8,7 @@ const DATA := {
 	"tier": "earned",
 	"name": PlayerCopy.COSMETIC_TOP_TEN_RIBBON,
 	"earn": PlayerCopy.COSMETIC_TOP_TEN_RIBBON_EARN,
-	"art": "res://presentation/pip_wear/top_ten_ribbon.gd",
+	"art": "res://presentation/pip_wear/model_wear.gd",
 	## A together run in a chapter board's all time top 10.
 	## The leaf grows clear beside it.
 	"leaf_mode": "pokes_through",

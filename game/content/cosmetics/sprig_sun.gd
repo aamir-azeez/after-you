@@ -7,5 +7,5 @@ const DATA := {
 	"slot": "leaf",
 	"tier": "sprig",
 	"name": PlayerCopy.COSMETIC_SPRIG_SUN,
-	"art": "res://presentation/pip_wear/sprig.gd",
+	"art": "res://presentation/pip_wear/model_wear.gd",
 }

@@ -6,7 +6,7 @@ const DATA := {
 	"slot": "leaf",
 	"tier": "uncommon",
 	"name": PlayerCopy.COSMETIC_TWIN_SPROUT,
-	"art": "res://presentation/pip_wear/garden_leaf.gd",
+	"art": "res://presentation/pip_wear/model_wear.gd",
 	"code": 211,
 	## Held back until the server's release list names it.
 	"released": false,

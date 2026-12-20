@@ -54,7 +54,6 @@ const COSMETIC_FEATHER := "Feather"
 const COSMETIC_MAPLE := "Maple"
 const COSMETIC_TWIN_SPROUT := "Twin sprout"
 const COSMETIC_WARM_TIP := "Warm tip"
-const COSMETIC_POND_BUD := "Pond bud"
 # End of Pollen hats and leaves.
 # Pollen skins, trails and little extras (content/cosmetics/): each item's name.
 const COSMETIC_KNIT := "Knit"
