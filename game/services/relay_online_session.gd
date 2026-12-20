@@ -519,6 +519,8 @@ func _load_capabilities(still: Callable) -> bool:
 	if photos_setting_supported() and not _photos_pushed: _push_photos_setting.call_deferred()
 	RoomsApi.compressed_supported = Typed.equal(capabilities.get("compressed_rooms_version"), 1.0)
 	RoomsApi.packed_supported = Typed.equal(capabilities.get("packed_recordings_version"), 1.0)
+	RoomsApi.chat_supported = Typed.equal(capabilities.get("chat_version"), 1.0)
+	RoomsApi.typed_chat_supported = Typed.equal(capabilities.get("typed_chat_version"), 1.0)
 	_supported_chapters.assign(checked.chapters)
 	var scope := nickname_scope()
 	if not scope.is_empty(): DisplayNames.shared().set_enabled(str(scope.server), str(scope.owner), display_names_supported())
@@ -1103,6 +1105,7 @@ func _probe_standalone_owned(room_id: String, lease: Dictionary) -> bool:
 	if not candidate.accept_room_snapshot(response.data):
 		last_error = candidate.last_error
 		return false
+	candidate.note_first_read(response)
 	if not _ready() or not Typed.same(lease,_ordinary_lease()) or archived_room_kind(room_id) == "story": return false
 	var next := _index.duplicate(true)
 	next.schema_version = 2

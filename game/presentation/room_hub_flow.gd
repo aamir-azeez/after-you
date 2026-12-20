@@ -32,6 +32,7 @@ extends Node
 ## drop() when Friends takes over or the identity changes.
 ## RelayLobbyFlow calls select_chapter() when a chapter's rooms are checked.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const QuickChat = preload("res://services/quick_chat.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
@@ -208,6 +209,8 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.set_chapters(together_chapters())
 	screen.completion_marks = host._chapter_marks()
 	screen.display_name = _member_name
+	# Show quick chat (services/quick_chat.gd): off hides the friend's line on a room row.
+	screen.quick_chat = Callable(QuickChat, "enabled").bind(host.saves.data.settings)
 	# A duel's room carries a small Duel tag (presentation/duels/duels_flow.gd room_kind).
 	screen.duel_kind = host.duels_flow.room_kind if "duels_flow" in host and host.duels_flow != null else Callable()
 	screen.partner_friend = _partner_friend

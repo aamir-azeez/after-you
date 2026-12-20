@@ -17,7 +17,8 @@ import carrySetEnd from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-s
 import carrySlackA from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-slack-water-a.json";
 import carrySlackB from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-slack-water-b.json";
 import carrySlackEnd from "../../game/tests/fixtures/journey/turn-of-the-tide-v3-slack-water-checkpoint.json";
-import { ABILITY_KEY, abilityHeader, turnLimits } from "../src/v2/protocol-physical-recording";
+import { chatKeyValid } from "../src/v2/quick-chat";
+import { ABILITY_KEY, CHAT_KEY, abilityHeader, turnLimits } from "../src/v2/protocol-physical-recording";
 import { withConfig } from "./config";
 import { grantFullJourney } from "./full-journey";
 import { decodeBlob } from "../src/blob-codec";
@@ -948,5 +949,26 @@ describe("carry-over turns", () => {
       { code: 3, level: 1, uses: "9,9" }, { code: 3, level: 1, uses: `${duration}` }, { code: 3, level: 1, uses: "5:101:0" }, { code: 3, level: 1, uses: "5:1:360" },
       { code: 3, level: 1, uses: "05" }, { code: 3, level: 1, uses: "5:1" }, { code: 1, level: 1, uses: 4 }])
       expect(() => abilityHeader(bad, duration), JSON.stringify(bad)).toThrow();
+  });
+
+  it("takes a quick chat header under the turn's hash and in its fingerprint, and bounds its shape", async () => {
+    const start = initialCheckpoint(CARRY) as unknown as Rec, t1 = await carryTurn(setA as Rec, start, "p0", [], 626);
+    const duration = t1.duration_ticks as number, line = "10:3,100:12:2,190:17";
+    const spoke = await hashed({ ...t1, [CHAT_KEY]: line });
+    expect(await adapter.recording(spoke)).toBeTruthy();
+    expect(await adapter.recording(print(spoke), true)).toMatchObject({ [CHAT_KEY]: line });
+    await expect(adapter.recording({ ...spoke, [CHAT_KEY]: "10:3" })).rejects.toMatchObject({ code: "recording_hash_mismatch" });
+    const eight = Array.from({ length: 8 }, (_, i) => `${i * 90}:1`).join(","), nine = `${eight},${8 * 90}:1`;
+    for (const good of ["0:1", "0:12:0", `${duration - 1}:8`]) expect(chatKeyValid(good, duration), good).toBe(true);
+    expect(chatKeyValid(eight, 2000)).toBe(true);
+    expect(chatKeyValid(nine, 2000)).toBe(false);
+    // Too many, out of order, closer than 90 ticks, past the turn, unknown ids, a step on the wrong id, a missing step, a bad step, and forms that are not plain decimals.
+    for (const bad of ["100:1,10:2", "10:1,99:2", "10:1,10:2", `${duration}:1`, "10:9", "10:0", "10:10", "10:18", "10:1:2", "10:12", "10:12:5", "10:12:-1", "010:1", "10:01", "10:1,", ",10:1", "", "10", "1:", ":1", "10:1 ", 5])
+      expect(chatKeyValid(bad, duration), JSON.stringify(bad)).toBe(false);
+    expect(chatKeyValid("89:1,178:2", 1000)).toBe(false);
+    expect(chatKeyValid("0:1,90:2", 1000)).toBe(true);
+    // Through the adapter a bad value is invalid_chat, and the key is open turns only.
+    await expect(adapter.recording({ ...spoke, [CHAT_KEY]: "10:1,50:2" })).rejects.toMatchObject({ status: 422, code: "invalid_chat" });
+    await expect(adapter.recording({ ...spoke, [CHAT_KEY]: ["10:1"] })).rejects.toMatchObject({ status: 422, code: "invalid_chat" });
   });
 });

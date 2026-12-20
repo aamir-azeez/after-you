@@ -23,6 +23,9 @@ extends RefCounted
 ## The picker and bubbles are presentation/end_reactions.gd; the faces and what
 ## this phone keeps are services/end_reaction_store.gd.
 const EndReactions = preload("res://presentation/end_reactions.gd")
+const ChatBubble = preload("res://presentation/chat_bubble.gd")
+const ChatLines = preload("res://core/physical/chat_lines.gd")
+const QuickChat = preload("res://services/quick_chat.gd")
 const Store = preload("res://services/end_reaction_store.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Look = preload("res://presentation/spirit_look.gd")
@@ -47,7 +50,7 @@ static func attach_ending(ctx: Dictionary, card: Container, recording: Dictionar
 	var note := PlayerCopy.END_REACTIONS_MOMENT_NOTE if not kept else PlayerCopy.END_REACTIONS_ROOM_NOTE if online else PlayerCopy.END_REACTIONS_SOLO_NOTE
 	return EndReactions.attach(card, {"run": str(recording.get("recording_hash", "")), "pick": not waiting, "locked": str(ctx.get("pending_face", "")) if waiting else "",
 		"color": color_of(ctx, recording), "friend": _alongside(ctx, recording), "note": note,
-		"settings": _settings(ctx), "sound": sound_for(ctx, recording), "local": not online})
+		"settings": _settings(ctx), "sound": sound_for(ctx, recording), "local": not online, "lines": bool(ctx.get("chat", false)) and not waiting})
 
 ## The chapter-finish card: both players' faces on the last part (yours only,
 ## solo), shown and not changeable.
@@ -75,11 +78,30 @@ static func attach_completed(ctx: Dictionary, card: Container) -> Control:
 ## The friend's face on their latest turn, beside their name on the room panel.
 static func attach_friend_latest(ctx: Dictionary, strip: Container) -> Control:
 	if not bool(ctx.get("online", false)) or not bool(ctx.get("available", false)): return null
-	var face := Store.new().partner(str(ctx.get("room_id", "")))
-	if not Store.is_face(face): return null
+	var store := Store.new()
+	var room := str(ctx.get("room_id", ""))
 	var friend_slot := "p1" if str(ctx.get("viewer_slot", "p0")) == "p0" else "p0"
-	return EndReactions.attach(strip, {"friend": {"face": face, "color": Look.SLOT_COLOR_NAMES[friend_slot], "name": _friend_name(ctx)},
-		"compact": true, "settings": _settings(ctx)})
+	var face := store.partner(room)
+	var row: Control = null
+	if Store.is_face(face):
+		row = EndReactions.attach(strip, {"friend": {"face": face, "color": Look.SLOT_COLOR_NAMES[friend_slot], "name": _friend_name(ctx)},
+			"compact": true, "settings": _settings(ctx)})
+	# Their quick chat line beside the face, unless the player turned quick chat off.
+	# Only before the player's own turn: once they have played, the friend's old line would be stale.
+	if bool(ctx.get("line", true)): attach_friend_line(strip, store.partner_line(room), friend_slot, _settings(ctx))
+	return row
+
+## The friend's quick chat line as the one bubble component, tail to the face beside it; null when there is none or quick chat is off.
+static func attach_friend_line(strip: Container, line: Array, friend_slot: String, settings: Dictionary) -> Control:
+	var text := ChatLines.text_of(line)
+	if text.is_empty() or not QuickChat.enabled(settings): return null
+	var bubble := ChatBubble.make(text, str(Look.SLOT_COLOR_NAMES[friend_slot]), ChatBubble.TAIL_LEFT, 22)
+	bubble.name = "FriendLine"
+	bubble.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bubble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	strip.add_child(bubble)
+	if strip is BoxContainer: ChatBubble.fit_in(strip, bubble, true)
+	return bubble
 
 ## The face Save turn sends with this turn, or "" (none picked, or the room's
 ## server does not take them).

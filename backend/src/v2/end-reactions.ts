@@ -1,4 +1,5 @@
 import { ApiError, HASH_PATTERN, text } from "../protocol";
+import { parseLine } from "./quick-chat";
 
 /**
  * The face a player picked at the end of a run, sent with that turn. Presentation
@@ -73,15 +74,22 @@ export const END_REACTIONS = { name: "end_reactions", schema: "CREATE TABLE end_
  */
 export const LEGACY_SCHEMAS: readonly string[] = [schemaFor(BASE_FACES), schemaFor([...BASE_FACES, ...PACK_FACES])];
 /** The schemas from narrowest to widest. */
-const SCHEMAS: readonly string[] = [...LEGACY_SCHEMAS, END_REACTIONS.schema];
-/** The narrowest schema that holds `face`. */
-const rank = (face: Face): number => isSingleFace(face) ? 2 : isPackFace(face) ? 1 : 0;
+/**
+ * The table of a room that holds a quick chat line (v2/quick-chat.ts): one more nullable column, and the face nullable
+ * too, so a turn may carry a line alone. Only a turn with a line makes or widens a table to it; every other room keeps
+ * the schema it had, and older rows copy across with no line.
+ */
+export const END_REACTIONS_LINE = { name: "end_reactions", schema: "CREATE TABLE end_reactions (turn_id TEXT PRIMARY KEY, recording_hash TEXT NOT NULL, player_id TEXT NOT NULL, face TEXT, line TEXT)" } as const;
+const LINE_RANK = 3;
+const SCHEMAS: readonly string[] = [...LEGACY_SCHEMAS, END_REACTIONS.schema, END_REACTIONS_LINE.schema];
+/** The narrowest schema that holds `face` (and a line, which needs the last). */
+const rank = (face: Face | undefined, line: string | undefined): number => line !== undefined ? LINE_RANK : isSingleFace(face as Face) ? 2 : isPackFace(face as string) ? 1 : 0;
 /** A room holds at most 128 turns (room.ts MAX_TURNS); one more row proves the bound. */
 const MAX_ROWS = 129;
 /** Sent on GET /v2/capabilities, a room read and a turn by clients that send and read faces. */
 export const END_REACTIONS_HEADER = "X-AfterYou-End-Reactions";
 /** What a room read or a turn reply carries for such a client: every face by recording hash, and the friend's latest. */
-export type EndReactionsView = { schema_version: 1; faces: Record<string, Face>; partner?: Face };
+export type EndReactionsView = { schema_version: 1; faces: Record<string, Face>; partner?: Face; partner_line?: string };
 /** The list Replays reads (GET .../end-reactions). */
 export type EndReactionsList = { schema_version: 1; faces: Record<string, Face> };
 
@@ -97,30 +105,45 @@ export function parseEndReaction(body: Record<string, unknown>): Face | undefine
   return body.end_reaction as Face;
 }
 
+/** The optional end-of-turn line a turn body may carry, for the exact-key check. */
+export function endLineField(body: Record<string, unknown>): string[] { return body.end_line === undefined ? [] : ["end_line"]; }
+/**
+ * A sent line ("id" or "id:step", v2/quick-chat.ts parseLine), or undefined when the body has none. A value the table
+ * does not allow is dropped, never a reason to lose the turn (the line is only a greeting beside the face).
+ */
+export function parseEndLine(body: Record<string, unknown>): string | undefined {
+  return parseLine(body.end_line) === null ? undefined : body.end_line as string;
+}
+
 /**
  * Whether the table exists, looked up once per room instance: every inbox
  * projection asks for the friend's face, so a room without faces must read no
  * more rows than before. A write or drop forgets the answer instead of setting
  * it, so a transaction that rolls back can never leave it wrong.
  */
-const tables = new WeakMap<DurableObjectStorage, boolean>();
-function present(storage: DurableObjectStorage): boolean {
+const tables = new WeakMap<DurableObjectStorage, { line: boolean } | false>();
+function look(storage: DurableObjectStorage): { line: boolean } | false {
   let known = tables.get(storage);
   if (known === undefined) {
-    known = storage.sql.exec("SELECT 1 AS found FROM sqlite_master WHERE type='table' AND name='end_reactions'").toArray().length > 0;
+    const row = storage.sql.exec<{ sql: string }>("SELECT sql FROM sqlite_master WHERE type='table' AND name='end_reactions'").toArray()[0];
+    known = row ? { line: row.sql === END_REACTIONS_LINE.schema } : false;
     tables.set(storage, known);
   }
   return known;
 }
+function present(storage: DurableObjectStorage): boolean { return look(storage) !== false; }
 
 /** The caller owns the transaction that inserted the turn row. */
-export function recordEndReaction(storage: DurableObjectStorage, turnId: string, recordingHash: string, player: string, face: Face | undefined): void {
-  if (face === undefined) return;
+export function recordEndReaction(storage: DurableObjectStorage, turnId: string, recordingHash: string, player: string, face: Face | undefined, line?: string): void {
+  if (face === undefined && line === undefined) return;
   // A room keeps the narrowest table that holds its faces, the one older code reads; a wider face upgrades it once.
-  const wanted = rank(face);
+  const wanted = rank(face, line);
   storage.sql.exec(SCHEMAS[wanted].replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
   if (wanted > 0) upgradeTable(storage, wanted);
-  storage.sql.exec("INSERT INTO end_reactions VALUES (?,?,?,?)", turnId, text(recordingHash, HASH_PATTERN), player, face);
+  tables.delete(storage);
+  const known = look(storage);
+  if (known && known.line) storage.sql.exec("INSERT INTO end_reactions (turn_id,recording_hash,player_id,face,line) VALUES (?,?,?,?,?)", turnId, text(recordingHash, HASH_PATTERN), player, face ?? null, line ?? null);
+  else storage.sql.exec("INSERT INTO end_reactions VALUES (?,?,?,?)", turnId, text(recordingHash, HASH_PATTERN), player, face as Face);
   tables.delete(storage);
 }
 
@@ -133,10 +156,11 @@ function upgradeTable(storage: DurableObjectStorage, wanted: number): void {
   if (held >= wanted) return;
   // Copied aside and back rather than renamed: a rename would rewrite the stored CREATE text, which
   // the exact schema checks above and in snapshot.ts compare.
+  // Only a table without the line column is ever widened (held < wanted), so the four columns are all it has.
   storage.sql.exec("CREATE TABLE end_reactions_copy AS SELECT turn_id,recording_hash,player_id,face FROM end_reactions ORDER BY rowid");
   storage.sql.exec("DROP TABLE end_reactions");
   storage.sql.exec(SCHEMAS[wanted]);
-  storage.sql.exec("INSERT INTO end_reactions SELECT turn_id,recording_hash,player_id,face FROM end_reactions_copy ORDER BY rowid");
+  storage.sql.exec("INSERT INTO end_reactions (turn_id,recording_hash,player_id,face) SELECT turn_id,recording_hash,player_id,face FROM end_reactions_copy ORDER BY rowid");
   storage.sql.exec("DROP TABLE end_reactions_copy");
 }
 
@@ -144,22 +168,28 @@ function upgradeTable(storage: DurableObjectStorage, wanted: number): void {
 export function endReactionsList(storage: DurableObjectStorage, packs: FaceVersion = FACE_SINGLES_VERSION): EndReactionsList {
   const faces: Record<string, Face> = {};
   if (present(storage)) {
-    for (const row of storage.sql.exec<{ recording_hash: string; face: Face }>("SELECT recording_hash,face FROM end_reactions ORDER BY rowid LIMIT ?", MAX_ROWS)) faces[row.recording_hash] = shownFace(row.face, packs);
+    for (const row of storage.sql.exec<{ recording_hash: string; face: Face }>("SELECT recording_hash,face FROM end_reactions WHERE face IS NOT NULL ORDER BY rowid LIMIT ?", MAX_ROWS)) faces[row.recording_hash] = shownFace(row.face, packs);
   }
   return { schema_version: 1, faces };
 }
 
-/** The face on `partner`'s latest accepted turn, when that turn carried one. */
-export function partnerFace(storage: DurableObjectStorage, partner: string | null): Face | undefined {
-  if (partner === null || !present(storage)) return undefined;
-  const row = storage.sql.exec<{ face: Face }>("SELECT e.face AS face FROM end_reactions e WHERE e.player_id=? AND e.turn_id=(SELECT turn_id FROM turns WHERE player_id=? ORDER BY accepted_revision DESC LIMIT 1)", partner, partner).toArray()[0];
-  return row?.face;
+/** The face and the quick chat line on `partner`'s latest accepted turn, each when that turn carried one. */
+export function partnerEnd(storage: DurableObjectStorage, partner: string | null): { face?: Face; line?: string } {
+  const known = partner === null ? false : look(storage);
+  if (partner === null || !known) return {};
+  const row = storage.sql.exec<{ face: Face | null; line: string | null }>(`SELECT e.face AS face, ${known.line ? "e.line" : "NULL"} AS line FROM end_reactions e WHERE e.player_id=? AND e.turn_id=(SELECT turn_id FROM turns WHERE player_id=? ORDER BY accepted_revision DESC LIMIT 1)`, partner, partner).toArray()[0];
+  return { ...(row?.face ? { face: row.face } : {}), ...(row?.line ? { line: row.line } : {}) };
 }
+/** The face on `partner`'s latest accepted turn, when that turn carried one. */
+export function partnerFace(storage: DurableObjectStorage, partner: string | null): Face | undefined { return partnerEnd(storage, partner).face; }
 
-/** A room read's or turn reply's view for `player`, whose partner is the other member (pack faces as endReactionsList shows them). */
-export function endReactionsView(storage: DurableObjectStorage, partner: string | null, packs: FaceVersion = FACE_SINGLES_VERSION): EndReactionsView {
-  const face = partnerFace(storage, partner);
-  return { ...endReactionsList(storage, packs), ...(face === undefined ? {} : { partner: shownFace(face, packs) }) };
+/**
+ * A room read's or turn reply's view for `player`, whose partner is the other member (pack faces as endReactionsList shows
+ * them). `chat`: the phone sent CHAT_HEADER, so the partner's line comes beside the face (`partner_line`); other shapes are unchanged.
+ */
+export function endReactionsView(storage: DurableObjectStorage, partner: string | null, packs: FaceVersion = FACE_SINGLES_VERSION, chat = false): EndReactionsView {
+  const { face, line } = partnerEnd(storage, partner);
+  return { ...endReactionsList(storage, packs), ...(face === undefined ? {} : { partner: shownFace(face, packs) }), ...(chat && line !== undefined ? { partner_line: line } : {}) };
 }
 
 /** Leaving a finished room: the leaver's faces go with their photos. The caller owns the transaction. */

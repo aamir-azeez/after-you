@@ -15,6 +15,7 @@ const Solid = preload("res://core/solid_footprint.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
+const ChatLines = preload("res://core/physical/chat_lines.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
@@ -204,6 +205,9 @@ var _solids: Array = []
 var _abilities: Dictionary = {}
 var _ability_worn: Dictionary = {}
 var _ability_uses: Array = []
+## Quick chat (chat_lines.gd): whether this room records lines (every member's app reads them), and the live pip's lines this turn as [tick, id(, step)].
+var chat_enabled := false
+var _chat_uses: Array = []
 
 ## `chain`: open turns only, the stage's turns before `prior_a` (the friend's
 ## latest turn), oldest first. The turn starts from prior_a's hand-off world
@@ -291,6 +295,7 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_abilities = {}
 	_ability_worn = {}
 	_ability_uses = []
+	_chat_uses = []
 	tick = 0
 	finished = false
 	complete = false
@@ -398,10 +403,32 @@ func _play_both(frame: Dictionary) -> void:
 		if bool(frames[slot].action) and not bool(held[slot]) and _drowned.is_empty(): _interact(slot)
 	for slot: String in SLOTS:
 		if frames[slot].has(Abilities.USE): _use_ability(slot, frames[slot][Abilities.USE])
+	for slot: String in SLOTS:
+		if frames[slot].has(ChatLines.USE): _say(slot, frames[slot][ChatLines.USE])
 	_after_interact()
 	_held = bool(frame.action)
 	_friend_held = bool(frames[memory_slot].action)
 	_refresh_routes()
+
+# --- Open turns: quick chat (core/physical/chat_lines.gd) ---
+
+## `slot` says a line: an event for the screens to show over its pip, and, for the live pip, a
+## line of this turn's record. Never reaches the world or its hash. The live pip's lines are kept
+## only when this room reads them (chat_enabled), at most MAX_LINES a turn and COOLDOWN_TICKS apart,
+## so a replay of the record says exactly what was said; the friend's replay shows what it holds.
+func _say(slot: String, args: Variant) -> void:
+	if not ChatLines.valid_use(args): return
+	if slot == active_slot:
+		if not chat_enabled or _chat_uses.size() >= ChatLines.MAX_LINES: return
+		if not _chat_uses.is_empty() and tick < int(_chat_uses[-1][0]) + ChatLines.COOLDOWN_TICKS: return
+		_chat_uses.append([tick] + args.map(func(value: Variant) -> int: return int(value)))
+	_events.append("chat:%s:%s" % [slot, ChatLines.code_of(args)])
+
+## Ticks until the live pip may say another line (0: now), or -1 when this turn's lines are used up.
+func chat_wait() -> int:
+	if _chat_uses.size() >= ChatLines.MAX_LINES: return -1
+	if _chat_uses.is_empty(): return 0
+	return maxi(0, int(_chat_uses[-1][0]) + ChatLines.COOLDOWN_TICKS - tick)
 
 # --- Open turns: abilities (core/physical/abilities.gd) ---
 
@@ -1221,6 +1248,8 @@ func export_recording() -> Dictionary:
 	if _open_turns(): record.merge({OpenTurns.HANDOFF_TICK: handoff_tick, OpenTurns.START_HASH: _start_hash, OpenTurns.HANDOFF_HASH: _handoff_hash})
 	# Open turns: the live pip's ability and its uses, only when it wore one.
 	if _open_turns() and not _ability_worn.is_empty(): record[Abilities.RECORD_KEY] = Abilities.header(_ability_worn, _ability_uses)
+	# Open turns: the live pip's quick chat lines, only when it said any.
+	if _open_turns() and not _chat_uses.is_empty(): record[ChatLines.RECORD_KEY] = ChatLines.header(_chat_uses)
 	if packed_recordings or _open_turns(): record = RecordingCodec.packed_form(record)
 	record["recording_hash"] = recording_hash(record)
 	return record

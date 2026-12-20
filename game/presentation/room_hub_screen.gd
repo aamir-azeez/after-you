@@ -31,6 +31,8 @@ const PHONE_ICON = preload("res://assets/ui/room/phone.svg")
 const FOLD_CLOSED_ICON = preload("res://assets/ui/social/chevron-right.svg")
 const FOLD_OPEN_ICON = preload("res://assets/ui/social/chevron-down.svg")
 const Typed = preload("res://services/typed_values.gd")
+const ChatBubble = preload("res://presentation/chat_bubble.gd")
+const ChatLines = preload("res://core/physical/chat_lines.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const TurnLine = preload("res://presentation/kit/turn_line.gd")
 const HardMode = preload("res://services/hard_mode.gd")
@@ -98,6 +100,8 @@ signal queue_leave_requested(entry: Dictionary)
 var client: RefCounted
 var chapters: Array[Dictionary] = []
 var display_name: Callable
+## Callable() -> bool: whether Show quick chat is on (the friend's line shows on a row only then).
+var quick_chat: Callable
 ## (display_name is called with the member and its room: a public duel's room names its partner by the duel.)
 ## (room_id) -> "friend", "ghost" or "": a duel's room shows a small Duel tag beside its title.
 var duel_kind: Callable
@@ -1455,7 +1459,10 @@ func _status_line(room: Dictionary, status: String) -> Control:
 		named.show_line(turn, _friend(room))
 		chip = named
 	var reaction: Variant = room.get("partner_reaction")
-	if not reaction is Dictionary and turn.is_empty(): return chip
+	# Their quick chat line, only while it is your turn: once you open the room the status says it all.
+	var said: Variant = room.get("partner_line")
+	var spoken: Array = ChatLines.parse_code(said.get("line")) if said is Dictionary and status == "your_turn" and (not quick_chat.is_valid() or bool(quick_chat.call())) else []
+	if not reaction is Dictionary and turn.is_empty() and spoken.is_empty(): return chip
 	var line := HBoxContainer.new()
 	line.name = "StatusLine"
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1463,6 +1470,12 @@ func _status_line(room: Dictionary, status: String) -> Control:
 	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(chip)
 	if reaction is Dictionary: EndReactions.attach(line, {"friend": {"face": str(reaction.get("face","")), "color": str(reaction.get("color","mint")), "name": _friend(room)}, "compact": true})
+	if not spoken.is_empty():
+		var bubble := ChatBubble.make(ChatLines.text_of(spoken), str(said.get("color", "mint")), ChatBubble.TAIL_LEFT, 18)
+		bubble.name = "FriendLine"
+		bubble.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(bubble)
+		ChatBubble.fit_in(line, bubble)
 	return line
 
 func _status_chip(status: String) -> PanelContainer:

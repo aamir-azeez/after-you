@@ -1,0 +1,77 @@
+extends RefCounted
+## Quick chat over a chapter world: shows each line a tick says (the events
+## "chat:<slot>:<id>(:<step>)" of core/physical/runtime.gd) as a bubble over the
+## sender's pip, for the live turn, the friend's replay, a memory and a retry
+## alike, since every path reads the same recorded line on the same tick. The
+## bubble is presentation only (it never touches the rules): one at a time per
+## pip, SECONDS long, following the pip and kept clear of the HUD controls and
+## the world's label bubbles. Show quick chat off shows none.
+##
+## The screen sets world, hud, settings and `avoid`, then calls note_state(state)
+## after each shown tick.
+const ChatLines = preload("res://core/physical/chat_lines.gd")
+const ChatBubble = preload("res://presentation/chat_bubble.gd")
+const EndReactions = preload("res://presentation/end_reactions.gd")
+const QuickChat = preload("res://services/quick_chat.gd")
+const Look = preload("res://presentation/spirit_look.gd")
+## How far a bubble steps up to clear a control, and the most steps.
+const STEP := 14.0
+const MAX_STEPS := 12
+var world: Node
+var hud: Control
+var settings: Dictionary = {}
+## Callable() -> Array of Rect2 in the HUD's space the bubble must not cover (the screen's controls).
+var avoid: Callable
+var _shown: Dictionary = {}
+
+## The tick's lines, each on its sender's pip.
+func note_state(state: Dictionary) -> void:
+	for event: Variant in state.get("events", []):
+		var tag := str(event)
+		if not tag.begins_with("chat:"): continue
+		var parts := tag.split(":")
+		if parts.size() < 3: continue
+		var args: Array = []
+		for part: String in parts.slice(2): args.append(part.to_int())
+		show_line(parts[1], args)
+
+## `args` (a recorded line) over the pip in `slot`; nothing while quick chat is off.
+func show_line(slot: String, args: Array) -> void:
+	var text := ChatLines.text_of(args)
+	if text.is_empty() or not QuickChat.enabled(settings) or not is_instance_valid(world) or not is_instance_valid(hud): return
+	var actors: Variant = world.get("actors")
+	var actor: Variant = actors.get(slot) if actors is Dictionary else null
+	var camera: Variant = world.get("camera")
+	if not actor is Node3D or not camera is Camera3D: return
+	clear(slot)
+	var color := str(Look.SLOT_COLOR_NAMES.get(slot, "peach"))
+	var refs := [weakref(camera), weakref(actor), weakref(hud)]
+	var holder := [null]
+	var follow := func() -> Variant: return _placed(EndReactions.point_above(refs[0], refs[1], refs[2], ChatBubble.HEIGHT), holder[0])
+	var at: Variant = EndReactions.point_above(camera, actor, hud, ChatBubble.HEIGHT)
+	if not at is Vector2: return
+	var bubble: Control = ChatBubble.pop(hud, at, text, color, settings, ChatBubble.SECONDS, follow)
+	holder[0] = bubble
+	_shown[slot] = bubble
+
+func clear(slot: String = "") -> void:
+	for key: Variant in (_shown.keys() if slot.is_empty() else [slot]):
+		var bubble: Variant = _shown.get(key)
+		if is_instance_valid(bubble): (bubble as Node).queue_free()
+		_shown.erase(key)
+
+## Where the bubble's tail tip goes: `point` lifted until the body is clear of every control and
+## world label, and kept inside the screen. null while the pip is out of view.
+func _placed(point: Variant, bubble: Variant) -> Variant:
+	if not point is Vector2 or not bubble is Control or not is_instance_valid(bubble): return point
+	var size: Vector2 = (bubble as Control).size
+	var tip: Vector2 = point
+	var bounds := Rect2(Vector2.ZERO, hud.size).grow(-8.0)
+	tip.x = clampf(tip.x, bounds.position.x + size.x * 0.5, bounds.end.x - size.x * 0.5)
+	var blocked: Array = avoid.call() if avoid.is_valid() else []
+	for _step in range(MAX_STEPS):
+		var body := Rect2(tip - Vector2(size.x * 0.5, size.y), size)
+		if not blocked.any(func(rect: Rect2) -> bool: return rect.intersects(body)): break
+		tip.y -= STEP
+	tip.y = maxf(tip.y, bounds.position.y + size.y)
+	return tip

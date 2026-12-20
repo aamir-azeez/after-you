@@ -383,6 +383,7 @@ purchase_session_startup 3
 purchase_store_boundary 1
 queue 2
 queue_report 2
+quick_chat 1
 race_ghost 1
 race_ghost_2 1
 reaction_photos 3
@@ -541,6 +542,7 @@ turn_photo_library 3
 turn_save_checks 3
 turn_tries 1
 turn_tries_replays 1
+typed_chat 2
 unread_marks 1
 unreadable_chapter_journal 2
 update_gate 2
