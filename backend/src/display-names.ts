@@ -88,8 +88,20 @@ export function shownName(value: unknown): string | null {
  * Optional keys on the Player identity JSON. `display_name_changes` holds the times of non-null sets inside the window.
  * `display_name_sets` counts names set while the shop was on, up to 2, for the name change price (pollen/name-price.ts).
  */
-export type DisplayNameFields = { display_name?: string; display_name_changes?: number[]; display_name_rev?: number; display_name_locked_until?: number; display_name_sets?: number };
-export const DISPLAY_NAME_KEYS = ["display_name", "display_name_changes", "display_name_rev", "display_name_locked_until", "display_name_sets"] as const;
+export type DisplayNameFields = { display_name?: string; display_name_changes?: number[]; display_name_rev?: number; display_name_locked_until?: number; display_name_sets?: number; name_hidden?: true };
+export const DISPLAY_NAME_KEYS = ["display_name", "display_name_changes", "display_name_rev", "display_name_locked_until", "display_name_sets", "name_hidden"] as const;
+
+/**
+ * `name_hidden`: two different players reported this player's name (safety.ts, HIDE_NAME_REPORTERS). The stored name and
+ * username stay as they are but nobody else is served them (others see "A player") until an operator restores them
+ * (restore-name) or clears them (clear-name), or the player picks a different name, which is a new name to judge.
+ * The player's own reads are unchanged.
+ */
+export const HIDE_NAME_REPORTERS = 2;
+/** The display name other players may be served: none while the name is hidden. */
+export const publicName = (fields: Pick<DisplayNameFields, "display_name" | "name_hidden">): string | undefined => fields.name_hidden === true ? undefined : fields.display_name;
+/** The username other players may be served: none while the name is hidden. */
+export const publicUsername = (fields: Pick<DisplayNameFields, "name_hidden"> & { username?: string }): string | undefined => fields.name_hidden === true ? undefined : fields.username;
 export type DisplayNameState = { schema_version: 1; display_name: string | null; revision: number };
 export type DisplayNameOutcome = Outcome<DisplayNameState> | { ok: true; value: DisplayNameState; cleared_rooms: string[] } | { ok: false; status: 429; code: "display_name_limited"; retry_after_seconds: number };
 
@@ -105,6 +117,7 @@ export function validDisplayNameFields(value: Record<string, unknown>): boolean 
   }
   if (Object.hasOwn(value, "display_name_rev") && !(safeTime(value.display_name_rev) && value.display_name_rev >= 1)) return false;
   if (Object.hasOwn(value, "display_name_sets") && !(value.display_name_sets === 1 || value.display_name_sets === 2)) return false;
+  if (Object.hasOwn(value, "name_hidden") && value.name_hidden !== true) return false;
   return !Object.hasOwn(value, "display_name_locked_until") || safeTime(value.display_name_locked_until);
 }
 /** A stored name's shape: 1 to 18 code points with no control, format, surrogate, private-use or unassigned ones. */
@@ -139,6 +152,7 @@ export function applyDisplayName(fields: DisplayNameFields, name: string | null,
     }
     fields.display_name = name;
     fields.display_name_changes = [...recent, now];
+    delete fields.name_hidden;
   } else if (name === null) delete fields.display_name;
   fields.display_name_rev = revision;
   if ((fields.display_name_locked_until ?? Infinity) <= now) delete fields.display_name_locked_until;
@@ -148,6 +162,7 @@ export function applyDisplayName(fields: DisplayNameFields, name: string | null,
 /** The operator clear: no name, and new names refused until at least now + DISPLAY_NAME_LOCK_MS. */
 export function clearDisplayNameFields(fields: DisplayNameFields, now: number): void {
   delete fields.display_name;
+  delete fields.name_hidden;
   fields.display_name_locked_until = Math.max(fields.display_name_locked_until ?? 0, now + DISPLAY_NAME_LOCK_MS);
 }
 
@@ -327,28 +342,50 @@ export async function routeFriendLinkName(request: Request, code: string, env: E
   return answer;
 }
 
-const OPERATOR_PATH = /^\/operator\/safety\/players\/([A-Za-z0-9_-]{22})\/clear-name$/;
+const OPERATOR_PATH = /^\/operator\/safety\/players\/([A-Za-z0-9_-]{22})\/(clear-name|restore-name)$/;
 /**
  * POST /operator/safety/players/<id>/clear-name, after requireOperator: clears the name and the
  * username (retired in the index, so nobody takes it again), locks new names and usernames for
  * DISPLAY_NAME_LOCK_MS and deletes the player's row in each of their v2 rooms (at most
  * MAX_CLEARED_ROOMS, four at a time). Every step can run again, so a failed or repeated call is safe
  * to resend; a repeat extends the lock from the time of the repeat. Null when the path is another one.
+ *
+ * POST /operator/safety/players/<id>/restore-name: shows a hidden name again (hideName), with the name and username
+ * as they were. Rooms take the name back at the player's next turn or join; boards at once. A name that is not
+ * hidden answers `restored: false` and changes nothing.
  */
-export async function routeDisplayNameOperator(request: Request, path: string, env: Env): Promise<{ schema_version: 1; cleared: true; rooms: number } | null> {
+export async function routeDisplayNameOperator(request: Request, path: string, env: Env): Promise<{ schema_version: 1; cleared: true; rooms: number } | { schema_version: 1; restored: boolean } | null> {
   const match = OPERATOR_PATH.exec(path);
   if (!match) return null;
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const input = await boundedJson(request, 1024);
   if (!isObject(input) || Object.keys(input).length !== 1 || input.schema_version !== 1) throw new ApiError(400, "invalid_safety_request");
   const player = match[1];
+  if (match[2] === "restore-name") {
+    const { restored } = unwrap(await env.PLAYERS.getByName(player).restoreName(player));
+    if (restored && !await syncMemberNameIfKnown(env, player).then(() => true, () => false)) throw new ApiError(503, "display_name_clear_incomplete");
+    return { schema_version: 1, restored };
+  }
   const { rooms, username } = unwrap(await env.PLAYERS.getByName(player).operatorClearDisplayName(player));
   // A cleared username is retired in the index: nobody may take it again (usernames.ts).
   const retired = username === null ? true : await usernameIndex(env, username).retire(username, player, Date.now()).then(() => true, () => false);
   const reached = await clearRooms(env, player, rooms);
   // Boards drop the name too, whatever the leaderboards flag says; a failure asks for the repeat this route allows.
-  // A player who never touched leaderboards shows no name there, so only a read happens and nothing is stored.
+  // A player on no board and in no public duel has nothing to clear there, so only a read happens and nothing is stored.
   const boards = await syncMemberNameIfKnown(env, player).then(() => true, () => false);
   if (reached.some(done => !done) || !boards || !retired) throw new ApiError(503, "display_name_clear_incomplete");
   return { schema_version: 1, cleared: true, rooms: rooms.length };
+}
+
+/**
+ * Hides a player's name from everyone else (name_hidden), once HIDE_NAME_REPORTERS different players reported it
+ * (safety.ts). The Player marks itself and lists its v2 rooms, which drop their copy of the name, and boards drop it
+ * too. Safe to run again (a failed room or board step is redone by the next report): 1 Player request, then one per
+ * room and at most one board read. Best effort for the report that triggered it, which is already stored.
+ */
+export async function hideName(env: Env, player: string): Promise<void> {
+  const { rooms, hidden } = unwrap(await env.PLAYERS.getByName(player).hideName(player));
+  if (!hidden) return;
+  await clearRooms(env, player, rooms);
+  await syncMemberNameIfKnown(env, player);
 }

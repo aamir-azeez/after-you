@@ -1,11 +1,13 @@
 extends SceneTree
-## The one report pop-up (presentation/report_popup.gd): Send report is held until a reason is picked, the six reasons
+## The one report pop-up (presentation/report_popup.gd): Send report is held until a reason is picked, the eight reasons
 ## send their codes, the X closes without sending, each target type reaches its own client call, the toast says what
 ## happened, and the card fits a small landscape screen inside the safe area without scrolling.
 const ReportPopup = preload("res://presentation/report_popup.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
-const CODES := {"Sexual content": "sexual_content", "Child safety": "child_safety", "Threats or harassment": "harassment", "Hateful content": "hate", "Someone's private information": "privacy", "Something else": "other"}
+const SafetyStore = preload("res://services/safety_store.gd")
+const HiddenNames = preload("res://services/hidden_names.gd")
+const CODES := {"Sexual content": "sexual_content", "Child safety": "child_safety", "Threats or harassment": "harassment", "Hateful content": "hate", "Someone's private information": "privacy", "Rude or unsafe name": "bad_name", "Pretending to be someone": "impersonation", "Something else": "other"}
 
 ## The safety client's three report calls, recording what reached them.
 class FakeClient extends RefCounted:
@@ -79,14 +81,14 @@ func _run() -> void:
 	await _frames()
 	_check(client.calls.is_empty() and toasts.is_empty() and closed == 2 and not is_instance_valid(popup), "The X closes without sending")
 
-	# No body text, no text box: the card is the title, the six reasons and the one button.
+	# No body text, no text box: the card is the title, the eight reasons and the one button.
 	popup = await _open({"name": "Finn", "client": client, "room": room})
 	var labels: Array[String] = []
 	for label: Label in popup.find_children("*", "Label", true, false): labels.append(label.text)
 	_check(labels == ["Report Finn?"] and popup.find_children("*", "LineEdit", true, false).is_empty() and popup.find_children("*", "TextEdit", true, false).is_empty(), "No explainer lines and no text box: %s" % [labels])
 	var shown: Array[String] = []
 	for button: Button in popup.find_child("ReportReasons", true, false).get_children(): shown.append(button.text)
-	_check(shown == CODES.keys() and ReportPopup.REASONS.size() == 6, "The six reasons in order: %s" % [shown])
+	_check(shown == CODES.keys() and ReportPopup.REASONS.size() == 8 and ReportPopup.REASONS.size() % 2 == 0 and ReportPopup.REASONS.map(func(reason: Array) -> String: return str(reason[1])) == SafetyStore.REASONS, "The eight reasons in order, the codes the server takes: %s" % [shown])
 	popup.go_back()
 	await _frames()
 
@@ -100,6 +102,22 @@ func _run() -> void:
 		popup.send_button.pressed.emit()
 		await _frames()
 		_check(client.calls == [["report", room, CODES[text], null]] and toasts == [PlayerCopy.SAFETY_SCREEN_258F2B933FD3] and not is_instance_valid(popup), "%s sends %s and says it was received" % [text, CODES[text]])
+
+	# A bad name report that was received hides that name on this phone at once; any other reason, a refusal, a
+	# generic title or a name the screens already show as nobody's does not.
+	HiddenNames.reset("user://test_hidden_names_report.json")
+	for item: Array in [["Finn", "bad_name", true, true], ["Mina", "impersonation", true, false], ["Rory", "bad_name", false, false], ["a friend", "bad_name", true, false], ["A player", "bad_name", true, false]]:
+		client.ok = item[2]
+		popup = await _open({"name": item[0], "client": client, "friend": "GGGGGGGGGGGGGGGGGGGGGG"})
+		_reason(popup, item[1]).button_pressed = true
+		popup.send_button.pressed.emit()
+		await _frames()
+		_check(HiddenNames.has(item[0]) == item[3], "%s reported as %s (received %s): hidden %s" % [item[0], item[1], item[2], item[3]])
+	client.ok = true
+	_check(HiddenNames.has("finn") and not HiddenNames.has("Fin"), "A hidden name matches in any case, and only whole")
+	HiddenNames.clear()
+	HiddenNames.reset()
+	client.calls.clear()
 
 	# Each target type reaches its own client call.
 	client.calls.clear()

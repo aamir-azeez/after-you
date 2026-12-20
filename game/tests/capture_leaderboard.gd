@@ -117,7 +117,6 @@ func _board_captures() -> void:
 		top.append({"rank": index + 1, "entry_id": entry, "ticks": int(BOARD_ROWS[index][1]) * TICKS_PER_SECOND, "finished_on": "2026-10-20", "names": BOARD_ROWS[index][0], "gold_leaf": index == 0, "replay_hash": HASH, "looks": BOARD_ROWS[index][2]})
 	var path := "GET /v1/leaderboards/" + _board()
 	api.replies[path] = {"ok": true, "data": {"schema_version": 1, "board": _board(), "top": top, "checking": [NEWEST]}}
-	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": true}}
 	var screen := _screen(api)
 	await _save("leaderboard-board")
 	screen.close()
@@ -129,7 +128,7 @@ func _board_captures() -> void:
 
 func _screen(api: Node) -> CanvasLayer:
 	var screen := Screen.new()
-	screen.client = Client.new(api, OWNER, "user://capture-leaderboard-name.json")
+	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
 	screen.chapter_key = Registry.LIGHTHOUSE
 	screen.reduced_motion = true

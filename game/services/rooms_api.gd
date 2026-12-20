@@ -43,9 +43,6 @@ const BODY_DIGEST_HEADER := "x-afteryou-body-digest"
 ## This build draws a friend's saved picture (presentation/kit/outfit_picture.gd): friends rows carry
 ## each friend's worn look (`outfit`: {h, ids}) only when it asks (backend friends-routes.ts).
 const OUTFITS_HEADER := "X-AfterYou-Outfits: 1"
-## This build knows the name choice is on by default: the server turns it on at the first read for a
-## player who never chose (backend leaderboards/routes.ts NAME_DEFAULT_HEADER, services/leaderboard_client.gd).
-const NAME_DEFAULT_HEADER := "X-AfterYou-Name-Default: 1"
 const POLLEN_HEADER := "x-afteryou-pollen"
 ## The most JSON one compressed reply may hold once inflated.
 const MAX_COMPRESSED_REPLY_BYTES := 32 * 1024 * 1024
@@ -319,7 +316,6 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	if method == HTTPClient.METHOD_GET and path == "/v1/friends": headers.append(OUTFITS_HEADER)
 	# This build shows leaderboards (presentation/leaderboard_screen.gd), so the server may say they are open.
 	if path == "/v2/capabilities": headers.append("X-AfterYou-Leaderboards: 1")
-	if path == "/v1/leaderboards/me": headers.append(NAME_DEFAULT_HEADER)
 	# This build plays duels (presentation/duels/), so the server may say they are open.
 	if path == "/v2/capabilities": headers.append("X-AfterYou-Duels: 1")
 	# This build draws the match queue (services/queue_client.gd), so the server may say it is open.

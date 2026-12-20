@@ -32,7 +32,6 @@ const SHARED_PLACINGS_PATH := "user://board-feedback-placings-shared-test.json"
 const Rows = preload("res://presentation/leaderboard_rows.gd")
 const RUNS_PATH := "user://board-feedback-runs-test.json"
 const PLACINGS_PATH := "user://board-feedback-placings-test.json"
-const CHOICE_PATH := "user://board-feedback-name-test.json"
 ## The Lighthouse's board.
 var LIGHTHOUSE_BOARD := Runs.board_key(Registry.LIGHTHOUSE)
 const RELAY_BOARD := "relay-isles@3"
@@ -116,7 +115,7 @@ class FakeHost extends Node:
 	func _toast(text: String) -> void: toasts.append(text)
 
 func _run() -> void:
-	for path: String in [RUNS_PATH, PLACINGS_PATH, CHOICE_PATH]: _clear(path)
+	for path: String in [RUNS_PATH, PLACINGS_PATH]: _clear(path)
 	Runs.use_path(RUNS_PATH)
 	Placings.use_shared(Placings.new(PLACINGS_PATH))
 	_states()
@@ -133,7 +132,7 @@ func _run() -> void:
 	_settings_migration()
 	_cloud_never_turns_it_on()
 	Placings.use_shared(null)
-	for path: String in [RUNS_PATH, PLACINGS_PATH, CHOICE_PATH]: _clear(path)
+	for path: String in [RUNS_PATH, PLACINGS_PATH]: _clear(path)
 	print("Board feedback: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -262,15 +261,14 @@ func _shown_rows() -> void:
 	var relay_named := _row(2, relay_run.entry_id, 5000)
 	relay_named.names = ["Ada", "Bo"]
 	var views := {RELAY_BOARD: _view(RELAY_BOARD, [relay_named], [])}
-	var known := BoardStatus.pair_names([waiting, relay_run], views, true)
+	var known := BoardStatus.pair_names([waiting, relay_run], views)
 	_check(known == {PARTNER: ["Ada", "Bo"]}, "a named row of the pair on any board read names the pair: %s" % [known])
-	_check(BoardStatus.pair_names([waiting, relay_run], views, false).is_empty(), "never while this player hides their name")
 	var hidden := relay_named.duplicate()
 	hidden.names = null
-	_check(BoardStatus.pair_names([waiting, relay_run], {RELAY_BOARD: _view(RELAY_BOARD, [hidden], [])}, true).is_empty(), "an \"A pair\" row says nothing of the partner's choice")
+	_check(BoardStatus.pair_names([waiting, relay_run], {RELAY_BOARD: _view(RELAY_BOARD, [hidden], [])}).is_empty(), "an \"A pair\" row says nothing of the partner's choice")
 	var stranger := relay_run.duplicate()
 	stranger.partner = "PPPPPPPPPPPPPPPPPPPPPP"
-	_check(not BoardStatus.pair_names([stranger], views, true).has(PARTNER) and BoardStatus.pair_names([relay_run.merged({"partner": ""}, true)], views, true).is_empty(), "only a row of the same pair counts")
+	_check(not BoardStatus.pair_names([stranger], views).has(PARTNER) and BoardStatus.pair_names([relay_run.merged({"partner": ""}, true)], views).is_empty(), "only a row of the same pair counts")
 	rows = BoardStatus.shown_rows(view, [waiting], now, {}, known)
 	_check(rows[3].pending and rows[3].names == ["Ada", "Bo"], "the waiting row is named as the board will name it: %s" % [rows[3].names])
 	_check(BoardStatus.shown_rows(view, [waiting], now)[3].names == null, "and with no names known it is \"A pair\"")
@@ -332,7 +330,6 @@ func _host() -> FakeHost:
 	host.settings_flow.saves = host.saves
 	root.add_child(host.api)
 	root.add_child(host)
-	Client.shared(host.api, OWNER)._choice_path = CHOICE_PATH
 	return host
 
 func _drop(host: FakeHost) -> void:
@@ -522,31 +519,25 @@ func _end_of_run_celebration() -> void:
 	line.queue_free()
 	await _frames(1)
 	# A pair a board this phone read names (another chapter's row of theirs): its
-	# waiting run is celebrated with the names the board will give it, while this
-	# player shows their name; otherwise "A pair", as the board would show it.
+	# waiting run is celebrated with the names the board will give it.
 	var client: RefCounted = Client.shared(host.api, OWNER)
-	var kept_choice: Dictionary = client._choice.duplicate()
-	for show: bool in [true, false]:
-		_fresh_runs()
-		var relay_room := "R9R9R9R9R9R9R9R9R9R9R9"
-		Runs.note(OWNER, _snapshot(relay_room, _relay_final(), "2026-10-20T10:00:00.000Z"), Registry.RELAY)
-		var relay_row := _row(4, Runs.entry_id(relay_room, 1), 5000)
-		relay_row.names = ["Ada", "Bo"]
-		client._views.clear()
-		client._views[RELAY_BOARD] = {"at": Time.get_ticks_msec(), "view": _view(RELAY_BOARD, [relay_row], [])}
-		client._choice = {"show": show, "pending": false, "synced": true}
-		var named_room := "C9C9C9C9C9C9C9C9C9C9C9" if show else "CACACACACACACACACACACA"
-		host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 2000)], [Runs.entry_id(named_room, 1)])}
-		line = flow.line_for(_snapshot(named_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)
-		room.card.add_child(line)
-		await _frames(5)
-		shown = room.ui.find_child(Celebration.NODE_NAME, false, false)
-		var want: Variant = ["Ada", "Bo"] if show else null
-		_check(shown != null and shown.placing.rank == 1 and shown.placing.names == want, "a waiting run of a pair named on another board: %s while this player %s their name" % [shown.placing.names if shown != null else "no celebration", "shows" if show else "hides"])
-		if shown != null: Celebration.close_over(room.ui)
-		line.queue_free()
-		await _frames(1)
-	client._choice = kept_choice
+	_fresh_runs()
+	var relay_room := "R9R9R9R9R9R9R9R9R9R9R9"
+	Runs.note(OWNER, _snapshot(relay_room, _relay_final(), "2026-10-20T10:00:00.000Z"), Registry.RELAY)
+	var relay_row := _row(4, Runs.entry_id(relay_room, 1), 5000)
+	relay_row.names = ["Ada", "Bo"]
+	client._views.clear()
+	client._views[RELAY_BOARD] = {"at": Time.get_ticks_msec(), "view": _view(RELAY_BOARD, [relay_row], [])}
+	var named_room := "C9C9C9C9C9C9C9C9C9C9C9"
+	host.api.replies["GET " + path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 2000)], [Runs.entry_id(named_room, 1)])}
+	line = flow.line_for(_snapshot(named_room, _lighthouse_final(), _now_iso(-2)), Registry.LIGHTHOUSE)
+	room.card.add_child(line)
+	await _frames(5)
+	shown = room.ui.find_child(Celebration.NODE_NAME, false, false)
+	_check(shown != null and shown.placing.rank == 1 and shown.placing.names == ["Ada", "Bo"], "a waiting run of a pair named on another board carries those names: %s" % [shown.placing.names if shown != null else "no celebration"])
+	if shown != null: Celebration.close_over(room.ui)
+	line.queue_free()
+	await _frames(1)
 	# The room changed under the card's read: nothing, and Home can still celebrate it.
 	_fresh_runs()
 	var swap_room := "C8C8C8C8C8C8C8C8C8C8C8"
@@ -658,7 +649,6 @@ func _refused_run(me: String) -> void:
 	var host := _host()
 	host.api.player_id = me
 	var client: RefCounted = Client.shared(host.api, me)
-	client._choice_path = CHOICE_PATH
 	var room := FakeRoom.new()
 	room.host = host
 	host.relay_child = room
@@ -737,7 +727,7 @@ func _board_reasons() -> void:
 	Runs.note(OWNER, _snapshot("A1A1A1A1A1A1A1A1A1A1A1", _relay_final(), "2026-10-20T10:00:00.000Z"), Registry.RELAY)
 	api.replies["GET /v1/leaderboards/" + RELAY_BOARD] = {"ok": true, "data": _view(RELAY_BOARD, [], [])}
 	var screen := Screen.new()
-	screen.client = Client.new(api, OWNER, CHOICE_PATH)
+	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
 	screen.chapter_filter = func(key: String) -> bool: return key == Registry.RELAY
 	root.add_child(screen)
@@ -750,7 +740,7 @@ func _board_reasons() -> void:
 	Runs.note(OWNER, _snapshot("B1B1B1B1B1B1B1B1B1B1B1", _lighthouse_final(), "2026-10-20T10:00:00.000Z"), Registry.LIGHTHOUSE)
 	api.replies["GET /v1/leaderboards/" + LIGHTHOUSE_BOARD] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [], [])}
 	screen = Screen.new()
-	screen.client = Client.new(api, OWNER, CHOICE_PATH)
+	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
 	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
 	root.add_child(screen)
@@ -797,7 +787,7 @@ func _refused_row() -> void:
 	api.replies[lighthouse] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [_row(1, "01".repeat(16), 900)], [entry])}
 	api.replies["GET /v1/leaderboards/" + RELAY_BOARD] = {"ok": true, "data": _view(RELAY_BOARD, [], [])}
 	var screen := Screen.new()
-	screen.client = Client.new(api, OWNER, CHOICE_PATH)
+	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
 	screen.chapter_key = Registry.LIGHTHOUSE
 	screen.chapter_filter = func(key: String) -> bool: return key in [Registry.LIGHTHOUSE, Registry.RELAY]
@@ -915,7 +905,7 @@ func _shared_player() -> void:
 	var view := _view(LIGHTHOUSE_BOARD, top, [])
 	api.replies["GET /v1/leaderboards/" + LIGHTHOUSE_BOARD] = {"ok": true, "data": view}
 	var screen := Screen.new()
-	screen.client = Client.new(api, OWNER, CHOICE_PATH)
+	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
 	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
 	root.add_child(screen)
@@ -1157,7 +1147,7 @@ func _platform_rule() -> void:
 	root.add_child(api)
 	api.replies["GET " + board_path] = {"ok": true, "data": _view(LIGHTHOUSE_BOARD, [], [])}
 	var screen := Screen.new()
-	screen.client = Client.new(api, OWNER, CHOICE_PATH)
+	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
 	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
 	root.add_child(screen)

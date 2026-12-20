@@ -204,7 +204,7 @@ func _test_main_order() -> void:
 	Runs.use_path(directory.path_join("main-runs.json"))
 	write(Duels.SAVE_PATH, {OWNER: {"rooms": {ROOM: "friend"}, "rung": []}, PEER: {"rooms": {ROOM: "ghost"}, "rung": []}})
 	var stale_duels: RefCounted = Duels.shared(api, OWNER)
-	write(Board.CHOICE_PATH, {OWNER: {"show": true, "pending": false}, PEER: {"show": true, "pending": false}})
+	write(Board.LEGACY_CHOICE_PATH, {OWNER: {"show": true, "pending": false}, PEER: {"show": true, "pending": false}})
 	var stale_board: RefCounted = Board.shared(api, OWNER)
 	var mine := api.base_url + "|" + OWNER
 	var theirs := api.base_url + "|" + PEER
@@ -253,14 +253,12 @@ func _test_main_order() -> void:
 		scoped[label][0].use_shared(null)
 	var placings: Variant = JSON.parse_string(FileAccess.get_file_as_string(directory.path_join("main-placings.json")))
 	check(placings is Dictionary and not placings.players.has(OWNER) and placings.players.has(PEER), "and its leaderboard placings")
-	stale_board.set_show_name(false)
-	var choices: Variant = JSON.parse_string(FileAccess.get_file_as_string(Board.CHOICE_PATH))
-	check(choices is Dictionary and not choices.has(OWNER) and choices.has(PEER), "and its leaderboard name choice, which a client still holding it never writes back")
+	check(not FileAccess.file_exists(Board.LEGACY_CHOICE_PATH) and stale_board._owner.is_empty(), "and the old leaderboard name switch file, released from a client still holding the identity")
 	PollenWallet.use_shared(null)
 	Wardrobe.use_shared(null)
 	Placings.use_shared(null)
 	Runs.use_path(Runs.PATH)
-	for path: String in [Duels.SAVE_PATH, Board.CHOICE_PATH]:
+	for path: String in [Duels.SAVE_PATH, Board.LEGACY_CHOICE_PATH]:
 		AtomicFile.remove(path)
 		AtomicFile.remove_unreadable(path)
 	app.queue_free()

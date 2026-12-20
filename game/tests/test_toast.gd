@@ -164,6 +164,15 @@ func _in_app() -> void:
 	app._show_home()
 	await process_frame
 	_check(app.toast.get_parent() == app and app.toast.layer > 60,"Main's pop-up is its own layer above Friends and the hub")
+	# Home: a pop-up sits below the avatar badge, never over it (the Home avatar's rect).
+	app.toast.post("Pick a username to play online.")
+	await process_frame
+	await process_frame
+	var avatar: Rect2 = app.home_menu_view.home_avatar.get_global_rect()
+	var card: Rect2 = app.toast.card.get_global_rect()
+	_check(avatar.has_area() and not card.intersects(avatar) and card.position.y >= avatar.end.y,"On Home the pop-up sits below the avatar badge: card %s avatar %s" % [card, avatar])
+	app.toast.dismiss()
+	await process_frame
 	app.saves.data.settings.reduced_motion = true
 	_check(app.toast._reduced(),"Main's pop-up follows the Reduce motion setting")
 	app.saves.data.settings.reduced_motion = false
@@ -185,7 +194,8 @@ func _in_app() -> void:
 	_check(app.mode == "home" and not app.friends_flow.is_open(),"Back on Home")
 	# Elsewhere: View opens Friends.
 	app.notification_flow._friends_news("New friend request")
-	_check(app.toast.showing() and app.toast._action.visible and app.toast._action.text == Copy.FRIENDS_VIEW and is_equal_approx(app.toast.card.position.y,Toast.TOP),"On Home a request offers View in the usual spot")
+	var view_card: Rect2 = app.toast.card.get_global_rect()
+	_check(app.toast.showing() and app.toast._action.visible and app.toast._action.text == Copy.FRIENDS_VIEW and app.toast.card.position.y >= Toast.TOP and not view_card.intersects(app.home_menu_view.home_avatar.get_global_rect()),"On Home a request offers View in the usual spot, clear of the avatar")
 	app.toast._action.pressed.emit()
 	for _i in 4: await process_frame
 	_check(app.friends_flow.is_open() and app.mode == "friends","View opens Friends")

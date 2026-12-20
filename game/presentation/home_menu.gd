@@ -302,6 +302,11 @@ func show_wardrobe(available: bool) -> void:
 	if is_inside_tree(): _fit()
 
 ## The avatar's level ring follows the player's level (presentation/home_avatar.gd show_from).
+## The player's avatar on screen (the rect the shared pop-up keeps clear of); empty while it is not shown.
+func avatar_rect() -> Rect2:
+	if not is_instance_valid(home_avatar) or not home_avatar.is_visible_in_tree(): return Rect2()
+	return home_avatar.get_global_rect()
+
 func show_level(store: RefCounted, server: String, owner: String) -> void:
 	if is_instance_valid(home_avatar): home_avatar.show_from(store, server, owner)
 
