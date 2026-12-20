@@ -14,6 +14,7 @@ func _run() -> void:
 		_check(not scene.is_empty() and ResourceLoader.exists(scene),"Every bundled chapter has a loadable solo scene: " + key)
 		if not Registry.is_cooperative(key) or key not in Registry.offered_keys(): continue
 		await _navigate(key)
+	await _home_leg()
 	if is_instance_valid(current_scene):
 		current_scene.queue_free()
 		await process_frame
@@ -21,6 +22,23 @@ func _run() -> void:
 	await create_timer(0.2).timeout
 	print("CHAPTER NAVIGATION: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
+
+## A solo chapter's Home button leaves as Back does but lands on Home, not the list.
+func _home_leg() -> void:
+	change_scene_to_file("res://main.tscn")
+	if not await _wait_for_scene("res://main.tscn"): return
+	current_scene.journey_flow.open_solo_chapter(Registry.RELAY)
+	if not await _wait_for_scene(Registry.solo_scene(Registry.RELAY)): return
+	var chapter: Node = current_scene
+	var frames := 0
+	while chapter.has_method("building") and chapter.building() and frames < 600:
+		await process_frame
+		frames += 1
+	chapter._leave(false, true)
+	var target: String = chapter.leave_target
+	chapter = null
+	if not await _wait_for_scene("res://main.tscn"): return
+	_check(current_scene.mode == "home" and target == "home","A solo chapter's Home button lands on Home")
 
 ## A Full Journey chapter to a player without it: premium, or priced in Fruits.
 func _paid(key: String) -> bool:
@@ -81,6 +99,9 @@ func _navigate(key: String) -> void:
 	chapter._leave()
 	chapter = null
 	_check(await _wait_for_scene("res://main.tscn"),"Back returns to the real home scene: " + key)
+	# A solo chapter's Back lands on the chapter list it started from (services/leave_route.gd).
+	var back_to: Node = current_scene
+	_check(back_to.mode == "journey" and is_instance_valid(back_to.journey_flow.picker),"A solo chapter's Back opens the chapter list: " + key)
 
 func _chapter_solo(app: Node, key: String) -> Button:
 	## The world picker shows each chapter as one line that opens to its title,

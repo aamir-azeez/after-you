@@ -9,6 +9,7 @@ const World = preload("res://presentation/island_world.gd")
 const HomeLayout = preload("res://presentation/home_layout.gd")
 const HomeStage = preload("res://presentation/home_stage.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
+const LeaveRoute = preload("res://services/leave_route.gd")
 const HomeKeepsakes = preload("res://services/home_keepsakes.gd")
 const ChapterCompletion = preload("res://presentation/chapter_completion.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
@@ -516,6 +517,8 @@ func _ready() -> void:
 	_refresh_safe_area.call_deferred()
 	_apply_settings()
 	_show_home()
+	# Back from a solo chapter opens the chapter list it started from (services/leave_route.gd).
+	if ScreenSwitch.take_arrival() == LeaveRoute.JOURNEY: journey_flow.show_journey()
 	StartupTrace.mark("home_shown")
 	# Home shows at once; the update screen replaces it if the answer says so.
 	app_status = AppStatus.new()
@@ -2023,6 +2026,7 @@ var _new_room_after_leave := ""
 func _leave_online_relay() -> void:
 	var new_room := _new_room_after_leave
 	_new_room_after_leave = ""
+	var landing: String = str(relay_child.leave_target) if is_instance_valid(relay_child) else LeaveRoute.ROOMS
 	if is_instance_valid(relay_child):
 		remove_child(relay_child)
 		relay_child.queue_free()
@@ -2032,7 +2036,12 @@ func _leave_online_relay() -> void:
 	soundscape.set_covered(false)
 	lifecycle_generation += 1
 	_sync_presence()
-	_return_to_room_hub("" if not new_room.is_empty() else relay_session.last_error if relay_session != null else "",false)
+	if new_room.is_empty() and landing == LeaveRoute.HOME:
+		# The Home button: the same leave as Back, landing on Home.
+		relay_lobby_flow.cancel()
+		_show_home()
+	else:
+		_return_to_room_hub("" if not new_room.is_empty() else relay_session.last_error if relay_session != null else "",false)
 	_deliver_then_refresh_hub.call_deferred()
 	if not new_room.is_empty(): room_hub_flow.host_again(new_room)
 

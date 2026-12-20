@@ -113,10 +113,10 @@ func _pause_and_review() -> void:
 	app._begin()
 	for input: Dictionary in app._simulation.expand_recording_inputs(_fixture("relay-b")).slice(0, 20): app.advance_input(input)
 	app._pause()
-	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN] and _home_corner(app), "Pause offers Play last turn again, and Home at its top left in place of Back: " + str(_texts(app)))
+	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN, "Back"] and _home_corner(app), "Pause offers Play last turn again, and Home at its top left in place of Back: " + str(_texts(app)))
 	# Watching a turn back paused after a saved one offers it too, the same row.
 	app._show_paused("watch")
-	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN], "Pause over a watched turn offers Play last turn again: " + str(_texts(app)))
+	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", AGAIN, "Back"], "Pause over a watched turn offers Play last turn again: " + str(_texts(app)))
 	app._show_paused("play")
 	var paused := _save_bytes(path)
 	await _tap(app, AGAIN)
@@ -130,7 +130,7 @@ func _pause_and_review() -> void:
 	for input: Dictionary in inputs.slice(0, 20): app.advance_input(input)
 	var tick: int = app.sim.tick
 	app._pause()
-	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again"] and _home_corner(app) and _card_text(app) == "Take your time.", "The pause card matches the room's, its title alone with no line under it: " + str(_texts(app)))
+	_check(app.mode == "paused" and _texts(app) == ["Resume", "Try again", "Back"] and _home_corner(app) and _card_text(app) == "Take your time.", "The pause card matches the room's, its title alone with no line under it: " + str(_texts(app)))
 	_check(app.journey.has_draft() and Canonical.same(bytes, _save_bytes(path)), "A turn played again keeps its draft in memory")
 	await _tap(app, "Resume")
 	_check(app.mode == "play" and app.sim.tick == tick, "Resume goes on from the paused turn")

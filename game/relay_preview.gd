@@ -295,6 +295,7 @@ var _wait_frames := 0
 var _fresh_live: Dictionary = {}
 const Reaper = preload("res://services/worker_reaper.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
+const LeaveRoute = preload("res://services/leave_route.gd")
 const OpeningCard = preload("res://presentation/chapter_loading_card.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -325,6 +326,10 @@ var _leaving := false
 ## stage the proof cache does not already know); nothing reads it until joined.
 var _journal_loader: RefCounted
 var _leave_after_load := false
+## The Home button's leave, kept for a leave that waits on a load or a build.
+var _leave_home := false
+## Set as this screen closes: where the room lands (services/leave_route.gd), read by Main.
+var leave_target := ""
 ## A staged world build, asked for by Main's chapter open behind its card
 ## (request_staged_build): the world builds over several frames, a few
 ## milliseconds each, while this screen waits in "loading" and the card keeps
@@ -556,7 +561,7 @@ func _build_world_staged() -> void:
 	_world_building = false
 	if _leaving: return
 	if _leave_after_build:
-		_leave()
+		_leave(false, _leave_home)
 	elif mode == "loading" and _journal_loader == null:
 		_show_first_view()
 
@@ -608,7 +613,7 @@ func _poll_journal_load() -> void:
 	var loaded: RefCounted = _journal_loader.take_result()
 	_journal_loader = null
 	if _leave_after_load:
-		_leave()
+		_leave(false, _leave_home)
 		return
 	if loaded == null:
 		_show_error(PlayerCopy.LIGHTHOUSE_PREVIEW_E51024E31751)
@@ -4192,7 +4197,9 @@ func _show_paused(previous: String) -> void:
 	_add_safety_flag()
 	# Wherever the page offers Play last turn again (never in Hard), whatever was paused.
 	if previous in ["play", "watch", "replay", "bloom"]: _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
-	_card_home()
+	# Back to the page this came from, and the Home square straight Home: one leave, two landings.
+	card.add_child(_action_button("back", _leave))
+	_card_home(true)
 
 ## Watching this turn back from its review card (Preview), as against a saved
 ## pair or replay: the turn is still this screen's to keep or retry.
@@ -4249,7 +4256,7 @@ func _show_save_problem(message: String, after_retry: String) -> void:
 			else:
 				_start_play()
 	))
-	card.add_child(_action_button("leave_unsaved", func(): _leave(true)))
+	card.add_child(_action_button("leave_unsaved", func(): _leave(true, _leave_home)))
 
 
 ## Leaves the room as Back does; true once it has left (false while a load,
@@ -4258,18 +4265,20 @@ func leave() -> bool:
 	_leave()
 	return _leaving
 
-func _leave(allow_unsaved: bool = false) -> void:
+func _leave(allow_unsaved: bool = false, home: bool = false) -> void:
 	if _leaving:
 		return
 	if _journal_loader != null:
 		# The worker owns the journal until joined; leave once it ends.
 		_leave_after_load = true
+		_leave_home = home
 		_journal_loader.cancel()
 		if is_instance_valid(_loading_label): _loading_label.text = PlayerCopy.LIGHTHOUSE_PREVIEW_28D04CCA22A1
 		return
 	if _world_building:
 		# The world is whole within a moment; this screen leaves then.
 		_leave_after_build = true
+		_leave_home = home
 		return
 	# Back on the save-error card keeps it, solo or online: Leave unsaved and
 	# Retry save are the only ways on from an unsaved turn.
@@ -4279,9 +4288,11 @@ func _leave(allow_unsaved: bool = false) -> void:
 	if online_session != null and journey != null:
 		var durable: bool = journey.finish_live_draft_save()
 		if not allow_unsaved and not durable:
+			_leave_home = home
 			_show_save_problem(journey.last_error, "play")
 			return
 	_leaving = true
+	leave_target = LeaveRoute.target(online_session != null, home, _solo_replay_only)
 	running = false
 	action_pressed = false
 	mode = "leaving"
@@ -4296,7 +4307,7 @@ func _leave(allow_unsaved: bool = false) -> void:
 		_clear_reaction_view()
 		closed.emit()
 	else:
-		ScreenSwitch.to_home(get_tree())
+		ScreenSwitch.to_home(get_tree(), leave_target)
 
 
 func _exit_tree() -> void:
@@ -4504,8 +4515,8 @@ func _show_deferred_notes() -> void:
 ## Report or block on the pause card: the flag at its top right, when this room offers it.
 ## A card's way home (ChapterControls.card_home): the Home square at its top
 ## left, leaving the chapter as Back did.
-func _card_home() -> Button:
-	return controls.card_home(_leave)
+func _card_home(home: bool = false) -> Button:
+	return controls.card_home(_leave.bind(false, true) if home else _leave)
 
 ## The room actions' Back on a card: the card's Home square, never a row.
 func _add_card_home(_parent: Container, _id: String, _facts: Callable, _look: Dictionary) -> Button:
