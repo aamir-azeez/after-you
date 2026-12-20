@@ -155,6 +155,20 @@ func _skins() -> void:
 		if (art_recipe.friend as Dictionary).is_empty(): continue
 		var friend_look: Dictionary = SkinPattern.friended(art_recipe)
 		_check(friend_look.head != art_recipe.head and friend_look.friend == art_recipe.friend, "%s's friend map recolours its own colours" % id)
+		# The shared wear path: a mint pip (the partner, in every place) wears the mapped colours, a peach pip its own.
+		var mint: Node3D = Spirit.new(Look.MINT)
+		root.add_child(mint)
+		mint.wear(Outfit.of(id, true))
+		a.wear(Outfit.of(id, true))
+		var own_uniforms: Dictionary = SkinPattern.head_uniforms(art_recipe)
+		var friend_uniforms: Dictionary = SkinPattern.head_uniforms(friend_look)
+		_check(friend_uniforms != own_uniforms, "%s's friend colours reach the head's uniforms" % id)
+		var mint_face: ShaderMaterial = mint.face_art.material
+		var peach_face: ShaderMaterial = a.face_art.material
+		for key: StringName in friend_uniforms: _check(mint_face.get_shader_parameter(key) == friend_uniforms[key] or key in [SkinPattern.DRIFT, SkinPattern.FLOW], "%s's mint pip wears the friend's %s" % [id, key])
+		for key: StringName in own_uniforms: _check(peach_face.get_shader_parameter(key) == own_uniforms[key] or key in [SkinPattern.DRIFT, SkinPattern.FLOW], "%s's peach pip keeps its own %s" % [id, key])
+		_check(mint.torso.material_override != a.torso.material_override or SkinPattern.friended(art_recipe).body == art_recipe.body, "%s's mint torso is not the peach one when the map recolours the body" % id)
+		mint.queue_free()
 	_check(is_zero_approx(SkinPattern.drift(0.01, 8.0, 0.0)) and is_equal_approx(SkinPattern.drift(0.01, 8.0, 2.0), 0.01) and is_zero_approx(SkinPattern.drift(0.01, 8.0, 4.0)) and is_equal_approx(SkinPattern.drift(0.01, 8.0, 6.0), -0.01) and is_zero_approx(SkinPattern.drift(0.01, 8.0, 8.0)), "The drift is a triangle over 8 s from 0 out and back")
 	# Every skin draws on the crown too, where the chapters' high cameras look.
 	for id: String in SKINS:

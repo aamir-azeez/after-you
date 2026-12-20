@@ -90,6 +90,7 @@ const KINDS := {"zigzag": 1.0, "wave": 2.0}
 ## Dresses the pip `look` dresses in the skin `overrides` names (a recipe).
 static func wear(look: RefCounted, overrides: Dictionary) -> void:
 	var made := recipe(overrides)
+	if look.is_friend(): made = friended(made)
 	look.set_face(FACE_SHADER, head_uniforms(made))
 	var body: Dictionary = made.body
 	var flowing_body: ShaderMaterial = flowing_body_material(made)
@@ -169,7 +170,7 @@ static func body_material(made: Dictionary) -> Material:
 	var body: Dictionary = made.body
 	if (body.fields as Array).is_empty() and (body.bands as Array).is_empty() and (body.stamps as Array).is_empty() and (body.seam as Dictionary).is_empty():
 		return Primitives.shared_material(body.base, 0.9)
-	return Kit.cached_material("skin:%s:body" % made.id, func() -> Material:
+	return Kit.cached_material("skin:%s:%d:body" % [made.id, made.hash()], func() -> Material:
 		var shading := ShaderMaterial.new()
 		shading.shader = BODY_SHADER
 		var values := uniforms(body, BODY_MAP, false, false)
