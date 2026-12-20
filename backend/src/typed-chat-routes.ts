@@ -1,11 +1,12 @@
 import { ApiError, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, object, text, unwrap } from "./protocol";
 import { bearerDigest, json } from "./http";
 import { flags, type ServerVars } from "./flags";
-import { cleanChatText, contactKind, phoneLike, strictHit } from "./chat-filter";
+import { cleanChatText, contactKind, strictHit } from "./chat-filter";
 import { blockedName, nameFilterReady, noteFilterUnavailable } from "./name-filter";
 import { anyCheckAvailable, moderate, type Moderated } from "./chat-check";
 import { parsePlace, type Tier } from "./v2/typed-chat";
 import { roomLinkVersion } from "./room-links";
+import { OPERATOR_TARGET, resolveOperatorPlayer } from "./operator-players";
 import { CHAT_REASONS, CHAT_UPHELD_MIN_DAYS, SAFETY_REPORT_REASONS, type ChatReason, type ChatRefusal, type SafetyReport, type SusKind } from "./safety";
 
 /**
@@ -98,17 +99,16 @@ export async function routeRoomChat(request: Request, path: string, owner: strin
   // refused messages cannot spend the allowance; an under-13 sender's is always checked (their tier here may be stale).
   const friends = tiers.get(roomId) === "friends", stranger = !friends;
   const check = async (): Promise<Moderated> => await moderate(env, said, gate.under13, Date.now());
-  let moderated: Moderated = strict === null || friends || gate.under13 ? await check() : { verdict: "unchecked", meaning: false };
+  const precheck = strict === null || friends || gate.under13;
+  let moderated: Moderated = precheck ? await check() : { verdict: "unchecked", meaning: false };
   for (let attempt = 0; ; attempt++) {
     if (moderated.verdict === "unsafe") refused(await profile.chatHit(owner, clientId, moderated.meaning ? { kind: "meaning", stranger, under13: false } : undefined));
     // An under-13 player's typed message waits for our own check (never OpenAI): quick chat still works.
     if (moderated.verdict === "unchecked" && gate.under13 && flags.typedChatAi(env)) throw new ApiError(503, "chat_check_unavailable");
-    const sent = await room.typedChatPost(owner, { client_id: clientId, text: said, ...(place ? { place } : {}) }, { under13: gate.under13, strict, checked: moderated.verdict !== "unchecked", checkWanted: anyCheckAvailable(env, gate.under13) }, safetyToken);
+    const sent = await room.typedChatPost(owner, { client_id: clientId, text: said, ...(place ? { place } : {}) }, { under13: gate.under13, strict, checked: moderated.verdict !== "unchecked", checkWanted: !precheck && attempt === 0 && anyCheckAvailable(env, gate.under13) }, safetyToken);
     if (!sent.ok && sent.code === "chat_check_needed" && attempt === 0) { moderated = await check(); continue; }
     const target = (sent as { target_under13?: boolean }).target_under13 === true;
-    if (!sent.ok && sent.code === "chat_filtered_contact") refused(await profile.chatHit(owner, clientId, { kind: contactKind(said) as SusKind, stranger: true, under13: target }));
-    // A long number is no strike by itself, but it is a try to share a phone number: only the suspicion record.
-    if (!sent.ok && sent.code === "chat_filtered" && phoneLike(said)) await profile.chatAttempt(owner, clientId, { kind: "phone", stranger: true, under13: target });
+    if (!sent.ok && sent.code === "chat_filtered_contact") refused(await profile.chatHit(owner, clientId, { kind: contactKind(said) as SusKind, stranger: (sent as { stranger?: boolean }).stranger !== false, under13: target }));
     const value = unwrap(sent);
     noteTier(roomId, value.tier);
     return json({ schema_version: 1, message: value.message, tier: value.tier });
@@ -143,6 +143,18 @@ async function reportMessage(request: Request, roomId: string, owner: string, en
  * resolves the report). Null for another path.
  */
 export async function routeChatOperator(request: Request, path: string, env: Env): Promise<unknown | null> {
+  // The suspicion record (safety.ts SusState): GET the list, or one player's record by id or username.
+  const record = new RegExp(`^/operator/safety/players/(${OPERATOR_TARGET})/chat-record$`).exec(path);
+  if (path === "/operator/safety/players/suspicious" || record) {
+    if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");
+    if (record) { const id = await resolveOperatorPlayer(env, record[1]); return await env.SAFETY_PROFILES.getByName(id).chatRecord(id); }
+    const listed = await env.SAFETY_INBOX.getByName("moderation-v1").listSuspects();
+    const players = await Promise.all(listed.map(async ({ player_id, marked_at }) => {
+      const [view, name] = await Promise.all([env.SAFETY_PROFILES.getByName(player_id).chatRecord(player_id), env.PLAYERS.getByName(player_id).operatorUsername(player_id)]);
+      return { username: name.ok ? name.value.username : null, marked_at, counts: view.counts, last_at: view.last_at, restricted: view.restricted ?? null, strikes: view.strikes };
+    }));
+    return { schema_version: 1, players };
+  }
   const player = /^\/operator\/safety\/chat\/([A-Za-z0-9_-]{22})\/(age-reset|lift|restrict)$/.exec(path);
   const uphold = /^\/operator\/safety\/reports\/([a-f0-9]{64})\/uphold$/.exec(path);
   if (!player && !uphold) return null;

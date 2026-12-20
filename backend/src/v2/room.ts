@@ -2,7 +2,7 @@ import { isPacked } from "./recording-codec";
 import { noteReader, packedRoom } from "./packed-rooms";
 import { chatRoom, noteChatReader, noteChatSeat } from "./chat-rooms";
 import { clearTypedChat, eraseTypedChatOf, forgetSeat, hideForReport, noteSeat, recentTexts, sentBefore, typedLevels, storeMessage, storedTier, typedChatView, type Place, type Seat, type Tier, type TypedChatView, type TypedMessage } from "./typed-chat";
-import { strictHit, type StrictHit } from "../chat-filter";
+import { phoneLike, strictHit, type StrictHit } from "../chat-filter";
 import { CHAT_KEY } from "./protocol-physical-recording";
 import { acknowledgePhoto, photoDelivery, clearDelivery } from "./photo-delivery";
 import { flags } from "../flags";
@@ -148,6 +148,8 @@ export type TypedGate = { under13: boolean; strict: StrictHit | null; checked: b
 export const TYPED_STRANGER_MEMO_MS = 5 * 60_000;
 /** The earlier messages of a seat the strict filter reads with a new one to a stranger: up to 3, within 10 minutes. */
 export const TYPED_JOIN_MESSAGES = 3, TYPED_JOIN_MS = 10 * 60_000;
+/** Short numbers that add up to a phone number: this seat's last 2 messages within a minute, with the new one. */
+export const TYPED_NUMBER_MESSAGES = 2, TYPED_NUMBER_MS = 60_000;
 /** The revision and branch a polling member already holds (X-AfterYou-Known-Room). */
 export type KnownRoom = { revision: number; branch: number };
 /** The small poll reply when nothing changed since the member's known revision and branch; `wanted` (open turns only, when any): open_turns.wanted. */
@@ -285,18 +287,20 @@ export class RoomV2 extends DurableObject<Env> {
     const partner = this.partnerOf(state, player);
     if (partner === null || departed(storage, partner)) return fail(409, "room_partner_required");
     const tier = await this.typedTier(player, partner);
-    if (tier === "strangers") {
-      if (gate.under13) return fail(403, "chat_quick_only");
-      // The partner's seat level for the suspicion record: "friends" reads as under 13 (or not yet answered), "all" as 13 or over.
-      const target = typedLevels(storage)[seat === "host" ? "guest" : "host"];
-      const refuse = (code: string) => ({ ...fail(422, code), ...(target === undefined ? {} : { target_under13: target !== "all" }) }) as Outcome<never>;
-      if (gate.strict === "contact") return refuse("chat_filtered_contact");
-      if (gate.strict !== null) return refuse("chat_filtered");
-      // The same filter over this seat's last few messages with the new one: a number or handle sent in pieces.
-      const joined = strictHit([...recentTexts(storage, seat, Date.now() - TYPED_JOIN_MS, TYPED_JOIN_MESSAGES), message.text].join(" "));
-      if (joined === "contact") return refuse("chat_filtered_contact");
-      if (joined !== null) return refuse("chat_filtered");
-    }
+    const strangers = tier === "strangers";
+    if (strangers && gate.under13) return fail(403, "chat_quick_only");
+    // The partner's seat level for the suspicion record: "friends" reads as under 13 (or not yet answered), "all" as 13 or over.
+    const target = typedLevels(storage)[seat === "host" ? "guest" : "host"];
+    const refuse = (code: string) => ({ ...fail(422, code), stranger: strangers, ...(target === undefined ? {} : { target_under13: target !== "all" }) }) as unknown as Outcome<never>;
+    // Contact (links, apps, handles, 4 or more digits) is refused in every chat; asks only to strangers.
+    if (gate.strict === "contact") return refuse("chat_filtered_contact");
+    if (strangers && gate.strict !== null) return refuse("chat_filtered");
+    // The same filter over this seat's last few messages with the new one: a handle sent in pieces, and short numbers
+    // that add up to a phone number within a minute.
+    const now = Date.now();
+    const joined = strictHit([...recentTexts(storage, seat, now - TYPED_JOIN_MS, TYPED_JOIN_MESSAGES), message.text].join(" "), tier, false);
+    if (joined === "contact" || phoneLike([...recentTexts(storage, seat, now - TYPED_NUMBER_MS, TYPED_NUMBER_MESSAGES), message.text].join(" "))) return refuse("chat_filtered_contact");
+    if (strangers && joined !== null) return refuse("chat_filtered");
     // Friends too: every typed message is checked while a layer can (typed-chat-routes.ts).
     if (gate.checkWanted && !gate.checked) return fail(409, "chat_check_needed");
     return storage.transactionSync(() => {

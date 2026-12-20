@@ -4,12 +4,13 @@ import { logWarning } from "./log";
 
 /**
  * The meaning check on typed chat, after the word filters (chat-filter.ts), on every message, friends and strangers:
- * 1. Cloudflare Workers AI Llama Guard 3 8B (our own server), when CONFIG lists TYPED_CHAT_AI and the Worker has the `AI`
- *    binding (wrangler.jsonc "ai").
- * 2. When that is used up (10,000 neurons a day on Workers Free), times out or fails: OpenAI's moderation endpoint
- *    (omni-moderation-latest), only for a message from a player 13 or over, when CONFIG lists TYPED_CHAT_OPENAI and the
- *    secret OPENAI_MODERATION_KEY is set. Only the message text is sent: no id, name or room.
- * 3. Neither: the word filters stand alone for a player 13 or over; an under-13 player's typed message is held
+ * - Under 13: Cloudflare Workers AI Llama Guard 3 8B (our own server, free), when CONFIG lists TYPED_CHAT_AI and the Worker
+ *   has the `AI` binding (wrangler.jsonc "ai"). Never OpenAI.
+ * - 13 and over: OpenAI's moderation endpoint (omni-moderation-latest) first, when CONFIG lists TYPED_CHAT_OPENAI and the
+ *   secret OPENAI_MODERATION_KEY is set; only the message text is sent: no id, name or room. If OpenAI errors, times out
+ *   or is over its limit: Llama Guard, but only while more than half of the day's Cloudflare neurons are left (one daily
+ *   counter in the safety inbox, SafetyInbox.takeCheck); otherwise the word filters stand alone.
+ * - Under 13 with no Llama Guard answer: the word filters do not stand alone; the player's typed message is held
  *    (503 chat_check_unavailable, typed-chat-routes.ts) while TYPED_CHAT_AI is on, and quick chat still works.
  *
  * Each layer that fails pauses itself in this isolate for PAUSE_MS (a rate limit's Retry-After, up to an hour) and logs
@@ -110,9 +111,15 @@ async function openaiCheck(env: ServerVars, said: string, now: number): Promise<
  * Every layer in order for one message from a player of known age: our own check, then (13 and over only) OpenAI.
  * "unchecked" when neither answered.
  */
-export async function moderate(env: ServerVars, said: string, under13: boolean, now = Date.now()): Promise<Moderated> {
+export async function moderate(env: Env & ServerVars, said: string, under13: boolean, now = Date.now()): Promise<Moderated> {
+  if (!under13 && openaiAvailable(env, now)) {
+    const first = await openaiCheck(env, said, now);
+    if (first.verdict !== "unchecked") return first;
+  }
+  // Our own check: always for under 13; for 13 and over only as the backup, while more than half the day's allowance is left.
+  if (!checkAvailable(env, now)) return { verdict: "unchecked", meaning: false };
+  try { if (!await env.SAFETY_INBOX.getByName("moderation-v1").takeCheck(!under13, now)) { noteFallback("cloudflare", "budget_reserved"); return { verdict: "unchecked", meaning: false }; } }
+  catch { if (!under13) return { verdict: "unchecked", meaning: false }; }
   const own = await meaningCheck(env, said, now);
-  if (own !== "unchecked") return { verdict: own, meaning: own === "unsafe" };
-  if (!under13 && openaiAvailable(env, now)) return await openaiCheck(env, said, now);
-  return { verdict: "unchecked", meaning: false };
+  return { verdict: own, meaning: own === "unsafe" };
 }

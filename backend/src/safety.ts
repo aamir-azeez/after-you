@@ -59,7 +59,11 @@ const PROFILE_SCHEMA = "CREATE TABLE safety_profile (id INTEGER PRIMARY KEY CHEC
 const INBOX_SCHEMA = "CREATE TABLE safety_reports (report_id TEXT PRIMARY KEY, reporter_id TEXT NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL)";
 /** The operator's list of suspicious players (SafetyProfile chat.sus.suspicious): ids only, kept with the player's strike history. */
 const SUSPECT_SCHEMA = "CREATE TABLE safety_suspects (player_id TEXT PRIMARY KEY, marked_at INTEGER NOT NULL)";
-const INBOX_SCHEMAS = [INBOX_SCHEMA, SUSPECT_SCHEMA];
+/** Typed chat's one daily counter of Cloudflare Llama Guard checks (UTC day), so the backup can leave half the day's allowance to under-13 players. */
+const BUDGET_SCHEMA = "CREATE TABLE safety_check_budget (day TEXT PRIMARY KEY, used INTEGER NOT NULL)";
+const INBOX_SCHEMAS = [INBOX_SCHEMA, SUSPECT_SCHEMA, BUDGET_SCHEMA];
+/** Workers Free: 10,000 neurons a day. A check is assumed to cost its upper bound, 22 (chat-check.ts). */
+export const CHECK_DAILY_NEURONS = 10_000, CHECK_NEURONS = 22;
 function knownSchema(storage: DurableObjectStorage, schemas: string[]): void {
   const found = storage.sql.exec<{ name: string; sql: string }>("SELECT name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name!='_cf_KV' ORDER BY name").toArray().filter(row => !isAlarmMetadataTable(row)).map(row => row.sql).sort();
   if (JSON.stringify(found) !== JSON.stringify([...schemas].sort()) || [...storage.kv.list({ limit: 1 })].length) throw new ApiError(409, "unsupported_safety_storage");
@@ -553,6 +557,20 @@ export class SafetyInbox extends DurableObject<Env> {
     super(ctx, env);
     this.ctx.storage.sql.exec(INBOX_SCHEMA.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
     this.ctx.storage.sql.exec(SUSPECT_SCHEMA.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
+    this.ctx.storage.sql.exec(BUDGET_SCHEMA.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
+  }
+  /**
+   * Binding only (typed-chat check): counts one Llama Guard check today. `backup` (a 13 or over message after OpenAI
+   * failed) is allowed only while more than half the day's neurons are left; an under-13 check always counts. One row write.
+   */
+  takeCheck(backup: boolean, now = Date.now()): boolean {
+    knownSchema(this.ctx.storage, INBOX_SCHEMAS);
+    const day = new Date(now).toISOString().slice(0, 10);
+    const used = this.ctx.storage.sql.exec<{ used: number }>("SELECT used FROM safety_check_budget WHERE day=?", day).toArray()[0]?.used ?? 0;
+    if (backup && (used + 1) * CHECK_NEURONS > CHECK_DAILY_NEURONS / 2) return false;
+    this.ctx.storage.sql.exec("INSERT INTO safety_check_budget VALUES (?,1) ON CONFLICT(day) DO UPDATE SET used=used+1", day);
+    this.ctx.storage.sql.exec("DELETE FROM safety_check_budget WHERE day<?", day);
+    return true;
   }
   /** Binding only: lists a player as suspicious (one row write, only the first time). */
   markSuspect(owner: string): void {

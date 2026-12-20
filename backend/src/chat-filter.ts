@@ -8,14 +8,14 @@ import { foldName } from "./name-filter";
  * - the word check is name-filter.ts blockedName, called by the route; chat has no word list or engine of its own. When
  *   the list secret is missing the route refuses typed messages with 503 name_filter_unavailable (calm retry, quick chat
  *   unaffected); here foldName works from the rules file alone, so strictHit needs no list.
- * - strictHit: what a message to a player who is not a friend must also pass. "number": any digit or a run of number
- *   words, refused with no strike (game talk often has numbers). "ask": asks for contact or meeting ("add me", "how old"),
- *   refused with no strike. "contact": links, domains, "@", emails, typed share codes and outside app names, which count
- *   as a filter hit (safety.ts chatSend).
+ * - strictHit: "contact" (all chats): links, domains, "@", emails, typed share codes, outside app names and 4 or more digits
+ *   or number words in one message (short numbers are fine, "level 3"); the room also counts numbers over the author's last
+ *   two messages. Each is a filter hit. "ask" (strangers only): asks for contact or meeting ("add me", "how old"),
+ *   refused with no strike.
  * Cost: a few linear passes over at most 120 code points; the word filter's patterns are compiled once per isolate and it reads at most MAX_INPUT (256) characters.
  */
 export const MAX_CHAT_CHARS = 120;
-export type StrictHit = "number" | "ask" | "contact";
+export type StrictHit = "ask" | "contact";
 
 /** The text as stored and shown, or null when it is empty or too long. */
 export function cleanChatText(raw: unknown): string | null {
@@ -63,16 +63,22 @@ function words(folded: string): string[] {
   return out;
 }
 
-/** Why a message to a player who is not a friend is refused, or null when it may go. The strongest reason wins. */
-export function strictHit(text: string): StrictHit | null {
+/** Digits plus number words that read as a phone number: this many in one message. */
+export const PHONE_DIGITS = 4;
+/**
+ * Why a message is refused, or null when it may go. The strongest reason wins.
+ * Everywhere (friends and strangers, all ages): "contact" is a link, a domain, "@", an email, a typed share code, an
+ * outside app name, or PHONE_DIGITS or more digits and number words together, however they are split ("5 5 5-1 2").
+ * Short numbers (up to 3) are fine for everyone ("level 3"). Only strangers also get "ask" (asks for contact or age).
+ * `phone` false leaves the digit count out, for text joined from older messages (the room counts numbers over a
+ * shorter window, TYPED_NUMBER_MS).
+ */
+export function strictHit(text: string, tier: "strangers" | "friends" = "strangers", phone = true): StrictHit | null {
   const folded = foldName(text);
   const parts = words(folded), joined = parts.join("");
   const swappedJoined = words([...folded].map(c => SWAPS[c] ?? c).join("")).join("");
-  if (folded.includes("@") || DOMAIN.test(folded) || DOMAIN_SPACED.test(folded) || SHARE_CODE.test(folded) || APPS_JOINED.test(joined) || APPS_JOINED.test(swappedJoined) || parts.some(word => APPS_WORDS.has(word))) return "contact";
-  if (/\p{N}/u.test(text.normalize("NFKD")) || /\p{N}/u.test(folded)) return "number";
-  let numberWords = 0;
-  for (const word of parts) if (NUMBER_RUN.test(word)) numberWords += word.match(NUMBER_ONE)?.length ?? 0;
-  if (numberWords >= 3) return "number";
+  if (folded.includes("@") || DOMAIN.test(folded) || DOMAIN_SPACED.test(folded) || SHARE_CODE.test(folded) || APPS_JOINED.test(joined) || APPS_JOINED.test(swappedJoined) || parts.some(word => APPS_WORDS.has(word)) || (phone && phoneLike(text))) return "contact";
+  if (tier === "friends") return null;
   // Two words that make an app name together ("ins ta", "x box") are refused with no strike: "we chat" is also plain talk.
   const paired = parts.some((word, i) => i > 0 && APPS_WORDS.has(parts[i - 1] + word));
   if (paired || CONTACT_SYMBOLS.test(text) || parts.some(word => ASK_WORDS.has(word)) || ASKS.test(parts.join(" "))) return "ask";
@@ -83,12 +89,12 @@ export function strictHit(text: string): StrictHit | null {
 export type ContactKind = "phone" | "link" | "email" | "handle" | "app" | "other";
 const EMAIL_JOINED = /hotmail|outlook|yahoo|protonmail|gmail|icloud|email/u;
 const LINK_WORDS = new Set(["http", "https", "www", "com"]);
-/** Digits plus number words in one message: 7 or more reads as a phone number. */
+/** Digits plus number words in one message: PHONE_DIGITS or more reads as a phone number. */
 export function phoneLike(text: string): boolean {
   const folded = foldName(text);
   let count = [...text.normalize("NFKD")].filter(c => /\p{N}/u.test(c)).length;
   for (const word of words(folded)) if (NUMBER_RUN.test(word)) count += word.match(NUMBER_ONE)?.length ?? 0;
-  return count >= 7;
+  return count >= PHONE_DIGITS;
 }
 /** The kind of a message the strict filter called "contact" ("other" for one that only reads as contact joined with earlier pieces). */
 export function contactKind(text: string): ContactKind {
