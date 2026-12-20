@@ -4119,6 +4119,7 @@ const QUICK_CHAT_ADD_LINE := "Add a line"
 const QUICK_CHAT_CLOSE := "Close"
 # Typed chat (presentation/typed_chat_*.gd). Every line here waits for the owner's text pass.
 const TYPED_WRITE_TO := "Write to %s"
+const TYPED_WRITE_SHORT := "Write here"
 const TYPED_REPLYING := "Replying to %s"
 const TYPED_SEND := "Send"
 const TYPED_QUICK_LINES := "Quick lines"

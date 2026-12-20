@@ -263,7 +263,22 @@ func _drawer() -> void:
 	await process_frame
 	_check(drawer.is_open() and absf(drawer.get_node("DrawerPanel").position.x) < 0.5 and not drawer.get_node("DrawerTab/TabUnread").visible and flow.drawer_open and flow.drawer_seen == 3, "4c: the tab opens the drawer, the dot clears")
 	_check(drawer.get_node("DrawerPanel").find_children("DrawerMessage*", "HBoxContainer", true, false).size() == 3, "The room's messages show")
-	_check(drawer.field.input.placeholder_text == "Write to Sam", "The field is addressed to the friend")
+	var wide_drawer := Drawer.new()
+	wide_drawer.reduced_motion = true
+	root_control.add_child(wide_drawer)
+	wide_drawer.build(flow, "Sam")
+	wide_drawer.size = Vector2(1900, 540)
+	for _i in 3: await process_frame
+	_check(wide_drawer.field.input.placeholder_text == "Write to Sam", "The field is addressed to the friend")
+	wide_drawer.queue_free()
+	var long_drawer := Drawer.new()
+	long_drawer.reduced_motion = true
+	root_control.add_child(long_drawer)
+	long_drawer.build(flow, "Seedling 35 of the Hills")
+	long_drawer.size = root_control.size
+	for _i in 3: await process_frame
+	_check(long_drawer.field.input.placeholder_text == PlayerCopy.TYPED_WRITE_SHORT, "A name too long for the narrow field says Write here")
+	long_drawer.queue_free()
 	var blocked := [0]
 	drawer.block = func() -> void: blocked[0] += 1
 	var friend_pill: Control = drawer.get_node("DrawerPanel").find_child("DrawerMessage1", true, false).get_child(0)

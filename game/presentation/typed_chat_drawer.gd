@@ -89,6 +89,7 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	field = Field.new(PlayerCopy.TYPED_WRITE_TO % (partner if not partner.is_empty() else "your friend"), 72.0, 26)
 	column.add_child(field)
 	field.narrow()
+	field.input.resized.connect(func() -> void: field.set_placeholder(_hint()))
 	_panel.clip_contents = true
 	field.submitted.connect(_send)
 	field.shield_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(PlayerCopy.TYPED_STRANGER_RULES))
@@ -150,6 +151,14 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	_slide_to(1.0 if _open else 0.0)
 	if _open: _mark_seen()
 	set_process(true)
+
+## "Write to <name>", or "Write here" when the name would be cut off in the narrow field.
+func _hint() -> String:
+	var line: String = PlayerCopy.TYPED_WRITE_TO % (partner if not partner.is_empty() else "your friend")
+	var edit: LineEdit = field.input
+	if edit.size.x <= 0.0: return line
+	var wide := edit.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	return line if wide + 24.0 <= edit.size.x else PlayerCopy.TYPED_WRITE_SHORT
 
 func is_open() -> bool:
 	return _open
@@ -362,8 +371,8 @@ func _scroll_down() -> void:
 	if not is_instance_valid(_scroll): return
 	_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
 	if not is_inside_tree(): return
-	await get_tree().process_frame
-	if is_instance_valid(_scroll): _scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
+	get_tree().process_frame.connect(func() -> void:
+		if is_instance_valid(_scroll): _scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value), CONNECT_ONE_SHOT)
 
 func _send(text: String) -> void:
 	field.set_busy(true)
