@@ -691,7 +691,7 @@ func _get_more() -> void:
 		t.flow.set_kind(kind)
 		var grid: Node = page.find_child("WardrobeItems", true, false)
 		var tile: Button = page.find_child("WardrobeGetMore", true, false)
-		_check(tile != null and tile.get_parent() == grid and grid.get_child(-1) == tile and grid.get_child_count() == 2 and tile.custom_minimum_size == Page.CARD_SIZE, "Get more: the last card on Owned %s, an item card's size" % kind)
+		_check(tile != null and tile.get_parent() == grid and grid.get_child(-1) == tile and grid.get_child_count() == 2 and tile.custom_minimum_size == (Page.CARD_HEAD_SIZE if kind in Page.HEAD_KINDS else Page.CARD_SIZE), "Get more: the last card on Owned %s, an item card's size" % kind)
 		_check(tile != null and _texts(tile) == [PlayerCopy.WARDROBE_GET_MORE] and tile.accessibility_name == PlayerCopy.WARDROBE_GET_MORE and tile.find_child("PipAvatar*", true, false) == null and tile.find_children("*", "SubViewport", true, false).is_empty(), "Get more: its words and the hanger drawing, with no pip render on %s" % kind)
 	t.flow.select("gold_leaf")
 	var picked: Button = page.find_child("WardrobeGetMore", true, false)

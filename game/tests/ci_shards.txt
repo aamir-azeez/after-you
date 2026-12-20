@@ -323,6 +323,7 @@ opening_glance 1
 optional_photo_capture 1
 outfit 2
 outfit_picture 1
+overview_cosmetics 2
 overview_taps 3
 owner_marks 3
 paid_level_thumbnails 1
