@@ -277,6 +277,7 @@ func _solo_finishes() -> void:
 	var two := "fedcba9876543210"
 	# The server has not said it counts finish ids: the plain first-clear claim goes, as to an older server.
 	_check(t.client.note_solo_clear("first-steps", one) == "", "Without the capability the end card reads the XP under the chapter, where the plain claim keeps it")
+	_check(t.store.clear_waiting(t.api.base_url, ME, "first-steps") and not t.store.clear_waiting(t.api.base_url, ME, "relay"), "A queued solo claim is reported as waiting, for its chapter only (the end card says it is saved)")
 	_check(t.store.clear_claims(t.api.base_url, ME) == [{"key": "level:first-steps", "claim": {"level_id": "first-steps"}}], "Without the capability a finish queues the plain claim: " + str(t.store.clear_claims(t.api.base_url, ME)))
 	t.fake.replies = [_clears_credited(0)]
 	await _settle(t.client)
