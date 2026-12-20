@@ -170,6 +170,8 @@ export type ServerVars = {
   OPENAI_MODERATION_KEY?: string;
   /** Secret. The operator credential for every /operator/ route. */
   SAFETY_OPERATOR_TOKEN?: string;
+  /** The Workers AI binding (wrangler.jsonc "ai"): the Llama Guard meaning check on typed chat (chat-check.ts). Absent, the check is off. */
+  AI?: { run(model: string, input: Record<string, unknown>): Promise<unknown> };
 };
 
 /** The one flag rule: CONFIG lists the flag. */

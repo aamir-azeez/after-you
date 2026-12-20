@@ -37,8 +37,8 @@ function noteFallback(layer: "cloudflare" | "openai", reason: string): void {
 }
 
 function binding(env: ServerVars): AiBinding | null {
-  const ai = (env as { AI?: unknown }).AI;
-  return isObject(ai) && typeof (ai as { run?: unknown }).run === "function" ? ai as unknown as AiBinding : null;
+  const ai = env.AI;
+  return ai && typeof ai.run === "function" ? ai : null;
 }
 
 /** Whether a check would run now: the flag, the binding, and no pause. */
