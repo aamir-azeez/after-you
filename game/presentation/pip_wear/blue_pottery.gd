@@ -8,8 +8,8 @@ extends RefCounted
 const SkinPattern = preload("res://presentation/kit/skin_pattern.gd")
 
 const CREAM := Color("eee5d2")
-const BLUE := Color("527c9c")
-const PALE := Color("b5ccd3")
+const BLUE := Color("c8704f")
+const PALE := Color("f0c9a8")
 const RECIPE := {
 	"id": "blue_pottery",
 	"head": {
@@ -17,11 +17,15 @@ const RECIPE := {
 		"bands": [
 			{"from": 0.69, "to": 0.98, "kind": "wave", "period": 0.36, "amplitude": 0.08, "color": BLUE, "edge": 0.04, "edge_color": PALE},
 			# A rim across the crown, as Tide's top line, so the chapters' high cameras see it.
-			{"from": -0.88, "to": -0.6, "kind": "wave", "period": 0.36, "amplitude": 0.06, "color": BLUE, "edge": 0.04, "edge_color": PALE},
+			{"from": -0.5, "to": -0.24, "kind": "wave", "period": 0.36, "amplitude": 0.06, "color": BLUE, "edge": 0.04, "edge_color": PALE},
 		],
 	},
 	"body": {"base": CREAM},
 	"feet": [CREAM, CREAM],
+	"friend": {
+		"c8704f": "4b8f82",
+		"f0c9a8": "b3d6c8",
+	},
 }
 
 static func wear(look: RefCounted) -> void:

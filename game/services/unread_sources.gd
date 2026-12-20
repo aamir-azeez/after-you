@@ -9,6 +9,8 @@ const ABILITIES := "abilities"
 const CHAPTERS := "chapters"
 ## A friend whose request this player sent and who has since accepted it (raised flag, one id per friend).
 const FRIEND_ACCEPTED := "friend_accepted"
+## Pending friend requests (their request ids); the Friends screen's Requests section shows a dot for one not yet opened.
+const FRIEND_REQUESTS := "friend_requests"
 ## Duel news the lobby read found: "challenge:<id>" (a challenge to you), "turn:<id>" (your move), "result:<id>" (a finished duel not seen).
 const DUELS := "duels"
 const RESULT_SEEN := "duel_results"

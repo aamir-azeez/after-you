@@ -1,4 +1,6 @@
 extends "res://tests/test_friends_client.gd"
+const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
+const UnreadMarks = preload("res://services/unread_marks.gd")
 const Screen = preload("res://presentation/friends_screen.gd")
 const InviteShare = preload("res://services/invite_share.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
@@ -216,7 +218,7 @@ func _run() -> void:
 	check(find_label(screen,"Relay Isles") != null and find_label(screen,"Shared with friends") != null and find_button(screen,"Share current room") == null,"The named room shows its confirmed sharing status")
 	check(find_button(screen,"Stop sharing room") != null,"Stop sharing remains available")
 	check(screen.find_child("FriendsAndRoom",true,false).get_index() < screen.find_child("FriendCodeUtilities",true,false).get_index(),"Available rooms appear before the add-code form")
-	check(screen._refresh_button.text.is_empty() and screen._refresh_button.tooltip_text == "Refresh (30s)" and screen._refresh_button.disabled and screen._countdown.text == "Auto-refresh in 60s","Refresh keeps its icon, retry tooltip, and visible auto-refresh countdown")
+	check(screen._refresh_button.text.is_empty() and screen._refresh_button.tooltip_text == "Refresh (30s)" and screen._refresh_button.disabled and screen._countdown.text.is_empty(),"Refresh keeps its icon and retry tooltip; a wait of a minute or more shows no countdown")
 	ancestor = screen._refresh_button.get_parent()
 	while ancestor != null:
 		check(not ancestor is ScrollContainer,"Refresh remains visible outside the friend list")
@@ -232,7 +234,7 @@ func _run() -> void:
 	screen._next_local_refresh = 0
 	screen._process(0)
 	check(screen.find_child("FriendCode",true,false) == input and input.has_focus(),"Countdown ticks keep the existing focused input")
-	check(screen._refresh_button.tooltip_text == "Refresh (29s)" and screen._countdown.text == "Auto-refresh in 59s" and calls.size() == count,"Visible countdown updates locally without polling")
+	check(screen._refresh_button.tooltip_text == "Refresh (29s)" and screen._countdown.text == "Auto-refresh in 59s" and calls.size() == count,"Under a minute the countdown shows and updates locally without polling")
 	now += 91000
 	client._next_refresh = now + 60000
 	screen._next_local_refresh = 0
@@ -312,6 +314,7 @@ func _run() -> void:
 	await _short_name_code()
 	await _accept_names_new_friend()
 	await _decline_asks_and_blocks()
+	await _requests_section()
 	await _presence_push()
 	api.queue_free()
 	await process_frame
@@ -336,6 +339,7 @@ func _presence_push() -> void:
 	replies = [{"ok":true,"data":offline}]
 	check(await friends.refresh(),"The offline page loads")
 	var view := Screen.new()
+	view._tab = Screen.TAB_REQUESTS
 	view.client = friends
 	var live := FakeLive.new()
 	view.live = live
@@ -380,6 +384,7 @@ func _accept_names_new_friend() -> void:
 	replies = [{"ok":true,"data":asked}]
 	check(await friends.refresh(),"The page with a friend request loads")
 	var view := Screen.new()
+	view._tab = Screen.TAB_REQUESTS
 	view.client = friends
 	root.add_child(view)
 	for _i in 2: await process_frame
@@ -390,6 +395,10 @@ func _accept_names_new_friend() -> void:
 	replies = [{"ok":true,"data":{"schema_version":1,"player_id":sender,"request_id":request_id,"status":"accepted"}},{"ok":true,"data":named}]
 	await view._act("accept",friends.view().friends[0])
 	check(calls.size() == count + 2 and calls[count].path == "/v1/friends/accept" and calls[count + 1].path == "/v1/friends","Accept reads the list right after, well inside the usual minute")
+	check(find_label(view,"Sky") == null and find_label(view,"No requests") != null,"The accepted request leaves the Requests tab, which stays open")
+	view._tab = Screen.TAB_FRIENDS
+	view._render()
+	await process_frame
 	check(find_label(view,"Sky") != null and find_label(view,anonymous) == null,"The new friend's chosen name shows at once after Accept")
 	view.queue_free()
 	await process_frame
@@ -539,6 +548,70 @@ func _row_code_copy(copied: Array) -> void:
 
 ## Decline asks first, on the card that also offers Block; Block takes the row off
 ## through the block callable and keeps it when that answers a line to show.
+## Requests: two tabs that never move, a gold count on Requests while one is unseen (kept in the unread marks),
+## the requests only under Requests, sent ones under Friends, and opening the tab clears the badge.
+func _requests_section() -> void:
+	var marks_path := "user://test-friends-requests-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode()
+	var marks := UnreadMarks.new(marks_path)
+	marks.scope_source = func() -> Dictionary: return {"server": "https://example.test", "owner": "a".repeat(22)}
+	UnreadMarks.use_shared(marks)
+	var first := page()
+	first.friends = []
+	var friends: RefCounted = Client.new(api,identity,queued_request)
+	friends.clock_ms = func(): return now
+	replies = [{"ok":true,"data":first}]
+	check(await friends.refresh(),"The empty page loads")
+	var view := Screen.new()
+	view.client = friends
+	root.add_child(view)
+	for _i in 2: await process_frame
+	var friends_tab: Button = view.find_child("FriendsTab_friends",true,false)
+	var requests_tab: Button = view.find_child("FriendsTab_requests",true,false)
+	check(friends_tab != null and requests_tab != null and requests_tab.text == "Requests" and not UnreadDot.shown_on(requests_tab),"Both tabs are always there, with no badge when nothing waits")
+	var rects := [friends_tab.get_global_rect(),requests_tab.get_global_rect()]
+	check(friends_tab.size.y >= 45.0 and requests_tab.size.y >= 45.0,"Each tab is at least 45 px tall")
+	var asked := page()
+	asked.friends = [{"player_id":"s".repeat(22),"request_id":"t".repeat(22),"status":"incoming","online":false,"expires_after_seconds":0,"join_available":false},
+		{"player_id":"w".repeat(22),"request_id":"x".repeat(22),"status":"outgoing","online":false,"expires_after_seconds":0,"join_available":false}]
+	friends._page = asked
+	view._render()
+	await process_frame
+	requests_tab = view.find_child("FriendsTab_requests",true,false)
+	check(find_button(view,"Accept") == null and find_label(view,"Request sent") != null,"A request stays off the Friends tab while a sent one stays on it")
+	check(UnreadDot.shown_on(requests_tab) and UnreadDot.count_on(requests_tab) == 1 and requests_tab.text == "Requests","A request that arrives after the empty first read puts a gold 1 on Requests")
+	var second := asked.duplicate(true)
+	second.friends.append({"player_id":"u".repeat(22),"request_id":"v".repeat(22),"status":"incoming","online":false,"expires_after_seconds":0,"join_available":false})
+	friends._page = second
+	view._render()
+	await process_frame
+	requests_tab = view.find_child("FriendsTab_requests",true,false)
+	check(UnreadDot.shown_on(requests_tab) and UnreadDot.count_on(requests_tab) == 2 and requests_tab.text == "Requests","A second one makes it 2 and nothing else changes")
+	check(view.find_child("FriendsTab_friends",true,false).get_global_rect() == rects[0] and requests_tab.get_global_rect() == rects[1],"The tabs did not move or resize")
+	var rows_before: int = view.find_children("FriendRowCode","",true,false).size()
+	requests_tab.pressed.emit()
+	await process_frame
+	requests_tab = view.find_child("FriendsTab_requests",true,false)
+	check(view.find_children("FriendRowCode","",true,false).size() == 2 and find_button(view,"Accept") != null and find_label(view,"Request sent") == null,"Requests shows the two incoming ones only (%d rows on Friends)" % rows_before)
+	check(not UnreadDot.shown_on(requests_tab) and requests_tab.text == "Requests · 2" and view.find_child("FriendsTab_friends",true,false).get_global_rect() == rects[0],"Opening Requests clears the badge and the tabs stay put")
+	check(find_button(view,"Accept").size.x >= 45.0 and find_button(view,"Decline").size.x >= 45.0,"The check and cross are at least 45 px")
+	view.find_child("FriendsTab_friends",true,false).pressed.emit()
+	await process_frame
+	check(not UnreadDot.shown_on(view.find_child("FriendsTab_requests",true,false)) and find_label(view,"Request sent") != null,"The badge stays cleared back on Friends")
+	var third := second.duplicate(true)
+	third.friends.append({"player_id":"y".repeat(22),"request_id":"z".repeat(22),"status":"incoming","online":false,"expires_after_seconds":0,"join_available":false})
+	friends._page = third
+	view._render()
+	await process_frame
+	check(UnreadDot.count_on(view.find_child("FriendsTab_requests",true,false)) == 1,"Only the request that came after the visit is counted")
+	friends._page = first
+	view._tab = Screen.TAB_REQUESTS
+	view._render()
+	await process_frame
+	check(find_label(view,"No requests") != null,"No requests shows the empty Requests tab")
+	view.queue_free()
+	UnreadMarks.use_shared(null)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(marks_path))
+
 func _decline_asks_and_blocks() -> void:
 	var sender := "s".repeat(22)
 	var request_id := "t".repeat(22)
@@ -549,6 +622,7 @@ func _decline_asks_and_blocks() -> void:
 	replies = [{"ok":true,"data":asked}]
 	check(await friends.refresh(),"The page with a friend request loads")
 	var view := Screen.new()
+	view._tab = Screen.TAB_REQUESTS
 	view.client = friends
 	var heard: Array = []
 	view.notice.connect(func(text: String, _news: bool) -> void: heard.append(text))

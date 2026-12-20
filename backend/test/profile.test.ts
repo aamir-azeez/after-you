@@ -200,8 +200,9 @@ describe("the outfit field on friends rows", () => {
     // The list has its own 30 second floor; tests read it as a fresh phone would after it.
     await openFriendsFloor(viewer.player_id);
     const r = await call("/v1/friends", "GET", viewer, undefined, vars, headers); const t = await r.text(); expect(r.status, t).toBe(200); return (JSON.parse(t) as { friends: Any[] }).friends; };
-  it("goes only to phones that send the header, on accepted rows, in the shape the phone checks", async () => {
+  it("goes only to phones that send the header, on friends and requests, in the shape the phone checks", async () => {
     const a = await create(), b = await create(), c = await create(); await befriend(a, b); await wear(b, { hat: "daisy" });
+    await wear(c, { hat: "seashell" });
     await call("/v1/friends/request", "POST", a, { schema_version: 1, friend_code: c.player_id });
     expect((await rows(a, {})).every(row => !("outfit" in row))).toBe(true);
     const asked = await rows(a, { [FRIEND_OUTFIT_HEADER]: "1" });
@@ -209,7 +210,9 @@ describe("the outfit field on friends rows", () => {
     expect(Object.keys(accepted.outfit).sort()).toEqual(["h", "ids"]);
     expect(accepted.outfit.h).toMatch(/^[0-9a-f]{8}$/);
     expect(accepted.outfit).toEqual({ h: (await digest(lookText({ hat: "daisy" }))).slice(0, 8), ids: { hat: "daisy" } });
-    expect(waiting).not.toHaveProperty("outfit");
+    // A request sent shows the other player's real look too, not a stand-in picture.
+    expect(waiting.status).toBe("outgoing");
+    expect(waiting.outfit).toEqual({ h: (await digest(lookText({ hat: "seashell" }))).slice(0, 8), ids: { hat: "seashell" } });
     expect(Object.keys(accepted).length).toBe(Object.keys((await rows(a, {})).find(row => row.player_id === b.player_id)!).length + 1);
     // Any other value is no ask, and the flag set decides nothing: the header alone opts in.
     expect((await rows(a, { [FRIEND_OUTFIT_HEADER]: "0" })).some(row => "outfit" in row)).toBe(false);

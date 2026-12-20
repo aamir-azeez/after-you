@@ -12,7 +12,7 @@ describe("pendingRequestCount", () => {
     expect(pendingRequestCount([], ME, NOW)).toBe(0);
   });
   it("never passes the incoming cap", () => {
-    const links = Array.from({ length: 14 }, (_, index) => link(index, {}));
+    const links = Array.from({ length: MAX_INCOMING_REQUESTS + 4 }, (_, index) => link(index, {}));
     expect(pendingRequestCount(links, ME, NOW)).toBe(MAX_INCOMING_REQUESTS);
   });
 });

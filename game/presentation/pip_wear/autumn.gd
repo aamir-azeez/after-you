@@ -40,6 +40,12 @@ const RECIPE := {
 		],
 	},
 	"feet": [RUST, RUST],
+	"friend": {
+		"bd7c58": "62a98f",
+		"945c44": "3f7a68",
+		"e6b16a": "f0d98a",
+		"c8402e": "e0653f",
+	},
 }
 
 static func wear(look: RefCounted) -> void:

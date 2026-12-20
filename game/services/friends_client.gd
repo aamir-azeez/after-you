@@ -283,7 +283,10 @@ func add_friend(code: String) -> bool:
 
 func accept_friend(row: Dictionary) -> bool:
 	if not _row(row): return false
-	return await _mutation(HTTPClient.METHOD_POST,"/v1/friends/accept",{"schema_version":1,"player_id":row.player_id,"request_id":row.request_id})
+	var accepted := await _mutation(HTTPClient.METHOD_POST,"/v1/friends/accept",{"schema_version":1,"player_id":row.player_id,"request_id":row.request_id})
+	# A full friend list refuses an Accept with its own line, so the tap always says why.
+	if not accepted and last_code == "friend_list_full": last_error = PlayerCopy.FRIEND_LIST_FULL_ACCEPT
+	return accepted
 
 func remove_friend(row: Dictionary) -> bool:
 	if not _row(row): return false
@@ -370,11 +373,17 @@ func _mutation(method: int, path: String, body: Dictionary) -> bool:
 		# few seconds after the last as a live hint makes it. Storing the
 		# acceptance reopened the server's own list floor.
 		if data.status == "accepted" and (index < 0 or _page.friends[index].status != "accepted"): hint(true)
+		# A request just sent shows the other player's username and look only once the list is read, so that read is due now too.
+		elif data.status == "outgoing" and index < 0: hint(true)
 		if not _page.is_empty():
 			# A link acknowledgement proves consent, not presence or sharing.
 			# Its accepted row can immediately resolve a room via Check room.
 			var row := {"player_id":data.player_id,"request_id":data.request_id,"status":data.status,"online":false,"expires_after_seconds":0,"join_available":false}
-			if index >= 0: _page.friends[index] = row
+			# The row it replaces keeps its name and look, so a card never falls back to the stand-in picture between reads.
+			if index >= 0:
+				for kept: String in ["display_name","username","outfit"]:
+					if _page.friends[index].has(kept): row[kept] = _page.friends[index][kept]
+				_page.friends[index] = row
 			elif _page.friends.size() < MAX_FRIENDS: _page.friends.append(row)
 			else: _page = {}
 		if path == "/v1/friends/request": FriendRoster.shared().note_request(str(_binding.get("base_url","")),str(_binding.get("player_id","")),str(data.player_id))

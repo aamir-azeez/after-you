@@ -59,7 +59,7 @@ static func link(type: String, id: Variant) -> String:
 ## {"ok":true,"type":t,"id":bare} or {"ok":false,"error":INVALID|WRONG_TYPE,"type":detected}.
 static func parse(text: Variant, expected: String) -> Dictionary:
 	if not text is String or expected not in TYPES: return _fail(INVALID, "")
-	var value: String = text.strip_edges()
+	var value := tidy_input(text)
 	if value.is_empty() or value.length() > MAX_INPUT: return _fail(INVALID, "")
 	if value.contains("://"):
 		var linked := parse_link(value)
@@ -86,6 +86,18 @@ static func parse(text: Variant, expected: String) -> Dictionary:
 		# A bare word is never called a friend code here; only a real ID is.
 		if type != expected and not _id(type, value, false).is_empty(): return _fail(WRONG_TYPE, type)
 	return _fail(INVALID, prefixed)
+
+## Input as typed into a code box that starts with its type's prefix ("friend-"): a pasted full code, "@name" or
+## link after it never doubles the prefix ("friend-friend-xyz" is "friend-xyz"; "friend-https://..." the link).
+static func tidy_input(text: String) -> String:
+	var value := text.strip_edges()
+	for type: String in TYPES:
+		var prefix := type + "-"
+		while value.to_lower().begins_with(prefix + prefix): value = value.substr(prefix.length())
+		if value.to_lower().begins_with(prefix):
+			var rest := value.substr(prefix.length())
+			if rest.contains("://") or rest.begins_with("@"): value = rest
+	return value
 
 ## Strict invite-link parser for the native bridge and pasted input.
 static func parse_link(text: Variant) -> Dictionary:
