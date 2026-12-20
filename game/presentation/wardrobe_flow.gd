@@ -860,6 +860,7 @@ func wear_ability(id: String) -> void:
 	_selected = "" if taking_off else id
 	if state.wear(str(scope.server), str(scope.owner), "" if taking_off else id):
 		Soundscape.play_on(host, "ui_taken_off" if taking_off else "ui_ability_equip")
+		_client().report_back.call_deferred()
 	_redraw()
 
 ## The Orchard's sets: each set the server sells for Fruits whose pieces it

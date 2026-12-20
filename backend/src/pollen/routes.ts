@@ -46,6 +46,8 @@ export const TURN_CLAIMS_PATH = "/v1/pollen/turn-claims";
 export const CLEAR_CLAIMS_PATH = "/v1/pollen/clear-claims";
 export const SPEND_PATH = "/v1/pollen/spend";
 export const EQUIP_PATH = "/v1/pollen/equip";
+/** POST {schema_version: 1, revision, back}: the ability worn on the pip's back ("<ability>:<level>" or ""), shown on the player's profile (wardrobe.ts setBack). */
+export const BACK_PATH = "/v1/pollen/back";
 export const BUNDLE_CLAIMS_PATH = "/v1/pollen/bundle-claims";
 /** The capability version of the wardrobe (equip, owned items and the look on the wallet read, earned items). */
 export const WARDROBE_VERSION = 1;
@@ -295,6 +297,7 @@ export async function routePollen(request: Request, path: string, playerId: stri
       : { ...view, wardrobe: withoutFaces((view as unknown as { wardrobe: { look: Look } }).wardrobe) };
   }
   if (path === SPEND_PATH || path === EQUIP_PATH) return routeWardrobe(request, path, playerId, env);
+  if (path === BACK_PATH) return routeBack(request, playerId, env);
   if (path === BUNDLE_CLAIMS_PATH) return routeBundles(request, playerId, env);
   if (path !== TURN_CLAIMS_PATH && path !== CLEAR_CLAIMS_PATH) throw new ApiError(404, "not_found");
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
@@ -379,6 +382,16 @@ async function routeWardrobe(request: Request, path: string, playerId: string, e
   if (input.reactions !== undefined && !faces) throw new ApiError(400, code);
   const receipt = unwrap(await player.pollenEquip(playerId, device, op, input.look, input.revision, input.reactions, clientReach(request)));
   return faces ? receipt : withoutFaces(receipt);
+}
+
+/** POST /v1/pollen/back after auth(): needs the wardrobe and the abilities; the body is exactly {schema_version, revision, back}. */
+async function routeBack(request: Request, playerId: string, env: Env): Promise<unknown> {
+  if (!wardrobeOn(env)) throw new ApiError(503, "pollen_wardrobe_disabled");
+  if (!abilitiesOn(env)) throw new ApiError(503, "abilities_disabled");
+  if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
+  const input = await boundedJson(request, 256);
+  if (!isObject(input) || !only(input, ["schema_version", "revision", "back"]) || input.schema_version !== 1) throw new ApiError(400, "invalid_pollen_back");
+  return unwrap(await env.PLAYERS.getByName(playerId).pollenBack(playerId, await bearerDigest(request), input.back, input.revision));
 }
 
 /**

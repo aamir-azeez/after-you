@@ -157,8 +157,8 @@ func _default_look() -> void:
 	spirit.wear({"hat": "nothing", "badge": "daisy"})
 	_check(spirit._wearing == null and spirit.outfit().is_empty(), "The default look wears nothing")
 	Outfit.show_unreleased = false
-	spirit.wear({"hat": "daisy", "body": "tide"})
-	_check(spirit._wearing == null, "A pip never wears an item that is not released, whatever its outfit says")
+	spirit.wear({"hat": "no_such_hat", "body": "daisy"})
+	_check(spirit._wearing == null, "A pip never wears an item this build does not have, whatever its outfit says")
 	Outfit.show_unreleased = true
 	_check(spirit.find_children("*", "", true, false).size() == count and _state(spirit) == before, "and adds no node and changes nothing")
 	spirit.advance_motion(Vector3.ZERO, DT, false)

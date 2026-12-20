@@ -92,6 +92,11 @@ static func released(id: String) -> bool:
 	if held(id): return false
 	return bool(Index.data(id).get("released", false)) or (_offered.has(id) and has(id))
 
+## Whether a pip may be drawn wearing the item: any item this build has the model for, except those held back.
+## Released is for the shop and for equipping; what another player wears shows whenever this phone has the item.
+static func drawable(id: String) -> bool:
+	return has(id) and not held(id)
+
 ## Takes the server's offered ids ([] clears them).
 static func set_offered(ids: Array) -> void:
 	_offered = {}

@@ -6,7 +6,7 @@ import { purse } from "./currency";
 import { buySunshine, convertFruits, payFruits } from "./fruit-ops";
 import { refillEnergy, type EnergyView } from "./energy";
 import { LEVEL_PRICES, unlockLevel } from "./level-unlocks";
-import { ABILITY_RULES, ABILITY_SPEND_ID, MAX_XP, spendAbility, type AbilityRules } from "./abilities";
+import { ABILITY_RULES, ABILITY_SPEND_ID, MAX_XP, abilityLevels, spendAbility, type AbilityRules } from "./abilities";
 import { charge, quote, setCost, type SpendRequest } from "./spend";
 import { chapterCleared, payFromWallet, walletBalance } from "./wallet";
 import { boardSource, earnedItems, setEarned } from "./earned";
@@ -49,6 +49,8 @@ export type AbilityTerms = { rules?: AbilityRules; player_level?: number };
 export type SpendReceipt = { schema_version: 1; op: "spend"; kind: SpendRequest["kind"]; id: string; pieces: string[]; cost: number; balance: number;
   currency?: "pollen" | "fruits"; fruit_balance?: number; pollen?: number; sunshine_left?: number; energy?: EnergyView };
 export type LookState = { schema_version: 1; look: Look; revision: number; reactions?: string[] };
+/** The ability worn on the pip's back (`<ability>:<level>`, "" for none) and the revision it was reported at, kept beside the look in its row. */
+type BackState = { back: string; back_revision: number };
 export type EquipReceipt = LookState & { op: "equip" };
 /**
  * What GET /v1/pollen adds while the wardrobe is on: what is owned (bought, dropped or earned) and worn,
@@ -131,7 +133,7 @@ function storedLook(storage: DurableObjectStorage, catalog: Catalog = CATALOG): 
       const value: unknown = JSON.parse(row.data);
       if (isObject(value) && value.schema_version === 1 && validLook(value.look, catalog) && Number.isSafeInteger(value.revision)) {
         // Slots that no longer read keep the look and fall back to the default slots.
-        const { reactions, ...state } = value as LookState;
+        const { reactions, back: _back, back_revision: _revision, ...state } = value as LookState & Partial<BackState>;
         return validSlots(reactions) ? { ...state, reactions } : state;
       }
     } catch { /* an unreadable row reads as the default look */ }
@@ -145,6 +147,54 @@ function storedLook(storage: DurableObjectStorage, catalog: Catalog = CATALOG): 
  */
 export function wornLook(storage: DurableObjectStorage, catalog: Catalog = CATALOG): Look {
   try { return storedLook(storage, catalog).look; } catch { return {}; }
+}
+
+/** The back part of the look row, or undefined while none was ever reported. */
+function storedBack(storage: DurableObjectStorage): BackState | undefined {
+  const row = present(storage) ? storage.sql.exec<{ data: string }>("SELECT data FROM pollen_look WHERE id=1").toArray()[0] : undefined;
+  if (!row) return undefined;
+  try {
+    const value: unknown = JSON.parse(row.data);
+    if (isObject(value) && typeof value.back === "string" && Number.isSafeInteger(value.back_revision)) return { back: value.back, back_revision: value.back_revision as number };
+  } catch { /* an unreadable row has no back */ }
+  return undefined;
+}
+
+/** The ability back item this player reported wearing ("<ability>:<level>"), or "". Never throws. */
+export function wornBack(storage: DurableObjectStorage): string {
+  try { return storedBack(storage)?.back ?? ""; } catch { return ""; }
+}
+
+/** Whether `back` names a known ability at a level it has ("" is no pack). */
+export function validBack(back: unknown, rules: AbilityRules = ABILITY_RULES): back is string {
+  if (back === "") return true;
+  if (typeof back !== "string" || !ABILITY_SPEND_ID.test(back)) return false;
+  const [id, level] = back.split(":");
+  return Object.hasOwn(rules.abilities, id) && Number(level) >= 1 && Number(level) <= rules.max_level;
+}
+
+/**
+ * Reports the ability worn on the pip's back (POST /v1/pollen/back): shown to other players on the profile. The phone is the
+ * only one that knows what is worn, so this keeps what it reports as long as the ability is owned at that level. A revision at
+ * or under the stored one answers the stored value and writes nothing. Reporting none to a player who reported nothing writes nothing.
+ */
+export function setBack(storage: DurableObjectStorage, back: unknown, revision: unknown, now: number, active: () => boolean, rules: AbilityRules = ABILITY_RULES): Outcome<{ schema_version: 1; back: string; revision: number }> {
+  if (!validBack(back, rules) || typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 1 || revision > now + MAX_LOOK_REVISION_AHEAD_MS) return fail(400, "invalid_pollen_back");
+  return storage.transactionSync((): Outcome<{ schema_version: 1; back: string; revision: number }> => {
+    if (!active()) return fail(404, "identity_absent");
+    const prior = storedBack(storage);
+    if (prior && revision <= prior.back_revision) return ok({ schema_version: 1, back: prior.back, revision: prior.back_revision });
+    if (back !== "") {
+      const [id, level] = back.split(":");
+      if ((abilityLevels(storage)[id] ?? 0) < Number(level)) return fail(403, "not_owned");
+    }
+    if (!prior && back === "") return ok({ schema_version: 1, back, revision });
+    const current = storedLook(storage);
+    ensureTables(storage);
+    const state = { schema_version: 1, look: current.look, revision: current.revision, ...(current.reactions === undefined ? {} : { reactions: current.reactions }), back, back_revision: revision };
+    storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify(state));
+    return ok({ schema_version: 1, back, revision });
+  });
 }
 
 /** The stored receipt for `op`, 409 for the same key with another body, or null for a new key. */
@@ -268,7 +318,7 @@ export function equip(storage: DurableObjectStorage, op: OpKey, look: unknown, r
     if (!present(storage) && isDefaultLook(worn) && slots === undefined) return ok({ schema_version: 1, look: {}, revision, op: "equip" });
     ensureTables(storage);
     const state: LookState = { schema_version: 1, look: worn, revision, ...(slots === undefined ? {} : { reactions: slots }) };
-    storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify(state));
+    storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...state, ...storedBack(storage) }));
     const receipt: EquipReceipt = { ...state, op: "equip" };
     saveOp(storage, op, now, receipt);
     return ok(receipt);
@@ -286,7 +336,7 @@ export function noteBoardRewards(storage: DurableObjectStorage, board: string, i
     if (!setEarned(storage, boardSource(board), items, seq, now)) return ok({ changed: false });
     const current = storedLook(storage, catalog), mine = owned(storage);
     const kept = Object.fromEntries(Object.entries(current.look).filter(([, id]) => mine.get(id) === "item"));
-    if (Object.keys(kept).length !== Object.keys(current.look).length) storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...current, look: kept } satisfies LookState));
+    if (Object.keys(kept).length !== Object.keys(current.look).length) storage.sql.exec("INSERT OR REPLACE INTO pollen_look VALUES (1,?)", JSON.stringify({ ...current, look: kept, ...storedBack(storage) } satisfies LookState));
     return ok({ changed: true });
   });
 }

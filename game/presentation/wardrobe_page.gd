@@ -916,8 +916,8 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 	# An Orchard item (in Owned) has its Orchard word; the Pollen tiers their mark and word.
 	var tier_mark: Control = null
 	if record: pass
-	elif not small and entry.get("currency", "") == "fruits": tier_mark = ShopKit.text(Orchard.tier_word(tier).to_upper(), ShopKit.tile_text(11), INK_SOFT, ShopKit.bold_font())
-	elif not small: tier_mark = TierFrame.label(tier, ShopKit.tile_text(11), ShopKit.bold_font())
+	elif not small and entry.get("currency", "") == "fruits": tier_mark = ShopKit.text(Orchard.tier_word(tier).to_upper(), ShopKit.tile_text(10 if narrow else 11), INK_SOFT, ShopKit.bold_font())
+	elif not small: tier_mark = TierFrame.label(tier, ShopKit.tile_text(10 if narrow else 11), ShopKit.bold_font())
 	if tier_mark != null and not narrow: title_row.add_child(tier_mark)
 	var bottom := HBoxContainer.new()
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE

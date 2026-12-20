@@ -98,6 +98,22 @@ describe("the profile read", () => {
     // Fruits hide from an app that is too old for the shop, whatever the server flag says.
     expect(await read(a, "me", WITH_FRUITS, {})).not.toHaveProperty("fruits_earned");
   });
+  it("shows the ability pack a player reported, only for an owned ability and only while abilities are on", async () => {
+    const a = await create(), b = await create(); await befriend(a, b); await wear(b, { hat: "daisy" });
+    const ABILITIES = { ...ON, features: [...BASE, "ABILITIES_ENABLED"] };
+    const report = (back: unknown, revision = Date.now(), vars = ABILITIES) => call("/v1/pollen/back", "POST", b, { schema_version: 1, revision, back }, vars);
+    expect((await report("sleep:1", Date.now(), ON)).status).toBe(503);
+    expect((await report("sleep:1")).status).toBe(403);
+    expect((await report("nothing:1")).status).toBe(400);
+    await inPlayer(b, storage => { storage.sql.exec("UPDATE pollen_wallet SET data=json_set(data,'$.balance',100000) WHERE id=1"); });
+    expect((await call("/v1/pollen/spend", "POST", b, { schema_version: 1, idempotency_key: key(), kind: "ability", id: "sleep:1", expected_cost: 5000, xp: 0 }, ABILITIES)).status).toBe(200);
+    expect((await report("sleep:1")).status).toBe(200);
+    const seen = await read(a, b.player_id, ABILITIES);
+    expect(seen.outfit).toEqual({ h: (await digest(lookText({ hat: "daisy" }))).slice(0, 8), ids: { hat: "daisy", back: "sleep:1" } });
+    expect((await read(a, b.player_id, ON)).outfit.ids).toEqual({ hat: "daisy" });
+    expect((await report("", Date.now() + 5)).status).toBe(200);
+    expect((await read(a, b.player_id, ABILITIES)).outfit.ids).toEqual({ hat: "daisy" });
+  });
   it("shows a friend only what others see, with the favourite level and worn look, and never a money amount, purchase or partner", async () => {
     const a = await create(), b = await create(); await befriend(a, b); await play(b); await wear(b, { hat: "daisy" });
     await inPlayer(b, storage => { storage.sql.exec("UPDATE pollen_wallet SET data=json_set(data,'$.earned',777000) WHERE id=1"); });
