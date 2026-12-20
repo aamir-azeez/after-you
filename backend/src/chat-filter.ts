@@ -1,17 +1,18 @@
-import { blockedName, foldName } from "./name-filter";
+import { foldName } from "./name-filter";
 
 /**
  * The text checks for typed chat (typed-chat-routes.ts), in the order a message meets them:
  * - cleanChatText: the text as stored. NFC; control characters read as spaces; format characters (zero width, joiners,
  *   direction marks) removed, so they can neither hide a word nor reorder what the partner sees; at most two marks on a
  *   letter; spaces collapsed and trimmed; 1 to MAX_CHAT_CHARS code points.
- * - chatWordHit: the word filter every message passes, the one the names use. This module is its only chat caller, so
- *   when the name filter moves to its server-only library (train/name-filter-server) only these imports change.
+ * - the word check is name-filter.ts blockedName, called by the route; chat has no word list or engine of its own. When
+ *   the list secret is missing the route refuses typed messages with 503 name_filter_unavailable (calm retry, quick chat
+ *   unaffected); here foldName works from the rules file alone, so strictHit needs no list.
  * - strictHit: what a message to a player who is not a friend must also pass. "number": any digit or a run of number
  *   words, refused with no strike (game talk often has numbers). "ask": asks for contact or meeting ("add me", "how old"),
  *   refused with no strike. "contact": links, domains, "@", emails, typed share codes and outside app names, which count
  *   as a filter hit (safety.ts chatSend).
- * Cost: a few linear passes over at most 120 code points; the word filter's patterns are compiled at module load.
+ * Cost: a few linear passes over at most 120 code points; the word filter's patterns are compiled once per isolate and it reads at most MAX_INPUT (256) characters.
  */
 export const MAX_CHAT_CHARS = 120;
 export type StrictHit = "number" | "ask" | "contact";
@@ -24,9 +25,6 @@ export function cleanChatText(raw: unknown): string | null {
   const length = [...text].length;
   return length >= 1 && length <= MAX_CHAT_CHARS ? text : null;
 }
-
-/** Whether the word filter refuses the message. */
-export function chatWordHit(text: string): boolean { return blockedName(text); }
 
 /** Longest first, so a count reads "seventeen" as one word. */
 const NUMBER_WORDS = "seventeen|thirteen|fourteen|eighteen|nineteen|fifteen|sixteen|thousand|hundred|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|zero|three|seven|eight|four|five|nine|one|two|six|ten";

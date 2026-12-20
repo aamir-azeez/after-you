@@ -1,7 +1,8 @@
 import { ApiError, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, object, text, unwrap } from "./protocol";
 import { bearerDigest, json } from "./http";
 import { flags, type ServerVars } from "./flags";
-import { chatWordHit, cleanChatText, strictHit } from "./chat-filter";
+import { cleanChatText, strictHit } from "./chat-filter";
+import { blockedName, nameFilterReady, noteFilterUnavailable } from "./name-filter";
 import { checkAvailable, meaningCheck, type CheckVerdict } from "./chat-check";
 import { parsePlace, type Tier } from "./v2/typed-chat";
 import { roomLinkVersion } from "./room-links";
@@ -87,8 +88,10 @@ export async function routeRoomChat(request: Request, path: string, owner: strin
   const input = object(await boundedJson(request, 2048)); exactKeys(input, ["schema_version", "client_id", "text"], ["place"]);
   const clientId = text(input.client_id, IDEMPOTENCY_PATTERN), said = cleanChatText(input.text), place = parsePlace(input.place);
   if (said === null) throw new ApiError(400, "invalid_chat_text");
+  // No word list loaded: refuse before any state changes, so the player can simply retry. Quick chat never gets here.
+  if (!nameFilterReady()) { noteFilterUnavailable(); throw new ApiError(503, "name_filter_unavailable"); }
   const now = Date.now();
-  const gate = await profile.chatSend(owner, clientId, chatWordHit(said), now);
+  const gate = await profile.chatSend(owner, clientId, blockedName(said), now);
   if (!gate.ok) refused(gate);
   const strict = strictHit(said);
   // The meaning check runs only where its answer counts: never on a message the strict filter already refuses to a

@@ -5,12 +5,13 @@ import worker from "../src/index";
 import { configJson, withConfig } from "./config";
 import { JOIN_VERSIONS, RELAY_KEY } from "./relay-chain";
 import type { RoomSnapshotV2 } from "../src/v2/room";
-import { MAX_CHAT_CHARS, chatWordHit, cleanChatText, strictHit } from "../src/chat-filter";
+import { MAX_CHAT_CHARS, cleanChatText, strictHit } from "../src/chat-filter";
 import { readVerdict, resetCheckPause } from "../src/chat-check";
 import { TYPED_CHAT_HEADER, under13For } from "../src/typed-chat-routes";
 import { KEEP_MESSAGES, storeMessage } from "../src/v2/typed-chat";
+import { blockedName } from "../src/name-filter";
 import { recordPublicRoom } from "../src/v2/public-room";
-import vectors from "../../game/tests/fixtures/display_names/name_filter_vectors.json";
+import vectors from "./fixtures/name-filter-vectors.json";
 
 // Typed chat (typed-chat-routes.ts, v2/typed-chat.ts, chat-filter.ts, chat-check.ts, safety.ts chat*): the flag, the age
 // answer, tiers and who sees what, the filters and strikes, reports, polls, erasure and the meaning check. Synthetic ids only.
@@ -66,8 +67,9 @@ describe("the text checks", () => {
     for (const bad of ["", "   ", "\u200B", "x".repeat(MAX_CHAT_CHARS + 1), 5, null, ["hi"]]) expect(cleanChatText(bad), JSON.stringify(bad)).toBeNull();
   });
   it("use the names' word filter", () => {
-    expect(chatWordHit(vectors.blocked[0] as string)).toBe(true);
-    expect(chatWordHit("nice jump, see you at the bridge")).toBe(false);
+    expect(blockedName(vectors.blocked[0] as string)).toBe(true);
+    expect(blockedName("nice jump, see you at the bridge")).toBe(false);
+    expect(blockedName("x".repeat(MAX_CHAT_CHARS))).toBe(false);
   });
   it("refuse to strangers numbers, asks and contact, each for its reason, and let game talk through", () => {
     for (const said of ["my snapchat is bunny", "s n a p c h a t", "add me on d i s c o r d", "find me at bunny.com", "bunny dot com", "mail me at a@b", "friend-abcDEF123", "my ig is pip", "www bunny",
@@ -353,5 +355,28 @@ describe("the meaning check", () => {
     expect((await say(room, host, "hello again")).status).toBe(200);
     expect(calls).toBe(1);
     expect(await code(await say(room, host, "level 2"))).toBe("chat_filtered");
+  });
+});
+
+describe("with no word list", () => {
+  it("refuses typed messages with a retry code before any safety or room state is touched, and logs no text", async () => {
+    const { host, room } = await pair(true);
+    const saved = (env as unknown as Record<string, unknown>).NAME_FILTER_1;
+    delete (env as unknown as Record<string, unknown>).NAME_FILTER_1;
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((line: unknown) => { logged.push(String(line)); });
+    try {
+      vi.resetModules();
+      const routes = await import("../src/typed-chat-routes");
+      const request = new Request("https://after-you.test/x", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ schema_version: 1, client_id: key(), text: "secret hello" }) });
+      shared.CONFIG = configJson({ features });
+      await expect(routes.routeRoomChat(request, `/v2/rooms/${room.room_id}/chat`, host.player_id, shared as never)).rejects.toMatchObject({ status: 503, code: "name_filter_unavailable" });
+      expect(logged.join("\n")).toContain("name_filter_unavailable");
+      expect(logged.join("\n")).not.toContain("secret hello");
+    } finally {
+      spy.mockRestore();
+      (env as unknown as Record<string, unknown>).NAME_FILTER_1 = saved;
+      vi.resetModules();
+    }
   });
 });
