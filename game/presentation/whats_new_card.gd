@@ -176,7 +176,7 @@ const BESIDE := "beside"
 ## The dot on the Home button's corner and the tip under it, until the card opens.
 ## Placed ABOVE or BESIDE, the dot sits on the button's icon instead and the tip
 ## is a size smaller; place_tip() moves the tip later.
-static func mark_unseen(button: Control, version: String, placement: String = BELOW) -> void:
+static func mark_unseen(button: Control, version: String, placement: String = BELOW, with_tip: bool = true) -> void:
 	if button.get_node_or_null("WhatsNewDot") != null: return
 	# The game's one unread dot (kit/unread_dot.gd), here with the tip's own name and place.
 	var dot := UnreadDot.make()
@@ -199,6 +199,7 @@ static func mark_unseen(button: Control, version: String, placement: String = BE
 		dot.offset_top = -icon_size * 0.5 - 6.0
 		dot.offset_bottom = dot.offset_top + UnreadDot.SIDE
 	button.add_child(dot)
+	if not with_tip: return
 	# A small diamond, half covered by the tip, points at the button.
 	var pointer := Panel.new()
 	pointer.name = "WhatsNewPointer"
