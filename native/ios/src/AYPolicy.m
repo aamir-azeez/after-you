@@ -56,14 +56,10 @@ NSString *const AYLeftKind = @"match_partner_left";
 	return [NSString stringWithFormat:@"After You recovery details\nIdentity: %@\nRecovery code: %@", playerId, recoveryCode];
 }
 
-+ (NSString *)configErrorForKey:(NSString *)apiKey player:(NSString *)playerId mode:(NSString *)mode allowTestStore:(BOOL)allowTestStore {
-	// The bridge supplies the compile-time build flag; caller configuration cannot enable
-	// Test Store in a release build.
++ (NSString *)configErrorForKey:(NSString *)apiKey player:(NSString *)playerId mode:(NSString *)mode {
 	NSString *prefix = nil;
 	if ([mode isEqualToString:@"app_store"]) {
 		prefix = @"appl_";
-	} else if ([mode isEqualToString:@"test_store"] && allowTestStore) {
-		prefix = @"test_";
 	} else {
 		return @"unsupported_store";
 	}

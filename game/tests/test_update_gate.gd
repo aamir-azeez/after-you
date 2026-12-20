@@ -97,10 +97,10 @@ func _versions() -> void:
 
 func _channels() -> void:
 	var cases := [
-		[PlatformSupport.ANDROID, "google_play", "play"], [PlatformSupport.ANDROID, "test_store", "github"], [PlatformSupport.ANDROID, "tester_only", "github"],
+		[PlatformSupport.ANDROID, "google_play", "play"], [PlatformSupport.ANDROID, "github", "github"], [PlatformSupport.ANDROID, "tester_only", "github"],
 		[PlatformSupport.ANDROID, "", "dev"], [PlatformSupport.ANDROID, "app_store", "dev"],
-		[PlatformSupport.IOS, "app_store", "app_store"], [PlatformSupport.IOS, "test_store", "dev"], [PlatformSupport.IOS, "tester_only", "dev"], [PlatformSupport.IOS, "google_play", "dev"],
-		[PlatformSupport.DESKTOP, "google_play", "dev"], [PlatformSupport.DESKTOP, "test_store", "dev"], [PlatformSupport.DESKTOP, "app_store", "dev"]]
+		[PlatformSupport.IOS, "app_store", "app_store"], [PlatformSupport.IOS, "github", "dev"], [PlatformSupport.IOS, "tester_only", "dev"], [PlatformSupport.IOS, "google_play", "dev"],
+		[PlatformSupport.DESKTOP, "google_play", "dev"], [PlatformSupport.DESKTOP, "github", "dev"], [PlatformSupport.DESKTOP, "app_store", "dev"]]
 	for item: Array in cases:
 		_check(ClientIdentity.channel_for(item[0], item[1]) == item[2], "%s with %s is channel %s" % item)
 	_check(ClientIdentity.channel() == ClientIdentity.DEV, "This desktop test run is the dev channel")
@@ -521,7 +521,7 @@ func _screen() -> void:
 	for suffix: String in ["", ".tmp", ".backup"]:
 		if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
 	# A GitHub build updates from the latest release.
-	ClientIdentity.override_purchase_mode = "test_store"
+	ClientIdentity.override_purchase_mode = "github"
 	var github := await _app(path)
 	var tester: Node = github[1]
 	opened.clear()

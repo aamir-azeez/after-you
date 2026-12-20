@@ -198,7 +198,7 @@ runs:
         print("Store mode for this build:", config.get("purchase_mode"))
         # RevenueCat links only with a store mode and its key. The free build has neither, and
         # its App Privacy label says it collects no purchase history.
-        store = config.get("purchase_mode") in ("app_store", "test_store") and bool(config.get("revenuecat_public_key"))
+        store = config.get("purchase_mode") == "app_store" and bool(config.get("revenuecat_public_key"))
 
         presets_path = root / "export_presets.cfg"
         text = presets_path.read_text(encoding="utf-8").replace("\r\n", "\n")

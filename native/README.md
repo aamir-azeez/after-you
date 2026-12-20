@@ -64,12 +64,9 @@ The wrapper never grants an entitlement on cancellation, network error or native
 
 | Build | Mode | Public key | Entitlement | Product |
 | --- | --- | --- | --- | --- |
-| Debug APK | `test_store` | `test_` | `full_journey` | `full_journey_lifetime` |
 | Debug APK / Release APK / Release AAB | `google_play` | `goog_` | `full_journey_play` | `after_you_full_journey` |
 
-RevenueCat Test Store · Test checkout; no real money is charged.
-
-Solo play is unlocked through test purchases.
+The GitHub APK (`github`) and the tester-only debug APK (`tester_only`) configure no store and sell nothing.
 
 Secret `sk_` keys and mismatched keys are rejected. A process cannot switch store or identity after configuration; save a recovered identity securely and restart the app before reconfiguring it.
 

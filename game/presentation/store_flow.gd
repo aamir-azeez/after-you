@@ -26,7 +26,6 @@ const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const Purchases = preload("res://services/purchases.gd")
-const Typed = preload("res://services/typed_values.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Benefits = preload("res://presentation/full_journey_benefits.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
@@ -97,6 +96,7 @@ func show_paywall(manual_store: bool = false) -> void:
 	if not manual_store: store_from_settings = false
 	var card := _full_journey_card()
 	if not _play_store_enabled():
+		if PlatformSupport.play_listing_offered(): card.add_child(host._paragraph(PlayerCopy.PURCHASE_STORE_OFF,600))
 		add_store_elsewhere(card)
 		_add_store_back(card)
 		return
@@ -175,8 +175,6 @@ func _full_journey_card() -> VBoxContainer:
 		column.add_child(intro)
 	for panel: Dictionary in benefits.panels:
 		column.add_child(BenefitPanel.make(panel))
-	if Typed.equal(host.config.get("purchase_mode"), "test_store"):
-		column.add_child(host._paragraph(PlayerCopy.MAIN_38EAC523F08C,0))
 	return column
 
 ## The details column at its own height, up to what the screen leaves the card.
@@ -221,7 +219,6 @@ func _add_subscription_choices(card: VBoxContainer) -> void:
 
 func _subscription_terms() -> String:
 	match host.config.get("purchase_mode"):
-		"test_store": return PlayerCopy.SUBSCRIPTION_TERMS_TEST
 		"app_store": return PlayerCopy.SUBSCRIPTION_TERMS_APP_STORE
 	return PlayerCopy.SUBSCRIPTION_TERMS_PLAY
 

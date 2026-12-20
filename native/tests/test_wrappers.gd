@@ -56,8 +56,8 @@ func _run() -> void:
 	purchases._pending["synthetic"] = "configure"
 	purchases._on_result("synthetic", "configure", '{"schema_version":1,"entitlements":{"full_journey":{"active":false}}}')
 	check(not purchases.has_entitlement(), "Inactive entitlement must remain inactive.")
-	purchases._on_customer_info('{"schema_version":1,"mode":"test_store","entitlements":{"full_journey":{"active":true}}}')
-	check(not purchases.has_entitlement(), "Retained Test Store payload cannot unlock Play.")
+	purchases._on_customer_info('{"schema_version":1,"mode":"app_store","entitlements":{"full_journey":{"active":true}}}')
+	check(not purchases.has_entitlement(), "A retained payload from another store cannot unlock Play.")
 	purchases._on_customer_info(JSON.stringify(play_payload))
 	check(purchases.has_entitlement(), "Exact active Google Play product must reach the presentation cache.")
 	play_payload.entitlements.full_journey_play.active = false
@@ -70,7 +70,7 @@ func _run() -> void:
 	purchases._configuration = {"purchase_mode":"tester_only", "revenuecat_public_key":"", "entitlement_id":"full_journey"}
 	play_payload.entitlements.full_journey_play.active = true
 	purchases._on_customer_info(JSON.stringify(play_payload))
-	check(not purchases.has_entitlement(), "Tester-only mode cannot consume stale Play or Test Store SDK access.")
+	check(not purchases.has_entitlement(), "Tester-only mode cannot consume stale Play SDK access.")
 	var clipboard_native := SyntheticClipboardNative.new()
 	secrets._native = clipboard_native
 	var copy_id: String = secrets.copy_recovery("i".repeat(22), "r".repeat(43))

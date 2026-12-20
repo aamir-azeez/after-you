@@ -4,8 +4,8 @@ extends RefCounted
 ## outdated build to update (services/app_status.gd) and later refuse one on a route
 ## it would break. No player identity is involved.
 ##
-## Channels: Google Play builds are "play"; the GitHub tester APK (RevenueCat Test
-## Store) and tester-only debug APKs are "github"; App Store builds are "app_store".
+## Channels: Google Play builds are "play"; the GitHub APK (no purchases) and tester-only
+## debug APKs are "github"; App Store builds are "app_store".
 ## Everything else is "dev" and is never gated: desktop runs (tests, captures, the
 ## editor) and iOS builds without App Store purchases. An iOS build never names Play
 ## or GitHub.
@@ -35,7 +35,7 @@ static func version() -> String:
 static func channel_for(platform: String, purchase_mode: String) -> String:
 	if platform == PlatformSupport.ANDROID:
 		if purchase_mode == "google_play": return PLAY
-		if purchase_mode in ["test_store", "tester_only"]: return GITHUB
+		if purchase_mode in ["github", "tester_only"]: return GITHUB
 	if platform == PlatformSupport.IOS and purchase_mode == "app_store": return APP_STORE
 	return DEV
 

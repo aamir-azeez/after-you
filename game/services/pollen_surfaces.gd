@@ -12,7 +12,7 @@ extends RefCounted
 ## - bundles_visible: the Pollen store and its bundles, the + on the balance
 ##   chip and the short card's "Get Pollen" link. Only a Google Play build or an
 ##   App Store build with its store key sells them: real Pollen comes only from
-##   real store purchases, so the Test Store build and a free iOS build never
+##   real store purchases, so the GitHub APK and a free iOS build never
 ##   show them. The server decides per store (services/relay_online_session.gd
 ##   bundles_supported).
 ## - full_journey_visible: Pollen words that name Full Journey. The monthly

@@ -281,7 +281,7 @@ func _test_store_offers() -> void:
 	var packages: Array=chosen.get("packages",[])
 	_check(chosen.get("offering_id")=="journey" and packages.size()==2 and packages[0].id=="$rc_monthly" and packages[0].period=="month" and packages[0].price=="AED 3.69" and packages[0].offering_id=="journey" and packages[1].id=="$rc_annual" and packages[1].period=="year" and packages[1].price=="AED 36.99","Native offer shape keeps the monthly then yearly package IDs and exact store-formatted prices")
 	_check(not packages.any(func(item: Dictionary) -> bool: return item.type=="LIFETIME"),"The old one-time package is never offered again")
-	_check(Purchases.select_subscription_offer(offer,{"purchase_mode":"test_store","entitlement_id":"full_journey"}).is_empty(),"Play subscription products are never offered by the Test Store build")
+	_check(Purchases.select_subscription_offer(offer,{"purchase_mode":"github","entitlement_id":"full_journey"}).is_empty(),"Play subscription products are never offered by the GitHub build")
 	offer.offerings[0].packages[2].product_id="some_other_product"
 	packages=Purchases.select_subscription_offer(offer,play).get("packages",[])
 	_check(packages.size()==1 and packages[0].period=="year","A package the entitlement check would not admit is left out")

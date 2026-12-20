@@ -2,12 +2,9 @@ package com.aamirazeez.afteryou.nativebridge
 
 /** Validation only: this class never grants an entitlement. */
 internal object BridgePolicy {
-    fun configError(apiKey: String, playerId: String, mode: String, allowTestStore: Boolean = false): String? {
-        // The bridge supplies the compile-time ALLOW_TEST_STORE flag (on only in the GitHub
-        // Test Store build); caller configuration cannot enable Test Store anywhere else.
-        val prefix = when {
-            mode == "google_play" -> "goog_"
-            mode == "test_store" && allowTestStore -> "test_"
+    fun configError(apiKey: String, playerId: String, mode: String): String? {
+        val prefix = when (mode) {
+            "google_play" -> "goog_"
             else -> return "unsupported_store"
         }
         if (!playerId.matches(Regex("[A-Za-z0-9_-]{8,128}"))) return "invalid_player_id"

@@ -6,33 +6,17 @@ import org.junit.Test
 class BridgePolicyTest {
     private val playerId = "player_0123456789"
 
-    @Test fun releaseRejectsTestStoreAndNoBuildConfiguresTesterOnly() {
+    @Test fun onlyGooglePlayConfiguresAStore() {
         listOf("test_placeholder", "goog_placeholder", "", "sk_placeholder").forEach { key ->
-            assertEquals("unsupported_store", BridgePolicy.configError(key, playerId, "test_store"))
-            assertEquals("unsupported_store", BridgePolicy.configError(key, playerId, "test_store", false))
-            listOf(false, true).forEach { debug ->
-                assertEquals("unsupported_store", BridgePolicy.configError(key, playerId, "tester_only", debug))
+            listOf("github", "tester_only").forEach { mode ->
+                assertEquals("unsupported_store", BridgePolicy.configError(key, playerId, mode))
             }
         }
     }
 
     @Test fun acceptsOnlyMatchingPublicStoreKey() {
-        listOf(false, true).forEach { debug ->
-            assertNull(BridgePolicy.configError("goog_placeholder", playerId, "google_play", debug))
-            assertEquals("store_key_mismatch", BridgePolicy.configError("test_placeholder", playerId, "google_play", debug))
-        }
-        assertNull(BridgePolicy.configError("test_placeholder", playerId, "test_store", true))
-        assertEquals("store_key_mismatch", BridgePolicy.configError("goog_placeholder", playerId, "test_store", true))
-    }
-
-    @Test fun debugTestStoreStillRequiresExactModeAndCompletePublicConfiguration() {
-        assertEquals("store_key_mismatch", BridgePolicy.configError("sk_placeholder", playerId, "test_store", true))
-        assertEquals("store_key_mismatch", BridgePolicy.configError("TEST_placeholder", playerId, "test_store", true))
-        assertEquals("unsupported_store", BridgePolicy.configError("test_placeholder", playerId, "TEST_STORE", true))
-        assertEquals("invalid_player_id", BridgePolicy.configError("test_placeholder", "person@example.test", "test_store", true))
-        listOf("", "test_short", "test_bad key!", "test_" + "x".repeat(252)).forEach { key ->
-            assertEquals("invalid_public_key", BridgePolicy.configError(key, playerId, "test_store", true))
-        }
+        assertNull(BridgePolicy.configError("goog_placeholder", playerId, "google_play"))
+        assertEquals("store_key_mismatch", BridgePolicy.configError("test_placeholder", playerId, "google_play"))
     }
 
     @Test fun secretKeysAndUnimplementedStoresAreRejected() {
@@ -47,7 +31,7 @@ class BridgePolicyTest {
     }
 
     @Test fun aRejectedStoreDoesNotPoisonLaterValidPlayConfiguration() {
-        assertEquals("unsupported_store", BridgePolicy.configError("test_placeholder", playerId, "test_store"))
+        assertEquals("unsupported_store", BridgePolicy.configError("test_placeholder", playerId, "github"))
         assertNull(BridgePolicy.sdkStateError(false, false))
         assertNull(BridgePolicy.configError("goog_placeholder", playerId, "google_play"))
         assertNull(BridgePolicy.sdkStateError(true, true))

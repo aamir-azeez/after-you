@@ -14,7 +14,7 @@ const PlatformSupport = preload("res://services/platform_support.gd")
 const StoreSupport = preload("res://services/store_support.gd")
 
 const PLAY := {"purchase_mode":"google_play","entitlement_id":"full_journey_play"}
-const TEST := {"purchase_mode":"test_store","entitlement_id":"full_journey"}
+const GITHUB := {"purchase_mode":"github","entitlement_id":"full_journey"}
 const NOW_MS := 1_800_000_000_000
 
 class RestoreProbe extends Purchases:
@@ -75,20 +75,12 @@ func _entitlement_states() -> void:
 		_check(Purchases.entitled_for_configuration(info, PLAY) == state[2], "Play access for %s" % state[0])
 		_check(Purchases.subscribed_for_configuration(info, PLAY) == state[3], "Manage subscription applies to %s only when it is a subscription" % state[0])
 	for product: String in ["after_you_full_journey_weekly", "full_journey_monthly", "after_you_full_journey_monthly_extra", ""]:
-		_check(not Purchases.entitled_for_configuration(payload(play_entry(product, true, null)), PLAY), "An unknown or Test Store product cannot unlock Play: " + product)
+		_check(not Purchases.entitled_for_configuration(payload(play_entry(product, true, null)), PLAY), "An unknown product cannot unlock Play: " + product)
 	var promotional := play_entry("after_you_full_journey_monthly", true, null)
 	promotional.store = "PROMOTIONAL"
 	_check(not Purchases.entitled_for_configuration(payload(promotional), PLAY), "A promotional grant still needs the separate reviewer check")
-	var test_monthly := {"active":true,"store":"TEST_STORE","product_id":Purchases.TEST_SUBSCRIPTIONS[0]}
-	_check(Purchases.entitled_for_configuration(payload(test_monthly, "test_store", "full_journey"), TEST), "A Test Store monthly subscription unlocks the Test Store build")
-	test_monthly.product_id = Purchases.TEST_SUBSCRIPTIONS[1]
-	_check(Purchases.entitled_for_configuration(payload(test_monthly, "test_store", "full_journey"), TEST), "A Test Store yearly subscription unlocks the Test Store build")
-	test_monthly.product_id = Purchases.TEST_PRODUCT
-	_check(Purchases.entitled_for_configuration(payload(test_monthly, "test_store", "full_journey"), TEST) and not Purchases.subscribed_for_configuration(payload(test_monthly, "test_store", "full_journey"), TEST), "Earlier Test Store one-time testers keep access")
-	test_monthly.product_id = "after_you_full_journey_monthly"
-	_check(not Purchases.entitled_for_configuration(payload(test_monthly, "test_store", "full_journey"), TEST), "A Play product name cannot unlock the Test Store build")
-	test_monthly.product_id = Purchases.TEST_SUBSCRIPTIONS[0]
-	_check(not Purchases.entitled_for_configuration(payload(test_monthly, "test_store", "full_journey"), PLAY), "A Test Store subscription never unlocks the Play build")
+	# The GitHub APK has no store: no receipt, even a Play one, unlocks it.
+	_check(not Purchases.entitled_for_configuration(payload(play_entry("after_you_full_journey_monthly", true, null), "google_play", "full_journey"), GITHUB), "No receipt unlocks the GitHub APK")
 	for value: Variant in [null, 7, ["after_you_full_journey_monthly"]]:
 		_check(Purchases.store_product(value).is_empty(), "A malformed product ID never matches: %s" % str(value))
 
