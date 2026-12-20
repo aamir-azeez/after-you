@@ -4202,6 +4202,8 @@ func _show_paused(previous: String) -> void:
 	_card_home(true)
 	if not _solo_replay_only and not _solo_replay_context_error:
 		controls.card_back(_leave, PlayerCopy.CARD_BACK_LOBBY if online_session != null else PlayerCopy.CARD_BACK_CHAPTERS)
+	# Last: the title centres on the full card width, with the squares (one or two) and any Report flag counted.
+	controls.centre_card_title()
 
 ## Watching this turn back from its review card (Preview), as against a saved
 ## pair or replay: the turn is still this screen's to keep or retry.
