@@ -240,6 +240,11 @@ func _river_material(rect: Array) -> Material:
 	var made: Material = waters.look.flood_material(waters.body_of(rect), Vector2(float(rect[0]) * 0.01, float(rect[1]) * 0.01))
 	return made if made != null else Props._falls_material()
 
+## The drawn face of the body of water over terrain point `at` (m), where it stands now; NAN over none.
+func water_face(at: Vector3) -> float:
+	var body: Variant = waters.bodies.get(waters.body_under(Vector2(at.x, at.z) * 100.0))
+	return (body as Node3D).position.y if body is Node3D and is_instance_valid(body) else NAN
+
 func _forget_stage() -> void:
 	pass
 

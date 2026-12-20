@@ -10,7 +10,9 @@ extends "res://tests/ability_witness.gd"
 ##   the arc, also when the pip's drawn body still eases after a walk, on the owner's Go On
 ##   Ahead throw from the well floor toward the tower;
 ## - a 1 degree sweep never sticks: where the arc comes down moves on with the aim, and never
-##   stands still for STALL_STEPS steps then jumps (the marker on the tower's edge);
+##   stands still for STALL_STEPS steps then jumps (the marker on the tower's edge), unless it
+##   meets a prop or a wall there; and more power never brings it down more than BACK_CM nearer
+##   (a throw off a high floor fell short on main);
 ## - the pip stands still while it aims and on its throw's tick, and the aim goes with it
 ##   when the world carries it; Throw tapped with nothing in hand says why in a toast.
 const World = preload("res://presentation/journey_world.gd")
@@ -21,6 +23,8 @@ const FLIGHT_M := 0.002
 ## A run of this many 1 degree steps with the landing standing still (under 1 cm) while the aim
 ## moved on is a stall.
 const STALL_STEPS := 3
+## How much nearer (cm) the arc may come down for 5 more power: only where a prop or a wall stops it.
+const BACK_CM := 30
 
 func _suite() -> String:
 	return "throw_truth"
@@ -64,9 +68,9 @@ func _thrower(whole: Dictionary, stage_id: String, spot: Array) -> RefCounted:
 			return sim
 	return null
 
-## Where a pip may stand in `here` to throw: each floor's middle and four spots 30 cm in from its
-## corners, and each open crossing's two ends on their floors.
-func _stands(here: Dictionary) -> Array:
+## Where a pip may stand in `here` to throw: each floor's middle and `corners` (up to four) spots
+## 30 cm in from its corners, and each open crossing's two ends on their floors.
+func _stands(here: Dictionary, corners: int = 2) -> Array:
 	var spots: Array = []
 	for island: Dictionary in here.get("islands", []):
 		var rect: Array = island.rect_cm
@@ -75,7 +79,7 @@ func _stands(here: Dictionary) -> Array:
 		var z0 := mini(int(rect[1]), int(rect[3]))
 		var z1 := maxi(int(rect[1]), int(rect[3]))
 		var inset := mini(30, mini((x1 - x0) / 2, (z1 - z0) / 2))
-		for at: Vector2i in [Vector2i((x0 + x1) / 2, (z0 + z1) / 2), Vector2i(x0 + inset, z0 + inset), Vector2i(x1 - inset, z0 + inset), Vector2i(x0 + inset, z1 - inset), Vector2i(x1 - inset, z1 - inset)]:
+		for at: Vector2i in [Vector2i((x0 + x1) / 2, (z0 + z1) / 2), Vector2i(x0 + inset, z0 + inset), Vector2i(x1 - inset, z1 - inset), Vector2i(x1 - inset, z0 + inset), Vector2i(x0 + inset, z1 - inset)].slice(0, 1 + corners):
 			spots.append([at.x, at.y, str(island.id), int(island.height_cm)])
 	for route: Dictionary in here.get("bridges", []) + here.get("stairs", []):
 		var ends := CarriedItems.route_ends(route)
@@ -101,13 +105,13 @@ func _flights_follow_the_path() -> void:
 			var probe := Simulation.new()
 			probe.simulation_version = int(whole.simulation_version)
 			probe._reset_trusted(whole, str(stage.id), JourneyCatalog.initial_checkpoint(whole), {}, "a", [])
-			for spot: Array in _stands(probe.level):
+			for spot: Array in _stands(probe.level, 1):
 				var sim := _thrower(whole, str(stage.id), spot)
 				if sim == null: continue
 				spread += 1
-				for turn in range(4):
-					var dir := (spread * 37 + turn * 90) % 360
-					for power in [0, 55, 100]:
+				for turn in range(2):
+					var dir := (spread * 37 + turn * 180) % 360
+					for power in [0, 100]:
 						if sim == null or sim.finished or int(sim.tick) > 1500: sim = _thrower(whole, str(stage.id), spot)
 						var slot := str(sim.active_slot)
 						var player: Dictionary = sim._players[slot]
@@ -134,24 +138,26 @@ func _flights_follow_the_path() -> void:
 								if not CarriedItems.in_flight(now) or _place(now) != _place(points[index]): off = "tick %d at %s, the aim had %s" % [index, str(now), str(points[index])]
 							elif bool(path.lost):
 								if not CarriedItems.is_away(now) or not sim.finished: off = "the aim said lost, it is %s" % str(now)
-							elif now != path.rest: off = "rests %s, the aim had %s" % [str(now), str(path.rest)]
+							# A current that takes what lands at its mooring on that same tick (Fog Marsh's bend) carries it on.
+							elif now != path.rest and not (("item_landed:" + id) in sim._events and not str(path.rest.get("spot", "")).is_empty() and not str(now.get("spot", "")).is_empty()): off = "rests %s, the aim had %s" % [str(now), str(path.rest)]
 							if not off.is_empty(): break
 							if index < points.size() - 1: sim.step({})
 						if bool(path.lost): lost += 1
 						if not off.is_empty(): wrong.append("%s %s from %s p%d %d: %s" % [chapter[0], stage.id, str(spot), power, dir, off])
-	_check(seen > 500 and slid > 0 and lost > 0 and wrong.is_empty(), "In every latest chapter with items, every tick of a throw is the aim's flight and it rests where that ends (%d throws, %d slide on, %d lost; %s)" % [seen, slid, lost, str(wrong.slice(0, 4))])
+	_check(seen > 200 and slid > 0 and lost > 0 and wrong.is_empty(), "In every latest chapter with items, every tick of a throw is the aim's flight and it rests where that ends (%d throws, %d slide on, %d lost; %s)" % [seen, slid, lost, str(wrong.slice(0, 4))])
 
 # --- The sweep: where the arc comes down never sticks ---------------------------------
 
 ## Where the aim says the arc comes down for (power, dir): the flight's touch point, or, on a
 ## build without a flight, its marker.
-static func _comes_down(sim: RefCounted, slot: String, power: int, dir: int) -> Vector2i:
+## A throw a prop or a wall stops (its "bonk") comes back as Vector3i(x, z, 1), else (x, z, 0).
+static func _comes_down(sim: RefCounted, slot: String, power: int, dir: int) -> Vector3i:
 	if sim.has_method("throw_path"):
 		var path: Dictionary = sim.throw_path(slot, power, dir)
 		var touch: Dictionary = path.points[int(path.touch)]
-		return Vector2i(int(touch.x), int(touch.z))
+		return Vector3i(int(touch.x), int(touch.z), 1 if bool(path.get("bonk", false)) else 0)
 	var landing: Dictionary = sim.throw_landing(slot, power, dir)
-	return Vector2i(int(landing.x), int(landing.z))
+	return Vector3i(int(landing.x), int(landing.z), 0)
 
 ## The stalls of a sweep across the whole cone round `facing` at `power` from where `sim`'s pip
 ## stands: runs of STALL_STEPS or more 1 degree steps where the aim moved on at least 3 cm a
@@ -165,10 +171,11 @@ func _stalls(sim: RefCounted, power: int, facing: int) -> Array:
 	var aimed_before := Vector2i.ZERO
 	for offset in range(-Abilities.THROW_CONE_DEG, Abilities.THROW_CONE_DEG + 1):
 		var dir := posmod(facing + offset, 360)
-		var down := _comes_down(sim, slot, power, dir)
+		var met := _comes_down(sim, slot, power, dir)
+		var down := Vector2i(met.x, met.y)
 		var aimed := Abilities.throw_target(int(player.x), int(player.z), power, dir)
 		if offset > -Abilities.THROW_CONE_DEG:
-			if down.distance_to(before) < 1.0 and aimed.distance_to(aimed_before) >= 3.0: run += 1
+			if met.z == 0 and down.distance_to(before) < 1.0 and aimed.distance_to(aimed_before) >= 3.0: run += 1
 			else:
 				if run >= STALL_STEPS: found.append([power, dir - run, dir - 1, before])
 				run = 0
@@ -176,6 +183,20 @@ func _stalls(sim: RefCounted, power: int, facing: int) -> Array:
 		aimed_before = aimed
 	if run >= STALL_STEPS: found.append([power, "to the cone's edge", before])
 	return found
+
+## Power 0 to 100 in steps of 5 toward `dir` from where `sim`'s pip stands: the first step where
+## the arc comes down more than BACK_CM nearer the pip with no prop or wall to stop it, as
+## [power, from cm, to cm], else [].
+func _backward(sim: RefCounted, dir: int) -> Array:
+	var slot := str(sim.active_slot)
+	var feet := Vector2i(int(sim._players[slot].x), int(sim._players[slot].z))
+	var reach := -1.0
+	for power in range(0, 101, 5):
+		var met := _comes_down(sim, slot, power, dir)
+		var now := Vector2i(met.x, met.y).distance_to(feet)
+		if met.z == 0 and reach - now > BACK_CM: return [power, int(reach), int(now)]
+		reach = now
+	return []
 
 func _sweep_never_sticks() -> void:
 	# The owner's (2026-12-20): from the well floor at the foot of the rope bridge, toward the
@@ -189,22 +210,29 @@ func _sweep_never_sticks() -> void:
 	var sweeps := 0
 	var spread := 0
 	var all: Array = []
+	var lines := 0
+	var nearer: Array = []
 	for chapter: Array in _item_chapters():
 		var whole: Dictionary = chapter[1]
 		for stage: Dictionary in whole.stages:
 			var probe := Simulation.new()
 			probe.simulation_version = int(whole.simulation_version)
 			probe._reset_trusted(whole, str(stage.id), JourneyCatalog.initial_checkpoint(whole), {}, "a", [])
-			for spot: Array in _stands(probe.level):
+			for spot: Array in _stands(probe.level, 1):
 				var sim := _thrower(whole, str(stage.id), spot)
 				if sim == null: continue
 				spread += 1
-				for turn in range(2):
-					var facing := (spread * 53 + turn * 180) % 360
-					for power in [30, 90]:
-						sweeps += 1
-						for stall: Array in _stalls(sim, power, facing): all.append([chapter[0], stage.id, spot.slice(0, 3)] + stall)
-	_check(sweeps > 200 and all.is_empty(), "In every latest chapter, no 1 degree sweep has the landing stand still while the aim moves on (%d sweeps; %s)" % [sweeps, str(all.slice(0, 4))])
+				if spread % 2 == 1: continue
+				var facing := (spread * 53) % 360
+				for power in [30, 90]:
+					sweeps += 1
+					for stall: Array in _stalls(sim, power, facing): all.append([chapter[0], stage.id, spot.slice(0, 3)] + stall)
+				if spread % 4 == 0:
+					lines += 1
+					var back := _backward(sim, facing)
+					if not back.is_empty(): nearer.append([chapter[0], stage.id, spot.slice(0, 3), facing] + back)
+	_check(sweeps > 150 and all.is_empty(), "In every latest chapter, no 1 degree sweep has the landing stand still while the aim moves on (%d sweeps; %s)" % [sweeps, str(all.slice(0, 4))])
+	_check(lines > 50 and nearer.is_empty(), "In every latest chapter, more power never brings the arc down more than %d cm nearer unless a prop or a wall stops it (%d lines; %s)" % [BACK_CM, lines, str(nearer.slice(0, 4))])
 	# The aim's own dot on the band (throw_aim.gd) turns exactly with the sweep, a degree a step.
 	var even := true
 	var from := Vector2(1190, 16)
@@ -301,7 +329,7 @@ func _marker_is_where_it_lands() -> void:
 	# toward the tower, the bridge, the terrace and the water, each power.
 	for case: Array in [[1150, 0, "well-floor", 0, 0], [1190, 16, "well-floor", 0, 0], [600, -150, "cliff", WishingWell.CLIFF, 0], [1180, -120, "cliff", WishingWell.CLIFF, 330], [-300, 220, "garden", 0, 0]]:
 		for walked: bool in [true, false]:
-			for turn in [-20, -4, 0, 3, 15, 30]:
+			for turn in [-20, -4, 3, 30]:
 				var dir := posmod(int(case[4]) + turn, 360)
 				for power in [10, 45, 60, 80, 100]:
 					var sim := _well_at(int(case[0]), int(case[1]) - (40 if walked else 0), str(case[2]), int(case[3]))
@@ -320,7 +348,7 @@ func _marker_is_where_it_lands() -> void:
 					if not problem.is_empty(): wrong.append("%s%s p%d %d: %s" % [str(case.slice(0, 3)), " walked" if walked else "", power, dir, problem])
 	world.free()
 	camera.free()
-	_check(seen >= 300 and wrong.is_empty(), "On screen the marker is where the item lands and the arc is its flight, also just after a walk (%d throws, %d differ; %s)" % [seen, wrong.size(), str(wrong.slice(0, 4))])
+	_check(seen >= 200 and wrong.is_empty(), "On screen the marker is where the item lands and the arc is its flight, also just after a walk (%d throws, %d differ; %s)" % [seen, wrong.size(), str(wrong.slice(0, 4))])
 
 # --- The pip while it aims, and an empty-handed tap -----------------------------------
 

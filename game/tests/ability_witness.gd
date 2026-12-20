@@ -752,13 +752,11 @@ func _throws_land_where_they_come_down() -> void:
 						seen += 1
 						var shown: Dictionary = sim.throw_landing(slot, power, dir)
 						if not bool(shown.lost): continue
-						var player: Dictionary = sim._players[slot]
-						var from := {"x": int(player.x), "z": int(player.z), "height": int(player.height) + CarriedItems.THROW_LIFT_CM}
-						var ticks := Abilities.throw_ticks(power)
-						for tick in range(1, ticks + 1):
+						var points: Array = sim.throw_path(slot, power, dir).points
+						for tick in range(1, points.size()):
 							# Coming down: past the arc's top.
-							if tick * 8 * CarriedItems.THROW_ARC_CM <= ticks * (4 * CarriedItems.THROW_ARC_CM + int(shown.height) - int(from.height)): continue
-							var at: Dictionary = CarriedItems.flying(from, shown, tick, ticks)
+							var at: Dictionary = points[tick]
+							if int(at.height) >= int(points[tick - 1].height): continue
 							# 2 cm for the flight's whole-tick steps against the plan's whole centimetres.
 							var under: Array = floors.filter(func(floor: Dictionary) -> bool: return int(at.height) < int(floor.height) - 2 and Navigation.inside(Vector2i(int(at.x), int(at.z)), floor.rect))
 							if not under.is_empty():
