@@ -5,11 +5,10 @@ extends RefCounted
 ##
 ## A username is 3 to 18 of A-Z a-z 0-9 . _ -, starts and ends with a letter
 ## or digit, never has two symbols in a row, holds at least one letter (never
-## only numbers), passes the word list
-## (services/name_filter.gd) and is not one the game keeps for itself. It is
+## only numbers) and is not one the game keeps for itself. The word list is the
+## server's alone (it answers username_refused). It is
 ## shown with its capitals; the friend code is friend-<the name in lowercase>.
 ## The server is the authority: it also says when a name is taken.
-const NameFilter = preload("res://services/name_filter.gd")
 const HiddenNames = preload("res://services/hidden_names.gd")
 
 const RULES_PATH := "res://content/username_rules.json"
@@ -25,7 +24,7 @@ static var _shape: RegEx = null
 static var _allowed: RegEx = null
 
 ## What is wrong with a name: "" when nothing, "length", "characters",
-## "symbols", "username_numbers" (no letter in it), "username_refused" (the word list) or "username_reserved".
+## "symbols", "username_numbers" (no letter in it) or "username_reserved".
 ## `own_alias`: the player's own short name (friend_alias), which they may take
 ## although the game keeps it.
 static func problem(name: String, own_alias: String = "") -> String:
@@ -34,7 +33,6 @@ static func problem(name: String, own_alias: String = "") -> String:
 	if _allowed.search(name) == null: return "characters"
 	if _shape.search(name) == null: return "symbols"
 	if numbers_only(name): return "username_numbers"
-	if NameFilter.blocked(name): return "username_refused"
 	if reserved(name) and not (not own_alias.is_empty() and name.to_lower() == own_alias): return "username_reserved"
 	return ""
 
@@ -57,14 +55,15 @@ static func shaped(value: Variant) -> bool:
 	_compile()
 	return _shape.search(value) != null
 
-## A username from the server or a friends row, shown only when it still passes
-## the shape and the word list, and not one this player reported as a bad name.
+## A username from the server or a friends row (which has already passed the
+## server's word list), shown only when it has the shape, and not one this player
+## reported as a bad name.
 static func valid_remote(value: Variant) -> bool:
 	return valid_own(value) and not HiddenNames.has(value)
 
 ## The same for the player's own username, which a name they once reported never hides.
 static func valid_own(value: Variant) -> bool:
-	return shaped(value) and not NameFilter.blocked(value)
+	return shaped(value)
 
 ## Kept for the game (username_rules.json): the fold (lowercase, symbols and
 ## trailing digits removed), the names inside, and the share code prefixes.

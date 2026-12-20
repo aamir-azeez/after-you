@@ -174,12 +174,11 @@ describe("display name rules", () => {
   });
 
   it("refuse block-listed names through case, marks, swaps and spacing, and pass words that only contain them", () => {
-    for (const name of ["N1gger", "n i g g e r", "F4GGOT", "Kike", "Spic Lord", "Hitler", "KKK fan", "Sieg Heil", "Nazi", "c00n", "P\u00e1k\u00ed", "big_slut", "kys",
-      "Nazi!", "Hitler!", "Kys!", "Rape!", "Nazi0", "N a z i", "n.a.z.i", "n\u0430zi", "h\u0456tler", "sluuut"]) {
+    for (const name of ["Bl0rf", "b l o r f", "GNARQ", "Skree bs", "Zok 2", "big_plim", "p.l.i.m", "wuzzl3", "\u0432lorf", "Plim!", "Gnarq0", "plimmm"]) {
       expect(blockedName(name), name).toBe(true);
       expect(cleanDisplayName(name), name).toEqual({ ok: false, code: "display_name_refused" });
     }
-    for (const name of ["Scunthorpe", "Raccoon", "Cocoon", "Tycoon", "Spice", "Therapist", "Grape", "Pakistan", "Nazir", "Japan", "Wopper", "Kite 41", "Lantern 27", "Dickens", "Classic", "Kirk Kelly", "Sussex", "Shitake Tea"]) {
+    for (const name of ["Plimsoll", "Plimm", "Ablorfy", "Wuzzlee", "Rab Lorf", "Blor Fight", "Kite 41", "Lantern 27", "Zok 3", "Plum", "Skree"]) {
       expect(blockedName(name), name).toBe(false);
       expect(cleanDisplayName(name), name).toMatchObject({ ok: true });
     }
@@ -187,7 +186,7 @@ describe("display name rules", () => {
 
   it("are checked again whenever a stored name is served", () => {
     expect(shownName("Maya")).toBe("Maya");
-    expect(shownName("Spic Lord")).toBeNull();
+    expect(shownName("Gnarq Lord")).toBeNull();
     expect(shownName(" Maya")).toBeNull();
     expect(shownName(7)).toBeNull();
     expect(shownName(null)).toBeNull();
@@ -222,7 +221,7 @@ describe("PUT /v1/profile/name", () => {
       expect(await failure(await call("/v1/profile/name", "PUT", account, body)), JSON.stringify(body)).toEqual({ status: 400, body: { error: { code: "invalid_display_name", retryable: false } } });
     }
     expect(await failure(await setName(account, "Kai\u200b"))).toEqual({ status: 400, body: { error: { code: "invalid_display_name", retryable: false } } });
-    expect(await failure(await setName(account, "Hitler"))).toEqual({ status: 422, body: { error: { code: "display_name_refused", retryable: false } } });
+    expect(await failure(await setName(account, "Blorf"))).toEqual({ status: 422, body: { error: { code: "display_name_refused", retryable: false } } });
     expect((await identityOf(account))?.display_name).toBe("Maya");
     // A revision more than a day ahead of the server's clock would make every later change stale.
     expect(await failure(await setName(account, "Kai", Number.MAX_SAFE_INTEGER))).toEqual({ status: 400, body: { error: { code: "invalid_display_name", retryable: false } } });
@@ -341,8 +340,8 @@ describe("the friends page", () => {
     // An anonymous friend reads null, and a name the list now refuses is served as null.
     expect((await setName(b, null)).status).toBe(200);
     expect((await friends(a)).friends.find(row => row.player_id === b.player_id)?.display_name).toBeNull();
-    await editIdentity(b, identity => { identity.display_name = "Spic Lord"; });
-    await editIdentity(a, identity => { identity.display_name = "Hitler"; });
+    await editIdentity(b, identity => { identity.display_name = "Gnarq Lord"; });
+    await editIdentity(a, identity => { identity.display_name = "Blorf"; });
     const rechecked = await friends(a);
     expect(rechecked.display_name).toBeNull();
     expect(rechecked.friends.find(row => row.player_id === b.player_id)?.display_name).toBeNull();

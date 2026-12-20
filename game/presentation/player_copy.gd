@@ -127,6 +127,7 @@ const DISPLAY_NAME_ERRORS := {
 	"characters": "Use letters, numbers and spaces.",
 	"invalid_display_name": "Use letters, numbers and spaces.",
 	"display_name_refused": "That name isn't allowed. Try another.",
+	"name_needs_server": "Names are checked online. Connect and try again.",
 	"display_name_limited": "You've changed your name a few times lately. Try again in a little while.",
 	"display_name_locked": "You can't set a name right now. You can still keep your " + CREATURE + " name.",
 	"pollen_short": "You need more Pollen for this change. Keeping your " + CREATURE + " name is always free.",
@@ -4103,3 +4104,15 @@ const PEOPLE_VIEW := "View"
 const PEOPLE_PARTNER := "Your partner"
 const PEOPLE_OTHER_PAIR := "Other pair"
 const PEOPLE_FAILED := "That didn't work. Try again in a moment."
+
+# Quick chat (services/quick_chat.gd, presentation/quick_chat_picker.gd).
+const QUICK_CHAT_BUTTON := "Quick chat"
+const QUICK_CHAT_TITLE := "Say something"
+const QUICK_CHAT_WAIT_TITLE := "Wait how long?"
+const QUICK_CHAT_OFF_TOAST := "Quick chat is off. Turn it on in Settings."
+const QUICK_CHAT_COOLDOWN_TOAST := "Wait a moment."
+const QUICK_CHAT_FULL_TOAST := "That's all the lines for this turn."
+const QUICK_CHAT_ADD_LINE := "Add a line"
+const QUICK_CHAT_CLOSE := "Close"
+const SETTINGS_QUICK_CHAT := "Show quick chat"
+const SETTINGS_QUICK_CHAT_NOTE := "Lines from other players show over their pip. Turn off to hide them and stop sending."

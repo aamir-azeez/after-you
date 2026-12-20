@@ -1,13 +1,16 @@
-import blocklist from "../../game/content/display_name_blocklist.json";
+import { env } from "cloudflare:workers";
+import rules from "./name-filter-rules.json";
 
 /**
- * The word filter for display names, the same one the game runs on names and nicknames
- * (game/services/name_filter.gd). Both read one list, game/content/display_name_blocklist.json,
- * and both test suites check game/tests/fixtures/display_names/name_filter_vectors.json.
+ * The word filter for display names, nicknames and usernames. The rules (fold tables, span endings) are
+ * name-filter-rules.json; the words are not in Git (the repo is public). They load from Worker secrets
+ * NAME_FILTER_1, NAME_FILTER_2, ... (each under the 5 KiB secret limit), read in order until one is missing,
+ * each a JSON object { substrings?, words?, allowed_words? } of string arrays. The phone keeps only the cheap
+ * form checks; the word check is here (tools\name-filter-upload.ps1 sets the secrets from signing\).
  *
  * - The fold: compatibility decomposition, marks and format characters removed, a space put
  *   where a lowercase letter meets a capital ("BigName"), lowercase, then lookalike letters
- *   made Latin. The game folds the same way, step for step.
+ *   made Latin.
  * - Three readings: the fold, the fold with digit and symbol swaps ("sh1t"), and the fold with
  *   the alternate swaps ("1" read as "l"). Swaps apply only to a run of letters, digits and
  *   swap symbols that holds a letter ("Room 455" keeps its number), and the alternate swaps
@@ -21,45 +24,100 @@ import blocklist from "../../game/content/display_name_blocklist.json";
  * - `allowed_words` are real words a part may be although an entry would catch it.
  * - A run of one letter in an entry matches that many or more ("fuuuck"), never fewer, so
  *   "nigger" never matches "Niger".
- * - Cost: the patterns are built, compiled and warmed once when the module loads, so a request
- *   never pays the first-use compile; a check is a few linear passes over a name of at most
- *   MAX_INPUT code points, and part runs are at most MAX_SPAN parts long. Every entry
- *   pattern is a chain of runs of different characters, so matching cannot backtrack badly.
+ * - Cost: the secrets are read, and the patterns built, compiled and warmed, once when the module loads
+ *   (startup has a larger CPU allowance than a request), so a request never pays a compile; a check is a few
+ *   linear passes over a name of at most MAX_INPUT code points, and part runs are at most MAX_SPAN parts long.
+ *   Every entry pattern is a chain of runs of different characters, so matching cannot backtrack badly.
+ * - No list, no answer: when the secrets are missing or malformed nameFilterReady() is false. A new name is then
+ *   refused with a retry code (cleanDisplayName, checkUsername), a stored name is not served, and one line with
+ *   counts (never a name) is logged.
  */
 type Kind = "substrings" | "words";
-type BlockList = {
-  folding: { swaps: Record<string, string>; alternate_swaps: Record<string, string>; lookalikes: Record<string, string> };
-  allowed_words: string[];
-  span_endings: string[];
-  categories: Record<string, Record<Kind, string[]>>;
-};
-const LIST = blocklist as BlockList;
+type Piece = { substrings?: string[]; words?: string[]; allowed_words?: string[] };
+type WordList = { substrings: string[]; words: string[]; allowed_words: string[] };
+type Compiled = { list: WordList; inside: RegExp; whole: RegExp; wordWhole: RegExp; allowed: Set<string> };
 /** Longer input is refused unread. Names are 18 code points and nicknames 32. */
 export const MAX_INPUT = 256;
 /** The most parts one substring match may span. */
 export const MAX_SPAN = 8;
+/** The most secrets read: NAME_FILTER_1 to NAME_FILTER_8. */
+export const MAX_PIECES = 8;
 
-/** Every entry of one kind, across categories. */
-export const blockEntries = (kind: Kind): string[] => Object.values(LIST.categories).flatMap(category => category[kind]);
+const FOLDING = rules.folding;
+const SWAPS: Record<string, string> = FOLDING.swaps;
+const ALTERNATE: Record<string, string> = { ...SWAPS, ...FOLDING.alternate_swaps };
+const LOOKALIKES: Record<string, string> = FOLDING.lookalikes;
+/** A run the swaps read: letters, digits and the swap symbols (every swap key is a digit or one of these). */
+const SWAP_RUN = /[\p{L}\p{N}@$!]+/gu;
+
+/** The pieces' lists joined, or null when there is none or one does not parse. `counts` is how many pieces were found and read. */
+export function readWordList(source: Record<string, unknown>, counts?: { found: number; read: number }): WordList | null {
+  const list: WordList = { substrings: [], words: [], allowed_words: [] };
+  let found = 0, read = 0;
+  for (let i = 1; i <= MAX_PIECES; i++) {
+    const raw = source[`NAME_FILTER_${i}`];
+    if (typeof raw !== "string") break;
+    found++;
+    try {
+      const piece = JSON.parse(raw) as Piece;
+      for (const key of ["substrings", "words", "allowed_words"] as const) {
+        const entries = piece[key] ?? [];
+        if (!Array.isArray(entries) || !entries.every(entry => typeof entry === "string" && /^[a-z0-9]+$/.test(entry))) return null;
+        list[key].push(...entries);
+      }
+      read++;
+    } catch { break; }
+  }
+  if (counts) { counts.found = found; counts.read = read; }
+  return found > 0 && found === read && list.substrings.length + list.words.length > 0 ? list : null;
+}
 
 /** An entry as a pattern: each run of one character matches that many copies or more. Entries are a to z and digits only. */
 export function runPattern(entry: string): string {
   return entry.replace(/(.)\1*/g, run => run.length === 1 ? `${run[0]}+` : `${run[0]}{${run.length},}`);
 }
 
-const alternation = (kind: Kind): string => blockEntries(kind).map(runPattern).join("|");
-const SUBSTRING_INSIDE = new RegExp(alternation("substrings"), "u");
-const SUBSTRING_WHOLE = new RegExp(`^(?:${alternation("substrings")})(?:${LIST.span_endings.join("|")})?$`, "u");
-const WORD_WHOLE = new RegExp(`^(?:${alternation("words")})$`, "u");
-const ALLOWED_WORDS = new Set(LIST.allowed_words);
-const SWAPS = LIST.folding.swaps;
-const ALTERNATE = { ...SWAPS, ...LIST.folding.alternate_swaps };
-/** A run the swaps read: letters, digits and the swap symbols (every swap key is a digit or one of these). */
-const SWAP_RUN = /[\p{L}\p{N}@$!]+/gu;
-const LOOKALIKES = LIST.folding.lookalikes;
-// V8 compiles a pattern on its first use and again when it tiers up, which for these long
-// alternations costs more than a request's CPU allowance. Startup has its own, larger one.
-for (let pass = 0; pass < 2; pass++) for (const pattern of [SUBSTRING_INSIDE, SUBSTRING_WHOLE, WORD_WHOLE]) pattern.test("lantern");
+function compile(list: WordList): Compiled {
+  const alternation = (entries: string[]): string => entries.length === 0 ? "(?!)" : entries.map(runPattern).join("|");
+  const compiled: Compiled = {
+    list,
+    inside: new RegExp(alternation(list.substrings), "u"),
+    whole: new RegExp(`^(?:${alternation(list.substrings)})(?:${rules.span_endings.join("|")})?$`, "u"),
+    wordWhole: new RegExp(`^(?:${alternation(list.words)})$`, "u"),
+    allowed: new Set(list.allowed_words)
+  };
+  // V8 compiles a pattern on its first use and again when it tiers up, which for these long
+  // alternations costs more than a request's CPU allowance. Startup has its own, larger one.
+  for (let pass = 0; pass < 2; pass++) for (const pattern of [compiled.inside, compiled.whole, compiled.wordWhole]) pattern.test("lantern");
+  return compiled;
+}
+
+function load(): Compiled | null {
+  const counts = { found: 0, read: 0 };
+  try {
+    const list = readWordList(env as unknown as Record<string, unknown>, counts);
+    if (list !== null) return compile(list);
+  } catch { /* logged below */ }
+  console.error(JSON.stringify({ event: "name_filter_unavailable", pieces_found: counts.found, pieces_read: counts.read }));
+  return null;
+}
+
+const FILTER = load();
+let refusedUnavailable = 0;
+
+/** Whether the word list loaded. False means every new name is refused with a retry code. */
+export const nameFilterReady = (): boolean => FILTER !== null;
+
+/** Counts a name refused because the list is not loaded (a count in the log, never the name). */
+export function noteFilterUnavailable(): void {
+  refusedUnavailable++;
+  console.error(JSON.stringify({ event: "name_filter_unavailable_refusal", refused: refusedUnavailable }));
+}
+
+/** Every entry of one kind. */
+export const blockEntries = (kind: Kind): string[] => FILTER?.list[kind] ?? [];
+/** The allowed words. */
+export const allowedWords = (): string[] => FILTER?.list.allowed_words ?? [];
 
 const mapped = (text: string, table: Record<string, string>): string => [...text].map(point => table[point] ?? point).join("");
 
@@ -82,7 +140,7 @@ function swapped(folded: string, table: Record<string, string>): string {
     const group = runs.slice(i, j).map(run => run[0]);
     const points = [...group.join("")];
     let end = points.length;
-    while (end > 0 && Object.hasOwn(LIST.folding.alternate_swaps, points[end - 1])) end--;
+    while (end > 0 && Object.hasOwn(FOLDING.alternate_swaps, points[end - 1])) end--;
     const letter = /\p{L}/u.test(group.join(""));
     let at = 0;
     for (const run of group) {
@@ -111,18 +169,18 @@ function parts(folded: string, split: RegExp): string[] {
   return out;
 }
 
-const wordHit = (word: string): boolean => WORD_WHOLE.test(word) && !ALLOWED_WORDS.has(word);
+const wordHit = (filter: Compiled, word: string): boolean => filter.wordWhole.test(word) && !filter.allowed.has(word);
 
-function readingBlocked(folded: string): boolean {
+function readingBlocked(filter: Compiled, folded: string): boolean {
   const words = parts(folded, /[^\p{L}]+/u);
-  if (words.some(wordHit) || wordHit(words.join(""))) return true;
+  if (words.some(word => wordHit(filter, word)) || wordHit(filter, words.join(""))) return true;
   const pieces = parts(folded, /[^\p{L}\p{N}]+/u);
   for (let i = 0; i < pieces.length; i++) {
-    if (!ALLOWED_WORDS.has(pieces[i]) && SUBSTRING_INSIDE.test(pieces[i])) return true;
+    if (!filter.allowed.has(pieces[i]) && filter.inside.test(pieces[i])) return true;
     let span = pieces[i];
     for (let j = i + 1; j < pieces.length && j - i < MAX_SPAN; j++) {
       span += pieces[j];
-      if (SUBSTRING_WHOLE.test(span)) return true;
+      if (filter.whole.test(span)) return true;
     }
   }
   return false;
@@ -132,13 +190,13 @@ function readingBlocked(folded: string): boolean {
 const answers = new Map<string, boolean>();
 const MAX_ANSWERS = 512;
 
-/** Whether the list refuses a name. A reading the same as one already checked (no digits or symbols) is not checked again. */
+/** Whether the list refuses a name; every name while the list is not loaded. A reading the same as one already checked (no digits or symbols) is not checked again. */
 export function blockedName(name: string): boolean {
-  if ([...name].length > MAX_INPUT) return true;
+  if (FILTER === null || [...name].length > MAX_INPUT) return true;
   const known = answers.get(name);
   if (known !== undefined) return known;
   const plain = foldName(name);
-  const answer = [...new Set([plain, swapped(plain, SWAPS), swapped(plain, ALTERNATE)])].some(readingBlocked);
+  const answer = [...new Set([plain, swapped(plain, SWAPS), swapped(plain, ALTERNATE)])].some(reading => readingBlocked(FILTER, reading));
   if (answers.size >= MAX_ANSWERS) answers.clear();
   answers.set(name, answer);
   return answer;

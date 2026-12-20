@@ -25,6 +25,8 @@ describe("routeTemplate", () => {
     ["/operator/players/friend-Lord-Verity/grant", "/operator/players/:x/grant"],
     ["/operator/players/resolve", "/operator/players/:x"],
     ["/operator/safety/players/friends/clear-name", "/operator/safety/players/:x/clear-name"],
+    ["/operator/safety/players/lord-verity/chat-record", "/operator/safety/players/:x/chat-record"],
+    ["/operator/safety/players/suspicious", "/operator/safety/players/:x"],
     ["/operator/safety/players/lord-verity/public-unpause", "/operator/safety/players/:x/public-unpause"],
     ["/v1/profile/lord-verity", "/v1/profile/:x"],
     ["/v1/profile/name", "/v1/profile/:x"],

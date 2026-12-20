@@ -94,6 +94,7 @@ describe("retired flags", () => {
       "APP_STORE_ENTITLEMENTS_ENABLED",
       "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED",
       "BALANCE_EVENTS",
+      "CHAT_ENABLED",
       "COMPRESSED_ROOMS",
       "CONSERVATORY_V2_CHAPTER_ENABLED",
       "DUELS",
@@ -137,6 +138,9 @@ describe("retired flags", () => {
       "THE_FALLS_CHAPTER_ENABLED",
       "THE_WISHING_WELL_V2_CHAPTER_ENABLED",
       "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED",
+      "TYPED_CHAT_AI",
+      "TYPED_CHAT_ENABLED",
+      "TYPED_CHAT_OPENAI",
       "USERNAMES_ENABLED",
     ].sort());
   });

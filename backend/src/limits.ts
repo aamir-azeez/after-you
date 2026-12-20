@@ -101,6 +101,8 @@ export const COSTLY_ROUTES = Object.freeze([
   { kind: "turn-claims", method: "POST", path: /^\/v1\/pollen\/turn-claims$/ },
   { kind: "clear-claims", method: "POST", path: /^\/v1\/pollen\/clear-claims$/ },
   { kind: "report", method: "POST", path: /^\/v1\/safety\/report$/ },
+  // A typed chat report (typed-chat-routes.ts): the room, the report inbox and the author's profile, each a tap.
+  { kind: "chat-report", method: "POST", path: /^\/v2\/rooms\/[a-zA-Z0-9_-]{22}\/chat\/report$/ },
   // An open turns run a phone posts from its own copy (leaderboards/routes.ts): the room checks every turn, then the board.
   { kind: "leaderboard-post", method: "POST", path: /^\/v1\/leaderboards\/post\/[a-zA-Z0-9_-]{22}$/ },
   { kind: "block", method: "POST", path: /^\/v1\/safety\/(?:block|blocks\/[A-Za-z0-9_-]{22})$/ }

@@ -10,6 +10,8 @@ signal finish_requested
 signal skip_wait_requested
 ## The ability button was tapped (presentation/ability_button.gd).
 signal ability_requested
+## The quick chat button was tapped (its availability and the muted state: show_chat).
+signal chat_requested
 ## A card, menu or letter started or stopped covering the level (covering()):
 ## the soundscape muffles the world under it (Soundscape.muffle_under).
 signal cover_changed
@@ -20,6 +22,9 @@ const ControlTheme = preload("res://presentation/control_theme.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const Actions = preload("res://presentation/action_buttons.gd")
+## The quick chat button: as wide as Pause is tall, and the gap between them.
+const CHAT_SIDE := 50.0
+const CHAT_GAP := 12.0
 const ObjectivePanel = preload("res://presentation/objective_panel.gd")
 const SeedTimerBar = preload("res://presentation/seed_timer_bar.gd")
 const HoldButton = preload("res://presentation/hold_button.gd")
@@ -60,6 +65,8 @@ var pair_chip: PairChip
 var _chip_room := PlaceholderTexture2D.new()
 var finish_button: Button
 var pause_button: Button
+var chat_button: Button
+var _chat_muted := false
 var timer_label: Label
 var chapter_label: Label
 var hint_label: Label
@@ -159,6 +166,23 @@ func show_ability(view: Dictionary, usable: bool, dozing: bool = false, cancel: 
 		ability_button.visible = false
 		return
 	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing, cancel)
+
+## Quick chat: the button shows while the turn is played live in a chat room. `muted` (Show quick chat off)
+## greys it with a slash; a tap still answers with a toast saying why.
+func show_chat(available: bool, muted: bool) -> void:
+	chat_button.visible = available
+	if muted == _chat_muted: return
+	_chat_muted = muted
+	chat_button.modulate = Color(1, 1, 1, 0.5) if muted else Color.WHITE
+	var slash := chat_button.get_node_or_null("MuteSlash")
+	if slash != null: slash.visible = muted
+	elif muted:
+		var mark := Control.new()
+		mark.name = "MuteSlash"
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		mark.draw.connect(func() -> void: mark.draw_line(Vector2(mark.size.x * 0.28, mark.size.y * 0.22), Vector2(mark.size.x * 0.72, mark.size.y * 0.78), Color("eceddb"), 3.0, true))
+		chat_button.add_child(mark)
 
 ## An ability tapped with empty hands: the button nudges and a small item pulses once.
 func hint_item(reduced: bool) -> void:
@@ -500,6 +524,17 @@ func _build_ui() -> void:
 	pause_button.position = Vector2(-156, 20)
 	pause_button.size = Vector2(132, 50)
 	hud.add_child(pause_button)
+	# Quick chat: an icon-only square the height of Pause, just left of it, shown only in a room whose members all read chat.
+	chat_button = button_for("chat", func(): chat_requested.emit())
+	chat_button.name = "ChatButton"
+	chat_button.text = ""
+	chat_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	chat_button.position = Vector2(-156 - CHAT_GAP - CHAT_SIDE, 20)
+	chat_button.size = Vector2(CHAT_SIDE, 50)
+	chat_button.accessibility_name = "Quick chat"
+	chat_button.visible = false
+	ButtonTicks.quiet(chat_button)
+	hud.add_child(chat_button)
 	reset_view_button = Button.new()
 	reset_view_button.name = "ChapterResetView"
 	reset_view_button.text = "Reset view"
@@ -588,7 +623,7 @@ func _build_ui() -> void:
 	# Over the whole HUD, but Pause still pauses (the aim waits for it), and the greyed Put
 	# down and Finish take their own taps, doing nothing, rather than locking the aim, and
 	# the ability button (a cancel while aiming) backs out.
-	throw_aim.pass_through = [pause_button, action_button, finish_button, ability_button]
+	throw_aim.pass_through = [pause_button, chat_button, action_button, finish_button, ability_button]
 	hud.add_child(throw_aim)
 	overlay = Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
