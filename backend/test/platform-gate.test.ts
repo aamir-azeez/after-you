@@ -7,6 +7,8 @@ import { CLIENT_HEADER } from "../src/app-status";
 import { PLATFORM_HEADER } from "../src/platform-gate";
 import { countingEnv } from "./meter";
 import { withConfig } from "./config";
+import { RELAY_KEY } from "./relay-chain";
+import { JOIN_VERSIONS } from "./relay-chain-key";
 
 /**
  * REQUIRE_PLATFORM (platform-gate.ts): online writes need a Play Games or Game Center link, gated by app version,
@@ -76,6 +78,16 @@ describe("REQUIRE_PLATFORM", () => {
     expect(await refused(await call("/v1/safety/terms", "POST", a, ON, NEW, {}))).toBe(false);
     const deleted = await call("/v1/identity", "DELETE", a, ON);
     expect(deleted.status).toBe(200);
+  });
+  it("lets an unlinked player save a finished room's replay: transfer ack and restore, history and turn copies are never gated", async () => {
+    const host = await create(), guest = await create();
+    const made = await call("/v2/rooms", "POST", host, OFF, NEW, { idempotency_key: crypto.randomUUID(), ...RELAY_KEY });
+    const room = (await call("/v2/rooms/join", "POST", guest, OFF, NEW, { invite_code: (await made.json<{ invite_code: string }>()).invite_code, supported_simulation_versions: JOIN_VERSIONS })).clone();
+    const id = (await room.json<{ room_id: string }>()).room_id;
+    for (const path of [`/v2/rooms/${id}/replay-transfer/ack`, `/v2/rooms/${id}/replay-transfer/restore`, `/v2/rooms/${id}/history/0/ack`, `/v2/rooms/${id}/history/0/want`, `/v2/rooms/${id}/history/0`, `/v2/rooms/${id}/turn-copies`, `/v2/rooms/${id}/turn-copies/ack`]) {
+      expect(await refused(await call(path, "POST", host, ON, NEW, {})), path).toBe(false);
+    }
+    expect(await refused(await call(`/v2/rooms/${id}/leave`, "POST", host, ON, NEW, {}))).toBe(true);
   });
   it("follows the link: a replaced or unlinked account takes the mark away, a restore brings it", async () => {
     const a = await create(), b = await create(); google({ "code-a": "g-player-one", "code-b": "g-player-one", "code-r": "g-player-one" });

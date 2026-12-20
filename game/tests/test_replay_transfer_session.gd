@@ -42,6 +42,7 @@ class Api extends Node:
 	var calls: Array = []
 	var acked: Array = [GUEST]
 	var fail_lookup := false
+	var refuse_ack := false
 	var wrong_receipt := false
 	var mutate_endpoint := false
 	var lobby_hidden := false
@@ -69,6 +70,7 @@ class Api extends Node:
 			if wrong_receipt: value.idempotency_key = "wrong-key-".repeat(3)
 			return {"ok": true, "data": {"schema_version": 1, "receipt": value, "transfer": envelope()}}
 		if path.ends_with("/replay-transfer/ack"):
+			if refuse_ack: return {"ok": false, "status": 403, "code": "platform_required"}
 			acked = [HOST, GUEST]
 			compact = true
 			return {"ok": true, "data": envelope()}
@@ -141,6 +143,7 @@ func _close(value: Dictionary) -> void:
 
 func _run() -> void:
 	await _delivery()
+	await _refused_ack()
 	await _holds()
 	await _lobby_pruning()
 	await _cold_transferred_lobby()
@@ -165,6 +168,17 @@ func _delivery() -> void:
 	var before := api.calls.size()
 	_check(not await session.coordinator.refresh() and session.coordinator.last_code == "replay_transferred" and Canonical.same(snapshot, session.coordinator.snapshot()), "Ordinary compact refresh retains the real local completed checkpoint")
 	_check(api.calls.size() == before + 1 and session.last_room() == ROOM and ROOM in session._index.room_ids, "Read-only compact refresh never restores or drops the lobby link")
+	_close(value)
+
+## An unlinked player's confirmation is refused (403 platform_required): the replay is still saved here and plays.
+func _refused_ack() -> void:
+	var value := _setup()
+	var session: RefCounted = value.session
+	var api: Api = value.api
+	api.refuse_ack = true
+	session.replay_archive_cache = func(_room: String, _entries: Array, _manifest_value: Dictionary): return true
+	var result: Dictionary = await session.sync_complete_replay(ROOM)
+	_check(result.get("ok", false) and not result.get("acknowledged", true) and result.get("code") == "platform_required", "A refused confirmation leaves the saved replay usable: %s" % [result])
 	_close(value)
 
 func _holds() -> void:

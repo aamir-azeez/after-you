@@ -386,7 +386,10 @@ func sync_complete_replay(room_id: String) -> Dictionary:
 			var scope := _transfer_eligibility(room_id)
 			if scope.get("ok", false) and scope.enabled and not scope.gameplay_pending and not scope.photo_pending and not scope.redo_pending:
 				var ack: Dictionary = await _transfer_client().acknowledge(room_id, result.manifest)
-				result = {"ok": ack.get("ok", false), "acknowledged": ack.get("ok", false), "code": ack.get("code", ""), "transferred": ack.get("transfer", {}).get("transferred", false)}
+				# A server that refuses the confirmation for want of a platform sign-in (403 platform_required) has still
+				# handed over the replay: it is saved on this phone and plays, the server just keeps its copy a while longer.
+				var held_back: bool = not ack.get("ok", false) and str(ack.get("code", "")) == "platform_required"
+				result = {"ok": ack.get("ok", false) or held_back, "acknowledged": ack.get("ok", false), "code": ack.get("code", ""), "transferred": ack.get("transfer", {}).get("transferred", false)}
 			else: result = {"ok": true, "acknowledged": false, "transferred": result.transferred}
 	if generation != _generation or key != _server_key(): return _finish_transfer(generation, {"ok": false, "code": "replay_transfer_context_changed"})
 	return _finish_transfer(generation, result)

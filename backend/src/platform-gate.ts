@@ -16,18 +16,20 @@ export const PLATFORM_HEADER = "X-AfterYou-Platform-Games";
  * Never gated: reads; the identity itself (create, recover, delete, its deletion acknowledgement), so a player can
  * always leave (Apple 5.1.1(v), Google Play account deletion); linking and restoring, the way in; bundle claims, so a
  * paid Pollen or Fruit pack is always delivered; safety reports and blocks; push registration; photo transfer between
- * the player's own phones. Testers and the App Review identity (CONFIG revenuecat.tester_ids and
+ * the player's own phones; saving a finished room's replay (replay transfer ack and restore, history, turn copies:
+ * the player's own record of rooms they already play in, which creates nothing new). Testers and the App Review identity (CONFIG revenuecat.tester_ids and
  * reviewer_ids) are never gated, and the capability tells their phones so (platform_exempt).
  */
 export const PLATFORM_REQUIRED = "platform_required";
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 const OPEN_PREFIXES = ["/v1/identity", "/v1/platform/", "/v1/safety/", "/v1/notifications/", "/v1/photo-transfer"];
 const OPEN_PATHS = new Set(["/v1/pollen/bundle-claims"]);
+const REPLAY_SAVE = /^\/v2\/rooms\/[A-Za-z0-9_-]{22}\/(?:replay-transfer\/(?:ack|restore)|history\/[0-9]{1,2}(?:\/(?:ack|want))?|turn-copies(?:\/(?:want|ack))?)$/;
 
 /** Whether this request is an online write the rule covers. */
 export function gatedWrite(request: Request, path: string): boolean {
   if (READS.has(request.method)) return false;
-  return !OPEN_PATHS.has(path) && !OPEN_PREFIXES.some(prefix => path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : prefix + "/"));
+  return !OPEN_PATHS.has(path) && !REPLAY_SAVE.test(path) && !OPEN_PREFIXES.some(prefix => path === prefix || path.startsWith(prefix.endsWith("/") ? prefix : prefix + "/"));
 }
 
 /** Whether the rule is on for this request's app. */
