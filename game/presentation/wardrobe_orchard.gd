@@ -2,13 +2,19 @@ extends VBoxContainer
 ## The Wardrobe's Orchard (Fruits board 4a): what the shop panel shows in place of
 ## the item grid while the Orchard chip is picked (presentation/wardrobe_page.gd).
 ## The panel, its All items and Owned tabs, "Every item stays in the shop", the
-## Featured this week shelf and the chip row are the shop's own, drawn by the
+## chip row (and, off the Orchard tab, the Featured shelf) are the shop's own, drawn by the
 ## same code in the Orchard's plum (kit/orchard_surface.gd); this holds only the
 ## Orchard's cards: the items on cream plinths, each on a still pip wearing it
 ## (kit/pip_avatar.gd), with its name, its tier's tag and its Fruit price (or
 ## Yours and Wearing); the sprigs as leaf tiles under "Sprigs · 20 each"; and
 ## each Orchard set's card with its pieces, the full price struck and the set
 ## price. The picked card or tile has the ripe ring.
+##
+## Nothing scrolls sideways: the cards share the width in as few rows as keep each
+## at least CARD_LEAST wide, their plinths take the height the page leaves above the
+## sprigs and set band, and `fit` is told that height (the page's own scroll view).
+## Only where even the least plinths can't fit does the page's one vertical scroll
+## take over, in whole rows with the page's fade under it.
 ##
 ## A view only: render(model) redraws from the Wardrobe's model
 ## (presentation/wardrobe_flow.gd); a tap asks through the signals. Cards are
@@ -33,31 +39,30 @@ const LEAF_LIGHT := Color("93b874")
 ## The selector's and the set card's dark glass on plum, and the set card's rim.
 const GLASS := Color(0.078, 0.031, 0.086, 0.45)
 const SET_RIM := Color(0.949, 0.718, 0.612, 0.35)
-static var CARD_SIZE: Vector2 = ShopKit.tile(Vector2(240, 175))
-## The narrowest an item card and the set card get on a 16:9 phone (a safe
-## area 1280 units wide); wider screens give them up to CARD_SIZE and SET_SIZE.
-## An item card is never narrower than its full name and tag need (CARD_NAME_GAP
-## between them); where the cards don't all fit, their row scrolls sideways.
-static var CARD_NARROW: float = ShopKit.tile(168.0)
-const CARD_NAME_GAP := 10.0
-## Where the row scrolls, the cards widen (up to CARD_SIZE.x) so whole cards
-## fill the view with this much of the next one peeking in at its edge.
-const CARD_PEEK := 0.45
-## How far a scroll view reaches past its cards on every side, so the picked
-## card's ring (6 out from its plinth) is never clipped.
+## An item card is never narrower than this (its name and price still fit) nor wider
+## than CARD_MOST; its plinth is at least PLINTH_LEAST tall and at most PLINTH_TALL
+## times its width.
+static var CARD_LEAST: float = ShopKit.tile(112.0)
+static var CARD_MOST: float = ShopKit.tile(220.0)
+static var PLINTH_LEAST: float = ShopKit.tile(80.0)
+const PLINTH_TALL := 1.5
+const CARD_GAP := 16.0
+const BAND_GAP := 14.0
+## How far a view reaches past its cards on every side, so the picked card's ring
+## (6 out from its plinth) is never clipped.
 const RING_ROOM := 8
-const SET_SIZE := Vector2(515, 103)
-const SET_NARROW := 400.0
-static var CARD_PIP: Vector2 = ShopKit.tile(Vector2(140, 168))
-const TILE := 77.0
+## The set card's least width; the sprig tiles' side (a thumb-sized square).
+const SET_LEAST := 290.0
+const SET_HEIGHT := 103.0
+const TILE := 96.0
 const RADIUS := 22
 
 signal item_chosen(id: String)
 
-var _cards: ShareRow
-var _card_scroll: ScrollContainer
-var _scrolled_to := ""
-var _card_floor := CARD_NARROW
+var _cards: CardGrid
+var _band: ShareRow
+## The height the page gives this view (its scroll's, less RING_ROOM both sides); 0 until told.
+var _view_height := 0.0
 var _sprigs: HBoxContainer
 var _each: Label
 var _sets: VBoxContainer
@@ -71,16 +76,17 @@ func _init() -> void:
 	name = "WardrobeOrchard"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 12)
-	_cards = ShareRow.new(24)
+	_cards = CardGrid.new(CARD_LEAST, CARD_MOST, PLINTH_LEAST)
 	_cards.name = "OrchardItems"
 	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_child(_scrolling(_cards))
+	add_child(_cards)
 	var bottom := ShareRow.new(24)
+	_band = bottom
 	add_child(bottom)
+	resized.connect(_refit)
 	var sprig_column := VBoxContainer.new()
 	sprig_column.name = "OrchardSprigs"
 	sprig_column.add_theme_constant_override("separation", 10)
-	sprig_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sprig_column.size_flags_vertical = Control.SIZE_SHRINK_END
 	bottom.add_child(sprig_column)
 	var sprig_title := HBoxContainer.new()
@@ -96,31 +102,24 @@ func _init() -> void:
 	sprig_column.add_child(_sprigs)
 	_sets = VBoxContainer.new()
 	_sets.name = "OrchardSets"
-	_sets.size_flags_vertical = Control.SIZE_SHRINK_END
 	_sets.add_theme_constant_override("separation", 10)
-	_sets.set_meta(ShareRow.CAP, SET_SIZE.x)
+	_sets.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bottom.add_child(_sets)
 
-## The cards' row in a sideways scroll. Where every card fits the row fills
-## the width exactly as without it; where they don't, the cards keep their
-## size and the row scrolls (a drag or the wheel, no bar), the next card
-## peeking in at the edge. A drag scrolls and never picks; a tap still picks
-## (ThemeRules.touch_scroll). The view reaches RING_ROOM past the cards
-## (ThemeRules.with_room), so the picked card's ring is never cut at either end.
-func _scrolling(row: Control) -> Control:
-	_card_scroll = ScrollContainer.new()
-	_card_scroll.name = "OrchardItemsScroll"
-	_card_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_card_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	ThemeRules.touch_scroll(_card_scroll)
-	_card_scroll.resized.connect(_size_cards)
-	var reach := ThemeRules.with_room(_card_scroll, row, RING_ROOM)
-	reach.name = "OrchardItemsReach"
-	return reach
+## Tells the view how tall the page's scroll is, so the cards' plinths take what the
+## sprigs and set band leave. Called by the page whenever its scroll resizes.
+func fit_height(view_height: float) -> void:
+	_view_height = view_height
+	_refit()
 
-## Whether the cards' row is wider than its view (it scrolls).
-func cards_scroll() -> bool:
-	return _card_scroll.get_h_scroll_bar().max_value > _card_scroll.size.x + 0.5
+## Whether even the least plinths overflow the view (the page's vertical scroll then works).
+func overflows() -> bool:
+	return _view_height > 0.0 and get_combined_minimum_size().y > _view_height + 0.5
+
+func _refit() -> void:
+	_cards.room = Vector2(size.x, maxf(_view_height - _band.get_combined_minimum_size().y - get_theme_constant("separation"), 0.0) if _view_height > 0.0 else 0.0)
+	_cards.update_minimum_size()
+	_cards.queue_sort()
 
 ## Whether an entry is drawn as a sprig tile (else an item card).
 static func is_sprig(entry: Dictionary) -> bool:
@@ -142,7 +141,6 @@ func render(model: Dictionary) -> void:
 	if key != _key:
 		_key = key
 		_fill(_cards, cards.map(_card))
-		_even_cards()
 		_fill(_sprigs, sprigs.map(_tile))
 		_fill(_sets, sets.map(_set_card))
 		_each.text = _each_line(sprigs)
@@ -195,39 +193,43 @@ static func _plinth(minimum: Vector2, radius: int) -> PanelContainer:
 	plinth.add_theme_stylebox_override("panel", ThemeRules.rounded(PLINTH, radius))
 	return plinth
 
-## An Orchard item: the pip wearing it on its plinth, the name and tag, the price.
+## An Orchard item: the pip wearing it on its plinth (which takes the card's spare
+## height), the name, then the price and the tier's tag.
 func _card(entry: Dictionary) -> Control:
-	var card := _pickable(str(entry.id), str(entry.name), Vector2(CARD_NARROW, 0))
+	var card := _pickable(str(entry.id), str(entry.name), Vector2.ZERO)
 	card.name = "OrchardCard_" + str(entry.id)
-	card.set_meta(ShareRow.CAP, CARD_SIZE.x)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_theme_constant_override("separation", 4)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	card.add_child(column)
-	var plinth := _plinth(Vector2(0, CARD_SIZE.y), 17)
+	var plinth := _plinth(Vector2(0, PLINTH_LEAST), 17)
+	plinth.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(plinth)
-	var pip := PipAvatar.new(reduced, SpiritLook.PEACH, CARD_PIP, true)
+	var pip := PipAvatar.new(reduced, SpiritLook.PEACH, Vector2(48, 58), true)
 	pip.place = PipOutfit.WARDROBE
 	pip.outfit = Outfit.of(str(entry.id))
 	pip.animate_moving = true
-	pip.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	pip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pip.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	plinth.add_child(pip)
 	_ring(plinth, 17)
-	var title := HBoxContainer.new()
-	title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(title)
-	var label := ShopKit.text(str(entry.name), ShopKit.tile_text(19), OrchardSurface.TEXT, ShopKit.bold_font())
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var label := ShopKit.text(str(entry.name), ShopKit.tile_text(16), OrchardSurface.TEXT, ShopKit.bold_font())
 	label.clip_text = true
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.name = "OrchardName"
-	title.add_child(label)
+	column.add_child(label)
+	var foot := HBoxContainer.new()
+	foot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(foot)
+	var price := _price(entry, ShopKit.tile_text(18))
+	price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(price)
 	var tag := ShopKit.text(tier_word(str(entry.tier)).to_upper(), ShopKit.tile_text(13), OrchardSurface.TEXT_SOFT, ShopKit.bold_font())
 	tag.name = "OrchardTag"
-	title.add_child(tag)
-	column.add_child(_price(entry, ShopKit.tile_text(20)))
-	card.custom_minimum_size.y = CARD_SIZE.y + 64
+	tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	foot.add_child(tag)
+	card.custom_minimum_size = Vector2(CARD_LEAST, 0.0)
 	return card
 
 ## The price in Fruits, or Yours and Wearing once owned.
@@ -263,8 +265,9 @@ func _tile(entry: Dictionary) -> Control:
 
 ## An Orchard set: its name and pieces, the full price struck and the set price.
 func _set_card(entry: Dictionary) -> Control:
-	var card := _pickable(str(entry.id), str(entry.name), Vector2(SET_NARROW, SET_SIZE.y))
+	var card := _pickable(str(entry.id), str(entry.name), Vector2(SET_LEAST, SET_HEIGHT))
 	card.name = "OrchardSet_" + str(entry.id)
+	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var back := Panel.new()
 	back.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -278,29 +281,27 @@ func _set_card(entry: Dictionary) -> Control:
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side: Array in [["left", 19], ["right", 19], ["top", 14], ["bottom", 14]]: margin.add_theme_constant_override("margin_" + side[0], side[1])
 	card.add_child(margin)
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_theme_constant_override("separation", 12)
-	margin.add_child(row)
-	var words := VBoxContainer.new()
-	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	words.add_theme_constant_override("separation", 2)
-	row.add_child(words)
-	words.add_child(ShopKit.text(str(entry.name), 20, OrchardSurface.TEXT, ShopKit.bold_font()))
+	var rows := VBoxContainer.new()
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.alignment = BoxContainer.ALIGNMENT_CENTER
+	rows.add_theme_constant_override("separation", 2)
+	margin.add_child(rows)
+	var top := HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", 10)
+	rows.add_child(top)
+	var title := ShopKit.text(str(entry.name), 20, OrchardSurface.TEXT, ShopKit.bold_font())
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.clip_text = true
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	top.add_child(title)
+	if not bool(entry.owned) and int(entry.full) > int(entry.price):
+		top.add_child(_struck(PollenMoney.grouped(int(entry.full)), 17))
+	top.add_child(_price(entry, 27))
 	var pieces := ShopKit.text(PlayerCopy.ORCHARD_SET_PIECES % _listed(entry.get("pieces", [])), 16, OrchardSurface.TEXT_SOFT)
 	pieces.name = "OrchardSetPieces"
 	pieces.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	words.add_child(pieces)
-	var price := HBoxContainer.new()
-	price.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	price.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	price.add_theme_constant_override("separation", 10)
-	row.add_child(price)
-	if not bool(entry.owned) and int(entry.full) > int(entry.price):
-		price.add_child(_struck(PollenMoney.grouped(int(entry.full)), 17))
-	price.add_child(_price(entry, 27))
+	rows.add_child(pieces)
 	return card
 
 ## "Apple hood, Apple leaf and Orchard skin".
@@ -325,34 +326,7 @@ static func _struck(text: String, font_size: int) -> Control:
 	label.add_child(line)
 	return label
 
-## Every item card as wide as the widest full name and tag need (at least
-## CARD_NARROW), so the cards match and no name is cut short.
-func _even_cards() -> void:
-	var least := CARD_NARROW
-	for card: Node in _cards.get_children():
-		var label: Label = card.find_child("OrchardName", true, false)
-		var tag: Label = card.find_child("OrchardTag", true, false)
-		var name_width := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-		least = maxf(least, ceilf(name_width + tag.get_combined_minimum_size().x + CARD_NAME_GAP))
-	_card_floor = least
-	_size_cards()
-
-## Every card at the floor where the row fits (the row then shares out the
-## rest as it always has); where it scrolls, as wide as fills the view with
-## whole cards and CARD_PEEK of the next. The view's width never depends on
-## the cards', so this settles in one pass.
-func _size_cards() -> void:
-	var cards := _cards.get_children()
-	if cards.is_empty(): return
-	var view := _card_scroll.size.x - RING_ROOM * 2.0
-	var width := _card_floor
-	if cards.size() * (_card_floor + _cards.gap) - _cards.gap > view and view > 0.0:
-		var whole := maxi(floori((view - CARD_PEEK * _card_floor) / (_card_floor + _cards.gap)), 1)
-		width = clampf((view - whole * _cards.gap) / (whole + CARD_PEEK), _card_floor, CARD_SIZE.x)
-	for card: Node in cards: (card as Control).custom_minimum_size.x = width
-
-## The ring on the picked card, tile or set; the rest without it. A newly
-## picked card scrolls into view.
+## The ring on the picked card, tile or set; the rest without it.
 func _restyle() -> void:
 	var picked := str(_model.get("selected", ""))
 	for box: Container in [_cards, _sprigs, _sets]:
@@ -362,22 +336,6 @@ func _restyle() -> void:
 			(node as Button).set_pressed_no_signal(on)
 			var ring: Node = node.find_child("OrchardRing", true, false)
 			if ring != null: (ring as Control).visible = on
-			if on and box == _cards and picked != _scrolled_to:
-				_scrolled_to = picked
-				_show_card.call_deferred(node)
-
-## Scrolls the cards' row so `card` and its ring show whole, once the row is
-## laid out (a frame on).
-func _show_card(card: Control) -> void:
-	if not is_inside_tree(): return
-	await get_tree().process_frame
-	if not is_instance_valid(card) or not card.is_inside_tree(): return
-	var scroll := _card_scroll.get_h_scroll_bar()
-	# In the view's own frame the cards sit RING_ROOM in, the ring 6 out from each.
-	var left := card.position.x
-	var right := card.position.x + card.size.x + RING_ROOM * 2
-	if left < scroll.value: scroll.value = left
-	elif right > scroll.value + _card_scroll.size.x: scroll.value = right - _card_scroll.size.x
 
 ## A leaf (the boards' leaf: a pointed oval with its midrib and a soft shine),
 ## in a unit frame built once and only moved and scaled when drawn.
@@ -411,6 +369,58 @@ class Leaf extends Control:
 		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	func _draw() -> void:
 		LeafArt.draw(self, size * 0.5, minf(size.x, size.y) * 0.64, 0.0, colour)
+
+## The item cards in as few rows as keep each at least CARD_LEAST wide, left to
+## right, top to bottom. `room` is the width and the height they may fill (0 high:
+## not told yet): a plinth takes what the room leaves above the cards' text, kept
+## between PLINTH_LEAST and PLINTH_TALL times the card's width. The grid's least
+## height is what its rows need, so a room too short for them lets the page scroll.
+class CardGrid extends Container:
+	var room := Vector2.ZERO
+	var least := 0.0
+	var most := 0.0
+	var plinth_least := 0.0
+
+	func _init(card_least: float, card_most: float, plinth_floor: float) -> void:
+		least = card_least
+		most = card_most
+		plinth_least = plinth_floor
+
+	func _cards() -> Array[Control]:
+		var shown: Array[Control] = []
+		for child: Node in get_children():
+			if child is Control and (child as Control).visible: shown.append(child)
+		return shown
+
+	## {cols, rows, width, plinth, text} for the cards now in the grid.
+	func plan() -> Dictionary:
+		var cards := _cards()
+		if cards.is_empty(): return {"cols": 0, "rows": 0, "width": 0.0, "plinth": 0.0, "text": 0.0}
+		var text: float = (cards[0].get_child(0) as Control).get_combined_minimum_size().y - plinth_least
+		var wide := maxf(room.x, least)
+		var cols := clampi(floori((wide + CARD_GAP) / (least + CARD_GAP)), 1, cards.size())
+		var rows := ceili(float(cards.size()) / cols)
+		cols = ceili(float(cards.size()) / rows)
+		var width := minf(most, (wide - (cols - 1) * CARD_GAP) / cols)
+		var plinth := plinth_least
+		if room.y > 0.0: plinth = clampf((room.y - rows * text - (rows - 1) * CARD_GAP) / rows, plinth_least, width * PLINTH_TALL)
+		else: plinth = clampf(width * 0.9, plinth_least, width * PLINTH_TALL)
+		return {"cols": cols, "rows": rows, "width": width, "plinth": maxf(plinth, plinth_least), "text": text}
+
+	func _get_minimum_size() -> Vector2:
+		var p := plan()
+		if int(p.rows) == 0: return Vector2.ZERO
+		return Vector2(least, int(p.rows) * (float(p.plinth) + float(p.text)) + (int(p.rows) - 1) * CARD_GAP)
+
+	func _notification(what: int) -> void:
+		if what != NOTIFICATION_SORT_CHILDREN: return
+		var p := plan()
+		var cards := _cards()
+		for index in range(cards.size()):
+			var col: int = index % int(p.cols)
+			var row: int = index / int(p.cols)
+			var high: float = float(p.plinth) + float(p.text)
+			fit_child_in_rect(cards[index], Rect2(col * (float(p.width) + CARD_GAP), row * (high + CARD_GAP), float(p.width), high))
 
 ## A row that gives each child its least width, then shares what is left
 ## equally up to each child's cap (its ShareRow.CAP meta, or no cap for one

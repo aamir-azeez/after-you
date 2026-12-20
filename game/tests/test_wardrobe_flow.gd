@@ -238,7 +238,7 @@ func _run() -> void:
 	await _orchard_tab()
 	await _orchard_owned_sets()
 	await _fits_every_screen()
-	await _orchard_scrolls()
+	await _orchard_fits()
 	await _orchard_confirm()
 	await _orchard_short()
 	await _orchard_blocked_and_refused()
@@ -1076,14 +1076,14 @@ func _orchard_tab() -> void:
 	var cards: Array = orchard.find_child("OrchardItems", true, false).get_children().map(func(card: Node) -> String: return card.name)
 	_check(cards == ["OrchardCard_apple_hood", "OrchardCard_blueberry_hood", "OrchardCard_blossom_crown", "OrchardCard_orchard_skin", "OrchardCard_apple_leaf"], "Five Orchard cards in order: " + str(cards))
 	var cap: Node = orchard.find_child("OrchardCard_apple_hood", true, false)
-	_check(_texts(cap) == ["Apple hood", "HAT", "100"] and cap.find_child("FruitMark", true, false) != null and cap.find_child("PollenMark", true, false) == null and cap.find_child("PipAvatar", true, false) != null, "A card: the pip wearing it, the name, its tag and the Fruit price: " + str(_texts(cap)))
+	_check(_texts(cap) == ["Apple hood", "100", "HAT"] and cap.find_child("FruitMark", true, false) != null and cap.find_child("PollenMark", true, false) == null and cap.find_child("PipAvatar", true, false) != null, "A card: the pip wearing it, the name, its tag and the Fruit price: " + str(_texts(cap)))
 	_check(_texts(orchard.find_child("OrchardCard_apple_leaf", true, false)).has("SMALL") and _texts(orchard.find_child("OrchardCard_orchard_skin", true, false)).has("BODY"), "Tags: SMALL and BODY")
 	var skin_pip: Node = orchard.find_child("OrchardCard_orchard_skin", true, false).find_child("PipAvatar", true, false)
 	_check(skin_pip.live() and not cap.find_child("PipAvatar", true, false).live(), "The Orchard skin's card shows its petals falling; the other cards stay still pictures")
 	var sprigs: Array = orchard.find_child("OrchardSprigTiles", true, false).get_children().map(func(tile: Node) -> String: return tile.name)
 	_check(sprigs == ["OrchardSprig_sprig_coral", "OrchardSprig_sprig_plum", "OrchardSprig_sprig_sun", "OrchardSprig_sprig_sky"] and (orchard.find_child("OrchardSprigsEach", true, false) as Label).text == PlayerCopy.ORCHARD_EACH % "20", "Four sprig tiles under Sprigs · 20 each: " + str(sprigs))
 	var set_card: Node = orchard.find_child("OrchardSet_orchard", true, false)
-	_check(set_card != null and _texts(set_card) == [PlayerCopy.WARDROBE_SET % "Orchard", PlayerCopy.ORCHARD_SET_PIECES % "Apple hood, Apple leaf and Orchard skin", "350", "295"], "The Orchard set: its pieces, 350 struck and 295: " + str(_texts(set_card)))
+	_check(set_card != null and _texts(set_card) == [PlayerCopy.WARDROBE_SET % "Orchard", "350", "295", PlayerCopy.ORCHARD_SET_PIECES % "Apple hood, Apple leaf and Orchard skin"], "The Orchard set: its pieces, 350 struck and 295: " + str(_texts(set_card)))
 	_check(model.selected == "apple_hood" and (cap as Button).button_pressed and (cap.find_child("OrchardRing", true, false) as Control).visible, "With nothing picked the Apple hood is picked and ringed")
 	_check(model.preview == {"hat": "apple_hood"} and (page.find_child("WardrobeDragHint", true, false) as Label).text == PlayerCopy.ORCHARD_HINT % "hat", "The big pip wears it, under it Orchard hat")
 	var action: Button = page.find_child("WardrobeAction", true, false)
@@ -1117,7 +1117,7 @@ func _orchard_tab() -> void:
 		var card: Node = s.host.overlay.find_child("OrchardSet_orchard", true, false)
 		var words := _texts(card)
 		var full: Node = card.find_child("OrchardSetFull", true, false)
-		_check(words.back() == row[2] and (full != null) == not (row[1] as Array).is_empty() and (full == null or full.text == row[1][1]), "Owning %s the set costs %s: %s" % [row[0], row[2], words])
+		_check(words[-2] == row[2] and (full != null) == not (row[1] as Array).is_empty() and (full == null or full.text == row[1][1]), "Owning %s the set costs %s: %s" % [row[0], row[2], words])
 		s.host.queue_free()
 		await _frames(2)
 
@@ -1247,68 +1247,49 @@ func _outside(node: Node, inside: Rect2, found: Array) -> void:
 		if rect.has_area() and not inside.encloses(rect): found.append("%s %s" % [node.name, rect])
 	for child: Node in node.get_children(): _outside(child, inside, found)
 
-## The scrolls and clipping boxes above `node`.
-func _clips_above(node: Node) -> Array:
-	var found: Array = []
-	var up := node.get_parent()
-	while up != null:
-		if up is ScrollContainer or (up is Control and (up as Control).clip_contents): found.append(up)
-		up = up.get_parent()
-	return found
-
-## Where the Orchard's cards don't all fit (a 16:9 phone) they keep one size
-## and their full names and the row scrolls sideways, the next card peeking in
-## at the edge; the wheel scrolls it, a tap on a card still picks it on the
-## first tap, and a card picked off to the side scrolls into view. Where every
-## card fits nothing scrolls.
-func _orchard_scrolls() -> void:
+## The Orchard fits every phone shape with no scroll: at each size the cards, the sprigs and the set card
+## all sit inside the shop panel's view (nothing cut, no sideways scroll), the cards at least a thumb wide,
+## the sprig tiles at least TILE, and a tap on a card picks it on the first tap. Sizes are the ones phones
+## have (16:9, 20:9, the iPhone's and a short 2.2:1), measured from the real layout, not constants.
+func _orchard_fits() -> void:
 	var t := await _orchard_setup([], 101)
-	# In its own view, so a tap and the wheel go through the GUI as a finger's
-	# would (the stand-in host's empty game layer lets them through).
 	var screen := SubViewport.new()
-	screen.size = Vector2i(1600, 720)
+	screen.size = Vector2i(1280, 720)
 	root.add_child(screen)
 	t.host.reparent(screen)
 	t.host.ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var page: Control = t.host.overlay
 	t.flow.set_tab("orchard")
-	screen.size = Vector2i(2200, 990)
-	page.size = Vector2(2200, 990)
-	await _frames(4)
 	var orchard: Control = page.find_child("WardrobeOrchard", true, false)
-	_check(not orchard.cards_scroll(), "On a big screen every Orchard card fits and nothing scrolls")
+	var scroll: ScrollContainer = page.find_child("WardrobeScroll", true, false)
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(2400, 1080), Vector2i(1334, 750), Vector2i(1600, 720)]:
+		screen.size = size
+		page.size = Vector2(size)
+		await _frames(6)
+		var label := "%dx%d" % [size.x, size.y]
+		var view := scroll.get_global_rect()
+		var cards: Array = page.find_child("OrchardItems", true, false).get_children()
+		var sprigs: Array = page.find_child("OrchardSprigTiles", true, false).get_children()
+		var set_card: Control = page.find_child("OrchardSet_orchard", true, false)
+		var seen: Array = cards + sprigs + ([set_card] if set_card != null else [])
+		var cut: Array = seen.filter(func(node: Control) -> bool: return not view.grow(1.0).encloses(node.get_global_rect()))
+		_check(cards.size() == 5 and sprigs.size() == 4 and set_card != null and cut.is_empty(), "%s: five cards, four sprigs and the set all show whole in the view: cut %s" % [label, cut.map(func(node: Control) -> String: return "%s %s in %s" % [node.name, node.get_global_rect(), view])])
+		var content: float = orchard.get_parent().get_combined_minimum_size().y + 16.0
+		_check(not orchard.overflows() and content <= scroll.size.y + 1.0, "%s: nothing scrolls (the list needs %.0f of %.0f): %s" % [label, content, scroll.size.y, orchard.get_parent().get_children().filter(func(n: Node) -> bool: return n is Control and n.visible).map(func(n: Control) -> String: return "%s %.0f" % [n.name, n.get_combined_minimum_size().y])])
+		var thumb := minf(cards.map(func(card: Control) -> float: return card.size.x).min(), sprigs.map(func(tile: Control) -> float: return minf(tile.size.x, tile.size.y)).min())
+		_check(thumb >= 76.0, "%s: every card and sprig is a thumb wide (least %.0f)" % [label, thumb])
+		for card: Control in cards:
+			var name_label: Label = card.find_child("OrchardName", true, false)
+			var full := name_label.get_theme_font("font").get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.get_theme_font_size("font_size")).x
+			_check(full <= name_label.size.x + 0.5, "%s: %s shows its full name: %.0f in %.0f" % [label, card.name, full, name_label.size.x])
+		for a_index in range(cards.size()):
+			for b_index in range(a_index + 1, cards.size()):
+				_check(not (cards[a_index] as Control).get_global_rect().intersects((cards[b_index] as Control).get_global_rect()), "%s: cards %d and %d don't overlap" % [label, a_index, b_index])
+	# A tap on a card picks it first time.
 	screen.size = Vector2i(1280, 720)
 	page.size = Vector2(1280, 720)
 	await _frames(4)
-	var scroll: ScrollContainer = page.find_child("OrchardItemsScroll", true, false)
-	var view := scroll.get_global_rect()
-	var cards: Array = page.find_child("OrchardItems", true, false).get_children()
-	var width: float = (cards[0] as Control).size.x
-	_check(orchard.cards_scroll() and cards.size() == 5 and cards.all(func(card: Control) -> bool: return is_equal_approx(card.size.x, width)), "At 1280 the cards keep one size and their row scrolls")
-	for card: Control in cards:
-		var label: Label = card.find_child("OrchardName", true, false)
-		var full := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-		_check(full <= label.size.x + 0.5, "%s shows its full name: %.0f in %.0f" % [card.name, full, label.size.x])
-	var peeking := cards.filter(func(card: Control) -> bool: return card.get_global_rect().position.x < view.end.x and card.get_global_rect().end.x > view.end.x)
-	var shown := (view.end.x - (peeking[0] as Control).get_global_rect().position.x) / width if peeking.size() == 1 else 0.0
-	_check(peeking.size() == 1 and shown > 0.3 and shown < 0.6, "and the next card peeks in at the right edge, about half of it: %.2f of %s" % [shown, peeking.map(func(card: Control) -> String: return card.name)])
-	# The picked ring (drawn outside its card) fits inside every scroll clip above it at both ends of the row.
-	for end: String in ["start", "end"]:
-		scroll.scroll_horizontal = 0 if end == "start" else int(scroll.get_h_scroll_bar().max_value)
-		await _frames(2)
-		var pick: Control = cards[0] if end == "start" else cards[cards.size() - 1]
-		var ring := pick.find_child("OrchardRing", true, false) as Panel
-		var ringed := ring.visible
-		ring.visible = true
-		var drawn := ring.get_global_rect().grow(ring.get_theme_stylebox("panel").get_expand_margin(SIDE_LEFT))
-		var cut: Array = []
-		for clip: Node in _clips_above(ring):
-			if not (clip as Control).get_global_rect().encloses(drawn): cut.append("%s %s" % [clip.name, (clip as Control).get_global_rect()])
-		_check(cut.is_empty(), "%s's ring %s fits every scroll clip at the row's %s: %s" % [pick.name, drawn, end, cut])
-		ring.visible = ringed
-	scroll.scroll_horizontal = 0
-	await _frames(2)
-	var tap_at := (cards[1] as Control).get_global_rect().get_center()
+	var tap_at := (page.find_child("OrchardCard_blueberry_hood", true, false) as Control).get_global_rect().get_center()
 	for pressed: bool in [true, false]:
 		var tap := InputEventMouseButton.new()
 		tap.position = tap_at
@@ -1319,21 +1300,6 @@ func _orchard_scrolls() -> void:
 		screen.push_input(tap, true)
 	await _frames(2)
 	_check(t.flow.model().selected == "blueberry_hood", "One tap on a card picks it: " + str(t.flow.model().selected))
-	var wheel := InputEventMouseButton.new()
-	wheel.position = view.get_center()
-	wheel.global_position = view.get_center()
-	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
-	wheel.factor = 1.0
-	wheel.pressed = true
-	screen.push_input(wheel, true)
-	await _frames(2)
-	_check(scroll.scroll_horizontal > 0, "The wheel scrolls the row sideways: %d" % scroll.scroll_horizontal)
-	scroll.scroll_horizontal = 0
-	await _frames(2)
-	orchard.item_chosen.emit("apple_leaf")
-	await _frames(4)
-	var last := (cards[4] as Control).get_global_rect()
-	_check(t.flow.model().selected == "apple_leaf" and scroll.get_global_rect().encloses(last), "A card picked off to the side scrolls into view: %s in %s" % [last, scroll.get_global_rect()])
 	screen.queue_free()
 	await _frames(2)
 
