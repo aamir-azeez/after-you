@@ -1,8 +1,9 @@
 extends RefCounted
 ## Sea glass (body): mint all over with one broad blue current flowing
 ## round the head through the eyes' height and a pale field up top left. The
-## current drifts very slowly (8 s, triangle shaped) with the pip's clock;
-## Reduce motion holds it still. Matte, no see-through or shine.
+## current flows round the head and on round its sides and back, a wave's
+## length every 30 s, with the pip's own clock (never a jump: every whole wave
+## looks alike); Reduce motion holds it still. Matte, no see-through or shine.
 ## A recipe for the skin pattern kit (kit/skin_pattern.gd), in the board's
 ## surface coordinates and palette.
 const SkinPattern = preload("res://presentation/kit/skin_pattern.gd")
@@ -23,7 +24,7 @@ const RECIPE := {
 	},
 	"body": {"base": MINT},
 	"feet": [MINT, MINT],
-	"drift": 0.01,
+	"flow": 30.0,
 }
 
 static func wear(look: RefCounted) -> void:

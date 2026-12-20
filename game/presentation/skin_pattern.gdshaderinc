@@ -5,7 +5,7 @@
 // (spirit_body_pattern.gdshader). Coordinates follow the board's notes: the
 // surface seen straight on, u 0 at its left edge to 1 at its right, v 0 at its
 // top to 1 at its bottom. On the head v goes on below 0 over the top (to
-// about -1.3 at the back of the top: crown_wrap), so a recipe draws on the
+// about -1.3 at the back of the top: crown_top), so a recipe draws on the
 // top, which the chapters' high cameras see most; the top takes over only
 // where the surface faces up, round its rounded edge, so nothing is squeezed
 // on the front, sides or back. The sides and back show the front's fields and
@@ -42,10 +42,21 @@ uniform vec3 seam_color = vec3(0.5);
 uniform vec4 safe_eyes = vec4(0.0);
 // The slow drift (u), triangle shaped, 0 at rest and under Reduce motion.
 uniform float skin_drift = 0.0;
-// The top's unrolling (the head only): the head's half width, height and
-// depth (metres) and its roundness, from which the surface's facing is
-// worked out. 0: none (the torso).
-uniform vec4 crown_wrap = vec4(0.0);
+// The bands' flow: how far (in wave periods) their waves have travelled along
+// the bands, 0 at rest and under Reduce motion. Every whole period looks the
+// same as none, so a flow that grows without end never jumps.
+uniform float band_flow = 0.0;
+// The bands' turn (u per radian): not 0, the bands' horizontal position is the
+// angle round the surface's upright axis instead of the front's flat x, so a
+// band runs on round the sides and back (kit/skin_pattern.gd works it out so
+// a whole number of periods, an even number, fits one round).
+uniform float band_turn = 0.0;
+// The surface's shape (the head's or the torso's rounded box: half width,
+// height and depth in metres and its roundness), from which its facing is
+// worked out, so marks keep to the side they belong on.
+uniform vec4 surface_shape = vec4(0.3, 0.3, 0.3, 3.0);
+// 1: the head, whose marks run on over its top (crown_top below); 0: the torso.
+uniform float crown_top = 0.0;
 
 float pattern_cover(float d) {
 	float w = max(fwidth(d), 1e-5);
@@ -104,28 +115,27 @@ float pattern_leaf(vec2 p, float r) {
 }
 
 float pattern_wave(float u, vec4 rows, float kind) {
-	float x = u / max(rows.z, 1e-4);
+	float x = u / max(rows.z, 1e-4) + band_flow;
 	if (kind < 1.5) return rows.w * (1.0 - 4.0 * abs(fract(x + 0.25) - 0.5));
 	return rows.w * sin(x * 6.28318530718);
 }
 
-// The skin's colour at `p` (the surface's own space, metres, from its centre).
-vec3 pattern_color(vec3 p) {
-	// Over the top, a point further back counts as further up.
-	// How far up the unrolled surface: up the front, then over the top, where
-	// a point further back counts as further up. The top takes over where the
-	// rounded box's surface faces up (its normal, from its own equation).
-	float up = p.y;
-	float facing_up = 0.0;
-	if (crown_wrap.x > 0.0) {
-		vec3 n = sign(p) * pow(abs(p) / crown_wrap.xyz, vec3(crown_wrap.w - 1.0)) / crown_wrap.xyz;
-		facing_up = p.y > 0.0 ? smoothstep(0.55, 0.85, n.y / max(length(n), 1e-6)) : 0.0;
-		up = mix(p.y, crown_wrap.y + max(0.0, crown_wrap.z - p.z), facing_up);
-	}
-	// Below the top, the back half shows the front's marks, but stamps (front
-	// or back, by side) and the seam keep to their own half.
-	bool behind = p.z < 0.0 && facing_up < 0.5;
+// The skin's colour at `p` (surface space, metres from its centre), seen with
+// surface normal `n`, `up` metres up the unrolled surface and `top` how much of
+// the top (0 the front and sides, 1 the top) it is on. Marks keep to their side:
+// a front mark fades out as the surface turns away from the front (so the front's
+// orthographic marks never smear down the sides), a back mark likewise.
+vec3 pattern_at(vec3 p, vec3 n, float up, float top) {
 	vec2 uv = vec2(p.x / surface_map.x * 0.5 + 0.5 + skin_drift, (surface_map.y - up) / surface_map.z);
+	// Where along the bands: the flat front's own u, or (a turning band, on the
+	// front and sides) the angle round the body. An even number of periods fit
+	// one round, so taking the angle from whichever way keeps it away from
+	// atan's jump leaves the same wave and no seam for the derivatives to see.
+	float band_u = uv.x;
+	if (band_turn > 0.0) {
+		float round_by = p.z >= 0.0 ? atan(p.x, p.z + 1e-6) : atan(-p.x, -p.z + 1e-6);
+		band_u = mix(0.5 + round_by * band_turn + skin_drift, uv.x, top);
+	}
 	vec3 c = pattern_base;
 	for (int i = 0; i < 4; i++) {
 		if (field_info[i].y < 0.5) continue;
@@ -135,27 +145,54 @@ vec3 pattern_color(vec3 p) {
 	}
 	for (int i = 0; i < 4; i++) {
 		if (band_style[i].x < 0.5) continue;
-		float shift = pattern_wave(uv.x, band_rows[i], band_style[i].x);
-		float top = band_rows[i].x + shift;
-		float bottom = band_rows[i].y + shift;
-		c = mix(c, band_color[i], pattern_cover(max(top - uv.y, uv.y - bottom)));
-		if (band_style[i].y > 0.0) c = mix(c, band_edge_color[i], pattern_cover(max(top - band_style[i].y - uv.y, uv.y - top)));
+		float shift = pattern_wave(band_u, band_rows[i], band_style[i].x);
+		float top_edge = band_rows[i].x + shift;
+		float bottom_edge = band_rows[i].y + shift;
+		c = mix(c, band_color[i], pattern_cover(max(top_edge - uv.y, uv.y - bottom_edge)));
+		if (band_style[i].y > 0.0) c = mix(c, band_edge_color[i], pattern_cover(max(top_edge - band_style[i].y - uv.y, uv.y - top_edge)));
 	}
 	// The seam runs down the back (on the head, below the top).
-	if (seam_half > 0.0 && behind) c = mix(c, seam_color, pattern_cover(abs(p.x) - seam_half));
+	float behind = p.z < 0.0 && top < 0.5 ? 1.0 : 0.0;
+	if (seam_half > 0.0) c = mix(c, seam_color, pattern_cover(abs(p.x) - seam_half) * behind);
 	vec2 q = vec2(p.x + skin_drift * 2.0 * surface_map.x, up);
 	float clear = 1.0;
-	if (safe_eyes.z > 0.0 && p.z >= 0.0) {
+	if (safe_eyes.z > 0.0) {
 		vec2 e = vec2(abs(p.x) - safe_eyes.x, p.y - safe_eyes.y) / safe_eyes.zw;
-		clear = pattern_cover((1.0 - length(e)) * min(safe_eyes.z, safe_eyes.w));
+		clear = mix(1.0, pattern_cover((1.0 - length(e)) * min(safe_eyes.z, safe_eyes.w)), step(0.0, p.z));
 	}
+	float to_front = smoothstep(0.1, 0.4, n.z);
+	float to_back = smoothstep(0.1, 0.4, -n.z);
 	for (int i = 0; i < 8; i++) {
-		if (stamp_style[i].x < 0.5 || (behind ? stamp_style[i].y > 0.0 : stamp_style[i].y < 0.0)) continue;
+		if (stamp_style[i].x < 0.5) continue;
 		vec2 s = q - stamp_at[i].xy;
 		float t = stamp_at[i].w;
 		s = mat2(vec2(cos(t), -sin(t)), vec2(sin(t), cos(t))) * s;
 		float d = stamp_style[i].x < 1.5 ? pattern_star(s, stamp_at[i].z) : pattern_leaf(s, stamp_at[i].z);
-		c = mix(c, stamp_color[i], pattern_cover(d) * clear);
+		float here = stamp_style[i].y > 0.0 ? max(to_front, top) : to_back * (1.0 - top);
+		c = mix(c, stamp_color[i], pattern_cover(d) * clear * here);
 	}
 	return c;
+}
+
+// The skin's colour at `p`. The head's top is unrolled (a recipe's v runs on
+// over it): where the surface faces up, the top's marks take over from the
+// front's. Over the front's rim the two meet continuously, so the marks run on
+// over it; everywhere else (the sides and back, where the unrolled height jumps
+// by most of the head) the two sets of marks are blended as colours. Sweeping
+// the height through that jump instead drew every mark between the two as a
+// thin line along the rim (and a front star as a sliver on the back).
+vec3 pattern_color(vec3 p) {
+	vec3 n = sign(p) * pow(abs(p) / surface_shape.xyz, vec3(surface_shape.w - 1.0)) / surface_shape.xyz;
+	n /= max(length(n), 1e-6);
+	if (crown_top < 0.5) return pattern_at(p, n, p.y, 0.0);
+	float facing_up = p.y > 0.0 ? smoothstep(0.55, 0.85, n.y) : 0.0;
+	float on_top = surface_shape.y + max(0.0, surface_shape.z - p.z);
+	float joined = mix(p.y, on_top, facing_up);
+	float apart = smoothstep(0.10, 0.25, on_top - p.y);
+	vec3 swept = pattern_at(p, n, joined, facing_up);
+	vec3 front = pattern_at(p, n, p.y, 0.0);
+	vec3 crown = pattern_at(p, n, on_top, 1.0);
+	// The colour handover is a narrow, crisp step (not the whole ramp), so crown edges stay as sharp as the rest.
+	float handover = p.y > 0.0 ? smoothstep(0.68, 0.72, n.y) : 0.0;
+	return mix(swept, mix(front, crown, handover), apart);
 }
