@@ -986,7 +986,7 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** `looks`: also every turn's look by recording hash, beside the archive and never in it (the archive's hash is unchanged; pollen/room-looks.ts). */
   async replayTransfer(player: string, includeArchive = true, looks = false): Promise<Outcome<ReplayTransfer & { archive: ReplayArchive | null; turn_looks?: Record<string, Look> }>> {
-    const closed = this.strangersHistory(); if (closed) return closed;
+    const closed = this.strangersTransfer(); if (closed) return closed;
     try {
       // A v1 archive needs every row; once attempt history has offloaded one, only history can bring it back.
       if (offloadedCount(this.ctx.storage)) return fail(409, "history_offload_active");
@@ -1012,7 +1012,7 @@ export class RoomV2 extends DurableObject<Env> {
     return looks ? { turn_looks: turnLooks(this.ctx.storage) } : {};
   }
   async acknowledgeReplayTransfer(player: string, input: unknown): Promise<Outcome<ReplayTransfer>> {
-    const closed = this.strangersHistory(); if (closed) return closed;
+    const closed = this.strangersTransfer(); if (closed) return closed;
     try {
       // A v1 archive needs every row; once attempt history has offloaded one, only history can bring it back.
       if (offloadedCount(this.ctx.storage)) return fail(409, "history_offload_active");
@@ -1035,7 +1035,7 @@ export class RoomV2 extends DurableObject<Env> {
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   async restoreReplayTransfer(player: string, input: unknown): Promise<Outcome<{ restored: true; transfer: ReplayTransfer }>> {
-    const closed = this.strangersHistory(); if (closed) return closed;
+    const closed = this.strangersTransfer(); if (closed) return closed;
     try {
       // A v1 archive needs every row; once attempt history has offloaded one, only history can bring it back.
       if (offloadedCount(this.ctx.storage)) return fail(409, "history_offload_active");
@@ -1089,7 +1089,6 @@ export class RoomV2 extends DurableObject<Env> {
     return { room, record: stored };
   }
   async history(player: string, support?: HistorySupport): Promise<Outcome<HistoryView>> {
-    const closed = this.strangersHistory(); if (closed) return closed;
     try {
       const room = await this.historyAccess(player, support);
       this.armOnRead();
@@ -1097,17 +1096,18 @@ export class RoomV2 extends DurableObject<Env> {
       return ok(historyView(this.ctx.storage, room, await loadChain(this.ctx.storage, room, false), player));
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
-  /** A public duel room whose members may be strangers keeps its recordings here: their bytes name both players (duels/public-mask.ts). */
-  private strangersHistory(): Outcome<never> | null { return strangersRoom(this.ctx.storage) ? fail(409, "public_duel_history_off") : null; }
+  /**
+   * A strangers' room (public-room.ts) takes no whole-room replay transfer: its archive is hash-committed with both real ids in it,
+   * and a phone must never learn the other player's id. Its members keep its replays through attempt history instead (history-blob.ts roleNames).
+   */
+  private strangersTransfer(): Outcome<never> | null { return strangersRoom(this.ctx.storage) ? fail(409, "public_duel_history_off") : null; }
   async historyAttempt(player: string, position: number, support?: HistorySupport): Promise<Outcome<Uint8Array>> {
-    const closed = this.strangersHistory(); if (closed) return closed;
     try {
       const { room, record } = await this.historyRecord(player, position, support, false);
       return ok(await attemptDownload(this.ctx.storage, room, record));
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   async acknowledgeHistory(player: string, position: number, input: unknown, support?: HistorySupport): Promise<Outcome<HistoryView>> {
-    const closed = this.strangersHistory(); if (closed) return closed;
     try {
       const link = parseAck(input), { record } = await this.historyRecord(player, position, support, true);
       if (record.link !== link) return fail(409, "history_mismatch");
@@ -1119,7 +1119,6 @@ export class RoomV2 extends DurableObject<Env> {
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   async uploadHistory(player: string, position: number, body: Uint8Array, support?: HistorySupport): Promise<Outcome<HistoryView>> {
-    const closed = this.strangersHistory(); if (closed) return closed;
     try {
       const { room, record, records } = await this.historyRecord(player, position, support, false);
       const blob = await checkedUpload(records, position, body, room);
@@ -1131,7 +1130,6 @@ export class RoomV2 extends DurableObject<Env> {
     } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
   }
   async wantHistory(player: string, position: number, input: unknown, support?: HistorySupport): Promise<Outcome<HistoryView>> {
-    const closed = this.strangersHistory(); if (closed) return closed;
     try {
       parseWant(input);
       const { room, record } = await this.historyRecord(player, position, support, false);

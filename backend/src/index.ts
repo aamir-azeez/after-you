@@ -6,6 +6,7 @@ import { PHOTO_PURGE_PREFIX, routePhotoPurge } from "./photo-purge-routes";
 import { JSON_HEADERS, errorResponse, json, result, bearerDigest } from "./http";
 import { flags } from "./flags";
 import { APP } from "./config";
+import { requestLogLine, shouldLog } from "./request-log";
 import { ApiError, ID_PATTERN, SECRET_PATTERN, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, exactKeys, integer, inviteRoomId, legacySimulationVersion, newInvite, object, parseInvite, randomToken, recording, text, type RoomSnapshot, unwrap } from "./protocol";
 import { entitlement } from "./entitlement";
 import { requireHostAccess } from "./v2/host-access";
@@ -34,6 +35,7 @@ import { requireInteraction, routeSafety } from "./safety-routes";
 import { noteMatch } from "./match-partners";
 import { routeSafetyOperator } from "./safety-operator";
 import { requireOperator } from "./operator-auth";
+import { routeOperatorResolve } from "./operator-players";
 import { routeOperatorGrant } from "./pollen/operator-grant";
 export { SafetyProfile, SafetyInbox } from "./safety";
 import { deleteLinkedIdentity, roomDeletionDispatcher, roomLinkVersion, type RoomLink } from "./room-links";
@@ -45,7 +47,7 @@ export { PhotoTransfer, PhotoTransferBudget } from "./photo-transfer";
 export { Player } from "./player";
 export { PlatformLinks } from "./platform-links";
 import { routePlatform, routePlatformRestore } from "./platform-routes";
-import { PLATFORM_REQUIRED, gatedWrite, platformExempt, platformRequired, wantsPlatform } from "./platform-gate";
+import { CLIENT_UPDATE_REQUIRED, PLATFORM_REQUIRED, gatedWrite, platformExempt, platformRequired, unnamedClient, wantsPlatform } from "./platform-gate";
 export { Room } from "./room";
 export { RoomV2 } from "./v2/room";
 export { LeaderboardBoard } from "./leaderboards/board";
@@ -97,7 +99,10 @@ async function auth(request: Request, env: Env, path: string, deleting = false):
   await limitPlayer(env, id);
   if (!access.linked) throw new ApiError(404, "room_not_found");
   // The platform account rule (platform-gate.ts): the mark rides on the identity read above. Wallet reads never carry it and are never gated.
-  if (gatedWrite(request, path) && platformRequired(request, env) && access.platform !== true && !platformExempt(env, id)) throw new ApiError(403, PLATFORM_REQUIRED);
+  if (gatedWrite(request, path) && platformRequired(request, env) && !platformExempt(env, id)) {
+    if (unnamedClient(request, env)) throw new ApiError(403, CLIENT_UPDATE_REQUIRED);
+    if (access.platform !== true) throw new ApiError(403, PLATFORM_REQUIRED);
+  }
   return { playerId: id, safetyToken: access.safety_token, memberName: flags.displayNames(env) ? access.display_name : undefined, pollen: pollenMember(access), pollenView: access.pollen, memberLook: looks ? memberLookOf(access) : undefined,
     facePacks: Array.isArray(access.owned_faces) ? access.owned_faces : undefined, platformLinked: access.platform === true, pollenStages: access.pollen_stages ? stagesReply(request, env, access.pollen_stages) : undefined };
 }
@@ -106,7 +111,16 @@ async function ensurePremium(snapshot: RoomSnapshot, nextLevel: boolean, env: En
   await requireHostAccess(snapshot.host_id, env);
 }
 export default {
+  /** One privacy-safe log line per request: method, templated path, status, ApiError code, duration. Nothing else is ever logged. */
   async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+    const started = Date.now(); const seen: { code?: string } = {};
+    const response = await handle(request, env, ctx, seen);
+    if (shouldLog(response.status, Math.random())) console.log(JSON.stringify(requestLogLine(request.method, new URL(request.url).pathname, response.status, seen.code, Date.now() - started)));
+    return response;
+  }
+} satisfies ExportedHandler<Env>;
+async function handle(request: Request, env: Env, ctx: ExecutionContext | undefined, seen: { code?: string }): Promise<Response> {
+  {
     try {
       const url = new URL(request.url); const path = url.pathname;
       const policy = publicPolicy(request, env); if (policy) return policy;
@@ -117,7 +131,7 @@ export default {
       if (linkCode !== null && request.method === "GET") { await limitPublic(request, env); return await routeFriendLinkName(request, linkCode, env); }
       // Public: whether this client must update before playing online (app-status.ts).
       if (path === "/v1/app-status" && request.method === "GET") { await limitPublic(request, env); return json(appStatus(request, env)); }
-      if (path.startsWith("/operator/players/")) { await limitPublic(request, env); await requireOperator(request, env); return json(await routeOperatorGrant(request, path, env) ?? (() => { throw new ApiError(404, "not_found"); })()); }
+      if (path.startsWith("/operator/players/")) { await limitPublic(request, env); await requireOperator(request, env); return json(await routeOperatorResolve(request, path, env) ?? await routeOperatorGrant(request, path, env) ?? (() => { throw new ApiError(404, "not_found"); })()); }
       if (path.startsWith("/operator/safety/")) { await limitPublic(request, env); return json(await routeSafetyOperator(request, path, env)); }
       if (path.startsWith(LEADERBOARD_OPERATOR_PREFIX)) { await limitPublic(request, env); return await routeLeaderboardOperator(request, path, env, work => ctx?.waitUntil(work)); }
       // Absent unless CONFIG lists LEADERBOARDS: a board read is public and cached, so it needs no Player request.
@@ -312,7 +326,8 @@ export default {
       throw new ApiError(404, "not_found");
     } catch (error) {
       // Never log request bodies, credentials, invite codes or upstream error payloads.
+      seen.code = error instanceof ApiError ? error.code : "unexpected";
       return errorResponse(error);
     }
   }
-} satisfies ExportedHandler<Env>;
+}

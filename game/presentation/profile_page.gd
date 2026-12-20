@@ -88,9 +88,11 @@ var clipboard_copy: Callable = DisplayServer.clipboard_set
 ## uses it: the phone knows your wardrobe better than a read kept for ten minutes.
 var own_outfit: Callable
 ## Whether the player is on your friends list (the button reads Friends), and the async actions the flow
-## passes: add_friend() -> bool, block_player() -> String ("" when blocked, else the line to show),
+## passes: add_friend() -> String ("" once the request went, else the line to show, as block_player does), block_player() -> String ("" when blocked, else the line to show),
 ## report_player() opens the report, change_outfit() and share_id() on your own page.
 var is_friend := false
+## A friend request to this player is already out (the button reads Request sent).
+var request_sent := false
 var add_friend: Callable
 var block_player: Callable
 var report_player: Callable
@@ -346,25 +348,29 @@ func _render_actions(own: bool) -> void:
 		if share_id.is_valid(): _actions.add_child(_action(PlayerCopy.PROFILE_SHARE_ID, SHARE_ICON, false, "ProfileShare", func() -> void: share_id.call()))
 		return
 	if _state != "ready": return
-	if is_friend:
-		var chip := PanelContainer.new()
-		chip.name = "ProfileFriends"
-		chip.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(Color.TRANSPARENT, 16, UiTokens.SECONDARY_BORDER), 22.0, 10.0))
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 10)
-		chip.add_child(line)
-		var tick := TextureRect.new()
-		tick.texture = CHECK_ICON
-		tick.custom_minimum_size = Vector2(20, 20)
-		tick.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tick.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		tick.self_modulate = UiTokens.MINT
-		tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		line.add_child(tick)
-		line.add_child(_text(PlayerCopy.PROFILE_FRIENDS, 20, UiTokens.CREAM))
-		_actions.add_child(chip)
+	if is_friend: _actions.add_child(_chip(PlayerCopy.PROFILE_FRIENDS, "ProfileFriends"))
+	elif request_sent: _actions.add_child(_chip(PlayerCopy.PROFILE_REQUEST_SENT, "ProfileRequestSent"))
 	elif add_friend.is_valid():
 		_actions.add_child(_action(PlayerCopy.PROFILE_ADD_FRIEND, PLUS_ICON, true, "ProfileAddFriend", _add, true))
+
+## The quiet state chip beside the name: Friends, or Request sent.
+func _chip(words: String, node_name: String) -> Control:
+	var chip := PanelContainer.new()
+	chip.name = node_name
+	chip.add_theme_stylebox_override("panel", ThemeRules.padded(ThemeRules.rounded(Color.TRANSPARENT, 16, UiTokens.SECONDARY_BORDER), 22.0, 10.0))
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	chip.add_child(line)
+	var tick := TextureRect.new()
+	tick.texture = CHECK_ICON
+	tick.custom_minimum_size = Vector2(20, 20)
+	tick.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tick.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tick.self_modulate = UiTokens.MINT
+	tick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(tick)
+	line.add_child(_text(words, 20, UiTokens.CREAM))
+	return chip
 
 func _render_safety(own: bool) -> void:
 	_clear(_safe)
@@ -407,18 +413,19 @@ func _quiet(words: String, icon: Texture2D, node_name: String, pressed: Callable
 	OfflineHold.hold_online(button)
 	return button
 
-## Add friend: one send at a time, so a second tap while it is out does nothing.
+## Add friend: one send at a time, so a second tap while it is out does nothing. A refusal says why through a toast.
 func _add() -> void:
 	if _busy or not add_friend.is_valid(): return
 	_busy = true
-	var added: bool = bool(await add_friend.call())
+	var line := str(await add_friend.call())
 	_busy = false
 	if not _alive: return
-	if added:
-		is_friend = true
+	if line.is_empty():
+		request_sent = true
+		notice.emit(PlayerCopy.ROOM_ADD_FRIEND_SENT_PLAIN, false)
 		_render()
 	else:
-		notice.emit(PlayerCopy.PROFILE_BLOCK_FAILED, false)
+		notice.emit(line, false)
 
 func _ask_block() -> void:
 	if _busy or (is_instance_valid(_modal) and not _modal.is_queued_for_deletion()) or not block_player.is_valid(): return

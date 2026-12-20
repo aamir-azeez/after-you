@@ -76,7 +76,7 @@ export const FLAG_VARS = Object.freeze({
   faceSingles: "FACE_SINGLES",
   /** Online writes need a platform account (platform-gate.ts): a write from a player with no Play Games or Game Center link answers 403 platform_required, and phones that ask learn it from the platform capability. Needs PLAY_GAMES_ENABLED and GAME_CENTER_ENABLED, or players on the other phone can never link. Gated: read only through gatedOn, for the first app that shows the sign-in ask; requests that name no app stay ungated until the gate moves to `features`. */
   requirePlatform: "REQUIRE_PLATFORM",
-  /** Leaderboards (leaderboards/): board reads, posting finished together runs, the name choice, reports and the replay check routes. */
+  /** Leaderboards (leaderboards/): board reads, posting finished together runs, reports and the replay check routes. */
   leaderboards: "LEADERBOARDS",
   /** Leaderboard posts need platform accounts (leaderboards/platform-rule.ts): a finished together run enters its board only when both players have a Play Games or Game Center link, and phones learn it from the leaderboards capability. Needs LEADERBOARDS. Keep it off while Game Center is off, or iPhone pairs can never post. */
   leaderboardRequirePlatform: "LEADERBOARD_REQUIRE_PLATFORM",

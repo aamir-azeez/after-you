@@ -49,11 +49,11 @@ import type { Duel, Ghost, ProgressNote, SideRoom } from "../duels/model";
  */
 export type SubmitStatus = "checking" | "known" | "not_placed" | "busy" | "crowded" | "ineligible";
 /**
- * `rev`: the member's settings revision (member.ts) the name choice came from; an older one never overwrites it.
+ * `rev`: the member's settings revision (member.ts) the name came from; an older one never overwrites it. A row stored before every name showed may still hold `show`, which nothing reads.
  * `look`: what the member wore when the run finished (run-looks.ts), kept only when not the default.
  */
-export type Member = { id: string | null; show: boolean; name: string | null; rev?: number; look?: Look };
-export type MemberChoice = { show: boolean; name: string | null; rev: number };
+export type Member = { id: string | null; name: string | null; rev?: number; look?: Look };
+export type MemberChoice = { name: string | null; rev: number };
 type EntryData = {
   finished_at: string; chapter: ChapterKey; simulation_version: number; members: [Member, Member];
   eligible: boolean | null; holds: string[]; reports: string[]; gold: boolean; submitted_at: number;
@@ -90,7 +90,7 @@ const SCHEMA = [
   PROOF_TABLE,
   "CREATE TABLE IF NOT EXISTS lb_outcomes (entry_id TEXT PRIMARY KEY, outcome TEXT NOT NULL, at INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS lb_replays (entry_id TEXT PRIMARY KEY, proof_hash TEXT NOT NULL, byte_length INTEGER NOT NULL, body BLOB NOT NULL)",
-  // Our run (our-run.ts): at most one row (slot 1), the owner's run with its replay as a tagged blob body and both members as its entry keeps them (ids for erasure, name choices, looks).
+  // Our run (our-run.ts): at most one row (slot 1), the owner's run with its replay as a tagged blob body and both members as its entry keeps them (ids for erasure, names, looks).
   "CREATE TABLE IF NOT EXISTS lb_our_run (slot INTEGER PRIMARY KEY, entry_id TEXT NOT NULL, ticks INTEGER NOT NULL, members TEXT NOT NULL, proof_hash TEXT NOT NULL, byte_length INTEGER NOT NULL, body BLOB NOT NULL)",
   REWARD_LEDGER_SCHEMA
 ];
@@ -153,7 +153,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
         }
       }
       for (const older of mine) if (older.state !== "ranked") this.drop(older.entry_id, "superseded");
-      const members: [Member, Member] = [withLook({ id: run.members[0], show: false, name: null }, run.looks?.[0]), withLook({ id: run.members[1], show: false, name: null }, run.looks?.[1])];
+      const members: [Member, Member] = [withLook({ id: run.members[0], name: null }, run.looks?.[0]), withLook({ id: run.members[1], name: null }, run.looks?.[1])];
       if (checked) members.forEach((member, index) => choose(member, checked.members[index]));
       const data: EntryData = { finished_at: run.finished_at, chapter: run.chapter, simulation_version: run.simulation_version, members,
         eligible: checked ? true : null, holds: [], reports: [], gold: false, submitted_at: Date.now(), ...(run.account_key ? { account_key: run.account_key } : {}) };
@@ -217,7 +217,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
     this.ctx.storage.transactionSync(() => this.rewards.delivered(done, failed));
   }
 
-  /** Account check results. An ineligible run is dropped; an eligible one keeps each member's name choice. Returns the work left and the board now. */
+  /** Account check results. An ineligible run is dropped; an eligible one keeps each member's name. Returns the work left and the board now. */
   async standings(board: string, results: StandingResult[], maxChars = MAX_REPLAY_CHARS): Promise<{ work: PendingWork; view: BoardView }> {
     this.ctx.storage.transactionSync(() => {
       for (const result of results) {
@@ -292,13 +292,13 @@ export class LeaderboardBoard extends DurableObject<Env> {
   duelProgress(duelId: string, note: ProgressNote, proof?: FinishProof, actor?: string, covered?: string): Promise<Outcome<Duel>> { return this.duels.progress(duelId, note, Date.now(), proof, actor ?? null, covered ?? null); }
   /** A player's label or list pause on the public duels named here (duels/public-routes.ts). Returns how many changed. */
   /**
-   * The player in `slot` of a top-10 run, for a profile read (profile.ts board ref): only a member who chose to show their name
-   * (the same choice that puts names on the row) and only a run the board lists. Null for any other run or slot. Reads only.
+   * The player in `slot` of a top-10 run, for a profile read (profile.ts board ref): only a member the row names
+   * (the same rule that puts names on the row) and only a run the board lists. Null for any other run or slot. Reads only.
    */
   profileMember(entryId: string, slot: number): string | null {
     const entry = this.ranked().slice(0, TOP_PLACES).find(item => item.entry_id === entryId);
     const member = entry && (slot === 0 || slot === 1) ? entry.data.members[slot] : null;
-    return member && member.show && member.name && member.id !== null && shownNames(entry!.data.members) !== null ? member.id : null;
+    return member && member.name && member.id !== null && shownNames(entry!.data.members) !== null ? member.id : null;
   }
   duelPublicPlayer(player: string, ids: string[], label: string | null): number { return this.duels.publicPlayer(player, ids, label, Date.now()); }
   /** Keeps a final duel's pay as one player's read showed it, once (duels/payout-receipt.ts). Returns whether it was kept. */
@@ -358,20 +358,20 @@ export class LeaderboardBoard extends DurableObject<Env> {
       ticks: entry.ticks, finished_at: entry.data.finished_at, holds: entry.data.holds, reports: entry.data.reports.length }));
   }
 
-  /** A player's name choice and current display name, on every run of theirs here. Returns how many runs changed and the board now. */
-  setMember(board: string, player: string, show: boolean, name: string | null, rev: number): { changed: number; view: BoardView } {
+  /** A player's current display name, on every run of theirs here. Returns how many runs changed and the board now. */
+  setMember(board: string, player: string, name: string | null, rev: number): { changed: number; view: BoardView } {
     const changed = this.ctx.storage.transactionSync(() => {
       let count = 0;
       for (const entry of this.entries()) {
         let touched = false;
         for (const member of entry.data.members) {
-          if (member.id === player && choose(member, { show, name, rev })) touched = true;
+          if (member.id === player && choose(member, { name, rev })) touched = true;
         }
         if (touched) { this.save(entry); count++; }
       }
-      // Our run shows names by the same rule, so it follows the same choice.
+      // Our run shows names by the same rule, so it follows the same name.
       const our = this.ourRun();
-      if (our && our.members.reduce((touched, member) => (member.id === player && choose(member, { show, name, rev })) || touched, false)) {
+      if (our && our.members.reduce((touched, member) => (member.id === player && choose(member, { name, rev })) || touched, false)) {
         this.ctx.storage.sql.exec("UPDATE lb_our_run SET members=? WHERE slot=1", JSON.stringify(our.members));
         this.ourRunRow = undefined;
         count++;
@@ -389,7 +389,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
         if (!entry.data.members.some(member => member.id === player)) continue;
         count++;
         if (entry.state !== "ranked") { this.drop(entry.entry_id, "forgotten"); continue; }
-        for (const member of entry.data.members) if (member.id === player) { member.id = null; member.show = false; member.name = null; delete member.look; }
+        for (const member of entry.data.members) if (member.id === player) { member.id = null; member.name = null; delete member.look; }
         // The account key came from the player's platform link: it goes with their id.
         delete entry.data.account_key;
         this.save(entry);
@@ -540,7 +540,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
     if (!our || !kept || kept.proof_hash !== our.replay_hash) return null;
     const splits = await replaySplits(new Uint8Array(kept.body), kept.byte_length, duel.steps, our.ticks);
     // Its looks as the run finished (a view leaves them out while looks are off, model.ts ghostView); its names stay on the
-    // board, where a name choice and erasure reach them, as a board run's do.
+    // board, where a name change and erasure reach them, as a board run's do.
     return { source: "developer", entry_id: our.entry_id, rank: null, ticks: our.ticks, names: null, replay_hash: our.replay_hash, looks: shownLooks(our.members), ...(splits ? { splits } : {}) };
   }
   /** Proof hash of each listed run that has a kept replay. */
@@ -573,19 +573,18 @@ export class LeaderboardBoard extends DurableObject<Env> {
   }
 }
 
-/** Applies a name choice unless the member already holds a newer one. Returns whether anything changed. */
+/** Applies a name unless the member already holds a newer one. Returns whether anything changed. */
 function choose(member: Member, choice: MemberChoice): boolean {
   if (member.rev !== undefined && choice.rev < member.rev) return false;
-  const next = { show: choice.show, name: choice.show ? choice.name : null, rev: choice.rev };
-  const changed = member.show !== next.show || member.name !== next.name || member.rev !== next.rev;
-  Object.assign(member, next);
+  const changed = member.name !== choice.name || member.rev !== choice.rev;
+  Object.assign(member, choice);
   return changed;
 }
 
-/** Both names, only when both players chose to show theirs. */
+/** Both names, when both players have one. */
 function shownNames(members: [Member, Member]): string[] | null {
   const [a, b] = members;
-  return a.show && b.show && a.name && b.name ? [a.name, b.name] : null;
+  return a.name && b.name ? [a.name, b.name] : null;
 }
 /** A new member with the look they finished in, when it is one the board keeps. */
 function withLook(member: Member, look: unknown): Member {

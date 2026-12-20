@@ -11,6 +11,7 @@ const FriendPlayIcon = preload("res://presentation/friend_play_icon.gd")
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const HomeMenu = preload("res://presentation/home_menu.gd")
+const Changelog = preload("res://services/changelog.gd")
 const HomeStage = preload("res://presentation/home_stage.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -100,6 +101,7 @@ func _run() -> void:
 			app._apply_safe_area(safe)
 			for unseen: bool in [false, true]:
 				app._whats_new_unseen = unseen
+				app.saves.data.erase(Changelog.TIP_KEY)
 				app._show_home()
 				await _frames()
 				_check_layout(app, screen, safe, unseen, "%s insets %s tip %s" % [size, insets, unseen])
@@ -344,6 +346,7 @@ func _test_wardrobe_row(app: Node) -> void:
 			app._apply_safe_area(safe)
 			for unseen: bool in [false, true]:
 				app._whats_new_unseen = unseen
+				app.saves.data.erase(Changelog.TIP_KEY)
 				app._show_home()
 				await _frames()
 				_check(_menu(app).wardrobe_button.visible, "The Wardrobe row shows at %s insets %s" % [size, insets])
@@ -442,6 +445,7 @@ func _test_home_again() -> void:
 ## Opening the card takes the dot and tip away, and the bottom row's rule returns.
 func _test_tip_clears(app: Node) -> void:
 	app._whats_new_unseen = true
+	app.saves.data.erase(Changelog.TIP_KEY)
 	app._show_home()
 	await _frames()
 	var menu := _menu(app)

@@ -1,6 +1,7 @@
-import { ApiError, ID_PATTERN } from "./protocol";
+import { ApiError, ID_PATTERN, randomToken } from "./protocol";
 import { flags } from "./flags";
-import { json } from "./http";
+import { json, bearerDigest } from "./http";
+import { DUEL_REQUEST_PREFIX, requestFriend } from "./friends-routes";
 import { interactionBlocked } from "./safety";
 import type { Look } from "./pollen/catalog";
 import { outfitOf } from "./outfit";
@@ -16,7 +17,7 @@ import { levelOf, xpForLevel } from "./pollen/player-level";
  * GET /v1/profile/<ref> (PROFILES): one player's profile as the viewer may see it.
  *
  * `<ref>` is `me`, the id of a friend or of a friend request still open either way (a link on the viewer's own Player), a
- * player on a top 10 run who chose to show their name (`board:<board>:<entry>:<slot 0|1>`, `profile_refs_version` 1; the
+ * player on a top 10 run who the row names (`board:<board>:<entry>:<slot 0|1>`, `profile_refs_version` 1; the
  * viewer's own slot reads as their own page), or a seat the viewer shares:
  * `duel:<board>:<duel>:<seat>` or `room:<room>:<role>` (host or guest, the other player's role). A seat is resolved here on the
  * server and the other player's id is never returned. There is no lookup by id alone, and every refusal (no link, not in the
@@ -95,9 +96,32 @@ async function target(env: Env, viewer: string, ref: string): Promise<string> {
   throw notFound();
 }
 
+const FRIEND_SUFFIX = "/friend";
+
+/**
+ * POST /v1/profile/<ref>/friend: the overview's Add friend for a player whose id the phone never holds (a top 10 player or a
+ * room's other member). An ordinary friend request through requestFriend, hidden from the asker's own list until accepted
+ * (DUEL_REQUEST_PREFIX), so the other id stays here. A duel seat asks through its own route (duels/public-routes.ts). Blocked, gone
+ * and unreadable refs all answer the same 404; a refused request answers 409 friend_unavailable, a full list as it is.
+ */
+async function befriend(request: Request, path: string, viewer: string, env: Env): Promise<Response> {
+  if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
+  const ref = decodeURIComponent(path.slice(PROFILE_PREFIX.length, -FRIEND_SUFFIX.length));
+  if (ref === "me" || DUEL_REF.test(ref)) throw notFound();
+  const id = await target(env, viewer, ref);
+  if (id === viewer || await interactionBlocked(env, viewer, id)) throw notFound();
+  try { await requestFriend(env, viewer, await bearerDigest(request), id, DUEL_REQUEST_PREFIX + randomToken(13).slice(0, 17)); }
+  catch (error) {
+    if (error instanceof ApiError && error.status < 500 && !["invalid_auth", "friend_list_full"].includes(error.code)) throw new ApiError(409, "friend_unavailable");
+    throw error;
+  }
+  return json({ schema_version: 1, sent: true });
+}
+
 /** The route after auth(); null (the path falls through as before) while PROFILES is off or for another path. */
 export async function routeProfile(request: Request, path: string, viewer: string, env: Env): Promise<Response | null> {
   if (!flags.profiles(env) || !path.startsWith(PROFILE_PREFIX)) return null;
+  if (path.endsWith(FRIEND_SUFFIX)) return await befriend(request, path, viewer, env);
   if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");
   const ref = decodeURIComponent(path.slice(PROFILE_PREFIX.length)), id = await target(env, viewer, ref);
   if (id !== viewer && await interactionBlocked(env, viewer, id)) throw notFound();
@@ -107,6 +131,6 @@ export async function routeProfile(request: Request, path: string, viewer: strin
 }
 
 /** `profiles_version: 1` on GET /v2/capabilities while PROFILES is on (the profile page and its entry points show only then), with `friend_report_version: 1`: POST /v1/safety/report takes room_family "friend" (safety-routes.ts). */
-export function profilesCapability(_request: Request, env: Env): { profiles_version?: number; friend_report_version?: number; seat_report_version?: number; profile_refs_version?: number } {
-  return flags.profiles(env) ? { profiles_version: 1, friend_report_version: 1, seat_report_version: 1, profile_refs_version: 1 } : {};
+export function profilesCapability(_request: Request, env: Env): { profiles_version?: number; friend_report_version?: number; seat_report_version?: number; profile_refs_version?: number; profile_friend_version?: number } {
+  return flags.profiles(env) ? { profiles_version: 1, friend_report_version: 1, seat_report_version: 1, profile_refs_version: 1, profile_friend_version: 1 } : {};
 }
