@@ -6,6 +6,8 @@ import { FRUIT_PREFIX } from "../src/pollen/currency";
 import { applyLedger } from "../src/pollen/wallet";
 import { equip, setBack, validBack, wornBack, wornLook } from "../src/pollen/wardrobe";
 import type { Outcome } from "../src/protocol";
+import { gatedWrite } from "../src/platform-gate";
+import { costlyKind } from "../src/limits";
 
 // The ability worn on the pip's back (pollen/wardrobe.ts setBack): reported by the phone, kept beside the look, shown on the
 // profile. Synthetic ids only.
@@ -63,5 +65,11 @@ describe("the ability back item", () => {
       // The look row's own answers carry no back fields.
       expect(value(equip(storage, { key: "b".repeat(32), hash: "2".repeat(64) }, {}, 30, T0, () => true))).not.toHaveProperty("back");
     });
+  });
+  it("is a gated write like equip, under the same per-player limits (neither is a costly route)", () => {
+    for (const path of ["/v1/pollen/back", "/v1/pollen/equip"]) {
+      expect(gatedWrite(new Request("https://x.test" + path, { method: "POST" }), path), path).toBe(true);
+      expect(costlyKind("POST", path), path).toBeNull();
+    }
   });
 });

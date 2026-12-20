@@ -96,9 +96,7 @@ var _api: Node
 var _scope: Callable
 var _transport: Callable
 var _busy := false
-## The ability back item last told to the server in this scope (null: not told yet this launch), and the revision it went with.
-var _back_told: Variant = null
-var _back_scope := ""
+## The revision the last back report went with (the told value itself is kept per player in services/ability_state.gd back_told).
 var _back_revision := 0
 var _back_off := false
 var _back_busy := false
@@ -144,20 +142,17 @@ func refresh() -> Dictionary:
 	if answer.ok: report_back.call_deferred()
 	return answer
 
-## Tells the server the ability worn on the pip's back ("<ability>:<level>", "" for none) when it differs from what it was
-## last told this launch, so other players see the pack on the profile. Nothing is sent for a player who wears none and never told it;
+## Tells the server the ability worn on the pip's back ("<ability>:<level>", "" for none) when it differs from what the server last confirmed
+## for this player (kept on this phone, so a launch or a wallet read with nothing changed sends nothing), so other players see the pack on the profile. Nothing is sent for a player who wears none and never told it;
 ## offline or refused it waits for the next wear or wallet read. {ok, code}.
 func report_back() -> Dictionary:
 	var context := scope()
 	if context.is_empty() or abilities == null or _back_off: return {"ok": false, "code": "pollen_wardrobe_disabled"}
 	if _back_busy: return {"ok": false, "code": "busy"}
-	var key := "%s|%s" % [context.server, context.owner]
-	if key != _back_scope:
-		_back_scope = key
-		_back_told = null
+	var told: Variant = abilities.back_told(str(context.server), str(context.owner))
 	var worn: Dictionary = abilities.equipped()
 	var back := Outfit.back_of(str(worn.get("id", "")), int(worn.get("level", 0))) if not worn.is_empty() else ""
-	if (_back_told == null and back.is_empty()) or _back_told == back: return {"ok": true, "code": ""}
+	if (told == null and back.is_empty()) or told == back: return {"ok": true, "code": ""}
 	if not online(): return {"ok": false, "code": "connection_interrupted"}
 	_back_revision = maxi(_back_revision + 1, int(Time.get_unix_time_from_system() * 1000.0))
 	_back_busy = true
@@ -165,7 +160,7 @@ func report_back() -> Dictionary:
 	_back_busy = false
 	if scope() != context: return {"ok": false, "code": "connection_interrupted"}
 	if response.get("ok", false):
-		_back_told = back
+		abilities.note_back_told(str(context.server), str(context.owner), back)
 		# What was worn changed while this went out: tell the server the newer one too.
 		report_back.call_deferred()
 		return {"ok": true, "code": ""}

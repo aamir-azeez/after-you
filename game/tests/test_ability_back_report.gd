@@ -48,13 +48,14 @@ func _path(stem: String) -> String:
 
 func _setup() -> Dictionary:
 	var fake := Fake.new()
-	var abilities: RefCounted = AbilityState.new(_path("abilities"))
+	var ability_path := _path("abilities")
+	var abilities: RefCounted = AbilityState.new(ability_path)
 	var store: RefCounted = Wardrobe.new(_path("wardrobe"))
 	var wallet: RefCounted = PollenWallet.new(_path("wallet"))
 	var client: RefCounted = WardrobeClient.new(null, func() -> Dictionary: return {"server": SERVER, "owner": ME}, fake.call_it, store, wallet, null, null, null, abilities)
 	store.set_enabled(SERVER, ME, true)
 	abilities.note_view(SERVER, ME, AbilityStateSuite.part({"sleep": 2.0}))
-	return {"fake": fake, "abilities": abilities, "client": client}
+	return {"fake": fake, "abilities": abilities, "client": client, "path": ability_path}
 
 func _run() -> void:
 	Connectivity.use_shared(Online.new())
@@ -97,6 +98,12 @@ func _report() -> void:
 	var first_revision: int = int(fake.sent[0].body.revision)
 	await t.client.report_back()
 	_check(fake.sent.size() == 1, "The same pack is not sent again")
+	# Many wallet reads, and a new launch (the state read back from its file), send nothing while what is worn is what the server confirmed.
+	for _i in range(5): await t.client.report_back()
+	var relaunched: RefCounted = AbilityState.new(t.path)
+	var again: RefCounted = WardrobeClient.new(null, func() -> Dictionary: return {"server": SERVER, "owner": ME}, fake.call_it, Wardrobe.new(_path("wardrobe2")), PollenWallet.new(_path("wallet2")), null, null, null, relaunched)
+	await again.report_back()
+	_check(relaunched.back_told(SERVER, ME) == "sleep:2" and fake.sent.size() == 1, "Refreshes and a new launch send nothing while the confirmed pack is the worn one")
 	# Taking it off tells the server none.
 	t.abilities.wear(SERVER, ME, "")
 	fake.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "back": "", "revision": 2.0}}]

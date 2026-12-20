@@ -20,6 +20,7 @@ extends RefCounted
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Catalog = preload("res://services/ability_catalog.gd")
+const Outfit = preload("res://services/outfit.gd")
 
 const PATH := "user://ability_state.json"
 const VERSION := 1
@@ -193,6 +194,18 @@ func equipped() -> Dictionary:
 	if not bool(scope.get("on", false)) or wearing.is_empty() or owned < 1: return {}
 	return {"id": wearing, "level": owned}
 
+## The ability back item ("<ability>:<level>", "" for none) the server last confirmed for this player, or null while it was never told
+## (services/wardrobe_client.gd report_back). Kept with the rest of this file, so a launch asks the server nothing about it.
+func back_told(server: String, owner: String) -> Variant:
+	var told: Variant = _scope(server, owner).get("back_told")
+	return told if told is String else null
+
+func note_back_told(server: String, owner: String, back: String) -> void:
+	var scope := _scope(server, owner)
+	if scope.is_empty() or scope.get("back_told") == back: return
+	scope["back_told"] = back
+	_save()
+
 ## The id worn by this player ("" for none).
 func worn(server: String, owner: String) -> String:
 	return str(_scope(server, owner).get("worn", ""))
@@ -326,6 +339,8 @@ func _load() -> void:
 			for id: Variant in counted:
 				if valid_id(id) and Typed.whole_number(counted[id]) and float(counted[id]) >= 0.0 and float(counted[id]) <= float(MAX_XP): scope.xp[id] = int(counted[id])
 		if valid_id(value.get("worn")): scope.worn = value.worn
+		var told_back: Variant = value.get("back_told")
+		if told_back is String and (told_back.is_empty() or Outfit.back_ability(told_back) != ""): scope["back_told"] = told_back
 		# A file from before level-up moments has no `seen`: what it owns is not news.
 		scope.seen = (scope.levels as Dictionary).duplicate() if not value.get("seen") is Dictionary else _checked_levels(value.get("seen"), top)
 		_scopes[key] = scope
