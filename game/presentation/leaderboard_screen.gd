@@ -476,6 +476,15 @@ func _pip_opener(board: String, row: Dictionary) -> Callable:
 func _watcher(row: Dictionary) -> Callable:
 	return (func(): _watch(row)) if row.get("replay_hash") != null else Callable()
 
+## Under "Your best" for a run kept off the board for want of a platform account: who must act.
+## A player already signed in to the platform is never asked to sign in (their link is being made).
+func _platform_note(refused: String) -> String:
+	if refused != Runs.REFUSED_YOU: return PlayerCopy.LEADERBOARD_OWN_PLATFORM_PARTNER
+	var games := PlatformGames.shared(get_tree())
+	var name := StatusLine.platform_of(games)
+	if games != null and games.signed_in(): return PlayerCopy.LEADERBOARD_OWN_PLATFORM_LINKING % name
+	return PlayerCopy.LEADERBOARD_OWN_PLATFORM_YOU % name
+
 ## "Your best": this player's best placed row on the board this phone shows
 ## (a waiting one with its clock), else their fastest run that is not waiting
 ## for its check. A player in several pairs (A with B, then B with C) has a
@@ -497,7 +506,7 @@ func _render_own(mine: Array, mine_by_id: Dictionary, rows: Array, checking: Arr
 		var status := BoardStatus.of_run(eligible[0], true, _view, Time.get_unix_time_from_system(), mine)
 		if status.state == BoardStatus.NOT_LISTED: _own.add_child(_note(PlayerCopy.LEADERBOARD_OWN_NOT_LISTED))
 		# Kept off the board for want of a platform account (services/leaderboard_runs.gd refused): who must sign in.
-		elif status.state == BoardStatus.PLATFORM: _own.add_child(_note(PlayerCopy.LEADERBOARD_OWN_PLATFORM_YOU % StatusLine.platform_of(PlatformGames.shared(get_tree())) if status.refused == Runs.REFUSED_YOU else PlayerCopy.LEADERBOARD_OWN_PLATFORM_PARTNER))
+		elif status.state == BoardStatus.PLATFORM: _own.add_child(_note(_platform_note(str(status.refused))))
 	elif not settled.is_empty():
 		_own.add_child(Rows.own(int(settled[0].ticks), 0, "", _compact, Callable(), Rows.partner_look(settled[0])))
 		_own.add_child(_note(PlayerCopy.LEADERBOARD_OWN_ASSISTED))

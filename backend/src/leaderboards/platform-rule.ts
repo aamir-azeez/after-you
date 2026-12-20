@@ -1,4 +1,5 @@
 import { flags, type ServerVars } from "../flags";
+import { platformExempt } from "../platform-gate";
 import { accountTokens, pairAccountKey, type PairKeys } from "./pair-accounts";
 import { pairKey } from "./run";
 
@@ -22,7 +23,10 @@ export function platformRequiredOn(env: ServerVars): boolean { return flags.lead
  * the pair's account key (pair-accounts.ts). One Durable Object request.
  */
 export async function pairAccounts(env: Env, members: readonly [string, string]): Promise<{ unlinked: string[]; account_key?: string }> {
-  const tokens = await accountTokens(env, members);
+  const tokens = new Map(await accountTokens(env, members));
+  // The gate lets testers and the App Review identity play with no link (platform-gate.ts platformExempt), so the
+  // board takes them too: a token of their own id stands in for the account they never linked.
+  for (const id of members) if (!tokens.has(id) && platformExempt(env, id)) tokens.set(id, `exempt:${id}`);
   const unlinked = members.filter(id => !tokens.has(id));
   const account_key = await pairAccountKey(tokens, members);
   return account_key === undefined ? { unlinked } : { unlinked, account_key };

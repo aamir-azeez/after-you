@@ -783,6 +783,14 @@ func platform_required() -> bool:
 	var held: Dictionary = state.capability()
 	return Typed.equal(held.get("required"), true) and held.get("exempt") != true
 
+## The server lets this player play with no platform account (a tester): its posts need no link either.
+func exempt() -> bool:
+	return state != null and Typed.equal(state.capability().get("exempt"), true)
+
+## Whether this player's posts can go through: linked, or exempt from the rule.
+func can_post() -> bool:
+	return linked() or exempt()
+
 ## An online tap with a friend code, while the server may require a platform account: "pass" (go
 ## on: not required, exempt, linked, or no platform service here at all), "sign_in" (ask the player
 ## to sign in), "choose" (this account opens another friend code: Settings' choice first),

@@ -945,6 +945,15 @@ class FakeGames extends Node:
 	func display_name() -> String: return PlayerCopy.PLATFORM_GAMES_PLAY_GAMES
 	func offered() -> bool: return offers
 	func linked() -> bool: return is_linked
+	var exempt := false
+	var relinks := 0
+	func can_post() -> bool: return is_linked or exempt
+	var signed := false
+	func signed_in() -> bool: return signed
+	func server_refused() -> void: is_linked = false
+	func retry() -> void:
+		relinks += 1
+		is_linked = true
 	## The leaderboard screen's platform board button asks this (presentation/platform_board_button.gd); no board here.
 	func board_offered(_board: String) -> bool: return false
 	func sign_in_now() -> void:
@@ -1132,6 +1141,24 @@ func _platform_rule() -> void:
 	home.service_home()
 	await _frames(4)
 	_check(not host.api.requests.any(func(request: Array) -> bool: return request[0] == "POST"), "once a session")
+	# A tester plays with no link: the server takes their runs anyway, so their refused run goes again with no sign-in.
+	games.is_linked = false
+	games.exempt = true
+	Runs.set_refused(OWNER, entry_one, Runs.REFUSED_YOU, room_one)
+	host.api.requests.clear()
+	var tester := Flow.new(host)
+	tester.service_home()
+	await _frames(4)
+	_check(host.api.requests.any(func(request: Array) -> bool: return request[0] == "POST" and request[1] == Client.POST_PATH + "/" + room_one) and _kept(OWNER, entry_one).refused == "", "an exempt player's refused run posts with no link: %s" % [host.api.requests])
+	games.exempt = false
+	# Linked here but the server has no link for this player: link again, post once more, never loop.
+	games.is_linked = true
+	Runs.set_refused(OWNER, entry_one, Runs.REFUSED_YOU, room_one)
+	host.api.requests.clear()
+	host.api.replies["POST " + Client.POST_PATH] = {"ok": true, "data": {"schema_version": 1, "status": "platform_required", "you": false, "partner": true}}
+	await Flow.new(host)._post(Client.shared(host.api, OWNER), _kept(OWNER, entry_one), room_one)
+	var again: Array = host.api.requests.filter(func(request: Array) -> bool: return request[0] == "POST")
+	_check(games.relinks == 1 and again.size() == 2, "a link the server lacks is made again and the run posted once more: %s" % [again.size()])
 	# The rule off again: no run stays marked.
 	host.relay_session.platform = false
 	home._next_check = 0
@@ -1155,6 +1182,14 @@ func _platform_rule() -> void:
 	var own: Node = screen.find_child("LeaderboardOwn", true, false)
 	_check(own != null and _texts(own).has(PlayerCopy.LEADERBOARD_OWN_PLATFORM_YOU % PlayerCopy.PLATFORM_GAMES_PLAY_GAMES), "Your best says to sign in: %s" % [_texts(own) if own != null else []])
 	_check(not (screen.find_child("LeaderboardChecking", true, false) as Control).visible and screen.find_child("LeaderboardRow1", true, false) == null, "no waiting row and no checking card for it")
+	# Already signed in to the platform: never told to sign in, but that the link is being made.
+	var fake := root.get_node_or_null("PlatformGames")
+	if fake != null and fake.has_method("can_post"):
+		fake.signed = true
+		screen._load(true)
+		await _frames(6)
+		_check(_texts(screen.find_child("LeaderboardOwn", true, false)).has(PlayerCopy.LEADERBOARD_OWN_PLATFORM_LINKING % PlayerCopy.PLATFORM_GAMES_PLAY_GAMES) and not _texts(screen.find_child("LeaderboardOwn", true, false)).has(PlayerCopy.LEADERBOARD_OWN_PLATFORM_YOU % PlayerCopy.PLATFORM_GAMES_PLAY_GAMES), "a signed-in player is never asked to sign in")
+		fake.signed = false
 	screen.close()
 	api.queue_free()
 	root.remove_child(games)

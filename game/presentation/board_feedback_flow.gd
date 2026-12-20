@@ -65,6 +65,7 @@ var _next_check := 0
 var _reading := false
 ## entry_id -> true: runs this session asked the server to post (the platform rule).
 var _asked: Dictionary = {}
+var _relinked: Dictionary = {}
 ## Whether the platform service said linked when it last changed, and a repost is running.
 var _was_linked := false
 var _reposting := false
@@ -124,7 +125,7 @@ func _should_post(run: Dictionary, guess: Dictionary, kept: Dictionary) -> bool:
 	# Play is turn by turn: the partner who did not take the final turn often opens this card hours later.
 	if refused.is_empty(): return _now() - BoardStatus.finished_unix(run) < WATCH_SECONDS
 	var games := _games()
-	return refused != Runs.REFUSED_YOU or (games != null and games.linked())
+	return refused != Runs.REFUSED_YOU or (games != null and games.can_post())
 
 ## The card's fresh board read first (free while the board's copy is cached:
 ## the turn's own post stored it), as for any run. Only a run that read neither
@@ -161,7 +162,14 @@ func _post_for_line(client: RefCounted, run: Dictionary, room_id: String, line: 
 func _post(client: RefCounted, run: Dictionary, room_id: String) -> Dictionary:
 	var owner := _owner()
 	_asked[run.entry_id] = true
-	var answer: Dictionary = await client.post_room(room_id, Runs.chapter_of(str(run.get("board", ""))))
+	var chapter := Runs.chapter_of(str(run.get("board", "")))
+	var answer: Dictionary = await client.post_room(room_id, chapter)
+	# The server has no link for this player though this phone holds one (moved away, or never marked): link again, post once more.
+	if answer.get("status") == "platform_required" and not answer.you and not _relinked.has(run.entry_id) and _games() != null and _games().linked():
+		_relinked[run.entry_id] = true
+		_games().server_refused()
+		await _games().retry()
+		if _games().linked() and owner == _owner(): answer = await client.post_room(room_id, chapter)
 	if not answer.get("ok", false) or owner != _owner(): return answer
 	var who := ""
 	if answer.status == "platform_required": who = Runs.REFUSED_PARTNER if answer.you else Runs.REFUSED_YOU
@@ -221,7 +229,8 @@ func _repost_mine() -> void:
 		if owner != _owner(): break
 		if _posting.has(run.entry_id): continue
 		_posting[run.entry_id] = true
-		await _post(_client(), run, str(run.room))
+		var answer: Dictionary = await _post(_client(), run, str(run.room))
+		if not answer.get("ok", false): _swept = false
 		_posting.erase(run.entry_id)
 	_reposting = false
 
@@ -238,7 +247,7 @@ func _platform_upkeep() -> void:
 		return
 	var games := _games()
 	_watch_games(games)
-	if not _swept and games != null and games.linked() and not Runs.refused_by_me(owner).is_empty(): _repost_mine()
+	if not _swept and games != null and games.can_post() and not Runs.refused_by_me(owner).is_empty(): _repost_mine()
 
 ## `listed_only`: celebrate only when this read lists the run (a post the server did not confirm).
 ## Returns the board read ({} when it failed).
