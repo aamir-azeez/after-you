@@ -156,6 +156,7 @@ func _build(card: Control) -> void:
 	art.add_child(_tag())
 	# The player's own pip, live.
 	preview = PipAvatar.new(bool(_context.get("reduced_motion", false)), PipAvatar.PEACH, PIP_SIZE, false, true)
+	preview.smooth = true
 	preview.name = "DisplayNamePip"
 	preview.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var haptic: Variant = _context.get("haptic")

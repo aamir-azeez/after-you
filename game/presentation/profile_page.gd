@@ -191,6 +191,7 @@ func _ready() -> void:
 	_stage.resized.connect(_place_pip)
 	body.add_child(_stage)
 	_pip = PipAvatar.new(reduced_motion, SpiritLook.PEACH, Vector2(150, 200))
+	_pip.smooth = true
 	_pip.name = "ProfilePip"
 	_stage.add_child(_pip)
 	_panel = PanelContainer.new()
