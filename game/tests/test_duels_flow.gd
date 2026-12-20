@@ -76,6 +76,8 @@ class FakeLobby extends RefCounted:
 	var lobby_ok := true
 	## Moved on by Main's return to the hub, as relay_lobby_flow.gd cancel(): a step still out stops.
 	var generation := 0
+	## The username card as the real lobby asks it; these tests have a name already.
+	func name_first() -> bool: return true
 	func open_lobby(chapter: String = "") -> bool:
 		calls.append(["open_lobby", chapter])
 		return lobby_ok
