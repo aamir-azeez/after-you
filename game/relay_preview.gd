@@ -1407,7 +1407,7 @@ func _add_solo_waiting_line() -> void:
 	if scope.is_empty() or not wallet.clear_waiting(str(scope.server), str(scope.owner), level): return
 	var rules: Dictionary = PlayerLevel.shared().rules(str(scope.server), str(scope.owner))
 	var per: int = int(rules.get("xp", {}).get("replay" if wallet.cleared(str(scope.server), str(scope.owner), "level:" + level) else "new_stage", 0))
-	var gain := per * definition.stages.size()
+	var gain: int = per * definition.stages.size()
 	var label := Label.new()
 	label.name = "SoloXpWaiting"
 	label.text = ("+%d XP saved. " % gain if gain > 0 else "XP and Pollen saved. ") + "It counts when you are online."
