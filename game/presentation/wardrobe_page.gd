@@ -470,8 +470,7 @@ func _shop_panel() -> Control:
 	return panel
 
 ## Tells the Orchard how much of the scroll's height is its own: the scroll's, less the room for its ring and whatever
-## else the list shows above it (the Featured shelf never shows on the Orchard tab: its cards are all on the page, and a
-## shelf that came and went with the screen's height would move the chips under a finger).
+## else the list shows above it (the Featured shelf and the tab row, which sit exactly where they do on every tab).
 func _fit_orchard() -> void:
 	if not _orchard.visible: return
 	var sep := float(_list.get_theme_constant("separation"))
@@ -592,7 +591,7 @@ func render(model: Dictionary) -> void:
 		_grid.visible = false
 		_reactions.render(model.get("reactions", {}))
 	# This week's featured list shows on every shop tab (not Owned) whatever the chip, and hides only when it is empty.
-	_shelf.visible = shop and ownership != "owned" and not featured.is_empty() and not orchard
+	_shelf.visible = shop and ownership != "owned" and not featured.is_empty()
 	_show_selected(by_id.get(str(model.get("selected", "")), {}), shop, bool(model.get("buy_offline", false)), bool(model.get("fruits_blocked", false)))
 	if ability_tab:
 		action_button.visible = false

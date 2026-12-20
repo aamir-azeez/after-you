@@ -44,17 +44,17 @@ const SET_RIM := Color(0.949, 0.718, 0.612, 0.35)
 ## times its width.
 static var CARD_LEAST: float = ShopKit.tile(112.0)
 static var CARD_MOST: float = ShopKit.tile(220.0)
-static var PLINTH_LEAST: float = ShopKit.tile(80.0)
+static var PLINTH_LEAST: float = ShopKit.tile(44.0)
 const PLINTH_TALL := 1.5
-const CARD_GAP := 16.0
-const BAND_GAP := 14.0
+const CARD_GAP := 10.0
 ## How far a view reaches past its cards on every side, so the picked card's ring
 ## (6 out from its plinth) is never clipped.
 const RING_ROOM := 8
-## The set card's least width; the sprig tiles' side (a thumb-sized square).
+## The set card's least width; its least height.
 const SET_LEAST := 290.0
-const SET_HEIGHT := 103.0
-const TILE := 96.0
+const SET_HEIGHT := 92.0
+## The sprig tile's side: the first of these that lets the cards keep their least plinth (80 is the smallest still thumb-sized).
+const TILES := [96.0, 80.0]
 const RADIUS := 22
 
 signal item_chosen(id: String)
@@ -64,6 +64,7 @@ var _band: ShareRow
 ## The height the page gives this view (its scroll's, less RING_ROOM both sides); 0 until told.
 var _view_height := 0.0
 var _sprigs: HBoxContainer
+var _tile_side: float = TILES[0]
 var _each: Label
 var _sets: VBoxContainer
 var _model: Dictionary = {}
@@ -75,7 +76,7 @@ var reduced := false
 func _init() -> void:
 	name = "WardrobeOrchard"
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 12)
+	add_theme_constant_override("separation", 6)
 	_cards = CardGrid.new(CARD_LEAST, CARD_MOST, PLINTH_LEAST)
 	_cards.name = "OrchardItems"
 	_cards.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -86,7 +87,7 @@ func _init() -> void:
 	resized.connect(_refit)
 	var sprig_column := VBoxContainer.new()
 	sprig_column.name = "OrchardSprigs"
-	sprig_column.add_theme_constant_override("separation", 10)
+	sprig_column.add_theme_constant_override("separation", 6)
 	sprig_column.size_flags_vertical = Control.SIZE_SHRINK_END
 	bottom.add_child(sprig_column)
 	var sprig_title := HBoxContainer.new()
@@ -117,9 +118,31 @@ func overflows() -> bool:
 	return _view_height > 0.0 and get_combined_minimum_size().y > _view_height + 0.5
 
 func _refit() -> void:
+	# Sprigs at 96 where the cards still keep their least plinth, else at 80.
+	var side: float = TILES.back()
+	for candidate: float in TILES:
+		_set_tile(candidate)
+		if _view_height <= 0.0 or (_plinth_with_band() >= PLINTH_LEAST and (size.x <= 0.0 or _band.get_combined_minimum_size().x <= size.x + 0.5)):
+			side = candidate
+			break
+	_set_tile(side)
 	_cards.room = Vector2(size.x, maxf(_view_height - _band.get_combined_minimum_size().y - get_theme_constant("separation"), 0.0) if _view_height > 0.0 else 0.0)
 	_cards.update_minimum_size()
 	_cards.queue_sort()
+
+## The plinth the cards would get beside the band as it is now (the grid's own plan, so one rule).
+func _plinth_with_band() -> float:
+	var left := _view_height - _band.get_combined_minimum_size().y - get_theme_constant("separation")
+	if left <= 0.0: return -1.0
+	_cards.room = Vector2(size.x, left)
+	return float(_cards.plan().raw)
+
+## Sets every sprig tile to `side` square.
+func _set_tile(side: float) -> void:
+	_tile_side = side
+	for tile: Node in _sprigs.get_children():
+		if tile is Control: (tile as Control).custom_minimum_size = Vector2(side, side)
+	_band.update_minimum_size()
 
 ## Whether an entry is drawn as a sprig tile (else an item card).
 static func is_sprig(entry: Dictionary) -> bool:
@@ -200,7 +223,7 @@ func _card(entry: Dictionary) -> Control:
 	card.name = "OrchardCard_" + str(entry.id)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 4)
+	column.add_theme_constant_override("separation", 2)
 	column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	card.add_child(column)
 	var plinth := _plinth(Vector2(0, PLINTH_LEAST), 17)
@@ -244,9 +267,9 @@ static func _price(entry: Dictionary, font_size: int) -> Control:
 
 ## A sprig: its leaf, in its own colour, on a small cream tile.
 func _tile(entry: Dictionary) -> Control:
-	var tile := _pickable(str(entry.id), str(entry.name), Vector2(TILE, TILE))
+	var tile := _pickable(str(entry.id), str(entry.name), Vector2(_tile_side, _tile_side))
 	tile.name = "OrchardSprig_" + str(entry.id)
-	var plinth := _plinth(Vector2(TILE, TILE), 16)
+	var plinth := _plinth(Vector2.ZERO, 16)
 	plinth.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tile.add_child(plinth)
 	var leaf := Leaf.new()
@@ -395,7 +418,7 @@ class CardGrid extends Container:
 	## {cols, rows, width, plinth, text} for the cards now in the grid.
 	func plan() -> Dictionary:
 		var cards := _cards()
-		if cards.is_empty(): return {"cols": 0, "rows": 0, "width": 0.0, "plinth": 0.0, "text": 0.0}
+		if cards.is_empty(): return {"cols": 0, "rows": 0, "width": 0.0, "plinth": 0.0, "raw": INF, "text": 0.0}
 		var text: float = (cards[0].get_child(0) as Control).get_combined_minimum_size().y - plinth_least
 		var wide := maxf(room.x, least)
 		var cols := clampi(floori((wide + CARD_GAP) / (least + CARD_GAP)), 1, cards.size())
@@ -403,9 +426,12 @@ class CardGrid extends Container:
 		cols = ceili(float(cards.size()) / rows)
 		var width := minf(most, (wide - (cols - 1) * CARD_GAP) / cols)
 		var plinth := plinth_least
-		if room.y > 0.0: plinth = clampf((room.y - rows * text - (rows - 1) * CARD_GAP) / rows, plinth_least, width * PLINTH_TALL)
+		var raw := plinth_least
+		if room.y > 0.0:
+			raw = (room.y - rows * text - (rows - 1) * CARD_GAP) / rows
+			plinth = clampf(raw, plinth_least, width * PLINTH_TALL)
 		else: plinth = clampf(width * 0.9, plinth_least, width * PLINTH_TALL)
-		return {"cols": cols, "rows": rows, "width": width, "plinth": maxf(plinth, plinth_least), "text": text}
+		return {"cols": cols, "rows": rows, "width": width, "plinth": maxf(plinth, plinth_least), "raw": raw, "text": text}
 
 	func _get_minimum_size() -> Vector2:
 		var p := plan()

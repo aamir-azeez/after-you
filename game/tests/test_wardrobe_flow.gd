@@ -1265,8 +1265,16 @@ func _orchard_fits() -> void:
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(2400, 1080), Vector2i(1334, 750), Vector2i(1600, 720)]:
 		screen.size = size
 		page.size = Vector2(size)
-		await _frames(6)
 		var label := "%dx%d" % [size.x, size.y]
+		# The Featured shelf and the tab row sit where the Hat tab has them, then the Orchard fits below.
+		t.flow.set_tab("all")
+		t.flow.set_kind("hat")
+		await _frames(6)
+		var hat := _chrome(page)
+		t.flow.set_tab("orchard")
+		await _frames(6)
+		var here := _chrome(page)
+		_check(here.shelf.size.y > 0.0 and here.kinds.size.y > 0.0 and here == hat, "%s: the Featured shelf and the tab row match the Hat tab: %s against %s" % [label, here, hat])
 		var view := scroll.get_global_rect()
 		var cards: Array = page.find_child("OrchardItems", true, false).get_children()
 		var sprigs: Array = page.find_child("OrchardSprigTiles", true, false).get_children()
@@ -1278,6 +1286,8 @@ func _orchard_fits() -> void:
 		_check(not orchard.overflows() and content <= scroll.size.y + 1.0, "%s: nothing scrolls (the list needs %.0f of %.0f): %s" % [label, content, scroll.size.y, orchard.get_parent().get_children().filter(func(n: Node) -> bool: return n is Control and n.visible).map(func(n: Control) -> String: return "%s %.0f" % [n.name, n.get_combined_minimum_size().y])])
 		var thumb := minf(cards.map(func(card: Control) -> float: return card.size.x).min(), sprigs.map(func(tile: Control) -> float: return minf(tile.size.x, tile.size.y)).min())
 		_check(thumb >= 76.0, "%s: every card and sprig is a thumb wide (least %.0f)" % [label, thumb])
+		var tile_side: float = sprigs.map(func(tile: Control) -> float: return minf(tile.size.x, tile.size.y)).min()
+		_check(tile_side >= 80.0 - 0.5, "%s: sprig tiles are 80 or more (%.0f)" % [label, tile_side])
 		for card: Control in cards:
 			var name_label: Label = card.find_child("OrchardName", true, false)
 			var full := name_label.get_theme_font("font").get_string_size(name_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_label.get_theme_font_size("font_size")).x
@@ -1302,6 +1312,14 @@ func _orchard_fits() -> void:
 	_check(t.flow.model().selected == "blueberry_hood", "One tap on a card picks it: " + str(t.flow.model().selected))
 	screen.queue_free()
 	await _frames(2)
+
+## Where the Featured shelf and the tab row sit (rects in the page), the same on every tab.
+func _chrome(page: Control) -> Dictionary:
+	var out := {}
+	for key: String in ["shelf", "kinds"]:
+		var node: Control = page.find_child("WardrobeShelf" if key == "shelf" else "WardrobeKinds", true, false)
+		out[key] = Rect2(node.get_global_rect().position - page.get_global_rect().position, node.size) if node != null and node.is_visible_in_tree() else Rect2()
+	return out
 
 ## Board 4b: the confirm card in Fruits, and a Fruit purchase.
 func _orchard_confirm() -> void:
@@ -1729,6 +1747,19 @@ func _tab_rows() -> void:
 	t.flow.set_tab("orchard")
 	await _frames(3)
 	_check(ids.call(overlay.find_child("WardrobeKinds", true, false), "WardrobeKind_") == list, "The Orchard shows the same tab row, Abilities included")
+	# Switching tabs moves nothing above the content: the shelf and the tab row keep their rects on every tab.
+	t.flow.set_tab("all")
+	t.flow.set_kind("hat")
+	await _frames(4)
+	var base := _chrome(overlay)
+	_check(base.shelf.size.y > 0.0 and base.kinds.size.y > 0.0, "The Hat tab shows the shelf and the tab row: %s" % [base])
+	for kind: String in list:
+		if kind in ["orchard", "abilities"]: t.flow.set_tab(kind)
+		else:
+			t.flow.set_tab("all")
+			t.flow.set_kind(kind)
+		await _frames(4)
+		_check(_chrome(overlay) == base, "The %s tab keeps the shelf and the tab row where Hat has them: %s against %s" % [kind, _chrome(overlay), base])
 	t.host.queue_free()
 	await _frames(2)
 
