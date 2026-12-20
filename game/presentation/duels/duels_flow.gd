@@ -1040,6 +1040,8 @@ func _open_room(view: Dictionary, chapter: String, token: int) -> void:
 
 ## Makes the duel's room; a create whose answer was lost is sent again as it was.
 func _make_room(view: Dictionary, chapter: String) -> void:
+	# The username card comes before open_lobby's online calls; a closed card makes no room and sends nothing.
+	if not await host.relay_lobby_flow.name_first(): return
 	if not await host.relay_lobby_flow.open_lobby(chapter): return
 	if _pending_for(view): await host.relay_lobby_flow.lobby_action("retry")
 	else: await host.relay_lobby_flow.lobby_action("duel", chapter, false, {"duel_id": view.duel_id, "board": view.board})

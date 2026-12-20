@@ -1,6 +1,8 @@
 extends SceneTree
 
 const Main = preload("res://main.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Usernames = preload("res://services/usernames.gd")
 const RoomEntry = preload("res://tests/room_entry.gd")
 const Preview = preload("res://relay_preview.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
@@ -494,13 +496,24 @@ func _real_ui_flow() -> void:
 	for gated: Array in [["create", Registry.RELAY, {}], ["join", "A1".repeat(10), {}], ["duel", Registry.RELAY, {"duel_id": "gate-duel", "board": "gate-board"}]]:
 		var gate_posts := func() -> int: return api.calls.filter(func(call: Dictionary) -> bool: return call.method==HTTPClient.METHOD_POST and str(call.path).begins_with("/v2/rooms")).size()
 		var gate_before: int = gate_posts.call()
-		app.relay_lobby_flow.lobby_action(gated[0],gated[1],false,gated[2])
+		var gate_calls: int = api.calls.size()
+		app.toast._queue.clear()
+		app.toast._current = {}
+		# A friend duel's room is made by Play's own step (duels_flow._make_room), so that real path is what runs here.
+		if gated[0] == "duel": app.duels_flow._make_room(gated[2],gated[1])
+		else: app.relay_lobby_flow.lobby_action(gated[0],gated[1],false,gated[2])
 		for gate_frame in 6: await process_frame
 		var gate_card: Control = app.find_child("DisplayNameModal",true,false)
 		_check(gate_card!=null and gate_posts.call()==gate_before,"%s without a username opens the username card first and sends nothing" % gated[0])
 		if gate_card != null: gate_card.close()
 		for gate_frame in 6: await process_frame
 		_check(gate_posts.call()==gate_before and app.mode=="rooms","%s with the card closed and no name goes back to the room hub" % gated[0])
+		# The card itself reads the player's own username once (Usernames.PATH); no room or lobby call may follow it.
+		var gate_sent: Array = api.calls.slice(gate_calls).filter(func(call: Dictionary) -> bool: return call.path!=Usernames.PATH)
+		_check(gate_sent.is_empty(),"%s with the card closed makes no online call besides the card's own read (sent %s)" % [gated[0], str(gate_sent.map(func(call: Dictionary) -> String: return str(call.path)))])
+		var gate_lines: Array = [] if not app.toast.showing() else [str(app.toast._current.get("text",""))]
+		for waiting: Dictionary in app.toast._queue: gate_lines.append(str(waiting.text))
+		_check(gate_lines==[PlayerCopy.USERNAME_NEEDED],"%s with the card closed shows exactly the username toast, once (saw %s)" % [gated[0], str(gate_lines)])
 	DisplayNames.use_shared(null)
 	for gate_suffix in ["", ".tmp", ".backup"]:
 		if FileAccess.file_exists(NAMES_PATH + ".gate" + gate_suffix): DirAccess.remove_absolute(NAMES_PATH + ".gate" + gate_suffix)
