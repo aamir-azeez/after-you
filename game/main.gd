@@ -2040,6 +2040,7 @@ func _leave_online_relay() -> void:
 		# The Home button: the same leave as Back, landing on Home.
 		relay_lobby_flow.cancel()
 		_show_home()
+		if relay_session != null and not str(relay_session.last_error).is_empty(): _toast(str(relay_session.last_error))
 	else:
 		_return_to_room_hub("" if not new_room.is_empty() else relay_session.last_error if relay_session != null else "",false)
 	_deliver_then_refresh_hub.call_deferred()

@@ -4241,7 +4241,7 @@ func _start_over() -> void:
 	_show_ready()
 
 
-func _show_save_problem(message: String, after_retry: String) -> void:
+func _show_save_problem(message: String, after_retry: String, leave_home: bool = false) -> void:
 	# Keep the live simulation/draft in memory. A transient full disk or I/O
 	# failure is recoverable here without discarding the latest contribution.
 	mode = "save_error"
@@ -4256,7 +4256,7 @@ func _show_save_problem(message: String, after_retry: String) -> void:
 			else:
 				_start_play()
 	))
-	card.add_child(_action_button("leave_unsaved", func(): _leave(true, _leave_home)))
+	card.add_child(_action_button("leave_unsaved", func(): _leave(true, leave_home)))
 
 
 ## Leaves the room as Back does; true once it has left (false while a load,
@@ -4288,11 +4288,10 @@ func _leave(allow_unsaved: bool = false, home: bool = false) -> void:
 	if online_session != null and journey != null:
 		var durable: bool = journey.finish_live_draft_save()
 		if not allow_unsaved and not durable:
-			_leave_home = home
-			_show_save_problem(journey.last_error, "play")
+			_show_save_problem(journey.last_error, "play", home)
 			return
 	_leaving = true
-	leave_target = LeaveRoute.target(online_session != null, home, _solo_replay_only)
+	leave_target = LeaveRoute.target(online_session != null, home, _solo_replay_only or _solo_replay_context_error)
 	running = false
 	action_pressed = false
 	mode = "leaving"
