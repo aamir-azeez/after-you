@@ -138,7 +138,13 @@ func _result(parent: Control, under13: bool) -> void:
 func _row(modal: Control, title: String, note: String, on: bool) -> void:
 	var panel := PanelContainer.new()
 	panel.name = "TypedReadyRow%d" % modal.content.get_child_count()
-	panel.add_theme_stylebox_override("panel", ThemeRules.rounded(Color("1a413c"), 18, Color("3f6f64")))
+	var row_look := ThemeRules.rounded(Color("1a413c"), 18, Color("3f6f64"))
+	row_look.set_border_width_all(2)
+	row_look.content_margin_left = 20
+	row_look.content_margin_right = 20
+	row_look.content_margin_top = 12
+	row_look.content_margin_bottom = 12
+	panel.add_theme_stylebox_override("panel", row_look)
 	var line := HBoxContainer.new()
 	panel.add_child(line)
 	var words := VBoxContainer.new()

@@ -16,6 +16,8 @@ const TEAL_EDGE := Color("3f6f64")
 const ICON_INK := Color("eceddb")
 signal submitted(text: String)
 signal shield_tapped
+## A tap on the paused field: the screen says why in a toast (a gated tap always answers).
+signal paused_tapped
 ## The row: slots for buttons before the field (the bar's close and quick lines buttons) are added at index 0 by the host.
 var row: HBoxContainer
 var input: LineEdit
@@ -42,7 +44,7 @@ func _init(placeholder: String = "", field_side: float = 60.0, size_px: int = 26
 	add_theme_constant_override("separation", 8)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_calm = _pill("TypedChatCalm", ChatBubble.FILL, ChatBubble.EDGE)
-	_calm_label = _pill_label(_calm, ChatBubble.INK, true)
+	_calm_label = _pill_label(_calm, ChatBubble.INK, false)
 	_calm.visible = false
 	add_child(_calm)
 	_reply = _pill("TypedChatReplying", TEAL, TEAL_EDGE)
@@ -94,6 +96,9 @@ func _init(placeholder: String = "", field_side: float = 60.0, size_px: int = 26
 	date_box.name = "TypedChatBackOnChip"
 	paused_row.add_child(date_box)
 	_paused.visible = false
+	_paused.mouse_filter = Control.MOUSE_FILTER_STOP
+	_paused.gui_input.connect(func(event: InputEvent) -> void:
+		if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed): paused_tapped.emit())
 	row.add_child(_paused)
 	send_button = Button.new()
 	send_button.name = "TypedChatSend"
@@ -251,6 +256,10 @@ func _submit() -> void:
 	var text := TypedChat.clean(input.text)
 	if text.is_empty(): return
 	submitted.emit(text)
+
+## What a tap on the paused field says: the reason and, for a pause, when it ends.
+func paused_note() -> String:
+	return _paused_label.text if mode == Rules.MODE_QUICK_ONLY else "%s %s." % [_paused_label.text, _paused_date.text]
 
 ## The send's answer: sent clears the field; a refusal keeps the text and says why in one calm line.
 func finish(ok: bool, line: String = "") -> void:

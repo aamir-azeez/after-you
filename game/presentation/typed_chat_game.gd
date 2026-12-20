@@ -53,6 +53,7 @@ func _bar() -> Bar:
 	bar.line_picked.connect(_chip)
 	bar.more_pressed.connect(_more)
 	bar.shield_tapped.connect(func() -> void: host.toast.call(PlayerCopy.TYPED_SHIELD_TOAST))
+	bar.paused_tapped.connect(func() -> void: host.toast.call(bar.field.paused_note()))
 	bar.closed.connect(func() -> void: pass)
 	return bar
 
@@ -116,6 +117,7 @@ func _send(text: String) -> void:
 ## The friend's typed lines that arrived since the last one shown: the newest shows over their pip with a reply arrow.
 func tick() -> void:
 	if flow == null or not available(): return
+	_apply_mode()
 	var messages: Array = flow.messages()
 	var newest: Dictionary = Rules.last_from_friend(messages)
 	if newest.is_empty() or int(newest.id) <= int(_shown.get(room_id, 0)): return

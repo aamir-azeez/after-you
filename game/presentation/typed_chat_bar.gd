@@ -20,6 +20,7 @@ signal line_picked(args: Array)
 signal more_pressed
 signal typed(text: String)
 signal shield_tapped
+signal paused_tapped
 signal closed
 var field: Field
 var chips: HBoxContainer
@@ -83,6 +84,7 @@ func _init() -> void:
 	field.row.move_child(_lines, 1)
 	field.submitted.connect(func(text: String) -> void: typed.emit(text))
 	field.shield_tapped.connect(func() -> void: shield_tapped.emit())
+	field.paused_tapped.connect(func() -> void: paused_tapped.emit())
 
 func _round_button(button_name: String, spoken: String) -> Button:
 	var button := Button.new()
@@ -138,6 +140,7 @@ func is_open() -> bool:
 
 ## The phone's keyboard height in this control's pixels (0 on a desktop or when it is hidden).
 func keyboard_height() -> float:
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD): return 0.0
 	var raw := float(DisplayServer.virtual_keyboard_get_height())
 	if raw <= 0.0: return 0.0
 	var window := DisplayServer.window_get_size()

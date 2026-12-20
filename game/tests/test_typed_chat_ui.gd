@@ -96,6 +96,7 @@ func _field() -> void:
 	_check(sent.size() == 1, "A second tap while one is on its way does nothing")
 	field.finish(false, PlayerCopy.TYPED_CANT_SEND)
 	_check(field.input.text == "  Meet   you at the bridge!  " and field.calm_text() == PlayerCopy.TYPED_CANT_SEND and not field.send_button.disabled, "A refusal keeps the text and shows one calm line")
+	_check(field.get_node("TypedChatCalm").get_combined_minimum_size().x > 250.0, "The calm line is one readable line, never a sliver")
 	field.input.text_changed.emit("z")
 	_check(field.calm_text().is_empty(), "Typing again clears the calm line")
 	field.input.text = "ok"
@@ -253,11 +254,15 @@ func _drawer() -> void:
 	_check(not drawer.is_open() and drawer.get_node("DrawerPanel").position.x < 0.0 and drawer.get_node("DrawerTab").position.x >= -1.0, "4b: closed by default, only the tab shows")
 	_check(drawer.get_node("DrawerTab/TabUnread").visible and drawer.get_node("DrawerTab/TabUnread").text == "2" and drawer.unread_count() == 2, "The tab carries an unread dot with the count")
 	_check(root_control.get_children().size() == neighbours + 0 or root_control.get_children().size() == neighbours, "Nothing else on the page changes")
+	_check(drawer.get_node("DrawerTab").get_index() > drawer.get_node("DrawerEdge").get_index(), "The tab sits above the edge strip, so all of it takes taps")
 	drawer.get_node("DrawerTab").pressed.emit()
 	await process_frame
 	_check(drawer.is_open() and absf(drawer.get_node("DrawerPanel").position.x) < 0.5 and not drawer.get_node("DrawerTab/TabUnread").visible and flow.drawer_open and flow.drawer_seen == 3, "4c: the tab opens the drawer, the dot clears")
 	_check(drawer.get_node("DrawerPanel").find_children("DrawerMessage*", "HBoxContainer", true, false).size() == 3, "The room's messages show")
 	_check(drawer.field.input.placeholder_text == "Write to Sam", "The field is addressed to the friend")
+	drawer.get_node("DrawerTab").pressed.emit()
+	_check(drawer.is_open(), "The release that ends a swipe is not a tap")
+	drawer._opened_at = -1000
 	drawer.get_node("DrawerTab").pressed.emit()
 	_check(not drawer.is_open() and not flow.drawer_open, "The tab closes it again")
 	drawer._swipe_from = Vector2(4, 300)
@@ -346,6 +351,12 @@ func _game() -> void:
 	game.bar.field.send_button.pressed.emit()
 	for _i in 6: await process_frame
 	_check(game.is_open() and game.bar.field.input.text == "text me on 555 0142" and game.bar.field.calm_text() == PlayerCopy.TYPED_CANT_SEND, "A refused text stays in the field with a calm line")
+	game.flow.status = {"age_set": true, "strangers": true, "restricted": {"until": 1766188800000, "reason": "filter"}}
+	game._apply_mode()
+	toasts.clear()
+	game.bar.field.paused_tapped.emit()
+	_check(toasts.size() == 1 and toasts[0].contains("Back on Dec 20") and toasts[0].contains("Quick lines still work"), "A tap on the paused field says why, with the date")
+	game.flow.status = {"age_set": true, "strangers": true, "restricted": {}}
 	live[0] = false
 	game.close()
 	game.open()

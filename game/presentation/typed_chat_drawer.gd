@@ -83,6 +83,12 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	column.add_child(field)
 	field.submitted.connect(_send)
 	field.shield_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(PlayerCopy.TYPED_SHIELD_TOAST))
+	field.paused_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(field.paused_note()))
+	_strip = Control.new()
+	_strip.name = "DrawerEdge"
+	_strip.mouse_filter = Control.MOUSE_FILTER_STOP
+	_strip.gui_input.connect(_edge_input)
+	add_child(_strip)
 	_tab = Button.new()
 	_tab.name = "DrawerTab"
 	_tab.focus_mode = Control.FOCUS_NONE
@@ -93,6 +99,7 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	tab_look.corner_radius_bottom_left = 0
 	for state in ["normal", "hover", "pressed", "focus"]: _tab.add_theme_stylebox_override(state, tab_look)
 	_tab.pressed.connect(toggle)
+	_tab.gui_input.connect(_edge_input)
 	var icon := TextureRect.new()
 	icon.name = "TabIcon"
 	icon.texture = CHAT_ICON
@@ -126,11 +133,6 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	_dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_tab.add_child(_dot)
 	add_child(_tab)
-	_strip = Control.new()
-	_strip.name = "DrawerEdge"
-	_strip.mouse_filter = Control.MOUSE_FILTER_STOP
-	_strip.gui_input.connect(_edge_input)
-	add_child(_strip)
 	resized.connect(_layout)
 	_refresh_messages()
 	apply_mode()
@@ -165,6 +167,7 @@ func _slide_to(slide: float) -> void:
 	_slide = slide
 
 var _slide := 0.0
+var _opened_at := -1000
 
 func _layout() -> void:
 	if _panel == null: return
@@ -175,12 +178,15 @@ func _layout() -> void:
 	_slide_to(_slide)
 
 func toggle() -> void:
+	# The release that ends a swipe which just opened it is not a tap.
+	if Time.get_ticks_msec() - _opened_at < 350: return
 	if _open: close()
 	else: open()
 
 func open() -> void:
 	if _open: return
 	_open = true
+	_opened_at = Time.get_ticks_msec()
 	flow.drawer_open = true
 	_strip.visible = false
 	_mark_seen()
@@ -315,10 +321,14 @@ func _message_row(message: Dictionary) -> Control:
 	var label := Label.new()
 	label.name = "Text"
 	label.text = ChatBubble.glue_numbers(str(message.text))
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size.x = 0
-	label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	label.add_theme_font_size_override("font_size", 24)
+	# One line when it fits; a long line wraps at the room the panel leaves (a wrapping label in a shrinking pill has no width).
+	var room := panel_width() - 40.0 - 32.0 - 10.0
+	var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	if wide > room:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = room
+	label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	label.add_theme_color_override("font_color", Color("eceddb") if mine else ChatBubble.INK)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(label)
