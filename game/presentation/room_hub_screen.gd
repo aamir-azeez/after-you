@@ -1428,6 +1428,7 @@ func _status_line(room: Dictionary, status: String) -> Control:
 		bubble.name = "FriendLine"
 		bubble.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(bubble)
+		ChatBubble.fit_in(line, bubble)
 	return line
 
 func _status_chip(status: String) -> PanelContainer:

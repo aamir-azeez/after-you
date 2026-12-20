@@ -87,7 +87,8 @@ static func attach_friend_latest(ctx: Dictionary, strip: Container) -> Control:
 		row = EndReactions.attach(strip, {"friend": {"face": face, "color": Look.SLOT_COLOR_NAMES[friend_slot], "name": _friend_name(ctx)},
 			"compact": true, "settings": _settings(ctx)})
 	# Their quick chat line beside the face, unless the player turned quick chat off.
-	attach_friend_line(strip, store.partner_line(room), friend_slot, _settings(ctx))
+	# Only before the player's own turn: once they have played, the friend's old line would be stale.
+	if bool(ctx.get("line", true)): attach_friend_line(strip, store.partner_line(room), friend_slot, _settings(ctx))
 	return row
 
 ## The friend's quick chat line as the one bubble component, tail to the face beside it; null when there is none or quick chat is off.
@@ -99,6 +100,7 @@ static func attach_friend_line(strip: Container, line: Array, friend_slot: Strin
 	bubble.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bubble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	strip.add_child(bubble)
+	if strip is BoxContainer: ChatBubble.fit_in(strip, bubble)
 	return bubble
 
 ## The face Save turn sends with this turn, or "" (none picked, or the room's

@@ -1944,7 +1944,9 @@ func _friend_strip(joined: bool, waiting_line: String, avatar_size: float) -> HB
 	var room: Dictionary = journey.snapshot()
 	var status: Label = _presence_badge() if _presence_available() else RoomFriendStrip.line(FRIEND_JOINED)
 	var strip := RoomFriendStrip.build(_partner_id(room), FriendNicknames.sentence_start(_waiting_partner_name(room)), status, title_font, avatar_size, room.get("player_slot") != "p0", _partner_view(room))
-	EndReactionScreen.attach_friend_latest(_end_reaction_context(), strip)
+	var shown := _end_reaction_context()
+	shown["line"] = mode == "ready"
+	EndReactionScreen.attach_friend_latest(shown, strip)
 	return strip
 
 ## A tap on the room's friend (pip or name) opens their overview through the shared path; invalid for a public duel's

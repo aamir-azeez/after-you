@@ -29,6 +29,14 @@ var follow: Callable
 var _pad := Vector2(18, 10)
 var _dot := 12.0
 var _reach := 10.0
+const MIN_SIZE := 15
+## What a row's stretching child (the friend's name) keeps, so a long line never squeezes it to a letter a row.
+const NAME_ROOM := 88.0
+var _base_size := 0
+var _max_text := -1.0
+var _room := -1.0
+var _wrapped := false
+var _text_size := Vector2.ZERO
 
 ## Nunito at the game's weight 600 (the file's own default is the thinnest); one per bubble, so nothing static outlives the session.
 func _nunito() -> FontVariation:
@@ -51,14 +59,59 @@ static func make(line: String, spirit_color: String, tail_kind: int = TAIL_DOWN,
 	return bubble
 
 func _fit() -> void:
-	var words := _nunito().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
-	_pad = Vector2(font_size * 0.7, font_size * 0.4)
-	_dot = font_size * 0.46
-	_reach = font_size * 0.4
-	var body := Vector2(_pad.x * 2.0 + _dot + 8.0 + words.x, _pad.y * 2.0 + float(font_size) * 1.2)
+	if _base_size == 0: _base_size = font_size
+	font_size = _base_size
+	_measure()
+	# Too wide for its row: smaller words down to MIN_SIZE, then two lines, never past the row.
+	if _room > 0.0:
+		_limit()
+		while _text_size.x > _max_text and font_size > MIN_SIZE:
+			font_size -= 1
+			_measure()
+			_limit()
+		if _text_size.x > _max_text and font_size == MIN_SIZE:
+			_wrapped = true
+			_measure()
+	var body := Vector2(_pad.x * 2.0 + _dot + 8.0 + _text_size.x, _pad.y * 2.0 + maxf(float(font_size) * 1.2, _text_size.y))
 	custom_minimum_size = body + (Vector2(0, _reach) if tail == TAIL_DOWN else Vector2(_reach, 0) if tail == TAIL_LEFT else Vector2.ZERO)
 	size = custom_minimum_size
 	pivot_offset = Vector2(size.x * 0.5, size.y) if tail == TAIL_DOWN else Vector2(0, size.y * 0.5)
+	queue_redraw()
+
+func _measure() -> void:
+	_pad = Vector2(font_size * 0.7, font_size * 0.4)
+	_dot = font_size * 0.46
+	_reach = font_size * 0.4
+	_text_size = _nunito().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _max_text if _wrapped else -1.0, font_size)
+
+## The words' width at this font size: the row's room less the bubble's own chrome.
+func _limit() -> void:
+	_max_text = maxf(_room - (font_size * 1.4 + font_size * 0.46 + 8.0 + (font_size * 0.4 if tail == TAIL_LEFT else 0.0)), 40.0)
+
+## The words' most width in a row `room` wide (the bubble's own chrome taken off); refits at once.
+func fit_width(room: float) -> void:
+	if is_equal_approx(room, _room): return
+	_room = room
+	_wrapped = false
+	_fit()
+
+## Keeps `bubble` inside `row` (a box container it sits in): what the row's other children and gaps leave of its width,
+## refit whenever the row is resized.
+static func fit_in(row: BoxContainer, bubble: Control) -> void:
+	var refit := func() -> void:
+		if not is_instance_valid(bubble) or row.size.x <= 0.0: return
+		# A row never shrinks below what its children ask, so its parent's width is the room that counts.
+		var parent := row.get_parent_control()
+		var width := minf(row.size.x, parent.size.x) if parent != null and parent.size.x > 0.0 else row.size.x
+		var others := 0.0
+		var count := 0
+		for child: Node in row.get_children():
+			if child is Control and child.visible:
+				count += 1
+				if child != bubble: others += maxf((child as Control).get_combined_minimum_size().x, NAME_ROOM if (child as Control).size_flags_horizontal & Control.SIZE_EXPAND else 0.0)
+		bubble.fit_width(width - others - float(row.get_theme_constant("separation")) * float(maxi(count - 1, 0)))
+	row.resized.connect(refit)
+	refit.call_deferred()
 
 func _body() -> Rect2:
 	match tail:
@@ -89,7 +142,11 @@ func _draw() -> void:
 	draw_circle(dot_center, _dot * 0.5 + 1.5, EDGE)
 	draw_circle(dot_center, _dot * 0.5, Art.SPIRITS.get(color, Art.PEACH))
 	var at := Vector2(dot_center.x + _dot * 0.5 + 8.0, body.get_center().y + float(font_size) * 0.36)
-	draw_string(_nunito(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, INK)
+	if _wrapped:
+		var top := body.get_center().y - _text_size.y * 0.5 + _nunito().get_ascent(font_size)
+		draw_multiline_string(_nunito(), Vector2(at.x, top), text, HORIZONTAL_ALIGNMENT_LEFT, _max_text, font_size, -1, INK)
+	else:
+		draw_string(_nunito(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, INK)
 
 func _ready() -> void:
 	process_priority = FOLLOW_PRIORITY

@@ -16,6 +16,9 @@ const RoomHubScreen = preload("res://presentation/room_hub_screen.gd")
 const Replays = preload("res://presentation/replays_flow.gd")
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
+const ChatLines = preload("res://core/physical/chat_lines.gd")
+const ChatBubble = preload("res://presentation/chat_bubble.gd")
+const RoomFriendStrip = preload("res://presentation/room_friend_strip.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
 const HASH_A := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 const HASH_B := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -37,6 +40,7 @@ func _run() -> void:
 	_inbox()
 	_replays()
 	await _screen_glue()
+	await _lobby_line()
 	await _solo_screen()
 	await _hard_cards()
 	_clear_default_store()
@@ -552,6 +556,83 @@ func _screen_glue() -> void:
 	await process_frame
 	_clear_default_store()
 
+## The room page's friend strip (relay_preview.gd _friend_strip: the strip, then attach_friend_latest) before the player
+## records: the friend's last face with their end-of-turn line beside it, from what this phone kept of the room (so it
+## shows after a restart and offline). No line, a short one and the longest each show or hide it, and the line never
+## leaves the strip, at the panel's widest and narrowest and in a strip far too small for it.
+func _lobby_line() -> void:
+	_clear_default_store()
+	var ctx := {"online": true, "available": true, "room_id": ROOM, "viewer_slot": "p1", "settings": {"reduced_motion": true}, "friend_name": func() -> String: return "Sam"}
+	var longest: Array = [1]
+	var widest := 0.0
+	var lines: Array = ChatLines.PHRASES.filter(func(entry: Dictionary) -> bool: return int(entry.id) != ChatLines.WAIT_ID).map(func(entry: Dictionary) -> Array: return [int(entry.id)])
+	for step in range(ChatLines.SECONDS.size()): lines.append([ChatLines.WAIT_ID, step])
+	for line: Array in lines:
+		var probe: Control = ChatBubble.make(ChatLines.text_of(line), "peach", ChatBubble.TAIL_LEFT, 22)
+		if probe.custom_minimum_size.x > widest:
+			widest = probe.custom_minimum_size.x
+			longest = line
+		probe.free()
+	for width: float in [840.0, 560.0, 474.0]:
+		for case: Array in [[[], "no line"], [[1], "a short line"], [longest, "the longest line"]]:
+			var line: Array = case[0]
+			var label: String = "%s at %d wide" % [case[1], int(width)]
+			Store.new().note_room(ROOM, {"schema_version": 1, "faces": {}, "partner": "happy", "partner_line": ChatLines.code_of(line)} if not line.is_empty() else {"schema_version": 1, "faces": {}, "partner": "happy"})
+			var panel := Control.new()
+			panel.position = Vector2(100, 100)
+			panel.size = Vector2(width, 80)
+			root.add_child(panel)
+			var strip := RoomFriendStrip.build("F".repeat(22), "Sam", RoomFriendStrip.line("Friend joined"), ThemeDB.fallback_font, 52.0, true)
+			strip.size = panel.size
+			panel.add_child(strip)
+			for icon in range(2):
+				var button := Button.new()
+				button.custom_minimum_size = Vector2(48, 48)
+				strip.add_child(button)
+			EndReactionScreen.attach_friend_latest(ctx, strip)
+			for _frame in range(4): await process_frame
+			var bubble: Control = strip.get_node_or_null("FriendLine")
+			_check(Store.new().partner(ROOM) == "happy" and strip.find_children("*", "Control", true, false).any(func(node: Control) -> bool: return node.get("face") == "happy"), "The friend's reaction shows on the room page: " + label)
+			_check((bubble != null) == (not line.is_empty()), "The room page shows the line exactly when there is one: " + label)
+			if bubble != null:
+				_check(bubble.accessibility_name == ChatLines.text_of(line), "The line is the friend's words: " + label)
+				var inside: bool = _within(panel, bubble)
+				_check(inside, "The line stays inside the strip: %s (bubble %s, panel %s)" % [label, str(bubble.get_global_rect()), str(panel.get_global_rect())])
+			for child: Node in strip.get_children():
+				if child is Control and child.visible: _check(_within(panel, child as Control), "Nothing in the strip leaves it: %s (%s)" % [label, child.name])
+			var name_label: Control = strip.find_child("RoomFriendStatus", true, false)
+			if width >= 560.0: _check(name_label.size.x >= 80.0, "The friend's name keeps its room beside the line: %s (name %s)" % [label, str(name_label.size)])
+			panel.queue_free()
+	# Not before the player's turn (the waiting page), or with quick chat off: no line, the face stays.
+	Store.new().note_room(ROOM, {"schema_version": 1, "faces": {}, "partner": "happy", "partner_line": "14"})
+	for hidden: Dictionary in [{"line": false}, {"settings": {"quick_chat": false}}]:
+		var gone := HBoxContainer.new()
+		root.add_child(gone)
+		EndReactionScreen.attach_friend_latest(ctx.merged(hidden, true), gone)
+		_check(gone.get_node_or_null("FriendLine") == null and gone.get_child_count() > 0, "No line when %s, the face still shows" % str(hidden.keys()[0]))
+		gone.queue_free()
+	# A line in a strip far too small for it shrinks and wraps instead of spilling.
+	var frame := Control.new()
+	frame.size = Vector2(150, 60)
+	root.add_child(frame)
+	var tiny := HBoxContainer.new()
+	tiny.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	frame.add_child(tiny)
+	var squeezed: Control = ChatBubble.make(ChatLines.text_of(longest), "peach", ChatBubble.TAIL_LEFT, 22)
+	tiny.add_child(squeezed)
+	ChatBubble.fit_in(tiny, squeezed)
+	for _frame in range(3): await process_frame
+	_check(squeezed.custom_minimum_size.x <= 150.0 + 0.5, "A line in a 150 wide row fits it (%s)" % str(squeezed.custom_minimum_size))
+	frame.queue_free()
+	await process_frame
+	_clear_default_store()
+
+
+## Whether `node` lies inside `panel` across its width (a wrapped line may make the strip taller; it may not make it wider).
+func _within(panel: Control, node: Control) -> bool:
+	var box := panel.get_global_rect()
+	var at := node.get_global_rect()
+	return at.position.x >= box.position.x - 0.5 and at.end.x <= box.end.x + 0.5
 
 ## Hard mode's end cards (presentation/hard_mode_view.gd's hook): your slip's
 ## face is kept with its recording here and never sent; the friend's slip and a
