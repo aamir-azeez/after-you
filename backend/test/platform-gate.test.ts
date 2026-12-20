@@ -92,6 +92,8 @@ describe("REQUIRE_PLATFORM", () => {
     const a = await create();
     expect((await call("/v2/capabilities", "GET", a, ON)).status).toBe(200);
     expect(await refused(await call("/v1/pollen/bundle-claims", "POST", a, ON, NEW, { schema_version: 1 }))).toBe(false);
+    // A solo finish's claim lands for a player with no platform link (counted once by its finish id; spending stays gated).
+    expect(await refused(await call("/v1/pollen/clear-claims", "POST", a, ON, NEW, { schema_version: 1, claims: [] }))).toBe(false);
     expect(await refused(await call("/v1/safety/terms", "POST", a, ON, NEW, {}))).toBe(false);
     const deleted = await call("/v1/identity", "DELETE", a, ON);
     expect(deleted.status).toBe(200);

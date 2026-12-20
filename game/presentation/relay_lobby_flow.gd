@@ -105,6 +105,8 @@ func draw_progress(message: String) -> void:
 ## hard: "create" makes a hard room (services/hard_mode.gd).
 ## duel: "duel" makes the room of one side of a duel, {duel_id, board}, for chapter `value`.
 func lobby_action(action: String, value: String = "", hard: bool = false, duel: Dictionary = {}) -> void:
+	if action in ["create", "join", "duel"] and not await name_first():
+		return
 	if host.relay_session == null or host.session_busy() or not host._relay_identity().ready or not await host._prepare_ordinary_navigation():
 		host._settle_room_flow()
 		return
@@ -159,8 +161,18 @@ func lobby_action(action: String, value: String = "", hard: bool = false, duel: 
 		host.room_sharing.share.call_deferred(hosted)
 	host._enter_online_relay()
 
+## The first online play of a player with no username yet asks for one first (display_name_flow.gd require_username):
+## hosting or joining a room, a friend duel's room included. Runs before any online call of those paths.
+## False when the card was closed with no name: the room hub (or the duel) comes back, and nothing online was sent.
+func name_first() -> bool:
+	if await host.display_name_flow.require_username(host.ui): return true
+	host._return_to_room_hub()
+	return false
+
 func join_room(code: String) -> void:
-	if code.strip_edges().is_empty() or not await host._ensure_identity():
+	if code.strip_edges().is_empty() or not await name_first():
+		return
+	if not await host._ensure_identity():
 		return
 	# Both protocols use twenty hex characters, so the visible room-type choice
 	# is authoritative. Never probe two mutating join endpoints with one code.

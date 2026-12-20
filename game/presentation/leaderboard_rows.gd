@@ -64,13 +64,13 @@ const GAP := 8.0
 ## a run of theirs waiting for its check stands at the place it would get, as
 ## their own pip beside their partner's last heard look, named as the board
 ## would name the pair. `client`: services/leaderboard_client.gd (its kept
-## boards and the name choice; no request). `gone`: entry_id -> true for runs
+## boards; no request). `gone`: entry_id -> true for runs
 ## this screen saw fail their check.
 static func shown(client: RefCounted, player_id: String, board: String, view: Dictionary, gone: Dictionary = {}) -> Dictionary:
 	var mine: Array = Runs.on_board(player_id, board)
 	var mine_by_id: Dictionary = {}
 	for run: Dictionary in mine: mine_by_id[run.entry_id] = run
-	var known := BoardStatus.pair_names(Runs.runs_of(player_id), client.kept_views(), client.show_name()) if client != null else {}
+	var known := BoardStatus.pair_names(Runs.runs_of(player_id), client.kept_views()) if client != null else {}
 	var rows: Array = BoardStatus.shown_rows(view, mine, Time.get_unix_time_from_system(), gone, known)
 	for row: Dictionary in rows:
 		if row.pending: row.looks = [{}, partner_look(mine_by_id[row.entry_id])]

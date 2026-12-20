@@ -142,6 +142,18 @@ describe("the profile read", () => {
     expect((await profile(b, a.player_id)).status).toBe(200);
     expect((await call("/v1/profile/" + b.player_id, "POST", a, {})).status).toBe(405);
   });
+  it("sends a friend request from a room ref without returning the id, and refuses a block, a self ref and a duel seat", async () => {
+    const host = await create(), guest = await create(); const made = await room(host, guest);
+    const ref = `room:${made.room_id}:guest`;
+    const sent = await call(`/v1/profile/${ref}/friend`, "POST", host, { schema_version: 1 });
+    expect(sent.status).toBe(200); expect(await sent.json()).toEqual({ schema_version: 1, sent: true });
+    const incoming = await (await call("/v1/friends", "GET", guest)).json<{ friends: { player_id: string; status: string }[] }>();
+    expect(incoming.friends.some(row => row.player_id === host.player_id && row.status === "incoming")).toBe(true);
+    // The asker's own list hides the request until it is accepted, so the id stays here.
+    expect(JSON.stringify(await (await call("/v1/friends", "GET", host)).json())).not.toContain(guest.player_id);
+    for (const bad of ["me", "duel:relay-isles@3:" + "a".repeat(32) + ":0", `room:${made.room_id}:host`]) expect((await call(`/v1/profile/${bad}/friend`, "POST", host, { schema_version: 1 })).status, bad).toBe(404);
+    expect((await call(`/v1/profile/${ref}/friend`, "GET", host)).status).toBe(405);
+  });
   it("names a room partner by role and never returns their id", async () => {
     const host = await create(), guest = await create(), other = await create(); const made = await room(host, guest);
     await play(guest);
@@ -213,8 +225,8 @@ describe("the profiles capability", () => {
   it("advertises profiles_version 1 on /v2/capabilities only while PROFILES is on", async () => {
     const a = await create();
     const off = await (await call("/v2/capabilities", "GET", a, undefined, NO_PROFILES)).json<Any>();
-    expect(off).not.toHaveProperty("profiles_version"); expect(off).not.toHaveProperty("friend_report_version"); expect(off).not.toHaveProperty("seat_report_version"); expect(off).not.toHaveProperty("profile_refs_version");
+    expect(off).not.toHaveProperty("profiles_version"); expect(off).not.toHaveProperty("friend_report_version"); expect(off).not.toHaveProperty("seat_report_version"); expect(off).not.toHaveProperty("profile_refs_version"); expect(off).not.toHaveProperty("profile_friend_version");
     const on = await (await call("/v2/capabilities", "GET", a, undefined, ON)).json<Any>();
-    expect(on.profiles_version).toBe(1); expect(on.friend_report_version).toBe(1); expect(on.seat_report_version).toBe(1); expect(on.profile_refs_version).toBe(1);
+    expect(on.profiles_version).toBe(1); expect(on.friend_report_version).toBe(1); expect(on.seat_report_version).toBe(1); expect(on.profile_refs_version).toBe(1); expect(on.profile_friend_version).toBe(1);
   });
 });

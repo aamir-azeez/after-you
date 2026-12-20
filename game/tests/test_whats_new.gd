@@ -107,6 +107,15 @@ func _marked(pill: Node) -> bool:
 		if mark == null or mark.is_queued_for_deletion(): return false
 	return true
 
+func _has_dot(pill: Node) -> bool:
+	var dot := pill.get_node_or_null("WhatsNewDot") if pill != null else null
+	return dot != null and not dot.is_queued_for_deletion()
+
+func _saved_tip(storage: Storage) -> Variant:
+	var loaded := Storage.new(storage.path)
+	loaded.load_data()
+	return loaded.data.get(Changelog.TIP_KEY)
+
 func _saved_key(storage: Storage) -> Variant:
 	var loaded := Storage.new(storage.path)
 	loaded.load_data()
@@ -136,14 +145,23 @@ func _update(current: String) -> void:
 	var made := await _boot(storage, Vector2i(1560, 720), true)
 	var app: Node = made[1]
 	for frame: int in range(15): await process_frame
-	app._show_home()
-	for frame: int in range(10): await process_frame
 	var pill := _pill(app)
 	_check(_card(app) == null, "Nothing pops up on Home after an update")
-	_check(app.whats_new_unseen() and _marked(pill), "After an update the button has its dot and tip")
+	_check(_marked(pill), "After an update the button has its dot and tip")
 	var tip := pill.get_node_or_null("WhatsNewTip") if pill != null else null
 	_check(tip != null and _has_label(tip, PlayerCopy.WHATS_NEW_TIP % current), "The tip names this version")
-	_check(_saved_key(storage) == null, "The notes stay unseen in the save until the card opens")
+	_check(app.whats_new_unseen() and _saved_key(storage) == null, "The notes stay unseen in the save until the card opens")
+	_check(_saved_tip(storage) == current, "Showing the tip records its own version in the save")
+	# Home again, by any route: the dot stays, the tip never comes back; a restart neither.
+	for round: int in range(4):
+		app._show_home()
+		for frame: int in range(5): await process_frame
+		_check(_has_dot(_pill(app)) and _pill(app).get_node_or_null("WhatsNewTip") == null and _card(app) == null, "Home visit %d after the showing has the dot but no tip or card" % (round + 1))
+	pill = _pill(app)
+	var restarted := await _boot(Storage.new(storage.path), Vector2i(1560, 720), true)
+	for frame: int in range(10): await process_frame
+	_check(_has_dot(_pill(restarted[1])) and _pill(restarted[1]).get_node_or_null("WhatsNewTip") == null and _card(restarted[1]) == null, "A restart keeps the dot, with no tip or card")
+	await _close(restarted)
 	# Older saves with a seen version from before this one get the marks too.
 	var older := await _boot(_storage({Changelog.SAVE_KEY: "0.5.1"}))
 	_check(_marked(_pill(older[1])), "An update from an older seen version shows the dot and tip")
@@ -295,7 +313,6 @@ func _layout(size: Vector2i) -> void:
 	var made := await _boot(_storage({Changelog.SAVE_KEY: "0.5.0"}), size)
 	var app: Node = made[1]
 	var screen := Rect2(Vector2.ZERO, Vector2(size))
-	app._show_home()
 	for frame: int in range(4): await process_frame
 	var pill := _pill(app)
 	var settings := app.overlay.find_child("HomeSettings", true, false) as Control

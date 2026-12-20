@@ -46,7 +46,6 @@ const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const WardrobeSheets = preload("res://presentation/wardrobe_sheets.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
-const LeaderboardClient = preload("res://services/leaderboard_client.gd")
 const Usernames = preload("res://services/usernames.gd")
 
 ## The player's own name or where it stands changed (chips redraw).
@@ -62,8 +61,6 @@ var _prompt_price: Dictionary = {}
 var _short: WeakRef = null
 ## Tests: a stand-in for the PlatformGames autoload.
 var games: Node = null
-## The username prompt opened by itself once this run.
-var _asked_username := false
 ## Tests: transport(method, path, body) -> response in place of the API's queue.
 var username_transport: Callable = Callable()
 
@@ -87,7 +84,8 @@ func enabled() -> bool:
 ## The first-run prompt over `parent`, once per player, when names are on and
 ## the player has not chosen yet. True when it opened.
 func maybe_ask(parent: Control, hint_later: bool = false) -> bool:
-	if usernames_on(): return maybe_ask_username(parent, hint_later)
+	# Usernames never open by themselves: only the online gate (require_username) and Settings (edit) show that card.
+	if usernames_on(): return false
 	if not enabled() or prompt_open() or not is_instance_valid(parent) or not parent.is_inside_tree(): return false
 	var current := scope()
 	var own: Dictionary = DisplayNames.shared().own(current.server, current.owner)
@@ -116,13 +114,19 @@ func username() -> String:
 	var current := scope()
 	return DisplayNames.shared().username(current.server, current.owner) if not current.is_empty() else ""
 
-## The username prompt over `parent`, once a run, while usernames are on and
-## this player has none. True when it opened.
-func maybe_ask_username(parent: Control, hint_later: bool = false) -> bool:
-	if not usernames_on() or _asked_username or not username().is_empty() or prompt_open() or not is_instance_valid(parent) or not parent.is_inside_tree(): return false
-	_asked_username = true
-	_open_username(parent, false, null, hint_later)
-	return true
+## The gate before a player's first online play (a queue, a public duel, hosting or joining a friend's room): true
+## at once when usernames are off or this player has one. Otherwise the username card opens over `parent`, this
+## waits for it to close and says true when a username was saved. Closed without one, a toast says why and it is false.
+func require_username(parent: Control) -> bool:
+	if not usernames_on() or not username().is_empty(): return true
+	var shown := not prompt_open() and is_instance_valid(parent) and parent.is_inside_tree()
+	if shown:
+		_open_username(parent, false, null)
+		var modal: Variant = _prompt.get_ref() if _prompt != null else null
+		if modal is Control and modal.has_signal("closed"): await modal.closed
+	var named := not username().is_empty()
+	if not named and host != null and host.has_method("_toast"): host._toast(PlayerCopy.USERNAME_NEEDED)
+	return named
 
 func _open_username(parent: Control, editing: bool, opener: Control, hint_later: bool = false) -> void:
 	_prompt_price = {}
@@ -167,7 +171,7 @@ func _read_username(modal: Control, editing: bool) -> void:
 		if failed != null and failed.has_method("say"): failed.say(RoomsApi.result_line(response, HTTPClient.METHOD_GET, Usernames.PATH) if not response.is_empty() else PlayerCopy.ERR_UNREACHED)
 		return
 	var held: Variant = data.get("username")
-	if held is String and Usernames.valid_remote(held): _keep_username(current, held)
+	if held is String and Usernames.valid_own(held): _keep_username(current, held)
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false) if is_instance_valid(modal) and not modal.is_queued_for_deletion() else null
 	if prompt == null: return
 	if held is String and not editing and not prompt.busy():
@@ -193,7 +197,7 @@ func _save_username(_choice: String, name: String) -> Dictionary:
 	var response: Dictionary = await _username_request(HTTPClient.METHOD_PUT, body)
 	if scope() != current: return {"closed": true}
 	var data: Variant = response.get("data")
-	if response.get("ok", false) and data is Dictionary and Usernames.valid_remote(data.get("username")):
+	if response.get("ok", false) and data is Dictionary and Usernames.valid_own(data.get("username")):
 		_keep_username(current, str(data.username))
 		_refresh_wardrobe(true)
 		return {"closed": true}
@@ -253,10 +257,6 @@ func _open(parent: Control, editing: bool, opener: Control, hint_later: bool = f
 		"price": _price_for_prompt(current),
 		"get_pollen": func(link: Control) -> void: _open_short(parent, link),
 	}
-	# Choosing or changing a name also asks whether to show it, wherever Settings shows the same choice.
-	if _name_choice_offered():
-		context["name_shown"] = LeaderboardClient.shared(host.api, str(host.api.player_id)).show_name()
-		context["show_name"] = _choose_show_name
 	var modal: Control = load(PROMPT_PATH).open(parent, context, opener)
 	_prompt = weakref(modal)
 	# An offer this session never learned (a launch read that failed) is read again; the card follows it.
@@ -308,18 +308,6 @@ func _after_bundle() -> void:
 	if prompt == null or price.is_empty(): return
 	_prompt_price = price
 	prompt.set_price(price)
-
-## Whether Settings offers "Show my name on leaderboards" now (settings_rows.gd
-## leaderboard_name): leaderboards open and a player id. Public duels name you
-## through the same choice.
-func _name_choice_offered() -> bool:
-	return host != null and host.has_method("_leaderboards_offered") and host._leaderboards_offered() and is_instance_valid(host.get("api")) and not str(host.api.player_id).is_empty()
-
-## The prompt's switch, written as Settings writes it, only when it changed or the phone holds only the
-## default so far (each write is a server request), so what the player saw is what the server keeps.
-func _choose_show_name(on: bool) -> void:
-	var names: RefCounted = LeaderboardClient.shared(host.api, str(host.api.player_id))
-	if names.show_name() != on or not names.choice_known(): names.set_show_name(on)
 
 ## The Friends header's Display name chip, or null while names are off.
 func chip() -> Control:

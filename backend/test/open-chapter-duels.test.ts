@@ -232,7 +232,7 @@ describe("duels on an open turns chapter", () => {
     const ranked: LeaderboardRun = { schema_version: 1, board: RELAY, entry_id: await entryId("z".repeat(22), 0), pair_key: await pairKey(...members), members, ticks: total() + 40,
       finished_at: new Date(1000).toISOString(), finished_ms: 1000, chapter: { ...RELAY_KEY }, simulation_version: 20, checkpoint, proof: await encodeProof(checkpoint) };
     await stub.submit(RELAY, ranked);
-    await stub.standings(RELAY, [{ entry_id: ranked.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await stub.standings(RELAY, [{ entry_id: ranked.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     const work = (await stub.pendingWork()).replay.find(item => item.entry_id === ranked.entry_id)!;
     await stub.verdicts(RELAY, [{ entry_id: ranked.entry_id, proof_hash: work.proof_hash, valid: true, measured_ticks: ranked.ticks, reason: "" }], 1);
     await forgetViews(boardKeys());

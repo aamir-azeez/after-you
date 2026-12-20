@@ -48,9 +48,6 @@ extends Node
 ##     cost waits, with a line that the free change is used, and no link;
 ##   get_pollen (Callable (opener: Control), optional): the link's tap (the flow
 ##     opens the short of Pollen card, board 5b); without it there is no link;
-##   show_name (Callable (bool), optional): the "show my name" switch under the
-##     choices, on a first name and on a change; called with the switch once a Save
-##     lands, never on Not now or a refused save. name_shown (bool) is its start;
 ##   username (bool, optional): the username mode (services/usernames.gd): the
 ##     same card with no anonymous or platform row, the username rules and words,
 ##     and the friend code the name makes under the field. `own` then holds the
@@ -69,7 +66,6 @@ const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
-const DuelKit = preload("res://presentation/duels/duel_kit.gd")
 const PollenMark = preload("res://presentation/kit/pollen_mark.gd")
 const NUNITO = preload("res://assets/fonts/nunito.ttf")
 ## The tag above the pip: the world badge's cream and ink (kit/badges.gd).
@@ -85,12 +81,22 @@ const SAVE_SIZE := 20
 var modal: Control
 var field: LineEdit
 var tag: Label
+var tag_bubble: Control
+## The username card's empty bubble: typing dots ".", "..", "..." in calm steps (still "..." under reduced motion).
+const DOTS_STEP := 0.4
+var _dots := 3
+var _dotting := false
+var _dots_timer: Timer
 var preview: Control
 var save_button: Button
 var anonymous_row: Button
 var platform_row: Button
 var _counter: Label
 var _error: Label
+## The username field is showing a character the rules do not allow (red border).
+var _field_bad := false
+## The field text the last text_changed announced (see _typed).
+var _announced := ""
 var _platform_note: Label
 ## The username mode's friend code line under the field.
 var _code_line: Label
@@ -100,8 +106,6 @@ var _price_note: RichTextLabel
 var _have_line: HBoxContainer
 var _have_label: Label
 var get_pollen_link: LinkButton
-## The show-my-name switch, or null when the flow gave no show_name.
-var show_name_switch: CheckButton
 ## What Save's content shows ([amount, short, ink]), so a keystroke that changes nothing rebuilds nothing.
 var _save_shown: Array = []
 ## The rows' column, and the platform row's label as shown ("" for none).
@@ -216,11 +220,6 @@ func _build(card: Control) -> void:
 	_have_label = _small("", MUTED, _have_line)
 	_have_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_have_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var show_name: Variant = _context.get("show_name")
-	if show_name is Callable and show_name.is_valid():
-		var row := DuelKit.switch_row("DisplayNameShowName", "DisplayNameShowNameSwitch", PlayerCopy.DISPLAY_NAME_ASK_SHOW_NAME, bool(_context.get("name_shown", false)), PlayerCopy.DISPLAY_NAME_ASK_SHOW_NAME_LATER)
-		show_name_switch = row.find_child("DisplayNameShowNameSwitch", true, false) as CheckButton
-		modal.content.add_child(row)
 	save_button = modal.add_actions(PlayerCopy.DISPLAY_NAME_SAVE, _save, PlayerCopy.DISPLAY_NAME_NOT_NOW if not _context.get("edit", false) else PlayerCopy.DISPLAY_NAME_CANCEL)
 	_add_get_pollen()
 	var dismissed: Variant = _context.get("dismissed")
@@ -269,11 +268,17 @@ func _tag() -> Control:
 	tag.add_theme_color_override("font_color", TAG_INK)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	holder.add_child(tag)
+	_dots_timer = Timer.new()
+	_dots_timer.name = "DisplayNameDots"
+	_dots_timer.wait_time = DOTS_STEP
+	_dots_timer.timeout.connect(_next_dots)
+	bubble.add_child(_dots_timer)
 	bubble.add_child(holder)
 	var tail := Tail.new()
 	tail.custom_minimum_size = Vector2(22, 12)
 	tail.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	bubble.add_child(tail)
+	tag_bubble = bubble
 	return bubble
 
 func _field() -> LineEdit:
@@ -285,10 +290,7 @@ func _field() -> LineEdit:
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.caret_blink = true
 	field.accessibility_name = field.placeholder_text
-	for state: String in ["normal", "focus", "read_only"]:
-		var style := ThemeRules.rounded(Color("123533"), 12, ThemeRules.CREAM if state == "focus" else Color("4f776d"))
-		if state == "focus": style.set_border_width_all(2)
-		field.add_theme_stylebox_override(state, ThemeRules.padded(style, 16.0, 10.0))
+	_paint_field()
 	field.add_theme_color_override("font_color", ThemeRules.CREAM)
 	field.add_theme_color_override("caret_color", ThemeRules.CREAM)
 	field.add_theme_color_override("font_placeholder_color", Color("7f9a92"))
@@ -445,11 +447,24 @@ func _drop_platform() -> void:
 	_platform_account = ""
 	if _choice == "platform": _choice = "typed"
 
-func _typed(_text: String) -> void:
+func _typed(text: String) -> void:
+	# The field re-announces the text it already has (on a frame, or when it takes focus back after Save):
+	# that is no edit, so a line that says why Save was refused stays.
+	if text == _announced: return
+	_announced = text
 	_edited = true
 	_choice = "typed"
 	_error.text = ""
+	if _username_mode() and not Usernames.characters_ok(field.text): _error.text = str(PlayerCopy.USERNAME_ERRORS.characters)
 	_show()
+
+## The field's border: red while a username holds a character the rules do not allow (Usernames.characters_ok).
+func _paint_field() -> void:
+	for state: String in ["normal", "focus", "read_only"]:
+		var edge := ERROR if _field_bad else (ThemeRules.CREAM if state == "focus" else Color("4f776d"))
+		var style := ThemeRules.rounded(Color("123533"), 12, edge)
+		if state == "focus" or _field_bad: style.set_border_width_all(2)
+		field.add_theme_stylebox_override(state, ThemeRules.padded(style, 16.0, 10.0))
 
 func _pick(which: String) -> void:
 	if _busy: return
@@ -493,13 +508,21 @@ func _pick_platform() -> void:
 
 ## The tag, the rows, the counter and the field's look for the choice now.
 func _show() -> void:
+	if field != null:
+		var bad := _username_mode() and not Usernames.characters_ok(field.text)
+		if bad != _field_bad:
+			_field_bad = bad
+			_paint_field()
 	var typed := _typed_name()
 	_counter.text = PlayerCopy.DISPLAY_NAME_COUNTER % [typed.length(), _max_length()]
 	_counter.add_theme_color_override("font_color", ERROR if typed.length() > _max_length() else MUTED)
 	if _code_line != null:
 		_code_line.text = PlayerCopy.USERNAME_CODE % Usernames.key(typed) if Usernames.shaped(typed) else ""
-		tag.text = typed if not typed.is_empty() else str((_context.get("own", {}) as Dictionary).get("name", ""))
-		tag.modulate.a = 0.6 if typed.is_empty() else 1.0
+		var said := typed if not typed.is_empty() else str((_context.get("own", {}) as Dictionary).get("name", ""))
+		_dots_wait(said.is_empty())
+		if not said.is_empty(): tag.text = said
+		tag.modulate.a = 0.6 if typed.is_empty() and not _dotting else 1.0
+		_paint_tag()
 		_show_price()
 		return
 	field.modulate.a = 1.0 if _choice == "typed" else 0.55
@@ -510,11 +533,40 @@ func _show() -> void:
 		"platform": tag.text = _platform_name
 		_: tag.text = DisplayNames.short(typed) if not typed.is_empty() else anonymous
 	tag.modulate.a = 0.6 if _choice == "typed" and typed.is_empty() else 1.0
+	_paint_tag()
 	if anonymous_row != null: _mark(anonymous_row, _choice == "anonymous")
 	if platform_row != null:
 		_mark(platform_row, _choice == "platform")
 		if not _platform_name.is_empty() and not _busy: _platform_note.text = _platform_name
 	_show_price()
+
+## While the username box is empty the bubble shows typing dots instead of nothing; text takes it over at once.
+func _dots_wait(waiting: bool) -> void:
+	if waiting == _dotting: return
+	_dotting = waiting
+	if waiting:
+		_dots = 3 if bool(_context.get("reduced_motion", false)) else 1
+		tag.text = ".".repeat(_dots)
+		# One width for every step, so the bubble does not breathe in and out.
+		tag.custom_minimum_size.x = tag.get_theme_font("font").get_string_size("...", HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 8.0
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		# A thin outline in the ink fattens the dots so they read at the tag's size without changing its height.
+		tag.add_theme_color_override("font_outline_color", TAG_INK)
+		tag.add_theme_constant_override("outline_size", 3)
+		if not bool(_context.get("reduced_motion", false)): _dots_timer.start()
+	else:
+		_dots_timer.stop()
+		tag.custom_minimum_size.x = 0.0
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.remove_theme_constant_override("outline_size")
+
+func _next_dots() -> void:
+	_dots = _dots % 3 + 1
+	tag.text = ".".repeat(_dots)
+
+## The bubble shows only while it has a name to say. It fades rather than hides, so the layout (and the pip's place) stays put.
+func _paint_tag() -> void:
+	if tag_bubble != null: tag_bubble.modulate.a = 0.0 if tag.text.is_empty() else 1.0
 
 ## The price and balance changed while the card is open (Pollen bought on its
 ## short card): Save and the lines follow them. Saving still takes Save's tap.
@@ -712,6 +764,10 @@ func _save() -> void:
 	# name, so Save keeps that. A username has no such choice.
 	if _username_mode():
 		name = _typed_name()
+		if not Usernames.characters_ok(field.text):
+			_set_error(str(PlayerCopy.USERNAME_ERRORS.characters))
+			field.grab_focus()
+			return
 		var problem := Usernames.problem(name, str(_context.get("alias", "")))
 		if not problem.is_empty():
 			_set_error(_error_words(problem))
@@ -749,8 +805,6 @@ func _save() -> void:
 		_show()
 		return
 	_saved = true
-	var show_name: Variant = _context.get("show_name")
-	if show_name_switch != null and show_name is Callable and show_name.is_valid(): show_name.call(show_name_switch.button_pressed)
 	modal.close()
 
 ## The tag's tail, pointing down at the pip.
