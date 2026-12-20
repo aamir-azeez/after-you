@@ -54,14 +54,19 @@ const DressingCatalog = preload("res://content/dressing/catalog.gd")
 const PropStyles = preload("res://content/dressing/prop_styles.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
+const Parts = preload("res://presentation/kit/pieces/parts.gd")
 
 ## The look of each style of the "link" slot: the rope, the iron of rods and
 ## caps, the timber of sheave posts, the brass of eyes, the clearance
 ## radius (m) a way keeps and the bead's colour. The rope is the rope bridge's own rope
 ## (kit/pieces/deck.gd ROPE), so a link's rope and a bridge's rails are one material.
+## The "drive" palette of a look (kit/drive_line.gd): the slots of drive_line.glb. This one is the wooden
+## mill's, the wheel ride's own timber and iron (kit/pieces/lift.gd), so a drive line matches the wheel.
+## A look for another level paints them another way (grey steel, painted) with no other code.
+const WOOD_DRIVE := {"wood": Parts.TIMBER_LIGHT, "wood_dark": Parts.TIMBER_DARK, "metal": Parts.IRON}
 const LOOKS := {
-	"workshop": {"rope": Color("c9b48a"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
-	"harbour": {"rope": Color("c9b48a"), "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
+	"workshop": {"rope": Color("c9b48a"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666"), "drive": WOOD_DRIVE},
+	"harbour": {"rope": Color("c9b48a"), "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0"), "drive": WOOD_DRIVE},
 }
 const DEFAULT_STYLE := "workshop"
 ## The "link" look (a LOOKS key) the world's level draws, else the default.

@@ -1,17 +1,18 @@
 extends SceneTree
 ## The drive line (kit/drive_line.gd, the dressing's "drives"): The Falls' old mill board turns the
-## mill wheel and the sack's winder through one line shaft. Checks it is built from the dressing's data
-## (gearboxes, runs, the gear and both pinions, the drum), that its shafts and gears turn exactly with
-## the wheel's own shown turn (the line RATIO times as fast, and the same angle at the same height, so a
-## replay shows the same), that no run goes bare further than SPAN_MAX, and that a drive reaching further
-## than REACH_MAX says why and is on the list below.
+## mill wheel through one timber line shaft, and the wheel's axle winds the sack lift's rope. Checks it
+## is built from the dressing's data (posts, runs, at most one bend, the gear, the pinion, the spool's
+## sheave), that its shafts and gears turn exactly with the wheel's own shown turn (the line RATIO times
+## as fast, and the same angle at the same height, so a replay shows the same), that no run goes bare
+## further than SPAN_MAX, that the hoist rope is one straight rope no longer than ROPE_MAX, and that a
+## drive reaching further than REACH_MAX says why and is on the list below.
 const Registry = preload("res://services/chapter_registry.gd")
 const Catalog = preload("res://core/journey/the_falls_catalog.gd")
 const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const DriveLine = preload("res://presentation/kit/drive_line.gd")
 ## The drives allowed to reach past DriveLine.REACH_MAX (pad id -> why). An entry no drive matches fails.
 const LONG_ALLOWED := {
-	"gate-board": "the old mill's one line shaft: the board is 8 m from the wheel and the wheel 12 m from the sack's winder, with the pad and the hoist both fixed by the layout",
+	"gate-board": "the old mill's one line shaft: the board is 7.6 m from the wheel, with the pad and the wheel both fixed by the layout",
 }
 var checks := 0
 var failures := 0
@@ -35,13 +36,18 @@ func _run() -> void:
 	var line: RefCounted = pieces._drives[0].line
 	var lift: RefCounted = pieces._drives[0].lift
 	var data: Dictionary = drives[0]
-	# Parts: the gear, two pinions, the drum, and shaft runs.
+	# Parts: the gear, the pinion, the bend's two cogs, the rope's sheave, and shaft runs.
 	var gears := 0
 	var runs := 0
 	for spin: Dictionary in line._spin:
 		if spin.axis == "x": runs += 1
 		else: gears += 1
-	_check(gears == 4 and runs >= 6, "The drive has a gear, two pinions and a drum (%d turning parts) and its shaft runs (%d)" % [gears, runs])
+	_check(gears == 5 and runs >= 4, "The drive has a gear, a pinion, a bend's two cogs and a sheave (%d turning parts) and its shaft runs (%d)" % [gears, runs])
+	_check(line.bends <= 1, "The shaft turns at most once (%d bends)" % line.bends)
+	var ropes := 0
+	for child: Node in line.root.get_children():
+		if child.name.begins_with("DriveRope"): ropes += 1
+	_check(ropes == 2 and line.rope_length > 1.0 and line.rope_length <= DriveLine.ROPE_MAX, "The hoist rope is one straight rope off the spool to its own sheave (%.1f m, most %.1f) and drops from it" % [line.rope_length, DriveLine.ROPE_MAX])
 	_check(pieces.moving_nodes().has(line._spin[0].node), "Its turning parts are kept whole by the static fold")
 	_check(world.new_pieces.shown_links().any(func(pair: Array) -> bool: return pair[0] == "gate-board"), "The drive is the pad's shown link: no pipe is drawn for it")
 	# Reach: past REACH_MAX only with a reason, on the list.
