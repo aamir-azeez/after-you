@@ -35,8 +35,10 @@ afterEach(async () => { await reset(); });
 describe("bad name reports", () => {
   it("takes the two new reasons", async () => {
     expect(SAFETY_REPORT_REASONS).toContain("bad_name");
+    expect(SAFETY_REPORT_REASONS).toContain("spam");
     expect(SAFETY_REPORT_REASONS).toContain("impersonation");
     const target = await named("Maya");
+    expect((await send(await player(), target, "spam")).received).toBe(true);
     expect((await send(await player(), target, "impersonation")).received).toBe(true);
     expect((await send(await player(), target, "bad_name")).received).toBe(true);
   });
@@ -62,7 +64,7 @@ describe("bad name reports", () => {
 
   it("counts only bad_name reports, and never the erased reporter", async () => {
     const target = await named("Maya");
-    await send(await player(), target, "impersonation");
+    await send(await player(), target, "spam");
     await send(await player(), target, "harassment");
     await send(await player(), target, "bad_name");
     expect(await shownTo(target)).toBe("Maya");

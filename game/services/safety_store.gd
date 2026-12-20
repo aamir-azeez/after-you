@@ -5,7 +5,9 @@ const Typed = preload("res://services/typed_values.gd")
 const RoomStages = preload("res://services/room_stages.gd")
 const MAX_FILE := 96 * 1024
 ## Every report reason the server takes (backend src/safety.ts SAFETY_REPORT_REASONS); the pop-up (presentation/report_popup.gd) names them for the player.
-const REASONS := ["sexual_content", "child_safety", "harassment", "hate", "privacy", "bad_name", "impersonation", "other"]
+const REASONS := ["sexual_content", "child_safety", "harassment", "hate", "privacy", "bad_name", "spam", "other"]
+## "impersonation" was a reason until "spam" replaced it: a report saved on this phone under it still sends.
+const LEGACY_REASONS := ["impersonation"]
 static var suppressed_rooms: Dictionary = {}
 ## Photos the player reported on this phone, "room:turn": hidden from then on (the server hides them for the reporter too, v2/photos.ts hidden_for).
 static var hidden_photos: Dictionary = {}
@@ -28,7 +30,7 @@ static func empty(owner: String) -> Dictionary:
 
 static func valid_report(body: Variant) -> bool:
 	if body is Dictionary and body.get("room_family") == "duel": return _valid_seat_report(body)
-	if not body is Dictionary or body.size() != 6 or not body.has("photo") or not Typed.equal(body.get("schema_version"), 1) or body.get("room_family") not in ["legacy", "relay", "friend"] or not id(body.get("room_id")) or not matches(body.get("idempotency_key"), "^[A-Za-z0-9_-]{16,80}$") or body.get("reason") not in REASONS: return false
+	if not body is Dictionary or body.size() != 6 or not body.has("photo") or not Typed.equal(body.get("schema_version"), 1) or body.get("room_family") not in ["legacy", "relay", "friend"] or not id(body.get("room_id")) or not matches(body.get("idempotency_key"), "^[A-Za-z0-9_-]{16,80}$") or body.get("reason") not in REASONS + LEGACY_REASONS: return false
 	if body.get("photo") == null: return true
 	var photo: Variant = body.photo
 	if body.room_family != "relay" or not photo is Dictionary or photo.size() != 3 or not matches(photo.get("turn_id"), RoomStages.TURN_ID) or not matches(photo.get("sha256"), "^[a-f0-9]{64}$"): return false
@@ -41,7 +43,7 @@ static func _valid_seat_report(body: Dictionary) -> bool:
 	if body.size() != 7 or not Typed.equal(body.get("schema_version"), 1) or body.get("photo") != null or not duel is Dictionary or duel.size() != 3: return false
 	var seat: Variant = duel.get("seat")
 	if not matches(duel.get("board"), "^[a-z0-9-]{1,48}@[1-9][0-9]{0,3}$") or not matches(duel.get("duel_id"), "^[a-f0-9]{32}$") or not (seat is int or seat is float) or seat != floor(float(seat)) or seat < 0 or seat > 3: return false
-	return matches(body.get("idempotency_key"), "^[A-Za-z0-9_-]{16,80}$") and body.get("room_id") == str(duel.duel_id).substr(0, 22) and body.get("reason") in REASONS
+	return matches(body.get("idempotency_key"), "^[A-Za-z0-9_-]{16,80}$") and body.get("room_id") == str(duel.duel_id).substr(0, 22) and body.get("reason") in REASONS + LEGACY_REASONS
 
 static func valid_receipt(value: Variant) -> bool:
 	return value is Dictionary and value.size() == 4 and Typed.equal(value.get("schema_version"), 1) and Typed.equal(value.get("received"), true) and matches(value.get("report_id"), "^[a-f0-9]{64}$") and matches(value.get("request_hash"), "^[a-f0-9]{64}$")

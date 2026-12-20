@@ -18,7 +18,11 @@ const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const HiddenNames = preload("res://services/hidden_names.gd")
-const WIDTH := 700.0
+const WIDTH := 740.0
+## Every reason row draws its icon in the same square and keeps the same gap before its text, whatever the glyph
+## or the length of the text (an expanding icon shrank when the text was long).
+const ICON_BOX := 26
+const ICON_GAP := 12
 ## Label, reason code (the server's), line icon.
 const REASONS := [
 	["Sexual content", "sexual_content", preload("res://assets/ui/room/eye-off.svg")],
@@ -27,7 +31,7 @@ const REASONS := [
 	["Hateful content", "hate", preload("res://assets/ui/room/block.svg")],
 	["Someone's private information", "privacy", preload("res://assets/ui/social/lock.svg")],
 	["Rude or unsafe name", "bad_name", preload("res://assets/ui/social/pencil-simple.svg")],
-	["Pretending to be someone", "impersonation", preload("res://assets/ui/social/users.svg")],
+	["Spam or ads", "spam", preload("res://assets/ui/whats_new/bell.svg")],
 	["Something else", "other", preload("res://assets/ui/room/flag.svg")],
 ]
 const ICON_COLORS := ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]
@@ -105,12 +109,11 @@ func _reason(reason: Array, group: ButtonGroup) -> Button:
 	button.text = str(reason[0])
 	button.toggle_mode = true
 	button.button_group = group
-	button.icon = reason[2]
-	button.expand_icon = true
+	button.icon = _boxed(reason[2])
+	button.clip_text = true
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_constant_override("icon_max_width", 26)
-	button.add_theme_constant_override("h_separation", 12)
+	button.add_theme_constant_override("h_separation", ICON_GAP)
 	button.add_theme_font_size_override("font_size", 18)
 	button.custom_minimum_size = Vector2(0, 56)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -120,6 +123,12 @@ func _reason(reason: Array, group: ButtonGroup) -> Button:
 	button.toggled.connect(func(on: bool) -> void:
 		if on: _pick(code))
 	return button
+
+## The icon drawn at exactly ICON_BOX square (a copy, so the shared icon keeps its own size).
+static func _boxed(icon: Texture2D) -> Texture2D:
+	var copy := icon.duplicate() as DPITexture
+	copy.set_size_override(Vector2i(ICON_BOX, ICON_BOX))
+	return copy
 
 func _pick(code: String) -> void:
 	_picked = code

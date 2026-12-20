@@ -86,13 +86,13 @@ func _vectors() -> void:
 		_check((answer if not answer.is_empty() else "ok") == str(case[1]), "Vector %s answers %s, not %s" % [case[0], case[1], answer])
 	_check(Usernames.problem("aamir", "aamir").is_empty() and Usernames.problem("Aamir", "aamir").is_empty(), "The player's own short name is theirs to take")
 	_check(Usernames.problem("aamir", "maple") == "username_reserved", "Someone else's is not")
-	for phone: String in ["123", "0123456789", "555-123-4567", "ab123", "Pip2024"]:
-		_check(Usernames.phone_like(phone) and Usernames.problem(phone) == "username_phone", "%s reads as a phone number" % phone)
-	for fine: String in ["abc123", "Maple.Leaf", "blue.bean_99", "a1b2c3"]:
-		_check(not Usernames.phone_like(fine), "%s does not" % fine)
-	_check(PlayerCopy.USERNAME_ERRORS.has("username_phone") and not str(PlayerCopy.USERNAME_ERRORS.username_phone).contains("-"), "The refusal has its line")
+	for digits: String in ["123", "0123456789", "555-123-4567", "99.99"]:
+		_check(Usernames.numbers_only(digits) and Usernames.problem(digits) == "username_numbers", "%s is only numbers" % digits)
+	for fine: String in ["abc123", "ab1234567", "Pip2024", "Maple.Leaf", "blue.bean_99", "a1b2c3", "Z99"]:
+		_check(not Usernames.numbers_only(fine) and Usernames.problem(fine).is_empty(), "%s has a letter, so it is fine" % fine)
+	_check(PlayerCopy.USERNAME_ERRORS.has("username_numbers"), "The refusal has its line")
 	_check(Usernames.characters_ok("Bluebean_9.x-") and not Usernames.characters_ok("Blue bean!") and not Usernames.characters_ok("é"), "Only letters, digits . _ - are allowed characters")
-	_check(PlayerCopy.USERNAME_ERRORS.username_phone == "Usernames can't be mostly numbers. Try another.", "The phone refusal reads as the owner wrote it")
+	_check(PlayerCopy.USERNAME_ERRORS.username_numbers == "Usernames can't be just numbers.", "The numbers refusal reads as the owner wrote it")
 	_check(PlayerCopy.USERNAME_ERRORS.characters == "Usernames can only use letters, numbers, . _ and -", "The characters line reads as the owner wrote it")
 	_check(Usernames.valid_remote("TheBlueBeanie") and not Usernames.valid_remote("ab") and not Usernames.valid_remote(null), "A name from the server is checked for shape")
 
@@ -139,10 +139,24 @@ func _prompt() -> void:
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
 	_check(modal.title_label.text == PlayerCopy.USERNAME_ASK, "The card asks for a username")
 	_check(modal.find_child("DisplayNameAnonymous", true, false) == null and modal.find_child("DisplayNamePlatform", true, false) == null, "No anonymous or platform row")
-	_check(prompt.tag.text.is_empty() and prompt.tag_bubble.modulate.a == 0.0, "An empty username card hides the name bubble above the pip")
+	_check(prompt.tag.text in [".", "..", "..."] and prompt.tag_bubble.modulate.a == 1.0 and not prompt._dots_timer.is_stopped(), "An empty username card shows typing dots in the bubble")
+	# The real timer may have ticked while frames passed: stop it and step by hand from a known place.
+	prompt._dots_timer.stop()
+	prompt._dots = 3
+	var steps: Array[String] = []
+	for _step in 4:
+		prompt._dots_timer.timeout.emit()
+		steps.append(prompt.tag.text)
+	_check(steps == [".", "..", "...", "."] and is_equal_approx(prompt._dots_timer.wait_time, 0.4), "The dots cycle . .. ... in calm steps: %s" % [steps])
 	prompt.set_suggestion("Maple.Leaf")
+	_check(prompt._dots_timer.is_stopped() and prompt.tag.custom_minimum_size.x == 0.0, "Typed text stops the dots")
 	_check(prompt.field.text == "Maple.Leaf", "A suggestion fills the empty field")
 	_check(prompt.tag_bubble.modulate.a == 1.0 and prompt.tag.text == "Maple.Leaf", "The bubble shows as soon as there is text")
+	prompt.field.text = ""
+	prompt._show()
+	_check(prompt._dotting and prompt.tag.text.begins_with(".") and not prompt._dots_timer.is_stopped(), "An emptied box brings the dots back")
+	prompt.field.text = "Maple.Leaf"
+	prompt._typed("Maple.Leaf")
 	_check((modal.find_child("UsernameCode", true, false) as Label).text == PlayerCopy.USERNAME_CODE % "maple.leaf", "The friend code line shows the lowercase name")
 	prompt.set_suggestion("Other")
 	_check(prompt.field.text == "Maple.Leaf", "A later suggestion never replaces what is there")
@@ -160,6 +174,13 @@ func _prompt() -> void:
 	_check(Prompt.choice_cost({"price": 1000}, {"choice": "typed", "name": "TheBlueBeanie", "fold": true}, "typed", "theblueBEANIE") == 0, "Capitals alone cost nothing")
 	_check(Prompt.choice_cost({"price": 1000}, {"choice": "typed", "name": "TheBlueBeanie", "fold": true}, "typed", "Other.Name") == 1000, "A new name costs the price")
 	modal.close()
+	await _frames(2)
+	# Reduced motion: the bubble holds still on "..." with no timer running.
+	var calm: Control = Prompt.open(page, {"username": true, "reduced_motion": true, "own": {"choice": "typed", "name": "", "fold": true}, "save": func(_c: String, _n: String) -> Dictionary: return {"closed": true}})
+	await _frames(3)
+	var calm_prompt: Node = calm.find_child("DisplayNamePrompt", true, false)
+	_check(calm_prompt.tag.text == "..." and calm_prompt._dots_timer.is_stopped(), "Reduced motion shows still dots")
+	calm.close()
 	await _frames(2)
 
 ## 0.9.1: a prefilled old name edits one letter at a time, and a late suggestion never
@@ -316,11 +337,11 @@ func _typing() -> void:
 	field.text_changed.emit(field.text)
 	_check(field.text == "MapleLeaf" and not prompt._field_bad, "Removing it clears the red")
 	field.clear()
-	field.insert_text_at_caret("a55")
+	field.insert_text_at_caret("555")
 	field.text_changed.emit(field.text)
 	prompt._save()
 	await _frames(2)
-	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.username_phone and not saved[0], "A name that reads as a phone number says so on Save: %s" % prompt._error.text)
+	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.username_numbers and not saved[0], "A name of only numbers says so on Save: %s" % prompt._error.text)
 	modal.close()
 	await _frames(2)
 

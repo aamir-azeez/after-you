@@ -7,7 +7,7 @@ const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SafetyStore = preload("res://services/safety_store.gd")
 const HiddenNames = preload("res://services/hidden_names.gd")
-const CODES := {"Sexual content": "sexual_content", "Child safety": "child_safety", "Threats or harassment": "harassment", "Hateful content": "hate", "Someone's private information": "privacy", "Rude or unsafe name": "bad_name", "Pretending to be someone": "impersonation", "Something else": "other"}
+const CODES := {"Sexual content": "sexual_content", "Child safety": "child_safety", "Threats or harassment": "harassment", "Hateful content": "hate", "Someone's private information": "privacy", "Rude or unsafe name": "bad_name", "Spam or ads": "spam", "Something else": "other"}
 
 ## The safety client's three report calls, recording what reached them.
 class FakeClient extends RefCounted:
@@ -106,7 +106,7 @@ func _run() -> void:
 	# A bad name report that was received hides that name on this phone at once; any other reason, a refusal, a
 	# generic title or a name the screens already show as nobody's does not.
 	HiddenNames.reset("user://test_hidden_names_report.json")
-	for item: Array in [["Finn", "bad_name", true, true], ["Mina", "impersonation", true, false], ["Rory", "bad_name", false, false], ["a friend", "bad_name", true, false], ["A player", "bad_name", true, false]]:
+	for item: Array in [["Finn", "bad_name", true, true], ["Mina", "spam", true, false], ["Rory", "bad_name", false, false], ["a friend", "bad_name", true, false], ["A player", "bad_name", true, false]]:
 		client.ok = item[2]
 		popup = await _open({"name": item[0], "client": client, "friend": "GGGGGGGGGGGGGGGGGGGGGG"})
 		_reason(popup, item[1]).button_pressed = true

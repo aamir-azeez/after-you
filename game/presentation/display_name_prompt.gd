@@ -82,6 +82,11 @@ var modal: Control
 var field: LineEdit
 var tag: Label
 var tag_bubble: Control
+## The username card's empty bubble: typing dots ".", "..", "..." in calm steps (still "..." under reduced motion).
+const DOTS_STEP := 0.4
+var _dots := 3
+var _dotting := false
+var _dots_timer: Timer
 var preview: Control
 var save_button: Button
 var anonymous_row: Button
@@ -263,6 +268,11 @@ func _tag() -> Control:
 	tag.add_theme_color_override("font_color", TAG_INK)
 	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	holder.add_child(tag)
+	_dots_timer = Timer.new()
+	_dots_timer.name = "DisplayNameDots"
+	_dots_timer.wait_time = DOTS_STEP
+	_dots_timer.timeout.connect(_next_dots)
+	bubble.add_child(_dots_timer)
 	bubble.add_child(holder)
 	var tail := Tail.new()
 	tail.custom_minimum_size = Vector2(22, 12)
@@ -508,8 +518,10 @@ func _show() -> void:
 	_counter.add_theme_color_override("font_color", ERROR if typed.length() > _max_length() else MUTED)
 	if _code_line != null:
 		_code_line.text = PlayerCopy.USERNAME_CODE % Usernames.key(typed) if Usernames.shaped(typed) else ""
-		tag.text = typed if not typed.is_empty() else str((_context.get("own", {}) as Dictionary).get("name", ""))
-		tag.modulate.a = 0.6 if typed.is_empty() else 1.0
+		var said := typed if not typed.is_empty() else str((_context.get("own", {}) as Dictionary).get("name", ""))
+		_dots_wait(said.is_empty())
+		if not said.is_empty(): tag.text = said
+		tag.modulate.a = 0.6 if typed.is_empty() and not _dotting else 1.0
 		_paint_tag()
 		_show_price()
 		return
@@ -527,6 +539,30 @@ func _show() -> void:
 		_mark(platform_row, _choice == "platform")
 		if not _platform_name.is_empty() and not _busy: _platform_note.text = _platform_name
 	_show_price()
+
+## While the username box is empty the bubble shows typing dots instead of nothing; text takes it over at once.
+func _dots_wait(waiting: bool) -> void:
+	if waiting == _dotting: return
+	_dotting = waiting
+	if waiting:
+		_dots = 3 if bool(_context.get("reduced_motion", false)) else 1
+		tag.text = ".".repeat(_dots)
+		# One width for every step, so the bubble does not breathe in and out.
+		tag.custom_minimum_size.x = tag.get_theme_font("font").get_string_size("...", HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 8.0
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		# A thin outline in the ink fattens the dots so they read at the tag's size without changing its height.
+		tag.add_theme_color_override("font_outline_color", TAG_INK)
+		tag.add_theme_constant_override("outline_size", 3)
+		if not bool(_context.get("reduced_motion", false)): _dots_timer.start()
+	else:
+		_dots_timer.stop()
+		tag.custom_minimum_size.x = 0.0
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		tag.remove_theme_constant_override("outline_size")
+
+func _next_dots() -> void:
+	_dots = _dots % 3 + 1
+	tag.text = ".".repeat(_dots)
 
 ## The bubble shows only while it has a name to say. It fades rather than hides, so the layout (and the pip's place) stays put.
 func _paint_tag() -> void:
