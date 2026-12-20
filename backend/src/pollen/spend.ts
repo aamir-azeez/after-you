@@ -9,7 +9,7 @@ import type { Currency } from "./currency";
  *   not released and Orchard items while Fruits are off are never sold.
  * - A Special (an item with `unlock`) is sold only once its chapter is cleared.
  * - A set: its released pieces the player does not own yet. When at least `set_min_missing` are
- *   missing they cost `set_discount_percent` less, rounded down to its currency's `set_round_down`
+ *   missing they cost its currency's `set_discount_percent` less (Pollen 15%, Fruits 26%), rounded down to `set_round_down`
  *   (Pollen 100, Fruits 5); one missing piece costs its own price. Owned pieces are never charged.
  * - A reaction pack costs `pack_price` Pollen, while it sells (catalog.ts offeredPacks: none of its faces sells alone).
  * - Nothing owned is sold again, so a purchase can never charge twice for one thing.
@@ -29,7 +29,7 @@ export type Holdings = { owned: ReadonlySet<string>; cleared: (levelId: string) 
 export function setCost(full: number, missing: number, catalog: Catalog = CATALOG, currency: Currency = "pollen"): number {
   if (missing < catalog.set_min_missing) return full;
   const round = catalog.set_round_down[currency];
-  return Math.floor(full * (100 - catalog.set_discount_percent) / (100 * round)) * round;
+  return Math.floor(full * (100 - catalog.set_discount_percent[currency]) / (100 * round)) * round;
 }
 
 /** `fruits`: Fruits are on, so Orchard items are sold. */

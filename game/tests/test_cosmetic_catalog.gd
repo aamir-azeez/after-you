@@ -143,8 +143,7 @@ func _rules() -> void:
 	var orchard: Array[String] = []
 	for id: String in Catalog.ids():
 		if str(Catalog.item(id).set) == "orchard": orchard.append(id)
-	_check(orchard == ["apple_hood", "orchard_skin", "apple_leaf"], "The Orchard set is the Apple hood, the Orchard skin and the Apple leaf: %s" % [orchard])
-	for id: String in ["blueberry_hood", "blossom_crown", "sprig_coral", "sprig_plum", "sprig_sun", "sprig_sky"]: _check(str(Catalog.item(id).set).is_empty(), "%s is in no set" % id)
+	_check(orchard == ["apple_hood", "blueberry_hood", "blossom_crown", "orchard_skin", "apple_leaf", "sprig_coral", "sprig_plum", "sprig_sun", "sprig_sky"], "The Orchard set is every Orchard item: %s" % [orchard])
 
 func _phase_one() -> void:
 	# Phase 1 ships the catalog unreleased: only the default look shows.

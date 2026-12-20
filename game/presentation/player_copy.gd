@@ -636,10 +636,8 @@ const ORCHARD_HINT := "Orchard %s · drag to turn your pip"
 ## The sprig row's title, and the price they share ("· 20 each").
 const ORCHARD_SPRIGS := "Sprigs"
 const ORCHARD_EACH := "· %s each"
-## An Orchard set's name (WARDROBE_SET "%s set") and its pieces ("Apple hood, Apple leaf and Orchard skin together").
+## An Orchard set's name (WARDROBE_SET "%s set"): the Orchard set is every Orchard item.
 const ORCHARD_SETS := {"orchard": "Orchard"}
-const ORCHARD_SET_PIECES := "%s together"
-const ORCHARD_AND := "%s and %s"
 ## The short card for Fruits ("You need [Fruit] 20 more."), and its button to the Fruit packs.
 const ORCHARD_SHORT_TITLE := "Not enough Fruits yet"
 const ORCHARD_SHORT_NEED := "You need"
