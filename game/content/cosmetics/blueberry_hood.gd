@@ -5,7 +5,7 @@ const DATA := {
 	"id": "blueberry_hood",
 	"code": 11,
 	"slot": "hat",
-	"tier": "fruit_hood_mid",
+	"tier": "fruit_hat",
 	"set": "orchard",
 	"name": PlayerCopy.COSMETIC_BLUEBERRY_HOOD,
 	"art": "res://presentation/pip_wear/fruit_hood.gd",

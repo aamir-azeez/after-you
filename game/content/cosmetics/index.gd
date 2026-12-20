@@ -121,12 +121,8 @@ const TIER_PRICES := {
 	"special": 100000,
 	"earned": 0,
 	# The Orchard, bought with Fruits (backend catalog.json tier_currency).
-	"sprig": 30,
-	"fruit_small": 40,
-	"fruit_hood": 60,
-	"fruit_hood_mid": 80,
-	"fruit_crown": 120,
-	"fruit_skin": 150,
+	"sprig": 20,
+	"fruit_small": 50,
 	"fruit_hat": 100,
 	"fruit_body": 200,
 	# The records (content/cosmetics/records.gd): 100 and 200 use the Hat and Body tiers, 80 the plain-track tier.
@@ -143,7 +139,7 @@ const TIER_PRICES := {
 ## The currency each tier is sold in, for the tiers not sold with Pollen: a
 ## tier left out of this list is "pollen". The server's catalogue names the
 ## same currencies, so a price is always read in the currency it was set in.
-const TIER_CURRENCY := {"sprig": "fruits", "fruit_small": "fruits", "fruit_hood": "fruits", "fruit_hood_mid": "fruits", "fruit_crown": "fruits", "fruit_skin": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits", "fruit_big": "fruits", "fruit_plain": "fruits"}
+const TIER_CURRENCY := {"sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits", "fruit_big": "fruits", "fruit_plain": "fruits"}
 
 const ITEMS := [
 	preload("res://content/cosmetics/daisy.gd"),

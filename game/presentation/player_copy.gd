@@ -628,10 +628,10 @@ const FRUIT_GRANT_NEXT := "From Full Journey.\nNext month: %s Pollen and %s Frui
 ## The Wardrobe's Orchard chip.
 const ORCHARD_TAB := "Orchard"
 ## Each Orchard tier's word: the card's tag (in capitals) and the big pip's line.
-const ORCHARD_TIERS := {"fruit_hat": "Hat", "fruit_hood": "Hat", "fruit_hood_mid": "Hat", "fruit_crown": "Hat", "fruit_body": "Body", "fruit_skin": "Body", "fruit_small": "Small", "sprig": "Sprig", "fruit_big": "Big", "fruit_plain": "Plain"}
+const ORCHARD_TIERS := {"fruit_hat": "Hat", "fruit_body": "Body", "fruit_small": "Small", "sprig": "Sprig", "fruit_big": "Big", "fruit_plain": "Plain"}
 ## Under the big pip while an Orchard item is picked ("Orchard hat · drag to turn your pip").
 const ORCHARD_HINT := "Orchard %s · drag to turn your pip"
-## The sprig row's title, and the price they share ("· 30 each").
+## The sprig row's title, and the price they share ("· 20 each").
 const ORCHARD_SPRIGS := "Sprigs"
 const ORCHARD_EACH := "· %s each"
 ## An Orchard set's name (WARDROBE_SET "%s set"): the Orchard set is every Orchard item.

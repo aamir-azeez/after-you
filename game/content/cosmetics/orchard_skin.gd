@@ -5,7 +5,7 @@ const DATA := {
 	"id": "orchard_skin",
 	"code": 13,
 	"slot": "body",
-	"tier": "fruit_skin",
+	"tier": "fruit_body",
 	"name": PlayerCopy.COSMETIC_ORCHARD_SKIN,
 	"art": "res://presentation/pip_wear/orchard_skin.gd",
 	"set": "orchard",

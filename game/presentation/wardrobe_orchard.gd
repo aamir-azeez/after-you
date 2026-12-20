@@ -6,7 +6,7 @@ extends VBoxContainer
 ## same code in the Orchard's plum (kit/orchard_surface.gd); this holds only the
 ## Orchard's cards: the items on cream plinths, each on a still pip wearing it
 ## (kit/pip_avatar.gd), with its name, its tier's tag and its Fruit price (or
-## Yours and Wearing); the sprigs as leaf tiles under "Sprigs · 30 each"; and
+## Yours and Wearing); the sprigs as leaf tiles under "Sprigs · 20 each"; and
 ## each Orchard set's card with the full price struck and the set
 ## price. The picked card or tile has the ripe ring.
 ##
@@ -170,7 +170,7 @@ func render(model: Dictionary) -> void:
 		(_sprigs.get_parent() as Control).visible = not sprigs.is_empty()
 	_restyle()
 
-## "· 30 each" while every sprig sells at one price, else nothing.
+## "· 20 each" while every sprig sells at one price, else nothing.
 static func _each_line(sprigs: Array) -> String:
 	var prices := {}
 	for entry: Dictionary in sprigs:
