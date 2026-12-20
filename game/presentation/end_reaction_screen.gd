@@ -100,7 +100,7 @@ static func attach_friend_line(strip: Container, line: Array, friend_slot: Strin
 	bubble.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	bubble.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	strip.add_child(bubble)
-	if strip is BoxContainer: ChatBubble.fit_in(strip, bubble)
+	if strip is BoxContainer: ChatBubble.fit_in(strip, bubble, true)
 	return bubble
 
 ## The face Save turn sends with this turn, or "" (none picked, or the room's

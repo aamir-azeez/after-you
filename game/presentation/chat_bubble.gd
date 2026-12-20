@@ -105,7 +105,10 @@ func fit_width(room: float) -> void:
 
 ## Keeps `bubble` inside `row` (a box container it sits in): what the row's other children and gaps leave of its width,
 ## refit whenever the row is resized.
-static func fit_in(row: BoxContainer, bubble: Control) -> void:
+## `spill`: a bubble that cannot fit its row on one line at the least size (a glued number has no place to break) moves to
+## a row of its own under it, in the row's vertical parent, rather than squeeze the row's other children.
+static func fit_in(row: BoxContainer, bubble: Control, spill: bool = false) -> void:
+	bubble.set_meta("row_index", bubble.get_index())
 	var refit := func() -> void:
 		if not is_instance_valid(bubble) or row.size.x <= 0.0: return
 		# A row never shrinks below what its children ask, so its parent's width is the room that counts.
@@ -116,10 +119,46 @@ static func fit_in(row: BoxContainer, bubble: Control) -> void:
 		for child: Node in row.get_children():
 			if child is Control and child.visible:
 				count += 1
-				if child != bubble: others += maxf((child as Control).get_combined_minimum_size().x, NAME_ROOM if (child as Control).size_flags_horizontal & Control.SIZE_EXPAND else 0.0)
-		bubble.fit_width(width - others - float(row.get_theme_constant("separation")) * float(maxi(count - 1, 0)))
+				if child != bubble: others += maxf((child as Control).get_combined_minimum_size().x, minf(_one_line(child), width * 0.5) if (child as Control).size_flags_horizontal & Control.SIZE_EXPAND else 0.0)
+		var below := bubble.get_parent() != row
+		if below: count += 1
+		var room := width - others - float(row.get_theme_constant("separation")) * float(maxi(count - 1, 0))
+		bubble.fit_width(room)
+		if not spill or not parent is VBoxContainer or bubble.get_parent() == null: return
+		var overflows := bubble.custom_minimum_size.x > room + 0.5
+		if overflows:
+			bubble.fit_width(width)
+			if not below: _move_below.call_deferred(row, bubble)
+		elif below: _move_back.call_deferred(row, bubble)
 	row.resized.connect(refit)
 	refit.call_deferred()
+
+static func _move_below(row: BoxContainer, bubble: Control) -> void:
+	var column := row.get_parent()
+	if not is_instance_valid(bubble) or column == null or bubble.get_parent() != row: return
+	var holder := HBoxContainer.new()
+	holder.name = "FriendLineRow"
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(holder)
+	column.move_child(holder, row.get_index() + 1)
+	bubble.reparent(holder)
+
+static func _move_back(row: BoxContainer, bubble: Control) -> void:
+	if not is_instance_valid(bubble) or not is_instance_valid(row) or bubble.get_parent() == row: return
+	var holder := bubble.get_parent()
+	bubble.reparent(row)
+	row.move_child(bubble, mini(int(bubble.get_meta("row_index", row.get_child_count())), row.get_child_count() - 1))
+	if holder != null: holder.queue_free()
+
+## What a stretching child keeps: the widest of its labels on one line (the friend's name and status never wrap for a bubble),
+## at least NAME_ROOM.
+static func _one_line(node: Node) -> float:
+	var widest := 0.0
+	for label: Node in node.find_children("*", "Label", true, false):
+		var font: Font = (label as Label).get_theme_font("font")
+		var size: int = (label as Label).get_theme_font_size("font_size")
+		widest = maxf(widest, font.get_string_size((label as Label).text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	return maxf(widest, NAME_ROOM)
 
 func _body() -> Rect2:
 	match tail:

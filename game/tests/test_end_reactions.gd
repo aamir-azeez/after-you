@@ -580,11 +580,13 @@ func _lobby_line() -> void:
 			Store.new().note_room(ROOM, {"schema_version": 1, "faces": {}, "partner": "happy", "partner_line": ChatLines.code_of(line)} if not line.is_empty() else {"schema_version": 1, "faces": {}, "partner": "happy"})
 			var panel := Control.new()
 			panel.position = Vector2(100, 100)
-			panel.size = Vector2(width, 80)
+			panel.size = Vector2(width, 150)
 			root.add_child(panel)
+			var column := VBoxContainer.new()
+			column.size = panel.size
+			panel.add_child(column)
 			var strip := RoomFriendStrip.build("F".repeat(22), "Sam", RoomFriendStrip.line("Friend joined"), ThemeDB.fallback_font, 52.0, true)
-			strip.size = panel.size
-			panel.add_child(strip)
+			column.add_child(strip)
 			for icon in range(2):
 				var button := Button.new()
 				button.custom_minimum_size = Vector2(48, 48)
@@ -601,6 +603,9 @@ func _lobby_line() -> void:
 			for child: Node in strip.get_children():
 				if child is Control and child.visible: _check(_within(panel, child as Control), "Nothing in the strip leaves it: %s (%s)" % [label, child.name])
 			var name_label: Control = strip.find_child("RoomFriendStatus", true, false)
+			for text_label: Control in [name_label, strip.find_child("RoomFriendStatus", true, false).get_parent().get_child(1)]:
+				var one_line: float = text_label.get_theme_font("font").get_string_size(text_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, text_label.get_theme_font_size("font_size")).y
+				_check(text_label.size.y <= one_line * 1.6, "The friend's name and status stay on one line each: %s (%s %s)" % [label, text_label.text, str(text_label.size)])
 			if width >= 560.0: _check(name_label.size.x >= 80.0, "The friend's name keeps its room beside the line: %s (name %s)" % [label, str(name_label.size)])
 			panel.queue_free()
 	# Not before the player's turn (the waiting page), or with quick chat off: no line, the face stays.
