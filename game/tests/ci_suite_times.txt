@@ -87,6 +87,7 @@ display_names 5.3
 dressing_lint 68.3
 dressing_mixes 13.7
 drift_camera 8
+drive_line 20.0
 duel_energy 8.3
 duel_give_up 5.7
 duel_looks 7.7
