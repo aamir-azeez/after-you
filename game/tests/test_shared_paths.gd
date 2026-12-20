@@ -496,6 +496,7 @@ const PIECE_BASES := ["res://presentation/island_world.gd", "res://presentation/
 const SPACE_BACKDROP := "res://presentation/kit/space_backdrop.gd"
 ## Scripts that build an Environment themselves, with why.
 const OWN_ENVIRONMENTS := {
+	"res://presentation/kit/crossed_item.gd": "a carried item shown alone on a clear background, as a sign's picture",
 	"res://presentation/kit/pip_stage.gd": "a pip shown alone on a clear background, no world behind it",
 }
 
@@ -1361,7 +1362,6 @@ func _players() -> void:
 ## imports with the texture importer and mipmaps (CompressedTexture2D), never as a
 ## DPITexture; claude-20261010/tools/ui-icon-import.py reads this list and skips them.
 const WORLD_ICONS := {
-	"res://assets/ui/hands.svg": "the both-hands sign at a crossing's foot (presentation/kit/hands_signs.gd, kit/label_bubble.gd build_icon)",
 }
 
 func _ui_icons() -> void:
@@ -1694,6 +1694,7 @@ func _coop_keepsakes() -> void:
 func _hands() -> void:
 	var carried: String = _sources.get("res://core/physical/carried_items.gd", "")
 	_check(_found("(?m)^static func hands_routes\\(", carried) == 1 and _found("\\bget\\(\\s*\"hands\"", carried) == 1, "carried_items.gd hands_routes reads a crossing's \"hands\" flag alone")
+	_check(_found("icons\\.texture\\(", _sources.get("res://presentation/kit/hands_signs.gd", "")) >= 2, "Every sign's picture comes from the crossed item builder (icons.texture)")
 	_check(_found("CarriedItems\\.hands_routes\\(", _sources.get("res://presentation/kit/hands_signs.gd", "")) == 1 and _found("CarriedItems\\.hands_routes\\(", _sources.get("res://core/journey/simulation.gd", "")) == 1, "The hands sign and the drop both read CarriedItems.hands_routes")
 	for path: String in _sources:
 		if path.begins_with("res://tests/") or path == "res://core/physical/carried_items.gd": continue
@@ -1701,6 +1702,8 @@ func _hands() -> void:
 		_check(_found("\\bget\\(\\s*\"hands\"|\\.has\\(\\s*\"hands\"", source) == 0, "%s reads a crossing's \"hands\" flag itself: ask CarriedItems.hands_routes" % path)
 		_check(path == "res://core/journey/simulation.gd" or _found("\\b_drop_on_hands\\(", source) == 0, "%s drops a carried item on a crossing itself: simulation.gd _drop_on_hands is the one drop" % path)
 		_check(path == "res://presentation/journey_world.gd" or _found("\\bHandsSigns\\.new\\(", source) == 0, "%s places the two hands sign itself: journey_world builds one for every crossing that takes both hands" % path)
+		_check(path == "res://presentation/kit/hands_signs.gd" or path == "res://presentation/kit/crossed_item.gd" or _found("crossed_item\\.gd|\\bCrossedItem\\b", source) == 0, "%s draws the crossed-out item itself: kit/hands_signs.gd asks kit/crossed_item.gd, the one picture of a carried item that can't go there" % path)
+		_check(_found("hands\\.svg", source) == 0, "%s names the old two hands icon: the sign shows the crossed-out item now" % path)
 	for entry: Array in [["res://core/journey/the_falls_catalog.gd", "the-falls"], ["res://core/journey/fog_marsh_catalog.gd", "fog-marsh"]]:
 		var level: Dictionary = load(entry[0]).definition()
 		var hands: Dictionary = CarriedItemsScript.hands_routes(level)

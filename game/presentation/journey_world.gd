@@ -921,8 +921,8 @@ func _build_items(stage: Dictionary) -> void:
 		if hands.has(str(route.id)) and not rope and not route.has("hop") and not wheel and not _is_ladder_piece(str(route.id)):
 			_ladder_rungs(route)
 			await _build_step()
-	# Each foot's two hands sign, shown while a carrier stands near it.
-	for bubble: LabelBubble in hands_signs.build(view, terrain):
+	# Each foot's crossed-out item sign, shown while a carrier stands near it.
+	for bubble: LabelBubble in hands_signs.build(view, terrain, _item_style):
 		bubble.glide = not reduced_motion
 		if not reduced_motion: bubble.set_bob(true)
 		_bubbles.append(bubble)
