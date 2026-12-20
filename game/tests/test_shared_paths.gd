@@ -278,6 +278,7 @@ const WRITES := {
 	"res://services/friend_presence.gd": [2, "unkeyed: sets online or offline"],
 	"res://services/friend_room_events_client.gd": [3, "unkeyed: the publication keeps its own id across launches; acks and alert switches set a state"],
 	"res://services/friends_client.gd": [5, "unkeyed: each names the request or friend code it acts on"],
+	"res://services/profile_client.gd": [2, "unkeyed: the profile read repeats safely, and a repeated Add friend from an overview is one request (the server accepts a request already waiting)"],
 	"res://services/hard_room_client.gd": [1, "keyed: the hard reset"],
 	"res://services/history_sync.gd": [6, "unkeyed: parts go by room and position; acks, wants and send-backs of turn copies name the hashes they carry and repeat safely"],
 	"res://services/leaderboard_client.gd": [3, "unkeyed: PUT sets the name switch; a report names its entry; a room's run post names its room and the board takes a run once (known)"],
@@ -1353,6 +1354,20 @@ func _players() -> void:
 		_check(not PLAYER_EXEMPT.has(path), "%s is both a player surface and exempt" % path)
 	for path: String in PLAYER_EXEMPT:
 		_check(seen.has(path), "PLAYER_EXEMPT names %s, which builds no player widget now: delete it" % path)
+	# The overview's Add friend comes from the overview itself: only friends_flow.gd builds the page, wires its Add friend for
+	# every ref (a lobby, a leaderboard, a duel, Friends), and no caller or screen sets it on its own.
+	var flow_path := "res://presentation/friends_flow.gd"
+	var page_path := "res://presentation/profile_page.gd"
+	for path: String in _sources:
+		var source: String = _sources[path]
+		if path == flow_path or path.begins_with("res://tests/"): continue
+		var builds: bool = source.contains("profile_page.gd\"") or _found("\\.add_friend\\s*=", source) > 0
+		_check(not builds, "%s builds the overview or sets its add_friend: only friends_flow.gd _profile_for does, so every entry gets the button" % path)
+	var flow_source: String = _sources.get(flow_path, "")
+	var wired := flow_source.find("_wire_add_friend(page, ref, known_id, seat_report)")
+	_check(wired > flow_source.find("func _profile_for(") and wired < flow_source.find("page.notice.connect"), "friends_flow.gd _profile_for wires Add friend for every ref other than your own")
+	var page_source: String = _sources.get(page_path, "")
+	_check(page_source.contains("\"ProfileAddFriend\"") and page_source.contains("\"ProfileRequestSent\"") and page_source.contains("\"ProfileFriends\""), "The overview shows Add friend, Request sent and Friends itself")
 
 
 # (v) UI icons ------------------------------------------------------------------

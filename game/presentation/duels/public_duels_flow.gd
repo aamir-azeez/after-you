@@ -276,6 +276,14 @@ func befriend_seat(view: Dictionary, seat: int) -> bool:
 	host()._toast(PlayerCopy.PUBLIC_FRIEND_SENT if answer.get("ok", false) else _failure_text(answer))
 	return bool(answer.get("ok", false))
 
+## The overview's Add friend for the stranger in `seat` of the duel `board`/`duel_id`: "" once the request went, else the
+## words for the refusal (a toast comes from the page, not from here).
+func befriend_line(board: String, duel_id: String, seat: int) -> String:
+	var answer: Dictionary = await client().befriend(board, duel_id, seat)
+	if not answer.get("ok", false): return _failure_text(answer)
+	_befriended["%s|%d" % [duel_id, seat]] = true
+	return ""
+
 ## Whether a request to the stranger in `seat` of this duel already went.
 func friend_sent(view: Dictionary, seat: int) -> bool:
 	return _befriended.has("%s|%d" % [view.duel_id, seat])
