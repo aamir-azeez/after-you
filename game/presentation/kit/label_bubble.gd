@@ -23,12 +23,13 @@ extends Node3D
 ##   hint.build_sentence(terrain, lever_top, "Not quite yet…")
 ##   hint.set_sentence("Hmm, this crossing needs the sluice running…")
 ##
-## Icon mode shows one small UI icon (a white svg from assets/ui) inked like
-## letters instead, in the same body and tail: the both-hands sign
-## (kit/hands_signs.gd).
+## Icon mode shows one small icon instead: a white svg from assets/ui inked
+## like letters, or a full colour picture (tint WHITE), in the same body and
+## tail: the crossed-out item sign (kit/hands_signs.gd, kit/crossed_item.gd).
 ##
 ##   var sign := LabelBubble.new()
-##   sign.build_icon(terrain, ladder_foot, HANDS_ICON)
+##   sign.build_icon(terrain, ladder_foot, picture, 0.0, Color.WHITE)
+##   sign.set_icon(other_picture)     # only swaps the texture, if it differs
 ##
 ## The tail's tip never leaves its anchor. A lift, a lean or the bob moves the
 ## body, pills and letters; the tail stretches (and leans, when its tip lies
@@ -305,17 +306,23 @@ func set_sentence(text: String) -> void:
 	label.position += rise
 	sync()
 
-## Icon mode: `icon` (a white UI svg) inked INK on a square pill the height
-## of a line, in the same body and tail. `values` holds one "" and labels one
-## empty Label3D whose backing pill draws the icon; never highlight it.
-func build_icon(parent: Node3D, at: Vector3, icon: Texture2D, shift: float = 0.0) -> void:
+## Icon mode: `icon` (a white UI svg) inked `tint` (INK) on a square pill the
+## height of a line, in the same body and tail; a full colour picture takes
+## tint WHITE. `values` holds one "" and labels one empty Label3D whose
+## backing pill draws the icon; never highlight it.
+func build_icon(parent: Node3D, at: Vector3, icon: Texture2D, shift: float = 0.0, tint: Color = INK) -> void:
 	_build(parent, at, [""], [""], shift)
 	var pill: MeshInstance3D = labels[0].get_meta("backing")
 	(pill.mesh as QuadMesh).size = Vector2(PILL_HEIGHT, PILL_HEIGHT)
 	var look := pill.material_override as StandardMaterial3D
 	look.albedo_texture = icon
-	look.albedo_color = INK
+	look.albedo_color = tint
 	sync()
+
+## Icon mode: shows `icon` instead (a texture swap only, nothing when it is the one shown).
+func set_icon(icon: Texture2D) -> void:
+	var look := (labels[0].get_meta("backing") as MeshInstance3D).material_override as StandardMaterial3D
+	if look.albedo_texture != icon: look.albedo_texture = icon
 
 ## A sentence wider than SENTENCE_WIDTH on one line, broken at the space that
 ## leaves its longer line shortest; at most two lines.
