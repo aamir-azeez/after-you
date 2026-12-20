@@ -19,6 +19,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RoomCardMenu = preload("res://presentation/room_card_menu.gd")
 const REMOVE_ICON = preload("res://assets/ui/social/trash.svg")
 ## The queue row's button that opens its levels again.
+const QUEUE_WAIT_ICON = preload("res://assets/ui/social/clock.svg")
 const QUEUE_LEVELS_ICON = preload("res://assets/ui/social/pencil-simple.svg")
 const MENU_ICON = preload("res://assets/ui/room/dots.svg")
 const HIDE_ICON = preload("res://assets/ui/room/eye-off.svg")
@@ -1112,18 +1113,18 @@ func _add_queue_row(entry: Dictionary) -> PanelContainer:
 	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	heading.custom_minimum_size.x = ceilf(heading.get_theme_font("font").get_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,QUEUE_TITLE_SIZE).x) + 2.0
 	details.add_child(heading)
-	# The levels chip keeps the room of its longest words (two-digit counts); the wait chip hugs its text on its
-	# own line, so it can change width without moving anything else.
+	# Quiet tags of one height: Public and the level count on one line, the wait (clock, minutes) on its own
+	# line under them (all three do not fit the row's width). Each hugs its own words, and the wait changing
+	# moves nothing.
 	var tags := HBoxContainer.new()
-	tags.add_theme_constant_override("separation",8)
+	tags.add_theme_constant_override("separation",6)
 	details.add_child(tags)
 	tags.add_child(_tag(PlayerCopy.QUEUE_PUBLIC,"PublicTag"))
-	var levels_chip := _chip(QueueKit.levels_text(entry.levels.size()),true,"QueueLevels")
-	tags.add_child(levels_chip)
-	QueueKit.reserve(levels_chip.get_child(0) as Label,QueueKit.levels_samples())
-	var wait_chip := _chip(QueueKit.status_text(entry),false,"QueueWait")
-	wait_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	details.add_child(wait_chip)
+	tags.add_child(_tag(QueueKit.levels_text(entry.levels.size()),"QueueLevels"))
+	var wait_tag := _tag(QueueKit.status_short(entry),"QueueWait",null if entry.state == "paused" else QUEUE_WAIT_ICON)
+	wait_tag.accessibility_name = QueueKit.status_text(entry)
+	wait_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	details.add_child(wait_tag)
 	# Two small squares in a stack: change the levels (the pencil), leave (the trash).
 	var buttons := VBoxContainer.new()
 	buttons.add_theme_constant_override("separation",6)
@@ -1150,18 +1151,6 @@ func _ask_queue_leave(entry: Dictionary, opener: Control) -> void:
 	confirm.grab_focus()
 
 ## A small rounded chip: mint (`lit`) or glass.
-func _chip(text: String, lit: bool, node_name: String) -> PanelContainer:
-	var chip := PanelContainer.new()
-	chip.name = node_name
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_stylebox_override("panel",ThemeRules.padded(ThemeRules.rounded(Color("a6d9c4") if lit else Color("204d47"),9,Color.TRANSPARENT if lit else Color("54766a")),10.0,3.0))
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size",18)
-	label.add_theme_color_override("font_color",Color("193d39") if lit else CREAM)
-	chip.add_child(label)
-	return chip
-
 ## The small Duel tag on a duel's room card.
 func _duel_tag() -> PanelContainer:
 	return _tag(PlayerCopy.DUEL_TAG,"DuelTag")
@@ -1199,7 +1188,7 @@ func _hard_tag() -> PanelContainer:
 	return tag
 
 ## A small outlined tag after a room card's title (Duel, Public).
-func _tag(text: String, node_name: String) -> PanelContainer:
+func _tag(text: String, node_name: String, icon: Texture2D = null) -> PanelContainer:
 	var tag := PanelContainer.new()
 	tag.name = node_name
 	var style := ThemeRules.rounded(Color("204d47"), 9, Color("54766a"))
@@ -1211,7 +1200,23 @@ func _tag(text: String, node_name: String) -> PanelContainer:
 	label.text = text
 	label.add_theme_font_size_override("font_size", 16)
 	label.add_theme_color_override("font_color", Color("eceddb"))
-	tag.add_child(label)
+	if icon == null:
+		tag.add_child(label)
+		return tag
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation",4)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var glyph := TextureRect.new()
+	glyph.texture = icon
+	glyph.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	glyph.custom_minimum_size = Vector2(17,17)
+	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	glyph.modulate = Color("eceddb")
+	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(glyph)
+	line.add_child(label)
+	tag.add_child(line)
 	return tag
 
 ## The trash button's action on a card that is not finished: "close" for a

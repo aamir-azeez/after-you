@@ -671,14 +671,18 @@ func _stable_layout() -> void:
 			if row_first.is_empty(): row_first = now
 			# The row's own pieces keep their rects; the picker above never shifts either.
 			var held: Dictionary = {}
-			for name: String in ["QueueTitle", "PublicTag", "QueueLevels", "QueueLevelsButton", "QueueLeave"]: held[name] = row_first[name]
+			for name: String in ["QueueTitle", "PublicTag", "QueueLevelsButton", "QueueLeave"]: held[name] = row_first[name]
 			_same_rects(held, _rects(hub, held.keys()), "row at %s, %s" % [size, state[0]])
-			# The wait chip hugs its text: same spot and height, its width follows the words.
+			# The tags hug their words; the wait chip keeps its line and height, its width follows the words.
 			var wait_chip := hub.find_child("QueueWait", true, false) as Control
-			_check(wait_chip != null and (row_first["QueueWait"] as Rect2).position.is_equal_approx((now["QueueWait"] as Rect2).position) and is_equal_approx((row_first["QueueWait"] as Rect2).size.y, (now["QueueWait"] as Rect2).size.y) and is_equal_approx((now["QueueWait"] as Rect2).size.x, wait_chip.get_combined_minimum_size().x),
+			_check(wait_chip != null and is_equal_approx((row_first["QueueWait"] as Rect2).position.y, (now["QueueWait"] as Rect2).position.y) and is_equal_approx((row_first["QueueWait"] as Rect2).size.y, (now["QueueWait"] as Rect2).size.y) and is_equal_approx((now["QueueWait"] as Rect2).size.x, wait_chip.get_combined_minimum_size().x),
 				"The wait chip hugs its text without moving at %s, %s" % [size, state[0]])
 			# The panel on the right (the pick) stays as wide and where it was with no queue at all.
 			_same_rects(picker_first, _rects(hub, picker_names), "the pick beside the row at %s, %s" % [size, state[0]])
+			var tag_ys := [(now["PublicTag"] as Rect2).position.y, (now["QueueLevels"] as Rect2).position.y, (now["QueueWait"] as Rect2).position.y]
+			var tag_hs := [(now["PublicTag"] as Rect2).size.y, (now["QueueLevels"] as Rect2).size.y, (now["QueueWait"] as Rect2).size.y]
+			_check(is_equal_approx(tag_ys[0], tag_ys[1]) and tag_ys[2] > tag_ys[1] and is_equal_approx(tag_hs[0], tag_hs[1]) and is_equal_approx(tag_hs[1], tag_hs[2]),
+				"The tags share one height, Public and levels one line at %s, %s" % [size, state[0]])
 			_check((row_first["Queue_q1"] as Rect2).size == (now["Queue_q1"] as Rect2).size and (row_first["QueueLevels"] as Rect2).size.x > 0.0,
 				"The row keeps its size at %s, %s" % [size, state[0]])
 			_right_fits(hub, "%s at %s" % [state[0], size])

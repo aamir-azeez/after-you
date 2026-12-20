@@ -114,11 +114,10 @@ static func status_text(entry: Dictionary) -> String:
 	if entry.state == "paused": return PlayerCopy.QUEUE_HOLD_SHORT
 	return PlayerCopy.QUEUE_WAIT_LINE % wait_text(int(entry.wait_s))
 
-## Every "N levels" a row's chip can show (a queue holds at most 64 levels).
-static func levels_samples() -> Array[String]:
-	var found: Array[String] = [PlayerCopy.QUEUE_LEVELS_ONE]
-	for count: int in range(10, 65): found.append(PlayerCopy.QUEUE_LEVELS % count)
-	return found
+## The same chip's words without the "Wait:" label (the row shows a clock instead): "4 min", or "On hold".
+static func status_short(entry: Dictionary) -> String:
+	if entry.state == "paused": return PlayerCopy.QUEUE_HOLD_SHORT
+	return wait_text(int(entry.wait_s))
 
 ## The Match found card over `root`: the level's picture, who you got, Accept and Later, and how long
 ## it stays open. `who`: "You and Maya"; `looks`: the pips beside it (a Control or null).
