@@ -4,7 +4,7 @@ import { flags, type ServerVars } from "./flags";
 import { ROOM_INBOX_CONCURRENCY, pooled } from "./room-inbox";
 import { syncMemberName, syncMemberNameIfKnown } from "./leaderboards/members";
 import { resolveFriendAlias } from "./friend-aliases";
-import { blockedName } from "./name-filter";
+import { blockedName, nameFilterReady, noteFilterUnavailable } from "./name-filter";
 import { shopOn } from "./pollen/features";
 import { OPERATOR_TARGET, resolveOperatorPlayer } from "./operator-players";
 import { lookupUsername, usernameIndex, usernameShaped, usernamesOn } from "./usernames";
@@ -39,7 +39,7 @@ export const MAX_CLEARED_ROOMS = 500;
 
 // ---- Rules ----
 
-export type CleanedName = { ok: true; name: string } | { ok: false; code: "invalid_display_name" | "display_name_refused" };
+export type CleanedName = { ok: true; name: string } | { ok: false; code: "invalid_display_name" | "display_name_refused" | "name_filter_unavailable" };
 /** Letters, non-enclosing marks, numbers, space separators and . ' - _ ! ? (ASCII apostrophe and U+2019). Everything else is refused. */
 const ALLOWED = /^[\p{L}\p{Mn}\p{Mc}\p{N}\p{Zs}.'\-_!?\u2019]$/u;
 /** Marks that draw nothing: variation selectors, the grapheme joiner, Khmer inherent vowels and Mongolian selectors. */
@@ -59,6 +59,7 @@ const MAX_RAW_UNITS = 256;
 export function cleanDisplayName(input: unknown): CleanedName {
   const name = formedName(input);
   if (name === null) return { ok: false, code: "invalid_display_name" };
+  if (!nameFilterReady()) { noteFilterUnavailable(); return { ok: false, code: "name_filter_unavailable" }; }
   return blockedName(name) ? { ok: false, code: "display_name_refused" } : { ok: true, name };
 }
 
@@ -274,7 +275,7 @@ export async function routeDisplayName(request: Request, playerId: string, env: 
   let cleaned: string | null = null;
   if (name !== null) {
     const result = cleanDisplayName(name);
-    if (!result.ok) throw new ApiError(result.code === "display_name_refused" ? 422 : 400, result.code);
+    if (!result.ok) throw new ApiError(result.code === "display_name_refused" ? 422 : result.code === "name_filter_unavailable" ? 503 : 400, result.code);
     cleaned = result.name;
   }
   // While the shop is on, a change may cost Pollen (pollen/name-price.ts); the Player charges it with the change.

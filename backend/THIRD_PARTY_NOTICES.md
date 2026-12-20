@@ -12,6 +12,6 @@ Source and license provenance: [jpeg-js repository](https://github.com/jpeg-js/j
 
 ## Name filter word lists
 
-Some entries in the display name filter list, `game/content/display_name_blocklist.json`, were taken and adapted from three MIT-licensed word lists: [profanity-list](https://github.com/dsojevic/profanity-list) (Copyright (c) 2021 David Sojevic), [cuss](https://github.com/words/cuss) (Copyright (c) 2016 Titus Wormer) and [obscenity](https://github.com/jo3-l/obscenity) (Copyright © 2025 Joseph Liu). The Worker bundles that list. The exact notices are in [game/assets/licenses/name-filter-word-lists-MIT.txt](../game/assets/licenses/name-filter-word-lists-MIT.txt).
+Some entries in the display name filter list, kept privately and loaded by the Worker from secrets (`src/name-filter.ts`), were taken and adapted from three MIT-licensed word lists: [profanity-list](https://github.com/dsojevic/profanity-list) (Copyright (c) 2021 David Sojevic), [cuss](https://github.com/words/cuss) (Copyright (c) 2016 Titus Wormer) and [obscenity](https://github.com/jo3-l/obscenity) (Copyright © 2025 Joseph Liu). The exact notices are in [game/assets/licenses/name-filter-word-lists-MIT.txt](../game/assets/licenses/name-filter-word-lists-MIT.txt).
 
 These backend dependency notices are separate from the native Android app's in-app license catalog.
