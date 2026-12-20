@@ -1,3 +1,4 @@
+import { chatKeyValid } from "./quick-chat";
 import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object, text } from "../protocol";
 import { boundedValue, exact, MAX_CHECKPOINT_BYTES, MAX_RECORDING_BYTES, MAX_V2_BODY_BYTES } from "./protocol-bounds";
 import { comfortRules, openTurns, type ChapterKey, type ChapterLimits, type ChapterRecording } from "./chapter-types";
@@ -33,6 +34,9 @@ export function abilityHeader(value: unknown, duration: number): void {
     last = tick;
   }
 }
+/** Open turns: a turn whose pip sent quick chat lines names them in one more header key (v2/quick-chat.ts): "tick:id" or
+ * "tick:id:step" joined by ",", at most 8, ticks rising 90 apart and inside the turn. Presentation only; the room takes it in a chat room alone (room.ts). */
+export const CHAT_KEY = "chat";
 function bool(value: unknown): void { if (typeof value !== "boolean") throw new ApiError(400, "invalid_boolean"); }
 
 /** Turn lengths a pinned definition declares for itself (rules 9 and later, as
@@ -119,8 +123,8 @@ function physicalRecording(definition: { stages: readonly { id: string; first_pl
     const comfort = value !== null && typeof value === "object" && "simulation_version" in value && comfortRules(value.simulation_version) && supported.includes(value.simulation_version as number);
     boundedValue(value, comfort ? limits?.recording_bytes ?? 65_536 : MAX_RECORDING_BYTES, comfort ? limits?.recording_values : undefined);
     // A packed record (v2/recording-codec.ts) carries its runs and checks as one string; whether the room may take it is the room's call.
-    const r = object(value), packed = isPacked(r), print = open && stored && isFingerprint(r), worn = open && ABILITY_KEY in r;
-    exact(r, [...(print ? OPEN_KEYS.print : packed ? (open ? OPEN_KEYS.packed : PACKED_KEYS) : open ? OPEN_KEYS.record : RECORD_KEYS), ...(worn ? [ABILITY_KEY] : [])]); need(r.level_id === key.level_id && r.level_version === key.level_version && r.definition_hash === key.definition_hash, "unsupported_chapter");
+    const r = object(value), packed = isPacked(r), print = open && stored && isFingerprint(r), worn = open && ABILITY_KEY in r, chatted = open && CHAT_KEY in r;
+    exact(r, [...(print ? OPEN_KEYS.print : packed ? (open ? OPEN_KEYS.packed : PACKED_KEYS) : open ? OPEN_KEYS.record : RECORD_KEYS), ...(worn ? [ABILITY_KEY] : []), ...(chatted ? [CHAT_KEY] : [])]); need(r.level_id === key.level_id && r.level_version === key.level_version && r.definition_hash === key.definition_hash, "unsupported_chapter");
     need(r.schema_version === version && supported.includes(r.simulation_version as number) && r.stage_version === 1 && r.tick_rate === 30, "unsupported_simulation_version");
     const stage = definition.stages.find(stage => stage.id === r.stage_id); need(stage, "unknown_stage");
     need(r.role === "a" || r.role === "b", "invalid_role");
@@ -132,6 +136,7 @@ function physicalRecording(definition: { stages: readonly { id: string; first_pl
     const limit = Math.min(turns ? (role === "b" ? turns.b_ticks : turns.a_ticks) : published, maxTicks);
     const duration = integer(r.duration_ticks, 1, limit); bool(r.catch_assistance); bool(r.completed);
     if (worn) abilityHeader(r[ABILITY_KEY], duration);
+    need(!chatted || chatKeyValid(r[CHAT_KEY], duration), "invalid_chat");
     for (const name of ["checkpoint_hash", "final_state_hash", "recording_hash", ...(open ? ["start_hash"] : [])]) text(r[name], HASH_PATTERN);
     // A turn that closes its stage before the friend's replay is over hands nothing off (an empty handoff_hash).
     if (open && !(r.completed === true && r.handoff_hash === "")) text(r.handoff_hash, HASH_PATTERN);

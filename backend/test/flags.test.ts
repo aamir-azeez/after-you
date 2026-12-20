@@ -94,6 +94,7 @@ describe("retired flags", () => {
       "APP_STORE_ENTITLEMENTS_ENABLED",
       "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED",
       "BALANCE_EVENTS",
+      "CHAT_ENABLED",
       "COMPRESSED_ROOMS",
       "CONSERVATORY_V2_CHAPTER_ENABLED",
       "DUELS",

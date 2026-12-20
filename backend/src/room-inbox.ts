@@ -4,7 +4,7 @@ import { roomLinkVersion, type RoomLink } from "./room-links";
 import { remoteRoomActivity } from "./room-inbox-storage";
 import { departed, isMember } from "./room-departure";
 import { chapter, versionOffered } from "./v2/chapters";
-import { partnerFace, shownFace, type Face, type FaceVersion } from "./v2/end-reactions";
+import { partnerEnd, shownFace, type Face, type FaceVersion } from "./v2/end-reactions";
 import { partnerNameField, shownName } from "./display-names";
 import { roomMasks } from "./v2/public-room";
 import { inboxRedo } from "./redo-control";
@@ -51,6 +51,8 @@ export type RoomInboxEntry = {
   partner_left?: true;
   /** Only for clients that send END_REACTIONS_HEADER: the face on the other member's latest turn. */
   partner_reaction?: Face;
+  /** Only for clients that send CHAT_HEADER (v2/chat-rooms.ts): the quick chat line ("id" or "id:step") on the other member's latest turn, when it had one. */
+  partner_line?: string;
   /**
    * Only for clients that send DISPLAY_NAMES_HEADER while display names are on, and then on every
    * entry: the other member's name as the room holds it, or null (no name, a legacy or Story room, a failed read).
@@ -168,9 +170,9 @@ function checkpointHash(row: { checkpoint_hash: string | null; packed_checkpoint
 }
 
 /** The face the other member sent with their latest turn, if any (v2/end-reactions.ts). */
-function partnerReaction(storage: DurableObjectStorage, row: { host_id: string; guest_id: string | null }, player: string): { partner_reaction?: Face } {
-  const face = partnerFace(storage, player === row.host_id ? row.guest_id : row.host_id);
-  return face === undefined ? {} : { partner_reaction: face };
+function partnerReaction(storage: DurableObjectStorage, row: { host_id: string; guest_id: string | null }, player: string): { partner_reaction?: Face; partner_line?: string } {
+  const { face, line } = partnerEnd(storage, player === row.host_id ? row.guest_id : row.host_id);
+  return { ...(face === undefined ? {} : { partner_reaction: face }), ...(line === undefined ? {} : { partner_line: line }) };
 }
 
 /**
@@ -219,7 +221,7 @@ export type InboxSource = () => Promise<Outcome<RoomInboxProjection> | null> | O
  * stand-in unless facePacks: v2/end-reactions.ts shownFace), and with showNames every
  * entry carries partner_name, checked again against the name rules (an index row may be a day old). `redo` is kept only with showRedo (1: redo requests, 2: start over requests too), `open_turns` only with showOpenTurns, `hard` only with showHard.
  */
-export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed: ClosedVersion, showLeft: boolean, blocked: (host: string, guest: string | null) => Promise<boolean>, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false, showHard = false): Promise<RoomInboxEntry | null> {
+export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed: ClosedVersion, showLeft: boolean, blocked: (host: string, guest: string | null) => Promise<boolean>, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false, showHard = false, showChat = false): Promise<RoomInboxEntry | null> {
   const version = roomLinkVersion(link);
   const named = (entry: RoomInboxEntry, name: unknown = null): RoomInboxEntry => showNames ? { ...entry, partner_name: shownName(name) } : entry;
   if (version !== 1 && version !== 2) return named(fallback(link));
@@ -232,10 +234,11 @@ export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed
       const marked = result.code === "room_expired" ? { expired: true as const } : result.code === "room_left" && showClosed === 3 ? { match_left: true as const } : {};
       return named({ ...fallback(link, "closed"), ...marked });
     }
-    const { partner_left, partner_reaction, partner_name, redo, open_turns, hard, ...value } = result.value;
+    const { partner_left, partner_reaction, partner_line, partner_name, redo, open_turns, hard, ...value } = result.value;
     if (await blocked(value.membership.host_id!, value.membership.guest_id)) return null;
     return named({ ...value, family: version === 1 ? "legacy" : "relay", api_version: version, ...(showLeft && partner_left ? { partner_left } : {}),
       ...(showReactions && partner_reaction !== undefined ? { partner_reaction: shownFace(partner_reaction, facePacks) } : {}),
+      ...(showChat && partner_line !== undefined ? { partner_line } : {}),
       ...(redo !== undefined && (showRedo >= 2 || (showRedo === 1 && !redo.state.startsWith("start_over_"))) ? { redo } : {}),
       ...(showOpenTurns && open_turns !== undefined ? { open_turns } : {}), ...(showHard && hard ? { hard } : {}) }, partner_name);
   } catch (error) { logWarning("room_inbox_entry_failed", { api_version: version, reason: errorCode(error) }); return named(fallback(link)); }

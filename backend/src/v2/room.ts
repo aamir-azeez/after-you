@@ -1,5 +1,7 @@
 import { isPacked } from "./recording-codec";
 import { noteReader, packedRoom } from "./packed-rooms";
+import { chatRoom, noteChatReader, noteChatSeat } from "./chat-rooms";
+import { CHAT_KEY } from "./protocol-physical-recording";
 import { acknowledgePhoto, photoDelivery, clearDelivery } from "./photo-delivery";
 import { flags } from "../flags";
 import { DurableObject } from "cloudflare:workers";
@@ -28,7 +30,7 @@ import { encodeProof, type EncodedProof } from "../leaderboards/proofs";
 import { ownProof, roomNote, type DuelNote } from "../duels/turn-hook";
 import { clearTurnTries, parseTries, recordTries, retriesOf, stageTries, turnTriesView, type TurnTriesView } from "./turn-tries";
 import { acknowledgeCopies, askCopies, clearTurnCopies, dropDeliveredCopies, keepCopies, parseAsked, parseSent, wantedBy } from "./turn-copies";
-import { clearEndReactions, endReactionsList, endReactionsView, eraseEndReactionsOf, parseEndReaction, recordEndReaction, type EndReactionsList, type EndReactionsView, type FaceVersion } from "./end-reactions";
+import { clearEndReactions, endReactionsList, endReactionsView, eraseEndReactionsOf, parseEndLine, parseEndReaction, recordEndReaction, type EndReactionsList, type EndReactionsView, type FaceVersion } from "./end-reactions";
 import { clearRunReactions, eraseRunReactionsOf, parseRunReactions, partnerTrack, recordRunReactions, runReactionsView, withinTurn, type RunReactionsView } from "./run-reactions";
 import { HardMemo, clearHard, failuresView, initializeHard, parseReset, priorReset, recordFailure, type Failure, type HardFailures, type HardRun, type Slip } from "./hard-mode";
 import { exportRoomV2, restoreRoomV2 } from "./snapshot";
@@ -133,8 +135,8 @@ export type CommittedV2 = MutationV2 & { pollen_facts?: TurnFacts; board_looks?:
  * `packs`: the member's phone draws pack faces; without it, faces and tracks carry each pack face's
  * everyday stand-in (end-reactions.ts shownFace). It adds no field of its own.
  */
-export type Beside = { faces?: boolean; names?: boolean; tracks?: boolean; looks?: boolean; packs?: FaceVersion; packed?: boolean };
-type BesideFields = { end_reactions?: EndReactionsView; partner_name?: string | null; run_reactions?: RunReactionsView; partner_look?: Look; turn_looks?: Record<string, Look>; packed_recordings?: true };
+export type Beside = { faces?: boolean; names?: boolean; tracks?: boolean; looks?: boolean; packs?: FaceVersion; packed?: boolean; chat?: boolean };
+type BesideFields = { end_reactions?: EndReactionsView; partner_name?: string | null; run_reactions?: RunReactionsView; partner_look?: Look; turn_looks?: Record<string, Look>; packed_recordings?: true; chat_room?: true };
 /** The revision and branch a polling member already holds (X-AfterYou-Known-Room). */
 export type KnownRoom = { revision: number; branch: number };
 /** The small poll reply when nothing changed since the member's known revision and branch; `wanted` (open turns only, when any): open_turns.wanted. */
@@ -742,21 +744,25 @@ export class RoomV2 extends DurableObject<Env> {
     });
     state.open_stage = { passes };
   }
+  /** Whether this room takes quick chat now: both seats noted it (v2/chat-rooms.ts) and the flag is on. */
+  private chatOn(): boolean { return flags.chatEnabled(this.env) && chatRoom(this.ctx.storage); }
   private partnerOf(state: { host_id: string; guest_id: string | null }, player: string): string | null {
     return player === state.host_id ? state.guest_id : state.host_id;
   }
   /** A room view with what the member asked for beside it (Beside). */
   private withBeside(view: RoomSnapshotV2, state: RoomStateV2, player: string, wanted: Beside): RoomSnapshotV2 {
-    return wanted.faces || wanted.names || wanted.tracks || wanted.looks || wanted.packed ? { ...view, ...this.beside(state, player, wanted) } : view;
+    return wanted.faces || wanted.names || wanted.tracks || wanted.looks || wanted.packed || wanted.chat ? { ...view, ...this.beside(state, player, wanted) } : view;
   }
   /** The optional fields a room read or a turn reply carries beside the room. */
   private beside(state: { host_id: string; guest_id: string | null }, player: string, wanted: Beside): BesideFields {
     const partner = this.partnerOf(state, player);
     const packs = wanted.packs ?? 0;
-    return { ...(wanted.faces ? { end_reactions: endReactionsView(this.ctx.storage, partner, packs) } : {}), ...(wanted.names ? { partner_name: memberName(this.ctx.storage, partner) } : {}),
+    if (wanted.chat && flags.chatEnabled(this.env)) noteChatSeat(this.ctx.storage, player === state.host_id ? "host" : "guest");
+    return { ...(wanted.faces ? { end_reactions: endReactionsView(this.ctx.storage, partner, packs, wanted.chat) } : {}), ...(wanted.names ? { partner_name: memberName(this.ctx.storage, partner) } : {}),
       ...(wanted.tracks ? { run_reactions: partnerTrack(this.ctx.storage, partner, packs) } : {}),
       ...(wanted.looks ? { partner_look: memberLook(this.ctx.storage, partner), turn_looks: turnLooks(this.ctx.storage, partner) } : {}),
-      ...(wanted.packed && packedRoom(this.ctx.storage) ? { packed_recordings: true as const } : {}) };
+      ...(wanted.packed && packedRoom(this.ctx.storage) ? { packed_recordings: true as const } : {}),
+      ...(wanted.chat && this.chatOn() ? { chat_room: true as const } : {}) };
   }
   private write(state: RoomStateV2): void {
     state.updated_at = new Date().toISOString();
@@ -770,7 +776,7 @@ export class RoomV2 extends DurableObject<Env> {
    * `packedReader`: the host's phone reads packed recordings (v2/packed-rooms.ts).
    * `masks`, `publicFacts`: a match queue room's stand-ins and what the queue knew of the pair (v2/public-room.ts).
    */
-  initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false, masks?: string[], publicFacts?: PublicRoomFacts): Outcome<RoomSnapshotV2> {
+  initialize(roomId: string, host: string, invite: string, requestedChapter: ChapterKey, simulationVersion?: number, mode?: "hard", name?: string | null, pollen?: PollenMember, look?: Look, duel?: DuelLink, packedReader = false, masks?: string[], publicFacts?: PublicRoomFacts, chatReader = false): Outcome<RoomSnapshotV2> {
     let selected;
     try { selected = chapter(requestedChapter); } catch (error) { if (error instanceof ApiError) return fail(error.status, error.code); throw error; }
     if (simulationVersion !== undefined && (!Number.isInteger(simulationVersion) || simulationVersion === selected.simulation_version || !(selected.supported_simulation_versions ?? []).includes(simulationVersion))) return fail(422, "unsupported_simulation_version");
@@ -800,6 +806,7 @@ export class RoomV2 extends DurableObject<Env> {
       if (duel) recordDuelLink(this.ctx.storage, duel);
       if (masks) recordPublicRoom(this.ctx.storage, masks, publicFacts);
       if (packedReader) noteReader(this.ctx.storage, "host");
+      if (chatReader) noteChatReader(this.ctx.storage, "host");
       recordMemberName(this.ctx.storage, host, name);
       recordMember(this.ctx.storage, host, pollen);
       recordMemberLook(this.ctx.storage, host, look);
@@ -925,7 +932,7 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** `hardClient`: the joining phone plays hard rooms (X-AfterYou-Hard-Mode). `name`, `pollen` and `look`: as in initialize, for a member who joins or returns.
    * `open`: the level ids the joining phone has open (chapter-unlocks.ts); a new guest whose list leaves out this room's chapter is refused. */
-  async join(player: string, invite: string, supportedVersions?: number[], hardClient = false, name?: string | null, pollen?: PollenMember, look?: Look, open?: string[], packedReader = false): Promise<Outcome<RoomSnapshotV2>> {
+  async join(player: string, invite: string, supportedVersions?: number[], hardClient = false, name?: string | null, pollen?: PollenMember, look?: Look, open?: string[], packedReader = false, chatReader = false): Promise<Outcome<RoomSnapshotV2>> {
     const observed = this.stored();
     if (observed && equalHash(observed.invite_code, invite) && player !== observed.host_id && await interactionBlocked(this.env, observed.host_id, player)) return fail(403, "player_blocked");
     // A public duel side's second player: its board marks their seat entered first (duels/public-rooms.ts), asked once, before the transaction.
@@ -951,6 +958,7 @@ export class RoomV2 extends DurableObject<Env> {
     if (!duelJoinAllowed(duelLink(this.ctx.storage), player)) return fail(403, "duel_pair_only");
     state.guest_id = player; state.revision++; this.write(state);
     if (packedReader) noteReader(this.ctx.storage, "guest");
+    if (chatReader) noteChatReader(this.ctx.storage, "guest");
     recordMemberName(this.ctx.storage, player, name);
     recordMember(this.ctx.storage, player, pollen);
     recordMemberLook(this.ctx.storage, player, look);
@@ -1153,7 +1161,7 @@ export class RoomV2 extends DurableObject<Env> {
     // A duel room's turn tells the partner once, after the duel has it (duels/news.ts sendTurnHints).
     let held: PartnerHint | null = null;
     const hold = duelLink(this.ctx.storage) ? (hint: PartnerHint) => { held = hint; } : undefined;
-    const outcome = await this.commitTurn(player, value, name, pollen, look, hold);
+    const outcome = await this.commitTurn(player, value, name, pollen, look, hold, beside.chat === true);
     if (!outcome.ok) return outcome;
     const facts = pollen !== undefined && outcome.value.receipt.recording_hash ? turnFacts(this.ctx.storage, outcome.value.receipt.recording_hash) : null;
     const finished = outcome.value.room;
@@ -1164,7 +1172,7 @@ export class RoomV2 extends DurableObject<Env> {
       ...(link ? { duel_link: link, duel_progress: this.duelProgress(finished) } : {}),
       // A duel room's turn while looks are on: both members' looks now, host first, for the duel's side (duels/model.ts).
       ...(link && look !== undefined ? { duel_looks: pairLooks(this.ctx.storage, finished.host_id, finished.guest_id) } : {}) };
-    if (!(beside.faces || beside.names || beside.tracks || beside.looks || beside.packed)) return Object.keys(extra).length ? ok<CommittedV2>({ ...outcome.value, ...extra }) : outcome;
+    if (!(beside.faces || beside.names || beside.tracks || beside.looks || beside.packed || beside.chat)) return Object.keys(extra).length ? ok<CommittedV2>({ ...outcome.value, ...extra }) : outcome;
     const state = this.stored();
     return state ? ok<CommittedV2>({ ...outcome.value, ...this.beside(state, player, beside), ...extra }) : outcome;
   }
@@ -1250,14 +1258,14 @@ export class RoomV2 extends DurableObject<Env> {
     const read = await this.pairRecording(player, id);
     return read.ok ? ok(await encodeReply(read.value, player, compressed)) : read;
   }
-  private async commitTurn(player: string, value: unknown, name?: string | null, pollen?: PollenMember, look?: Look, hold?: (held: PartnerHint) => void): Promise<Outcome<MutationV2>> {
+  private async commitTurn(player: string, value: unknown, name?: string | null, pollen?: PollenMember, look?: Look, hold?: (held: PartnerHint) => void, chatAsked = false): Promise<Outcome<MutationV2>> {
     try {
       const input = object(value);
       const raw = object(input.recording);
       exactTurnFields(input);
       // Play my turn again: the hash of the saved turn this one replaces, the stage's latest (replaceLatestTurn).
       const replaces = input.replaces === undefined ? undefined : text(input.replaces, /^[a-f0-9]{64}$/);
-      const tries = parseTries(input), face = parseEndReaction(input), track = parseRunReactions(input);
+      const tries = parseTries(input), face = parseEndReaction(input), track = parseRunReactions(input), sentLine = parseEndLine(input);
       const revision = integer(input.base_revision, 0, Number.MAX_SAFE_INTEGER), branch = integer(input.branch, 0, MAX_BRANCHES - 1);
       const key = text(input.idempotency_key, IDEMPOTENCY_PATTERN);
       const bounded = this.read();
@@ -1265,6 +1273,10 @@ export class RoomV2 extends DurableObject<Env> {
       boundedTurnValue(input, limits);
       const observed = this.read();
       if (!observed || !this.member(observed, player)) return fail(404, "room_not_found");
+      // Quick chat (v2/quick-chat.ts): the record's "chat" key and the end line belong to a chat room alone; the line is dropped elsewhere.
+      const chatOn = this.chatOn();
+      if (CHAT_KEY in raw && !chatOn) return fail(422, "chat_not_allowed");
+      const line = chatAsked && chatOn ? sentLine : undefined;
       // Only open turns take a later turn without a checkpoint (exactTurnFields); elsewhere it is the missing field it always was.
       if (raw.role === "b" && input.checkpoint === undefined && !chapter(observed).open_turns) return fail(400, "unexpected_fields");
       const recording = await recordingV2(raw, observed), hash = await digest(canonicalJson({ operation: "turns", ...input }));
@@ -1359,7 +1371,7 @@ export class RoomV2 extends DurableObject<Env> {
         // Copies sent back and already handed over go too (turn-copies.ts).
         if (open && !this.copiesAbsent) dropDeliveredCopies(this.ctx.storage);
         recordTries(this.ctx.storage, turn_id, recording.recording_hash, tries);
-        recordEndReaction(this.ctx.storage, turn_id, recording.recording_hash, player, face);
+        recordEndReaction(this.ctx.storage, turn_id, recording.recording_hash, player, face, line);
         recordRunReactions(this.ctx.storage, turn_id, recording.recording_hash, player, track);
         recordMemberName(this.ctx.storage, player, name);
         { recordMemberLook(this.ctx.storage, player, look); recordTurnLook(this.ctx.storage, recording.recording_hash, player, look); }
