@@ -86,6 +86,15 @@ func _run() -> void:
 	pieces._turn_drives()
 	pieces._turn_drives()
 	_check(shaft.rotation.x == held, "A line whose wheel stands still does not move")
+	# The pad's press: the lever dips, the rod slides out toward the lip and the crank swings, then all come back.
+	var rest_rod: Vector3 = line._rod.position
+	var rest_lever: Vector3 = line._lever.rotation
+	line.set_press(1.0)
+	_check(is_equal_approx((line._rod.position - rest_rod).length(), DriveLine.SLIDE), "A pressed pad slides the rod %.2f m" % DriveLine.SLIDE)
+	_check(line._lever.rotation.z > rest_lever.z + 0.05 and absf(line._crank.rotation.x) > 0.05, "A pressed pad dips the lever and swings the crank")
+	_check(line._rod_len > 0.8, "The rod runs the channel's length (%.2f m)" % line._rod_len)
+	line.set_press(0.0)
+	_check(line._rod.position.is_equal_approx(rest_rod) and is_zero_approx(line._crank.rotation.x), "A pad let go brings the rod and the crank back")
 	print("DRIVE LINE: %d checks, %d failures" % [checks, failures])
 	world.queue_free()
 	quit(1 if failures else 0)
@@ -105,11 +114,18 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 			board = Rect2(Vector2(float(spot.position_cm[0]), float(spot.position_cm[1])) / 100.0 - Vector2.ONE * half, Vector2.ONE * half * 2.0)
 	var stood := 0
 	var on_board := 0
+	var flush := 0
 	for part: Dictionary in line.stands:
 		var rect: Rect2 = part.rect
-		if part.name == "drive_pad_arm":
-			on_board += 1
-			_check(board.grow(0.005).encloses(rect), "The pad's lever lies wholly on the pad board %s (%s)" % [board, rect])
+		if part.name == "drive_pad_lever" or part.name == "drive_pad_hinge":
+			# The lever lies on the board and its tail reaches over the frame's edge (the model's 0.08 m) into the hood.
+			if part.name == "drive_pad_lever": on_board += 1
+			_check(board.grow(0.1).encloses(rect), "The pad's %s lies on the pad board and its frame %s (%s)" % [part.name, board, rect])
+			continue
+		if part.name in ["drive_hood", "drive_channel", "drive_rod"]:
+			# The channel is dressing sunk flush in the floor: nothing of it stands higher than a hair over the floor.
+			flush += 1
+			_check(float(part.high) <= line._base + DriveLine.FLUSH, "%s lies flush in the floor (%.3f m over it, most %.2f)" % [part.name, float(part.high) - line._base, DriveLine.FLUSH])
 			continue
 		for space: Dictionary in PropRules.walkable(view):
 			var top := float(space.y) + float(space.rise)
@@ -117,6 +133,7 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 			stood += 1
 			_check(not (space.rect as Rect2).grow(body).intersects(rect.grow(-0.005)), "%s at %s stands clear of %s" % [part.name, rect, space.name])
 	_check(on_board == 1, "The pad has its own lever on its board")
+	_check(flush >= 3, "The hood, the channel and the rod were found (%d) and lie flush" % flush)
 	_check(stood >= 4, "The drive's floor posts were found (%d) to be checked" % stood)
 
 func _check(ok: bool, what: String) -> void:

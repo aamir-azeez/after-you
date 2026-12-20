@@ -279,14 +279,17 @@ func _build_drives() -> void:
 		var mount: Dictionary = entry.piece.axle_mount()
 		if mount.is_empty(): continue
 		var line: RefCounted = DriveLine.build(data, {"pad": pad.at, "pad_half": Pad.board_half(pad.radius), "mount": mount}, _world.terrain, DriveLine.colors_of(ControlLinks.look_of(_world)))
-		_drives.append({"line": line, "lift": entry.piece})
+		_drives.append({"line": line, "lift": entry.piece, "pad": pad})
 		# The drive is the pad's link to the wheel: no pipe is drawn for it.
 		for stop: String in entry.stops: _shown.append([str(data.from), stop])
 	_turn_drives()
 
 ## Every drive line turns with the wheel it is geared to.
 func _turn_drives() -> void:
-	for drive: Dictionary in _drives: drive.line.set_turn(drive.lift.rim_turn())
+	for drive: Dictionary in _drives:
+		drive.line.set_turn(drive.lift.rim_turn())
+		# The pad's board sinks while it is held: the drive's lever, rod and crank follow it.
+		drive.line.set_press((Pad.BOARD_TOP - float(drive.pad.top())) / Pad.BOARD_SINK)
 
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).

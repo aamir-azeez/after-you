@@ -43,15 +43,26 @@ const RATIO := 3.0
 ## A bend's cog body reaches this far back from its apex, and the post by the run coming in stands this far from it.
 const CORNER_REACH := 0.30
 const CORNER_POST := 0.40
-## The shaft's end reaches this far (m) past its first post, and the pad's yoke stands this far along it from the end.
+## The shaft's end reaches this far (m) past its first post, and the pad's crank stands this far along it from the end.
 const TAIL := 0.45
-const YOKE_AT := 0.15
-## The yoke's eye stands this far (m) toward the pad from the shaft's axis, the pad arm's eye this far in from its edge,
-## and the tie rod's radius (model drive_line.py).
-const YOKE_EYE := 0.34
-const ARM_EYE := 0.03
-const ARM_HEIGHT := 0.8
-const TIE_R := 0.028
+const CRANK_AT := 0.12
+## The pad's link: a rod slides in a shallow channel flush in the floor, from the hood against the pad's frame to the
+## shaft's tail, where a crank hangs from the shaft and its pin takes the rod's eye. The rod rides this high (m) and
+## the crank's arm runs from the shaft's axis down to its pin; the pad's lever pivots this far in from its frame's edge
+## and up (the model's hinge), the rod's pad-end eye rests this far out of the edge, the hood is this long, and the
+## channel stops this far short of the shaft (the lip's edge).
+const ROD_Y := 0.01
+const LEVER_IN := 0.03
+const LEVER_UP := 0.07
+const ROD_START := 0.08
+const HOOD_LEN := 0.26
+const LIP_GAP := 0.10
+## Pressed all the way down, the rod slides this far (m), the crank on the shaft turns by the angle that takes
+## (its arm is HI minus ROD_Y long) and the pad's lever dips by LEVER_TILT (radians).
+const SLIDE := 0.09
+const LEVER_TILT := 0.113
+## Nothing of the channel stands higher over the floor than this (m): it is flush, pips walk over it.
+const FLUSH := 0.03
 ## A post's saddle stands this far (m) out of its leg, toward the side its model faces (model drive_line.py).
 const SADDLE_OUT := 0.08
 ## One shaft tile laid per this many metres (the model is one metre, stretched to fit).
@@ -72,6 +83,14 @@ const ROPE_R := 0.02
 const ROPE_MAX := 12.0
 
 var root: Node3D
+## The pad's lever, the sliding rod and the crank on the shaft's tail, and how far the pad is pressed (0 to 1).
+var _lever: Node3D
+var _rod: Node3D
+var _crank: Node3D
+var _rod_len := 1.0
+var _crank_turn := 0.0
+var _pressed := 0.0
+var _movers: Array[Node3D] = []
 ## The longest reach this drive has (m), the pad to the gear.
 var reach := 0.0
 ## The longest bare run of shaft (m) between two supports.
@@ -151,25 +170,66 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	reach = maxf(reach, Vector2(apex.x, apex.z).distance_to(Vector2(pad.x, pad.z)))
 	if data.has("pulley"): _rope(data.pulley, apex, out)
 
-## The pad's link to the line: its own lever on the board's frame edge (inside the board's footprint), an upright rod
-## from it and a tie rod overhead to a yoke on the shaft's end, which reaches a little past the first post. Press the pad
-## and the arm pulls the line.
+## The pad's link to the line: its own lever on the board's frame edge, whose tab goes into a hood at the frame's edge;
+## a rod slides out of the hood along a shallow channel flush in the floor (nothing stands on the floor) to the lip, where
+## a crank hangs from the shaft's tail and takes the rod's eye on its pin, off the shaft's axis, so the pull can turn it.
+## Press the pad and the lever dips, the rod slides and the crank swings (set_press).
 func _pad_link(first: Vector3, dir: Vector3, pad: Vector3, half: float) -> void:
 	var toward := _axis(first, pad)
 	var out := -toward
 	var tail := first - dir * TAIL
 	_run(tail, first)
-	var yoke_at := tail + dir * YOKE_AT
-	var yoke := Models.still(MODEL, "drive_yoke", _colors, root, false)
-	yoke.transform = Transform3D(Basis(Vector3.UP, atan2(toward.x, toward.z)), yoke_at)
-	_note("drive_yoke", yoke)
-	# The arm stands on the frame edge level with the yoke (kept off the board's corners).
-	var slide := clampf((yoke_at - pad).dot(dir), -(half - 0.06), half - 0.06)
+	# The frame's edge point level with the crank (kept off the board's corners), and the crank's place on the shaft above it.
+	var slide := clampf((tail + dir * CRANK_AT - pad).dot(dir), -(half - 0.06), half - 0.06)
 	var edge := Vector3(pad.x, _base, pad.z) + dir * slide + out * half
-	var arm := Models.still(MODEL, "drive_pad_arm", _colors, root, false)
-	arm.transform = Transform3D(Basis(Vector3.UP, atan2(-out.z, out.x)), edge)
-	_note("drive_pad_arm", arm)
-	_stick("DriveTie", edge - out * ARM_EYE + Vector3(0, ARM_HEIGHT, 0), yoke_at + toward * YOKE_EYE, _colors.wood, TIE_R)
+	var axis_at := Vector3(first.x, first.y, first.z) + dir * (edge - first).dot(dir)
+	var gap := (axis_at - edge).dot(out)
+	var yaw := Basis(Vector3.UP, atan2(-out.z, out.x))
+	for part: String in ["drive_hood", "drive_pad_hinge"]:
+		var still := Models.still(MODEL, part, _colors, root, false)
+		still.transform = Transform3D(yaw, edge)
+		_note(part, still)
+	# The channel, from the hood to the lip, laid as stretched one-metre tiles.
+	var channel := gap - LIP_GAP - HOOD_LEN
+	if channel > 0.3:
+		var count := ceili(channel)
+		var stretch := channel / float(count)
+		for index: int in range(count):
+			var tile := Models.still(MODEL, "drive_channel", _colors, root, false)
+			tile.transform = Transform3D(yaw * Basis.from_scale(Vector3(stretch, 1.0, 1.0)), edge + out * (HOOD_LEN + (float(index) + 0.5) * stretch))
+			_note("drive_channel", tile)
+	# The lever, turning about its pin on the hinge (lever_in).
+	_lever = _mover("drive_pad_lever", Transform3D(yaw, edge - out * LEVER_IN + Vector3(0, LEVER_UP, 0)))
+	# The rod, its pad-end eye in the hood and its crank-end eye on the crank's pin.
+	_rod_len = gap - ROD_START
+	_rod = _mover("drive_rod", Transform3D(Basis(Quaternion(Vector3.RIGHT, out)), edge + out * ROD_START + Vector3(0, ROD_Y, 0)))
+	_rod.scale = Vector3(_rod_len, 1.0, 1.0)
+	# The crank, hung on the shaft's tail: x along the shaft, y up, z toward the pad's side.
+	var along := dir if out.cross(dir).y > 0.0 else -dir
+	_crank = _mover("drive_crank", Transform3D(Basis(along, out.cross(along), out), axis_at))
+	_crank_turn = asin(SLIDE / (HI - ROD_Y))
+	set_press(0.0, true)
+
+## A model part that moves on its own (the lever, the rod, the crank): its inner node placed at `at`, kept whole by the fold.
+func _mover(part: String, at: Transform3D) -> Node3D:
+	var pivot := Node3D.new()
+	pivot.name = part
+	pivot.transform = at
+	root.add_child(pivot)
+	var node := Models.moving(MODEL, part, _colors, pivot, false)
+	_movers.append(node)
+	_note(part, pivot)
+	return node
+
+## The pad is pressed `share` (0 up, 1 down) of the way: the lever dips, the rod slides out and the crank swings.
+func set_press(share: float, force: bool = false) -> void:
+	share = clampf(share, 0.0, 1.0)
+	if is_equal_approx(share, _pressed) and not force: return
+	_pressed = share
+	if _lever == null: return
+	_lever.rotation = Vector3(0, 0, LEVER_TILT * share)
+	_rod.transform = Transform3D(Basis.from_scale(Vector3(_rod_len, 1.0, 1.0)), Vector3(SLIDE * share, 0, 0))
+	_crank.rotation = Vector3(-_crank_turn * share, 0, 0)
 
 ## The feed's waypoints as nodes {"kind": "post", "bend" or "start", "p": where}, at the shaft's height.
 func _nodes(points: Array, apex: Vector3) -> Array[Dictionary]:
@@ -289,6 +349,7 @@ func set_turn(turn: float) -> void:
 func moving_parts() -> Array[Node3D]:
 	var nodes: Array[Node3D] = []
 	for spin: Dictionary in _spin: nodes.append(spin.node)
+	nodes.append_array(_movers)
 	return nodes
 
 ## The unit step of the level's axis from `a` toward `b` (a run is along one axis).
