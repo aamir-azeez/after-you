@@ -1,6 +1,6 @@
 Name filter word lists
 
-Some entries in the display name filter list (content/display_name_blocklist.json) were taken and adapted from the word lists below. Each keeps its own license.
+Some entries in the display name filter list (kept privately on the server) were taken and adapted from the word lists below. Each keeps its own license.
 
 --------------------
 

@@ -127,6 +127,7 @@ const DISPLAY_NAME_ERRORS := {
 	"characters": "Use letters, numbers and spaces.",
 	"invalid_display_name": "Use letters, numbers and spaces.",
 	"display_name_refused": "That name isn't allowed. Try another.",
+	"name_needs_server": "Names are checked online. Connect and try again.",
 	"display_name_limited": "You've changed your name a few times lately. Try again in a little while.",
 	"display_name_locked": "You can't set a name right now. You can still keep your " + CREATURE + " name.",
 	"pollen_short": "You need more Pollen for this change. Keeping your " + CREATURE + " name is always free.",

@@ -234,7 +234,6 @@ memory_wait 60
 menu_back 42
 models 1
 motion 2.3
-name_filter 1
 navigation_index 25.3
 object_motion_trail 5.7
 objective_panel 5
