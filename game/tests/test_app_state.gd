@@ -386,9 +386,9 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	locked.pressed.emit()
 	_check(app.mode == "paywall" and _find_label(app.overlay,"Full Journey") != null,"Lighthouse opens the purchase offer instead of loading saved premium content")
 	app.store_flow.purchase_completed("offer","get_offerings",{"current_id":"journey","offerings":[{"id":"journey","packages":[{"id":"$rc_monthly","type":"MONTHLY","product_id":"after_you_full_journey_monthly:monthly","price":"€0.99"},{"id":"$rc_annual","type":"ANNUAL","product_id":"after_you_full_journey_yearly:yearly","price":"€9.99"}]}]})
-	var monthly_button := _find_button(app.overlay,"Subscribe · €0.99 a month")
-	var yearly_button := _find_button(app.overlay,"Subscribe · €9.99 a year")
-	_check(monthly_button != null and yearly_button != null and monthly_button.get_parent() == yearly_button.get_parent(),"Paywall shows both subscription packages side by side with the exact store-supplied price per period")
+	var monthly_button := app.overlay.find_child("Subscribe_month",true,false) as Button
+	var yearly_button := app.overlay.find_child("Subscribe_year",true,false) as Button
+	_check(monthly_button != null and yearly_button != null and monthly_button.accessibility_name == "Subscribe · €0.99 a month" and yearly_button.accessibility_name == "Subscribe · €9.99 a year" and _find_label(app.overlay,"€0.99 a month") != null and _find_label(app.overlay,"€9.99 a year") != null,"Paywall shows both subscription packages with the exact store-supplied price per period")
 	_check(_find_label(app.overlay,PlayerCopy.SUBSCRIPTION_TERMS_PLAY) != null and _find_label(app.overlay,PlayerCopy.SUBSCRIPTION_PURPOSE) != null and _find_button(app.overlay,"Restore purchases") != null,"Paywall states the renewal terms, how to cancel, what it pays for, and keeps Restore")
 	var yearly: Dictionary = app.store_flow.purchase_offer.packages[1]
 	app.store_flow._buy_full_journey({"offering_id":"journey","id":"$rc_lifetime","price":"€2.49"})
@@ -397,13 +397,13 @@ func _test_lighthouse_paywall(app: Node) -> void:
 	app.store_flow._buy_full_journey(yearly)
 	_check(probe.buys == [["journey","$rc_annual"]] and app.store_flow.store_action_pending,"Repeated taps cannot open a second checkout; selected SDK offering/package are used")
 	app.store_flow.purchase_failed("test-buy","purchase_package","cancelled","",true)
-	_check(not app.store_flow.store_action_pending and not probe.active and _find_button(app.overlay,"Subscribe · €9.99 a year") != null,"Cancelled checkout leaves Lighthouse locked and allows an explicit retry")
+	_check(not app.store_flow.store_action_pending and not probe.active and app.overlay.find_child("Subscribe_year",true,false) != null,"Cancelled checkout leaves Lighthouse locked and allows an explicit retry")
 	app.store_flow._buy_full_journey(yearly)
 	app.store_flow.purchase_failed("stale-configure","configure","unavailable","",false)
 	_check(app.store_flow.store_action_pending,"An unrelated configure failure cannot release an active checkout")
 	probe.active = true
 	app.store_flow.purchase_completed("test-buy","purchase_package",{})
-	_check(_find_button(app.overlay,"Enter the Lighthouse") != null and _find_button(app.overlay,"Subscribe · €9.99 a year") == null,"SDK entitlement replaces checkout with the Lighthouse entry action")
+	_check(_find_button(app.overlay,"Enter the Lighthouse") != null and app.overlay.find_child("Subscribe_year",true,false) == null,"SDK entitlement replaces checkout with the Lighthouse entry action")
 	app.store_flow._buy_full_journey(yearly)
 	_check(probe.buys.size() == 2,"Already entitled users are never sent to another purchase")
 	app.journey_flow.show_journey()
