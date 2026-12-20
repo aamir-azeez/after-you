@@ -210,6 +210,8 @@ static func uniforms(surface: Dictionary, map: Vector3, eyes: bool, turning: boo
 static func _turn(rows: PackedVector4Array) -> float:
 	if rows.is_empty(): return 0.0
 	var period := maxf(rows[0].z, 0.05)
+	for row: Vector4 in rows:
+		if not is_equal_approx(row.z, rows[0].z): push_error("A flowing skin's bands share one period (the bands run round the head)")
 	var count := maxi(2, 2 * roundi(TAU * 0.55 / period / 2.0))
 	return count * period / TAU
 

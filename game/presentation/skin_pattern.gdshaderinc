@@ -192,5 +192,7 @@ vec3 pattern_color(vec3 p) {
 	vec3 swept = pattern_at(p, n, joined, facing_up);
 	vec3 front = pattern_at(p, n, p.y, 0.0);
 	vec3 crown = pattern_at(p, n, on_top, 1.0);
-	return mix(swept, mix(front, crown, facing_up), apart);
+	// The colour handover is a narrow, crisp step (not the whole ramp), so crown edges stay as sharp as the rest.
+	float handover = p.y > 0.0 ? smoothstep(0.68, 0.72, n.y) : 0.0;
+	return mix(swept, mix(front, crown, handover), apart);
 }
