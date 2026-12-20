@@ -8,6 +8,7 @@ import { LEGACY_STAGE_COUNT, MAX_ROOM_STAGES } from "./v2/chapter-types";
 import { STAGE_TURN_PATTERN, stageDigit } from "./v2/room-stage";
 import { logWarning } from "./log";
 import { HIDE_NAME_REPORTERS, hideName } from "./display-names";
+import { MemoryBudget } from "./limits";
 
 export const SAFETY_REPORT_REASONS = ["sexual_content", "child_safety", "harassment", "hate", "privacy", "bad_name", "spam", "other", "impersonation"] as const;
 /** "impersonation" is no longer offered (the game sends "spam" now) but stays readable: stored reports and older phones still carry it. */
@@ -60,14 +61,68 @@ function knownSchema(storage: DurableObjectStorage, schemas: string[]): void {
   const found = storage.sql.exec<{ name: string; sql: string }>("SELECT name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name!='_cf_KV' ORDER BY name").toArray().filter(row => !isAlarmMetadataTable(row)).map(row => row.sql).sort();
   if (JSON.stringify(found) !== JSON.stringify([...schemas].sort()) || [...storage.kv.list({ limit: 1 })].length) throw new ApiError(409, "unsupported_safety_storage");
 }
-type Profile = { schema_version: 1; owner: string; accepted_at: string | null; terms_version: string | null; blocks: string[] };
+type Profile = { schema_version: 1; owner: string; accepted_at: string | null; terms_version: string | null; blocks: string[]; chat?: ChatState };
+/**
+ * Typed chat (typed-chat-routes.ts), the profile's optional `chat` key, made by the age answer, a strike or an operator.
+ * `under13`: the one age answer (null before it, or after support reset it); never the birth year. `hits`: filter-hit
+ * times of the last day, `reports`: a short hash of each player who reported this one's chat in the last week, each kept
+ * only while it can still count. A profile holding this key is unreadable to older servers (the rollback floor).
+ */
+export type ChatReason = "filter" | "reports" | "report_upheld";
+export const CHAT_REASONS: readonly ChatReason[] = ["filter", "reports", "report_upheld"];
+export type ChatState = { under13: boolean | null; strikes: number; restricted_until: number | null; reason: ChatReason | null; hits: number[]; reports: { by: string; at: number }[];
+  /** Support reset the age answer (chatAgeReset): the phone forgets its kept answer and asks again. */
+  reset?: true };
+export type ChatRestriction = { until: number; reason: ChatReason };
+export type ChatStatus = { schema_version: 1; age_set: boolean; strangers: boolean; restricted?: ChatRestriction; age_reset?: true };
+/** A refusal, with the restriction when that is why (the route puts it in the error's details). */
+export type ChatRefusal = { ok: false; status: number; code: string; restricted?: ChatRestriction };
+/** Filter hits that restrict, within CHAT_HIT_WINDOW_MS; different chat reporters that restrict, within CHAT_REPORT_WINDOW_MS. */
+export const CHAT_HITS_TO_RESTRICT = 3;
+export const CHAT_HIT_WINDOW_MS = 86_400_000;
+export const CHAT_REPORTERS_TO_RESTRICT = 2;
+export const CHAT_REPORT_WINDOW_MS = 7 * 86_400_000;
+/** Restriction lengths in days by strikes before it: 1, 3, 7, then 30 for every later one. An upheld report is at least 7. */
+export const CHAT_STRIKE_DAYS: readonly number[] = [1, 3, 7, 30];
+export const CHAT_UPHELD_MIN_DAYS = 7;
+/** Typed messages a player may send: 5 in 15 s, 20 a minute, 300 a day (memory only, as limits.ts MemoryBudget). */
+export const CHAT_BUDGETS: readonly [number, number][] = [[5, 15_000], [20, 60_000], [300, 86_400_000]];
+const freshChat = (under13: boolean | null): ChatState => ({ under13, strikes: 0, restricted_until: null, reason: null, hits: [], reports: [] });
+function checkedChat(input: unknown): ChatState {
+  const v = object(input); exact(v, ["under13", "strikes", "restricted_until", "reason", "hits", "reports", ...(Object.hasOwn(v, "reset") ? ["reset"] : [])]);
+  if (Object.hasOwn(v, "reset") && !(v.reset === true && v.under13 === null)) throw new ApiError(409, "unsupported_safety_state");
+  const time = (t: unknown) => typeof t === "number" && Number.isSafeInteger(t) && t > 0;
+  if (!(v.under13 === null || typeof v.under13 === "boolean") || !(typeof v.strikes === "number" && Number.isInteger(v.strikes) && v.strikes >= 0 && v.strikes <= 10_000) ||
+    !(v.restricted_until === null ? v.reason === null : time(v.restricted_until) && CHAT_REASONS.includes(v.reason as ChatReason)) ||
+    !Array.isArray(v.hits) || v.hits.length > CHAT_HITS_TO_RESTRICT || !v.hits.every(time) ||
+    !Array.isArray(v.reports) || v.reports.length > 8 || !v.reports.every(r => isObjectWith(r, ["by", "at"]) && typeof r.by === "string" && /^[a-f0-9]{16}$/.test(r.by) && time(r.at))) throw new ApiError(409, "unsupported_safety_state");
+  return v as ChatState;
+}
+const isObjectWith = (v: unknown, keys: string[]): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
+const restrictionOf = (chat: ChatState | undefined, now: number): ChatRestriction | undefined =>
+  chat && chat.restricted_until !== null && chat.reason !== null && chat.restricted_until > now ? { until: chat.restricted_until, reason: chat.reason } : undefined;
+/** A new restriction: one more strike, and the end moves out (never in). Hits start again. */
+function restrict(chat: ChatState, now: number, reason: ChatReason, minDays = 0): void {
+  const days = Math.max(CHAT_STRIKE_DAYS[Math.min(chat.strikes, CHAT_STRIKE_DAYS.length - 1)], minDays);
+  chat.strikes += 1;
+  chat.restricted_until = Math.max(chat.restricted_until ?? 0, now + days * 86_400_000);
+  chat.reason = reason;
+  chat.hits = [];
+}
 /**
  * `room_family` "duel": a report on a player in a public duel's seat (duels/public-routes.ts), made only by that
  * route; `room_id` is the duel id's first 22 characters and `duel` names the duel and the seat, with no photo.
  * `room_family` "friend": a report on a friend (or one of the last 30 days) made outside a room; `room_id` is that player's id, no photo.
  */
 export type ReportBody = { schema_version: 1; idempotency_key: string; room_family: "legacy" | "relay" | "duel" | "friend"; room_id: string; reason: typeof SAFETY_REPORT_REASONS[number]; photo: { turn_id: string; photo_revision: number; sha256: string } | null;
-  duel?: { board: string; duel_id: string; seat: number } };
+  duel?: { board: string; duel_id: string; seat: number };
+  /** A typed chat report (typed-chat-routes.ts, a relay room with no photo): the message and the server's copy of its text, for review. */
+  chat?: ChatReportCopy };
+export type ChatReportCopy = { message_id: number; text: string; at: number };
+function checkedChatCopy(v: unknown): void {
+  if (!isObjectWith(v, ["message_id", "text", "at"]) || typeof v.message_id !== "number" || !Number.isSafeInteger(v.message_id) || v.message_id < 1 ||
+    typeof v.text !== "string" || v.text.length < 1 || v.text.length > 512 || typeof v.at !== "number" || !Number.isSafeInteger(v.at) || v.at <= 0) throw new ApiError(409, "unsupported_safety_state");
+}
 export type SafetyReport = ReportBody & { reporter_id: string; target_id: string; request_hash: string; report_id: string; created_at: number; resolved_at: number | null };
 export type ReportReceipt = { schema_version: 1; report_id: string; request_hash: string; received: true };
 const exact = (v: Record<string, unknown>, keys: string[]) => { if (Object.keys(v).length !== keys.length || Object.keys(v).some(key => !keys.includes(key))) throw new ApiError(400, "invalid_safety_request"); };
@@ -92,15 +147,17 @@ export function parseReport(input: unknown, stages = LEGACY_STAGE_COUNT): Report
   return v as ReportBody;
 }
 function checkedProfile(input: unknown, owner: string): Profile {
-  const v = object(input); exact(v, ["schema_version", "owner", "accepted_at", "terms_version", "blocks"]);
+  const v = object(input); exact(v, ["schema_version", "owner", "accepted_at", "terms_version", "blocks", ...(Object.hasOwn(v, "chat") ? ["chat"] : [])]);
+  if (Object.hasOwn(v, "chat")) checkedChat(v.chat);
   if (v.schema_version !== 1 || v.owner !== owner || !ID_PATTERN.test(owner) ||
     !(v.accepted_at === null && v.terms_version === null || iso(v.accepted_at) && KNOWN_TERMS_VERSIONS.includes(v.terms_version as string)) ||
     !Array.isArray(v.blocks) || v.blocks.length > 128 || v.blocks.some(x => typeof x !== "string" || !ID_PATTERN.test(x) || x === owner) || new Set(v.blocks).size !== v.blocks.length) throw new ApiError(409, "unsupported_safety_state");
   return v as Profile;
 }
 function checkedReport(input: unknown): SafetyReport {
-  const v = object(input), duel = Object.hasOwn(v, "duel");
-  exact(v, ["schema_version", "idempotency_key", "room_family", "room_id", "reason", "photo", "reporter_id", "target_id", "request_hash", "report_id", "created_at", "resolved_at", ...(duel ? ["duel"] : [])]);
+  const v = object(input), duel = Object.hasOwn(v, "duel"), chat = Object.hasOwn(v, "chat");
+  exact(v, ["schema_version", "idempotency_key", "room_family", "room_id", "reason", "photo", "reporter_id", "target_id", "request_hash", "report_id", "created_at", "resolved_at", ...(duel ? ["duel"] : []), ...(chat ? ["chat"] : [])]);
+  if (chat) { checkedChatCopy(v.chat); if (v.room_family !== "relay" || v.photo !== null) throw new ApiError(409, "unsupported_safety_state"); }
   parseReport({ schema_version: v.schema_version, idempotency_key: v.idempotency_key, room_family: v.room_family, room_id: v.room_id, reason: v.reason, photo: v.photo, ...(duel ? { duel: v.duel } : {}) }, MAX_ROOM_STAGES);
   text(v.reporter_id, ID_PATTERN); text(v.target_id, ID_PATTERN); text(v.request_hash, HASH_PATTERN); text(v.report_id, HASH_PATTERN);
   if (v.reporter_id === v.target_id || typeof v.created_at !== "number" || !Number.isSafeInteger(v.created_at) || v.created_at <= 0 ||
@@ -141,6 +198,85 @@ export class SafetyProfile extends DurableObject<Env> {
     return { accepted: termsCovered(p.terms_version, current), blocked_players: [...p.blocks] };
   }
   hasBlocked(owner: string, peer: string): boolean { return this.read(owner).blocks.includes(peer); }
+  /** Typed chat's send budgets (CHAT_BUDGETS), memory only; and the client ids already struck, so a retried hit strikes once. */
+  private readonly chatBudgets = CHAT_BUDGETS.map(([limit, windowMs]) => new MemoryBudget(limit, windowMs));
+  private readonly chatStruck = new Set<string>();
+  private chatWrite(p: Profile, chat: ChatState): void { p.chat = chat; this.write(p); }
+  private chatStatusOf(p: Profile, now: number): ChatStatus {
+    const restricted = restrictionOf(p.chat, now);
+    return { schema_version: 1, age_set: typeof p.chat?.under13 === "boolean", strangers: p.chat?.under13 === false, ...(restricted ? { restricted } : {}), ...(p.chat?.reset ? { age_reset: true as const } : {}) };
+  }
+  /** GET /v1/chat: the player's own typed chat status. */
+  chatStatus(owner: string, now = Date.now()): ChatStatus { return this.chatStatusOf(this.read(owner), now); }
+  /**
+   * POST /v1/chat/age: the one age answer. A second answer changes nothing and answers the status as it stands, so a
+   * retry after a lost reply is safe and nothing can be changed by answering again; support resets it (chatAgeReset).
+   */
+  chatAge(owner: string, under13: boolean, now = Date.now()): Outcome<ChatStatus> {
+    if (readErasure(this.ctx.storage)) return fail(409, "identity_deletion_pending");
+    const p = this.read(owner);
+    if (typeof p.chat?.under13 !== "boolean") { const { reset: _, ...chat } = p.chat ?? freshChat(null); this.chatWrite(p, { ...chat, under13 }); }
+    return ok(this.chatStatusOf(p, now));
+  }
+  /**
+   * The gate before a typed message (typed-chat-routes.ts), in one request: answered age, no restriction, the send
+   * budgets. `hit`: the word filter refused this message, which counts as a filter hit here (once per `clientId`).
+   */
+  chatSend(owner: string, clientId: string, hit: boolean, now = Date.now()): { ok: true; under13: boolean } | ChatRefusal {
+    if (readErasure(this.ctx.storage)) return fail(409, "identity_deletion_pending") as ChatRefusal;
+    const p = this.read(owner), chat = p.chat;
+    if (!chat || typeof chat.under13 !== "boolean") return { ok: false, status: 403, code: "chat_age_required" };
+    const restricted = restrictionOf(chat, now);
+    if (restricted) return { ok: false, status: 403, code: "chat_restricted", restricted };
+    if (!this.chatBudgets.every(budget => budget.take(now))) return { ok: false, status: 429, code: "chat_rate_limited" };
+    if (hit) return this.chatHit(owner, clientId, now);
+    return { ok: true, under13: chat.under13 };
+  }
+  /** A filter hit after the gate (the contact filter or the meaning check): one strike toward a restriction. */
+  chatHit(owner: string, clientId: string, now = Date.now()): ChatRefusal {
+    const p = this.read(owner), chat = p.chat ?? freshChat(null);
+    if (!this.chatStruck.has(clientId)) {
+      if (this.chatStruck.size >= 64) this.chatStruck.clear();
+      this.chatStruck.add(clientId);
+      chat.hits = [...chat.hits.filter(at => now - at < CHAT_HIT_WINDOW_MS), now].slice(-CHAT_HITS_TO_RESTRICT);
+      if (chat.hits.length >= CHAT_HITS_TO_RESTRICT) restrict(chat, now, "filter");
+      this.chatWrite(p, chat);
+    }
+    const restricted = restrictionOf(chat, now);
+    return { ok: false, status: 422, code: "chat_filtered", ...(restricted ? { restricted } : {}) };
+  }
+  /** A chat report on this player by `reporterKey` (a short hash): CHAT_REPORTERS_TO_RESTRICT different ones in a week restrict. */
+  chatReported(owner: string, reporterKey: string, now = Date.now()): void {
+    if (!/^[a-f0-9]{16}$/.test(reporterKey)) return;
+    const p = this.read(owner), chat = p.chat ?? freshChat(null);
+    const recent = chat.reports.filter(r => now - r.at < CHAT_REPORT_WINDOW_MS);
+    if (recent.some(r => r.by === reporterKey)) return;
+    chat.reports = [...recent, { by: reporterKey, at: now }].slice(-8);
+    if (chat.reports.length >= CHAT_REPORTERS_TO_RESTRICT && !restrictionOf(chat, now)) { restrict(chat, now, "reports"); chat.reports = []; }
+    this.chatWrite(p, chat);
+  }
+  /** Operator: an upheld report or a set restriction (`days` at least), and lifting one. */
+  chatRestrict(owner: string, reason: ChatReason, days: number, now = Date.now()): ChatStatus {
+    const p = this.read(owner), chat = p.chat ?? freshChat(null);
+    restrict(chat, now, reason, days);
+    this.chatWrite(p, chat);
+    return this.chatStatusOf(p, now);
+  }
+  chatLift(owner: string, now = Date.now()): ChatStatus {
+    const p = this.read(owner);
+    if (p.chat && p.chat.restricted_until !== null) this.chatWrite(p, { ...p.chat, restricted_until: null, reason: null, hits: [] });
+    return this.chatStatusOf(p, now);
+  }
+  /**
+   * Support: the age answer is asked again (a wrong tap). Strikes and restrictions stay; the status says age_reset until
+   * the next answer, so the phone drops the answer it kept for a new identity. The rooms forget the player's seat level
+   * separately (typed-chat-routes.ts routeChatOperator).
+   */
+  chatAgeReset(owner: string, now = Date.now()): ChatStatus {
+    const p = this.read(owner);
+    if (p.chat?.reset !== true) this.chatWrite(p, { ...(p.chat ?? freshChat(null)), under13: null, reset: true });
+    return this.chatStatusOf(p, now);
+  }
   /** `current`: the rules this phone is shown, which the Worker chose from its flags (public-policy.ts termsVersionFor). */
   async accept(owner: string, deviceHash: string, version: string, current: string = TERMS_VERSION): Promise<Outcome<ReturnType<SafetyProfile["terms"]>>> {
     if (version !== current || !KNOWN_TERMS_VERSIONS.includes(current)) return fail(409, "unsupported_terms_version");
@@ -375,8 +511,8 @@ export class SafetyInbox extends DurableObject<Env> {
       const child = report.reason === "child_safety";
       // The same report again (an open one from this reporter on the same player, room and photo, for the same reason or
       // already as child safety) is received without a second row: its receipt answers, and the open one is reviewed.
-      if (count(`SELECT COUNT(*) AS n FROM safety_reports WHERE reporter_id=? AND json_extract(data,'$.target_id')=? AND json_extract(data,'$.room_id')=? AND ${OPEN} AND IFNULL(json_extract(data,'$.photo.turn_id'),'')=? AND IFNULL(json_extract(data,'$.photo.sha256'),'')=? AND (json_extract(data,'$.reason')=? OR ${CHILD})`,
-        report.reporter_id, report.target_id, report.room_id, report.photo?.turn_id ?? "", report.photo?.sha256 ?? "", report.reason) > 0) return ok(receipt(report));
+      if (count(`SELECT COUNT(*) AS n FROM safety_reports WHERE reporter_id=? AND json_extract(data,'$.target_id')=? AND json_extract(data,'$.room_id')=? AND ${OPEN} AND IFNULL(json_extract(data,'$.photo.turn_id'),'')=? AND IFNULL(json_extract(data,'$.photo.sha256'),'')=? AND IFNULL(json_extract(data,'$.chat.message_id'),0)=? AND (json_extract(data,'$.reason')=? OR ${CHILD})`,
+        report.reporter_id, report.target_id, report.room_id, report.photo?.turn_id ?? "", report.photo?.sha256 ?? "", report.chat?.message_id ?? 0, report.reason) > 0) return ok(receipt(report));
       if (!child) {
         if (count(`SELECT COUNT(*) AS n FROM safety_reports WHERE json_extract(data,'$.target_id')=? AND created_at>? AND ${OPEN} AND NOT ${CHILD}`, report.target_id, day) >= REPORTS_PER_TARGET ||
           count(`SELECT COUNT(*) AS n FROM safety_reports WHERE json_extract(data,'$.room_id')=? AND created_at>? AND ${OPEN} AND NOT ${CHILD}`, report.room_id, day) >= REPORTS_PER_ROOM) return fail(429, "report_rate_limited");

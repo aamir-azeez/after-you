@@ -10,6 +10,7 @@ const STATIC_SEGMENTS: ReadonlySet<string> = new Set([
   "capabilities", "categories", "registration", "players", "grant", "clear-name", "public-unpause", "purge-resolved", "purge", "resolve",
   "remove-photo", "turns", "fork", "advance", "collection", "reactions", "redo", "leave", "pairs", "tries", "end-reactions", "hard-reset",
   "hard", "reaction-operations", "delivery", "ack", "replay-transfer", "manifest", "turn-copies", "want", "friend-link",
+  "chat", "age", "ready", "uphold", "lift", "restrict", "age-reset",
 ]);
 /** The segment right after one of these can be a username or a friend code, so it is ":x" even when it spells a static word ("name", "resolve", "friends"). */
 const NAMED_PARENTS: ReadonlySet<string> = new Set(["players", "friend-link", "profile"]);

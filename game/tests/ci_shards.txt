@@ -543,6 +543,7 @@ turn_photo_library 3
 turn_save_checks 3
 turn_tries 1
 turn_tries_replays 1
+typed_chat 2
 unread_marks 1
 unreadable_chapter_journal 2
 update_gate 2

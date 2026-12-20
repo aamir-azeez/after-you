@@ -26,6 +26,7 @@ import type { PollenMember } from "./pollen/turn-facts";
 import type { HistoryView, PollenReceipt, WalletView } from "./pollen/wallet";
 import { looksDuelRoute, looksMemberRoute, memberLookOf } from "./pollen/looks-routes";
 import { chatAsked } from "./v2/chat-rooms";
+import { routeChatAccount } from "./typed-chat-routes";
 import { facePacksTurnRoute, servedFaceVersion } from "./v2/face-packs";
 import type { Look } from "./pollen/catalog";
 export { FriendRoomEvents } from "./friend-room-events";
@@ -217,6 +218,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
       }
       if (path === "/v1/tester/full-journey-off") return json(await routeTesterSwitch(request, playerId, env));
       if (path.startsWith("/v1/safety/")) return json(await routeSafety(request, path, playerId, env));
+      // Absent unless CONFIG lists TYPED_CHAT_ENABLED: the paths then answer 404.
+      const chatAccount = await routeChatAccount(request, path, playerId, env); if (chatAccount !== null) return json(chatAccount);
       if (path === "/v1/photo-transfer" || path.startsWith("/v1/photo-transfer/")) return await routePhotoTransfer(request, path, playerId, env);
       if (path === "/v1/notifications/registration" && (request.method === "POST" || request.method === "DELETE")) {
         const input = object(await boundedJson(request, 8192));

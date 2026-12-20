@@ -100,6 +100,12 @@ export const FLAG_VARS = Object.freeze({
   packedRecordings: "PACKED_RECORDINGS",
   /** Quick chat (v2/quick-chat.ts, v2/chat-rooms.ts): phones that ask are told `chat_version: 1`, a room both members create or join that way takes the "chat" record key and an end-of-turn line for good, and a read or turn reply that asked says `chat_room: true`. Off, no new room becomes a chat room and a chat room takes no line. */
   chatEnabled: "CHAT_ENABLED",
+  /** Typed chat (typed-chat-routes.ts, v2/typed-chat.ts, chat-filter.ts): the age answer, chat status, sending, reading beside a room read, chat reports and restrictions. Off, every typed chat route answers 404 and reads carry nothing. The first flip is a rollback floor: older servers refuse a safety profile or report holding the chat keys. */
+  typedChat: "TYPED_CHAT_ENABLED",
+  /** The meaning check on typed chat (chat-check.ts, Cloudflare Workers AI Llama Guard), on stranger messages after the word filters. Needs TYPED_CHAT_ENABLED and the AI binding; off or failing, the word filters stand alone. */
+  typedChatAi: "TYPED_CHAT_AI",
+  /** The meaning check on friend messages too, while the free daily allowance allows. Needs TYPED_CHAT_AI. */
+  typedChatAiFriends: "TYPED_CHAT_AI_FRIENDS",
   /** Pauses the replay time limit on finished rooms (v2/replay-expiry.ts), which is on unless CONFIG lists this: replays no phone saved go REPLAY_KEEP_MS (a year) after the room finished. */
   replayExpiryPaused: "REPLAY_EXPIRY_PAUSED",
   /** Creating Long Way Home@3 rooms (long-way-home@3, open controls), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */

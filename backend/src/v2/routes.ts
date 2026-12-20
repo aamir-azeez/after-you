@@ -1,4 +1,5 @@
 import { chatAsked, chatCapability, chatReader } from "./chat-rooms";
+import { routeRoomChat, typedChatCapability, typedChatSince } from "../typed-chat-routes";
 import { packedAsked, packedCapability, packedReader } from "./packed-rooms";
 import { publicRoomLeft } from "../public-match-rules";
 import { ApiError, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, inviteRoomId, newInvite, object, parseInvite, readBounded, text, unwrap } from "../protocol";
@@ -98,7 +99,7 @@ function redoVersion(request: Request): number { return redoExtras(request) ? 2 
 function pollRedo(request: Request): number { return request.headers.get(POLL_REDO_HEADER) === "1" ? redoVersion(request) : 0; }
 /** What a standalone room read or turn reply carries beside the room: each part the client asked for (names and looks while their flags are on). */
 function besideWanted(request: Request, env: Env): Beside {
-  return { faces: endReactionsWanted(request), names: displayNamesShown(request, env), tracks: runReactionsWanted(request), looks: looksShown(request, env), packs: servedFaceVersion(request, env), packed: packedAsked(request), chat: chatAsked(request) };
+  return { faces: endReactionsWanted(request), names: displayNamesShown(request, env), tracks: runReactionsWanted(request), looks: looksShown(request, env), packs: servedFaceVersion(request, env), packed: packedAsked(request), chat: chatAsked(request), typed: typedChatSince(request, env) };
 }
 function roomLevel(request: Request): number { return request.headers.get("X-AfterYou-Room-Level") === "2" ? 2 : 1; }
 /** 0.5.x clients send at most 8; later clients may list more rules numbers. */
@@ -156,6 +157,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     ...compressedCapability(request, env),
     ...packedCapability(request, env),
     ...chatCapability(request, env),
+    ...typedChatCapability(request, env),
     ...runExportCapability(request, playerId, env),
     ...await testerCapability(playerId, env),
     validation: "structural_client_replay_required" });
@@ -271,6 +273,8 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     }
     throw new ApiError(405, "method_not_allowed");
   }
+  // Typed chat under a room (typed-chat-routes.ts): its own gates, before the general room routes.
+  const typed = await routeRoomChat(request, path, playerId, env, safetyToken); if (typed) return typed;
   const match = path.match(/^\/v2\/rooms\/([a-zA-Z0-9_-]{22})(?:\/(turns|fork|redo|collection|operations|pairs|photos|photo-gate|photo-operations|reactions|reaction-operations|leave|tries|end-reactions|hard-reset|hard)(?:\/([a-zA-Z0-9_-]{1,80}))?)?$/);
   if (!match) throw new ApiError(404, "not_found");
   const [, id, operation, item] = match, room = env.ROOMS_V2.getByName(id);

@@ -58,6 +58,11 @@ static var packed_supported := false
 ## that way says `chat_room` beside its replies, and its list entries and room reads carry the friend's line.
 const CHAT_HEADER := "X-AfterYou-Chat: 1"
 static var chat_supported := false
+## Typed chat (backend src/typed-chat-routes.ts, services/typed_chat.gd): this build reads it, so it says so to the
+## capabilities and, once they say typed_chat_version 1, sends the last message id it holds with each room read and
+## turn, and hands the `typed_chat` beside the reply to TypedChat.
+const TypedChat = preload("res://services/typed_chat.gd")
+static var typed_chat_supported := false
 var base_url := ""
 var player_id := ""
 var device_token := ""
@@ -227,6 +232,10 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 	if payload.has("chat_room"):
 		result["chat_room"] = Typed.equal(payload["chat_room"], true)
 		payload.erase("chat_room")
+	# So does typed chat, kept per room (services/typed_chat.gd).
+	if payload.has("typed_chat"):
+		if result.ok and typed_chat_path(method, path): TypedChat.absorb(path.get_slice("/", 3), payload["typed_chat"])
+		payload.erase("typed_chat")
 	# So does a poll's redo state (X-AfterYou-Poll-Redo); redo_client.gd checks it.
 	if payload.has("redo") and payload.has("revision"):
 		result["redo"] = payload["redo"]
@@ -386,12 +395,19 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	if history_supported and path.begins_with("/v2/"): headers.append("X-AfterYou-History: 1")
 	if path == "/v2/capabilities" or (packed_supported and path.begins_with("/v2/rooms")): headers.append(PACKED_HEADER)
 	if path == "/v2/capabilities" or (chat_supported and (path.begins_with("/v2/rooms") or path == "/v1/room-inbox")): headers.append(CHAT_HEADER)
+	if path == "/v2/capabilities": headers.append(TypedChat.HEADER + ": 0")
+	elif typed_chat_supported and typed_chat_path(method, path): headers.append(TypedChat.HEADER + ": " + str(TypedChat.cursor(path.get_slice("/", 3))))
 	# This build reads compressed rooms; the server says whether it serves them.
 	if path == "/v2/capabilities" or (compressed_supported and compressed_path(method, path)): headers.append(COMPRESSED_HEADER)
 	# This build's version and channel, so the server can ask an old build to update.
 	var client := ClientIdentity.header_line()
 	if not client.is_empty(): headers.append(client)
 	return headers
+
+## The requests that carry typed chat beside the room: a room's read and its turns.
+static func typed_chat_path(method: int, path: String) -> bool:
+	if not path.begins_with("/v2/rooms/") or not TypedChat.valid_id(path.get_slice("/", 3)): return false
+	return (method == HTTPClient.METHOD_GET and path.count("/") == 3) or (method == HTTPClient.METHOD_POST and path.count("/") == 4 and path.ends_with("/turns"))
 
 ## The requests that ask for end reactions: the capability, a room's read, its
 ## turns and the room list.
