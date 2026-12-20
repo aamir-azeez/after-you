@@ -857,13 +857,13 @@ func _friend_row(peer: Dictionary, parent: Node) -> void:
 	actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(actions)
 	if peer.status == "incoming":
-		var accept := _online(CheckCross.check("Accept","Accept friend request",func(): _act("accept",peer)))
+		var accept := _online(CheckCross.check("Accept","Accept friend request",func(): _act("accept",peer),"Accept"))
 		accept.disabled = _busy
 		actions.add_child(accept)
 		# A request waiting for your answer: the dot sits on the button that answers it.
 		UnreadDot.show_on(accept, true)
 		# Decline asks first, so Block sits beside it on the same card.
-		var decline := _online(CheckCross.cross("Decline","Decline friend request",func(): _remove = peer.duplicate(true); _render()))
+		var decline := _online(CheckCross.cross("Decline","Decline friend request",func(): _remove = peer.duplicate(true); _render(),"Decline"))
 		decline.disabled = _busy
 		actions.add_child(decline)
 	elif peer.status == "outgoing": _online(_icon_button(REMOVE_ICON,"Cancel request",func(): _act("remove",peer),not _busy,actions))

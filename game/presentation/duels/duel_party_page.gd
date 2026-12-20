@@ -124,9 +124,9 @@ func _row(id: String, words: String, buttons: Array) -> Control:
 	line.add_child(label)
 	for item: Array in buttons:
 		var action := str(item[1])
-		# An invite's yes and no are the kit's check and cross; the other buttons keep their words.
+		# An invite's yes and no are the kit's check and cross, each with its word when the screen is wide enough; the other buttons keep their words.
 		var icon := action in ["accept", "dismiss"]
-		var button: Button = (CheckCross.check("PartyAccept", CheckCross.spoken(str(item[0]), words)) if action == "accept" else CheckCross.cross("PartyDismiss", CheckCross.spoken(str(item[0]), words))) if icon else Kit.button(str(item[0]), Callable(), bool(item[2]), 48)
+		var button: Button = (CheckCross.check("PartyAccept", CheckCross.spoken(str(item[0]), words), Callable(), str(item[0])) if action == "accept" else CheckCross.cross("PartyDismiss", CheckCross.spoken(str(item[0]), words), Callable(), str(item[0]))) if icon else Kit.button(str(item[0]), Callable(), bool(item[2]), 48)
 		if not icon: button.custom_minimum_size.x = 150
 		button.pressed.connect(func(): party_action.emit(action, id, button))
 		line.add_child(button)

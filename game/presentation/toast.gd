@@ -45,6 +45,9 @@ const PAUSE_SEC := 0.45
 const QUEUE_MAX := 3
 const FADE_SEC := 0.18
 const FONT_SIZE := 18
+## A line that asks (match found, your turn) is bigger: its words and its check and cross, still inside WIDTH.
+const ASK_FONT_SIZE := 26
+const ASK_BUTTON := 84.0
 ## Width and distance from the top of the safe area, in the default spot and in a header row.
 const WIDTH := 700.0
 const TOP := 112.0
@@ -161,10 +164,12 @@ func _init() -> void:
 	_action.pressed.connect(_act)
 	card.add_child(_action)
 	_yes = CheckCross.check("ToastYes", "")
+	CheckCross.square(_yes, ASK_BUTTON)
 	_yes.visible = false
 	_yes.pressed.connect(_act)
 	card.add_child(_yes)
 	_no = CheckCross.cross("ToastNo", "")
+	CheckCross.square(_no, ASK_BUTTON)
 	_no.visible = false
 	_no.pressed.connect(_decline)
 	card.add_child(_no)
@@ -322,13 +327,15 @@ func _place() -> void:
 	var icons := _yes.visible
 	var right := 12.0 if _action.visible or icons else 20.0
 	var text_width := width - left - right
-	var button := Vector2(CheckCross.SIZE * 2.0 + CheckCross.GAP, CheckCross.SIZE) if icons else _action.get_combined_minimum_size()
+	var font_size := ASK_FONT_SIZE if icons else FONT_SIZE
+	label.add_theme_font_size_override("font_size", font_size)
+	var button := Vector2(ASK_BUTTON * 2.0 + CheckCross.GAP, ASK_BUTTON) if icons else _action.get_combined_minimum_size()
 	if news: text_width -= ICON_SIZE + GAP
 	if _action.visible or icons: text_width -= button.x + GAP
 	text_width = maxf(text_width, 40.0)
 	var font := label.get_theme_font("font")
-	var text_height := ceilf(font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, text_width, FONT_SIZE).y)
-	var height := maxf(maxf(HEIGHT, text_height + 24.0), CheckCross.SIZE + 16.0 if icons else 0.0)
+	var text_height := ceilf(font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, text_width, font_size).y)
+	var height := maxf(maxf(HEIGHT, text_height + 24.0), ASK_BUTTON + 16.0 if icons else 0.0)
 	card.size = Vector2(width, height)
 	card.position = Vector2(safe.position.x + roundf((safe.size.x - width) * 0.5), safe.position.y + (HEADER_TOP if _header else TOP))
 	# Placed by hand, not by a container. A wrapping label keeps the height it
@@ -342,10 +349,10 @@ func _place() -> void:
 	_action.size = button
 	_action.position = Vector2(width - right - button.x, roundf((height - button.y) * 0.5))
 	if icons:
-		_yes.size = Vector2(CheckCross.SIZE, CheckCross.SIZE)
-		_no.size = Vector2(CheckCross.SIZE, CheckCross.SIZE)
+		_yes.size = Vector2(ASK_BUTTON, ASK_BUTTON)
+		_no.size = Vector2(ASK_BUTTON, ASK_BUTTON)
 		_yes.position = _action.position
-		_no.position = _action.position + Vector2(CheckCross.SIZE + CheckCross.GAP, 0.0)
+		_no.position = _action.position + Vector2(ASK_BUTTON + CheckCross.GAP, 0.0)
 	_draw_bar()
 
 func _draw_bar() -> void:

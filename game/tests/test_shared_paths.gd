@@ -1685,6 +1685,11 @@ func _check_cross() -> void:
 		_check(_sources.get(path, "").contains(str(CHECK_CROSS_USERS[path])), "%s no longer builds its yes/no through the kit check and cross" % path)
 	var modal: String = _sources.get("res://presentation/in_game_modal.gd", "")
 	_check(modal.contains("CheckCross.pair(") and modal.contains("icons: bool"), "InGameModal.add_actions(icons) builds the check and cross through the kit pair")
+	_check(modal.contains("primary_label, cancel_label)"), "The modal's check and cross carry the card's own words")
+	_check(_sources.get("res://presentation/friends_screen.gd", "").contains("\"Accept\")") and _sources.get("res://presentation/friends_screen.gd", "").contains("\"Decline\")"), "Friend request rows give the check and cross their words")
+	_check(_sources.get("res://presentation/duels/duel_party_page.gd", "").contains("Callable(), str(item[0]))"), "Duel invite rows give the check and cross their words")
+	var toast: String = _sources.get("res://presentation/toast.gd", "")
+	_check(toast.contains("CheckCross.square(") and toast.contains("ASK_FONT_SIZE"), "The toast's ask line wears the kit's bigger icon squares and bigger words")
 
 # (ag) Co-op keepsakes ---------------------------------------------------------
 

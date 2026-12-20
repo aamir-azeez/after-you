@@ -47,6 +47,7 @@ var back_step: Callable
 var heading_font: FontVariation
 var _panel: PanelContainer
 var _center: CenterContainer
+var _close_button: Control
 var _opener: Control
 var _closing := false
 var _lifted := 0.0
@@ -106,8 +107,8 @@ func _build(heading: String, subtitle: String) -> void:
 	if not subtitle.is_empty():
 		subtitle_label = label(subtitle,17,titles)
 		subtitle_label.add_theme_color_override("font_color",MUTED)
-	var close_button := CloseX.make(func(): close())
-	header.add_child(close_button)
+	_close_button = CloseX.make(func(): close())
+	header.add_child(_close_button)
 	rise_in(_center)
 
 ## The heading as one line: `icon` before the title and `line` after it, in
@@ -141,6 +142,11 @@ func heading_line(icon: Texture2D, line: String) -> Label:
 	subtitle_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	return subtitle_label
 
+## Hides the boxed X, for a card whose own cross already does the same.
+func hide_close() -> void:
+	if is_instance_valid(_close_button): _close_button.visible = false
+	refresh_focus_order()
+
 ## A wider panel for content laid out in rows, still inside the screen edges.
 func widen(width: float) -> void:
 	_panel.custom_minimum_size.x = clampf(get_viewport_rect().size.x - 48.0, 280.0, width)
@@ -155,16 +161,17 @@ func label(text: String, size: int = 19, parent: Node = null) -> Label:
 
 ## An empty cancel_label makes a one-button card: no Cancel button, the primary fills the row.
 ## `icons` is for a plain yes/no about what the card shows: the kit's check (the primary) and cross (the cancel)
-## replace the two words, which become their accessibility names. Never with a destructive action.
+## fill the card's width as two halves, each with its word beside the icon (the icon alone where the half is too narrow). Never with a destructive action.
 func add_actions(primary_label: String, primary: Callable, cancel_label: String = "Cancel", destructive: bool = false, icons: bool = false) -> Button:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 6
 	content.add_child(gap)
 	if icons and not cancel_label.is_empty() and not destructive:
 		var about: String = title_label.text if title_label != null else ""
-		var pair := CheckCross.pair("ModalConfirm", CheckCross.spoken(primary_label, about), primary, "ModalCancel", CheckCross.spoken(cancel_label, about), func(): close())
+		var pair := CheckCross.pair("ModalConfirm", CheckCross.spoken(primary_label, about), primary, "ModalCancel", CheckCross.spoken(cancel_label, about), func(): close(), primary_label, cancel_label)
 		content.add_child(pair)
-		refresh_focus_order()
+		# The cross closes the card exactly as the X does, so the X is dropped (back and the dim still close it).
+		hide_close()
 		return pair.get_child(0)
 	var footer := BoxContainer.new()
 	footer.vertical = _panel.custom_minimum_size.x < 360.0
