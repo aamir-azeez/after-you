@@ -361,7 +361,7 @@ func _throw() -> void:
 	_check(landed - thrown_at == flying and flying >= Abilities.throw_ticks(power) and str(sim._mechanisms.items.pipsport.spot) == "desk", "It flies %d ticks and lands in the desk (%s)" % [flying, str(sim._mechanisms.items.pipsport)])
 	_still(sim, 10)
 	var record := _export(sim)
-	_check(record.get(Abilities.RECORD_KEY) == _json({"code": Catalog.code(Catalog.THROW), "level": 1, "uses": "%d:%d:%d" % [thrown_at, power, dir]}), "The record keeps the throw's tick, power and aim (%s)" % str(record.get(Abilities.RECORD_KEY)))
+	_check(record.get(Abilities.RECORD_KEY) == _json({"code": Abilities.THROW_ARC_CODE, "level": 1, "uses": "%d:%d:%d" % [thrown_at, power, dir]}), "The record keeps the throw's tick, power and aim (%s)" % str(record.get(Abilities.RECORD_KEY)))
 	var checked := _replays(record)
 	_check(checked.valid and str(checked.snapshot.mechanisms.items.pipsport.spot) == "desk", "The throw replays into the desk (%s)" % str(checked.get("error", "")))
 	_check(Catalog.cooldown(Catalog.THROW, 1) == 150 and int(sim._abilities.p0.cool) == 150 * Abilities.TICK_RATE - (int(sim.tick) - thrown_at - 1), "Throw rests 150 s at level 1, counted in world ticks")
@@ -589,7 +589,9 @@ func _lifesaver() -> void:
 
 func _record() -> void:
 	var header := Abilities.header({"id": Catalog.THROW, "level": 2}, [[40], [900, 80, 135]])
-	_check(header == {"code": Catalog.code(Catalog.THROW), "level": 2, "uses": "40,900:80:135"}, "The header is the code, the level and the uses as one string")
+	_check(header == {"code": Abilities.THROW_ARC_CODE, "level": 2, "uses": "40,900:80:135"}, "The header is the code, the level and the uses as one string")
+	var published := Abilities.header({"id": Catalog.THROW, "level": 2, Abilities.FLIGHT: Abilities.PUBLISHED_FLIGHT}, [[40], [900, 80, 135, Abilities.PUBLISHED_FLIGHT]])
+	_check(published == {"code": Catalog.code(Catalog.THROW), "level": 2, "uses": "40,900:80:135"}, "A 0.9.0 turn played again records its header as it was (%s)" % str(published))
 	_check(Abilities.parse_uses(header.uses) == [[40], [900, 80, 135]] and Abilities.parse_uses("") == [] and Abilities.parse_uses("01") == [] and Abilities.parse_uses("4,") == [] and Abilities.parse_uses("+4") == [], "Uses parse only in their one exact form")
 	_check(Abilities.header_error(header, 1000).is_empty() and Abilities.header_error({"code": 1, "level": 1, "uses": ""}, 10).is_empty(), "A good header passes")
 	var bad := [

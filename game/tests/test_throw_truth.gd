@@ -14,7 +14,9 @@ extends "res://tests/ability_witness.gd"
 ##   meets a prop or a wall there; and more power never brings it down more than BACK_CM nearer
 ##   (a throw off a high floor fell short on main);
 ## - the pip stands still while it aims and on its throw's tick, and the aim goes with it
-##   when the world carries it; Throw tapped with nothing in hand says why in a toast.
+##   when the world carries it; Throw tapped with nothing in hand says why in a toast;
+## - a turn a 0.9.0 build recorded with a throw (fixtures/throw_flight_0_9_0.json, made on
+##   origin/main 50420595e) replays, proves and re-records exactly as it was played, tick by tick.
 const World = preload("res://presentation/journey_world.gd")
 ## How far (screen px) the marker may sit from the landed item it shows, seen from 8 m.
 const MARKER_PX := 1.0
@@ -34,12 +36,39 @@ func _run() -> void:
 	start = Level.initial_checkpoint(level)
 	proof = Proof.new(Level, Simulation, RULES, Simulation.CURRENT_SIMULATION_VERSION)
 	var clock := Time.get_ticks_msec()
-	for part: String in ["_flights_follow_the_path", "_sweep_never_sticks", "_marker_is_where_it_lands", "_aim_follows_the_pip", "_empty_hands_toast"]:
+	for part: String in ["_old_turns_play_as_played", "_flights_follow_the_path", "_sweep_never_sticks", "_marker_is_where_it_lands", "_aim_follows_the_pip", "_empty_hands_toast"]:
 		await call(part)
 		print("PART %s %.1f s" % [part, float(Time.get_ticks_msec() - clock) / 1000.0])
 		clock = Time.get_ticks_msec()
 	print("ABILITY %s: %d checks, %d failures" % [_suite().to_upper(), checks, failures])
 	quit(1 if failures else 0)
+
+# --- Old turns: a 0.9.0 throw replays as it was played -------------------------------
+
+## The 0.9.0 turn played again from the stage's start: the pipsport's place after each tick
+## from the throw's on, as many as `ticks`.
+func _flight_of(record: Dictionary, ticks: int) -> Array:
+	var sim := _sim(level)
+	var thrown := int(str(record[Abilities.RECORD_KEY].uses).get_slice(":", 0))
+	var seen: Array = []
+	var frames: Array = Simulation.expand_recording_inputs(record)
+	for index in range(frames.size()):
+		sim.step(frames[index])
+		if index >= thrown and seen.size() < ticks: seen.append(_json(sim._mechanisms.items.pipsport))
+	return seen
+
+func _old_turns_play_as_played() -> void:
+	var fixture: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/throw_flight_0_9_0.json"))
+	var record: Dictionary = fixture.record
+	var trace: Array = fixture.trace
+	var checked := _replays(record)
+	_check(checked.get("valid", false) and str(checked.snapshot.mechanisms.items.pipsport.spot) == "desk", "A 0.9.0 turn with a throw proves exactly as recorded, re-recorded the same, into the desk (%s)" % str(checked.get("error", "")))
+	var flown := _flight_of(record, trace.size())
+	_check(flown == trace, "and every tick of its throw is the flight 0.9.0 flew (%s)" % str(flown.slice(0, 3)))
+	# The same turn named the 0.9.1 way flies the new arc instead: the record picks the flight.
+	var renamed := record.duplicate(true)
+	renamed[Abilities.RECORD_KEY].code = Abilities.THROW_ARC_CODE
+	_check(_flight_of(renamed, trace.size()) != trace, "while a 0.9.1 record of the same throw flies the new arc")
 
 # --- The rules: every tick of the throw is the aim's flight ---------------------------
 

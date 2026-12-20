@@ -888,14 +888,17 @@ func holds_item(slot: String) -> bool:
 ## Throw: `slot`'s pip throws what it holds, `power` 0 to 100 toward whole
 ## degrees `dir`; it flies throw_arc toward Abilities.throw_target and comes
 ## down where that arc meets the world (_throw_plan), resting by _throw_rest.
-func _ability_throw(slot: String, power: int, dir: int) -> bool:
+## A throw a 0.9.0 build recorded (`published`: abilities.gd PUBLISHED_FLIGHT, its record
+## naming Throw by the catalog's own code, never THROW_ARC_CODE) flies that build's flight (_published_flight), so its
+## turn replays, hands off and proves exactly as it was played.
+func _ability_throw(slot: String, power: int, dir: int, published: bool = false) -> bool:
 	if not _carrying: return false
 	var id := CarriedItems.held_by(_mechanisms.items, slot)
 	if id.is_empty(): return false
 	# The flight the aim showed (throw_path), fixed now: the arc flies to where it comes
 	# down, slides on to its rest, and rests there ("rest", {} when lost) unless its floor
 	# or holder goes meanwhile.
-	var flight := _throw_flight(slot, power, dir)
+	var flight := _published_flight(slot, power, dir) if published else _throw_flight(slot, power, dir)
 	_flights[id] = flight
 	_mechanisms.items[id] = CarriedItems.flying(flight.from, flight.from, 0, 1)
 	_legs_taken.erase(id)
@@ -930,6 +933,60 @@ func _throw_flight(slot: String, power: int, dir: int) -> Dictionary:
 		var slide := maxi(1, ceili(Vector3(to.x - touch.x, to.height - touch.height, to.z - touch.z).length() / float(THROW_SLIDE_CM_A_TICK)))
 		flight.merge({"slide": slide, "left": ticks + slide}, true)
 	return flight
+
+## Throw, as 0.9.0 flew it, for the turns that build recorded (_ability_throw `published`):
+## the arc from over the pip's head to where _published_outcome says it comes down, shaped
+## to that landing's height, in the dictionary flight_at plays as it is ("to", no "aim").
+## Kept exactly as published; never drawn by the aim.
+func _published_flight(slot: String, power: int, dir: int) -> Dictionary:
+	var player: Dictionary = _players[slot]
+	var from := {"x": int(player.x), "z": int(player.z), "height": int(player.height) + CarriedItems.THROW_LIFT_CM}
+	var outcome := _published_outcome(player, power, dir)
+	var at: Vector2i = outcome.at
+	var ticks := Abilities.throw_ticks(power)
+	return {"by": slot, "at": [at.x, at.y], "from": from, "to": {"x": int(outcome.x), "z": int(outcome.z), "height": int(outcome.height)}, "ticks": ticks, "left": ticks, "bonk": bool(outcome.bonk), "rest": (outcome.rest as Dictionary).duplicate()}
+
+func _published_outcome(player: Dictionary, power: int, dir: int) -> Dictionary:
+	var plan := _published_plan(player, power, dir)
+	var at: Vector2i = plan.at
+	return _throw_landing_at(at, Vector2i(int(player.x), int(player.z))).merged({"at": at, "bonk": bool(plan.bonk)})
+
+func _published_plan(player: Dictionary, power: int, dir: int) -> Dictionary:
+	var start := Vector2i(int(player.x), int(player.z))
+	var target := Abilities.throw_target(start.x, start.y, power, dir)
+	var props: Array = []
+	for prop: Dictionary in Solid.solids(stage.get("scenery", [])):
+		props.append({"at": Vector2i(int(prop.position_cm[0]), int(prop.position_cm[1])), "keep": int(prop.solid.radius_cm) + THROW_ITEM_CM, "top": _floor_height(str(prop.get("surface_id", ""))) + Solid.top_cm(prop)})
+	var from_height := int(player.height) + CarriedItems.THROW_LIFT_CM
+	var to_height := int(_throw_landing_at(target, start).height)
+	var floors := _published_floors(start, target, to_height)
+	if props.is_empty() and floors.is_empty(): return {"at": target, "bonk": false}
+	var steps := maxi(absi(target.x - start.x), absi(target.y - start.y))
+	for step in range(steps + 1):
+		var point := _along(start, target, step, steps)
+		var height := from_height + (to_height - from_height) * step / maxi(1, steps) + 4 * CarriedItems.THROW_ARC_CM * step * (steps - step) / maxi(1, steps * steps)
+		if step * 8 * CarriedItems.THROW_ARC_CM > steps * (4 * CarriedItems.THROW_ARC_CM + to_height - from_height):
+			for floor: Dictionary in floors:
+				if height <= int(floor.height) and Navigation.inside(point, floor.rect): return {"at": point, "bonk": false}
+		for prop: Dictionary in props:
+			if point.distance_squared_to(prop.at) >= prop.keep * prop.keep or height >= int(prop.top): continue
+			for back in range(step, -1, -1):
+				var foot := _along(start, target, back, steps)
+				if props.all(func(other: Dictionary) -> bool: return foot.distance_squared_to(other.at) >= (other.keep + THROW_BONK_GAP_CM) * (other.keep + THROW_BONK_GAP_CM)): return {"at": foot, "bonk": true}
+			return {"at": start, "bonk": true}
+	return {"at": target, "bonk": false}
+
+func _published_floors(start: Vector2i, target: Vector2i, to_height: int) -> Array:
+	var box := [mini(start.x, target.x), mini(start.y, target.y), maxi(start.x, target.x), maxi(start.y, target.y)]
+	var floors: Array = []
+	var candidates: Array = level.get("islands", []).map(func(island: Dictionary) -> Dictionary: return {"rect": island.rect_cm, "height": int(island.height_cm)})
+	for bridge: Dictionary in level.get("bridges", []):
+		var id := str(bridge.id)
+		if bool(_routes.get(id, false)) and not _stops.has(id): candidates.append({"rect": bridge.rect_cm, "height": int(bridge.get("height_cm", 0))})
+	for floor: Dictionary in candidates:
+		var rect: Array = floor.rect
+		if int(floor.height) > to_height and int(rect[0]) <= int(box[2]) and int(rect[2]) >= int(box[0]) and int(rect[1]) <= int(box[3]) and int(rect[3]) >= int(box[1]) and not Navigation.inside(target, rect): floors.append(floor)
+	return floors
 
 ## Throw: the one arc every ability throw flies, whatever it then meets. Along the line from
 ## the pip toward its aim, `step` whole cm (the larger axis) of `steps` to the aimed reach,
