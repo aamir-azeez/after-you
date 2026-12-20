@@ -42,6 +42,12 @@ vec2 hull_point(int row, float ang) {
 	return r * vec2(cos(ang), sin(ang));
 }
 
+// The outline's point at bin `bin` (box units, from the box middle).
+vec2 hull_bin(int row, int bin) {
+	float ang = TAU * float((bin % BINS + BINS) % BINS) / float(BINS);
+	return reach_at(row, bin) * vec2(cos(ang), sin(ang));
+}
+
 float hash11(float q) { return fract(sin(q * 127.1 + 311.7) * 43758.5453); }
 
 float vnoise(float x) {
@@ -70,17 +76,24 @@ void fragment() {
 		// Across the cut is the distance outside a rounded box; along it a coordinate that never has a seam.
 		vec2 half_box = max(extent * 0.5 - vec2(rim), vec2(0.02));
 		if (info.g >= 2.0) {
-			// The real outline: the distance (m) to the edge, along the edge's own normal, at the fragment's angle.
+			// The real outline: the distance (m) to its nearest edge among the bins round the fragment's angle, outside +, inside -.
 			int row = int(info.g - 1.5);
 			vec2 box = half_box * 2.0;
 			vec2 p = plan / box;
 			float ang = atan(p.y, p.x);
 			if (ang < 0.0) ang += TAU;
-			float step_a = TAU / float(BINS);
-			vec2 here = hull_point(row, ang) * box;
-			vec2 tangent = hull_point(row, ang + step_a) * box - hull_point(row, ang - step_a) * box;
-			vec2 normal = normalize(vec2(tangent.y, -tangent.x) + vec2(0.0001));
-			z = dot(plan - here, normal) - 0.012;
+			int centre_bin = int(floor(ang / TAU * float(BINS)));
+			float closest = 1000.0;
+			vec2 from_pt = hull_bin(row, centre_bin - 6) * box;
+			for (int k = -5; k <= 6; k++) {
+				vec2 to_pt = hull_bin(row, centre_bin + k) * box;
+				vec2 edge = to_pt - from_pt;
+				float along = clamp(dot(plan - from_pt, edge) / max(dot(edge, edge), 0.000001), 0.0, 1.0);
+				closest = min(closest, length(plan - from_pt - edge * along));
+				from_pt = to_pt;
+			}
+			float inside = length(p) < length(hull_point(row, ang)) ? -1.0 : 1.0;
+			z = closest * inside - 0.03;
 		} else {
 			float round_r = clamp(info.g, 0.0, 1.0) * min(half_box.x, half_box.y);
 			vec2 q = abs(plan) - half_box + vec2(round_r);
