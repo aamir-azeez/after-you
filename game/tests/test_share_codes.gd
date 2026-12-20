@@ -14,6 +14,7 @@ func _initialize() -> void:
 	_friend_input()
 	_room_input()
 	_links()
+	_prefilled_box()
 	_short_names()
 	_messages()
 	print("SHARE CODES: %d checks, %d failures" % [checks, failures])
@@ -149,3 +150,14 @@ func _short_names() -> void:
 		sent.append(value)
 		return true
 	_check(InviteShare.share("aamir", sheet) and sent == [PlayerCopy.INVITE_SHARE_MESSAGE % ["https://aamirazeez.com/after-you/link#friend-aamir", "friend-aamir"]], "Sharing a short name sends its link and friend-<name>")
+
+## The friend code box starts with "friend-": a pasted full code, link or bare code works without doubling it.
+func _prefilled_box() -> void:
+	var friend := "friend-" + FRIEND_ID
+	_check(ShareCodes.tidy_input("friend-friend-" + FRIEND_ID) == friend, "A full code pasted after the prefix does not double it")
+	_check(ShareCodes.tidy_input("friend-" + FRIEND_ID) == friend and ShareCodes.tidy_input("friend-") == "friend-", "A prefixed code and the bare prefix stay as they are")
+	_check(ShareCodes.tidy_input("friend-@aamir") == "@aamir" and ShareCodes.tidy_input("friend-https://x.test/l#" + friend).begins_with("https://"), "A name or link pasted after the prefix stands alone")
+	for typed: String in ["friend-friend-" + FRIEND_ID, "friend-" + FRIEND_ID, FRIEND_ID]:
+		var parsed := ShareCodes.parse(typed, ShareCodes.FRIEND)
+		_check(parsed.ok and parsed.id == FRIEND_ID, "Parses: " + typed)
+	_check(ShareCodes.parse("friend-friend-aamir", ShareCodes.FRIEND).get("id") == "aamir", "A short name after a doubled prefix parses")

@@ -96,7 +96,7 @@ var _busy := false
 ## same way says it once.
 var _poll_error := ""
 var _remove: Dictionary = {}
-var _code := ""
+var _code := ShareCodes.FRIEND + "-"
 var _presence_signature := ""
 ## What the page was last drawn from; a refresh that changes none of it keeps
 ## the drawn page (a poll used to rebuild every row every minute).
@@ -163,6 +163,8 @@ class CodeButton extends Button:
 
 ## The friends whose accepted request this screen showed: news no more once it closes.
 var _accepted_shown: Array = []
+## Whether the Requests section shows its requests (opening it marks them seen).
+var _requests_open := false
 
 func _ready() -> void:
 	tree_exiting.connect(func() -> void:
@@ -472,10 +474,11 @@ func _render() -> void:
 	friend_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	friend_list.add_theme_constant_override("separation",12)
 	friend_scroll.add_child(friend_list)
+	_requests_section(page,friend_list)
 	# Put available rooms before requests and the lower code utility panel.
 	for joinable: bool in [true,false]:
 		for peer: Dictionary in page.get("friends",[]):
-			if peer.join_available != joinable: continue
+			if peer.join_available != joinable or peer.status == "incoming": continue
 			_friend_row(peer,friend_list)
 	if page.is_empty():
 		_label("Refreshing…",22,friend_list).add_theme_color_override("font_color",MUTED)
@@ -586,7 +589,13 @@ func _render() -> void:
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.add_theme_font_size_override("font_size",18 if _compact else 20)
 	_field_style(field)
-	field.text_changed.connect(func(value: String): _code = value)
+	if not restore_input: field.caret_column = field.text.length()
+	field.text_changed.connect(func(value: String):
+		var tidy := ShareCodes.tidy_input(value)
+		if tidy != value:
+			field.text = tidy
+			field.caret_column = tidy.length()
+		_code = tidy)
 	field.text_submitted.connect(func(_value: String): _act("add"))
 	KeyboardLift.attach(field,code_label.text)
 	add_row.add_child(field)
@@ -594,8 +603,8 @@ func _render() -> void:
 		field.grab_focus()
 		field.caret_column = caret
 		if selection_to > selection_from: field.select(selection_from,selection_to)
-	var add := _online(_button("Add friend",func(): _act("add"),not _busy and not _code.strip_edges().is_empty(),add_row))
-	field.text_changed.connect(func(value: String): OfflineHold.set_enabled(add,not _busy and not value.strip_edges().is_empty()))
+	var add := _online(_button("Add friend",func(): _act("add"),not _busy and _has_code(_code),add_row))
+	field.text_changed.connect(func(value: String): OfflineHold.set_enabled(add,not _busy and _has_code(value)))
 	add.icon = ADD_ICON
 	_secondary(add)
 	_pad_labeled_icon(add)
@@ -607,6 +616,11 @@ func _render() -> void:
 	if not _social_events.is_empty() and not _event_ack_pending:
 		_event_ack_pending = true
 		_ack_visible_events.call_deferred()
+
+## Whether the code box holds more than its starting prefix.
+static func _has_code(value: String) -> bool:
+	var tidy := ShareCodes.tidy_input(value)
+	return not tidy.is_empty() and tidy.to_lower() != ShareCodes.FRIEND + "-"
 
 func _friends_inset() -> int:
 	return 16 if _compact else 18
@@ -720,6 +734,25 @@ func _room_panel(page: Dictionary, parent: Node) -> void:
 	if page.get("shared_room") != null:
 		var unshare := _online(_button(RoomActions.STOP_SHARING,func(): _act("unshare"),not _busy,room))
 		_secondary(unshare)
+
+## The Requests section: how many requests wait for an answer, a dot while one has not been seen, and the
+## requests themselves once it is opened (opening it is what clears the dot).
+func _requests_section(page: Dictionary, parent: Node) -> void:
+	var waiting: Array[Dictionary] = []
+	var ids: Array = []
+	for peer: Dictionary in page.get("friends",[]):
+		if peer.status != "incoming": continue
+		waiting.append(peer)
+		ids.append(str(peer.request_id))
+	if waiting.is_empty(): return
+	var marks := UnreadMarks.shared()
+	if _requests_open: marks.mark_seen(UnreadSources.FRIEND_REQUESTS,ids)
+	var header := _button("Requests · %d" % waiting.size(),func(): _requests_open = not _requests_open; _render(),not _busy,parent)
+	header.name = "RequestsHeader"
+	_secondary(header)
+	UnreadDot.show_on(header,not _requests_open and marks.has_unseen(UnreadSources.FRIEND_REQUESTS,ids,true),0,UnreadDot.AFTER_TEXT)
+	if not _requests_open: return
+	for peer: Dictionary in waiting: _friend_row(peer,parent)
 
 func _friend_row(peer: Dictionary, parent: Node) -> void:
 	# A username shows on every row, a request too, so the player always knows who it is.
@@ -1267,7 +1300,7 @@ func _act(action: String, peer: Dictionary = {}) -> void:
 	var blocked_line := ""
 	match action:
 		"add":
-			if await client.add_friend(_code): _code = ""
+			if await client.add_friend(_code): _code = ShareCodes.FRIEND + "-"
 		"accept": await client.accept_friend(peer)
 		"remove":
 			if await client.remove_friend(peer): _forget_peer(peer)

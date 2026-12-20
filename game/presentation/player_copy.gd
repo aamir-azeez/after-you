@@ -947,6 +947,7 @@ const FRIEND_CODE_OWN := "This is your own friend code."
 # The server's friend_list_full (your list) and friend_list_full_peer (theirs) answers to Add friend.
 const FRIEND_LIST_FULL := "Your friend list is full. Remove a friend to add someone new."
 const FRIEND_LIST_FULL_PEER := "Their friend list is full right now."
+const FRIEND_LIST_FULL_ACCEPT := "Your friend list is full. Remove a friend to accept this request."
 
 ## The line for a full friend list answer, "" for any other code.
 static func friend_full_line(code: String) -> String:

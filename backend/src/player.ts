@@ -6,7 +6,7 @@ import { answerWhileBlank, openLazyStorage } from "./lazy-storage";
 import { FLAG_VARS, LEDGER, flags, gated, type Reach } from "./flags";
 import { isGift, isTester } from "./config";
 import { ApiError, ID_PATTERN, equalHash, fail, isObject, ok, randomToken, type Outcome } from "./protocol";
-import { emptySocial, pendingRequestCount, FRIEND_BLOCK_CLEAR_MS, FRIEND_BLOCK_HIDDEN_MS, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, LARGE_FRIEND_CAP, MAX_FRIENDS, MAX_INCOMING_REQUESTS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
+import { emptySocial, pendingRequestCount, ownLinkCount, roomForLink, FRIEND_BLOCK_CLEAR_MS, FRIEND_BLOCK_HIDDEN_MS, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, LARGE_FRIEND_CAP, MAX_FRIENDS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
 import { initializeSchema } from "./storage-schema";
 import { exportSnapshot, restoreSnapshot, snapshotResult } from "./snapshot";
 import { ROOM_DELETION_BATCH, eraseRoomLinks, roomDeletionDispatcher, roomLinkVersion, validRoomLink, type RoomLink } from "./room-links";
@@ -79,10 +79,6 @@ const MAX_FRESH_PUBLICATIONS_PER_HOUR = 12;
 const REGISTRATION_REFRESH_MS = 86_400_000;
 /** The friend cap the router read (friends.ts friendCap), kept inside the bounds a stored list may have. */
 const listCap = (cap: unknown): number => typeof cap === "number" && Number.isSafeInteger(cap) ? Math.min(LARGE_FRIEND_CAP, Math.max(MAX_FRIENDS, cap)) : MAX_FRIENDS;
-/** The oldest pending request a list holds from someone else, the one a new request takes the place of; null when there is none. */
-function oldestIncoming(links: readonly FriendLink[]): FriendLink | null {
-  return links.filter(link => !link.accepted && link.requested_by === link.player_id).reduce<FriendLink | null>((oldest, link) => oldest === null || link.created_at < oldest.created_at ? link : oldest, null);
-}
 /** Remembered finished pushes per Player instance; a few events times five phones. */
 const MAX_FINISHED_PUSHES = 64;
 /** Keeps the newest 128 retained creation requests; the caller owns the write transaction. */
@@ -933,8 +929,9 @@ export class Player extends DurableObject<Env> {
     return ok({ rooms: this.listRooms().filter(link => roomLinkVersion(link) === 2).slice(0, MAX_CLEARED_ROOMS).map(link => link.room_id), username: identity.username_cleared ?? null });
   }
   /**
-   * This player's Add. Into a full list it takes the place of the oldest pending incoming request, as a received one
-   * does (`evicted`, for the router to clear on its sender's side), so strangers' requests never stop a player adding.
+   * This player's Add. Incoming requests do not count against the friend cap, so strangers' requests never stop a
+   * player adding; only a list of friends and sent requests at the cap refuses. `evicted`: the oldest pending incoming
+   * request a list at LARGE_FRIEND_CAP links gave up (for the router to clear on its sender's side).
    */
   friendPropose(owner: string, deviceHash: string, peer: string, requestId: string, cap = MAX_FRIENDS): Outcome<{ link: FriendLink; evicted: FriendLink | null }> {
     if (!this.authorize(deviceHash) || this.identity()?.player_id !== owner) return fail(401, "invalid_auth");
@@ -944,17 +941,19 @@ export class Player extends DurableObject<Env> {
     const old = social.links.find(x => x.player_id === peer);
     // An existing link answers as it is: only expired requests dropped here are written, and the list's refresh floor stays.
     if (old) { if (social.links.length !== before) this.writeSocial(identity, social, false); return ok({ link: old, evicted: null }); }
-    const full = social.links.length >= listCap(cap), evicted = full ? oldestIncoming(social.links) : null;
-    if (full && !evicted) { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
+    const room = roomForLink(social.links, listCap(cap), false);
+    if (room === "full") { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
+    const evicted = room.evict;
     if (evicted) social.links = social.links.filter(link => link !== evicted);
     const link: FriendLink = { player_id: peer, request_id: requestId, requested_by: owner, accepted: false, created_at: Date.now() };
     social.links.push(link); this.writeSocial(identity, social); return ok({ link, evicted });
   }
   /**
    * Binding only: router retains the sender's durable proposal across this hop. `consented`: this player chose Add
-   * too (the router then accepts at once), so the incoming cap does not apply. Past MAX_INCOMING_REQUESTS, or into
-   * a full list, it takes the place of the oldest pending incoming request (`evicted`, for the router to clear on its
-   * sender's side); only a list full of friends and outgoing requests refuses it. A stranger's request leaves the
+   * too (the router then accepts at once): it then counts against the friend cap like any friend, and a full list
+   * refuses it. A request that is only received needs no friend-cap room; past MAX_INCOMING_REQUESTS (or
+   * LARGE_FRIEND_CAP links) it takes the place of the oldest pending incoming request (`evicted`, for the router to
+   * clear on its sender's side). A stranger's request leaves the
    * list's refresh floor alone, so it can never make an open Friends page read again; the next read shows it.
    */
   friendReceive(owner: string, peer: string, requestId: string, createdAt: number, consented = false, cap = MAX_FRIENDS): Outcome<{ link: FriendLink; evicted: FriendLink | null }> {
@@ -965,20 +964,22 @@ export class Player extends DurableObject<Env> {
     social.links = social.links.filter(link => link.accepted || link.created_at + FRIEND_REQUEST_TTL_MS > now);
     const old = social.links.find(x => x.player_id === peer);
     if (old) return old.request_id === requestId && old.requested_by === peer ? ok({ link: old, evicted: null }) : fail(409, "friend_request_changed");
-    const incoming = social.links.filter(link => !link.accepted && link.requested_by === link.player_id).length;
-    const full = social.links.length >= listCap(cap), evicted = full || !consented && incoming >= MAX_INCOMING_REQUESTS ? oldestIncoming(social.links) : null;
-    if (full && !evicted) { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
+    const room = roomForLink(social.links, listCap(cap), !consented);
+    if (room === "full") { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
+    const evicted = room.evict;
     if (evicted) social.links = social.links.filter(link => link !== evicted);
     const link: FriendLink = { player_id: peer, request_id: requestId, requested_by: peer, accepted: false, created_at: createdAt };
     social.links.push(link); this.writeSocial(identity, social, consented); this.pushFriendsChanged(identity, false); return ok({ link, evicted });
   }
-  friendApprove(owner: string, deviceHash: string, peer: string, requestId: string): Outcome<FriendLink> {
+  /** Accepting a request makes a friend, which needs room under the friend cap (friend_list_full when there is none). */
+  friendApprove(owner: string, deviceHash: string, peer: string, requestId: string, cap = MAX_FRIENDS): Outcome<FriendLink> {
     if (!this.authorize(deviceHash) || this.identity()?.player_id !== owner) return fail(401, "invalid_auth");
     const identity = this.identity()!, social = this.social(identity), link = social.links.find(x => x.player_id === peer);
     if (!link || link.request_id !== requestId || link.requested_by !== peer || !link.accepted && link.created_at + FRIEND_REQUEST_TTL_MS <= Date.now()) return fail(409, "friend_request_changed");
     // The accepter's own phones read the list early: only an accepted row carries the new friend's name, and the reply has none.
     // A repeat of an acceptance already made writes nothing and leaves the list's refresh floor alone.
     if (link.accepted) return ok(link);
+    if (ownLinkCount(social.links) >= listCap(cap)) { noteLimitHit(this.env, owner, this.paidNow, "friends"); return fail(409, "friend_list_full"); }
     link.accepted = true; this.writeSocial(identity, social); this.pushFriendsChanged(identity, true); return ok(link);
   }
   /** Binding only, after the recipient's matching approval is read. */

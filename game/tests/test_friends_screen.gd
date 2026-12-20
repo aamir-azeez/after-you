@@ -1,4 +1,6 @@
 extends "res://tests/test_friends_client.gd"
+const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
+const UnreadMarks = preload("res://services/unread_marks.gd")
 const Screen = preload("res://presentation/friends_screen.gd")
 const InviteShare = preload("res://services/invite_share.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
@@ -312,6 +314,7 @@ func _run() -> void:
 	await _short_name_code()
 	await _accept_names_new_friend()
 	await _decline_asks_and_blocks()
+	await _requests_section()
 	await _presence_push()
 	api.queue_free()
 	await process_frame
@@ -336,6 +339,7 @@ func _presence_push() -> void:
 	replies = [{"ok":true,"data":offline}]
 	check(await friends.refresh(),"The offline page loads")
 	var view := Screen.new()
+	view._requests_open = true
 	view.client = friends
 	var live := FakeLive.new()
 	view.live = live
@@ -380,6 +384,7 @@ func _accept_names_new_friend() -> void:
 	replies = [{"ok":true,"data":asked}]
 	check(await friends.refresh(),"The page with a friend request loads")
 	var view := Screen.new()
+	view._requests_open = true
 	view.client = friends
 	root.add_child(view)
 	for _i in 2: await process_frame
@@ -539,6 +544,49 @@ func _row_code_copy(copied: Array) -> void:
 
 ## Decline asks first, on the card that also offers Block; Block takes the row off
 ## through the block callable and keeps it when that answers a line to show.
+## Requests: a count, a dot until the section is opened (kept in the unread marks), the requests only once open.
+func _requests_section() -> void:
+	var marks_path := "user://test-friends-requests-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode()
+	var marks := UnreadMarks.new(marks_path)
+	marks.scope_source = func() -> Dictionary: return {"server": "https://example.test", "owner": "a".repeat(22)}
+	UnreadMarks.use_shared(marks)
+	var first := page()
+	first.friends = []
+	var friends: RefCounted = Client.new(api,identity,queued_request)
+	friends.clock_ms = func(): return now
+	replies = [{"ok":true,"data":first}]
+	check(await friends.refresh(),"The empty page loads")
+	var view := Screen.new()
+	view.client = friends
+	root.add_child(view)
+	for _i in 2: await process_frame
+	check(find_button(view,"Requests · 1") == null,"No requests, no section")
+	var asked := page()
+	asked.friends = [{"player_id":"s".repeat(22),"request_id":"t".repeat(22),"status":"incoming","online":false,"expires_after_seconds":0,"join_available":false}]
+	friends._page = asked
+	view._render()
+	await process_frame
+	var header := find_button(view,"Requests · 1")
+	check(header != null and find_button(view,"Accept") == null,"A request shows as a count, closed")
+	check(header != null and not UnreadDot.shown_on(header),"The first read seeds the marks: nothing new yet")
+	var second := asked.duplicate(true)
+	second.friends.append({"player_id":"u".repeat(22),"request_id":"v".repeat(22),"status":"incoming","online":false,"expires_after_seconds":0,"join_available":false})
+	friends._page = second
+	view._render()
+	await process_frame
+	header = find_button(view,"Requests · 2")
+	check(header != null and UnreadDot.shown_on(header),"A new request puts a dot on the section")
+	header.pressed.emit()
+	await process_frame
+	check(find_button(view,"Accept") != null and not UnreadDot.shown_on(find_button(view,"Requests · 2")),"Opening shows the requests and clears the dot")
+	view._requests_open = false
+	view._render()
+	await process_frame
+	check(not UnreadDot.shown_on(find_button(view,"Requests · 2")),"The dot stays cleared after closing")
+	view.queue_free()
+	UnreadMarks.use_shared(null)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(marks_path))
+
 func _decline_asks_and_blocks() -> void:
 	var sender := "s".repeat(22)
 	var request_id := "t".repeat(22)
@@ -549,6 +597,7 @@ func _decline_asks_and_blocks() -> void:
 	replies = [{"ok":true,"data":asked}]
 	check(await friends.refresh(),"The page with a friend request loads")
 	var view := Screen.new()
+	view._requests_open = true
 	view.client = friends
 	var heard: Array = []
 	view.notice.connect(func(text: String, _news: bool) -> void: heard.append(text))

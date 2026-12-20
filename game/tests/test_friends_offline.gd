@@ -26,6 +26,7 @@ func _run() -> void:
 	response = {"ok":true,"data":data}
 	await client.refresh()
 	screen = Screen.new()
+	screen._requests_open = true
 	screen.client = client
 	screen.shareable_room = {"api_version":1,"room_id":PEER}
 	screen.room_title = "Relay Isles"
