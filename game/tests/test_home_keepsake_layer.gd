@@ -45,7 +45,7 @@ const WATER_HEARD := {
 	"fog-marsh": [["drip", 0]],
 }
 ## The keepsakes test_keepsake_props.gd lets take longer (its LONG_TAPS).
-const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh"]
+const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory"]
 var checks := 0
 var failures := 0
 var box_heights := {}

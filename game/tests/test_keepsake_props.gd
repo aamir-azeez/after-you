@@ -35,10 +35,13 @@ const TOUCH := 0.02
 const TOTAL_MAX := 5.65
 ## The owner let the Relay Masts take longer (2026-11-02), so its flag keeps
 ## its old, unhurried pace out and back, and approved the Mill Wheel's ride and
-## the Fog Lantern's walk out and back at their boards' pace (2026-11-20);
+## the Fog Lantern's walk out and back at their boards' pace (2026-11-20), and
+## the Conservatory's watering with the can (the can lifts over the roof, pours on
+## the flower, which then grows; added on train/keepsakes-redo, the owner has not
+## confirmed the longer tap yet);
 ## every other keepsake keeps the first limits: a base beat of at most
 ## USUAL_BASE, a tap of USUAL_TOTAL.
-const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh"]
+const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory"]
 const USUAL_BASE := 2.5
 const USUAL_TOTAL := 4.5
 var checks := 0

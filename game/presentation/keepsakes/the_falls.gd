@@ -17,9 +17,13 @@ const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const MODEL := "res://assets/models/keepsake_mill.glb"
+## The remodelled mill house (models/keepsake_mill_house.py). False draws the first
+## one, the "mill_house" part of keepsake_mill.glb; both stay until the owner picks.
+const REDO_HOUSE := true
+const HOUSE_MODEL := "res://assets/models/keepsake_mill_house.glb"
 const COLORS := {"timber": Color("8a6b4e"), "timber_light": Color("b08a62"), "timber_dark": Color("6b5038"), "iron": Color("4f5458"),
 	"stone": P.STONE, "stone_light": P.STONE_LIGHT, "plaster": P.CREAM, "roof": P.ROOF, "water": P.TIDE, "glass": P.LAMP_OFF,
-	"rope": Color("d1b98c"), "slate": P.SLATE, "mint": P.MINT, "mint_deep": P.MINT_DEEP}
+	"rope": Color("d1b98c"), "slate": P.SLATE, "mint": P.MINT, "mint_deep": P.MINT_DEEP, "leaf": P.LEAF, "bloom": P.CORAL}
 ## The model's measures (keepsake_mill.py): the axle, the pool's water, the
 ## bucket's plane and the radius its floor rides at, the loft ledge's top, the
 ## steps' tops and where they stand, the plank's top, the Hard bridge's ends.
@@ -65,7 +69,8 @@ const HOP := 0.3
 const STEP_HOP := 0.22
 
 func build(root: Node3D, state: Dictionary) -> Dictionary:
-	for part: String in ["mill_house", "mill_tank", "mill_frame", "mill_pool"]: Models.still(MODEL, part, COLORS, root)
+	for part: String in ["mill_tank", "mill_frame", "mill_pool"]: Models.still(MODEL, part, COLORS, root)
+	Models.still(HOUSE_MODEL if REDO_HOUSE else MODEL, "mill_house", COLORS, root)
 	var wheel := P.pivot(root, AXLE, "Wheel")
 	Models.moving(MODEL, "mill_rim", COLORS, wheel, false)
 	var seat := P.pivot(root, _seat(0.0), "Seat")

@@ -11,6 +11,13 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const Models = preload("res://presentation/kit/models.gd")
+## The remodelled pool, post, wheel, weight and stones (models/keepsake_tide_pool.py).
+## False builds the first look from primitives; both stay until the owner picks.
+const REDO := true
+const MODEL := "res://assets/models/keepsake_tide_pool.glb"
+const LOOK := {"stone": P.STONE, "stone_light": P.STONE_LIGHT, "cream": P.CREAM, "moss": Color("7fae6e"), "bed": Color("5d8c8e"), "pebble": Color("d8cfba"),
+	"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "iron": P.SLATE_DARK, "peach": P.PEACH}
+const WHEEL_AT := Vector3(0, 1.35, -RADIUS + 0.15)
 const RADIUS := 1.05
 ## The water's height at low and high tide.
 const LOW := 0.18
@@ -29,26 +36,21 @@ const ROCK_WATER := 0.15
 const BOAT_HALF := 0.06
 
 func build(root: Node3D, state: Dictionary) -> Dictionary:
-	P.cyl(root, RADIUS + 0.05, 0.12, P.STONE, Vector3(0, 0.06, 0), RADIUS + 0.08)
-	for y: float in [0.18, 0.3]: P.ring(root, RADIUS, 0.16, P.STONE, Vector3(0, y, 0))
-	P.ring(root, RADIUS + 0.01, 0.09, P.CREAM, Vector3(0, 0.4, 0))
-	var water := P.pivot(root, Vector3(0, 0.12, 0), "Water")
-	water.scale = Vector3(1, LOW - 0.12, 1)
-	P.cyl(water, RADIUS - 0.05, 1.0, P.TIDE, Vector3(0, 0.5, 0))
-	# At low tide the stones' tops stand just clear of the water.
-	var stones := P.pivot(root, Vector3(0, STONES_LOW, 0), "Stones")
-	for at: Vector3 in STONES: P.cyl(stones, 0.15, 0.08, Color("d8cfba"), at, 0.17)
-	P.box(root, Vector3(0.16, 1.9, 0.16), P.WOOD, Vector3(0, 0.95, -RADIUS - 0.05))
-	var wheel := P.pivot(root, Vector3(0, 1.35, -RADIUS + 0.06), "Wheel")
-	P.ring(wheel, 0.45, 0.08, P.PEACH, Vector3.ZERO, Vector3(PI / 2, 0, 0))
-	for index in range(4): P.box(wheel, Vector3(0.05, 0.86, 0.05), P.WOOD_LIGHT, Vector3.ZERO, Vector3(0, 0, index * PI / 4))
-	P.sph(wheel, 0.09, P.CREAM, Vector3(0, 0, 0.03))
-	# The weight stone at the pool's edge sinks under the pip; a chain runs to the wheel.
-	var weight := P.pivot(root, WEIGHT, "WeightStone")
-	P.cyl(weight, 0.3, 0.12, P.STONE_LIGHT, Vector3.ZERO, 0.28)
-	P.ring(weight, 0.29, 0.03, P.PEACH, Vector3(0, 0.06, 0))
-	P.bar(root, Vector3(-1.3, 0.1, 0.4), Vector3(-0.12, 1.2, -RADIUS + 0.02), 0.03, P.SLATE_DARK)
-	var parts := {"water": water, "stones": stones, "wheel": wheel, "weight": weight}
+	var parts := {}
+	var water: Node3D
+	if REDO:
+		Models.still(MODEL, "tide_basin", LOOK, root)
+		Models.still(MODEL, "tide_post", LOOK, root)
+		water = _water(root)
+		var stones := P.pivot(root, Vector3(0, STONES_LOW, 0), "Stones")
+		Models.moving(MODEL, "tide_stones", LOOK, stones, false)
+		var wheel := P.pivot(root, WHEEL_AT, "Wheel")
+		Models.moving(MODEL, "tide_rim", LOOK, wheel, false)
+		var weight := P.pivot(root, WEIGHT, "WeightStone")
+		Models.moving(MODEL, "tide_weight", LOOK, weight, false)
+		parts = {"water": water, "stones": stones, "wheel": wheel, "weight": weight}
+	else:
+		parts = _build_first(root)
 	if state.get("together", false):
 		var at := ROCK_POOL
 		P.cyl(root, 0.5, 0.22, P.STONE_LIGHT, at + Vector3(0, 0.11, 0), 0.52)
@@ -70,6 +72,33 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		P.gold_ball(root, Vector3(0, 2.3, -RADIUS - 0.05), 0.06)
 		parts.lantern = lamp
 	return parts
+
+## The water: one column scaled up and down by the tide.
+func _water(root: Node3D) -> Node3D:
+	var water := P.pivot(root, Vector3(0, 0.12, 0), "Water")
+	water.scale = Vector3(1, LOW - 0.12, 1)
+	P.cyl(water, RADIUS - 0.05, 1.0, P.TIDE, Vector3(0, 0.5, 0))
+	return water
+
+func _build_first(root: Node3D) -> Dictionary:
+	P.cyl(root, RADIUS + 0.05, 0.12, P.STONE, Vector3(0, 0.06, 0), RADIUS + 0.08)
+	for y: float in [0.18, 0.3]: P.ring(root, RADIUS, 0.16, P.STONE, Vector3(0, y, 0))
+	P.ring(root, RADIUS + 0.01, 0.09, P.CREAM, Vector3(0, 0.4, 0))
+	var water := _water(root)
+	# At low tide the stones' tops stand just clear of the water.
+	var stones := P.pivot(root, Vector3(0, STONES_LOW, 0), "Stones")
+	for at: Vector3 in STONES: P.cyl(stones, 0.15, 0.08, Color("d8cfba"), at, 0.17)
+	P.box(root, Vector3(0.16, 1.9, 0.16), P.WOOD, Vector3(0, 0.95, -RADIUS - 0.05))
+	var wheel := P.pivot(root, Vector3(0, 1.35, -RADIUS + 0.06), "Wheel")
+	P.ring(wheel, 0.45, 0.08, P.PEACH, Vector3.ZERO, Vector3(PI / 2, 0, 0))
+	for index in range(4): P.box(wheel, Vector3(0.05, 0.86, 0.05), P.WOOD_LIGHT, Vector3.ZERO, Vector3(0, 0, index * PI / 4))
+	P.sph(wheel, 0.09, P.CREAM, Vector3(0, 0, 0.03))
+	# The weight stone at the pool's edge sinks under the pip; a chain runs to the wheel.
+	var weight := P.pivot(root, WEIGHT, "WeightStone")
+	P.cyl(weight, 0.3, 0.12, P.STONE_LIGHT, Vector3.ZERO, 0.28)
+	P.ring(weight, 0.29, 0.03, P.PEACH, Vector3(0, 0.06, 0))
+	P.bar(root, Vector3(-1.3, 0.1, 0.4), Vector3(-0.12, 1.2, -RADIUS + 0.02), 0.03, P.SLATE_DARK)
+	return {"water": water, "stones": stones, "wheel": wheel, "weight": weight}
 
 ## The toy boat's centre afloat on the rock pool.
 static func _boat_y() -> float:
