@@ -9,7 +9,7 @@ import { boundedArchiveStructure, compactPair, type TransferredRoom } from "./re
 import type { PairV2, RoomStateV2 } from "./room";
 import type { RecordingV2 } from "./protocol";
 import { historyPresent, initializeHistory } from "./storage-schema";
-import { duelLink, duelMasks } from "../duels/room-link";
+import { roomMasks } from "./public-room";
 import { anyDeparture } from "../room-departure";
 import { parseRow, storedRoom, storedRow, storedTurn, type RowData } from "./row-codec";
 
@@ -44,7 +44,7 @@ function attemptView(record: AttemptRecord, room: HistoryRoom, player: string): 
 }
 /** The room's members; in a public duel's room with strangers, beside the masks the Worker swaps them for (duels/public-mask.ts). */
 const roomFacts = (room: HistoryRoom, storage?: DurableObjectStorage): HistoryRoomFacts => ({ ...roomKey(room), host_id: room.host_id, guest_id: room.guest_id,
-  ...(storage ? duelMasks(duelLink(storage), room) : {}) });
+  ...(storage ? roomMasks(storage, room) : {}) });
 const partnerSupports = (storage: DurableObjectStorage, room: HistoryRoom, player: string) => { const partner = partnerOf(room, player); return partner !== null && historyMembers(storage).get(partner) === 1; };
 export function historyView(storage: DurableObjectStorage, room: HistoryRoom, records: AttemptRecord[], player: string): HistoryView {
   return { schema_version: 1, mode: "attempts", head: records.at(-1)?.link ?? ZERO_LINK, room: roomFacts(room, storage), partner_supports: partnerSupports(storage, room, player), attempts: records.map(record => attemptView(record, room, player)) };
@@ -59,7 +59,7 @@ export function v1Transferred(storage: DurableObjectStorage, room: HistoryRoom, 
  * otherwise (offload never on here) the chain is computed and nothing is written.
  */
 export async function loadChain(storage: DurableObjectStorage, room: HistoryRoom, promote: boolean): Promise<AttemptRecord[]> {
-  const finished = finishedOf(room), { records, fresh } = await historyChain(storage, roomKey(room), finished);
+  const finished = finishedOf(room), { records, fresh } = await historyChain(storage, roomKey(room), finished, room);
   if (!fresh.length || (!historyPresent(storage) && !promote)) return records;
   storage.transactionSync(() => {
     need(historyPresent(storage) || initializeHistory(storage), 409, "history_standalone_only");
@@ -79,7 +79,7 @@ export function parseWant(input: unknown): void {
 }
 /** A finished attempt's exact bytes, tagged and deflated; 410 once only its stub is left. */
 export async function attemptDownload(storage: DurableObjectStorage, room: HistoryRoom, record: AttemptRecord): Promise<Uint8Array> {
-  const blob = record.state === "held" ? attemptBlob(storage, roomKey(room), record.position) : null;
+  const blob = record.state === "held" ? attemptBlob(storage, roomKey(room), record.position, room) : null;
   need(blob, 410, "history_offloaded");
   const bytes = blobBytes(blob);
   need(bytes.byteLength === record.byte_length && await bytesDigest(bytes) === record.digest, 500, "history_rows_inconsistent");
