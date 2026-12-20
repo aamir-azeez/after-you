@@ -65,6 +65,18 @@ func collect_turns(owner: String, rooms: Array, now_sec: float, skip: Callable =
 		queued += 1
 	return queued
 
+## A duel room whose other player left (the room list's partner_left) is told once through expired_games.gd, with
+## the same case and id as a queue room's leave, so the push, this read and the Duels read never say it twice.
+## This never reads the push setting. Returns how many were told.
+func tell_left(owner: String, rooms: Array, duel_room: Callable) -> int:
+	var told := 0
+	for room: Variant in rooms:
+		if not room is Dictionary or room.get("partner_left") != true: continue
+		var room_id := str(room.get("room_id", ""))
+		if room_id.is_empty() or not duel_room.is_valid() or str(duel_room.call(room_id)).is_empty(): continue
+		if ExpiredGames.note(owner, ExpiredGames.QUEUE_ROOM_LEFT, room_id, {}, seen_path): told += 1
+	return told
+
 ## New duel party invites ({from, at}), each told once. `name_of`: Callable(player_id) -> String.
 ## `hold`: true when the invite already shows another way (Home's own card): it is kept as seen and queues nothing.
 func collect_invites(owner: String, invites: Array, name_of: Callable, hold: bool = false) -> int:

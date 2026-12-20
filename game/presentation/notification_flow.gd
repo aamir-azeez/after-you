@@ -338,12 +338,18 @@ func show_next(waits: Callable = Callable()) -> void:
 		action = host.room_hub_flow.show_rooms
 		action_text = PlayerCopy.YOUR_TURN_OPEN
 		ready = _turn_open_ready
-	host.toast.post(str(next.line), next.get("icon", Toast.FRIENDS_ICON), action_text, action, ready)
+	# Your turn wears the check and cross of Match found (presentation/toast.gd): the cross only dismisses, the room stays.
+	var decline: Callable = _keep_room if next.kind == InGameNotices.TURN else Callable()
+	host.toast.post(str(next.line), next.get("icon", Toast.FRIENDS_ICON), action_text, action, ready, decline, PlayerCopy.YOUR_TURN_DISMISS)
 
 ## What a room list read found: friends' turns, new duel invites, and more friend requests than before (a friends read names them).
 func take_read(client: RefCounted) -> void:
 	var owner := str(host.api.player_id)
 	notices.collect_turns(owner, client.listed(), Time.get_unix_time_from_system(), func(room_id: String) -> bool: return _in_room(room_id) or not str(host.duels_flow.room_kind(room_id)).is_empty())
+	# A duel's partner who left or gave up is told from the same read, once (expired_games.gd), push setting or not.
+	notices.tell_left(owner, client.listed(), host.duels_flow.room_kind)
+	if host.duels_flow.supported():
+		for view: Dictionary in host.duels_flow.client().last_lobby().get("duels", []): ExpiredGames.tell_duel(owner, view)
 	notices.collect_invites(owner, client.duel_invites(), host._friend_display_name, host.mode == "home")
 	if client.request_rise: _friends_hint = true
 
@@ -353,6 +359,10 @@ func _turn_waits(room_id: String, sequence: int) -> bool:
 	for room: Dictionary in host.room_hub_flow.rooms_client().listed():
 		if str(room.get("room_id", "")) == room_id: return room.get("status") == "your_turn" and int(room.get("remote_activity_sequence", 0)) == sequence
 	return false
+
+## The cross on a your-turn line closes it and changes nothing.
+func _keep_room() -> void:
+	pass
 
 func _turn_open_ready() -> bool:
 	return _can_leave(false) and host._top_modal() == null
@@ -502,7 +512,7 @@ func match_notice() -> bool:
 	if found.is_empty(): return false
 	kept.mark_shown(found)
 	var room_id := str(found.match.get("room_id", ""))
-	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_found.bind(room_id), host._match_notice_free)
+	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_found.bind(room_id), host._match_notice_free, _decline_match.bind("friend", room_id), PlayerCopy.QUEUE_MATCH_DECLINE)
 	return true
 
 ## Play on the pop-up: Your rooms with the match's room, as a tapped alert does.
@@ -538,7 +548,20 @@ func _open_answer(route: Dictionary) -> void:
 
 func _match_toast(route: Dictionary) -> void:
 	if not is_instance_valid(host.toast): return
-	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_match_from_room.bind(route))
+	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_match_from_room.bind(route), Callable(), _decline_match.bind(str(route.get("mode", "friend")), str(route.get("target_id", ""))), PlayerCopy.QUEUE_MATCH_DECLINE)
+
+## The cross on Match found: the queue's own Leave for that match (queue_client.gd leave, the call the queue screens
+## make), so the server frees the entry and tells the other player as it does for any leave. No new route.
+func _decline_match(mode: String, target_id: String) -> void:
+	if target_id.is_empty() or not mode in QueueClient.MODES: return
+	var kept := _match_queue()
+	for item: Dictionary in kept.entries(mode):
+		var found: Dictionary = item.get("match", {})
+		if item.state != "matched" or not target_id in [str(found.get("room_id", "")), str(found.get("duel_id", ""))]: continue
+		var answer: Dictionary = await kept.leave(mode, str(item.entry_id))
+		if not answer.get("ok", false): host._toast(PlayerCopy.QUEUE_MATCHING if str(answer.get("code", "")) == "queue_matching" else PlayerCopy.QUEUE_FAILED)
+		elif answer.get("refunded", false): host._toast(PlayerCopy.QUEUE_REFUND)
+		return
 
 func _play_match_from_room(route: Dictionary) -> void:
 	if _route_busy or not is_instance_valid(host.relay_child): return

@@ -65,6 +65,14 @@ func _initialize() -> void:
 	invites.append({"from": "f2", "at": 11})
 	_check(notices.collect_invites("p1", invites, name_of) == 1 and notices.take(true).line == PlayerCopy.DUELS_PARTY_INVITED % "Sam", "A new invite is told once, by name")
 	_check(Notices.request_line(["Sam"]) == PlayerCopy.FRIEND_WANTS_TOAST % "Sam" and Notices.request_line(["a", "b"]) == PlayerCopy.FRIEND_REQUESTS_MANY % 2 and Notices.request_line([]) == PlayerCopy.FRIEND_REQUEST_SOME, "Friend request lines")
+	# A duel's partner who left: told once, from the read, whatever the push setting.
+	var told: Array = []
+	var ExpiredGames: Variant = load("res://services/expired_games.gd")
+	ExpiredGames.listener = func(kind: String, _extra: Dictionary) -> void: told.append(kind)
+	var left_rooms := [{"room_id": "dr", "partner_left": true}, {"room_id": "fr", "partner_left": true}, {"room_id": "dr2"}]
+	var duel_room := func(id: String) -> String: return "friend" if id.begins_with("dr") else ""
+	_check(notices.tell_left("p1", left_rooms, duel_room) == 1 and notices.tell_left("p1", left_rooms, duel_room) == 0 and told == [ExpiredGames.QUEUE_ROOM_LEFT], "A duel partner who left is told once from the list read")
+	ExpiredGames.listener = Callable()
 	# The setting is never read: push off (the default) changes nothing above, and the module names no setting.
 	_check(not FileAccess.get_file_as_string("res://services/in_game_notices.gd").contains("turn_notifications"), "No Turn notifications dependence")
 	# Home reads the room list when shown, at most once a minute.
@@ -81,6 +89,24 @@ func _initialize() -> void:
 	card._last_read_ms -= RedoHomeCard.READ_GAP_MS
 	await card.read_soon()
 	_check(client.reads == 2, "Off Home nothing is read")
+	# The shared pop-up's check and cross (match found, your turn): thumb sized, the check runs the action, the cross declines at once.
+	var Toast: Variant = load("res://presentation/toast.gd")
+	var toast: CanvasLayer = Toast.new()
+	root.add_child(toast)
+	var log: Array = []
+	toast.post("Match found", null, "Accept", func() -> void: log.append("yes"), Callable(), func() -> void: log.append("no"), "Decline")
+	await process_frame
+	_check(toast._yes.visible and toast._no.visible and not toast._action.visible, "A line with a decline wears the check and the cross, not the text button")
+	_check(toast._yes.size.x >= 64.0 and toast._yes.size.y >= 64.0 and toast._no.size.x >= 64.0 and toast._yes.icon != null and toast._no.icon != null, "Both buttons are at least 64 px with an icon")
+	_check(toast._yes.accessibility_name.begins_with("Accept") and toast._no.accessibility_name.begins_with("Decline"), "Accessibility labels say Accept and Decline")
+	toast._no.pressed.emit()
+	_check(log == ["no"] and not toast.showing(), "The cross declines once and closes the line")
+	toast.post("Your turn", null, "Open", func() -> void: log.append("open"), Callable(), func() -> void: pass, "Dismiss")
+	toast._yes.pressed.emit()
+	_check(log == ["no", "open"] and not toast.showing(), "The check runs the action and closes the line")
+	toast.post("Plain", null, "View", func() -> void: pass)
+	_check(toast._action.visible and not toast._yes.visible, "A line without a decline keeps its text button")
+	toast.free()
 	host.free()
 	_clean()
 	print("IN GAME NOTICES: %d checks, %d failures" % [checks, failures])
