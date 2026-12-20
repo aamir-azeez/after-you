@@ -24,6 +24,9 @@ var hud: Control
 var settings: Dictionary = {}
 ## Callable() -> Array of Rect2 in the HUD's space the bubble must not cover (the screen's controls).
 var avoid: Callable
+## Callable(slot) -> Array of Rect2 (HUD space) that only a bubble over `slot` must clear: the other pip's head, so a friend's
+## line never covers your own pip.
+var clear_of: Callable
 var _shown: Dictionary = {}
 
 ## The tick's lines, each on its sender's pip.
@@ -43,7 +46,7 @@ func show_line(slot: String, args: Array) -> void:
 
 ## `text` over the pip in `slot` as the same bubble. A friend's typed line passes `on_reply`: its bubble then ends in a reply
 ## arrow and a tap on it calls it (the in-game bar opens marked "Replying to <name>"), and it stays a little longer to be tapped.
-func show_text(slot: String, text: String, on_reply: Callable = Callable()) -> void:
+func show_text(slot: String, text: String, on_reply: Callable = Callable(), on_hold: Callable = Callable()) -> void:
 	if text.is_empty() or not QuickChat.enabled(settings) or not is_instance_valid(world) or not is_instance_valid(hud): return
 	var actors: Variant = world.get("actors")
 	var actor: Variant = actors.get(slot) if actors is Dictionary else null
@@ -56,9 +59,25 @@ func show_text(slot: String, text: String, on_reply: Callable = Callable()) -> v
 	var follow := func() -> Variant: return _placed(EndReactions.point_above(refs[0], refs[1], refs[2], ChatBubble.HEIGHT), holder[0])
 	var at: Variant = EndReactions.point_above(camera, actor, hud, ChatBubble.HEIGHT)
 	if not at is Vector2: return
-	var bubble: Control = ChatBubble.pop(hud, at, text, color, settings, ChatBubble.SECONDS if not on_reply.is_valid() else REPLY_SECONDS, follow, on_reply)
+	var bubble: Control = ChatBubble.pop(hud, at, text, color, settings, ChatBubble.SECONDS if not on_reply.is_valid() else REPLY_SECONDS, follow, on_reply, on_hold)
 	holder[0] = bubble
+	if bubble != null: bubble.set_meta("slot", slot)
 	_shown[slot] = bubble
+
+## Keeps the bubble over `slot` on screen and glowing while its reply is written (on), or lets it fade out again (off).
+func answering(slot: String, on: bool) -> void:
+	var bubble: Variant = _shown.get(slot)
+	if not is_instance_valid(bubble): return
+	var fade: Variant = (bubble as Node).get_meta("fade", null)
+	if fade is Tween and fade.is_valid(): fade.kill()
+	(bubble as Control).modulate.a = 1.0
+	(bubble as Control).call("set_glow", on)
+	if on: return
+	var out := (bubble as Control).create_tween()
+	out.tween_interval(1.5)
+	out.tween_property(bubble, "modulate:a", 0.0, 0.3)
+	out.tween_callback((bubble as Node).queue_free)
+	(bubble as Node).set_meta("fade", out)
 
 func clear(slot: String = "") -> void:
 	for key: Variant in (_shown.keys() if slot.is_empty() else [slot]):
@@ -75,6 +94,7 @@ func _placed(point: Variant, bubble: Variant) -> Variant:
 	var bounds := Rect2(Vector2.ZERO, hud.size).grow(-8.0)
 	tip.x = clampf(tip.x, bounds.position.x + size.x * 0.5, bounds.end.x - size.x * 0.5)
 	var blocked: Array = avoid.call() if avoid.is_valid() else []
+	if clear_of.is_valid(): blocked.append_array(clear_of.call(str(bubble.get_meta("slot", ""))))
 	for _step in range(MAX_STEPS):
 		var body := Rect2(tip - Vector2(size.x * 0.5, size.y), size)
 		if not blocked.any(func(rect: Rect2) -> bool: return rect.intersects(body)): break

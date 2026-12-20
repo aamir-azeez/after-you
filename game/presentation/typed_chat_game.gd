@@ -7,6 +7,7 @@ extends Node
 const Bar = preload("res://presentation/typed_chat_bar.gd")
 const Flow = preload("res://presentation/typed_chat_flow.gd")
 const Rules = preload("res://presentation/typed_chat_rules.gd")
+const Safety = preload("res://presentation/typed_chat_safety.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const TypedChat = preload("res://services/typed_chat.gd")
 const POLL_SECONDS := 1.0
@@ -14,7 +15,9 @@ const POLL_SECONDS := 1.0
 static var _shown: Dictionary = {}
 ## What the screen gives: Callables, so tests drive this without a level.
 ## supported: Callable() -> bool (the server offers typed chat); hud: Callable() -> Control; slots: Callable() -> {"mine": "p0", "friend": "p1"}; live: Callable() -> bool;
-## bubbles: the quick chat player (show_text); toast: Callable(String); pick: Callable(Array) a quick chip; parent: Callable() -> Control
+## bubbles: the quick chat player (show_text(slot, text, on_reply, on_hold)); answering: Callable(slot, on) keeps a bubble up and glowing;
+## clear: Callable(slot) drops a bubble; place: Callable() -> {"revision", "tick"} for a sent line; revision: Callable() -> int, the
+## room revision of the friend's turn now replayed (-1 for none); block: Callable() asks to block the friend; toast: Callable(String); pick: Callable(Array) a quick chip; parent: Callable() -> Control
 var host: Dictionary = {}
 var service: RefCounted
 var room_id := ""
@@ -23,6 +26,13 @@ var flow: Flow
 var bar: Bar
 var settings: Dictionary = {}
 var _timer: Timer
+var _answering := ""
+## Ids of the replay lines already shown, and the last tick seen (a restarted turn plays its lines again).
+var _replayed: Dictionary = {}
+var _last_tick := -1
+var _sheet: CanvasLayer
+## The id of the friend line now over their pip.
+var _bubble_id := 0
 
 func _init() -> void:
 	name = "TypedChatGame"
@@ -36,6 +46,7 @@ func _ensure() -> void:
 	flow = Flow.new(service, room_id)
 	flow.toast = host.toast
 	flow.card_parent = host.parent
+	flow.messages_changed.connect(_hide_reported)
 	flow.status_changed.connect(_apply_mode)
 	_timer = Timer.new()
 	_timer.wait_time = POLL_SECONDS
@@ -52,9 +63,9 @@ func _bar() -> Bar:
 	bar.typed.connect(_send)
 	bar.line_picked.connect(_chip)
 	bar.more_pressed.connect(_more)
-	bar.shield_tapped.connect(func() -> void: host.toast.call(PlayerCopy.TYPED_SHIELD_TOAST))
+	bar.shield_tapped.connect(func() -> void: host.toast.call(PlayerCopy.TYPED_STRANGER_RULES))
 	bar.paused_tapped.connect(func() -> void: host.toast.call(bar.field.paused_note()))
-	bar.closed.connect(func() -> void: pass)
+	bar.closed.connect(_stop_answering)
 	return bar
 
 ## The chat button: opens the bar with the quick chips (1a).
@@ -63,6 +74,10 @@ func open() -> void:
 
 ## A tap on the friend's bubble or reply arrow: the same bar, marked with who and what is answered (1c).
 func open_reply(message: Dictionary) -> void:
+	if available():
+		_stop_answering()
+		_answering = str(host.slots.call().get("friend", ""))
+		if not _answering.is_empty(): host.answering.call(_answering, true)
 	_open({"name": partner if not partner.is_empty() else "your friend", "text": str(message.get("text", "")), "color": _friend_color()})
 
 func _open(reply: Dictionary) -> void:
@@ -74,6 +89,12 @@ func _open(reply: Dictionary) -> void:
 	await flow.refresh()
 	flow.ready()
 	_apply_mode()
+
+## The tapped bubble goes back to fading once the reply field closes.
+func _stop_answering() -> void:
+	if _answering.is_empty(): return
+	host.answering.call(_answering, false)
+	_answering = ""
 
 func is_open() -> bool:
 	return bar != null and is_instance_valid(bar) and bar.is_open()
@@ -104,13 +125,13 @@ func _send(text: String) -> void:
 	if not is_open(): return
 	var field = bar.field
 	field.set_busy(true)
-	var result: Dictionary = await flow.send(text, bar)
+	var result: Dictionary = await flow.send(text, bar, host.place.call())
 	if not is_instance_valid(bar): return
 	_apply_mode()
 	field.finish(bool(result.get("ok", false)), str(result.get("line", "")))
 	if not result.get("ok", false): return
 	var slots: Dictionary = host.slots.call()
-	host.bubbles.call(str(slots.get("mine", "")), text, Callable())
+	host.bubbles.call(str(slots.get("mine", "")), text, Callable(), Callable())
 	_shown[room_id] = maxi(int(_shown.get(room_id, 0)), int(result.message.id))
 	close()
 
@@ -119,13 +140,46 @@ func tick() -> void:
 	if flow == null or not available(): return
 	_apply_mode()
 	var messages: Array = flow.messages()
-	var newest: Dictionary = Rules.last_from_friend(messages)
+	var newest: Dictionary = Rules.last_from_friend(messages.filter(func(message: Dictionary) -> bool: return not TypedChat.is_replay_line(message, int(host.revision.call()))))
 	if newest.is_empty() or int(newest.id) <= int(_shown.get(room_id, 0)): return
 	_shown[room_id] = int(newest.id)
 	var slots: Dictionary = host.slots.call()
 	if str(slots.get("friend", "")).is_empty(): return
-	var tapped := newest.duplicate(true)
-	host.bubbles.call(str(slots.friend), str(newest.text), func() -> void: open_reply(tapped))
+	_show_friend(str(slots.friend), newest)
+
+## A friend's typed line over their pip: a tap answers it, a long press offers Report and Block.
+func _show_friend(slot: String, message: Dictionary) -> void:
+	var line := message.duplicate(true)
+	_bubble_id = int(line.get("id", 0))
+	host.bubbles.call(slot, str(line.text), func() -> void: open_reply(line), func() -> void: report_menu(line))
+
+## The friend's lines of the turn now replayed, each when its tick comes (the way a quick line shows from its recorded tick).
+## Called after every shown tick; the text lives only in the room's chat, never in the recording.
+func note_state(state: Dictionary) -> void:
+	if flow == null or service == null or room_id.is_empty() or not bool(host.supported.call()): return
+	var tick := int(state.get("tick", 0))
+	if tick <= _last_tick: _replayed.clear()
+	_last_tick = tick
+	var revision := int(host.revision.call())
+	if revision < 0: return
+	var friend := str(host.slots.call().get("friend", ""))
+	if friend.is_empty(): return
+	for message: Dictionary in TypedChat.replay_lines(room_id, revision, tick - 1):
+		if _replayed.has(int(message.id)): continue
+		_replayed[int(message.id)] = true
+		_show_friend(friend, message)
+
+## Long press: Report and Block for this friend message.
+func report_menu(message: Dictionary) -> void:
+	if flow == null or is_instance_valid(_sheet): return
+	_sheet = Safety.open(host.parent.call(), flow, message, partner, host.block)
+
+## A reported line leaves its bubble at once (the message is hidden here); a failed report leaves it be.
+func _hide_reported() -> void:
+	if _bubble_id == 0 or TypedChat.messages(room_id).any(func(message: Dictionary) -> bool: return int(message.id) == _bubble_id): return
+	_bubble_id = 0
+	var slot := str(host.slots.call().get("friend", ""))
+	if not slot.is_empty(): host.clear.call(slot)
 
 ## Called when a live turn starts or the screen draws: starts watching the room's messages.
 func arrive() -> void:

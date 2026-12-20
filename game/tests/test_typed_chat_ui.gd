@@ -14,6 +14,8 @@ const AgeCard = preload("res://presentation/typed_chat_age.gd")
 const Game = preload("res://presentation/typed_chat_game.gd")
 const ChatBubble = preload("res://presentation/chat_bubble.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const LongPress = preload("res://presentation/long_press.gd")
+const QuickChatPlayer = preload("res://presentation/quick_chat_player.gd")
 const ROOM := "AbCdEfGhIjKlMnOpQrStUv"
 
 var checks := 0
@@ -61,6 +63,8 @@ func _run() -> void:
 	await _bar()
 	await _drawer()
 	_bubble()
+	_player()
+	_copy()
 	await _game()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TypedChat.store_path))
 	TypedChat.clear()
@@ -260,6 +264,21 @@ func _drawer() -> void:
 	_check(drawer.is_open() and absf(drawer.get_node("DrawerPanel").position.x) < 0.5 and not drawer.get_node("DrawerTab/TabUnread").visible and flow.drawer_open and flow.drawer_seen == 3, "4c: the tab opens the drawer, the dot clears")
 	_check(drawer.get_node("DrawerPanel").find_children("DrawerMessage*", "HBoxContainer", true, false).size() == 3, "The room's messages show")
 	_check(drawer.field.input.placeholder_text == "Write to Sam", "The field is addressed to the friend")
+	var blocked := [0]
+	drawer.block = func() -> void: blocked[0] += 1
+	var friend_pill: Control = drawer.get_node("DrawerPanel").find_child("DrawerMessage1", true, false).get_child(0)
+	var own_pill: Control = drawer.get_node("DrawerPanel").find_child("DrawerMessage2", true, false).get_child(0)
+	_check(friend_pill.mouse_filter == Control.MOUSE_FILTER_PASS and own_pill.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Only the friend's lines take a long press, and a drag still scrolls")
+	drawer.report_menu(TypedChat.messages(ROOM)[0])
+	var sheet: Node = root_control.find_child("TypedChatActions", true, false)
+	_check(sheet != null and sheet.find_child("TypedReport", true, false) != null, "A long press on a friend's line in the drawer offers Report and Block")
+	sheet.find_child("TypedBlock", true, false).pressed.emit()
+	_check(blocked[0] == 1, "Block in the drawer asks the screen's block question")
+	await process_frame
+	api.replies = [{"ok": true, "status": 200, "data": {}}]
+	flow.report(TypedChat.messages(ROOM)[0], "spam")
+	for _i in 2: await process_frame
+	_check(drawer.get_node("DrawerPanel").find_children("DrawerMessage*", "HBoxContainer", true, false).size() == 2, "A reported line leaves the drawer at once")
 	drawer.get_node("DrawerTab").pressed.emit()
 	_check(drawer.is_open(), "The release that ends a swipe is not a tap")
 	drawer._opened_at = -1000
@@ -285,17 +304,70 @@ func _drawer() -> void:
 	drawer.free()
 	TypedChat.forget(ROOM)
 
+## The game forgets the friend line it already showed (a new turn's first tick).
+func _shown_reset(game: Node) -> void:
+	Game._shown.clear()
+	game._replayed.clear()
+
+## A friend's bubble stays off your own pip's head; your own bubble does not avoid it.
+func _player() -> void:
+	var hud := Control.new()
+	hud.size = Vector2(1200, 540)
+	root.add_child(hud)
+	var player := QuickChatPlayer.new()
+	player.hud = hud
+	var head := Rect2(400, 250, 110, 120)
+	player.clear_of = func(slot: String) -> Array: return [head] if slot == "p1" else []
+	var bubble := ChatBubble.make("Wait up!", "mint")
+	hud.add_child(bubble)
+	bubble.set_meta("slot", "p1")
+	var tip: Vector2 = player._placed(Vector2(455, 330), bubble)
+	_check(not Rect2(tip - Vector2(bubble.size.x * 0.5, bubble.size.y), bubble.size).intersects(head), "A friend's bubble never covers your own pip's head")
+	bubble.set_meta("slot", "p0")
+	_check(player._placed(Vector2(455, 330), bubble) == Vector2(455, 330), "Your own bubble stays over your own pip")
+	hud.queue_free()
+
+## The stranger rule line says nothing about numbers; no typed line does.
+func _copy() -> void:
+	_check(PlayerCopy.TYPED_STRANGER_RULES == "No links or contact info here.", "The stranger rule line")
+	var source := FileAccess.get_file_as_string("res://presentation/player_copy.gd")
+	var typed_lines: Array = Array(source.split("\n")).filter(func(line: String) -> bool: return line.begins_with("const TYPED_"))
+	_check(typed_lines.size() > 10 and typed_lines.all(func(line: String) -> bool: return not line.to_lower().contains("number")) and not source.contains("TYPED_ROOM_OFF"), "No typed line mentions numbers, and the unused room line is gone")
+
 func _bubble() -> void:
 	var plain := ChatBubble.make("Wait up!", "peach")
 	var reply := ChatBubble.make("Wait up!", "peach")
 	reply.make_replyable()
-	var taps := [0]
+	var taps := [0, 0]
 	reply.tapped.connect(func() -> void: taps[0] += 1)
-	var tap := InputEventMouseButton.new()
-	tap.button_index = MOUSE_BUTTON_LEFT
-	tap.pressed = true
-	reply._tap_input(tap)
-	_check(reply.size.x > plain.size.x and taps[0] == 1 and plain.mouse_filter == Control.MOUSE_FILTER_IGNORE and reply.mouse_filter == Control.MOUSE_FILTER_STOP, "A friend's line ends in a reply arrow and a tap answers it; a quick line stays untappable")
+	reply.held.connect(func() -> void: taps[1] += 1)
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	reply.gui_input.emit(press)
+	reply.gui_input.emit(release)
+	_check(reply.size.x > plain.size.x and taps == [1, 0] and plain.mouse_filter == Control.MOUSE_FILTER_IGNORE and reply.mouse_filter == Control.MOUSE_FILTER_STOP, "A friend's line ends in a reply arrow and a short press answers it; a quick line stays untappable")
+	# A held press fires once and its release is not a tap (the timer's callback is run by hand: no real waiting).
+	var held := [0, 0]
+	var sample := Control.new()
+	var long_press: RefCounted = LongPress.attach(sample, func() -> void: held[0] += 1, func() -> void: held[1] += 1)
+	long_press.handle(press)
+	long_press._fire(long_press._turn)
+	long_press.handle(release)
+	_check(held == [1, 0] and long_press.fired, "A held press runs once and its release is no tap")
+	long_press.handle(press)
+	var drag := InputEventMouseMotion.new()
+	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
+	drag.position = Vector2(0, 40)
+	long_press.handle(drag)
+	long_press._fire(long_press._turn)
+	long_press.handle(release)
+	_check(held == [1, 0], "A drag cancels both the hold and the tap")
+	reply.set_glow(true)
+	_check(reply.glow, "A bubble being answered glows")
+	sample.free()
 	plain.free()
 	reply.free()
 
@@ -304,6 +376,10 @@ func _game() -> void:
 	var spoken: Array = []
 	var toasts: Array = []
 	var live := [true]
+	var glow: Array = []
+	var cleared: Array = []
+	var blocks := [0]
+	var tick := [0]
 	var game := Game.new()
 	game.service = TypedChat.new(api)
 	game.room_id = ROOM
@@ -319,7 +395,12 @@ func _game() -> void:
 		"parent": func() -> Control: return root_control,
 		"toast": func(line: String) -> void: toasts.append(line),
 		"slots": func() -> Dictionary: return {"mine": "p0", "friend": "p1"},
-		"bubbles": func(slot: String, text: String, on_reply: Callable) -> void: spoken.append([slot, text, on_reply.is_valid()]),
+		"bubbles": func(slot: String, text: String, on_reply: Callable, on_hold: Callable) -> void: spoken.append([slot, text, on_reply.is_valid() and on_hold.is_valid()]),
+		"answering": func(slot: String, on: bool) -> void: glow.append([slot, on]),
+		"clear": func(slot: String) -> void: cleared.append(slot),
+		"block": func() -> void: blocks[0] += 1,
+		"place": func() -> Dictionary: return {"revision": 5, "tick": tick[0]},
+		"revision": func() -> int: return 4,
 		"pick": func(_args: Array) -> bool: return true,
 		"more": func() -> void: pass,
 	}
@@ -341,10 +422,14 @@ func _game() -> void:
 	game.open_reply(TypedChat.messages(ROOM)[0])
 	for _i in 4: await process_frame
 	_check(game.is_open() and game.bar.field.replying() and not game.bar.chips_shown(), "Tapping the friend's bubble opens the same bar, replying")
+	_check(glow == [["p1", true]], "The tapped bubble stays up and glows while the reply is written")
 	api.replies = [_sent_ok(9, "Okay, I am coming")]
 	game.bar.field.input.text = "Okay, I am coming"
+	tick[0] = 37
 	game.bar.field.send_button.pressed.emit()
 	for _i in 6: await process_frame
+	_check(api.sent[-1].body.get("place") == {"revision": 5, "tick": 37}, "A sent line says which turn and tick it was said on")
+	_check(glow[-1] == ["p1", false], "The glow ends when the field closes")
 	_check(spoken[-1] == ["p0", "Okay, I am coming", false] and not game.is_open(), "A sent text is the pip's own bubble and the bar closes")
 	game.open()
 	for _i in 3: await process_frame
@@ -359,6 +444,48 @@ func _game() -> void:
 	game.bar.field.paused_tapped.emit()
 	_check(toasts.size() == 1 and toasts[0].contains("Back on Dec 20") and toasts[0].contains("Quick lines still work"), "A tap on the paused field says why, with the date")
 	game.flow.status = {"age_set": true, "strangers": true, "restricted": {}}
+	# Replay: the friend's line of turn 4 shows at its tick, once, and again when the turn restarts.
+	spoken.clear()
+	var placed := _message(20, "Almost there")
+	placed["place"] = {"revision": 4.0, "tick": 10.0}
+	var stray := _message(21, "Later")
+	stray["place"] = {"revision": 6.0, "tick": 2.0}
+	TypedChat.absorb(ROOM, _view([_message(1, "Wait up!"), _message(9, "Okay, I am coming", true), placed, stray]))
+	game.note_state({"tick": 10})
+	_check(spoken.is_empty(), "A line is not shown before its tick")
+	game.note_state({"tick": 11})
+	game.note_state({"tick": 12})
+	_check(spoken == [["p1", "Almost there", true]], "A friend's typed line shows at the tick it was sent, once")
+	game.note_state({"tick": 1})
+	game.note_state({"tick": 11})
+	_check(spoken.size() == 2, "A restarted turn plays its lines again")
+	_shown_reset(game)
+	spoken.clear()
+	game.tick()
+	_check(spoken.is_empty() or spoken[0][1] != "Almost there", "A line with a replay tick is not shown at once as a live line")
+	# Report: long press opens the sheet; Block asks the screen; Report hides the line and sends it.
+	var message: Dictionary = TypedChat.messages(ROOM).filter(func(m: Dictionary) -> bool: return int(m.id) == 20)[0]
+	game._bubble_id = 20
+	game.report_menu(message)
+	var sheet: Node = hud.find_child("TypedChatActions", true, false)
+	if sheet == null: sheet = root_control.find_child("TypedChatActions", true, false)
+	_check(sheet != null and sheet.find_child("TypedReport", true, false) != null and sheet.find_child("TypedBlock", true, false) != null, "A long press on a friend's line offers Report and Block")
+	sheet.find_child("TypedBlock", true, false).pressed.emit()
+	_check(blocks[0] == 1, "Block asks the screen's block question")
+	await process_frame
+	api.replies = [{"ok": true, "status": 200, "data": {}}]
+	toasts.clear()
+	var reported: bool = await game.flow.report(message, "harassment")
+	_check(reported and TypedChat.messages(ROOM).all(func(m: Dictionary) -> bool: return int(m.id) != 20) and cleared == ["p1"], "A reported line leaves the reporter's screen at once")
+	_check(api.sent[-1].path.ends_with("/chat/report") and api.sent[-1].body.reason == "harassment" and api.sent[-1].body.message_id == 20 and toasts == [PlayerCopy.TYPED_REPORTED], "The report uses the shared reasons and a toast says it was sent")
+	api.replies = [{"ok": false, "status": 0, "code": "no_reply"}]
+	toasts.clear()
+	reported = await game.flow.report(_message(1, "Wait up!"), "spam")
+	var first_key := str(api.sent[-1].body.idempotency_key)
+	_check(not reported and toasts == [PlayerCopy.TYPED_REPORT_FAILED] and TypedChat.messages(ROOM).any(func(m: Dictionary) -> bool: return int(m.id) == 1), "A report with no answer shows the line again and says so")
+	api.replies = [{"ok": true, "status": 200, "data": {}}]
+	await game.flow.report(_message(1, "Wait up!"), "spam")
+	_check(str(api.sent[-1].body.idempotency_key) == first_key, "The retry uses the same key, so it lands once")
 	live[0] = false
 	game.close()
 	game.open()

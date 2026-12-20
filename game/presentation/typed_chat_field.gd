@@ -195,7 +195,7 @@ func _shield_icon() -> Control:
 	icon.offset_right = -side * 0.4 + 8.0
 	icon.offset_top = -22.0
 	icon.offset_bottom = 22.0
-	icon.accessibility_name = PlayerCopy.TYPED_SHIELD_TOAST
+	icon.accessibility_name = PlayerCopy.TYPED_STRANGER_RULES
 	icon.mouse_filter = Control.MOUSE_FILTER_STOP
 	icon.draw.connect(func() -> void:
 		var c := icon.size * 0.5

@@ -7,6 +7,7 @@ extends Control
 ## skips, and nothing runs per frame except a following bubble.
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const Art = preload("res://presentation/empty_state_art.gd")
+const LongPress = preload("res://presentation/long_press.gd")
 var _font: FontVariation
 const SCRIPT_PATH := "res://presentation/chat_bubble.gd"
 const FILL := Color("fff6e2")
@@ -28,9 +29,14 @@ var color := "peach"
 var tail := TAIL_DOWN
 var font_size := 26
 var follow: Callable
-## A friend's typed line you can answer: a small reply arrow ends the bubble and a tap on the bubble emits `tapped`.
+## A friend's typed line you can answer: a small reply arrow ends the bubble and a tap on the bubble emits `tapped`, a long press `held`.
 var replyable := false
+## The bubble being answered: a gold ring around it (board 1c) while the reply field is open.
+var glow := false
+const GLOW := Color("f2b64b")
 signal tapped
+## A press held on the same bubble (Report and Block).
+signal held
 var _pad := Vector2(18, 10)
 var _dot := 12.0
 var _reach := 10.0
@@ -99,13 +105,13 @@ func _reply_room() -> float:
 func make_replyable() -> void:
 	replyable = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	gui_input.connect(_tap_input)
+	LongPress.attach(self, held.emit, tapped.emit)
 	_fit()
 
-func _tap_input(event: InputEvent) -> void:
-	if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
-		tapped.emit()
-		accept_event()
+func set_glow(on: bool) -> void:
+	if glow == on: return
+	glow = on
+	queue_redraw()
 
 ## Changes which edge the tail is on, and refits.
 func set_tail(kind: int) -> void:
@@ -216,6 +222,10 @@ func _draw() -> void:
 	elif tail == TAIL_LEFT:
 		var y := size.y * 0.5
 		points = PackedVector2Array([Vector2(body.position.x + 1.0, y - _reach * 0.8), Vector2(1.5, y), Vector2(body.position.x + 1.0, y + _reach * 0.8)])
+	if glow:
+		var ring := ControlTheme.rounded(Color(GLOW, 0.14), radius + 8, GLOW)
+		ring.set_border_width_all(4)
+		draw_style_box(ring, body.grow(8.0))
 	draw_style_box(look, body)
 	if not points.is_empty():
 		draw_colored_polygon(points, FILL)
@@ -255,13 +265,14 @@ func _process(_delta: float) -> void:
 ## A level bubble over `parent` (the HUD), its tail's tip at `at`, following `follow`
 ## (Callable() -> Vector2 or null, as EndReactions.point_above) while it lives:
 ## pops in, stays `hold` seconds, fades, and is freed. Reduce motion: no pop.
-static func pop(parent: Control, at: Vector2, line: String, spirit_color: String, settings: Dictionary = {}, hold: float = SECONDS, follow_point: Callable = Callable(), on_reply: Callable = Callable()) -> Control:
+static func pop(parent: Control, at: Vector2, line: String, spirit_color: String, settings: Dictionary = {}, hold: float = SECONDS, follow_point: Callable = Callable(), on_reply: Callable = Callable(), on_hold: Callable = Callable()) -> Control:
 	if not is_instance_valid(parent) or line.is_empty(): return null
 	var bubble = make(line, spirit_color)
 	bubble.name = "ChatBubble"
 	if on_reply.is_valid():
 		bubble.make_replyable()
 		bubble.tapped.connect(on_reply)
+		if on_hold.is_valid(): bubble.held.connect(on_hold)
 	bubble.position = at - Vector2(bubble.size.x * 0.5, bubble.size.y)
 	bubble.follow = follow_point
 	bubble.set_process(follow_point.is_valid())
@@ -274,4 +285,5 @@ static func pop(parent: Control, at: Vector2, line: String, spirit_color: String
 	fade.tween_interval(hold)
 	fade.tween_property(bubble, "modulate:a", 0.0, 0.3)
 	fade.tween_callback(bubble.queue_free)
+	bubble.set_meta("fade", fade)
 	return bubble

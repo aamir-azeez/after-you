@@ -127,6 +127,20 @@ static func hide_local(room_id: String, message_id: int) -> void:
 	if not _rooms.has(room_id): return
 	_rooms[room_id].hidden[message_id] = true
 
+## A report that did not go out: the message shows again (its report key is kept by the screen for the retry).
+static func unhide_local(room_id: String, message_id: int) -> void:
+	if _rooms.has(room_id): _rooms[room_id].hidden.erase(message_id)
+
+## Whether a message was sent during turn `revision` at a tick (its bubble belongs in that turn's replay, not at once).
+static func is_replay_line(message: Dictionary, revision: int) -> bool:
+	var place: Variant = message.get("place")
+	return place is Dictionary and place.has("tick") and int(place.revision) == revision
+
+## The friend's lines of turn `revision` placed at or before `tick`, in the order they were sent (hidden ones left out).
+static func replay_lines(room_id: String, revision: int, tick: int) -> Array:
+	return messages(room_id).filter(func(message: Dictionary) -> bool:
+		return not bool(message.get("mine", false)) and is_replay_line(message, revision) and int(message.place.tick) <= tick)
+
 static func forget(room_id: String) -> void:
 	_rooms.erase(room_id)
 

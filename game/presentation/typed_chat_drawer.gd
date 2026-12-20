@@ -8,6 +8,8 @@ const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Rules = preload("res://presentation/typed_chat_rules.gd")
 const Field = preload("res://presentation/typed_chat_field.gd")
+const LongPress = preload("res://presentation/long_press.gd")
+const Safety = preload("res://presentation/typed_chat_safety.gd")
 const CHAT_ICON = preload("res://assets/ui/chat.svg")
 const PANEL := Color("12302d")
 const EDGE := Color("2c5a52")
@@ -23,6 +25,8 @@ signal closed
 var flow: RefCounted
 var partner := ""
 var reduced_motion := false
+## Callable(): the screen's own block question for this room's friend (the sheet's Block).
+var block: Callable
 var field: Field
 var _panel: PanelContainer
 var _tab: Button
@@ -37,6 +41,7 @@ var _poll := 0.0
 var _swipe_from := Vector2.ZERO
 var _swiping := false
 var _tween: Tween
+var _sheet: CanvasLayer
 
 func _init() -> void:
 	name = "TypedChatDrawer"
@@ -51,6 +56,7 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	_seen = flow.drawer_seen
 	var start_open: bool = flow.drawer_open
 	flow.status_changed.connect(apply_mode)
+	flow.messages_changed.connect(_refresh_messages)
 	_panel = PanelContainer.new()
 	_panel.name = "DrawerPanel"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -85,7 +91,7 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	field.narrow()
 	_panel.clip_contents = true
 	field.submitted.connect(_send)
-	field.shield_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(PlayerCopy.TYPED_SHIELD_TOAST))
+	field.shield_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(PlayerCopy.TYPED_STRANGER_RULES))
 	field.paused_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(field.paused_note()))
 	_strip = Control.new()
 	_strip.name = "DrawerEdge"
@@ -337,10 +343,19 @@ func _message_row(message: Dictionary) -> Control:
 	label.add_theme_color_override("font_color", Color("eceddb") if mine else ChatBubble.INK)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(label)
+	# A long press on the friend's line offers Report and Block (PASS: a drag over it still scrolls the list).
+	if not mine:
+		pill.mouse_filter = Control.MOUSE_FILTER_PASS
+		LongPress.attach(pill, report_menu.bind(message))
 	pill.custom_minimum_size.x = 0
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	row.add_child(pill)
 	return row
+
+## Report and Block for one of the friend's messages.
+func report_menu(message: Dictionary) -> void:
+	if is_instance_valid(_sheet): return
+	_sheet = Safety.open(self, flow, message, partner, block)
 
 func _scroll_down() -> void:
 	if is_instance_valid(_scroll): _scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)

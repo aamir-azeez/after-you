@@ -79,6 +79,7 @@ const TurnTries = preload("res://services/turn_tries.gd")
 const EndReactionScreen = preload("res://presentation/end_reaction_screen.gd")
 const RunReactions = preload("res://presentation/run_reactions.gd")
 const RunReactionPlayer = preload("res://presentation/run_reaction_player.gd")
+const EndReactions = preload("res://presentation/end_reactions.gd")
 const QuickChat = preload("res://services/quick_chat.gd")
 const QuickChatPlayer = preload("res://presentation/quick_chat_player.gd")
 const QuickChatPicker = preload("res://presentation/quick_chat_picker.gd")
@@ -1221,6 +1222,7 @@ func _add_typed_drawer() -> void:
 		_typed_page.card_parent = func() -> Control: return overlay
 	var drawer := TypedChatDrawer.new()
 	drawer.reduced_motion = bool(settings.get("reduced_motion", false))
+	drawer.block = _open_block
 	overlay.add_child(drawer)
 	drawer.build(_typed_page, _waiting_partner_name(room))
 	_typed_page.refresh()
@@ -2195,6 +2197,7 @@ func _advance_watch(_input: Dictionary) -> void:
 	_note_throw_wind(state)
 	_note_sleep(state)
 	_chat().note_state(state)
+	_typed_note(state)
 
 ## The playback is over: this turn's own live simulation, built at the
 ## hand-off, takes over in that same world. The friend's pip becomes the
@@ -2608,6 +2611,7 @@ func advance_input(input: Dictionary) -> void:
 	_note_throw_wind(state)
 	_note_sleep(state)
 	_chat().note_state(state)
+	_typed_note(state)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:
@@ -3313,7 +3317,18 @@ func _chat() -> RefCounted:
 	chat_player.hud = hud
 	chat_player.settings = settings
 	chat_player.avoid = _chat_avoid
+	chat_player.clear_of = _chat_clear_of
 	return chat_player
+
+## Your own pip's head and body in the HUD's space, for a friend's bubble to stay off (the same placement as the controls');
+## your own bubble belongs over it, so it has none.
+func _chat_clear_of(slot: String) -> Array:
+	var own := str(sim.active_slot)
+	if slot == own or not is_instance_valid(world) or not world.get("actors") is Dictionary: return []
+	var top: Variant = EndReactions.point_above(world.camera, world.actors.get(own), hud, 1.7)
+	var foot: Variant = EndReactions.point_above(world.camera, world.actors.get(own), hud, 0.0)
+	if not top is Vector2 or not foot is Vector2: return []
+	return [Rect2(Vector2(top.x - 55.0, top.y), Vector2(110.0, maxf(foot.y - top.y, 1.0)))]
 
 ## What a bubble must stay clear of: the HUD's controls and the world's label bubbles, in the HUD's space.
 func _chat_avoid() -> Array:
@@ -3353,12 +3368,28 @@ func _typed() -> Node:
 		"slots": func() -> Dictionary:
 			# The pip this phone moves in this turn, and the friend's replayed one (not the room seat: open turns swap them).
 			return {"mine": str(sim.active_slot), "friend": str(sim.memory_slot)},
-		"bubbles": func(slot: String, text: String, on_reply: Callable) -> void: _chat().show_text(slot, text, on_reply),
+		"bubbles": func(slot: String, text: String, on_reply: Callable, on_hold: Callable) -> void: _chat().show_text(slot, text, on_reply, on_hold),
+		"clear": func(slot: String) -> void: _chat().clear(slot),
+		"block": _open_block,
+		"place": func() -> Dictionary: return {"revision": int(journey.snapshot().get("revision", 0)), "tick": int(sim.tick)},
+		"revision": _typed_replay_revision,
+		"answering": func(slot: String, on: bool) -> void: _chat().answering(slot, on),
 		"pick": _typed_chip,
 		"more": _open_picker,
 	}
 	add_child(_typed_game)
 	return _typed_game
+
+## The room revision of the friend's turn being replayed now: a turn sent from revision R is accepted as R + 1, and the
+## friend's replay plays on that room. -1 without one.
+func _typed_replay_revision() -> int:
+	var revision := int(journey.snapshot().get("revision", 0)) - 1
+	return revision if revision >= 0 else -1
+
+## The friend's typed lines of a replayed turn, each on its tick (after the quick lines).
+func _typed_note(state: Dictionary) -> void:
+	if online_session == null or not RoomsApi.typed_chat_supported or not ("chat_enabled" in sim and bool(sim.chat_enabled)): return
+	_typed().note_state(state)
 
 ## A quick chip on the typed bar goes the way the picker's lines do (its cooldown and cap say why with a toast).
 func _typed_chip(args: Array) -> bool:
