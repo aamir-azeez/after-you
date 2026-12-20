@@ -18,6 +18,8 @@ const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RoomCardMenu = preload("res://presentation/room_card_menu.gd")
 const REMOVE_ICON = preload("res://assets/ui/social/trash.svg")
+## The queue row's button that opens its levels again.
+const QUEUE_LEVELS_ICON = preload("res://assets/ui/social/pencil-simple.svg")
 const MENU_ICON = preload("res://assets/ui/room/dots.svg")
 const HIDE_ICON = preload("res://assets/ui/room/eye-off.svg")
 const LEAVE_ICON = preload("res://assets/ui/room/door-exit.svg")
@@ -46,10 +48,14 @@ const ROOM_ACTION_WIDTH := 96.0
 ## The two columns' shares: the rooms list is the narrow one, so the levels panel has room.
 const LEFT_RATIO := 1.0
 const RIGHT_RATIO := 1.4
-## With the match queue on, the rooms column keeps the width a queue row needs, whether or not a queue is
-## waiting, so the levels panel beside it never narrows when a queue is joined, changes or is left.
+## With the match queue on, the rooms column is this wide whether or not a queue is waiting (it no longer
+## shares the width), so the levels panel beside it is as wide as it can be and never moves when a queue is
+## joined, changes or is left.
 ## test_queue.gd checks a queue row at its longest words is no wider than this.
-const QUEUE_LEFT_MIN := 700.0
+const QUEUE_LEFT_MIN := 470.0
+## A queue row's picture, and its title's size.
+const QUEUE_THUMB := Vector2(112,76)
+const QUEUE_TITLE_SIZE := 24
 const SURFACE := Color("1b4941")
 signal closed
 ## Taps pass the control they came from, so the app's busy-tap gate can label it.
@@ -294,7 +300,7 @@ func _ready() -> void:
 	_build_host_panel(heading_font)
 	SafeArea.watch(self,_layout_safe_area)
 	_layout_safe_area()
-	_rooms_column.custom_minimum_size.x = QUEUE_LEFT_MIN if queue_on else 0.0
+	_fit_rooms_column()
 	_render()
 
 func _build_host_panel(heading_font: FontVariation) -> void:
@@ -480,7 +486,7 @@ func set_queue(on: bool, entries: Array, limit: int, energy: bool = false) -> vo
 	queue_energy = energy
 	if not is_instance_valid(_switch_row): return
 	_switch_row.visible = on
-	_rooms_column.custom_minimum_size.x = QUEUE_LEFT_MIN if on else 0.0
+	_fit_rooms_column()
 	if not changed: return
 	_apply_side()
 	_render()
@@ -614,6 +620,14 @@ func _fit_hero() -> void:
 		target = minf(target,_right_scroll.size.y - others)
 	_hero.custom_minimum_size.y = clampf(target,110.0,220.0)
 
+## With the queue on the rooms column is QUEUE_LEFT_MIN wide and the levels panel takes the rest (a narrow
+## window shares the width as before, never below that); stacked on a phone it is full width as always.
+func _fit_rooms_column() -> void:
+	if not is_instance_valid(_rooms_column): return
+	var fixed := queue_on and not _stacked
+	_rooms_column.custom_minimum_size.x = QUEUE_LEFT_MIN if fixed else 0.0
+	_rooms_column.size_flags_horizontal = Control.SIZE_FILL if fixed and not _compact else Control.SIZE_EXPAND_FILL
+
 func _layout_safe_area() -> void:
 	if not is_instance_valid(_margin): return
 	var rect := get_viewport().get_visible_rect()
@@ -624,6 +638,7 @@ func _layout_safe_area() -> void:
 	_stacked = stacked
 	_body.vertical = stacked
 	_body.add_theme_constant_override("separation",12 if compact else 22)
+	_fit_rooms_column()
 	var side := SafeArea.centred(safe.size.x,1480,18)
 	# The hub keeps a phone's height on a tall screen; the chapter picker
 	# shares this margin and keeps the full height for more rows.
@@ -1030,9 +1045,14 @@ func _queue_rows() -> bool:
 
 ## The square trash button of a room row and a queue row: the secondary look with its icon kept large.
 func _trash_button(tooltip: String) -> Button:
-	var remove := Button.new()
+	var remove := _square_button(REMOVE_ICON,tooltip)
 	remove.name = "RemoveRoom"
-	remove.icon = REMOVE_ICON
+	return remove
+
+## A 50px square secondary button with only an icon (the name is its tooltip and screen-reader name).
+func _square_button(icon: Texture2D, tooltip: String) -> Button:
+	var remove := Button.new()
+	remove.icon = icon
 	remove.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	remove.expand_icon = true
 	remove.add_theme_constant_override("icon_max_width",22)
@@ -1066,49 +1086,51 @@ func _add_queue_row(entry: Dictionary) -> PanelContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation",12)
 	card.add_child(row)
-	row.add_child(QueueKit.collage(entry.levels,Vector2(154,96),0))
+	var collage := QueueKit.collage(entry.levels,QUEUE_THUMB,10)
+	collage.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(collage)
 	var details := VBoxContainer.new()
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	details.add_theme_constant_override("separation",4)
+	details.add_theme_constant_override("separation",5)
 	details.clip_contents = true
 	row.add_child(details)
-	var title_row := HBoxContainer.new()
-	title_row.add_theme_constant_override("separation",10)
-	details.add_child(title_row)
+	# The title keeps the room of its own words; the Public tag and the chips sit under it, stacked, so the
+	# row stays narrow and the levels panel beside it keeps its width.
 	var heading := Label.new()
 	heading.name = "QueueTitle"
 	heading.text = PlayerCopy.QUEUE_WAITING
 	if _heading_font != null: heading.add_theme_font_override("font",_heading_font)
-	heading.add_theme_font_size_override("font_size",24)
-	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_theme_font_size_override("font_size",QUEUE_TITLE_SIZE)
 	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	title_row.add_child(heading)
-	title_row.add_child(_tag(PlayerCopy.QUEUE_PUBLIC,"PublicTag"))
-	# The two chips keep the room of their longest words (a wait that arrives or changes, "On hold", two-digit
+	heading.custom_minimum_size.x = ceilf(heading.get_theme_font("font").get_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,QUEUE_TITLE_SIZE).x) + 2.0
+	details.add_child(heading)
+	# The chips keep the room of their longest words (a wait that arrives or changes, "On hold", two-digit
 	# counts), so the buttons at the row's right end never move.
-	var chips := HBoxContainer.new()
-	chips.add_theme_constant_override("separation",8)
-	details.add_child(chips)
+	var tags := HBoxContainer.new()
+	tags.add_theme_constant_override("separation",8)
+	details.add_child(tags)
+	tags.add_child(_tag(PlayerCopy.QUEUE_PUBLIC,"PublicTag"))
 	var levels_chip := _chip(QueueKit.levels_text(entry.levels.size()),true,"QueueLevels")
-	var wait_chip := _chip(QueueKit.status_text(entry),false,"QueueWait")
-	chips.add_child(levels_chip)
-	chips.add_child(wait_chip)
+	tags.add_child(levels_chip)
 	QueueKit.reserve(levels_chip.get_child(0) as Label,QueueKit.levels_samples())
+	var wait_chip := _chip(QueueKit.status_text(entry),false,"QueueWait")
+	wait_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	details.add_child(wait_chip)
 	QueueKit.reserve(wait_chip.get_child(0) as Label,QueueKit.status_samples())
-	var levels := Button.new()
+	# Two small squares in a stack: change the levels (the pencil), leave (the trash).
+	var buttons := VBoxContainer.new()
+	buttons.add_theme_constant_override("separation",6)
+	buttons.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(buttons)
+	var levels := _square_button(QUEUE_LEVELS_ICON,PlayerCopy.QUEUE_LEVELS_BUTTON)
 	levels.name = "QueueLevelsButton"
-	levels.text = PlayerCopy.QUEUE_LEVELS_BUTTON
-	levels.custom_minimum_size = Vector2(132,50)
-	levels.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	levels.mouse_filter = Control.MOUSE_FILTER_PASS
-	_secondary(levels)
 	levels.pressed.connect(func(): queue_levels_requested.emit(entry))
-	row.add_child(levels)
+	buttons.add_child(levels)
 	var leave := _trash_button(PlayerCopy.QUEUE_LEAVE)
 	leave.name = "QueueLeave"
 	leave.pressed.connect(func(): _ask_queue_leave(entry,leave))
-	row.add_child(leave)
+	buttons.add_child(leave)
 	return card
 
 ## Leave this queue? The same confirm card as closing a room.

@@ -191,7 +191,7 @@ func _entries() -> void:
 	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "bogus", "levels": ["a"]}).is_empty(), "An unknown state is no entry")
 	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "matched", "levels": ["a"]}).is_empty(), "A matched entry needs its match")
 	_check(QueueClient.valid_entry({"entry_id": "e1", "state": "waiting", "levels": ["a"]}).wait_s == -1, "No wait sent reads as unknown")
-	_check(QueueKit.wait_text(180) == "about 3 min" and QueueKit.wait_text(30) == PlayerCopy.QUEUE_WAIT_SHORT and QueueKit.wait_text(-1) == PlayerCopy.QUEUE_WAIT_NONE, "The shortest wait reads in minutes")
+	_check(QueueKit.wait_text(180) == "3 min" and QueueKit.wait_text(30) == PlayerCopy.QUEUE_WAIT_SHORT and QueueKit.wait_text(-1) == PlayerCopy.QUEUE_WAIT_NONE, "The shortest wait reads in minutes")
 	_check(QueueKit.leave_refusal("queue_matching") == PlayerCopy.QUEUE_MATCHING and QueueKit.leave_refusal("") == PlayerCopy.QUEUE_FAILED, "Leave during a match being made says so")
 	_check(QueueKit.join_refusal("queue_full", 5) == PlayerCopy.QUEUE_SERVICE_FULL and QueueKit.join_refusal("duels_busy", 5) == PlayerCopy.QUEUE_SERVICE_FULL, "A full queue service says so")
 
@@ -480,7 +480,7 @@ func _duels_screen() -> void:
 			continue
 		_check(card != null, "Queue on: the card is in Your duels")
 		var words := _text_of(card)
-		_check(words.contains(PlayerCopy.QUEUE_WAITING) and words.contains("4 levels") and words.contains("Shortest wait") and words.contains("about 3 min"), "The card says Waiting for a match, 4 levels and the shortest wait: " + words)
+		_check(words.contains(PlayerCopy.QUEUE_WAITING) and words.contains("4 levels") and words.contains("Shortest wait") and words.contains("3 min"), "The card says Waiting for a match, 4 levels and the shortest wait: " + words)
 		var other := screen.root.find_child("Queue_q2", true, false)
 		_check(other != null and _text_of(other).contains("1 level") and _text_of(other).contains(PlayerCopy.QUEUE_WAIT_NONE), "A queue with no wait known says so")
 		var chip := screen.root.find_child("QueueCountLabel", true, false) as Label
@@ -574,10 +574,10 @@ func _hub() -> void:
 			hub.queue_free()
 			continue
 		var row_words := _text_of(row)
-		_check(row_words.contains(PlayerCopy.QUEUE_WAITING) and row_words.contains("2 levels") and row_words.contains("about 4 min") and row_words.contains(PlayerCopy.QUEUE_PUBLIC), "The row says Waiting for a match, 2 levels, the shortest wait and Public: " + row_words)
+		_check(row_words.contains(PlayerCopy.QUEUE_WAITING) and row_words.contains("2 levels") and row_words.contains("4 min") and row_words.contains(PlayerCopy.QUEUE_PUBLIC), "The row says Waiting for a match, 2 levels, the shortest wait and Public: " + row_words)
 		_check(row.get_index() == 0 and (row.get_parent() as Node).get_child(1).name != "Queue_q1", "The queue row is first")
 		var levels := row.find_child("QueueLevelsButton", true, false) as Button
-		_check(levels != null and levels.text == "Levels" and levels.custom_minimum_size == Vector2(132, 50), "The main button reads Levels in the room row's size")
+		_check(levels != null and levels.icon != null and levels.text.is_empty() and levels.accessibility_name == "Levels" and levels.custom_minimum_size == Vector2(50, 50), "The Levels button is a small square pencil, named Levels")
 		var trash := row.find_child("QueueLeave", true, false) as Button
 		_check(trash != null and trash.custom_minimum_size == Vector2(50, 50) and trash.icon != null, "The trash button keeps the row's shape")
 		levels.pressed.emit()
@@ -613,17 +613,24 @@ func _same_rects(first: Dictionary, now: Dictionary, state: String) -> void:
 		var same: bool = (first[name] as Rect2).is_equal_approx(now[name])
 		_check(same and (first[name] as Rect2).size != Vector2.ZERO, "Nothing moves (%s): %s was %s, is %s" % [state, name, first[name], now[name]])
 
+## The right panel (title, Public or Host, every level, Queue, the invitation code) needs no scrolling.
+func _right_fits(hub: Node, state: String) -> void:
+	var scroll: ScrollContainer = hub._right_scroll
+	var need: float = hub._right_column.get_combined_minimum_size().y
+	_check(need <= scroll.size.y + 0.5 and not scroll.get_v_scroll_bar().visible, "The right panel does not scroll (%s): it needs %s of %s" % [state, need, scroll.size.y])
+
 ## Nothing on the queue screens moves or resizes between joining, waiting, the estimate arriving or changing,
 ## a hold, and leaving: the longest and shortest wait words, one and many levels, at two screen sizes.
 func _stable_layout() -> void:
 	var keys: Array = Registry.keys()
+	# Every current level, as the pick shows them: the last three locked (grey), the rest open.
 	var chapters: Array[Dictionary] = []
-	for index in range(3):
-		chapters.append({"key": str(keys[index]), "title": "Level %d" % index, "stage_count": 2, "unlock_reason": ""})
+	for index in range(keys.size()):
+		chapters.append({"key": str(keys[index]), "title": str(Registry.descriptor(str(keys[index])).title), "stage_count": 2, "unlock_reason": "Finish the level before." if index >= keys.size() - 3 else ""})
 	# Wait seconds: none, short, one minute, an ordinary and the widest minute counts, an hour; then a hold.
 	var states: Array = [["no estimate", -1, "waiting", 1], ["short", 30, "waiting", 1], ["one minute", 60, "waiting", 2], ["4 min", 240, "waiting", 2], ["59 min", 3540, "waiting", 12],
 		["58 min", 3480, "waiting", 3], ["over an hour", 9000, "waiting", 1], ["hold", 60, "paused", 2], ["many levels", 120, "waiting", 20], ["no estimate again", -1, "waiting", 1]]
-	for size: Vector2i in [Vector2i(1280, 720), Vector2i(960, 540)]:
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1560, 720), Vector2i(960, 540)]:
 		root.size = size
 		await _frames(2)
 		# Play with a friend, Public side.
@@ -638,6 +645,7 @@ func _stable_layout() -> void:
 		await _frames(3)
 		var picker_names := ["QueueSwitch", "Switch_Public", "Switch_Host", "QueueGo"]
 		var picker_first := _rects(hub, picker_names)
+		_right_fits(hub, "no queue at %s" % [size])
 		var row_names := ["Queue_q1", "QueueTitle", "PublicTag", "QueueLevels", "QueueWait", "QueueLevelsButton", "QueueLeave"]
 		var row_first := {}
 		for state: Array in states:
@@ -655,6 +663,7 @@ func _stable_layout() -> void:
 			_same_rects(picker_first, _rects(hub, picker_names), "the pick beside the row at %s, %s" % [size, state[0]])
 			_check((row_first["Queue_q1"] as Rect2).size == (now["Queue_q1"] as Rect2).size and (row_first["QueueWait"] as Rect2).size == (now["QueueWait"] as Rect2).size and (row_first["QueueLevels"] as Rect2).size.x > 0.0,
 				"The row and its wait chip keep their size at %s, %s" % [size, state[0]])
+			_right_fits(hub, "%s at %s" % [state[0], size])
 			var card := hub.find_child("Queue_q1", true, false) as Control
 			_check(card != null and card.get_combined_minimum_size().x <= Hub.QUEUE_LEFT_MIN, "A queue row at its longest words fits the reserved width at %s, %s: %s" % [size, state[0], card.get_combined_minimum_size().x if card != null else -1.0])
 			var right_edge: float = (now["QueueLeave"] as Rect2).end.x
@@ -662,6 +671,7 @@ func _stable_layout() -> void:
 		hub.set_queue(true, [], 5, true)
 		await _frames(3)
 		_same_rects(picker_first, _rects(hub, picker_names), "the pick after leaving, %s" % [size])
+		_right_fits(hub, "after leaving at %s" % [size])
 		hub.queue_free()
 		# Duels lobby card.
 		var screen := DuelsScreen.new()

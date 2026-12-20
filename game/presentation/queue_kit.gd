@@ -36,7 +36,7 @@ static func join_refusal(code: String, limit: int, server_line: String = "") -> 
 static func leave_refusal(code: String) -> String:
 	return PlayerCopy.QUEUE_MATCHING if code == "queue_matching" else PlayerCopy.QUEUE_FAILED
 
-## "about 3 min", "under a minute", "over an hour", or three quiet dots while no wait is known yet.
+## "3 min", "under a minute", "over an hour", or three quiet dots while no wait is known yet.
 static func wait_text(wait_s: int) -> String:
 	if wait_s < 0: return PlayerCopy.QUEUE_WAIT_NONE
 	if wait_s < 60: return PlayerCopy.QUEUE_WAIT_SHORT
@@ -109,7 +109,7 @@ static func count_chip(held: int, limit: int, known: bool = true) -> Control:
 	line.add_child(label)
 	return chip
 
-## A paused queue's or a waiting one's status chip for a row: "Wait: about 4 min", or "On hold".
+## A paused queue's or a waiting one's status chip for a row: "Wait: 4 min", or "On hold".
 static func status_text(entry: Dictionary) -> String:
 	if entry.state == "paused": return PlayerCopy.QUEUE_HOLD_SHORT
 	return PlayerCopy.QUEUE_WAIT_LINE % wait_text(int(entry.wait_s))
