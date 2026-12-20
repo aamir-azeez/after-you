@@ -8,8 +8,8 @@ const SkinPattern = preload("res://presentation/kit/skin_pattern.gd")
 
 const CLAY := Color("dbab91")
 const CREAM := Color("eee5d2")
-const MINT := Color("9fc5b4")
-const PLUM := Color("89778d")
+const MINT := Color("f0cfa0")
+const PLUM := Color("9a7478")
 const RECIPE := {
 	"id": "patchwork",
 	"head": {
@@ -19,7 +19,7 @@ const RECIPE := {
 			{"points": [Vector2(-0.4, 0.43), Vector2(0.22, 0.48), Vector2(0.49, 0.77), Vector2(0.48, 1.4), Vector2(-0.4, 1.4)], "color": MINT, "wander": 0.02},
 			{"points": [Vector2(0.59, 0.64), Vector2(1.4, 0.42), Vector2(1.4, 1.4), Vector2(0.47, 1.4)], "color": PLUM, "wander": 0.02},
 			# The top's back half, so the top reads as patchwork (clay, cream, plum) from the chapters' high cameras.
-			{"points": [Vector2(-0.4, -1.4), Vector2(1.4, -1.4), Vector2(1.4, -0.7), Vector2(0.42, -0.62), Vector2(-0.4, -0.55)], "color": PLUM, "wander": 0.02},
+			{"points": [Vector2(-0.4, -1.4), Vector2(1.4, -1.4), Vector2(1.4, -0.45), Vector2(0.42, -0.4), Vector2(-0.4, -0.33)], "color": PLUM, "wander": 0.02},
 		],
 	},
 	"body": {
@@ -31,6 +31,11 @@ const RECIPE := {
 		],
 	},
 	"feet": [MINT, PLUM],
+	"friend": {
+		"dbab91": "a9d2c2",
+		"f0cfa0": "7fb8a6",
+		"9a7478": "6f9a94",
+	},
 }
 
 static func wear(look: RefCounted) -> void:

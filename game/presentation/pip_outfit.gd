@@ -143,6 +143,11 @@ func apply_art(art: Script) -> void:
 func body_color() -> Color:
 	return spirit.face_art.body
 
+## True for the partner's mint pip: a skin shows its `friend` colour map on it
+## (kit/skin_pattern.gd), in every place this pip is drawn.
+func is_friend() -> bool:
+	return body_color().is_equal_approx(Look.MINT)
+
 # --- For art scripts -----------------------------------------------------
 
 func head() -> Node3D:
