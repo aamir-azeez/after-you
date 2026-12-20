@@ -21,7 +21,7 @@ import type { Outcome } from "../src/protocol";
 type Account = { player_id: string; device_token: string; recovery_code: string };
 type Reply = MutationV2 & { pollen?: PollenReceipt | { schema_version: 1; pending: true } | { schema_version: 1; stage_pay: true } };
 const SECRET = "synthetic-pollen-secret-for-tests-only-0001";
-const STAGES = { features: ["POLLEN_EARN", "STAGE_POLLEN"], POLLEN_SECRET: SECRET }, ASK = { [POLLEN_HEADER]: "1", ...POLLEN_CLIENT };
+const STAGES = { features: ["POLLEN_EARN", "STAGE_POLLEN", "PLAYER_STATS", "PLAYER_LEVELS"], POLLEN_SECRET: SECRET }, ASK = { [POLLEN_HEADER]: "1", ...POLLEN_CLIENT };
 const DAY = 86_400_000;
 const [{ a: firstA, b: firstB, checkpoint: middle }, { a: secondA, b: secondB, checkpoint: final }] = RELAY_STAGES;
 const key = () => crypto.randomUUID();
@@ -94,6 +94,21 @@ describe("stage pay through the Worker", () => {
     expect(hostWallet.balance).toBe(bloomed(theirs.turn));
     // A phone that does not ask for Pollen reads the room as before.
     expect(await (await call(`/v2/rooms/${current.room_id}`, "GET", host, undefined, env, {})).json()).not.toHaveProperty("pollen");
+  });
+  it("gives the partner the stage's XP with its Pollen on their next room read and on a claim", async () => {
+    const host = await create(), guest = await create();
+    let current = await room(host, guest);
+    current = (await turn(current, host, firstA, undefined, { tries: 1 })).room;
+    const closed = receipt(await turn(current, guest, firstB, middle, { tries: 1 }));
+    expect(closed.xp).toMatchObject({ gain: expect.any(Number) });
+    expect(closed.xp!.gain).toBeGreaterThan(0);
+    const read = await (await call(`/v2/rooms/${current.room_id}`, "GET", host)).json<{ pollen?: { stages: Record<string, PollenReceipt> } }>();
+    const theirs = read.pollen!.stages[firstB.recording_hash];
+    expect(theirs.turn).toMatchObject({ stage: true });
+    expect(theirs.xp).toMatchObject({ gain: closed.xp!.gain, total: closed.xp!.gain });
+    const claim = { schema_version: 1, claims: [{ room_id: current.room_id, recording_hash: firstB.recording_hash }] };
+    const claimed = await (await call("/v1/pollen/turn-claims", "POST", host, claim)).json<{ results: { receipt?: PollenReceipt }[] }>();
+    expect(claimed.results[0].receipt!.xp).toMatchObject({ gain: closed.xp!.gain });
   });
   it("credits a stage once per member on a retried commit and on either member's claim", async () => {
     const host = await create(), guest = await create();

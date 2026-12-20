@@ -31,7 +31,7 @@ import { purse } from "./pollen/currency";
 import type { ProfileSource } from "./profile";
 import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
 import { applyDisplayName, clearDisplayNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
-import { creditClear, creditRepeatPollen, creditSoloClear, creditTurn, dropWallet, stageReceipts, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
+import { creditClear, creditRepeatPollen, creditSoloClear, creditTurn, dropWallet, keepClaimXp, stageReceipts, turnClaimKey, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
 import { dropStats, duelWinXp, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
@@ -616,7 +616,8 @@ export class Player extends DurableObject<Env> {
     // A credit that answered ok had valid facts (wallet.ts validTurnFacts); a turn made alone counts for nothing here.
     const turn = facts as TurnFacts;
     const xp = credited.ok && turn.together ? this.stats(now => noteTurn(this.ctx.storage, turn, now, turn.complete ? { level_id: turn.level_id, ...(runTicks !== undefined ? { run_ticks: runTicks } : {}) } : undefined, this.levelsOn())) : null;
-    return this.withXp(credited, xp);
+    // The partner's phone reads this stage's receipt later (stageReceipts), so the XP is kept with the Pollen.
+    return this.withXp(credited, credited.ok && xp && turn.stage === true ? keepClaimXp(this.ctx.storage, turnClaimKey(turn.room_id, turn.recording_hash), xp) : xp);
   }
   /**
    * Binding only: a first clear made together, from the facts of the turn that finished the chapter.
