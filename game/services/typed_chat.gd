@@ -16,13 +16,18 @@ extends RefCounted
 const HEADER := "X-AfterYou-Typed-Chat"
 const MAX_CHARS := 120
 const KEEP := 40
-const REASONS: Array[String] = ["sexual_content", "child_safety", "harassment", "hate", "privacy", "spam", "other"]
 const TIERS: Array[String] = ["friends", "strangers"]
 const RESTRICT_REASONS: Array[String] = ["filter", "reports", "report_upheld", "safety"]
 const STORE_SECTION := "typed_chat"
 const Typed = preload("res://services/typed_values.gd")
+const AtomicFile = preload("res://services/atomic_file.gd")
+const SafetyStore = preload("res://services/safety_store.gd")
 ## Where the age answer is kept on this phone; tests point it at a scratch file.
 static var store_path := "user://typed_chat.cfg"
+
+## Every report reason but a name's (backend CHAT_REPORT_REASONS): the shared list, SafetyStore.REASONS.
+static func report_reasons() -> Array:
+	return SafetyStore.REASONS.filter(func(reason: String) -> bool: return reason != "bad_name")
 ## room id -> {"tier": String, "seat_ready": bool, "messages": Array (sorted by id), "hidden": Dictionary}
 static var _rooms: Dictionary = {}
 
@@ -39,8 +44,8 @@ func _init(api: Object) -> void:
 
 ## -1: not answered on this phone; 0: 13 or over; 1: under 13.
 static func local_age() -> int:
-	var file := ConfigFile.new()
-	if file.load(store_path) != OK: return -1
+	var file := AtomicFile.read_config(store_path)
+	if file == null: return -1
 	var value: Variant = file.get_value(STORE_SECTION, "under13", null)
 	return -1 if not value is bool else (1 if value else 0)
 
@@ -49,14 +54,14 @@ static func _note_local(under13: bool) -> void:
 	if local_age() != -1: return
 	var file := ConfigFile.new()
 	file.set_value(STORE_SECTION, "under13", under13)
-	file.save(store_path)
+	AtomicFile.write_text(store_path, file.encode_to_text())
 
 ## Support reset the answer (the status says age_reset): the kept one goes, so the question is asked again.
 static func _forget_local() -> void:
-	var file := ConfigFile.new()
-	if file.load(store_path) != OK or not file.has_section_key(STORE_SECTION, "under13"): return
+	var file := AtomicFile.read_config(store_path)
+	if file == null or not file.has_section_key(STORE_SECTION, "under13"): return
 	file.erase_section_key(STORE_SECTION, "under13")
-	file.save(store_path)
+	AtomicFile.write_text(store_path, file.encode_to_text())
 
 ## --- What each room's chat holds ---
 
@@ -221,7 +226,7 @@ func ready(room_id: String) -> Dictionary:
 
 ## POST /v2/rooms/<id>/chat/report: hidden here at once, then sent. `key`: a report sent before with no answer.
 func report(room_id: String, message_id: int, reason: String, key: String = "") -> Dictionary:
-	if not valid_id(room_id) or message_id < 1 or reason not in REASONS: return _refused({"code": "invalid_chat_request"})
+	if not valid_id(room_id) or message_id < 1 or reason not in report_reasons(): return _refused({"code": "invalid_chat_request"})
 	hide_local(room_id, message_id)
 	var idempotency := key if not key.is_empty() else new_client_id()
 	var response := await _call(HTTPClient.METHOD_POST, "/v2/rooms/%s/chat/report" % room_id, {"schema_version": 1, "idempotency_key": idempotency, "message_id": message_id, "reason": reason})

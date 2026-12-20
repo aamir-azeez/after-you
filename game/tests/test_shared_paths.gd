@@ -284,6 +284,7 @@ const WRITES := {
 	"res://services/leaderboard_client.gd": [2, "unkeyed: a report names its entry; a room's run post names its room and the board takes a run once (known)"],
 	"res://services/photo_transfer_client.gd": [3, "keyed: sessions and restore acks"],
 	"res://services/platform_games/platform_link_client.gd": [5, "keyed: link and restore; unlink sets a state"],
+	"res://services/typed_chat.gd": [4, "keyed: a message carries its client id and a report its idempotency_key; the age answer keeps the first answer and ready sets a state"],
 	"res://services/pollen_client.gd": [2, "unkeyed: each claim names its room and recording, which pay once"],
 	"res://services/redo_client.gd": [3, "keyed: fork and redo; Cancel request withdraws its own request by source, which repeats safely"],
 	"res://services/relay_online_session.gd": [2, "keyed: room create and duel rooms; the Photos switch PUT sets a state"],
