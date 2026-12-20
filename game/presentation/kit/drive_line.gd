@@ -89,6 +89,9 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	first.p = Vector3(pad.x, first.p.y, pad.z) - toward_pad * (float(ctx.pad_half) + BOX_HALF + 0.03)
 	first.q = first.p
 	first.kind = "box"
+	# Its bracket's arm lies over the pad's board, so box and pad stand as one piece.
+	var clamp := Models.still(MODEL, "drive_clamp", _colors, root, false)
+	clamp.transform = Transform3D(Basis(Vector3.UP, atan2(-toward_pad.z, toward_pad.x)), Vector3(first.p.x, _base, first.p.z))
 	# Each end meets a pinion on the gear's line.
 	var east: Vector3 = _axis(apex, feed[feed.size() - 1].p)
 	var west: Vector3 = _axis(apex, carry[0].p)
@@ -108,6 +111,14 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 		var stand := Models.still(MODEL, "drive_drum_stand", _colors, root, false)
 		stand.transform = Transform3D(Basis(Vector3.UP, atan2(run_dir.x, run_dir.z)), floor_at)
 		_part("drive_drum", drum, atan2(run_dir.x, run_dir.z), "z", RATIO)
+		# Its rope winds up from the drum over the hoist's pulley (the rope the sack hangs from).
+		if data.has("rope_to"):
+			var top := Vector3(float(data.rope_to[0]) / 100.0, _base + float(data.rope_to[2]), float(data.rope_to[1]) / 100.0)
+			var from_p := drum + Vector3(0, 0.15, 0)
+			var span := top - from_p
+			var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", 0.02, span.length(), 0.02), Primitives.shared_material(_colors.rope), from_p + span / 2.0, root)
+			rope.name = "DriveRope"
+			rope.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
 		reach = maxf(reach, Vector2(apex.x, apex.z).distance_to(Vector2(drum.x, drum.z)))
 	reach = maxf(reach, Vector2(apex.x, apex.z).distance_to(Vector2(pad.x, pad.z)))
 	_lay(feed)

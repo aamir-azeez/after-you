@@ -35,13 +35,14 @@ const DATA := {
 	"water_driven": ["gate-board"],
 	# ... and the same board turns the mill wheel through a line shaft (kit/drive_line.gd): from a gearbox
 	# at the board up the deck's east edge, over the dock at a pip's head height to the wheel's axle gear, and
-	# on from it west along the deck and the yard to the winder beside the sack's hook, so the sack lifts
+	# on from it west along the deck, down the yard's east edge and along its south edge to the winder by the sack's hook, so the sack lifts
 	# because the wheel turns. The wheel is 8 m from the board and the winder 12 m from the wheel: a long drive.
 	"drives": [{
 		"from": "gate-board", "axle": "wheel",
 		"long": "the old mill's one line shaft: board to wheel 8 m, wheel to the sack's winder 12 m",
 		"feed": [[5668, 560, 0.3], [5668, 318, 0.3, "post"], [5668, 76, 0.3, "post"], [5668, "gear", 0.3], [5668, "gear", 0.8]],
-		"carry": [[5150, "gear", 0.8, "post"], [4880, "gear", 0.8, "post"], [4610, "gear", 0.8, "post"], [4350, "gear", 0.8], [4350, 60, 0.8, "drum"]],
+		"carry": [[5150, "gear", 0.8, "post"], [4890, "gear", 0.8], [4890, 20, 0.8, "post"], [4890, 190, 0.8], [4640, 190, 0.8, "post"], [4470, 190, 0.8, "drum"]],
+		"rope_to": [4400, 154, 2.4],
 	}],
 	"carried_item": "pipsport",
 	"current": "ripples",
