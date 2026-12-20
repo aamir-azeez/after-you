@@ -91,6 +91,13 @@ describe("server-selected Play purchase policy", () => {
     const requests = provider({ object: "list", items: [grant], next_page: null });
     expect((await playEntitlement(owner, config)).full_journey).toBe(false); expect(requests).toHaveBeenCalledTimes(1);
   });
+  it("gives a gift id Full Journey as gift_grant, only with the fresh remote grant", async () => {
+    const requests = provider();
+    expect(await playEntitlement(owner, rc({ gift_ids: [owner] }))).toMatchObject({ full_journey: true, access_source: "gift_grant", player_id: owner });
+    expect(requests).toHaveBeenCalledTimes(1);
+    requests.mockResolvedValue(Response.json({ object: "list", items: [], next_page: null }));
+    expect(await playEntitlement(owner, rc({ gift_ids: [owner] }))).toEqual({ full_journey: false, status: "verified" });
+  });
   it("allows review only with both exact operator allowlist and fresh remote grant", async () => {
     const requests = provider();
     expect(await playEntitlement(owner, rc({ reviewer_ids: [owner] }))).toMatchObject({ full_journey: true, access_source: "review_grant", player_id: owner });

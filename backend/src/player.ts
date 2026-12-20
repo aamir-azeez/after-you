@@ -43,6 +43,7 @@ import { fruitHistoryView, fruitsView, type FruitsView } from "./pollen/fruits-v
 import { abilitiesView, type AbilitiesView } from "./pollen/abilities";
 import { duelMoment, settleAchievements, settleStartedAchievements, type Moment } from "./pollen/achievements";
 import { spendSunshineTurn } from "./pollen/fruit-ops";
+import { operatorGrant, type GrantInput, type GrantReply } from "./pollen/operator-grant";
 import { energyView, refundEnergy, spendEnergy, type EnergySpend, type EnergyView } from "./pollen/energy";
 import { knownBoard } from "./leaderboards/boards";
 import { paidLevels } from "./pollen/level-unlocks";
@@ -911,6 +912,12 @@ export class Player extends DurableObject<Env> {
   }
   /** Binding only (leaderboards/standing.ts): account age, shown name and partners for the ranking check. Reads only. */
   leaderboardStanding(): Standing | null { return playerStanding(this.ctx.storage, this.identity()); }
+  /** Binding only: pays a gift of Pollen and Fruits once per grant_id (pollen/operator-grant.ts); 404 for a player nobody made. */
+  operatorGrant(owner: string, input: GrantInput): Outcome<GrantReply> {
+    const identity = this.identity();
+    if (!identity || identity.player_id !== owner || identity.state !== "active") return fail(404, "identity_absent");
+    return ok(this.ctx.storage.transactionSync(() => operatorGrant(this.ctx.storage, input, Date.now())));
+  }
   /**
    * Binding only (operator clear-name): clears the name and the username, locks new ones, and returns the v2 rooms
    * that may hold a copy and the username's key for the index to retire (null for none). The key stays noted, so a
@@ -1679,7 +1686,7 @@ export class Player extends DurableObject<Env> {
 answerWhileBlank(Player, { authorize: () => false, authorizeAccess: () => ({ authorized: false, linked: true, platform: false }), notePlatformLink: () => false,
   authorizeRoom: () => ({ authorized: false, linked: false }), rotateSafetyToken: () => undefined,
   authorizeNamed: () => ({ authorized: false, linked: true }), authorizeWallet: async () => ({ authorized: false, linked: true }),
-  creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditSoloTally: () => false, creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), publicDisplayName: () => null, matchFacts: () => null,
+  creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditSoloTally: () => false, creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), operatorGrant: () => fail(404, "identity_absent"), publicDisplayName: () => null, matchFacts: () => null,
   usernameHolds: () => false, usernameView: () => fail(401, "invalid_auth"), claimUsername: async () => fail(401, "invalid_auth"),
   deletingWith: () => false, noteRoomIndex: () => undefined, leaderboardStanding: () => null,
   // Friend calls can name any player id: one nobody made answers as an empty identity and stores nothing.

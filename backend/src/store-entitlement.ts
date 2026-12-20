@@ -9,7 +9,7 @@ import { grantEnd, revenuecatRequest, type ProviderResult } from "./play-entitle
  */
 export type StoreEntitlementResult = {
   full_journey: boolean; status: "verified" | "unconfigured" | "unavailable"; reason?: string;
-  access_source?: "review_grant" | "play_purchase" | "play_subscription" | "app_store_subscription";
+  access_source?: "review_grant" | "gift_grant" | "play_purchase" | "play_subscription" | "app_store_subscription";
   entitlement?: "full_journey_play" | "full_journey"; player_id?: string;
 };
 type Admission = Required<Pick<StoreEntitlementResult, "access_source" | "entitlement">>;
@@ -120,6 +120,8 @@ export async function storeEntitlement(playerId: string, env: ServerVars, onGran
   else {
     if (config.reviewer_ids.includes(playerId))
       return admitted({ access_source: "review_grant", entitlement: "full_journey_play" }, playerId);
+    if (config.gift_ids.includes(playerId))
+      return admitted({ access_source: "gift_grant", entitlement: "full_journey_play" }, playerId);
     const purchases = providerList(await revenuecatRequest(`${base}/purchases?environment=${playEnvironment}&limit=100`, key));
     if (!purchases.ok) outcomes.push({ held: "unavailable", reason: purchases.reason });
     else {

@@ -2,7 +2,7 @@ import { env } from "cloudflare:workers";
 import { reset } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { APP } from "../src/config";
+import { APP, isTester } from "../src/config";
 import { CLIENT_HEADER } from "../src/app-status";
 import { PLATFORM_HEADER } from "../src/platform-gate";
 import { countingEnv } from "./meter";
@@ -99,5 +99,12 @@ describe("REQUIRE_PLATFORM", () => {
     expect(await refused(await write(tester, base))).toBe(false);
     expect(await refused(await write(reviewer, base))).toBe(false);
     expect(await capability(tester, base)).toMatchObject({ platform_required_version: 1, platform_exempt: true });
+  });
+  it("still gates a gift id: Full Journey only, never exempt and never a tester", async () => {
+    const gift = await create();
+    const base = vars({ REQUIRE_PLATFORM: "0.9.0" }, { gift_ids: [gift.player_id] });
+    expect(await refused(await write(gift, base))).toBe(true);
+    const shown = await capability(gift, base); expect(shown).toMatchObject({ platform_required_version: 1 }); expect(shown).not.toHaveProperty("platform_exempt");
+    expect(isTester(base as never, gift.player_id)).toBe(false);
   });
 });

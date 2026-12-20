@@ -5,7 +5,7 @@ import { appStoreReady, storeEntitlement } from "./store-entitlement";
 import { clientHeader } from "./app-status";
 import { HOST_ACCESS_FRESH_MS } from "./v2/host-access";
 
-export type Entitlement = { full_journey: boolean; status: "verified" | "unconfigured" | "unavailable"; environment: string; checked_at: string; reason?: string; access_source?: "review_grant" | "play_purchase" | "play_subscription" | "app_store_subscription" | "tester_grant" | "tester_switched_off"; entitlement?: "full_journey_play" | "full_journey"; player_id?: string };
+export type Entitlement = { full_journey: boolean; status: "verified" | "unconfigured" | "unavailable"; environment: string; checked_at: string; reason?: string; access_source?: "review_grant" | "gift_grant" | "play_purchase" | "play_subscription" | "app_store_subscription" | "tester_grant" | "tester_switched_off"; entitlement?: "full_journey_play" | "full_journey"; player_id?: string };
 /**
  * The Full Journey check: a tester's switch (tester-switches.ts) answers "verified, not entitled" with no provider call
  * while it is on, whatever they own; else a stored tester grant, else RevenueCat's record of a real store purchase (Play, plus the

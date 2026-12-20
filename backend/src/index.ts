@@ -33,6 +33,8 @@ import { appStatus, clientReach } from "./app-status";
 import { requireInteraction, routeSafety } from "./safety-routes";
 import { noteMatch } from "./match-partners";
 import { routeSafetyOperator } from "./safety-operator";
+import { requireOperator } from "./operator-auth";
+import { routeOperatorGrant } from "./pollen/operator-grant";
 export { SafetyProfile, SafetyInbox } from "./safety";
 import { deleteLinkedIdentity, roomDeletionDispatcher, roomLinkVersion, type RoomLink } from "./room-links";
 import { reserveWithinRoomLimit } from "./room-limit";
@@ -115,6 +117,7 @@ export default {
       if (linkCode !== null && request.method === "GET") { await limitPublic(request, env); return await routeFriendLinkName(request, linkCode, env); }
       // Public: whether this client must update before playing online (app-status.ts).
       if (path === "/v1/app-status" && request.method === "GET") { await limitPublic(request, env); return json(appStatus(request, env)); }
+      if (path.startsWith("/operator/players/")) { await limitPublic(request, env); await requireOperator(request, env); return json(await routeOperatorGrant(request, path, env) ?? (() => { throw new ApiError(404, "not_found"); })()); }
       if (path.startsWith("/operator/safety/")) { await limitPublic(request, env); return json(await routeSafetyOperator(request, path, env)); }
       if (path.startsWith(LEADERBOARD_OPERATOR_PREFIX)) { await limitPublic(request, env); return await routeLeaderboardOperator(request, path, env, work => ctx?.waitUntil(work)); }
       // Absent unless CONFIG lists LEADERBOARDS: a board read is public and cached, so it needs no Player request.

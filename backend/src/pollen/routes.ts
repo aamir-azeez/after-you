@@ -223,7 +223,7 @@ export async function checkedWithEnd<T extends Entitlement | null>(check: (onGra
 export function paidUntil(access: Entitlement, until: number | undefined): number | undefined {
   if (access.status !== "verified" || access.access_source === "tester_switched_off") return undefined;
   if (!access.full_journey) return 0;
-  if (access.access_source === "tester_grant" || access.access_source === "review_grant") return undefined;
+  if (access.access_source === "tester_grant" || access.access_source === "review_grant" || access.access_source === "gift_grant") return undefined;
   return until;
 }
 

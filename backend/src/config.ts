@@ -106,6 +106,8 @@ export type RevenueCatSettings = {
   readonly app_store_entitlement_lookup_id?: string;
   /** Player ids whose real Full Journey entitlement counts as a review grant (the hosting check): the App Review identity. Purchases no longer read it: sandbox pays for everyone. */
   readonly reviewer_ids: readonly string[];
+  /** Player ids whose real Full Journey entitlement counts as a gift grant: Full Journey only. Never a tester, and still gated to Play Games or Game Center sign-in (platform-gate.ts); [] when unset. */
+  readonly gift_ids: readonly string[];
   /**
    * The owner's test identities (isTester), who skip the entitlement memo, the level gates and the duel trust checks; [] when unset.
    * Purchases no longer read it: every player's sandbox purchases count as real ones (bundles, hosting, the grant).
@@ -150,7 +152,7 @@ export type ConfigCheck = { config: ServerConfig; problems: string[]; unknown: s
 /** What a RevenueCat id that is not a string reads as: no pattern accepts it, so its check holds. */
 const MALFORMED = "(malformed)";
 const NO_ALIASES: FriendAliases = Object.freeze({ byAlias: new Map<string, string>(), byId: new Map<string, string>() });
-const NO_REVENUECAT: RevenueCatSettings = Object.freeze({ play_subscription_product_ids: [], app_store_subscription_product_ids: [], reviewer_ids: [], tester_ids: [] });
+const NO_REVENUECAT: RevenueCatSettings = Object.freeze({ play_subscription_product_ids: [], app_store_subscription_product_ids: [], reviewer_ids: [], gift_ids: [], tester_ids: [] });
 const NO_COSMETICS: ReadonlySet<number> = new Set<number>();
 const NO_GATES: ReadonlyMap<GatedKey, Version | null> = new Map();
 export const EMPTY_CONFIG: ServerConfig = Object.freeze({ features: new Set<string>(), min_client_version: Object.freeze({}), friend_aliases: NO_ALIASES, revenuecat: NO_REVENUECAT,
@@ -158,7 +160,7 @@ export const EMPTY_CONFIG: ServerConfig = Object.freeze({ features: new Set<stri
 const TOP_KEYS = ["features", "min_client_version", "friend_aliases", "revenuecat", "cosmetics_released", "cosmetics_featured", "feature_min_version"];
 const STRING_IDS = { project_id: PROJECT_PATTERN, play_entitlement_lookup_id: LOOKUP_PATTERN, play_product_id: PRODUCT_PATTERN, app_store_entitlement_lookup_id: LOOKUP_PATTERN } as const;
 const PRODUCT_LISTS = ["play_subscription_product_ids", "app_store_subscription_product_ids"] as const;
-const PLAYER_LISTS = ["reviewer_ids", "tester_ids"] as const;
+const PLAYER_LISTS = ["reviewer_ids", "gift_ids", "tester_ids"] as const;
 const REVENUECAT_KEYS = [...Object.keys(STRING_IDS), ...PRODUCT_LISTS, "app_store_environment", ...PLAYER_LISTS];
 
 function plainObject(value: unknown): value is Record<string, unknown> {
@@ -235,7 +237,7 @@ export function parseConfig(raw: unknown, knownFlags?: ReadonlySet<string>): Con
       for (const key of Object.keys(given)) if (!REVENUECAT_KEYS.includes(key)) unknown.push(`revenuecat.${key}`);
       // A malformed id stays a string the consumer's own pattern refuses, so that check holds ("unconfigured"); a value
       // that is not a string becomes MALFORMED, never "", which would read as unset (an unset App Store lookup reuses Play's).
-      const out: { -readonly [K in keyof RevenueCatSettings]: RevenueCatSettings[K] } = { play_subscription_product_ids: [], app_store_subscription_product_ids: [], reviewer_ids: [], tester_ids: [] };
+      const out: { -readonly [K in keyof RevenueCatSettings]: RevenueCatSettings[K] } = { play_subscription_product_ids: [], app_store_subscription_product_ids: [], reviewer_ids: [], gift_ids: [], tester_ids: [] };
       for (const [key, pattern] of Object.entries(STRING_IDS) as [keyof typeof STRING_IDS, RegExp][]) {
         const item = given[key];
         if (item === undefined) continue;
