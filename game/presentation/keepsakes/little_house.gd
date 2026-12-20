@@ -20,8 +20,8 @@ const MODEL := "res://assets/models/little_house.glb"
 const REDO := true
 const HOUSE_MODEL := "res://assets/models/keepsake_little_house.glb"
 const LOOK := {"plaster": P.CREAM, "timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "stone": P.STONE, "stone_light": P.STONE_LIGHT, "roof": P.ROOF,
-	"roof_dark": Color("b8705d"), "floor": P.WOOD_LIGHT, "iron": P.SLATE_DARK, "glass": Color("c9dcd2"), "knob": P.GOLD, "cushion": P.PEACH, "cushion2": P.MINT,
-	"leaf": P.LEAF, "bloom": P.CORAL, "bloom2": P.SNOW, "peach": P.PEACH, "cloth": P.SNOW, "slate": P.SLATE, "slate_dark": P.SLATE_DARK,
+	"roof_dark": Color("b8705d"), "floor": P.WOOD_LIGHT, "iron": P.SLATE_DARK, "glass": Color("c9dcd2"), "knob": P.GOLD, "cushion": P.PEACH, "cushion_b": P.MINT,
+	"leaf": P.LEAF, "bloom": P.CORAL, "bloom_b": P.SNOW, "peach": P.PEACH, "cloth": P.SNOW, "slate": P.SLATE, "slate_dark": P.SLATE_DARK,
 	"flag_a": P.PEACH, "flag_b": P.MINT, "rope": Color("d1b98c"), "gold": P.GOLD, "gold_deep": {"color": P.GOLD_DEEP, "roughness": 0.6, "glow": P.GOLD_DEEP, "energy": 0.45},
 	"shade": {"color": P.LAMP, "glow": P.LAMP, "energy": 1.4}, "fire": {"color": Color("f09a3e"), "glow": Color("f09a3e"), "energy": 1.6}}
 ## The seats' tops over their floor (the chair's cushion, the rocker's) and where they stand.
@@ -30,8 +30,8 @@ const CHAIR_SCALE := 1.4
 const CHAIR_TOP := 0.34 * CHAIR_SCALE
 const ROCKER_TOP := 0.325 * CHAIR_SCALE
 const CHAIR_GAP := 0.56
-const ROCKER_ONE := Vector3(0.88, 0.0, 1.32)
-const ROCKER_TWO := Vector3(0.36, 0.0, 1.4)
+const ROCKER_ONE := Vector3(0.88, 0.0, 1.25)
+const ROCKER_TWO := Vector3(0.36, 0.0, 1.3)
 const TABLE := Vector3(0.1, 0.0, -0.2)
 const FLOOR := 0.06
 ## The house is drawn this much larger than its pieces.
@@ -60,7 +60,7 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	var windows := P.pivot(house, Vector3.ZERO, "Windows")
 	if hard:
 		# The stone cellar under the house, its window and the porch steps.
-		Models.still(HOUSE_MODEL, "house_cellar", LOOK, house)
+		Models.still(HOUSE_MODEL, "house_cellar", LOOK, house).name = "Footing"
 		Models.still(HOUSE_MODEL, "house_steps", LOOK, house)
 		P.box(windows, Vector3(0.42, 0.16, 0.03), P.LAMP_OFF, Vector3(0.5, y0 * 0.5, D * 0.5 + 0.06))
 	Models.still(HOUSE_MODEL, "house_shell", LOOK, house).position.y = y0
@@ -70,10 +70,10 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	Models.still(HOUSE_MODEL, "house_front", LOOK, cut).position.y = y0
 	Models.still(HOUSE_MODEL, "house_roof", LOOK, cut).position.y = y0
 	if not hard: Models.still(HOUSE_MODEL, "house_step", LOOK, house)
-	var front_pane := P.box(cut, Vector3(0.44, 0.36, 0.03), P.LAMP_OFF, Vector3(0.45, y0 + 0.72, D * 0.5 + 0.05))
+	P.box(cut, Vector3(0.44, 0.36, 0.03), P.LAMP_OFF, Vector3(0.45, y0 + 0.72, D * 0.5 + 0.05)).name = "FrontPane"
 	var door := P.pivot(cut, Vector3(DOOR_X, y0 + 0.06, D * 0.5 + 0.05), "Door")
 	Models.moving(HOUSE_MODEL, "house_door", LOOK, door, false)
-	var parts := {"cutaway": cut, "door": door, "windows": windows, "front_pane": front_pane}
+	var parts := {"cutaway": cut, "door": door, "windows": windows}
 	for side: int in [-1, 1]:
 		var shutter := P.pivot(cut, Vector3(0.45 + side * 0.24, y0 + 0.72, D * 0.5 + 0.08), "Shutter")
 		var leaf := Models.moving(HOUSE_MODEL, "house_shutter", LOOK, shutter, false)
@@ -264,6 +264,9 @@ func _furnish_first(room: Node3D, y0: float) -> void:
 	P.cyl(room, 0.02, 0.9, P.WOOD, Vector3(-0.75, y0 + 0.45, -0.5))
 	P.node(room, P.Primitives.shared_mesh("cone", 0.16, 0.18), P.glow(P.LAMP, 1.4), Vector3(-0.75, y0 + 0.96, -0.5))
 	_glow(room, Vector3(-0.75, y0 + 0.9, -0.5), 0.35, P.LAMP, 0.18)
+
+func seat_parts() -> Array[String]:
+	return ["porch_rocker", "porch_rocker_two"]
 
 ## Where a pip can sit: the two chairs inside (while it is in the house) and the
 ## porch rockers out by the door (the second comes with Together).

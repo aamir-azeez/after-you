@@ -196,6 +196,11 @@ func gates(_parts: Dictionary, _state: Dictionary, _at: Vector2) -> Array[Rect2]
 func seats(_state: Dictionary) -> Array:
 	return []
 
+## The still model parts a pip sits on (named as drawn): a pip walks up to them
+## and sits, so they are not walls (tests/keepsake_reach.gd bases()).
+func seat_parts() -> Array[String]:
+	return []
+
 ## A round piece's solid: three rects whose corners lie on its circle, so the
 ## pip walks round it as drawn, with no square corners standing out past it.
 static func round_solid(middle: Vector2, radius: float) -> Array[Rect2]:

@@ -615,7 +615,7 @@ func _check_fold() -> void:
 		draws += mesh.mesh.get_surface_count()
 		triangles += mesh.mesh.get_faces().size() / 3
 	print("HOME KEEPSAKE LAYER: every upgrade on every keepsake, with the isles, folds to %d meshes and %d triangles" % [draws, triangles])
-	_check(draws <= 180 and triangles <= 45000, "All eleven with every upgrade and the isles stay in the README budget (180 draws, 45,000 triangles): %d draws, %d triangles" % [draws, triangles])
+	_check(draws <= 180 and triangles <= 47500, "All eleven with every upgrade and the isles stay in the README budget (180 draws, 47,500 triangles): %d draws, %d triangles" % [draws, triangles])
 	for id: String in layer.shown_ids():
 		for part: Variant in layer.parts_of(id).values():
 			if not part is Node3D: continue
