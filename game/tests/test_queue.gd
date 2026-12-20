@@ -605,8 +605,8 @@ func _match_card() -> void:
 	await _frames(2)
 	var words := _text_of(modal)
 	_check(words.contains(PlayerCopy.QUEUE_MATCH_TITLE) and words.contains("You and Maya") and words.contains("Accept within 2 days to keep this match."), "The card says Match found, who, and 2 days: " + words)
-	var buttons := modal.find_children("*", "Button", true, false).map(func(button: Node) -> String: return (button as Button).text)
-	_check(PlayerCopy.QUEUE_MATCH_PLAY in buttons and PlayerCopy.QUEUE_MATCH_LATER in buttons, "Accept and Later")
+	var buttons := modal.find_children("*", "Button", true, false).map(func(button: Node) -> String: return (button as Button).text + (button as Button).accessibility_name)
+	_check(buttons.any(func(name: String) -> bool: return name.begins_with(PlayerCopy.QUEUE_MATCH_PLAY)) and buttons.any(func(name: String) -> bool: return name.begins_with(PlayerCopy.QUEUE_MATCH_LATER)), "Accept and Later")
 	(modal.find_child("ModalCancel", true, false) as Button).pressed.emit()
 	await _frames(2)
 	_check(played == ["later"] and not is_instance_valid(modal) or modal.is_queued_for_deletion(), "Later closes the card and keeps the room")
@@ -620,7 +620,7 @@ func _match_card() -> void:
 ## What Main and the pop-up show the flow: a menu mode, a level, the queue's room flow.
 class PopupToast extends Node:
 	var lines: Array = []
-	func post(line: String, _icon: Variant = null, action_text: String = "", action: Callable = Callable(), _ready: Callable = Callable()) -> void:
+	func post(line: String, _icon: Variant = null, action_text: String = "", action: Callable = Callable(), _ready: Callable = Callable(), _decline: Callable = Callable(), _decline_text: String = "") -> void:
 		lines.append({"line": line, "go": action_text, "action": action})
 
 class PopupHub extends Node:

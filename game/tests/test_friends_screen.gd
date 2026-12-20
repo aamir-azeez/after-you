@@ -641,7 +641,7 @@ func _close_during_mutation() -> void:
 	release.emit()
 
 func find_button(node: Node, text: String) -> Button:
-	if node is Button and (node.text == text or node.tooltip_text == text): return node
+	if node is Button and (node.text == text or node.tooltip_text == text or node.name == text and node.is_in_group("check_cross_button")): return node
 	for child: Node in node.get_children():
 		var found := find_button(child,text)
 		if found != null: return found

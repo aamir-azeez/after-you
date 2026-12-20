@@ -7,8 +7,8 @@ extends RefCounted
 ## It reads the room list (services/room_inbox_client.gd, the hub's own
 ## client), whose rooms in play carry their current request (redo, sent to
 ## clients that send X-AfterYou-Room-Redo). Home shows the list it already
-## holds at once and reads it again only on the first Home of a session and
-## when the app comes back, never closer than READ_GAP_MS (Home holds no live
+## holds at once and reads it again each time Home shows and when the app comes
+## back, never closer than READ_GAP_MS (Home holds no live
 ## socket). Not now puts that request's card
 ## away on this phone (services/redo_prompts.gd); the request still leads the
 ## room page. Play my turn again opens the room, which plays the turn again at
@@ -51,7 +51,6 @@ var host: Node
 var card: Control
 var _shown_key := ""
 var _last_read_ms := -READ_GAP_MS
-var _read_once := false
 var _opening := false
 ## A duels hint named no duel (a party change) since Home last read the list.
 var _party_hinted := false
@@ -67,7 +66,7 @@ func _on_home() -> bool:
 func home_shown() -> void:
 	_wire_hint()
 	show_card()
-	if not _read_once or _party_hinted: read_soon()
+	read_soon()
 
 ## A live room hint, or the app came back: read the list again while Home shows.
 func read_soon() -> void:
@@ -77,7 +76,6 @@ func read_soon() -> void:
 	var client: RefCounted = host.room_hub_flow.rooms_client()
 	if client.busy: return
 	_last_read_ms = now
-	_read_once = true
 	_party_hinted = false
 	await client.refresh()
 	show_card()

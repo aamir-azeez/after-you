@@ -25,6 +25,7 @@ const Usernames = preload("res://services/usernames.gd")
 const InviteShare = preload("res://services/invite_share.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
+const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
@@ -366,7 +367,7 @@ func _icon_button(icon: Texture2D, description: String, action: Callable, enable
 	button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_secondary(button,true)
-	if description in ["Back", "Decline", "Cancel request", "Remove friend"]:
+	if description in ["Back", "Cancel request", "Remove friend"]:
 		ThemeRules.danger(button,icon)
 	elif description == "Refresh":
 		ThemeRules.icon_square(button, 28.0)
@@ -889,12 +890,15 @@ func _friend_row(peer: Dictionary, parent: Node) -> void:
 	actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(actions)
 	if peer.status == "incoming":
-		var accept := _online(_button("Accept",func(): _act("accept",peer),not _busy,actions))
-		accept.custom_minimum_size.x = 112
+		var accept := _online(CheckCross.check("Accept","Accept friend request",func(): _act("accept",peer)))
+		accept.disabled = _busy
+		actions.add_child(accept)
 		# A request waiting for your answer: the dot sits on the button that answers it.
 		UnreadDot.show_on(accept, true)
 		# Decline asks first, so Block sits beside it on the same card.
-		_online(_icon_button(REMOVE_ICON,"Decline",func(): _remove = peer.duplicate(true); _render(),not _busy,actions))
+		var decline := _online(CheckCross.cross("Decline","Decline friend request",func(): _remove = peer.duplicate(true); _render()))
+		decline.disabled = _busy
+		actions.add_child(decline)
 	elif peer.status == "outgoing": _online(_icon_button(REMOVE_ICON,"Cancel request",func(): _act("remove",peer),not _busy,actions))
 	else:
 		# A request you sent that was accepted: the row shows a dot until this screen has shown it once.

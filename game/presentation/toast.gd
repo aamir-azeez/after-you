@@ -27,6 +27,7 @@ const Typed = preload("res://services/typed_values.gd")
 ## and `in_header`.
 const SafeArea = preload("res://presentation/safe_area.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
+const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const FRIENDS_ICON = preload("res://assets/ui/social/users.svg")
 const CLOCK_ICON = preload("res://assets/ui/social/clock.svg")
 const INFO_ICON = preload("res://assets/ui/social/info.svg")
@@ -36,6 +37,7 @@ const INK := Color("193d39")
 ## The draining bar: the mint of the app, a step darker so it reads on cream.
 const BAR := Color("86c2ac")
 const ICON_DISC := Color("d2e4da")
+## The pair of icon buttons a line with a decline wears (match found, your turn) is the kit's check and cross.
 const SHOW_SEC := 6.0
 ## The gap between one line going and the next one showing.
 const PAUSE_SEC := 0.45
@@ -77,6 +79,8 @@ var _root: Control
 var _icon_disc: Panel
 var _icon: TextureRect
 var _action: Button
+var _yes: Button
+var _no: Button
 var _bar: ColorRect
 ## The currency mark in the disc, while a currency line shows.
 var _mark: Control
@@ -156,6 +160,14 @@ func _init() -> void:
 		_action.add_theme_color_override("font_color" if state == "normal" else "font_" + state + "_color", INK)
 	_action.pressed.connect(_act)
 	card.add_child(_action)
+	_yes = CheckCross.check("ToastYes", "")
+	_yes.visible = false
+	_yes.pressed.connect(_act)
+	card.add_child(_yes)
+	_no = CheckCross.cross("ToastNo", "")
+	_no.visible = false
+	_no.pressed.connect(_decline)
+	card.add_child(_no)
 	_bar = ColorRect.new()
 	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_bar.color = BAR
@@ -169,9 +181,9 @@ func _ready() -> void:
 ## (CurrencyMark.FRUITS, CurrencyMark.POLLEN) for its mark. `action_text` with
 ## `action` adds a button that closes the pop-up and runs `action` through
 ## when_free with `ready`.
-func post(line: String, icon: Variant = null, action_text: String = "", action: Callable = Callable(), ready: Callable = Callable()) -> void:
+func post(line: String, icon: Variant = null, action_text: String = "", action: Callable = Callable(), ready: Callable = Callable(), decline: Callable = Callable(), decline_text: String = "") -> void:
 	if line.is_empty(): return
-	var entry := {"text": line, "icon": icon, "action_text": action_text if action.is_valid() else "", "action": action, "ready": ready, "left": SHOW_SEC, "total": SHOW_SEC}
+	var entry := {"text": line, "icon": icon, "action_text": action_text if action.is_valid() else "", "action": action, "ready": ready, "decline": decline if action.is_valid() else Callable(), "decline_text": decline_text, "left": SHOW_SEC, "total": SHOW_SEC}
 	if not showing() and _queue.is_empty():
 		_show(entry)
 		return
@@ -256,9 +268,15 @@ func _show(entry: Dictionary) -> void:
 		_icon_disc.add_child(_mark)
 	label.text = entry.text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if news else HORIZONTAL_ALIGNMENT_CENTER
-	_action.visible = not entry.action_text.is_empty()
+	var icons := _icons(entry)
+	_action.visible = not entry.action_text.is_empty() and not icons
 	_action.text = entry.action_text
 	_action.accessibility_name = "%s: %s" % [entry.action_text, entry.text] if _action.visible else ""
+	_yes.visible = icons
+	_no.visible = icons
+	if icons:
+		_yes.accessibility_name = CheckCross.spoken(entry.action_text, entry.text)
+		_no.accessibility_name = CheckCross.spoken(entry.decline_text, entry.text)
 	_place()
 
 func _act() -> void:
@@ -267,6 +285,17 @@ func _act() -> void:
 	var ready: Callable = _current.ready
 	_close()
 	when_free(action, ready)
+
+## Whether a line wears the check and cross: it has an action and a decline.
+func _icons(entry: Dictionary) -> bool:
+	return not entry.is_empty() and (entry.action as Callable).is_valid() and (entry.decline as Callable).is_valid()
+
+## The cross: closes the line and runs its decline at once (no waiting for a screen to be free).
+func _decline() -> void:
+	if not _showing() or not (_current.decline as Callable).is_valid(): return
+	var decline: Callable = _current.decline
+	_close()
+	decline.call()
 
 func _run_wanted() -> void:
 	if _wanted.is_empty(): return
@@ -290,15 +319,16 @@ func _place() -> void:
 	var width := minf(HEADER_WIDTH, safe.size.x * 0.42) if _header else minf(WIDTH, safe.size.x - SIDE_GAP * 2.0)
 	var news := _icon_disc.visible
 	var left := 12.0 if news else 20.0
-	var right := 12.0 if _action.visible else 20.0
+	var icons := _yes.visible
+	var right := 12.0 if _action.visible or icons else 20.0
 	var text_width := width - left - right
-	var button := _action.get_combined_minimum_size()
+	var button := Vector2(CheckCross.SIZE * 2.0 + CheckCross.GAP, CheckCross.SIZE) if icons else _action.get_combined_minimum_size()
 	if news: text_width -= ICON_SIZE + GAP
-	if _action.visible: text_width -= button.x + GAP
+	if _action.visible or icons: text_width -= button.x + GAP
 	text_width = maxf(text_width, 40.0)
 	var font := label.get_theme_font("font")
 	var text_height := ceilf(font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, text_width, FONT_SIZE).y)
-	var height := maxf(HEIGHT, text_height + 24.0)
+	var height := maxf(maxf(HEIGHT, text_height + 24.0), CheckCross.SIZE + 16.0 if icons else 0.0)
 	card.size = Vector2(width, height)
 	card.position = Vector2(safe.position.x + roundf((safe.size.x - width) * 0.5), safe.position.y + (HEADER_TOP if _header else TOP))
 	# Placed by hand, not by a container. A wrapping label keeps the height it
@@ -311,6 +341,11 @@ func _place() -> void:
 	label.size = Vector2(text_width, text_height)
 	_action.size = button
 	_action.position = Vector2(width - right - button.x, roundf((height - button.y) * 0.5))
+	if icons:
+		_yes.size = Vector2(CheckCross.SIZE, CheckCross.SIZE)
+		_no.size = Vector2(CheckCross.SIZE, CheckCross.SIZE)
+		_yes.position = _action.position
+		_no.position = _action.position + Vector2(CheckCross.SIZE + CheckCross.GAP, 0.0)
 	_draw_bar()
 
 func _draw_bar() -> void:

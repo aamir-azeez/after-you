@@ -236,7 +236,8 @@ func _in_app() -> void:
 	app.live_connection.friends_changed.emit(false)
 	app.notification_flow.service_friends()
 	for _i in 4: await process_frame
-	_check(_friend_reads(api) == reads + 1 and app.toast.showing() and app.toast.text.begins_with("New friend request") and app.toast._action.visible,"A request hint off Friends reads the list once and offers View")
+	app.notification_flow.service_notices()
+	_check(_friend_reads(api) == reads + 1 and app.toast.showing() and app.toast.text.ends_with("wants to be friends") and app.toast._action.visible,"A request hint off Friends reads the list once, names the friend and offers View")
 	app.live_connection.friends_changed.emit(false)
 	app.notification_flow.service_friends()
 	for _i in 3: await process_frame
