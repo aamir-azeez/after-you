@@ -257,6 +257,7 @@ func bind_room(room_id: String) -> bool:
 	if room_id != _room:
 		_packed_room = false
 		_chat_room = false
+		_chat_probes = 0
 	_room = room_id
 	_scope = "relay-room-v2:" + _owner + ":" + _room
 	_turns = OpenTurnStore.new(_owner, _room, turn_store_root)
@@ -721,6 +722,26 @@ func _note_packed(response: Dictionary) -> void:
 ## A room's first read (the session's probe) says the same as a later poll: what both members read.
 func note_first_read(response: Dictionary) -> void:
 	_note_packed(response)
+
+## A room the match queue made notes each phone's chat seat on that phone's first read, so the first phone to read it can be done
+## reading before the second seat lands, and a phone that sits on the room page or plays its turn does not poll. This asks the
+## room once for its chat word (a small unchanged reply when nothing else moved), at most every CHAT_PROBE_MS and CHAT_PROBES times
+## a room, and says whether the room is a chat room now. It never takes the reply as the room's state.
+const CHAT_PROBE_MS := 4000
+const CHAT_PROBES := 20
+var _chat_probes := 0
+var _chat_probe_at := 0
+func probe_chat_room() -> bool:
+	if _chat_room: return chat_room()
+	if not RoomsApi.chat_supported or _room.is_empty() or _busy != 0 or read_only or _chat_probes >= CHAT_PROBES: return false
+	var now := Time.get_ticks_msec()
+	if now < _chat_probe_at: return false
+	_chat_probe_at = now + CHAT_PROBE_MS
+	_chat_probes += 1
+	var room := _room
+	var response := await _request(HTTPClient.METHOD_GET, _room_path(), {}, _known_room_headers())
+	if room == _room and response.get("ok", false): _note_packed(response)
+	return chat_room()
 
 ## Whether this room records quick chat lines: both members' apps read them (core/physical/chat_lines.gd).
 func chat_room() -> bool:

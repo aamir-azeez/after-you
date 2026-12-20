@@ -235,6 +235,10 @@ func narrow() -> void:
 	_narrow = true
 	_paused_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_paused_label.custom_minimum_size.x = 120.0
+	# The calm line wraps too: a long one never widens the drawer.
+	_calm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_calm_label.custom_minimum_size.x = 120.0
+	_calm_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_paused.custom_minimum_size.y = 0.0
 
 func set_placeholder(text: String) -> void:

@@ -1209,6 +1209,18 @@ func _ordinary_room_card(title: String, hint: String) -> VBoxContainer:
 	_add_typed_drawer()
 	return card
 
+## A queue-made room becomes a chat room once the second phone has read it, which this phone only hears by asking: the room
+## page gets its drawer then, and a turn in play its chat button (the live simulation is told by the coordinator).
+func _probe_chat_room() -> void:
+	if _chat_probing or online_session == null or journey == null or not RoomsApi.chat_supported or not journey.has_method("probe_chat_room"): return
+	if mode not in ["ready", "online_waiting", "play", "complete"] or journey.chat_room() or journey.snapshot().get("guest_id") == null: return
+	_chat_probing = true
+	var found: bool = await journey.probe_chat_room()
+	_chat_probing = false
+	if found and mode in ["ready", "online_waiting", "complete"] and is_instance_valid(overlay) and overlay.find_child("TypedChatDrawer", false, false) == null: _add_typed_drawer()
+
+var _chat_probing := false
+
 ## The chat drawer on a room page (presentation/typed_chat_drawer.gd): nothing at all while the server's typed chat flag is
 ## off, the room is not a chat room or the friend has not joined. It floats over the page, so nothing else moves.
 func _add_typed_drawer() -> void:
@@ -4585,6 +4597,7 @@ func _process(delta: float) -> void:
 	if mode == "loading":
 		_poll_journal_load()
 		return
+	_probe_chat_room()
 	# A periodic write that failed is taken here and play goes on (_persist_draft).
 	if journey != null and journey.has_method("poll_live_draft_save"): journey.poll_live_draft_save()
 	if mode == "turn_wait":

@@ -56,7 +56,7 @@ func show_text(slot: String, text: String, on_reply: Callable = Callable(), on_h
 	var color := str(Look.SLOT_COLOR_NAMES.get(slot, "peach"))
 	var refs := [weakref(camera), weakref(actor), weakref(hud)]
 	var holder := [null]
-	var follow := func() -> Variant: return _placed(EndReactions.point_above(refs[0], refs[1], refs[2], ChatBubble.HEIGHT), holder[0])
+	var follow := func() -> Variant: return _placed(EndReactions.point_above(refs[0], refs[1], refs[2], ChatBubble.HEIGHT), holder[0], EndReactions.point_above(refs[0], refs[1], refs[2], ChatBubble.HEAD))
 	var at: Variant = EndReactions.point_above(camera, actor, hud, ChatBubble.HEIGHT)
 	if not at is Vector2: return
 	var bubble: Control = ChatBubble.pop(hud, at, text, color, settings, ChatBubble.SECONDS if not on_reply.is_valid() else REPLY_SECONDS, follow, on_reply, on_hold)
@@ -87,7 +87,7 @@ func clear(slot: String = "") -> void:
 
 ## Where the bubble's tail tip goes: `point` lifted until the body is clear of every control and
 ## world label, and kept inside the screen. null while the pip is out of view.
-func _placed(point: Variant, bubble: Variant) -> Variant:
+func _placed(point: Variant, bubble: Variant, head: Variant = null) -> Variant:
 	if not point is Vector2 or not bubble is Control or not is_instance_valid(bubble): return point
 	var chat := bubble as Control
 	var size := Vector2(chat.size.x, chat.call("body_height"))
@@ -110,5 +110,7 @@ func _placed(point: Variant, bubble: Variant) -> Variant:
 	# Lifted or slid aside: the tail stretches down to the speaker, so the line never reads as another pip's.
 	var pointed: Vector2 = point
 	var reach := maxf(pointed.y - tip.y, 0.0)
+	# A lifted bubble's tail runs on down to the pip's head, where the speaker is.
+	if reach > 0.0 and head is Vector2 and (head as Vector2).y > pointed.y: reach += (head as Vector2).y - pointed.y
 	chat.call("set_pointer", reach, pointed.x - tip.x if reach > 0.0 or absf(pointed.x - tip.x) > 1.0 else 0.0)
 	return Vector2(tip.x, tip.y + reach)
