@@ -316,6 +316,11 @@ export function serverConfig(env: ServerVars): ServerConfig {
   return check.config;
 }
 
+/** Whether `playerId` is one of CONFIG's revenuecat.gift_ids: Full Journey with no purchase, and nothing else (not a tester, still platform-gated). */
+export function isGift(env: ServerVars, playerId: string): boolean {
+  return serverConfig(env).revenuecat.gift_ids.includes(playerId);
+}
+
 /** Whether `playerId` is one of CONFIG's revenuecat.tester_ids. Reads CONFIG only. */
 export function isTester(env: ServerVars, playerId: string): boolean {
   return serverConfig(env).revenuecat.tester_ids.includes(playerId);

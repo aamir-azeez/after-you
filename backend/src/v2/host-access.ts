@@ -58,7 +58,7 @@ export async function requireRoomHostAccess(room: RoomHostAccess, hostId: string
   const access = await entitlement(hostId, env, onGrant), refusal = hostAccessRefusal(access);
   if (!refusal) {
     // Tester grants are read from the host's own record each time, so revoking one stays immediate.
-    if (access.access_source !== "tester_grant" && !tester) await room.rememberHostAccess(hostId, true);
+    if (access.access_source !== "tester_grant" && access.access_source !== "gift_grant" && !tester) await room.rememberHostAccess(hostId, true);
     return access;
   }
   if (access.status === "verified") { if (age !== null) await room.rememberHostAccess(hostId, false); }

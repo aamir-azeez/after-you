@@ -34,7 +34,7 @@ export async function revenuecatRequest(url: string, key: string, method = "GET"
 
 /** This policy is selected by server configuration, never a caller header. */
 /** `onGrant`: as in entitlement.ts, the active entitlement's end once it is found active. */
-export async function playEntitlement(playerId: string, env: ServerVars, onGrant?: (until: number) => void): Promise<{ full_journey: boolean; status: "verified" | "unconfigured" | "unavailable"; reason?: string; access_source?: "review_grant" | "gift_grant" | "play_purchase" | "play_subscription"; entitlement?: "full_journey_play"; player_id?: string }> {
+export async function playEntitlement(playerId: string, env: ServerVars, onGrant?: (until: number) => void): Promise<{ full_journey: boolean; status: "verified" | "unconfigured" | "unavailable"; reason?: string; access_source?: "review_grant" | "play_purchase" | "play_subscription"; entitlement?: "full_journey_play"; player_id?: string }> {
   const config = serverConfig(env).revenuecat, environment = APP.playEnvironment, key = env.REVENUECAT_SECRET_KEY;
   if (!key || !PROJECT_PATTERN.test(config.project_id ?? "") || !LOOKUP_PATTERN.test(config.play_entitlement_lookup_id ?? "") ||
       !PRODUCT_PATTERN.test(config.play_product_id ?? "")) return { full_journey: false, status: "unconfigured" };
@@ -55,7 +55,6 @@ export async function playEntitlement(playerId: string, env: ServerVars, onGrant
   // Review access is an actual provider entitlement plus an operator-managed
   // exact identity allowlist. The allowlist alone never grants access.
   if (config.reviewer_ids.includes(playerId)) return { full_journey: true, status: "verified", access_source: "review_grant", entitlement: "full_journey_play", player_id: playerId };
-  if (config.gift_ids.includes(playerId)) return { full_journey: true, status: "verified", access_source: "gift_grant", entitlement: "full_journey_play", player_id: playerId };
   const purchases = await revenuecatRequest(`${base}/purchases?environment=${environment}&limit=100`, key);
   if (!purchases.ok) return { full_journey: false, status: "unavailable", reason: purchases.reason };
   if (purchases.status === 404) return { full_journey: false, status: "verified" };

@@ -91,12 +91,14 @@ describe("server-selected Play purchase policy", () => {
     const requests = provider({ object: "list", items: [grant], next_page: null });
     expect((await playEntitlement(owner, config)).full_journey).toBe(false); expect(requests).toHaveBeenCalledTimes(1);
   });
-  it("gives a gift id Full Journey as gift_grant, only with the fresh remote grant", async () => {
-    const requests = provider();
-    expect(await playEntitlement(owner, rc({ gift_ids: [owner] }))).toMatchObject({ full_journey: true, access_source: "gift_grant", player_id: owner });
-    expect(requests).toHaveBeenCalledTimes(1);
-    requests.mockResolvedValue(Response.json({ object: "list", items: [], next_page: null }));
-    expect(await playEntitlement(owner, rc({ gift_ids: [owner] }))).toEqual({ full_journey: false, status: "verified" });
+  it("gives a gift id Full Journey as gift_grant with no RevenueCat entitlement and no provider read", async () => {
+    const requests = provider({ object: "list", items: [], next_page: null });
+    const gifted = await entitlement(owner, rc({ gift_ids: [owner] }));
+    expect(gifted).toMatchObject({ full_journey: true, status: "verified", access_source: "gift_grant", player_id: owner });
+    expect(requests).not.toHaveBeenCalled();
+    // Unconfigured RevenueCat (no key) still answers the gift.
+    expect(await entitlement(owner, { CONFIG: rc({ gift_ids: [owner] }).CONFIG } as ServerVars)).toMatchObject({ full_journey: true, access_source: "gift_grant" });
+    expect((await entitlement(owner, rc({ gift_ids: [] }))).full_journey).toBe(false);
   });
   it("allows review only with both exact operator allowlist and fresh remote grant", async () => {
     const requests = provider();

@@ -1,5 +1,5 @@
 import { flags, type ServerVars } from "./flags";
-import { APP, isTester } from "./config";
+import { APP, isGift, isTester } from "./config";
 import { playEntitlement } from "./play-entitlement";
 import { appStoreReady, storeEntitlement } from "./store-entitlement";
 import { clientHeader } from "./app-status";
@@ -19,6 +19,8 @@ export type Entitlement = { full_journey: boolean; status: "verified" | "unconfi
 /** `beforeProvider`: runs only when the check is about to ask RevenueCat (GET /v1/entitlement spends its costly bucket there). */
 export async function entitlement(playerId: string, env: ServerVars & { PLAYERS?: Env["PLAYERS"] }, onGrant?: (until: number) => void, beforeProvider?: () => Promise<void>): Promise<Entitlement> {
   const base = { full_journey: false, environment: APP.environment, checked_at: new Date().toISOString() };
+  // A gift id holds Full Journey on its own: no provider read, so it works with RevenueCat unconfigured or down.
+  if (isGift(env, playerId)) return { ...base, full_journey: true, status: "verified", access_source: "gift_grant", entitlement: "full_journey", player_id: playerId };
   // A tester is checked every time.
   const memoized = env.PLAYERS !== undefined && !isTester(env, playerId);
   if (env.PLAYERS) {

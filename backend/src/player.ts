@@ -4,7 +4,7 @@ import { DurableObject } from "cloudflare:workers";
 import { playerStanding, type Standing } from "./leaderboards/standing";
 import { answerWhileBlank, openLazyStorage } from "./lazy-storage";
 import { FLAG_VARS, LEDGER, flags, gated, type Reach } from "./flags";
-import { isTester } from "./config";
+import { isGift, isTester } from "./config";
 import { ApiError, ID_PATTERN, equalHash, fail, isObject, ok, randomToken, type Outcome } from "./protocol";
 import { emptySocial, pendingRequestCount, FRIEND_BLOCK_CLEAR_MS, FRIEND_BLOCK_HIDDEN_MS, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, LARGE_FRIEND_CAP, MAX_FRIENDS, MAX_INCOMING_REQUESTS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
 import { initializeSchema } from "./storage-schema";
@@ -544,11 +544,12 @@ export class Player extends DurableObject<Env> {
     return { fj: this.queueFullJourney(identity, Date.now()), levels };
   }
   /**
-   * Full Journey for the match queue, the one definition its join, party and match-time checks share: a noted end still ahead, or a
+   * Full Journey for the match queue, the one definition its join, party and match-time checks share: a noted end still ahead, a gift id, or a
    * tester (CONFIG list or a redeemed grant) who has no purchase to note. A tester who switched Full Journey off holds none.
    */
   private queueFullJourney(identity: Identity, now: number): boolean {
     if (this.roomFullJourneyUntil(identity) > now) return true;
+    if (isGift(this.env, identity.player_id)) return true;
     return identity.full_journey_off !== true && (isTester(this.env, identity.player_id) || identity.tester_grant !== undefined);
   }
   /** Binding only: wears a look (POST /v1/pollen/equip, pollen/wardrobe.ts equip). */
