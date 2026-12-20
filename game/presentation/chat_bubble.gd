@@ -46,9 +46,16 @@ func _nunito() -> FontVariation:
 		_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600.0}
 	return _font
 
+## A number never splits from its unit or the word before it: the spaces around a digit run are no-break spaces.
+## The one place every surface's line passes (level, rooms list, room strip).
+static func glue_numbers(line: String) -> String:
+	var out := RegEx.new()
+	out.compile("(?<=\\S) (?=\\d)|(?<=\\d) (?=\\S)")
+	return out.sub(line, "\u00A0", true)
+
 static func make(line: String, spirit_color: String, tail_kind: int = TAIL_DOWN, size_px: int = 26) -> Control:
 	var bubble = load(SCRIPT_PATH).new()
-	bubble.text = line
+	bubble.text = glue_numbers(line)
 	bubble.color = spirit_color
 	bubble.tail = tail_kind
 	bubble.font_size = size_px
@@ -69,7 +76,8 @@ func _fit() -> void:
 			font_size -= 1
 			_measure()
 			_limit()
-		if _text_size.x > _max_text and font_size == MIN_SIZE:
+		# Two lines only where the words have a place to break (a glued number never splits): otherwise one line at the least size.
+		if _text_size.x > _max_text and font_size == MIN_SIZE and text.contains(" "):
 			_wrapped = true
 			_measure()
 	var body := Vector2(_pad.x * 2.0 + _dot + 8.0 + _text_size.x, _pad.y * 2.0 + maxf(float(font_size) * 1.2, _text_size.y))

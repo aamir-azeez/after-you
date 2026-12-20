@@ -209,6 +209,7 @@ func refresh() -> bool:
 	else: _older_next = 0
 	stale = false
 	_save()
+	EndReactionStore.new().note_inbox_lines(_rooms)
 	UnreadMarks.shared().touch()
 	settled.emit()
 	return true

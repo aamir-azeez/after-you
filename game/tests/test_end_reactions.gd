@@ -623,6 +623,24 @@ func _lobby_line() -> void:
 	ChatBubble.fit_in(tiny, squeezed)
 	for _frame in range(3): await process_frame
 	_check(squeezed.custom_minimum_size.x <= 150.0 + 0.5, "A line in a 150 wide row fits it (%s)" % str(squeezed.custom_minimum_size))
+	# A number never splits from its unit or the word before it, on any line, in any surface's bubble.
+	for entry: Array in lines:
+		var glued := ChatBubble.glue_numbers(ChatLines.text_of(entry))
+		_check(not RegEx.create_from_string("\\S \\d|\\d \\S").search(glued), "No plain space beside a number: " + glued.replace("\u00A0", "~"))
+	_check(ChatBubble.glue_numbers("Wait 60 sec") == "Wait\u00A060\u00A0sec" and ChatBubble.glue_numbers("Hi there!") == "Hi there!", "Spaces around a number are no-break, others stay")
+	var wait: Control = ChatBubble.make("Wait 60 sec", "peach", ChatBubble.TAIL_LEFT, 22)
+	wait.fit_width(135.0)
+	_check(not wait._wrapped and wait.font_size < 22 and wait.font_size >= ChatBubble.MIN_SIZE, "A number line shrinks to one line before it wraps (size %d)" % wait.font_size)
+	wait.free()
+	# The room page and the rooms list read the same, newest stored line: an inbox read updates what the room page shows.
+	var inbox_store := Store.new()
+	inbox_store.note_room(ROOM, {"schema_version": 1, "faces": {}, "partner": "happy", "partner_line": "14"})
+	inbox_store.note_inbox_lines([{"room_id": ROOM, "partner_line": {"line": "12:4", "color": "mint"}}])
+	_check(Store.new().partner_line(ROOM) == [12, 4], "A newer line from the rooms list is what the room page reads offline")
+	inbox_store.note_inbox_lines([{"room_id": ROOM, "partner_line": {"line": "12:4", "color": "mint"}}, {"room_id": "other-room"}])
+	_check(Store.new().partner_line(ROOM) == [12, 4] and Store.new().partner_line("other-room").is_empty(), "An unchanged line and a room with none change nothing else")
+	inbox_store.note_inbox_lines([{"room_id": ROOM}])
+	_check(Store.new().partner_line(ROOM).is_empty() and Store.new().partner(ROOM) == "happy", "A list row with no line clears the stored line and keeps the face")
 	frame.queue_free()
 	await process_frame
 	_clear_default_store()

@@ -138,6 +138,26 @@ func keep(recording_hash: String, face_id: String) -> void:
 func partner_line(room_id: String) -> Array:
 	return ChatLines.parse_code(_lines.get(room_id, ""))
 
+## The rooms list's read is the newest word on each room's friend line: the line of every room it lists is kept
+## here (and cleared when the row carries none), so the room page, opened offline right after a new turn, shows
+## the same line as the list. `rooms` are the inbox's rows (partner_line {line, color}); one write, only on a change.
+func note_inbox_lines(rooms: Array) -> void:
+	_load()
+	var changed := false
+	for row: Variant in rooms:
+		if not row is Dictionary or str(row.get("room_id", "")).is_empty(): continue
+		var said: Variant = row.get("partner_line")
+		var code := str(said.get("line", "")) if said is Dictionary and not ChatLines.parse_code(said.get("line")).is_empty() else ""
+		var room_id := str(row.room_id)
+		if code.is_empty():
+			if _lines.erase(room_id): changed = true
+		elif _lines.get(room_id, "") != code:
+			_lines[room_id] = code
+			changed = true
+	if not changed: return
+	_trim(_lines, MAX_ROOMS)
+	_save()
+
 ## A room's latest friend face, or "".
 func partner(room_id: String) -> String:
 	return str(_partners.get(room_id, ""))
