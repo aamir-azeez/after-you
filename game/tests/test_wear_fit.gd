@@ -20,6 +20,7 @@ const Index = preload("res://content/cosmetics/index.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const Meshes = preload("res://presentation/spirit_meshes.gd")
 const WearFit = preload("res://presentation/kit/wear_fit.gd")
+const ModelLooks = preload("res://content/cosmetics/model_looks.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 
 const DT := 1.0 / 60.0
@@ -291,7 +292,7 @@ func _pairs() -> void:
 			var lift: float = spirit._wearing.leaf_lift
 			var visible: bool = spirit.sprout.visible
 			spirit.free()
-			var art_hides := leaf.is_empty() and Catalog.art(hat).ends_with("fruit_hood.gd")
+			var art_hides := leaf.is_empty() and (Catalog.art(hat).ends_with("fruit_hood.gd") or (ModelLooks.on(hat) and bool(ModelLooks.LOOKS[hat].get("hide_leaf", false))))
 			_check(visible == (bool(fit.show) and not art_hides) and is_equal_approx(lift, float(fit.lift)), "%s with %s: the pip does what the fit says %s" % [hat, _name(leaf), fit])
 			if not visible:
 				hidden += 1

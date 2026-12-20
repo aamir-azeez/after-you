@@ -168,6 +168,10 @@ func leaf() -> MeshInstance3D:
 func root() -> Node3D:
 	return spirit
 
+## The slot of the item whose art is being run ("hat", "leaf", ...).
+func slot() -> String:
+	return _slot
+
 ## Where the pip is drawn (WORLD, STUDIO, STAGE, WARDROBE).
 func place() -> StringName:
 	return spirit.place

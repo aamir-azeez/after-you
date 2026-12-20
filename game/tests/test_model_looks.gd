@@ -1,0 +1,44 @@
+extends SceneTree
+## The Blender-kit hats and leaves (content/cosmetics/model_looks.gd): every entry names a real hat or
+## leaf item and a real part of its model, paints exactly that part's slots (a glowing slot a table),
+## and the old/new switch picks the right art for the catalogue (services/cosmetic_catalog.gd art).
+const ModelLooks = preload("res://content/cosmetics/model_looks.gd")
+const Models = preload("res://presentation/kit/models.gd")
+const Catalog = preload("res://services/cosmetic_catalog.gd")
+const Index = preload("res://content/cosmetics/index.gd")
+
+var checks := 0
+var failures := 0
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _check(ok: bool, message: String) -> void:
+	checks += 1
+	if not ok:
+		failures += 1
+		push_error("FAIL: " + message)
+		print("FAIL: " + message)
+
+func _run() -> void:
+	for id: String in ModelLooks.LOOKS:
+		var look: Dictionary = ModelLooks.LOOKS[id]
+		var slot := Catalog.slot(id)
+		_check(slot == "hat" or slot == "leaf", "%s is a hat or a leaf: %s" % [id, slot])
+		var path := str(look.model)
+		var part := str(look.part)
+		_check(Models.parts(path).has(part), "%s: %s has the part %s" % [id, path, part])
+		var slots := Models.slots(path, part)
+		var colors: Dictionary = look.colors
+		for name: String in slots: _check(colors.has(name), "%s paints its slot %s" % [id, name])
+		for name: String in colors: _check(slots.has(name), "%s has no colour for a slot the part lacks: %s" % [id, name])
+		_check(part.begins_with(slot + "_"), "%s's part is named for its slot: %s" % [id, part])
+		ModelLooks.force = "new"
+		_check(Catalog.art(id) == ModelLooks.ART, "%s is drawn by the model art when new" % id)
+		ModelLooks.force = "old"
+		_check(Catalog.art(id) == str(Index.data(id).get("art", "")) and not Catalog.art(id).is_empty(), "%s keeps its code-built art when old" % id)
+	ModelLooks.force = ""
+	for id: String in ModelLooks.KEEP_OLD: _check(ModelLooks.LOOKS.has(id), "%s is kept old but has no new look" % id)
+	Models.release_cached()
+	print("MODEL LOOKS: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures > 0 else 0)
