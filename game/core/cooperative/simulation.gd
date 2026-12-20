@@ -32,10 +32,10 @@ func _may_complete() -> bool:
 ## gates hold on the end state, not one the closing pip merely stood on (a
 ## comfort entry): either pip may play the closing turn, so what it happened
 ## to walk last must not open the next stage. Earlier rules keep them all.
-## The shared ball (21) also keeps the crossing its ball rests on, shut or
-## not, so the next stage never starts with its ball on a crossing that is down.
+## The shared ball (21) keeps no more: a crossing that shuts under the ball
+## rolls it off to a bank (runtime.gd _roll_off_shut).
 func _kept_open(route_id: String) -> bool:
-	if not _open_turns() or _holds_ball(route_id): return true
+	if not _open_turns(): return true
 	for gate: Dictionary in stage.get("gates", []):
 		if str(gate.route_id) == route_id and _gate_open(gate): return true
 	return false

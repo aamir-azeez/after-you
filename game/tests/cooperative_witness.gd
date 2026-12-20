@@ -76,7 +76,9 @@ static func receiver(level: Dictionary, stage_id: String, checkpoint: Dictionary
 ## Walks along x, then z. A walk aimed into a solid hand control (levers,
 ## switches, selectors, mirrors: core/solid_footprint.gd) ends at its edge on
 ## the side the pip comes from, where it works it; a leg that runs into one
-## stops there rather than pushing at it.
+## stops there rather than pushing at it. A leg that pushes the shared ball
+## into a holder ends where the holder's catch stops the pip (runtime.gd
+## _ball_holders), as a player would let go there.
 static func walk(sim: RefCounted, destination: Array) -> void:
 	var hands := hands_of(sim)
 	destination = beside(hands, sim.snapshot().players[sim.active_slot], destination)
@@ -96,6 +98,11 @@ static func walk(sim: RefCounted, destination: Array) -> void:
 			if int(now.x) == int(player.x) and int(now.z) == int(player.z) and against(hands, now, axis, signi(distance)):
 				line.detour = sidestep(sim, hands, axis, signi(distance))
 				if line.detour.is_empty(): break
+			elif int(now.x) == int(player.x) and int(now.z) == int(player.z) and caught_against(sim): break
+
+## Whether a holder caught the shared ball on the live pip's push going on (runtime.gd _ball_runs).
+static func caught_against(sim: RefCounted) -> bool:
+	return sim._ball_runs.values().any(func(run: Dictionary) -> bool: return bool(run.caught) and str(run.slot) == str(sim.active_slot))
 
 ## A walk leg's line across its axis: after stepping round a hand (`detour`),
 ## the walker comes back onto it once past the hand's centre, so the rest of

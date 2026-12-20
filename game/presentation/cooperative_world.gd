@@ -69,6 +69,9 @@ var _drift_last: Variant = null
 var descriptor_override: Dictionary = {}
 ## Ball id -> radius (m), for the barriers' lock rings (_build_barrier_extras).
 var _ball_radii: Dictionary = {}
+## Holder id -> {"node": the dotted ghost of the ball it waits for, "holder": the
+## ball pad or cradle, "prop": the ball's id}: shown while the holder is empty (_build_ball_outlines).
+var _ball_outlines: Dictionary = {}
 ## This stage's new pieces' looks (kit/new_pieces.gd), or null before a stage.
 var new_pieces: RefCounted
 ## Where the stage's pips have been (kit/turn_paths.gd), for a fog cover that
@@ -125,6 +128,7 @@ func show_stage(stage: Dictionary) -> void:
 	_hatches.clear()
 	_upper_islands.clear()
 	_ball_radii.clear()
+	_ball_outlines.clear()
 	_clear_stage_marks()
 	# These are presentation defaults for the shared Lighthouse builder.
 	_configure_shared_view(view)
@@ -195,6 +199,7 @@ func show_stage(stage: Dictionary) -> void:
 		cylinder(0.4, 0.07, Color("6b8984"), at + Vector3(0, 0.035, 0), terrain)
 		ring(0.32, GOLD, at + Vector3(0, 0.085, 0), terrain)
 		for side in [-1, 1]: sphere(0.08, CREAM, at + Vector3(side * 0.34, 0.13, 0), terrain)
+	_build_ball_outlines(view, goal, physical_props)
 	for drop: Dictionary in view.get("drops", []):
 		var rect: Array = drop.rect_cm
 		var center := point([(rect[0] + rect[2]) * 0.5, (rect[1] + rect[3]) * 0.5])
@@ -337,6 +342,13 @@ func drift_following() -> String:
 
 func drifting() -> bool:
 	return not _drift_id.is_empty()
+
+## The empty holders' ball outlines pulse gently, as an item pedestal's do.
+func _advance_ambient(delta: float) -> void:
+	super._advance_ambient(delta)
+	for id: String in _ball_outlines:
+		var node: Node3D = _ball_outlines[id].node
+		if node.visible: SocketKit.pulse(node, time, reduced_motion)
 
 ## Hands the camera back to the spirit (it eases back at DRIFT_BACK_EASE).
 func end_drift() -> void:
@@ -696,6 +708,36 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 	pad_pieces[pad.id] = piece
 	_physical_pads[pad.id] = piece.rim
 
+## Every ball holder (each ball pad and a ball home stage's cradle, as the rules hold
+## them: runtime.gd _ball_holders) shows a dotted ghost of the ball it waits for,
+## standing where the ball will rest and facing the camera, in the look of an item
+## pedestal's outline (kit/pieces/socket.gd ghost_outline). Its size and centre come
+## from the drawn ball (_physical_balls), so it follows the ball's model. present()
+## hides it while the ball is in.
+func _build_ball_outlines(view: Dictionary, goal: Dictionary, balls: Array) -> void:
+	var holders: Array = view.get("ball_pads", []).duplicate()
+	if view.goal_policy.kind == "ball_home": holders.append(goal.merged({"prop_id": str(view.goal_policy.prop_id)}))
+	for holder: Dictionary in holders:
+		var id := str(holder.prop_id)
+		if not _physical_balls.has(id) or not balls.any(func(prop: Dictionary) -> bool: return str(prop.id) == id): continue
+		var drawn := _drawn_box(_physical_balls[id])
+		var root := Node3D.new()
+		root.name = "BallOutline_" + str(holder.id)
+		root.position = _at(holder)
+		terrain.add_child(root)
+		var node: Node3D = SocketKit.ghost_outline(root, maxf(drawn.size.x, drawn.size.z) * 0.5, Vector3(0, RouteBarriers.BALL_LIFT, 0) + drawn.get_center())
+		_ball_outlines[str(holder.id)] = {"node": node, "holder": holder, "prop": id}
+
+## The box `node` is drawn in, in its own space: its mesh, else its meshes below it.
+func _drawn_box(node: Node3D) -> AABB:
+	if node is VisualInstance3D: return (node as VisualInstance3D).get_aabb()
+	var box := AABB()
+	for child: Node in node.find_children("*", "VisualInstance3D", true, false):
+		var part := (child as VisualInstance3D)
+		var placed: AABB = node.global_transform.affine_inverse() * part.global_transform * part.get_aabb() if node.is_inside_tree() else part.get_aabb()
+		box = placed if box.size == Vector3.ZERO else box.merge(placed)
+	return box
+
 ## A valve's dial marks for a selector (kit/pieces/selector.gd): per value,
 ## how many bands; one each by default.
 func _look_marks(control: Dictionary) -> Array:
@@ -849,6 +891,12 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		var trail: Node3D = _ball_trails[id]
 		trail.tint = material.albedo_color
 		trail.set_motion_allowed(str(prop.get("status", "")) == "free" and str(prop.get("socket_id", "")).is_empty(), immediate)
+	for id: String in _ball_outlines:
+		var entry: Dictionary = _ball_outlines[id]
+		var ball: Dictionary = state.get("props", {}).get(entry.prop, {})
+		var holder: Dictionary = entry.holder
+		var inside := not ball.is_empty() and str(ball.get("surface_id", "")) == str(holder.surface_id) and Vector2(float(ball.x), float(ball.z)).distance_to(Vector2(float(holder.position_cm[0]), float(holder.position_cm[1]))) <= float(holder.radius_cm)
+		entry.node.visible = not inside
 	for id: String in _lever_pieces: _lever_pieces[id].set_pulled(bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
 	for id: String in _hatches: _set_hatch(_hatches[id], bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
 	for id: String in _physical_pads:
