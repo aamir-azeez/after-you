@@ -98,6 +98,8 @@ export const FLAG_VARS = Object.freeze({
   compressedRooms: "COMPRESSED_ROOMS",
   /** Packed recordings (v2/packed-rooms.ts, v2/recording-codec.ts): phones that ask are told they may record packed, and a room both members create or join that way takes packed turns for good. Rooms read and check both forms whatever this says, so before its first flip the Worker may roll back as before; the first flip is a rollback floor, since older code refuses a packed turn and cannot check a checkpoint that nests one. */
   packedRecordings: "PACKED_RECORDINGS",
+  /** Quick chat (v2/quick-chat.ts, v2/chat-rooms.ts): phones that ask are told `chat_version: 1`, a room both members create or join that way takes the "chat" record key and an end-of-turn line for good, and a read or turn reply that asked says `chat_room: true`. Off, no new room becomes a chat room and a chat room takes no line. */
+  chatEnabled: "CHAT_ENABLED",
   /** Pauses the replay time limit on finished rooms (v2/replay-expiry.ts), which is on unless CONFIG lists this: replays no phone saved go REPLAY_KEEP_MS (a year) after the room finished. */
   replayExpiryPaused: "REPLAY_EXPIRY_PAUSED",
   /** Creating Long Way Home@3 rooms (long-way-home@3, open controls), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */

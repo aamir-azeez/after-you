@@ -3,6 +3,7 @@ extends RefCounted
 ## Refresh is caller-controlled; this service never starts a timer or polls.
 const ExpiredGames = preload("res://services/expired_games.gd")
 const Presence = preload("res://services/friend_presence.gd")
+const ChatLines = preload("res://core/physical/chat_lines.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -499,7 +500,7 @@ func _normalize_room(value: Dictionary) -> Dictionary:
 		"remote_activity_sequence":int(value.get("remote_activity_sequence",0)),
 		"activity_at":timestamp,
 		"family":str(value.get("family","unknown")),
-	}.merged({"partner_left":true} if Typed.equal(value.get("partner_left"), true) else {}).merged(_partner_reaction(value)).merged({"redo":value.redo.duplicate()} if valid_redo(value.get("redo")) else {}).merged(_open_turns(value)).merged({"hard":true} if Typed.equal(value.get("hard"), true) else {})
+	}.merged({"partner_left":true} if Typed.equal(value.get("partner_left"), true) else {}).merged(_partner_reaction(value)).merged(_partner_line(value)).merged({"redo":value.redo.duplicate()} if valid_redo(value.get("redo")) else {}).merged(_open_turns(value)).merged({"hard":true} if Typed.equal(value.get("hard"), true) else {})
 
 ## An open turns room in play (to clients that send X-AfterYou-Open-Turns): its
 ## turn and cap, and the slot that played turn 1, worked out from whose turn
@@ -535,6 +536,12 @@ static func _partner_reaction(value: Dictionary) -> Dictionary:
 	if face.is_empty() or not value.get("membership") is Dictionary: return {}
 	return {"partner_reaction": {"face": face, "color": SpiritLook.SLOT_COLOR_NAMES["p1" if Typed.equal(value.membership.get("you_are_host"), true) else "p0"]}}
 
+## The friend's quick chat line on their latest turn (to clients that send X-AfterYou-Chat), as its
+## wire form; a line this build does not know is dropped (core/physical/chat_lines.gd).
+static func _partner_line(value: Dictionary) -> Dictionary:
+	if ChatLines.parse_code(value.get("partner_line")).is_empty() or not value.get("membership") is Dictionary: return {}
+	return {"partner_line": {"line": value.partner_line, "color": SpiritLook.SLOT_COLOR_NAMES["p1" if Typed.equal(value.membership.get("you_are_host"), true) else "p0"]}}
+
 ## The room partner's display name an entry carries (to clients that send
 ## X-AfterYou-Display-Names while the server shows names), kept for every screen.
 func _note_partner_name(value: Dictionary, membership: Dictionary) -> void:
@@ -548,7 +555,7 @@ func _note_partner_name(value: Dictionary, membership: Dictionary) -> void:
 ## send X-AfterYou-End-Reactions while the server shows them) and partner_name
 ## (to clients that send X-AfterYou-Display-Names while the server shows them).
 static func _optional_keys(value: Dictionary) -> int:
-	return int(value.has("partner_left")) + int(value.has("partner_reaction")) + int(value.has("partner_name")) + int(value.has("redo")) + int(value.has("open_turns")) + int(value.has("hard")) + int(value.has("expired")) + int(value.has("match_left"))
+	return int(value.has("partner_left")) + int(value.has("partner_reaction")) + int(value.has("partner_line")) + int(value.has("partner_name")) + int(value.has("redo")) + int(value.has("open_turns")) + int(value.has("hard")) + int(value.has("expired")) + int(value.has("match_left"))
 
 static func room_key(api_version: int, room_id: String) -> String:
 	return str(api_version) + ":" + room_id
@@ -596,6 +603,7 @@ static func valid_server_room(value: Variant) -> bool:
 	# partner_left (true only) and partner_reaction (a short face id) are optional.
 	if not value is Dictionary or value.size() != 9 + _optional_keys(value) or not Typed.equal(value.get("partner_left",true), true): return false
 	if value.has("partner_reaction") and (not value.partner_reaction is String or value.partner_reaction.length() > 24): return false
+	if value.has("partner_line") and (not value.partner_line is String or value.partner_line.length() > 12): return false
 	if value.has("redo") and not valid_redo(value.redo): return false
 	if value.has("open_turns") and not valid_open_turns(value.open_turns): return false
 	if value.has("hard") and not Typed.equal(value.hard, true): return false
@@ -630,6 +638,9 @@ static func valid_room(value: Variant) -> bool:
 	if value.has("partner_reaction"):
 		var reaction: Variant = value.partner_reaction
 		if not reaction is Dictionary or reaction.size() != 2 or not EndReactionStore.is_face(reaction.get("face")) or reaction.get("color") not in ["peach","mint"]: return false
+	if value.has("partner_line"):
+		var said: Variant = value.partner_line
+		if not said is Dictionary or said.size() != 2 or ChatLines.parse_code(said.get("line")).is_empty() or said.get("color") not in ["peach","mint"]: return false
 	if value.has("redo") and not valid_redo(value.redo): return false
 	if value.has("open_turns") and not _valid_kept_open_turns(value.open_turns): return false
 	if value.has("hard") and not Typed.equal(value.hard, true): return false

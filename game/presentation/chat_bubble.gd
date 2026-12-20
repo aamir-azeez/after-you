@@ -1,0 +1,122 @@
+extends Control
+## One quick chat line in a speech bubble: the world label's cream body and tan edge
+## (kit/label_bubble.gd), Nunito ink, and a dot in the sender's pip colour so the
+## player sees whose line it is. The one bubble component: over a pip in a level
+## (pop, following the pip) and by the status in the room list (tail to the left,
+## drawn once). Presentation only; its pop is a short scale tween that Reduce motion
+## skips, and nothing runs per frame except a following bubble.
+const ControlTheme = preload("res://presentation/control_theme.gd")
+const Art = preload("res://presentation/empty_state_art.gd")
+var _font: FontVariation
+const SCRIPT_PATH := "res://presentation/chat_bubble.gd"
+const FILL := Color("fff6e2")
+const EDGE := Color("b98d5f")
+const INK := Color("21403a")
+const TAIL_NONE := 0
+const TAIL_DOWN := 1
+const TAIL_LEFT := 2
+const POP_SECONDS := 0.22
+## A following bubble's process priority: after every camera writer (end_reactions.gd FOLLOW_PRIORITY).
+const FOLLOW_PRIORITY := 200
+## How far over a pip's feet a level bubble's tail points (just above the face bubble's, so the two do not stack).
+const HEIGHT := 2.45
+const SECONDS := 3.0
+var text := ""
+var color := "peach"
+var tail := TAIL_DOWN
+var font_size := 26
+var follow: Callable
+var _pad := Vector2(18, 10)
+var _dot := 12.0
+var _reach := 10.0
+
+## Nunito at the game's weight 600 (the file's own default is the thinnest); one per bubble, so nothing static outlives the session.
+func _nunito() -> FontVariation:
+	if _font == null:
+		_font = FontVariation.new()
+		_font.base_font = load("res://assets/fonts/nunito.ttf")
+		_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600.0}
+	return _font
+
+static func make(line: String, spirit_color: String, tail_kind: int = TAIL_DOWN, size_px: int = 26) -> Control:
+	var bubble = load(SCRIPT_PATH).new()
+	bubble.text = line
+	bubble.color = spirit_color
+	bubble.tail = tail_kind
+	bubble.font_size = size_px
+	bubble.name = "ChatBubble"
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bubble.accessibility_name = line
+	bubble._fit()
+	return bubble
+
+func _fit() -> void:
+	var words := _nunito().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	_pad = Vector2(font_size * 0.7, font_size * 0.4)
+	_dot = font_size * 0.46
+	_reach = font_size * 0.4
+	var body := Vector2(_pad.x * 2.0 + _dot + 8.0 + words.x, _pad.y * 2.0 + float(font_size) * 1.2)
+	custom_minimum_size = body + (Vector2(0, _reach) if tail == TAIL_DOWN else Vector2(_reach, 0) if tail == TAIL_LEFT else Vector2.ZERO)
+	size = custom_minimum_size
+	pivot_offset = Vector2(size.x * 0.5, size.y) if tail == TAIL_DOWN else Vector2(0, size.y * 0.5)
+
+func _body() -> Rect2:
+	match tail:
+		TAIL_DOWN: return Rect2(Vector2.ZERO, Vector2(size.x, size.y - _reach))
+		TAIL_LEFT: return Rect2(Vector2(_reach, 0), Vector2(size.x - _reach, size.y))
+	return Rect2(Vector2.ZERO, size)
+
+func _draw() -> void:
+	var body := _body().grow(-1.5)
+	var radius := int(minf(body.size.y * 0.5, 24.0))
+	var look := ControlTheme.rounded(FILL, radius, EDGE)
+	look.set_border_width_all(3)
+	var points := PackedVector2Array()
+	if tail == TAIL_DOWN:
+		var x := size.x * 0.5
+		points = PackedVector2Array([Vector2(x - _reach * 0.8, body.end.y - 1.0), Vector2(x, size.y - 1.5), Vector2(x + _reach * 0.8, body.end.y - 1.0)])
+	elif tail == TAIL_LEFT:
+		var y := size.y * 0.5
+		points = PackedVector2Array([Vector2(body.position.x + 1.0, y - _reach * 0.8), Vector2(1.5, y), Vector2(body.position.x + 1.0, y + _reach * 0.8)])
+	draw_style_box(look, body)
+	if not points.is_empty():
+		draw_colored_polygon(points, FILL)
+		draw_polyline(PackedVector2Array([points[0], points[1], points[2]]), EDGE, 3.0, true)
+		# The tail's base hides the body's edge between its two corners, and stops short of them.
+		var inset := Vector2(2.5, 0) if tail == TAIL_DOWN else Vector2(0, 2.5)
+		draw_line(points[0] + inset, points[2] - inset, FILL, 3.0)
+	var dot_center := Vector2(body.position.x + _pad.x + _dot * 0.5, body.get_center().y)
+	draw_circle(dot_center, _dot * 0.5 + 1.5, EDGE)
+	draw_circle(dot_center, _dot * 0.5, Art.SPIRITS.get(color, Art.PEACH))
+	var at := Vector2(dot_center.x + _dot * 0.5 + 8.0, body.get_center().y + float(font_size) * 0.36)
+	draw_string(_nunito(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, INK)
+
+func _ready() -> void:
+	process_priority = FOLLOW_PRIORITY
+	set_process(follow.is_valid())
+
+func _process(_delta: float) -> void:
+	var at: Variant = follow.call() if follow.is_valid() else null
+	if at is Vector2: position = (at as Vector2) - Vector2(size.x * 0.5, size.y)
+	else: visible = false
+
+## A level bubble over `parent` (the HUD), its tail's tip at `at`, following `follow`
+## (Callable() -> Vector2 or null, as EndReactions.point_above) while it lives:
+## pops in, stays `hold` seconds, fades, and is freed. Reduce motion: no pop.
+static func pop(parent: Control, at: Vector2, line: String, spirit_color: String, settings: Dictionary = {}, hold: float = SECONDS, follow_point: Callable = Callable()) -> Control:
+	if not is_instance_valid(parent) or line.is_empty(): return null
+	var bubble = make(line, spirit_color)
+	bubble.name = "ChatBubble"
+	bubble.position = at - Vector2(bubble.size.x * 0.5, bubble.size.y)
+	bubble.follow = follow_point
+	bubble.set_process(follow_point.is_valid())
+	parent.add_child(bubble)
+	var animate := not bool(settings.get("reduced_motion", false))
+	if animate:
+		bubble.scale = Vector2(0.5, 0.5)
+		bubble.create_tween().tween_property(bubble, "scale", Vector2.ONE, POP_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	var fade := bubble.create_tween()
+	fade.tween_interval(hold)
+	fade.tween_property(bubble, "modulate:a", 0.0, 0.3)
+	fade.tween_callback(bubble.queue_free)
+	return bubble
