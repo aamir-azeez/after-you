@@ -10,6 +10,7 @@ import type { DuelExtraAnswer, DuelWinAnswer } from "../pollen/duel-pay";
 import { publicDuelsChosen, publicOpenTo, type DuelBlock, type MemberState } from "../leaderboards/member";
 import { termsCovered, termsVersion } from "../public-policy";
 import { SAFETY_REPORT_REASONS, type SafetyReport } from "../safety";
+import { OPERATOR_TARGET, resolveOperatorPlayer } from "../operator-players";
 import { DUEL_REQUEST_PREFIX, requestFriend } from "../friends-routes";
 import { isFinal, type Duel } from "./model";
 import { lastingAnswer, type ShownHeld } from "./payout-receipt";
@@ -247,7 +248,7 @@ async function friend(env: Env, request: Request, player: string, board: string,
   return { schema_version: 1, sent: true };
 }
 
-const UNPAUSE_PATH = /^\/operator\/safety\/players\/([A-Za-z0-9_-]{22})\/public-unpause$/;
+const UNPAUSE_PATH = new RegExp(`^/operator/safety/players/(${OPERATOR_TARGET})/public-unpause$`);
 /**
  * POST /operator/safety/players/<id>/public-unpause, after requireOperator: clears a public duels pause and the reports
  * behind it (or, with hold: true, keeps it with no end). Safe to repeat. Null for any other path.
@@ -258,12 +259,13 @@ export async function routePublicPauseOperator(request: Request, path: string, e
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const body = await boundedJson(request, 1024);
   if (!isObject(body) || body.schema_version !== 1 || Object.keys(body).some(key => key !== "schema_version" && key !== "hold") || (body.hold !== undefined && body.hold !== true)) throw new ApiError(400, "invalid_safety_request");
+  const player = await resolveOperatorPlayer(env, match[1]);
   // `hold: true` keeps the pause with no end instead of lifting it.
   if (body.hold) {
-    const held = (await party(env, match[1]).holdPublicPause()) as unknown as MemberState;
+    const held = (await party(env, player).holdPublicPause()) as unknown as MemberState;
     return { schema_version: 1, held: !!held.public_held };
   }
-  await party(env, match[1]).clearPublicPause();
+  await party(env, player).clearPublicPause();
   return { schema_version: 1, unpaused: true };
 }
 
