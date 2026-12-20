@@ -82,7 +82,7 @@ func set_level(level: float) -> void:
 ## Keeps the hull's ring on the surface under the raft (it travels, and a stop may stand at another height).
 func _foam() -> void:
 	if is_nan(_level): return
-	if _waterline == null: _waterline = WaterlineFoam.afloat(root, _hull, 0.15)
+	if _waterline == null: _waterline = WaterlineFoam.afloat(root, _hull, 0.15, Vector2.ZERO, _level - root.position.y)
 	_waterline.lift_to(0, _level - root.position.y + WaterlineFoam.FOAM_LIFT)
 
 func moving() -> bool:
