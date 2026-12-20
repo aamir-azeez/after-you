@@ -141,6 +141,10 @@ class HubStub extends RoomHubFlow:
 
 class MatchMain extends PollenMain:
 	var duel_opens := 0
+	var friend_opens := 0
+	func _show_friends(_report: Callable = Callable(), _platform: bool = true, _overview_host: bool = false) -> void:
+		friend_opens += 1
+		mode = "friends"
 	func _show_duels(_report: Callable = Callable()) -> void:
 		duel_opens += 1
 		mode = "duels"
@@ -223,6 +227,8 @@ func _run() -> void:
 	await _test_gave_up_notice()
 	_test_left_shapes()
 	await _test_left_notice()
+	_test_social_shapes()
+	await _test_social_notice()
 	for name: String in DirAccess.get_files_at(categories_dir): DirAccess.remove_absolute(categories_dir.path_join(name))
 	DirAccess.remove_absolute(categories_dir)
 	print("TURN NOTIFICATIONS: %d checks, %d failures" % [checks, failures])
@@ -841,6 +847,66 @@ func _test_gave_up_shapes() -> void:
 	for update: Dictionary in [{"duel_id": ROOM}, {"duel_id": "D1".repeat(16)}, {"event_id": "gaveup_" + "e1".repeat(16)}, {"event_id": "match_" + "d1".repeat(16)}, {"schema_version": "2"}, {"binding_epoch": "short"}, {"room_id": ROOM}, {"duel_id": "d1".repeat(16) + "\n"}]:
 		var invalid := _gave_up_route(); invalid.merge(update, true)
 		_check(not Notifications.valid_route(invalid), "A malformed or widened give-up hint is refused: " + JSON.stringify(update))
+
+func _social_route(kind: String, epoch: String = EPOCH) -> Dictionary:
+	return {"schema_version": "1", "event_id": str(Notifications.SOCIAL_WORDS[kind]) + "_" + "ab".repeat(16), "kind": kind, "binding_epoch": epoch}
+
+## The four social alerts each have their own exact four keys, an event id made of the kind's word and 32 hex, and no player, room or duel.
+func _test_social_shapes() -> void:
+	for kind: String in Notifications.SOCIAL_WORDS:
+		_check(Notifications.valid_route(_social_route(kind)), "The exact %s hint is accepted" % kind)
+		for field: String in _social_route(kind).keys():
+			var missing := _social_route(kind); missing.erase(field)
+			_check(not Notifications.valid_route(missing), "A %s hint missing a field is refused: %s" % [kind, field])
+			var typed := _social_route(kind); typed[field] = 7
+			_check(not Notifications.valid_route(typed), "A %s hint with a wrongly typed field is refused: %s" % [kind, field])
+		for update: Dictionary in [{"event_id": "x_" + "ab".repeat(16)}, {"event_id": str(Notifications.SOCIAL_WORDS[kind]) + "_" + "AB".repeat(16)}, {"event_id": str(Notifications.SOCIAL_WORDS[kind]) + "_" + "ab".repeat(15)},
+				{"schema_version": "2"}, {"binding_epoch": "short"}, {"room_id": ROOM}, {"duel_id": "d1".repeat(16)}, {"event_id": str(Notifications.SOCIAL_WORDS[kind]) + "_" + "ab".repeat(16) + "\n"}]:
+			var invalid := _social_route(kind); invalid.merge(update, true)
+			_check(not Notifications.valid_route(invalid), "A malformed or widened %s hint is refused: %s" % [kind, JSON.stringify(update)])
+	_check(not Notifications.valid_route(_social_route("friend_request").merged({"event_id": "dres_" + "ab".repeat(16)}, true)), "A request carrying another kind's event id is refused")
+	_check(not Notifications.valid_route(_social_route("friend_request").merged({"kind": "unknown_kind"}, true)), "An unknown kind is not a route, so an old or newer hint is ignored")
+
+## With the app open each is the shared pop-up with View, on a screen that is not the one it names; a tap opens Friends or Duels
+## once and waits during a level; turning notifications off refuses them all.
+func _test_social_notice() -> void:
+	var f := _fixture()
+	f.state.stored = _bind_value(); f.native.bound = EPOCH
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	var screen := MatchMain.new()
+	screen.api = f.api; screen.turn_notifications = f.service
+	screen.identity_read_state = screen.IdentityReadState.LOADED
+	screen.saves.path = "user://notification-social-test.json"
+	var duels := DuelsStub.new(screen); var hub := HubStub.new(screen)
+	screen.duels_flow = duels; screen.room_hub_flow = hub
+	root.add_child(screen)
+	screen.toast = Toast.new()
+	screen.add_child(screen.toast)
+	for kind: String in Notifications.SOCIAL_WORDS:
+		_check(f.service.accepts(_social_route(kind)), "With notifications on, a %s alert under the current binding is accepted" % kind)
+		_check(not f.service.accepts(_social_route(kind, "D".repeat(22))), "A %s alert for another binding is refused" % kind)
+		screen.notification_flow.foreground_hint(_social_route(kind))
+		_check(screen.toast.showing() and screen.toast.text == PlayerCopy.PUSH_TOASTS[kind] and screen.toast._action.visible and screen.toast._action.text == PlayerCopy.FRIENDS_VIEW, "An open game shows '%s' with View" % PlayerCopy.PUSH_TOASTS[kind])
+		screen.toast.dismiss()
+	duels.up = true
+	screen.notification_flow.foreground_hint(_social_route("duel_result"))
+	_check(not screen.toast.showing(), "With Duels open the result alert adds no pop-up: Duels reads its own hints")
+	duels.up = false
+	# A tap waits during a level, then opens its screen once and is used up.
+	for kind: String in ["duel_invite", "friend_request"]:
+		f.native.route = _social_route(kind); await f.service.refresh_pending_route()
+		var opened_before: int = screen.duel_opens + screen.friend_opens
+		screen.mode = "play"
+		await screen.notification_flow.service_route()
+		_check(screen.duel_opens + screen.friend_opens == opened_before and not f.service.pending_route().is_empty(), "A %s tap never pulls the player out of a level; it waits" % kind)
+		screen.mode = "journey"
+		await screen.notification_flow.service_route()
+		_check((screen.duel_opens if kind == "duel_invite" else screen.friend_opens) == 1 and screen.duel_opens + screen.friend_opens == opened_before + 1 and f.service.pending_route().is_empty() and f.native.route.is_empty(), "A %s tap opens its screen once and is used up" % kind)
+	f.state.desired = false
+	_check(not f.service.accepts(_social_route("friend_accepted")), "With notifications off, a social alert is refused")
+	screen.free()
+	if FileAccess.file_exists("user://notification-social-test.json"): DirAccess.remove_absolute("user://notification-social-test.json")
+	_drop(f)
 
 func _left_route(epoch: String = EPOCH, room: String = ROOM) -> Dictionary:
 	return {"schema_version": "1", "event_id": "left_" + room, "kind": "match_partner_left", "room_id": room, "binding_epoch": epoch}

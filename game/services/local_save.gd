@@ -29,7 +29,10 @@ static func defaults() -> Dictionary:
 ## to the main save only when it was `fresh`. defaults() stays as it was,
 ## because chapter journals (which use this class too) and older apps check
 ## saved envelopes against it; an existing save keeps whatever it holds.
-const NEW_PLAYER_SETTINGS := {"assistance": false}
+## turn_notifications is on for a new player, which asks the phone for nothing: the
+## phone's own permission question comes only after Yes on the push card
+## (notification_flow.gd offer_push), so the OS stays the gate.
+const NEW_PLAYER_SETTINGS := {"assistance": false, "turn_notifications": true}
 ## One-time changes to the settings of saves that already exist, by number.
 ## The number done is kept at the top of the save, never inside "settings",
 ## so chapter envelopes (default_settings_envelope_valid) and the cloud
