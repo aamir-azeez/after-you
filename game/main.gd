@@ -1,6 +1,7 @@
 extends Node3D
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
+const SoloTally = preload("res://services/solo_tally.gd")
 const Frames = preload("res://services/frame_policy.gd")
 const SoloReplayLaunch = preload("res://services/solo_replay_launch.gd")
 const DeletedStores = preload("res://services/deleted_identity_stores.gd")
@@ -1244,6 +1245,17 @@ func _open_release_notes() -> void:
 func _open_external_link(url: String) -> void:
 	if external_link_opener.is_valid(): external_link_opener.call(url)
 	else: OS.shell_open(url)
+
+## Solo time from before every solo second was counted: the saved solo turns' time, added once
+## (services/solo_tally.gd carry_saved). A brand new install's journals can only be a restore, so it adds none.
+func _carry_solo_time() -> void:
+	var tally: RefCounted = SoloTally.shared()
+	if tally.carried() or saves.read_only: return
+	var paths: Array[String] = []
+	for key: String in ChapterRegistry.keys():
+		var path := str(ChapterRegistry.descriptor(key).get("local_path", ""))
+		if not path.is_empty() and not path in paths: paths.append(path)
+	tally.carry_saved(not saves.fresh, paths)
 
 ## A brand new install settles the Look suggestion once (services/graphics_suggest.gd).
 func _suggest_graphics() -> void:
@@ -2575,6 +2587,7 @@ func _service_home_keepsakes(delta: float) -> void:
 	if _keepsakes_reconcile_frame >= 0 and Engine.get_process_frames() > _keepsakes_reconcile_frame and not _home_settling():
 		_keepsakes_reconcile_frame = -1
 		home_keepsakes.reconcile_solo()
+		_carry_solo_time()
 		if shared_replays != null: home_keepsakes.reconcile_friend(shared_replays)
 	_keepsake_poll += delta
 	if _keepsake_poll < 0.15: return
