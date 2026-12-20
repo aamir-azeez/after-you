@@ -297,8 +297,10 @@ func advance(delta: float) -> void:
 func present() -> void:
 	if bodies.is_empty(): return
 	var quality := GraphicsPolicy.normalize(host.call("graphics_quality") if host.has_method("graphics_quality") else null)
-	if quality != _quality:
-		_quality = quality
+	# Custom's knobs change under one name, so the cache reads the signature.
+	var signature := GraphicsPolicy.signature(quality)
+	if signature != _quality:
+		_quality = signature
 		_set_all(DETAIL, 1.0 if GraphicsPolicy.water_detail(quality) else 0.0)
 		for entry: Dictionary in bodies.values():
 			if entry.bed != null: (entry.bed.material_override as ShaderMaterial).set_shader_parameter(DETAIL, 1.0 if GraphicsPolicy.water_detail(quality) else 0.0)

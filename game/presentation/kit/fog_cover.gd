@@ -31,6 +31,7 @@ extends RefCounted
 ## it; lamp light on the ground (a look's "glow_order") is drawn under it.
 ## Low quality takes one fog layer: no fine grain and no deeper layer.
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
+const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Look = preload("res://presentation/kit/look.gd")
 
 ## The sheet's height over the stage's highest floor (m): tall landmarks stand
@@ -247,7 +248,7 @@ func set_clear(share: float) -> void:
 
 ## Low quality: one layer.
 func set_quality(quality: String) -> void:
-	_material.set_shader_parameter("detail", quality != "low")
+	_material.set_shader_parameter("detail", GraphicsPolicy.water_detail(quality))
 
 ## Opens the fog where `paths` (kit/turn_paths.gd) says the stage has been: a
 ## new turn's history (only what it added, when it still holds all it had),

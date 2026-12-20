@@ -363,6 +363,156 @@ static func choice_row(row: Dictionary, selected: String, stacked: bool) -> Cont
 	holder.name = str(row.id) + "Row"
 	return holder
 
+## The Look row: its label and note, then one card per option in a grid
+## (row.cards: [{value, title, note, icon, zoom, zoom_label}]). A card with a
+## `zoom` shows that picture under its note, a real 3x crop of the game with its
+## small label; the card of `suggested` wears the For this phone tag; the one
+## selected is mint with an ink edge and a check. The cards are the row's
+## "Options" (named Option_<value>, as a choice's), so refresh and tests read
+## them like a choice. width: the panel's width, to size the close-ups.
+static func look_row(row: Dictionary, selected: String, suggested: String, stacked: bool, width: float) -> Control:
+	var texts := _texts(row)
+	var columns: int = 2 if stacked else row.cards.size()
+	var card_width: float = (width - LOOK_GAP * (columns - 1)) / columns
+	var track := MarginContainer.new()
+	track.name = str(row.id)
+	track.mouse_filter = Control.MOUSE_FILTER_PASS
+	var grid := GridContainer.new()
+	grid.name = "Options"
+	grid.columns = columns
+	grid.add_theme_constant_override("h_separation", LOOK_GAP)
+	grid.add_theme_constant_override("v_separation", LOOK_GAP)
+	grid.mouse_filter = Control.MOUSE_FILTER_PASS
+	track.add_child(grid)
+	var group := ButtonGroup.new()
+	for card: Dictionary in row.cards:
+		var button := _look_card(card, str(card.value) == suggested, card_width)
+		button.button_group = group
+		button.button_pressed = str(card.value) == selected
+		grid.add_child(button)
+		paint_look(button)
+		button.toggled.connect(func(_on: bool): paint_look(button))
+	var column := _vbox(10)
+	column.add_child(texts)
+	column.add_child(track)
+	var holder := pad(column, ROW_PAD, 20)
+	holder.name = str(row.id) + "Row"
+	return holder
+
+const LOOK_GAP := 12
+const GOLD := Color("f0cd7a")
+const LOOK_FILL := Color("f8f6e6")
+const LOOK_FILL_ON := Color("e2f3ea")
+
+static func _look_card(card: Dictionary, suggested: bool, card_width: float) -> Button:
+	var button := LookCard.new()
+	button.name = "Option_" + str(card.value)
+	button.toggle_mode = true
+	button.set_meta("value", str(card.value))
+	button.accessibility_name = "%s. %s" % [card.title, card.note]
+	button.mouse_filter = Control.MOUSE_FILTER_PASS
+	button.focus_mode = Control.FOCUS_ALL
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.size_flags_stretch_ratio = float(card.get("ratio", 1.0))
+	for state: String in ["normal", "hover", "disabled"]:
+		button.add_theme_stylebox_override(state, rounded(PRESSED if state == "hover" else LOOK_FILL, 18, TILE_EDGE, 2))
+	for state: String in ["pressed", "hover_pressed"]:
+		button.add_theme_stylebox_override(state, rounded(LOOK_FILL_ON, 18, INK, 4))
+	button.add_theme_stylebox_override("focus", rounded(Color.TRANSPARENT, 18, INK, 2))
+	var stack := _vbox(8)
+	var head := _hbox(10)
+	if card.get("icon") is Texture2D:
+		var well := PanelContainer.new()
+		well.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		well.custom_minimum_size = Vector2(38, 38)
+		well.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		well.add_theme_stylebox_override("panel", rounded(ICON_WELL, 19))
+		var glyph := icon(card.icon, 22, INK)
+		glyph.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		well.add_child(glyph)
+		head.add_child(well)
+	var title := label(str(card.title), 20, INK, 700)
+	title.name = "Label"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	head.add_child(title)
+	if suggested:
+		var tag := PanelContainer.new()
+		tag.name = "Suggested"
+		tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var style := rounded(GOLD, 11)
+		style.content_margin_left = 8
+		style.content_margin_right = 8
+		style.content_margin_top = 1
+		style.content_margin_bottom = 1
+		tag.add_theme_stylebox_override("panel", style)
+		tag.add_child(label(PlayerCopy.SETTINGS_LOOK_FOR_PHONE, 11, INK, 800))
+		head.add_child(tag)
+	stack.add_child(head)
+	var note_label := note(str(card.note))
+	note_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stack.add_child(note_label)
+	if card.get("zoom") is Texture2D:
+		var zoom := Closeup.new()
+		zoom.name = "Closeup"
+		zoom.texture = card.zoom
+		var chip := PanelContainer.new()
+		chip.name = "Chip"
+		chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var chip_style := rounded(CREAM, 10, INK, 1)
+		chip_style.content_margin_left = 7
+		chip_style.content_margin_right = 7
+		chip_style.content_margin_top = 1
+		chip_style.content_margin_bottom = 1
+		chip.add_theme_stylebox_override("panel", chip_style)
+		var caption := label("%s · %s" % [card.zoom_label, PlayerCopy.SETTINGS_LOOK_ZOOM_SUFFIX], 10, INK, 700)
+		caption.name = "Caption"
+		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		chip.add_child(caption)
+		zoom.add_child(chip)
+		chip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+		chip.offset_left = 7
+		chip.offset_top = -27
+		chip.offset_bottom = -7
+		zoom.chip = chip
+		zoom.custom_minimum_size.y = roundf((card_width - 28.0) * float(card.zoom.get_height()) / float(card.zoom.get_width()))
+		stack.add_child(zoom)
+	var inner := pad(stack, 14, 12)
+	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	button.add_child(inner)
+	button.follow(inner)
+	var check := CheckBadge.new()
+	check.name = "Check"
+	check.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	check.offset_left = -42
+	check.offset_top = -42
+	check.offset_right = -14
+	check.offset_bottom = -14
+	check.visible = false
+	button.add_child(check)
+	return button
+
+## A Look card shows its check while it is the selected one.
+static func paint_look(card: Button) -> void:
+	var check := card.get_node_or_null("Check") as Control
+	if check != null: check.visible = card.button_pressed
+
+## An on/off setting inside a panel of other rows (Custom's knobs): its label
+## and note and a switch, the whole row one tap. Named by the row id, like a tile.
+static func switch_row(row: Dictionary, pressed: bool) -> Control:
+	var button := CheckButton.new()
+	for icon_name: String in ["checked", "unchecked", "checked_disabled", "unchecked_disabled", "checked_mirrored", "unchecked_mirrored", "checked_disabled_mirrored", "unchecked_disabled_mirrored"]:
+		button.add_theme_icon_override(icon_name, _blank_icon())
+	button.toggle_mode = true
+	button.button_pressed = pressed
+	var mark := Switch.new()
+	mark.button = button
+	button.toggled.connect(func(_on: bool): mark.refresh())
+	var holder := _tap_row(row, button, mark)
+	return holder
+
 ## A level from 0 to 1: its label and note, then a slider in the choice's
 ## colours (a mint fill on the segment track, an ink knob in a cream ring) and
 ## its reading ("70%", "Off" at 0), beside the text when the panel is wide and
@@ -708,3 +858,71 @@ class Switch extends Control:
 			_tween.tween_method(_set_at, _at, target, SLIDE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		else:
 			queue_redraw()
+
+## A Look card: a button as tall as the content laid out inside it (a button
+## does not size itself from children, so the height follows the content).
+class LookCard extends Button:
+	var inner: Control
+
+	func follow(content: Control) -> void:
+		inner = content
+		inner.minimum_size_changed.connect(_fit)
+		_fit.call_deferred()
+
+	func _fit() -> void:
+		if is_instance_valid(inner): custom_minimum_size.y = inner.get_combined_minimum_size().y
+
+## A close-up picture of the game with a rounded edge and a small caption chip
+## bottom left, drawn so it keeps its corners at any size. The texture fills the
+## rectangle by covering it (no stretch).
+class Closeup extends Control:
+	const RADIUS := 12.0
+	var texture: Texture2D
+	## The caption chip, a child set up by look_row.
+	var chip: PanelContainer
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _ready() -> void:
+		resized.connect(_fit_chip)
+
+	## The chip leaves the corner the check sits in.
+	func _fit_chip() -> void:
+		var caption := chip.get_node("Caption") as Label
+		var wanted := caption.get_theme_font("font").get_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 18.0
+		chip.offset_right = chip.offset_left + minf(wanted, size.x - 40.0 - chip.offset_left)
+
+	func _outline() -> PackedVector2Array:
+		var points := PackedVector2Array()
+		var corners := [[Vector2(size.x - RADIUS, RADIUS), -PI / 2.0], [Vector2(size.x - RADIUS, size.y - RADIUS), 0.0], [Vector2(RADIUS, size.y - RADIUS), PI / 2.0], [Vector2(RADIUS, RADIUS), PI]]
+		for corner: Array in corners:
+			for step: int in range(7):
+				var angle: float = corner[1] + float(step) / 6.0 * PI / 2.0
+				points.append(corner[0] + Vector2(cos(angle), sin(angle)) * RADIUS)
+		return points
+
+	func _draw() -> void:
+		if texture == null or size.x < 2.0 or size.y < 2.0: return
+		var outline := _outline()
+		var texel := Vector2(texture.get_size())
+		var cover := maxf(size.x / texel.x, size.y / texel.y)
+		var shown := size / (texel * cover)
+		var uvs := PackedVector2Array()
+		for point: Vector2 in outline:
+			uvs.append((Vector2.ONE - shown) * 0.5 + point / size * shown)
+		draw_polygon(outline, PackedColorArray([Color.WHITE]), uvs, texture)
+		var closed := outline.duplicate()
+		closed.append(outline[0])
+		draw_polyline(closed, INK, 3.0, true)
+
+## The check on the selected Look card: a dark disc with a cream tick.
+class CheckBadge extends Control:
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		var middle := size * 0.5
+		draw_circle(middle, minf(size.x, size.y) * 0.5, CREAM, true, -1.0, true)
+		draw_circle(middle, minf(size.x, size.y) * 0.5 - 2.0, INK, true, -1.0, true)
+		draw_polyline(PackedVector2Array([middle + Vector2(-6, 0), middle + Vector2(-2, 4.5), middle + Vector2(6, -5)]), CREAM, 2.6, true)

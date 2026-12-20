@@ -40,6 +40,7 @@ extends RefCounted
 ## mark is dropped. Cached meshes and the material are released at session end
 ## (kit/pip_wear_kit.gd).
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
+const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const FootprintTrail = preload("res://presentation/kit/footprint_trail.gd")
 const FlatShapes = preload("res://presentation/kit/flat_shapes.gd")
 const FallEffect = preload("res://presentation/kit/fall_effect.gd")
@@ -122,7 +123,7 @@ const SAMPLE_OPACITY := 0.8
 ## Low keeps fewer, wider apart marks (the same life). Worlds call this with
 ## their quality, as they do for footprints.
 static func set_quality(quality: String) -> void:
-	var low := quality == "low"
+	var low := GraphicsPolicy.short_trails(quality)
 	if low == Walk._low: return
 	Walk._low = low
 	Walk._stamp += 1

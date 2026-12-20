@@ -133,6 +133,7 @@ const SharedReplays = preload("res://services/shared_replay_collection.gd")
 const ChapterLoadingCard = preload("res://presentation/chapter_loading_card.gd")
 const ProofWarmup = preload("res://services/journey_proof_warmup.gd")
 const GlWarmup = preload("res://services/gl_warmup.gd")
+const GraphicsSuggest = preload("res://services/graphics_suggest.gd")
 const StartupTrace = preload("res://services/startup_trace.gd")
 const WorldPrewarm = preload("res://services/world_prewarm.gd")
 const ScenePrewarm = preload("res://services/scene_prewarm.gd")
@@ -467,6 +468,7 @@ func _ready() -> void:
 	_gl_warmup.next_chapter = journey_flow.next_solo_chapter
 	_gl_warmup.idle = func() -> bool: return mode in ["home", JourneyFlow.MODE_JOURNEY] and not application_backgrounded and not is_instance_valid(relay_child) and not is_instance_valid(_chapter_opening)
 	add_child(_gl_warmup)
+	_suggest_graphics()
 	# The chapter screen scripts Home never loads, on a worker once Home has
 	# settled (services/scene_prewarm.gd).
 	_scene_prewarm = ScenePrewarm.new()
@@ -1237,6 +1239,17 @@ func _open_release_notes() -> void:
 func _open_external_link(url: String) -> void:
 	if external_link_opener.is_valid(): external_link_opener.call(url)
 	else: OS.shell_open(url)
+
+## A brand new install settles the Look suggestion once (services/graphics_suggest.gd).
+func _suggest_graphics() -> void:
+	if not saves.fresh or saves.read_only or DisplayServer.get_name() == "headless": return
+	if saves.data.settings.has(GraphicsSuggest.KEY): return
+	var suggest := GraphicsSuggest.new()
+	add_child(suggest)
+	suggest.settled.connect(func(id: String) -> void:
+		suggest.queue_free()
+		if saves.update_values({"settings": GraphicsSuggest.settle(saves.data.settings, id)}): _apply_settings())
+	suggest.start()
 
 func _apply_settings() -> void:
 	GraphicsPolicy.apply(world,saves.data.settings)
@@ -2232,7 +2245,7 @@ func _start_backdrop(shade: ColorRect) -> void:
 func _backdrop_key_for(source: Camera3D) -> Array:
 	var root := get_viewport()
 	return [world.get_instance_id(), source.get_instance_id(), source.global_transform, source.fov, source.size,
-		source.h_offset, source.v_offset, root.size, root.scaling_3d_scale, root.msaa_3d, GraphicsPolicy.normalize(saves.data.settings.get("graphics_quality"))]
+		source.h_offset, source.v_offset, root.size, root.scaling_3d_scale, root.msaa_3d, GraphicsPolicy.signature(saves.data.settings.get("graphics_quality"))]
 
 ## Puts the still under the shade once it is rendered. A renderer that gives
 ## no image (headless) keeps the live world.

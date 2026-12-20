@@ -398,7 +398,7 @@ func _stamp() -> String:
 
 func _quality() -> String:
 	var saved: Variant = settings.call() if settings.is_valid() else {}
-	return GraphicsPolicy.normalize(saved.get("graphics_quality") if saved is Dictionary else null)
+	return GraphicsPolicy.sync(saved) if saved is Dictionary else GraphicsPolicy.DEFAULT_QUALITY
 
 func _stamp_matches() -> bool:
 	if not FileAccess.file_exists(stamp_path): return false

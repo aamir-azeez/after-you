@@ -31,6 +31,7 @@ const Typed = preload("res://services/typed_values.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const TesterSwitches = preload("res://services/tester_switches.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
+const GraphicsSuggest = preload("res://services/graphics_suggest.gd")
 const Licenses = preload("res://services/licenses.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const HistoryStore = preload("res://services/history_store.gd")
@@ -53,6 +54,12 @@ const ACTION := "action"
 const INFO := "info"
 ## A level from 0 to 1 (a volume), saved when the finger lets go.
 const SLIDER := "slider"
+## The Look cards: one of "cards" (see look_cards), saved as the graphics quality,
+## with the frame rate it sets (presentation/settings_flow.gd choose_look).
+const LOOK := "look"
+## An on/off row inside a list of other rows (Custom's knobs), drawn as a label
+## and a switch; "get" and "set" like a toggle's.
+const KNOB := "knob"
 
 ## The rail, top to bottom. summary: a fixed line, or summary_rows: the rows
 ## whose values make it ("Balanced · 60 fps"). reset: rows the title row's
@@ -62,7 +69,8 @@ static func categories(host: Node) -> Array[Dictionary]:
 		{"id": EVERYDAY, "title": PlayerCopy.SETTINGS_EVERYDAY, "icon": preload("res://assets/ui/whats_new/leaf.svg"), "summary": PlayerCopy.SETTINGS_EVERYDAY_SUMMARY},
 		{"id": PLAY, "title": PlayerCopy.SETTINGS_PLAY, "icon": preload("res://assets/ui/settings/play.svg"), "summary": PlayerCopy.photo_words(PlayerCopy.SETTINGS_PLAY_SUMMARY, PlayerCopy.SETTINGS_PLAY_SUMMARY_NO_PHOTOS)},
 		{"id": GRAPHICS, "title": PlayerCopy.SETTINGS_GRAPHICS, "icon": preload("res://assets/ui/settings/monitor.svg"), "summary_rows": ["graphics_quality", "frame_rate"],
-			"reset": {"rows": ["graphics_quality", "frame_rate"], "label": PlayerCopy.SETTINGS_RESET_GRAPHICS, "confirm": PlayerCopy.SETTINGS_RESET_GRAPHICS_CONFIRM}},
+			"reset": {"rows": ["graphics_quality", "frame_rate"], "label": PlayerCopy.SETTINGS_RESET_GRAPHICS, "confirm": PlayerCopy.SETTINGS_RESET_GRAPHICS_CONFIRM,
+				"target": func() -> Dictionary: return graphics_target(host.saves.data.settings)}},
 		{"id": FRIENDS, "title": PlayerCopy.SETTINGS_FRIENDS, "icon": preload("res://assets/ui/whats_new/people.svg"), "summary_rows": ["turn_notifications"],
 			"on_open": func(): host.notification_flow.reconcile()},
 		{"id": ACCOUNT, "title": PlayerCopy.SETTINGS_ACCOUNT, "icon": preload("res://assets/ui/settings/user.svg"), "summary": PlayerCopy.SETTINGS_ACCOUNT_SUMMARY_FREE if host._paid_content_hidden() else PlayerCopy.SETTINGS_ACCOUNT_SUMMARY},
@@ -98,8 +106,36 @@ static func rows(host: Node) -> Array[Dictionary]:
 		{"id": "race_ghost", "icon": preload("res://assets/ui/settings/race-ghost.svg"), "category": PLAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_RACE_GHOST, "note": PlayerCopy.SETTINGS_RACE_GHOST_NOTE, "key": "race_ghost",
 			"visible_if": func() -> bool: return host.relay_session != null and host.relay_session.race_ghost_supported()},
 
-		{"id": "graphics_quality", "category": GRAPHICS, "kind": CHOICE, "label": PlayerCopy.SETTINGS_QUALITY, "note": PlayerCopy.SETTINGS_QUALITY_NOTE, "key": "graphics_quality",
-			"options": GraphicsPolicy.QUALITIES.map(func(quality: String) -> Array: return [quality, quality.capitalize()])},
+		# Look: the cards set the saved quality and the frame rate together; Custom opens the knobs below.
+		{"id": "graphics_quality", "category": GRAPHICS, "kind": LOOK, "label": PlayerCopy.SETTINGS_LOOK, "note": PlayerCopy.SETTINGS_LOOK_NOTE, "key": "graphics_quality",
+			"set": func(value: Variant) -> bool: return host.settings_flow.choose_look(str(value)),
+			"cards": look_cards(), "suggested": func() -> String: return GraphicsPolicy.preset(GraphicsSuggest.saved(host.saves.data.settings)).quality,
+			"options": look_cards().map(func(card: Dictionary) -> Array: return [card.value, card.title])},
+		{"id": "look_full_size", "category": GRAPHICS, "kind": CHOICE, "label": PlayerCopy.SETTINGS_KNOB_FULL_SIZE, "note": PlayerCopy.SETTINGS_KNOB_FULL_SIZE_NOTE,
+			"options": [["standard", PlayerCopy.SETTINGS_KNOB_STANDARD], ["full", PlayerCopy.SETTINGS_KNOB_FULL]],
+			"get": func() -> String: return "full" if GraphicsPolicy.custom_knobs(host.saves.data.settings).full_size else "standard",
+			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("full_size", str(value) == "full"),
+			"visible_if": func() -> bool: return custom_open(host)},
+		{"id": "look_edges", "category": GRAPHICS, "kind": KNOB, "label": PlayerCopy.SETTINGS_KNOB_EDGES,
+			"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings).edges,
+			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("edges", bool(value)),
+			"visible_if": func() -> bool: return custom_open(host)},
+		{"id": "look_shadows", "category": GRAPHICS, "kind": KNOB, "label": PlayerCopy.SETTINGS_KNOB_SHADOWS,
+			"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings).shadows,
+			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("shadows", bool(value)),
+			"visible_if": func() -> bool: return custom_open(host)},
+		{"id": "look_water", "category": GRAPHICS, "kind": KNOB, "label": PlayerCopy.SETTINGS_KNOB_WATER,
+			"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings).water,
+			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("water", bool(value)),
+			"visible_if": func() -> bool: return custom_open(host)},
+		{"id": "look_trails", "category": GRAPHICS, "kind": KNOB, "label": PlayerCopy.SETTINGS_KNOB_TRAILS,
+			"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings).trails,
+			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("trails", bool(value)),
+			"visible_if": func() -> bool: return custom_open(host)},
+		{"id": "look_lights", "category": GRAPHICS, "kind": KNOB, "label": PlayerCopy.SETTINGS_KNOB_LIGHTS,
+			"get": func() -> bool: return GraphicsPolicy.custom_knobs(host.saves.data.settings).lights,
+			"set": func(value: Variant) -> bool: return host.settings_flow.set_knob("lights", bool(value)),
+			"visible_if": func() -> bool: return custom_open(host)},
 		{"id": "frame_rate", "category": GRAPHICS, "kind": CHOICE, "label": PlayerCopy.SETTINGS_FRAME_RATE, "note": PlayerCopy.SETTINGS_FRAME_RATE_NOTE, "key": "frame_rate",
 			"options": [["30", PlayerCopy.SETTINGS_FPS_30], ["60", PlayerCopy.SETTINGS_FPS_60], ["unlimited", PlayerCopy.SETTINGS_FPS_UNLIMITED]]},
 
@@ -195,6 +231,27 @@ static func rows(host: Node) -> Array[Dictionary]:
 		{"id": "licenses", "category": ABOUT, "kind": INFO, "label": PlayerCopy.SETTINGS_LICENSES, "note": PlayerCopy.MAIN_0A022EF54291, "expand": func() -> Array: return license_rows(host)},
 	]
 
+## Whether Look is on Custom, which shows the knobs.
+static func custom_open(host: Node) -> bool:
+	return GraphicsPolicy.normalize(host.saves.data.settings.get("graphics_quality")) == GraphicsPolicy.CUSTOM
+
+## The Look cards, in order: a saved quality each (Custom last, with no picture).
+static func look_cards() -> Array[Dictionary]:
+	return [
+		{"value": "low", "title": PlayerCopy.SETTINGS_LOOK_BATTERY, "note": PlayerCopy.SETTINGS_LOOK_BATTERY_NOTE, "icon": preload("res://assets/ui/whats_new/leaf.svg"),
+			"zoom": preload("res://assets/ui/graphics/closeup_battery.png"), "zoom_label": PlayerCopy.SETTINGS_LOOK_BATTERY_ZOOM},
+		{"value": "balanced", "title": PlayerCopy.SETTINGS_LOOK_BALANCED, "note": PlayerCopy.SETTINGS_LOOK_BALANCED_NOTE, "icon": preload("res://assets/ui/whats_new/sun.svg"),
+			"zoom": preload("res://assets/ui/graphics/closeup_balanced.png"), "zoom_label": PlayerCopy.SETTINGS_LOOK_BALANCED_ZOOM},
+		{"value": "high", "title": PlayerCopy.SETTINGS_LOOK_PRETTY, "note": PlayerCopy.SETTINGS_LOOK_PRETTY_NOTE, "icon": preload("res://assets/ui/whats_new/spark.svg"),
+			"zoom": preload("res://assets/ui/graphics/closeup_pretty.png"), "zoom_label": PlayerCopy.SETTINGS_LOOK_PRETTY_ZOOM},
+		{"value": GraphicsPolicy.CUSTOM, "title": PlayerCopy.SETTINGS_LOOK_CUSTOM, "note": PlayerCopy.SETTINGS_LOOK_CUSTOM_NOTE, "ratio": 0.8},
+	]
+
+## What Reset graphics puts back: the Look card suggested for this phone, with its frame rate.
+static func graphics_target(settings: Dictionary) -> Dictionary:
+	var preset := GraphicsPolicy.preset(GraphicsSuggest.saved(settings))
+	return {"graphics_quality": preset.quality, "frame_rate": preset.fps}
+
 ## One row per bundled licence; each opens its full text.
 static func license_rows(host: Node) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
@@ -210,7 +267,7 @@ static func license_id(index: int) -> String:
 ## What a row's value reads as in a summary: On or Off, or the option's label.
 static func value_text(row: Dictionary, value: Variant) -> String:
 	if row.kind == SLIDER: return "%d%%" % roundi(float(value) * 100.0)
-	if row.kind == CHOICE:
+	if row.kind == CHOICE or row.kind == LOOK:
 		for option: Array in row.options:
 			if str(option[0]) == str(value): return str(option[1])
 		return ""

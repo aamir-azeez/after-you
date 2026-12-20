@@ -235,7 +235,7 @@ func _open() -> void:
 	_world.visible = false
 	_view.add_child(_world)
 	var saved: Variant = settings.call() if settings.is_valid() else {}
-	if _world.has_method("apply_graphics_quality"): _world.apply_graphics_quality(GraphicsPolicy.normalize(saved.get("graphics_quality") if saved is Dictionary else null))
+	if _world.has_method("apply_graphics_quality"): _world.apply_graphics_quality(GraphicsPolicy.sync(saved) if saved is Dictionary else GraphicsPolicy.DEFAULT_QUALITY)
 	_world.paced_build = true
 	_building = true
 	_build(_world, _definition, str(_stage.get("id", "")))

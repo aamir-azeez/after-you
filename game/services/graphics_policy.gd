@@ -2,76 +2,153 @@ extends RefCounted
 ## Device presentation only. Never changes simulation ticks, input or recordings.
 const DEFAULT_QUALITY := "balanced"
 const QUALITIES := ["low", "balanced", "high"]
+## The saved choice when the player set each knob themselves (Look: Custom).
+const CUSTOM := "custom"
+
+## The Look row's cards. Each sits on one saved quality, so no save changes
+## meaning, and sets the frame rate with it; Unlimited is never part of one.
+const PRESETS := [
+	{"id": "battery", "quality": "low", "fps": "30"},
+	{"id": "balanced", "quality": "balanced", "fps": "60"},
+	{"id": "pretty", "quality": "high", "fps": "60"},
+]
+const PRESET_CUSTOM := "custom"
+
+## The six knobs Custom shows, by id, with what each preset sets them to.
+## full_size: the 3D picture at the screen's own size (else capped at
+## FULL_LINES). edges: 2x smooth edges. shadows: soft shadows with grass
+## detail, the bounce light and the Wishing Well's lantern pools. water: the
+## second ripple layer and 8 spots of rings. trails: motion trails and the
+## longer footprint rows. lights: fireflies, rows of tufts and the sky's far
+## detail. Every cut is presentation only.
+const KNOB_IDS := ["full_size", "edges", "shadows", "water", "trails", "lights"]
+const KNOBS := {
+	"low": {"full_size": false, "edges": false, "shadows": false, "water": false, "trails": false, "lights": false},
+	"balanced": {"full_size": false, "edges": false, "shadows": true, "water": true, "trails": true, "lights": true},
+	"high": {"full_size": true, "edges": true, "shadows": true, "water": true, "trails": true, "lights": true},
+}
+## Where Custom's own knobs are kept in the settings.
+const CUSTOM_KEY := "graphics_custom"
+
+## The knobs of the Custom choice, read from the settings by sync() before any
+## world asks. One value for the whole run, like the settings it comes from.
+static var _custom: Dictionary = KNOBS.balanced.duplicate()
 
 static func normalize(value: Variant) -> String:
-	return value if value is String and value in QUALITIES else DEFAULT_QUALITY
+	return value if value is String and (value in QUALITIES or value == CUSTOM) else DEFAULT_QUALITY
+
+## The saved knobs, each a bool (anything else is Balanced's value).
+static func custom_knobs(settings: Dictionary) -> Dictionary:
+	var saved: Variant = settings.get(CUSTOM_KEY)
+	var result: Dictionary = KNOBS.balanced.duplicate()
+	if saved is Dictionary:
+		for id: String in KNOB_IDS:
+			if saved.get(id) is bool: result[id] = saved[id]
+	return result
+
+## Takes the settings' Custom knobs in, and returns the quality they ask for.
+## Every place that reads the saved quality goes through here.
+static func sync(settings: Dictionary) -> String:
+	_custom = custom_knobs(settings)
+	return normalize(settings.get("graphics_quality"))
+
+## The knobs a quality draws with.
+static func knobs(quality: Variant) -> Dictionary:
+	var key := normalize(quality)
+	return _custom if key == CUSTOM else KNOBS[key]
+
+## A name that changes whenever what the quality draws changes, for caches.
+static func signature(quality: Variant) -> String:
+	var key := normalize(quality)
+	if key != CUSTOM: return key
+	var bits := ""
+	for id: String in KNOB_IDS: bits += "1" if _custom[id] else "0"
+	return "custom:" + bits
+
+## The Look card a saved quality is on (Custom for the player's own).
+static func preset_of(quality: Variant) -> String:
+	var key := normalize(quality)
+	if key == CUSTOM: return PRESET_CUSTOM
+	for preset: Dictionary in PRESETS:
+		if preset.quality == key: return preset.id
+	return PRESET_CUSTOM
+
+static func preset(id: String) -> Dictionary:
+	for entry: Dictionary in PRESETS:
+		if entry.id == id: return entry
+	return {}
 
 ## The 3D picture is drawn at most this many lines tall (the screen's short
 ## side) and scaled up: a 1440p phone would otherwise shade nearly twice the
-## pixels of a 1080p one for a difference nobody sees at arm's length. High
-## keeps the screen's own resolution. 0 = no limit. Low draws at Balanced's
-## size: a smaller picture stretched back up cost a fast GPU more than it
-## saved, so Low only leaves effects out (below).
-const MAX_LINES := {"low": 1080, "balanced": 1080, "high": 0}
+## pixels of a 1080p one for a difference nobody sees at arm's length. The
+## full size knob keeps the screen's own resolution. Battery draws at
+## Balanced's size: a smaller picture stretched back up cost a fast GPU more
+## than it saved, so Battery only leaves effects out (below).
+const FULL_LINES := 1080
 
 ## short_side: the screen's shorter side in pixels; 0 is no limit.
 static func render_scale(quality: Variant, short_side: int = 0) -> float:
-	var lines: int = MAX_LINES[normalize(quality)]
-	return float(lines) / short_side if lines > 0 and short_side > lines else 1.0
+	var lines := 0 if knobs(quality).full_size else FULL_LINES
+	return float(lines) / short_side if lines > 0 and short_side > FULL_LINES else 1.0
 
 static func antialiasing(quality: Variant) -> Viewport.MSAA:
-	return Viewport.MSAA_2X if normalize(quality) == "high" else Viewport.MSAA_DISABLED
+	return Viewport.MSAA_2X if knobs(quality).edges else Viewport.MSAA_DISABLED
 
-## What Low leaves out. Every cut is presentation only, and the worlds ask here
-## instead of naming a quality themselves.
+## What the lighter looks leave out. Every cut is presentation only, and the
+## worlds ask here instead of naming a quality themselves.
 ## The space backdrop's far islands, edge lights and half its faint stars
 ## (presentation/kit/space_backdrop.gd).
 static func backdrop_detail(quality: Variant) -> bool:
-	return normalize(quality) != "low"
+	return knobs(quality).lights
 
 ## Motion blur behind a rolling ball or anything thrown.
 static func motion_trails(quality: Variant) -> bool:
-	return normalize(quality) != "low"
+	return knobs(quality).trails
+
+## Footprints and walking trails keep fewer, wider apart marks (kit/trail_kit.gd,
+## kit/footprint_trail.gd) while trails are off.
+static func short_trails(quality: Variant) -> bool:
+	return not knobs(quality).trails
 
 ## The drifting lights near the planting on dusk looks.
 static func fireflies(quality: Variant) -> bool:
-	return normalize(quality) != "low"
+	return knobs(quality).lights
 
 ## Dressing marked "detail" (rows of tufts), read once as the dressing is built.
 static func detail_dressing(quality: Variant) -> bool:
-	return normalize(quality) != "low"
+	return knobs(quality).lights
 
 ## The bounce light that fills the shaded sides. Without it the ambient light
 ## carries that fill (kit/look.gd).
 static func fill_light(quality: Variant) -> bool:
-	return normalize(quality) != "low"
+	return knobs(quality).shadows
 
 ## The water's second ripple layer and its wider edge read
-## (presentation/kit/water_look.gd) and the seabed's small pebbles; Low
-## keeps one layer, the seabed's bigger pebbles and the glints.
+## (presentation/kit/water_look.gd), the seabed's small pebbles and the fog's
+## second layer; without them one layer, the seabed's bigger pebbles and the glints.
 static func water_detail(quality: Variant) -> bool:
-	return normalize(quality) != "low"
+	return knobs(quality).water
 
 ## Grounding (kit/contact_shadows.gd): every quality keeps the soft shade
-## where things meet the floor, a little lighter on Low; Low drops the worn
-## grass's detail and the sun's baked shadows.
+## where things meet the floor, a little lighter without soft shadows, which
+## also drop the worn grass's detail and the sun's baked shadows.
 static func contact_shadow_strength(quality: Variant) -> float:
-	return 0.42 if normalize(quality) == "low" else 0.55
+	return 0.55 if knobs(quality).shadows else 0.42
 
 static func ground_detail(quality: Variant) -> bool:
-	return normalize(quality) != "low"
+	return knobs(quality).shadows
 
 static func cast_shadows(quality: Variant) -> bool:
-	return normalize(quality) != "low"
+	return knobs(quality).shadows
 
 ## How many spots on screen spread rings on the water at once.
 static func water_rings(quality: Variant) -> int:
-	return 4 if normalize(quality) == "low" else 8
+	return 8 if knobs(quality).water else 4
 
 ## The pools of light under the Wishing Well's lit lanterns; the glowing lamps
 ## themselves stay.
 static func lantern_lights(quality: Variant) -> bool:
-	return normalize(quality) != "low"
+	return knobs(quality).shadows
 
 static func apply_viewport(viewport: Viewport, quality: Variant) -> void:
 	# Scale only the 3D buffer; UI and touch coordinates retain their full size.
@@ -114,7 +191,7 @@ static func apply(world: Node3D, settings: Dictionary) -> void:
 	if not is_instance_valid(world) or not world.is_node_ready(): return
 	var frames := world.get_tree().root.get_node_or_null("FramePolicy")
 	if frames != null: frames.play_fps = play_fps(frame_rate(settings))
-	var quality := normalize(settings.get("graphics_quality"))
+	var quality := sync(settings)
 	apply_viewport(world.get_viewport(), quality)
 	if world.has_method("apply_graphics_quality"):
 		world.apply_graphics_quality(quality)

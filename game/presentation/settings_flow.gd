@@ -35,6 +35,7 @@ const Typed = preload("res://services/typed_values.gd")
 ## Main when a secure identity read or a new identity finishes.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const LocalSave = preload("res://services/local_save.gd")
+const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -427,6 +428,18 @@ func _row_control(row: Dictionary, stacked: bool, compact: bool = false) -> Cont
 			toggle.toggled.connect(func(on: bool): _change(row, on))
 			(holder.find_child("Switch", true, false) as Kit.Switch).reduced = _reduced_motion()
 			return holder
+		Rows.LOOK:
+			var suggested: String = str(row.suggested.call())
+			var holder := Kit.look_row(shown_row, str(_value(row)), suggested, stacked, _panel_width())
+			for option: Button in Kit.options(holder.find_child(id, true, false)):
+				option.pressed.connect(_change.bind(row, str(option.get_meta("value"))))
+			return holder
+		Rows.KNOB:
+			var holder := Kit.switch_row(shown_row, bool(_value(row)))
+			var knob := holder.find_child(id, true, false) as CheckButton
+			knob.toggled.connect(func(on: bool): _change(row, on))
+			(holder.find_child("Switch", true, false) as Kit.Switch).reduced = _reduced_motion()
+			return holder
 		Rows.CHOICE:
 			var holder := Kit.choice_row(shown_row, str(_value(row)), stacked)
 			for option: Button in Kit.options(holder.find_child(id, true, false)):
@@ -551,10 +564,17 @@ func refresh() -> void:
 				var mark := toggle.get_parent().find_child("Switch", true, false) as Kit.Switch
 				mark.reduced = _reduced_motion()
 				mark.refresh()
-			Rows.CHOICE:
+			Rows.CHOICE, Rows.LOOK:
 				for option: Button in Kit.options(target):
 					option.set_pressed_no_signal(str(option.get_meta("value")) == str(_value(row)))
 					option.disabled = not on
+					if str(row.kind) == Rows.LOOK: Kit.paint_look(option)
+			Rows.KNOB:
+				var knob := target as CheckButton
+				knob.set_pressed_no_signal(bool(_value(row)))
+				var mark := control.find_child("Switch", true, false) as Kit.Switch
+				mark.reduced = _reduced_motion()
+				mark.refresh()
 			Rows.SLIDER:
 				var slider := target as HSlider
 				if not slider.has_meta(SLIDING): Kit.set_level(slider, float(_value(row)))
@@ -583,7 +603,7 @@ func _reduced_motion() -> bool:
 	return bool(host.saves.data.settings.get("reduced_motion", false))
 
 func _at_defaults(ids: Array) -> bool:
-	var defaults: Dictionary = LocalSave.defaults().settings
+	var defaults: Dictionary = _reset_values()
 	for id: String in ids:
 		var row := Rows.find(_rows, id)
 		if not row.is_empty() and str(_value(row)) != str(defaults.get(row.key)): return false
@@ -600,14 +620,26 @@ func _confirm_reset() -> void:
 ## Puts rows back to their defaults in one save.
 func _reset_rows(ids: Array) -> void:
 	if not is_open(): return
-	var defaults: Dictionary = LocalSave.defaults().settings
+	var defaults: Dictionary = _reset_values()
 	var next: Dictionary = host.saves.data.settings.duplicate(true)
 	for id: String in ids:
 		var row := Rows.find(_rows, id)
 		if row.has("key"): next[row.key] = defaults[row.key]
+	# Reset graphics leaves Custom's own knobs behind.
+	if ids.has("graphics_quality"):
+		next.erase(GraphicsPolicy.CUSTOM_KEY)
+		next.unlimited_frame_rate = next.get("frame_rate") == "unlimited"
 	if host.saves.update_values({"settings": next}): host._apply_settings()
 	else: host._toast(_save_failed_line())
 	refresh()
+
+## What a category's Reset puts back: the defaults, over which the category's own
+## target (Graphics: the Look suggested for this phone) takes its rows.
+func _reset_values() -> Dictionary:
+	var values: Dictionary = LocalSave.defaults().settings.duplicate()
+	var target: Variant = Rows.category(_categories, _category).get("reset", {}).get("target")
+	if target is Callable: values.merge(target.call(), true)
+	return values
 
 ## Read-only saves never take a try again; they say the app needs an update.
 func _save_failed_line() -> String:
@@ -628,6 +660,37 @@ func save_setting(key: String, value: Variant) -> bool:
 	if not host.saves.update_values({"settings": next}): return false
 	host._apply_settings()
 	if key == "photos" and host.relay_session != null: host.relay_session.publish_photo_words()
+	return true
+
+## A Look card: its quality and, for the three presets, the frame rate that
+## goes with it (Unlimited is never a preset's). Custom keeps what the player
+## sees, so its knobs start as the card they were on. True when kept.
+func choose_look(quality: String) -> bool:
+	var next: Dictionary = host.saves.data.settings.duplicate(true)
+	var was := GraphicsPolicy.normalize(next.get("graphics_quality"))
+	quality = GraphicsPolicy.normalize(quality)
+	if quality == GraphicsPolicy.CUSTOM:
+		if was == GraphicsPolicy.CUSTOM: return true
+		next[GraphicsPolicy.CUSTOM_KEY] = GraphicsPolicy.KNOBS[was].duplicate()
+	else:
+		var preset := GraphicsPolicy.preset(GraphicsPolicy.preset_of(quality))
+		next.frame_rate = preset.fps
+		next.unlimited_frame_rate = false
+	next.graphics_quality = quality
+	if not host.saves.update_values({"settings": next}): return false
+	host._apply_settings()
+	return true
+
+## One of Custom's knobs: saved, and the Look is Custom from then on. True when kept.
+func set_knob(id: String, on: bool) -> bool:
+	var next: Dictionary = host.saves.data.settings.duplicate(true)
+	var was := GraphicsPolicy.normalize(next.get("graphics_quality"))
+	var knobs: Dictionary = GraphicsPolicy.custom_knobs(next) if was == GraphicsPolicy.CUSTOM else GraphicsPolicy.KNOBS[was].duplicate()
+	knobs[id] = on
+	next[GraphicsPolicy.CUSTOM_KEY] = knobs
+	next.graphics_quality = GraphicsPolicy.CUSTOM
+	if not host.saves.update_values({"settings": next}): return false
+	host._apply_settings()
 	return true
 
 ## The Photos switch (Settings > Friends): off by default; the server keeps it too, and a photo goes only between two players who both have it on.

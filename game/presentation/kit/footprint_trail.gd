@@ -20,6 +20,7 @@ extends Node3D
 ## Tests: test_footprint_trail.
 
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const SHADER = preload("res://presentation/kit/footprint.gdshader")
@@ -95,7 +96,7 @@ func _ready() -> void:
 
 ## Low keeps half the pool.
 func set_quality(quality: String) -> void:
-	_resize(POOL_LOW if quality == "low" else POOL)
+	_resize(POOL_LOW if GraphicsPolicy.short_trails(quality) else POOL)
 
 func _resize(size: int) -> void:
 	_pool = size

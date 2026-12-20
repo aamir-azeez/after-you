@@ -22,6 +22,7 @@ func _check(ok: bool, message: String) -> void:
 
 func _run() -> void:
 	_policy()
+	_knobs()
 	_layouts()
 	_settings()
 	_frame_rate_migration()
@@ -145,6 +146,56 @@ func _policy() -> void:
 		_check(Policy.motion_trails(quality) == keeps and Policy.fireflies(quality) == keeps and Policy.detail_dressing(quality) == keeps and Policy.fill_light(quality) == keeps and Policy.lantern_lights(quality) == keeps, quality + ": effect cuts belong to Low alone")
 		_check(Policy.backdrop_detail(quality) == keeps, quality + ": backdrop detail")
 	window_sized.free()
+
+## The Look cards sit on the three saved qualities, and Custom's six knobs each
+## move only their own effects.
+func _knobs() -> void:
+	var want := {"battery": ["low", "30"], "balanced": ["balanced", "60"], "pretty": ["high", "60"]}
+	_check(Policy.PRESETS.size() == 3, "Three Look cards sit on saved qualities")
+	for id: String in want:
+		var preset := Policy.preset(id)
+		_check(preset.quality == want[id][0] and preset.fps == want[id][1] and Policy.preset_of(preset.quality) == id, "%s is %s at %s fps" % [id, want[id][0], want[id][1]])
+	_check(Policy.preset_of("custom") == "custom" and Policy.preset_of("junk") == "balanced", "Custom reads as its own card, junk as Balanced")
+	_check(Policy.normalize("custom") == "custom" and Policy.normalize("Custom") == "balanced", "Custom is a saved quality")
+	_check(Policy.preset("unlimited").is_empty(), "No frame rate is a Look card")
+	# A card's knobs give what its quality always did.
+	for quality: String in Policy.QUALITIES:
+		var knobs: Dictionary = Policy.KNOBS[quality]
+		_check(Policy.knobs(quality) == knobs, quality + ": knobs")
+		_check(Policy.antialiasing(quality) == (Viewport.MSAA_2X if knobs.edges else Viewport.MSAA_DISABLED) and (quality == "high") == knobs.edges, quality + ": only Pretty smooths edges")
+		_check(Policy.render_scale(quality, 1440) == (1.0 if quality == "high" else 0.75), quality + ": only Pretty draws at the screen's size")
+		_check(Policy.contact_shadow_strength(quality) == (0.42 if quality == "low" else 0.55) and Policy.water_rings(quality) == (4 if quality == "low" else 8), quality + ": shadow strength and rings")
+		_check(Policy.short_trails(quality) == (quality == "low"), quality + ": short trails belong to Battery")
+	# Every knob turns on its own effects and nothing else.
+	var effects := {
+		"full_size": func(q: String) -> Variant: return Policy.render_scale(q, 2160),
+		"edges": func(q: String) -> Variant: return Policy.antialiasing(q),
+		"shadows": func(q: String) -> Variant: return [Policy.cast_shadows(q), Policy.ground_detail(q), Policy.fill_light(q), Policy.lantern_lights(q), Policy.contact_shadow_strength(q)],
+		"water": func(q: String) -> Variant: return [Policy.water_detail(q), Policy.water_rings(q)],
+		"trails": func(q: String) -> Variant: return [Policy.motion_trails(q), Policy.short_trails(q)],
+		"lights": func(q: String) -> Variant: return [Policy.fireflies(q), Policy.detail_dressing(q), Policy.backdrop_detail(q)],
+	}
+	_check(Policy.KNOB_IDS.size() == 6 and effects.size() == 6, "Custom has six knobs")
+	for flipped: String in Policy.KNOB_IDS:
+		for base: String in ["low", "high"]:
+			var knobs: Dictionary = Policy.KNOBS[base].duplicate()
+			knobs[flipped] = not knobs[flipped]
+			Policy.sync({"graphics_quality": "custom", "graphics_custom": knobs})
+			for id: String in Policy.KNOB_IDS:
+				var same: bool = effects[id].call("custom") == effects[id].call(base)
+				_check(same == (id != flipped), "%s from %s: turning %s moves only its own effects (%s)" % [id, base, flipped, str(same)])
+	_check(Policy.signature("custom") != "balanced" and Policy.signature("low") == "low", "A name for caches")
+	var one := Policy.signature("custom")
+	Policy.sync({"graphics_quality": "custom", "graphics_custom": Policy.KNOBS.low})
+	_check(Policy.signature("custom") != one, "Custom's name changes with its knobs")
+	# Saved knobs are read safely: a wrong type is Balanced's value.
+	for junk: Variant in [null, 3, "x", [], {"edges": 1, "shadows": "no", "water": null, "unknown": true}]:
+		_check(Policy.custom_knobs({"graphics_custom": junk}) == Policy.KNOBS.balanced, "Saved knobs %s read as Balanced's" % str(junk))
+	_check(Policy.custom_knobs({"graphics_custom": {"edges": true, "trails": false}}) == {"full_size": false, "edges": true, "shadows": true, "water": true, "trails": false, "lights": true}, "Knobs that are saved apply, the rest are Balanced's")
+	_check(Policy.sync({"graphics_quality": "high"}) == "high" and Policy.sync({}) == "balanced" and Policy.knobs("custom") == Policy.KNOBS.balanced, "sync gives the quality and resets Custom to Balanced's knobs")
+	# Chapter envelopes stay default-only: Custom's keys are device settings of the main save.
+	_check(not Storage.default_settings_envelope_valid({"graphics_custom": {}}) and not Storage.defaults().settings.has("graphics_custom"), "Custom's knobs are no default")
+	Policy.sync({})
 
 ## Every chapter and Home has its own far islands, the same on every visit and
 ## through a gameplay update (@N+1).
