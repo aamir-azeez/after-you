@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { requestLogLine, routeTemplate } from "../src/request-log";
+import { requestLogLine, routeTemplate, shouldLog } from "../src/request-log";
 
 const ID = "AbCdEfGhIjKlMnOpQrStUv"; // 22 chars
 const HEX = "a".repeat(64);
@@ -37,5 +37,9 @@ describe("routeTemplate", () => {
   it("builds a line with only m, p, s, c, ms", () => {
     expect(requestLogLine("post", `/v1/rooms/${ID}/turns`, 401, "invalid_auth", 7)).toEqual({ m: "POST", p: "/v1/rooms/:x/turns", s: 401, c: "invalid_auth", ms: 7 });
     expect(requestLogLine("GET", "/health", 200, undefined, 1)).toEqual({ m: "GET", p: "/health", s: 200, ms: 1 });
+  });
+  it("logs every error and about 5% of successes", () => {
+    for (const status of [400, 401, 404, 429, 500, 503]) expect(shouldLog(status, 0.99)).toBe(true);
+    for (const status of [200, 204, 302]) { expect(shouldLog(status, 0.04)).toBe(true); expect(shouldLog(status, 0.05)).toBe(false); expect(shouldLog(status, 0.9)).toBe(false); }
   });
 });

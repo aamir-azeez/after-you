@@ -24,3 +24,6 @@ export function routeTemplate(path: string): string {
 export function requestLogLine(method: string, path: string, status: number, code: string | undefined, ms: number) {
   return { m: method.slice(0, 7).toUpperCase(), p: routeTemplate(path), s: status, ...(code ? { c: code } : {}), ms };
 }
+/** Every error (status >= 400) is logged; successes and redirects only at this share. */
+export const SUCCESS_LOG_SHARE = 0.05;
+export function shouldLog(status: number, random: number): boolean { return status >= 400 || random < SUCCESS_LOG_SHARE; }

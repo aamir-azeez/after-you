@@ -6,7 +6,7 @@ import { PHOTO_PURGE_PREFIX, routePhotoPurge } from "./photo-purge-routes";
 import { JSON_HEADERS, errorResponse, json, result, bearerDigest } from "./http";
 import { flags } from "./flags";
 import { APP } from "./config";
-import { requestLogLine } from "./request-log";
+import { requestLogLine, shouldLog } from "./request-log";
 import { ApiError, ID_PATTERN, SECRET_PATTERN, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, exactKeys, integer, inviteRoomId, legacySimulationVersion, newInvite, object, parseInvite, randomToken, recording, text, type RoomSnapshot, unwrap } from "./protocol";
 import { entitlement } from "./entitlement";
 import { requireHostAccess } from "./v2/host-access";
@@ -111,7 +111,7 @@ export default {
   async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const started = Date.now(); const seen: { code?: string } = {};
     const response = await handle(request, env, ctx, seen);
-    console.log(JSON.stringify(requestLogLine(request.method, new URL(request.url).pathname, response.status, seen.code, Date.now() - started)));
+    if (shouldLog(response.status, Math.random())) console.log(JSON.stringify(requestLogLine(request.method, new URL(request.url).pathname, response.status, seen.code, Date.now() - started)));
     return response;
   }
 } satisfies ExportedHandler<Env>;
