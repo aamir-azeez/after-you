@@ -123,7 +123,9 @@ static var SHELF_CARD_SIZE: Vector2 = ShopKit.tile(Vector2(150, 150))
 ## The Hat, Leaf and Face lists: a narrower card, so more fit a row. Hat and Leaf cards frame the head close
 ## (kit/pip_stage.gd HEAD_FOV); the Body and every other list keep the whole pip.
 const HEAD_KINDS: Array[String] = ["hat", "leaf", "rest_face"]
-static var CARD_HEAD_SIZE: Vector2 = ShopKit.tile(Vector2(148, 158))
+## Their picture is taller (HEAD_PICTURE times the usual), so the head fills it.
+const HEAD_PICTURE := 1.35
+static var CARD_HEAD_SIZE: Vector2 = ShopKit.tile(Vector2(148, 158 + 72.0 * (HEAD_PICTURE - 1.0)))
 static var CARD_PIP: Vector2 = ShopKit.tile(Vector2(56, 70))
 static var SHELF_PIP: Vector2 = ShopKit.tile(Vector2(50, 62))
 ## A trail's card shows its pip in a wider picture, so the still sample row
@@ -841,8 +843,10 @@ func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 ## a slot word in a small pill where they go, with no button. `head_card` is the narrower Hat, Leaf and Face card. `art_scale` grows the picture (the profile fills its tile); `card_width` (0: the Wardrobe's) is the width a narrower card has.
 static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, friend: bool, picked: bool, chosen: Callable, chip: String = "", art_scale: float = 1.0, card_width: float = 0.0, head_card: bool = false) -> Control:
 	var card := Button.new()
+	# A Hat, Leaf or Face card draws a taller picture (a head, not a whole pip).
+	var art := art_scale * (HEAD_PICTURE if head_card else 1.0)
 	card.name = ("WardrobeShelfCard_" if small else "WardrobeCard_") + str(entry.id)
-	card.custom_minimum_size = SHELF_CARD_SIZE if small else (CARD_HEAD_SIZE if head_card else CARD_SIZE) + Vector2(0.0, CARD_PICTURE * (art_scale - 1.0))
+	card.custom_minimum_size = SHELF_CARD_SIZE if small else CARD_HEAD_SIZE if head_card else CARD_SIZE + Vector2(0.0, CARD_PICTURE * (art_scale - 1.0))
 	card.toggle_mode = true
 	card.set_pressed_no_signal(picked)
 	card.accessibility_name = str(entry.name)
@@ -870,7 +874,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 	var picture := PanelContainer.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.add_theme_stylebox_override("panel", ThemeRules.rounded(PICTURE, 12))
-	picture.custom_minimum_size.y = ShopKit.tile(64.0) if small else CARD_PICTURE * art_scale
+	picture.custom_minimum_size.y = ShopKit.tile(64.0) if small else CARD_PICTURE * art
 	column.add_child(picture)
 	var record: bool = entry.slot == Records.SLOT
 	if record:
@@ -890,7 +894,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 		var head := RestFace.new()
 		head.color = "mint" if friend else "peach"
 		head.expression = "normal" if bool(entry.get("classic", false)) else str(entry.id)
-		head.custom_minimum_size = Vector2.ONE * (ShopKit.tile(64.0) if small else CARD_PICTURE * art_scale)
+		head.custom_minimum_size = Vector2.ONE * (ShopKit.tile(64.0) if small else CARD_PICTURE * art)
 		head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		picture.add_child(head)
 	else:
@@ -900,7 +904,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 			# A card narrower than the Wardrobe's (the profile's grid) keeps the trail inside its picture.
 			if card_width > 0.0: pip_size.x = minf(pip_size.x, card_width - 2.0 * CARD_PAD - 12.0)
 		var head_view: bool = head_card and str(entry.slot) in ["hat", "leaf"]
-		if head_view: pip_size = Vector2.ONE * CARD_PIP.y
+		if head_view: pip_size = Vector2.ONE * (CARD_PICTURE * art - 4.0)
 		var pip := PipAvatar.new(reduced, SpiritLook.PEACH, pip_size, true)
 		pip.place = PipOutfit.WARDROBE
 		if head_view: pip.fixed_fov = PipStage.HEAD_FOV
