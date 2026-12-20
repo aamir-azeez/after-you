@@ -1023,6 +1023,15 @@ describe("the platform rule (LEADERBOARD_REQUIRE_PLATFORM)", () => {
     expect(meter.calls.filter(name => name.startsWith("LEADERBOARD") || name.startsWith("PLATFORM"))).toEqual(["PLATFORM_LINKS.accountsAmong", "LEADERBOARD_BOARDS.submit"]);
     expect((await view(RELAY_BOARD, PLATFORM)).checking).toEqual([await entryId(played.room.room_id, played.room.branch)]);
   });
+  it("takes a tester who plays with no link, as the write gate does, and still asks the other member to link", async () => {
+    const played = await almostDone(undefined, undefined, PLATFORM);
+    expect((await played.last(PLATFORM)).status).toBe(200);
+    const testers: Vars = { ...PLATFORM, revenuecat: { tester_ids: [played.host.player_id] } };
+    expect(await (await repost(played, played.guest, testers)).json()).toEqual({ schema_version: 1, status: "platform_required", you: false, partner: true });
+    await link(played.guest);
+    expect(await (await repost(played, played.guest, testers)).json()).toEqual({ schema_version: 1, status: "posted" });
+    expect(await (await repost(played, played.host, testers)).json()).toEqual({ schema_version: 1, status: "posted" });
+  });
   it("reads no link while the rule is off, and says it is on only while it is", async () => {
     const played = await almostDone();
     const meter = countingEnv(configured(ON));

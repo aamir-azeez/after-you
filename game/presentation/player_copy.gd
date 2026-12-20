@@ -1266,6 +1266,8 @@ const BOARD_LINE_PLATFORM_PARTNER := "Your friend needs to sign in to Play Games
 const BOARD_LINE_SIGN_IN := "Sign in"
 ## Under "Your best" on the board for the same case ("%s" as above).
 const LEADERBOARD_OWN_PLATFORM_YOU := "Sign in to %s to post your times."
+## Signed in already, so no sign-in ask: the time posts again once this phone's link to the server is made.
+const LEADERBOARD_OWN_PLATFORM_LINKING := "Your %s account is signed in. Your times post once it is linked to this game."
 const LEADERBOARD_OWN_PLATFORM_PARTNER := "This time posts once your friend signs in to Play Games or Game Center."
 ## A note on Home while a run of this player's waits for its check ("%s": its time).
 const BOARD_HOME_CHECKING := "Your time %s is being checked for the leaderboard."
