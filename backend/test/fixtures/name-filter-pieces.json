@@ -1,0 +1,7 @@
+{
+ "comment": "A made-up word list for the tests. The real one is not in Git: it loads from the NAME_FILTER_1.. secrets (src/name-filter.ts). Each piece is one secret; two pieces here prove they merge.",
+ "pieces": [
+  { "substrings": ["blorf", "gnarq", "skreeb", "zok2"], "allowed_words": ["ablorfy", "plimm", "wuzzlee"] },
+  { "words": ["plim", "snarg", "wuzzle"] }
+ ]
+}

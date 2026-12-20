@@ -1,6 +1,6 @@
 {
  "schema_version": 1,
- "comment": "Usernames and the answer both the game (services/usernames.gd problem) and the server (backend/src/usernames.ts usernameProblem) give: ok, length, characters, symbols, username_numbers (no letter in it), username_refused (the block list) or username_reserved.",
+ "comment": "Usernames and the answer both the game (services/usernames.gd problem) and the server (backend/src/usernames.ts usernameProblem) give: ok, length, characters, symbols, username_numbers (no letter in it) or username_reserved. The block list is the server's alone (username_refused), so the vectors hold none of its words.",
  "cases": [
   ["thebluebeanie", "ok"],
   ["TheBlueBeanie", "ok"],
@@ -44,8 +44,6 @@
   ["friendly", "ok"],
   ["roomy", "ok"],
   ["badminton", "ok"],
-  ["modest", "ok"],
-  ["shit_head", "username_refused"],
-  ["BigNazi", "username_refused"]
+  ["modest", "ok"]
  ]
 }

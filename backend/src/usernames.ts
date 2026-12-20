@@ -2,7 +2,7 @@ import rules from "../../game/content/username_rules.json";
 import { ApiError, ID_PATTERN, boundedJson, isObject, unwrap, type Outcome } from "./protocol";
 import { bearerDigest } from "./http";
 import { flags, type ServerVars } from "./flags";
-import { blockedName } from "./name-filter";
+import { blockedName, nameFilterReady, noteFilterUnavailable } from "./name-filter";
 import { resolveFriendAlias } from "./friend-aliases";
 import { syncMemberName } from "./leaderboards/members";
 import { shopOn } from "./pollen/features";
@@ -83,10 +83,11 @@ export function usernameProblem(name: string): UsernameProblem | null {
  * The server's check of a name `player` asks for: the rules, then whether it is reserved. A CONFIG friend alias is
  * a reserved name only its own player may take ("aamir" stays the owner's), whatever the reserved list says.
  */
-export function checkUsername(env: ServerVars, player: string, input: unknown): { ok: true; name: string; key: string } | { ok: false; status: 400 | 409 | 422; code: string } {
+export function checkUsername(env: ServerVars, player: string, input: unknown): { ok: true; name: string; key: string } | { ok: false; status: 400 | 409 | 422 | 503; code: string } {
   if (typeof input !== "string" || input.length > 64) return { ok: false, status: 400, code: "invalid_username" };
   const problem = usernameProblem(input), key = usernameKey(input);
   if (problem === "length" || problem === "characters" || problem === "symbols") return { ok: false, status: 400, code: "invalid_username" };
+  if (!nameFilterReady()) { noteFilterUnavailable(); return { ok: false, status: 503, code: "name_filter_unavailable" }; }
   if (problem === "username_numbers") return { ok: false, status: 422, code: "username_numbers" };
   if (problem === "username_refused") return { ok: false, status: 422, code: "username_refused" };
   const alias = resolveFriendAlias(env, key);

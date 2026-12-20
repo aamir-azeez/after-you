@@ -47,8 +47,12 @@ beforeEach(() => { offset = 0; vi.spyOn(Date, "now").mockImplementation(() => re
 afterEach(async () => { delete (env as unknown as Record<string, unknown>).POLLEN_SECRET; vi.restoreAllMocks(); await reset(); });
 
 describe("username rules", () => {
-  it("answers every shared vector as the game does", () => {
+  it("answers every shared vector as the game does (the form rules)", () => {
     for (const [name, answer] of vectors.cases as [string, string][]) expect([name, usernameProblem(name) ?? "ok"]).toEqual([name, answer]);
+  });
+  it("refuses a block-listed name, the one answer the game leaves to the server", () => {
+    expect(["plim_head", "BigBlorf", "b.l.o.r.f"].map(name => usernameProblem(name))).toEqual(["username_refused", "username_refused", "username_refused"]);
+    expect(usernameProblem("Plimsoll")).toBeNull();
   });
   it("pins the shard count and hash, which must never change once live", () => {
     expect(USERNAME_SHARDS).toBe(32);
@@ -104,7 +108,7 @@ describe("usernames", () => {
     const aliased = { ...ON, friend_aliases: { maple: third.player_id, aamir: owner.player_id } };
     expect(await code(await claim(other, "ab"))).toEqual({ status: 400, code: "invalid_username" });
     expect(await code(await claim(other, "blue..bean"))).toEqual({ status: 400, code: "invalid_username" });
-    expect(await code(await claim(other, "BigNazi"))).toEqual({ status: 422, code: "username_refused" });
+    expect(await code(await claim(other, "BigBlorf"))).toEqual({ status: 422, code: "username_refused" });
     expect(await code(await claim(other, "555-123-4567"))).toEqual({ status: 422, code: "username_numbers" });
     expect(await code(await claim(other, "Admin_2"))).toEqual({ status: 422, code: "username_reserved" });
     expect(await code(await claim(other, "friend-abc"))).toEqual({ status: 422, code: "username_reserved" });

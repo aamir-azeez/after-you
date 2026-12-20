@@ -1,0 +1,35 @@
+{
+ "schema_version": 1,
+ "comment": "Names the word filter must refuse or pass with the made-up list in name-filter-pieces.json (backend/test/name-filter.test.ts). folds: the plain fold the filter must produce.",
+ "blocked": [
+  "blorf", "BLORF", "Blorf Cat", "b.l.o.r.f", "b l o r f", "b-l-o-r-f", "b_l_o_r_f", "bl orf", "bl0rf", "b1orf", "bl0rf",
+  "blooorf", "bl\u00f3rf", "\u0432lorf", "\uff42\uff4c\uff4f\uff52\uff46", "\ud835\udc01\ud835\udc0b\ud835\udc0e\ud835\udc11\ud835\udc05",
+  "BigBlorf", "blo\u200brf", "Blorfs", "gnarq", "Gnarq Lord", "G N A R Q", "gn4rq", "gnarqq", "Big Gnarq", "skreeb", "Skreebs", "sk r33b",
+  "Skree b", "Skree bs", "zok2", "Zok 2", "z0k2", "Z O K 2",
+  "plim", "Plim Soll", "plimmm", "Pl1m", "p l i m", "snarg", "Snarg!", "SnargLord", "wuzzle", "Wuzzlle", "wuzz1e",
+  "Plim Wuzzle", "Big Plim", "Big_Plim", "Mother Skree bs"
+ ],
+ "allowed": [
+  "Kite 41", "Lantern 27", "Maya", "Maya Rose", "Kai", "O'Brien", "Zo\u00eb", "Ren\u00e9e", "Hey!", "Who?", "snake_case", "\u5f35\u5049", "\u0645\u062d\u0645\u062f",
+  "Plimsoll", "Plimm", "Ablorfy", "Wuzzlee", "Plims", "Snargle", "Plum", "Blor", "Skree", "Zok 3", "Zok 21", "Zok",
+  "Rab Lorf", "RabLorf", "Blor Fight", "BlorFight", "Gnar Quest", "Gnar Quill", "Skree Boy", "Skree Bow",
+  "Ana1", "Anna1", "Ana!", "Hey Ana!", "Ana_1", "Ana 11", "Agent 455", "Bob 455", "455", "Room 80085",
+  "Plan Q", "Snar Gate", "Wuzz Lee"
+ ],
+ "folds": [
+  { "input": "Ren\u00e9e", "plain": "renee" },
+  { "input": "BigGnarq", "plain": "big gnarq" },
+  { "input": "\ud835\udc01\ud835\udc0b\ud835\udc0e\ud835\udc11\ud835\udc05", "plain": "blorf" },
+  { "input": "\uff42\uff4c\uff4f\uff52\uff46", "plain": "blorf" },
+  { "input": "\u0432lorf", "plain": "blorf" },
+  { "input": "Stra\u00dfe", "plain": "strasse" },
+  { "input": "\u0130stanbul", "plain": "istanbul" },
+  { "input": "a\u200bb", "plain": "ab" },
+  { "input": "Gnarq 14", "plain": "gnarq 14" },
+  { "input": "\ufb01sh", "plain": "fish" },
+  { "input": "\u0141\u00f3d\u017a", "plain": "lodz" },
+  { "input": "x\u0301\u0302", "plain": "x" },
+  { "input": "McDonald", "plain": "mc donald" },
+  { "input": "\u03a4\u0391\u039a", "plain": "tak" }
+ ]
+}
