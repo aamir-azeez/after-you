@@ -180,6 +180,7 @@ static func simulation_script(key: String) -> Script:
 static func reset_simulation(simulation: RefCounted, key: String, level: Dictionary, stage_id: String, checkpoint: Dictionary, prior: Dictionary, role: String, recording: Dictionary = {}, chain: Array = []) -> bool:
 	# A replayed turn exports in its own form (core/v2/recording_codec.gd).
 	if not recording.is_empty() and "packed_recordings" in simulation: simulation.packed_recordings = RecordingCodec.is_packed(recording)
+	if not recording.is_empty() and "chat_enabled" in simulation: simulation.chat_enabled = recording.has("chat")
 	if not _chapter(key).is_empty(): # Every family's engine takes the rules to play by.
 		var rules := Typed.as_int(recording.get("simulation_version", prior.get("simulation_version", preferred_rules(key))), -1)
 		return simulation.reset(level, stage_id, checkpoint, prior, role, rules, chain) if not chain.is_empty() else simulation.reset(level, stage_id, checkpoint, prior, role, rules)

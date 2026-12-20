@@ -17,6 +17,7 @@ extends RefCounted
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Catalog = preload("res://services/reaction_catalog.gd")
+const ChatLines = preload("res://core/physical/chat_lines.gd")
 const FILE_PATH := "user://end-reactions.json"
 const SCRIPT_PATH := "res://services/end_reaction_store.gd"
 const VERSION := 1
@@ -41,6 +42,8 @@ static var _unsaved: Dictionary = {}
 var path := FILE_PATH
 var _kept: Dictionary = {}
 var _partners: Dictionary = {}
+## Each room's friend line on their latest turn, as its wire form (core/physical/chat_lines.gd code_of).
+var _lines: Dictionary = {}
 var _reads: Dictionary = {}
 var _last := ""
 
@@ -131,6 +134,10 @@ func keep(recording_hash: String, face_id: String) -> void:
 	_keep(recording_hash, face_id)
 	_save()
 
+## A room's latest friend line as [id(, step)], or [] (quick chat, core/physical/chat_lines.gd).
+func partner_line(room_id: String) -> Array:
+	return ChatLines.parse_code(_lines.get(room_id, ""))
+
 ## A room's latest friend face, or "".
 func partner(room_id: String) -> String:
 	return str(_partners.get(room_id, ""))
@@ -147,6 +154,9 @@ func note_room(room_id: String, value: Variant) -> void:
 	_partners.erase(room_id)
 	if not friend.is_empty(): _partners[room_id] = friend
 	_trim(_partners, MAX_ROOMS)
+	_lines.erase(room_id)
+	if not ChatLines.parse_code(value.get("partner_line")).is_empty(): _lines[room_id] = value.partner_line
+	_trim(_lines, MAX_ROOMS)
 	_save()
 
 ## Faces a Replays list read brought for a room, and what that read covered.
@@ -191,6 +201,7 @@ func _load() -> void:
 	var parsed: Variant = accepted[0]
 	_kept = parsed.kept if parsed != null else {}
 	_partners = parsed.partners if parsed != null else {}
+	_lines = parsed.lines if parsed != null else {}
 	_reads = parsed.reads if parsed != null else {}
 	_last = parsed.last if parsed != null else ""
 	# A face used in play and not written yet is newer than the file's.
@@ -208,13 +219,19 @@ static func _parse(value: Variant) -> Variant:
 	var partners := {}
 	for key: Variant in value.partners:
 		if key is String and key.length() <= 64 and is_face(value.partners[key]): partners[key] = value.partners[key]
+	var lines := {}
+	var kept_lines: Variant = value.get("lines")
+	if kept_lines is Dictionary:
+		for key: Variant in kept_lines:
+			if key is String and key.length() <= 64 and not ChatLines.parse_code(kept_lines[key]).is_empty(): lines[key] = kept_lines[key]
 	var reads := {}
 	for key: Variant in value.reads:
 		if key is String and key.length() <= 64 and value.reads[key] is String and value.reads[key].length() <= 64: reads[key] = value.reads[key]
 	_trim(kept_faces, MAX_KEPT)
 	_trim(partners, MAX_ROOMS)
 	_trim(reads, MAX_ROOMS)
-	return {"kept": kept_faces, "partners": partners, "reads": reads, "last": value.get("last") if is_face(value.get("last")) else ""}
+	_trim(lines, MAX_ROOMS)
+	return {"kept": kept_faces, "partners": partners, "lines": lines, "reads": reads, "last": value.get("last") if is_face(value.get("last")) else ""}
 
 func _save() -> bool:
-	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "kept": _kept, "partners": _partners, "reads": _reads, "last": _last}, "", false))
+	return AtomicFile.write_text(path, JSON.stringify({"schema_version": VERSION, "kept": _kept, "partners": _partners, "lines": _lines, "reads": _reads, "last": _last}, "", false))

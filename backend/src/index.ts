@@ -24,6 +24,7 @@ import { abilitiesFor, energyFor, fruitsFor, grantHint, levelsFor, paidUntil, po
 import type { PollenMember } from "./pollen/turn-facts";
 import type { HistoryView, PollenReceipt, WalletView } from "./pollen/wallet";
 import { looksDuelRoute, looksMemberRoute, memberLookOf } from "./pollen/looks-routes";
+import { chatAsked } from "./v2/chat-rooms";
 import { facePacksTurnRoute, servedFaceVersion } from "./v2/face-packs";
 import type { Look } from "./pollen/catalog";
 export { FriendRoomEvents } from "./friend-room-events";
@@ -168,7 +169,7 @@ export default {
         const showReactions = endReactionsWanted(request), showNames = displayNamesShown(request, env);
         // A friend's duel party invites, for Home's notice: only on the first page, only for clients that show them.
         const offset = pageOffset(request), invites = offset === 0 && request.headers.get(DUEL_INVITES_HEADER) === "1" ? inboxDuelInvites(env, playerId, Date.now()) : Promise.resolve({});
-        const [page, waiting] = await Promise.all([indexedRoomInbox(playerId, env, showClosed, showLeft, offset, showReactions, showNames, servedFaceVersion(request, env), redoInboxVersion(request.headers.get(ROOM_INBOX_REDO_HEADER), request.headers.get("X-AfterYou-Redo-Extras")), request.headers.get(ROOM_INBOX_OPEN_TURNS_HEADER) === "1", offset === 0 && request.headers.get(ROOM_INBOX_FRIEND_REQUESTS_HEADER) === "1", request.headers.get(ROOM_INBOX_HARD_HEADER) === "1"), invites]);
+        const [page, waiting] = await Promise.all([indexedRoomInbox(playerId, env, showClosed, showLeft, offset, showReactions, showNames, servedFaceVersion(request, env), redoInboxVersion(request.headers.get(ROOM_INBOX_REDO_HEADER), request.headers.get("X-AfterYou-Redo-Extras")), request.headers.get(ROOM_INBOX_OPEN_TURNS_HEADER) === "1", offset === 0 && request.headers.get(ROOM_INBOX_FRIEND_REQUESTS_HEADER) === "1", request.headers.get(ROOM_INBOX_HARD_HEADER) === "1", chatAsked(request)), invites]);
         return await maskedResponse(withNext(json({ ...page.body, ...waiting }), page.next), playerId);
       }
       if (path === DISPLAY_NAME_PATH) return json(await routeDisplayName(request, playerId, env));

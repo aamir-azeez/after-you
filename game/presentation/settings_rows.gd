@@ -102,6 +102,8 @@ static func rows(host: Node) -> Array[Dictionary]:
 			"get": func() -> bool: return bool(host.saves.data.settings.get("photos", false)),
 			"set": func(on: bool) -> bool: return host.settings_flow.choose_photos(on),
 			"visible_if": func() -> bool: return host.relay_session != null and host.relay_session.photos_available() and host.relay_session.photos_setting_supported()},
+		# Quick chat (services/quick_chat.gd): lines over a pip and the chat button.
+		{"id": "quick_chat", "icon": preload("res://assets/ui/chat.svg"), "category": FRIENDS, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_QUICK_CHAT, "note": PlayerCopy.SETTINGS_QUICK_CHAT_NOTE, "key": "quick_chat"},
 		# The race ghost (presentation/race_ghost_view.gd), on by default; shown while the server has it on.
 		{"id": "race_ghost", "icon": preload("res://assets/ui/settings/race-ghost.svg"), "category": PLAY, "kind": TOGGLE, "label": PlayerCopy.SETTINGS_RACE_GHOST, "note": PlayerCopy.SETTINGS_RACE_GHOST_NOTE, "key": "race_ghost",
 			"visible_if": func() -> bool: return host.relay_session != null and host.relay_session.race_ghost_supported()},
