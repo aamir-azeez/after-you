@@ -4198,8 +4198,10 @@ func _show_paused(previous: String) -> void:
 	# Wherever the page offers Play last turn again (never in Hard), whatever was paused.
 	if previous in ["play", "watch", "replay", "bloom"]: _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
 	# Back to the page this came from, and the Home square straight Home: one leave, two landings.
-	card.add_child(_action_button("back", _leave))
+	# Back is the first square on the title line, Home the second, then the title.
 	_card_home(true)
+	if not _solo_replay_only and not _solo_replay_context_error:
+		controls.card_back(_leave, PlayerCopy.CARD_BACK_LOBBY if online_session != null else PlayerCopy.CARD_BACK_CHAPTERS)
 
 ## Watching this turn back from its review card (Preview), as against a saved
 ## pair or replay: the turn is still this screen's to keep or retry.

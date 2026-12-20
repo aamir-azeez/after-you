@@ -859,6 +859,16 @@ func card_home(action: Callable) -> Button:
 	line.move_child(square, 0)
 	return square
 
+## The card's Back square, first on its title line (before Home, which card_home puts before the title):
+## the same size and coral look as the Home square. `label` names it for screen readers.
+func card_back(action: Callable, label: String) -> Button:
+	var square := HomeSquare.make_back(action, Vector2(CARD_HOME_SIDE, CARD_HOME_SIDE), label)
+	square.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var line := _card_title_line()
+	line.add_child(square)
+	line.move_child(square, 0)
+	return square
+
 ## The current card's top line: its title, with Home before it and Report after.
 func _card_title_line() -> HBoxContainer:
 	var line := modal_stack.get_node_or_null("CardTitleLine") as HBoxContainer
