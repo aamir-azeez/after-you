@@ -61,8 +61,6 @@ var _prompt_price: Dictionary = {}
 var _short: WeakRef = null
 ## Tests: a stand-in for the PlatformGames autoload.
 var games: Node = null
-## The username prompt opened by itself once this run.
-var _asked_username := false
 ## Tests: transport(method, path, body) -> response in place of the API's queue.
 var username_transport: Callable = Callable()
 
@@ -86,7 +84,8 @@ func enabled() -> bool:
 ## The first-run prompt over `parent`, once per player, when names are on and
 ## the player has not chosen yet. True when it opened.
 func maybe_ask(parent: Control, hint_later: bool = false) -> bool:
-	if usernames_on(): return maybe_ask_username(parent, hint_later)
+	# Usernames never open by themselves: only the online gate (require_username) and Settings (edit) show that card.
+	if usernames_on(): return false
 	if not enabled() or prompt_open() or not is_instance_valid(parent) or not parent.is_inside_tree(): return false
 	var current := scope()
 	var own: Dictionary = DisplayNames.shared().own(current.server, current.owner)
@@ -114,14 +113,6 @@ func usernames_on() -> bool:
 func username() -> String:
 	var current := scope()
 	return DisplayNames.shared().username(current.server, current.owner) if not current.is_empty() else ""
-
-## The username prompt over `parent`, once a run, while usernames are on and
-## this player has none. True when it opened.
-func maybe_ask_username(parent: Control, hint_later: bool = false) -> bool:
-	if not usernames_on() or _asked_username or not username().is_empty() or prompt_open() or not is_instance_valid(parent) or not parent.is_inside_tree(): return false
-	_asked_username = true
-	_open_username(parent, false, null, hint_later)
-	return true
 
 ## The gate before a player's first online play (a queue, a public duel, hosting or joining a friend's room): true
 ## at once when usernames are off or this player has one. Otherwise the username card opens over `parent`, this

@@ -26,7 +26,7 @@ const REASONS := [
 	["Threats or harassment", "harassment", preload("res://assets/ui/report/chat-alert.svg")],
 	["Hateful content", "hate", preload("res://assets/ui/room/block.svg")],
 	["Someone's private information", "privacy", preload("res://assets/ui/social/lock.svg")],
-	["Bad name", "bad_name", preload("res://assets/ui/social/pencil-simple.svg")],
+	["Rude or unsafe name", "bad_name", preload("res://assets/ui/social/pencil-simple.svg")],
 	["Pretending to be someone", "impersonation", preload("res://assets/ui/social/users.svg")],
 	["Something else", "other", preload("res://assets/ui/room/flag.svg")],
 ]

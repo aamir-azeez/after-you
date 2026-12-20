@@ -137,7 +137,7 @@ const DISPLAY_NAME_ERRORS := {
 
 # Usernames (services/usernames.gd): the same name prompt in its username mode,
 # the Friends header and a friend request row. Drafts waiting for the owner's OK.
-const USERNAME_ASK := "Pick a username"
+const USERNAME_ASK := "What do you want to call your pip?"
 const USERNAME_ASK_NOTE := "Friends add you with it, so they always know it's you."
 const USERNAME_EDIT_TITLE := "Your username"
 const USERNAME_FIELD := "Username"

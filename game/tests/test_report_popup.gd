@@ -7,7 +7,7 @@ const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SafetyStore = preload("res://services/safety_store.gd")
 const HiddenNames = preload("res://services/hidden_names.gd")
-const CODES := {"Sexual content": "sexual_content", "Child safety": "child_safety", "Threats or harassment": "harassment", "Hateful content": "hate", "Someone's private information": "privacy", "Bad name": "bad_name", "Pretending to be someone": "impersonation", "Something else": "other"}
+const CODES := {"Sexual content": "sexual_content", "Child safety": "child_safety", "Threats or harassment": "harassment", "Hateful content": "hate", "Someone's private information": "privacy", "Rude or unsafe name": "bad_name", "Pretending to be someone": "impersonation", "Something else": "other"}
 
 ## The safety client's three report calls, recording what reached them.
 class FakeClient extends RefCounted:

@@ -221,7 +221,9 @@ func _flow() -> void:
 	_check(not flow.maybe_ask(page), "Usernames off: no prompt")
 	store.set_enabled(BASE, ME, true)
 	store.set_usernames(BASE, ME, true)
-	_check(flow.maybe_ask(page, true), "Usernames on and none yet: the prompt opens")
+	_check(not flow.maybe_ask(page, true), "Usernames on and none yet: Friends and Rooms never open the card by themselves")
+	# The online gate opens the card (Settings picks it the same way through edit()).
+	flow.require_username(page)
 	await _frames(4)
 	var modal: Control = page.find_child("DisplayNameModal", true, false)
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
@@ -234,11 +236,10 @@ func _flow() -> void:
 	_check(store.username(BASE, ME) == "TheBlueBeanie" and (not is_instance_valid(modal) or modal.is_queued_for_deletion()), "The confirmed name is kept and the card closes")
 	_check(host.toasts.is_empty(), "A saved card says nothing more")
 	_check(not flow.maybe_ask(page), "A player with a username is not asked again")
-	# A new install that never heard its name: the card it opened by itself closes once the server says.
+	# A new install that never heard its name: the gate's card closes once the server says.
 	store.set_username(BASE, ME, "")
-	flow._asked_username = false
 	server.username = "TheBlueBeanie"
-	_check(flow.maybe_ask_username(page, true), "Asked again on a phone that knows no name")
+	flow.require_username(page)
 	await _frames(6)
 	var again: Control = page.find_child("DisplayNameModal", true, false)
 	_check(again == null or again.is_queued_for_deletion(), "The card closes when the server says the player has one")
