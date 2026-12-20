@@ -127,14 +127,12 @@ func _block_friend(row: Dictionary) -> String:
 	if await safety.block_friend(row): return ""
 	return safety.last_error if not safety.last_error.is_empty() else "Friends unavailable"
 
-## Reads the server's capabilities when this session has not yet, and syncs the name choice.
+## Reads the server's capabilities when this session has not yet.
 func _offer_leaderboards(page: CanvasLayer) -> void:
 	host.ensure_relay_session()
 	var session: RefCounted = host.relay_session
 	if session.capabilities.is_empty(): await session.load_capabilities(func() -> bool: return is_instance_valid(page) and page == screen)
 	if not is_instance_valid(page) or page != screen: return
-	# The name choice as the server keeps it, so Settings shows it right after a reinstall.
-	if session.leaderboards_supported(): LeaderboardClient.shared(host.api, str(host.api.player_id)).sync()
 	# Profiles come on with the same answer: the rows draw again, so each friend's picture can open theirs.
 	if session.profiles_supported(): screen._render_when_free()
 

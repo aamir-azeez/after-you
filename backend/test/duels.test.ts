@@ -73,7 +73,7 @@ async function rankedRun(): Promise<string> {
   const run: LeaderboardRun = { schema_version: 1, board: RELAY, entry_id: await entryId("z".repeat(22), 0), pair_key: await pairKey(...members), members, ticks: 900, finished_at: new Date(1000).toISOString(), finished_ms: 1000,
     chapter: { ...RELAY_KEY }, simulation_version: 20, checkpoint, proof: await encodeProof(checkpoint) };
   await stub.submit(RELAY, run);
-  await stub.standings(RELAY, [{ entry_id: run.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+  await stub.standings(RELAY, [{ entry_id: run.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
   const work = (await stub.pendingWork()).replay.find(item => item.entry_id === run.entry_id)!;
   await stub.verdicts(RELAY, [{ entry_id: run.entry_id, proof_hash: work.proof_hash, valid: true, measured_ticks: run.ticks, reason: "" }], 1);
   await forgetViews(boardKeys());
@@ -425,7 +425,7 @@ describe("the first win over Our run", () => {
       chapter: { ...RELAY_KEY }, simulation_version: 20, checkpoint, proof: await encodeProof(checkpoint) };
     const stub = env.LEADERBOARD_BOARDS.getByName(RELAY);
     await stub.submit(RELAY, ourRun, undefined, owner);
-    await stub.standings(RELAY, [{ entry_id: ourRun.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await stub.standings(RELAY, [{ entry_id: ourRun.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     const work = (await stub.pendingWork()).replay.find(item => item.entry_id === ourRun.entry_id)!;
     await stub.verdicts(RELAY, [{ entry_id: ourRun.entry_id, proof_hash: work.proof_hash, valid: true, measured_ticks: OURS, reason: "" }], 1, 0, owner);
     const ours = { source: "developer" as const, entry_id: null, rank: null, ticks: OURS, names: null };

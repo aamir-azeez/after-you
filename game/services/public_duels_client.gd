@@ -20,15 +20,15 @@ func _init(api: Node, duels_client: RefCounted) -> void:
 	_api = api
 	duels = duels_client
 
-## Sets the player's Public duels switch: {ok, on, show_name, paused}.
+## Sets the player's Public duels switch: {ok, on, paused}.
 func set_on(on: bool) -> Dictionary:
 	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_PUT, PREFIX + "/me", {"schema_version": 1, "on": on})
 	if not response.get("ok", false): return _failure(response)
 	var data: Variant = response.get("data")
-	if not data is Dictionary or not data.get("on") is bool or not data.get("show_name") is bool or not data.get("paused") is bool: return {"ok": false, "code": "invalid_public_duels"}
+	if not data is Dictionary or not data.get("on") is bool or not data.get("paused") is bool: return {"ok": false, "code": "invalid_public_duels"}
 	duels.note_public(data.on)
 	duels.note_warned(data.get("warned_at"))
-	return {"ok": true, "on": data.on, "show_name": data.show_name, "paused": data.paused}
+	return {"ok": true, "on": data.on, "paused": data.paused}
 
 ## Blocks the player in `seat`: {ok, left} (blocking your own partner leaves the duel).
 func block(board: String, duel_id: String, seat: int) -> Dictionary:

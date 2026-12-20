@@ -347,7 +347,7 @@ export async function routeDisplayNameOperator(request: Request, path: string, e
   const retired = username === null ? true : await usernameIndex(env, username).retire(username, player, Date.now()).then(() => true, () => false);
   const reached = await clearRooms(env, player, rooms);
   // Boards drop the name too, whatever the leaderboards flag says; a failure asks for the repeat this route allows.
-  // A player who never touched leaderboards shows no name there, so only a read happens and nothing is stored.
+  // A player on no board and in no public duel has nothing to clear there, so only a read happens and nothing is stored.
   const boards = await syncMemberNameIfKnown(env, player).then(() => true, () => false);
   if (reached.some(done => !done) || !boards || !retired) throw new ApiError(503, "display_name_clear_incomplete");
   return { schema_version: 1, cleared: true, rooms: rooms.length };

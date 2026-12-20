@@ -1,8 +1,7 @@
 extends RefCounted
 ## The public duel cards (boards 3, 4 and 6), each a shared in-game pop-up
 ## (presentation/in_game_modal.gd) over a duel page's root:
-## - first_time(): the short yes or no before anything public, with the one Show my
-##   name switch (the leaderboard name choice, shared) right there.
+## - first_time(): the short yes or no before anything public.
 ## - stranger(): a player you don't know, from their pip on the duel page: who
 ##   they are to you, the Reactions grid (the game's preset faces, drawn as
 ##   presentation/end_reactions.gd draws them), Report and Block, and Add friend
@@ -30,24 +29,18 @@ const FLAG_ICON = preload("res://assets/ui/room/flag.svg")
 const WIDE := 620.0
 
 ## The first time public duels are used with the switch off, or before the community
-## rules are accepted (board 6.2). `show_name`: the name
-## switch as it is now. `action`: the go button's words, Turn on while the switch
-## is off, else Continue (public duels are on by default). confirm(show_name)
-## runs after the card closes.
-static func first_time(root: Control, show_name: bool, confirm: Callable, action: String = PlayerCopy.PUBLIC_TURN_ON) -> Control:
+## rules are accepted (board 6.2). `action`: the go button's words, Turn on while the switch
+## is off, else Continue (public duels are on by default). confirm() runs after the card closes.
+static func first_time(root: Control, confirm: Callable, action: String = PlayerCopy.PUBLIC_TURN_ON) -> Control:
 	var modal := Modal.open(root, "PublicFirstTime", PlayerCopy.PUBLIC_FIRST_TITLE)
 	modal.widen(WIDE)
 	modal.label(PlayerCopy.PUBLIC_FIRST_LINE, 18).add_theme_color_override("font_color", UiTokens.SOFT)
 	modal.content.add_child(_point(FACES_ICON, PlayerCopy.PUBLIC_FIRST_FACES))
 	modal.content.add_child(_point(NAME_ICON, PlayerCopy.PUBLIC_FIRST_NAME))
 	modal.content.add_child(_point(FLAG_ICON, PlayerCopy.PUBLIC_FIRST_REPORT))
-	var row := Kit.switch_row("PublicShowName", "PublicShowNameSwitch", PlayerCopy.PUBLIC_FIRST_SHOW_NAME, show_name)
-	var toggle := row.find_child("PublicShowNameSwitch", true, false) as CheckButton
-	modal.content.add_child(row)
 	var go: Button = modal.add_actions(action, func() -> void:
-		var named := toggle.button_pressed
 		modal.close(false)
-		confirm.call(named), PlayerCopy.DUELS_NOT_NOW)
+		confirm.call(), PlayerCopy.DUELS_NOT_NOW)
 	go.name = "PublicTurnOn"
 	OfflineHold.hold_online(go)
 	go.grab_focus()

@@ -167,9 +167,6 @@ func _ready() -> void:
 	layout.add_child(_body)
 	SafeArea.watch(self, _layout)
 	_layout()
-	if client != null:
-		client.sync_gave_up.connect(func(line: String) -> void: notice.emit(line, false))
-		client.sync()
 	_load(false)
 
 func close() -> void:

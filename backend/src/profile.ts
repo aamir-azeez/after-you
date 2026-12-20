@@ -16,7 +16,7 @@ import { levelOf, xpForLevel } from "./pollen/player-level";
  * GET /v1/profile/<ref> (PROFILES): one player's profile as the viewer may see it.
  *
  * `<ref>` is `me`, the id of a friend or of a friend request still open either way (a link on the viewer's own Player), a
- * player on a top 10 run who chose to show their name (`board:<board>:<entry>:<slot 0|1>`, `profile_refs_version` 1; the
+ * player on a top 10 run who the row names (`board:<board>:<entry>:<slot 0|1>`, `profile_refs_version` 1; the
  * viewer's own slot reads as their own page), or a seat the viewer shares:
  * `duel:<board>:<duel>:<seat>` or `room:<room>:<role>` (host or guest, the other player's role). A seat is resolved here on the
  * server and the other player's id is never returned. There is no lookup by id alone, and every refusal (no link, not in the

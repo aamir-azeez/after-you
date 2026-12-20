@@ -47,7 +47,6 @@ class Host extends Node:
 	var saves := Saves.new()
 	var toasts: Array = []
 	var soundscape: Node = null
-	func _leaderboards_offered() -> bool: return false
 	func _names_scope() -> Dictionary: return {"server": str(api.base_url), "owner": str(api.player_id)}
 	func _toast(text: String) -> void: toasts.append(text)
 

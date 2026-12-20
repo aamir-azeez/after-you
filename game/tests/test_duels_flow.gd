@@ -1086,7 +1086,7 @@ func _rules_card(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	var party := {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}
 	var lobby := func(rules: bool, partner_rules: Variant, on := true) -> Dictionary:
 		return {"ok": true, "data": {"schema_version": 1, "party": party, "duels": [],
-			"public": {"version": 1, "on": on, "show_name": false, "partner_on": true, "paused": false, "running": 0, "rules": rules, "partner_rules": partner_rules}}}
+			"public": {"version": 1, "on": on, "partner_on": true, "paused": false, "running": 0, "rules": rules, "partner_rules": partner_rules}}}
 	var card := func() -> bool: return flow.is_open() and flow.screen.find_child("PublicFirstTime", true, false) != null
 	var reopen := func() -> void:
 		if flow.is_open(): flow.close()
@@ -1141,7 +1141,7 @@ func _rules_card(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	safety.server_accepts = false
 	var before := [safety.checks, safety.accepts]
 	var turned := [null]
-	var asking := func() -> void: turned[0] = await flow.public().turn_on(null, false)
+	var asking := func() -> void: turned[0] = await flow.public().turn_on(false)
 	asking.call()
 	await _frames(4)
 	var entry: Control = flow.screen.find_child("PublicRulesEntry", true, false) if flow.is_open() else null
