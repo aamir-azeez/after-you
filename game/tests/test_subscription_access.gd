@@ -254,8 +254,8 @@ func _path(name: String) -> String:
 
 func _button(node: Node, text: String) -> Button:
 	for button: Button in node.find_children("*", "Button", true, false):
-		# A Settings row reads its label out instead of showing text.
-		if button.text == text or (button.text.is_empty() and button.accessibility_name == text): return button
+		# A Settings row reads its label out instead of showing text; a paywall plan row's button says Subscribe and reads out its price and period.
+		if button.text == text or button.accessibility_name == text: return button
 	return null
 
 func _label(node: Node, text: String) -> Label:
