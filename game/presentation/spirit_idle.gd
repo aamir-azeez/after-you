@@ -67,7 +67,7 @@ const WAKE_EYES := 0.38
 const WAKE_LEAF := 0.45
 ## Sit: how far the body settles into the seat's top, and how far in front of
 ## the seat's edge the feet hang (metres).
-const SIT_SINK := 0.03
+const SIT_SINK := 0.12
 const SIT_FEET := 0.06
 ## How far below the seat's top the feet hang when the seat is higher than the legs reach the
 ## floor (metres): on a tall seat the feet dangle from it, on a low one they stay on the floor.

@@ -108,6 +108,9 @@ var _seat_goal: Dictionary = {}
 ## Per wandering pip walking a seat's path (home_keepsake_layer.gd seats()): the waypoints
 ## still ahead of it, going in or (once it has sat) back out.
 var _seat_walk: Dictionary = {}
+## Per pip out on a keepsake isle: the route it came by (from open ground to the seat), so it walks back
+## along it when a seat is done with or its goal fails.
+var _away: Dictionary = {}
 var _floor := Rect2()
 var _camera_transform := Transform3D.IDENTITY
 var _camera_size := DEFAULT_SIZE
@@ -1175,6 +1178,13 @@ func _goal_clear(role: String, goal: Vector3) -> bool:
 ## Explore where the other has wandered) always walks out of it.
 func _step_clear(role: String, to: Vector3) -> bool:
 	var from: Vector3 = _actors[role].position
+	if _away.has(role) or _seat_walk.has(role):
+		# On a seat's route (over a keepsake isle's bridge): the layer's ground, not the island's floor.
+		# Out on the isle it walks back whatever the bridge does; going out it was checked taut when chosen.
+		if not is_instance_valid(_keepsake_layer) or _keepsake_layer.blocks_step(from, to, SPIRIT_CLEARANCE): return false
+		for other: String in _actors:
+			if other != role and to.distance_to(_actors[other].position) < SEPARATION and to.distance_to(_actors[other].position) < from.distance_to(_actors[other].position): return false
+		return true
 	if not _floor.has_point(Vector2(to.x,to.z)): return false
 	if is_instance_valid(_keepsake_layer) and _keepsake_layer.blocks_step(from, to, SPIRIT_CLEARANCE): return false
 	for other: String in _actors:
@@ -1250,22 +1260,52 @@ func _stand(role: String) -> void:
 
 ## Sometimes the next goal is a free seat outside a keepsake, in view and clear.
 func _seat_for(role: String) -> Dictionary:
-	if _exploring or not is_instance_valid(_keepsake_layer) or _random.randf() > SIT_CHANCE: return {}
+	if not is_instance_valid(_keepsake_layer) or _random.randf() > SIT_CHANCE: return {}
 	var taken: Array = _sitting.values()
 	for other: String in _seat_goal: taken.append(_seat_goal[other].key)
 	for seat: Dictionary in _keepsake_layer.seats():
 		if seat.inside or taken.has(seat.key): continue
-		if _goal_clear(role, seat.stand) and seat.path.all(func(point: Vector3) -> bool: return _goal_clear(role, point)): return seat
+		if str(seat.get("island", "left")) in ["left", "right"]:
+			if _exploring: continue
+			if _goal_clear(role, seat.stand) and seat.path.all(func(point: Vector3) -> bool: return _goal_clear(role, point)): return seat
+			continue
+		# A seat on a keepsake isle: the pip must be on the island its bridge leaves, and that bridge pulled
+		# taut (the explorer on its plate), so it is a way a pip can really walk.
+		var route: Array[Vector3] = _keepsake_layer.seat_route(seat, _floor, SPIRIT_CLEARANCE)
+		if route.is_empty() or not _floor.has_point(Vector2(_actors[role].position.x, _actors[role].position.z)): continue
+		if _goal_clear_ground(role, route[route.size() - 1]):
+			var routed: Dictionary = seat.duplicate()
+			routed.path = route
+			return routed
 	return {}
+
+## `goal` is free of the other pip and not at a keepsake's trigger, wherever on Home's ground it is.
+func _goal_clear_ground(role: String, goal: Vector3) -> bool:
+	for other: String in _actors:
+		if other != role and goal.distance_to(_actors[other].position) < SEPARATION: return false
+	return not _keepsake_layer.near_trigger(goal, TRIGGER_ROOM)
 
 func _choose_goal(role: String) -> void:
 	_stand(role)
 	_seat_goal.erase(role)
 	_seat_walk.erase(role)
 	var actor: Node3D = _actors[role]
+	if _away.has(role):
+		var route: Array = _away[role]
+		if _floor.has_point(Vector2(actor.position.x, actor.position.z)):
+			_away.erase(role)
+		else:
+			# Out on a keepsake isle with nowhere to be: back the way it came, from the nearest waypoint.
+			var near := 1
+			for index in range(1, route.size()):
+				if actor.position.distance_to(route[index]) < actor.position.distance_to(route[near]): near = index
+			_walk_seat_path(role, route.slice(0, near + 1), false)
+			return
 	var seat := _seat_for(role)
 	if not seat.is_empty():
 		_seat_goal[role] = seat
+		if str(seat.get("island", "left")) in ["left", "right"]: _away.erase(role)
+		else: _away[role] = seat.path
 		if seat.path.size() > 1: _walk_seat_path(role, seat.path.duplicate(), true)
 		else: _goals[role] = Vector3(seat.stand.x, 0.0, seat.stand.z)
 		_rests[role] = _random.randf_range(0.2, 0.6)

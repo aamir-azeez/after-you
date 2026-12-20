@@ -33,9 +33,11 @@ const CHAIR_GAP := 0.55
 ## How far the sitting pip's body stands back from a seat's middle (toward its backrest), and how far
 ## past that its feet hang: where the body meets the backrest, and the seat's front edge (the sit
 ## pose's "seat_radius", spirit_idle.gd).
-const ROCKER_BACK := 0.05
-const ROCKER_FEET := 0.25
-const CHAIR_FEET := 0.16
+const ROCKER_BACK := -0.02
+const ROCKER_FEET := 0.38
+const CHAIR_FEET := 0.28
+## The pip sits this far forward of an inside chair's middle (away from its backrest).
+const CHAIR_FORWARD := 0.1
 ## The porch rockers, each turned this many degrees toward the other.
 const ROCKER_YAW := 12.0
 const ROCKER_ONE := Vector3(1.45, 0.0, 1.55)
@@ -62,7 +64,7 @@ const DOOR_W := 0.42
 ## The shut door stops the pip until it has swung open this far (radians of
 ## its 1.45 swing).
 const OPEN_ENOUGH := 0.9
-const MAILBOX := Vector3(2.2, 0, 0.95)
+const MAILBOX := Vector3(1.95, 0, 0.95)
 
 static func _y0(state: Dictionary) -> float:
 	return CELLAR if state.get("hard", false) else 0.0
@@ -231,8 +233,9 @@ func seats(state: Dictionary) -> Array:
 		var chair := Vector3(TABLE.x + side * CHAIR_GAP, 0.0, TABLE.z) * SIZE
 		var inside := Vector3(door.x, 0.0, WALK_IN * SIZE)
 		var along := Vector3(chair.x, 0.0, WALK_IN * SIZE)
-		result.append({"at": chair + Vector3(0, (y0 + FLOOR + CHAIR_TOP) * SIZE, 0), "radius": CHAIR_FEET * SIZE, "zone": 0.3 * SIZE,
-			"face": PI * 0.5 * -side, "inside": true, "path": [door + Vector3(0, 0, 0.9), door, inside, along, chair]})
+		var spot := chair + Vector3(-side * CHAIR_FORWARD * SIZE, 0.0, 0.0)
+		result.append({"at": spot + Vector3(0, (y0 + FLOOR + CHAIR_TOP) * SIZE, 0), "radius": CHAIR_FEET * SIZE, "zone": 0.3 * SIZE,
+			"face": PI * 0.5 * -side, "inside": true, "path": [door + Vector3(0, 0, 0.9), door, inside, along, spot]})
 	var first := _rocker_seat(ROCKER_ONE, -ROCKER_YAW, "rocker_one")
 	result.append(first)
 	if state.get("together", false): result.append(_rocker_seat(ROCKER_TWO, ROCKER_YAW, "rocker_two"))

@@ -104,6 +104,31 @@ func _run() -> void:
 		stage._arrive("b")
 		legs += 1
 	_check(not stage._seat_walk.has("b") and not stage._seat_goal.has("b") and legs == path.size() - 1, "then picks its next goal at the path's start")
+	# The friend leaves its own island: over the keepsake isle's bridge to the rocker, step by step, and back.
+	friend.position = Vector3(stage._floor.get_center().x, 0.0, stage._floor.get_center().y)
+	_check(layer.seat_route(seats[1], stage._floor, stage.SPIRIT_CLEARANCE).is_empty(), "A shut bridge is no way to a seat on the isle")
+	for crossing: Dictionary in layer._crossings: layer._pull(crossing.piece, true, true)
+	var route: Array[Vector3] = layer.seat_route(seats[1], stage._floor, stage.SPIRIT_CLEARANCE)
+	_check(not route.is_empty() and route.size() > seats[1].path.size() and stage._floor.has_point(Vector2(route[0].x, route[0].z)), "A seat on an isle has a route that starts on the friend's island")
+	_check(not route.is_empty() and route[route.size() - 1].is_equal_approx(seats[1].path[seats[1].path.size() - 1]), "and ends at the seat")
+	stage._seat_walk.b = {"ahead": [], "going_in": true}
+	friend.position = route[0] if not route.is_empty() else friend.position
+	var blocked := 0
+	for leg in range(maxi(route.size() - 1, 0)):
+		var span: float = route[leg].distance_to(route[leg + 1])
+		for step in range(1, int(span / 0.05) + 2):
+			var next: Vector3 = route[leg].lerp(route[leg + 1], minf(1.0, step * 0.05 / maxf(span, 0.001)))
+			if stage._step_clear("b", next): friend.position = next
+			else: blocked += 1
+	_check(not route.is_empty() and blocked == 0 and friend.position.distance_to(route[route.size() - 1]) < 0.01, "The friend walks the whole route to the isle's seat (%d steps refused)" % blocked)
+	stage._seat_walk.erase("b")
+	friend.position = Vector3(stage._floor.get_center().x, 0.0, stage._floor.get_center().y)
+	var offered := 0
+	for attempt in range(60):
+		if not stage._seat_for("b").is_empty(): offered += 1
+	_check(offered > 0, "A wandering friend is offered the isle's rocker (%d of 60)" % offered)
+	stage._seat_goal.erase("b")
+	layer.shut_bridges(true)
 	# Every keepsake's seats come with a path to them that is clear of its solids.
 	for id: String in layer._builders:
 		var made: RefCounted = layer._builders[id]

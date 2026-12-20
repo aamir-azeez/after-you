@@ -41,7 +41,7 @@ const Approach = preload("res://presentation/keepsakes/ride_approach.gd")
 ## Home draws each keepsake this many island metres per prop unit.
 const HOME_SCALE := 1.0
 ## A taken rocker rocks this far (radians) either way, taking ROCK_TIME seconds a swing.
-const ROCK := 0.05
+const ROCK := 0.03
 const ROCK_TIME := 1.3
 ## A keepsake faces the Home camera (its +z along the camera's ground
 ## direction) unless its descriptor turns it with a "yaw".
@@ -566,8 +566,104 @@ func seats() -> Array:
 			for point: Vector3 in seat.get("path", []): path.append(placed * Vector3(point.x, 0.0, point.z))
 			result.append({"id": id, "key": "%s:%d" % [id, index], "stand": placed * Vector3(at.x, 0.0, at.z), "top": placed * at,
 				"radius": float(seat.get("radius", 0.14)), "zone": float(seat.get("zone", 0.22)), "face": atan2(toward.x, toward.z), "inside": bool(seat.get("inside", false)),
-				"path": path, "rock": str(seat.get("rock", ""))})
+				"path": path, "rock": str(seat.get("rock", "")), "island": str(_entry(id).keepsake.island)})
 	return result
+
+## The way a pip on Home's island `floor` (a Rect2) walks to the outside `seat`, from open ground
+## to the seat's own spot: for a seat on a keepsake isle, the isle's rope bridge from the floor
+## (the Home island the bridge leaves), then the first of a straight line, an L either way, that
+## keeps `margin` from every solid, then the seat's own path. [] where no such way exists.
+func seat_route(seat: Dictionary, floor: Rect2, margin: float) -> Array[Vector3]:
+	var route: Array[Vector3] = []
+	var island := str(seat.get("island", ""))
+	if not Isles.is_isle(island): return seat.path
+	var bridge: Array = Isles.ISLES[island].bridge
+	var near: Vector2 = bridge[0]
+	var far: Vector2 = bridge[1]
+	if not floor.has_point(Vector2(near.x, floor.position.y)) or seat.path.is_empty(): return route
+	var entry := Vector3(near.x, 0.0, floor.position.y)
+	var isle_floor: Rect2 = island_floor(island)
+	var landing := Vector3(far.x, 0.0, far.y + signf(far.y - near.y) * 0.9)
+	if not isle_floor.has_point(Vector2(landing.x, landing.z)): return route
+	var target: Vector3 = seat.path[0]
+	var key := "%s %s %s %s" % [seat.key, seat.path, _shown, margin]
+	if not _route_cache.has(key):
+		_route_cache[key] = _isle_way(landing, target, isle_floor, margin)
+	var over: Array = _route_cache[key]
+	if over.is_empty(): return route
+	route = [entry]
+	route.append_array(over)
+	route.append_array(seat.path.slice(1))
+	return route if _route_clear([entry, landing], margin) else ([] as Array[Vector3])
+
+## Isle routes found already, by seat and what is shown.
+var _route_cache: Dictionary = {}
+
+## The shortest clear way over an isle from `from` to `to` (both included): straight if it is clear, else
+## across a 0.5 m grid of the isle floor (A*), its corners cut where the straight line is clear.
+func _isle_way(from: Vector3, to: Vector3, floor: Rect2, margin: float) -> Array[Vector3]:
+	var straight: Array[Vector3] = [from, to]
+	if _route_clear(straight, margin): return straight
+	const CELL := 0.5
+	var start := Vector2i(roundi((from.x - floor.position.x) / CELL), roundi((from.z - floor.position.y) / CELL))
+	var goal := Vector2i(roundi((to.x - floor.position.x) / CELL), roundi((to.z - floor.position.y) / CELL))
+	var cols := int(floor.size.x / CELL) + 1
+	var rows := int(floor.size.y / CELL) + 1
+	var point := func(cell: Vector2i) -> Vector3: return Vector3(floor.position.x + cell.x * CELL, 0.0, floor.position.y + cell.y * CELL)
+	var open: Array[Vector2i] = [start]
+	var came := {}
+	var cost := {start: 0.0}
+	while not open.is_empty():
+		var best := 0
+		for index in range(open.size()):
+			var here: Vector2i = open[index]
+			var there: Vector2i = open[best]
+			if float(cost[here]) + Vector2(here - goal).length() < float(cost[there]) + Vector2(there - goal).length(): best = index
+		var cell: Vector2i = open[best]
+		open.remove_at(best)
+		if cell == goal: break
+		for dx in [-1, 0, 1]:
+			for dy in [-1, 0, 1]:
+				if dx == 0 and dy == 0: continue
+				var next := cell + Vector2i(dx, dy)
+				if next.x < 0 or next.y < 0 or next.x >= cols or next.y >= rows: continue
+				var spent: float = float(cost[cell]) + Vector2(dx, dy).length()
+				if cost.has(next) and float(cost[next]) <= spent: continue
+				if not _route_clear([point.call(cell), point.call(next)], margin): continue
+				cost[next] = spent
+				came[next] = cell
+				if not open.has(next): open.append(next)
+	if not came.has(goal) and start != goal: return []
+	var cells: Array[Vector3] = []
+	var walk := goal
+	while walk != start:
+		cells.push_front(point.call(walk))
+		walk = came[walk]
+	cells.push_front(from)
+	cells[cells.size() - 1] = to
+	# Corners cut: from each point on to the furthest one in a clear line.
+	var result: Array[Vector3] = [cells[0]]
+	var at := 0
+	while at < cells.size() - 1:
+		var reach := at + 1
+		for far in range(cells.size() - 1, at, -1):
+			if _route_clear([cells[at], cells[far]], margin):
+				reach = far
+				break
+		result.append(cells[reach])
+		at = reach
+	return result
+
+func _route_clear(points: Array, margin: float) -> bool:
+	for index in range(points.size() - 1):
+		var from: Vector3 = points[index]
+		var to: Vector3 = points[index + 1]
+		var steps := maxi(1, ceili(from.distance_to(to) / 0.05))
+		for step in range(1, steps + 1):
+			var next := from.lerp(to, float(step) / steps)
+			var last := from.lerp(to, float(step - 1) / steps)
+			if not can_step(last, next) or blocks_step(last, next, margin): return false
+	return true
 
 ## `key`'s seat is taken (or free again): the part it names rocks while taken.
 func occupy(key: String, taken: bool) -> void:
