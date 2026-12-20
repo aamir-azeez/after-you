@@ -24,8 +24,8 @@ const FOLLOW_PRIORITY := 200
 ## How far over a pip's feet a level bubble's tail points (just above the face bubble's, so the two do not stack).
 const HEIGHT := 2.45
 const SECONDS := 3.0
-## Where a lifted bubble's tail ends: over the pip's head (the face reactions' height), so it points at its speaker.
-const HEAD := 1.5
+## Where a lifted bubble's tail ends: over the pip's head (just under its name label), so it points at its speaker.
+const HEAD := 1.15
 var text := ""
 var color := "peach"
 var tail := TAIL_DOWN
