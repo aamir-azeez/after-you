@@ -50,6 +50,8 @@ const HEADER_WIDTH := 520.0
 const HEADER_TOP := 22.0
 const HEIGHT := 60.0
 const SIDE_GAP := 16.0
+## The card's gap below a rect it moved down to clear.
+const CLEAR_GAP := 8.0
 const ICON_SIZE := 36.0
 ## A currency's mark in the disc.
 const MARK_SIZE := 24.0
@@ -70,6 +72,10 @@ var theme: Theme:
 var reduced_motion: Callable
 ## Returns true while the screen up has a header row the pop-up sits in.
 var in_header: Callable
+## Returns the viewport rect the card must not cover (Home's avatar badge), or an empty Rect2 for none. A card that
+## would cover it sits just below it instead; it is asked each frame, so the card follows a layout that moves.
+var keep_clear: Callable
+var _last_clear := Rect2()
 ## The card; exposed for layout checks.
 var card: Panel
 var label: Label
@@ -300,7 +306,11 @@ func _place() -> void:
 	var text_height := ceilf(font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, text_width, FONT_SIZE).y)
 	var height := maxf(HEIGHT, text_height + 24.0)
 	card.size = Vector2(width, height)
-	card.position = Vector2(safe.position.x + roundf((safe.size.x - width) * 0.5), safe.position.y + (HEADER_TOP if _header else TOP))
+	var x := safe.position.x + roundf((safe.size.x - width) * 0.5)
+	var y := safe.position.y + (HEADER_TOP if _header else TOP)
+	_last_clear = _keep_clear_rect()
+	if _last_clear.has_area() and Rect2(x, y, width, height).intersects(_last_clear): y = _last_clear.end.y + CLEAR_GAP
+	card.position = Vector2(x, y)
 	# Placed by hand, not by a container. A wrapping label keeps the height it
 	# measured at its last width as its minimum, so it gets the new width and
 	# measures again before its height is set.
@@ -312,6 +322,11 @@ func _place() -> void:
 	_action.size = button
 	_action.position = Vector2(width - right - button.x, roundf((height - button.y) * 0.5))
 	_draw_bar()
+
+## The rect the card keeps clear of now (empty for none).
+func _keep_clear_rect() -> Rect2:
+	var rect: Variant = keep_clear.call() if keep_clear.is_valid() else null
+	return rect if rect is Rect2 else Rect2()
 
 func _draw_bar() -> void:
 	var drains: bool = not _current.is_empty() and _current.icon != null and not _reduced()
@@ -340,7 +355,7 @@ func _process(delta: float) -> void:
 			return
 	if _fade < 0: return
 	_current.left -= delta
-	if _header != (in_header.is_valid() and Typed.equal(in_header.call(), true)): _place()
+	if _header != (in_header.is_valid() and Typed.equal(in_header.call(), true)) or _keep_clear_rect() != _last_clear: _place()
 	_draw_bar()
 	if _current.left > 0.0: return
 	if _reduced():

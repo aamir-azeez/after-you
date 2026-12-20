@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## A public duel (its view has `public`) names its seats from their own facts:
 ## an open seat is "Open", this player is "You", a friend or partner by name,
-## and a stranger by the name they chose to show, else "A player". A pair of
+## and a stranger by their name, else "A player" (one who set none). A pair of
 ## two unnamed strangers is "A pair", the leaderboard's own words
 ## (presentation/leaderboard_rows.gd pair_title). A stranger's id never reaches
 ## this phone, so nothing here can name one by id.
@@ -15,6 +15,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const LeaderboardRows = preload("res://presentation/leaderboard_rows.gd")
 const Breakdown = preload("res://presentation/pollen_breakdown.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
+const HiddenNames = preload("res://services/hidden_names.gd")
 const TICK_RATE := Runs.TICK_RATE
 const HOUR_MS := 3_600_000
 const DAY_MS := 24 * HOUR_MS
@@ -104,7 +105,7 @@ static func seat_stranger(view: Dictionary, index: int, slot: int) -> bool:
 	var held := seat(view, index, slot)
 	return not held.is_empty() and not held.you and view.sides[index].members[slot] == null
 
-## The name under a public seat: "You", a friend's name, a stranger's shown name or "A player".
+## The name under a public seat: "You", a friend's name, a stranger's name or "A player".
 static func seat_name(view: Dictionary, index: int, slot: int, name_of: Callable) -> String:
 	var held := seat(view, index, slot)
 	if held.is_empty(): return _name(view.sides[index].members[slot], true, name_of)
@@ -116,7 +117,7 @@ static func seat_name(view: Dictionary, index: int, slot: int, name_of: Callable
 static func _seat_shown(view: Dictionary, index: int, slot: int, name_of: Callable) -> String:
 	var id: Variant = view.sides[index].members[slot]
 	if id != null: return _name(id, true, name_of)
-	return str(seat(view, index, slot).get("label", ""))
+	return HiddenNames.shown(str(seat(view, index, slot).get("label", "")), "")
 
 ## A public side's title: "You + Kite", "Juniper + A player" or "A pair".
 static func _public_pair_title(view: Dictionary, index: int, name_of: Callable) -> String:

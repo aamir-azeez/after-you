@@ -9,6 +9,7 @@ extends RefCounted
 ## before. No request, no id ever shown.
 const DuelsClient = preload("res://services/duels_client.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const HiddenNames = preload("res://services/hidden_names.gd")
 
 ## "" for a room that is not a public duel's. `friend_name(id)` names a partner this phone knows by id.
 static func public_partner(room_id: String, friend_name: Callable = Callable()) -> String:
@@ -18,7 +19,7 @@ static func public_partner(room_id: String, friend_name: Callable = Callable()) 
 	if not friend.is_empty() and friend_name.is_valid():
 		var named := str(friend_name.call(friend))
 		if not named.is_empty(): return named
-	var label := str(seat.get("label", ""))
+	var label := HiddenNames.shown(str(seat.get("label", "")), "")
 	return label if not label.is_empty() else PlayerCopy.PUBLIC_A_PLAYER
 
 ## Whether a room's partner presence may show: never in a public duel's room, whose partner may be someone you don't know.

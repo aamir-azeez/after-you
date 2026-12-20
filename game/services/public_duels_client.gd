@@ -9,8 +9,8 @@ extends RefCounted
 ##   never reports twice.
 ## Every answer is checked before it is used.
 const Typed = preload("res://services/typed_values.gd")
+const SafetyStore = preload("res://services/safety_store.gd")
 const PREFIX := "/v1/duels/public"
-const REASONS := ["sexual_content", "child_safety", "harassment", "hate", "privacy", "other"]
 
 var _api: Node
 ## The duels client that keeps the switch and the warning (services/duels_client.gd).
@@ -20,15 +20,15 @@ func _init(api: Node, duels_client: RefCounted) -> void:
 	_api = api
 	duels = duels_client
 
-## Sets the player's Public duels switch: {ok, on, show_name, paused}.
+## Sets the player's Public duels switch: {ok, on, paused}.
 func set_on(on: bool) -> Dictionary:
 	var response: Dictionary = await _api.request_json(HTTPClient.METHOD_PUT, PREFIX + "/me", {"schema_version": 1, "on": on})
 	if not response.get("ok", false): return _failure(response)
 	var data: Variant = response.get("data")
-	if not data is Dictionary or not data.get("on") is bool or not data.get("show_name") is bool or not data.get("paused") is bool: return {"ok": false, "code": "invalid_public_duels"}
+	if not data is Dictionary or not data.get("on") is bool or not data.get("paused") is bool: return {"ok": false, "code": "invalid_public_duels"}
 	duels.note_public(data.on)
 	duels.note_warned(data.get("warned_at"))
-	return {"ok": true, "on": data.on, "show_name": data.show_name, "paused": data.paused}
+	return {"ok": true, "on": data.on, "paused": data.paused}
 
 ## Blocks the player in `seat`: {ok, left} (blocking your own partner leaves the duel).
 func block(board: String, duel_id: String, seat: int) -> Dictionary:
@@ -40,7 +40,7 @@ func block(board: String, duel_id: String, seat: int) -> Dictionary:
 
 ## Reports the player in `seat` for one of the six reasons, with the key of this report (kept across its retries).
 func report(board: String, duel_id: String, seat: int, reason: String, key: String) -> Dictionary:
-	if not reason in REASONS: return {"ok": false, "code": "invalid_safety_target"}
+	if not reason in SafetyStore.REASONS: return {"ok": false, "code": "invalid_safety_target"}
 	var response := await _seat_action(board, duel_id, "report", {"seat": seat, "reason": reason, "idempotency_key": key})
 	if not response.get("ok", false): return _failure(response)
 	var data: Variant = response.get("data")

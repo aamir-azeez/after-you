@@ -124,7 +124,7 @@ async function run(ticks: number, finished_ms: number, members: [string, string]
 async function rankDirect(entry: LeaderboardRun, best: number | null = 1, owner: string | null = null) {
   const stub = board();
   await stub.submit(RELAY_BOARD, entry, undefined, owner);
-  await stub.standings(RELAY_BOARD, [{ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+  await stub.standings(RELAY_BOARD, [{ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
   const work = await stub.pendingWork();
   const mine = work.replay.find(item => item.entry_id === entry.entry_id)!;
   return stub.verdicts(RELAY_BOARD, [{ entry_id: entry.entry_id, proof_hash: mine.proof_hash, valid: true, measured_ticks: entry.ticks, reason: "" }], best, 0, owner);
@@ -244,18 +244,18 @@ describe("posting finished runs", () => {
     const account = await create(), meter = countingEnv(configured(OFF));
     expect((await call("/v1/identity", "DELETE", account, undefined, OFF, {}, meter.env)).status).toBe(200);
     expect(meter.calls.filter(name => name.startsWith("LEADERBOARD"))).toEqual(["LEADERBOARD_MEMBERS.read"]);
-    expect(await env.LEADERBOARD_MEMBERS.getByName(account.player_id).read()).toEqual({ schema_version: 1, show_name: false, boards: [], revision: 0, name_unset: true });
+    expect(await env.LEADERBOARD_MEMBERS.getByName(account.player_id).read()).toEqual({ schema_version: 1, boards: [], revision: 0 });
   });
   it("while off, an operator name clear on an account that never touched leaderboards only reads, so its deletion still stores nothing", async () => {
     const account = await create(), meter = countingEnv(configured(OFF));
     const cleared = await call(`/operator/safety/players/${account.player_id}/clear-name`, "POST", undefined, { schema_version: 1 }, OFF, { Authorization: "Bearer " + OPERATOR }, meter.env);
     expect(cleared.status).toBe(200);
     expect(meter.calls.filter(name => name.startsWith("LEADERBOARD"))).toEqual(["LEADERBOARD_MEMBERS.read"]);
-    expect(await env.LEADERBOARD_MEMBERS.getByName(account.player_id).read()).toEqual({ schema_version: 1, show_name: false, boards: [], revision: 0, name_unset: true });
+    expect(await env.LEADERBOARD_MEMBERS.getByName(account.player_id).read()).toEqual({ schema_version: 1, boards: [], revision: 0 });
     const deleting = countingEnv(configured(OFF));
     expect((await call("/v1/identity", "DELETE", account, undefined, OFF, {}, deleting.env)).status).toBe(200);
     expect(deleting.calls.filter(name => name.startsWith("LEADERBOARD"))).toEqual(["LEADERBOARD_MEMBERS.read"]);
-    expect(await env.LEADERBOARD_MEMBERS.getByName(account.player_id).read()).toEqual({ schema_version: 1, show_name: false, boards: [], revision: 0, name_unset: true });
+    expect(await env.LEADERBOARD_MEMBERS.getByName(account.player_id).read()).toEqual({ schema_version: 1, boards: [], revision: 0 });
   });
   it("skips the board when the cached board already holds ten faster runs", async () => {
     for (let index = 0; index < TOP_PLACES; index++) await rankDirect(await run(10 + index, 1000 + index));
@@ -294,7 +294,7 @@ describe("board ordering", () => {
     let shown = await board().view(RELAY_BOARD);
     expect(shown.top.map(row => row.entry_id)).toEqual([later.entry_id]);
     expect(shown.top[0].gold_leaf).toBe(true);
-    await board().standings(RELAY_BOARD, [{ entry_id: earlier.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await board().standings(RELAY_BOARD, [{ entry_id: earlier.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     const work = await board().pendingWork();
     await board().verdicts(RELAY_BOARD, [{ entry_id: earlier.entry_id, proof_hash: work.replay[0].proof_hash, valid: true, measured_ticks: 90, reason: "" }], 1);
     shown = await board().view(RELAY_BOARD);
@@ -307,7 +307,7 @@ describe("board ordering", () => {
     const late = await run(100, 2000), early = await run(100, 1000);
     await board().submit(RELAY_BOARD, early);
     await rankDirect(late);
-    await board().standings(RELAY_BOARD, [{ entry_id: early.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await board().standings(RELAY_BOARD, [{ entry_id: early.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     const work = await board().pendingWork();
     await board().verdicts(RELAY_BOARD, [{ entry_id: early.entry_id, proof_hash: work.replay[0].proof_hash, valid: true, measured_ticks: 100, reason: "" }], 1);
     const shown = await board().view(RELAY_BOARD);
@@ -335,7 +335,7 @@ describe("board ordering", () => {
     for (let index = 0; index < MAX_UNCHECKED; index++) expect((await board().submit(RELAY_BOARD, await run(5, 5000 + index))).status).toBe("checking");
     const real = await run(50, 1);
     expect((await board().submit(RELAY_BOARD, real)).status).toBe("crowded");
-    const checked = { entry_id: real.entry_id, eligible: true, reason: "", members: [{ show: true, name: "Ada", rev: 1 }, { show: false, name: null, rev: 1 }] };
+    const checked = { entry_id: real.entry_id, eligible: true, reason: "", members: [{ name: "Ada", rev: 1 }, { name: null, rev: 1 }] };
     expect((await board().submit(RELAY_BOARD, real, { ...checked, eligible: false })).status).toBe("ineligible");
     expect((await board().submit(RELAY_BOARD, real, checked)).status).toBe("checking");
     expect((await board().pendingWork()).replay.map(item => item.entry_id)).toEqual([real.entry_id]);
@@ -350,7 +350,7 @@ describe("board ordering", () => {
   it("leaves no tombstone for a run pushed out of the full checked pool, so its retry is taken again, and unchecked posts push nobody out", async () => {
     const ranked = await run(30, 1);
     await rankDirect(ranked);
-    const checkedFor = (entry: LeaderboardRun) => ({ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 1 }, { show: false, name: null, rev: 1 }] });
+    const checkedFor = (entry: LeaderboardRun) => ({ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 1 }, { name: null, rev: 1 }] });
     const pool: LeaderboardRun[] = [];
     for (let index = 0; index < MAX_CHECKED; index++) { const entry = await run(60 + index, 1); pool.push(entry); expect((await board().submit(RELAY_BOARD, entry, checkedFor(entry))).status).toBe("checking"); }
     // A flood of unchecked posts fills its own pool, then answers crowded: the checked and ranked runs stay.
@@ -377,21 +377,21 @@ describe("board ordering", () => {
     for (let n = 0; n < MAX_WAITING_PER_MEMBER; n++) { const entry = await run(100 + n, 1, [player, partner(n)]); entries.push(entry); expect((await board().submit(RELAY_BOARD, entry)).status).toBe("checking"); }
     const extra = await run(50, 1, [partner(9), player]);
     expect((await board().submit(RELAY_BOARD, extra)).status).toBe("busy");
-    expect((await board().submit(RELAY_BOARD, extra, { entry_id: extra.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 1 }, { show: false, name: null, rev: 1 }] })).status).toBe("busy");
+    expect((await board().submit(RELAY_BOARD, extra, { entry_id: extra.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 1 }, { name: null, rev: 1 }] })).status).toBe("busy");
     // Someone else posts as before.
     expect((await board().submit(RELAY_BOARD, await run(50, 1))).status).toBe("checking");
     // One of the player's runs is judged (here, found ineligible): the next post is taken.
-    await board().standings(RELAY_BOARD, [{ entry_id: entries[0].entry_id, eligible: false, reason: "erased", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await board().standings(RELAY_BOARD, [{ entry_id: entries[0].entry_id, eligible: false, reason: "erased", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     expect((await board().submit(RELAY_BOARD, extra)).status).toBe("checking");
   });
-  it("sends a run the job could not judge to a person, and never writes an older name choice over a newer one", async () => {
+  it("sends a run the job could not judge to a person, and never writes an older name over a newer one", async () => {
     const entry = await run(100, 1000);
     await board().submit(RELAY_BOARD, entry);
-    await board().setMember(RELAY_BOARD, entry.members[0], false, null, 5);
-    await board().standings(RELAY_BOARD, [{ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ show: true, name: "Ada", rev: 3 }, { show: true, name: "Bo", rev: 3 }] }]);
+    await board().setMember(RELAY_BOARD, entry.members[0], null, 5);
+    await board().standings(RELAY_BOARD, [{ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ name: "Ada", rev: 3 }, { name: "Bo", rev: 3 }] }]);
     await runInDurableObject(board(), async (_, ctx) => {
       const data = JSON.parse(String(ctx.storage.sql.exec("SELECT data FROM lb_entries").one().data));
-      expect(data.members.map((member: { show: boolean; name: string | null }) => [member.show, member.name])).toEqual([[false, null], [true, "Bo"]]);
+      expect(data.members.map((member: { name: string | null }) => member.name)).toEqual([null, "Bo"]);
     });
     const work = await board().pendingWork();
     await board().verdicts(RELAY_BOARD, [{ entry_id: entry.entry_id, proof_hash: work.replay[0].proof_hash, valid: false, measured_ticks: 0, reason: "replay_error" }], 1);
@@ -401,7 +401,7 @@ describe("board ordering", () => {
     const fake = await run(100, 1000), wrong = await run(100, 1001);
     for (const entry of [fake, wrong]) {
       await board().submit(RELAY_BOARD, entry);
-      await board().standings(RELAY_BOARD, [{ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+      await board().standings(RELAY_BOARD, [{ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     }
     const work = await board().pendingWork();
     const hash = (id: string) => work.replay.find(item => item.entry_id === id)!.proof_hash;
@@ -454,7 +454,7 @@ describe("board ordering", () => {
     const fake = await run(100, 2000), tied = await run(100, 1000);
     await board().submit(RELAY_BOARD, tied);
     await rankDirect(fake);
-    await board().standings(RELAY_BOARD, [{ entry_id: tied.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await board().standings(RELAY_BOARD, [{ entry_id: tied.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     const work = await board().pendingWork();
     await board().verdicts(RELAY_BOARD, [{ entry_id: tied.entry_id, proof_hash: work.replay[0].proof_hash, valid: true, measured_ticks: 100, reason: "" }], 1);
     expect((await board().rewardsFor(tied.members[0])).map(grant => grant.reward)).toEqual(["top10_ribbon"]);
@@ -562,33 +562,16 @@ async function rankedPair() {
 }
 
 describe("names and privacy", () => {
-  const show = (account: Account, value: boolean) => call("/v1/leaderboards/me", "PUT", account, { schema_version: 1, show_name: value });
-  it("shows names only once both players opt in, and hides them again when one opts out", async () => {
+  it("shows both names as soon as the run is ranked, follows a name change, and shows a pair with an unnamed player as one", async () => {
     const { host, guest } = await rankedPair();
-    expect((await (await call("/v1/leaderboards/me", "GET", host)).json<{ show_name: boolean }>()).show_name).toBe(false);
-    expect((await view()).top[0].names).toBeNull();
-    expect((await show(host, true)).status).toBe(200);
-    expect((await view()).top[0].names).toBeNull();
-    await show(guest, true);
     expect((await view()).top[0].names).toEqual(["Ada", "Bo"]);
     await call("/v1/profile/name", "PUT", guest, { schema_version: 1, display_name: "Cy", revision: 2 });
     expect((await view()).top[0].names).toEqual(["Ada", "Cy"]);
-    await show(host, false);
+    await call("/v1/profile/name", "PUT", host, { schema_version: 1, display_name: null, revision: 3 });
     expect((await view()).top[0].names).toBeNull();
-    // The same choice again writes no row: neither the member nor any board (it only repairs a board that missed it).
-    const member = env.LEADERBOARD_MEMBERS.getByName(host.player_id) as unknown as DurableObjectStub;
-    const repeat = await meterRows({ member, board: board() as unknown as DurableObjectStub }, () => show(host, false));
-    expect(repeat.value.status).toBe(200);
-    expect(repeat.rows.member.written).toBe(0); expect(repeat.rows.board.written).toBe(0);
-    // Repeated again within MEMBER_REPEAT_GAP_MS, the boards are not even asked, and the answer is retryable so the phone keeps the choice.
-    const counted = countingEnv(withConfig({ ...env, ...ON }));
-    const quiet = await worker.fetch(new Request("https://leaderboards.test/v1/leaderboards/me", { method: "PUT", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.77", "X-Player-Id": host.player_id, Authorization: "Bearer " + host.device_token },
-      body: JSON.stringify({ schema_version: 1, show_name: false }) }), counted.env);
-    expect(quiet.status).toBe(429); expect(counted.calls.filter(name => name.startsWith("LEADERBOARD_BOARDS."))).toEqual([]);
   });
   it("takes a name off the boards when an operator clears it, and forgets an erased account", async () => {
     const { host, guest } = await rankedPair();
-    await show(host, true); await show(guest, true);
     expect((await call(`/operator/safety/players/${guest.player_id}/clear-name`, "POST", undefined, { schema_version: 1 }, ON, { Authorization: "Bearer " + OPERATOR })).status).toBe(200);
     expect((await view()).top[0].names).toBeNull();
     expect((await call("/v1/identity", "DELETE", host)).status).toBe(200);
@@ -627,7 +610,7 @@ describe("kept replays", () => {
     const legacy = await run(100, 1000);
     const stub = board();
     await stub.submit(RELAY_BOARD, legacy);
-    await stub.standings(RELAY_BOARD, [{ entry_id: legacy.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await stub.standings(RELAY_BOARD, [{ entry_id: legacy.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     // Put it back as an older board stored it: raw text, no blob row.
     const text = canonicalJson(legacy.checkpoint), hash = await digest(text);
     await runInDurableObject(stub, async (_, ctx) => {
@@ -651,7 +634,7 @@ describe("kept replays", () => {
     const legacy = await run(100, 1000);
     const stub = board();
     await stub.submit(RELAY_BOARD, legacy);
-    await stub.standings(RELAY_BOARD, [{ entry_id: legacy.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await stub.standings(RELAY_BOARD, [{ entry_id: legacy.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     await runInDurableObject(stub, async (_, ctx) => {
       ctx.storage.sql.exec("DELETE FROM lb_proof_blobs");
       ctx.storage.sql.exec("INSERT INTO lb_proofs VALUES (?,?,?)", legacy.entry_id, "0".repeat(64), canonicalJson(legacy.checkpoint));
@@ -664,7 +647,7 @@ describe("kept replays", () => {
     const legacy = await run(100, 1000);
     const stub = board();
     await stub.submit(RELAY_BOARD, legacy);
-    await stub.standings(RELAY_BOARD, [{ entry_id: legacy.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await stub.standings(RELAY_BOARD, [{ entry_id: legacy.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     const text = canonicalJson(legacy.checkpoint), hash = await digest(text);
     await runInDurableObject(stub, async (_, ctx) => {
       ctx.storage.sql.exec("DELETE FROM lb_proof_blobs");
@@ -718,7 +701,7 @@ describe("kept replays", () => {
     const unjudged = await run(100, 1000), mismatched = await run(101, 1001);
     for (const entry of [unjudged, mismatched]) {
       await board().submit(RELAY_BOARD, entry);
-      await board().standings(RELAY_BOARD, [{ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+      await board().standings(RELAY_BOARD, [{ entry_id: entry.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     }
     const work = await board().pendingWork(), hash = (id: string) => work.replay.find(item => item.entry_id === id)!.proof_hash;
     await board().verdicts(RELAY_BOARD, [{ entry_id: unjudged.entry_id, proof_hash: hash(unjudged.entry_id), valid: false, measured_ticks: 0, reason: "unknown_chapter" },
@@ -762,7 +745,7 @@ describe("kept replays", () => {
     const text = await first.clone().text(), answer = await first.json<ReplayAnswer>();
     for (const secret of [host.player_id, guest.player_id, room.room_id, await pairKey(host.player_id, guest.player_id), host.device_token]) expect(text).not.toContain(secret);
     expect(Object.keys(answer).sort()).toEqual(["board", "body", "byte_length", "digest", "entry_id", "finished_on", "gold_leaf", "names", "rank", "schema_version", "ticks"]);
-    expect(answer).toMatchObject({ schema_version: 1, board: RELAY_BOARD, entry_id: id, rank: 1, ticks: RELAY_TICKS, names: null });
+    expect(answer).toMatchObject({ schema_version: 1, board: RELAY_BOARD, entry_id: id, rank: 1, ticks: RELAY_TICKS, names: ["Ada", "Bo"] });
     expect(await decoded(answer)).toEqual(nest(relayInitial(), await unassistedRelay()));
     const warm = countingEnv(configured(ON));
     expect((await call(replayPath(id), "GET", undefined, undefined, ON, {}, warm.env)).status).toBe(200);
@@ -775,11 +758,10 @@ describe("kept replays", () => {
     console.log(`replay view: cold ${cold.calls.length} DO request, cached ${warm.calls.length}, body not cached ${bodyOnly.calls.length} (${rows.board.read} rows read, ${rows.board.written} written); ${answer.body.length} base64 chars for ${answer.byte_length} canonical bytes`);
   });
   it("shows names in a replay only as the board does", async () => {
-    const { host, guest } = await rankedPair();
-    for (const account of [host, guest]) expect((await call("/v1/leaderboards/me", "PUT", account, { schema_version: 1, show_name: true })).status).toBe(200);
+    const { guest } = await rankedPair();
     const id = (await view()).top[0].entry_id;
     expect((await (await call(replayPath(id))).json<ReplayAnswer>()).names).toEqual(["Ada", "Bo"]);
-    await call("/v1/leaderboards/me", "PUT", guest, { schema_version: 1, show_name: false });
+    await call("/v1/profile/name", "PUT", guest, { schema_version: 1, display_name: null, revision: 2 });
     expect((await (await call(replayPath(id))).json<ReplayAnswer>()).names).toBeNull();
   });
   it("deletes the replay of a deleted account's run, keeping its time, and refuses it", async () => {
@@ -934,7 +916,6 @@ describe("looks on rows (art 01)", () => {
     const { host, guest, played } = await dressedPair();
     for (const [account, name] of [[host, "Ada"], [guest, "Bo"]] as [Account, string][]) {
       expect((await call("/v1/profile/name", "PUT", account, { schema_version: 1, display_name: name, revision: 1 }, LOOKS)).status).toBe(200);
-      expect((await call("/v1/leaderboards/me", "PUT", account, { schema_version: 1, show_name: true }, LOOKS)).status).toBe(200);
     }
     await played.last(LOOKS);
     await rankAll();
@@ -1167,7 +1148,7 @@ describe("Our run", () => {
     await rankDirect(await run(T - 50, 3000), 1, OWNER);
     const failed = await run(T - 70, 5000, partner("s"));
     await board().submit(RELAY_BOARD, failed, undefined, OWNER);
-    await board().standings(RELAY_BOARD, [{ entry_id: failed.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await board().standings(RELAY_BOARD, [{ entry_id: failed.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     const work = (await board().pendingWork()).replay.find(item => item.entry_id === failed.entry_id)!;
     await board().verdicts(RELAY_BOARD, [{ entry_id: failed.entry_id, proof_hash: work.proof_hash, valid: false, measured_ticks: failed.ticks, reason: "replay_mismatch" }], 1, 0, OWNER);
     expect((await board().view(RELAY_BOARD)).our_run?.entry_id).toBe(first.entry_id);
@@ -1223,23 +1204,23 @@ describe("Our run", () => {
     expect(((await ghostRace()) as Duel).ghost!.splits).toEqual(stageTimes.map((_, index) => stageTimes.slice(0, index + 1).reduce((sum, time) => sum + time, 0)));
   });
 
-  it("shows the pair's looks, and their names only while both show them on boards, on the board, its replay and the race", async () => {
+  it("shows the pair's looks, and their names while both have one, on the board, its replay and the race", async () => {
     const HAT = { hat: "straw_hat" }, DAISY = { hat: "daisy" };
     const mine = { ...await run(T - 10, 1000, partner("p")), looks: [HAT, DAISY] };
     await rankDirect(mine, 1, OWNER);
     expect((await board().view(RELAY_BOARD)).our_run).toMatchObject({ names: null, looks: [HAT, DAISY] });
     expect(((await ghostRace()) as Duel).ghost).toMatchObject({ names: null, looks: [HAT, DAISY] });
-    await board().setMember(RELAY_BOARD, OWNER, true, "Ada", 1);
+    await board().setMember(RELAY_BOARD, OWNER, "Ada", 1);
     expect((await board().view(RELAY_BOARD)).our_run?.names).toBeNull();
-    await board().setMember(RELAY_BOARD, "p".repeat(22), true, "Bo", 1);
+    await board().setMember(RELAY_BOARD, "p".repeat(22), "Bo", 1);
     expect((await board().view(RELAY_BOARD)).our_run?.names).toEqual(["Ada", "Bo"]);
     const served = await (await call(`/v1/leaderboards/${RELAY_BOARD}/replay/${mine.entry_id}`)).json<{ names: string[] | null }>();
     expect(served.names).toEqual(["Ada", "Bo"]);
-    await board().setMember(RELAY_BOARD, OWNER, false, null, 2);
+    await board().setMember(RELAY_BOARD, OWNER, null, 2);
     expect((await board().view(RELAY_BOARD)).our_run).toMatchObject({ names: null, looks: [HAT, DAISY] });
   });
 
-  it("serves a top 10 player's profile only by their entry and slot, and only while both show their names", async () => {
+  it("serves a top 10 player's profile only by their entry and slot, and only while both have a name", async () => {
     const [a, b, viewer] = [await create(), await create(), await create()];
     const entry = await run(T - 10, 1000, [a.player_id, b.player_id]);
     await rankDirect(entry, 1);
@@ -1247,9 +1228,9 @@ describe("Our run", () => {
     const ref = (slot: number, id = entry.entry_id) => `/v1/profile/board:${RELAY_BOARD}:${id}:${slot}`;
     const status = async (path: string, who: Account = viewer) => (await call(path, "GET", who, undefined, PROFILES)).status;
     expect(await status(ref(0))).toBe(404);
-    await board().setMember(RELAY_BOARD, a.player_id, true, "Ada", 1);
+    await board().setMember(RELAY_BOARD, a.player_id, "Ada", 1);
     expect(await status(ref(0))).toBe(404);
-    await board().setMember(RELAY_BOARD, b.player_id, true, "Bo", 1);
+    await board().setMember(RELAY_BOARD, b.player_id, "Bo", 1);
     expect(await status(ref(0))).toBe(200);
     expect(await status(ref(1))).toBe(200);
     expect(await status(ref(2))).toBe(404);
@@ -1258,7 +1239,7 @@ describe("Our run", () => {
     const own = await (await call(ref(0), "GET", a, undefined, PROFILES)).json<Any>();
     expect(own.own).toBe(true);
     expect(JSON.stringify(await (await call(ref(1), "GET", viewer, undefined, PROFILES)).json())).not.toContain(b.player_id);
-    await board().setMember(RELAY_BOARD, b.player_id, false, null, 2);
+    await board().setMember(RELAY_BOARD, b.player_id, null, 2);
     expect(await status(ref(0))).toBe(404);
     expect(await status(ref(0), a)).toBe(404);
   });

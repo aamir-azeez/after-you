@@ -15,14 +15,14 @@ export const PLATFORM_HEADER = "X-AfterYou-Platform-Games";
  *
  * Never gated: reads; the identity itself (create, recover, delete, its deletion acknowledgement), so a player can
  * always leave (Apple 5.1.1(v), Google Play account deletion); linking and restoring, the way in; bundle claims, so a
- * paid Pollen or Fruit pack is always delivered; safety reports and blocks; push registration; photo transfer between
+ * paid Pollen or Fruit pack is always delivered; clear claims, so a solo finish always lands (each is counted once by its finish id, and spending stays gated); safety reports and blocks; push registration; photo transfer between
  * the player's own phones. Testers and the App Review identity (CONFIG revenuecat.tester_ids and
  * reviewer_ids) are never gated, and the capability tells their phones so (platform_exempt).
  */
 export const PLATFORM_REQUIRED = "platform_required";
 const READS = new Set(["GET", "HEAD", "OPTIONS"]);
 const OPEN_PREFIXES = ["/v1/identity", "/v1/platform/", "/v1/safety/", "/v1/notifications/", "/v1/photo-transfer"];
-const OPEN_PATHS = new Set(["/v1/pollen/bundle-claims"]);
+const OPEN_PATHS = new Set(["/v1/pollen/bundle-claims", "/v1/pollen/clear-claims"]);
 
 /** Whether this request is an online write the rule covers. */
 export function gatedWrite(request: Request, path: string): boolean {

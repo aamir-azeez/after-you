@@ -15,7 +15,6 @@ const Registry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OWNER := "OOOOOOOOOOOOOOOOOOOOOO"
 const BOARD := "relay-isles@3"
-const CHOICE_PATH := "user://leaderboard-watch-name-test.json"
 const FIXTURE := "res://tests/fixtures/journey/relay-isles-v3-final-checkpoint.json"
 const ENTRY := "e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0"
 const OTHER := "f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1"
@@ -62,17 +61,11 @@ class FakeHost extends Node:
 	func _set_world_visible(value: bool) -> void: world_visible = value
 
 func _run() -> void:
-	_clear()
 	var answer := _answer()
 	_parts(answer)
 	await _watch(answer)
-	_clear()
 	print("Leaderboard watch: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
-
-func _clear() -> void:
-	for suffix: String in ["", ".tmp", ".backup"]:
-		if FileAccess.file_exists(CHOICE_PATH + suffix): DirAccess.remove_absolute(ProjectSettings.globalize_path(CHOICE_PATH + suffix))
 
 ## The server's answer for the fixture's final checkpoint, encoded as the backend encodes it.
 func _answer() -> Dictionary:
@@ -115,7 +108,6 @@ func _parts(answer: Dictionary) -> void:
 func _watch(answer: Dictionary) -> void:
 	var api := FakeApi.new()
 	root.add_child(api)
-	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": false}}
 	api.replies["GET /v1/leaderboards/" + BOARD] = {"ok": true, "data": {"schema_version": 1, "board": BOARD, "checking": [], "top": [
 		{"rank": 1, "entry_id": ENTRY, "ticks": 2020, "finished_on": "2026-10-20", "names": null, "gold_leaf": true, "replay_hash": answer.digest},
 		{"rank": 2, "entry_id": OTHER, "ticks": 600, "finished_on": "2026-10-21", "names": null, "gold_leaf": false, "replay_hash": null}]}}
@@ -128,7 +120,7 @@ func _watch(answer: Dictionary) -> void:
 	var flow := FriendsFlow.new(host)
 	flow.screen = friends
 	var board := Screen.new()
-	board.client = Client.new(api, OWNER, CHOICE_PATH)
+	board.client = Client.new(api, OWNER)
 	board.player_id = OWNER
 	board.chapter_filter = func(key: String) -> bool: return key == Registry.RELAY
 	var notices: Array = []

@@ -88,7 +88,7 @@ func _start(context: Dictionary) -> void:
 	var code := str(response.get("code", ""))
 	var answer := {}
 	var data: Variant = response.get("data")
-	if response.get("ok", false) and data is Dictionary and Typed.equal(data.get("schema_version"), 1) and (data.get("display_name") == null or DisplayNames.valid_remote(data.get("display_name"))):
+	if response.get("ok", false) and data is Dictionary and Typed.equal(data.get("schema_version"), 1) and (data.get("display_name") == null or DisplayNames.valid_own(data.get("display_name"))):
 		answer = {"ok": true, "display_name": data.get("display_name")}
 	elif not response.get("ok", false) and code in REFUSALS:
 		answer = {"ok": false, "code": code}

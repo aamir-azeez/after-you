@@ -28,7 +28,7 @@ const Typed = preload("res://services/typed_values.gd")
 ##    them (PLATFORM_BOARDS, `boards` in the capability): platform_boards.gd decides what goes up,
 ##    platform_board_ids.gd says where, platform_board_store.gd remembers what went up per account.
 ##    It runs a few seconds after sign-in, a finished chapter (note_progress), the app coming back,
-##    a board read or the name choice changing (services/leaderboard_client.gd LISTENERS); one post
+##    or a board read (services/leaderboard_client.gd LISTENERS); one post
 ##    at a time, every failure silent and tried again at the next of those moments.
 ## 7. Achievements on the platform (unlock_achievements): every achievement the server paid this
 ##    player (services/fruit_wallet.gd paid_ids) is unlocked there, through the ids in
@@ -57,7 +57,7 @@ const BOARD_STORE := "res://services/platform_games/platform_board_store.gd"
 const LEADERBOARD_CLIENT := "res://services/leaderboard_client.gd"
 const RUNS := "res://services/leaderboard_runs.gd"
 const FRUIT_WALLET := "res://services/fruit_wallet.gd"
-## The group services/leaderboard_client.gd tells after a board read or a name choice (its LISTENERS).
+## The group services/leaderboard_client.gd tells after a board read (its LISTENERS).
 const LEADERBOARD_LISTENERS := "leaderboard_listeners"
 
 ## Any state a screen shows changed.
@@ -1015,7 +1015,7 @@ func show_board(board: String, wanted: Callable = Callable()) -> Dictionary:
 	changed.emit()
 	return answer
 
-## services/leaderboard_client.gd read a board or changed the name choice for `owner`.
+## services/leaderboard_client.gd read a board for `owner`.
 func leaderboard_changed(owner: String) -> void:
 	if _account != null and owner == _account.player_id(): post_boards_soon()
 
@@ -1050,7 +1050,7 @@ func _post_boards_once() -> void:
 	var store := _boards_store()
 	var verdicts: Dictionary = policy.judge(runs, load(LEADERBOARD_CLIENT).kept_for(owner), store.judged)
 	store.keep_verdicts(verdicts)
-	if not signed_in() or not load(LEADERBOARD_CLIENT).name_shown(owner): return
+	if not signed_in(): return
 	var generation := _generation
 	var platform := kind()
 	var account: String = store.account(platform, _player_key)

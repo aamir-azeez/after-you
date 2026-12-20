@@ -43,6 +43,8 @@ const ICONS := ["spark", "leaf", "tap", "link", "sun", "people", "home", "bell",
 const RELEASES_URL := "https://github.com/aamir-azeez/after-you/releases"
 ## Top-level key in user://journey.json: the newest version whose notes were opened.
 const SAVE_KEY := "last_seen_version"
+## The version whose Home tip was already shown (the dot waits for the card instead).
+const TIP_KEY := "whats_new_tip_version"
 
 const PLAY := "play"
 const GITHUB := "github"

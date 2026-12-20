@@ -28,7 +28,6 @@ static var BOARD := Runs.board_key(Registry.LIGHTHOUSE)
 const RUNS_PATH := "user://celebration-runs-test.json"
 const PLACINGS_PATH := "user://celebration-placings-test.json"
 const LOOKS_PATH := "user://celebration-looks-test.json"
-const CHOICE_PATH := "user://celebration-name-test.json"
 const SAVE_PATH := "user://celebration-save-test.json"
 ## This player's runs on the board: two ranked or ranking, one still checked, one with Forgiving catches.
 const MINE := "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1"
@@ -72,7 +71,7 @@ class FakeFriends extends CanvasLayer:
 	func close() -> void: queue_free()
 
 func _run() -> void:
-	for path: String in [RUNS_PATH, PLACINGS_PATH, LOOKS_PATH, CHOICE_PATH, SAVE_PATH]: _clear(path)
+	for path: String in [RUNS_PATH, PLACINGS_PATH, LOOKS_PATH, SAVE_PATH]: _clear(path)
 	_write_runs()
 	TurnLooks.use_shared(TurnLooks.new(LOOKS_PATH))
 	_placings()
@@ -91,7 +90,7 @@ func _run() -> void:
 	await _home()
 	Placings.use_shared(null)
 	TurnLooks.use_shared(null)
-	for path: String in [RUNS_PATH, PLACINGS_PATH, LOOKS_PATH, CHOICE_PATH, SAVE_PATH]: _clear(path)
+	for path: String in [RUNS_PATH, PLACINGS_PATH, LOOKS_PATH, SAVE_PATH]: _clear(path)
 	print("Leaderboard celebration: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -160,7 +159,7 @@ func _client_learns() -> void:
 	root.add_child(api)
 	var data := {"schema_version": 1, "board": BOARD, "top": [_row(1, "f".repeat(32), 5000, null, true), _row(3, MINE, 6300)], "checking": [NEWEST]}
 	api.replies["GET /v1/leaderboards/" + BOARD] = {"ok": true, "data": data}
-	var client := Client.new(api, OWNER, CHOICE_PATH)
+	var client := Client.new(api, OWNER)
 	var answer: Dictionary = await client.board(BOARD, true)
 	_check(answer.ok and store.next(OWNER).entry_id == MINE and store.next(OWNER).rank == 3, "a board read tells the placings about this player's ranked run")
 	api.queue_free()
@@ -298,7 +297,6 @@ func _screen() -> void:
 	var top: Array = _others(10)
 	top[7] = _row(8, MINE, 6300, ["Ada", "Bo"])
 	api.replies[path] = {"ok": true, "data": {"schema_version": 1, "board": BOARD, "top": top, "checking": [NEWEST]}}
-	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": false}}
 	var screen := _open_screen(api)
 	await _frames(10)
 	var board: Node = screen.find_child("LeaderboardBoard", true, false)
@@ -368,7 +366,7 @@ func _open_screen(api: Node, duels: bool = true) -> CanvasLayer:
 	var screen := Screen.new()
 	screen.duels_on = duels
 	# A fresh client per page: the shared one keeps boards for a minute.
-	screen.client = Client.new(api, OWNER, CHOICE_PATH)
+	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
 	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE or key == Registry.RELAY
 	screen.chapter_key = Registry.LIGHTHOUSE

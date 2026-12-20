@@ -13,8 +13,8 @@ import { idleEndsAt } from "../public-match-rules";
  * Seats are numbered 0 to 3: side 0 holds seats 0 and 1, side 1 seats 2 and 3, in `members` order. All four are
  * seated when the duel is made, and a seat is never handed on: a player who goes (a give up, a block, erasure) ends
  * their side, whether or not they had entered its room yet, since nobody can take their place. Labels are the player's
- * shown name, kept only when they chose to show it ("Show my name", leaderboards/member.ts), checked again whenever
- * they are served; null draws as "A player".
+ * shown name, checked again whenever
+ * they are served; null draws as "A player" (a player who set no name).
  *
  * Give up (model.ts giveUp): one pip ends their side at once, entered or not, and both seats of a side that gave up
  * forfeit their held extra, as a leaver's does.
@@ -250,7 +250,7 @@ export function publicView(duel: Duel): { posted_ms: number; open_until_ms: numb
   return { posted_ms: state.posted_ms, open_until_ms: state.posted_ms, seats_open: 0 };
 }
 
-/** Sets `player`'s label on every seat they hold (a changed name or name choice). Returns whether it changed. */
+/** Sets `player`'s label on every seat they hold (a changed name). Returns whether it changed. */
 export function relabel(duel: Duel, player: string, label: string | null, now: number): boolean {
   const seat = duel.public ? seatOf(duel, player) : -1;
   if (seat < 0 || duel.public!.seats[seat].label === label) return false;

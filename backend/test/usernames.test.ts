@@ -105,6 +105,7 @@ describe("usernames", () => {
     expect(await code(await claim(other, "ab"))).toEqual({ status: 400, code: "invalid_username" });
     expect(await code(await claim(other, "blue..bean"))).toEqual({ status: 400, code: "invalid_username" });
     expect(await code(await claim(other, "BigNazi"))).toEqual({ status: 422, code: "username_refused" });
+    expect(await code(await claim(other, "555-123-4567"))).toEqual({ status: 422, code: "username_numbers" });
     expect(await code(await claim(other, "Admin_2"))).toEqual({ status: 422, code: "username_reserved" });
     expect(await code(await claim(other, "friend-abc"))).toEqual({ status: 422, code: "username_reserved" });
     expect(await code(await claim(other, "maple", aliased))).toEqual({ status: 409, code: "username_taken" });

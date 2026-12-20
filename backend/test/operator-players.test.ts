@@ -108,11 +108,14 @@ describe("logs", () => {
   it("never carry a username or an id from an operator request, whatever the path", async () => {
     const a = await create(); await claim(a, "Lord-Verity");
     const lines: string[] = [];
+    vi.spyOn(Math, "random").mockReturnValue(0);
     for (const level of ["log", "info", "warn", "error", "debug"] as const) vi.spyOn(console, level).mockImplementation((...args: unknown[]) => { lines.push(args.map(String).join(" ")); });
     await grant("Lord-Verity", "gift00000005"); await grant("nobody-here", "gift00000006"); await resolve("lord-verity"); await resolve(a.player_id);
     await call("/operator/safety/players/lord-verity/clear-name", "POST", undefined, { schema_version: 1 });
     await call("/operator/players/lord-verity/unknown-route", "POST", undefined, {});
+    // Every request line goes through routeTemplate (request-log.ts): a username or id in a path shows as :x.
     const text = lines.join("\n").toLowerCase();
+    expect(text).toContain("/operator/players/:x/grant"); expect(text).toContain("/operator/safety/players/:x/clear-name"); expect(text).toContain("/operator/players/:x");
     expect(text).not.toContain("verity"); expect(text).not.toContain("nobody-here"); expect(text).not.toContain(a.player_id.toLowerCase());
   });
 });

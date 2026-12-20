@@ -15,11 +15,10 @@ const [TABLE] = PUBLIC_ROOM_TABLES;
 /**
  * What the queue knew of the pair when it made the room (queue/routes.ts makeRoom). `known`: the two are friends, so
  * they see each other as in any friend room (no stand-ins, no stranger rules) and the masks only mark it a queue room.
- * `shown`: per member (host, guest), whether they chose to show their name to players they don't know, so a stranger's
- * phone still gets it (duels/public-mask.ts). A row from before these (a bare masks array) reads as neither.
+ * A row from before (a bare masks array, or masks with a `shown` pair) reads as the same room, `shown` ignored.
  */
-export type PublicRoomFacts = { known?: boolean; shown?: boolean[] };
-type HeldRoom = { masks: string[]; known: boolean; shown: [boolean, boolean] };
+export type PublicRoomFacts = { known?: boolean };
+type HeldRoom = { masks: string[]; known: boolean };
 const memo = new WeakMap<DurableObjectStorage, HeldRoom | null>();
 
 function validMasks(value: unknown): value is string[] {
@@ -27,12 +26,11 @@ function validMasks(value: unknown): value is string[] {
 }
 
 function heldRoom(value: unknown): HeldRoom | null {
-  if (validMasks(value)) return { masks: value, known: false, shown: [false, false] };
+  if (validMasks(value)) return { masks: value, known: false };
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const row = value as { masks?: unknown; known?: unknown; shown?: unknown };
+  const row = value as { masks?: unknown; known?: unknown };
   if (!validMasks(row.masks)) return null;
-  const shown = Array.isArray(row.shown) && row.shown.length === 2 ? row.shown : [];
-  return { masks: row.masks, known: row.known === true, shown: [shown[0] === true, shown[1] === true] };
+  return { masks: row.masks, known: row.known === true };
 }
 
 /** The queue room's row, or null for any other room. Never throws. */
@@ -57,8 +55,7 @@ export function publicRoomMasks(storage: DurableObjectStorage): string[] | null 
 /** Inside the creating transaction. */
 export function recordPublicRoom(storage: DurableObjectStorage, masks: string[], facts: PublicRoomFacts = {}): void {
   if (!validMasks(masks)) return;
-  const shown = [facts.shown?.[0] === true, facts.shown?.[1] === true];
-  const data = facts.known ? { masks, known: true } : shown.some(Boolean) ? { masks, shown } : masks;
+  const data = facts.known ? { masks, known: true } : masks;
   storage.sql.exec(TABLE.schema.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
   storage.sql.exec("INSERT OR REPLACE INTO public_room VALUES (1,?)", JSON.stringify(data));
   memo.delete(storage);
@@ -81,8 +78,7 @@ export function roomMasks(storage: DurableObjectStorage, state: { host_id: strin
   if (duel.duel_masks) return duel;
   const room = held(storage);
   if (!room || room.known) return {};
-  return { duel_masks: { host: room.masks[0], guest: room.masks[1], host_id: state.host_id, guest_id: state.guest_id,
-    ...(room.shown[0] ? { host_shown: true as const } : {}), ...(room.shown[1] ? { guest_shown: true as const } : {}) } };
+  return { duel_masks: { host: room.masks[0], guest: room.masks[1], host_id: state.host_id, guest_id: state.guest_id } };
 }
 
 /** Whether the room's members may be strangers (masked), so presence, history and the block route treat it so. */
