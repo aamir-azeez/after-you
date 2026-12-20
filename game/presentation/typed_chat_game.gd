@@ -180,6 +180,8 @@ func _hide_reported() -> void:
 	_bubble_id = 0
 	var slot := str(host.slots.call().get("friend", ""))
 	if not slot.is_empty(): host.clear.call(slot)
+	# A reply bar still marked with the reported line goes with it.
+	if not _answering.is_empty(): close()
 
 ## Called when a live turn starts or the screen draws: starts watching the room's messages.
 func arrive() -> void:

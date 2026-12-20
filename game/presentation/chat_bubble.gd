@@ -37,6 +37,10 @@ const GLOW := Color("f2b64b")
 signal tapped
 ## A press held on the same bubble (Report and Block).
 signal held
+## A bubble lifted off its pip (to clear a control or the other pip's head) keeps its tail running down to the speaker: the tail
+## grows by `_stretch` pixels and its tip sits `_tip_dx` to the side of the body's middle (a bubble held inside the screen).
+var _stretch := 0.0
+var _tip_dx := 0.0
 var _pad := Vector2(18, 10)
 var _dot := 12.0
 var _reach := 10.0
@@ -92,10 +96,24 @@ func _fit() -> void:
 			_wrapped = true
 			_measure()
 	var body := Vector2(_pad.x * 2.0 + _dot + 8.0 + _text_size.x + _reply_room(), _pad.y * 2.0 + maxf(float(font_size) * 1.2, _text_size.y))
-	custom_minimum_size = body + (Vector2(0, _reach) if tail in [TAIL_DOWN, TAIL_UP] else Vector2(_reach, 0) if tail == TAIL_LEFT else Vector2.ZERO)
+	custom_minimum_size = body + (Vector2(0, _reach + (_stretch if tail == TAIL_DOWN else 0.0)) if tail in [TAIL_DOWN, TAIL_UP] else Vector2(_reach, 0) if tail == TAIL_LEFT else Vector2.ZERO)
 	size = custom_minimum_size
 	pivot_offset = Vector2(size.x * 0.5, size.y) if tail == TAIL_DOWN else Vector2(_up_x(), 0) if tail == TAIL_UP else Vector2(0, size.y * 0.5)
 	queue_redraw()
+
+## Lengthens a downward tail by `stretch` pixels and leans its tip `tip_dx` sideways, so a lifted bubble still points at its
+## speaker. Refits only when either changed (whole pixels).
+func set_pointer(stretch: float, tip_dx: float) -> void:
+	stretch = roundf(maxf(stretch, 0.0))
+	tip_dx = roundf(tip_dx)
+	if is_equal_approx(stretch, _stretch) and is_equal_approx(tip_dx, _tip_dx): return
+	_stretch = stretch
+	_tip_dx = tip_dx
+	_fit()
+
+## The bubble's height without a stretch: what a placement judges the body by.
+func body_height() -> float:
+	return size.y - _stretch
 
 ## The room the reply arrow takes at the bubble's end.
 func _reply_room() -> float:
@@ -202,7 +220,7 @@ static func _one_line(node: Node) -> float:
 
 func _body() -> Rect2:
 	match tail:
-		TAIL_DOWN: return Rect2(Vector2.ZERO, Vector2(size.x, size.y - _reach))
+		TAIL_DOWN: return Rect2(Vector2.ZERO, Vector2(size.x, size.y - _reach - _stretch))
 		TAIL_LEFT: return Rect2(Vector2(_reach, 0), Vector2(size.x - _reach, size.y))
 		TAIL_UP: return Rect2(Vector2(0, _reach), Vector2(size.x, size.y - _reach))
 	return Rect2(Vector2.ZERO, size)
@@ -215,7 +233,7 @@ func _draw() -> void:
 	var points := PackedVector2Array()
 	if tail == TAIL_DOWN:
 		var x := size.x * 0.5
-		points = PackedVector2Array([Vector2(x - _reach * 0.8, body.end.y - 1.0), Vector2(x, size.y - 1.5), Vector2(x + _reach * 0.8, body.end.y - 1.0)])
+		points = PackedVector2Array([Vector2(x - _reach * 0.8, body.end.y - 1.0), Vector2(x + _tip_dx, size.y - 1.5), Vector2(x + _reach * 0.8, body.end.y - 1.0)])
 	elif tail == TAIL_UP:
 		var x := _up_x()
 		points = PackedVector2Array([Vector2(x - _reach * 0.8, body.position.y + 1.0), Vector2(x, 1.5), Vector2(x + _reach * 0.8, body.position.y + 1.0)])

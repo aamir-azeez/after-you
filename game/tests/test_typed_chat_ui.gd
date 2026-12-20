@@ -337,7 +337,8 @@ func _player() -> void:
 	hud.add_child(bubble)
 	bubble.set_meta("slot", "p1")
 	var tip: Vector2 = player._placed(Vector2(455, 330), bubble)
-	_check(not Rect2(tip - Vector2(bubble.size.x * 0.5, bubble.size.y), bubble.size).intersects(head), "A friend's bubble never covers your own pip's head")
+	_check(not Rect2(tip - Vector2(bubble.size.x * 0.5, bubble.size.y), Vector2(bubble.size.x, bubble.body_height())).intersects(head), "A friend's bubble never covers your own pip's head")
+	_check(tip == Vector2(455, 330) and bubble._stretch > 0.0, "A lifted bubble's tail stretches down to its own pip: " + str([tip, bubble._stretch]))
 	bubble.set_meta("slot", "p0")
 	_check(player._placed(Vector2(455, 330), bubble) == Vector2(455, 330), "Your own bubble stays over your own pip")
 	player.clear_of = func(_slot: String) -> Array: return [Rect2(0, 0, 1200, 540)]

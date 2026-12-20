@@ -649,6 +649,7 @@ func refresh() -> bool:
 	if not known.is_empty() and response.get("ok", false) and response.get("data") is Dictionary and response.data.has("unchanged"):
 		if _unchanged_reply(response.data):
 			_note_redo(response)
+			_note_packed(response)
 			return _confirm_unchanged(response)
 		# A small reply that does not match what this phone holds: read the whole room once.
 		response = await _request(HTTPClient.METHOD_GET, _room_path())
@@ -710,7 +711,12 @@ func _note_redo(response: Dictionary) -> void:
 ## (rooms_api.gd takes it out of the room), for the names this phone keeps.
 func _note_packed(response: Dictionary) -> void:
 	if Typed.equal(response.get("packed_recordings"), true) and RoomsApi.packed_supported: _packed_room = true
-	if Typed.equal(response.get("chat_room"), true) and RoomsApi.chat_supported: _chat_room = true
+	if Typed.equal(response.get("chat_room"), true) and RoomsApi.chat_supported and not _chat_room:
+		_chat_room = true
+		# A queue-made room notes its seats as each phone reads it, so the second seat can land after this turn's simulation was
+		# made: the live turn takes chat from then on (its button and typed bar show without a restart).
+		var live: Variant = _live_simulation.get_ref() if _live_simulation != null else null
+		if live != null and "chat_enabled" in live: live.chat_enabled = true
 
 ## A room's first read (the session's probe) says the same as a later poll: what both members read.
 func note_first_read(response: Dictionary) -> void:

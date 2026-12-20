@@ -158,7 +158,8 @@ func _hint() -> String:
 	var edit: LineEdit = field.input
 	if edit.size.x <= 0.0: return line
 	var wide := edit.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
-	return line if wide + 24.0 <= edit.size.x else PlayerCopy.TYPED_WRITE_SHORT
+	# The edit also keeps room for its padding and the shield: a name that fits only barely is cut off.
+	return line if wide + 72.0 <= edit.size.x else PlayerCopy.TYPED_WRITE_SHORT
 
 func is_open() -> bool:
 	return _open
@@ -291,6 +292,7 @@ func apply_mode() -> void:
 	var restricted: Dictionary = flow.status.get("restricted", {}) if flow.status is Dictionary else {}
 	field.set_mode(now, restricted)
 	field.set_shield(Rules.shielded(flow.tier()))
+	field.set_placeholder(_hint())
 
 func _mark_seen() -> void:
 	var messages: Array = flow.messages()

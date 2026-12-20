@@ -1488,7 +1488,7 @@ const DUEL_TAG := "Duel"
 const PUBLIC_A_PLAYER := "A player"
 const PUBLIC_FIRST_TITLE := "Play with players you don't know?"
 const PUBLIC_FIRST_LINE := "Public duels pair you with players you don't know."
-const PUBLIC_FIRST_FACES := "No chat. You can send the game's faces, nothing else."
+const PUBLIC_FIRST_FACES := "Quick lines and faces. Players 13 and over can also type, with no links or contact info."
 const PUBLIC_FIRST_REPORT := "Report or block anyone, any time, from their name."
 const PUBLIC_TURN_ON := "Turn on"
 ## The first-time card's go button while the switch is on (public duels are on by default): the rules come next.

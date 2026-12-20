@@ -1645,7 +1645,7 @@ func _show_online_waiting() -> void:
 	# The narrow card: the chip carries the room status the heading does not state.
 	var chip_text := ""
 	if not joined: chip_text = WAITING_FOR_FRIEND if heading != WAITING_FOR_FRIEND else ""
-	elif not _presence_available(): chip_text = FRIEND_JOINED
+	elif not _presence_available() and not _stranger_room(room): chip_text = FRIEND_JOINED
 	var card := _plain_card(heading, "")
 	card.get_child(1).visible = false
 	if heading == whose: card.get_child(0).name = "WaitingPartnerLine"
@@ -2002,12 +2002,17 @@ func _friend_strip(joined: bool, waiting_line: String, avatar_size: float) -> HB
 	if not joined:
 		return RoomFriendStrip.build("", WAITING_FOR_FRIEND, RoomFriendStrip.line(waiting_line) if not waiting_line.is_empty() else null, title_font, avatar_size)
 	var room: Dictionary = journey.snapshot()
-	var status: Label = _presence_badge() if _presence_available() else RoomFriendStrip.line(FRIEND_JOINED)
+	# A stranger's room (a duel's stand-in partner) has no presence and is no friend: no status line under the name.
+	var status: Label = _presence_badge() if _presence_available() else (null if _stranger_room(room) else RoomFriendStrip.line(FRIEND_JOINED))
 	var strip := RoomFriendStrip.build(_partner_id(room), FriendNicknames.sentence_start(_waiting_partner_name(room)), status, title_font, avatar_size, room.get("player_slot") != "p0", _partner_view(room))
 	var shown := _end_reaction_context()
 	shown["line"] = mode == "ready"
 	EndReactionScreen.attach_friend_latest(shown, strip)
 	return strip
+
+## Whether this room's partner is a stranger (a public duel's room), never a friend.
+func _stranger_room(room: Dictionary) -> bool:
+	return not RoomPartnerNames.presence_shown(str(room.get("room_id", "")))
 
 ## A tap on the room's friend (pip or name) opens their overview through the shared path; invalid for a public duel's
 ## stand-in partner, who has no room to ask by (the duel's own seats open it).

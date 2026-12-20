@@ -153,7 +153,7 @@ export const TYPED_NUMBER_MESSAGES = 2, TYPED_NUMBER_MS = 60_000;
 /** The revision and branch a polling member already holds (X-AfterYou-Known-Room). */
 export type KnownRoom = { revision: number; branch: number };
 /** The small poll reply when nothing changed since the member's known revision and branch; `wanted` (open turns only, when any): open_turns.wanted. */
-export type RoomUnchangedV2 = { schema_version: 1; unchanged: true; revision: number; branch: number; updated_at: string; wanted?: string[]; typed_chat?: TypedChatView };
+export type RoomUnchangedV2 = { schema_version: 1; unchanged: true; revision: number; branch: number; updated_at: string; wanted?: string[]; typed_chat?: TypedChatView; chat_room?: true };
 /** A conditional poll's reply; `redo` only for a client that asked for it (X-AfterYou-Poll-Redo). */
 export type PolledRoomV2 = (RoomSnapshotV2 | RoomUnchangedV2) & { redo?: RedoState | RedoStateV2 };
 export type PairV2 = { pair_id: string; branch: number; stage_index: number; a: RecordingV2; b: RecordingV2; checkpoint: CheckpointV2 };
@@ -243,6 +243,12 @@ export class RoomV2 extends DurableObject<Env> {
   async interactionAllowed(player: string, safetyToken?: string): Promise<Outcome<true>> {
     const gate = await this.pairGate(player, safetyToken);
     return gate.ok ? ok(true) : gate;
+  }
+  /** The small unchanged reply's chat word: a queue-made room notes its seats as each phone reads, so the second seat can land with no revision change; the first member must still hear it. */
+  private chatWord(state: { host_id: string }, player: string, beside: Beside): { chat_room?: true } {
+    if (!beside.chat || !flags.chatEnabled(this.env)) return {};
+    noteChatSeat(this.ctx.storage, this.seatOf(state, player));
+    return this.chatOn() ? { chat_room: true } : {};
   }
   /** The small unchanged poll reply's typed chat: only messages newer than the phone holds, and nothing when there are none. */
   private newTyped(state: { host_id: string }, player: string, beside: Beside): { typed_chat?: TypedChatView } {
@@ -969,7 +975,7 @@ export class RoomV2 extends DurableObject<Env> {
       if (known.branch === state.value.branch && chapter(state.value).open_turns) this.ctx.storage.transactionSync(() => this.acknowledgeClosing(state.value, player, known.revision));
       // Faces and tracks only move with a turn, which moves the revision, so the small reply never needs them; names are left out of it too.
       const reply: RoomSnapshotV2 | RoomUnchangedV2 = state.value.revision === known.revision && state.value.branch === known.branch
-        ? { schema_version: 1, unchanged: true, revision: state.value.revision, branch: state.value.branch, updated_at: state.value.updated_at, ...this.wantedField(state.value, player), ...this.newTyped(state.value, player, beside) }
+        ? { schema_version: 1, unchanged: true, revision: state.value.revision, branch: state.value.branch, updated_at: state.value.updated_at, ...this.wantedField(state.value, player), ...this.newTyped(state.value, player, beside), ...this.chatWord(state.value, player, beside) }
         : this.withBeside(this.view(state.value, player), state.value, player, beside);
       if (!redoVersion) return ok(reply);
       const source = this.redoSource(state.value);

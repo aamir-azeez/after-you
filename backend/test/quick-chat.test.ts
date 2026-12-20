@@ -88,6 +88,18 @@ describe("chat rooms", () => {
     expect(await sql(room.room_id, "SELECT seat FROM chat_readers ORDER BY seat")).toEqual([{ seat: "guest" }, { seat: "host" }]);
   });
 
+  it("tell the first member in the small unchanged reply once the second seat lands", async () => {
+    const { host, guest, room } = await joined(false, false);
+    const state = await (await read(room.room_id, host, CHAT)).json<RoomSnapshotV2>();
+    const known = { "X-AfterYou-Known-Room": `${state.revision}.${state.branch}` };
+    const poll = async () => (await read(room.room_id, host, { ...CHAT, ...known })).json<Record<string, unknown>>();
+    expect(await poll()).toMatchObject({ unchanged: true });
+    expect(await poll()).not.toHaveProperty("chat_room");
+    await read(room.room_id, guest, CHAT);
+    expect(await poll()).toMatchObject({ unchanged: true, chat_room: true });
+    expect(await (await read(room.room_id, host, known)).json()).not.toHaveProperty("chat_room");
+  });
+
   it("note no seat while the flag is off, and make no table", async () => {
     features = [];
     const { room, guest } = await joined();

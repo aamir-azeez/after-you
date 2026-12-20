@@ -89,7 +89,8 @@ func clear(slot: String = "") -> void:
 ## world label, and kept inside the screen. null while the pip is out of view.
 func _placed(point: Variant, bubble: Variant) -> Variant:
 	if not point is Vector2 or not bubble is Control or not is_instance_valid(bubble): return point
-	var size: Vector2 = (bubble as Control).size
+	var chat := bubble as Control
+	var size := Vector2(chat.size.x, chat.call("body_height"))
 	var tip: Vector2 = point
 	var bounds := Rect2(Vector2.ZERO, hud.size).grow(-8.0)
 	tip.x = clampf(tip.x, bounds.position.x + size.x * 0.5, bounds.end.x - size.x * 0.5)
@@ -106,4 +107,8 @@ func _placed(point: Variant, bubble: Variant) -> Variant:
 	# No clear spot above: the bubble stays on its pip rather than run off to the screen's top edge.
 	if not clear: tip = home
 	tip.y = maxf(tip.y, bounds.position.y + size.y)
-	return tip
+	# Lifted or slid aside: the tail stretches down to the speaker, so the line never reads as another pip's.
+	var pointed: Vector2 = point
+	var reach := maxf(pointed.y - tip.y, 0.0)
+	chat.call("set_pointer", reach, pointed.x - tip.x if reach > 0.0 or absf(pointed.x - tip.x) > 1.0 else 0.0)
+	return Vector2(tip.x, tip.y + reach)
