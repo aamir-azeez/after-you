@@ -1714,10 +1714,19 @@ const REDO_NO_TOAST := "%s kept their turn"
 ## The rooms page's note for a room whose redo request never settled: a note, never a lock (room_hub_screen.gd).
 const REDO_HELD_NOTE := "Your redo request in %s is still sending. Open it to retry or cancel."
 const REDO_HELD_OPEN := "Open room"
+## In-game notices (services/in_game_notices.gd): the shared toast for a friend's turn, a friend request and several at once.
+const YOUR_TURN_TOAST := "Your friend played. It's your turn."
+const YOUR_TURN_MANY := "Your friends played. It's your turn in %d rooms."
+const YOUR_TURN_OPEN := "Open"
+const YOUR_TURN_DISMISS := "Dismiss"
+const NOTICES_MANY := "%d new things are waiting for you."
+const FRIEND_WANTS_TOAST := "%s wants to be friends"
+const FRIEND_REQUESTS_MANY := "%d people want to be friends"
+const FRIEND_REQUEST_SOME := "Someone wants to be friends"
 const TURN_STILL_SENDING := "Your turn in %s is still sending. Open it to send it again."
 const REDO_AGAIN_NOTE := "Your turn again"
 const REDO_ALERTS_TITLE := "Tell you when a friend asks for a redo?"
-const REDO_ALERTS_YES := "Yes, tell me"
+const REDO_ALERTS_YES := "Tell me"
 # Start over in Together rooms (presentation/redo_flow.gd): one asks, the friend
 # agrees and the room goes back to its first stage. %s is the friend's name.
 const START_OVER_ASK := "Start over"
@@ -3999,8 +4008,10 @@ const QUEUE_NOT_OPEN := "One of you hasn't opened some of these levels yet. Pick
 const QUEUE_MATCH_TITLE := "Match found"
 const QUEUE_MATCH_WITH := "You and %s"
 const QUEUE_MATCH_BOTH := "You both picked this level."
-const QUEUE_MATCH_PLAY := "Accept"
-const QUEUE_MATCH_LATER := "Later"
+const QUEUE_MATCH_PLAY := "Play"
+const QUEUE_MATCH_LATER := "Not now"
+## The cross on the Match found pop-up: leaves the queue entry, as the queue screens' Leave does.
+const QUEUE_MATCH_DECLINE := "Not now"
 const QUEUE_MATCH_STAYS := "Accept within 2 days to keep this match."
 const QUEUE_REFUND := "Your sprout is back."
 const EXPIRED_CHALLENGE_MINE := "Your duel challenge got no answer, so it ended."

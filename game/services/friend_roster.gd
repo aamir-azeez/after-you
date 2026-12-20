@@ -47,6 +47,10 @@ func status(server: String, owner: String, player: String) -> String:
 func known(server: String, owner: String) -> bool:
 	return _scopes.has(_key(server, owner))
 
+## Whether a count of waiting requests is known: the room list said one this session, or a friends list was read.
+func has_count(server: String, owner: String) -> bool:
+	return _hints.has(_key(server, owner)) or known(server, owner)
+
 ## How many friend requests wait for this player: what the room list last said (it rides that read, so it
 ## is fresher than this list while Home is up), else the incoming rows of the last friends list read.
 func incoming_count(server: String, owner: String) -> int:
