@@ -280,6 +280,8 @@ var _room_state := ""
 var completion_remaining := 0.0
 var _completion_is_replay := false
 var backgrounded := false
+## Solo ticks played since the last hand-over to the solo tally (_hand_solo_time).
+var _solo_ticks := 0
 var _retry_cancel: Callable
 ## Solo work that will hold the screen for a noticeable time waits behind a
 ## card that is drawn first (see _after_visible_wait).
@@ -308,6 +310,9 @@ const TurnLooks = preload("res://services/turn_looks.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
+const SoloTally = preload("res://services/solo_tally.gd")
+## Live solo ticks are handed to the solo tally in chunks this size (30 s), and when play stops.
+const SOLO_TIME_CHUNK := 900
 ## The turn after a solo first turn, set up on a worker while its review card
 ## is up, so Save turn need not replay that turn again on this thread. Joined
 ## in _process once it ends, before use; leaving hands it to the reaper.
@@ -2449,6 +2454,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	if not running or backgrounded:
 		return
+	# Every live solo tick is play time, whether the turn is kept or not (services/solo_tally.gd).
+	if mode == "play" and online_session == null:
+		_solo_ticks += 1
+		if _solo_ticks >= SOLO_TIME_CHUNK: _hand_solo_time()
 	_note_stick()
 	if _glancing:
 		if world.glancing() and stick.value == Vector2.ZERO and not action_pressed: return
@@ -2495,6 +2504,13 @@ func _physics_process(_delta: float) -> void:
 	# A turn that ended (a fall, the goal) ends an aim still open; the last tick already threw it.
 	if bool(sim.get("finished")): _close_throw_aim()
 	if _sleep_due: _begin_sleep()
+
+
+## The solo ticks played since the last hand-over go to the phone's solo tally.
+func _hand_solo_time() -> void:
+	if _solo_ticks <= 0: return
+	SoloTally.shared().add_time(_solo_ticks)
+	_solo_ticks = 0
 
 
 ## One physics tick of a replay (the Preview of a turn, a saved turn): Skip to
@@ -3935,6 +3951,7 @@ func _draw_completed(finished_now: bool) -> void:
 		soundscape.duck(Soundscape.CARD_DUCK)
 	# A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
 	if online_session == null and solo_finished.is_valid() and not _finish_claimed:
+		_hand_solo_time()
 		var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
 		_finish_as_chapter = kept is String and str(kept).is_empty()
 		_finish_claimed = not _finish_id.is_empty()
@@ -4184,6 +4201,7 @@ func _hard_again() -> void:
 
 
 func _pause() -> void:
+	_hand_solo_time()
 	if mode == "drowning":
 		_end_drown_beat()
 		return
@@ -4327,6 +4345,7 @@ func _leave(allow_unsaved: bool = false) -> void:
 
 
 func _exit_tree() -> void:
+	_hand_solo_time()
 	PollenResultLine.unwatch(_pollen_noted)
 	# Never wait here for a next turn still being set up, or a turn's check.
 	_drop_prefetch()

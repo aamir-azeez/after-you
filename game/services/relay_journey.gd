@@ -586,8 +586,8 @@ func accept_recording(recording: Dictionary) -> bool:
 		_replace = {}
 		_live_simulation = null
 		_draft_replay_verified = true
-		# The phone's own solo count (services/solo_tally.gd): this turn's ticks, and the game when it closed the chapter.
-		SoloTally.shared().record(_chapter_key.get_slice("@", 0), int(recording.get("duration_ticks", 0)), chapter_complete())
+		# The phone's own solo count (services/solo_tally.gd): the game when this turn closed the chapter. Its time is counted live (relay_preview.gd).
+		if chapter_complete(): SoloTally.shared().record_finish(_chapter_key.get_slice("@", 0))
 	return saved
 
 
