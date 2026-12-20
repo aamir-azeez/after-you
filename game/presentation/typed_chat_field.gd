@@ -91,7 +91,12 @@ func _init(placeholder: String = "", field_side: float = 60.0, size_px: int = 26
 	_paused_date.add_theme_font_size_override("font_size", font_size - 2)
 	_paused_date.add_theme_color_override("font_color", ICON_INK)
 	var date_box := PanelContainer.new()
-	date_box.add_theme_stylebox_override("panel", ControlTheme.rounded(Color("2a5a52"), 22, TEAL_EDGE))
+	var date_look := ControlTheme.rounded(Color("2a5a52"), 22, TEAL_EDGE)
+	date_look.content_margin_left = 16
+	date_look.content_margin_right = 16
+	date_look.content_margin_top = 6
+	date_look.content_margin_bottom = 6
+	date_box.add_theme_stylebox_override("panel", date_look)
 	date_box.add_child(_paused_date)
 	date_box.name = "TypedChatBackOnChip"
 	paused_row.add_child(date_box)

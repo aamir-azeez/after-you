@@ -216,7 +216,7 @@ func _bar() -> void:
 	_check(not bar.visible, "Closed until the chat button asks")
 	bar.open("Write to Sam")
 	await process_frame
-	_check(bar.visible and bar.chips.visible and bar.chips.get_child_count() == 7 and bar.field.input.placeholder_text == "Write to Sam", "1a: a slim chip row over the field")
+	_check(bar.visible and bar.chips_shown() and bar.chips.get_child_count() == 7 and bar.chips.get_node("ChipMore").get_child_count() == 0 and bar.field.input.placeholder_text == "Write to Sam", "1a: a slim chip row over the field")
 	bar.chips.get_node("Chip14").pressed.emit()
 	bar.chips.get_node("ChipMore").pressed.emit()
 	_check(lines == [[14]] and more[0] == 1, "A chip says its line; the dots open the full list")
@@ -228,9 +228,9 @@ func _bar() -> void:
 	bar.close()
 	bar.open("Write to Sam", {"name": "Sam", "text": "Wait for me!", "color": "mint"})
 	await process_frame
-	_check(not bar.chips.visible and bar.field.replying() and bar.field.get_node("TypedChatReplying").find_child("*", true, false) != null, "1c: the same field, marked Replying, chips tucked away")
+	_check(not bar.chips_shown() and bar.field.replying() and bar.field.get_node("TypedChatReplying").find_child("*", true, false) != null, "1c: the same field, marked Replying, chips tucked away")
 	bar.get_node("TypedChatPanel").find_child("TypedChatLines", true, false).pressed.emit()
-	_check(bar.chips.visible, "The lines button brings the chips back")
+	_check(bar.chips_shown(), "The lines button brings the chips back")
 	var shut := [0]
 	bar.closed.connect(func() -> void: shut[0] += 1)
 	bar.get_node("TypedChatPanel").find_child("TypedChatClose", true, false).pressed.emit()
@@ -334,11 +334,11 @@ func _game() -> void:
 	api.replies = [_status(true, true), {"ok": true, "status": 200, "data": _view([], "friends", true)}]
 	game.open()
 	for _i in 4: await process_frame
-	_check(game.is_open() and game.bar.chips.visible, "The chat button opens the bar with the chips")
+	_check(game.is_open() and game.bar.chips_shown(), "The chat button opens the bar with the chips")
 	game.close()
 	game.open_reply(TypedChat.messages(ROOM)[0])
 	for _i in 4: await process_frame
-	_check(game.is_open() and game.bar.field.replying() and not game.bar.chips.visible, "Tapping the friend's bubble opens the same bar, replying")
+	_check(game.is_open() and game.bar.field.replying() and not game.bar.chips_shown(), "Tapping the friend's bubble opens the same bar, replying")
 	api.replies = [_sent_ok(9, "Okay, I am coming")]
 	game.bar.field.input.text = "Okay, I am coming"
 	game.bar.field.send_button.pressed.emit()

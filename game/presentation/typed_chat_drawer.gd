@@ -12,8 +12,8 @@ const CHAT_ICON = preload("res://assets/ui/chat.svg")
 const PANEL := Color("12302d")
 const EDGE := Color("2c5a52")
 const MINE := Color("2d6b5e")
-const TAB_W := 52.0
-const TAB_H := 100.0
+const TAB_W := 68.0
+const TAB_H := 132.0
 const EDGE_STRIP := 28.0
 const SWIPE := 36.0
 const SLIDE_SECONDS := 0.2
@@ -78,8 +78,9 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	_list.name = "DrawerMessages"
 	_list.add_theme_constant_override("separation", 10)
 	_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_list.alignment = BoxContainer.ALIGNMENT_END
 	_scroll.add_child(_list)
-	field = Field.new(PlayerCopy.TYPED_WRITE_TO % (partner if not partner.is_empty() else "your friend"), 58.0, 24)
+	field = Field.new(PlayerCopy.TYPED_WRITE_TO % (partner if not partner.is_empty() else "your friend"), 72.0, 26)
 	column.add_child(field)
 	field.submitted.connect(_send)
 	field.shield_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(PlayerCopy.TYPED_SHIELD_TOAST))
@@ -106,8 +107,8 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	icon.offset_left = 10
 	icon.offset_right = -10
-	icon.offset_top = 28
-	icon.offset_bottom = -28
+	icon.offset_top = 38
+	icon.offset_bottom = -38
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -172,6 +173,8 @@ var _opened_at := -1000
 func _layout() -> void:
 	if _panel == null: return
 	_panel.size = Vector2(panel_width(), panel_height())
+	# Messages sit at the foot of the list, nearest the field.
+	_list.custom_minimum_size.y = maxf(0.0, panel_height() - 28.0 - 72.0 - 12.0 - 8.0)
 	_strip.position = Vector2(0, _top())
 	_strip.size = Vector2(EDGE_STRIP, panel_height())
 	_strip.visible = not _open

@@ -26,6 +26,7 @@ var field: Field
 var chips: HBoxContainer
 var settings: Dictionary = {}
 var _panel: PanelContainer
+var _chip_scroll: ScrollContainer
 var _close: Button
 var _lines: Button
 var _open := false
@@ -47,7 +48,7 @@ func _init() -> void:
 	look.content_margin_bottom = 12
 	_panel.add_theme_stylebox_override("panel", look)
 	add_child(_panel)
-	field = Field.new("", 60.0, 26)
+	field = Field.new("", 76.0, 28)
 	_panel.add_child(field)
 	chips = HBoxContainer.new()
 	chips.name = "TypedChatChips"
@@ -56,9 +57,16 @@ func _init() -> void:
 	for id in Rules.CHIPS:
 		var args: Array = [id]
 		chips.add_child(_chip(ChatLines.phrase(id).text, "Chip%d" % id, func() -> void: line_picked.emit(args)))
-	chips.add_child(_chip("...", "ChipMore", func() -> void: more_pressed.emit(), PlayerCopy.QUICK_CHAT_ADD_LINE))
-	# The chips sit over the level, above the panel: a floating row, so the level stays visible between them.
-	add_child(chips)
+	chips.add_child(_more_chip())
+	# The chips ride in the panel, between the notes and the field row, so nothing of the level's controls shows through
+	# and the field never moves when a note appears above them. A wide row scrolls sideways.
+	_chip_scroll = ScrollContainer.new()
+	_chip_scroll.name = "TypedChatChipScroll"
+	_chip_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_chip_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_chip_scroll.add_child(chips)
+	field.add_child(_chip_scroll)
+	field.move_child(_chip_scroll, field.row.get_index())
 	_close = _round_button("TypedChatClose", PlayerCopy.QUICK_CHAT_CLOSE)
 	_close.pressed.connect(close)
 	_close.get_child(0).draw.connect(func() -> void:
@@ -66,7 +74,7 @@ func _init() -> void:
 		_close.get_child(0).draw_line(c + Vector2(-9, -9), c + Vector2(9, 9), ICON, 3.0, true)
 		_close.get_child(0).draw_line(c + Vector2(9, -9), c + Vector2(-9, 9), ICON, 3.0, true))
 	_lines = _round_button("TypedChatLines", PlayerCopy.TYPED_QUICK_LINES)
-	_lines.pressed.connect(func() -> void: chips.visible = not chips.visible)
+	_lines.pressed.connect(func() -> void: _chip_scroll.visible = not _chip_scroll.visible)
 	var icon := TextureRect.new()
 	icon.texture = CHAT_ICON
 	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -89,7 +97,7 @@ func _init() -> void:
 func _round_button(button_name: String, spoken: String) -> Button:
 	var button := Button.new()
 	button.name = button_name
-	button.custom_minimum_size = Vector2(60, 60)
+	button.custom_minimum_size = Vector2(76, 76)
 	button.focus_mode = Control.FOCUS_NONE
 	button.accessibility_name = spoken
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -106,13 +114,27 @@ func _chip(text: String, chip_name: String, on_press: Callable, spoken: String =
 	button.name = chip_name
 	button.focus_mode = Control.FOCUS_NONE
 	button.accessibility_name = spoken if not spoken.is_empty() else text
-	var bubble := ChatBubble.make(text, "peach", ChatBubble.TAIL_NONE, 24)
-	button.custom_minimum_size = Vector2(bubble.size.x, maxf(bubble.size.y, 56.0))
+	var bubble := ChatBubble.make(text, "peach", ChatBubble.TAIL_NONE, 28)
+	button.custom_minimum_size = Vector2(bubble.size.x, maxf(bubble.size.y, 72.0))
 	var blank := StyleBoxEmpty.new()
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]: button.add_theme_stylebox_override(state, blank)
 	bubble.position = Vector2(0, (button.custom_minimum_size.y - bubble.size.y) * 0.5)
 	button.add_child(bubble)
 	button.pressed.connect(on_press)
+	return button
+
+## The "..." chip: a plain round button (no sender dot) that opens the full list.
+func _more_chip() -> Button:
+	var button := Button.new()
+	button.name = "ChipMore"
+	button.text = "..."
+	button.focus_mode = Control.FOCUS_NONE
+	button.accessibility_name = PlayerCopy.QUICK_CHAT_ADD_LINE
+	button.custom_minimum_size = Vector2(72, 72)
+	button.add_theme_font_size_override("font_size", 28)
+	for color in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]: button.add_theme_color_override(color, ChatBubble.INK)
+	for state in ["normal", "hover", "pressed", "focus"]: button.add_theme_stylebox_override(state, ControlTheme.rounded(ChatBubble.FILL, 36, ChatBubble.EDGE))
+	button.pressed.connect(func() -> void: more_pressed.emit())
 	return button
 
 ## Opens above the keyboard. `reply`: {"name", "text", "color"} of a friend's bubble (board 1c: no chips until the lines button
@@ -123,7 +145,7 @@ func open(placeholder: String, reply: Dictionary = {}) -> void:
 	field.set_placeholder(placeholder)
 	if reply.is_empty(): field.set_reply()
 	else: field.set_reply(str(reply.get("name", "")), str(reply.get("text", "")), str(reply.get("color", "peach")))
-	chips.visible = reply.is_empty()
+	_chip_scroll.visible = reply.is_empty()
 	_place()
 	if field.mode == Rules.MODE_FIELD: field.input.grab_focus.call_deferred()
 
@@ -154,9 +176,12 @@ func _place() -> void:
 	_panel.size = Vector2(size.x, 0)
 	_panel.size = Vector2(size.x, _panel.get_combined_minimum_size().y)
 	_panel.position = Vector2(0, size.y - keyboard - _panel.size.y)
-	chips.size = Vector2(minf(size.x - 40.0, chips.get_combined_minimum_size().x), chips.get_combined_minimum_size().y)
-	chips.position = Vector2(20, _panel.position.y - chips.size.y - 6.0)
+	_chip_scroll.custom_minimum_size.y = chips.get_combined_minimum_size().y
 
 ## The bar's top edge in this control's space: what bubbles and the level's controls keep clear of.
 func top_edge() -> float:
-	return chips.position.y if chips.visible else _panel.position.y
+	return _panel.position.y
+
+## Whether the chip row shows.
+func chips_shown() -> bool:
+	return _chip_scroll.visible

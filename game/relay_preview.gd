@@ -3335,8 +3335,8 @@ func _typed() -> Node:
 		"parent": func() -> Control: return hud,
 		"toast": _toast,
 		"slots": func() -> Dictionary:
-			var mine := str(journey.snapshot().get("player_slot", ""))
-			return {"mine": mine, "friend": "p1" if mine == "p0" else "p0" if mine == "p1" else ""},
+			# The pip this phone moves in this turn, and the friend's replayed one (not the room seat: open turns swap them).
+			return {"mine": str(sim.active_slot), "friend": str(sim.memory_slot)},
 		"bubbles": func(slot: String, text: String, on_reply: Callable) -> void: _chat().show_text(slot, text, on_reply),
 		"pick": _typed_chip,
 		"more": _open_picker,
