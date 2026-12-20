@@ -2544,6 +2544,7 @@ func _process(delta: float) -> void:
 		notification_flow.service_route()
 	_service_invite_link()
 	notification_flow.service_friends()
+	notification_flow.service_notices()
 	_service_whats_new()
 	_service_update_gate()
 	_service_grant_card()
