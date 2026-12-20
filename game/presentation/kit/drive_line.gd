@@ -12,11 +12,13 @@ extends RefCounted
 ##
 ## One drive in the dressing:
 ##   {"from": pad id, "axle": the wheel ride's platform id,
-##    "feed": waypoints from the pad's post to the gear's line, "pulley": the hoist post's sheave,
+##    "feed": waypoints from the pad's end to the gear's line, "pulley": the hoist post's sheave,
 ##    "long": why a reach over REACH_MAX is allowed (the guard lists it)}
 ## A feed waypoint is [x_cm, z_cm], or with a third word "post" (a bearing post the run goes through)
 ## or "bend" (the one turn, the last waypoint). A z of "gear" is the axle gear's own line (z), so the
-## last run meets the pinion. The first waypoint is the pad's post (placed against the pad's board).
+## last run meets the pinion. The first waypoint is the line's start at the pad's end. Every post is an edge
+## stanchion (SADDLE_OUT), so the data lays the shaft just outside a floor's edge, on its lip, where nobody
+## walks: no part stands on a floor a pip can walk (the test guards it).
 ## The pulley is [x_cm, z_cm, up_m]: the hoist post's axis and the sheave's height over the floor the
 ## pad stands on. The route is data, laid hugging edges and never across open floor (a run stands HI,
 ## higher than a pip); the kit lays the posts, runs, cogs and rope, and nothing here moves a pip or
@@ -38,15 +40,11 @@ const HI := 0.8
 const GEAR_REACH := 0.27
 const PINION_REACH := 0.42
 const RATIO := 3.0
-## A bend's cog body reaches this far back from its apex, the post by the run coming in stands this far
-## from it, and the post on the run going on stands further (that run stays clear of what is under it).
+## A bend's cog body reaches this far back from its apex, and the post by the run coming in stands this far from it.
 const CORNER_REACH := 0.30
 const CORNER_POST := 0.40
-const ONWARD_POST := 1.2
-## The post by the pinion stands this far from its apex.
-const PINION_POST := 0.58
-## The pad's post stands this far (m) from the pad's board edge to its own middle.
-const PAD_POST := 0.26
+## A post's saddle stands this far (m) out of its leg, toward the side its model faces (model drive_line.py).
+const SADDLE_OUT := 0.08
 ## One shaft tile laid per this many metres (the model is one metre, stretched to fit).
 const TILE := 2.0
 ## The farthest (m) from the control's post to the axle gear a drive reaches without saying why ("long").
@@ -65,7 +63,7 @@ const ROPE_R := 0.02
 const ROPE_MAX := 12.0
 
 var root: Node3D
-## The longest reach this drive has (m), the pad's post to the gear.
+## The longest reach this drive has (m), the pad to the gear.
 var reach := 0.0
 ## The longest bare run of shaft (m) between two supports.
 var longest_run := 0.0
@@ -73,6 +71,10 @@ var longest_run := 0.0
 var bends := 0
 ## The hoist rope's length (m), the spool to the sheave.
 var rope_length := 0.0
+## Where each part stands, in the drive's own space: {"name", "rect" (its footprint, Rect2 over x and z,
+## m), "low" and "high" (the part's lowest and highest point, m)}. The test checks the ones that reach
+## the floor against where pips walk.
+var stands: Array[Dictionary] = []
 ## What turns: {"node": the part, "axis": "x" or "z", "rate": turns of the part per turn of the wheel}.
 var _spin: Array[Dictionary] = []
 var _last := NAN
@@ -87,8 +89,7 @@ static func colors_of(look: Dictionary) -> Dictionary:
 	colors["rope"] = (look.rope as Color).darkened(0.25)
 	return colors
 
-## A drive laid from `data` under `parent`. `ctx`: "pad" (the pad's floor point), "pad_half"
-## (half its board, m), "mount" (the wheel's axle_mount()).
+## A drive laid from `data` under `parent`. `ctx`: "pad" (the pad's floor point), "mount" (the wheel's axle_mount()).
 static func build(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary) -> RefCounted:
 	var line: RefCounted = load("res://presentation/kit/drive_line.gd").new()
 	line._make(data, ctx, parent, colors)
@@ -107,19 +108,6 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	_part("drive_gear", apex, _yaw(-out), "z", 1.0)
 	var feed := _nodes(data.get("feed", []), apex)
 	if feed.size() < 2: return
-	# The pad's post stands against its board, on the side the feed sets off to, its arm over the board.
-	var first: Dictionary = feed[0]
-	var toward_pad := _axis(first.p, pad)
-	var set_off: Vector3 = first.p
-	first.p = Vector3(pad.x, first.p.y, pad.z) - toward_pad * (float(ctx.pad_half) + PAD_POST)
-	# The rest of the line stands in the first run's line, so it moves sideways with the post.
-	var run_dir := _axis(set_off, feed[1].p)
-	var slide: Vector3 = first.p - set_off
-	slide -= run_dir * slide.dot(run_dir)
-	for index: int in range(1, feed.size()): feed[index].p += slide
-	first.p = Vector3(first.p.x, set_off.y, first.p.z)
-	var clamp := Models.still(MODEL, "drive_clamp", _colors, root, false)
-	clamp.transform = Transform3D(Basis(Vector3.UP, atan2(-toward_pad.z, toward_pad.x)), Vector3(first.p.x, _base, first.p.z))
 	var last: Dictionary = feed[feed.size() - 1]
 	var into := _axis(feed[feed.size() - 2].p, last.p)
 	var onward := _axis(last.p, apex)
@@ -135,7 +123,6 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 		_part("drive_cog", turn, _yaw(back), "z", RATIO)
 		_part("drive_cog", turn, _yaw(onward), "z", RATIO)
 		_post(turn + back * CORNER_POST, into)
-		_post(turn + onward * ONWARD_POST, onward)
 		run_end = turn + back * CORNER_REACH
 		onward_start = turn + onward * CORNER_REACH
 	# The runs, each between two supports; the posts under them.
@@ -146,9 +133,9 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	for index: int in range(supports.size() - 1):
 		_run(supports[index], supports[index + 1])
 		_post(supports[index], _axis(supports[index], supports[index + 1]))
-	# The pinion on the gear's line, a post by it, and the last run into it.
+	# The pinion on the gear's line, and the last run into it, which carries on the cogs' and the pinion's own
+	# bearings (no post stands on the floor out there).
 	_part("drive_pinion", apex, _yaw(east), "z", RATIO)
-	_post(apex + east * PINION_POST, east)
 	if last.kind == "bend": _run(onward_start, apex + east * PINION_REACH)
 	reach = maxf(reach, Vector2(apex.x, apex.z).distance_to(Vector2(pad.x, pad.z)))
 	if data.has("pulley"): _rope(data.pulley, apex, out)
@@ -169,6 +156,7 @@ func _rope(pulley: Array, apex: Vector3, out: Vector3) -> void:
 	var yaw := atan2(-toward.z, toward.x)
 	var bracket := Models.still(MODEL, "drive_bracket", _colors, root, false)
 	bracket.transform = Transform3D(Basis(Vector3.UP, yaw), post)
+	_note("drive_bracket", bracket)
 	var pin := post + toward * ARM
 	_part("drive_sheave", pin, yaw, "z", COIL_R / SHEAVE_R)
 	var from_p := apex + out * COIL_OUT + Vector3(0, COIL_R, 0)
@@ -179,6 +167,7 @@ func _rope(pulley: Array, apex: Vector3, out: Vector3) -> void:
 	_stick("DriveRopeDrop", down, down - Vector3(0, DROP, 0))
 	var toggle := Models.still(MODEL, "drive_toggle", _colors, root, false)
 	toggle.position = down - Vector3(0, DROP, 0)
+	_note("drive_toggle", toggle)
 
 ## A straight rope from `a` to `b`.
 func _stick(node_name: String, a: Vector3, b: Vector3) -> void:
@@ -186,11 +175,16 @@ func _stick(node_name: String, a: Vector3, b: Vector3) -> void:
 	var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", ROPE_R, span.length(), ROPE_R), Primitives.shared_material(_colors.rope), a + span / 2.0, root)
 	rope.name = node_name
 	rope.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
+	_note(node_name, rope)
 
-## A bearing post under a run along `dir` at `at` (its centre line's height).
+## A bearing post by a run along `dir` at `at` (the shaft's own line). It is an edge stanchion: its foot stands
+## SADDLE_OUT back from the shaft, on the east side's lip for a run along z, so the data lays the shaft just
+## outside a floor's edge and every foot lands off the walkable floor.
 func _post(at: Vector3, dir: Vector3) -> void:
 	var post := Models.still(MODEL, "drive_post", _colors, root, false)
-	post.transform = Transform3D(Basis(Vector3.UP, 0.0 if absf(dir.x) > 0.5 else PI / 2.0), Vector3(at.x, _base, at.z))
+	var basis := Basis(Vector3.UP, 0.0 if absf(dir.x) > 0.5 else PI / 2.0)
+	post.transform = Transform3D(basis, Vector3(at.x, _base, at.z) - basis * Vector3.BACK * SADDLE_OUT)
+	_note("drive_post", post)
 
 ## One run of shaft from `a` to `b`: the model's tile laid end to end as one mesh, turning about its length.
 func _run(a: Vector3, b: Vector3) -> void:
@@ -215,6 +209,7 @@ func _run(a: Vector3, b: Vector3) -> void:
 	node.mesh = tool.commit()
 	node.material_override = Primitives.palette_material(Primitives.shared_material(Color.WHITE))
 	pivot.add_child(node)
+	_note("drive_shaft", pivot)
 	_spin.append({"node": node, "axis": "x", "rate": RATIO})
 
 ## A turning model part (a gear, a cog, a sheave) at `at`, its pivot turned `yaw`.
@@ -225,7 +220,29 @@ func _part(part: String, at: Vector3, yaw: float, axis: String, rate: float) -> 
 	root.add_child(pivot)
 	var node := Models.moving(MODEL, part, _colors, pivot, false)
 	_spin.append({"node": node, "axis": axis, "rate": rate})
+	_note(part, pivot)
 	return node
+
+## Notes where `node` (placed under the drive's root) stands: the box its meshes fill.
+func _note(part: String, node: Node3D) -> void:
+	var box := _bounds(node, node.transform)
+	if box.size == Vector3.ZERO and box.position == Vector3.ZERO: return
+	stands.append({"name": part, "rect": Rect2(box.position.x, box.position.z, box.size.x, box.size.z), "low": box.position.y, "high": box.end.y})
+
+## The box in the drive's space that the meshes under `node` fill, `to_root` being the node's place there.
+func _bounds(node: Node3D, to_root: Transform3D) -> AABB:
+	var box := AABB()
+	var first := true
+	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
+		box = to_root * (node as MeshInstance3D).get_aabb()
+		first = false
+	for child: Node in node.get_children():
+		if not child is Node3D: continue
+		var inner := _bounds(child as Node3D, to_root * (child as Node3D).transform)
+		if inner.size == Vector3.ZERO and inner.position == Vector3.ZERO: continue
+		box = inner if first else box.merge(inner)
+		first = false
+	return box
 
 ## The wheel has turned to `turn` (radians): every shaft and gear follows, only when it changed.
 func set_turn(turn: float) -> void:

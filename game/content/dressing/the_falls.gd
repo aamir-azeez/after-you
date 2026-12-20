@@ -33,14 +33,14 @@ const DATA := {
 	"spillway": "falls",
 	# The old mill's gate board lets the river run: the running water, not a pipe, is its link to what it moves.
 	"water_driven": ["gate-board"],
-	# ... and the same board turns the mill wheel through a timber line shaft (kit/drive_line.gd): from a post at
-	# the board along the deck's east edge, with one bend at the wheel's end, to a peg gear on the axle. The axle
+	# ... and the same board turns the mill wheel through a timber line shaft (kit/drive_line.gd): on stanchions along
+	# the lip of the deck's east edge, outside where pips walk, with one bend at the wheel's end, to a peg gear on the axle. The axle
 	# also winds the sack lift's rope off a spool, straight to its own pulley on the hoist post, so the sack
 	# lifts because the wheel turns. The wheel is 7.6 m from the board and the rope runs 10 m to the hoist: a long drive.
 	"drives": [{
 		"from": "gate-board", "axle": "wheel",
 		"long": "the old mill's one line shaft: the board is 7.6 m from the wheel, with the pad and the wheel both fixed by the layout",
-		"feed": [[5668, 560], [5668, 340, "post"], [5668, 110, "post"], [5668, "gear", "bend"]],
+		"feed": [[5746, 560], [5746, 340, "post"], [5746, 110, "post"], [5746, "gear", "bend"]],
 		"pulley": [4450, 154, 1.8],
 	}],
 	"carried_item": "pipsport",

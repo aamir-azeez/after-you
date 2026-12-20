@@ -5,11 +5,17 @@ extends SceneTree
 ## sheave), that its shafts and gears turn exactly with the wheel's own shown turn (the line RATIO times
 ## as fast, and the same angle at the same height, so a replay shows the same), that no run goes bare
 ## further than SPAN_MAX, that the hoist rope is one straight rope no longer than ROPE_MAX, and that a
-## drive reaching further than REACH_MAX says why and is on the list below.
+## drive reaching further than REACH_MAX says why and is on the list below, and that no part of it stands where
+## a pip can walk (the definition of the released level must not change, so the dressing keeps clear of it).
 const Registry = preload("res://services/chapter_registry.gd")
 const Catalog = preload("res://core/journey/the_falls_catalog.gd")
 const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const DriveLine = preload("res://presentation/kit/drive_line.gd")
+const Placement = preload("res://content/dressing/placement.gd")
+const PropRules = preload("res://presentation/kit/prop_rules.gd")
+const Runtime = preload("res://core/physical/runtime.gd")
+## A part within this far (m) over a floor stands on it (a shaft at 0.8 m, a gear on the axle do not).
+const ON_FLOOR := 0.1
 ## The drives allowed to reach past DriveLine.REACH_MAX (pad id -> why). An entry no drive matches fails.
 const LONG_ALLOWED := {
 	"gate-board": "the old mill's one line shaft: the board is 7.6 m from the wheel, with the pad and the wheel both fixed by the layout",
@@ -56,6 +62,7 @@ func _run() -> void:
 	for id: String in LONG_ALLOWED:
 		_check(drives.any(func(entry: Dictionary) -> bool: return str(entry.from) == id and line.reach > DriveLine.REACH_MAX), "LONG_ALLOWED %s still matches a drive that reaches that far" % id)
 	_check(line.longest_run <= DriveLine.SPAN_MAX, "No run goes bare further than %.1f m (longest %.2f)" % [DriveLine.SPAN_MAX, line.longest_run])
+	_check_off_the_floor(line, level)
 	# The line turns with the wheel, RATIO times as fast, and always the same at the same height.
 	var shaft: Node3D
 	for spin: Dictionary in line._spin:
@@ -80,6 +87,23 @@ func _run() -> void:
 	print("DRIVE LINE: %d checks, %d failures" % [checks, failures])
 	world.queue_free()
 	quit(1 if failures else 0)
+
+## No part of the drive stands where a pip can walk: the footprint of every part that reaches a walkable floor
+## (wheel platform and decks too) lies outside every walking space of the stage (PropRules.walkable, the plan's
+## floors, crossings and stairs the movement code runs on), clear of a pip's own body (Runtime.PLAYER_RADIUS).
+## The drive is dressing with no collision, so a post there would be walked through.
+func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
+	var view := Placement.stage_view("the-falls@1", "the-old-mill", level)
+	var body := float(Runtime.PLAYER_RADIUS) / 100.0
+	var stood := 0
+	for part: Dictionary in line.stands:
+		var rect: Rect2 = part.rect
+		for space: Dictionary in PropRules.walkable(view):
+			var top := float(space.y) + float(space.rise)
+			if float(part.low) > top + ON_FLOOR or float(part.high) < float(space.y): continue
+			stood += 1
+			_check(not (space.rect as Rect2).grow(body).intersects(rect.grow(-0.005)), "%s at %s stands clear of %s" % [part.name, rect, space.name])
+	_check(stood >= 4, "The drive's floor posts were found (%d) to be checked" % stood)
 
 func _check(ok: bool, what: String) -> void:
 	checks += 1
