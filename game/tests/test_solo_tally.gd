@@ -1,8 +1,10 @@
 extends SceneTree
 ## The phone's solo tally (services/solo_tally.gd) and how it rides on the clear-claims request
 ## (services/pollen_client.gd):
-## - nothing is counted or sent while the server does not take it;
-## - ticks and finished chapters are kept per level and survive a restart; a corrupt file reads as empty;
+## - counting goes on while the server does not take it; only sending waits;
+## - ticks and finished chapters are kept and survive a restart; a corrupt file reads as empty;
+## - one send carries at most the time since the last confirmed send; the rest waits for a later one;
+## - the saved solo turns' time from before is carried over once, never on a brand new install;
 ## - one send has one sequence number, and a send with no confirmed reply goes again unchanged;
 ## - it goes with a clear claim that goes anyway, or alone once SEND_EVERY has passed, never otherwise;
 ## - a first clear that still waits for its own claim is not counted twice.
@@ -36,7 +38,9 @@ func _initialize() -> void:
 func _run() -> void:
 	_counting()
 	_sequence()
+	_allowance()
 	_file()
+	_carry()
 	await _rides()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
@@ -51,57 +55,132 @@ func _path() -> String:
 
 func _counting() -> void:
 	var tally := SoloTally.new(_path())
-	tally.record("first-steps", 100, true)
-	_check(tally.take(NOW, true).is_empty(), "Off: nothing is counted")
+	tally.add_time(100)
+	tally.record_finish("first-steps")
+	_check(tally.take(NOW, true).is_empty(), "Off: nothing is sent")
 	tally.set_on(true)
-	tally.record("first-steps", 100, false)
-	tally.record("first-steps", 50, true)
-	tally.record("Bad Id", 10, true)
-	tally.record("rolling-home", 7, true)
-	tally.record("first-steps", -5, true)
+	tally.add_time(50)
+	tally.add_time(-5)
+	tally.record_finish("Bad Id")
+	tally.record_finish("rolling-home")
+	tally.add_time(7)
+	tally.record_finish("first-steps")
 	var body := tally.take(NOW, true)
-	_check(body.ticks == 157 and body.plays == {"first-steps": 2, "rolling-home": 1} and body.seq == 1, "Ticks and finished chapters per level; a bad level id is ignored")
+	_check(body.ticks == 157 and body.plays == {"first-steps": 2, "rolling-home": 1} and body.seq == 1, "What was played while off is sent once on; a bad level id is ignored")
 	_check(tally.take(NOW, false).seq == 1, "Nothing new is made while a send waits for its reply")
 
 func _sequence() -> void:
 	var tally := SoloTally.new(_path())
 	tally.set_on(true)
 	_check(tally.take(NOW, true).is_empty(), "Nothing to say, nothing sent")
-	tally.record("first-steps", 30, true)
+	_add(tally, "first-steps", 30)
 	_check(tally.take(NOW, false).seq == 1, "The first tally is due at once")
 	tally.confirm(1.0, NOW)
-	tally.record("first-steps", 30, true)
+	_add(tally, "first-steps", 30)
 	_check(tally.take(NOW + 60, false).is_empty(), "A new count waits for SEND_EVERY when no claim goes")
 	_check(tally.take(NOW + SoloTally.SEND_EVERY, false).seq == 2, "It is due after SEND_EVERY")
 	tally.confirm(1, NOW)
 	_check(tally.take(NOW, false).seq == 2, "A reply for another seq confirms nothing")
 	tally.confirm(2, NOW + SoloTally.SEND_EVERY)
-	tally.record("first-steps", 30, true)
-	_check(tally.take(NOW + SoloTally.SEND_EVERY + 1, true).seq == 3, "A clear claim that goes anyway takes it along")
+	_add(tally, "first-steps", 30)
+	_check(tally.take(NOW + SoloTally.SEND_EVERY + 120, true).seq == 3, "A clear claim that goes anyway takes it along")
 	var held := SoloTally.new(tally.path)
 	_check(held.take(NOW, false) == {"seq": 3, "ticks": 30, "plays": {"first-steps": 1}}, "A restart resends the same send, same seq")
 	var claimed := SoloTally.new(_path())
 	claimed.set_on(true)
-	claimed.record("first-steps", 20, true)
-	claimed.record("rolling-home", 20, true)
-	claimed.record("rolling-home", 20, true)
-	var body := claimed.take(NOW, true, func(level: String) -> bool: return level == "first-steps" or level == "rolling-home")
+	_add(claimed, "first-steps", 20)
+	_add(claimed, "rolling-home", 20)
+	_add(claimed, "rolling-home", 20)
+	var waiting := func(level: String) -> bool: return level == "first-steps" or level == "rolling-home"
+	var body := claimed.take(NOW, true, waiting)
 	_check(body.ticks == 60 and body.plays == {"rolling-home": 1}, "A first clear still waiting for its own claim is not counted twice")
+	var dropped := SoloTally.new(_path())
+	dropped.set_on(true)
+	dropped.record_finish("first-steps")
+	_check(dropped.take(NOW, true, waiting).is_empty() and dropped.take(NOW, true).is_empty(), "A game its first clear claim counts is never sent later either")
+
+## Ticks and, when `level` is set, one finished game of it.
+static func _add(tally: RefCounted, level: String, ticks: int) -> void:
+	tally.add_time(ticks)
+	if not level.is_empty(): tally.record_finish(level)
+
+func _allowance() -> void:
+	var tally := SoloTally.new(_path())
+	tally.set_on(true)
+	tally.add_time(30)
+	tally.take(NOW, false)
+	tally.confirm(1, NOW)
+	# Two hours played offline, sent with a claim ten minutes after the last confirmed send.
+	tally.add_time(2 * 3600 * SoloTally.TICK_RATE)
+	var early := tally.take(NOW + 600, true)
+	_check(early.ticks == (600 - SoloTally.MARGIN) * SoloTally.TICK_RATE, "One send carries at most the time since the last confirmed send")
+	tally.confirm(early.seq, NOW + 600)
+	var later := tally.take(NOW + 600 + 3 * 3600, false)
+	_check(later.ticks == 2 * 3600 * SoloTally.TICK_RATE - early.ticks, "The rest goes in a later send, none of it lost")
+	tally.confirm(later.seq, NOW + 600 + 3 * 3600)
+	_check(tally.take(NOW + 10 * 86400, true).is_empty(), "Nothing is left once it all went")
+	var fresh := SoloTally.new(_path())
+	fresh.set_on(true)
+	fresh.add_time(SoloTally.MAX_TICKS)
+	_check(fresh.take(NOW, false).ticks == (SoloTally.FIRST_SPAN - SoloTally.MARGIN) * SoloTally.TICK_RATE, "A first send carries at most the server's first week")
+	var skewed := SoloTally.new(_path())
+	skewed.set_on(true)
+	skewed.add_time(10)
+	skewed.take(NOW, false)
+	skewed.confirm(1, NOW)
+	skewed.add_time(SoloTally.TICK_RATE * 7200)
+	_check(skewed.take(NOW - 86400, true).is_empty(), "A clock set back sends nothing at once")
+	_check(skewed.take(NOW - 86400 + SoloTally.SEND_EVERY, false).ticks == (SoloTally.SEND_EVERY - SoloTally.MARGIN) * SoloTally.TICK_RATE, "and the wait runs again from the new clock instead of stalling")
 
 func _file() -> void:
 	var path := _path()
 	var tally := SoloTally.new(path)
 	tally.set_on(true)
-	tally.record("first-steps", 40, true)
+	_add(tally, "first-steps", 40)
+	tally.carry_saved(false, [])
 	var again := SoloTally.new(path)
-	_check(again.is_on() and again.take(NOW, true).ticks == 40, "The count survives a restart")
+	_check(again.is_on() and again.carried() and again.take(NOW, true).ticks == 40, "The count survives a restart")
 	for bad: String in ["not json", "{\"schema_version\":1,\"on\":true,\"next_seq\":1,\"sent_at\":0,\"open\":{\"ticks\":-1,\"plays\":{}},\"pending\":{}}", "{\"schema_version\":1,\"on\":true,\"next_seq\":1,\"sent_at\":0,\"open\":{\"ticks\":1,\"plays\":{\"Bad Id\":1}},\"pending\":{}}"]:
 		var broken := _path()
 		var file := FileAccess.open(broken, FileAccess.WRITE)
 		file.store_string(bad)
 		file.close()
 		var read := SoloTally.new(broken)
-		_check(not read.is_on() and read.take(NOW, true).is_empty(), "A corrupt file reads as empty")
+		_check(not read.is_on() and not read.carried() and read.take(NOW, true).is_empty(), "A corrupt file reads as empty")
+
+## A journal file as relay_journey.gd keeps it, and a kept attempt beside it (attempt_archive.gd).
+func _journal(path: String, relay: Dictionary) -> void:
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"version": 1, "generation": 1, "relay": relay}))
+	file.close()
+
+func _carry() -> void:
+	var journal := _path()
+	_journal(journal, {"pairs": [{"a": {"duration_ticks": 300}, "b": {"duration_ticks": 200}, "passes": [{"duration_ticks": 50}]}], "a": {"duration_ticks": 40}, "passes": [{"duration_ticks": 10}], "draft": {"duration_ticks": 999}})
+	var archive := journal + ".attempt-" + "ab".repeat(32) + ".json"
+	_paths.append(archive)
+	var file := FileAccess.open(archive, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"archive_version": 1, "relay": {"pairs": [{"a": {"duration_ticks": 100}, "b": {"duration_ticks": SoloTally.MAX_SAVED_TURN + 1}}], "a": {}}}))
+	file.close()
+	var unreadable := _path()
+	file = FileAccess.open(unreadable, FileAccess.WRITE)
+	file.store_string("not json")
+	file.close()
+	_check(SoloTally.saved_ticks([journal, unreadable, _path()]) == 700, "Saved turns' ticks: pairs, passes, the open turn and kept attempts; drafts, absurd turns and bad files add nothing")
+	# A phone from 0.9.0: its count holds 0.9.0's kept turns still unsent, and those are in the journals already.
+	var path := _path()
+	file = FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"schema_version": 1, "on": true, "next_seq": 2, "sent_at": NOW - 86400, "open": {"ticks": 200, "plays": {}}, "pending": {}}))
+	file.close()
+	var tally := SoloTally.new(path)
+	_check(not tally.carried(), "A count from 0.9.0 has not carried its saved turns yet")
+	tally.carry_saved(true, [journal])
+	tally.carry_saved(true, [journal])
+	_check(tally.carried() and tally.take(NOW, false).ticks == 700, "The saved turns are carried once, less what the count already held")
+	var restored := SoloTally.new(_path())
+	restored.set_on(true)
+	restored.carry_saved(false, [journal])
+	_check(restored.carried() and restored.take(NOW, false).is_empty(), "A brand new install carries nothing over")
 
 func _store(api: Node) -> Dictionary:
 	var wallet := PollenWallet.new(_path())
@@ -128,7 +207,7 @@ func _rides() -> void:
 	root.add_child(api)
 	# Alone, when due; a lost reply sends the same seq again; the confirmed one is gone.
 	var t := _store(api)
-	t.tally.record("first-steps", 90, true)
+	_add(t.tally, "first-steps", 90)
 	t.fake.replies = [{"ok": false, "code": "connection_interrupted"}, _counted]
 	t.client.flush()
 	await _settle(t.client)
@@ -140,10 +219,12 @@ func _rides() -> void:
 	await _settle(t.client)
 	_check(t.fake.sent.size() == 2, "Once counted, a flush sends nothing more")
 	# Not due again until SEND_EVERY, and no claim to ride on.
-	t.tally.record("first-steps", 10, true)
+	_add(t.tally, "first-steps", 10)
 	t.client.flush()
 	await _settle(t.client)
 	_check(t.fake.sent.size() == 2, "Not due: nothing is sent on a flush")
+	# Ten minutes on, so the ride may carry what was played since (SoloTally.allowance).
+	t.tally._sent_at -= 600
 	# With a clear claim that goes anyway.
 	t.wallet.queue_clear(api.base_url, ME, "level:rolling-home")
 	t.fake.replies = [func(body: Dictionary) -> Dictionary: return {"ok": true, "data": {"schema_version": 1.0, "tally": {"seq": body.tally.seq}, "results": [{"level_id": "rolling-home", "status": "refused", "code": "unsupported_chapter"}]}}]
@@ -153,7 +234,7 @@ func _rides() -> void:
 	_check(t.wallet.cleared(api.base_url, ME, "level:rolling-home") and t.tally.take(NOW + 1000000000, true).is_empty(), "The claim settled and the tally was confirmed")
 	# A server that takes no tally (no tally in the reply) keeps it for later and costs one request.
 	var u := _store(api)
-	u.tally.record("first-steps", 5, true)
+	_add(u.tally, "first-steps", 5)
 	u.fake.replies = [{"ok": true, "data": {"schema_version": 1.0, "results": []}}]
 	u.client.flush()
 	await _settle(u.client)
@@ -161,7 +242,7 @@ func _rides() -> void:
 	# Off: nothing counted, nothing sent.
 	var o := _store(api)
 	o.tally.set_on(false)
-	o.tally.record("first-steps", 5, true)
+	_add(o.tally, "first-steps", 5)
 	o.client.flush()
 	await _settle(o.client)
 	_check(o.fake.sent.is_empty(), "Off: nothing is sent")
