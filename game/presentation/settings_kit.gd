@@ -392,14 +392,16 @@ static func look_row(row: Dictionary, selected: String, suggested: String, stack
 		grid.add_child(button)
 		paint_look(button)
 		button.toggled.connect(func(_on: bool): paint_look(button))
-	var column := _vbox(10)
+	var column := _vbox(4)
 	column.add_child(texts)
 	column.add_child(track)
-	var holder := pad(column, ROW_PAD, 20)
+	var holder := pad(column, ROW_PAD, 4)
 	holder.name = str(row.id) + "Row"
 	return holder
 
 const LOOK_GAP := 12
+## The close-up share of its full card width: the Look row fits the Graphics page without scrolling.
+const LOOK_ZOOM_SHARE := 0.78
 const GOLD := Color("f0cd7a")
 const LOOK_FILL := Color("f8f6e6")
 const LOOK_FILL_ON := Color("e2f3ea")
@@ -420,12 +422,12 @@ static func _look_card(card: Dictionary, suggested: bool, card_width: float) -> 
 	for state: String in ["pressed", "hover_pressed"]:
 		button.add_theme_stylebox_override(state, rounded(LOOK_FILL_ON, 18, INK, 4))
 	button.add_theme_stylebox_override("focus", rounded(Color.TRANSPARENT, 18, INK, 2))
-	var stack := _vbox(8)
+	var stack := _vbox(5)
 	var head := _hbox(10)
 	if card.get("icon") is Texture2D:
 		var well := PanelContainer.new()
 		well.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		well.custom_minimum_size = Vector2(38, 38)
+		well.custom_minimum_size = Vector2(34, 34)
 		well.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		well.add_theme_stylebox_override("panel", rounded(ICON_WELL, 19))
 		var glyph := icon(card.icon, 22, INK)
@@ -477,9 +479,9 @@ static func _look_card(card: Dictionary, suggested: bool, card_width: float) -> 
 		chip.offset_top = -27
 		chip.offset_bottom = -7
 		zoom.chip = chip
-		zoom.custom_minimum_size.y = roundf((card_width - 28.0) * float(card.zoom.get_height()) / float(card.zoom.get_width()))
+		zoom.custom_minimum_size.y = roundf(LOOK_ZOOM_SHARE * (card_width - 24.0) * float(card.zoom.get_height()) / float(card.zoom.get_width()))
 		stack.add_child(zoom)
-	var inner := pad(stack, 14, 12)
+	var inner := pad(stack, 12, 6)
 	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	button.add_child(inner)
 	button.follow(inner)

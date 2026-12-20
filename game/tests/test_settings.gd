@@ -179,6 +179,7 @@ func _run() -> void:
 	await process_frame
 	await _categories_fit(Vector2i(1280,720))
 	await _categories_fit(Vector2i(1560,720))
+	await _categories_fit(Vector2i(2400,1080))
 	await _damaged_setting_types()
 	_skip_waits_default()
 	await process_frame
@@ -471,7 +472,7 @@ func _long_page(app: Node) -> void:
 	scroll.scroll_vertical = 0
 	await _settle()
 	_check(fade.visible,"and comes back above the end")
-	app.settings_flow.show_settings(Flow.PLAY)
+	app.settings_flow.show_settings(Flow.GRAPHICS)
 	await _settle()
 	var short_fade := app.overlay.find_child("MoreBelow",true,false) as Control
 	_check(short_fade != null and not short_fade.visible,"A page that fits shows no fade")
@@ -793,6 +794,11 @@ func _categories_fit(size: Vector2i) -> void:
 	for entry: Dictionary in Rows.categories(app):
 		await _open(app,str(entry.id))
 		var item := _control(app,"category_"+str(entry.id))
+		if str(entry.id) == Flow.GRAPHICS:
+			# Graphics with Balanced fits its panel: Frame rate is on show without scrolling.
+			var fit_scroll := app.overlay.find_child("SettingsRows",true,false) as ScrollContainer
+			var frame := _control(app,"frame_rate") as Control
+			_check(fit_scroll.get_v_scroll_bar().max_value <= fit_scroll.get_v_scroll_bar().page and fit_scroll.get_global_rect().encloses(frame.get_global_rect()),"Graphics fits its panel with no scrolling, Frame rate on show, at %s" % str(size))
 		_check(item.get_global_rect().size.y>=48 and area.encloses(item.get_global_rect()),"The rail item is a full target on screen: %s at %s" % [entry.id,str(size)])
 		_check(app.settings_flow.showing(str(entry.id)) and (_control(app,"PanelTitle") as Label).text==str(entry.title),"Tapping %s shows it at %s" % [entry.id,str(size)])
 		_check(not (_summary(app,str(entry.id))).is_empty(),"Every category has a summary: "+str(entry.id))
