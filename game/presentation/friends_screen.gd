@@ -29,6 +29,10 @@ const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
+const TAB_FRIENDS := "friends"
+const TAB_REQUESTS := "requests"
+## The tabs never move: both are this tall (at least 45 px at 1280x720) and share the card's width.
+const TAB_HEIGHT := 56
 const CREAM := Color("eceddb")
 const MUTED := Color("afc6be")
 const INK := Color("123936")
@@ -164,8 +168,8 @@ class CodeButton extends Button:
 
 ## The friends whose accepted request this screen showed: news no more once it closes.
 var _accepted_shown: Array = []
-## Whether the Requests section shows its requests (opening it marks them seen).
-var _requests_open := false
+## The tab the left card shows: TAB_FRIENDS or TAB_REQUESTS (opening Requests marks its requests seen).
+var _tab := TAB_FRIENDS
 
 func _ready() -> void:
 	tree_exiting.connect(func() -> void:
@@ -298,7 +302,10 @@ func _update_countdowns() -> void:
 	# The list refresh keeps Join and Notify live: a tap on them is kept and
 	# runs when the refresh lands, like every other row action.
 	var acting: bool = (_busy or client.busy) and not _refreshing
-	_countdown.text = "Refreshing…" if _busy and client.busy else "Auto-refresh in %ds" % auto_wait
+	# A number of seconds shows only inside the last minute; a longer wait shows nothing.
+	if _busy and client.busy: _countdown.text = "Refreshing…"
+	elif auto_wait < 60: _countdown.text = "Auto-refresh in %ds" % auto_wait
+	else: _countdown.text = ""
 	var join_wait := ceili(float(client.join_wait_ms())/1000.0)
 	for button: Button in _join_buttons:
 		if not is_instance_valid(button): continue
@@ -462,7 +469,8 @@ func _render() -> void:
 	var friends := _card(main,_friends_inset())
 	friends.get_parent().size_flags_stretch_ratio = SPLIT_RATIO
 	friends.get_parent().custom_minimum_size.y = 270 if _compact else 386
-	_label("YOUR FRIENDS",18,friends).add_theme_color_override("font_color",MUTED)
+	var incoming := _incoming(page)
+	_tab_row(incoming,friends)
 	var friend_scroll := ScrollContainer.new()
 	friend_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	friend_scroll.custom_minimum_size.y = 180 if _compact else 300
@@ -475,16 +483,25 @@ func _render() -> void:
 	friend_list.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	friend_list.add_theme_constant_override("separation",12)
 	friend_scroll.add_child(friend_list)
-	_requests_section(page,friend_list)
-	# Put available rooms before requests and the lower code utility panel.
-	for joinable: bool in [true,false]:
-		for peer: Dictionary in page.get("friends",[]):
-			if peer.join_available != joinable or peer.status == "incoming": continue
-			_friend_row(peer,friend_list)
-	if page.is_empty():
-		_label("Refreshing…",22,friend_list).add_theme_color_override("font_color",MUTED)
-	elif page.get("friends",[]).is_empty():
-		ThemeRules.empty_state(friend_list,"friends",PlayerCopy.EMPTY_FRIENDS_TITLE,PlayerCopy.EMPTY_FRIENDS_TEXT)
+	if _tab == TAB_REQUESTS:
+		# Incoming requests only; sent ones stay under Friends.
+		for peer: Dictionary in incoming: _friend_row(peer,friend_list)
+		if page.is_empty():
+			_label("Refreshing…",22,friend_list).add_theme_color_override("font_color",MUTED)
+		elif incoming.is_empty():
+			ThemeRules.empty_state(friend_list,"open_a",PlayerCopy.EMPTY_REQUESTS_TITLE,PlayerCopy.EMPTY_REQUESTS_TEXT)
+	else:
+		# Put available rooms before requests and the lower code utility panel.
+		var listed := 0
+		for joinable: bool in [true,false]:
+			for peer: Dictionary in page.get("friends",[]):
+				if peer.join_available != joinable or peer.status == "incoming": continue
+				_friend_row(peer,friend_list)
+				listed += 1
+		if page.is_empty():
+			_label("Refreshing…",22,friend_list).add_theme_color_override("font_color",MUTED)
+		elif listed == 0:
+			ThemeRules.empty_state(friend_list,"friends",PlayerCopy.EMPTY_FRIENDS_TITLE,PlayerCopy.EMPTY_FRIENDS_TEXT)
 	_room_panel(page,main)
 	var utility := _card(_content,_utility_inset())
 	utility.get_parent().name = "FriendCodeUtilities"
@@ -736,24 +753,53 @@ func _room_panel(page: Dictionary, parent: Node) -> void:
 		var unshare := _online(_button(RoomActions.STOP_SHARING,func(): _act("unshare"),not _busy,room))
 		_secondary(unshare)
 
-## The Requests section: how many requests wait for an answer, a dot while one has not been seen, and the
-## requests themselves once it is opened (opening it is what clears the dot).
-func _requests_section(page: Dictionary, parent: Node) -> void:
+## The requests waiting for an answer, oldest first as the page lists them.
+func _incoming(page: Dictionary) -> Array[Dictionary]:
 	var waiting: Array[Dictionary] = []
-	var ids: Array = []
 	for peer: Dictionary in page.get("friends",[]):
-		if peer.status != "incoming": continue
-		waiting.append(peer)
-		ids.append(str(peer.request_id))
-	if waiting.is_empty(): return
+		if peer.status == "incoming": waiting.append(peer)
+	return waiting
+
+## The two tabs at the top of the left card, "Friends | Requests". They never move or change size: a request
+## arriving only puts a gold count on Requests (the one new cue), cleared by opening the tab.
+func _tab_row(incoming: Array[Dictionary], parent: Node) -> void:
+	var ids: Array = incoming.map(func(peer: Dictionary) -> String: return str(peer.request_id))
 	var marks := UnreadMarks.shared()
-	if _requests_open: marks.mark_seen(UnreadSources.FRIEND_REQUESTS,ids)
-	var header := _button("Requests · %d" % waiting.size(),func(): _requests_open = not _requests_open; _render(),not _busy,parent)
-	header.name = "RequestsHeader"
-	_secondary(header)
-	UnreadDot.show_on(header,not _requests_open and marks.has_unseen(UnreadSources.FRIEND_REQUESTS,ids,true),0,UnreadDot.AFTER_TEXT)
-	if not _requests_open: return
-	for peer: Dictionary in waiting: _friend_row(peer,parent)
+	# Asking first seeds a source nobody has read yet; opening the tab then marks what it shows.
+	var unseen: Array = marks.unseen(UnreadSources.FRIEND_REQUESTS,ids,true)
+	if _tab == TAB_REQUESTS and not unseen.is_empty():
+		marks.mark_seen(UnreadSources.FRIEND_REQUESTS,ids)
+		unseen = []
+	var row := HBoxContainer.new()
+	row.name = "FriendsTabs"
+	row.add_theme_constant_override("separation",6)
+	parent.add_child(row)
+	for tab: String in [TAB_FRIENDS,TAB_REQUESTS]:
+		var button := Button.new()
+		button.name = "FriendsTab_" + tab
+		button.text = "Friends" if tab == TAB_FRIENDS else "Requests"
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.custom_minimum_size = Vector2(0,TAB_HEIGHT)
+		button.focus_mode = Control.FOCUS_NONE
+		button.add_theme_font_size_override("font_size",18 if _compact else 20)
+		button.toggle_mode = false
+		_tab_style(button,tab == _tab)
+		button.pressed.connect(func() -> void:
+			if _tab == tab: return
+			_tab = tab
+			_render())
+		row.add_child(button)
+		if tab != TAB_REQUESTS: continue
+		# Seen requests still count, quietly, in the label; unseen ones are the gold badge.
+		if not incoming.is_empty() and unseen.is_empty(): button.text = "Requests · %d" % incoming.size()
+		UnreadDot.show_on(button,not unseen.is_empty(),unseen.size())
+
+## A tab of the segmented row, as the Wardrobe's All items | Owned: cream when picked, plain otherwise.
+func _tab_style(button: Button, picked: bool) -> void:
+	for state: String in ["normal","hover","pressed","hover_pressed","focus","disabled"]:
+		var fill := CREAM if picked else (Color.TRANSPARENT if state in ["normal","focus","disabled"] else Color("2b5550"))
+		button.add_theme_stylebox_override(state,ThemeRules.rounded(fill,14,Color.TRANSPARENT if picked else Color("466e63")))
+		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state,INK if picked else CREAM)
 
 func _friend_row(peer: Dictionary, parent: Node) -> void:
 	# A username shows on every row, a request too, so the player always knows who it is.
@@ -893,8 +939,6 @@ func _friend_row(peer: Dictionary, parent: Node) -> void:
 		var accept := _online(CheckCross.check("Accept","Accept friend request",func(): _act("accept",peer)))
 		accept.disabled = _busy
 		actions.add_child(accept)
-		# A request waiting for your answer: the dot sits on the button that answers it.
-		UnreadDot.show_on(accept, true)
 		# Decline asks first, so Block sits beside it on the same card.
 		var decline := _online(CheckCross.cross("Decline","Decline friend request",func(): _remove = peer.duplicate(true); _render()))
 		decline.disabled = _busy
