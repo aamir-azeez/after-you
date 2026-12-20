@@ -81,7 +81,7 @@ jobs:
         # No Game Center icon here: this job uploads its Xcode project, game pack included, as
         # an artifact anyone can download from the public repo, and Apple's license forbids that.
         with:
-          store-config: ${{ matrix.services == 'linked' && '{"purchase_mode":"test_store","entitlement_id":"full_journey","revenuecat_public_key":"test_link_check_only"}' || '' }}
+          store-config: ${{ matrix.services == 'linked' && '{"purchase_mode":"app_store","entitlement_id":"full_journey_play","revenuecat_public_key":"appl_link_check_only"}' || '' }}
 
       - name: Export the Xcode project
         uses: ./.github/actions/export-ios

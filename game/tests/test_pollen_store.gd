@@ -4,7 +4,7 @@ extends SceneTree
 ## it (services/bundle_claims.gd, services/pollen_bundles.gd), with a stand-in
 ## host, a stand-in store (RevenueCat's purchases bridge) and a fake server:
 ## - it opens only while the server sells bundles and the build sells them
-##   (never on a free iPhone build or the Test Store build);
+##   (never on a free iPhone build or the GitHub APK);
 ## - on iPhone: the App Store's own products and prices from the same "pollen"
 ##   offering, Apple's wording, an App Store receipt line, prices only after this
 ##   run's server answer, and no sheet without it;
@@ -310,7 +310,7 @@ func _run() -> void:
 	quit(1 if failures > 0 else 0)
 
 func _gates() -> void:
-	for row: Array in [[false, true, true, "the server has bundles off"], [true, false, true, "the Test Store build"], [true, false, false, "iPhone, selling nothing"]]:
+	for row: Array in [[false, true, true, "the server has bundles off"], [true, false, true, "the GitHub APK"], [true, false, false, "iPhone, selling nothing"]]:
 		var t := _setup(row[0], row[1], row[2])
 		_check(not t.flow.available(), "No store: " + row[3])
 		t.flow.show_store()

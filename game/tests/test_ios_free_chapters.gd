@@ -1,5 +1,5 @@
 extends SceneTree
-## An iOS build that sells nothing (no App Store or Test Store configuration) lists only
+## An iOS build that sells nothing (no App Store configuration) lists only
 ## the free chapters: no paid or locked cards in Play Solo or Play with your friend, no
 ## Full Journey offer on Home and no Check hosting access row. Android, desktop and iOS
 ## with a store show
@@ -33,7 +33,7 @@ const EARNED := {"first-steps/a-little-lift": {"solo": true}, "first-steps/a-pla
 const TESTER_ONLY := {"purchase_mode": "tester_only", "entitlement_id": "full_journey", "revenuecat_public_key": ""}
 const APP_STORE := {"purchase_mode": "app_store", "entitlement_id": "full_journey_play", "revenuecat_public_key": "appl_synthetic_key"}
 const APP_STORE_NO_KEY := {"purchase_mode": "app_store", "entitlement_id": "full_journey_play", "revenuecat_public_key": ""}
-const TEST_STORE := {"purchase_mode": "test_store", "entitlement_id": "full_journey", "revenuecat_public_key": "test_synthetic_key"}
+const GITHUB := {"purchase_mode": "github", "entitlement_id": "full_journey", "revenuecat_public_key": ""}
 const GOOGLE_PLAY := {"purchase_mode": "google_play", "entitlement_id": "full_journey_play", "revenuecat_public_key": "goog_synthetic_key"}
 
 var checks := 0
@@ -102,7 +102,7 @@ func _run() -> void:
 	_check(baseline.whats_new.opened and baseline.whats_new.card == lines.card and baseline.whats_new.earlier == lines.earlier and baseline.whats_new.versions == lines.versions, "What's new shows every highlight in the files")
 
 	# Android and iOS with a store show exactly the same; their store rows show.
-	for case: Array in [[PlatformSupport.ANDROID, TESTER_ONLY], [PlatformSupport.ANDROID, GOOGLE_PLAY], [PlatformSupport.IOS, APP_STORE], [PlatformSupport.IOS, TEST_STORE]]:
+	for case: Array in [[PlatformSupport.ANDROID, TESTER_ONLY], [PlatformSupport.ANDROID, GOOGLE_PLAY], [PlatformSupport.IOS, APP_STORE], [PlatformSupport.ANDROID, GITHUB]]:
 		var seen: Dictionary = await _surfaces(app, case[0], case[1])
 		var with_store: bool = Purchases.store_enabled(case[1])
 		_check(seen.store_rows == [with_store, with_store], "%s with %s shows Full Journey and Restore only with a store" % [case[0], case[1].purchase_mode])
@@ -201,12 +201,12 @@ func _run() -> void:
 func _rule() -> void:
 	for platform: String in ["", PlatformSupport.ANDROID]:
 		PlatformSupport.override_platform = platform
-		for config: Dictionary in [TESTER_ONLY, APP_STORE, APP_STORE_NO_KEY, TEST_STORE, GOOGLE_PLAY, {}]:
+		for config: Dictionary in [TESTER_ONLY, APP_STORE, APP_STORE_NO_KEY, GITHUB, GOOGLE_PLAY, {}]:
 			_check(not Purchases.paid_content_hidden(config), "%s never hides paid content (%s)" % [platform if not platform.is_empty() else "desktop", config.get("purchase_mode", "no config")])
 	PlatformSupport.override_platform = PlatformSupport.IOS
 	_check(Purchases.paid_content_hidden(TESTER_ONLY) and Purchases.paid_content_hidden(GOOGLE_PLAY) and Purchases.paid_content_hidden({}), "iOS without a store it can use hides paid content")
 	_check(Purchases.paid_content_hidden(APP_STORE_NO_KEY), "iOS with an App Store mode but no key hides paid content")
-	_check(not Purchases.paid_content_hidden(APP_STORE) and not Purchases.paid_content_hidden(TEST_STORE), "iOS that sells through the App Store or the Test Store shows paid content")
+	_check(not Purchases.paid_content_hidden(APP_STORE), "iOS that sells through the App Store shows paid content")
 	PlatformSupport.override_platform = ""
 
 ## Which places are paid, decided once from the level data.

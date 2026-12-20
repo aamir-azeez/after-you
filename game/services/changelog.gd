@@ -56,7 +56,7 @@ static func current_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", ""))
 
 ## Which build this is. iOS is always the App Store build; elsewhere Google Play
-## builds are "play" and the Test Store and tester APKs are "github".
+## builds are "play" and the GitHub and tester APKs are "github".
 static func channel(config: Dictionary) -> String:
 	if PlatformSupport.is_ios() or Typed.equal(config.get("purchase_mode"), "app_store"): return APP_STORE
 	return PLAY if Typed.equal(config.get("purchase_mode"), "google_play") else GITHUB

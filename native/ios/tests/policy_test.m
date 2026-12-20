@@ -54,12 +54,11 @@ int main(void) {
 		check([AYPolicy recoveryTextForPlayer:@"short" code:repeat(@"r", 43)] == nil, @"Malformed recovery details are refused");
 
 		NSString *key = @"appl_abcdefghijklmnop";
-		check([AYPolicy configErrorForKey:key player:repeat(@"p", 22) mode:@"app_store" allowTestStore:NO] == nil, @"App Store key and mode are accepted in release");
-		check([[AYPolicy configErrorForKey:@"test_abcdefghijklmnop" player:repeat(@"p", 22) mode:@"test_store" allowTestStore:NO] isEqualToString:@"unsupported_store"], @"Test Store is refused in release builds");
-		check([AYPolicy configErrorForKey:@"test_abcdefghijklmnop" player:repeat(@"p", 22) mode:@"test_store" allowTestStore:YES] == nil, @"Test Store is accepted in debug builds");
-		check([[AYPolicy configErrorForKey:@"goog_abcdefghijklmnop" player:repeat(@"p", 22) mode:@"google_play" allowTestStore:YES] isEqualToString:@"unsupported_store"], @"Google Play mode is not an iOS store");
-		check([[AYPolicy configErrorForKey:@"test_abcdefghijklmnop" player:repeat(@"p", 22) mode:@"app_store" allowTestStore:YES] isEqualToString:@"store_key_mismatch"], @"A key for another store is refused");
-		check([[AYPolicy configErrorForKey:key player:@"bad id" mode:@"app_store" allowTestStore:NO] isEqualToString:@"invalid_player_id"], @"Player IDs are validated");
+		check([AYPolicy configErrorForKey:key player:repeat(@"p", 22) mode:@"app_store"] == nil, @"App Store key and mode are accepted in release");
+		check([[AYPolicy configErrorForKey:@"goog_abcdefghijklmnop" player:repeat(@"p", 22) mode:@"github"] isEqualToString:@"unsupported_store"], @"Only the App Store is an iOS store mode");
+		check([[AYPolicy configErrorForKey:@"goog_abcdefghijklmnop" player:repeat(@"p", 22) mode:@"google_play"] isEqualToString:@"unsupported_store"], @"Google Play mode is not an iOS store");
+		check([[AYPolicy configErrorForKey:@"test_abcdefghijklmnop" player:repeat(@"p", 22) mode:@"app_store"] isEqualToString:@"store_key_mismatch"], @"A key for another store is refused");
+		check([[AYPolicy configErrorForKey:key player:@"bad id" mode:@"app_store"] isEqualToString:@"invalid_player_id"], @"Player IDs are validated");
 
 		NSString *epoch = repeat(@"E", 22);
 		NSString *room = repeat(@"R", 22);

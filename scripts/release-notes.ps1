@@ -71,7 +71,7 @@ function Get-ReleaseNotes([string]$Repository, [string]$Version, [string]$Channe
         if ($Channel -ne 'github') { throw 'Only the GitHub release text carries the APK footer.' }
         if ($Sha256 -cnotmatch '^[0-9a-f]{64}$') { throw 'Pass the APK SHA-256 as 64 lowercase hex characters.' }
         if ($VersionCode -le 0) { $VersionCode = Get-AndroidVersionCode $Repository $Version }
-        $body += "`n`nVersion: $Version ($VersionCode).`nAPK: RevenueCat Test Store.`nSHA-256: $Sha256"
+        $body += "`n`nVersion: $Version ($VersionCode).`nSHA-256: $Sha256"
     }
     return $body
 }

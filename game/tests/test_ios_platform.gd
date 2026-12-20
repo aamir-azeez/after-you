@@ -21,7 +21,7 @@ const GamesProvider = preload("res://services/platform_games/native_games_provid
 
 const APP_STORE := {"purchase_mode": "app_store", "entitlement_id": "full_journey_play", "revenuecat_public_key": "appl_synthetic_key"}
 const GOOGLE_PLAY := {"purchase_mode": "google_play", "entitlement_id": "full_journey_play", "revenuecat_public_key": "goog_synthetic_key"}
-const TEST_STORE := {"purchase_mode": "test_store", "entitlement_id": "full_journey", "revenuecat_public_key": "test_synthetic_key"}
+const GITHUB := {"purchase_mode": "github", "entitlement_id": "full_journey", "revenuecat_public_key": ""}
 const TESTER_ONLY := {"purchase_mode": "tester_only", "entitlement_id": "full_journey", "revenuecat_public_key": ""}
 const PLATFORM_WORDS := ["Android", "Google", "Play Store", "Play Console", "APK"]
 
@@ -138,20 +138,16 @@ func _store_rules() -> void:
 	var app_payload := {"schema_version": 1, "mode": "app_store", "entitlements": {"full_journey_play": {"active": true, "store": "APP_STORE", "product_id": "after_you_full_journey_yearly_ios"}}}
 	for platform: String in ["", PlatformSupport.ANDROID]:
 		PlatformSupport.override_platform = platform
-		_check(Purchases.store_enabled(GOOGLE_PLAY) and Purchases.store_enabled(TEST_STORE) and not Purchases.store_enabled(TESTER_ONLY), "Google Play and Test Store stay enabled outside iOS")
+		_check(Purchases.store_enabled(GOOGLE_PLAY) and not Purchases.store_enabled(GITHUB) and not Purchases.store_enabled(TESTER_ONLY), "Google Play stays enabled outside iOS and the GitHub APK has no store")
 		_check(not Purchases.store_enabled(APP_STORE) and not Purchases.entitled_for_configuration(app_payload, APP_STORE), "The App Store is never enabled outside iOS")
 		_check(Purchases.subscriptions_url(GOOGLE_PLAY) == Purchases.PLAY_SUBSCRIPTIONS_URL, "Google Play subscribers manage in Google Play")
 	PlatformSupport.override_platform = PlatformSupport.IOS
 	_check(not Purchases.store_enabled(GOOGLE_PLAY), "A Google Play configuration is unavailable on iOS")
-	_check(Purchases.store_enabled(APP_STORE) and Purchases.store_enabled(TEST_STORE) and not Purchases.store_enabled(TESTER_ONLY), "iOS sells through the App Store or RevenueCat's Test Store")
+	_check(Purchases.store_enabled(APP_STORE) and not Purchases.store_enabled(GITHUB) and not Purchases.store_enabled(TESTER_ONLY), "iOS sells through the App Store alone")
 	_check(Purchases.entitled_for_configuration(app_payload, APP_STORE), "An active App Store subscription unlocks Full Journey on iOS")
 	var other_store := app_payload.duplicate(true)
 	other_store.entitlements.full_journey_play.store = "PLAY_STORE"
 	_check(not Purchases.entitled_for_configuration(other_store, APP_STORE), "A Play Store record cannot unlock the App Store configuration on the client")
-	var test_receipt := app_payload.duplicate(true)
-	test_receipt.mode = "test_store"
-	test_receipt.entitlements.full_journey_play.store = "TEST_STORE"
-	_check(not Purchases.entitled_for_configuration(test_receipt, APP_STORE), "A Test Store receipt never unlocks the App Store configuration")
 	_check(not Purchases.admitted_product(Purchases.PLAY_PRODUCT, APP_STORE) and Purchases.admitted_product("after_you_full_journey_monthly_ios", APP_STORE), "The App Store admits only its two subscriptions")
 	_check(Purchases.subscriptions_url(APP_STORE) == "https://apps.apple.com/account/subscriptions" and Purchases.subscriptions_url(GOOGLE_PLAY).is_empty(), "App Store subscribers manage in the App Store")
 	_check(not Purchases.review_candidate(app_payload, APP_STORE), "The Play reviewer path does not apply on iOS")

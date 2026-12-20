@@ -1944,7 +1944,6 @@ const MAIN_FC1F8BAE026C := "This build does not allow for purchases. First Steps
 # Full Journey store — body text
 const MAIN_DD823B20A782 := "Loading the current offer in the store…"
 # Full Journey purchase offer — body text
-const MAIN_38EAC523F08C := "RevenueCat Test Store · Test checkout; no real money is charged."
 # Buy full journey — toast / status or error
 const MAIN_5FE98B59E6BA := "Finish loading or recovering your account before making a purchase."
 # Buy full journey — body text
@@ -3082,7 +3081,6 @@ const FULL_JOURNEY_LADDER_TOP := "Top step: %s"
 const SUBSCRIPTION_MONTHLY := "Subscribe · %s a month"
 const SUBSCRIPTION_YEARLY := "Subscribe · %s a year"
 const SUBSCRIPTION_TERMS_PLAY := "It renews automatically until you cancel. You can cancel any time in Google Play under Payments & subscriptions, and Full Journey stays unlocked until the end of the period you paid for."
-const SUBSCRIPTION_TERMS_TEST := "A test subscription renews automatically up to five times, then ends."
 const SUBSCRIPTION_ACTIVE := "Your subscription pays for hosting and server costs. You can change or cancel it in Google Play."
 const SUBSCRIPTION_MANAGE := "Manage subscription"
 const SUBSCRIPTION_PRIVACY := "Privacy policy"
@@ -3175,7 +3173,6 @@ const TEXT := {
 	"subscription.monthly": SUBSCRIPTION_MONTHLY,
 	"subscription.yearly": SUBSCRIPTION_YEARLY,
 	"subscription.terms_play": SUBSCRIPTION_TERMS_PLAY,
-	"subscription.terms_test": SUBSCRIPTION_TERMS_TEST,
 	"subscription.active": SUBSCRIPTION_ACTIVE,
 	"subscription.manage": SUBSCRIPTION_MANAGE,
 	"subscription.privacy": SUBSCRIPTION_PRIVACY,
@@ -3246,7 +3243,6 @@ const TEXT := {
 	"main.0a022ef54291": MAIN_0A022EF54291,
 	"main.fc1f8bae026c": MAIN_FC1F8BAE026C,
 	"main.dd823b20a782": MAIN_DD823B20A782,
-	"main.38eac523f08c": MAIN_38EAC523F08C,
 	"main.5fe98b59e6ba": MAIN_5FE98B59E6BA,
 	"main.8a2ff5596f1c": MAIN_8A2FF5596F1C,
 	"main.a986d201176a": MAIN_A986D201176A,

@@ -222,7 +222,7 @@ class AfterYouAndroid(godot: Godot) : GodotPlugin(godot) {
 
     @UsedByGodot
     fun configure(publicKey: String, playerId: String, mode: String, requestId: String) = onUi(requestId, "configure", false) {
-        val invalid = BridgePolicy.configError(publicKey, playerId, mode, BuildConfig.ALLOW_TEST_STORE)
+        val invalid = BridgePolicy.configError(publicKey, playerId, mode)
         if (invalid != null) {
             failure(requestId, "configure", invalid, PlayerCopy.AFTERYOUANDROID_0CA1AB0E2240)
             return@onUi
@@ -240,7 +240,7 @@ class AfterYouAndroid(godot: Godot) : GodotPlugin(godot) {
             } else refreshCustomer(requestId, "configure")
             return@onUi
         }
-        // The SDK selects its store from the validated key; Test Store only in the Test Store build.
+        // The SDK selects its store from the validated key.
         Purchases.logHandler = SilentPurchaseLogs
         Purchases.logLevel = LogLevel.ERROR
         Purchases.configure(PurchasesConfiguration.Builder(requireNotNull(activity).applicationContext, publicKey)
@@ -276,7 +276,7 @@ class AfterYouAndroid(godot: Godot) : GodotPlugin(godot) {
     }
 
     private fun purchasesReady(): Boolean = try {
-        configured && BridgePolicy.configError(configuredKey, configuredPlayer, configuredMode, BuildConfig.ALLOW_TEST_STORE) == null && Purchases.isConfigured &&
+        configured && BridgePolicy.configError(configuredKey, configuredPlayer, configuredMode) == null && Purchases.isConfigured &&
             Purchases.sharedInstance.appUserID == configuredPlayer
     } catch (_: Exception) { false }
 
