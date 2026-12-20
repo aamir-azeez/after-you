@@ -47,14 +47,11 @@ static func phone_like(name: String) -> bool:
 		if code >= 48 and code <= 57: digits += 1
 	return digits >= int(rules.get("phone_min_digits", 7)) or digits * 100 > name.length() * int(rules.get("phone_digit_percent_over", 50))
 
-## The typed text without any character a username may never hold (what the name card lets through as it is typed).
-static func allowed_only(text: String) -> String:
+## Whether the text holds only characters a username may hold (letters, digits, . _ -). The name card shows
+## the text as typed and refuses to save while this is false.
+static func characters_ok(text: String) -> bool:
 	_compile()
-	var kept := ""
-	for index: int in text.length():
-		var character := text[index]
-		if _allowed.search(character) != null: kept += character
-	return kept
+	return _allowed.search(text) != null
 
 ## The shape alone, for a name another player or the server sent.
 static func shaped(value: Variant) -> bool:

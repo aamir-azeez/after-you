@@ -155,10 +155,10 @@ const USERNAME_WANTS_FRIENDS := "%s wants to be friends"
 ## Why a username can't be used: the phone's own checks, then the server's codes.
 const USERNAME_ERRORS := {
 	"length": "Use 3 to 18 letters or numbers.",
-	"characters": "Use letters, numbers, dots, underscores and hyphens only.",
+	"characters": "Usernames can only use letters, numbers, . _ and -",
 	"symbols": "Start and end with a letter or number, with one dot, underscore or hyphen at a time.",
 	"invalid_username": "Use 3 to 18 letters or numbers. Dots, underscores and hyphens can go between them.",
-	"username_phone": "Phone numbers can't be usernames. Try another.",
+	"username_phone": "Usernames can't be mostly numbers. Try another.",
 	"username_refused": "That name isn't allowed. Try another.",
 	"username_reserved": "That name is kept for the game. Try another.",
 	"username_taken": "Someone already has that name. Try another.",

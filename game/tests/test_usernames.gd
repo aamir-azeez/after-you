@@ -6,8 +6,8 @@ extends SceneTree
 ##   names every row by its username (a request too) and makes the friend code
 ##   friend-<lowercase>; a page without the key turns them off;
 ## - the friends client takes the new keys only in their shape;
-## - the phone number rule (7 or more digits, or mostly digits) and the characters the name card lets through as
-##   they are typed;
+## - the phone number rule (7 or more digits, or mostly digits) and the characters a username may hold (the name
+##   card keeps what is typed, turns its border red and refuses to save until it is fixed);
 ## - the name prompt's username mode: no anonymous row, the rules' words, the
 ##   friend code line, a suggestion only into an empty field, and the server's
 ##   refusal on the card;
@@ -91,7 +91,9 @@ func _vectors() -> void:
 	for fine: String in ["abc123", "Maple.Leaf", "blue.bean_99", "a1b2c3"]:
 		_check(not Usernames.phone_like(fine), "%s does not" % fine)
 	_check(PlayerCopy.USERNAME_ERRORS.has("username_phone") and not str(PlayerCopy.USERNAME_ERRORS.username_phone).contains("-"), "The refusal has its line")
-	_check(Usernames.allowed_only("Blue bean!_9.x-é") == "Bluebean_9.x-", "Only letters, digits . _ - are kept as typed")
+	_check(Usernames.characters_ok("Bluebean_9.x-") and not Usernames.characters_ok("Blue bean!") and not Usernames.characters_ok("é"), "Only letters, digits . _ - are allowed characters")
+	_check(PlayerCopy.USERNAME_ERRORS.username_phone == "Usernames can't be mostly numbers. Try another.", "The phone refusal reads as the owner wrote it")
+	_check(PlayerCopy.USERNAME_ERRORS.characters == "Usernames can only use letters, numbers, . _ and -", "The characters line reads as the owner wrote it")
 	_check(Usernames.valid_remote("TheBlueBeanie") and not Usernames.valid_remote("ab") and not Usernames.valid_remote(null), "A name from the server is checked for shape")
 
 func _friends_page() -> void:
@@ -274,37 +276,48 @@ func _gate(host: Host, flow: Node, store: RefCounted, server: Dictionary) -> voi
 	await _frames(6)
 	_check(result.answer == true and store.username(BASE, ME) == "TheBlueBeanie" and host.toasts.is_empty(), "A saved name lets the play go on")
 
-## The name card lets through only what a username may hold: anything else typed or pasted is dropped as it comes,
-## the caret stays after the letters that stay, and the line under the field says why (no silent conversion).
+## The name card keeps what is typed or pasted, turns its border red and says why while a character is not allowed,
+## refuses Save with the same line, and goes back to normal as soon as the text is valid again.
 func _typing() -> void:
-	var modal: Control = Prompt.open(page, {"username": true, "own": {"choice": "typed", "name": "", "fold": true}, "save": func(_c: String, _n: String) -> Dictionary: return {"closed": true}})
+	var saved := [false]
+	var on_save := func(_c: String, _n: String) -> Dictionary:
+		saved[0] = true
+		return {"closed": true}
+	var modal: Control = Prompt.open(page, {"username": true, "own": {"choice": "typed", "name": "", "fold": true}, "save": on_save})
 	await _frames(3)
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
 	var field: LineEdit = prompt.field
+	var red := Color("f2b8ae")
+	var plain := Color("4f776d")
 	field.text = ""
 	field.insert_text_at_caret("Maple")
 	field.text_changed.emit(field.text)
-	_check(field.text == "Maple" and prompt._error.text.is_empty(), "Allowed characters go in untouched and say nothing")
+	_check(field.text == "Maple" and prompt._error.text.is_empty() and not prompt._field_bad, "Allowed characters go in untouched and say nothing")
 	field.insert_text_at_caret(" Leaf!")
 	field.text_changed.emit(field.text)
-	_check(field.text == "MapleLeaf" and field.caret_column == 9, "A space and a mark are refused as typed, the caret after the last letter: %s" % field.text)
-	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.characters, "The card says why")
+	_check(field.text == "Maple Leaf!" and field.caret_column == 11, "A space and a mark stay in the text as typed: %s" % field.text)
+	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.characters and PlayerCopy.USERNAME_ERRORS.characters == "Usernames can only use letters, numbers, . _ and -", "The line under the box says why")
+	_check(prompt._field_bad and (field.get_theme_stylebox("normal") as StyleBoxFlat).border_color == red, "The box turns red")
+	prompt._save()
+	await _frames(2)
+	_check(not saved[0] and prompt._error.text == PlayerCopy.USERNAME_ERRORS.characters, "Save is refused while a character is not allowed, and the same line shows")
+	_check(field.text == "Maple Leaf!", "A refused Save keeps the typed text")
+	field.text = "MapleLeaf"
+	field.text_changed.emit(field.text)
+	_check(prompt._error.text.is_empty() and not prompt._field_bad and (field.get_theme_stylebox("normal") as StyleBoxFlat).border_color == plain, "Valid again: the red and the line clear")
 	field.caret_column = 5
-	field.insert_text_at_caret("é.")
+	field.insert_text_at_caret("!.")
 	field.text_changed.emit(field.text)
-	_check(field.text == "Maple.Leaf" and field.caret_column == 6, "Mixed text keeps what is allowed, in place: %s at %d" % [field.text, field.caret_column])
-	field.insert_text_at_caret("_")
+	_check(field.text == "Maple!.Leaf" and prompt._field_bad, "Another character turns it red again: %s" % field.text)
+	field.delete_text(5, 7)
 	field.text_changed.emit(field.text)
-	_check(prompt._error.text.is_empty(), "The next allowed key clears the line")
-	prompt.set_suggestion("Other")
-	_check(field.text == "Maple._Leaf", "A suggestion never replaces typed text")
-	field.text = "a5"
-	field.text_changed.emit(field.text)
-	field.text = "a55"
+	_check(field.text == "MapleLeaf" and not prompt._field_bad, "Removing it clears the red")
+	field.clear()
+	field.insert_text_at_caret("a55")
 	field.text_changed.emit(field.text)
 	prompt._save()
 	await _frames(2)
-	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.username_phone, "A name that reads as a phone number says so on Save: %s" % prompt._error.text)
+	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.username_phone and not saved[0], "A name that reads as a phone number says so on Save: %s" % prompt._error.text)
 	modal.close()
 	await _frames(2)
 

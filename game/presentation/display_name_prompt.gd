@@ -87,6 +87,10 @@ var anonymous_row: Button
 var platform_row: Button
 var _counter: Label
 var _error: Label
+## The username field is showing a character the rules do not allow (red border).
+var _field_bad := false
+## The field text the last text_changed announced (see _typed).
+var _announced := ""
 var _platform_note: Label
 ## The username mode's friend code line under the field.
 var _code_line: Label
@@ -274,10 +278,7 @@ func _field() -> LineEdit:
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.caret_blink = true
 	field.accessibility_name = field.placeholder_text
-	for state: String in ["normal", "focus", "read_only"]:
-		var style := ThemeRules.rounded(Color("123533"), 12, ThemeRules.CREAM if state == "focus" else Color("4f776d"))
-		if state == "focus": style.set_border_width_all(2)
-		field.add_theme_stylebox_override(state, ThemeRules.padded(style, 16.0, 10.0))
+	_paint_field()
 	field.add_theme_color_override("font_color", ThemeRules.CREAM)
 	field.add_theme_color_override("caret_color", ThemeRules.CREAM)
 	field.add_theme_color_override("font_placeholder_color", Color("7f9a92"))
@@ -434,23 +435,24 @@ func _drop_platform() -> void:
 	_platform_account = ""
 	if _choice == "platform": _choice = "typed"
 
-func _typed(_text: String) -> void:
+func _typed(text: String) -> void:
+	# The field re-announces the text it already has (on a frame, or when it takes focus back after Save):
+	# that is no edit, so a line that says why Save was refused stays.
+	if text == _announced: return
+	_announced = text
 	_edited = true
 	_choice = "typed"
 	_error.text = ""
-	if _username_mode() and _refuse_characters(): _error.text = str(PlayerCopy.USERNAME_ERRORS.characters)
+	if _username_mode() and not Usernames.characters_ok(field.text): _error.text = str(PlayerCopy.USERNAME_ERRORS.characters)
 	_show()
 
-## A username holds only what the rules allow (Usernames.allowed_only): anything else typed or pasted is dropped
-## as it comes, the caret staying after the letters that stay, and the line under the field says why. True when
-## something was dropped.
-func _refuse_characters() -> bool:
-	var kept := Usernames.allowed_only(field.text)
-	if kept == field.text: return false
-	var caret := Usernames.allowed_only(field.text.left(field.caret_column)).length()
-	field.text = kept
-	field.caret_column = caret
-	return true
+## The field's border: red while a username holds a character the rules do not allow (Usernames.characters_ok).
+func _paint_field() -> void:
+	for state: String in ["normal", "focus", "read_only"]:
+		var edge := ERROR if _field_bad else (ThemeRules.CREAM if state == "focus" else Color("4f776d"))
+		var style := ThemeRules.rounded(Color("123533"), 12, edge)
+		if state == "focus" or _field_bad: style.set_border_width_all(2)
+		field.add_theme_stylebox_override(state, ThemeRules.padded(style, 16.0, 10.0))
 
 func _pick(which: String) -> void:
 	if _busy: return
@@ -494,6 +496,11 @@ func _pick_platform() -> void:
 
 ## The tag, the rows, the counter and the field's look for the choice now.
 func _show() -> void:
+	if field != null:
+		var bad := _username_mode() and not Usernames.characters_ok(field.text)
+		if bad != _field_bad:
+			_field_bad = bad
+			_paint_field()
 	var typed := _typed_name()
 	_counter.text = PlayerCopy.DISPLAY_NAME_COUNTER % [typed.length(), _max_length()]
 	_counter.add_theme_color_override("font_color", ERROR if typed.length() > _max_length() else MUTED)
@@ -713,6 +720,10 @@ func _save() -> void:
 	# name, so Save keeps that. A username has no such choice.
 	if _username_mode():
 		name = _typed_name()
+		if not Usernames.characters_ok(field.text):
+			_set_error(str(PlayerCopy.USERNAME_ERRORS.characters))
+			field.grab_focus()
+			return
 		var problem := Usernames.problem(name, str(_context.get("alias", "")))
 		if not problem.is_empty():
 			_set_error(_error_words(problem))
