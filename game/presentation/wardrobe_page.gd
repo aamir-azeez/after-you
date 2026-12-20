@@ -902,21 +902,35 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 	var title_row := HBoxContainer.new()
 	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(title_row)
+	# A narrow card (the profile's grid) gives the name the whole row, wrapping to a second line rather than
+	# cutting it, and the tier word moves to the bottom row.
+	var narrow := card_width > 0.0 and not small
 	var title := ShopKit.text(str(entry.name), ShopKit.tile_text(13 if small else 15), INK, ShopKit.bold_font())
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.clip_text = true
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if narrow:
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		title.clip_text = true
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_row.add_child(title)
 	# An Orchard item (in Owned) has its Orchard word; the Pollen tiers their mark and word.
+	var tier_mark: Control = null
 	if record: pass
-	elif not small and entry.get("currency", "") == "fruits": title_row.add_child(ShopKit.text(Orchard.tier_word(tier).to_upper(), ShopKit.tile_text(11), INK_SOFT, ShopKit.bold_font()))
-	elif not small: title_row.add_child(TierFrame.label(tier, ShopKit.tile_text(11), ShopKit.bold_font()))
+	elif not small and entry.get("currency", "") == "fruits": tier_mark = ShopKit.text(Orchard.tier_word(tier).to_upper(), ShopKit.tile_text(11), INK_SOFT, ShopKit.bold_font())
+	elif not small: tier_mark = TierFrame.label(tier, ShopKit.tile_text(11), ShopKit.bold_font())
+	if tier_mark != null and not narrow: title_row.add_child(tier_mark)
 	var bottom := HBoxContainer.new()
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_theme_constant_override("separation", 6)
 	column.add_child(bottom)
 	if not chip.is_empty():
 		bottom.add_child(_tag(chip))
+		if narrow and tier_mark != null:
+			var gap := Control.new()
+			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bottom.add_child(gap)
+			bottom.add_child(tier_mark)
 		return card
 	if tier == "earned" and shop and not small: bottom.add_child(_lock_chip())
 	if bool(entry.worn) or bool(entry.owned):
