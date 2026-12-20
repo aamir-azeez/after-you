@@ -123,6 +123,12 @@
     }
   ],
   "observability": {
-    "enabled": false
+    "enabled": true,
+    "head_sampling_rate": 0.2,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "head_sampling_rate": 0.2
+    }
   }
 }
