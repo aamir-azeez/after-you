@@ -83,6 +83,10 @@ const QuickChat = preload("res://services/quick_chat.gd")
 const QuickChatPlayer = preload("res://presentation/quick_chat_player.gd")
 const QuickChatPicker = preload("res://presentation/quick_chat_picker.gd")
 const ChatLines = preload("res://core/physical/chat_lines.gd")
+const RoomsApi = preload("res://services/rooms_api.gd")
+const TypedChatDrawer = preload("res://presentation/typed_chat_drawer.gd")
+const TypedChatFlow = preload("res://presentation/typed_chat_flow.gd")
+const TypedChatGame = preload("res://presentation/typed_chat_game.gd")
 const RunReactionStore = preload("res://services/run_reaction_store.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const TurnLine = preload("res://presentation/kit/turn_line.gd")
@@ -166,6 +170,10 @@ var run_player := RunReactionPlayer.new()
 var chat_player := QuickChatPlayer.new()
 var _chat_press: Variant = null
 var _chat_picker: Control
+## Typed chat in this level (presentation/typed_chat_game.gd): made once a live chat turn begins and the server offers it.
+var _typed_game: Node
+## The room page's typed chat (the left drawer), kept per room so its open state survives a page redraw.
+var _typed_page: RefCounted
 ## The finished turn's own reactions, kept with it when it is saved or sent.
 var _review_track: Array = []
 var ui: Control
@@ -1192,7 +1200,25 @@ func _ordinary_room_card(title: String, hint: String) -> VBoxContainer:
 	# The envelope sits on every room page (ready, waiting, finished), here once.
 	var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
 	if envelope != null: _room_ready_panel.add_letter(envelope)
+	_add_typed_drawer()
 	return card
+
+## The chat drawer on a room page (presentation/typed_chat_drawer.gd): nothing at all while the server's typed chat flag is
+## off, the room is not a chat room or the friend has not joined. It floats over the page, so nothing else moves.
+func _add_typed_drawer() -> void:
+	if online_session == null or not RoomsApi.typed_chat_supported or not journey.has_method("chat_room") or not journey.chat_room(): return
+	var room: Dictionary = journey.snapshot()
+	if room.get("guest_id") == null: return
+	var room_id := str(room.get("room_id", ""))
+	if _typed_page == null or _typed_page.room_id != room_id:
+		_typed_page = TypedChatFlow.new(online_session.typed_chat(), room_id)
+		_typed_page.toast = _toast
+		_typed_page.card_parent = func() -> Control: return overlay
+	var drawer := TypedChatDrawer.new()
+	drawer.reduced_motion = bool(settings.get("reduced_motion", false))
+	overlay.add_child(drawer)
+	drawer.build(_typed_page, _waiting_partner_name(room))
+	_typed_page.refresh()
 
 ## The chapter's envelope at the foot of a narrow card (the wide pages get it in _ordinary_room_card).
 func _add_chapter_letter(card: VBoxContainer) -> void:
@@ -3278,6 +3304,7 @@ func _chat_avoid() -> Array:
 	var rects: Array = []
 	for node: Variant in [controls.pause_button, controls.chat_button, controls.action_button, controls.finish_button, controls.ability_button, controls.fast_forward_button, controls.skip_wait_button, run_reactions]:
 		if is_instance_valid(node) and (node as Control).is_visible_in_tree(): rects.append(Rect2((node as Control).global_position - hud.global_position, (node as Control).size))
+	if _typed_game != null and _typed_game.is_open(): rects.append(Rect2(0, _typed_game.bar.top_edge(), hud.size.x, hud.size.y))
 	var labels: Variant = world.get("_bubbles") if is_instance_valid(world) else null
 	if labels is Array and world.get("camera") is Camera3D:
 		for bubble: Variant in labels:
@@ -3290,6 +3317,44 @@ func _chat_live() -> bool:
 
 func _show_chat() -> void:
 	if controls.has_method("show_chat"): controls.show_chat(_chat_live(), not QuickChat.enabled(settings))
+	if _chat_live() and QuickChat.enabled(settings) and online_session != null and RoomsApi.typed_chat_supported: _typed().arrive()
+
+## The typed chat of this level, made on first use (never while the server's flag is off).
+func _typed() -> Node:
+	if _typed_game != null: return _typed_game
+	var room: Dictionary = journey.snapshot()
+	_typed_game = TypedChatGame.new()
+	_typed_game.service = online_session.typed_chat()
+	_typed_game.room_id = str(room.get("room_id", ""))
+	_typed_game.partner = _waiting_partner_name(room)
+	_typed_game.settings = settings
+	_typed_game.host = {
+		"live": _chat_live,
+		"supported": func() -> bool: return RoomsApi.typed_chat_supported,
+		"hud": func() -> Control: return hud,
+		"parent": func() -> Control: return hud,
+		"toast": _toast,
+		"slots": func() -> Dictionary:
+			var mine := str(journey.snapshot().get("player_slot", ""))
+			return {"mine": mine, "friend": "p1" if mine == "p0" else "p0" if mine == "p1" else ""},
+		"bubbles": func(slot: String, text: String, on_reply: Callable) -> void: _chat().show_text(slot, text, on_reply),
+		"pick": _typed_chip,
+		"more": _open_picker,
+	}
+	add_child(_typed_game)
+	return _typed_game
+
+## A quick chip on the typed bar goes the way the picker's lines do (its cooldown and cap say why with a toast).
+func _typed_chip(args: Array) -> bool:
+	var wait: int = sim.chat_wait()
+	if wait < 0:
+		_toast(PlayerCopy.QUICK_CHAT_FULL_TOAST)
+		return false
+	if wait > 0 or _chat_press != null:
+		_toast(PlayerCopy.QUICK_CHAT_COOLDOWN_TOAST)
+		return false
+	_chat_picked(args)
+	return true
 
 ## The chat button: a toast when it cannot say anything now, else the picker.
 func _chat_tapped() -> void:
@@ -3297,6 +3362,14 @@ func _chat_tapped() -> void:
 	if not QuickChat.enabled(settings):
 		_toast(PlayerCopy.QUICK_CHAT_OFF_TOAST)
 		return
+	# With typed chat on, the button opens the one bar (chips and field); a chip's cooldown and cap toast come when it is tapped.
+	if online_session != null and RoomsApi.typed_chat_supported:
+		_typed().open()
+		return
+	_open_picker()
+
+## The full list of quick lines: a toast when it cannot say anything now, else the picker.
+func _open_picker() -> void:
 	var wait: int = sim.chat_wait()
 	if wait < 0:
 		_toast(PlayerCopy.QUICK_CHAT_FULL_TOAST)
@@ -3318,6 +3391,7 @@ func _with_chat(input: Dictionary) -> Dictionary:
 	return input
 
 func _chat_close_picker() -> void:
+	if _typed_game != null: _typed_game.close()
 	if is_instance_valid(_chat_picker): _chat_picker.close(false)
 	_chat_picker = null
 

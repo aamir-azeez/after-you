@@ -17,6 +17,8 @@ const Look = preload("res://presentation/spirit_look.gd")
 ## How far a bubble steps up to clear a control, and the most steps.
 const STEP := 14.0
 const MAX_STEPS := 12
+## A friend's typed line stays longer than a quick line: long enough to read and tap.
+const REPLY_SECONDS := 8.0
 var world: Node
 var hud: Control
 var settings: Dictionary = {}
@@ -37,7 +39,11 @@ func note_state(state: Dictionary) -> void:
 
 ## `args` (a recorded line) over the pip in `slot`; nothing while quick chat is off.
 func show_line(slot: String, args: Array) -> void:
-	var text := ChatLines.text_of(args)
+	show_text(slot, ChatLines.text_of(args))
+
+## `text` over the pip in `slot` as the same bubble. A friend's typed line passes `on_reply`: its bubble then ends in a reply
+## arrow and a tap on it calls it (the in-game bar opens marked "Replying to <name>"), and it stays a little longer to be tapped.
+func show_text(slot: String, text: String, on_reply: Callable = Callable()) -> void:
 	if text.is_empty() or not QuickChat.enabled(settings) or not is_instance_valid(world) or not is_instance_valid(hud): return
 	var actors: Variant = world.get("actors")
 	var actor: Variant = actors.get(slot) if actors is Dictionary else null
@@ -50,7 +56,7 @@ func show_line(slot: String, args: Array) -> void:
 	var follow := func() -> Variant: return _placed(EndReactions.point_above(refs[0], refs[1], refs[2], ChatBubble.HEIGHT), holder[0])
 	var at: Variant = EndReactions.point_above(camera, actor, hud, ChatBubble.HEIGHT)
 	if not at is Vector2: return
-	var bubble: Control = ChatBubble.pop(hud, at, text, color, settings, ChatBubble.SECONDS, follow)
+	var bubble: Control = ChatBubble.pop(hud, at, text, color, settings, ChatBubble.SECONDS if not on_reply.is_valid() else REPLY_SECONDS, follow, on_reply)
 	holder[0] = bubble
 	_shown[slot] = bubble
 

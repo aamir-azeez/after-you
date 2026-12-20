@@ -28,6 +28,9 @@ var color := "peach"
 var tail := TAIL_DOWN
 var font_size := 26
 var follow: Callable
+## A friend's typed line you can answer: a small reply arrow ends the bubble and a tap on the bubble emits `tapped`.
+var replyable := false
+signal tapped
 var _pad := Vector2(18, 10)
 var _dot := 12.0
 var _reach := 10.0
@@ -82,11 +85,27 @@ func _fit() -> void:
 		if _text_size.x > _max_text and font_size == MIN_SIZE and text.contains(" "):
 			_wrapped = true
 			_measure()
-	var body := Vector2(_pad.x * 2.0 + _dot + 8.0 + _text_size.x, _pad.y * 2.0 + maxf(float(font_size) * 1.2, _text_size.y))
+	var body := Vector2(_pad.x * 2.0 + _dot + 8.0 + _text_size.x + _reply_room(), _pad.y * 2.0 + maxf(float(font_size) * 1.2, _text_size.y))
 	custom_minimum_size = body + (Vector2(0, _reach) if tail in [TAIL_DOWN, TAIL_UP] else Vector2(_reach, 0) if tail == TAIL_LEFT else Vector2.ZERO)
 	size = custom_minimum_size
 	pivot_offset = Vector2(size.x * 0.5, size.y) if tail == TAIL_DOWN else Vector2(_up_x(), 0) if tail == TAIL_UP else Vector2(0, size.y * 0.5)
 	queue_redraw()
+
+## The room the reply arrow takes at the bubble's end.
+func _reply_room() -> float:
+	return float(font_size) * 1.3 if replyable else 0.0
+
+## Makes the bubble a friend's line you can answer (the reply arrow, a tap on it); refits.
+func make_replyable() -> void:
+	replyable = true
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	gui_input.connect(_tap_input)
+	_fit()
+
+func _tap_input(event: InputEvent) -> void:
+	if (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT) or (event is InputEventScreenTouch and event.pressed):
+		tapped.emit()
+		accept_event()
 
 ## Changes which edge the tail is on, and refits.
 func set_tail(kind: int) -> void:
@@ -213,6 +232,16 @@ func _draw() -> void:
 		draw_multiline_string(_nunito(), Vector2(at.x, top), text, HORIZONTAL_ALIGNMENT_LEFT, _max_text, font_size, -1, INK)
 	else:
 		draw_string(_nunito(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, INK)
+	if replyable: _draw_reply(body)
+
+func _draw_reply(body: Rect2) -> void:
+	var radius := float(font_size) * 0.55
+	var center := Vector2(body.end.x - _pad.x * 0.6 - radius, body.get_center().y)
+	draw_circle(center, radius, Color("d9ecdf"))
+	var ink := Color("2f6a5f")
+	var u := radius * 0.5
+	draw_polyline(PackedVector2Array([center + Vector2(-u * 0.2, -u), center + Vector2(-u, 0), center + Vector2(-u * 0.2, u)]), ink, 2.5, true)
+	draw_polyline(PackedVector2Array([center + Vector2(-u, 0), center + Vector2(u * 0.7, 0), center + Vector2(u, u * 0.5)]), ink, 2.5, true)
 
 func _ready() -> void:
 	process_priority = FOLLOW_PRIORITY
@@ -226,10 +255,13 @@ func _process(_delta: float) -> void:
 ## A level bubble over `parent` (the HUD), its tail's tip at `at`, following `follow`
 ## (Callable() -> Vector2 or null, as EndReactions.point_above) while it lives:
 ## pops in, stays `hold` seconds, fades, and is freed. Reduce motion: no pop.
-static func pop(parent: Control, at: Vector2, line: String, spirit_color: String, settings: Dictionary = {}, hold: float = SECONDS, follow_point: Callable = Callable()) -> Control:
+static func pop(parent: Control, at: Vector2, line: String, spirit_color: String, settings: Dictionary = {}, hold: float = SECONDS, follow_point: Callable = Callable(), on_reply: Callable = Callable()) -> Control:
 	if not is_instance_valid(parent) or line.is_empty(): return null
 	var bubble = make(line, spirit_color)
 	bubble.name = "ChatBubble"
+	if on_reply.is_valid():
+		bubble.make_replyable()
+		bubble.tapped.connect(on_reply)
 	bubble.position = at - Vector2(bubble.size.x * 0.5, bubble.size.y)
 	bubble.follow = follow_point
 	bubble.set_process(follow_point.is_valid())

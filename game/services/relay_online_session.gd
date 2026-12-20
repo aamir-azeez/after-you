@@ -22,6 +22,7 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const RoomStages = preload("res://services/room_stages.gd")
 const Typed = preload("res://services/typed_values.gd")
+const TypedChat = preload("res://services/typed_chat.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const DisplayNames = preload("res://services/display_names.gd")
@@ -205,6 +206,12 @@ func pending_redo_room() -> String:
 func photo_request_busy() -> bool:
 	# Optional editing waits for this session's own request; the API queues the rest.
 	return busy() or not is_instance_valid(_api)
+
+## The typed chat calls on this session's connection (services/typed_chat.gd), made once.
+var _typed_chat: RefCounted
+func typed_chat() -> RefCounted:
+	if _typed_chat == null and is_instance_valid(_api): _typed_chat = TypedChat.new(_api)
+	return _typed_chat
 
 func _server_key() -> String:
 	return str(_api.base_url).sha256_text() if is_instance_valid(_api) and not str(_api.base_url).is_empty() else ""
