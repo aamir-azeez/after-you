@@ -188,17 +188,17 @@ func walkways() -> Array[Rect2]:
 func gates(_parts: Dictionary, _state: Dictionary, _at: Vector2) -> Array[Rect2]:
 	return []
 
-## Seats a spirit can sit on, in the keepsake's own frame, each {"at": the seat's
-## top centre, "radius": metres, "zone": how near a still pip must stand, "face":
-## the way it looks (a yaw, 0 toward +z), "inside": true for one that exists only
-## while a pip is in the stay}. An explorer that stops in a seat's zone sits on
-## it, and the friend's wandering pip sits on a free outside one now and then.
+## Seats a spirit can sit on, in the keepsake's own frame, each {"at": where the
+## sitting body goes (on the seat's top, its back to the backrest), "radius":
+## metres its feet hang forward of that, "zone": how near a still pip must stand,
+## "face": the way it looks (a yaw, 0 toward +z), "inside": true for one that
+## exists only while a pip is in the stay, "path": waypoints (x and z) from open
+## ground to the seat, the last at the seat's own spot (inside, through the door;
+## clear of solids), "rock": the name of a moving part (parts of build()) that
+## rocks while the seat is taken}. An explorer that stops in a seat's zone sits on
+## it, and the friend's wandering pip walks a free outside seat's path now and then,
+## sits, and walks the path back out.
 func seats(_state: Dictionary) -> Array:
-	return []
-
-## The still model parts a pip sits on (named as drawn): a pip walks up to them
-## and sits, so they are not walls (tests/keepsake_reach.gd bases()).
-func seat_parts() -> Array[String]:
 	return []
 
 ## A round piece's solid: three rects whose corners lie on its circle, so the

@@ -40,6 +40,9 @@ const Explore = preload("res://presentation/keepsakes/keepsake_explore.gd")
 const Approach = preload("res://presentation/keepsakes/ride_approach.gd")
 ## Home draws each keepsake this many island metres per prop unit.
 const HOME_SCALE := 1.0
+## A taken rocker rocks this far (radians) either way, taking ROCK_TIME seconds a swing.
+const ROCK := 0.05
+const ROCK_TIME := 1.3
 ## A keepsake faces the Home camera (its +z along the camera's ground
 ## direction) unless its descriptor turns it with a "yaw".
 const CAMERA_FLAT := Vector3(0.5547, 0, 0.8321)
@@ -108,6 +111,8 @@ var _bridges_seen := false
 ## [middle, radius] round everything a step can meet}.
 var _frames: Dictionary = {}
 var _explore := Explore.new(self)
+## The tween rocking each taken seat's part, by seat key.
+var _rocking: Dictionary = {}
 ## Sets built since configure(), for tests that prove a burst rebuilds once,
 ## and steps walked() was asked about, for tests that prove a still pip asks nothing.
 var builds := 0
@@ -540,8 +545,10 @@ func ground_height(at: Vector3) -> float:
 	return _explore.ground_height(at)
 
 ## Every seat a pip can sit on now, in Home's space: {"id", "key", "stand": the floor
-## under it, "top": the seat's top centre, "radius", "zone", "face": a yaw, "inside"}.
-## An inside seat counts only while a pip is in that keepsake's stay.
+## under it, "top": where the sitting body goes, "radius", "zone", "face": a yaw,
+## "inside", "path": the waypoints (on the floor) from open ground to the seat, "rock":
+## the part that rocks while it is taken ("" for none)}. An inside seat counts only
+## while a pip is in that keepsake's stay.
 func seats() -> Array:
 	var result: Array = []
 	var inside := staying()
@@ -555,9 +562,32 @@ func seats() -> Array:
 			if bool(seat.get("inside", false)) and inside != id: continue
 			var at: Vector3 = seat.at
 			var toward := placed.basis * Vector3(sin(float(seat.get("face", 0.0))), 0.0, cos(float(seat.get("face", 0.0))))
+			var path: Array[Vector3] = []
+			for point: Vector3 in seat.get("path", []): path.append(placed * Vector3(point.x, 0.0, point.z))
 			result.append({"id": id, "key": "%s:%d" % [id, index], "stand": placed * Vector3(at.x, 0.0, at.z), "top": placed * at,
-				"radius": float(seat.get("radius", 0.14)), "zone": float(seat.get("zone", 0.22)), "face": atan2(toward.x, toward.z), "inside": bool(seat.get("inside", false))})
+				"radius": float(seat.get("radius", 0.14)), "zone": float(seat.get("zone", 0.22)), "face": atan2(toward.x, toward.z), "inside": bool(seat.get("inside", false)),
+				"path": path, "rock": str(seat.get("rock", ""))})
 	return result
+
+## `key`'s seat is taken (or free again): the part it names rocks while taken.
+func occupy(key: String, taken: bool) -> void:
+	var old: Tween = _rocking.get(key)
+	if old != null and old.is_valid(): old.kill()
+	_rocking.erase(key)
+	for seat: Dictionary in seats():
+		if seat.key != key or str(seat.rock).is_empty(): continue
+		var part: Variant = _set.props[seat.id].parts.get(seat.rock)
+		if not part is Node3D: return
+		var node: Node3D = part
+		var tween := node.create_tween()
+		if taken and not _world.reduced_motion:
+			tween.set_loops()
+			tween.tween_property(node, "rotation:x", ROCK, ROCK_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			tween.tween_property(node, "rotation:x", -ROCK, ROCK_TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_rocking[key] = tween
+		else:
+			tween.tween_property(node, "rotation:x", 0.0, 0.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		return
 
 ## The seat a still pip at `point` is in the zone of (the nearest), skipping the
 ## keys in `taken`; {} for none.

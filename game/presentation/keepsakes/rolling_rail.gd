@@ -10,14 +10,11 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Bell = preload("res://presentation/kit/pieces/bell.gd")
 const Models = preload("res://presentation/kit/models.gd")
-## The remodelled track, stand and cart (models/keepsake_rail.py). False builds the
-## first look from primitives; both stay until the owner picks.
-const REDO := true
+## The track, stand and cart (models/keepsake_rail.py).
 const MODEL := "res://assets/models/keepsake_rail.glb"
 const LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK, "tread": P.STEP,
 	"body": P.PEACH, "trim": P.CREAM}
 ## The upgrades (models/keepsake_rail_up.py): the Hard hoop, the Together cup, the bell post.
-## REDO false draws them from primitives as before.
 const UP_MODEL := "res://assets/models/keepsake_rail_up.glb"
 const UP_LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK, "slate_dark": P.SLATE_DARK,
 	"slate": P.SLATE, "snow": P.SNOW, "mint": P.MINT, "mint_deep": P.MINT_DEEP, "cushion": P.CREAM, "gold": P.GOLD}
@@ -39,53 +36,18 @@ static func _rail() -> Array[Vector3]:
 
 func build(root: Node3D, state: Dictionary) -> Dictionary:
 	var hard: bool = state.get("hard", false)
-	var rail := _rail()
-	var cart: Node3D
-	if REDO:
-		Models.still(MODEL, "rail_track", LOOK, root)
-		Models.still(MODEL, "rail_stand", LOOK, root)
-		cart = P.pivot(root, _cart_rest(), "Cart")
-		Models.moving(MODEL, "rail_cart", LOOK, cart, false)
-	else:
-		cart = _build_first(root, rail)
+	Models.still(MODEL, "rail_track", LOOK, root)
+	Models.still(MODEL, "rail_stand", LOOK, root)
+	var cart := P.pivot(root, _cart_rest(), "Cart")
+	Models.moving(MODEL, "rail_cart", LOOK, cart, false)
 	var parts := {"cart": cart}
-	if hard and REDO:
-		Models.still(UP_MODEL, "rail_hoop", UP_LOOK, root).name = "Footing"
-	elif hard:
-		P.plinth(root, 0.6, 0.6, Vector3(0, 0, -0.55))
-		P.ring(root, LOOP_RADIUS, 0.07, P.WOOD_LIGHT, LOOP, Vector3(PI / 2, 0, 0))
-		var post := LOOP.y - LOOP_RADIUS - P.PLINTH_TOP
-		P.box(root, Vector3(0.08, post, 0.08), P.WOOD, Vector3(0, P.PLINTH_TOP + post * 0.5, -0.55))
-		P.bar(root, Vector3(0, LOOP.y - LOOP_RADIUS, -0.55), Vector3(0, LOOP.y - LOOP_RADIUS, -0.02), 0.06, P.WOOD)
-	if state.get("together", false) and REDO:
-		Models.still(UP_MODEL, "rail_cup", UP_LOOK, root)
-	elif state.get("together", false):
-		P.cyl(root, 0.42, 0.3, P.MINT_DEEP, CUP + Vector3(0, 0.15, 0), 0.46)
-		P.ring(root, 0.45, 0.06, P.MINT, CUP + Vector3(0, 0.3, 0))
-		P.bar(root, rail[12], CUP + Vector3(-0.35, 0.34, 0), 0.08, P.WOOD_LIGHT)
+	if hard: Models.still(UP_MODEL, "rail_hoop", UP_LOOK, root).name = "Footing"
+	if state.get("together", false): Models.still(UP_MODEL, "rail_cup", UP_LOOK, root)
 	if state.get("top", false):
-		if REDO:
-			Models.still(UP_MODEL, "rail_top", UP_LOOK, root)
-		else:
-			P.box(root, Vector3(0.07, 2.4, 0.07), P.WOOD, Vector3(0, 1.2, -0.75))
-			P.bar(root, Vector3(0, 2.4, -0.75), Vector3(0, 2.4, 0), 0.06, P.WOOD)
+		Models.still(UP_MODEL, "rail_top", UP_LOOK, root)
 		var bell := P.pivot(root, Vector3(0, 2.4, 0), "GoldBell")
 		Bell.hold(parts, "bell", Bell.build(bell, Vector3(0, -0.03, 0), Vector2(0.7, 0.44), "loop", P.GOLD_DEEP, P.gold(), true, true))
 	return parts
-
-## The first look, from primitives: flat-bar rails, box posts and steps, a pot of a cart.
-func _build_first(root: Node3D, rail: Array[Vector3]) -> Node3D:
-	for index in range(12):
-		var color := P.WOOD if index % 2 == 0 else P.WOOD_LIGHT
-		for side: float in [0.14, -0.14]: P.bar(root, rail[index] + Vector3(0, 0, side), rail[index + 1] + Vector3(0, 0, side), 0.05, color)
-	for index: int in [0, 3, 6, 9, 12]: P.box(root, Vector3(0.09, rail[index].y, 0.09), P.WOOD, Vector3(rail[index].x, rail[index].y * 0.5, rail[index].z - 0.2))
-	# The boarding stand: three steps up to the cart.
-	for index in range(3): P.box(root, Vector3(0.3, 0.28 * (index + 1), 0.5), P.STEP, Vector3(-1.95 + index * 0.28, 0.14 * (index + 1), 0))
-	var cart := P.pivot(root, _cart_rest(), "Cart")
-	P.cyl(cart, 0.3, 0.26, P.PEACH, Vector3(0, 0.13, 0), 0.34)
-	P.ring(cart, 0.34, 0.05, P.CREAM, Vector3(0, 0.26, 0))
-	for side: int in [-1, 1]: P.node(cart, P.Primitives.shared_mesh("cylinder", 0.07, 0.05, 0.07), P.mat(P.WOOD), Vector3(side * 0.18, -0.02, 0.15), Vector3(PI / 2, 0, 0))
-	return cart
 
 static func _cart_rest() -> Vector3:
 	return _rail()[0] + Vector3(0.12, 0.12, 0)

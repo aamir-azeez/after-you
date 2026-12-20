@@ -17,9 +17,7 @@ const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const MODEL := "res://assets/models/keepsake_mill.glb"
-## The remodelled mill house (models/keepsake_mill_house.py). False draws the first
-## one, the "mill_house" part of keepsake_mill.glb; both stay until the owner picks.
-const REDO_HOUSE := true
+## The mill house (models/keepsake_mill_house.py).
 const HOUSE_MODEL := "res://assets/models/keepsake_mill_house.glb"
 ## The remodelled rainbow (models/keepsake_falls_up.py): three flat bands on stone feet in
 ## cloud puffs. False draws the torus one from primitives; both stay until the owner picks.
@@ -75,7 +73,7 @@ const STEP_HOP := 0.22
 
 func build(root: Node3D, state: Dictionary) -> Dictionary:
 	for part: String in ["mill_tank", "mill_frame", "mill_pool"]: Models.still(MODEL, part, COLORS, root)
-	Models.still(HOUSE_MODEL if REDO_HOUSE else MODEL, "mill_house", COLORS, root)
+	Models.still(HOUSE_MODEL, "mill_house", COLORS, root)
 	var wheel := P.pivot(root, AXLE, "Wheel")
 	Models.moving(MODEL, "mill_rim", COLORS, wheel, false)
 	var seat := P.pivot(root, _seat(0.0), "Seat")

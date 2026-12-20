@@ -106,14 +106,12 @@ func _check_glasshouse(look: Array) -> void:
 	var roof: Node3D = parts.roof_left
 	var rest_roof := roof.transform
 	var buds := _petals(flower)
-	# The first look's six petals open; the redone bloom swaps the bud for itself.
-	var opened := 0 if Glasshouse.REDO else 6
 	_check(stage.play_keepsake(GLASS), "%s plays" % label)
 	await _finish(layer)
 	await process_frame
 	_check(not layer.playing() and not stage.keepsake_playing() and layer.holding(GLASS), "%s ends holding, not playing, so Home stays calm" % label)
 	_check(flower.scale.is_equal_approx(Vector3.ONE * Glasshouse.GROWN) and roof.transform != rest_roof, "%s leaves the flower grown under the open roof: %s" % [label, flower.scale])
-	_check(_petals(flower) == buds + opened + int(look[3]), "%s leaves the bloom's petals%s open" % [label, " and its gold middle" if look[3] else ""])
+	_check(_petals(flower) == buds + int(look[3]), "%s leaves the bloom's petals%s open" % [label, " and its gold middle" if look[3] else ""])
 	var tap: Node3D = layer.prop_node(GLASS).get_node_or_null("Tap")
 	var blooms := 0 if tap == null else tap.get_children().filter(func(child: Node) -> bool: return (child as Node3D).visible).size()
 	_check(tap != null and blooms == (2 if look[2] else 0), "%s keeps only what stays: %d vine flowers open" % [label, blooms])
@@ -124,13 +122,13 @@ func _check_glasshouse(look: Array) -> void:
 	_check(stage.play_keepsake(GLASS) and flower.scale == Vector3.ONE and roof.transform == rest_roof and _petals(flower) == buds, "%s pushed again starts from the small flower under a shut roof" % label)
 	await _finish(layer)
 	await process_frame
-	_check(layer.holding(GLASS) and flower.scale.is_equal_approx(Vector3.ONE * Glasshouse.GROWN) and _petals(flower) == buds + opened + int(look[3]), "%s grows again to one bloom" % label)
+	_check(layer.holding(GLASS) and flower.scale.is_equal_approx(Vector3.ONE * Glasshouse.GROWN) and _petals(flower) == buds + int(look[3]), "%s grows again to one bloom" % label)
 	# Another keepsake tapped as it eases back to rest still leaves it grown.
 	stage.play_keepsake(GLASS)
 	(layer._play.tween as Tween).custom_step(10.0)
 	var easing: bool = layer.playing()
 	stage.play_keepsake(LIGHT)
-	_check(layer.holding(GLASS) and flower.scale.is_equal_approx(Vector3.ONE * Glasshouse.GROWN) and _petals(flower) == buds + opened + int(look[3]), "%s tapped away from as it eases back stays grown (easing %s)" % [label, easing])
+	_check(layer.holding(GLASS) and flower.scale.is_equal_approx(Vector3.ONE * Glasshouse.GROWN) and _petals(flower) == buds + int(look[3]), "%s tapped away from as it eases back stays grown (easing %s)" % [label, easing])
 	layer.stop_play()
 	# Pushed again as it eases back: the press counts, and it starts again.
 	stage.play_keepsake(GLASS)

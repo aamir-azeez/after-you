@@ -24,7 +24,7 @@ const Reach = preload("res://tests/keepsake_reach.gd")
 const MAX_PARTS := 90
 const MAX_TRIANGLES := 6000
 const ALL_TRIANGLES := 45500
-const MAX_MOVING := 6
+const MAX_MOVING := 8 ## The A House for Two rocks its two porch rockers on top of the door, shutters, cutaway, windows and flag.
 ## Kit bells (kit/pieces/bell.gd) move apart from that: each keeps its swing,
 ## hammer and clapper whole (Bell.hold), and a keepsake hangs at most this many.
 const MAX_BELLS := 5

@@ -40,7 +40,7 @@ const DATA := {
 	"home_keepsake": {
 		"builder": "res://presentation/keepsakes/bell_arch.gd",
 		"island": "right",
-		"slot": [-1.8, 0.0],
+		"slot": [-1.8, -1.05],
 		"yaw": PI / 2,
 		"copy": {
 			"name": PlayerCopy.KEEPSAKE_BELL_ARCH_NAME,

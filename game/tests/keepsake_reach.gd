@@ -75,13 +75,6 @@ static func bases(holder: Node, builder: RefCounted, state: Dictionary) -> Array
 	var result: Array[PackedVector2Array] = []
 	for mesh: MeshInstance3D in _meshes(prop):
 		if moving.any(func(part: Node3D) -> bool: return part.is_ancestor_of(mesh)): continue
-		# A seat is walked up to and sat on, never a wall.
-		var sat := false
-		var up: Node = mesh.get_parent()
-		while up != null and up != prop:
-			if builder.seat_parts().has(str(up.name)): sat = true
-			up = up.get_parent()
-		if sat: continue
 		var points := _points(prop, mesh)
 		var low := INF
 		var high := -INF

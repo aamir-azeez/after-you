@@ -27,15 +27,11 @@ const CAN_MODEL := "res://assets/models/watering_can.glb"
 ## The rose's middle in the model: its SPOUT end, plus 0.9 ROSE_LENGTH along ROSE_TILT.
 const CAN_ROSE := Vector3(0.51, 0.5, 0)
 const CAN_TIP := -0.75
-## The remodelled flower and pot (models/keepsake_glass_flower.py): a bud that
-## opens into a bloom. False draws the first look from primitives (a stick and six
-## petal balls); both stay until the owner picks.
-const REDO := true
+## The flower and pot (models/keepsake_glass_flower.py): a bud that opens into a bloom.
 const FLOWER_MODEL := "res://assets/models/keepsake_glass_flower.glb"
 const FLOWER_LOOK := {"pot": P.POT, "pot_light": Color("d9a98d"), "soil": Color("6b4f3a"), "pebble": P.STONE_LIGHT, "stem": Color("5f8f5a"), "leaf": P.LEAF,
 	"leaf_deep": Color("4f7e4f"), "petal": P.PEACH, "petal_deep": P.CORAL, "heart": Color("d68f2e")}
-## The upgrades (models/keepsake_glass_up.py): the vines, the sun and its pole. REDO false
-## draws them from primitives as before.
+## The upgrades (models/keepsake_glass_up.py): the vines, the sun and its pole.
 const UP_MODEL := "res://assets/models/keepsake_glass_up.glb"
 const UP_LOOK := {"slate_dark": P.SLATE_DARK, "slate": P.SLATE, "snow": P.SNOW, "timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "iron": P.SLATE_DARK,
 	"stem": Color("5f8f5a"), "leaf": P.LEAF, "leaf_deep": Color("4f7e4f"), "petal": P.PEACH, "petal_deep": P.CORAL, "heart": Color("d68f2e"),
@@ -49,8 +45,8 @@ const BUD := Vector3(0, 0.55, 0)
 ## The bloom faces the camera, tipped up toward it, and starts small as it opens.
 const BLOOM_TILT := -0.35
 const BLOOM_START := 0.3
-## How much the flower grows when it blooms (the redone bloom is bigger, so less).
-const GROWN := 2.0 if REDO else 2.2
+## How much the flower grows when it blooms.
+const GROWN := 2.0
 ## The roof panes hang from the eaves and swing up and out, leaving the roof open
 ## over the flower: the can reaches in over it.
 const PANE_LEN := 1.12
@@ -86,26 +82,18 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		pane.rotation.z = -side * PANE_SHUT
 		P.node(pane, P.Primitives.shared_mesh("box", PANE_LEN, 0.015, D - 0.06), _glass(), Vector3(-side * PANE_LEN * 0.5, 0, 0))
 		parts["roof_%s" % ("left" if side < 0 else "right")] = pane
-	if REDO:
-		Models.still(FLOWER_MODEL, "glass_pot", FLOWER_LOOK, root).position = Vector3(FLOWER_AT.x, 0, FLOWER_AT.z)
-		# The flower grows from the pot as one part: stem and leaves, with the bud
-		# and the bloom (hidden) on its top.
-		var flower := P.pivot(root, FLOWER_AT, "Flower")
-		Models.moving(FLOWER_MODEL, "glass_stem", FLOWER_LOOK, flower, false)
-		Models.moving(FLOWER_MODEL, "glass_bud", FLOWER_LOOK, flower).name = "Bud"
-		var bloom := Models.moving(FLOWER_MODEL, "glass_bloom", FLOWER_LOOK, flower)
-		bloom.name = "Bloom"
-		bloom.rotation.x = BLOOM_TILT
-		bloom.scale = Vector3.ONE * BLOOM_START
-		bloom.visible = false
-		parts.flower = flower
-	else:
-		P.cyl(root, 0.32, 0.26, P.POT, Vector3(FLOWER_AT.x, 0.13, FLOWER_AT.z - 0.05), 0.36)
-		var flower := P.pivot(root, FLOWER_AT, "Flower")
-		P.cyl(flower, 0.025, 0.5, P.LEAF, Vector3(0, 0.25, 0))
-		for side: int in [-1, 1]: P.sph(flower, 0.1, P.LEAF, Vector3(side * 0.13, 0.32, 0), Vector3(0.95, 0.45, 0.95), Vector3(0, 0, side * 0.3))
-		P.sph(flower, 0.11, P.PEACH, Vector3(0, 0.55, 0), Vector3(0.8, 1.3, 0.8))
-		parts.flower = flower
+	Models.still(FLOWER_MODEL, "glass_pot", FLOWER_LOOK, root).position = Vector3(FLOWER_AT.x, 0, FLOWER_AT.z)
+	# The flower grows from the pot as one part: stem and leaves, with the bud
+	# and the bloom (hidden) on its top.
+	var flower := P.pivot(root, FLOWER_AT, "Flower")
+	Models.moving(FLOWER_MODEL, "glass_stem", FLOWER_LOOK, flower, false)
+	Models.moving(FLOWER_MODEL, "glass_bud", FLOWER_LOOK, flower).name = "Bud"
+	var bloom := Models.moving(FLOWER_MODEL, "glass_bloom", FLOWER_LOOK, flower)
+	bloom.name = "Bloom"
+	bloom.rotation.x = BLOOM_TILT
+	bloom.scale = Vector3.ONE * BLOOM_START
+	bloom.visible = false
+	parts.flower = flower
 	# The pump outside the door, its pipe in to the glass and its handle the pip
 	# pushes (tools/blender/models/garden_pump.py), the handle on its own pivot.
 	Models.still(PUMP_MODEL, "garden_pump", {"body": P.SLATE, "band": P.GOLD, "stone": P.STONE_LIGHT}, root).position = PUMP
@@ -121,33 +109,19 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	if state.get("hard", false):
 		for side: int in [-1, 1]:
 			var foot := _vine(side)
-			if REDO:
-				var base := Models.still(UP_MODEL, "glass_vine_base", UP_LOOK, root, false)
-				base.name = "Footing"
-				base.position = foot
-				var plant := Models.still(UP_MODEL, "glass_vine", UP_LOOK, root, false)
-				plant.position = foot
-				# The left vine turns about so its leaves face the other way.
-				if side < 0: plant.rotation.y = PI
-				continue
-			P.plinth(root, 0.36, 0.36, foot)
-			P.cyl(root, 0.025, 1.4, P.LEAF, foot + Vector3(0, 0.34 + 0.7, 0))
-			for index in range(5): P.sph(root, 0.08, P.LEAF, foot + Vector3(0.07 if index % 2 == 0 else -0.07, 0.5 + index * 0.22, 0), Vector3(0.95, 0.5, 0.95), Vector3(0, 0, 0.5 if index % 2 == 0 else -0.5))
+			var base := Models.still(UP_MODEL, "glass_vine_base", UP_LOOK, root, false)
+			base.name = "Footing"
+			base.position = foot
+			var plant := Models.still(UP_MODEL, "glass_vine", UP_LOOK, root, false)
+			plant.position = foot
+			# The left vine turns about so its leaves face the other way.
+			if side < 0: plant.rotation.y = PI
 	if state.get("top", false):
-		var sun: Node3D
-		if REDO:
-			Models.still(UP_MODEL, "glass_pole", UP_LOOK, root, false).position = Vector3(0, RIDGE, 0)
-			# The model part is the pivot itself, so its gold slot is the moving part's own piece.
-			sun = Models.still(UP_MODEL, "glass_sun", UP_LOOK, root, false)
-			sun.name = "Sun"
-			sun.position = Vector3(0, RIDGE + 0.38, 0)
-		else:
-			sun = P.pivot(root, Vector3(0, RIDGE + 0.38, 0), "Sun")
-			P.cyl(root, 0.02, 0.2, P.WOOD, Vector3(0, RIDGE + 0.1, 0))
-			P.node(sun, P.Primitives.shared_mesh("cylinder", 0.18, 0.04, 0.18), P.gold(), Vector3.ZERO, Vector3(PI / 2, 0, 0))
-			for index in range(8):
-				var angle := index * TAU / 8.0
-				P.node(sun, P.Primitives.shared_mesh("box", 0.1, 0.035, 0.035), P.gold(), Vector3(cos(angle) * 0.26, sin(angle) * 0.26, 0), Vector3(0, 0, angle))
+		Models.still(UP_MODEL, "glass_pole", UP_LOOK, root, false).position = Vector3(0, RIDGE, 0)
+		# The model part is the pivot itself, so its gold slot is the moving part's own piece.
+		var sun := Models.still(UP_MODEL, "glass_sun", UP_LOOK, root, false)
+		sun.name = "Sun"
+		sun.position = Vector3(0, RIDGE + 0.38, 0)
 		parts.sun = sun
 	return parts
 
@@ -200,22 +174,14 @@ func _grow(anim: RefCounted, parts: Dictionary, at: float, time: float, open: fl
 	anim.move(flower, "scale", Vector3.ONE * GROWN, at, time, Tween.TRANS_BACK, Tween.EASE_OUT)
 	anim.keep(flower)
 	var heart_at := FLOWER_AT + BUD * GROWN + Vector3(0, 0.15, 0.2)
-	if REDO:
-		# The bud shrinks away as the bloom pops open in its place.
-		var bud: Node3D = flower.get_node("Bud")
-		var bloom: Node3D = flower.get_node("Bloom")
-		anim.move(bud, "scale", Vector3.ZERO, at + open, 0.18)
-		anim.set_at(bud, "visible", false, at + open + 0.2)
-		anim.set_at(bloom, "visible", true, at + open)
-		anim.move(bloom, "scale", Vector3.ONE, at + open, 0.5, Tween.TRANS_BACK, Tween.EASE_OUT)
-		for part: Node3D in [bud, bloom]: anim.keep(part)
-	else:
-		for index in range(6):
-			var angle := index * TAU / 6.0
-			var petal: MeshInstance3D = anim.spawn(flower, P.low_sphere(0.075, 0.15), P.mat(P.PEACH), BUD + Vector3(cos(angle), sin(angle), 0) * 0.04, Vector3(0, 0, angle))
-			anim.set_at(petal, "visible", true, at + open)
-			anim.move(petal, "position", BUD + Vector3(cos(angle), sin(angle), 0) * 0.09 + Vector3(0, 0, 0.02), at + open, 0.3, Tween.TRANS_BACK, Tween.EASE_OUT)
-			anim.keep(petal)
+	# The bud shrinks away as the bloom pops open in its place.
+	var bud: Node3D = flower.get_node("Bud")
+	var bloom: Node3D = flower.get_node("Bloom")
+	anim.move(bud, "scale", Vector3.ZERO, at + open, 0.18)
+	anim.set_at(bud, "visible", false, at + open + 0.2)
+	anim.set_at(bloom, "visible", true, at + open)
+	anim.move(bloom, "scale", Vector3.ONE, at + open, 0.5, Tween.TRANS_BACK, Tween.EASE_OUT)
+	for part: Node3D in [bud, bloom]: anim.keep(part)
 	anim.burst(anim.fx, heart_at, 6, 0.45, at + open + 0.1, 0.6)
 
 ## The can's own way: up from its place, clear over the roof, down to the pour.
@@ -297,29 +263,21 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 		"hard":
 			# The vines' flowers open.
 			for side: int in [-1, 1]:
-				if REDO:
-					# The small flower opens over the top bud and stays open.
-					var open: Node3D = anim.spawn_pivot(anim.fx, _vine(side) + VINE_BUD)
-					Models.moving(UP_MODEL, "glass_vine_bloom", UP_LOOK, open, false)
-					open.scale = Vector3.ONE * 0.2
-					open.rotation.x = BLOOM_TILT
-					anim.set_at(open, "visible", true, 0.0)
-					anim.move(open, "scale", Vector3.ONE, 0.0, 0.35, Tween.TRANS_BACK, Tween.EASE_OUT)
-					anim.keep(open)
-					continue
-				var bloom: MeshInstance3D = anim.spawn(anim.fx, P.low_sphere(0.07), P.mat(P.CORAL), _vine(side) + Vector3(0, 1.55, 0.02), Vector3.ZERO, Vector3.ONE * 0.2)
-				anim.set_at(bloom, "visible", true, 0.0)
-				anim.move(bloom, "scale", Vector3.ONE, 0.0, 0.35, Tween.TRANS_BACK, Tween.EASE_OUT)
-				anim.keep(bloom)
+				# The small flower opens over the top bud and stays open.
+				var open: Node3D = anim.spawn_pivot(anim.fx, _vine(side) + VINE_BUD)
+				Models.moving(UP_MODEL, "glass_vine_bloom", UP_LOOK, open, false)
+				open.scale = Vector3.ONE * 0.2
+				open.rotation.x = BLOOM_TILT
+				anim.set_at(open, "visible", true, 0.0)
+				anim.move(open, "scale", Vector3.ONE, 0.0, 0.35, Tween.TRANS_BACK, Tween.EASE_OUT)
+				anim.keep(open)
 			anim.sound(str(sounds.get("hard", "")), 0.0)
 		"top":
 			# The sun turns and lights, and the flower's middle turns gold.
 			var sun: Node3D = parts.sun
 			anim.move(sun, "rotation:z", TAU * 0.5, 0.0, 0.55)
 			brighten(anim, sun, 0.0)
-			var heart: MeshInstance3D
-			if REDO: heart = anim.spawn(flower.get_node("Bloom"), P.low_sphere(0.05, 0.08), P.gold(true), Vector3(0, 0, 0.08))
-			else: heart = anim.spawn(flower, P.low_sphere(0.055), P.gold(true), BUD + Vector3(0, 0, 0.03))
+			var heart: MeshInstance3D = anim.spawn(flower.get_node("Bloom"), P.low_sphere(0.05, 0.08), P.gold(true), Vector3(0, 0, 0.08))
 			anim.set_at(heart, "visible", true, 0.0)
 			anim.keep(heart)
 			anim.halo(anim.fx, Vector3(0, RIDGE + 0.38, 0), 0.4, P.GOLD, 0.0, 0.55, 0.22)

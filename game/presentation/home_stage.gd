@@ -105,6 +105,9 @@ var _rests: Dictionary = {}
 ## (role -> seat), from a keepsake's seats() (home_keepsake_layer.gd).
 var _sitting: Dictionary = {}
 var _seat_goal: Dictionary = {}
+## Per wandering pip walking a seat's path (home_keepsake_layer.gd seats()): the waypoints
+## still ahead of it, going in or (once it has sat) back out.
+var _seat_walk: Dictionary = {}
 var _floor := Rect2()
 var _camera_transform := Transform3D.IDENTITY
 var _camera_size := DEFAULT_SIZE
@@ -1186,14 +1189,45 @@ func _in_view(point: Vector3) -> bool:
 	var safe := _stage_rect().grow(-42)
 	return safe.has_point(_world.camera.unproject_position(_world.to_global(point))) and safe.has_point(_world.camera.unproject_position(_world.to_global(point+Vector3(0,1.15,0))))
 
-## A wandering pip reached its goal: sits down if the goal was a seat (for a
-## while), else stands (if it was sitting) and picks the next goal.
+## A wandering pip reached its goal: walks on along a seat's path, sits down when it is at the
+## seat (for a while), walks the path back out when it has sat, else stands (if it was
+## sitting) and picks the next goal.
 func _arrive(role: String) -> void:
+	if _seat_walk.has(role):
+		var walk: Dictionary = _seat_walk[role]
+		var ahead: Array = walk.ahead
+		if not ahead.is_empty():
+			_goals[role] = ahead.pop_front()
+			return
+		_seat_walk.erase(role)
+		if walk.going_in and _seat_goal.has(role):
+			_sit_down(role)
+		else: _choose_goal(role)
+		return
 	if _seat_goal.has(role) and not _sitting.has(role):
-		_sit(role, _seat_goal[role])
-		_rests[role] = _random.randf_range(SIT_MIN, SIT_MAX)
+		_sit_down(role)
+		return
+	var path: Array = _seat_goal.get(role, {}).get("path", [])
+	if _sitting.has(role) and path.size() > 1:
+		# Sat long enough: up, and back out along the path it came by.
+		_stand(role)
+		_seat_goal.erase(role)
+		_walk_seat_path(role, path.duplicate(), false)
 		return
 	_choose_goal(role)
+
+func _sit_down(role: String) -> void:
+	_sit(role, _seat_goal[role])
+	_rests[role] = _random.randf_range(SIT_MIN, SIT_MAX)
+
+## `role` walks `points` one after the other (in order when going in, from the seat out otherwise).
+func _walk_seat_path(role: String, points: Array, going_in: bool) -> void:
+	if not going_in:
+		points.reverse()
+		points.pop_front()
+	_goals[role] = points.pop_front()
+	_seat_walk[role] = {"ahead": points, "going_in": going_in}
+	_rests[role] = 0.0
 
 ## `role` sits on `seat` (a layer seats() entry): faces the way it looks and the
 ## sit pose (spirit_idle.gd) eases its body onto the seat's top.
@@ -1204,12 +1238,13 @@ func _sit(role: String, seat: Dictionary) -> void:
 	actor.facing_target = float(seat.face)
 	actor.set_pose(SpiritVisual.SpiritIdle.SIT, {"seat": holder.to_global(seat.top), "seat_radius": float(seat.radius)}, _world.reduced_motion)
 	_sitting[role] = seat.key
+	if is_instance_valid(_keepsake_layer): _keepsake_layer.occupy(seat.key, true)
 
 ## `role` gets up (nothing if it is not sitting).
 func _stand(role: String) -> void:
 	if not _sitting.has(role): return
+	if is_instance_valid(_keepsake_layer): _keepsake_layer.occupy(_sitting[role], false)
 	_sitting.erase(role)
-	_seat_goal.erase(role)
 	var actor: Node3D = _actors.get(role)
 	if is_instance_valid(actor) and actor.pose() == SpiritVisual.SpiritIdle.SIT: actor.set_pose(SpiritVisual.SpiritIdle.REST, {}, true)
 
@@ -1220,17 +1255,19 @@ func _seat_for(role: String) -> Dictionary:
 	for other: String in _seat_goal: taken.append(_seat_goal[other].key)
 	for seat: Dictionary in _keepsake_layer.seats():
 		if seat.inside or taken.has(seat.key): continue
-		if _goal_clear(role, seat.stand): return seat
+		if _goal_clear(role, seat.stand) and seat.path.all(func(point: Vector3) -> bool: return _goal_clear(role, point)): return seat
 	return {}
 
 func _choose_goal(role: String) -> void:
 	_stand(role)
 	_seat_goal.erase(role)
+	_seat_walk.erase(role)
 	var actor: Node3D = _actors[role]
 	var seat := _seat_for(role)
 	if not seat.is_empty():
 		_seat_goal[role] = seat
-		_goals[role] = Vector3(seat.stand.x, 0.0, seat.stand.z)
+		if seat.path.size() > 1: _walk_seat_path(role, seat.path.duplicate(), true)
+		else: _goals[role] = Vector3(seat.stand.x, 0.0, seat.stand.z)
 		_rests[role] = _random.randf_range(0.2, 0.6)
 		return
 	for attempt in range(12):

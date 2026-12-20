@@ -17,6 +17,8 @@ const HomeLayout = preload("res://presentation/home_layout.gd")
 const SpiritIdle = preload("res://presentation/spirit_idle.gd")
 const Main = preload("res://main.gd")
 const HOUSE_ID := "a-house-for-two"
+## A pip's half width: a path keeps this far from every solid.
+const PIP_HALF := 0.2
 
 var checks := 0
 var failures := 0
@@ -76,16 +78,53 @@ func _run() -> void:
 	_check(chair.get("inside", false), "In the house the chair at the table is a seat")
 	layer.leave_stay()
 	_check(layer.seats().size() == 2, "and goes when the pip leaves")
-	# The friend: reaching a seat goal sits it down, and the next goal stands it.
+	# The friend: walks a seat's path in, sits there for a while, then walks it back out.
 	stage.set_exploring(false)
+	var path: Array = seats[1].path
+	_check(path.size() >= 2 and Vector2(path[path.size() - 1].x, path[path.size() - 1].z).distance_to(Vector2(seats[1].stand.x, seats[1].stand.z)) < 0.01, "A seat's path ends at the seat")
 	stage._seat_goal.b = seats[1]
-	friend.position = seats[1].stand
-	stage._goals.b = seats[1].stand
-	stage._arrive("b")
-	_check(stage._sitting.get("b") == seats[1].key and friend.pose() == SpiritIdle.SIT, "The friend's pip sits when it reaches a seat goal")
+	stage._walk_seat_path("b", path.duplicate(), true)
+	friend.position = path[0]
+	var legs := 0
+	while not stage._sitting.has("b") and legs < 20:
+		friend.position = stage._goals.b
+		stage._arrive("b")
+		legs += 1
+	_check(stage._sitting.get("b") == seats[1].key and friend.pose() == SpiritIdle.SIT, "The friend's pip sits when it has walked the path in (%d legs)" % legs)
+	_check(legs == path.size(), "after every waypoint, in order")
 	_check(float(stage._rests.b) >= stage.SIT_MIN, "and stays sat a while")
+	_check(layer._rocking.has(seats[1].key) == not str(seats[1].rock).is_empty(), "A seat that rocks rocks while it is taken")
 	stage._arrive("b")
-	_check(not stage._sitting.has("b") and friend.pose() != SpiritIdle.SIT, "then stands to pick its next goal")
+	_check(not stage._sitting.has("b") and friend.pose() != SpiritIdle.SIT, "then stands")
+	_check(not layer._rocking.has(seats[1].key), "and the seat stops rocking")
+	_check(stage._seat_walk.has("b") and stage._goals.b.is_equal_approx(path[path.size() - 2]), "and walks the path back out, the way it came")
+	legs = 0
+	while stage._seat_walk.has("b") and legs < 20:
+		friend.position = stage._goals.b
+		stage._arrive("b")
+		legs += 1
+	_check(not stage._seat_walk.has("b") and not stage._seat_goal.has("b") and legs == path.size() - 1, "then picks its next goal at the path's start")
+	# Every keepsake's seats come with a path to them that is clear of its solids.
+	for id: String in layer._builders:
+		var made: RefCounted = layer._builders[id]
+		var state: Dictionary = made.full_state()
+		var solids: Array = made.solids(state)
+		for seat: Dictionary in made.seats(state):
+			var way: Array = seat.get("path", [])
+			_check(way.size() >= 2, "%s: every seat has a path" % id)
+			if way.size() < 2: continue
+			var end: Vector3 = way[way.size() - 1]
+			_check(Vector2(end.x, end.z).distance_to(Vector2(seat.at.x, seat.at.z)) < 0.01, "%s: a seat's path ends at the seat" % id)
+			var worst := INF
+			for leg in range(way.size() - 1):
+				var span: float = Vector2(way[leg].x, way[leg].z).distance_to(Vector2(way[leg + 1].x, way[leg + 1].z))
+				for step in range(int(span / 0.05) + 1):
+					var at: Vector3 = way[leg].lerp(way[leg + 1], minf(1.0, step * 0.05 / maxf(span, 0.001)))
+					for solid: Rect2 in solids: worst = minf(worst, _away(solid, Vector2(at.x, at.z)))
+			_check(worst >= PIP_HALF, "%s: a seat's path stays %.2f m clear of its solids (%.2f)" % [id, PIP_HALF, worst])
+			if bool(seat.get("inside", false)):
+				var start: Vector3 = way[0]
+				_check(not made.stay().has_point(Vector2(start.x, start.z)), "%s: an inside seat's path starts outside the stay, so it goes in through the door" % id)
 	await _close(home)
 	print("KEEPSAKE SEATS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -127,3 +166,7 @@ func _close(home: Dictionary) -> void:
 	home.stage.free()
 	home.viewport.free()
 	await process_frame
+
+## How far `at` is outside `area` (0 inside).
+func _away(area: Rect2, at: Vector2) -> float:
+	return at.distance_to(Vector2(clampf(at.x, area.position.x, area.end.x), clampf(at.y, area.position.y, area.end.y)))
