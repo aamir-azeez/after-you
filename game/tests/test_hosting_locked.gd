@@ -1,6 +1,6 @@
 extends SceneTree
-## Locked hosting page and the host entitlement: in the Test Store build and in a
-## Google Play build alike, a purchase grants solo and cooperative hosting.
+## Locked hosting page and the host entitlement: in a Google Play build a purchase
+## grants solo and cooperative hosting.
 
 const Driver = preload("res://tests/world_picker_driver.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
@@ -12,7 +12,6 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Hub = preload("res://presentation/room_hub_screen.gd")
 const Unlocks = preload("res://services/chapter_unlocks.gd")
 const UnlockFixture = preload("res://tests/unlock_fixture.gd")
-const TEST_STORE := {"purchase_mode": "test_store", "entitlement_id": "full_journey"}
 const GOOGLE_PLAY := {"purchase_mode": "google_play", "entitlement_id": "full_journey_play"}
 
 var checks := 0
@@ -56,12 +55,6 @@ func _run() -> void:
 		{"price": "$9.99", "offering_id": "offer", "id": "$rc_annual", "type": "ANNUAL", "period": "year"}]}
 
 	# --- Entitlement split -------------------------------------------------
-	scene.config.purchase_mode = "test_store"
-	scene.config.entitlement_id = "full_journey"
-	store.entitled = false
-	_check(not scene._hosting_entitled(), "No purchase cannot host in the Test Store build")
-	store.entitled = true
-	_check(scene._hosting_entitled(), "A Test Store purchase grants cooperative hosting")
 	scene.config.purchase_mode = "google_play"
 	scene.config.entitlement_id = "full_journey_play"
 	scene.config.revenuecat_public_key = "goog_synthetic"
@@ -153,9 +146,9 @@ func _rule() -> void:
 
 ## Play with a friend: the card text, the tap and the host button for each state.
 func _together(scene: App, store: FakeStore, premium: String) -> void:
-	for state: Array in [["test_store", true], ["test_store", false], ["google_play", false], ["google_play", true]]:
+	for state: Array in [["google_play", false], ["google_play", true]]:
 		var label := "%s, owned %s" % state
-		scene.config.merge(TEST_STORE if state[0] == "test_store" else GOOGLE_PLAY, true)
+		scene.config.merge(GOOGLE_PLAY, true)
 		store.entitled = state[1]
 		var open_to_host: bool = scene._hosting_entitled()
 		_check(open_to_host == (scene._hosting_lock_reason() == ""), "Hosting access follows the shared lock reason: " + label)

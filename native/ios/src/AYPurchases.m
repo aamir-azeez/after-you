@@ -39,7 +39,6 @@ static NSString *AYStoreName(RCStore store) {
 		case RCBilling: return @"RC_BILLING";
 		case RCExternal: return @"EXTERNAL";
 		case RCPaddle: return @"PADDLE";
-		case RCTestStore: return @"TEST_STORE";
 		case RCGalaxy: return @"GALAXY";
 		default: return @"UNKNOWN_STORE";
 	}
@@ -118,14 +117,6 @@ static NSString *AYVerificationName(RCVerificationResult result) {
 	[_pending removeAllObjects];
 }
 
-+ (BOOL)allowTestStore {
-#ifdef DEBUG_ENABLED
-	return YES;
-#else
-	return NO;
-#endif
-}
-
 - (Class)sdk {
 	return NSClassFromString(@"RCPurchases");
 }
@@ -164,7 +155,7 @@ static NSString *AYVerificationName(RCVerificationResult result) {
 
 - (BOOL)ready {
 	Class sdk = [self sdk];
-	if (!_configured || sdk == Nil || [AYPolicy configErrorForKey:_configuredKey player:_configuredPlayer mode:_configuredMode allowTestStore:[AYPurchases allowTestStore]] != nil) {
+	if (!_configured || sdk == Nil || [AYPolicy configErrorForKey:_configuredKey player:_configuredPlayer mode:_configuredMode] != nil) {
 		return NO;
 	}
 	if (![sdk isConfigured]) {
@@ -199,7 +190,7 @@ static NSString *AYVerificationName(RCVerificationResult result) {
 			[self fail:requestId operation:@"configure" code:@"not_configured" message:AYCopyNotConfigured cancelled:NO];
 			return;
 		}
-		NSString *invalid = [AYPolicy configErrorForKey:publicKey player:playerId mode:mode allowTestStore:[AYPurchases allowTestStore]];
+		NSString *invalid = [AYPolicy configErrorForKey:publicKey player:playerId mode:mode];
 		if (invalid != nil) {
 			[self fail:requestId operation:@"configure" code:invalid message:AYCopyInvalidSettings cancelled:NO];
 			return;
@@ -224,7 +215,7 @@ static NSString *AYVerificationName(RCVerificationResult result) {
 			}
 			return;
 		}
-		// The SDK selects its store from the validated key; Test Store is debug-only.
+		// The SDK selects its store from the validated key.
 		[sdk setLogLevel:RCLogLevelError];
 		[sdk setLogHandler:^(RCLogLevel level, NSString *message) {
 		}];

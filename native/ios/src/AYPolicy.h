@@ -24,7 +24,7 @@ extern NSString *const AYLeftKind;
 + (nullable NSString *)recoveryTextForPlayer:(NSString *)playerId code:(NSString *)recoveryCode;
 
 /// Returns nil when the configuration is valid, otherwise the Android error code.
-+ (nullable NSString *)configErrorForKey:(NSString *)apiKey player:(NSString *)playerId mode:(NSString *)mode allowTestStore:(BOOL)allowTestStore;
++ (nullable NSString *)configErrorForKey:(NSString *)apiKey player:(NSString *)playerId mode:(NSString *)mode;
 
 /// The invite link contract: https://aamirazeez.com/after-you/link#friend-... or ?c=friend-...
 + (BOOL)validInviteLink:(nullable NSString *)link;

@@ -13,21 +13,18 @@ function Reject([scriptblock]$Action, [string]$Message) {
     Assert-Check $rejected $Message
 }
 try {
-    # The real file: this version has GitHub notes and Play notes, and only the
-    # GitHub text names the Test Store.
+    # The real file: this version has GitHub notes and Play notes.
     $version = Get-ProjectVersion $repository
     $code = Get-AndroidVersionCode $repository $version
     $github = Get-ReleaseNotes $repository '' 'github' '' 0
     $play = Get-ReleaseNotes $repository $version 'play' '' 0
     $store = Get-ReleaseNotes $repository $version 'app_store' '' 0
-    Assert-Check ($github.Contains('RevenueCat Test Store')) 'The GitHub text has the Test Store paragraph.'
-    Assert-Check (!$play.Contains('Test Store') -and !$play.Contains('tester code')) 'The Play text leaves out the Test Store paragraph.'
     Assert-Check (!$store.Contains('Android') -and !$store.Contains('Google Play') -and !$store.Contains('APK')) 'The App Store text never names Android, Google Play or the APK.'
     Assert-Check ($github.StartsWith(($play -split "`n`n")[0])) 'Both texts start with the same first paragraph.'
     Assert-Check (!$github.Contains("`r") -and !$github.Contains("`n`n`n")) 'Paragraphs are separated by one blank line.'
     $sha = 'ab' * 32
     $body = Get-ReleaseNotes $repository $version 'github' $sha 0
-    Assert-Check ($body -ceq ($github + "`n`nVersion: $version ($code).`nAPK: RevenueCat Test Store.`nSHA-256: $sha")) 'The GitHub release body ends with the version, code and checksum.'
+    Assert-Check ($body -ceq ($github + "`n`nVersion: $version ($code).`nSHA-256: $sha")) 'The GitHub release body ends with the version, code and checksum.'
     Reject { Get-ReleaseNotes $repository $version 'play' $sha 0 } 'The Play text never gets the APK footer.'
     Reject { Get-ReleaseNotes $repository $version 'github' 'ABC' 0 } 'A malformed checksum is refused.'
     Reject { Get-ReleaseNotes $repository '99.0.0' 'github' '' 0 } 'A version with no entry is refused.'
@@ -51,7 +48,7 @@ try {
     Assert-Check ((Get-ReleaseNotes $fixture '' 'github' '' 0) -ceq "Both builds.`n`nAndroid words.`n`nHidden on iOS.`n`nGitHub only.") 'GitHub keeps its own and shared paragraphs.'
     Assert-Check ((Get-ReleaseNotes $fixture '' 'play' '' 0) -ceq "Both builds.`n`nAndroid words.`n`nHidden on iOS.`n`nPlay only.") 'Play keeps its own and shared paragraphs.'
     Assert-Check ((Get-ReleaseNotes $fixture '' 'app_store' '' 0) -ceq "Both builds.`n`niPhone words.") 'The App Store text uses the iOS wording and drops empty ones.'
-    Assert-Check ((Get-ReleaseNotes $fixture '' 'github' $sha 0).EndsWith("Version: 1.2.3 (77).`nAPK: RevenueCat Test Store.`nSHA-256: $sha")) 'The version code comes from the Android preset.'
+    Assert-Check ((Get-ReleaseNotes $fixture '' 'github' $sha 0).EndsWith("Version: 1.2.3 (77).`nSHA-256: $sha")) 'The version code comes from the Android preset.'
     Assert-Check ((Get-ReleaseNotes $fixture '1.2.3' 'github' $sha 70).Contains('Version: 1.2.3 (70).')) 'An explicit version code wins.'
     # The command line writes UTF-8 without a byte order mark.
     $out = Join-Path $fixture 'notes.txt'

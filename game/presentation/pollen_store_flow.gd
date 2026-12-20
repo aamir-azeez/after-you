@@ -6,7 +6,7 @@ extends Node
 ## sells only while the server has this store's bundles on (POLLEN_BUNDLES on
 ## Play, POLLEN_BUNDLES_APP_STORE on iPhone, never without the shop) and the
 ## build sells them (a Google Play or App Store build with its store key:
-## services/pollen_surfaces.gd bundles_visible). The Test Store build and a free
+## services/pollen_surfaces.gd bundles_visible). The GitHub APK and a free
 ## iPhone build never open it. On iPhone the prices load, and Buy opens Apple's
 ## sheet, only after this run's capabilities read (Main._read_store_support).
 ##

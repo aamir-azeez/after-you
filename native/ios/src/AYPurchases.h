@@ -7,8 +7,8 @@ typedef void (^AYPurchaseError)(NSString *requestId, NSString *operation, NSStri
 typedef void (^AYPurchaseCustomer)(NSString *payloadJson);
 
 /// RevenueCat on iOS with the Android bridge's contract: the same operations, payload schema 1,
-/// and no receipt, transaction or original customer ID passed to GDScript. Modes: "app_store"
-/// (appl_ key) in every build, "test_store" (test_ key) in debug builds only. The SDK is
+/// and no receipt, transaction or original customer ID passed to GDScript. Mode: "app_store"
+/// (appl_ key). The SDK is
 /// reached through the Objective-C runtime and linked only when a store is configured;
 /// without it every request fails with "not_configured". Main queue only.
 @interface AYPurchases : NSObject

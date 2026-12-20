@@ -32,7 +32,7 @@ const SERVER := "https://pollen-surfaces.example.test"
 const TESTER_ONLY := {"purchase_mode": "tester_only", "entitlement_id": "full_journey", "revenuecat_public_key": ""}
 const APP_STORE := {"purchase_mode": "app_store", "entitlement_id": "full_journey_play", "revenuecat_public_key": "appl_synthetic_key"}
 const APP_STORE_NO_KEY := {"purchase_mode": "app_store", "entitlement_id": "full_journey_play", "revenuecat_public_key": ""}
-const TEST_STORE := {"purchase_mode": "test_store", "entitlement_id": "full_journey", "revenuecat_public_key": "test_synthetic_key"}
+const GITHUB := {"purchase_mode": "github", "entitlement_id": "full_journey", "revenuecat_public_key": ""}
 const GOOGLE_PLAY := {"purchase_mode": "google_play", "entitlement_id": "full_journey_play", "revenuecat_public_key": "goog_synthetic_key"}
 
 var checks := 0
@@ -274,17 +274,16 @@ const EARN_AND_WEAR := {"earning": true, "wallet": true, "wardrobe": true, "shop
 func _rule() -> void:
 	for platform: String in ["", PlatformSupport.ANDROID]:
 		PlatformSupport.override_platform = platform
-		for config: Dictionary in [TESTER_ONLY, APP_STORE, APP_STORE_NO_KEY, TEST_STORE, GOOGLE_PLAY, {}]:
+		for config: Dictionary in [TESTER_ONLY, APP_STORE, APP_STORE_NO_KEY, GITHUB, GOOGLE_PLAY, {}]:
 			_check(_parts(PollenSurfaces.for_configuration(config)) == EVERY_PART, "%s shows every Pollen part (%s)" % [platform if not platform.is_empty() else "desktop", config.get("purchase_mode", "no config")])
 	PlatformSupport.override_platform = PlatformSupport.IOS
 	for config: Dictionary in [TESTER_ONLY, GOOGLE_PLAY, APP_STORE_NO_KEY, {}]:
 		_check(Purchases.paid_content_hidden(config), "iOS hides paid content with %s" % config.get("purchase_mode", "no config"))
 		_check(_parts(PollenSurfaces.for_configuration(config)) == EARN_AND_WEAR, "iOS selling nothing (%s) earns, keeps the balance and the Wardrobe, and hides the shop and Full Journey" % config.get("purchase_mode", "no config"))
-	for config: Dictionary in [APP_STORE, TEST_STORE]:
-		_check(_parts(PollenSurfaces.for_configuration(config)) == EVERY_PART, "iOS with a store (%s) shows every part" % config.purchase_mode)
-	# Bundles: a Google Play or App Store build with its key, never the Test Store or a build without a key.
+	_check(_parts(PollenSurfaces.for_configuration(APP_STORE)) == EVERY_PART, "iOS with a store shows every part")
+	# Bundles: a Google Play or App Store build with its key, never the GitHub APK or a build without a key.
 	_check(PollenSurfaces.for_configuration(APP_STORE).bundles_visible(), "The App Store build sells bundles")
-	for config: Dictionary in [TEST_STORE, APP_STORE_NO_KEY, TESTER_ONLY]:
+	for config: Dictionary in [GITHUB, APP_STORE_NO_KEY, TESTER_ONLY]:
 		_check(not PollenSurfaces.for_configuration(config).bundles_visible(), "iOS %s sells no bundles" % config.get("purchase_mode"))
 	# The server's answer for the signed-in player (services/store_support.gd): unknown and on show, off holds every paid part.
 	var support: RefCounted = StoreSupport.new(_path("store-support"))

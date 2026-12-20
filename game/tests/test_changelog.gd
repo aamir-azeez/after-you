@@ -72,12 +72,10 @@ func _text_rules() -> void:
 
 func _channels() -> void:
 	var raw := Changelog.parse(FileAccess.get_file_as_string(Changelog.PATH))
-	var store_words := ["Test Store", "tester", "APK", "RevenueCat"]
+	var store_words := ["tester", "APK", "RevenueCat"]
 	var platform_words := ["Android", "Google Play", "Play Store", "APK", "Play Console"]
 	PlatformSupport.override_platform = PlatformSupport.ANDROID
-	var github := _all_text(Changelog.for_channel(raw, Changelog.GITHUB))
 	var play := _all_text(Changelog.for_channel(raw, Changelog.PLAY))
-	_check(github.contains("RevenueCat Test Store"), "GitHub builds show the Test Store note")
 	for word: String in store_words:
 		_check(not play.containsn(word), "Google Play builds never mention: " + word)
 	PlatformSupport.override_platform = PlatformSupport.IOS
@@ -87,7 +85,7 @@ func _channels() -> void:
 	_check(Changelog.channel({"purchase_mode": "google_play"}) == Changelog.APP_STORE, "An iOS build is always the App Store build")
 	PlatformSupport.override_platform = PlatformSupport.ANDROID
 	_check(Changelog.channel({"purchase_mode": "google_play"}) == Changelog.PLAY, "A Google Play build reads the Play notes")
-	for mode: String in ["test_store", "tester_only", ""]:
+	for mode: String in ["github", "tester_only", ""]:
 		_check(Changelog.channel({"purchase_mode": mode}) == Changelog.GITHUB, "A %s build reads the GitHub notes" % mode)
 	_check(Changelog.channel({"purchase_mode": "app_store"}) == Changelog.APP_STORE, "The App Store purchase mode reads the App Store notes")
 	PlatformSupport.override_platform = ""
@@ -131,7 +129,7 @@ func _highlights() -> void:
 ## Highlights show on every build, so they never name a store, a platform or a
 ## test build; the archived ones keep the same rules.
 func _highlight_rules(entries: Array) -> void:
-	var banned := ["Test Store", "tester", "APK", "RevenueCat", "Android", "Google Play", "Play Store", "iOS", "iPhone", "App Store", "GitHub"]
+	var banned := ["tester", "APK", "RevenueCat", "Android", "Google Play", "Play Store", "iOS", "iPhone", "App Store", "GitHub"]
 	for entry: Dictionary in entries:
 		var lines: Array = entry.highlights
 		_check(lines.size() >= 1 and lines.size() <= Changelog.MAX_HIGHLIGHTS, "%s has one to %d highlights" % [entry.version, Changelog.MAX_HIGHLIGHTS])

@@ -32,7 +32,7 @@ try {
                 $writer = [IO.StreamWriter]::new($entry.Open())
                 try {
                     $value = $play.Clone()
-                    if ($packaged -eq 'stale') { $value.purchase_mode = 'test_store' }
+                    if ($packaged -eq 'stale') { $value.purchase_mode = 'github' }
                     $writer.Write(($value | ConvertTo-Json))
                 } finally { $writer.Dispose() }
                 if ($packaged -eq 'duplicate') { $zip.CreateEntry('base/assets/app_config.json') | Out-Null }
@@ -48,7 +48,7 @@ try {
     Reject { Get-AndroidBuildConfig -Repository $repository -ConfigPath $configPath -Configuration Debug -ExportFormat AAB } 'Debug bundle accepted.'
     Reject { Get-AndroidBuildConfig -Repository $repository -ConfigPath (Join-Path $repository 'game/app_config.json') -Configuration Release -ExportFormat AAB } 'Private config accepted inside source.'
     foreach ($invalid in @(
-        @{purchase_mode='test_store'; revenuecat_public_key='test_synthetic_public_key'},
+        @{purchase_mode='github'; revenuecat_public_key='goog_synthetic_public_key'},
         @{purchase_mode='google_play'; revenuecat_public_key='test_synthetic_public_key'},
         @{purchase_mode='google_play'; revenuecat_public_key='sk_synthetic_secret_key'},
         @{api_base_url='http://example.invalid'},
@@ -83,39 +83,32 @@ try {
         Write-Config $candidate
         Reject { Get-AndroidBuildConfig -Repository $repository -ConfigPath $configPath -Configuration Debug -ExportFormat APK } 'Invalid tester-only configuration accepted for Debug APK.'
     }
-    $testStore = @{api_base_url='https://example.invalid'; entitlement_id='full_journey'; purchase_mode='test_store'; revenuecat_public_key='test_synthetic_public_key'}
-    Write-Config $testStore
+    $github = @{api_base_url='https://example.invalid'; entitlement_id='full_journey'; purchase_mode='github'; revenuecat_public_key=''}
+    Write-Config $github
     Copy-Item -LiteralPath $configPath -Destination (Join-Path $repository 'game/app_config.json') -Force
-    # The GitHub Test Store APK is a non-debuggable Release APK from an explicit private configuration.
-    $privateTestStore = Get-AndroidBuildConfig -Repository $repository -ConfigPath $configPath -Configuration Release -ExportFormat APK
-    Assert-Check ($privateTestStore.purchase_mode -ceq 'test_store' -and $privateTestStore.revenuecat_public_key -ceq 'test_synthetic_public_key') 'Explicit Test Store Release APK rejected.'
-    Assert-Check ((Get-AndroidTestStoreFlag $privateTestStore) -ceq 'true') 'The Test Store build does not turn on the native Test Store flag.'
-    Reject { Get-AndroidBuildConfig -Repository $repository -Configuration Release -ExportFormat APK } 'Test Store Release APK accepted implicit source configuration.'
+    # The GitHub APK is a non-debuggable Release APK with no store key, from an explicit private configuration.
+    $privateGithub = Get-AndroidBuildConfig -Repository $repository -ConfigPath $configPath -Configuration Release -ExportFormat APK
+    Assert-Check ($privateGithub.purchase_mode -ceq 'github' -and $privateGithub.revenuecat_public_key -ceq '') 'Explicit GitHub Release APK rejected.'
+    Reject { Get-AndroidBuildConfig -Repository $repository -Configuration Release -ExportFormat APK } 'GitHub Release APK accepted implicit source configuration.'
     foreach ($kind in @(@('Debug', 'APK'), @('Debug', 'AAB'), @('Release', 'AAB'), @('Other', 'APK'), @('Release', 'Other'))) {
-        Reject { Get-AndroidBuildConfig -Repository $repository -ConfigPath $configPath -Configuration $kind[0] -ExportFormat $kind[1] } 'Test Store configuration escaped its Release APK boundary.'
+        Reject { Get-AndroidBuildConfig -Repository $repository -ConfigPath $configPath -Configuration $kind[0] -ExportFormat $kind[1] } 'GitHub configuration escaped its Release APK boundary.'
     }
-    Assert-Check ((Get-AndroidTestStoreFlag $play) -ceq 'false' -and (Get-AndroidTestStoreFlag $tester) -ceq 'false') 'A Play or tester build turns on the native Test Store flag.'
-    Reject { Assert-AndroidPluginTestStoreFlag -AarPath $configPath -Expected 'maybe' -JdkPath $fixture } 'An unknown native Test Store flag value was accepted.'
     foreach ($invalid in @(
         @{purchase_mode='google_play'},
-        @{purchase_mode='TEST_STORE'},
+        @{purchase_mode='GITHUB'},
         @{revenuecat_public_key='goog_synthetic_public_key'},
         @{revenuecat_public_key='sk_synthetic_secret_key'},
-        @{revenuecat_public_key='TEST_synthetic_public_key'},
-        @{revenuecat_public_key='test_short'},
-        @{revenuecat_public_key='test_bad key!'},
-        @{revenuecat_public_key=('test_' + ('x' * 252))},
-        @{revenuecat_public_key=''},
+        @{revenuecat_public_key='test_synthetic_public_key'},
         @{revenuecat_public_key=$null},
         @{entitlement_id='full_journey_play'}
     )) {
-        $candidate = $testStore.Clone()
+        $candidate = $github.Clone()
         foreach ($name in $invalid.Keys) { $candidate[$name] = $invalid[$name] }
         Write-Config $candidate
-        Reject { Get-AndroidBuildConfig -Repository $repository -ConfigPath $configPath -Configuration Release -ExportFormat APK } 'Mismatched or malformed Test Store configuration accepted.'
+        Reject { Get-AndroidBuildConfig -Repository $repository -ConfigPath $configPath -Configuration Release -ExportFormat APK } 'Mismatched or malformed GitHub configuration accepted.'
     }
     $client = '123456789012-synthetic0client.apps.googleusercontent.com'
-    foreach ($base in @($play, $testStore)) {
+    foreach ($base in @($play, $github)) {
         $candidate = $base.Clone()
         $candidate.play_games_web_client_id = $client
         Write-Config $candidate

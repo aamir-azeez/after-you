@@ -18,9 +18,8 @@ const StoreCurrency = preload("res://services/store_currency.gd")
 ## Full Journey is sold as a monthly or yearly subscription. The earlier
 ## one-time products stay admitted so anyone who bought them keeps access.
 const PLAY_PRODUCT := "after_you_full_journey"
-const TEST_PRODUCT := "full_journey_lifetime"
+const NO_SUBSCRIPTIONS: Array[String] = []
 const PLAY_SUBSCRIPTIONS: Array[String] = ["after_you_full_journey_monthly", "after_you_full_journey_yearly"]
-const TEST_SUBSCRIPTIONS: Array[String] = ["full_journey_monthly", "full_journey_yearly"]
 ## Store package types in display order, with the billing period each one names.
 const SUBSCRIPTION_PERIODS := {"MONTHLY": "month", "ANNUAL": "year"}
 const PLAY_SUBSCRIPTIONS_URL := "https://play.google.com/store/account/subscriptions?package=com.aamirazeez.afteryou"
@@ -51,16 +50,16 @@ func _ready() -> void:
 	_connect_native()
 
 ## Google Play runs everywhere but iOS (desktop builds stand in for Android), the App Store
-## only on iOS, and RevenueCat's Test Store on both phones.
+## only on iOS. The GitHub APK has no store.
 static func store_enabled(configuration: Dictionary) -> bool:
 	var mode: Variant = configuration.get("purchase_mode")
 	var entitlement: Variant = configuration.get("entitlement_id")
 	if Typed.equal(mode, "google_play"): return Typed.equal(entitlement, "full_journey_play") and not PlatformSupport.is_ios()
 	if Typed.equal(mode, "app_store"): return Typed.equal(entitlement, "full_journey_play") and PlatformSupport.is_ios()
-	return Typed.equal(mode, "test_store") and Typed.equal(entitlement, "full_journey")
+	return false
 
 ## The one rule every paid-content surface asks: true only on iOS while this build sells
-## nothing (no App Store or Test Store configuration, or no store key). App Review rejects
+## nothing (no App Store configuration, or no store key). App Review rejects
 ## locked content that can't be bought, so such a build lists only the free chapters. It
 ## reads the configuration alone, so a screen never redraws mid-session. Android, desktop
 ## and iOS with a store are unchanged. Joining a friend's room is not a paid surface.
@@ -161,12 +160,9 @@ static func entitled_for_configuration(payload: Dictionary, configuration: Dicti
 	# The SDK reports an active subscription through its paid period and any
 	# store grace period, and inactive once it lapses, so no clock check here.
 	if not admitted_product(entry.get("product_id"), configuration): return false
-	if Typed.equal(configuration.get("purchase_mode"), "test_store"):
-		return payload.get("schema_version") == 1 and payload.get("mode") == "test_store" and entry.get("store") == "TEST_STORE"
 	if Typed.equal(configuration.get("purchase_mode"), "app_store"):
 		return payload.get("schema_version") == 1 and payload.get("mode") == "app_store" and entry.get("store") == "APP_STORE"
 	# Promotional reviewer access requires its separate authenticated check.
-	# Test Store receipts never unlock the Google Play configuration.
 	return Typed.equal(payload.get("schema_version"), 1) and Typed.equal(payload.get("mode"), "google_play") and Typed.equal(entry.get("store"), "PLAY_STORE")
 
 ## Google Play subscription IDs can arrive as "product" or "product:base_plan".
@@ -175,13 +171,14 @@ static func store_product(product_id: Variant) -> String:
 
 static func subscription_products(configuration: Dictionary) -> Array[String]:
 	if Typed.equal(configuration.get("purchase_mode"), "app_store"): return APP_STORE_SUBSCRIPTIONS
-	return TEST_SUBSCRIPTIONS if Typed.equal(configuration.get("purchase_mode"), "test_store") else PLAY_SUBSCRIPTIONS
+	if Typed.equal(configuration.get("purchase_mode"), "google_play"): return PLAY_SUBSCRIPTIONS
+	return NO_SUBSCRIPTIONS
 
 static func admitted_product(product_id: Variant, configuration: Dictionary) -> bool:
 	var product := store_product(product_id)
 	if product.is_empty(): return false
 	if Typed.equal(configuration.get("purchase_mode"), "app_store"): return product in APP_STORE_SUBSCRIPTIONS
-	return product == (TEST_PRODUCT if Typed.equal(configuration.get("purchase_mode"), "test_store") else PLAY_PRODUCT) or product in subscription_products(configuration)
+	return product == PLAY_PRODUCT or product in subscription_products(configuration)
 
 ## Why hosting a Full Journey chapter is locked: "" when it is open, otherwise
 ## HOSTING_NEEDS_FULL_JOURNEY. The one rule every hosting lock and its message read.

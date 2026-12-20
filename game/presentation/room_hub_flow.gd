@@ -452,7 +452,7 @@ func known_rooms() -> Dictionary:
 ## Chapter picker entries for Play with a friend. The hub lists offered chapters
 ## and hosts them; once the server's chapters are known, a chapter it cannot
 ## create is tagged unavailable online.
-## Locks follow hosting access, which a Test Store purchase alone does not give.
+## Locks follow hosting access, which the GitHub APK never gives (it sells nothing).
 ## A build that sells nothing lists only the free chapters to host; joining a
 ## friend's room by code is unchanged. A chapter the chain has not reached
 ## (services/chapter_unlocks.gd) is locked with its reason ("unlock_reason"),

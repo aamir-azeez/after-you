@@ -47,7 +47,7 @@ class AfterYouIOSExport extends EditorExportPlugin:
 	static func store_configured() -> bool:
 		var config: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://app_config.json"))
 		if not config is Dictionary: return false
-		return str(config.get("purchase_mode", "")) in ["app_store", "test_store"] and not str(config.get("revenuecat_public_key", "")).is_empty()
+		return str(config.get("purchase_mode", "")) == "app_store" and not str(config.get("revenuecat_public_key", "")).is_empty()
 
 	## app_config.json "game_center_enabled": true, set only once the App ID has the Game Center capability.
 	static func game_center_configured() -> bool:

@@ -72,8 +72,6 @@ If the chapter is a shared Full Journey chapter, then only the host requires the
 <details>
 <summary><strong>GitHub demo & tester builds</strong></summary>
 
-A RevenueCat Test Store APK is included in the GitHub release. You can make a trial purchase without using real money. This build includes premium solo play for test purchases. Test purchases are not transferred to Google Play.
-
 [Latest APK & checksums](https://github.com/aamir-azeez/after-you/releases/latest)
 
 </details>
