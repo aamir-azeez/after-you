@@ -2894,7 +2894,6 @@ const SHARED_REPLAY_COLLECTION_56EB8B13F662 := "Failed to read replay list. Noth
 # Shared replay collection labels and errors — Status or error (ready owner)
 const SHARED_REPLAY_COLLECTION_B8854381546B := "A compatible app is required for the saved replay list."
 # Shared replay collection labels and errors — Status or error (ready owner)
-const SHARED_REPLAY_COLLECTION_62B26750A2CB := "The replay list saved was not verified."
 # Shared replay collection labels and errors — Status or error (refresh rooms)
 const SHARED_REPLAY_COLLECTION_6599B5A786DB := "The list of shared rooms could not be understood."
 # Shared replay collection labels and errors — Status or error (refresh memories)
@@ -3639,7 +3638,6 @@ const TEXT := {
 	"safety_client.c000d9b0ccae": SAFETY_CLIENT_C000D9B0CCAE,
 	"shared_replay_collection.56eb8b13f662": SHARED_REPLAY_COLLECTION_56EB8B13F662,
 	"shared_replay_collection.b8854381546b": SHARED_REPLAY_COLLECTION_B8854381546B,
-	"shared_replay_collection.62b26750a2cb": SHARED_REPLAY_COLLECTION_62B26750A2CB,
 	"shared_replay_collection.6599b5a786db": SHARED_REPLAY_COLLECTION_6599B5A786DB,
 	"shared_replay_collection.a28f454ef942": SHARED_REPLAY_COLLECTION_A28F454EF942,
 	"shared_replay_collection.9d9e39d6ba85": SHARED_REPLAY_COLLECTION_9D9E39D6BA85,
