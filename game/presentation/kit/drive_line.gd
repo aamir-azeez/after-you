@@ -43,6 +43,15 @@ const RATIO := 3.0
 ## A bend's cog body reaches this far back from its apex, and the post by the run coming in stands this far from it.
 const CORNER_REACH := 0.30
 const CORNER_POST := 0.40
+## The shaft's end reaches this far (m) past its first post, and the pad's yoke stands this far along it from the end.
+const TAIL := 0.45
+const YOKE_AT := 0.15
+## The yoke's eye stands this far (m) toward the pad from the shaft's axis, the pad arm's eye this far in from its edge,
+## and the tie rod's radius (model drive_line.py).
+const YOKE_EYE := 0.34
+const ARM_EYE := 0.03
+const ARM_HEIGHT := 0.8
+const TIE_R := 0.028
 ## A post's saddle stands this far (m) out of its leg, toward the side its model faces (model drive_line.py).
 const SADDLE_OUT := 0.08
 ## One shaft tile laid per this many metres (the model is one metre, stretched to fit).
@@ -89,7 +98,7 @@ static func colors_of(look: Dictionary) -> Dictionary:
 	colors["rope"] = (look.rope as Color).darkened(0.25)
 	return colors
 
-## A drive laid from `data` under `parent`. `ctx`: "pad" (the pad's floor point), "mount" (the wheel's axle_mount()).
+## A drive laid from `data` under `parent`. `ctx`: "pad" (the pad's floor point), "pad_half" (half its board, m), "mount" (the wheel's axle_mount()).
 static func build(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary) -> RefCounted:
 	var line: RefCounted = load("res://presentation/kit/drive_line.gd").new()
 	line._make(data, ctx, parent, colors)
@@ -102,6 +111,7 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	parent.add_child(root)
 	var pad: Vector3 = ctx.pad
 	_base = pad.y
+	var half: float = ctx.pad_half
 	var mount: Dictionary = ctx.mount
 	var out: Vector3 = mount.out
 	var apex: Vector3 = (mount.at as Vector3) + out * GEAR_REACH
@@ -137,8 +147,29 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	# bearings (no post stands on the floor out there).
 	_part("drive_pinion", apex, _yaw(east), "z", RATIO)
 	if last.kind == "bend": _run(onward_start, apex + east * PINION_REACH)
+	_pad_link(supports[0], _axis(supports[0], supports[1]), pad, half)
 	reach = maxf(reach, Vector2(apex.x, apex.z).distance_to(Vector2(pad.x, pad.z)))
 	if data.has("pulley"): _rope(data.pulley, apex, out)
+
+## The pad's link to the line: its own lever on the board's frame edge (inside the board's footprint), an upright rod
+## from it and a tie rod overhead to a yoke on the shaft's end, which reaches a little past the first post. Press the pad
+## and the arm pulls the line.
+func _pad_link(first: Vector3, dir: Vector3, pad: Vector3, half: float) -> void:
+	var toward := _axis(first, pad)
+	var out := -toward
+	var tail := first - dir * TAIL
+	_run(tail, first)
+	var yoke_at := tail + dir * YOKE_AT
+	var yoke := Models.still(MODEL, "drive_yoke", _colors, root, false)
+	yoke.transform = Transform3D(Basis(Vector3.UP, atan2(toward.x, toward.z)), yoke_at)
+	_note("drive_yoke", yoke)
+	# The arm stands on the frame edge level with the yoke (kept off the board's corners).
+	var slide := clampf((yoke_at - pad).dot(dir), -(half - 0.06), half - 0.06)
+	var edge := Vector3(pad.x, _base, pad.z) + dir * slide + out * half
+	var arm := Models.still(MODEL, "drive_pad_arm", _colors, root, false)
+	arm.transform = Transform3D(Basis(Vector3.UP, atan2(-out.z, out.x)), edge)
+	_note("drive_pad_arm", arm)
+	_stick("DriveTie", edge - out * ARM_EYE + Vector3(0, ARM_HEIGHT, 0), yoke_at + toward * YOKE_EYE, _colors.wood, TIE_R)
 
 ## The feed's waypoints as nodes {"kind": "post", "bend" or "start", "p": where}, at the shaft's height.
 func _nodes(points: Array, apex: Vector3) -> Array[Dictionary]:
@@ -169,10 +200,10 @@ func _rope(pulley: Array, apex: Vector3, out: Vector3) -> void:
 	toggle.position = down - Vector3(0, DROP, 0)
 	_note("drive_toggle", toggle)
 
-## A straight rope from `a` to `b`.
-func _stick(node_name: String, a: Vector3, b: Vector3) -> void:
+## A straight rope (or, with a colour and radius, a rod) from `a` to `b`.
+func _stick(node_name: String, a: Vector3, b: Vector3, color: Color = Color.TRANSPARENT, radius: float = ROPE_R) -> void:
 	var span := b - a
-	var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", ROPE_R, span.length(), ROPE_R), Primitives.shared_material(_colors.rope), a + span / 2.0, root)
+	var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", radius, span.length(), radius), Primitives.shared_material(color if color.a > 0.0 else _colors.rope), a + span / 2.0, root)
 	rope.name = node_name
 	rope.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
 	_note(node_name, rope)

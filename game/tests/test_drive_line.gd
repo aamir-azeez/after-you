@@ -13,6 +13,8 @@ const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const DriveLine = preload("res://presentation/kit/drive_line.gd")
 const Placement = preload("res://content/dressing/placement.gd")
 const PropRules = preload("res://presentation/kit/prop_rules.gd")
+const LevelLayout = preload("res://services/level_layout.gd")
+const Pad = preload("res://presentation/kit/pieces/pad.gd")
 const Runtime = preload("res://core/physical/runtime.gd")
 ## A part within this far (m) over a floor stands on it (a shaft at 0.8 m, a gear on the axle do not).
 const ON_FLOOR := 0.1
@@ -95,14 +97,26 @@ func _run() -> void:
 func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 	var view := Placement.stage_view("the-falls@1", "the-old-mill", level)
 	var body := float(Runtime.PLAYER_RADIUS) / 100.0
+	# The pad's own board is floor pips already step on: its lever may lie inside that footprint, nothing else may.
+	var board := Rect2()
+	for spot: Dictionary in LevelLayout.spots(view):
+		if str(spot.id) == "gate-board":
+			var half := Pad.board_half(float(spot.radius_cm) / 100.0)
+			board = Rect2(Vector2(float(spot.position_cm[0]), float(spot.position_cm[1])) / 100.0 - Vector2.ONE * half, Vector2.ONE * half * 2.0)
 	var stood := 0
+	var on_board := 0
 	for part: Dictionary in line.stands:
 		var rect: Rect2 = part.rect
+		if part.name == "drive_pad_arm":
+			on_board += 1
+			_check(board.grow(0.005).encloses(rect), "The pad's lever lies wholly on the pad board %s (%s)" % [board, rect])
+			continue
 		for space: Dictionary in PropRules.walkable(view):
 			var top := float(space.y) + float(space.rise)
 			if float(part.low) > top + ON_FLOOR or float(part.high) < float(space.y): continue
 			stood += 1
 			_check(not (space.rect as Rect2).grow(body).intersects(rect.grow(-0.005)), "%s at %s stands clear of %s" % [part.name, rect, space.name])
+	_check(on_board == 1, "The pad has its own lever on its board")
 	_check(stood >= 4, "The drive's floor posts were found (%d) to be checked" % stood)
 
 func _check(ok: bool, what: String) -> void:

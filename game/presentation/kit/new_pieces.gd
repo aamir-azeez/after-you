@@ -52,6 +52,7 @@ const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
+const Pad = preload("res://presentation/kit/pieces/pad.gd")
 ## A brake rope's colour, radius and the brass eye it ties on (m).
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 ## The water in a filled pan.
@@ -277,7 +278,7 @@ func _build_drives() -> void:
 		if pad == null or entry.is_empty() or not entry.lift: continue
 		var mount: Dictionary = entry.piece.axle_mount()
 		if mount.is_empty(): continue
-		var line: RefCounted = DriveLine.build(data, {"pad": pad.at, "mount": mount}, _world.terrain, DriveLine.colors_of(ControlLinks.look_of(_world)))
+		var line: RefCounted = DriveLine.build(data, {"pad": pad.at, "pad_half": Pad.board_half(pad.radius), "mount": mount}, _world.terrain, DriveLine.colors_of(ControlLinks.look_of(_world)))
 		_drives.append({"line": line, "lift": entry.piece})
 		# The drive is the pad's link to the wheel: no pipe is drawn for it.
 		for stop: String in entry.stops: _shown.append([str(data.from), stop])
