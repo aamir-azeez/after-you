@@ -614,6 +614,17 @@ func _real_ui_flow() -> void:
 	var board_line: Control = preview.find_child("BoardStatusLine",true,false)
 	var board_words: Label = board_line.find_child("BoardStatusText",true,false) if board_line != null else null
 	_check(board_line != null and board_line.visible and board_words.text==preload("res://presentation/player_copy.gd").BOARD_LINE_OFF,"The finished room's card says where its time stands (this server has no leaderboards)")
+	# Replays on the finished room plays it, even when a focus-out never got its focus-in (a popup over the end card).
+	var replays_button := _button_named(preview,"Replays")
+	_check(replays_button != null and replays_button.is_visible_in_tree(),"The finished room offers a visible Replays button")
+	if replays_button != null:
+		preview.backgrounded = true
+		preview.replay_pair_index = -1
+		replays_button.pressed.emit()
+		await process_frame
+		_check(preview.mode=="replay" and preview.replay_pair_index==0 and not preview.backgrounded,"Tapping Replays on the finished room plays it after a stale focus-out (mode %s)" % preview.mode)
+		preview._show_ready()
+		await process_frame
 	var writes := store.writes
 	preview.replay_pair_index = 0
 	preview._play_collection_pair()
