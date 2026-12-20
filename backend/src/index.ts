@@ -6,6 +6,7 @@ import { PHOTO_PURGE_PREFIX, routePhotoPurge } from "./photo-purge-routes";
 import { JSON_HEADERS, errorResponse, json, result, bearerDigest } from "./http";
 import { flags } from "./flags";
 import { APP } from "./config";
+import { requestLogLine, shouldLog } from "./request-log";
 import { ApiError, ID_PATTERN, SECRET_PATTERN, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, exactKeys, integer, inviteRoomId, legacySimulationVersion, newInvite, object, parseInvite, randomToken, recording, text, type RoomSnapshot, unwrap } from "./protocol";
 import { entitlement } from "./entitlement";
 import { requireHostAccess } from "./v2/host-access";
@@ -106,7 +107,16 @@ async function ensurePremium(snapshot: RoomSnapshot, nextLevel: boolean, env: En
   await requireHostAccess(snapshot.host_id, env);
 }
 export default {
+  /** One privacy-safe log line per request: method, templated path, status, ApiError code, duration. Nothing else is ever logged. */
   async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
+    const started = Date.now(); const seen: { code?: string } = {};
+    const response = await handle(request, env, ctx, seen);
+    if (shouldLog(response.status, Math.random())) console.log(JSON.stringify(requestLogLine(request.method, new URL(request.url).pathname, response.status, seen.code, Date.now() - started)));
+    return response;
+  }
+} satisfies ExportedHandler<Env>;
+async function handle(request: Request, env: Env, ctx: ExecutionContext | undefined, seen: { code?: string }): Promise<Response> {
+  {
     try {
       const url = new URL(request.url); const path = url.pathname;
       const policy = publicPolicy(request, env); if (policy) return policy;
@@ -312,7 +322,8 @@ export default {
       throw new ApiError(404, "not_found");
     } catch (error) {
       // Never log request bodies, credentials, invite codes or upstream error payloads.
+      seen.code = error instanceof ApiError ? error.code : "unexpected";
       return errorResponse(error);
     }
   }
-} satisfies ExportedHandler<Env>;
+}
