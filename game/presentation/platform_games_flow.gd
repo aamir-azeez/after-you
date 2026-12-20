@@ -151,7 +151,7 @@ func _open_offer(platform: Node) -> void:
 		accepted[0] = true
 		# Started before the close, so a tap waiting on the answer finds it under way.
 		_accept(platform)
-		modal.close(), PlayerCopy.PLATFORM_GAMES_NOT_NOW)
+		modal.close(), PlayerCopy.PLATFORM_GAMES_NOT_NOW, false, true)
 	modal.closed.connect(func() -> void:
 		if not accepted[0]: platform.decline_offer()
 		_offer_answered.emit(accepted[0]))
@@ -347,7 +347,7 @@ func _ask_sign_in(platform: Node) -> bool:
 		var accepted := [false]
 		modal.add_actions(PlayerCopy.PLATFORM_GAMES_SIGN_IN, func() -> void:
 			accepted[0] = true
-			modal.close(), PlayerCopy.PLATFORM_GAMES_NOT_NOW)
+			modal.close(), PlayerCopy.PLATFORM_GAMES_NOT_NOW, false, true)
 		modal.closed.connect(func() -> void: _sign_in_answered.emit(accepted[0]))
 	return await _sign_in_answered
 

@@ -10,6 +10,7 @@ import type { DuelExtraAnswer, DuelWinAnswer } from "../pollen/duel-pay";
 import { publicDuelsChosen, publicOpenTo, type DuelBlock, type MemberState } from "../leaderboards/member";
 import { termsCovered, termsVersion } from "../public-policy";
 import { SAFETY_REPORT_REASONS, type SafetyReport } from "../safety";
+import { OPERATOR_TARGET, resolveOperatorPlayer } from "../operator-players";
 import { DUEL_REQUEST_PREFIX, requestFriend } from "../friends-routes";
 import { isFinal, type Duel } from "./model";
 import { lastingAnswer, type ShownHeld } from "./payout-receipt";
@@ -45,15 +46,6 @@ export function publicDuelsCapability(request: Request, env: ServerVars, header:
 export type Seated = { party: PartyState; member: MemberState };
 const read = async (env: Env, id: string, now: number, look?: Look): Promise<Seated> => (await party(env, id).publicRead(now, look)) as unknown as Seated;
 
-/**
- * The one naming rule for players the match queue brings together (queue/routes.ts, and the masks that carry it,
- * v2/public-room.ts): a friend sees a friend's name; anyone else sees it only while the player chose to show it to
- * players they don't know, else null (the phone's "A player" or generated name). `name` is the player's stored name,
- * checked again against the name rules and the block list.
- */
-export function seenName(friends: boolean, member: Pick<MemberState, "show_name">, name: string | null | undefined): string | null {
-  return friends || member.show_name ? shownName(name) : null;
-}
 
 export type Team = { players: string[]; rows: Seated[]; looks: (Look | undefined)[];
   /** Everyone the joiners blocked or who blocked them: their own block lists and the rows' `blocked_by`. */
@@ -217,7 +209,7 @@ export async function countReport(env: Env, reporter: string, target: string, no
   await party(env, target).publicReport(reporter, now);
 }
 
-/** A changed name or name choice reaches the labels on the player's public duels (leaderboards/members.ts syncMemberName). */
+/** A changed name reaches the labels on the player's public duels (leaderboards/members.ts syncMemberName). */
 export async function relabelPlayer(env: Env, player: string, label: string | null, now: number): Promise<void> {
   const refs = (await party(env, player).partyRead(now)).duels.filter(ref => ref.public);
   await byBoard(refs, (board, ids) => duelsAt(env, board).publicPlayer(player, ids, label));
@@ -247,7 +239,7 @@ async function friend(env: Env, request: Request, player: string, board: string,
   return { schema_version: 1, sent: true };
 }
 
-const UNPAUSE_PATH = /^\/operator\/safety\/players\/([A-Za-z0-9_-]{22})\/public-unpause$/;
+const UNPAUSE_PATH = new RegExp(`^/operator/safety/players/(${OPERATOR_TARGET})/public-unpause$`);
 /**
  * POST /operator/safety/players/<id>/public-unpause, after requireOperator: clears a public duels pause and the reports
  * behind it (or, with hold: true, keeps it with no end). Safe to repeat. Null for any other path.
@@ -258,12 +250,13 @@ export async function routePublicPauseOperator(request: Request, path: string, e
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const body = await boundedJson(request, 1024);
   if (!isObject(body) || body.schema_version !== 1 || Object.keys(body).some(key => key !== "schema_version" && key !== "hold") || (body.hold !== undefined && body.hold !== true)) throw new ApiError(400, "invalid_safety_request");
+  const player = await resolveOperatorPlayer(env, match[1]);
   // `hold: true` keeps the pause with no end instead of lifting it.
   if (body.hold) {
-    const held = (await party(env, match[1]).holdPublicPause()) as unknown as MemberState;
+    const held = (await party(env, player).holdPublicPause()) as unknown as MemberState;
     return { schema_version: 1, held: !!held.public_held };
   }
-  await party(env, match[1]).clearPublicPause();
+  await party(env, player).clearPublicPause();
   return { schema_version: 1, unpaused: true };
 }
 
@@ -276,7 +269,8 @@ async function setSwitch(env: Env, player: string, input: unknown): Promise<unkn
   if (typeof body.on !== "boolean") throw new ApiError(400, "invalid_duel_request");
   if (body.on && !(await env.SAFETY_PROFILES.getByName(player).terms(player, termsVersion(env))).accepted) throw new ApiError(403, "terms_acceptance_required");
   const state = (await party(env, player).setPublicDuels(body.on)) as unknown as MemberState;
-  return { schema_version: 1, on: publicDuelsChosen(state), show_name: state.show_name, paused: !!state.public_paused, ...(state.public_warned_at ? { warned_at: state.public_warned_at } : {}) };
+  // `show_name: true`: phones before 0.9.1 require the field (their old name switch); nothing reads it now.
+  return { schema_version: 1, on: publicDuelsChosen(state), show_name: true, paused: !!state.public_paused, ...(state.public_warned_at ? { warned_at: state.public_warned_at } : {}) };
 }
 
 /** The players' pointers to a public duel the queue just made (as addRefs, one Member request each). */
@@ -319,7 +313,8 @@ export async function routePublicDuels(request: Request, path: string, player: s
 export function publicLobby(env: Env, player: string, members: readonly (MemberState | null)[] | undefined, intact: boolean, duels: readonly Duel[]): { public?: Record<string, unknown> } {
   if (!publicDuelsOn(env) || !members?.[0]) return {};
   const [mine, theirs] = [members[0], intact ? members[1] ?? null : null];
-  return { public: { version: 1, on: publicDuelsChosen(mine), show_name: mine.show_name, partner_on: theirs ? publicOpenTo(theirs) : null, paused: !!mine.public_paused, ...(mine.public_warned_at ? { warned_at: mine.public_warned_at } : {}),
+  // `show_name: true` as in setSwitch.
+  return { public: { version: 1, on: publicDuelsChosen(mine), show_name: true, partner_on: theirs ? publicOpenTo(theirs) : null, paused: !!mine.public_paused, ...(mine.public_warned_at ? { warned_at: mine.public_warned_at } : {}),
     running: openDuels(duels, [player]), rules: rulesNoted(env, mine), partner_rules: theirs ? rulesNoted(env, theirs) : null } };
 }
 

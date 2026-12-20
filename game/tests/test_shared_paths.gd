@@ -278,9 +278,10 @@ const WRITES := {
 	"res://services/friend_presence.gd": [2, "unkeyed: sets online or offline"],
 	"res://services/friend_room_events_client.gd": [3, "unkeyed: the publication keeps its own id across launches; acks and alert switches set a state"],
 	"res://services/friends_client.gd": [5, "unkeyed: each names the request or friend code it acts on"],
+	"res://services/profile_client.gd": [2, "unkeyed: the profile read repeats safely, and a repeated Add friend from an overview is one request (the server accepts a request already waiting)"],
 	"res://services/hard_room_client.gd": [1, "keyed: the hard reset"],
 	"res://services/history_sync.gd": [6, "unkeyed: parts go by room and position; acks, wants and send-backs of turn copies name the hashes they carry and repeat safely"],
-	"res://services/leaderboard_client.gd": [3, "unkeyed: PUT sets the name switch; a report names its entry; a room's run post names its room and the board takes a run once (known)"],
+	"res://services/leaderboard_client.gd": [2, "unkeyed: a report names its entry; a room's run post names its room and the board takes a run once (known)"],
 	"res://services/photo_transfer_client.gd": [3, "keyed: sessions and restore acks"],
 	"res://services/platform_games/platform_link_client.gd": [5, "keyed: link and restore; unlink sets a state"],
 	"res://services/pollen_client.gd": [2, "unkeyed: each claim names its room and recording, which pay once"],
@@ -310,7 +311,6 @@ const LEADERBOARD_ICON_FILE := "podium.svg"
 const OLD_LEADERBOARD_ICON := "whats_new/star.svg"
 const LEADERBOARD_ICON_SURFACES := {
 	"res://presentation/home_menu.gd": "the Leaderboards button left of the settings cog",
-	"res://presentation/settings_rows.gd": "the Show my name on leaderboards row",
 	"res://presentation/duels/duels_screen.gd": "the lobby's Race a recorded run row, which picks from the board",
 	"res://presentation/duels/duel_ghost_page.gd": "each chapter's Top 10 button",
 	"res://presentation/duels/duel_race_picker.gd": "the top 10 picker's heading",
@@ -609,6 +609,7 @@ func _initialize() -> void:
 	_hops()
 	_hands()
 	_unread_dots()
+	_check_cross()
 	_contact_shadows()
 	_fades()
 	_music()
@@ -864,8 +865,7 @@ func _switches() -> void:
 		_rule("capabilities:" + path, count == 0, "%s reads a capability field itself: add an accessor in relay_online_session.gd (the *_supported() functions) and call that" % path)
 	var duels: String = _sources.get("res://presentation/duels/duels_flow.gd", "")
 	var board: String = _sources.get("res://presentation/board_feedback_flow.gd", "")
-	var rows: String = _sources.get("res://presentation/settings_rows.gd", "")
-	_rule("home_switches", duels.contains("ServerSwitches") and board.contains("ServerSwitches") and (rows.contains("_leaderboards_offered") or rows.contains("ServerSwitches")), "Home's Duels row, board watch and leaderboard name row follow the switches kept from launch (services/server_switches.gd)")
+	_rule("home_switches", duels.contains("ServerSwitches") and board.contains("ServerSwitches"), "Home's Duels row and board watch follow the switches kept from launch (services/server_switches.gd)")
 	_rule("home_teeter", str(_sources.get("res://presentation/home_stage.gd", "")).contains("EdgeTeeter") and str(_sources.get("res://presentation/barrier_refusals.gd", "")).contains("EdgeTeeter.REPEAT_SECONDS"), "Home's explorer and the levels' pips teeter at a drop by one rule (presentation/kit/edge_teeter.gd)")
 
 static func _capability_read() -> String:
@@ -1353,6 +1353,20 @@ func _players() -> void:
 		_check(not PLAYER_EXEMPT.has(path), "%s is both a player surface and exempt" % path)
 	for path: String in PLAYER_EXEMPT:
 		_check(seen.has(path), "PLAYER_EXEMPT names %s, which builds no player widget now: delete it" % path)
+	# The overview's Add friend comes from the overview itself: only friends_flow.gd builds the page, wires its Add friend for
+	# every ref (a lobby, a leaderboard, a duel, Friends), and no caller or screen sets it on its own.
+	var flow_path := "res://presentation/friends_flow.gd"
+	var page_path := "res://presentation/profile_page.gd"
+	for path: String in _sources:
+		var source: String = _sources[path]
+		if path == flow_path or path.begins_with("res://tests/"): continue
+		var builds: bool = source.contains("profile_page.gd\"") or _found("\\.add_friend\\s*=", source) > 0
+		_check(not builds, "%s builds the overview or sets its add_friend: only friends_flow.gd _profile_for does, so every entry gets the button" % path)
+	var flow_source: String = _sources.get(flow_path, "")
+	var wired := flow_source.find("_wire_add_friend(page, ref, known_id, seat_report)")
+	_check(wired > flow_source.find("func _profile_for(") and wired < flow_source.find("page.notice.connect"), "friends_flow.gd _profile_for wires Add friend for every ref other than your own")
+	var page_source: String = _sources.get(page_path, "")
+	_check(page_source.contains("\"ProfileAddFriend\"") and page_source.contains("\"ProfileRequestSent\"") and page_source.contains("\"ProfileFriends\""), "The overview shows Add friend, Request sent and Friends itself")
 
 
 # (v) UI icons ------------------------------------------------------------------
@@ -1660,6 +1674,35 @@ func _unread_dots() -> void:
 	for path: String in ["res://presentation/home_menu.gd", "res://presentation/wardrobe_page.gd", "res://presentation/world_picker.gd", "res://presentation/duels/duels_screen.gd", "res://presentation/friends_screen.gd", "res://presentation/room_hub_screen.gd"]:
 		_check(_sources.get(path, "").contains("preload(\"" + kit + "\")"), "%s shows unread news without the kit dot" % path)
 	_check(users >= 6, "The unread dot has its screens")
+
+# (ah) Check and cross buttons ----------------------------------------------------
+
+## A simple yes/no prompt wears the kit's check and cross (presentation/kit/check_cross.gd): nothing else draws
+## those glyphs, and every prompt below builds them through the kit (a toast, InGameModal.add_actions with icons, a row).
+## Prompts that stay in words (delete, leave, give up, report, block, a purchase, a choice of outcomes) are not listed.
+const CHECK_CROSS_KIT := "res://presentation/kit/check_cross.gd"
+const CHECK_CROSS_USERS := {
+	"res://presentation/toast.gd": "CheckCross.check(",
+	"res://presentation/friends_screen.gd": "CheckCross.check(",
+	"res://presentation/duels/duel_party_page.gd": "CheckCross.check(",
+	"res://presentation/notification_flow.gd": "PlayerCopy.REDO_NOT_NOW, false, true)",
+	"res://presentation/queue_kit.gd": "PlayerCopy.QUEUE_MATCH_LATER, false, true)",
+	"res://presentation/photo_resume_prompt.gd": "PlayerCopy.PHOTO_NOT_NOW, false, true)",
+	"res://presentation/platform_games_flow.gd": "PlayerCopy.PLATFORM_GAMES_NOT_NOW, false, true)",
+}
+func _check_cross() -> void:
+	for path: String in _sources:
+		if path.begins_with("res://tests/") or path == CHECK_CROSS_KIT: continue
+		_check(_found("M4\\.2 12\\.8|M5\\.5 5\\.5 18\\.5", _sources[path]) == 0, "%s draws its own check or cross glyph: use presentation/kit/check_cross.gd" % path)
+	for path: String in CHECK_CROSS_USERS:
+		_check(_sources.get(path, "").contains(str(CHECK_CROSS_USERS[path])), "%s no longer builds its yes/no through the kit check and cross" % path)
+	var modal: String = _sources.get("res://presentation/in_game_modal.gd", "")
+	_check(modal.contains("CheckCross.pair(") and modal.contains("icons: bool"), "InGameModal.add_actions(icons) builds the check and cross through the kit pair")
+	_check(modal.contains("primary_label, cancel_label)"), "The modal's check and cross carry the card's own words")
+	_check(_sources.get("res://presentation/friends_screen.gd", "").contains("\"Accept\")") and _sources.get("res://presentation/friends_screen.gd", "").contains("\"Decline\")"), "Friend request rows give the check and cross their words")
+	_check(_sources.get("res://presentation/duels/duel_party_page.gd", "").contains("Callable(), str(item[0]))"), "Duel invite rows give the check and cross their words")
+	var toast: String = _sources.get("res://presentation/toast.gd", "")
+	_check(toast.contains("CheckCross.square(") and toast.contains("ASK_FONT_SIZE"), "The toast's ask line wears the kit's bigger icon squares and bigger words")
 
 # (ag) Co-op keepsakes ---------------------------------------------------------
 

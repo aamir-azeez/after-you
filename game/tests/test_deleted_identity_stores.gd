@@ -28,8 +28,8 @@ const FRIEND := "FFFFFFFFFFFFFFFFFFFFFF"
 ## Stores that keep every player in one {"schema_version", "scopes": {"server|owner": ...}} file.
 const SCOPED := {"wallet": PollenWallet, "wardrobe": Wardrobe, "bundle claims": BundleClaims, "monthly Pollen": PollenGrant, "App Store support": StoreSupport, "names": DisplayNames, "friends": FriendRoster, "tester switches": TesterSwitches, "fruits": FruitWallet, "abilities": AbilityState}
 const SCOPE_VALUES := {"wallet": {}, "wardrobe": {}, "bundle claims": {"pending": true}, "monthly Pollen": {"enabled": true}, "App Store support": true, "names": {"enabled": true}, "friends": {}, "tester switches": {"full_journey_off": true}, "fruits": {"enabled": true}, "abilities": {"on": false}}
-## Every shared store: the scoped ones, runs, placings, duels, name choice and nicknames.
-const ALL := 15
+## Every shared store: the scoped ones, runs, placings, duels and nicknames.
+const ALL := 14
 
 var checks := 0
 var failures := 0
@@ -75,16 +75,14 @@ func _seed(owners: Array) -> void:
 	var players := {}
 	var placings := {}
 	var duels := {}
-	var choices := {}
 	for owner: String in owners:
 		players[owner] = [run]
 		placings[owner] = {"shown": [], "pending": []}
 		duels[owner] = {"rooms": {}, "rung": []}
-		choices[owner] = {"show": true, "pending": false}
 	_write(_path("runs"), {"schema_version": 1, "players": players})
 	_write(_path("placings"), {"version": 1, "players": placings})
 	_write(Duels.SAVE_PATH, duels)
-	_write(Board.CHOICE_PATH, choices)
+	_write(Board.LEGACY_CHOICE_PATH, {owners[0]: {"show": true, "pending": false}})
 	nicknames = Nicknames.new(_path("nicknames"))
 	for owner: String in owners: nicknames.set_nickname(SERVER, owner, FRIEND, "Buddy")
 	_install()
@@ -116,7 +114,7 @@ func _holding(owner: String) -> Array:
 	if runs is Dictionary and runs.players.has(owner): found.append("runs")
 	var placings: Variant = _read(_path("placings"))
 	if placings is Dictionary and placings.players.has(owner): found.append("placings")
-	for pair: Array in [["duels", Duels.SAVE_PATH], ["name choice", Board.CHOICE_PATH]]:
+	for pair: Array in [["duels", Duels.SAVE_PATH]]:
 		var kept: Variant = _read(pair[1])
 		if kept is Dictionary and kept.has(owner): found.append(pair[0])
 	if not Nicknames.new(_path("nicknames")).nickname(SERVER, owner, FRIEND).is_empty(): found.append("nicknames")
@@ -136,6 +134,7 @@ func _resume_after_close() -> void:
 	check(_holding(OWNER).is_empty(), "The next launch forgets the deleted player everywhere: %s" % [_holding(OWNER)])
 	check(_holding(NEW).size() == ALL, "and keeps every part of the new identity: %s" % [_holding(NEW)])
 	check(not FileAccess.file_exists(_path("marker")), "The marker goes once every clear succeeded")
+	check(not FileAccess.file_exists(Board.LEGACY_CHOICE_PATH), "and the old leaderboard name switch file goes with it")
 	# Going again is harmless; a store list naming no store this build knows means every one.
 	_write(_path("marker"), {"schema_version": 1, "owners": [{"owner": OWNER, "server": SERVER, "stores": ["a_later_store"]}]})
 	_install()
@@ -218,19 +217,19 @@ func _no_marker_is_cheap() -> void:
 	check(_digests() == before and _holding(OWNER).size() == ALL, "A launch with no deletion waiting changes no file")
 	check(Stores.new().waiting().is_empty() and not FileAccess.file_exists(Stores.PATH), "and creates no marker")
 
-## Each file of the test folder (and the duels and name choice files) by its SHA-256, but `skip`.
+## Each file of the test folder (and the duels file) by its SHA-256, but `skip`.
 func _digests(skip: Array = []) -> Dictionary:
 	var found := {}
 	for name: String in DirAccess.get_files_at(directory):
 		var path := directory.path_join(name)
 		if not path in skip: found[path] = FileAccess.get_sha256(path)
-	for path: String in [Duels.SAVE_PATH, Board.CHOICE_PATH]: found[path] = FileAccess.get_sha256(path)
+	for path: String in [Duels.SAVE_PATH]: found[path] = FileAccess.get_sha256(path)
 	return found
 
 func _restore() -> void:
 	for store: Variant in [PollenWallet, Wardrobe, BundleClaims, PollenGrant, FruitWallet, AbilityState, StoreSupport, TesterSwitches, DisplayNames, FriendRoster, Placings]: store.use_shared(null)
 	Runs.use_path(Runs.PATH)
-	for path: String in [Duels.SAVE_PATH, Board.CHOICE_PATH]:
+	for path: String in [Duels.SAVE_PATH, Board.LEGACY_CHOICE_PATH]:
 		AtomicFile.remove(path)
 		AtomicFile.remove_unreadable(path)
 	for name: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(ProjectSettings.globalize_path(directory.path_join(name)))

@@ -100,21 +100,14 @@ func _round_two(api: ScriptedApi) -> void:
 	_check(RoomsApi.error_message("friend_unavailable", HTTPClient.METHOD_POST, "/v1/friends/accept") == PlayerCopy.ERR_LINES.friend_unavailable, "a friend gone elsewhere keeps its own line")
 	_check(PlayerCopy.ERR_LINES.friend_not_joinable.contains("isn't open any more"), "an unjoinable room says it is not open")
 	_check(RoomsApi.error_message("display_name_limited", HTTPClient.METHOD_PUT, "/v1/profile/name", 429, 7200000).ends_with(PlayerCopy.ERR_WAIT_HOURS % 2) and not PlayerCopy.DISPLAY_NAME_ERRORS.display_name_limited.contains("tomorrow"), "a name limit uses the wait, not tomorrow")
-	# The leaderboard client: a refused report carries its line, and a name choice it gives up on says why.
-	var board := LeaderboardClient.new(api, "owner-1", "user://test-error-choice.json")
+	# The leaderboard client: a refused report carries its line.
+	var board := LeaderboardClient.new(api, "owner-1")
 	var report: Dictionary = {}
 	api.reply = _answer(404, "entry_not_found")
 	report = await board.report("fastest@1", "a".repeat(32))
 	_check(not report.ok and report.error == PlayerCopy.ERR_LINES.entry_not_found and not report.retry_helps, "a report on a removed entry carries the gone line")
 	api.reply = _answer(500, "boom")
 	_check((await board.report("fastest@1", "a".repeat(32))).retry_helps, "an outage on a report may be retried")
-	var lines: Array = []
-	board.sync_gave_up.connect(func(line: String) -> void: lines.append(line))
-	board._choice = {"show": true, "pending": true, "synced": false}
-	api.reply = _answer(429, "rate_limited", PackedStringArray(["Retry-After: 1"]))
-	for _i in range(LeaderboardClient.MAX_RESENDS + 1):
-		await board._sync_once()
-	_check(lines.size() == 1 and lines[0].begins_with(PlayerCopy.ERR_SLOW_DOWN), "a name choice that stays rate limited says so after its resends")
 	# The display name client: a rate limit ends the send as not saved, with the wait line.
 	var names := DisplayNames.new("user://test-error-names.json")
 	var transport := func(_method: int, _path: String, _body: Dictionary) -> Dictionary:

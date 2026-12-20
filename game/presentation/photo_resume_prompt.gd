@@ -41,7 +41,7 @@ func show_prompt(parent: Control, entry: Dictionary) -> void:
 	var room := str(entry.get("room_id", ""))
 	var open: Button = modal.add_actions(PlayerCopy.PHOTO_RESUME_OPEN, func():
 		close_prompt()
-		open_requested.emit(room), PlayerCopy.PHOTO_NOT_NOW)
+		open_requested.emit(room), PlayerCopy.PHOTO_NOT_NOW, false, true)
 	open.name = "PhotoResumeOpen"
 	open.grab_focus()
 	# Home was left another way (a notification, the rooms list): the room itself offers the

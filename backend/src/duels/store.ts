@@ -104,7 +104,7 @@ export class DuelStore {
   /** Whether the duel is held here already, so a retried create works nothing out again (board.ts duelCreate). */
   holds(duelId: string): boolean { return this.present() && this.duel(duelId) !== null; }
 
-  /** A player's label on the public duels named (a changed name or name choice, leaderboards/members.ts). Returns how many changed. */
+  /** A player's label on the public duels named (a changed name, leaderboards/members.ts). Returns how many changed. */
   publicPlayer(player: string, ids: readonly string[], label: string | null, now: number): number {
     if (!this.present() || !ids.length) return 0;
     return this.tell(null, () => this.storage.transactionSync(() => {

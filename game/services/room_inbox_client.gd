@@ -54,6 +54,10 @@ signal settled
 ## (ticks). Kept in memory only: Home's card never shows an invite from disk.
 var _duel_invites: Array = []
 var _duel_invites_sent_ms := -1
+## Successful first-page reads so far, and whether the latest one found more friend requests waiting than the
+## one before (only when an earlier count was known): presentation/notification_flow.gd service_notices tells news from them.
+var reads := 0
+var request_rise := false
 
 func _init(api: Node, identity: Callable, transport: Callable = Callable()) -> void:
 	_api = api
@@ -190,7 +194,12 @@ func refresh() -> bool:
 	_duel_invites = (data.get("duel_invites", []) as Array).duplicate(true)
 	_duel_invites_sent_ms = sent
 	# Home's Friends count follows this read (a server without the field says nothing, and the last friends list stands).
-	if data.has("friend_requests"): FriendRoster.shared().note_incoming_count(str(_binding.server), str(_binding.player_id), int(data.friend_requests))
+	request_rise = false
+	if data.has("friend_requests"):
+		var roster: RefCounted = FriendRoster.shared()
+		var known: bool = roster.has_count(str(_binding.server), str(_binding.player_id))
+		request_rise = known and int(data.friend_requests) > roster.incoming_count(str(_binding.server), str(_binding.player_id))
+		roster.note_incoming_count(str(_binding.server), str(_binding.player_id), int(data.friend_requests))
 	var first := {}
 	for room: Dictionary in data.rooms: first[_key_of(room)] = true
 	for room: Dictionary in data.rooms: _take(room)
@@ -207,6 +216,7 @@ func refresh() -> bool:
 	if not kept.is_empty() and _older_next != 0: _next_offset = _older_next
 	else: _older_next = 0
 	stale = false
+	reads += 1
 	_save()
 	UnreadMarks.shared().touch()
 	settled.emit()

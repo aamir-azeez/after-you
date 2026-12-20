@@ -164,6 +164,15 @@ func _in_app() -> void:
 	app._show_home()
 	await process_frame
 	_check(app.toast.get_parent() == app and app.toast.layer > 60,"Main's pop-up is its own layer above Friends and the hub")
+	# Home: a pop-up sits below the avatar badge, never over it (the Home avatar's rect).
+	app.toast.post("Pick a username to play online.")
+	await process_frame
+	await process_frame
+	var avatar: Rect2 = app.home_menu_view.home_avatar.get_global_rect()
+	var card: Rect2 = app.toast.card.get_global_rect()
+	_check(avatar.has_area() and not card.intersects(avatar) and card.position.y >= avatar.end.y,"On Home the pop-up sits below the avatar badge: card %s avatar %s" % [card, avatar])
+	app.toast.dismiss()
+	await process_frame
 	app.saves.data.settings.reduced_motion = true
 	_check(app.toast._reduced(),"Main's pop-up follows the Reduce motion setting")
 	app.saves.data.settings.reduced_motion = false
@@ -185,7 +194,8 @@ func _in_app() -> void:
 	_check(app.mode == "home" and not app.friends_flow.is_open(),"Back on Home")
 	# Elsewhere: View opens Friends.
 	app.notification_flow._friends_news("New friend request")
-	_check(app.toast.showing() and app.toast._action.visible and app.toast._action.text == Copy.FRIENDS_VIEW and is_equal_approx(app.toast.card.position.y,Toast.TOP),"On Home a request offers View in the usual spot")
+	var view_card: Rect2 = app.toast.card.get_global_rect()
+	_check(app.toast.showing() and app.toast._action.visible and app.toast._action.text == Copy.FRIENDS_VIEW and app.toast.card.position.y >= Toast.TOP and not view_card.intersects(app.home_menu_view.home_avatar.get_global_rect()),"On Home a request offers View in the usual spot, clear of the avatar")
 	app.toast._action.pressed.emit()
 	for _i in 4: await process_frame
 	_check(app.friends_flow.is_open() and app.mode == "friends","View opens Friends")
@@ -236,7 +246,8 @@ func _in_app() -> void:
 	app.live_connection.friends_changed.emit(false)
 	app.notification_flow.service_friends()
 	for _i in 4: await process_frame
-	_check(_friend_reads(api) == reads + 1 and app.toast.showing() and app.toast.text.begins_with("New friend request") and app.toast._action.visible,"A request hint off Friends reads the list once and offers View")
+	app.notification_flow.service_notices()
+	_check(_friend_reads(api) == reads + 1 and app.toast.showing() and app.toast.text.ends_with("wants to be friends") and app.toast._action.visible,"A request hint off Friends reads the list once, names the friend and offers View")
 	app.live_connection.friends_changed.emit(false)
 	app.notification_flow.service_friends()
 	for _i in 3: await process_frame

@@ -481,16 +481,16 @@ static func valid_lobby(value: Variant) -> Dictionary:
 	if not public.is_empty(): kept["public"] = public
 	return kept
 
-## The lobby's public duels part ({version 1, on, show_name, partner_on, paused, running, rules,
+## The lobby's public duels part ({version 1, on, partner_on, paused, running, rules,
 ## partner_rules, and `warned_at` when the player was warned: services/report_warning.gd}), or {} without one. `rules` and `partner_rules`: whether you and your partner accepted
 ## the community rules in force (backend duels/public-routes.ts publicLobby); null when the server
 ## did not say (an older server, or no partner), which greys and asks nothing.
 static func _public_part(value: Variant) -> Dictionary:
-	if not value is Dictionary or not Typed.equal(value.get("version"), 1) or not value.get("on") is bool or not value.get("show_name") is bool or not value.get("paused") is bool or not Typed.whole_number(value.get("running")): return {}
+	if not value is Dictionary or not Typed.equal(value.get("version"), 1) or not value.get("on") is bool or not value.get("paused") is bool or not Typed.whole_number(value.get("running")): return {}
 	var partner: Variant = value.get("partner_on")
 	var rules: Variant = value.get("rules")
 	var partner_rules: Variant = value.get("partner_rules")
-	var part := {"on": value.on, "show_name": value.show_name, "partner_on": partner if partner is bool else null, "paused": value.paused, "running": int(value.running),
+	var part := {"on": value.on, "partner_on": partner if partner is bool else null, "paused": value.paused, "running": int(value.running),
 		"rules": rules if rules is bool else null, "partner_rules": partner_rules if partner_rules is bool else null}
 	if Typed.whole_number(value.get("warned_at")): part["warned_at"] = int(value.warned_at)
 	return part

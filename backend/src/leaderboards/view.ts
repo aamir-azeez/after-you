@@ -4,8 +4,8 @@ import type { OurRunView } from "./our-run";
 /**
  * What anyone may read of a board, the same bytes for every reader, so it can
  * be cached. It never carries a player id, a pair key or a room id:
- * - top: the ranked runs, at most 10. `names` is the two display names only
- *   when both players chose to show theirs, else null ("A pair").
+ * - top: the ranked runs, at most 10. `names` is the two display names
+ *   when both players have one, else null ("A pair").
  *   `gold_leaf` marks a first place that earned the Gold leaf. `replay_hash`
  *   names the run's kept replay (the SHA-256 of its final checkpoint), null
  *   when it has none; GET .../replay/<entry_id> serves it (replays.ts).

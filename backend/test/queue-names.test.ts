@@ -7,14 +7,13 @@ import { boardKeys } from "../src/leaderboards/boards";
 import { forgetViews } from "../src/leaderboards/view-cache";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
 import { DISPLAY_NAMES_HEADER } from "../src/display-names";
-import { NAME_DEFAULT_HEADER } from "../src/leaderboards/routes";
 import { ensureTables } from "../src/lazy-storage";
 import { POLLEN_CLIENT, configJson } from "./config";
 
 /**
- * Names between players the match queue brings together (duels/public-routes.ts seenName): a friend always sees a
- * friend's name, a stranger sees it only while the player shows it to players they don't know, and the name choice is
- * on by default for a player who never chose (leaderboards/member.ts name_unset). Synthetic identities only.
+ * Names between players the match queue brings together (queue/routes.ts): every player's name shows, to a friend and
+ * to a stranger alike; a player who set none shows none, and the old name switch of phones before 0.9.1 is ignored
+ * (leaderboards/routes.ts). Synthetic identities only.
  */
 type Account = { player_id: string; device_token: string };
 type Shown = { state: string; match?: { room_id: string; duel_id: string; members: string[]; partner_name?: string } };
@@ -35,13 +34,12 @@ async function ok<T = Record<string, unknown>>(response: Promise<Response>, stat
   expect(answer.status, text).toBe(status);
   return JSON.parse(text) as T;
 }
-async function player(name: string, show: boolean | null): Promise<Account> {
+async function player(name: string | null): Promise<Account> {
   const account = await ok<Account>(call("/v1/identity", "POST", undefined, {}), 201);
   const knows = { [PUBLIC_DUELS_HEADER]: "1" };
   const { terms_version } = await ok<{ terms_version: string }>(call("/v1/safety/terms", "GET", account, undefined, knows));
   await ok(call("/v1/safety/terms", "POST", account, { schema_version: 1, terms_version }, knows));
-  await ok(call("/v1/profile/name", "PUT", account, { schema_version: 1, display_name: name, revision: Date.now() }));
-  if (show !== null) await ok(call("/v1/leaderboards/me", "PUT", account, { schema_version: 1, show_name: show }));
+  if (name !== null) await ok(call("/v1/profile/name", "PUT", account, { schema_version: 1, display_name: name, revision: Date.now() }));
   return account;
 }
 async function befriend(a: Account, b: Account): Promise<void> {
@@ -72,8 +70,8 @@ beforeEach(async () => { config = shared.CONFIG; shared.CONFIG = ON.CONFIG; shar
 afterEach(async () => { shared.CONFIG = config; delete shared.POLLEN_SECRET; await reset(); }, 30_000);
 
 describe("names in a queue match", () => {
-  it("two friends who both show their name, matched by the friend queue, see each other by id and name", async () => {
-    const [a, b] = [await player("Juniper", true), await player("Kite", true)];
+  it("two friends matched by the friend queue see each other by id and name", async () => {
+    const [a, b] = [await player("Juniper"), await player("Kite")];
     await befriend(a, b);
     const [seenA, seenB] = await friendRoom(a, b);
     expect(seenA.card.members).toContain(b.player_id);
@@ -84,40 +82,28 @@ describe("names in a queue match", () => {
     expect(listName(seenB.list)).toBe("Juniper");
   });
 
-  it("two friends who don't show their name to strangers still see each other's name", async () => {
-    const [a, b] = [await player("Juniper", false), await player("Kite", false)];
-    await befriend(a, b);
+  it("two strangers see each other's names and no id crosses", async () => {
+    const [a, b] = [await player("Juniper"), await player("Kite")];
     const [seenA, seenB] = await friendRoom(a, b);
     expect(nameIn(seenA.room)).toBe("Kite");
+    expect(listName(seenA.list)).toBe("Kite");
+    expect(seenA.card.partner_name).toBe("Kite");
     expect(nameIn(seenB.room)).toBe("Juniper");
-    expect(seenA.card.members).toContain(b.player_id);
-  });
-
-  it("two strangers: the one who shows is named to the other, the anonymous one never, and no id crosses", async () => {
-    const [shows, hides] = [await player("Juniper", true), await player("Kite", false)];
-    const [seenShows, seenHides] = await friendRoom(shows, hides);
-    // The anonymous player's partner sees no name anywhere (the phone draws its generated name for the stand-in).
-    expect(nameIn(seenShows.room)).toBeUndefined();
-    expect(listName(seenShows.list)).toBeUndefined();
-    expect(seenShows.card.partner_name).toBeUndefined();
-    // The one who shows is named on the card, the room read and the list.
-    expect(nameIn(seenHides.room)).toBe("Juniper");
-    expect(listName(seenHides.list)).toBe("Juniper");
-    expect(seenHides.card.partner_name).toBe("Juniper");
-    for (const [seen, other] of [[seenShows, hides], [seenHides, shows]] as const) {
+    expect(listName(seenB.list)).toBe("Juniper");
+    expect(seenB.card.partner_name).toBe("Juniper");
+    for (const [seen, other] of [[seenA, b], [seenB, a]] as const) {
       for (const text of [JSON.stringify(seen.card), seen.room, seen.list]) expect(text).not.toContain(other.player_id);
     }
-    for (const text of [seenShows.room, seenShows.list, JSON.stringify(seenShows.card)]) expect(text).not.toContain("Kite");
   });
 
-  it("a stranger who never touched the choice is not named until a phone that knows the default reads it", async () => {
-    const [named, fresh] = [await player("Juniper", true), await player("Kite", null)];
-    const [seenNamed] = await friendRoom(named, fresh);
-    expect(nameIn(seenNamed.room)).toBeUndefined();
+  it("a stranger who set no name has none shown", async () => {
+    const [named, unnamed] = [await player("Juniper"), await player(null)];
+    const [seenNamed, seenUnnamed] = await friendRoom(named, unnamed);
+    expect(nameIn(seenNamed.room) ?? null).toBeNull();
+    expect(nameIn(seenUnnamed.room)).toBe("Juniper");
   });
-
   it("a friend in a duel from the queue is seen by id; strangers in it are not", async () => {
-    const [a, b, c, d] = [await player("Ash", false), await player("Birch", false), await player("Cedar", false), await player("Daisy", false)];
+    const [a, b, c, d] = [await player("Ash"), await player("Birch"), await player("Cedar"), await player("Daisy")];
     await befriend(a, c);
     for (const account of [a, b, c]) await join(account, "duel");
     const made = await join(d, "duel");
@@ -132,29 +118,25 @@ describe("names in a queue match", () => {
   }, 60_000);
 });
 
-describe("the name choice's default", () => {
-  const read = (account: Account, knows: boolean) => ok<{ show_name: boolean }>(call("/v1/leaderboards/me", "GET", account, undefined, knows ? { [NAME_DEFAULT_HEADER]: "1" } : {}));
+describe("the old name switch", () => {
+  const me = (account: Account, method: string, body?: unknown) => ok<{ show_name: boolean }>(call("/v1/leaderboards/me", method, account, body));
   const fresh = () => ok<Account>(call("/v1/identity", "POST", undefined, {}), 201);
 
-  it("is on for a player who never chose, once a phone that knows the default reads it; an older phone reads it as held", async () => {
+  it("is answered as on for phones before 0.9.1, whatever they send, and changes nothing", async () => {
     const account = await fresh();
-    expect((await read(account, false)).show_name).toBe(false);
-    expect((await read(account, true)).show_name).toBe(true);
-    expect((await read(account, false)).show_name).toBe(true);
+    expect((await me(account, "GET")).show_name).toBe(true);
+    expect((await me(account, "PUT", { schema_version: 1, show_name: false })).show_name).toBe(true);
+    expect((await me(account, "GET")).show_name).toBe(true);
+    const bad = await call("/v1/leaderboards/me", "PUT", account, { schema_version: 1, show_name: "no" });
+    expect(bad.status).toBe(400);
   });
 
-  it("keeps a switch turned off, a first choice of off, and a row from before the default", async () => {
-    const off = await fresh();
-    await ok(call("/v1/leaderboards/me", "PUT", off, { schema_version: 1, show_name: false }));
-    expect((await read(off, true)).show_name).toBe(false);
-    const toggled = await fresh();
-    await ok(call("/v1/leaderboards/me", "PUT", toggled, { schema_version: 1, show_name: true }));
-    expect((await read(toggled, true)).show_name).toBe(true);
+  it("a stored row from before it still reads, without the switch", async () => {
     const legacy = await fresh();
     await runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(legacy.player_id), async (instance, state) => {
       ensureTables(instance);
-      state.storage.sql.exec("INSERT OR REPLACE INTO lb_member VALUES (1,?)", JSON.stringify({ schema_version: 1, show_name: false, boards: [], revision: 3 }));
+      state.storage.sql.exec("INSERT OR REPLACE INTO lb_member VALUES (1,?)", JSON.stringify({ schema_version: 1, show_name: false, name_unset: true, boards: [], revision: 3 }));
     });
-    expect((await read(legacy, true)).show_name).toBe(false);
+    expect(await env.LEADERBOARD_MEMBERS.getByName(legacy.player_id).read()).toEqual({ schema_version: 1, boards: [], revision: 3 });
   });
 });

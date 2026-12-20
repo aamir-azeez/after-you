@@ -19,6 +19,7 @@ const QueueClient = preload("res://services/queue_client.gd")
 const NotificationFlow = preload("res://presentation/notification_flow.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
 const QueueKit = preload("res://presentation/queue_kit.gd")
+const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const DuelKit = preload("res://presentation/duels/duel_kit.gd")
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const DuelEnergy = preload("res://services/duel_energy.gd")
@@ -174,6 +175,7 @@ func _run() -> void:
 	await _chip_dots()
 	await _hub()
 	await _match_card()
+	await _check_cross_words()
 	await _match_popup()
 	_forget_seen()
 	DuelEnergy.use_shared(null)
@@ -596,6 +598,25 @@ func _hub() -> void:
 		hub.queue_free()
 	await _frames(1)
 
+## The kit's words come and go with the width a pair has: wide halves wear their words, narrow ones are the square icons.
+func _check_cross_words() -> void:
+	for case: Array in [[640.0, true], [160.0, false]]:
+		var holder := Control.new()
+		holder.custom_minimum_size.x = case[0]
+		root.add_child(holder)
+		var row := CheckCross.pair("Yes", "Accept: Thing", func() -> void: pass, "No", "Not now: Thing", func() -> void: pass, "Play", "Not now")
+		holder.add_child(row)
+		holder.size = Vector2(case[0], 100.0)
+		row.size = holder.size
+		await _frames(3)
+		var yes := row.get_child(0) as Button
+		var no := row.get_child(1) as Button
+		_check(CheckCross.wordy(yes) == case[1] and CheckCross.wordy(no) == case[1], "A pair %d wide %s its words" % [int(case[0]), "wears" if case[1] else "drops"])
+		_check(yes.accessibility_name == "Accept: Thing" and no.accessibility_name == "Not now: Thing", "The accessibility names stay either way")
+		if not case[1]: _check(yes.text.is_empty() and yes.size.x < CheckCross.words_width(yes) and yes.size.y == CheckCross.SIZE, "Narrow buttons keep only the icon (%s)" % yes.size)
+		holder.queue_free()
+	await _frames(1)
+
 func _match_card() -> void:
 	var holder := Control.new()
 	root.add_child(holder)
@@ -605,9 +626,14 @@ func _match_card() -> void:
 	await _frames(2)
 	var words := _text_of(modal)
 	_check(words.contains(PlayerCopy.QUEUE_MATCH_TITLE) and words.contains("You and Maya") and words.contains("Accept within 2 days to keep this match."), "The card says Match found, who, and 2 days: " + words)
-	var buttons := modal.find_children("*", "Button", true, false).map(func(button: Node) -> String: return (button as Button).text)
-	_check(PlayerCopy.QUEUE_MATCH_PLAY in buttons and PlayerCopy.QUEUE_MATCH_LATER in buttons, "Accept and Later")
-	(modal.find_child("ModalCancel", true, false) as Button).pressed.emit()
+	var buttons := modal.find_children("*", "Button", true, false).map(func(button: Node) -> String: return (button as Button).text + (button as Button).accessibility_name)
+	_check(buttons.any(func(name: String) -> bool: return name.begins_with(PlayerCopy.QUEUE_MATCH_PLAY)) and buttons.any(func(name: String) -> bool: return name.begins_with(PlayerCopy.QUEUE_MATCH_LATER)), "Accept and Later")
+	var play_button := modal.find_child("MatchPlay", true, false) as Button
+	var later_button := modal.find_child("ModalCancel", true, false) as Button
+	_check(play_button.text == "Play" and later_button.text == "Not now", "The match card's buttons say Play and Not now beside their icons")
+	_check(is_equal_approx(play_button.size.x, later_button.size.x) and play_button.get_parent().size.x - play_button.size.x - later_button.size.x <= CheckCross.GAP + 1.0, "The two buttons fill the card's width in equal halves")
+	_check(modal.find_child("ModalClose", true, false) == null or not (modal.find_child("ModalClose", true, false) as Control).is_visible_in_tree(), "The cross is the card's only way out, so the X is hidden")
+	later_button.pressed.emit()
 	await _frames(2)
 	_check(played == ["later"] and not is_instance_valid(modal) or modal.is_queued_for_deletion(), "Later closes the card and keeps the room")
 	var again := QueueKit.match_card(holder, entry, "You and Maya", null, func() -> void: played.append("play"), func() -> void: played.append("later"))
@@ -620,7 +646,7 @@ func _match_card() -> void:
 ## What Main and the pop-up show the flow: a menu mode, a level, the queue's room flow.
 class PopupToast extends Node:
 	var lines: Array = []
-	func post(line: String, _icon: Variant = null, action_text: String = "", action: Callable = Callable(), _ready: Callable = Callable()) -> void:
+	func post(line: String, _icon: Variant = null, action_text: String = "", action: Callable = Callable(), _ready: Callable = Callable(), _decline: Callable = Callable(), _decline_text: String = "") -> void:
 		lines.append({"line": line, "go": action_text, "action": action})
 
 class PopupHub extends Node:

@@ -1,5 +1,5 @@
 extends CanvasLayer
-## The one report pop-up (owner-approved board A, claude-20261011\report-sheet\v2): the kit's InGameModal with six
+## The one report pop-up (owner-approved board A, claude-20261011\report-sheet\v2): the kit's InGameModal with eight
 ## reason toggles in two columns and Send report, which stays held until a reason is picked. Every report entry point
 ## opens it through ReportPopup.open(parent, target, toast, on_closed): a room's Report, a friend's or duel stranger's
 ## profile Report, a replay's Report, a photo's Report and the duel stranger card.
@@ -17,7 +17,12 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
-const WIDTH := 700.0
+const HiddenNames = preload("res://services/hidden_names.gd")
+const WIDTH := 740.0
+## Every reason row draws its icon in the same square and keeps the same gap before its text, whatever the glyph
+## or the length of the text (an expanding icon shrank when the text was long).
+const ICON_BOX := 26
+const ICON_GAP := 12
 ## Label, reason code (the server's), line icon.
 const REASONS := [
 	["Sexual content", "sexual_content", preload("res://assets/ui/room/eye-off.svg")],
@@ -25,6 +30,8 @@ const REASONS := [
 	["Threats or harassment", "harassment", preload("res://assets/ui/report/chat-alert.svg")],
 	["Hateful content", "hate", preload("res://assets/ui/room/block.svg")],
 	["Someone's private information", "privacy", preload("res://assets/ui/social/lock.svg")],
+	["Rude or unsafe name", "bad_name", preload("res://assets/ui/social/pencil-simple.svg")],
+	["Spam or ads", "spam", preload("res://assets/ui/whats_new/bell.svg")],
 	["Something else", "other", preload("res://assets/ui/room/flag.svg")],
 ]
 const ICON_COLORS := ["icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_hover_pressed_color", "icon_focus_color"]
@@ -102,12 +109,11 @@ func _reason(reason: Array, group: ButtonGroup) -> Button:
 	button.text = str(reason[0])
 	button.toggle_mode = true
 	button.button_group = group
-	button.icon = reason[2]
-	button.expand_icon = true
+	button.icon = _boxed(reason[2])
+	button.clip_text = true
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	button.add_theme_constant_override("icon_max_width", 26)
-	button.add_theme_constant_override("h_separation", 12)
+	button.add_theme_constant_override("h_separation", ICON_GAP)
 	button.add_theme_font_size_override("font_size", 18)
 	button.custom_minimum_size = Vector2(0, 56)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -117,6 +123,12 @@ func _reason(reason: Array, group: ButtonGroup) -> Button:
 	button.toggled.connect(func(on: bool) -> void:
 		if on: _pick(code))
 	return button
+
+## The icon drawn at exactly ICON_BOX square (a copy, so the shared icon keeps its own size).
+static func _boxed(icon: Texture2D) -> Texture2D:
+	var copy := icon.duplicate() as DPITexture
+	copy.set_size_override(Vector2i(ICON_BOX, ICON_BOX))
+	return copy
 
 func _pick(code: String) -> void:
 	_picked = code
@@ -137,5 +149,8 @@ func _send() -> void:
 ## Runs on after the card is gone, so a late answer still gets its toast.
 static func _deliver(target: Dictionary, reason: String, toast: Callable) -> void:
 	var ok: bool = await send(target, reason)
+	# A reported name goes quiet on this phone at once; the server hides it for everyone after two reporters.
+	var who := str(target.get("name", "")).strip_edges()
+	if ok and reason == "bad_name" and who.to_lower() not in [FriendNicknames.FALLBACK.to_lower(), PlayerCopy.PUBLIC_A_PLAYER.to_lower()]: HiddenNames.hide(who)
 	if target.has("send") or not toast.is_valid(): return
 	toast.call(PlayerCopy.SAFETY_SCREEN_258F2B933FD3 if ok else str((target.client as RefCounted).last_error))
