@@ -16,6 +16,11 @@ const REDO := true
 const MODEL := "res://assets/models/keepsake_rail.glb"
 const LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK, "tread": P.STEP,
 	"body": P.PEACH, "trim": P.CREAM}
+## The upgrades (models/keepsake_rail_up.py): the Hard hoop, the Together cup, the bell post.
+## REDO false draws them from primitives as before.
+const UP_MODEL := "res://assets/models/keepsake_rail_up.glb"
+const UP_LOOK := {"timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "tie": Color("b08a62"), "stone": P.STONE, "iron": P.SLATE_DARK, "slate_dark": P.SLATE_DARK,
+	"slate": P.SLATE, "snow": P.SNOW, "mint": P.MINT, "mint_deep": P.MINT_DEEP, "cushion": P.CREAM, "gold": P.GOLD}
 const CUP := Vector3(1.75, 0, 0.2)
 const LOOP := Vector3(0.0, 1.25, 0.0)
 const LOOP_RADIUS := 0.42
@@ -44,19 +49,26 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	else:
 		cart = _build_first(root, rail)
 	var parts := {"cart": cart}
-	if hard:
+	if hard and REDO:
+		Models.still(UP_MODEL, "rail_hoop", UP_LOOK, root).name = "Footing"
+	elif hard:
 		P.plinth(root, 0.6, 0.6, Vector3(0, 0, -0.55))
 		P.ring(root, LOOP_RADIUS, 0.07, P.WOOD_LIGHT, LOOP, Vector3(PI / 2, 0, 0))
 		var post := LOOP.y - LOOP_RADIUS - P.PLINTH_TOP
 		P.box(root, Vector3(0.08, post, 0.08), P.WOOD, Vector3(0, P.PLINTH_TOP + post * 0.5, -0.55))
 		P.bar(root, Vector3(0, LOOP.y - LOOP_RADIUS, -0.55), Vector3(0, LOOP.y - LOOP_RADIUS, -0.02), 0.06, P.WOOD)
-	if state.get("together", false):
+	if state.get("together", false) and REDO:
+		Models.still(UP_MODEL, "rail_cup", UP_LOOK, root)
+	elif state.get("together", false):
 		P.cyl(root, 0.42, 0.3, P.MINT_DEEP, CUP + Vector3(0, 0.15, 0), 0.46)
 		P.ring(root, 0.45, 0.06, P.MINT, CUP + Vector3(0, 0.3, 0))
 		P.bar(root, rail[12], CUP + Vector3(-0.35, 0.34, 0), 0.08, P.WOOD_LIGHT)
 	if state.get("top", false):
-		P.box(root, Vector3(0.07, 2.4, 0.07), P.WOOD, Vector3(0, 1.2, -0.75))
-		P.bar(root, Vector3(0, 2.4, -0.75), Vector3(0, 2.4, 0), 0.06, P.WOOD)
+		if REDO:
+			Models.still(UP_MODEL, "rail_top", UP_LOOK, root)
+		else:
+			P.box(root, Vector3(0.07, 2.4, 0.07), P.WOOD, Vector3(0, 1.2, -0.75))
+			P.bar(root, Vector3(0, 2.4, -0.75), Vector3(0, 2.4, 0), 0.06, P.WOOD)
 		var bell := P.pivot(root, Vector3(0, 2.4, 0), "GoldBell")
 		Bell.hold(parts, "bell", Bell.build(bell, Vector3(0, -0.03, 0), Vector2(0.7, 0.44), "loop", P.GOLD_DEEP, P.gold(), true, true))
 	return parts

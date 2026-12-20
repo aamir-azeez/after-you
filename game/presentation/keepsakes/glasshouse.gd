@@ -34,6 +34,14 @@ const REDO := true
 const FLOWER_MODEL := "res://assets/models/keepsake_glass_flower.glb"
 const FLOWER_LOOK := {"pot": P.POT, "pot_light": Color("d9a98d"), "soil": Color("6b4f3a"), "pebble": P.STONE_LIGHT, "stem": Color("5f8f5a"), "leaf": P.LEAF,
 	"leaf_deep": Color("4f7e4f"), "petal": P.PEACH, "petal_deep": P.CORAL, "heart": Color("d68f2e")}
+## The upgrades (models/keepsake_glass_up.py): the vines, the sun and its pole. REDO false
+## draws them from primitives as before.
+const UP_MODEL := "res://assets/models/keepsake_glass_up.glb"
+const UP_LOOK := {"slate_dark": P.SLATE_DARK, "slate": P.SLATE, "snow": P.SNOW, "timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "iron": P.SLATE_DARK,
+	"stem": Color("5f8f5a"), "leaf": P.LEAF, "leaf_deep": Color("4f7e4f"), "petal": P.PEACH, "petal_deep": P.CORAL, "heart": Color("d68f2e"),
+	"sun": P.GOLD_SLOT, "sun_light": P.GOLD}
+## Where the vine's top bud sits over its footing, and the bloom opens.
+const VINE_BUD := Vector3(0, 1.55, 0.02)
 ## The pot stands left of the ridge, so the open roof and the ridge bar are never
 ## over the bloom and the can's stream reaches it.
 const FLOWER_AT := Vector3(-0.35, 0.26, 0.05)
@@ -113,16 +121,33 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	if state.get("hard", false):
 		for side: int in [-1, 1]:
 			var foot := _vine(side)
+			if REDO:
+				var base := Models.still(UP_MODEL, "glass_vine_base", UP_LOOK, root, false)
+				base.name = "Footing"
+				base.position = foot
+				var plant := Models.still(UP_MODEL, "glass_vine", UP_LOOK, root, false)
+				plant.position = foot
+				# The left vine turns about so its leaves face the other way.
+				if side < 0: plant.rotation.y = PI
+				continue
 			P.plinth(root, 0.36, 0.36, foot)
 			P.cyl(root, 0.025, 1.4, P.LEAF, foot + Vector3(0, 0.34 + 0.7, 0))
 			for index in range(5): P.sph(root, 0.08, P.LEAF, foot + Vector3(0.07 if index % 2 == 0 else -0.07, 0.5 + index * 0.22, 0), Vector3(0.95, 0.5, 0.95), Vector3(0, 0, 0.5 if index % 2 == 0 else -0.5))
 	if state.get("top", false):
-		P.cyl(root, 0.02, 0.2, P.WOOD, Vector3(0, RIDGE + 0.1, 0))
-		var sun := P.pivot(root, Vector3(0, RIDGE + 0.38, 0), "Sun")
-		P.node(sun, P.Primitives.shared_mesh("cylinder", 0.18, 0.04, 0.18), P.gold(), Vector3.ZERO, Vector3(PI / 2, 0, 0))
-		for index in range(8):
-			var angle := index * TAU / 8.0
-			P.node(sun, P.Primitives.shared_mesh("box", 0.1, 0.035, 0.035), P.gold(), Vector3(cos(angle) * 0.26, sin(angle) * 0.26, 0), Vector3(0, 0, angle))
+		var sun: Node3D
+		if REDO:
+			Models.still(UP_MODEL, "glass_pole", UP_LOOK, root, false).position = Vector3(0, RIDGE, 0)
+			# The model part is the pivot itself, so its gold slot is the moving part's own piece.
+			sun = Models.still(UP_MODEL, "glass_sun", UP_LOOK, root, false)
+			sun.name = "Sun"
+			sun.position = Vector3(0, RIDGE + 0.38, 0)
+		else:
+			sun = P.pivot(root, Vector3(0, RIDGE + 0.38, 0), "Sun")
+			P.cyl(root, 0.02, 0.2, P.WOOD, Vector3(0, RIDGE + 0.1, 0))
+			P.node(sun, P.Primitives.shared_mesh("cylinder", 0.18, 0.04, 0.18), P.gold(), Vector3.ZERO, Vector3(PI / 2, 0, 0))
+			for index in range(8):
+				var angle := index * TAU / 8.0
+				P.node(sun, P.Primitives.shared_mesh("box", 0.1, 0.035, 0.035), P.gold(), Vector3(cos(angle) * 0.26, sin(angle) * 0.26, 0), Vector3(0, 0, angle))
 		parts.sun = sun
 	return parts
 
@@ -272,6 +297,16 @@ func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) 
 		"hard":
 			# The vines' flowers open.
 			for side: int in [-1, 1]:
+				if REDO:
+					# The small flower opens over the top bud and stays open.
+					var open: Node3D = anim.spawn_pivot(anim.fx, _vine(side) + VINE_BUD)
+					Models.moving(UP_MODEL, "glass_vine_bloom", UP_LOOK, open, false)
+					open.scale = Vector3.ONE * 0.2
+					open.rotation.x = BLOOM_TILT
+					anim.set_at(open, "visible", true, 0.0)
+					anim.move(open, "scale", Vector3.ONE, 0.0, 0.35, Tween.TRANS_BACK, Tween.EASE_OUT)
+					anim.keep(open)
+					continue
 				var bloom: MeshInstance3D = anim.spawn(anim.fx, P.low_sphere(0.07), P.mat(P.CORAL), _vine(side) + Vector3(0, 1.55, 0.02), Vector3.ZERO, Vector3.ONE * 0.2)
 				anim.set_at(bloom, "visible", true, 0.0)
 				anim.move(bloom, "scale", Vector3.ONE, 0.0, 0.35, Tween.TRANS_BACK, Tween.EASE_OUT)

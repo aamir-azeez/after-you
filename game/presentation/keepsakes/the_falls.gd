@@ -21,6 +21,11 @@ const MODEL := "res://assets/models/keepsake_mill.glb"
 ## one, the "mill_house" part of keepsake_mill.glb; both stay until the owner picks.
 const REDO_HOUSE := true
 const HOUSE_MODEL := "res://assets/models/keepsake_mill_house.glb"
+## The remodelled rainbow (models/keepsake_falls_up.py): three flat bands on stone feet in
+## cloud puffs. False draws the torus one from primitives; both stay until the owner picks.
+const REDO_RAINBOW := true
+const UP_MODEL := "res://assets/models/keepsake_falls_up.glb"
+const UP_LOOK := {"gold": P.GOLD_SLOT, "gold_light": P.GOLD, "peach": P.PEACH, "stone_light": P.STONE_LIGHT, "snow": P.SNOW}
 const COLORS := {"timber": Color("8a6b4e"), "timber_light": Color("b08a62"), "timber_dark": Color("6b5038"), "iron": Color("4f5458"),
 	"stone": P.STONE, "stone_light": P.STONE_LIGHT, "plaster": P.CREAM, "roof": P.ROOF, "water": P.TIDE, "glass": P.LAMP_OFF,
 	"rope": Color("d1b98c"), "slate": P.SLATE, "mint": P.MINT, "mint_deep": P.MINT_DEEP, "leaf": P.LEAF, "bloom": P.CORAL}
@@ -91,13 +96,21 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		Models.moving(MODEL, "mill_basket", COLORS, basket, false)
 		parts.basket = basket
 	if state.get("top", false):
-		var rainbow := P.pivot(root, RAINBOW, "Rainbow")
-		rainbow.rotation = Vector3(PI / 2, RAINBOW_YAW, 0)
-		P.node(rainbow, P.torus(RAINBOW_R, 0.06), P.gold(), Vector3.ZERO)
-		P.node(rainbow, P.torus(RAINBOW_R - 0.075, 0.05), P.mat(P.GOLD), Vector3.ZERO)
-		P.node(rainbow, P.torus(RAINBOW_R - 0.14, 0.04), P.mat(P.PEACH), Vector3.ZERO)
-		var foot := Vector3(cos(RAINBOW_YAW), 0, -sin(RAINBOW_YAW)) * RAINBOW_R
-		for side: float in [-1.0, 1.0]: P.box(root, Vector3(0.15, 0.14, 0.15), P.STONE_LIGHT, RAINBOW + foot * side + Vector3(0, -0.03, 0))
+		var rainbow: Node3D
+		if REDO_RAINBOW:
+			# The model part is the pivot itself, so its gold slot is the moving part's own piece.
+			rainbow = Models.still(UP_MODEL, "falls_rainbow", UP_LOOK, root, false)
+			rainbow.name = "Rainbow"
+			rainbow.position = RAINBOW
+			rainbow.rotation = Vector3(0, RAINBOW_YAW, 0)
+		else:
+			rainbow = P.pivot(root, RAINBOW, "Rainbow")
+			rainbow.rotation = Vector3(PI / 2, RAINBOW_YAW, 0)
+			P.node(rainbow, P.torus(RAINBOW_R, 0.06), P.gold(), Vector3.ZERO)
+			P.node(rainbow, P.torus(RAINBOW_R - 0.075, 0.05), P.mat(P.GOLD), Vector3.ZERO)
+			P.node(rainbow, P.torus(RAINBOW_R - 0.14, 0.04), P.mat(P.PEACH), Vector3.ZERO)
+			var foot := Vector3(cos(RAINBOW_YAW), 0, -sin(RAINBOW_YAW)) * RAINBOW_R
+			for side: float in [-1.0, 1.0]: P.box(root, Vector3(0.15, 0.14, 0.15), P.STONE_LIGHT, RAINBOW + foot * side + Vector3(0, -0.03, 0))
 		parts.top = rainbow
 	return parts
 
