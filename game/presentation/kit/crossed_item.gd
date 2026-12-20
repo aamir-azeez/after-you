@@ -11,8 +11,9 @@ extends RefCounted
 ## One offscreen view per item style, drawn once (UPDATE_ONCE) into a texture
 ## kept by this builder, so a style is composed a single time however many
 ## signs show it; nothing is redrawn or allocated per frame. The views hang
-## under the node the first request names (the terrain), so they go with the
-## world. A style the item kit does not draw, or none at all, shows FALLBACK
+## under the tree root, beside the world and never in it (a picture's item sits at
+## the origin of its own world; level scans must not see it), and go when the node
+## the first request names (the terrain) leaves the tree. A style the item kit does not draw, or none at all, shows FALLBACK
 ## (a parcel), so a sign is never blank.
 ##
 ## Everything sits inside the bubble's content square (the icon pill,
@@ -54,7 +55,11 @@ func texture(host: Node3D, style: String) -> Texture2D:
 	var found: Texture2D = _textures.get(key)
 	if found != null: return found
 	var view := _view(key)
-	host.add_child(view)
+	# Beside the world, never in it: a picture's item sits at the origin of its own
+	# world and would otherwise be a node of the level (clipping and fingerprints scan it).
+	var tree := Engine.get_main_loop() as SceneTree
+	tree.root.add_child.call_deferred(view)
+	host.tree_exited.connect(view.queue_free, CONNECT_ONE_SHOT)
 	_redraw(view)
 	_textures[key] = view.get_texture()
 	return _textures[key]
@@ -67,11 +72,10 @@ func count() -> int:
 ## compile on first use), leaving only the strike: draw again a few frames on,
 ## three times, once per style, then never.
 func _redraw(view: SubViewport) -> void:
-	if not view.is_inside_tree(): return
-	var tree := view.get_tree()
+	var tree := Engine.get_main_loop() as SceneTree
 	for _round in range(REDRAWS):
 		for _frame in range(REDRAW_GAP): await tree.process_frame
-		if not is_instance_valid(view): return
+		if not is_instance_valid(view) or not view.is_inside_tree(): return
 		view.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 func _view(style: String) -> SubViewport:
