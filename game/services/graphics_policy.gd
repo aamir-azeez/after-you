@@ -16,7 +16,7 @@ const PRESET_CUSTOM := "custom"
 
 ## The six knobs Custom shows, by id, with what each preset sets them to.
 ## full_size: the 3D picture at the screen's own size (else capped at
-## FULL_LINES). edges: 2x smooth edges. shadows: soft shadows with grass
+## FULL_LINES). edges: 4x smooth edges. shadows: soft shadows with grass
 ## detail, the bounce light and the Wishing Well's lantern pools. water: the
 ## second ripple layer and 8 spots of rings. trails: motion trails and the
 ## longer footprint rows. lights: fireflies, rows of tufts and the sky's far
@@ -92,7 +92,7 @@ static func render_scale(quality: Variant, short_side: int = 0) -> float:
 	return float(lines) / short_side if lines > 0 and short_side > FULL_LINES else 1.0
 
 static func antialiasing(quality: Variant) -> Viewport.MSAA:
-	return Viewport.MSAA_2X if knobs(quality).edges else Viewport.MSAA_DISABLED
+	return Viewport.MSAA_4X if knobs(quality).edges else Viewport.MSAA_DISABLED
 
 ## What the lighter looks leave out. Every cut is presentation only, and the
 ## worlds ask here instead of naming a quality themselves.

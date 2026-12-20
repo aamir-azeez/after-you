@@ -71,7 +71,7 @@ func _run() -> void:
 			_check(_card(app,other).button_pressed == (other == value) and _checked(app,other) == (other == value),"Only the chosen card looks selected (%s, %s)" % [value,other])
 		_check(_button(app,fps + " fps").button_pressed,"The frame rate row follows the card (%s)" % fps)
 		_check(_summary(app) == "%s · %s fps" % [titles[value],fps],"The rail follows (%s)" % value)
-		_check(viewport.scaling_3d_scale==1.0 and viewport.msaa_3d==(Viewport.MSAA_2X if value=="high" else Viewport.MSAA_DISABLED),"Main applies the card to the 3D viewport at once, every quality at full scale here (%s)" % value)
+		_check(viewport.scaling_3d_scale==1.0 and viewport.msaa_3d==(Viewport.MSAA_4X if value=="high" else Viewport.MSAA_DISABLED),"Main applies the card to the 3D viewport at once, every quality at full scale here (%s)" % value)
 		_check(_detailed(app)==(value!="low"),"Main applies the card to the world's effects (%s)" % value)
 		_check(not app.world.sun.shadow_enabled,"No card runs the sun's shadow pass on Home")
 		_check(reset.disabled == (value == "balanced"),"Reset graphics is offered whenever Graphics is off its defaults (%s)" % value)
