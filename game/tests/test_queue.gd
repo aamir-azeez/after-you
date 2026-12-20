@@ -524,6 +524,12 @@ func _hub() -> void:
 	for on: bool in [false, true]:
 		var inbox := Inbox.new()
 		inbox.rooms = _hub_rooms(2)
+		# The widest cards a room can have: a Hard room, and an open-turns room on the friend's turn with their reaction.
+		var wide_hard := (inbox.rooms[0] as Dictionary).duplicate()
+		wide_hard.merge({"room_id": "rh", "hard": true})
+		var wide_turn := (inbox.rooms[1] as Dictionary).duplicate()
+		wide_turn.merge({"room_id": "rt", "status": "waiting_for_their_turn", "open_turns": {"turn": 3, "cap": 10, "first_slot": "p1"}, "partner_reaction": {"face": "happy", "color": "mint"}})
+		inbox.rooms.append_array([wide_hard, wide_turn])
 		var hub := Hub.new()
 		hub.client = inbox
 		hub.set_chapters(chapters)
@@ -636,6 +642,12 @@ func _stable_layout() -> void:
 		# Play with a friend, Public side.
 		var inbox := Inbox.new()
 		inbox.rooms = _hub_rooms(2)
+		# The widest cards a room can have: a Hard room, and an open-turns room on the friend's turn with their reaction.
+		var wide_hard := (inbox.rooms[0] as Dictionary).duplicate()
+		wide_hard.merge({"room_id": "rh", "hard": true})
+		var wide_turn := (inbox.rooms[1] as Dictionary).duplicate()
+		wide_turn.merge({"room_id": "rt", "status": "waiting_for_their_turn", "open_turns": {"turn": 3, "cap": 10, "first_slot": "p1"}, "partner_reaction": {"face": "happy", "color": "mint"}})
+		inbox.rooms.append_array([wide_hard, wide_turn])
 		var hub := Hub.new()
 		hub.client = inbox
 		hub.set_chapters(chapters)
@@ -664,6 +676,7 @@ func _stable_layout() -> void:
 			_check((row_first["Queue_q1"] as Rect2).size == (now["Queue_q1"] as Rect2).size and (row_first["QueueWait"] as Rect2).size == (now["QueueWait"] as Rect2).size and (row_first["QueueLevels"] as Rect2).size.x > 0.0,
 				"The row and its wait chip keep their size at %s, %s" % [size, state[0]])
 			_right_fits(hub, "%s at %s" % [state[0], size])
+			_check(is_equal_approx(hub._rooms_column.size.x, Hub.QUEUE_LEFT_MIN), "Wide room cards never widen the rooms column at %s, %s: %s" % [size, state[0], hub._rooms_column.size.x])
 			var card := hub.find_child("Queue_q1", true, false) as Control
 			_check(card != null and card.get_combined_minimum_size().x <= Hub.QUEUE_LEFT_MIN, "A queue row at its longest words fits the reserved width at %s, %s: %s" % [size, state[0], card.get_combined_minimum_size().x if card != null else -1.0])
 			var right_edge: float = (now["QueueLeave"] as Rect2).end.x

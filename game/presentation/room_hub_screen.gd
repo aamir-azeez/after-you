@@ -627,6 +627,8 @@ func _fit_rooms_column() -> void:
 	var fixed := queue_on and not _stacked
 	_rooms_column.custom_minimum_size.x = QUEUE_LEFT_MIN if fixed else 0.0
 	_rooms_column.size_flags_horizontal = Control.SIZE_FILL if fixed and not _compact else Control.SIZE_EXPAND_FILL
+	# A room card wider than the column scrolls sideways inside it; it never widens the column and moves the levels panel.
+	_rooms_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if fixed else ScrollContainer.SCROLL_MODE_DISABLED
 
 func _layout_safe_area() -> void:
 	if not is_instance_valid(_margin): return
