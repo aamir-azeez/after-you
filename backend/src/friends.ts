@@ -9,11 +9,14 @@ export const LARGE_FRIEND_CAP = 50;
 /** How many links a list may grow to now: LARGE_FRIEND_CAP while FRIEND_CAP_50 is on, else MAX_FRIENDS. A list already longer keeps its links. */
 export const friendCap = (env: ServerVars): number => flags.friendCap50(env) ? LARGE_FRIEND_CAP : MAX_FRIENDS;
 /**
- * Pending incoming requests a player holds at most, inside the friend cap. A new request past it (or into a full
- * list) takes the place of the oldest pending incoming one; accepted friends and outgoing requests are never
- * pushed out, so strangers can never fill a list.
+ * Pending incoming requests a player holds at most. They sit in the same stored list as friends but do not count
+ * against the friend cap (ownLinkCount); a new one past this, or past LARGE_FRIEND_CAP links in all, takes the place
+ * of the oldest, so the newest requests stay. Accepted friends and requests the player sent are never pushed out.
+ * Alone it fits the stored list (MAX_FRIENDS + this is LARGE_FRIEND_CAP), so no stored format changes.
  */
-export const MAX_INCOMING_REQUESTS = 10;
+export const MAX_INCOMING_REQUESTS = 30;
+/** The most rows an app that does not ask for outfits reads in one friends page (apps before 0.9.0 refuse more). */
+export const OLDER_APP_PAGE_ROWS = 20;
 export const FRIEND_REFRESH_SECONDS = 30;
 /** How long the friends list trusts a pair it found unblocked (player.ts friendBlocks); every new block ends it sooner. */
 export const FRIEND_BLOCK_CLEAR_MS = 15 * 60_000;
@@ -46,6 +49,35 @@ export function validSocial(v: unknown, owner: string): v is SocialState {
 /** Requests others sent this owner that wait for an answer and have not run out (the badge on Home's Friends row), at most MAX_INCOMING_REQUESTS. */
 export function pendingRequestCount(links: readonly FriendLink[], owner: string, now: number): number {
   return Math.min(MAX_INCOMING_REQUESTS, links.filter(link => !link.accepted && link.requested_by !== owner && link.created_at + FRIEND_REQUEST_TTL_MS > now).length);
+}
+/** A request another player sent that still waits for an answer. */
+export const isIncomingRequest = (link: FriendLink): boolean => !link.accepted && link.requested_by === link.player_id;
+/** The links that count against the friend cap: friends and the requests this player sent. Incoming requests do not. */
+export const ownLinkCount = (links: readonly FriendLink[]): number => links.filter(link => !isIncomingRequest(link)).length;
+/** The oldest pending request a list holds from someone else, the one a newer request takes the place of; null when there is none. */
+export function oldestIncoming(links: readonly FriendLink[]): FriendLink | null {
+  return links.filter(isIncomingRequest).reduce<FriendLink | null>((oldest, link) => oldest === null || link.created_at < oldest.created_at ? link : oldest, null);
+}
+/**
+ * Makes room in `links` for one more link. `incoming`: the new link is a request from someone else (it needs no
+ * friend-cap room); otherwise it counts against `cap`. Answers the pending request to push out (null when none is
+ * needed) or "full" when nothing may be pushed out: a list of friends and sent requests at `cap`, or one at
+ * LARGE_FRIEND_CAP links holding no incoming request to give up.
+ */
+export function roomForLink(links: readonly FriendLink[], cap: number, incoming: boolean): { evict: FriendLink | null } | "full" {
+  if (!incoming && ownLinkCount(links) >= cap) return "full";
+  const tooMany = links.length >= LARGE_FRIEND_CAP || incoming && links.filter(isIncomingRequest).length >= MAX_INCOMING_REQUESTS;
+  if (!tooMany) return { evict: null };
+  const evict = oldestIncoming(links);
+  return evict ? { evict } : "full";
+}
+/** The friends page for an app that reads at most `limit` rows: friends and sent requests first, then the newest incoming ones that fit. `rows` run oldest first. */
+export function fitFriendsPage<T extends { status: string }>(rows: readonly T[], limit: number): T[] {
+  if (rows.length <= limit) return [...rows];
+  let free = Math.max(0, limit - rows.filter(row => row.status !== "incoming").length);
+  const keep = new Set<T>();
+  for (let i = rows.length - 1; i >= 0; i--) if (rows[i].status !== "incoming" || free-- > 0) keep.add(rows[i]);
+  return rows.filter(row => keep.has(row));
 }
 export function sameFriendLink(a: FriendLink, b: FriendLink, owner: string): boolean {
   return b.player_id === owner && a.request_id === b.request_id && a.requested_by === b.requested_by;

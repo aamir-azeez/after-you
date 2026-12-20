@@ -366,8 +366,9 @@ func _live_schedule() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(roster_path))
 
 ## Accepting a request makes due the list read that names the new friend, a
-## few seconds after the last read; an outgoing request or a friend who was
-## already accepted keeps the usual interval.
+## few seconds after the last read, as a new outgoing request does (its card
+## shows the username and look only once read); a friend who was already
+## accepted keeps the usual interval.
 func _accept_opens_named_read() -> void:
 	client.invalidate()
 	var asked := page()
@@ -388,7 +389,7 @@ func _accept_opens_named_read() -> void:
 	response = {"ok":true,"data":{"schema_version":1,"player_id":PEER,"request_id":REQUEST,"status":"accepted"}}
 	check(await client.accept_friend(page().friends[0]) and client.refresh_wait_ms() == 59000,"A friend already accepted opens no early read")
 	response = {"ok":true,"data":{"schema_version":1,"player_id":"d".repeat(22),"request_id":"e".repeat(22),"status":"outgoing"}}
-	check(await client.add_friend("d".repeat(22)) and client.refresh_wait_ms() == 59000,"An outgoing request opens no early read")
+	check(await client.add_friend("d".repeat(22)) and client.refresh_wait_ms() == Client.LIVE_FLOOR_MS - 1000,"A new outgoing request opens the read that names it")
 	response = {"ok":true,"data":{"schema_version":1,"player_id":"g".repeat(22),"request_id":"h".repeat(22),"status":"accepted"}}
 	check(await client.add_friend("g".repeat(22)) and client.refresh_wait_ms() == Client.LIVE_FLOOR_MS - 1000,"Add on someone who had asked becomes a friendship and opens the naming read too")
 	response = {"ok":true,"data":page()}

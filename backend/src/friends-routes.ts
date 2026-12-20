@@ -1,6 +1,6 @@
 import { ApiError, ID_PATTERN, boundedJson, object, randomToken, text, unwrap } from "./protocol";
 import { bearerDigest } from "./http";
-import { FRIEND_REFRESH_SECONDS, friendCap, sameFriendLink, validSharedFriendRoom, type FriendBlockMemo, type FriendEdge, type FriendLink, type SharedFriendRoom } from "./friends";
+import { FRIEND_REFRESH_SECONDS, OLDER_APP_PAGE_ROWS, fitFriendsPage, friendCap, sameFriendLink, validSharedFriendRoom, type FriendBlockMemo, type FriendEdge, type FriendLink, type SharedFriendRoom } from "./friends";
 import { interactionBlocked } from "./safety";
 import { FRIEND_ALIAS_HEADER, aliasShaped, friendAliasFor, resolveFriendAlias } from "./friend-aliases";
 import { announceToFriends } from "./live";
@@ -9,7 +9,7 @@ import { limitCostly } from "./limits";
 import { outfitOf } from "./outfit";
 import { lookupUsername, shownUsername, usernameShaped, usernamesOn, usernamesShown } from "./usernames";
 
-/** Opt-in request header for the optional `outfit` field ({h, ids}) on the accepted rows of GET /v1/friends; older apps check exact row keys. */
+/** Opt-in request header for the optional `outfit` field ({h, ids}) on the rows of GET /v1/friends (friends and requests); older apps check exact row keys and read at most OLDER_APP_PAGE_ROWS rows. */
 export const FRIEND_OUTFIT_HEADER = "X-AfterYou-Outfits";
 const exact = (v: Record<string, unknown>, keys: string[]) => {
   if (Object.keys(v).length !== keys.length || keys.some(k => !Object.hasOwn(v, k)) || v.schema_version !== 1) throw new ApiError(400, "invalid_friend_request");
@@ -39,7 +39,7 @@ async function allowed(env: Env, owner: string, peer: string): Promise<void> {
 }
 const responseLink = (owner: string, link: FriendLink, accepted = link.accepted) => ({ schema_version: 1, player_id: link.player_id, request_id: link.request_id,
   status: accepted ? "accepted" : link.requested_by === owner ? "outgoing" : "incoming" });
-/** A pending request one side pushed out of a full list (player.ts oldestIncoming) also goes from its sender's list, so it never keeps a slot there. */
+/** A pending request one side pushed out of a list at its link limit (player.ts oldestIncoming) also goes from its sender's list, so it never keeps a slot there. */
 async function clearEvicted(env: Env, holder: string, evicted: FriendLink | null): Promise<void> {
   if (evicted) await env.PLAYERS.getByName(evicted.player_id).friendForget(evicted.player_id, holder, evicted.request_id).catch(() => undefined);
 }
@@ -54,7 +54,7 @@ async function accept(env: Env, owner: string, hash: string, peer: string, reque
   if (a.link.requested_by !== peer) throw new ApiError(409, "friend_request_changed");
   // A repeat of an acceptance both sides already hold answers as it is, with no further calls or writes.
   if (a.link.accepted && b.link.accepted) return responseLink(owner, a.link);
-  unwrap(await env.PLAYERS.getByName(owner).friendApprove(owner, hash, peer, requestId));
+  unwrap(await env.PLAYERS.getByName(owner).friendApprove(owner, hash, peer, requestId, friendCap(env)));
   await allowed(env, owner, peer); await authorized(env, owner, hash);
   const [approved] = await pair(env, owner, peer, requestId);
   if (!approved.link.accepted) throw new ApiError(409, "friend_request_changed");
@@ -187,8 +187,8 @@ export async function routeFriends(request: Request, path: string, owner: string
         ...(names ? { display_name: accepted ? shownName(other.display_name) : null } : {}),
         // A username shows on every row, a request too, so a player always knows who asked or whom they asked.
         ...(usernames ? { username: shownUsername(other.username) } : {}),
-        // The worn look of an accepted friend, only for phones that ask (the picture is drawn once per hash on the phone).
-        ...(outfits && accepted && other.look ? { outfit: await outfitOf(other.look) } : {}) };
+        // The worn look of a friend or a request, only for phones that ask (the picture is drawn once per hash on the phone).
+        ...(outfits && other.look ? { outfit: await outfitOf(other.look) } : {}) };
     }))).filter(x => x !== null);
     // One batched local recheck replaces twenty same-owner RPCs. It also
     // reauthorizes the device after all peer/room I/O, honors removals and keeps the block checks this read made.
@@ -199,7 +199,7 @@ export async function routeFriends(request: Request, path: string, owner: string
     const visible = friends.filter((row, i) => (!unblocked || unblocked[i]) && current.links.some(link => link.player_id === row.player_id && link.request_id === row.request_id && !hiddenOutgoing(link, owner)));
     // Only clients that ask get the optional alias; older ones require exactly these five keys.
     const alias = request.headers.get(FRIEND_ALIAS_HEADER) === "2" ? friendAliasFor(env, owner) : undefined;
-    return { schema_version: 1, friend_code: owner, ...(alias ? { friend_alias: alias } : {}), ...(names ? { display_name: shownName(current.display_name) } : {}), ...(usernames ? { username: shownUsername(current.username) } : {}), refresh_after_seconds: FRIEND_REFRESH_SECONDS, shared_room: current.shared_room, friends: visible };
+    return { schema_version: 1, friend_code: owner, ...(alias ? { friend_alias: alias } : {}), ...(names ? { display_name: shownName(current.display_name) } : {}), ...(usernames ? { username: shownUsername(current.username) } : {}), refresh_after_seconds: FRIEND_REFRESH_SECONDS, shared_room: current.shared_room, friends: outfits ? visible : fitFriendsPage(visible, OLDER_APP_PAGE_ROWS) };
   }
   if (path === "/v1/friends/request" && request.method === "POST") {
     const input = object(await boundedJson(request, 1024)); exact(input, ["schema_version", "friend_code"]);

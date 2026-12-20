@@ -30,5 +30,8 @@ func _run() -> void:
 		check(not await client.add_friend(PEER), "Add fails on " + code)
 		check(client.last_error == case[1] and client.last_code == code, "Line for " + code + ": " + client.last_error)
 		check(not client.busy, "Nothing pending after " + code)
+	code = "friend_list_full"
+	check(not await client.accept_friend({"player_id": PEER, "request_id": "c".repeat(22)}), "Accept fails on a full list")
+	check(client.last_error == PlayerCopy.FRIEND_LIST_FULL_ACCEPT and client.last_code == code, "Accept says why: " + client.last_error)
 	check(PlayerCopy.FRIEND_LIST_FULL != PlayerCopy.FRIEND_LIST_FULL_PEER and PlayerCopy.friend_full_line("rate_limited").is_empty(), "Lines differ and other codes get none")
 	quit(1 if failures > 0 else 0)

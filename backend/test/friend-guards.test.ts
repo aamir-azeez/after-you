@@ -5,7 +5,7 @@ import worker from "../src/index";
 import { openFriendsFloor } from "./friends-floor";
 import { openCostly, withConfig } from "./config";
 import { countingEnv, meterAllRows, meterRows } from "./meter";
-import { MAX_FRIENDS, MAX_INCOMING_REQUESTS } from "../src/friends";
+import { LARGE_FRIEND_CAP, MAX_FRIENDS, MAX_INCOMING_REQUESTS, fitFriendsPage } from "../src/friends";
 import { FRIEND_DECLINE_MS } from "../src/friend-declines";
 
 type Account = { player_id: string; device_token: string; recovery_code: string };
@@ -14,9 +14,9 @@ type List = { friends: Link[] };
 let address = 0;
 // Friend requests are in the costly class; these tests are about the lists, so its bucket always allows.
 const OPEN = openCostly(env);
-async function call(path: string, method = "GET", a?: Account, body?: unknown, overrides: Partial<Env> | Record<string, string> = {}) {
+async function call(path: string, method = "GET", a?: Account, body?: unknown, overrides: Partial<Env> | Record<string, string> = {}, headers: Record<string, string> = {}) {
   return worker.fetch(new Request("https://friend-guards.test" + path, { method,
-    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.11." + (++address % 250), ...(a ? { "X-Player-Id": a.player_id, Authorization: "Bearer " + a.device_token } : {}) },
+    headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.11." + (++address % 250), ...headers, ...(a ? { "X-Player-Id": a.player_id, Authorization: "Bearer " + a.device_token } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body) }), withConfig({ ...env, ...OPEN, ...overrides }));
 }
 async function create(): Promise<Account> { const r = await call("/v1/identity", "POST", undefined, {}); expect(r.status).toBe(201); return r.json<Account>(); }
@@ -25,7 +25,7 @@ const remove = (a: Account, b: Account, id: string) => call("/v1/friends/" + b.p
 const list = async (a: Account) => {
   // The list has its own 30 second floor; tests read it as a fresh phone would after it.
   await openFriendsFloor(a.player_id);
-  const r = await call("/v1/friends", "GET", a); expect(r.status).toBe(200); return (await r.json<List>()).friends;
+  const r = await call("/v1/friends", "GET", a, undefined, {}, { "X-AfterYou-Outfits": "1" }); expect(r.status).toBe(200); return (await r.json<List>()).friends;
 };
 afterEach(async () => { vi.restoreAllMocks(); await reset(); });
 
@@ -42,41 +42,47 @@ describe("incoming requests never fill a list", () => {
     // The victim can still add friends of their own.
     const friend = await create();
     expect((await request(victim, friend)).status).toBe(200);
-  });
+  }, 60_000);
 
-  it("never pushes out a friend or an outgoing request: a list of those still answers friend_list_full", async () => {
+  it("never pushes out a friend or an outgoing request: a list of those still answers friend_list_full to its own Add", async () => {
     const owner = await create();
     for (let i = 0; i < MAX_FRIENDS; i++) expect((await request(owner, await create())).status).toBe(200);
-    // The other player's full list answers friend_list_full_peer; the sender's own full list answers friend_list_full.
-    const stranger = await create(), refused = await request(stranger, owner);
-    expect(refused.status).toBe(409);
-    expect((await refused.json<{ error: { code: string } }>()).error.code).toBe("friend_list_full_peer");
-    const own = await request(owner, stranger);
+    const stranger = await create(), own = await request(owner, stranger);
     expect(own.status).toBe(409);
     expect((await own.json<{ error: { code: string } }>()).error.code).toBe("friend_list_full");
-    // FRIEND_CAP_50 raises the cap to LARGE_FRIEND_CAP, on both sides of a request.
+    // FRIEND_CAP_50 raises the cap to LARGE_FRIEND_CAP.
     const on = { FRIEND_CAP_50: "true" };
-    expect((await call("/v1/friends/request", "POST", stranger, { schema_version: 1, friend_code: owner.player_id }, on)).status).toBe(200);
-    expect((await call("/v1/friends/request", "POST", owner, { schema_version: 1, friend_code: (await create()).player_id }, on)).status).toBe(200);
+    expect((await call("/v1/friends/request", "POST", owner, { schema_version: 1, friend_code: stranger.player_id }, on)).status).toBe(200);
   });
 });
 
-describe("an Add into a full list", () => {
-  it("takes the place of the oldest pending incoming request, so strangers never stop a player adding", async () => {
-    const owner = await create(), strangers: Account[] = [];
-    for (let i = 0; i < MAX_INCOMING_REQUESTS; i++) { const s = await create(); strangers.push(s); expect((await request(s, owner)).status).toBe(200); }
-    for (let i = 0; i < MAX_FRIENDS - MAX_INCOMING_REQUESTS; i++) expect((await request(owner, await create())).status).toBe(200);
-    expect((await request(owner, await create())).status).toBe(200);
-    expect(await env.PLAYERS.getByName(owner.player_id).friendEdge(owner.player_id, strangers[0].player_id)).toBeNull();
-    expect(await env.PLAYERS.getByName(strangers[0].player_id).friendEdge(strangers[0].player_id, owner.player_id)).toBeNull();
-    // An Add the other side refuses (its own list full of friends and outgoing requests) loses nobody's request.
-    const full = await create();
-    for (let i = 0; i < MAX_FRIENDS; i++) expect((await request(full, await create())).status).toBe(200);
-    const kept = strangers[1];
-    expect((await request(owner, full)).status).toBe(409);
-    expect(await env.PLAYERS.getByName(owner.player_id).friendEdge(owner.player_id, kept.player_id)).not.toBeNull();
-    expect(await env.PLAYERS.getByName(kept.player_id).friendEdge(kept.player_id, owner.player_id)).not.toBeNull();
-  }, 60_000);
+describe("incoming requests do not count against the friend cap", () => {
+  it("lands in a list of 20 friends, keeps the newest 30, refuses an Accept with friend_list_full and accepts once there is room", async () => {
+    const owner = await create(), friends: Account[] = [], strangers: Account[] = [];
+    for (let i = 0; i < MAX_FRIENDS; i++) { const f = await create(); friends.push(f); expect((await request(owner, f)).status).toBe(200); }
+    for (let i = 0; i <= MAX_INCOMING_REQUESTS; i++) { const s = await create(); strangers.push(s); expect((await request(s, owner)).status, "request " + i).toBe(200); }
+    // 20 sent requests and 30 incoming ones: the stored list holds LARGE_FRIEND_CAP links, the oldest incoming one gone.
+    const rows = await list(owner);
+    expect(rows.length).toBe(LARGE_FRIEND_CAP);
+    expect(rows.filter(row => row.status === "incoming").map(row => row.player_id)).not.toContain(strangers[0].player_id);
+    // A phone from before 0.9.0 reads at most 20 rows: the friends and sent requests, no incoming ones.
+    await openFriendsFloor(owner.player_id);
+    const old = await (await call("/v1/friends", "GET", owner)).json<List>();
+    expect(old.friends.length).toBe(MAX_FRIENDS);
+    expect(old.friends.every(row => row.status !== "incoming")).toBe(true);
+    // Accepting makes a friend, which needs room under the cap, and says so.
+    const last = strangers[MAX_INCOMING_REQUESTS], id = rows.find(row => row.player_id === last.player_id)!.request_id;
+    const accept = () => call("/v1/friends/accept", "POST", owner, { schema_version: 1, player_id: last.player_id, request_id: id });
+    const refused = await accept();
+    expect(refused.status).toBe(409);
+    expect((await refused.json<{ error: { code: string } }>()).error.code).toBe("friend_list_full");
+    expect((await list(owner)).find(row => row.player_id === last.player_id)?.status).toBe("incoming");
+    // A friend removed, the same request accepts.
+    const gone = (await list(owner)).find(row => row.player_id === friends[0].player_id)!;
+    expect((await remove(owner, friends[0], gone.request_id)).status).toBe(200);
+    expect((await accept()).status).toBe(200);
+    expect((await list(owner)).find(row => row.player_id === last.player_id)?.status).toBe("accepted");
+  }, 120_000);
 });
 
 describe("repeats write nothing", () => {
@@ -177,5 +183,14 @@ describe("block from Friends", () => {
     }
     expect((await (await call("/v1/safety/blocks", "GET", b)).json<{ blocked_players: string[] }>()).blocked_players).toEqual([]);
     expect((await call("/v1/safety/blocks/" + a.player_id, "POST", b, { schema_version: 1 })).status).toBe(400);
+  });
+});
+
+describe("fitFriendsPage", () => {
+  it("keeps friends and sent requests, then the newest incoming ones that fit", () => {
+    const rows = [{ id: 1, status: "incoming" }, { id: 2, status: "accepted" }, { id: 3, status: "incoming" }, { id: 4, status: "outgoing" }, { id: 5, status: "incoming" }];
+    expect(fitFriendsPage(rows, 10).map(r => r.id)).toEqual([1, 2, 3, 4, 5]);
+    expect(fitFriendsPage(rows, 4).map(r => r.id)).toEqual([2, 3, 4, 5]);
+    expect(fitFriendsPage(rows, 2).map(r => r.id)).toEqual([2, 4]);
   });
 });
