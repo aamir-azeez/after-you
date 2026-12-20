@@ -355,8 +355,8 @@ func has_play_icon() -> bool:
 ## The What's new dot (on the gift) and its tip, until the card opens. The tip
 ## sits beside the button, over the bottom row's empty run, while it fits there;
 ## a longer one goes above the button, and the column makes room for it.
-func mark_whats_new_unseen(version: String) -> void:
-	WhatsNewCard.mark_unseen(whats_new_button, version, WhatsNewCard.BESIDE)
+func mark_whats_new_unseen(version: String, with_tip: bool = true) -> void:
+	WhatsNewCard.mark_unseen(whats_new_button, version, WhatsNewCard.BESIDE, with_tip)
 	if not whats_new_button.child_exiting_tree.is_connected(_on_mark_leaving):
 		whats_new_button.child_exiting_tree.connect(_on_mark_leaving)
 	_show_tip_room()

@@ -802,7 +802,11 @@ func _show_home() -> void:
 	# The Duels row shows while the server says duels are on: at once from the last answer kept.
 	duels_flow.offer(menu)
 	menu.journey_offer.visible = _full_journey_offered()
-	if _whats_new_unseen: menu.mark_whats_new_unseen(Changelog.current_version())
+	if _whats_new_unseen:
+		# The dot stays until the card opens; the tip shows once per version (its own saved value).
+		var tip_due := not Typed.equal(saves.data.get(Changelog.TIP_KEY), Changelog.current_version())
+		menu.mark_whats_new_unseen(Changelog.current_version(), tip_due)
+		if tip_due and not saves.read_only: saves.update_values({Changelog.TIP_KEY: Changelog.current_version()})
 	home_stage.set_header_actions(menu.header_actions())
 	# Reads the screen just left no longer wants stop waiting (RequestQueue.drop_unwanted).
 	if api != null and api.has_method("drop_unwanted_requests"): api.drop_unwanted_requests()
