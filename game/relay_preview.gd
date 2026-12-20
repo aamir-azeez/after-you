@@ -1094,8 +1094,15 @@ func _track_notify_offer(button: Button) -> void:
 
 ## The online replays row: the finished pairs from the first.
 func _play_replays() -> void:
+	# A tap proves the app is in front: a focus-out that never got its focus-in (a system popup over the end card) must not block it.
+	backgrounded = false
+	var before := mode
 	replay_pair_index = 0
 	_play_collection_pair()
+	# A start that bailed without a card or a replay still tells the player why.
+	if mode == before and not running:
+		replay_pair_index = -1
+		OfflineHold.say_reason(PlayerCopy.REFUSED_REPLAY_NOT_STARTED)
 
 ## The held turn's row: archive it and read the room again.
 func _keep_held_turn() -> void:
