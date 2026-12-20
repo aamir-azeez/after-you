@@ -8,7 +8,7 @@ const TypedChat = preload("res://services/typed_chat.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Rules = preload("res://presentation/typed_chat_rules.gd")
 const AgeCard = preload("res://presentation/typed_chat_age.gd")
-const DuelsClient = preload("res://services/duels_client.gd")
+const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 signal status_changed
 ## A message was hidden or shown again here (a report went out or failed).
 signal messages_changed
@@ -35,7 +35,7 @@ func _init(service: RefCounted, room: String) -> void:
 ## a public duel's room is a stranger's, so its shield and quick-only rules show from the first look.
 func tier() -> String:
 	var judged := TypedChat.room_tier(room_id)
-	return judged if not judged.is_empty() or not DuelsClient.public_room(room_id) else "strangers"
+	return judged if not judged.is_empty() or RoomPartnerNames.presence_shown(room_id) else "strangers"
 
 func messages() -> Array:
 	return TypedChat.messages(room_id)
