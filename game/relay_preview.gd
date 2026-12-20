@@ -2478,11 +2478,10 @@ func _physics_process(_delta: float) -> void:
 		var keyboard := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 		if keyboard.length() > 0:
 			move = keyboard.limit_length()
-		if aiming:
-			# The pip stands still while it aims (no walk, no press): the marker is the landing
-			# from where it stands. A started aim always throws: on the turn's last tick it throws
-			# along the aim as it stands, so the timer never takes the throw away.
-			move = Vector2.ZERO
+		move = _throw_still(move)
+		if aiming or _throw_due():
+			# No press while it aims or throws. A started aim always throws: on the turn's last tick
+			# it throws along the aim as it stands, so the timer never takes the throw away.
 			action_pressed = false
 			if int(sim.tick) + 1 >= int(sim.duration_limit()): controls.throw_aim.release()
 		var right: Vector3 = world.camera.global_basis.x
@@ -2841,7 +2840,7 @@ func _request_ability() -> void:
 		AbilityCatalog.THROW:
 			var actors: Variant = world.get("actors")
 			if not actors is Dictionary or not actors.has(slot): return
-			controls.throw_aim.landing_of = _throw_landing_offset.bind(slot)
+			controls.throw_aim.path_of = _throw_path.bind(slot)
 			controls.throw_aim.start(world, world.camera, actors[slot], _aim_facing(actors[slot]))
 			_update_hud(sim.snapshot())
 
@@ -2853,30 +2852,42 @@ func _aim_facing(actor: Node) -> int:
 	if not yaw is float: return int(round(rad_to_deg(_facing_move.angle())))
 	return posmod(int(round(rad_to_deg(atan2(cos(yaw), sin(yaw))))), 360)
 
-## An ability that takes an item, tapped with empty hands: the locked cue and the button's
-## item hint, and nothing else (no aim, no charge, no recorded use). True when it did.
+## An ability that takes an item, tapped with empty hands: the locked cue, the button's
+## item hint and a toast that says why, and nothing else (no aim, no charge, no recorded
+## use). True when it did.
 func _refuse_without_item() -> bool:
 	var slot := str(sim.get("active_slot"))
 	if not AbilityCatalog.needs_item(str(sim.ability_view().get(slot, {}).get("id", ""))) or not sim.has_method("holds_item") or sim.holds_item(slot): return false
 	if is_instance_valid(soundscape): soundscape.play_fixed_cue("control_locked")
 	controls.hint_item(bool(settings.get("reduced_motion", false)))
+	_toast(PlayerCopy.ABILITY_NEEDS_ITEM)
 	return true
 
 ## The aim's own blips and swish, on this room's soundscape (the thrower hears them; no recording has them).
 func _throw_aim_sounded(cue: String, lift: int) -> void:
 	if is_instance_valid(soundscape): soundscape.play_fixed_cue(cue, 0, lift)
 
-## Where `slot`'s throw would come down, from its feet (cm), and whether it is lost, for
-## the aim's marker: simulation.gd throw_landing, the landing the throw itself uses.
-func _throw_landing_offset(power: int, dir: int, slot: String) -> Dictionary:
-	var player: Dictionary = sim.get("_players")[slot]
-	var rest: Dictionary = sim.throw_landing(slot, power, dir)
-	return {"dx": int(rest.x) - int(player.x), "dz": int(rest.z) - int(player.z), "dh": int(rest.height) - int(player.height), "lost": bool(rest.lost)}
+## The flight `slot`'s throw (power, dir) would make now, for the aim to draw: the
+## simulation's own flight (simulation.gd throw_path, the one the throw flies by) where
+## this world draws the item on it (journey_world.gd throw_path_points).
+func _throw_path(power: int, dir: int, slot: String) -> Dictionary:
+	return world.throw_path_points(sim.throw_path(slot, power, dir))
 
 ## An aimed throw a tick did not take (the pip dozes or the friend's turn runs fast): it
 ## never fires later from somewhere else. Sleep's and Swap's presses ([]) keep.
 func _drop_throw_press() -> void:
 	if _ability_press is Array and (_ability_press as Array).size() == 2: _ability_press = null
+
+## The stick's `move` for this tick: none while the pip aims and on the tick it throws, so it
+## stands still (no walk, no press) and the throw leaves from where the arc and marker were
+## drawn: they are the flight from where the pip stands in the rules. A deck or a shove can
+## still carry it while it aims, and the aim, asked again every frame, goes with it.
+func _throw_still(move: Vector2) -> Vector2:
+	return Vector2.ZERO if _throw_aiming() or _throw_due() else move
+
+## Whether an aimed throw waits for the next tick (its use goes on that tick's input).
+func _throw_due() -> bool:
+	return _ability_press is Array and (_ability_press as Array).size() == 2
 
 func _throw_aimed(power: int, dir: int) -> void:
 	if running and mode == "play" and _ability_press == null: _ability_press = [power, dir]

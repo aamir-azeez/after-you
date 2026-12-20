@@ -431,6 +431,15 @@ func carry(id: String, spot: String, immediate: bool = false) -> Variant:
 	_riders.erase(id)
 	return null
 
+## The floor of the bucket an item set in spot `spot` would ride in now (the parent's space),
+## as carry() seats it, without seating anything: null off every hoist's bucket. The Throw's
+## aim marks a landing in a bucket there.
+func spot_seat(spot: String) -> Variant:
+	if not style in HOISTS or spot.is_empty(): return null
+	for leg: Dictionary in _legs:
+		if spot == str(leg.from_id) or (spot == str(leg.to_id) and float(leg.target) >= 1.0 and float(leg.shown) >= 1.0): return (leg.bucket as Node3D).position + Vector3(0, SEAT, 0)
+	return null
+
 ## The floor of the bucket item `id` rides in now (the parent's space), or null.
 func seat(id: String) -> Variant:
 	if not style in HOISTS: return _raft_seat(id)

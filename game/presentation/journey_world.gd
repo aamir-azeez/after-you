@@ -102,6 +102,8 @@ var _drift_seen_tick := -1
 ## Item id -> [where it rests, the platform stop it rests on]: it rides that
 ## stop's deck (kit/new_pieces.gd ride).
 var _item_decks: Dictionary = {}
+## Thrown items held at the water's face they met (_thrown_point): item id to terrain point.
+var _sinking: Dictionary = {}
 var _current_piece: RefCounted
 ## Items drawn faded into the fog (_fade_item): id -> its kit/fade.gd Fade.
 var _fogged_items: Dictionary = {}
@@ -1011,6 +1013,66 @@ func _item_point(state: Dictionary) -> Vector3:
 	# Set down on a pad (a pan, a board, a floor button): on top of it, never in it.
 	return at + Vector3(0, maxf(lift, _pad_top(at)), 0)
 
+## A throw's flight (simulation.gd throw_path) where this world draws it, in global space:
+## "points", each tick's place by the same _item_point the flying item is drawn at, the
+## last one where the landed item will be drawn (its rest through _item_point, or the
+## bucket seat a hoist carries it in, so a holder's lift and a pad's top count); a lost
+## flight ends where it meets the drawn water (water_face), as the item does; the first
+## ticks ease off the held item as its throw look eases it off the head (ThrowLook
+## LAUNCH_EASE, none with reduced motion); "feet", where the pip stands in the rules
+## (never its drawn body, which eases after it); "touch" and "lost" as the path has them.
+## The aim (throw_aim.gd) draws exactly these, so its arc is the flight and its marker the rest.
+func throw_path_points(path: Dictionary) -> Dictionary:
+	var local: Array[Vector3] = []
+	var states: Array = path.get("points", [])
+	var rest: Dictionary = path.get("rest", {})
+	var touch := int(path.get("touch", 0))
+	for index in range(states.size()):
+		var state: Dictionary = rest if index == states.size() - 1 and not rest.is_empty() else states[index]
+		var at := _item_point(state)
+		if index == states.size() - 1 and not rest.is_empty() and _current_piece != null and _current_piece.has_method("spot_seat"):
+			var seat: Variant = _current_piece.spot_seat(str(rest.get("spot", "")))
+			if seat is Vector3: at = seat
+		local.append(at)
+	if bool(path.get("lost", false)):
+		for index in range(1, local.size()):
+			var face := water_face(local[index])
+			if is_nan(face) or local[index].y >= face: continue
+			var above := local[index - 1]
+			var fraction := clampf((above.y - face) / maxf(above.y - local[index].y, 0.0001), 0.0, 1.0)
+			local.resize(index)
+			local.append(above.lerp(_item_point(states[index]), fraction))
+			touch = mini(touch, index)
+			break
+	var points := PackedVector3Array()
+	for at: Vector3 in local: points.append(terrain.global_transform * at)
+	var held: RefCounted = _item_pieces.get(str(path.get("item", "")))
+	if not reduced_motion and held != null and held.holder != null and held.root.is_inside_tree() and points.size() > 1:
+		var launch: Vector3 = held.root.global_transform * held.middle - points[0]
+		var ease_ticks := ThrowLook.LAUNCH_EASE / ThrowLook.SNAPSHOT_INTERVAL
+		for index in range(points.size() - 1):
+			var blend := maxf(0.0, 1.0 - float(index) / ease_ticks)
+			if blend <= 0.0: break
+			points[index] += launch * blend
+	var feet: Dictionary = path.get("feet", {"x": 0, "z": 0, "height": 0})
+	var stands := terrain.global_transform * (Vector3(float(feet.x), float(feet.height), float(feet.z)) / 100.0)
+	return {"points": points, "feet": stands, "touch": mini(touch, points.size() - 1), "lost": bool(path.get("lost", false))}
+
+## The height (terrain m) of the drawn water's face over terrain point `at`, NAN where this
+## world draws none (a water world tells, water_world.gd).
+func water_face(_at: Vector3) -> float:
+	return NAN
+
+## A thrown item that will be lost is held where it meets the drawn water's face (water_face)
+## until the throw ends with its splash there, never drawn on down through the water.
+func _thrown_point(id: String, state: Dictionary) -> Vector3:
+	var at := _item_point(state)
+	if not _sinking.has(id):
+		var face := water_face(at)
+		if is_nan(face) or at.y >= face: return at
+		_sinking[id] = Vector3(at.x, face, at.z)
+	return _sinking[id]
+
 ## How high over its floor the pad under `at` (terrain m) stands now, its
 ## dish or board sunk while held; 0 off every pad.
 func _pad_top(at: Vector3) -> float:
@@ -1075,6 +1137,7 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 		piece.root.visible = not CarriedItems.is_away(item_state)
 		if not piece.root.visible: continue
 		var holder := str(item_state.holder)
+		if not CarriedItems.in_flight(item_state): _sinking.erase(id)
 		piece.reduced_motion = reduced_motion
 		# In a hoist's bucket or on a current's raft: riding with it.
 		if _current_piece != null: _current_piece.reduced_motion = reduced_motion
@@ -1085,7 +1148,7 @@ func _present_items(state: Dictionary, immediate: bool = false) -> void:
 			if not immediate and is_instance_valid(piece.holder):
 				if flying: piece.holder.play_throw()
 				else: piece.holder.play_carry_release()
-			piece.rest(_item_point(item_state), terrain, str(item_state.surface_id).is_empty() and not flying and not seat is Vector3, flying, immediate)
+			piece.rest(_thrown_point(id, item_state) if flying else _item_point(item_state), terrain, str(item_state.surface_id).is_empty() and not flying and not seat is Vector3, flying, immediate)
 			if new_pieces != null and not new_pieces.ride(str(item_state.surface_id)).is_empty(): _item_decks[id] = [_item_point(item_state), str(item_state.surface_id)]
 		if seat is Vector3: piece.place(seat)
 		_fade_item(id)

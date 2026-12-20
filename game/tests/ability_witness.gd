@@ -99,6 +99,13 @@ func _tap(sim: RefCounted) -> void:
 	sim.step({})
 	sim.step({"interact": true})
 
+## Steps still until every thrown item has come to rest (its arc and any slide), then 2 more.
+func _land(sim: RefCounted) -> void:
+	for _step in range(400):
+		if sim.finished or sim._flights.is_empty(): break
+		sim.step({})
+	_still(sim, 2)
+
 func _still(sim: RefCounted, count: int) -> void:
 	for _step in range(count):
 		if sim.finished: return
@@ -338,21 +345,23 @@ func _throw() -> void:
 	var target := Abilities.throw_target(int(sim._players.p0.x), int(sim._players.p0.z), power, dir)
 	_check(target.distance_to(Vector2i(int(desk.position_cm[0]), int(desk.position_cm[1]))) < 40, "The aim comes down by the desk (%s)" % str(target))
 	var thrown_at := int(sim.tick)
+	# Its arc comes down by the desk and it slides into it: the flight the aim draws (throw_path).
+	var flying: int = sim.throw_path("p0", power, dir).points.size() - 1
 	_check(_use(sim, [power, dir]) and "item_thrown:pipsport" in sim.snapshot().events, "The pipsport is thrown")
 	var thrown_events: Array = sim.snapshot().events.duplicate()
 	_check(sim.snapshot().players.p0.carrying == "" and not sim.ability_ready(), "It leaves the pip's hands and Throw rests")
 	var landed := -1
 	var landing: Array = []
-	for _step in range(Abilities.throw_ticks(power) + 2):
+	for _step in range(flying + 2):
 		var state: Dictionary = sim.step({})
 		if "item_landed:pipsport" in state.events:
 			landed = int(sim.tick)
 			landing = state.events.duplicate()
 	# The use's own tick is the arc's first.
-	_check(landed - thrown_at == Abilities.throw_ticks(power) and str(sim._mechanisms.items.pipsport.spot) == "desk", "It flies %d ticks and lands in the desk (%s)" % [Abilities.throw_ticks(power), str(sim._mechanisms.items.pipsport)])
+	_check(landed - thrown_at == flying and flying >= Abilities.throw_ticks(power) and str(sim._mechanisms.items.pipsport.spot) == "desk", "It flies %d ticks and lands in the desk (%s)" % [flying, str(sim._mechanisms.items.pipsport)])
 	_still(sim, 10)
 	var record := _export(sim)
-	_check(record.get(Abilities.RECORD_KEY) == _json({"code": Catalog.code(Catalog.THROW), "level": 1, "uses": "%d:%d:%d" % [thrown_at, power, dir]}), "The record keeps the throw's tick, power and aim (%s)" % str(record.get(Abilities.RECORD_KEY)))
+	_check(record.get(Abilities.RECORD_KEY) == _json({"code": Abilities.THROW_ARC_CODE, "level": 1, "uses": "%d:%d:%d" % [thrown_at, power, dir]}), "The record keeps the throw's tick, power and aim (%s)" % str(record.get(Abilities.RECORD_KEY)))
 	var checked := _replays(record)
 	_check(checked.valid and str(checked.snapshot.mechanisms.items.pipsport.spot) == "desk", "The throw replays into the desk (%s)" % str(checked.get("error", "")))
 	_check(Catalog.cooldown(Catalog.THROW, 1) == 150 and int(sim._abilities.p0.cool) == 150 * Abilities.TICK_RATE - (int(sim.tick) - thrown_at - 1), "Throw rests 150 s at level 1, counted in world ticks")
@@ -363,7 +372,7 @@ func _throw() -> void:
 	_go(ground, [-150, 60])
 	var from := int(ground._players.p0.x)
 	_use(ground, [0, 180])
-	_still(ground, Abilities.throw_ticks(0) + 2)
+	_land(ground)
 	var rest: Dictionary = ground._mechanisms.items.pipsport
 	_check(str(rest.surface_id) == "dock" and int(rest.x) == from - Abilities.THROW_MIN_CM and str(rest.spot).is_empty() and not ground.finished, "Short, it lands on the dock and the turn goes on (%s)" % str(rest))
 	# Off the map: lost, and the turn ends with the thrown card.
@@ -373,7 +382,7 @@ func _throw() -> void:
 	_go(lost, [-150, 60])
 	_use(lost, [50, 270])
 	var loss: Array = []
-	for _step in range(Abilities.throw_ticks(50) + 2):
+	for _step in range(Abilities.throw_ticks(50) + 40):
 		if lost.finished: break
 		var tick_events: Array = lost.step({}).events
 		if "item_lost:pipsport" in tick_events: loss = tick_events.duplicate()
@@ -415,14 +424,14 @@ func _throw_on_crossings() -> void:
 		_wear(sim, Catalog.THROW, 1)
 		_hold(sim, [-250, 60])
 		_use(sim, [5, 90])
-		_still(sim, Abilities.throw_ticks(5) + 2)
+		_land(sim)
 		var rest: Dictionary = sim._mechanisms.items.pipsport
 		_check(bool(case[1]) == (str(rest.surface_id) == "dock" and int(rest.z) == 160) and bool(case[1]) != sim.finished, "A throw onto the %s %s (%s)" % [case[2], "lands on it" if case[1] else "is lost", str(rest)])
 	var water := _sim(level)
 	_wear(water, Catalog.THROW, 1)
 	_hold(water, [-250, 60])
 	_use(water, [60, 90])
-	_still(water, Abilities.throw_ticks(60) + 2)
+	_land(water)
 	_check(water.finished and str(water._mechanisms.items.pipsport.holder).is_empty() and water.snapshot().drowned.get("thrown") == "pipsport", "A throw onto open water is lost")
 	var steps := FirstSteps.definition()
 	var lift := Simulation.new()
@@ -442,7 +451,7 @@ func _throw_on_crossings() -> void:
 	var arrived: Dictionary = lift.throw_landing(str(lift.active_slot), 50, 0)
 	_check(bool(on_way.lost) and not bool(arrived.lost) and int(arrived.height) == 0, "A lift stop holds a throw only once its deck is there (%s, %s)" % [str(on_way), str(arrived)])
 	_use(lift, [50, 0])
-	_still(lift, Abilities.throw_ticks(50) + 2)
+	_land(lift)
 	var seed_rest: Dictionary = lift._mechanisms.items.seed
 	_check(str(seed_rest.surface_id) == "lift-low" and int(seed_rest.height) == 0 and absi(int(seed_rest.x) + 20) <= 2 and int(seed_rest.z) == 0 and not lift.finished, "A throw onto the lowered lift lands on it (%s)" % str(seed_rest))
 
@@ -463,7 +472,7 @@ func _throw_blocked() -> void:
 		var marker: Dictionary = sim.throw_landing("p0", 40, 0)
 		_use(sim, [40, 0])
 		var events: Array = sim.snapshot().events.duplicate()
-		for _step in range(Abilities.throw_ticks(40) + 2):
+		for _step in range(Abilities.throw_ticks(40) + 40):
 			events.append_array(sim.step({}).events)
 		var rest: Dictionary = sim._mechanisms.items.pipsport
 		var bonked := "item_bonked:pipsport" in events
@@ -478,7 +487,7 @@ func _throw_blocked() -> void:
 	deck._players.p0.height = 48
 	var down: Dictionary = deck.throw_landing("p0", 50, 180)
 	_use(deck, [50, 180])
-	_still(deck, Abilities.throw_ticks(50) + 2)
+	_land(deck)
 	var low: Dictionary = deck._mechanisms.items.pipsport
 	_check(str(low.surface_id) == "dock" and int(low.height) == 0 and int(down.height) == 0 and int(down.x) == int(low.x) and int(down.z) == int(low.z), "Thrown down from the loft, the marker is where it lands on the dock (%s, %s)" % [str(down), str(low)])
 	# Aimed at the very edge: it comes to rest clear of the fence line, never on the edge.
@@ -487,7 +496,7 @@ func _throw_blocked() -> void:
 	_hold(edge, [-300, 0])
 	var near: Dictionary = edge.throw_landing("p0", 5, 180)
 	_use(edge, [5, 180])
-	_still(edge, Abilities.throw_ticks(5) + 2)
+	_land(edge)
 	var fenced: Dictionary = edge._mechanisms.items.pipsport
 	_check(int(fenced.x) == -400 + Simulation.THROW_EDGE_CM and int(near.x) == int(fenced.x) and not edge.finished, "Aimed at the edge it rests clear of it (%s)" % str(fenced))
 
@@ -580,7 +589,9 @@ func _lifesaver() -> void:
 
 func _record() -> void:
 	var header := Abilities.header({"id": Catalog.THROW, "level": 2}, [[40], [900, 80, 135]])
-	_check(header == {"code": Catalog.code(Catalog.THROW), "level": 2, "uses": "40,900:80:135"}, "The header is the code, the level and the uses as one string")
+	_check(header == {"code": Abilities.THROW_ARC_CODE, "level": 2, "uses": "40,900:80:135"}, "The header is the code, the level and the uses as one string")
+	var published := Abilities.header({"id": Catalog.THROW, "level": 2, Abilities.FLIGHT: Abilities.PUBLISHED_FLIGHT}, [[40], [900, 80, 135, Abilities.PUBLISHED_FLIGHT]])
+	_check(published == {"code": Catalog.code(Catalog.THROW), "level": 2, "uses": "40,900:80:135"}, "A 0.9.0 turn played again records its header as it was (%s)" % str(published))
 	_check(Abilities.parse_uses(header.uses) == [[40], [900, 80, 135]] and Abilities.parse_uses("") == [] and Abilities.parse_uses("01") == [] and Abilities.parse_uses("4,") == [] and Abilities.parse_uses("+4") == [], "Uses parse only in their one exact form")
 	_check(Abilities.header_error(header, 1000).is_empty() and Abilities.header_error({"code": 1, "level": 1, "uses": ""}, 10).is_empty(), "A good header passes")
 	var bad := [
@@ -659,7 +670,7 @@ func _throw_from_the_well() -> void:
 		return sim
 	var landed := func(sim: RefCounted, power: int, dir: int) -> Dictionary:
 		_use(sim, [power, dir])
-		_still(sim, Abilities.throw_ticks(power) + 2)
+		_land(sim)
 		return sim._mechanisms.items.handle
 	# Toward the lookout bell, 217 degrees from the ladder's foot.
 	var terrace: RefCounted = at_ladder.call()
@@ -675,12 +686,10 @@ func _throw_from_the_well() -> void:
 	# Further still, clearing the terrace's back edge on the way down: the marker says lost before the tap, on the water's face.
 	var past: RefCounted = at_ladder.call()
 	var lost: Dictionary = past.throw_landing(str(past.active_slot), 80, 255)
-	# The screen hands the aim that same landing, lost and all (the aim draws it in its lost look).
-	var app := Preview.new()
-	app.sim = past
-	var offset: Dictionary = app._throw_landing_offset(80, 255, str(past.active_slot))
-	app.free()
-	_check(bool(offset.get("lost", false)) and int(offset.dh) == 0, "The aim is told the throw is lost (%s)" % str(offset))
+	# The aim's flight is that same landing, lost and all (the aim draws it in its lost look).
+	var path: Dictionary = past.throw_path(str(past.active_slot), 80, 255)
+	var last: Dictionary = path.points.back()
+	_check(bool(path.lost) and int(last.height) == 0 and Vector2i(int(last.x), int(last.z)) == Vector2i(int(lost.x), int(lost.z)), "The aim is told the throw is lost, on the water (%s)" % str(last))
 	landed.call(past, 80, 255)
 	_check(bool(lost.lost) and int(lost.height) == 0 and int(lost.z) < -208, "Past the terrace the marker shows a lost throw on the water (%s)" % str(lost))
 	_check(past.finished and past.snapshot().drowned.get("thrown") == "handle", "and only that throw is lost, with the retry card")
@@ -711,7 +720,7 @@ func _throw_up_onto_the_cliff() -> void:
 		var slot := str(sim.active_slot)
 		var shown: Dictionary = sim.throw_landing(slot, 57, dir)
 		_use(sim, [57, dir])
-		_still(sim, Abilities.throw_ticks(57) + 2)
+		_land(sim)
 		var item: Dictionary = sim._mechanisms.items.handle
 		(lost if bool(shown.lost) else landed).append(dir)
 		if bool(shown.lost) != sim.finished or (not bool(shown.lost) and (str(item.surface_id) != "cliff" or Vector3i(int(shown.x), int(shown.height), int(shown.z)) != Vector3i(int(item.x), int(item.height), int(item.z)))): differ.append([dir, shown, item])
@@ -745,13 +754,11 @@ func _throws_land_where_they_come_down() -> void:
 						seen += 1
 						var shown: Dictionary = sim.throw_landing(slot, power, dir)
 						if not bool(shown.lost): continue
-						var player: Dictionary = sim._players[slot]
-						var from := {"x": int(player.x), "z": int(player.z), "height": int(player.height) + CarriedItems.THROW_LIFT_CM}
-						var ticks := Abilities.throw_ticks(power)
-						for tick in range(1, ticks + 1):
+						var points: Array = sim.throw_path(slot, power, dir).points
+						for tick in range(1, points.size()):
 							# Coming down: past the arc's top.
-							if tick * 8 * CarriedItems.THROW_ARC_CM <= ticks * (4 * CarriedItems.THROW_ARC_CM + int(shown.height) - int(from.height)): continue
-							var at: Dictionary = CarriedItems.flying(from, shown, tick, ticks)
+							var at: Dictionary = points[tick]
+							if int(at.height) >= int(points[tick - 1].height): continue
 							# 2 cm for the flight's whole-tick steps against the plan's whole centimetres.
 							var under: Array = floors.filter(func(floor: Dictionary) -> bool: return int(at.height) < int(floor.height) - 2 and Navigation.inside(Vector2i(int(at.x), int(at.z)), floor.rect))
 							if not under.is_empty():
@@ -817,7 +824,7 @@ func _throw_onto_crossing_ends() -> void:
 	var ladder := _well_at(1190, 16, "well-floor", 0)
 	var marker: Dictionary = ladder.throw_landing(str(ladder.active_slot), 70, 0)
 	_use(ladder, [70, 0])
-	_still(ladder, Abilities.throw_ticks(70) + 2)
+	_land(ladder)
 	var rest: Dictionary = ladder._mechanisms.items.handle
 	var taker := {"surface_id": "tower", "x": int(rest.x) + 20, "z": int(rest.z), "height": WishingWell.CLIFF}
 	_check(str(rest.surface_id) == "tower" and int(rest.height) == WishingWell.CLIFF and int(rest.x) == 1664 and not ladder.finished, "Thrown up the rope bridge out of the well, it rests at the tower end, on the tower (%s)" % str(rest))
@@ -831,7 +838,7 @@ func _throw_onto_crossing_ends() -> void:
 				var sim := _well_at(int(foot[0]), int(foot[1]), str(foot[2]), int(foot[3]), [-320, 190])
 				var shown: Dictionary = sim.throw_landing(str(sim.active_slot), power, dir)
 				_use(sim, [power, dir])
-				_still(sim, Abilities.throw_ticks(power) + 2)
+				_land(sim)
 				var item: Dictionary = sim._mechanisms.items.handle
 				if bool(shown.lost):
 					if not sim.finished: wrong.append([foot, power, dir, "lost marker, kept", item])
@@ -882,7 +889,7 @@ func _throw_round_obstacles() -> void:
 		var sim := _well_at(int(case[0]), int(case[1]), str(case[2]), WishingWell.CLIFF)
 		var shown: Dictionary = sim.throw_landing(str(sim.active_slot), int(case[3]), int(case[4]))
 		_use(sim, [int(case[3]), int(case[4])])
-		_still(sim, Abilities.throw_ticks(int(case[3])) + 2)
+		_land(sim)
 		var item: Dictionary = sim._mechanisms.items.handle
 		var block: Array = sim.level.obstacles.filter(func(each: Dictionary) -> bool: return str(each.id) == str(case[5]))[0].rect_cm
 		var at := Vector2i(int(item.x), int(item.z))
@@ -891,7 +898,7 @@ func _throw_round_obstacles() -> void:
 	var mouth := _well_at(1160, -150, "cliff", WishingWell.CLIFF)
 	var marker: Dictionary = mouth.throw_landing(str(mouth.active_slot), 10, 90)
 	_use(mouth, [10, 90])
-	_still(mouth, Abilities.throw_ticks(10) + 2)
+	_land(mouth)
 	var fell: Dictionary = mouth._mechanisms.items.handle
 	_check(str(fell.surface_id) == "well-floor" and int(fell.height) == 0 and int(marker.height) == 0 and not bool(marker.lost) and not mouth.finished, "Thrown onto the well's mouth, it falls through to the well floor, as the marker shows (%s, %s)" % [str(fell), str(marker)])
 
@@ -906,7 +913,7 @@ func _throw_rest_holds() -> void:
 	var shown: Dictionary = sim.throw_landing(slot, 0, 270)
 	_use(sim, [0, 270])
 	(sim._players[other] as Dictionary).merge({"x": -200, "z": 250}, true)
-	_still(sim, Abilities.throw_ticks(0) + 2)
+	_land(sim)
 	var item: Dictionary = sim._mechanisms.items.handle
 	_check(not bool(sim._routes.get("cliff-steps", false)) and not sim.finished and not bool(shown.lost) and Vector3i(int(shown.x), int(shown.height), int(shown.z)) == Vector3i(int(item.x), int(item.height), int(item.z)) and str(item.surface_id) == "garden", "Let go mid-flight, it lands where the marker was, at the steps' foot on the lawn (%s, %s)" % [str(shown), str(item)])
 
