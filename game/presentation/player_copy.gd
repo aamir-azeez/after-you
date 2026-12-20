@@ -765,7 +765,7 @@ const ENERGY_TO := "to"
 ## Where the button is, when a start or join waits for the partner's energy.
 const ENERGY_PARTNER_WAITING := "%s is waiting for energy"
 ## The Full Journey card's perk line.
-const ENERGY_FULL_JOURNEY := "Duel energy: %d instead of %d"
+const ENERGY_FULL_JOURNEY := "Duel energy: %d"
 # End of Duel energy.
 
 # End-of-run reactions (presentation/end_reactions.gd).
@@ -3098,12 +3098,11 @@ const COOPERATIVE_HIGH_SUMMARY := "I'm writing this from the deck, where the bre
 const COOPERATIVE_ROLLING_SUMMARY := "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge."
 const COOPERATIVE_CHECKPOINT := "Your friend can carry on from here."
 const COOPERATIVE_COMPLETION := "Your progress is saved."
-const COOPERATIVE_HOST_ACCESS := "Full Journey is only required for the host.\nA friend may join by invitation."
+const COOPERATIVE_HOST_ACCESS := "Only the host needs it; a friend joins free."
 # Full Journey subscription offer, shared by the store card and locked hosting.
-const SUBSCRIPTION_PURPOSE := "Full Journey is a subscription that pays for hosting and server costs. It unlocks every paid chapter for solo play and for hosting a friend."
+const SUBSCRIPTION_PURPOSE := "Pays for hosting and server costs. Unlocks every paid chapter, solo and hosting."
 ## The Full Journey card's two Pollen panels, after the chapters (presentation/full_journey_benefits.gd).
 const FULL_JOURNEY_ROOM_BOOST := "10% more Pollen for everyone in your room"
-const FULL_JOURNEY_ROOM_BOOST_NOTE := "Each Full Journey player in a room adds 10% to both players' base pay, skill bonuses and first chapter clears. A friend on the free version gets it too. Lucky blooms stay the same for everyone."
 const FULL_JOURNEY_GRANT := "%s Pollen a month, growing every month you stay"
 ## A returning subscriber already at the top step.
 const FULL_JOURNEY_GRANT_TOP := "%s Pollen a month, the top step"
@@ -3113,6 +3112,18 @@ const FULL_JOURNEY_GRANT_NOTE := "%s more each month, up to %s. Paid on each mon
 const FULL_JOURNEY_LADDER_NEXT := "Next month: %s"
 const FULL_JOURNEY_LADDER_BY := "By month %d: %s"
 const FULL_JOURNEY_LADDER_TOP := "Top step: %s"
+## The Full Journey card's perk group and plan rows (presentation/kit/offer_rows.gd).
+const FULL_JOURNEY_WHAT_YOU_GET := "What you get"
+const FULL_JOURNEY_GIFTS_NOTE := "Pollen and Fruits come every month"
+const FULL_JOURNEY_POLLEN_NOTE := "Pollen comes every month"
+const PLAN_CHOOSE := "Choose a plan"
+const PLAN_BOTH := "Both plans give everything above."
+const PLAN_MONTHLY := "Monthly"
+const PLAN_YEARLY := "Yearly"
+const PLAN_SUBSCRIBE := "Subscribe"
+## A store price over a month or a year, and the yearly price spread over twelve months.
+const PLAN_PRICE_MONTH := "%s a month"
+const PLAN_PRICE_YEAR := "%s a year"
 const SUBSCRIPTION_MONTHLY := "Subscribe · %s a month"
 const SUBSCRIPTION_YEARLY := "Subscribe · %s a year"
 const SUBSCRIPTION_TERMS_PLAY := "It renews automatically until you cancel. You can cancel any time in Google Play under Payments & subscriptions, and Full Journey stays unlocked until the end of the period you paid for."
