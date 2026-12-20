@@ -1011,6 +1011,23 @@ func _item_point(state: Dictionary) -> Vector3:
 	# Set down on a pad (a pan, a board, a floor button): on top of it, never in it.
 	return at + Vector3(0, maxf(lift, _pad_top(at)), 0)
 
+## A throw's flight (simulation.gd throw_path) where this world draws it, in global space:
+## "points", each tick's place by the same _item_point the flying item is drawn at, the
+## last one where the landed item will be drawn (its rest through _item_point, so a
+## holder's lift and a pad's top count); "feet", where the pip stands in the rules (never
+## its drawn body, which eases after it); "touch" and "lost" as the path has them. The aim
+## (throw_aim.gd) draws exactly these, so its arc is the flight and its marker the rest.
+func throw_path_points(path: Dictionary) -> Dictionary:
+	var points := PackedVector3Array()
+	var states: Array = path.get("points", [])
+	var rest: Dictionary = path.get("rest", {})
+	for index in range(states.size()):
+		var state: Dictionary = rest if index == states.size() - 1 and not rest.is_empty() else states[index]
+		points.append(terrain.global_transform * _item_point(state))
+	var feet: Dictionary = path.get("feet", {"x": 0, "z": 0, "height": 0})
+	var at := terrain.global_transform * (Vector3(float(feet.x), float(feet.height), float(feet.z)) / 100.0)
+	return {"points": points, "feet": at, "touch": int(path.get("touch", 0)), "lost": bool(path.get("lost", false))}
+
 ## How high over its floor the pad under `at` (terrain m) stands now, its
 ## dish or board sunk while held; 0 off every pad.
 func _pad_top(at: Vector3) -> float:

@@ -892,29 +892,73 @@ func _ability_throw(slot: String, power: int, dir: int) -> bool:
 	if not _carrying: return false
 	var id := CarriedItems.held_by(_mechanisms.items, slot)
 	if id.is_empty(): return false
-	var player: Dictionary = _players[slot]
-	var from := {"x": int(player.x), "z": int(player.z), "height": int(player.height) + CarriedItems.THROW_LIFT_CM}
-	# The landing the aim showed (_throw_outcome), fixed now: the arc flies there and the
-	# item rests there ("rest", {} when lost) unless its floor or holder goes meanwhile.
-	var outcome := _throw_outcome(player, power, dir)
-	var at: Vector2i = outcome.at
-	var ticks := Abilities.throw_ticks(power)
-	_flights[id] = {"by": slot, "at": [at.x, at.y], "from": from, "to": {"x": int(outcome.x), "z": int(outcome.z), "height": int(outcome.height)}, "ticks": ticks, "left": ticks, "bonk": bool(outcome.bonk), "rest": (outcome.rest as Dictionary).duplicate()}
-	_mechanisms.items[id] = CarriedItems.flying(from, from, 0, 1)
+	# The flight the aim showed (throw_path), fixed now: the arc flies to where it comes
+	# down, slides on to its rest, and rests there ("rest", {} when lost) unless its floor
+	# or holder goes meanwhile.
+	var flight := _throw_flight(slot, power, dir)
+	_flights[id] = flight
+	_mechanisms.items[id] = CarriedItems.flying(flight.from, flight.from, 0, 1)
 	_legs_taken.erase(id)
 	_events.append("item_thrown:" + id)
 	return true
 
-## Throw: an ability throw a tick along its arc; at its end it rests where the
-## throw was aimed to (the flight's "rest", the aim's marker), or is lost (water, or
+## Throw: how far (cm a tick) a thrown item slides from where its arc comes down to where
+## it rests, when the two differ (a crossing's end, a holder's ring, the island's edge).
+const THROW_SLIDE_CM_A_TICK := 12
+
+## Throw: the whole flight of `slot`'s throw (power, dir) in the world as it stands now,
+## the one dictionary the throw flies by (_ability_throw, _advance_ability_throw) and the
+## aim draws (throw_path): "from" (over the pip's head), "to" (its rest, or the water's
+## face when lost), "ticks" on the arc, and, only when the arc comes down somewhere other
+## than its rest, "touch" (where the arc comes down) and "slide" (ticks from there to the
+## rest). A throw whose arc comes down at its rest keeps the flight it always had.
+func _throw_flight(slot: String, power: int, dir: int) -> Dictionary:
+	var player: Dictionary = _players[slot]
+	var from := {"x": int(player.x), "z": int(player.z), "height": int(player.height) + CarriedItems.THROW_LIFT_CM}
+	var outcome := _throw_outcome(player, power, dir)
+	var at: Vector2i = outcome.at
+	var ticks := Abilities.throw_ticks(power)
+	var to := {"x": int(outcome.x), "z": int(outcome.z), "height": int(outcome.height)}
+	var flight := {"by": slot, "at": [at.x, at.y], "from": from, "to": to, "ticks": ticks, "left": ticks, "bonk": bool(outcome.bonk), "rest": (outcome.rest as Dictionary).duplicate()}
+	var touch := {"x": at.x, "z": at.y, "height": int(outcome.touch)}
+	if touch != to:
+		var slide := maxi(1, ceili(Vector3(to.x - touch.x, to.height - touch.height, to.z - touch.z).length() / float(THROW_SLIDE_CM_A_TICK)))
+		flight.merge({"touch": touch, "slide": slide, "left": ticks + slide}, true)
+	return flight
+
+## Where a flight (_throw_flight) has its item `elapsed` ticks after the throw: on its arc
+## from "from" to "touch" (or "to") over "ticks", then sliding straight on to "to".
+static func flight_at(flight: Dictionary, elapsed: int) -> Dictionary:
+	var ticks := int(flight.ticks)
+	if not flight.has("touch"): return CarriedItems.flying(flight.from, flight.to, mini(elapsed, ticks), ticks)
+	if elapsed <= ticks: return CarriedItems.flying(flight.from, flight.touch, elapsed, ticks)
+	return CarriedItems.sliding(flight.touch, flight.to, elapsed - ticks, int(flight.slide))
+
+## Throw: the flight `slot`'s throw (power, dir) would make now, as the aim draws it, by
+## the very dictionary the throw itself flies by (_throw_flight): "points", the item's
+## place on each tick from the throw (0, over the pip's head) to its last tick in the air;
+## "touch", the index of the point where the arc comes down (the rest are its slide);
+## "rest", the item state it then rests in ({} when lost); "lost"; "feet", where the pip
+## stands now ({x, z, height}), where the aim's cone opens.
+func throw_path(slot: String, power: int, dir: int) -> Dictionary:
+	var flight := _throw_flight(slot, power, dir)
+	var total := int(flight.left)
+	var points: Array = []
+	for elapsed in range(total + 1): points.append(flight_at(flight, elapsed))
+	var rest: Dictionary = flight.rest
+	var player: Dictionary = _players[slot]
+	return {"points": points, "touch": int(flight.ticks), "rest": rest, "lost": rest.is_empty(), "feet": {"x": int(player.x), "z": int(player.z), "height": int(player.height)}}
+
+## Throw: an ability throw a tick along its arc (and its slide); at its end it rests where
+## the throw was aimed to (the flight's "rest", the aim's marker), or is lost (water, or
 ## off the world) and the turn ends with the thrower's retry card ("thrown" on the
 ## drowned record). Only when what it was to rest on went while it flew (a deck left
 ## its stop, a holder filled or rode off: _rest_holds) does it come down by the world
 ## as it is then, as any item would.
 func _advance_ability_throw(id: String, flight: Dictionary) -> void:
 	flight.left = int(flight.left) - 1
-	var duration := int(flight.ticks)
-	_mechanisms.items[id] = CarriedItems.flying(flight.from, flight.to, duration - int(flight.left), duration)
+	var total := int(flight.ticks) + int(flight.get("slide", 0))
+	_mechanisms.items[id] = flight_at(flight, total - int(flight.left))
 	if int(flight.left) > 0: return
 	_flights.erase(id)
 	var rest: Dictionary = flight.get("rest", {})
@@ -1028,10 +1072,28 @@ func throw_landing(slot: String, power: int, dir: int) -> Dictionary:
 ## one calculation the aim's marker (throw_landing), the flight (_ability_throw) and the
 ## landing (_advance_ability_throw, through _throw_landing_at) share, live, replayed and
 ## checked alike: _throw_plan's "at" and "bonk", and _throw_landing_at's landing there.
+## "touch" is the height (cm) of what the arc comes down on at "at": the highest floor
+## there, an open crossing's deck or slope there, or the landing's own height (the water's
+## face when lost).
 func _throw_outcome(player: Dictionary, power: int, dir: int) -> Dictionary:
 	var plan := _throw_plan(player, power, dir)
 	var at: Vector2i = plan.at
-	return _throw_landing_at(at, Vector2i(int(player.x), int(player.z))).merged({"at": at, "bonk": bool(plan.bonk)})
+	var landing := _throw_landing_at(at, Vector2i(int(player.x), int(player.z)))
+	return landing.merged({"at": at, "bonk": bool(plan.bonk), "touch": _touch_height(at, landing)})
+
+func _touch_height(at: Vector2i, landing: Dictionary) -> int:
+	if bool(landing.lost): return int(landing.height)
+	var found := false
+	var top := 0
+	for island: Dictionary in level.get("islands", []):
+		if Navigation.inside(at, island.rect_cm) and (not found or int(island.height_cm) > top):
+			found = true
+			top = int(island.height_cm)
+	if found: return top
+	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+		if not bool(_routes.get(str(route.id), false)) or not Navigation.inside(at, route.rect_cm): continue
+		return Navigation.stair_height(route, at) if route.has("axis") else int(route.get("height_cm", 0))
+	return int(landing.height)
 
 ## Throw: where an item coming down at `at`, thrown from `from`, ends up now: {"rest" (its
 ## item state, {} when lost), "x", "z", "height", "lost"}. A lost item comes down at `at`
