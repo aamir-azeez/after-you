@@ -8,8 +8,8 @@ extends RefCounted
 ## surface coordinates and palette.
 const SkinPattern = preload("res://presentation/kit/skin_pattern.gd")
 
-const NIGHT := Color("244752")
-const DUSK := Color("6d8792")
+const NIGHT := Color("4d3342")
+const DUSK := Color("b98a8a")
 const STAR := Color("eee5d2")
 const RECIPE := {
 	"id": "night_sky",
@@ -27,6 +27,10 @@ const RECIPE := {
 	"body": {"base": NIGHT},
 	"feet": [NIGHT, NIGHT],
 	"drift": 0.0075,
+	"friend": {
+		"4d3342": "1f4f55",
+		"b98a8a": "6fb0a3",
+	},
 }
 
 static func wear(look: RefCounted) -> void:

@@ -38,8 +38,8 @@ extends RefCounted
 ##           the surface's width), "turn" (radians), "color", "back": true
 ##           for the back below the top}]; on the head they never draw
 ##           inside the eyes' safety ovals (SAFE_EYES)
-##   seam    {"color", "width" (share of the surface's width)}: a thin line
-##           down the back
+##   seam    {"color" (a multiplier of the yarn under it), "width" (share of
+##           the surface's width)}: a column of small V stitches down the back
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
@@ -82,7 +82,7 @@ const DRIFT := &"skin_drift"
 ## The face parameter the bands' flow writes (a share of one wave period).
 const FLOW := &"band_flow"
 
-const DEFAULTS := {"id": "", "head": {}, "body": {}, "feet": [], "drift": 0.0, "loop": LOOP, "flow": 0.0}
+const DEFAULTS := {"id": "", "head": {}, "body": {}, "feet": [], "drift": 0.0, "loop": LOOP, "flow": 0.0, "friend": {}}
 const SURFACE := {"base": Color.WHITE, "fields": [], "bands": [], "stamps": [], "seam": {}}
 const SHAPES := {"star": 1.0, "leaf": 2.0}
 const KINDS := {"zigzag": 1.0, "wave": 2.0}
@@ -92,7 +92,8 @@ static func wear(look: RefCounted, overrides: Dictionary) -> void:
 	var made := recipe(overrides)
 	look.set_face(FACE_SHADER, head_uniforms(made))
 	var body: Dictionary = made.body
-	look.set_material(look.torso(), body_material(made))
+	var flowing_body: ShaderMaterial = flowing_body_material(made)
+	look.set_material(look.torso(), flowing_body if flowing_body != null else body_material(made))
 	var feet: Array = made.feet
 	var all_feet: Array[Node3D] = look.feet()
 	for index in range(all_feet.size()):
@@ -104,7 +105,9 @@ static func wear(look: RefCounted, overrides: Dictionary) -> void:
 	var loop: float = made.loop
 	look.animate(func(worn: RefCounted, seconds: float) -> void:
 		if reach > 0.0: worn.set_face_parameter(DRIFT, drift(reach, loop, seconds))
-		if period > 0.0: worn.set_face_parameter(FLOW, fposmod(seconds / period, 1.0)))
+		if period > 0.0:
+			worn.set_face_parameter(FLOW, fposmod(seconds / period, 1.0))
+			if flowing_body != null: flowing_body.set_shader_parameter(FLOW, fposmod(seconds / period, 1.0)))
 
 ## The head's uniforms, worked out once per recipe (plain values, no GPU
 ## resource).
@@ -129,6 +132,30 @@ static func recipe(overrides: Dictionary) -> Dictionary:
 		made[part] = surface
 	return made
 
+## The recipe as the friend's mint pip wears it: every colour the recipe's
+## `friend` map names ("own hex": "friend hex") swapped, the rest untouched.
+## A recipe with no map comes back as it is.
+static func friended(made: Dictionary) -> Dictionary:
+	var map: Dictionary = made.get("friend", {})
+	if map.is_empty(): return made
+	return recoloured(made, map)
+
+## `value` with every Color whose hex is a key of `palette` replaced by the
+## Color of its hex value, through dictionaries and arrays.
+static func recoloured(value: Variant, palette: Dictionary) -> Variant:
+	if value is Color:
+		var key: String = (value as Color).to_html(false)
+		return Color(str(palette[key])) if palette.has(key) else value
+	if value is Dictionary:
+		var out := {}
+		for k: Variant in value: out[k] = recoloured(value[k], palette)
+		return out
+	if value is Array:
+		var list := []
+		for item: Variant in value: list.append(recoloured(item, palette))
+		return list
+	return value
+
 ## The slow drift at `seconds`: a triangle from 0 out to `reach`, back
 ## through 0 to -reach and home over `loop` seconds.
 static func drift(reach: float, loop: float, seconds: float) -> float:
@@ -148,6 +175,17 @@ static func body_material(made: Dictionary) -> Material:
 		var values := uniforms(body, BODY_MAP, false, false)
 		for key: StringName in values: shading.set_shader_parameter(key, values[key])
 		return shading)
+
+## The torso's own material when its bands flow (a recipe's flow and body
+## bands): one for this pip, as its flow is the pip's own clock. Null otherwise.
+static func flowing_body_material(made: Dictionary) -> ShaderMaterial:
+	var body: Dictionary = made.body
+	if float(made.flow) <= 0.0 or (body.bands as Array).is_empty(): return null
+	var shading := ShaderMaterial.new()
+	shading.shader = BODY_SHADER
+	var values := uniforms(body, BODY_MAP, false, true)
+	for key: StringName in values: shading.set_shader_parameter(key, values[key])
+	return shading
 
 ## A surface's shader uniforms, by name (skin_pattern.gdshaderinc). `eyes`:
 ## the head, whose stamps keep out of the eyes' safety ovals. `turning`: its
