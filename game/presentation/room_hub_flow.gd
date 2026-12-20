@@ -230,6 +230,9 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.room_show_requested.connect(_show_room)
 	screen.queue_join_requested.connect(_queue_join)
 	screen.queue_locked_tapped.connect(func(reason: String) -> void: host._toast(reason))
+	screen.queue_full_journey_tapped.connect(func(chapter_key: String) -> void:
+		_leave()
+		hosting_locked_requested.emit(chapter_key))
 	screen.queue_levels_requested.connect(func(entry: Dictionary) -> void: if is_open(): screen.change_queue(entry))
 	screen.queue_leave_requested.connect(_queue_leave)
 	screen.set_held_request.callv(_held_room_request())

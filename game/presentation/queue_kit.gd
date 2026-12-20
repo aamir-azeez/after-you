@@ -114,12 +114,6 @@ static func status_text(entry: Dictionary) -> String:
 	if entry.state == "paused": return PlayerCopy.QUEUE_HOLD_SHORT
 	return PlayerCopy.QUEUE_WAIT_LINE % wait_text(int(entry.wait_s))
 
-## Every status a row's chip can show (see `reserve`).
-static func status_samples() -> Array[String]:
-	var found := wait_samples(PlayerCopy.QUEUE_WAIT_LINE)
-	found.append(PlayerCopy.QUEUE_HOLD_SHORT)
-	return found
-
 ## Every "N levels" a row's chip can show (a queue holds at most 64 levels).
 static func levels_samples() -> Array[String]:
 	var found: Array[String] = [PlayerCopy.QUEUE_LEVELS_ONE]

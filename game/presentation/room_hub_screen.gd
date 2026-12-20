@@ -90,6 +90,8 @@ signal queue_join_requested(levels: Array, control: Control)
 signal queue_levels_requested(entry: Dictionary)
 ## A locked level tapped on the Public side's pick: why it is locked (room_hub_flow.gd toasts it).
 signal queue_locked_tapped(reason: String)
+## A Full Journey level tapped on the pick without the Full Journey: the flow opens the same Full Journey screen as hosting one.
+signal queue_full_journey_tapped(chapter_key: String)
 signal queue_leave_requested(entry: Dictionary)
 
 var client: RefCounted
@@ -546,7 +548,10 @@ func _fill_public() -> void:
 	var items := QueuePick.entries(offered,open,func(key: String) -> String: return str(chapters[_chapter_index(key)].get("title",key)))
 	var setup := QueuePick.config(items,QueuePick.start_picked(offered,open,_queue_changing.get("levels",[])),func(keys: Array) -> void: queue_join_requested.emit(keys,_queue_picker.multi.queue_button),func() -> void: pass)
 	setup.title = PlayerCopy.QUEUE_PICK_FRIEND_TITLE
-	setup.locked_tap = func(key: String) -> void: queue_locked_tapped.emit(_queue_lock_reason(key))
+	setup.locked_tap = func(key: String) -> void:
+		var reason := _queue_lock_reason(key)
+		if reason == PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY: queue_full_journey_tapped.emit(key)
+		else: queue_locked_tapped.emit(reason)
 	setup.inline = true
 	setup.android_back = false
 	setup.energy_cost = queue_energy
@@ -1107,8 +1112,8 @@ func _add_queue_row(entry: Dictionary) -> PanelContainer:
 	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	heading.custom_minimum_size.x = ceilf(heading.get_theme_font("font").get_string_size(heading.text,HORIZONTAL_ALIGNMENT_LEFT,-1,QUEUE_TITLE_SIZE).x) + 2.0
 	details.add_child(heading)
-	# The chips keep the room of their longest words (a wait that arrives or changes, "On hold", two-digit
-	# counts), so the buttons at the row's right end never move.
+	# The levels chip keeps the room of its longest words (two-digit counts); the wait chip hugs its text on its
+	# own line, so it can change width without moving anything else.
 	var tags := HBoxContainer.new()
 	tags.add_theme_constant_override("separation",8)
 	details.add_child(tags)
@@ -1119,7 +1124,6 @@ func _add_queue_row(entry: Dictionary) -> PanelContainer:
 	var wait_chip := _chip(QueueKit.status_text(entry),false,"QueueWait")
 	wait_chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	details.add_child(wait_chip)
-	QueueKit.reserve(wait_chip.get_child(0) as Label,QueueKit.status_samples())
 	# Two small squares in a stack: change the levels (the pencil), leave (the trash).
 	var buttons := VBoxContainer.new()
 	buttons.add_theme_constant_override("separation",6)

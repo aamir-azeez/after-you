@@ -521,6 +521,7 @@ func _hub() -> void:
 	chapters.append({"key": str(keys[4]), "title": "Level 4", "stage_count": 2, "unlock_reason": "", "locked": true, "lock_reason": "full_journey"})
 	var asked: Array = []
 	var toasts: Array = []
+	var journeys: Array = []
 	for on: bool in [false, true]:
 		var inbox := Inbox.new()
 		inbox.rooms = _hub_rooms(2)
@@ -538,6 +539,7 @@ func _hub() -> void:
 		hub.queue_join_requested.connect(func(levels: Array, _control: Control) -> void: asked.append(["join", levels]))
 		hub.queue_levels_requested.connect(func(entry: Dictionary) -> void: asked.append(["levels", entry.entry_id]))
 		hub.queue_locked_tapped.connect(func(reason: String) -> void: toasts.append(reason))
+		hub.queue_full_journey_tapped.connect(func(chapter_key: String) -> void: journeys.append(chapter_key))
 		hub.queue_leave_requested.connect(func(entry: Dictionary) -> void: asked.append(["leave", entry.entry_id]))
 		hub.set_queue(on, [_entry("q1", [keys[0], keys[1]], 240)], 5, true)
 		# The Energy meter the Duels header shows, at the title's right on the Public side only.
@@ -565,8 +567,8 @@ func _hub() -> void:
 		var fj_tile: Button = hub.queue_picker().multi.tiles[str(keys[4])]
 		fj_tile.pressed.emit()
 		(hub.queue_picker().multi.tiles[str(keys[3])] as Button).pressed.emit()
-		_check(toasts == [PlayerCopy.CHAPTER_LOCKED_FULL_JOURNEY, "Finish the level before."] and hub.queue_picker().picked_keys().size() == 3 and asked.is_empty(),
-			"A locked level tap says why (Full Journey, or its own reason) and queues nothing: %s" % [toasts])
+		_check(journeys == [str(keys[4])] and toasts == ["Finish the level before."] and hub.queue_picker().picked_keys().size() == 3 and asked.is_empty(),
+			"A locked Full Journey tap opens the Full Journey screen, another lock toasts its own reason, and nothing queues: %s %s" % [journeys, toasts])
 		go.button_down.emit()
 		_check(asked.size() == 1 and asked[0][0] == "join" and asked[0][1].size() == 3, "Queue asks to join with the picked levels")
 		(hub.find_child("Switch_Host", true, false) as Button).pressed.emit()
@@ -669,12 +671,16 @@ func _stable_layout() -> void:
 			if row_first.is_empty(): row_first = now
 			# The row's own pieces keep their rects; the picker above never shifts either.
 			var held: Dictionary = {}
-			for name: String in ["QueueTitle", "PublicTag", "QueueLevels", "QueueWait", "QueueLevelsButton", "QueueLeave"]: held[name] = row_first[name]
+			for name: String in ["QueueTitle", "PublicTag", "QueueLevels", "QueueLevelsButton", "QueueLeave"]: held[name] = row_first[name]
 			_same_rects(held, _rects(hub, held.keys()), "row at %s, %s" % [size, state[0]])
+			# The wait chip hugs its text: same spot and height, its width follows the words.
+			var wait_chip := hub.find_child("QueueWait", true, false) as Control
+			_check(wait_chip != null and (row_first["QueueWait"] as Rect2).position.is_equal_approx((now["QueueWait"] as Rect2).position) and is_equal_approx((row_first["QueueWait"] as Rect2).size.y, (now["QueueWait"] as Rect2).size.y) and is_equal_approx((now["QueueWait"] as Rect2).size.x, wait_chip.get_combined_minimum_size().x),
+				"The wait chip hugs its text without moving at %s, %s" % [size, state[0]])
 			# The panel on the right (the pick) stays as wide and where it was with no queue at all.
 			_same_rects(picker_first, _rects(hub, picker_names), "the pick beside the row at %s, %s" % [size, state[0]])
-			_check((row_first["Queue_q1"] as Rect2).size == (now["Queue_q1"] as Rect2).size and (row_first["QueueWait"] as Rect2).size == (now["QueueWait"] as Rect2).size and (row_first["QueueLevels"] as Rect2).size.x > 0.0,
-				"The row and its wait chip keep their size at %s, %s" % [size, state[0]])
+			_check((row_first["Queue_q1"] as Rect2).size == (now["Queue_q1"] as Rect2).size and (row_first["QueueLevels"] as Rect2).size.x > 0.0,
+				"The row keeps its size at %s, %s" % [size, state[0]])
 			_right_fits(hub, "%s at %s" % [state[0], size])
 			_check(is_equal_approx(hub._rooms_column.size.x, Hub.QUEUE_LEFT_MIN), "Wide room cards never widen the rooms column at %s, %s: %s" % [size, state[0], hub._rooms_column.size.x])
 			var card := hub.find_child("Queue_q1", true, false) as Control
