@@ -18,7 +18,7 @@ const MAX_CHARS := 120
 const KEEP := 40
 const REASONS: Array[String] = ["sexual_content", "child_safety", "harassment", "hate", "privacy", "spam", "other"]
 const TIERS: Array[String] = ["friends", "strangers"]
-const RESTRICT_REASONS: Array[String] = ["filter", "reports", "report_upheld"]
+const RESTRICT_REASONS: Array[String] = ["filter", "reports", "report_upheld", "safety"]
 const STORE_SECTION := "typed_chat"
 const Typed = preload("res://services/typed_values.gd")
 ## Where the age answer is kept on this phone; tests point it at a scratch file.

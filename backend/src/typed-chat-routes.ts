@@ -1,12 +1,12 @@
 import { ApiError, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, object, text, unwrap } from "./protocol";
 import { bearerDigest, json } from "./http";
 import { flags, type ServerVars } from "./flags";
-import { cleanChatText, strictHit } from "./chat-filter";
+import { cleanChatText, contactKind, phoneLike, strictHit } from "./chat-filter";
 import { blockedName, nameFilterReady, noteFilterUnavailable } from "./name-filter";
-import { checkAvailable, meaningCheck, type CheckVerdict } from "./chat-check";
+import { anyCheckAvailable, moderate, type Moderated } from "./chat-check";
 import { parsePlace, type Tier } from "./v2/typed-chat";
 import { roomLinkVersion } from "./room-links";
-import { CHAT_REASONS, CHAT_UPHELD_MIN_DAYS, SAFETY_REPORT_REASONS, type ChatReason, type ChatRefusal, type SafetyReport } from "./safety";
+import { CHAT_REASONS, CHAT_UPHELD_MIN_DAYS, SAFETY_REPORT_REASONS, type ChatReason, type ChatRefusal, type SafetyReport, type SusKind } from "./safety";
 
 /**
  * Typed chat's routes, all behind TYPED_CHAT_ENABLED (404 while it is off). DESIGN: claude-20261011/typed-chat/DESIGN.md.
@@ -94,16 +94,21 @@ export async function routeRoomChat(request: Request, path: string, owner: strin
   const gate = await profile.chatSend(owner, clientId, blockedName(said), now);
   if (!gate.ok) refused(gate);
   const strict = strictHit(said);
-  // The meaning check runs only where its answer counts: never on a message the strict filter already refuses to a
-  // stranger, so refused messages cannot spend the daily allowance.
-  const friends = tiers.get(roomId) === "friends", checkFriends = flags.typedChatAiFriends(env);
-  const precheck = checkAvailable(env, now) && (strict === null ? !friends || checkFriends : friends && checkFriends);
-  let verdict: CheckVerdict = precheck ? await meaningCheck(env, said, now) : "unchecked";
+  // Every message is checked (friends and strangers), except one the strict filter already refuses to a stranger, so
+  // refused messages cannot spend the allowance; an under-13 sender's is always checked (their tier here may be stale).
+  const friends = tiers.get(roomId) === "friends", stranger = !friends;
+  const check = async (): Promise<Moderated> => await moderate(env, said, gate.under13, Date.now());
+  let moderated: Moderated = strict === null || friends || gate.under13 ? await check() : { verdict: "unchecked", meaning: false };
   for (let attempt = 0; ; attempt++) {
-    if (verdict === "unsafe") refused(await profile.chatHit(owner, clientId));
-    const sent = await room.typedChatPost(owner, { client_id: clientId, text: said, ...(place ? { place } : {}) }, { under13: gate.under13, strict, checked: verdict !== "unchecked", checkWanted: checkAvailable(env) }, safetyToken);
-    if (!sent.ok && sent.code === "chat_check_needed" && attempt === 0) { verdict = await meaningCheck(env, said); continue; }
-    if (!sent.ok && sent.code === "chat_filtered_contact") refused(await profile.chatHit(owner, clientId));
+    if (moderated.verdict === "unsafe") refused(await profile.chatHit(owner, clientId, moderated.meaning ? { kind: "meaning", stranger, under13: false } : undefined));
+    // An under-13 player's typed message waits for our own check (never OpenAI): quick chat still works.
+    if (moderated.verdict === "unchecked" && gate.under13 && flags.typedChatAi(env)) throw new ApiError(503, "chat_check_unavailable");
+    const sent = await room.typedChatPost(owner, { client_id: clientId, text: said, ...(place ? { place } : {}) }, { under13: gate.under13, strict, checked: moderated.verdict !== "unchecked", checkWanted: anyCheckAvailable(env, gate.under13) }, safetyToken);
+    if (!sent.ok && sent.code === "chat_check_needed" && attempt === 0) { moderated = await check(); continue; }
+    const target = (sent as { target_under13?: boolean }).target_under13 === true;
+    if (!sent.ok && sent.code === "chat_filtered_contact") refused(await profile.chatHit(owner, clientId, { kind: contactKind(said) as SusKind, stranger: true, under13: target }));
+    // A long number is no strike by itself, but it is a try to share a phone number: only the suspicion record.
+    if (!sent.ok && sent.code === "chat_filtered" && phoneLike(said)) await profile.chatAttempt(owner, clientId, { kind: "phone", stranger: true, under13: target });
     const value = unwrap(sent);
     noteTier(roomId, value.tier);
     return json({ schema_version: 1, message: value.message, tier: value.tier });

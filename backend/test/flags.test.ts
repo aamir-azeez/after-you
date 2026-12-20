@@ -139,8 +139,8 @@ describe("retired flags", () => {
       "THE_WISHING_WELL_V2_CHAPTER_ENABLED",
       "TURN_OF_THE_TIDE_V3_CHAPTER_ENABLED",
       "TYPED_CHAT_AI",
-      "TYPED_CHAT_AI_FRIENDS",
       "TYPED_CHAT_ENABLED",
+      "TYPED_CHAT_OPENAI",
       "USERNAMES_ENABLED",
     ].sort());
   });

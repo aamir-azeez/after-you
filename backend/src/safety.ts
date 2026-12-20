@@ -57,6 +57,9 @@ const OPEN = "json_extract(data,'$.resolved_at') IS NULL";
 const CHILD = "json_extract(data,'$.reason')='child_safety'";
 const PROFILE_SCHEMA = "CREATE TABLE safety_profile (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)";
 const INBOX_SCHEMA = "CREATE TABLE safety_reports (report_id TEXT PRIMARY KEY, reporter_id TEXT NOT NULL, created_at INTEGER NOT NULL, data TEXT NOT NULL)";
+/** The operator's list of suspicious players (SafetyProfile chat.sus.suspicious): ids only, kept with the player's strike history. */
+const SUSPECT_SCHEMA = "CREATE TABLE safety_suspects (player_id TEXT PRIMARY KEY, marked_at INTEGER NOT NULL)";
+const INBOX_SCHEMAS = [INBOX_SCHEMA, SUSPECT_SCHEMA];
 function knownSchema(storage: DurableObjectStorage, schemas: string[]): void {
   const found = storage.sql.exec<{ name: string; sql: string }>("SELECT name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name!='_cf_KV' ORDER BY name").toArray().filter(row => !isAlarmMetadataTable(row)).map(row => row.sql).sort();
   if (JSON.stringify(found) !== JSON.stringify([...schemas].sort()) || [...storage.kv.list({ limit: 1 })].length) throw new ApiError(409, "unsupported_safety_storage");
@@ -68,11 +71,26 @@ type Profile = { schema_version: 1; owner: string; accepted_at: string | null; t
  * times of the last day, `reports`: a short hash of each player who reported this one's chat in the last week, each kept
  * only while it can still count. A profile holding this key is unreadable to older servers (the rollback floor).
  */
-export type ChatReason = "filter" | "reports" | "report_upheld";
-export const CHAT_REASONS: readonly ChatReason[] = ["filter", "reports", "report_upheld"];
+export type ChatReason = "filter" | "reports" | "report_upheld" | "safety";
+export const CHAT_REASONS: readonly ChatReason[] = ["filter", "reports", "report_upheld", "safety"];
+/**
+ * The suspicion record, in the same `chat` state (so it lives as long as the strike history, which has no end): one entry
+ * for each refused try to share contact info (kind, time, whether the target was a stranger and whether they were under
+ * 13), the last SUS_KEEP of them, and a running count by kind. Never the message text and never the target's id.
+ * `suspicious` marks the player (also in the inbox's index, for the operator's list).
+ */
+export type SusKind = "phone" | "link" | "email" | "handle" | "app" | "meaning" | "other";
+export const SUS_KINDS: readonly SusKind[] = ["phone", "link", "email", "handle", "app", "meaning", "other"];
+export type SusAttempt = { kind: SusKind; at: number; stranger: boolean; under13: boolean };
+export type SusState = { counts: Partial<Record<SusKind, number>>; recent: SusAttempt[]; suspicious?: true };
+export const SUS_KEEP = 20;
+/** Two attempts toward strangers within this window, or any toward an under-13 player, restrict chat and mark the player. */
+export const SUS_STRANGER_ATTEMPTS = 2;
+export const SUS_WINDOW_MS = 7 * 86_400_000;
+export type SusView = { schema_version: 1; suspicious: boolean; counts: Partial<Record<SusKind, number>>; last_at: number | null; recent: SusAttempt[]; restricted?: ChatRestriction; strikes: number };
 export type ChatState = { under13: boolean | null; strikes: number; restricted_until: number | null; reason: ChatReason | null; hits: number[]; reports: { by: string; at: number }[];
   /** Support reset the age answer (chatAgeReset): the phone forgets its kept answer and asks again. */
-  reset?: true };
+  reset?: true; sus?: SusState };
 export type ChatRestriction = { until: number; reason: ChatReason };
 export type ChatStatus = { schema_version: 1; age_set: boolean; strangers: boolean; restricted?: ChatRestriction; age_reset?: true };
 /** A refusal, with the restriction when that is why (the route puts it in the error's details). */
@@ -89,16 +107,39 @@ export const CHAT_UPHELD_MIN_DAYS = 7;
 export const CHAT_BUDGETS: readonly [number, number][] = [[5, 15_000], [20, 60_000], [300, 86_400_000]];
 const freshChat = (under13: boolean | null): ChatState => ({ under13, strikes: 0, restricted_until: null, reason: null, hits: [], reports: [] });
 function checkedChat(input: unknown): ChatState {
-  const v = object(input); exact(v, ["under13", "strikes", "restricted_until", "reason", "hits", "reports", ...(Object.hasOwn(v, "reset") ? ["reset"] : [])]);
+  const v = object(input); exact(v, ["under13", "strikes", "restricted_until", "reason", "hits", "reports", ...(Object.hasOwn(v, "reset") ? ["reset"] : []), ...(Object.hasOwn(v, "sus") ? ["sus"] : [])]);
   if (Object.hasOwn(v, "reset") && !(v.reset === true && v.under13 === null)) throw new ApiError(409, "unsupported_safety_state");
   const time = (t: unknown) => typeof t === "number" && Number.isSafeInteger(t) && t > 0;
   if (!(v.under13 === null || typeof v.under13 === "boolean") || !(typeof v.strikes === "number" && Number.isInteger(v.strikes) && v.strikes >= 0 && v.strikes <= 10_000) ||
     !(v.restricted_until === null ? v.reason === null : time(v.restricted_until) && CHAT_REASONS.includes(v.reason as ChatReason)) ||
     !Array.isArray(v.hits) || v.hits.length > CHAT_HITS_TO_RESTRICT || !v.hits.every(time) ||
     !Array.isArray(v.reports) || v.reports.length > 8 || !v.reports.every(r => isObjectWith(r, ["by", "at"]) && typeof r.by === "string" && /^[a-f0-9]{16}$/.test(r.by) && time(r.at))) throw new ApiError(409, "unsupported_safety_state");
+  if (Object.hasOwn(v, "sus")) checkedSus(v.sus);
   return v as ChatState;
 }
+function checkedSus(input: unknown): void {
+  const v = object(input); exact(v, ["counts", "recent", ...(Object.hasOwn(v, "suspicious") ? ["suspicious"] : [])]);
+  const counts = object(v.counts), time = (t: unknown) => typeof t === "number" && Number.isSafeInteger(t) && t > 0;
+  if ((Object.hasOwn(v, "suspicious") && v.suspicious !== true) || !Object.keys(counts).every(k => SUS_KINDS.includes(k as SusKind) && Number.isSafeInteger(counts[k]) && (counts[k] as number) > 0) ||
+    !Array.isArray(v.recent) || v.recent.length > SUS_KEEP || !v.recent.every(a => isObjectWith(a, ["kind", "at", "stranger", "under13"]) && SUS_KINDS.includes(a.kind as SusKind) && time(a.at) && typeof a.stranger === "boolean" && typeof a.under13 === "boolean")) throw new ApiError(409, "unsupported_safety_state");
+}
 const isObjectWith = (v: unknown, keys: string[]): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v) && Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
+/**
+ * One more refused try to share contact: counted by kind, the last SUS_KEEP kept. Any try toward an under-13 player, or
+ * SUS_STRANGER_ATTEMPTS toward strangers within SUS_WINDOW_MS, restricts chat now (reason "safety", unless already
+ * restricted) and marks the player. True when the player is marked.
+ */
+function noteAttempt(chat: ChatState, attempt: { kind: SusKind; stranger: boolean; under13: boolean }, now: number): boolean {
+  const sus = chat.sus ??= { counts: {}, recent: [] };
+  sus.counts[attempt.kind] = (sus.counts[attempt.kind] ?? 0) + 1;
+  sus.recent = [...sus.recent, { ...attempt, at: now }].slice(-SUS_KEEP);
+  const strangers = sus.recent.filter(a => a.stranger && now - a.at < SUS_WINDOW_MS).length;
+  if (attempt.under13 || strangers >= SUS_STRANGER_ATTEMPTS) {
+    sus.suspicious = true;
+    if (!restrictionOf(chat, now)) restrict(chat, now, "safety");
+  }
+  return sus.suspicious === true;
+}
 const restrictionOf = (chat: ChatState | undefined, now: number): ChatRestriction | undefined =>
   chat && chat.restricted_until !== null && chat.reason !== null && chat.restricted_until > now ? { until: chat.restricted_until, reason: chat.reason } : undefined;
 /** A new restriction: one more strike, and the end moves out (never in). Hits start again. */
@@ -222,28 +263,49 @@ export class SafetyProfile extends DurableObject<Env> {
    * The gate before a typed message (typed-chat-routes.ts), in one request: answered age, no restriction, the send
    * budgets. `hit`: the word filter refused this message, which counts as a filter hit here (once per `clientId`).
    */
-  chatSend(owner: string, clientId: string, hit: boolean, now = Date.now()): { ok: true; under13: boolean } | ChatRefusal {
+  async chatSend(owner: string, clientId: string, hit: boolean, now = Date.now()): Promise<{ ok: true; under13: boolean } | ChatRefusal> {
     if (readErasure(this.ctx.storage)) return fail(409, "identity_deletion_pending") as ChatRefusal;
     const p = this.read(owner), chat = p.chat;
     if (!chat || typeof chat.under13 !== "boolean") return { ok: false, status: 403, code: "chat_age_required" };
     const restricted = restrictionOf(chat, now);
     if (restricted) return { ok: false, status: 403, code: "chat_restricted", restricted };
     if (!this.chatBudgets.every(budget => budget.take(now))) return { ok: false, status: 429, code: "chat_rate_limited" };
-    if (hit) return this.chatHit(owner, clientId, now);
+    if (hit) return await this.chatHit(owner, clientId, undefined, now);
     return { ok: true, under13: chat.under13 };
   }
   /** A filter hit after the gate (the contact filter or the meaning check): one strike toward a restriction. */
-  chatHit(owner: string, clientId: string, now = Date.now()): ChatRefusal {
+  async chatHit(owner: string, clientId: string, attempt?: { kind: SusKind; stranger: boolean; under13: boolean }, now = Date.now()): Promise<ChatRefusal> {
     const p = this.read(owner), chat = p.chat ?? freshChat(null);
+    let suspect = false;
     if (!this.chatStruck.has(clientId)) {
       if (this.chatStruck.size >= 64) this.chatStruck.clear();
       this.chatStruck.add(clientId);
       chat.hits = [...chat.hits.filter(at => now - at < CHAT_HIT_WINDOW_MS), now].slice(-CHAT_HITS_TO_RESTRICT);
       if (chat.hits.length >= CHAT_HITS_TO_RESTRICT) restrict(chat, now, "filter");
+      if (attempt) suspect = noteAttempt(chat, attempt, now);
       this.chatWrite(p, chat);
     }
+    if (suspect) await this.indexSuspect(owner);
     const restricted = restrictionOf(chat, now);
     return { ok: false, status: 422, code: "chat_filtered", ...(restricted ? { restricted } : {}) };
+  }
+  /** A refused message that was no strike by itself (a long number) but tried to share contact: only the record (one row write, once per `clientId`). */
+  async chatAttempt(owner: string, clientId: string, attempt: { kind: SusKind; stranger: boolean; under13: boolean }, now = Date.now()): Promise<void> {
+    if (this.chatStruck.has(clientId)) return;
+    if (this.chatStruck.size >= 64) this.chatStruck.clear();
+    this.chatStruck.add(clientId);
+    const p = this.read(owner), chat = p.chat ?? freshChat(null), suspect = noteAttempt(chat, attempt, now);
+    this.chatWrite(p, chat);
+    if (suspect) await this.indexSuspect(owner);
+  }
+  /** The inbox's list of suspicious players (one row, once); a failure here only delays the operator's list until their next attempt. */
+  private async indexSuspect(owner: string): Promise<void> {
+    try { await this.env.SAFETY_INBOX.getByName("moderation-v1").markSuspect(owner); } catch { /* the record itself is kept */ }
+  }
+  /** Operator: this player's suspicion record, as kept (no text, no target ids). */
+  chatRecord(owner: string, now = Date.now()): SusView {
+    const p = this.read(owner), sus = p.chat?.sus, restricted = restrictionOf(p.chat, now);
+    return { schema_version: 1, suspicious: sus?.suspicious === true, counts: sus?.counts ?? {}, last_at: sus?.recent.at(-1)?.at ?? null, recent: sus?.recent ?? [], ...(restricted ? { restricted } : {}), strikes: p.chat?.strikes ?? 0 };
   }
   /** A chat report on this player by `reporterKey` (a short hash): CHAT_REPORTERS_TO_RESTRICT different ones in a week restrict. */
   chatReported(owner: string, reporterKey: string, now = Date.now()): void {
@@ -490,8 +552,19 @@ export class SafetyInbox extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.ctx.storage.sql.exec(INBOX_SCHEMA.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
+    this.ctx.storage.sql.exec(SUSPECT_SCHEMA.replace("CREATE TABLE ", "CREATE TABLE IF NOT EXISTS "));
   }
-  private prune(): void { knownSchema(this.ctx.storage, [INBOX_SCHEMA]); this.ctx.storage.sql.exec("DELETE FROM safety_reports WHERE created_at<=?", Date.now() - REPORT_TTL); }
+  /** Binding only: lists a player as suspicious (one row write, only the first time). */
+  markSuspect(owner: string): void {
+    text(owner, ID_PATTERN); knownSchema(this.ctx.storage, INBOX_SCHEMAS);
+    this.ctx.storage.sql.exec("INSERT OR IGNORE INTO safety_suspects VALUES (?,?)", owner, Date.now());
+  }
+  /** Binding only (operator): the suspicious players, newest first, at most 100. */
+  listSuspects(): { player_id: string; marked_at: number }[] {
+    knownSchema(this.ctx.storage, INBOX_SCHEMAS);
+    return this.ctx.storage.sql.exec<{ player_id: string; marked_at: number }>("SELECT player_id,marked_at FROM safety_suspects ORDER BY marked_at DESC LIMIT 100").toArray();
+  }
+  private prune(): void { knownSchema(this.ctx.storage, INBOX_SCHEMAS); this.ctx.storage.sql.exec("DELETE FROM safety_reports WHERE created_at<=?", Date.now() - REPORT_TTL); }
   private async schedule(): Promise<void> {
     const row = this.ctx.storage.sql.exec<{ earliest: number | null }>("SELECT MIN(created_at) AS earliest FROM safety_reports").one();
     if (row.earliest === null) await this.ctx.storage.deleteAlarm(); else await this.ctx.storage.setAlarm(row.earliest + REPORT_TTL);
@@ -568,7 +641,8 @@ export class SafetyInbox extends DurableObject<Env> {
    */
   async eraseReporter(owner: string): Promise<Outcome<{ erased: true }>> {
     try {
-      text(owner, ID_PATTERN); knownSchema(this.ctx.storage, [INBOX_SCHEMA]);
+      text(owner, ID_PATTERN); knownSchema(this.ctx.storage, INBOX_SCHEMAS);
+      this.ctx.storage.sql.exec("DELETE FROM safety_suspects WHERE player_id=?", owner);
       if (owner !== ERASED_REPORTER) this.ctx.storage.sql.exec("UPDATE safety_reports SET reporter_id=?, data=json_set(data,'$.reporter_id',?) WHERE reporter_id=?", ERASED_REPORTER, ERASED_REPORTER, owner);
       return ok({ erased: true });
     }
@@ -599,7 +673,7 @@ export class SafetyInbox extends DurableObject<Env> {
     const report = checkedReport(JSON.parse(row.data)); report.resolved_at ??= Date.now(); this.ctx.storage.sql.exec("UPDATE safety_reports SET data=? WHERE report_id=?", JSON.stringify(report), id); return ok({ resolved: true });
   }
   async exportSnapshot(): Promise<string> {
-    const alarm = await this.ctx.storage.getAlarm(); knownSchema(this.ctx.storage, [INBOX_SCHEMA]);
+    const alarm = await this.ctx.storage.getAlarm(); knownSchema(this.ctx.storage, INBOX_SCHEMAS);
     const earliest = this.ctx.storage.sql.exec<{ t: number | null }>("SELECT MIN(created_at) AS t FROM safety_reports").one().t;
     if (alarm !== null && (earliest === null || alarm !== earliest + REPORT_TTL)) throw new ApiError(409, "unsupported_safety_alarm");
     const payload = { format: "after-you-safety-inbox", schema_version: 1, reports: this.listReports() };
@@ -619,7 +693,7 @@ export class SafetyInbox extends DurableObject<Env> {
         if (report_id !== await digest(reporter_id + ":" + body.idempotency_key) || request_hash !== await digest(canonicalJson({ operation: "safety_report", reporter_id, ...body }))) throw new ApiError(409, "invalid_safety_archive");
       }
       return await this.ctx.storage.transaction(async () => {
-        knownSchema(this.ctx.storage, [INBOX_SCHEMA]);
+        knownSchema(this.ctx.storage, INBOX_SCHEMAS);
         if (this.ctx.storage.sql.exec("SELECT report_id FROM safety_reports LIMIT 1").toArray().length || await this.ctx.storage.getAlarm() !== null) return fail(409, "restore_target_not_empty");
         for (const report of reports) this.ctx.storage.sql.exec("INSERT INTO safety_reports VALUES (?,?,?,?)", report.report_id, report.reporter_id, report.created_at, JSON.stringify(report));
         this.prune(); await this.schedule(); return ok({ restored: true });

@@ -1,7 +1,7 @@
 import { isPacked } from "./recording-codec";
 import { noteReader, packedRoom } from "./packed-rooms";
 import { chatRoom, noteChatReader, noteChatSeat } from "./chat-rooms";
-import { clearTypedChat, eraseTypedChatOf, forgetSeat, hideForReport, noteSeat, recentTexts, sentBefore, storeMessage, storedTier, typedChatView, type Place, type Seat, type Tier, type TypedChatView, type TypedMessage } from "./typed-chat";
+import { clearTypedChat, eraseTypedChatOf, forgetSeat, hideForReport, noteSeat, recentTexts, sentBefore, typedLevels, storeMessage, storedTier, typedChatView, type Place, type Seat, type Tier, type TypedChatView, type TypedMessage } from "./typed-chat";
 import { strictHit, type StrictHit } from "../chat-filter";
 import { CHAT_KEY } from "./protocol-physical-recording";
 import { acknowledgePhoto, photoDelivery, clearDelivery } from "./photo-delivery";
@@ -287,14 +287,18 @@ export class RoomV2 extends DurableObject<Env> {
     const tier = await this.typedTier(player, partner);
     if (tier === "strangers") {
       if (gate.under13) return fail(403, "chat_quick_only");
-      if (gate.strict === "contact") return fail(422, "chat_filtered_contact");
-      if (gate.strict !== null) return fail(422, "chat_filtered");
+      // The partner's seat level for the suspicion record: "friends" reads as under 13 (or not yet answered), "all" as 13 or over.
+      const target = typedLevels(storage)[seat === "host" ? "guest" : "host"];
+      const refuse = (code: string) => ({ ...fail(422, code), ...(target === undefined ? {} : { target_under13: target !== "all" }) }) as Outcome<never>;
+      if (gate.strict === "contact") return refuse("chat_filtered_contact");
+      if (gate.strict !== null) return refuse("chat_filtered");
       // The same filter over this seat's last few messages with the new one: a number or handle sent in pieces.
       const joined = strictHit([...recentTexts(storage, seat, Date.now() - TYPED_JOIN_MS, TYPED_JOIN_MESSAGES), message.text].join(" "));
-      if (joined === "contact") return fail(422, "chat_filtered_contact");
-      if (joined !== null) return fail(422, "chat_filtered");
-      if (gate.checkWanted && !gate.checked) return fail(409, "chat_check_needed");
+      if (joined === "contact") return refuse("chat_filtered_contact");
+      if (joined !== null) return refuse("chat_filtered");
     }
+    // Friends too: every typed message is checked while a layer can (typed-chat-routes.ts).
+    if (gate.checkWanted && !gate.checked) return fail(409, "chat_check_needed");
     return storage.transactionSync(() => {
       // The await above let another request in: the same message sent twice at once lands once.
       const raced = sentBefore(storage, seat, message.client_id);

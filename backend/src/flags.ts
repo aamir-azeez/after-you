@@ -102,10 +102,10 @@ export const FLAG_VARS = Object.freeze({
   chatEnabled: "CHAT_ENABLED",
   /** Typed chat (typed-chat-routes.ts, v2/typed-chat.ts, chat-filter.ts): the age answer, chat status, sending, reading beside a room read, chat reports and restrictions. Off, every typed chat route answers 404 and reads carry nothing. The first flip is a rollback floor: older servers refuse a safety profile or report holding the chat keys. */
   typedChat: "TYPED_CHAT_ENABLED",
-  /** The meaning check on typed chat (chat-check.ts, Cloudflare Workers AI Llama Guard), on stranger messages after the word filters. Needs TYPED_CHAT_ENABLED and the AI binding; off or failing, the word filters stand alone. */
+  /** The meaning check on typed chat (chat-check.ts, Cloudflare Workers AI Llama Guard), on every message (friends and strangers) after the word filters. Needs TYPED_CHAT_ENABLED and the AI binding; off or failing, the word filters stand alone. */
   typedChatAi: "TYPED_CHAT_AI",
-  /** The meaning check on friend messages too, while the free daily allowance allows. Needs TYPED_CHAT_AI. */
-  typedChatAiFriends: "TYPED_CHAT_AI_FRIENDS",
+  /** OpenAI's moderation endpoint (chat-check.ts) as the backup for messages from players 13 and over when our own check is used up or failing. Needs TYPED_CHAT_ENABLED and the OPENAI_MODERATION_KEY secret; either missing, that layer is off. */
+  typedChatOpenai: "TYPED_CHAT_OPENAI",
   /** Pauses the replay time limit on finished rooms (v2/replay-expiry.ts), which is on unless CONFIG lists this: replays no phone saved go REPLAY_KEEP_MS (a year) after the room finished. */
   replayExpiryPaused: "REPLAY_EXPIRY_PAUSED",
   /** Creating Long Way Home@3 rooms (long-way-home@3, open controls), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
@@ -166,6 +166,8 @@ export type ServerVars = {
   FCM_SERVICE_ACCOUNT_JSON?: string;
   /** Secret. The Play Games web client's OAuth client secret. */
   PLAY_GAMES_CLIENT_SECRET?: string;
+  /** Secret. An OpenAI API key for the moderation endpoint only (chat-check.ts); missing, the OpenAI layer is off. */
+  OPENAI_MODERATION_KEY?: string;
   /** Secret. The operator credential for every /operator/ route. */
   SAFETY_OPERATOR_TOKEN?: string;
 };

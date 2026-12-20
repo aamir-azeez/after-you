@@ -78,3 +78,25 @@ export function strictHit(text: string): StrictHit | null {
   if (paired || CONTACT_SYMBOLS.test(text) || parts.some(word => ASK_WORDS.has(word)) || ASKS.test(parts.join(" "))) return "ask";
   return null;
 }
+
+/** What kind of contact a refused message tried to share (the suspicion record, safety.ts), never the text itself. */
+export type ContactKind = "phone" | "link" | "email" | "handle" | "app" | "other";
+const EMAIL_JOINED = /hotmail|outlook|yahoo|protonmail|gmail|icloud|email/u;
+const LINK_WORDS = new Set(["http", "https", "www", "com"]);
+/** Digits plus number words in one message: 7 or more reads as a phone number. */
+export function phoneLike(text: string): boolean {
+  const folded = foldName(text);
+  let count = [...text.normalize("NFKD")].filter(c => /\p{N}/u.test(c)).length;
+  for (const word of words(folded)) if (NUMBER_RUN.test(word)) count += word.match(NUMBER_ONE)?.length ?? 0;
+  return count >= 7;
+}
+/** The kind of a message the strict filter called "contact" ("other" for one that only reads as contact joined with earlier pieces). */
+export function contactKind(text: string): ContactKind {
+  const folded = foldName(text), parts = words(folded), joined = parts.join("");
+  const swappedJoined = words([...folded].map(c => SWAPS[c] ?? c).join("")).join("");
+  if (/[a-z0-9]@[a-z0-9]/u.test(folded) || EMAIL_JOINED.test(joined) || EMAIL_JOINED.test(swappedJoined)) return "email";
+  if (DOMAIN.test(folded) || DOMAIN_SPACED.test(folded) || SHARE_CODE.test(folded) || parts.some(word => LINK_WORDS.has(word))) return "link";
+  if (folded.includes("@")) return "handle";
+  if (APPS_JOINED.test(joined) || APPS_JOINED.test(swappedJoined) || parts.some(word => APPS_WORDS.has(word))) return "app";
+  return phoneLike(text) ? "phone" : "other";
+}

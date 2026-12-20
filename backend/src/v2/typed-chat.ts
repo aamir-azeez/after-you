@@ -63,6 +63,8 @@ function levels(storage: DurableObjectStorage): Levels {
   for (const row of storage.sql.exec<{ seat: string; level: string }>("SELECT seat,level FROM typed_seats LIMIT 3")) out[row.seat] = row.level;
   return out as Levels;
 }
+/** Both seats' levels ("friends" or "all"), for the suspicion record's under-13 flag; absent for a seat that never marked itself. */
+export const typedLevels = levels;
 /** The room's tier as last judged, or null before any message or ready mark. */
 export function storedTier(storage: DurableObjectStorage): Tier | null { return levels(storage).room ?? null; }
 
