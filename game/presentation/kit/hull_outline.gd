@@ -1,6 +1,6 @@
 extends RefCounted
 ## World kit: a piece's real outline where it meets the water, for the shared waterline foam (kit/waterline_foam.gd) to
-## hug. of() cuts a node's meshes with the plane y = `slice` (the piece's own space) and keeps the outer edge of the cut
+## hug. of() cuts a node's meshes with the plane y = `slice` (the piece's own space) and keeps the outer edge of the cut (its convex hull)
 ## as BINS distances from the cut's middle, measured against the cut's own box (so one outline serves every stretch of
 ## the same mesh). Those distances sit in one shared texture, a row an outline, that the foam shader reads; the foam
 ## then draws along the true edge (a pointed bow, a stone's corners) instead of a rounded box.
@@ -86,6 +86,13 @@ static func _cut(meshes: Array, slice: float) -> Dictionary:
 				segments.append(cuts[0])
 				segments.append(cuts[1])
 	if segments.size() < 6: return {}
+	# The outline is the cut's convex hull: logs of different lengths, gaps between planks and a rope's loop make no ragged edge.
+	var ring := Geometry2D.convex_hull(segments)
+	if ring.size() < 4: return {}
+	segments = PackedVector2Array()
+	for index in range(ring.size() - 1):
+		segments.append(ring[index])
+		segments.append(ring[index + 1])
 	var box := Rect2(segments[0], Vector2.ZERO)
 	for point in segments: box = box.expand(point)
 	var size := Vector2(maxf(box.size.x, MIN_SIZE), maxf(box.size.y, MIN_SIZE))
