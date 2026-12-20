@@ -6,7 +6,8 @@ extends RefCounted
 ## - Home's request card: the requests whose card got Not now, so Not now
 ##   only puts the card away (the request stays on the room page), and the
 ##   same for a friend's duel party invite (it stays on Duels' Party page);
-## - the redo alerts question: asked once, whatever the answer.
+## - the redo alerts question and the push question (friend requests, turns, duel results): each asked once,
+##   whatever the answer.
 ## Presentation only and never sent. One small file, written through
 ## atomic_file.gd; a damaged file reads as empty, which at worst shows a
 ## prompt once more.
@@ -34,6 +35,7 @@ var path := PATH
 var _turns: Dictionary = {}
 var _dismissed: Dictionary = {}
 var _alerts_asked := false
+var _push_asked := false
 var _loaded := false
 
 func _init(storage_path: String = PATH) -> void:
@@ -96,6 +98,16 @@ func note_alerts_asked() -> void:
 	_alerts_asked = true
 	_save()
 
+## The player already answered the push question (presentation/notification_flow.gd offer_push).
+func push_asked() -> bool:
+	_load()
+	return _push_asked
+
+func note_push_asked() -> void:
+	_load()
+	_push_asked = true
+	_save()
+
 static func _trim(map: Dictionary) -> void:
 	while map.size() > MAX_KEPT: map.erase(map.keys()[0])
 
@@ -114,8 +126,9 @@ func _load() -> void:
 		for key: Variant in gone:
 			if key is String and key.length() <= 64: _dismissed[key] = true
 	_alerts_asked = Typed.equal(value.get("alerts_asked"), true)
+	_push_asked = Typed.equal(value.get("push_asked"), true)
 	_trim(_turns)
 	_trim(_dismissed)
 
 func _save() -> void:
-	AtomicFile.write_text(path, JSON.stringify({"version": VERSION, "turns": _turns, "dismissed": _dismissed.keys(), "alerts_asked": _alerts_asked}))
+	AtomicFile.write_text(path, JSON.stringify({"version": VERSION, "turns": _turns, "dismissed": _dismissed.keys(), "alerts_asked": _alerts_asked, "push_asked": _push_asked}))

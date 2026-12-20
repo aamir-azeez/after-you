@@ -4,6 +4,7 @@ import { FRIEND_REFRESH_SECONDS, friendCap, sameFriendLink, validSharedFriendRoo
 import { interactionBlocked } from "./safety";
 import { FRIEND_ALIAS_HEADER, aliasShaped, friendAliasFor, resolveFriendAlias } from "./friend-aliases";
 import { announceToFriends } from "./live";
+import { tellSocial } from "./social-push";
 import { displayNamesShown, shownName } from "./display-names";
 import { limitCostly } from "./limits";
 import { outfitOf } from "./outfit";
@@ -62,6 +63,8 @@ async function accept(env: Env, owner: string, hash: string, peer: string, reque
   const [current, other] = await pair(env, owner, peer, requestId);
   await allowed(env, owner, peer); await authorized(env, owner, hash);
   if (!current.link.accepted || !other.link.accepted) throw new ApiError(409, "friend_request_changed");
+  // The one who asked hears the yes (a repeat of an acceptance both sides held returned above, so it tells nobody twice).
+  await tellSocial(env, peer, "friend_accepted", requestId);
   return responseLink(owner, current.link);
 }
 /**
@@ -141,6 +144,7 @@ export async function requestFriend(env: Env, owner: string, hash: string, peer:
   }
   await clearEvicted(env, owner, pushedOut);
   await clearEvicted(env, peer, received.value.evicted);
+  await tellSocial(env, peer, "friend_request", proposed.request_id);
   try {
     const [current, other] = await pair(env, owner, peer, proposed.request_id);
     await allowed(env, owner, peer); await authorized(env, owner, hash);

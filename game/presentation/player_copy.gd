@@ -1722,6 +1722,11 @@ const TURN_STILL_SENDING := "Your turn in %s is still sending. Open it to send i
 const REDO_AGAIN_NOTE := "Your turn again"
 const REDO_ALERTS_TITLE := "Tell you when a friend asks for a redo?"
 const REDO_ALERTS_YES := "Yes, tell me"
+# Friend and duel alerts (services/turn_notifications.gd social kinds, presentation/notification_flow.gd). The pop-up lines are the
+# words of the phone alerts. The question comes once, after the first friend room turn or the first friend added.
+const PUSH_ASK_TITLE := "Want a nudge when a friend plays, asks you something or a duel ends?"
+const PUSH_ASK_YES := "Yes, nudge me"
+const PUSH_TOASTS := {"friend_request": "New friend request", "friend_accepted": "Your friend request was accepted", "duel_invite": "A friend asked you to team up", "duel_result": "Your duel result is ready"}
 # Start over in Together rooms (presentation/redo_flow.gd): one asks, the friend
 # agrees and the room goes back to its first stage. %s is the friend's name.
 const START_OVER_ASK := "Start over"
@@ -2145,9 +2150,9 @@ const MAIN_DB7ADD49F62D := "Your solo progress remains here. Close and reopen th
 # Setup turn notifications — toast / status or error
 const MAIN_6FE6B224FD24 := "A shared room notification is prepared. Your current rehearsal is kept."
 # Turn notification settings — body text
-const MAIN_EF43E19393E4 := "Decide if you want to receive Android notifications when your friend leaves a turn. Tap on a notification to go back to your shared room. Your current turn will not be interrupted."
+const MAIN_EF43E19393E4 := "Decide if you want Android notifications when a friend leaves a turn, sends a friend request or asks you to team up, and when a duel result is ready. Tap one to open the right screen. Your current turn will not be interrupted."
 # Add notification offer — button
-const MAIN_C4B947AAAE59 := "Notify me when my friend returns"
+const MAIN_C4B947AAAE59 := "Notify me about my friends"
 # Service notification route — message
 const MAIN_55E41B8A33F9 := "Your alert is waiting. It opens when you finish what you're doing."
 # Notification route — toast / status or error
@@ -3127,7 +3132,7 @@ const SUBSCRIPTION_TERMS_OF_USE := "Terms of Use"
 const MAIN_3E8E7DA4CEE6_IOS := "This build has no secure storage for an online identity."
 const MAIN_F890477C65DE_IOS := "Your identity isn't linked to your name or email. iOS keeps device credentials in its encrypted Keychain. Your recovery code gives access to your online identity; keep it private."
 const MAIN_570EC629872D_IOS := "Creating or recovering an online identity requires two things: secure storage on this device and a connection to the service."
-const MAIN_EF43E19393E4_IOS := "Decide if you want to receive notifications when your friend leaves a turn. Tap on a notification to go back to your shared room. Your current turn will not be interrupted."
+const MAIN_EF43E19393E4_IOS := "Decide if you want notifications when a friend leaves a turn, sends a friend request or asks you to team up, and when a duel result is ready. Tap one to open the right screen. Your current turn will not be interrupted."
 const PURCHASES_49387E2DE82E_IOS := "Purchases aren't available in this version of the game."
 const TURN_NOTIFICATIONS_6B57E7FA9822_IOS := "Checking notification permission…"
 const TURN_NOTIFICATIONS_5015371169FE_IOS := "Notifications are off for After You. Turn them on in Settings, then try again here. Gameplay is unaffected."

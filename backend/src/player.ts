@@ -17,7 +17,7 @@ import { PLATFORM_LINKS_OBJECT } from "./platform-links";
 import { readCreation, validChapterCreation, type ChapterCreation } from "./v2/creation-intent";
 import { sameChapter } from "./v2/chapters";
 import type { ChapterKey } from "./v2/chapter-types";
-import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validGaveUpHint, validMatchHint, validMatchLeftHint, validRoomHint, validNotificationToken, type GaveUpHint, type IosRegistration, type MatchHint, type MatchLeftHint, type RoomHint, type SendResult } from "./notifications";
+import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validGaveUpHint, validMatchHint, validMatchLeftHint, validRoomHint, validSocialHint, validNotificationToken, type GaveUpHint, type IosRegistration, type MatchHint, type MatchLeftHint, type RoomHint, type SendResult, type SocialHint } from "./notifications";
 import { pushPhones, sendToPhones, type FinishedPushes } from "./notification-phones";
 import { clearRegistrations, initializeNotifications, pruneNotificationCategories, type DeliveryResult } from "./notification-storage";
 import { checkedFriendPublication, checkedFriendSubscription, FRIEND_PUBLICATION_OPS_TABLE, FRIEND_PUBLICATION_TABLE, FRIEND_SUBSCRIPTIONS_TABLE, MAX_FRIEND_SUBSCRIPTIONS, MAX_PUBLICATION_RECEIPTS, PUBLICATION_ID_PATTERN, type FriendPublication, type FriendSubscription } from "./friend-room-event-storage";
@@ -85,6 +85,8 @@ function oldestIncoming(links: readonly FriendLink[]): FriendLink | null {
 }
 /** Remembered finished pushes per Player instance; a few events times five phones. */
 const MAX_FINISHED_PUSHES = 64;
+/** Per kind of social push (deliverSocialNotification): at least this far apart, and at most this many a day. */
+const SOCIAL_PUSH_GAP_MS = 60_000, SOCIAL_PUSH_DAILY = 8;
 /** Keeps the newest 128 retained creation requests; the caller owns the write transaction. */
 function pruneCreationHistory(storage: DurableObjectStorage): void {
   storage.sql.exec("DELETE FROM creations WHERE rowid NOT IN (SELECT rowid FROM creations ORDER BY rowid DESC LIMIT 128)");
@@ -1385,6 +1387,26 @@ export class Player extends DurableObject<Env> {
     const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
     if (!phones?.length) return;
     await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: hint.kind === "duel_partner_gave_up" ? "gaveup" : "left", hint, authorized: hash => this.authorize(hash) });
+  }
+  /** The last social pushes sent here per kind (memory only; a lost entry only lets one more through). */
+  private readonly socialPushed = new Map<string, number[]>();
+  /**
+   * Binding only (friends-routes.ts, duels/routes.ts, duels/news.ts, once per event): a friend request, its acceptance, a duel
+   * team invite or a duel result pushed to this player's own phones of the current device, as deliverMatchNotification sends a found
+   * match: the main notification setting, best effort, one try per phone, never retried. A repeat of the same event is
+   * dropped by the finished-push memory; a burst of one kind is held to SOCIAL_PUSH_GAP_MS apart and SOCIAL_PUSH_DAILY a day, so
+   * a flood of requests never floods a phone. Whoever blocked the sender never gets here: every caller checks blocks first.
+   */
+  async deliverSocialNotification(owner: string, hint: SocialHint): Promise<void> {
+    if (!validSocialHint(hint) || !notificationsConfigured(this.env)) return;
+    const identity = this.identity(); if (!identity || identity.state !== "active" || identity.player_id !== owner) return;
+    const now = Date.now();
+    const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
+    if (!phones?.length) return;
+    const recent = (this.socialPushed.get(hint.kind) ?? []).filter(at => now - at < 86_400_000);
+    if (recent.length >= SOCIAL_PUSH_DAILY || (recent.length && now - recent[recent.length - 1]! < SOCIAL_PUSH_GAP_MS) || phones.every(phone => this.pushMemory.finished(`social:${hint.event_id}:${phone.binding_epoch}:${phone.registration.token}`))) return;
+    this.socialPushed.set(hint.kind, [...recent, now]);
+    await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: "social", hint, authorized: hash => this.authorize(hash) });
   }
   recover(recoveryHash: string, nextDeviceHash: string, nextRecoveryHash: string, requestHash: string): Outcome<{ player_id: string; recovered: true }> {
     const identity = this.identity();
