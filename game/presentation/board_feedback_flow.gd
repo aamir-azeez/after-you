@@ -333,7 +333,7 @@ func _note_settled(run: Dictionary, status: Dictionary) -> void:
 ## The names the board would give this player's pairs (BoardStatus.pair_names), as the board screen names a waiting row.
 func _pair_names(owner: String) -> Dictionary:
 	var client := _client()
-	return BoardStatus.pair_names(Runs.runs_of(owner), client.kept_views(), client.show_name())
+	return BoardStatus.pair_names(Runs.runs_of(owner), client.kept_views())
 
 ## This session's capabilities when they say on, else the public switch last
 ## heard (services/server_switches.gd), so Home's board watch runs after a launch too.

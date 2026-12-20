@@ -9,7 +9,7 @@ import type { BoardView } from "./view";
  * (board.ts lb_replays), or Our run's when the view names the owner's run as
  * Our run (our-run.ts: its time and names, with no place), the same bytes for every reader. It answers only for
  * a row of the board view that names a replay, and carries what that row
- * shows (place, time, the names both players chose to show) and the replay
+ * shows (place, time, the names of both players) and the replay
  * in the shared blob format: `body` is the tagged body in base64, decoded on
  * the phone to `byte_length` canonical bytes whose SHA-256 is `digest`. It
  * never carries a player id, a pair key or a room id; the checkpoint holds

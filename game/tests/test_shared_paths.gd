@@ -278,9 +278,10 @@ const WRITES := {
 	"res://services/friend_presence.gd": [2, "unkeyed: sets online or offline"],
 	"res://services/friend_room_events_client.gd": [3, "unkeyed: the publication keeps its own id across launches; acks and alert switches set a state"],
 	"res://services/friends_client.gd": [5, "unkeyed: each names the request or friend code it acts on"],
+	"res://services/profile_client.gd": [2, "unkeyed: the profile read repeats safely, and a repeated Add friend from an overview is one request (the server accepts a request already waiting)"],
 	"res://services/hard_room_client.gd": [1, "keyed: the hard reset"],
 	"res://services/history_sync.gd": [6, "unkeyed: parts go by room and position; acks, wants and send-backs of turn copies name the hashes they carry and repeat safely"],
-	"res://services/leaderboard_client.gd": [3, "unkeyed: PUT sets the name switch; a report names its entry; a room's run post names its room and the board takes a run once (known)"],
+	"res://services/leaderboard_client.gd": [2, "unkeyed: a report names its entry; a room's run post names its room and the board takes a run once (known)"],
 	"res://services/photo_transfer_client.gd": [3, "keyed: sessions and restore acks"],
 	"res://services/platform_games/platform_link_client.gd": [5, "keyed: link and restore; unlink sets a state"],
 	"res://services/pollen_client.gd": [2, "unkeyed: each claim names its room and recording, which pay once"],
@@ -310,7 +311,6 @@ const LEADERBOARD_ICON_FILE := "podium.svg"
 const OLD_LEADERBOARD_ICON := "whats_new/star.svg"
 const LEADERBOARD_ICON_SURFACES := {
 	"res://presentation/home_menu.gd": "the Leaderboards button left of the settings cog",
-	"res://presentation/settings_rows.gd": "the Show my name on leaderboards row",
 	"res://presentation/duels/duels_screen.gd": "the lobby's Race a recorded run row, which picks from the board",
 	"res://presentation/duels/duel_ghost_page.gd": "each chapter's Top 10 button",
 	"res://presentation/duels/duel_race_picker.gd": "the top 10 picker's heading",
@@ -865,8 +865,7 @@ func _switches() -> void:
 		_rule("capabilities:" + path, count == 0, "%s reads a capability field itself: add an accessor in relay_online_session.gd (the *_supported() functions) and call that" % path)
 	var duels: String = _sources.get("res://presentation/duels/duels_flow.gd", "")
 	var board: String = _sources.get("res://presentation/board_feedback_flow.gd", "")
-	var rows: String = _sources.get("res://presentation/settings_rows.gd", "")
-	_rule("home_switches", duels.contains("ServerSwitches") and board.contains("ServerSwitches") and (rows.contains("_leaderboards_offered") or rows.contains("ServerSwitches")), "Home's Duels row, board watch and leaderboard name row follow the switches kept from launch (services/server_switches.gd)")
+	_rule("home_switches", duels.contains("ServerSwitches") and board.contains("ServerSwitches"), "Home's Duels row and board watch follow the switches kept from launch (services/server_switches.gd)")
 	_rule("home_teeter", str(_sources.get("res://presentation/home_stage.gd", "")).contains("EdgeTeeter") and str(_sources.get("res://presentation/barrier_refusals.gd", "")).contains("EdgeTeeter.REPEAT_SECONDS"), "Home's explorer and the levels' pips teeter at a drop by one rule (presentation/kit/edge_teeter.gd)")
 
 static func _capability_read() -> String:
@@ -1354,6 +1353,20 @@ func _players() -> void:
 		_check(not PLAYER_EXEMPT.has(path), "%s is both a player surface and exempt" % path)
 	for path: String in PLAYER_EXEMPT:
 		_check(seen.has(path), "PLAYER_EXEMPT names %s, which builds no player widget now: delete it" % path)
+	# The overview's Add friend comes from the overview itself: only friends_flow.gd builds the page, wires its Add friend for
+	# every ref (a lobby, a leaderboard, a duel, Friends), and no caller or screen sets it on its own.
+	var flow_path := "res://presentation/friends_flow.gd"
+	var page_path := "res://presentation/profile_page.gd"
+	for path: String in _sources:
+		var source: String = _sources[path]
+		if path == flow_path or path.begins_with("res://tests/"): continue
+		var builds: bool = source.contains("profile_page.gd\"") or _found("\\.add_friend\\s*=", source) > 0
+		_check(not builds, "%s builds the overview or sets its add_friend: only friends_flow.gd _profile_for does, so every entry gets the button" % path)
+	var flow_source: String = _sources.get(flow_path, "")
+	var wired := flow_source.find("_wire_add_friend(page, ref, known_id, seat_report)")
+	_check(wired > flow_source.find("func _profile_for(") and wired < flow_source.find("page.notice.connect"), "friends_flow.gd _profile_for wires Add friend for every ref other than your own")
+	var page_source: String = _sources.get(page_path, "")
+	_check(page_source.contains("\"ProfileAddFriend\"") and page_source.contains("\"ProfileRequestSent\"") and page_source.contains("\"ProfileFriends\""), "The overview shows Add friend, Request sent and Friends itself")
 
 
 # (v) UI icons ------------------------------------------------------------------

@@ -4,7 +4,6 @@ extends "res://tests/test_friends_navigation.gd"
 const Driver = preload("res://tests/world_picker_driver.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const InviteShare = preload("res://services/invite_share.gd")
-const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterLoadingCard = preload("res://presentation/chapter_loading_card.gd")
 const InviteLinkBridge = preload("res://services/invite_link_bridge.gd")
 const PEER := "PPPPPPPPPPPPPPPPPPPPPP"

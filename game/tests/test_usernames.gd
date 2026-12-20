@@ -6,12 +6,16 @@ extends SceneTree
 ##   names every row by its username (a request too) and makes the friend code
 ##   friend-<lowercase>; a page without the key turns them off;
 ## - the friends client takes the new keys only in their shape;
+## - the phone number rule (7 or more digits, or mostly digits) and the characters a username may hold (the name
+##   card keeps what is typed, turns its border red and refuses to save until it is fixed);
 ## - the name prompt's username mode: no anonymous row, the rules' words, the
 ##   friend code line, a suggestion only into an empty field, and the server's
 ##   refusal on the card;
 ## - the flow: opens once a run for a player with none, sends the shown price,
 ##   keeps the name the server confirmed, and closes a card it opened by itself
-##   when the player turns out to have one.
+##   when the player turns out to have one;
+## - the gate before a first online play (require_username): through at once with a username or with usernames
+##   off, else the card, a toast when it closes without a name, true once a name is saved.
 const Usernames = preload("res://services/usernames.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const FriendsClient = preload("res://services/friends_client.gd")
@@ -47,7 +51,6 @@ class Host extends Node:
 	var saves := Saves.new()
 	var toasts: Array = []
 	var soundscape: Node = null
-	func _leaderboards_offered() -> bool: return false
 	func _names_scope() -> Dictionary: return {"server": str(api.base_url), "owner": str(api.player_id)}
 	func _toast(text: String) -> void: toasts.append(text)
 
@@ -66,6 +69,7 @@ func _run() -> void:
 	_client_shapes()
 	await _prompt()
 	await _edit_old_name()
+	await _typing()
 	await _flow()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
@@ -82,6 +86,14 @@ func _vectors() -> void:
 		_check((answer if not answer.is_empty() else "ok") == str(case[1]), "Vector %s answers %s, not %s" % [case[0], case[1], answer])
 	_check(Usernames.problem("aamir", "aamir").is_empty() and Usernames.problem("Aamir", "aamir").is_empty(), "The player's own short name is theirs to take")
 	_check(Usernames.problem("aamir", "maple") == "username_reserved", "Someone else's is not")
+	for digits: String in ["123", "0123456789", "555-123-4567", "99.99"]:
+		_check(Usernames.numbers_only(digits) and Usernames.problem(digits) == "username_numbers", "%s is only numbers" % digits)
+	for fine: String in ["abc123", "ab1234567", "Pip2024", "Maple.Leaf", "blue.bean_99", "a1b2c3", "Z99"]:
+		_check(not Usernames.numbers_only(fine) and Usernames.problem(fine).is_empty(), "%s has a letter, so it is fine" % fine)
+	_check(PlayerCopy.USERNAME_ERRORS.has("username_numbers"), "The refusal has its line")
+	_check(Usernames.characters_ok("Bluebean_9.x-") and not Usernames.characters_ok("Blue bean!") and not Usernames.characters_ok("é"), "Only letters, digits . _ - are allowed characters")
+	_check(PlayerCopy.USERNAME_ERRORS.username_numbers == "Usernames can't be just numbers.", "The numbers refusal reads as the owner wrote it")
+	_check(PlayerCopy.USERNAME_ERRORS.characters == "Usernames can only use letters, numbers, . _ and -", "The characters line reads as the owner wrote it")
 	_check(Usernames.valid_remote("TheBlueBeanie") and not Usernames.valid_remote("ab") and not Usernames.valid_remote(null), "A name from the server is checked for shape")
 
 func _friends_page() -> void:
@@ -127,8 +139,24 @@ func _prompt() -> void:
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
 	_check(modal.title_label.text == PlayerCopy.USERNAME_ASK, "The card asks for a username")
 	_check(modal.find_child("DisplayNameAnonymous", true, false) == null and modal.find_child("DisplayNamePlatform", true, false) == null, "No anonymous or platform row")
+	_check(prompt.tag.text in [".", "..", "..."] and prompt.tag_bubble.modulate.a == 1.0 and not prompt._dots_timer.is_stopped(), "An empty username card shows typing dots in the bubble")
+	# The real timer may have ticked while frames passed: stop it and step by hand from a known place.
+	prompt._dots_timer.stop()
+	prompt._dots = 3
+	var steps: Array[String] = []
+	for _step in 4:
+		prompt._dots_timer.timeout.emit()
+		steps.append(prompt.tag.text)
+	_check(steps == [".", "..", "...", "."] and is_equal_approx(prompt._dots_timer.wait_time, 0.4), "The dots cycle . .. ... in calm steps: %s" % [steps])
 	prompt.set_suggestion("Maple.Leaf")
+	_check(prompt._dots_timer.is_stopped() and prompt.tag.custom_minimum_size.x == 0.0, "Typed text stops the dots")
 	_check(prompt.field.text == "Maple.Leaf", "A suggestion fills the empty field")
+	_check(prompt.tag_bubble.modulate.a == 1.0 and prompt.tag.text == "Maple.Leaf", "The bubble shows as soon as there is text")
+	prompt.field.text = ""
+	prompt._show()
+	_check(prompt._dotting and prompt.tag.text.begins_with(".") and not prompt._dots_timer.is_stopped(), "An emptied box brings the dots back")
+	prompt.field.text = "Maple.Leaf"
+	prompt._typed("Maple.Leaf")
 	_check((modal.find_child("UsernameCode", true, false) as Label).text == PlayerCopy.USERNAME_CODE % "maple.leaf", "The friend code line shows the lowercase name")
 	prompt.set_suggestion("Other")
 	_check(prompt.field.text == "Maple.Leaf", "A later suggestion never replaces what is there")
@@ -146,6 +174,13 @@ func _prompt() -> void:
 	_check(Prompt.choice_cost({"price": 1000}, {"choice": "typed", "name": "TheBlueBeanie", "fold": true}, "typed", "theblueBEANIE") == 0, "Capitals alone cost nothing")
 	_check(Prompt.choice_cost({"price": 1000}, {"choice": "typed", "name": "TheBlueBeanie", "fold": true}, "typed", "Other.Name") == 1000, "A new name costs the price")
 	modal.close()
+	await _frames(2)
+	# Reduced motion: the bubble holds still on "..." with no timer running.
+	var calm: Control = Prompt.open(page, {"username": true, "reduced_motion": true, "own": {"choice": "typed", "name": "", "fold": true}, "save": func(_c: String, _n: String) -> Dictionary: return {"closed": true}})
+	await _frames(3)
+	var calm_prompt: Node = calm.find_child("DisplayNamePrompt", true, false)
+	_check(calm_prompt.tag.text == "..." and calm_prompt._dots_timer.is_stopped(), "Reduced motion shows still dots")
+	calm.close()
 	await _frames(2)
 
 ## 0.9.1: a prefilled old name edits one letter at a time, and a late suggestion never
@@ -207,7 +242,9 @@ func _flow() -> void:
 	_check(not flow.maybe_ask(page), "Usernames off: no prompt")
 	store.set_enabled(BASE, ME, true)
 	store.set_usernames(BASE, ME, true)
-	_check(flow.maybe_ask(page, true), "Usernames on and none yet: the prompt opens")
+	_check(not flow.maybe_ask(page, true), "Usernames on and none yet: Friends and Rooms never open the card by themselves")
+	# The online gate opens the card (Settings picks it the same way through edit()).
+	flow.require_username(page)
 	await _frames(4)
 	var modal: Control = page.find_child("DisplayNameModal", true, false)
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
@@ -220,17 +257,92 @@ func _flow() -> void:
 	_check(store.username(BASE, ME) == "TheBlueBeanie" and (not is_instance_valid(modal) or modal.is_queued_for_deletion()), "The confirmed name is kept and the card closes")
 	_check(host.toasts.is_empty(), "A saved card says nothing more")
 	_check(not flow.maybe_ask(page), "A player with a username is not asked again")
-	# A new install that never heard its name: the card it opened by itself closes once the server says.
+	# A new install that never heard its name: the gate's card closes once the server says.
 	store.set_username(BASE, ME, "")
-	flow._asked_username = false
 	server.username = "TheBlueBeanie"
-	_check(flow.maybe_ask_username(page, true), "Asked again on a phone that knows no name")
+	flow.require_username(page)
 	await _frames(6)
 	var again: Control = page.find_child("DisplayNameModal", true, false)
 	_check(again == null or again.is_queued_for_deletion(), "The card closes when the server says the player has one")
 	_check(store.username(BASE, ME) == "TheBlueBeanie" and host.toasts.is_empty(), "The name is kept and nothing is said")
+	await _gate(host, flow, store, server)
 	host.queue_free()
 	DisplayNames.use_shared(null)
+	await _frames(2)
+
+## The gate before a first online play: a player with a username (or usernames off) goes straight through; one
+## without gets the card, and the answer is true only once a name is saved, else a toast says why.
+func _gate(host: Host, flow: Node, store: RefCounted, server: Dictionary) -> void:
+	host.toasts.clear()
+	_check(await flow.require_username(page) and page.find_child("DisplayNameModal", true, false) == null, "A player with a username goes straight through")
+	store.set_usernames(BASE, ME, false)
+	store.set_username(BASE, ME, "")
+	_check(await flow.require_username(page) and host.toasts.is_empty(), "Usernames off: through, nothing said")
+	store.set_usernames(BASE, ME, true)
+	server.username = null
+	var result := {"answer": null}
+	(func() -> void: result.answer = await flow.require_username(page)).call()
+	await _frames(4)
+	var modal: Control = page.find_child("DisplayNameModal", true, false)
+	_check(modal != null and result.answer == null and flow.prompt_open(), "Without a username the card opens and the play waits")
+	modal.close()
+	await _frames(3)
+	_check(result.answer == false and host.toasts == [PlayerCopy.USERNAME_NEEDED], "Closed with no name: refused, and the toast says why")
+	host.toasts.clear()
+	result.answer = null
+	(func() -> void: result.answer = await flow.require_username(page)).call()
+	await _frames(4)
+	modal = page.find_child("DisplayNameModal", true, false)
+	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
+	prompt.field.text = "TheBlueBeanie"
+	prompt._typed("")
+	prompt._save()
+	await _frames(6)
+	_check(result.answer == true and store.username(BASE, ME) == "TheBlueBeanie" and host.toasts.is_empty(), "A saved name lets the play go on")
+
+## The name card keeps what is typed or pasted, turns its border red and says why while a character is not allowed,
+## refuses Save with the same line, and goes back to normal as soon as the text is valid again.
+func _typing() -> void:
+	var saved := [false]
+	var on_save := func(_c: String, _n: String) -> Dictionary:
+		saved[0] = true
+		return {"closed": true}
+	var modal: Control = Prompt.open(page, {"username": true, "own": {"choice": "typed", "name": "", "fold": true}, "save": on_save})
+	await _frames(3)
+	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
+	var field: LineEdit = prompt.field
+	var red := Color("f2b8ae")
+	var plain := Color("4f776d")
+	field.text = ""
+	field.insert_text_at_caret("Maple")
+	field.text_changed.emit(field.text)
+	_check(field.text == "Maple" and prompt._error.text.is_empty() and not prompt._field_bad, "Allowed characters go in untouched and say nothing")
+	field.insert_text_at_caret(" Leaf!")
+	field.text_changed.emit(field.text)
+	_check(field.text == "Maple Leaf!" and field.caret_column == 11, "A space and a mark stay in the text as typed: %s" % field.text)
+	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.characters and PlayerCopy.USERNAME_ERRORS.characters == "Usernames can only use letters, numbers, . _ and -", "The line under the box says why")
+	_check(prompt._field_bad and (field.get_theme_stylebox("normal") as StyleBoxFlat).border_color == red, "The box turns red")
+	prompt._save()
+	await _frames(2)
+	_check(not saved[0] and prompt._error.text == PlayerCopy.USERNAME_ERRORS.characters, "Save is refused while a character is not allowed, and the same line shows")
+	_check(field.text == "Maple Leaf!", "A refused Save keeps the typed text")
+	field.text = "MapleLeaf"
+	field.text_changed.emit(field.text)
+	_check(prompt._error.text.is_empty() and not prompt._field_bad and (field.get_theme_stylebox("normal") as StyleBoxFlat).border_color == plain, "Valid again: the red and the line clear")
+	field.caret_column = 5
+	field.insert_text_at_caret("!.")
+	field.text_changed.emit(field.text)
+	_check(field.text == "Maple!.Leaf" and prompt._field_bad, "Another character turns it red again: %s" % field.text)
+	field.delete_text(5, 7)
+	field.text_changed.emit(field.text)
+	_check(field.text == "MapleLeaf" and not prompt._field_bad, "Removing it clears the red")
+	field.clear()
+	field.insert_text_at_caret("555")
+	field.text_changed.emit(field.text)
+	prompt._save()
+	await _frames(2)
+	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.username_numbers and not saved[0], "A name of only numbers says so on Save: %s" % prompt._error.text)
+	modal.close()
 	await _frames(2)
 
 func _frames(count: int) -> void:

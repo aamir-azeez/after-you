@@ -1,4 +1,4 @@
-import { shownName } from "../display-names";
+import { publicName, shownName } from "../display-names";
 import { indexedPartners } from "../room-index";
 import { MIN_ACCOUNT_AGE_MS, MIN_PARTNERS } from "./rules";
 
@@ -21,11 +21,11 @@ export type Standing = { created_ms: number; display_name: string | null; partne
 const PARTNER_SCAN_LIMIT = 8;
 const TURNS_ALONGSIDE_REVISION = 3;
 
-export function playerStanding(storage: DurableObjectStorage, identity: { player_id: string; state: string; created_at: string; display_name?: string } | null): Standing | null {
+export function playerStanding(storage: DurableObjectStorage, identity: { player_id: string; state: string; created_at: string; display_name?: string; name_hidden?: true } | null): Standing | null {
   if (!identity || identity.state !== "active") return null;
   const created_ms = Date.parse(identity.created_at);
   if (!Number.isFinite(created_ms)) return null;
-  return { created_ms, display_name: shownName(identity.display_name), partners: MIN_PARTNERS > 0 ? indexedPartners(storage, identity.player_id, TURNS_ALONGSIDE_REVISION, PARTNER_SCAN_LIMIT) : 0 };
+  return { created_ms, display_name: shownName(publicName(identity)), partners: MIN_PARTNERS > 0 ? indexedPartners(storage, identity.player_id, TURNS_ALONGSIDE_REVISION, PARTNER_SCAN_LIMIT) : 0 };
 }
 
 /** Whether a player may rank a run that finished at `finishedMs`. Null standing (no identity) never may. */

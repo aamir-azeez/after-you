@@ -1,7 +1,6 @@
 extends SceneTree
 ## Leaderboards on the phone: services/leaderboard_runs.gd (which runs are
-## ours, their ids and times), services/leaderboard_client.gd (reading a board
-## and the name choice) and presentation/leaderboard_screen.gd (the board, the
+## ours, their ids and times), services/leaderboard_client.gd (reading a board) and presentation/leaderboard_screen.gd (the board, the
 ## pinned "Your best" and still pips only). The restyled
 ## board's states and its celebrations: tests/test_leaderboard_celebration.gd.
 const Runs = preload("res://services/leaderboard_runs.gd")
@@ -20,7 +19,6 @@ const Outfit = preload("res://services/outfit.gd")
 const OWNER := "OOOOOOOOOOOOOOOOOOOOOO"
 const ROOM := "AAAAAAAAAAAAAAAAAAAAAA"
 const RUNS_PATH := "user://leaderboard-runs-test.json"
-const CHOICE_PATH := "user://leaderboard-name-test.json"
 const PLACINGS_PATH := "user://leaderboard-placings-test.json"
 const LOOKS_PATH := "user://leaderboard-looks-test.json"
 const PARTNER := "GGGGGGGGGGGGGGGGGGGGGG"
@@ -45,7 +43,7 @@ class FakeApi extends Node:
 		return replies.get(name + " " + path, {"ok": false, "code": "not_found"}).duplicate(true)
 
 func _run() -> void:
-	for path: String in [RUNS_PATH, CHOICE_PATH, PLACINGS_PATH, LOOKS_PATH]: _clear(path)
+	for path: String in [RUNS_PATH, PLACINGS_PATH, LOOKS_PATH]: _clear(path)
 	Runs.use_path(RUNS_PATH)
 	TurnLooks.use_shared(TurnLooks.new(LOOKS_PATH))
 	# The looks here are items the server offers once Pollen is live; this suite wears them as the celebration suite does.
@@ -54,14 +52,13 @@ func _run() -> void:
 	_ids_and_times()
 	_own_runs()
 	_views()
-	await _choice()
 	await _screen()
 	await _waiting_first()
 	await _locked_chapters()
 	Placings.use_shared(null)
 	TurnLooks.use_shared(null)
 	Outfit.show_unreleased = false
-	for path: String in [RUNS_PATH, CHOICE_PATH, PLACINGS_PATH, LOOKS_PATH]: _clear(path)
+	for path: String in [RUNS_PATH, PLACINGS_PATH, LOOKS_PATH]: _clear(path)
 	print("Leaderboard screen: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -151,53 +148,6 @@ func _views() -> void:
 		var kept := Client.valid_view(strange, "relay-isles@3")
 		_check(not kept.is_empty() and kept.top[0].looks in [[], [{}, {}]], "odd looks never refuse the board: %s" % [odd])
 
-func _choice() -> void:
-	var api := FakeApi.new()
-	root.add_child(api)
-	var client := Client.new(api, OWNER, CHOICE_PATH)
-	_check(client.show_name() and not client.choice_known(), "the name shows by default, as the first read makes it on the server too")
-	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": false}}
-	await client.sync()
-	_check(not client.show_name() and client.choice_known(), "with nothing pending the server's choice is read, as after a reinstall")
-	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": true}}
-	_clear(CHOICE_PATH)
-	client = Client.new(api, OWNER, CHOICE_PATH)
-	await client.sync()
-	_check(client.show_name(), "a server that turned the default on is read as on")
-	api.replies["PUT /v1/leaderboards/me"] = {"ok": false, "code": "service_unavailable"}
-	_check(client.set_show_name(false), "a choice is kept on the phone at once")
-	for frame in range(4): await process_frame
-	var again := Client.new(api, OWNER, CHOICE_PATH)
-	_check(not again.show_name(), "a choice the server has not taken stays after a restart")
-	api.replies["PUT /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": false}}
-	api.requests.clear()
-	await again.sync()
-	_check(api.requests.size() == 1 and api.requests[0][0] == "PUT" and api.requests[0][2] == {"schema_version": 1, "show_name": false}, "the pending choice goes on the next sync: %s" % [api.requests])
-	api.requests.clear()
-	await again.sync()
-	_check(api.requests.is_empty(), "once taken and read, a sync asks nothing: %s" % [api.requests])
-	# Flips while a choice is out send only the last one, once it returns (the server takes a few a minute).
-	api.replies["PUT /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": false}}
-	again.set_show_name(true)
-	again.set_show_name(false)
-	again.set_show_name(true)
-	again.set_show_name(false)
-	for frame in range(6): await process_frame
-	_check(api.requests.map(func(request: Array) -> Variant: return request[2].show_name) == [true, false], "four flips send the first and the last choice only: %s" % [api.requests])
-	_check(not again.show_name() and not Client.new(api, OWNER, CHOICE_PATH).show_name(), "the last choice is the one kept")
-	# A copy read before the default (no default_read) is read once more, under the default; after that, never.
-	AtomicFile.write_text(CHOICE_PATH, JSON.stringify({OWNER: {"show": false, "pending": false, "synced": true}}))
-	var older := Client.new(api, OWNER, CHOICE_PATH)
-	_check(not older.show_name() and not older.choice_known(), "an older read copy shows as it was until read again")
-	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": true}}
-	api.requests.clear()
-	await older.sync()
-	_check(api.requests.size() == 1 and api.requests[0][0] == "GET" and older.show_name(), "it is read once more: %s" % [api.requests])
-	api.requests.clear()
-	await Client.new(api, OWNER, CHOICE_PATH).sync()
-	_check(api.requests.is_empty(), "and never again: %s" % [api.requests])
-	api.queue_free()
-
 func _screen() -> void:
 	var api := FakeApi.new()
 	root.add_child(api)
@@ -208,9 +158,8 @@ func _screen() -> void:
 		{"rank": 3, "entry_id": "c".repeat(32), "ticks": 3600, "finished_on": "2026-10-21", "names": null, "gold_leaf": false, "looks": [{"hat": "straw_hat"}, {"hat": "daisy"}]}]}
 	TurnLooks.shared().note_member(PARTNER, {"hat": "straw_hat"})
 	api.replies["GET /v1/leaderboards/" + lighthouse_board] = {"ok": true, "data": view}
-	api.replies["GET /v1/leaderboards/me"] = {"ok": true, "data": {"schema_version": 1, "show_name": false}}
 	var screen := Screen.new()
-	screen.client = Client.new(api, OWNER, CHOICE_PATH)
+	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
 	screen.chapter_filter = func(key: String) -> bool: return key == Registry.LIGHTHOUSE
 	root.add_child(screen)
@@ -264,7 +213,7 @@ func _locked_chapters() -> void:
 	var api := FakeApi.new()
 	root.add_child(api)
 	var screen := Screen.new()
-	screen.client = Client.new(api, OWNER, CHOICE_PATH)
+	screen.client = Client.new(api, OWNER)
 	screen.player_id = OWNER
 	screen.chapter_filter = func(key: String) -> bool: return key in [Registry.RELAY, Registry.LIGHTHOUSE, CONSERVATORY]
 	screen.chapter_locked = func(key: String) -> bool: return key != Registry.RELAY
@@ -311,8 +260,7 @@ func _waiting_first() -> void:
 		{"rank": 2, "entry_id": "e".repeat(32), "ticks": 2100, "finished_on": "2026-10-19", "names": null, "gold_leaf": false}]
 	api.replies["GET /v1/leaderboards/" + lighthouse_board] = {"ok": true, "data": {"schema_version": 1, "board": lighthouse_board, "top": top, "checking": [waiting]}}
 	var screen := Screen.new()
-	screen.client = Client.new(api, OWNER, CHOICE_PATH)
-	screen.client._choice = {"show": true, "pending": false, "synced": true}
+	screen.client = Client.new(api, OWNER)
 	screen.client._views["relay-isles@3"] = {"at": Time.get_ticks_msec(), "view": {"schema_version": 1, "board": "relay-isles@3", "checking": [],
 		"top": [{"rank": 3, "entry_id": relay, "ticks": 5000, "finished_on": "2026-10-20", "names": ["Ada", "Bo"], "gold_leaf": false}]}}
 	screen.player_id = OWNER

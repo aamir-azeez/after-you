@@ -125,7 +125,7 @@ describe("repeat solo XP through the Worker", () => {
     return worker.fetch(new Request("https://repeat.test" + path, { method,
       headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.99." + (++address % 250), [POLLEN_HEADER]: "1", ...POLLEN_CLIENT,
         ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body) }), withConfig(Object.assign(plain(env), { POLLEN_SECRET: SECRET, features })) as unknown as Env);
+      body: body === undefined ? undefined : JSON.stringify(body) }), withConfig(Object.assign(plain(env), { POLLEN_SECRET: SECRET, features, TESTER_CODE_LIMITER: { limit: async () => ({ success: true }) } })) as unknown as Env);
   }
   type Result = { results: { status: string; finish?: string; receipt?: { earned: number; balance: number; xp?: { gain: number; total: number; note?: string } } }[] };
   const claim = async (account: Account, id: string | undefined, features?: string[]) =>

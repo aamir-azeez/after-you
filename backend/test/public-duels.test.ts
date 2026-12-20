@@ -143,7 +143,7 @@ describe("public duels", () => {
     expect(rules).toContain("Public duels are on unless you turn them off in Settings, for example on a child's phone.");
     expect(rules).not.toMatch(/turn them on|turning on public duels/);
     expect(privacy).toContain("Public duels let you duel players you don't know. They are on unless you turn them off in Settings, for example on a child's phone.");
-    expect(privacy).toContain("In a public duel, players you don't know see your name only if you turn on Show my name");
+    expect(privacy).toContain("In a public duel, players you don't know see your name");
     expect(privacy).toContain("room reference metadata (for a public duel, the duel and seat)");
     // Today's page otherwise: everything else on it is unchanged.
     expect(privacy.replace(/<p>Public duels let you[^]*?<\/p>| In a public duel, players[^"<]*?there\.| \(for a public duel, the duel and seat\)/g, "")).toBe(await page("/privacy", OFF));
@@ -161,7 +161,7 @@ describe("public duels", () => {
         ? ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_member WHERE id=1").toArray()[0]?.data ?? null : null);
     expect(await member()).toBeNull();
     // Off is kept, needs no rules, and stops queue joins; on again needs the rules and stores nothing.
-    expect(await ok<Any>(setSwitch(a, false))).toEqual({ schema_version: 1, on: false, show_name: false, paused: false });
+    expect(await ok<Any>(setSwitch(a, false))).toEqual({ schema_version: 1, on: false, show_name: true, paused: false });
     expect(JSON.parse((await member())!)).toMatchObject({ public_off: true });
     expect((await ok<{ public: Any }>(call("/v1/duels", "GET", a))).public).toMatchObject({ on: false });
     await acceptRules(a);
@@ -400,7 +400,7 @@ describe("public duels", () => {
       chapter: { ...RELAY_KEY }, simulation_version: 20, checkpoint, proof: await encodeProof(checkpoint) };
     const stub = env.LEADERBOARD_BOARDS.getByName(RELAY);
     await stub.submit(RELAY, ranked);
-    await stub.standings(RELAY, [{ entry_id: ranked.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await stub.standings(RELAY, [{ entry_id: ranked.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     const work = (await stub.pendingWork()).replay.find(item => item.entry_id === ranked.entry_id)!;
     await stub.verdicts(RELAY, [{ entry_id: ranked.entry_id, proof_hash: work.proof_hash, valid: true, measured_ticks: 300, reason: "" }], 1);
     await forgetViews(boardKeys());

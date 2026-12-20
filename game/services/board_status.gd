@@ -161,16 +161,14 @@ static func _pending_row(run: Dictionary, names: Dictionary) -> Dictionary:
 
 ## The names the board would give each of this player's pairs on a run it
 ## has not ranked yet (partner -> [two names]). The board names a pair only
-## when both players chose to show their names (backend board.ts shownNames),
-## and only a named row of the pair tells this phone the partner did: a row in
+## when both players have a name (backend board.ts shownNames),
+## and only a named row of the pair tells this phone the partner has one: a row in
 ## one of `views` (board -> view, the boards this phone read) of a run in
-## `runs` (this player's runs on any board) with that partner, taken while this
-## player still shows their name (`show_own`). The names are the row's own, the
+## `runs` (this player's runs on any board) with that partner. The names are the row's own, the
 ## players' display names, never a friend nickname, as on any row. A pair
 ## with no such row is left out, so its run shows as "A pair", as the board would.
-static func pair_names(runs: Array, views: Dictionary, show_own: bool) -> Dictionary:
+static func pair_names(runs: Array, views: Dictionary) -> Dictionary:
 	var known: Dictionary = {}
-	if not show_own: return known
 	for run: Dictionary in runs:
 		var partner := str(run.get("partner", ""))
 		var view: Variant = views.get(run.get("board"))
