@@ -6,6 +6,7 @@ extends "res://presentation/duels/duel_page_base.gd"
 ## the place. Requests go through the flow (duels_flow.gd), which hands the
 ## lobby back through show_party().
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
+const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
 
 ## "invite", "accept", "dismiss", "cancel" or "leave", with the friend's id where it has one.
@@ -122,9 +123,11 @@ func _row(id: String, words: String, buttons: Array) -> Control:
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	line.add_child(label)
 	for item: Array in buttons:
-		var button := Kit.button(str(item[0]), Callable(), bool(item[2]), 48)
-		button.custom_minimum_size.x = 150
 		var action := str(item[1])
+		# An invite's yes and no are the kit's check and cross; the other buttons keep their words.
+		var icon := action in ["accept", "dismiss"]
+		var button: Button = (CheckCross.check("PartyAccept", CheckCross.spoken(str(item[0]), words)) if action == "accept" else CheckCross.cross("PartyDismiss", CheckCross.spoken(str(item[0]), words))) if icon else Kit.button(str(item[0]), Callable(), bool(item[2]), 48)
+		if not icon: button.custom_minimum_size.x = 150
 		button.pressed.connect(func(): party_action.emit(action, id, button))
 		line.add_child(button)
 	return card

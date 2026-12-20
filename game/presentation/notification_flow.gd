@@ -164,7 +164,7 @@ func offer_redo_alerts(parent: Control) -> void:
 	modal.add_actions(PlayerCopy.REDO_ALERTS_YES, func() -> void:
 		if is_instance_valid(modal): modal.close(false)
 		if not turn_notifications_on(): set_turn_notifications(true)
-		set_turn_requests(true), PlayerCopy.REDO_NOT_NOW)
+		set_turn_requests(true), PlayerCopy.REDO_NOT_NOW, false, true)
 
 ## The service's own line about where notifications stand.
 func status_line() -> String:

@@ -609,6 +609,7 @@ func _initialize() -> void:
 	_hops()
 	_hands()
 	_unread_dots()
+	_check_cross()
 	_contact_shadows()
 	_fades()
 	_music()
@@ -1660,6 +1661,30 @@ func _unread_dots() -> void:
 	for path: String in ["res://presentation/home_menu.gd", "res://presentation/wardrobe_page.gd", "res://presentation/world_picker.gd", "res://presentation/duels/duels_screen.gd", "res://presentation/friends_screen.gd", "res://presentation/room_hub_screen.gd"]:
 		_check(_sources.get(path, "").contains("preload(\"" + kit + "\")"), "%s shows unread news without the kit dot" % path)
 	_check(users >= 6, "The unread dot has its screens")
+
+# (ah) Check and cross buttons ----------------------------------------------------
+
+## A simple yes/no prompt wears the kit's check and cross (presentation/kit/check_cross.gd): nothing else draws
+## those glyphs, and every prompt below builds them through the kit (a toast, InGameModal.add_actions with icons, a row).
+## Prompts that stay in words (delete, leave, give up, report, block, a purchase, a choice of outcomes) are not listed.
+const CHECK_CROSS_KIT := "res://presentation/kit/check_cross.gd"
+const CHECK_CROSS_USERS := {
+	"res://presentation/toast.gd": "CheckCross.check(",
+	"res://presentation/friends_screen.gd": "CheckCross.check(",
+	"res://presentation/duels/duel_party_page.gd": "CheckCross.check(",
+	"res://presentation/notification_flow.gd": "PlayerCopy.REDO_NOT_NOW, false, true)",
+	"res://presentation/queue_kit.gd": "PlayerCopy.QUEUE_MATCH_LATER, false, true)",
+	"res://presentation/photo_resume_prompt.gd": "PlayerCopy.PHOTO_NOT_NOW, false, true)",
+	"res://presentation/platform_games_flow.gd": "PlayerCopy.PLATFORM_GAMES_NOT_NOW, false, true)",
+}
+func _check_cross() -> void:
+	for path: String in _sources:
+		if path.begins_with("res://tests/") or path == CHECK_CROSS_KIT: continue
+		_check(_found("M4\\.2 12\\.8|M5\\.5 5\\.5 18\\.5", _sources[path]) == 0, "%s draws its own check or cross glyph: use presentation/kit/check_cross.gd" % path)
+	for path: String in CHECK_CROSS_USERS:
+		_check(_sources.get(path, "").contains(str(CHECK_CROSS_USERS[path])), "%s no longer builds its yes/no through the kit check and cross" % path)
+	var modal: String = _sources.get("res://presentation/in_game_modal.gd", "")
+	_check(modal.contains("CheckCross.pair(") and modal.contains("icons: bool"), "InGameModal.add_actions(icons) builds the check and cross through the kit pair")
 
 # (ag) Co-op keepsakes ---------------------------------------------------------
 

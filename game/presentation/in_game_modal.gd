@@ -11,6 +11,7 @@ const TouchInput = preload("res://presentation/touch_input.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const CloseX = preload("res://presentation/kit/close_x.gd")
+const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const CREAM := Color("eceddb")
 const MUTED := Color("afc6be")
@@ -153,10 +154,18 @@ func label(text: String, size: int = 19, parent: Node = null) -> Label:
 	return value
 
 ## An empty cancel_label makes a one-button card: no Cancel button, the primary fills the row.
-func add_actions(primary_label: String, primary: Callable, cancel_label: String = "Cancel", destructive: bool = false) -> Button:
+## `icons` is for a plain yes/no about what the card shows: the kit's check (the primary) and cross (the cancel)
+## replace the two words, which become their accessibility names. Never with a destructive action.
+func add_actions(primary_label: String, primary: Callable, cancel_label: String = "Cancel", destructive: bool = false, icons: bool = false) -> Button:
 	var gap := Control.new()
 	gap.custom_minimum_size.y = 6
 	content.add_child(gap)
+	if icons and not cancel_label.is_empty() and not destructive:
+		var about: String = title_label.text if title_label != null else ""
+		var pair := CheckCross.pair("ModalConfirm", CheckCross.spoken(primary_label, about), primary, "ModalCancel", CheckCross.spoken(cancel_label, about), func(): close())
+		content.add_child(pair)
+		refresh_focus_order()
+		return pair.get_child(0)
 	var footer := BoxContainer.new()
 	footer.vertical = _panel.custom_minimum_size.x < 360.0
 	footer.add_theme_constant_override("separation",14)

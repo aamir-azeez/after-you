@@ -121,8 +121,8 @@ static func match_card(root: Control, entry: Dictionary, who: String, pips: Cont
 	modal.content.move_child(row, picture.get_index() + 1)
 	var go: Button = modal.add_actions(PlayerCopy.QUEUE_MATCH_PLAY, func() -> void:
 		modal.close(false)
-		play.call(), PlayerCopy.QUEUE_MATCH_LATER)
-	# Later is the quiet Cancel beside the cream Play.
+		play.call(), PlayerCopy.QUEUE_MATCH_LATER, false, true)
+	# Later is the cross beside the check.
 	var later_button := modal.find_child("ModalCancel", true, false) as Button
 	if later_button != null:
 		later_button.pressed.connect(func() -> void: later.call())
