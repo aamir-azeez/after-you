@@ -9,7 +9,8 @@ import { STAGE_TURN_PATTERN, stageDigit } from "./v2/room-stage";
 import { logWarning } from "./log";
 import { HIDE_NAME_REPORTERS, hideName } from "./display-names";
 
-export const SAFETY_REPORT_REASONS = ["sexual_content", "child_safety", "harassment", "hate", "privacy", "bad_name", "impersonation", "other"] as const;
+export const SAFETY_REPORT_REASONS = ["sexual_content", "child_safety", "harassment", "hate", "privacy", "bad_name", "spam", "other", "impersonation"] as const;
+/** "impersonation" is no longer offered (the game sends "spam" now) but stays readable: stored reports and older phones still carry it. */
 export const REPORT_TTL = 90 * 86400000;
 /**
  * The report inbox's guards (SafetyInbox.submit), all on the one existing table, so older code reads it as before:

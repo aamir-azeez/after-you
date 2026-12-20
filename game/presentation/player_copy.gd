@@ -158,7 +158,7 @@ const USERNAME_ERRORS := {
 	"characters": "Usernames can only use letters, numbers, . _ and -",
 	"symbols": "Start and end with a letter or number, with one dot, underscore or hyphen at a time.",
 	"invalid_username": "Use 3 to 18 letters or numbers. Dots, underscores and hyphens can go between them.",
-	"username_phone": "Usernames can't be mostly numbers. Try another.",
+	"username_numbers": "Usernames can't be just numbers.",
 	"username_refused": "That name isn't allowed. Try another.",
 	"username_reserved": "That name is kept for the game. Try another.",
 	"username_taken": "Someone already has that name. Try another.",

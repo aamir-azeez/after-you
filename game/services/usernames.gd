@@ -4,8 +4,8 @@ extends RefCounted
 ## suites check tests/fixtures/display_names/username_vectors.json).
 ##
 ## A username is 3 to 18 of A-Z a-z 0-9 . _ -, starts and ends with a letter
-## or digit, never has two symbols in a row, does not look like a phone number
-## (7 or more digits, or mostly digits), passes the word list
+## or digit, never has two symbols in a row, holds at least one letter (never
+## only numbers), passes the word list
 ## (services/name_filter.gd) and is not one the game keeps for itself. It is
 ## shown with its capitals; the friend code is friend-<the name in lowercase>.
 ## The server is the authority: it also says when a name is taken.
@@ -25,7 +25,7 @@ static var _shape: RegEx = null
 static var _allowed: RegEx = null
 
 ## What is wrong with a name: "" when nothing, "length", "characters",
-## "symbols", "username_phone" (looks like a phone number), "username_refused" (the word list) or "username_reserved".
+## "symbols", "username_numbers" (no letter in it), "username_refused" (the word list) or "username_reserved".
 ## `own_alias`: the player's own short name (friend_alias), which they may take
 ## although the game keeps it.
 static func problem(name: String, own_alias: String = "") -> String:
@@ -33,19 +33,17 @@ static func problem(name: String, own_alias: String = "") -> String:
 	_compile()
 	if _allowed.search(name) == null: return "characters"
 	if _shape.search(name) == null: return "symbols"
-	if phone_like(name): return "username_phone"
+	if numbers_only(name): return "username_numbers"
 	if NameFilter.blocked(name): return "username_refused"
 	if reserved(name) and not (not own_alias.is_empty() and name.to_lower() == own_alias): return "username_reserved"
 	return ""
 
-## Whether a name reads as a phone number (username_rules.json): enough digits in all, or digits making up most of it.
-static func phone_like(name: String) -> bool:
-	var rules := _load()
-	var digits := 0
+## Whether a name has no letter in it (digits, dots, underscores and hyphens only).
+static func numbers_only(name: String) -> bool:
 	for index: int in name.length():
-		var code := name.unicode_at(index)
-		if code >= 48 and code <= 57: digits += 1
-	return digits >= int(rules.get("phone_min_digits", 7)) or digits * 100 > name.length() * int(rules.get("phone_digit_percent_over", 50))
+		var code := name.unicode_at(index) | 32
+		if code >= 97 and code <= 122: return false
+	return true
 
 ## Whether the text holds only characters a username may hold (letters, digits, . _ -). The name card shows
 ## the text as typed and refuses to save while this is false.

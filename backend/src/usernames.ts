@@ -48,7 +48,7 @@ const RESERVED: ReadonlySet<string> = new Set(rules.reserved);
 const RESERVED_INSIDE: readonly string[] = rules.reserved_inside;
 const TYPE_PREFIX = new RegExp(`^(?:${rules.type_prefixes.join("|")})[._-]`);
 
-export type UsernameProblem = "length" | "characters" | "symbols" | "username_phone" | "username_refused" | "username_reserved";
+export type UsernameProblem = "length" | "characters" | "symbols" | "username_numbers" | "username_refused" | "username_reserved";
 
 /** The lowercase form names are matched by, and the friend code shows. */
 export const usernameKey = (name: string): string => name.toLowerCase();
@@ -64,10 +64,9 @@ export function reservedUsername(name: string): boolean {
   return RESERVED.has(bare.replace(/[0-9]+$/, "")) || RESERVED_INSIDE.some(word => bare.includes(word)) || TYPE_PREFIX.test(lower);
 }
 
-/** Whether a name reads as a phone number (username_rules.json): enough digits in all, or digits making up most of it. */
-export function phoneLikeUsername(name: string): boolean {
-  const digits = (name.match(/[0-9]/g) ?? []).length;
-  return digits >= rules.phone_min_digits || digits * 100 > name.length * rules.phone_digit_percent_over;
+/** Whether a name has no letter in it (digits, dots, underscores and hyphens only). */
+export function numbersOnlyUsername(name: string): boolean {
+  return !/[A-Za-z]/.test(name);
 }
 
 /** What is wrong with a name, or null. Pinned with the game by game/tests/fixtures/display_names/username_vectors.json. */
@@ -75,7 +74,7 @@ export function usernameProblem(name: string): UsernameProblem | null {
   if (name.length < MIN_USERNAME_LENGTH || name.length > MAX_USERNAME_LENGTH) return "length";
   if (!ALLOWED.test(name)) return "characters";
   if (!SHAPE.test(name)) return "symbols";
-  if (phoneLikeUsername(name)) return "username_phone";
+  if (numbersOnlyUsername(name)) return "username_numbers";
   if (blockedName(name)) return "username_refused";
   return reservedUsername(name) ? "username_reserved" : null;
 }
@@ -88,7 +87,7 @@ export function checkUsername(env: ServerVars, player: string, input: unknown): 
   if (typeof input !== "string" || input.length > 64) return { ok: false, status: 400, code: "invalid_username" };
   const problem = usernameProblem(input), key = usernameKey(input);
   if (problem === "length" || problem === "characters" || problem === "symbols") return { ok: false, status: 400, code: "invalid_username" };
-  if (problem === "username_phone") return { ok: false, status: 422, code: "username_phone" };
+  if (problem === "username_numbers") return { ok: false, status: 422, code: "username_numbers" };
   if (problem === "username_refused") return { ok: false, status: 422, code: "username_refused" };
   const alias = resolveFriendAlias(env, key);
   if (alias !== null) return alias === player ? { ok: true, name: input, key } : { ok: false, status: 409, code: "username_taken" };
@@ -231,7 +230,7 @@ export type UsernameView = { schema_version: 1; username: string | null; suggest
  * display name as a suggestion when it passes every rule and nobody holds it (one index read, only then).
  *
  * PUT {schema_version: 1, username, pollen_price?}: pollen_price is the price the phone showed beside Save, sent
- * while the shop is on. Refusals: 400 invalid_username, 422 username_refused, username_phone or username_reserved, 409
+ * while the shop is on. Refusals: 400 invalid_username, 422 username_refused, username_numbers or username_reserved, 409
  * username_taken or name_change_price, 403 username_locked, 402 pollen_short, 429 username_limited.
  */
 export async function routeUsername(request: Request, playerId: string, env: Env): Promise<UsernameView | UsernameState> {
