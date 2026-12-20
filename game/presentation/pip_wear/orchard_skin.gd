@@ -41,11 +41,8 @@ const TORSO_PETALS := [
 	[Vector3(-0.64, -0.3, 0.77), 0.9],
 ]
 
-## The falling petals (kit/fall_effect.gd DEFAULTS for the rest): half start
-## behind the head, every start turns a little wider, and below the chin each
-## may swing as far as the pip's back, so they fall round the pip, not only
-## before its face. Wider starts would leave the narrowest pip view.
-const FALL := {"id": "orchard_skin", "shape": &"petal", "colors": [PETAL, PETAL_DEEP], "front": 0.5, "sector": 0.55, "drift": PI}
+## The falling petals: the kit's all-round fall (kit/fall_effect.gd DEFAULTS).
+const FALL := {"id": "orchard_skin", "shape": &"petal", "colors": [PETAL, PETAL_DEEP]}
 
 static func wear(look: RefCounted) -> void:
 	look.mesh(look.head(), Kit.cached_mesh("orchard_skin:head", _head), Kit.vertex_material())
