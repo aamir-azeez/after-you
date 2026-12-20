@@ -90,9 +90,6 @@ const COSMETIC_RECORD_STARGAZING := "Stargazing"
 # Display names (services/display_names.gd, presentation/display_name_prompt.gd).
 const DISPLAY_NAME_ASK := "What's the name of your " + CREATURE + "?"
 const DISPLAY_NAME_ASK_NOTE := "Friends and people you share a room with see it on rooms and replays."
-## The name prompt's switch while no name is chosen yet: the leaderboard name choice (services/leaderboard_client.gd), on by default.
-const DISPLAY_NAME_ASK_SHOW_NAME := "Show my name in public duels and on leaderboards"
-const DISPLAY_NAME_ASK_SHOW_NAME_LATER := "(can be changed later)"
 ## The prompt's title when it is opened from Friends to change the name.
 const DISPLAY_NAME_EDIT_TITLE := "Your name"
 const DISPLAY_NAME_FIELD := "Name"
@@ -140,7 +137,7 @@ const DISPLAY_NAME_ERRORS := {
 
 # Usernames (services/usernames.gd): the same name prompt in its username mode,
 # the Friends header and a friend request row. Drafts waiting for the owner's OK.
-const USERNAME_ASK := "Pick a username"
+const USERNAME_ASK := "What do you want to call your pip?"
 const USERNAME_ASK_NOTE := "Friends add you with it, so they always know it's you."
 const USERNAME_EDIT_TITLE := "Your username"
 const USERNAME_FIELD := "Username"
@@ -148,6 +145,8 @@ const USERNAME_FIELD := "Username"
 const USERNAME_CODE := "Your friend code: friend-%s"
 ## After the prompt is closed without a name: where to find it later.
 const USERNAME_LATER_HINT := "You can pick your username in Friends."
+## The toast when an online play waits for a username the player did not pick.
+const USERNAME_NEEDED := "Pick a username to play online."
 ## The Friends header's label and the Change button's screen reader name.
 const USERNAME_SECTION := "Your username"
 const USERNAME_CHANGE_FOR := "Change your username, now %s"
@@ -156,9 +155,10 @@ const USERNAME_WANTS_FRIENDS := "%s wants to be friends"
 ## Why a username can't be used: the phone's own checks, then the server's codes.
 const USERNAME_ERRORS := {
 	"length": "Use 3 to 18 letters or numbers.",
-	"characters": "Use letters, numbers, dots, underscores and hyphens only.",
+	"characters": "Usernames can only use letters, numbers, . _ and -",
 	"symbols": "Start and end with a letter or number, with one dot, underscore or hyphen at a time.",
 	"invalid_username": "Use 3 to 18 letters or numbers. Dots, underscores and hyphens can go between them.",
+	"username_numbers": "Usernames can't be just numbers.",
 	"username_refused": "That name isn't allowed. Try another.",
 	"username_reserved": "That name is kept for the game. Try another.",
 	"username_taken": "Someone already has that name. Try another.",
@@ -426,6 +426,8 @@ const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lif
 const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"
 const ABILITY_NEW_GAME_NOTE := "Your new ability will be equipped when you start a new game."
+## Throw tapped with empty hands (relay_preview.gd _refuse_without_item).
+const ABILITY_NEEDS_ITEM := "You have nothing to throw. Pick something up first."
 const ABILITY_XP_MORE := "%s more XP to level up"
 ## What a level gives, built from the catalog's rest numbers (presentation/ability_lines.gd): a rest in seconds, or
 ## how often in turns (every turn, every 2nd, every 3rd).
@@ -765,7 +767,7 @@ const ENERGY_TO := "to"
 ## Where the button is, when a start or join waits for the partner's energy.
 const ENERGY_PARTNER_WAITING := "%s is waiting for energy"
 ## The Full Journey card's perk line.
-const ENERGY_FULL_JOURNEY := "Duel energy: %d instead of %d"
+const ENERGY_FULL_JOURNEY := "Duel energy: %d"
 # End of Duel energy.
 
 # End-of-run reactions (presentation/end_reactions.gd).
@@ -1222,8 +1224,6 @@ const SETTINGS_ASSISTANCE_CONFIRM_BODY := "Leaderboard times won't count while F
 const SETTINGS_ASSISTANCE_CONFIRM_ACCEPT := "Turn on"
 const SETTINGS_ONLINE_STATUS := "Share online status"
 ## Leaderboards (presentation/leaderboard_screen.gd and the Friends setting).
-const SETTINGS_LEADERBOARD_NAME := "Show my name on leaderboards"
-const SETTINGS_LEADERBOARD_NAME_NOTE := "Your name shows only when your friend shows theirs too. Until then your runs show as A pair."
 const LEADERBOARDS := "Leaderboards"
 const LEADERBOARD_FASTEST_PAIR := "Fastest pair"
 const LEADERBOARD_ALL_TIME := "All time"
@@ -1266,6 +1266,8 @@ const BOARD_LINE_PLATFORM_PARTNER := "Your friend needs to sign in to Play Games
 const BOARD_LINE_SIGN_IN := "Sign in"
 ## Under "Your best" on the board for the same case ("%s" as above).
 const LEADERBOARD_OWN_PLATFORM_YOU := "Sign in to %s to post your times."
+## Signed in already, so no sign-in ask: the time posts again once this phone's link to the server is made.
+const LEADERBOARD_OWN_PLATFORM_LINKING := "Your %s account is signed in. Your times post once it is linked to this game."
 const LEADERBOARD_OWN_PLATFORM_PARTNER := "This time posts once your friend signs in to Play Games or Game Center."
 ## A note on Home while a run of this player's waits for its check ("%s": its time).
 const BOARD_HOME_CHECKING := "Your time %s is being checked for the leaderboard."
@@ -1485,9 +1487,7 @@ const PUBLIC_A_PLAYER := "A player"
 const PUBLIC_FIRST_TITLE := "Play with players you don't know?"
 const PUBLIC_FIRST_LINE := "Public duels pair you with players you don't know."
 const PUBLIC_FIRST_FACES := "No chat. You can send the game's faces, nothing else."
-const PUBLIC_FIRST_NAME := "You show as \"A player\" unless you share your name."
 const PUBLIC_FIRST_REPORT := "Report or block anyone, any time, from their name."
-const PUBLIC_FIRST_SHOW_NAME := "Show my name"
 const PUBLIC_TURN_ON := "Turn on"
 ## The first-time card's go button while the switch is on (public duels are on by default): the rules come next.
 const PUBLIC_FIRST_CONTINUE := "Continue"
@@ -1540,8 +1540,6 @@ const PUBLIC_BLOCKED_PLAYER := "A player from a public duel"
 const PUBLIC_UNBLOCK := "Unblock %s"
 const SETTINGS_PUBLIC_DUELS := "Public duels"
 const SETTINGS_PUBLIC_DUELS_NOTE := "Join duels with players you don't know. They see the reactions you send and nothing else."
-const SETTINGS_SHOW_NAME_STRANGERS := "Show my name to players I don't know"
-const SETTINGS_SHOW_NAME_STRANGERS_NOTE := "In public duels and on the leaderboards. Off, you're \"A player\"."
 const SETTINGS_TURN_OFF := "Turn notifications off"
 const SETTINGS_RECOVERY_DETAILS := "Show my recovery details"
 const SETTINGS_HOSTING_ACCESS := "Check hosting access"
@@ -1718,10 +1716,19 @@ const REDO_NO_TOAST := "%s kept their turn"
 ## The rooms page's note for a room whose redo request never settled: a note, never a lock (room_hub_screen.gd).
 const REDO_HELD_NOTE := "Your redo request in %s is still sending. Open it to retry or cancel."
 const REDO_HELD_OPEN := "Open room"
+## In-game notices (services/in_game_notices.gd): the shared toast for a friend's turn, a friend request and several at once.
+const YOUR_TURN_TOAST := "Your friend played. It's your turn."
+const YOUR_TURN_MANY := "Your friends played. It's your turn in %d rooms."
+const YOUR_TURN_OPEN := "Open"
+const YOUR_TURN_DISMISS := "Dismiss"
+const NOTICES_MANY := "%d new things are waiting for you."
+const FRIEND_WANTS_TOAST := "%s wants to be friends"
+const FRIEND_REQUESTS_MANY := "%d people want to be friends"
+const FRIEND_REQUEST_SOME := "Someone wants to be friends"
 const TURN_STILL_SENDING := "Your turn in %s is still sending. Open it to send it again."
 const REDO_AGAIN_NOTE := "Your turn again"
 const REDO_ALERTS_TITLE := "Tell you when a friend asks for a redo?"
-const REDO_ALERTS_YES := "Yes, tell me"
+const REDO_ALERTS_YES := "Tell me"
 # Start over in Together rooms (presentation/redo_flow.gd): one asks, the friend
 # agrees and the room goes back to its first stage. %s is the friend's name.
 const START_OVER_ASK := "Start over"
@@ -2900,7 +2907,6 @@ const SHARED_REPLAY_COLLECTION_56EB8B13F662 := "Failed to read replay list. Noth
 # Shared replay collection labels and errors — Status or error (ready owner)
 const SHARED_REPLAY_COLLECTION_B8854381546B := "A compatible app is required for the saved replay list."
 # Shared replay collection labels and errors — Status or error (ready owner)
-const SHARED_REPLAY_COLLECTION_62B26750A2CB := "The replay list saved was not verified."
 # Shared replay collection labels and errors — Status or error (refresh rooms)
 const SHARED_REPLAY_COLLECTION_6599B5A786DB := "The list of shared rooms could not be understood."
 # Shared replay collection labels and errors — Status or error (refresh memories)
@@ -3098,12 +3104,11 @@ const COOPERATIVE_HIGH_SUMMARY := "I'm writing this from the deck, where the bre
 const COOPERATIVE_ROLLING_SUMMARY := "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge."
 const COOPERATIVE_CHECKPOINT := "Your friend can carry on from here."
 const COOPERATIVE_COMPLETION := "Your progress is saved."
-const COOPERATIVE_HOST_ACCESS := "Full Journey is only required for the host.\nA friend may join by invitation."
+const COOPERATIVE_HOST_ACCESS := "Only the host needs it; a friend joins free."
 # Full Journey subscription offer, shared by the store card and locked hosting.
-const SUBSCRIPTION_PURPOSE := "Full Journey is a subscription that pays for hosting and server costs. It unlocks every paid chapter for solo play and for hosting a friend."
+const SUBSCRIPTION_PURPOSE := "Pays for hosting and server costs. Unlocks every paid chapter, solo and hosting."
 ## The Full Journey card's two Pollen panels, after the chapters (presentation/full_journey_benefits.gd).
 const FULL_JOURNEY_ROOM_BOOST := "10% more Pollen for everyone in your room"
-const FULL_JOURNEY_ROOM_BOOST_NOTE := "Each Full Journey player in a room adds 10% to both players' base pay, skill bonuses and first chapter clears. A friend on the free version gets it too. Lucky blooms stay the same for everyone."
 const FULL_JOURNEY_GRANT := "%s Pollen a month, growing every month you stay"
 ## A returning subscriber already at the top step.
 const FULL_JOURNEY_GRANT_TOP := "%s Pollen a month, the top step"
@@ -3113,6 +3118,18 @@ const FULL_JOURNEY_GRANT_NOTE := "%s more each month, up to %s. Paid on each mon
 const FULL_JOURNEY_LADDER_NEXT := "Next month: %s"
 const FULL_JOURNEY_LADDER_BY := "By month %d: %s"
 const FULL_JOURNEY_LADDER_TOP := "Top step: %s"
+## The Full Journey card's perk group and plan rows (presentation/kit/offer_rows.gd).
+const FULL_JOURNEY_WHAT_YOU_GET := "What you get"
+const FULL_JOURNEY_GIFTS_NOTE := "Pollen and Fruits come every month"
+const FULL_JOURNEY_POLLEN_NOTE := "Pollen comes every month"
+const PLAN_CHOOSE := "Choose a plan"
+const PLAN_BOTH := "Both plans give everything above."
+const PLAN_MONTHLY := "Monthly"
+const PLAN_YEARLY := "Yearly"
+const PLAN_SUBSCRIBE := "Subscribe"
+## A store price over a month or a year, and the yearly price spread over twelve months.
+const PLAN_PRICE_MONTH := "%s a month"
+const PLAN_PRICE_YEAR := "%s a year"
 const SUBSCRIPTION_MONTHLY := "Subscribe · %s a month"
 const SUBSCRIPTION_YEARLY := "Subscribe · %s a year"
 const SUBSCRIPTION_TERMS_PLAY := "It renews automatically until you cancel. You can cancel any time in Google Play under Payments & subscriptions, and Full Journey stays unlocked until the end of the period you paid for."
@@ -3645,7 +3662,6 @@ const TEXT := {
 	"safety_client.c000d9b0ccae": SAFETY_CLIENT_C000D9B0CCAE,
 	"shared_replay_collection.56eb8b13f662": SHARED_REPLAY_COLLECTION_56EB8B13F662,
 	"shared_replay_collection.b8854381546b": SHARED_REPLAY_COLLECTION_B8854381546B,
-	"shared_replay_collection.62b26750a2cb": SHARED_REPLAY_COLLECTION_62B26750A2CB,
 	"shared_replay_collection.6599b5a786db": SHARED_REPLAY_COLLECTION_6599B5A786DB,
 	"shared_replay_collection.a28f454ef942": SHARED_REPLAY_COLLECTION_A28F454EF942,
 	"shared_replay_collection.9d9e39d6ba85": SHARED_REPLAY_COLLECTION_9D9E39D6BA85,
@@ -4005,8 +4021,10 @@ const QUEUE_NOT_OPEN := "One of you hasn't opened some of these levels yet. Pick
 const QUEUE_MATCH_TITLE := "Match found"
 const QUEUE_MATCH_WITH := "You and %s"
 const QUEUE_MATCH_BOTH := "You both picked this level."
-const QUEUE_MATCH_PLAY := "Accept"
-const QUEUE_MATCH_LATER := "Later"
+const QUEUE_MATCH_PLAY := "Play"
+const QUEUE_MATCH_LATER := "Not now"
+## The cross on the Match found pop-up: leaves the queue entry, as the queue screens' Leave does.
+const QUEUE_MATCH_DECLINE := "Not now"
 const QUEUE_MATCH_STAYS := "Accept within 2 days to keep this match."
 const QUEUE_REFUND := "Your sprout is back."
 const EXPIRED_CHALLENGE_MINE := "Your duel challenge got no answer, so it ended."
@@ -4036,6 +4054,8 @@ const PROFILE_CHANGE_OUTFIT := "Change outfit"
 const PROFILE_SHARE_ID := "Share my id"
 const PROFILE_ADD_FRIEND := "Add friend"
 const PROFILE_FRIENDS := "Friends"
+const PROFILE_REQUEST_SENT := "Request sent"
+const PROFILE_FRIEND_UNAVAILABLE := "They can't get a friend request right now."
 const PROFILE_BLOCK := "Block"
 const PROFILE_REPORT := "Report"
 const PROFILE_TIME_PLAYED := "Time played"
@@ -4061,6 +4081,7 @@ const REFUSED_DUELS_OFF := "Duels aren't open right now."
 const REFUSED_ITEM_LOCKED := "Keep playing to unlock this."
 const REFUSED_ITEM_LOCKED_BY := "Finish %s to unlock this."
 const REFUSED_REFRESH_WAIT := "Just refreshed. Give it a moment."
+const REFUSED_REPLAY_NOT_STARTED := "The replay could not start. Try again in a moment."
 const REFUSED_ACCOUNT_OPENING := "Your account is still opening. Try again in a moment."
 const PROFILE_RETRY := "Try again"
 const PROFILE_NOTHING_WORN := "None"

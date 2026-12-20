@@ -417,7 +417,7 @@ func _ready_abilities(frames: Dictionary) -> void:
 		var worn: Variant = frames[slot].get(Abilities.WORN)
 		if worn is Dictionary:
 			_abilities[slot] = Abilities.wear(_abilities.get(slot, {}), str(worn.id), int(worn.level), _players[slot])
-			if slot == active_slot: _ability_worn = {"id": str(worn.id), "level": int(worn.level)}
+			if slot == active_slot: _ability_worn = {"id": str(worn.id), "level": int(worn.level)}.merged({Abilities.FLIGHT: worn[Abilities.FLIGHT]} if worn.has(Abilities.FLIGHT) else {})
 		# A live pip wearing nothing this turn takes its ability off.
 		elif slot == active_slot: _abilities.erase(slot)
 
@@ -444,7 +444,7 @@ func _use_ability(slot: String, args: Array) -> void:
 			if id == AbilityCatalog.SWAP: state.armed = true
 		AbilityCatalog.THROW:
 			# [] is the aim backed out of: the item stays in hand and the rest starts as for a throw.
-			if not args.is_empty() and (args.size() != 2 or not _ability_throw(slot, int(args[0]), int(args[1]))): return
+			if not args.is_empty() and (args.size() < 2 or not _ability_throw(slot, int(args[0]), int(args[1]), args.size() == 3)): return
 		_: return
 	Abilities.spend(state, own)
 	_events.append("ability:%s:%s" % [id, slot] if id != AbilityCatalog.THROW or not args.is_empty() else "ability:throw_cancel:" + slot)
@@ -502,7 +502,7 @@ func _lifesaver_saves() -> bool:
 
 ## A facade's throw of the item `slot` holds, `power` 0 to 100 toward whole
 ## degrees `dir` (core/physical/abilities.gd); false when it has none.
-func _ability_throw(_slot: String, _power: int, _dir: int) -> bool:
+func _ability_throw(_slot: String, _power: int, _dir: int, _published: bool = false) -> bool:
 	return false
 
 ## A facade puts down what each pip holds before a swap.

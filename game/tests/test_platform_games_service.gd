@@ -148,7 +148,7 @@ func _prompt_flow() -> void:
 		_check(modal != null, "The prompt appears once Home shows")
 		if modal == null: continue
 		var buttons := [modal.find_child("ModalCancel", true, false), modal.find_child("ModalConfirm", true, false)]
-		_check(buttons[0] is Button and buttons[0].text == PlayerCopy.PLATFORM_GAMES_NOT_NOW and buttons[1].text == PlayerCopy.PLATFORM_GAMES_USE_IT, "It offers Use it and Not now")
+		_check(buttons[0] is Button and buttons[0].accessibility_name.begins_with(PlayerCopy.PLATFORM_GAMES_NOT_NOW) and buttons[1].accessibility_name.begins_with(PlayerCopy.PLATFORM_GAMES_USE_IT), "It offers Use it and Not now")
 		(buttons[0] if answer == "not_now" else buttons[1]).pressed.emit()
 		for _frame in range(20): await process_frame
 		if answer == "not_now":

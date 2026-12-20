@@ -98,7 +98,7 @@ export async function runReplayExpiry(storage: DurableObjectStorage, room: () =>
     return expireByTransfer(storage, stored, room, now);
   }
   let chain;
-  try { chain = await historyChain(storage, roomKey(stored), finishedOf(stored)); }
+  try { chain = await historyChain(storage, roomKey(stored), finishedOf(stored), stored); }
   catch {
     // A row the chain needs is not held (a half offloaded room): only attempt history can move it; drop the clock.
     clearReplayExpiry(storage);

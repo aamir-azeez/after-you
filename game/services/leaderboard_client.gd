@@ -5,14 +5,6 @@ extends RefCounted
 ##   VIEW_KEEP_MS, so moving between chapters asks the server once each. Every
 ##   board read from the server goes to services/leaderboard_placings.gd,
 ##   which notes this player's runs it confirms in the top 10.
-## - the name choice ("Show my name to players I don't know", on by default
-##   from 0.9.1): kept on the phone and sent with PUT /v1/leaderboards/me. A
-##   choice the server has not taken yet stays pending and goes again on the
-##   next sync(). With nothing pending, sync() reads the server's once per
-##   install (so a reinstall shows it right) and otherwise asks nothing. The
-##   read says this build knows the default (rooms_api.gd NAME_DEFAULT_HEADER),
-##   so the server turns on the name of a player who never chose; a copy read
-##   before 0.9.1 (no `default_read`) is read once more for that.
 ## - report(): POST .../entries/<entry>/report.
 ## - post_room(): POST /v1/leaderboards/post, a finished room's run posted again
 ##   while posts need platform accounts (presentation/board_feedback_flow.gd).
@@ -31,43 +23,30 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PREFIX := "/v1/leaderboards/"
-const ME := "/v1/leaderboards/me"
 const POST_PATH := "/v1/leaderboards/post"
 const VIEW_KEEP_MS := 60_000
-const CHOICE_PATH := "user://leaderboard-name.json"
+## The name switch file of 0.9.0 and the 0.9.1 betas; nothing reads it now (forget_owner removes it).
+const LEGACY_CHOICE_PATH := "user://leaderboard-name.json"
 const MAX_ROWS := 10
 const MAX_CHECKING := 64
-## Nodes in this group hear `leaderboard_changed(owner)` after a board read from the server and
-## after the name choice changes (services/platform_games/platform_games.gd posts chapter times
-## then). The engine's own group call, so this client needs nothing from them.
+## Nodes in this group hear `leaderboard_changed(owner)` after a board read from the server
+## (services/platform_games/platform_games.gd posts chapter times then). The engine's own group call, so this client needs nothing from them.
 const LISTENERS := "leaderboard_listeners"
-## A name choice the server did not take and this client stopped sending: the player's line.
-signal sync_gave_up(line: String)
-## How many times a rate limited choice is sent again before the client says so.
-const MAX_RESENDS := 3
 
 var _api: Node
-var _syncing := false
-var _sync_again := false
-var _resends := 0
 var _owner: String
-var _choice_path := CHOICE_PATH
 var _views: Dictionary = {}
-## {show, pending, synced, default_read} for this player.
-var _choice: Dictionary = {}
 
 static var _shared: RefCounted
 
-## One client per signed-in player, so Settings and the board screen share the choice and the kept boards.
+## One client per signed-in player, so every screen shares the kept boards.
 static func shared(api: Node, owner: String) -> RefCounted:
 	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = load("res://services/leaderboard_client.gd").new(api, owner)
 	return _shared
 
-func _init(api: Node, owner: String, choice_path: String = CHOICE_PATH) -> void:
+func _init(api: Node, owner: String) -> void:
 	_api = api
 	_owner = owner
-	_choice_path = choice_path
-	_choice = _read_choice()
 
 ## {ok, view} or {ok: false, code}. A view is checked before it is used.
 func board(key: String, fresh: bool = false) -> Dictionary:
@@ -93,23 +72,6 @@ func kept_views() -> Dictionary:
 	for key: String in _views: views[key] = _views[key].view
 	return views
 
-## Whether this player chose to show their name (the phone's copy).
-func show_name() -> bool:
-	return bool(_choice.get("show", false))
-
-## Whether the phone's copy is the server's (read or sent) or a choice on its way there; false while it is only
-## the default, so a screen that asks for the choice sends it even when it keeps the value.
-func choice_known() -> bool:
-	return bool(_choice.get("synced", false)) or bool(_choice.get("pending", false))
-
-## Saves the choice on the phone at once and sends it; true when kept.
-func set_show_name(show: bool) -> bool:
-	_choice = {"show": show, "pending": true, "synced": bool(_choice.get("synced", false)), "default_read": bool(_choice.get("default_read", false))}
-	var kept := _write_choice()
-	sync()
-	_tell_listeners()
-	return kept
-
 ## The boards the shared client of `owner` last read, however old, each with when it was read:
 ## board -> {view, read_unix}. {} when no client of `owner` exists (no request, and no client
 ## made: making one here would drop the boards another screen's client keeps).
@@ -121,57 +83,9 @@ static func kept_for(owner: String) -> Dictionary:
 		reads[key] = {"view": held.view, "read_unix": float(held.get("unix", 0.0))}
 	return reads
 
-## Whether `owner` chose to show their name: the shared client's copy, else the phone's file.
-static func name_shown(owner: String, choice_path: String = CHOICE_PATH) -> bool:
-	if owner.is_empty(): return false
-	if _shared != null and _shared._owner == owner and _shared._choice_path == choice_path: return _shared.show_name()
-	var mine: Variant = _read_choices_at(choice_path).get(owner)
-	return mine is Dictionary and Typed.equal(mine.get("show"), true)
-
 func _tell_listeners() -> void:
 	var tree: SceneTree = _api.get_tree() if is_instance_valid(_api) and _api.is_inside_tree() else null
 	if tree != null and not _owner.is_empty(): tree.call_group(LISTENERS, "leaderboard_changed", _owner)
-
-## Sends a pending choice, or reads the server's when this install never has.
-## One request at a time: switches flipped while one is out send only the last
-## choice, once it returns (the server limits name choices to a few a minute).
-func sync() -> void:
-	if _owner.is_empty(): return
-	if _syncing:
-		_sync_again = true
-		return
-	_syncing = true
-	await _sync_once()
-	_syncing = false
-	if _sync_again:
-		_sync_again = false
-		if _choice.get("pending", false): sync()
-
-func _sync_once() -> void:
-	var sending: Dictionary = _choice.duplicate()
-	var response: Dictionary
-	if sending.get("pending", false): response = await _api.request_json(HTTPClient.METHOD_PUT, ME, {"schema_version": 1, "show_name": bool(sending.show)})
-	elif not sending.get("synced", false): response = await _api.request_json(HTTPClient.METHOD_GET, ME)
-	else: return
-	var data: Variant = response.get("data")
-	var pending: bool = sending.get("pending", false)
-	# A choice the server takes only a few of an hour stays pending and goes again after its wait.
-	if response.get("code") == "rate_limited" and pending and _resends < MAX_RESENDS and is_instance_valid(_api) and _api.is_inside_tree():
-		_resends += 1
-		_resend_after(maxi(1000, int(response.get("retry_after_ms", 60000))))
-	elif pending and not response.get("ok", false):
-		_resends = 0
-		sync_gave_up.emit(RoomsApi.result_line(response, HTTPClient.METHOD_PUT, ME))
-	if not response.get("ok", false) or not data is Dictionary or not data.get("show_name") is bool: return
-	_resends = 0
-	# A newer choice made while this one was out stays pending.
-	if _choice.get("pending", false) and _choice.show != sending.get("show"): return
-	_choice = {"show": data.show_name, "pending": false, "synced": true, "default_read": true}
-	_write_choice()
-
-func _resend_after(wait_ms: int) -> void:
-	await _api.get_tree().create_timer(wait_ms / 1000.0).timeout
-	if _choice.get("pending", false): sync()
 
 ## {ok} for a report of a ranked run.
 func report(key: String, entry_id: String) -> Dictionary:
@@ -268,39 +182,11 @@ static func _entry(value: Variant) -> bool:
 static func _hash(value: Variant) -> bool:
 	return value is String and value.length() == 64 and value.is_valid_hex_number() and value == value.to_lower()
 
-## A player with no copy starts on (the default, which the first read makes the server's too). A copy read
-## before 0.9.1 counts as unread once, so the next sync() reads it again under the default.
-func _read_choice() -> Dictionary:
-	var mine: Variant = _read_choices().get(_owner)
-	if mine is Dictionary and mine.get("show") is bool and mine.get("pending") is bool:
-		var read := Typed.equal(mine.get("default_read", false), true)
-		return {"show": mine.show, "pending": mine.pending, "synced": Typed.equal(mine.get("synced", false), true) and read, "default_read": read}
-	return {"show": true, "pending": false, "synced": false}
-
-func _write_choice() -> bool:
-	if _owner.is_empty(): return false
-	var all := _read_choices()
-	all[_owner] = _choice.duplicate()
-	return AtomicFile.write_text(_choice_path, JSON.stringify(all))
-
-## Forgets a player's name choice (account deletion); other players' choices stay.
-## False when the file, or a damaged copy of it kept aside, could not be changed (services/deleted_identity_stores.gd tries again).
-static func clear_owner(owner: String, choice_path: String = CHOICE_PATH) -> bool:
-	# A client still holding the player (a request awaiting its answer) must never write them back.
+## Account deletion: lets go of a client still holding `owner` (a request awaiting its answer must never write them
+## back) and removes the old name switch file, which held every player's choice (services/deleted_identity_stores.gd).
+## False when the file, or a damaged copy of it kept aside, could not be removed (it tries again).
+static func forget_owner(owner: String) -> bool:
 	if _shared != null and _shared._owner == owner:
 		_shared._owner = ""
 		_shared = null
-	var all := _read_choices_at(choice_path)
-	all.erase(owner)
-	# Written even when nothing changed: a damaged file read as empty, and the
-	# copy of it kept aside (AtomicFile.read_json), hold every player's choice here.
-	var saved := AtomicFile.write_text(choice_path, JSON.stringify(all))
-	return AtomicFile.remove_unreadable(choice_path) and saved
-
-## Every player's choice in the file, or {} when no copy of it reads.
-func _read_choices() -> Dictionary:
-	return _read_choices_at(_choice_path)
-
-static func _read_choices_at(choice_path: String) -> Dictionary:
-	var parsed: Variant = AtomicFile.read_json(choice_path, func(value: Variant) -> bool: return value is Dictionary)
-	return parsed if parsed is Dictionary else {}
+	return AtomicFile.remove(LEGACY_CHOICE_PATH) and AtomicFile.remove_unreadable(LEGACY_CHOICE_PATH)

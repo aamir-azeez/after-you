@@ -85,27 +85,31 @@ func _live_aim() -> void:
 	aim._process(0.0)
 	var arrow: Dictionary = aim.wind()
 	_check(arrow.phase == "aim" and int(arrow.dir) == 90 - Abilities.THROW_CONE_DEG, "A tap locks the power and the ring becomes the arrow at the sweep (%s)" % str(arrow))
-	# The marker reads the simulation's landing, lost or not (simulation.gd throw_landing),
-	# seen by the camera from 5 m back.
+	# The marker is the last point of the simulation's flight (simulation.gd throw_path, where the
+	# world draws it), lost or not, seen by the camera from 5 m back; the cone opens from where the
+	# pip stands in the rules ("feet"), never its drawn body.
 	pip.position = Vector3(0, 0, -5)
-	aim.landing_of = func(_power: int, _dir: int) -> Dictionary: return {"dx": 300, "dz": 0, "dh": 0, "lost": true}
+	var feet := Vector3(0.3, 0.0, -5.0)
+	var flight := PackedVector3Array([feet + Vector3(0, 0.75, 0), feet + Vector3(0.5, 1.6, 0), feet + Vector3(1.0, 1.6, 0)])
+	aim.path_of = func(_power: int, _dir: int) -> Dictionary: return {"points": PackedVector3Array([feet, feet + Vector3(3, -1, 0)]), "feet": feet, "touch": 1, "lost": true}
 	_check(bool(aim.landing(50, 90).lost), "A lost landing reaches the marker")
-	aim.landing_of = func(_power: int, _dir: int) -> Dictionary: return {"dx": 100, "dz": 0, "dh": 160}
+	aim.path_of = func(_power: int, _dir: int) -> Dictionary: return {"points": flight, "feet": feet, "touch": 2, "lost": false}
 	_check(not bool(aim.landing(50, 90).lost), "A dry landing does not")
+	aim._process(0.0)
 	# The camera follows the pip mid-aim (the owner's, 2026-12-14): the cone, its bands and the
 	# marker are seen through the camera again every frame, so they stay on the world.
-	var far_before: PackedVector2Array = aim._band_points(100)
+	var far_before: PackedVector2Array = aim._band_points(100, aim._feet())
 	var mark_before: Vector2 = aim.landing(50, 90).point
 	camera.position += Vector3(2.0, 0.5, 0.0)
 	var lift := Vector3(0, Aim.LIFT, 0)
 	var edge := deg_to_rad(float(90 - Abilities.THROW_CONE_DEG))
 	var reach := float(Abilities.throw_reach(100)) / 100.0
-	var far_after: PackedVector2Array = aim._band_points(100)
-	var far_end := camera.unproject_position(pip.global_position + Vector3(cos(edge) * reach, 1.6, sin(edge) * reach) + lift)
+	var far_after: PackedVector2Array = aim._band_points(100, aim._feet())
+	var far_end := camera.unproject_position(feet + Vector3(cos(edge) * reach, 0.0, sin(edge) * reach) + lift)
 	var mark_after: Vector2 = aim.landing(50, 90).point
-	var mark_end := camera.unproject_position(pip.global_position + Vector3(1.0, 1.6, 0.0) + lift)
-	_check(far_before[0].distance_to(far_after[0]) > 20.0 and far_after[0].distance_to(far_end) < 0.5, "Moved mid-aim, the camera sees the cone's far band where it lies in the world (%s, wanted %s)" % [str(far_after[0]), str(far_end)])
-	_check(mark_before.distance_to(mark_after) > 20.0 and mark_after.distance_to(mark_end) < 0.5 and aim._seen(Vector3.ZERO).distance_to(camera.unproject_position(pip.global_position + lift)) < 0.5, "and the arc still runs from the pip to the landing (%s, wanted %s)" % [str(mark_after), str(mark_end)])
+	var mark_end := camera.unproject_position(feet + Vector3(1.0, 1.6, 0.0) + lift)
+	_check(far_before[0].distance_to(far_after[0]) > 20.0 and far_after[0].distance_to(far_end) < 0.5, "Moved mid-aim, the camera sees the cone's far band where it lies in the world, flat on the pip's floor (%s, wanted %s)" % [str(far_after[0]), str(far_end)])
+	_check(mark_before.distance_to(mark_after) > 20.0 and mark_after.distance_to(mark_end) < 0.5 and aim._seen(aim._feet()).distance_to(camera.unproject_position(feet + lift)) < 0.5, "and the arc still runs from the pip's feet in the rules to the landing (%s, wanted %s)" % [str(mark_after), str(mark_end)])
 	# The second tap throws along the sweep, and closes the aim.
 	var thrown: Array = []
 	aim.aimed.connect(func(power: int, dir: int) -> void: thrown.append([power, dir]))

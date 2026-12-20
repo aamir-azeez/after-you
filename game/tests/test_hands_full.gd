@@ -61,6 +61,10 @@ func _carrying(level: Dictionary, world: Node3D) -> void:
 	_check(world.hands_signs.shown().is_empty(), "Far from the ladder, no sign shows")
 	_walk(sim, world, [-130, 0])
 	_check(world.hands_signs.shown() == ["ladder"] and not sim.finished, "Carrying, by the ladder's foot, the two hands sign shows")
+	var backing: MeshInstance3D = world.hands_signs.signs[0].bubble.labels[0].get_meta("backing")
+	var picture: Texture2D = world.hands_signs.icons.texture(world.terrain, "pipsport")
+	_check(world.hands_signs.icons.count() == 1 and (backing.material_override as StandardMaterial3D).albedo_texture == picture, "The sign shows the crossed-out pipsport, drawn once for the level: %d pictures" % world.hands_signs.icons.count())
+	_check(world.hands_signs.icons.texture(world.terrain, "no-such-style") == world.hands_signs.icons.texture(world.terrain, "parcel") and world.hands_signs.icons.texture(world.terrain, "") == world.hands_signs.icons.texture(world.terrain, "parcel"), "An item the kit does not draw, or none, shows the parcel instead of a blank")
 	var piece: RefCounted = world._item_pieces.pipsport
 	var p0: Node3D = world.actors.p0
 	_check(piece.holder == p0, "The pipsport is still over the pip's head")

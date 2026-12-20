@@ -57,7 +57,26 @@ describe("REQUIRE_PLATFORM", () => {
     expect(await refused(await write(a, OFF))).toBe(false);
     expect(await refused(await write(a, ON, OLD))).toBe(false);
     expect(await refused(await write(a, ON, null))).toBe(false);
+    expect(await refused(await write(a, OFF, null))).toBe(false);
     expect(await capability(a, OFF)).not.toHaveProperty("platform_required_version");
+  });
+  it("fails closed for a write naming no valid app while the rule has a gate, except exempt players and open paths", async () => {
+    const a = await create(), code = async (response: Response) => (await response.json<{ error: { code: string } }>()).error.code;
+    for (const bad of [null, "garbage", "0.9.0", "0.9.0 steam", "9.9.9 play extra"]) {
+      const response = await write(a, ON, bad);
+      expect([response.status, await code(response)]).toEqual([403, "client_update_required"]);
+    }
+    expect(await refused(await write(a, ON, "0.9.0 dev"))).toBe(true);
+    expect(await refused(await write(a, ON, OLD))).toBe(false);
+    // Reads, the way in and out, bundle claims and safety stay open without a header.
+    expect((await call("/v2/capabilities", "GET", a, ON, null)).status).toBe(200);
+    expect((await call("/v1/pollen/bundle-claims", "POST", a, ON, null, { schema_version: 1 })).status).not.toBe(403);
+    expect((await call("/v1/safety/block", "POST", a, ON, null, {})).status).not.toBe(403);
+    expect((await call("/v1/identity", "POST", undefined, ON, null, {})).status).toBe(201);
+    // A tester is never gated, so a headerless write goes through to its own answer.
+    const tester = vars({ REQUIRE_PLATFORM: "0.9.0" }, { tester_ids: [a.player_id] });
+    const response = await write(a, tester, null);
+    expect([403].includes(response.status) && await code(response.clone())).not.toBe("client_update_required");
   });
   it("refuses an unlinked player's online writes, and lets them through once linked, with no per-request cost", async () => {
     const a = await create(); google({ "code-a": "g-player-one" });
@@ -73,6 +92,8 @@ describe("REQUIRE_PLATFORM", () => {
     const a = await create();
     expect((await call("/v2/capabilities", "GET", a, ON)).status).toBe(200);
     expect(await refused(await call("/v1/pollen/bundle-claims", "POST", a, ON, NEW, { schema_version: 1 }))).toBe(false);
+    // A solo finish's claim lands for a player with no platform link (counted once by its finish id; spending stays gated).
+    expect(await refused(await call("/v1/pollen/clear-claims", "POST", a, ON, NEW, { schema_version: 1, claims: [] }))).toBe(false);
     expect(await refused(await call("/v1/safety/terms", "POST", a, ON, NEW, {}))).toBe(false);
     const deleted = await call("/v1/identity", "DELETE", a, ON);
     expect(deleted.status).toBe(200);

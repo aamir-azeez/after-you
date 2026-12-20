@@ -6,6 +6,7 @@ import { chapter, type CheckpointV2, type RecordingV2 } from "./protocol";
 import type { PairFacts, TurnFacts } from "./replay-transfer";
 import type { PairV2 } from "./room";
 import { parseRow, type RowData } from "./row-codec";
+import { strangersRoom } from "./public-room";
 
 /**
  * One finished attempt (branch) of a room as a single canonical blob. Its last
@@ -42,15 +43,23 @@ export function isStub(data: RowData): boolean {
 const stageOf = (id: string) => Number(id.split("-")[1]);
 
 /** Built from the attempt's rows, or null when any of them is already a stub (offloaded). */
-export function attemptBlob(storage: DurableObjectStorage, room: AttemptRoom, branch: number): AttemptBlob | null {
+export function attemptBlob(storage: DurableObjectStorage, room: AttemptRoom, branch: number, who?: Members): AttemptBlob | null {
   return blobFromRows(room, branch,
     storage.sql.exec<TurnRow>("SELECT turn_id,player_id,accepted_revision,data FROM turns WHERE turn_id LIKE ? ORDER BY rowid", `t${branch}-%`).toArray(),
-    storage.sql.exec<PairRow>("SELECT pair_id,data FROM pairs WHERE pair_id LIKE ? ORDER BY rowid", `p${branch}-%`).toArray());
+    storage.sql.exec<PairRow>("SELECT pair_id,data FROM pairs WHERE pair_id LIKE ? ORDER BY rowid", `p${branch}-%`).toArray(), who && strangersRoom(storage) ? roleNames(who) : undefined);
 }
+/** The room's two members. */
+export type Members = { host_id: string; guest_id: string | null };
+/**
+ * In a strangers' room (public-room.ts) the bytes name the members by seat, never by id: they are the same for both phones
+ * (one digest), and a phone never learns the other player's id from them. Nothing reads a row's player_id back out of a blob.
+ */
+export const roleNames = (who: Members): ReadonlyMap<string, string> => new Map([[who.host_id, "host"], ...(who.guest_id === null ? [] : [[who.guest_id, "guest"] as [string, string]])]);
 type TurnRow = { turn_id: string; player_id: string; accepted_revision: number; data: RowData };
 type PairRow = { pair_id: string; data: RowData };
 /** The same blob from rows in rowid order (an operator snapshot holds them as plain rows). */
-export function blobFromRows(room: AttemptRoom, branch: number, allTurns: TurnRow[], allPairs: PairRow[]): AttemptBlob | null {
+export function blobFromRows(room: AttemptRoom, branch: number, allTurns: TurnRow[], allPairs: PairRow[], names?: ReadonlyMap<string, string>): AttemptBlob | null {
+  if (names) allTurns = allTurns.map(row => ({ ...row, player_id: names.get(row.player_id) ?? row.player_id }));
   const turnRows = allTurns.filter(row => row.turn_id.startsWith(`t${branch}-`)), pairRows = allPairs.filter(row => row.pair_id.startsWith(`p${branch}-`));
   if (turnRows.some(row => isStub(row.data)) || pairRows.some(row => isStub(row.data))) return null;
   if (chapter(room).open_turns) return openBlobFromRows(room, branch, turnRows, pairRows);

@@ -65,6 +65,8 @@ describe("the costly class", () => {
     const duel = "/v1/duels/public/relay-isles@3/" + "a".repeat(32);
     expect([costlyKind("POST", duel + "/report"), costlyKind("PUT", "/v1/duels/public/me")]).toEqual(["public-duel-seat", "public-duel-switch"]);
     expect(costlyKind("GET", "/v1/duels/public/list/all/newest/0")).toBeNull();
+    expect([costlyKind("POST", "/v1/pollen/turn-claims"), costlyKind("POST", "/v1/pollen/clear-claims")]).toEqual(["turn-claims", "clear-claims"]);
+    expect(costlyKind("GET", "/v1/pollen/clear-claims")).toBeNull();
     // Read on timers and live hints, or sent in quick tries, each with its own guard; or costly only in part (COSTLY_IN_ROUTE).
     for (const [method, path] of [["GET", "/v1/friends"], ["GET", "/v1/social/inbox"], ["POST", "/v1/presence"], ["GET", "/v1/leaderboards/me"], ["DELETE", "/v1/safety/blocks/" + "a".repeat(22)],
       ["DELETE", "/v1/friends/" + "a".repeat(22)], ["POST", "/v1/friends/accept"], ["POST", "/v1/pollen/bundle-claims"], ["GET", "/v1/entitlement"], ["POST", "/v1/friends/share"], ["POST", `/v1/friends/${"a".repeat(22)}/notifications`]])
@@ -82,6 +84,19 @@ describe("the costly class", () => {
     expect(keys).toEqual(["costly:friend-request:" + a.player_id]);
     // Only auth()'s own Player call was made.
     expect(counted.calls).toEqual(["PLAYERS.authorize"]);
+  });
+
+  it("limits the pollen claim routes per kind and player before any claim work", async () => {
+    const a = await create();
+    for (const kind of ["turn-claims", "clear-claims"]) {
+      const { keys, limiter } = recorder(() => false), counted = countingEnv(withConfig({ ...env, TESTER_CODE_LIMITER: limiter }));
+      const response = await worker.fetch(new Request("https://limits.test/v1/pollen/" + kind, { method: "POST", headers: { "Content-Type": "application/json", "X-Player-Id": a.player_id, Authorization: "Bearer " + a.device_token, "CF-Connecting-IP": "203.0.113.50" },
+        body: JSON.stringify({ schema_version: 1, claims: [] }) }), counted.env);
+      expect(response.status).toBe(429);
+      expect((await response.json<{ error: { code: string } }>()).error.code).toBe("rate_limited");
+      expect(keys).toEqual([`costly:${kind}:${a.player_id}`]);
+      expect(counted.calls).toEqual(["PLAYERS.authorize"]);
+    }
   });
 
   it("limits a share only when it changes the shared room", async () => {

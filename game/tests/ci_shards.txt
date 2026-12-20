@@ -178,6 +178,7 @@ hard_clarity 1
 hard_mode 1
 hard_mode_room 2
 hard_mode_solo 2
+hidden_names 1
 high_and_low_v2 2
 high_and_low_v2_world 2
 hint_length 3
@@ -204,6 +205,7 @@ hosting_notification_preferences 2
 hub_exits 3
 hud_efficiency 2
 identity_restore_first 1
+in_game_notices 1
 inset_button 3
 invite_links 1
 ios_free_chapters 1
@@ -524,6 +526,7 @@ the_wishing_well_v2 3
 the_wishing_well_v2_world 3
 throw_look 2
 throw_ring 2
+throw_truth 3
 tide_control_motion 3
 tide_world 3
 toast 1

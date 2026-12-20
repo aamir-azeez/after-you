@@ -97,6 +97,9 @@ export const COSTLY_ROUTES = Object.freeze([
   { kind: "public-duel-switch", method: "PUT", path: /^\/v1\/duels\/public\/me$/ },
   // A match queue join (queue/routes.ts): each spends a sprout and may make a game.
   { kind: "queue-join", method: "POST", path: /^\/v1\/queue\/(?:duel|friend)$/ },
+  // Pollen claims (pollen/routes.ts): a phone sends one per finished stage or level and its retry queue waits out a 429, so 5 a minute is far above normal play.
+  { kind: "turn-claims", method: "POST", path: /^\/v1\/pollen\/turn-claims$/ },
+  { kind: "clear-claims", method: "POST", path: /^\/v1\/pollen\/clear-claims$/ },
   { kind: "report", method: "POST", path: /^\/v1\/safety\/report$/ },
   // An open turns run a phone posts from its own copy (leaderboards/routes.ts): the room checks every turn, then the board.
   { kind: "leaderboard-post", method: "POST", path: /^\/v1\/leaderboards\/post\/[a-zA-Z0-9_-]{22}$/ },

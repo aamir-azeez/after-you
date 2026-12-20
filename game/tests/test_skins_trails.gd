@@ -37,7 +37,9 @@ const SKINS := ["knit", "night_sky", "patchwork", "blue_pottery", "autumn", "sea
 const TRAILS := ["leaves", "seed_fluff", "rain_drops", "soft_stars", "snow_steps", "little_tune"]
 const EXTRAS := {"pocket_pebble": "carry", "soft_ring": "foot_ring", "wood_chime": "bell_sound"}
 ## The board's drift reach (half the peak to peak) per moving skin.
-const DRIFTS := {"night_sky": 0.0075, "sea_glass": 0.01}
+const DRIFTS := {"night_sky": 0.0075}
+## Seconds a wave takes to travel one period along the bands, per flowing skin.
+const FLOWS := {"sea_glass": 30.0}
 const WALK := Vector3(2.4, 0, 0)
 
 var checks := 0
@@ -98,11 +100,11 @@ func _catalogue() -> void:
 	var cue := Catalog.sound("wood_chime")
 	_check(SoundCues.CUES.has(cue) and SoundCues.is_fixed(cue), "The Wood chime plays a fixed cue: %s" % cue)
 	_check(Outfit.bell_sound({"bell_sound": "wood_chime"}) == cue and Outfit.bell_sound({}).is_empty(), "The worn Bell sound names its cue; none plays nothing")
-	for id: String in SKINS: _check(Catalog.moving(id) == DRIFTS.has(id), "%s draws live on a Wardrobe card only if it drifts" % id)
+	for id: String in SKINS: _check(Catalog.moving(id) == (DRIFTS.has(id) or FLOWS.has(id)), "%s draws live on a Wardrobe card only if it moves" % id)
 	# The tiers by how much each does: still recolours at most rare, the drifting skins epic.
 	for id: String in SKINS:
 		var tier := Catalog.tier(id)
-		_check(tier == "epic" if DRIFTS.has(id) else tier in ["common", "uncommon", "rare"], "%s's tier fits what it does: %s" % [id, tier])
+		_check(tier == "epic" if (DRIFTS.has(id) or FLOWS.has(id)) else tier in ["common", "uncommon", "rare"], "%s's tier fits what it does: %s" % [id, tier])
 
 func _skins() -> void:
 	_check(SkinPattern.SAFE_EYES.z >= 0.085 + SkinPattern.SAFE_MARGIN and SkinPattern.SAFE_EYES.w >= 0.098 + SkinPattern.SAFE_MARGIN and is_equal_approx(SkinPattern.SAFE_MARGIN, 0.025 * Look.HEAD_HALF.x * 2.0), "The eye safety ovals hold each eye with a 0.025 head width margin")
@@ -125,11 +127,20 @@ func _skins() -> void:
 		_check((a.feet[0].get_child(0) as MeshInstance3D).material_override.albedo_color.is_equal_approx((feet[0] as Color).darkened(Look.FOOT_SHADE)), "%s's left foot takes its colour" % id)
 		# The drift: 0 at rest, the board's reach a quarter of the way round, and held at 0 under Reduce motion.
 		for step in range(24): a.advance_motion(Vector3.ZERO, 1.0 / 12.0, true)
-		_check(is_zero_approx(float(face.get_shader_parameter(SkinPattern.DRIFT))), "%s holds still under Reduce motion" % id)
+		_check(is_zero_approx(float(face.get_shader_parameter(SkinPattern.DRIFT))) and is_zero_approx(float(face.get_shader_parameter(SkinPattern.FLOW))), "%s holds still under Reduce motion" % id)
 		for step in range(24): a.advance_motion(Vector3.ZERO, 1.0 / 12.0, false)
 		var drift := float(face.get_shader_parameter(SkinPattern.DRIFT))
 		if DRIFTS.has(id): _check(is_equal_approx(drift, DRIFTS[id]), "%s drifts out to the board's reach after 2 s: %f" % [id, drift])
-		else: _check(is_zero_approx(drift), "%s never moves" % id)
+		else: _check(is_zero_approx(drift), "%s never drifts" % id)
+		# The flow: a share of one wave period (2 s of the pip's clock), the bands turning round the head by a whole even number of periods.
+		var flow := float(face.get_shader_parameter(SkinPattern.FLOW))
+		if FLOWS.has(id):
+			_check(is_equal_approx(flow, 2.0 / FLOWS[id]), "%s's current has flowed 2 s of its wave after 2 s: %f" % [id, flow])
+			var turn := float(face.get_shader_parameter(&"band_turn"))
+			var rounds := turn * TAU / float(made.head.bands[0].period)
+			_check(turn > 0.0 and is_equal_approx(rounds, 2.0 * roundf(rounds / 2.0)), "%s's bands fit an even number of periods to one round of the head: %f" % [id, rounds])
+		else:
+			_check(is_zero_approx(flow) and is_zero_approx(float(face.get_shader_parameter(&"band_turn"))), "%s's bands stay put and flat" % id)
 	_check(is_zero_approx(SkinPattern.drift(0.01, 8.0, 0.0)) and is_equal_approx(SkinPattern.drift(0.01, 8.0, 2.0), 0.01) and is_zero_approx(SkinPattern.drift(0.01, 8.0, 4.0)) and is_equal_approx(SkinPattern.drift(0.01, 8.0, 6.0), -0.01) and is_zero_approx(SkinPattern.drift(0.01, 8.0, 8.0)), "The drift is a triangle over 8 s from 0 out and back")
 	# Every skin draws on the crown too, where the chapters' high cameras look.
 	for id: String in SKINS:

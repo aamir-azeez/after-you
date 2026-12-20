@@ -268,8 +268,9 @@ func _hoist(index: int, leg: Dictionary, entry: Dictionary) -> Dictionary:
 	return entry
 
 ## Joins each crank pad (kit/pieces/pad.gd, "crank" or "crank_board") a hoist
-## leg waits on to that leg: a rope from the pad's drum up to the line's end
-## wheel, so the winder is tied to what it winds and needs no pipe. `pads` maps
+## leg waits on to that leg: a rope from the pad's drum up over the line's end
+## wheel and on as the line, the trolley's rope and the bail: one rope from the
+## winder to what it winds, so it needs no pipe. `pads` maps
 ## pad id -> pad piece. The legs' [pad, "current:<start spot>"] pairs it
 ## joined are in shown().
 func tie_winders(pads: Dictionary) -> void:
@@ -283,9 +284,11 @@ func tie_winders(pads: Dictionary) -> void:
 			var top: Vector3 = pad.rope_point()
 			# To the wheel at the end of the line nearer the crank.
 			var near: Vector3 = leg.end if Vector2(leg.end.x - top.x, leg.end.z - top.z).length() <= Vector2(leg.start.x - top.x, leg.start.z - top.z).length() else leg.start
-			var wheel := Vector3(near.x, float(leg.line) + 0.06, near.z)
+			# It lands where the line leaves that wheel (the wheel's underside), so
+			# drum, wheel, line, trolley and the rope down to the bail read as one rope.
+			var wheel := Vector3(near.x, float(leg.line), near.z)
 			var span := wheel - top
-			var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", ROPE_RADIUS * 2.0, span.length(), ROPE_RADIUS * 2.0), Primitives.shared_material(ROPE), top + span / 2.0, root)
+			var rope := Primitives.mesh_node(Primitives.shared_mesh("cylinder", ROPE_RADIUS, span.length(), ROPE_RADIUS), Primitives.shared_material(ROPE), top + span / 2.0, root)
 			rope.name = "WinderRope_" + id
 			rope.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
 			_shown.append([id, "current:" + str(leg.from_id)])
@@ -426,6 +429,15 @@ func carry(id: String, spot: String, immediate: bool = false) -> Variant:
 				_riders[id] = index
 				return seat(id)
 	_riders.erase(id)
+	return null
+
+## The floor of the bucket an item set in spot `spot` would ride in now (the parent's space),
+## as carry() seats it, without seating anything: null off every hoist's bucket. The Throw's
+## aim marks a landing in a bucket there.
+func spot_seat(spot: String) -> Variant:
+	if not style in HOISTS or spot.is_empty(): return null
+	for leg: Dictionary in _legs:
+		if spot == str(leg.from_id) or (spot == str(leg.to_id) and float(leg.target) >= 1.0 and float(leg.shown) >= 1.0): return (leg.bucket as Node3D).position + Vector3(0, SEAT, 0)
 	return null
 
 ## The floor of the bucket item `id` rides in now (the parent's space), or null.

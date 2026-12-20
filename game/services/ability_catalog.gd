@@ -70,8 +70,13 @@ static func rarity(id: String) -> String:
 static func code(id: String) -> int:
 	return int(row(id).get("code", 0))
 
-## The id with this code, or "".
+## Codes a record may name an ability by besides its own: Throw from 0.9.1 on
+## (core/physical/abilities.gd THROW_ARC_CODE), so no ability may take 5.
+const RECORD_ALIASES := {5: THROW}
+
+## The id with this code (or a record alias of it), or "".
 static func of_code(value: int) -> String:
+	if RECORD_ALIASES.has(value): return String(RECORD_ALIASES[value])
 	for each in ROWS:
 		if int(each["code"]) == value:
 			return String(each["id"])

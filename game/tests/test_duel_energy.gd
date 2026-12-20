@@ -596,12 +596,12 @@ func _full_journey() -> void:
 	tops.base_max = 6.0
 	tops.full_journey_max = 9.0
 	store.note_view(SERVER, ME, {"energy": tops})
-	_check(Benefits.content(true, true, {}, true, null, store.perk(SERVER, ME)).panels[0].title == "Duel energy: 9 instead of 6", "Whatever the server sends, the line says it")
+	_check(Benefits.content(true, true, {}, true, null, store.perk(SERVER, ME)).panels[0].title == "Duel energy: 9", "Whatever the server sends, the line says it")
 	store.set_enabled(SERVER, ME, false)
 	_check(store.perk(SERVER, ME).is_empty(), "Energy off: no perk")
 	var with: Dictionary = Benefits.content(true, true, {}, true, null, {"full_journey": 7, "plain": 5})
 	_check(with.panels.size() == 3 and with.panels[0].name == "FullJourneyEnergy", "The energy perk leads the panels, as the board places it: %s" % [with.panels.map(func(panel: Dictionary) -> String: return panel.name)])
-	_check(with.panels[0].title == "Duel energy: 7 instead of 5" and with.panels[0].body == "" and with.panels[0].sprouts == 7, "Duel energy: 7 instead of 5, seven sprouts, no explainer")
+	_check(with.panels[0].title == "Duel energy: 7" and with.panels[0].body == "" and with.panels[0].sprouts == 7, "Duel energy: 7, seven sprouts, no explainer")
 	_check(Benefits.content(true, true).panels.all(func(panel: Dictionary) -> bool: return panel.name != "FullJourneyEnergy"), "Energy off: no perk line")
 	_check(Benefits.content(true, true, {}, false, null, {"full_journey": 7, "plain": 5}).panels.is_empty(), "A build that names no Full Journey shows no perk either")
 	var panel: Control = BenefitPanel.make(with.panels[0])

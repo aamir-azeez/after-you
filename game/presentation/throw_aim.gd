@@ -34,11 +34,15 @@ signal aimed(power: int, dir: int)
 ## The aim was backed out of (cancel()): the item stays in hand.
 signal cancelled
 
-## Where a throw of (power, dir) comes down, from the simulation (simulation.gd
-## throw_landing, the one landing the throw flies to): a Callable giving {"dx", "dz",
-## "dh"} in cm from the pip's feet and "lost". The marker is drawn there, on the floor it
-## lands on (the water's face when lost), never on the pip's own height.
-var landing_of := Callable()
+## The flight a throw of (power, dir) would make now (simulation.gd throw_path, the very
+## flight the throw then flies by, where the world draws it: journey_world.gd
+## throw_path_points): a Callable giving {"points" (global, one a tick from over the pip's
+## head to where the landed item is drawn), "feet" (global, where the pip stands in the
+## rules), "touch" (the index where its arc comes down; after it, its slide to its rest),
+## "lost"}. The arc is drawn through those points and the marker on the last, so the aim
+## is the flight by construction; nothing here is anchored on the pip's drawn body, which
+## eases after the rules and rides decks and sags on its own.
+var path_of := Callable()
 ## The HUD controls a tap still reaches while the aim is open (Pause, and the greyed
 ## Put down and Finish, which then do nothing): the aim leaves their rects alone.
 var pass_through: Array[Control] = []
@@ -55,10 +59,13 @@ var _step := -1
 var _turns := 0
 ## Frozen under a pause (hold): no sweep, not shown, the same aim when it comes back.
 var _held := false
-## The range bands, by power: [points in the world's axes, metres from the pip's feet], kept for
-## the aim's life and seen through the camera every frame, so a camera that follows the pip
-## mid-aim carries the whole drawing with the world.
+## The range bands, by power: [offsets in the world's axes, metres from the pip's feet, flat
+## on its floor], kept for the aim's life and seen through the camera every frame from where
+## the pip stands then, so a camera that follows the pip mid-aim carries the whole drawing
+## with the world.
 var _bands: Dictionary = {}
+## This frame's flight (path_of) for the aim as it stands, asked once a frame.
+var _path: Dictionary = {}
 
 func _init() -> void:
 	name = "ThrowAim"
@@ -80,6 +87,7 @@ func start(world: Node3D, camera: Camera3D, pip: Node3D, facing: int) -> void:
 	_turns = 0
 	_held = false
 	_bands.clear()
+	_path = _flight(0, _facing)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visible = true
 	queue_redraw()
@@ -112,6 +120,7 @@ func close() -> void:
 	_phase = ""
 	_held = false
 	_bands.clear()
+	_path = {}
 	visible = false
 
 ## The player backs out of the aim, in either stage: it closes (the ring fades as on a
@@ -126,7 +135,7 @@ func cancel() -> void:
 func release() -> void:
 	if not aiming(): return
 	var power := _power
-	var dir := posmod(_facing + _offset, 360) if _phase == "aim" else _facing
+	var dir := _aimed_dir()
 	close()
 	aimed.emit(power, dir)
 
@@ -152,8 +161,6 @@ func _process(delta: float) -> void:
 		var step := _power / CHARGE_STEP
 		if step != _step:
 			_step = step
-			for key: int in _bands.keys():
-				if key != 0 and key != 100: _bands.erase(key)
 			sounded.emit("throw_charge", int(round(float(_power) / 100.0 * CHARGE_LIFT)))
 	else:
 		_offset = sweep_offset(_clock)
@@ -161,7 +168,21 @@ func _process(delta: float) -> void:
 		if turns != _turns:
 			_turns = turns
 			sounded.emit("throw_aim", 0)
+	_path = _flight(_power, _aimed_dir())
 	queue_redraw()
+
+## Where the throw goes as the aim stands: toward where the pip faces while the power
+## charges, then the swept aim.
+func _aimed_dir() -> int:
+	return posmod(_facing + _offset, 360) if _phase == "aim" else _facing
+
+## The flight of (power, dir) from path_of; without one (a bare aim), straight from the
+## pip's drawn feet, nothing but its reach.
+func _flight(power: int, degrees: int) -> Dictionary:
+	if path_of.is_valid(): return path_of.call(power, degrees)
+	var feet := _pip.global_position if is_instance_valid(_pip) else Vector3.ZERO
+	var end := feet + _world.global_basis * _offset_at(degrees, float(Abilities.throw_reach(power))) if is_instance_valid(_world) else feet
+	return {"points": PackedVector3Array([feet, end]), "feet": feet, "touch": 1, "lost": false}
 
 func _gui_input(event: InputEvent) -> void:
 	if not aiming() or _held: return
@@ -176,6 +197,8 @@ func _gui_input(event: InputEvent) -> void:
 		_clock = AIM_SWEEP * 0.5
 		_turns = int(floor(_clock / AIM_SWEEP))
 		_offset = 0
+		_path = _flight(_power, _aimed_dir())
+		queue_redraw()
 		return
 	release()
 
@@ -186,66 +209,90 @@ func _has_point(point: Vector2) -> bool:
 		if is_instance_valid(control) and control.is_visible_in_tree() and control.get_global_rect().has_point(at): return false
 	return Rect2(Vector2.ZERO, size).has_point(point)
 
-## Where the throw of `power` and `degrees` comes down: {"point" (on screen, at its real
-## height), "lost"}.
+## Where the throw of `power` and `degrees` comes down: {"point" (on screen, where the
+## landed item will be drawn), "lost"}.
 func landing(power: int, degrees: int) -> Dictionary:
-	if not landing_of.is_valid(): return {"point": _point(degrees, float(Abilities.throw_reach(power))), "lost": false}
-	var rest: Dictionary = landing_of.call(power, degrees)
-	var along := Vector3(float(rest.dx), float(rest.dh), float(rest.dz)) / 100.0
-	return {"point": _seen(along), "lost": bool(rest.get("lost", false))}
-
-## The screen point `reach_cm` from the pip toward `degrees`, `dh_cm` above its feet.
-func _point(degrees: int, reach_cm: float, dh_cm: float = 0.0) -> Vector2:
-	return _seen(_offset_at(degrees, reach_cm, dh_cm))
+	var flight := _flight(power, degrees)
+	var points: PackedVector3Array = flight.points
+	return {"point": _seen(points[points.size() - 1]), "lost": bool(flight.get("lost", false))}
 
 ## The offset (metres, in the world's own axes) `reach_cm` from the pip's feet toward
 ## `degrees`, `dh_cm` above them.
 static func _offset_at(degrees: int, reach_cm: float, dh_cm: float = 0.0) -> Vector3:
 	return Vector3(cos(deg_to_rad(float(degrees))) * reach_cm, dh_cm, sin(deg_to_rad(float(degrees))) * reach_cm) / 100.0
 
-## Where the camera sees `offset` (the world's own axes) from the pip's feet now, a little
-## above the ground: the pip, the world's turn and the camera as they are this frame.
-func _seen(offset: Vector3) -> Vector2:
-	return _camera.unproject_position(_pip.global_position + _world.global_basis * offset + Vector3(0, LIFT, 0))
+## Where the camera sees global point `at` now, a little above it.
+func _seen(at: Vector3) -> Vector2:
+	return _camera.unproject_position(at + Vector3(0, LIFT, 0))
 
-## How far above (below) the pip's feet a throw of `power` toward `degrees` comes down:
-## the floor the band crosses there, as the marker stands on it.
-func _drop_cm(power: int, degrees: int) -> float:
-	return float(landing_of.call(power, degrees).get("dh", 0)) if landing_of.is_valid() else 0.0
+## Where the pip stands in the rules this frame (global).
+func _feet() -> Vector3:
+	return _path.get("feet", _pip.global_position) if not _path.is_empty() else _pip.global_position
+
+## Gap (px) between the arc's dots, and how far from the pip's feet the first one sits.
+const DOT_GAP := 16.0
 
 func _draw() -> void:
 	if not aiming() or not is_instance_valid(_pip) or not is_instance_valid(_camera) or not is_instance_valid(_world): return
-	var origin := _seen(Vector3.ZERO)
+	if _path.is_empty(): _path = _flight(_power, _aimed_dir())
+	var feet := _feet()
+	var origin := _seen(feet)
 	var faint := Color(KNOB, 0.35)
-	var far_band := _band_points(100)
+	var far_band := _band_points(100, feet)
 	draw_line(origin, far_band[0], faint, 2.0, true)
 	draw_line(origin, far_band[far_band.size() - 1], faint, 2.0, true)
-	draw_polyline(_band_points(0), faint, 2.0, true)
+	draw_polyline(_band_points(0, feet), faint, 2.0, true)
 	draw_polyline(far_band, faint, 2.0, true)
-	draw_polyline(_band_points(_power), Color(KNOB, 0.9), 6.0 if _phase == "power" else 3.0, true)
-	if _phase == "aim":
-		var down := landing(_power, posmod(_facing + _offset, 360))
-		var to: Vector2 = down.point
-		var ink := LOST if bool(down.lost) else KNOB
-		for index in range(1, 8): draw_circle(origin.lerp(to, float(index) / 8.0), 2.5, Color(ink, 0.8))
-		draw_circle(to, 9.0, Color(ink, 0.9), false, 3.0, true)
-		if not bool(down.lost):
-			draw_circle(to, 3.0, KNOB)
-			return
-		for corner: Vector2 in [Vector2(5, 5), Vector2(5, -5)]: draw_line(to - corner, to + corner, ink, 3.0, true)
+	if _phase == "power":
+		draw_polyline(_band_points(_power, feet), Color(KNOB, 0.9), 6.0, true)
+		return
+	draw_polyline(_band_points(_power, feet), Color(KNOB, 0.55), 3.0, true)
+	# Where the sweep points now, on the band: it moves with the sweep however the landing
+	# below snaps to a holder or a crossing's end.
+	draw_circle(_seen(feet + _world.global_basis * _offset_at(_aimed_dir(), float(Abilities.throw_reach(_power)))), 4.0, Color(KNOB, 0.9))
+	var lost := bool(_path.get("lost", false))
+	var ink := LOST if lost else KNOB
+	var points: PackedVector3Array = _path.get("points", PackedVector3Array())
+	if points.is_empty(): return
+	var touch := clampi(int(_path.get("touch", points.size() - 1)), 0, points.size() - 1)
+	var arc := PackedVector2Array()
+	for index in range(touch + 1): arc.append(_seen(points[index]))
+	_dots(arc, Color(ink, 0.85))
+	# A slide from where the arc comes down to its rest (a crossing's end, a holder): a line.
+	if touch < points.size() - 1:
+		var slide := PackedVector2Array()
+		for index in range(touch, points.size()): slide.append(_seen(points[index]))
+		draw_polyline(slide, Color(ink, 0.85), 2.5, true)
+	var to := _seen(points[points.size() - 1])
+	draw_circle(to, 9.0, Color(ink, 0.9), false, 3.0, true)
+	if not lost:
+		draw_circle(to, 3.0, KNOB)
+		return
+	for corner: Vector2 in [Vector2(5, 5), Vector2(5, -5)]: draw_line(to - corner, to + corner, ink, 3.0, true)
 
-## The band a throw of `power` reaches across the cone, each point on the floor it
-## crosses there (the cone and bands sit on the ground the marker does), on screen as the
-## camera sees it this frame. Its world points are kept by power for the aim's life, and
-## while the power charges only the band in view is asked again, once per charge step, so a
-## slow phone is not hit every frame; only the cheap projection runs each frame.
-func _band_points(power: int) -> PackedVector2Array:
+## Round dots DOT_GAP apart along the screen polyline `line`, the first a gap off its start.
+func _dots(line: PackedVector2Array, ink: Color) -> void:
+	var due := DOT_GAP
+	for index in range(1, line.size()):
+		var from := line[index - 1]
+		var length := from.distance_to(line[index])
+		var along := due
+		while along <= length:
+			draw_circle(from.lerp(line[index], along / length), 2.5, ink)
+			along += DOT_GAP
+		due = along - length
+
+## The band a throw of `power` reaches across the cone, flat on the floor the pip stands on
+## at `feet` (global), on screen as the camera sees it this frame. Its offsets are kept by
+## power for the aim's life; only the cheap projection runs each frame. The band shows the
+## reach; where each throw really lands is the arc and its marker.
+func _band_points(power: int, feet: Vector3) -> PackedVector2Array:
 	if not _bands.has(power):
 		var offsets: Array[Vector3] = []
 		var cone := Abilities.THROW_CONE_DEG
 		var reach := float(Abilities.throw_reach(power))
-		for degrees in range(_facing - cone, _facing + cone + 1, 5): offsets.append(_offset_at(degrees, reach, _drop_cm(power, posmod(degrees, 360))))
+		for degrees in range(_facing - cone, _facing + cone + 1, 5): offsets.append(_offset_at(degrees, reach))
 		_bands[power] = offsets
 	var points := PackedVector2Array()
-	for offset: Vector3 in _bands[power]: points.append(_seen(offset))
+	for offset: Vector3 in _bands[power]: points.append(_seen(feet + _world.global_basis * offset))
 	return points
