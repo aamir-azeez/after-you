@@ -228,11 +228,11 @@ func _leave() -> void:
 	var answer: Dictionary = await client.give_up(BOARD, "c".repeat(32))
 	_check(answer.ok and answer.duel.status == "decided" and answer.duel.sides[0].left and DuelModel.gave_up_by(answer.duel, 0, ME) == "you", "A give up before entering answers the ended duel")
 	_check(client.last_lobby().duels.size() == 1 and client.last_lobby().duels[0].status == "decided", "and the duel stays in the kept lobby, ended")
-	# A public duel's room is known as one, for the room screens and the history passes that skip it.
+	# A public duel's room is known as one, for the room screens and the whole-room transfer that skips it.
 	var shared: RefCounted = DuelsClient.shared(api, ME)
 	shared._remember([DuelsClient.valid_view(_public_view())])
 	_check(DuelsClient.public_room(ROOM) and shared.room_kind(ROOM) == "public", "A public duel's room is kept as public")
-	_check(not ReplaysFlow._replay_save_transient({"status": 409, "code": "public_duel_history_off"}), "The server keeping a public room's recordings is final, never retried")
+	_check(not ReplaysFlow._replay_save_transient({"status": 409, "code": "public_duel_history_off"}), "The server keeping a public room's whole-room transfer off is final, never retried")
 	_check(RoomPartnerNames.public_partner(ROOM) == PlayerCopy.PUBLIC_A_PLAYER and RoomPartnerNames.public_partner("x".repeat(22)) == "", "A public room's unnamed stranger is A player; another room asks its own resolver")
 	_check(not RoomPartnerNames.presence_shown(ROOM), "A public room shows no partner presence")
 	var named := _public_view()
