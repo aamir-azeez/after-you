@@ -70,6 +70,11 @@ const MAX_SIZE := 25.0
 ## isle further out pans further (home_isles.gd "pan") once it is built.
 const HOME_PAN := Vector2(0.42, 0.40)
 const WALK_SPEED := 0.52
+## A wandering pip takes a free outside seat this often when it picks its next
+## goal, and stays sat this long (seconds).
+const SIT_CHANCE := 0.3
+const SIT_MIN := 5.0
+const SIT_MAX := 9.0
 const SEPARATION := 0.92
 ## In Explore the other spirit keeps this far from a keepsake's trigger or stay.
 const TRIGGER_ROOM := 0.5
@@ -96,6 +101,10 @@ var _actors: Dictionary = {}
 var _saved: Dictionary = {}
 var _goals: Dictionary = {}
 var _rests: Dictionary = {}
+## Who sits where (role -> seat key) and the seat a wandering pip is walking to
+## (role -> seat), from a keepsake's seats() (home_keepsake_layer.gd).
+var _sitting: Dictionary = {}
+var _seat_goal: Dictionary = {}
 var _floor := Rect2()
 var _camera_transform := Transform3D.IDENTITY
 var _camera_size := DEFAULT_SIZE
@@ -899,7 +908,7 @@ func _process(delta: float) -> void:
 			if float(_rests[role])>0:
 				_rests[role] = maxf(0,float(_rests[role])-step)
 			elif actor.position.distance_to(_goals[role])<0.025:
-				_choose_goal(role)
+				_arrive(role)
 			else:
 				var candidate := actor.position.move_toward(_goals[role],WALK_SPEED*step)
 				if _step_clear(role,candidate):
@@ -1069,6 +1078,7 @@ func set_exploring(on: bool) -> void:
 		_explore_recheck = true
 		_explore_last = actor.position
 	else:
+		_stand("a")
 		if is_instance_valid(_keepsake_layer): _keepsake_layer.end_explore()
 		for node: CanvasItem in _explore_hidden:
 			if is_instance_valid(node): node.visible = true
@@ -1114,6 +1124,11 @@ func _walk(actor: Node3D, step: float) -> void:
 		_teeter_at_drop(actor, "a", step, asked, Vector2(actor.position.x - from.x, actor.position.z - from.z), drop)
 	else: _teeter_at_drop(actor, "a", step, Vector2.ZERO, Vector2.ZERO, false)
 	var moved := actor.position != from
+	if moved: _stand("a")
+	elif push.length() == 0.0 and not _sitting.has("a"):
+		# A pip that stops on a seat's spot sits down on it.
+		var seat: Dictionary = _keepsake_layer.seat_near(actor.position, _sitting.values())
+		if not seat.is_empty(): _sit("a", seat)
 	if moved:
 		_keepsake_layer.walked(from, actor.position, actor)
 		if not _keepsake_layer.riding(): actor.position.y = _keepsake_layer.ground_height(actor.position)
@@ -1171,8 +1186,53 @@ func _in_view(point: Vector3) -> bool:
 	var safe := _stage_rect().grow(-42)
 	return safe.has_point(_world.camera.unproject_position(_world.to_global(point))) and safe.has_point(_world.camera.unproject_position(_world.to_global(point+Vector3(0,1.15,0))))
 
-func _choose_goal(role: String) -> void:
+## A wandering pip reached its goal: sits down if the goal was a seat (for a
+## while), else stands (if it was sitting) and picks the next goal.
+func _arrive(role: String) -> void:
+	if _seat_goal.has(role) and not _sitting.has(role):
+		_sit(role, _seat_goal[role])
+		_rests[role] = _random.randf_range(SIT_MIN, SIT_MAX)
+		return
+	_choose_goal(role)
+
+## `role` sits on `seat` (a layer seats() entry): faces the way it looks and the
+## sit pose (spirit_idle.gd) eases its body onto the seat's top.
+func _sit(role: String, seat: Dictionary) -> void:
 	var actor: Node3D = _actors[role]
+	var holder := actor.get_parent() as Node3D
+	if holder == null: return
+	actor.facing_target = float(seat.face)
+	actor.set_pose(SpiritVisual.SpiritIdle.SIT, {"seat": holder.to_global(seat.top), "seat_radius": float(seat.radius)}, _world.reduced_motion)
+	_sitting[role] = seat.key
+
+## `role` gets up (nothing if it is not sitting).
+func _stand(role: String) -> void:
+	if not _sitting.has(role): return
+	_sitting.erase(role)
+	_seat_goal.erase(role)
+	var actor: Node3D = _actors.get(role)
+	if is_instance_valid(actor) and actor.pose() == SpiritVisual.SpiritIdle.SIT: actor.set_pose(SpiritVisual.SpiritIdle.REST, {}, true)
+
+## Sometimes the next goal is a free seat outside a keepsake, in view and clear.
+func _seat_for(role: String) -> Dictionary:
+	if _exploring or not is_instance_valid(_keepsake_layer) or _random.randf() > SIT_CHANCE: return {}
+	var taken: Array = _sitting.values()
+	for other: String in _seat_goal: taken.append(_seat_goal[other].key)
+	for seat: Dictionary in _keepsake_layer.seats():
+		if seat.inside or taken.has(seat.key): continue
+		if _goal_clear(role, seat.stand): return seat
+	return {}
+
+func _choose_goal(role: String) -> void:
+	_stand(role)
+	_seat_goal.erase(role)
+	var actor: Node3D = _actors[role]
+	var seat := _seat_for(role)
+	if not seat.is_empty():
+		_seat_goal[role] = seat
+		_goals[role] = Vector3(seat.stand.x, 0.0, seat.stand.z)
+		_rests[role] = _random.randf_range(0.2, 0.6)
+		return
 	for attempt in range(12):
 		var candidate := Vector3(_random.randf_range(_floor.position.x,_floor.end.x),0,_random.randf_range(_floor.position.y,_floor.end.y))
 		if actor.position.distance_to(candidate)>0.65 and _goal_clear(role,candidate):

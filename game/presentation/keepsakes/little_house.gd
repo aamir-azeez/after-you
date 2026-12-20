@@ -14,6 +14,26 @@ const Cutaway = preload("res://presentation/kit/cutaway.gd")
 const Models = preload("res://presentation/kit/models.gd")
 ## The mailbox, its flag and the gold chimney (tools/blender/models/little_house.py).
 const MODEL := "res://assets/models/little_house.glb"
+## The remodelled house, its inside, its porch seats and every upgrade's pieces
+## (tools/blender/models/keepsake_little_house.py). False draws the first look from
+## primitives; both stay until the owner picks.
+const REDO := true
+const HOUSE_MODEL := "res://assets/models/keepsake_little_house.glb"
+const LOOK := {"plaster": P.CREAM, "timber": P.WOOD, "timber_light": P.WOOD_LIGHT, "stone": P.STONE, "stone_light": P.STONE_LIGHT, "roof": P.ROOF,
+	"roof_dark": Color("b8705d"), "floor": P.WOOD_LIGHT, "iron": P.SLATE_DARK, "glass": Color("c9dcd2"), "knob": P.GOLD, "cushion": P.PEACH, "cushion2": P.MINT,
+	"leaf": P.LEAF, "bloom": P.CORAL, "bloom2": P.SNOW, "peach": P.PEACH, "cloth": P.SNOW, "slate": P.SLATE, "slate_dark": P.SLATE_DARK,
+	"flag_a": P.PEACH, "flag_b": P.MINT, "rope": Color("d1b98c"), "gold": P.GOLD, "gold_deep": {"color": P.GOLD_DEEP, "roughness": 0.6, "glow": P.GOLD_DEEP, "energy": 0.45},
+	"shade": {"color": P.LAMP, "glow": P.LAMP, "energy": 1.4}, "fire": {"color": Color("f09a3e"), "glow": Color("f09a3e"), "energy": 1.6}}
+## The seats' tops over their floor (the chair's cushion, the rocker's) and where they stand.
+## The chairs and rockers are drawn CHAIR_SCALE larger than modelled, to seat a pip.
+const CHAIR_SCALE := 1.4
+const CHAIR_TOP := 0.34 * CHAIR_SCALE
+const ROCKER_TOP := 0.325 * CHAIR_SCALE
+const CHAIR_GAP := 0.56
+const ROCKER_ONE := Vector3(0.88, 0.0, 1.32)
+const ROCKER_TWO := Vector3(0.36, 0.0, 1.4)
+const TABLE := Vector3(0.1, 0.0, -0.2)
+const FLOOR := 0.06
 ## The house is drawn this much larger than its pieces.
 const SIZE := 1.3
 const W := 1.9
@@ -33,6 +53,63 @@ static func _y0(state: Dictionary) -> float:
 	return CELLAR if state.get("hard", false) else 0.0
 
 func build(root: Node3D, state: Dictionary) -> Dictionary:
+	if not REDO: return _build_first(root, state)
+	var house := P.grown(root, SIZE)
+	var hard: bool = state.get("hard", false)
+	var y0 := _y0(state)
+	var windows := P.pivot(house, Vector3.ZERO, "Windows")
+	if hard:
+		# The stone cellar under the house, its window and the porch steps.
+		Models.still(HOUSE_MODEL, "house_cellar", LOOK, house)
+		Models.still(HOUSE_MODEL, "house_steps", LOOK, house)
+		P.box(windows, Vector3(0.42, 0.16, 0.03), P.LAMP_OFF, Vector3(0.5, y0 * 0.5, D * 0.5 + 0.06))
+	Models.still(HOUSE_MODEL, "house_shell", LOOK, house).position.y = y0
+	P.box(windows, Vector3(0.5, 0.38, 0.03), P.LAMP_OFF, Vector3(0.35, y0 + 0.75, -D * 0.5 + 0.05))
+	# The front wall (round the doorway) and the roof cut away as one.
+	var cut := P.pivot(house, Vector3.ZERO, "Cutaway")
+	Models.still(HOUSE_MODEL, "house_front", LOOK, cut).position.y = y0
+	Models.still(HOUSE_MODEL, "house_roof", LOOK, cut).position.y = y0
+	if not hard: Models.still(HOUSE_MODEL, "house_step", LOOK, house)
+	var front_pane := P.box(cut, Vector3(0.44, 0.36, 0.03), P.LAMP_OFF, Vector3(0.45, y0 + 0.72, D * 0.5 + 0.05))
+	var door := P.pivot(cut, Vector3(DOOR_X, y0 + 0.06, D * 0.5 + 0.05), "Door")
+	Models.moving(HOUSE_MODEL, "house_door", LOOK, door, false)
+	var parts := {"cutaway": cut, "door": door, "windows": windows, "front_pane": front_pane}
+	for side: int in [-1, 1]:
+		var shutter := P.pivot(cut, Vector3(0.45 + side * 0.24, y0 + 0.72, D * 0.5 + 0.08), "Shutter")
+		var leaf := Models.moving(HOUSE_MODEL, "house_shutter", LOOK, shutter, false)
+		if side < 0: leaf.scale.x = -1.0
+		parts["shutter_%s" % ("left" if side < 0 else "right")] = shutter
+	P.box(house, Vector3(0.55, 0.02, 0.32), P.CORAL, Vector3(-0.25, 0.01, D * 0.5 + 0.35 + (0.4 if hard else 0.0)))
+	# The porch rocker: a seat out by the door (Together adds a second one).
+	_rocker(house, ROCKER_ONE, "porch_rocker", -20.0)
+	if state.get("together", false):
+		_rocker(house, ROCKER_TWO, "porch_rocker_two", 20.0)
+		Models.still(HOUSE_MODEL, "house_bunting", LOOK, cut).position.y = y0
+		Models.still(MODEL, "mailbox", {"post": P.WOOD, "box": P.MINT, "trim": P.MINT_DEEP}, house).position = MAILBOX
+		# The flag's own part, its origin on its hinge, lying down until a letter comes.
+		var flag := Models.still(MODEL, "mailbox_flag", {"flag": P.CORAL}, house)
+		flag.name = "MailFlag"
+		flag.position += MAILBOX
+		flag.rotation.z = -PI / 2
+		parts.mail_flag = flag
+	if state.get("top", false):
+		var gold := {"color": P.GOLD_DEEP, "roughness": 0.6, "glow": P.GOLD_DEEP, "energy": 0.45}
+		Models.still(MODEL, "chimney", {"stack": gold, "cap": P.GOLD}, house).position = Vector3(-0.35, y0 + H + 0.15, -D * 0.5 + 0.12)
+		Models.still(HOUSE_MODEL, "house_vane", LOOK, house).position = Vector3(0, y0 + H + 0.85 + 0.075, D * 0.5 - 0.35)
+		var lantern := Models.still(HOUSE_MODEL, "house_lantern", LOOK, house)
+		lantern.position = Vector3(DOOR_X - 0.1, y0 + 0.92, D * 0.5 + 0.1)
+		lantern.rotation.y = PI
+	return parts
+
+## A porch rocker at `at` (on the ground), turned `yaw` degrees toward the other one.
+func _rocker(house: Node3D, at: Vector3, part: String, yaw: float) -> void:
+	var seat := Models.still(HOUSE_MODEL, part, LOOK, house)
+	seat.position = at
+	seat.rotation.y = deg_to_rad(yaw)
+	seat.scale = Vector3.ONE * CHAIR_SCALE
+
+## The first look, from primitives.
+func _build_first(root: Node3D, state: Dictionary) -> Dictionary:
 	var house := P.grown(root, SIZE)
 	var hard: bool = state.get("hard", false)
 	var y0 := _y0(state)
@@ -141,6 +218,42 @@ func arrive(visit: Node3D, parts: Dictionary, state: Dictionary) -> String:
 	Cutaway.set_faded(parts.cutaway, true)
 	var room := P.grown(visit, SIZE)
 	var y0 := _y0(state)
+	if REDO: _furnish(room, y0)
+	else: _furnish_first(room, y0)
+	if state.get("together", false):
+		var mug := 0.1 if REDO else 0.0
+		P.cyl(room, 0.045, 0.09, P.MINT, Vector3(0.25, y0 + 0.56 + mug, -0.15))
+		P.cyl(room, 0.045, 0.09, P.PEACH, Vector3(-0.05, y0 + 0.56 + mug, -0.25))
+	if state.get("hard", false):
+		P.box(room, Vector3(0.4, 0.02, 0.4), Color("6e5b47"), Vector3(-0.55, y0 + 0.07, 0.15))
+		_glow(room, Vector3(-0.55, y0 + 0.05, 0.15), 0.22, P.LAMP, 0.22)
+	if state.get("top", false):
+		if REDO: Models.still(HOUSE_MODEL, "house_hearth", LOOK, room).position = Vector3(-0.35, y0 + FLOOR, -D * 0.5 + 0.13)
+		else:
+			P.node(room, P.Primitives.shared_mesh("box", 0.6, 0.55, 0.18), P.gold(), Vector3(-0.35, y0 + 0.3, -D * 0.5 + 0.12))
+			P.node(room, P.Primitives.shared_mesh("box", 0.3, 0.25, 0.05), P.glow(Color("f09a3e"), 1.6), Vector3(-0.35, y0 + 0.22, -D * 0.5 + 0.22))
+	# The door's own play sounds as the pip walks up; going in is quiet.
+	return ""
+
+## The inside: a lamp on over two chairs (the peach one and the friend's mint
+## one) at a table.
+func _furnish(room: Node3D, y0: float) -> void:
+	var floor_y := y0 + FLOOR
+	Models.still(HOUSE_MODEL, "house_table", LOOK, room).position = Vector3(TABLE.x, floor_y, TABLE.z)
+	for side: int in [-1, 1]:
+		var chair := Models.still(HOUSE_MODEL, "house_chair", _cushion(P.PEACH if side < 0 else P.MINT), room)
+		chair.position = Vector3(TABLE.x + side * CHAIR_GAP, floor_y, TABLE.z)
+		chair.scale = Vector3.ONE * CHAIR_SCALE
+		chair.rotation.y = deg_to_rad(-side * 90.0)
+	Models.still(HOUSE_MODEL, "house_lamp", LOOK, room).position = Vector3(-0.75, floor_y, -0.5)
+	_glow(room, Vector3(-0.75, y0 + 0.9, -0.5), 0.35, P.LAMP, 0.18)
+
+static func _cushion(color: Color) -> Dictionary:
+	var look := LOOK.duplicate()
+	look.cushion = color
+	return look
+
+func _furnish_first(room: Node3D, y0: float) -> void:
 	# A lamp on over two chairs at a table.
 	P.cyl(room, 0.32, 0.06, P.WOOD, Vector3(0.1, y0 + 0.48, -0.2))
 	P.cyl(room, 0.05, 0.42, P.WOOD, Vector3(0.1, y0 + 0.24, -0.2))
@@ -151,17 +264,20 @@ func arrive(visit: Node3D, parts: Dictionary, state: Dictionary) -> String:
 	P.cyl(room, 0.02, 0.9, P.WOOD, Vector3(-0.75, y0 + 0.45, -0.5))
 	P.node(room, P.Primitives.shared_mesh("cone", 0.16, 0.18), P.glow(P.LAMP, 1.4), Vector3(-0.75, y0 + 0.96, -0.5))
 	_glow(room, Vector3(-0.75, y0 + 0.9, -0.5), 0.35, P.LAMP, 0.18)
+
+## Where a pip can sit: the two chairs inside (while it is in the house) and the
+## porch rockers out by the door (the second comes with Together).
+func seats(state: Dictionary) -> Array:
+	if not REDO: return []
+	var y0 := _y0(state)
+	var result: Array = []
+	for side: int in [-1, 1]:
+		result.append({"at": Vector3(TABLE.x + side * CHAIR_GAP, y0 + FLOOR + CHAIR_TOP, TABLE.z) * SIZE, "radius": 0.15 * SIZE, "zone": 0.3 * SIZE,
+			"face": PI * 0.5 * -side, "inside": true})
+	result.append({"at": Vector3(ROCKER_ONE.x, ROCKER_TOP, ROCKER_ONE.z) * SIZE, "radius": 0.15 * SIZE, "zone": 0.3 * SIZE, "face": deg_to_rad(-20.0)})
 	if state.get("together", false):
-		P.cyl(room, 0.045, 0.09, P.MINT, Vector3(0.25, y0 + 0.56, -0.15))
-		P.cyl(room, 0.045, 0.09, P.PEACH, Vector3(-0.05, y0 + 0.56, -0.25))
-	if state.get("hard", false):
-		P.box(room, Vector3(0.4, 0.02, 0.4), Color("6e5b47"), Vector3(-0.55, y0 + 0.07, 0.15))
-		_glow(room, Vector3(-0.55, y0 + 0.05, 0.15), 0.22, P.LAMP, 0.22)
-	if state.get("top", false):
-		P.node(room, P.Primitives.shared_mesh("box", 0.6, 0.55, 0.18), P.gold(), Vector3(-0.35, y0 + 0.3, -D * 0.5 + 0.12))
-		P.node(room, P.Primitives.shared_mesh("box", 0.3, 0.25, 0.05), P.glow(Color("f09a3e"), 1.6), Vector3(-0.35, y0 + 0.22, -D * 0.5 + 0.22))
-	# The door's own play sounds as the pip walks up; going in is quiet.
-	return ""
+		result.append({"at": Vector3(ROCKER_TWO.x, ROCKER_TOP, ROCKER_TWO.z) * SIZE, "radius": 0.15 * SIZE, "zone": 0.3 * SIZE, "face": deg_to_rad(20.0)})
+	return result
 
 static func _glow(parent: Node3D, at: Vector3, radius: float, color: Color, alpha: float) -> void:
 	var glow := P.node(parent, P.low_sphere(radius), P.clear(color, alpha, 1.4), at)

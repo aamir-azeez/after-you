@@ -214,6 +214,7 @@ journey_proofs 2
 keepsake_held 1
 keepsake_leave 3
 keepsake_props 1
+keepsake_seats 1
 keyboard_lift 3
 keyboard_lift_wired 1
 label_bubble_sync 2

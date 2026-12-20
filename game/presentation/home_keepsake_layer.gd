@@ -539,6 +539,39 @@ func staying() -> String:
 func ground_height(at: Vector3) -> float:
 	return _explore.ground_height(at)
 
+## Every seat a pip can sit on now, in Home's space: {"id", "key", "stand": the floor
+## under it, "top": the seat's top centre, "radius", "zone", "face": a yaw, "inside"}.
+## An inside seat counts only while a pip is in that keepsake's stay.
+func seats() -> Array:
+	var result: Array = []
+	var inside := staying()
+	for id: String in _shown:
+		if not playable(id): continue
+		var prop: Dictionary = _set.props[id]
+		var placed: Transform3D = _frames[id].placed
+		var list: Array = _builders[id].seats(prop.state)
+		for index in range(list.size()):
+			var seat: Dictionary = list[index]
+			if bool(seat.get("inside", false)) and inside != id: continue
+			var at: Vector3 = seat.at
+			var toward := placed.basis * Vector3(sin(float(seat.get("face", 0.0))), 0.0, cos(float(seat.get("face", 0.0))))
+			result.append({"id": id, "key": "%s:%d" % [id, index], "stand": placed * Vector3(at.x, 0.0, at.z), "top": placed * at,
+				"radius": float(seat.get("radius", 0.14)), "zone": float(seat.get("zone", 0.22)), "face": atan2(toward.x, toward.z), "inside": bool(seat.get("inside", false))})
+	return result
+
+## The seat a still pip at `point` is in the zone of (the nearest), skipping the
+## keys in `taken`; {} for none.
+func seat_near(point: Vector3, taken: Array = []) -> Dictionary:
+	var best := {}
+	var near := INF
+	for seat: Dictionary in seats():
+		if taken.has(seat.key): continue
+		var away := Vector2(point.x - seat.stand.x, point.z - seat.stand.z).length()
+		if away <= float(seat.zone) and away < near:
+			near = away
+			best = seat
+	return best
+
 ## Explore ended (or Home is closing): any ride lands, any stay is left, and
 ## nothing is half set off.
 func end_explore() -> void:
