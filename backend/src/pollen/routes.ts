@@ -223,7 +223,9 @@ export async function checkedWithEnd<T extends Entitlement | null>(check: (onGra
 export function paidUntil(access: Entitlement, until: number | undefined): number | undefined {
   if (access.status !== "verified" || access.access_source === "tester_switched_off") return undefined;
   if (!access.full_journey) return 0;
-  if (access.access_source === "tester_grant" || access.access_source === "review_grant" || access.access_source === "gift_grant") return undefined;
+  // A gift id is a lifetime unlock with no purchase: wallet items, the energy max and room boosts follow it, and removing the id notes 0 at the next check.
+  if (access.access_source === "gift_grant") return NO_END;
+  if (access.access_source === "tester_grant" || access.access_source === "review_grant") return undefined;
   return until;
 }
 

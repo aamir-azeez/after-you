@@ -7,6 +7,7 @@ import { playEntitlement, revenuecatRequest } from "../src/play-entitlement";
 import type { ServerVars } from "../src/flags";
 import { configJson } from "./config";
 import worker from "../src/index";
+import { NO_END, paidUntil } from "../src/pollen/routes";
 import { randomToken } from "../src/protocol";
 
 const owner = "p".repeat(22);
@@ -99,6 +100,13 @@ describe("server-selected Play purchase policy", () => {
     // Unconfigured RevenueCat (no key) still answers the gift.
     expect(await entitlement(owner, { CONFIG: rc({ gift_ids: [owner] }).CONFIG } as ServerVars)).toMatchObject({ full_journey: true, access_source: "gift_grant" });
     expect((await entitlement(owner, rc({ gift_ids: [] }))).full_journey).toBe(false);
+  });
+  it("notes a gift as a lifetime unlock and notes 0 again once the id is removed", async () => {
+    provider({ object: "list", items: [], next_page: null });
+    expect(paidUntil(await entitlement(owner, rc({ gift_ids: [owner] })), undefined)).toBe(NO_END);
+    const removed = await entitlement(owner, rc({ gift_ids: [] }));
+    expect(removed).toMatchObject({ full_journey: false, status: "verified" });
+    expect(paidUntil(removed, undefined)).toBe(0);
   });
   it("allows review only with both exact operator allowlist and fresh remote grant", async () => {
     const requests = provider();
