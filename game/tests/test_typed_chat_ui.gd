@@ -325,6 +325,8 @@ func _player() -> void:
 	_check(not Rect2(tip - Vector2(bubble.size.x * 0.5, bubble.size.y), bubble.size).intersects(head), "A friend's bubble never covers your own pip's head")
 	bubble.set_meta("slot", "p0")
 	_check(player._placed(Vector2(455, 330), bubble) == Vector2(455, 330), "Your own bubble stays over your own pip")
+	player.clear_of = func(_slot: String) -> Array: return [Rect2(0, 0, 1200, 540)]
+	_check(player._placed(Vector2(455, 330), bubble) == Vector2(455, 330), "A bubble with no clear spot above stays on its pip")
 	hud.queue_free()
 
 ## The stranger rule line says nothing about numbers; no typed line does.

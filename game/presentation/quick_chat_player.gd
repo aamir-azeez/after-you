@@ -95,9 +95,15 @@ func _placed(point: Variant, bubble: Variant) -> Variant:
 	tip.x = clampf(tip.x, bounds.position.x + size.x * 0.5, bounds.end.x - size.x * 0.5)
 	var blocked: Array = avoid.call() if avoid.is_valid() else []
 	if clear_of.is_valid(): blocked.append_array(clear_of.call(str(bubble.get_meta("slot", ""))))
+	var home := tip
+	var clear := false
 	for _step in range(MAX_STEPS):
 		var body := Rect2(tip - Vector2(size.x * 0.5, size.y), size)
-		if not blocked.any(func(rect: Rect2) -> bool: return rect.intersects(body)): break
+		if not blocked.any(func(rect: Rect2) -> bool: return rect.intersects(body)):
+			clear = true
+			break
 		tip.y -= STEP
+	# No clear spot above: the bubble stays on its pip rather than run off to the screen's top edge.
+	if not clear: tip = home
 	tip.y = maxf(tip.y, bounds.position.y + size.y)
 	return tip
