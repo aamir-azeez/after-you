@@ -56,6 +56,7 @@ func _run() -> void:
 	await _claims()
 	await _one_at_a_time()
 	await _failures()
+	await _rate_limited()
 	await _wallet_read()
 	await _bounded()
 	await _identity_change()
@@ -173,6 +174,24 @@ func _failures() -> void:
 	t.client.flush()
 	await _settle(t.client)
 	_check(t.store.claims(t.api.base_url, ME).size() == 1, "An answer that does not match the claims sent changes nothing")
+	t.api.queue_free()
+
+func _rate_limited() -> void:
+	var t := _setup()
+	t.store.note_wallet(t.api.base_url, ME, {"schema_version": 1.0, "balance": 0.0, "earned": 0.0, "bank": 12.0})
+	t.store.queue_claim(t.api.base_url, ME, ROOM, _hash(1))
+	t.fake.replies = [{"ok": false, "status": 429, "code": "rate_limited", "retry_after_ms": 60000}]
+	t.client.flush()
+	await _settle(t.client)
+	_check(t.fake.sent.size() == 1 and t.store.claims(t.api.base_url, ME).size() == 1, "A 429 keeps the claim queued")
+	t.client.flush()
+	await _settle(t.client)
+	_check(t.fake.sent.size() == 1, "and the next flush sends nothing while the server's wait runs")
+	t.client._held_until = 0
+	t.fake.replies = [{"ok": true, "data": {"schema_version": 1.0, "results": [{"room_id": ROOM, "recording_hash": _hash(1), "status": "credited", "receipt": _receipt(89, 89)}]}}]
+	t.client.flush()
+	await _settle(t.client)
+	_check(t.fake.sent.size() == 2 and t.store.claims(t.api.base_url, ME).is_empty(), "After the wait the claim goes and is credited")
 	t.api.queue_free()
 
 func _wallet_read() -> void:

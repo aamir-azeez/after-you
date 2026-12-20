@@ -45,7 +45,7 @@ export { PhotoTransfer, PhotoTransferBudget } from "./photo-transfer";
 export { Player } from "./player";
 export { PlatformLinks } from "./platform-links";
 import { routePlatform, routePlatformRestore } from "./platform-routes";
-import { PLATFORM_REQUIRED, gatedWrite, platformExempt, platformRequired, wantsPlatform } from "./platform-gate";
+import { CLIENT_UPDATE_REQUIRED, PLATFORM_REQUIRED, gatedWrite, platformExempt, platformRequired, unnamedClient, wantsPlatform } from "./platform-gate";
 export { Room } from "./room";
 export { RoomV2 } from "./v2/room";
 export { LeaderboardBoard } from "./leaderboards/board";
@@ -97,7 +97,10 @@ async function auth(request: Request, env: Env, path: string, deleting = false):
   await limitPlayer(env, id);
   if (!access.linked) throw new ApiError(404, "room_not_found");
   // The platform account rule (platform-gate.ts): the mark rides on the identity read above. Wallet reads never carry it and are never gated.
-  if (gatedWrite(request, path) && platformRequired(request, env) && access.platform !== true && !platformExempt(env, id)) throw new ApiError(403, PLATFORM_REQUIRED);
+  if (gatedWrite(request, path) && platformRequired(request, env) && !platformExempt(env, id)) {
+    if (unnamedClient(request, env)) throw new ApiError(403, CLIENT_UPDATE_REQUIRED);
+    if (access.platform !== true) throw new ApiError(403, PLATFORM_REQUIRED);
+  }
   return { playerId: id, safetyToken: access.safety_token, memberName: flags.displayNames(env) ? access.display_name : undefined, pollen: pollenMember(access), pollenView: access.pollen, memberLook: looks ? memberLookOf(access) : undefined,
     facePacks: Array.isArray(access.owned_faces) ? access.owned_faces : undefined, platformLinked: access.platform === true, pollenStages: access.pollen_stages ? stagesReply(request, env, access.pollen_stages) : undefined };
 }
