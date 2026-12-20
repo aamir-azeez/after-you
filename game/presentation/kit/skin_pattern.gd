@@ -17,6 +17,12 @@ extends RefCounted
 ##          a base draws with the plain shared material.
 ##   feet   the two feet's colours, left (the viewer's left) then right; each
 ##          drawn a shade darker, as a plain pip's feet are
+##   flow   seconds a band's wave takes to travel one period along the head, or 0
+##          for bands that stay put. The head's bands then run on round the sides
+##          and back (an even number of periods to the round, the first band's
+##          period rounded to fit), and the wave travels at the pip's own clock
+##          without end, so the pattern keeps drifting round the body; held at 0
+##          under Reduce motion and in a still picture
 ##   drift  the slow drift's reach (u) either way, or 0 for a still skin;
 ##          it runs a triangle over `loop` seconds of the pip's own clock (the
 ##          idle card rate), starting and resting at 0, so Reduce motion and a
@@ -51,7 +57,7 @@ const MAX_STAMPS := 8
 ## sides beyond (u below 0 or above 1) turn away and are not stretched over.
 ## The torso's visible part runs from y -0.15 to about 0.04 (its top is
 ## inside the head).
-## The head's top unrolling (skin_pattern.gdshaderinc crown_wrap): its half
+## The head's top unrolling (skin_pattern.gdshaderinc crown_top): its half
 ## sizes and roundness, so the top takes over only where the surface faces
 ## up and the front keeps the board's mapping. A recipe's v runs from 0 at
 ## the front's top edge to CROWN_BACK at the back of the top.
@@ -63,6 +69,8 @@ const HEAD_MAP := Vector3(Look.HEAD_HALF.x * FRONT_WIDTH, Look.HEAD_HALF.y * FRO
 ## in the head's mapping).
 const CROWN_BACK := -(Look.HEAD_HALF.y * (1.0 - FRONT_HEIGHT) + Look.HEAD_HALF.z * 2.0) / (Look.HEAD_HALF.y * 2.0 * FRONT_HEIGHT)
 const BODY_MAP := Vector3(Look.TORSO_HALF.x, 0.04, 0.19)
+## The torso's shape, for the same facing (marks keep to their side).
+const BODY_SHAPE := Vector4(Look.TORSO_HALF.x, Look.TORSO_HALF.y, Look.TORSO_HALF.z, Look.TORSO_POWER)
 ## The eyes' safety ovals in face space: each open eye at rest, widened by
 ## the gaze's reach and a margin of 0.025 of the head's width (the board's
 ## rule), so no stamp crowds an eye or its cream rim in any reaction.
@@ -71,8 +79,10 @@ const SAFE_EYES := Vector4(Look.EYE_X, Look.EYE_Y, 0.085 + 0.018 + SAFE_MARGIN, 
 ## The drift's default loop (seconds) and the face parameter it writes.
 const LOOP := 8.0
 const DRIFT := &"skin_drift"
+## The face parameter the bands' flow writes (a share of one wave period).
+const FLOW := &"band_flow"
 
-const DEFAULTS := {"id": "", "head": {}, "body": {}, "feet": [], "drift": 0.0, "loop": LOOP}
+const DEFAULTS := {"id": "", "head": {}, "body": {}, "feet": [], "drift": 0.0, "loop": LOOP, "flow": 0.0}
 const SURFACE := {"base": Color.WHITE, "fields": [], "bands": [], "stamps": [], "seam": {}}
 const SHAPES := {"star": 1.0, "leaf": 2.0}
 const KINDS := {"zigzag": 1.0, "wave": 2.0}
@@ -89,15 +99,18 @@ static func wear(look: RefCounted, overrides: Dictionary) -> void:
 		var color: Color = feet[index] if index < feet.size() else body.base
 		look.set_material(look.foot_mesh(all_feet[index]), Primitives.shared_material(color.darkened(Look.FOOT_SHADE), 0.9))
 	var reach: float = made.drift
-	if reach <= 0.0: return
+	var period: float = made.flow
+	if reach <= 0.0 and period <= 0.0: return
 	var loop: float = made.loop
-	look.animate(func(worn: RefCounted, seconds: float) -> void: worn.set_face_parameter(DRIFT, drift(reach, loop, seconds)))
+	look.animate(func(worn: RefCounted, seconds: float) -> void:
+		if reach > 0.0: worn.set_face_parameter(DRIFT, drift(reach, loop, seconds))
+		if period > 0.0: worn.set_face_parameter(FLOW, fposmod(seconds / period, 1.0)))
 
 ## The head's uniforms, worked out once per recipe (plain values, no GPU
 ## resource).
 static func head_uniforms(made: Dictionary) -> Dictionary:
 	var key := "%s:%d" % [made.id, made.hash()]
-	if not _heads.has(key): _heads[key] = uniforms(made.head, HEAD_MAP, true)
+	if not _heads.has(key): _heads[key] = uniforms(made.head, HEAD_MAP, true, float(made.flow) > 0.0)
 	return _heads[key]
 
 static var _heads: Dictionary = {}
@@ -132,14 +145,15 @@ static func body_material(made: Dictionary) -> Material:
 	return Kit.cached_material("skin:%s:body" % made.id, func() -> Material:
 		var shading := ShaderMaterial.new()
 		shading.shader = BODY_SHADER
-		var values := uniforms(body, BODY_MAP, false)
+		var values := uniforms(body, BODY_MAP, false, false)
 		for key: StringName in values: shading.set_shader_parameter(key, values[key])
 		return shading)
 
 ## A surface's shader uniforms, by name (skin_pattern.gdshaderinc). `eyes`:
-## the head, whose stamps keep out of the eyes' safety ovals.
-static func uniforms(surface: Dictionary, map: Vector3, eyes: bool) -> Dictionary:
-	var values := {&"surface_map": map, &"pattern_base": _raw(surface.base), &"safe_eyes": SAFE_EYES if eyes else Vector4.ZERO, &"skin_drift": 0.0, &"crown_wrap": CROWN_WRAP if eyes else Vector4.ZERO}
+## the head, whose stamps keep out of the eyes' safety ovals. `turning`: its
+## bands run round the body (a recipe's flow).
+static func uniforms(surface: Dictionary, map: Vector3, eyes: bool, turning: bool) -> Dictionary:
+	var values := {&"surface_map": map, &"pattern_base": _raw(surface.base), &"safe_eyes": SAFE_EYES if eyes else Vector4.ZERO, &"skin_drift": 0.0, &"band_flow": 0.0, &"surface_shape": CROWN_WRAP if eyes else BODY_SHAPE, &"crown_top": 1.0 if eyes else 0.0}
 	var points := PackedVector2Array()
 	var info := PackedVector4Array()
 	var field_colors := PackedVector3Array()
@@ -166,6 +180,7 @@ static func uniforms(surface: Dictionary, map: Vector3, eyes: bool) -> Dictionar
 		styles.append(Vector4(KINDS.get(str(band.get("kind", "wave")), 2.0), band.get("edge", 0.0), 0, 0))
 		band_colors.append(_raw(band.color))
 		edge_colors.append(_raw(band.get("edge_color", band.color)))
+	values[&"band_turn"] = _turn(rows) if turning else 0.0
 	values[&"band_rows"] = _padded4(rows, MAX_BANDS)
 	values[&"band_style"] = _padded4(styles, MAX_BANDS)
 	values[&"band_color"] = _padded3(band_colors, MAX_BANDS)
@@ -188,6 +203,15 @@ static func uniforms(surface: Dictionary, map: Vector3, eyes: bool) -> Dictionar
 	values[&"seam_half"] = float(seam.get("width", 0.0)) * map.x if not seam.is_empty() else 0.0
 	values[&"seam_color"] = _raw(seam.get("color", surface.base))
 	return values
+
+## The band_turn (u per radian) that fits a whole, even number of the first
+## band's periods to one round of the head, at about the front's own scale
+## (the front's u spans about 0.55 a radian).
+static func _turn(rows: PackedVector4Array) -> float:
+	if rows.is_empty(): return 0.0
+	var period := maxf(rows[0].z, 0.05)
+	var count := maxi(2, 2 * roundi(TAU * 0.55 / period / 2.0))
+	return count * period / TAU
 
 ## A palette colour as the shaders take it: its values as they are, like
 ## baked vertex colours (kit/fall_effect.gd's colours too); converting it to
