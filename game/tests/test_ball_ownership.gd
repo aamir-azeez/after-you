@@ -59,11 +59,16 @@ func _physical_states() -> Dictionary:
 	var states: Dictionary = {}
 	var receiver := Physical.new()
 	_check(Registry.reset_simulation(receiver, KEY, level, "bring-it-home", checkpoint, pass_turn, "b", closing, [first]), "The closing turn starts over the turns before it")
+	var pushed: Dictionary = {"p0": [], "p1": []}
 	for input: Dictionary in Physical.expand_recording_inputs(closing):
 		var state: Dictionary = receiver.step(input)
 		var slot := str(state.props["round-ball"].get("controller_slot", ""))
+		if pushed.has(slot) and state.props["round-ball"].status != "fitted": pushed[slot].append(state.duplicate(true))
 		if not states.has(slot) and state.props["round-ball"].status != "fitted": states[slot] = state
 	_check(receiver.complete and receiver.state_hash() == closing.final_state_hash, "The closing turn is the exact successful native route")
+	# The middle of each pip's pushing, where the ball is on the open floor.
+	for slot: String in pushed:
+		if not pushed[slot].is_empty(): states["mid-" + slot] = pushed[slot][pushed[slot].size() / 2]
 	states["fitted"] = receiver.snapshot()
 	return states
 
@@ -73,6 +78,7 @@ func _physical_colors() -> void:
 	var world := PhysicalWorld.new()
 	root.add_child(world)
 	world.load_level(Registry.definition(KEY))
+	var rings_seen := 0
 	for name: String in states:
 		var state: Dictionary = states[name]
 		var before := JSON.stringify(state)
@@ -82,6 +88,23 @@ func _physical_colors() -> void:
 		var ball_material := world._physical_balls["round-ball"].material_override as StandardMaterial3D
 		_check(ball_material.albedo_color == color, "Ball material follows actual controller, not viewer or claim: " + name)
 		_check(JSON.stringify(state) == before, "Ball presentation changes no native state or proof fields: " + name)
+		var ring := world.route_barriers._rings["round-ball"] as MeshInstance3D
+		var shown: bool = slot == "p0" or slot == "p1"
+		# A ball inside a holder (its dotted outline hidden) shows no ring, even under a pusher.
+		for outline: Dictionary in world._ball_outlines.values():
+			if outline.prop == "round-ball" and not (outline.node as Node3D).visible: shown = false
+		if name == "fitted": shown = false
+		rings_seen += int(ring.visible)
+		_check(ring.visible == shown, "The ball's ring shows only while a pip pushes it, hidden at rest and in its cradle: " + name)
+		if shown:
+			_check((ring.material_override as StandardMaterial3D).albedo_color == color and not ring.material_override.albedo_color.is_equal_approx(Color("6d6a64")), "The ring is the pusher's colour, never dark grey: " + name)
+			_check(ring.position.is_equal_approx(world._physical_balls["round-ball"].position), "The ring sits round the ball: " + name)
+	_check(rings_seen >= 1, "The route has a pip pushing the ball in the open, with its ring shown")
+	# A pip touching the ball while it sits in its cradle (the cue says p0): still no ring.
+	var held: Dictionary = (states["fitted"] as Dictionary).duplicate(true)
+	held.props["round-ball"]["controller_slot"] = "p0"
+	world.present(held, true)
+	_check(not (world.route_barriers._rings["round-ball"] as MeshInstance3D).visible, "The ring stays hidden while the ball is in a holder")
 	world.queue_free()
 	await process_frame
 

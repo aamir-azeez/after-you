@@ -804,9 +804,9 @@ func _shares_floor(a: Vector3, b: Vector3) -> bool:
 func _route_islands() -> Array:
 	return chapter_definition.get("islands", [])
 
-## The lock ring round each rolling ball, beside the stage's barriers.
+## The push ring round each rolling ball, beside the stage's barriers.
 func _build_barrier_extras() -> void:
-	route_barriers.build_rings(_physical_balls, _ball_radii, terrain)
+	route_barriers.build_rings(_physical_balls, _ball_radii, terrain, {"p0": GOLD, "p1": TEAL})
 
 func _at(value: Dictionary) -> Vector3:
 	return point(value.position_cm) + Vector3(0, _surface_height(str(value.get("surface_id", ""))), 0)
@@ -891,12 +891,19 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		var trail: Node3D = _ball_trails[id]
 		trail.tint = material.albedo_color
 		trail.set_motion_allowed(str(prop.get("status", "")) == "free" and str(prop.get("socket_id", "")).is_empty(), immediate)
+	var held: Dictionary = {}
 	for id: String in _ball_outlines:
 		var entry: Dictionary = _ball_outlines[id]
 		var ball: Dictionary = state.get("props", {}).get(entry.prop, {})
 		var holder: Dictionary = entry.holder
 		var inside := not ball.is_empty() and str(ball.get("surface_id", "")) == str(holder.surface_id) and Vector2(float(ball.x), float(ball.z)).distance_to(Vector2(float(holder.position_cm[0]), float(holder.position_cm[1]))) <= float(holder.radius_cm)
 		entry.node.visible = not inside
+		if inside: held[str(entry.prop)] = true
+	# The ring round a ball, in its pusher's colour: only while a pip pushes it, never at rest or in a holder.
+	for id: String in _physical_balls:
+		var prop: Dictionary = state.get("props", {}).get(id, {})
+		var pusher := "" if held.has(id) or prop.is_empty() else str(prop.get("controller_slot", ""))
+		route_barriers.show_ring(id, pusher, _physical_balls[id].position)
 	for id: String in _lever_pieces: _lever_pieces[id].set_pulled(bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
 	for id: String in _hatches: _set_hatch(_hatches[id], bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
 	for id: String in _physical_pads:
