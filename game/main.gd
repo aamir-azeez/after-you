@@ -586,6 +586,9 @@ func _build_ui() -> void:
 	toast.reduced_motion=func() -> bool: return bool(saves.data.settings.get("reduced_motion",false))
 	InGameModal.reduced_motion=func() -> bool: return bool(saves.data.settings.get("reduced_motion",false))
 	toast.in_header=func() -> bool: return friends_flow.is_open() or duels_flow.is_open()
+	# Home's avatar badge (presentation/home_menu.gd avatar_rect): a pop-up sits below it, never over it. Friends and duels
+	# cover Home, so their header row (in_header) is the one place a pop-up goes then.
+	toast.keep_clear=func() -> Rect2: return home_menu_view.avatar_rect() if mode=="home" and is_instance_valid(home_menu_view) and not (friends_flow.is_open() or duels_flow.is_open()) else Rect2()
 	add_child(toast)
 
 func _refresh_safe_area() -> void:

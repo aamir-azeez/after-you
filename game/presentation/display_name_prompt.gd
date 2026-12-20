@@ -81,6 +81,7 @@ const SAVE_SIZE := 20
 var modal: Control
 var field: LineEdit
 var tag: Label
+var tag_bubble: Control
 var preview: Control
 var save_button: Button
 var anonymous_row: Button
@@ -267,6 +268,7 @@ func _tag() -> Control:
 	tail.custom_minimum_size = Vector2(22, 12)
 	tail.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	bubble.add_child(tail)
+	tag_bubble = bubble
 	return bubble
 
 func _field() -> LineEdit:
@@ -508,6 +510,7 @@ func _show() -> void:
 		_code_line.text = PlayerCopy.USERNAME_CODE % Usernames.key(typed) if Usernames.shaped(typed) else ""
 		tag.text = typed if not typed.is_empty() else str((_context.get("own", {}) as Dictionary).get("name", ""))
 		tag.modulate.a = 0.6 if typed.is_empty() else 1.0
+		_paint_tag()
 		_show_price()
 		return
 	field.modulate.a = 1.0 if _choice == "typed" else 0.55
@@ -518,11 +521,16 @@ func _show() -> void:
 		"platform": tag.text = _platform_name
 		_: tag.text = DisplayNames.short(typed) if not typed.is_empty() else anonymous
 	tag.modulate.a = 0.6 if _choice == "typed" and typed.is_empty() else 1.0
+	_paint_tag()
 	if anonymous_row != null: _mark(anonymous_row, _choice == "anonymous")
 	if platform_row != null:
 		_mark(platform_row, _choice == "platform")
 		if not _platform_name.is_empty() and not _busy: _platform_note.text = _platform_name
 	_show_price()
+
+## The bubble shows only while it has a name to say. It fades rather than hides, so the layout (and the pip's place) stays put.
+func _paint_tag() -> void:
+	if tag_bubble != null: tag_bubble.modulate.a = 0.0 if tag.text.is_empty() else 1.0
 
 ## The price and balance changed while the card is open (Pollen bought on its
 ## short card): Save and the lines follow them. Saving still takes Save's tap.
