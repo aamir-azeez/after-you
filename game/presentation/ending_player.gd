@@ -597,7 +597,7 @@ func _hull_of(id: String, spec: Dictionary) -> Dictionary:
 func _float_foam(id: String, spec: Dictionary, hull: Dictionary) -> void:
 	_hull_water[id] = _water_of(id, spec)
 	var centre: Vector3 = hull.centre
-	var foam: RefCounted = WaterlineFoam.afloat(_props[id], hull.footprint, 0.2, Vector2(centre.x, centre.z))
+	var foam: RefCounted = WaterlineFoam.afloat(_props[id], hull.footprint, 0.2, Vector2(centre.x, centre.z), float(Floats.kind(str(spec.floats)).draft) / maxf((_props[id] as Node3D).scale.y, 0.0001))
 	foam.show_cut(0, 0.0)
 	_hull_foam[id] = foam
 

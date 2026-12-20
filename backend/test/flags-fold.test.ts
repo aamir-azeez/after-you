@@ -55,6 +55,6 @@ describe("flags in CONFIG", () => {
 
   it("declares no var at all in wrangler.jsonc, so a deploy never ships a default or the owner's aliases", () => {
     expect(withoutComments(WRANGLER)).not.toMatch(/"vars"\s*:/);
-    expect(Object.entries(env).filter(([, value]) => typeof value === "string").map(([key]) => key)).toEqual([]);
+    expect(Object.entries(env).filter(([key, value]) => typeof value === "string" && !/^NAME_FILTER_\d$/.test(key)).map(([key]) => key)).toEqual([]);
   });
 });

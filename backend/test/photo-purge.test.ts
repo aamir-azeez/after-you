@@ -229,7 +229,8 @@ describe("operator photo purge routes", () => {
     // Four photos in all. These bounds feed the dry run's estimate (tools/photo-purge): ~11 rows written and ~35 read per photo, 4 read for a room with none.
     expect(counted.rows.written).toBe(0); expect(counted.rows.read).toBeLessThanOrEqual(4 * 20);
     expect(purged.value).toEqual(["ROOMS_V2.photoPurge", "ROOMS_V2.photoPurge"]);
-    expect(purged.rows.written).toBeLessThanOrEqual(4 * 14); expect(purged.rows.read).toBeLessThanOrEqual(4 * 45);
+    // Plus 6 once, not per photo: the safety object (first woken by a retire) creates safety_suspects and safety_check_budget, 3 rows each.
+    expect(purged.rows.written).toBeLessThanOrEqual(4 * 14 + 6); expect(purged.rows.read).toBeLessThanOrEqual(4 * 45);
     const again = await meterAllRows(() => send("rooms-purge", body));
     expect(again.rows.written).toBe(0); expect(again.rows.read).toBeLessThanOrEqual(2 * 4 + 4);
   });

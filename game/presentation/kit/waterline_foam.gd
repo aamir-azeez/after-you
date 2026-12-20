@@ -5,6 +5,7 @@ extends RefCounted
 ## shapes of cut:
 ##   line(): a straight cut across a part (a plank band, a rope, a gate plank): its position, its width along the cut.
 ##   ring(): the whole outline of something standing in the water (a hull, a stone): its footprint and how round.
+##   hull(): the same, but along the thing's real outline at the water line (kit/hull_outline.gd), cut from its meshes.
 ## Both lie FOAM_LIFT over the surface, in the space of the piece's node, and take `shown` (0 to 1: how much of the
 ## foam shows, so it fades in as something sinks to the surface).
 ##
@@ -20,6 +21,7 @@ extends RefCounted
 ##   afloat(): a float's one ring at its hull, kept on the surface as the float bobs (lift_to).
 ##   broke(): how much of a sinking part's foam shows, by how far it breaks the surface.
 const FoamShader := preload("res://presentation/kit/waterline_foam.gdshader")
+const HullOutline := preload("res://presentation/kit/hull_outline.gd")
 const GROUP := &"waterline_foam"
 ## The meta a deck keeps its row of stones' foam under (stones()), for the world that sinks them.
 const META := &"waterline_foam_stones"
@@ -37,8 +39,12 @@ const LIFT_STEP := 0.001
 ## A model stone's foam hugs this share of its plan (the stone narrows toward its foot), round this much (0 a box, 1 a stadium).
 const STONE_SHARE := 1.08
 const STONE_ROUND := 0.9
+## Where (m, in a stone model's own space, its top at 0) the water meets it for the outline its foam hugs.
+const STONE_SLICE := -0.04
 const LINE := 1.0
 const RING := 0.0
+## A ring's shape value from here up is an outline's row (HullOutline) added to it: the ring hugs that real cut.
+const HULL := 2.0
 
 ## Whether foam is drawn at all (the Effects setting's one switch).
 static var enabled := true
@@ -92,6 +98,14 @@ func line(place: Vector3, width: float, how_shown: float, sway_lag: float = 0.0,
 ## `roundness` 0 a box to 1 a stadium. Returns its index.
 func ring(place: Vector3, footprint: Vector2, roundness: float, how_shown: float, around: float = 0.0) -> int:
 	return _add(place, footprint, how_shown, 0.0, clampf(roundness, 0.0, 1.0), around)
+
+## Adds the ring of something whose mesh outline is `outline` (HullOutline.of: its row, box middle and box size, in the
+## space of the thing's node), the node standing at `origin` (this foam's space) turned `yaw` about y and stretched
+## `stretch` (x, z). Returns its index.
+func hull(origin: Vector3, outline: Dictionary, stretch: Vector2, yaw: float, how_shown: float) -> int:
+	var centre: Vector2 = (outline.centre as Vector2) * stretch
+	var moved := Vector3(cos(yaw) * centre.x + sin(yaw) * centre.y, 0.0, -sin(yaw) * centre.x + cos(yaw) * centre.y)
+	return _add(origin + moved, (outline.size as Vector2) * stretch, how_shown, 0.0, HULL + float(outline.row), yaw)
 
 func _add(place: Vector3, wide: Vector2, how_shown: float, sway_lag: float, form: float, turned: float) -> int:
 	var index := count
@@ -177,6 +191,7 @@ func _make() -> void:
 	_material.render_priority = 2
 	_material.set_shader_parameter("sway_seconds", _sway)
 	_material.set_shader_parameter("rim", FOAM_REACH)
+	_material.set_shader_parameter("hull_rows", HullOutline.texture())
 	plane.material = _material
 	var instances := MultiMesh.new()
 	instances.transform_format = MultiMesh.TRANSFORM_3D
@@ -195,11 +210,14 @@ func _make() -> void:
 # --- Things that float ---
 
 ## The ring of a float whose hull is `footprint` (x, z m) at the origin of `parent`'s space, drawn under `parent` (the
-## float's node: it moves with it). It stands on the surface: call lift_to(0, level - the float's height) as the float
+## float's node: it moves with it). `slice` (the water's height in parent's space) lets the ring follow the real outline of
+## parent's meshes there (the footprint, centre and roundness are then only the fallback when it has no mesh to cut). It stands on the surface: call lift_to(0, level - the float's height) as the float
 ## bobs (Floats.keel), the ring is always the first cut.
-static func afloat(parent: Node3D, footprint: Vector2, roundness: float = 0.3, centre: Vector2 = Vector2.ZERO) -> RefCounted:
+static func afloat(parent: Node3D, footprint: Vector2, roundness: float = 0.3, centre: Vector2 = Vector2.ZERO, slice: float = NAN) -> RefCounted:
 	var foam := build(parent, "Waterline")
-	foam.ring(Vector3(centre.x, FOAM_LIFT, centre.y), footprint, roundness, 1.0)
+	var outline := {} if is_nan(slice) else HullOutline.of(parent, slice)
+	if outline.is_empty(): foam.ring(Vector3(centre.x, FOAM_LIFT, centre.y), footprint, roundness, 1.0)
+	else: foam.hull(Vector3(0.0, FOAM_LIFT, 0.0), outline, Vector2.ONE, 0.0, 1.0)
 	foam.commit()
 	return foam
 
@@ -244,6 +262,12 @@ static func stones(deck: Node3D) -> RefCounted:
 ## Adds the ring of the stone at `at` (the deck's space, its top at y 0), `width` m along the row and `depth` across it;
 ## `share` of that size is what the foam hugs (a model stone: STONE_SHARE; one with square sides: 1) and `roundness` how
 ## round (0 a box).
-static func stone(foam: RefCounted, at: Vector3, width: float, depth: float, across_x: bool, share: float = STONE_SHARE, roundness: float = STONE_ROUND) -> void:
+## With `holder` (the stone's model node: its transform is the stone's own place, turn and stretch) the foam hugs the model's
+## real outline, cut STONE_SLICE under its top; the box is only the fallback for a model with no mesh there.
+static func stone(foam: RefCounted, at: Vector3, width: float, depth: float, across_x: bool, share: float = STONE_SHARE, roundness: float = STONE_ROUND, holder: Node3D = null) -> void:
+	var outline := {} if holder == null else HullOutline.of(holder, STONE_SLICE)
+	if not outline.is_empty():
+		foam.hull(Vector3(at.x, FOAM_LIFT, at.z), outline, Vector2(holder.scale.x, holder.scale.z), holder.rotation.y, 0.0)
+		return
 	var footprint := Vector2(width, depth) * share
 	foam.ring(Vector3(at.x, FOAM_LIFT, at.z), footprint if across_x else Vector2(footprint.y, footprint.x), roundness, 0.0)

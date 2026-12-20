@@ -230,7 +230,7 @@ func _draw_foam() -> void:
 	if is_nan(_water):
 		if _waterline != null: _waterline.show_cut(0, 0.0)
 		return
-	if _waterline == null: _waterline = WaterlineFoam.afloat(root, FOOTPRINTS.get(style, DEFAULT_HULL))
+	if _waterline == null: _waterline = WaterlineFoam.afloat(root, FOOTPRINTS.get(style, DEFAULT_HULL), 0.3, Vector2.ZERO, float(Floats.kind(style).draft))
 	_waterline.show_cut(0, 1.0)
 	_waterline.set_clock(NAN if reduced_motion else _clock)
 	_waterline.lift_to(0, _water - root.position.y + WaterlineFoam.FOAM_LIFT)
