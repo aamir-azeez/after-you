@@ -46,6 +46,10 @@ const ROOM_ACTION_WIDTH := 96.0
 ## The two columns' shares: the rooms list is the narrow one, so the levels panel has room.
 const LEFT_RATIO := 1.0
 const RIGHT_RATIO := 1.4
+## With the match queue on, the rooms column keeps the width a queue row needs, whether or not a queue is
+## waiting, so the levels panel beside it never narrows when a queue is joined, changes or is left.
+## test_queue.gd checks a queue row at its longest words is no wider than this.
+const QUEUE_LEFT_MIN := 700.0
 const SURFACE := Color("1b4941")
 signal closed
 ## Taps pass the control they came from, so the app's busy-tap gate can label it.
@@ -290,6 +294,7 @@ func _ready() -> void:
 	_build_host_panel(heading_font)
 	SafeArea.watch(self,_layout_safe_area)
 	_layout_safe_area()
+	_rooms_column.custom_minimum_size.x = QUEUE_LEFT_MIN if queue_on else 0.0
 	_render()
 
 func _build_host_panel(heading_font: FontVariation) -> void:
@@ -475,6 +480,7 @@ func set_queue(on: bool, entries: Array, limit: int, energy: bool = false) -> vo
 	queue_energy = energy
 	if not is_instance_valid(_switch_row): return
 	_switch_row.visible = on
+	_rooms_column.custom_minimum_size.x = QUEUE_LEFT_MIN if on else 0.0
 	if not changed: return
 	_apply_side()
 	_render()
@@ -1065,6 +1071,7 @@ func _add_queue_row(entry: Dictionary) -> PanelContainer:
 	details.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	details.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	details.add_theme_constant_override("separation",4)
+	details.clip_contents = true
 	row.add_child(details)
 	var title_row := HBoxContainer.new()
 	title_row.add_theme_constant_override("separation",10)
@@ -1075,13 +1082,20 @@ func _add_queue_row(entry: Dictionary) -> PanelContainer:
 	if _heading_font != null: heading.add_theme_font_override("font",_heading_font)
 	heading.add_theme_font_size_override("font_size",24)
 	heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_row.add_child(heading)
 	title_row.add_child(_tag(PlayerCopy.QUEUE_PUBLIC,"PublicTag"))
+	# The two chips keep the room of their longest words (a wait that arrives or changes, "On hold", two-digit
+	# counts), so the buttons at the row's right end never move.
 	var chips := HBoxContainer.new()
 	chips.add_theme_constant_override("separation",8)
 	details.add_child(chips)
-	chips.add_child(_chip(QueueKit.levels_text(entry.levels.size()),true,"QueueLevels"))
-	chips.add_child(_chip(QueueKit.status_text(entry),false,"QueueWait"))
+	var levels_chip := _chip(QueueKit.levels_text(entry.levels.size()),true,"QueueLevels")
+	var wait_chip := _chip(QueueKit.status_text(entry),false,"QueueWait")
+	chips.add_child(levels_chip)
+	chips.add_child(wait_chip)
+	QueueKit.reserve(levels_chip.get_child(0) as Label,QueueKit.levels_samples())
+	QueueKit.reserve(wait_chip.get_child(0) as Label,QueueKit.status_samples())
 	var levels := Button.new()
 	levels.name = "QueueLevelsButton"
 	levels.text = PlayerCopy.QUEUE_LEVELS_BUTTON

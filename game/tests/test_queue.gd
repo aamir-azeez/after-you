@@ -13,6 +13,8 @@ extends SceneTree
 ##   the lobby is exactly as before;
 ## - Match found anywhere in the menus (notification_flow.gd match_notice): the shared pop-up on Home, once
 ##   per match across Later, Your rooms and a restart, a second match once, nothing over a level;
+## - nothing moves while a queue waits (owner, 2026-12-20): through no queue, no estimate, every estimate, a hold and
+##   leaving, the main panels and buttons of the Play with a friend row and the Duels card keep their rects at 1280x720 and 960x540;
 ## - Play with a friend: the Public / Host a room switch, the queue row (Levels and a confirmed Leave),
 ##   nothing new while the capability is off; the Match found card.
 const QueueClient = preload("res://services/queue_client.gd")
@@ -173,6 +175,7 @@ func _run() -> void:
 	await _duels_screen()
 	await _chip_dots()
 	await _hub()
+	await _stable_layout()
 	await _match_card()
 	await _match_popup()
 	_forget_seen()
@@ -595,6 +598,96 @@ func _hub() -> void:
 		_check(hub.queue_picker().multi.queue_button.text != PlayerCopy.QUEUE_SAVE, "Host then Public starts a normal new queue, not Save levels")
 		hub.queue_free()
 	await _frames(1)
+
+## Rects (global) of the named nodes under `node`; a missing one is an empty rect, so a missing piece fails the compare.
+func _rects(node: Node, names: Array) -> Dictionary:
+	var found := {}
+	for name: String in names:
+		var control := node.find_child(name, true, false) as Control
+		found[name] = control.get_global_rect() if control != null and control.is_visible_in_tree() else Rect2()
+	return found
+
+## Compares `now` with `first`, naming the state and piece that moved.
+func _same_rects(first: Dictionary, now: Dictionary, state: String) -> void:
+	for name: String in first:
+		var same: bool = (first[name] as Rect2).is_equal_approx(now[name])
+		_check(same and (first[name] as Rect2).size != Vector2.ZERO, "Nothing moves (%s): %s was %s, is %s" % [state, name, first[name], now[name]])
+
+## Nothing on the queue screens moves or resizes between joining, waiting, the estimate arriving or changing,
+## a hold, and leaving: the longest and shortest wait words, one and many levels, at two screen sizes.
+func _stable_layout() -> void:
+	var keys: Array = Registry.keys()
+	var chapters: Array[Dictionary] = []
+	for index in range(3):
+		chapters.append({"key": str(keys[index]), "title": "Level %d" % index, "stage_count": 2, "unlock_reason": ""})
+	# Wait seconds: none, short, one minute, an ordinary and the widest minute counts, an hour; then a hold.
+	var states: Array = [["no estimate", -1, "waiting", 1], ["short", 30, "waiting", 1], ["one minute", 60, "waiting", 2], ["4 min", 240, "waiting", 2], ["59 min", 3540, "waiting", 12],
+		["58 min", 3480, "waiting", 3], ["over an hour", 9000, "waiting", 1], ["hold", 60, "paused", 2], ["many levels", 120, "waiting", 20], ["no estimate again", -1, "waiting", 1]]
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(960, 540)]:
+		root.size = size
+		await _frames(2)
+		# Play with a friend, Public side.
+		var inbox := Inbox.new()
+		inbox.rooms = _hub_rooms(2)
+		var hub := Hub.new()
+		hub.client = inbox
+		hub.set_chapters(chapters)
+		hub.display_name = func(_member: String) -> String: return "Sam"
+		root.add_child(hub)
+		hub.set_queue(true, [], 5, true)
+		await _frames(3)
+		var picker_names := ["QueueSwitch", "Switch_Public", "Switch_Host", "QueueGo"]
+		var picker_first := _rects(hub, picker_names)
+		var row_names := ["Queue_q1", "QueueTitle", "PublicTag", "QueueLevels", "QueueWait", "QueueLevelsButton", "QueueLeave"]
+		var row_first := {}
+		for state: Array in states:
+			var levels: Array = []
+			for index in range(int(state[3])): levels.append(keys[index % 3])
+			hub.set_queue(true, [_entry("q1", levels, int(state[1]), str(state[2]))], 5, true)
+			await _frames(3)
+			var now := _rects(hub, row_names)
+			if row_first.is_empty(): row_first = now
+			# The row's own pieces keep their rects; the picker above never shifts either.
+			var held: Dictionary = {}
+			for name: String in ["QueueTitle", "PublicTag", "QueueLevels", "QueueWait", "QueueLevelsButton", "QueueLeave"]: held[name] = row_first[name]
+			_same_rects(held, _rects(hub, held.keys()), "row at %s, %s" % [size, state[0]])
+			# The panel on the right (the pick) stays as wide and where it was with no queue at all.
+			_same_rects(picker_first, _rects(hub, picker_names), "the pick beside the row at %s, %s" % [size, state[0]])
+			_check((row_first["Queue_q1"] as Rect2).size == (now["Queue_q1"] as Rect2).size and (row_first["QueueWait"] as Rect2).size == (now["QueueWait"] as Rect2).size and (row_first["QueueLevels"] as Rect2).size.x > 0.0,
+				"The row and its wait chip keep their size at %s, %s" % [size, state[0]])
+			var card := hub.find_child("Queue_q1", true, false) as Control
+			_check(card != null and card.get_combined_minimum_size().x <= Hub.QUEUE_LEFT_MIN, "A queue row at its longest words fits the reserved width at %s, %s: %s" % [size, state[0], card.get_combined_minimum_size().x if card != null else -1.0])
+			var right_edge: float = (now["QueueLeave"] as Rect2).end.x
+			_check(right_edge <= (now["Queue_q1"] as Rect2).end.x + 0.5 and (now["QueueWait"] as Rect2).end.x <= (now["QueueLevelsButton"] as Rect2).position.x, "The chips end before the Levels button at %s, %s" % [size, state[0]])
+		hub.set_queue(true, [], 5, true)
+		await _frames(3)
+		_same_rects(picker_first, _rects(hub, picker_names), "the pick after leaving, %s" % [size])
+		hub.queue_free()
+		# Duels lobby card.
+		var screen := DuelsScreen.new()
+		screen.me = ME
+		screen.name_of = func(id: Variant) -> String: return "Maya" if id == MAYA else ""
+		screen.queue_on = true
+		root.add_child(screen)
+		screen.show_lobby(_lobby())
+		var card_names := ["Queue_q1", "QueueTitle", "Lanes", "QueueWaitSlot", "QueueLeave"]
+		var card_first := {}
+		for state: Array in states:
+			var levels: Array = []
+			for index in range(int(state[3])): levels.append(keys[index % 3])
+			screen.show_queue([_entry("q1", levels, int(state[1]), str(state[2]))], 5)
+			await _frames(3)
+			var now := _rects(screen.root, card_names)
+			if card_first.is_empty(): card_first = now
+			_same_rects(card_first, now, "duel card at %s, %s" % [size, state[0]])
+			var wait := screen.root.find_child("QueueWait", true, false) as Label
+			var slot := screen.root.find_child("QueueWaitSlot", true, false) as Control
+			_check(state[2] == "paused" or (wait != null and wait.get_global_rect().end.x <= slot.get_global_rect().end.x + 0.5), "The wait stays inside its slot at %s, %s" % [size, state[0]])
+		screen.queue_free()
+		await _frames(1)
+	root.size = Vector2i(1280, 720)
+	# The words that change are short and calm: the longest line a row's chip shows.
+	_check(QueueKit.wait_text(-1) == "···" and PlayerCopy.QUEUE_WAIT_LINE % QueueKit.wait_text(-1) == "Wait: ···", "No estimate reads as three quiet dots")
 
 func _match_card() -> void:
 	var holder := Control.new()

@@ -17,7 +17,6 @@ const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const MODAL := "QueueMatchModal"
 
-## "about 3 min", "under a minute", or the line for no wait known yet.
 ## The words for a refused join (the energy words are the flows' own): a pause, a full list, the
 ## server's own line (offline, a wait, busy) when there is one, or the plain failure.
 static func join_refusal(code: String, limit: int, server_line: String = "") -> String:
@@ -37,10 +36,32 @@ static func join_refusal(code: String, limit: int, server_line: String = "") -> 
 static func leave_refusal(code: String) -> String:
 	return PlayerCopy.QUEUE_MATCHING if code == "queue_matching" else PlayerCopy.QUEUE_FAILED
 
+## "about 3 min", "under a minute", "over an hour", or three quiet dots while no wait is known yet.
 static func wait_text(wait_s: int) -> String:
 	if wait_s < 0: return PlayerCopy.QUEUE_WAIT_NONE
 	if wait_s < 60: return PlayerCopy.QUEUE_WAIT_SHORT
+	if wait_s > 3540: return PlayerCopy.QUEUE_WAIT_HOUR
 	return PlayerCopy.QUEUE_WAIT_MIN % maxi(1, int(ceil(wait_s / 60.0)))
+
+## Every text a wait slot can ever show, the widest digits included, so a slot reserves its room once and
+## nothing around it moves when the estimate arrives or changes. `wrap` is the line the value sits in ("%s" alone for none).
+static func wait_samples(wrap: String = "%s") -> Array[String]:
+	var found: Array[String] = [wrap % PlayerCopy.QUEUE_WAIT_NONE, wrap % PlayerCopy.QUEUE_WAIT_SHORT, wrap % PlayerCopy.QUEUE_WAIT_HOUR]
+	for tens: int in range(1, 6):
+		for ones: int in range(10): found.append(wrap % (PlayerCopy.QUEUE_WAIT_MIN % (tens * 10 + ones)))
+	return found
+
+## `label` (already in the tree, so its own font and size count) never changes width: it keeps the room of the
+## widest of `samples` (at least) and ends in an ellipsis rather than pushing what sits beside it.
+static func reserve(label: Label, samples: Array) -> Label:
+	var font := label.get_theme_font("font")
+	var size := label.get_theme_font_size("font_size")
+	var widest := 0.0
+	for sample: Variant in samples: widest = maxf(widest, font.get_string_size(str(sample), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x)
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.custom_minimum_size.x = ceilf(widest) + 2.0
+	return label
 
 static func levels_text(count: int) -> String:
 	return PlayerCopy.QUEUE_LEVELS_ONE if count == 1 else PlayerCopy.QUEUE_LEVELS % count
@@ -88,10 +109,22 @@ static func count_chip(held: int, limit: int, known: bool = true) -> Control:
 	line.add_child(label)
 	return chip
 
-## A paused queue's or a waiting one's status line for a row: "Shortest wait: about 4 min", or the hold.
+## A paused queue's or a waiting one's status chip for a row: "Wait: about 4 min", or "On hold".
 static func status_text(entry: Dictionary) -> String:
-	if entry.state == "paused": return PlayerCopy.QUEUE_PAUSED
+	if entry.state == "paused": return PlayerCopy.QUEUE_HOLD_SHORT
 	return PlayerCopy.QUEUE_WAIT_LINE % wait_text(int(entry.wait_s))
+
+## Every status a row's chip can show (see `reserve`).
+static func status_samples() -> Array[String]:
+	var found := wait_samples(PlayerCopy.QUEUE_WAIT_LINE)
+	found.append(PlayerCopy.QUEUE_HOLD_SHORT)
+	return found
+
+## Every "N levels" a row's chip can show (a queue holds at most 64 levels).
+static func levels_samples() -> Array[String]:
+	var found: Array[String] = [PlayerCopy.QUEUE_LEVELS_ONE]
+	for count: int in range(10, 65): found.append(PlayerCopy.QUEUE_LEVELS % count)
+	return found
 
 ## The Match found card over `root`: the level's picture, who you got, Accept and Later, and how long
 ## it stays open. `who`: "You and Maya"; `looks`: the pips beside it (a Control or null).
