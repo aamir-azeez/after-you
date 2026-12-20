@@ -2,7 +2,7 @@ extends RefCounted
 ## World kit: a drive line, the long link for a control that turns a wheel far off (the dressing's
 ## "drives", read by kit/new_pieces.gd). An old mill's line shaft in timber: a wooden shaft laid in one
 ## straight run from a bearing post at the control's pad to the wheel's axle, on bearing posts where it
-## is long, with at most one bend (two peg cogs at a right angle between two bearing posts, where the
+## is long, with at most one bend (two peg cogs at a right angle, a bearing post on each run, where the
 ## run must turn to meet the axle: the axle points at the camera, the pad is off to one side). On the
 ## axle a big peg gear takes the shaft's small pinion, and a rope spool on its far side winds the hoist
 ## rope, which runs straight to its own sheave on the hoist's post and drops to a toggle. All of it is
@@ -26,7 +26,7 @@ extends RefCounted
 ## as fast as the wheel, the pinion's size against the gear's; the rope's sheave the spool's radius
 ## against its own), so the line turns exactly while the wheel does, in play, in the memory and in a
 ## replay, and never otherwise. A run is one mesh (its tiles baked end to end) that turns about its own
-## length; the posts, sill, bracket and toggle are still parts and fold into the scenery.
+## length; the posts, bracket and toggle are still parts and fold into the scenery.
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 
@@ -38,9 +38,11 @@ const HI := 0.8
 const GEAR_REACH := 0.27
 const PINION_REACH := 0.42
 const RATIO := 3.0
-## A bend's cog body reaches this far back from its apex, and its two bearing posts stand this far from it.
+## A bend's cog body reaches this far back from its apex, the post by the run coming in stands this far
+## from it, and the post on the run going on stands further (that run stays clear of what is under it).
 const CORNER_REACH := 0.30
 const CORNER_POST := 0.40
+const ONWARD_POST := 1.2
 ## The post by the pinion stands this far from its apex.
 const PINION_POST := 0.58
 ## The pad's post stands this far (m) from the pad's board edge to its own middle.
@@ -127,16 +129,13 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	var run_end := apex + east * PINION_REACH
 	var onward_start := Vector3.ZERO
 	if last.kind == "bend":
-		# The bend: two cogs at a right angle at the corner, a bearing post by each and a sill tying them.
+		# The bend: two cogs at a right angle at the corner, a bearing post on each run.
 		bends = 1
 		var back := -into
 		_part("drive_cog", turn, _yaw(back), "z", RATIO)
 		_part("drive_cog", turn, _yaw(onward), "z", RATIO)
 		_post(turn + back * CORNER_POST, into)
-		_post(turn + onward * CORNER_POST, onward)
-		var sill := Models.still(MODEL, "drive_sill", _colors, root, false)
-		var across := (back - onward).normalized()
-		sill.transform = Transform3D(Basis(Vector3.UP, atan2(-across.z, across.x)), Vector3(turn.x, _base, turn.z) + (back + onward) * (CORNER_POST * 0.5))
+		_post(turn + onward * ONWARD_POST, onward)
 		run_end = turn + back * CORNER_REACH
 		onward_start = turn + onward * CORNER_REACH
 	# The runs, each between two supports; the posts under them.
