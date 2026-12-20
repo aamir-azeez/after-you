@@ -105,8 +105,9 @@ func draw_progress(message: String) -> void:
 ## hard: "create" makes a hard room (services/hard_mode.gd).
 ## duel: "duel" makes the room of one side of a duel, {duel_id, board}, for chapter `value`.
 func lobby_action(action: String, value: String = "", hard: bool = false, duel: Dictionary = {}) -> void:
-	# The first online play of a player with no username yet asks for one first (display_name_flow.gd require_username).
-	if action in ["create", "join"] and not await host.display_name_flow.require_username(host.ui):
+	# The first online play of a player with no username yet asks for one first (display_name_flow.gd require_username),
+	# hosting or joining a room, a friend duel's room included.
+	if action in ["create", "join", "duel"] and not await host.display_name_flow.require_username(host.ui):
 		host._return_to_room_hub()
 		return
 	if host.relay_session == null or host.session_busy() or not host._relay_identity().ready or not await host._prepare_ordinary_navigation():

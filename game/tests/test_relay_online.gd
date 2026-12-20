@@ -483,18 +483,18 @@ func _real_ui_flow() -> void:
 	var creates_before := api.calls.filter(func(call: Dictionary) -> bool: return call.method==HTTPClient.METHOD_POST and call.path=="/v2/rooms").size()
 	await app.relay_lobby_flow.lobby_action("create",Registry.RELAY)
 	_check(api.calls.filter(func(call: Dictionary) -> bool: return call.method==HTTPClient.METHOD_POST and call.path=="/v2/rooms").size()==creates_before and app.mode=="rooms" and is_instance_valid(app.room_hub_flow.screen),"While live capability is off, creating sends nothing and returns to the room hub")
-	# A first online play without a username asks for one first (display_name_flow.gd require_username): hosting and
-	# joining wait for the card, and a card closed with no name creates and joins nothing.
+	# A first online play without a username asks for one first (display_name_flow.gd require_username): hosting,
+	# joining and a friend duel's room wait for the card, and a card closed with no name creates and joins nothing.
 	api.enabled = true
 	var gate_names := DisplayNames.new(NAMES_PATH + ".gate")
 	DisplayNames.use_shared(gate_names)
 	var gate_scope: Dictionary = app._names_scope()
 	gate_names.set_enabled(str(gate_scope.server), str(gate_scope.owner), true)
 	gate_names.set_usernames(str(gate_scope.server), str(gate_scope.owner), true)
-	for gated: Array in [["create", Registry.RELAY], ["join", "A1".repeat(10)]]:
+	for gated: Array in [["create", Registry.RELAY, {}], ["join", "A1".repeat(10), {}], ["duel", Registry.RELAY, {"duel_id": "gate-duel", "board": "gate-board"}]]:
 		var gate_posts := func() -> int: return api.calls.filter(func(call: Dictionary) -> bool: return call.method==HTTPClient.METHOD_POST and str(call.path).begins_with("/v2/rooms")).size()
 		var gate_before: int = gate_posts.call()
-		app.relay_lobby_flow.lobby_action(gated[0],gated[1])
+		app.relay_lobby_flow.lobby_action(gated[0],gated[1],false,gated[2])
 		for gate_frame in 6: await process_frame
 		var gate_card: Control = app.find_child("DisplayNameModal",true,false)
 		_check(gate_card!=null and gate_posts.call()==gate_before,"%s without a username opens the username card first and sends nothing" % gated[0])
