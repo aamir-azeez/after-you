@@ -231,7 +231,7 @@ describe("board rewards reaching a player", () => {
     const run: LeaderboardRun = { schema_version: 1, board: RELAY_BOARD, entry_id: await entryId(`room${++serial}`.padEnd(22, "z"), 0), pair_key: await pairKey(...members), members, ticks,
       finished_at: new Date(finished_ms).toISOString(), finished_ms, chapter: { ...RELAY_CHAPTER }, simulation_version: 8, proof: await encodeProof({ stage_index: 2, marker: serial } as never) };
     await board().submit(RELAY_BOARD, run);
-    await board().standings(RELAY_BOARD, [{ entry_id: run.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+    await board().standings(RELAY_BOARD, [{ entry_id: run.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
     const work = await board().pendingWork();
     const mine = work.replay.find(item => item.entry_id === run.entry_id)!;
     await board().verdicts(RELAY_BOARD, [{ entry_id: run.entry_id, proof_hash: mine.proof_hash, valid: true, measured_ticks: ticks, reason: "" }], 1);
@@ -302,7 +302,7 @@ describe("board rewards reaching a player", () => {
       const run: LeaderboardRun = { schema_version: 1, board: key, entry_id: await entryId(`room${++serial}`.padEnd(22, "z"), 0), pair_key: await pairKey(members[0].player_id, members[1].player_id),
         members: [members[0].player_id, members[1].player_id], ticks, finished_at: new Date(1000).toISOString(), finished_ms: 1000, chapter: { ...chapter }, simulation_version: 8, proof: await encodeProof({ stage_index: 2, marker: serial } as never) };
       await stub.submit(key, run);
-      await stub.standings(key, [{ entry_id: run.entry_id, eligible: true, reason: "", members: [{ show: false, name: null, rev: 0 }, { show: false, name: null, rev: 0 }] }]);
+      await stub.standings(key, [{ entry_id: run.entry_id, eligible: true, reason: "", members: [{ name: null, rev: 0 }, { name: null, rev: 0 }] }]);
       const proof = (await stub.pendingWork()).replay.find(item => item.entry_id === run.entry_id)!;
       return { board: key, entry_id: run.entry_id, proof_hash: proof.proof_hash, valid: true, measured_ticks: ticks, reason: "" };
     }

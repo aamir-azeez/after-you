@@ -2,7 +2,6 @@ extends "res://tests/test_relay_online.gd"
 const Redo = preload("res://services/redo_client.gd")
 const RedoFixture = preload("res://tests/test_redo_client.gd")
 const RoomReadyPanel = preload("res://presentation/room_ready_panel.gd")
-const PlayerCopy = preload("res://presentation/player_copy.gd")
 var server_branch := 0
 var server_request: Variant = null
 var fork_responses: Dictionary = {}

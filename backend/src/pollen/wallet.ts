@@ -212,6 +212,22 @@ function insertClaim(storage: DurableObjectStorage, key: string, kind: string, a
   storage.sql.exec("INSERT INTO pollen_claims VALUES (?,?,?,?,?)", key, kind, amount, now, JSON.stringify({ schema_version: 1, receipt, detail } satisfies StoredClaim));
 }
 
+/**
+ * Keeps the XP a turn's credit gave beside that turn's stored receipt, once, so the member who reads it later (stageReceipts, a retried claim)
+ * sees the XP with the Pollen. Returns the XP that receipt should carry: the kept one when a retry gave none, else `xp`.
+ * Nothing stored for the turn writes nothing.
+ */
+export function keepClaimXp(storage: DurableObjectStorage, key: string, xp: XpReceipt): XpReceipt {
+  try {
+    const row = storage.sql.exec<{ data: string }>("SELECT data FROM pollen_claims WHERE claim_key=?", key).toArray()[0];
+    if (!row) return xp;
+    const stored = JSON.parse(row.data) as StoredClaim;
+    if (stored.receipt.xp) return xp.gain > 0 ? xp : stored.receipt.xp;
+    if (xp.gain > 0) storage.sql.exec("UPDATE pollen_claims SET data=? WHERE claim_key=?", JSON.stringify({ ...stored, receipt: { ...stored.receipt, xp } }), key);
+  } catch { /* the receipt reads as it was, without the XP */ }
+  return xp;
+}
+
 /** Each first clear of `claim` not paid before, as claim rows; the lines it paid. */
 function payClears(storage: DurableObjectStorage, claim: ClearClaim, now: number, rates: Rates = RATES): ClearLine[] {
   const lines: ClearLine[] = [];

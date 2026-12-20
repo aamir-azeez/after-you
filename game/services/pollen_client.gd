@@ -89,6 +89,10 @@ var solo_levels: Callable
 var solo_tally: RefCounted = null
 var _sending := false
 var _again := false
+## Time.get_ticks_msec() until which a 429 on a claim route holds the queue (0: not held). Memory only; the claims stay queued.
+var _held_until := 0
+## The server's claim routes allow about 5 a minute per player: after a 429 wait its Retry-After, at least this long.
+const RATE_LIMIT_WAIT_MS := 60 * 1000
 
 ## transport(method, path, body) -> response, for tests; else the API's queue.
 func _init(api: Node, scope_source: Callable, transport: Callable = Callable(), store: RefCounted = null) -> void:
@@ -121,7 +125,12 @@ func flush() -> void:
 	if _sending:
 		_again = true
 		return
+	if Time.get_ticks_msec() < _held_until: return
 	_run()
+
+## A claim request answered 429 holds the queue for the server's wait: nothing is dropped, the claims go again at a later flush.
+func _note_rate_limit(answer: Dictionary) -> void:
+	if int(answer.get("status", 0)) == 429: _held_until = Time.get_ticks_msec() + maxi(RATE_LIMIT_WAIT_MS, int(answer.get("retry_after_ms", 0)))
 
 func _run() -> void:
 	_sending = true
@@ -135,6 +144,7 @@ func _run() -> void:
 		if not batch.is_empty():
 			requests += 1
 			var response: Dictionary = await _request(HTTPClient.METHOD_POST, CLAIMS_PATH, {"schema_version": 1, "claims": batch})
+			_note_rate_limit(response)
 			if scope() != context or not _settle_claims(context, batch, response): break
 			continue
 		_queue_solo(context)
@@ -146,6 +156,7 @@ func _run() -> void:
 			var body := {"schema_version": 1, "claims": clears.map(func(entry: Dictionary) -> Dictionary: return entry.claim)}
 			if not tally.is_empty(): body["tally"] = tally
 			var answer: Dictionary = await _request(HTTPClient.METHOD_POST, CLEARS_PATH, body)
+			_note_rate_limit(answer)
 			if scope() != context: break
 			# A 400 names no claim: resend one at a time, and a single claim the server rejects is dropped (settled as refused) so it never blocks the queue behind it.
 			if answer.get("status") == 400 and not clears.is_empty():

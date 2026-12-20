@@ -219,11 +219,40 @@ func _run() -> void:
 	await _identity_race(collection, api, owner, cache)
 	_disk()
 	await _home_entries()
+	await _unreadable_rooms(api, owner)
 	api.queue_free()
 	await process_frame
 	for player: String in [HOST, GUEST, OTHER]: OpenTurnStore.erase_owner(player)
 	print("SHARED REPLAYS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## One saved room this build cannot check (an unknown level, a malformed row) never hides the good ones, and stays in the file.
+func _unreadable_rooms(api: Node, _spent: Boundary) -> void:
+	var owner := Boundary.new()
+	var store := Memory.new()
+	var writer := Collection.new(api, owner.identity, store, OnlineMemory.new())
+	writer.rooms()
+	var made := writer._remember_room(_snapshot(Registry.FIRST_STEPS), true, false)
+	_check(made, "A good room is saved to the index: " + writer.last_error)
+	var scope := "shared-replays:" + HOST + ":index"
+	var rooms: Dictionary = store.values[scope].rooms
+	var good: Dictionary = rooms["chapter:" + ROOM].duplicate(true)
+	var unknown := good.duplicate(true)
+	unknown.room_id = OTHER
+	unknown.chapter_key = "no-such-level@1"
+	var odd := good.duplicate(true)
+	odd.room_id = "T".repeat(22)
+	odd.erase("title")
+	rooms["chapter:" + OTHER] = unknown
+	rooms["chapter:" + str(odd.room_id)] = odd
+	var reader := Collection.new(api, owner.identity, store, OnlineMemory.new())
+	var listed := reader.rooms()
+	_check(listed.size() == 1 and listed[0].room_id == ROOM, "Unreadable saved rooms are left out and the good room still lists")
+	_check(reader.last_error.is_empty() and not reader._cache_hold, "An unreadable saved room does not hold the whole replay list")
+	var extra := "Y".repeat(22)
+	_check(reader._remember_room(_snapshot(Registry.FIRST_STEPS, extra), true, false), "A new room saves beside unreadable ones")
+	var saved: Dictionary = store.values[scope].rooms
+	_check(saved.has("chapter:" + OTHER) and saved.has("chapter:" + str(odd.room_id)) and saved.has("chapter:" + extra) and saved.has("chapter:" + ROOM), "Unreadable rooms stay in the index file when it is saved again")
 
 func _drain_local(collection: RefCounted) -> void:
 	var deadline := Time.get_ticks_msec() + 15000

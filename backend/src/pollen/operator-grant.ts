@@ -1,11 +1,12 @@
 import { ApiError, boundedJson, isObject, unwrap } from "../protocol";
+import { OPERATOR_TARGET, resolveOperatorPlayer } from "../operator-players";
 import { FRUIT_PREFIX, purse } from "./currency";
 import { applyLedger, inLedger, walletBalance } from "./wallet";
 
 /** The most one call may pay of each currency (inclusive). Balances are safe integers, so this never nears an overflow. */
 export const MAX_OPERATOR_GRANT = 1_000_000;
 const GRANT_ID = /^[A-Za-z0-9_-]{8,64}$/;
-const OPERATOR_PATH = /^\/operator\/players\/([A-Za-z0-9_-]{22})\/grant$/;
+const OPERATOR_PATH = new RegExp(`^/operator/players/(${OPERATOR_TARGET})/grant$`);
 export const OPERATOR_GRANT_KIND = "operator_grant";
 export const OPERATOR_GRANT_FRUIT_KIND = "fruitoperator_grant";
 
@@ -41,11 +42,12 @@ export function parseGrant(body: unknown): GrantInput {
   return { grant_id: body.grant_id, pollen, fruits };
 }
 
-/** POST /operator/players/<id>/grant, after requireOperator. One Player request. Null when the path is another one. */
+/** POST /operator/players/<id or username>/grant, after requireOperator. One Player request, plus one index request for a username. Null when the path is another one. */
 export async function routeOperatorGrant(request: Request, path: string, env: Env): Promise<GrantReply | null> {
   const match = OPERATOR_PATH.exec(path);
   if (!match) return null;
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const input = parseGrant(await boundedJson(request, 1024));
-  return unwrap(await env.PLAYERS.getByName(match[1]).operatorGrant(match[1], input));
+  const player = await resolveOperatorPlayer(env, match[1]);
+  return unwrap(await env.PLAYERS.getByName(player).operatorGrant(player, input));
 }

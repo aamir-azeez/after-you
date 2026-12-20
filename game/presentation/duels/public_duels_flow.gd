@@ -20,7 +20,6 @@ const BlockPopup = preload("res://presentation/block_popup.gd")
 const ReportPopup = preload("res://presentation/report_popup.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const ServerSwitches = preload("res://services/server_switches.gd")
-const LeaderboardClient = preload("res://services/leaderboard_client.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 
@@ -95,16 +94,15 @@ func ask_rules(lobby: Dictionary, again := false) -> void:
 	_first_time(func() -> void: flow._refresh())
 
 ## The first-time card over whatever page is in front; `then` runs once the rules are accepted and the switch is on.
-## With the switch on (the default) its Continue only asks for the rules and the name choice: it never sends the
+## With the switch on (the default) its Continue only asks for the rules: it never sends the
 ## switch, so a phone that has not heard the server's word yet can't turn a parent's off back on. Any card shown
 ## counts as the launch's ask, so opening Duels after it asks no more (ask_rules).
 func _first_time(then: Callable) -> void:
 	_rules_asked = true
 	var page: CanvasLayer = flow.screen.overlay() if flow.screen.overlay() != null else flow.screen
-	var name_on: bool = LeaderboardClient.shared(host().api, str(host().api.player_id)).show_name()
 	var continuing := switched_on()
-	page.hold_modal(Sheets.first_time(page.root, name_on, func(show_name: bool) -> void:
-		if await turn_on(show_name, not continuing) and flow.is_open(): then.call(), PlayerCopy.PUBLIC_FIRST_CONTINUE if continuing else PlayerCopy.PUBLIC_TURN_ON))
+	page.hold_modal(Sheets.first_time(page.root, func() -> void:
+		if await turn_on(not continuing) and flow.is_open(): then.call(), PlayerCopy.PUBLIC_FIRST_CONTINUE if continuing else PlayerCopy.PUBLIC_TURN_ON))
 
 ## The safety answers that stop a turn-on until the rules are read again: the rules refused, or a safety
 ## reply this phone could not read (safety_client.gd). Each gets the rules card rather than only a toast.
@@ -179,16 +177,16 @@ func _accept_rules(held: Array, safety: RefCounted, accepted: Array) -> void:
 	accepted[0] = true
 	card.close()
 
-## Turns the switch on: the community rules first when not accepted (the rules card), then the name choice and
-## the switch (`set_switch` false: the rules and the name only). False when it did not go through (said in a toast).
-func turn_on(show_name: Variant = null, set_switch := true) -> bool:
+## Turns the switch on: the community rules first when not accepted (the rules card), then the
+## switch (`set_switch` false: the rules only). False when it did not go through (said in a toast).
+func turn_on(set_switch := true) -> bool:
 	if _turning_on or OfflineHold.refuse(host()._toast): return false
 	_turning_on = true
-	var done := await _turn_on(show_name, set_switch)
+	var done := await _turn_on(set_switch)
 	_turning_on = false
 	return done
 
-func _turn_on(show_name: Variant, set_switch: bool) -> bool:
+func _turn_on(set_switch: bool) -> bool:
 	var safety := _safety()
 	if safety == null: return _say(PlayerCopy.DUELS_ACTION_FAILED)
 	var checked: bool = await safety.check_terms()
@@ -196,9 +194,6 @@ func _turn_on(show_name: Variant, set_switch: bool) -> bool:
 	# Not accepted, or a safety reply this phone could not read: the rules card, whose Accept and join asks afresh.
 	if not checked or not safety.terms_accepted:
 		if not await _rules_entry(safety): return false
-	if show_name is bool:
-		var names: RefCounted = LeaderboardClient.shared(host().api, str(host().api.player_id))
-		if names.show_name() != show_name or not names.choice_known(): names.set_show_name(show_name)
 	if not set_switch: return true
 	var answer: Dictionary = await client().set_on(true)
 	if not answer.get("ok", false): return _say(_failure_text(answer))
@@ -275,6 +270,14 @@ func befriend_seat(view: Dictionary, seat: int) -> bool:
 	if answer.get("ok", false): _befriended["%s|%d" % [view.duel_id, seat]] = true
 	host()._toast(PlayerCopy.PUBLIC_FRIEND_SENT if answer.get("ok", false) else _failure_text(answer))
 	return bool(answer.get("ok", false))
+
+## The overview's Add friend for the stranger in `seat` of the duel `board`/`duel_id`: "" once the request went, else the
+## words for the refusal (a toast comes from the page, not from here).
+func befriend_line(board: String, duel_id: String, seat: int) -> String:
+	var answer: Dictionary = await client().befriend(board, duel_id, seat)
+	if not answer.get("ok", false): return _failure_text(answer)
+	_befriended["%s|%d" % [duel_id, seat]] = true
+	return ""
 
 ## Whether a request to the stranger in `seat` of this duel already went.
 func friend_sent(view: Dictionary, seat: int) -> bool:

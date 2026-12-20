@@ -7,43 +7,39 @@ import { forgetDuelParty } from "../duels/erase";
 import { publicDuelsOn, relabelPlayer } from "../duels/public-routes";
 import { dropRunCopies } from "../duels/their-run-sweep";
 import { errorCode, logWarning } from "../log";
-import { ApiError } from "../protocol";
 
 /**
- * A player's name on the boards that hold a run of theirs. Names show only
- * when both players of a run chose to show theirs (board.ts shownNames).
+ * A player's name on the boards that hold a run of theirs. A pair's names show
+ * when both players have one (board.ts shownNames).
  */
 const BOARD_CONCURRENCY = 4;
 
 /**
- * Applies the player's choice (or, with `show` undefined, their current one)
- * and their current shown name to the boards their LeaderboardMember lists,
+ * Applies the player's current shown name to the boards their LeaderboardMember lists,
  * under a new revision. Returns their settings.
- * Requests: 1 (Member) + 1 (Player, only while showing and on a board) + 1 per board listed.
+ * Requests: 1 (Member) + 1 (Player, on a board or in public duels) + 1 per board listed.
  */
-export async function syncMemberName(env: Env, playerId: string, show?: boolean): Promise<MemberState> {
-  const { quiet, ...state } = await env.LEADERBOARD_MEMBERS.getByName(playerId).touch(show);
-  // Nothing was done (member.ts touch): retryable, so the phone keeps its choice pending and sends it again.
-  if (quiet) throw new ApiError(429, "rate_limited");
+export async function syncMemberName(env: Env, playerId: string): Promise<MemberState> {
+  const state = await env.LEADERBOARD_MEMBERS.getByName(playerId).touch();
   if (state.erased) return state;
-  // The same choice names the player to strangers in public duels (duels/public-routes.ts): their seats take the new label.
+  // The same name labels the player to strangers in public duels (duels/public-routes.ts): their seats take the new label.
   const publicDuels = publicDuelsOn(env);
   if (!state.boards.length && !publicDuels) return state;
-  const name = state.show_name ? shownName(await env.PLAYERS.getByName(playerId).publicDisplayName(playerId)) : null;
+  const name = shownName(await env.PLAYERS.getByName(playerId).publicDisplayName(playerId));
   if (publicDuels) await relabelPlayer(env, playerId, name, Date.now()).catch(error => logWarning("public_label_sync_failed", { code: errorCode(error) }));
   await pooled(state.boards, BOARD_CONCURRENCY, async board => {
-    const answer = await env.LEADERBOARD_BOARDS.getByName(board).setMember(board, playerId, state.show_name, name, state.revision);
+    const answer = await env.LEADERBOARD_BOARDS.getByName(board).setMember(board, playerId, name, state.revision);
     if (answer.changed) await storeView(answer.view);
   });
   return state;
 }
 
-/** Whether a member record ever changed: a blank one shows no name and is on no board. */
+/** Whether a member record ever changed: a blank one is on no board. */
 function known(state: MemberState): boolean { return !state.erased && (state.revision > 0 || state.boards.length > 0); }
 
 /**
  * syncMemberName only for a player whose member record ever changed. A blank
- * member shows no name anywhere, so there is nothing to take off; it costs one
+ * member is on no board and in no duel, so there is nothing to tell; it costs one
  * read and stores nothing, so a later deletion while leaderboards are off
  * still leaves no erased mark.
  */

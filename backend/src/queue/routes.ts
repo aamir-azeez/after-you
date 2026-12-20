@@ -17,7 +17,8 @@ import type { PollenMember } from "../pollen/turn-facts";
 import type { LiveHint } from "../live";
 import type { ChapterAdapter } from "../v2/chapter-types";
 import { onceMore, withEnergy } from "../duels/energy-charge";
-import { addPublicRefs, joiners, publicDuelsOn, seenName, type Seated } from "../duels/public-routes";
+import { shownName } from "../display-names";
+import { addPublicRefs, joiners, publicDuelsOn, type Seated } from "../duels/public-routes";
 import { duelsAt, party, recentStarts } from "../duels/routes";
 import { leaveHold } from "../public-match-rules";
 import { newPublicDuel } from "../duels/public";
@@ -343,13 +344,13 @@ async function make(env: Env, mode: QueueMode, proposal: QueueProposal, now: num
     if (lock.length) return { kind: "release", note: { lock } };
   }
   const seated = rows.map(row => row.seated), facts = await matchFacts(env, ids);
-  return mode === "duel" ? makeDuel(env, proposal, adapter, seated, facts, now) : makeRoom(env, proposal, adapter, seated, facts, waitUntil);
+  return mode === "duel" ? makeDuel(env, proposal, adapter, seated, facts, now) : makeRoom(env, proposal, adapter, facts, waitUntil);
 }
 
 type MatchFacts = { friends: (a: string, b: string) => boolean; names: (string | null)[] };
 /**
  * Who of a match's players are friends (accepted both ways) and each one's stored name, in the order of `ids`: one
- * Player request per player (Player.matchFacts), which also stands in for the name read a shown player always cost.
+ * Player request per player (Player.matchFacts), which also stands in for a name read.
  * A read that fails counts as no one's friend and no name, so it can only show less.
  */
 async function matchFacts(env: Env, ids: readonly string[]): Promise<MatchFacts> {
@@ -363,7 +364,7 @@ async function matchFacts(env: Env, ids: readonly string[]): Promise<MatchFacts>
 async function makeDuel(env: Env, proposal: QueueProposal, adapter: ChapterAdapter, seated: Seated[], facts: MatchFacts, now: number): Promise<Made> {
   const ids = proposal.players, duelId = proposal.match_id;
   // Seat labels are what strangers see; a friend sees a friend by id (known), as in a friend duel (duels/routes.ts knownAcross).
-  const labels = ids.map((_, index) => seenName(false, seated[index].member, facts.names[index]));
+  const labels = ids.map((_, index) => shownName(facts.names[index]));
   const parties = proposal.entries.filter(entry => entry.players.length === 2).map(entry => knownKey(entry.players[0], entry.players[1]));
   const friends = ids.flatMap((a, i) => ids.slice(i + 1).filter(b => facts.friends(a, b)).map(b => knownKey(a, b)));
   const duel: Duel = newPublicDuel({ duel_id: duelId, board: proposal.board, chapter: { ...adapter.key }, steps: adapter.stages.length, players: ids, labels,
@@ -377,13 +378,13 @@ async function makeDuel(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   return { kind: "made", made: { duel_id: duelId }, at: made.updated_ms };
 }
 
-async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapter, seated: Seated[], facts: MatchFacts, waitUntil?: WaitUntil): Promise<Made> {
+async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapter, facts: MatchFacts, waitUntil?: WaitUntil): Promise<Made> {
   const [host, guest] = proposal.players, roomId = await inviteRoomId(proposal.invite, 2);
-  // Friends play it as a friend room; a stranger sees the other's name only while they show it (seenName).
-  const known = facts.friends(host, guest), shown = seated.map(row => row.member.show_name);
-  const labels = [0, 1].map(index => seenName(false, seated[index].member, facts.names[index]));
-  // The room's copy of each name the partner may see, from the start (later turns keep it current); none for one they may not.
-  const nameFor = (index: number): string | undefined => flags.displayNames(env) ? seenName(known, seated[index].member, facts.names[index]) ?? undefined : undefined;
+  // Friends play it as a friend room; a stranger sees the other's name too.
+  const known = facts.friends(host, guest);
+  const labels = [0, 1].map(index => shownName(facts.names[index]));
+  // The room's copy of each name the partner sees, from the start (later turns keep it current).
+  const nameFor = (index: number): string | undefined => flags.displayNames(env) ? labels[index] ?? undefined : undefined;
   const hostPlayer = env.PLAYERS.getByName(host), guestPlayer = env.PLAYERS.getByName(guest);
   const capped = (id: string, code: string): Made => ({ kind: "release", note: code === "room_limit_reached" ? { pause: [id] } : code === "identity_unavailable" ? { drop: [id] } : {} });
   const guestLink = await reserveWithinRoomLimit(env, guest, settled => guestPlayer.addRoom({ room_id: roomId, invite_code: "", host: false, api_version: 2 }, settled), settleFromRoomIndex, waitUntil);
@@ -392,7 +393,7 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   const intent = await reserveWithinRoomLimit(env, host, settled => hostPlayer.reserveChapterRoom(`queue-${proposal.match_id}`, { room_id: roomId, invite_code: proposal.invite, host: true, api_version: 2 }, { ...adapter.key }, undefined, settled), settleFromRoomIndex, waitUntil);
   if (!intent.ok) { await guestPlayer.removeRoom(roomId, 2); return capped(host, intent.code); }
   const room = env.ROOMS_V2.getByName(roomId);
-  const made = await room.initialize(roomId, host, proposal.invite, intent.value.chapter, intent.value.simulation_version, undefined, nameFor(0), undefined, undefined, undefined, false, proposal.masks, { known, shown });
+  const made = await room.initialize(roomId, host, proposal.invite, intent.value.chapter, intent.value.simulation_version, undefined, nameFor(0), undefined, undefined, undefined, false, proposal.masks, { known });
   // The guest picked this level from the ones their app plays, so they play the rules it pins.
   const joined = made.ok ? await room.join(guest, proposal.invite, [intent.value.simulation_version ?? adapter.simulation_version], false, nameFor(1)) : made;
   if (!joined.ok) {

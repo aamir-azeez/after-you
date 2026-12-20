@@ -250,10 +250,6 @@ func _service_with(provider: RefCounted, name: String, boards: bool = true) -> N
 	service.set("_player_key", KEY_A)
 	return service
 
-## The player's "Show my name on leaderboards", as the shared client holds it.
-func _choose_name(client: RefCounted, show: bool) -> void:
-	client._choice = {"show": show, "pending": false, "synced": true}
-
 func _service() -> void:
 	Runs.use_path(_dir.path_join("runs.json"))
 	var api := FakeApi.new()
@@ -267,23 +263,14 @@ func _service() -> void:
 	Runs._data[OWNER] = [run]
 	Runs._loaded = true
 	_check(Runs.runs_of(OWNER).size() == 1, "The test's run is this player's")
-	# Without a shared client of this player, the name choice comes from the phone's file.
-	var choices := _dir.path_join("names.json")
-	AtomicFile.write_text(choices, JSON.stringify({OWNER: {"show": true, "pending": false, "synced": true}, "x_synthetic_player_00c": {"show": false, "pending": false, "synced": true}}))
-	_check(LeaderboardClient.name_shown(OWNER, choices) and not LeaderboardClient.name_shown("x_synthetic_player_00c", choices) and not LeaderboardClient.name_shown("", choices), "The name choice reads from the file when no client holds it")
 	_check(LeaderboardClient.kept_for("x_synthetic_player_00c").is_empty() and LeaderboardClient.kept_for(OWNER).get(RELAY, {}).get("view") == full, "Kept boards come only from this player's client, and asking makes none")
 
-	# Name hidden: judged and kept, nothing posted.
-	_choose_name(client, false)
 	var provider := FakeProvider.new()
 	var service := _service_with(provider, "names")
 	_check(service.boards_offered() and service.board_offered(RELAY), "The boards are offered while the server says so")
+	# The best posts once; a second pass posts nothing, and the verdict is kept.
 	await service.post_boards()
-	_check(provider.posts.is_empty(), "Nothing goes up while the player hides their name")
-	_check(Store.new(_dir.path_join("names-boards.json")).judged.get(run.entry_id) == Policy.GO, "The verdict is kept anyway")
-	# Turning the name on posts the best once; a second pass posts nothing.
-	_choose_name(client, true)
-	await service.post_boards()
+	_check(Store.new(_dir.path_join("names-boards.json")).judged.get(run.entry_id) == Policy.GO, "The verdict is kept")
 	_check(provider.posts == [["afteryou.relay_isles.v3", Policy.hundredths(slow_ticks)]], "The best goes up once, in hundredths, on the Game Center id: %s" % [provider.posts])
 	await service.post_boards()
 	_check(provider.posts.size() == 1, "The same best never goes again")

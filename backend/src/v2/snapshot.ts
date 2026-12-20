@@ -395,6 +395,7 @@ async function historyAttemptsContent(rows: Row[], room: Record<string, unknown>
     need(await attemptLink(key, position, previous, r.digest, r.byte_length) === r.link, "history_chain_mismatch");
     // A room replay transfer v1 compacted keeps only stubs; its manifest already pins every row's hashes.
     if (r.state === "held" && room.replay_transfer_version !== 1) {
+      // A strangers' room (public-room.ts) builds its blobs with seat names (history-blob.ts roleNames), but a restore drops its public-room tables, so such a chain cannot be restored: it fails here, not later as a 500 on download.
       let blob;
       try { blob = blobFromRows(key, position, turnRows as never, pairRows as never); } catch { throw new SnapshotError("history_rows_mismatch"); }
       need(blob, "history_rows_mismatch");
