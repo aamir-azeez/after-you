@@ -15,6 +15,8 @@ const INK := Color("21403a")
 const TAIL_NONE := 0
 const TAIL_DOWN := 1
 const TAIL_LEFT := 2
+## Under what it speaks of (a line on a row of its own under the friend's avatar): the tail on the top edge, over the avatar.
+const TAIL_UP := 3
 const POP_SECONDS := 0.22
 ## A following bubble's process priority: after every camera writer (end_reactions.gd FOLLOW_PRIORITY).
 const FOLLOW_PRIORITY := 200
@@ -81,10 +83,20 @@ func _fit() -> void:
 			_wrapped = true
 			_measure()
 	var body := Vector2(_pad.x * 2.0 + _dot + 8.0 + _text_size.x, _pad.y * 2.0 + maxf(float(font_size) * 1.2, _text_size.y))
-	custom_minimum_size = body + (Vector2(0, _reach) if tail == TAIL_DOWN else Vector2(_reach, 0) if tail == TAIL_LEFT else Vector2.ZERO)
+	custom_minimum_size = body + (Vector2(0, _reach) if tail in [TAIL_DOWN, TAIL_UP] else Vector2(_reach, 0) if tail == TAIL_LEFT else Vector2.ZERO)
 	size = custom_minimum_size
-	pivot_offset = Vector2(size.x * 0.5, size.y) if tail == TAIL_DOWN else Vector2(0, size.y * 0.5)
+	pivot_offset = Vector2(size.x * 0.5, size.y) if tail == TAIL_DOWN else Vector2(_up_x(), 0) if tail == TAIL_UP else Vector2(0, size.y * 0.5)
 	queue_redraw()
+
+## Changes which edge the tail is on, and refits.
+func set_tail(kind: int) -> void:
+	if tail == kind: return
+	tail = kind
+	_fit()
+
+## Where an upward tail points: over the friend's avatar, at the row's left.
+func _up_x() -> float:
+	return minf(size.x * 0.5, 30.0)
 
 func _measure() -> void:
 	_pad = Vector2(font_size * 0.7, font_size * 0.4)
@@ -127,9 +139,12 @@ static func fit_in(row: BoxContainer, bubble: Control, spill: bool = false) -> v
 		if not spill or not parent is VBoxContainer or bubble.get_parent() == null: return
 		var overflows := bubble.custom_minimum_size.x > room + 0.5
 		if overflows:
+			bubble.set_tail(TAIL_UP)
 			bubble.fit_width(width)
 			if not below: _move_below.call_deferred(row, bubble)
-		elif below: _move_back.call_deferred(row, bubble)
+		elif below:
+			bubble.set_tail(TAIL_LEFT)
+			_move_back.call_deferred(row, bubble)
 	row.resized.connect(refit)
 	refit.call_deferred()
 
@@ -164,6 +179,7 @@ func _body() -> Rect2:
 	match tail:
 		TAIL_DOWN: return Rect2(Vector2.ZERO, Vector2(size.x, size.y - _reach))
 		TAIL_LEFT: return Rect2(Vector2(_reach, 0), Vector2(size.x - _reach, size.y))
+		TAIL_UP: return Rect2(Vector2(0, _reach), Vector2(size.x, size.y - _reach))
 	return Rect2(Vector2.ZERO, size)
 
 func _draw() -> void:
@@ -175,6 +191,9 @@ func _draw() -> void:
 	if tail == TAIL_DOWN:
 		var x := size.x * 0.5
 		points = PackedVector2Array([Vector2(x - _reach * 0.8, body.end.y - 1.0), Vector2(x, size.y - 1.5), Vector2(x + _reach * 0.8, body.end.y - 1.0)])
+	elif tail == TAIL_UP:
+		var x := _up_x()
+		points = PackedVector2Array([Vector2(x - _reach * 0.8, body.position.y + 1.0), Vector2(x, 1.5), Vector2(x + _reach * 0.8, body.position.y + 1.0)])
 	elif tail == TAIL_LEFT:
 		var y := size.y * 0.5
 		points = PackedVector2Array([Vector2(body.position.x + 1.0, y - _reach * 0.8), Vector2(1.5, y), Vector2(body.position.x + 1.0, y + _reach * 0.8)])
@@ -183,7 +202,7 @@ func _draw() -> void:
 		draw_colored_polygon(points, FILL)
 		draw_polyline(PackedVector2Array([points[0], points[1], points[2]]), EDGE, 3.0, true)
 		# The tail's base hides the body's edge between its two corners, and stops short of them.
-		var inset := Vector2(2.5, 0) if tail == TAIL_DOWN else Vector2(0, 2.5)
+		var inset := Vector2(2.5, 0) if tail in [TAIL_DOWN, TAIL_UP] else Vector2(0, 2.5)
 		draw_line(points[0] + inset, points[2] - inset, FILL, 3.0)
 	var dot_center := Vector2(body.position.x + _pad.x + _dot * 0.5, body.get_center().y)
 	draw_circle(dot_center, _dot * 0.5 + 1.5, EDGE)
