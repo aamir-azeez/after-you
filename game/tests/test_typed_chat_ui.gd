@@ -276,6 +276,8 @@ func _drawer() -> void:
 	flow.status = {"age_set": true, "strangers": true, "restricted": {"until": 1.9e12, "reason": "filter"}}
 	drawer.apply_mode()
 	_check(not drawer.field.input.visible, "A pause shows its reason in the drawer too")
+	await process_frame
+	_check(drawer.get_node("DrawerPanel").size.x <= drawer.panel_width() + 8.0 and drawer.get_node("DrawerPanel").get_combined_minimum_size().x <= drawer.panel_width(), "A paused drawer keeps its width: the reason wraps")
 	flow.status = {"age_set": true, "strangers": true, "restricted": {}}
 	TypedChat.absorb(ROOM, _view([], "strangers"))
 	drawer.apply_mode()

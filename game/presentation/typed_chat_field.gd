@@ -33,6 +33,8 @@ var _paused: PanelContainer
 var _paused_label: Label
 var _paused_date: Label
 var _shield: Control
+var _look: StyleBoxFlat
+var _narrow := false
 var _font: FontVariation
 var _busy := false
 var mode := Rules.MODE_FIELD
@@ -69,7 +71,8 @@ func _init(placeholder: String = "", field_side: float = 60.0, size_px: int = 26
 	input.add_theme_color_override("font_placeholder_color", Color(0.13, 0.25, 0.23, 0.5))
 	input.add_theme_color_override("caret_color", ChatBubble.INK)
 	input.add_theme_color_override("selection_color", Color("a6d9c4"))
-	var look := ControlTheme.rounded(Color("fff6e2"), int(side * 0.5), ChatBubble.EDGE)
+	_look = ControlTheme.rounded(Color("fff6e2"), int(side * 0.5), ChatBubble.EDGE)
+	var look := _look
 	look.content_margin_left = side * 0.4
 	look.content_margin_right = side * 0.4 + 6.0
 	for state in ["normal", "focus", "read_only"]: input.add_theme_stylebox_override(state, look)
@@ -216,12 +219,23 @@ func set_mode(new_mode: String, restricted: Dictionary = {}) -> void:
 		hide_calm()
 		var restricted_now := new_mode == Rules.MODE_RESTRICTED
 		_paused_label.text = Rules.paused_line(restricted) if restricted_now else PlayerCopy.TYPED_QUICK_ONLY
-		_paused_date.get_parent().visible = restricted_now
+		_paused_date.get_parent().visible = restricted_now and not _narrow
 		_paused_date.text = Rules.back_on(restricted) if restricted_now else ""
+		# A narrow home has no room for the date chip beside the reason: the date ends the reason's own words.
+		if _narrow and restricted_now: _paused_label.text += " " + _paused_date.text + "."
 		_paused.get_child(0).get_child(0).queue_redraw()
 
 func set_shield(on: bool) -> void:
 	_shield.visible = on and mode == Rules.MODE_FIELD
+	# The words end before the shield, never under it.
+	_look.content_margin_right = side * 0.4 + 6.0 + (44.0 if _shield.visible else 0.0)
+
+## A narrow home (the drawer): the paused reason wraps at the room it has instead of asking for its full line.
+func narrow() -> void:
+	_narrow = true
+	_paused_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_paused_label.custom_minimum_size.x = 120.0
+	_paused.custom_minimum_size.y = 0.0
 
 func set_placeholder(text: String) -> void:
 	input.placeholder_text = text
@@ -264,7 +278,7 @@ func _submit() -> void:
 
 ## What a tap on the paused field says: the reason and, for a pause, when it ends.
 func paused_note() -> String:
-	return _paused_label.text if mode == Rules.MODE_QUICK_ONLY else "%s %s." % [_paused_label.text, _paused_date.text]
+	return _paused_label.text if mode == Rules.MODE_QUICK_ONLY or _narrow else "%s %s." % [_paused_label.text, _paused_date.text]
 
 ## The send's answer: sent clears the field; a refusal keeps the text and says why in one calm line.
 func finish(ok: bool, line: String = "") -> void:

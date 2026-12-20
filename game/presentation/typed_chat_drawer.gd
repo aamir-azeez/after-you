@@ -82,6 +82,8 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	_scroll.add_child(_list)
 	field = Field.new(PlayerCopy.TYPED_WRITE_TO % (partner if not partner.is_empty() else "your friend"), 72.0, 26)
 	column.add_child(field)
+	field.narrow()
+	_panel.clip_contents = true
 	field.submitted.connect(_send)
 	field.shield_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(PlayerCopy.TYPED_SHIELD_TOAST))
 	field.paused_tapped.connect(func() -> void: if flow.toast.is_valid(): flow.toast.call(field.paused_note()))
