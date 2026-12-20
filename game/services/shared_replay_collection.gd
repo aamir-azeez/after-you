@@ -51,6 +51,8 @@ var _epoch := -1
 var _generation := 0
 var _busy := false
 var _rooms: Dictionary = {}
+## Saved rooms this build cannot check, kept in the index file but never listed (_usable_rooms).
+var _held_rooms: Dictionary = {}
 ## Each room's last server update in Unix seconds, kept beside the index in
 ## its own scope so the index and the replay entries keep their exact shape.
 var _times: Dictionary = {}
@@ -104,6 +106,7 @@ func invalidate_identity() -> void:
 	_owner = ""
 	_epoch = -1
 	_rooms.clear()
+	_held_rooms.clear()
 	_times.clear()
 	_times_loaded = false
 	_remote_rows.clear()
@@ -332,10 +335,13 @@ func _ready_owner(load_index: bool = true) -> bool:
 		if not value is Dictionary or value.size() != 3 or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("owner"), _owner) or not value.get("rooms") is Dictionary or value.rooms.size() > 256:
 			return _hold(PlayerCopy.SHARED_REPLAY_COLLECTION_B8854381546B)
 		var kept: Dictionary = _without_retired(value.rooms)
-		for key: Variant in kept:
-			if not key is String or not _valid_room(kept[key], _owner) or key != _room_key(kept[key]): return _hold(PlayerCopy.SHARED_REPLAY_COLLECTION_62B26750A2CB)
 		if kept.size() != value.rooms.size(): _forget_retired(value.rooms, kept)
-		_rooms = _chapter_rooms(kept)
+		# One room this build cannot check (a newer app's, an odd row) never hides the others: it stays in the file, unlisted.
+		var usable := _usable_rooms(kept, _owner)
+		_held_rooms = {}
+		for key: Variant in kept:
+			if not usable.has(key): _held_rooms[key] = kept[key]
+		_rooms = _chapter_rooms(usable)
 	_index_loaded = true
 	return true
 
@@ -595,10 +601,7 @@ static func verify_keepsake_snapshot(source: Dictionary) -> Dictionary:
 		var value: Variant = loaded.get("value") if loaded.get("found", false) else {"schema_version": 1, "owner": source.owner, field: {}}
 		if not value is Dictionary or value.size() != 3 or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("owner"), source.owner) or not value.get(field) is Dictionary or value[field].size() > (256 if field == "rooms" else 65): return {"ok": false, "ids": []}
 		if field == "rooms":
-			var kept: Dictionary = _without_retired(value.rooms)
-			for key: Variant in kept:
-				if not key is String or not _valid_room(kept[key], source.owner) or key != _room_key(kept[key]): return {"ok": false, "ids": []}
-			return {"ok": true, "ids": [], "rooms": kept}
+			return {"ok": true, "ids": [], "rooms": _usable_rooms(_without_retired(value.rooms), source.owner)}
 		entries = value.entries
 	else:
 		entries = source.entries
@@ -711,7 +714,7 @@ func _remember_room(snapshot: Dictionary, verified: bool = false, cache_pairs: b
 	if not _rooms.has(key) and _rooms.size() >= 256: return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_84B86110B572)
 	var next := _rooms.duplicate(true)
 	next[key] = room
-	if not Typed.same(next, _rooms) and not _store.save_scope(_scope("index"), {"schema_version": 1, "owner": _owner, "rooms": next}): return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_E2EA0728968C)
+	if not Typed.same(next, _rooms) and not _store.save_scope(_scope("index"), {"schema_version": 1, "owner": _owner, "rooms": _with_held(next)}): return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_E2EA0728968C)
 	_rooms = next
 	_remember_time(key, snapshot)
 	# A finished together run, for the leaderboard screen's "Your best" (services/leaderboard_runs.gd).
@@ -960,6 +963,19 @@ static func _without_retired(rooms: Dictionary) -> Dictionary:
 		if room is Dictionary and room.get("family") == "chapter" and Registry.retired_key(str(room.get("chapter_key", ""))): continue
 		kept[key] = room
 	return kept
+
+## `rooms` with only the rooms that pass _valid_room under their own key.
+static func _usable_rooms(rooms: Dictionary, owner: String) -> Dictionary:
+	var usable: Dictionary = {}
+	for key: Variant in rooms:
+		if key is String and _valid_room(rooms[key], owner) and key == _room_key(rooms[key]): usable[key] = rooms[key]
+	return usable
+
+## `rooms` plus the held ones, for a save of the index.
+func _with_held(rooms: Dictionary) -> Dictionary:
+	var all := _held_rooms.duplicate(true)
+	all.merge(rooms, true)
+	return all
 
 ## Saves the index without the retired rooms and removes their cached replays and removal markers. A failed save keeps
 ## them in the file; the next load drops them again.

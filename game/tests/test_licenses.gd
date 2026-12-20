@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Changelog = preload("res://services/changelog.gd")
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const Catalog = preload("res://services/licenses.gd")
@@ -186,6 +187,7 @@ func _run() -> void:
 	saves.data.settings.haptics = false
 	# A save from a launch after the one-time settings change (LocalSave.settle_settings), so startup writes nothing.
 	saves.data[Storage.SETTINGS_MIGRATION_KEY] = Storage.SETTINGS_MIGRATION
+	saves.data[Changelog.TIP_KEY] = Changelog.current_version()  # the What's new tip already shown, so startup writes nothing
 	_check(saves.flush(), "The isolated test save is prepared")
 	var disk_before := FileAccess.get_file_as_string(path)
 	var viewport := SubViewport.new()

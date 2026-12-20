@@ -9,8 +9,8 @@ import type { PairLooks } from "./run-looks";
  * board has no Our run until the owner's next run there. A board with none offers no race against Our run.
  *
  * The run shows as the pair it is: both pips in the looks they finished in, and their names under the board's own
- * rule (both players show their names on boards, else "Our run"), from `names` and `looks` here, kept with the run and
- * changed with each player's name choice as a ranked row's are.
+ * rule (both players have a name, else "Our run"), from `names` and `looks` here, kept with the run and
+ * changed with each player's name as a ranked row's are.
  *
  * A faster owner run replaces the one row whole, its replay copy with it, so at most one copy is ever kept. A ranked
  * row of the same run keeps its own top 10 replay as before, and a race already started plays from the copy its

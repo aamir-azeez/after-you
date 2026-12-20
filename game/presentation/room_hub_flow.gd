@@ -747,6 +747,8 @@ func _queue_join(keys: Array, control: Control) -> void:
 	if changing.is_empty() and DuelEnergy.shared().empty_now(server, me):
 		message(PlayerCopy.QUEUE_ENERGY_OUT)
 		return
+	if changing.is_empty() and not await host.display_name_flow.require_username(screen.page_root()): return
+	if not is_open() or host.mode != MODE_ROOMS: return
 	var hub := screen
 	await _tap(control, "...", Callable(), "", func() -> void:
 		var answer: Dictionary

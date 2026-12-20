@@ -307,10 +307,10 @@ func _pages() -> void:
 	var blocked := [0]
 	var friend := _page(client, FRIEND, keys, func(made: CanvasLayer) -> void:
 		made.name_for = func(given: String) -> String: return "Sunny" if given == "Finn" else given
-		made.add_friend = func() -> bool:
+		made.add_friend = func() -> String:
 			added[0] += 1
 			await process_frame
-			return true
+			return "" if added[0] == 2 else "Their friend list is full right now."
 		made.block_player = func() -> String:
 			blocked[0] += 1
 			await process_frame
@@ -325,10 +325,19 @@ func _pages() -> void:
 	_check(friend.find_child("ProfileShare", true, false) == null and friend.find_child("ProfileBlock", true, false) != null and friend.find_child("ProfileReport", true, false) != null, "Block and Report sit under it")
 	var add: Button = friend.find_child("ProfileAddFriend", true, false)
 	_check(add != null and friend.find_child("ProfileFriends", true, false) == null, "A player who is not a friend has Add friend")
+	var said: Array = []
+	friend.notice.connect(func(text: String, _news: bool) -> void: said.append(text))
 	add.pressed.emit()
 	add.pressed.emit()
 	await _settle()
-	_check(added[0] == 1 and friend.is_friend and friend.find_child("ProfileFriends", true, false) != null and friend.find_child("ProfileAddFriend", true, false) == null, "Add friend sends once, and the button turns into Friends")
+	_check(added[0] == 1 and said == ["Their friend list is full right now."] and friend.find_child("ProfileAddFriend", true, false) != null, "A refused Add friend says why through a toast and the button stays")
+	said.clear()
+	friend.find_child("ProfileAddFriend", true, false).pressed.emit()
+	await _settle()
+	_check(added[0] == 2 and friend.request_sent and said == [PlayerCopy.ROOM_ADD_FRIEND_SENT_PLAIN] and friend.find_child("ProfileRequestSent", true, false) != null and friend.find_child("ProfileAddFriend", true, false) == null, "Add friend sends once, and the button turns into Request sent")
+	friend.is_friend = true
+	friend._render()
+	_check(friend.find_child("ProfileFriends", true, false) != null and friend.find_child("ProfileRequestSent", true, false) == null, "A friend reads Friends")
 	friend.find_child("ProfileBlock", true, false).pressed.emit()
 	await _settle()
 	_check(blocked[0] == 0 and friend.find_child("BlockPopupCard", true, false) != null, "Block asks first")

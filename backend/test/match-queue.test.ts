@@ -841,7 +841,7 @@ describe("the match queue", () => {
       JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_member WHERE id=1").one().data) as { public_reports?: { from: string }[]; public_warned_at?: number; public_strikes?: { n: number } });
     const setPause = (account: Account, until: number) => runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(account.player_id), async (_, ctx) => {
       const row = JSON.parse(ctx.storage.sql.exec<{ data: string }>("SELECT data FROM lb_member WHERE id=1").toArray()[0]?.data ?? "{}") as Record<string, unknown>;
-      ctx.storage.sql.exec("INSERT OR REPLACE INTO lb_member VALUES (1,?)", JSON.stringify({ schema_version: 1, show_name: false, boards: [], revision: 0, ...row, public_paused: true, public_until: until }));
+      ctx.storage.sql.exec("INSERT OR REPLACE INTO lb_member VALUES (1,?)", JSON.stringify({ schema_version: 1, boards: [], revision: 0, ...row, public_paused: true, public_until: until }));
     });
     const report = (reporter: Account, roomId: string) => call("/v1/safety/report", "POST", reporter, { schema_version: 1, room_family: "relay", room_id: roomId, idempotency_key: crypto.randomUUID(), reason: "harassment", photo: null });
 

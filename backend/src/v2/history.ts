@@ -1,5 +1,5 @@
 import { ApiError } from "../protocol";
-import { ZERO_LINK, attemptBlob, attemptLink, blobBytes, lastStage, type AttemptRoom } from "./history-blob";
+import { ZERO_LINK, attemptBlob, attemptLink, blobBytes, lastStage, type AttemptRoom, type Members } from "./history-blob";
 import { bytesDigest } from "../blob-codec";
 import { historyPresent, initializeHistory } from "./storage-schema";
 
@@ -69,10 +69,10 @@ export function finishedAttempts(branch: number, complete: boolean): number { re
  * change, so a lazily built record equals one built when the attempt finished.
  * Nothing is written; `fresh` lists the new records and their canonical bytes.
  */
-export async function historyChain(storage: DurableObjectStorage, room: AttemptRoom, finished: number): Promise<{ records: AttemptRecord[]; fresh: { record: AttemptRecord; bytes: Uint8Array }[] }> {
+export async function historyChain(storage: DurableObjectStorage, room: AttemptRoom, finished: number, who?: Members): Promise<{ records: AttemptRecord[]; fresh: { record: AttemptRecord; bytes: Uint8Array }[] }> {
   const records = storedAttempts(storage).slice(0, finished), fresh: { record: AttemptRecord; bytes: Uint8Array }[] = [];
   for (let position = records.length; position < finished; position++) {
-    const blob = attemptBlob(storage, room, position);
+    const blob = attemptBlob(storage, room, position, who);
     if (!blob) throw new ApiError(409, "history_rows_offloaded");
     const bytes = blobBytes(blob), hash = await bytesDigest(bytes);
     const record: AttemptRecord = { schema_version: 1, position, branch: position, digest: hash,

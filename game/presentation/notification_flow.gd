@@ -47,6 +47,7 @@ const InGameModal = preload("res://presentation/in_game_modal.gd")
 const QueueClient = preload("res://services/queue_client.gd")
 const RefreshClock = preload("res://services/refresh_schedule.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
+const InGameNotices = preload("res://services/in_game_notices.gd")
 var host: Node
 ## A tapped alert that could not open waits until this time before another try.
 var route_retry_ms := 0
@@ -68,6 +69,9 @@ var _match_check_ms := 0
 var _match_playing := false
 var _friends_reading := false
 var _view_opening := false
+## The in-game notices waiting to show (services/in_game_notices.gd) and the room list read they last took news from.
+var notices := InGameNotices.new()
+var _reads_seen := 0
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -160,7 +164,7 @@ func offer_redo_alerts(parent: Control) -> void:
 	modal.add_actions(PlayerCopy.REDO_ALERTS_YES, func() -> void:
 		if is_instance_valid(modal): modal.close(false)
 		if not turn_notifications_on(): set_turn_notifications(true)
-		set_turn_requests(true), PlayerCopy.REDO_NOT_NOW)
+		set_turn_requests(true), PlayerCopy.REDO_NOT_NOW, false, true)
 
 ## The service's own line about where notifications stand.
 func status_line() -> String:
@@ -286,7 +290,98 @@ func service_friends() -> void:
 	if not read and client.last_code == "friends_refresh_limited": _friends_hint = true
 	if not read or identity != _identity_key() or host.friends_flow.is_open() or host.application_backgrounded: return
 	# With no earlier page, a waiting request or room is the news the hint is about.
-	_friends_news(FriendsClient.change_notice(before if not before.is_empty() else {"friends": []}, client.view()))
+	var after: Dictionary = client.view()
+	var notice := FriendsClient.change_notice(before if not before.is_empty() else {"friends": []}, after)
+	if notice.begins_with("New friend request"):
+		# The request is named, and told with the other notices (never over a level that is not a room).
+		var line := InGameNotices.request_line(_new_requesters(before, after))
+		if notice.ends_with("Room available"): line += " · Room available"
+		notices.add({"kind": InGameNotices.REQUEST, "line": line, "icon": Toast.FRIENDS_ICON, "action_text": PlayerCopy.FRIENDS_VIEW, "action": view_friends.bind(identity), "ready": friends_ready, "key": "request:" + line})
+	else:
+		_friends_news(notice)
+
+## The names of the friends whose request is new between two friends list reads.
+func _new_requesters(before: Dictionary, after: Dictionary) -> Array:
+	var prior := {}
+	for peer: Dictionary in before.get("friends", []): prior[peer.player_id] = peer
+	var names: Array = []
+	for peer: Dictionary in after.get("friends", []):
+		var old: Dictionary = prior.get(peer.player_id, {})
+		if peer.status == "incoming" and (old.get("status") != "incoming" or old.get("request_id") != peer.request_id): names.append(host._friend_display_name(str(peer.player_id)))
+	return names
+
+## Main calls this every frame: news from a new room list read (any screen's: Home's, the hub's) joins the
+## in-game notices, and the notices show through the shared toast, a level or room included (the match found
+## pop-up does the same). The toast and the dots never read the Turn notifications setting.
+func service_notices() -> void:
+	if host.application_backgrounded or not host._relay_identity().ready or not is_instance_valid(host.toast): return
+	var client: RefCounted = host.room_hub_flow.rooms_client()
+	if client.reads != _reads_seen:
+		_reads_seen = client.reads
+		take_read(client)
+	show_next()
+
+## Shows the waiting notices through the shared toast (several are one line). `waits`: Callable(room_id, sequence)
+## -> bool, whether a turn still waits (default: the list still says so and the room is not open).
+func show_next(waits: Callable = Callable()) -> void:
+	if notices.empty(): return
+	var next := notices.take(true, waits if waits.is_valid() else _turn_waits)
+	if next.is_empty(): return
+	var action: Callable = next.get("action", Callable())
+	var action_text := str(next.get("action_text", ""))
+	var ready: Callable = next.get("ready", Callable())
+	if next.kind == InGameNotices.TURN and int(next.many) == 1:
+		action = _open_turn_room.bind(str(next.room_id))
+		action_text = PlayerCopy.YOUR_TURN_OPEN
+		ready = Callable() if is_instance_valid(host.relay_child) else _turn_open_ready
+	elif next.kind == InGameNotices.TURN:
+		action = host.room_hub_flow.show_rooms
+		action_text = PlayerCopy.YOUR_TURN_OPEN
+		ready = _turn_open_ready
+	# Your turn wears the check and cross of Match found (presentation/toast.gd): the cross only dismisses, the room stays.
+	var decline: Callable = _keep_room if next.kind == InGameNotices.TURN else Callable()
+	host.toast.post(str(next.line), next.get("icon", Toast.FRIENDS_ICON), action_text, action, ready, decline, PlayerCopy.YOUR_TURN_DISMISS)
+
+## What a room list read found: friends' turns, new duel invites, and more friend requests than before (a friends read names them).
+func take_read(client: RefCounted) -> void:
+	var owner := str(host.api.player_id)
+	notices.collect_turns(owner, client.listed(), Time.get_unix_time_from_system(), func(room_id: String) -> bool: return _in_room(room_id) or not str(host.duels_flow.room_kind(room_id)).is_empty())
+	# A duel's partner who left or gave up is told from the same read, once (expired_games.gd), push setting or not.
+	notices.tell_left(owner, client.listed(), host.duels_flow.room_kind)
+	if host.duels_flow.supported():
+		for view: Dictionary in host.duels_flow.client().last_lobby().get("duels", []): ExpiredGames.tell_duel(owner, view)
+	notices.collect_invites(owner, client.duel_invites(), host._friend_display_name, host.mode == "home")
+	if client.request_rise: _friends_hint = true
+
+## Whether that turn still waits: the room is not the open one and the list still says it is this player's turn.
+func _turn_waits(room_id: String, sequence: int) -> bool:
+	if _in_room(room_id): return false
+	for room: Dictionary in host.room_hub_flow.rooms_client().listed():
+		if str(room.get("room_id", "")) == room_id: return room.get("status") == "your_turn" and int(room.get("remote_activity_sequence", 0)) == sequence
+	return false
+
+## The cross on a your-turn line closes it and changes nothing.
+func _keep_room() -> void:
+	pass
+
+func _turn_open_ready() -> bool:
+	return _can_leave(false) and host._top_modal() == null
+
+## Open on the your-turn pop-up: from inside another room it leaves that room first, as Accept does for a match.
+func _open_turn_room(room_id: String) -> void:
+	if _route_busy: return
+	if is_instance_valid(host.relay_child):
+		if not host.relay_child.leave():
+			host._toast(PlayerCopy.MAIN_55E41B8A33F9)
+			return
+		_route_busy = true
+		await host.get_tree().process_frame
+		await host.relay_lobby_flow.lobby_action("open", room_id)
+		_route_busy = false
+		return
+	_route_busy = true
+	await host.relay_lobby_flow.lobby_action("open", room_id)
+	_route_busy = false
 
 ## Whether a pop-up's View may open Friends now (the pop-up keeps a View
 ## tapped while it may not, presentation/toast.gd when_free).
@@ -417,7 +512,7 @@ func match_notice() -> bool:
 	if found.is_empty(): return false
 	kept.mark_shown(found)
 	var room_id := str(found.match.get("room_id", ""))
-	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_found.bind(room_id), host._match_notice_free)
+	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_found.bind(room_id), host._match_notice_free, _decline_match.bind("friend", room_id), PlayerCopy.QUEUE_MATCH_DECLINE)
 	return true
 
 ## Play on the pop-up: Your rooms with the match's room, as a tapped alert does.
@@ -453,7 +548,20 @@ func _open_answer(route: Dictionary) -> void:
 
 func _match_toast(route: Dictionary) -> void:
 	if not is_instance_valid(host.toast): return
-	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_match_from_room.bind(route))
+	host.toast.post(PlayerCopy.QUEUE_MATCH_TITLE, Toast.FRIENDS_ICON, PlayerCopy.QUEUE_MATCH_PLAY, _play_match_from_room.bind(route), Callable(), _decline_match.bind(str(route.get("mode", "friend")), str(route.get("target_id", ""))), PlayerCopy.QUEUE_MATCH_DECLINE)
+
+## The cross on Match found: the queue's own Leave for that match (queue_client.gd leave, the call the queue screens
+## make), so the server frees the entry and tells the other player as it does for any leave. No new route.
+func _decline_match(mode: String, target_id: String) -> void:
+	if target_id.is_empty() or not mode in QueueClient.MODES: return
+	var kept := _match_queue()
+	for item: Dictionary in kept.entries(mode):
+		var found: Dictionary = item.get("match", {})
+		if item.state != "matched" or not target_id in [str(found.get("room_id", "")), str(found.get("duel_id", ""))]: continue
+		var answer: Dictionary = await kept.leave(mode, str(item.entry_id))
+		if not answer.get("ok", false): host._toast(PlayerCopy.QUEUE_MATCHING if str(answer.get("code", "")) == "queue_matching" else PlayerCopy.QUEUE_FAILED)
+		elif answer.get("refunded", false): host._toast(PlayerCopy.QUEUE_REFUND)
+		return
 
 func _play_match_from_room(route: Dictionary) -> void:
 	if _route_busy or not is_instance_valid(host.relay_child): return

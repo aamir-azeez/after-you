@@ -468,6 +468,10 @@ func solo_waiting(server: String, owner: String, level: String) -> bool:
 		if key.begins_with("solo:") and solo_key_parts(key).front() == level: return true
 	return false
 
+## Whether any claim for a solo finish of `level` waits to be sent (a finish id's or the chapter's own).
+func clear_waiting(server: String, owner: String, level: String) -> bool:
+	return solo_waiting(server, owner, level) or ("level:" + level) in _scope(server, owner).get("clears", [])
+
 ## Queues a first clear to claim, unless it waits already or the server settled it.
 func queue_clear(server: String, owner: String, key: String) -> bool:
 	if not valid_clear(key): return false

@@ -8,6 +8,6 @@ const DATA := {
 	"tier": "epic",
 	"name": PlayerCopy.COSMETIC_SEA_GLASS,
 	"art": "res://presentation/pip_wear/sea_glass.gd",
-	## Its current drifts slowly (an 8 s loop), so a Wardrobe card shows it live.
+	## Its current flows slowly round the head, so a Wardrobe card shows it live.
 	"moving": true,
 }

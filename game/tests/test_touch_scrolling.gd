@@ -9,6 +9,7 @@ extends SceneTree
 ## Input.emulate_touch_from_mouse makes this headless display report a
 ## touchscreen, which enables ScrollContainer's native drag handling.
 
+const Changelog = preload("res://services/changelog.gd")
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const FakeApi = preload("res://tests/fake_rooms_api.gd")
@@ -458,6 +459,7 @@ func _app() -> void:
 	storage.data.settings.haptics = false
 	# A save from a launch after the one-time settings change (LocalSave.settle_settings), so startup writes nothing.
 	storage.data[Storage.SETTINGS_MIGRATION_KEY] = Storage.SETTINGS_MIGRATION
+	storage.data[Changelog.TIP_KEY] = Changelog.current_version()  # the What's new tip already shown, so startup writes nothing
 	_check(storage.flush(), "Prepare an isolated muted save")
 	var saved_bytes := FileAccess.get_file_as_string(path)
 	var viewport := SubViewport.new()
