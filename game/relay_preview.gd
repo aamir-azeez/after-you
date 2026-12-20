@@ -2390,6 +2390,8 @@ func _start_play() -> void:
 	_ability_press = null
 	_chat_press = null
 	_chat().clear()
+	# A bar left open by the turn before (a retry) closes with it, with its "Replying to" mark.
+	_chat_close_picker()
 	_sleep_due = false
 	overlay.visible = false
 	hud.visible = true
@@ -3333,7 +3335,7 @@ func _chat_clear_of(slot: String) -> Array:
 ## What a bubble must stay clear of: the HUD's controls and the world's label bubbles, in the HUD's space.
 func _chat_avoid() -> Array:
 	var rects: Array = []
-	for node: Variant in [controls.pause_button, controls.chat_button, controls.action_button, controls.finish_button, controls.ability_button, controls.fast_forward_button, controls.skip_wait_button, run_reactions]:
+	for node: Variant in [controls.pause_button, controls.chat_button, controls.action_button, controls.finish_button, controls.ability_button, controls.fast_forward_button, controls.skip_wait_button, controls.turn_progress, controls.turn_line, controls.objective_panel, run_reactions]:
 		if is_instance_valid(node) and (node as Control).is_visible_in_tree(): rects.append(Rect2((node as Control).global_position - hud.global_position, (node as Control).size))
 	if _typed_game != null and _typed_game.is_open(): rects.append(Rect2(0, _typed_game.bar.top_edge(), hud.size.x, hud.size.y))
 	var labels: Variant = world.get("_bubbles") if is_instance_valid(world) else null

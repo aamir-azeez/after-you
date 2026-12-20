@@ -357,7 +357,12 @@ func report_menu(message: Dictionary) -> void:
 	if is_instance_valid(_sheet): return
 	_sheet = Safety.open(self, flow, message, partner, block)
 
+## To the newest line, again once the list has its final height (a redraw lays out a frame later).
 func _scroll_down() -> void:
+	if not is_instance_valid(_scroll): return
+	_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
+	if not is_inside_tree(): return
+	await get_tree().process_frame
 	if is_instance_valid(_scroll): _scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
 
 func _send(text: String) -> void:

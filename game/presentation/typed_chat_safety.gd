@@ -29,7 +29,9 @@ static func open(parent: Control, flow: RefCounted, message: Dictionary, who: St
 	fit.call()
 	var said := str(message.get("text", ""))
 	if said.length() > MAX_QUOTE: said = said.substr(0, MAX_QUOTE - 1) + "\u2026"
-	var modal := Modal.open(root, "TypedChatActionsCard", PlayerCopy.REPORT_OR_BLOCK, "\u201c%s\u201d" % said)
+	var modal := Modal.open(root, "TypedChatActionsCard", PlayerCopy.REPORT_OR_BLOCK)
+	# In the card's body, not its subtitle: the subtitle's wrapping label has no width to wrap at and grows the card off the screen.
+	modal.label("\u201c%s\u201d" % said)
 	var block_button := Button.new()
 	block_button.name = "TypedBlock"
 	block_button.text = PlayerCopy.PUBLIC_BLOCK
