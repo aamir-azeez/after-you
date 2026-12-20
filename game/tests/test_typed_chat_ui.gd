@@ -166,7 +166,18 @@ func _age() -> void:
 	var modal: Node = root_control.get_node_or_null("TypedChatAge")
 	_check(modal != null, "The question opens as a pop-up card")
 	var wheel = modal.find_child("YearWheel", true, false)
-	_check(wheel.year == year - 10 and wheel.newest == year - 3 and wheel.oldest == year - 100, "The wheel starts ten years back and stops at 3 and 100")
+	var go_button: Button = modal.find_child("TypedAgeContinue", true, false)
+	_check(not wheel.picked and wheel.newest == year - 3 and wheel.oldest == year - 100, "The wheel opens with no year picked and stops at 3 and 100")
+	_check(go_button.disabled, "Continue is disabled until a year is picked")
+	var sent_before := api.sent.size()
+	go_button.pressed.emit()
+	await process_frame
+	_check(api.sent.size() == sent_before and wheel.picked == false, "Nothing is sent while no year is picked")
+	var wheel_down := InputEventMouseButton.new()
+	wheel_down.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel_down.pressed = true
+	wheel._gui_input(wheel_down)
+	_check(wheel.picked and wheel.year == wheel.newest and not go_button.disabled, "One wheel step picks the newest year and enables Continue")
 	wheel.set_year(year - 10 + 40)
 	_check(wheel.year == wheel.newest, "The wheel stays inside its years")
 	wheel.set_year(year - 13)
@@ -200,6 +211,8 @@ func _age() -> void:
 	waiting_three.call()
 	await process_frame
 	api.replies = [_status(true, false)]
+	var kid_wheel = root_control.get_node("TypedChatAge").find_child("YearWheel", true, false)
+	kid_wheel.set_year(year - 13)
 	root_control.get_node("TypedChatAge").find_child("TypedAgeContinue", true, false).pressed.emit()
 	for _i in 6: await process_frame
 	var kid: Node = root_control.get_node_or_null("TypedChatReady")

@@ -14,11 +14,13 @@ const YOUNGEST := 3
 signal finished(answer: Dictionary)
 
 ## The wheel: five years, the middle one picked. A drag, the mouse wheel or a tap on a row moves it; no animation to wait for.
+## Nothing is picked at first (a dash shows in the middle): the first move, drag or tap picks the newest year, then it scrolls.
 class YearWheel extends Control:
 	signal changed(year: int)
-	var year := 2016
+	var year := 0
 	var newest := 2023
 	var oldest := 1926
+	var picked := false
 	var _drag := 0.0
 	var _font: FontVariation
 	func _init() -> void:
@@ -29,9 +31,13 @@ class YearWheel extends Control:
 		_font.base_font = load("res://assets/fonts/fredoka.ttf")
 		_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600.0}
 	func set_year(value: int) -> void:
-		var next := clampi(value, oldest, newest)
-		if next == year: return
-		year = next
+		if not picked:
+			picked = true
+			year = newest
+		else:
+			var next := clampi(value, oldest, newest)
+			if next == year: return
+			year = next
 		changed.emit(year)
 		queue_redraw()
 	func _gui_input(event: InputEvent) -> void:
@@ -41,7 +47,7 @@ class YearWheel extends Control:
 			elif event.button_index == MOUSE_BUTTON_LEFT:
 				_drag = 0.0
 				var steps := roundi((event.position.y - size.y * 0.5) / ROW)
-				if absi(steps) >= 1: set_year(year - steps)
+				if not picked or absi(steps) >= 1: set_year(year - steps)
 		elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_drag += event.relative.y
 			while absf(_drag) >= ROW:
@@ -55,6 +61,11 @@ class YearWheel extends Control:
 	func _draw() -> void:
 		var pick := Rect2(Vector2(8, size.y * 0.5 - ROW * 0.5), Vector2(size.x - 16, ROW))
 		draw_style_box(ThemeRules.rounded(Color("3d7466"), 20, Color("5b8c7e")), pick)
+		if not picked:
+			var dash := "–"
+			var dash_width := _font.get_string_size(dash, HORIZONTAL_ALIGNMENT_CENTER, -1, 40).x
+			draw_string(_font, Vector2((size.x - dash_width) * 0.5, size.y * 0.5 + 40 * 0.36), dash, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, Color(0.93, 0.94, 0.86, 0.5))
+			return
 		for offset in range(-2, 3):
 			var value := year - offset
 			if value > newest or value < oldest: continue
@@ -85,7 +96,6 @@ func _question(parent: Control, opener: Control) -> void:
 	var wheel := YearWheel.new()
 	wheel.newest = now - YOUNGEST
 	wheel.oldest = now - OLDEST
-	wheel.year = now - 10
 	var frame := PanelContainer.new()
 	frame.add_theme_stylebox_override("panel", ThemeRules.rounded(Color("1a413c"), 22, Color("3f6f64")))
 	frame.add_child(wheel)
@@ -98,6 +108,7 @@ func _question(parent: Control, opener: Control) -> void:
 	go.text = PlayerCopy.TYPED_AGE_CONTINUE
 	go.custom_minimum_size.y = UiTokens.CARD_BUTTON_HEIGHT
 	go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	go.disabled = true
 	var later := Button.new()
 	later.name = "TypedAgeNotNow"
 	later.text = PlayerCopy.TYPED_AGE_NOT_NOW
@@ -110,10 +121,14 @@ func _question(parent: Control, opener: Control) -> void:
 		if not _answered: _finish({"answered": false})
 	modal.tree_exiting.connect(settle)
 	later.pressed.connect(func() -> void: modal.close())
+	var sending := false
+	wheel.changed.connect(func(_year: int) -> void: go.disabled = sending)
 	go.pressed.connect(func() -> void:
-		if go.disabled: return
+		if go.disabled or not wheel.picked: return
+		sending = true
 		go.disabled = true
 		var reply: Dictionary = await _typed.answer_age(wheel.year)
+		sending = false
 		if not is_instance_valid(go): return
 		go.disabled = false
 		if not reply.get("ok", false):
