@@ -88,19 +88,26 @@ describe("the Fruit rules", () => {
     // Pollen keeps its own 20% gift.
     expect(firstGift("pouch")).toBe(4200);
   });
-  it("prices the Orchard in Fruits (Sprig 20, small 50, hat 100, body 200, the set 295), sold only while Fruits are on, never from a bloom", () => {
+  it("prices the Orchard in Fruits (sprigs 30, leaf 40, hoods 60 and 80, crown 120, skin 150, every Orchard item in the set for 420), sold only while Fruits are on, never from a bloom", () => {
     expect(Object.fromEntries(Object.keys(CATALOG.items).filter(id => itemCurrency(id) === "fruits").map(id => [id, CATALOG.tier_prices[CATALOG.items[id].tier]])))
-      .toEqual({ apple_hood: 100, blueberry_hood: 100, blossom_crown: 100, orchard_skin: 200, apple_leaf: 50, sprig_coral: 20, sprig_plum: 20, sprig_sun: 20, sprig_sky: 20,
+      .toEqual({ apple_hood: 60, blueberry_hood: 80, blossom_crown: 120, orchard_skin: 150, apple_leaf: 40, sprig_coral: 30, sprig_plum: 30, sprig_sun: 30, sprig_sky: 30,
         rain_on_the_roof: 100, lantern_walk: 80, low_tide: 200, night_porch: 300, morning_kettle: 100, picnic_hill: 100, snow_day: 200, firefly_garden: 80, sleepy_train: 300, autumn_leaves: 100, little_boat: 200, stargazing: 300 });
     expect(sold("apple_hood")).toBe(false);
     expect(sold("apple_hood", CATALOG, true)).toBe(true);
     const owned = { owned: new Set<string>(), cleared: () => false };
-    expect(quote({ kind: "set", id: "orchard" }, owned, CATALOG, true)).toEqual({ ok: true, value: { kind: "set", id: "orchard", pieces: ["apple_hood", "orchard_skin", "apple_leaf"], full: 350, cost: 295, currency: "fruits" } });
-    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["apple_hood"]) }, CATALOG, true)).toMatchObject({ value: { full: 250, cost: 210 } });
-    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["apple_leaf"]) }, CATALOG, true)).toMatchObject({ value: { full: 300, cost: 255 } });
-    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["orchard_skin"]) }, CATALOG, true)).toMatchObject({ value: { full: 150, cost: 125 } });
+    const ALL = ["apple_hood", "blueberry_hood", "blossom_crown", "orchard_skin", "apple_leaf", "sprig_coral", "sprig_plum", "sprig_sun", "sprig_sky"];
+    expect(quote({ kind: "set", id: "orchard" }, owned, CATALOG, true)).toEqual({ ok: true, value: { kind: "set", id: "orchard", pieces: ALL, full: 570, cost: 420, currency: "fruits" } });
+    // Owned pieces are never charged: the missing pieces' full price, 26% off, rounded down to 5.
+    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["orchard_skin"]) }, CATALOG, true)).toMatchObject({ value: { full: 420, cost: 310 } });
+    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["apple_hood", "sprig_sun", "sprig_sky"]) }, CATALOG, true)).toMatchObject({ value: { full: 450, cost: 330 } });
+    // Never more than the missing pieces' full prices, whatever is owned.
+    for (let n = 0; n <= ALL.length - 2; n++) {
+      const got = quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(ALL.slice(0, n)) }, CATALOG, true);
+      if (got.ok) expect(got.value.cost).toBeLessThanOrEqual(got.value.full);
+    }
     // One piece missing costs its own price.
-    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(["apple_hood", "orchard_skin"]) }, CATALOG, true)).toMatchObject({ value: { pieces: ["apple_leaf"], full: 50, cost: 50 } });
+    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(ALL.filter(id => id !== "apple_leaf")) }, CATALOG, true)).toMatchObject({ value: { pieces: ["apple_leaf"], full: 40, cost: 40 } });
+    expect(quote({ kind: "set", id: "orchard" }, { ...owned, owned: new Set(ALL.filter(id => id !== "orchard_skin")) }, CATALOG, true)).toMatchObject({ value: { pieces: ["orchard_skin"], full: 150, cost: 150 } });
     expect(quote({ kind: "item", id: "sprig_sun" }, owned)).toMatchObject({ ok: false, code: "not_for_sale" });
     expect(setCost(26000, 3, CATALOG, "pollen")).toBe(22100);
     for (const step of RATES.item_blooms.tiers) expect(droppable(step.tier).some(id => itemCurrency(id) === "fruits"), step.tier).toBe(false);
@@ -576,7 +583,7 @@ describe("the Fruit routes", () => {
       const refused = await call("/v1/pollen/spend", "POST", account, body, SHOP);
       expect(refused.status).toBe(503);
     }
-    expect((await call("/v1/pollen/spend", "POST", account, spendBody("item", "apple_hood", 100), SHOP)).status).toBe(409);
+    expect((await call("/v1/pollen/spend", "POST", account, spendBody("item", "apple_hood", 60), SHOP)).status).toBe(409);
     expect(await inAccount(account, storage => storage.sql.exec("SELECT 1 FROM sqlite_master WHERE name='currency_purse'").toArray().length)).toBe(0);
   });
   it("read, sell the Orchard, convert and buy Sunshine while FRUITS is on, each once per key", async () => {
@@ -587,20 +594,20 @@ describe("the Fruit routes", () => {
     const first = await (await call("/v1/pollen", "GET", account)).json<Read>();
     expect(first.fruits).toMatchObject({ balance: 0, sunshine: { left: 0, turns: 48, price: 20 }, convert: { pollen_per_fruit: 300, step: 10 }, first_pack_gift: true, first_pack_percent: 100 });
     expect(first.fruits!.achievements.length).toBe(22);
-    expect(first.wardrobe).toMatchObject({ fruit_prices: { apple_hood: 100, sprig_sun: 20, orchard_skin: 200 }, fruit_sets: { orchard: ["apple_hood", "orchard_skin", "apple_leaf"] }, fruit_set_costs: { orchard: 295 } });
+    expect(first.wardrobe).toMatchObject({ fruit_prices: { apple_hood: 60, sprig_sun: 30, orchard_skin: 150 }, fruit_sets: { orchard: ["apple_hood", "blueberry_hood", "blossom_crown", "orchard_skin", "apple_leaf", "sprig_coral", "sprig_plum", "sprig_sun", "sprig_sky"] }, fruit_set_costs: { orchard: 420 } });
     expect((first.fruits as Record<string, unknown>).ladder).toEqual({ first: 10, step: 1, every: 1, top: 24, welcome: 10 });
     expect(Object.keys(first.wardrobe!.prices as object)).not.toContain("apple_hood");
     await inAccount(account, storage => { fund(storage, 200); });
-    const cap = spendBody("item", "apple_hood", 100);
+    const cap = spendBody("item", "apple_hood", 60);
     const bought = await (await call("/v1/pollen/spend", "POST", account, cap)).json<Record<string, unknown>>();
-    expect(bought).toMatchObject({ kind: "item", cost: 100, currency: "fruits", fruit_balance: 100, balance: 0 });
+    expect(bought).toMatchObject({ kind: "item", cost: 60, currency: "fruits", fruit_balance: 140, balance: 0 });
     expect(await (await call("/v1/pollen/spend", "POST", account, cap)).json()).toEqual(bought);
     expect((await call("/v1/pollen/spend", "POST", account, { ...cap, id: "sprig_sun", expected_cost: 10 })).status).toBe(409);
     const convert = await (await call("/v1/pollen/spend", "POST", account, spendBody("convert", "20", 20))).json<Record<string, unknown>>();
-    expect(convert).toMatchObject({ kind: "convert", currency: "fruits", cost: 20, pollen: 6000, balance: 6000, fruit_balance: 80 });
+    expect(convert).toMatchObject({ kind: "convert", currency: "fruits", cost: 20, pollen: 6000, balance: 6000, fruit_balance: 120 });
     const sunshine = await (await call("/v1/pollen/spend", "POST", account, spendBody("sunshine", "sunshine", 20))).json<Record<string, unknown>>();
-    expect(sunshine).toMatchObject({ kind: "sunshine", cost: 20, fruit_balance: 60, sunshine_left: 48 });
-    const short = await call("/v1/pollen/spend", "POST", account, spendBody("item", "orchard_skin", 200));
+    expect(sunshine).toMatchObject({ kind: "sunshine", cost: 20, fruit_balance: 100, sunshine_left: 48 });
+    const short = await call("/v1/pollen/spend", "POST", account, spendBody("item", "orchard_skin", 150));
     expect([short.status, (await short.json<{ error: { code: string } }>()).error.code]).toEqual([402, "fruits_short"]);
     const history = await (await call("/v1/pollen/history", "GET", account)).json<{ entries: { kind: string }[]; fruit_entries: { kind: string; amount: number }[] }>();
     expect(history.entries.map(entry => entry.kind)).toEqual(["convert"]);
@@ -611,10 +618,10 @@ describe("the Fruit routes", () => {
     await call("/v1/pollen", "GET", account);
     await inAccount(account, storage => { fund(storage, 100); });
     // A first purchase makes the wardrobe tables, as any first Pollen purchase does; measured after it.
-    await call("/v1/pollen/spend", "POST", account, spendBody("item", "sprig_coral", 20));
+    await call("/v1/pollen/spend", "POST", account, spendBody("item", "sprig_coral", 30));
     const stubs = { player: player(account) };
     const read = await meterRows(stubs, () => call("/v1/pollen", "GET", account));
-    const item = await meterRows(stubs, () => call("/v1/pollen/spend", "POST", account, spendBody("item", "sprig_sky", 20)));
+    const item = await meterRows(stubs, () => call("/v1/pollen/spend", "POST", account, spendBody("item", "sprig_sky", 30)));
     const convert = await meterRows(stubs, () => call("/v1/pollen/spend", "POST", account, spendBody("convert", "10", 10)));
     const sunshine = await meterRows(stubs, () => call("/v1/pollen/spend", "POST", account, spendBody("sunshine", "sunshine", 20)));
     const measured = { read: read.rows.player.written, item: item.rows.player.written, convert: convert.rows.player.written, sunshine: sunshine.rows.player.written };

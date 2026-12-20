@@ -22,7 +22,7 @@ import { faceSinglesOn } from "./features";
  *   sold only while FACE_SINGLES is on (catalogFor), whatever CONFIG releases.
  * - code: the item's permanent number (1 to COSMETIC_CODE_MAX, one per item). It never changes and is never
  *   given to another item, even once an item is retired; CONFIG names items by it.
- * - tier_currency: the tiers priced in Fruits (the Orchard: sprig, fruit_small, fruit_hat, fruit_body; the records: fruit_hat, fruit_body, fruit_big, fruit_plain); every other
+ * - tier_currency: the tiers priced in Fruits (the Orchard: sprig, fruit_small, fruit_hood, fruit_hood_mid, fruit_crown, fruit_skin; the records: fruit_hat, fruit_body, fruit_big, fruit_plain); every other
  *   tier is Pollen. An Orchard item is sold, offered and drawn only while Fruits are on (the `fruits` argument below),
  *   and never drops from an item bloom (item-blooms.ts takes Pollen tiers only).
  * - sets: an item's `set` names the set it belongs to; buying a set's missing pieces together
@@ -39,7 +39,7 @@ export type CatalogItem = { code: number; slot: string; tier: string; unlock: st
 export type CatalogPack = { released: boolean; faces: readonly string[] };
 export type Catalog = {
   schema_version: 1; slots: readonly string[]; unworn_slots: readonly string[]; tier_prices: Readonly<Record<string, number>>; tier_currency: Readonly<Record<string, "fruits">>;
-  set_discount_percent: number; set_round_down: Readonly<Record<Currency, number>>; set_min_missing: number; pack_price: number;
+  set_discount_percent: Readonly<Record<Currency, number>>; set_round_down: Readonly<Record<Currency, number>>; set_min_missing: number; pack_price: number;
   items: Readonly<Record<string, CatalogItem>>; packs: Readonly<Record<string, CatalogPack>>; retired?: readonly string[];
 };
 /** What a pip wears: one item id per filled slot. {} is the default look. */
@@ -68,8 +68,8 @@ export function checkedCatalog(value: unknown): Catalog {
     new Set(v.unworn_slots).size !== v.unworn_slots.length || ![REACTION_SLOT, UNLOCK_SLOT].every(slot => (v.unworn_slots as string[]).includes(slot))) bad("unworn_slots");
   if (!isObject(v.tier_prices) || !Object.values(v.tier_prices).every(price => count(price)) || v.tier_prices[EARNED_TIER] !== 0) bad("tier_prices");
   if (!isObject(v.tier_currency) || !Object.entries(v.tier_currency).every(([tier, currency]) => currency === "fruits" && tier !== EARNED_TIER && Object.hasOwn(v.tier_prices as object, tier))) bad("tier_currency");
-  const rounding = v.set_round_down as Record<string, unknown>;
-  if (!count(v.set_discount_percent, 0, 99) || !isObject(rounding) || !exact(rounding, CURRENCIES) || !CURRENCIES.every(currency => count(rounding[currency], 1)) || !count(v.set_min_missing, 2) || !count(v.pack_price, 1)) bad("set or pack rules");
+  const rounding = v.set_round_down as Record<string, unknown>, discount = v.set_discount_percent as Record<string, unknown>;
+  if (!isObject(discount) || !exact(discount, CURRENCIES) || !CURRENCIES.every(currency => count(discount[currency], 0, 99)) || !isObject(rounding) || !exact(rounding, CURRENCIES) || !CURRENCIES.every(currency => count(rounding[currency], 1)) || !count(v.set_min_missing, 2) || !count(v.pack_price, 1)) bad("set or pack rules");
   if (!isObject(v.items) || !isObject(v.packs)) bad("items");
   const slots = [...v.slots as string[], ...v.unworn_slots as string[]], prices = v.tier_prices as Record<string, number>, currencies = v.tier_currency as Record<string, string>;
   const setCurrency = new Map<string, string>(), codes = new Set<number>(), reactionIds = new Set<string>();

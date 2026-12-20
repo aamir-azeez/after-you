@@ -6,8 +6,8 @@ extends VBoxContainer
 ## same code in the Orchard's plum (kit/orchard_surface.gd); this holds only the
 ## Orchard's cards: the items on cream plinths, each on a still pip wearing it
 ## (kit/pip_avatar.gd), with its name, its tier's tag and its Fruit price (or
-## Yours and Wearing); the sprigs as leaf tiles under "Sprigs · 20 each"; and
-## each Orchard set's card with its pieces, the full price struck and the set
+## Yours and Wearing); the sprigs as leaf tiles under "Sprigs · 30 each"; and
+## each Orchard set's card with the full price struck and the set
 ## price. The picked card or tile has the ripe ring.
 ##
 ## Nothing scrolls sideways: the cards share the width in as few rows as keep each
@@ -52,9 +52,9 @@ const CARD_GAP := 10.0
 const RING_ROOM := 8
 ## The set card's least width; its least height.
 const SET_LEAST := 290.0
-const SET_HEIGHT := 92.0
-## The sprig tile's side: the first of these that lets the cards keep their least plinth (80 is the smallest still thumb-sized).
-const TILES := [96.0, 80.0]
+const SET_HEIGHT := 64.0
+## The sprig tile's side: the first of these that lets the cards keep their least plinth (56 is the smallest still thumb-sized).
+const TILES := [64.0, 56.0]
 const RADIUS := 22
 
 signal item_chosen(id: String)
@@ -118,7 +118,7 @@ func overflows() -> bool:
 	return _view_height > 0.0 and get_combined_minimum_size().y > _view_height + 0.5
 
 func _refit() -> void:
-	# Sprigs at 96 where the cards still keep their least plinth, else at 80.
+	# Sprigs at 64 where the cards still keep their least plinth, else at 56.
 	var side: float = TILES.back()
 	for candidate: float in TILES:
 		_set_tile(candidate)
@@ -170,7 +170,7 @@ func render(model: Dictionary) -> void:
 		(_sprigs.get_parent() as Control).visible = not sprigs.is_empty()
 	_restyle()
 
-## "· 20 each" while every sprig sells at one price, else nothing.
+## "· 30 each" while every sprig sells at one price, else nothing.
 static func _each_line(sprigs: Array) -> String:
 	var prices := {}
 	for entry: Dictionary in sprigs:
@@ -286,7 +286,7 @@ func _tile(entry: Dictionary) -> Control:
 		tile.add_child(mark)
 	return tile
 
-## An Orchard set: its name and pieces, the full price struck and the set price.
+## An Orchard set (every Orchard item): its name, the full price struck and the set price.
 func _set_card(entry: Dictionary) -> Control:
 	var card := _pickable(str(entry.id), str(entry.name), Vector2(SET_LEAST, SET_HEIGHT))
 	card.name = "OrchardSet_" + str(entry.id)
@@ -321,16 +321,7 @@ func _set_card(entry: Dictionary) -> Control:
 	if not bool(entry.owned) and int(entry.full) > int(entry.price):
 		top.add_child(_struck(PollenMoney.grouped(int(entry.full)), 17))
 	top.add_child(_price(entry, 27))
-	var pieces := ShopKit.text(PlayerCopy.ORCHARD_SET_PIECES % _listed(entry.get("pieces", [])), 16, OrchardSurface.TEXT_SOFT)
-	pieces.name = "OrchardSetPieces"
-	pieces.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rows.add_child(pieces)
 	return card
-
-## "Apple hood, Apple leaf and Orchard skin".
-static func _listed(names: Array) -> String:
-	if names.size() <= 1: return "" if names.is_empty() else str(names[0])
-	return PlayerCopy.ORCHARD_AND % [", ".join(PackedStringArray(names.slice(0, names.size() - 1))), str(names.back())]
 
 ## The full price, struck through.
 static func _struck(text: String, font_size: int) -> Control:

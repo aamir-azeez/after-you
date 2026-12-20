@@ -81,9 +81,9 @@ func _descriptors() -> void:
 	_check(Catalog.chips() == ["hat", "body", "leaf", "trail", "rest_face", "records"] and Catalog.chip("record") == "records", "A record has its own Records chip")
 
 func _prices() -> void:
-	_check(Index.TIER_PRICES == {"common": 1000, "uncommon": 5000, "rare": 20000, "epic": 50000, "special": 100000, "earned": 0, "sprig": 20, "fruit_small": 50, "fruit_hat": 100, "fruit_body": 200, "fruit_big": 300, "fruit_plain": 80,
+	_check(Index.TIER_PRICES == {"common": 1000, "uncommon": 5000, "rare": 20000, "epic": 50000, "special": 100000, "earned": 0, "sprig": 30, "fruit_small": 40, "fruit_hood": 60, "fruit_hood_mid": 80, "fruit_crown": 120, "fruit_skin": 150, "fruit_hat": 100, "fruit_body": 200, "fruit_big": 300, "fruit_plain": 80,
 		"face_common": 1000, "face_uncommon": 1500, "face_rare": 3000, "face_epic": 6000, "reaction_slot": 2500}, "Tier prices follow the ramp, the faces have their own ladder, earned costs nothing because it is never sold, and the Orchard tiers are priced in Fruits")
-	_check(Index.TIER_CURRENCY == {"sprig": "fruits", "fruit_small": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits", "fruit_big": "fruits", "fruit_plain": "fruits"}, "Only the Orchard and record tiers are sold in Fruits; every other tier is Pollen")
+	_check(Index.TIER_CURRENCY == {"sprig": "fruits", "fruit_small": "fruits", "fruit_hood": "fruits", "fruit_hood_mid": "fruits", "fruit_crown": "fruits", "fruit_skin": "fruits", "fruit_hat": "fruits", "fruit_body": "fruits", "fruit_big": "fruits", "fruit_plain": "fruits"}, "Only the Orchard and record tiers are sold in Fruits; every other tier is Pollen")
 	for tier: String in Index.TIER_CURRENCY: _check(Index.TIER_PRICES.has(tier), "The Fruit tier %s has a price" % tier)
 	for id: String in Catalog.ids():
 		var tier := str(Catalog.item(id).tier)
@@ -98,7 +98,7 @@ func _rules() -> void:
 		"tide": ["body", "rare"], "lantern": ["hat", "epic"], "lighthouse_lamp": ["hat", "special"],
 		"gold_leaf": ["leaf", "earned"], "every_hard": ["leaf", "earned"], "top_ten_ribbon": ["hat", "earned"],
 		# The Orchard, as the server's catalogue sells it (FRUITS contract).
-		"apple_hood": ["hat", "fruit_hat"], "blueberry_hood": ["hat", "fruit_hat"], "blossom_crown": ["hat", "fruit_hat"], "orchard_skin": ["body", "fruit_body"], "apple_leaf": ["leaf", "fruit_small"],
+		"apple_hood": ["hat", "fruit_hood"], "blueberry_hood": ["hat", "fruit_hood_mid"], "blossom_crown": ["hat", "fruit_crown"], "orchard_skin": ["body", "fruit_skin"], "apple_leaf": ["leaf", "fruit_small"],
 		"sprig_coral": ["leaf", "sprig"], "sprig_plum": ["leaf", "sprig"], "sprig_sun": ["leaf", "sprig"], "sprig_sky": ["leaf", "sprig"],
 		# The Pollen hats and leaves board, graded by how they look (the owner's regrade, 2026-11-14).
 		"paper_boat": ["hat", "uncommon"], "rain_cap": ["hat", "common"], "flower_pot": ["hat", "uncommon"], "wool_cap": ["hat", "uncommon"],
@@ -143,8 +143,7 @@ func _rules() -> void:
 	var orchard: Array[String] = []
 	for id: String in Catalog.ids():
 		if str(Catalog.item(id).set) == "orchard": orchard.append(id)
-	_check(orchard == ["apple_hood", "orchard_skin", "apple_leaf"], "The Orchard set is the Apple hood, the Orchard skin and the Apple leaf: %s" % [orchard])
-	for id: String in ["blueberry_hood", "blossom_crown", "sprig_coral", "sprig_plum", "sprig_sun", "sprig_sky"]: _check(str(Catalog.item(id).set).is_empty(), "%s is in no set" % id)
+	_check(orchard == ["apple_hood", "blueberry_hood", "blossom_crown", "orchard_skin", "apple_leaf", "sprig_coral", "sprig_plum", "sprig_sun", "sprig_sky"], "The Orchard set is every Orchard item: %s" % [orchard])
 
 func _phase_one() -> void:
 	# Phase 1 ships the catalog unreleased: only the default look shows.

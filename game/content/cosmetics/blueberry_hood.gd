@@ -5,7 +5,8 @@ const DATA := {
 	"id": "blueberry_hood",
 	"code": 11,
 	"slot": "hat",
-	"tier": "fruit_hat",
+	"tier": "fruit_hood_mid",
+	"set": "orchard",
 	"name": PlayerCopy.COSMETIC_BLUEBERRY_HOOD,
 	"art": "res://presentation/pip_wear/fruit_hood.gd",
 	## A worn leaf item stands on a short stem out of the hood's top, raised

@@ -867,7 +867,7 @@ func wear_ability(id: String) -> void:
 ## for it (services/wardrobe.gd set_cost; no cost, no card); one with every
 ## piece owned is a completed set, owned and priceless. The model lists the
 ## first under All items and the second under Owned: {id,
-## set, name, pieces (names, in name order), outfit (every piece worn), price,
+## set, name, outfit (every piece worn), price,
 ## full, currency, owned, sold, worn, locked, tier, slot}.
 ## The preview's outfit: a leaf being looked at shows, so a hat that would
 ## hide it comes off the preview (kit/wear_fit.gd shown_with).
@@ -882,10 +882,10 @@ func _orchard_sets(view: Dictionary, owned: Array, offered: Array, look: Diction
 		var complete: bool = not pieces.is_empty() and pieces.all(func(id: String) -> bool: return id in owned)
 		if (cost.is_empty() and not complete) or (not cost.is_empty() and cost.currency != FRUITS) or not pieces.all(func(id: String) -> bool: return id in offered and Catalog.has(id) and not Catalog.slot(id).is_empty()): continue
 		var outfit := {}
-		for id: String in pieces: outfit[Catalog.slot(id)] = id
-		var names: Array = pieces.map(func(id: String) -> String: return Catalog.display_name(id))
-		names.sort()
-		sets.append({"id": set_id, "set": true, "name": PlayerCopy.WARDROBE_SET % str(PlayerCopy.ORCHARD_SETS.get(set_id, set_id.capitalize())), "pieces": names, "outfit": outfit,
+		# One hat, body and leaf to wear: the first piece in each slot (the Apple hood, the Orchard skin, the Apple leaf).
+		for id: String in pieces:
+			if not outfit.has(Catalog.slot(id)): outfit[Catalog.slot(id)] = id
+		sets.append({"id": set_id, "set": true, "name": PlayerCopy.WARDROBE_SET % str(PlayerCopy.ORCHARD_SETS.get(set_id, set_id.capitalize())), "outfit": outfit,
 			"price": 0 if complete else int(cost.cost), "full": 0 if complete else int(cost.full), "currency": FRUITS, "owned": complete, "sold": not complete, "locked": false,
 			"worn": outfit.keys().all(func(slot: String) -> bool: return look.get(slot) == outfit[slot]), "tier": "set", "slot": ""})
 	return sets
