@@ -27,9 +27,16 @@ const SIZE := 256
 const RING_OUTER := 0.86
 const RING_WIDTH := 0.075
 ## The longest side of the item, of the ring's inner diameter.
-const CONTENT := 0.95
+const CONTENT := 0.86
 const STRIKE := Color("b9473d")
 const HALO := Color("fff6e2")
+## The goal tokens' own angle is kept when its silhouette is at least this wide (of its length);
+## a thinner one is looked at from the best of these tilts (degrees) and yaw steps, and one
+## thinner than ROLL_BELOW is turned so its long side lies across the picture.
+const USUAL_FILL := 0.55
+const ROLL_BELOW := 0.45
+const TILTS := [20.0, 45.0, 70.0, 90.0]
+const YAW_STEP := 15
 const FALLBACK := "parcel"
 ## Redraws after the first, and the frames between them.
 const REDRAWS := 3
@@ -92,37 +99,98 @@ func _view(style: String) -> SubViewport:
 	var seen := _place_item(style, holder)
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = maxf(seen.size.x, seen.size.y) / (CONTENT * (RING_OUTER - RING_WIDTH * 2.0))
-	camera.position = Vector3(seen.get_center().x, seen.get_center().y, 3.0)
+	camera.size = float(seen.span) / (CONTENT * (RING_OUTER - RING_WIDTH * 2.0))
+	camera.position = Vector3(seen.centre.x, seen.centre.y, 3.0)
 	view.add_child(camera)
 	camera.current = true
 	view.add_child(Strike.new())
 	return view
 
-## The item built under `holder`, turned to its icon angle; its seen box (m).
-func _place_item(style: String, holder: Node3D) -> AABB:
+## The item built under `holder`, turned to the view that shows its widest
+## silhouette (see _best_view); {centre: Vector2, span: float}, the middle and
+## the longest reach of what the camera sees (m). Every item is framed by that
+## reach, so each one's longest side fills the ring's inner area alike.
+func _place_item(style: String, holder: Node3D) -> Dictionary:
 	if style == "seed":
 		Parts.sphere(0.035, Parts.GOLD, Vector3(0, 0.035, 0), holder)
-		return AABB(Vector3(-0.035, 0, -0.035), Vector3.ONE * 0.07)
+		return {"centre": Vector2(0, 0.035), "span": 0.07}
 	var item: RefCounted = CarriedItemKit.build(style, Vector3.ZERO, holder, {"id": "crossed-" + style})
 	# A picture is no thing standing in the world: out of the contact shadow pass, which would bake it away.
 	item.root.remove_from_group(ContactShadows.GROUP)
-	item.root.basis = CarriedItemKit.icon_basis(style)
-	var union := AABB()
-	var first := true
-	for mesh: Node in item.root.find_children("*", "MeshInstance3D", true, false):
+	var points := _points(item.root)
+	if points.is_empty(): points = PackedVector3Array([Vector3(-0.1, -0.1, 0), Vector3(0.1, 0.1, 0)])
+	var view := _best_view(points, CarriedItemKit.icon_basis(style))
+	item.root.basis = view.basis
+	return {"centre": view.centre, "span": view.span}
+
+## Every vertex of the item's meshes, in the root's space with the root unturned.
+func _points(root: Node3D) -> PackedVector3Array:
+	var points := PackedVector3Array()
+	for mesh: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var shape: Mesh = (mesh as MeshInstance3D).mesh
 		if shape == null: continue
-		var placed: Transform3D = item.root.transform
-		var walk: Node = mesh
 		var chain := Transform3D.IDENTITY
-		while walk != item.root:
+		var walk: Node = mesh
+		while walk != root:
 			chain = (walk as Node3D).transform * chain
 			walk = walk.get_parent()
-		var box: AABB = (placed * chain) * shape.get_aabb()
-		union = box if first else union.merge(box)
-		first = false
-	return union if not first else AABB(Vector3(-0.1, -0.1, -0.1), Vector3.ONE * 0.2)
+		for point: Vector3 in shape.get_faces(): points.append(chain * point)
+	return points
+
+## The turn that shows `points` with the widest silhouette: the icon angle the
+## goal tokens use (`usual`) when it already reads well, else the best of a
+## spread of tilts and yaws; a thin one is then rolled so its long side lies
+## across the picture. {basis, centre, span}: span is the longest reach on screen.
+func _best_view(points: PackedVector3Array, usual: Basis) -> Dictionary:
+	var best := _measure(points, usual)
+	if float(best.fill) >= USUAL_FILL: return _rolled(points, usual, best)
+	var found := usual
+	for tilt: float in TILTS:
+		for yaw in range(0, 360, YAW_STEP):
+			var turn := Basis(Vector3.RIGHT, -deg_to_rad(tilt)) * Basis(Vector3.UP, deg_to_rad(float(yaw)))
+			var measured := _measure(points, turn)
+			if float(measured.fill) > float(best.fill) + 0.02:
+				best = measured
+				found = turn
+	return _rolled(points, found, best)
+
+func _rolled(points: PackedVector3Array, turn: Basis, measured: Dictionary) -> Dictionary:
+	if float(measured.fill) < ROLL_BELOW:
+		turn = Basis(Vector3.BACK, float(measured.angle)) * turn
+		measured = _measure(points, turn)
+	return {"basis": turn, "centre": measured.centre, "span": measured.span}
+
+## On screen under `turn`: the longest reach `span` along `angle`, the width
+## across it as a share of the reach (`fill`), and the middle of it all.
+func _measure(points: PackedVector3Array, turn: Basis) -> Dictionary:
+	var flat := PackedVector2Array()
+	for point: Vector3 in points:
+		var seen := turn * point
+		flat.append(Vector2(seen.x, seen.y))
+	var span := 0.0
+	var angle := 0.0
+	for step in range(0, 180, 6):
+		var along := Vector2.from_angle(deg_to_rad(float(step)))
+		var reach := _reach(flat, along)
+		if reach > span:
+			span = reach
+			angle = -deg_to_rad(float(step))
+	var across := _reach(flat, Vector2.from_angle(deg_to_rad(-rad_to_deg(angle) + 90.0)))
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
+	for point: Vector2 in flat:
+		low = low.min(point)
+		high = high.max(point)
+	return {"span": maxf(span, 0.001), "angle": angle, "fill": across / maxf(span, 0.001), "centre": (low + high) * 0.5}
+
+static func _reach(flat: PackedVector2Array, along: Vector2) -> float:
+	var low := INF
+	var high := -INF
+	for point: Vector2 in flat:
+		var at := point.dot(along)
+		low = minf(low, at)
+		high = maxf(high, at)
+	return high - low
 
 ## The offscreen view. Its script keeps what is under it out of a world's static batch
 ## (kit/static_batch.gd folds only unscripted leaves), which would take the item's boxes.
