@@ -15,6 +15,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const LeaderboardRows = preload("res://presentation/leaderboard_rows.gd")
 const Breakdown = preload("res://presentation/pollen_breakdown.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
+const HiddenNames = preload("res://services/hidden_names.gd")
 const TICK_RATE := Runs.TICK_RATE
 const HOUR_MS := 3_600_000
 const DAY_MS := 24 * HOUR_MS
@@ -116,7 +117,7 @@ static func seat_name(view: Dictionary, index: int, slot: int, name_of: Callable
 static func _seat_shown(view: Dictionary, index: int, slot: int, name_of: Callable) -> String:
 	var id: Variant = view.sides[index].members[slot]
 	if id != null: return _name(id, true, name_of)
-	return str(seat(view, index, slot).get("label", ""))
+	return HiddenNames.shown(str(seat(view, index, slot).get("label", "")), "")
 
 ## A public side's title: "You + Kite", "Juniper + A player" or "A pair".
 static func _public_pair_title(view: Dictionary, index: int, name_of: Callable) -> String:

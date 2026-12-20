@@ -6,12 +6,16 @@ extends SceneTree
 ##   names every row by its username (a request too) and makes the friend code
 ##   friend-<lowercase>; a page without the key turns them off;
 ## - the friends client takes the new keys only in their shape;
+## - the phone number rule (7 or more digits, or mostly digits) and the characters the name card lets through as
+##   they are typed;
 ## - the name prompt's username mode: no anonymous row, the rules' words, the
 ##   friend code line, a suggestion only into an empty field, and the server's
 ##   refusal on the card;
 ## - the flow: opens once a run for a player with none, sends the shown price,
 ##   keeps the name the server confirmed, and closes a card it opened by itself
-##   when the player turns out to have one.
+##   when the player turns out to have one;
+## - the gate before a first online play (require_username): through at once with a username or with usernames
+##   off, else the card, a toast when it closes without a name, true once a name is saved.
 const Usernames = preload("res://services/usernames.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const FriendsClient = preload("res://services/friends_client.gd")
@@ -65,6 +69,7 @@ func _run() -> void:
 	_client_shapes()
 	await _prompt()
 	await _edit_old_name()
+	await _typing()
 	await _flow()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
@@ -81,6 +86,12 @@ func _vectors() -> void:
 		_check((answer if not answer.is_empty() else "ok") == str(case[1]), "Vector %s answers %s, not %s" % [case[0], case[1], answer])
 	_check(Usernames.problem("aamir", "aamir").is_empty() and Usernames.problem("Aamir", "aamir").is_empty(), "The player's own short name is theirs to take")
 	_check(Usernames.problem("aamir", "maple") == "username_reserved", "Someone else's is not")
+	for phone: String in ["123", "0123456789", "555-123-4567", "ab123", "Pip2024"]:
+		_check(Usernames.phone_like(phone) and Usernames.problem(phone) == "username_phone", "%s reads as a phone number" % phone)
+	for fine: String in ["abc123", "Maple.Leaf", "blue.bean_99", "a1b2c3"]:
+		_check(not Usernames.phone_like(fine), "%s does not" % fine)
+	_check(PlayerCopy.USERNAME_ERRORS.has("username_phone") and not str(PlayerCopy.USERNAME_ERRORS.username_phone).contains("-"), "The refusal has its line")
+	_check(Usernames.allowed_only("Blue bean!_9.x-é") == "Bluebean_9.x-", "Only letters, digits . _ - are kept as typed")
 	_check(Usernames.valid_remote("TheBlueBeanie") and not Usernames.valid_remote("ab") and not Usernames.valid_remote(null), "A name from the server is checked for shape")
 
 func _friends_page() -> void:
@@ -228,8 +239,73 @@ func _flow() -> void:
 	var again: Control = page.find_child("DisplayNameModal", true, false)
 	_check(again == null or again.is_queued_for_deletion(), "The card closes when the server says the player has one")
 	_check(store.username(BASE, ME) == "TheBlueBeanie" and host.toasts.is_empty(), "The name is kept and nothing is said")
+	await _gate(host, flow, store, server)
 	host.queue_free()
 	DisplayNames.use_shared(null)
+	await _frames(2)
+
+## The gate before a first online play: a player with a username (or usernames off) goes straight through; one
+## without gets the card, and the answer is true only once a name is saved, else a toast says why.
+func _gate(host: Host, flow: Node, store: RefCounted, server: Dictionary) -> void:
+	host.toasts.clear()
+	_check(await flow.require_username(page) and page.find_child("DisplayNameModal", true, false) == null, "A player with a username goes straight through")
+	store.set_usernames(BASE, ME, false)
+	store.set_username(BASE, ME, "")
+	_check(await flow.require_username(page) and host.toasts.is_empty(), "Usernames off: through, nothing said")
+	store.set_usernames(BASE, ME, true)
+	server.username = null
+	var result := {"answer": null}
+	(func() -> void: result.answer = await flow.require_username(page)).call()
+	await _frames(4)
+	var modal: Control = page.find_child("DisplayNameModal", true, false)
+	_check(modal != null and result.answer == null and flow.prompt_open(), "Without a username the card opens and the play waits")
+	modal.close()
+	await _frames(3)
+	_check(result.answer == false and host.toasts == [PlayerCopy.USERNAME_NEEDED], "Closed with no name: refused, and the toast says why")
+	host.toasts.clear()
+	result.answer = null
+	(func() -> void: result.answer = await flow.require_username(page)).call()
+	await _frames(4)
+	modal = page.find_child("DisplayNameModal", true, false)
+	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
+	prompt.field.text = "TheBlueBeanie"
+	prompt._typed("")
+	prompt._save()
+	await _frames(6)
+	_check(result.answer == true and store.username(BASE, ME) == "TheBlueBeanie" and host.toasts.is_empty(), "A saved name lets the play go on")
+
+## The name card lets through only what a username may hold: anything else typed or pasted is dropped as it comes,
+## the caret stays after the letters that stay, and the line under the field says why (no silent conversion).
+func _typing() -> void:
+	var modal: Control = Prompt.open(page, {"username": true, "own": {"choice": "typed", "name": "", "fold": true}, "save": func(_c: String, _n: String) -> Dictionary: return {"closed": true}})
+	await _frames(3)
+	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
+	var field: LineEdit = prompt.field
+	field.text = ""
+	field.insert_text_at_caret("Maple")
+	field.text_changed.emit(field.text)
+	_check(field.text == "Maple" and prompt._error.text.is_empty(), "Allowed characters go in untouched and say nothing")
+	field.insert_text_at_caret(" Leaf!")
+	field.text_changed.emit(field.text)
+	_check(field.text == "MapleLeaf" and field.caret_column == 9, "A space and a mark are refused as typed, the caret after the last letter: %s" % field.text)
+	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.characters, "The card says why")
+	field.caret_column = 5
+	field.insert_text_at_caret("é.")
+	field.text_changed.emit(field.text)
+	_check(field.text == "Maple.Leaf" and field.caret_column == 6, "Mixed text keeps what is allowed, in place: %s at %d" % [field.text, field.caret_column])
+	field.insert_text_at_caret("_")
+	field.text_changed.emit(field.text)
+	_check(prompt._error.text.is_empty(), "The next allowed key clears the line")
+	prompt.set_suggestion("Other")
+	_check(field.text == "Maple._Leaf", "A suggestion never replaces typed text")
+	field.text = "a5"
+	field.text_changed.emit(field.text)
+	field.text = "a55"
+	field.text_changed.emit(field.text)
+	prompt._save()
+	await _frames(2)
+	_check(prompt._error.text == PlayerCopy.USERNAME_ERRORS.username_phone, "A name that reads as a phone number says so on Save: %s" % prompt._error.text)
+	modal.close()
 	await _frames(2)
 
 func _frames(count: int) -> void:

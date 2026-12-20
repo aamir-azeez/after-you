@@ -9,8 +9,8 @@ extends RefCounted
 ##   never reports twice.
 ## Every answer is checked before it is used.
 const Typed = preload("res://services/typed_values.gd")
+const SafetyStore = preload("res://services/safety_store.gd")
 const PREFIX := "/v1/duels/public"
-const REASONS := ["sexual_content", "child_safety", "harassment", "hate", "privacy", "other"]
 
 var _api: Node
 ## The duels client that keeps the switch and the warning (services/duels_client.gd).
@@ -40,7 +40,7 @@ func block(board: String, duel_id: String, seat: int) -> Dictionary:
 
 ## Reports the player in `seat` for one of the six reasons, with the key of this report (kept across its retries).
 func report(board: String, duel_id: String, seat: int, reason: String, key: String) -> Dictionary:
-	if not reason in REASONS: return {"ok": false, "code": "invalid_safety_target"}
+	if not reason in SafetyStore.REASONS: return {"ok": false, "code": "invalid_safety_target"}
 	var response := await _seat_action(board, duel_id, "report", {"seat": seat, "reason": reason, "idempotency_key": key})
 	if not response.get("ok", false): return _failure(response)
 	var data: Variant = response.get("data")

@@ -438,7 +438,19 @@ func _typed(_text: String) -> void:
 	_edited = true
 	_choice = "typed"
 	_error.text = ""
+	if _username_mode() and _refuse_characters(): _error.text = str(PlayerCopy.USERNAME_ERRORS.characters)
 	_show()
+
+## A username holds only what the rules allow (Usernames.allowed_only): anything else typed or pasted is dropped
+## as it comes, the caret staying after the letters that stay, and the line under the field says why. True when
+## something was dropped.
+func _refuse_characters() -> bool:
+	var kept := Usernames.allowed_only(field.text)
+	if kept == field.text: return false
+	var caret := Usernames.allowed_only(field.text.left(field.caret_column)).length()
+	field.text = kept
+	field.caret_column = caret
+	return true
 
 func _pick(which: String) -> void:
 	if _busy: return

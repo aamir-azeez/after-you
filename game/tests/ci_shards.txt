@@ -177,6 +177,7 @@ hard_clarity 1
 hard_mode 1
 hard_mode_room 2
 hard_mode_solo 2
+hidden_names 1
 high_and_low_v2 2
 high_and_low_v2_world 2
 hint_length 3

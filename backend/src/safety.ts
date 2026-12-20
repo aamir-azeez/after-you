@@ -7,8 +7,9 @@ import { answerWhileBlank, openLazyStorage } from "./lazy-storage";
 import { LEGACY_STAGE_COUNT, MAX_ROOM_STAGES } from "./v2/chapter-types";
 import { STAGE_TURN_PATTERN, stageDigit } from "./v2/room-stage";
 import { logWarning } from "./log";
+import { HIDE_NAME_REPORTERS, hideName } from "./display-names";
 
-export const SAFETY_REPORT_REASONS = ["sexual_content", "child_safety", "harassment", "hate", "privacy", "other"] as const;
+export const SAFETY_REPORT_REASONS = ["sexual_content", "child_safety", "harassment", "hate", "privacy", "bad_name", "impersonation", "other"] as const;
 export const REPORT_TTL = 90 * 86400000;
 /**
  * The report inbox's guards (SafetyInbox.submit), all on the one existing table, so older code reads it as before:
@@ -17,6 +18,8 @@ export const REPORT_TTL = 90 * 86400000;
  * - Reports other than child_safety stop at OPEN_REPORT_CAP open ones, so child safety reports always keep the rest.
  * - REPORTS_PER_REPORTER a day per reporter (as before). Other than child_safety: REPORTS_PER_TARGET open ones a day
  *   naming one player and REPORTS_PER_ROOM naming one room; past them the answer is report_rate_limited.
+ * - A bad_name report counts toward hiding the name: when HIDE_NAME_REPORTERS different reporters (never the erased one)
+ *   have an open bad_name report on one player, that player's name is hidden from everyone else (display-names.ts hideName).
  * - The same report again while one is open (reporter, player, room and photo, for the same reason or already as
  *   child_safety) is received without a second row: the phone gets its receipt and the open one is reviewed.
  */
@@ -361,6 +364,7 @@ export class SafetyInbox extends DurableObject<Env> {
     checkedReport(report);
     text(deviceHash, HASH_PATTERN);
     if (!await this.env.PLAYERS.getByName(report.reporter_id).authorize(deviceHash)) return fail(401, "invalid_auth");
+    let inserted = false;
     const result = await this.ctx.storage.transaction(async () => {
       this.prune();
       const old = this.ctx.storage.sql.exec<{ data: string }>("SELECT data FROM safety_reports WHERE report_id=?", report.report_id).toArray()[0];
@@ -384,8 +388,13 @@ export class SafetyInbox extends DurableObject<Env> {
       }
       this.ctx.storage.sql.exec("INSERT INTO safety_reports VALUES (?,?,?,?)", report.report_id, report.reporter_id, report.created_at, JSON.stringify(report));
       this.fullLogged = false;
-      await this.schedule(); return ok(receipt(report));
+      inserted = true;
+      await this.schedule();
+      return ok(receipt(report));
     });
+    // Only a report that was stored counts: a repeat of one already open makes no further requests.
+    if (result.ok && inserted && report.reason === "bad_name") await this.hideNameIfReported(report.target_id);
+
     if (result.ok && !await this.env.PLAYERS.getByName(report.reporter_id).authorize(deviceHash)) {
       // Erasure may have run after the first authorization returned but before
       // this object's insert resumed. Close that ordering before acknowledging.
@@ -398,6 +407,13 @@ export class SafetyInbox extends DurableObject<Env> {
       return fail(401, "invalid_auth");
     }
     return result;
+  }
+  /** Hides the player's name once HIDE_NAME_REPORTERS different players have an open bad_name report on it. Best effort: the report is stored. */
+  private async hideNameIfReported(target: string): Promise<void> {
+    try {
+      const reporters = this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(DISTINCT reporter_id) AS n FROM safety_reports WHERE json_extract(data,'$.target_id')=? AND json_extract(data,'$.reason')='bad_name' AND reporter_id!=? AND "+OPEN, target, ERASED_REPORTER).one().n;
+      if (reporters >= HIDE_NAME_REPORTERS) await hideName(this.env, target);
+    } catch (error) { logWarning("name_hide_failed", { error: String(error) }); }
   }
   async reportReceipt(owner: string, key: string): Promise<Outcome<ReportReceipt>> {
     const id = await digest(owner + ":" + key); this.prune();

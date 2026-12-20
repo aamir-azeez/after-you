@@ -16,6 +16,7 @@ const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const NameFilter = preload("res://services/name_filter.gd")
 const Usernames = preload("res://services/usernames.gd")
+const HiddenNames = preload("res://services/hidden_names.gd")
 
 const PATH := "user://display_names.json"
 const WORDS_PATH := "res://content/anonymous_names.json"
@@ -114,8 +115,12 @@ static func symbol_character(code: int) -> bool:
 	if (code >= 0x20a0 and code <= 0x20ff) or (code >= 0x2100 and code <= 0x214f) or (code >= 0xa2 and code <= 0xa5): return true
 	return code in [0xa9, 0xae, 0xd7, 0xf7, 0xb0, 0xa7, 0xb6, 0xa6, 0xac, 0xb1]
 
-## A name another player sent: a string the rules allow, unchanged by clean().
+## A name another player sent: a string the rules allow, unchanged by clean(), and not one this player reported as a bad name.
 static func valid_remote(value: Variant) -> bool:
+	return valid_own(value) and not HiddenNames.has(value)
+
+## The same for the player's own name as the server answers it, which a name they once reported never hides.
+static func valid_own(value: Variant) -> bool:
 	return value is String and value == clean(value) and problem(value).is_empty()
 
 ## A kept own name: the rules without the word list, so a name the list came to
@@ -199,7 +204,7 @@ func username(server: String, owner: String) -> String:
 ## The username the server confirmed (a claim's answer or a friends list), or
 ## "" when it says there is none. It is also the display name others see.
 func set_username(server: String, owner: String, name: String) -> void:
-	if not name.is_empty() and not Usernames.valid_remote(name): return
+	if not name.is_empty() and not Usernames.valid_own(name): return
 	var scope := _scope(server, owner, true)
 	if scope.is_empty() or str(scope.get("username", "")) == name: return
 	scope.username = name
@@ -255,7 +260,7 @@ func settle(server: String, owner: String, revision: int, answer: Dictionary) ->
 	var mine: Dictionary = scope.own
 	if answer.get("ok", false):
 		var name: Variant = answer.get("display_name")
-		if name is String and valid_remote(name): mine.name = name
+		if name is String and valid_own(name): mine.name = name
 		elif name == null and mine.choice != "anonymous":
 			# The server holds no name although one was sent: an operator cleared
 			# it, or a newer anonymous choice won. This phone follows the server.
@@ -277,7 +282,7 @@ func adopt(server: String, owner: String, name: Variant) -> void:
 	var mine: Dictionary = scope.own
 	if mine.state == PENDING: return
 	var named: bool = mine.choice in ["typed", "platform"]
-	if name is String and valid_remote(name):
+	if name is String and valid_own(name):
 		if mine.state == SYNCED and named and mine.name == name: return
 		if not named: mine.choice = "typed"
 		mine.name = name
@@ -307,7 +312,7 @@ func mark_asked(server: String, owner: String) -> void:
 ## goes quiet after ROOM_NAME_DAYS without being seen again.
 func chosen(server: String, owner: String, player: String) -> String:
 	var entry: Variant = _scope(server, owner).get("names", {}).get(player)
-	if not entry is Dictionary: return ""
+	if not entry is Dictionary or HiddenNames.has(entry.name): return ""
 	if entry.from == "room" and _now() - int(entry.at) > ROOM_NAME_DAYS * 86400: return ""
 	return str(entry.name)
 
@@ -387,7 +392,7 @@ func clear_owner(owner: String) -> bool:
 	# Written even when nothing changed: a damaged file read as empty, and the
 	# copy of it kept aside (AtomicFile.read_json), hold names of every player here.
 	var saved := _save()
-	return AtomicFile.remove_unreadable(path) and saved
+	return AtomicFile.remove_unreadable(path) and saved and HiddenNames.clear()
 
 static func _now() -> int:
 	return int(Time.get_unix_time_from_system())
@@ -403,7 +408,7 @@ func _load() -> void:
 		if not key is String or not key.contains("|") or not value is Dictionary: continue
 		var kept_username: Variant = value.get("username", "")
 		var scope := {"enabled": Typed.equal(value.get("enabled"), true), "own": _blank_own(), "names": {}, "usernames": Typed.equal(value.get("usernames"), true),
-			"username": kept_username if kept_username is String and (kept_username.is_empty() or Usernames.valid_remote(kept_username)) else ""}
+			"username": kept_username if kept_username is String and (kept_username.is_empty() or Usernames.valid_own(kept_username)) else ""}
 		var mine: Variant = value.get("own")
 		if mine is Dictionary and mine.get("choice", "") in CHOICES + [""] and mine.get("state", "") in ["", PENDING, SYNCED, REFUSED]:
 			var name: Variant = mine.get("name", "")

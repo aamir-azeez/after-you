@@ -24,7 +24,6 @@ const PAPER := Color("f6f1e1")
 const FACE_CELL := Vector2(78, 66)
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const FACES_ICON = preload("res://assets/ui/social/users.svg")
-const NAME_ICON = preload("res://assets/ui/social/user.svg")
 const FLAG_ICON = preload("res://assets/ui/room/flag.svg")
 const WIDE := 620.0
 
@@ -36,7 +35,6 @@ static func first_time(root: Control, confirm: Callable, action: String = Player
 	modal.widen(WIDE)
 	modal.label(PlayerCopy.PUBLIC_FIRST_LINE, 18).add_theme_color_override("font_color", UiTokens.SOFT)
 	modal.content.add_child(_point(FACES_ICON, PlayerCopy.PUBLIC_FIRST_FACES))
-	modal.content.add_child(_point(NAME_ICON, PlayerCopy.PUBLIC_FIRST_NAME))
 	modal.content.add_child(_point(FLAG_ICON, PlayerCopy.PUBLIC_FIRST_REPORT))
 	var go: Button = modal.add_actions(action, func() -> void:
 		modal.close(false)

@@ -123,6 +123,20 @@ func maybe_ask_username(parent: Control, hint_later: bool = false) -> bool:
 	_open_username(parent, false, null, hint_later)
 	return true
 
+## The gate before a player's first online play (a queue, a public duel, hosting or joining a friend's room): true
+## at once when usernames are off or this player has one. Otherwise the username card opens over `parent`, this
+## waits for it to close and says true when a username was saved. Closed without one, a toast says why and it is false.
+func require_username(parent: Control) -> bool:
+	if not usernames_on() or not username().is_empty(): return true
+	var shown := not prompt_open() and is_instance_valid(parent) and parent.is_inside_tree()
+	if shown:
+		_open_username(parent, false, null)
+		var modal: Variant = _prompt.get_ref() if _prompt != null else null
+		if modal is Control and modal.has_signal("closed"): await modal.closed
+	var named := not username().is_empty()
+	if not named and host != null and host.has_method("_toast"): host._toast(PlayerCopy.USERNAME_NEEDED)
+	return named
+
 func _open_username(parent: Control, editing: bool, opener: Control, hint_later: bool = false) -> void:
 	_prompt_price = {}
 	var context := {
@@ -166,7 +180,7 @@ func _read_username(modal: Control, editing: bool) -> void:
 		if failed != null and failed.has_method("say"): failed.say(RoomsApi.result_line(response, HTTPClient.METHOD_GET, Usernames.PATH) if not response.is_empty() else PlayerCopy.ERR_UNREACHED)
 		return
 	var held: Variant = data.get("username")
-	if held is String and Usernames.valid_remote(held): _keep_username(current, held)
+	if held is String and Usernames.valid_own(held): _keep_username(current, held)
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false) if is_instance_valid(modal) and not modal.is_queued_for_deletion() else null
 	if prompt == null: return
 	if held is String and not editing and not prompt.busy():
@@ -192,7 +206,7 @@ func _save_username(_choice: String, name: String) -> Dictionary:
 	var response: Dictionary = await _username_request(HTTPClient.METHOD_PUT, body)
 	if scope() != current: return {"closed": true}
 	var data: Variant = response.get("data")
-	if response.get("ok", false) and data is Dictionary and Usernames.valid_remote(data.get("username")):
+	if response.get("ok", false) and data is Dictionary and Usernames.valid_own(data.get("username")):
 		_keep_username(current, str(data.username))
 		_refresh_wardrobe(true)
 		return {"closed": true}

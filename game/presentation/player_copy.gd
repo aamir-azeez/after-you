@@ -145,6 +145,8 @@ const USERNAME_FIELD := "Username"
 const USERNAME_CODE := "Your friend code: friend-%s"
 ## After the prompt is closed without a name: where to find it later.
 const USERNAME_LATER_HINT := "You can pick your username in Friends."
+## The toast when an online play waits for a username the player did not pick.
+const USERNAME_NEEDED := "Pick a username to play online."
 ## The Friends header's label and the Change button's screen reader name.
 const USERNAME_SECTION := "Your username"
 const USERNAME_CHANGE_FOR := "Change your username, now %s"
@@ -156,6 +158,7 @@ const USERNAME_ERRORS := {
 	"characters": "Use letters, numbers, dots, underscores and hyphens only.",
 	"symbols": "Start and end with a letter or number, with one dot, underscore or hyphen at a time.",
 	"invalid_username": "Use 3 to 18 letters or numbers. Dots, underscores and hyphens can go between them.",
+	"username_phone": "Phone numbers can't be usernames. Try another.",
 	"username_refused": "That name isn't allowed. Try another.",
 	"username_reserved": "That name is kept for the game. Try another.",
 	"username_taken": "Someone already has that name. Try another.",
@@ -1453,7 +1456,6 @@ const PUBLIC_A_PLAYER := "A player"
 const PUBLIC_FIRST_TITLE := "Play with players you don't know?"
 const PUBLIC_FIRST_LINE := "Public duels pair you with players you don't know."
 const PUBLIC_FIRST_FACES := "No chat. You can send the game's faces, nothing else."
-const PUBLIC_FIRST_NAME := "Players you don't know see your username."
 const PUBLIC_FIRST_REPORT := "Report or block anyone, any time, from their name."
 const PUBLIC_TURN_ON := "Turn on"
 ## The first-time card's go button while the switch is on (public duels are on by default): the rules come next.
