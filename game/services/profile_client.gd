@@ -94,6 +94,19 @@ func read(ref: String, force: bool = false) -> Dictionary:
 	_keep(ref, profile)
 	return {"ok": true, "profile": profile.duplicate(true)}
 
+## Asks the player `ref` names (a top 10 player or a room's other member) to be friends: {"ok": true} once it went, else
+## {"ok": false, "code", "status"}. The server resolves the ref, so the other id never reaches the phone, and the
+## asker's own friends list hides the request until it is accepted. A tap on a ref that is already out is one request.
+func befriend(ref: String) -> Dictionary:
+	if not valid_ref(ref) or ref == ME or context().is_empty(): return {"ok": false}
+	var path := "/v1/profile/%s/friend" % ref
+	var body := {"schema_version": 1}
+	var response: Variant = await _transport.call(HTTPClient.METHOD_POST, path, body) if _transport.is_valid() else await _api.request_json(HTTPClient.METHOD_POST, path, body)
+	if not response is Dictionary: return {"ok": false}
+	if not response.get("ok", false): return {"ok": false, "code": str(response.get("code", "")), "status": int(response.get("status", 0))}
+	var data: Variant = response.get("data")
+	return {"ok": data is Dictionary and Typed.equal(data.get("sent"), true)}
+
 func _keep(ref: String, profile: Dictionary) -> void:
 	_kept.erase(ref)
 	_kept[ref] = {"profile": profile.duplicate(true), "at": int(clock_ms.call())}

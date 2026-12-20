@@ -305,11 +305,53 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 		if not known.is_empty(): page.block_player = func() -> String: return await _block_friend(known)
 	elif can_report_seat(seat_report):
 		page.report_player = func() -> void: _report_friend(page, "", seat_report)
-	if ref != ProfileClient.ME: _identify(page, str(row.get("player_id", "")) if not row.is_empty() else (report_id if not report_id.is_empty() else ref), row)
+	if ref != ProfileClient.ME:
+		var known_id := str(row.get("player_id", "")) if not row.is_empty() else (report_id if not report_id.is_empty() else ref)
+		_identify(page, known_id, row)
+		_wire_add_friend(page, ref, known_id, seat_report)
 	page.notice.connect(host.notification_flow.friends_notice)
 	if from_home: page.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
 	_profile_page = page
 	return page
+
+## Friend requests this session sent from an overview, by ref: the page opens again reading Request sent, also for a
+## stranger whose request their own list hides.
+var _asked_refs: Dictionary = {}
+
+## The one Add friend of every overview (hidden on your own, Friends for a friend, Request sent while one is out), whichever
+## screen opened it: a lobby, a leaderboard, a duel, Friends, a result. `known_id` is the player's id when this phone has it
+## (else the ref itself, which only an id-shaped ref makes an id). It goes by id, by a public duel's seat (`seat_report`), or by
+## ref for a top 10 or room player the server resolves. A refusal answers the reason line the page shows as a toast.
+func _wire_add_friend(page, ref: String, known_id: String, seat_report: Dictionary) -> void:
+	var by_id := Typed.valid_id(known_id)
+	page.request_sent = _asked_refs.has(ref) or (by_id and _link_status(known_id) == "outgoing")
+	page.add_friend = func() -> String:
+		var line := await _send_friend_request(ref, known_id if by_id else "", seat_report)
+		if line.is_empty(): _asked_refs[ref] = true
+		return line
+
+## "" once Add friend for the player `ref` names went, else the words for why not.
+func _send_friend_request(ref: String, id: String, seat_report: Dictionary) -> String:
+	if not id.is_empty():
+		return "" if await befriend(id) else befriend_failure()
+	var duels: Variant = host.get("duels_flow")
+	if not seat_report.is_empty() and duels != null:
+		return await duels.public().befriend_line(str(seat_report.board), str(seat_report.duel_id), int(seat_report.seat))
+	if ref.begins_with("duel:") or _profile_client == null or not host.relay_session.profile_friend_supported(): return PlayerCopy.PROFILE_UNAVAILABLE
+	var answer: Dictionary = await _profile_client.befriend(ref)
+	if answer.get("ok", false): return ""
+	var code := str(answer.get("code", ""))
+	if code == "friend_unavailable": return PlayerCopy.PROFILE_FRIEND_UNAVAILABLE
+	var full := PlayerCopy.friend_full_line(code)
+	return full if not full.is_empty() else PlayerCopy.PEOPLE_FAILED
+
+## The status of the friends-list row of `id` on the list this phone last read ("accepted", "outgoing", "incoming"), or "".
+func _link_status(id: String) -> String:
+	var client: RefCounted = host._friends_client(false)
+	if client == null: return ""
+	for row: Dictionary in client.view().get("friends", []):
+		if row.player_id == id: return str(row.get("status", ""))
+	return ""
 
 ## Your code on your own page: "" until the friends list has said whether you have a username or short name, so the
 ## raw player id never shows as the code first (a player with neither shares the id from then on).
