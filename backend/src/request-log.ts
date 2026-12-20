@@ -11,12 +11,14 @@ const STATIC_SEGMENTS: ReadonlySet<string> = new Set([
   "remove-photo", "turns", "fork", "advance", "collection", "reactions", "redo", "leave", "pairs", "tries", "end-reactions", "hard-reset",
   "hard", "reaction-operations", "delivery", "ack", "replay-transfer", "manifest", "turn-copies", "want", "friend-link",
 ]);
+/** The segment right after one of these can be a username or a friend code, so it is ":x" even when it spells a static word ("name", "resolve", "friends"). */
+const NAMED_PARENTS: ReadonlySet<string> = new Set(["players", "friend-link", "profile"]);
 /** Maps a request path to a fixed template: known static words stay, every other segment becomes ":x". Odd shapes become "other". */
 export function routeTemplate(path: string): string {
   if (path.length > 300 || !path.startsWith("/")) return "other";
   const parts = path.split("/").slice(1);
   if (parts.length > 8) return "other";
-  const out = parts.map((part) => (part === "" ? "" : STATIC_SEGMENTS.has(part) && part.length <= 20 ? part : ":x"));
+  const out = parts.map((part, i) => (part === "" ? "" : STATIC_SEGMENTS.has(part) && part.length <= 20 && !NAMED_PARENTS.has(parts[i - 1] ?? "") ? part : ":x"));
   // A static word that follows nothing recognisable is still safe; the first segment must be a known root or the path is unknown.
   if (!["v1", "v2", "operator", "health"].includes(parts[0] ?? "")) return "other";
   return "/" + out.join("/");

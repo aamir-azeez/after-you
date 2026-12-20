@@ -6,6 +6,7 @@ import { syncMemberName, syncMemberNameIfKnown } from "./leaderboards/members";
 import { resolveFriendAlias } from "./friend-aliases";
 import { blockedName } from "./name-filter";
 import { shopOn } from "./pollen/features";
+import { OPERATOR_TARGET, resolveOperatorPlayer } from "./operator-players";
 import { lookupUsername, usernameIndex, usernameShaped, usernamesOn } from "./usernames";
 
 export { blockedName };
@@ -342,7 +343,7 @@ export async function routeFriendLinkName(request: Request, code: string, env: E
   return answer;
 }
 
-const OPERATOR_PATH = /^\/operator\/safety\/players\/([A-Za-z0-9_-]{22})\/(clear-name|restore-name)$/;
+const OPERATOR_PATH = new RegExp(`^/operator/safety/players/(${OPERATOR_TARGET})/(clear-name|restore-name)$`);
 /**
  * POST /operator/safety/players/<id>/clear-name, after requireOperator: clears the name and the
  * username (retired in the index, so nobody takes it again), locks new names and usernames for
@@ -360,7 +361,7 @@ export async function routeDisplayNameOperator(request: Request, path: string, e
   if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
   const input = await boundedJson(request, 1024);
   if (!isObject(input) || Object.keys(input).length !== 1 || input.schema_version !== 1) throw new ApiError(400, "invalid_safety_request");
-  const player = match[1];
+  const player = await resolveOperatorPlayer(env, match[1]);
   if (match[2] === "restore-name") {
     const { restored } = unwrap(await env.PLAYERS.getByName(player).restoreName(player));
     if (restored && !await syncMemberNameIfKnown(env, player).then(() => true, () => false)) throw new ApiError(503, "display_name_clear_incomplete");

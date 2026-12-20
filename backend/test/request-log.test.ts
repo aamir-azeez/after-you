@@ -21,6 +21,14 @@ describe("routeTemplate", () => {
     [`/v1/queue/friend/ROOM1234`, "/v1/queue/friend/:x"],
     [`/v1/safety/blocks/${ID}`, "/v1/safety/blocks/:x"],
     [`/v1/leaderboards/turn-of-the-tide`, "/v1/leaderboards/:x"],
+    ["/operator/players/lord-verity/grant", "/operator/players/:x/grant"],
+    ["/operator/players/friend-Lord-Verity/grant", "/operator/players/:x/grant"],
+    ["/operator/players/resolve", "/operator/players/:x"],
+    ["/operator/safety/players/friends/clear-name", "/operator/safety/players/:x/clear-name"],
+    ["/operator/safety/players/lord-verity/public-unpause", "/operator/safety/players/:x/public-unpause"],
+    ["/v1/profile/lord-verity", "/v1/profile/:x"],
+    ["/v1/profile/name", "/v1/profile/:x"],
+    ["/v1/profile/friend-lord-verity/friend", "/v1/profile/:x/friend"],
     ["/health", "/health"],
     ["/", "other"],
     ["/wp-admin/login", "other"],
@@ -31,6 +39,13 @@ describe("routeTemplate", () => {
     for (const secret of [ID, HEX, "ROOM1234", "SomeUser.name_1", "t3-0-a", "ABCDEFGHIJKLMNOP", "turn-of-the-tide"]) {
       for (const path of [`/v1/friends/${secret}`, `/v2/rooms/${secret}/turns`, `/operator/players/${secret}/grant`, `/v1/duels/public/${secret}`]) {
         expect(routeTemplate(path)).not.toContain(secret);
+      }
+    }
+  });
+  it("never lets a username or friend code survive, even one spelling a static word", () => {
+    for (const name of ["lord-verity", "friend-lord-verity", "Friend-Lord-Verity", "name", "username", "queue", "resolve", "friends", "grant", "me"]) {
+      for (const path of [`/operator/players/${name}/grant`, `/operator/safety/players/${name}/clear-name`, `/operator/safety/players/${name}/public-unpause`, `/v1/profile/${name}`, `/v1/profile/${name}/friend`, `/v1/friend-link/${name}/name`]) {
+        expect(routeTemplate(path).split("/")[path.split("/").indexOf(name)], path).toBe(":x");
       }
     }
   });
