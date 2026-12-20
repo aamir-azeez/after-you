@@ -53,6 +53,11 @@ static var compressed_supported := false
 ## or joined that way says `packed_recordings` beside its replies.
 const PACKED_HEADER := "X-AfterYou-Packed-Recordings: 1"
 static var packed_supported := false
+## Quick chat (backend src/v2/chat-rooms.ts, core/physical/chat_lines.gd): this build reads and sends lines, so it says so to the
+## capabilities and, once they say chat_version 1, to every room request and the room list. A room both members made or joined
+## that way says `chat_room` beside its replies, and its list entries and room reads carry the friend's line.
+const CHAT_HEADER := "X-AfterYou-Chat: 1"
+static var chat_supported := false
 var base_url := ""
 var player_id := ""
 var device_token := ""
@@ -218,6 +223,10 @@ func _result(response: Array, method: int = HTTPClient.METHOD_GET, path: String 
 	if payload.has("packed_recordings"):
 		result["packed_recordings"] = Typed.equal(payload["packed_recordings"], true)
 		payload.erase("packed_recordings")
+	# So does a chat room's word that both members read quick chat.
+	if payload.has("chat_room"):
+		result["chat_room"] = Typed.equal(payload["chat_room"], true)
+		payload.erase("chat_room")
 	# So does a poll's redo state (X-AfterYou-Poll-Redo); redo_client.gd checks it.
 	if payload.has("redo") and payload.has("revision"):
 		result["redo"] = payload["redo"]
@@ -376,6 +385,7 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	# This phone keeps room attempts durably, so a finished attempt may leave the server.
 	if history_supported and path.begins_with("/v2/"): headers.append("X-AfterYou-History: 1")
 	if path == "/v2/capabilities" or (packed_supported and path.begins_with("/v2/rooms")): headers.append(PACKED_HEADER)
+	if path == "/v2/capabilities" or (chat_supported and (path.begins_with("/v2/rooms") or path == "/v1/room-inbox")): headers.append(CHAT_HEADER)
 	# This build reads compressed rooms; the server says whether it serves them.
 	if path == "/v2/capabilities" or (compressed_supported and compressed_path(method, path)): headers.append(COMPRESSED_HEADER)
 	# This build's version and channel, so the server can ask an old build to update.

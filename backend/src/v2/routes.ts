@@ -1,3 +1,4 @@
+import { chatAsked, chatCapability, chatReader } from "./chat-rooms";
 import { packedAsked, packedCapability, packedReader } from "./packed-rooms";
 import { publicRoomLeft } from "../public-match-rules";
 import { ApiError, IDEMPOTENCY_PATTERN, boundedJson, canonicalJson, digest, inviteRoomId, newInvite, object, parseInvite, readBounded, text, unwrap } from "../protocol";
@@ -97,7 +98,7 @@ function redoVersion(request: Request): number { return redoExtras(request) ? 2 
 function pollRedo(request: Request): number { return request.headers.get(POLL_REDO_HEADER) === "1" ? redoVersion(request) : 0; }
 /** What a standalone room read or turn reply carries beside the room: each part the client asked for (names and looks while their flags are on). */
 function besideWanted(request: Request, env: Env): Beside {
-  return { faces: endReactionsWanted(request), names: displayNamesShown(request, env), tracks: runReactionsWanted(request), looks: looksShown(request, env), packs: servedFaceVersion(request, env), packed: packedAsked(request) };
+  return { faces: endReactionsWanted(request), names: displayNamesShown(request, env), tracks: runReactionsWanted(request), looks: looksShown(request, env), packs: servedFaceVersion(request, env), packed: packedAsked(request), chat: chatAsked(request) };
 }
 function roomLevel(request: Request): number { return request.headers.get("X-AfterYou-Room-Level") === "2" ? 2 : 1; }
 /** 0.5.x clients send at most 8; later clients may list more rules numbers. */
@@ -154,6 +155,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     ...queueCapability(request, env),
     ...compressedCapability(request, env),
     ...packedCapability(request, env),
+    ...chatCapability(request, env),
     ...runExportCapability(request, playerId, env),
     ...await testerCapability(playerId, env),
     validation: "structural_client_replay_required" });
@@ -192,7 +194,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
       const claimed = await claimDuelRoom(env, playerId, duel, link.room_id, link.invite_code);
       if (!claimed.ok) { await player.removeRoom(link.room_id, 2); throw new ApiError(claimed.status, claimed.code); }
     }
-    return json(unwrap(await env.ROOMS_V2.getByName(link.room_id).initialize(link.room_id, playerId, link.invite_code, intent.chapter, intent.simulation_version, mode, memberName, pollen, look, duel, packedReader(request, env))));
+    return json(unwrap(await env.ROOMS_V2.getByName(link.room_id).initialize(link.room_id, playerId, link.invite_code, intent.chapter, intent.simulation_version, mode, memberName, pollen, look, duel, packedReader(request, env), undefined, undefined, chatReader(request, env))));
   }
   if (path === "/v2/rooms/join" && request.method === "POST") {
     const input = object(await boundedJson(request, 4096)); exact(input, ["invite_code", ...(input.supported_simulation_versions === undefined ? [] : ["supported_simulation_versions"])]);
@@ -202,7 +204,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     const roomId = await inviteRoomId(code, 2), room = env.ROOMS_V2.getByName(roomId);
     const alreadyLinked = (await player.listRooms()).some(link => roomLinkVersion(link) === 2 && link.room_id === roomId);
     unwrap(await reserveWithinRoomLimit(env, playerId, settled => player.addRoom({ room_id: roomId, invite_code: "", host: false, api_version: 2 }, settled), settleFromRoomIndex));
-    const joined = await room.join(playerId, code, versions as number[] | undefined, hardWanted(request), memberName, pollen, look, open, packedReader(request, env));
+    const joined = await room.join(playerId, code, versions as number[] | undefined, hardWanted(request), memberName, pollen, look, open, packedReader(request, env), chatReader(request, env));
     if (!joined.ok) { if (!alreadyLinked) await player.removeRoom(roomId, 2); return json(unwrap(joined)); }
     // A deletion that ran between link reservation and joining must not leave a
     // deleted identity newly attached to someone else's room.
