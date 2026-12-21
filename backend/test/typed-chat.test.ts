@@ -351,13 +351,13 @@ describe("the meaning check", () => {
     expect(seen).toEqual(["something bad", "nice one", "first", "second bad"]);
   });
 
-  it("fails open to the word filters when the check fails, and pauses", async () => {
+  it("fails closed when the check fails, holds the message with a retry code, and pauses", async () => {
     let calls = 0;
     ai = { run: async () => { calls++; throw new Error("3036: neurons used up"); } };
     features = ["TYPED_CHAT_ENABLED", "TYPED_CHAT_AI"];
     const { host, room } = await pair(false);
-    expect((await say(room, host, "hello")).status).toBe(200);
-    expect((await say(room, host, "hello again")).status).toBe(200);
+    expect(await code(await say(room, host, "hello"))).toBe("chat_check_unavailable");
+    expect((await say(room, host, "hello again")).status).toBe(503);
     expect(calls).toBe(1);
     expect(await code(await say(room, host, "how old are you"))).toBe("chat_filtered");
   });
@@ -478,12 +478,12 @@ describe("the layers: OpenAI first for 13 and over, Cloudflare for under 13 and 
     expect(fallbackCounts).toEqual({ "openai:rate_limited": 1 });
     expect(await usedNow()).toBe(2);
   });
-  it("uses the word filter alone when OpenAI fails and less than half the day's Cloudflare budget is left", async () => {
+  it("holds the message when OpenAI fails and less than half the day's Cloudflare budget is left", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async () => reply({}, 500));
     const run = vi.fn(async () => ({ response: "unsafe" }));
     ai = { run }; on(); await budget(250);
     const { host, room } = await pair(true);
-    expect((await say(room, host, "one")).status).toBe(200);
+    expect(await code(await say(room, host, "one"))).toBe("chat_check_unavailable");
     expect(run).not.toHaveBeenCalled();
     expect(fallbackCounts).toMatchObject({ "openai:error": 1, "cloudflare:budget_reserved": 1 });
     expect(await usedNow()).toBe(250);
@@ -498,13 +498,25 @@ describe("the layers: OpenAI first for 13 and over, Cloudflare for under 13 and 
   });
   it("is off with no key, and the same with the switch off", async () => {
     const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => reply(flaggedBody("hate")));
-    ai = downAi; features = ["TYPED_CHAT_ENABLED", "TYPED_CHAT_AI", "TYPED_CHAT_OPENAI"];
+    ai = downAi; features = ["TYPED_CHAT_ENABLED"];
     const { host, room } = await pair(true);
     expect((await say(room, host, "one")).status).toBe(200);
-    openaiKey = "k".repeat(20); features = ["TYPED_CHAT_ENABLED", "TYPED_CHAT_AI"];
+    openaiKey = "k".repeat(20);
     resetCheckPause();
     expect((await say(room, host, "two")).status).toBe(200);
     expect(spy).not.toHaveBeenCalled();
+  });
+  it("fails closed for 13 and over when both checks fail, and delivers when only one fails", async () => {
+    const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => reply({}, 500));
+    ai = downAi; on();
+    const { host, room } = await pair(true);
+    expect(await code(await say(room, host, "both down"))).toBe("chat_check_unavailable");
+    resetCheckPause();
+    ai = { run: async () => ({ response: "safe" }) };
+    expect((await say(room, host, "llama passes")).status).toBe(200);
+    spy.mockImplementation(async () => reply(flaggedBody()));
+    ai = downAi; resetCheckPause();
+    expect((await say(room, host, "openai passes")).status).toBe(200);
   });
   it("holds an under-13 player's typed message while our own check is out, never sends it to OpenAI, and leaves quick chat alone", async () => {
     const spy = vi.spyOn(globalThis, "fetch").mockImplementation(async () => reply(flaggedBody()));

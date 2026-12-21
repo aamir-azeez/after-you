@@ -3,7 +3,7 @@ import { bearerDigest, json } from "./http";
 import { flags, type ServerVars } from "./flags";
 import { cleanChatText, contactKind, strictHit } from "./chat-filter";
 import { blockedName, nameFilterReady, noteFilterUnavailable } from "./name-filter";
-import { anyCheckAvailable, moderate, type Moderated } from "./chat-check";
+import { checkRequired, moderate, type Moderated } from "./chat-check";
 import { parsePlace, type Tier } from "./v2/typed-chat";
 import { roomLinkVersion } from "./room-links";
 import { OPERATOR_TARGET, resolveOperatorPlayer } from "./operator-players";
@@ -103,9 +103,10 @@ export async function routeRoomChat(request: Request, path: string, owner: strin
   let moderated: Moderated = precheck ? await check() : { verdict: "unchecked", meaning: false };
   for (let attempt = 0; ; attempt++) {
     if (moderated.verdict === "unsafe") refused(await profile.chatHit(owner, clientId, moderated.meaning ? { kind: "meaning", stranger, under13: false } : undefined));
-    // An under-13 player's typed message waits for our own check (never OpenAI): quick chat still works.
-    if (moderated.verdict === "unchecked" && gate.under13 && flags.typedChatAi(env)) throw new ApiError(503, "chat_check_unavailable");
-    const sent = await room.typedChatPost(owner, { client_id: clientId, text: said, ...(place ? { place } : {}) }, { under13: gate.under13, strict, checked: moderated.verdict !== "unchecked", checkWanted: !precheck && attempt === 0 && anyCheckAvailable(env, gate.under13) }, safetyToken);
+    // Fail closed: no verdict from any layer holds the message (the phone shows its retry toast); quick chat still works.
+    // A message not checked up front (strict hit to a stranger) is refused by the room first, or sent back here for its check.
+    if (moderated.verdict === "unchecked" && checkRequired(env, gate.under13) && (precheck || attempt > 0)) throw new ApiError(503, "chat_check_unavailable");
+    const sent = await room.typedChatPost(owner, { client_id: clientId, text: said, ...(place ? { place } : {}) }, { under13: gate.under13, strict, checked: moderated.verdict !== "unchecked", checkWanted: !precheck && attempt === 0 && checkRequired(env, gate.under13) }, safetyToken);
     if (!sent.ok && sent.code === "chat_check_needed" && attempt === 0) { moderated = await check(); continue; }
     const target = (sent as { target_under13?: boolean }).target_under13 === true;
     if (!sent.ok && sent.code === "chat_filtered_contact") refused(await profile.chatHit(owner, clientId, { kind: contactKind(said) as SusKind, stranger: (sent as { stranger?: boolean }).stranger !== false, under13: target }));

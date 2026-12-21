@@ -9,9 +9,10 @@ import { logWarning } from "./log";
  * - 13 and over: OpenAI's moderation endpoint (omni-moderation-latest) first, when CONFIG lists TYPED_CHAT_OPENAI and the
  *   secret OPENAI_MODERATION_KEY is set; only the message text is sent: no id, name or room. If OpenAI errors, times out
  *   or is over its limit: Llama Guard, but only while more than half of the day's Cloudflare neurons are left (one daily
- *   counter in the safety inbox, SafetyInbox.takeCheck); otherwise the word filters stand alone.
- * - Under 13 with no Llama Guard answer: the word filters do not stand alone; the player's typed message is held
- *    (503 chat_check_unavailable, typed-chat-routes.ts) while TYPED_CHAT_AI is on, and quick chat still works.
+ *   counter in the safety inbox, SafetyInbox.takeCheck).
+ * - Fails closed: with no verdict from any layer (both failed, timed out, paused or out of budget; for under 13 Llama
+ *   Guard alone), the player's typed message is held (503 chat_check_unavailable, typed-chat-routes.ts) whenever a check
+ *   is switched on (checkRequired), and quick chat still works. The word filters and the contact block run first, unchanged.
  *
  * Each layer that fails pauses itself in this isolate for PAUSE_MS (a rate limit's Retry-After, up to an hour) and logs
  * `typed_chat_check_fallback` with a layer and a reason code only (counted in fallbackCounts): never the text, the reply
@@ -78,9 +79,9 @@ export async function meaningCheck(env: ServerVars, text: string, now = Date.now
 export function openaiAvailable(env: ServerVars, now = Date.now()): boolean {
   return flags.typedChatOpenai(env) && typeof env.OPENAI_MODERATION_KEY === "string" && env.OPENAI_MODERATION_KEY.length > 0 && now >= openaiPausedUntil;
 }
-/** Whether any layer would check a message from this sender now. */
-export function anyCheckAvailable(env: ServerVars, under13: boolean, now = Date.now()): boolean {
-  return checkAvailable(env, now) || (!under13 && openaiAvailable(env, now));
+/** Whether a check is switched on for this sender, so a message with no verdict must be held (fail closed). */
+export function checkRequired(env: ServerVars, under13: boolean): boolean {
+  return flags.typedChatAi(env) || (!under13 && flags.typedChatOpenai(env));
 }
 function openaiFallback(reason: "rate_limited" | "timeout" | "error" | "unknown_reply", now: number, waitMs = PAUSE_MS): "unchecked" {
   openaiPausedUntil = now + Math.min(Math.max(waitMs, PAUSE_MS), 3_600_000);
