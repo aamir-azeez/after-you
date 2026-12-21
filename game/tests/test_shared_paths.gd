@@ -155,6 +155,13 @@ extends SceneTree
 ##     one tick, one path), shows the wait row with the controls' show_playback and takes the
 ##     Skip button's skip_wait_requested. Each such screen is in PLAYBACK_SURFACES.
 ##     test_preview_skip.gd, which must stay in CI, plays a turn every way and compares them.
+## (ai) loads: services/lazy_scripts.gd alone loads a resource by path once the game runs
+##     (fetch, and its one worker for background loads), so two threads never load at once
+##     (overlapping loads deadlock in Godot 4.7.2). No other game script calls load(),
+##     ResourceLoader.load, the threaded loading calls (load_threaded_request, _get,
+##     _get_status) or change_scene_to_file, so a worker loads through it too; preload()
+##     stays free. test_lazy_scripts.gd, which must stay in CI, drives
+##     overlapping loads through it.
 ##
 ## Every allow-list entry says why. An entry that no longer matches anything
 ## fails, so the lists shrink as code moves. KNOWN_FAILURES holds the checks
@@ -621,6 +628,7 @@ func _initialize() -> void:
 	_coop_keepsakes()
 	_playback_controls()
 	_suites()
+	_loads()
 	for id: String in KNOWN_FAILURES:
 		_check(_known_seen.has(id), "KNOWN_FAILURES names '%s', which no check reached: delete it" % id)
 	print("SHARED PATHS: %d checks, %d failures, %d known (KNOWN_FAILURES)" % [checks, failures, known])
@@ -1675,6 +1683,27 @@ func _unread_dots() -> void:
 	for path: String in ["res://presentation/home_menu.gd", "res://presentation/wardrobe_page.gd", "res://presentation/world_picker.gd", "res://presentation/duels/duels_screen.gd", "res://presentation/friends_screen.gd", "res://presentation/room_hub_screen.gd"]:
 		_check(_sources.get(path, "").contains("preload(\"" + kit + "\")"), "%s shows unread news without the kit dot" % path)
 	_check(users >= 6, "The unread dot has its screens")
+
+# (ai) Loads ----------------------------------------------------------------------
+
+const LOADER := "res://services/lazy_scripts.gd"
+func _loads() -> void:
+	# A bare load( call: not a method (.load), not preload, reload or another *load.
+	var calls := "(?<![\\w.])load\\(|ResourceLoader\\.load(?:_threaded_\\w+)?\\(|change_scene_to_file\\("
+	_check(_found(calls, "x = load(p)\nResourceLoader.load_threaded_request(p)\ntree.change_scene_to_file(p)\n") == 3, "A load, a threaded request and a scene change by path are found")
+	_check(_found(calls, "const A = preload(\"res://a.gd\")\nnode.reload()\nLazyScripts.fetch(p)\njournal.load_data()\n") == 0, "preload, other *load calls and the loader's own calls are not")
+	for path: String in _sources:
+		if path == LOADER: continue
+		var source := _strings_out(str(_sources[path]))
+		for match: RegExMatch in RegEx.create_from_string(calls).search_all(source):
+			_check(false, "%s loads by path itself (line %d): load through services/lazy_scripts.gd fetch(), or request() for a background load" % [path, source.substr(0, match.get_start()).count("\n") + 1])
+	var loader: String = _sources.get(LOADER, "")
+	_check(loader.contains("static var _load_lock := Mutex.new()") and _found("_load_lock\\.lock\\(\\)\\n\\tvar result := ResourceLoader\\.load\\(path\\)", loader) == 1, "The loader loads under its one lock")
+
+## `source` with the text of every string literal emptied, so a path or a
+## message that names load( never counts as a call.
+static func _strings_out(source: String) -> String:
+	return RegEx.create_from_string("\"(?:[^\"\\\\\\n]|\\\\.)*\"").sub(source, "\"\"", true)
 
 # (ah) Check and cross buttons ----------------------------------------------------
 

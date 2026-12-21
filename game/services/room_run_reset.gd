@@ -8,12 +8,13 @@ extends RefCounted
 ## every other store of that room's run (services/shared_replay_collection.gd)
 ## drops its copies too.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 signal room_reset(owner: String, room_id: String)
 
 static var _shared: RefCounted
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/room_run_reset.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/room_run_reset.gd").new()
 	return _shared
 
 func announce(owner: String, room_id: String) -> void:

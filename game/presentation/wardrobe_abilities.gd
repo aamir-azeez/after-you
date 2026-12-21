@@ -17,6 +17,7 @@ extends VBoxContainer
 ##   max_level, worn, picked (the card the big pip wears, tapped or the worn one), step: {level, currency, price, xp_needed, xp, ready} or {},
 ##   lock (the player level its next step needs while not reached, else 0: the card stays in place, dimmed, price showing, with a
 ##   "Reach level N" chip on its art, the button greyed)}.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const TierFrame = preload("res://presentation/kit/tier_frame.gd")
@@ -161,7 +162,7 @@ func _art(id: String) -> Control:
 	if not ResourceLoader.exists(path): return null
 	var picture := TextureRect.new()
 	picture.name = "AbilityArt"
-	picture.texture = load(path) as Texture2D
+	picture.texture = LazyScripts.fetch(path) as Texture2D
 	picture.custom_minimum_size = Vector2(0, ART_HEIGHT)
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

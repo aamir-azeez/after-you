@@ -7,6 +7,7 @@ extends Node
 ## A cache that keeps meshes registers its release here; this node lives under
 ## the root and calls every release when it leaves the tree, which the tree
 ## does for its whole root before the servers stop.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const NODE_NAME := "SessionRelease"
 const SCRIPT_PATH := "res://presentation/kit/session_release.gd"
 
@@ -34,7 +35,7 @@ static func _instance() -> Node:
 	if _pending != null:
 		var waiting: Node = _pending.get_ref()
 		if is_instance_valid(waiting) and not waiting.is_queued_for_deletion(): return waiting
-	var node: Node = load(SCRIPT_PATH).new()
+	var node: Node = LazyScripts.fetch(SCRIPT_PATH).new()
 	node.name = NODE_NAME
 	node.process_mode = Node.PROCESS_MODE_ALWAYS
 	# The root may be busy adding or removing the scene that keeps a mesh.

@@ -3,6 +3,7 @@ extends RefCounted
 ## and the marks on the Home button (a dot and a small tip) while those highlights
 ## are unseen. The Home button and the Settings row open the same card through
 ## Main._open_whats_new_card.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -67,7 +68,7 @@ static func show_earlier(modal: InGameModal, earlier: Callable, see_all: Callabl
 	var header := modal.header
 	if modal.content.get_node_or_null(EARLIER_LIST) == null:
 		var entries: Variant = earlier.call()
-		var view: Control = load(HISTORY).new(entries if entries is Array else [], see_all)
+		var view: Control = LazyScripts.fetch(HISTORY).new(entries if entries is Array else [], see_all)
 		view.name = EARLIER_LIST
 		modal.content.add_child(view)
 		var back := Button.new()

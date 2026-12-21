@@ -30,6 +30,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## cage's rails are low (RAIL) so a rider's face stays in view. Every moving
 ## part follows the shown height alone (set_height), plus the small bob past
 ## its stop (OVER, Motion.arrival) its host starts with arrive() as a ride ends.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const STYLES := ["plain", "rope_tower", "wheel"]
 ## The styles whose own rope runs to the spots that power the lift: a control
 ## link drawn as a pipe would only repeat it (kit/control_links.gd leaves those
@@ -109,7 +110,7 @@ var _clock := 0.0
 ## winch: the pan at the top that sends the cage down), "cranks" (the "crank" pads, kit/pieces/
 ## pad.gd, that power it with their own stand and rope).
 static func build(lift_style: String, rect: Rect2, bottom: float, top: float, parent: Node3D, options: Dictionary = {}) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/lift.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/lift.gd").new()
 	piece._make(lift_style if lift_style in STYLES else "plain", rect, bottom, top, parent, options)
 	return piece
 

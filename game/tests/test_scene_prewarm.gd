@@ -12,7 +12,6 @@ extends SceneTree
 ## - Its held scenes and screens go with SessionRelease's release.
 const ScenePrewarm = preload("res://services/scene_prewarm.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-const Reaper = preload("res://services/worker_reaper.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FIRST := "first-steps@2"
 const WELL := "the-wishing-well@2"
@@ -64,22 +63,15 @@ func _run() -> void:
 	_check(ScenePrewarm.held() == [first_scene] and not after_first, "One idle visit loads the most likely chapter's scene only (%s)" % [ScenePrewarm.held()])
 	_check(ResourceLoader.has_cached(SCREEN_SCRIPT), "...which loads its screen script")
 	_check(not ScenePrewarm.cold(first_scene) and not ScenePrewarm.cold(well_scene), "Its scene is warm now, and so is the other chapter's: they share the screen script")
-	_check(ResourceLoader.load_threaded_request(first_scene) == OK, "An open of the held scene asks for it")
-	var status := ResourceLoader.THREAD_LOAD_IN_PROGRESS
-	var guard := 0
-	while guard < 3000 and status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-		await process_frame
-		guard += 1
-		status = ResourceLoader.load_threaded_get_status(first_scene)
-	var opened := ResourceLoader.load_threaded_get(first_scene) as PackedScene
-	_check(opened != null and opened.can_instantiate(), "...and gets it (%d frames)" % guard)
+	var opened := LazyScripts.fetch(first_scene) as PackedScene
+	_check(opened != null and opened.can_instantiate(), "An open of the held scene gets it")
 	visit.queue_free()
 	await process_frame
-	guard = 0
-	while guard < 600 and Reaper.pending_count() > 0:
+	var guard := 0
+	while guard < 600 and LazyScripts.busy():
 		await process_frame
 		guard += 1
-	_check(Reaper.pending_count() == 0 and ScenePrewarm.held() == [first_scene], "No worker is left behind and the scene stays held (%d frames)" % guard)
+	_check(not LazyScripts.busy() and ScenePrewarm.held() == [first_scene], "No load is left behind and the scene stays held (%d frames)" % guard)
 	# Everything warm: a visit loads nothing.
 	var home2 := Node.new()
 	root.add_child(home2)
@@ -103,6 +95,7 @@ func _run() -> void:
 	ScenePrewarm.release()
 	_check(ScenePrewarm.held().is_empty() and ScenePrewarm.held_screens().is_empty(), "release() lets every held scene and screen go")
 	opened = null
+	LazyScripts.release()
 	await process_frame
 	await process_frame
 	print("SCENE PREWARM: %d checks, %d failures" % [checks, failures])

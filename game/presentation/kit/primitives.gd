@@ -12,6 +12,7 @@ extends RefCounted
 ## same way (cached_shape). changed_shared_looks() names any cached material
 ## or shape changed in place since it was made (the tests check it).
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const SHARED_META := &"kit_shared_material"
 static var _materials: Dictionary = {}
@@ -60,7 +61,7 @@ static func shared_material(color: Color, roughness: float = 0.9, glow: Color = 
 	_material_ids[cached.get_instance_id()] = true
 	_material_prints[key] = _material_print(cached)
 	# Kept looks go before the engine frees its material shaders, not when this script is freed.
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/primitives.gd"), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/primitives.gd"), "release_cached"))
 	return cached
 
 ## The one cached palette look for every plain look (is_plain) that differs
@@ -81,7 +82,7 @@ static func palette_material(source: StandardMaterial3D) -> StandardMaterial3D:
 	_materials[key] = look
 	_material_ids[look.get_instance_id()] = true
 	_material_prints[key] = _material_print(look)
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/primitives.gd"), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/primitives.gd"), "release_cached"))
 	return look
 
 ## Lets go of every kept look and mesh (SessionRelease calls this at shutdown).
@@ -261,7 +262,7 @@ static func _keep_shape(key: Array, mesh: Mesh) -> void:
 	if _kept_shapes.size() >= KEPT_SHAPES: _kept_shapes.erase(_kept_shapes.keys()[0])
 	_kept_shapes[key] = mesh
 	# Kept shapes go before the renderer stops, not when this script is freed.
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/primitives.gd"), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/primitives.gd"), "release_cached"))
 
 ## A primitive mesh's shape as exact values ([] for any other mesh).
 static func _mesh_key(mesh: Mesh) -> Array:

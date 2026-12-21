@@ -1,0 +1,220 @@
+extends SceneTree
+## services/lazy_scripts.gd is the one loader: two threads that load
+## overlapping scripts or scenes not loaded yet can wait on each other for good
+## in Godot 4.7.2, so every load the game starts holds its one lock.
+## - A load in progress holds the lock: a script whose setup is held open
+##   mid-load (a gate in its _static_init) keeps every other thread's load out
+##   until it ends.
+## - The worker loads requests one at a time: status, take, drop, arrive and
+##   release behave as they say, with the worker held at a known point.
+## - Overlapping cold scripts and scenes loaded at once on six threads, the
+##   worker and the main thread all finish.
+## test_shared_paths.gd (ai) keeps every other load out of the game's scripts.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
+const GATE_META := "lazy_scripts_gate"
+## How long the overlapping loads may take before the run counts as stuck.
+const STUCK_MS := 120000
+
+var checks := 0
+var failures := 0
+var _dir := ""
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	_dir = "user://lazy_scripts_test_%s" % Crypto.new().generate_random_bytes(4).hex_encode()
+	DirAccess.make_dir_recursive_absolute(_dir)
+	_lock_held_while_loading()
+	await _worker_queue()
+	await _overlapping_loads()
+	LazyScripts.release()
+	_remove_dir()
+	print("LAZY SCRIPTS: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+## A script that, while it loads, logs its entry, lets the test know and waits
+## for the test's release before it logs its exit.
+func _gated_script(name: String) -> String:
+	return _write(name + ".gd", """extends RefCounted
+static func _static_init() -> void:
+	var gate: Dictionary = Engine.get_meta("%s")
+	gate.mutex.lock()
+	gate.log.append("%s in")
+	gate.mutex.unlock()
+	gate.entered.post()
+	gate.release.wait()
+	gate.mutex.lock()
+	gate.log.append("%s out")
+	gate.mutex.unlock()
+""" % [GATE_META, name, name])
+
+## A script that logs its entry when it loads.
+func _logged_script(name: String) -> String:
+	return _write(name + ".gd", """extends RefCounted
+static func _static_init() -> void:
+	var gate: Dictionary = Engine.get_meta("%s")
+	gate.mutex.lock()
+	gate.log.append("%s in")
+	gate.mutex.unlock()
+""" % [GATE_META, name])
+
+func _new_gate() -> Dictionary:
+	var gate := {"mutex": Mutex.new(), "log": [], "entered": Semaphore.new(), "release": Semaphore.new()}
+	Engine.set_meta(GATE_META, gate)
+	return gate
+
+func _log(gate: Dictionary) -> Array:
+	gate.mutex.lock()
+	var result: Array = gate.log.duplicate()
+	gate.mutex.unlock()
+	return result
+
+static func _fetch(path: String) -> Variant:
+	return LazyScripts.fetch(path)
+
+func _lock_held_while_loading() -> void:
+	var gate := _new_gate()
+	var held := _gated_script("held")
+	var next := _logged_script("next")
+	var first := Thread.new()
+	first.start(_fetch.bind(held))
+	# The first thread is inside held's load now, and stays there until released.
+	gate.entered.wait()
+	var free := LazyScripts._load_lock.try_lock()
+	if free: LazyScripts._load_lock.unlock()
+	_check(not free, "A load in progress holds the one lock, so no other thread's load can start")
+	var second := Thread.new()
+	second.start(_fetch.bind(next))
+	gate.release.post()
+	var held_script: Variant = first.wait_to_finish()
+	var next_script: Variant = second.wait_to_finish()
+	_check(held_script is Script and next_script is Script and LazyScripts.loaded(held) and LazyScripts.loaded(next), "Both loads finish")
+	_check(_log(gate) == ["held in", "held out", "next in"], "The second load starts only once the first has ended: %s" % [_log(gate)])
+	_check(LazyScripts.fetch(held) == held_script and LazyScripts._load_lock.try_lock(), "A loaded script comes back at once, and the lock is free again")
+	LazyScripts._load_lock.unlock()
+	_check(LazyScripts.fetch("") == null, "An empty path loads nothing")
+
+func _worker_queue() -> void:
+	var gate := _new_gate()
+	var parked := _gated_script("parked")
+	var dropped := _logged_script("dropped")
+	var later := _logged_script("later")
+	LazyScripts.request(parked)
+	LazyScripts.request(dropped)
+	LazyScripts.request(later)
+	LazyScripts.request(later)
+	# The worker is inside parked's load now.
+	gate.entered.wait()
+	_check(LazyScripts.busy() and LazyScripts.status(parked) == LazyScripts.WAITING and LazyScripts.status(later) == LazyScripts.WAITING, "Requests wait while the worker loads the first")
+	LazyScripts.drop(dropped)
+	_check(LazyScripts.status(dropped) == LazyScripts.NONE, "A dropped request leaves the queue")
+	gate.release.post()
+	await _until(func() -> bool: return not LazyScripts.busy())
+	_check(_log(gate) == ["parked in", "parked out", "later in"], "The worker loads its queue one at a time, in order, without the dropped one: %s" % [_log(gate)])
+	_check(not ResourceLoader.has_cached(dropped), "A dropped request is never loaded")
+	_check(LazyScripts.status(parked) == LazyScripts.LOADED and LazyScripts.status(later) == LazyScripts.LOADED, "The loader holds what its worker loaded")
+	var taken: Variant = LazyScripts.take(parked)
+	_check(taken is Script and LazyScripts.status(parked) == LazyScripts.NONE, "take() hands it over and the loader stops holding it")
+	var missing := _dir.path_join("missing.gd")
+	LazyScripts.request(missing)
+	await _until(func() -> bool: return LazyScripts.status(missing) != LazyScripts.WAITING)
+	_check(LazyScripts.status(missing) == LazyScripts.FAILED and LazyScripts.take(missing) == null, "A path that does not load fails")
+	var arrived: Variant = await LazyScripts.arrive(_logged_script("arrived"))
+	_check(arrived is Script and (arrived as Script).can_instantiate(), "arrive() waits frame by frame and hands the script over")
+	var unrequested := _logged_script("unrequested")
+	_check(LazyScripts.take(unrequested) is Script, "take() of a path never requested loads it here")
+	LazyScripts.release()
+	_check(LazyScripts.status(later) == LazyScripts.NONE and not LazyScripts.busy(), "release() lets everything go")
+
+## Scripts and scenes that preload each other in overlapping trees, none
+## loaded yet, loaded all at once from every side.
+func _overlapping_loads() -> void:
+	var leaves: Array[String] = []
+	for index in range(12): leaves.append(_write("leaf_%d.gd" % index, _body("extends Node\n", index)))
+	var scenes: Array[String] = []
+	for index in range(12):
+		var script := leaves[index]
+		var other := leaves[(index * 5 + 3) % leaves.size()]
+		scenes.append(_write("scene_%d.tscn" % index, """[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="%s" id="1"]
+[ext_resource type="Script" path="%s" id="2"]
+
+[node name="Scene%d" type="Node"]
+script = ExtResource("1")
+
+[node name="Child" type="Node" parent="."]
+script = ExtResource("2")
+""" % [script, other, index]))
+	var tops: Array[String] = []
+	for index in range(8):
+		var head := "extends RefCounted\n"
+		for step in range(6):
+			var pick := (index * 7 + step * 5) % 12
+			head += "const S%d = preload(\"%s\")\nconst L%d = preload(\"%s\")\n" % [step, scenes[pick], step, leaves[(pick + index) % 12]]
+		tops.append(_write("top_%d.gd" % index, _body(head, index)))
+	for path: String in tops + scenes + leaves: _check(not ResourceLoader.has_cached(path), "Cold at the start: %s" % path.get_file())
+	var threads: Array[Thread] = []
+	for index in range(6):
+		var order: Array = tops.duplicate()
+		if index % 2 == 0: order.reverse()
+		else: order.shuffle()
+		order.append_array(scenes)
+		var thread := Thread.new()
+		thread.start(_fetch_all.bind(order))
+		threads.append(thread)
+	for path: String in scenes + tops: LazyScripts.request(path)
+	var started := Time.get_ticks_msec()
+	while threads.any(func(thread: Thread) -> bool: return thread.is_alive()) or LazyScripts.busy():
+		if Time.get_ticks_msec() - started > STUCK_MS:
+			# Stuck threads can never be joined: end the run as failed.
+			printerr("FAIL: overlapping loads are stuck after %d ms" % STUCK_MS)
+			print("LAZY SCRIPTS: stuck")
+			OS.kill(OS.get_process_id())
+		LazyScripts.fetch(tops[(Time.get_ticks_msec() / 7) % tops.size()])
+		await process_frame
+	var all_loaded := true
+	for thread: Thread in threads: all_loaded = all_loaded and bool(thread.wait_to_finish())
+	_check(all_loaded, "Six threads, the worker and the main thread load overlapping cold trees and all finish")
+	for path: String in tops: _check(LazyScripts.take(path) is Script and (LazyScripts.fetch(path) as Script).can_instantiate(), "Loaded whole: %s" % path.get_file())
+	for path: String in scenes:
+		var scene := LazyScripts.take(path) as PackedScene
+		var node := scene.instantiate() if scene != null else null
+		_check(node != null and node.get_script() != null and node.get_child(0).get_script() != null, "A scene loaded beside the others builds with its scripts: %s" % path.get_file())
+		if node != null: node.free()
+
+static func _fetch_all(paths: Array) -> bool:
+	var ok := true
+	for path: String in paths: ok = LazyScripts.fetch(path) != null and ok
+	return ok
+
+## A script body with enough functions that loading it takes a while.
+static func _body(head: String, seed_value: int) -> String:
+	var text := head
+	for index in range(120):
+		text += "static func f%d(x: int) -> int:\n\tvar total := x\n\tfor i in range(%d): total += i * %d\n\treturn total\n" % [index, index % 9 + 1, seed_value + index]
+	return text
+
+func _write(name: String, text: String) -> String:
+	var path := _dir.path_join(name)
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+	return path
+
+func _remove_dir() -> void:
+	for name: String in DirAccess.get_files_at(_dir): DirAccess.remove_absolute(_dir.path_join(name))
+	DirAccess.remove_absolute(_dir)
+
+func _until(done: Callable) -> void:
+	var guard := 0
+	while guard < 3000 and not done.call():
+		await process_frame
+		guard += 1
+
+func _check(value: bool, message: String) -> void:
+	checks += 1
+	if not value:
+		failures += 1
+		print("FAIL: " + message)

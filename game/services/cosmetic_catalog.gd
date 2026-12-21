@@ -2,6 +2,7 @@ extends RefCounted
 ## The pip cosmetics' rules, read from content/cosmetics/index.gd: what each
 ## item is, what it costs and whether it is offered. Pure: no saves, no
 ## server, no nodes. What a pip may wear is services/outfit.gd.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Index = preload("res://content/cosmetics/index.gd")
 const INDEX_PATH := "res://content/cosmetics/index.gd"
 
@@ -119,7 +120,7 @@ static func price(id: String) -> int:
 ## is "pollen". Read from the script's constant map, so a build whose index has
 ## no Fruit tiers yet reads every item as Pollen.
 static func currency(id: String) -> String:
-	if _tier_currency.is_empty(): _tier_currency = {"": (load(INDEX_PATH) as Script).get_script_constant_map().get("TIER_CURRENCY", {})}
+	if _tier_currency.is_empty(): _tier_currency = {"": (LazyScripts.fetch(INDEX_PATH) as Script).get_script_constant_map().get("TIER_CURRENCY", {})}
 	return str((_tier_currency[""] as Dictionary).get(tier(id), "pollen"))
 
 static var _tier_currency: Dictionary = {}

@@ -16,6 +16,7 @@ extends Button
 ## (.github/actions/setup-godot-ios) writes it into ios_only/, which every other export preset
 ## leaves out. Without the file (Android, desktop, a build without the secret) the button shows
 ## the name only.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -74,7 +75,7 @@ func refresh() -> void:
 	accessibility_name = text
 	tooltip_text = text
 	var path: String = icons.get(platform, "")
-	icon = load(path) if not path.is_empty() and ResourceLoader.exists(path) else null
+	icon = LazyScripts.fetch(path) if not path.is_empty() and ResourceLoader.exists(path) else null
 	if icon != null and platform in OWN_COLOURS and not _own_colours:
 		_own_colours = true
 		ThemeRules.own_colour_icon(self)

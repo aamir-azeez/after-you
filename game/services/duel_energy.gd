@@ -21,6 +21,7 @@ extends RefCounted
 ## server `now` stands, so a read sent before a start never undoes the start.
 ## A start refused as energy_empty says the meter is 0 without a part: it reads
 ## 0, with no time for the next one, until the read that follows (note_empty).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Typed = preload("res://services/typed_values.gd")
 const PATH := "res://services/duel_energy.gd"
 const MAX_TIME := 8640000000000000
@@ -42,7 +43,7 @@ var clock: Callable
 var _scopes: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load(PATH).new()
+	if _shared == null: _shared = LazyScripts.fetch(PATH).new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

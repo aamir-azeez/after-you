@@ -1,7 +1,8 @@
 extends Node
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const StartupTrace = preload("res://services/startup_trace.gd")
 ## Loads the chapter pictures picker cards and the room hub show on the
-## loader's threads and keeps them while Main is up, so opening the Chapters
+## one loader's worker (services/lazy_scripts.gd) and keeps them while Main is up, so opening the Chapters
 ## page or the room hub never decodes a 1280x720 picture in a frame.
 ##
 ## - A card asks through fill(): a picture already kept is set at once, so the
@@ -64,7 +65,7 @@ static func _fill_in_tree(rect: TextureRect, path: String) -> void:
 	# A rect given another path before it entered the tree shows only that one.
 	if not is_instance_valid(rect) or rect.texture != null or str(rect.get_meta(PATH_META, "")) != path: return
 	var shelf := rect.get_tree().get_first_node_in_group(GROUP)
-	if shelf == null: rect.texture = load(path) as Texture2D
+	if shelf == null: rect.texture = LazyScripts.fetch(path) as Texture2D
 	else: shelf.want(rect, path)
 
 ## Sets rect's picture now when kept, else loads it first and fades it in.
@@ -127,20 +128,16 @@ func _start(path: String) -> void:
 		_arrive(path, null)
 	elif ResourceLoader.has_cached(path):
 		# Already in memory elsewhere: taking it costs nothing.
-		_arrive(path, load(path) as Texture2D)
-	elif ResourceLoader.load_threaded_request(path) == OK:
-		_loading = path
+		_arrive(path, LazyScripts.fetch(path) as Texture2D)
 	else:
-		_arrive(path, load(path) as Texture2D)
+		LazyScripts.request(path)
+		_loading = path
 
 func _poll() -> void:
-	var status := ResourceLoader.load_threaded_get_status(_loading)
-	if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS: return
+	if LazyScripts.status(_loading) == LazyScripts.WAITING: return
 	var path := _loading
 	_loading = ""
-	var texture: Texture2D = null
-	if status != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: texture = ResourceLoader.load_threaded_get(path) as Texture2D
-	_arrive(path, texture)
+	_arrive(path, LazyScripts.take(path) as Texture2D)
 
 func _arrive(path: String, texture: Texture2D) -> void:
 	if texture != null: _kept[path] = texture
@@ -154,9 +151,8 @@ func _arrive(path: String, texture: Texture2D) -> void:
 	_waiting.erase(path)
 
 func _exit_tree() -> void:
-	# Each request is collected once, so the loader lets its picture go. A load
-	# still running finishes here: at most the rest of one picture's decode.
-	if not _loading.is_empty(): ResourceLoader.load_threaded_get(_loading)
+	# The loader lets a picture still loading go once it arrives; nothing waits here.
+	if not _loading.is_empty(): LazyScripts.drop(_loading)
 	_loading = ""
 	_wanted.clear()
 	_ahead.clear()

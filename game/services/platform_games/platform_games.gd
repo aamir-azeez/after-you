@@ -1,4 +1,5 @@
 extends Node
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Typed = preload("res://services/typed_values.gd")
 ## PlatformGames: the one place After You talks to a platform games service (Play Games on
 ## Android, Game Center on iOS, none on desktop). Autoloaded as /root/PlatformGames; screens find
@@ -172,7 +173,7 @@ func _prepare() -> void:
 	if state == null: _open_state(State.PATH)
 	if not provider.account_changed.is_connected(_on_account_changed): provider.account_changed.connect(_on_account_changed)
 	# A newly paid achievement, or the first read of the paid ones, goes to the platform.
-	var fruits: RefCounted = load(FRUIT_WALLET).shared()
+	var fruits: RefCounted = LazyScripts.fetch(FRUIT_WALLET).shared()
 	if not fruits.changed.is_connected(_on_fruits_changed): fruits.changed.connect(_on_fruits_changed)
 
 func _build_provider() -> RefCounted:
@@ -979,7 +980,7 @@ func _unlock_achievements_once() -> void:
 	var account: String = store.account(platform, _player_key)
 	var done: Array = store.unlocked_for(account)
 	var generation := _generation
-	for achievement: String in load(FRUIT_WALLET).shared().paid_ids(str(api.base_url), owner):
+	for achievement: String in LazyScripts.fetch(FRUIT_WALLET).shared().paid_ids(str(api.base_url), owner):
 		var id := AchievementIds.id(achievement, platform, achievement_ids)
 		if id.is_empty() or id in done: continue
 		# Main left, the account changed or signed out: the rest waits for the next moment.
@@ -1053,10 +1054,10 @@ func _post_boards_once() -> void:
 	if not boards_offered() or _account == null or _account.identity_state() != "ready": return
 	var owner: String = _account.player_id()
 	if owner.is_empty(): return
-	var policy: Script = load(BOARD_POLICY)
-	var runs: Array = load(RUNS).runs_of(owner)
+	var policy: Script = LazyScripts.fetch(BOARD_POLICY)
+	var runs: Array = LazyScripts.fetch(RUNS).runs_of(owner)
 	var store := _boards_store()
-	var verdicts: Dictionary = policy.judge(runs, load(LEADERBOARD_CLIENT).kept_for(owner), store.judged)
+	var verdicts: Dictionary = policy.judge(runs, LazyScripts.fetch(LEADERBOARD_CLIENT).kept_for(owner), store.judged)
 	store.keep_verdicts(verdicts)
 	if not signed_in(): return
 	var generation := _generation
@@ -1075,4 +1076,4 @@ func _post_boards_once() -> void:
 ## Read again for each pass (a few a session, one small file), so an erasure that cleared the
 ## verdicts (services/deleted_identity_stores.gd) is never written back from memory.
 func _boards_store() -> RefCounted:
-	return load(BOARD_STORE).new(_board_store_path)
+	return LazyScripts.fetch(BOARD_STORE).new(_board_store_path)

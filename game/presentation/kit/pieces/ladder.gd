@@ -27,6 +27,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## from its drum) shows itself from its head down with set_amount; every other
 ## ladder always stands.
 ## Presentation only.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Pad = preload("res://presentation/kit/pieces/pad.gd")
 const MODEL := "res://assets/models/ladder.glb"
@@ -92,7 +93,7 @@ var _plate: RefCounted
 ## under `parent`; the rails run `overrun` m past the head (a ladder hung from a
 ## drum stands no higher than it).
 static func build(rect: Rect2, foot: float, head: float, along_x: bool, rising: bool, parent: Node3D, overrun: float = OVERRUN, edge_to_edge: bool = false, pull_up: bool = false, plate: bool = false) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/ladder.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/ladder.gd").new()
 	piece._make(rect, foot, head, along_x, rising, parent, overrun, edge_to_edge, pull_up, plate)
 	return piece
 

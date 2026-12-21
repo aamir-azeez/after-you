@@ -8,6 +8,7 @@ extends RefCounted
 ## Haze is see-through, so it writes no depth and never z-fights; it is only
 ## drawing and never hides a pip (each user keeps it clear of what matters).
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 
 ## Where haze draws among the see-through things: after them (water, a falls'
@@ -34,7 +35,7 @@ static func look(color: Color, instanced: bool = false, glow: bool = false, orde
 	mat.render_priority = order
 	if glow: mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_looks[key] = mat
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/soft_mist.gd"), "release"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/soft_mist.gd"), "release"))
 	return mat
 
 ## Lets go of the kept looks and texture (SessionRelease, at shutdown).

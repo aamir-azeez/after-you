@@ -30,6 +30,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## was immediate. Every part's place follows from the shown value and that
 ## overshoot alone, and no frame allocates.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 ## Styles that tilt a handle, and machines that move their own parts.
 const HANDLES := ["plain", "brass"]
 const Models = preload("res://presentation/kit/models.gd")
@@ -93,7 +94,7 @@ var _pump: Node3D
 ## A lever in `style` on the spot `at` (parent space) under `parent`, shown let
 ## go. `options`: "owner" ("p0"/"p1") colours its knob. An unknown style is plain.
 static func build(lever_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/lever.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/lever.gd").new()
 	piece._make(lever_style if lever_style in HANDLES + MACHINES else "plain", at, parent, Parts.owner_color(str(options.get("owner", "p0"))))
 	return piece
 

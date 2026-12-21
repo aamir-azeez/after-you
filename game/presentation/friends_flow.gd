@@ -28,6 +28,7 @@ extends Node
 ## Main asks is_open() and drives the screen through close(), hosting_hint(),
 ## refresh() and confirm_invite_link(). refresh() calls the screen's private
 ## _refresh, as Main's alert routing did.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -89,7 +90,7 @@ func open(from_home: bool, overview_host: bool = false) -> void:
 	host.mode = MODE_FRIENDS
 	host._sync_presence()
 	host.ui.visible = false
-	screen = load(FRIENDS_SCREEN_PATH).new()
+	screen = LazyScripts.fetch(FRIENDS_SCREEN_PATH).new()
 	screen.overview_host = overview_host
 	screen.client = client
 	screen.event_client = events
@@ -141,7 +142,7 @@ func _offer_leaderboards(page: CanvasLayer) -> void:
 ## celebration's View board.
 func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	if not is_open() or host.application_backgrounded: return
-	var board = load(LEADERBOARD_SCREEN_PATH).new()
+	var board = LazyScripts.fetch(LEADERBOARD_SCREEN_PATH).new()
 	board.chapter_key = chapter_key
 	board.reduced_motion = bool(host.saves.data.settings.get("reduced_motion", false))
 	board.play_cue = func(cue: String) -> void: Soundscape.play_on(host, cue)
@@ -276,7 +277,7 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 	if not is_me and not profile_available(): return null
 	if is_instance_valid(_profile_page) and not _profile_page.is_queued_for_deletion() and _profile_page.ref == ref: return null
 	if _profile_client == null: _profile_client = ProfileClient.new(host.api, host._relay_identity)
-	var page = load(PROFILE_PAGE_PATH).new()
+	var page = LazyScripts.fetch(PROFILE_PAGE_PATH).new()
 	# Your own page without server profiles never asks the server: it is built from this phone alone.
 	page.client = _profile_client if not is_me or profiles_on() else null
 	if is_me: page.local_profile = host._own_profile_local

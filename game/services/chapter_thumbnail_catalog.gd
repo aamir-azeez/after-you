@@ -1,5 +1,6 @@
 extends RefCounted
 ## Bundled static gameplay images for every selectable chapter.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")
 
@@ -32,7 +33,7 @@ static func has_picture(key: String) -> bool:
 static func texture(key: String) -> Texture2D:
 	if not has_picture(key):
 		return null
-	return load(path(key)) as Texture2D
+	return LazyScripts.fetch(path(key)) as Texture2D
 
 static func entry(key: String) -> Dictionary:
 	var resource_path := path(key)

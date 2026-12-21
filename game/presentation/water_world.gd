@@ -260,7 +260,7 @@ func _build_water_scenery() -> void:
 ## The chapter's water block: the descriptor's "water" file, or {} for none.
 func _water_block() -> Dictionary:
 	var path := str(_descriptor().get("water", ""))
-	return {} if path.is_empty() else load(path).DATA
+	return {} if path.is_empty() else LazyScripts.fetch(path).DATA
 
 ## Crossings that stand in the water as they are, never walled: the
 ## dressing's "stones" decks and the stage's sinking stones.

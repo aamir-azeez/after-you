@@ -8,12 +8,15 @@ extends RefCounted
 ##
 ## Host contract: saves (settings), api, _relay_identity, _set_world_visible,
 ## soundscape, application_backgrounded, shared_replay_child, add_child, _toast.
-const SharedReplayView = preload("res://presentation/shared_replay_view.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
+## The viewer, loaded on its first open (or ahead on an idle Home, main.gd
+## LAZY_SCREENS), never with Home: it brings the online session with it.
+const VIEW_PATH := "res://presentation/shared_replay_view.gd"
 
 ## A viewer for `entries` with the host's settings and identity, not yet shown;
 ## the caller sets anything else it needs, then calls show().
 static func make(host: Node, entries: Array) -> Node3D:
-	var view: Node3D = SharedReplayView.new()
+	var view: Node3D = LazyScripts.fetch(VIEW_PATH).new()
 	view.entry = entries[0]
 	view.sequence = entries
 	view.settings = host.saves.data.settings.duplicate(true)

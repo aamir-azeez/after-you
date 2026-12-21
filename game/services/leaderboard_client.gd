@@ -11,6 +11,7 @@ extends RefCounted
 ## - replay(): GET .../replay/<entry>, a top 10 run's replay for the viewer
 ##   (services/leaderboard_replay.gd), checked on a worker. Never kept: each
 ##   Watch asks once, and the server answers from its cache.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
@@ -41,7 +42,7 @@ static var _shared: RefCounted
 
 ## One client per signed-in player, so every screen shares the kept boards.
 static func shared(api: Node, owner: String) -> RefCounted:
-	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = load("res://services/leaderboard_client.gd").new(api, owner)
+	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = LazyScripts.fetch("res://services/leaderboard_client.gd").new(api, owner)
 	return _shared
 
 func _init(api: Node, owner: String) -> void:

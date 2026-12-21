@@ -16,6 +16,7 @@ extends Node
 ##   with kit/session_release.gd.
 ## - Without a GPU (headless runs) a drawn pip is a blank texture of its size,
 ##   so every caller still gets an answer.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Stage = preload("res://presentation/kit/pip_stage.gd")
 const Outfit = preload("res://services/outfit.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
@@ -109,7 +110,7 @@ static func _renderer() -> void:
 	if is_instance_valid(running) and not running.is_queued_for_deletion(): return
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null: return
-	var made: Node = load(SCRIPT_PATH).new()
+	var made: Node = LazyScripts.fetch(SCRIPT_PATH).new()
 	made.name = NODE_NAME
 	made.process_mode = Node.PROCESS_MODE_ALWAYS
 	# The root may be busy adding or removing the screen that asked.
@@ -203,7 +204,7 @@ func _store(id: String, texture: Texture2D) -> void:
 	_drawing = ""
 	_cache[id] = texture
 	while _cache.size() > CACHE_SIZE: _cache.erase(_cache.keys()[0])
-	SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch(SCRIPT_PATH), "release_cached"))
 	var waiting: Array = _waiters.get(id, [])
 	_waiters.erase(id)
 	_specs.erase(id)

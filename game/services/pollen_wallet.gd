@@ -31,6 +31,7 @@ extends RefCounted
 ## Every value read from the file or a server reply is checked; anything that
 ## fails is dropped. A file that cannot be read reads as empty, and the client
 ## then asks the server for the wallet again, so nothing is lost.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
@@ -85,7 +86,7 @@ var _scopes: Dictionary = {}
 var fruits: RefCounted = null
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/pollen_wallet.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/pollen_wallet.gd").new()
 	return _shared
 
 func _fruits() -> RefCounted:

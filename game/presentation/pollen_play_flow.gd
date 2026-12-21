@@ -1,4 +1,5 @@
 extends Node
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Typed = preload("res://services/typed_values.gd")
 ## Opens the Pollen page (presentation/pollen_play_page.gd, pollen board 7b)
 ## from the balance on any Pollen chip (Home, the Wardrobe, the Pollen store),
@@ -200,7 +201,7 @@ func _open(from: String) -> void:
 	if not available(): return
 	host.mode = MODE
 	host._clear_overlay()
-	_page = load(PAGE_PATH).new(host.get("title_font"))
+	_page = LazyScripts.fetch(PAGE_PATH).new(host.get("title_font"))
 	_page.back_pressed.connect(func() -> void: back_requested.emit())
 	_page.retry_pressed.connect(refresh)
 	_page.sunshine_buy_pressed.connect(_sunshine_pressed)

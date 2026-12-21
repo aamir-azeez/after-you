@@ -100,6 +100,7 @@ extends Node
 ## being dropped, so the first tap always registers.
 ## Back goes through Main's back history (menu_opened, when Main has it:
 ## presentation/menu_back.gd), told which screen the Wardrobe opened over.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
@@ -215,7 +216,7 @@ func show_wardrobe(from: String = "settings") -> void:
 	host.mode = MODE_WARDROBE
 	host._clear_overlay()
 	var reduced: bool = bool(host.saves.data.settings.get("reduced_motion", false)) if host.get("saves") != null else false
-	_page = load(PAGE_PATH).new(reduced, _soundscape())
+	_page = LazyScripts.fetch(PAGE_PATH).new(reduced, _soundscape())
 	_page.back_pressed.connect(func() -> void: back_requested.emit())
 	_page.tab_chosen.connect(set_tab)
 	_page.kind_chosen.connect(set_kind)
@@ -693,7 +694,7 @@ func model() -> Dictionary:
 	# The Orchard's sets: buy offers under All items, the sets the player completed under Owned (the one filter every card goes through).
 	var sets: Array = _orchard_sets(view, owned, offered, look).filter(func(entry: Dictionary) -> bool: return bool(entry.owned) == (chips_tab == "owned")) if fruits_on else []
 	var kinds: Array = []
-	var page_script: Script = load(PAGE_PATH)
+	var page_script: Script = LazyScripts.fetch(PAGE_PATH)
 	for chip: String in Catalog.chips():
 		if items.any(func(entry: Dictionary) -> bool: return Catalog.chip(entry.slot) == chip and page_script.in_tab(entry, chips_tab)): kinds.append(chip)
 	# The reaction slots and faces, while the server keeps slots.

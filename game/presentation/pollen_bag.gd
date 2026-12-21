@@ -5,6 +5,7 @@ extends Control
 ##
 ## The grains heaped in its top come from PollenMark, the one place the
 ## Pollen grain is drawn.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PollenMark = preload("res://presentation/kit/pollen_mark.gd")
 
 ## The bag: a cream sack with a darker fold, tied with a pink ribbon.
@@ -14,7 +15,7 @@ const TIE := Color("e6a3a0")
 
 ## The bag picture, `side` pixels square.
 static func bag(side: float) -> Control:
-	var art: Control = load("res://presentation/pollen_bag.gd").new()
+	var art: Control = LazyScripts.fetch("res://presentation/pollen_bag.gd").new()
 	art.name = "PollenBag"
 	art.custom_minimum_size = Vector2(side, side)
 	art.size_flags_vertical = Control.SIZE_SHRINK_CENTER

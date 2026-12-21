@@ -11,6 +11,7 @@ extends Node
 ## gives the track) and frees it when the turn stops; nothing exists otherwise.
 ## The pip moves only when the live turn's tick moves (at_tick), and eases there
 ## each frame as the world's own pips do; no simulation runs here.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
@@ -153,7 +154,7 @@ static func _veiled(material: BaseMaterial3D) -> BaseMaterial3D:
 	veiled.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	veiled.albedo_color.a = material.albedo_color.a * VEIL
 	if shared:
-		if _veils.is_empty(): SessionRelease.on_exit(Callable(load("res://presentation/race_ghost_view.gd"), "release_cached"))
+		if _veils.is_empty(): SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/race_ghost_view.gd"), "release_cached"))
 		_veils[material] = veiled
 	return veiled
 

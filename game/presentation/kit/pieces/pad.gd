@@ -42,6 +42,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##
 ## Cost: the board's planks fold into one batch under the part that sinks
 ## (kit/static_batch.gd), so a board draws its planks and its rim.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Squircle = preload("res://presentation/kit/squircle.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -176,7 +177,7 @@ static func covers(spot: Vector3, radius_m: float, half: Vector2, point: Vector3
 ## "shadow": false for no contact shadow (a pad on a goal's disc); a board
 ## never casts one.
 static func build(pad_style: String, at: Vector3, radius_m: float, parent: Node3D, options: Dictionary = {}) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/pad.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/pad.gd").new()
 	var heavy := bool(options.get("heavy", false))
 	var made := pad_style if pad_style in BALL_STYLES else "woven_mat"
 	piece._make(made if heavy else (pad_style if pad_style in STYLES else DEFAULT_STYLE), at, radius_m, parent, options, heavy)

@@ -9,6 +9,7 @@ extends Node
 ## buses: music on Music, beds and calls on Ambience, a world's cues, steps and
 ## mechanisms on Sfx (placed ones through its pan buses), screen cues on Ui.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const AudioMix = preload("res://services/audio_mix.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
@@ -956,7 +957,7 @@ func _music_hushed() -> bool:
 	return backgrounded or music_covered
 
 func _load_music(path: String) -> AudioStream:
-	return load(path) as AudioStream if ResourceLoader.exists(path) else null
+	return LazyScripts.fetch(path) as AudioStream if ResourceLoader.exists(path) else null
 
 ## Plays the current place's track once, then rests (nature sounds only) and
 ## plays it again from the next section; crossfades when the track changes.

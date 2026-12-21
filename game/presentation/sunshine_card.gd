@@ -11,6 +11,7 @@ extends PanelContainer
 ##
 ## Every number is the server's (services/fruit_wallet.gd sunshine). Pure
 ## drawing: no timer, no motion; the dots draw once per resize.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
@@ -37,7 +38,7 @@ var dots: Dots
 
 ## A card for `sunshine` ({left, turns, price}); `buyable`: the price button takes taps.
 static func make(sunshine: Dictionary, buyable: bool, title_font: Font = null, say: Callable = Callable()) -> Control:
-	var card: PanelContainer = load("res://presentation/sunshine_card.gd").new()
+	var card: PanelContainer = LazyScripts.fetch("res://presentation/sunshine_card.gd").new()
 	card._build(sunshine, buyable, title_font, say)
 	return card
 

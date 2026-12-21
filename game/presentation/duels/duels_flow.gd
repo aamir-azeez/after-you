@@ -295,7 +295,7 @@ func open() -> void:
 	if is_open() or not supported(): return
 	host.mode = MODE_DUELS
 	host.ui.visible = false
-	screen = load(DUELS_SCREEN_PATH).new()
+	screen = LazyScripts.fetch(DUELS_SCREEN_PATH).new()
 	screen.me = str(host.api.player_id)
 	screen.name_of = _name_of
 	screen.view_player = func(view: Dictionary, index: int, slot: int) -> void: _view_person(screen, view, index, slot)
@@ -415,7 +415,7 @@ func open_party() -> void:
 
 func _open_party() -> void:
 	if not is_open(): return
-	var page = load(PARTY_PAGE_PATH).new()
+	var page = LazyScripts.fetch(PARTY_PAGE_PATH).new()
 	page.name_of = _name_of
 	page.view_friend = func(id: String) -> void: _view_friend(page, id)
 	page.show_boost = _surfaces().full_journey_visible()
@@ -423,7 +423,7 @@ func _open_party() -> void:
 	page.party_action.connect(func(action: String, friend: String, control: Control) -> void:
 		if _offline(): return
 		# A full party: a toast, nothing sent (the server's party_full says the same).
-		if action in ["invite", "accept"] and load(PARTY_PAGE_PATH).is_full(page.party):
+		if action in ["invite", "accept"] and LazyScripts.fetch(PARTY_PAGE_PATH).is_full(page.party):
 			host._toast(PlayerCopy.DUELS_PARTY_FULL)
 			return
 		page.tap(control, func() -> void: await _party(page, action, friend)))
@@ -590,7 +590,7 @@ func _queue_leave(entry: Dictionary, control: Control) -> void:
 
 func _open_challenge() -> void:
 	if not is_open(): return
-	var page = load(CHALLENGE_PAGE_PATH).new()
+	var page = LazyScripts.fetch(CHALLENGE_PAGE_PATH).new()
 	page.chapters = _open_chapters()
 	page.energy_cost = energy().shown()
 	var partner: Variant = client().last_lobby().get("party", {}).get("partner")
@@ -653,7 +653,7 @@ func _send_once(asked: String, request: Callable) -> Dictionary:
 
 func _open_ghosts() -> void:
 	if not is_open(): return
-	var page = load(GHOST_PAGE_PATH).new()
+	var page = LazyScripts.fetch(GHOST_PAGE_PATH).new()
 	page.chapters = _open_chapters()
 	page.energy_cost = energy().shown()
 	page.race_requested.connect(func(chapter: String, source: String, entry_id: Variant, control: Control) -> void:
@@ -670,7 +670,7 @@ func _open_ghosts() -> void:
 ## Its Race taps go through the page's gate like the page's own.
 func _open_picker(page: CanvasLayer, chapter: String, opener: Control) -> void:
 	if not is_open() or not is_instance_valid(page): return
-	var picker: Control = load(RACE_PICKER_PATH).open(page, chapter, _partner_name(), opener)
+	var picker: Control = LazyScripts.fetch(RACE_PICKER_PATH).open(page, chapter, _partner_name(), opener)
 	if picker == null: return
 	picker.race_requested.connect(_picker_race.bind(page, chapter, picker))
 	var friends: Variant = host.get("friends_flow")
@@ -768,7 +768,7 @@ func _latest(view: Dictionary) -> Dictionary:
 
 func _open_duel(view: Dictionary) -> void:
 	if not is_open(): return
-	var page = load(DUEL_PAGE_PATH).new()
+	var page = LazyScripts.fetch(DUEL_PAGE_PATH).new()
 	page.me = str(host.api.player_id)
 	page.name_of = _name_of
 	page.view = view
@@ -922,7 +922,7 @@ static func refresh_ms(view: Dictionary, hinted: bool = false) -> int:
 
 func _open_result(view: Dictionary) -> void:
 	if not is_open(): return
-	var page = load(RESULT_PAGE_PATH).new()
+	var page = LazyScripts.fetch(RESULT_PAGE_PATH).new()
 	page.me = str(host.api.player_id)
 	page.name_of = _name_of
 	page.show_boost = _surfaces().full_journey_visible()
@@ -1117,7 +1117,7 @@ func _back_to(view: Dictionary, notice: String) -> void:
 
 ## Public duels' glue (public_duels_flow.gd), made once.
 func public() -> RefCounted:
-	if _public == null: _public = load(PUBLIC_FLOW_PATH).new(self)
+	if _public == null: _public = LazyScripts.fetch(PUBLIC_FLOW_PATH).new(self)
 	return _public
 
 ## True (and the reason shows) while the phone is offline: a duel request is never sent then.

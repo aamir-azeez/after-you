@@ -16,6 +16,7 @@ extends RefCounted
 ## must never ride in one. One small file written whole with AtomicFile, only
 ## when something changed; a file that cannot be read reads as empty (looks
 ## come again with the next room read). The oldest entries go past the bounds.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
@@ -35,7 +36,7 @@ var _turns: Dictionary = {}
 var _members: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/turn_looks.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/turn_looks.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

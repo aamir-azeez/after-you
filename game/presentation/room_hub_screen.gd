@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Room hub presentation. Requests are emitted to the app; this screen never
 ## creates a room, polls a server, or marks activity seen during an open tap.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
@@ -1509,7 +1510,7 @@ func _part_line(room: Dictionary) -> String:
 func _catalog_thumbnail(chapter_key: String) -> Variant:
 	# Loaded by resource path to keep this view usable while the catalog asset
 	# package is integrated; catalog owns the chapter-to-thumbnail mapping.
-	var script: Script = load("res://services/chapter_thumbnail_catalog.gd")
+	var script: Script = LazyScripts.fetch("res://services/chapter_thumbnail_catalog.gd")
 	if script == null: return null
 	return script.path(chapter_key)
 

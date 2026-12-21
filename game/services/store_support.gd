@@ -16,6 +16,7 @@ extends RefCounted
 ## read in this run of the app said on, whatever the kept state says, so a
 ## purchase sheet never opens on an answer from an earlier session
 ## (presentation/store_flow.gd, presentation/pollen_store_flow.gd).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
@@ -37,7 +38,7 @@ var _scopes: Dictionary = {}
 var _session: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/store_support.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/store_support.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

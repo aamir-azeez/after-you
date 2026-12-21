@@ -28,13 +28,15 @@ extends Node
 ##   _friends_client, INVITE_LINK_TTL_MS, in_play
 ## - modes: NOTIFICATION_ROUTE_MODES (the screens a tap may leave)
 ## - card kit: _paragraph, _button, _toast
-## It also calls two private members, as Main did: RelayOnline._room_gone and
-## TurnNotifications._integer.
+## It also calls two private members, as Main did: the online session's
+## _room_gone (RELAY_ONLINE) and TurnNotifications._integer.
 ## Main calls service_route() every frame while the service exists, and
 ## service_friends() every frame.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const TurnNotifications = preload("res://services/turn_notifications.gd")
-const RelayOnline = preload("res://services/relay_online_session.gd")
+## Loaded with the session Main makes before any route opens (main.gd RELAY_ONLINE).
+const RELAY_ONLINE := "res://services/relay_online_session.gd"
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const FriendsClient = preload("res://services/friends_client.gd")
@@ -611,7 +613,7 @@ func _open_route(route: Dictionary) -> void:
 		if int(response.get("status", 0)) in [401, 403, 404, 410]:
 			host.turn_notifications.acknowledge_route(route.event_id)
 		# A room the friend closed says so; other failures keep the general note.
-		var failed_line := PlayerCopy.ROOMS_API_A7ACF38988EE if RelayOnline._room_gone(response) else (PlayerCopy.ERR_UNREACHED if int(response.get("status", 0)) <= 0 else PlayerCopy.MAIN_15214ED7911C)
+		var failed_line := PlayerCopy.ROOMS_API_A7ACF38988EE if LazyScripts.fetch(RELAY_ONLINE)._room_gone(response) else (PlayerCopy.ERR_UNREACHED if int(response.get("status", 0)) <= 0 else PlayerCopy.MAIN_15214ED7911C)
 		_toast_failure(route, failed_line)
 		return
 	if not _owned_room(room, route):

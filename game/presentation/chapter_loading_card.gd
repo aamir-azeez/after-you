@@ -8,7 +8,8 @@ extends CanvasLayer
 ##
 ## The engine draws a frame only when the main thread finishes one, so the bar
 ## can move only while the main thread is free. Before the scene change,
-## prepare() therefore loads the chapter scene on the loader's threads and
+## prepare() therefore loads the chapter scene on the one loader's worker
+## (services/lazy_scripts.gd) and
 ## proves the chapter's saved journey on a worker (journey_proofs.gd), while
 ## the bar follows both parts' real progress, eased and never backwards, with
 ## a shimmer passing over it. The chapter's own build then finds its scene
@@ -24,6 +25,7 @@ const Journey = preload("res://services/relay_journey.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const ProofWarmup = preload("res://services/journey_proof_warmup.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Typed = preload("res://services/typed_values.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
 ## The bar's share for the work before the scene change, where it waits while
@@ -60,7 +62,7 @@ var shown := false
 var _started := 0
 var _closed := false
 var _bar: VBoxContainer
-## A scene requested from the threaded loader and not collected yet.
+## A scene asked of the one loader and not taken yet.
 var _loading := ""
 var _proof_thread: Thread
 var _proof_run: ProofRun
@@ -140,7 +142,7 @@ func drawn() -> void:
 		await get_tree().process_frame
 	_started = Time.get_ticks_usec()
 
-## After drawn(), while the card shows: loads scene on the loader's threads
+## After drawn(), while the card shows: loads scene on the loader's worker
 ## and proves the saved journey of the solo chapter it opens on a worker,
 ## keeping the main thread free so the bar moves every frame. Returns once
 ## both are done (at once when the card is hidden). Anything that fails here
@@ -155,9 +157,9 @@ func prepare(scene: String, prove_save: bool = true, owner: Object = null) -> vo
 func change_scene(scene: String) -> Error:
 	var tree := get_tree()
 	if is_instance_valid(_bar): _bar.follow(BUILDING)
-	if not _loading.is_empty() and _loading == scene and ResourceLoader.load_threaded_get_status(scene) == ResourceLoader.THREAD_LOAD_LOADED:
+	if not _loading.is_empty() and _loading == scene and LazyScripts.status(scene) == LazyScripts.LOADED:
 		_loading = ""
-		var packed := ResourceLoader.load_threaded_get(scene) as PackedScene
+		var packed := LazyScripts.take(scene) as PackedScene
 		if packed != null: return ScreenSwitch.to_packed(tree, packed)
 	_release_load()
 	return ScreenSwitch.to_file(tree, scene)
@@ -176,7 +178,7 @@ static func chapters_for_scene(scene: String) -> Array:
 	var result: Array = []
 	if scene.is_empty(): return result
 	for chapter: String in Registry.keys():
-		if Registry.solo_scene(chapter) != scene or not Proofs._runtime_family(Registry.simulation_script(chapter)): continue
+		if Registry.solo_scene(chapter) != scene or not Proofs.runtime_chapter(chapter): continue
 		var path := str(Registry.descriptor(chapter).get("local_path", ""))
 		if not path.is_empty(): result.append({"chapter": chapter, "path": path})
 	return result
@@ -188,9 +190,9 @@ func _prepare(scene: String, saves: Array, owner_id: int = 0, prime: Array = [])
 	if not shown or _closed or not is_inside_tree(): return
 	var tree := get_tree()
 	if not scene.is_empty():
-		# A dropped open hands a load still running to the reaper (_release()).
-		Reaper.ensure()
-		if ResourceLoader.load_threaded_request(scene) == OK: _loading = scene
+		# A dropped open lets the loader drop it (_release()).
+		LazyScripts.request(scene)
+		_loading = scene
 	var weight := 0.0
 	if not saves.is_empty() or not prime.is_empty():
 		_proof_run = ProofRun.new()
@@ -202,20 +204,20 @@ func _prepare(scene: String, saves: Array, owner_id: int = 0, prime: Array = [])
 			weight = PROOF_WEIGHT
 		else:
 			_proof_run = null
-	var progress: Array = []
 	var real := -1.0
 	var real_since := Time.get_ticks_usec()
 	while not _closed and is_inside_tree():
 		var load_part := 1.0
 		var loading := false
 		if not _loading.is_empty():
-			var status := ResourceLoader.load_threaded_get_status(_loading, progress)
-			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			var status := LazyScripts.status(_loading)
+			if status == LazyScripts.WAITING:
+				# One whole load: the bar creeps on meanwhile (creeping()).
 				loading = true
-				load_part = float(progress[0]) if not progress.is_empty() else 0.0
-			elif status != ResourceLoader.THREAD_LOAD_LOADED:
+				load_part = 0.0
+			elif status != LazyScripts.LOADED:
 				# The open loads it itself, as before.
-				Reaper.adopt_load(_loading)
+				LazyScripts.drop(_loading)
 				_loading = ""
 		var proof_part := 1.0
 		if _proof_thread != null:
@@ -356,8 +358,8 @@ func _finish(measured: bool) -> void:
 	queue_free()
 
 ## Never waits: a running proof is asked to stop after its stage and handed
-## to the reaper; the scene load is collected, by the reaper if it still runs,
-## so the loader lets it go and no load outlives the app.
+## to the reaper; the scene load is dropped, so the loader lets it go (and
+## joins its worker at exit, so no load outlives the app).
 func _release() -> void:
 	if _proof_thread != null:
 		_proof_run.stop()
@@ -368,7 +370,7 @@ func _release() -> void:
 
 func _release_load() -> void:
 	if not _loading.is_empty():
-		Reaper.adopt_load(_loading)
+		LazyScripts.drop(_loading)
 		_loading = ""
 
 ## Freed any other way (the app quitting mid-open): still let everything go.
