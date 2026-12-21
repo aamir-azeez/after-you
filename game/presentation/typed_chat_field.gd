@@ -79,6 +79,7 @@ func _init(placeholder: String = "", field_side: float = 60.0, size_px: int = 26
 	input.text_submitted.connect(func(_text: String) -> void: _submit())
 	input.text_changed.connect(func(_text: String) -> void: hide_calm())
 	row.add_child(input)
+	KeyboardLift.attach(input)
 	_shield = _shield_icon()
 	_shield.visible = false
 	input.add_child(_shield)
