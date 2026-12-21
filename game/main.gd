@@ -28,7 +28,7 @@ const Typed = preload("res://services/typed_values.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 ## The online session (relay_online_session.gd and what it brings, about a tenth of
-## the boot script bytes): asked of the loader's queue from _init, never with Home.
+## the boot script bytes): asked of the loader's queue once Home shows, never with Home.
 const RELAY_ONLINE := "res://services/relay_online_session.gd"
 ## The chapter screen, loaded when a chapter or room opens (behind its card),
 ## never with Home: it brings most of the chapter code with it.
@@ -353,10 +353,8 @@ var update_gate_open_url: Callable
 func _init() -> void:
 	# main.tscn, its scripts and this node are loaded (services/startup_trace.gd).
 	StartupTrace.mark("main_loaded")
-	# Home's keepsake builders load on the loader's queue while Main starts (home_keepsake_layer.gd),
-	# then the online session, which the capabilities read soon after Home needs.
+	# Home's keepsake builders load on the loader's queue while Main starts (home_keepsake_layer.gd).
 	HomeKeepsakeLayer.prefetch_builders()
-	if DisplayServer.get_name() != "headless": LazyScripts.request(RELAY_ONLINE)
 
 func _ready() -> void:
 	var heading := FontVariation.new()
@@ -526,6 +524,9 @@ func _ready() -> void:
 	_apply_settings()
 	_show_home()
 	StartupTrace.mark("home_shown")
+	# Then the online session, which the capabilities read soon after: asked any earlier, its
+	# load holds the one loader while Home's own loads wait for it (startup-ab: +1 s to home_shown).
+	if DisplayServer.get_name() != "headless": LazyScripts.request(RELAY_ONLINE)
 	# Home shows at once; the update screen replaces it if the answer says so.
 	app_status = AppStatus.new()
 	app_status.base_url = api.base_url
