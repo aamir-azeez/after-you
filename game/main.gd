@@ -9,6 +9,7 @@ const DeletedStores = preload("res://services/deleted_identity_stores.gd")
 const World = preload("res://presentation/island_world.gd")
 const HomeLayout = preload("res://presentation/home_layout.gd")
 const HomeStage = preload("res://presentation/home_stage.gd")
+const HomeKeepsakeLayer = preload("res://presentation/home_keepsake_layer.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
 const HomeKeepsakes = preload("res://services/home_keepsakes.gd")
 const ChapterCompletion = preload("res://presentation/chapter_completion.gd")
@@ -347,6 +348,8 @@ var update_gate_open_url: Callable
 func _init() -> void:
 	# main.tscn, its scripts and this node are loaded (services/startup_trace.gd).
 	StartupTrace.mark("main_loaded")
+	# Home's keepsake builders load on a worker while Main starts (home_keepsake_layer.gd).
+	HomeKeepsakeLayer.prefetch_builders()
 
 func _ready() -> void:
 	var heading := FontVariation.new()

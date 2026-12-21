@@ -215,6 +215,7 @@ item_throws 2
 journey_proofs 2
 keepsake_held 1
 keepsake_leave 3
+keepsake_prefetch 3
 keepsake_props 1
 keyboard_lift 3
 keyboard_lift_wired 1
@@ -509,6 +510,7 @@ staged_build_water 3
 start_over 1
 static_batch 1
 step_seats 3
+sticker_maker 1
 stone_hops 1
 store_loading_feedback 2
 string_line_breaks 1
