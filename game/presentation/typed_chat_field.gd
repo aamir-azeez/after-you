@@ -40,7 +40,9 @@ var _font: FontVariation
 var _busy := false
 var mode := Rules.MODE_FIELD
 
-func _init(placeholder: String = "", field_side: float = 60.0, size_px: int = 26) -> void:
+## lift_with_keyboard: the field lifts itself above the phone keyboard (KeyboardLift). The bar passes false, because it
+## places its whole panel above the keyboard and a second lift would dim the page over the bar.
+func _init(placeholder: String = "", field_side: float = 60.0, size_px: int = 26, lift_with_keyboard := true) -> void:
 	name = "TypedChatField"
 	side = field_side
 	font_size = size_px
@@ -80,7 +82,7 @@ func _init(placeholder: String = "", field_side: float = 60.0, size_px: int = 26
 	input.text_submitted.connect(func(_text: String) -> void: _submit())
 	input.text_changed.connect(func(_text: String) -> void: hide_calm())
 	row.add_child(input)
-	KeyboardLift.attach(input)
+	if lift_with_keyboard: KeyboardLift.attach(input)
 	_shield = _shield_icon()
 	_shield.visible = false
 	input.add_child(_shield)

@@ -7,6 +7,7 @@ const TypedChat = preload("res://services/typed_chat.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const Rules = preload("res://presentation/typed_chat_rules.gd")
 const Field = preload("res://presentation/typed_chat_field.gd")
+const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const Flow = preload("res://presentation/typed_chat_flow.gd")
 const Bar = preload("res://presentation/typed_chat_bar.gd")
 const Drawer = preload("res://presentation/typed_chat_drawer.gd")
@@ -224,6 +225,7 @@ func _age() -> void:
 func _bar() -> void:
 	var bar := Bar.new()
 	root_control.add_child(bar)
+	_check(not KeyboardLift.attached(bar.field.input), "The bar lifts its whole panel itself, so its field is not attached to the keyboard lift")
 	var lines: Array = []
 	var typed: Array = []
 	var more := [0]
@@ -266,6 +268,7 @@ func _drawer() -> void:
 	root_control.add_child(drawer)
 	var neighbours := root_control.get_children().size()
 	drawer.build(flow, "Sam")
+	_check(KeyboardLift.attached(drawer.field.input), "The room drawer has no keyboard handling, so its field is attached to the keyboard lift")
 	drawer.size = root_control.size
 	await process_frame
 	_check(not drawer.is_open() and drawer.get_node("DrawerPanel").position.x < 0.0 and drawer.get_node("DrawerTab").position.x >= -1.0, "4b: closed by default, only the tab shows")

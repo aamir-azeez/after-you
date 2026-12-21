@@ -48,7 +48,7 @@ func _init() -> void:
 	look.content_margin_bottom = 12
 	_panel.add_theme_stylebox_override("panel", look)
 	add_child(_panel)
-	field = Field.new("", 76.0, 28)
+	field = Field.new("", 76.0, 28, false) # the bar lifts its whole panel itself (_place)
 	_panel.add_child(field)
 	chips = HBoxContainer.new()
 	chips.name = "TypedChatChips"
