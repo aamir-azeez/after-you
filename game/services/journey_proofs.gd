@@ -21,8 +21,9 @@ const Registry = preload("res://services/chapter_registry.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
-const JourneySimulation = preload("res://core/journey/simulation.gd")
-const CooperativeSimulation = preload("res://core/cooperative/simulation.gd")
+## The families whose rules can be proved stage by stage, by path: Home never
+## loads their simulations and every chapter's catalog they bring (startup).
+const RUNTIME_FAMILIES := ["res://core/journey/simulation.gd", "res://core/cooperative/simulation.gd"]
 const Typed = preload("res://services/typed_values.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
@@ -296,7 +297,11 @@ static func _summary(value: Variant, checkpoint: Dictionary) -> String:
 	return "%d|%s|%s|%s|%s" % [value.pairs.size(), str(value.a.get("recording_hash", "")), closing, str(checkpoint.get("checkpoint_hash", "")), held]
 
 static func _runtime_family(family: Variant) -> bool:
-	return family == JourneySimulation or family == CooperativeSimulation
+	return family is Script and (family as Script).resource_path in RUNTIME_FAMILIES
+
+## Whether chapter's family can be proved stage by stage, without loading it.
+static func runtime_chapter(chapter: String) -> bool:
+	return Registry.simulation_path(chapter) in RUNTIME_FAMILIES
 
 
 ## Open turns: checked turns persist beside the proofs, so a restart plays a

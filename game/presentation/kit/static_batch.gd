@@ -41,6 +41,7 @@ extends RefCounted
 ## milliseconds at a time, so a big world folds over several frames without a
 ## hitch; every batch replaces its leaves in one go, so a half-folded world
 ## draws the same pixels too.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FOLDED_META := "static_batch_folded"
 ## On a batch: [transform in the batch's space, mesh box, colour, mesh] per
 ## folded leaf, for code that measures scenery piece by piece (part_boxes(),
@@ -394,7 +395,7 @@ static func _keep_batch(signature: Variant, mesh: ArrayMesh) -> ArrayMesh:
 	_kept_batches[signature] = mesh
 	_kept_vertices += vertices
 	# Kept meshes go before the renderer stops, not when this script is freed.
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/static_batch.gd"), "release_kept"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/static_batch.gd"), "release_kept"))
 	return mesh
 
 ## Lets go of every kept batch (SessionRelease calls this at shutdown).

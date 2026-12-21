@@ -1,4 +1,5 @@
 extends RefCounted
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Typed = preload("res://services/typed_values.gd")
 ## Public, authored keepsake identities. No room, player or friend information.
 ## A registered chapter lists its places in its descriptor ("keepsakes", in
@@ -68,7 +69,7 @@ static var _paid_known := false
 
 static func _paid_chapters() -> Array:
 	if _paid_known: return _paid_keys
-	var registry: GDScript = load("res://services/chapter_registry.gd")
+	var registry: GDScript = LazyScripts.fetch("res://services/chapter_registry.gd")
 	var result: Array = []
 	for key: String in CHAPTERS:
 		if bool(registry.descriptor(key).get("premium", false)): result.append(key)

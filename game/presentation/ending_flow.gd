@@ -11,6 +11,7 @@ extends RefCounted
 ## Host (relay_preview.gd) members it uses: chapter (the descriptor),
 ## chapter_key, world, sim, overlay, hud, soundscape, settings, controls
 ## (title_font), mode, _hard_on().
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
@@ -34,7 +35,7 @@ func scene() -> Dictionary:
 	if name.is_empty(): return {}
 	var path := "res://content/endings/%s.gd" % name
 	if not ResourceLoader.exists(path): return {}
-	var script: Variant = load(path)
+	var script: Variant = LazyScripts.fetch(path)
 	var data: Variant = script.get_script_constant_map().get("DATA", {}) if script is Script else {}
 	return data if data is Dictionary and EndingScene.check(data).is_empty() else {}
 

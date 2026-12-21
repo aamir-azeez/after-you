@@ -28,6 +28,7 @@ extends RefCounted
 ## Requests: at most one replay read per race (usually answered from the
 ## server's cache, no Durable Object request), and one board read kept a
 ## minute for the name. Nothing per frame or per tick.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const LeaderboardClient = preload("res://services/leaderboard_client.gd")
 const TheirRun = preload("res://services/duel_their_run.gd")
@@ -57,7 +58,7 @@ var _asked_rooms: Dictionary = {}
 static var _shared: RefCounted
 
 static func shared(api: Node, owner: String) -> RefCounted:
-	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = load("res://services/race_ghost.gd").new(api, owner)
+	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = LazyScripts.fetch("res://services/race_ghost.gd").new(api, owner)
 	return _shared
 
 ## Account erasure (services/deleted_identity_cache_cleanup.gd): a fetch still

@@ -59,6 +59,7 @@ extends Control
 ## Cards draw still pips (kit/pip_avatar.gd still mode), so a long list shares
 ## the one offscreen renderer; only the big pip is live, and it is made again
 ## only when the switch changes its colour.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -889,7 +890,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 		# A record: its sleeve, whole, on the card (content/cosmetics/records.gd).
 		var sleeve := TextureRect.new()
 		sleeve.name = "RecordSleeve"
-		sleeve.texture = load(Catalog.sleeve(str(entry.id))) as Texture2D if ResourceLoader.exists(Catalog.sleeve(str(entry.id))) else null
+		sleeve.texture = LazyScripts.fetch(Catalog.sleeve(str(entry.id))) as Texture2D if ResourceLoader.exists(Catalog.sleeve(str(entry.id))) else null
 		sleeve.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		sleeve.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		sleeve.mouse_filter = Control.MOUSE_FILTER_IGNORE

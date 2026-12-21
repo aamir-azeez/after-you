@@ -2,6 +2,7 @@ extends RefCounted
 ## Cosmetic progress is separate from every gameplay journal. Only public place
 ## IDs and two earned variants persist here; successful gameplay never depends
 ## on a keepsake write succeeding.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const StartupTrace = preload("res://services/startup_trace.gd")
 const Storage = preload("res://services/local_save.gd")
@@ -75,7 +76,7 @@ func _init(path: String = PATH, storage: RefCounted = null, source_paths: Dictio
 		if source_paths.get(chapter) is String and not source_paths[chapter].is_empty(): _source_paths[chapter] = source_paths[chapter]
 	# Load bundled code during service construction, before the home view opens.
 	# First-use script compilation must not land in an otherwise cheap UI poll.
-	_solo_scripts["relay"] = load("res://services/relay_journey.gd")
+	_solo_scripts["relay"] = LazyScripts.fetch("res://services/relay_journey.gd")
 
 func activate() -> void:
 	_ensure_loaded()
@@ -268,7 +269,7 @@ func advance_backfill(max_sources: int = 1) -> bool:
 
 func reconcile_friend(collection: RefCounted) -> bool:
 	_ensure_loaded()
-	if read_only or collection == null or collection.get_script() != load("res://services/shared_replay_collection.gd"): return false
+	if read_only or collection == null or collection.get_script() != LazyScripts.fetch("res://services/shared_replay_collection.gd"): return false
 	_friend_collection = weakref(collection)
 	if _worker != null:
 		_friend_pending = true
@@ -282,7 +283,7 @@ func reconcile_friend(collection: RefCounted) -> bool:
 	if not result.get("source", {}).is_empty():
 		var snapshot: Dictionary = result.source
 		var job := {"kind": "friend", "generation": _work_generation, "snapshot": snapshot}
-		if not _start_worker(job, snapshot, load("res://services/shared_replay_collection.gd")): return false
+		if not _start_worker(job, snapshot, LazyScripts.fetch("res://services/shared_replay_collection.gd")): return false
 	return saved and result.get("ok", false)
 
 func _start_worker(job: Dictionary, snapshot: Dictionary, validator: RefCounted) -> bool:

@@ -53,8 +53,8 @@ func _ready() -> void:
 static func default_sources() -> Array:
 	var result: Array = []
 	for chapter: String in Registry.keys():
-		if not Proofs._runtime_family(Registry.simulation_script(chapter)): continue
-		var path := str(Registry.descriptor(chapter).get("local_path", ""))
+		if not Proofs.runtime_chapter(chapter): continue
+		var path := Registry.local_path(chapter)
 		if not path.is_empty(): result.append({"chapter": chapter, "path": path})
 	return result
 

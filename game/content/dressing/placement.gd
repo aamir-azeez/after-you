@@ -30,6 +30,7 @@ extends RefCounted
 ## bank's top. content/dressing/catalog.gd resolve() runs this per stage, then
 ## settle() on every dressing (placed by hand too), so every reader gets plain
 ## kit specs that rest on ground.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const LevelLayout = preload("res://services/level_layout.gd")
@@ -61,7 +62,7 @@ const INSET := 20.0
 static func definition(key: String) -> Dictionary:
 	var source: Array = ChapterIndex.data(key).get("definition", [])
 	if source.is_empty(): return {}
-	return Solid.with_hands(load(str(source[0])).callv(str(source[1]), source.slice(2)))
+	return Solid.with_hands(LazyScripts.fetch(str(source[0])).callv(str(source[1]), source.slice(2)))
 
 ## A chapter's stage ids, in order (`level`: its definition, if at hand).
 static func stage_ids(key: String, level: Dictionary = {}) -> Array:
@@ -72,13 +73,13 @@ static func stage_view(key: String, stage_id: String, level: Dictionary = {}) ->
 	var view: Dictionary = LevelLayout.plan(LevelLayout.family_of(key), level if not level.is_empty() else definition(key), stage_id)
 	# A level that stands its camera elsewhere (its follow data's "from") is
 	# judged from there (PropRules.sweep).
-	var from: Vector3 = load("res://presentation/kit/view_fit.gd").camera_from(load("res://content/dressing/catalog.gd").raw(key))
-	if from != load("res://presentation/kit/view_fit.gd").CAMERA_FROM: view["camera_from"] = from
+	var from: Vector3 = LazyScripts.fetch("res://presentation/kit/view_fit.gd").camera_from(LazyScripts.fetch("res://content/dressing/catalog.gd").raw(key))
+	if from != LazyScripts.fetch("res://presentation/kit/view_fit.gd").CAMERA_FROM: view["camera_from"] = from
 	# Its water (the descriptor's water block), so a prop by an edge with no
 	# ground under it may stand in the water down to its bed.
 	var water := str(ChapterIndex.data(key).get("water", ""))
 	if not water.is_empty():
-		view["water"] = load(water).DATA
+		view["water"] = LazyScripts.fetch(water).DATA
 		view["grounds"] = view.water.get("grounds", [])
 	return view
 
@@ -268,7 +269,7 @@ static func _foot_half(made: Dictionary, probe: Dictionary, edge: String, line: 
 static func _wade(view: Dictionary, at: Vector2, base: float) -> int:
 	var block: Dictionary = view.get("water", {})
 	if block.is_empty(): return 0
-	var Waters = load("res://presentation/kit/water_bodies.gd")
+	var Waters = LazyScripts.fetch("res://presentation/kit/water_bodies.gd")
 	if str(Waters.body_in(block, at)).is_empty(): return 0
 	return maxi(0, roundi((base - float(Waters.bed_in(block, at))) * 100.0))
 
@@ -616,7 +617,7 @@ static func _in_water(spec: Dictionary, stage: Dictionary) -> bool:
 ## The prop lowered until it reaches the water's bed, if it stops short.
 static func _to_bed(spec: Dictionary, stage: Dictionary) -> Dictionary:
 	var bottom := float(stage.heights.get(str(spec.get("surface", "")), 0.0)) + float(Props.extent(spec).base)
-	var bed := float(load("res://presentation/kit/water_bodies.gd").bed_in(stage.view.water, _spot(spec)))
+	var bed := float(LazyScripts.fetch("res://presentation/kit/water_bodies.gd").bed_in(stage.view.water, _spot(spec)))
 	if bottom <= bed + PropRules.BED_GRACE: return spec
 	return spec.merged({"y": roundi(float(spec.get("y", 0)) - (bottom - bed) * 100.0)}, true)
 
@@ -662,7 +663,7 @@ static func _lowest_level(view: Dictionary, at: Vector2) -> float:
 ## The body of water at plan point `at` (cm), or "".
 static func _water_at(view: Dictionary, at: Vector2) -> String:
 	var block: Dictionary = view.get("water", {})
-	return "" if block.is_empty() else str(load("res://presentation/kit/water_bodies.gd").body_in(block, at))
+	return "" if block.is_empty() else str(LazyScripts.fetch("res://presentation/kit/water_bodies.gd").body_in(block, at))
 
 ## A bank its floor's lip does not reach, stretched over the gap to the floor
 ## (BANK_REACH at most): a bank never stands apart from the floor it edges.
@@ -753,7 +754,7 @@ static func _stand_post(spec: Dictionary, stage: Dictionary, grounds: Array) -> 
 	var made: Dictionary = spec.duplicate()
 	if floor_y == -INF:
 		if _water_at(stage.view, _spot(spec)).is_empty(): return {}
-		floor_y = float(load("res://presentation/kit/water_bodies.gd").bed_in(stage.view.water, _spot(spec)))
+		floor_y = float(LazyScripts.fetch("res://presentation/kit/water_bodies.gd").bed_in(stage.view.water, _spot(spec)))
 		made["wade_bed"] = roundi(floor_y * 100.0)
 	made["y"] = roundi((floor_y - surface) * 100.0)
 	made["height"] = roundi((over - floor_y) * 100.0)

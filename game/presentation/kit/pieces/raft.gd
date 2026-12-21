@@ -15,6 +15,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## pip at once; the spirit follows). Every stop has the same size, so one raft
 ## fits them all. It drifts OVER past a stop as it arrives and settles back
 ## (Motion.arrival), then rests exactly on the stop.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const STYLES := ["logs"]
 const Models = preload("res://presentation/kit/models.gd")
 const MooringPost = preload("res://presentation/kit/mooring_post.gd")
@@ -60,7 +61,7 @@ var _time := 0.0
 ## within WHEEL_NEAR of one winds onto that wheel's drum, which takes the place of the mooring post.
 ## `shores`: for each stop, the way (x, z) from it to the floors it lies beside.
 static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = []) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/raft.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/raft.gd").new()
 	piece._make(raft_style if raft_style in STYLES else "logs", stops, size, parent, wheels, shores)
 	return piece
 

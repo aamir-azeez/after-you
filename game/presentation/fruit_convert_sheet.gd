@@ -11,6 +11,7 @@ extends RefCounted
 ## Drawing and the count only: presentation/fruit_spend_flow.gd opens it and
 ## sends the spend. The main button needs the server, so it greys offline
 ## (presentation/offline_hold.gd). No timer.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -51,7 +52,7 @@ var _send: Callable
 ## Pollen balances, and `send(count)` for the main button. Returns the sheet;
 ## its modal holds it while open.
 static func open(parent: Control, rules: Dictionary, fruit_balance: int, pollen_balance: int, send: Callable, opener: Control = null, say: Callable = Callable()) -> RefCounted:
-	var sheet: RefCounted = load("res://presentation/fruit_convert_sheet.gd").new()
+	var sheet: RefCounted = LazyScripts.fetch("res://presentation/fruit_convert_sheet.gd").new()
 	sheet._build(parent, rules, fruit_balance, pollen_balance, send, opener, say)
 	return sheet
 

@@ -10,6 +10,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##
 ## Hung or rolled is presentation only (set_pulled), shown from where the
 ## pips stand; the rule itself (no step down it) is the simulation's.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const STYLES := ["rope"]
 const ROPE := Color("c9b48a")
 const RUNG := Color("9b7653")
@@ -24,7 +25,7 @@ var _rolled: Node3D
 ## foot and head heights in metres, along x when `along_x`, rising toward +
 ## when `rising`) under `parent`, hung.
 static func build(ladder_style: String, rect: Rect2, foot: float, head: float, along_x: bool, rising: bool, parent: Node3D) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/rope_ladder.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/rope_ladder.gd").new()
 	piece._make(ladder_style if ladder_style in STYLES else "rope", rect, foot, head, along_x, rising, parent)
 	return piece
 

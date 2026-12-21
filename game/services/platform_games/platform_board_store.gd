@@ -12,6 +12,7 @@ extends RefCounted
 ## achievement (the platforms keep each player's best and ignore a repeated unlock), and verdicts
 ## worked out again on the next board reads. Written whole with services/atomic_file.gd, only
 ## when something changed.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Policy = preload("res://services/platform_games/platform_boards.gd")
@@ -61,7 +62,7 @@ func keep_verdicts(verdicts: Dictionary) -> bool:
 ## board reads work the verdicts out again. False when the file could not be written.
 static func forget_verdicts(file_path: String = PATH) -> bool:
 	if not FileAccess.file_exists(file_path): return AtomicFile.remove_unreadable(file_path)
-	var store: RefCounted = load("res://services/platform_games/platform_board_store.gd").new(file_path)
+	var store: RefCounted = LazyScripts.fetch("res://services/platform_games/platform_board_store.gd").new(file_path)
 	store.judged = {}
 	return store._save() and AtomicFile.remove_unreadable(file_path)
 

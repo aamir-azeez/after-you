@@ -14,6 +14,7 @@ extends RefCounted
 ##   room for the room's ready and waiting cards.
 ## Every change re-reads the file first, so screens that each hold one of these
 ## never undo each other's faces.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Catalog = preload("res://services/reaction_catalog.gd")
@@ -109,7 +110,7 @@ static func flush_last(file: String = FILE_PATH) -> void:
 	if not _unsaved.has(file): return
 	var face_id := last_known(file)
 	_unsaved.erase(file)
-	var store: RefCounted = load(SCRIPT_PATH).new(file)
+	var store: RefCounted = LazyScripts.fetch(SCRIPT_PATH).new(file)
 	_last_known[file] = face_id
 	if store._last == face_id: return
 	store._last = face_id

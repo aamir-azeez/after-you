@@ -3,6 +3,7 @@ extends RefCounted
 ## chapter's entry, the order chapters show in, the framed picture, the locked
 ## picture look and the button that opens the world picker from another screen.
 ## The picker itself is presentation/world_picker.gd, the only one.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -54,7 +55,7 @@ static func locked_picture_material() -> ShaderMaterial:
 		_locked_material.shader = shader
 		_locked_material.set_shader_parameter("saturation",LOCKED_PICTURE_SATURATION)
 		# The shader is a GPU resource: let it go before the renderer stops.
-		SessionRelease.on_exit(Callable(load("res://presentation/chapter_art.gd"), "release_cached"))
+		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/chapter_art.gd"), "release_cached"))
 	return _locked_material
 
 ## Lets go of the kept locked picture look (SessionRelease calls this at shutdown).

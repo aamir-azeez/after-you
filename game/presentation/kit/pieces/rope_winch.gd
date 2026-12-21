@@ -8,6 +8,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   winch.wind(taut.progress())    # each frame, 0 slack to 1 taut
 ## Presentation only. Its drums are its moving parts (the static fold keeps them
 ## whole); the posts and the wound rope fold as usual.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Deck = preload("res://presentation/kit/pieces/deck.gd")
 ## How far behind the end posts the winch's own posts stand (m), and the drum's
 ## radius, its coil of rope's, and the coil's length.
@@ -22,7 +23,7 @@ var _drums: Array[Node3D] = []
 ## A winch for the end posts at `at` (bridge-frame metres along the bridge, the
 ## winch behind them, toward -x) of a bridge `width` across, under `parent`.
 static func build(parent: Node3D, width: float, at: float = 0.0) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/rope_winch.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/rope_winch.gd").new()
 	piece._make(parent, width, at)
 	return piece
 

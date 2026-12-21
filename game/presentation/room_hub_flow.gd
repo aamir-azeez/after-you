@@ -31,6 +31,7 @@ extends Node
 ## and refresh(). It calls release() when another screen replaces the hub, and
 ## drop() when Friends takes over or the identity changes.
 ## RelayLobbyFlow calls select_chapter() when a chapter's rooms are checked.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const QuickChat = preload("res://services/quick_chat.gd")
 const BusyTapGate = preload("res://presentation/busy_tap_gate.gd")
@@ -203,7 +204,7 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	host.mode=MODE_ROOMS
 	host.ui.visible=false
 	inbox = rooms_client()
-	screen = load(ROOM_HUB_SCREEN_PATH).new()
+	screen = LazyScripts.fetch(ROOM_HUB_SCREEN_PATH).new()
 	screen.client = inbox
 	screen.restore_choice(selected_chapter,host_visibility)
 	screen.set_chapters(together_chapters())

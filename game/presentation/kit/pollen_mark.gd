@@ -9,6 +9,7 @@ extends Control
 ## Flat shapes, no outline and no texture, so it is sharp at every size and
 ## costs one draw per change, never per frame.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 ## Beside an amount the grain is sized from the amount's font: its digits
 ## stand about 0.7 of the font size tall, and the grain is about 1.3 times
 ## that, so it reads as part of the line, centred on the digits, and never
@@ -28,7 +29,7 @@ static func beside(font_size: int) -> Control:
 
 ## A mark `side` pixels square.
 static func make(side: float) -> Control:
-	var mark: Control = load("res://presentation/kit/pollen_mark.gd").new()
+	var mark: Control = LazyScripts.fetch("res://presentation/kit/pollen_mark.gd").new()
 	mark.name = "PollenMark"
 	mark.custom_minimum_size = Vector2(side, side)
 	mark.size_flags_vertical = Control.SIZE_SHRINK_CENTER

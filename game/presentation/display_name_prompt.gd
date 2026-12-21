@@ -55,6 +55,7 @@ extends Node
 ##     `alias` (String, optional) is the player's own short name, which they may
 ##     take although the game keeps it. Saving needs the server (save answers
 ##     whether the name was free). set_suggestion fills an empty field later.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -131,7 +132,7 @@ const SUGGESTION_WAIT := 1.5
 
 ## Opens the prompt over `parent` and returns the modal (InGameModal).
 static func open(parent: Control, context: Dictionary, opener: Control = null) -> Control:
-	var prompt: Node = load("res://presentation/display_name_prompt.gd").new()
+	var prompt: Node = LazyScripts.fetch("res://presentation/display_name_prompt.gd").new()
 	prompt.name = "DisplayNamePrompt"
 	prompt._context = context
 	var named := bool(context.get("username", false))

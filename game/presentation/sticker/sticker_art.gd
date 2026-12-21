@@ -13,6 +13,7 @@ extends RefCounted
 ## An item with no art here draws nothing in a sticker, quietly; missing() lists
 ## which catalogue items have none (tests/test_sticker_maker.gd keeps that list in view).
 const Index = preload("res://content/sticker/index.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const ART_DIR := "res://assets/sticker/"
 const BASE_ART := ["base/eye_l.svg", "base/eye_r.svg"]
@@ -29,7 +30,7 @@ static func art(id: String) -> Dictionary:
 	var path: String = Index.ART.get(id, "")
 	var found: Dictionary = {}
 	if not path.is_empty() and ResourceLoader.exists(path):
-		found = (load(path) as Script).get_script_constant_map().get("DATA", {})
+		found = (LazyScripts.fetch(path) as Script).get_script_constant_map().get("DATA", {})
 	_data[id] = found
 	return found
 

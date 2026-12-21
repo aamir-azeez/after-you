@@ -59,6 +59,7 @@ extends Node3D
 ## per-draw offset, and on phones bubbles rebuilt in a later turn read garbage
 ## there and threw their tails all over the screen.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const NUNITO = preload("res://assets/fonts/nunito.ttf")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 ## Letters stay at 30 px: worlds that restyle pills scale pixel_size from it.
@@ -264,7 +265,7 @@ var _worn: ShaderMaterial
 ## options are raw values; selected is a raw value or an index (null: none
 ## chosen yet). shift and names: see build().
 static func create(parent: Node3D, anchor_at: Vector3, options: Array, selected: Variant = null, shift: float = 0.0, names: Array = []) -> Node3D:
-	var bubble: Node3D = load(SCRIPT_PATH).new()
+	var bubble: Node3D = LazyScripts.fetch(SCRIPT_PATH).new()
 	bubble.build(parent, anchor_at, options, shift, names)
 	if selected != null: bubble.set_selected(selected)
 	return bubble
@@ -740,7 +741,7 @@ static func release_cached() -> void:
 	_bodies.clear()
 
 static func _release_at_exit() -> void:
-	SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch(SCRIPT_PATH), "release_cached"))
 
 ## One of four shared body materials: cream or deep teal, and drawn over
 ## scenery or depth tested. Over-scenery bodies sit just under the

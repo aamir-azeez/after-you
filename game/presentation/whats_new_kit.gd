@@ -1,6 +1,7 @@
 extends RefCounted
 ## What's new's shared look: icon tiles, highlight rows and their colours, used by
 ## the card (whats_new_card.gd) and its Earlier versions list (whats_new_history.gd).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
 
@@ -16,7 +17,7 @@ const TEXT := Color("dfe6dc")
 const CREAM := Color("eceddb")
 
 static func icon(name: String) -> Texture2D:
-	return Icons.LEADERBOARD if name == LEADERBOARD_ICON else load(icon_path(name))
+	return Icons.LEADERBOARD if name == LEADERBOARD_ICON else LazyScripts.fetch(icon_path(name))
 
 ## Where a highlight icon's file is: assets/ui/whats_new/<name>.svg, or the shared leaderboard podium.
 static func icon_path(name: String) -> String:

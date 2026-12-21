@@ -31,6 +31,7 @@ extends CanvasLayer
 ## focus. A press outside the card also reaches what it landed on, so a Save or
 ## Join button showing through the dim works on the first tap. A tap on the
 ## copy puts the caret there.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
@@ -126,7 +127,7 @@ static func _woken(field: LineEdit) -> void:
 	var viewport := field.get_viewport()
 	var layer := layer_of(viewport)
 	if layer == null:
-		layer = load("res://presentation/kit/keyboard_lift.gd").new()
+		layer = LazyScripts.fetch("res://presentation/kit/keyboard_lift.gd").new()
 		layer.name = NAME
 		viewport.set_meta(LAYER_META, layer)
 		# The viewport may be busy adding the screen that gave the focus; the

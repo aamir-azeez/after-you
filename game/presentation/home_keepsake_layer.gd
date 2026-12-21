@@ -24,6 +24,7 @@ extends Node3D
 ## keepsake's stay (a house, a lantern path). The pip walks on the islands, the
 ## bridges and a keepsake's walkways, and never into a keepsake's solids or
 ## under its low parts (the Rolling Rail's dip, builder.ride_overhead()).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const States = preload("res://services/home_keepsake_states.gd")
 const Parts = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Anim = preload("res://presentation/keepsakes/keepsake_anim.gd")
@@ -39,8 +40,6 @@ const Builder = preload("res://presentation/keepsakes/keepsake_builder.gd")
 const Explore = preload("res://presentation/keepsakes/keepsake_explore.gd")
 const Approach = preload("res://presentation/keepsakes/ride_approach.gd")
 const Index = preload("res://content/chapters/index.gd")
-const SessionRelease = preload("res://presentation/kit/session_release.gd")
-const SCRIPT_PATH := "res://presentation/home_keepsake_layer.gd"
 ## Home draws each keepsake this many island metres per prop unit.
 const HOME_SCALE := 1.0
 ## A keepsake faces the Home camera (its +z along the camera's ground
@@ -115,46 +114,25 @@ var _explore := Explore.new(self)
 ## and steps walked() was asked about, for tests that prove a still pip asks nothing.
 var builds := 0
 var steps := 0
-## The worker loading every builder script (prefetch_builders()) until the
-## first configure() joins it, or null.
-static var _prefetch: Thread
-## Scripts a builder preloads that main.tscn does not bring: prefetch_builders()
-## loads them here first, so the worker only ever loads the builders themselves
-## (test_keepsake_prefetch.gd checks every builder's preloads against this).
-const PREFETCH_FIRST := ["res://presentation/kit/fog.gd"]
-
-## Loads every chapter's keepsake builder script on a worker, from main.gd's
-## _init (main.tscn has brought what the builders preload, PREFETCH_FIRST the
-## rest) until Home's first configure() joins it: about a second of script
-## loading on a desktop that otherwise ran in the frame Home first draws, now
-## beside the rest of Main's start. The worker loads only the builders' own
-## scripts, and configure() waits for it before loading any itself: two
-## threads loading the same scripts that are not loaded yet can wait on each
-## other for good (startup-trace.ps1 -Threads stalls in Godot 4.7.2).
-## Headless runs (tests, tools) skip it unless `headless` asks.
+## Asks the one loader (services/lazy_scripts.gd) for every chapter's keepsake
+## builder script, from main.gd's _init, so they load on its worker beside the
+## rest of Main's start: about a second of script loading on a desktop that
+## otherwise ran in the frame Home first draws. Home's first configure() takes
+## each (waiting for the one the worker loads, loading any it has not reached)
+## and lets the rest go. Headless runs (tests, tools) skip it unless `headless`
+## asks.
 static func prefetch_builders(headless: bool = false) -> void:
-	if _prefetch != null or (DisplayServer.get_name() == "headless" and not headless): return
+	if DisplayServer.get_name() == "headless" and not headless: return
+	for path: String in builder_paths():
+		if not LazyScripts.loaded(path): LazyScripts.request(path)
+
+## Every chapter's keepsake builder script, once each.
+static func builder_paths() -> Array[String]:
 	var paths: Array[String] = []
 	for key: String in Index.keys():
 		var path := str(Index.data(key).home_keepsake.get("builder", ""))
-		if not path.is_empty() and not paths.has(path) and not ResourceLoader.has_cached(path): paths.append(path)
-	if paths.is_empty(): return
-	for path: String in PREFETCH_FIRST: load(path)
-	var worker := Thread.new()
-	if worker.start(Callable(load(SCRIPT_PATH), "_load_builders").bind(paths)) != OK: return
-	_prefetch = worker
-	# A Main freed before Home ever showed still joins it before the engine stops.
-	SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "finish_prefetch"))
-
-static func _load_builders(paths: Array[String]) -> void:
-	for path: String in paths: load(path)
-
-## Waits for prefetch_builders()'s worker, if one runs. True when there was one.
-static func finish_prefetch() -> bool:
-	if _prefetch == null: return false
-	_prefetch.wait_to_finish()
-	_prefetch = null
-	return true
+		if not path.is_empty() and not paths.has(path): paths.append(path)
+	return paths
 
 ## `earned`: the ledger's places (HomeKeepsakes.earned_descriptors()); `hard`:
 ## HardMode.marks(); `free_only`: a build that sells nothing.
@@ -164,8 +142,9 @@ func configure(world: Node3D, earned: Array, hard: Dictionary, together: bool, f
 	together_hard = together
 	name = "HomeKeepsakes"
 	_entries = States.entries(free_only)
-	finish_prefetch()
-	for entry: Dictionary in _entries: _builders[entry.id] = load(str(entry.keepsake.builder)).new()
+	for entry: Dictionary in _entries: _builders[entry.id] = LazyScripts.take(str(entry.keepsake.builder)).new()
+	# A builder prefetched for no keepsake shown here is not held on.
+	for path: String in builder_paths(): LazyScripts.drop(path)
 	_build_ground()
 	for entry: Dictionary in _entries: _frames[entry.id] = _frame_of(str(entry.id))
 	Scatter.build(_world.terrain, _island_rects, _ground_taken)

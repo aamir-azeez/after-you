@@ -22,6 +22,7 @@ extends VBoxContainer
 ## It draws what it is given and asks for nothing: the flow
 ## (presentation/duels/duels_flow.gd) reads the board and races, so a tap waits
 ## on the page's BusyTapGate like every other Race.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Rows = preload("res://presentation/leaderboard_rows.gd")
 const Kit = preload("res://presentation/duels/duel_kit.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -69,7 +70,7 @@ static func open(page: CanvasLayer, chapter: String, partner: String, opener: Co
 	var title := RoomChapterTitle.title(chapter, str(Registry.descriptor(chapter).get("title", chapter)))
 	var sheet: Control = page.sheet("RacePickerSheet", title, "", opener)
 	if sheet == null: return null
-	var picker: VBoxContainer = load("res://presentation/duels/duel_race_picker.gd").new()
+	var picker: VBoxContainer = LazyScripts.fetch("res://presentation/duels/duel_race_picker.gd").new()
 	picker.name = "RacePicker"
 	picker.chapter_key = chapter
 	picker.compact = page.compact

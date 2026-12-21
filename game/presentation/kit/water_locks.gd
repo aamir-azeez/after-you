@@ -43,6 +43,7 @@ extends Node3D
 ##   "states": [{area id: level}]  every set of levels the world can show; a
 ##       pit missing from a state is dry
 ##   "seabed", "wall_top"          the water floor and the height walls reach
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
@@ -520,7 +521,7 @@ func _build_spill(run: Dictionary, stone: Node3D) -> void:
 		# toward the camera as they fall, landing in foam, or a short run of
 		# rapids where the drop is small. It shares the falls' running-water
 		# look (kit/props.gd).
-		sheet.material_override = load("res://presentation/kit/props.gd")._falls_material()
+		sheet.material_override = LazyScripts.fetch("res://presentation/kit/props.gd")._falls_material()
 		spray = Node3D.new()
 		spray.name = "FallsSpray"
 		spray.visible = false
@@ -542,8 +543,8 @@ func _build_step(run: Dictionary, stone: Node3D) -> bool:
 	var a := float(_beds.get(str(run.a), _seabed))
 	var b := float(_beds.get(str(run.b), _seabed))
 	if is_equal_approx(a, b): return false
-	var Models: Script = load("res://presentation/kit/models.gd")
-	var Props: Script = load("res://presentation/kit/props.gd")
+	var Models: Script = LazyScripts.fetch("res://presentation/kit/models.gd")
+	var Props: Script = LazyScripts.fetch("res://presentation/kit/props.gd")
 	var foot := minf(a, b)
 	var toward_b := Vector3(0, 0, 1) if run.along_x else Vector3(1, 0, 0)
 	var lower_side := toward_b if b < a else -toward_b
@@ -575,7 +576,7 @@ const POUR_TURN := 0.65
 static func _pour_mesh(length: float, fall: float, turn: float) -> ArrayMesh:
 	var key := Vector3(snappedf(length, 0.01), snappedf(fall, 0.01), snappedf(turn, 0.01))
 	if _pours.has(key): return _pours[key]
-	var Props: Script = load("res://presentation/kit/props.gd")
+	var Props: Script = LazyScripts.fetch("res://presentation/kit/props.gd")
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	if fall < RAPIDS_BELOW:
@@ -612,7 +613,7 @@ static func _pour_mesh(length: float, fall: float, turn: float) -> ArrayMesh:
 	var foam_out := _foam_out(fall) + (0.0 if fall < RAPIDS_BELOW else _tongue_wide(length) * 0.5 * absf(sin(turn)))
 	Props._falls_foam(tool, Vector3(0, -fall + 0.03, pour_reach(length, fall, turn)), Vector2(length * 0.5 + 0.15, foam_out))
 	Props._falls_spray(tool, Vector3(0, -fall + 0.05, pour_reach(length, fall, turn)), length, fall)
-	if _pours.is_empty(): SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release_cached"))
+	if _pours.is_empty(): SessionRelease.on_exit(Callable(LazyScripts.fetch(SCRIPT_PATH), "release_cached"))
 	_pours[key] = tool.commit()
 	return _pours[key]
 
@@ -679,7 +680,7 @@ static func _door_material() -> StandardMaterial3D:
 		_door_material_cache = StandardMaterial3D.new()
 		_door_material_cache.vertex_color_use_as_albedo = true
 		_door_material_cache.roughness = 0.9
-		SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release_cached"))
+		SessionRelease.on_exit(Callable(LazyScripts.fetch(SCRIPT_PATH), "release_cached"))
 	return _door_material_cache
 
 ## Lets go of the kept opening meshes, pours and door look (SessionRelease calls
@@ -715,7 +716,7 @@ static func _opening_mesh(length: float, count: int, posts: PackedFloat32Array, 
 		_box(tool, Vector3(POST + CAP_OVERHANG, 0.035, POST + CAP_OVERHANG), Vector3(x, POST_RISE + 0.0175, 0), COPING)
 	var mesh := tool.commit()
 	_opening_meshes[key] = mesh
-	SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch(SCRIPT_PATH), "release_cached"))
 	return mesh
 
 ## A half-round cap along x on top of the door, ends closed.

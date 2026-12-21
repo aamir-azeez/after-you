@@ -17,6 +17,7 @@ extends RefCounted
 ## The server's word on taking a tally (set_on, from its capabilities) gates sending only.
 ## The count is kept in one small file written whole with AtomicFile. A file that cannot be read
 ## reads as empty: the count starts again, nothing else is lost.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -53,7 +54,7 @@ var _pending := {}
 var _carried := false
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/solo_tally.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/solo_tally.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

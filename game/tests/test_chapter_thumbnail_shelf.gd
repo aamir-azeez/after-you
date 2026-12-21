@@ -4,6 +4,7 @@ extends SceneTree
 ## once, idle Home warms the page's pictures ahead, and nothing is left on the
 ## loader when a card or the shelf goes. The room hub's pictures come
 ## through it the same way.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Shelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const Catalog = preload("res://services/chapter_thumbnail_catalog.gd")
 const Hub = preload("res://presentation/room_hub_screen.gd")
@@ -34,7 +35,7 @@ func _until(condition: Callable) -> bool:
 	return condition.call()
 
 func _gone_from_loader(path: String) -> bool:
-	return ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE
+	return LazyScripts.status(path) == LazyScripts.NONE
 
 func _run() -> void:
 	var paths: Array[String] = []
@@ -91,7 +92,7 @@ func _run() -> void:
 	holder.add_child(leaving)
 	_check(await _until(func() -> bool: return shelf._loading == paths[5]), "The shelf starts the next picture")
 	root.remove_child(shelf)
-	_check(_gone_from_loader(paths[5]), "A shelf that leaves mid load collects it, so the loader keeps nothing")
+	_check(await _until(func() -> bool: return _gone_from_loader(paths[5])), "A shelf that leaves mid load drops it, so the loader keeps nothing once it ends")
 	_check(leaving.texture == null, "and its card stays an empty frame")
 	shelf.free()
 	leaving.free()

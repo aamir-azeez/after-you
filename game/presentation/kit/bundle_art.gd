@@ -11,6 +11,7 @@ extends TextureRect
 ## board draws it at, with mipmaps for the smaller cards. It is loaded on
 ## demand through the resource cache and drawn keeping its shape, centred in
 ## the art's box. The art takes no input and never redraws by itself.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SCRIPT_PATH := "res://presentation/kit/bundle_art.gd"
 const DIR := "res://assets/store/"
 
@@ -48,7 +49,7 @@ func _init(bundle_id: String = "pinch", side: float = 96.0) -> void:
 
 ## The art for `bundle_id` in a box of its own shape (a wide pair).
 static func boxed(bundle_id: String, box: Vector2) -> Control:
-	var art: Control = load(SCRIPT_PATH).new(bundle_id, 0.0)
+	var art: Control = LazyScripts.fetch(SCRIPT_PATH).new(bundle_id, 0.0)
 	art.custom_minimum_size = box
 	return art
 
@@ -58,7 +59,7 @@ static func first_pack(currency: String) -> String:
 
 ## The art faded to `alpha` (a refunded purchase). One picture, so it fades whole.
 static func faded(bundle_id: String, side: float, alpha: float) -> Control:
-	var art: Control = load(SCRIPT_PATH).new(bundle_id, side)
+	var art: Control = LazyScripts.fetch(SCRIPT_PATH).new(bundle_id, side)
 	art.self_modulate.a = alpha
 	return art
 
@@ -70,4 +71,4 @@ static func path(bundle_id: String) -> String:
 ## then draws nothing).
 static func picture(bundle_id: String) -> Texture2D:
 	var found := path(bundle_id)
-	return load(found) as Texture2D if not found.is_empty() else null
+	return LazyScripts.fetch(found) as Texture2D if not found.is_empty() else null

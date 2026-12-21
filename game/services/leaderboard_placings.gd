@@ -23,6 +23,7 @@ extends RefCounted
 ## (backend leaderboards/members.ts syncMemberName), so a placing's names come
 ## only from a board read this session, and one read back after a restart
 ## reads "A pair" until its board is read again.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
@@ -45,7 +46,7 @@ var path := PATH
 var _players: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/leaderboard_placings.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/leaderboard_placings.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

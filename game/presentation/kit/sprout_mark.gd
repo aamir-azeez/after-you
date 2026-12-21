@@ -12,6 +12,7 @@ extends Control
 ## and takes no input. The cost chip (kit/energy_chip.gd) draws its sprout with
 ## draw_sprout().
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 ## The colours (owner, 2026-11-09).
 const LEAF_LIGHT := Color("d9f59d")
 const LEAF_DEEP := Color("8fca5c")
@@ -46,7 +47,7 @@ var glow := false
 ## A row of `total` sprouts `sprout` pixels square, `gap` apart, the first `full` of them full.
 ## `light`: the faint light behind the full ones (the meter's own, never on a chip).
 static func row(full: int, total: int, sprout: float, row_gap: float = 4.0, light: bool = false) -> Control:
-	var mark: Control = load("res://presentation/kit/sprout_mark.gd").new()
+	var mark: Control = LazyScripts.fetch("res://presentation/kit/sprout_mark.gd").new()
 	mark.name = "SproutRow"
 	mark.side = sprout
 	mark.gap = row_gap

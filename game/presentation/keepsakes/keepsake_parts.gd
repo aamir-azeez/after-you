@@ -11,6 +11,7 @@ extends RefCounted
 ##
 ## A keepsake's own frame: +z faces the Home camera, +x is screen right, y up,
 ## one unit about a spirit's height.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 
@@ -74,7 +75,7 @@ static func ghost() -> StandardMaterial3D:
 		# A depth pre-pass keeps each outline one even veil where its parts overlap.
 		_ghost.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
 		_ghost.albedo_color = GHOST
-		SessionRelease.on_exit(Callable(load("res://presentation/keepsakes/keepsake_parts.gd"), "release_cached"))
+		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/keepsakes/keepsake_parts.gd"), "release_cached"))
 	return _ghost
 
 ## The Lighthouse's stone mesh without its gallery landing, by source mesh.
@@ -83,7 +84,7 @@ static func trimmed(source: Mesh) -> Mesh:
 
 static func remember_trimmed(source: Mesh, mesh: Mesh) -> void:
 	if _trimmed.is_empty():
-		SessionRelease.on_exit(Callable(load("res://presentation/keepsakes/keepsake_parts.gd"), "release_cached"))
+		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/keepsakes/keepsake_parts.gd"), "release_cached"))
 	_trimmed[source] = mesh
 
 ## Lets go of the cached tori, outlines, trimmed stone and the veil (SessionRelease calls this).
@@ -177,7 +178,7 @@ static func merged_boxes(key: String, boxes: Array) -> Mesh:
 
 static func _keep(key: String, mesh: Mesh) -> void:
 	_tori[key] = mesh
-	SessionRelease.on_exit(Callable(load("res://presentation/keepsakes/keepsake_parts.gd"), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/keepsakes/keepsake_parts.gd"), "release_cached"))
 
 # --- the upgrade pieces --------------------------------------------------------------
 
@@ -249,7 +250,7 @@ static func outline_mesh(builder: RefCounted, key: String) -> ArrayMesh:
 	cached = ArrayMesh.new()
 	if not vertices.is_empty(): cached.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	_outlines[key] = cached
-	SessionRelease.on_exit(Callable(load("res://presentation/keepsakes/keepsake_parts.gd"), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/keepsakes/keepsake_parts.gd"), "release_cached"))
 	return cached
 
 ## The started or next look: the outline, and in front one dot per stage, lit

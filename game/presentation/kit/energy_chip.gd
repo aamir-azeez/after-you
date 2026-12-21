@@ -12,6 +12,7 @@ extends Control
 ## A held button (presentation/offline_hold.gd) fades its children, the chip
 ## with them; a button greyed for another reason fades it too (fade()).
 ## Drawn once per resize, never per frame; it takes no input.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SproutMark = preload("res://presentation/kit/sprout_mark.gd")
 const DashedBox = preload("res://presentation/kit/dashed_box.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
@@ -42,7 +43,7 @@ var _font: Font
 
 ## A chip with a `sprout_side` pixel sprout and the number at `number_size`.
 static func make(sprout_side: float = 22.0, number_size: int = 17) -> Control:
-	var chip: Control = load("res://presentation/kit/energy_chip.gd").new()
+	var chip: Control = LazyScripts.fetch("res://presentation/kit/energy_chip.gd").new()
 	chip.name = NAME
 	chip.sprout = sprout_side
 	chip.font_size = number_size

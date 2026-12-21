@@ -46,6 +46,7 @@ extends Node
 ##
 ## Taps go through a BusyTapGate: a bundle tapped while the store is still
 ## loading waits for its prices instead of being dropped.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const PAGE_PATH := "res://presentation/pollen_store_page.gd"
 const Sheets = preload("res://presentation/pollen_store_sheets.gd")
@@ -152,7 +153,7 @@ func show_store(from: String = "wardrobe", tab_name: String = Bundles.POLLEN) ->
 	tab = Bundles.FRUITS if tab_name == Bundles.FRUITS and fruits_shown() else Bundles.POLLEN
 	host.mode = MODE_POLLEN_STORE
 	host._clear_overlay()
-	_page = load(PAGE_PATH).new()
+	_page = LazyScripts.fetch(PAGE_PATH).new()
 	_page.back_pressed.connect(func() -> void: back_requested.emit())
 	_page.bundle_pressed.connect(tap_bundle)
 	_page.earn_pressed.connect(show_earning)
@@ -326,14 +327,14 @@ func show_earning() -> void:
 func show_purchases() -> void:
 	if not is_open(): return
 	_close_sheet()
-	var purchases_view: Script = load(PURCHASES_VIEW_PATH)
+	var purchases_view: Script = LazyScripts.fetch(PURCHASES_VIEW_PATH)
 	var sheet: Control = purchases_view.open(host.ui, _page.purchases_button, fruits_shown())
 	_sheet = weakref(sheet)
 	_read_purchases(sheet)
 
 ## One history read for the open receipts list; its Try again reads again.
 func _read_purchases(sheet: Control) -> void:
-	load(PURCHASES_VIEW_PATH).render(sheet, {"status": PlayerCopy.POLLEN_PLAY_LOADING})
+	LazyScripts.fetch(PURCHASES_VIEW_PATH).render(sheet, {"status": PlayerCopy.POLLEN_PLAY_LOADING})
 	_purchase_reads += 1
 	var read := _purchase_reads
 	var client: Variant = host.get("pollen_client")
@@ -341,8 +342,8 @@ func _read_purchases(sheet: Control) -> void:
 	if client != null: answer = await client.history()
 	# A newer read, or the sheet closed meanwhile: this answer is not shown.
 	if read != _purchase_reads or not is_instance_valid(sheet) or sheet.is_queued_for_deletion(): return
-	if answer.is_empty(): load(PURCHASES_VIEW_PATH).render(sheet, {"status": PlayerCopy.POLLEN_PURCHASES_OFFLINE, "retry": _read_purchases.bind(sheet)})
-	else: load(PURCHASES_VIEW_PATH).render(sheet, {"lines": load(PURCHASES_VIEW_PATH).lines(answer, fruits_shown()), "money": StoreCurrency.usd()})
+	if answer.is_empty(): LazyScripts.fetch(PURCHASES_VIEW_PATH).render(sheet, {"status": PlayerCopy.POLLEN_PURCHASES_OFFLINE, "retry": _read_purchases.bind(sheet)})
+	else: LazyScripts.fetch(PURCHASES_VIEW_PATH).render(sheet, {"lines": LazyScripts.fetch(PURCHASES_VIEW_PATH).lines(answer, fruits_shown()), "money": StoreCurrency.usd()})
 
 ## The page's model (presentation/pollen_store_page.gd): the tab showing, its
 ## first pack card while that currency's gift is on and unused, and its packs

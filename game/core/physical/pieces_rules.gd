@@ -45,6 +45,7 @@ extends RefCounted
 ##   Conservatory's mirrors and receivers.
 ## Shared by the engine, the catalogs, the blocks and the level tools; it
 ## preloads only open_turns.gd, so a catalog may preload it.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenControls = preload("res://core/physical/open_controls.gd")
 const Swings = preload("res://core/physical/swings.gd")
@@ -95,7 +96,7 @@ static func uses(level: Dictionary) -> Array:
 	for stage: Dictionary in level.get("stages", []):
 		for key: String in ["platforms", "sinking"]:
 			if not stage.get(key, []).is_empty(): found.append("%s on %s" % [key, stage.id])
-		if load(LIGHT_PIECES).declared(stage): found.append("light on %s" % stage.id)
+		if LazyScripts.fetch(LIGHT_PIECES).declared(stage): found.append("light on %s" % stage.id)
 		var trees: Array = [stage.get("goal_policy", {}).get("when", {})]
 		for gate: Dictionary in stage.get("gates", []): trees.append(gate.get("when", {}))
 		for tree: Variant in trees:
@@ -109,7 +110,7 @@ static func uses(level: Dictionary) -> Array:
 ## every one way stair says "up", and the light is sound
 ## (LightPieces.problems). [] when sound.
 static func problems(level: Dictionary) -> Array:
-	var found: Array = load(LIGHT_PIECES).problems(level)
+	var found: Array = LazyScripts.fetch(LIGHT_PIECES).problems(level)
 	var bridges: Dictionary = {}
 	for bridge: Dictionary in level.get("bridges", []): bridges[bridge.id] = bridge
 	for stair: Dictionary in level.get("stairs", []):

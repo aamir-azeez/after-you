@@ -23,6 +23,7 @@ extends Node
 ## - a button whose press plays its own sound instead (Wear, the Wardrobe's Buy,
 ##   a keepsake, a reaction face).
 ## Adding a node costs one type check; only a press walks up the tree.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const CUE := "ui_tap"
 const NODE_NAME := "ButtonTicks"
 const QUIET := "button_tick_quiet"
@@ -36,7 +37,7 @@ static func install(tree: SceneTree) -> void:
 	# Marked at once: the hook itself joins the root only at the next idle.
 	if tree == null or tree.root.has_meta(NODE_NAME): return
 	tree.root.set_meta(NODE_NAME, true)
-	var ticks: Node = load("res://presentation/button_ticks.gd").new()
+	var ticks: Node = LazyScripts.fetch("res://presentation/button_ticks.gd").new()
 	ticks.name = NODE_NAME
 	# The root may be busy setting up its children (Main's _ready): add it next.
 	tree.root.add_child.call_deferred(ticks)

@@ -20,6 +20,7 @@ extends RefCounted
 ## Helpers for the things that float and the things that sink, so no piece works them out itself:
 ##   afloat(): a float's one ring at its hull, kept on the surface as the float bobs (lift_to).
 ##   broke(): how much of a sinking part's foam shows, by how far it breaks the surface.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FoamShader := preload("res://presentation/kit/waterline_foam.gdshader")
 const HullOutline := preload("res://presentation/kit/hull_outline.gd")
 const GROUP := &"waterline_foam"
@@ -71,7 +72,7 @@ var _clock_seen := -1.0
 ## A foam for the cuts of a piece, drawn under `parent` as a node called `node_name`; its sway lag turns over
 ## `sway_seconds`.
 static func build(parent: Node3D, node_name: String = "Waterline", sway_seconds: float = 7.0) -> RefCounted:
-	var foam: RefCounted = load("res://presentation/kit/waterline_foam.gd").new()
+	var foam: RefCounted = LazyScripts.fetch("res://presentation/kit/waterline_foam.gd").new()
 	foam._parent = parent
 	foam._name = node_name
 	foam._sway = sway_seconds

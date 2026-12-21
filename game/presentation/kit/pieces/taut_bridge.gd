@@ -28,6 +28,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## when the crossing is walkable; an immediate call (a seek, a retry) or
 ## reduce motion snaps, so live play, the memory and a replay show the same.
 ## How long the ropes take to pull the deck taut, or to let it sag (s).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SECONDS := 0.9
 ## A deck sinking whole comes up at most this far (m) a second on average, so a deep one eases up over longer.
 const WHOLE_RATE := 0.55
@@ -150,7 +151,7 @@ var _shown := NAN
 ## Pulls `deck` (a crossing's deck node, along x when `across_x`, its gap
 ## low..high in deck-local metres along the crossing), slack until set_open.
 static func build(pulled: Node3D, across_x: bool, low: float, high: float) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/taut_bridge.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/taut_bridge.gd").new()
 	piece._make(pulled, across_x, low, high)
 	return piece
 

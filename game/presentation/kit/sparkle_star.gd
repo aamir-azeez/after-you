@@ -7,6 +7,7 @@ extends RefCounted
 ##
 ## The star spans -1 to 1, so a node's scale is its half width. Meshes and looks
 ## are made once a session and let go through SessionRelease.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const RIM := Color("b9771c")
 const GOLD := Color("ffc94a")
@@ -72,7 +73,7 @@ static func _arrays(size: float, lift: float) -> Array:
 	return arrays
 
 static func _register() -> void:
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/sparkle_star.gd"), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/sparkle_star.gd"), "release_cached"))
 
 ## Lets go of the meshes and looks (SessionRelease calls this).
 static func release_cached() -> void:
