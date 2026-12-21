@@ -95,6 +95,8 @@ const MATERIALS: Array[Dictionary] = [
 	# Fog Marsh's pipe oddities (kit/pipe_oddity.gd), drawn over the fog sheet: the model's slot colours and its palette-coloured moving parts, see-through and writing depth.
 	{"depth_draw_mode": BaseMaterial3D.DEPTH_DRAW_ALWAYS, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
 	{"depth_draw_mode": BaseMaterial3D.DEPTH_DRAW_ALWAYS, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA, "vertex_color_is_srgb": true, "vertex_color_use_as_albedo": true},
+	# A ball holder's dotted ball outline (cooperative_world.gd _build_ball_outlines), standing facing the camera.
+	{"albedo_texture": true, "billboard_mode": BaseMaterial3D.BILLBOARD_ENABLED, "cull_mode": BaseMaterial3D.CULL_DISABLED, "depth_draw_mode": BaseMaterial3D.DEPTH_DRAW_DISABLED, "shading_mode": BaseMaterial3D.SHADING_MODE_UNSHADED, "transparency": BaseMaterial3D.TRANSPARENCY_ALPHA},
 ]
 ## Which listed keys each chapter draws: "m" indices into MATERIALS, "s" into
 ## shaders(), "l" into LABELS. Kept by tests/test_gl_warmup_coverage.gd.
@@ -102,8 +104,8 @@ const CHAPTERS := {
 	"first-steps@2": {"l": [2], "m": [0,1,3,5,6,8,9,12,13], "s": [0,4,7,12,20,21,22]},
 	"relay-isles@3": {"l": [0,2], "m": [0,1,4,5,6,8,12], "s": [0,1,4,7,12,20,21,22]},
 	"high-and-low@2": {"l": [2], "m": [0,1,6,8,12,13], "s": [0,7,12,16,20,21,22]},
-	"rolling-home@2": {"l": [2], "m": [0,1,4,6,8,12], "s": [0,7,12,20,21,22]},
-	"a-house-for-two@2": {"l": [2], "m": [0,1,2,3,4,6,12,13], "s": [0,7,12,16,20,21,22]},
+	"rolling-home@2": {"l": [2], "m": [0,1,4,6,8,12,20], "s": [0,7,12,20,21,22]},
+	"a-house-for-two@2": {"l": [2], "m": [0,1,2,3,4,6,12,13,20], "s": [0,7,12,16,20,21,22]},
 	"conservatory@2": {"l": [2], "m": [0,1,2,3,6,8,9,12], "s": [0,7,12,16,20,21,22]},
 	"the-wishing-well@2": {"l": [0,2], "m": [0,1,5,6,8,12,13], "s": [0,1,4,7,12,20,21,22]},
 	"long-way-home@3": {"l": [0,2], "m": [0,1,5,6,8,12,13], "s": [0,1,7,12,16,20,21,22]},
