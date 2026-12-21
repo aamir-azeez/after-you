@@ -85,8 +85,9 @@ func _physical_colors() -> void:
 		var slot := str(state.props["round-ball"].get("controller_slot", ""))
 		world.present(state, true)
 		var color: Color = World.GOLD if slot == "p0" else World.TEAL if slot == "p1" else World.CREAM
-		var ball_material := world._physical_balls["round-ball"].material_override as StandardMaterial3D
-		_check(ball_material.albedo_color == color, "Ball material follows actual controller, not viewer or claim: " + name)
+		var felt := world._physical_balls["round-ball"] as Node3D
+		var model := felt.get_child(0) as MeshInstance3D
+		_check(felt.get_child_count() == 1 and model.name == "ball_cloth" and (model.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_COLOR] != null, "The felt ball keeps its own vertex colours whoever pushes it: " + name)
 		_check(JSON.stringify(state) == before, "Ball presentation changes no native state or proof fields: " + name)
 		var ring := world.route_barriers._rings["round-ball"] as MeshInstance3D
 		var shown: bool = slot == "p0" or slot == "p1"
@@ -100,6 +101,18 @@ func _physical_colors() -> void:
 			_check((ring.material_override as StandardMaterial3D).albedo_color == color and not ring.material_override.albedo_color.is_equal_approx(Color("6d6a64")), "The ring is the pusher's colour, never dark grey: " + name)
 			_check(ring.position.is_equal_approx(world._physical_balls["round-ball"].position), "The ring sits round the ball: " + name)
 	_check(rings_seen >= 1, "The route has a pip pushing the ball in the open, with its ring shown")
+	# The felt ball keeps its real size, and the roll turns its patches.
+	var ball := world._physical_balls["round-ball"] as Node3D
+	var drawn: AABB = world._drawn_box(ball)
+	_check(drawn.size.x > 0.40 and drawn.size.x < 0.43 and drawn.size.y < 0.43 and drawn.size.z < 0.43, "The felt ball is the 20 cm ball: %s" % [drawn.size])
+	var keys: Array = states.keys().filter(func(key: String) -> bool: return key.begins_with("mid-"))
+	if not keys.is_empty():
+		world.present(states[keys[0]], true)
+		var turned := ball.basis
+		var shifted: Dictionary = (states[keys[0]] as Dictionary).duplicate(true)
+		shifted.props["round-ball"]["x"] = float(shifted.props["round-ball"].x) + 10.0
+		world.present(shifted, false)
+		_check(not ball.basis.is_equal_approx(turned), "Rolling turns the felt ball with it")
 	# A pip touching the ball while it sits in its cradle (the cue says p0): still no ring.
 	var held: Dictionary = (states["fitted"] as Dictionary).duplicate(true)
 	held.props["round-ball"]["controller_slot"] = "p0"

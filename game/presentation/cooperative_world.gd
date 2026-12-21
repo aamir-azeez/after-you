@@ -3,7 +3,7 @@ extends "res://presentation/light_world.gd"
 ## All movement, ownership and gate decisions come from the simulation snapshot.
 const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
 const CarriedHands = preload("res://core/physical/carried_items.gd")
-const BallRotationBlur = preload("res://presentation/ball_rotation_blur.gd")
+const PushBall = preload("res://presentation/kit/push_ball.gd")
 const Cutaway = preload("res://presentation/kit/cutaway.gd")
 const GoalBeacon = preload("res://presentation/kit/goal_beacon.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
@@ -46,8 +46,6 @@ var _physical_levers: Dictionary = {}
 ## _physical_levers holds its anchor.
 var _lever_pieces: Dictionary = {}
 var _physical_balls: Dictionary = {}
-var _ball_trails: Dictionary = {}
-var _ball_materials: Dictionary = {}
 var _weights: Dictionary = {}
 ## Crossing id -> its pulley post (kit/pieces/pulley.gd); its weight is in _weights.
 var _pulleys: Dictionary = {}
@@ -120,8 +118,6 @@ func show_stage(stage: Dictionary) -> void:
 	_hand_controls.clear()
 	_hand_values.clear()
 	_physical_balls.clear()
-	_ball_trails.clear()
-	_ball_materials.clear()
 	_weights.clear()
 	_pulleys.clear()
 	_cabled.clear()
@@ -177,20 +173,7 @@ func show_stage(stage: Dictionary) -> void:
 		_build_obstacle(obstacle)
 	await _build_step()
 	for prop: Dictionary in physical_props:
-		var ball := sphere(float(prop.radius_cm) / 100.0, Color("d08b56"), _at(prop), terrain)
-		ball.name = str(prop.id)
-		var band := ring(float(prop.radius_cm) / 100.0, Color("344b5c"), Vector3.ZERO, ball)
-		band.scale.y = 2.4
-		band.rotation.z = PI / 2.0
-		_physical_balls[prop.id] = ball
-		# The ball takes its holder's colour in place.
-		_ball_materials[prop.id] = Primitives.own_material(ball)
-		var blur := BallRotationBlur.new()
-		blur.configure(self, ball, float(prop.radius_cm) / 100.0)
-		terrain.add_child(blur)
-		blur.set_quality(_motion_quality)
-		_motion_trails.append(blur)
-		_ball_trails[prop.id] = blur
+		_physical_balls[prop.id] = PushBall.build(str(prop.id), float(prop.radius_cm) / 100.0, _at(prop), terrain)
 	if view.has("handoff"):
 		var mark: Dictionary = view.handoff
 		ring(0.42, CREAM, _at(mark) + Vector3(0, 0.03, 0), terrain)
@@ -877,20 +860,12 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	for id: String in _physical_balls:
 		var prop: Dictionary = state.get("props", {}).get(id, {})
 		if prop.is_empty(): continue
-		# A persistent claim authorizes a future push; only native contact means
-		# this spirit is currently using the ball. Snapshots without a cue stay neutral.
-		var holder := str(prop.get("controller_slot", ""))
-		var material := _ball_materials[id] as StandardMaterial3D
-		material.albedo_color = GOLD if holder == "p0" else TEAL if holder == "p1" else CREAM
 		var target := Vector3(float(prop.x) / 100.0, float(prop.get("height", 0)) / 100.0 + RouteBarriers.BALL_LIFT, float(prop.z) / 100.0)
 		if not immediate:
 			var displacement: Vector3 = target - _physical_balls[id].position
 			_physical_balls[id].rotate_x(displacement.z / 0.2)
 			_physical_balls[id].rotate_z(-displacement.x / 0.2)
 		_physical_balls[id].position = target
-		var trail: Node3D = _ball_trails[id]
-		trail.tint = material.albedo_color
-		trail.set_motion_allowed(str(prop.get("status", "")) == "free" and str(prop.get("socket_id", "")).is_empty(), immediate)
 	var held: Dictionary = {}
 	for id: String in _ball_outlines:
 		var entry: Dictionary = _ball_outlines[id]

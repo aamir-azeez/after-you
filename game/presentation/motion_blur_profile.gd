@@ -1,9 +1,7 @@
 extends RefCounted
 ## The one motion-blur look, shared by every moving object that blurs: the
-## rolling ball's spin exposure and the path exposure behind anything thrown
-## (kit/throw_look.gd). Tune it here and every blur follows. Tuned from the
-## long roll in Rolling Home's second stage, a little softer. Low graphics
-## quality has no blur at all.
+## path exposure behind anything thrown (kit/throw_look.gd). Tune it here and
+## every blur follows. Low graphics quality has no blur at all.
 
 ## Below this speed (m/s) nothing is exposed.
 const MIN_SPEED := 0.45
@@ -20,20 +18,14 @@ const START_RAMP := 0.12
 ## how long the fade takes.
 const STOP_HOLD := 0.04
 const STOP_FADE := 0.10
-## Ball spin: samples across the exposure, and how much the oldest one counts
-## against the newest (a soft shutter, so the smear trails off).
-const SPIN_TAPS := 12
-const SPIN_TAIL_WEIGHT := 0.35
 
 ## Per graphics quality:
 ## exposure  seconds of travel a path exposure shows (seed, other objects)
-## spin      seconds of rotation a spinning ball shows
-## max_spin  most rotation (radians) a ball smear may cover
 ## width     path exposure width as a share of the object's radius
 ## opacity   strength of a path exposure at its head
 const PRESETS := {
-	"balanced": {"exposure": 0.30, "spin": 0.050, "max_spin": 0.90, "width": 0.65, "opacity": 0.60},
-	"high": {"exposure": 0.40, "spin": 0.060, "max_spin": 0.90, "width": 0.80, "opacity": 0.72},
+	"balanced": {"exposure": 0.30, "width": 0.65, "opacity": 0.60},
+	"high": {"exposure": 0.40, "width": 0.80, "opacity": 0.72},
 }
 
 static func preset(quality: String) -> Dictionary:
