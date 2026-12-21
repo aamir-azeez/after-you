@@ -511,6 +511,7 @@ staged_build_water 3
 start_over 1
 static_batch 1
 step_seats 3
+sticker_maker 1
 stone_hops 1
 store_loading_feedback 2
 string_line_breaks 1
