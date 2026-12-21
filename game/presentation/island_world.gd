@@ -207,6 +207,7 @@ func _ready() -> void:
 	add_child(footprints)
 	relight("day")
 	get_tree().process_frame.connect(_on_tree_frame)
+	get_tree().node_added.connect(_on_node_added)
 
 ## Lights the world with a kit/look.gd preset at the current quality.
 func relight(look: String) -> void:
@@ -233,6 +234,11 @@ func apply_graphics_quality(quality: String) -> void:
 	SpaceBackdrop.apply_quality(environment, _motion_quality)
 	for fly: GeometryInstance3D in _fireflies:
 		if is_instance_valid(fly): fly.visible = GraphicsPolicy.fireflies(quality)
+	for lamp: Node in find_children("*", "OmniLight3D", true, false): (lamp as Light3D).visible = GraphicsPolicy.lamp_pools(_motion_quality)
+
+## A lamp added later (a new stage's goal, a lantern) follows the Lamp glow choice.
+func _on_node_added(node: Node) -> void:
+	if node is OmniLight3D and is_ancestor_of(node): (node as Light3D).visible = GraphicsPolicy.lamp_pools(_motion_quality)
 
 # --- Staged build: the one way a world is built over frames ---
 # A chapter screen opened behind its card builds with build_staged; every

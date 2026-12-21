@@ -14,19 +14,24 @@ const PRESETS := [
 ]
 const PRESET_CUSTOM := "custom"
 
-## The six knobs Custom shows, by id, with what each preset sets them to.
+## The knobs Custom shows, by id, with what each preset sets them to.
 ## full_size: the 3D picture at the screen's own size (else capped at
-## FULL_LINES). edges: 2x smooth edges. shadows: soft shadows with grass
-## detail, the bounce light and the Wishing Well's lantern pools. water: the
-## second ripple layer and 8 spots of rings. trails: motion trails and the
-## longer footprint rows. lights: fireflies, rows of tufts and the sky's far
-## detail. Every cut is presentation only.
-const KNOB_IDS := ["full_size", "edges", "shadows", "water", "trails", "lights"]
+## FULL_LINES). edges: 2x smooth edges. shadows: the sun's soft shadows and the
+## worn grass's detail. bounce: the second light that fills the shaded sides.
+## lamps: every lamp's pool of light (lanterns, goals, the beacon). water: the
+## second ripple layer. rings: 8 spots of rings instead of 4. fog: the fog's
+## second layer. trails: motion trails. footprints: the longer footprint rows.
+## fireflies: the drifting lights. tufts: rows of tufts. far_sky: the sky's far
+## islands, edge lights and half its faint stars. Every cut is presentation only.
+const KNOB_IDS := ["full_size", "edges", "shadows", "bounce", "lamps", "water", "rings", "fog", "trails", "footprints", "fireflies", "tufts", "far_sky"]
 const KNOBS := {
-	"low": {"full_size": false, "edges": false, "shadows": false, "water": false, "trails": false, "lights": false},
-	"balanced": {"full_size": false, "edges": false, "shadows": true, "water": true, "trails": true, "lights": true},
-	"high": {"full_size": true, "edges": true, "shadows": true, "water": true, "trails": true, "lights": true},
+	"low": {"full_size": false, "edges": false, "shadows": false, "bounce": false, "lamps": false, "water": false, "rings": false, "fog": false, "trails": false, "footprints": false, "fireflies": false, "tufts": false, "far_sky": false},
+	"balanced": {"full_size": false, "edges": false, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "tufts": true, "far_sky": true},
+	"high": {"full_size": true, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "tufts": true, "far_sky": true},
 }
+## Knobs that grew out of an older one start on what the older one was saved as,
+## so a Custom look saved before keeps drawing as it did.
+const KNOB_PARENT := {"bounce": "shadows", "lamps": "shadows", "rings": "water", "fog": "water", "footprints": "trails", "fireflies": "lights", "tufts": "lights", "far_sky": "lights"}
 ## Where Custom's own knobs are kept in the settings.
 const CUSTOM_KEY := "graphics_custom"
 
@@ -44,6 +49,7 @@ static func custom_knobs(settings: Dictionary) -> Dictionary:
 	if saved is Dictionary:
 		for id: String in KNOB_IDS:
 			if saved.get(id) is bool: result[id] = saved[id]
+			elif saved.get(KNOB_PARENT.get(id, "")) is bool: result[id] = saved[KNOB_PARENT[id]]
 	return result
 
 ## Takes the settings' Custom knobs in, and returns the quality they ask for.
@@ -99,7 +105,7 @@ static func antialiasing(quality: Variant) -> Viewport.MSAA:
 ## The space backdrop's far islands, edge lights and half its faint stars
 ## (presentation/kit/space_backdrop.gd).
 static func backdrop_detail(quality: Variant) -> bool:
-	return knobs(quality).lights
+	return knobs(quality).far_sky
 
 ## Motion blur behind a rolling ball or anything thrown.
 static func motion_trails(quality: Variant) -> bool:
@@ -108,24 +114,24 @@ static func motion_trails(quality: Variant) -> bool:
 ## Footprints and walking trails keep fewer, wider apart marks (kit/trail_kit.gd,
 ## kit/footprint_trail.gd) while trails are off.
 static func short_trails(quality: Variant) -> bool:
-	return not knobs(quality).trails
+	return not knobs(quality).footprints
 
 ## The drifting lights near the planting on dusk looks.
 static func fireflies(quality: Variant) -> bool:
-	return knobs(quality).lights
+	return knobs(quality).fireflies
 
 ## Dressing marked "detail" (rows of tufts), read once as the dressing is built.
 static func detail_dressing(quality: Variant) -> bool:
-	return knobs(quality).lights
+	return knobs(quality).tufts
 
 ## The bounce light that fills the shaded sides. Without it the ambient light
 ## carries that fill (kit/look.gd).
 static func fill_light(quality: Variant) -> bool:
-	return knobs(quality).shadows
+	return knobs(quality).bounce
 
 ## The water's second ripple layer and its wider edge read
-## (presentation/kit/water_look.gd), the seabed's small pebbles and the fog's
-## second layer; without them one layer, the seabed's bigger pebbles and the glints.
+## (presentation/kit/water_look.gd) and the seabed's small pebbles; without
+## them one layer, the seabed's bigger pebbles and the glints.
 static func water_detail(quality: Variant) -> bool:
 	return knobs(quality).water
 
@@ -141,14 +147,18 @@ static func ground_detail(quality: Variant) -> bool:
 static func cast_shadows(quality: Variant) -> bool:
 	return knobs(quality).shadows
 
+## The fog's second layer (kit/fog_cover.gd); without it one layer.
+static func fog_detail(quality: Variant) -> bool:
+	return knobs(quality).fog
+
+## Every lamp's pool of light: the lanterns, the goal's glow and the beacon
+## (their glowing parts stay). Hidden lamps cost nothing.
+static func lamp_pools(quality: Variant) -> bool:
+	return knobs(quality).lamps
+
 ## How many spots on screen spread rings on the water at once.
 static func water_rings(quality: Variant) -> int:
-	return 8 if knobs(quality).water else 4
-
-## The pools of light under the Wishing Well's lit lanterns; the glowing lamps
-## themselves stay.
-static func lantern_lights(quality: Variant) -> bool:
-	return knobs(quality).shadows
+	return 8 if knobs(quality).rings else 4
 
 static func apply_viewport(viewport: Viewport, quality: Variant) -> void:
 	# Scale only the 3D buffer; UI and touch coordinates retain their full size.
