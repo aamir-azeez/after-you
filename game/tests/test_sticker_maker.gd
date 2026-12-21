@@ -5,8 +5,8 @@ extends SceneTree
 ##   shows only past the head and one in front covers it;
 ## - a body skin is clipped to the head and torso, under the eyes and under anything behind the head;
 ## - anchors put art at the same canvas point at every size;
-## - the torn white edge wraps the union of the parts (hats, hoods and leaves too), is the same for a seed
-##   and different for another, and stays inside the canvas;
+## - the white outline wraps the union of the parts (hats, hoods and leaves too), is a smooth even-width
+##   offset of it all round, composes the same every time, and stays inside the canvas;
 ## - a look composes once and is then cached; other slots do not change the key;
 ## - the body colour is the pip's real colour; items with no art are skipped quietly, and the list of
 ##   catalogue items with no art is kept (tests/fixtures/sticker_missing.json).
@@ -40,7 +40,7 @@ func _run() -> void:
 	_clipping()
 	_anchors()
 	_edge()
-	_tear_shape()
+	_outline()
 	_cache()
 	_colours_and_rules()
 	_missing_art()
@@ -168,7 +168,7 @@ func _edge() -> void:
 		var scale := 1.0
 		var bare := Maker.layers(parts, Geometry.CANVAS, scale)
 		var top := _top_row(bare)
-		var sticker := Maker.compose(parts, Geometry.CANVAS, int(Geometry.CANVAS.y), 4242)
+		var sticker := Maker.compose(parts, Geometry.CANVAS, int(Geometry.CANVAS.y))
 		var column := -1
 		for x in bare.get_width():
 			if bare.get_pixel(x, top).a > 0.5:
@@ -191,102 +191,61 @@ func _edge() -> void:
 		for y in sticker.get_height():
 			if sticker.get_pixel(0, y).a > 0 or sticker.get_pixel(sticker.get_width() - 1, y).a > 0: clear = false
 		_check(clear, "%s: the edge stays inside the canvas" % hat)
-	var parts2 := Maker.parts_for(Look.PEACH, Maker.shown({"hat": "straw_hat"}, true))
-	var one := Maker.compose(parts2, Geometry.CANVAS, 390, 7)
-	var again := Maker.compose(parts2, Geometry.CANVAS, 390, 7)
-	var other := Maker.compose(parts2, Geometry.CANVAS, 390, 8)
-	_check(one.get_data() == again.get_data(), "The same seed tears the same edge")
-	_check(one.get_data() != other.get_data(), "Another seed tears it another way")
-	var silhouette := Maker.layers(parts2, Geometry.CANVAS, 1.0 / Edge.CELL)
-	_check(Edge.svg(silhouette, Geometry.CANVAS, 7) == Edge.svg(silhouette, Geometry.CANVAS, 7) and Edge.svg(silhouette, Geometry.CANVAS, 7) != Edge.svg(silhouette, Geometry.CANVAS, 9), "The outline is a function of the silhouette and the seed")
 
-## Bilinear read of a per-cell value grid at a canvas point.
-func _grid_at(values: PackedFloat32Array, w: int, h: int, at: Vector2) -> float:
-	var gx := clampf(at.x / Edge.CELL - 0.5, 0.0, w - 1.001)
-	var gy := clampf(at.y / Edge.CELL - 0.5, 0.0, h - 1.001)
-	var x := int(gx)
-	var y := int(gy)
-	var fx := gx - x
-	var fy := gy - y
-	return lerpf(lerpf(values[y * w + x], values[y * w + x + 1], fx), lerpf(values[(y + 1) * w + x], values[(y + 1) * w + x + 1], fx), fy)
-
-## The tear is a handful of large features and nothing small: the outline's reach (its distance from the art, which is
-## WIDTH where nothing tears) is low-passed over ~4% of the sticker's width and nothing finer than that survives, and the
-## features themselves are at least about 8% of the width across.
-func _tear_shape() -> void:
+## The outline is a clean, even offset of the art: every point of it sits WIDTH from the art, to within a small
+## tolerance (about a cell and a half: the pixel grid and the blur), all round, so no bite, tear or flap cuts in.
+## It is made from the silhouette alone, so the same look always composes the same picture.
+const OUTLINE_TOLERANCE := 4.0
+func _outline() -> void:
 	for hat in ["", "straw_hat", "wool_cap", "apple_hood"]:
 		var worn := {} if hat.is_empty() else {"hat": hat, "leaf": "apple_leaf"}
-		var silhouette := Maker.layers(Maker.parts_for(Look.MINT, Maker.shown(worn, true)), Geometry.CANVAS, 1.0 / Edge.CELL)
+		var parts := Maker.parts_for(Look.MINT, Maker.shown(worn, true))
+		var silhouette := Maker.layers(parts, Geometry.CANVAS, 1.0 / Edge.CELL)
 		var w := silhouette.get_width()
 		var h := silhouette.get_height()
-		var seen := Edge.distances(silhouette)
-		# Whatever stacks up, the paper always reaches somewhere past the art, for many seeds.
-		for sweep in 150:
-			var planned := Edge.plan(seen.dist, w, h, sweep * 7919 + 13)
-			for f: Dictionary in planned:
-				_check(Edge.reach_at(planned, f.at) >= Edge.MIN_REACH, "%s: the paper never thins out (sweep %d)" % [hat, sweep])
-		for seed_value in [3, 4242, 99999]:
-			var tag := "%s seed %d" % [hat if not hat.is_empty() else "bare", seed_value]
-			var features := Edge.features_of(silhouette, seed_value)
-			_check(features.size() >= 5 and features.size() <= Edge.FEATURES_MAX, "%s: a handful of tear features (%d)" % [tag, features.size()])
-			for f: Dictionary in features:
-				var across: float = float(f.size) * 2.355 if str(f.kind) != "run" else float(f.size)
-				_check(across >= Edge.MIN_FEATURE - 0.5 and float(f.depth) >= Edge.FLAP_MIN - 3.5 and float(f.depth) <= Edge.BITE_MAX + 0.5, "%s: a %s is at least %d units across and %d to %d deep" % [tag, f.kind, Edge.MIN_FEATURE, Edge.FLAP_MIN - 3, Edge.BITE_MAX])
-			var field := Edge.field_of(silhouette, seed_value)
-			var loops := Edge.loops(field, w, h)
-			var outer: Array = []
-			for loop: Array in loops:
-				if loop.size() > outer.size(): outer = loop
-			# Resample the outer outline every 3 units of arc and read the reach at each point.
-			var samples: Array[float] = []
-			var carry := 0.0
-			for i in outer.size():
-				var a: Vector2 = outer[i]
-				var b: Vector2 = outer[(i + 1) % outer.size()]
-				var length := a.distance_to(b)
-				var t := carry
-				while t < length:
-					samples.append(_grid_at(seen.dist, w, h, a.lerp(b, t / length)) * Edge.CELL)
-					t += 3.0
-				carry = t - length
-			_check(samples.size() > 200, "%s: the outline has length (%d samples)" % [tag, samples.size()])
-			var window := 6
-			var worst := 0.0
-			var lo := 1.0e9
-			var hi := -1.0e9
-			var bumps := 0
-			var inside := false
-			for i in samples.size():
-				var sum := 0.0
-				for k in range(-window, window + 1): sum += samples[posmod(i + k, samples.size())]
-				var low := sum / (window * 2 + 1)
-				worst = maxf(worst, absf(samples[i] - low))
-				lo = minf(lo, samples[i])
-				hi = maxf(hi, samples[i])
-				var off := absf(samples[i] - Edge.WIDTH) > 5.0
-				if off and not inside: bumps += 1
-				inside = off
-			_check(worst < 3.0, "%s: nothing finer than ~4%% of the width survives a low-pass (worst %.2f units)" % [tag, worst])
-			_check(lo > Edge.WIDTH - Edge.BITE_MAX - 3.0 and lo < Edge.WIDTH - 9.0 and hi < Edge.WIDTH + Edge.FLAP_MAX + 3.0, "%s: bites reach 3 to 6%% of the width and the paper never touches the art (%.1f to %.1f)" % [tag, lo, hi])
-			_check(bumps >= 3 and bumps <= 12, "%s: a few separate features show (%d)" % [tag, bumps])
+		var tag: String = hat if not hat.is_empty() else "bare"
+		# The art's edge pixels (their centres, in canvas units).
+		var edge_points := PackedVector2Array()
+		for y in h:
+			for x in w:
+				if not _opaque(silhouette, x, y): continue
+				if not (_opaque(silhouette, x - 1, y) and _opaque(silhouette, x + 1, y) and _opaque(silhouette, x, y - 1) and _opaque(silhouette, x, y + 1)):
+					edge_points.append(Vector2((x + 0.5) * Edge.CELL, (y + 0.5) * Edge.CELL))
+		var lo := 1.0e9
+		var hi := -1.0e9
+		var count := 0
+		for loop: Array in Edge.loops(Edge.field_of(silhouette), w, h):
+			for i in range(0, loop.size(), 4):
+				var p: Vector2 = loop[i]
+				var nearest := 1.0e9
+				for e in edge_points: nearest = minf(nearest, p.distance_squared_to(e))
+				lo = minf(lo, sqrt(nearest))
+				hi = maxf(hi, sqrt(nearest))
+				count += 1
+		_check(count > 200, "%s: the outline has length (%d points)" % [tag, count])
+		_check(lo > Edge.WIDTH - OUTLINE_TOLERANCE and hi < Edge.WIDTH + OUTLINE_TOLERANCE, "%s: the outline sits %d units from the art all round, no bites (%.1f to %.1f)" % [tag, int(Edge.WIDTH), lo, hi])
+		var one := Maker.compose(parts, Geometry.CANVAS, 390)
+		_check(one.get_data() == Maker.compose(parts, Geometry.CANVAS, 390).get_data(), "%s: the outline composes the same every time" % tag)
+
+func _opaque(picture: Image, x: int, y: int) -> bool:
+	return x >= 0 and y >= 0 and x < picture.get_width() and y < picture.get_height() and picture.get_pixel(x, y).a > 0.5
 
 func _cache() -> void:
 	Maker.clear_cache()
 	var base := Maker.composed
-	var look := Maker.look(Look.PEACH, {"hat": "straw_hat"}, "reed")
+	var look := Maker.look(Look.PEACH, {"hat": "straw_hat"})
 	var first := Maker.make(look, 200, true)
 	_check(Maker.composed == base + 1 and Maker.cached(look, 200, true), "A new look composes once")
 	var second := Maker.make(look, 200, true)
 	_check(Maker.composed == base + 1 and second == first, "An unchanged look is served from the cache")
-	var with_trail := Maker.look(Look.PEACH, {"hat": "straw_hat", "trail": "leaves", "carry": "pocket_pebble"}, "reed")
+	var with_trail := Maker.look(Look.PEACH, {"hat": "straw_hat", "trail": "leaves", "carry": "pocket_pebble"})
 	Maker.make(with_trail, 200, true)
 	_check(Maker.composed == base + 1, "A slot a sticker does not show leaves the look's key alone")
-	Maker.make(Maker.look(Look.PEACH, {"hat": "wool_cap"}, "reed"), 200, true)
-	Maker.make(Maker.look(Look.MINT, {"hat": "straw_hat"}, "reed"), 200, true)
-	Maker.make(Maker.look(Look.PEACH, {"hat": "straw_hat"}, "moss"), 200, true)
+	Maker.make(Maker.look(Look.PEACH, {"hat": "wool_cap"}), 200, true)
+	Maker.make(Maker.look(Look.MINT, {"hat": "straw_hat"}), 200, true)
 	Maker.make(look, 300, true)
-	_check(Maker.composed == base + 5, "A changed item, colour, player or size composes again")
-	for i in Maker.CACHE_MAX + 5: Maker.make(Maker.look(Look.PEACH, {}, "player%d" % i), 60, true)
+	_check(Maker.composed == base + 4, "A changed item, colour or size composes again")
+	for i in Maker.CACHE_MAX + 5: Maker.make(Maker.look(Color.from_hsv(i / 100.0, 0.5, 0.8), {}), 60, true)
 	_check(Maker._cache.size() <= Maker.CACHE_MAX, "The cache keeps the newest %d" % Maker.CACHE_MAX)
 
 func _colours_and_rules() -> void:
@@ -300,7 +259,7 @@ func _colours_and_rules() -> void:
 	# An item with no art is skipped quietly; so is anything not worn in a shown slot.
 	var kept := Maker.shown({"hat": "seashell", "body": "patchwork", "trail": "leaves", "carry": "pocket_pebble", "leaf": "no_such_item"}, true)
 	_check(kept == {"body": "patchwork"}, "Items with no art, unknown ids and slots a portrait does not show are left out (%s)" % str(kept))
-	_check(Maker.make(Maker.look(Look.PEACH, {"hat": "seashell"}, "x"), 100, true).get_size().y == 100, "A look of items with no art still draws")
+	_check(Maker.make(Maker.look(Look.PEACH, {"hat": "seashell"}), 100, true).get_size().y == 100, "A look of items with no art still draws")
 	_check(Maker.shown({"hat": "straw_hat"}).is_empty() or Catalog.released("straw_hat"), "An unreleased item shows only when asked")
 
 func _missing_art() -> void:

@@ -1,67 +1,37 @@
 extends RefCounted
-## The torn white paper edge of a sticker, made from the finished composite's
-## silhouette (the union of every part, hats and hoods included), never from one
-## part. The silhouette comes in as a small alpha image, one pixel per CELL canvas
-## units, so the edge has the same shape at every sticker size. Each cell gets its
-## distance to the silhouette (blurred smooth); the edge is where that distance
-## meets WIDTH, changed only by a handful of large tear features, so between
-## them the outline is a clean smooth curve:
-##   bite   a shallow scoop out of the edge
-##   flap   a small tongue of paper standing out
-##   run    a straight torn stretch that sits back from the rest, with an angled step at its start
-## There are FEATURES_MIN to FEATURES_MAX of them, unevenly spaced round the sticker, each at
-## least MIN_FEATURE units across (about 8% of a sticker's width) and BITE_MIN to FLAP_MAX deep
-## (3 to 6% of it). Nothing smaller is ever added: no grain, no per-pixel noise. The outline is
-## traced (marching squares), its grid facets cut off, and written as an SVG path, so it
-## is crisp at any size. The same seed always tears the same way.
+## The white outline of a sticker, made from the finished composite's silhouette
+## (the union of every part, hats and hoods included), never from one part. The
+## silhouette comes in as a small alpha image, one pixel per CELL canvas units, so
+## the outline has the same shape at every sticker size. Each cell gets its distance
+## to the silhouette (blurred smooth); the outline is where that distance reaches
+## WIDTH, so it is a clean offset of the art: the same width all round, with rounded
+## corners and no bites. The outline is traced (marching squares), its grid facets
+## cut off, and written as an SVG path, so it is crisp and anti-aliased at any size.
 const CELL := 3.0
 const WIDTH := 30.0
-const FEATURES_MIN := 6
-const FEATURES_MAX := 10
-const MIN_FEATURE := 44.0
-const BITE_MIN := 13.0
-const BITE_MAX := 22.0
-const FLAP_MIN := 10.0
-const FLAP_MAX := 18.0
-## A step's ramp, so an angled break is a shoulder some 5% of the width long, not a snap.
-const STEP_RAMP := 14.0
-## The paper never reaches less than this far past the art, whatever tears stack up there.
-const MIN_REACH := 14.0
 const WHITE := "#ffffff"
 const FAR := 1.0e9
-## Cells past which a cell is too far from the paper to matter, and the blur radius (cells) that smooths the distances.
+## Cells past which a cell is too far from the outline to matter, and the blur radius (cells) that smooths the distances.
 const REACH_CELLS := 30.0
 const BLUR := 3
 
-## The edge as a complete SVG (white, canvas sized) for `silhouette` (alpha at 1/CELL px per unit).
-static func svg(silhouette: Image, canvas: Vector2, seed_value: int) -> String:
-	var field := field_of(silhouette, seed_value)
-	var d := outline(field, silhouette.get_width(), silhouette.get_height())
+## The outline as a complete SVG (white, canvas sized) for `silhouette` (alpha at 1/CELL px per unit).
+static func svg(silhouette: Image, canvas: Vector2) -> String:
+	var d := outline(field_of(silhouette), silhouette.get_width(), silhouette.get_height())
 	return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d"><path fill-rule="evenodd" fill="%s" d="%s"/></svg>' % [int(canvas.x), int(canvas.y), WHITE, d]
 
-## Per cell: how far past the torn edge it is (negative: inside the paper), in canvas units.
-static func field_of(silhouette: Image, seed_value: int) -> PackedFloat32Array:
+## Per cell: how far past the outline it is (negative: inside the paper), in canvas units.
+static func field_of(silhouette: Image) -> PackedFloat32Array:
 	var w := silhouette.get_width()
 	var h := silhouette.get_height()
 	var seen := distances(silhouette)
 	var dist: PackedFloat32Array = seen.dist
 	var near: PackedByteArray = seen.near
-	var features := plan(dist, w, h, seed_value)
 	var field := PackedFloat32Array()
 	field.resize(w * h)
-	for y in h:
-		for x in w:
-			var i := y * w + x
-			if near[i] == 0:
-				field[i] = FAR
-				continue
-			var at := Vector2((x + 0.5) * CELL, (y + 0.5) * CELL)
-			field[i] = dist[i] * CELL - reach_at(features, at)
+	for i in w * h:
+		field[i] = dist[i] * CELL - WIDTH if near[i] == 1 else FAR
 	return field
-
-## The tear features of a silhouette and seed (see plan()).
-static func features_of(silhouette: Image, seed_value: int) -> Array:
-	return plan(distances(silhouette).dist, silhouette.get_width(), silhouette.get_height(), seed_value)
 
 ## Each cell's distance to the silhouette in cells, smoothed (`dist`), and whether it is near enough to matter (`near`).
 static func distances(silhouette: Image) -> Dictionary:
@@ -100,83 +70,6 @@ static func distances(silhouette: Image) -> Dictionary:
 		dist[i] = minf(dist[i], REACH_CELLS)
 	dist = _blur(_blur(dist, w, h, BLUR, true), w, h, BLUR, false)
 	return {"dist": dist, "near": near}
-
-## The tear features for this silhouette and seed: [{kind, at, dir, depth, size}], placed round the sticker
-## on rays from its centre, at uneven angles, where the paper's edge runs. `dist` is in cells.
-static func plan(dist: PackedFloat32Array, w: int, h: int, seed_value: int) -> Array:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = seed_value
-	var centre := Vector2.ZERO
-	var count := 0
-	for i in w * h:
-		if dist[i] <= 0.01:
-			centre += Vector2(i % w, i / w)
-			count += 1
-	if count == 0: return []
-	centre /= count
-	var total := rng.randi_range(FEATURES_MIN, FEATURES_MAX)
-	var found: Array = []
-	var step := TAU / total
-	var start := rng.randf() * TAU
-	for k in total:
-		# Uneven spacing: each ray is pushed up to a third of a step either way.
-		var angle := start + step * (k + rng.randf_range(-0.34, 0.34))
-		var dir := Vector2(cos(angle), sin(angle))
-		var edge := _edge_along(dist, w, h, centre, dir)
-		if edge.x < 0.0: continue
-		var kind := rng.randi_range(0, 2)
-		var feature := {"at": edge * CELL, "normal": dir}
-		match kind:
-			0:
-				feature.kind = "bite"
-				feature.depth = rng.randf_range(BITE_MIN, BITE_MAX)
-				feature.size = rng.randf_range(MIN_FEATURE, MIN_FEATURE + 28.0) / 2.355
-			1:
-				feature.kind = "flap"
-				feature.depth = rng.randf_range(FLAP_MIN, FLAP_MAX)
-				feature.size = rng.randf_range(MIN_FEATURE, MIN_FEATURE + 16.0) / 2.355
-			_:
-				feature.kind = "run"
-				feature.depth = rng.randf_range(BITE_MIN - 3.0, BITE_MAX - 6.0)
-				feature.size = rng.randf_range(80.0, 120.0)
-				# The run follows the outline (the ray's tilt); its step is angled a little off square.
-				feature.normal = dir.rotated(rng.randf_range(-0.45, 0.45))
-		found.append(feature)
-	return found
-
-## Where, in cells, the ray from `from` along `dir` first reaches the paper's edge (WIDTH out), or (-1, -1).
-static func _edge_along(dist: PackedFloat32Array, w: int, h: int, from: Vector2, dir: Vector2) -> Vector2:
-	var p := from
-	var left := false
-	for n in 400:
-		p += dir
-		var x := int(p.x)
-		var y := int(p.y)
-		if x < 0 or y < 0 or x >= w or y >= h: return Vector2(-1, -1)
-		var d := dist[y * w + x]
-		if d > 0.5: left = true
-		if left and d * CELL >= WIDTH: return p
-	return Vector2(-1, -1)
-
-## How far the paper reaches at a canvas point: WIDTH, less where a bite or run cuts in, more where a flap stands out.
-static func reach_at(features: Array, at: Vector2) -> float:
-	var reach := WIDTH
-	for f: Dictionary in features:
-		var rel: Vector2 = at - (f.at as Vector2)
-		var normal: Vector2 = f.normal
-		match str(f.kind):
-			"bite":
-				reach -= float(f.depth) * exp(-rel.length_squared() / (2.0 * float(f.size) * float(f.size)))
-			"flap":
-				reach += float(f.depth) * exp(-rel.length_squared() / (2.0 * float(f.size) * float(f.size)))
-			"run":
-				# along = distance along the outline from the run's start; the cut holds for `size` units, then the edge returns.
-				var tangent := Vector2(-normal.y, normal.x)
-				var along := rel.dot(tangent)
-				var across := rel.dot(normal)
-				var inside := smoothstep(-STEP_RAMP, STEP_RAMP, along) * (1.0 - smoothstep(float(f.size) - STEP_RAMP * 2.0, float(f.size), along))
-				reach -= float(f.depth) * inside * exp(-across * across / (2.0 * 60.0 * 60.0))
-	return maxf(reach, MIN_REACH)
 
 ## A box blur along rows (or columns) with edge cells repeated.
 static func _blur(values: PackedFloat32Array, w: int, h: int, radius: int, rows: bool) -> PackedFloat32Array:
@@ -255,7 +148,7 @@ static func loops(field: PackedFloat32Array, w: int, h: int) -> Array:
 		if chain.size() > 12: found.append(_smooth(_smooth(chain)))
 	return found
 
-## One round of corner cutting on a closed outline: takes the grid's facets off so the tear is smooth at any size.
+## One round of corner cutting on a closed outline: takes the grid's facets off so the outline is smooth at any size.
 static func _smooth(points: Array[Vector2]) -> Array[Vector2]:
 	var cut: Array[Vector2] = []
 	for i in points.size():

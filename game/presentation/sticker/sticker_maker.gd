@@ -5,13 +5,13 @@ extends RefCounted
 ## Layers are data. Every part (the base pip's head, torso and eyes, and each
 ## worn item's art, sticker_art.gd) names a depth band (sticker_bands.gd) and an
 ## anchor (sticker_geometry.gd); compose() draws them back to front. A body skin
-## is clipped to the head and torso shapes. The torn white edge is made last from
-## the union of everything drawn (sticker_edge.gd), seeded per player.
+## is clipped to the head and torso shapes. The white outline is made last from
+## the union of everything drawn (sticker_edge.gd).
 ##
 ## make() composes once per look and size and keeps the picture (cache()), so a
 ## dialog that shows the same pip twice, or on every line, never redraws it; the
 ## cache key covers only what a sticker shows (colour, the body, leaf and hat
-## items, the seed and the size).
+## items and the size).
 const Bands = preload("res://presentation/sticker/sticker_bands.gd")
 const Geometry = preload("res://presentation/sticker/sticker_geometry.gd")
 const Art = preload("res://presentation/sticker/sticker_art.gd")
@@ -29,10 +29,9 @@ static var composed := 0
 static var _cache := {}
 static var _order: Array[String] = []
 
-## A look: {"color": Color, "outfit": {slot: id}, "seed": int}. `seed_text` names the player
-## (their id or name), so their edge tears the same way every time.
-static func look(color: Color, outfit: Dictionary, seed_text: String) -> Dictionary:
-	return {"color": color, "outfit": outfit, "seed": seed_text.hash() & 0x7fffffff}
+## A look: {"color": Color, "outfit": {slot: id}}.
+static func look(color: Color, outfit: Dictionary) -> Dictionary:
+	return {"color": color, "outfit": outfit}
 
 ## The body colour of a room slot ("p0" own orange, "p1" friend mint), as the 3D pips use.
 static func slot_color(slot: String) -> Color:
@@ -48,7 +47,7 @@ static func make(the_look: Dictionary, height_px: int, unreleased: bool = false)
 		_order.append(key)
 		return _cache[key]
 	composed += 1
-	var picture := compose(parts_for(the_look.color, worn), Vector2(Geometry.CANVAS), height_px, int(the_look.get("seed", 0)))
+	var picture := compose(parts_for(the_look.color, worn), Vector2(Geometry.CANVAS), height_px)
 	_cache[key] = picture
 	_order.append(key)
 	while _order.size() > CACHE_MAX: _cache.erase(_order.pop_front())
@@ -74,7 +73,7 @@ static func shown(outfit: Variant, unreleased: bool = false) -> Dictionary:
 static func cache_key(the_look: Dictionary, worn: Dictionary, height_px: int) -> String:
 	var slots := []
 	for slot in Art.SLOTS: slots.append("%s=%s" % [slot, worn.get(slot, "")])
-	return "%s|%s|%d|%d" % [(the_look.color as Color).to_html(true), ";".join(slots), int(the_look.get("seed", 0)), height_px]
+	return "%s|%s|%d" % [(the_look.color as Color).to_html(true), ";".join(slots), height_px]
 
 ## The parts of a pip: its own, then each worn item's, as {band, text, anchor, clip, order} (text is the SVG).
 static func parts_for(color: Color, worn: Dictionary) -> Array:
@@ -173,14 +172,14 @@ static func _view_box(text: String) -> Rect2:
 	var n := text.substr(at + 9, end - at - 9).split_floats(" ")
 	return Rect2(n[0], n[1], n[2], n[3]) if n.size() == 4 else Rect2()
 
-## The finished sticker: the parts, then the torn white edge behind them.
-static func compose(parts: Array, canvas: Vector2, height_px: int, seed_value: int) -> Image:
+## The finished sticker: the parts, then the white outline behind them.
+static func compose(parts: Array, canvas: Vector2, height_px: int) -> Image:
 	var px := float(height_px) / canvas.y
 	var silhouette := layers(parts, canvas, _silhouette_scale())
-	var torn := Image.new()
-	torn.load_svg_from_string(Edge.svg(silhouette, canvas, seed_value), px)
+	var paper := Image.new()
+	paper.load_svg_from_string(Edge.svg(silhouette, canvas), px)
 	var parts_image := layers(parts, canvas, px)
 	var sticker := Image.create(parts_image.get_width(), parts_image.get_height(), false, Image.FORMAT_RGBA8)
-	sticker.blend_rect(torn, Rect2i(Vector2i.ZERO, torn.get_size()), Vector2i.ZERO)
+	sticker.blend_rect(paper, Rect2i(Vector2i.ZERO, paper.get_size()), Vector2i.ZERO)
 	sticker.blend_rect(parts_image, Rect2i(Vector2i.ZERO, parts_image.get_size()), Vector2i.ZERO)
 	return sticker
