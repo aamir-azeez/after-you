@@ -371,10 +371,13 @@ func report_menu(message: Dictionary) -> void:
 ## To the newest line, again once the list has its final height (a redraw lays out a frame later).
 func _scroll_down() -> void:
 	if not is_instance_valid(_scroll): return
-	_scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
+	_scroll_to_end()
 	if not is_inside_tree(): return
-	get_tree().process_frame.connect(func() -> void:
-		if is_instance_valid(_scroll): _scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value), CONNECT_ONE_SHOT)
+	get_tree().process_frame.connect(_scroll_to_end, CONNECT_ONE_SHOT)
+
+## A method, not a lambda: a method connection drops itself when the drawer is freed before the frame ends.
+func _scroll_to_end() -> void:
+	if is_instance_valid(_scroll): _scroll.scroll_vertical = int(_scroll.get_v_scroll_bar().max_value)
 
 func _send(text: String) -> void:
 	field.set_busy(true)
