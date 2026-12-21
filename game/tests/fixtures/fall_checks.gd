@@ -51,10 +51,13 @@ static func shapes(recipe: Dictionary) -> Array[PackedVector3Array]:
 ## plus falls drawn at the ends of every range, from top to bottom, from
 ## every facing while the pip idles (and in the narrowest view again while it
 ## dozes, its head sunk on its body), placed by FallEffect.fall_place as the
-## shader places them: every point of a shown shape inside each pip view and
-## of every shape inside the recipe's bounds, outside the head, the torso and
-## the feet and clear of a carried seed (the usual one and the Lighthouse's
-## lens). Shapes may cross the face. Then the loop is seamless. `make(color)`
+## shader places them: shown shapes all round the pip, in front of it and
+## behind it, in every view; every point of a shown shape within each pip
+## view's height (a shape beside the pip may pass out at the view's side, as a
+## trail may: the pip keeps its full size) and of every shape inside the
+## recipe's bounds, outside the head, the torso and the feet and clear of a
+## carried seed (the usual one and the Lighthouse's lens). Shapes may cross
+## the face. Then the loop is seamless. `make(color)`
 ## gives a pip wearing the fall, not yet in a tree; `outfit` frames the camera.
 static func path(tree: SceneTree, check: Callable, label: String, recipe: Dictionary, make: Callable, outfit: Dictionary, dense: bool) -> void:
 	var shape: PackedVector3Array = shapes(recipe)[0]
@@ -81,6 +84,8 @@ static func path(tree: SceneTree, check: Callable, label: String, recipe: Dictio
 		var in_feet := 0
 		var in_seed := 0
 		var shown := 0
+		var in_front := 0
+		var behind := 0
 		for yaw: float in (YAWS if narrowest else YAWS.slice(0, 4)):
 			var view := SubViewport.new()
 			view.size = Vector2i(size * 2.0)
@@ -110,10 +115,14 @@ static func path(tree: SceneTree, check: Callable, label: String, recipe: Dictio
 					seeds.append(pip.global_transform * pip.carry_anchor_position())
 				pip.carried_radius = 0.13
 				for draws: PackedFloat32Array in falls_drawn:
-					var placed: Dictionary = FallEffect.fall_place(recipe, draws, u, seeing)
+					var placed: Dictionary = FallEffect.fall_place(recipe, draws, u)
 					var alpha := float(placed.alpha)
-					if alpha > SHOWN: shown += 1
 					var frame: Transform3D = placed.frame
+					if alpha > SHOWN:
+						shown += 1
+						var toward := Vector2(seeing.x, seeing.z)
+						if Vector2(frame.origin.x, frame.origin.z).dot(toward) > 0.0: in_front += 1
+						else: behind += 1
 					for vertex: Vector3 in shape:
 						var local := frame * vertex
 						var point: Vector3 = from_fall * local
@@ -124,23 +133,25 @@ static func path(tree: SceneTree, check: Callable, label: String, recipe: Dictio
 							for foot: Transform3D in feet:
 								if ((foot * point) / Look.FOOT_HALF).length() < 1.0: in_feet += 1
 							if point.distance_to(seeds[0]) < 0.13 or point.distance_to(seeds[1]) < 0.25: in_seed += 1
-						if alpha > SHOWN and not dozing and not camera.is_position_in_frustum(point): outside += 1
+						if alpha > SHOWN and not dozing:
+							var height := camera.unproject_position(point).y
+							if camera.is_position_behind(point) or height < 0.0 or height > view.size.y: outside += 1
 			view.free()
 		check.call(shown > 0, "%s: the falling shapes show in the %dx%d view" % [label, size.x, size.y])
-		check.call(outside == 0, "%s: and stay inside it through every fall, from every side: %d points outside" % [label, outside])
+		check.call(in_front > shown / 4 and behind > shown / 4, "%s: all round the pip, a fair share in front of it and behind it: %d in front, %d behind" % [label, in_front, behind])
+		check.call(outside == 0, "%s: and stay within its height through every fall, from every side: %d points above or below" % [label, outside])
 		if narrowest:
 			check.call(unbounded == 0, "%s: every point stays inside the fall's bounds, so it is never culled mid-fall: %d outside" % [label, unbounded])
 			check.call(in_head == 0 and in_body == 0 and in_feet == 0, "%s: never passing through the pip: %d points in the head, %d in the body, %d in the feet" % [label, in_head, in_body, in_feet])
 			check.call(in_seed == 0, "%s: and clear of a carried seed: %d points" % [label, in_seed])
 	var seam := 0
-	var seeing := Vector3(0.6, 0.7, 2.3)
 	var loop: float = recipe.loop
 	for key: int in [FallEffect.pip_seed(1), FallEffect.pip_seed(5)]:
 		for index in range(int(recipe.count)):
 			var turn := loop / (slots.x if index % 2 == 0 else slots.y)
 			for at: float in [0.0, 0.37, turn - 0.01, turn + 0.01, loop * 0.377, loop * 0.597, loop - 0.05]:
-				var now := FallEffect.fall_shape(recipe, index, at, key, seeing)
-				var later := FallEffect.fall_shape(recipe, index, at + loop, key, seeing)
+				var now := FallEffect.fall_shape(recipe, index, at, key)
+				var later := FallEffect.fall_shape(recipe, index, at + loop, key)
 				if not (now.frame as Transform3D).is_equal_approx(later.frame) or absf(float(now.alpha) - float(later.alpha)) > 0.001: seam += 1
 	check.call(seam == 0, "%s: the fall loops perfectly: a loop later every shape is where it was (%d differ)" % [label, seam])
 
