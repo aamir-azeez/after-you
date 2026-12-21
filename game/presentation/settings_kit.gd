@@ -303,6 +303,25 @@ static func info_row(row: Dictionary) -> Control:
 	holder.name = str(row.id)
 	return holder
 
+## A group heading over a run of rows: the title face (Fredoka, as the game's other section headings) a size up, with a mint bar beside it and room above. No surface, so it never reads as a row to tap.
+static func heading_row(row: Dictionary) -> Control:
+	var line := _hbox(10)
+	var bar := ColorRect.new()
+	bar.color = TRACK_ON_EDGE
+	bar.custom_minimum_size = Vector2(5, 22)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.add_child(bar)
+	var title := label(str(row.label), 24, INK, 600, true)
+	title.name = "Label"
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(title)
+	var holder := pad(line, ROW_PAD, 8)
+	holder.add_theme_constant_override("margin_top", 22)
+	holder.name = str(row.id)
+	return holder
+
 ## A destructive action: a coral button in its own block, apart from the rest.
 static func danger_row(row: Dictionary) -> Control:
 	var button := Button.new()

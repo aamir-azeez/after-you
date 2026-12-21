@@ -133,7 +133,7 @@ func stair_mark(stair: Dictionary, fallback: Dictionary) -> Dictionary:
 ## Low keeps the lanterns glowing but leaves out the light they cast.
 func apply_graphics_quality(quality: String) -> void:
 	for light: OmniLight3D in w.find_children("*", "OmniLight3D", true, false):
-		if light.has_meta("lantern"): light.visible = GraphicsPolicy.lantern_lights(quality)
+		if light.has_meta("lantern"): light.visible = GraphicsPolicy.lamp_pools(quality)
 
 ## Before the world builds a new stage: forget the last stage's rig.
 func reset(stage: Dictionary) -> void:
@@ -850,5 +850,5 @@ func _lantern(at: Vector3, height: float, lit: bool, parent: Node3D) -> void:
 	light.omni_range = 2.2
 	light.position = at + Vector3(0.12, height - 0.05, 0.1)
 	light.set_meta("lantern", true)
-	light.visible = GraphicsPolicy.lantern_lights(w._motion_quality)
+	light.visible = GraphicsPolicy.lamp_pools(w._motion_quality)
 	parent.add_child(light)
