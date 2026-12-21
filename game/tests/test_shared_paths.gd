@@ -156,7 +156,7 @@ extends SceneTree
 ##     Skip button's skip_wait_requested. Each such screen is in PLAYBACK_SURFACES.
 ##     test_preview_skip.gd, which must stay in CI, plays a turn every way and compares them.
 ## (ai) loads: services/lazy_scripts.gd alone loads a resource by path once the game runs
-##     (fetch, and its one worker for background loads), so two threads never load at once
+##     (fetch, and request for background loads), one load at a time, so two threads never load at once
 ##     (overlapping loads deadlock in Godot 4.7.2). No other game script calls load(),
 ##     ResourceLoader.load, the threaded loading calls (load_threaded_request, _get,
 ##     _get_status) or change_scene_to_file, so a worker loads through it too; preload()
@@ -1698,7 +1698,7 @@ func _loads() -> void:
 		for match: RegExMatch in RegEx.create_from_string(calls).search_all(source):
 			_check(false, "%s loads by path itself (line %d): load through services/lazy_scripts.gd fetch(), or request() for a background load" % [path, source.substr(0, match.get_start()).count("\n") + 1])
 	var loader: String = _sources.get(LOADER, "")
-	_check(loader.contains("static var _load_lock := Mutex.new()") and _found("_load_lock\\.lock\\(\\)\\n\\tvar result := ResourceLoader\\.load\\(path\\)", loader) == 1, "The loader loads under its one lock")
+	_check(loader.contains("static var _inflight := \"\"") and _found("ResourceLoader\\.load\\(", loader) == 2 and loader.contains("if _inflight.is_empty() or _starter == id:"), "The loader runs one load at a time; only a load inside a load runs on its own thread")
 
 ## `source` with the text of every string literal emptied, so a path or a
 ## message that names load( never counts as a call.

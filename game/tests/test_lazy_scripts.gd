@@ -2,13 +2,15 @@ extends SceneTree
 ## services/lazy_scripts.gd is the one loader: two threads that load
 ## overlapping scripts or scenes not loaded yet can wait on each other for good
 ## in Godot 4.7.2, so every load the game starts holds its one lock.
-## - A load in progress holds the lock: a script whose setup is held open
+## - A load in flight holds the one slot: a script whose setup is held open
 ##   mid-load (a gate in its _static_init) keeps every other thread's load out
 ##   until it ends.
-## - The worker loads requests one at a time: status, take, drop, arrive and
-##   release behave as they say, with the worker held at a known point.
+## - Queued loads run one at a time: status, take, drop, arrive and release
+##   behave as they say, with a load held at a known point.
+## - A chapter scene loading ahead, which needs the main loop while it loads,
+##   is waited for by the main thread without a stall.
 ## - Overlapping cold scripts and scenes loaded at once on six threads, the
-##   worker and the main thread all finish.
+##   queue and the main thread all finish.
 ## test_shared_paths.gd (ai) keeps every other load out of the game's scripts.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const GATE_META := "lazy_scripts_gate"
@@ -27,6 +29,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_lock_held_while_loading()
 	await _worker_queue()
+	await _scene_ahead()
 	await _overlapping_loads()
 	LazyScripts.release()
 	_remove_dir()
@@ -81,18 +84,17 @@ func _lock_held_while_loading() -> void:
 	first.start(_fetch.bind(held))
 	# The first thread is inside held's load now, and stays there until released.
 	gate.entered.wait()
-	var free := LazyScripts._load_lock.try_lock()
-	if free: LazyScripts._load_lock.unlock()
-	_check(not free, "A load in progress holds the one lock, so no other thread's load can start")
+	_check(LazyScripts._inflight == held, "A load in progress holds the one slot, so no other thread's load can start")
 	var second := Thread.new()
 	second.start(_fetch.bind(next))
+	OS.delay_msec(50)
+	_check(not ResourceLoader.has_cached(next), "Another thread's load waits for its turn")
 	gate.release.post()
 	var held_script: Variant = first.wait_to_finish()
 	var next_script: Variant = second.wait_to_finish()
 	_check(held_script is Script and next_script is Script and LazyScripts.loaded(held) and LazyScripts.loaded(next), "Both loads finish")
 	_check(_log(gate) == ["held in", "held out", "next in"], "The second load starts only once the first has ended: %s" % [_log(gate)])
-	_check(LazyScripts.fetch(held) == held_script and LazyScripts._load_lock.try_lock(), "A loaded script comes back at once, and the lock is free again")
-	LazyScripts._load_lock.unlock()
+	_check(LazyScripts.fetch(held) == held_script and LazyScripts._inflight.is_empty(), "A loaded script comes back at once, and the slot is free again")
 	_check(LazyScripts.fetch("") == null, "An empty path loads nothing")
 
 func _worker_queue() -> void:
@@ -104,16 +106,18 @@ func _worker_queue() -> void:
 	LazyScripts.request(dropped)
 	LazyScripts.request(later)
 	LazyScripts.request(later)
-	# The worker is inside parked's load now.
+	_check(LazyScripts.status(parked) == LazyScripts.WAITING, "A request waits for the main loop's next frame to start")
+	await process_frame
+	# Parked's load is in flight now, held inside its setup.
 	gate.entered.wait()
-	_check(LazyScripts.busy() and LazyScripts.status(parked) == LazyScripts.WAITING and LazyScripts.status(later) == LazyScripts.WAITING, "Requests wait while the worker loads the first")
+	_check(LazyScripts.busy() and LazyScripts.status(parked) == LazyScripts.WAITING and LazyScripts.status(later) == LazyScripts.WAITING, "Requests wait while the first loads")
 	LazyScripts.drop(dropped)
 	_check(LazyScripts.status(dropped) == LazyScripts.NONE, "A dropped request leaves the queue")
 	gate.release.post()
 	await _until(func() -> bool: return not LazyScripts.busy())
-	_check(_log(gate) == ["parked in", "parked out", "later in"], "The worker loads its queue one at a time, in order, without the dropped one: %s" % [_log(gate)])
+	_check(_log(gate) == ["parked in", "parked out", "later in"], "The queue loads one at a time, in order, without the dropped one: %s" % [_log(gate)])
 	_check(not ResourceLoader.has_cached(dropped), "A dropped request is never loaded")
-	_check(LazyScripts.status(parked) == LazyScripts.LOADED and LazyScripts.status(later) == LazyScripts.LOADED, "The loader holds what its worker loaded")
+	_check(LazyScripts.status(parked) == LazyScripts.LOADED and LazyScripts.status(later) == LazyScripts.LOADED, "The loader holds what it loaded ahead")
 	var taken: Variant = LazyScripts.take(parked)
 	_check(taken is Script and LazyScripts.status(parked) == LazyScripts.NONE, "take() hands it over and the loader stops holding it")
 	var missing := _dir.path_join("missing.gd")
@@ -126,6 +130,24 @@ func _worker_queue() -> void:
 	_check(LazyScripts.take(unrequested) is Script, "take() of a path never requested loads it here")
 	LazyScripts.release()
 	_check(LazyScripts.status(later) == LazyScripts.NONE and not LazyScripts.busy(), "release() lets everything go")
+
+## First Steps' scene loads ahead; the main thread then takes it at once, and
+## its wait keeps the main loop's servers going (a blocked main thread stalled
+## the load for good: its shapes wait for the physics server).
+func _scene_ahead() -> void:
+	var scene := "res://first_steps_v2.tscn"
+	_check(not ResourceLoader.has_cached("res://relay_preview.gd"), "The chapter screen is cold at the start")
+	LazyScripts.request(scene)
+	await process_frame
+	_check(LazyScripts._inflight == scene, "The scene loads ahead")
+	var packed := LazyScripts.take(scene) as PackedScene
+	_check(packed != null and packed.can_instantiate() and LazyScripts.status(scene) == LazyScripts.NONE, "The main thread takes it mid load and gets it whole")
+	# A load ahead dropped while it runs, then the loader released (as at exit).
+	LazyScripts.request("res://the_falls.tscn")
+	await process_frame
+	LazyScripts.drop("res://the_falls.tscn")
+	LazyScripts.release()
+	_check(not LazyScripts.busy() and LazyScripts.status("res://the_falls.tscn") == LazyScripts.NONE, "release() waits for a dropped load and holds nothing")
 
 ## Scripts and scenes that preload each other in overlapping trees, none
 ## loaded yet, loaded all at once from every side.
