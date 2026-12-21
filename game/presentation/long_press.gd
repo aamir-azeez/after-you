@@ -2,6 +2,7 @@ extends RefCounted
 ## A press held in place on a control: `on_hold` runs once after SECONDS, `on_tap` (optional) runs on release when the
 ## press was short. A drag past SLOP cancels both, so a scroll that starts on the control stays a scroll. Events are never
 ## accepted, so the control's parents (a scroll list) still see them. Used by the typed chat bubble and the drawer rows.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SECONDS := 0.55
 const SLOP := 16.0
 var fired := false
@@ -13,7 +14,7 @@ var _on_hold: Callable
 var _on_tap: Callable
 
 static func attach(control: Control, on_hold: Callable, on_tap: Callable = Callable()) -> RefCounted:
-	var press: RefCounted = load("res://presentation/long_press.gd").new()
+	var press: RefCounted = LazyScripts.fetch("res://presentation/long_press.gd").new()
 	press._control = control
 	press._on_hold = on_hold
 	press._on_tap = on_tap

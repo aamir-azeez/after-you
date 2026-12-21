@@ -2,6 +2,7 @@ extends RefCounted
 ## The one-time age question before a first typed message (board 6): a pop-up card (InGameModal) with a year wheel, then a
 ## result card that says where typing works. Only "under 13 or not" is ever kept (services/typed_chat.gd); the year goes to
 ## the server once and is not stored here. `ask` answers true once the age is on the server, false when the player closes it.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
@@ -28,7 +29,7 @@ class YearWheel extends Control:
 		custom_minimum_size = Vector2(0, ROW * ROWS)
 		mouse_filter = Control.MOUSE_FILTER_STOP
 		_font = FontVariation.new()
-		_font.base_font = load("res://assets/fonts/fredoka.ttf")
+		_font.base_font = LazyScripts.fetch("res://assets/fonts/fredoka.ttf")
 		_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600.0}
 	func set_year(value: int) -> void:
 		if not picked:

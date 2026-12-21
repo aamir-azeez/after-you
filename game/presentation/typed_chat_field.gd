@@ -4,6 +4,7 @@ extends VBoxContainer
 ## (the text stays in the field), the "Replying to" pill, or, in place of the field, the short reason typing is paused
 ## with its end date. A stranger room adds a small shield inside the field. Presentation only: the screen decides what a
 ## send does (typed_chat_flow.gd) and tells the field the result with `finish`.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ChatBubble = preload("res://presentation/chat_bubble.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
@@ -131,7 +132,7 @@ func _init(placeholder: String = "", field_side: float = 60.0, size_px: int = 26
 func _nunito() -> FontVariation:
 	if _font == null:
 		_font = FontVariation.new()
-		_font.base_font = load("res://assets/fonts/nunito.ttf")
+		_font.base_font = LazyScripts.fetch("res://assets/fonts/nunito.ttf")
 		_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 700.0}
 	return _font
 

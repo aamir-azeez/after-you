@@ -151,15 +151,19 @@ func lobby_action(action: String, value: String = "", hard: bool = false, duel: 
 	var sharing: bool = bool(host.saves.data.settings.get("share_online_status", true))
 	# A duel's room is never shared: only its pair may join it (a "retry" may be a duel's create).
 	var hosting: bool = host.relay_session.coordinator != null and host.relay_session.coordinator.snapshot().get("host_id") == host.api.player_id and not host.relay_session.coordinator.duel_room()
+	var share := false
 	if action in ["create", "retry"] and hosting and host.room_hub_flow.host_visibility == "friends" and sharing:
 		# A Friends room is shared as soon as it exists and sends one hosting
 		# alert. The alert is saved as owed first, so a restart keeps it.
 		host._friend_events().owe(hosted)
-		host.room_sharing.share.call_deferred(hosted)
+		share = true
 	elif action == "open" and sharing and host._friend_events().owes(hosted):
 		# Reopened before its alert went out (e.g. after a restart): finish it.
-		host.room_sharing.share.call_deferred(hosted)
+		share = true
 	host._enter_online_relay()
+	# Asked once the room screen is up: a share needs it, and a deferred call made before it
+	# can run inside the screen's load (the engine runs them while it waits) and find no room.
+	if share: host.room_sharing.share.call_deferred(hosted)
 
 ## The first online play of a player with no username yet asks for one first (display_name_flow.gd require_username):
 ## hosting or joining a room, a friend duel's room included. Runs before any online call of those paths.
