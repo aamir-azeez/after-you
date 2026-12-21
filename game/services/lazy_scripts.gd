@@ -83,8 +83,9 @@ static func fetch(path: String) -> Variant:
 	if path.is_empty(): return null
 	var held := _complete(path)
 	if held != null: return held
-	# Inside a load (a static setup) or another pool task: part of that load's work.
-	if WorkerThreadPool.get_caller_task_id() != -1 or _in_engine(): return ResourceLoader.load(path)
+	# Inside a load (a static setup), here or on a pool task of the queued load in flight: part of
+	# that load's work. Any other pool task takes its turn like a thread.
+	if _in_engine() or (WorkerThreadPool.get_caller_task_id() != -1 and _queued_in_flight()): return ResourceLoader.load(path)
 	var id := OS.get_thread_caller_id()
 	while true:
 		_lock.lock()
@@ -279,6 +280,13 @@ static func _engine_get(path: String) -> Variant:
 static func _in_engine() -> bool:
 	_lock.lock()
 	var result := _waiting_in_engine.has(OS.get_thread_caller_id())
+	_lock.unlock()
+	return result
+
+## Whether a queued load (the engine's, on pool tasks) holds the slot.
+static func _queued_in_flight() -> bool:
+	_lock.lock()
+	var result := not _inflight.is_empty() and _starter == 0
 	_lock.unlock()
 	return result
 
