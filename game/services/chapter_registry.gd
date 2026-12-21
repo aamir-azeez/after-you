@@ -182,6 +182,11 @@ static func simulation_script(key: String) -> Script:
 static func simulation_path(key: String) -> String:
 	return str(_family(key).get("simulation", ""))
 
+## key's journal path, without working out its descriptor (which loads the
+## family's simulation); "" for an unknown key.
+static func local_path(key: String) -> String:
+	return str(_chapter(key).get("local_path", ""))
+
 ## `chain`: open turns only (core/physical/open_turns.gd), the stage's turns before `prior`.
 static func reset_simulation(simulation: RefCounted, key: String, level: Dictionary, stage_id: String, checkpoint: Dictionary, prior: Dictionary, role: String, recording: Dictionary = {}, chain: Array = []) -> bool:
 	# A replayed turn exports in its own form (core/v2/recording_codec.gd).

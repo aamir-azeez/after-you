@@ -2,7 +2,7 @@ extends Node
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const StartupTrace = preload("res://services/startup_trace.gd")
 ## Loads the chapter pictures picker cards and the room hub show on the
-## one loader's worker (services/lazy_scripts.gd) and keeps them while Main is up, so opening the Chapters
+## one loader's queue (services/lazy_scripts.gd) and keeps them while Main is up, so opening the Chapters
 ## page or the room hub never decodes a 1280x720 picture in a frame.
 ##
 ## - A card asks through fill(): a picture already kept is set at once, so the

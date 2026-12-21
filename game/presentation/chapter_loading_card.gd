@@ -8,7 +8,7 @@ extends CanvasLayer
 ##
 ## The engine draws a frame only when the main thread finishes one, so the bar
 ## can move only while the main thread is free. Before the scene change,
-## prepare() therefore loads the chapter scene on the one loader's worker
+## prepare() therefore loads the chapter scene on the one loader's queue
 ## (services/lazy_scripts.gd) and
 ## proves the chapter's saved journey on a worker (journey_proofs.gd), while
 ## the bar follows both parts' real progress, eased and never backwards, with
@@ -142,7 +142,7 @@ func drawn() -> void:
 		await get_tree().process_frame
 	_started = Time.get_ticks_usec()
 
-## After drawn(), while the card shows: loads scene on the loader's worker
+## After drawn(), while the card shows: loads scene on the loader's queue
 ## and proves the saved journey of the solo chapter it opens on a worker,
 ## keeping the main thread free so the bar moves every frame. Returns once
 ## both are done (at once when the card is hidden). Anything that fails here
@@ -179,7 +179,7 @@ static func chapters_for_scene(scene: String) -> Array:
 	if scene.is_empty(): return result
 	for chapter: String in Registry.keys():
 		if Registry.solo_scene(chapter) != scene or not Proofs.runtime_chapter(chapter): continue
-		var path := str(Registry.descriptor(chapter).get("local_path", ""))
+		var path := Registry.local_path(chapter)
 		if not path.is_empty(): result.append({"chapter": chapter, "path": path})
 	return result
 

@@ -106,7 +106,7 @@ func _worker_queue() -> void:
 	LazyScripts.request(dropped)
 	LazyScripts.request(later)
 	LazyScripts.request(later)
-	_check(LazyScripts.status(parked) == LazyScripts.WAITING, "A request waits for the main loop's next frame to start")
+	_check(LazyScripts.status(parked) == LazyScripts.WAITING, "A request waits in the queue until its load has run")
 	await process_frame
 	# Parked's load is in flight now, held inside its setup.
 	gate.entered.wait()

@@ -47,7 +47,7 @@ func _run() -> void:
 	print("CHAPTER LOADING CARD: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## An open dropped while its scene still loads on the one loader's worker
+## An open dropped while its scene still loads on the one loader's queue
 ## (services/lazy_scripts.gd): the loader lets the scene go, and its release
 ## (SessionRelease at quit) waits for the load still running. A load left
 ## running into shutdown compiled the chapter screen scripts while the engine

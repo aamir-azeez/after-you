@@ -1,5 +1,5 @@
 extends SceneTree
-## Home's keepsake builders load on the one loader's worker from Main's start
+## Home's keepsake builders load on the one loader's queue from Main's start
 ## (presentation/home_keepsake_layer.gd prefetch_builders): headless runs skip
 ## it unless asked, the loader takes every builder a chapter names, and the
 ## layer's first configure() takes them (loading any the worker has not

@@ -10,8 +10,8 @@ extends RefCounted
 ## time anyway, so one load at a time costs no parallel loading.
 ##
 ## How: one slot (the load in flight) says whose turn it is. fetch() loads on
-## its own thread once the slot is free; queued loads (request) are the
-## engine's threaded loads, started from the main loop's frames. A queued load
+## its own thread once the slot is free; queued loads (request) run one after
+## another as the engine's threaded loads, from one pool task. A queued load
 ## can need the main thread (a scene's shapes and materials wait for the
 ## servers the main loop runs), so the main thread never just blocks on one:
 ## it waits through the engine's own load_threaded_get, which keeps those
@@ -22,8 +22,8 @@ extends RefCounted
 ##
 ## - fetch(path): the resource now, loaded in turn when it is not loaded yet.
 ##   A resource that is loaded already comes back at once, with no wait.
-## - request(path) queues a background load, started from the main loop's
-##   frames when the slot is free; status(path) tells WAITING, LOADED or
+## - request(path) queues a background load, started at once when the slot is
+##   free; status(path) tells WAITING, LOADED or
 ##   FAILED; take(path) hands the result over (loading it now when it has not
 ##   started) and stops holding it; drop(path) says it is not wanted. Until
 ##   taken or dropped the loader holds what it loaded ahead, so a script loaded
@@ -45,12 +45,10 @@ enum {NONE, WAITING, LOADED, FAILED}
 
 ## Guards everything below; never held while waiting for a load.
 static var _lock := Mutex.new()
-## The load in flight ("" for none): its path, the thread that started it (0
-## for a queued load) and whether a thread already waits in its
-## load_threaded_get (only one may collect it).
+## The load in flight ("" for none) and the thread that started it (0 for a
+## queued load).
 static var _inflight := ""
 static var _starter := 0
-static var _collecting := false
 ## Main thread joins of the load in flight not finished yet: its starter waits
 ## for them before it frees the slot, so a join never starts a second load.
 static var _joiners := 0
@@ -60,7 +58,10 @@ static var _queue: Array[String] = []
 static var _done: Dictionary = {}
 ## Queued paths dropped or taken while in flight: their result is let go.
 static var _unwanted: Dictionary = {}
-static var _pumping := false
+## The pool task that runs the queue (-1: none left to wait for) and whether
+## it still runs.
+static var _runner := -1
+static var _running := false
 ## Threads waiting in the engine for a load, by id (depth). The engine may run
 ## a load's work on a thread that waits for it: a load asked for there is part
 ## of that work, never a new turn.
@@ -93,7 +94,6 @@ static func fetch(path: String) -> Variant:
 			if own:
 				_inflight = path
 				_starter = id
-				_collecting = true
 			_lock.unlock()
 			var result := ResourceLoader.load(path)
 			if own: _end_own()
@@ -104,25 +104,14 @@ static func fetch(path: String) -> Variant:
 		if held != null: return held
 	return null
 
-## One step of waiting for the load in flight, outside the lock: a queued load
-## nobody waits for is collected here (on the main thread at once, elsewhere
-## once it has finished); the main thread joins one another thread collects
-## through the engine, so what it needs keeps running; otherwise this thread
-## waits a moment (a load another thread runs itself is a script's, which
-## needs nothing of the main thread).
+## One step of waiting for the load in flight, outside the lock: the main
+## thread joins a queued load through the engine, so what it needs keeps
+## running; otherwise this thread waits a moment (a load another thread runs
+## itself is a script's, which needs nothing of the main thread).
 static func _wait_turn() -> void:
-	var main := _on_main()
 	_lock.lock()
 	var other := _inflight
-	var queued := _starter == 0
-	if other.is_empty():
-		_lock.unlock()
-		return
-	if queued and not _collecting and (main or ResourceLoader.load_threaded_get_status(other) != ResourceLoader.THREAD_LOAD_IN_PROGRESS):
-		_collecting = true
-		_lock.unlock()
-		_collect(other)
-	elif queued and main:
+	if not other.is_empty() and _starter == 0 and _on_main():
 		_joiners += 1
 		_lock.unlock()
 		ResourceLoader.load_threaded_request(other, "", false)
@@ -130,31 +119,33 @@ static func _wait_turn() -> void:
 		_lock.lock()
 		_joiners -= 1
 		_lock.unlock()
-	else:
-		_lock.unlock()
-		OS.delay_usec(300)
+		return
+	_lock.unlock()
+	if not other.is_empty(): OS.delay_usec(300)
 
 ## Whether the resource at path is loaded and complete.
 static func loaded(path: String) -> bool:
 	return _complete(path) != null
 
-## Queues path for a background load, unless it is queued or held already.
+## Queues path for a background load, unless it is queued or held already;
+## the queue's pool task starts at once when none runs.
 static func request(path: String) -> void:
 	if path.is_empty(): return
+	var run := Callable(fetch(SCRIPT_PATH), "_run_queue")
 	_lock.lock()
 	_unwanted.erase(path)
 	if not _done.has(path) and not _queue.has(path) and _inflight != path: _queue.append(path)
-	var pump := not _pumping and not _queue.is_empty()
-	if pump: _pumping = true
+	var start := not _running and not _queue.is_empty()
+	if start: _running = true
 	_lock.unlock()
-	if pump:
-		var tree := Engine.get_main_loop() as SceneTree
-		if tree == null:
-			_lock.lock()
-			_pumping = false
-			_lock.unlock()
-		else: tree.process_frame.connect(Callable(fetch(SCRIPT_PATH), "_pump"))
-		_release_at_exit()
+	if not start: return
+	# Before the task holds the slot: this fetch would wait for its load.
+	_release_at_exit()
+	_lock.lock()
+	# A runner that ended has only its return left, so this wait is short.
+	if _runner != -1: WorkerThreadPool.wait_for_task_completion(_runner)
+	_runner = WorkerThreadPool.add_task(run, false, "Load ahead")
+	_lock.unlock()
 
 ## WAITING while queued or loading, LOADED or FAILED once loaded ahead (until
 ## taken), else NONE.
@@ -181,6 +172,11 @@ static func take(path: String) -> Variant:
 		_lock.unlock()
 		if not loading: break
 		_wait_turn()
+		# Joined through the engine: it is loaded, so the queued result can go.
+		var now := _complete(path)
+		if now != null:
+			drop(path)
+			return now
 	return fetch(path)
 
 ## Not wanted any more: leaves the queue, or its result is let go.
@@ -202,7 +198,7 @@ static func arrive(path: String) -> Variant:
 ## True while a queued load waits or runs.
 static func busy() -> bool:
 	_lock.lock()
-	var result := not _queue.is_empty() or (not _inflight.is_empty() and _starter == 0)
+	var result := _running or not _queue.is_empty()
 	_lock.unlock()
 	return result
 
@@ -211,45 +207,42 @@ static func busy() -> bool:
 static func release() -> void:
 	_lock.lock()
 	_queue.clear()
-	var other := _inflight if _starter == 0 and not _collecting else ""
-	if not other.is_empty():
-		_unwanted[other] = true
-		_collecting = true
+	var runner := _runner
+	_runner = -1
 	_lock.unlock()
-	if not other.is_empty(): _collect(other)
+	# Joins the load in flight through the engine first, so one that needs the
+	# main thread ends; then the task has only its bookkeeping left.
+	_wait_turn()
+	if runner != -1: WorkerThreadPool.wait_for_task_completion(runner)
 	_lock.lock()
 	_done.clear()
 	_unwanted.clear()
 	_lock.unlock()
 
-## Each frame while anything is queued (main thread): collects a queued load
-## that has finished and starts the next when the slot is free.
-static func _pump() -> void:
-	_lock.lock()
-	if not _inflight.is_empty():
-		var finished := _starter == 0 and not _collecting and ResourceLoader.load_threaded_get_status(_inflight) != ResourceLoader.THREAD_LOAD_IN_PROGRESS
-		var other := _inflight
-		if finished: _collecting = true
-		_lock.unlock()
-		if finished: _collect(other)
-		return
-	if _queue.is_empty():
-		_pumping = false
-		_lock.unlock()
-		var tree := Engine.get_main_loop() as SceneTree
-		var pump := Callable(fetch(SCRIPT_PATH), "_pump")
-		if tree != null and tree.process_frame.is_connected(pump): tree.process_frame.disconnect(pump)
-		return
-	var path: String = _queue.pop_front()
-	_inflight = path
-	_starter = 0
-	_collecting = false
-	_lock.unlock()
-	if ResourceLoader.load_threaded_request(path, "", false) != OK:
+## The queue's pool task: each queued path in turn, as the load in flight.
+static func _run_queue() -> void:
+	while true:
 		_lock.lock()
-		_done[path] = null
-		_inflight = ""
+		if _queue.is_empty():
+			_running = false
+			_lock.unlock()
+			return
+		if not _inflight.is_empty():
+			# Another thread's own load holds the slot: wait for it.
+			_lock.unlock()
+			OS.delay_usec(300)
+			continue
+		var path: String = _queue.pop_front()
+		_inflight = path
+		_starter = 0
 		_lock.unlock()
+		var result: Variant = null
+		if ResourceLoader.load_threaded_request(path, "", false) == OK: result = _engine_get(path)
+		_lock.lock()
+		if not _unwanted.has(path): _done[path] = result
+		_unwanted.erase(path)
+		_lock.unlock()
+		_end_own()
 
 ## Frees the slot this thread's own load held, once main thread joins are done.
 static func _end_own() -> void:
@@ -260,17 +253,7 @@ static func _end_own() -> void:
 		_lock.lock()
 	_inflight = ""
 	_starter = 0
-	_collecting = false
 	_lock.unlock()
-
-## Collects the queued load in flight at path and frees the slot.
-static func _collect(path: String) -> void:
-	var result: Variant = _engine_get(path)
-	_lock.lock()
-	if not _unwanted.has(path): _done[path] = result
-	_unwanted.erase(path)
-	_lock.unlock()
-	_end_own()
 
 ## The resource at path when it is loaded and complete, else null. A script
 ## still being set up is not complete.

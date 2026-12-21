@@ -28,7 +28,7 @@ const Typed = preload("res://services/typed_values.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 ## The online session (relay_online_session.gd and what it brings, about a tenth of
-## the boot script bytes): asked of the loader's worker from _init, never with Home.
+## the boot script bytes): asked of the loader's queue from _init, never with Home.
 const RELAY_ONLINE := "res://services/relay_online_session.gd"
 ## The chapter screen, loaded when a chapter or room opens (behind its card),
 ## never with Home: it brings most of the chapter code with it.
@@ -353,7 +353,7 @@ var update_gate_open_url: Callable
 func _init() -> void:
 	# main.tscn, its scripts and this node are loaded (services/startup_trace.gd).
 	StartupTrace.mark("main_loaded")
-	# Home's keepsake builders load on the loader's worker while Main starts (home_keepsake_layer.gd),
+	# Home's keepsake builders load on the loader's queue while Main starts (home_keepsake_layer.gd),
 	# then the online session, which the capabilities read soon after Home needs.
 	HomeKeepsakeLayer.prefetch_builders()
 	if DisplayServer.get_name() != "headless": LazyScripts.request(RELAY_ONLINE)
@@ -884,8 +884,8 @@ func _wardrobe_offered() -> bool:
 ## Play waits for it instead of running out (until_capabilities_read).
 func _read_capabilities_now() -> Variant:
 	if _names_scope().is_empty(): return null
-	# The session's script may still load on the loader's worker: frames keep coming meanwhile.
-	if _relay_online == null:
+	# The session's script may still load ahead (services/lazy_scripts.gd): frames keep coming meanwhile.
+	if relay_session == null and _relay_online == null:
 		var script: Script = await LazyScripts.arrive(RELAY_ONLINE)
 		if _relay_online == null: _relay_online = script
 		if _names_scope().is_empty(): return null
@@ -1268,7 +1268,7 @@ func _carry_solo_time() -> void:
 	if tally.carried() or saves.read_only: return
 	var paths: Array[String] = []
 	for key: String in ChapterRegistry.keys():
-		var path := str(ChapterRegistry.descriptor(key).get("local_path", ""))
+		var path := ChapterRegistry.local_path(key)
 		if not path.is_empty() and not path in paths: paths.append(path)
 	tally.carry_saved(not saves.fresh, paths)
 

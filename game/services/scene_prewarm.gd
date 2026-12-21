@@ -14,7 +14,7 @@ extends Node
 ## - Starts once idle() has held with no touch, click or key for IDLE_SECONDS,
 ##   and never while the app is in the background. A load already started
 ##   runs to its end on the worker; it is the visit's one load either way.
-## - The loads run on the one loader's worker (services/lazy_scripts.gd), so
+## - The loads run on the one loader's queue (services/lazy_scripts.gd), so
 ##   they never overlap another load. The loaded scene is held for the session
 ##   (released through SessionRelease), so its script stays loaded until the
 ##   chapter opens. Leaving Home while the worker still loads drops the loads
