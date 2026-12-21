@@ -52,6 +52,12 @@ static var _starter := 0
 ## Main thread joins of the load in flight not finished yet: its starter waits
 ## for them before it frees the slot, so a join never starts a second load.
 static var _joiners := 0
+## Counts the queued loads started, and the last one the main thread joined: it
+## joins each once. Once its join returns the load is done and only the
+## runner's bookkeeping is left, so joining again would only keep _joiners up
+## and the slot taken (startup-trace: 800 to 1300 rejoins, 2 to 3 s, before Home).
+static var _started := 0
+static var _joined := -1
 ## Paths queued by request(), first first.
 static var _queue: Array[String] = []
 ## What a queued load brought and nobody took yet, by path (null: it failed).
@@ -112,7 +118,8 @@ static func fetch(path: String) -> Variant:
 static func _wait_turn() -> void:
 	_lock.lock()
 	var other := _inflight
-	if not other.is_empty() and _starter == 0 and _on_main():
+	if not other.is_empty() and _starter == 0 and _on_main() and _joined != _started:
+		_joined = _started
 		_joiners += 1
 		_lock.unlock()
 		ResourceLoader.load_threaded_request(other, "", false)
@@ -122,7 +129,7 @@ static func _wait_turn() -> void:
 		_lock.unlock()
 		return
 	_lock.unlock()
-	if not other.is_empty(): OS.delay_usec(300)
+	if not other.is_empty(): OS.delay_usec(100 if _on_main() else 300)
 
 ## Whether the resource at path is loaded and complete.
 static func loaded(path: String) -> bool:
@@ -236,6 +243,7 @@ static func _run_queue() -> void:
 		var path: String = _queue.pop_front()
 		_inflight = path
 		_starter = 0
+		_started += 1
 		_lock.unlock()
 		var result: Variant = null
 		if ResourceLoader.load_threaded_request(path, "", false) == OK: result = _engine_get(path)
