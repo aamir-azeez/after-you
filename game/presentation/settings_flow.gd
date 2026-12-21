@@ -479,6 +479,7 @@ func _row_control(row: Dictionary, stacked: bool, compact: bool = false) -> Cont
 			if row.has("inline"): button.pressed.connect(func(): row.inline.call(box, holder))
 			else: button.pressed.connect(row.run)
 			return block
+	if row.get("heading", false): return Kit.heading_row(shown_row)
 	return Kit.info_row(shown_row)
 
 ## Set on a slider while a finger drags it.
@@ -691,6 +692,8 @@ func set_knob(id: String, on: bool) -> bool:
 	next.graphics_quality = GraphicsPolicy.CUSTOM
 	if not host.saves.update_values({"settings": next}): return false
 	host._apply_settings()
+	# Tufts are built with the level, so a new game draws the change.
+	if id == "tufts": host._toast(PlayerCopy.ABILITIES_NOTE)
 	return true
 
 ## The Photos switch (Settings > Friends): off by default; the server keeps it too, and a photo goes only between two players who both have it on.
