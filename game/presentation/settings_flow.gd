@@ -479,6 +479,7 @@ func _row_control(row: Dictionary, stacked: bool, compact: bool = false) -> Cont
 			if row.has("inline"): button.pressed.connect(func(): row.inline.call(box, holder))
 			else: button.pressed.connect(row.run)
 			return block
+	if row.get("heading", false): return Kit.heading_row(shown_row)
 	return Kit.info_row(shown_row)
 
 ## Set on a slider while a finger drags it.

@@ -14,7 +14,7 @@ const Typed = preload("res://services/typed_values.gd")
 ## - kind: TOGGLE (on/off, drawn as a tile with its "icon" in a two-column
 ##   grid above the category's other rows), CHOICE (one of "options": [[value, label], ...]),
 ##   LINK (opens another screen: "open"), ACTION (acts in place: "run", or
-##   "inline" which gets the row's Detail box and the row) or INFO (text only).
+##   "inline" which gets the row's Detail box and the row) or INFO (text only), or a group heading with "heading": true).
 ## - label, note: PlayerCopy text, or a Callable for text that changes.
 ## - key: the saved setting it reads and writes (host.saves settings), or
 ##   "get" and "set" (returns whether it was kept) for a value of its own.
@@ -212,7 +212,7 @@ static func knob_rows(host: Node) -> Array[Dictionary]:
 	]
 	var result: Array[Dictionary] = []
 	for group: Array in groups:
-		result.append({"id": "look_group_%s" % group[1][0][0], "category": GRAPHICS, "kind": INFO, "label": group[0], "visible_if": func() -> bool: return custom_open(host)})
+		result.append({"id": "look_group_%s" % group[1][0][0], "category": GRAPHICS, "kind": INFO, "heading": true, "label": group[0], "visible_if": func() -> bool: return custom_open(host)})
 		for knob: Array in group[1]:
 			var id: String = knob[0]
 			result.append({"id": "look_" + id, "category": GRAPHICS, "kind": KNOB, "label": knob[1],
