@@ -23,8 +23,8 @@ extends RefCounted
 ##
 ## A crossing a ball pad holds is never latched open by a pip walking onto it
 ## (runtime.gd _weighted): the ball's weight is what keeps it, so the pip left
-## behind needs the ball on the pad. The ball in its cradle keeps it up for good
-## (no dead end). Bring It Home ends with the ball in its cradle and both pips on
+## behind needs the ball on the pad; once the ball leaves the pad the bridge goes
+## back (owner, 2026-12-20: no generous carry-over). Bring It Home ends with the ball in its cradle and both pips on
 ## the plate of the bell beside it (the stage's "bell").
 const Shapes = preload("res://core/cooperative/shapes.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
@@ -35,6 +35,7 @@ const OWNED := []
 ## Turns a stage may take: ten each, as each stage teaches one idea.
 const CAPS := {"weight-of-a-friend": 10, "bring-it-home": 10}
 const SHORE_STEP := {"id": "shore-step", "position_cm": [-362, -20], "surface_id": "shore", "radius_cm": 32}
+## "snap": every ball pad now holds the ball (runtime.gd _ball_holders); the key stays only so the definition hash and the server copy do not move.
 const HEAVY_PAD := {"snap": true, "id": "heavy-pad", "position_cm": [-24, 0], "surface_id": "middle", "radius_cm": 36, "prop_id": "round-ball"}
 const FAR_STEP := {"id": "far-step", "position_cm": [902, -30], "surface_id": "far-bank", "radius_cm": 32}
 ## Where the final island's bell stands: clear of the cradle's bed, the pad and the island's edge.

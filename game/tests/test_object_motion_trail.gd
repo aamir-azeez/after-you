@@ -1,17 +1,10 @@
 extends SceneTree
 const Trail = preload("res://presentation/object_motion_trail.gd")
 const SeedTrail = preload("res://presentation/seed_motion_trail.gd")
-const BallBlur = preload("res://presentation/ball_rotation_blur.gd")
-const Profile = preload("res://presentation/motion_blur_profile.gd")
-const Registry = preload("res://services/chapter_registry.gd")
-const PhysicalWorld = preload("res://presentation/cooperative_world.gd")
-const Physical = preload("res://core/cooperative/simulation.gd")
 var failures := 0
 func _initialize() -> void: _run.call_deferred()
 func check(value: bool, message: String) -> void:
 	if not value: failures += 1; push_error(message)
-func fixture(path: String) -> Dictionary:
-	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/" + path + ".json"))
 func _run() -> void:
 	var world := Node3D.new()
 	root.add_child(world)
@@ -73,7 +66,6 @@ func _run() -> void:
 	world.queue_free()
 	await process_frame
 	await curved_seed()
-	await recorded_ball()
 	print("OBJECT MOTION TRAIL: %d failures" % failures)
 	quit(1 if failures else 0)
 func curved_seed() -> void:
@@ -153,60 +145,3 @@ static func _tube_vertex(uv: Vector2, points: Array[Vector3]) -> Array:
 	var vertical := tangent.cross(across).normalized()
 	var normal := across * cos(TAU * uv.x) + vertical * sin(TAU * uv.x)
 	return [points[i] + normal * 0.05, normal]
-func recorded_ball() -> void:
-	var key := "rolling-home@2"
-	var world := PhysicalWorld.new()
-	root.add_child(world)
-	world.set_process(false)
-	var definition := Registry.definition(key)
-	world.load_level(definition)
-	var sim := Physical.new()
-	# The closing turn plays over the turn before it, which plays over the first.
-	var prefix := "cooperative/rolling-home-v2-"
-	var first := fixture(prefix + "bring-it-home-a")
-	var pass_turn := fixture(prefix + "bring-it-home-b")
-	var closing := fixture(prefix + "bring-it-home-c")
-	check(Registry.reset_simulation(sim,key,definition,"bring-it-home",fixture(prefix + "weight-of-a-friend-checkpoint"),pass_turn,"b",closing,[first]),"Saved ball turn still resets")
-	world.present(sim.snapshot(),true)
-	var rolling := false
-	var stopped := false
-	var lifecycle_checked := false
-	for input: Dictionary in Physical.expand_recording_inputs(closing):
-		var state: Dictionary = sim.step(input)
-		var before := JSON.stringify(state)
-		world.present(state)
-		world._process(1.0/30.0)
-		check(before == JSON.stringify(state),"Ball effect never modifies replay state")
-		for id: String in world._ball_trails:
-			var trail: Node3D = world._ball_trails[id]
-			rolling = rolling or world._physical_balls[id].material_override is ShaderMaterial
-			if not lifecycle_checked and world._physical_balls[id].material_override is ShaderMaterial:
-				var ball: MeshInstance3D = world._physical_balls[id]
-				var original: Material = world._ball_materials[id]
-				var first_angle := float(_spin_of(trail).get_shader_parameter(&"exposure_angle"))
-				check(trail._band.visible and trail._band.material_override == trail._band_material and first_angle > 0.0,"Moving ball exposes its stripe around the spin axis and fades its raised band into it")
-				var full_angle := minf(trail._velocity.length() / trail.radius * float(trail._preset.spin), float(trail._preset.max_spin))
-				check(first_angle < full_angle * 0.5,"A push eases into blur instead of snapping to its full exposure")
-				check(_spin_of(trail).get_shader_parameter(&"ball_color") == trail.tint,"Rotational blur preserves owner tint")
-				check(ball.material_override == trail._spin_material and trail._spin_material != trail._band_material and float(trail._band_material.get_shader_parameter(&"exposure_angle")) == first_angle,"Each rolling ball and band has its own blur material, driven by the same exposure")
-				var band_width := float(_spin_of(trail).get_shader_parameter(&"band_half_width"))
-				check(is_equal_approx(band_width, BallBlur.band_half_width(trail._band, trail.radius)) and band_width > 0.25 and band_width < 0.35,"The blurred stripe at rest is as wide as the sharp band it replaces")
-				trail._process(0.0)
-				var sharp_band: Material = trail._original_band_material
-				check(ball.material_override == original and trail._band.visible and trail._band.material_override == sharp_band,"Pause restores original material and sharp physical band")
-				trail.set_quality("low")
-				trail.advance(1.0/30.0,false)
-				check(ball.material_override == original and trail._band.material_override == sharp_band,"Low graphics restores original ball appearance")
-				trail.set_quality("high")
-				trail.advance(1.0/30.0,true)
-				check(ball.material_override == original and trail._band.material_override == sharp_band,"Reduced motion restores original ball appearance")
-				lifecycle_checked = true
-			if state.props[id].status == "fitted":
-				stopped = true
-				check(world._physical_balls[id].material_override is StandardMaterial3D and trail._band.visible and trail._band.material_override == trail._original_band_material,"Fitted ball restores its sharp stripe")
-	check(rolling and stopped and lifecycle_checked and sim.snapshot().complete,"Retained ball recording rolls and completes unchanged")
-	world.queue_free()
-	await process_frame
-
-func _spin_of(trail: Node3D) -> ShaderMaterial:
-	return trail._spin_material

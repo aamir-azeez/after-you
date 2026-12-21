@@ -30,7 +30,7 @@ async function call(path: string, method = "GET", account?: Account, body?: unkn
   return worker.fetch(new Request("https://after-you.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100." + (++address % 250),
       ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}), ...headers },
-    body: body === undefined ? undefined : JSON.stringify(body) }), withConfig({ ...base, features, ...(ai ? { AI: ai } : {}), ...(openaiKey ? { OPENAI_MODERATION_KEY: openaiKey } : {}) } as never));
+    body: body === undefined ? undefined : JSON.stringify(body) }), withConfig({ ...base, features, AI: ai, ...(openaiKey ? { OPENAI_MODERATION_KEY: openaiKey } : {}) } as never));
 }
 async function create(): Promise<Account> { return (await call("/v1/identity", "POST", undefined, {})).json<Account>(); }
 async function befriend(a: Account, b: Account) {
@@ -56,6 +56,7 @@ const say = (room: RoomSnapshotV2, account: Account, said: string, client_id = k
 const ready = (room: RoomSnapshotV2, account: Account) => call(`/v2/rooms/${room.room_id}/chat/ready`, "POST", account, {});
 const view = async (room: RoomSnapshotV2, account: Account, headers: Record<string, string> = TYPED) => (await (await call(`/v2/rooms/${room.room_id}`, "GET", account, undefined, headers)).json<{ typed_chat?: View }>()).typed_chat;
 const code = async (response: Response) => (await response.json<ErrorBody>()).error.code;
+const WRANGLER = Object.values(import.meta.glob<string>("../wrangler.jsonc", { query: "?raw", import: "default", eager: true }))[0];
 const sql = (roomId: string, query: string) => runInDurableObject(env.ROOMS_V2.getByName(roomId), async (_i, state) => state.storage.sql.exec<Record<string, SqlStorageValue>>(query).toArray());
 
 describe("the text checks", () => {
@@ -334,6 +335,9 @@ describe("reads, retention and erasure", () => {
 });
 
 describe("the meaning check", () => {
+  it("declares the Workers AI binding as AI in wrangler.jsonc, the name the check reads", () => {
+    expect(JSON.parse(WRANGLER).ai).toEqual({ binding: "AI" });
+  });
   it("blocks what Llama Guard calls unsafe and strikes it; checks strangers and friends alike", async () => {
     const seen: string[] = [];
     ai = { run: async (_model: string, input: { messages: { content: string }[] }) => { seen.push(input.messages[0].content); return { response: input.messages[0].content.includes("bad") ? "unsafe\nS10" : "safe" }; } };

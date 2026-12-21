@@ -10,6 +10,11 @@ extends SceneTree
 ## - on a tick both push, p0's push lands first and p1 pushes from there;
 ## - the ball fits its cradle in any turn, and a ball home stage ends only with
 ##   it in and both pips on the cradle's floor;
+## - every holder (each ball pad, A House for Two's too, and the cradle) catches
+##   a ball pushed close and eases it to its centre, the pip pushing it in is
+##   stopped against it, and a fresh push rolls it off and clear;
+## - a crossing that shuts under the ball rolls it off to a bank, and a stage's
+##   end keeps no crossing for the ball;
 ## - a turn plays the same from its kept start world and from the turn before
 ##   played again.
 const Registry = preload("res://services/chapter_registry.gd")
@@ -37,7 +42,10 @@ func _run() -> void:
 	_ball_home()
 	_pad_snap_and_push_off()
 	_cradle_snap_and_push_off()
-	_kept_under_the_ball()
+	_caught_on_the_way_in()
+	_house_pads_hold()
+	_rolls_off_a_shut_crossing()
+	_nothing_kept_for_the_ball()
 	_kept_or_played()
 	print("SHARED BALL: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -59,21 +67,22 @@ func _numbers() -> void:
 
 ## The first stage's opening with the pips and the ball placed for a test.
 ## Turns played from it are checked by the engine itself (_reset_trusted).
-func _placed(players: Dictionary, ball: Array, stage_index: int = 0) -> Dictionary:
-	var level := Registry.definition(KEY)
+func _placed(players: Dictionary, ball: Array, stage_index: int = 0, key: String = KEY) -> Dictionary:
+	var level := Registry.definition(key)
 	var checkpoint: Dictionary = Catalog.initial_checkpoint(level)
 	checkpoint.stage_index = stage_index
 	checkpoint.next_stage_id = level.stages[stage_index].id
 	for slot: String in players:
 		checkpoint.players[slot] = {"x": players[slot][0], "z": players[slot][1], "height": 0, "surface_id": players[slot][2]}
-	checkpoint.mechanisms.props[BALL].merge({"x": ball[0], "z": ball[1], "surface_id": ball[2]}, true)
+	checkpoint.mechanisms.props[str(level.props[0].id)].merge({"x": ball[0], "z": ball[1], "surface_id": ball[2]}, true)
 	checkpoint.checkpoint_hash = Catalog.checkpoint_hash(checkpoint)
 	return checkpoint
 
 ## One turn from `checkpoint` playing `inputs`, over `memory` (a turn) and
 ## `chain` (the turns before it); returns {sim, path (the ball each tick), record}.
-func _turn(checkpoint: Dictionary, inputs: Array, memory: Dictionary = {}, chain: Array = []) -> Dictionary:
-	var level := Registry.definition(KEY)
+func _turn(checkpoint: Dictionary, inputs: Array, memory: Dictionary = {}, chain: Array = [], key: String = KEY) -> Dictionary:
+	var level := Registry.definition(key)
+	var id := str(level.props[0].id)
 	var sim := Cooperative.new()
 	sim.simulation_version = 21
 	var stage_id := str(checkpoint.next_stage_id)
@@ -81,8 +90,8 @@ func _turn(checkpoint: Dictionary, inputs: Array, memory: Dictionary = {}, chain
 	var path: Array = []
 	for input: Dictionary in inputs:
 		sim._tick(input)
-		var ball: Dictionary = sim._mechanisms.props[BALL]
-		path.append([int(ball.x), int(ball.z), str(ball.status)])
+		var ball: Dictionary = sim._mechanisms.props[id]
+		path.append([int(ball.x), int(ball.z), str(ball.status), str(ball.surface_id)])
 	return {"sim": sim, "path": path, "record": sim.export_recording()}
 
 func _repeat(input: Dictionary, count: int) -> Array:
@@ -119,11 +128,11 @@ func _carried_over() -> void:
 func _same_tick() -> void:
 	var opening := _placed({"p0": [-433, 0, "shore"], "p1": [-368, 26, "shore"]}, [-400, 0, "shore"])
 	var first := _turn(opening, [EAST])
-	_check(Canonical.same(first.path[0], [-393, 0, "free"]), "p0 alone rolls the ball 7 cm east (%s)" % [first.path[0]])
+	_check(Canonical.same(first.path[0], [-393, 0, "free", "shore"]), "p0 alone rolls the ball 7 cm east (%s)" % [first.path[0]])
 	var alone := _turn(opening, [SOUTH], _turn(opening, [IDLE]).record)
-	_check(Canonical.same(alone.path[0], [-400, 0, "free"]), "The live pip alone, 32 cm east of it, does not touch the ball")
+	_check(Canonical.same(alone.path[0], [-400, 0, "free", "shore"]), "The live pip alone, 32 cm east of it, does not touch the ball")
 	var both := _turn(opening, [SOUTH], first.record)
-	_check(Canonical.same(both.path[0], [-393, -2, "free"]), "On one tick p0's push lands first and p1 pushes from there (%s)" % [both.path[0]])
+	_check(Canonical.same(both.path[0], [-393, -2, "free", "shore"]), "On one tick p0's push lands first and p1 pushes from there (%s)" % [both.path[0]])
 
 ## Bring It Home: the ball fits its cradle in a first turn too, and the stage
 ## ends only with it in and both pips on the cradle's floor.
@@ -136,7 +145,7 @@ func _ball_home() -> void:
 	var bell_x := int(bell.position_cm[0])
 	var bell_z := int(bell.position_cm[1])
 	var near := _placed({"p0": [at - 100, 0, "home"], "p1": [bell_x + 16, bell_z, "home"]}, [at - 60, 0, "home"], 1)
-	# p0 rolls the ball in (4 ticks: it snaps to the centre at once, and pushing on would push it off), then walks back west and north onto its half of the plate.
+	# p0 rolls the ball in (the cradle catches it and eases it to its centre while p0 pushes on against it), then walks back west and north onto its half of the plate.
 	var to_bell := _repeat(EAST, 4) + _repeat({"move_x": -1.0, "move_z": 0.0}, ceili(float(at - 68 - bell_x) / 8.0)) + _repeat({"move_x": 0.0, "move_z": 1.0}, bell_z / 8)
 	var first := _turn(near, to_bell)
 	_check(str(first.path[-1][2]) == "fitted" and int(first.path[-1][0]) == at and not first.sim._objective and not first.sim.complete, "A first turn rolls the ball into its cradle, where it snaps in, and cannot end the stage")
@@ -146,10 +155,10 @@ func _ball_home() -> void:
 	away.players.p1 = {"x": 900, "z": 160, "height": 0, "surface_id": "far-bank"}
 	away.checkpoint_hash = Catalog.checkpoint_hash(away)
 	var lone := _turn(away, _repeat(EAST, 4))
-	var waiting := _turn(away, _repeat(IDLE, 12), lone.record)
-	_check(str(waiting.path[-1][2]) == "fitted" and not waiting.sim.complete, "With one pip off the cradle's floor the ball home does not end the stage")
+	var waiting := _turn(away, _repeat(IDLE, 20), lone.record)
+	_check(str(waiting.path[-1][2]) == "fitted" and not waiting.sim.complete, "With one pip off the cradle's floor the ball home does not end the stage (%s)" % [waiting.path[-1]])
 
-## A ball pad (a "snap" pad) settles a ball rolled onto it to its centre, and the pad counts
+## A ball pad settles a ball rolled onto it to its centre, and the pad counts
 ## as pressed; a pip can then push the ball off again, and the pad lets go.
 func _pad_snap_and_push_off() -> void:
 	var level := Registry.definition(KEY)
@@ -176,23 +185,59 @@ func _cradle_snap_and_push_off() -> void:
 	var at := Vector2i(int(cradle.position_cm[0]), int(cradle.position_cm[1]))
 	var north := {"move_x": 0.0, "move_z": 1.0}
 	var start := _placed({"p0": [at.x, at.y - 70, "home"], "p1": [at.x + 100, 150, "home"]}, [at.x + 20, at.y, "home"], 1)
-	var in_it := _turn(start, _repeat(IDLE, 3))
+	var in_it := _turn(start, _repeat(IDLE, 6))
 	_check(str(in_it.path[-1][2]) == "fitted" and Vector2i(int(in_it.path[-1][0]), int(in_it.path[-1][1])) == at, "A ball rolled onto the cradle snaps to its centre (%s)" % [in_it.path[-1]])
-	var out := _turn(start, _repeat(IDLE, 3) + _repeat(north, 30))
+	var out := _turn(start, _repeat(IDLE, 6) + _repeat(north, 30))
 	_check(str(out.path[-1][2]) == "free" and not out.sim._ball_at(cradle, BALL) and out.sim._mechanisms.props[BALL].socket_id == "", "A pip pushes the snapped ball out of the cradle: it is free and the cradle empty (%s)" % [out.path[-1]])
 
-## A stage's end keeps a crossing the ball rests on, though nothing holds it
-## any more, so the next stage never opens with the ball on a crossing that is
-## down (the server refuses a ball on a crossing it does not keep).
-func _kept_under_the_ball() -> void:
+## A pip pushing the ball east at the heavy pad keeps pushing: the pad catches the
+## ball, eases it to its centre and the pip stops against it. Let go, push again,
+## and the ball rolls off the pad and on east, clear of it, with no snap back.
+func _caught_on_the_way_in() -> void:
+	var pad: Dictionary = Registry.definition(KEY).stages[0].ball_pads[0]
+	var centre := Vector2i(int(pad.position_cm[0]), int(pad.position_cm[1]))
+	# The ball on the shore bridge's middle end, the pip behind it; the bridge is open while p1 holds the shore step.
+	var step: Dictionary = Registry.definition(KEY).stages[0].pressure_pads[0]
+	var opening := _placed({"p0": [-150, 0, "shore-middle"], "p1": [int(step.position_cm[0]), int(step.position_cm[1]), "shore"]}, [-118, 0, "shore-middle"])
+	var pushing := _turn(opening, _repeat(EAST, 40))
+	var sim: RefCounted = pushing.sim
+	var held: Array = pushing.path[-1]
+	_check(Vector2i(int(held[0]), int(held[1])) == centre and sim._ball_at(pad, BALL), "A ball pushed onto the heavy pad is caught and eases to its centre while the pip pushes on (%s)" % [held])
+	_check(int(sim._players.p0.x) < centre.x - 20, "The pip pushing it in stops against the caught ball (%s)" % [sim._players.p0.x])
+	# The same from the south: caught on the way in, then a fresh push north rolls it off and clear.
+	var north := {"move_x": 0.0, "move_z": 1.0}
+	var below := _placed({"p0": [centre.x, centre.y - 112, "middle"], "p1": [-528, 160, "shore"]}, [centre.x, centre.y - 80, "middle"])
+	var caught := _turn(below, _repeat(north, 30))
+	_check(Vector2i(int(caught.path[-1][0]), int(caught.path[-1][1])) == centre, "Pushed in from the south, the pad catches the ball at its centre (%s)" % [caught.path[-1]])
+	var again := _turn(below, _repeat(north, 30) + _repeat(IDLE, 2) + _repeat(north, 20) + _repeat(IDLE, 20))
+	var off: Array = again.path[-1]
+	_check(int(off[1]) > centre.y + 56 and not again.sim._ball_at(pad, BALL), "A fresh push rolls the ball off the pad and clear of it, and it does not snap back (%s)" % [off])
+
+## A House for Two's ball pads hold the ball the same way: there is no per-level switch.
+func _house_pads_hold() -> void:
+	var house := "a-house-for-two@2"
+	var pad: Dictionary = Registry.definition(house).stages[0].ball_pads[0]
+	var centre := Vector2i(int(pad.position_cm[0]), int(pad.position_cm[1]))
+	var opening := _placed({"p0": [-528, -112, "foyer"], "p1": [-528, -200, "foyer"]}, [centre.x - 30, centre.y, "foyer"], 0, house)
+	var rest := _turn(opening, _repeat(IDLE, 12), {}, [], house)
+	_check(Vector2i(int(rest.path[-1][0]), int(rest.path[-1][1])) == centre, "A House for Two's entry weight eases a ball left close by to its centre (%s)" % [rest.path[-1]])
+
+## The shore bridge shuts under the ball (nobody holds its step or pad): the ball rolls off to the nearer bank.
+func _rolls_off_a_shut_crossing() -> void:
+	var opening := _placed({"p0": [-540, 0, "shore"], "p1": [-528, 160, "shore"]}, [-200, 0, "shore-middle"])
+	var shut := _turn(opening, _repeat(IDLE, 2))
+	_check(str(shut.path[0][3]) == "shore" and int(shut.path[0][0]) <= -240 - 20, "A ball on a crossing that shut rolls off onto the nearer bank (%s)" % [shut.path[0]])
+
+## A stage's end keeps only the crossings its gates hold then: none for the ball.
+func _nothing_kept_for_the_ball() -> void:
 	var bell: Dictionary = Registry.definition(KEY).stages[0].goal
 	var at: Array = [int(bell.position_cm[0]), int(bell.position_cm[1]), "far-bank"]
 	var opening := _placed({"p0": at, "p1": at}, [-160, 0, "shore-middle"])
 	var first := _turn(opening, _repeat(IDLE, 3))
 	var closing := _turn(opening, _repeat(IDLE, 5), first.record)
 	var kept: Array = closing.sim._mechanisms.latched_bridges
-	_check(closing.sim.complete and not bool(closing.sim._routes.get("shore-middle", true)), "The stage ends with both pips at the bell and the shore bridge down under the ball")
-	_check("shore-middle" in kept and "middle-far" not in kept, "Its end keeps the crossing under the ball, and only that one (%s)" % [kept])
+	var ball: Dictionary = closing.sim._mechanisms.props[BALL]
+	_check(closing.sim.complete and kept.is_empty() and str(ball.surface_id) in ["shore", "middle"], "The stage ends with no crossing kept for the ball, which rolled off its shut bridge (%s, %s)" % [kept, ball])
 
 ## A later turn plays the same from the start world kept when the turn
 ## before it was checked as from that turn played again.

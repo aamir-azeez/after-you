@@ -1,8 +1,9 @@
 extends RefCounted
 ## A falling effect a pip can wear: small shapes (petals, leaves, snow, stars,
-## drops, seed fluff) that fade in above the head, flutter down round the pip
-## (in front of the face or behind the head, then anywhere round the body) and
-## fade out by the feet, then wait a moment and fall again. Every fall draws
+## drops, seed fluff) that fade in above the head, flutter down all round the
+## pip, each from its own side and circling a little as it goes (in front,
+## beside and behind it, where the body hides them), and fade out by the feet,
+## then wait a moment and fall again. Every fall draws
 ## its own start, speed, sway, tumble, size, colour and wait from an integer
 ## hash of the shape, the fall's number and the pip's seed, so no two falls
 ## match and two pips never fall alike. Each shape falls a whole number of
@@ -65,13 +66,12 @@ const DEFAULTS := {
 	## Seconds one fall takes; the rest of its turn it waits, the wait split
 	## before and after it at random.
 	"fall_time": Vector2(3.4, 4.6),
-	## The share of falls that start in front of the head (the rest behind
-	## it), and how far (radians) a start turns from straight toward or away
-	## from the camera: that keeps it in the view beside the head.
-	"front": 0.6,
-	"sector": 0.35,
-	## How far round the body (radians) it drifts once below the chin, either way.
-	"drift": 2.2,
+	## How far round the body (radians) a fall circles on its way down,
+	## either way (it starts from any side), and how much farther out than the
+	## body (metres) it may fall midway (none at the top or the bottom, which
+	## keeps it within the pip views' height), so falls lie at different depths.
+	"drift": 1.6,
+	"spread": 0.12,
 	## Its sway (radians), sways per fall, turns per fall either way, rock and
 	## tip (radians), size (share of "size") and start height (metres up).
 	"sway_size": Vector2(0.15, 0.22),
@@ -94,9 +94,6 @@ const DEFAULTS := {
 	## How far the head may sink onto the body (a dozing pip: spirit_idle.gd
 	## DOZE_HEAD_SINK and its breath): the path clears the head anywhere in it.
 	"head_sink": 0.05,
-	## Between these heights it drifts round the body.
-	"open_from": 0.28,
-	"open_to": 0.15,
 	## Its dip at each sway; how far it leans up from flat, so it shows its
 	## face rather than its edge; its size while faded; and how much of its
 	## colour shows unlit, so a small shape stays bright.
@@ -105,18 +102,18 @@ const DEFAULTS := {
 	"shrink": 0.3,
 	"glow": 0.4,
 	## Everywhere a falling shape can be, for culling.
-	"bounds": AABB(Vector3(-0.5, 0.0, -0.5), Vector3(1.0, 1.12, 1.0)),
+	"bounds": AABB(Vector3(-0.65, 0.0, -0.65), Vector3(1.3, 1.12, 1.3)),
 }
 ## The recipe fields the shader takes under the same name (uniforms() adds
 ## the colours and the head and torso the path keeps clear of).
-const PATH_FIELDS := ["loop", "slots", "count", "fall_time", "front", "sector", "drift", "sway_size", "sways", "spin", "rock", "tip", "scale", "top", "bottom", "fade_in", "fade_out", "ease", "least_reach", "open_from", "open_to", "bob", "lean", "shrink", "glow"]
+const PATH_FIELDS := ["loop", "slots", "count", "fall_time", "drift", "spread", "sway_size", "sways", "spin", "rock", "tip", "scale", "top", "bottom", "fade_in", "fade_out", "ease", "least_reach", "bob", "lean", "shrink", "glow"]
 
 ## The shapes a recipe can fall with (kit/flat_shapes.gd), each a few
 ## triangles, flat or a little cupped (the shader draws both sides).
 const SHAPES: Array[StringName] = [&"petal", &"leaf", &"snowflake", &"star", &"raindrop", &"seed_fluff"]
 
 ## How many random values one fall draws (fall_draws): [wait share, time,
-## front, start, drift, sway, sways, sway phase, spin, rock, tip, size, top,
+## side, spread, drift, sway, sways, sway phase, spin, rock, tip, size, top,
 ## colour].
 const DRAWS := 14
 ## The hash (lowbias32) and the fall key's multipliers, as the shader has them.
@@ -208,11 +205,10 @@ static func pip_seed(count: int) -> int:
 # --- The shader's path in GDScript (tests) ----------------------------------
 
 ## Where falling shape `index` is at `seconds` of the pip's clock, for a pip
-## of seed `pip_key` (pip_seed), seen from `camera` (upper body space), as the
-## shader places it: {"frame": its transform (upper body space), "alpha": how
+## of seed `pip_key` (pip_seed), as the shader places it: {"frame": its transform (upper body space), "alpha": how
 ## faded in it is (0 while it waits), "tint": its colour}. The same every
 ## loop seconds.
-static func fall_shape(made: Dictionary, index: int, seconds: float, pip_key: int, camera: Vector3) -> Dictionary:
+static func fall_shape(made: Dictionary, index: int, seconds: float, pip_key: int) -> Dictionary:
 	var slots: Vector2i = made.slots
 	var loop: float = made.loop
 	var turns := slots.x if index % 2 == 0 else slots.y
@@ -223,7 +219,7 @@ static func fall_shape(made: Dictionary, index: int, seconds: float, pip_key: in
 	var fall_time: Vector2 = made.fall_time
 	var time := lerpf(fall_time.x, minf(fall_time.y, turn_time), draws[1])
 	var u := (at - fall * turn_time - draws[0] * (turn_time - time)) / time
-	return fall_place(made, draws, u, camera)
+	return fall_place(made, draws, u)
 
 ## The values one fall draws, each in [0, 1): an integer hash of the shape,
 ## the fall's number in the loop and the pip's seed, the same in the shader.
@@ -235,7 +231,7 @@ static func fall_draws(index: int, fall: int, pip_key: int) -> PackedFloat32Arra
 
 ## Where a fall with these draws is `u` of the way down (outside 0 to 1 it
 ## waits: no size, no alpha).
-static func fall_place(made: Dictionary, draws: PackedFloat32Array, u: float, camera: Vector3) -> Dictionary:
+static func fall_place(made: Dictionary, draws: PackedFloat32Array, u: float) -> Dictionary:
 	var waiting := u < 0.0 or u >= 1.0
 	u = clampf(u, 0.0, 1.0)
 	var w := u + float(made.ease) * sin(TAU * u) / TAU
@@ -244,18 +240,14 @@ static func fall_place(made: Dictionary, draws: PackedFloat32Array, u: float, ca
 	var bottom: float = made.bottom
 	var sway := TAU * lerpf(sways.x, sways.y, draws[6]) * u + TAU * draws[7]
 	var y := lerpf(lerpf(top.x, top.y, draws[12]), bottom, w) + float(made.bob) * sin(2.0 * sway)
-	var open := 1.0 - _smooth(made.open_to, made.open_from, y)
-	var toward := Vector2(camera.x, camera.z) if Vector2(camera.x, camera.z).length() > 0.0001 else Vector2(0, 1)
-	var sector: float = made.sector
 	var drift: float = made.drift
 	var sway_size: Vector2 = made.sway_size
-	var start := (0.0 if draws[2] < float(made.front) else PI) + lerpf(-sector, sector, draws[3])
-	var angle := atan2(toward.x, toward.y) + start + lerpf(-drift, drift, draws[4]) * open + lerpf(sway_size.x, sway_size.y, draws[5]) * sin(sway)
+	var angle := TAU * draws[2] + lerpf(-drift, drift, draws[4]) * w + lerpf(sway_size.x, sway_size.y, draws[5]) * sin(sway)
 	var d := Vector2(sin(angle), cos(angle))
 	var head_power := Look.HEAD_POWER
 	var torso_center := Look.TORSO_CENTER
 	var torso_power := Look.TORSO_POWER
-	var out_to := maxf(made.least_reach, maxf(_reach(y, d, head_center(made), head_half(made), head_power), _reach(y, d, torso_center, torso_half(made), torso_power)))
+	var out_to := maxf(made.least_reach, maxf(_reach(y, d, head_center(made), head_half(made), head_power), _reach(y, d, torso_center, torso_half(made), torso_power))) + float(made.spread) * draws[3] * sin(PI * w)
 	var fade := 0.0 if waiting else _smooth(0.0, made.fade_in, u) * _smooth(bottom, made.fade_out, y)
 	var scale: Vector2 = made.scale
 	var size := 0.0 if waiting else lerpf(scale.x, scale.y, draws[11]) * lerpf(made.shrink, 1.0, fade)
