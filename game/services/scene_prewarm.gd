@@ -14,19 +14,19 @@ extends Node
 ## - Starts once idle() has held with no touch, click or key for IDLE_SECONDS,
 ##   and never while the app is in the background. A load already started
 ##   runs to its end on the worker; it is the visit's one load either way.
-## - The loaded scene is held for the session (released through
-##   SessionRelease), so its script stays loaded until the chapter opens.
-##   Leaving Home while the worker still loads hands the worker to the reaper
+## - The loads run on the one loader's queue (services/lazy_scripts.gd), so
+##   they never overlap another load. The loaded scene is held for the session
+##   (released through SessionRelease), so its script stays loaded until the
+##   chapter opens. Leaving Home while the worker still loads drops the loads
 ##   and holds nothing; an open of the same scene meanwhile waits on the same
 ##   load. A later idle Home loads it again if it is still needed.
-## - The same worker then loads the screens() Home opens on a tap but no
-##   longer preloads (main.gd LAZY_SCREENS, services/lazy_scripts.gd) that are
-##   still cold, so a first tap finds its screen loaded; they are held the same
-##   way (held_screens()).
+## - Then the screens() Home opens on a tap but no longer preloads (main.gd
+##   LAZY_SCREENS) that are still cold load the same way, so a first tap finds
+##   its screen loaded; they are held the same way (held_screens()).
 ## - Presentation only: nothing it loads is changed or run. Headless runs
 ##   (tests, tools) never load unless a test enables it.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-const Reaper = preload("res://services/worker_reaper.gd")
 const HeldPresses = preload("res://services/held_presses.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const StartupTrace = preload("res://services/startup_trace.gd")
@@ -50,8 +50,9 @@ var idle_seconds := IDLE_SECONDS
 var _idle_for := 0.0
 var _presses := HeldPresses.new()
 var _backgrounded := false
-var _loader: Thread
-var _loading := ""
+## The scene ("" for none) and the screens asked of the loader this visit.
+var _scene := ""
+var _asked: Array = []
 var _visit_done := false
 
 ## Whether a resource the scene at path names (its screen script) is not
@@ -78,9 +79,9 @@ static func release() -> void:
 	_held.clear()
 	_held_screens.clear()
 
-## True while the worker loads a scene.
+## True while the loader still loads what this visit asked for.
 func running() -> bool:
-	return _loader != null
+	return not _asked.is_empty()
 
 ## Pauses now; a later idle frame goes on.
 func stop() -> void:
@@ -101,14 +102,13 @@ func _notification(what: int) -> void:
 		_backgrounded = false
 
 func _exit_tree() -> void:
-	# Never wait here: the reaper joins a worker still loading.
-	if _loader != null:
-		Reaper.adopt(_loader)
-		_loader = null
+	# Never wait here: the loader lets go of what it still loads.
+	for path: String in _asked: LazyScripts.drop(path)
+	_asked.clear()
 
 func _process(delta: float) -> void:
-	if _loader != null:
-		if not _loader.is_alive(): _take()
+	if not _asked.is_empty():
+		if _asked.all(func(path: String) -> bool: return LazyScripts.status(path) != LazyScripts.WAITING): _take()
 		return
 	if not enabled or _visit_done or _backgrounded or _presses.any() or not idle.is_valid() or not idle.call():
 		_idle_for = 0.0
@@ -120,12 +120,10 @@ func _process(delta: float) -> void:
 	var cold_screens := _cold_screens()
 	if scene.is_empty() and cold_screens.is_empty(): return
 	StartupTrace.note("scene_prewarm.load")
-	var loader := Thread.new()
-	Reaper.ensure()
-	# A static function and copies of the paths: no node crosses to the worker.
-	if loader.start(Callable(get_script(), "_load_all").bind(scene, cold_screens)) != OK: return
-	_loader = loader
-	_loading = scene
+	_scene = scene
+	if not scene.is_empty(): _asked.append(scene)
+	_asked.append_array(cold_screens)
+	for path: String in _asked: LazyScripts.request(path)
 
 ## The scene of the first chapter offered that is still cold, or "".
 func _next_scene() -> String:
@@ -139,31 +137,18 @@ func _next_scene() -> String:
 func _cold_screens() -> Array:
 	var result: Array = []
 	for path: Variant in screens:
-		if path is String and not _held_screens.has(path) and ResourceLoader.exists(path) and not ResourceLoader.has_cached(path): result.append(path)
+		if path is String and not _held_screens.has(path) and not result.has(path) and ResourceLoader.exists(path) and not ResourceLoader.has_cached(path): result.append(path)
 	return result
 
-## Runs on the worker.
-static func _load(path: String) -> Resource:
-	return ResourceLoader.load(path)
-
-## Runs on the worker: the scene ("" for none) first, then the screens.
-## {"scene": the scene or null, "screens": {path: script}}.
-static func _load_all(path: String, screen_paths: Array) -> Dictionary:
-	var loaded := {"scene": _load(path) if not path.is_empty() else null, "screens": {}}
-	for screen: String in screen_paths:
-		var script := ResourceLoader.load(screen)
-		if script != null: loaded.screens[screen] = script
-	return loaded
-
-## Joins the worker and holds what it loaded.
+## Takes what the loader loaded and holds it.
 func _take() -> void:
 	StartupTrace.note("scene_prewarm.take")
-	var loaded: Variant = _loader.wait_to_finish()
-	_loader = null
-	var scene: Variant = loaded.get("scene") if loaded is Dictionary else null
-	var screens_loaded: Variant = loaded.get("screens") if loaded is Dictionary else null
-	if scene is PackedScene: _held[_loading] = scene
-	if screens_loaded is Dictionary: _held_screens.merge(screens_loaded)
-	if scene is PackedScene or not _held_screens.is_empty():
-		SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release"))
-	_loading = ""
+	for path: String in _asked:
+		var loaded: Variant = LazyScripts.take(path)
+		if path == _scene:
+			if loaded is PackedScene: _held[path] = loaded
+		elif loaded != null: _held_screens[path] = loaded
+	_asked.clear()
+	_scene = ""
+	if not _held.is_empty() or not _held_screens.is_empty():
+		SessionRelease.on_exit(Callable(LazyScripts.fetch(SCRIPT_PATH), "release"))

@@ -32,7 +32,7 @@ const SafeArea = preload("res://presentation/safe_area.gd")
 const ReplayLoadingBar = preload("res://presentation/replay_loading_bar.gd")
 const UpdateGate = preload("res://presentation/update_gate_screen.gd")
 const WhenLabel = preload("res://presentation/when_label.gd")
-const SharedReplayView = preload("res://presentation/shared_replay_view.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SharedReplayLaunch = preload("res://presentation/shared_replay_launch.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const RoomStages = preload("res://services/room_stages.gd")
@@ -1741,7 +1741,7 @@ func _fetch_missing_shared_photos(key: String) -> void:
 func _fetch_shared_room_photos(key: String, missing_only: bool) -> Dictionary:
 	if _shared_photo_sync or host.shared_replays == null or not host._relay_identity().ready or not key.begins_with("chapter:"): return {"fetched":0,"error":""}
 	var owner: Dictionary = host._relay_identity()
-	var session := SharedReplayView.ReadSession.new(host.api, host._relay_identity)
+	var session: RefCounted = LazyScripts.fetch(SharedReplayLaunch.VIEW_PATH).ReadSession.new(host.api, host._relay_identity)
 	session.photo_context_factory = host._room_context_factory()
 	var targets: Array = []
 	for entry: Dictionary in host.shared_replays.local_entries(key):

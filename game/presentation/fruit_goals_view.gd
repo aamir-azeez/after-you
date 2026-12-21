@@ -11,6 +11,7 @@ extends RefCounted
 ## closes them again.
 ## Pure drawing: presentation/fruits_page.gd gives it the card's column (already
 ## empty) and the data; it keeps nothing. Its only input is the link.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
@@ -119,7 +120,7 @@ static func _badge(id: String, paid: bool) -> Control:
 
 static func _art(id: String) -> Texture2D:
 	var path := ART_DIR + id + ".png"
-	return load(path) as Texture2D if ResourceLoader.exists(path) else null
+	return LazyScripts.fetch(path) as Texture2D if ResourceLoader.exists(path) else null
 
 ## A goal's progress: a dot per step up to DOTS_MAX steps, else a bar as wide as those dots.
 static func _steps(count: int, progress: int) -> Control:

@@ -39,6 +39,7 @@ extends HBoxContainer
 ## the bubble and ends with it, and the faces card is on its own canvas layer
 ## under the pill, closed when the pill leaves the tree. Under Reduce motion a
 ## bubble just appears and stays still.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Store = preload("res://services/end_reaction_store.gd")
@@ -102,7 +103,7 @@ static func attach(container: Node, value: Dictionary) -> Control:
 	if not is_instance_valid(container): return null
 	var friend: Dictionary = value.get("friend", {}) if value.get("friend") is Dictionary else {}
 	if not bool(value.get("pick", false)) and not Store.is_face(value.get("locked")) and not Store.is_face(friend.get("face")): return null
-	var row: Control = load(SCRIPT_PATH).new()
+	var row: Control = LazyScripts.fetch(SCRIPT_PATH).new()
 	# A status line just above (the friend's presence) joins the row, so the two
 	# share one line: status on one side, the React pill on the other.
 	var status := _status_above(container)
@@ -816,14 +817,14 @@ class FacesCard extends CanvasLayer:
 		close_button.add_child(Cross.new())
 		close_button.pressed.connect(close)
 		header.add_child(close_button)
-		slot_faces = load(SCRIPT_PATH).offered_slots(row.context)
-		var packs: Array = load(SCRIPT_PATH).offered_packs(row.context) if slot_faces.is_empty() else []
+		slot_faces = LazyScripts.fetch(SCRIPT_PATH).offered_slots(row.context)
+		var packs: Array = LazyScripts.fetch(SCRIPT_PATH).offered_packs(row.context) if slot_faces.is_empty() else []
 		if not packs.is_empty(): stack.add_child(_tab_strip(packs))
 		grid = GridContainer.new()
 		grid.name = "ReactionGrid"
 		# The slots draw 3 x 2 (Wardrobe board, the React card), four open places
 		# 2 x 2, five 3 and 2; the free faces 4 x 2.
-		grid.columns = 4 if slot_faces.is_empty() else load(SCRIPT_PATH).slot_columns(slot_faces.size())
+		grid.columns = 4 if slot_faces.is_empty() else LazyScripts.fetch(SCRIPT_PATH).slot_columns(slot_faces.size())
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 8)
 		stack.add_child(grid)

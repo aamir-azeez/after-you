@@ -22,6 +22,7 @@ extends RefCounted
 ##
 ## Export this run: while the last capabilities read said this player may export runs
 ## (run_export_version, the owner only), Replays offers it. Kept so a launch knows it at once.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
@@ -53,7 +54,7 @@ var generation := 0
 var _scopes: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/tester_switches.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/tester_switches.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

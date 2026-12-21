@@ -9,6 +9,7 @@ extends RefCounted
 ## "category_<id>"), so code and tests find a row with find_child(id) whatever
 ## its wording. Row and tile text is drawn by labels inside the control, which
 ## ignore the mouse, so the whole row or tile is one touch target.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
@@ -650,7 +651,7 @@ static func _knob(color: Color, side: int) -> Texture2D:
 		knob.height = side
 		_knobs[key] = knob
 		# GPU textures kept in a static: let them go before the renderer stops.
-		SessionRelease.on_exit(Callable(load("res://presentation/settings_kit.gd"), "release_cached"))
+		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/settings_kit.gd"), "release_cached"))
 	return _knobs[key]
 
 ## Lets go of the kept knobs (SessionRelease calls this at shutdown).

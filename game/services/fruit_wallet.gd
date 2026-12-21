@@ -36,6 +36,7 @@ extends RefCounted
 ## Every value read from the file or a server reply is checked; anything that
 ## fails is dropped, and a file that cannot be read reads as empty (the client
 ## then reads the wallet again: needs_read).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 
@@ -71,7 +72,7 @@ var _scopes: Dictionary = {}
 var _unkept: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/fruit_wallet.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/fruit_wallet.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

@@ -13,6 +13,7 @@ extends RefCounted
 ## a second start of that turn is still a slip. The room moves both phones
 ## back to stage 1; the friend's phone shows the same failure card once and
 ## reads the slip for Replays.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardRoomClient = preload("res://services/hard_room_client.gd")
 const TurnTries = preload("res://services/turn_tries.gd")
@@ -31,14 +32,14 @@ var read_failed := false
 var _owed: Dictionary = {}
 
 static func solo(key: String, marks_path: String = HardMode.MARKS_PATH) -> RefCounted:
-	var run: RefCounted = load("res://services/hard_run.gd").new()
+	var run: RefCounted = LazyScripts.fetch("res://services/hard_run.gd").new()
 	run.chapter_key = key
 	run.store = HardMode.new(marks_path)
 	return run
 
 ## A room screen's run: active() only while its room is a hard room.
 static func for_room(online: RefCounted, marks_path: String = HardMode.MARKS_PATH) -> RefCounted:
-	var run: RefCounted = load("res://services/hard_run.gd").new()
+	var run: RefCounted = LazyScripts.fetch("res://services/hard_run.gd").new()
 	run.together = true
 	run.session = online
 	run.store = HardMode.new(marks_path)

@@ -29,6 +29,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## its style's kind, else a raft's): its keel under the water's surface by its
 ## draft, its deck clear of it all through its bob. The root is the only part
 ## that changes, so it is the one moving part.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -104,7 +105,7 @@ static func icon_basis(item_style: String) -> Basis:
 
 ## An item in `item_style` under `parent`, at `at` until the first present.
 static func build(item_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/carried_item.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/carried_item.gd").new()
 	piece._make(item_style if item_style in STYLES else "parcel", at, parent, options)
 	return piece
 

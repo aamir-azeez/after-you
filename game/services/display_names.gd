@@ -12,6 +12,7 @@ extends RefCounted
 ## Everything is kept per server and player (a scope), in one small file. One
 ## shared instance (shared()) backs every screen; tests make their own with a
 ## path of their choosing and may install it with use_shared().
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const Usernames = preload("res://services/usernames.gd")
@@ -46,7 +47,7 @@ var path := PATH
 var _scopes: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/display_names.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/display_names.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

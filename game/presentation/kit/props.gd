@@ -10,6 +10,7 @@ extends RefCounted
 ## "rot" (degrees about Y), and kind-specific fields. Line kinds (fence, hedge,
 ## row) take "from" and "to" instead of "at".
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
@@ -1059,7 +1060,7 @@ static func _falls_material() -> ShaderMaterial:
 	if _falls_look != null: return _falls_look
 	_falls_look = ShaderMaterial.new()
 	_falls_look.shader = FALLS_WATER
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/props.gd"), "release_falls"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/props.gd"), "release_falls"))
 	return _falls_look
 
 ## The same water for a narrow stream (kit/gorge.gd's trickles): sides that stay
@@ -1070,7 +1071,7 @@ static func _stream_material() -> ShaderMaterial:
 	_stream_look.shader = FALLS_WATER
 	_stream_look.set_shader_parameter("edge_reach", 0.14)
 	_stream_look.set_shader_parameter("edge_wave", 0.25)
-	SessionRelease.on_exit(Callable(load("res://presentation/kit/props.gd"), "release_falls"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/props.gd"), "release_falls"))
 	return _stream_look
 
 ## Lets go of the falls' look (SessionRelease, at shutdown).

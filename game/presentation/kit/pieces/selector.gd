@@ -37,6 +37,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## The world passes
 ## "values" (the selector's values in order) and, for a valve, "marks": per
 ## value, how many bands mark it on the dial (0: a bar).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Lever = preload("res://presentation/kit/pieces/lever.gd")
 const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
@@ -118,7 +119,7 @@ var _knob_turn := 0.0
 ## `options`: "owner" ("p0"/"p1"), "values" (its values in order), "marks"
 ## (a valve's bands per value), "id" (names a lamp "Lamp_<id>").
 static func build(selector_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/selector.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/selector.gd").new()
 	piece._make(selector_style if selector_style in LEVER_STYLES + PROPS + WHEELS + [TILLER] else "plain", at, parent, options)
 	return piece
 

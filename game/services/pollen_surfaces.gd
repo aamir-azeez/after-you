@@ -35,6 +35,7 @@ extends RefCounted
 ## store show every part. The server still decides whether each part is on for
 ## the player; on iPhone, Main also hides the shop and Full Journey while the
 ## server says it takes no App Store purchases (services/store_support.gd).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Purchases = preload("res://services/purchases.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const StoreSupport = preload("res://services/store_support.gd")
@@ -54,7 +55,7 @@ static func for_configuration(configuration: Dictionary) -> RefCounted:
 	var sells := not Purchases.paid_content_hidden(configuration)
 	var mode := str(configuration.get("purchase_mode", ""))
 	var store := mode in ["google_play", "app_store"] and Purchases.store_enabled(configuration) and not str(configuration.get("revenuecat_public_key", "")).is_empty()
-	var surfaces: RefCounted = load(PATH).new(sells, store)
+	var surfaces: RefCounted = LazyScripts.fetch(PATH).new(sells, store)
 	if sells and PlatformSupport.is_ios(): surfaces._held = func() -> bool: return StoreSupport.shared().hides_paid()
 	return surfaces
 
@@ -71,7 +72,7 @@ static func shared() -> RefCounted:
 ## Tests pick a build: true sells, false sells nothing, null reads the configuration again;
 ## `build_bundles` also sells Pollen bundles.
 static func set_shared_for_tests(build_sells: Variant, build_bundles: bool = false) -> void:
-	_shared = null if build_sells == null else load(PATH).new(bool(build_sells), build_bundles)
+	_shared = null if build_sells == null else LazyScripts.fetch(PATH).new(bool(build_sells), build_bundles)
 
 func earning_visible() -> bool:
 	return true

@@ -17,6 +17,7 @@ extends RefCounted
 ## A row shown from here still opens through the authorized capabilities read,
 ## made when the player taps it (Main._show_duels), so nothing is ever used on
 ## this answer alone.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 
@@ -40,7 +41,7 @@ var path := PATH
 var _servers: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/server_switches.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/server_switches.gd").new()
 	return _shared
 
 ## Installs a store as the shared one (tests), or clears it with null.

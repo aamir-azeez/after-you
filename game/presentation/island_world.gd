@@ -13,6 +13,7 @@ signal teetered(spirit: String)
 signal mechanism_moving(kind: String, id: String, direction: int)
 ## Visuals consume simulation snapshots. No gameplay state is owned here.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
@@ -526,7 +527,7 @@ func show_keepsake_landmark(stage_id: String) -> void:
 	cylinder(0.43,0.16,Color("a8a38a"),Vector3(0,0.08,0),keepsake_landmark)
 	var prop := Node3D.new()
 	prop.name = "Keepsake_" + str(descriptor.family).replace("-", "_")
-	var builder: RefCounted = load(str(home.keepsake.builder)).new()
+	var builder: RefCounted = LazyScripts.fetch(str(home.keepsake.builder)).new()
 	builder.build(prop, {})
 	prop.position.y = 0.17
 	# Home's keepsakes are drawn large; the corner shows one as small as it fits.

@@ -24,6 +24,7 @@ extends Control
 ## Under Reduce motion it fades in over REDUCED_FADE seconds straight into the
 ## final pose, the view drawn once. Everything is made once when it opens and
 ## freed with it; while it moves it asks the frame policy for full rate.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -132,7 +133,7 @@ static func show_next(parent: Control, owner: String, reduced_motion: bool) -> C
 static func open(parent: Control, confirmed: Dictionary, reduced_motion: bool) -> Control:
 	var kind := Placings.tier(int(confirmed.get("rank", 0)))
 	if kind.is_empty(): return null
-	var made: Control = load("res://presentation/leaderboard_celebration.gd").new()
+	var made: Control = LazyScripts.fetch("res://presentation/leaderboard_celebration.gd").new()
 	made.placing = confirmed.duplicate(true)
 	made.tier = kind
 	made.reduced = reduced_motion

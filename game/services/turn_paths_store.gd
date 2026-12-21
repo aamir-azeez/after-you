@@ -4,6 +4,7 @@ extends RefCounted
 ## through atomic_file.gd, the newest MAX_FILES kept. A restart then opens a
 ## fog cover's history without reading or simulating the stage's turns again.
 ## journey_proofs.gd attaches it beside the memory traces. Drawing only.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
 const SUFFIX := ".paths"
@@ -17,8 +18,8 @@ static func attach(folder: String) -> void:
 	_lock.lock()
 	_folder = folder
 	_lock.unlock()
-	TurnPaths.persist = Callable(load("res://services/turn_paths_store.gd"), "save")
-	TurnPaths.restore = Callable(load("res://services/turn_paths_store.gd"), "read")
+	TurnPaths.persist = Callable(LazyScripts.fetch("res://services/turn_paths_store.gd"), "save")
+	TurnPaths.restore = Callable(LazyScripts.fetch("res://services/turn_paths_store.gd"), "read")
 
 ## Stops persisting (tests).
 static func detach() -> void:

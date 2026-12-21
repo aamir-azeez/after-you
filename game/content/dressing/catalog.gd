@@ -38,6 +38,7 @@ extends RefCounted
 ## tests/test_dressing_lint.gd checks every prop against every route, pad,
 ## lever, goal, start and drop, including the camera's view of them.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Styles = preload("res://content/dressing/prop_styles.gd")
 const Themes = preload("res://content/dressing/themes.gd")
@@ -59,7 +60,7 @@ static func _files() -> Dictionary:
 	var result: Dictionary = {}
 	for key: String in Index.keys():
 		var path: String = Index.data(key).dressing
-		if not path.is_empty(): result[key] = load(path)
+		if not path.is_empty(): result[key] = LazyScripts.fetch(path)
 	result.make_read_only()
 	return result
 

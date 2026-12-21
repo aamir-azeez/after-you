@@ -16,6 +16,7 @@ extends RefCounted
 ##            width] m, the walking top at "at" y, standing on piles that run
 ##            down to "bed" (m, default -0.6) under the origin.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Surfaces = preload("res://presentation/kit/surfaces.gd")
@@ -33,7 +34,7 @@ static func standing(spec: Dictionary) -> Dictionary:
 	var path := ENDINGS % str(spec.get("ending", ""))
 	if not ResourceLoader.exists(path): return {}
 	var found: Dictionary = {}
-	var data: Variant = (load(path) as Script).get_script_constant_map().get("DATA", {})
+	var data: Variant = (LazyScripts.fetch(path) as Script).get_script_constant_map().get("DATA", {})
 	if not data is Dictionary: return found
 	for id: String in data.get("props", {}):
 		var prop: Dictionary = data.props[id]

@@ -6,6 +6,7 @@ extends RefCounted
 ## once, before the next list read confirms it.
 ##
 ## One shared instance (shared()) backs every screen; tests make their own.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const DisplayNames = preload("res://services/display_names.gd")
@@ -26,7 +27,7 @@ var _scopes: Dictionary = {}
 var _hints: Dictionary = {}
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/friend_roster.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/friend_roster.gd").new()
 	return _shared
 
 static func use_shared(store: RefCounted) -> void:

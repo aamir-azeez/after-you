@@ -1,4 +1,5 @@
 extends Node3D
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const SoloTally = preload("res://services/solo_tally.gd")
@@ -26,7 +27,9 @@ const LocalSave = preload("res://services/local_save.gd")
 const Typed = preload("res://services/typed_values.gd")
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
-const RelayOnline = preload("res://services/relay_online_session.gd")
+## The online session (relay_online_session.gd and what it brings, about a tenth of
+## the boot script bytes): asked of the loader's queue once Home shows, never with Home.
+const RELAY_ONLINE := "res://services/relay_online_session.gd"
 ## The chapter screen, loaded when a chapter or room opens (behind its card),
 ## never with Home: it brings most of the chapter code with it.
 const RELAY_PREVIEW := "res://relay_preview.gd"
@@ -142,7 +145,7 @@ const ScenePrewarm = preload("res://services/scene_prewarm.gd")
 ## Screens Home opens on a tap, loaded then rather than at boot (services/lazy_scripts.gd),
 ## most likely first: the scene prewarm loads them on its worker once Home is idle.
 const LAZY_SCREENS := [RELAY_PREVIEW, RoomHubFlow.ROOM_HUB_SCREEN_PATH, FriendsFlow.FRIENDS_SCREEN_PATH, DuelsFlow.DUELS_SCREEN_PATH,
-	WardrobeFlow.PAGE_PATH, PollenStoreFlow.PAGE_PATH, PollenPlayFlow.PAGE_PATH]
+	WardrobeFlow.PAGE_PATH, PollenStoreFlow.PAGE_PATH, PollenPlayFlow.PAGE_PATH, ReplaysFlow.SharedReplayLaunch.VIEW_PATH]
 ## What's new: this version's notes have not been opened since an update.
 var _whats_new_unseen := false
 var _whats_new_card: Control
@@ -308,6 +311,8 @@ var identity_restart_required := false
 var application_backgrounded := false
 var lifecycle_generation := 0
 var relay_session: RefCounted
+## The online session's script once loaded (_relay_online_script).
+var _relay_online: Script
 var relay_child: Node3D
 var relay_identity_epoch := 0
 var deleted_identity_owner := ""
@@ -348,7 +353,7 @@ var update_gate_open_url: Callable
 func _init() -> void:
 	# main.tscn, its scripts and this node are loaded (services/startup_trace.gd).
 	StartupTrace.mark("main_loaded")
-	# Home's keepsake builders load on a worker while Main starts (home_keepsake_layer.gd).
+	# Home's keepsake builders load on the loader's queue while Main starts (home_keepsake_layer.gd).
 	HomeKeepsakeLayer.prefetch_builders()
 
 func _ready() -> void:
@@ -519,6 +524,9 @@ func _ready() -> void:
 	_apply_settings()
 	_show_home()
 	StartupTrace.mark("home_shown")
+	# Then the online session, which the capabilities read soon after: asked any earlier, its
+	# load holds the one loader while Home's own loads wait for it (startup-ab: +1 s to home_shown).
+	if DisplayServer.get_name() != "headless": LazyScripts.request(RELAY_ONLINE)
 	# Home shows at once; the update screen replaces it if the answer says so.
 	app_status = AppStatus.new()
 	app_status.base_url = api.base_url
@@ -877,6 +885,11 @@ func _wardrobe_offered() -> bool:
 ## Play waits for it instead of running out (until_capabilities_read).
 func _read_capabilities_now() -> Variant:
 	if _names_scope().is_empty(): return null
+	# The session's script may still load ahead (services/lazy_scripts.gd): frames keep coming meanwhile.
+	if relay_session == null and _relay_online == null:
+		var script: Script = await LazyScripts.arrive(RELAY_ONLINE)
+		if _relay_online == null: _relay_online = script
+		if _names_scope().is_empty(): return null
 	ensure_relay_session()
 	if relay_session.busy(): return null
 	return await relay_session.load_capabilities(func() -> bool: return true)
@@ -1126,7 +1139,7 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 		opening.cancel()
 		_toast(PlayerCopy.REPLAY_COULD_NOT_OPEN)
 		return
-	var relay_preview: GDScript = load(RELAY_PREVIEW)
+	var relay_preview: GDScript = LazyScripts.fetch(RELAY_PREVIEW)
 	relay_preview.request_staged_build(scene)
 	relay_preview.request_letter_unlocks(_chapter_unlocks)
 	# Every open says whether it is a hard one, so none is left for a later open.
@@ -1176,7 +1189,7 @@ func _open_photo_transfer() -> void:
 		_toast(PlayerCopy.MAIN_27C2299C47EE)
 		return
 	if is_instance_valid(photo_transfer_child): return
-	var screen: Script=load("res://presentation/photo_transfer_screen.gd")
+	var screen: Script=LazyScripts.fetch("res://presentation/photo_transfer_screen.gd")
 	if screen==null: _toast(PlayerCopy.MAIN_E595640A21FC); return
 	lifecycle_generation+=1
 	mode="photo_transfer"
@@ -1256,7 +1269,7 @@ func _carry_solo_time() -> void:
 	if tally.carried() or saves.read_only: return
 	var paths: Array[String] = []
 	for key: String in ChapterRegistry.keys():
-		var path := str(ChapterRegistry.descriptor(key).get("local_path", ""))
+		var path := ChapterRegistry.local_path(key)
 		if not path.is_empty() and not path in paths: paths.append(path)
 	tally.carry_saved(not saves.fresh, paths)
 
@@ -1892,7 +1905,8 @@ func _relay_identity() -> Dictionary:
 func _new_relay_session() -> RefCounted:
 	if shared_replays == null: shared_replays = SharedReplays.new(api,_relay_identity)
 	_wire_shared_history()
-	var session := RelayOnline.new(api,_relay_identity)
+	if _relay_online == null: _relay_online = LazyScripts.take(RELAY_ONLINE)
+	var session: RefCounted = _relay_online.new(api,_relay_identity)
 	# A join carries the chapters open to this player (services/chapter_unlocks.gd).
 	session.join_unlocks = _chapter_unlocks
 	session.accepted_pair_cache = shared_replays.cache_accepted_receipt
@@ -2006,7 +2020,7 @@ func _enter_online_relay() -> void:
 	_set_world_visible(false)
 	ui.visible = false
 	soundscape.set_covered(true)
-	relay_child = load(RELAY_PREVIEW).new()
+	relay_child = LazyScripts.fetch(RELAY_PREVIEW).new()
 	relay_child.chapter_key = relay_session.chapter_key()
 	relay_child.online_session = relay_session
 	relay_child.letter_unlocks = _chapter_unlocks

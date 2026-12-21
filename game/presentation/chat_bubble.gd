@@ -5,6 +5,7 @@ extends Control
 ## (pop, following the pip) and by the status in the room list (tail to the left,
 ## drawn once). Presentation only; its pop is a short scale tween that Reduce motion
 ## skips, and nothing runs per frame except a following bubble.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const Art = preload("res://presentation/empty_state_art.gd")
 var _font: FontVariation
@@ -44,7 +45,7 @@ var _text_size := Vector2.ZERO
 func _nunito() -> FontVariation:
 	if _font == null:
 		_font = FontVariation.new()
-		_font.base_font = load("res://assets/fonts/nunito.ttf")
+		_font.base_font = LazyScripts.fetch("res://assets/fonts/nunito.ttf")
 		_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600.0}
 	return _font
 
@@ -56,7 +57,7 @@ static func glue_numbers(line: String) -> String:
 	return out.sub(line, "\u00A0", true)
 
 static func make(line: String, spirit_color: String, tail_kind: int = TAIL_DOWN, size_px: int = 26) -> Control:
-	var bubble = load(SCRIPT_PATH).new()
+	var bubble = LazyScripts.fetch(SCRIPT_PATH).new()
 	bubble.text = glue_numbers(line)
 	bubble.color = spirit_color
 	bubble.tail = tail_kind

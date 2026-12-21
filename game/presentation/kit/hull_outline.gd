@@ -8,6 +8,7 @@ extends RefCounted
 ## Cheap by build: an outline is worked out once per mesh set and slice (cached), never per frame; the texture is made
 ## once (BINS x ROWS bytes x 4) and changes only when a new outline first appears. Empty when there is nothing to cut
 ## (the foam then falls back to its rounded ring).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 ## Distances a row holds, round the cut, and rows (outlines) the texture holds.
 const BINS := 64
@@ -38,7 +39,7 @@ static func texture() -> ImageTexture:
 	if _texture == null:
 		_image = Image.create_empty(BINS, ROWS, false, Image.FORMAT_RGBA8)
 		_texture = ImageTexture.create_from_image(_image)
-		SessionRelease.on_exit(Callable(load("res://presentation/kit/hull_outline.gd"), "release_cached"))
+		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/hull_outline.gd"), "release_cached"))
 	return _texture
 
 ## Lets go of the texture and the cut outlines (SessionRelease calls this at shutdown).

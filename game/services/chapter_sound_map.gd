@@ -13,6 +13,7 @@ extends RefCounted
 ## lacks the field) the events alone decide, as before.
 ## Cue names and their sounds are services/sound_cues.gd.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 ## A chapter's own cues and water levels are in its descriptor
 ## (content/chapters/index.gd).
@@ -367,7 +368,7 @@ static func _ramp_poses(chapter_key: String, state: Dictionary) -> Dictionary:
 		var chapter := Index.data(chapter_key)
 		var path := str(chapter.get("water", "")) if BigChange.is_big("ramp", chapter_key) else ""
 		if path.is_empty(): RampRules.learn(chapter_key, NO_TABLE, NO_TABLE)
-		else: RampRules.learn(chapter_key, Registry.definition(chapter_key), load(path).DATA)
+		else: RampRules.learn(chapter_key, Registry.definition(chapter_key), LazyScripts.fetch(path).DATA)
 	return RampRules.poses(chapter_key, state)
 
 ## The memory spirit fell further since the last tick than any walk can

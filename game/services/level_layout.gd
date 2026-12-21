@@ -33,6 +33,7 @@ extends RefCounted
 ## "item_spots" (kind "item_spots" in spots()), the stage's "item_starts" and
 ## "current_legs", and "hands" on a crossing that needs both hands
 ## (core/physical/carried_items.gd); the level graph and the map read them.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Families = preload("res://services/chapter_families.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -50,7 +51,7 @@ static func for_key(key: String, stage_id: String, level: Dictionary = {}) -> Di
 static func plan(family: String, level: Dictionary, stage_id: String) -> Dictionary:
 	var script := str(Families.row(family).get("layout", ""))
 	if script.is_empty() or not stage_id in stage_ids(level): return {}
-	return load(script).plan(level, stage_id)
+	return LazyScripts.fetch(script).plan(level, stage_id)
 
 ## Whether `family` describes its stages as plans.
 static func has_layout(family: String) -> bool:

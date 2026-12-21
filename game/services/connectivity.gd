@@ -22,6 +22,7 @@ signal changed(online: bool)
 
 enum State { UNKNOWN, ONLINE, OFFLINE }
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 ## Failures in a row before the phone reads as offline.
 const OFFLINE_AFTER := 3
 ## Engine results that mean the server was never reached (HTTPRequest.Result).
@@ -36,7 +37,7 @@ var _failures := 0
 var probe: Callable
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/connectivity.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/connectivity.gd").new()
 	return _shared
 
 ## Installs one as the shared one (tests, captures), or clears it with null.

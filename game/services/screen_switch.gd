@@ -18,6 +18,7 @@ extends Node
 ##
 ## Home's scene is kept loaded for the session, so going back to Home never
 ## loads and compiles main.tscn again in the frame of the tap.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const NODE_NAME := "ScreenSwitch"
 const SCRIPT_PATH := "res://services/screen_switch.gd"
 const HOME_SCENE := "res://main.tscn"
@@ -51,11 +52,12 @@ static func to_packed(tree: SceneTree, packed: PackedScene) -> Error:
 	if result == OK: release(previous)
 	return result
 
-## change_scene_to_file through to_packed. A scene that does not load is left
-## to the engine's own call, which reports it as before.
+## change_scene_to_file through to_packed, loaded through the one loader
+## (services/lazy_scripts.gd). A scene that does not load (the loader has
+## reported why) changes nothing, as the engine's call did.
 static func to_file(tree: SceneTree, path: String) -> Error:
-	var packed := home_scene() if path == HOME_SCENE else load(path) as PackedScene
-	if packed == null: return tree.change_scene_to_file(path)
+	var packed := home_scene() if path == HOME_SCENE else LazyScripts.fetch(path) as PackedScene
+	if packed == null: return ERR_CANT_OPEN
 	return to_packed(tree, packed)
 
 ## Back to Home.
@@ -64,7 +66,7 @@ static func to_home(tree: SceneTree) -> Error:
 
 ## Home's scene, loaded once a session.
 static func home_scene() -> PackedScene:
-	if _home == null: _home = load(HOME_SCENE) as PackedScene
+	if _home == null: _home = LazyScripts.fetch(HOME_SCENE) as PackedScene
 	return _home
 
 ## Takes the nodes of a screen that has left the tree and frees them over the
@@ -111,7 +113,7 @@ static func _instance(create: bool = true) -> Node:
 		var waiting: Node = _pending.get_ref()
 		if is_instance_valid(waiting) and not waiting.is_queued_for_deletion(): return waiting
 	if not create: return null
-	var holder: Node = load(SCRIPT_PATH).new()
+	var holder: Node = LazyScripts.fetch(SCRIPT_PATH).new()
 	holder.name = NODE_NAME
 	holder.process_mode = Node.PROCESS_MODE_ALWAYS
 	holder.set_process(false)

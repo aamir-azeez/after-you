@@ -10,6 +10,7 @@ extends Node
 ## function of the requests and the clock (apply), so an ease lands on the same
 ## value however often it is applied. Nothing here picks a clip or a pitch.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 
 const MUSIC := "Music"
@@ -305,7 +306,7 @@ static func _wake() -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree == null or tree.root == null: return
 	if not is_instance_valid(_driver):
-		_driver = load("res://services/audio_mix.gd").new()
+		_driver = LazyScripts.fetch("res://services/audio_mix.gd").new()
 		_driver.name = "AudioMix"
 		tree.root.add_child.call_deferred(_driver)
 	_driver.set_process(true)

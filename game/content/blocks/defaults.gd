@@ -18,6 +18,7 @@ extends RefCounted
 ##   water_levels  a selector block with "water": true, its values in order
 ## A cooperative chapter's hints are its hashed definition's, so it gets none.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Families = preload("res://services/chapter_families.gd")
 const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
@@ -88,7 +89,7 @@ static func source_of(data: Dictionary) -> Dictionary:
 	var named: Array = data.get("block_source", [])
 	var catalog: Array = data.get("definition", [])
 	if named.size() < 2 or catalog.is_empty() or str(named[0]) != str(catalog[0]): return {}
-	var made: Variant = load(str(named[0])).callv(str(named[1]), named.slice(2))
+	var made: Variant = LazyScripts.fetch(str(named[0])).callv(str(named[1]), named.slice(2))
 	return made if made is Dictionary else {}
 
 ## {stage id: {title, hint_a, hint_b}} from each stage's blocks.

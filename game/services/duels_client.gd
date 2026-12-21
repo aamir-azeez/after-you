@@ -42,6 +42,7 @@ extends RefCounted
 ## - give up (backend duels/model.ts giveUp): a running duel's own side carries `give_up`
 ##   {mode ask|leave|none}; one pip's give up ends the duel for the pair at once (the wire name "ask" is
 ##   kept for older apps). A side that gave up carries `gave_up_by`, the slot of the pip who did.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
@@ -89,7 +90,7 @@ static var _room_partners: Dictionary = {}
 
 ## One client per signed-in player, so the pages, Home and Your rooms share it.
 static func shared(api: Node, owner: String) -> RefCounted:
-	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = load("res://services/duels_client.gd").new(api, owner)
+	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = LazyScripts.fetch("res://services/duels_client.gd").new(api, owner)
 	return _shared
 
 func _init(api: Node, owner: String, path: String = SAVE_PATH) -> void:

@@ -11,6 +11,7 @@ extends RefCounted
 ## - The saved files are pruned to the newest KEEP, and the kept textures let
 ##   go, at shutdown (kit/session_release.gd).
 ## - Without a GPU (headless runs) the picture is a blank and is not saved.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const SpiritPreview = preload("res://presentation/kit/spirit_preview.gd")
 const Outfit = preload("res://services/outfit.gd")
@@ -105,4 +106,4 @@ static func _drawn(_key: String, texture: Texture2D, hash: String, done: Callabl
 static func _keep(hash: String, texture: Texture2D) -> void:
 	_memory[hash] = texture
 	while _memory.size() > MEMORY: _memory.erase(_memory.keys()[0])
-	SessionRelease.on_exit(Callable(load(SCRIPT_PATH), "release_cached"))
+	SessionRelease.on_exit(Callable(LazyScripts.fetch(SCRIPT_PATH), "release_cached"))

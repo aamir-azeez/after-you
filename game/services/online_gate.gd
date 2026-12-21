@@ -14,6 +14,7 @@ extends RefCounted
 ##
 ## `changed` fires when the platform part flips; connectivity has its own signal. Main binds the
 ## platform service and the card (platform_games_flow.gd attach).
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ClientIdentity = preload("res://services/client_identity.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 
@@ -34,7 +35,7 @@ var _platform: Node
 var _was_open := true
 
 static func shared() -> RefCounted:
-	if _shared == null: _shared = load("res://services/online_gate.gd").new()
+	if _shared == null: _shared = LazyScripts.fetch("res://services/online_gate.gd").new()
 	return _shared
 
 ## Installs one as the shared one (tests), or clears it with null.

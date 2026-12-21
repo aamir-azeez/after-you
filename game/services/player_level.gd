@@ -8,6 +8,7 @@ extends RefCounted
 ##   level shows. A later read without the part turns it off again.
 ## - XP and the level only grow (a late read never takes them back).
 ## Every value read from a reply is checked; anything that fails is dropped.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 
@@ -30,7 +31,7 @@ var _last: Dictionary = {}
 
 static func shared() -> RefCounted:
 	if _shared == null:
-		_shared = load("res://services/player_level.gd").new()
+		_shared = LazyScripts.fetch("res://services/player_level.gd").new()
 		_shared.use_memory(MEMORY_PATH)
 	return _shared
 

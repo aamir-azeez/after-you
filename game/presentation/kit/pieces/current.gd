@@ -46,6 +46,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## moored at its end, and only a raft that carries its item away for good
 ## (a leg that loses it) fades into the fog. An immediate present snaps it, so
 ## live play, the memory and a replay show it the same.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -146,7 +147,7 @@ var _clock := 0.0
 ## (Callable(Vector3) -> bool, in the parent's space) says where a mark may lie: over open water; an empty one keeps every mark.
 ## `stage` is the stage the legs belong to, read by a bucket's `when` and `stop`.
 static func build(current_style: String, legs: Array, parent: Node3D, keep: Callable = Callable(), stage: Dictionary = {}) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/current.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/current.gd").new()
 	piece._keep = keep
 	piece._stage = stage
 	piece._open = stage.get("pressure_pads", []).any(func(pad: Dictionary) -> bool: return str(pad.get("owner_slot", "")).is_empty())

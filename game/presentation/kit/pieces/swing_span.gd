@@ -17,6 +17,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## so a pip or an item riding it is turned about the pivot with it (shift, new_pieces.gd ride).
 ## It turns at SWING_DEGREES_A_SECOND the way PiecesRules.swing_way says, and rests exactly on
 ## the stop's pose, no overshoot. Presentation only: the snapshot's stop alone decides.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const STYLES := ["plank"]
 const Models = preload("res://presentation/kit/models.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
@@ -43,7 +44,7 @@ var _at := 0
 ## "stops": [rect_cm per stop, the first its rest], "floors": [rect_cm of every floor], "knob":
 ## the capstan's colour, "tiller": whether a tiller works it (default true)}, in `parent` (the terrain).
 static func build(span_style: String, spec: Dictionary, parent: Node3D) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/swing_span.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/swing_span.gd").new()
 	piece._make(span_style if span_style in STYLES else "plank", spec, parent)
 	return piece
 

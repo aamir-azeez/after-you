@@ -1,4 +1,5 @@
 extends RefCounted
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## App adapter: one API owner, durable lobby requests, and one active room.
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
@@ -1651,7 +1652,7 @@ func race_ghost_supported() -> bool:
 
 ## The race ghost's data for this session's player (services/race_ghost.gd), or null while the server has it off.
 func race_ghost() -> RefCounted:
-	return load("res://services/race_ghost.gd").shared(_api, _owner) if race_ghost_supported() and is_instance_valid(_api) and not _owner.is_empty() else null
+	return LazyScripts.fetch("res://services/race_ghost.gd").shared(_api, _owner) if race_ghost_supported() and is_instance_valid(_api) and not _owner.is_empty() else null
 
 ## The server has public duels open (backend PUBLIC_DUELS, duels public routes): the lobby's
 ## Public duels row, Start a duel's Anyone and Settings' switch show only then.

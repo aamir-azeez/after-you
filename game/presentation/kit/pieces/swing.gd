@@ -36,6 +36,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## it, at most MAX_CHASE metres a second. Which tick knocks the pip off, and so
 ## every hash, is the simulation's alone. Presentation only: nothing here
 ## feeds the simulation.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Swings = preload("res://core/physical/swings.gd")
 const STYLES := ["crane_bucket"]
@@ -102,7 +103,7 @@ var _pressed_for: Dictionary = {}
 ## the crane standing at `ground` metres (the floor under its pivot), under
 ## `parent` (the terrain). `_lane_height` is the lane's floor (m).
 static func build(swing_style: String, swing: Dictionary, ground: float, lane_height: float, parent: Node3D) -> RefCounted:
-	var piece: RefCounted = load("res://presentation/kit/pieces/swing.gd").new()
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/swing.gd").new()
 	piece._make(swing_style if swing_style in STYLES else STYLES[0], swing, ground, lane_height, parent)
 	return piece
 

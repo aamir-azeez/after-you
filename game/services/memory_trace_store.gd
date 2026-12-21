@@ -2,6 +2,7 @@ extends RefCounted
 ## Where open turns' checked turns and the worlds they hand the next turn
 ## persist (core/physical/memory_trace.gd): one file per turn, named by its
 ## id's digest, written through atomic_file.gd, the newest MAX_FILES kept. journey_proofs.gd attaches it beside the proofs.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const SUFFIX := ".trace"
@@ -15,8 +16,8 @@ static func attach(folder: String) -> void:
 	_folder = folder
 	_lock.unlock()
 	MemoryTrace._lock.lock()
-	MemoryTrace.persist = Callable(load("res://services/memory_trace_store.gd"), "save")
-	MemoryTrace.restore = Callable(load("res://services/memory_trace_store.gd"), "read")
+	MemoryTrace.persist = Callable(LazyScripts.fetch("res://services/memory_trace_store.gd"), "save")
+	MemoryTrace.restore = Callable(LazyScripts.fetch("res://services/memory_trace_store.gd"), "read")
 	MemoryTrace._lock.unlock()
 
 ## Stops persisting (tests).

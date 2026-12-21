@@ -1,4 +1,5 @@
 extends RefCounted
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 ## Participant-bound replay cache. All remote work is GET-only. The active room,
@@ -1013,7 +1014,7 @@ static func _valid_room(room: Variant, owner: String) -> bool:
 ## verdict; a success is remembered as verify_entry remembers it, so the cache
 ## check that follows does not replay it again. Frames keep drawing meanwhile.
 static func _verify_on_worker(entry: Dictionary, owner: String) -> bool:
-	return Typed.equal(await Reaper.run(Callable(load("res://services/shared_replay_collection.gd"), "verify_entry").bind(entry.duplicate(true), owner), true), true)
+	return Typed.equal(await Reaper.run(Callable(LazyScripts.fetch("res://services/shared_replay_collection.gd"), "verify_entry").bind(entry.duplicate(true), owner), true), true)
 
 static func verify_entry(entry: Variant, owner: String) -> bool:
 	if not Coordinator._pair_bounded(entry) or not entry is Dictionary or entry.size() != 3 or not Typed.equal(entry.get("schema_version"), 1) or not _valid_room(entry.get("room"), owner) or not entry.get("pair") is Dictionary or entry.room.guest_id == null: return false

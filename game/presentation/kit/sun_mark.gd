@@ -8,6 +8,7 @@ extends Control
 ## same on every surface. It draws once per resize, never per frame, and takes
 ## no input.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const LINE := "line"
 const ART := "art"
 ## The art sun's middle, rim and rays (warm, never the Pollen grain's own colours).
@@ -24,7 +25,7 @@ var ink := Color.WHITE
 
 ## A sun `side` pixels square: `kind` LINE (in `colour`) or ART.
 static func make(side: float, kind: String = LINE, colour: Color = Color.WHITE) -> Control:
-	var mark: Control = load("res://presentation/kit/sun_mark.gd").new()
+	var mark: Control = LazyScripts.fetch("res://presentation/kit/sun_mark.gd").new()
 	mark.name = "SunMark"
 	mark.style = kind
 	mark.ink = colour

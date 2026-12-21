@@ -1,6 +1,7 @@
 extends Node
 ## Ephemeral authenticated reviewer verification. Never writes an unlock or identity.
 
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Secrets = preload("res://services/secure_store.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -19,7 +20,7 @@ var _backgrounded := false
 static func shared(tree: SceneTree) -> Node:
 	var current: Node = _shared.get_ref() if _shared != null else null
 	if is_instance_valid(current): return current
-	current = load("res://services/review_access.gd").new()
+	current = LazyScripts.fetch("res://services/review_access.gd").new()
 	_shared = weakref(current)
 	tree.root.add_child(current)
 	return current

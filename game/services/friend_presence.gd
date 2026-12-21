@@ -1,6 +1,7 @@
 extends Node
 ## Ephemeral room-private presence, independent of gameplay transport and journals.
 signal changed
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Api = preload("res://services/rooms_api.gd")
 const PollBackoff = preload("res://services/poll_backoff.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -40,7 +41,7 @@ static func shared(tree: SceneTree) -> Node:
 	var existing := tree.root.get_node_or_null(SINGLETON_NAME)
 	if existing == null and tree.root.has_meta(SINGLETON_NAME): existing = tree.root.get_meta(SINGLETON_NAME)
 	if existing != null: return existing
-	var service: Node = load("res://services/friend_presence.gd").new()
+	var service: Node = LazyScripts.fetch("res://services/friend_presence.gd").new()
 	service.name = SINGLETON_NAME
 	tree.root.set_meta(SINGLETON_NAME, service)
 	tree.root.add_child.call_deferred(service)
