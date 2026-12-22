@@ -1126,13 +1126,10 @@ static func _windmill(root: Node3D, s: float) -> void:
 	root.add_child(sails)
 	Models.moving(path, "marsh_windmill_sails", LANDMARK_COLORS, sails, false).scale = Vector3.ONE * s
 
-## A red post box on a timber post: a slot across its front and a little## pitched roof.
+## A rounded red post box on a timber post, its flag up (models/office_bits.py).
 static func _post_box(root: Node3D, s: float) -> void:
-	_box(Vector3(0.07, 0.71, 0.07) * s, TIMBER_DARK, Vector3(0, 0.355 * s, 0), root)
-	_box(Vector3(0.3, 0.34, 0.24) * s, Color("c0483c"), Vector3(0, 0.89 * s, 0), root)
-	_box(Vector3(0.18 * s, 0.03 * s, 0.24 * s + STANDOFF * 2.0), Color("3c1e1a"), Vector3(0, 0.96 * s, 0), root)
-	var roof := Primitives.mesh_node(Primitives.shared_mesh("prism", 0.36 * s, 0.12 * s, 0.3 * s), _m(Color("96382f")), Vector3(0, 1.12 * s + STANDOFF, 0), root)
-	roof.name = "PostBoxRoof"
+	_model(root, "office_bits", "post_box", {"post": TIMBER_DARK, "box": Color("cf4f41"), "trim": Color("96382f"),
+		"dark": Color("3c1e1a"), "flag": Color("f0c35a")}, Vector3.ONE * s)
 
 const REED := Color("6f8a56")
 const REED_DARK := Color("586f45")
@@ -1158,17 +1155,13 @@ static func _reeds(root: Node3D, s: float, seed: int) -> void:
 		var blade := _box(Vector3(0.05, 0.36, 0.008) * s, REED_DARK, Vector3(side * 0.05 * s, 0.17 * s, 0.02 * s), root)
 		blade.rotation = Vector3(0, side * 0.6, side * 0.35)
 
-## A small timber desk with the post office's red ink pad and a stack of
-## forms. The stamp itself is Fog Marsh's ending's own, which comes down on it.
+## A sturdy timber desk with the post office's red ink pad and a stack of
+## forms (models/office_bits.py; the middle of its top stays clear, where the
+## pipsport rests, socket.gd DESK_TOP). The stamp itself is Fog Marsh's
+## ending's own, which comes down on it.
 static func _stamp_desk(root: Node3D, s: float) -> void:
-	_box(Vector3(0.72, 0.05, 0.44) * s, TIMBER_LIGHT, Vector3(0, 0.66 * s, 0), root)
-	for x: float in [-0.31, 0.31]:
-		for z: float in [-0.18, 0.18]: _box(Vector3(0.05, 0.625, 0.05) * s, TIMBER, Vector3(x * s, 0.3125 * s, z * s), root)
-	_box(Vector3(0.66, 0.16, 0.03) * s, TIMBER, Vector3(0, 0.55 * s, -0.15 * s), root)
-	# The middle of the top stays clear: the pipsport rests there (socket.gd DESK_TOP), whichever way the desk faces.
-	_box(Vector3(0.14, 0.02, 0.1) * s, Color("b0473c"), Vector3(0.26 * s, 0.695 * s + STANDOFF, 0.04 * s), root)
-	var forms := _box(Vector3(0.18, 0.03, 0.24) * s, PICKET, Vector3(-0.26 * s, 0.7 * s + STANDOFF, -0.02 * s), root)
-	forms.rotation.y = 0.12
+	_model(root, "office_bits", "stamp_desk", {"wood": TIMBER_LIGHT, "wood_dark": TIMBER_DARK, "drawer": TIMBER_LIGHT.lightened(0.12),
+		"brass": Color("d3a64f"), "tin": Color("4d5a66"), "ink": Color("b0473c"), "paper": PICKET}, Vector3.ONE * s)
 
 # --- Lived-in touches: a washing line, a fishing rod, a coil of rope, and the
 # warm pool a lantern throws on the boards ---

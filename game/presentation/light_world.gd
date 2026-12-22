@@ -5,6 +5,7 @@ extends "res://presentation/island_world.gd"
 const BEAM_HEIGHT := 1.12
 const LIGHT_COLOR := Parts.LIGHT
 ## What holds a mirror up, by style (kit/pieces/mirror.gd).
+const LightPosts = preload("res://presentation/kit/pieces/light_posts.gd")
 const MirrorKit = preload("res://presentation/kit/pieces/mirror.gd")
 var _tower_lamp: MeshInstance3D
 var _deck: Node3D
@@ -461,21 +462,16 @@ const FADE := 0.55
 static func _faded(color: Color, faded: bool) -> Color:
 	return color.lerp(FADED, FADE) if faded else color
 
-## A light: its post, lantern, cap and the lens it shines from (returned).
+## A light: its post and lantern (kit/pieces/light_posts.gd); returns the glass it shines from.
 func _source_body(at: Vector3, base_height: float, parent: Node3D, faded: bool) -> MeshInstance3D:
-	var axis := _beam_height()
-	cylinder(0.08, axis - base_height, _faded(Color("897c67"), faded), at + Vector3(0, (axis + base_height) / 2.0, 0), parent)
-	var lantern := cylinder(0.16, 0.30, _faded(Color("6c777c"), faded), at + Vector3(0, axis, 0), parent)
-	lantern.name = "HarbourEmitter"
-	var lens := sphere(0.13, _faded(Color("706d5e"), faded), at + Vector3(0.04, axis, 0), parent)
-	cylinder(0.20, 0.05, _faded(Color("ab966d"), faded), at + Vector3(0, axis + 0.18, 0), parent)
-	return lens
+	return LightPosts.source(at, base_height, _beam_height(), parent, _faded.bind(faded))
 
-## A mirror: its post and the framed two-sided glass on its turning pivot (returned).
+## A mirror: its holder (kit/pieces/mirror.gd) and the two-sided glass on its turning pivot (returned).
 func _mirror_body(at: Vector3, base_height: float, parent: Node3D, faded: bool, id: String = "") -> Node3D:
 	var axis := _beam_height()
 	var look := _piece_style("mirror", id)
-	if not faded and MirrorKit.held(look, axis): return MirrorKit.build(look, at, base_height, parent)
+	if MirrorKit.held(look, axis) and (not faded or MirrorKit.stretches(look)):
+		return MirrorKit.build(look, at, base_height, parent, axis, _faded.bind(faded))
 	cylinder(0.055, axis - base_height, _faded(Color("819199"), faded), at + Vector3(0, (axis + base_height) / 2.0, 0), parent)
 	var pivot := Node3D.new()
 	pivot.name = "MirrorOrientation"
@@ -487,16 +483,9 @@ func _mirror_body(at: Vector3, base_height: float, parent: Node3D, faded: bool, 
 		if not faded: _glow(glass, Color("7eadc3"), 0.25)
 	return pivot
 
-## A receiver: its post, its disc and the lens that lights (returned).
+## A receiver: its post and lens eye (returns the lens that lights).
 func _receiver_body(at: Vector3, base_height: float, parent: Node3D, faded: bool) -> MeshInstance3D:
-	var axis := _beam_height()
-	cylinder(RECEIVER_POST, axis - base_height, _faded(Color("697a88"), faded), at + Vector3(0, (axis + base_height) / 2.0, 0), parent)
-	var disk := cylinder(0.22, 0.07, _faded(Color("8da2ac"), faded), at + Vector3(0, axis, 0), parent)
-	disk.rotation.x = PI / 2.0
-	var lens := box(Vector3(0.20, 0.20, 0.035), _faded(Color("536579"), faded), at + Vector3(0, axis, 0.052), parent)
-	lens.rotation.z = PI / 4.0
-	lens.name = "BridgeReceiver"
-	return lens
+	return LightPosts.receiver(at, base_height, _beam_height(), parent, _faded.bind(faded))
 
 func _build_selector(control: Dictionary) -> void:
 	# The mirror still follows the exact optical orientation. Three engraved
