@@ -14,7 +14,7 @@ const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const CloseX = preload("res://presentation/kit/close_x.gd")
 const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc6be")
 
 signal closed

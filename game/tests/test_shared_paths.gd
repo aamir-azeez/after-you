@@ -597,6 +597,7 @@ func _initialize() -> void:
 	_recovery()
 	_leaderboard_icon()
 	_close_x()
+	_page_colors()
 	_report_popup()
 	_block_popup()
 	_card_frame()
@@ -704,6 +705,13 @@ func _close_x() -> void:
 	for path: String in _sources:
 		if path != "res://presentation/kit/close_x.gd" and str(_sources[path]).contains("name = \"ModalClose\""):
 			_check(false, "%s draws its own ModalClose: use CloseX.make or CloseX.pin" % path)
+
+## The page colour and the ink on cream are named once (UiTokens PAGE and INK).
+func _page_colors() -> void:
+	for path: String in _sources:
+		if path == "res://presentation/ui_tokens.gd" or path.begins_with("res://tests/") or path.begins_with("res://addons/"): continue
+		var source := str(_sources[path]).to_lower()
+		_check(not source.contains("123936") and not source.contains("193d39"), "%s types a shared colour: use UiTokens.PAGE or UiTokens.INK" % path)
 
 ## Every card wears the one shared frame (UiTokens CARD_*): the card builders read the tokens and keep no
 ## radius, fill, border, dim or title size of their own. Cancel is the quiet teal; coral Cancel or coral

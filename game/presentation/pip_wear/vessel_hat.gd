@@ -10,11 +10,12 @@ extends RefCounted
 ## Tea cup stands on its foot on a saucer with a clay rim, with a clay rim and
 ## a mint band of its own and one broad handle loop. One baked mesh each, one
 ## draw call.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
 
 const POT := Color("c68160")
 const POT_RIM := Color("e7b58c")
-const INK := Color("193d39")
+const INK := UiTokens.INK
 const CUP := Color("eee9d4")
 const CUP_INSIDE := Color("e2d9bf")
 const CLAY := Color("b6967a")

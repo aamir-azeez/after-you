@@ -49,7 +49,7 @@ const SWAP_ICON = preload("res://assets/ui/social/arrows-left-right.svg")
 
 const CREAM := ShopKit.CREAM
 const MUTED := ShopKit.MUTED
-const INK := Color("193d39")
+const INK := UiTokens.INK
 const NAME := Color("3f5d55")
 const SOFT := Color("4a655d")
 const BONUS_INK := Color("2c5e50")

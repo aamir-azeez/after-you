@@ -2,9 +2,10 @@ extends RefCounted
 ## The one top-right X every card the player can dismiss wears. InGameModal builds it into its
 ## heading row; a card built another way (Main's card, the celebration, the award letter) pins
 ## it to its corner with pin(). The X only runs what the card's own dismiss already does.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const ICON = preload("res://assets/ui/social/x.svg")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 ## The node name every card's X carries; the shared-paths test looks for it.
 const NODE_NAME := "ModalClose"
 

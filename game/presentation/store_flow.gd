@@ -19,6 +19,7 @@ extends Node
 ## which bumps host.store_view_generation. Each await here keeps the generation
 ## it started with and stops if it changed, so a late store answer
 ## never draws over a screen the player has since opened.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PaidThumbnails = preload("res://presentation/paid_level_thumbnails.gd")
@@ -44,7 +45,7 @@ const ContactButton = preload("res://presentation/kit/contact_button.gd")
 ## The save's mark for a friend code that came back (Play Games / Game Center or recovery) whose
 ## purchases are read again once the store is set up for it: its player id.
 const RESTORE_SYNC_KEY := "restore_purchase_sync"
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const GOLD := Color("f1c48a")
 ## The card's chapter lines sit a size under the paragraphs elsewhere, as board 3 draws them.
 const INTRO_SIZE := 14

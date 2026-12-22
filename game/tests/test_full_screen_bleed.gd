@@ -42,7 +42,8 @@ static func _unbled(source: String) -> Array[String]:
 		var next := RegEx.create_from_string("(?m)^(?:static )?func ").search(body)
 		if next != null: body = body.substr(0, next.get_start())
 		if not body.contains(name + ".set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)"): continue
-		if body.contains("SafeArea.bleed(" + name + ")"): continue
+		# SafeArea's own helpers (backdrop) call it unprefixed.
+		if body.contains("SafeArea.bleed(" + name + ")") or body.contains("\tbleed(" + name + ")"): continue
 		if name not in result: result.append(name)
 	return result
 

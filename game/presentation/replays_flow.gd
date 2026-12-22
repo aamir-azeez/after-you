@@ -23,6 +23,7 @@ extends Node
 ## service_* methods each frame, cancel_solo_collection_scan when the mode leaves Your
 ## replays, invalidate_identity when the identity changes and release_workers
 ## when it leaves the tree.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -60,7 +61,7 @@ const TesterSwitches = preload("res://services/tester_switches.gd")
 const SHARE_ICON = preload("res://assets/ui/social/share-network.svg")
 const OPTIONS_ICON = preload("res://assets/ui/room/dots.svg")
 const SLOT_COLORS: Dictionary = preload("res://presentation/spirit_look.gd").SLOT_COLOR_NAMES
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MINT := Color("a6d9c4")
 const MUTED := Color("9dbeb4")
 ## Main's mode on each screen of this flow.

@@ -1,5 +1,6 @@
 extends PanelContainer
 ## Read-only progress display for the chapter HUDs.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
@@ -40,7 +41,7 @@ func _ready() -> void:
 func _label(font_size: int) -> Label:
 	var result := Label.new()
 	result.add_theme_font_size_override("font_size", font_size)
-	result.add_theme_color_override("font_color", Color("eceddb"))
+	result.add_theme_color_override("font_color", UiTokens.CREAM)
 	result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return result

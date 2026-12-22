@@ -6,6 +6,8 @@ extends RefCounted
 ## Text on cream, and cream itself: the primary button and most light text.
 const INK := Color("193d39")
 const CREAM := Color("eceddb")
+## A full page's backdrop (SafeArea.backdrop).
+const PAGE := Color("123936")
 ## A cream button's hover fill.
 const CREAM_HOVER := Color("ffffff")
 ## Focus rings, a pressed cream button and small mint headings.

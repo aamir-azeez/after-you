@@ -48,7 +48,7 @@ const LETTER_BUTTON_SIDE := 56.0
 const LETTER_ICON_SIDE := 30.0
 ## A card's Home square: as tall as the card's rows, so its touch target stays.
 const CARD_HOME_SIDE := 54.0
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc7bd")
 var settings: Dictionary = {}
 ## Solo play: the partner is the player's own memory, so a line with a solo
@@ -181,7 +181,7 @@ func show_chat(available: bool, muted: bool) -> void:
 		mark.name = "MuteSlash"
 		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		mark.draw.connect(func() -> void: mark.draw_line(Vector2(mark.size.x * 0.28, mark.size.y * 0.22), Vector2(mark.size.x * 0.72, mark.size.y * 0.78), Color("eceddb"), 3.0, true))
+		mark.draw.connect(func() -> void: mark.draw_line(Vector2(mark.size.x * 0.28, mark.size.y * 0.22), Vector2(mark.size.x * 0.72, mark.size.y * 0.78), UiTokens.CREAM, 3.0, true))
 		chat_button.add_child(mark)
 
 ## An ability tapped with empty hands: the button nudges and a small item pulses once.

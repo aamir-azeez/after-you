@@ -7,11 +7,12 @@ extends RefCounted
 ## so the hull's left part, just left of where the stripe starts, is over the
 ## leaf's sprout: the leaf comes out of the boat there (the descriptor's
 ## "leaf_lift"). One baked mesh, one draw call.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
 
 const PAPER := Color("eee9d4")
 const FOLD := Color("cb8967")
-const INK := Color("193d39")
+const INK := UiTokens.INK
 ## Where the keel's middle sits on the head and the boat's turn (head space):
 ## the board's boat (its right end raised, turned a little to show its side,
 ## its size) moved only, so the hull point a little left of the stripe's start

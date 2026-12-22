@@ -4,11 +4,12 @@ extends Control
 ## under it, in the light-paper colours. The laurels and star are SVG made into
 ## a texture for the size shown; the words are Fredoka drawn by the engine.
 ## A letter asks for it with "badge": "award" (presentation/letter/letter_view.gd).
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const FONT = preload("res://assets/fonts/fredoka.ttf")
 ## The drawing's own units: the laurels span 1572 by 413.
 const UNITS := Vector2(1572, 413)
 const GOLD := Color("a8680a")
-const INK := Color("193d39")
+const INK := UiTokens.INK
 ## Baselines and sizes in the drawing's units, the words centred on the star.
 const MAIN := ["AWARD WINNER", 140, 260.0]
 const SUB := ["Shippies '26", 92, 370.0]

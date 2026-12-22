@@ -1,4 +1,5 @@
 extends RefCounted
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## Shared player-facing actions. Controllers retain callbacks and availability.
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -18,7 +19,7 @@ const ICONS := {
 ## The gap between a button's icon (or pair tag) and its label.
 const ICON_GAP := 10
 ## The white fill of the one primary action on a card.
-const PRIMARY_FILL := Color("eceddb")
+const PRIMARY_FILL := UiTokens.CREAM
 const DEFINITIONS := {
 	"record": {"label": "Record", "icon": "record", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_720AD17C8CC7},
 	"resume": {"label": "Resume", "icon": "play", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_B35F6908BD12},

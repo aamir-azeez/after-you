@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Room hub presentation. Requests are emitted to the app; this screen never
 ## creates a room, polls a server, or marks activity seen during an open tap.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -46,7 +47,7 @@ const QueuePick = preload("res://presentation/queue_pick.gd")
 const WARM := Color("f4d77b")
 ## Rooms still in play; closing one ends it for both members.
 const ACTIVE_STATUSES := ["waiting_for_friend","your_turn","waiting_for_their_turn"]
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc6be")
 const PANEL := Color("173f39")
 ## A room card's Open, Continue or Watch replay button width.
@@ -215,12 +216,7 @@ func _ready() -> void:
 	_root.theme.set_color("font_color","Label",CREAM)
 	ThemeRules.install_buttons(_root.theme)
 	add_child(_root)
-	var background := ColorRect.new()
-	background.color = Color("123936")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(background)
-	# Under a camera cutout too, like every full-screen dim (SafeArea.bleed).
-	SafeArea.bleed(background)
+	SafeArea.backdrop(_root)
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_margin)
@@ -1206,7 +1202,7 @@ func _tag(text: String, node_name: String, icon: Texture2D = null) -> PanelConta
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", Color("eceddb"))
+	label.add_theme_color_override("font_color", UiTokens.CREAM)
 	if icon == null:
 		tag.add_child(label)
 		return tag
@@ -1219,7 +1215,7 @@ func _tag(text: String, node_name: String, icon: Texture2D = null) -> PanelConta
 	glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	glyph.custom_minimum_size = Vector2(17,17)
 	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	glyph.modulate = Color("eceddb")
+	glyph.modulate = UiTokens.CREAM
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(glyph)
 	line.add_child(label)

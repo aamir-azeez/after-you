@@ -5,6 +5,7 @@ extends Control
 ## What a send does is the flow's (typed_chat_flow.gd); a sent text shows as the pip's normal bubble (the screen does that).
 ## Signals: `line_picked(args)` a quick chip, `more_pressed` the "..." chip (the full list), `typed(text)` a typed message to
 ## send, `closed`.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ChatBubble = preload("res://presentation/chat_bubble.gd")
 const ChatLines = preload("res://core/physical/chat_lines.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -14,7 +15,7 @@ const Field = preload("res://presentation/typed_chat_field.gd")
 const CHAT_ICON = preload("res://assets/ui/chat.svg")
 const PANEL := Color("12302d")
 const EDGE := Color("2c5a52")
-const ICON := Color("eceddb")
+const ICON := UiTokens.CREAM
 const MOVE_SECONDS := 0.16
 signal line_picked(args: Array)
 signal more_pressed

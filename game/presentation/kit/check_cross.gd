@@ -8,7 +8,7 @@ extends RefCounted
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
-const INK := Color("193d39")
+const INK := UiTokens.INK
 const SIZE := 68.0
 const GLYPH := 56
 const GAP := 10.0

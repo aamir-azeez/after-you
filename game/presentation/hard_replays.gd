@@ -6,12 +6,13 @@ extends RefCounted
 ## the run's chapter at its slip; the part chips open it at an earlier stage.
 ## The rows use Replays' own row, chip and launch controls (`flow` is
 ## presentation/replays_flow.gd).
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const WhenLabel = preload("res://presentation/when_label.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("9dbeb4")
 
 ## The kept runs of `mode` (HardMode.SOLO or TOGETHER), newest first.

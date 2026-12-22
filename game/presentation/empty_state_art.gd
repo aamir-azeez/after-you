@@ -7,6 +7,7 @@ extends RefCounted
 ## centred on the origin, scaled to fit the picture slot it is drawn into.
 ## Everything is drawn in canvas coordinates, so strokes keep one width.
 
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const PEACH := Look.PEACH
 const MINT := Look.MINT
@@ -14,7 +15,7 @@ const MINT := Look.MINT
 const INK := Color("24433f")
 const HEART := Color("f09a94")
 const GOLD := Color("f4d77b")
-const LINE := Color("eceddb")
+const LINE := UiTokens.CREAM
 const PAPER := Color("f6f1e1")
 const PHOTO := Color("2f5f56")
 const GRASS := Color("bfe3a6")

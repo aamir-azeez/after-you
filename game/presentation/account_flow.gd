@@ -37,6 +37,7 @@ extends Node
 ## through `guard` (services/recovery_guard.gd): the phone's screen lock first,
 ## Android's private screen while it shows. Main calls application_paused() and
 ## application_resumed() so shown details hide when the app goes to the background.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RecoveryGuard = preload("res://services/recovery_guard.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
@@ -49,7 +50,7 @@ const Typed = preload("res://services/typed_values.gd")
 const DeletedStores = preload("res://services/deleted_identity_stores.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("9dbeb4")
 ## Main's mode on each screen of this flow. "account" is the delete confirmation.
 const MODE_ACCOUNT := "account"
