@@ -3,8 +3,8 @@ extends RefCounted
 ## state shows it. relay_preview.gd draws a state by walking its slots in order;
 ## this table owns which actions appear, their order, their labels, their
 ## icons, when they apply and how each slot draws
-## them (LOOKS). The screen's _room_action_hooks() holds each row's handler, as
-## method references, so renaming a handler is a parse error.
+## them (LOOKS). room_page_flow.gd action_hooks() holds each row's handler, as
+## method references that test_room_action_hooks.gd checks.
 ##
 ## Moving a plain row is moving its id between two lists of one state in
 ## LAYOUT, for example from "turn" to "pair" in "waiting_panel".

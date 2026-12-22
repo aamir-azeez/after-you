@@ -230,7 +230,7 @@ func _to_card(screen: Node, label: String) -> void:
 ## The card offers the ending again and plays it; drawn again, the card starts
 ## nothing by itself; Back leaves the screen.
 func _watch_again_and_leave(screen: Node, label: String) -> void:
-	_check(screen._room_fact("ending", "", {}), "%s: the finished card offers Watch the ending" % label)
+	_check(screen.room_page.room_fact("ending", "", {}), "%s: the finished card offers Watch the ending" % label)
 	screen._show_ready()
 	await _settle(screen)
 	_check(screen.mode == "complete" and screen.ending_flow.plays == 1, "%s: the card drawn again starts no ending (%s, %d)" % [label, screen.mode, screen.ending_flow.plays])
