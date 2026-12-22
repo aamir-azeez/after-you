@@ -1,4 +1,4 @@
-import { isObject } from "../protocol";
+import { hasExactKeys, isObject } from "../protocol";
 import { PRODUCT_PATTERN } from "../config";
 import { CURRENCIES, type Currency } from "./currency";
 import raw from "./bundles.json";
@@ -35,7 +35,6 @@ const CURRENCY_OF: Readonly<Record<BundleKey, Currency>> = Object.freeze({ pinch
 /** A Google Play or App Store product id. */
 const STORE_PRODUCT = /^[a-z][a-z0-9_.]{0,99}$/;
 const count = (value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
-const exact = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 
 /** The keys of one currency's packs, smallest first. */
 export function keysOf(currency: Currency): BundleKey[] { return BUNDLE_KEYS.filter(key => CURRENCY_OF[key] === currency); }
@@ -43,19 +42,19 @@ export function keysOf(currency: Currency): BundleKey[] { return BUNDLE_KEYS.fil
 /** Throws on any entry outside the shapes above, so a bad edit fails every test and every deploy check. */
 export function checkedBundles(value: unknown): Bundles {
   const bad = (what: string): never => { throw new Error(`invalid_pollen_bundles: ${what}`); };
-  if (!isObject(value) || value.schema_version !== 3 || !exact(value, ["schema_version", "first_bonus_percent", "bundles"])) bad("fields");
+  if (!isObject(value) || value.schema_version !== 3 || !hasExactKeys(value, ["schema_version", "first_bonus_percent", "bundles"])) bad("fields");
   const v = value as Record<string, unknown>;
   const percents = v.first_bonus_percent;
-  if (!isObject(percents) || !exact(percents, CURRENCIES) || !CURRENCIES.every(currency => count(percents[currency], 0, 100))) bad("first_bonus_percent");
-  if (!isObject(v.bundles) || !exact(v.bundles, BUNDLE_KEYS) || Object.keys(v.bundles).join() !== BUNDLE_KEYS.join()) bad("bundles");
+  if (!isObject(percents) || !hasExactKeys(percents, CURRENCIES) || !CURRENCIES.every(currency => count(percents[currency], 0, 100))) bad("first_bonus_percent");
+  if (!isObject(v.bundles) || !hasExactKeys(v.bundles, BUNDLE_KEYS) || Object.keys(v.bundles).join() !== BUNDLE_KEYS.join()) bad("bundles");
   const table = v.bundles as Record<string, Record<string, unknown>>;
   for (const key of BUNDLE_KEYS) {
     const bundle = table[key];
-    if (!isObject(bundle) || !exact(bundle, ["currency", "amount", "bonus", ...BUNDLE_STORES]) || bundle.currency !== CURRENCY_OF[key] ||
+    if (!isObject(bundle) || !hasExactKeys(bundle, ["currency", "amount", "bonus", ...BUNDLE_STORES]) || bundle.currency !== CURRENCY_OF[key] ||
       !count(bundle.amount, 1, 10_000_000) || !count(bundle.bonus, 0, bundle.amount as number)) bad(key);
     for (const store of BUNDLE_STORES) {
       const item = bundle[store];
-      if (!isObject(item) || !exact(item, ["product", "revenuecat_product", "usd_cents"]) || typeof item.product !== "string" || !STORE_PRODUCT.test(item.product) ||
+      if (!isObject(item) || !hasExactKeys(item, ["product", "revenuecat_product", "usd_cents"]) || typeof item.product !== "string" || !STORE_PRODUCT.test(item.product) ||
         typeof item.revenuecat_product !== "string" || (item.revenuecat_product !== "" && !PRODUCT_PATTERN.test(item.revenuecat_product)) || !count(item.usd_cents, 1, 1_000_000)) bad(`${key}.${store}`);
     }
   }

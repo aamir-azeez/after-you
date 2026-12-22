@@ -8,6 +8,7 @@ import { displayNamesShown, shownName } from "./display-names";
 import { limitCostly } from "./limits";
 import { outfitOf } from "./outfit";
 import { lookupUsername, shownUsername, usernameShaped, usernamesOn, usernamesShown } from "./usernames";
+import { roomStub } from "./room-stub";
 
 /** Opt-in request header for the optional `outfit` field ({h, ids}) on the rows of GET /v1/friends (friends and requests); older apps check exact row keys and read at most OLDER_APP_PAGE_ROWS rows. */
 export const FRIEND_OUTFIT_HEADER = "X-AfterYou-Outfits";
@@ -87,7 +88,7 @@ function friendBlocks(env: Env, owner: string, memo: FriendBlockMemo) {
 /** Never reserves a slot. The normal join route performs the authoritative join. */
 async function sharedInvite(env: Env, host: string, visitor: string, shared: SharedFriendRoom | null) {
   if (!shared) return null;
-  const result = shared.api_version === 1 ? await env.ROOMS.getByName(shared.room_id).friendInvite(host, visitor) : await env.ROOMS_V2.getByName(shared.room_id).friendInvite(host, visitor);
+  const result = await roomStub(env, shared.api_version, shared.room_id).friendInvite(host, visitor);
   if (!result.ok) return null;
   return { api_version: shared.api_version, ...result.value };
 }
@@ -214,7 +215,7 @@ export async function routeFriends(request: Request, path: string, owner: string
     const input = object(await boundedJson(request, 1024)); exact(input, ["schema_version", "room"]);
     if (input.room !== null && !validSharedFriendRoom(input.room)) throw new ApiError(400, "invalid_friend_request");
     if (input.room !== null) {
-      unwrap(input.room.api_version === 1 ? await env.ROOMS.getByName(input.room.room_id).friendInvite(owner, owner) : await env.ROOMS_V2.getByName(input.room.room_id).friendInvite(owner, owner));
+      unwrap(await roomStub(env, input.room.api_version, input.room.room_id).friendInvite(owner, owner));
     }
     const previous = unwrap(await player.friendList(owner, hash, false));
     // A change reaches every friend (hints and revokes below), so changes are in the costly class; a repeat is free.
