@@ -21,6 +21,10 @@ const TIMBER_DARK := Color("5f4a38")
 const TIMBER_LIGHT := Color("9b7653")
 const IRON := Color("4f5458")
 const IRON_LIGHT := Color("7b8287")
+## The two ropes: the tan one of decks, lifts, ladders and pads, and the pale one of
+## pulleys, hoists and water machines. Two looks, never merged.
+const ROPE_TAN := Color("c9b48a")
+const ROPE_PALE := Color("d1b98c")
 const BRASS := Color("b8914f")
 const STONE := Color("a8947a")
 ## A machine's painted marks (a valve's dial ticks, its arrow).
@@ -138,7 +142,7 @@ static func hand_winch(at: Vector3, toward: Vector3, parent: Node3D) -> Dictiona
 	frame.add_child(drum)
 	var barrel := rod(WINCH_DRUM, 0.42, TIMBER_LIGHT, Vector3.ZERO, drum)
 	barrel.name = "Barrel"
-	rod(WINCH_DRUM + 0.012, 0.30, Color("c9b48a"), Vector3.ZERO, drum)
+	rod(WINCH_DRUM + 0.012, 0.30, ROPE_TAN, Vector3.ZERO, drum)
 	# The crank handle turns with the drum.
 	box(Vector3(0.03, 0.22, 0.03), IRON, Vector3(0.29, 0.10, 0), drum)
 	rod(0.025, 0.12, BRASS, Vector3(0.34, 0.2, 0), drum)

@@ -59,7 +59,7 @@ const STYLES := ["ripples", "chevrons", "bucket", "sack"]
 ## The styles that are a hoist, each with the model and part that hangs from
 ## the trolley and the colours of the model's slots.
 const HOISTS := {
-	"bucket": {"model": "res://assets/models/hoist_bucket.glb", "part": "hoist_bucket", "colors": {"bucket_wood": Color("a07850"), "metal": Color("4f5458"), "wood": Color("7a5d45")}},
+	"bucket": {"model": "res://assets/models/hoist_bucket.glb", "part": "hoist_bucket", "colors": {"bucket_wood": Color("a07850"), "metal": Parts.IRON, "wood": Parts.TIMBER}},
 	"sack": {"model": "res://assets/models/hoist_sack.glb", "part": "hoist_sack", "colors": {"sack": Color("b99d6a"), "rope": Color("8a6a43")}},
 }
 ## The styles that lay marks on the water.
@@ -77,8 +77,8 @@ const LIVE_LIFT := 0.012
 
 ## A bucket's model (tools/blender/models/hoist_bucket.py) and its colours.
 const HOIST := "res://assets/models/hoist_bucket.glb"
-const HOIST_COLORS := {"bucket_wood": Color("a07850"), "metal": Color("4f5458"), "wood": Color("7a5d45")}
-const ROPE := Color("d1b98c")
+const HOIST_COLORS := {"bucket_wood": Color("a07850"), "metal": Parts.IRON, "wood": Parts.TIMBER}
+const ROPE := Parts.ROPE_PALE
 ## The line stands this far over the higher of its two floors, the bucket
 ## travels this far over it (clear of the higher floor's edge), and the posts
 ## stand this far beside the line (m).

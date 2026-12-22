@@ -50,7 +50,7 @@ const WHEELS := ["valve", "rope_wheel", "lens_crank"]
 ## Lens crank: the Lighthouse gallery crank (assets/models/lens_crank.glb), a flat hand wheel turning about up
 ## a third of a turn to each next value; the rod from its gearbox plugs into the keep lantern room.
 const CRANK_MODEL := "res://assets/models/lens_crank.glb"
-const CRANK_COLORS := {"wood": Color("7a5d45"), "iron": Color("4f5458"), "brass": Color("b8914f")}
+const CRANK_COLORS := {"wood": Parts.TIMBER, "iron": Parts.IRON, "brass": Color("b8914f")}
 const CRANK_TOP := 1.05
 ## The style of a swing span's tiller (kit/pieces/swing_span.gd): nothing drawn, the span's
 ## capstan is the control. Not a slot style; the world builds it for the platform's tiller.
@@ -75,7 +75,7 @@ const LAMP_GLOW := 0.9
 ## housing by an iron rod or strap, so the two are one piece. The footing is
 ## SILL_H thick (an odd millimetre, clear of the floor's own edges).
 const SILL_H := 0.031
-const IRON_BAR := Color("4f5458")
+const IRON_BAR := Parts.IRON
 ## Lamp post: its foot east of the spot (clear of the handle's sweep), and its
 ## height; an iron conduit runs from the housing into its foot.
 const LAMP_BASE := Vector3(0.42, 0, 0)
@@ -99,7 +99,7 @@ const SHUTTER_UP := 0.86
 const ROPE_WHEEL_AT := Vector3(0, 0.66, 0.02)
 const WHEEL_R := 0.26
 const ROPE_TOP := 1.02
-const ROPE := Color("c9b48a")
+const ROPE := Parts.ROPE_TAN
 
 var _lever: RefCounted
 var _values: Array = []
