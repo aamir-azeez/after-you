@@ -33,7 +33,10 @@ static func hides(node: Node, faded: bool) -> bool:
 static func fade_mesh(node: MeshInstance3D, faded: bool) -> bool:
 	if node.get_meta(KEEP, false): return true
 	if node.get_meta("cutaway", false) == faded: return false
-	node.set_meta("cutaway", faded)
+	# Only a faded mesh carries the mark: a restored one is a plain leaf again,
+	# which the scenery fold takes (kit/static_batch.gd refuses any metadata).
+	if faded: node.set_meta("cutaway", true)
+	else: node.remove_meta("cutaway")
 	var mat := Primitives.own_material(node)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA if faded else BaseMaterial3D.TRANSPARENCY_DISABLED
 	mat.albedo_color.a = FADED_ALPHA if faded else 1.0
