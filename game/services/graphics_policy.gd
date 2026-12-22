@@ -16,7 +16,7 @@ const PRESET_CUSTOM := "custom"
 
 ## The knobs Custom shows, by id, with what each preset sets them to.
 ## full_size: the 3D picture at the screen's own size (else capped at
-## FULL_LINES). edges: 2x smooth edges. shadows: the sun's soft shadows and the
+## FULL_LINES). edges: smooth edges (2x, or 4x with full_size). shadows: the sun's soft shadows and the
 ## worn grass's detail. bounce: the second light that fills the shaded sides.
 ## lamps: every lamp's pool of light (lanterns, goals, the beacon). water: the
 ## second ripple layer. rings: 8 spots of rings instead of 4. fog: the fog's
@@ -26,7 +26,7 @@ const PRESET_CUSTOM := "custom"
 const KNOB_IDS := ["full_size", "edges", "shadows", "bounce", "lamps", "water", "rings", "fog", "trails", "footprints", "fireflies", "tufts", "far_sky"]
 const KNOBS := {
 	"low": {"full_size": false, "edges": false, "shadows": false, "bounce": false, "lamps": false, "water": false, "rings": false, "fog": false, "trails": false, "footprints": false, "fireflies": false, "tufts": false, "far_sky": false},
-	"balanced": {"full_size": false, "edges": false, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "tufts": true, "far_sky": true},
+	"balanced": {"full_size": false, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "tufts": true, "far_sky": true},
 	"high": {"full_size": true, "edges": true, "shadows": true, "bounce": true, "lamps": true, "water": true, "rings": true, "fog": true, "trails": true, "footprints": true, "fireflies": true, "tufts": true, "far_sky": true},
 }
 ## Knobs that grew out of an older one start on what the older one was saved as,
@@ -98,7 +98,9 @@ static func render_scale(quality: Variant, short_side: int = 0) -> float:
 	return float(lines) / short_side if lines > 0 and short_side > FULL_LINES else 1.0
 
 static func antialiasing(quality: Variant) -> Viewport.MSAA:
-	return Viewport.MSAA_2X if knobs(quality).edges else Viewport.MSAA_DISABLED
+	var look := knobs(quality)
+	if not look.edges: return Viewport.MSAA_DISABLED
+	return Viewport.MSAA_4X if look.full_size else Viewport.MSAA_2X
 
 ## What the lighter looks leave out. Every cut is presentation only, and the
 ## worlds ask here instead of naming a quality themselves.

@@ -50,7 +50,7 @@ func _run() -> void:
 			Policy.apply(world, {"graphics_quality": quality})
 			_check(is_equal_approx(viewport.scaling_3d_scale, 1.0), name + ": every quality draws a 720-line view at full scale")
 			_check(viewport.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR and viewport.size == Vector2i(1280, 720), "UI viewport size stays unchanged")
-			_check(viewport.msaa_3d == (Viewport.MSAA_2X if quality == "high" else Viewport.MSAA_DISABLED), name + ": only High enables 2x MSAA")
+			_check(viewport.msaa_3d == {"low": Viewport.MSAA_DISABLED, "balanced": Viewport.MSAA_2X, "high": Viewport.MSAA_4X}[quality], name + ": Balanced smooths edges 2x, High 4x, Low not at all")
 			_check(not world.sun.shadow_enabled, name + ": no quality runs the sun's shadow pass")
 			_check(Backdrop.detailed(env) == (quality != "low"), name + ": only Low thins the space backdrop, and toggles bring it back")
 			var flies: Array = world.get("_fireflies") if world.get("_fireflies") != null else []
@@ -162,11 +162,12 @@ func _knobs() -> void:
 	for quality: String in Policy.QUALITIES:
 		var knobs: Dictionary = Policy.KNOBS[quality]
 		_check(Policy.knobs(quality) == knobs, quality + ": knobs")
-		_check(Policy.antialiasing(quality) == (Viewport.MSAA_2X if knobs.edges else Viewport.MSAA_DISABLED) and (quality == "high") == knobs.edges, quality + ": only Pretty smooths edges")
+		_check(Policy.antialiasing(quality) == {"low": Viewport.MSAA_DISABLED, "balanced": Viewport.MSAA_2X, "high": Viewport.MSAA_4X}[quality] and (quality != "low") == knobs.edges, quality + ": Battery alone leaves edges unsmoothed")
 		_check(Policy.render_scale(quality, 1440) == (1.0 if quality == "high" else 0.75), quality + ": only Pretty draws at the screen's size")
 		_check(Policy.contact_shadow_strength(quality) == (0.42 if quality == "low" else 0.55) and Policy.water_rings(quality) == (4 if quality == "low" else 8), quality + ": shadow strength and rings")
 		_check(Policy.short_trails(quality) == (quality == "low"), quality + ": short trails belong to Battery")
-	# Every knob turns on its own effects and nothing else.
+	# Every knob turns on its own effects and nothing else, except that the
+	# screen's own size also makes smooth edges finer (4x, Pretty's).
 	var effects := {
 		"full_size": func(q: String) -> Variant: return Policy.render_scale(q, 2160),
 		"edges": func(q: String) -> Variant: return Policy.antialiasing(q),
@@ -190,7 +191,7 @@ func _knobs() -> void:
 			Policy.sync({"graphics_quality": "custom", "graphics_custom": knobs})
 			for id: String in Policy.KNOB_IDS:
 				var same: bool = effects[id].call("custom") == effects[id].call(base)
-				_check(same == (id != flipped), "%s from %s: turning %s moves only its own effects (%s)" % [id, base, flipped, str(same)])
+				_check(same == (id != flipped and not (flipped == "full_size" and id == "edges" and knobs.edges)), "%s from %s: turning %s moves only its own effects (%s)" % [id, base, flipped, str(same)])
 	_check(Policy.signature("custom") != "balanced" and Policy.signature("low") == "low", "A name for caches")
 	var one := Policy.signature("custom")
 	Policy.sync({"graphics_quality": "custom", "graphics_custom": Policy.KNOBS.low})

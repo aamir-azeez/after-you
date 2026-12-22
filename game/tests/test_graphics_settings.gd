@@ -71,7 +71,7 @@ func _run() -> void:
 			_check(_card(app,other).button_pressed == (other == value) and _checked(app,other) == (other == value),"Only the chosen card looks selected (%s, %s)" % [value,other])
 		_check(_button(app,fps + " fps").button_pressed,"The frame rate row follows the card (%s)" % fps)
 		_check(_summary(app) == "%s · %s fps" % [titles[value],fps],"The rail follows (%s)" % value)
-		_check(viewport.scaling_3d_scale==1.0 and viewport.msaa_3d==(Viewport.MSAA_2X if value=="high" else Viewport.MSAA_DISABLED),"Main applies the card to the 3D viewport at once, every quality at full scale here (%s)" % value)
+		_check(viewport.scaling_3d_scale==1.0 and viewport.msaa_3d=={"low": Viewport.MSAA_DISABLED, "balanced": Viewport.MSAA_2X, "high": Viewport.MSAA_4X}[value],"Main applies the card to the 3D viewport at once, every quality at full scale here (%s)" % value)
 		_check(_detailed(app)==(value!="low"),"Main applies the card to the world's effects (%s)" % value)
 		_check(not app.world.sun.shadow_enabled,"No card runs the sun's shadow pass on Home")
 		_check(reset.disabled == (value == "balanced"),"Reset graphics is offered whenever Graphics is off its defaults (%s)" % value)
@@ -105,7 +105,7 @@ func _run() -> void:
 	await _click(viewport,_card(app,"balanced"))
 	_check(app.overlay.find_child("look_shadows",true,false) == null and app.saves.data.settings.frame_rate == "60" and app.saves.data.settings.graphics_quality == "balanced","Picking a card again hides the knobs and sets its frame rate")
 	# From a ready-made card a knob (through the flow) makes it Custom with that card's values changed.
-	_check(app.settings_flow.set_knob("edges",true) and app.saves.data.settings.graphics_quality == "custom" and Policy.custom_knobs(app.saves.data.settings) == Policy.KNOBS.balanced.merged({"edges": true}, true),"A knob on Balanced is Custom with Balanced's values and that change")
+	_check(app.settings_flow.set_knob("edges",false) and app.saves.data.settings.graphics_quality == "custom" and Policy.custom_knobs(app.saves.data.settings) == Policy.KNOBS.balanced.merged({"edges": false}, true),"A knob on Balanced is Custom with Balanced's values and that change")
 	app.settings_flow.refresh()
 	await process_frame
 	await process_frame
