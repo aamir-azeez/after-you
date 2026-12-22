@@ -1,22 +1,23 @@
 extends RefCounted
-## Presentation keys include the separate Lighthouse catalog.
-const ENTRIES := [
-	{"key":"sleeping-lighthouse","title":"Sleeping Lighthouse","stages":6,"together":true},
-	{"key":"rolling-home","title":"Rolling Home","stages":2,"together":true},
-	{"key":"a-house-for-two","title":"A House for Two","stages":2,"together":true},
-	{"key":"conservatory","title":"Conservatory","stages":2,"together":true},
-	{"key":"long-way-home","title":"Long Way Home","stages":2,"together":true},
-]
+## The Full Journey card's rows: every offered Full Journey chapter, keyed by level id, in the
+## order the pickers give them (chapters that lead come first). A new one shows up by itself.
+const Chapters = preload("res://services/chapter_registry.gd")
+const Index = preload("res://content/chapters/index.gd")
 
 static func keys() -> Array[String]:
 	var result: Array[String] = []
-	for item: Dictionary in ENTRIES: result.append(item.key)
+	for key: String in _chapter_keys(): result.append(key.get_slice("@", 0))
 	return result
 
-static func entry(key: String) -> Dictionary:
-	for item: Dictionary in ENTRIES:
-		if item.key == key:
-			var result := item.duplicate(true)
-			result["texture"] = "res://assets/paid_levels/" + key + ".png"
-			return result
+static func entry(level: String) -> Dictionary:
+	for key: String in _chapter_keys():
+		if key.get_slice("@", 0) != level: continue
+		var known := Chapters.descriptor(key)
+		var data := Index.data(key)
+		return {"key": level, "title": known.title, "stages": known.stage_count, "together": Chapters.is_cooperative(key),
+			"texture": data.store_picture if not data.store_picture.is_empty() else data.thumbnail}
 	return {}
+
+static func _chapter_keys() -> Array:
+	return Chapters.picker_order(Chapters.offered_keys().filter(func(key: String) -> bool: return Chapters.descriptor(key).premium),
+		func(key: String) -> int: return Chapters.picker_rank(key, true))

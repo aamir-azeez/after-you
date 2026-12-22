@@ -1571,7 +1571,13 @@
 				"turn-of-the-tide/set-the-tide",
 				"turn-of-the-tide/slack-water"
 			],
-			"paid_entry": {},
+			"paid_entry": {
+				"key": "turn-of-the-tide",
+				"stages": 2,
+				"texture": "res://assets/paid_levels/turn-of-the-tide.png",
+				"title": "Turn of the Tide",
+				"together": true
+			},
 			"preferred_rules": [
 				19,
 				"int"
@@ -3291,7 +3297,8 @@
 			"rolling-home",
 			"a-house-for-two",
 			"conservatory",
-			"long-way-home"
+			"long-way-home",
+			"turn-of-the-tide"
 		],
 		"solo_replay": {
 			"verified_path": "user://solo-replay-verified.json",
