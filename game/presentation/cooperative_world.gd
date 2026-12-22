@@ -224,8 +224,8 @@ func show_stage(stage: Dictionary) -> void:
 		garden.set_meta("celebration_clear_point", Vector2(_at(goal).x, _at(goal).z))
 		terrain.add_child(garden)
 		# A warm planted bed in dressed chapters; the plain look keeps its slate disc.
-		cylinder(1.45, 0.10, Color("a5845f") if not dressing.is_empty() else Color("617769"), Vector3(0, 0.01, 0), garden)
-		cylinder(1.30, 0.02, Color("6b5240") if not dressing.is_empty() else Color("435b50"), Vector3(0, 0.06, 0), garden)
+		SocketKit.planter(garden, 1.45, 1.30, 0.0375,
+			Color("a5845f") if not dressing.is_empty() else Color("617769"), Color("6b5240") if not dressing.is_empty() else Color("435b50"))
 		goal_ring = null
 		_create_garden()
 	if is_instance_valid(camera_exploration): camera_exploration.maximum_pan = Vector2(1.2, 0.4)
@@ -534,13 +534,7 @@ func _flowerbed(r: Array, at: Vector3) -> void:
 	var depth := float(r[3] - r[1]) / 100.0
 	box(Vector3(width, 0.30, depth), Props.TIMBER, at + Vector3(0, 0.15, 0), terrain)
 	box(Vector3(width - 0.08, 0.03, depth - 0.08), Color("6b5240"), at + Vector3(0, 0.30, 0), terrain)
-	var index := 0
-	for x in range(int(r[0]) + 20, int(r[2]), 30):
-		for z in range(int(r[1]) + 20, int(r[3]), 30):
-			var leaf := sphere(0.13, Props.LEAF if index % 2 == 0 else Props.LEAF_LIGHT, Vector3(float(x) / 100.0, at.y + 0.38, float(z) / 100.0), terrain)
-			leaf.scale = Vector3(1.0, 0.75, 1.0)
-			if index % 3 == 1: sphere(0.05, Props.BLOSSOMS[index % Props.BLOSSOMS.size()], Vector3(float(x) / 100.0 + 0.04, at.y + 0.48, float(z) / 100.0 + 0.03), terrain)
-			index += 1
+	Props.plant_bed(terrain, at + Vector3(0, 0.315, 0), width - 0.08, depth - 0.08)
 
 ## A pulley post by each crossing that needs one (_hangs_pulley), in its style
 ## (kit/pieces/pulley.gd), at its west end on the camera's side and at its

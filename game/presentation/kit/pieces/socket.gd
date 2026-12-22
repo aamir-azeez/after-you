@@ -51,6 +51,7 @@ const Models = preload("res://presentation/kit/models.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 
+const PLANTER_MODEL := "res://assets/models/goal_planter.glb"
 const BASE := Color("6b847c")
 const SOIL := Color("244b46")
 const BARK := Color("6a5240")
@@ -193,15 +194,35 @@ static func garden(root: Node3D, radius: float, ring_color: Color) -> MeshInstan
 	ring.name = "GoalRing"
 	return ring
 
-## A planter's drum `radius` across and `height` tall and its soil
-## `soil_radius` across under `root`, with no ring (a goal's planter rings
+## A planter's drum `radius` across and `height` tall, a coping of stones, and
+## its ridged soil `soil_radius` across under `root`
+## (assets/models/goal_planter.glb), with no ring (a goal's planter rings
 ## itself, kit/pieces/goal.gd). Returns the soil.
-static func planter(root: Node3D, radius: float, soil_radius: float, height: float = PLANTER) -> MeshInstance3D:
-	var drum := Parts.cylinder(radius, height, BASE, Vector3(0, height * 0.5, 0), root)
+static func planter(root: Node3D, radius: float, soil_radius: float, height: float = PLANTER, stone: Color = BASE, earth: Color = SOIL) -> MeshInstance3D:
+	var drum := Models.still(PLANTER_MODEL, "rim", {"stone": stone, "stone_light": stone.lightened(0.25)}, root)
 	drum.name = "Planter"
-	var soil := Parts.cylinder(soil_radius, 0.035, SOIL, Vector3(0, height + 0.015, 0), root)
+	drum.scale = Vector3(radius, height / PLANTER, radius)
+	var soil := _planter_mesh("soil", {"soil": earth}, root)
 	soil.name = "Soil"
+	soil.position = Vector3(0, height + 0.015, 0)
+	soil.scale = Vector3(soil_radius, 1.0, soil_radius)
 	return soil
+
+## One of the seedling's leaves, lying along +z about its own origin.
+static func sprout_leaf(parent: Node3D, color: Color) -> MeshInstance3D:
+	var leaf := _planter_mesh("leaf", {"leaf": color}, parent)
+	leaf.name = "Leaf"
+	return leaf
+
+## A one-slot part of the planter's model as a single mesh node under `parent`.
+static func _planter_mesh(part: String, colors: Dictionary, parent: Node3D) -> MeshInstance3D:
+	var holder := Models.still(PLANTER_MODEL, part, colors, parent, false)
+	var mesh := holder.get_child(0) as MeshInstance3D
+	holder.remove_child(mesh)
+	parent.remove_child(holder)
+	holder.free()
+	parent.add_child(mesh)
+	return mesh
 
 ## A stone pedestal under `root`, its drum `radius` across.
 static func pedestal(root: Node3D, radius: float) -> void:
