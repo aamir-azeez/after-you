@@ -6,12 +6,15 @@ extends Control
 ## and the squish eases over about SQUISH_TIME; with reduced motion only the
 ## eyes change. Decorative: it ignores the mouse, so every tap reaches the
 ## button, and it draws only while its look changes, never on an idle frame.
+## A resting look is one kept mesh (kit/ink_mesh.gd); only the easing squish is
+## drawn shape by shape.
 ## attach_to() follows the button from anywhere inside it (a slot in the
 ## redesigned pill); lead_label() also sits it just left of a button's centred
 ## label, as on today's Home button.
 
 const Art = preload("res://presentation/empty_state_art.gd")
 const Look = preload("res://presentation/spirit_look.gd")
+const InkMesh = preload("res://presentation/kit/ink_mesh.gd")
 const SCENE := "friends_squeeze"
 ## The redesigned pill's icon slot, and the size beside a 54 px button's label.
 const SLOT_SIZE := Vector2(72, 58)
@@ -113,7 +116,13 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	draw_count += 1
-	Art.scene(self, SCENE, Rect2(Vector2.ZERO, size), {"eyes": Look.SQUEEZE if squeezed else Look.HAPPY, "squish": squish})
+	var state := {"eyes": Look.SQUEEZE if squeezed else Look.HAPPY, "squish": squish}
+	if squish != 0.0 and squish != 1.0:
+		Art.scene(self, SCENE, Rect2(Vector2.ZERO, size), state)
+		return
+	var extent := size
+	InkMesh.draw(self, [SCENE, extent, squeezed, squish], extent * 0.5, func(pen: Variant, at: Vector2) -> void:
+		Art.scene(pen, SCENE, Rect2(at - extent * 0.5, extent), state))
 
 func _place_by_label() -> void:
 	var button := _button as Button

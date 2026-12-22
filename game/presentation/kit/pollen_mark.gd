@@ -6,10 +6,11 @@ extends Control
 ## make(SIZE) or drawn with draw_grain(); test_pollen_mark.gd fails if a Pollen
 ## colour is drawn anywhere else. Change the grain here and it changes everywhere.
 ##
-## Flat shapes, no outline and no texture, so it is sharp at every size and
-## costs one draw per change, never per frame.
+## Flat shapes, no outline and no texture, so it is sharp at every size. Each
+## size is built once as one mesh (kit/ink_mesh.gd): one draw call a mark.
 
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const InkMesh = preload("res://presentation/kit/ink_mesh.gd")
 ## Beside an amount the grain is sized from the amount's font: its digits
 ## stand about 0.7 of the font size tall, and the grain is about 1.3 times
 ## that, so it reads as part of the line, centred on the digits, and never
@@ -43,7 +44,8 @@ func _draw() -> void:
 
 ## Draws one grain of radius `radius` round `centre` into `canvas` (any CanvasItem, in its own draw).
 static func draw_grain(canvas: CanvasItem, centre: Vector2, radius: float) -> void:
-	for part: Array in _parts(centre, radius): _draw_part(canvas, part)
+	InkMesh.draw(canvas, "grain %f" % radius, centre, func(pen: Variant, at: Vector2) -> void:
+		for part: Array in _parts(at, radius): _draw_part(pen, part))
 
 ## One grain cut to the polygon `clip`, as data to keep: art that holds grains
 ## inside a shape (kit/bundle_art.gd's jar) builds this once and draws it with
@@ -83,7 +85,7 @@ static func _parts(centre: Vector2, radius: float) -> Array:
 	parts.append([centre + Vector2(-0.32, -0.38) * radius, radius * 0.3, HIGHLIGHT, deg_to_rad(-28.0), 0.6])
 	return parts
 
-static func _draw_part(canvas: CanvasItem, part: Array) -> void:
+static func _draw_part(canvas: Variant, part: Array) -> void:
 	if part[4] == 1.0:
 		canvas.draw_circle(part[0], part[1], part[2], true, -1.0, true)
 		return
