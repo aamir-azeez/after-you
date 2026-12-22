@@ -11,7 +11,7 @@ import { ApiError, ID_PATTERN, SECRET_PATTERN, IDEMPOTENCY_PATTERN, boundedJson,
 import { entitlement } from "./entitlement";
 import { requireHostAccess } from "./v2/host-access";
 import { PRESENCE_SESSION, roomPresence } from "./presence";
-import { routeFriends } from "./friends-routes";
+import { friendsList, routeFriends } from "./friends-routes";
 import { routeProfile } from "./profile";
 import { USERNAME_PATH, routeUsername } from "./usernames";
 import { friendNotifications, publishSocialRoom, socialInbox } from "./social-routes";
@@ -62,7 +62,7 @@ import { routeLeaderboardRead, routeLeaderboards } from "./leaderboards/routes";
 import { OPERATOR_PREFIX as LEADERBOARD_OPERATOR_PREFIX, routeLeaderboardOperator } from "./leaderboards/operator";
 import { forgetLeaderboardPlayer, forgetLeaderboardPlayerIfKnown } from "./leaderboards/members";
 import { DUEL_INVITES_HEADER, inboxDuelInvites, routeDuels } from "./duels/routes";
-import { limitAuth, limitCostly, limitCostlyRoute, limitPlayer, limitPublic, limitRoomHost } from "./limits";
+import { limitAuth, limitCostly, limitIdentity, limitCostlyRoute, limitPlayer, limitPublic, limitRoomHost } from "./limits";
 import { maskedResponse } from "./duels/public-mask";
 
 /**
@@ -71,6 +71,50 @@ import { maskedResponse } from "./duels/public-mask";
  * room object is opened.
  */
 const ROOM_ROUTE = /^\/v[12]\/rooms\/([A-Za-z0-9_-]{22})(?:\/(?!leave(?:\/|$))|$)/;
+/** The credential headers of a signed-in request, checked for form, and the per-address limit. The Player checks the token. */
+async function credentials(request: Request, env: Env): Promise<{ id: string; hash: string }> {
+  const id = request.headers.get("X-Player-Id");
+  if (!id || !ID_PATTERN.test(id)) throw new ApiError(401, "invalid_auth");
+  const value = request.headers.get("Authorization");
+  if (!value?.startsWith("Bearer ")) throw new ApiError(401, "invalid_auth");
+  const token = value.slice(7);
+  if (!SECRET_PATTERN.test(token)) throw new ApiError(401, "invalid_auth");
+  // Per address before the Player is asked, so requests with bad credentials cost no Player request past it.
+  await limitAuth(request, env);
+  return { id, hash: await digest(token) };
+}
+/** The platform account rule for this request: the code a player with no platform link is refused with, or null. */
+function platformRefusal(request: Request, path: string, env: Env, id: string): string | null {
+  if (!gatedWrite(request, path) || !platformRequired(request, env) || platformExempt(env, id)) return null;
+  return unnamedClient(request, env) ? CLIENT_UPDATE_REQUIRED : PLATFORM_REQUIRED;
+}
+/** An app naming no version is refused whether or not it is linked. */
+function requirePlatformLink(refusal: string | null, linked: boolean | undefined): void {
+  if (refusal !== null && (refusal === CLIENT_UPDATE_REQUIRED || linked !== true)) throw new ApiError(403, refusal);
+}
+/**
+ * POST /v1/presence, in one Player request: updatePresence checks the device and the platform rule itself before it
+ * writes. The player limit comes after it, since only a checked token may count against a player.
+ */
+async function presenceHeartbeat(request: Request, path: string, env: Env): Promise<Response> {
+  const { id, hash } = await credentials(request, env), player = env.PLAYERS.getByName(id), refusal = platformRefusal(request, path, env, id);
+  let input: Record<string, unknown>;
+  try {
+    input = object(await boundedJson(request, 1024));
+    if (Object.keys(input).length !== 3 || input.schema_version !== 1 || typeof input.session_id !== "string" || !PRESENCE_SESSION.test(input.session_id) || typeof input.online !== "boolean") throw new ApiError(400, "invalid_presence_request");
+  } catch (error) {
+    // A bad body is told only to a caller who passes the checks a good one would.
+    const access = await player.authorizeAccess(hash);
+    if (!access.authorized) throw new ApiError(401, "invalid_auth");
+    await limitPlayer(env, id);
+    requirePlatformLink(refusal, access.platform);
+    throw error;
+  }
+  const outcome = await player.updatePresence(id, hash, input.session_id as string, input.online as boolean, refusal);
+  if (!outcome.ok && outcome.code === "invalid_auth") throw new ApiError(401, "invalid_auth");
+  await limitPlayer(env, id);
+  return result(outcome);
+}
 /**
  * The authenticated player, and on a room route its current safety token (Player.authorizeRoom).
  * While display names are on, a room route, room creation and joining also learn the player's
@@ -81,15 +125,8 @@ const ROOM_ROUTE = /^\/v[12]\/rooms\/([A-Za-z0-9_-]{22})(?:\/(?!leave(?:\/|$))|$
  * A turn from a phone that sends faces beyond the everyday ones learns the faces the player owns the same way (`facePacks`, v2/face-packs.ts).
  */
 async function auth(request: Request, env: Env, path: string, deleting = false): Promise<{ playerId: string; safetyToken?: string; memberName?: string | null; pollen?: PollenMember; pollenView?: WalletView | HistoryView; memberLook?: Look; facePacks?: string[]; platformLinked: boolean; pollenStages?: unknown }> {
-  const id = request.headers.get("X-Player-Id");
-  if (!id || !ID_PATTERN.test(id)) throw new ApiError(401, "invalid_auth");
-  const value = request.headers.get("Authorization");
-  if (!value?.startsWith("Bearer ")) throw new ApiError(401, "invalid_auth");
-  const token = value.slice(7);
-  if (!SECRET_PATTERN.test(token)) throw new ApiError(401, "invalid_auth");
-  // Per address before the Player is asked, so requests with bad credentials cost no Player request past it.
-  await limitAuth(request, env);
-  const hash = await digest(token), player = env.PLAYERS.getByName(id), room = ROOM_ROUTE.exec(path)?.[1];
+  const { id, hash } = await credentials(request, env);
+  const player = env.PLAYERS.getByName(id), room = ROOM_ROUTE.exec(path)?.[1];
   // The same single Player call either way; a room route also learns whether the room is linked.
   const memberRoute = pollenMemberRoute(request, path, env), view = pollenAuthView(request, path, env), looks = looksMemberRoute(request, path, env) || looksDuelRoute(request, path, env);
   // A queue join learns the caller's Full Journey end the same way (paid levels, priority; queue/routes.ts).
@@ -101,10 +138,7 @@ async function auth(request: Request, env: Env, path: string, deleting = false):
   await limitPlayer(env, id);
   if (!access.linked) throw new ApiError(404, "room_not_found");
   // The platform account rule (platform-gate.ts): the mark rides on the identity read above. Wallet reads never carry it and are never gated.
-  if (gatedWrite(request, path) && platformRequired(request, env) && !platformExempt(env, id)) {
-    if (unnamedClient(request, env)) throw new ApiError(403, CLIENT_UPDATE_REQUIRED);
-    if (access.platform !== true) throw new ApiError(403, PLATFORM_REQUIRED);
-  }
+  requirePlatformLink(platformRefusal(request, path, env, id), access.platform);
   return { playerId: id, safetyToken: access.safety_token, memberName: flags.displayNames(env) ? access.display_name : undefined, pollen: pollenMember(access), pollenView: access.pollen, memberLook: looks ? memberLookOf(access) : undefined,
     facePacks: Array.isArray(access.owned_faces) ? access.owned_faces : undefined, platformLinked: access.platform === true, pollenStages: access.pollen_stages ? stagesReply(request, env, access.pollen_stages) : undefined };
 }
@@ -143,6 +177,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
       if (request.method === "OPTIONS") return new Response(null, { status: 405, headers: JSON_HEADERS });
       if (path === "/v1/identity" && request.method === "POST") {
         await limitPublic(request, env); const input = object(await boundedJson(request, 4096)); exactKeys(input, []);
+        await limitIdentity(request, env);
         const player_id = randomToken(16), device_token = randomToken(), recovery_code = randomToken();
         unwrap(await env.PLAYERS.getByName(player_id).create(player_id, await digest(device_token), await digest(recovery_code)));
         return json({ player_id, device_token, recovery_code }, 201);
@@ -169,6 +204,15 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
         const input = object(await boundedJson(request, 1024)); exactKeys(input, ["schema_version"]);
         if (Object.keys(input).length !== 1 || input.schema_version !== 1) throw new ApiError(400, "invalid_safety_request");
         return result(await env.SAFETY_PROFILES.getByName(owner).acknowledgeDeletion(owner, await digest(authorization.slice(7))));
+      }
+      // The two timer reads of a signed-in phone ask their Player once: the call that does the work checks the device.
+      if (path === "/v1/presence" && request.method === "POST") return await presenceHeartbeat(request, path, env);
+      if (path === "/v1/friends" && request.method === "GET") {
+        const { id, hash } = await credentials(request, env);
+        const first = await env.PLAYERS.getByName(id).friendList(id, hash, true, false, false, true);
+        if (!first.ok && first.code === "invalid_auth") throw new ApiError(401, "invalid_auth");
+        await limitPlayer(env, id);
+        return json(await friendsList(request, env, id, hash, unwrap(first)));
       }
       const { playerId, safetyToken, memberName, pollen, pollenView, memberLook, facePacks, platformLinked, pollenStages } = await auth(request, env, path, path === "/v1/identity" && request.method === "DELETE");
       const player = env.PLAYERS.getByName(playerId);
@@ -205,12 +249,8 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
       const friendNotificationsMatch = path.match(/^\/v1\/friends\/([A-Za-z0-9_-]{22})\/notifications$/);
       if (friendNotificationsMatch) return json(await friendNotifications(request, playerId, friendNotificationsMatch[1], env));
       if (path === "/v1/friends" || path.startsWith("/v1/friends/")) return json(await routeFriends(request, path, playerId, env));
-      if (path === "/v1/presence") {
-        if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
-        const input = object(await boundedJson(request, 1024));
-        if (Object.keys(input).length !== 3 || input.schema_version !== 1 || typeof input.session_id !== "string" || !PRESENCE_SESSION.test(input.session_id) || typeof input.online !== "boolean") throw new ApiError(400, "invalid_presence_request");
-        return result(await player.updatePresence(playerId, await bearerDigest(request), input.session_id, input.online));
-      }
+      // A POST went to presenceHeartbeat above.
+      if (path === "/v1/presence") throw new ApiError(405, "method_not_allowed");
       const presenceMatch = path.match(/^\/v([12])\/rooms\/([A-Za-z0-9_-]{22})\/presence$/);
       if (presenceMatch) {
         if (request.method !== "GET") throw new ApiError(405, "method_not_allowed");

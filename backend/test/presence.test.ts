@@ -121,7 +121,10 @@ describe("short-lived room-scoped presence", () => {
     expect(await (await call(p.path + "/presence", "GET", p.host)).json()).toMatchObject({ partner_online: false });
     expect((await heartbeat(next)).status).toBe(200);
     let current: Account | null = null;
-    expect((await heartbeat(next, true, NEXT_SESSION, { PLAYER_LIMITER: { limit: async () => { current = await recover(next); return { success: true }; } } })).status).toBe(401);
+    // A heartbeat checks the device and writes in one Player call, before the player limiter: a recovery that lands
+    // during the limiter comes after the write and removes the lease with the rest.
+    expect((await heartbeat(next, true, NEXT_SESSION, { PLAYER_LIMITER: { limit: async () => { current = await recover(next); return { success: true }; } } })).status).toBe(200);
+    expect((await heartbeat(next, true, NEXT_SESSION)).status).toBe(401);
     expect(await env.PLAYERS.getByName(p.guest.player_id).presenceExpiry(p.guest.player_id)).toBe(0);
     expect((await call(p.path + "/presence", "GET", current!, undefined, { PLAYER_LIMITER: { limit: async () => { await recover(current!); return { success: true }; } } })).status).toBe(401);
   });

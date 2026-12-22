@@ -14,7 +14,7 @@ import { ApiError, digest } from "./protocol";
  *   130 requests (a room's first minute, a history sync and its photos) and photo transfer runs at 54 a minute, so
  *   this leaves room for about four busy phones behind one address (two players in a room on home Wi-Fi, carrier NAT).
  * - PLAYER_LIMITER, 120 a minute per player after auth(); public board reads share it under their own scope.
- * - TESTER_CODE_LIMITER, 5 a minute: platform links (their own scopes), and the costly class:
+ * - TESTER_CODE_LIMITER, 5 a minute: identity creation per address, platform links (their own scopes), and the costly class:
  *   the routes in COSTLY_ROUTES, each a scope of its own per player, which fan out to many objects, write rows
  *   or call RevenueCat. None of them is a timer on the phone; each is a tap, a purchase or a hosted room.
  * - PHOTO_ACK_LIMITER and PHOTO_TRANSFER_LIMITER, 60 a minute: photo and transfer routes, per player and room.
@@ -63,6 +63,8 @@ export async function limitAuth(request: Request, env: Env): Promise<void> { awa
 export function limitPlayer(env: Env, player: string): Promise<void> { return check(env.PLAYER_LIMITER, player); }
 export function limitRoomHost(env: Env, player: string): Promise<void> { return check(env.ROOM_HOST_LIMITER, player); }
 export async function limitBoardRead(request: Request, env: Env): Promise<void> { await check(env.PLAYER_LIMITER, "leaderboard:" + await addressKey(request)); }
+/** A new identity writes about 76 rows, so one address makes at most 5 a minute, on top of PUBLIC_LIMITER. */
+export async function limitIdentity(request: Request, env: Env): Promise<void> { await check(env.TESTER_CODE_LIMITER, "identity-ip:" + await addressKey(request)); }
 export async function limitPlatformRestore(request: Request, env: Env): Promise<void> { await check(env.TESTER_CODE_LIMITER, "platform-ip:" + await addressKey(request)); }
 export function limitPlatformLink(env: Env, player: string): Promise<void> { return check(env.TESTER_CODE_LIMITER, "platform-player:" + player); }
 export function limitPhotoTransfer(env: Env, owner: string, acknowledgement: boolean): Promise<void> {

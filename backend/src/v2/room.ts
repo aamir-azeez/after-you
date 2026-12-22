@@ -50,7 +50,7 @@ import { memberStateOf, type MemberRoomState } from "../room-leave";
 import { anyDeparture, clearDepartures, departed, isMember, recordDeparture } from "../room-departure";
 import { HostAccessMemo, HOST_ACCESS_FRESH_MS } from "./host-access";
 import { answerWhileBlank, openLazyStorage } from "../lazy-storage";
-import { UnblockedPairMemo } from "./block-memo";
+import { UnblockedPairMemo, freshToken } from "./block-memo";
 import { partnerLease, type PartnerLease, type RoomPair } from "../presence";
 import { observeRoom, pushRoomIndex } from "../room-index-sync";
 import { liveRecipient, liveRoomHint, type LiveHint, type LiveRoomMembers, type PartnerHint } from "../live";
@@ -229,7 +229,8 @@ export class RoomV2 extends DurableObject<Env> {
   /** Whether the pair blocks either way; with `player`'s safety token, a pair seen unblocked under it is not asked again (UnblockedPairMemo). */
   private pairBlocked(player: string, host: string, guest: string | null, safetyToken: string | undefined): Promise<boolean> {
     const check = () => interactionBlocked(this.env, host, guest);
-    return safetyToken === undefined ? check() : this.unblocked.blocked(player, safetyToken, host, guest, check);
+    const token = freshToken(safetyToken);
+    return token === undefined ? check() : this.unblocked.blocked(player, token, host, guest, check);
   }
   /**
    * Binding only: the push alarm's one room call before a send (Player.deliverTurnNotification): the hint is still
