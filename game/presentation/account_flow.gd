@@ -138,7 +138,7 @@ func retry_saved_identity() -> void:
 	host.mode=MODE_ACCOUNT_LOADING
 	var card: VBoxContainer = host._card()
 	card.add_child(host._label(PlayerCopy.MAIN_199D5695599E,30,CREAM,true))
-	card.add_child(host._back_button("Back",_back_to_account,false))
+	card.add_child(host._back_button("Back",_back_to_account,false,host.BACK_LOOK))
 	var deadline := Time.get_ticks_msec()+10000
 	while host.identity_loading and Time.get_ticks_msec()<deadline:
 		await host.get_tree().process_frame
@@ -291,7 +291,7 @@ func _recovery_details_card(shown: bool) -> void:
 	var copy: Button = host._button("Copy recovery details",func(): copy_recovery_details(player,code))
 	copy.disabled=not _copyable(player,code)
 	card.add_child(copy)
-	card.add_child(host._back_button("Back",_back_to_account,false))
+	card.add_child(host._back_button("Back",_back_to_account,false,host.BACK_LOOK))
 	if shown: guard.protect(card)
 
 ## The one copy of the recovery details, for every screen that offers it (here and
@@ -375,7 +375,7 @@ func _keep_card(shown: bool) -> void:
 	kept.name="RecoveryKept"
 	kept.disabled=not (_keep_shown or recovery_kept())
 	card.add_child(kept)
-	card.add_child(host._back_button("Back",_back_to_account,false))
+	card.add_child(host._back_button("Back",_back_to_account,false,host.BACK_LOOK))
 	if shown: guard.protect(card)
 
 func _show_kept_code() -> void:
@@ -518,7 +518,7 @@ func _show_pending_recovery(message: String) -> void:
 		card.add_child(host._button("Use a different recovery code",show_recovery_form,false))
 	if can_discard_recovery():
 		card.add_child(host._button(PlayerCopy.RECOVERY_DISCARD,confirm_discard_recovery,false))
-	card.add_child(host._back_button("Back to account",_back_to_account,false))
+	card.add_child(host._back_button("Back to account",_back_to_account,false,host.BACK_LOOK))
 
 ## True when the saved recovery can be dropped without losing an identity: the
 ## server refused it for good (bad or used code, deleted identity, different
@@ -539,7 +539,7 @@ func confirm_discard_recovery() -> void:
 	card.add_child(host._label(PlayerCopy.RECOVERY_DISCARD_TITLE,30,CREAM,true))
 	card.add_child(host._paragraph(PlayerCopy.RECOVERY_DISCARD_WARNING))
 	card.add_child(host._button(PlayerCopy.RECOVERY_DISCARD_CONFIRM,discard_pending_recovery))
-	card.add_child(host._back_button("Back",_back_to_account,false))
+	card.add_child(host._back_button("Back",_back_to_account,false,host.BACK_LOOK))
 
 ## Removes the saved recovery from secure storage first; only then forgets it
 ## here and reads this device's identity again as a fresh start would: its own
@@ -592,7 +592,7 @@ func _show_discard_failure() -> void:
 	card.add_child(host._label("Recovery is waiting.",32,CREAM,true))
 	card.add_child(host._paragraph(PlayerCopy.RECOVERY_DISCARD_FAILED))
 	card.add_child(host._button(PlayerCopy.RECOVERY_DISCARD_CONFIRM,discard_pending_recovery))
-	card.add_child(host._back_button("Back to account",_back_to_account,false))
+	card.add_child(host._back_button("Back to account",_back_to_account,false,host.BACK_LOOK))
 
 func persist_recovered_identity() -> void:
 	# The server has acknowledged recovery. Remove only the old local binding,
@@ -784,7 +784,7 @@ func _show_deleted_identity_cleanup(message: String, retry: bool=true) -> void:
 		card.add_child(host._button("Retry device cleanup",clear_deleted_identity))
 		if host.identity_read_state not in [host.IdentityReadState.LOADED,host.IdentityReadState.MISSING] and not host.identity_loading:
 			card.add_child(host._button("Check saved identity",retry_deleted_identity_read,false))
-		card.add_child(host._back_button("Back",_back_to_account,false))
+		card.add_child(host._back_button("Back",_back_to_account,false,host.BACK_LOOK))
 
 func retry_deleted_identity_read() -> void:
 	if deletion_cleanup_busy or host.identity_loading:

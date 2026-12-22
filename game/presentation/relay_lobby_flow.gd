@@ -97,7 +97,7 @@ func draw_progress(message: String) -> void:
 	card.name = "RoomProgress"
 	card.add_child(host._label("Play with a friend",34,CREAM,true))
 	card.add_child(host._paragraph(message,minf(640.0,maxf(240.0,host.ui.size.x-88.0))))
-	var back: Button = host._back_button("Back",host._return_to_room_hub,false)
+	var back: Button = host._back_button("Back",host._return_to_room_hub,false,host.BACK_LOOK)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	back.custom_minimum_size.x = 128
 	card.add_child(back)

@@ -153,7 +153,7 @@ func show_rooms() -> void:
 		frame.add_child(host._label(PlayerCopy.MAIN_3A4A78824AC3,34,CREAM,true))
 		frame.add_child(host._paragraph(PlayerCopy.MAIN_C372E9DBD93A))
 		frame.add_child(host._list_button("Practice on your own",func(): journey_requested.emit()))
-		frame.add_child(host._back_button("Back",func(): home_requested.emit(),false))
+		frame.add_child(host._back_button("Back",func(): home_requested.emit(),false,host.BACK_LOOK))
 		return
 	if is_instance_valid(screen): return
 	var view: int = host.store_view_generation

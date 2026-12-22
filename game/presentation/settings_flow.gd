@@ -732,4 +732,4 @@ func show_license(entry: Dictionary, row_id: String = "") -> void:
 	text.add_theme_color_override("default_color",CREAM)
 	text.text=str(entry.text)
 	card.add_child(text)
-	card.add_child(host._back_button("Back to licenses",show_licenses,false))
+	card.add_child(host._back_button("Back to licenses",show_licenses,false,host.BACK_LOOK))

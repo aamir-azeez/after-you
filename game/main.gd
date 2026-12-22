@@ -102,6 +102,9 @@ const LeaderboardRuns = preload("res://services/leaderboard_runs.gd")
 const BoardFeedbackFlow = preload("res://presentation/board_feedback_flow.gd")
 ## Meta on the control that leaves a screen (see _mark_screen_back).
 const SCREEN_BACK := &"screen_back"
+## The icon looks a card button can ask for (_button); no look is the plain one.
+const BACK_LOOK := "back"
+const DELETE_LOOK := "delete"
 const Changelog = preload("res://services/changelog.gd")
 const AwardLetter = preload("res://content/award_letter.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
@@ -630,16 +633,16 @@ func _action_button(action_id: String, callback: Callable) -> Button:
 	if action_id == "back": _mark_screen_back(button)
 	return button
 
-func _button(text: String, callback: Callable, primary: bool=true) -> Button:
+func _button(text: String, callback: Callable, primary: bool=true, look: String="") -> Button:
 	var button := Button.new()
 	button.text=text
 	button.custom_minimum_size=Vector2(0,54)
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	# No callback: the caller connects one that needs the button itself.
 	if callback.is_valid(): button.pressed.connect(callback)
-	if text == "Back" or text.begins_with("Back to "):
+	if look == BACK_LOOK:
 		ControlTheme.danger(button,preload("res://assets/ui/back.svg"))
-	elif text == "Delete":
+	elif look == DELETE_LOOK:
 		ControlTheme.danger(button,preload("res://assets/ui/social/trash.svg"))
 	elif not primary:
 		button.add_theme_stylebox_override("normal",_style(Color("254b45"),14,Color("54766a")))
@@ -654,8 +657,8 @@ static func _mark_screen_back(button: Button) -> Button:
 	return button
 
 ## A button that leaves the current screen, marked for Android Back.
-func _back_button(text: String, callback: Callable, primary: bool=true) -> Button:
-	return _mark_screen_back(_button(text,callback,primary))
+func _back_button(text: String, callback: Callable, primary: bool=true, look: String="") -> Button:
+	return _mark_screen_back(_button(text,callback,primary,look))
 
 ## Android Back where no screen rule applies: the screen's own marked way back
 ## is pressed. A screen with none (Home) stays as it is, and a chapter being
@@ -993,7 +996,7 @@ func _screen_shell(title: String, back_callback: Callable) -> Dictionary:
 	margin.add_child(outer)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation",14)
-	var back := _back_button("Back",back_callback,false)
+	var back := _back_button("Back",back_callback,false,BACK_LOOK)
 	back.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	back.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	header.add_child(back)

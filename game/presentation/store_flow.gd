@@ -119,7 +119,7 @@ func _add_store_back(card: VBoxContainer) -> void:
 	var view: int = host.store_view_generation
 	var label := "Back to settings" if store_from_settings else "Back to chapters"
 	card.add_child(host._back_button(label,func():
-		if host.mode == MODE_PAYWALL and view == host.store_view_generation: leave_store(),false))
+		if host.mode == MODE_PAYWALL and view == host.store_view_generation: leave_store(),false,host.BACK_LOOK))
 
 func leave_store() -> void:
 	if host.mode != MODE_PAYWALL: return
@@ -613,7 +613,7 @@ func show_tester_switches(message: String = "") -> void:
 	journey.disabled = not host._relay_identity().ready
 	OfflineHold.hold(journey)
 	card.add_child(journey)
-	card.add_child(host._back_button("Back to settings",func(): settings_requested.emit(),false))
+	card.add_child(host._back_button("Back to settings",func(): settings_requested.emit(),false,host.BACK_LOOK))
 
 ## Sets a switch on this phone and says what changed. Full Journey is set on the server first (the
 ## same answer again is harmless); Home, the chapters and the store read the switches when they next draw.

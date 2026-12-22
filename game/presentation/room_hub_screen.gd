@@ -10,6 +10,8 @@ const InboxClient = preload("res://services/room_inbox_client.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const WorldPicker = preload("res://presentation/world_picker.gd")
+## The room visibility buttons, their words to the server's ids.
+const VISIBILITY := {"Friends": "friends", "Invitation only": "invitation_only"}
 const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
@@ -388,7 +390,7 @@ func _build_host_panel(heading_font: FontVariation) -> void:
 	var visibility_row := HBoxContainer.new()
 	visibility_row.add_theme_constant_override("separation",8)
 	box.add_child(visibility_row)
-	for option: String in ["Friends","Invitation only"]:
+	for option: String in VISIBILITY:
 		var button := Button.new()
 		button.text = option
 		button.custom_minimum_size = Vector2(0,50)
@@ -789,7 +791,7 @@ func _style_tabs() -> void:
 func _style_visibility() -> void:
 	for option: Variant in _visibility_buttons:
 		var button: Button = _visibility_buttons[option]
-		var selected := _visibility == ("invitation_only" if option == "Invitation only" else "friends")
+		var selected: bool = _visibility == VISIBILITY[option]
 		_clear_button_style(button)
 		if selected: ThemeRules.selected_tab(button)
 		else: ThemeRules.secondary(button)
@@ -1548,7 +1550,7 @@ func _request_host() -> void:
 	if _chapter_index(_selected_key) >= 0: host_requested.emit(_selected_key,_visibility,_host)
 
 func _set_visibility(value: String) -> void:
-	_visibility = "invitation_only" if value == "Invitation only" else "friends"
+	_visibility = VISIBILITY.get(value, "friends")
 	_style_visibility()
 	visibility_picked.emit(_visibility)
 

@@ -34,6 +34,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PageMargin = preload("res://presentation/kit/page_margin.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
+const PageFrame = preload("res://presentation/kit/page_frame.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const ContactButton = preload("res://presentation/kit/contact_button.gd")
 const BundleArt = preload("res://presentation/kit/bundle_art.gd")
@@ -43,7 +44,6 @@ const PollenChip = preload("res://presentation/kit/pollen_chip.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
-const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 const USERS_ICON = preload("res://assets/ui/social/users.svg")
 const SWAP_ICON = preload("res://assets/ui/social/arrows-left-right.svg")
 
@@ -153,15 +153,7 @@ func _init() -> void:
 func _header() -> Control:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 18)
-	back_button = Button.new()
-	back_button.name = "PollenStoreBack"
-	back_button.custom_minimum_size = Vector2(56, 56)
-	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	back_button.tooltip_text = PlayerCopy.WARDROBE_BACK
-	back_button.accessibility_name = PlayerCopy.WARDROBE_BACK
-	back_button.expand_icon = true
-	ThemeRules.danger(back_button, BACK_ICON)
-	back_button.pressed.connect(func() -> void: back_pressed.emit())
+	back_button = PageFrame.back_square("PollenStoreBack", PlayerCopy.WARDROBE_BACK, func() -> void: back_pressed.emit())
 	header.add_child(back_button)
 	var title := ShopKit.text(PlayerCopy.POLLEN_STORE_TITLE, 41, CREAM, ShopKit.heading_font())
 	title.name = "PollenStoreTitle"
