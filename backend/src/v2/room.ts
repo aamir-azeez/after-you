@@ -50,7 +50,7 @@ import { memberStateOf, type MemberRoomState } from "../room-leave";
 import { anyDeparture, clearDepartures, departed, isMember, recordDeparture } from "../room-departure";
 import { HostAccessMemo, HOST_ACCESS_FRESH_MS } from "./host-access";
 import { answerWhileBlank, openLazyStorage } from "../lazy-storage";
-import { UnblockedPairMemo } from "./block-memo";
+import { UnblockedPairMemo, freshToken } from "./block-memo";
 import { partnerLease, type PartnerLease, type RoomPair } from "../presence";
 import { observeRoom, pushRoomIndex } from "../room-index-sync";
 import { liveRecipient, liveRoomHint, type LiveHint, type LiveRoomMembers, type PartnerHint } from "../live";
@@ -188,7 +188,6 @@ const MAX_TURNS = MAX_ROOM_TURNS, MAX_PAIRS = MAX_ROOM_PAIRS, MAX_BRANCHES = 32,
 export class RoomV2 extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.unblocked = new UnblockedPairMemo(ctx.storage);
     this.ctx.blockConcurrencyWhile(async () => openLazyStorage(this, this.ctx.storage, "room", () => {
       initializeRoomV2Schema(this.ctx.storage);
       initializeNotifications(this.ctx.storage, "RoomV2");
@@ -200,11 +199,7 @@ export class RoomV2 extends DurableObject<Env> {
   exportSnapshot(sourceCommit: string): Promise<Outcome<string>> { return snapshotResult(() => exportRoomV2(this.ctx, sourceCommit)); }
   async restoreSnapshot(archive: string, expectedLogicalId: string | null): Promise<Outcome<{ restored: true; checksum: string }>> {
     this.hard.forget(); this.fingerprinted.clear(); this.copiesAbsent = false;
-    try {
-      const restored = await snapshotResult(() => restoreRoomV2(this.ctx, archive, expectedLogicalId));
-      if (restored.ok) this.unblocked.forget();
-      return restored;
-    }
+    try { return await snapshotResult(() => restoreRoomV2(this.ctx, archive, expectedLogicalId)); }
     finally { this.hard.forget(); this.fingerprinted.clear(); }
   }
   /** Whether this object holds a hard room (v2/hard-mode.ts); read at most once per object. */
@@ -222,7 +217,7 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** While photos are retired (PHOTO_PURGE_ENABLED) a room retires its own on its next photo read, so a read never shows a photo. */
   private async retireIfPurging() { if (flags.photoPurge(this.env)) await this.retireLivePhotos(); }
-  private readonly unblocked: UnblockedPairMemo;
+  private readonly unblocked = new UnblockedPairMemo();
   /**
    * The one pair gate: membership as safetyMembers answers it, then blocks. With the requester's safety token the
    * pair's "not blocked" is remembered until a block changes a token. Answers the pair it checked.
@@ -234,7 +229,8 @@ export class RoomV2 extends DurableObject<Env> {
   /** Whether the pair blocks either way; with `player`'s safety token, a pair seen unblocked under it is not asked again (UnblockedPairMemo). */
   private pairBlocked(player: string, host: string, guest: string | null, safetyToken: string | undefined): Promise<boolean> {
     const check = () => interactionBlocked(this.env, host, guest);
-    return safetyToken === undefined ? check() : this.unblocked.blocked(player, safetyToken, host, guest, check);
+    const token = freshToken(safetyToken);
+    return token === undefined ? check() : this.unblocked.blocked(player, token, host, guest, check);
   }
   /**
    * Binding only: the push alarm's one room call before a send (Player.deliverTurnNotification): the hint is still
@@ -1870,7 +1866,6 @@ export class RoomV2 extends DurableObject<Env> {
     clearEndReactions(this.ctx.storage);
     clearRunReactions(this.ctx.storage);
     clearTypedChat(this.ctx.storage);
-    this.unblocked.forget();
     clearMemberNames(this.ctx.storage);
     clearPollenRoom(this.ctx.storage);
     clearLooks(this.ctx.storage);

@@ -165,7 +165,7 @@ export async function requestFriend(env: Env, owner: string, hash: string, peer:
 export async function friendsList(request: Request, env: Env, owner: string, hash: string, social: SocialState & { block_memo?: FriendBlockMemo; presence_until?: number }): Promise<unknown> {
   const player = env.PLAYERS.getByName(owner);
   // One edge read per friend carries the link, presence, sharing and names; blocks the owner's Player already
-  // checked under its current safety token are not asked again (block-memo-store.ts).
+  // checked and still remembers are not asked again (player.ts friendBlocks).
   const names = displayNamesShown(request, env), usernames = usernamesShown(request, env), outfits = request.headers.get(FRIEND_OUTFIT_HEADER) === "1";
   const memo = social.block_memo ?? { generation: "", clear: [], hidden: [] };
   const blocks = friendBlocks(env, owner, memo);

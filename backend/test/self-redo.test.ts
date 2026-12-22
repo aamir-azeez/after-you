@@ -143,8 +143,7 @@ describe("cost on the Free plan", () => {
     expect(pollV2.written).toBe(0);
     expect(secondRead.written).toBe(0);
     expect(laterRead.written).toBe(1);
-    // 3 for what the friend has seen, and 1 for the pair memo of this member (v2/block-memo.ts).
-    expect(firstRead.written).toBeLessThanOrEqual(4);
+    expect(firstRead.written).toBeLessThanOrEqual(3);
     expect(replace.written - plain.written).toBeLessThanOrEqual(1);
   });
 });

@@ -62,11 +62,12 @@ afterEach(async () => { vi.restoreAllMocks(); await reset(); });
 
 /**
  * DO requests a friends list read may cost: the owner's two list calls (the first also checks the device), one edge
- * read per friend, and on the first read ever the block checks (the owner's own list plus one per friend). The Player
- * stores what it checked (block-memo-store.ts), so a repeat read costs 2 + N (7, 22 and 52 for 5, 20 and 50 friends)
- * whether or not the Player hibernated in between. A friend sharing a room adds one Room DO request on top. Before
- * this budget every read cost 3 + 4N (two edge reads and two block reads per friend).
- * A repeat read writes no row: the checks are written only when they change and the 30 s floor lives in memory.
+ * read per friend, and the block checks a new Player instance makes once (its own list plus one per friend). While the
+ * Player stays in memory a repeat read costs 2 + N (7, 22 and 52 for 5, 20 and 50 friends); a Player that hibernated
+ * between reads pays the first-read price 3 + 2N again (13, 43 and 103), since stored checks could miss a block written
+ * by an older Worker (block-order.test.ts). A friend sharing a room adds one Room DO request on top. Before this budget
+ * every read cost 3 + 4N (two edge reads and two block reads per friend).
+ * A read writes no row: the checks and the 30 s floor live in memory.
  */
 const READ_BUDGET = (friends: number) => 2 + friends;
 const FIRST_READ_BUDGET = (friends: number) => 3 + 2 * friends;
@@ -81,9 +82,8 @@ describe("friends list request budget", () => {
       await evictDurableObject(env.PLAYERS.getByName(owner.player_id));
       const restarted = await measuredRead(owner);
       console.log(`friends=${size} first=${first.total} again=${again.total} rows_written first=${first.written} again=${again.written}`, JSON.stringify(Object.fromEntries(first.by)), JSON.stringify(Object.fromEntries(again.by)));
-      // The first read makes the memo's table and row; nothing is written after that.
-      expect(first.written).toBeLessThanOrEqual(4); expect(again.written).toBe(0); expect(restarted.written).toBe(0);
-      expect(restarted.total).toBeLessThanOrEqual(READ_BUDGET(size));
+      expect([first.written, again.written, restarted.written]).toEqual([0, 0, 0]);
+      expect(restarted.total).toBeLessThanOrEqual(FIRST_READ_BUDGET(size));
       expect(first.friends).toBe(size); expect(again.friends).toBe(size);
       expect(first.total).toBeLessThanOrEqual(FIRST_READ_BUDGET(size));
       expect(again.total).toBeLessThanOrEqual(READ_BUDGET(size));

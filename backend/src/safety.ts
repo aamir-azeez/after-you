@@ -9,6 +9,7 @@ import { STAGE_TURN_PATTERN, stageDigit } from "./v2/room-stage";
 import { logWarning } from "./log";
 import { HIDE_NAME_REPORTERS, hideName } from "./display-names";
 import { MemoryBudget } from "./limits";
+import { whileUntrusted } from "./safety-pause";
 
 export const SAFETY_REPORT_REASONS = ["sexual_content", "child_safety", "harassment", "hate", "privacy", "bad_name", "spam", "other", "impersonation"] as const;
 /** "impersonation" is no longer offered (the game sends "spam" now) but stays readable: stored reports and older phones still carry it. */
@@ -355,20 +356,31 @@ export class SafetyProfile extends DurableObject<Env> {
   async setBlock(owner: string, deviceHash: string, peer: string, blocked: boolean): Promise<Outcome<{ schema_version: 1; blocked: boolean; player_id: string }>> {
     text(peer, ID_PATTERN); if (owner === peer) return fail(400, "invalid_block_target");
     if (!await this.env.PLAYERS.getByName(owner).authorize(deviceHash)) return fail(401, "invalid_auth");
+    if (blocked) { const added = await this.addBlock(owner, peer); return added.ok ? ok({ schema_version: 1, blocked, player_id: peer }) : added; }
     if (readErasure(this.ctx.storage)) return fail(409, "identity_deletion_pending");
-    const p = this.read(owner); const has = p.blocks.includes(peer);
-    if (blocked && !has && p.blocks.length >= 128) return fail(409, "block_list_full");
-    if (blocked !== has) { p.blocks = blocked ? [...p.blocks, peer].sort() : p.blocks.filter(id => id !== peer); this.write(p); }
-    if (blocked) await Promise.all([this.revokeFriendRoomEvents(owner, peer), rotateSafetyTokens(this.env, [owner, peer])]);
+    const p = this.read(owner);
+    if (p.blocks.includes(peer)) { p.blocks = p.blocks.filter(id => id !== peer); this.write(p); }
     return ok({ schema_version: 1, blocked, player_id: peer });
+  }
+  /** The one way a block is added: stored only while neither player trusts what it remembers (safety-pause.ts). */
+  private async addBlock(owner: string, peer: string): Promise<Outcome<true>> {
+    const refusal = (): Outcome<never> | null => readErasure(this.ctx.storage) ? fail(409, "identity_deletion_pending")
+      : this.read(owner).blocks.length >= 128 && !this.read(owner).blocks.includes(peer) ? fail(409, "block_list_full") : null;
+    const before = refusal(); if (before) return before;
+    const added = await whileUntrusted<true>(this.env, [owner, peer], () => {
+      const refused = refusal(); if (refused) return refused;
+      const p = this.read(owner);
+      if (!p.blocks.includes(peer)) { p.blocks = [...p.blocks, peer].sort(); this.write(p); }
+      return ok(true);
+    });
+    if (added.ok) await this.revokeFriendRoomEvents(owner, peer);
+    return added;
   }
   async operatorBlock(owner: string, peer: string): Promise<Outcome<{ schema_version: 1; blocked: true; player_id: string }>> {
     text(peer, ID_PATTERN); if (peer === owner) return fail(400, "invalid_block_target");
     if (!await this.env.PLAYERS.getByName(owner).safetyIdentityActive(owner)) return fail(409, "reporter_unavailable");
-    const p = this.read(owner); if (readErasure(this.ctx.storage)) return fail(409, "identity_deletion_pending");
-    if (!p.blocks.includes(peer)) { if (p.blocks.length >= 128) return fail(409, "block_list_full"); p.blocks.push(peer); p.blocks.sort(); this.write(p); }
-    await Promise.all([this.revokeFriendRoomEvents(owner, peer), rotateSafetyTokens(this.env, [owner, peer])]);
-    return ok({ schema_version: 1, blocked: true, player_id: peer });
+    const added = await this.addBlock(owner, peer);
+    return added.ok ? ok({ schema_version: 1, blocked: true, player_id: peer }) : added;
   }
   private async revokeFriendRoomEvents(owner: string, peer: string): Promise<void> {
     await Promise.all([this.env.FRIEND_ROOM_EVENTS.getByName(owner).revoke(peer), this.env.FRIEND_ROOM_EVENTS.getByName(peer).revoke(owner)].map(operation => operation.catch(() => undefined)));
@@ -512,7 +524,7 @@ export class SafetyProfile extends DurableObject<Env> {
       // Portable restore selects the destination Player explicitly; never send
       // a restored deletion job to an archived source object's physical ID.
       if (erasure) erasure.player_object_id = text(targetPlayerObjectId ?? this.env.PLAYERS.idFromName(owner).toString(), HASH_PATTERN);
-      const restored = await this.ctx.storage.transaction(async (): Promise<Outcome<{ restored: true }>> => {
+      const restore = () => this.ctx.storage.transaction(async (): Promise<Outcome<{ restored: true }>> => {
         knownSchema(this.ctx.storage, [PROFILE_SCHEMA, ERASURE_SCHEMA]);
         if (this.ctx.storage.sql.exec("SELECT id FROM safety_profile").toArray().length || readErasure(this.ctx.storage) || await this.ctx.storage.getAlarm() !== null) return fail(409, "restore_target_not_empty");
         if (profile) this.write(profile);
@@ -525,9 +537,8 @@ export class SafetyProfile extends DurableObject<Env> {
         }
         return ok({ restored: true });
       });
-      // Restored blocks count as new blocks for any room that remembered these pairs as unblocked.
-      if (restored.ok && profile?.blocks.length) await rotateSafetyTokens(this.env, [owner, ...profile.blocks]);
-      return restored;
+      // Restored blocks are new blocks to everything that remembered these pairs as unblocked.
+      return await (profile?.blocks.length ? whileUntrusted(this.env, [owner, ...profile.blocks], restore) : restore());
     } catch { return fail(409, "invalid_safety_archive"); }
   }
 }
@@ -720,14 +731,6 @@ export class SafetyInbox extends DurableObject<Env> {
   }
 }
 
-/**
- * After a block is stored: every player in it gets a new safety token before the block is answered, so a room
- * that remembered the pair as unblocked checks again on their next request (v2/block-memo.ts). One call per
- * player; no room is called. A failure fails the block request, and repeating it repeats the change.
- */
-async function rotateSafetyTokens(env: Env, players: string[]): Promise<void> {
-  await Promise.all(players.map(id => env.PLAYERS.getByName(id).rotateSafetyToken()));
-}
 export async function interactionBlocked(env: Env, a: string, b: string | null): Promise<boolean> {
   if (!b) return false;
   const [ab, ba] = await Promise.all([env.SAFETY_PROFILES.getByName(a).hasBlocked(a, b), env.SAFETY_PROFILES.getByName(b).hasBlocked(b, a)]);

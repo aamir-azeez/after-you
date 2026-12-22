@@ -89,13 +89,9 @@ export const POLLEN_PURSE_TABLES: readonly LazyTable[] = Object.freeze([
 export const PLAYER_STATS_TABLES: readonly LazyTable[] = Object.freeze([
   { name: "player_stats", schema: "CREATE TABLE player_stats (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)", maxRows: 1 }
 ]);
-/** Player: the safety token and the friends list's block checks (block-memo-store.ts). One row; dropped by a restore and an erasure. */
-export const BLOCK_MEMO_TABLES: readonly LazyTable[] = Object.freeze([
-  { name: "block_memo", schema: "CREATE TABLE block_memo (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)", maxRows: 1 }
-]);
-/** RoomV2: the pair last found unblocked (v2/block-memo.ts). One row, made by the first check that passes with a safety token. */
-export const PAIR_MEMO_TABLES: readonly LazyTable[] = Object.freeze([
-  { name: "pair_memo", schema: "CREATE TABLE pair_memo (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)", maxRows: 1 }
+/** Player: the pauses it is in while a block that involves it is being stored (safety-pause.ts). Dropped when the last one ends; never exported. */
+export const SAFETY_PAUSE_TABLES: readonly LazyTable[] = Object.freeze([
+  { name: "safety_pause", schema: "CREATE TABLE safety_pause (id TEXT PRIMARY KEY, until INTEGER NOT NULL)", maxRows: 128 }
 ]);
 /** Every Pollen table a Player may hold, and the stats row: account erasure drops them all, and snapshots refuse a Player that has any (the stats are the only copy). */
 export const POLLEN_PLAYER_TABLES: readonly LazyTable[] = Object.freeze([...POLLEN_WALLET_TABLES, ...POLLEN_SHOP_TABLES, ...POLLEN_GRANT_TABLES, ...POLLEN_EARNED_TABLES, ...POLLEN_BUNDLE_TABLES, ...POLLEN_PURSE_TABLES, ...PLAYER_STATS_TABLES]);

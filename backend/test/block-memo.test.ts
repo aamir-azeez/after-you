@@ -51,19 +51,19 @@ describe("unblocked pair memo", () => {
     expect(hasBlocked).toHaveBeenCalledTimes(0);
   });
 
-  it("refuses the very next poll in every shared room after a block, linked or not, for 2 calls and no room", async () => {
+  it("refuses the very next poll in every shared room after a block, linked or not, for 4 calls and no room", async () => {
     const { host, guest, room } = await relayPair(), other = await secondRoom(host, guest), outsider = await relayPair();
     // The blocker no longer holds a link to the second room; the guest still does.
     await runInDurableObject(env.PLAYERS.getByName(host.player_id), (_, ctx) => { ctx.storage.sql.exec("DELETE FROM rooms WHERE room_id=?", other.room_id); });
     const shared: [Account, RoomSnapshotV2][] = [[host, room], [guest, room], [guest, other]];
     expect(await everyone([...shared, [outsider.guest, outsider.room]])).toEqual(["200 ok", "200 ok", "200 ok", "200 ok"]);
-    const rotations = vi.spyOn(Player.prototype, "rotateSafetyToken"), lists = vi.spyOn(Player.prototype, "listRooms");
+    const pauses = vi.spyOn(Player.prototype, "pauseSafety"), rotations = vi.spyOn(Player.prototype, "rotateSafetyToken"), lists = vi.spyOn(Player.prototype, "listRooms");
     const names = Object.getOwnPropertyNames(RoomV2.prototype).filter(name => name !== "constructor");
     const rooms = names.map(name => vi.spyOn(RoomV2.prototype as unknown as Record<string, () => unknown>, name));
     const roomMethods = () => names.filter((_, index) => rooms[index].mock.calls.length > 0);
-    // The block itself, as the route calls it after reading the room's members: 2 Player calls and no room call.
+    // The block itself, as the route calls it after reading the room's members: each Player before and after the row (safety-pause.ts), and no room call.
     expect(await env.SAFETY_PROFILES.getByName(host.player_id).setBlock(host.player_id, await digest(host.device_token), guest.player_id, true)).toMatchObject({ ok: true });
-    expect({ rotations: rotations.mock.calls.length, listRooms: lists.mock.calls.length, roomMethods: roomMethods() }).toEqual({ rotations: 2, listRooms: 0, roomMethods: [] });
+    expect({ pauses: pauses.mock.calls.length, rotations: rotations.mock.calls.length, listRooms: lists.mock.calls.length, roomMethods: roomMethods() }).toEqual({ pauses: 2, rotations: 2, listRooms: 0, roomMethods: [] });
     expect(await everyone(shared)).toEqual(["403 player_blocked", "403 player_blocked", "403 player_blocked"]);
     expect(await code(await poll(outsider.guest, outsider.room))).toBe("200 ok");
     expect(await code(await call(`/v1/safety/blocks/${guest.player_id}`, "DELETE", host))).toBe("200 ok");
@@ -104,13 +104,13 @@ describe("unblocked pair memo", () => {
     for (const who of [second.host, second.guest]) expect(await code(await poll(who, second.room))).toBe("403 player_blocked");
   });
 
-  it("keeps the memo across a Player and a room restart, since both are stored (block-memo-restart.test.ts)", async () => {
+  it("asks again after a Player restarts, since its new token is one no room has seen", async () => {
     const { guest, room } = await relayPair();
     expect(await code(await poll(guest, room))).toBe("200 ok");
-    await evictDurableObject(env.PLAYERS.getByName(guest.player_id)); await evictDurableObject(env.ROOMS_V2.getByName(room.room_id));
+    await evictDurableObject(env.PLAYERS.getByName(guest.player_id));
     const hasBlocked = vi.spyOn(SafetyProfile.prototype, "hasBlocked");
     expect(await code(await poll(guest, room))).toBe("200 ok");
-    expect(hasBlocked).toHaveBeenCalledTimes(0);
+    expect(hasBlocked).toHaveBeenCalledTimes(2);
   });
 
   it("does not let a check that began before a block admit the new token", async () => {

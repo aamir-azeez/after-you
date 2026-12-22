@@ -1,6 +1,7 @@
 import { ApiError, HASH_PATTERN, fail, isObject, ok, unwrap, type Outcome } from "./protocol";
 import { safetyMembers } from "./safety-routes";
 import { interactionBlocked } from "./safety";
+import { sameToken } from "./v2/block-memo";
 import { MemoryBudget } from "./limits";
 
 export const PRESENCE_SESSION = /^[a-f0-9]{36}$/;
@@ -103,7 +104,7 @@ export async function partnerLease(env: Env, player: string, pair: RoomPair, aga
  * its block memo and reads the partner's lease (partnerLease). Every guard that can withhold the answer then runs
  * after that read: the room's own membership read inside it, and here the asker's device and room link again, in the
  * same call that gives their current safety token. A block involving the asker gives them a new token before it
- * answers (safety.ts rotateSafetyTokens), so an unchanged token means no block landed since auth(); any other token
+ * is stored (safety-pause.ts), so an unchanged token means no block landed since auth(); any other token
  * checks both block lists. 4 requests with a warm memo (auth, room, partner, asker), 2 for a public duel's room.
  * Legacy rooms keep the full sequence (legacyRoomPresence).
  */
@@ -115,7 +116,7 @@ export async function roomPresence(env: Env, owner: string, deviceHash: string, 
   const access = await env.PLAYERS.getByName(owner).authorizeRoom(deviceHash, roomId);
   if (!access.authorized) throw new ApiError(401, "invalid_auth");
   if (!access.linked) throw new ApiError(404, "room_not_found");
-  if ((safetyToken === undefined || access.safety_token !== safetyToken) && await interactionBlocked(env, lease.host_id, lease.guest_id)) throw new ApiError(403, "player_blocked");
+  if (!sameToken(access.safety_token, safetyToken) && await interactionBlocked(env, lease.host_id, lease.guest_id)) throw new ApiError(403, "player_blocked");
   return presenceAnswer(true, lease.expires_at);
 }
 

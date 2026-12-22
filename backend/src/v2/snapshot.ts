@@ -1,6 +1,5 @@
 import { canonicalJson, digest, HASH_PATTERN, IDEMPOTENCY_PATTERN, ID_PATTERN, isObject } from "../protocol";
 import { isTypedChatTable } from "./typed-chat";
-import { isPairMemoTable } from "./block-memo";
 import { SnapshotError } from "../snapshot";
 import { sameChapter } from "./chapters";
 import { acceptedRecording, chapter, checkpointV2, recordingV2, storedRecordingV2, type CheckpointV2, type RecordingV2 } from "./protocol";
@@ -86,7 +85,7 @@ function schema(storage: DurableObjectStorage): 3 | 4 | 5 | 8 | 9 {
   const metadata = storage.sql.exec<{ id: number; schema_version: number }>("SELECT id,schema_version FROM metadata LIMIT 2").toArray();
   need(metadata.length === 1 && metadata[0].id === 1 && [3, 4, 5, 8, 9].includes(metadata[0].schema_version), "unsupported_storage_schema");
   const version = metadata[0].schema_version as 3 | 4 | 5 | 8 | 9;
-  const found = storage.sql.exec<{ name: string; sql: string }>("SELECT name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name != '_cf_KV' ORDER BY name").toArray().filter(row => !isAlarmMetadataTable(row) && !isTurnTriesTable(row) && !isTurnCopiesTable(row) && !isEndReactionsTable(row) && !isRunReactionsTable(row) && !isMemberNamesTable(row) && !isHardTable(row) && !isPollenRoomTable(row) && !isLooksRoomTable(row) && !isDuelRoomTable(row) && !isPublicRoomTable(row) && !isReplayExpiryTable(row) && !isRedoSeenTable(row) && !isTypedChatTable(row) && !isPairMemoTable(row));
+  const found = storage.sql.exec<{ name: string; sql: string }>("SELECT name,sql FROM sqlite_master WHERE sql IS NOT NULL AND name != '_cf_KV' ORDER BY name").toArray().filter(row => !isAlarmMetadataTable(row) && !isTurnTriesTable(row) && !isTurnCopiesTable(row) && !isEndReactionsTable(row) && !isRunReactionsTable(row) && !isMemberNamesTable(row) && !isHardTable(row) && !isPollenRoomTable(row) && !isLooksRoomTable(row) && !isDuelRoomTable(row) && !isPublicRoomTable(row) && !isReplayExpiryTable(row) && !isRedoSeenTable(row) && !isTypedChatTable(row));
   // Operational inbox activity is a known runtime table, but is never exported
   // with recordings, checkpoints, or other gameplay archive data.
   const expected = [{ name: "metadata", schema: METADATA_SCHEMA }, ...definitions(version), ...notificationTables("RoomV2"), REDO_TABLE, ROOM_INBOX_ACTIVITY].sort((a, b) => a.name.localeCompare(b.name));
