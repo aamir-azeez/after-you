@@ -404,6 +404,17 @@ def version_descriptor(earlier: Path, values: dict[str, str]) -> str:
     return "\n".join(out)
 
 
+# Per-chapter tables outside the descriptor that are filled by hand (measured data
+# and console ids), each as (file, table): the run prints them as still to fill.
+HAND_TABLES = [
+    ("game/services/sound_cues.gd", "MUSIC_KEYS, the key of the chapter's track"),
+    ("game/services/gl_warmup.gd", "CHAPTERS, the warm sets (test_gl_warmup_coverage)"),
+    ("game/services/platform_games/platform_board_ids.gd", "BOARDS, the Game Center and Play Games ids"),
+    ("backend/src/leaderboards/developer-bests.ts", "DEVELOPER_BESTS"),
+    ("backend/src/pollen/earned.ts", "EVERY_HARD_LEVELS, if the chapter has Hard"),
+]
+
+
 def scaffold(args: argparse.Namespace, root: Path) -> Plan:
     plan = Plan(root)
     registered = descriptor_files(root)
@@ -502,6 +513,8 @@ def scaffold(args: argparse.Namespace, root: Path) -> Plan:
         add_copy(plan, const, title, key, stage_copy)
     add_to_shards(plan, suites, args.shard)
     add_flag(plan, values["FLAG"], camel(level_id) + ("" if version == 1 else f"V{version}") + "Chapter", values["TITLE"], key)
+    for relative, table in HAND_TABLES:
+        plan.notes.append(f"to fill by hand: {relative}: {table}")
     return plan
 
 
