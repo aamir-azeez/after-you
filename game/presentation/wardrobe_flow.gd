@@ -240,6 +240,8 @@ func show_wardrobe(from: String = "settings") -> void:
 	_page.pollen_pressed.connect(func() -> void: pollen_requested.emit())
 	_page.fruits_pressed.connect(func() -> void: fruits_requested.emit())
 	host.overlay.add_child(_page)
+	# Behind its shade Main draws a still of the world, not the world (_service_world_cover).
+	if "overlay_shade" in host: host.overlay_shade = _page.shade
 	_gate = BusyTapGate.new(_page)
 	if host.has_method("_mark_screen_back"): host._mark_screen_back(_page.back_button)
 	if host.has_method("menu_opened"): host.menu_opened(MENU_SCREEN, from, _page.back_button)

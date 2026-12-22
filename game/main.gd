@@ -2189,7 +2189,8 @@ func _sync_world_processing() -> void:
 		_suspended_world_id = 0
 
 ## Friends, the room hub and Safety are opaque full-screen layers, and full pages
-## (chapters, Replays, Together) sit behind a 0.9 shade. Behind all of them the
+## (chapters, Replays, Together, the Wardrobe, the Pollen store) sit behind a
+## shade of 0.9 or more. Behind all of them the
 ## 3D Home world was still drawn (some 400 draw calls) and run every frame.
 ## Behind an opaque layer it is simply not drawn or run. Behind a page shade a
 ## still of it (one render through its own camera) takes its place under the

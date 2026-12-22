@@ -102,6 +102,8 @@ var _tab_buttons := {}
 var _status: Label
 var _retry: Button
 var _contact: ContactButton
+## The page's full-screen ground: Main freezes the world behind it (overlay_shade).
+var shade: ColorRect
 var _cards: HBoxContainer
 var _footer: HBoxContainer
 var _buttons := {}
@@ -114,7 +116,7 @@ func _init() -> void:
 	name = "PollenStorePage"
 	theme = ShopKit.page_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
+	shade = ColorRect.new()
 	shade.color = Color(0.03, 0.12, 0.12, 0.97)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	SafeArea.bleed(shade)

@@ -207,6 +207,8 @@ var _shelf_title: Label
 ## The Abilities tab (presentation/wardrobe_abilities.gd), the shop list's cards while picked.
 var _abilities: Abilities
 var _empty: Control
+## The page's full-screen ground: Main freezes the world behind it (overlay_shade).
+var shade: ColorRect
 var _pip_box: MarginContainer
 var _reduced := false
 var _view := "you"
@@ -224,7 +226,7 @@ func _init(reduced: bool = false, soundscape: Node = null) -> void:
 	tree_exiting.connect(func() -> void: UnreadMarks.shared().commit_glances())
 	theme = ShopKit.page_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var shade := ColorRect.new()
+	shade = ColorRect.new()
 	shade.color = Color(0.03, 0.12, 0.12, 0.97)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	SafeArea.bleed(shade)

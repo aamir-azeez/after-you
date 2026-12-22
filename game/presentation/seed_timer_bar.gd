@@ -1,12 +1,13 @@
 extends Range
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const InkMesh = preload("res://presentation/kit/ink_mesh.gd")
 ## The one turn timer every chapter HUD shows: the remaining seconds above a
 ## rounded track, where the icon's seed rides the edge of the gold fill toward
 ## a small sprout at the end of the turn. `value` is the elapsed time and
 ## `max_value` the turn length, both in seconds, as on the old ProgressBar.
 ##
 ## Cheap by design: the seed is one cached 2D texture from assets/ui/seed.svg,
-## the styles are built once, nothing runs per frame, and the bar redraws only
+## the dotted road is one mesh (kit/ink_mesh.gd), the styles are built once, nothing runs per frame, and the bar redraws only
 ## when its value, range or size changes.
 const SEED_TEXTURE: Texture2D = preload("res://assets/ui/seed.svg")
 const TITLE_FONT: Font = preload("res://assets/fonts/fredoka.ttf")
@@ -43,6 +44,14 @@ var reduced_motion := false:
 		queue_redraw()
 ## Counts real redraws, so tests can prove unchanged values cost nothing.
 var draw_count := 0
+## The road's dots, all of them from the far end (_road_pen), and the mesh of
+## those still ahead (_road), rebuilt only when a dot is passed or the track
+## changes length.
+var _road_pen: RefCounted
+var _road_high := -1.0
+var _road_dots := 0
+var _road_all := 0
+var _road: ArrayMesh
 ## A ghost race's mark (race-picker board 5C): where the raced run finished
 ## this turn, as a fraction of it (-1 for none), and the small still pip above
 ## the track there (presentation/race_ghost_view.gd gives both). Beat the mark
@@ -189,10 +198,7 @@ func _draw() -> void:
 	var edge := lerpf(low, maxf(low, high), ratio_elapsed())
 	draw_style_box(_style("track"), track)
 	# The road still ahead is the icon's dotted throw path.
-	var dot_x := high
-	while dot_x > edge + seed_half + 4.0:
-		draw_circle(Vector2(dot_x, TRACK_CENTRE), 1.6, PATH_DOT, true, -1.0, true)
-		dot_x -= DOT_SPACING
+	_draw_road(high, edge + seed_half + 4.0)
 	_draw_sprout(Vector2(track.end.x - 8.0, track.position.y + 1.0))
 	if race_ratio >= 0.0:
 		var mark_x := track_x(race_ratio)
@@ -210,6 +216,26 @@ func _draw() -> void:
 	draw_set_transform(Vector2(edge, TRACK_CENTRE), angle)
 	draw_texture_rect(SEED_TEXTURE, body, false)
 	draw_set_transform(Vector2.ZERO)
+
+## A dot every DOT_SPACING from `high` back to `stop`.
+func _draw_road(high: float, stop: float) -> void:
+	var dots := maxi(0, ceili((high - stop) / DOT_SPACING))
+	if dots == 0: return
+	if high != _road_high:
+		_road_high = high
+		_road_dots = 0
+		_road_pen = InkMesh.new()
+		# Every dot the track holds, so passing one only cuts the end off.
+		_road_all = maxi(dots, ceili(high / DOT_SPACING))
+		for index: int in range(_road_all): _road_pen.draw_circle(Vector2(high - index * DOT_SPACING, TRACK_CENTRE), 1.6, PATH_DOT, true, -1.0, true)
+	if dots != _road_dots:
+		_road_dots = dots
+		@warning_ignore("integer_division")
+		var corners: int = _road_pen.points.size() / _road_all
+		@warning_ignore("integer_division")
+		var indices: int = _road_pen.indices.size() / _road_all
+		_road = _road_pen.mesh(corners * dots, indices * dots)
+	draw_mesh(_road, null)
 
 func _draw_replay_notch() -> void:
 	var box := replay_mark_rect()
