@@ -2,6 +2,7 @@ import { ApiError, boundedJson, exactKeys, object, type Outcome } from "./protoc
 import type { RoomInboxProjection } from "./room-inbox";
 import { bearerDigest } from "./http";
 import { roomLinkVersion } from "./room-links";
+import { roomStub } from "./room-stub";
 
 /** A member's view of a room: still being played, finished, or no longer theirs (closed, erased or never joined). */
 export type MemberRoomState = "in_play" | "finished" | "gone";
@@ -44,7 +45,7 @@ export async function leaveRoom(request: Request, playerId: string, env: Env, ve
   const player = env.PLAYERS.getByName(playerId);
   const linked = (await player.listRooms()).some(link => link.room_id === roomId && roomLinkVersion(link) === version);
   if (linked) {
-    const room = version === 1 ? env.ROOMS.getByName(roomId) : env.ROOMS_V2.getByName(roomId);
+    const room = roomStub(env, version, roomId);
     const state: MemberRoomState = await room.memberRoomState(playerId);
     if (state === "in_play" || (state === "finished" && !finished)) throw new ApiError(409, "room_not_closed");
     if (!await player.authorize(await bearerDigest(request))) throw new ApiError(401, "identity_unavailable");

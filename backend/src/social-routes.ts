@@ -6,6 +6,7 @@ import { sameFriendLink, validSharedFriendRoom, type FriendEdge } from "./friend
 import { FRIEND_EVENTS_CLIENT_GATE, type FriendRoomEvent } from "./friend-room-events";
 import type { FriendPublication } from "./friend-room-event-storage";
 import { limitCostly } from "./limits";
+import { roomStub } from "./room-stub";
 
 const exact = (value: Record<string, unknown>, keys: string[]) => {
   if (Object.keys(value).length !== keys.length || keys.some(key => !Object.hasOwn(value, key)) || value.schema_version !== 1) throw new ApiError(400, "invalid_friend_notification");
@@ -22,7 +23,7 @@ function event(host: string, recipient: string, requestId: string, publication: 
     request_id: requestId, publication_epoch: publication.publication_epoch, room: publication.room, published_at: publication.published_at };
 }
 async function roomAvailable(env: Env, host: string, recipient: string, publication: FriendPublication): Promise<boolean> {
-  const result = publication.room.api_version === 1 ? await env.ROOMS.getByName(publication.room.room_id).friendInvite(host, recipient) : await env.ROOMS_V2.getByName(publication.room.room_id).friendInvite(host, recipient);
+  const result = await roomStub(env, publication.room.api_version, publication.room.room_id).friendInvite(host, recipient);
   return result.ok;
 }
 /** Best-effort cross-DO fanout after Player has committed its authoritative epoch. */

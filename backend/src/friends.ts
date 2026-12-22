@@ -1,4 +1,4 @@
-import { ID_PATTERN, fail, isObject, ok, type Outcome } from "./protocol";
+import { hasExactKeys, ID_PATTERN, fail, isObject, ok, type Outcome } from "./protocol";
 import { isMember } from "./room-departure";
 import { flags, type ServerVars } from "./flags";
 import type { Look } from "./pollen/catalog";
@@ -35,15 +35,14 @@ export type SocialState = { schema_version: 1; links: FriendLink[]; shared_room:
 export type FriendEdge = { link: FriendLink; shared_room: SharedFriendRoom | null; presence_expires_at: number; display_name?: string | null; username?: string | null; look?: Look };
 export type FriendRoomInvite = { room_id: string; invite_code: string };
 export const emptySocial = (): SocialState => ({ schema_version: 1, links: [], shared_room: null, next_refresh_at: 0 });
-const exact = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v, k));
 export function validSharedFriendRoom(v: unknown): v is SharedFriendRoom {
-  return isObject(v) && exact(v, ["api_version", "room_id"]) && (v.api_version === 1 || v.api_version === 2) && typeof v.room_id === "string" && ID_PATTERN.test(v.room_id);
+  return isObject(v) && hasExactKeys(v, ["api_version", "room_id"]) && (v.api_version === 1 || v.api_version === 2) && typeof v.room_id === "string" && ID_PATTERN.test(v.room_id);
 }
 export function validSocial(v: unknown, owner: string): v is SocialState {
-  return isObject(v) && exact(v, ["schema_version", "links", "shared_room", "next_refresh_at"]) && v.schema_version === 1 &&
+  return isObject(v) && hasExactKeys(v, ["schema_version", "links", "shared_room", "next_refresh_at"]) && v.schema_version === 1 &&
     Number.isSafeInteger(v.next_refresh_at) && Number(v.next_refresh_at) >= 0 && (v.shared_room === null || validSharedFriendRoom(v.shared_room)) &&
     Array.isArray(v.links) && v.links.length <= LARGE_FRIEND_CAP && new Set(v.links.map(x => isObject(x) ? x.player_id : null)).size === v.links.length &&
-    v.links.every(x => isObject(x) && exact(x, ["player_id", "request_id", "requested_by", "accepted", "created_at"]) && typeof x.player_id === "string" && ID_PATTERN.test(x.player_id) && x.player_id !== owner &&
+    v.links.every(x => isObject(x) && hasExactKeys(x, ["player_id", "request_id", "requested_by", "accepted", "created_at"]) && typeof x.player_id === "string" && ID_PATTERN.test(x.player_id) && x.player_id !== owner &&
       typeof x.request_id === "string" && ID_PATTERN.test(x.request_id) && (x.requested_by === owner || x.requested_by === x.player_id) && typeof x.accepted === "boolean" && Number.isSafeInteger(x.created_at) && Number(x.created_at) > 0);
 }
 /** Requests others sent this owner that wait for an answer and have not run out (the badge on Home's Friends row), at most MAX_INCOMING_REQUESTS. */

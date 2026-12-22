@@ -1,4 +1,4 @@
-import { isObject } from "../protocol";
+import { hasExactKeys, isObject } from "../protocol";
 import { RATES } from "./rates";
 import raw from "./fruits.json";
 
@@ -25,24 +25,23 @@ export const TRACKS: readonly Track[] = Object.freeze(["together_clears", "hard_
 export const DORMANT_TRACKS: ReadonlySet<Track> = new Set(["keepsakes", "keepsakes_best"]);
 
 const count = (value: unknown, min = 0, max = 1_000_000): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
-const exact = (value: Record<string, unknown>, keys: readonly string[]) => Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 
 export function checkedFruitRules(value: unknown): FruitRules {
   const bad = (what: string): never => { throw new Error(`invalid_fruit_rules: ${what}`); };
-  if (!isObject(value) || value.schema_version !== 1 || !exact(value, ["schema_version", "grant", "convert", "sunshine", "achievements"])) bad("fields");
+  if (!isObject(value) || value.schema_version !== 1 || !hasExactKeys(value, ["schema_version", "grant", "convert", "sunshine", "achievements"])) bad("fields");
   const v = value as Record<string, unknown>;
   const grant = v.grant as Record<string, unknown>;
-  if (!isObject(grant) || !exact(grant, ["first", "step", "every", "top", "welcome"]) || !count(grant.first, 1) || !count(grant.step) || !count(grant.every, 1) || !count(grant.top, grant.first as number) || !count(grant.welcome)) bad("grant");
+  if (!isObject(grant) || !hasExactKeys(grant, ["first", "step", "every", "top", "welcome"]) || !count(grant.first, 1) || !count(grant.step) || !count(grant.every, 1) || !count(grant.top, grant.first as number) || !count(grant.welcome)) bad("grant");
   const convert = v.convert as Record<string, unknown>;
-  if (!isObject(convert) || !exact(convert, ["pollen_per_fruit", "step"]) || !count(convert.pollen_per_fruit, 1) || !count(convert.step, 1)) bad("convert");
+  if (!isObject(convert) || !hasExactKeys(convert, ["pollen_per_fruit", "step"]) || !count(convert.pollen_per_fruit, 1) || !count(convert.step, 1)) bad("convert");
   const sunshine = v.sunshine as Record<string, unknown>;
-  if (!isObject(sunshine) || !exact(sunshine, ["price", "turns"]) || !count(sunshine.price, 1) || !count(sunshine.turns, 1, 1000)) bad("sunshine");
+  if (!isObject(sunshine) || !hasExactKeys(sunshine, ["price", "turns"]) || !count(sunshine.price, 1) || !count(sunshine.turns, 1, 1000)) bad("sunshine");
   if (!Array.isArray(v.achievements) || !v.achievements.length) bad("achievements");
   const ids = new Set<string>();
   for (const entry of v.achievements as unknown[]) {
     if (!isObject(entry)) bad("achievement");
     const item = entry as Record<string, unknown>;
-    if ( !exact(item, ["id", "fruits", "track", "goal"]) || typeof item.id !== "string" || !/^[a-z0-9_]{1,32}$/.test(item.id) || ids.has(item.id) ||
+    if ( !hasExactKeys(item, ["id", "fruits", "track", "goal"]) || typeof item.id !== "string" || !/^[a-z0-9_]{1,32}$/.test(item.id) || ids.has(item.id) ||
       !count(item.fruits, 1) || !TRACKS.includes(item.track as Track) || !count(item.goal, 0, 1000) || (item.goal === 0 && item.track !== "together_clears")) bad(String(item.id));
     ids.add(item.id as string);
   }

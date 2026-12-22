@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { flags } from "./flags";
-import { ID_PATTERN, isObject, fail, ok, type Outcome } from "./protocol";
+import { hasExactKeys, ID_PATTERN, isObject, fail, ok, type Outcome } from "./protocol";
 import { validSharedFriendRoom, type SharedFriendRoom } from "./friends";
 import { clearDecline, declined, dropDeclines, noteDecline } from "./friend-declines";
 import { dropFormer, noteFormer, notePartners, reportable } from "./friend-former";
@@ -27,7 +27,6 @@ export const FRIEND_ROOM_EVENT_CHECKED_MS = 60_000;
 const EVENT_SCHEMA = "CREATE TABLE friend_room_event_queue (host_id TEXT PRIMARY KEY, data TEXT NOT NULL)";
 const ACK_SCHEMA = "CREATE TABLE friend_room_event_acks (event_id TEXT PRIMARY KEY, request_id TEXT NOT NULL, expires_at INTEGER NOT NULL)";
 const ALARM_SCHEMA = "CREATE TABLE friend_room_event_alarm (id INTEGER PRIMARY KEY CHECK(id=1), due_at INTEGER NOT NULL)";
-const exact = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).length === keys.length && keys.every(key => Object.hasOwn(v, key));
 
 export type FriendRoomEvent = {
   schema_version: 1; category: "room_available"; event_id: string; host_id: string; recipient_id: string;
@@ -36,7 +35,7 @@ export type FriendRoomEvent = {
 type QueueRow = FriendRoomEvent & { created_at: number; attempts: number; next_at: number; push_state: "pending" | "sent" };
 export type FriendRoomDelivery = { status: "done" | "cancelled" | "retry"; retry_after_ms?: number };
 function validEvent(value: unknown): value is FriendRoomEvent {
-  if (!isObject(value) || !exact(value, ["schema_version", "category", "event_id", "host_id", "recipient_id", "request_id", "publication_epoch", "room", "published_at"])) return false;
+  if (!isObject(value) || !hasExactKeys(value, ["schema_version", "category", "event_id", "host_id", "recipient_id", "request_id", "publication_epoch", "room", "published_at"])) return false;
   return value.schema_version === 1 && value.category === "room_available" && typeof value.event_id === "string" && /^[A-Za-z0-9_-]{22}_[1-9][0-9]{0,15}$/.test(value.event_id) &&
     typeof value.host_id === "string" && ID_PATTERN.test(value.host_id) && typeof value.recipient_id === "string" && ID_PATTERN.test(value.recipient_id) && value.host_id !== value.recipient_id &&
     typeof value.request_id === "string" && ID_PATTERN.test(value.request_id) && Number.isSafeInteger(value.publication_epoch) && Number(value.publication_epoch) > 0 &&
@@ -46,7 +45,7 @@ function checkedRow(raw: string): QueueRow | null {
   if (raw.length > 4096) return null;
   try {
     const value: unknown = JSON.parse(raw);
-    if (!isObject(value) || !exact(value, ["schema_version", "category", "event_id", "host_id", "recipient_id", "request_id", "publication_epoch", "room", "published_at", "created_at", "attempts", "next_at", "push_state"])) return null;
+    if (!isObject(value) || !hasExactKeys(value, ["schema_version", "category", "event_id", "host_id", "recipient_id", "request_id", "publication_epoch", "room", "published_at", "created_at", "attempts", "next_at", "push_state"])) return null;
     const { created_at, attempts, next_at, push_state, ...event } = value;
     if (!validEvent(event) || !Number.isSafeInteger(created_at) || Number(created_at) <= 0 || !Number.isSafeInteger(attempts) || Number(attempts) < 0 || Number(attempts) >= FRIEND_ROOM_EVENT_MAX_ATTEMPTS || !Number.isSafeInteger(next_at) || Number(next_at) < Number(created_at) || (push_state !== "pending" && push_state !== "sent")) return null;
     return value as QueueRow;

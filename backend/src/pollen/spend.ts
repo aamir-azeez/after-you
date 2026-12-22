@@ -18,6 +18,8 @@ import type { Currency } from "./currency";
  * charge() then refuses a negative balance in the purchase's currency (it blocks every spend in it), a cost the
  * phone did not show (`expected`), and a balance that is short.
  */
+/** The kinds bought with Fruits through fruitSpend (fruit-ops.ts and friends) and so not priced by quote() here. */
+export const FRUIT_SPEND_KINDS: ReadonlySet<SpendKind> = new Set(["convert", "sunshine", "energy", "level"]);
 export type SpendKind = "item" | "set" | "pack" | "convert" | "sunshine" | "energy" | "level" | "ability";
 /** `xp`: only an ability step carries it (abilities.ts), the phone's XP for that ability. */
 export type SpendRequest = { kind: SpendKind; id: string; xp?: number };

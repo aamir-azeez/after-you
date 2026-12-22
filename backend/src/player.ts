@@ -61,6 +61,7 @@ import { applyUsername, claimIndex, claimedKeys, clearUsernameFields, holdsUsern
 import { catalogFor, type Look } from "./pollen/catalog";
 import type { SpendRequest } from "./pollen/spend";
 import { LIVE_FRIENDS_REFRESH_SECONDS, acceptLiveSocket, liveUnauthorized, closeLiveSockets, liveClosed, liveMessage, liveMessageReceived, liveSockets, sendLive, setLiveAutoResponse, validLiveHint, type LiveHint } from "./live";
+import { roomStub } from "./room-stub";
 
 type RecoveryReceipt = { previous_recovery_hash: string; request_hash: string };
 /** `full_journey_off`: a tester's own switch (tester-switches.ts): treated as without Full Journey until switched back. Absent otherwise. */
@@ -1153,7 +1154,7 @@ export class Player extends DurableObject<Env> {
     if (!recipientEdge || !hostEdge || !recipientEdge.link.accepted || !hostEdge.link.accepted || recipientEdge.link.request_id !== event.request_id || hostEdge.link.request_id !== event.request_id ||
       !subscription?.enabled || subscription.request_id !== event.request_id || !pending || !publication || publication.publication_epoch !== event.publication_epoch || publication.room.room_id !== event.room.room_id || publication.room.api_version !== event.room.api_version ||
       await interactionBlocked(this.env, event.recipient_id, event.host_id)) return { status: "cancelled" };
-    const available = event.room.api_version === 1 ? await this.env.ROOMS.getByName(event.room.room_id).friendInvite(event.host_id, event.recipient_id) : await this.env.ROOMS_V2.getByName(event.room.room_id).friendInvite(event.host_id, event.recipient_id);
+    const available = await roomStub(this.env, event.room.api_version, event.room.room_id).friendInvite(event.host_id, event.recipient_id);
     if (!available.ok) return { status: "cancelled" };
     // Only a phone whose registration came from a client that reads hosting
     // events (0.6.1+) gets the push; an older one could never acknowledge it.
@@ -1172,7 +1173,7 @@ export class Player extends DurableObject<Env> {
         if (!recipientEdge || !hostEdge || !recipientEdge.link.accepted || !hostEdge.link.accepted || recipientEdge.link.request_id !== event.request_id || hostEdge.link.request_id !== event.request_id ||
           !subscription?.enabled || subscription.request_id !== event.request_id || !pending || !publication || publication.publication_epoch !== event.publication_epoch || publication.room.room_id !== event.room.room_id || publication.room.api_version !== event.room.api_version) return false;
         if (await interactionBlocked(this.env, event.recipient_id, event.host_id) || !current()) return false;
-        const room = event.room.api_version === 1 ? await this.env.ROOMS.getByName(event.room.room_id).friendInvite(event.host_id, event.recipient_id) : await this.env.ROOMS_V2.getByName(event.room.room_id).friendInvite(event.host_id, event.recipient_id);
+        const room = await roomStub(this.env, event.room.api_version, event.room.room_id).friendInvite(event.host_id, event.recipient_id);
         return room.ok && current();
       }
     });

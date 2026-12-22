@@ -1,5 +1,5 @@
 import { decode } from "jpeg-js";
-import { ApiError, HASH_PATTERN } from "../protocol";
+import { digest, ApiError, HASH_PATTERN } from "../protocol";
 
 export const MAX_PHOTO_BYTES = 160 * 1024;
 export const MAX_PHOTO_EDGE = 960;
@@ -57,7 +57,7 @@ export async function checkPhoto(encoded: unknown, checksum: unknown): Promise<C
   try { binary = atob(encoded); } catch { throw new ApiError(400, "invalid_photo_encoding"); }
   need(btoa(binary) === encoded, "invalid_photo_encoding");
   const bytes = Uint8Array.from(binary, value => value.charCodeAt(0)), frame = jpegFrame(bytes);
-  const actual = [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes))].map(v => v.toString(16).padStart(2, "0")).join("");
+  const actual = await digest(bytes);
   need(actual === checksum, "photo_checksum_mismatch");
   try {
     const decoded = decode(bytes, { useTArray: true, formatAsRGBA: true, tolerantDecoding: false, maxResolutionInMP: 1, maxMemoryUsageInMB: 32 });
