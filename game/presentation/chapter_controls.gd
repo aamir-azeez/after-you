@@ -160,7 +160,7 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 ## "abilities" view: id, resting) and whether a tap does something now
 ## (`dozing`: a tap wakes a Sleep; `cancel`: a Throw's aim is open and the button is
 ## its cancel); {} hides the button. A turn that ends closes an open aim
-## (relay_preview _close_throw_aim).
+## (ability_turn.gd close_throw_aim).
 func show_ability(view: Dictionary, usable: bool, dozing: bool = false, cancel: bool = false) -> void:
 	if view.is_empty():
 		ability_button.visible = false

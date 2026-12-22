@@ -427,7 +427,7 @@ const ABILITY_NAMES := {"sleep": "Sleep", "swap": "Swap", "throw": "Throw", "lif
 const ABILITY_LEVEL := "Level %d"
 const ABILITY_XP := "%s / %s XP"
 const ABILITY_NEW_GAME_NOTE := "Your new ability will be equipped when you start a new game."
-## Throw tapped with empty hands (relay_preview.gd _refuse_without_item).
+## Throw tapped with empty hands (ability_turn.gd refuse_without_item).
 const ABILITY_NEEDS_ITEM := "You have nothing to throw. Pick something up first."
 const ABILITY_XP_MORE := "%s more XP to level up"
 ## What a level gives, built from the catalog's rest numbers (presentation/ability_lines.gd): a rest in seconds, or

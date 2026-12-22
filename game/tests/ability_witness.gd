@@ -277,7 +277,7 @@ func _swap() -> void:
 
 # --- Throw -------------------------------------------------------------------------
 
-## The screen's ability button (relay_preview.gd _request_ability) with empty hands: the locked cue
+## The screen's ability button (ability_turn.gd request_ability) with empty hands: the locked cue
 ## and the item hint, no aim, no use queued, so nothing reaches the record; with an item it does not refuse.
 func _throw_hint() -> void:
 	var sim := _sim(level)
@@ -296,23 +296,23 @@ func _throw_hint() -> void:
 	app.soundscape = sound.new()
 	_check(Catalog.needs_item(Catalog.THROW) and not Catalog.needs_item(Catalog.SLEEP) and not Catalog.needs_item(Catalog.SWAP), "Only Throw needs an item")
 	_check(sim.ability_ready() and not sim.holds_item("p0"), "Throw is ready and the hands are empty")
-	app._request_ability()
+	app.ability_turn.request_ability()
 	_check(app.soundscape.cues == ["control_locked"], "An empty press plays the locked cue (%s)" % str(app.soundscape.cues))
 	_check(app.controls.hints == [false], "It shows the item hint on the button")
-	_check(app._ability_press == null, "It queues no use and starts no aim (the stub has no aim to start)")
+	_check(app.ability_turn.ability_press == null, "It queues no use and starts no aim (the stub has no aim to start)")
 	var before := int(sim.tick)
 	var state: Dictionary = sim.step({})
 	_check(not state.events.any(func(event: String) -> bool: return event.begins_with("ability:") or event.begins_with("item_thrown")), "The press is no use in the rules")
 	var kept: Variant = _export(sim).get(Abilities.RECORD_KEY, {})
 	_check(kept is Dictionary and str(kept.get("uses", "?")).is_empty() and int(sim.tick) == before + 1, "No throw is recorded (%s)" % str(kept))
 	app.settings = {"reduced_motion": true}
-	app._request_ability()
+	app.ability_turn.request_ability()
 	_check(app.controls.hints == [false, true], "Reduce motion reaches the hint")
 	var held := _sim(level)
 	_wear(held, Catalog.THROW, 1)
 	_fetch(held)
 	app.sim = held
-	_check(held.holds_item("p0") and not app._refuse_without_item() and app.soundscape.cues.size() == 2, "With an item in hand there is no refusal")
+	_check(held.holds_item("p0") and not app.ability_turn.refuse_without_item() and app.soundscape.cues.size() == 2, "With an item in hand there is no refusal")
 	var button := AbilityButton.new()
 	root.add_child(button)
 	button.hint_item(false)
@@ -952,14 +952,14 @@ func _throw_cancel() -> void:
 	var pip := Node3D.new()
 	for node: Node in [world, camera, pip, aim]: root.add_child(node)
 	app.controls.throw_aim = aim
-	aim.cancelled.connect(app._throw_cancelled)
+	aim.cancelled.connect(app.ability_turn.throw_cancelled)
 	for phase: String in ["power", "aim"]:
-		app._ability_press = null
+		app.ability_turn.ability_press = null
 		aim.start(world, camera, pip, 0)
 		aim._phase = phase
 		aim.cancel()
-		_check(not aim.aiming() and aim.wind().is_empty() and app._ability_press == [], "Cancelled in the %s stage the aim closes and queues the bare use" % phase)
-	_check(app._ability_press == [] and _use(screen, app._ability_press) and screen.snapshot().players.p0.carrying == "pipsport", "The queued cancel is taken and the pip still holds the item")
+		_check(not aim.aiming() and aim.wind().is_empty() and app.ability_turn.ability_press == [], "Cancelled in the %s stage the aim closes and queues the bare use" % phase)
+	_check(app.ability_turn.ability_press == [] and _use(screen, app.ability_turn.ability_press) and screen.snapshot().players.p0.carrying == "pipsport", "The queued cancel is taken and the pip still holds the item")
 	for node: Node in [world, camera, pip, aim]: node.free()
 	app.controls.free()
 	app.free()
@@ -984,11 +984,11 @@ func _throw_aim_screen() -> void:
 	var pip := Node3D.new()
 	for node: Node in [world, camera, pip, aim]: root.add_child(node)
 	app.controls.throw_aim = aim
-	aim.aimed.connect(app._throw_aimed)
+	aim.aimed.connect(app.ability_turn.throw_aimed)
 	var shown := {"context_action": {"label": "Put down", "enabled": true}, "can_end_early": true}
-	_check(sim.context_action().get("enabled", false) and app._hold_action_while_aiming(shown).context_action.enabled, "Holding the item, Put down is live before the aim")
+	_check(sim.context_action().get("enabled", false) and app.ability_turn.hold_action_while_aiming(shown).context_action.enabled, "Holding the item, Put down is live before the aim")
 	aim.start(world, camera, pip, 0)
-	var held: Dictionary = app._hold_action_while_aiming(shown)
+	var held: Dictionary = app.ability_turn.hold_action_while_aiming(shown)
 	_check(not held.context_action.enabled and not held.can_end_early and shown.context_action.enabled, "While aiming Put down and Finish are greyed (the shared state, the snapshot untouched)")
 	app._request_action()
 	_check(not app.action_pressed, "and its press does nothing")
@@ -996,8 +996,8 @@ func _throw_aim_screen() -> void:
 	aim._process(0.0)
 	var power: int = aim._power
 	aim.release()
-	_check(not aim.aiming() and app._ability_press == [power, 0], "Its release throws along the aim as it stands (%s)" % str(app._ability_press))
-	_check(app._hold_action_while_aiming(shown).context_action.enabled and app._hold_action_while_aiming(shown).can_end_early, "Put down and Finish come back once it is thrown")
+	_check(not aim.aiming() and app.ability_turn.ability_press == [power, 0], "Its release throws along the aim as it stands (%s)" % str(app.ability_turn.ability_press))
+	_check(app.ability_turn.hold_action_while_aiming(shown).context_action.enabled and app.ability_turn.hold_action_while_aiming(shown).can_end_early, "Put down and Finish come back once it is thrown")
 	app._request_action()
 	_check(app.action_pressed, "and presses again")
 	for node: Node in [world, camera, pip, aim]: node.free()

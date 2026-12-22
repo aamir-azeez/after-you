@@ -40,6 +40,7 @@ const RedoClient = preload("res://services/redo_client.gd")
 const RaceGhostView = preload("res://presentation/race_ghost_view.gd")
 const RedoScreen = preload("res://presentation/redo_screen.gd")
 const RedoFlow = preload("res://presentation/redo_flow.gd")
+const AbilityTurn = preload("res://presentation/ability_turn.gd")
 const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
 const RoomReadyPanel = preload("res://presentation/room_ready_panel.gd")
 const XpLine = preload("res://presentation/xp_line.gd")
@@ -62,11 +63,7 @@ const DuelsClient = preload("res://services/duels_client.gd")
 const DuelPenalty = preload("res://services/duel_penalty.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
-const AbilityEquip = preload("res://services/ability_equip.gd")
 const Toast = preload("res://presentation/toast.gd")
-const AbilityCatalog = preload("res://services/ability_catalog.gd")
-const AbilityRules = preload("res://core/physical/abilities.gd")
-const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
 const TurnEndings = preload("res://presentation/turn_endings.gd")
 const EndingBadge = preload("res://presentation/ending_badge.gd")
@@ -230,23 +227,10 @@ var _solo_replay_context_error := false
 var running := false
 var mode := "ready"
 var action_pressed := false
-## Open turns: an ability use for the next live tick (_with_ability), null for
-## none; a Sleep taken this tick dozes once the rules took it (_begin_sleep);
-## the way the pip last walked, where the Throw's aim opens.
-var _ability_press: Variant = null
-## Whether this screen has asked yet whether its level is new (_kept_ability).
-var _ability_level_seen := false
 var _toast_line: Toast
-## The ability bursts (kit/ability_fx.gd) still showing, advanced each frame.
-var _ability_bursts: Array = []
-## The Throw's trails in flight (item id to trail), ended by the item's landing or loss.
-var _throw_trails: Dictionary = {}
-## The Throw's ground cues (kit/throw_ring.gd), slot to cue, and the recorded wind-ups the last tick showed, slot to wind.
-var _throw_rings: Dictionary = {}
-var _throw_winds: Dictionary = {}
-## The slots whose pip dozes from a recorded Sleep right now (_note_sleep), by slot.
-var _recorded_dozes: Dictionary = {}
-var _sleep_due := false
+## The worn ability on this screen (presentation/ability_turn.gd).
+var ability_turn := AbilityTurn.new(self)
+## The way the pip last walked, where the Throw's aim opens.
 var _facing_move := Vector2(1, 0)
 var stage: Dictionary = {}
 var checkpoint: Dictionary = {}
@@ -677,11 +661,11 @@ func _build_ui() -> void:
 	controls.action_requested.connect(_request_action)
 	controls.finish_requested.connect(_finish)
 	controls.skip_wait_requested.connect(_skip_memory_wait)
-	controls.ability_requested.connect(_request_ability)
+	controls.ability_requested.connect(ability_turn.request_ability)
 	controls.chat_requested.connect(_chat_tapped)
-	controls.throw_aim.aimed.connect(_throw_aimed)
-	controls.throw_aim.cancelled.connect(_throw_cancelled)
-	controls.throw_aim.sounded.connect(_throw_aim_sounded)
+	controls.throw_aim.aimed.connect(ability_turn.throw_aimed)
+	controls.throw_aim.cancelled.connect(ability_turn.throw_cancelled)
+	controls.throw_aim.sounded.connect(ability_turn.throw_aim_sounded)
 	run_reactions = RunReactions.new()
 	run_reactions.settings = settings
 	run_reactions.visible = false
@@ -1496,10 +1480,10 @@ func _solo_receipt() -> Dictionary:
 func _dress(recordings: Array, replay: bool = false) -> void:
 	if not is_instance_valid(world) or not world.has_method("wear_slots"): return
 	if online_session == null:
-		world.wear_slots(SlotLooks.solo(_kept_ability()))
+		world.wear_slots(SlotLooks.solo(ability_turn.kept_ability()))
 		return
 	var room: Dictionary = journey.snapshot() if journey != null and journey.has_method("snapshot") else {}
-	world.wear_slots(SlotLooks.replay(recordings, null, _unsent_hashes()) if replay else SlotLooks.live(room, recordings, null, _kept_ability()))
+	world.wear_slots(SlotLooks.replay(recordings, null, _unsent_hashes()) if replay else SlotLooks.live(room, recordings, null, ability_turn.kept_ability()))
 
 ## The turns this phone holds that the room has not accepted yet: the one in
 ## review and the one sent and waiting. They are the viewer's own, played now.
@@ -1931,7 +1915,7 @@ func _open_redo() -> void:
 func _leave_turn_for_redo() -> void:
 	# On the ready page the room read that told it is already drawing the friend's turn.
 	if not is_inside_tree() or _leaving or mode not in ["play", "paused", "drowning", "review"]: return
-	_close_throw_aim()
+	ability_turn.close_throw_aim()
 	running = false
 	_show_online_waiting()
 	if not backgrounded and not online_session.busy(): _online_refresh()
@@ -2116,7 +2100,7 @@ func _begin() -> void:
 	# at the goal) is not a try, so a hard run goes on from it. Every later
 	# start counts at once.
 	# The slot is taken once here: building it copies the turn's recordings.
-	_note_ability_change()
+	ability_turn.note_ability_change()
 	_try_slot = _tries_slot()
 	_live_tries = turn_tries.next(_try_slot)
 	_try_due = _live_tries == 1
@@ -2200,13 +2184,13 @@ func _step_watch() -> void:
 ## One tick of the friend's turn, by its recorded input.
 func _advance_watch(_input: Dictionary) -> void:
 	if mode != "watch" or bool(sim.get("finished")) or not memory_wait.waiting(): return
-	var before := _actor_spots()
+	var before := ability_turn.actor_spots()
 	var state: Dictionary = sim.step(memory_wait.playback_input())
 	_watch_state = _wait().step(state, _sounds_of(state), false)
 	_run_player().step(int(state.tick))
-	_ability_effects(state, before)
-	_note_throw_wind(state)
-	_note_sleep(state)
+	ability_turn.ability_effects(state, before)
+	ability_turn.note_throw_wind(state)
+	ability_turn.note_sleep(state)
 	_chat().note_state(state)
 	_typed_note(state)
 
@@ -2352,7 +2336,7 @@ func _turn_key() -> String:
 	return "%s:%s:%s" % [str(room.get("branch", "")), str(room.get("stage_index", "")), str(room.get("active_role", ""))]
 
 func _reset_live(resume_draft: bool = false) -> bool:
-	_close_throw_aim()
+	ability_turn.close_throw_aim()
 	if _ordinary_redo_available() and online_session.redo_client().accept_pending():
 		_show_online_waiting()
 		return false
@@ -2398,17 +2382,17 @@ func _start_play() -> void:
 	if _room_context_lost: return
 	_restore_ready_world()
 	mode = "play"
-	_ability_press = null
+	ability_turn.ability_press = null
 	_chat_press = null
 	_chat().clear()
 	# A bar left open by the turn before (a retry) closes with it, with its "Replying to" mark.
 	_chat_close_picker()
-	_sleep_due = false
+	ability_turn.sleep_due = false
 	overlay.visible = false
 	hud.visible = true
 	running = true
 	# Resumed from a pause: the same aim, sweeping on from where it stood.
-	if _throw_aiming(): controls.throw_aim.hold(false)
+	if ability_turn.throw_aiming(): controls.throw_aim.hold(false)
 	_update_hud(sim.snapshot())
 	_show_race_ghost()
 	redo_flow.update_hud()
@@ -2530,21 +2514,21 @@ func _physics_process(_delta: float) -> void:
 		_step_replay()
 		return
 	elif _fast_forward_wait():
-		_drop_throw_press()
+		ability_turn.drop_throw_press()
 		return
 	elif _standing_still():
 		# Open turns: the pip ended its turn early and stands still while the memory plays out.
 		input = _with_chat(MemoryWait.STILL_INPUT.duplicate())
 		action_pressed = false
-		_drop_throw_press()
+		ability_turn.drop_throw_press()
 	else:
 		var move: Vector2 = stick.value
-		var aiming := _throw_aiming()
+		var aiming := ability_turn.throw_aiming()
 		var keyboard := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 		if keyboard.length() > 0:
 			move = keyboard.limit_length()
-		move = _throw_still(move)
-		if aiming or _throw_due():
+		move = ability_turn.throw_still(move)
+		if aiming or ability_turn.throw_due():
 			# No press while it aims or throws. A started aim always throws: on the turn's last tick
 			# it throws along the aim as it stands, so the timer never takes the throw away.
 			action_pressed = false
@@ -2553,12 +2537,12 @@ func _physics_process(_delta: float) -> void:
 		var forward: Vector3 = world.camera.global_basis.z
 		var direction := (Vector3(right.x, 0, right.z).normalized() * move.x + Vector3(forward.x, 0, forward.z).normalized() * move.y).limit_length()
 		if direction.length() > 0.2: _facing_move = Vector2(direction.x, direction.z)
-		input = _with_chat(_with_ability({"move_x": direction.x, "move_z": direction.z, "interact": action_pressed}))
+		input = _with_chat(ability_turn.with_ability({"move_x": direction.x, "move_z": direction.z, "interact": action_pressed}))
 		action_pressed = false
 	advance_input(input)
 	# A turn that ended (a fall, the goal) ends an aim still open; the last tick already threw it.
-	if bool(sim.get("finished")): _close_throw_aim()
-	if _sleep_due: _begin_sleep()
+	if bool(sim.get("finished")): ability_turn.close_throw_aim()
+	if ability_turn.sleep_due: ability_turn.begin_sleep()
 
 
 ## The solo ticks played since the last hand-over go to the phone's solo tally.
@@ -2607,7 +2591,7 @@ func advance_input(input: Dictionary) -> void:
 		if not _replay_ready() or replay_cursor >= replay_frames.size(): return
 		input = replay_frames[replay_cursor]
 	# Both touch/keyboard input and input-driven QA use this single tick path.
-	var before := _actor_spots()
+	var before := ability_turn.actor_spots()
 	var state: Dictionary = sim.step(input)
 	if mode == "replay": replay_cursor += 1
 	if is_instance_valid(_race_ghost):
@@ -2620,9 +2604,9 @@ func advance_input(input: Dictionary) -> void:
 	_wait().step(state, _sounds_of(state), mode == "play")
 	_run_player().step(int(state.tick))
 	_update_hud(state)
-	_ability_effects(state, before)
-	_note_throw_wind(state)
-	_note_sleep(state)
+	ability_turn.ability_effects(state, before)
+	ability_turn.note_throw_wind(state)
+	ability_turn.note_sleep(state)
 	_chat().note_state(state)
 	_typed_note(state)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
@@ -2835,37 +2819,6 @@ func _fast_forward_wait() -> bool:
 func _standing_still() -> bool:
 	return mode == "play" and (memory_wait.sleeping() or memory_wait.ended_early() and (memory_wait.waiting() or sim.get("pass_allowed") == true))
 
-# --- Open turns: the worn ability (core/physical/abilities.gd) ---
-
-## The live pip's worn ability (services/ability_equip.gd) on its turn's first
-## tick, and a use the ability button or the Throw's aim made, on `input`.
-func _with_ability(input: Dictionary) -> Dictionary:
-	if not sim.has_method("wears_abilities") or not sim.wears_abilities(): return input
-	var worn: Dictionary = _kept_ability() if Journey.tick_of(sim) == 0 else {}
-	if worn.is_empty() and _ability_press == null: return input
-	if not worn.is_empty(): input[AbilityRules.WORN] = worn
-	if _ability_press != null: input[AbilityRules.USE] = _ability_press
-	_ability_press = null
-	return input
-
-## The ability this level keeps (AbilityEquip.in_level), the one the rules, the ability button and the pip's back item all use.
-func _kept_ability() -> Variant:
-	if sim == null or not sim.has_method("wears_abilities") or not sim.wears_abilities(): return null
-	var key := _ability_level_key()
-	if not _ability_level_seen:
-		_ability_level_seen = true
-		if _level_unbegun(): AbilityEquip.release_level(key)
-	return AbilityEquip.in_level(key)
-
-func _kept_ability_id() -> String:
-	var kept: Variant = _kept_ability()
-	return str(kept.get("id", "")) if kept is Dictionary else ""
-
-## The first Record after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
-func _note_ability_change() -> void:
-	if _kept_ability() == null or not AbilityEquip.change_note_due(_ability_level_key()): return
-	_toast(PlayerCopy.ABILITY_NEW_GAME_NOTE)
-
 ## One line in this screen's own toast, made on first use.
 func _toast(line: String) -> void:
 	if not is_instance_valid(_toast_line):
@@ -2873,216 +2826,6 @@ func _toast(line: String) -> void:
 		_toast_line.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
 		add_child(_toast_line)
 	_toast_line.post(line)
-
-## A level this screen opens that nothing was played or saved in yet, or that is finished, is new: it takes the ability
-## worn now. Everything else (a retry, a taken-back turn, the next stage, a resume) keeps the one it started with.
-func _level_unbegun() -> bool:
-	if journey.chapter_complete(): return true
-	return _pairs().is_empty() and (online_session != null or not journey.has_draft())
-
-## The solo chapter went back to its first stage (Start over): its next ability ask is a new level's.
-func _ability_level_restarted() -> void:
-	_ability_level_seen = false
-
-## The level the worn ability is kept for (AbilityEquip.in_level): this chapter in its room, or its solo
-## run (the hard run is its own).
-func _ability_level_key() -> String:
-	var run := "room-" + str(journey.snapshot().get("room_id", "")) if online_session != null else ("hard" if _hard_on() else "solo")
-	return chapter_key + "|" + run
-
-## The ability button: Sleep dozes through the friend's replay (and a tap
-## while dozing wakes), Swap is armed for the hand-over, Throw opens its aim.
-## A lifesaver is never tapped.
-func _request_ability() -> void:
-	if not running or backgrounded or mode != "play" or _room_context_lost: return
-	if memory_wait.sleeping():
-		memory_wait.wake_up()
-		_update_hud(sim.snapshot())
-		return
-	if _throw_aiming():
-		controls.throw_aim.cancel()
-		return
-	if memory_wait.waiting() or _ability_press != null or not sim.has_method("ability_ready") or not sim.ability_ready(): return
-	if _refuse_without_item(): return
-	var slot := str(sim.get("active_slot"))
-	match str(sim.ability_view().get(slot, {}).get("id", "")):
-		AbilityCatalog.SLEEP:
-			_ability_press = []
-			_sleep_due = true
-		AbilityCatalog.SWAP:
-			_ability_press = []
-		AbilityCatalog.THROW:
-			var actors: Variant = world.get("actors")
-			if not actors is Dictionary or not actors.has(slot): return
-			controls.throw_aim.path_of = _throw_path.bind(slot)
-			controls.throw_aim.start(world, world.camera, actors[slot], _aim_facing(actors[slot]))
-			_update_hud(sim.snapshot())
-
-## Whole degrees (0 along +x, 90 along +z) the pip `actor` faces, where its aim's cone
-## opens: its own facing (spirit_visual.gd facing_target, a yaw from +z), so each pip's
-## cone follows that pip, never the last stick push; the stick's way for an actor without one.
-func _aim_facing(actor: Node) -> int:
-	var yaw: Variant = actor.get("facing_target")
-	if not yaw is float: return int(round(rad_to_deg(_facing_move.angle())))
-	return posmod(int(round(rad_to_deg(atan2(cos(yaw), sin(yaw))))), 360)
-
-## An ability that takes an item, tapped with empty hands: the locked cue, the button's
-## item hint and a toast that says why, and nothing else (no aim, no charge, no recorded
-## use). True when it did.
-func _refuse_without_item() -> bool:
-	var slot := str(sim.get("active_slot"))
-	if not AbilityCatalog.needs_item(str(sim.ability_view().get(slot, {}).get("id", ""))) or not sim.has_method("holds_item") or sim.holds_item(slot): return false
-	if is_instance_valid(soundscape): soundscape.play_fixed_cue("control_locked")
-	controls.hint_item(bool(settings.get("reduced_motion", false)))
-	_toast(PlayerCopy.ABILITY_NEEDS_ITEM)
-	return true
-
-## The aim's own blips and swish, on this room's soundscape (the thrower hears them; no recording has them).
-func _throw_aim_sounded(cue: String, lift: int) -> void:
-	if is_instance_valid(soundscape): soundscape.play_fixed_cue(cue, 0, lift)
-
-## The flight `slot`'s throw (power, dir) would make now, for the aim to draw: the
-## simulation's own flight (simulation.gd throw_path, the one the throw flies by) where
-## this world draws the item on it (journey_world.gd throw_path_points).
-func _throw_path(power: int, dir: int, slot: String) -> Dictionary:
-	return world.throw_path_points(sim.throw_path(slot, power, dir))
-
-## An aimed throw a tick did not take (the pip dozes or the friend's turn runs fast): it
-## never fires later from somewhere else. Sleep's and Swap's presses ([]) keep.
-func _drop_throw_press() -> void:
-	if _ability_press is Array and (_ability_press as Array).size() == 2: _ability_press = null
-
-## The stick's `move` for this tick: none while the pip aims and on the tick it throws, so it
-## stands still (no walk, no press) and the throw leaves from where the arc and marker were
-## drawn: they are the flight from where the pip stands in the rules. A deck or a shove can
-## still carry it while it aims, and the aim, asked again every frame, goes with it.
-func _throw_still(move: Vector2) -> Vector2:
-	return Vector2.ZERO if _throw_aiming() or _throw_due() else move
-
-## Whether an aimed throw waits for the next tick (its use goes on that tick's input).
-func _throw_due() -> bool:
-	return _ability_press is Array and (_ability_press as Array).size() == 2
-
-func _throw_aimed(power: int, dir: int) -> void:
-	if running and mode == "play" and _ability_press == null: _ability_press = [power, dir]
-
-## A cancelled aim is the Throw's use with no numbers: the item stays in hand and the
-## rest starts as for a throw (core/physical/abilities.gd).
-func _throw_cancelled() -> void:
-	if running and mode == "play" and _ability_press == null: _ability_press = []
-
-## Where each pip stands now ({slot: position}), only while the rules wear abilities.
-func _actor_spots() -> Dictionary:
-	var spots := {}
-	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
-	if not actors is Dictionary or not sim.has_method("wears_abilities") or not sim.wears_abilities(): return spots
-	for slot: Variant in actors:
-		if is_instance_valid(actors[slot]): spots[slot] = (actors[slot] as Node3D).position
-	return spots
-
-## The tick's ability moments (kit/ability_fx.gd): the swap's sparkle where each pip
-## left and where it arrived, the lifesaver's pop round the pip it saved. Shown in every
-## mode the event happens in (live, a friend's replay, the memory), never part of the rules.
-func _ability_effects(state: Dictionary, before: Dictionary) -> void:
-	if before.is_empty(): return
-	var actors: Dictionary = world.get("actors")
-	var reduced := bool(settings.get("reduced_motion", false))
-	for event: Variant in state.get("events", []):
-		var tag := str(event)
-		if tag == "swapped":
-			for slot: Variant in before:
-				var pip := actors[slot] as Node3D
-				for at: Vector3 in [before[slot], pip.position]:
-					_ability_bursts.append(AbilityFx.start(AbilityFx.SWAP, pip.get_parent(), at, 0.5, reduced))
-		elif tag.begins_with("lifesaved:"):
-			var slot := tag.get_slice(":", 1)
-			if actors.has(slot) and is_instance_valid(actors[slot]):
-				var pip := actors[slot] as Node3D
-				_ability_bursts.append(AbilityFx.start(AbilityFx.POP, pip.get_parent(), pip.position, 0.5, reduced))
-
-	if sim.has_method("wears_abilities") and sim.wears_abilities() and world.has_method("item_node"):
-		_ability_bursts.append_array(AbilityFx.throw_bursts(state.get("events", []), _throw_trails, Callable(world, "item_node"), reduced))
-
-func _advance_ability_bursts(delta: float) -> void:
-	for index in range(_ability_bursts.size() - 1, -1, -1):
-		if not _ability_bursts[index].advance(delta): _ability_bursts.remove_at(index)
-	_advance_throw_rings(delta)
-
-## The Throw's wind-up the tick `state` reached, by slot (Abilities.wind_at): a pip playing
-## a recording (a friend's turn watched, a replay) from its recorded frames, and the friend's
-## pip beside a live turn from the simulation. The live pip's own aim joins it each frame.
-func _note_throw_wind(state: Dictionary) -> void:
-	_throw_winds = {}
-	if not sim.has_method("wears_abilities") or not sim.wears_abilities(): return
-	if mode in ["watch", "replay"]:
-		var own: Dictionary = AbilityRules.wind_at(memory_wait.playback_frames(), int(state.get("tick", 0)))
-		if not own.is_empty(): _throw_winds[str(state.get("active_slot", ""))] = own
-	if sim.has_method("friend_wind") and not state.get("finished", false):
-		var friend: Dictionary = sim.friend_wind()
-		if not friend.is_empty(): _throw_winds[str(sim.get("memory_slot"))] = friend
-
-## The Sleep doze of a pip playing a recording, read from its recorded frames
-## (Abilities.dozing_at): a pip playing a recording (a friend's turn watched, a replay) and the
-## friend's pip beside a live turn doze as the live pip does (the doze pose with its Zzz, and the
-## mask and earplugs on the face, which follow the pose), and wake with the same start and cue.
-## The live pip's own doze is memory_wait.gd's.
-func _note_sleep(state: Dictionary) -> void:
-	var now: Dictionary = {}
-	if sim.has_method("wears_abilities") and sim.wears_abilities() and not state.get("finished", false) and not state.get("complete", false):
-		if mode in ["watch", "replay"]:
-			now[str(state.get("active_slot", ""))] = AbilityRules.dozing_at(memory_wait.playback_frames(), int(state.get("tick", 0)))
-		elif sim.has_method("friend_dozing"):
-			now[str(sim.get("memory_slot"))] = sim.friend_dozing()
-	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
-	if not actors is Dictionary: return
-	var reduced := bool(settings.get("reduced_motion", false))
-	for slot: String in _recorded_dozes.keys() + now.keys():
-		var actor: Variant = actors.get(slot)
-		var asleep: bool = bool(now.get(slot, false))
-		if asleep:
-			_recorded_dozes[slot] = true
-			if is_instance_valid(actor) and actor.has_method("set_pose") and actor.pose() != &"doze": actor.set_pose(&"doze")
-		elif _recorded_dozes.has(slot):
-			_recorded_dozes.erase(slot)
-			if is_instance_valid(actor) and actor.has_method("play_wake") and actor.pose() == &"doze":
-				actor.play_wake(reduced)
-				if is_instance_valid(soundscape) and not memory_wait.skipping: soundscape.play_fixed_cue("spirit_woke")
-
-func _advance_throw_rings(delta: float) -> void:
-	# The controls are built a frame after the scene (_controls_due), so the first frames have none.
-	var aiming: bool = is_instance_valid(controls) and controls.throw_aim.aiming()
-	if _throw_rings.is_empty() and _throw_winds.is_empty() and not aiming: return
-	var winds := _throw_winds.duplicate()
-	if running and mode == "play" and aiming: winds[str(sim.get("active_slot"))] = controls.throw_aim.wind()
-	if not running: winds = {}
-	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
-	if not actors is Dictionary: return
-	var reduced := bool(settings.get("reduced_motion", false))
-	AbilityFx.throw_rings(_throw_rings, winds, actors, (world as Node3D).global_basis, reduced)
-	AbilityFx.advance_rings(_throw_rings, delta)
-
-## The tick that took a Sleep: the pip dozes once the rules took it.
-func _begin_sleep() -> void:
-	_sleep_due = false
-	var state: Dictionary = sim.snapshot()
-	if not ("ability:%s:%s" % [AbilityCatalog.SLEEP, str(state.get("active_slot", ""))]) in state.get("events", []): return
-	memory_wait.sleep(state)
-	_update_hud(state)
-
-## The ability button for `state`: the live pip's worn ability while it plays.
-func _show_ability(state: Dictionary) -> void:
-	if not controls.has_method("show_ability"): return
-	var view: Dictionary = state.get("abilities", {}).get(str(state.get("active_slot", "")), {}) if mode == "play" and running else {}
-	if view.is_empty():
-		# A pause keeps an open aim for the resume; a turn that is over ends it.
-		if mode != "paused": _close_throw_aim()
-		controls.show_ability({}, false)
-		return
-	var dozing: bool = memory_wait.sleeping()
-	var id := str(view.get("id", ""))
-	var cancel := _throw_aiming()
-	var usable: bool = dozing or cancel or (not memory_wait.waiting() and _ability_press == null and sim.ability_ready() and id != AbilityCatalog.LIFESAVER)
-	controls.show_ability(view, usable, dozing, cancel)
 
 ## Open turns: Finish while the memory still plays. The pip dozes where it
 ## stands, the wait runs with its Fast-forward and Skip to end, and the turn
@@ -3133,7 +2876,7 @@ func _update_hud(state: Dictionary) -> void:
 			display.message = presentation["hint_"+displayed_role]
 	display = _name_goal_place(display)
 	display = _name_lever_action(display)
-	display = _hold_action_while_aiming(display)
+	display = ability_turn.hold_action_while_aiming(display)
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(mode == "play", hard != null)
 	_update_memory_wait_hud()
 	if turn.is_empty(): title = title.trim_suffix(" · ")
@@ -3144,7 +2887,7 @@ func _update_hud(state: Dictionary) -> void:
 		controls.show_turns(_open_turns_view(playback, 1 if playback else 0), str(friend.get("name", "")), str(friend.get("id", "")))
 	controls.set("solo", online_session == null)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
-	_show_ability(state)
+	ability_turn.show_ability(state)
 	_show_chat()
 	_update_run_pill(int(state.tick))
 
@@ -3171,30 +2914,8 @@ func _name_lever_action(display: Dictionary) -> Dictionary:
 	named.context_action.label = label
 	return named
 
-## The action button (Put down and the rest) and Finish grey out through their shared
-## state (context_action "enabled", and can_commit, can_pass and can_end_early) for the
-## whole of a throw's aim, and come back once it is thrown.
-func _hold_action_while_aiming(display: Dictionary) -> Dictionary:
-	if not _throw_aiming(): return display
-	var held := display.duplicate()
-	var action: Variant = display.get("context_action")
-	if action is Dictionary:
-		held.context_action = (action as Dictionary).duplicate()
-		held.context_action.enabled = false
-	for finish: String in ["can_commit", "can_pass", "can_end_early"]: held[finish] = false
-	return held
-
-func _throw_aiming() -> bool:
-	if not is_instance_valid(controls): return false
-	var aim: Variant = controls.get("throw_aim")
-	return is_instance_valid(aim) and (aim as Object).has_method("aiming") and bool(aim.aiming())
-
-## A turn that is over or begins again ends an open aim with no throw (never the player's choice).
-func _close_throw_aim() -> void:
-	if _throw_aiming(): controls.throw_aim.close()
-
 func _request_action() -> void:
-	if running and not backgrounded and mode=="play" and not _throw_aiming() and sim.context_action().get("enabled",false):
+	if running and not backgrounded and mode=="play" and not ability_turn.throw_aiming() and sim.context_action().get("enabled",false):
 		action_pressed=true
 
 
@@ -3219,14 +2940,14 @@ func _persist_draft(after_retry: String = "play", periodic: bool = false) -> boo
 
 func _finish() -> void:
 	# Greyed while a throw is aimed: the aim always ends in its throw first.
-	if mode == "play" and _throw_aiming(): return
+	if mode == "play" and ability_turn.throw_aiming(): return
 	if mode == "play" and sim.has_method("can_end_early") and sim.can_end_early():
 		_end_turn_early()
 		return
 	_hide_race_ghost()
 	# A stage finished on this turn gives the worn ability 1 XP (services/ability_state.gd): counted here, never sent.
-	# It goes to the ability this level was played with (_kept_ability), never to what is worn now.
-	if mode == "play" and bool(sim.snapshot().get("complete", false)): AbilityState.shared().note_stage_finished(str(_kept_ability_id()))
+	# It goes to the ability this level was played with (kept_ability), never to what is worn now.
+	if mode == "play" and bool(sim.snapshot().get("complete", false)): AbilityState.shared().note_stage_finished(str(ability_turn.kept_ability_id()))
 	# Open turns: a later turn the stage has not closed ends as a pass, once its memory is over.
 	if not sim.snapshot().get("complete", false) and sim.has_method("can_pass") and sim.can_pass(): sim.pass_turn()
 	_take_review()
@@ -4413,7 +4134,7 @@ func _pause() -> void:
 		return
 	var previous := mode
 	# An open throw aim waits under the pause, frozen, for Resume (_start_play).
-	if _throw_aiming(): controls.throw_aim.hold(true)
+	if ability_turn.throw_aiming(): controls.throw_aim.hold(true)
 	_show_paused(previous)
 
 
@@ -4479,7 +4200,7 @@ func _start_over() -> void:
 	if not journey.start_over():
 		_show_error(journey.last_error)
 		return
-	_ability_level_restarted()
+	ability_turn.ability_level_restarted()
 	_show_ready()
 
 
@@ -4583,7 +4304,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	_advance_ability_bursts(delta)
+	ability_turn.advance_ability_bursts(delta)
 	if _controls_due: _finish_ready_due()
 	_service_world_cover()
 	_poll_prefetch()
