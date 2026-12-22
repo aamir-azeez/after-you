@@ -1949,13 +1949,7 @@ func _restore_paused_draft() -> void:
 	_fast_forward(draft)
 	_wait().show(sim.snapshot(), true)
 	running = false
-	mode = "paused"
-	var card := _card("Take your time.", "")
-	card.add_child(_action_button("resume", _start_play))
-	card.add_child(_action_button("retry", _begin))
-	_add_safety_flag()
-	_add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
-	_card_home()
+	_show_paused("play")
 
 ## A refused redo or retry leaves the journey as it was, so its reason goes on
 ## the card the player is back on instead of a card with only Back.
