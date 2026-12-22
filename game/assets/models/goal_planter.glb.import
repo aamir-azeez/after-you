@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://hftac5ucieuu"
+path="res://.godot/imported/goal_planter.glb-05022798461463f4388e84d52c45c6a6.scn"
 
 [deps]
 
 source_file="res://assets/models/goal_planter.glb"
+dest_files=["res://.godot/imported/goal_planter.glb-05022798461463f4388e84d52c45c6a6.scn"]
 
 [params]
 

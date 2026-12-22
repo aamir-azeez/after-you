@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dmks4bbjsmvbi"
+path="res://.godot/imported/flower_bed.glb-164caee39f252feaeccff56bcb74c69b.scn"
 
 [deps]
 
 source_file="res://assets/models/flower_bed.glb"
+dest_files=["res://.godot/imported/flower_bed.glb-164caee39f252feaeccff56bcb74c69b.scn"]
 
 [params]
 

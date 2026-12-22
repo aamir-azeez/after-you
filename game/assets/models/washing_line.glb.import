@@ -3,10 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
+uid="uid://dco0eg486xou"
+path="res://.godot/imported/washing_line.glb-189213ff47c93e1414cf4cae8b9ddb53.scn"
 
 [deps]
 
 source_file="res://assets/models/washing_line.glb"
+dest_files=["res://.godot/imported/washing_line.glb-189213ff47c93e1414cf4cae8b9ddb53.scn"]
 
 [params]
 
