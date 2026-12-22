@@ -237,6 +237,7 @@ const ONLINE_CLIENTS := ["duels_client", "queue_client", "public_duels_client", 
 const OFFLINE_EXEMPT := {
 	"res://presentation/board_feedback_flow.gd": "no button: Home's background board watch",
 	"res://presentation/bundle_purchase.gd": "refuses offline itself before a purchase starts; the store page holds its buttons",
+	"res://presentation/play_chat_flow.gd": "no server button: it reads the typed chat switch; typed_chat_game.gd sends",
 	"res://presentation/settings_rows.gd": "declares rows online: true; settings_flow.gd holds each one",
 }
 

@@ -41,6 +41,7 @@ const RaceGhostView = preload("res://presentation/race_ghost_view.gd")
 const RedoScreen = preload("res://presentation/redo_screen.gd")
 const RedoFlow = preload("res://presentation/redo_flow.gd")
 const AbilityTurn = preload("res://presentation/ability_turn.gd")
+const PlayChatFlow = preload("res://presentation/play_chat_flow.gd")
 const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
 const RoomReadyPanel = preload("res://presentation/room_ready_panel.gd")
 const XpLine = preload("res://presentation/xp_line.gd")
@@ -76,15 +77,10 @@ const TurnTries = preload("res://services/turn_tries.gd")
 const EndReactionScreen = preload("res://presentation/end_reaction_screen.gd")
 const RunReactions = preload("res://presentation/run_reactions.gd")
 const RunReactionPlayer = preload("res://presentation/run_reaction_player.gd")
-const EndReactions = preload("res://presentation/end_reactions.gd")
 const QuickChat = preload("res://services/quick_chat.gd")
-const QuickChatPlayer = preload("res://presentation/quick_chat_player.gd")
-const QuickChatPicker = preload("res://presentation/quick_chat_picker.gd")
-const ChatLines = preload("res://core/physical/chat_lines.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
 const TypedChatDrawer = preload("res://presentation/typed_chat_drawer.gd")
 const TypedChatFlow = preload("res://presentation/typed_chat_flow.gd")
-const TypedChatGame = preload("res://presentation/typed_chat_game.gd")
 const RunReactionStore = preload("res://services/run_reaction_store.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const TurnLine = preload("res://presentation/kit/turn_line.gd")
@@ -164,12 +160,8 @@ var memory_wait := MemoryWait.new()
 ## Reactions during a run: the React pill and what records and shows them.
 var run_reactions: Button
 var run_player := RunReactionPlayer.new()
-## Quick chat (core/physical/chat_lines.gd): the bubbles over the pips, the line the picker chose for the next tick, the open picker.
-var chat_player := QuickChatPlayer.new()
-var _chat_press: Variant = null
-var _chat_picker: Control
-## Typed chat in this level (presentation/typed_chat_game.gd): made once a live chat turn begins and the server offers it.
-var _typed_game: Node
+## Quick and typed chat during a level (presentation/play_chat_flow.gd).
+var play_chat := PlayChatFlow.new(self)
 ## The room page's typed chat (the left drawer), kept per room so its open state survives a page redraw.
 var _typed_page: RefCounted
 ## The finished turn's own reactions, kept with it when it is saved or sent.
@@ -662,7 +654,7 @@ func _build_ui() -> void:
 	controls.finish_requested.connect(_finish)
 	controls.skip_wait_requested.connect(_skip_memory_wait)
 	controls.ability_requested.connect(ability_turn.request_ability)
-	controls.chat_requested.connect(_chat_tapped)
+	controls.chat_requested.connect(play_chat.chat_tapped)
 	controls.throw_aim.aimed.connect(ability_turn.throw_aimed)
 	controls.throw_aim.cancelled.connect(ability_turn.throw_cancelled)
 	controls.throw_aim.sounded.connect(ability_turn.throw_aim_sounded)
@@ -2191,8 +2183,8 @@ func _advance_watch(_input: Dictionary) -> void:
 	ability_turn.ability_effects(state, before)
 	ability_turn.note_throw_wind(state)
 	ability_turn.note_sleep(state)
-	_chat().note_state(state)
-	_typed_note(state)
+	play_chat.chat().note_state(state)
+	play_chat.typed_note(state)
 
 ## The playback is over: this turn's own live simulation, built at the
 ## hand-off, takes over in that same world. The friend's pip becomes the
@@ -2383,10 +2375,10 @@ func _start_play() -> void:
 	_restore_ready_world()
 	mode = "play"
 	ability_turn.ability_press = null
-	_chat_press = null
-	_chat().clear()
+	play_chat.chat_press = null
+	play_chat.chat().clear()
 	# A bar left open by the turn before (a retry) closes with it, with its "Replying to" mark.
-	_chat_close_picker()
+	play_chat.close_picker()
 	ability_turn.sleep_due = false
 	overlay.visible = false
 	hud.visible = true
@@ -2518,7 +2510,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	elif _standing_still():
 		# Open turns: the pip ended its turn early and stands still while the memory plays out.
-		input = _with_chat(MemoryWait.STILL_INPUT.duplicate())
+		input = play_chat.with_chat(MemoryWait.STILL_INPUT.duplicate())
 		action_pressed = false
 		ability_turn.drop_throw_press()
 	else:
@@ -2537,7 +2529,7 @@ func _physics_process(_delta: float) -> void:
 		var forward: Vector3 = world.camera.global_basis.z
 		var direction := (Vector3(right.x, 0, right.z).normalized() * move.x + Vector3(forward.x, 0, forward.z).normalized() * move.y).limit_length()
 		if direction.length() > 0.2: _facing_move = Vector2(direction.x, direction.z)
-		input = _with_chat(ability_turn.with_ability({"move_x": direction.x, "move_z": direction.z, "interact": action_pressed}))
+		input = play_chat.with_chat(ability_turn.with_ability({"move_x": direction.x, "move_z": direction.z, "interact": action_pressed}))
 		action_pressed = false
 	advance_input(input)
 	# A turn that ended (a fall, the goal) ends an aim still open; the last tick already threw it.
@@ -2607,8 +2599,8 @@ func advance_input(input: Dictionary) -> void:
 	ability_turn.ability_effects(state, before)
 	ability_turn.note_throw_wind(state)
 	ability_turn.note_sleep(state)
-	_chat().note_state(state)
-	_typed_note(state)
+	play_chat.chat().note_state(state)
+	play_chat.typed_note(state)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:
@@ -2888,7 +2880,7 @@ func _update_hud(state: Dictionary) -> void:
 	controls.set("solo", online_session == null)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
 	ability_turn.show_ability(state)
-	_show_chat()
+	play_chat.show_chat()
 	_update_run_pill(int(state.tick))
 
 ## A stage_copy chapter may name where a turn ends ("goal_a", "goal_b"): the
@@ -3043,138 +3035,6 @@ func _track_of(store: RefCounted, recording: Dictionary) -> Array:
 	var recording_hash := str(recording.get("recording_hash", ""))
 	if not review.is_empty() and recording_hash == str(review.get("recording_hash", "")) and not _review_track.is_empty(): return _review_track
 	return store.track(recording_hash)
-
-# --- Quick chat (core/physical/chat_lines.gd, presentation/quick_chat_*.gd) ---
-
-func _chat() -> RefCounted:
-	chat_player.world = world
-	chat_player.hud = hud
-	chat_player.settings = settings
-	chat_player.avoid = _chat_avoid
-	chat_player.clear_of = _chat_clear_of
-	return chat_player
-
-## Your own pip's head and body in the HUD's space, for a friend's bubble to stay off (the same placement as the controls');
-## your own bubble belongs over it, so it has none.
-func _chat_clear_of(slot: String) -> Array:
-	var own := str(sim.active_slot)
-	if slot == own or not is_instance_valid(world) or not world.get("actors") is Dictionary: return []
-	var top: Variant = EndReactions.point_above(world.camera, world.actors.get(own), hud, 1.7)
-	var foot: Variant = EndReactions.point_above(world.camera, world.actors.get(own), hud, 0.0)
-	if not top is Vector2 or not foot is Vector2: return []
-	return [Rect2(Vector2(top.x - 55.0, top.y), Vector2(110.0, maxf(foot.y - top.y, 1.0)))]
-
-## What a bubble must stay clear of: the HUD's controls and the world's label bubbles, in the HUD's space.
-func _chat_avoid() -> Array:
-	var rects: Array = []
-	for node: Variant in [controls.pause_button, controls.chat_button, controls.action_button, controls.finish_button, controls.ability_button, controls.fast_forward_button, controls.skip_wait_button, controls.turn_progress, controls.turn_line, controls.objective_panel, run_reactions]:
-		if is_instance_valid(node) and (node as Control).is_visible_in_tree(): rects.append(Rect2((node as Control).global_position - hud.global_position, (node as Control).size))
-	if _typed_game != null and _typed_game.is_open(): rects.append(Rect2(0, _typed_game.bar.top_edge(), hud.size.x, hud.size.y))
-	var labels: Variant = world.get("_bubbles") if is_instance_valid(world) else null
-	if labels is Array and world.get("camera") is Camera3D:
-		for bubble: Variant in labels:
-			if is_instance_valid(bubble) and (bubble as Node3D).visible and bubble.has_method("screen_rect"): rects.append(bubble.screen_rect(world.camera))
-	return rects
-
-## Whether this turn is played live in a room that reads quick chat.
-func _chat_live() -> bool:
-	return mode == "play" and running and "chat_enabled" in sim and bool(sim.chat_enabled)
-
-func _show_chat() -> void:
-	if controls.has_method("show_chat"): controls.show_chat(_chat_live(), not QuickChat.enabled(settings))
-	if _chat_live() and QuickChat.enabled(settings) and online_session != null and RoomsApi.typed_chat_supported: _typed().arrive()
-
-## The typed chat of this level, made on first use (never while the server's flag is off).
-func _typed() -> Node:
-	if _typed_game != null: return _typed_game
-	var room: Dictionary = journey.snapshot()
-	_typed_game = TypedChatGame.new()
-	_typed_game.service = online_session.typed_chat()
-	_typed_game.room_id = str(room.get("room_id", ""))
-	_typed_game.partner = _waiting_partner_name(room)
-	_typed_game.settings = settings
-	_typed_game.host = {
-		"live": _chat_live,
-		"supported": func() -> bool: return RoomsApi.typed_chat_supported,
-		"hud": func() -> Control: return hud,
-		"parent": func() -> Control: return hud,
-		"toast": _toast,
-		"slots": func() -> Dictionary:
-			# The pip this phone moves in this turn, and the friend's replayed one (not the room seat: open turns swap them).
-			return {"mine": str(sim.active_slot), "friend": str(sim.memory_slot)},
-		"bubbles": func(slot: String, text: String, on_reply: Callable, on_hold: Callable) -> void: _chat().show_text(slot, text, on_reply, on_hold),
-		"clear": func(slot: String) -> void: _chat().clear(slot),
-		"block": _open_block,
-		"place": func() -> Dictionary: return {"revision": int(journey.snapshot().get("revision", 0)), "tick": int(sim.tick)},
-		"revision": _typed_replay_revision,
-		"answering": func(slot: String, on: bool) -> void: _chat().answering(slot, on),
-		"pick": _typed_chip,
-		"more": _open_picker,
-	}
-	add_child(_typed_game)
-	return _typed_game
-
-## The room revision of the friend's turn being replayed now: a turn sent from revision R is accepted as R + 1, and the
-## friend's replay plays on that room. -1 without one.
-func _typed_replay_revision() -> int:
-	var revision := int(journey.snapshot().get("revision", 0)) - 1
-	return revision if revision >= 0 else -1
-
-## The friend's typed lines of a replayed turn, each on its tick (after the quick lines).
-func _typed_note(state: Dictionary) -> void:
-	if online_session == null or not RoomsApi.typed_chat_supported or not ("chat_enabled" in sim and bool(sim.chat_enabled)): return
-	_typed().note_state(state)
-
-## A quick chip on the typed bar goes the way the picker's lines do (its cooldown and cap say why with a toast).
-func _typed_chip(args: Array) -> bool:
-	var wait: int = sim.chat_wait()
-	if wait < 0:
-		_toast(PlayerCopy.QUICK_CHAT_FULL_TOAST)
-		return false
-	if wait > 0 or _chat_press != null:
-		_toast(PlayerCopy.QUICK_CHAT_COOLDOWN_TOAST)
-		return false
-	_chat_picked(args)
-	return true
-
-## The chat button: a toast when it cannot say anything now, else the picker.
-func _chat_tapped() -> void:
-	if not _chat_live() or is_instance_valid(_chat_picker): return
-	if not QuickChat.enabled(settings):
-		_toast(PlayerCopy.QUICK_CHAT_OFF_TOAST)
-		return
-	# With typed chat on, the button opens the one bar (chips and field); a chip's cooldown and cap toast come when it is tapped.
-	if online_session != null and RoomsApi.typed_chat_supported:
-		_typed().open()
-		return
-	_open_picker()
-
-## The full list of quick lines: a toast when it cannot say anything now, else the picker.
-func _open_picker() -> void:
-	var wait: int = sim.chat_wait()
-	if wait < 0:
-		_toast(PlayerCopy.QUICK_CHAT_FULL_TOAST)
-		return
-	if wait > 0 or _chat_press != null:
-		_toast(PlayerCopy.QUICK_CHAT_COOLDOWN_TOAST)
-		return
-	_chat_picker = QuickChatPicker.open_over(self, _chat_picked, controls.chat_button)
-
-## The picker chose a line: the next tick carries it.
-func _chat_picked(args: Array) -> void:
-	if _chat_live() and _chat_press == null: _chat_press = args
-
-## `input` with the line the picker chose on it, once.
-func _with_chat(input: Dictionary) -> Dictionary:
-	if _chat_press != null:
-		input[ChatLines.USE] = _chat_press
-		_chat_press = null
-	return input
-
-func _chat_close_picker() -> void:
-	if _typed_game != null: _typed_game.close()
-	if is_instance_valid(_chat_picker): _chat_picker.close(false)
-	_chat_picker = null
 
 func _run_player() -> RefCounted:
 	run_player.world = world
@@ -4126,7 +3986,7 @@ func _hard_again() -> void:
 
 func _pause() -> void:
 	_hand_solo_time()
-	_chat_close_picker()
+	play_chat.close_picker()
 	if mode == "drowning":
 		_end_drown_beat()
 		return
