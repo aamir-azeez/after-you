@@ -65,6 +65,7 @@ func _run() -> void:
 	await _stale_contexts()
 	await _failures_and_optout()
 	await _reenable()
+	await _nobody_to_see()
 	await _idle_reads()
 	_validate()
 	print("FRIEND PRESENCE: %d checks, %d failures" % [checks, failures])
@@ -279,6 +280,46 @@ func _reenable() -> void:
 	api.held = false
 	await service.service()
 	_check(api.calls.size() == 3 and api.calls.back().body.online and api.calls.back().body.session_id != old_session, "A delayed old offline request cannot target the newly enabled lease")
+	service.queue_free()
+	await process_frame
+
+func _nobody_to_see() -> void:
+	var c := _case()
+	var service: Node = c.service
+	var api: Api = c.api
+	var clock: Clock = c.clock
+	service.monitor_room("", "")
+	var seen := [true]
+	var asked := [0]
+	service.audience_source = func() -> bool:
+		asked[0] += 1
+		return seen[0]
+	await service.service()
+	_check(api.calls.size() == 1 and api.calls[0].body.online, "Someone could see: the check-in goes out")
+	seen[0] = false
+	for turn in 3:
+		clock.now += 30000
+		await service.service()
+	_check(api.calls.size() == 1, "Nobody could see: check-ins stop")
+	var before: int = asked[0]
+	await service.service()
+	_check(asked[0] == before, "While stopped the question is not asked every frame")
+	service.set_foreground(false)
+	await service.service()
+	service.set_foreground(true)
+	await service.service()
+	_check(api.calls.size() == 1, "Nor is an offline or a resume sent for nobody")
+	seen[0] = true
+	clock.now += Presence.AUDIENCE_CHECK_MS
+	await service.service()
+	_check(api.calls.size() == 2 and api.calls[1].body.online, "A friend or room restarts check-ins at once")
+	clock.now += 30000
+	seen[0] = false
+	await service.service()
+	_check(api.calls.size() == 2, "Stopped again")
+	service.monitor_room("v2", ROOM)
+	await service.service()
+	_check(api.calls.size() == 3 and api.calls[2].method == HTTPClient.METHOD_POST, "An opened room restarts them without waiting")
 	service.queue_free()
 	await process_frame
 

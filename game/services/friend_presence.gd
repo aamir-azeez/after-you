@@ -14,9 +14,16 @@ const READ_CAP_MS := 45000
 ## runs out, so the badge never shows "Checking" while the read is out.
 const FRESH_MARGIN_MS := 5000
 const SINGLETON_NAME := "AfterYouFriendPresence"
+## While nobody could see this player, how often that is asked again.
+const AUDIENCE_CHECK_MS := 1000
 var api: Node
 var clock_ms: Callable = Time.get_ticks_msec
 var enabled := true
+## () -> bool: whether anyone could see this player online (main.gd _presence_audience). The last
+## answer stands once its owner is gone (a chapter's own scene).
+var audience_source: Callable
+var _audience := true
+var _next_audience := 0
 var foreground := true
 var _identity: Dictionary = {}
 var _identity_key := ""
@@ -60,6 +67,8 @@ func set_identity(value: Dictionary) -> void:
 	_identity = value.duplicate(true) if not key.is_empty() else {}
 	_session_id = Api.new_key() if not key.is_empty() else ""
 	_lease_may_exist = false
+	_audience = true
+	_next_audience = 0
 	_next_heartbeat = 0
 	_next_read = 0
 	_restart_reads()
@@ -120,7 +129,7 @@ func service() -> void:
 		await _request(job.identity, HTTPClient.METHOD_POST, "/v1/presence", {"schema_version": 1, "session_id": job.session_id, "online": false})
 		return # Best effort once; an unavailable server expires the lease.
 	if not foreground or _identity_key.is_empty(): return
-	if enabled and now >= _next_heartbeat:
+	if enabled and now >= _next_heartbeat and _seen_by_someone(now):
 		_next_heartbeat = now + INTERVAL_MS
 		_lease_may_exist = true # Even a lost acknowledgement can have arrived.
 		var generation := _generation
@@ -148,6 +157,16 @@ func service() -> void:
 		_next_read = maxi(_next_read, now + read_delay(_read_backoff, state != _read_state, state, int(data.expires_after_seconds) * 1000))
 		_read_state = state
 		_set_state(state, false)
+
+## No check-in goes out while nobody could see it; one is due again as soon as someone could.
+## A lease already sent is left to run out.
+func _seen_by_someone(now: int) -> bool:
+	if not _room.is_empty(): return true
+	if now >= _next_audience and audience_source.is_valid():
+		_next_audience = now + AUDIENCE_CHECK_MS
+		_audience = audience_source.call()
+		if not _audience: _lease_may_exist = false
+	return _audience
 
 func _request(identity: Dictionary, method: int, path: String, body: Dictionary = {}, context: RefCounted = null, required_context: bool = false) -> Dictionary:
 	if (required_context and context == null) or (context != null and (not _context_current(context) or not context.has_method("request_on"))):

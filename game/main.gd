@@ -81,6 +81,7 @@ const Soundscape = preload("res://services/soundscape.gd")
 const TurnNotifications = preload("res://services/turn_notifications.gd")
 const HostingNotificationPreferences = preload("res://services/hosting_notification_preferences.gd")
 const FriendPresence = preload("res://services/friend_presence.gd")
+const FriendRoster = preload("res://services/friend_roster.gd")
 const ChangeGate = preload("res://services/change_gate.gd")
 const FriendsClient = preload("res://services/friends_client.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
@@ -2963,6 +2964,22 @@ func _sync_live() -> void:
 	live_connection.set_identity(_online_identity())
 
 var _presence_gate := ChangeGate.new()
+var _friends_asked_for := ""
+
+## Whether anyone could see this player online: a friend, an online room or a queue.
+## True whenever that cannot be told yet.
+func _presence_audience() -> bool:
+	var scope := _names_scope()
+	if scope.is_empty() or relay_session == null: return true
+	var roster: RefCounted = FriendRoster.shared()
+	if not roster.known(scope.server, scope.owner):
+		# The friends list was never read on this phone: read it once, on a menu screen.
+		var asked := "%s|%s" % [scope.server, scope.owner]
+		if _friends_asked_for != asked and _capabilities_read_allowed():
+			_friends_asked_for = asked
+			_friends_client(true).refresh()
+		return true
+	return roster.may_be_seen(scope.server, scope.owner) or relay_session.may_have_room() or room_hub_flow.rooms_client().has_rooms() or RoomHubFlow.QueueClient.any_waiting()
 
 func _sync_presence() -> void:
 	if not is_instance_valid(friend_presence): return
@@ -2973,6 +2990,7 @@ func _sync_presence() -> void:
 	# The binding (a room context, hashed) is rebuilt only when one of its inputs changes, never every frame.
 	var inputs := [friend_presence.get_instance_id(), identity, api.get_instance_id() if api != null else 0, room, shown, relay_session.get_instance_id() if relay_session != null else 0, relay_session.context_revision() if relay_session != null else [], shared_replays.get_instance_id() if shared_replays != null else 0]
 	if not _presence_gate.changed(inputs): return
+	friend_presence.audience_source = _presence_audience
 	friend_presence.set_identity(identity)
 	var family := ""
 	if not room.is_empty(): family = "v2"

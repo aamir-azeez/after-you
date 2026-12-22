@@ -340,6 +340,10 @@ func listed() -> Array[Dictionary]:
 	if not _bind(): return []
 	return _rooms.duplicate(true)
 
+## Whether the saved server list holds any room.
+func has_rooms() -> bool:
+	return _bind() and not _rooms.is_empty()
+
 ## True when the latest successful server read listed this room, so its status
 ## is current enough to close or remove it.
 func confirmed(room: Dictionary) -> bool:

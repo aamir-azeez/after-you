@@ -48,6 +48,10 @@ func status(server: String, owner: String, player: String) -> String:
 func known(server: String, owner: String) -> bool:
 	return _scopes.has(_key(server, owner))
 
+## Whether a friend could see this player online: a friend, or a request this player sent, which can be accepted at any time.
+func may_be_seen(server: String, owner: String) -> bool:
+	return _scopes.get(_key(server, owner), {}).values().any(func(value: String) -> bool: return value != "incoming")
+
 ## Whether a count of waiting requests is known: the room list said one this session, or a friends list was read.
 func has_count(server: String, owner: String) -> bool:
 	return _hints.has(_key(server, owner)) or known(server, owner)
@@ -78,7 +82,8 @@ func take_page(server: String, owner: String, page: Dictionary) -> void:
 		if row is Dictionary and row.get("player_id") is String and row.get("status") in STATUSES: rows[row.player_id] = row.status
 	_hints.erase(_key(server, owner))
 	var before: Dictionary = _scopes.get(_key(server, owner), {})
-	if before == rows:
+	# An empty list is kept too: it says this player has no friends (known()).
+	if before == rows and _scopes.has(_key(server, owner)):
 		UnreadMarks.shared().touch()
 		return
 	# A request this player sent that is now a friend is news, once (their Friends row shows a dot).

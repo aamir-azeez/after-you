@@ -463,6 +463,10 @@ func room_summaries() -> Array[Dictionary]:
 		result.append(summary)
 	return result
 
+## Whether this player is in an online room this phone knows of, or is making one; true when that cannot be told.
+func may_have_room() -> bool:
+	return not _ready() or not _index.get("room_ids", []).is_empty() or not _index.get("pending", {}).is_empty()
+
 func last_room() -> String:
 	return str(_index.get("last_room", "")) if _ready() else ""
 
