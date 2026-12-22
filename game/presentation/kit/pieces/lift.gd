@@ -68,7 +68,7 @@ const WHEEL := 0.32
 ## The tower's top beams (m across), thicker than its posts.
 const BEAM := 0.07
 const DRUM := 0.13
-const ROPE := Color("c9b48a")
+const ROPE := Parts.ROPE_TAN
 ## Rope thickness (m): thick enough to read at phone size.
 const ROPE_WIDTH := 0.04
 ## The winch's line up to the tower, the one the eye follows.

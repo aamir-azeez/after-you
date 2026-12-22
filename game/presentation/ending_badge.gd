@@ -4,12 +4,13 @@ extends Control
 ## shapes) and the picture of what ended the turn (PICTURES): bubbles, a pit, a falling,
 ## floating or thrown item, a clock, a padlock, a ring arrow. Drawn once; nothing moves, so Reduce motion needs nothing.
 ##   var badge := EndingBadge.new(); badge.setup(ending, 118.0)
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const Art = preload("res://presentation/empty_state_art.gd")
 const RIM := Color("2a6d70")
 const POOL := Color("3f8f92")
 const WATER := Color("5fb3b3")
 const LINE := Color("a8e0da")
-const BUBBLE := Color("eceddb")
+const BUBBLE := UiTokens.CREAM
 ## One picture per way a turn ends (turn_endings.gd KINDS "picture"): where the head sits (in radii from the disc's centre, `half` its half width),
 ## where it looks, the water line's height when there is water, and the `_draw_<draw>` that adds the cause.
 const PICTURES := {

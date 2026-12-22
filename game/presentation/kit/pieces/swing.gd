@@ -58,7 +58,7 @@ const MAX_CHASE := 4.0
 const TOUCH := 0.03
 const STRAIN_RAMP := 0.5
 const STRAIN_FIRST := 0.25
-const COLORS := {"stone": Color("9a8d76"), "wood": Color("7a5d45"), "wood_dark": Color("5f4a38"), "metal": Color("4f5458"), "rope": Color("d1b98c"), "bucket_wood": Color("a07850")}
+const COLORS := {"stone": Color("9a8d76"), "wood": Parts.TIMBER, "wood_dark": Color("5f4a38"), "metal": Parts.IRON, "rope": Parts.ROPE_PALE, "bucket_wood": Color("a07850")}
 
 ## How far under the mast's top the brake rope ties on (m).
 const TIE_DROP := 0.2

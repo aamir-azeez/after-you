@@ -3,9 +3,10 @@ extends RefCounted
 ## the result lines under Copy and Share, the waiting heading's muted lines and
 ## the invitation code row. Each builds or styles nodes from its arguments only;
 ## the room screen (relay_preview.gd) decides what to show and wires handlers.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc7bd")
 
 ## A room panel button. The caller connects once the node exists.
@@ -26,7 +27,7 @@ static func icon_button(button: Button, texture: Texture2D, accessible: String, 
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if icon_only else HORIZONTAL_ALIGNMENT_LEFT
 	button.add_theme_constant_override("icon_max_width",28)
 	button.add_theme_color_override("icon_normal_color",CREAM)
-	button.add_theme_color_override("icon_hover_color",Color("193d39"))
+	button.add_theme_color_override("icon_hover_color",UiTokens.INK)
 	button.tooltip_text = accessible
 	button.accessibility_name = accessible
 	if icon_only:

@@ -23,7 +23,7 @@ const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const MODEL := "res://assets/models/raft.glb"
 const LOG := Color("8a6a4c")
-const LASHING := Color("c9b48a")
+const LASHING := Parts.ROPE_TAN
 const ROPE := Color("b08a52")
 ## The line rope's thickness (m): 6 cm, so it reads across ten metres of water and fog.
 const ROPE_THICK := 0.06

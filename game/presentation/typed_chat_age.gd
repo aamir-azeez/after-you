@@ -177,10 +177,10 @@ func _row(modal: Control, title: String, note: String, on: bool) -> void:
 		if on:
 			mark.draw_circle(Vector2(20, 20), 17, Color("f2b886"))
 			mark.draw_circle(Vector2(46, 20), 17, Color("8fd8c8"))
-			mark.draw_arc(Vector2(46, 20), 17, 0.0, TAU, 24, Color("eceddb"), 2.0, true)
+			mark.draw_arc(Vector2(46, 20), 17, 0.0, TAU, 24, UiTokens.CREAM, 2.0, true)
 		else:
 			mark.draw_circle(Vector2(46, 20), 17, Color("9aa8a4"))
-			mark.draw_arc(Vector2(46, 20), 17, 0.0, TAU, 24, Color("eceddb"), 2.0, true))
+			mark.draw_arc(Vector2(46, 20), 17, 0.0, TAU, 24, UiTokens.CREAM, 2.0, true))
 	mark.name = "On" if on else "Off"
 	line.add_child(mark)
 	modal.content.add_child(panel)

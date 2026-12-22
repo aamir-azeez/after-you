@@ -31,12 +31,13 @@ extends RefCounted
 ##   hanger "yoke": a timber headstock with iron straps (frames with a beam);
 ##   "loop": a crown loop (keepsakes, a bracket);
 ##   "none": the bell stands on its lip (a rung bell set down).
+const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 
 const BRASS := Color("c99a4e")
-const IRON := Color("4f5458")
+const IRON := Parts.IRON
 const TIMBER := Color("6e543d")
 ## The largest swing a ring gives (radians), which the fit allows for.
 const SWING := 0.45

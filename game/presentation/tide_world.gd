@@ -74,7 +74,7 @@ const FLUME_UNDER_SILL := 0.08
 const FLUME_OUT := 0.10
 const FLUME_SPEED := 1.2
 const FLUME_WATER := Color(0.42, 0.68, 0.76, 0.9)
-const ROPE := Color("d1b98c")
+const ROPE := Parts.ROPE_PALE
 ## Walls under each tier, by deck height in cm: pale sand, terracotta, honey.
 const WALLS := {0: Color("bca681"), 48: Color("a3705a"), 96: Color("8e6d48")}
 ## Ground when the dressing names none, by deck height in cm.

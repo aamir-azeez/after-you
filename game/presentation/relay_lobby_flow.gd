@@ -24,10 +24,11 @@ extends Node
 ##   _enter_online_relay
 ## - card kit: _card, _label, _paragraph, _back_button
 ## RoomHubFlow and FriendsFlow call open_lobby(), lobby_action() and join_room().
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 ## Main's mode while the progress card is up.
 const MODE_LOBBY := "relay_rooms"
 
@@ -97,7 +98,7 @@ func draw_progress(message: String) -> void:
 	card.name = "RoomProgress"
 	card.add_child(host._label("Play with a friend",34,CREAM,true))
 	card.add_child(host._paragraph(message,minf(640.0,maxf(240.0,host.ui.size.x-88.0))))
-	var back: Button = host._back_button("Back",host._return_to_room_hub,false)
+	var back: Button = host._back_button("Back",host._return_to_room_hub,false,host.BACK_LOOK)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	back.custom_minimum_size.x = 128
 	card.add_child(back)

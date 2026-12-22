@@ -49,7 +49,7 @@ const MAX_COSTS := 64
 const LAYER := 90
 ## Frames a scene change may take before the card gives up waiting for it.
 const MAX_WAIT_FRAMES := 600
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 
 static var costs_path := COSTS_PATH
 static var _costs: Dictionary = {}

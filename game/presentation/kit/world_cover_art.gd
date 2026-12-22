@@ -6,6 +6,7 @@ extends Control
 ## a night cover: a blotchy ringed planet, a moon, a rocket with a pip at its
 ## window and a constellation. Both keep the title's corner quiet.
 
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const SAGE := [Color("c4cba6"), Color("b3bf98"), Color("9fb283"), Color("86a06f"), Color("d3c7a1")]
 const BORDER := Color("fbf8ea")
 const LIFT := Color(0.3, 0.34, 0.2, 0.16)
@@ -359,7 +360,7 @@ func _rocket(at: Vector2, s: float, angle: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		draw_colored_polygon(_smooth(PackedVector2Array([Vector2(side * 11, -2), Vector2(side * 28, 20), Vector2(side * 24, 28), Vector2(side * 10, 18)]), true, 4), Color("e8a8a0") if side < 0.0 else Color("d98f88"))
 	var body := PackedVector2Array([Vector2(0, -46), Vector2(11, -30), Vector2(15, -6), Vector2(14, 16), Vector2(8, 22), Vector2(-8, 22), Vector2(-14, 16), Vector2(-15, -6), Vector2(-11, -30)])
-	draw_colored_polygon(_smooth(body, true, 4), Color("eceddb"))
+	draw_colored_polygon(_smooth(body, true, 4), UiTokens.CREAM)
 	draw_colored_polygon(_smooth(PackedVector2Array([Vector2(5, -38), Vector2(11, -30), Vector2(15, -6), Vector2(14, 16), Vector2(8, 22), Vector2(6, 22), Vector2(9, 0)]), true, 3), Color("c9cbb0"))
 	draw_colored_polygon(_smooth(PackedVector2Array([Vector2(0, -46), Vector2(11, -30), Vector2(-11, -30)]), true, 4), Color("e8a8a0"))
 	draw_rect(Rect2(-14.5, 10, 29, 4), Color("e8a8a0"))

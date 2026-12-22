@@ -49,7 +49,7 @@ const Models = preload("res://presentation/kit/models.gd")
 const STYLES := ["board", "crank_board", "crank", "pan", "bellows"]
 ## The bellows' model, its slot colours, how far it squashes and how far its rod tilts while held.
 const BELLOWS_MODEL := "res://assets/models/lamp_feeder.glb"
-const BELLOWS_COLORS := {"wood": Color("7a5d45"), "leather": Color("8c6a4a"), "iron": Color("4f5458"), "brass": Color("b8914f")}
+const BELLOWS_COLORS := {"wood": Parts.TIMBER, "leather": Color("8c6a4a"), "iron": Parts.IRON, "brass": Color("b8914f")}
 ## The lit rim is a small frame round the treadle: the pad draws about half of its radius, so a goal plate can lie close.
 const BELLOWS_RIM_SCALE := 0.5
 const BELLOWS_RIM := 0.57
@@ -64,7 +64,7 @@ const DEFAULT_STYLE := "board"
 ## each lays on its lip: {radius, height of its middle, tube} (m).
 const BALL_STYLES := ["woven_mat", "stone_ring", "tile_dish"]
 const BALL_MODEL := "res://assets/models/ball_pads.glb"
-const BALL_COLORS := {"stone": Color("a8a79b"), "brass": Color("d5b876"), "wood": Color("8a6a4a"), "rope": Color("d1b98c"), "bowl": Color("c9a76f"), "moss": Color("7fa878")}
+const BALL_COLORS := {"stone": Color("a8a79b"), "brass": Color("d5b876"), "wood": Color("8a6a4a"), "rope": Parts.ROPE_PALE, "bowl": Color("c9a76f"), "moss": Color("7fa878")}
 const BALL_RIMS := {"stone_ring": [0.28, 0.04, 0.01], "woven_mat": [0.245, 0.034, 0.01], "tile_dish": [0.245, 0.032, 0.01]}
 ## A "crank" pad's stand: how far from the pad's centre it stands (m), just
 ## off the board's edge.
@@ -240,7 +240,7 @@ func rope_point() -> Vector3:
 ## The one rope every "crank" pad ties to what it pulls (a lift's wheel, a folding
 ## stair's eye, a crane's mast): its look and width (m), and the brass eye a
 ## rope may end in.
-const ROPE_COLOR := Color("c9b48a")
+const ROPE_COLOR := Parts.ROPE_TAN
 const ROPE_WIDTH := 0.03
 const ROPE_EYE := 0.05
 
@@ -385,4 +385,4 @@ func _make_board(size: Vector2, color: Color) -> void:
 	_drum.position = Vector3(0, 0.36, frame_z)
 	root.add_child(_drum)
 	Parts.rod(0.07, 0.30, Parts.TIMBER, Vector3.ZERO, _drum)
-	Parts.box(Vector3(0.32, 0.02, 0.15), Color("c9b48a"), Vector3.ZERO, _drum)
+	Parts.box(Vector3(0.32, 0.02, 0.15), Parts.ROPE_TAN, Vector3.ZERO, _drum)

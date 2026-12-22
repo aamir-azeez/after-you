@@ -103,7 +103,7 @@ const WINCH_DRUM := "winch_drum"
 ## How far the winch model reaches from its spot on the floor: its far back
 ## corner, 17 cm to a side and 33 cm back.
 const WINCH_REACH := 0.38
-const WINCH_COLORS := {"stone": Color("9a8d76"), "wood": Color("7a5d45"), "wood_dark": Color("5f4a38"), "rope": Color("d1b98c"), "metal": Color("4f5458")}
+const WINCH_COLORS := {"stone": Color("9a8d76"), "wood": Parts.TIMBER, "wood_dark": Color("5f4a38"), "rope": Parts.ROPE_PALE, "metal": Parts.IRON}
 ## How high an item resting at a spot of each "item_spot" style sits (metres).
 const REST := {"pedestal": PEDESTAL_TOP, "planter": PLANTER + 0.02, "nest": NEST_REST, "winch": WINCH_AXLE, "cradle": CRADLE_TOP, "desk": DESK_TOP,
 	"keep_cradle": 0.30, "pad": 0.06}

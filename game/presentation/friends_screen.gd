@@ -1,4 +1,5 @@
 extends CanvasLayer
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
@@ -33,9 +34,9 @@ const TAB_FRIENDS := "friends"
 const TAB_REQUESTS := "requests"
 ## The tabs never move: both are this tall (at least 45 px at 1280x720) and share the card's width.
 const TAB_HEIGHT := 56
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc6be")
-const INK := Color("123936")
+const PAGE := UiTokens.PAGE
 ## Delay before an invite-link confirmation accepts a press.
 const INVITE_CONFIRM_ARM_SEC := 0.4
 ## How long the icon-only Copy shows a tick after copying.
@@ -47,7 +48,7 @@ const SPLIT_RATIO := 1.35
 ## Gap between the code columns once they stack.
 const UTILITY_GAP_STACKED := 24
 ## Panel and field fills, shared with the clipped-code fades that blend into them.
-const CARD_FILL := Color("123936")
+const CARD_FILL := UiTokens.PAGE
 const FIELD_FILL := Color("14312f")
 ## Muted code text, and its slightly brighter hover/press.
 const CODE_INK := MUTED
@@ -188,15 +189,10 @@ func _ready() -> void:
 	_heading_font.base_font = preload("res://assets/fonts/fredoka.ttf")
 	_heading_font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):600.0}
 	_root.theme.default_font_size = 20
-	_root.theme.set_color("font_color","Label",Color("eceddb"))
+	_root.theme.set_color("font_color","Label",UiTokens.CREAM)
 	ThemeRules.install_buttons(_root.theme)
 	add_child(_root)
-	var background := ColorRect.new()
-	background.color = Color("123936")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(background)
-	# Under a camera cutout too, like every full-screen dim (SafeArea.bleed).
-	SafeArea.bleed(background)
+	SafeArea.backdrop(_root)
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_margin)
@@ -340,7 +336,7 @@ func _button(value: String, action: Callable, enabled: bool = true, parent: Node
 	button.add_theme_constant_override("icon_max_width",28)
 	button.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	for state: String in ["normal","hover","pressed","hover_pressed","focus"]:
-		button.add_theme_color_override("icon_"+state+"_color",INK)
+		button.add_theme_color_override("icon_"+state+"_color",PAGE)
 	button.add_theme_color_override("icon_disabled_color",Color("9aaaa3"))
 	(parent if parent != null else _content).add_child(button)
 	return button
@@ -799,7 +795,7 @@ func _tab_style(button: Button, picked: bool) -> void:
 	for state: String in ["normal","hover","pressed","hover_pressed","focus","disabled"]:
 		var fill := CREAM if picked else (Color.TRANSPARENT if state in ["normal","focus","disabled"] else Color("2b5550"))
 		button.add_theme_stylebox_override(state,ThemeRules.rounded(fill,14,Color.TRANSPARENT if picked else Color("466e63")))
-		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state,INK if picked else CREAM)
+		button.add_theme_color_override("font_color" if state == "normal" else "font_%s_color" % state,PAGE if picked else CREAM)
 
 func _friend_row(peer: Dictionary, parent: Node) -> void:
 	# A username shows on every row, a request too, so the player always knows who it is.
@@ -1069,7 +1065,7 @@ func _edit_nickname(peer: Dictionary, opener: Control = null) -> void:
 	field.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	field.caret_blink = true
 	for state: String in ["normal","focus","read_only"]:
-		var style := ThemeRules.rounded(Color("123533"),12,Color("eceddb") if state == "focus" else Color("4f776d"))
+		var style := ThemeRules.rounded(Color("123533"),12,UiTokens.CREAM if state == "focus" else Color("4f776d"))
 		if state == "focus": style.set_border_width_all(2)
 		field.add_theme_stylebox_override(state,ThemeRules.padded(style,16.0,10.0))
 	field.add_theme_color_override("font_color",CREAM)

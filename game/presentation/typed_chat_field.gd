@@ -15,7 +15,7 @@ const Look = preload("res://presentation/empty_state_art.gd")
 const KeyboardLift = preload("res://presentation/kit/keyboard_lift.gd")
 const TEAL := Color("1d4a45")
 const TEAL_EDGE := Color("3f6f64")
-const ICON_INK := Color("eceddb")
+const ICON_INK := UiTokens.CREAM
 signal submitted(text: String)
 signal shield_tapped
 ## A tap on the paused field: the screen says why in a toast (a gated tap always answers).

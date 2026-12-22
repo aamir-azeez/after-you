@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Room hub presentation. Requests are emitted to the app; this screen never
 ## creates a room, polls a server, or marks activity seen during an open tap.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -10,6 +11,8 @@ const InboxClient = preload("res://services/room_inbox_client.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const WorldPicker = preload("res://presentation/world_picker.gd")
+## The room visibility buttons, their words to the server's ids.
+const VISIBILITY := {"Friends": "friends", "Invitation only": "invitation_only"}
 const WorldPickerConfig = preload("res://presentation/world_picker_config.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
@@ -44,7 +47,7 @@ const QueuePick = preload("res://presentation/queue_pick.gd")
 const WARM := Color("f4d77b")
 ## Rooms still in play; closing one ends it for both members.
 const ACTIVE_STATUSES := ["waiting_for_friend","your_turn","waiting_for_their_turn"]
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc6be")
 const PANEL := Color("173f39")
 ## A room card's Open, Continue or Watch replay button width.
@@ -213,12 +216,7 @@ func _ready() -> void:
 	_root.theme.set_color("font_color","Label",CREAM)
 	ThemeRules.install_buttons(_root.theme)
 	add_child(_root)
-	var background := ColorRect.new()
-	background.color = Color("123936")
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_root.add_child(background)
-	# Under a camera cutout too, like every full-screen dim (SafeArea.bleed).
-	SafeArea.bleed(background)
+	SafeArea.backdrop(_root)
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_root.add_child(_margin)
@@ -388,7 +386,7 @@ func _build_host_panel(heading_font: FontVariation) -> void:
 	var visibility_row := HBoxContainer.new()
 	visibility_row.add_theme_constant_override("separation",8)
 	box.add_child(visibility_row)
-	for option: String in ["Friends","Invitation only"]:
+	for option: String in VISIBILITY:
 		var button := Button.new()
 		button.text = option
 		button.custom_minimum_size = Vector2(0,50)
@@ -789,7 +787,7 @@ func _style_tabs() -> void:
 func _style_visibility() -> void:
 	for option: Variant in _visibility_buttons:
 		var button: Button = _visibility_buttons[option]
-		var selected := _visibility == ("invitation_only" if option == "Invitation only" else "friends")
+		var selected: bool = _visibility == VISIBILITY[option]
 		_clear_button_style(button)
 		if selected: ThemeRules.selected_tab(button)
 		else: ThemeRules.secondary(button)
@@ -1204,7 +1202,7 @@ func _tag(text: String, node_name: String, icon: Texture2D = null) -> PanelConta
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", 16)
-	label.add_theme_color_override("font_color", Color("eceddb"))
+	label.add_theme_color_override("font_color", UiTokens.CREAM)
 	if icon == null:
 		tag.add_child(label)
 		return tag
@@ -1217,7 +1215,7 @@ func _tag(text: String, node_name: String, icon: Texture2D = null) -> PanelConta
 	glyph.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	glyph.custom_minimum_size = Vector2(17,17)
 	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	glyph.modulate = Color("eceddb")
+	glyph.modulate = UiTokens.CREAM
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	line.add_child(glyph)
 	line.add_child(label)
@@ -1548,7 +1546,7 @@ func _request_host() -> void:
 	if _chapter_index(_selected_key) >= 0: host_requested.emit(_selected_key,_visibility,_host)
 
 func _set_visibility(value: String) -> void:
-	_visibility = "invitation_only" if value == "Invitation only" else "friends"
+	_visibility = VISIBILITY.get(value, "friends")
 	_style_visibility()
 	visibility_picked.emit(_visibility)
 

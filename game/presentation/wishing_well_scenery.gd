@@ -29,8 +29,8 @@ const MOSS := Color("6f8d5a")
 const LAMP := Color("ffd894")
 const GRASS := Color("6f8b66")
 const SOIL := Color("6b5240")
-const TIMBER := Color("7a5d45")
-const ROPE := Color("d1b98c")
+const TIMBER := Parts.TIMBER
+const ROPE := Parts.ROPE_PALE
 const GOLD := OwnerMark.GOLD
 ## The open shaft in the cliff top is the drop mouth plus two centimetres, so no
 ## spirit ever stands over open air. The shaft below is the whole well floor.

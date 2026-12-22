@@ -6,6 +6,7 @@ extends RefCounted
 ## DisplayServer returns physical screen pixels; controls use viewport coordinates.
 const PlatformSupport = preload("res://services/platform_support.gd")
 const FullBleed = preload("res://presentation/full_bleed.gd")
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const Watch = preload("res://presentation/safe_area_watch.gd")
 
 ## Tests and captures: a native safe rectangle to use instead of the display's.
@@ -145,6 +146,16 @@ static func bleed(control: Control) -> void:
 	var helper: Node = FullBleed.new()
 	helper.name = FullBleed.NAME
 	control.add_child(helper, false, Node.INTERNAL_MODE_BACK)
+
+## A full page's backdrop added to `parent`: the page colour over its whole
+## rect, bled to every screen edge.
+static func backdrop(parent: Node) -> ColorRect:
+	var background := ColorRect.new()
+	background.color = UiTokens.PAGE
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	parent.add_child(background)
+	bleed(background)
+	return background
 
 ## Calls `relayout` whenever the safe rect may have changed: the viewport resized
 ## or the app returned to the foreground. One watcher per screen; event-driven.

@@ -23,6 +23,7 @@ extends Node
 ## service_* methods each frame, cancel_solo_collection_scan when the mode leaves Your
 ## replays, invalidate_identity when the identity changes and release_workers
 ## when it leaves the tree.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -60,7 +61,7 @@ const TesterSwitches = preload("res://services/tester_switches.gd")
 const SHARE_ICON = preload("res://assets/ui/social/share-network.svg")
 const OPTIONS_ICON = preload("res://assets/ui/room/dots.svg")
 const SLOT_COLORS: Dictionary = preload("res://presentation/spirit_look.gd").SLOT_COLOR_NAMES
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MINT := Color("a6d9c4")
 const MUTED := Color("9dbeb4")
 ## Main's mode on each screen of this flow.
@@ -429,7 +430,7 @@ func _begin_replay_split(selected: String, back_text: String="Back", back_callba
 	margin.add_child(outer)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation",14)
-	var back: Button = host._back_button(back_text,back_callback if back_callback.is_valid() else (func(): home_requested.emit()),false)
+	var back: Button = host._back_button(back_text,back_callback if back_callback.is_valid() else (func(): home_requested.emit()),false,host.BACK_LOOK)
 	back.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	back.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	header.add_child(back)
@@ -1003,7 +1004,7 @@ func _show_solo_replay_attempt() -> void:
 	if rows.is_empty(): list.add_child(host._paragraph(PlayerCopy.REPLAY_NOT_FOUND,600))
 	var export := _solo_export_button(_selected_solo_attempt)
 	if export != null: list.add_child(export)
-	card.add_child(host._back_button("Back to Solo replays",show_collection,false))
+	card.add_child(host._back_button("Back to Solo replays",show_collection,false,host.BACK_LOOK))
 
 static func _solo_replay_context_from_rows(chapter_key: String, rows: Array, selected: Dictionary) -> Dictionary:
 	# Build the replay-only playback context from the accepted prefix of a
@@ -1113,7 +1114,7 @@ func show_shared_replays(wanted: String = "") -> void:
 		held.add_child(host._label("Your shared replays",34,CREAM,true))
 		held.add_child(host._paragraph(PlayerCopy.MAIN_1E12325B0B49,600))
 		held.add_child(host._button("Account & recovery",func(): account_requested.emit()))
-		held.add_child(host._back_button("Back",func(): home_requested.emit(),false))
+		held.add_child(host._back_button("Back",func(): home_requested.emit(),false,host.BACK_LOOK))
 		return
 	_shared_identity_wait_until=-1
 	if host.shared_replays==null: host.shared_replays=SharedReplays.new(host.api,host._relay_identity)
@@ -1649,7 +1650,7 @@ func _confirm_delete_shared_memory(key: String, row: Dictionary) -> void:
 	card.add_child(host._button("Delete",func():
 		if not current.call() or owner != host._relay_identity() or not _can_delete_shared_memory(key): return
 		var removed: bool = host.shared_replays.remove_memory(key,str(row.id),expected)
-		_draw_shared_replay_memories(host.shared_replays.listed(key),"Replay deleted" if removed else host.shared_replays.last_error),false))
+		_draw_shared_replay_memories(host.shared_replays.listed(key),"Replay deleted" if removed else host.shared_replays.last_error),false,host.DELETE_LOOK))
 	host._retry_cancel = func():
 		if not current.call(): return
 		if owner == host._relay_identity() and host._relay_identity().ready and _replay_key_allowed(key): show_shared_replay_room(key)

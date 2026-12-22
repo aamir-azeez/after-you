@@ -1,4 +1,5 @@
 extends RefCounted
+const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const Typed = preload("res://services/typed_values.gd")
 ## World kit: control links, how every control shows what it moves. The pairs
 ## are the stage's own control-to-gate wiring (kit/pair_tags.gd pairs_of: a
@@ -58,10 +59,10 @@ const CarriedItems = preload("res://core/physical/carried_items.gd")
 ## The look of each style of the "link" slot: the rope, the iron of rods and
 ## caps, the timber of sheave posts, the brass of eyes, the clearance
 ## radius (m) a way keeps and the bead's colour. The rope is the rope bridge's own rope
-## (kit/pieces/deck.gd ROPE), so a link's rope and a bridge's rails are one material.
+## (kit/pieces/parts.gd ROPE_TAN), so a link's rope and a bridge's rails are one material.
 const LOOKS := {
-	"workshop": {"rope": Color("c9b48a"), "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
-	"harbour": {"rope": Color("c9b48a"), "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
+	"workshop": {"rope": Parts.ROPE_TAN, "iron": Color("4b5258"), "timber": Color("8a6238"), "brass": Color("c9a24a"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("ffd666")},
+	"harbour": {"rope": Parts.ROPE_TAN, "iron": Color("3b4349"), "timber": Color("6e4f30"), "brass": Color("b88f3e"), "pipe": Color("e0883f"), "fitting": Color("8a4f28"), "radius": 0.045, "light": Color("9fe3f0")},
 }
 const DEFAULT_STYLE := "workshop"
 ## The "link" look (a LOOKS key) the world's level draws, else the default.

@@ -42,7 +42,7 @@ const ROPED := ["rope", "plank_walk"]
 ## The "plank_walk" boards: pale, about a quarter metre along the walk, as wide as the crossing (a pip stands on them to the edge).
 const WALK_BOARD := Color("bdc9c1")
 const BOARD_LENGTH := 0.25
-const ROPE := Color("c9b48a")
+const ROPE := Parts.ROPE_TAN
 const SLAT := Color("a98a64")
 const RAIL_HEIGHT := 0.5
 ## The rope bridge's Blender parts (claude tools blender models/rope_bridge_deck.py): planks, rope, strands, posts.

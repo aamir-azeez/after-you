@@ -1,4 +1,5 @@
 extends Range
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 ## The one turn timer every chapter HUD shows: the remaining seconds above a
 ## rounded track, where the icon's seed rides the edge of the gold fill toward
 ## a small sprout at the end of the turn. `value` is the elapsed time and
@@ -9,7 +10,7 @@ extends Range
 ## when its value, range or size changes.
 const SEED_TEXTURE: Texture2D = preload("res://assets/ui/seed.svg")
 const TITLE_FONT: Font = preload("res://assets/fonts/fredoka.ttf")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const TRACK := Color("35584f")
 const TRACK_EDGE := Color("54766a")
 const GOLD := Color("f1c48a")

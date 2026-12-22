@@ -84,7 +84,7 @@ func _unmarked_cancel() -> void:
 	var card: VBoxContainer = app._card()
 	var pressed := [0]
 	card.add_child(app._button("Cancel", func(): pressed[0] += 1))
-	card.add_child(app._button("Back", func(): pressed[0] += 10))
+	card.add_child(app._button("Back", func(): pressed[0] += 10, true, app.BACK_LOOK))
 	await process_frame
 	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 	await process_frame

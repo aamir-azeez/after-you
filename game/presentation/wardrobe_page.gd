@@ -65,6 +65,7 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PageMargin = preload("res://presentation/kit/page_margin.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
+const PageFrame = preload("res://presentation/kit/page_frame.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const PollenChip = preload("res://presentation/kit/pollen_chip.gd")
@@ -96,7 +97,6 @@ const TAB_FONT := 14
 const Tabs = preload("res://presentation/wardrobe_tabs.gd")
 const EvenRow = preload("res://presentation/kit/even_row.gd")
 const TileGrid = preload("res://presentation/kit/tile_grid.gd")
-const BACK_ICON = preload("res://assets/ui/social/arrow-left.svg")
 
 const CREAM := ShopKit.CREAM
 const MUTED := ShopKit.MUTED
@@ -248,15 +248,7 @@ func _header() -> Control:
 	var header := HBoxContainer.new()
 	header.name = "WardrobeHeader"
 	header.add_theme_constant_override("separation", 18)
-	back_button = Button.new()
-	back_button.name = "WardrobeBack"
-	back_button.custom_minimum_size = Vector2(56, 56)
-	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	back_button.tooltip_text = PlayerCopy.WARDROBE_BACK
-	back_button.accessibility_name = PlayerCopy.WARDROBE_BACK
-	back_button.expand_icon = true
-	ThemeRules.danger(back_button, BACK_ICON)
-	back_button.pressed.connect(func() -> void: back_pressed.emit())
+	back_button = PageFrame.back_square("WardrobeBack", PlayerCopy.WARDROBE_BACK, func() -> void: back_pressed.emit())
 	header.add_child(back_button)
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL

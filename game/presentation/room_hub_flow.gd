@@ -31,6 +31,7 @@ extends Node
 ## and refresh(). It calls release() when another screen replaces the hub, and
 ## drop() when Friends takes over or the identity changes.
 ## RelayLobbyFlow calls select_chapter() when a chapter's rooms are checked.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const QuickChat = preload("res://services/quick_chat.gd")
@@ -52,7 +53,7 @@ const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const PartnerFriends = preload("res://services/partner_friends.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const Typed = preload("res://services/typed_values.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 ## Main's mode while the hub (or its no-service card) is up.
 const MODE_ROOMS := "rooms"
 const RefreshClock = preload("res://services/refresh_schedule.gd")
@@ -153,7 +154,7 @@ func show_rooms() -> void:
 		frame.add_child(host._label(PlayerCopy.MAIN_3A4A78824AC3,34,CREAM,true))
 		frame.add_child(host._paragraph(PlayerCopy.MAIN_C372E9DBD93A))
 		frame.add_child(host._list_button("Practice on your own",func(): journey_requested.emit()))
-		frame.add_child(host._back_button("Back",func(): home_requested.emit(),false))
+		frame.add_child(host._back_button("Back",func(): home_requested.emit(),false,host.BACK_LOOK))
 		return
 	if is_instance_valid(screen): return
 	var view: int = host.store_view_generation
