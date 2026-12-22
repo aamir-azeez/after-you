@@ -12,6 +12,7 @@ import { dropRoomIndex, isRoomIndexTable } from "./room-index";
 import { DISPLAY_NAME_KEYS, hasDisplayNameFields, validDisplayNameFields } from "./display-names";
 import { USERNAME_KEYS, hasUsernameFields, validUsernameFields } from "./usernames";
 import { isPollenPlayerTable } from "./pollen/wallet";
+import { dropBlockMemo, isBlockMemoTable } from "./block-memo-store";
 
 export const MAX_SNAPSHOT_BYTES = 24 * 1024 * 1024;
 export const MAX_SNAPSHOT_ROW_BYTES = 256 * 1024;
@@ -207,7 +208,7 @@ export function currentSnapshotSchema(storage: DurableObjectStorage, kind: Objec
   // gameplay rows retain their format. A Player's room index tables are
   // rebuilt from the rooms, so they are accepted only in their exact form.
   // A Player's Pollen tables are accepted in their exact form here; export and restore refuse a Player that has them (pollenRefused).
-  const found = storage.sql.exec<{ name: string; sql: string }>("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name != '_cf_KV' ORDER BY name").toArray().filter(row => !isAlarmMetadataTable(row) && !(kind === "Player" && (isRoomIndexTable(row) || isPollenPlayerTable(row))));
+  const found = storage.sql.exec<{ name: string; sql: string }>("SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL AND name != '_cf_KV' ORDER BY name").toArray().filter(row => !isAlarmMetadataTable(row) && !(kind === "Player" && (isRoomIndexTable(row) || isPollenPlayerTable(row) || isBlockMemoTable(row))));
   // Room inbox sequences are operational metadata. They are accepted as part
   // of the runtime schema but intentionally excluded from portable snapshots.
   const expected = [...TABLES[kind], ...notificationTables(kind), ...(kind === "Player" ? PRESENCE_TABLES : [REDO_TABLE, ROOM_INBOX_ACTIVITY])].sort((a, b) => a.name.localeCompare(b.name));
@@ -293,7 +294,7 @@ export async function restoreSnapshot(ctx: DurableObjectState, kind: ObjectKind,
     }
     await resetNotificationRuntime(ctx.storage, kind);
     if (kind === "Room") { resetRedo(ctx.storage); clearRoomInboxActivity(ctx.storage); }
-    if (kind === "Player") { await resetPresence(ctx.storage); dropRoomIndex(ctx.storage); }
+    if (kind === "Player") { await resetPresence(ctx.storage); dropRoomIndex(ctx.storage); dropBlockMemo(ctx.storage); }
   });
   return { restored: true, checksum: archive.checksum.value };
 }

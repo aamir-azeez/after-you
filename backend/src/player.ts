@@ -5,8 +5,8 @@ import { playerStanding, type Standing } from "./leaderboards/standing";
 import { answerWhileBlank, openLazyStorage } from "./lazy-storage";
 import { FLAG_VARS, LEDGER, flags, gated, type Reach } from "./flags";
 import { isGift, isTester } from "./config";
-import { ApiError, ID_PATTERN, equalHash, fail, isObject, ok, randomToken, type Outcome } from "./protocol";
-import { emptySocial, pendingRequestCount, ownLinkCount, roomForLink, FRIEND_BLOCK_CLEAR_MS, FRIEND_BLOCK_HIDDEN_MS, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, LARGE_FRIEND_CAP, MAX_FRIENDS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
+import { ApiError, ID_PATTERN, equalHash, fail, isObject, ok, type Outcome } from "./protocol";
+import { emptySocial, pendingRequestCount, ownLinkCount, roomForLink, FRIEND_REFRESH_SECONDS, validFriendBlockMemo, type FriendBlockMemo, FRIEND_REQUEST_TTL_MS, LARGE_FRIEND_CAP, MAX_FRIENDS, validSocial, validSharedFriendRoom, type FriendEdge, type FriendLink, type SharedFriendRoom, type SocialState } from "./friends";
 import { initializeSchema } from "./storage-schema";
 import { exportSnapshot, restoreSnapshot, snapshotResult } from "./snapshot";
 import { ROOM_DELETION_BATCH, eraseRoomLinks, roomDeletionDispatcher, roomLinkVersion, validRoomLink, type RoomLink } from "./room-links";
@@ -62,6 +62,8 @@ import { catalogFor, type Look } from "./pollen/catalog";
 import type { SpendRequest } from "./pollen/spend";
 import { LIVE_FRIENDS_REFRESH_SECONDS, acceptLiveSocket, liveUnauthorized, closeLiveSockets, liveClosed, liveMessage, liveMessageReceived, liveSockets, sendLive, setLiveAutoResponse, validLiveHint, type LiveHint } from "./live";
 import { roomStub } from "./room-stub";
+import { dropBlockMemo, friendBlockState, friendBlocksKnown, noteFriendBlocks, rotateBlockMemo, safetyToken } from "./block-memo-store";
+import { CLIENT_UPDATE_REQUIRED } from "./platform-gate";
 
 type RecoveryReceipt = { previous_recovery_hash: string; request_hash: string };
 /** `full_journey_off`: a tester's own switch (tester-switches.ts): treated as without Full Journey until switched back. Absent otherwise. */
@@ -156,7 +158,7 @@ export class Player extends DurableObject<Env> {
     if (!this.acceptedFriend(identity, hint.from, hint.request_id)) return false;
     // A presence hint follows this player's own list read of the pair, so the block memo almost always already holds the
     // answer and the hint costs no lookup; a pair it has not checked, or found hidden, is asked like a friends hint.
-    const memo = hint.kind === "presence" ? this.friendBlockState(hint.from) : "unknown";
+    const memo = hint.kind === "presence" ? friendBlockState(this.ctx.storage, hint.from) : "unknown";
     if (memo === "hidden" || (memo === "unknown" && await interactionBlocked(this.env, owner, hint.from))) return false;
     const current = this.identity();
     if (!current || current.state !== "active" || current.player_id !== owner || !this.acceptedFriend(current, hint.from, hint.request_id)) return false;
@@ -305,7 +307,7 @@ export class Player extends DurableObject<Env> {
     const linked = this.ctx.storage.sql.exec("SELECT 1 FROM rooms WHERE room_id=?", roomId).toArray().length > 0;
     // The member's own write may change their row: the inbox reads it live until the write has landed (room-index.ts).
     if (write && linked) markRoomIndexChanged(this.ctx.storage, roomId, ROOM_INDEX_ACTION_SETTLE_MS);
-    return { authorized: true, linked, platform: identity.platform_linked === true, safety_token: this.safetyToken, display_name: publicName(identity) ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks),
+    return { authorized: true, linked, platform: identity.platform_linked === true, ...(linked ? { safety_token: safetyToken(this.ctx.storage) } : {}), display_name: publicName(identity) ?? null, ...(pollen ? { fj_until: this.roomFullJourneyUntil(identity) } : {}), ...this.lookField(looks),
       ...(packs ? { owned_faces: ownedFaceIds(this.ctx.storage) } : {}), ...(stages && linked ? { pollen_stages: stageReceipts(this.ctx.storage, roomId, Date.now()) } : {}) };
   }
   /**
@@ -700,47 +702,15 @@ export class Player extends DurableObject<Env> {
     }
     return answer;
   }
-  /**
-   * Changes whenever this player blocks or is blocked, so no room keeps treating the pair as unblocked.
-   * Memory only and random: a new instance, after eviction or a restore, starts with a value no room has seen.
-   */
-  private safetyToken = randomToken(16);
   /** Called by SafetyProfile after it stores a block that involves this player. */
   rotateSafetyToken(): void {
     this.onlinePushed.clear();
-    this.safetyToken = randomToken(16); this.friendBlocks = { generation: randomToken(16), clear: new Map(), hidden: new Map() };
+    // A Player with no identity has nothing to remember, and a rotation must not bring storage back.
+    if (this.identity()) rotateBlockMemo(this.ctx.storage);
     // A block changes this player's list (a name, dot and Join go away), so a cached page is stale: a content-free,
     // non-granting hint, to this player's own open sockets only. The phone reads the list on its own floor.
     const identity = this.identity();
     if (identity && identity.state === "active" && flags.liveConnection(this.env)) sendLive(liveSockets(this.ctx, identity.device_hash), { type: "friend_requests_changed" });
-  }
-  /**
-   * The friends list's block checks (friends-routes.ts) this instance already made: the friends neither of the pair has
-   * blocked, and those one of them has, each with when it was checked. A new block involving this player always comes
-   * with rotateSafetyToken, which starts a new generation, so a clear pair stays clear until then (FRIEND_BLOCK_CLEAR_MS
-   * at most). An unblock rotates nothing, so a hidden pair is checked again after FRIEND_BLOCK_HIDDEN_MS. Memory only: a new instance checks every friend once, under a new random generation, so a read that began on an
-   * evicted instance keeps nothing.
-   */
-  private friendBlocks: { generation: string; clear: Map<string, number>; hidden: Map<string, number> } = { generation: randomToken(16), clear: new Map(), hidden: new Map() };
-  /** What the list read's block memo says of one friend now: "clear", "hidden" (one of the pair blocked the other), or "unknown". */
-  private friendBlockState(peer: string): "clear" | "hidden" | "unknown" {
-    const now = Date.now(), memo = this.friendBlocks;
-    if (now - (memo.hidden.get(peer) ?? -Infinity) < FRIEND_BLOCK_HIDDEN_MS) return "hidden";
-    return now - (memo.clear.get(peer) ?? -Infinity) < FRIEND_BLOCK_CLEAR_MS ? "clear" : "unknown";
-  }
-  private friendBlocksKnown(links: readonly FriendLink[]): FriendBlockMemo {
-    const now = Date.now(), memo = this.friendBlocks, linked = links.map(link => link.player_id);
-    return { generation: memo.generation, clear: linked.filter(id => now - (memo.clear.get(id) ?? -Infinity) < FRIEND_BLOCK_CLEAR_MS),
-      hidden: linked.filter(id => now - (memo.hidden.get(id) ?? -Infinity) < FRIEND_BLOCK_HIDDEN_MS) };
-  }
-  /** Keeps checks made under `seen.generation` for friends still on the list; checks from before a rotation are dropped. */
-  private noteFriendBlocks(seen: FriendBlockMemo, links: readonly FriendLink[]): void {
-    const memo = this.friendBlocks;
-    if (seen.generation !== memo.generation) return;
-    const now = Date.now(), linked = new Set(links.map(link => link.player_id));
-    for (const map of [memo.clear, memo.hidden]) for (const id of map.keys()) if (!linked.has(id)) map.delete(id);
-    for (const id of seen.clear) if (linked.has(id)) { memo.hidden.delete(id); memo.clear.set(id, now); }
-    for (const id of seen.hidden) if (linked.has(id)) { memo.clear.delete(id); memo.hidden.set(id, now); }
   }
   private social(identity: Identity): SocialState {
     if (identity.social !== undefined && !validSocial(identity.social, identity.player_id)) throw new Error("unsupported_friend_state");
@@ -762,15 +732,15 @@ export class Player extends DurableObject<Env> {
     const social = this.social(identity), now = Date.now();
     if (!refresh) {
       const memo = blocks !== undefined && blocks !== true && validFriendBlockMemo(blocks) ? blocks : null;
-      if (memo) this.noteFriendBlocks(memo, social.links);
-      return ok({ ...social, ...(withName ? { display_name: identity.display_name ?? null } : {}), ...(withUsername ? { username: identity.username ?? null } : {}), ...(memo ? { block_memo: this.friendBlocksKnown(social.links) } : {}) });
+      if (memo) noteFriendBlocks(this.ctx.storage, memo, social.links);
+      return ok({ ...social, ...(withName ? { display_name: identity.display_name ?? null } : {}), ...(withUsername ? { username: identity.username ?? null } : {}), ...(memo ? { block_memo: friendBlocksKnown(this.ctx.storage, social.links) } : {}) });
     }
     if (this.friendsFloor(social) > now) return fail(429, "friends_refresh_limited");
     this.friendsRefreshAt = now + FRIEND_REFRESH_SECONDS * 1000;
     // The identity row is written only when an expired request actually drops off; the floor lives in memory.
     const kept = social.links.filter(link => link.accepted || link.created_at + FRIEND_REQUEST_TTL_MS > now);
     if (kept.length !== social.links.length) { social.links = kept; this.writeSocial(identity, social, false); }
-    return ok(blocks === true ? { ...social, block_memo: this.friendBlocksKnown(social.links), presence_until: this.presenceExpiryForIdentity(identity) } : social);
+    return ok(blocks === true ? { ...social, block_memo: friendBlocksKnown(this.ctx.storage, social.links), presence_until: this.presenceExpiryForIdentity(identity) } : social);
   }
   /** Binding only; list callers must also check the opposite edge and blocks. */
   /** `withLook`: also this player's worn look. `readerLeaseEnd` (the friends list read only): when `peer`'s own presence lease ends, 0 if none. This read proves `peer` is online now, so a phone of this player with a socket open is told (announceReader). `withName`: also this player's display name; the friends list shows it only on an accepted row. `withUsername`: their username, shown on every row. */
@@ -1203,12 +1173,14 @@ export class Player extends DurableObject<Env> {
    * POST /v1/presence. Writes only when the lease changes: a heartbeat for a lease with more than half its time left
    * answers without writing, and new sessions and offlines past PRESENCE_CHANGES_PER_MINUTE answer the same way.
    */
-  async updatePresence(owner: string, deviceHash: string, session: string, online: boolean): Promise<Outcome<PresencePolicy>> {
+  async updatePresence(owner: string, deviceHash: string, session: string, online: boolean, platformRefusal: string | null = null): Promise<Outcome<PresencePolicy>> {
     if (!PRESENCE_SESSION.test(session) || typeof online !== "boolean") return fail(400, "invalid_presence_request");
     return this.ctx.storage.transaction(async () => {
       const alarm = await this.ctx.storage.getAlarm();
       const identity = this.authorized(deviceHash);
       if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
+      // The platform account rule (platform-gate.ts), checked here because this call is the heartbeat's only identity read.
+      if (platformRefusal && (platformRefusal === CLIENT_UPDATE_REQUIRED || identity.platform_linked !== true)) return fail(403, platformRefusal);
       if (!presenceAlarmOwned(this.ctx.storage, alarm, false, identity)) return fail(503, "presence_unavailable");
       prunePresence(this.ctx.storage);
       const now = Date.now();
@@ -1384,7 +1356,7 @@ export class Player extends DurableObject<Env> {
         // Another member may have deleted the room while our OAuth request ran;
         // their partner's stale room link is not sufficient membership authority.
         // A Relay room answers in one call: still due, a member, and its pair gate with this player's safety token.
-        if (hint.room_family !== "legacy") return await this.env.ROOMS_V2.getByName(hint.room_id).notificationConfirm(identity.player_id, hint, this.safetyToken) && current();
+        if (hint.room_family !== "legacy") return await this.env.ROOMS_V2.getByName(hint.room_id).notificationConfirm(identity.player_id, hint, safetyToken(this.ctx.storage)) && current();
         const pending = await this.env.ROOMS.getByName(hint.room_id).notificationEligible(identity.player_id, hint);
         if (!pending || !current()) return false;
         const members = await this.env.ROOMS.getByName(hint.room_id).safetyMembers(identity.player_id);
@@ -1709,6 +1681,7 @@ export class Player extends DurableObject<Env> {
       dropEarned(this.ctx.storage);
       dropGrant(this.ctx.storage);
       dropBundles(this.ctx.storage);
+      dropBlockMemo(this.ctx.storage);
       // The one alarm's marker may name a grant wake a month away; nothing is left to wake for.
       this.ctx.storage.sql.exec("DELETE FROM presence_alarm");
     });
@@ -1720,7 +1693,7 @@ export class Player extends DurableObject<Env> {
 
 // A Player nobody created answers the identity check as one without an identity row, and stores nothing.
 answerWhileBlank(Player, { authorize: () => false, authorizeAccess: () => ({ authorized: false, linked: true, platform: false }), notePlatformLink: () => false,
-  authorizeRoom: () => ({ authorized: false, linked: false }), rotateSafetyToken: () => undefined,
+  authorizeRoom: () => ({ authorized: false, linked: false }), rotateSafetyToken: () => undefined, updatePresence: async () => fail(401, "invalid_auth"), friendList: () => fail(401, "invalid_auth"),
   authorizeNamed: () => ({ authorized: false, linked: true }), authorizeWallet: async () => ({ authorized: false, linked: true }),
   creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditSoloTally: () => false, creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), operatorGrant: () => fail(404, "identity_absent"), hideName: () => fail(404, "identity_absent"), restoreName: () => fail(404, "identity_absent"), publicDisplayName: () => null, matchFacts: () => null,
   operatorUsername: () => fail(404, "identity_absent"), usernameHolds: () => false, usernameView: () => fail(401, "invalid_auth"), claimUsername: async () => fail(401, "invalid_auth"),

@@ -188,6 +188,7 @@ const MAX_TURNS = MAX_ROOM_TURNS, MAX_PAIRS = MAX_ROOM_PAIRS, MAX_BRANCHES = 32,
 export class RoomV2 extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.unblocked = new UnblockedPairMemo(ctx.storage);
     this.ctx.blockConcurrencyWhile(async () => openLazyStorage(this, this.ctx.storage, "room", () => {
       initializeRoomV2Schema(this.ctx.storage);
       initializeNotifications(this.ctx.storage, "RoomV2");
@@ -199,7 +200,11 @@ export class RoomV2 extends DurableObject<Env> {
   exportSnapshot(sourceCommit: string): Promise<Outcome<string>> { return snapshotResult(() => exportRoomV2(this.ctx, sourceCommit)); }
   async restoreSnapshot(archive: string, expectedLogicalId: string | null): Promise<Outcome<{ restored: true; checksum: string }>> {
     this.hard.forget(); this.fingerprinted.clear(); this.copiesAbsent = false;
-    try { return await snapshotResult(() => restoreRoomV2(this.ctx, archive, expectedLogicalId)); }
+    try {
+      const restored = await snapshotResult(() => restoreRoomV2(this.ctx, archive, expectedLogicalId));
+      if (restored.ok) this.unblocked.forget();
+      return restored;
+    }
     finally { this.hard.forget(); this.fingerprinted.clear(); }
   }
   /** Whether this object holds a hard room (v2/hard-mode.ts); read at most once per object. */
@@ -217,7 +222,7 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /** While photos are retired (PHOTO_PURGE_ENABLED) a room retires its own on its next photo read, so a read never shows a photo. */
   private async retireIfPurging() { if (flags.photoPurge(this.env)) await this.retireLivePhotos(); }
-  private readonly unblocked = new UnblockedPairMemo();
+  private readonly unblocked: UnblockedPairMemo;
   /**
    * The one pair gate: membership as safetyMembers answers it, then blocks. With the requester's safety token the
    * pair's "not blocked" is remembered until a block changes a token. Answers the pair it checked.
@@ -1865,6 +1870,7 @@ export class RoomV2 extends DurableObject<Env> {
     clearEndReactions(this.ctx.storage);
     clearRunReactions(this.ctx.storage);
     clearTypedChat(this.ctx.storage);
+    this.unblocked.forget();
     clearMemberNames(this.ctx.storage);
     clearPollenRoom(this.ctx.storage);
     clearLooks(this.ctx.storage);

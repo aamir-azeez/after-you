@@ -37,6 +37,17 @@ describe("one limits module", () => {
     expect(keys[0]).toBe(await digest("2001:db8:85a3:12::/64"));
   });
 
+  it("lets one address make 5 identities a minute, by its own key on the 5 a minute binding", async () => {
+    const counts = new Map<string, number>(), five = { limit: async ({ key }: { key: string }) => { counts.set(key, (counts.get(key) ?? 0) + 1); return { success: counts.get(key)! <= 5 }; } };
+    const make = (ip: string) => call("/v1/identity", "POST", undefined, {}, { TESTER_CODE_LIMITER: five }, ip);
+    for (let i = 0; i < 5; i++) expect((await make("203.0.113.77")).status).toBe(201);
+    const counted = countingEnv(withConfig({ ...env, TESTER_CODE_LIMITER: five }));
+    const refused = await worker.fetch(new Request("https://limits.test/v1/identity", { method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.77" }, body: "{}" }), counted.env);
+    expect([refused.status, counted.calls]).toEqual([429, []]);
+    expect((await make("203.0.113.78")).status).toBe(201);
+    expect([...counts.keys()]).toContain("identity-ip:" + await digest("203.0.113.77"));
+  });
+
   it("refuses a signed-in request over the address limit before any Player request, and never keys it by the claimed id", async () => {
     const a = await create(), { keys, limiter } = recorder(() => false), counted = countingEnv(withConfig({ ...env, AUTH_LIMITER: limiter }));
     const refused = await worker.fetch(new Request("https://limits.test/v1/identity", { headers: { "X-Player-Id": a.player_id, Authorization: "Bearer " + a.device_token, "CF-Connecting-IP": "203.0.113.40" } }), counted.env);

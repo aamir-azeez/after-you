@@ -104,13 +104,13 @@ describe("unblocked pair memo", () => {
     for (const who of [second.host, second.guest]) expect(await code(await poll(who, second.room))).toBe("403 player_blocked");
   });
 
-  it("asks again after a Player restarts, since its new token is one no room has seen", async () => {
+  it("keeps the memo across a Player and a room restart, since both are stored (block-memo-restart.test.ts)", async () => {
     const { guest, room } = await relayPair();
     expect(await code(await poll(guest, room))).toBe("200 ok");
-    await evictDurableObject(env.PLAYERS.getByName(guest.player_id));
+    await evictDurableObject(env.PLAYERS.getByName(guest.player_id)); await evictDurableObject(env.ROOMS_V2.getByName(room.room_id));
     const hasBlocked = vi.spyOn(SafetyProfile.prototype, "hasBlocked");
     expect(await code(await poll(guest, room))).toBe("200 ok");
-    expect(hasBlocked).toHaveBeenCalledTimes(2);
+    expect(hasBlocked).toHaveBeenCalledTimes(0);
   });
 
   it("does not let a check that began before a block admit the new token", async () => {

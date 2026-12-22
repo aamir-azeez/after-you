@@ -322,6 +322,9 @@ describe("Pollen from turns", () => {
     const plain = (await turn(await room(host, guest, OFF), host, firstA, undefined, OFF)).room;
     const current = (await turn(await room(host, guest), host, firstA)).room, body = turnBody(current, firstB, middle);
     await (await call("/v1/pollen/clear-claims", "POST", guest, { schema_version: 1, claims: [{ level_id: "high-and-low" }] })).json();
+    // A first room request stores the Player's safety token and the room's pair memo (block-memo-store.ts); neither is part of a turn's rows.
+    await (await call(`/v2/rooms/${plain.room_id}`, "GET", guest, undefined, OFF)).arrayBuffer();
+    await (await call(`/v2/rooms/${current.room_id}`, "GET", guest)).arrayBuffer();
     const stubs = { room: env.ROOMS_V2.getByName(current.room_id), player: env.PLAYERS.getByName(guest.player_id) };
     const off = await meterRows({ room: env.ROOMS_V2.getByName(plain.room_id), player: env.PLAYERS.getByName(guest.player_id) }, () => call(`/v2/rooms/${plain.room_id}/turns`, "POST", guest, turnBody(plain, firstB, middle), OFF));
     const on = await meterRows(stubs, () => call(`/v2/rooms/${current.room_id}/turns`, "POST", guest, body));

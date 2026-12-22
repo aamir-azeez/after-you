@@ -18,11 +18,11 @@ export const MAX_INCOMING_REQUESTS = 30;
 /** The most rows an app that does not ask for outfits reads in one friends page (apps before 0.9.0 refuse more). */
 export const OLDER_APP_PAGE_ROWS = 20;
 export const FRIEND_REFRESH_SECONDS = 30;
-/** How long the friends list trusts a pair it found unblocked (player.ts friendBlocks); every new block ends it sooner. */
+/** How long the friends list trusts a pair it found unblocked (block-memo-store.ts); every new block ends it sooner. */
 export const FRIEND_BLOCK_CLEAR_MS = 15 * 60_000;
 /** How long the friends list keeps hiding a pair it found blocked without asking again, so an unblock shows within a minute. */
 export const FRIEND_BLOCK_HIDDEN_MS = 60_000;
-/** The block checks one friends list read started from or made (player.ts friendBlocks): friend ids, by what was found. */
+/** The block checks one friends list read started from or made (block-memo-store.ts): friend ids, by what was found. */
 export type FriendBlockMemo = { generation: string; clear: string[]; hidden: string[] };
 export function validFriendBlockMemo(v: unknown): v is FriendBlockMemo {
   return isObject(v) && typeof v.generation === "string" && v.generation.length <= 32 && [v.clear, v.hidden].every(ids => Array.isArray(ids) && ids.length <= LARGE_FRIEND_CAP && ids.every(id => typeof id === "string" && ID_PATTERN.test(id)));
