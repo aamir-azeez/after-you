@@ -68,6 +68,10 @@ static func shared(api: Node, owner: String) -> RefCounted:
 	if _shared == null or _shared._api != api or _shared._owner != owner: _shared = LazyScripts.fetch("res://services/queue_client.gd").new(api, owner)
 	return _shared
 
+## Whether the player last seen here waits in any queue.
+static func any_waiting() -> bool:
+	return _shared != null and (_shared.waiting("duel") or _shared.waiting("friend"))
+
 func _init(api: Node, owner: String) -> void:
 	_api = api
 	_owner = owner
