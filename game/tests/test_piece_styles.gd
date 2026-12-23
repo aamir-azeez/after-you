@@ -400,6 +400,11 @@ func _check_taut(holder: Node3D) -> void:
 		# Standing still, the deck is a few merged meshes; its own parts come back to be read.
 		var drawn := deck.find_children("*", "MeshInstance3D", true, false).filter(func(mesh: Node) -> bool: return (mesh as MeshInstance3D).is_visible_in_tree()).size()
 		_check(drawn <= 2, "Shut %s: a deck standing still draws a mesh per look, not one per plank (%d)" % [where, drawn])
+		var baked: ArrayMesh = ((piece.root as Node3D).get_node("Baked") as MeshInstance3D).mesh
+		var tones: Dictionary = {}
+		if baked.get_surface_count() == 1:
+			for tone: Color in baked.surface_get_arrays(0)[Mesh.ARRAY_COLOR]: tones[tone.to_html(false)] = true
+		_check(tones.size() == 2 and tones.has(Parts.TIMBER.to_html(false)) and tones.has(Parts.CREAM.to_html(false)), "Shut %s: its planks and rail, alike but for colour, share one surface coloured by vertex" % where)
 		piece.unbake()
 		var tilt: float = absf(end.basis.get_euler().z if across_x else end.basis.get_euler().x)
 		_check(deck.visible and absf(middle.position.y - (-0.05 - piece.slack() * 0.984375)) < 0.01 and end.position.y > middle.position.y + 0.2 and tilt > 0.2 and absf(middle.basis.get_euler().length()) < 0.3, "Shut %s: the deck hangs slack, its middle under the banks (%.2f m) and its end planks higher and tilted to the curve" % [where, middle.position.y])

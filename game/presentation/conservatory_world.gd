@@ -187,11 +187,12 @@ func _remember_fixtures(first: int) -> void:
 func _set_cutaway(node: Node, faded: bool) -> void:
 	# A glass pane restores its authored transparency after the player returns
 	# upstairs. Shared opaque floors continue using the same cutaway behavior.
-	if node is MeshInstance3D and node.material_override is StandardMaterial3D and not node.has_meta("glass_original_alpha"):
+	# Stamped only while faded: a mesh with metadata never folds (kit/static_batch.gd).
+	if faded and node is MeshInstance3D and node.material_override is StandardMaterial3D and not node.has_meta("glass_original_alpha"):
 		node.set_meta("glass_original_alpha",node.material_override.albedo_color.a)
 		node.set_meta("glass_original_shadow",node.cast_shadow)
 	super._set_cutaway(node,faded)
-	if not faded and node is MeshInstance3D and node.material_override is StandardMaterial3D:
+	if not faded and node.has_meta("glass_original_alpha"):
 		var material := node.material_override as StandardMaterial3D
 		var alpha := float(node.get_meta("glass_original_alpha",1.0))
 		var transparency := BaseMaterial3D.TRANSPARENCY_ALPHA if alpha<0.999 else BaseMaterial3D.TRANSPARENCY_DISABLED
@@ -201,6 +202,8 @@ func _set_cutaway(node: Node, faded: bool) -> void:
 			material.albedo_color.a = alpha
 			material.transparency = transparency
 		node.cast_shadow = int(node.get_meta("glass_original_shadow",GeometryInstance3D.SHADOW_CASTING_SETTING_ON))
+		node.remove_meta("glass_original_alpha")
+		node.remove_meta("glass_original_shadow")
 
 func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(state,immediate)

@@ -38,6 +38,7 @@ const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const FoldLook = preload("res://tests/fold_look.gd")
 const WISHING_WELL := "the-wishing-well@2"
 const HOUSE := "a-house-for-two@2"
+const CONSERVATORY := "conservatory@2"
 const LONG_WAY_HOME := "long-way-home@3"
 const TURN_OF_THE_TIDE := "turn-of-the-tide@3"
 
@@ -237,6 +238,54 @@ func _same(a: PackedVector3Array, b: PackedVector3Array) -> bool:
 
 func _batches(node: Node) -> Array:
 	return node.find_children("StaticBatch*", "MeshInstance3D", false, false)
+
+func _marked(world: Node3D) -> Array:
+	return world.terrain.find_children("*", "MeshInstance3D", true, false).filter(func(mesh: Node) -> bool: return mesh.has_meta("cutaway") or mesh.has_meta("glass_original_alpha") or mesh.has_meta("glass_original_shadow"))
+
+func _see_through(batch: Node) -> bool:
+	return ((batch as MeshInstance3D).material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_ALPHA
+
+## The cutaway marks a mesh only while it is faded, so whatever stands solid at
+## the fold joins a batch, and a fade that lands while the fold is running
+## never leaves a batch stuck faded or solid.
+func _fades_and_folds() -> void:
+	var plain := _world(CONSERVATORY)
+	await process_frame
+	var expected: int = _terrain_batches(plain.terrain).size()
+	_check(expected > 0 and _marked(plain).is_empty(), "Conservatory: no solid mesh is marked, so its rooms fold (%d batches at the terrain)" % expected)
+	plain.get_parent().queue_free()
+	for key: String in [CONSERVATORY, HOUSE]:
+		var unfaded := _world(key)
+		await process_frame
+		var batches: int = unfaded.terrain.find_children("StaticBatch*", "MeshInstance3D", true, false).size()
+		unfaded.get_parent().queue_free()
+		var early := _world(key)
+		for raised: Node3D in early._upper_islands: early._set_cutaway(raised, true)
+		for raised: Node3D in early._upper_islands: early._set_cutaway(raised, false)
+		_check(not early._upper_islands.is_empty() and _marked(early).is_empty(), key + ": a floor faded and restored carries no mark")
+		await process_frame
+		var after: int = early.terrain.find_children("StaticBatch*", "MeshInstance3D", true, false).size()
+		_check(after == batches, "%s: and folds as one never faded (%d batches, %d)" % [key, after, batches])
+		early.get_parent().queue_free()
+	var spread := _world(HOUSE)
+	spread.fold_over_frames = true
+	await process_frame
+	var floors: Array = spread._upper_islands
+	var frames := 0
+	while spread.scenery_folding() and frames < 600:
+		for raised: Node3D in floors: spread._set_cutaway(raised, frames % 2 == 0)
+		await process_frame
+		frames += 1
+	for faded: bool in [true, false]:
+		for raised: Node3D in floors: spread._set_cutaway(raised, faded)
+		var right := true
+		for raised: Node3D in floors:
+			for mesh: Node in raised.find_children("*", "MeshInstance3D", true, false):
+				var look := (mesh as MeshInstance3D).material_override as StandardMaterial3D
+				if look != null and mesh.name.begins_with("StaticBatch"): right = right and _see_through(mesh) == faded
+		_check(right, "A floor fading in and out while it folds leaves every batch %s with its floor" % ("faded" if faded else "solid"))
+	spread.get_parent().queue_free()
+	await process_frame
 
 func _containers() -> void:
 	var root := Node3D.new()
@@ -590,6 +639,7 @@ func _chapters() -> void:
 		for batch: MeshInstance3D in faded: opaque = opaque and (batch.material_override as StandardMaterial3D).transparency == BaseMaterial3D.TRANSPARENCY_DISABLED
 		_check(opaque, "and brings them back")
 	house.get_parent().queue_free()
+	await _fades_and_folds()
 	# A journey's bubbles weigh the same scenery boxes folded and unfolded.
 	StaticBatch.enabled = false
 	var journey := _world(LONG_WAY_HOME)
