@@ -162,7 +162,7 @@ const SLOTS := {
 	# What holds a Lighthouse mirror up (kit/pieces/mirror.gd): its post (the
 	# default) or the keep's timber stand. The mirror turns on its holder in
 	# every style.
-	"mirror": {"post": {}, "keep_stand": {}},
+	"mirror": {"post": {}, "keep_stand": {}, "glass_fork": {}},
 	# A current's legs: marks on the water, or a hoist's bucket on a rope line
 	# that winds an item up to another floor.
 	"current": {"ripples": {}, "chevrons": {}, "bucket": {}, "sack": {}},

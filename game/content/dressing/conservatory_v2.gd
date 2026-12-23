@@ -66,6 +66,7 @@ const DATA := {
 	"bridges": BASE.bridges,
 	"stair_rail": BASE.stair_rail,
 	"goal": BASE.goal,
+	"picks": {"mirror": "glass_fork"},
 	# The balcony's solid posts (the definition's obstacles) drawn as timber.
 	"obstacles": "post",
 	"props": {"*": COURT_BACK + [{"kind": "basket", "at": [-600, -436], "surface": "court", "y": 150, "wall": true}] + COURT_AND_GALLERY + GARDEN},

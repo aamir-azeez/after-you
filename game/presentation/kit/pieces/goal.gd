@@ -355,8 +355,8 @@ func _ring(radius_m: float, color: Color, height: float) -> MeshInstance3D:
 func _make_bell(radius_m: float) -> void:
 	# The step, beam and posts (assets/models/bell_frame.glb), the right post the
 	# left one turned round; the ring stays a kit ring, lit with the goal.
-	Models.still(FRAME, "bell_frame", {"step": Color("697b8e"), "beam": Color("b4a381"), "trim": Color("9e9180")}, root)
-	var post_colors := {"stone": Parts.STONE, "post": Color("9e9180"), "beam": Color("b4a381")}
+	Models.still(FRAME, "bell_frame", {"step": Color("697b8e"), "beam": Color("8b6a4c"), "trim": Color("c96f55")}, root)
+	var post_colors := {"stone": Parts.STONE, "post": Color("a17d60"), "beam": Parts.ROPE_PALE}
 	var left := Models.still(FRAME, "bell_post", post_colors, root)
 	Models.still(FRAME, "bell_post", post_colors, root).transform = Transform3D(Basis(Vector3.UP, PI), Vector3(-left.position.x, 0, left.position.z))
 	ring = _ring(radius_m, Color("a2b3c0"), 0.07)
