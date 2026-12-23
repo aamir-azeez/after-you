@@ -537,11 +537,33 @@ static func _path(root: Node3D, width: float, depth: float) -> void:
 static func _planter(root: Node3D, width: float, depth: float, s: float) -> void:
 	_box(Vector3(width, 0.22 * s, depth), TIMBER, Vector3(0, 0.11 * s, 0), root)
 	_box(Vector3(width - 0.06, 0.03, depth - 0.06), SOIL, Vector3(0, 0.215 * s, 0), root)
-	var count := maxi(2, int(width / 0.28))
-	for index in range(count):
-		var x := (float(index) + 0.5) / float(count) * width - width * 0.5
-		_ball(0.13 * s, LEAF if index % 2 == 0 else LEAF_LIGHT, Vector3(x, 0.3 * s, 0), root, Vector3(1.1, 0.8, minf(1.0, depth / 0.3)))
-		if index % 2 == 1: _ball(0.045 * s, BLOSSOMS[index % BLOSSOMS.size()], Vector3(x, 0.42 * s, 0.04), root)
+	plant_bed(root, Vector3(0, 0.23 * s, 0), width - 0.06, depth - 0.06, s)
+
+## Leafy clumps with a few small flowers (assets/models/flower_bed.glb) filling
+## a bed `width` by `depth` whose soil's top is at `centre`. The clumps stay
+## inside it and stand at most 0.19 `s` over it.
+static func plant_bed(root: Node3D, centre: Vector3, width: float, depth: float, s: float = 1.0) -> void:
+	var columns := maxi(1, roundi(width / 0.27))
+	var rows := maxi(1, roundi(depth / 0.27))
+	var cell := Vector2(width / float(columns), depth / float(rows))
+	var spread := minf(minf(cell.x, cell.y) / 0.22, 1.25)
+	for column in range(columns):
+		for row in range(rows):
+			var index := column * rows + row
+			var seed := int(roundf(width * 100.0)) * 4099 + index
+			var key := "abc"[(column + 2 * row + int(_seeded(seed, 1) * 2.0)) % 3]
+			var size := Vector3(spread, minf(spread, 0.95) * s, spread)
+			var reach := Vector2(maxf(width * 0.5 - 0.16 * spread, 0.0), maxf(depth * 0.5 - 0.16 * spread, 0.0))
+			var at := Vector2((float(column) + 0.3 + 0.4 * float(row % 2)) * cell.x - width * 0.5, (float(row) + 0.5) * cell.y - depth * 0.5)
+			at += Vector2(_seeded(seed, 2) - 0.5, _seeded(seed, 3) - 0.5) * 0.06
+			var turn := _seeded(seed, 4) * TAU
+			var clump := _model(root, "flower_bed", "clump_" + key, {"leaf": [LEAF, LEAF_LIGHT, LEAF.darkened(0.08)][index % 3]}, size)
+			clump.position = centre + Vector3(clampf(at.x, -reach.x, reach.x), 0, clampf(at.y, -reach.y, reach.y))
+			clump.rotation.y = turn
+			if _seeded(seed, 5) > 0.55: continue
+			var blooms := _model(root, "flower_bed", "blooms_" + key, {"petal": BLOSSOMS[index % BLOSSOMS.size()], "heart": BLOSSOMS[(index + 2) % BLOSSOMS.size()]}, size)
+			blooms.position = clump.position
+			blooms.rotation.y = turn
 
 static func _basket(root: Node3D, s: float) -> void:
 	_model(root, "garden_pots", "hanging_basket", {"rope": ROPE, "basket": TIMBER_LIGHT, "leaf": LEAF, "leaf_dark": LEAF_DARK}, Vector3.ONE * s)
@@ -618,14 +640,31 @@ static func _fence(root: Node3D, from: Vector2, to: Vector2, s: float) -> void:
 		var at := from + direction * length * float(index) / float(count - 1)
 		_box(Vector3(0.05, 0.36, 0.05) * Vector3(1, s, 1), PICKET, Vector3(at.x, 0.18 * s, at.y), root)
 
+## The hedge's three leafy lengths (assets/models/hedge.glb), each longer than
+## the step between them so a run of any length closes into one.
+const HEDGE_PARTS := ["hedge_a", "hedge_b", "hedge_c"]
+const HEDGE_COLORS := {"leaf_a": LEAF, "leaf_b": LEAF_DARK, "leaf_c": LEAF_LIGHT}
+
 static func _hedge(root: Node3D, from: Vector2, to: Vector2, s: float) -> void:
 	var length := from.distance_to(to)
 	var direction := (to - from).normalized()
 	var count := maxi(2, int(length / 0.3) + 1)
+	var seed := int(absf(from.x * 310.0 + from.y * 170.0 + to.x * 70.0 + to.y * 30.0))
+	var last := -1
 	for index in range(count):
 		var at := from + direction * length * float(index) / float(count - 1)
-		_ball(0.2 * s, LEAF.darkened(0.06 * float(index % 3)), Vector3(at.x, 0.24 * s, at.y), root, Vector3(1.15, 1.2, 0.95))
-		if index % 4 == 2: _ball(0.045 * s, BLOSSOMS[index % BLOSSOMS.size()], Vector3(at.x, 0.46 * s, at.y + 0.12), root)
+		var pick := int(_seeded(seed, index) * 3.0)
+		if pick == last: pick = (pick + 1) % 3
+		last = pick
+		var turn := -direction.angle() + (PI if _seeded(seed, index + 101) < 0.5 else 0.0) + (_seeded(seed, index + 202) - 0.5) * 0.3
+		var size := Vector3(1.0, 0.96 + 0.07 * _seeded(seed, index + 303), 1.0) * s
+		var leaves := _model(root, "hedge", HEDGE_PARTS[pick], HEDGE_COLORS, size)
+		leaves.position = Vector3(at.x, 0, at.y)
+		leaves.rotation.y = turn
+		if _seeded(seed, index + 404) > 0.24: continue
+		var bloom := _model(root, "hedge", "hedge_bloom", {"bloom": BLOSSOMS[index % BLOSSOMS.size()]}, Vector3.ONE * s)
+		bloom.position = Vector3(at.x, (size.y - s) * 0.5, at.y)
+		bloom.rotation.y = turn
 
 ## A low planted bank or trough just outside a floor's edge: never walkable,
 ## it gives edge props real ground to stand on. It reaches down past the floor.
@@ -1169,17 +1208,16 @@ static func _stamp_desk(root: Node3D, s: float) -> void:
 const CLOTHS := [Color("f4ecd8"), Color("a9c6d8"), Color("e6aaa0"), Color("b7c99a")]
 const LAMP_POOL := Color(0.95, 0.6, 0.28, 0.26)
 
-## Two posts and a line between them along x, with four cloths pegged on it.
-## Each cloth hangs below the line, so no face of one meets the line's.
+## Two posts, a sagging line and the washing pegged on it, along x
+## (assets/models/washing_line.glb); each cloth hangs from the line.
 static func _washing_line(root: Node3D, s: float) -> void:
-	for x: float in [-0.7, 0.7]: _box(Vector3(0.05, 1.0, 0.05) * s, TIMBER_DARK, Vector3(x * s, 0.5 * s, 0), root)
-	_box(Vector3(1.4, 0.012, 0.012) * s, ROPE, Vector3(0, 0.95 * s, 0), root)
-	var x := -0.52
+	var line := Node3D.new()
+	line.scale = Vector3.ONE * s
+	root.add_child(line)
+	var path := MODEL_DIR + "washing_line.glb"
+	Models.still(path, "washing_line", {"post": TIMBER_DARK, "rope": ROPE, "peg": TIMBER_LIGHT}, line)
 	for index in range(CLOTHS.size()):
-		var wide := 0.2 + 0.05 * float(index % 2)
-		var tall := 0.22 + 0.07 * float((index + 1) % 3)
-		_box(Vector3(wide, tall, 0.02) * s, CLOTHS[index], Vector3((x + wide * 0.5) * s, (0.935 - tall * 0.5) * s, 0), root)
-		x += wide + 0.05
+		Models.still(path, "cloth_" + "abcd"[index], {"cloth": CLOTHS[index]}, line)
 
 ## A rod propped on a forked stick, leaning out along -z over the water, its
 ## line hanging from the tip to a red float, and a little bucket at its butt.

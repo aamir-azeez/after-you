@@ -762,9 +762,7 @@ func _create_garden(leaf_height: float = 0.16) -> void:
 		var petal := Node3D.new()
 		petal.name = "Petal%d" % index
 		radial.add_child(petal)
-		var leaf := sphere(0.25, Color("82927c"), Vector3(0, 0, 0.18), petal)
-		leaf.name = "Leaf"
-		leaf.scale = Vector3(0.65, 0.26, 1.0)
+		SocketKit.sprout_leaf(petal, Color("82927c")).position = Vector3(0, 0, 0.18)
 		garden_petals.append(petal)
 	# A broad, low bed remains after the celebration. It never conceals the
 	# goal or becomes collision, and its perimeter follows the authored island.
