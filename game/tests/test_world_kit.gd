@@ -198,6 +198,34 @@ func _check_badge_separation() -> void:
 	await process_frame
 	await process_frame
 	_check(memory.offset.y > line * 0.95, "Two tags that meet stack within a frame, never drawn on top of each other (%.1f)" % memory.offset.y)
+	# The pip behind is higher on screen: its tag is the upper one, clear of the
+	# other's line, and it keeps that place while the two pass front to back.
+	near_b.position.x = 5.0
+	for _frame in range(180): await process_frame
+	var tags: Array[Label3D] = [you, memory]
+	var drawn := func(badge: Label3D) -> float: return camera.unproject_position(badge.global_position).y - badge.offset.y * badge.pixel_size / 2.0 * root.get_visible_rect().size.y
+	var line_px: float = line * you.pixel_size / 2.0 * root.get_visible_rect().size.y
+	var step := line_px / camera.unproject_position(near_a.global_position).distance_to(camera.unproject_position(near_a.global_position + Vector3.UP))
+	near_a.position.y = step * 0.9
+	near_b.position.x = 0.25
+	var gaps: Array = []
+	for height: float in [0.9, 0.5, 0.0, -0.5, -0.9]:
+		near_a.position.y = step * height
+		for _frame in range(3): await process_frame
+		gaps.append((float(drawn.call(tags[1])) - float(drawn.call(tags[0]))) / line_px)
+	_check(gaps.all(func(gap: float) -> bool: return gap > 0.95), "The higher tag stays one line or more above while the pips pass: %s" % str(gaps))
+	# Sideways, the rise grows with how near they are, with no jump.
+	near_a.position.y = 0.0
+	near_b.position.x = 5.0
+	for _frame in range(180): await process_frame
+	var last := 0.0
+	var largest := 0.0
+	for index in range(60):
+		near_b.position.x = 2.0 - index * 0.03
+		await process_frame
+		largest = maxf(largest, absf(memory.offset.y - last))
+		last = memory.offset.y
+	_check(last > line * 0.95 and largest < line * 0.5, "A tag rises a little at a time as the pips near (largest step %.1f, ends %.1f)" % [largest, last])
 	camera.free()
 	near_a.free()
 	near_b.free()
