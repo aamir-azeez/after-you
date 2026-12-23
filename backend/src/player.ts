@@ -1,4 +1,5 @@
 import { creditDuelExtra, creditDuelWin, creditGhostWin, duelRoomPay, duelWinPercent, winPercent, type CreditOptions, type DuelExtra, type DuelExtraAnswer, type DuelRoomPay, type DuelWin, type DuelWinAnswer, type GhostWin } from "./pollen/duel-pay";
+import { QUEUE_MODES, queueName } from "./queue/rules";
 import { erasingV2Rooms } from "./public-match-rules";
 import { DurableObject } from "cloudflare:workers";
 import { playerStanding, type Standing } from "./leaderboards/standing";
@@ -1711,6 +1712,8 @@ export class Player extends DurableObject<Env> {
     if (!(await this.env.SAFETY_INBOX.getByName("moderation-v1").eraseReporter(owner)).ok) return fail(503, "safety_cleanup_unavailable");
     // Platform games links (Play Games, Game Center) for this player; a repeat deletes nothing.
     await this.env.PLATFORM_LINKS.getByName(PLATFORM_LINKS_OBJECT).eraseOwner(owner);
+    // Match queue rows naming this player, in both modes; a repeat changes nothing.
+    for (const mode of QUEUE_MODES) await this.env.MATCH_QUEUE.getByName(queueName(mode)).erase(owner, Date.now());
     await this.env.SAFETY_PROFILES.getByName(owner).eraseOwner(owner);
     // The index forgets every name this player claimed (a retired one stays retired); a repeat deletes nothing.
     for (const key of claimedKeys(identity)) await usernameIndex(this.env, key).release(key, owner);
