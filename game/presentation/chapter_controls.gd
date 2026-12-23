@@ -125,6 +125,9 @@ const TURN_LINE_WIDTH := 420.0
 ## Reset view's top with no turn line.
 const RESET_VIEW_TOP := 92.0
 
+## The names core/journey/simulation.gd gives a level's bell card.
+const BELL_CARD_NAMES := ["Window", "Garden light", "Lantern"]
+
 func _ready() -> void:
 	_build_ui()
 	SafeArea.watch(self, _resize)
@@ -142,6 +145,9 @@ func update_state(title: String, remaining: float, state: Dictionary, interactiv
 	turn_progress.set_remaining(remaining, float(state.get("duration_ticks", 600)) / 30.0)
 	hint_label.text = PlayerCopy.from_canonical(str(state.get("message", "")), solo)
 	var objective: Dictionary = state.get("objective_display", {})
+	# Open turns (they alone count turn_number) have no bell, so no card for it under a level's own name either.
+	# Hidden here: the snapshot keeps these words, which the replay goldens record.
+	if state.has("turn_number") and str(objective.get("label", "")) in BELL_CARD_NAMES: objective = {}
 	objective_panel.show_objective(objective, str(state.get("progress_message", "")))
 	var action: Dictionary = state.get("context_action", {})
 	action_button.text = PlayerCopy.from_canonical(str(action.get("label", "Interact")))
