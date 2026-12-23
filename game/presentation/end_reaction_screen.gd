@@ -18,6 +18,10 @@ extends RefCounted
 ##   viewer_slot   the player's slot in the room ("p0" host, "p1" guest)
 ##   room_id, chapter_key, definition (its stages' first slots), prior (the
 ##   memory this turn was played alongside), settings, soundscape, world, hud
+##   faces         by recording hash, ahead of what this phone keeps (a
+##                 leaderboard run's, in the shared replay view)
+##   named_slots   each recording's own spirit (that view: a stage there may
+##                 hold more than two turns)
 ##   pairs         Callable() -> Array: the chapter's saved parts
 ##   friend_name   Callable() -> String: the friend's display name
 ## The picker and bubbles are presentation/end_reactions.gd; the faces and what
@@ -166,12 +170,14 @@ static func pop_replay(ctx: Dictionary, runs: Array) -> float:
 	var hud: Variant = ctx.get("hud")
 	if not is_instance_valid(world) or not hud is Control or not is_instance_valid(hud) or not world.get("camera") is Camera3D or not world.get("actors") is Dictionary: return 0.0
 	var store := Store.new()
+	var given := Typed.as_dict(ctx.get("faces"))
 	var settings := _settings(ctx)
 	var hold := REPLAY_HOLD_REDUCED if bool(settings.get("reduced_motion", false)) else REPLAY_HOLD
 	var shown := 0
 	for run: Variant in runs:
 		if not run is Dictionary or run.is_empty(): continue
-		var face := store.face(str(run.get("recording_hash", "")))
+		var run_hash := str(run.get("recording_hash", ""))
+		var face := str(given[run_hash]) if given.has(run_hash) else store.face(run_hash)
 		if not Store.is_face(face): continue
 		var actor: Variant = world.actors.get(slot_of(ctx, run))
 		if not actor is Node3D or not (actor as Node3D).is_inside_tree(): continue
@@ -187,8 +193,10 @@ static func pop_replay(ctx: Dictionary, runs: Array) -> float:
 	return hold if shown > 0 else 0.0
 
 ## The slot ("p0" or "p1") that played `recording`: its stage's first slot for
-## a first turn, the other for a second.
+## a first turn, the other for a second, or with `named_slots` the one it names.
 static func slot_of(ctx: Dictionary, recording: Dictionary) -> String:
+	var own := str(recording.get("player_slot", ""))
+	if bool(ctx.get("named_slots", false)) and Look.SLOT_COLOR_NAMES.has(own): return own
 	var first := "p0"
 	for item: Variant in Typed.as_dict(ctx.get("definition")).get("stages", []):
 		if item is Dictionary and str(item.get("id", "")) == str(recording.get("stage_id", "")): first = str(item.get("first_player_slot", "p0"))
