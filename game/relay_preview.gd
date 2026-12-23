@@ -40,8 +40,10 @@ const RedoClient = preload("res://services/redo_client.gd")
 const RaceGhostView = preload("res://presentation/race_ghost_view.gd")
 const RedoScreen = preload("res://presentation/redo_screen.gd")
 const RedoFlow = preload("res://presentation/redo_flow.gd")
+const AbilityTurn = preload("res://presentation/ability_turn.gd")
+const PlayChatFlow = preload("res://presentation/play_chat_flow.gd")
+const RoomPageFlow = preload("res://presentation/room_page_flow.gd")
 const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
-const RoomReadyPanel = preload("res://presentation/room_ready_panel.gd")
 const XpLine = preload("res://presentation/xp_line.gd")
 const PlayerLevel = preload("res://services/player_level.gd")
 const BreakdownView = preload("res://presentation/pollen_breakdown_view.gd")
@@ -62,16 +64,10 @@ const DuelsClient = preload("res://services/duels_client.gd")
 const DuelPenalty = preload("res://services/duel_penalty.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
-const AbilityEquip = preload("res://services/ability_equip.gd")
 const Toast = preload("res://presentation/toast.gd")
-const AbilityCatalog = preload("res://services/ability_catalog.gd")
-const AbilityRules = preload("res://core/physical/abilities.gd")
-const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
 const TurnEndings = preload("res://presentation/turn_endings.gd")
 const EndingBadge = preload("res://presentation/ending_badge.gd")
-const CREAM := Color("eceddb")
-const MINT := Color("a6d9c4")
 const MUTED := Color("afc7bd")
 const COMPLETION_DURATION := 3.0
 const SoloReplayLaunch = preload("res://services/solo_replay_launch.gd")
@@ -79,15 +75,8 @@ const TurnTries = preload("res://services/turn_tries.gd")
 const EndReactionScreen = preload("res://presentation/end_reaction_screen.gd")
 const RunReactions = preload("res://presentation/run_reactions.gd")
 const RunReactionPlayer = preload("res://presentation/run_reaction_player.gd")
-const EndReactions = preload("res://presentation/end_reactions.gd")
 const QuickChat = preload("res://services/quick_chat.gd")
-const QuickChatPlayer = preload("res://presentation/quick_chat_player.gd")
-const QuickChatPicker = preload("res://presentation/quick_chat_picker.gd")
-const ChatLines = preload("res://core/physical/chat_lines.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
-const TypedChatDrawer = preload("res://presentation/typed_chat_drawer.gd")
-const TypedChatFlow = preload("res://presentation/typed_chat_flow.gd")
-const TypedChatGame = preload("res://presentation/typed_chat_game.gd")
 const RunReactionStore = preload("res://services/run_reaction_store.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const TurnLine = preload("res://presentation/kit/turn_line.gd")
@@ -103,7 +92,6 @@ const FRIEND_JOINED := "Friend joined"
 # Names whose turn is pending once a partner is in the room (concept 06). %s is
 # the local nickname, or the partner's short friend code when none is saved.
 const WAITING_FOR_PARTNER_TURN := "Waiting for %s's turn"
-const CHIP_FILL := Color("1d4b44")
 
 @export var chapter_key := Registry.RELAY
 var chapter: Dictionary = {}
@@ -167,14 +155,8 @@ var memory_wait := MemoryWait.new()
 ## Reactions during a run: the React pill and what records and shows them.
 var run_reactions: Button
 var run_player := RunReactionPlayer.new()
-## Quick chat (core/physical/chat_lines.gd): the bubbles over the pips, the line the picker chose for the next tick, the open picker.
-var chat_player := QuickChatPlayer.new()
-var _chat_press: Variant = null
-var _chat_picker: Control
-## Typed chat in this level (presentation/typed_chat_game.gd): made once a live chat turn begins and the server offers it.
-var _typed_game: Node
-## The room page's typed chat (the left drawer), kept per room so its open state survives a page redraw.
-var _typed_page: RefCounted
+## Quick and typed chat during a level (presentation/play_chat_flow.gd).
+var play_chat := PlayChatFlow.new(self)
 ## The finished turn's own reactions, kept with it when it is saved or sent.
 var _review_track: Array = []
 var ui: Control
@@ -217,6 +199,8 @@ var hard_flow: RefCounted = HardRunFlow.new(self)
 ## The chapter's ending scene, played before the card of a chapter finished just now.
 var ending_flow: RefCounted = EndingFlow.new(self)
 var refresh_flow: RefCounted = RoomRefreshFlow.new(self)
+## The room page's cards and action rows (presentation/room_page_flow.gd).
+var room_page := RoomPageFlow.new(self)
 var _live_tries := 0
 ## A start whose try is still to be counted, at its first tick (see _begin).
 var _try_due := false
@@ -230,23 +214,10 @@ var _solo_replay_context_error := false
 var running := false
 var mode := "ready"
 var action_pressed := false
-## Open turns: an ability use for the next live tick (_with_ability), null for
-## none; a Sleep taken this tick dozes once the rules took it (_begin_sleep);
-## the way the pip last walked, where the Throw's aim opens.
-var _ability_press: Variant = null
-## Whether this screen has asked yet whether its level is new (_kept_ability).
-var _ability_level_seen := false
 var _toast_line: Toast
-## The ability bursts (kit/ability_fx.gd) still showing, advanced each frame.
-var _ability_bursts: Array = []
-## The Throw's trails in flight (item id to trail), ended by the item's landing or loss.
-var _throw_trails: Dictionary = {}
-## The Throw's ground cues (kit/throw_ring.gd), slot to cue, and the recorded wind-ups the last tick showed, slot to wind.
-var _throw_rings: Dictionary = {}
-var _throw_winds: Dictionary = {}
-## The slots whose pip dozes from a recorded Sleep right now (_note_sleep), by slot.
-var _recorded_dozes: Dictionary = {}
-var _sleep_due := false
+## The worn ability on this screen (presentation/ability_turn.gd).
+var ability_turn := AbilityTurn.new(self)
+## The way the pip last walked, where the Throw's aim opens.
 var _facing_move := Vector2(1, 0)
 var stage: Dictionary = {}
 var checkpoint: Dictionary = {}
@@ -677,11 +648,11 @@ func _build_ui() -> void:
 	controls.action_requested.connect(_request_action)
 	controls.finish_requested.connect(_finish)
 	controls.skip_wait_requested.connect(_skip_memory_wait)
-	controls.ability_requested.connect(_request_ability)
-	controls.chat_requested.connect(_chat_tapped)
-	controls.throw_aim.aimed.connect(_throw_aimed)
-	controls.throw_aim.cancelled.connect(_throw_cancelled)
-	controls.throw_aim.sounded.connect(_throw_aim_sounded)
+	controls.ability_requested.connect(ability_turn.request_ability)
+	controls.chat_requested.connect(play_chat.chat_tapped)
+	controls.throw_aim.aimed.connect(ability_turn.throw_aimed)
+	controls.throw_aim.cancelled.connect(ability_turn.throw_cancelled)
+	controls.throw_aim.sounded.connect(ability_turn.throw_aim_sounded)
 	run_reactions = RunReactions.new()
 	run_reactions.settings = settings
 	run_reactions.visible = false
@@ -848,37 +819,7 @@ func _show_ready() -> void:
 	if not _reset_live():
 		return
 	world.present(sim.snapshot(), true)
-	var body := _chapter_body(int(checkpoint.stage_index), role, stage)
-	body += hard_flow.ready_note()
-	var invited: bool = online_session != null and not online_session.invitation_code().is_empty()
-	var joined: bool = online_session != null and journey.snapshot().get("guest_id") != null
-	if invited and not joined:
-		body += "\n\nInvitation: " + ShareCodes.display(ShareCodes.ROOM, online_session.invitation_code())
-	var title: String = hard_flow.heading(_turn_title(int(checkpoint.stage_index), role))
-	var compact: bool = _room_panel_fits()
-	var facts := _room_facts()
-	# A friend's start over request leads the page (redo_flow.gd): its rows follow.
-	var start_over_asked: bool = online_session != null and _room_fact("start_over_answer", "", {})
-	if start_over_asked: title = PlayerCopy.START_OVER_ASKED_FOR % FriendNicknames.sentence_start(_waiting_partner_name(journey.snapshot()))
-	var news := {} if start_over_asked else _turn_news()
-	if compact:
-		var hint: String = PlayerCopy.START_OVER_LINE if start_over_asked else PlayerCopy.from_canonical(str(Registry.stage_presentation(chapter_key,stage)["hint_"+role]), online_session == null) + hard_flow.ready_note()
-		var panel := _ordinary_room_card(title,hint)
-		_set_room_state(RoomActions.panel_state("ready", facts))
-		# A solo chapter has no friend strip: the panel opens on what just happened.
-		if online_session != null: _add_friend_strip(panel, joined)
-		_add_news(RoomPageBuilder.group(panel, 4), news)
-		_add_room_panel_actions(panel, facts)
-	else:
-		var card := _plain_card(title,body)
-		_add_news(card, news, true)
-		# Before a friend joins, the invitation heading already states that status.
-		if _presence_available() and (joined or not invited): card.add_child(_presence_badge())
-		_set_room_state("ready_card")
-		if invited: _add_friend_status(card, joined)
-		_add_room_actions(card, "ready_card", "invite", facts)
-		_add_room_actions(card, "ready_card", "turn", facts)
-		_add_chapter_letter(card)
+	room_page.ready_card()
 	# A tap still waiting keeps its label on the redrawn button.
 	if _turn_gate != null and _ready_turn_buttons.has(_turn_gate_action): _turn_gate.follow(_ready_turn_buttons[_turn_gate_action])
 	if online_session != null:
@@ -888,233 +829,6 @@ func _show_ready() -> void:
 
 func _set_room_state(state: String) -> void:
 	_room_state = state
-
-## One draw's facts for the room action table: each is read at most once, in
-## the order the rows ask for them.
-func _room_facts() -> Callable:
-	return _room_fact.bind({})
-
-func _room_fact(name: String, state: String, known: Dictionary) -> bool:
-	if not known.has(name):
-		known[name] = false
-		known[name] = _read_room_fact(name, state, known)
-	return known[name]
-
-func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
-	match name:
-		"online": return online_session != null
-		"solo": return online_session == null
-		"hard": return _hard_on()
-		"ending": return mode == "complete" and ending_flow.offered()
-		# A hard run with a saved draft goes on only from it.
-		"resume_only": return _hard_on() and _room_fact("draft", state, known)
-		"invited": return online_session != null and not online_session.invitation_code().is_empty()
-		"joined": return journey.snapshot().get("guest_id") != null
-		"share": return _share_available()
-		# A solo draft is checked only on Resume, behind the wait card.
-		"draft": return journey.has_draft() if journey.has_method("has_draft") else not journey.draft().is_empty()
-		"pending": return online_session != null and not journey.pending().is_empty()
-		"held": return online_session != null and bool(journey.pending().get("held", false))
-		# Turn alerts can be offered and are still off.
-		"notifications": return _notifications_available() and not turn_notification_status.call().get("registered", false)
-		"alerts": return _notifications_available()
-		# A finished chapter always has its replays; otherwise finished pairs,
-		# or solo an archived attempt.
-		"watchable": return mode == "complete" or not _pairs().is_empty() or (online_session == null and not journey.archived_attempts().is_empty())
-		"redo": return _redo_offered()
-		"redo_accept": return online_session != null and online_session.redo_client().can_accept()
-		"redo_ask": return redo_flow.can_ask()
-		"redo_answered": return not redo_flow.answer().is_empty()
-		"redo_unsettled": return redo_flow.unsettled()
-		# Play my turn again before the friend has it (solo, after any save), and start over (redo_flow.gd).
-		"redo_self": return (online_session == null or _bound_redo()) and redo_flow.can_replace()
-		"replacing": return redo_flow.replacing()
-		"start_over_ask": return (online_session == null or _bound_redo()) and redo_flow.can_ask_start_over()
-		"start_over_answer": return _bound_redo() and redo_flow.can_answer_start_over()
-		"start_over_answered": return _bound_redo() and not redo_flow.start_over_line().is_empty()
-		"my_turn": return journey.my_turn()
-		"photo": return not _recent_photo_receipt().is_empty()
-		"safety": return _safety_available()
-		"partner_addable": return _partner_friend_state() == PartnerFriends.ADDABLE
-		"partner_requested": return _partner_friend_state() == PartnerFriends.REQUESTED
-	push_error("Unknown room action fact: " + name)
-	return false
-
-## Each RoomActions row's hooks on this screen, by id:
-##   run: a plain row's handler; the row's bind and with_receipt give its
-##   arguments.
-##   widget: builds and wires a widget row. It takes (parent, id, facts, look)
-##   and returns the row's button, if any.
-##   drawn: told about the row's button once it is drawn.
-## Method references, not names, so renaming or moving a handler is a parse
-## error. They still call by name, so a subclass's override answers.
-var _room_hooks: Dictionary = {}
-func _room_action_hooks() -> Dictionary:
-	if not _room_hooks.is_empty(): return _room_hooks
-	_room_hooks = {
-		"copy_code": {"widget": _add_invitation_code_row},
-		"copy_code_button": {"widget": _add_copy_code_button},
-		"share": {"widget": _add_share_row},
-		"check_saved": {"run": _online_refresh},
-		"keep_held": {"run": _keep_held_turn},
-		"alerts": {"widget": _add_alerts_status},
-		"notify": {"run": _enable_turn_notifications, "drawn": _track_notify_offer},
-		"resume": {"run": _turn_tap, "drawn": _track_turn_button},
-		"record": {"run": _turn_tap, "drawn": _track_turn_button},
-		"replays": {"run": _play_replays},
-		"local_replays": {"run": _show_local_replays},
-		"redo_play": {"run": _redo_play, "drawn": _track_redo_play},
-		"redo_keep": {"run": _redo_keep, "drawn": _track_redo_keep},
-		"redo": {"run": _redo_ask, "drawn": _track_redo_ask},
-		"redo_status": {"widget": _add_redo_status},
-		"redo_retry": {"run": _open_redo},
-		"redo_self": {"run": _redo_self, "drawn": _track_redo_self},
-		"redo_self_keep": {"run": _redo_self_keep, "drawn": _track_redo_self_keep},
-		"start_over": {"run": _start_over_ask, "drawn": _track_start_over_ask},
-		"start_over_status": {"widget": _add_start_over_status},
-		"start_over_agree": {"run": _start_over_agree, "drawn": _track_start_over_agree},
-		"start_over_keep": {"run": _start_over_keep, "drawn": _track_start_over_keep},
-		"photo": {"run": _offer_recent_photo},
-		"hard_again": {"run": _hard_again},
-		"ending": {"run": _watch_ending},
-		"new_room": {"run": _create_another_room, "drawn": _track_new_room_button},
-		"add_friend": {"run": _add_partner_friend},
-		"friend_requested": {"run": _partner_friend_requested},
-		"safety": {"run": _open_report},
-		"report": {"run": _open_report},
-		"block": {"run": _open_block},
-		"back": {"widget": _add_card_home},
-	}
-	return _room_hooks
-
-## A plain table row's handler, with its bound arguments and, for a
-## with_receipt row, the receipt it was drawn for.
-func _room_action_handler(id: String) -> Callable:
-	var row: Dictionary = RoomActions.ACTIONS[id]
-	var run: Callable = _room_action_hooks()[id].run.bindv(row.get("bind", []))
-	return run.bind(_recent_photo_receipt()) if row.get("with_receipt", false) else run
-
-## A plain table row as the shared action button or a plain card button, cream
-## when its slot's look (or, where the look leaves it, the row) says so.
-func _room_action_button(id: String, facts: Callable, cream: bool) -> Button:
-	var row: Dictionary = RoomActions.ACTIONS[id]
-	var run := _room_action_handler(id)
-	if row.has("button"):
-		var shared := _action_button(str(row.button), run, cream)
-		shared.text = RoomActions.label(id, facts)
-		return shared
-	return _button(RoomActions.label(id, facts), run, cream)
-
-## One slot of a room state, in the table's order and its slot's look.
-func _add_room_actions(parent: Container, state: String, slot: String, facts: Callable) -> void:
-	var look := RoomActions.look(state, slot, is_instance_valid(_room_ready_panel) and _room_ready_panel.short_layout)
-	for id: String in RoomActions.shown(state, slot, facts): _add_room_action(parent, id, facts, look)
-
-## A wide panel's actions under its status: the invitation, a divider, the
-## cream rows, the outlined rows, then the last line's rows side by side.
-func _add_room_panel_actions(card: VBoxContainer, facts: Callable) -> void:
-	var state := _room_state
-	if not RoomActions.shown(state, "invite", facts).is_empty(): _add_room_actions(RoomPageBuilder.group(card, 8), state, "invite", facts)
-	# The divider sets the turn's actions apart (RoomPageBuilder.divide: never around nothing); an invitation that
-	# leads the panel's actions (a cream Share) stays one block with the code above it.
-	var primary := RoomActions.shown(state, "primary", facts)
-	var main_rows := primary.size() + RoomActions.shown(state, "turn", facts).size() + RoomActions.shown(state, "pair", facts).size()
-	if main_rows > 0 and (primary.is_empty() or RoomActions.ACTIONS[primary[0]].get("section", "") != "invite"): RoomPageBuilder.divide(card)
-	_add_room_actions(card, state, "primary", facts)
-	_add_room_actions(card, state, "turn", facts)
-	var line := HBoxContainer.new()
-	line.name = "RoomPanelLastLine"
-	line.add_theme_constant_override("separation", 10)
-	card.add_child(line)
-	_add_room_actions(line, state, "pair", facts)
-	# A page with nothing on its last line keeps no gap for it.
-	line.visible = line.get_child_count() > 0
-	# A destructive action (Start over) comes last and set apart.
-	if not RoomActions.shown(state, "last", facts).is_empty():
-		RoomPageBuilder.divide(card)
-		_add_room_actions(card, state, "last", facts)
-
-## Adds one table row when it applies, drawn in `look` (RoomActions.look), and
-## returns its button. A plain row is one button; a widget row is built by its
-## widget hook (_room_action_hooks).
-func _add_room_action(parent: Container, id: String, facts: Callable = Callable(), look: Dictionary = {}) -> Button:
-	if not facts.is_valid(): facts = _room_facts()
-	if not RoomActions.applies(id, facts, _room_state): return null
-	var row: Dictionary = RoomActions.ACTIONS[id]
-	var hooks: Dictionary = _room_action_hooks()[id]
-	# One white row per state: the first that wants it (RoomActions.lead).
-	var cream: bool = RoomActions.wants_primary(id, look) and RoomActions.lead(_room_state, facts) == id
-	if look.has("cream") and not cream: look = look.merged({"cream": false})
-	if look.get("heading", false) and row.get("heading", false):
-		var divider := HSeparator.new()
-		divider.name = "RoomRowDivider"
-		parent.add_child(divider)
-		var heading := _label(RoomActions.label(id), 17)
-		heading.name = "RoomRowHeading"
-		heading.add_theme_color_override("font_color", CREAM)
-		parent.add_child(heading)
-	var button: Button
-	if hooks.has("widget"):
-		button = hooks.widget.call(parent, id, facts, look)
-	else:
-		button = _room_action_button(id, facts, cream)
-		parent.add_child(button)
-	if button == null: return null
-	if look.get("icon_only", false): RoomPageBuilder.icon_button(button, row.icon, button.text, true)
-	elif look.get("icon", false): RoomPageBuilder.panel_row_look(button, RoomActions.icon(id), cream)
-	if look.get("icon", false) and row.get("alert", false): RoomPageBuilder.alert_outline(button)
-	if row.get("danger", false): ControlTheme.danger(button, RoomActions.icon(id))
-	elif row.get("quiet", false): ControlTheme.danger_quiet(button, RoomActions.icon(id))
-	if look.has("height"): button.custom_minimum_size.y = look.height
-	if look.get("fill", false): button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if hooks.has("drawn"): hooks.drawn.call(button)
-	return button
-
-## Widget rows (widget hooks): each takes (parent, id, facts, look).
-
-## The narrow card's Copy invitation code button and its result line.
-func _add_copy_code_button(parent: Container, id: String, _facts: Callable, _look: Dictionary) -> Button:
-	var status := RoomPageBuilder.feedback_label("RelayCopyStatus")
-	var button := RoomPageBuilder.panel_button(RoomActions.label(id), false)
-	button.name = "CopyInvitationCode"
-	button.pressed.connect(_copy_invitation.bind(status))
-	parent.add_child(button)
-	parent.add_child(status)
-	return button
-
-## Share and its result line, which shows the row's line where the look has lines.
-func _add_share_row(parent: Container, id: String, _facts: Callable, look: Dictionary) -> Button:
-	var share := RoomPageBuilder.panel_button(RoomActions.label(id), look.get("cream", false))
-	parent.add_child(share)
-	var lined: bool = look.get("line", false)
-	var status := _label(str(RoomActions.ACTIONS[id].line) if lined else "", 17)
-	status.visible = lined
-	parent.add_child(status)
-	_wire_share(share, status)
-	return share
-
-## Turn alerts' status line ("Turn notifications are on", or a problem). It
-## shows only when it has something to say; Notify is its own row.
-func _add_alerts_status(parent: Container, _id: String, _facts: Callable, _look: Dictionary) -> Button:
-	notification_hint = _label("", 16)
-	notification_hint.name = "WaitingNotificationHint"
-	notification_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(notification_hint)
-	# A change in registration redraws the panel (see update_notification_offer).
-	_waiting_notify_section = true
-	_waiting_notify_offered = not turn_notification_status.call().get("registered", false)
-	update_notification_offer()
-	return null
-
-## Drawn hooks: each takes the row's button.
-
-## A tap still waiting keeps its label on the redrawn Record or Resume.
-func _track_turn_button(button: Button) -> void:
-	_ready_turn_buttons[str(button.get_meta("action_id"))] = button
-
-func _track_notify_offer(button: Button) -> void:
-	notification_offer = button
-	update_notification_offer()
 
 ## The online replays row: the finished pairs from the first.
 func _play_replays() -> void:
@@ -1139,75 +853,12 @@ func _enable_turn_notifications() -> void:
 	enable_turn_notifications.call()
 	update_notification_offer()
 
-func _chapter_body(stage_index: int, for_role: String, stage_item: Dictionary) -> String:
-	return Registry.turn_intro(chapter_key, stage_index) + PlayerCopy.from_canonical(str(Registry.stage_presentation(chapter_key,stage_item)["hint_" + for_role]), online_session == null) + (PlayerCopy.RELAY_PREVIEW_441E8D9C7D61 if online_session != null else PlayerCopy.RELAY_PREVIEW_DC436BB6F967)
-
 func _turn_title(stage_index: int, for_role: String) -> String:
 	return "%d / %d  ·  %s" % [stage_index + 1, definition.stages.size(), "Leave a path" if for_role == "a" else "Follow the recording"]
 
 func _room_panel_fits() -> bool:
 	# Wide screens use the side panel; narrow ones keep the centred card.
 	return ui.size.x >= 880
-
-## What just happened, heading the turn's panel (or card): the turn played
-## again, the stage just kept, or this player's saved turn. Read from the saved
-## journey or room, so it stays across redraws and reopening. {} when nothing
-## leads the turn. A friend's room states its own saved turn on its waiting page.
-func _turn_news() -> Dictionary:
-	if redo_flow.replacing(): return {"heading": PlayerCopy.REDO_AGAIN_NOTE}
-	if journey.chapter_complete(): return {}
-	if online_session == null:
-		if journey.role() == "b": return {"heading": WAITING_TURN_SAVED}
-		if not journey.pairs().is_empty(): return {"heading": str(chapter.checkpoint_title), "sub": str(chapter.checkpoint_text)}
-		return {}
-	var room: Dictionary = journey.snapshot()
-	if str(room.get("active_role", "")) == "a" and int(room.get("stage_index", 0)) > 0: return {"heading": str(chapter.checkpoint_title), "sub": str(chapter.checkpoint_text)}
-	return {}
-
-## The news's heading and line on a panel's top group, or (`card`) leading a
-## centred card. On the panel a divider follows (_add_room_panel_actions); with
-## no news the empty group goes, and nothing stands above the first row.
-func _add_news(parent: VBoxContainer, news: Dictionary, card: bool = false) -> void:
-	if news.is_empty():
-		if not card and parent.get_child_count() == 0:
-			parent.get_parent().remove_child(parent)
-			parent.queue_free()
-		return
-	var before := parent.get_child_count()
-	var heading := _label(str(news.heading), 30)
-	heading.name = "TurnNewsHeading"
-	heading.add_theme_font_override("font", title_font)
-	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	parent.add_child(heading)
-	RoomPageBuilder.waiting_lines(parent, str(news.get("sub", "")), "", PackedStringArray())
-	# The stage just kept is the stage cleared card: under stage pay it shows the stage's Pollen, whoever closed it.
-	if news.get("pollen", true): _add_pollen_line(parent, _stage_result() if str(news.heading) == str(chapter.checkpoint_title) else {})
-	if not card: return
-	for index in range(parent.get_child_count() - before): parent.move_child(parent.get_child(before + index), index)
-
-func _ordinary_room_card(title: String, hint: String) -> VBoxContainer:
-	_plain_card("", "")
-	# The ordinary card's deferred width constraints must not own this layout.
-	controls.modal_scroll = null
-	controls.modal_stack = null
-	for child: Node in overlay.get_children():
-		if child == controls.modal_shade: continue
-		overlay.remove_child(child)
-		child.queue_free()
-	controls.modal_shade.color = Color(0.025,0.10,0.10,0.26)
-	_room_ready_panel = RoomReadyPanel.new()
-	overlay.add_child(_room_ready_panel)
-	var card: VBoxContainer = _room_ready_panel.build(str(chapter.title),title,hint,title_font,_leave)
-	_room_ready_panel.scene_space.resized.connect(_frame_ready_world.call_deferred)
-	var camera: Camera3D = world.camera
-	_room_camera = {"transform":camera.transform,"size":camera.size,"keep_aspect":camera.keep_aspect,"h_offset":camera.h_offset,"v_offset":camera.v_offset}
-	world.set_process(false)
-	_frame_ready_world.call_deferred()
-	# The envelope sits on every room page (ready, waiting, finished), here once.
-	var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
-	if envelope != null: _room_ready_panel.add_letter(envelope)
-	_add_typed_drawer()
-	return card
 
 ## A queue-made room becomes a chat room once the second phone has read it, which this phone only hears by asking: the room
 ## page gets its drawer then, and a turn in play its chat button (the live simulation is told by the coordinator).
@@ -1217,32 +868,9 @@ func _probe_chat_room() -> void:
 	_chat_probing = true
 	var found: bool = await journey.probe_chat_room()
 	_chat_probing = false
-	if found and mode in ["ready", "online_waiting", "complete"] and is_instance_valid(overlay) and overlay.find_child("TypedChatDrawer", false, false) == null: _add_typed_drawer()
+	if found and mode in ["ready", "online_waiting", "complete"] and is_instance_valid(overlay) and overlay.find_child("TypedChatDrawer", false, false) == null: room_page.add_typed_drawer()
 
 var _chat_probing := false
-
-## The chat drawer on a room page (presentation/typed_chat_drawer.gd): nothing at all while the server's typed chat flag is
-## off, the room is not a chat room or the friend has not joined. It floats over the page, so nothing else moves.
-func _add_typed_drawer() -> void:
-	if online_session == null or not RoomsApi.typed_chat_supported or not journey.has_method("chat_room") or not journey.chat_room(): return
-	var room: Dictionary = journey.snapshot()
-	if room.get("guest_id") == null: return
-	var room_id := str(room.get("room_id", ""))
-	if _typed_page == null or _typed_page.room_id != room_id:
-		_typed_page = TypedChatFlow.new(online_session.typed_chat(), room_id)
-		_typed_page.toast = _toast
-		_typed_page.card_parent = func() -> Control: return overlay
-	var drawer := TypedChatDrawer.new()
-	drawer.reduced_motion = bool(settings.get("reduced_motion", false))
-	drawer.block = _open_block
-	overlay.add_child(drawer)
-	drawer.build(_typed_page, _waiting_partner_name(room))
-	_typed_page.refresh()
-
-## The chapter's envelope at the foot of a narrow card (the wide pages get it in _ordinary_room_card).
-func _add_chapter_letter(card: VBoxContainer) -> void:
-	var envelope: Button = controls.letter_button(chapter_key, _show_chapter_letter, _letter_readable())
-	if envelope != null: card.add_child(envelope)
 
 ## Frames the scene beside the room panel: the whole chapter, then eased in
 ## closer on the spirits (WaitFraming) while waiting or before recording.
@@ -1306,27 +934,6 @@ func _restore_ready_world() -> void:
 	_room_framed = false
 	_room_camera.clear()
 
-func _add_room_status_chip(card: VBoxContainer, fixed_text: String = "") -> PanelContainer:
-	# One pill for the room's status: fixed text when the room snapshot already
-	# knows it, otherwise the live presence label.
-	var text: Label
-	if not fixed_text.is_empty():
-		text = _label(fixed_text, 16)
-		text.add_theme_color_override("font_color", MINT)
-	elif _presence_available():
-		text = _presence_badge()
-	else:
-		return null
-	var chip := PanelContainer.new()
-	chip.name = "RoomStatusChip"
-	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	chip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	chip.add_theme_stylebox_override("panel", ControlTheme.padded(ControlTheme.rounded(CHIP_FILL, 14), 14.0, 6.0))
-	chip.add_child(text)
-	card.add_child(chip)
-	return chip
-
-
 ## The friend-nickname store; tests pass one with its own file. Left empty, the
 ## device's saved nicknames are read when the waiting card is drawn.
 var nickname_store: RefCounted = null
@@ -1342,21 +949,6 @@ func _open_turns_view(friend: bool = false, offset: int = 0) -> Dictionary:
 	if open.is_empty() or index < 0 or index >= definition.stages.size(): return {}
 	# Carry-over turns: a later stage starts with the pip its checkpoint names.
 	return TurnLine.view(open, OpenTurnStore.first_slot(definition.stages[index], checkpoint), friend, offset)
-
-## The turn line chip in place of the room page's line that names whose turn it
-## is (WaitingPartnerLine): the friend's turn and the turns left.
-func _add_turn_line(card: Control) -> void:
-	var open := _open_turns_view(true)
-	var line := card.find_child("WaitingPartnerLine", true, false) as Control
-	if open.is_empty() or line == null: return
-	var room: Dictionary = journey.snapshot()
-	var chip := TurnLine.new(24, bool(settings.get("reduced_motion", false)))
-	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	chip.friend_id = _partner_id(room)
-	chip.show_line(open, _turn_line_name(room))
-	line.visible = false
-	line.get_parent().add_child(chip)
-	line.get_parent().move_child(chip, line.get_index() + 1)
 
 func _waiting_partner_name(room: Dictionary) -> String:
 	# The viewer's slot is p0 when they host and p1 when they joined, so the
@@ -1496,10 +1088,10 @@ func _solo_receipt() -> Dictionary:
 func _dress(recordings: Array, replay: bool = false) -> void:
 	if not is_instance_valid(world) or not world.has_method("wear_slots"): return
 	if online_session == null:
-		world.wear_slots(SlotLooks.solo(_kept_ability()))
+		world.wear_slots(SlotLooks.solo(ability_turn.kept_ability()))
 		return
 	var room: Dictionary = journey.snapshot() if journey != null and journey.has_method("snapshot") else {}
-	world.wear_slots(SlotLooks.replay(recordings, null, _unsent_hashes()) if replay else SlotLooks.live(room, recordings, null, _kept_ability()))
+	world.wear_slots(SlotLooks.replay(recordings, null, _unsent_hashes()) if replay else SlotLooks.live(room, recordings, null, ability_turn.kept_ability()))
 
 ## The turns this phone holds that the room has not accepted yet: the one in
 ## review and the one sent and waiting. They are the viewer's own, played now.
@@ -1632,7 +1224,7 @@ func _show_online_waiting() -> void:
 	var saved: bool = not pending.is_empty() or _viewer_saved_turn(room)
 	var partner := _waiting_partner_name(room)
 	var whose := WAITING_FOR_PARTNER_TURN % (partner if not partner.is_empty() else "your friend")
-	# Open turns: "Maya's turn", which the turn line chip replaces with the turns left (_add_turn_line).
+	# Open turns: "Maya's turn", which the turn line chip replaces with the turns left (room_page_flow.gd).
 	if not _open_turns_view().is_empty(): whose = PlayerCopy.OPEN_TURNS_PARTNER_TURN % FriendNicknames.sentence_start(partner if not partner.is_empty() else "your friend")
 	var heading := WAITING_TURN_SAVED if saved else whose if partner_present else WAITING_FOR_FRIEND
 	var subline := whose if saved and partner_present else "" if room.is_empty() else PlayerCopy.RELAY_PREVIEW_06FE980C1040
@@ -1644,63 +1236,15 @@ func _show_online_waiting() -> void:
 		heading = PlayerCopy.START_OVER_ASKED_FOR % FriendNicknames.sentence_start(partner)
 		subline = PlayerCopy.START_OVER_LINE
 	# A stage just kept leads the page, with whose turn is next under it.
-	elif not saved and partner_present and not _turn_news().is_empty():
-		heading = str(_turn_news().heading)
+	elif not saved and partner_present and not room_page.turn_news().is_empty():
+		heading = str(room_page.turn_news().heading)
 		subline = whose
 	notification_hint = null
 	notification_offer = null
 	_waiting_notify_section = false
 	_waiting_notify_offered = false
-	if _room_panel_fits():
-		_show_waiting_panel(room, heading, subline, whose, partner_present, saved, notices)
-		return
-	# The narrow card: the chip carries the room status the heading does not state.
-	var chip_text := ""
-	if not joined: chip_text = WAITING_FOR_FRIEND if heading != WAITING_FOR_FRIEND else ""
-	elif not _presence_available() and not _stranger_room(room): chip_text = FRIEND_JOINED
-	var card := _plain_card(heading, "")
-	card.get_child(1).visible = false
-	if heading == whose: card.get_child(0).name = "WaitingPartnerLine"
-	var chip: PanelContainer = _add_room_status_chip(card, chip_text) if joined or not chip_text.is_empty() else null
-	if chip != null: card.move_child(chip, 0)
-	RoomPageBuilder.waiting_lines(card, subline, whose, notices)
-	_add_turn_line(card)
-	if saved: _add_pollen_line(card)
-	_set_room_state("waiting_card")
-	var facts := _room_facts()
-	_add_room_actions(card, "waiting_card", "invite", facts)
-	_add_room_actions(card, "waiting_card", "turn", facts)
-	refresh_flow.add_sync_status(card)
-	_add_room_actions(card, "waiting_card", "more", facts)
-	_add_chapter_letter(card)
+	room_page.waiting_card(room, heading, subline, whose, partner_present, saved, joined, notices)
 
-## Concept 04 and 05: the friend strip, then what happened and whose turn is
-## next, then the panel's actions.
-func _show_waiting_panel(room: Dictionary, heading: String, subline: String, whose: String, partner_present: bool, saved: bool, notices: PackedStringArray) -> void:
-	var card := _ordinary_room_card(_room_stage_title(), "")
-	var facts := _room_facts()
-	_set_room_state(RoomActions.panel_state("waiting", facts))
-	var top := RoomPageBuilder.group(card, 4)
-	# Before a friend arrives the strip says so, and carries the saved turn.
-	_add_friend_strip(top, room.get("guest_id") != null, WAITING_TURN_SAVED if saved and not partner_present else "")
-	if partner_present:
-		var gap := Control.new()
-		gap.custom_minimum_size.y = 8
-		top.add_child(gap)
-		var title := _label(heading, 30)
-		title.add_theme_font_override("font", title_font)
-		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		if heading == whose: title.name = "WaitingPartnerLine"
-		top.add_child(title)
-	RoomPageBuilder.waiting_lines(top, subline if partner_present or not saved else "", whose, notices)
-	_add_turn_line(top)
-	if saved: _add_pollen_line(top)
-	_add_room_actions(top, _room_state, "status", facts)
-	_add_room_panel_actions(card, facts)
-	refresh_flow.add_sync_status(card, true)
-	online_sync_status.add_theme_color_override("font_color", MUTED)
-	online_sync_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	online_sync_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 ## Share sends the room to all friends; its result replaces the status text,
 ## which otherwise reads `status`'s idle text.
@@ -1773,8 +1317,8 @@ func _add_redo_action(card: VBoxContainer, ids: Array = RoomActions.REDO_ACTIONS
 
 ## The redo actions this room or journal offers now, into any row or column.
 func _add_redo_actions_to(parent: Container, ids: Array = RoomActions.REDO_ACTIONS) -> void:
-	var facts := _room_facts()
-	for id: String in ids: _add_room_action(parent, id, facts)
+	var facts := room_page.room_facts()
+	for id: String in ids: room_page.add_room_action(parent, id, facts)
 
 ## A solo turn played again, kept as it was, or a chapter started over: the
 ## screen's turn starts afresh (redo_flow.gd).
@@ -1931,7 +1475,7 @@ func _open_redo() -> void:
 func _leave_turn_for_redo() -> void:
 	# On the ready page the room read that told it is already drawing the friend's turn.
 	if not is_inside_tree() or _leaving or mode not in ["play", "paused", "drowning", "review"]: return
-	_close_throw_aim()
+	ability_turn.close_throw_aim()
 	running = false
 	_show_online_waiting()
 	if not backgrounded and not online_session.busy(): _online_refresh()
@@ -1949,13 +1493,7 @@ func _restore_paused_draft() -> void:
 	_fast_forward(draft)
 	_wait().show(sim.snapshot(), true)
 	running = false
-	mode = "paused"
-	var card := _card("Take your time.", "")
-	card.add_child(_action_button("resume", _start_play))
-	card.add_child(_action_button("retry", _begin))
-	_add_safety_flag()
-	_add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
-	_card_home()
+	_show_paused("play")
 
 ## A refused redo or retry leaves the journey as it was, so its reason goes on
 ## the card the player is back on instead of a card with only Back.
@@ -2006,7 +1544,7 @@ func _add_friend_strip(parent: VBoxContainer, joined: bool, waiting_line: String
 	var strip := _friend_strip(joined, waiting_line, 44.0 if _room_ready_panel.short_layout else 52.0)
 	parent.add_child(strip)
 	# Report and Block: icon buttons at the right of the name row (room_actions.gd "strip" slot).
-	_add_room_actions(strip, _room_state, "strip", _room_facts())
+	room_page.add_room_actions(strip, _room_state, "strip", room_page.room_facts())
 
 ## The friend's avatar, name and presence; before a friend joins, the waiting
 ## title with `waiting_line` under it. Presence waits for the friend too.
@@ -2122,7 +1660,7 @@ func _begin() -> void:
 	# at the goal) is not a try, so a hard run goes on from it. Every later
 	# start counts at once.
 	# The slot is taken once here: building it copies the turn's recordings.
-	_note_ability_change()
+	ability_turn.note_ability_change()
 	_try_slot = _tries_slot()
 	_live_tries = turn_tries.next(_try_slot)
 	_try_due = _live_tries == 1
@@ -2206,15 +1744,15 @@ func _step_watch() -> void:
 ## One tick of the friend's turn, by its recorded input.
 func _advance_watch(_input: Dictionary) -> void:
 	if mode != "watch" or bool(sim.get("finished")) or not memory_wait.waiting(): return
-	var before := _actor_spots()
+	var before := ability_turn.actor_spots()
 	var state: Dictionary = sim.step(memory_wait.playback_input())
 	_watch_state = _wait().step(state, _sounds_of(state), false)
 	_run_player().step(int(state.tick))
-	_ability_effects(state, before)
-	_note_throw_wind(state)
-	_note_sleep(state)
-	_chat().note_state(state)
-	_typed_note(state)
+	ability_turn.ability_effects(state, before)
+	ability_turn.note_throw_wind(state)
+	ability_turn.note_sleep(state)
+	play_chat.chat().note_state(state)
+	play_chat.typed_note(state)
 
 ## The playback is over: this turn's own live simulation, built at the
 ## hand-off, takes over in that same world. The friend's pip becomes the
@@ -2358,7 +1896,7 @@ func _turn_key() -> String:
 	return "%s:%s:%s" % [str(room.get("branch", "")), str(room.get("stage_index", "")), str(room.get("active_role", ""))]
 
 func _reset_live(resume_draft: bool = false) -> bool:
-	_close_throw_aim()
+	ability_turn.close_throw_aim()
 	if _ordinary_redo_available() and online_session.redo_client().accept_pending():
 		_show_online_waiting()
 		return false
@@ -2404,17 +1942,17 @@ func _start_play() -> void:
 	if _room_context_lost: return
 	_restore_ready_world()
 	mode = "play"
-	_ability_press = null
-	_chat_press = null
-	_chat().clear()
+	ability_turn.ability_press = null
+	play_chat.chat_press = null
+	play_chat.chat().clear()
 	# A bar left open by the turn before (a retry) closes with it, with its "Replying to" mark.
-	_chat_close_picker()
-	_sleep_due = false
+	play_chat.close_picker()
+	ability_turn.sleep_due = false
 	overlay.visible = false
 	hud.visible = true
 	running = true
 	# Resumed from a pause: the same aim, sweeping on from where it stood.
-	if _throw_aiming(): controls.throw_aim.hold(false)
+	if ability_turn.throw_aiming(): controls.throw_aim.hold(false)
 	_update_hud(sim.snapshot())
 	_show_race_ghost()
 	redo_flow.update_hud()
@@ -2536,21 +2074,21 @@ func _physics_process(_delta: float) -> void:
 		_step_replay()
 		return
 	elif _fast_forward_wait():
-		_drop_throw_press()
+		ability_turn.drop_throw_press()
 		return
 	elif _standing_still():
 		# Open turns: the pip ended its turn early and stands still while the memory plays out.
-		input = _with_chat(MemoryWait.STILL_INPUT.duplicate())
+		input = play_chat.with_chat(MemoryWait.STILL_INPUT.duplicate())
 		action_pressed = false
-		_drop_throw_press()
+		ability_turn.drop_throw_press()
 	else:
 		var move: Vector2 = stick.value
-		var aiming := _throw_aiming()
+		var aiming := ability_turn.throw_aiming()
 		var keyboard := Vector2(float(Input.is_physical_key_pressed(KEY_D) or Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_A) or Input.is_physical_key_pressed(KEY_LEFT)), float(Input.is_physical_key_pressed(KEY_S) or Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_W) or Input.is_physical_key_pressed(KEY_UP)))
 		if keyboard.length() > 0:
 			move = keyboard.limit_length()
-		move = _throw_still(move)
-		if aiming or _throw_due():
+		move = ability_turn.throw_still(move)
+		if aiming or ability_turn.throw_due():
 			# No press while it aims or throws. A started aim always throws: on the turn's last tick
 			# it throws along the aim as it stands, so the timer never takes the throw away.
 			action_pressed = false
@@ -2559,12 +2097,12 @@ func _physics_process(_delta: float) -> void:
 		var forward: Vector3 = world.camera.global_basis.z
 		var direction := (Vector3(right.x, 0, right.z).normalized() * move.x + Vector3(forward.x, 0, forward.z).normalized() * move.y).limit_length()
 		if direction.length() > 0.2: _facing_move = Vector2(direction.x, direction.z)
-		input = _with_chat(_with_ability({"move_x": direction.x, "move_z": direction.z, "interact": action_pressed}))
+		input = play_chat.with_chat(ability_turn.with_ability({"move_x": direction.x, "move_z": direction.z, "interact": action_pressed}))
 		action_pressed = false
 	advance_input(input)
 	# A turn that ended (a fall, the goal) ends an aim still open; the last tick already threw it.
-	if bool(sim.get("finished")): _close_throw_aim()
-	if _sleep_due: _begin_sleep()
+	if bool(sim.get("finished")): ability_turn.close_throw_aim()
+	if ability_turn.sleep_due: ability_turn.begin_sleep()
 
 
 ## The solo ticks played since the last hand-over go to the phone's solo tally.
@@ -2613,7 +2151,7 @@ func advance_input(input: Dictionary) -> void:
 		if not _replay_ready() or replay_cursor >= replay_frames.size(): return
 		input = replay_frames[replay_cursor]
 	# Both touch/keyboard input and input-driven QA use this single tick path.
-	var before := _actor_spots()
+	var before := ability_turn.actor_spots()
 	var state: Dictionary = sim.step(input)
 	if mode == "replay": replay_cursor += 1
 	if is_instance_valid(_race_ghost):
@@ -2626,11 +2164,11 @@ func advance_input(input: Dictionary) -> void:
 	_wait().step(state, _sounds_of(state), mode == "play")
 	_run_player().step(int(state.tick))
 	_update_hud(state)
-	_ability_effects(state, before)
-	_note_throw_wind(state)
-	_note_sleep(state)
-	_chat().note_state(state)
-	_typed_note(state)
+	ability_turn.ability_effects(state, before)
+	ability_turn.note_throw_wind(state)
+	ability_turn.note_sleep(state)
+	play_chat.chat().note_state(state)
+	play_chat.typed_note(state)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:
@@ -2841,37 +2379,6 @@ func _fast_forward_wait() -> bool:
 func _standing_still() -> bool:
 	return mode == "play" and (memory_wait.sleeping() or memory_wait.ended_early() and (memory_wait.waiting() or sim.get("pass_allowed") == true))
 
-# --- Open turns: the worn ability (core/physical/abilities.gd) ---
-
-## The live pip's worn ability (services/ability_equip.gd) on its turn's first
-## tick, and a use the ability button or the Throw's aim made, on `input`.
-func _with_ability(input: Dictionary) -> Dictionary:
-	if not sim.has_method("wears_abilities") or not sim.wears_abilities(): return input
-	var worn: Dictionary = _kept_ability() if Journey.tick_of(sim) == 0 else {}
-	if worn.is_empty() and _ability_press == null: return input
-	if not worn.is_empty(): input[AbilityRules.WORN] = worn
-	if _ability_press != null: input[AbilityRules.USE] = _ability_press
-	_ability_press = null
-	return input
-
-## The ability this level keeps (AbilityEquip.in_level), the one the rules, the ability button and the pip's back item all use.
-func _kept_ability() -> Variant:
-	if sim == null or not sim.has_method("wears_abilities") or not sim.wears_abilities(): return null
-	var key := _ability_level_key()
-	if not _ability_level_seen:
-		_ability_level_seen = true
-		if _level_unbegun(): AbilityEquip.release_level(key)
-	return AbilityEquip.in_level(key)
-
-func _kept_ability_id() -> String:
-	var kept: Variant = _kept_ability()
-	return str(kept.get("id", "")) if kept is Dictionary else ""
-
-## The first Record after the worn ability changed from the one this level keeps says so once (a pop-up, PlayerCopy.ABILITY_NEW_GAME_NOTE).
-func _note_ability_change() -> void:
-	if _kept_ability() == null or not AbilityEquip.change_note_due(_ability_level_key()): return
-	_toast(PlayerCopy.ABILITY_NEW_GAME_NOTE)
-
 ## One line in this screen's own toast, made on first use.
 func _toast(line: String) -> void:
 	if not is_instance_valid(_toast_line):
@@ -2879,216 +2386,6 @@ func _toast(line: String) -> void:
 		_toast_line.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
 		add_child(_toast_line)
 	_toast_line.post(line)
-
-## A level this screen opens that nothing was played or saved in yet, or that is finished, is new: it takes the ability
-## worn now. Everything else (a retry, a taken-back turn, the next stage, a resume) keeps the one it started with.
-func _level_unbegun() -> bool:
-	if journey.chapter_complete(): return true
-	return _pairs().is_empty() and (online_session != null or not journey.has_draft())
-
-## The solo chapter went back to its first stage (Start over): its next ability ask is a new level's.
-func _ability_level_restarted() -> void:
-	_ability_level_seen = false
-
-## The level the worn ability is kept for (AbilityEquip.in_level): this chapter in its room, or its solo
-## run (the hard run is its own).
-func _ability_level_key() -> String:
-	var run := "room-" + str(journey.snapshot().get("room_id", "")) if online_session != null else ("hard" if _hard_on() else "solo")
-	return chapter_key + "|" + run
-
-## The ability button: Sleep dozes through the friend's replay (and a tap
-## while dozing wakes), Swap is armed for the hand-over, Throw opens its aim.
-## A lifesaver is never tapped.
-func _request_ability() -> void:
-	if not running or backgrounded or mode != "play" or _room_context_lost: return
-	if memory_wait.sleeping():
-		memory_wait.wake_up()
-		_update_hud(sim.snapshot())
-		return
-	if _throw_aiming():
-		controls.throw_aim.cancel()
-		return
-	if memory_wait.waiting() or _ability_press != null or not sim.has_method("ability_ready") or not sim.ability_ready(): return
-	if _refuse_without_item(): return
-	var slot := str(sim.get("active_slot"))
-	match str(sim.ability_view().get(slot, {}).get("id", "")):
-		AbilityCatalog.SLEEP:
-			_ability_press = []
-			_sleep_due = true
-		AbilityCatalog.SWAP:
-			_ability_press = []
-		AbilityCatalog.THROW:
-			var actors: Variant = world.get("actors")
-			if not actors is Dictionary or not actors.has(slot): return
-			controls.throw_aim.path_of = _throw_path.bind(slot)
-			controls.throw_aim.start(world, world.camera, actors[slot], _aim_facing(actors[slot]))
-			_update_hud(sim.snapshot())
-
-## Whole degrees (0 along +x, 90 along +z) the pip `actor` faces, where its aim's cone
-## opens: its own facing (spirit_visual.gd facing_target, a yaw from +z), so each pip's
-## cone follows that pip, never the last stick push; the stick's way for an actor without one.
-func _aim_facing(actor: Node) -> int:
-	var yaw: Variant = actor.get("facing_target")
-	if not yaw is float: return int(round(rad_to_deg(_facing_move.angle())))
-	return posmod(int(round(rad_to_deg(atan2(cos(yaw), sin(yaw))))), 360)
-
-## An ability that takes an item, tapped with empty hands: the locked cue, the button's
-## item hint and a toast that says why, and nothing else (no aim, no charge, no recorded
-## use). True when it did.
-func _refuse_without_item() -> bool:
-	var slot := str(sim.get("active_slot"))
-	if not AbilityCatalog.needs_item(str(sim.ability_view().get(slot, {}).get("id", ""))) or not sim.has_method("holds_item") or sim.holds_item(slot): return false
-	if is_instance_valid(soundscape): soundscape.play_fixed_cue("control_locked")
-	controls.hint_item(bool(settings.get("reduced_motion", false)))
-	_toast(PlayerCopy.ABILITY_NEEDS_ITEM)
-	return true
-
-## The aim's own blips and swish, on this room's soundscape (the thrower hears them; no recording has them).
-func _throw_aim_sounded(cue: String, lift: int) -> void:
-	if is_instance_valid(soundscape): soundscape.play_fixed_cue(cue, 0, lift)
-
-## The flight `slot`'s throw (power, dir) would make now, for the aim to draw: the
-## simulation's own flight (simulation.gd throw_path, the one the throw flies by) where
-## this world draws the item on it (journey_world.gd throw_path_points).
-func _throw_path(power: int, dir: int, slot: String) -> Dictionary:
-	return world.throw_path_points(sim.throw_path(slot, power, dir))
-
-## An aimed throw a tick did not take (the pip dozes or the friend's turn runs fast): it
-## never fires later from somewhere else. Sleep's and Swap's presses ([]) keep.
-func _drop_throw_press() -> void:
-	if _ability_press is Array and (_ability_press as Array).size() == 2: _ability_press = null
-
-## The stick's `move` for this tick: none while the pip aims and on the tick it throws, so it
-## stands still (no walk, no press) and the throw leaves from where the arc and marker were
-## drawn: they are the flight from where the pip stands in the rules. A deck or a shove can
-## still carry it while it aims, and the aim, asked again every frame, goes with it.
-func _throw_still(move: Vector2) -> Vector2:
-	return Vector2.ZERO if _throw_aiming() or _throw_due() else move
-
-## Whether an aimed throw waits for the next tick (its use goes on that tick's input).
-func _throw_due() -> bool:
-	return _ability_press is Array and (_ability_press as Array).size() == 2
-
-func _throw_aimed(power: int, dir: int) -> void:
-	if running and mode == "play" and _ability_press == null: _ability_press = [power, dir]
-
-## A cancelled aim is the Throw's use with no numbers: the item stays in hand and the
-## rest starts as for a throw (core/physical/abilities.gd).
-func _throw_cancelled() -> void:
-	if running and mode == "play" and _ability_press == null: _ability_press = []
-
-## Where each pip stands now ({slot: position}), only while the rules wear abilities.
-func _actor_spots() -> Dictionary:
-	var spots := {}
-	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
-	if not actors is Dictionary or not sim.has_method("wears_abilities") or not sim.wears_abilities(): return spots
-	for slot: Variant in actors:
-		if is_instance_valid(actors[slot]): spots[slot] = (actors[slot] as Node3D).position
-	return spots
-
-## The tick's ability moments (kit/ability_fx.gd): the swap's sparkle where each pip
-## left and where it arrived, the lifesaver's pop round the pip it saved. Shown in every
-## mode the event happens in (live, a friend's replay, the memory), never part of the rules.
-func _ability_effects(state: Dictionary, before: Dictionary) -> void:
-	if before.is_empty(): return
-	var actors: Dictionary = world.get("actors")
-	var reduced := bool(settings.get("reduced_motion", false))
-	for event: Variant in state.get("events", []):
-		var tag := str(event)
-		if tag == "swapped":
-			for slot: Variant in before:
-				var pip := actors[slot] as Node3D
-				for at: Vector3 in [before[slot], pip.position]:
-					_ability_bursts.append(AbilityFx.start(AbilityFx.SWAP, pip.get_parent(), at, 0.5, reduced))
-		elif tag.begins_with("lifesaved:"):
-			var slot := tag.get_slice(":", 1)
-			if actors.has(slot) and is_instance_valid(actors[slot]):
-				var pip := actors[slot] as Node3D
-				_ability_bursts.append(AbilityFx.start(AbilityFx.POP, pip.get_parent(), pip.position, 0.5, reduced))
-
-	if sim.has_method("wears_abilities") and sim.wears_abilities() and world.has_method("item_node"):
-		_ability_bursts.append_array(AbilityFx.throw_bursts(state.get("events", []), _throw_trails, Callable(world, "item_node"), reduced))
-
-func _advance_ability_bursts(delta: float) -> void:
-	for index in range(_ability_bursts.size() - 1, -1, -1):
-		if not _ability_bursts[index].advance(delta): _ability_bursts.remove_at(index)
-	_advance_throw_rings(delta)
-
-## The Throw's wind-up the tick `state` reached, by slot (Abilities.wind_at): a pip playing
-## a recording (a friend's turn watched, a replay) from its recorded frames, and the friend's
-## pip beside a live turn from the simulation. The live pip's own aim joins it each frame.
-func _note_throw_wind(state: Dictionary) -> void:
-	_throw_winds = {}
-	if not sim.has_method("wears_abilities") or not sim.wears_abilities(): return
-	if mode in ["watch", "replay"]:
-		var own: Dictionary = AbilityRules.wind_at(memory_wait.playback_frames(), int(state.get("tick", 0)))
-		if not own.is_empty(): _throw_winds[str(state.get("active_slot", ""))] = own
-	if sim.has_method("friend_wind") and not state.get("finished", false):
-		var friend: Dictionary = sim.friend_wind()
-		if not friend.is_empty(): _throw_winds[str(sim.get("memory_slot"))] = friend
-
-## The Sleep doze of a pip playing a recording, read from its recorded frames
-## (Abilities.dozing_at): a pip playing a recording (a friend's turn watched, a replay) and the
-## friend's pip beside a live turn doze as the live pip does (the doze pose with its Zzz, and the
-## mask and earplugs on the face, which follow the pose), and wake with the same start and cue.
-## The live pip's own doze is memory_wait.gd's.
-func _note_sleep(state: Dictionary) -> void:
-	var now: Dictionary = {}
-	if sim.has_method("wears_abilities") and sim.wears_abilities() and not state.get("finished", false) and not state.get("complete", false):
-		if mode in ["watch", "replay"]:
-			now[str(state.get("active_slot", ""))] = AbilityRules.dozing_at(memory_wait.playback_frames(), int(state.get("tick", 0)))
-		elif sim.has_method("friend_dozing"):
-			now[str(sim.get("memory_slot"))] = sim.friend_dozing()
-	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
-	if not actors is Dictionary: return
-	var reduced := bool(settings.get("reduced_motion", false))
-	for slot: String in _recorded_dozes.keys() + now.keys():
-		var actor: Variant = actors.get(slot)
-		var asleep: bool = bool(now.get(slot, false))
-		if asleep:
-			_recorded_dozes[slot] = true
-			if is_instance_valid(actor) and actor.has_method("set_pose") and actor.pose() != &"doze": actor.set_pose(&"doze")
-		elif _recorded_dozes.has(slot):
-			_recorded_dozes.erase(slot)
-			if is_instance_valid(actor) and actor.has_method("play_wake") and actor.pose() == &"doze":
-				actor.play_wake(reduced)
-				if is_instance_valid(soundscape) and not memory_wait.skipping: soundscape.play_fixed_cue("spirit_woke")
-
-func _advance_throw_rings(delta: float) -> void:
-	# The controls are built a frame after the scene (_controls_due), so the first frames have none.
-	var aiming: bool = is_instance_valid(controls) and controls.throw_aim.aiming()
-	if _throw_rings.is_empty() and _throw_winds.is_empty() and not aiming: return
-	var winds := _throw_winds.duplicate()
-	if running and mode == "play" and aiming: winds[str(sim.get("active_slot"))] = controls.throw_aim.wind()
-	if not running: winds = {}
-	var actors: Variant = world.get("actors") if is_instance_valid(world) else null
-	if not actors is Dictionary: return
-	var reduced := bool(settings.get("reduced_motion", false))
-	AbilityFx.throw_rings(_throw_rings, winds, actors, (world as Node3D).global_basis, reduced)
-	AbilityFx.advance_rings(_throw_rings, delta)
-
-## The tick that took a Sleep: the pip dozes once the rules took it.
-func _begin_sleep() -> void:
-	_sleep_due = false
-	var state: Dictionary = sim.snapshot()
-	if not ("ability:%s:%s" % [AbilityCatalog.SLEEP, str(state.get("active_slot", ""))]) in state.get("events", []): return
-	memory_wait.sleep(state)
-	_update_hud(state)
-
-## The ability button for `state`: the live pip's worn ability while it plays.
-func _show_ability(state: Dictionary) -> void:
-	if not controls.has_method("show_ability"): return
-	var view: Dictionary = state.get("abilities", {}).get(str(state.get("active_slot", "")), {}) if mode == "play" and running else {}
-	if view.is_empty():
-		# A pause keeps an open aim for the resume; a turn that is over ends it.
-		if mode != "paused": _close_throw_aim()
-		controls.show_ability({}, false)
-		return
-	var dozing: bool = memory_wait.sleeping()
-	var id := str(view.get("id", ""))
-	var cancel := _throw_aiming()
-	var usable: bool = dozing or cancel or (not memory_wait.waiting() and _ability_press == null and sim.ability_ready() and id != AbilityCatalog.LIFESAVER)
-	controls.show_ability(view, usable, dozing, cancel)
 
 ## Open turns: Finish while the memory still plays. The pip dozes where it
 ## stands, the wait runs with its Fast-forward and Skip to end, and the turn
@@ -3139,7 +2436,7 @@ func _update_hud(state: Dictionary) -> void:
 			display.message = presentation["hint_"+displayed_role]
 	display = _name_goal_place(display)
 	display = _name_lever_action(display)
-	display = _hold_action_while_aiming(display)
+	display = ability_turn.hold_action_while_aiming(display)
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(mode == "play", hard != null)
 	_update_memory_wait_hud()
 	if turn.is_empty(): title = title.trim_suffix(" · ")
@@ -3150,8 +2447,8 @@ func _update_hud(state: Dictionary) -> void:
 		controls.show_turns(_open_turns_view(playback, 1 if playback else 0), str(friend.get("name", "")), str(friend.get("id", "")))
 	controls.set("solo", online_session == null)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
-	_show_ability(state)
-	_show_chat()
+	ability_turn.show_ability(state)
+	play_chat.show_chat()
 	_update_run_pill(int(state.tick))
 
 ## A stage_copy chapter may name where a turn ends ("goal_a", "goal_b"): the
@@ -3177,30 +2474,8 @@ func _name_lever_action(display: Dictionary) -> Dictionary:
 	named.context_action.label = label
 	return named
 
-## The action button (Put down and the rest) and Finish grey out through their shared
-## state (context_action "enabled", and can_commit, can_pass and can_end_early) for the
-## whole of a throw's aim, and come back once it is thrown.
-func _hold_action_while_aiming(display: Dictionary) -> Dictionary:
-	if not _throw_aiming(): return display
-	var held := display.duplicate()
-	var action: Variant = display.get("context_action")
-	if action is Dictionary:
-		held.context_action = (action as Dictionary).duplicate()
-		held.context_action.enabled = false
-	for finish: String in ["can_commit", "can_pass", "can_end_early"]: held[finish] = false
-	return held
-
-func _throw_aiming() -> bool:
-	if not is_instance_valid(controls): return false
-	var aim: Variant = controls.get("throw_aim")
-	return is_instance_valid(aim) and (aim as Object).has_method("aiming") and bool(aim.aiming())
-
-## A turn that is over or begins again ends an open aim with no throw (never the player's choice).
-func _close_throw_aim() -> void:
-	if _throw_aiming(): controls.throw_aim.close()
-
 func _request_action() -> void:
-	if running and not backgrounded and mode=="play" and not _throw_aiming() and sim.context_action().get("enabled",false):
+	if running and not backgrounded and mode=="play" and not ability_turn.throw_aiming() and sim.context_action().get("enabled",false):
 		action_pressed=true
 
 
@@ -3225,14 +2500,14 @@ func _persist_draft(after_retry: String = "play", periodic: bool = false) -> boo
 
 func _finish() -> void:
 	# Greyed while a throw is aimed: the aim always ends in its throw first.
-	if mode == "play" and _throw_aiming(): return
+	if mode == "play" and ability_turn.throw_aiming(): return
 	if mode == "play" and sim.has_method("can_end_early") and sim.can_end_early():
 		_end_turn_early()
 		return
 	_hide_race_ghost()
 	# A stage finished on this turn gives the worn ability 1 XP (services/ability_state.gd): counted here, never sent.
-	# It goes to the ability this level was played with (_kept_ability), never to what is worn now.
-	if mode == "play" and bool(sim.snapshot().get("complete", false)): AbilityState.shared().note_stage_finished(str(_kept_ability_id()))
+	# It goes to the ability this level was played with (kept_ability), never to what is worn now.
+	if mode == "play" and bool(sim.snapshot().get("complete", false)): AbilityState.shared().note_stage_finished(str(ability_turn.kept_ability_id()))
 	# Open turns: a later turn the stage has not closed ends as a pass, once its memory is over.
 	if not sim.snapshot().get("complete", false) and sim.has_method("can_pass") and sim.can_pass(): sim.pass_turn()
 	_take_review()
@@ -3328,138 +2603,6 @@ func _track_of(store: RefCounted, recording: Dictionary) -> Array:
 	var recording_hash := str(recording.get("recording_hash", ""))
 	if not review.is_empty() and recording_hash == str(review.get("recording_hash", "")) and not _review_track.is_empty(): return _review_track
 	return store.track(recording_hash)
-
-# --- Quick chat (core/physical/chat_lines.gd, presentation/quick_chat_*.gd) ---
-
-func _chat() -> RefCounted:
-	chat_player.world = world
-	chat_player.hud = hud
-	chat_player.settings = settings
-	chat_player.avoid = _chat_avoid
-	chat_player.clear_of = _chat_clear_of
-	return chat_player
-
-## Your own pip's head and body in the HUD's space, for a friend's bubble to stay off (the same placement as the controls');
-## your own bubble belongs over it, so it has none.
-func _chat_clear_of(slot: String) -> Array:
-	var own := str(sim.active_slot)
-	if slot == own or not is_instance_valid(world) or not world.get("actors") is Dictionary: return []
-	var top: Variant = EndReactions.point_above(world.camera, world.actors.get(own), hud, 1.7)
-	var foot: Variant = EndReactions.point_above(world.camera, world.actors.get(own), hud, 0.0)
-	if not top is Vector2 or not foot is Vector2: return []
-	return [Rect2(Vector2(top.x - 55.0, top.y), Vector2(110.0, maxf(foot.y - top.y, 1.0)))]
-
-## What a bubble must stay clear of: the HUD's controls and the world's label bubbles, in the HUD's space.
-func _chat_avoid() -> Array:
-	var rects: Array = []
-	for node: Variant in [controls.pause_button, controls.chat_button, controls.action_button, controls.finish_button, controls.ability_button, controls.fast_forward_button, controls.skip_wait_button, controls.turn_progress, controls.turn_line, controls.objective_panel, run_reactions]:
-		if is_instance_valid(node) and (node as Control).is_visible_in_tree(): rects.append(Rect2((node as Control).global_position - hud.global_position, (node as Control).size))
-	if _typed_game != null and _typed_game.is_open(): rects.append(Rect2(0, _typed_game.bar.top_edge(), hud.size.x, hud.size.y))
-	var labels: Variant = world.get("_bubbles") if is_instance_valid(world) else null
-	if labels is Array and world.get("camera") is Camera3D:
-		for bubble: Variant in labels:
-			if is_instance_valid(bubble) and (bubble as Node3D).visible and bubble.has_method("screen_rect"): rects.append(bubble.screen_rect(world.camera))
-	return rects
-
-## Whether this turn is played live in a room that reads quick chat.
-func _chat_live() -> bool:
-	return mode == "play" and running and "chat_enabled" in sim and bool(sim.chat_enabled)
-
-func _show_chat() -> void:
-	if controls.has_method("show_chat"): controls.show_chat(_chat_live(), not QuickChat.enabled(settings))
-	if _chat_live() and QuickChat.enabled(settings) and online_session != null and RoomsApi.typed_chat_supported: _typed().arrive()
-
-## The typed chat of this level, made on first use (never while the server's flag is off).
-func _typed() -> Node:
-	if _typed_game != null: return _typed_game
-	var room: Dictionary = journey.snapshot()
-	_typed_game = TypedChatGame.new()
-	_typed_game.service = online_session.typed_chat()
-	_typed_game.room_id = str(room.get("room_id", ""))
-	_typed_game.partner = _waiting_partner_name(room)
-	_typed_game.settings = settings
-	_typed_game.host = {
-		"live": _chat_live,
-		"supported": func() -> bool: return RoomsApi.typed_chat_supported,
-		"hud": func() -> Control: return hud,
-		"parent": func() -> Control: return hud,
-		"toast": _toast,
-		"slots": func() -> Dictionary:
-			# The pip this phone moves in this turn, and the friend's replayed one (not the room seat: open turns swap them).
-			return {"mine": str(sim.active_slot), "friend": str(sim.memory_slot)},
-		"bubbles": func(slot: String, text: String, on_reply: Callable, on_hold: Callable) -> void: _chat().show_text(slot, text, on_reply, on_hold),
-		"clear": func(slot: String) -> void: _chat().clear(slot),
-		"block": _open_block,
-		"place": func() -> Dictionary: return {"revision": int(journey.snapshot().get("revision", 0)), "tick": int(sim.tick)},
-		"revision": _typed_replay_revision,
-		"answering": func(slot: String, on: bool) -> void: _chat().answering(slot, on),
-		"pick": _typed_chip,
-		"more": _open_picker,
-	}
-	add_child(_typed_game)
-	return _typed_game
-
-## The room revision of the friend's turn being replayed now: a turn sent from revision R is accepted as R + 1, and the
-## friend's replay plays on that room. -1 without one.
-func _typed_replay_revision() -> int:
-	var revision := int(journey.snapshot().get("revision", 0)) - 1
-	return revision if revision >= 0 else -1
-
-## The friend's typed lines of a replayed turn, each on its tick (after the quick lines).
-func _typed_note(state: Dictionary) -> void:
-	if online_session == null or not RoomsApi.typed_chat_supported or not ("chat_enabled" in sim and bool(sim.chat_enabled)): return
-	_typed().note_state(state)
-
-## A quick chip on the typed bar goes the way the picker's lines do (its cooldown and cap say why with a toast).
-func _typed_chip(args: Array) -> bool:
-	var wait: int = sim.chat_wait()
-	if wait < 0:
-		_toast(PlayerCopy.QUICK_CHAT_FULL_TOAST)
-		return false
-	if wait > 0 or _chat_press != null:
-		_toast(PlayerCopy.QUICK_CHAT_COOLDOWN_TOAST)
-		return false
-	_chat_picked(args)
-	return true
-
-## The chat button: a toast when it cannot say anything now, else the picker.
-func _chat_tapped() -> void:
-	if not _chat_live() or is_instance_valid(_chat_picker): return
-	if not QuickChat.enabled(settings):
-		_toast(PlayerCopy.QUICK_CHAT_OFF_TOAST)
-		return
-	# With typed chat on, the button opens the one bar (chips and field); a chip's cooldown and cap toast come when it is tapped.
-	if online_session != null and RoomsApi.typed_chat_supported:
-		_typed().open()
-		return
-	_open_picker()
-
-## The full list of quick lines: a toast when it cannot say anything now, else the picker.
-func _open_picker() -> void:
-	var wait: int = sim.chat_wait()
-	if wait < 0:
-		_toast(PlayerCopy.QUICK_CHAT_FULL_TOAST)
-		return
-	if wait > 0 or _chat_press != null:
-		_toast(PlayerCopy.QUICK_CHAT_COOLDOWN_TOAST)
-		return
-	_chat_picker = QuickChatPicker.open_over(self, _chat_picked, controls.chat_button)
-
-## The picker chose a line: the next tick carries it.
-func _chat_picked(args: Array) -> void:
-	if _chat_live() and _chat_press == null: _chat_press = args
-
-## `input` with the line the picker chose on it, once.
-func _with_chat(input: Dictionary) -> Dictionary:
-	if _chat_press != null:
-		input[ChatLines.USE] = _chat_press
-		_chat_press = null
-	return input
-
-func _chat_close_picker() -> void:
-	if _typed_game != null: _typed_game.close()
-	if is_instance_valid(_chat_picker): _chat_picker.close(false)
-	_chat_picker = null
 
 func _run_player() -> RefCounted:
 	run_player.world = world
@@ -3768,7 +2911,7 @@ func _wear_dropped(item: String) -> void:
 		actions.get_parent().add_child(failed)
 		actions.get_parent().move_child(failed, actions.get_index())
 
-## A kept stage heads the next turn's panel (_turn_news), as a saved turn does.
+## A kept stage heads the next turn's panel (room_page_flow.gd turn_news), as a saved turn does.
 func _after_turn_saved() -> void:
 	_after_visible_wait(_show_ready)
 
@@ -4175,7 +3318,7 @@ func _draw_completed(finished_now: bool) -> void:
 	var right: VBoxContainer = null
 	var below: VBoxContainer = null
 	if compact:
-		card = _ordinary_room_card("", "")
+		card = room_page.ordinary_card("", "")
 		wide = _room_ready_panel.widen()
 		var lead: Container = card
 		if wide:
@@ -4198,7 +3341,7 @@ func _draw_completed(finished_now: bool) -> void:
 			news_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			lead.add_child(news_box)
 		top = RoomPageBuilder.group(news_box, 4)
-		_add_news(top, {"heading": _end_heading(), "sub": str(chapter.completion_text), "pollen": false})
+		room_page.add_news(top, {"heading": _end_heading(), "sub": str(chapter.completion_text), "pollen": false})
 		if wide and online_session != null:
 			var columns := HBoxContainer.new()
 			columns.name = "EndPollenColumns"
@@ -4229,13 +3372,13 @@ func _draw_completed(finished_now: bool) -> void:
 		_set_room_state("complete_panel")
 		if wide:
 			_room_ready_panel.footer.visible = true
-			_add_room_panel_actions(_room_ready_panel.footer, _room_facts())
+			room_page.add_panel_actions(_room_ready_panel.footer, room_page.room_facts())
 		else:
-			_add_room_panel_actions(card, _room_facts())
+			room_page.add_panel_actions(card, room_page.room_facts())
 		return
 	_set_room_state("complete")
-	_add_room_actions(card, "complete", "turn", _room_facts())
-	_add_chapter_letter(card)
+	room_page.add_room_actions(card, "complete", "turn", room_page.room_facts())
+	room_page.add_chapter_letter(card)
 
 ## The end card's heading: a room says its friend carried the path on, a solo game says it is finished.
 func _end_heading() -> String:
@@ -4411,7 +3554,7 @@ func _hard_again() -> void:
 
 func _pause() -> void:
 	_hand_solo_time()
-	_chat_close_picker()
+	play_chat.close_picker()
 	if mode == "drowning":
 		_end_drown_beat()
 		return
@@ -4419,7 +3562,7 @@ func _pause() -> void:
 		return
 	var previous := mode
 	# An open throw aim waits under the pause, frozen, for Resume (_start_play).
-	if _throw_aiming(): controls.throw_aim.hold(true)
+	if ability_turn.throw_aiming(): controls.throw_aim.hold(true)
 	_show_paused(previous)
 
 
@@ -4485,7 +3628,7 @@ func _start_over() -> void:
 	if not journey.start_over():
 		_show_error(journey.last_error)
 		return
-	_ability_level_restarted()
+	ability_turn.ability_level_restarted()
 	_show_ready()
 
 
@@ -4589,7 +3732,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	_advance_ability_bursts(delta)
+	ability_turn.advance_ability_bursts(delta)
 	if _controls_due: _finish_ready_due()
 	_service_world_cover()
 	_poll_prefetch()
@@ -4770,7 +3913,7 @@ func _add_card_home(_parent: Container, _id: String, _facts: Callable, _look: Di
 	return null
 
 func _add_safety_flag() -> void:
-	if RoomActions.applies("safety", _room_facts(), _room_state): controls.card_report(_room_action_handler("safety"))
+	if RoomActions.applies("safety", room_page.room_facts(), _room_state): controls.card_report(room_page.action_handler("safety"))
 
 ## This room's partner as services/partner_friends.gd sees them: "" (nothing to
 ## offer), ADDABLE or REQUESTED. Read from what this phone keeps, never the network.

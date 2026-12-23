@@ -8,6 +8,7 @@ import { partnerBlocks } from "./safety";
 import { memberStateOf } from "./room-leave";
 import { ROOM_INDEX_READS, ROOM_NEXT_HEADER, ROOM_PAGE_HEADER, type RoomIndexRow, type RoomObservation } from "./room-index";
 import type { RoomLobbyV2 } from "./v2/room";
+import { roomStub } from "./room-stub";
 
 /**
  * The indexed inbox, room list and legacy room list: a bounded page chosen by
@@ -30,7 +31,7 @@ export function withNext(response: Response, next: number | null): Response {
 async function observe(env: Env, playerId: string, link: RoomLink): Promise<RoomObservation | null> {
   const version = roomLinkVersion(link);
   try {
-    return version === 1 ? await env.ROOMS.getByName(link.room_id).indexEntry(playerId) : await env.ROOMS_V2.getByName(link.room_id).indexEntry(playerId);
+    return await roomStub(env, version, link.room_id).indexEntry(playerId);
   } catch (error) { logWarning("room_inbox_entry_failed", { api_version: version, reason: errorCode(error) }); return null; }
 }
 

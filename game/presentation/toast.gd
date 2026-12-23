@@ -1,4 +1,5 @@
 extends CanvasLayer
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const Typed = preload("res://services/typed_values.gd")
 ## The app's one pop-up: a cream card near the top of the screen that says a
 ## short line for SHOW_SEC and then goes.
@@ -32,8 +33,8 @@ const FRIENDS_ICON = preload("res://assets/ui/social/users.svg")
 const CLOCK_ICON = preload("res://assets/ui/social/clock.svg")
 const INFO_ICON = preload("res://assets/ui/social/info.svg")
 const LAYER := 90
-const CREAM := Color("eceddb")
-const INK := Color("193d39")
+const CREAM := UiTokens.CREAM
+const INK := UiTokens.INK
 ## The draining bar: the mint of the app, a step darker so it reads on cream.
 const BAR := Color("86c2ac")
 const ICON_DISC := Color("d2e4da")

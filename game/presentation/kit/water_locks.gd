@@ -43,6 +43,7 @@ extends Node3D
 ##   "states": [{area id: level}]  every set of levels the world can show; a
 ##       pit missing from a state is dry
 ##   "seabed", "wall_top"          the water floor and the height walls reach
+const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
@@ -53,7 +54,7 @@ const DOOR := "door"
 const SPILL := "spill"
 const WALL := "wall"
 const TIMBER := Color("a07a55")
-const TIMBER_DARK := Color("7a5d45")
+const TIMBER_DARK := Parts.TIMBER
 const CREAM := Color("f3e6c8")
 const STONE := Color("b8a283")
 const COPING := Color("dccaa4")

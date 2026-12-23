@@ -9,10 +9,11 @@ extends CanvasLayer
 ##
 ## Rows are {id, title, detail, icon, tone}; tone "danger" draws the row in
 ## soft pink, "muted" in the quiet grey of a row that only informs. Picking a row closes the menu, then emits chosen(id).
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc6be")
 const DANGER_TEXT := Color("f2b8ae")
 const WIDTH := 420.0

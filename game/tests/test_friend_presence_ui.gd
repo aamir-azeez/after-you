@@ -3,6 +3,12 @@ const Presence = preload("res://services/friend_presence.gd")
 const PresenceTests = preload("res://tests/test_friend_presence.gd")
 const LiveTick = preload("res://services/relay_journey.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
+const FriendRoster = preload("res://services/friend_roster.gd")
+
+class NoRoom:
+	extends RefCounted
+	var rooms := false
+	func may_have_room() -> bool: return rooms
 
 func _run() -> void:
 	for key: String in Registry.keys():
@@ -94,6 +100,7 @@ func _room_ui(key: String) -> void:
 	var before_offline := presence_api.calls.size()
 	await service.service()
 	_check(presence_api.calls.size() == before_offline + 1 and not presence_api.calls.back().body.online, "Settings opt-out sends only its lease's offline request: " + key)
+	_audience_rule(app, key)
 	app._invalidate_relay_identity()
 	_check(service._identity_key.is_empty() and service.view("v2", "L".repeat(22)).state == "checking", "Real identity invalidation clears cached presence immediately: " + key)
 	app.identity_loading = true
@@ -114,6 +121,31 @@ func _room_ui(key: String) -> void:
 	service.queue_free()
 	await process_frame
 	_check(weak_api.get_ref() == null, "Explicit fixture shutdown frees the separate transport: " + key)
+
+## Who could see the player online (main.gd _presence_audience).
+func _audience_rule(app: Node, key: String) -> void:
+	var path := "user://presence-roster-%d.json" % Time.get_ticks_usec()
+	cleanup_paths.append(path)
+	var roster := FriendRoster.new(path)
+	FriendRoster.use_shared(roster)
+	var session: RefCounted = app.relay_session
+	var none := NoRoom.new()
+	app.relay_session = none
+	var scope: Dictionary = app._names_scope()
+	app._friends_asked_for = "%s|%s" % [scope.server, scope.owner]  # No friends read from this test.
+	_check(app._presence_audience(), "A friends list never read counts as maybe having friends: " + key)
+	roster.take_page(scope.server, scope.owner, {"friends": []})
+	_check(FriendRoster.new(path).known(scope.server, scope.owner) and not app._presence_audience(), "No friends and no room: nobody could see: " + key)
+	roster.take_page(scope.server, scope.owner, {"friends": [{"player_id": "F".repeat(22), "status": "incoming"}]})
+	_check(not app._presence_audience(), "A request not yet accepted cannot see: " + key)
+	for status: String in ["outgoing", "accepted"]:
+		roster.take_page(scope.server, scope.owner, {"friends": [{"player_id": "F".repeat(22), "status": status}]})
+		_check(app._presence_audience(), "A friend, or one who can accept, could see: " + status + " " + key)
+	roster.take_page(scope.server, scope.owner, {"friends": []})
+	none.rooms = true
+	_check(app._presence_audience(), "A partner in an online room could see: " + key)
+	app.relay_session = session
+	FriendRoster.use_shared(null)
 
 func _singleton_ownership() -> void:
 	var first := Presence.shared(self)

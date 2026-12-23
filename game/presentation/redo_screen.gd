@@ -1,4 +1,5 @@
 extends CanvasLayer
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const BACK_ICON = preload("res://assets/ui/back.svg")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -29,15 +30,10 @@ func _ready() -> void:
 	body.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"):600.0}
 	root.theme.default_font = body
 	root.theme.default_font_size = 20
-	root.theme.set_color("font_color","Label",Color("eceddb"))
+	root.theme.set_color("font_color","Label",UiTokens.CREAM)
 	ThemeRules.install_buttons(root.theme)
 	add_child(root)
-	var shade := ColorRect.new()
-	shade.color = Color("123936")
-	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_child(shade)
-	# Under a camera cutout too, like every full-screen dim (SafeArea.bleed).
-	SafeArea.bleed(shade)
+	SafeArea.backdrop(root)
 	_margin = MarginContainer.new()
 	_margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(_margin)

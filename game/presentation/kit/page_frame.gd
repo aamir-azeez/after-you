@@ -39,15 +39,7 @@ static func build(page: Control, parts: Dictionary, title_font: Font, back: Call
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 16)
 	outer.add_child(header)
-	var back_button := Button.new()
-	back_button.name = str(parts.back_name)
-	back_button.custom_minimum_size = Vector2(56, 56)
-	back_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	back_button.tooltip_text = str(parts.back_words)
-	back_button.accessibility_name = str(parts.back_words)
-	back_button.expand_icon = true
-	ControlTheme.danger(back_button, BACK_ICON)
-	back_button.pressed.connect(func() -> void: back.call())
+	var back_button := back_square(str(parts.back_name), str(parts.back_words), back)
 	header.add_child(back_button)
 	var titles := VBoxContainer.new()
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -67,6 +59,20 @@ static func build(page: Control, parts: Dictionary, title_font: Font, back: Call
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	outer.add_child(body)
 	return {"back": back_button, "chip_slot": chip_slot, "body": body, "title": title}
+
+## The coral back square a page's header starts with: named `button_name`, `words`
+## for screen readers, `back` on a tap.
+static func back_square(button_name: String, words: String, back: Callable) -> Button:
+	var button := Button.new()
+	button.name = button_name
+	button.custom_minimum_size = Vector2(56, 56)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	button.tooltip_text = words
+	button.accessibility_name = words
+	button.expand_icon = true
+	ControlTheme.danger(button, BACK_ICON)
+	button.pressed.connect(func() -> void: back.call())
+	return button
 
 ## A cream card named `card_name` in `body`, its padded panel.
 static func cream_card(body: Control, card_name: String) -> PanelContainer:

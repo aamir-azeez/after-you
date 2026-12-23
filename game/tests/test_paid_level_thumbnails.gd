@@ -15,8 +15,8 @@ class RoutesLobby extends RelayLobbyFlow:
 		return false
 
 func _run() -> void:
-	var expected := ["sleeping-lighthouse","rolling-home","a-house-for-two","conservatory","long-way-home"]
-	_check(PaidCatalog.keys()==expected,"All five paid entries include Lighthouse")
+	var expected := ["sleeping-lighthouse","rolling-home","a-house-for-two","conservatory","long-way-home","turn-of-the-tide"]
+	_check(PaidCatalog.keys()==expected,"The Full Journey chapters, Lighthouse first and Turn of the Tide last")
 	var total := 0
 	for key: String in PaidCatalog.keys():
 		var entry := PaidCatalog.entry(key)
@@ -24,8 +24,8 @@ func _run() -> void:
 		_check(ResourceLoader.exists(entry.texture),"Bundled actual-world thumbnail exists: "+key)
 		if ResourceLoader.exists(entry.texture):
 			var texture: Texture2D = load(entry.texture)
-			_check(texture.get_size()==Vector2(640,360),"Each menu asset has a bounded16:9 size: "+key)
-	_check(total==14 and PaidCatalog.entry("legacy-rising-together").is_empty(),"Paid catalog has 14 stages and no earlier islands")
+			_check(texture.get_width()<=1280 and texture.get_width()*9==texture.get_height()*16,"Each menu asset has a bounded16:9 size: "+key)
+	_check(total==16 and PaidCatalog.entry("legacy-rising-together").is_empty(),"Paid catalog has 16 stages and no earlier islands")
 	var path := "user://paid-thumbnails-"+Crypto.new().generate_random_bytes(8).hex_encode()+".json"
 	var storage := Storage.new(path)
 	storage.data.settings.haptics=false
@@ -45,7 +45,7 @@ func _run() -> void:
 	var original_emulation := Input.emulate_touch_from_mouse
 	Input.emulate_touch_from_mouse=true
 	_check(DisplayServer.is_touchscreen_available(),"Real native scroll gestures are enabled, including Headless")
-	for size: Vector2i in [Vector2i(1280,720),Vector2i(960,540)]:
+	for size: Vector2i in [Vector2i(1280,720),Vector2i(960,540),Vector2i(1280,960)]:
 		viewport.size=size
 		await _paid_journey(app,viewport)
 		await _gallery(app,viewport,false)
@@ -111,7 +111,7 @@ func _gallery(app: Node, viewport: SubViewport, large: bool) -> void:
 		for label: Label in gallery.find_children("*","Label",true,false):
 			label.add_theme_font_size_override("font_size",roundi(float(label.get_theme_font_size("font_size"))*1.5))
 	await _settle()
-	_check(_cards(gallery).size()==5,"Read-only paywall gallery contains every paid entry")
+	_check(_cards(gallery).size()==6,"Read-only paywall gallery contains every paid entry")
 	_check(_rows(gallery).is_empty(),"Pictures do not provide an ungated gameplay or hidden preview action")
 	var screen := Rect2(Vector2.ZERO,Vector2(viewport.size))
 	_check(screen.encloses(gallery.get_global_rect()),"Gallery is bounded at both sizes and text scales")

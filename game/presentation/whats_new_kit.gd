@@ -1,6 +1,7 @@
 extends RefCounted
 ## What's new's shared look: icon tiles, highlight rows and their colours, used by
 ## the card (whats_new_card.gd) and its Earlier versions list (whats_new_history.gd).
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const Icons = preload("res://presentation/kit/icons.gd")
@@ -14,7 +15,7 @@ const ICON_TINT := Color("9ed8c2")
 const GIFT_TILE := Color("33695e")
 const GIFT_TINT := Color("f0c9a6")
 const TEXT := Color("dfe6dc")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 
 static func icon(name: String) -> Texture2D:
 	return Icons.LEADERBOARD if name == LEADERBOARD_ICON else LazyScripts.fetch(icon_path(name))

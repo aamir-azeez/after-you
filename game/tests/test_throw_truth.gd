@@ -303,8 +303,7 @@ static func _look(camera: Camera3D, at: Vector3) -> void:
 func _aim_for(app: Node, world: Node3D, camera: Camera3D, slot: String) -> Control:
 	var aim := ThrowAim.new()
 	root.add_child(aim)
-	if app.has_method("_throw_path"): aim.path_of = app._throw_path.bind(slot)
-	else: aim.set("landing_of", app._throw_landing_offset.bind(slot))
+	aim.path_of = app.ability_turn.throw_path.bind(slot)
 	aim.start(world, camera, world.actors[slot], 0)
 	return aim
 
@@ -383,12 +382,10 @@ func _marker_is_where_it_lands() -> void:
 
 func _aim_follows_the_pip() -> void:
 	var app: Node = Preview.new()
-	_check(app.has_method("_throw_still"), "The screen has one rule for the stick while a throw is aimed")
-	if app.has_method("_throw_still"):
-		app._ability_press = [50, 0]
-		_check(app._throw_still(Vector2(1, 0)) == Vector2.ZERO, "On the tick it throws, the pip stands still, so the throw leaves from where the aim was drawn")
-		app._ability_press = null
-		_check(app._throw_still(Vector2(1, 0)) == Vector2(1, 0), "and walks again after")
+	app.ability_turn.ability_press = [50, 0]
+	_check(app.ability_turn.throw_still(Vector2(1, 0)) == Vector2.ZERO, "On the tick it throws, the pip stands still, so the throw leaves from where the aim was drawn")
+	app.ability_turn.ability_press = null
+	_check(app.ability_turn.throw_still(Vector2(1, 0)) == Vector2(1, 0), "and walks again after")
 	app.free()
 	# Carried mid-aim (a deck, a shove): the aim is asked again each frame from where the pip stands
 	# in the rules, so its feet and marker move with it, and the throw then leaves from there.
@@ -434,11 +431,11 @@ func _empty_hands_toast() -> void:
 	var app := Preview.new()
 	app.sim = sim
 	app.controls = stub.new()
-	var refused: bool = app._refuse_without_item()
+	var refused: bool = app.ability_turn.refuse_without_item()
 	var toast: Variant = app.get("_toast_line")
 	var said := str((toast as Node).get("_current").get("text", "")) if toast is Node and is_instance_valid(toast) else ""
 	_check(refused and app.controls.hinted == 1 and said == str(_copy().get_script_constant_map().get("ABILITY_NEEDS_ITEM", "")) and not said.is_empty(), "Throw tapped with nothing in hand says why in the screen's toast (%s)" % said)
 	_fetch(sim)
-	_check(not app._refuse_without_item(), "Holding the pipsport, the tap is not refused")
+	_check(not app.ability_turn.refuse_without_item(), "Holding the pipsport, the tap is not refused")
 	app.controls.free()
 	app.free()

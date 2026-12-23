@@ -123,7 +123,10 @@ def check_scaffold(repo: Path, before: dict[str, bytes]) -> list[str]:
                 text = (repo / path).read_text(encoding="utf-8")
                 check(added.removesuffix(" in KEYS") in text, f"{key}: added line is in {path}: {added}")
             elif kind == "note":
-                if "--version-of" in args:
+                if rest.startswith("to fill by hand: "):
+                    table = rest.split(": ")[1]
+                    check((repo / table).is_file(), f"{key}: the table to fill exists: {table}")
+                elif "--version-of" in args:
                     check(rest.startswith(f"{args[1]} is untouched") and "delete it by hand" in rest, f"{key}: the output says the earlier version is deleted by hand: {rest}")
                 else:
                     check(False, f"{key}: only a new version prints a note: {line}")

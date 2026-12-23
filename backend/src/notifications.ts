@@ -1,4 +1,4 @@
-import { isObject, readBounded } from "./protocol";
+import { digest, isObject, readBounded } from "./protocol";
 import { flags, type ServerVars } from "./flags";
 import { errorCode, logWarning, upstreamCode } from "./log";
 
@@ -88,7 +88,7 @@ export function validPollenHint(value: unknown): value is PollenHint {
 /** The push for what one alarm settle paid: `key`, the newest line's ledger key; `amount`, the total. Null when there is nothing to tell. */
 export async function makePollenHint(key: string, amount: number): Promise<PollenHint | null> {
   if (!Number.isSafeInteger(amount) || amount < 1 || amount > MAX_POLLEN_PUSH) return null;
-  return { schema_version: "1", event_id: `pollen_${(await sha256Hex(key)).slice(0, 32)}`, kind: "pollen_monthly", amount: String(amount) };
+  return { schema_version: "1", event_id: `pollen_${(await digest(key)).slice(0, 32)}`, kind: "pollen_monthly", amount: String(amount) };
 }
 export function validMatchHint(value: unknown): value is MatchHint {
   if (!isObject(value) || Object.keys(value).length !== 5) return false;
@@ -151,19 +151,16 @@ export const PUSH_BODY = "Open After You to see your shared moment.";
 export const pollenPushBody = (amount: string) => `+${pollenAmount(amount)} Pollen from Full Journey`;
 /** The found-match push's body, read after its title: "Match found! Your duel is ready." */
 export const matchPushBody = (mode: "duel" | "friend") => mode === "duel" ? "Your duel is ready." : "Your room is ready.";
-async function sha256Hex(value: string): Promise<string> {
-  return [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)))].map(byte => byte.toString(16).padStart(2, "0")).join("");
-}
 /** An APNs alert for an iOS token. The hint stays in `data`, which FCM delivers as the custom keys the plugin
  * validates for tap routing. No content-available: the plugin would then post a second, local notification. */
 export async function apnsAlert(hint: PushHint, nowMs = Date.now()): Promise<Record<string, unknown>> {
   // The plugin's own grouping key, so a newer alert for the same room and kind replaces the older one; one key for every monthly Pollen alert.
   const pollen = hint.kind === "pollen_monthly", match = hint.kind === "match_found", gaveUp = hint.kind === "duel_partner_gave_up" || hint.kind === "match_partner_left";
-  const digest = await sha256Hex(pollen ? hint.kind : match || gaveUp ? hint.event_id : `${hint.room_family}:${hint.room_id}:${hint.kind}`);
+  const collapse = await digest(pollen ? hint.kind : match || gaveUp ? hint.event_id : `${hint.room_family}:${hint.room_id}:${hint.kind}`);
   const body = pollen ? pollenPushBody(hint.amount) : match ? matchPushBody(hint.mode) : gaveUp ? "" : PUSH_BODY;
   return {
-    headers: { "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(Math.floor(nowMs / 1000) + NOTIFICATION_TTL_MS / 1000), "apns-collapse-id": digest },
-    payload: { aps: { alert: { title: PUSH_TITLES[hint.kind], body }, sound: "default", "thread-id": pollen ? "after_you_pollen" : `after_you_update:${digest}` } }
+    headers: { "apns-push-type": "alert", "apns-priority": "10", "apns-expiration": String(Math.floor(nowMs / 1000) + NOTIFICATION_TTL_MS / 1000), "apns-collapse-id": collapse },
+    payload: { aps: { alert: { title: PUSH_TITLES[hint.kind], body }, sound: "default", "thread-id": pollen ? "after_you_pollen" : `after_you_update:${collapse}` } }
   };
 }
 type Account = { project_id: string; client_email: string; private_key: string };

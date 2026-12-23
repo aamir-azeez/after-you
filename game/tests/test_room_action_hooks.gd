@@ -1,6 +1,6 @@
 extends SceneTree
 ## Every room action (presentation/room_actions.gd) resolves on every screen
-## that draws room actions (its _room_action_hooks): a plain row's handler takes
+## that draws room actions (presentation/room_page_flow.gd action_hooks): a plain row's handler takes
 ## the arguments the row gives it, a widget row's builder
 ## and drawn hook exist with their arguments, a subclass's override answers,
 ## and nothing else hosts room actions unchecked.
@@ -55,14 +55,15 @@ func _scripts(dir: String) -> Array[String]:
 
 ## Each row's hooks on `screen`, by kind.
 func _hooks(screen: Object) -> Dictionary:
-	return screen._room_action_hooks()
+	return screen.room_page.action_hooks()
 
 func _resolves(path: String) -> void:
 	var screen: Object = load(path).new()
-	var methods := {}
+	var methods := {screen: {}, screen.room_page: {}}
 	# A subclass's override comes first in the list.
-	for method: Dictionary in screen.get_method_list():
-		if not methods.has(method.name): methods[method.name] = method
+	for target: Object in methods:
+		for method: Dictionary in target.get_method_list():
+			if not methods[target].has(method.name): methods[target][method.name] = method
 	var hooks := _hooks(screen)
 	for id: String in hooks:
 		_check(RoomActions.ACTIONS.has(id), "A hook belongs to a room action: %s on %s" % [id, path.get_file()])
@@ -75,8 +76,8 @@ func _resolves(path: String) -> void:
 		_check(not hook.has("widget") or row.get("bind", []).is_empty() and not row.get("with_receipt", false), "A widget row is wired only by its widget: " + where)
 		for kind: String in hook:
 			var callable: Callable = hook[kind]
-			_check(callable.is_valid() and callable.get_object() == screen, "The %s hook resolves on the screen: %s" % [kind, where])
-			var method: Dictionary = methods.get(str(callable.get_method()), {})
+			_check(callable.is_valid() and callable.get_object() in methods, "The %s hook resolves on the screen or its room page: %s" % [kind, where])
+			var method: Dictionary = methods.get(callable.get_object(), {}).get(str(callable.get_method()), {})
 			if method.is_empty(): continue
 			var most: int = method.args.size()
 			var least: int = most - method.default_args.size()
@@ -90,7 +91,7 @@ func _override_answers() -> void:
 	subclass.source_code = "extends \"res://relay_preview.gd\"\nvar answered := \"\"\nfunc _show_local_replays() -> void:\n\tanswered = \"override\"\n"
 	_check(subclass.reload() == OK, "A room screen subclass compiles")
 	var screen: Object = subclass.new()
-	screen._room_action_handler("local_replays").call()
+	screen.room_page.action_handler("local_replays").call()
 	_check(screen.answered == "override", "A row runs the subclass's override of its handler")
 	screen.free()
 

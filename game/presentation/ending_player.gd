@@ -138,7 +138,7 @@ var _ropes: Dictionary = {}
 ## The game's round rope (the mooring post's wound rope, 1.3 times its model radius).
 const ROPE_RADIUS := 0.014
 const ROPE_SIDES := 8
-const ROPE_COLOR := Color("d1b98c")
+const ROPE_COLOR := Parts.ROPE_PALE
 const ROPE_STEPS := 14
 var _faces: Dictionary = {}
 ## The scene's stepping rocks and logs (EndingScene "hops"): the same hop the game draws over its own.
@@ -538,7 +538,7 @@ func _build_props(specs: Dictionary) -> void:
 			rope.name = id
 			rope.set_meta("ending_prop", id)
 			rope.set_meta("yaw", 0.0)
-			rope.material_override = Primitives.fresh_material(Color(str(spec.get("color", "d1b98c"))))
+			rope.material_override = Primitives.fresh_material(Color(str(spec.color)) if spec.has("color") else ROPE_COLOR)
 			rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			_root.add_child(rope)
 			_props[id] = rope

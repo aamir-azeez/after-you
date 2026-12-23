@@ -81,6 +81,7 @@ const Soundscape = preload("res://services/soundscape.gd")
 const TurnNotifications = preload("res://services/turn_notifications.gd")
 const HostingNotificationPreferences = preload("res://services/hosting_notification_preferences.gd")
 const FriendPresence = preload("res://services/friend_presence.gd")
+const FriendRoster = preload("res://services/friend_roster.gd")
 const ChangeGate = preload("res://services/change_gate.gd")
 const FriendsClient = preload("res://services/friends_client.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
@@ -102,6 +103,9 @@ const LeaderboardRuns = preload("res://services/leaderboard_runs.gd")
 const BoardFeedbackFlow = preload("res://presentation/board_feedback_flow.gd")
 ## Meta on the control that leaves a screen (see _mark_screen_back).
 const SCREEN_BACK := &"screen_back"
+## The icon looks a card button can ask for (_button); no look is the plain one.
+const BACK_LOOK := "back"
+const DELETE_LOOK := "delete"
 const Changelog = preload("res://services/changelog.gd")
 const AwardLetter = preload("res://content/award_letter.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
@@ -630,16 +634,16 @@ func _action_button(action_id: String, callback: Callable) -> Button:
 	if action_id == "back": _mark_screen_back(button)
 	return button
 
-func _button(text: String, callback: Callable, primary: bool=true) -> Button:
+func _button(text: String, callback: Callable, primary: bool=true, look: String="") -> Button:
 	var button := Button.new()
 	button.text=text
 	button.custom_minimum_size=Vector2(0,54)
 	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	# No callback: the caller connects one that needs the button itself.
 	if callback.is_valid(): button.pressed.connect(callback)
-	if text == "Back" or text.begins_with("Back to "):
+	if look == BACK_LOOK:
 		ControlTheme.danger(button,preload("res://assets/ui/back.svg"))
-	elif text == "Delete":
+	elif look == DELETE_LOOK:
 		ControlTheme.danger(button,preload("res://assets/ui/social/trash.svg"))
 	elif not primary:
 		button.add_theme_stylebox_override("normal",_style(Color("254b45"),14,Color("54766a")))
@@ -654,8 +658,8 @@ static func _mark_screen_back(button: Button) -> Button:
 	return button
 
 ## A button that leaves the current screen, marked for Android Back.
-func _back_button(text: String, callback: Callable, primary: bool=true) -> Button:
-	return _mark_screen_back(_button(text,callback,primary))
+func _back_button(text: String, callback: Callable, primary: bool=true, look: String="") -> Button:
+	return _mark_screen_back(_button(text,callback,primary,look))
 
 ## Android Back where no screen rule applies: the screen's own marked way back
 ## is pressed. A screen with none (Home) stays as it is, and a chapter being
@@ -993,7 +997,7 @@ func _screen_shell(title: String, back_callback: Callable) -> Dictionary:
 	margin.add_child(outer)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation",14)
-	var back := _back_button("Back",back_callback,false)
+	var back := _back_button("Back",back_callback,false,BACK_LOOK)
 	back.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	back.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	header.add_child(back)
@@ -2185,7 +2189,8 @@ func _sync_world_processing() -> void:
 		_suspended_world_id = 0
 
 ## Friends, the room hub and Safety are opaque full-screen layers, and full pages
-## (chapters, Replays, Together) sit behind a 0.9 shade. Behind all of them the
+## (chapters, Replays, Together, the Wardrobe, the Pollen store) sit behind a
+## shade of 0.9 or more. Behind all of them the
 ## 3D Home world was still drawn (some 400 draw calls) and run every frame.
 ## Behind an opaque layer it is simply not drawn or run. Behind a page shade a
 ## still of it (one render through its own camera) takes its place under the
@@ -2960,6 +2965,22 @@ func _sync_live() -> void:
 	live_connection.set_identity(_online_identity())
 
 var _presence_gate := ChangeGate.new()
+var _friends_asked_for := ""
+
+## Whether anyone could see this player online: a friend, an online room or a queue.
+## True whenever that cannot be told yet.
+func _presence_audience() -> bool:
+	var scope := _names_scope()
+	if scope.is_empty() or relay_session == null: return true
+	var roster: RefCounted = FriendRoster.shared()
+	if not roster.known(scope.server, scope.owner):
+		# The friends list was never read on this phone: read it once, on a menu screen.
+		var asked := "%s|%s" % [scope.server, scope.owner]
+		if _friends_asked_for != asked and _capabilities_read_allowed():
+			_friends_asked_for = asked
+			_friends_client(true).refresh()
+		return true
+	return roster.may_be_seen(scope.server, scope.owner) or relay_session.may_have_room() or room_hub_flow.rooms_client().has_rooms() or RoomHubFlow.QueueClient.any_waiting()
 
 func _sync_presence() -> void:
 	if not is_instance_valid(friend_presence): return
@@ -2970,6 +2991,7 @@ func _sync_presence() -> void:
 	# The binding (a room context, hashed) is rebuilt only when one of its inputs changes, never every frame.
 	var inputs := [friend_presence.get_instance_id(), identity, api.get_instance_id() if api != null else 0, room, shown, relay_session.get_instance_id() if relay_session != null else 0, relay_session.context_revision() if relay_session != null else [], shared_replays.get_instance_id() if shared_replays != null else 0]
 	if not _presence_gate.changed(inputs): return
+	friend_presence.audience_source = _presence_audience
 	friend_presence.set_identity(identity)
 	var family := ""
 	if not room.is_empty(): family = "v2"

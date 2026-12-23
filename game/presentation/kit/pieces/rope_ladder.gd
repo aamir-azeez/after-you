@@ -12,7 +12,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## pips stand; the rule itself (no step down it) is the simulation's.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const STYLES := ["rope"]
-const ROPE := Color("c9b48a")
+const ROPE := Parts.ROPE_TAN
 const RUNG := Color("9b7653")
 const RUNGS := 8
 ## The posts the head's beam hangs from stand this high over the upper floor (m).

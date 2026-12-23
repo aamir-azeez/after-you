@@ -41,6 +41,10 @@ export function object(value: unknown): Record<string, unknown> {
   if (!isObject(value)) throw new ApiError(400, "invalid_object");
   return value;
 }
+/** Whether `value` has exactly these keys. exactKeys() is the throwing form for request bodies. */
+export function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
+}
 export function exactKeys(value: Record<string, unknown>, allowed: string[]): void {
   if (Object.keys(value).some(key => !allowed.includes(key))) throw new ApiError(400, "unexpected_field");
 }
@@ -139,8 +143,9 @@ export function newInvite(): string {
 export async function inviteRoomId(code: string, apiVersion: 1 | 2): Promise<string> {
   return (await digest(apiVersion === 1 ? code : "v2:" + code)).slice(0, 22);
 }
-export async function digest(value: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+/** SHA-256 in hex, of UTF-8 text or of bytes. */
+export async function digest(value: string | Uint8Array): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", typeof value === "string" ? new TextEncoder().encode(value) : value));
   return [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
 }
 export function canonicalJson(value: unknown): string {

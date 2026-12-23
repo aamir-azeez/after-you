@@ -3,12 +3,13 @@ extends RefCounted
 ## chapter's entry, the order chapters show in, the framed picture, the locked
 ## picture look and the button that opens the world picker from another screen.
 ## The picker itself is presentation/world_picker.gd, the only one.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Thumbnails = preload("res://services/chapter_thumbnail_catalog.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MINT := Color("a6d9c4")
 const GOLD := Color("f1c48a")
 ## Locked Full Journey art is mostly grey and dimmed toward the navy page, so it

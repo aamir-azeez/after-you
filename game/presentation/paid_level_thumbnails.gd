@@ -1,8 +1,9 @@
 extends RefCounted
 ## Static actual-world pictures. No admission, preview, purchase or network path.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Catalog = preload("res://services/paid_level_catalog.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("a6c7bc")
 
 static func row(key: String) -> PanelContainer:

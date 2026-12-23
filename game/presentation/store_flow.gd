@@ -19,6 +19,7 @@ extends Node
 ## which bumps host.store_view_generation. Each await here keeps the generation
 ## it started with and stops if it changed, so a late store answer
 ## never draws over a screen the player has since opened.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PaidThumbnails = preload("res://presentation/paid_level_thumbnails.gd")
@@ -44,7 +45,7 @@ const ContactButton = preload("res://presentation/kit/contact_button.gd")
 ## The save's mark for a friend code that came back (Play Games / Game Center or recovery) whose
 ## purchases are read again once the store is set up for it: its player id.
 const RESTORE_SYNC_KEY := "restore_purchase_sync"
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const GOLD := Color("f1c48a")
 ## The card's chapter lines sit a size under the paragraphs elsewhere, as board 3 draws them.
 const INTRO_SIZE := 14
@@ -119,7 +120,7 @@ func _add_store_back(card: VBoxContainer) -> void:
 	var view: int = host.store_view_generation
 	var label := "Back to settings" if store_from_settings else "Back to chapters"
 	card.add_child(host._back_button(label,func():
-		if host.mode == MODE_PAYWALL and view == host.store_view_generation: leave_store(),false))
+		if host.mode == MODE_PAYWALL and view == host.store_view_generation: leave_store(),false,host.BACK_LOOK))
 
 func leave_store() -> void:
 	if host.mode != MODE_PAYWALL: return
@@ -613,7 +614,7 @@ func show_tester_switches(message: String = "") -> void:
 	journey.disabled = not host._relay_identity().ready
 	OfflineHold.hold(journey)
 	card.add_child(journey)
-	card.add_child(host._back_button("Back to settings",func(): settings_requested.emit(),false))
+	card.add_child(host._back_button("Back to settings",func(): settings_requested.emit(),false,host.BACK_LOOK))
 
 ## Sets a switch on this phone and says what changed. Full Journey is set on the server first (the
 ## same answer again is harmless); Home, the chapters and the store read the switches when they next draw.

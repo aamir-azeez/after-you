@@ -1,4 +1,5 @@
 extends Node
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const Typed = preload("res://services/typed_values.gd")
 ## Settings: one page with the player's spirit and the page title on top, a
 ## rail of categories on the left (each with a live summary) and the chosen
@@ -46,7 +47,7 @@ const TouchInput = preload("res://presentation/touch_input.gd")
 const PollenMark = preload("res://presentation/kit/pollen_mark.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 ## Main's modes on these screens.
 const MODE_SETTINGS := "settings"
 const MODE_LICENSE_TEXT := "license_text"
@@ -732,4 +733,4 @@ func show_license(entry: Dictionary, row_id: String = "") -> void:
 	text.add_theme_color_override("default_color",CREAM)
 	text.text=str(entry.text)
 	card.add_child(text)
-	card.add_child(host._back_button("Back to licenses",show_licenses,false))
+	card.add_child(host._back_button("Back to licenses",show_licenses,false,host.BACK_LOOK))

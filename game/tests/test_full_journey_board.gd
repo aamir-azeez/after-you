@@ -491,6 +491,7 @@ func _grant_over_home(app: Node, grant: RefCounted, scope: Dictionary, viewport:
 	_check(with_wardrobe != null and with_wardrobe.find_child("PollenGrantWardrobe", true, false) != null, "With the Wardrobe on, the card offers it")
 	if with_wardrobe != null: await _tap(viewport, with_wardrobe.find_child("PollenGrantWardrobe", true, false))
 	_check(app.wardrobe_flow.is_open(), "One tap opens the Wardrobe")
+	_check(app.overlay_shade != null and app.overlay_shade == app.wardrobe_flow._page.shade, "Main sees the Wardrobe's shade and freezes the world behind it")
 	app.wardrobe_flow.back_requested.emit()
 	await process_frame
 	_check(app.mode == "home", "Its Back comes home, where it opened: " + str(app.mode))

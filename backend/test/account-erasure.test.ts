@@ -56,7 +56,10 @@ describe("durable account and provider erasure", () => {
     const stub = await configured(a); const provider = vi.spyOn(globalThis, "fetch").mockImplementation(async (url, options) => {
       expect(String(url)).toBe("https://api.revenuecat.com/v2/projects/projSynthetic/customers/" + a.player_id); expect(options?.method).toBe("DELETE"); expect(options?.redirect).toBe("manual"); return new Response(null, { status: 200 });
     });
+    // A pause left by a block whose end never arrived (safety-pause.ts) goes with the account.
+    await env.PLAYERS.getByName(a.player_id).pauseSafety("p".repeat(22));
     expect((await call("/v1/identity", "DELETE", a)).status).toBe(200);
+    expect(await runInDurableObject(env.PLAYERS.getByName(a.player_id), (_, ctx) => ctx.storage.sql.exec("SELECT 1 FROM sqlite_master WHERE name='safety_pause'").toArray())).toEqual([]);
     expect((await call("/v1/identity", "GET", a)).status).toBe(401);
     expect((await call("/v1/rooms", "GET", a)).status).toBe(401);
     await evictDurableObject(stub);

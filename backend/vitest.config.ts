@@ -13,5 +13,5 @@ const bindings = Object.fromEntries(pieces.map((piece, index) => [`NAME_FILTER_$
 // AI is a remote-only binding; the tests never open a remote proxy session (they pass AI: undefined or a fake), so no Cloudflare login is needed.
 export default defineConfig({
   plugins: [cloudflareTest({ wrangler: { configPath: "./wrangler.jsonc" }, miniflare: { bindings }, remoteBindings: false })],
-  test: { include: ["test/**/*.test.ts"], testTimeout: 15000 }
+  test: { include: ["test/**/*.test.ts"], setupFiles: ["test/open-identity.ts"], testTimeout: 15000 }
 });

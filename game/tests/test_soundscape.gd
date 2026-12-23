@@ -7,6 +7,7 @@ const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
 const AudioMix = preload("res://services/audio_mix.gd")
 const LocalSave = preload("res://services/local_save.gd")
+const ChapterRegistry = preload("res://services/chapter_registry.gd")
 
 class Probe:
 	extends "res://services/soundscape.gd"
@@ -1354,8 +1355,12 @@ func _check_music_moments() -> void:
 				on_scale = on_scale and absf(note - roundf(note)) < 0.0001 and posmod(roundi(note) - key_pc, 12) in degrees
 	_check(on_scale, "Every tonal cue snaps onto a note of its key's scale for every key")
 	var keys_known := true
-	for place: String in ["home", "first-steps", "relay-isles", "high-and-low", "rolling-home", "a-house-for-two", "conservatory", "the-wishing-well", "long-way-home", "sleeping-lighthouse", "turn-of-the-tide", "the-falls", "fog-marsh"]:
-		keys_known = keys_known and SoundCues.MUSIC_KEYS.has(place) and FileAccess.file_exists("res://assets/audio/music/%s.ogg" % place)
+	var chapters: Array = ChapterRegistry.keys().filter(func(key: String) -> bool: return key not in ChapterRegistry.UNRELEASED)
+	for key: String in ["home"] + chapters:
+		var track := Soundscape.track_of(key.get_slice("@", 0), SoundCues.Index.data(key))
+		var known := SoundCues.MUSIC_KEYS.has(track.get_file().get_basename().trim_suffix(Soundscape.SECOND_TRACK)) and FileAccess.file_exists(track)
+		if not known: push_error("No music key or file for %s: %s" % [key, track])
+		keys_known = keys_known and known
 	_check(keys_known, "Every place's track has a key")
 	for chapter: String in ["first-steps@2", "relay-isles@3", "the-falls@1"]:
 		var pitches: Array = []

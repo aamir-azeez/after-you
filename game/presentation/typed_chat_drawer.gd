@@ -3,6 +3,7 @@ extends Control
 ## tab or a swipe from the left edge opens it, the tab (now an arrow) or a swipe back closes it. It floats over the page, so
 ## nothing else on the page moves. Inside: the room's typed messages (the friend's cream on the left, yours teal on the
 ## right) and the one typed field (typed_chat_field.gd). Sends go through typed_chat_flow.gd, the same as in a level.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ChatBubble = preload("res://presentation/chat_bubble.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -129,7 +130,7 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	arrow.visible = false
 	arrow.draw.connect(func() -> void:
 		var c := arrow.size * 0.5
-		arrow.draw_polyline(PackedVector2Array([c + Vector2(5, -14), c + Vector2(-5, 0), c + Vector2(5, 14)]), Color("eceddb"), 4.0, true))
+		arrow.draw_polyline(PackedVector2Array([c + Vector2(5, -14), c + Vector2(-5, 0), c + Vector2(5, 14)]), UiTokens.CREAM, 4.0, true))
 	_tab.add_child(arrow)
 	_dot = Label.new()
 	_dot.name = "TabUnread"
@@ -351,7 +352,7 @@ func _message_row(message: Dictionary) -> Control:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size.x = room
 	label.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	label.add_theme_color_override("font_color", Color("eceddb") if mine else ChatBubble.INK)
+	label.add_theme_color_override("font_color", UiTokens.CREAM if mine else ChatBubble.INK)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(label)
 	# A long press on the friend's line offers Report and Block (PASS: a drag over it still scrolls the list).

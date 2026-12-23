@@ -60,6 +60,20 @@ describe("REQUIRE_PLATFORM", () => {
     expect(await refused(await write(a, OFF, null))).toBe(false);
     expect(await capability(a, OFF)).not.toHaveProperty("platform_required_version");
   });
+  it("refuses a heartbeat in its one Player call, before a lease is written, with the answers auth() gave", async () => {
+    const a = await create(), beat = (who: Account, base: Env, client: string | null = NEW, body: unknown = { schema_version: 1, session_id: "a".repeat(36), online: true }) => call("/v1/presence", "POST", who, base, client, body);
+    const answer = async (response: Response) => [response.status, response.status === 200 ? "" : (await response.json<{ error: { code: string } }>()).error.code];
+    expect(await answer(await beat(a, ON))).toEqual([403, "platform_required"]);
+    expect(await answer(await beat(a, ON, null))).toEqual([403, "client_update_required"]);
+    expect(await answer(await beat(a, ON, NEW, {}))).toEqual([403, "platform_required"]);
+    expect(await env.PLAYERS.getByName(a.player_id).presenceExpiry(a.player_id)).toBe(0);
+    expect(await answer(await beat({ ...a, device_token: "x".repeat(43) }, ON))).toEqual([401, "invalid_auth"]);
+    expect(await answer(await beat({ ...a, device_token: "x".repeat(43) }, OFF, NEW, {}))).toEqual([401, "invalid_auth"]);
+    expect(await answer(await beat(a, OFF, NEW, {}))).toEqual([400, "invalid_presence_request"]);
+    expect(await answer(await beat(a, { ...OFF, PLAYER_LIMITER: { limit: async () => ({ success: false }) } } as Env))).toEqual([429, "rate_limited"]);
+    await env.PLAYERS.getByName(a.player_id).notePlatformLink(true);
+    expect(await answer(await beat(a, ON))).toEqual([200, ""]);
+  });
   it("fails closed for a write naming no valid app while the rule has a gate, except exempt players and open paths", async () => {
     const a = await create(), code = async (response: Response) => (await response.json<{ error: { code: string } }>()).error.code;
     for (const bad of [null, "garbage", "0.9.0", "0.9.0 steam", "9.9.9 play extra"]) {

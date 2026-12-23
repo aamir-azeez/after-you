@@ -23,6 +23,9 @@ extends RefCounted
 const OPTIONAL := {
 	## false keeps a loadable chapter out of the pickers.
 	"released": true,
+	## The Full Journey card's picture (services/paid_level_catalog.gd), where the
+	## picker's "thumbnail" is framed differently. "": the thumbnail.
+	"store_picture": "",
 	## {"fruits": n}: a free player opens the chapter once for n Fruits (Full
 	## Journey plays it free), through the Fruits spend
 	## (services/chapter_unlocks.gd, presentation/fruit_spend_flow.gd

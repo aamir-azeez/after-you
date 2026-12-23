@@ -1,11 +1,12 @@
 extends RefCounted
 ## The room's friend strip: the friend's avatar, name and status line. It tops
 ## the wide room panel. Before a friend joins it shows a quiet placeholder avatar and the caller's title.
+const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const FriendPip = preload("res://presentation/kit/friend_pip.gd")
 const ProfileTap = preload("res://presentation/kit/profile_tap.gd")
 const USERS_ICON = preload("res://assets/ui/social/users.svg")
-const CREAM := Color("eceddb")
+const CREAM := UiTokens.CREAM
 const MUTED := Color("afc7bd")
 
 ## friend_id: the joined friend's player id, or "" before anyone joins; their

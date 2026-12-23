@@ -89,6 +89,10 @@ export const POLLEN_PURSE_TABLES: readonly LazyTable[] = Object.freeze([
 export const PLAYER_STATS_TABLES: readonly LazyTable[] = Object.freeze([
   { name: "player_stats", schema: "CREATE TABLE player_stats (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)", maxRows: 1 }
 ]);
+/** Player: the pauses it is in while a block that involves it is being stored (safety-pause.ts). Dropped when the last one ends; never exported. */
+export const SAFETY_PAUSE_TABLES: readonly LazyTable[] = Object.freeze([
+  { name: "safety_pause", schema: "CREATE TABLE safety_pause (id TEXT PRIMARY KEY, until INTEGER NOT NULL)", maxRows: 128 }
+]);
 /** Every Pollen table a Player may hold, and the stats row: account erasure drops them all, and snapshots refuse a Player that has any (the stats are the only copy). */
 export const POLLEN_PLAYER_TABLES: readonly LazyTable[] = Object.freeze([...POLLEN_WALLET_TABLES, ...POLLEN_SHOP_TABLES, ...POLLEN_GRANT_TABLES, ...POLLEN_EARNED_TABLES, ...POLLEN_BUNDLE_TABLES, ...POLLEN_PURSE_TABLES, ...PLAYER_STATS_TABLES]);
 /** RoomV2: frozen Pollen facts per accepted turn and each member's Full Journey end (pollen/turn-facts.ts). */

@@ -1,5 +1,5 @@
 extends "res://tests/ability_witness.gd"
-## How a turn that used an ability plays back (relay_preview.gd _note_sleep, _ability_effects,
+## How a turn that used an ability plays back (ability_turn.gd note_sleep, ability_effects,
 ## core/physical/abilities.gd dozing_at). Every use is recorded (the header's "uses"), so the
 ## replayed pip takes the same use on the same tick, with the same events (the one source of its
 ## cue and its burst), and a Sleep dozes in the replay as it did live.
@@ -68,7 +68,7 @@ func _sleep_pose() -> void:
 	var timeline := {}
 	for _step in range(int(a.duration_ticks) + 2):
 		var state: Dictionary = two.step({})
-		app._note_sleep(state)
+		app.ability_turn.note_sleep(state)
 		timeline[int(two.tick)] = friend.pose()
 	var played := int(two.tick)
 	_check(timeline[used - 1] == &"rest" and timeline[used + 2] == &"doze", "The friend's pip dozes from its use's tick (%s then %s)" % [timeline[used - 1], timeline[used + 2]])

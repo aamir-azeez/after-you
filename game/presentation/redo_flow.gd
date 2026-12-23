@@ -25,7 +25,7 @@ extends RefCounted
 ## running, backgrounded, _leaving, _room_context_lost; calls _hard_on(),
 ## _ordinary_redo_available(), _waiting_partner_name(), _partner_id(),
 ## _show_ready(), _show_online_waiting(), _online_refresh(), _begin(),
-## _after_visible_wait(), _drop_prefetch(), _solo_turn_changed(), _ability_level_restarted(), _note_refusal(),
+## _after_visible_wait(), _drop_prefetch(), _solo_turn_changed(), ability_turn.ability_level_restarted(), _note_refusal(),
 ## _leave_turn_for_redo() and offer_redo_alerts.
 const RedoClient = preload("res://services/redo_client.gd")
 const RedoPrompts = preload("res://services/redo_prompts.gd")
@@ -433,7 +433,7 @@ func _start_over_solo(journey: RefCounted, from_mode: String) -> void:
 	var reason: String = journey.last_error
 	if done:
 		host._solo_turn_changed()
-		host._ability_level_restarted()
+		host.ability_turn.ability_level_restarted()
 	host._show_ready()
 	if not done: host._note_refusal(reason)
 

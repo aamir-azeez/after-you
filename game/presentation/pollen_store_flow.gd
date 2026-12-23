@@ -167,6 +167,8 @@ func show_store(from: String = "wardrobe", tab_name: String = Bundles.POLLEN) ->
 	# The chip and the Fruits tab follow the kept Fruits (a claim, a conversion, a read).
 	if not _fruits().changed.is_connected(_on_fruits_changed): _fruits().changed.connect(_on_fruits_changed)
 	host.overlay.add_child(_page)
+	# Behind its shade Main draws a still of the world, not the world (_service_world_cover).
+	if "overlay_shade" in host: host.overlay_shade = _page.shade
 	if host.has_method("_mark_screen_back"): host._mark_screen_back(_page.back_button)
 	if host.has_method("menu_opened"): host.menu_opened(MENU_SCREEN, from, _page.back_button)
 	_gate = BusyTapGate.new(_page)

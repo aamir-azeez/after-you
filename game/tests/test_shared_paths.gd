@@ -237,6 +237,8 @@ const ONLINE_CLIENTS := ["duels_client", "queue_client", "public_duels_client", 
 const OFFLINE_EXEMPT := {
 	"res://presentation/board_feedback_flow.gd": "no button: Home's background board watch",
 	"res://presentation/bundle_purchase.gd": "refuses offline itself before a purchase starts; the store page holds its buttons",
+	"res://presentation/play_chat_flow.gd": "no server button: it reads the typed chat switch; typed_chat_game.gd sends",
+	"res://presentation/room_page_flow.gd": "reads the typed chat switch; its rows run the screen's handlers, held there (relay_preview.gd)",
 	"res://presentation/settings_rows.gd": "declares rows online: true; settings_flow.gd holds each one",
 }
 
@@ -253,6 +255,8 @@ const ROOM_NAME_SURFACES := ["res://relay_preview.gd", "res://presentation/room_
 ## The room surfaces that read or show a partner's presence: each asks room_partner_names.gd presence_shown first, so a
 ## public duel's room neither shows it nor spends a read on it.
 const ROOM_PRESENCE_SURFACES := ["res://main.gd", "res://relay_preview.gd"]
+## The scripts that draw the room screen's presence badge.
+const PRESENCE_BADGE_SCREENS := ["res://relay_preview.gd", "res://presentation/room_page_flow.gd"]
 
 ## (f) Constants holding a count that is never Pollen, though they read like an amount.
 const POLLEN_COUNTS := {"POLLEN_BANK_REFILL": "turns the bank gains each Monday"}
@@ -597,6 +601,7 @@ func _initialize() -> void:
 	_recovery()
 	_leaderboard_icon()
 	_close_x()
+	_page_colors()
 	_report_popup()
 	_block_popup()
 	_card_frame()
@@ -704,6 +709,13 @@ func _close_x() -> void:
 	for path: String in _sources:
 		if path != "res://presentation/kit/close_x.gd" and str(_sources[path]).contains("name = \"ModalClose\""):
 			_check(false, "%s draws its own ModalClose: use CloseX.make or CloseX.pin" % path)
+
+## The page colour and the ink on cream are named once (UiTokens PAGE and INK).
+func _page_colors() -> void:
+	for path: String in _sources:
+		if path == "res://presentation/ui_tokens.gd" or path.begins_with("res://tests/") or path.begins_with("res://addons/"): continue
+		var source := str(_sources[path]).to_lower()
+		_check(not source.contains("123936") and not source.contains("193d39"), "%s types a shared colour: use UiTokens.PAGE or UiTokens.INK" % path)
 
 ## Every card wears the one shared frame (UiTokens CARD_*): the card builders read the tokens and keep no
 ## radius, fill, border, dim or title size of their own. Cancel is the quiet teal; coral Cancel or coral
@@ -924,10 +936,11 @@ func _names() -> void:
 	for path: String in ROOM_PRESENCE_SURFACES:
 		_check(str(_sources.get(path, "")).contains("RoomPartnerNames.presence_shown("), "%s reads or shows a room partner's presence without services/room_partner_names.gd presence_shown: a public duel's room would read a stranger's" % path)
 	# Every presence badge the room screen builds is behind its gate, on the same line or the one before.
-	var lines: PackedStringArray = str(_sources.get("res://relay_preview.gd", "")).split("\n")
-	for index in lines.size():
-		if lines[index].contains("_presence_badge()") and not lines[index].strip_edges().begins_with("func "):
-			_check(lines[index].contains("_presence_available()") or (index > 0 and lines[index - 1].contains("_presence_available()")), "relay_preview.gd builds a presence badge without _presence_available(): a public duel's room would show a stranger's status (line %d)" % (index + 1))
+	for path: String in PRESENCE_BADGE_SCREENS:
+		var lines: PackedStringArray = str(_sources.get(path, "")).split("\n")
+		for index in lines.size():
+			if lines[index].contains("_presence_badge()") and not lines[index].strip_edges().begins_with("func "):
+				_check(lines[index].contains("_presence_available()") or (index > 0 and lines[index - 1].contains("_presence_available()")), "%s builds a presence badge without _presence_available(): a public duel's room would show a stranger's status (line %d)" % [path, index + 1])
 
 # (f) Pollen amounts ---------------------------------------------------------
 
