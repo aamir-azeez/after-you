@@ -61,7 +61,8 @@ func _order() -> void:
 	for key: String in Registry.offered_keys():
 		if not Registry.solo_scene(key).is_empty(): entries.append(Picker.entry(key))
 	var shown: Array[String] = []
-	for item: Dictionary in Picker.shown_order(entries): shown.append(str(item.key))
+	# A solo only level stands outside the chain: always open, and nothing waits for it.
+	for item: Dictionary in Picker.shown_order(entries): if not Registry.solo_only(str(item.key)): shown.append(str(item.key))
 	_check(chain == shown, "The chain is the Chapters page order: %s vs %s" % [chain, shown])
 	_check(chain.size() >= 8 and chain[0] == Registry.FIRST_STEPS, "First Steps leads the chain")
 	var keepsakes := {}

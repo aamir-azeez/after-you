@@ -63,6 +63,10 @@ static func opening_key() -> String:
 static func turn_clock(key: String) -> bool:
 	return bool(_chapter(key).get("turn_clock", true))
 
+## The file of the chapter's talking characters (services/talk_cues.gd), or "" (a descriptor's talk).
+static func talk(key: String) -> String:
+	return str(_chapter(key).get("talk", ""))
+
 static func is_cooperative(key: String) -> bool:
 	return bool(_family(key).get("cooperative", false))
 
@@ -135,7 +139,7 @@ static func _descriptor(key: String) -> Dictionary:
 		"stage_count": level.stages.size(), "local_path": _chapter(key).local_path,
 		"summary": Emphasis.plain(str(words.get("summary", ""))),
 		"checkpoint_title": words.get("checkpoint_title", ""), "checkpoint_text": words.get("checkpoint_text", ""),
-		"completion_text": words.get("completion", ""), "ending": str(_chapter(key).get("ending", "")), "talk": str(_chapter(key).get("talk", ""))}
+		"completion_text": words.get("completion", ""), "ending": str(_chapter(key).get("ending", ""))}
 
 ## The chapter's letter for About this chapter: {"greeting", "body" (the
 ## summary with its *emphasis* markup), "signoff", "address", "postmark",

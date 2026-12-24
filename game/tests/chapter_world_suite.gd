@@ -62,10 +62,12 @@ func _turn(level: Dictionary, evidence: Dictionary, index: int, role: String) ->
 		if screen.mode != "loading": break
 		await process_frame
 		screen._poll_journal_load()
-	_check(screen.chapter_key == key and screen.mode == "ready", "The solo scene opens %s ready to play: %s/%s" % [key, id, role])
+	# A level that opens with a talk (presentation/level_talk.gd) goes from it straight into the turn.
+	if screen.level_talk.talking(): screen.level_talk.run.skip()
+	_check(screen.chapter_key == key and screen.mode in ["ready", "play"], "The solo scene opens %s ready to play: %s/%s" % [key, id, role])
 	_check(is_instance_valid(screen.world) and screen.world.get_script() == Registry.world_script(key), "The scene builds the descriptor's world")
 	if is_instance_valid(screen.world): screen.world.set_process(false)
-	screen._begin()
+	if screen.mode == "ready": screen._begin()
 	_check(screen.mode == "play", "The chapter controls start the turn: %s/%s" % [id, role])
 	var definition_hash := Canonical.digest(level)
 	for frame: Dictionary in Registry.simulation_script(key).expand_recording_inputs(evidence.pairs[index][role]):

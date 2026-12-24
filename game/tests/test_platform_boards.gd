@@ -128,13 +128,13 @@ func _run() -> void:
 ## One config place, matching the chapters offered: one board per offered chapter version.
 func _ids() -> void:
 	var offered: Array = []
-	for key: String in Registry.offered_keys(): offered.append(Runs.board_key(key))
+	for key: String in Registry.shared_keys(): offered.append(Runs.board_key(key))
 	var registered: Array = []
 	for key: String in Registry.keys(): registered.append(Runs.board_key(key))
 	var configured: Array = Ids.BOARDS.keys()
 	var unlisted: Array = offered.filter(func(board: String) -> bool: return not configured.has(board))
 	var stray: Array = configured.filter(func(board: String) -> bool: return not registered.has(board))
-	_check(unlisted.is_empty() and stray.is_empty(), "Every offered chapter version has one row of platform ids, and every row is a registered chapter version: missing %s, stray %s" % [unlisted, stray])
+	_check(unlisted.is_empty() and stray.is_empty(), "Every offered chapter version with a board has one row of platform ids, and every row is a registered chapter version: missing %s, stray %s" % [unlisted, stray])
 	var seen := {}
 	var shape := RegEx.create_from_string("^afteryou\\.[a-z_]+\\.v[0-9]+$")
 	for board: String in Ids.BOARDS:

@@ -127,6 +127,7 @@ fall_effect 2
 featured_shelf 3
 final_scene 3
 finished_last_room 1
+first_opening 1
 first_steps_photo_world 2
 first_steps_ui 1
 first_steps_v2 2
@@ -242,6 +243,7 @@ letter_lock 1
 letter_view 1
 level_checker 3
 level_music 2
+level_talk 3
 level_tools 2
 level_unlocks 2
 level_view 2

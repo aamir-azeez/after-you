@@ -20,7 +20,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const SUITES := {
 	"replay_golden": ["first-steps@2", "relay-isles@3", "sleeping-lighthouse@3"],
 	"replay_golden_physical": ["high-and-low@2", "high-and-low@3", "rolling-home@2", "a-house-for-two@2", "the-wishing-well@2", "the-falls@1"],
-	"replay_golden_journey": ["conservatory@2", "conservatory@3", "long-way-home@3", "long-way-home@4", "turn-of-the-tide@3", "fog-marsh@1"],
+	"replay_golden_journey": ["conservatory@2", "conservatory@3", "long-way-home@3", "long-way-home@4", "turn-of-the-tide@3", "fog-marsh@1", "pip-school@1"],
 }
 var checks := 0
 var failures := 0

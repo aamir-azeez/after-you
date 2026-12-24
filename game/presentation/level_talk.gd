@@ -9,6 +9,7 @@ extends RefCounted
 ##
 ## Host members it uses: chapter, chapter_key, online_session, world, settings, controls, play_chat, journey, checkpoint, role,
 ## mode, running, hud, overlay, stick, action_button, finish_button, pollen_scope, _leave().
+const Registry = preload("res://services/chapter_registry.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
 const TalkRun = preload("res://services/talk_run.gd")
 const QuickChatPlayer = preload("res://presentation/quick_chat_player.gd")
@@ -47,7 +48,7 @@ func _init(screen: Node) -> void:
 
 ## Reads the chapter's talk. A room, a duel or a hard run stays quiet.
 func setup() -> void:
-	var path := str(host.chapter.get("talk", ""))
+	var path := Registry.talk(host.chapter_key)
 	if path.is_empty() or host.online_session != null or host._hard_on(): return
 	cues.setup(TalkCues.read(path))
 
