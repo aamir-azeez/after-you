@@ -39,6 +39,10 @@ const SHAFT := [1120, -48, 1200, -16]
 const FOLD_RATE := 2.4
 ## A folded stair hangs this far (m) off the cliff face, its steps clear of the rock.
 const FOLD_OFF := 0.11
+## How much of each folded tread's depth its dark front lip takes.
+const FOLD_EDGE := 0.34
+## How far (m) the lip sits inside each of its step's faces.
+const FOLD_TUCK := 0.005
 ## Cliff face dressing keeps this far (m) from a stair's steps.
 const STAIR_CLEAR := 0.05
 ## The held rope reads as a big wooden bucket the friend stands in: about the
@@ -583,14 +587,32 @@ func build_stair(stair: Dictionary) -> void:
 	pivot.position = Vector3(float(r[0] + r[2]) / 200.0, top_y, top_z)
 	w.terrain.add_child(pivot)
 	var run := foot_z - top_z
+	# Folded, the treads overlap into one flat face, so each is built with a dark front lip until it
+	# swings open. The two looks never show together and each folds into one batch of its own. The
+	# lip stays FOLD_TUCK inside the whole step, so no two looks ever share a face.
+	var folded := Node3D.new()
+	folded.name = "FoldedSteps"
+	pivot.add_child(folded)
+	var opened := Node3D.new()
+	opened.name = "OpenSteps"
+	opened.visible = false
+	pivot.add_child(opened)
+	var stone := STONE_LIGHT if stair.get("owner_slot", "") == "p0" else Color("b9c7c0")
+	var deep := run / 10.0 + 0.02
+	var lip := run / 10.0 * FOLD_EDGE
 	for index in range(10):
 		var along := (float(index) + 0.5) / 10.0
-		var step: MeshInstance3D = w.box(Vector3(width, 0.08, run / 10.0 + 0.02), STONE_LIGHT if stair.get("owner_slot", "") == "p0" else Color("b9c7c0"), Vector3(0, -top_y * along - 0.04, run * along), pivot)
-		step.name = "Step"
-	for side: int in [-1, 1]:
-		w._bar_between(Vector3(side * (width * 0.5 + 0.02), 0.02, 0), Vector3(side * (width * 0.5 + 0.02), -top_y + 0.02, run), 0.04, TIMBER, pivot)
+		var at := Vector3(0, -top_y * along - 0.04, run * along)
+		w.box(Vector3(width, 0.08, deep), stone, at, opened).name = "Step"
+		# The same step in three parts: its lower half, the upper back and the lip.
+		w.box(Vector3(width, 0.04 + FOLD_TUCK, deep - FOLD_TUCK), stone, at + Vector3(0, -0.02 + FOLD_TUCK * 0.5, -FOLD_TUCK * 0.5), folded)
+		w.box(Vector3(width, 0.04, deep - lip), stone, at + Vector3(0, 0.02, -lip * 0.5), folded)
+		w.box(Vector3(width, 0.04, lip) - Vector3.ONE * FOLD_TUCK * 2.0, STONE_DARK, at + Vector3(0, 0.02, (deep - lip) * 0.5), folded)
+	for look: Node3D in [folded, opened]:
+		for side: int in [-1, 1]:
+			w._bar_between(Vector3(side * (width * 0.5 + 0.02), 0.02, 0), Vector3(side * (width * 0.5 + 0.02), -top_y + 0.02, run), 0.04, TIMBER, look)
 	# Folded, it leans just off the face rather than through it.
-	_folds[stair.id] = {"pivot": pivot, "open": 0.0, "target": 0.0, "fold": atan2(run, top_y) - 0.07, "z": top_z, "free": Vector3(0, -top_y + 0.05, run), "half": width * 0.5 + 0.02}
+	_folds[stair.id] = {"pivot": pivot, "open": 0.0, "target": 0.0, "fold": atan2(run, top_y) - 0.07, "z": top_z, "free": Vector3(0, -top_y + 0.05, run), "half": width * 0.5 + 0.02, "folded": folded, "opened": opened}
 	pivot.rotation.x = _folds[stair.id].fold
 	pivot.position.z = top_z + FOLD_OFF
 	_stair_marks[stair.id] = {"anchor": Vector3(pivot.position.x, 0.0, foot_z), "away": Vector3.BACK, "kind": &"stair"}
@@ -687,6 +709,8 @@ func _set_fold(id: String, amount: float) -> void:
 	if _bucket_down and id in _bucket_routes: shown = minf(amount, clampf(_bucket_shown / ROUTE_LEAD, 0.0, 1.0))
 	var eased := shown * shown * (3.0 - 2.0 * shown)
 	(fold.pivot as Node3D).rotation.x = lerpf(float(fold.fold), 0.0, eased)
+	(fold.folded as Node3D).visible = eased < 0.5
+	(fold.opened as Node3D).visible = eased >= 0.5
 	# Closed, the stair hangs this far off the face; opening, its hinge settles on the edge.
 	(fold.pivot as Node3D).position.z = lerpf(float(fold.z) + FOLD_OFF, float(fold.z), eased)
 	_pose_rope(id)
