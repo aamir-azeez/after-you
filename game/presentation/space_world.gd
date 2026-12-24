@@ -238,6 +238,8 @@ func _build_stacks() -> void:
 const SIGHTS := {"paper_croc": "res://presentation/kit/paper_croc.gd", "loose_page": PAPER_PAGE, "tent_row": "res://presentation/kit/tent_row.gd", "wet_paint": "res://presentation/kit/wet_paint.gd", "passing_shade": "res://presentation/kit/passing_shade.gd"}
 var _sights: Array[RefCounted] = []
 var _sight_names: Array[String] = []
+## How a sight sounds (soundscape play_fixed_cue), given by the screen that plays the level.
+var play_cue := Callable()
 func _build_sights(stage_id: String) -> void:
 	_sights.clear()
 	_sight_names.clear()
@@ -306,7 +308,7 @@ func glance_at_goal() -> float:
 		for island: Dictionary in _ground(): top = maxf(top, float(island.height_cm) / 100.0)
 		_cover = LazyScripts.fetch(PAPER_PAGE).turn(_bounds().grow(0.5), top + 0.4, Color(str(pages[displayed_stage_id])), terrain)
 	for sight: RefCounted in _sights:
-		if sight.has_method("rise"): sight.rise()
+		if sight.has_method("rise"): sight.rise(play_cue)
 	_frame_camera()
 	return _glance_left
 

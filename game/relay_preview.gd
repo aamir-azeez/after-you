@@ -2054,6 +2054,7 @@ func _glance_at_goal() -> void:
 	_glancing = false
 	if _live_tries != 1 or bool(settings.get("reduced_motion", false)) or not world.has_method("glance_at_goal"): return
 	if not journey.has_method("open_turns") or int(journey.open_turns().get("turn", 0)) not in [1, 2]: return
+	if "play_cue" in world and is_instance_valid(soundscape): world.play_cue = soundscape.play_fixed_cue
 	_glancing = float(world.glance_at_goal()) > 0.0
 
 func _end_glance() -> void:
