@@ -8,6 +8,7 @@ import type { EncodedProof } from "./proofs";
 import type { MutationV2, RoomSnapshotV2 } from "../v2/room";
 import { boardKey, knownBoard } from "./boards";
 import { boardLooksOf, type PairLooks } from "./run-looks";
+import type { BoardReactions } from "./run-reactions";
 
 /** A finished together run as a board receives it. Never sent to a phone: it names both players. */
 export type LeaderboardRun = {
@@ -20,6 +21,8 @@ export type LeaderboardRun = {
   proof?: EncodedProof; checkpoint?: CheckpointV2;
   /** What each member wore when it finished, in `members` order, when the room handed it over while looks are on (run-looks.ts). */
   looks?: PairLooks;
+  /** Both players' reactions on its turns, copied from the room when it has any (run-reactions.ts). */
+  reactions?: BoardReactions;
   /** The pair's two platform accounts as one key, set by submit.ts postRun while the platform rule is on (pair-accounts.ts). */
   account_key?: string;
 };

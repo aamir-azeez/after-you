@@ -60,6 +60,7 @@ import { stagePayOn } from "../pollen/features";
 import { clearLooks, eraseMemberLook, eraseTurnLooksOf, memberLook, recordMemberLook, recordTurnLook, turnLooks } from "../pollen/room-looks";
 import type { Look } from "../pollen/catalog";
 import { pairLooks, type PairLooks } from "../leaderboards/run-looks";
+import { roomReactions, type BoardReactions } from "../leaderboards/run-reactions";
 import { CHAPTER_NOT_OPEN, chapterOpen } from "./chapter-unlocks";
 import { admitToDuelLink, clearDuelLink, duelHeld, duelJoinAllowed, duelLink, duelPremium, markDuelDone, needsAdmission, recordDuelLink, sameDuelLink, type DuelLink } from "../duels/room-link";
 import { clearPublicRoom, publicRoomMasks, recordPublicRoom, roomMasks, samePublicRoom, strangersRoom, type PublicRoomFacts } from "./public-room";
@@ -588,6 +589,7 @@ export class RoomV2 extends DurableObject<Env> {
       // Encoded once, for the board and the duel alike.
       const proof = await encodeProof(nested), room = this.view(state, player, false);
       const run = await roomRun({ ...room, checkpoint: nested }, looks ? pairLooks(this.ctx.storage, state.host_id, state.guest_id) : undefined, async () => proof, true);
+      if (run) run.reactions = roomReactions(this.ctx.storage, nested);
       const link = duelLink(this.ctx.storage);
       if (!link) return ok({ run });
       fillTheirRun(this.ctx.storage, state.branch, proof);
@@ -950,15 +952,17 @@ export class RoomV2 extends DurableObject<Env> {
   }
   /**
    * A finished standalone room as its member sees it, for posting its run again (leaderboards/routes.ts POST_PATH),
-   * with both members' looks as the finishing commit hands them over (`board_looks`) when `looks` and the room is
-   * complete. Reads only: no history note, no alarm.
+   * with what the finishing commit hands over when the room is complete: both members' looks (`board_looks`, when
+   * `looks`) and the run's reactions (`board_reactions`, when it has any). Reads only: no history note, no alarm.
    */
-  boardSnapshot(player: string, looks: boolean): Promise<Outcome<RoomSnapshotV2 & { board_looks?: PairLooks }>> {
+  boardSnapshot(player: string, looks: boolean): Promise<Outcome<RoomSnapshotV2 & { board_looks?: PairLooks; board_reactions?: BoardReactions }>> {
     return this.project(() => {
       const state = this.polledState(player, undefined);
       if (!state.ok) return state;
       const view = this.view(state.value, player);
-      return ok(looks && view.active_role === "complete" ? { ...view, board_looks: pairLooks(this.ctx.storage, view.host_id, view.guest_id) } : view);
+      if (view.active_role !== "complete") return ok(view);
+      const reactions = roomReactions(this.ctx.storage, view.checkpoint);
+      return ok({ ...view, ...(looks ? { board_looks: pairLooks(this.ctx.storage, view.host_id, view.guest_id) } : {}), ...(reactions ? { board_reactions: reactions } : {}) });
     });
   }
   /**
@@ -1356,7 +1360,10 @@ export class RoomV2 extends DurableObject<Env> {
     // The final checkpoint is encoded once, here, for the board and the duel alike.
     const encode = (checkpoint: CheckpointV2) => encoded ??= encodeProof(checkpoint);
     if (ask.post_run) {
-      try { run = await finishedRun(mutation, boardLooks, encode); } catch (error) { logWarning("leaderboard_post_failed", { code: logCode(error) }); }
+      try {
+        run = await finishedRun(mutation, boardLooks, encode);
+        if (run) run.reactions = roomReactions(this.ctx.storage, mutation.room.checkpoint);
+      } catch (error) { logWarning("leaderboard_post_failed", { code: logCode(error) }); }
     }
     if (link && ask.note_duel) {
       try {

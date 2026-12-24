@@ -10,6 +10,7 @@ extends Node
 ## mechanisms on Sfx (placed ones through its pan buses), screen cues on Ui.
 
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const RecordDownloads = preload("res://services/record_downloads.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const AudioMix = preload("res://services/audio_mix.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
@@ -62,8 +63,6 @@ const MUSIC_DIR := "res://assets/audio/music/"
 ## A place's second track: MUSIC_DIR/<name>-2.ogg beside its first (partner_of).
 const SECOND_TRACK := "-2"
 const MUSIC_HOME := "home"
-## Where the records' music lives (content/cosmetics/records.gd "music").
-const RECORDS_DIR := "res://assets/audio/music/records/"
 const MUSIC_FADE := 1.0
 ## Every track, record and preview plays at this level. Set so the music bed's mean above 300 Hz (what a laptop
 ## or phone speaker plays) sits about 8 to 10 dB under the footsteps' and hops' peaks (measured with ffmpeg,
@@ -601,7 +600,7 @@ func _cue_variation(key: String, source: String) -> Dictionary:
 func music_key() -> int:
 	var track := track_of(turn_chapter, SoundCues.Index.data(turn_chapter)) if in_turn() else music_path
 	if track.is_empty(): track = track_of(_music_place, SoundCues.Index.data(_music_place))
-	return int(SoundCues.MUSIC_KEYS.get(track.get_file().get_basename().trim_suffix(SECOND_TRACK), -1))
+	return int(SoundCues.MUSIC_KEYS.get(track.get_file().get_slice(".", 0).trim_suffix(SECOND_TRACK), -1))
 
 ## A tonal cue's pitch in the music's key, applied after the identity pick (so the same event
 ## keeps the same pitch): a flourish plays its fixed shift for the key, a chime snaps to the
@@ -904,7 +903,9 @@ func _record_for(track: String) -> String:
 	var chosen := str(record_source.call())
 	if chosen.is_empty(): return track
 	var on_home: bool = not covered and (not screen_is_home.is_valid() or bool(screen_is_home.call()))
-	return chosen if (record_home if on_home else record_menus) else track
+	if not (record_home if on_home else record_menus): return track
+	# Until its file is on the phone, the place's own track keeps playing.
+	return chosen if music_loader.call(chosen) != null else track
 
 ## Plays the record at `path` over whatever is current, from its start, until
 ## stop_preview (the Wardrobe's listen before buying; never with Music at 0 or
@@ -957,6 +958,7 @@ func _music_hushed() -> bool:
 	return backgrounded or music_covered
 
 func _load_music(path: String) -> AudioStream:
+	if RecordDownloads.is_path(path): return RecordDownloads.stream(path)
 	return LazyScripts.fetch(path) as AudioStream if ResourceLoader.exists(path) else null
 
 ## Plays the current place's track once, then rests (nature sounds only) and
@@ -997,7 +999,7 @@ func _sync_music() -> void:
 
 ## Tells listeners (the pill) when the record sounding changed.
 func _note_record() -> void:
-	var now := music_path if music_path.begins_with(RECORDS_DIR) else ""
+	var now := music_path if RecordDownloads.is_path(music_path) else ""
 	if now == _record_shown: return
 	_record_shown = now
 	record_changed.emit()
@@ -1020,7 +1022,7 @@ static func partner_of(path: String) -> String:
 
 ## Both tracks of a place share its section times.
 static func _sections_of(path: String) -> Array:
-	return SoundCues.MUSIC_SECTIONS.get(path.get_file().get_basename().trim_suffix(SECOND_TRACK), SoundCues.MUSIC_DEFAULT_SECTIONS)
+	return SoundCues.MUSIC_SECTIONS.get(path.get_file().get_slice(".", 0).trim_suffix(SECOND_TRACK), SoundCues.MUSIC_DEFAULT_SECTIONS)
 
 ## The section after the one `file` last started at, 0 if it has not played here.
 func _next_section(file: String) -> int:

@@ -80,6 +80,7 @@ cooperative_admission 1
 cooperative_integration 2
 cosmetic_catalog 2
 cosmetic_manifest 2
+crossings_let_go 2
 cutout_full_bleed 2
 cutscene_frame 3
 damaged_save 1
@@ -392,6 +393,7 @@ race_ghost 1
 race_ghost_2 1
 reaction_photos 3
 recent_rooms 2
+record_downloads 2
 recorded_routes 3
 recording_codec 1
 recording_codec_runs 2
@@ -426,6 +428,7 @@ replay_golden_physical 3
 replay_item_drop 2
 replay_loading_feedback 2
 replay_photo_contributions 1
+replay_reactions 1
 replay_row_taps 2
 replay_start_while_away 3
 replay_transfer 3

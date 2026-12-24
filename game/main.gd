@@ -54,6 +54,8 @@ const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
 const PollenPlayFlow = preload("res://presentation/pollen_play_flow.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
 const Records = preload("res://services/records.gd")
+const RecordDownloads = preload("res://services/record_downloads.gd")
+const FileDownloads = preload("res://services/file_downloads.gd")
 const PollenStoreFlow = preload("res://presentation/pollen_store_flow.gd")
 const MenuBack = preload("res://presentation/menu_back.gd")
 const BundleClaims = preload("res://services/bundle_claims.gd")
@@ -442,6 +444,7 @@ func _ready() -> void:
 	pollen_client.purchasing=func() -> bool: return store_flow != null and store_flow.store_action_pending
 	# An item bloom's item is owned at once in the wardrobe.
 	Wardrobe.shared().follow_drops(PollenWallet.shared().item_dropped)
+	_start_record_downloads()
 	# A wallet read that lands while Home shows updates its chip (the gain shows then).
 	# Every capabilities read with Pollen on ends in a flush, so the Wardrobe row follows it too.
 	pollen_client.settled.connect(_refresh_home_pollen)
@@ -837,17 +840,38 @@ func _show_home() -> void:
 ## phone is offline.
 func _open_wardrobe_from_home() -> void:
 	if mode != "home" or application_backgrounded or _top_modal() != null: return
-	open_when_answered(func() -> bool:
-		if not wardrobe_flow.available() or _top_modal() != null: return false
-		wardrobe_flow.show_wardrobe("home")
-		return true)
+	if _names_scope().is_empty() and identity_read_state == IdentityReadState.MISSING:
+		_home_wardrobe_identity()
+		return
+	open_when_answered(_show_wardrobe_from_home)
+
+func _show_wardrobe_from_home() -> bool:
+	if not wardrobe_flow.available() or _top_modal() != null: return false
+	wardrobe_flow.show_wardrobe("home")
+	return true
+
+## The Wardrobe row on a phone with no identity yet (_wardrobe_offered): the first tap makes it the way
+## Friends does (_ensure_identity, no platform rule, the toast as report), then the tap goes on to the
+## Wardrobe once the first capabilities answer is in. Offline the row is greyed (OfflineHold) and a tap says
+## why without asking; taps while the identity is made wait with it, so one tap makes one identity.
+var _home_identity_waiting := false
+
+func _home_wardrobe_identity() -> void:
+	if _home_identity_waiting or OfflineHold.refuse(): return
+	_home_identity_waiting = true
+	var screen := mode
+	var made: bool = await _ensure_identity(Callable(self, "_toast"), false)
+	_home_identity_waiting = false
+	if not made or mode != screen or application_backgrounded: return
+	open_when_answered(_show_wardrobe_from_home, true)
 
 ## A tap on something on Home that needs the server's answer (the Wardrobe row,
 ## the chips' halves): `open` (true once it opened) runs now; when it cannot
 ## yet, before this run's first capabilities answer, it waits for that read
 ## (CapabilitiesRefresh.until_read, briefly) and tries once more, or says the
 ## phone is offline. Taps while one waits wait with it.
-func open_when_answered(open: Callable) -> void:
+## `say_off`: a tap that waited and then finds the server has the Wardrobe off says why too (the new-player tap).
+func open_when_answered(open: Callable, say_off: bool = false) -> void:
 	if open.call() == true or _answer_waiting: return
 	if capabilities_refresh == null or not capabilities_refresh.pending():
 		# Nothing more is coming: the server says it is off, or the phone cannot reach it. Never a silent tap.
@@ -861,6 +885,7 @@ func open_when_answered(open: Callable) -> void:
 	if open.call() == true: return
 	_refresh_home_pollen()
 	if not capabilities_refresh.known(): _toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
+	elif say_off: OfflineHold.say_reason(PlayerCopy.REFUSED_UNAVAILABLE)
 
 ## A tap waiting for the first capabilities answer (open_when_answered).
 var _answer_waiting := false
@@ -881,6 +906,8 @@ func awaiting_answer(store: RefCounted) -> bool:
 func _wardrobe_offered() -> bool:
 	if wardrobe_flow.available(): return true
 	if not wardrobe_flow.build_shows(): return false
+	# A phone with no identity yet: the row shows, and its tap makes the identity (_home_wardrobe_identity).
+	if _names_scope().is_empty() and identity_read_state == IdentityReadState.MISSING: return true
 	var scope := _names_scope()
 	if not scope.is_empty() and Wardrobe.shared().enabled(str(scope.server), str(scope.owner)): return true
 	return awaiting_answer(Wardrobe.shared())
@@ -2376,6 +2403,19 @@ func _check_app_status() -> void:
 ## covers routes with no button (a notification, a link).
 func _offline_blocked(report: Callable = Callable()) -> bool:
 	return OfflineHold.refuse(func(text: String) -> void: _report(report,text))
+
+## The owned records' music comes down as soon as the wardrobe says they are owned (services/file_downloads.gd).
+func _start_record_downloads() -> void:
+	var downloads := FileDownloads.new()
+	downloads.base_url = api.base_url
+	RecordDownloads.attach(downloads, func() -> Array: return (Wardrobe.shared().active_view().get("items", []) as Array).filter(Records.is_record))
+	downloads.busy = func() -> bool: return is_instance_valid(relay_child) or is_instance_valid(shared_replay_child) or is_instance_valid(_chapter_opening)
+	downloads.arrived.connect(func(id: String) -> void:
+		soundscape.refresh_music()
+		wardrobe_flow.record_arrived(id))
+	downloads.failed.connect(func(id: String) -> void: wardrobe_flow.record_failed(id))
+	Wardrobe.shared().changed.connect(downloads.scan)
+	add_child(downloads, false, Node.INTERNAL_MODE_BACK)
 
 func _connectivity_changed(online: bool) -> void:
 	wardrobe_flow.connectivity_changed(online)
