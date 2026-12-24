@@ -951,7 +951,7 @@ func _one_event_one_pop_up(screen: Node, hub: HubStub) -> void:
 	flow._reads_seen = 0
 	flow.take_read(rooms)
 	flow.show_next()
-	_check(screen.toast.showing() and screen.toast.text == PlayerCopy.DUELS_PARTY_INVITED % screen._friend_display_name("C".repeat(22)), "The read names the friend in one pop-up: %s" % screen.toast.text)
+	_check(screen.toast.showing() and screen.toast.text == PlayerCopy.DUELS_PARTY_INVITED % preload("res://services/friend_nicknames.gd").sentence_start(screen._friend_display_name("C".repeat(22))), "The read names the friend in one pop-up: %s" % screen.toast.text)
 	flow.take_read(rooms)
 	_check(flow.notices.empty(), "and never tells it twice")
 	screen.toast.dismiss()
