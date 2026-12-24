@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "b1945dbf960134c0d07825f8c654a6658eef00ce8f30feaf9776f7bf52c59a8c",
+	"completed": false,
+	"definition_hash": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
+	"duration_ticks": 51,
+	"final_state_hash": "1c88c9349fab1cf3fd3964e3a0f10c22e57510b8a1676d5e83ec9ad3db1b34f4",
+	"handoff_hash": "a6579e2781b62d82999c1aa4003d644fb2455129439d8acfd6dc8dcd37fa582d",
+	"handoff_tick": 0,
+	"level_id": "long-way-home",
+	"level_version": 4,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQoUnAAQAGQCABkCAAADAAAkZAAGAJwCAOcOAJwCAM77hIyFH+r1NA==",
+	"player_slot": "p1",
+	"recording_hash": "35fdad31521dd85161a4790838d4d916f47f819f350686a4f1ce0556ed304497",
+	"role": "a",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "",
+	"stage_id": "a-place-beside-you",
+	"stage_version": 1,
+	"start_hash": "a6579e2781b62d82999c1aa4003d644fb2455129439d8acfd6dc8dcd37fa582d",
+	"tick_rate": 30
+}

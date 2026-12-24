@@ -1,14 +1,15 @@
 import { ApiError, object } from "../protocol";
 import { flagOn, type FlagVar } from "../flags";
-import { longWayHomeV3, conservatoryV2, firstStepsV2, fogMarsh, relayIslesV3, sleepingLighthouseV3, theFalls, turnOfTheTideV3, wishingWellV2 } from "./protocol-journey";
-import { highAndLowV2, rollingHomeV2, houseForTwoV2 } from "./protocol-cooperative";
+import { longWayHomeV3, longWayHomeV4, conservatoryV2, conservatoryV3, firstStepsV2, fogMarsh, relayIslesV3, sleepingLighthouseV3, theFalls, turnOfTheTideV3, wishingWellV2 } from "./protocol-journey";
+import { highAndLowV2, highAndLowV3, rollingHomeV2, houseForTwoV2 } from "./protocol-cooperative";
 import { LEGACY_STAGE_COUNT, type ChapterAdapter, type ChapterKey } from "./chapter-types";
 
 /** Every chapter in advertised order, with the flag that gates creating it
  * ("" = always creatable, which a shipped chapter's flag becomes once retired,
- * flags.ts RETIRED_FLAGS). Only each chapter's latest open version exists here
- * (owner, 2026-11-29): earlier versions are not played, so a room or record
- * keyed to one answers unsupported_chapter. `full_journey` sells a chapter whose
+ * flags.ts RETIRED_FLAGS). A published open version stays when a newer one of
+ * its chapter arrives, for the rooms, boards and replays made on it and the apps
+ * that only know it; the closed versions before them are not played (owner,
+ * 2026-11-29), so a room or record keyed to one answers unsupported_chapter. `full_journey` sells a chapter whose
  * published definition is free as Full Journey (the game's descriptor
  * "full_journey"): its key, pins and advertised `premium` stay the definition's,
  * and every access and Pollen check asks paid(). */
@@ -25,6 +26,9 @@ export const CHAPTERS: readonly { readonly adapter: ChapterAdapter; readonly fla
   { adapter: fogMarsh, flag: "FOG_MARSH_CHAPTER_ENABLED" },
   { adapter: relayIslesV3, flag: "RELAY_ISLES_V3_CHAPTER_ENABLED" },
   { adapter: sleepingLighthouseV3, flag: "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED" },
+  { adapter: highAndLowV3, flag: "HIGH_AND_LOW_V3_CHAPTER_ENABLED" },
+  { adapter: conservatoryV3, flag: "CONSERVATORY_V3_CHAPTER_ENABLED" },
+  { adapter: longWayHomeV4, flag: "LONG_WAY_HOME_V4_CHAPTER_ENABLED" },
 ]);
 const entries: readonly ChapterAdapter[] = CHAPTERS.map(row => row.adapter);
 /** Exact immutable authored registry; unknown versions never fall back. */

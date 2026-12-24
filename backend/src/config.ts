@@ -33,7 +33,7 @@ export const APP = Object.freeze({
 export const MAX_CONFIG_LENGTH = 4096;
 /** A flag's name, as FLAG_VARS in flags.ts spells it. */
 const FLAG_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
-const MAX_FEATURES = 64;
+const MAX_FEATURES = 96;
 const MINIMUM_CHANNELS = Object.freeze(["play", "github", "app_store"] as const);
 export type MinimumChannel = typeof MINIMUM_CHANNELS[number];
 /** An owner-reserved short friend name (friend-aliases.ts). */

@@ -56,7 +56,7 @@ describe("flags", () => {
   });
   it("turns every flag off for a malformed features list or CONFIG", () => {
     for (const raw of ["{", "[]", "null", JSON.stringify({ features: "POLLEN_EARN" }), JSON.stringify({ features: ["pollen_earn"] }),
-      JSON.stringify({ features: [1] }), JSON.stringify({ features: Array.from({ length: 65 }, (_, i) => "FLAG_" + i) }), "x".repeat(5000)])
+      JSON.stringify({ features: [1] }), JSON.stringify({ features: Array.from({ length: 97 }, (_, i) => "FLAG_" + i) }), "x".repeat(5000)])
       for (const [name] of ROWS) expect(flags[name]({ CONFIG: raw }), `${name} ${raw.slice(0, 40)}`).toBe(false);
   });
   it("reads a changed CONFIG at once", () => {
@@ -97,6 +97,7 @@ describe("retired flags", () => {
       "CHAT_ENABLED",
       "COMPRESSED_ROOMS",
       "CONSERVATORY_V2_CHAPTER_ENABLED",
+      "CONSERVATORY_V3_CHAPTER_ENABLED",
       "DUELS",
       "DUEL_RUN_CHECKS",
       "ENERGY",
@@ -107,10 +108,12 @@ describe("retired flags", () => {
       "FRUITS",
       "GAME_CENTER_ENABLED",
       "HIGH_AND_LOW_V2_CHAPTER_ENABLED",
+      "HIGH_AND_LOW_V3_CHAPTER_ENABLED",
       "IOS_PUSH_ENABLED",
       "LEADERBOARD_REQUIRE_PLATFORM",
       "LEVEL_UNLOCKS",
       "LONG_WAY_HOME_V3_CHAPTER_ENABLED",
+      "LONG_WAY_HOME_V4_CHAPTER_ENABLED",
       "MATCH_QUEUE_DUELS",
       "MATCH_QUEUE_FRIENDS",
       "PACKED_RECORDINGS",
@@ -148,10 +151,13 @@ describe("retired flags", () => {
     const FLAGS = [
       "A_HOUSE_FOR_TWO_V2_CHAPTER_ENABLED",
       "CONSERVATORY_V2_CHAPTER_ENABLED",
+      "CONSERVATORY_V3_CHAPTER_ENABLED",
       "FIRST_STEPS_V2_CHAPTER_ENABLED",
       "FOG_MARSH_CHAPTER_ENABLED",
       "HIGH_AND_LOW_V2_CHAPTER_ENABLED",
+      "HIGH_AND_LOW_V3_CHAPTER_ENABLED",
       "LONG_WAY_HOME_V3_CHAPTER_ENABLED",
+      "LONG_WAY_HOME_V4_CHAPTER_ENABLED",
       "RELAY_ISLES_V3_CHAPTER_ENABLED",
       "ROLLING_HOME_V2_CHAPTER_ENABLED",
       "SLEEPING_LIGHTHOUSE_V3_CHAPTER_ENABLED",

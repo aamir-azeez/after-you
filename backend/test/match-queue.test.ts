@@ -264,6 +264,17 @@ describe("the match queue", () => {
     expect(await energyOf(a)).toBe(TOP - 1);
   });
 
+  it("makes a friend room on every level, so no level's join rule ever turns the queue's own guest away", async () => {
+    const [a, b] = [await player(), await player()];
+    for (const account of [a, b]) await fullJourney(account);
+    for (const level of [...FREE, ...PAID]) {
+      await ok(join(a, "friend", [level], undefined, FREE_ENERGY));
+      const made = (await ok(join(b, "friend", [level], undefined, FREE_ENERGY))).entries.find(entry => entry.match?.level === level);
+      expect(made?.state, level).toBe("matched");
+      for (const account of [a, b]) for (const entry of (await ok(me(account, "friend", FREE_ENERGY))).entries) await ok(leave(account, "friend", entry.entry_id, FREE_ENERGY));
+    }
+  });
+
   it("makes a full duel from a party and two players, the party on one side", async () => {
     const [a, b, c, d] = [await player(), await player(), await player(), await player()];
     await partner(a, b);

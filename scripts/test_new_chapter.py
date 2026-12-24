@@ -1,7 +1,7 @@
 """Runs scripts/new_chapter.py in a temporary copy of the repository and checks
 what it leaves there:
 - a cooperative chapter, a premium journey chapter and a later version of a
-  journey chapter (conservatory@3 from conservatory@2) each create their files
+  journey chapter (conservatory@4 from conservatory@3) each create their files
   and add their shared lines; the version's descriptor has no version_of or
   superseded_by, and the output says the earlier version is deleted by hand;
 - running any of them again, asking for a version of a key that is gone or
@@ -56,14 +56,14 @@ JOURNEY = "scaffold-test-journey@1"
 RUNS = [
     ("scaffold-test-coop@1", ["--key", "scaffold-test-coop@1", "--family", "cooperative", "--title", "Scaffold Test Coop", "--shard", "1"]),
     ("scaffold-test-journey@1", ["--key", "scaffold-test-journey@1", "--family", "journey", "--title", "Scaffold Test Journey", "--shard", "2", "--premium"]),
-    ("conservatory@3", ["--version-of", "conservatory@2", "--shard", "3"]),
+    ("conservatory@4", ["--version-of", "conservatory@3", "--shard", "3"]),
 ]
 REFUSED = [
     # Pre-open versions are deleted, so these keys no longer exist.
     ["--version-of", "high-and-low@1", "--shard", "1"],
     ["--version-of", "conservatory@1", "--shard", "1"],
-    # Not the latest version of its chapter (conservatory@3 exists once the runs above are done).
-    ["--version-of", "conservatory@2", "--shard", "1"],
+    # Not the latest version of its chapter (conservatory@4 exists once the runs above are done).
+    ["--version-of", "conservatory@3", "--shard", "1"],
     # Already registered.
     ["--key", "the-falls@1", "--family", "journey", "--title", "Again", "--shard", "1"],
     # Stage ids that name another chapter's stage, so its suite would write over that chapter's fixtures.
@@ -169,7 +169,7 @@ def check_scaffold(repo: Path, before: dict[str, bytes]) -> list[str]:
     turn = int(found.group(1)) if found and found.group(1) == found.group(2) else 0
     check(0 < turn <= rules.cap_open(2) and not rules.problems(turn, turn, 2),
           f"index.gd's development turn limits are one length the rules and the server accept for two open turns stages: {turn} ticks each")
-    pins = {"scaffold-test-coop@1": "OpenTurns.pin(", "scaffold-test-journey@1": "OpenTurns.pin(", "conservatory@3": "OpenTurns.pin("}
+    pins = {"scaffold-test-coop@1": "OpenTurns.pin(", "scaffold-test-journey@1": "OpenTurns.pin(", "conservatory@4": "OpenTurns.pin("}
     for key, pin in pins.items():
         stem = key.split("@")[0].replace("-", "_") + ("" if key.endswith("@1") else "_v" + key.split("@")[1])
         family = "cooperative" if "coop" in key else "journey"

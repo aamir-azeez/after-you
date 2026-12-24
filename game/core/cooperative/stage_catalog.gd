@@ -3,18 +3,20 @@ extends RefCounted
 const Canonical = preload("res://core/v2/canonical.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const HighAndLowV2Catalog = preload("res://core/cooperative/high_and_low_v2_catalog.gd")
+const HighAndLowV3Catalog = preload("res://core/cooperative/high_and_low_v3_catalog.gd")
 const RollingHomeV2Catalog = preload("res://core/cooperative/rolling_home_v2_catalog.gd")
 const HouseV2Catalog = preload("res://core/cooperative/a_house_for_two_v2_catalog.gd")
-const KEYS := ["high-and-low@2", "rolling-home@2", "a-house-for-two@2"]
+const KEYS := ["high-and-low@2", "high-and-low@3", "rolling-home@2", "a-house-for-two@2"]
 
 ## Every chapter's definition as it plays: its catalog's, with the hand
 ## controls made solid (core/solid_footprint.gd with_hands, the one rule).
-static func definition(key: String = "high-and-low@2") -> Dictionary:
+static func definition(key: String = "high-and-low@3") -> Dictionary:
 	return Solid.with_hands(_authored(key))
 
 static func _authored(key: String) -> Dictionary:
 	match key:
 		"high-and-low@2": return HighAndLowV2Catalog.definition()
+		"high-and-low@3": return HighAndLowV3Catalog.definition()
 		"rolling-home@2": return RollingHomeV2Catalog.definition()
 		"a-house-for-two@2": return HouseV2Catalog.definition()
 	return {}

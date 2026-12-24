@@ -22,4 +22,7 @@ export const DEVELOPER_BESTS: Readonly<Record<string, number | null>> = Object.f
   "fog-marsh@1": null,
   "relay-isles@3": null,
   "sleeping-lighthouse@3": null,
+  "high-and-low@3": null,
+  "conservatory@3": null,
+  "long-way-home@4": null,
 });

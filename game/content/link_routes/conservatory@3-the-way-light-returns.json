@@ -1,0 +1,43 @@
+{
+	"digest": "5a4964f32a9e114e2a29f4b8cbeb3ce2fbd3e6c28a574e47e524088c189a2ff5",
+	"links": [
+		{
+			"control": "crossing-light",
+			"gate": "lower-crossing",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "62kOQZqZmT2F6wW/16OAQJqZmT24HgVAXY9yQJqZmT24HgVA",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "court>lower-room",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "court-shutter",
+			"gate": "court-return",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "uLsZwJqZmT3u4RI/FK4HwJqZmT2gmRk/cmjGv5qZmT399Rg/",
+			"reason": "the line would bend more than once",
+			"row": "court>mirror-room",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"apart": true,
+			"control": "return-shutter",
+			"gate": "room-return",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "uPWAQJqZmT0pXA8/16OAQJqZmT0pXA8/",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "mirror-room>lower-room",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": []
+}
