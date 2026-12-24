@@ -542,31 +542,23 @@ static func _pan(level: Dictionary, stage: Dictionary, pad: Variant, items: Arra
 ## A big wheel, for a level's source: {"bridges", "blocks"} to add to it, one "platform" block with a "rim" for each cabin
 ## and one crossing for each place a cabin stops. `spec`: {"id", "centre": [x, z], "height" (the axle's), "radius",
 ## "size": [across, deep], "count" cabins evenly round it, "first": the degrees cabin 0 hangs at to begin with (270 is
-## the bottom), "turn": 1 or -1, "dials": [selector ids], "from", "to": the floors it joins}. One tap of any of the dials
-## (each with the values "0" to "count - 1") takes every cabin to the next one's place. Cabin i after t taps stands on
-## "<id>-<i>-<t>".
+## the bottom), "winds": [{"when", "turn"}] (pieces_rules.gd), "from", "to": the floors it joins}. Cabin i stands on
+## "<id>-<i>-<k>" when the wheel has gone k stops round from where it began, the way "turn" 1 goes.
 static func big_wheel(spec: Dictionary) -> Dictionary:
 	var found := {"bridges": [], "blocks": []}
 	var count := int(spec.count)
-	var rim := {"centre_cm": [int(spec.centre[0]), int(spec.height)], "turn": int(spec.turn)}
 	for cabin in range(count):
 		var stops: Dictionary = {}
-		for taps in range(count):
-			var angle := deg_to_rad(float(spec.first) + float(int(spec.turn) * (cabin + taps) * 360) / float(count))
+		for gone in range(count):
+			var angle := deg_to_rad(float(spec.first) + float((cabin + gone) * 360) / float(count))
 			var x := int(spec.centre[0]) + roundi(cos(angle) * float(spec.radius)) - int(spec.size[0]) / 2
 			var z := int(spec.centre[1]) - int(spec.size[1]) / 2
-			var id := "%s-%d-%d" % [spec.id, cabin, taps]
+			var id := "%s-%d-%d" % [spec.id, cabin, gone]
 			found.bridges.append({"id": id, "rect_cm": [x, z, x + int(spec.size[0]), z + int(spec.size[1])], "from_surface": str(spec.from), "to_surface": str(spec.to), "height_cm": int(spec.height) + roundi(sin(angle) * float(spec.radius))})
-			stops[id] = _taps(spec.dials, count, taps)
-		found.blocks.append({"block": "platform", "id": "%s-%d" % [spec.id, cabin], "stops": stops, "rim": rim.duplicate(true)})
+			# No gate opens a stop: the wheel stands where it was wound to.
+			stops[id] = {"any": []}
+		found.blocks.append({"block": "platform", "id": "%s-%d" % [spec.id, cabin], "stops": stops, "rim": {"centre_cm": [int(spec.centre[0]), int(spec.height)], "turn": 0, "winds": spec.winds.duplicate(true)}})
 	return found
-
-## Holds while `dials` have been tapped `taps` times in all, round and round `count` values.
-static func _taps(dials: Array, count: int, taps: int) -> Dictionary:
-	if dials.size() == 1: return {"control_id": str(dials[0]), "value": str(taps)}
-	var ways: Array = []
-	for value in range(count): ways.append({"all": [{"control_id": str(dials[0]), "value": str(value)}, _taps(dials.slice(1), count, posmod(taps - value, count))]})
-	return {"any": ways}
 
 ## A moving platform (rules 20): a gate for each stop, in order, and the
 ## stage's "platforms" entry naming them.

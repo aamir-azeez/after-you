@@ -2,13 +2,17 @@ extends SceneTree
 ## Cabins on a wheel (core/physical/pieces_rules.gd "rim", StageBlocks.big_wheel), the one shared test of the path, on a
 ## small low gravity witness never registered:
 ##
-##   ground (0 cm) with the crank; the wheel's bottom cabin at its edge; the ledge (300 cm) by the cabin on the right
+##   ground (0 cm) with the crank that winds it on; the wheel's bottom cabin at its edge; the ledge (300 cm) by the cabin
+##   on the right, with a crank that winds it back
 ##
 ## - the numbers: every place on a rim lands on its whole degree, the way round, a ride that starts and stops slowly and
 ##   never runs backward or leaps;
 ## - the wheel's data is sound, and a stop off the rim is a problem;
-## - played: one tap sends every cabin round, all of them on the rim and evenly apart at every tick; whoever stands in one
-##   goes with it exactly, steps off only once it is there, and an item left in it comes too; a tap on the way rolls on;
+## - played: a held crank sends every cabin round, all of them on the rim and evenly apart at every tick; whoever stands in
+##   one goes with it exactly, steps off only once it is there, and an item left in it comes too;
+## - held, it stops at every place a while and goes on; let go, it finishes the way it is on; two cranks against each other
+##   hold it still; the other crank winds it back;
+## - sent by a tapped crank instead, another tap on the way rolls on without a stop;
 ## - a jump off a moving cabin leaves from where the cabin is;
 ## - three turns with rides in them replay exactly, with and without the kept world, a turn that ends mid-ride too.
 const Simulation = preload("res://core/journey/simulation.gd")
@@ -29,6 +33,7 @@ func _run() -> void:
 	_numbers()
 	_data()
 	_ridden()
+	_wound()
 	_rolled()
 	_leapt()
 	_replayed()
@@ -66,7 +71,7 @@ func _data() -> void:
 	_check(StageBlocks.problems(written).is_empty(), "The wheel's blocks have no problems: %s" % [StageBlocks.problems(written)])
 	var level := _level()
 	_check(PiecesRules.problems(level).is_empty(), "Its cabins are sound: %s" % [PiecesRules.problems(level)])
-	_check(level.stages[0].platforms.size() == 4 and level.stages[0].platforms[0].rim == {"centre_cm": [0, RADIUS], "turn": 1}, "Four cabins on one wheel")
+	_check(level.stages[0].platforms.size() == 4 and level.stages[0].platforms[0].rim.centre_cm == [0, RADIUS], "Four cabins on one wheel")
 	var off := level.duplicate(true)
 	off.bridges[1].height_cm = 320
 	_check(PiecesRules.problems(off).any(func(found: String) -> bool: return "not on its rim" in found), "A stop off the rim is a problem")
@@ -82,17 +87,17 @@ func _ridden() -> void:
 	var level := _level()
 	level.items = [{"id": "cup", "at": "seat"}]
 	level.item_spots = [{"id": "seat", "surface_id": "wheel-0-0", "position_cm": [40, 40], "height_cm": 0}]
-	var sim := _sim(level, {"p0": _at(-300, 200, "ground"), "p1": _at(-20, 10, "wheel-0-0")})
+	var sim := _sim(level, {"p0": _at(-300, 240, "ground"), "p1": _at(-20, 10, "wheel-0-0")})
 	sim.step({})
-	sim.step({"interact": true})
-	_check(bool(sim._routes["wheel-0-1"]) and not bool(sim._routes["wheel-0-0"]) and "rode:wheel-0" in sim._events, "One tap sends the cabins to their next places")
+	_check(bool(sim._routes["wheel-0-1"]) and not bool(sim._routes["wheel-0-0"]), "Standing at the crank sends the cabins to their next places")
+	sim._players.p0 = _at(-200, 200, "ground")
 	var ticks := int(sim._decks["wheel-0"].ticks)
 	var was := LowGravity.actual(sim, "p1")
 	var slip := 0
 	var apart := 0
 	var leap := 0
 	var gone := 0
-	while sim._decks.has("wheel-0"):
+	while int(sim._decks["wheel-0"].done) < ticks:
 		sim.step({})
 		gone += 1
 		var decks: Array = sim._platforms.map(func(entry: Array) -> Vector2i: return _hangs(sim, entry))
@@ -111,17 +116,37 @@ func _ridden() -> void:
 	var item: Dictionary = sim._mechanisms.items.cup
 	_check(str(item.surface_id) == "wheel-0-1" and int(item.x) == 340 and int(item.height) == 300, "The item left in it came too: %s" % [item])
 	# Stepping off, from the pip's own turn.
-	var off := _sim(_level(), {"p0": _at(60, 0, "wheel-0-0"), "p1": _at(-300, 200, "ground")})
-	off._mechanisms.controls.crank = "1"
+	var off := _sim(_level(), {"p0": _at(60, 0, "wheel-0-0"), "p1": _at(-300, 240, "ground")})
 	off.step({})
+	off._players.p1 = _at(-200, 200, "ground")
 	while off._decks.has("wheel-0"):
 		off.step({"move_x": 1.0})
 		if off._decks.has("wheel-0") and int(off._decks["wheel-0"].done) < ticks - 30: _quiet(str(off._players.p0.surface_id) == "wheel-0-1", "Nobody steps off on the way: %s" % [off._players.p0])
 	for _tick in range(20): off.step({"move_x": 1.0})
 	_check(str(off._players.p0.surface_id) == "ledge", "Once there, it steps onto the ledge: %s" % [off._players.p0])
 
+func _wound() -> void:
+	var sim := _sim(_level(), {"p0": _at(-300, 240, "ground"), "p1": _at(0, 0, "wheel-0-0")})
+	sim.step({})
+	var ticks := int(sim._decks["wheel-0"].ticks)
+	for _tick in range(ticks): sim.step({})
+	var rest := 0
+	while LowGravity.actual(sim, "p1") == Vector3i(300, 300, 0) and rest < 200:
+		sim.step({})
+		rest += 1
+	_check(absi(rest - PiecesRules.RIM_REST_TICKS) <= 4, "Held, it waits %d ticks at a stop and goes on" % rest)
+	sim._players.p0 = _at(-200, 200, "ground")
+	for _tick in range(400): sim.step({})
+	_check(LowGravity.actual(sim, "p1") == Vector3i(0, 600, 0) and sim._decks.is_empty(), "Let go, it gets where it was going and stays: %s" % [LowGravity.actual(sim, "p1")])
+	sim._players.p0 = {"x": 640, "z": -100, "surface_id": "ledge", "height": 300}
+	for _tick in range(ticks): sim.step({})
+	_check(LowGravity.actual(sim, "p1") == Vector3i(300, 300, 0), "The crank on the ledge winds it back: %s" % [LowGravity.actual(sim, "p1")])
+	var still := _sim(_level(), {"p0": _at(-300, 240, "ground"), "p1": {"x": 640, "z": -100, "surface_id": "ledge", "height": 300}})
+	for _tick in range(60): still.step({})
+	_check(still._decks.is_empty() and bool(still._routes["wheel-0-0"]), "Wound both ways at once it stays where it is")
+
 func _rolled() -> void:
-	var sim := _sim(_level(), {"p0": _at(-300, 200, "ground"), "p1": _at(0, 0, "wheel-0-0")})
+	var sim := _sim(_tapped(), {"p0": _at(-300, 200, "ground"), "p1": _at(0, 0, "wheel-0-0")})
 	sim.step({})
 	sim.step({"interact": true})
 	for _tick in range(40): sim.step({})
@@ -137,8 +162,7 @@ func _rolled() -> void:
 	_check(leap <= PiecesRules.RIM_CM_A_SECOND / 30 + 2 and was == Vector3i(0, 600, 0), "A second tap on the way rolls on over the side to the top: %s, %d cm a tick at most" % [was, leap])
 
 func _leapt() -> void:
-	var sim := _sim(_level(), {"p0": _at(0, 0, "wheel-0-0"), "p1": _at(-300, 200, "ground")})
-	sim._mechanisms.controls.crank = "1"
+	var sim := _sim(_level(), {"p0": _at(0, 0, "wheel-0-0"), "p1": _at(-300, 240, "ground")})
 	sim.step({})
 	while int(LowGravity.actual(sim, "p0").y) < 200: sim.step({})
 	var from := LowGravity.actual(sim, "p0")
@@ -147,16 +171,16 @@ func _leapt() -> void:
 	for _tick in range(40):
 		sim.step({})
 		top = maxi(top, int(sim._players.p0.height))
-	_check(from.y >= 200 and top >= from.y + 100 and top <= from.y + 100 + 20, "A jump off a moving cabin leaves from where it is, squat and all: %d, up to %d" % [from.y, top])
+	_check(from.y >= 200 and top >= from.y + 100 and top <= from.y + 100 + 32, "A jump off a moving cabin leaves from where it is, squat and all: %d, up to %d" % [from.y, top])
 
 func _replayed() -> void:
 	var level := _level()
 	var begin := Catalog.initial_checkpoint(level)
 	begin.players.p1 = {"x": -20, "z": 10, "surface_id": "wheel-0-0", "height": 0}
-	begin.players.p0 = {"x": -300, "z": 200, "surface_id": "ground", "height": 0}
+	begin.players.p0 = {"x": -200, "z": 240, "surface_id": "ground", "height": 0}
 	var turns: Array = []
-	# Orange taps twice and stops while the wheel still goes; teal rides, walks in the cabin and jumps out of it; orange taps on.
-	for list: Array in [[[{}, 20], [{"interact": true}, 1], [{}, 60], [{"interact": true}, 1], [{}, 50]], [[{"move_x": 0.4}, 60], [{}, 40], [{"move_z": 0.3}, 30], [{"jump": true}, 1], [{"move_x": -0.5}, 150]], [[{}, 200], [{"interact": true}, 1], [{}, 45]]]:
+	# Orange winds and lets go while the wheel still goes; teal rides, walks in the cabin and jumps out of it; orange winds on.
+	for list: Array in [[[{}, 20], [{"move_x": -1.0}, 14], [{}, 160], [{"move_x": 1.0}, 14], [{}, 10]], [[{"move_x": 0.4}, 60], [{}, 40], [{"move_z": 0.3}, 30], [{"jump": true}, 1], [{"move_x": -0.5}, 150]], [[{}, 60], [{"move_x": -1.0}, 14], [{}, 145]]]:
 		var sim := Simulation.new()
 		sim.packed_recordings = true
 		sim.simulation_version = 20
@@ -182,7 +206,7 @@ static func _hangs(sim: RefCounted, entry: Array) -> Vector2i:
 	return Vector2i.ZERO
 
 static func _spec() -> Dictionary:
-	return {"id": "wheel", "centre": [0, 0], "height": RADIUS, "radius": RADIUS, "size": [160, 160], "count": 4, "first": 270, "turn": 1, "dials": ["crank"], "from": "ground", "to": "ledge"}
+	return {"id": "wheel", "centre": [0, 0], "height": RADIUS, "radius": RADIUS, "size": [160, 160], "count": 4, "first": 270, "winds": [{"when": {"pad_id": "crank"}, "turn": 1}, {"when": {"pad_id": "back"}, "turn": -1}], "from": "ground", "to": "ledge"}
 
 ## The witness. Never registered.
 static func source() -> Dictionary:
@@ -196,7 +220,19 @@ static func source() -> Dictionary:
 			"gates": [], "source_policy": {"kind": "route_endpoint", "when": {}}, "goal_policy": {"kind": "ring", "when": {}},
 			"goal": {"id": "lamp", "position_cm": [600, -60], "surface_id": "ledge", "height_cm": 300, "radius_cm": 40},
 			"receiver_route_cm": [[600, -60]], "receiver_action_ticks": 2,
-			"blocks": [{"block": "selector", "id": "crank", "at": [-300, 240], "surface": "ground", "owner": "p0", "values": ["0", "1", "2", "3"], "initial": "0"}] + wheel.blocks}]}
+			"blocks": [{"block": "pad", "id": "crank", "at": [-300, 240], "surface": "ground", "owner": "p0"}, {"block": "pad", "id": "back", "at": [640, -100], "surface": "ledge", "owner": "p0", "height": 300}] + wheel.blocks}]}
+
+## The same wheel sent by a crank tapped from one stop to the next, always the same way round.
+static func _tapped() -> Dictionary:
+	var written := source()
+	for block: Dictionary in written.stages[0].blocks:
+		if block.block != "platform": continue
+		block.rim = {"centre_cm": block.rim.centre_cm, "turn": 1}
+		for stop: String in block.stops: block.stops[stop] = {"control_id": "dial", "value": stop.right(1)}
+	written.stages[0].blocks.append({"block": "selector", "id": "dial", "at": [-300, 200], "surface": "ground", "owner": "p0", "values": ["0", "1", "2", "3"], "initial": "0"})
+	var level := PiecesRules.pin(StageBlocks.expand(written), {"wheel": 4})
+	level["gravity"] = "low"
+	return level
 
 static func _level() -> Dictionary:
 	var level := PiecesRules.pin(StageBlocks.expand(source()), {"wheel": 4})

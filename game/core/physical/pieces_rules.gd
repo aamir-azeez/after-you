@@ -28,8 +28,12 @@ extends RefCounted
 ## - A cabin on a wheel, a platform with "rim": {"centre_cm": [x, height], "turn"}: its stops hang on one circle that stands
 ##   upright along x, and its deck follows the circle between them, always level. "turn" 1 is the way from +x up over
 ##   the top, -1 the other, 0 whichever is shorter. It gets there at RIM_CM_A_SECOND along the circle, slowly at both
-##   ends (rim_ticks, rim_done); set off again on its way, it rolls on without slowing. A big wheel is one such platform
-##   a cabin, all with the same centre and turn, so they keep their places on it whenever it is turned.
+##   ends (rim_ticks, rim_done); set off again on its way, it rolls on without slowing.
+##   With "winds": [{"when", "turn"}] in it, it is wound rather than sent: while a when holds, the cabin goes to the next
+##   of its stops ("turn" 1, they are listed that way round) or the one before (-1), waits there RIM_REST_TICKS for
+##   whoever gets on or off, and goes on. Let go, it still gets to the stop it is heading for and stays. Two whens that
+##   pull opposite ways hold it still. A big wheel is one such platform a cabin, all with the same centre and winds, so
+##   they keep their places on it (StageBlocks.big_wheel).
 ## - Sinking stones, the stage's "sinking": [bridge ids]: a stone holds one
 ##   pip; the second to step on pushes it under and the turn ends drowned.
 ## - One way stairs, a stair with "one_way": "up" (the pull-up rope
@@ -72,8 +76,10 @@ const RAFT_CM_A_SECOND := 160
 ## its deck at the same pace (kit/pieces/swing_span.gd).
 const SWING_DEGREES_A_SECOND := 90
 ## How fast a cabin rides its wheel's rim, cm a second along it, and the ticks it takes to get going and to stop.
-const RIM_CM_A_SECOND := 130
+const RIM_CM_A_SECOND := 200
 const RIM_EASE_TICKS := 20
+## How long a wound wheel waits with its cabins at their stops before it goes on.
+const RIM_REST_TICKS := 24
 ## Cosines of 0 to 90 degrees in ten thousandths: whole numbers, so every phone puts a cabin at the same cm.
 const COSINES := [10000, 9998, 9994, 9986, 9976, 9962, 9945, 9925, 9903, 9877, 9848, 9816, 9781, 9744, 9703, 9659,
 	9613, 9563, 9511, 9455, 9397, 9336, 9272, 9205, 9135, 9063, 8988, 8910, 8829, 8746, 8660, 8572,
@@ -294,14 +300,14 @@ static func rim_done(sweep: int, done: int, ticks: int, rolling: bool) -> int:
 	if done > ticks - RIM_EASE_TICKS: gone = whole - (ticks - done) * (ticks - done)
 	return sweep * gone / whole
 
-## The ride of a cabin from stop `before` to `at`, where `deck` is the ride it is still on ({} at rest):
-## {"angle": where it sets off, "sweep", "rolling", "done", "ticks"}.
-static func rim_ride(rim: Dictionary, before: Dictionary, at: Dictionary, deck: Dictionary) -> Dictionary:
+## The ride of a cabin from stop `before` to `at` the way `turn` goes, where `deck` is the ride it is still on ({} at rest):
+## {"angle": where it sets off, "sweep", "rolling", "done", "ticks", "rest": the ticks it then waits}.
+static func rim_ride(rim: Dictionary, before: Dictionary, at: Dictionary, deck: Dictionary, turn: int) -> Dictionary:
 	var angle := rim_angle(rim, before)
 	if not deck.is_empty(): angle = int(deck.angle) + rim_done(int(deck.sweep), int(deck.done), int(deck.ticks), bool(deck.rolling))
-	var sweep := rim_sweep(angle, rim_angle(rim, at), int(rim.get("turn", 0)))
+	var sweep := rim_sweep(angle, rim_angle(rim, at), turn)
 	var rolling := not deck.is_empty()
-	return {"angle": posmod(angle, 36000), "sweep": sweep, "rolling": rolling, "done": 0, "ticks": rim_ticks(sweep, rim_radius(rim, at), rolling)}
+	return {"angle": posmod(angle, 36000), "sweep": sweep, "rolling": rolling, "done": 0, "ticks": rim_ticks(sweep, rim_radius(rim, at), rolling), "rest": RIM_REST_TICKS if rim.has("winds") else 0}
 
 ## Where a cabin on its ride `deck` to `stop` hangs now, [x, z, height] cm of its deck's corner.
 static func rim_deck(rim: Dictionary, stop: Dictionary, deck: Dictionary) -> Array:
@@ -317,6 +323,8 @@ static func _rim_problems(platform: Dictionary, bridges: Dictionary) -> Array[St
 	if not rim is Dictionary or not rim.get("centre_cm") is Array or rim.centre_cm.size() != 2 or not int(rim.get("turn", 0)) in [-1, 0, 1]:
 		found.append("platform %s rim must be {\"centre_cm\": [x, height], \"turn\": 1, -1 or 0}" % id)
 		return found
+	if rim.has("winds") and (not rim.winds is Array or rim.winds.any(func(wind: Variant) -> bool: return not wind is Dictionary or not wind.get("when") is Dictionary or not int(wind.get("turn", 0)) in [-1, 1])):
+		found.append("platform %s winds must be [{\"when\", \"turn\": 1 or -1}]" % id)
 	if platform.has("pivot_cm") or platform.has("tips"): found.append("platform %s is on a rim, so it neither turns on a post nor tips" % id)
 	var stops: Array = platform.stops.filter(func(stop: Variant) -> bool: return bridges.has(str(stop))).map(func(stop: Variant) -> Dictionary: return bridges[str(stop)])
 	for stop: Dictionary in stops:
