@@ -16,8 +16,8 @@ const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const LevelLayout = preload("res://services/level_layout.gd")
 const Pad = preload("res://presentation/kit/pieces/pad.gd")
 const Runtime = preload("res://core/physical/runtime.gd")
-## A part within this far (m) over a floor stands on it (a shaft at 0.8 m, a gear on the axle do not).
-const ON_FLOOR := 0.1
+## A part lower than this (m) over a floor is in a pip's way: the top of its head leaf (spirit_look.gd).
+const PIP_TOP := 1.0
 ## The drives allowed to reach past DriveLine.REACH_MAX (pad id -> why). An entry no drive matches fails.
 const LONG_ALLOWED := {
 	"gate-board": "the old mill's one line shaft: the board is 7.6 m from the wheel, with the pad and the wheel both fixed by the layout",
@@ -100,7 +100,7 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 ## No part of the drive stands where a pip can walk: the footprint of every part that reaches a walkable floor
-## (wheel platform and decks too) lies outside every walking space of the stage (PropRules.walkable, the plan's
+## (wheel platform and decks too, and whatever crosses one below a pip's height) lies outside every walking space of the stage (PropRules.walkable, the plan's
 ## floors, crossings and stairs the movement code runs on), clear of a pip's own body (Runtime.PLAYER_RADIUS).
 ## The drive is dressing with no collision, so a post there would be walked through.
 func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
@@ -112,6 +112,10 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 		if str(spot.id) == "gate-board":
 			var half := Pad.board_half(float(spot.radius_cm) / 100.0)
 			board = Rect2(Vector2(float(spot.position_cm[0]), float(spot.position_cm[1])) / 100.0 - Vector2.ONE * half, Vector2.ONE * half * 2.0)
+	# The gear on the wheel's axle and the short shaft and pinion under it are one fixture, part of the wheel.
+	var fixture := Rect2()
+	for part: Dictionary in line.stands:
+		if part.name == "drive_gear": fixture = (part.rect as Rect2).grow(0.2)
 	var stood := 0
 	var on_board := 0
 	var flush := 0
@@ -127,9 +131,11 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 			flush += 1
 			_check(float(part.high) <= line._base + DriveLine.FLUSH, "%s lies flush in the floor (%.3f m over it, most %.2f)" % [part.name, float(part.high) - line._base, DriveLine.FLUSH])
 			continue
+		# The hoist rope and its toggle are a thread; the axle's fixture is the wheel's own.
+		if str(part.name).begins_with("DriveRope") or part.name == "drive_toggle" or fixture.encloses(rect): continue
 		for space: Dictionary in PropRules.walkable(view):
 			var top := float(space.y) + float(space.rise)
-			if float(part.low) > top + ON_FLOOR or float(part.high) < float(space.y): continue
+			if float(part.low) > top + PIP_TOP or float(part.high) < float(space.y): continue
 			stood += 1
 			_check(not (space.rect as Rect2).grow(body).intersects(rect.grow(-0.005)), "%s at %s stands clear of %s" % [part.name, rect, space.name])
 	_check(on_board == 1, "The pad has its own lever on its board")

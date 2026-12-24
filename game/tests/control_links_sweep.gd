@@ -584,6 +584,8 @@ func _beads(world: Node3D, kit: RefCounted, where: String) -> void:
 	var tiles: Array[Dictionary] = world.pair_tags.placed()
 	for laid: Dictionary in unlined:
 		var marked := tiles.any(func(tile: Dictionary) -> bool: return tile.control == laid.control and str(laid.gate) in tile.gates)
+		# A current's stop gate is no crossing: its tie is the plaque on the gate's post.
+		if not marked and str(laid.gate).begins_with("current:"): marked = world.find_child("PairTagPlaque_" + str(laid.control), true, false) != null
 		_check(marked, "%s: %s to %s draws no line, so its letter mark at the crossing is its only tie" % [where, laid.control, laid.gate])
 	_pipes(kit, where)
 

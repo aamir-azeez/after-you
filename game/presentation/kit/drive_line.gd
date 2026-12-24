@@ -2,8 +2,10 @@ extends RefCounted
 ## World kit: a drive line, the long link for a control that turns a wheel far off (the dressing's
 ## "drives", read by kit/new_pieces.gd). An old mill's line shaft in timber: a wooden shaft laid in one
 ## straight run from a bearing post at the control's pad to the wheel's axle, on bearing posts where it
-## is long, with at most one bend (two peg cogs at a right angle, a bearing post on each run, where the
-## run must turn to meet the axle: the axle points at the camera, the pad is off to one side). On the
+## is long, with at most one bend (two peg cogs at a right angle, where the run must turn to meet the
+## axle: the axle points at the camera, the pad is off to one side). The turn is over floor pips walk, so
+## past a bend the line goes down off the lip, crosses in a channel flush in the floor and comes up under
+## the axle's gear: nothing crosses a floor at a pip's height. On the
 ## axle a big peg gear takes the shaft's small pinion, and a rope spool on its far side winds the hoist
 ## rope, which runs straight to its own sheave on the hoist's post and drops to a toggle. All of it is
 ## Blender parts (assets/models/drive_line.glb, tools/blender/models/drive_line.py) in the colours of
@@ -16,7 +18,7 @@ extends RefCounted
 ##    "long": why a reach over REACH_MAX is allowed (the guard lists it)}
 ## A feed waypoint is [x_cm, z_cm], or with a third word "post" (a bearing post the run goes through)
 ## or "bend" (the one turn, the last waypoint). A z of "gear" is the axle gear's own line (z), so the
-## last run meets the pinion. The first waypoint is the line's start at the pad's end. Every post is an edge
+## channel past a bend comes up under the pinion. The first waypoint is the line's start at the pad's end. Every post is an edge
 ## stanchion (SADDLE_OUT), so the data lays the shaft just outside a floor's edge, on its lip, where nobody
 ## walks: no part stands on a floor a pip can walk (the test guards it).
 ## The pulley is [x_cm, z_cm, up_m]: the hoist post's axis and the sheave's height over the floor the
@@ -57,6 +59,8 @@ const LEVER_IN := 0.03
 const LEVER_UP := 0.07
 const ROD_START := 0.08
 const HOOD_LEN := 0.26
+## A hood over an upright shaft's foot starts this far (m) behind the shaft's axis.
+const HOOD_BACK := 0.08
 const LIP_GAP := 0.10
 ## Pressed all the way down, the rod slides this far (m), the crank on the shaft turns by the angle that takes
 ## (its arm is HI minus ROD_Y long) and the pad's lever dips by LEVER_TILT (radians).
@@ -135,7 +139,7 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	var mount: Dictionary = ctx.mount
 	var out: Vector3 = mount.out
 	var apex: Vector3 = (mount.at as Vector3) + out * GEAR_REACH
-	_part("drive_gear", apex, _yaw(-out), "z", 1.0)
+	_part("drive_gear", apex, _about(_yaw(-out)), "z", 1.0)
 	var feed := _nodes(data.get("feed", []), apex)
 	if feed.size() < 2: return
 	var last: Dictionary = feed[feed.size() - 1]
@@ -145,16 +149,16 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	var turn: Vector3 = last.p
 	# Where the first run's far end is: the bend's cog, or the pinion on a straight feed.
 	var run_end := apex + east * PINION_REACH
-	var onward_start := Vector3.ZERO
+	# A peg gear's body turned to run down from its apex.
+	var down := Basis(Vector3.RIGHT, -PI / 2.0)
 	if last.kind == "bend":
-		# The bend: two cogs at a right angle at the corner, a bearing post on each run.
+		# The bend: two cogs at a right angle off the floor's lip, one turning the line down, a post before them.
 		bends = 1
 		var back := -into
-		_part("drive_cog", turn, _yaw(back), "z", RATIO)
-		_part("drive_cog", turn, _yaw(onward), "z", RATIO)
+		_part("drive_cog", turn, _about(_yaw(back)), "z", RATIO)
+		_part("drive_cog", turn, down, "z", RATIO)
 		_post(turn + back * CORNER_POST, into)
 		run_end = turn + back * CORNER_REACH
-		onward_start = turn + onward * CORNER_REACH
 	# The runs, each between two supports; the posts under them.
 	var supports: Array[Vector3] = []
 	for node: Dictionary in feed:
@@ -163,13 +167,44 @@ func _make(data: Dictionary, ctx: Dictionary, parent: Node3D, colors: Dictionary
 	for index: int in range(supports.size() - 1):
 		_run(supports[index], supports[index + 1])
 		_post(supports[index], _axis(supports[index], supports[index + 1]))
-	# The pinion on the gear's line, and the last run into it, which carries on the cogs' and the pinion's own
-	# bearings (no post stands on the floor out there).
-	_part("drive_pinion", apex, _yaw(east), "z", RATIO)
-	if last.kind == "bend": _run(onward_start, apex + east * PINION_REACH)
+	# The pinion on the gear: past a bend it takes the line from under the floor, else straight off the run.
+	if last.kind == "bend":
+		_part("drive_pinion", apex, down, "z", RATIO)
+		_under_floor(turn, apex)
+	else:
+		_part("drive_pinion", apex, _about(_yaw(east)), "z", RATIO)
 	_pad_link(supports[0], _axis(supports[0], supports[1]), pad, half)
 	reach = maxf(reach, Vector2(apex.x, apex.z).distance_to(Vector2(pad.x, pad.z)))
 	if data.has("pulley"): _rope(data.pulley, apex, out)
+
+## The crossing from the bend at `turn` to the pinion at `apex`: a short shaft down off the lip, a rod in a
+## channel flush in the floor, hooded at both ends, and a short shaft up into the pinion under the gear.
+func _under_floor(turn: Vector3, apex: Vector3) -> void:
+	var far := Vector3(turn.x, _base, turn.z)
+	var near := Vector3(apex.x, _base, apex.z)
+	_run(turn + Vector3.DOWN * CORNER_REACH, far)
+	_run(near, apex + Vector3.DOWN * PINION_REACH)
+	var out := _axis(near, far)
+	var span := near.distance_to(far)
+	for end: Array in [[near - out * HOOD_BACK, out], [far + out * HOOD_BACK, -out]]:
+		var hood := Models.still(MODEL, "drive_hood", _colors, root, false)
+		hood.transform = Transform3D(_flat(end[1]), end[0])
+		_note("drive_hood", hood)
+	var inner := HOOD_LEN - HOOD_BACK
+	_channel(near + out * inner, out, span - inner * 2.0)
+	var rod := Models.still(MODEL, "drive_rod", _colors, root, false)
+	rod.transform = Transform3D(Basis(Quaternion(Vector3.RIGHT, out)) * Basis.from_scale(Vector3(span, 1.0, 1.0)), near + Vector3(0, ROD_Y, 0))
+	_note("drive_rod", rod)
+
+## The flush channel's trough from `from` along `out` for `length` metres, laid as stretched one-metre tiles.
+func _channel(from: Vector3, out: Vector3, length: float) -> void:
+	if length <= 0.3: return
+	var count := ceili(length)
+	var stretch := length / float(count)
+	for index: int in range(count):
+		var tile := Models.still(MODEL, "drive_channel", _colors, root, false)
+		tile.transform = Transform3D(_flat(out) * Basis.from_scale(Vector3(stretch, 1.0, 1.0)), from + out * (float(index) + 0.5) * stretch)
+		_note("drive_channel", tile)
 
 ## The pad's link to the line: its own lever on the board's frame edge, whose tab goes into a hood at the frame's edge;
 ## a rod slides out of the hood along a shallow channel flush in the floor (nothing stands on the floor) to the lip, where
@@ -185,20 +220,13 @@ func _pad_link(first: Vector3, dir: Vector3, pad: Vector3, half: float) -> void:
 	var edge := Vector3(pad.x, _base, pad.z) + dir * slide + out * half
 	var axis_at := Vector3(first.x, first.y, first.z) + dir * (edge - first).dot(dir)
 	var gap := (axis_at - edge).dot(out)
-	var yaw := Basis(Vector3.UP, atan2(-out.z, out.x))
+	var yaw := _flat(out)
 	for part: String in ["drive_hood", "drive_pad_hinge"]:
 		var still := Models.still(MODEL, part, _colors, root, false)
 		still.transform = Transform3D(yaw, edge)
 		_note(part, still)
-	# The channel, from the hood to the lip, laid as stretched one-metre tiles.
-	var channel := gap - LIP_GAP - HOOD_LEN
-	if channel > 0.3:
-		var count := ceili(channel)
-		var stretch := channel / float(count)
-		for index: int in range(count):
-			var tile := Models.still(MODEL, "drive_channel", _colors, root, false)
-			tile.transform = Transform3D(yaw * Basis.from_scale(Vector3(stretch, 1.0, 1.0)), edge + out * (HOOD_LEN + (float(index) + 0.5) * stretch))
-			_note("drive_channel", tile)
+	# The channel, from the hood to the lip.
+	_channel(edge + out * HOOD_LEN, out, gap - LIP_GAP - HOOD_LEN)
 	# The lever, turning about its pin on the hinge (lever_in).
 	_lever = _mover("drive_pad_lever", Transform3D(yaw, edge - out * LEVER_IN + Vector3(0, LEVER_UP, 0)))
 	# The rod, its pad-end eye in the hood and its crank-end eye on the crank's pin.
@@ -250,7 +278,7 @@ func _rope(pulley: Array, apex: Vector3, out: Vector3) -> void:
 	bracket.transform = Transform3D(Basis(Vector3.UP, yaw), post)
 	_note("drive_bracket", bracket)
 	var pin := post + toward * ARM
-	_part("drive_sheave", pin, yaw, "z", COIL_R / SHEAVE_R)
+	_part("drive_sheave", pin, _about(yaw), "z", COIL_R / SHEAVE_R)
 	var from_p := apex + out * COIL_OUT + Vector3(0, COIL_R, 0)
 	var to_p := pin + Vector3(0, SHEAVE_R - 0.005, 0)
 	rope_length = from_p.distance_to(to_p)
@@ -304,11 +332,11 @@ func _run(a: Vector3, b: Vector3) -> void:
 	_note("drive_shaft", pivot)
 	_spin.append({"node": node, "axis": "x", "rate": RATIO})
 
-## A turning model part (a gear, a cog, a sheave) at `at`, its pivot turned `yaw`.
-func _part(part: String, at: Vector3, yaw: float, axis: String, rate: float) -> Node3D:
+## A turning model part (a gear, a cog, a sheave) at `at`, its pivot turned by `basis`.
+func _part(part: String, at: Vector3, basis: Basis, axis: String, rate: float) -> Node3D:
 	var pivot := Node3D.new()
 	pivot.name = part
-	pivot.transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	pivot.transform = Transform3D(basis, at)
 	root.add_child(pivot)
 	var node := Models.moving(MODEL, part, _colors, pivot, false)
 	_spin.append({"node": node, "axis": axis, "rate": rate})
@@ -363,6 +391,14 @@ func _axis(a: Vector3, b: Vector3) -> Vector3:
 ## The turn about up that points a part's -z at `dir` (a gear's body runs back along -z).
 func _yaw(dir: Vector3) -> float:
 	return atan2(-dir.x, -dir.z)
+
+## The turn about up by `yaw`.
+func _about(yaw: float) -> Basis:
+	return Basis(Vector3.UP, yaw)
+
+## The turn about up that points a part's x along the level `dir`.
+func _flat(dir: Vector3) -> Basis:
+	return Basis(Vector3.UP, atan2(-dir.z, dir.x))
 
 ## A basis whose x runs along `dir`.
 func _along(dir: Vector3) -> Basis:
