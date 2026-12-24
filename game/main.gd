@@ -2438,9 +2438,14 @@ func _start_level_music(downloads: Node) -> void:
 	if not is_inside_tree(): return
 	var notice := LevelMusicNotice.attach(downloads, toast, _full_journey_access)
 	_level_music_notice = notice
-	notice.reduced = func() -> bool: return bool(saves.data.settings.get("reduced_motion", false))
+	notice.reduced = _reduce_motion_on
 	notice.area = _home_island_area
 	downloads.scan()
+
+## A method, never a lambda: the notice outlives this Main, and only a method can be asked
+## safely whether its owner is still there.
+func _reduce_motion_on() -> bool:
+	return bool(saves.data.settings.get("reduced_motion", false))
 
 ## Home's island side, under its top row of buttons: where the download bar sits. Empty
 ## on any other screen.
