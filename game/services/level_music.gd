@@ -4,14 +4,18 @@ extends RefCounted
 ## (the chapter registry descriptor's "premium"); which tracks the server has is
 ## content/level_music_files.gd (backend/public/level-music). All of them come down once
 ## the player has Full Journey; one level's comes down when that level is on screen
-## without it (a friend's room, a replay). They are kept from then on, access or not.
+## without it (a friend's room, a replay), and is remembered until it has. They are kept
+## from then on, access or not.
 ## A track keeps its name everywhere; only its loading differs (services/soundscape.gd
 ## downloaded_track), and while it is not here that level plays no music.
 const Files = preload("res://content/level_music_files.gd")
 const FileDownloads = preload("res://services/file_downloads.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const AtomicFile = preload("res://services/atomic_file.gd")
 
 const ROUTE := "/level-music/"
+## Beside a track's file: a level asked for it and it has not landed.
+const WANTED := ".want"
 ## Tests and captures keep the files elsewhere.
 static var dir_override := ""
 ## The last few opened tracks, track -> stream. The download's worker adds to it too.
@@ -60,13 +64,27 @@ static func stream(track: String) -> AudioStream:
 	return known if known != null else _open(path(track))
 
 static func _open(file: String) -> AudioStream:
-	var loaded := AudioStreamOggVorbis.load_from_file(file)
+	var track := file.get_file().get_slice(".", 0)
+	var loaded := FileDownloads.open_music(file, str(Files.FILES[track].sha256))
 	if loaded == null: return null
 	_lock.lock()
-	_streams[file.get_file().get_slice(".", 0)] = loaded
+	_streams[track] = loaded
 	while _streams.size() > OPEN_TRACKS: _streams.erase(_streams.keys()[0])
 	_lock.unlock()
 	return loaded
+
+## A level on screen wanted these: they stay wanted over a restart, until they land.
+static func remember(list: Array[String]) -> void:
+	DirAccess.make_dir_recursive_absolute(dir())
+	for track: String in list: AtomicFile.write_text(path(track) + WANTED, track)
+
+static func remembered() -> Array[String]:
+	var result: Array[String] = []
+	for track: String in Files.FILES:
+		if not FileAccess.file_exists(path(track) + WANTED): continue
+		if ready(track): DirAccess.remove_absolute(path(track) + WANTED)
+		else: result.append(track)
+	return result
 
 ## Names every track to `downloads` and keeps all of Full Journey's coming while `access`
 ## answers true. `source` is a folder that stands in for the server.
@@ -77,6 +95,7 @@ static func attach(downloads: Node, access: Callable, source: String = local_fol
 		var name := str(row.file)
 		downloads.register(track, ROUTE + name, int(row.bytes), str(row.sha256), path(track), source.path_join(name) if not source.is_empty() else "", true, _open)
 	downloads.wanted.append(func() -> Array: return full_journey_tracks() if access.is_valid() and bool(access.call()) else [])
+	downloads.wanted.append(remembered)
 	if first: _sweep()
 
 static func local_folder() -> String:
@@ -87,4 +106,4 @@ static func _sweep() -> void:
 	if not dir_override.is_empty() or not DirAccess.dir_exists_absolute(dir()): return
 	var named: Array = Files.FILES.values().map(func(row: Dictionary) -> String: return str(row.file))
 	for file: String in DirAccess.get_files_at(dir()):
-		if not file in named: DirAccess.remove_absolute(dir().path_join(file))
+		if not file.trim_suffix(WANTED) in named: DirAccess.remove_absolute(dir().path_join(file))

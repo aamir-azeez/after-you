@@ -20,6 +20,8 @@ var toast: Toast
 var access: Callable
 ## () -> Reduce motion is on; kept the same way.
 var reduced: Callable
+## () -> Rect2: where the loading bar belongs on the screen up now (Home's island side).
+var area: Callable
 ## The loading bar, up before play and put away when a turn begins.
 var pop_up: DownloadToast
 
@@ -43,6 +45,7 @@ static func attach(downloads: Node, host_toast: Toast, full_journey: Callable, s
 		downloads.add_child(notice)
 		downloads.failed.connect(notice._failed)
 		downloads.arrived.connect(notice._arrived)
+		Connectivity.shared().changed.connect(notice._connectivity_changed)
 		notice.pop_up = DownloadToast.new()
 		notice.pop_up.theme = _font()
 		notice.add_child(notice.pop_up)
@@ -80,6 +83,7 @@ func _has_full_journey() -> bool:
 func _level_opened(place: String) -> void:
 	var tracks := LevelMusic.missing(LevelMusic.tracks(place))
 	if tracks.is_empty(): return
+	LevelMusic.remember(tracks)
 	# Opening a level is a tap: a failure there is told again.
 	_failure_told = false
 	_failure_pending = false
@@ -96,6 +100,7 @@ func _coming(line: String, tracks: Array[String], ahead: bool = true) -> void:
 func _show_coming(line: String, tracks: Array[String]) -> void:
 	pop_up.reduced_motion = _still
 	pop_up.keep_clear = toast.keep_clear if is_instance_valid(toast) else Callable()
+	pop_up.area = area
 	pop_up.follow_all(line, tracks, PlayerCopy.RECORD_DOWNLOAD_BACKGROUND, get_parent())
 
 func _failed(id: String) -> void:
@@ -109,11 +114,17 @@ func _arrived(id: String) -> void:
 	_failure_told = false
 	_failure_pending = false
 
+## Back online everything is tried again: one that still fails says so again.
+func _connectivity_changed(online: bool) -> void:
+	if online: _failure_told = false
+
 func _retry() -> void:
 	_failure_told = false
 	var owned := _has_full_journey()
 	var tracks: Array[String] = []
 	if owned: tracks = LevelMusic.full_journey_tracks()
+	for track: String in LevelMusic.remembered():
+		if not track in tracks: tracks.append(track)
 	if is_instance_valid(_screen_node()) and "chapter_key" in _screen_node():
 		var here := LevelMusic.tracks(str(_screen_node().chapter_key))
 		tracks.assign(here + tracks.filter(func(track: String) -> bool: return not track in here))

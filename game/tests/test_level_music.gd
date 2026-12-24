@@ -51,6 +51,9 @@ func _run() -> void:
 	await _all_of_it_then_offline()
 	await _guest()
 	await _missing_and_failing()
+	await _tried_again()
+	await _after_a_restart()
+	await _back_online_and_damaged()
 	await _connection_lost_halfway()
 	await _during_play()
 	await _free_levels()
@@ -110,8 +113,13 @@ func _clear() -> void:
 	DirAccess.make_dir_recursive_absolute(LevelMusic.dir())
 	for file: String in DirAccess.get_files_at(LevelMusic.dir()): DirAccess.remove_absolute(LevelMusic.dir().path_join(file))
 
-func _node() -> Node:
-	_clear()
+## `fresh` false is the next start of the app: the files on the phone stay.
+func _node(fresh: bool = true) -> Node:
+	if fresh: _clear()
+	else:
+		FileDownloads._tries.clear()
+		FileDownloads._given_up.clear()
+		LevelMusic._streams.clear()
 	var node: Node = FileDownloads.new()
 	root.add_child(node)
 	node.base_url = "https://music.example.test"
@@ -194,6 +202,9 @@ func _ways_in() -> void:
 		await _frames()
 		_check(app._full_journey_access() and LevelMusic.full_journey_tracks().all(func(track: String) -> bool: return node.coming(track)) and asked.size() == 1, "%s starts every level's music, one at a time" % way[0])
 		_check(_bar() == PlayerCopy.LEVEL_MUSIC_ALL_DOWNLOADING and Notice.current.pop_up._ids.size() == 12, "%s: the player is told, with one bar over all of it" % way[0])
+		var card: Rect2 = Notice.current.pop_up.card.get_global_rect()
+		var island: Rect2 = app._home_island_area()
+		_check(island.position.x >= 480.0 and island.encloses(card) and absf(card.get_center().x - island.get_center().x) <= 1.0, "%s: on Home the bar is centred over the island, clear of the menu: %s in %s" % [way[0], card, island])
 	await _forget(app, node)
 	PlatformSupport.override_platform = ""
 	app.queue_free()
@@ -301,6 +312,83 @@ func _missing_and_failing() -> void:
 	_check(await _until(func() -> bool: return _toast() == PlayerCopy.LEVEL_MUSIC_FAILED) and asked.is_empty(), "Offline, opening the level says it did not download")
 	Connectivity.shared().force(true)
 	_check(await _until(func() -> bool: return LevelMusic.ready("a-house-for-two") and LevelMusic.ready("a-house-for-two-2")), "Back online it comes down")
+	probe.queue_free()
+	await _done(node)
+
+## A level screen that asks for its music and hears it did not come; its notice is left alone.
+func _fail_to_get(place: String) -> void:
+	var probe := _soundscape(place)
+	_check(await _until(func() -> bool: return _toast() == PlayerCopy.LEVEL_MUSIC_FAILED), place + ": said it did not download")
+	_check(probe.music_path.is_empty(), place + ": silent meanwhile")
+	Notice.current._own.dismiss()
+	probe.queue_free()
+	await _frames()
+
+func _tried_again() -> void:
+	var node := _node()
+	says = {"long-way-home": "gone", "long-way-home-2": "gone"}
+	await _fail_to_get("long-way-home@3")
+	var before := asked.size()
+	await _fail_to_get("long-way-home@3")
+	_check(asked.size() == before + 2, "Opening it again is one more try a track, and a second failure is said again: %s" % [asked])
+	says = {}
+	var probe := _soundscape("long-way-home@3")
+	_check(await _until(func() -> bool: return probe.music_path == Soundscape.MUSIC_DIR + "long-way-home.ogg" and probe._music_voice.playing), "Ignored, left and reopened: it downloads and plays")
+	_check(await _until(func() -> bool: return LevelMusic.remembered().is_empty()), "Nothing is left wanted")
+	probe.queue_free()
+	await _done(node)
+
+## A guest's level (no Full Journey) is wanted again at the next start.
+func _after_a_restart() -> void:
+	var node := _node()
+	says = {"rolling-home": "gone", "rolling-home-2": "gone"}
+	await _fail_to_get("rolling-home@2")
+	await _done(node)
+	says = {}
+	asked = []
+	node = _node(false)
+	node.scan()
+	_check(await _until(func() -> bool: return LevelMusic.ready("rolling-home") and LevelMusic.ready("rolling-home-2")), "The next start fetches it with no tap")
+	var probe := _soundscape("rolling-home@2")
+	_check(probe.music_path == Soundscape.MUSIC_DIR + "rolling-home.ogg" and asked == ["rolling-home", "rolling-home-2"], "And the level plays it, asked once: %s" % [asked])
+	probe.queue_free()
+	await _done(node)
+
+func _back_online_and_damaged() -> void:
+	# A file given up on is asked for again when the phone comes back.
+	var node := _node()
+	says = {"conservatory": "gone", "conservatory-2": "gone"}
+	await _fail_to_get("conservatory@2")
+	says = {}
+	Connectivity.shared().force(false)
+	Connectivity.shared().force(true)
+	_check(await _until(func() -> bool: return LevelMusic.ready("conservatory") and LevelMusic.ready("conservatory-2")), "Back online it is tried again by itself")
+	await _done(node)
+
+	# In a solo level Main and its probe are gone: the download finds the server itself.
+	node = _node()
+	node.busy = func() -> bool: return true
+	Connectivity.shared().force(false)
+	says = {"conservatory": "away", "conservatory-2": "away"}
+	var probe := _soundscape("conservatory@2")
+	_check(await _until(func() -> bool: return _toast() == PlayerCopy.LEVEL_MUSIC_FAILED), "Offline in a level, it is said")
+	says = {}
+	node._retry_in = 0.0
+	_check(await _until(func() -> bool: return not probe.music_path.is_empty()), "Back online mid-level it arrives and plays")
+	probe.queue_free()
+	await _done(node)
+	Connectivity.shared().force(true)
+
+	# The right size and damaged: removed and fetched again, and the level up now plays it.
+	node = _node()
+	var bytes := FileAccess.get_file_as_bytes(served.path_join(str(Files.FILES["conservatory"].file)))
+	bytes[bytes.size() / 2] ^= 0xff
+	DirAccess.make_dir_recursive_absolute(LevelMusic.dir())
+	var file := FileAccess.open(LevelMusic.path("conservatory"), FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+	probe = _soundscape("conservatory@2")
+	_check(await _until(func() -> bool: return probe.music_path == Soundscape.MUSIC_DIR + "conservatory.ogg") and "conservatory" in asked and FileAccess.get_sha256(LevelMusic.path("conservatory")) == Files.FILES["conservatory"].sha256, "A damaged file is fetched again and plays")
 	probe.queue_free()
 	await _done(node)
 

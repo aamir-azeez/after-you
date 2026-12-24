@@ -969,7 +969,14 @@ func _music_hushed() -> bool:
 func _load_music(path: String) -> AudioStream:
 	if RecordDownloads.is_path(path): return RecordDownloads.stream(path)
 	var track := downloaded_track(path)
-	if not track.is_empty(): return LevelMusic.stream(track)
+	if not track.is_empty():
+		var there := LevelMusic.ready(track)
+		var stream := LevelMusic.stream(track)
+		# A damaged file was just removed: the level asks for it again.
+		if there and stream == null and not LevelMusic.ready(track):
+			_music_asked = ""
+			_sync_music.call_deferred()
+		return stream
 	return LazyScripts.fetch(path) as AudioStream if ResourceLoader.exists(path) else null
 
 ## The download a music path names (services/level_music.gd), "" for a track in the app.

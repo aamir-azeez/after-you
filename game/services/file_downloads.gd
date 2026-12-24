@@ -7,7 +7,8 @@ extends Node
 ## on a worker thread, so none of that lands on a frame. The app's node sits under the root
 ## and outlives Main, so a download carries on into a level (shared()). A file that is missing or wrong on the server is
 ## not asked for again by itself until the next start; an unreached server or a failed
-## write is tried again later, and at once when back online. A tap tries again either way.
+## write is tried again later. Everything is tried again at once when back online. A tap
+## (opening a level is one) tries again either way.
 const Connectivity = preload("res://services/connectivity.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 
@@ -77,6 +78,14 @@ static func local_folder(folder: String, beside: String) -> String:
 		if DirAccess.dir_exists_absolute(path): return path
 	return ""
 
+## The music in a downloaded file, or null. One whose bytes are no longer the ones that
+## landed is removed, so it counts as missing and is asked for again.
+static func open_music(file: String, sha256: String) -> AudioStream:
+	if not FileAccess.file_exists(file): return null
+	if FileAccess.get_sha256(file) == sha256: return AudioStreamOggVorbis.load_from_file(file)
+	DirAccess.remove_absolute(file)
+	return null
+
 ## Names a file: `route` on the server ("/records/x.ogg"), where it lands, and a file on this
 ## disk that stands in for the server ("" for the server; the editor's and the test build's).
 ## `during_play` files also come down while a level is on screen; `warm` (path) then opens
@@ -130,12 +139,11 @@ func ask_all(ids: Array, ahead: bool = true) -> State:
 		if _needs_server(id) and not Connectivity.shared().online(): offline = true
 	if ahead: lacking.reverse()
 	for id: String in lacking: want(id, ahead)
-	if offline:
-		Connectivity.shared().check_now()
-		return State.OFFLINE
-	_retry_in = 0.0
-	_pump()
-	return State.LOADING
+	if offline: Connectivity.shared().check_now()
+	if not offline or _asks_itself():
+		_retry_in = 0.0
+		_pump()
+	return State.OFFLINE if offline else State.LOADING
 
 ## Queues a registered file that is not on the phone.
 func want(id: String, first: bool = false) -> void:
@@ -163,7 +171,16 @@ func scan() -> void:
 			for id: Variant in list.call(): want(str(id))
 
 func _connectivity_changed(online: bool) -> void:
-	if online: _retry_in = 0.0
+	if not online: return
+	_given_up.clear()
+	_tries.clear()
+	_retry_in = 0.0
+	scan()
+
+## A level has taken Main's place, and Main's probe with it: nothing else would notice the
+## server is back, so while offline the download itself asks, at the retry pace.
+func _asks_itself() -> bool:
+	return _is_busy() and not Connectivity.shared().probe.is_valid()
 
 func _is_busy() -> bool:
 	return busy.is_valid() and bool(busy.call())
@@ -181,7 +198,7 @@ func _pump() -> void:
 	if not _active.is_empty() or _queue.is_empty() or _retry_in > 0.0: return
 	for id: String in _queue:
 		if _blocked(id): continue
-		if _needs_server(id) and (base_url.is_empty() or not Connectivity.shared().online()): return
+		if _needs_server(id) and (base_url.is_empty() or not (Connectivity.shared().online() or _asks_itself())): return
 		_queue.erase(id)
 		_fetch(id)
 		return

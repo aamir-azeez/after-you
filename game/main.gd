@@ -2422,8 +2422,19 @@ func _start_downloads() -> void:
 	_start_level_music.call_deferred(downloads)
 
 func _start_level_music(downloads: Node) -> void:
-	LevelMusicNotice.attach(downloads, toast, _full_journey_access).reduced = func() -> bool: return bool(saves.data.settings.get("reduced_motion", false))
+	var notice := LevelMusicNotice.attach(downloads, toast, _full_journey_access)
+	notice.reduced = func() -> bool: return bool(saves.data.settings.get("reduced_motion", false))
+	notice.area = _home_island_area
 	downloads.scan()
+
+## Home's island side, under its top row of buttons: where the download bar sits. Empty
+## on any other screen.
+func _home_island_area() -> Rect2:
+	if mode != "home" or not is_instance_valid(home_menu_view) or not is_instance_valid(home_stage_view) or friends_flow.is_open() or duels_flow.is_open(): return Rect2()
+	var safe := SafeArea.rect(get_viewport())
+	var left: float = home_menu_view.global_position.x + UiTokens.HOME_PANEL_WIDTH
+	var top: float = home_stage_view.header_bottom()
+	return Rect2(left, top, safe.end.x - left, safe.end.y - top)
 
 func _download_arrived(id: String) -> void:
 	soundscape.refresh_music()

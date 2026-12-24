@@ -365,6 +365,10 @@ static func _fit_pill(button: Button) -> void:
 ## the header actions it keeps clear of, and the size, visibility and text of the
 ## controls it places. Equal to the last layout's means placing them again
 ## would change nothing.
+## The bottom of the top-left pill (Explore, or Back while exploring), in screen coordinates.
+func header_bottom() -> float:
+	return _explore_button.get_global_rect().end.y if is_instance_valid(_explore_button) else global_position.y + UiTokens.HOME_TOP
+
 func _layout_inputs() -> Array:
 	var inputs: Array = [size, global_position, zoom_target, _view().pan, _exploring, _hint.text]
 	for control: Control in [_reset, _explore_button, _explore_back, _react, _record_pill, _keepsake_box, _keepsake_content, _keepsake_count, _keepsake_status, _keepsake_title, _keepsake_variant_icons]:

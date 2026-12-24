@@ -21,6 +21,8 @@ const MIN_WIDTH := 420.0
 const MAX_WIDTH := 720.0
 ## Room left at the two sides of the header row for the page's title and balances.
 const SIDE_ROOM := 640.0
+## Room left at the two sides inside an area.
+const AREA_ROOM := 48.0
 const BUTTON_HEIGHT := 56.0
 
 ## The player put the pop-up away; the download goes on.
@@ -33,6 +35,9 @@ var progress_of: Callable
 var theme: Theme
 ## As the pop-up's own (presentation/toast.gd keep_clear): the card sits just below this rect.
 var keep_clear: Callable
+## () -> Rect2: the part of the screen it centres in and sits at the top of, when not the
+## whole safe width (Home: the island beside the menu). An empty rect means the whole.
+var area: Callable
 var reduced_motion := false
 ## Built while up.
 var card: PanelContainer
@@ -177,7 +182,12 @@ func _put_away() -> void:
 func _place() -> void:
 	if not is_inside_tree() or not is_instance_valid(card): return
 	var safe := SafeArea.rect(get_viewport())
-	var width := clampf(safe.size.x - SIDE_ROOM, minf(MIN_WIDTH, safe.size.x), MAX_WIDTH)
+	var side_room := SIDE_ROOM
+	var room: Variant = area.call() if area.is_valid() else null
+	if room is Rect2 and room.has_area():
+		safe = safe.intersection(room)
+		side_room = AREA_ROOM
+	var width := clampf(safe.size.x - side_room, minf(MIN_WIDTH, safe.size.x), MAX_WIDTH)
 	card.size = Vector2(width, 0.0)
 	card.position = Vector2(safe.position.x + roundf((safe.size.x - width) * 0.5), safe.position.y + TOP)
 	var clear: Variant = keep_clear.call() if keep_clear.is_valid() else null
@@ -192,4 +202,4 @@ func _update_bar() -> void:
 
 func _process(_delta: float) -> void:
 	_update_bar()
-	if keep_clear.is_valid(): _place()
+	if keep_clear.is_valid() or area.is_valid(): _place()

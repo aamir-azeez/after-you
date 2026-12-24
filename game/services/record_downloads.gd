@@ -32,7 +32,9 @@ static var _stream: AudioStream
 static func stream(file: String) -> AudioStream:
 	if file == _stream_path and _stream != null: return _stream
 	if not FileAccess.file_exists(file): return null
-	var loaded := AudioStreamOggVorbis.load_from_file(file)
+	var loaded: AudioStream = null
+	for row: Dictionary in RecordFiles.FILES.values():
+		if str(row.file) == file.get_file(): loaded = FileDownloads.open_music(file, str(row.sha256))
 	if loaded == null: return null
 	_stream_path = file
 	_stream = loaded

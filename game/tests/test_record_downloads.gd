@@ -39,6 +39,7 @@ func _run() -> void:
 	await _bad_files()
 	await _unreached_and_offline()
 	await _turns_and_one_at_a_time()
+	await _tried_again_by_itself()
 	await _over_http()
 	Connectivity.use_shared(null)
 	for file: String in DirAccess.get_files_at(RecordDownloads.dir()): DirAccess.remove_absolute(RecordDownloads.dir().path_join(file))
@@ -182,6 +183,43 @@ func _turns_and_one_at_a_time() -> void:
 	release.emit()
 	for i in 3: await process_frame
 	_check(RecordDownloads.ready("little_boat"), "Both land")
+	await _done(node)
+
+## A failure nobody answered: the next start and coming back online try again, and a
+## damaged file is replaced.
+func _tried_again_by_itself() -> void:
+	var owned := func() -> Array: return ["night_porch"]
+	DirAccess.remove_absolute(RecordDownloads.path("night_porch"))
+	var node := _downloads()
+	node.wanted.append(owned)
+	says["night_porch"] = "gone"
+	node.scan()
+	for i in 4: await process_frame
+	Connectivity.shared().force(false)
+	says = {}
+	Connectivity.shared().force(true)
+	for i in 4: await process_frame
+	_check(asked.size() == 2 and RecordDownloads.ready("night_porch"), "Back online a file given up on is tried again")
+	await _done(node)
+	DirAccess.remove_absolute(RecordDownloads.path("night_porch"))
+	node = _downloads()
+	node.wanted.append(owned)
+	node.scan()
+	for i in 4: await process_frame
+	_check(RecordDownloads.ready("night_porch"), "The next start fetches an owned record by itself")
+	await _done(node)
+	var bytes := FileAccess.get_file_as_bytes(RecordDownloads.path("night_porch"))
+	bytes[bytes.size() / 2] ^= 0xff
+	var file := FileAccess.open(RecordDownloads.path("night_porch"), FileAccess.WRITE)
+	file.store_buffer(bytes)
+	file.close()
+	RecordDownloads._stream_path = ""
+	node = _downloads()
+	node.wanted.append(owned)
+	_check(RecordDownloads.stream(RecordDownloads.path("night_porch")) == null and not RecordDownloads.ready("night_porch"), "A damaged record is removed")
+	node.scan()
+	for i in 4: await process_frame
+	_check(RecordDownloads.stream(RecordDownloads.path("night_porch")) != null, "And fetched again")
 	await _done(node)
 
 ## The real transport against a server on this machine.
