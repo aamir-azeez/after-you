@@ -37,7 +37,7 @@ static func source() -> Dictionary:
 			{"id": "tall-spoon", "surface_id": "stand", "position_cm": [860, -350], "height_cm": STAND},
 			{"id": "icing-spot", "surface_id": "icing", "position_cm": [1850, -390], "height_cm": ICING}],
 		"islands": [
-			{"id": "cloth", "rect_cm": [0, 0, 720, 420], "height_cm": 0}, {"id": "stand", "rect_cm": [760, -440, 1500, -20], "height_cm": STAND},
+			{"id": "cloth", "rect_cm": [0, 0, 720, 420], "height_cm": 0}, {"id": "stand", "rect_cm": [720, -440, 1500, -20], "height_cm": STAND},
 			{"id": "cake", "rect_cm": [1680, -260, 2260, -20], "height_cm": CAKE}, {"id": "icing", "rect_cm": [1680, -560, 2260, -260], "height_cm": ICING}],
 		"bridges": [
 			_stop("biscuit-low", CUP, "cloth", "stand", 70), _stop("biscuit-high", CUP, "cloth", "stand", 225),
@@ -71,8 +71,8 @@ static func _cup(id: String, stops: String, pours: Dictionary) -> Dictionary:
 const ROUTE := {
 	# One sits on the biscuit, the other pours, gets on in turn, and the first ties the pot over from the stand.
 	POUR: {"turns": [
-		[["walk", [560, 60]], ["jump", [640, -70], "biscuit-low"]],
-		[["walk", [120, 270]], ["wait", 190], ["walk", [380, 200]], ["walk", [560, 60]], ["jump", [610, -70], "biscuit-low"]],
+		[["walk", [600, 116]], ["jump", [640, -70], "biscuit-low"]],
+		[["walk", [120, 270]], ["wait", 190], ["walk", [380, 200]], ["walk", [600, 116]], ["jump", [610, -70], "biscuit-low"]],
 		[["until_height", 225], ["jump", [830, -120], "stand"], ["walk", [1140, -300]], ["wait", 60], ["tap"], ["walk", [992, -190]]],
 		[["until_height", 225], ["jump", [830, -120], "stand"], ["walk", [928, -190]]],
 	]},
@@ -91,7 +91,7 @@ const ALSO := {
 	POUR: [{"name": "the sugar tower", "turns": [
 		[["walk", [385, 130]], ["jump", [385, 57], "on:sugar"], ["jump", [525, 57], "on:sugar-box"]],
 		[["walk", [385, 130]], ["jump", [385, 57], "on:sugar"], ["jump", [460, 57], "on:sugar-box"], ["jump", [525, 57], "on:p0"], ["jump", [810, -70], "stand"], ["walk", [1140, -300]], ["tap"], ["walk", [928, -190]]],
-		[["until_height", 170], ["wait", 60], ["jump", [640, -70], "biscuit-high"], ["jump", [830, -120], "stand"], ["walk", [992, -190]]],
+		[["before_end", 0], ["wait", 50], ["jump", [640, -70], "biscuit-high"], ["jump", [830, -120], "stand"], ["walk", [992, -190]]],
 	]}],
 	# The friend pours for the cherry and is fetched up after it.
 	CHERRY: [{"name": "the cherry goes first", "turns": [
