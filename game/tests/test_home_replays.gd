@@ -2,7 +2,6 @@ extends "res://tests/test_replay_loading_feedback.gd"
 ## The Replays page as a player uses it, solo and Together, on the real Main:
 ## many attempts of one level, a part removed, a tap while the list is still
 ## checked, coming back from a replay, and rooms that arrive, empty or fail.
-const PlayerCopy = preload("res://presentation/player_copy.gd")
 const LeaveRoute = preload("res://services/leave_route.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
 const SoloReplayLaunch = preload("res://services/solo_replay_launch.gd")
