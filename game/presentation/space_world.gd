@@ -4,6 +4,7 @@ extends "res://presentation/journey_world.gd"
 ## lands on gives a little. A level's dressing says how all of it looks under "space". Everything here is presentation.
 const Models = preload("res://presentation/kit/models.gd")
 const Kit = preload("res://content/space/kit.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const FogMarshEnding = preload("res://content/endings/fog_marsh.gd")
 const ROCKET := "res://assets/models/marsh_rocket.glb"
 const ROCKET_SCALE := 0.3
@@ -197,6 +198,7 @@ func _build_own() -> void:
 			_:
 				var prop := _loose(spec.merged({"at": [0, 0], "y": 0, "whole": true}, true), root, 0.0, true)
 				if prop != null: _lively.append_array(Lively.found(prop))
+				if SpaceSet.row(str(spec.kind)).has("airy"): root.set_meta("airy", true)
 		if due != 0: continue
 		_flown.append({"node": root, "from": top if up else top + ALOFT, "to": top + ALOFT if up else top, "left": 1.0, "waits": true})
 		root.position.y = _flown[-1].from

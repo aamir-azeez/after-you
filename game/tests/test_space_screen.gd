@@ -62,6 +62,10 @@ func _level(key: String) -> void:
 				game.world._process(1.0 / 30.0)
 			game._update_hud(game.sim.snapshot())
 		_check(game.sim.complete, "Its ROUTE ends %s on the screen" % stage_id)
+		# The scenery folds over real frames, which the ROUTE above played through in none.
+		while game.world.scenery_folding():
+			game.world._process(0.0)
+			await process_frame
 		_budget(game, stage_id)
 	game.queue_free()
 	await process_frame
