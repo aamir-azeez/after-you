@@ -5,6 +5,9 @@ const Space = preload("res://content/space/levels.gd")
 const Low = preload("res://core/physical/low_gravity.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const KEY := "space-02@1"
+const Reach = preload("res://tests/space/reach.gd")
+var _tried: Dictionary = {}
+
 func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	var level := Registry.definition(KEY)
@@ -23,6 +26,7 @@ func _run() -> void:
 			for step: Array in turns[index]:
 				var problem := Play.steps(sim, [step])
 				_say(sim, JSON.stringify(step), problem)
+				_break(sim, str(stage.id), index)
 			for _tick in range(3000):
 				if sim.finished or (index < turns.size() - 1 and (index == 0 or sim.can_pass())): break
 				sim.step({})
@@ -37,6 +41,20 @@ func _run() -> void:
 			begin = derived.checkpoint
 	print("SPACE TRACE: done")
 	quit(1)
+## Where each pip gets by jumping, off a head too, with each piece as it stands now.
+func _break(sim: RefCounted, stage: String, index: int) -> void:
+	if sim.finished: return
+	var open: Array = sim._routes.keys().filter(func(id: Variant) -> bool: return bool(sim._routes[id]))
+	for slot: String in ["p0", "p1"]:
+		var at := "%s %s %s from %s" % [stage, open, slot, sim._players[slot].surface_id]
+		if _tried.has(at): continue
+		_tried[at] = true
+		var found := {}
+		for boost: bool in [false, true]:
+			var got: Dictionary = Reach.reach(sim, slot, 90, 8, Reach.HABITS.slice(0, 3), boost)
+			found["head" if boost else "alone"] = got.surfaces.keys()
+		print("BREAK %s: alone %s | off a head %s" % [at, found.alone, found.head.filter(func(id: String) -> bool: return id not in found.alone)])
+
 func _say(sim: RefCounted, what: String, problem: String) -> void:
 	var a := Low.actual(sim, "p0")
 	var b := Low.actual(sim, "p1")

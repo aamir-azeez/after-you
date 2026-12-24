@@ -75,7 +75,7 @@ static func source() -> Dictionary:
 				_basket("tall-basket", "tall", "far-pan", "roof-crank"),
 				{"block": "ring_bell", "id": "roof-lamp", "at": [2400, -260], "surface": "roof", "owner": "p1", "height": ROOF, "radius": 60, "plate": true, "when": {"item_id": "lantern", "carried": true}}]},
 			{"id": MOON, "floors": ["roof", "jetty", "moon", "step"],
-				"throws": [{"id": "moon-throw", "mark": {"position_cm": [2920, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 80, "catch_cm": 90}],
+				"throws": [{"id": "moon-throw", "mark": {"position_cm": [2920, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 86, "catch_cm": 90}],
 				"blocks": [
 				{"block": "pad", "id": "jetty-crank", "at": [2950, -400], "surface": "jetty", "owner": "p0", "height": JETTY, "style": "crank"},
 				{"block": "pad", "id": "moon-crank", "at": [3760, -390], "surface": "moon", "owner": "p1", "height": MOON_TOP, "style": "crank"},
@@ -225,7 +225,7 @@ const ENDING := {
 		{"do": "prop", "id": "jar", "squash": 1.0, "time": 0.4, "ease": "back"},
 		{"do": "prop", "id": "lid", "to": [0.6, 11.0, 2.4], "spin": 700, "time": 1.3, "ease": "out"},
 		{"do": "sound", "cue": "ending_fizz"},
-		{"do": "camera", "frame": [[-3.4, 0.0, 2.5], [3.4, 4.6, 0.5]], "margin": 0.4, "time": 1.3, "ease": "out"},
+		{"do": "camera", "frame": [[-3.6, -0.9, 3.6], [3.8, 4.6, 0.5]], "margin": 0.4, "time": 1.3, "ease": "out"},
 		{"do": "prop", "id": "pickle_0", "show": true, "to": [-3.2, 2.4, 3.2], "scale": 2.2, "spin": 24, "time": 1.5, "ease": "out"},
 		{"do": "prop", "id": "pickle_1", "show": true, "to": [3.4, 3.0, 2.8], "scale": 2.6, "spin": -31, "time": 1.6, "ease": "out"},
 		{"do": "prop", "id": "pickle_2", "show": true, "to": [-1.6, 4.4, 1.4], "scale": 2.0, "spin": 38, "time": 1.7, "ease": "out"},
