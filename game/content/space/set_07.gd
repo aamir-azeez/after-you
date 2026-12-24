@@ -26,12 +26,12 @@ const KINDS := {
 	"07_rail": {"half": Vector3(0.72, 0.15, 1.4), "goal": {"back": 0.78, "sign": 1.75}, "parts": ["towel_rail"]},
 	"07_hook": {"half": Vector3(0.32, 0.36, 1.62), "goal": {"back": 0.72, "sign": 1.95}, "parts": ["hook"]},
 	# The boxes the treat tower is (the level's obstacles) and what the raised floors stand on.
-	"07_treat_tin": {"half": Vector3(0.35, 0.33, 0.85), "solid": [], "parts": ["treat_tin"]},
-	"07_treat_box": {"half": Vector3(0.63, 0.37, 1.7), "solid": [], "parts": ["treat_box"]},
+	"07_treat_tin": {"half": Vector3(0.36, 0.40, 0.87), "solid": [], "parts": ["treat_tin"]},
+	"07_treat_box": {"half": Vector3(0.64, 0.45, 1.72), "solid": [], "parts": ["treat_box"]},
 	"07_stool": {"half": Vector3(0.4, 0.4, 0.02), "solid": [], "parts": ["stool_legs"]},
 	"07_towels": {"half": Vector3(0.4, 0.4, 0.02), "solid": [], "parts": ["towel_pile"]},
 	# To poke: bubbles burst, the dish spins, the sponge squashes, the duck hops off.
-	"07_bubbles": {"half": Vector3(0.4, 0.3, 1.0), "solid": [], "parts": [
+	"07_bubbles": {"half": Vector3(0.45, 0.32, 1.1), "solid": [], "parts": [{"part": "suds", "size": 0.5, "at": [0.04, 0, 0.04]},
 		{"part": "bubble", "at": [-0.22, 0.62, 0.05], "glass": true, "how": POP, "kids": {"Shine": {"part": "shine"}}},
 		{"part": "bubble", "at": [0.2, 0.92, -0.05], "size": 0.75, "glass": true, "how": {"move": "pop", "reach": 0.09, "near": 0.7, "again": 3.6, "phase": 1.3}, "kids": {"Shine": {"part": "shine"}}},
 		{"part": "bubble", "at": [0.3, 0.36, 0.12], "size": 0.55, "glass": true, "how": {"move": "pop", "reach": 0.05, "near": 0.45, "again": 3.6, "phase": 2.9}, "kids": {"Shine": {"part": "shine"}}}]},

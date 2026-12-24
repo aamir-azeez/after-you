@@ -15,6 +15,7 @@ const Set = preload("res://content/space/set_07.gd")
 const TITLE := "Bath Day"
 const SUMMARY := "She rolled in something. You have soap."
 const COMPLETION := "She's clean. You're not."
+const ENDING := "bath_day"
 const RINSE := "just-a-rinse"
 const EARS := "behind-the-ears"
 const STAGES := {
@@ -115,10 +116,9 @@ static var DATA := Kit.dressing({
 	"far": {"landmark": {"model": Set.MODEL, "colors": Set.COLORS, "parts": DOG, "moves": HER_EARS + [HER_EAR], "at": [0.30, 0.20], "size": 0.62, "share": 0.05, "haze": 0.06, "tilt": [10, -8, 0],
 		"stages": {
 			RINSE: {"won": {"parts": DOG + ["dog_stripe"]}},
-			EARS: {"parts": DOG + ["dog_stripe"], "at": [-0.30, 0.16], "size": 0.80, "tilt": [10, 10, 0], "won": {"moves": HER_EARS + [{"parts": ["dog_ear_clean"], "how": "sway", "at": [0.88, 1.6, 0], "angle": -5.0, "rate": 0.9}]}}}}},
+			EARS: {"parts": DOG + ["dog_stripe"], "at": [-0.30, 0.16], "size": 0.80, "tilt": [10, 10, 0], "won": {"moves": HER_EARS + [{"parts": ["dog_ear_clean"], "how": "sway", "at": [0.88, 1.6, 0], "angle": -5.0, "rate": 0.9}], "ducks": true}}}}},
 	"props": {
 		"*": [
-			{"kind": "07_stool", "at": [1110, -230], "surface": "stool"},
 			{"kind": "07_shampoo", "at": [1030, -396], "surface": "stool", "rot": -14},
 			{"kind": "07_dish", "at": [1040, -80], "surface": "stool"},
 			{"kind": "07_suds", "at": [930, -52], "surface": "stool", "size": 0.8},
@@ -130,10 +130,10 @@ static var DATA := Kit.dressing({
 			{"kind": "07_print", "at": [420, 205], "surface": "lawn", "rot": 60}, {"kind": "07_sponge", "at": [655, 356], "surface": "lawn", "rot": -20}, {"kind": "07_duck", "at": [640, 226], "surface": "lawn", "rot": -30},
 			{"kind": "07_suds", "at": [566, 34], "surface": "lawn", "size": 0.7}, {"kind": "07_bubbles", "at": [250, 160], "surface": "lawn"}, {"kind": "07_bubbles", "at": [560, 300], "surface": "lawn"}],
 		EARS: [
-			{"kind": "07_towels", "at": [1970, -140], "surface": "towels"}, {"kind": "07_duck", "at": [2180, -70], "surface": "towels", "rot": -40},
+			{"kind": "07_duck", "at": [2180, -70], "surface": "towels", "rot": -40},
 			{"kind": "07_bubbles", "at": [2000, -80], "surface": "towels"}, {"kind": "07_shampoo", "at": [1730, -508], "surface": "shelf", "size": 0.7, "color": "f08f86", "rot": 12},
 			{"kind": "07_suds", "at": [2206, -310], "surface": "shelf"}, {"kind": "07_sponge", "at": [1330, -396], "surface": "stool", "rot": 24}]},
-	"space": {"drift": [
+	"space": {"builds": [{"kind": "07_stool", "at": [1110, -230], "surface": "stool"}, {"kind": "07_towels", "at": [1970, -140], "surface": "towels"}], "drift": [
 		{"props": [{"kind": "07_bubbles", "at": [0, 0], "size": 2.6}], "at": [-1.6, 0.4, 3.0], "bob": 0.3, "slide": [0.05, 0]},
 		{"props": [{"kind": "07_bubbles", "at": [0, 0], "size": 3.4}], "at": [9.6, 0.2, 2.6], "bob": 0.35, "slide": [0.04, 0]},
 		{"props": [{"kind": "07_duck", "at": [0, 0], "size": 1.4}], "at": [5.0, -1.2, 5.6], "bob": 0.16, "turn": 0.3},

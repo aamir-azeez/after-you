@@ -119,7 +119,7 @@ static func _loose(spec: Dictionary, parent: Node3D, height: float, lit: bool) -
 ## them laid out from the floors, the same every time.
 func _build_rocks() -> void:
 	var rocks: Array = dressing.get("space", {}).get("rocks", [])
-	if rocks.is_empty(): rocks = _ring()
+	if not dressing.get("space", {}).has("rocks"): rocks = _ring()
 	for index in range(rocks.size()):
 		var rock: Array = rocks[index]
 		var holder := Node3D.new()
@@ -168,9 +168,11 @@ func _lost() -> Array:
 
 func _build_own() -> void:
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
-		var top := 0.0
+		var top := NAN
 		for island: Dictionary in _ground():
 			if str(island.id) == str(spec.surface): top = float(island.height_cm) / 100.0
+		# Its floor is not on this stage.
+		if is_nan(top): continue
 		var root := Node3D.new()
 		root.name = str(spec.kind).to_pascal_case()
 		terrain.add_child(root)
@@ -179,6 +181,7 @@ func _build_own() -> void:
 		match str(spec.kind):
 			"rocket": _build_rocket(root)
 			"glasshouse": _build_glasshouse(root)
+			_: _loose({"kind": spec.kind, "at": [0, 0]}, root, 0.0, true)
 
 func _build_rocket(holder: Node3D) -> void:
 	var root := Node3D.new()

@@ -8,7 +8,7 @@ extends Node3D
 ##   {"kind": "windmill", "at": [0.45, 0.1], "size": 0.35, "haze": 0.4, "stages": {"last-hill": {"size": 0.7, "haze": 0.2}}}
 ## "moves" are parts of the same model that move on it: [{"parts", "how": "watch", "reach" (m)}], eyes that follow what the
 ## world says to look at (look_at_spot), or {"parts", "how": "sway", "at" [x, y, z] m its hinge, "axis", "angle" degrees}.
-## "won" {fields} is what it turns into as the stage is finished (win()), with a happy hop; "stages" can each have their own.
+## "won" {fields} is what it turns into as the stage is finished (win()), with a happy hop ("ducks": then drops out of sight, for an ending that has it close by); "stages" can each have their own.
 ## It always starts a stage exactly at "at" and never slides off the screen (HOLD).
 ##
 ## Everything is placed in screen heights round the camera, so a far thing keeps its size on screen at every zoom. Each is one
@@ -177,6 +177,7 @@ func advance(clock: float, camera: Camera3D) -> void:
 		if spec.has("drift"): at.x = fposmod(at.x + clock * float(spec.drift) + ROUND * 0.5, ROUND) - ROUND * 0.5
 		if spec.get("landmark", false):
 			var since := clock - _won_at
+			if spec.get("ducks", false): at.y -= 1.4 * smoothstep(0.9, 1.7, since)
 			if since < 3.0: at.y += 0.035 * absf(sin(since * 7.0)) * exp(-1.3 * since)
 			_move(thing, camera, middle + basis.x * at.x * tall + basis.y * at.y * tall, clock, passed)
 		var size := float(spec.get("size", 0.2)) * tall
@@ -232,7 +233,7 @@ static func release_cached() -> void:
 static func _mesh(spec: Dictionary) -> Mesh:
 	var shown := {}
 	for field: Variant in spec:
-		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden", "moves", "won"]: shown[field] = spec[field]
+		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden", "moves", "won", "ducks"]: shown[field] = spec[field]
 	return _kept(shown.duplicate(true), func() -> Mesh: return _bake(_built(shown)))
 
 ## The thing as the kit builds it, off the tree.

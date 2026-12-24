@@ -46,7 +46,8 @@ const SOLIDS := {
 const LINES := {"hedge": [18, 48], "stone_wall": [14, 30], "fence": [5, 37], "star_fence": [5, 40]}
 ## Walked through, over or under: nothing to stand on.
 const SOFT := ["flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass", "star_flowers", "crater", "moon_hen", "moth", "paper_plane", "leaf_bough"]
-## Kinds the space world builds itself (presentation/space_world.gd), listed under "space": {"builds"}.
+## Kinds the space world builds itself (presentation/space_world.gd), listed under "space": {"builds"}; a level set's kind may
+## stand there too: what holds a floor up from below, which no prop on a floor can be.
 const BUILDS := ["rocket", "glasshouse"]
 
 const DRESSING := {
