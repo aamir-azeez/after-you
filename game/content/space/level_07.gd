@@ -77,15 +77,15 @@ const ROUTE := {
 	RINSE: {"turns": [
 		[["walk", [600, 116]], ["walk", [660, -80]]],
 		[["walk", [80, 270]], ["wait", 100], ["walk", [380, 200]], ["walk", [590, 116]], ["walk", [600, -60]]],
-		[["until_height", 225], ["jump", [830, -120], "stool"], ["walk", [802, -222]], ["before_end", 0], ["tap"], ["walk", [1362, -190]]],
-		[["until_height", 225], ["jump", [830, -120], "stool"], ["walk", [1298, -190]]],
+		[["until_height", 225], ["jump", [830, -120], "stool"], ["walk", [802, -222]], ["before_end", 0], ["tap"], ["walk", [1298, -190]]],
+		[["until_height", 225], ["jump", [830, -120], "stool"], ["walk", [1345, -95]], ["walk", [1362, -190]]],
 	]},
 	# The bone pours for whoever threw it; the friend brings it up when the chain is pulled.
 	EARS: {"turns": [
 		[["walk", [1258, -108]], ["tap"], ["walk", [1430, -120]], ["tap"], ["walk", [1590, -170]], ["until_height", 550], ["walk", [1760, -150]]],
 		[["walk", [960, -290]], ["before_end", 0], ["walk", [818, -342]], ["tap"], ["walk", [1400, -170]], ["walk", [1590, -170]]],
-		[["walk", [1756, -186]], ["before_end", 0], ["tap"], ["jump", [1850, -320], "shelf"], ["walk", [2112, -470]]],
-		[["until_height", 550], ["walk", [1790, -110]], ["tap"], ["jump", [1850, -380], "shelf"], ["wait", 40], ["walk", [2030, -390]], ["tap"], ["walk", [2048, -470]]],
+		[["walk", [1756, -186]], ["before_end", 0], ["tap"], ["jump", [1850, -320], "shelf"], ["walk", [2048, -470]]],
+		[["until_height", 550], ["walk", [1790, -110]], ["tap"], ["jump", [1850, -380], "shelf"], ["wait", 40], ["walk", [2040, -390]], ["tap"], ["walk", [2120, -395]], ["walk", [2112, -470]]],
 	]},
 }
 
@@ -101,8 +101,8 @@ const ALSO := {
 	EARS: [{"name": "the bone goes first", "turns": [
 		[["walk", [1258, -108]], ["tap"], ["walk", [1400, -170]], ["walk", [1590, -170]]],
 		[["walk", [800, -350]], ["wait", 150], ["walk", [1400, -170]], ["walk", [1590, -170]]],
-		[["until_height", 550], ["walk", [1790, -110]], ["tap"], ["jump", [1850, -380], "shelf"], ["wait", 40], ["walk", [2040, -390]], ["tap"], ["walk", [2000, -290]], ["walk", [1900, -200]], ["walk", [1775, -192]], ["before_end", 0], ["tap"], ["jump", [1850, -320], "shelf"], ["walk", [2112, -470]]],
-		[["until_height", 550], ["jump", [1760, -330], "shelf"], ["walk", [2048, -470]]],
+		[["until_height", 550], ["walk", [1790, -110]], ["tap"], ["jump", [1850, -380], "shelf"], ["wait", 40], ["walk", [2040, -390]], ["tap"], ["walk", [2000, -290]], ["walk", [1900, -200]], ["walk", [1775, -192]], ["before_end", 0], ["tap"], ["jump", [1850, -320], "shelf"], ["walk", [2048, -470]]],
+		[["until_height", 550], ["jump", [1760, -330], "shelf"], ["walk", [2120, -390]], ["walk", [2112, -470]]],
 	]}],
 }
 
