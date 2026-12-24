@@ -198,7 +198,13 @@ func replace(mode: String, old_id: String, levels: Array) -> Dictionary:
 	var left := await leave(mode, old_id)
 	if not left.ok: return left
 	var joined := await join(mode, levels)
-	if not joined.ok and not old.is_empty(): await join(mode, old.levels)
+	if joined.ok or old.is_empty(): return joined
+	# A lost reply may still have joined the new set: only a list without it says to put the old queue back.
+	if int(joined.get("status", 0)) == 0:
+		var now := await read(mode)
+		if not now.ok: return joined
+		if entries(mode).any(func(item: Dictionary) -> bool: return _sorted(item.levels) == _sorted(levels)): return now
+	await join(mode, old.levels)
 	return joined
 
 func _ask(mode: String) -> int:

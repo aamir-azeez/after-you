@@ -184,6 +184,7 @@ func _run() -> void:
 	await _match_popup()
 	await _accept_from_alert()
 	await _join_after_a_lost_reply_and_leave()
+	await _replace_with_a_lost_reply()
 	_forget_seen()
 	DuelEnergy.use_shared(null)
 	print("AFTER YOU QUEUE: %d checks, %d failures" % [checks, failures])
@@ -874,4 +875,15 @@ func _join_after_a_lost_reply_and_leave() -> void:
 	await client.leave("friend", str(client.entries("friend")[0].entry_id))
 	await client.join("friend", ["a"])
 	_check(server.queues.friend.size() == 1 and client.entries("friend").size() == 1, "The next tap queues again: %s" % [server.queues.friend])
+	server.free()
+
+## Changing levels when the new join's reply is lost leaves one queue, not two.
+func _replace_with_a_lost_reply() -> void:
+	var server := Server.new()
+	root.add_child(server)
+	var client := QueueClient.new(server, ME)
+	await client.join("friend", ["a"])
+	server.lose_next_reply = true
+	var answer: Dictionary = await client.replace("friend", str(client.entries("friend")[0].entry_id), ["b"])
+	_check(answer.ok and server.queues.friend.size() == 1 and server.queues.friend[0].levels == ["b"] and server.energy == 6, "One queue with the new levels and one sprout spent: %s %d" % [server.queues.friend, server.energy])
 	server.free()
