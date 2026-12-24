@@ -174,6 +174,24 @@ func ride_seat(where: Callable, seat: Vector3, look: Vector3, at: float, time: f
 		node.set_ride_pose(u, Vector3.ZERO)
 	tween.tween_method(sit, 0.0, 1.0, minf(0.15, time)).set_delay(start + at)
 
+## Turns the carried pip from how it looks at `at` toward `toward` (the
+## keepsake's frame) over `time` seconds, the short way round, and holds it: from
+## here the ride says where it looks, not the way it is carried. Nothing under
+## Reduce motion.
+func turn_to(toward: Vector3, at: float, time: float) -> void:
+	if reduced or tween == null or rider == null or not rider.has_method(&"ride_heading"): return
+	var node := rider
+	var ahead: Vector3 = rider_frame.basis * toward
+	var from: Array[float] = []
+	var turn := func(u: float) -> void:
+		if not is_instance_valid(node): return
+		if from.is_empty():
+			var now: Vector3 = node.ride_heading()
+			from.append(atan2(now.x, now.z))
+		var yaw := lerp_angle(from[0], atan2(ahead.x, ahead.z), smoothstep(0.0, 1.0, u))
+		node.set_ride_facing(Vector3(sin(yaw), 0, cos(yaw)))
+	tween.tween_method(turn, 0.0, 1.0, maxf(time, 0.01)).set_delay(start + at)
+
 ## Calls the pip's own ride hook `method` (presentation/spirit_visual.gd:
 ## play_hop, play_carry_release) at `at`. Nothing without a rider that has it,
 ## and nothing under Reduce motion, where the pip simply lands.

@@ -151,8 +151,60 @@ func _run() -> void:
 				var start: Vector3 = way[0]
 				_check(not made.stay().has_point(Vector2(start.x, start.z)), "%s: an inside seat's path starts outside the stay, so it goes in through the door" % id)
 	await _close(home)
+	await _check_ride_facing(hard)
 	print("KEEPSAKE SEATS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## A carried pip faces the way it hops and never snaps round. The Rolling
+## Rail's climb, flight and hop out of the cup are checked frame by frame, any
+## other ride for walking on backwards; a turn may trail for a few frames. (In
+## the rail's car it looks down the track, whichever way the track takes it.)
+func _check_ride_facing(hard: Dictionary) -> void:
+	var home := await _home(hard)
+	var layer: Node3D = home.layer
+	var spirit: Node3D = home.world.actors.a
+	home.stage._explore_button.pressed.emit()
+	for id: String in layer._builders:
+		var area: Rect2 = layer._builders[id].trigger().get("area", Rect2())
+		if area.size == Vector2.ZERO or not layer.current_props().has(id): continue
+		var placed: Transform3D = layer.slot_transform(id)
+		spirit.position = placed * Vector3(area.get_center().x, 0, area.get_center().y)
+		spirit.reset_motion()
+		layer.select_id(id)
+		if not layer.play(id, spirit): continue
+		var rail := id == "rolling-home"
+		var tween: Tween = layer._play.tween
+		var back: Transform3D = (layer._play.anim.rider_frame as Transform3D).affine_inverse()
+		var last := spirit.position
+		var yaw := INF
+		var snap := 0.0
+		var run := 0
+		var longest := 0
+		var checked := 0
+		var frames := 0
+		while layer.riding() and frames < 900:
+			frames += 1
+			tween.custom_step(1.0 / 60.0)
+			if not layer.riding(): break
+			spirit.advance_carried(1.0 / 60.0, false)
+			var head: Vector3 = spirit.ride_heading()
+			if yaw != INF: snap = maxf(snap, absf(angle_difference(yaw, atan2(head.x, head.z))))
+			yaw = atan2(head.x, head.z)
+			var moved := Vector2(spirit.position.x - last.x, spirit.position.z - last.z)
+			last = spirit.position
+			var local := back * spirit.position
+			# Off the car: on the stair's side, past the track's reach, or out of the cup.
+			if moved.length() < 0.012 or (rail and local.x > -0.85 and local.x < 1.2): continue
+			checked += 1
+			var away := absf(rad_to_deg(moved.angle_to(Vector2(head.x, head.z))))
+			run = run + 1 if away > (50.0 if rail else 95.0) else 0
+			longest = maxi(longest, run)
+		if rail:
+			_check(checked > 40 and longest <= 4, "%s: the pip faces the way it hops, up the stair, off the car and out of the cup (%d frames, %d astray)" % [id, checked, longest])
+			_check(snap < deg_to_rad(30.0), "%s: and turns smoothly (%.0f degrees at most in a frame)" % [id, rad_to_deg(snap)])
+		else: _check(longest <= 5, "%s: the pip never hops on backwards (%d frames astray)" % [id, longest])
+		layer.stop_play()
+	await _close(home)
 
 func _home(hard: Dictionary) -> Dictionary:
 	Stage._retained_view.clear()

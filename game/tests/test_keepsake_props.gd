@@ -45,6 +45,12 @@ const TOTAL_MAX := 5.65
 ## every other keepsake keeps the first limits: a base beat of at most
 ## USUAL_BASE, a tap of USUAL_TOTAL.
 const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory", "rolling-home"]
+## The Rolling Rail's ride may run longer still: the pip turns at the stair, the
+## car keeps the speed its track gives it, the pip drops into the cup and hops
+## out, and the chain pulls the car home at an easy pace.
+const RAIL_BASE := 5.3
+const RAIL_TOTAL := 6.6
+const Rail = preload("res://presentation/keepsakes/rolling_rail.gd")
 const USUAL_BASE := 2.5
 const USUAL_TOTAL := 4.5
 var checks := 0
@@ -59,6 +65,7 @@ func _check(ok: bool, message: String) -> void:
 		push_error(message)
 
 func _run() -> void:
+	_check_rail_run()
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var warm: Array = GlWarmup.MATERIALS.map(func(key: Dictionary) -> Dictionary: return key)
@@ -83,8 +90,8 @@ func _run() -> void:
 		var total := 0.0
 		for beat: Dictionary in beats:
 			total += float(beat.time)
-			_check(float(beat.time) <= (Builder.BASE_MAX if beat.beat == "base" else Builder.UPGRADE_MAX), "%s's %s beat is short enough: %.2f" % [entry.id, beat.beat, beat.time])
-		_check(beats[0].beat == "base" and total + Builder.SETTLE <= TOTAL_MAX, "%s plays every upgrade and settles within %.1f s: %.2f" % [entry.id, TOTAL_MAX, total + Builder.SETTLE])
+			_check(float(beat.time) <= ((RAIL_BASE if entry.id == "rolling-home" else Builder.BASE_MAX) if beat.beat == "base" else Builder.UPGRADE_MAX), "%s's %s beat is short enough: %.2f" % [entry.id, beat.beat, beat.time])
+		_check(beats[0].beat == "base" and total + Builder.SETTLE <= (RAIL_TOTAL if entry.id == "rolling-home" else TOTAL_MAX), "%s plays every upgrade and settles within %.1f s: %.2f" % [entry.id, TOTAL_MAX, total + Builder.SETTLE])
 		if not entry.id in LONG_TAPS:
 			var bases: Array = [{}, full].map(func(state: Dictionary) -> float: return float(builder.beats(state)[0].time))
 			_check(bases.max() <= USUAL_BASE and total + Builder.SETTLE <= USUAL_TOTAL, "%s keeps the usual limits, a %.1f s base and a %.1f s tap: %s, %.2f" % [entry.id, USUAL_BASE, USUAL_TOTAL, bases, total + Builder.SETTLE])
@@ -114,6 +121,34 @@ func _run() -> void:
 	stage.free()
 	print("KEEPSAKE PROPS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## The Rolling Rail's one run: both axles stay on the rails all the way, the car
+## never takes the loop's top too slowly to hold on, and the pip leaves from
+## where it sits and comes down in the cup.
+func _check_rail_run() -> void:
+	for hard: bool in [false, true]:
+		var run: Dictionary = Rail._run(hard)
+		var points: Array = run.points
+		var astray := 0.0
+		var top := 0.0
+		var top_speed := INF
+		for index in range(Rail.SPEED_STEPS):
+			var pose: Transform3D = Rail._pose(points, Rail.REST_AT + (index + 0.5) * float(run.step))
+			if pose.origin.y > top:
+				top = pose.origin.y
+				top_speed = run.squared[index]
+			for axle: float in [Rail.AXLE, -Rail.AXLE]:
+				var wheel := pose * Vector3(axle, 0.093, 0)
+				var nearest := INF
+				for leg in range(1, points.size()):
+					nearest = minf(nearest, wheel.distance_to(Geometry3D.get_closest_point_to_segment(wheel, points[leg - 1], points[leg])))
+				astray = maxf(astray, absf(nearest - 0.093))
+		_check(astray < 0.025, "Rolling Rail (hard %s): the wheels stay on the rails (%.3f m)" % [hard, astray])
+		if hard: _check(top_speed >= Rail.GRAVITY * 0.85, "and it takes the loop's top fast enough to hold on (%.1f)" % top_speed)
+		var flight: Dictionary = Rail._flight({"hard": hard, "together": true})
+		var seat: Vector3 = Rail._pose(points, run.to) * Rail.SEAT
+		var down := Vector2(Rail.CUP_SEAT.x - Rail._fly(flight, flight.time).x, Rail.CUP_SEAT.z - Rail._fly(flight, flight.time).z)
+		_check((Rail._fly(flight, 0.0) as Vector3).is_equal_approx(seat) and down.length() < 0.06, "and the pip flies from its seat into the cup (%.2f off)" % down.length())
 
 ## Home's keepsakes, then any registered chapter's not on Home yet (a new
 ## chapter not released), held to the same budget before it ships.

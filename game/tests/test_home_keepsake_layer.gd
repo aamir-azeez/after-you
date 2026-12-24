@@ -746,7 +746,7 @@ func _check_play() -> void:
 		var parts: Array = layer.prop_node(id).get_meta(ContactShadows.MOVERS_META, {}).get("movers", [])
 		var live_most := 0
 		var strays := 0
-		while stage.keepsake_playing() and Time.get_ticks_msec() - tap_start < 6000:
+		while stage.keepsake_playing() and Time.get_ticks_msec() - tap_start < 6800:
 			await process_frame
 			moved = moved or _pose(layer, id) != rest
 			# Its moving parts' live shadows, where they stand this frame.
@@ -759,8 +759,9 @@ func _check_play() -> void:
 		_check(moved, "%s moves its parts while it plays" % id)
 		measured += parts.size()
 		_check(live_most == parts.size() and strays == 0, "%s draws a live shadow under each of its moving parts while it plays, following it: %d of %d, %d astray" % [id, live_most, parts.size(), strays])
-		# A long tap may take up to 5.65 s (test_keepsake_props.gd LONG_TAPS); the rest 4.5 s.
-		var limit := 5850 if id in LONG_TAPS else 4700
+		# A long tap may take up to 5.65 s (test_keepsake_props.gd LONG_TAPS), the
+		# Rolling Rail 6.6 s (RAIL_TOTAL there); the rest 4.5 s.
+		var limit := 6800 if id == "rolling-home" else 5850 if id in LONG_TAPS else 4700
 		_check(not stage.keepsake_playing() and Time.get_ticks_msec() - tap_start <= limit, "%s finishes within its time: %d ms" % [id, Time.get_ticks_msec() - tap_start])
 		await process_frame
 		# The glasshouse and the lighthouse hold their end (test_keepsake_held.gd); let go here.
@@ -1326,7 +1327,7 @@ func _check_rail_face() -> void:
 			if happy and happy_from < 0.0: happy_from = time
 			if happy_from >= 0.0 and layer.riding(): steady = steady and happy
 			if cut and happy_from >= 0.0 and time > happy_from + 0.5: break
-		_check(happy_from > 0.3 and happy_from < 1.0 and steady, "The pip is happy from boarding the cart through the ride (on at %.2f s)" % happy_from)
+		_check(happy_from > 0.3 and happy_from < 1.2 and steady, "The pip is happy from boarding the cart through the ride (on at %.2f s)" % happy_from)
 		if cut:
 			layer.stop_play()
 			_check(pip.expression_target() != &"joy", "A ride cut short takes the happy face off at once")

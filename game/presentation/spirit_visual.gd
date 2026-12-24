@@ -1016,6 +1016,11 @@ func set_ride_facing(toward: Vector3) -> void:
 	facing.rotation.y=facing_target
 	_ride_held=true
 
+## Which way it looks now, in its parent's space before any tip.
+func ride_heading() -> Vector3:
+	var own := Vector3(sin(facing.rotation.y),0,cos(facing.rotation.y))
+	return (_ride_stood[0] as Basis)*own if not _ride_stood.is_empty() else own
+
 ## A ride's face (the existing expressions, spirit_look.gd), held until the
 ## ride lets go.
 func set_ride_face(face: StringName) -> void:
