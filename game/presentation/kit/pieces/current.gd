@@ -306,6 +306,13 @@ func tie_winders(pads: Dictionary) -> void:
 			rope.basis = Basis(Quaternion(Vector3.UP, span.normalized()))
 			_shown.append([id, "current:" + str(leg.from_id)])
 
+## Where the line of the hoist starting at spot `from_id` leaves its wheel over the start (the parent's space),
+## for a rope from elsewhere to run onto it (kit/drive_line.gd); null when no hoist starts there.
+func line_start(from_id: String) -> Variant:
+	for leg: Dictionary in _legs:
+		if leg.has("line") and str(leg.from_id) == from_id: return Vector3(leg.start.x, float(leg.line), leg.start.z)
+	return null
+
 ## The raft's moorings (end spot id -> where it rests, the parent's space);
 ## empty for a hoist.
 func moorings() -> Dictionary:

@@ -281,18 +281,19 @@ func _build_drives() -> void:
 		var mount: Dictionary = entry.piece.axle_mount()
 		if mount.is_empty(): continue
 		var line: RefCounted = DriveLine.build(data, {"pad": pad.at, "pad_half": Pad.board_half(pad.radius), "mount": mount}, _world.terrain, DriveLine.colors_of(ControlLinks.look_of(_world)))
-		_drives.append({"line": line, "lift": entry.piece, "pad": pad})
+		_drives.append({"line": line, "lift": entry.piece, "pad": pad, "from": str(data.from), "hoist": str(data.get("hoist", ""))})
 		# The drive is the pad's link to the wheel: no pipe is drawn for it.
 		for stop: String in entry.stops: _shown.append([str(data.from), stop])
 	_turn_drives()
 
-## The strips (cm rects) of floor `id` a drive's pad link lies flush in (DriveLine.floor_slot), before anything is built.
-func floor_slots(id: String) -> Array:
-	var found: Array = []
-	for data: Dictionary in _world.dressing.get("drives", []):
-		for pad: Dictionary in _view.get("pressure_pads", []):
-			if str(pad.id) == str(data.get("from", "")) and str(pad.get("surface_id", "")) == id: found.append(DriveLine.floor_slot(data, _world._at(pad), Pad.board_half(float(pad.radius_cm) / 100.0)))
-	return found
+## Each drive's rope runs onto the line of the hoist its wheel winds (`current`, kit/pieces/current.gd):
+## that rope is the pad's link to the hoist.
+func tie_drives(current: RefCounted) -> void:
+	for drive: Dictionary in _drives:
+		var at: Variant = current.line_start(drive.hoist)
+		if at == null: continue
+		drive.line.tie_hoist(at)
+		_shown.append([drive.from, "current:" + str(drive.hoist)])
 
 ## Every drive line turns with the wheel it is geared to.
 func _turn_drives() -> void:

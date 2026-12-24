@@ -2029,13 +2029,8 @@ func _dressed_ground(island: Dictionary, parent: Node3D) -> bool:
 			if landing.island != str(island.id): continue
 			notches.append(landing.rect)
 			_landed["%s:%d" % [crossing.id, int(landing.end)]] = true
-	Surfaces.build(island, style, parent, true, drawn_pieces(island), notches, _floor_slots(island))
+	Surfaces.build(island, style, parent, true, drawn_pieces(island), notches)
 	return true
-
-## The strips (cm rects) of `island`'s floor that something lies flush in, so its seams and trims stop there
-## (Surfaces.build "slots"). None by default.
-func _floor_slots(_island: Dictionary) -> Array:
-	return []
 
 ## The ends of crossings whose deck lands in a notch cut into the floor it
 ## meets ("<crossing id>:<end>", set as the floor is built, _dressed_ground),
