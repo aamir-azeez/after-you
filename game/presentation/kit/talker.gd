@@ -1,9 +1,12 @@
 extends Node3D
 ## World kit: a character who is not a pip and stands in a level (Elder Cane), where the dressing's "talkers" puts it. The
 ## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
-## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise", and "marks", ink that is a part of its own, with "marks_shown", which of it is there); a new model is a new file there and nothing else. Its
+## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"; "marks", ink that is a part of its own, with
+## "marks_shown", which of it is there); a clip with "taps" [seconds] and a "tap" cue says so as each one lands (tapped). A
+## new model is a new file there and nothing else. Its
 ## face suits the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns
 ## to the pip near it and shows a feeling as it speaks or listens (feel()); the words are presentation/level_talk.gd's.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SpiritFace = preload("res://presentation/spirit_face.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -21,6 +24,9 @@ const WALK := 1.1
 ## close talk), all of it from STEEP_FULL (the usual level camera, kit/view_fit.gd), part way between.
 const STEEP_FROM := 18.0
 const STEEP_FULL := 51.0
+
+## A tap of its clip lands: `cue` (services/sound_cues.gd) is its sound. Whoever shows the talk plays it.
+signal tapped(cue: String)
 
 var _meta: Dictionary = {}
 var _player: AnimationPlayer
@@ -55,7 +61,7 @@ func setup(id: String, yaw: float) -> void:
 	rotation.y = yaw
 	_meta = JSON.parse_string(FileAccess.get_file_as_string(FOLDER + id + ".json"))
 	set_meta("talk_color", str(_meta.head_color))
-	var body: Node3D = (load(path(id)) as PackedScene).instantiate()
+	var body: Node3D = (LazyScripts.fetch(path(id)) as PackedScene).instantiate()
 	add_child(body)
 	_body = body
 	_parts = Feelings.parts(body)
@@ -78,7 +84,12 @@ func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) 
 	var asked := Feelings.entry(feeling)
 	var clip := str(asked.get("clip", ""))
 	var own: bool = _meta.clips.has(clip) and (aloud or clip != "talk")
-	if own or aloud: _play(clip if own else "talk")
+	if own or aloud:
+		if not own: clip = "talk"
+		# A short line still gets its taps.
+		var taps: Array = _meta.clips[clip].get("taps", [])
+		if aloud and not taps.is_empty(): _talking = maxf(seconds, float(taps.back()) + 0.1)
+		_play(clip)
 	if own: _calm()
 	elif asked == _feeling and _felt >= 0.0: _stays = _felt + Feelings.stay(seconds)
 	else:
@@ -125,6 +136,8 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	_felt += delta
 	if _felt >= _stays: _calm()
 	var info: Dictionary = _meta.clips[_clip]
+	for tap: float in ([] if reduced else info.get("taps", [])):
+		if floorf((_age - tap) / float(info.length)) > floorf((_age - delta - tap) / float(info.length)): tapped.emit(str(info.tap))
 	if _age >= float(info.length) and not bool(info.loop): _play("talk" if _talking > 0.0 else "idle")
 	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop) and not walking(): _play("idle")
 	info = _meta.clips[_clip]

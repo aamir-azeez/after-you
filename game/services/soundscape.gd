@@ -367,7 +367,7 @@ func warm_talk(who: String) -> void:
 
 func _talk_clip(who: String, index: int) -> AudioStream:
 	var path := TalkVoice.clip_path(who, index)
-	if not _talk_clips.has(path): _talk_clips[path] = load(path)
+	if not _talk_clips.has(path): _talk_clips[path] = LazyScripts.fetch(path)
 	return _talk_clips[path]
 
 func stop_talk() -> void:

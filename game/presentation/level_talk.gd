@@ -36,8 +36,9 @@ const HOOKS := {"ask_for_name": &"ask_for_name", "give_hint_items": &"give_hint_
 ## Tests and the debug scene turn it on for themselves.
 static var forced := false
 signal line_due(line: Dictionary)
-## A picture the script asks for between two lines. Whoever draws it takes it (`taken[0] = true`) and calls `done`.
-signal picture_due(id: String, done: Callable, taken: Array)
+## A picture the script asks for between two lines: `look` {"kind": "film", "look": its name}. Whoever draws that kind takes it
+## (`taken[0] = true`) and calls `done`.
+signal picture_due(look: Dictionary, done: Callable, taken: Array)
 
 var host: Node
 var cues := TalkCues.new()
@@ -310,11 +311,15 @@ func _due(line: Dictionary) -> void:
 	_say(line)
 
 func _say(line: Dictionary) -> void:
+	# A line of a film shown inside a talk leaves that talk's own seats alone.
+	var held := _fixed
 	_fixed = bool(line.get("fixed", false))
 	for next: Dictionary in _spoken([line], false):
 		for each: Dictionary in [next] + next.get("then", []):
 			line_due.emit(each)
 			bubbles.add(who(str(each.speaker)), TalkCues.words(each, checked_name()), str(each.get("mood", "normal")), str(line.get("talk", "")), str(each.get("cue", "")), _listeners(each))
+	_fixed = held
+	_listen()
 	_show_bubbles()
 
 ## Who else a line moves, by the figure: {id: feeling}.
@@ -411,6 +416,7 @@ func _open(lines: Array) -> void:
 	view.add_child(shot)
 	var walks := {}
 	for speaker: String in lines[0].get("walk", {}): walks[who(speaker)] = _floor(lines[0].walk[speaker])
+	_listen()
 	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks)
 
 func _floor(spot: Array) -> Vector3:
@@ -429,7 +435,7 @@ func _speakers(lines: Array) -> Array[String]:
 func _line_up(line: Dictionary, _replies: Array) -> void:
 	if line.has("picture"):
 		var taken := [false]
-		picture_due.emit(str(line.id), run.go_on, taken)
+		picture_due.emit(line.picture, run.go_on, taken)
 		if not taken[0]: run.go_on()
 		return
 	line_due.emit(line)
@@ -452,6 +458,16 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 func _tall(id: String) -> float:
 	var stands := figure(id)
 	return stands.height() * 1.08 if stands != null and stands.has_method("height") else 1.15
+
+## The characters standing here are heard as they tap (kit/talker.gd), while they have something to say.
+func _listen() -> void:
+	var talkers: Variant = host.world.get("talkers")
+	if not talkers is Dictionary: return
+	for talker: Node3D in talkers.values():
+		if talker.has_signal(&"tapped") and not talker.is_connected(&"tapped", _tapped): talker.connect(&"tapped", _tapped)
+
+func _tapped(cue: String) -> void:
+	if is_instance_valid(host.soundscape) and (run.running or bubbles.busy()): host.soundscape.play_fixed_cue(cue)
 
 ## Whoever says a line shows how it feels in the world too, and so does whoever it makes jump ("listeners").
 func _act(id: String, mood: String, seconds: float, aloud: bool) -> void:

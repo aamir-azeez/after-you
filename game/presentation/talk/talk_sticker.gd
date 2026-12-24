@@ -3,6 +3,7 @@ extends Control
 ## are drawn beforehand (assets/talk/<id>/<feeling>_<n>.webp); a pip's is that very pip in what it wears now
 ## (kit/pip_snapshots.gd), so a hat is never missing, with the feeling's marks behind it (assets/talk/pip/). A change of speaker dips out of sight behind the plank and
 ## the new one springs up; Reduce motion holds one drawing and fades.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
@@ -61,7 +62,6 @@ func _init() -> void:
 		var picture := TextureRect.new()
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(picture)
 		(_marks if made < 2 else _pictures).append(picture)
@@ -176,7 +176,7 @@ func _mark(index: int, picture: TextureRect, held: int) -> void:
 
 func _drawn(id: String, look: String, index: int) -> Texture2D:
 	var path := _path(id, look, index)
-	if not _frames.has(path): _frames[path] = load(path) if ResourceLoader.exists(path) else (_drawn(id, "normal", 0) if look != "normal" else null)
+	if not _frames.has(path): _frames[path] = LazyScripts.fetch(path) if ResourceLoader.exists(path) else (_drawn(id, "normal", 0) if look != "normal" else null)
 	return _frames[path]
 
 func _pip(slot: String, look: String, feeling: Dictionary) -> Texture2D:
