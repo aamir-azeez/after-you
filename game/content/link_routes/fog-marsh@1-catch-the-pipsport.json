@@ -1,5 +1,5 @@
 {
-	"digest": "2e913afd9c2f59eea5a5b8bd55a0703e05129e38c0fec68e684c4c4d909df33a",
+	"digest": "da51930487b8ce3863887cf5a7fa092232427a4f3a2a92a5c1801d937a1f349f",
 	"links": [
 		{
 			"control": "plank-board",
@@ -48,6 +48,18 @@
 			"pts": "pPCGQpqZmT17KETApPCGQpqZmT1SuD7A",
 			"reason": "no clean end on the control's or the crossing's own model",
 			"row": "north>bend",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "water-gate",
+			"gate": "current:bend",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "hd6zQpqZmT2zw7FAcX2NQpqZmT0zM7M+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": ">",
 			"style": "glow",
 			"under": "00",
 			"walls": []
