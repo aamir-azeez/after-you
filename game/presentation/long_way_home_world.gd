@@ -96,6 +96,10 @@ func _completion_garden_scale_vector() -> Vector3:
 func _completion_bed() -> void:
 	pass
 
+## The sprout stays in that bed, on its soil, instead of being pulled back onto the floor.
+func _garden_on_floor(at: Vector3, _scale: Vector3, _goal: Dictionary) -> Vector3:
+	return at + Vector3(0,0.04,0)
+
 func _front_planter() -> void:
 	var at := Vector3(13.65+_home_along(),0,4.00)
 	# The shared raised bed, its lip a little over the yard's level.
