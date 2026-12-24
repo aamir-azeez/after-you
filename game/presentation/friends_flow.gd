@@ -76,6 +76,10 @@ func _init(main: Node = null) -> void:
 	host = main
 
 ## Builds Friends once Main's entry checks have passed and the hub has gone.
+## Whether Back from Friends goes Home (else to the rooms page).
+func returns_home() -> bool:
+	return _return_home
+
 func open(from_home: bool, overview_host: bool = false) -> void:
 	_return_home = from_home
 	var client: RefCounted = host._friends_client(true)
@@ -129,6 +133,9 @@ func _block_friend(row: Dictionary) -> String:
 	if await safety.block_friend(row): return ""
 	return safety.last_error if not safety.last_error.is_empty() else "Friends unavailable"
 
+## The board open over a finish card (open_leaderboard_over).
+var _board_over: CanvasLayer
+
 ## Reads the server's capabilities when this session has not yet.
 func _offer_leaderboards(page: CanvasLayer) -> void:
 	host.ensure_relay_session()
@@ -143,6 +150,34 @@ func _offer_leaderboards(page: CanvasLayer) -> void:
 ## celebration's View board.
 func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	if not is_open() or host.application_backgrounded: return
+	var board := _leaderboard_page(chapter_key)
+	if from_home: board.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
+	board.watch_requested.connect(func(parts: Array, chapter_key: String, reactions: Dictionary) -> void: _watch_replay(board, parts, chapter_key, reactions))
+	screen.open_overlay(board)
+
+## The one way a finish card (a room's end card, a duel's result) opens its level's board over itself; Back
+## returns to that card as it is. Its runs don't play from here: the replay viewer takes the whole screen.
+## Null, with the reason said, when boards are off or the phone is offline; null too while one is already up.
+func open_leaderboard_over(over: Node, chapter_key: String) -> CanvasLayer:
+	if is_instance_valid(_board_over) and not _board_over.is_queued_for_deletion(): return null
+	if not host._leaderboards_offered():
+		OfflineHold.say_reason(PlayerCopy.REFUSED_UNAVAILABLE)
+		return null
+	if OfflineHold.refuse(): return null
+	var board := _leaderboard_page(chapter_key)
+	board.watching = false
+	# The level just played is listed and open, whatever this phone owns (a friend's Full Journey room).
+	var shown: Callable = board.chapter_filter
+	board.chapter_filter = func(key: String) -> bool: return key == chapter_key or bool(shown.call(key))
+	board.chapter_locked = func(key: String) -> bool: return key != chapter_key and _chapter_locked(key)
+	over.add_child(board)
+	# Above the duel pages, under a player's overview.
+	board.layer = 65
+	_board_over = board
+	return board
+
+## The leaderboard screen wired to this player, not yet shown.
+func _leaderboard_page(chapter_key: String) -> CanvasLayer:
 	var board = LazyScripts.fetch(LEADERBOARD_SCREEN_PATH).new()
 	board.chapter_key = chapter_key
 	board.reduced_motion = bool(host.saves.data.settings.get("reduced_motion", false))
@@ -154,9 +189,7 @@ func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	board.chapter_locked = _chapter_locked
 	board.view_player = func(key: String, row: Dictionary, slot: int) -> void: show_board_player(board, key, row, slot)
 	board.notice.connect(host.notification_flow.friends_notice)
-	if from_home: board.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
-	board.watch_requested.connect(func(parts: Array, chapter_key: String, reactions: Dictionary) -> void: _watch_replay(board, parts, chapter_key, reactions))
-	screen.open_overlay(board)
+	return board
 
 ## Whether the player has not unlocked the chapter: the level browser's check (Journey's entries).
 func _chapter_locked(key: String) -> bool:
@@ -448,7 +481,7 @@ func can_report_seat(seat_report: Dictionary) -> bool:
 func _report_friend(page: CanvasLayer, friend: String, seat_report: Dictionary = {}) -> void:
 	if is_instance_valid(_safety_page) and not _safety_page.is_queued_for_deletion(): return
 	if not is_instance_valid(page) or not page.is_inside_tree() or host.application_backgrounded: return
-	var target := {"name": page.shown_name(), "client": Safety.new(host.api, host._relay_identity)}
+	var target := {"name": page.shown_name(), "hide": page.given_name(), "client": Safety.new(host.api, host._relay_identity)}
 	if seat_report.is_empty(): target["friend"] = friend
 	else: target["seat"] = seat_report
 	_safety_page = ReportPopup.open(page, target, func(line: String) -> void:

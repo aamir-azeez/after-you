@@ -180,6 +180,9 @@ func _make(lever_style: String, at: Vector3, parent: Node3D, knob: Color) -> voi
 		"lantern": _make_lantern(knob)
 		_: _make_handle(knob)
 	_pose()
+	# What throws, turns or slides casts its own shadow, following it.
+	for part: Node in anchor.get_children() + [_drum, _crank, _bolt]:
+		if part is Node3D: ContactShadows.raised(part)
 
 func _make_handle(knob: Color) -> void:
 	var brass := style == "brass"

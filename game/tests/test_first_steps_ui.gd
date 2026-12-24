@@ -1,4 +1,5 @@
 extends SceneTree
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Driver = preload("res://tests/world_picker_driver.gd")
 const RoomEntry = preload("res://tests/room_entry.gd")
 ## Real shared preview and menu layout. Inputs are synthetic simulation fixtures,

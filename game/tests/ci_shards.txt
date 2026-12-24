@@ -45,6 +45,7 @@ capabilities_refresh 3
 carried_items 2
 carried_items_checker 2
 carried_items_world 2
+cast_names 2
 changelog 3
 chapter_access 2
 chapter_controls 1
@@ -182,6 +183,7 @@ graphics_policy 3
 graphics_settings 3
 graphics_suggest 3
 grass_steps 2
+gull 1
 hand_reach 3
 hands_full 1
 hard_clarity 1
@@ -218,6 +220,7 @@ hub_exits 3
 hud_efficiency 2
 identity_restore_first 1
 identity_wait 1
+impacts 1
 in_game_notices 1
 ink_mesh 1
 inset_button 3
@@ -226,11 +229,13 @@ ios_free_chapters 1
 ios_platform 1
 item_spot_polish 2
 item_throws 2
+items 1
 journey_proofs 2
 keepsake_held 1
 keepsake_leave 3
 keepsake_prefetch 3
 keepsake_props 1
+keepsake_seats 1
 keyboard_lift 3
 keyboard_lift_wired 1
 label_bubble_sync 2
@@ -272,6 +277,7 @@ model_looks 1
 models 2
 motion 1
 navigation_index 3
+newest_rules_room 2
 object_motion_trail 1
 objective_panel 2
 old_story_replays 2
@@ -381,6 +387,11 @@ piece_styles 3
 pieces 1
 pieces_world 2
 pip_avatar 1
+pip_bonk 2
+pip_bonk_routes_1 1
+pip_bonk_routes_2 2
+pip_bonk_routes_3 3
+pip_bonk_routes_4 1
 pip_outfit 1
 platform_achievements 1
 platform_boards 3

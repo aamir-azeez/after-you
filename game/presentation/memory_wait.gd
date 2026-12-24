@@ -309,7 +309,8 @@ func ring_pending() -> bool:
 ## One simulated tick, shown and heard. `sounds` is {cues, sources} from the
 ## chapter's sound map. Returns the state as the world should show it. A live
 ## tick shown as it happens buzzes for the live pip's own presses, once the
-## world shows it (control_feels.gd).
+## world shows it (control_feels.gd); what lands in the tick is the world's
+## (island_world note_impacts).
 func step(state: Dictionary, sounds: Dictionary, live_play: bool, immediate: bool = false) -> Dictionary:
 	var hold := _observe(state, sounds)
 	if is_instance_valid(soundscape):
@@ -319,6 +320,8 @@ func step(state: Dictionary, sounds: Dictionary, live_play: bool, immediate: boo
 	var shown := shown_state(state)
 	_show(shown, immediate)
 	var buzz := _feels.tick(state, world, sounds, live_play and not immediate and not _watching)
+	if is_instance_valid(world) and world.has_method("note_impacts") and not immediate:
+		world.note_impacts(shown, _feels.owns(state), _watching, not buzz.is_empty() or ControlFeels.cue_buzzes(sounds))
 	if not buzz.is_empty() and is_instance_valid(soundscape) and soundscape.has_method("haptic"): soundscape.haptic(int(buzz.ms), float(buzz.amplitude))
 	return shown
 

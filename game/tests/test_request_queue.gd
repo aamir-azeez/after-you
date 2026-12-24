@@ -111,6 +111,14 @@ func _coalesce() -> void:
 	_check(replies.get("poll", {}).get("name") == "poll" and replies.get("again", {}).get("name") == "poll", "Both callers get that one reply")
 	replies.poll.name = "changed"
 	_check(replies.again.name == "poll", "Each caller gets its own copy of the shared reply")
+	# A read asked after a write is never answered by one that goes out before the write.
+	log.clear()
+	var held: Array = ["slow", "before", "write", "after", "shared"].map(func(name: String) -> Held: return Held.new(name, log))
+	for index in held.size():
+		_start(queue, held[index].work, replies, held[index].name, Callable(), "" if held[index].name in ["slow", "write"] else "GET /v1/queue/duel/me")
+	_check(queue.waiting_count() == 3, "The read after the write waits on its own, and a later one joins it: %d" % queue.waiting_count())
+	for item: Held in held.slice(0, 4): item.released.emit()
+	_check(replies.get("before", {}).get("name") == "before" and replies.get("after", {}).get("name") == "after" and replies.get("shared", {}).get("name") == "after", "Each read gets a reply from after what was asked before it: %s" % [log])
 	# A poll that is already out is not joined: a later one may see newer data.
 	log.clear()
 	var out := Held.new("out", log)

@@ -31,6 +31,8 @@ const DEFINITIONS := {
 	"jump": {"label": "Jump", "icon": "jump", "primary": false, "hint": "Hop across to the raft."},
 	# The HUD's icon-only chat button beside Pause (chapter_controls.gd): its label is for the screen reader.
 	"chat": {"label": "Quick chat", "icon": "chat", "primary": false, "hint": "Say something."},
+	# The HUD's Ask Elder button beside Pause (chapter_controls.gd), repainted as an item button.
+	"elder": {"label": "Ask", "icon": "next", "primary": false, "hint": "Get a hint."},
 	"pause": {"label": "Pause", "icon": "pause", "primary": false, "hint": "Pause the game."},
 	"continue": {"label": "Continue", "icon": "next", "primary": true, "hint": PlayerCopy.ACTION_BUTTONS_C3D6912E5E40},
 	"back": {"label": "Back", "icon": "back", "primary": false, "hint": PlayerCopy.ACTION_BUTTONS_09F37563336D},

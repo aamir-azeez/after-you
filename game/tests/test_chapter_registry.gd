@@ -9,6 +9,7 @@ const Golden = preload("res://tests/golden_support.gd")
 const OldCoordinatorTests = preload("res://tests/test_relay_room_coordinator.gd")
 const OldOnlineTests = preload("res://tests/test_relay_online.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
+const OpenControls = preload("res://core/physical/open_controls.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
@@ -146,13 +147,13 @@ func _run() -> void:
 	var rolling_key := "rolling-home@2"
 	var high_key := "high-and-low@2"
 	var well := Registry.descriptor(well_key)
-	_check(not well.premium and well.simulation_version == Registry.definition(well_key).simulation_version and Registry.supported_rules(well_key) == [well.simulation_version] and Registry.is_cooperative(well_key) and Registry.is_journey(well_key), "The Wishing Well is free and plays only the rules its definition names")
+	_check(not well.premium and well.simulation_version == Registry.definition(well_key).simulation_version and Registry.supported_rules(well_key) == OpenControls.played(int(Registry.definition(well_key).simulation_version)) and Registry.is_cooperative(well_key) and Registry.is_journey(well_key), "The Wishing Well is free and plays only the rules its definition names")
 	_check(well.local_path == "user://the-wishing-well-journey-v2.json" and Registry.simulation_script(well_key) == Registry.simulation_script("conservatory@2") and Registry.world_script(well_key) != Registry.world_script("conservatory@2"), "The well reuses the journey engine with its own journal and world")
 	var old_caps := _caps()
 	old_caps.chapters[Registry.keys().find(well_key)].simulation_version = 8
 	_check(Registry.supported_capabilities(old_caps).valid == false, "A server offering the well under any rules but its own is refused")
 	for key: String in ["conservatory@2", "long-way-home@3"]:
-		_check(Registry.descriptor(key).premium and Registry.descriptor(key).simulation_version == Registry.definition(key).simulation_version and Registry.supported_rules(key) == [Registry.definition(key).simulation_version], "Journey chapters play only the rules their definition names")
+		_check(Registry.descriptor(key).premium and Registry.descriptor(key).simulation_version == Registry.definition(key).simulation_version and Registry.supported_rules(key) == OpenControls.played(int(Registry.definition(key).simulation_version)), "Journey chapters play only the rules their definition names")
 		_check(Registry.simulation_script(key) != Registry.simulation_script(house_key), "The journey engine is not the physical one")
 	_check(Registry.descriptor(house_key).premium and Registry.world_script(house_key) != Registry.world_script(rolling_key), "House reuses paid-host policy with its own cutaway presentation")
 	_check(Registry.simulation_script(house_key) == Registry.simulation_script(rolling_key) and Registry.descriptor(house_key).local_path != Registry.descriptor(rolling_key).local_path, "House reuses the physical engine while keeping a separate journal")
@@ -285,7 +286,7 @@ func _pending_and_photos() -> void:
 	_check(await c.refresh(), "New intro opens for durable submission test")
 	_check(not await c.commit(_record(0)), "Lost response keeps an actual First Steps A request pending")
 	var saved := Canonical.digest(c.pending())
-	_check(not c.bind_room(OTHER) and Canonical.digest(c.pending())==saved, "Pending First Steps cannot be moved to another chapter")
+	_check(c.bind_room(OTHER) and c.pending().is_empty(), "Another room opens while First Steps still waits to be sent, without its turn")
 	var restarted := _coordinator(b)
 	_check(restarted.bind_room(ROOM) and Canonical.digest(restarted.pending())==saved, "Pending new chapter request survives restart byte-for-byte logically")
 	var req: Dictionary = restarted.pending()

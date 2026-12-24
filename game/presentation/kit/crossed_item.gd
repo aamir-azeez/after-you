@@ -75,8 +75,8 @@ func count() -> int:
 
 ## The first draw can land before the item's materials are ready (shaders
 ## compile on first use), leaving only the strike: draw again a few frames on,
-## three times, once per style, then never.
-func _redraw(view: SubViewport) -> void:
+## three times, once per style, then never. Static: the builder's level may go mid-wait.
+static func _redraw(view: SubViewport) -> void:
 	var tree := Engine.get_main_loop() as SceneTree
 	for _round in range(REDRAWS):
 		for _frame in range(REDRAW_GAP): await tree.process_frame

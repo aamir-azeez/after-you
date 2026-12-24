@@ -19,6 +19,7 @@ extends RefCounted
 ## early preview build (0.2.0-preview9, see VersionOrder.parse_listed); this file
 ## takes plain versions only.
 const PlatformSupport = preload("res://services/platform_support.gd")
+const CastNames = preload("res://services/cast_names.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const VersionOrder = preload("res://services/version_order.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -79,7 +80,7 @@ static func load_file(path: String = PATH) -> Array:
 static func parse(text: String) -> Array:
 	var parser := JSON.new()
 	if parser.parse(text) != OK: return []
-	var root: Variant = parser.data
+	var root: Variant = CastNames.fill_all(parser.data)
 	if not root is Dictionary or not _exact_keys(root, ["schema_version", "entries"], []): return []
 	if not _whole_number(root.schema_version) or int(root.schema_version) != SCHEMA_VERSION: return []
 	var entries: Variant = root.entries
@@ -96,7 +97,7 @@ static func parse(text: String) -> Array:
 static func parse_archive(text: String) -> Array:
 	var parser := JSON.new()
 	if parser.parse(text) != OK: return []
-	var root: Variant = parser.data
+	var root: Variant = CastNames.fill_all(parser.data)
 	if not root is Dictionary or not _exact_keys(root, ["schema_version", "entries"], []): return []
 	if not _whole_number(root.schema_version) or int(root.schema_version) != SCHEMA_VERSION: return []
 	var entries: Variant = root.entries

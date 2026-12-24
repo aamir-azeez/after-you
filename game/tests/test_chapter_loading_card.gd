@@ -4,6 +4,7 @@ extends SceneTree
 ## the scene change and leaves after the chapter's first frame. Each open is
 ## timed on this device; the card shows only when the last open of that
 ## chapter took 300 ms or more, or was never timed.
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Card = preload("res://presentation/chapter_loading_card.gd")
 const RELAY_SCENE := "res://relay_isles_v3.tscn"
 const Bar = preload("res://presentation/replay_loading_bar.gd")

@@ -9,6 +9,9 @@ const Flow = preload("res://presentation/duels/duels_flow.gd")
 const Client = preload("res://services/duels_client.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
+const Connectivity = preload("res://services/connectivity.gd")
+const Runs = preload("res://services/leaderboard_runs.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const LogWatch = preload("res://tests/log_watch.gd")
 const Clock = preload("res://services/refresh_schedule.gd")
@@ -186,6 +189,71 @@ class FakeMain extends Node:
 	func _chapter_unlocks() -> Dictionary: return unlocks
 	func _full_journey_access() -> bool: return false
 	func _paid_content_hidden() -> bool: return false
+	var friends_flow: FakeBoards
+
+## Friends' one way to open a level's board over a finish card (friends_flow.gd open_leaderboard_over).
+class FakeBoards extends RefCounted:
+	var asked: Array = []
+	var board: FakeBoard
+	func profiles_on() -> bool: return false
+	func open_leaderboard_over(over: Node, chapter_key: String) -> CanvasLayer:
+		asked.append([over, chapter_key])
+		board = FakeBoard.new()
+		over.add_child(board)
+		return board
+
+class FakeBoard extends CanvasLayer:
+	func _ready() -> void: BackLayers.add(self, queue_free)
+
+## A finished duel's result offers its level's board, and Back leaves the board before the page.
+func _result_board(main: FakeMain, api: FakeApi, flow: Node) -> void:
+	main.friends_flow = FakeBoards.new()
+	# A chapter changed since its board opened ranks under a hashed board id, which is no chapter key.
+	var chapter := Runs.chapter_of(BOARD)
+	var known := Registry.descriptor(chapter)
+	Runs._opened = {"%s@%d" % [known.level_id, int(known.level_version)]: "0000000000000000"}
+	var hashed := Runs.board_key(chapter)
+	var raw := _view({"finished": true}, "decided")
+	raw.board = hashed
+	var won := Client.valid_view(raw)
+	won.result = {"outcome": "won", "reason": "faster", "margin_ticks": 30}
+	flow.open()
+	await _frames(2)
+	flow._open_result(won)
+	await _frames(3)
+	var page: Node = flow.screen._overlay
+	var button := page.root.find_child("DuelResultLeaderboard", true, false) as Button
+	_check(button != null and button.is_visible_in_tree() and button.text == PlayerCopy.LEADERBOARDS, "a duel's result offers Leaderboards")
+	if button != null:
+		button.pressed.emit()
+		var asked: Array = main.friends_flow.asked
+		_check(asked.size() == 1 and asked[0][0] == page and hashed != chapter and asked[0][1] == chapter, "over the result, on the duel's level: %s from %s" % [asked, hashed])
+		page.go_back()
+		await _frames(2)
+		_check(is_instance_valid(page) and page.alive() and not is_instance_valid(main.friends_flow.board), "Back leaves the board and keeps the result")
+		page.go_back()
+		await _frames(2)
+		_check(not is_instance_valid(page), "the next Back leaves the result")
+	Runs._opened = {}
+	# Offline, a tap on the greyed button says why.
+	var connection := Connectivity.new()
+	Connectivity.use_shared(connection)
+	connection.force(false)
+	flow._open_result(won)
+	await _frames(3)
+	var held := flow.screen._overlay.root.find_child("DuelResultLeaderboard", true, false) as Button
+	main.toasts.clear()
+	for pressed: bool in [true, false]:
+		var tap := InputEventMouseButton.new()
+		tap.button_index = MOUSE_BUTTON_LEFT
+		tap.pressed = pressed
+		tap.position = held.size / 2.0
+		held.gui_input.emit(tap)
+	await _frames(2)
+	_check(held.disabled and main.toasts.has(PlayerCopy.OFFLINE_NEEDS_CONNECTION), "offline the tap says why: %s" % [main.toasts])
+	Connectivity.use_shared(null)
+	flow.close()
+	await _frames(2)
 
 func _view(own: Dictionary, status: String = "running") -> Dictionary:
 	var side := {"members": [ME, MAYA], "you": true, "steps": 0, "ticks": 0, "turn": null, "finished": false, "left": false, "check": "none", "room_id": null, "invite_code": null, "hosting": false}
@@ -212,6 +280,24 @@ func _run() -> void:
 	api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [_view({}, "challenged")]}}
 	# Off: nothing opens and no room is tagged.
 	main.relay_session.on = false
+	var race_keys: Array = []
+	var lost := func(key: String) -> Dictionary:
+		race_keys.append(key)
+		return {"ok": false, "status": 0, "retryable": true}
+	await flow._send_once("ghost|lost", lost)
+	flow._left()
+	await flow._send_once("ghost|lost", lost)
+	_check(race_keys.size() == 2 and race_keys[0] == race_keys[1], "A race tapped again after leaving Duels keeps its key: %s" % [race_keys])
+	# The kept key answered with a duel declined since: the tap asks again with a new one.
+	var asked_keys: Array = []
+	var answered := func(key: String) -> Dictionary:
+		asked_keys.append(key)
+		return {"ok": true, "duel": {"status": "declined" if key == race_keys[0] else "challenged"}}
+	var fresh: Dictionary = await flow._send_once("ghost|lost", answered)
+	_check(asked_keys.size() == 2 and asked_keys[0] == race_keys[0] and asked_keys[1] != asked_keys[0] and fresh.duel.status == "challenged", "A kept key whose duel is over sends once more with a new one: %s" % [asked_keys])
+	asked_keys.clear()
+	await flow._send_once("ghost|lost", answered)
+	_check(asked_keys.size() == 1 and asked_keys[0] != race_keys[0], "An answered key is not kept: %s" % [asked_keys])
 	flow.open()
 	_check(not flow.is_open() and flow.room_kind(ROOM) == "", "duels stay hidden while the server has them off")
 	var ghost_wait := {"kind": "ghost", "mine": 0, "sides": [{"check": "waiting"}, null]}
@@ -349,6 +435,7 @@ func _run() -> void:
 	await _hinted(main, api, flow)
 	await _picker(main, api, flow)
 	await _rules_card(main, api, flow)
+	await _result_board(main, api, flow)
 	flow.open()
 	await _frames(2)
 	flow.close()

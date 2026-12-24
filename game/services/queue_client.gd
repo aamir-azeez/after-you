@@ -155,15 +155,26 @@ func join(mode: String, levels: Array) -> Dictionary:
 ## partner plays first is never expired for waiting. Fire and forget: a failed tap changes nothing the player sees.
 func accept(room_id: String) -> void:
 	if room_id.is_empty(): return
-	for item: Dictionary in entries("friend"):
-		if item.state == "matched" and str(item.match.get("room_id", "")) == room_id:
-			await _api.request_json(HTTPClient.METHOD_POST, PREFIX + "friend/" + str(item.entry_id).uri_encode() + "/accept")
-			return
+	var item := matched("friend", room_id)
+	# A tapped alert can come before anything read the queue (a fresh start, a while away).
+	if item.is_empty():
+		await read("friend")
+		item = matched("friend", room_id)
+	if not item.is_empty(): await _api.request_json(HTTPClient.METHOD_POST, PREFIX + "friend/" + str(item.entry_id).uri_encode() + "/accept")
+
+## The kept entry whose match made `target_id` (its room or its duel), or {}.
+func matched(mode: String, target_id: String) -> Dictionary:
+	for item: Dictionary in entries(mode):
+		if item.state == "matched" and target_id in [str(item.match.get("room_id", "")), str(item.match.get("duel_id", ""))]: return item
+	return {}
 
 ## Leaves the queue `entry_id`. It is hidden at once; an entry the server no longer has counts as left.
 func leave(mode: String, entry_id: String) -> Dictionary:
 	if not mode in MODES or entry_id.is_empty(): return {"ok": false, "code": "invalid_mode"}
 	var before := entry(mode, entry_id)
+	# A join whose reply was lost keeps its key; sent again after this leave it would only answer "ended".
+	for signature: String in _keys.keys():
+		if signature.begins_with(mode + "|"): _keys.erase(signature)
 	_left[entry_id] = true
 	_entries[mode] = entries(mode).filter(func(item: Dictionary) -> bool: return item.entry_id != entry_id)
 	var number := _ask(mode)
@@ -187,7 +198,13 @@ func replace(mode: String, old_id: String, levels: Array) -> Dictionary:
 	var left := await leave(mode, old_id)
 	if not left.ok: return left
 	var joined := await join(mode, levels)
-	if not joined.ok and not old.is_empty(): await join(mode, old.levels)
+	if joined.ok or old.is_empty(): return joined
+	# A lost reply may still have joined the new set: only a list without it says to put the old queue back.
+	if int(joined.get("status", 0)) == 0:
+		var now := await read(mode)
+		if not now.ok: return joined
+		if entries(mode).any(func(item: Dictionary) -> bool: return _sorted(item.levels) == _sorted(levels)): return now
+	await join(mode, old.levels)
 	return joined
 
 func _ask(mode: String) -> int:

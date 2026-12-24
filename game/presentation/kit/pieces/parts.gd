@@ -4,6 +4,7 @@ extends RefCounted
 ## comes from the kit caches (Primitives, released through SessionRelease);
 ## nothing here keeps a static of its own.
 const Primitives = preload("res://presentation/kit/primitives.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
 
 ## The worlds' own palette (island_world, light_world read it from here).
@@ -146,4 +147,6 @@ static func hand_winch(at: Vector3, toward: Vector3, parent: Node3D) -> Dictiona
 	# The crank handle turns with the drum.
 	box(Vector3(0.03, 0.22, 0.03), IRON, Vector3(0.29, 0.10, 0), drum)
 	rod(0.025, 0.12, BRASS, Vector3(0.34, 0.2, 0), drum)
+	# The drum and its handle turn over the floor: their own sun shadow.
+	ContactShadows.raised(drum)
 	return {"frame": frame, "drum": drum}

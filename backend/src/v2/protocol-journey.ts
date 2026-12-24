@@ -1,7 +1,7 @@
 import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object } from "../protocol";
 import { boundedValue, exact } from "./protocol-bounds";
 import { checkRoutesAndLevers, openPhysicalRecording, type TurnLimits } from "./protocol-physical-recording";
-import { openTurns, piecesRules, tideRules as tideRulesVersion, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
+import { openTurns, piecesRules, playedRules, tideRules as tideRulesVersion, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
 import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, letGoJoin, openAccepted, openStageEnds, openTurnsProblem } from "./open-turns";
 import { checkItemDefinition, checkItems, declaresItems, isItemTerm, itemHolds, type ItemDefinition } from "./protocol-items";
 import { lightSignals, type LightStage } from "./light-pieces";
@@ -30,7 +30,7 @@ import wellV2Initial from "./the-wishing-well-v2-initial.json";
 
 export const LONG_WAY_HOME_V3_HASH = "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f";
 export const TURN_OF_THE_TIDE_V3_HASH = "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e";
-export const LONG_WAY_HOME_V4_HASH = "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506";
+export const LONG_WAY_HOME_V4_HASH = "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0";
 export const CONSERVATORY_V3_HASH = "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b";
 export const CONSERVATORY_V2_HASH = "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a";
 export const FIRST_STEPS_V2_HASH = "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03";
@@ -96,7 +96,7 @@ export function journeyAdapter(definition: Definition, initial: ChapterCheckpoin
   checkItemDefinition(definition as unknown as ItemDefinition);
   const withItems = declaresItems(definition);
   // Every journey chapter plays open turns (18 to 20, open-turns.ts): a stage takes turns until its goal holds; their bounds and parser are every family's (openPhysicalRecording).
-  const pinned = definition.simulation_version, supported: readonly number[] = [pinned];
+  const pinned = definition.simulation_version, supported = playedRules(pinned);
   if (!openTurns(pinned)) throw new Error("journey chapters play open turns");
   // Tide rules (13 and 19) latch no route: a player may end a stage on a stub only while one of this stage's gates for it holds on the end state.
   const tideRules = tideRulesVersion(pinned);
