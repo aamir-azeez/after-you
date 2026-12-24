@@ -46,10 +46,24 @@ func _run() -> void:
 	_carrying(level, world)
 	_empty_handed(level, world)
 	_words()
+	await _gone_mid_redraw()
 	world.queue_free()
 	await process_frame
 	print("HANDS FULL: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
+
+## A level left while its sign's picture is still being redrawn logs nothing.
+func _gone_mid_redraw() -> void:
+	var watch = preload("res://tests/log_watch.gd").start(["class instance is gone"])
+	var host := Node3D.new()
+	root.add_child(host)
+	var icons: RefCounted = preload("res://presentation/kit/crossed_item.gd").new()
+	icons.texture(host, "parcel")
+	icons = null
+	host.queue_free()
+	for index in 20: await process_frame
+	watch.stop()
+	_check(watch.count("class instance is gone") == 0, "The redraw outlives its builder quietly")
 
 ## Fetches the pipsport from the post box, waits by the ladder, then walks onto it.
 func _carrying(level: Dictionary, world: Node3D) -> void:
