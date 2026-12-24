@@ -70,6 +70,8 @@ func _level(viewport: SubViewport) -> void:
 	var button := app.overlay.find_child("CardPicture", true, false) as Button
 	_check(app.mode == "paused" and button != null, "The pause card has the camera")
 	if button == null: return
+	var card: Control = button.get_parent().get_parent()
+	_check(absf(button.get_global_rect().end.x - card.get_global_rect().end.x) < 1.0, "The camera lines up with the card's right edge")
 	var view := _view(app.world)
 	var pips := _pips(app.world)
 	button.pressed.emit()

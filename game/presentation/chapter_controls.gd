@@ -918,8 +918,9 @@ func card_back(action: Callable, label: String) -> Button:
 	line.move_child(square, 0)
 	return square
 
-## Centres the card's title on the full card width: an invisible spacer at the line's right end stands
-## in for the squares on the left (their widths and gaps), so the title's middle is the card's middle.
+## Centres the card's title on the full card width: an invisible spacer right after the title stands
+## in for the squares on the left (their widths and gaps), so the title's middle is the card's middle
+## and a square on the right stays at the card's edge.
 ## Called last, once the squares and any Report flag are in place. Narrow cards wrap the title in the room left between them.
 func centre_card_title() -> void:
 	if not is_instance_valid(modal_stack) or _card_title == null: return
@@ -932,7 +933,7 @@ func centre_card_title() -> void:
 		spacer.name = "CardTitleSpacer"
 		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(spacer)
-	line.move_child(spacer, line.get_child_count() - 1)
+	line.move_child(spacer, _card_title.get_index() + 1)
 	# Each child before the title costs its width and a gap; each one after it costs a gap and its width.
 	var left := 0.0
 	var right := 0.0
@@ -948,6 +949,8 @@ func centre_card_title() -> void:
 		if past_title: right += gap + width
 		else: left += width + gap
 	spacer.custom_minimum_size.x = maxf(0.0, left - right - gap)
+	# An empty spacer would still cost its gap, pushing a right square off the edge.
+	spacer.visible = left - right >= gap
 	_card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 ## The current card's top line: its title, with Home before it and Report after.
