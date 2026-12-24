@@ -25,8 +25,8 @@ const DATA := {
 		{"do": "pose", "who": "other", "wobble": {"amp": 0.09, "rate": 2.6, "for": 1.1}},
 		{"do": "move", "who": "other", "to": [-0.66, 2.2, 1.0], "time": 1.2, "ease": "inout", "carried": true},
 		{"do": "wait", "time": 1.2},
-		{"do": "move", "who": "other", "to": [-0.87, 2.21, 0.1], "time": 0.36, "arc": 0.24, "ease": "linear", "carried": true},
-		{"do": "camera", "at": [-0.4, 2.58, 0.1], "orbit": 30, "size": 1.9, "time": 0.8},
+		{"do": "move", "who": "other", "to": [-0.95, 2.21, 0.1], "time": 0.36, "arc": 0.24, "ease": "linear", "carried": true},
+		{"do": "camera", "at": [-0.45, 2.58, 0.1], "orbit": 30, "size": 1.9, "time": 0.8},
 		{"do": "wait", "time": 0.36},
 		# One lick.
 		{"do": "face", "who": "other", "toward": [0.0, 2.21, 0.1]},
