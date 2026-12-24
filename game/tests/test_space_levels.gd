@@ -80,6 +80,10 @@ func _stages(key: String) -> void:
 		if index >= level.stages.size(): break
 		var stage_id := str(level.stages[index].id)
 		if index < played.pairs.size(): _replays(level, stage_id, played.checkpoints[index], played.pairs[index].turns)
+		for other: Dictionary in Space.also(key).get(stage_id, []):
+			var way: Dictionary = Witness._stage(key, level, stage_id, played.checkpoints[index], other)
+			_check(way.error.is_empty(), "%s is also finished by %s: %s" % [stage_id, other.name, way.error])
+			if way.error.is_empty(): _replays(level, stage_id, played.checkpoints[index], way.turns)
 		var skipped: Array = Reach.skips(Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim, Space.boosts(key))
 		_check(skipped.is_empty(), "No jump skips anything on %s: %s" % [stage_id, "; ".join(skipped)])
 

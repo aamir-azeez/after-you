@@ -9,6 +9,7 @@ extends RefCounted
 ##   static func source() -> Dictionary the level in puzzle blocks (core/blocks/stage_blocks.gd); "gravity" is "low" unless it says otherwise
 ##   static var DATA := Kit.dressing({...})  its scenery (content/space/kit.gd)
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
+##   const ALSO := {stage id: [{"name", "turns"}]}  (optional) other ways through, checked like ROUTE
 ##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
 ##   const WORLD, THUMBNAIL             (optional) its own world or picture
 ##
@@ -119,4 +120,5 @@ static func _rock_posts(level: Dictionary, stage: Dictionary, pieces: Dictionary
 	return found
 
 static func route(key: String) -> Dictionary: return _own(key, "ROUTE", {})
+static func also(key: String) -> Dictionary: return _own(key, "ALSO", {})
 static func boosts(key: String) -> Array: return _own(key, "BOOSTS", [])
