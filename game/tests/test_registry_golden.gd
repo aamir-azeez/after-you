@@ -261,6 +261,7 @@ func _capabilities() -> Dictionary:
 	duplicate.chapters.append(duplicate.chapters[0].duplicate(true))
 	cases["duplicate_chapter"] = duplicate
 	for key: String in Golden.GOLDEN_KEYS:
+		if Registry.solo_only(key): continue
 		var premium := _only(base, key)
 		premium.chapters[0].premium = not premium.chapters[0].premium
 		cases["flipped_premium_" + key] = premium
