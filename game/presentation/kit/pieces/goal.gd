@@ -160,7 +160,7 @@ static func build(goal_style: String, at: Vector3, radius_m: float, parent: Node
 func footing(point: Vector3) -> float:
 	if not root.is_visible_in_tree(): return 0.0
 	var local := root.global_transform.affine_inverse() * point
-	var height := float(DISC_TOPS[style])
+	var height := float(DISC_TOPS.get(style, SET_DISC))
 	if local.y < height - PadKit.FOOTING_UNDER or local.y >= height: return 0.0
 	var offset := Vector2(local.x, local.z)
 	if style == "planter":

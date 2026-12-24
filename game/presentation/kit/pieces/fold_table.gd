@@ -106,6 +106,11 @@ func span() -> Vector2: return _span
 
 func is_open() -> bool: return _open
 
+## The middles of its two banks (global), where it lands; none out of the tree.
+func ends() -> Array:
+	if not is_instance_valid(deck) or not deck.is_inside_tree(): return []
+	return [_span.x, _span.y].map(func(along: float) -> Vector3: return deck.to_global(Vector3(along, 0, 0) if _across_x else Vector3(0, 0, along)))
+
 func progress() -> float: return _way
 
 func set_open(on: bool, immediate: bool = false) -> void:
