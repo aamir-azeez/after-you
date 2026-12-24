@@ -50,6 +50,7 @@ const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
+const RimWheel = preload("res://presentation/kit/pieces/rim_wheel.gd")
 ## A brake rope's colour, radius and the brass eye it ties on (m).
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 ## The water in a filled pan.
@@ -76,6 +77,8 @@ var _pulls: Dictionary = {}
 ## at each stop], "half": the deck's half size (m), "lift": bool, "shown": m, "target": m, "at": the stop it
 ## goes to, "hurry": bool (ride_off)}]
 var _platforms: Array = []
+## Whether the last snapshot was of a finished stage.
+var _done := false
 ## Stair id -> {"piece", "rect" (m), "foot" (m)}.
 var _ladders: Dictionary = {}
 ## Path id -> the falls' water hung over it while shut.
@@ -205,6 +208,7 @@ func build(lantern_spots: Dictionary) -> void:
 					for stop: String in entry.stops: _shown.append([id, stop])
 			entry.piece.set_height(heights[0])
 			_fill_pans(platform, lantern_spots)
+		elif platform.has("rim"): _hang(entry, platform, stops)
 		elif span:
 			entry.piece = SwingSpan.build(_world._piece_style("span", str(platform.id)), {"pivot_cm": platform.pivot_cm, "height": heights[0], "stops": stops.map(func(stop: Dictionary) -> Array: return stop.rect_cm), "floors": _view.get("islands", []).map(func(island: Dictionary) -> Array: return island.rect_cm), "knob": _knob_of(platform), "tiller": platform.has("tiller")}, _world.terrain)
 		else:
@@ -261,6 +265,20 @@ func _tie_brake(swing: Dictionary, piece: RefCounted) -> void:
 	var tie: Vector3 = piece.rope_point()
 	pad.tie_rope(tie, _world.terrain, pad.ROPE_WIDTH, true)
 
+## A cabin on a big wheel ("rim"): the first on each wheel stands the wheel too, tied to every "crank" pad that winds it.
+func _hang(entry: Dictionary, platform: Dictionary, stops: Array) -> void:
+	var on := _platforms.filter(func(other: Dictionary) -> bool: return other.has("rim") and other.rim == platform.rim.centre_cm)
+	var cranks: Array = []
+	for wind: Dictionary in platform.rim.get("winds", []):
+		var found := {"pads": [], "levers": []}
+		_terms(wind.when, found, false)
+		for id: String in found.pads:
+			var pad: Variant = _world.pad_pieces.get(id)
+			if on.is_empty() and pad != null and pad.style in ["crank", "plate_crank"]: cranks.append(pad)
+	entry.rim = platform.rim.centre_cm
+	entry.piece = RimWheel.build(_world._piece_style("rim", str(platform.id)), platform, stops, on.size(), _world.terrain, {"wheel": on.is_empty(), "cranks": cranks})
+	entry.piece.reduced_motion = _world.reduced_motion
+
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).
 func present(state: Dictionary, immediate: bool) -> void:
@@ -284,7 +302,11 @@ func present(state: Dictionary, immediate: bool) -> void:
 				entry.shown = entry.target
 				entry.piece.set_height(entry.shown)
 				entry.piece.arrive(0.0)
+		elif entry.has("rim"):
+			entry.piece.set_ride(index, state.get("rims", {}).get(entry.id, {}), immediate)
+			if bool(state.get("complete", false)) and not _done and not immediate: entry.piece.celebrate()
 		else: entry.piece.set_value(index, immediate)
+	_done = bool(state.get("complete", false))
 	for id: String in _curtains: _curtains[id].visible = not bool(routes.get(id, false))
 	for fill: Dictionary in _fills: fill.node.visible = bool(state.get("levers", {}).get(fill.lever, false))
 	for id: String in _ladders:
@@ -400,6 +422,8 @@ static func carried(root: Node3D, was: Transform3D, at: Vector3) -> Vector3:
 func ride_off(root: Node3D) -> Array:
 	for entry: Dictionary in _platforms:
 		if entry.piece.root != root: continue
+		# A cabin is drawn where the simulation has it, so whoever steps off is off.
+		if entry.has("rim"): return []
 		var anchor: Vector3 = entry.anchors[int(entry.at)]
 		var away: bool = float(entry.shown) != float(entry.target) if entry.lift else not root.position.is_equal_approx(anchor)
 		if not away: return []
