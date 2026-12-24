@@ -30,6 +30,7 @@ var _calm: PanelContainer
 var _calm_label: Label
 var _reply: PanelContainer
 var _reply_label: Label
+var _reply_width := 0.0
 var _reply_dot := Color("f2b886")
 var _paused: PanelContainer
 var _paused_label: Label
@@ -55,6 +56,9 @@ func _init(placeholder: String = "", field_side: float = 60.0, size_px: int = 26
 	add_child(_calm)
 	_reply = _pill("TypedChatReplying", TEAL, TEAL_EDGE)
 	_reply_label = _pill_label(_reply, ICON_INK, false)
+	# A long line ends in dots: its label asks for no width of its own (fit_reply gives it one).
+	_reply_label.clip_text = true
+	_reply_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	_reply.visible = false
 	add_child(_reply)
 	row = HBoxContainer.new()
@@ -256,7 +260,14 @@ func set_reply(who: String = "", line: String = "", color_name: String = "peach"
 	if who.is_empty(): return
 	_reply_dot = Look.SPIRITS.get(color_name, Look.PEACH)
 	_reply_label.text = "%s  %s" % [PlayerCopy.TYPED_REPLYING % who, line]
+	_reply_width = _reply_label.get_theme_font("font").get_string_size(_reply_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _reply_label.get_theme_font_size("font_size")).x + 2.0
 	_reply.get_child(0).get_child(0).queue_redraw()
+
+## Gives the "Replying to" pill the width of its line, never more than `room`: a long one would push Send off the screen.
+func fit_reply(room: float) -> void:
+	var chrome: float = _reply.get_theme_stylebox("panel").get_minimum_size().x + 26.0 + 10.0
+	var width := minf(_reply_width, maxf(room - chrome, 0.0))
+	if not is_equal_approx(_reply_label.custom_minimum_size.x, width): _reply_label.custom_minimum_size.x = width
 
 func replying() -> bool:
 	return _reply.visible

@@ -12,6 +12,8 @@ const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 signal status_changed
 ## A message was hidden or shown again here (a report went out or failed).
 signal messages_changed
+## A send is over, with what send() answers: the drawer that began it may be gone (its page was redrawn), the new one hears it.
+signal send_ended(result: Dictionary)
 var room_id := ""
 var typed: RefCounted
 ## Callable(String): the screen's toast.
@@ -22,6 +24,11 @@ var status: Dictionary = {}
 ## The room page drawer's state across page redraws: open, and the newest message id it showed.
 var drawer_open := false
 var drawer_seen := 0
+## Its unsent words and caret too, the frame a redraw took the field away while it was typed in, and whether a send is out.
+var draft := ""
+var draft_caret := 0
+var typing_cut_at := -1
+var sending := false
 var _retry := {}
 ## message id -> the key of a report that got no answer, so its retry lands once.
 var _report_keys := {}
@@ -57,13 +64,22 @@ func refresh() -> Dictionary:
 	status_changed.emit()
 	return status
 
-## This seat reads typed chat (once a room): without it the friend's text is not shown to this phone.
+## This seat reads typed chat: without it the friend's text is not shown to this phone. Asked as often as a screen looks; the
+## service sends it once, and again only a while after it failed.
 func ready() -> void:
 	if not TypedChat.seat_ready(room_id): await typed.ready(room_id)
 
 ## Sends `text`. Returns {ok, message} or {ok: false, line, kind} where `line` is the calm line to show ("" for none) and
 ## `kind` is "age", "restricted", "quick_only" or "refused". The text is the caller's to keep on a refusal.
 func send(text: String, opener: Control = null, place: Dictionary = {}) -> Dictionary:
+	sending = true
+	var result: Dictionary = await _deliver(text, opener, place)
+	sending = false
+	if result.ok and TypedChat.clean(draft) == text: draft = ""
+	send_ended.emit(result)
+	return result
+
+func _deliver(text: String, opener: Control, place: Dictionary) -> Dictionary:
 	if status.is_empty(): await refresh()
 	if not bool(status.get("age_set", false)):
 		var answered := await _ask_age(opener)

@@ -15,7 +15,7 @@ const POLL_SECONDS := 1.0
 static var _shown: Dictionary = {}
 ## What the screen gives: Callables, so tests drive this without a level.
 ## supported: Callable() -> bool (the server offers typed chat); hud: Callable() -> Control; slots: Callable() -> {"mine": "p0", "friend": "p1"}; live: Callable() -> bool;
-## bubbles: the quick chat player (show_text(slot, text, on_reply, on_hold)); answering: Callable(slot, on) keeps a bubble up and glowing;
+## bubbles: the quick chat player (show_text(slot, text, on_reply, on_hold), either callable may be none); answering: Callable(slot, on) keeps a bubble up and glowing;
 ## clear: Callable(slot) drops a bubble; place: Callable() -> {"revision", "tick"} for a sent line; revision: Callable() -> int, the
 ## room revision of the friend's turn now replayed (-1 for none); block: Callable() asks to block the friend; toast: Callable(String); pick: Callable(Array) a quick chip; parent: Callable() -> Control
 var host: Dictionary = {}
@@ -27,9 +27,11 @@ var bar: Bar
 var settings: Dictionary = {}
 var _timer: Timer
 var _answering := ""
-## Ids of the replay lines already shown, and the last tick seen (a restarted turn plays its lines again).
+## Ids of the replay lines already shown in the stretch now playing (one turn, from `_from` on), and the last tick seen.
 var _replayed: Dictionary = {}
 var _last_tick := -1
+var _last_revision := -1
+var _from := 0
 var _sheet: CanvasLayer
 ## The id of the friend line now over their pip.
 var _bubble_id := 0
@@ -132,42 +134,54 @@ func _send(text: String) -> void:
 	if not result.get("ok", false): return
 	var slots: Dictionary = host.slots.call()
 	host.bubbles.call(str(slots.get("mine", "")), text, Callable(), Callable())
-	_shown[room_id] = maxi(int(_shown.get(room_id, 0)), int(result.message.id))
 	close()
 
-## The friend's typed lines that arrived since the last one shown: the newest shows over their pip with a reply arrow.
+## Once a second: marks this seat a reader (or the server never sends it the friend's lines), and in a live turn shows the
+## newest friend line that arrived since the last one shown, with a reply arrow. A line said on a tick of the replayed turn
+## or one before it belongs to that turn's replay (note_state), never here.
 func tick() -> void:
-	if flow == null or not available(): return
+	if flow == null or not bool(host.supported.call()): return
+	flow.ready()
+	if not available(): return
 	_apply_mode()
-	var messages: Array = flow.messages()
-	var newest: Dictionary = Rules.last_from_friend(messages.filter(func(message: Dictionary) -> bool: return not TypedChat.is_replay_line(message, int(host.revision.call()))))
+	var replayed := int(host.revision.call())
+	var newest: Dictionary = Rules.last_from_friend(flow.messages().filter(func(message: Dictionary) -> bool:
+		var place: Dictionary = message.get("place", {})
+		return not place.has("tick") or int(place.revision) > replayed))
 	if newest.is_empty() or int(newest.id) <= int(_shown.get(room_id, 0)): return
 	_shown[room_id] = int(newest.id)
 	var slots: Dictionary = host.slots.call()
 	if str(slots.get("friend", "")).is_empty(): return
 	_show_friend(str(slots.friend), newest)
 
-## A friend's typed line over their pip: a tap answers it, a long press offers Report and Block.
+## A friend's typed line over their pip: a tap answers it while typing is open (none while their turn is only watched, so
+## it has no arrow then), a long press offers Report and Block.
 func _show_friend(slot: String, message: Dictionary) -> void:
 	var line := message.duplicate(true)
 	_bubble_id = int(line.get("id", 0))
-	host.bubbles.call(slot, str(line.text), func() -> void: open_reply(line), func() -> void: report_menu(line))
+	var answer := func() -> void: open_reply(line)
+	host.bubbles.call(slot, str(line.text), answer if available() else Callable(), func() -> void: report_menu(line))
 
 ## The friend's lines of the turn now replayed, each when its tick comes (the way a quick line shows from its recorded tick).
-## Called after every shown tick; the text lives only in the room's chat, never in the recording.
-func note_state(state: Dictionary) -> void:
-	if flow == null or service == null or room_id.is_empty() or not bool(host.supported.call()): return
-	var tick := int(state.get("tick", 0))
-	if tick <= _last_tick: _replayed.clear()
-	_last_tick = tick
+## Called after every shown tick, `at` being the tick of the friend's own turn: the take-over goes on from where the watching
+## stopped. After any jump (another turn, one begun again, a skip) only the lines from there on show, never the ones passed.
+## The text lives only in the room's chat, never in the recording.
+func note_tick(at: int) -> void:
+	if service == null or room_id.is_empty() or not bool(host.supported.call()): return
+	arrive()
 	var revision := int(host.revision.call())
+	if at != _last_tick + 1 or revision != _last_revision:
+		_replayed.clear()
+		_from = at - 1
+	_last_tick = at
+	_last_revision = revision
 	if revision < 0: return
 	var friend := str(host.slots.call().get("friend", ""))
 	if friend.is_empty(): return
-	for message: Dictionary in TypedChat.replay_lines(room_id, revision, tick - 1):
-		if _replayed.has(int(message.id)): continue
-		_replayed[int(message.id)] = true
-		_show_friend(friend, message)
+	var due: Array = TypedChat.replay_lines(room_id, revision, _from, at - 1).filter(func(message: Dictionary) -> bool: return not _replayed.has(int(message.id)))
+	if due.is_empty(): return
+	for message: Dictionary in due: _replayed[int(message.id)] = true
+	_show_friend(friend, due[-1])
 
 ## Long press: Report and Block for this friend message.
 func report_menu(message: Dictionary) -> void:
@@ -183,10 +197,9 @@ func _hide_reported() -> void:
 	# A reply bar still marked with the reported line goes with it.
 	if not _answering.is_empty(): close()
 
-## Called when a live turn starts or the screen draws: starts watching the room's messages.
+## A turn is played or watched here: starts reading the room's messages, once. The screen calls it on every tick; the
+## timer does the rest.
 func arrive() -> void:
-	if not available(): return
+	if flow != null or service == null or room_id.is_empty(): return
 	_ensure()
 	tick()
-	# This seat reads typed chat from the turn's start, or the server never sends it the friend's lines.
-	flow.ready()

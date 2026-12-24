@@ -174,6 +174,7 @@ func _process(_delta: float) -> void:
 
 func _place() -> void:
 	var keyboard := keyboard_height()
+	field.fit_reply(size.x - _panel.get_theme_stylebox("panel").get_minimum_size().x)
 	_panel.size = Vector2(size.x, 0)
 	_panel.size = Vector2(size.x, _panel.get_combined_minimum_size().y)
 	_panel.position = Vector2(0, size.y - keyboard - _panel.size.y)
