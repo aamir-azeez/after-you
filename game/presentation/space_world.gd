@@ -38,7 +38,7 @@ func show_stage(stage: Dictionary) -> void:
 	_build_own()
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
-		if not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
+		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
 ## Props that give stay out of the folded scenery.
 func _static_keep() -> Array:

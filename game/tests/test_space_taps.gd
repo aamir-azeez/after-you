@@ -17,7 +17,7 @@ func _run() -> void:
 
 func _level(key: String) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Registry.local_path(key)))
-	var game: Node = load(str(Registry.descriptor(key).scene)).instantiate()
+	var game: Node = load(Registry.solo_scene(key)).instantiate()
 	game.settings = {"sound": false, "haptics": false, "reduced_motion": false, "assistance": true, "photo_prompts": false, "left_handed": false}
 	root.add_child(game)
 	game.set_physics_process(false)
