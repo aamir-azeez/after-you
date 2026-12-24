@@ -5,6 +5,8 @@ const Play = preload("res://tests/space/play.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const LowGravity = preload("res://core/physical/low_gravity.gd")
 const PipContact = preload("res://core/physical/pip_contact.gd")
+const Abilities = preload("res://core/physical/abilities.gd")
+const Catalog = preload("res://services/ability_catalog.gd")
 const KEY := "space-01@1"
 ## Where the bare floors begin, far from the level's own.
 const X := 4000
@@ -20,6 +22,9 @@ func _run() -> void:
 	_bodies()
 	_flown_into()
 	_same_again()
+	_swapped()
+	_no_end_in_the_air()
+	_lifesaved()
 	print("LOW GRAVITY EDGES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -111,6 +116,80 @@ func _same_again() -> void:
 		var second := _on([_floor("low", 0, 1200, 0)], pips, [], [first.sim.export_recording()])
 		for _tick in range(125): second.give({"move_z": -1.0})
 		_check(int(second.friend().x) == int(ended.x) and int(second.friend().height) == int(ended.height), "Played back from %d cm it ends at %s: %s" % [away, ended, second.friend()])
+
+## A swap with one pip on the other's head: it stands on the other's head after it too.
+func _swapped() -> void:
+	var pips := {"p0": _at(300, "low"), "p1": _at(360, "low")}
+	var floors := [_floor("low", 0, 1200, 0)]
+	var first := _on(floors, pips)
+	first.give({Abilities.WORN: {"id": Catalog.SWAP, "level": 3}})
+	first.give({Abilities.USE: []})
+	_check(bool(first.sim._abilities.p0.armed), "The first pip arms a swap")
+	first.idle(100)
+	var second := _on(floors, pips, [], [first.sim.export_recording()])
+	_check(second.jump(Vector2(X + 300, 200)) == "on:p0", "The second gets on its head: %s" % [second.me()])
+	second.until(second.sim.replay_ticks())
+	_check("swapped" in second.sim.snapshot().events, "The swap fires at the hand-off")
+	second.idle(1)
+	_check(str(second.friend().surface_id) == "on:p1" and int(second.friend().height) == LowGravity.HEAD_CM and int(second.me().height) == 0, "Now the first stands on the second's head: %s on %s" % [second.friend(), second.me()])
+	second.give({"move_x": 1.0})
+	second.give({"move_x": 1.0})
+	_check(int(second.friend().x) - int(second.me().x) == int(second.friend().off[0]), "And is carried along")
+
+## No turn ends in flight: Finish waits for the landing, a jump that would outlast the clock is refused, and a flight the
+## clock ends all the same is a fall.
+func _no_end_in_the_air() -> void:
+	var pips := {"p0": _at(100, "low"), "p1": _at(900, "low")}
+	var floors := [_floor("low", 0, 1200, 0), _floor("high", 0, 200, 100)]
+	var first := _on([floors[0]], pips)
+	first.give({"jump": true})
+	first.idle(20)
+	var state: Dictionary = first.sim.snapshot()
+	_check(not state.can_commit and state.lands_first and str(state.commit_reason) == "Wait until you land.", "A first turn does not end in the air: %s" % state.commit_reason)
+	first.idle(60)
+	_check(first.sim.can_commit() and not first.sim.snapshot().lands_first, "It ends once it is down")
+	var second := _on([floors[0]], pips, [], [first.sim.export_recording()])
+	second.give({"jump": true})
+	second.idle(20)
+	_check(not second.sim.can_end_early(), "A later turn does not stop in the air either")
+	second.until(int(first.sim.tick) + 5)
+	second.give({"jump": true})
+	second.idle(20)
+	_check(second.sim.tick >= second.sim.replay_ticks() and not second.sim.can_pass(), "Nor pass there")
+	second.idle(60)
+	_check(second.sim.can_pass(), "It passes once it is down")
+	var needs := LowGravity.HopPath.SQUAT_TICKS + int(first.sim._low.ticks)
+	for left: int in [needs, needs + 1]:
+		var late := _on([floors[0]], pips)
+		late.until(int(late.sim.duration_limit()) - left)
+		late.give({"jump": true})
+		_check(late.me().has("air") == (left > needs) and ("jump_late:p0" in late.sim.snapshot().events) == (left <= needs), "With %d ticks left a jump is %s" % [left, "taken" if left > needs else "refused, and says so"])
+		late.idle(left)
+		_check(late.sim.finished and late.sim.snapshot().drowned.is_empty() and not late.me().has("air") and late.sim.can_commit(), "And the turn ends on the ground: %s" % [late.me()])
+	var over := _on(floors, {"p0": _at(180, "high", 100), "p1": _at(900, "low")})
+	over.until(int(over.sim.duration_limit()) - needs - 4)
+	over.jump(Vector2(X + 500, 200))
+	_check(over.sim.finished and over.sim.snapshot().drowned.has("fell") and not over.sim.can_commit(), "A flight the clock ends is a fall: %s" % [over.sim.snapshot().drowned])
+	var edge := _on(floors, {"p0": _at(170, "high", 100), "p1": _at(900, "low")})
+	edge.until(int(edge.sim.duration_limit()) - 25)
+	edge.idle(1)
+	for _tick in range(24): edge.give({"move_x": 1.0})
+	_check(edge.sim.finished and str(edge.me().surface_id) == "high" and edge.sim.can_commit(), "With no time to come down the edge holds: %s" % [edge.me()])
+
+## Saved from a fall after a jump, the pip stands where it jumped from and stays there with the stick still held.
+func _lifesaved() -> void:
+	var play := _on([_floor("low", 0, 300, 0)], {"p0": _at(280, "low"), "p1": _at(60, "low")})
+	play.give({Abilities.WORN: {"id": Catalog.LIFESAVER, "level": 1}})
+	play.give({"jump": true, "move_x": 1.0})
+	var saved := false
+	for _tick in range(240):
+		play.give({"move_x": 1.0})
+		if "lifesaved:p0" in play.sim.snapshot().events:
+			saved = true
+			break
+	_check(saved and str(play.me().surface_id) == "low" and not play.me().has("air"), "The Lifesaver puts it back standing: %s" % [play.me()])
+	for _tick in range(60): play.give({"move_x": 1.0})
+	_check(not play.sim.finished and str(play.me().surface_id) == "low", "And it does not jump again by itself: %s" % [play.me()])
 
 ## Holds the stick right until the pip is down: where. It is never inside a floor or a crate under its top.
 func _across(play: RefCounted, label: String) -> String:
