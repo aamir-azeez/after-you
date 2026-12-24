@@ -86,6 +86,7 @@ const Reactions = preload("res://presentation/wardrobe_reactions.gd")
 const Abilities = preload("res://presentation/wardrobe_abilities.gd")
 const RecordPill = preload("res://presentation/kit/record_pill.gd")
 const Records = preload("res://services/records.gd")
+const DownloadMusicButton = preload("res://presentation/kit/download_music_button.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
 const UnreadMarks = preload("res://services/unread_marks.gd")
 const UnreadSources = preload("res://services/unread_sources.gd")
@@ -152,6 +153,8 @@ signal retry_pressed
 signal record_switch_chosen(key: String, on: bool)
 ## The play or stop square beside a record's main button: play record `id`, or stop it while it plays.
 signal record_play_pressed(id: String)
+## (id) -> FileDownloads.State: the flow's way of asking for a record's missing music.
+var record_ask: Callable
 signal plus_pressed
 ## The balance on the chip: the Pollen page.
 signal pollen_pressed
@@ -188,6 +191,8 @@ var _reactions: Reactions
 ## Records: the Home and Menus switches under the pip, by settings key.
 var _record_row: Control
 var _record_play: Button
+## In the play square's place while an owned record's music is not on the phone.
+var _record_download: DownloadMusicButton
 ## The main button's height; the record's play square is as tall and as wide.
 const ACTION_HEIGHT := 58.0
 var _record_switches := {}
@@ -323,6 +328,12 @@ func _pip_panel() -> Control:
 	_cream(_record_play)
 	_record_play.pressed.connect(func() -> void: if not str(_model.get("selected", "")).is_empty(): record_play_pressed.emit(str(_model.selected)))
 	action_row.add_child(_record_play)
+	_record_download = DownloadMusicButton.new(ACTION_HEIGHT)
+	_record_download.name = "WardrobeRecordDownload"
+	_record_download.visible = false
+	_record_download.ask = func(ids: Array) -> int: return record_ask.call(str(ids[0]))
+	_record_download.landed.connect(_show_record_landed)
+	action_row.add_child(_record_download)
 	return panel
 
 ## The Records chip's two switches under the pip: Home and Menus, each a toggle.
@@ -591,6 +602,7 @@ func render(model: Dictionary) -> void:
 	if ability_tab:
 		action_button.visible = false
 		_record_play.visible = false
+		_record_download.visible = false
 	if preview.has_method("wear"): preview.wear(model.get("preview", {}))
 	if preview.has_method("show_face"): preview.show_face(model.get("preview_face", SpiritLook.NORMAL))
 	# Records: the player stands beside the pip while one plays; the two switches show on the chip once one is owned.
@@ -748,11 +760,18 @@ func _show_selected(entry: Dictionary, shop: bool, buy_offline: bool = false, fr
 ## The record's play square: shown for a picked record, a stop square while it plays, else a play triangle.
 func _show_record_play(entry: Dictionary) -> void:
 	var record: bool = entry.get("slot", "") == Records.SLOT
-	_record_play.visible = record
+	_record_download.reduced_motion = _reduced
+	_record_download.follow([str(entry.id)] if record and bool(entry.owned) else [])
+	_record_download.visible = _record_download.missing()
+	_record_play.visible = record and not _record_download.missing()
 	if not record: return
 	var playing := bool(entry.get("playing", false))
 	((_record_play.get_node("ButtonContent") as Node).get_child(0) as RecordGlyph).set_playing(playing)
 	_record_play.accessibility_name = PlayerCopy.RECORD_STOP if playing else PlayerCopy.RECORD_PLAY
+
+func _show_record_landed() -> void:
+	_record_download.visible = false
+	_record_play.visible = true
 
 func _set_note(text: String) -> void:
 	_note.text = text
