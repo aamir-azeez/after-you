@@ -46,13 +46,22 @@ const SOLIDS := {
 	"parasol": [[0, 0, 9, 120], [0, 0, 74, 152, 1], [0, 0, 34, 172, 1]],
 	"sunflower": [[0, 0, 8, 80]],
 	"cogs": [[0, 0, 16, 70]],
+	"sofa": [[-48, 12, 30, 42], [0, 12, 30, 42], [48, 12, 30, 42], [-75, 0, 12, 54], [75, 0, 12, 54], [-50, -34, 14, 84], [0, -34, 14, 84], [50, -34, 14, 84]],
+	"piano": [[-32, -6, 24, 90], [0, -6, 24, 90], [32, -6, 24, 90]],
+	"drawers": [[-18, 0, 29, 77], [18, 0, 29, 77]],
+	"wardrobe": [[-22, 0, 25, 147], [22, 0, 25, 147]],
+	"side_table": [[0, 0, 28, 69]],
+	"shed": [[-26, 0, 42, 130], [26, 0, 42, 130], [0, 0, 24, 160]],
+	"dented_door": [[-30, 0, 8, 140], [0, 0, 8, 140], [30, 0, 8, 140]],
+	"bent_spoon": [[0, 0, 8, 90], [44, 0, 14, 60]],
+	"strong_beetle": [[0, -16, 58, 160], [0, 10, 36, 185]],
 	"star_jar": [[0, 0, 15, 45]],
 	"glasshouse": [[0, 0, 52, 34], [0, 0, 40, 54], [0, 0, 24, 66], [0, 0, 10, 70]],
 }
 ## Lines ("from", "to"), as a row of circles: [half the width, top].
 const LINES := {"hedge": [18, 48], "stone_wall": [14, 30], "fence": [5, 37], "star_fence": [5, 40]}
 ## Walked through, over or under: nothing to stand on.
-const SOFT := ["flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass", "star_flowers", "crater", "moon_hen", "moth", "lantern_string", "paper_plane", "leaf_bough"]
+const SOFT := ["cushions", "flat_hammer", "flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass", "star_flowers", "crater", "moon_hen", "moth", "lantern_string", "paper_plane", "leaf_bough"]
 ## Kinds the space world builds itself (presentation/space_world.gd), listed under "space": {"builds"}.
 const BUILDS := ["rocket", "glasshouse"]
 

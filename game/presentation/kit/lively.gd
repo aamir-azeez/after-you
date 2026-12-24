@@ -11,6 +11,7 @@ extends RefCounted
 ##   "squash" a mushroom cap: breathes a little, and squashes and springs back by "angle" (a share of its height) as a pip passes
 ##   "duck"   a mouse in its hole: peeps up and down by "reach" m, and drops out of sight for a while when a pip comes close
 ##   "turn"   looks round by itself by "angle" (radians) about y, and turns that far towards a pip that comes close
+##   "slide"  slips "reach" m out along its own z as a pip comes close, stays a while and slips back (a drawer)
 ##   "bob"    rides up and down by "reach" m and leans by "angle"; a pip close by sets it swinging
 ##   "near"   m: a pip this close sets it off, "again" seconds apart at least (0 or none: it takes no notice)
 ##   "phase"  seconds its clock runs ahead, so two of a kind never move together
@@ -25,6 +26,8 @@ const HOP_STAY := 2.4
 const HOP_TIME := 0.55
 ## A mouse stays down this long (s).
 const DUCK_STAY := 2.6
+## A drawer stays out this long (s).
+const SLIDE_STAY := 2.0
 
 ## Marks `node` as lively in the way `how` says, at its present pose.
 static func mark(node: Node3D, how: Dictionary) -> void:
@@ -69,6 +72,9 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 				var to_pip := smoothstep(0.0, 0.6, since) * (1.0 - smoothstep(3.0, 4.2, since))
 				var look := float(how.get("angle", 0.6)) * lerpf(sin(clock * float(how.get("rate", 0.4))), -float(node.get_meta(SIDE, 1.0)), to_pip)
 				node.transform = rest * Transform3D(Basis(Vector3.UP, look), Vector3.ZERO)
+			"slide":
+				var out := smoothstep(0.0, 0.35, since) * (1.0 - smoothstep(SLIDE_STAY, SLIDE_STAY + 0.5, since))
+				node.transform = Transform3D(rest.basis, rest.origin + rest.basis.z * float(how.get("reach", 0.2)) * out)
 			"bob":
 				var swing := float(how.get("angle", 0.05)) * (sin(clock * float(how.get("rate", 0.9))) + 4.0 * exp(-1.2 * since) * sin(since * 4.0))
 				node.transform = Transform3D(rest.basis * Basis(_axis(str(how.get("axis", "z"))), swing), rest.origin + Vector3(0, float(how.get("reach", 0.05)) * sin(clock * float(how.get("rate", 0.9)) * 0.83 + 1.0), 0))

@@ -12,6 +12,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       (tools/blender/models/winch_handle.py). It lies on its side on the
 ##       ground and in a pip's hands; fitted (resting at a solid spot: a winch,
 ##       socket.gd winch()) it stands with its stub in the socket (fit()).
+##   "pickle_jar": a jar of pickles more than half as tall as a pip, its red lid on tight.
 ##   "lens": the Lighthouse's portable lens: a sea-glass disc in a brass ring
 ##       with three notches (light_world.gd's lens), standing on its edge.
 ##
@@ -34,7 +35,12 @@ const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
-const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens"]
+const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens", "pickle_jar"]
+## The jar of pickles nobody can open (tools/blender/models/pile_bits.py), and where its lid sits (m).
+const JAR := "res://assets/models/pile_bits.glb"
+const JAR_LID := 0.465
+const JAR_SIZE := 1.25
+const JAR_COLORS := {"brine": Color("c9d47a"), "pickle": Color("6f9a4a"), "pickle_light": Color("8fb85c"), "cream": Color("fff1d6"), "lid": Color("d0503f"), "lid_dark": Color("a83a34")}
 const HANDLE := "res://assets/models/winch_handle.glb"
 ## The handle lying on its side: turned onto its grip's flat, its 5 cm iron
 ## half over the floor, the middle of its length over its spot.
@@ -49,14 +55,14 @@ const LENS_RING := Color("d5b876")
 ## depth (z), or a disc's radius. A spot wanting that item outlines it
 ## (socket.gd outline); a style missing here has no outline. The lens stands on its edge facing the camera:
 ## its footprint is its ring's width and a thin depth.
-const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72), "lens": Vector2(0.41, 0.05)}
+const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72), "lens": Vector2(0.41, 0.05), "pickle_jar": Vector2(0.44, 0.44)}
 ## How an item's icon is turned on a goal's sign (goal_needs.gd), whose face the
 ## camera looks straight down on: `tilt` stands the item up toward the viewer
 ## (degrees; 0 lies it flat, 90 shows its front square on; the sign already faces the camera, so a flat item wants little and a standing one a lot), `yaw` turns it about
 ## its own up first. A style missing here gets ICON_VIEW_DEFAULT, a three-quarter
 ## view; a flat piece that reads edge-on (a lens, a disc, a plate) names its own.
 const ICON_VIEW_DEFAULT := {"tilt": 20.0, "yaw": -20.0}
-const ICON_VIEW := {"lens": {"tilt": 68.0, "yaw": -20.0}}
+const ICON_VIEW := {"lens": {"tilt": 68.0, "yaw": -20.0}, "pickle_jar": {"tilt": 62.0, "yaw": -14.0}}
 ## What a float of a style with no footprint of its own covers on the water (m).
 const DEFAULT_HULL := Vector2(0.3, 0.3)
 ## How long a pick-up or a set-down takes between the ground and the head (s).
@@ -145,6 +151,11 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 			for index in range(3):
 				var angle := float(index) * TAU / 3.0
 				Parts.box(Vector3(0.05, 0.07, 0.05), Parts.LIGHT, Vector3(sin(angle) * (LENS_RADIUS + 0.03), cos(angle) * (LENS_RADIUS + 0.03), 0), lens)
+		"pickle_jar":
+			for part: String in ["jar_body", "jar_lid"]:
+				var half := Models.moving(JAR, part, JAR_COLORS, root)
+				half.scale = Vector3.ONE * JAR_SIZE
+				if part == "jar_lid": half.position.y = JAR_LID * JAR_SIZE
 		"raft":
 			# The log raft model at the float's 0.8 by 0.72 m, resting on its spot.
 			var raft := Models.moving("res://assets/models/raft.glb", "raft", {"log_a": Parts.TIMBER, "log_b": Parts.TIMBER_LIGHT, "lashing": Parts.ROPE_TAN, "bearer": Parts.TIMBER_DARK}, root)

@@ -9,10 +9,15 @@ const Lively = preload("res://presentation/kit/lively.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const BITS := "res://assets/models/space_bits.glb"
+## Furniture and the beetle (models/pile_bits.py): a kind of another model names it in "model".
+const PILE := "res://assets/models/pile_bits.glb"
 
 const LAMP := {"color": Color("ffe3a0"), "glow": Color("f2a94e"), "energy": 0.9}
 ## Every slot of the space models (space_bits.glb, space_far.glb) and its usual colour.
 const COLORS := {
+	"brine": Color("c9d47a"), "pickle": Color("6f9a4a"), "pickle_light": Color("8fb85c"), "lid": Color("d0503f"), "lid_dark": Color("a83a34"), "wood_light": Color("d0a878"),
+	"sofa": Color("d98a4e"), "sofa_dark": Color("b0653a"), "brass": Color("e3b04f"), "ivory": Color("fff6e2"), "ink": Color("3b3330"), "steel": Color("aab3c2"), "steel_dark": Color("7f889b"),
+	"shell": Color("5b4a86"), "shell_dark": Color("3f3463"), "shell_light": Color("8c78b8"), "belt": Color("d0503f"), "rug": Color("63b0a8"),
 	"rock": Color("bfb2d2"), "rock_dark": Color("8f80ad"), "rock_light": Color("dbd0e6"), "moss": Color("86c79c"), "moss_light": Color("aedfae"),
 	"cheese": Color("f4d487"), "cheese_dark": Color("d7a456"), "cheese_light": Color("fbe7b0"), "wood": Color("b08a62"), "wood_dark": Color("7a5c43"), "rope": Color("e3cf9f"),
 	"lamp": LAMP, "cream": Color("fdeed2"), "red": Color("d96f5c"), "teal": Color("63b0a8"), "navy": Color("56628f"), "pink": Color("f2a6b4"), "gold": Color("e3b04f"),
@@ -61,6 +66,18 @@ const KINDS := {
 	"cogs": {"half": Vector3(0.52, 0.2, 1.1), "tint": "gold", "parts": ["cog_post", {"part": "cog_big", "at": [0, 0.62, 0], "how": {"move": "spin", "rate": 0.5, "near": 0.9, "again": 3.0}},
 		{"part": "cog_small", "at": [0.42, 0.88, 0], "how": {"move": "spin", "rate": -0.857}}]},
 	"star_jar": {"half": Vector3(0.19, 0.19, 0.6), "parts": ["star_jar", {"part": "star_jar_light"}, {"part": "star_jar_glass", "glass": true}]},
+	"sofa": {"model": PILE, "half": Vector3(0.86, 0.45, 0.86), "tint": "sofa", "parts": ["sofa"]},
+	"cushions": {"model": PILE, "half": Vector3(0.45, 0.4, 0.1), "tint": "sofa", "parts": ["cushions"]},
+	"piano": {"model": PILE, "half": Vector3(0.56, 0.34, 0.91), "parts": ["piano"]},
+	"drawers": {"model": PILE, "half": Vector3(0.44, 0.33, 0.77), "tint": "teal", "parts": ["drawers", {"part": "drawer", "at": [0, 0.375, 0.265], "how": {"move": "slide", "reach": 0.24, "near": 1.0, "again": 3.5}}]},
+	"wardrobe": {"model": PILE, "half": Vector3(0.49, 0.28, 1.6), "parts": ["wardrobe"]},
+	"side_table": {"model": PILE, "half": Vector3(0.3, 0.3, 0.69), "parts": ["side_table"]},
+	"shed": {"model": PILE, "half": Vector3(0.68, 0.56, 1.68), "tint": "teal", "parts": ["shed"]},
+	"dented_door": {"model": PILE, "half": Vector3(0.4, 0.09, 1.4), "tint": "teal", "parts": ["dented_door"]},
+	"bent_spoon": {"model": PILE, "half": Vector3(0.6, 0.12, 0.98), "parts": [{"part": "bent_spoon", "how": {"move": "sway", "angle": 0.02, "rate": 1.1, "near": 0.9, "again": 1.5}}]},
+	"flat_hammer": {"model": PILE, "half": Vector3(0.68, 0.31, 0.22), "parts": ["flat_hammer"]},
+	"strong_beetle": {"model": PILE, "half": Vector3(0.84, 0.8, 2.75), "tint": "shell", "variants": [["beetle_body", {"part": "beetle_head", "how": {"move": "turn", "angle": 0.28, "rate": 0.5, "near": 2.6, "again": 5.0}}],
+		["beetle_body", {"part": "beetle_head", "how": {"move": "turn", "angle": 0.28, "rate": 0.5, "near": 2.6, "again": 5.0}, "kids": {"Shed": {"part": "shed", "at": [0, 1.1, 0.02]}}}]]},
 	"leaf_bough": {"half": Vector3(1.45, 0.35, 0.45), "hangs": 0.65, "tint": "leaf", "parts": ["leaf_bough", {"part": "hung_lantern", "at": [0.62, 0.04, 0.16], "how": {"move": "sway", "angle": 0.09, "rate": 1.2}, "kids": {"Light": {"part": "hung_lantern_light"}}}]},
 }
 ## Drawn along "from" to "to" (cm): "section" [part, its length, m], and "end" the last post.
@@ -89,7 +106,7 @@ static func build(root: Node3D, spec: Dictionary, s: float, lit: bool) -> void:
 		_line(root, row, Vector2(spec.from[0], spec.from[1]) / 100.0, Vector2(spec.to[0], spec.to[1]) / 100.0, colors, s)
 		return
 	var parts: Array = row.parts if row.has("parts") else row.variants[posmod(int(spec.get("variant", int(salt))), row.variants.size())]
-	for entry: Variant in parts: _part(root, entry if entry is Dictionary else {"part": entry}, colors, s, salt, spec.has("whole"))
+	for entry: Variant in parts: _part(root, entry if entry is Dictionary else {"part": entry}, colors, s, salt, spec.has("whole"), str(row.get("model", BITS)))
 
 ## Whole sections from `from` to `to`, each stretched a touch so the last ends on its post.
 static func _line(root: Node3D, row: Dictionary, from: Vector2, to: Vector2, colors: Dictionary, s: float) -> void:
@@ -102,11 +119,11 @@ static func _line(root: Node3D, row: Dictionary, from: Vector2, to: Vector2, col
 		var node := Models.still(BITS, str(row.end if index == count else row.section[0]), colors, root)
 		node.transform = Transform3D(turn * Basis.from_scale(Vector3(stretch, s, s)), Vector3(at.x, 0, at.y))
 
-static func _part(root: Node3D, entry: Dictionary, colors: Dictionary, s: float, salt: float, own_node := false) -> Node3D:
+static func _part(root: Node3D, entry: Dictionary, colors: Dictionary, s: float, salt: float, own_node := false, model := BITS) -> Node3D:
 	var how: Dictionary = entry.get("how", {})
 	# A part that moves is one painted mesh; one with a glow or under glass keeps its own look, so it stays a still part in a node of its own.
-	var glows := entry.has("glass") or Models.slots(BITS, str(entry.part)).any(func(slot: String) -> bool: return colors[slot] is Dictionary)
-	var node: Node3D = Models.still(BITS, str(entry.part), colors, root) if glows or not (own_node or not how.is_empty()) else Models.moving(BITS, str(entry.part), colors, root)
+	var glows := entry.has("glass") or Models.slots(model, str(entry.part)).any(func(slot: String) -> bool: return colors[slot] is Dictionary)
+	var node: Node3D = Models.still(model, str(entry.part), colors, root) if glows or not (own_node or not how.is_empty()) else Models.moving(model, str(entry.part), colors, root)
 	if entry.has("glass"):
 		for leaf: MeshInstance3D in node.get_children(): leaf.material_override = _glass()
 	var at: Array = entry.get("at", [0, 0, 0])
@@ -115,7 +132,7 @@ static func _part(root: Node3D, entry: Dictionary, colors: Dictionary, s: float,
 	node.rotation.y = deg_to_rad(float(entry.get("rot", 0)))
 	node.scale = Vector3(-k if entry.has("flip") else k, k, k)
 	for name: String in entry.get("kids", {}):
-		var kid: Node3D = _part(node, entry.kids[name], colors, 1.0, salt, true)
+		var kid: Node3D = _part(node, entry.kids[name], colors, 1.0, salt, true, model)
 		kid.name = name
 	if not how.is_empty():
 		var kept := how.duplicate()

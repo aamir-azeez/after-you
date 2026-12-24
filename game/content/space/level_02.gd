@@ -1,28 +1,28 @@
 extends RefCounted
-## Space level 2, Up to the Moon: the neighbours piled up all they own to reach the moon, whose light went out. The pips
-## climb the pile with one heavy lantern, which nobody can jump with.
+## Space level 2, Who Can Open This?: nobody on Garden Hill can open one jar of pickles, so they piled up all they own to
+## reach the strongest neighbour, a rhinoceros beetle on a rock above the roofs. The jar is heavy: nobody can jump with it.
 ##
-##   1 The Big Pile     yard (0), porch (60, the lantern), balcony (265)
-##   2 Throw First      balcony (265, the pan), landing (205), ledge (435), roof (545)
-##   3 The Moon's Doorstep   roof (545), jetty (485), the moon (555), its doorstep (645)
+##   1 Everything We Own   yard (0), porch (60, the jar), balcony (265)
+##   2 Mind the Piano      balcony (265, the pan), landing (205), ledge (435), roof (545)
+##   3 Ask Nicely          roof (545), jetty (485), her rock "moon" (555), her front step (645)
 ##
 ## A jump rises 100 cm and a pip's head is 84 cm up.
 ##   1 Weight in the pan lifts the basket part way, a jump below the balcony; the crank winds it all the way.
-##   2 The pan is too far from the basket to run it, so the lantern is thrown there; and from the basket the roof is only
+##   2 The pan is too far from the basket to run it, so the jar is thrown there; and from the basket the roof is only
 ##     within a jump off the head of a friend in it.
-##   3 The boat stops short of the moon while a crank is held, so the lantern is thrown over and the pips jump the last bit.
+##   3 The sofa stops short of her rock while a crank is held, so the jar is thrown over and the pips jump the last bit.
 const Kit = preload("res://content/space/kit.gd")
-const TITLE := "Up to the Moon"
-const SUMMARY := "The moon's light went out. The neighbours built a pile to reach it."
-const COMPLETION := "The moon is awake."
+const TITLE := "Who Can Open This?"
+const SUMMARY := "Nobody can open the pickles. So the whole hill piled up its furniture to go and ask someone stronger."
+const COMPLETION := "It was only a bit stiff."
 const STAGES := {
-	"the-big-pile": {"title": "The Big Pile", "hint_a": "A heavy pan lifts the basket half way.", "hint_b": "Your friend's head makes a good step."},
-	"throw-first": {"title": "Throw First", "hint_a": "The lantern flies slowly. You have time to get in.", "hint_b": "Leave room in the basket for two."},
-	"the-moons-doorstep": {"title": "The Moon's Doorstep", "hint_a": "The boat comes home when nobody holds a crank.", "hint_b": "Throw the lantern over before you jump."},
+	"the-big-pile": {"title": "Everything We Own", "hint_a": "The jar is heavy. A pan knows what to do with that.", "hint_b": "Your friend's head makes a good step."},
+	"throw-first": {"title": "Mind the Piano", "hint_a": "The jar flies slowly. You have time to get in.", "hint_b": "Leave room in the basket for two."},
+	"the-moons-doorstep": {"title": "Ask Nicely", "hint_a": "The sofa comes home when nobody holds a crank.", "hint_b": "Throw the jar over before you jump."},
 }
 const PIECES := {"pan": "pan", "crank": "crank", "basket": "rope_tower", "far-pan": "pan", "roof-crank": "crank", "tall-basket": "rope_tower",
-	"jetty-crank": "crank", "moon-crank": "crank", "hook": "pedestal", "doorstep-stand": "pedestal"}
-## Up off a friend's head: the trunks below the balcony, and the basket or the ledge below the roof.
+	"jetty-crank": "crank", "moon-crank": "crank", "boat": "sofa", "lantern": "pickle_jar", "hook": "pedestal", "doorstep-stand": "desk"}
+## Up off a friend's head: the drawers and the piano below the balcony, and the basket or the ledge below the roof.
 const BOOSTS := ["balcony", "roof"]
 const PILE := "the-big-pile"
 const THROW := "throw-first"
@@ -49,14 +49,14 @@ static func source() -> Dictionary:
 			{"id": "hook", "surface_id": "porch", "position_cm": [-270, -90], "height_cm": PORCH},
 			{"id": "pan", "surface_id": "yard", "position_cm": [-60, 330], "height_cm": 0},
 			{"id": "far-pan", "surface_id": "balcony", "position_cm": [1050, 170], "height_cm": BALCONY},
-			{"id": "net", "surface_id": "moon", "position_cm": [4030, -250], "height_cm": MOON_TOP},
-			{"id": "doorstep-stand", "surface_id": "moon", "position_cm": [4220, -390], "height_cm": MOON_TOP, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}}],
+			{"id": "net", "surface_id": "moon", "position_cm": [4140, -250], "height_cm": MOON_TOP},
+			{"id": "doorstep-stand", "surface_id": "moon", "position_cm": [4330, -390], "height_cm": MOON_TOP, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}}],
 		"islands": [
 			_floor("yard", [-640, 40, 400, 460], 0, [PILE]), _floor("apron", [400, 260, 1080, 460], 0, [PILE]), _floor("porch", [-640, -320, -200, 40], PORCH, [PILE]),
 			_floor("balcony", [560, -300, 1140, 260], BALCONY, [PILE, THROW]),
 			_floor("landing", [1140, -160, 1740, 260], LANDING, [THROW]), _floor("ledge", [1960, 200, 2220, 420], LEDGE, [THROW]),
 			_floor("roof", [1900, -460, 2600, 100], ROOF, [THROW, MOON]),
-			_floor("jetty", [2600, -460, 3360, -40], JETTY, [MOON]), _floor("moon", [3880, -460, 4500, -20], MOON_TOP, [MOON]), _floor("step", [4100, -800, 4500, -460], STEP, [MOON])],
+			_floor("jetty", [2600, -460, 3360, -40], JETTY, [MOON]), _floor("moon", [3990, -460, 4610, -20], MOON_TOP, [MOON]), _floor("step", [4210, -1060, 4610, -460], STEP, [MOON])],
 		"bridges": [
 			_stop("basket-low", BASKET, "yard", "balcony", 0), _stop("basket-half", BASKET, "yard", "balcony", HALF), _stop("basket-top", BASKET, "yard", "balcony", BALCONY),
 			_stop("tall-low", TALL, "landing", "roof", LANDING), _stop("tall-half", TALL, "landing", "roof", LANDING + HALF), _stop("tall-top", TALL, "landing", "roof", ROOF),
@@ -78,9 +78,9 @@ static func source() -> Dictionary:
 				"throws": [{"id": "moon-throw", "mark": {"position_cm": [3240, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 80, "catch_cm": 90}],
 				"blocks": [
 				{"block": "pad", "id": "jetty-crank", "at": [3270, -400], "surface": "jetty", "owner": "p0", "height": JETTY, "style": "crank"},
-				{"block": "pad", "id": "moon-crank", "at": [3970, -390], "surface": "moon", "owner": "p1", "height": MOON_TOP, "style": "crank"},
+				{"block": "pad", "id": "moon-crank", "at": [4080, -390], "surface": "moon", "owner": "p1", "height": MOON_TOP, "style": "crank"},
 				{"block": "platform", "id": "boat", "stops": {"boat-home": {"not": {"any": [{"pad_id": "jetty-crank"}, {"pad_id": "moon-crank"}]}}, "boat-out": {"any": [{"pad_id": "jetty-crank"}, {"pad_id": "moon-crank"}]}}},
-				{"block": "ring_bell", "id": "doorstep", "at": [4300, -600], "surface": "step", "owner": "p1", "height": STEP, "radius": 60, "plate": true, "when": {"item_id": "lantern", "spot_id": "doorstep-stand"}}]}]}
+				{"block": "ring_bell", "id": "doorstep", "at": [4410, -600], "surface": "step", "owner": "p1", "height": STEP, "radius": 60, "plate": true, "when": {"item_id": "lantern", "spot_id": "doorstep-stand"}}]}]}
 
 static func _floor(id: String, rect: Array, height: int, stages: Array) -> Dictionary:
 	return {"id": id, "rect_cm": rect, "height_cm": height, "stages": stages}
@@ -113,17 +113,51 @@ const ROUTE := {
 	# catches it, then winds the boat out. Turn 3 is pulled over by that.
 	"the-moons-doorstep": {"turns": [
 		[["walk", [2580, -250]], ["walk", [2750, -300]], ["walk", [3180, -400]], ["wait", 75], ["walk", [3270, -400]], ["wait", 70], ["walk", [3290, -270]], ["wait", 45], ["walk", [3450, -260]], ["wait", 10]],
-		[["walk", [2345, -150]], ["tap"], ["walk", [2350, -75]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 60], ["jump", [4010, -250], "moon"], ["wait", 22], ["walk", [4172, -375]], ["tap"], ["walk", [3970, -390]], ["wait", 70], ["walk", [4100, -300]], ["walk", [4340, -390]], ["jump", [4330, -580], "step"], ["walk", [4330, -600]]],
-		[["wait", 90], ["jump", [3940, -260], "moon"], ["walk", [4150, -300]], ["walk", [4290, -340]], ["walk", [4290, -420]], ["jump", [4270, -580], "step"], ["walk", [4270, -600]]],
+		[["walk", [2345, -150]], ["tap"], ["walk", [2350, -75]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 60], ["jump", [4120, -250], "moon"], ["wait", 22], ["walk", [4282, -375]], ["tap"], ["walk", [4080, -390]], ["wait", 70], ["walk", [4210, -300]], ["walk", [4450, -390]], ["jump", [4440, -580], "step"], ["walk", [4440, -600]]],
+		[["wait", 90], ["jump", [4050, -260], "moon"], ["walk", [4260, -300]], ["walk", [4400, -340]], ["walk", [4400, -420]], ["jump", [4380, -580], "step"], ["walk", [4380, -600]]],
 	]},
 }
 
+const PILE_MODEL := "res://assets/models/pile_bits.glb"
+
+## The strongest neighbour, far off on her rock, lifting what the pile sends up: `lifts` nods up and down on her horn.
+static func _beetle(lifts: String, size: float, at: Array, haze: float) -> Dictionary:
+	return {"at": at, "size": size, "haze": haze, "limbs": [{"parts": ["beetle_head", {"part": lifts, "at": [0.0, 1.12, 0.05]}], "at": [0.0, 1.42, 0.12], "swing": 13.0, "rate": 0.9}]}
+
 static var DATA := Kit.dressing({
-	"look": "ringed_giant",
+	"look": "sunset_dust",
+	"goal": "crest",
+	"far": {"leave_out": ["moon_cheese", "far_balloon"], "landmark": {"model": PILE_MODEL, "parts": ["beetle_rock", "beetle_body"], "tilt": [8, -38, 0], "stages": {
+		PILE: _beetle("wardrobe", 0.34, [0.42, 0.16], 0.25), THROW: _beetle("piano", 0.5, [0.42, 0.12], 0.14), MOON: {"hidden": true}}}},
+	"ground": {"*": "moon_dock", "yard": "grass", "apron": "grass", "porch": "grass", "moon": "moon_dust", "step": "moon_dust"},
 	"props": {
-		"the-big-pile": [
-			{"kind": "crate", "at": [1025, 325], "surface": "apron", "size": 2.4, "rot": 6},
-			{"kind": "crate", "at": [915, 335], "surface": "apron", "size": 2.8, "rot": -5},
+		PILE: [
+			{"kind": "piano", "at": [915, 335], "surface": "apron"},
+			{"kind": "drawers", "at": [1025, 325], "surface": "apron"},
+			{"kind": "cottage", "at": [-520, -210], "surface": "porch", "width": 150, "depth": 100, "size": 0.85},
+			{"kind": "tree", "at": [-590, 420], "surface": "yard", "size": 0.95},
+			{"kind": "wash_line", "at": [-420, 425], "surface": "yard"},
+			{"kind": "dented_door", "at": [-560, 110], "surface": "yard", "rot": 20},
+			{"kind": "bent_spoon", "at": [-420, 190], "surface": "yard"},
+			{"kind": "flat_hammer", "at": [-330, 300], "surface": "yard", "rot": 15},
+			{"kind": "sofa", "at": [190, 415], "surface": "yard", "rot": -8},
+			{"kind": "bush", "at": [370, 430], "surface": "yard", "size": 0.9},
+			{"kind": "wardrobe", "at": [650, -240], "surface": "balcony"},
+			{"kind": "drawers", "at": [765, -255], "surface": "balcony", "rot": -6},
+		],
+		THROW: [
+			{"kind": "wardrobe", "at": [650, -240], "surface": "balcony"},
+			{"kind": "drawers", "at": [765, -255], "surface": "balcony", "rot": -6},
+			{"kind": "piano", "at": [1400, -110], "surface": "landing"},
+			{"kind": "sofa", "at": [2100, -390], "surface": "roof"},
+			{"kind": "wash_line", "at": [2480, 60], "surface": "roof"},
+		],
+		MOON: [
+			{"kind": "sofa", "at": [2100, -390], "surface": "roof"},
+			{"kind": "wardrobe", "at": [2860, -420], "surface": "jetty"},
+			{"kind": "cushions", "at": [4140, -250], "surface": "moon"},
+			{"kind": "side_table", "at": [4330, -390], "surface": "moon", "solid": []},
+			{"kind": "strong_beetle", "variant": 1, "at": [4410, -900], "surface": "step", "anchor": "beetle"},
 		],
 	},
 })

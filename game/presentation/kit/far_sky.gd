@@ -6,6 +6,8 @@ extends Node3D
 ## The landmark is any kit prop or Blender model, drawn from the game's own angle and hazed. "stages" {stage id: {fields}}
 ## changes it stage by stage, so it can grow as the pips come nearer:
 ##   {"kind": "windmill", "at": [0.45, 0.1], "size": 0.35, "haze": 0.4, "stages": {"last-hill": {"size": 0.7, "haze": 0.2}}}
+## A thing built from a model may have "limbs", parts that move by themselves: [{"parts": [a part, or {"part", "at" (m from the
+## joint), "rot" (degrees)}], "at": its joint (m, the model's space), "swing": degrees it nods about x to and fro, "rate": how fast}].
 ## It always starts a stage exactly at "at" and never slides off the screen (HOLD).
 ##
 ## Everything is placed in screen heights round the camera, so a far thing keeps its size on screen at every zoom. Each is one
@@ -64,7 +66,7 @@ func _stand(spec: Dictionary, sky: Dictionary, nearer: float) -> void:
 	var holder := Node3D.new()
 	holder.name = "FarLandmark" if spec.get("landmark", false) else "Far%d" % _things.size()
 	add_child(holder)
-	var thing := {"node": holder, "spec": spec, "nearer": nearer, "unit": 1.0, "clocked": []}
+	var thing := {"node": holder, "spec": spec, "nearer": nearer, "unit": 1.0, "clocked": [], "limbs": []}
 	if spec.has("planet"): _giant(thing, sky)
 	else:
 		var mesh := _mesh(spec)
@@ -79,6 +81,14 @@ func _stand(spec: Dictionary, sky: Dictionary, nearer: float) -> void:
 		body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(body)
 		thing.unit = 1.0 / maxf(box.size.y, 0.001)
+		for limb: Dictionary in spec.get("limbs", []):
+			var arm := MeshInstance3D.new()
+			arm.mesh = _mesh({"model": spec.model, "parts": limb.parts, "colors": spec.get("colors", {}), "loose": true})
+			arm.material_override = body.material_override
+			arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			arm.position = Vector3(limb.at[0], limb.at[1], limb.at[2]) - box.get_center()
+			holder.add_child(arm)
+			thing.limbs.append({"node": arm, "swing": deg_to_rad(float(limb.get("swing", 10.0))), "rate": float(limb.get("rate", 0.8))})
 	_things.append(thing)
 
 ## A banded ball, 1 across, and its ring.
@@ -150,6 +160,7 @@ func advance(clock: float, camera: Camera3D) -> void:
 		# The landmark is seen from the game's own angle, as the real one is; the rest face the screen.
 		var stand := Basis.IDENTITY if spec.get("landmark", false) and not spec.has("tilt") else basis
 		node.global_transform = Transform3D((stand * turn).scaled_local(Vector3.ONE * size * float(thing.unit)), middle + basis.x * at.x * tall + basis.y * at.y * tall - basis.z * (DEPTH - float(thing.nearer)))
+		for limb: Dictionary in thing.limbs: limb.node.rotation.x = limb.swing * sin(clock * limb.rate)
 		for material: ShaderMaterial in thing.clocked: material.set_shader_parameter("clock", clock)
 
 ## The share of the screen (its height by `aspect` times it) the landmark's own box covers now, for a level's checks.
@@ -180,7 +191,7 @@ static func release_cached() -> void:
 static func _mesh(spec: Dictionary) -> Mesh:
 	var shown := {}
 	for field: Variant in spec:
-		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden"]: shown[field] = spec[field]
+		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden", "limbs"]: shown[field] = spec[field]
 	return _kept(shown.duplicate(true), func() -> Mesh: return _bake(_built(shown)))
 
 ## The thing as the kit builds it, off the tree.
@@ -195,7 +206,11 @@ static func _built(spec: Dictionary) -> Node3D:
 	for slot: String in spec.get("colors", {}):
 		var tint: Variant = spec.colors[slot]
 		colors[slot] = {"color": Color(str(tint.color)), "glow": Color(str(tint.color)), "energy": 1.0} if tint is Dictionary else tint if tint is Color else Color(str(tint))
-	for part: String in spec.get("parts", [spec.part] if spec.has("part") else Models.parts(path)): Models.still(path, part, colors, root)
+	for entry: Variant in spec.get("parts", [spec.part] if spec.has("part") else Models.parts(path)):
+		var part: Dictionary = entry if entry is Dictionary else {"part": entry}
+		var node: Node3D = Models.still(path, str(part.part), colors, root, not spec.has("loose"))
+		if part.has("at"): node.position += Vector3(part.at[0], part.at[1], part.at[2])
+		if part.has("rot"): node.rotation_degrees = Vector3(part.rot[0], part.rot[1], part.rot[2])
 	return root
 
 ## Every mesh under `root` as one, each vertex in its material's colour, alpha 0 where it glows. Frees `root`.
