@@ -15,6 +15,10 @@ const KEEP := "cutaway_keep"
 const HIDE := "cutaway_hide"
 ## How see-through a faded mesh was before, when it was.
 const CLEAR := "cutaway_clear"
+## covers(): a pip's middle over its feet, how deep a floor is drawn (metres) and half a pip's width (cm).
+const CHEST := 0.4
+const SLAB := 0.5
+const PIP_WIDE := 40.0
 
 ## Fades (or restores) every mesh under node. Shared scenery materials are
 ## copied first, so fading one floor never fades the same prop elsewhere.
@@ -53,6 +57,18 @@ static func fade_mesh(node: MeshInstance3D, faded: bool) -> bool:
 static func below_raised(raised: Node3D, player: Dictionary) -> bool:
 	var bounds: Array = raised.get_meta("bounds")
 	return float(player.height)/100.0 < raised.position.y-0.5 and int(player.x) >= int(bounds[0])-200 and int(player.x) <= int(bounds[2])+100
+
+## The player is behind this raised floor as the camera sees it: under it, with the line from the pip towards the
+## camera (`toward`, the floor's space) passing through the floor's slab, or close by its edge.
+static func covers(raised: Node3D, player: Dictionary, toward: Vector3) -> bool:
+	var bounds: Array = raised.get_meta("bounds")
+	var chest := float(player.height) / 100.0 + CHEST
+	var floor_rect := Rect2(float(bounds[0]), float(bounds[1]), float(bounds[2]) - float(bounds[0]), float(bounds[3]) - float(bounds[1])).grow(PIP_WIDE)
+	if float(player.height) / 100.0 >= raised.position.y - 0.5 or toward.y <= 0.0: return false
+	for level: float in [raised.position.y, raised.position.y - SLAB * 0.5, raised.position.y - SLAB]:
+		var along := maxf(0.0, level - chest) / toward.y
+		if floor_rect.has_point(Vector2(float(player.x) + toward.x * along * 100.0, float(player.z) + toward.z * along * 100.0)): return true
+	return false
 
 ## During the shared celebration both spirits stay visible: fade the floor if
 ## either one is under it.

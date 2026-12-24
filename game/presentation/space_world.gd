@@ -41,6 +41,12 @@ func show_stage(stage: Dictionary) -> void:
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
+## A raised floor fades only while it hides a pip from the camera, not for one that is merely beside it.
+func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
+	var toward: Vector3 = global_basis.inverse() * camera.global_basis.z
+	var seen: Array = state.players.values() if _completion_view else [state.players[_active_player]]
+	return seen.any(func(player: Dictionary) -> bool: return Cutaway.covers(raised, player, toward.normalized()))
+
 ## Props that give stay out of the folded scenery, and so does all that drifts.
 const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*"]
 
