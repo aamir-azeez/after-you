@@ -1,7 +1,8 @@
 extends RefCounted
 ## Pip School's ending (services/ending_scene.gd has the format): lunch is on the bench, so Elder Cane sets off for it while
-## the two pips walk up to the schoolhouse and take a rope each. He reaches for his basket; they pull; the bell swings, the
-## doors open, and he jumps right off the ground. He looks at the pips. The pips look behind them to see who did it.
+## the two pips walk up to the schoolhouse and take a rope each. He lifts the lid of his basket; they pull; the bell swings,
+## the doors open: DONG. His hand stops and the lid falls shut. He looks at the pips, who are still holding the bell rope.
+## The pips look behind them to see who did it.
 ## It plays at the schoolhouse the level stands (the dressing's "school" anchor, the middle of its floor): its own bell, ropes,
 ## doors and vane are what moves ("placed"), and they stay as the scene leaves them.
 const DATA := {
@@ -15,7 +16,7 @@ const DATA := {
 		"door_r": {"shape": "placed", "node": "SchoolDoorR", "stays": true},
 		"vane": {"shape": "placed", "node": "SchoolVane", "stays": true},
 		"elder": {"shape": "placed", "talker": "elder", "stays": true},
-		"basket": {"shape": "placed", "item": "basket"},
+		"lid": {"shape": "placed", "node": "BasketLid"},
 		# What the bell shakes out of the belfry: a few leaves and a warm glow out of the open doors.
 		"leaves": {"shape": "motes", "mode": "rise", "count": 12, "rate": 0.32, "size": [0.05], "height": 1.5, "spread": [0.8, 0.5], "drift": [0.7, 0.5], "wobble": 0.12, "color": "ffe08a", "glow": 0.6, "alpha": 0.0, "at": [0.0, 2.9, 0.5]},
 		"warmth": {"shape": "cloud", "size": [0.5], "count": 5, "spread": [0.25, 0.3, 0.1], "color": "ffe2a0", "glow": 0.5, "alpha": 0.0, "at": [0.0, 0.7, 0.8]},
@@ -37,11 +38,13 @@ const DATA := {
 		{"do": "face", "who": "carrier", "toward": [-0.33, 0.6, 0.6]},
 		{"do": "face", "who": "other", "toward": [0.33, 0.6, 0.6]},
 		{"do": "wait", "time": 0.95},
-		# At last. He leans in to his basket.
+		# At last. He turns to his basket and lifts the lid.
 		{"do": "prop", "id": "elder", "turn": 78, "time": 0.6},
 		{"do": "camera", "at": [-1.45, 0.45, 6.0], "size": 3.4, "time": 0.9},
 		{"do": "wait", "time": 0.9},
-		{"do": "prop", "id": "elder", "act": "point", "for": 2.2},
+		{"do": "prop", "id": "elder", "act": "lift_lid", "for": 3.0},
+		{"do": "wait", "time": 0.85},
+		{"do": "prop", "id": "lid", "tilt": [-84, 0], "time": 0.6, "ease": "inout"},
 		{"do": "wait", "time": 1.5},
 		# Both ropes, together.
 		{"do": "camera", "at": [0.0, 1.95, 0.8], "size": 4.8, "time": 0.55, "ease": "inout"},
@@ -64,26 +67,23 @@ const DATA := {
 		{"do": "prop", "id": "door_r", "turn": 112, "time": 0.7, "ease": "back"},
 		{"do": "prop", "id": "warmth", "alpha": 0.5, "time": 0.8},
 		{"do": "wait", "time": 0.3},
-		{"do": "prop", "id": "rope_l", "to": [0, 0, 0], "time": 0.7, "ease": "back"},
-		{"do": "prop", "id": "rope_r", "to": [0, 0, 0], "time": 0.7, "ease": "back"},
-		{"do": "pose", "who": "carrier", "cheer": true, "face": "happy", "for": 1.2},
-		{"do": "pose", "who": "other", "cheer": true, "face": "happy", "for": 1.2},
+		{"do": "pose", "who": "carrier", "face": "happy", "for": 1.2},
+		{"do": "pose", "who": "other", "face": "happy", "for": 1.2},
 		{"do": "wait", "time": 0.65},
-		# DONG. Straight off the ground, and lunch with him.
-		{"do": "camera", "at": [-1.45, 0.5, 6.0], "size": 3.4, "time": 0.3},
+		# DONG, with his hand on the lid. It stops; the lid falls shut.
+		{"do": "camera", "at": [-1.45, 0.5, 6.0], "size": 3.0, "time": 0.3},
 		{"do": "wait", "time": 0.3},
 		{"do": "sound", "cue": "school_bell"},
 		{"do": "say", "id": "dong"},
-		{"do": "prop", "id": "elder", "act": "surprised", "for": 2.4},
-		{"do": "prop", "id": "elder", "to": [1.94, -0.14, 5.0], "time": 0.42, "arc": 0.34, "ease": "linear"},
-		{"do": "prop", "id": "basket", "to": [0.03, 0, 0], "time": 0.5, "arc": 0.42, "ease": "linear"},
-		{"do": "wait", "time": 1.3},
-		# He turns round to them, slowly.
+		{"do": "shake", "amount": 0.5, "for": 0.5},
+		{"do": "prop", "id": "elder", "act": "hand_stop", "for": 2.6},
+		{"do": "wait", "time": 0.7},
+		{"do": "prop", "id": "lid", "tilt": [0, 0], "time": 0.16, "ease": "in"},
+		{"do": "wait", "time": 1.7},
+		# He looks at them, slowly. They are still holding the rope.
 		{"do": "prop", "id": "elder", "turn": 158, "time": 1.0},
-		{"do": "wait", "time": 1.2},
-		# Everything at once: the bell still going, the doors wide open, and the whole school in the picture.
-		{"do": "camera", "at": [-0.4, 1.0, 2.2], "size": 13.8, "time": 1.8},
-		{"do": "sound", "cue": "school_bell"},
+		{"do": "wait", "time": 1.3},
+		{"do": "camera", "at": [-0.55, 0.9, 2.8], "size": 8.2, "time": 1.2},
 		{"do": "face", "who": "carrier", "toward": [-1.6, 0.2, 6.0]},
 		{"do": "face", "who": "other", "toward": [-1.6, 0.2, 6.0]},
 		{"do": "wait", "time": 2.6},
@@ -98,8 +98,10 @@ const DATA := {
 		{"do": "face", "who": "carrier", "toward": [-0.4, 0.3, -3.0]},
 		{"do": "face", "who": "other", "toward": [0.4, 0.3, -3.0]},
 		{"do": "wait", "time": 1.3},
-		# And back to him, for the talk.
+		# And back to him, for the talk: they let go of the ropes.
 		{"do": "camera", "home": true, "time": 2.0},
+		{"do": "prop", "id": "rope_l", "to": [0, 0, 0], "time": 0.7, "ease": "back"},
+		{"do": "prop", "id": "rope_r", "to": [0, 0, 0], "time": 0.7, "ease": "back"},
 		{"do": "prop", "id": "leaves", "alpha": 0.0, "time": 1.2},
 		{"do": "prop", "id": "warmth", "alpha": 0.0, "time": 1.2},
 		{"do": "walk", "who": "carrier", "to": "home", "via": [[0.1, -0.14, 2.4]], "together": true},
