@@ -2421,8 +2421,13 @@ func _start_downloads() -> void:
 	# Its node goes in this frame after Main: the notice joins it there.
 	_start_level_music.call_deferred(downloads)
 
+## The notice this Main lent its toast to; it outlives Main, so _exit_tree tells it.
+var _level_music_notice: Node
+
 func _start_level_music(downloads: Node) -> void:
+	if not is_inside_tree(): return
 	var notice := LevelMusicNotice.attach(downloads, toast, _full_journey_access)
+	_level_music_notice = notice
 	notice.reduced = func() -> bool: return bool(saves.data.settings.get("reduced_motion", false))
 	notice.area = _home_island_area
 	downloads.scan()
@@ -3094,6 +3099,7 @@ func _exit_tree() -> void:
 	ReportWarning.listener = Callable()
 	ExpiredGames.listener = Callable()
 	InGameModal.reduced_motion = Callable()
+	if is_instance_valid(_level_music_notice): _level_music_notice.main_left(toast)
 	# The next scene draws 3D in this same root viewport.
 	if is_instance_valid(_backdrop_view): _backdrop_view.queue_free()
 	if _world_covered:

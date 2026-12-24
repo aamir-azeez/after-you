@@ -299,6 +299,8 @@ func _missing_and_failing() -> void:
 		var before := asked.size()
 		Notice.current._failed("long-way-home")
 		_check(not Notice.current._failure_pending, how + ": still told only once")
+		# The last automatic try has its answer first: a worker may still be checking it.
+		_check(await _until(func() -> bool: return node._active.is_empty()), how + ": the last try is over")
 		says = {}
 		Notice.current._retry()
 		_check(await _until(func() -> bool: return LevelMusic.ready("long-way-home") and not probe.music_path.is_empty()) and asked.size() > before, how + ": one tap tries again and the music comes")
