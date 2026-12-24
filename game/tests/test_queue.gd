@@ -183,6 +183,7 @@ func _run() -> void:
 	await _check_cross_words()
 	await _match_popup()
 	await _accept_from_alert()
+	await _join_after_a_lost_reply_and_leave()
 	_forget_seen()
 	DuelEnergy.use_shared(null)
 	print("AFTER YOU QUEUE: %d checks, %d failures" % [checks, failures])
@@ -860,4 +861,17 @@ func _accept_from_alert() -> void:
 	server.match_first("friend")
 	await QueueClient.new(server, ME).accept("Rq9")
 	_check(server.calls.any(func(call: Dictionary) -> bool: return str(call.path).ends_with("friend/q9/accept")), "Accept is sent for a match this phone had not read: %s" % [server.calls])
+	server.free()
+
+## A join applied but never heard of, then left: the same levels queue again.
+func _join_after_a_lost_reply_and_leave() -> void:
+	var server := Server.new()
+	root.add_child(server)
+	var client := QueueClient.new(server, ME)
+	server.lose_next_reply = true
+	await client.join("friend", ["a"])
+	await client.read("friend")
+	await client.leave("friend", str(client.entries("friend")[0].entry_id))
+	await client.join("friend", ["a"])
+	_check(server.queues.friend.size() == 1 and client.entries("friend").size() == 1, "The next tap queues again: %s" % [server.queues.friend])
 	server.free()

@@ -172,6 +172,9 @@ func matched(mode: String, target_id: String) -> Dictionary:
 func leave(mode: String, entry_id: String) -> Dictionary:
 	if not mode in MODES or entry_id.is_empty(): return {"ok": false, "code": "invalid_mode"}
 	var before := entry(mode, entry_id)
+	# A join whose reply was lost keeps its key; sent again after this leave it would only answer "ended".
+	for signature: String in _keys.keys():
+		if signature.begins_with(mode + "|"): _keys.erase(signature)
 	_left[entry_id] = true
 	_entries[mode] = entries(mode).filter(func(item: Dictionary) -> bool: return item.entry_id != entry_id)
 	var number := _ask(mode)
