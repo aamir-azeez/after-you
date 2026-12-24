@@ -106,7 +106,7 @@ func _bounds() -> Rect2:
 		found = rect if found.size == Vector2.ZERO else found.merge(rect)
 	return Rect2(found.position / 100.0, found.size / 100.0)
 
-func _ground() -> Array: return chapter_definition.get("islands", [])
+func _ground() -> Array: return current_level.get("islands", [])
 
 ## Small rocks drifting round the floors: the dressing's "space" {"rocks": [[x, height, z (m), size], ...]}, else a ring of
 ## them laid out from the floors, the same every time.
