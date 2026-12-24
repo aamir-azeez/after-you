@@ -121,6 +121,8 @@ export type DuelResult = { winner: 0 | 1 | null; reason: ResultReason; decided_m
 export type Modifier = { kind: string };
 export type Duel = {
   schema_version: 1; duel_id: string; kind: DuelKind; board: string; chapter: ChapterKey;
+  /** The rules both sides' rooms are made under, picked as the duel was (v2/matched-rules.ts); absent for the ones the level pins. */
+  simulation_version?: number;
   /** Steps in a whole run: its stages. A step is a finished stage, however many turns it took (ticks.ts). */
   steps: number;
   status: DuelStatus; created_ms: number; accepted_ms: number | null; updated_ms: number;
@@ -175,16 +177,16 @@ export function wearLooks(side: Side, lookOf: (member: string) => Look | undefin
   else delete side.looks;
 }
 
-export type FriendDuelInput = { duel_id: string; board: string; chapter: ChapterKey; steps: number; starter: string; a: Side; b: Side; known: string[] };
+export type FriendDuelInput = { duel_id: string; board: string; chapter: ChapterKey; simulation_version?: number; steps: number; starter: string; a: Side; b: Side; known: string[] };
 export function newFriendDuel(input: FriendDuelInput, now: number): Duel {
-  return { schema_version: 1, duel_id: input.duel_id, kind: "friend", board: input.board, chapter: input.chapter, steps: input.steps, status: "challenged",
+  return { schema_version: 1, duel_id: input.duel_id, kind: "friend", board: input.board, chapter: input.chapter, ...(input.simulation_version === undefined ? {} : { simulation_version: input.simulation_version }), steps: input.steps, status: "challenged",
     created_ms: now, accepted_ms: null, updated_ms: now, starter: input.starter, sides: [input.a, input.b], ghost: null, known: [...new Set(input.known)].sort(),
     eligible: null, result: null, modifiers: [] };
 }
 
-export type GhostRaceInput = { duel_id: string; board: string; chapter: ChapterKey; steps: number; starter: string; a: Side; ghost: Ghost };
+export type GhostRaceInput = { duel_id: string; board: string; chapter: ChapterKey; simulation_version?: number; steps: number; starter: string; a: Side; ghost: Ghost };
 export function newGhostRace(input: GhostRaceInput, now: number): Duel {
-  return { schema_version: 1, duel_id: input.duel_id, kind: "ghost", board: input.board, chapter: input.chapter, steps: input.steps, status: "running",
+  return { schema_version: 1, duel_id: input.duel_id, kind: "ghost", board: input.board, chapter: input.chapter, ...(input.simulation_version === undefined ? {} : { simulation_version: input.simulation_version }), steps: input.steps, status: "running",
     created_ms: now, accepted_ms: now, updated_ms: now, starter: input.starter, sides: [input.a, null], ghost: input.ghost, known: [], eligible: false, result: null, modifiers: [] };
 }
 
@@ -527,6 +529,15 @@ export function milestone(duel: Duel): Milestone {
     shared: JSON.stringify([duel.status, duel.accepted_ms, duel.sides.map(side => side && [side.finished_ms !== null, side.left, side.check, side.steps, side.ticks, side.turn])]),
     rooms: duel.sides.map(side => side?.room?.room_id ?? null)
   };
+}
+
+/**
+ * Whether `duel` was settled with a result by the move from `before` (a duel already seen, so a new duel never counts): it is
+ * decided now and was not. A duel that ended because a player left or was erased has its own push, so it is not a result.
+ */
+export function becameResult(before: Milestone | null, duel: Duel): boolean {
+  if (!before || duel.status !== "decided" || !duel.result || ["left", "erased", "nobody_joined"].includes(duel.result.reason)) return false;
+  return (JSON.parse(before.shared) as unknown[])[0] !== "decided";
 }
 
 /**

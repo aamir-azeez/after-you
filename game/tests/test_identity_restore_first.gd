@@ -334,7 +334,7 @@ func _kept_identity_after_reinstall(app: Node, api: Api, secrets: Secrets) -> vo
 	await _launch_with_kept(app, api, secrets, false, {"ok": true, "status": 200, "data": {"player_id": OWN_PLAYER}})
 	_check(_gets(api) == 1 and not app.saves.data.has(Main.KEPT_IDENTITY_UNCHECKED), "The next launch checks it and clears the note")
 
-	api.answers["/v1/identity"] = [{"ok": true, "status": 200, "data": {"deleted": true}}]
+	api.answers["/v1/identity"] = [{"ok": true, "status": 200, "data": {"player_id": api.player_id}}, {"ok": true, "status": 200, "data": {"deleted": true}}]
 	api.answers["/v1/identity/deletion-ack"] = [{"ok": true, "status": 200, "data": {"schema_version": 1, "acknowledged": true}}]
 	await app.account_flow.delete_identity()
 	await _until(func() -> bool: return not secrets.values.has("player_identity"))
@@ -427,6 +427,7 @@ class StoreHost extends Node:
 	var mode := "home"
 	func _store_identity_settled() -> bool: return true
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 
 ## A restored friend code's purchases: once the store is set up for it, one quiet read, then the
 ## wallet with Full Journey's word, then one bundle claim; a failed read stays quiet and keeps the mark.

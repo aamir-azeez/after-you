@@ -17,7 +17,7 @@ const VINE := Color("7f9d5f")
 ## ring: a few big flowers read better on a small pip than many small ones.
 const BLOSSOMS := 10
 ## How far down from the top of the head the ring sits (radians from straight up).
-const RING_TILT := 0.8
+const RING_TILT := 0.95
 ## The blossom's reach, the gold heart's, and how far the heart stands above the petals.
 const BLOSSOM := 0.12
 const HEART_SIZE := 0.042

@@ -24,6 +24,7 @@ extends CanvasLayer
 ## Watch on a top 10 row fetches that run's replay and asks Friends' flow
 ## (watch_requested) to play it in the shared replay viewer; the page hides
 ## until the flow calls replay_closed(), so Back from the replay returns here.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
@@ -73,6 +74,8 @@ var chapter_filter: Callable
 var chapter_locked: Callable
 ## The chapter to open on ("" for the first listed).
 var chapter_key := ""
+## Whether a run's Watch is offered (false over a finish card: friends_flow.gd open_leaderboard_over).
+var watching := true
 ## The player's Reduce motion setting, for celebrations.
 var reduced_motion := false
 ## (cue: String) -> void: plays a celebration's tier sound (Main's soundscape).
@@ -116,6 +119,7 @@ var _gone: Dictionary = {}
 var _replay_state := ""
 
 func _ready() -> void:
+	BackLayers.add(self, close)
 	layer = 60
 	_keys = _listed_keys()
 	var open_keys := _keys.filter(func(key: String) -> bool: return not _locked(key))
@@ -171,20 +175,15 @@ func close() -> void:
 	closed.emit()
 	queue_free()
 
-## Back (forwarded by Friends, which owns this page) leaves a celebration or
-## the report question first, then the page. While a replay plays, its viewer takes Back.
-func go_back() -> void:
-	if _replay_state == "watching": return
-	if _showing(_celebration): _celebration.go_back()
-	elif _showing(_modal): _modal.go_back()
-	else: close()
-
 func _locked(key: String) -> bool:
 	return chapter_locked.is_valid() and bool(chapter_locked.call(key))
 
 func _listed_keys() -> Array[String]:
 	var result: Array[String] = []
-	for key: String in Registry.offered_keys():
+	var keys: Array = Array(Registry.offered_keys())
+	# The version just played, though no longer offered (an older room's end card).
+	if not chapter_key.is_empty() and chapter_key not in keys: keys.append(chapter_key)
+	for key: String in keys:
 		if Runs.board_key(key).is_empty(): continue
 		if chapter_filter.is_valid() and not chapter_filter.call(key): continue
 		result.append(key)
@@ -285,6 +284,8 @@ func _render_chapters() -> void:
 		_chapters.add_child(card)
 		_chapter_cards[key] = card
 	_mark_chapters()
+	# The chosen chapter is in view, however far down the list it is.
+	if _chapter_cards.has(_selected): (_chapters.get_parent() as ScrollContainer).ensure_control_visible.call_deferred(_chapter_cards[_selected])
 
 ## A chapter: its capture and its name; the chosen one is mint.
 func _chapter_card(key: String) -> Button:
@@ -469,7 +470,7 @@ func _pip_opener(board: String, row: Dictionary) -> Callable:
 
 ## Watch for a row whose replay the server keeps.
 func _watcher(row: Dictionary) -> Callable:
-	return (func(): _watch(row)) if row.get("replay_hash") != null else Callable()
+	return (func(): _watch(row)) if watching and row.get("replay_hash") != null else Callable()
 
 ## Under "Your best" for a run kept off the board for want of a platform account: who must act.
 ## A player already signed in to the platform is never asked to sign in (their link is being made).

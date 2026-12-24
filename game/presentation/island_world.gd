@@ -54,6 +54,7 @@ const LevelLayout = preload("res://services/level_layout.gd")
 const ThrowMark = preload("res://presentation/kit/throw_mark.gd")
 ## A piece's move players should notice: the view's shake and the phone's buzz.
 const BigChange = preload("res://presentation/kit/big_change.gd")
+const Impacts = preload("res://presentation/kit/impacts.gd")
 ## Gates, stair chains, zone ropes and locks: why a pip is refused.
 const RouteBarriers = preload("res://presentation/kit/route_barriers.gd")
 ## The lettered tiles that tie a control to the gates it works.
@@ -75,6 +76,18 @@ var _firefly_rests: Array[Vector3] = []
 ## Dressing props that bob on their water (a spec's "bob"): each holds its rest
 ## height and a phase in meta, and rides kit/floats.gd's rowboat heave.
 var _bobbing: Array[Node3D] = []
+## The characters standing in the shown stage who are not pips, by id (kit/talker.gd; the dressing's "talkers").
+var talkers: Dictionary = {}
+## More of them, in the same shape, from the level's talk file ("cast"; presentation/level_talk.gd).
+var talk_cast: Dictionary = {}:
+	set(value):
+		talk_cast = value
+		if _dressed_talkers: _stand_talkers()
+## Whether the shown stage's are standing already.
+var _dressed_talkers := false
+const Talker = preload("res://presentation/kit/talker.gd")
+## The dressing's living props (a prop's "alive" meta: kit/gull.gd).
+var _alive: Array[Node3D] = []
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -526,6 +539,7 @@ func show_keepsake_landmark(stage_id: String) -> void:
 	keepsake_landmark.name = "IslandKeepsake"
 	keepsake_landmark.position = Vector3(best.x/100.0,height,best.y/100.0)
 	terrain.add_child(keepsake_landmark)
+	ContactShadows.mark(keepsake_landmark)
 	cylinder(0.43,0.16,Color("a8a38a"),Vector3(0,0.08,0),keepsake_landmark)
 	var prop := Node3D.new()
 	prop.name = "Keepsake_" + str(descriptor.family).replace("-", "_")
@@ -544,6 +558,15 @@ func _keepsake_points(value: Variant, result: Array[Vector2]) -> void:
 			result.append(Vector2(float(value[0]),float(value[1])))
 		else:
 			for child: Variant in value: _keepsake_points(child,result)
+
+## How far a spirit whose feet are at `at` (global) stands over its floor: the
+## top of the pad under it, a goal's too (kit/pieces/pad.gd footing).
+func footing_at(at: Vector3) -> float:
+	var rise := 0.0
+	if not is_inside_tree(): return rise
+	for found: Node in get_tree().get_nodes_in_group(PadKit.FOOTING_GROUP):
+		if is_ancestor_of(found): rise = maxf(rise, found.get_meta(PadKit.FOOTING_META).footing(at))
+	return rise
 
 func point(coords: Array) -> Vector3:
 	return Vector3(float(coords[0])/100.0,0,float(coords[1])/100.0)
@@ -764,9 +787,7 @@ func _create_garden(leaf_height: float = 0.16) -> void:
 		var petal := Node3D.new()
 		petal.name = "Petal%d" % index
 		radial.add_child(petal)
-		var leaf := sphere(0.25, Color("82927c"), Vector3(0, 0, 0.18), petal)
-		leaf.name = "Leaf"
-		leaf.scale = Vector3(0.65, 0.26, 1.0)
+		SocketKit.sprout_leaf(petal, Color("82927c")).position = Vector3(0, 0, 0.18)
 		garden_petals.append(petal)
 	# A broad, low bed remains after the celebration. It never conceals the
 	# goal or becomes collision, and its perimeter follows the authored island.
@@ -1065,12 +1086,13 @@ func greet_home_spirits() -> bool:
 	for actor: SpiritVisual in pair:
 		actor.play_greeting(reduced_motion)
 		if not reduced_motion and is_instance_valid(camera):
-			actor.facing_target=_greeting_facing(actor,pair)
+			actor.facing_target=viewer_facing(actor,pair)
 	# The pair shares one sound through the existing reunion route.
 	reunion.emit()
 	return true
 
-func _greeting_facing(actor: SpiritVisual, pair: Array[SpiritVisual]) -> float:
+## The turn that shows a pip to the camera, a little toward its partner in `pair`.
+func viewer_facing(actor: SpiritVisual, pair: Array[SpiritVisual]) -> float:
 	# Face the viewer, turned a little toward the partner, so the eyes read.
 	var inverse := actor.global_basis.inverse()
 	var toward := inverse*camera.global_basis.z
@@ -1261,6 +1283,7 @@ func _process(delta: float) -> void:
 		var ridden := actor.position-previous
 		actor.position=actor.position.lerp(target,weight)
 		stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
+		actor.footing=lerpf(actor.footing,footing_at(actor.global_position),weight)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()
@@ -1272,6 +1295,7 @@ func _process(delta: float) -> void:
 	_advance_ambient(delta)
 	advance_backdrop(delta)
 	_advance_camera(delta)
+	if impacts.moving(): impacts.advance(delta)
 
 ## The world's own clock and what only looks alive on it (the shared pieces, the
 ## garden, the fireflies). An ending scene, which owns the frame (the spirits, camera
@@ -1292,6 +1316,18 @@ func _advance_ambient(delta: float) -> void:
 	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
+	_advance_neighbours(delta)
+	_advance_alive()
+
+## Everyone by the path that notices the pips.
+func _advance_neighbours(delta: float) -> void:
+	if talkers.is_empty(): return
+	var pips := PackedVector3Array()
+	for actor: SpiritVisual in actors.values():
+		if actor.visible: pips.append(actor.global_position)
+	for talker: Node3D in talkers.values():
+		talker.advance(delta, pips, reduced_motion)
+		talker.face_to(get_viewport().get_camera_3d())
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose
@@ -1312,14 +1348,18 @@ func advance_idle(delta: float) -> bool:
 	if _idle_card_clock<1.0/IDLE_CARD_HZ: return false
 	var step := _idle_card_clock
 	_idle_card_clock=0.0
+	pose_actors(step)
+	_idle_card_settled=reduced_motion
+	return true
+
+## The spirits alone, standing where they are: their poses, faces and what they carry.
+func pose_actors(delta: float) -> void:
 	update_spirit_attention()
 	for role in actors:
 		var actor: SpiritVisual=actors[role]
-		actor.advance_motion(Vector3.ZERO,step,reduced_motion)
+		actor.advance_motion(Vector3.ZERO,delta,reduced_motion)
 	finish_spirit_motion()
 	_idle_card_frame()
-	_idle_card_settled=reduced_motion
-	return true
 
 ## The rest of a card frame: what a spirit carries back on its carry anchor
 ## (worlds add their own, such as Lighthouse lenses and settled bubbles).
@@ -1339,27 +1379,30 @@ func note_motion(kind: String, id: String, direction: int, animated: bool = true
 		if kind == "drawbridge": note_big_change(kind, TautBridge.SECONDS, id, direction)
 	mechanism_moving.emit(kind, id, direction)
 
-## The screen's buzz for a big change (Callable(ms, amplitude)): set only by
+## How moments land in this world: shake, dust, squash and buzz (kit/impacts.gd).
+var impacts := Impacts.new(self)
+## The screen's buzz for an impact (Callable(ms, amplitude)): set only by
 ## a screen playing its own turn, live or with its memory, so a replay never
 ## buzzes; unset, nothing buzzes.
 var big_change_haptic: Callable
-## The Haptics setting, which a big change's shake follows like its buzz.
+## The Haptics setting, which an impact's shake follows like its buzz.
 var big_change_shake := true
 
+## Each tick shown as it happens (memory_wait.gd step, Impacts.note).
+func note_impacts(state: Dictionary, own: bool, watching: bool, buzzed: bool) -> void:
+	impacts.note(state, own, watching, buzzed)
+
 ## A piece of a big change kind (kit/big_change.gd) started to move and
-## stops in `seconds`: the view gets a soft kick now and a thump then, as
-## strong as the piece is heavy (BigChange.gain from its kind, `style` as
-## "slot:style" and `size` in m), leaning the way the move's own seed says
-## (kind, `id`, `direction`); unless Haptics is off or Reduce motion on. The
-## screen's buzz plays either way. Call it when the piece's pose changes,
-## never on an immediate present (a reset, a retry's first frame or a jump),
-## wherever the piece is: off screen too.
-func note_big_change(kind: String, seconds: float, id: String = "", direction: int = 1, style: String = "", size: float = 0.0) -> void:
+## stops in `seconds`: a soft kick now and a slam or thud then (kit/impacts.gd
+## big_change), as strong as the piece is heavy (BigChange.gain from its kind,
+## `style` as "slot:style" and `size` in m). `spots`: where it lands (global,
+## none: all round). Call it when the piece's pose changes, never on an
+## immediate present (a reset, a retry's first frame or a jump), wherever the
+## piece is: off screen too.
+func note_big_change(kind: String, seconds: float, id: String = "", direction: int = 1, style: String = "", size: float = 0.0, spots: Array = []) -> void:
 	if not BigChange.is_big(kind, _chapter_key()): return
 	var gain := BigChange.gain(kind, style, size)
-	if gain <= 0.0: return
-	if big_change_shake and not reduced_motion and is_instance_valid(camera_exploration): camera_exploration.bump(gain, BigChange.seed_of(kind, id, direction), seconds)
-	if big_change_haptic.is_valid(): big_change_haptic.call(int(BigChange.HAPTIC.ms), float(BigChange.HAPTIC.amplitude))
+	if gain > 0.0: impacts.big_change(kind, id, direction, gain, seconds, spots)
 
 ## Each frame before the spirits move: whatever can carry a spirit moves
 ## first. Nothing does here.
@@ -1384,7 +1427,9 @@ func _advance_camera(delta: float) -> void:
 		var center := Vector3(-2.5,0,0) if home_view else Vector3(0,0,0)
 		camera.h_offset=lerpf(camera.h_offset,center.x,delta*2)
 
-func configure_camera_exploration(active_view: Callable, allowed_point: Callable) -> void:
+## `running_view` (optional): () -> bool, the turn runs though the view is not explored, so impacts still sway it.
+func configure_camera_exploration(active_view: Callable, allowed_point: Callable, running_view: Callable = Callable()) -> void:
+	camera_exploration.running = running_view
 	camera_exploration.active = func() -> bool: return is_visible_in_tree() and home_presentation_owner == 0 and active_view.is_valid() and active_view.call()
 	camera_exploration.allowed = allowed_point
 
@@ -1769,6 +1814,11 @@ func _present_stage_marks(state: Dictionary) -> void:
 func _marks_state(state: Dictionary) -> Dictionary:
 	return state
 
+## The line to show when `event` (one of `state`'s "refused" events) is a push into something the world can say
+## more about, such as a ramp the water spoils; "" for none (a world with such pieces overrides it).
+func refusal_note(_state: Dictionary, _event: Dictionary) -> String:
+	return ""
+
 ## Shows the snapshot on the route barriers; a new push into one (the
 ## snapshot's "refused") bumps the spirit back, and a step cut at a drop
 ## (kind EDGE) makes it teeter over the edge.
@@ -1967,7 +2017,7 @@ func _present_crossings(bridges: Dictionary, immediate: bool) -> void:
 ## Opens or shuts crossing `id`'s piece (_present_crossings, and a world that
 ## reads its own cause for some crossings).
 func _open_crossing(id: String, open: bool, immediate: bool) -> void:
-	if not immediate and open != crossing_pieces[id].is_open(): note_big_change("crossing", TautBridge.SECONDS, id, 1 if open else -1, "", absf(crossing_pieces[id].span().y - crossing_pieces[id].span().x))
+	if not immediate and open != crossing_pieces[id].is_open(): note_big_change("crossing", TautBridge.SECONDS, id, 1 if open else -1, "", absf(crossing_pieces[id].span().y - crossing_pieces[id].span().x), crossing_pieces[id].ends())
 	crossing_pieces[id].reduced_motion = reduced_motion
 	crossing_pieces[id].set_open(open, immediate)
 
@@ -2156,6 +2206,9 @@ func _load_dressing() -> void:
 	_fireflies.clear()
 	_firefly_rests.clear()
 	_bobbing.clear()
+	talkers.clear()
+	_dressed_talkers = false
+	_alive.clear()
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2174,6 +2227,23 @@ func _ground_style(island_id: String) -> String:
 ## fog cover), or null where the look says nothing.
 func _glow_order() -> Variant:
 	return Look.preset(str(dressing.get("look", ""))).get("glow_order")
+
+## Stands the dressing's characters: "talkers": {id: {stage id or "*": {"at": [x, z] cm, "surface", "y" cm, "yaw" degrees}}}.
+func _stand_talkers() -> void:
+	_dressed_talkers = true
+	for talker: Node3D in talkers.values(): talker.queue_free()
+	talkers.clear()
+	var cast: Dictionary = dressing.get("talkers", {}).merged(talk_cast)
+	for id: String in cast:
+		var spots: Dictionary = cast[id]
+		var spot: Dictionary = spots.get(_dressing_stage_id(), spots.get("*", {}))
+		if spot.is_empty() or not ResourceLoader.exists(Talker.path(id)): continue
+		var surface := str(spot.get("surface", ""))
+		var talker := Talker.new()
+		(_surface_nodes.get(surface, terrain) as Node3D).add_child(talker)
+		talker.position = Vector3(float(spot.at[0]) / 100.0, (0.0 if _surface_nodes.has(surface) else _surface_base(surface)) + float(spot.get("y", 0)) / 100.0, float(spot.at[1]) / 100.0)
+		talker.setup(id, deg_to_rad(float(spot.get("yaw", 0))))
+		talkers[id] = talker
 
 ## Props from the dressing data: visual only, never collision or state. A
 ## staged build gets the frame back between props. Await it.
@@ -2199,6 +2269,7 @@ func _build_dressing() -> void:
 			anchors.append(parent.position + prop.position)
 		_dressed_prop(prop)
 		place_sound(spec, parent.position + prop.position)
+	_stand_talkers()
 	# The dressing's "firefly_air": [{surface, at [x, z] cm, y cm}]: lamp-high lights hung over the play floors.
 	var air: Array[Vector3] = []
 	var spreads: Array[float] = []
@@ -2323,6 +2394,13 @@ func _advance_fireflies() -> void:
 		multi.set_instance_transform(index, moved)
 		if glow != null and index < glow.instance_count: glow.set_instance_transform(index, moved)
 
+## Living props move only while on screen, and stand still under Reduce motion.
+func _advance_alive() -> void:
+	for bird: Node3D in _alive:
+		if not is_instance_valid(bird) or not bird.is_inside_tree(): continue
+		if reduced_motion: bird.rest()
+		elif not is_instance_valid(camera) or camera.is_position_in_frustum(bird.global_position): bird.pose_at(time)
+
 ## Where the dressing prop whose "anchor" is `anchor_name` stands (its foot,
 ## in the world's space): an ending scene's origin (services/ending_scene.gd).
 ## null when the shown stage's dressing names none.
@@ -2341,6 +2419,7 @@ func _dressed_prop(prop: Node3D) -> void:
 		prop.set_meta("rest_y", prop.position.y)
 		prop.set_meta("phase", float(prop.position.x) * 0.9)
 		_bobbing.append(prop)
+	if prop.has_meta("alive"): _alive.append(prop.get_meta("alive"))
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water
 ## world floats a boat that stands over water); false builds it as a prop.

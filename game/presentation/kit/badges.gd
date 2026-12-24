@@ -21,6 +21,21 @@ const OUTLINE_SIZE := 12
 ## clear of the head and anything carried.
 const ANCHOR_Y := 1.42
 
+## Takes the shown badges off `spirits` (a scene, a talk close to them) and returns them for bring_back().
+static func put_away(spirits: Array) -> Array[Node3D]:
+	var away: Array[Node3D] = []
+	for spirit: Node in spirits:
+		for badge: Node3D in spirit.find_children("*", "Label3D", true, false):
+			if not badge.has_meta("replay_role_badge") or not badge.visible: continue
+			badge.visible = false
+			away.append(badge)
+	return away
+
+static func bring_back(away: Array[Node3D]) -> void:
+	for badge: Variant in away:
+		if is_instance_valid(badge): badge.visible = true
+	away.clear()
+
 ## A badge added under spirit. Badges that would cover each other rise apart
 ## (badge_label.gd). Depth flags keep it readable when scenery
 ## crosses its anchor; reaction photos hide it by its meta.

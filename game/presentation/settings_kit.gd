@@ -9,6 +9,7 @@ extends RefCounted
 ## "category_<id>"), so code and tests find a row with find_child(id) whatever
 ## its wording. Row and tile text is drawn by labels inside the control, which
 ## ignore the mouse, so the whole row or tile is one touch target.
+const TapButton = preload("res://presentation/kit/tap_button.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -412,12 +413,25 @@ static func look_row(row: Dictionary, selected: String, suggested: String, stack
 		grid.add_child(button)
 		paint_look(button)
 		button.toggled.connect(func(_on: bool): paint_look(button))
+	_make_room_for_tag(grid)
 	var column := _vbox(4)
 	column.add_child(texts)
 	column.add_child(track)
 	var holder := pad(column, ROW_PAD, 4)
 	holder.name = str(row.id) + "Row"
 	return holder
+
+## Where the For this phone tag takes a line of its own, every picture gives
+## that line back, so the row stays as tall as before.
+static func _make_room_for_tag(grid: GridContainer) -> void:
+	var tag := grid.find_child("Suggested", true, false) as Control
+	if tag == null: return
+	var flow := tag.get_parent() as HFlowContainer
+	var pictures := grid.find_children("Closeup", "", true, false)
+	flow.sort_children.connect(func() -> void:
+		var taken := tag.size.y + flow.get_theme_constant("v_separation") if flow.get_line_count() > 1 else 0.0
+		for picture: Control in pictures:
+			picture.custom_minimum_size.y = float(picture.get_meta("height")) - taken)
 
 const LOOK_GAP := 12
 ## The close-up share of its full card width: the Look row fits the Graphics page without scrolling.
@@ -443,7 +457,14 @@ static func _look_card(card: Dictionary, suggested: bool, card_width: float) -> 
 		button.add_theme_stylebox_override(state, rounded(LOOK_FILL_ON, 18, INK, 4))
 	button.add_theme_stylebox_override("focus", rounded(Color.TRANSPARENT, 18, INK, 2))
 	var stack := _vbox(5)
+	# The For this phone tag drops under the title on a card too narrow for both.
+	var flow := HFlowContainer.new()
+	flow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flow.add_theme_constant_override("h_separation", 10)
+	flow.add_theme_constant_override("v_separation", 2)
 	var head := _hbox(10)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	flow.add_child(head)
 	if card.get("icon") is Texture2D:
 		var well := PanelContainer.new()
 		well.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -457,7 +478,6 @@ static func _look_card(card: Dictionary, suggested: bool, card_width: float) -> 
 	var title := label(str(card.title), 20, INK, 700)
 	title.name = "Label"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	head.add_child(title)
 	if suggested:
 		var tag := PanelContainer.new()
@@ -471,8 +491,8 @@ static func _look_card(card: Dictionary, suggested: bool, card_width: float) -> 
 		style.content_margin_bottom = 1
 		tag.add_theme_stylebox_override("panel", style)
 		tag.add_child(label(PlayerCopy.SETTINGS_LOOK_FOR_PHONE, 11, INK, 800))
-		head.add_child(tag)
-	stack.add_child(head)
+		flow.add_child(tag)
+	stack.add_child(flow)
 	var note_label := note(str(card.note))
 	note_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(note_label)
@@ -492,6 +512,7 @@ static func _look_card(card: Dictionary, suggested: bool, card_width: float) -> 
 		var caption := label("%s · %s" % [card.zoom_label, PlayerCopy.SETTINGS_LOOK_ZOOM_SUFFIX], 10, INK, 700)
 		caption.name = "Caption"
 		caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		caption.set_meta("full", caption.text)
 		chip.add_child(caption)
 		zoom.add_child(chip)
 		chip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
@@ -500,6 +521,7 @@ static func _look_card(card: Dictionary, suggested: bool, card_width: float) -> 
 		chip.offset_bottom = -7
 		zoom.chip = chip
 		zoom.custom_minimum_size.y = roundf(LOOK_ZOOM_SHARE * (card_width - 24.0) * float(card.zoom.get_height()) / float(card.zoom.get_width()))
+		zoom.set_meta("height", zoom.custom_minimum_size.y)
 		stack.add_child(zoom)
 	var inner := pad(stack, 12, 6)
 	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -883,7 +905,8 @@ class Switch extends Control:
 
 ## A Look card: a button as tall as the content laid out inside it (a button
 ## does not size itself from children, so the height follows the content).
-class LookCard extends Button:
+class LookCard extends TapButton:
+
 	var inner: Control
 
 	func follow(content: Control) -> void:
@@ -912,8 +935,19 @@ class Closeup extends Control:
 	## The chip leaves the corner the check sits in.
 	func _fit_chip() -> void:
 		var caption := chip.get_node("Caption") as Label
-		var wanted := caption.get_theme_font("font").get_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x + 18.0
-		chip.offset_right = chip.offset_left + minf(wanted, size.x - 40.0 - chip.offset_left)
+		var room := size.x - 40.0 - chip.offset_left
+		# On a narrow card its two halves stack.
+		var words: String = caption.get_meta("full")
+		if _wide(caption, words) > room: words = words.replace(" · ", "\n")
+		caption.text = words
+		chip.offset_top = -27.0 - 13.0 * words.count("\n")
+		chip.offset_right = chip.offset_left + minf(_wide(caption, words), room)
+
+	func _wide(caption: Label, words: String) -> float:
+		var widest := 0.0
+		for line: String in words.split("\n"):
+			widest = maxf(widest, caption.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x)
+		return widest + 18.0
 
 	func _outline() -> PackedVector2Array:
 		var points := PackedVector2Array()

@@ -201,6 +201,11 @@ func runs_along_x() -> bool:
 func span() -> Vector2:
 	return Vector2(_low, _high)
 
+## The middles of its two banks (global), where it lands; none out of the tree.
+func ends() -> Array:
+	if not is_instance_valid(deck) or not deck.is_inside_tree(): return []
+	return [_low, _high].map(func(along: float) -> Vector3: return deck.to_global(Vector3(along, 0, 0) if _across_x else Vector3(0, 0, along)))
+
 ## How far (m) the slack deck would hang at `along` (deck-local m along the crossing) were it not a
 ## gate: what the world measures against the rock and water under it.
 func hang_at(along: float) -> float:

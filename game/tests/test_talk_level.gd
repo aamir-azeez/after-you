@@ -1,0 +1,421 @@
+extends SceneTree
+## Talks in a real level (presentation/level_talk.gd on relay_preview.gd), with the placeholder words of tests/fixtures/talk:
+## First Steps played from its opening talk to its closing one. A talk that holds the level takes no tick of the turn, a bubble
+## holds nothing, each is heard once, a pause holds it, leaving plays it from the top, and a replay shows a turn's own bubbles.
+const Preview = preload("res://relay_preview.gd")
+const Journey = preload("res://services/relay_journey.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const LevelTalk = preload("res://presentation/level_talk.gd")
+const TalkScript = preload("res://services/talk_script.gd")
+const Witness = preload("res://tests/first_steps_v2_witness.gd")
+const AccessTests = preload("res://tests/test_chapter_access.gd")
+const KEY := "first-steps@2"
+const PAID := "rolling-home@2"
+var checks := 0
+var failures := 0
+var directory := "user://talk-level-%s" % Crypto.new().generate_random_bytes(8).hex_encode()
+
+func _initialize() -> void: _run.call_deferred()
+
+func _run() -> void:
+	root.size = Vector2i(1600, 720)
+	DirAccess.make_dir_recursive_absolute(directory)
+	LevelTalk.forced = true
+	TalkScript.folder = "res://tests/fixtures/talk/"
+	await _left_and_paused()
+	var evidence: Dictionary = Witness.new().chapter()
+	_check(str(evidence.error).is_empty(), "The level plays through: %s" % evidence.error)
+	if str(evidence.error).is_empty():
+		await _played(evidence)
+		await _goes_on(evidence.pairs[0].turns)
+	await _put_away_as_it_ends()
+	await _long_list()
+	await _beside_chat()
+	await _beside_elder()
+	await _access_checked()
+	TalkScript.folder = TalkScript.FOLDER
+	LevelTalk.forced = false
+	await _quiet()
+	await _lets_go()
+	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
+	DirAccess.remove_absolute(directory)
+	print("TALK LEVEL: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+func _open(name: String, reduced := true, store: Node = null) -> Node:
+	var key := KEY if store == null else PAID
+	var screen: Node = Preview.new() if store == null else load(Registry.solo_scene(key)).instantiate()
+	screen.chapter_key = key
+	screen.journey = Journey.new(directory.path_join(name + ".json"), null, key)
+	screen.settings = {"haptics": false, "reduced_motion": reduced, "assistance": true, "left_handed": false}
+	screen.level_talk.run.seen.path = directory.path_join(name + "-seen.json")
+	screen.level_talk.notes.path = directory.path_join(name + "-notes.json")
+	if store != null: screen.purchase_service_factory = func() -> Node: return store
+	root.add_child(screen)
+	if store != null: store.answer(store.requests[-1], true)
+	screen.set_physics_process(false)
+	screen.set_process(false)
+	for _frame in 600:
+		if screen.mode != "loading": break
+		await process_frame
+		screen._poll_journal_load()
+	return screen
+
+func _close(screen: Node) -> void:
+	root.remove_child(screen)
+	screen.free()
+	await process_frame
+
+## The talk's own clock, by hand, until `until` holds.
+func _run_until(screen: Node, until: Callable, tap := true) -> void:
+	for _step in 4000:
+		if until.call(): return
+		var talk: RefCounted = screen.level_talk
+		if talk.view != null:
+			if talk.view._out and not talk.run.replies().is_empty():
+				var row: Array = (talk.view.moment if talk.view.moment.shown() else talk.view.panel).answers.buttons()
+				if not row.is_empty(): (row[0] as Button).pressed.emit()
+			elif tap: _tap(talk.view)
+			if talk.view != null: talk.view._process(0.1)
+		_camera(talk)
+	_check(false, "The talk goes on")
+
+## One step of the camera's own clock, none while it is held.
+func _camera(talk: RefCounted) -> void:
+	if is_instance_valid(talk.shot) and talk.shot.is_processing(): talk.shot._process(0.1)
+
+func _tap(view: Control) -> void:
+	var press := InputEventMouseButton.new()
+	press.button_index = MOUSE_BUTTON_LEFT
+	press.pressed = true
+	view._gui_input(press)
+
+func _left_and_paused() -> void:
+	var screen: Node = await _open("left")
+	var talk: RefCounted = screen.level_talk
+	_check(talk.talking() and screen.mode == LevelTalk.MODE and not screen.overlay.visible and not screen.running, "The level opens with its talk instead of a card")
+	_check(screen.world.talkers.has("elder"), "The talk's own character stands in the level")
+	var first := str(talk.run.line().id)
+	talk.view._process(0.4)
+	talk.view._process(0.3)
+	var some: int = talk.view.panel.words.visible_characters
+	_check(some > 0 and some < talk.view.panel.words.text.length(), "The letters come up one after another (%d)" % some)
+	_tap(talk.view)
+	_check(talk.view.panel.words.visible_characters == -1 and str(talk.run.line().id) == first, "A tap shows the rest of them")
+	_tap(talk.view)
+	_same(talk.run.line().id, "open.0.2", "The next goes on")
+	await _close(screen)
+	screen = await _open("left")
+	talk = screen.level_talk
+	_same([talk.talking(), talk.run.line().id], [true, first], "Left in the middle, it plays from the top")
+	_seats(talk)
+	_tap(talk.view)
+	_tap(talk.view)
+	var held := str(talk.run.line().id)
+	screen._pause()
+	_check(screen.mode == "paused" and screen.overlay.visible and not talk.view.visible, "A talk can be paused")
+	_tap(talk.view)
+	_same(talk.run.line().id, held, "and waits there")
+	talk.resume()
+	_same([screen.mode, talk.run.line().id, talk.view.visible], [LevelTalk.MODE, held, true], "Resume goes on from the same line")
+	(talk.view.get_node("TalkSkip") as Button).pressed.emit()
+	_check(not talk.run.running and not talk.run.due("first-steps:open"), "Skip ends all of it at once")
+	await _run_until(screen, func() -> bool: return talk.view == null, false)
+	_same([screen.mode, screen.running, int(screen.sim.tick)], ["play", true, 0], "and the turn starts, none of its time gone")
+	await _close(screen)
+	screen = await _open("left")
+	_same(screen.mode, "ready", "A skipped talk stays skipped")
+	await _close(screen)
+
+## Whoever holds the phone is "orange" and gets the answers, in the blue pip too, unless a picture says which pip it was.
+func _seats(talk: RefCounted) -> void:
+	var asked := func() -> Array: return talk._spoken(talk.cues.talk("open")).filter(func(line: Dictionary) -> bool: return line.has("replies")).map(func(line: Dictionary) -> String: return str(line.by))
+	_same([talk.who("orange"), talk.who("blue"), asked.call()], ["p0", "p1", ["orange"]], "The orange pip's player is orange")
+	talk._me = "p1"
+	_same([talk.who("orange"), talk.who("blue"), asked.call()], ["p1", "p0", ["orange"]], "The blue pip's player has the same answers to give")
+	talk._fixed = true
+	_same([talk.who("orange"), talk.who("blue"), asked.call()], ["p0", "p1", ["blue"]], "In a fixed talk each pip is the one in the picture")
+	talk._me = "p0"
+	talk._fixed = false
+
+func _played(evidence: Dictionary) -> void:
+	var screen: Node = await _open("played")
+	var talk: RefCounted = screen.level_talk
+	_check(talk.stock.gathered == 1 and not talk.stock._things.is_empty(), "What stands about is looked up as the level opens (%d)" % talk.stock._things.size())
+	_same(talk.stock._pictures.size() + talk.stock._asked.size(), 8, "and the drawings of its looks are on their way")
+	var one: Control = talk._sticker()
+	var other: Control = talk._sticker()
+	_check(one._drawn("elder", "joy", 0) != null and one.stock == other.stock and one.stock.edge(one.RIM, 0.026) == other.stock.edge(other.RIM, 0.026), "Every sticker draws from the same ones")
+	one.free()
+	other.free()
+	var said: Array = []
+	talk.line_due.connect(func(line: Dictionary) -> void: said.append(str(line.id)))
+	var free := func() -> bool: return talk.view == null
+	await _run_until(screen, func() -> bool: return talk.view.panel._more.visible)
+	talk.view.panel._more._process(0.1)
+	_same(talk.view.panel._more._time, 0.0, "Reduce motion: the arrow stands still")
+	await _run_until(screen, free)
+	_same(screen.mode, "play", "The talk over, the first turn is on")
+	_same(talk.stock.gathered, 1, "A big moment looks nothing up")
+	_check("open.2.0.0" in said and "open.2.1" not in said, "The answer picked is the one that is followed: %s" % [said])
+	var hashes: Array[String] = []
+	for pair: Dictionary in evidence.pairs:
+		for recorded: Dictionary in pair.turns:
+			await _to_turn(screen)
+			for frame: Dictionary in Registry.simulation_script(KEY).expand_recording_inputs(recorded):
+				if screen.mode != "play": break
+				var before: int = Journey.tick_of(screen.sim)
+				screen.advance_input(frame)
+				talk.bubbles.advance(1.0 / 30.0)
+				if Journey.tick_of(screen.sim) != before + 1 and screen.mode == "play": _check(false, "A tick was held back by a bubble")
+			await _end_turn(screen)
+			if screen.mode == "review":
+				_same(str(screen.review.recording_hash), str(recorded.recording_hash), "Talking changes nothing in the recording")
+				hashes.append(str(screen.review.recording_hash))
+				screen._accept()
+			for _frame in 60:
+				if screen.mode != "review": break
+				await process_frame
+			if screen.mode == LevelTalk.MODE: await _run_until(screen, free)
+	for _frame in 3000:
+		if not screen.ending_flow.playing(): break
+		screen.ending_flow._player.advance(1.0 / 30.0)
+	_check(screen.journey.chapter_complete(), "Played to its end (%s)" % screen.mode)
+	await _run_until(screen, free)
+	_check(screen.mode == "complete" and screen.overlay.visible, "The end card follows the closing talk (%s)" % screen.mode)
+	for id: String in ["first_near_the_plate.0", "first_near_the_plate.1", "stage_done:a-little-lift.0", "turn:a-place-to-grow.0", "item_taken:seed.0", "done.1"]: _same(said.count(id), 1, "%s is said once: %s" % [id, said])
+	var noted := hashes.filter(func(recording: String) -> bool: return not talk.notes.of(recording).is_empty())
+	_check(noted.size() >= 2, "The turns that were talked over have a note (%d)" % noted.size())
+	var first: Dictionary = talk.notes.of(noted[0])
+	_same([first.said[0][1], first.tempers.p0, first.tempers.p1], ["first_near_the_plate", "cheery", "curious"], "with how each pip talks")
+	said.clear()
+	talk.replaying({"recording_hash": noted[0]})
+	talk.replay_step(int(first.said[0][0]) - 1)
+	_same(said, [], "A replay is quiet until then")
+	talk.replay_step(int(first.said[0][0]))
+	_same(said, ["first_near_the_plate.0", "first_near_the_plate.1"], "and says them on their tick")
+	talk.clear()
+	said.clear()
+	talk.replaying({"recording_hash": "0".repeat(64)})
+	talk.replay_step(9999)
+	_same(said, [], "An old recording plays as it always did")
+	talk.tell("done", Callable())
+	_check(talk.talking() and screen.mode == LevelTalk.MODE, "Asked for, a talk plays again")
+	await _run_until(screen, free)
+	_same(screen.mode, "complete", "and hands the screen back")
+	await _close(screen)
+
+## Past the friend's turn and whatever is said before it, into this one.
+func _to_turn(screen: Node) -> void:
+	if screen.mode == "ready": screen._begin()
+	for _tick in 4000:
+		if screen.mode == LevelTalk.MODE: await _run_until(screen, func() -> bool: return screen.level_talk.view == null)
+		if screen.mode != "watch": break
+		screen.advance_input({"move_x": 0.0, "move_z": 0.0, "interact": false})
+	_check(screen.mode == "play", "The turn starts (%s)" % screen.mode)
+
+func _end_turn(screen: Node) -> void:
+	if screen.mode == "play": screen._finish()
+	for _frame in 900:
+		if screen.mode in ["review", "complete", "ready", LevelTalk.MODE]: break
+		screen._process(0.1)
+		await process_frame
+
+func _skip_talk(screen: Node) -> void:
+	(screen.level_talk.view.get_node("TalkSkip") as Button).pressed.emit()
+	await _run_until(screen, func() -> bool: return screen.level_talk.view == null, false)
+
+## A turn left in the middle and gone on with in a new screen: whose turn it is, its stage and what stands where are known.
+func _goes_on(turns: Array) -> void:
+	var frames := func(turn: Dictionary) -> Array: return Registry.simulation_script(KEY).expand_recording_inputs(turn)
+	var screen: Node = await _open("goes-on")
+	await _skip_talk(screen)
+	for frame: Dictionary in frames.call(turns[0]):
+		if screen.mode == "play": screen.advance_input(frame)
+	await _end_turn(screen)
+	screen._accept()
+	for _frame in 60:
+		if screen.mode != "review": break
+		await process_frame
+	await _to_turn(screen)
+	for frame: Dictionary in frames.call(turns[1]).slice(0, 20): screen.advance_input(frame)
+	_check(screen.mode == "play" and screen._persist_draft(), "The blue pip's turn is left in the middle")
+	await _close(screen)
+	screen = await _open("goes-on")
+	_same(screen.mode, "ready", "Back in the level")
+	screen._resume_draft()
+	var talk: RefCounted = screen.level_talk
+	var state: Dictionary = screen.sim.snapshot()
+	_same([screen.mode, int(state.tick)], ["play", 20], "The turn goes on")
+	_same([talk.cues._stage, talk._live, talk.who("pip"), talk._tempers.p1], [str(state.stage_id), "p1", "p1", "curious"], "with its stage and the pip whose turn it is")
+	var resting := {}
+	for id: Variant in state.mechanisms.items: resting[id] = str(state.mechanisms.items[id].get("spot", ""))
+	_same(talk.cues._rests, resting, "What already lies there is not news")
+	var said: Array = []
+	talk.line_due.connect(func(line: Dictionary) -> void: said.append(str(line.id)))
+	var there: Dictionary = state.duplicate(true)
+	there.players.p1.merge({"x": -300, "z": -130}, true)
+	talk.cues.step(there)
+	_same(said, ["first_near_the_plate.0", "first_near_the_plate.1"], "A bubble of this stage comes up")
+	_same(talk.bubbles._queue.map(func(line: Dictionary) -> String: return line.who), ["p1"], "said by the pip that is playing")
+	said.clear()
+	screen._pause()
+	screen._start_play()
+	_check(talk.bubbles.busy(), "A pause leaves the bubbles up")
+	await _close(screen)
+
+## The last line said, the camera is on its way back: a pause holds it there, and nothing runs under the card.
+func _put_away_as_it_ends() -> void:
+	var screen: Node = await _open("glide", false)
+	var talk: RefCounted = screen.level_talk
+	(talk.view.get_node("TalkSkip") as Button).pressed.emit()
+	_camera(talk)
+	_check(talk.view != null and not talk.run.running, "The camera is still on its way")
+	screen.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	screen.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	for _step in 30: _camera(talk)
+	await process_frame
+	_same([screen.mode, screen.running, screen.overlay.visible, talk.view != null, int(screen.sim.tick)], ["paused", false, true, true, 0], "The pause card stays, and no time goes")
+	talk.resume()
+	await _run_until(screen, func() -> bool: return talk.view == null, false)
+	_same([screen.mode, screen.running, screen.overlay.visible], ["play", true, false], "Resume, and the turn starts")
+	await _close(screen)
+
+## The whole script fits the list of what was heard, and more.
+func _long_list() -> void:
+	var ids: Array = ["first-steps:open"]
+	for index in 300: ids.append("placeholder:%d" % index)
+	var file := FileAccess.open(directory.path_join("long-seen.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify({"levels": ids}))
+	file.close()
+	var screen: Node = await _open("long")
+	_same(screen.mode, "ready", "Heard long ago is still heard")
+	screen._begin()
+	screen.level_talk._bubbles_over("first_near_the_plate")
+	await _close(screen)
+	screen = await _open("long")
+	_same([screen.mode, screen.level_talk.due("first_near_the_plate"), screen.level_talk.run.seen.levels().size()], ["ready", false, 302], "and one more forgets none of them")
+	await _close(screen)
+
+## In a room with quick chat, the bubbles' Skip stands beside Chat and the bubble off both.
+func _beside_chat() -> void:
+	var screen: Node = await _open("chat")
+	await _skip_talk(screen)
+	var talk: RefCounted = screen.level_talk
+	screen.controls.show_chat(true, false)
+	talk._say(talk.cues.talk("first_near_the_plate")[0])
+	await process_frame
+	var skip: Button = screen.hud.get_node("TalkBubbleSkip")
+	var over := func() -> Array: return screen.hud.find_children("*", "Button", true, false).filter(func(each: Button) -> bool: return each != skip and each.is_visible_in_tree() and each.get_global_rect().intersects(skip.get_global_rect())).map(func(each: Button) -> String: return str(each.name))
+	_same(over.call(), [], "Skip covers no other button")
+	var beside := skip.get_global_rect()
+	_check(screen.controls.chat_button.is_visible_in_tree() and beside.end.x <= screen.controls.chat_button.get_global_rect().position.x, "It stands left of Chat")
+	_check(talk.bubbles._taken().has(Rect2(skip.position, skip.size)), "and the bubble keeps off it")
+	screen.controls.show_chat(false, false)
+	talk.bubbles.advance(0.0)
+	_check(skip.get_global_rect().position.x > beside.position.x and over.call().is_empty(), "Without Chat it stands beside Pause")
+	skip.pressed.emit()
+	_check(not talk.bubbles.busy(), "and it still skips")
+	await _close(screen)
+
+## Skip and Ask Elder stand side by side on the narrowest and widest screens, with Chat and without.
+func _beside_elder() -> void:
+	var was := root.size
+	for size: Vector2i in [Vector2i(1024, 768), Vector2i(568, 320), Vector2i(2400, 1080)]:
+		root.size = size
+		var screen: Node = await _open("elder-%d" % size.x)
+		await _skip_talk(screen)
+		var talk: RefCounted = screen.level_talk
+		screen.controls.show_elder(true, 3, func() -> void: pass)
+		talk._say(talk.cues.talk("first_near_the_plate")[0])
+		for chat: bool in [false, true, false]:
+			screen.controls.show_chat(chat, false)
+			await process_frame
+			talk.bubbles.advance(0.0)
+			var skip: Button = screen.hud.get_node("TalkBubbleSkip")
+			var row: Array[Button] = [skip, screen.controls.elder_button, screen.controls.pause_button]
+			if chat: row.insert(2, screen.controls.chat_button)
+			for at in row.size() - 1:
+				_check(row[at].is_visible_in_tree() and row[at].get_global_rect().end.x <= row[at + 1].get_global_rect().position.x, "%s stands left of %s at %s, chat %s" % [row[at].name, row[at + 1].name, size, chat])
+			_check(skip.get_global_rect().position.x >= 0.0, "Skip stays on screen at %s" % size)
+		await _close(screen)
+	root.size = was
+
+## A Full Journey level put away in a talk checks its access again: the talk waits under that card and goes on to what follows it.
+func _access_checked() -> void:
+	var words := directory.path_join("words/")
+	DirAccess.make_dir_recursive_absolute(words)
+	var file := FileAccess.open(TalkScript.path(KEY), FileAccess.READ)
+	var level: Dictionary = JSON.parse_string(file.get_as_text())
+	level.erase("cast")
+	level.erase("cues")
+	var folder := TalkScript.folder
+	TalkScript.folder = words
+	var copy := FileAccess.open(TalkScript.path(PAID), FileAccess.WRITE)
+	copy.store_string(JSON.stringify(level))
+	copy.close()
+	var store := AccessTests.Store.new()
+	store._configuration = {"purchase_mode": "google_play", "entitlement_id": "full_journey_play"}
+	var screen: Node = await _open("paid", true, store)
+	var talk: RefCounted = screen.level_talk
+	_check(talk.talking() and screen.mode == LevelTalk.MODE, "A Full Journey level opens with its talk (%s)" % screen.mode)
+	_tap(talk.view)
+	_tap(talk.view)
+	var line := str(talk.run.line().id)
+	await _put_away(screen, store)
+	_same([screen.mode, talk.talking(), talk.view.visible], ["paused", true, false], "Back with access, the talk waits on the pause card")
+	_check(screen.controls.modal_stack.find_children("*", "Button", true, false).any(func(each: Button) -> bool: return each.text == "Resume"), "which has Resume")
+	talk.resume()
+	_same([screen.mode, str(talk.run.line().id)], [LevelTalk.MODE, line], "Resume goes on from the same line")
+	await _skip_talk(screen)
+	_same([screen.mode, screen.running], ["play", true], "and the first turn follows")
+	# A later talk: what was to come after it still does.
+	var followed := [0]
+	talk.closing(func() -> void: followed[0] += 1)
+	await _put_away(screen, store)
+	talk.resume()
+	await _skip_talk(screen)
+	_same(followed[0], 1, "A later talk is followed by what follows it")
+	await _close(screen)
+	TalkScript.folder = folder
+	for filename: String in DirAccess.get_files_at(words): DirAccess.remove_absolute(words.path_join(filename))
+	DirAccess.remove_absolute(words)
+
+func _put_away(screen: Node, store: Node) -> void:
+	var asked: int = store.requests.size()
+	screen.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	await process_frame
+	screen.notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	await process_frame
+	_check(store.requests.size() > asked and screen.mode == "access", "The access is checked again (%s)" % screen.mode)
+	store.answer(store.requests[-1], true)
+	await process_frame
+
+## Off, a level is what it was.
+func _quiet() -> void:
+	var screen: Node = await _open("quiet")
+	_check(screen.mode == "ready" and not screen.level_talk.cues.active() and screen.world.talkers.is_empty(), "With talks off the level opens on its card")
+	await _close(screen)
+
+## A closed level takes its talk with it, with talks off (every level has one) and with one still going.
+func _lets_go() -> void:
+	for on: bool in [false, true]:
+		LevelTalk.forced = on
+		TalkScript.folder = "res://tests/fixtures/talk/" if on else TalkScript.FOLDER
+		var screen: Node = await _open("let-go-%s" % on)
+		_same(screen.level_talk.talking(), on, "Talks on: %s" % on)
+		var kept: Array = [screen.level_talk, screen.level_talk.cues, screen.level_talk.run, screen.level_talk.notes, screen.level_talk.bubbles].map(func(each: RefCounted) -> WeakRef: return weakref(each))
+		await _close(screen)
+		await process_frame
+		_same(kept.map(func(each: WeakRef) -> bool: return each.get_ref() == null), [true, true, true, true, true], "Nothing of the talk is left behind")
+	TalkScript.folder = TalkScript.FOLDER
+	LevelTalk.forced = false
+
+func _same(actual: Variant, expected: Variant, label: String) -> void:
+	_check(actual == expected, "%s: %s, not %s" % [label, actual, expected])
+
+func _check(okay: bool, label: String) -> void:
+	checks += 1
+	if not okay:
+		failures += 1
+		push_error(label)

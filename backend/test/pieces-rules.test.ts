@@ -16,8 +16,8 @@ function state(levers: Record<string, boolean>, p0 = away, p1 = away) {
 
 describe("new pieces (rules 20)", () => {
   it("numbers the pieces as tide, open controls and open turns too", () => {
-    expect(PIECES_RULES).toEqual([20]);
-    expect([19, 20, 21].map(piecesRules)).toEqual([false, true, false]);
+    expect(PIECES_RULES).toEqual([20, 25]);
+    expect([19, 20, 21, 24, 25, 26].map(piecesRules)).toEqual([false, true, false, false, true, false]);
     expect([openControls(20), openTurns(20), tideRules(20), COMFORT_RULES.includes(20), OPEN_TURNS_RULES.includes(20)]).toEqual([true, true, true, true, true]);
   });
 

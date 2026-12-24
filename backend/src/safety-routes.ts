@@ -5,6 +5,7 @@ import { STAGE_TURN_PATTERN, roomStages } from "./v2/room-stage";
 import { PUBLIC_DUELS_HEADER, TERMS_VERSION, termsVersionFor } from "./public-policy";
 import { flags } from "./flags";
 import { blockPlayer, countReport, duelBlocks, leaveForBlock, noteRulesAccepted, publicDuelsOn, reportedSeat, unblockHandle } from "./duels/public-routes";
+import { splitParty } from "./duels/routes";
 import { interactionBlocked, parseReport, type SafetyReport } from "./safety";
 const exact = (value: Record<string, unknown>, keys: string[]) => { if (Object.keys(value).length !== keys.length || Object.keys(value).some(key => !keys.includes(key))) throw new ApiError(400, "invalid_safety_request"); };
 export async function safetyMembers(env: Env, owner: string, family: string, room: string): Promise<{ host_id: string; guest_id: string | null; public_duel?: true }> {
@@ -42,6 +43,7 @@ async function blockFriend(env: Env, owner: string, deviceHash: string, peer: st
   const blocked = unwrap(await env.SAFETY_PROFILES.getByName(owner).setBlock(owner, deviceHash, peer, true));
   unwrap(await player.friendForget(owner, peer, requestId, deviceHash));
   await env.PLAYERS.getByName(peer).friendForget(peer, owner, requestId).catch(() => undefined);
+  await splitParty(env, owner, peer, Date.now());
   return blocked;
 }
 /**
@@ -99,7 +101,9 @@ export async function routeSafety(request: Request, path: string, owner: string,
       if (link) await leaveForBlock(env, owner, link.board, link.duel_id).catch(() => false);
       return { schema_version: 1, blocked: true, player_id: handle };
     }
-    return unwrap(await profile.setBlock(owner, deviceHash, peer, true));
+    const blocked = unwrap(await profile.setBlock(owner, deviceHash, peer, true));
+    await splitParty(env, owner, peer, Date.now());
+    return blocked;
   }
   const reportKey = path.match(/^\/v1\/safety\/reports\/([A-Za-z0-9_-]{16,80})$/);
   if (reportKey && request.method === "GET") return unwrap(await inbox.reportReceipt(owner, text(reportKey[1], IDEMPOTENCY_PATTERN)));
@@ -126,8 +130,7 @@ export async function routeSafety(request: Request, path: string, owner: string,
       if (!delivery.photo || delivery.photo.owner_player_id !== target || delivery.photo.photo_revision !== body.photo.photo_revision || delivery.photo.sha256 !== body.photo.sha256) throw new ApiError(409, "reported_photo_changed");
     }
     const report: SafetyReport = { ...body, reporter_id: owner, target_id: target, request_hash: hash, report_id: await digest(owner + ":" + body.idempotency_key), created_at: Date.now(), resolved_at: null };
-    // The router (index.ts auth) already checked this bearer against the Player for every /v1 call, so the by-id report, which names no room, needs no second check.
-    if (!friend && !seatReport && !await env.PLAYERS.getByName(owner).authorize(deviceHash)) throw new ApiError(401, "invalid_auth");
+    // The inbox checks this bearer against the Player itself, before and after it stores the report.
     const receipt = unwrap(await inbox.submit(report, deviceHash));
     // A reported photo is hidden from the reporter at once, here and on the phone (v2/photos.ts hidden_for).
     if (body.photo) await env.ROOMS_V2.getByName(body.room_id).hidePhoto(owner, body.photo.turn_id, body.photo.photo_revision, body.photo.sha256);

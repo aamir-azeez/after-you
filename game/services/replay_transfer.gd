@@ -218,7 +218,7 @@ static func _manifest_valid(value: Variant, owner: String, room_id: String) -> b
 	var stages := RoomStages.count(level)
 	if not _integer(room.revision, 1, MAX_INTEGER) or not _integer(room.branch, 0, 31) or not Typed.equal(room.stage_index, stages) or room.a_turn_id != null or not _hash(room.checkpoint_hash): return false
 	var rules: Variant = room.get("simulation_version", level.simulation_version)
-	if not _integer(rules, 1, MAX_INTEGER) or int(rules) not in Registry.supported_rules(chapter): return false
+	if not Registry.plays(chapter, rules): return false
 	for name: String in ["created_at", "updated_at", "invite_expires_at"]:
 		if not _timestamp(room[name]): return false
 	# At least an A and a B turn and one pair per stage; at most the server's room history.
@@ -306,7 +306,7 @@ static func verify_archive(archive: Variant, manifest: Dictionary, owner: String
 		if not pair is Dictionary or not _exact(pair, ["pair_id", "branch", "stage_index", "a", "b", "checkpoint"]) or not pair.a is Dictionary or not pair.b is Dictionary or not pair.checkpoint is Dictionary: return _failure("invalid_replay_pair")
 		var facts := {"pair_id": pair.pair_id, "branch": pair.branch, "stage_index": pair.stage_index, "a_hash": pair.a.get("recording_hash"), "b_hash": pair.b.get("recording_hash"), "checkpoint_hash": pair.checkpoint.get("checkpoint_hash")}
 		var entry := {"schema_version": 1, "room": native_room, "pair": pair}
-		if not Typed.same(facts, manifest.pairs[index]) or not Collection.verify_entry(entry, owner): return _failure("invalid_replay_pair")
+		if not Typed.same(facts, manifest.pairs[index]) or not Collection.kept_entry(entry, owner): return _failure("invalid_replay_pair")
 		var stem := "t%d-%d-" % [pair.branch, pair.stage_index]
 		var closing := _closing(turns, stem)
 		# Every turn the stage's checkpoint nests is the branch's turn of that number (a and b before open turns).

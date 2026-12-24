@@ -94,6 +94,7 @@ const WELL_DRIP := preload("res://assets/audio/well-drip.wav")
 const SLOSH := preload("res://assets/audio/slosh.wav")
 const SHORE_WASH := preload("res://assets/audio/shore-wash.wav")
 const TICK := preload("res://assets/audio/tick.wav")
+const CANE_TAP := preload("res://assets/audio/cane-tap.wav")
 const SPARKLE := preload("res://assets/audio/sparkle.wav")
 const WOOD_CHIME := preload("res://assets/audio/wood-chime.wav")
 ## Placeholders the owner may swap by replacing the file alone.
@@ -361,6 +362,8 @@ const CUES := {
 	"platform_rode": {"clip": LIFT, "range": Vector2(-1.0, 1.0), "db": -4.0},
 	"stone_sank": {"clip": SINK, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
 	"spirit_knocked": {"clip": BONK, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 3},
+	# Two pips bumping into each other: the knock's bonk, higher and softer, with a light tap.
+	"pips_bonk": {"clip": BONK, "range": Vector2(4.0, 7.0), "db": -6.0, "haptic_ms": 18, "priority": 2},
 	# Abilities (core/physical/abilities.gd events): a pip dozing off by Sleep (waking is
 	# spirit_woke), a Swap's leave and arrive in one sparkle, a Lifesaver's pop-back, and a
 	# thrown item lost in water or off the world (the shared splash; its landing is seed_landed).
@@ -439,6 +442,8 @@ const CUES := {
 	"ui_letter_slide": {"clip": ENVELOPE_SLIDE, "range": Vector2(0.0, 0.0), "db": -8.0, "fixed": true},
 	"ui_letter_unfold": {"clip": ENVELOPE_UNFOLD, "range": Vector2(0.0, 0.0), "db": -7.0, "fixed": true},
 	"ui_award": {"clip": AWARD_JINGLE, "range": Vector2(0.0, 0.0), "db": -6.0, "fixed": true},
+	# Elder Cane's cane, on each tap as he thinks (assets/characters/elder.json "taps").
+	"cane_tap": {"clip": CANE_TAP, "range": Vector2(0.0, 0.0), "db": 5.0, "fixed": true},
 	# The musical moments (scripts/generate_cues.py, agent-docs/AUDIO.md Motif): each opens
 	# with the After You motif and is played in the level's key (flourish). A stage finished
 	# is the engine's "stage_complete"; the keepsake and level finish are screen moments.

@@ -23,9 +23,8 @@ func _run() -> void:
 	print("AFTER YOU CAMERA EXPLORATION: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
-## The big-move shake (kit/big_change.gd, the one shared path): a soft kick
-## as a heavy piece starts and a thump as it ends, strong as the piece is
-## heavy, capped, seeded by the move alone, and never for a small piece. It
+## The shake (kit/big_change.gd; test_impacts.gd has what plays it): strong as
+## the piece is heavy, capped, seeded by the move alone, and never for a small piece. It
 ## sways the applied frame off the authored one like the pan, so restoring
 ## takes it off exactly.
 func _test_shake() -> void:
@@ -47,7 +46,7 @@ func _test_shake() -> void:
 	var most := 0.0
 	for index in 450:
 		for seed: int in [0, 1, 2, 3, 6, 7, 99991, -5]:
-			most = maxf(most, Big.kick(float(index) * 0.001, Big.KICK.end_seconds, 1.0, seed).length())
+			most = maxf(most, Big.kick(float(index) * 0.001, 0.45, 1.0, seed).length())
 	_check(most > 0.0 and most <= float(Big.SHAKE.size) * 1.0001, "A full kick stays within the shake's size: %s" % most)
 	_check(Big.kick(-0.01, 0.4, 1.0, 3) == Vector2.ZERO and Big.kick(0.4, 0.4, 1.0, 3) == Vector2.ZERO, "A kick is still before and after itself")
 	# The same move is the same shake, from the move alone.
@@ -56,45 +55,33 @@ func _test_shake() -> void:
 	var seed := Big.seed_of("lift", "mill", 1)
 	var live := Big.kick(0.07, 0.45, 0.8, seed)
 	_check(live == Big.kick(0.07, 0.45, 0.8, seed) and live != Vector2.ZERO, "The same event gives the same kick every time")
-	# The camera: a start kick now, a thump at the end, then still.
+	# The camera: a kick, then still.
 	var inactive := Exploration.new()
 	inactive.manual = true
 	inactive.camera = camera
 	root.add_child(inactive)
-	inactive.bump(1.0, seed, 1.0)
+	inactive.kick(1.0, seed, 0.45)
 	_check(not inactive.shaking(), "A view that is not exploring (an ending, a cutscene) takes no kick")
 	inactive.queue_free()
-	rig.bump(0.0, seed, 1.0)
+	rig.kick(0.0, seed, 0.45)
 	_check(not rig.shaking(), "A piece with no strength gives no kick")
-	rig.bump(1.0, seed, 1.0)
-	_check(rig.shaking(), "A heavy piece starting to move kicks the view")
+	rig.kick(1.0, seed, 0.45)
+	_check(rig.shaking(), "An impact kicks the view")
 	rig._shake_clock = 0.05
 	rig.apply_frame()
 	var start_sway := camera.position.distance_to(authored.origin)
-	_check(start_sway > 0.0 and start_sway <= 12.0 * float(Big.SHAKE.size), "The start kick sways the view by a small share of its height: %s" % start_sway)
+	_check(start_sway > 0.0 and start_sway <= 12.0 * float(Big.SHAKE.size), "The kick sways the view by a small share of its height: %s" % start_sway)
 	rig.restore_frame()
 	_check(camera.transform == authored, "Restoring the frame takes the shake off exactly")
-	rig._shake_clock = 0.6
-	rig.apply_frame()
-	_check(camera.position == authored.origin, "Between the start and the thump the view is still")
-	rig.restore_frame()
-	rig._shake_clock = 1.05
-	rig.apply_frame()
-	_check(camera.position != authored.origin, "The thump kicks the view as the move ends")
-	rig.restore_frame()
-	rig._shake_clock = 1.0 + float(Big.KICK.end_seconds)
+	rig._shake_clock = 0.45
 	rig.apply_frame()
 	_check(not rig.shaking() and camera.position == authored.origin, "A spent shake leaves the view still")
 	rig.restore_frame()
-	# A very long move still thumps within END_MOST.
-	rig._shake_clock = 10.0
-	rig.bump(1.0, seed, 99.0)
-	_check(rig._kick_start[(rig._kick_next + Big.SLOTS - 1) % Big.SLOTS] - rig._shake_clock <= Big.END_MOST + 0.001, "A very long move thumps no later than the longest wait")
 	# Frame rate does not change the sway: only the time into it does.
 	var slow := _rig(camera)
 	var fast := _rig(camera)
-	slow.bump(0.7, seed, 0.5)
-	fast.bump(0.7, seed, 0.5)
+	slow.kick(0.7, seed, 0.5)
+	fast.kick(0.7, seed, 0.5)
 	slow._shake_clock = 0.02
 	for step in 20: fast._shake_clock += 0.001
 	_check(absf(slow._sway().length() - fast._sway().length()) < 0.00001, "The sway depends on the time into it, not the frame rate")

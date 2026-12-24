@@ -15,8 +15,8 @@ extends Control
 ## (services/own_look.gd) beside their partner's as services/turn_looks.gd last
 ## heard it. Both stand in one small 3D view lit by kit/pip_stage.gd's studio.
 ## It draws every frame only while the pair moves, then holds its last frame
-## and draws no more. The Top 10 rosette is the real ribbon's mesh
-## (pip_wear/top_ten_ribbon.gd), and on first place each leaf turns to the
+## and draws no more. The Top 10 rosette is the ribbon's own drawing
+## (its worn model part, pip_wear/model_wear.gd), and on first place each leaf turns to the
 ## Gold leaf cosmetic's own material and then wears the cosmetic itself
 ## (pip_wear/gold_leaf.gd). The stars, leaves, arch, curves and marks are drawn
 ## here with the canvas: no image assets.
@@ -25,6 +25,7 @@ extends Control
 ## final pose, the view drawn once. Everything is made once when it opens and
 ## freed with it; while it moves it asks the frame policy for full rate.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -36,7 +37,7 @@ const Preview = preload("res://presentation/kit/spirit_preview.gd")
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const GoldLeaf = preload("res://presentation/pip_wear/gold_leaf.gd")
-const Ribbon = preload("res://presentation/pip_wear/top_ten_ribbon.gd")
+const ModelWear = preload("res://presentation/pip_wear/model_wear.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
@@ -149,13 +150,6 @@ func cue() -> String:
 static func showing(parent: Node) -> bool:
 	return _up(parent) != null
 
-## Back over `parent`: closes the celebration up there; false when none is.
-static func close_over(parent: Node) -> bool:
-	var shown := _up(parent)
-	if shown == null: return false
-	shown.go_back()
-	return true
-
 static func _up(parent: Node) -> Control:
 	for child: Node in parent.get_children():
 		if child.is_in_group(GROUP) and not child.is_queued_for_deletion(): return child
@@ -202,10 +196,6 @@ func settled() -> bool:
 func seconds() -> float:
 	return float(_spec.get("seconds", 0.0))
 
-## Back (Android Back, Escape, or the page beneath forwarding it): leaves it.
-func go_back() -> void:
-	close()
-
 func close() -> void:
 	if _closing: return
 	_closing = true
@@ -216,6 +206,7 @@ func close() -> void:
 func _ready() -> void:
 	name = NODE_NAME
 	add_to_group(GROUP)
+	BackLayers.add(self, close)
 	_spec = TIERS[tier]
 	_gold = tier == Placings.FIRST and bool(placing.get("gold_leaf", false))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -269,7 +260,7 @@ func _layout() -> void:
 func _input(event: InputEvent) -> void:
 	if not _closing and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		go_back()
+		close()
 
 func _process(delta: float) -> void:
 	if _closing: return
@@ -445,10 +436,7 @@ func _build_pair() -> void:
 	if _spec.mark == "ribbon":
 		_ribbon = Node3D.new()
 		_ribbon.name = "Ribbon"
-		var rosette := MeshInstance3D.new()
-		rosette.mesh = Ribbon.rosette()
-		rosette.material_override = Kit.vertex_material()
-		_ribbon.add_child(rosette)
+		_ribbon.add_child(ModelWear.emblem("top_ten_ribbon"))
 		pair.add_child(_ribbon)
 	pips.texture = _view.get_texture()
 	_floor = _on_stage(Vector3(0.0, 0.0, 0.08), width, height)

@@ -30,7 +30,7 @@ try {
     Reject { Get-ReleaseNotes $repository '99.0.0' 'github' '' 0 } 'A version with no entry is refused.'
     # Every paragraph the script prints is a paragraph from the file, in order.
     $data = [IO.File]::ReadAllText((Join-Path $repository 'game/content/changelog.json'), [Text.UTF8Encoding]::new($false)) | ConvertFrom-Json
-    $all = @($data.entries[0].paragraphs | Where-Object { $null -eq $_.channels -or @($_.channels) -contains 'github' } | ForEach-Object { $_.text })
+    $all = @($data.entries[0].paragraphs | Where-Object { $null -eq $_.channels -or @($_.channels) -contains 'github' } | ForEach-Object { Get-CastText $repository $_.text })
     Assert-Check (($github -split "`n`n") -join '|' -ceq ($all -join '|')) 'The GitHub text is every GitHub paragraph of the newest entry.'
 
     # A small repository: channels, iOS wording, the version code lookup.
@@ -41,11 +41,14 @@ try {
             @{ text = 'Android words.'; ios_text = 'iPhone words.' },
             @{ text = 'Hidden on iOS.'; ios_text = '' },
             @{ text = 'Play only.'; channels = @('play') },
-            @{ text = 'GitHub only.'; channels = @('github') }) }) }
+            @{ text = 'GitHub only.'; channels = @('github') }) },
+        @{ version = '1.2.2'; date = '2026-10-01'; paragraphs = @(@{ text = '{Keeper} met {elder}. {Keeper_short} waved at {elder_short} and {otter}. {Otter_tag}!' }) }) }
+    [IO.File]::WriteAllText((Join-Path $fixture 'game/content/cast_names.json'), '{"elder": {"name": "Mossy Bramble", "short": "Bramble"}, "keeper": {"name": "the ink badger", "short": "the badger"}, "otter": {"name": "the diver"}}')
     [IO.File]::WriteAllText((Join-Path $fixture 'game/content/changelog.json'), ($sample | ConvertTo-Json -Depth 6), [Text.UTF8Encoding]::new($false))
     [IO.File]::WriteAllText((Join-Path $fixture 'game/project.godot'), "[application]`nconfig/version=`"1.2.3`"`n")
     [IO.File]::WriteAllText((Join-Path $fixture 'game/export_presets.cfg'), "[preset.0]`nplatform=`"Android`"`n[preset.0.options]`nversion/code=77`nversion/name=`"1.2.3`"`n[preset.1]`nplatform=`"iOS`"`n[preset.1.options]`nversion/code=1`n")
     Assert-Check ((Get-ReleaseNotes $fixture '' 'github' '' 0) -ceq "Both builds.`n`nAndroid words.`n`nHidden on iOS.`n`nGitHub only.") 'GitHub keeps its own and shared paragraphs.'
+    Assert-Check ((Get-ReleaseNotes $fixture '1.2.2' 'github' '' 0) -ceq 'The ink badger met Mossy Bramble. The badger waved at Bramble and the diver. Diver!') 'The release text has the names of the characters.'
     Assert-Check ((Get-ReleaseNotes $fixture '' 'play' '' 0) -ceq "Both builds.`n`nAndroid words.`n`nHidden on iOS.`n`nPlay only.") 'Play keeps its own and shared paragraphs.'
     Assert-Check ((Get-ReleaseNotes $fixture '' 'app_store' '' 0) -ceq "Both builds.`n`niPhone words.") 'The App Store text uses the iOS wording and drops empty ones.'
     Assert-Check ((Get-ReleaseNotes $fixture '' 'github' $sha 0).EndsWith("Version: 1.2.3 (77).`nSHA-256: $sha")) 'The version code comes from the Android preset.'

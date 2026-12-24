@@ -24,7 +24,7 @@ const Typed = preload("res://services/typed_values.gd")
 ##   _label, _toast
 ## - flows (flow to flow, through the rows table): notification_flow
 ##   (reconcile, status_line, turn_notifications_on, set_turn_notifications,
-##   turn_requests_on, set_turn_requests, turn_off), account_flow (panel_state,
+##   turn_requests_on, set_turn_requests, friend_alerts_on, set_friend_alerts, turn_off), account_flow (panel_state,
 ##   identity_unread and the Account & recovery actions), store_flow
 ##   (restore_purchases, show_tester_switches, show_store_from_settings),
 ##   _open_safety, _open_whats_new_card

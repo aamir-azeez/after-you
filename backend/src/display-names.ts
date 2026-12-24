@@ -8,6 +8,7 @@ import { blockedName, nameFilterReady, noteFilterUnavailable } from "./name-filt
 import { shopOn } from "./pollen/features";
 import { OPERATOR_TARGET, resolveOperatorPlayer } from "./operator-players";
 import { lookupUsername, usernameIndex, usernameShaped, usernamesOn } from "./usernames";
+import { itemsFor } from "./pollen/routes";
 
 export { blockedName };
 
@@ -90,16 +91,54 @@ export function shownName(value: unknown): string | null {
  * Optional keys on the Player identity JSON. `display_name_changes` holds the times of non-null sets inside the window.
  * `display_name_sets` counts names set while the shop was on, up to 2, for the name change price (pollen/name-price.ts).
  */
-export type DisplayNameFields = { display_name?: string; display_name_changes?: number[]; display_name_rev?: number; display_name_locked_until?: number; display_name_sets?: number; name_hidden?: true };
-export const DISPLAY_NAME_KEYS = ["display_name", "display_name_changes", "display_name_rev", "display_name_locked_until", "display_name_sets", "name_hidden"] as const;
+export type DisplayNameFields = { display_name?: string; display_name_changes?: number[]; display_name_rev?: number; display_name_locked_until?: number; display_name_sets?: number; name_hidden?: true; hidden_names?: string[]; name_judged?: { name: string; from: number } };
+export const DISPLAY_NAME_KEYS = ["display_name", "display_name_changes", "display_name_rev", "display_name_locked_until", "display_name_sets", "name_hidden", "hidden_names", "name_judged"] as const;
 
 /**
  * `name_hidden`: two different players reported this player's name (safety.ts, HIDE_NAME_REPORTERS). The stored name and
  * username stay as they are but nobody else is served them (others see "A player") until an operator restores them
  * (restore-name) or clears them (clear-name), or the player picks a different name, which is a new name to judge.
  * The player's own reads are unchanged.
+ * `name_judged`: the name reports now judge (lowercase) and the time from which they count toward it, so older reports,
+ * made on another name or before a restore, never do. Absent for a name set before this key: every report counts.
+ * `hidden_names`: names left while hidden (lowercase, newest last, at most MAX_HIDDEN_NAMES). Taking one back hides it again.
  */
 export const HIDE_NAME_REPORTERS = 2;
+export const MAX_HIDDEN_NAMES = 20;
+type NameFields = DisplayNameFields & { username?: string };
+/** The lowercase names a player goes by: the username, and the display name when it differs. */
+const nameKeys = (fields: NameFields): string[] => [...new Set([fields.username, fields.display_name].filter(name => name !== undefined).map(name => name.toLowerCase()))];
+/** The name other players see, lowercase: the display name, or the username without one. */
+const seenName = (fields: NameFields): string | undefined => (fields.display_name ?? fields.username)?.toLowerCase();
+/**
+ * After any change of name or username, with the fields as they were `before`: hides a name that was hidden earlier, and
+ * starts judging from `now` when the name others see changes. A change of the other name leaves its reports counting.
+ */
+export function judgeName(before: NameFields, fields: NameFields, now: number): void {
+  const left = nameKeys(before), held = nameKeys(fields), seen = seenName(fields);
+  // Recorded once per hide, at its first change: a name taken while the other one still holds the hide was never reported.
+  if (before.name_hidden === true && !left.some(key => fields.hidden_names?.includes(key))) fields.hidden_names = [...(fields.hidden_names ?? []), ...left].slice(-MAX_HIDDEN_NAMES);
+  if (held.some(key => fields.hidden_names?.includes(key))) fields.name_hidden = true; else delete fields.name_hidden;
+  if (seen !== undefined && seen !== seenName(before) && fields.name_judged?.name !== seen) fields.name_judged = { name: seen, from: now };
+}
+/** Marks the name hidden when it was reported by enough players at `reportedAt` and that is about this name. False when it is not hidden. */
+export function hideNameFields(fields: NameFields, reportedAt: number): boolean {
+  if (fields.name_hidden === true) return true;
+  const held = nameKeys(fields), judged = fields.name_judged;
+  if (held.length === 0 || judged !== undefined && held.includes(judged.name) && reportedAt < judged.from) return false;
+  fields.name_hidden = true;
+  return true;
+}
+/** The operator restore: the name shows again, and only reports from `now` on count. False when it was not hidden. */
+export function restoreNameFields(fields: NameFields, now: number): boolean {
+  if (fields.name_hidden !== true) return false;
+  const held = nameKeys(fields), kept = (fields.hidden_names ?? []).filter(key => !held.includes(key));
+  delete fields.name_hidden;
+  if (kept.length > 0) fields.hidden_names = kept; else delete fields.hidden_names;
+  const seen = seenName(fields);
+  if (seen !== undefined) fields.name_judged = { name: seen, from: now };
+  return true;
+}
 /** The display name other players may be served: none while the name is hidden. */
 export const publicName = (fields: Pick<DisplayNameFields, "display_name" | "name_hidden">): string | undefined => fields.name_hidden === true ? undefined : fields.display_name;
 /** The username other players may be served: none while the name is hidden. */
@@ -120,8 +159,12 @@ export function validDisplayNameFields(value: Record<string, unknown>): boolean 
   if (Object.hasOwn(value, "display_name_rev") && !(safeTime(value.display_name_rev) && value.display_name_rev >= 1)) return false;
   if (Object.hasOwn(value, "display_name_sets") && !(value.display_name_sets === 1 || value.display_name_sets === 2)) return false;
   if (Object.hasOwn(value, "name_hidden") && value.name_hidden !== true) return false;
+  if (Object.hasOwn(value, "hidden_names") && !(Array.isArray(value.hidden_names) && value.hidden_names.length <= MAX_HIDDEN_NAMES && value.hidden_names.every(judgeable))) return false;
+  if (Object.hasOwn(value, "name_judged") && !(isObject(value.name_judged) && Object.keys(value.name_judged).length === 2 && judgeable(value.name_judged.name) && safeTime(value.name_judged.from))) return false;
   return !Object.hasOwn(value, "display_name_locked_until") || safeTime(value.display_name_locked_until);
 }
+/** A lowercase name as nameKeys makes it (a few letters grow when lowercased). */
+const judgeable = (value: unknown): boolean => typeof value === "string" && value.length >= 1 && value.length <= 4 * MAX_DISPLAY_NAME_LENGTH;
 /** A stored name's shape: 1 to 18 code points with no control, format, surrogate, private-use or unassigned ones. */
 function storableName(value: unknown): boolean {
   if (typeof value !== "string") return false;
@@ -138,13 +181,15 @@ function state(fields: DisplayNameFields): DisplayNameState {
  * Applies one PUT to the identity's fields in place; `changed` says whether they need writing.
  * Order: an old revision answers the current state; the same name only moves the revision (so a
  * later retry of an older revision cannot win); a lock or the rolling limit refuses a non-null name
- * and changes nothing; null (anonymous) always clears.
+ * and changes nothing; null (anonymous) always clears. `judge` false: the caller changes another name too and runs
+ * judgeName itself (player.ts claimUsername).
  */
-export function applyDisplayName(fields: DisplayNameFields, name: string | null, revision: number, now: number): { outcome: DisplayNameOutcome; changed: boolean } {
+export function applyDisplayName(fields: DisplayNameFields, name: string | null, revision: number, now: number, judge = true): { outcome: DisplayNameOutcome; changed: boolean } {
   if (name !== null && shownName(name) !== name) return { outcome: { ok: false, status: 400, code: "invalid_display_name" }, changed: false };
   // Phones send milliseconds since 1970; one far in the future would make every later change stale.
   if (!Number.isSafeInteger(revision) || revision < 1 || revision > now + MAX_REVISION_AHEAD_MS) return { outcome: { ok: false, status: 400, code: "invalid_display_name" }, changed: false };
   if (revision <= (fields.display_name_rev ?? 0)) return { outcome: { ok: true, value: state(fields) }, changed: false };
+  const before = { ...fields };
   if (name !== null && name !== (fields.display_name ?? null)) {
     if ((fields.display_name_locked_until ?? 0) > now) return { outcome: { ok: false, status: 403, code: "display_name_locked" }, changed: false };
     const recent = (fields.display_name_changes ?? []).filter(at => at > now - DISPLAY_NAME_WINDOW_MS);
@@ -154,17 +199,16 @@ export function applyDisplayName(fields: DisplayNameFields, name: string | null,
     }
     fields.display_name = name;
     fields.display_name_changes = [...recent, now];
-    delete fields.name_hidden;
   } else if (name === null) delete fields.display_name;
+  if (judge && fields.display_name !== before.display_name) judgeName(before, fields, now);
   fields.display_name_rev = revision;
   if ((fields.display_name_locked_until ?? Infinity) <= now) delete fields.display_name_locked_until;
   return { outcome: { ok: true, value: state(fields) }, changed: true };
 }
 
-/** The operator clear: no name, and new names refused until at least now + DISPLAY_NAME_LOCK_MS. */
+/** The operator clear: no name, and new names refused until at least now + DISPLAY_NAME_LOCK_MS. The caller then runs judgeName. */
 export function clearDisplayNameFields(fields: DisplayNameFields, now: number): void {
   delete fields.display_name;
-  delete fields.name_hidden;
   fields.display_name_locked_until = Math.max(fields.display_name_locked_until ?? 0, now + DISPLAY_NAME_LOCK_MS);
 }
 
@@ -255,23 +299,27 @@ export function namesRoomRoute(request: Request, path: string, env: ServerVars):
 /**
  * The PUT body: exactly schema_version 1, display_name (string or null) and revision (safe integer >= 1),
  * and optionally pollen_price: the name change price the phone showed beside Save (a client that knows
- * the shop sends it). Any other shape is 400 invalid_display_name.
+ * the shop sends it), or name_tags: the name tags it showed, from a client that pays with one. Any other shape is 400 invalid_display_name.
  */
-function parseRequest(input: unknown): { name: string | null; revision: number; shown?: number } {
+function parseRequest(input: unknown): { name: string | null; revision: number; shown?: number; tags?: number } {
   const priced = isObject(input) && Object.hasOwn(input, "pollen_price");
-  if (!isObject(input) || Object.keys(input).length !== 3 + Number(priced) || input.schema_version !== 1 || !Object.hasOwn(input, "display_name") ||
+  const tagged = isObject(input) && Object.hasOwn(input, "name_tags");
+  if (!isObject(input) || Object.keys(input).length !== 3 + Number(priced) + Number(tagged) || priced && tagged ||
+    tagged && !(typeof input.name_tags === "number" && Number.isSafeInteger(input.name_tags) && input.name_tags >= 0) || input.schema_version !== 1 || !Object.hasOwn(input, "display_name") ||
     (input.display_name !== null && typeof input.display_name !== "string") || typeof input.revision !== "number" || !Number.isSafeInteger(input.revision) || input.revision < 1 ||
     priced && !(typeof input.pollen_price === "number" && Number.isSafeInteger(input.pollen_price) && input.pollen_price >= 0)) {
     throw new ApiError(400, "invalid_display_name");
   }
-  return { name: input.display_name as string | null, revision: input.revision, ...(priced ? { shown: input.pollen_price as number } : {}) };
+  return { name: input.display_name as string | null, revision: input.revision, ...(priced ? { shown: input.pollen_price as number } : {}), ...(tagged ? { tags: input.name_tags as number } : {}) };
 }
 
 /** PUT /v1/profile/name, after auth(). The flag is checked before the body or the Player is read. */
 export async function routeDisplayName(request: Request, playerId: string, env: Env): Promise<DisplayNameState> {
   if (!flags.displayNames(env)) throw new ApiError(503, "display_names_disabled");
   if (request.method !== "PUT") throw new ApiError(405, "method_not_allowed");
-  const { name, revision, shown } = parseRequest(await boundedJson(request, 1024));
+  const { name, revision, shown, tags } = parseRequest(await boundedJson(request, 1024));
+  const items = itemsFor(request, env);
+  if (tags !== undefined && !items) throw new ApiError(409, "name_change_price");
   let cleaned: string | null = null;
   if (name !== null) {
     const result = cleanDisplayName(name);
@@ -280,7 +328,9 @@ export async function routeDisplayName(request: Request, playerId: string, env: 
   }
   // While the shop is on, a change may cost Pollen (pollen/name-price.ts); the Player charges it with the change.
   const pricing = shopOn(env) ? { shown } : undefined;
-  const outcome = await env.PLAYERS.getByName(playerId).setDisplayName(playerId, await bearerDigest(request), cleaned, revision, pricing);
+  const outcome = await env.PLAYERS.getByName(playerId).setDisplayName(playerId, await bearerDigest(request), cleaned, revision, pricing,
+    // An app with items that showed none (it had not read its wallet yet) showed 0: it is told, never renamed for Pollen or free.
+    items ? tags ?? 0 : undefined);
   if (!outcome.ok && "retry_after_seconds" in outcome) throw new ApiError(429, outcome.code, { retry_after_seconds: outcome.retry_after_seconds });
   // Going anonymous takes the name out of the player's rooms now, not at their next turn there.
   // It happens at most once per named set, so the 5-a-day limit bounds it. Best effort: a room
@@ -381,13 +431,15 @@ export async function routeDisplayNameOperator(request: Request, path: string, e
 
 /**
  * Hides a player's name from everyone else (name_hidden), once HIDE_NAME_REPORTERS different players reported it
- * (safety.ts). The Player marks itself and lists its v2 rooms, which drop their copy of the name, and boards drop it
- * too. Safe to run again (a failed room or board step is redone by the next report): 1 Player request, then one per
- * room and at most one board read. Best effort for the report that triggered it, which is already stored.
+ * (safety.ts), the last of them at `reportedAt`: the Player says no when its name is newer than that. It marks itself and
+ * lists its v2 rooms, which drop their copy of the name, and boards drop it too. Safe to run again (a failed room or
+ * board step is redone by the next new report; a `repeated` one stops at the Player when the name was hidden already):
+ * 1 Player request, then one per room and at most one board read. Best effort for the report that triggered it, which is
+ * already stored.
  */
-export async function hideName(env: Env, player: string): Promise<void> {
-  const { rooms, hidden } = unwrap(await env.PLAYERS.getByName(player).hideName(player));
-  if (!hidden) return;
+export async function hideName(env: Env, player: string, reportedAt: number, repeated: boolean): Promise<void> {
+  const { rooms, hidden, marked } = unwrap(await env.PLAYERS.getByName(player).hideName(player, reportedAt));
+  if (!hidden || repeated && !marked) return;
   await clearRooms(env, player, rooms);
   await syncMemberNameIfKnown(env, player);
 }

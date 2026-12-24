@@ -42,6 +42,7 @@ extends RefCounted
 ##   Rect2() for none. floor() is the height the pip stands at in there.
 ## - gates(parts, state, at): solids a moving part stands as only while shut
 ##   (a door), read live on each step; a push into one sets the keepsake off.
+## - seats(state): where a pip can sit (home_keepsake_layer.gd seat_near()).
 ## - solids(state): what the pip may not walk into; walkways(): extra ground
 ##   off the islands (a jetty).
 ## - ride_start(state, from): where the pip must stand to ride, when the
@@ -185,6 +186,19 @@ func walkways() -> Array[Rect2]:
 ## frame. `at` is where the pip stands, so a pip already behind one is never
 ## shut in. `parts` is empty for an outline, which never opens.
 func gates(_parts: Dictionary, _state: Dictionary, _at: Vector2) -> Array[Rect2]:
+	return []
+
+## Seats a spirit can sit on, in the keepsake's own frame, each {"at": where the
+## sitting body goes (on the seat's top, its back to the backrest), "radius":
+## metres its feet hang forward of that, "zone": how near a still pip must stand,
+## "face": the way it looks (a yaw, 0 toward +z), "inside": true for one that
+## exists only while a pip is in the stay, "path": waypoints (x and z) from open
+## ground to the seat, the last at the seat's own spot (inside, through the door;
+## clear of solids), "rock": the name of a moving part (parts of build()) that
+## rocks while the seat is taken}. An explorer that stops in a seat's zone sits on
+## it, and the friend's wandering pip walks a free outside seat's path now and then,
+## sits, and walks the path back out.
+func seats(_state: Dictionary) -> Array:
 	return []
 
 ## A round piece's solid: three rects whose corners lie on its circle, so the

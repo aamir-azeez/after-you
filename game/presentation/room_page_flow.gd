@@ -5,7 +5,11 @@ extends RefCounted
 ##
 ## Host contract (relay_preview.gd): the screen's room state, nodes and handlers, each read as host.<name>.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const LevelMusic = preload("res://services/level_music.gd")
+const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
+const DownloadMusicButton = preload("res://presentation/kit/download_music_button.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Runs = preload("res://services/leaderboard_runs.gd")
 const RoomReadyPanel = preload("res://presentation/room_ready_panel.gd")
 const RoomActions = preload("res://presentation/room_actions.gd")
 const RoomPageBuilder = preload("res://presentation/room_page_builder.gd")
@@ -175,7 +179,7 @@ func ordinary_card(title: String, hint: String) -> VBoxContainer:
 	host._frame_ready_world.call_deferred()
 	# The envelope sits on every room page (ready, waiting, finished), here once.
 	var envelope: Button = host.controls.letter_button(host.chapter_key, host._show_chapter_letter, host._letter_readable())
-	if envelope != null: host._room_ready_panel.add_letter(envelope)
+	host._room_ready_panel.add_foot(envelope, music_button())
 	add_typed_drawer()
 	return card
 
@@ -201,6 +205,22 @@ func add_typed_drawer() -> void:
 func add_chapter_letter(card: VBoxContainer) -> void:
 	var envelope: Button = host.controls.letter_button(host.chapter_key, host._show_chapter_letter, host._letter_readable())
 	if envelope != null: card.add_child(envelope)
+	var download := music_button()
+	if download != null: card.add_child(download)
+
+## "Download music" while this level's own music is not on the phone, else null. A lobby is
+## only ever open to a player who has the level, and a free level's music is in the app.
+func music_button() -> Button:
+	var tracks := LevelMusic.tracks(host.chapter_key)
+	if tracks.is_empty(): return null
+	var button := DownloadMusicButton.new(host.controls.LETTER_BUTTON_SIDE)
+	button.reduced_motion = bool(host.settings.get("reduced_motion", false))
+	button.ask = LevelMusicNotice.tapped
+	button.say = host._toast
+	button.follow(tracks)
+	if button.missing(): return button
+	button.free()
+	return null
 
 func _add_room_status_chip(card: VBoxContainer, fixed_text: String = "") -> PanelContainer:
 	# One pill for the room's status: fixed text when the room snapshot already
@@ -254,6 +274,7 @@ func _read_room_fact(name: String, state: String, known: Dictionary) -> bool:
 		"solo": return host.online_session == null
 		"hard": return host._hard_on()
 		"ending": return host.mode == "complete" and host.ending_flow.offered()
+		"leaderboard": return host.people_flow != null and not Runs.board_key(host.chapter_key).is_empty()
 		# A hard run with a saved draft goes on only from it.
 		"resume_only": return host._hard_on() and room_fact("draft", state, known)
 		"invited": return host.online_session != null and not host.online_session.invitation_code().is_empty()
@@ -324,6 +345,7 @@ func action_hooks() -> Dictionary:
 		"photo": {"run": host._offer_recent_photo},
 		"hard_again": {"run": host._hard_again},
 		"ending": {"run": host._watch_ending},
+		"leaderboard": {"run": host._open_leaderboard, "drawn": host._track_leaderboard_button},
 		"new_room": {"run": host._create_another_room, "drawn": host._track_new_room_button},
 		"add_friend": {"run": host._add_partner_friend},
 		"friend_requested": {"run": host._partner_friend_requested},

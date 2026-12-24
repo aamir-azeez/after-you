@@ -1,5 +1,7 @@
 extends CanvasLayer
+const TapButton = preload("res://presentation/kit/tap_button.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
@@ -66,6 +68,8 @@ signal join_requested(descriptor: Dictionary)
 ## or `news` (a friend request, a room made available). The page never draws
 ## it, so nothing on the page moves for one.
 signal notice(text: String, news: bool)
+## A read nobody asked for failed.
+signal poll_failed(text: String)
 var client: RefCounted
 var event_client: RefCounted
 ## The phone's live socket (services/live_connection.gd), or null. An early
@@ -162,10 +166,10 @@ var share_text: Callable = func(text: String) -> bool: return InviteShare.native
 
 ## A friend row's code: one line of text that copies on tap. Taps land across a
 ## CODE_HIT_HEIGHT band from its top, so the row keeps its height.
-class CodeButton extends Button:
+class CodeButton extends TapButton:
 	var hit_height := 44.0
 	func _has_point(point: Vector2) -> bool:
-		return Rect2(Vector2.ZERO, Vector2(size.x, maxf(size.y, hit_height))).has_point(point)
+		return Rect2(Vector2.ZERO, Vector2(size.x, maxf(size.y, hit_height))).has_point(point) or super(point)
 
 ## The friends whose accepted request this screen showed: news no more once it closes.
 var _accepted_shown: Array = []
@@ -282,11 +286,7 @@ func _process(_delta: float) -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]: _foreground = false
 	elif what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]: _foreground = true
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		# Back closes an open pop-up first, as its own Back would, then the page.
-		if is_instance_valid(_overlay) and not _overlay.is_queued_for_deletion(): _overlay.go_back()
-		elif is_instance_valid(_modal) and not _modal.is_queued_for_deletion(): _modal.go_back()
-		else: close()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and BackLayers.reaches(self): close()
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]: _update_countdowns()
 
 func _update_countdowns() -> void:
@@ -1259,7 +1259,8 @@ func _refresh(manual: bool = false) -> void:
 		if _foreground: _say(FriendsClient.change_notice(before,client.view()),true)
 	elif manual or error != _poll_error:
 		_poll_error = error
-		_say(error)
+		if manual: _say(error)
+		elif not error.is_empty(): poll_failed.emit(error)
 	if _drawn_from() != _render_signature: _render_when_free()
 	else: _update_countdowns()
 	if refreshed and social_loaded and _foreground: hosting_view_ready.emit(_social_events.duplicate(true))

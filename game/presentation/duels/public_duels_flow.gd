@@ -127,7 +127,8 @@ func _rules_retry(again: Callable) -> void:
 	_turning_on = true
 	var accepted := await _rules_entry(safety)
 	_turning_on = false
-	if accepted and flow.is_open(): again.call()
+	# Each `again` checks its own screen is still up: the room hub's queue has no Duels screen behind it.
+	if accepted: again.call()
 
 ## The community rules card (rules page board A) over the page in front, or over Settings: Read the rules opens
 ## the full rules; Accept and join asks for them afresh and accepts in one tap. True once accepted, false when
@@ -231,7 +232,7 @@ func stranger(page: CanvasLayer, view: Dictionary, index: int, slot: int) -> voi
 	var partner: bool = index == view.mine
 	var over: bool = view.status != "running"
 	var actions := {
-		"report": func() -> void: page.hold_modal(ReportPopup.open(page, {"name": name, "send": func(reason: String) -> bool: return await _report(view, seat, reason)}, host()._toast).modal),
+		"report": func() -> void: page.hold_modal(ReportPopup.open(page, {"name": name, "hide": name, "send": func(reason: String) -> bool: return await _report(view, seat, reason)}, host()._toast).modal),
 		"block": func() -> void: page.hold_modal(BlockPopup.open(page, name, func() -> void: _block(page, view, seat), Callable(), block_note(partner, name), false).modal),
 	}
 	if over: actions["befriend"] = func() -> void: _befriend(view, seat)

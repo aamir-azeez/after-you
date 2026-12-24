@@ -8,6 +8,7 @@ internal object NotificationPolicy {
     private val gaveUpKeys = setOf("schema_version", "event_id", "kind", "duel_id", "binding_epoch")
     private val leftKeys = setOf("schema_version", "event_id", "kind", "room_id", "binding_epoch")
     private val matchKeys = setOf("schema_version", "event_id", "kind", "mode", "target_id", "binding_epoch")
+    private val socialKeys = setOf("schema_version", "event_id", "kind", "binding_epoch")
     private val opaque = Regex("[A-Za-z0-9_-]{16,128}")
     private val redoEvent = Regex("redo_[a-f0-9]{64}")
     /** The friend's answer to this player's redo request: its kind's word and the request id. */
@@ -26,6 +27,11 @@ internal object NotificationPolicy {
     const val GAVE_UP_KIND = "duel_partner_gave_up"
     /** A queue match room's other player closed it or erased their account. Its id is the room's 22 characters; the event id is "left_" and that id. */
     const val LEFT_KIND = "match_partner_left"
+    /**
+     * A friend request, its acceptance, a duel team invite and a duel result. They name no player, room or duel: the
+     * event id is the kind's word, "_" and 32 hex. A kind this build does not list is not parsed, so newer kinds are dropped.
+     */
+    val SOCIAL_WORDS = mapOf("friend_request" to "freq", "friend_accepted" to "facc", "duel_invite" to "dinv", "duel_result" to "dres")
     const val MAX_REVISION = 9_007_199_254_740_991L
     const val MAX_EVENTS = 256
     const val MAX_ROOMS = 128
@@ -42,6 +48,7 @@ internal object NotificationPolicy {
         if (data.keys == matchKeys) return parseMatch(data)
         if (data.keys == gaveUpKeys) return parseGaveUp(data)
         if (data.keys == leftKeys) return parseLeft(data)
+        if (data.keys == socialKeys) return parseSocial(data)
         if (data.keys != keys && data.keys != friendKeys) return null
         if (data["schema_version"] != "1") return null
         val event = data.getValue("event_id")
@@ -71,6 +78,15 @@ internal object NotificationPolicy {
         val epoch = data.getValue("binding_epoch")
         if (!duelId.matches(duel) || event != "gaveup_$duel" || !validEpoch(epoch)) return null
         return TurnNotification.gaveUp(event, duel, epoch)
+    }
+
+    private fun parseSocial(data: Map<String, String>): TurnNotification? {
+        val kind = data.getValue("kind")
+        val word = SOCIAL_WORDS[kind] ?: return null
+        val event = data.getValue("event_id")
+        val epoch = data.getValue("binding_epoch")
+        if (data["schema_version"] != "1" || !Regex("${word}_[a-f0-9]{32}").matches(event) || !validEpoch(epoch)) return null
+        return TurnNotification.social(event, kind, epoch)
     }
 
     private fun parseLeft(data: Map<String, String>): TurnNotification? {
@@ -125,6 +141,9 @@ internal data class TurnNotification(
         /** A queue room partner's leave fills roomId with the room id; it has no family or revision. */
         fun left(eventId: String, roomId: String, epoch: String) =
             TurnNotification(eventId, NotificationPolicy.LEFT_KIND, roomId, "", 0, epoch)
+        /** A social alert has no room, family or revision: the kind and its event id are all there is. */
+        fun social(eventId: String, kind: String, epoch: String) =
+            TurnNotification(eventId, kind, "", "", 0, epoch)
         /** A found match fills roomId with the duel or room id and family with its mode; it has no revision. */
         fun match(eventId: String, mode: String, targetId: String, epoch: String) =
             TurnNotification(eventId, NotificationPolicy.MATCH_KIND, targetId, mode, 0, epoch)
@@ -133,6 +152,7 @@ internal data class TurnNotification(
     val isMatch: Boolean get() = kind == NotificationPolicy.MATCH_KIND
     val isGaveUp: Boolean get() = kind == NotificationPolicy.GAVE_UP_KIND
     val isLeft: Boolean get() = kind == NotificationPolicy.LEFT_KIND
+    val isSocial: Boolean get() = kind in NotificationPolicy.SOCIAL_WORDS
     /** "duel" or "friend", for a found match only. */
     val mode: String get() = family
     /** The Pollen paid, for a monthly Pollen hint only. */
@@ -142,6 +162,8 @@ internal data class TurnNotification(
         "schema_version" to "1", "event_id" to eventId, "kind" to kind, "amount" to amount.toString(), "binding_epoch" to epoch
     ) else if (isGaveUp) mapOf(
         "schema_version" to "1", "event_id" to eventId, "kind" to kind, "duel_id" to roomId, "binding_epoch" to epoch
+    ) else if (isSocial) mapOf(
+        "schema_version" to "1", "event_id" to eventId, "kind" to kind, "binding_epoch" to epoch
     ) else if (isLeft) mapOf(
         "schema_version" to "1", "event_id" to eventId, "kind" to kind, "room_id" to roomId, "binding_epoch" to epoch
     ) else if (isMatch) mapOf(

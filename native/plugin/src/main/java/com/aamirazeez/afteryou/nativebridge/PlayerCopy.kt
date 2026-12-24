@@ -18,6 +18,8 @@ internal object PlayerCopy {
     const val DEVICE_LOCK_DESCRIPTION = "Use your screen lock to see or copy your recovery code."
     // afteryouandroid.share_file: the share sheet's title for Export this run.
     const val EXPORT_RUN_TITLE = "Export this run"
+    // afteryouandroid.share_file: the same sheet's title for a picture of the game.
+    const val SHARE_PICTURE_TITLE = "Share picture"
     // afteryouandroid.214e3ef36387
     const val AFTERYOUANDROID_214E3EF36387 = "Restart the app before changing purchase identity or store."
     // afteryouandroid.a32dd7a64c03
@@ -57,6 +59,15 @@ internal object PlayerCopy {
 
     // notificationdelivery.left_title (a queue room's other player left; shown as the title with no body)
     const val NOTIFICATIONDELIVERY_LEFT_TITLE = "Your match left this room."
+
+    // notificationdelivery.friend_request_title (social alerts: shown as the title with no body)
+    const val NOTIFICATIONDELIVERY_FRIEND_REQUEST_TITLE = "You have a new friend request."
+    // notificationdelivery.friend_accepted_title
+    const val NOTIFICATIONDELIVERY_FRIEND_ACCEPTED_TITLE = "Your friend request was accepted."
+    // notificationdelivery.duel_invite_title
+    const val NOTIFICATIONDELIVERY_DUEL_INVITE_TITLE = "A friend asked you to team up for duels."
+    // notificationdelivery.duel_result_title
+    const val NOTIFICATIONDELIVERY_DUEL_RESULT_TITLE = "Your duel result is ready."
 
     fun matchBody(mode: String): String = if (mode == "duel") NOTIFICATIONDELIVERY_MATCH_DUEL_BODY else NOTIFICATIONDELIVERY_MATCH_ROOM_BODY
 

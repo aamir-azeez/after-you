@@ -52,28 +52,35 @@ export type ChapterAdapter = {
  * chapter pinned to it can refuse 0.5.x guests, which never advertised 9. 10 (tide
  * rules), 12 and 13 (open controls) and the open turns 18 to 21 build on them: same
  * records and bounds, only the checkpoint envelope differs. 11 is the Lighthouse room's own. */
-export const COMFORT_RULES: readonly number[] = [8, 9, 10, 12, 13, 18, 19, 20, 21];
+export const COMFORT_RULES: readonly number[] = [8, 9, 10, 12, 13, 18, 19, 20, 21, 23, 24, 25, 26];
 export function comfortRules(version: unknown): boolean { return typeof version === "number" && COMFORT_RULES.includes(version); }
 /** Tide rules: 10, 13 (tide rules with open controls), 19 (with open turns too) and 20 (19 with the new pieces). No route latches. */
-export const TIDE_RULES: readonly number[] = [10, 13, 19, 20];
+export const TIDE_RULES: readonly number[] = [10, 13, 19, 20, 24, 25];
 export function tideRules(version: unknown): boolean { return typeof version === "number" && TIDE_RULES.includes(version); }
 /** Open controls: 12 (comfort rules) and 13 (tide rules) with every pad held by
  * either player and every lever, switch or selector worked by either. Older
  * clients never advertised 12 or 13, so a chapter pinned to one refuses them on join. */
-export const OPEN_CONTROLS_RULES: readonly number[] = [12, 13, 18, 19, 20, 21];
+export const OPEN_CONTROLS_RULES: readonly number[] = [12, 13, 18, 19, 20, 21, 23, 24, 25, 26];
 /** Open turns (claude-20261011/carry-over-turns/design.md): 18 (12 with open turns) and 19 (13 with open turns). A stage
  * is one timeline: each turn takes over from the one before at its hand-off (open-turns.ts carryFits) and passes back
  * and forth until both pips reach the goal, up to its turn_cap. The phone's core/physical/open_controls.gd mirrors the numbers. */
-export const OPEN_TURNS_RULES: readonly number[] = [18, 19, 20, 21];
+export const OPEN_TURNS_RULES: readonly number[] = [18, 19, 20, 21, 23, 24, 25, 26];
 /** The new pieces of The Falls and Fog Marsh: 20 is 19 plus "not" in gates, moving
  * platforms, sinking stones and pull-up ladders (game/core/physical/pieces_rules.gd).
  * None adds a mechanism: the checkpoint keeps its four. */
-export const PIECES_RULES: readonly number[] = [20];
+export const PIECES_RULES: readonly number[] = [20, 25];
 export function piecesRules(version: unknown): boolean { return typeof version === "number" && PIECES_RULES.includes(version); }
 /** The shared ball: 21 is 18 with one ball both players push in every turn, the friend's replay pushing it too, and a
  * ball home stage that ends with the ball in its cradle (game/core/physical/runtime.gd _shared_ball). A cooperative
  * level with a ball pins it on open turns; the checkpoint keeps its four mechanisms (open-turns.ts openBallProblem). */
-export const SHARED_BALL_RULES: readonly number[] = [21];
+export const SHARED_BALL_RULES: readonly number[] = [21, 26];
 export function sharedBall(version: unknown): boolean { return typeof version === "number" && SHARED_BALL_RULES.includes(version); }
+/** Pips bonk: 23 to 26 are 18 to 21 where the two pips can't walk through each other (the phone's core/physical/open_controls.gd
+ * BONKS). A level keeps the number it pins and plays under either: a room is made under the one its host's app asks for, and
+ * keeps it. The records and the checks here are the same. */
+export const BONKS: Readonly<Record<number, number>> = { 18: 23, 19: 24, 20: 25, 21: 26 };
+/** The rules a level that pins `pinned` plays under. */
+export function playedRules(pinned: number): readonly number[] { const bonks = BONKS[pinned]; return bonks === undefined ? [pinned] : [pinned, bonks]; }
+export function bonkRules(version: number): boolean { return Object.values(BONKS).includes(version); }
 export function openTurns(version: unknown): boolean { return typeof version === "number" && OPEN_TURNS_RULES.includes(version); }
 export function openControls(version: unknown): boolean { return typeof version === "number" && OPEN_CONTROLS_RULES.includes(version); }

@@ -6,6 +6,7 @@ extends RefCounted
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const HOME_ICON = preload("res://assets/ui/whats_new/home.svg")
+const BACK_ICON = preload("res://assets/ui/back.svg")
 const NAME := "MenuHome"
 const HOME_ICON_SIDE := 28
 
@@ -26,15 +27,23 @@ static func attach(back: Button, shown: bool, home: Callable) -> Button:
 
 ## The square itself, `side` big, running `home` when tapped.
 static func make(home: Callable, side: Vector2) -> Button:
+	return _square(NAME, PlayerCopy.MENU_HOME, HOME_ICON, home, side)
+
+## The Back square for a card's top left, the Home square's twin with the back
+## arrow, named `label` for screen readers.
+static func make_back(back: Callable, side: Vector2, label: String) -> Button:
+	return _square("CardBack", label, BACK_ICON, back, side)
+
+static func _square(button_name: String, words: String, icon: Texture2D, action: Callable, side: Vector2) -> Button:
 	var square := Button.new()
-	square.name = NAME
+	square.name = button_name
 	square.custom_minimum_size = side
-	square.tooltip_text = PlayerCopy.MENU_HOME
-	square.accessibility_name = PlayerCopy.MENU_HOME
+	square.tooltip_text = words
+	square.accessibility_name = words
 	square.expand_icon = true
 	square.focus_mode = Control.FOCUS_ALL
-	ControlTheme.danger(square, HOME_ICON)
+	ControlTheme.danger(square, icon)
 	# The house reads at the Home square's size: a little bigger than Back's arrow, whose 22 px suits a bare line.
 	square.add_theme_constant_override("icon_max_width", HOME_ICON_SIDE)
-	square.pressed.connect(func() -> void: home.call())
+	square.pressed.connect(func() -> void: action.call())
 	return square

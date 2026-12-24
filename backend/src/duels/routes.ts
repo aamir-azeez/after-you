@@ -13,6 +13,7 @@ import { pollenEarning } from "../pollen/routes";
 import { RATES } from "../pollen/rates";
 import type { DuelRoomPay, DuelWin, DuelWinAnswer } from "../pollen/duel-pay";
 import { boardOffered, creatable } from "../v2/chapters";
+import { matchedRules } from "../v2/matched-rules";
 import { blankSide, isFinal, isOpen, knownKey, newFriendDuel, newGhostRace, sideOf, viewFor, type Duel, type DuelView, type Ghost, type ProgressNote, type Side, type SideRoom } from "./model";
 import type { DuelAction, FinishProof } from "./store";
 import { mutual, type DuelRef, type PartyOp, type PartyState } from "./party";
@@ -23,6 +24,8 @@ import { duelsOn } from "./turn-hook";
 import type { DuelLink } from "./room-link";
 import { THEIR_RUN_KEEP_MS } from "./their-run";
 import { announceLobby, hintsField } from "./news";
+import { splitQueued } from "../queue/routes";
+import { tellSocial } from "../social-push";
 import { blobBase64 } from "../blob-codec";
 import { looksOn } from "../pollen/features";
 import { flags } from "../flags";
@@ -333,6 +336,7 @@ async function partyRoute(env: Env, action: string, player: string, input: unkno
     if (!previous || previous === from) return;
     await party(env, previous).partyApply(previous, { kind: "unpartner", partner: from }, now);
     told.push(previous);
+    await splitQueued(env, from, previous, now).catch(() => undefined);
   };
   // A party is two: a player whose party is full (partner named back, pairOf intact) neither invites nor says yes until they leave it.
   // `with`: a repeat accept from the partner already held is safe.
@@ -348,6 +352,8 @@ async function partyRoute(env: Env, action: string, player: string, input: unkno
       // Asking another friend takes back the invite to the one asked before, so their Home stops showing it.
       const { withdrawn } = await apply(player, { kind: "invite", to: friend });
       if (withdrawn) { await party(env, withdrawn).partyApply(withdrawn, { kind: "dismiss", from: player }, now); told.push(withdrawn); }
+      // The friends check above covered blocks. One an hour per pair, so asking again and again is one alert.
+      await tellSocial(env, friend, "duel_invite", `${player}:${friend}:${Math.floor(now / 3_600_000)}`);
     } else if (action === "accept") {
       const from = playerId(fields(input, ["from"]).from);
       if (!await friends(env, player, from)) throw new ApiError(403, "party_friends_only");
@@ -375,6 +381,28 @@ async function partyRoute(env: Env, action: string, player: string, input: unkno
     await announceLobby(env, told.filter(id => id !== player), now);
   }
   return lobby(env, player, now, look);
+}
+
+/** Whether the duel behind a room still plays its side there, so the room must not be closed. A failed read refuses the close (retried). */
+export async function duelRoomOpen(env: Env, roomId: string, player: string, link: DuelLink | null): Promise<boolean> {
+  if (!link || !duelsOn(env)) return false;
+  const [duel] = await duelsAt(env, link.board).read([link.duel_id], player);
+  return !!duel && isOpen(duel) && duel.sides[link.side]?.room?.room_id === roomId;
+}
+
+/**
+ * `player` removed or blocked `peer`: if they were a duel party it ends, and its queued entry with it. One Member request
+ * when they were not. Never throws: the block or removal is stored by now, and a match checks the party again.
+ */
+export async function splitParty(env: Env, player: string, peer: string, now: number): Promise<void> {
+  if (!duelsOn(env)) return;
+  try {
+    const left = unwrap(await party(env, player).partyApply(player, { kind: "unpartner", partner: peer }, now));
+    if (!left.previous) return;
+    await party(env, peer).partyApply(peer, { kind: "unpartner", partner: player }, now);
+    await splitQueued(env, player, peer, now);
+    await announceLobby(env, [peer], now);
+  } catch { /* the match's own check still holds */ }
 }
 
 /** Every pair of players across the two pairs who are friends: they see each other's ids. Requests: 2 per pair checked. */
@@ -417,7 +445,7 @@ async function challenge(env: Env, reach: Reach, player: string, input: unknown,
   // Each of the starting pair pays 1 energy while ENERGY is on, given back if the board refuses (energy-charge.ts). The board
   // is asked only inside, after the charge: an RPC starts when it is called, so it must not be called before.
   const { value: made, energy } = await withEnergy(env, reach, player, a, duelId, async () => {
-    const made = await duelsAt(env, key).create(newFriendDuel({ duel_id: duelId, board: key, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length, starter: player,
+    const made = await duelsAt(env, key).create(newFriendDuel({ duel_id: duelId, board: key, chapter: { ...row.adapter.key }, simulation_version: matchedRules(env, row.adapter), steps: row.adapter.stages.length, starter: player,
       a: blankSide(a, aKeys.pair_key, shownLooks ? mine.looks : undefined, aKeys.account_key), b: blankSide(b, bKeys.pair_key, shownLooks ? theirs.looks : undefined, bKeys.account_key), known }, now));
     if (!made) throw new ApiError(503, "duels_busy");
     return made;
@@ -467,7 +495,7 @@ async function ghostRace(env: Env, reach: Reach, player: string, input: unknown,
   const { duels } = await duelsOf(env, mine.state.duels, player);
   if (openDuels(duels, a, aKeys) >= MAX_DUELS_PER_PAIR) throw new ApiError(409, "duel_limit_reached");
   const { value: made, energy } = await withEnergy(env, reach, player, a, duelId, async () => {
-    const made = await duelsAt(env, key).create(newGhostRace({ duel_id: duelId, board: key, chapter: { ...row.adapter.key }, steps: row.adapter.stages.length, starter: player,
+    const made = await duelsAt(env, key).create(newGhostRace({ duel_id: duelId, board: key, chapter: { ...row.adapter.key }, simulation_version: matchedRules(env, row.adapter), steps: row.adapter.stages.length, starter: player,
       a: blankSide(a, aKeys.pair_key, shownLooks ? mine.looks : undefined, aKeys.account_key), ghost }, now));
     if (!made) throw new ApiError(503, "duels_busy");
     return made;
@@ -637,9 +665,9 @@ export function parseDuelAsk(value: unknown): DuelRoomAsk {
 /**
  * Before a duel room is reserved (v2/routes.ts create): the duel must be
  * running, the caller in it, and the chapter the duel's own. Answers the
- * link the room will keep.
+ * link the room will keep, and the rules the duel is played under.
  */
-export async function prepareDuelRoom(env: Env, player: string, ask: DuelRoomAsk, key: { level_id: string; level_version: number; definition_hash: string }): Promise<DuelLink> {
+export async function prepareDuelRoom(env: Env, player: string, ask: DuelRoomAsk, key: { level_id: string; level_version: number; definition_hash: string }): Promise<{ link: DuelLink; simulation_version?: number }> {
   if (!duelsOn(env)) throw new ApiError(503, "duels_disabled");
   const [duel] = await duelsAt(env, ask.board).read([ask.duel_id], player);
   const side = duel ? sideOf(duel, player) : -1;
@@ -651,11 +679,12 @@ export async function prepareDuelRoom(env: Env, player: string, ask: DuelRoomAsk
   if (!duel.public && members.some(id => id === null)) throw new ApiError(409, "duel_not_running");
   // A friend duel's room knows the other pair, who may watch its run once it is over (their-run.ts).
   const others = duel.kind === "friend" ? ((duel.sides[1 - side]?.members ?? []) as (string | null)[]).filter((id): id is string => id !== null) : [];
+  const rules = duel.simulation_version === undefined ? {} : { simulation_version: duel.simulation_version };
   // A public duel's room names only the player making it; whoever else takes a seat on the side is admitted by the board
   // when they join (public-rooms.ts). Its replies show stand-ins for the partner (public-mask.ts) until the room learns the
   // second player is someone the first knows.
-  if (duel.public) return { schema_version: 1, duel_id: duel.duel_id, board: duel.board, kind: duel.kind, side: side as 0 | 1, members: [player], others, public: true, masks: [randomToken(16), randomToken(16)] };
-  return { schema_version: 1, duel_id: duel.duel_id, board: duel.board, kind: duel.kind, side: side as 0 | 1, members: members as string[], ...(duel.kind === "friend" ? { others } : {}) };
+  if (duel.public) return { link: { schema_version: 1, duel_id: duel.duel_id, board: duel.board, kind: duel.kind, side: side as 0 | 1, members: [player], others, public: true, masks: [randomToken(16), randomToken(16)] }, ...rules };
+  return { link: { schema_version: 1, duel_id: duel.duel_id, board: duel.board, kind: duel.kind, side: side as 0 | 1, members: members as string[], ...(duel.kind === "friend" ? { others } : {}) }, ...rules };
 }
 
 /**

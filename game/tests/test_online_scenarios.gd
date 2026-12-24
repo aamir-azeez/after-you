@@ -4,6 +4,7 @@ extends SceneTree
 ## use (leaving early, coming back, closing mid-turn, double taps, restarts).
 const Harness = preload("res://tests/online_harness/harness.gd")
 const UserFiles = preload("res://tests/online_harness/user_files.gd")
+const Registry = preload("res://services/chapter_registry.gd")
 var h: Node
 var files: RefCounted
 var host: Node
@@ -29,7 +30,7 @@ func _run() -> void:
 ## This suite's share of the scenarios; test_online_scenarios_leaves, _more and
 ## _restarts run the rest (each suite stays well inside CI's per-suite limit).
 func scenarios() -> Array[Callable]:
-	return [_happy_path, _host_leaves_before_join, _leave_mid_turn]
+	return [_happy_path, _room_from_before_bonks, _host_leaves_before_join, _leave_mid_turn]
 
 func suite_name() -> String:
 	return "Online scenarios"
@@ -48,6 +49,7 @@ func _happy_path() -> void:
 	await h.step("host hosts", func(): h.host_room(host))
 	var room: String = h.current_room(host)
 	h.check(not room.is_empty(), "the host is in the new room")
+	h.check(h.room_rules(h.server.rooms[room]) == Registry.preferred_rules(h.RELAY), "a new room is one where pips bonk")
 	await h.step("host plays stage 1 turn 1", func(): await h.take_turn(host))
 	var code: String = h.invitation(host)
 	h.check(code.begins_with("room-"), "the host has an invitation to share")
@@ -68,6 +70,16 @@ func _happy_path() -> void:
 	await h.step("host leaves the room", func(): h.back(host))
 	h.check(h.server.room_state(room) == "transferred", "both phones saved the finished room's replay")
 	for device: Node in [host, guest]: await h.check_replays(device, room, "happy path")
+	await h.finish()
+
+## A room made while the server had no rules where pips bonk keeps the level's own once it has them, and plays to its end.
+func _room_from_before_bonks() -> void:
+	await _begin("a room from before pips bonked")
+	h.server.bonks = false
+	var room: String = await h.hosted_and_joined()
+	h.server.bonks = true
+	h.check(h.room_rules(h.server.rooms[room]) == Registry.pinned_rules(h.RELAY), "the room is under the rules its level pins")
+	await h.play_out(room)
 	await h.finish()
 
 ## Host, go back to the hub before the friend joins, come back later.
@@ -95,8 +107,8 @@ func _leave_mid_turn() -> void:
 	var room: String = await h.hosted_and_joined()
 	await h.step("host starts stage 1 turn 1", func(): await h.play_turn(host, 0.5))
 	await h.step("host presses Back (pause)", func(): h.back(host))
-	await h.step("host presses Home (leave)", func(): h.press(host, "CardHome"))
-	h.check(host.hub() != null, "the host is at the hub")
+	await h.step("host presses Back (leave)", func(): h.press(host, "CardBack"))
+	h.check(host.hub() != null, "the host is at the room lobby")
 	await h.step("host opens the room again", func(): h.open_room_card(host, room))
 	h.check(host.child() != null and host.button("resume") != null, "the room offers Resume for the saved draft")
 	await h.step("host resumes", func(): h.press(host, "resume"))

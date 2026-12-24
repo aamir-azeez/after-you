@@ -7,6 +7,6 @@ const DATA := {
 	"slot": "leaf",
 	"tier": "fruit_small",
 	"name": PlayerCopy.COSMETIC_APPLE_LEAF,
-	"art": "res://presentation/pip_wear/apple_leaf.gd",
+	"art": "res://presentation/pip_wear/model_wear.gd",
 	"set": "orchard",
 }

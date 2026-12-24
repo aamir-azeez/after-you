@@ -21,6 +21,14 @@ class FakeHost extends Node:
 	var application_backgrounded := false
 	var settings_flow := FakeSettings.new()
 	var identity_data := {}
+	enum IdentityReadState { LOADING, MISSING, LOADED }
+	var identity_read_state := IdentityReadState.MISSING
+	var identity_loading := false
+	var identity_busy := false
+	var identity_restart_required := false
+	var pending_recovery := {}
+	var deleted_identity_owner := ""
+	var api: Node = null
 	var toasts: Array = []
 	func _init() -> void:
 		ui.name = "UI"
@@ -28,6 +36,7 @@ class FakeHost extends Node:
 		add_child(ui)
 		add_child(settings_flow)
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 	func _report(report: Callable, text: String) -> void:
 		if report.is_valid(): report.call(text)
 		else: toasts.append(text)
@@ -305,9 +314,59 @@ func _platform_rule() -> void:
 	host.queue_free()
 	await process_frame
 
+## Why a restore was refused is said once, and only the answer to a tap cuts in.
+func _refusals() -> void:
+	var linked := _ok({"schema_version": 1, "provider": "play_games", "linked": true})
+	for refusal: Array in [[{"ok": false, "status": 404}, PlayerCopy.PLATFORM_GAMES_NO_LINK], [{"ok": false, "code": "account_changed"}, PlayerCopy.PLATFORM_GAMES_RESTORE_OTHER_ACCOUNT]]:
+		# "Use it" from an online tap.
+		var api := FakeApi.new()
+		root.add_child(api)
+		api.player_id = ""
+		api.answers = {"/v1/platform/restore": [_on(), linked]}
+		var phone := _account(api)
+		phone.identity = "missing"
+		phone.restore_answer = refusal[0]
+		var host := FakeHost.new()
+		host.mode = "play"
+		host.api = api
+		root.add_child(host)
+		var flow: Node = Flow.new(host)
+		host.add_child(flow)
+		var service := _service(FakeProvider.new(), api, phone, "refused-tap-%d" % refusal[0].size() + str(refusal[1]).md5_text())
+		flow.service = service
+		service.refused.connect(flow._on_refused)
+		await service.start()
+		var result := []
+		var tap := func() -> void: result.append(await flow.before_new_identity())
+		tap.call()
+		for _frame in range(10): await process_frame
+		var confirm: Node = host.ui.find_child("ModalConfirm", true, false)
+		_check(confirm != null, "The online tap asks about the other phone's friend code")
+		if confirm != null: confirm.pressed.emit()
+		for _frame in range(20): await process_frame
+		_check(result == ["stop"] and host.toasts == [refusal[1]], "Only the real reason is said: %s" % [host.toasts])
+		service.queue_free()
+		host.queue_free()
+		# A lost yes finished with no tap: its refusal waits its turn.
+		api.answers = {"/v1/platform/restore": [_on(), linked]}
+		var resumed := _account(api)
+		resumed.identity = "missing"
+		resumed.pending_restore = true
+		resumed.restore_answer = refusal[0]
+		var quiet := _service(FakeProvider.new(), api, resumed, "refused-quiet-" + str(refusal[1]).md5_text())
+		var refused: Array = []
+		var news: Array = []
+		quiet.refused.connect(func(text: String) -> void: refused.append(text))
+		quiet.notice.connect(func(text: String) -> void: news.append(text))
+		await quiet.start()
+		_check(resumed.restores.size() == 1 and refused.is_empty() and news == [refusal[1]], "With no tap the reason is news: %s %s" % [refused, news])
+		quiet.queue_free()
+		api.queue_free()
+
 func _run() -> void:
 	_root_dir = "user://platform-games-service-test-%d" % Time.get_ticks_usec()
 	DirAccess.make_dir_recursive_absolute(_root_dir)
+	await _refusals()
 
 	# Desktop: the base provider is inert, writes nothing and offers nothing.
 	var inert: Node = Service.new()

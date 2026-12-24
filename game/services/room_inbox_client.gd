@@ -50,6 +50,9 @@ var loading_older := false
 ## Where the older pages loaded so far end (the server's next offset after them), -1 once they reach the end, 0 when unknown.
 var _older_next := 0
 signal settled
+## Time.get_ticks_msec() until which the server asked this phone to wait (a 429), 0 when it did not. Home's card, the
+## hub and its older pages all read through this client, so one refusal holds every one of them.
+var _held_until := 0
 ## The friends asking this player into their duel party, from the latest read
 ## that carried them ([{from, at}], oldest first), and when that read was sent
 ## (ticks). Kept in memory only: Home's card never shows an invite from disk.
@@ -172,6 +175,9 @@ func refresh() -> bool:
 	if not _bind() or busy:
 		if busy or not _rooms.is_empty(): stale = true
 		return false
+	if _held():
+		stale = true
+		return false
 	busy = true
 	last_error = ""
 	var binding := _binding.duplicate(true)
@@ -233,7 +239,7 @@ func has_older() -> bool:
 func load_older() -> bool:
 	while busy and not loading_older: await settled
 	if loading_older: return false
-	if not _bind() or _next_offset < 0: return false
+	if not _bind() or _next_offset < 0 or _held(): return false
 	busy = true
 	loading_older = true
 	last_error = ""
@@ -270,10 +276,18 @@ func _read(offset: int, binding: Dictionary) -> Variant:
 	if offset <= 0: return await _api.request_json(HTTPClient.METHOD_GET,"/v1/room-inbox",{},still)
 	return await _api.request_json_with_headers(HTTPClient.METHOD_GET,"/v1/room-inbox",{},PackedStringArray([RoomsApi.ROOM_PAGE_HEADER + ": %d" % offset]),still)
 
+## Whether the server's wait is still running. The line says the time left, as the refused read did.
+func _held() -> bool:
+	var left := _held_until - Time.get_ticks_msec()
+	if left <= 0: return false
+	last_error = RoomsApi.error_message("rate_limited",HTTPClient.METHOD_GET,"/v1/room-inbox",429,left)
+	return true
+
 ## A refused or failed read keeps the saved rooms and says why, in the player's words (RoomsApi.result_line).
 func _note_failure(response: Variant, mark_stale: bool = true) -> void:
 	if mark_stale: stale = true
 	if response is Dictionary and response.get("cancelled",false): return
+	if response is Dictionary and int(response.get("status",0)) == 429: _held_until = Time.get_ticks_msec() + int(response.get("retry_after_ms",0))
 	if response is Dictionary and not response.get("ok",false):
 		last_error = RoomsApi.result_line(response,HTTPClient.METHOD_GET,"/v1/room-inbox")
 	else:
@@ -408,6 +422,7 @@ func _bind(force: bool = false) -> bool:
 		_duel_invites = []
 		_next_offset = -1
 		_older_next = 0
+		_held_until = 0
 		_older.clear()
 		_rooms.clear()
 		_seen.clear()
@@ -420,6 +435,7 @@ func _bind(force: bool = false) -> bool:
 		_duel_invites_sent_ms = -1
 		_next_offset = -1
 		_older_next = 0
+		_held_until = 0
 		_older.clear()
 		_rooms.clear()
 		_seen.clear()
@@ -505,7 +521,7 @@ func _normalize_room(value: Dictionary) -> Dictionary:
 		"remote_activity_sequence":int(value.get("remote_activity_sequence",0)),
 		"activity_at":timestamp,
 		"family":str(value.get("family","unknown")),
-	}.merged({"partner_left":true} if Typed.equal(value.get("partner_left"), true) else {}).merged(_partner_reaction(value)).merged(_partner_line(value)).merged({"redo":value.redo.duplicate()} if valid_redo(value.get("redo")) else {}).merged(_open_turns(value)).merged({"hard":true} if Typed.equal(value.get("hard"), true) else {})
+	}.merged({"partner_left":true} if Typed.equal(value.get("partner_left"), true) else {}).merged(_partner_reaction(value)).merged(_partner_line(value)).merged({"redo":value.redo.duplicate()} if valid_redo(value.get("redo")) else {}).merged(_open_turns(value)).merged({"hard":true} if Typed.equal(value.get("hard"), true) else {}).merged({"duel":true} if Typed.equal(value.get("duel"), true) else {})
 
 ## An open turns room in play (to clients that send X-AfterYou-Open-Turns): its
 ## turn and cap, and the slot that played turn 1, worked out from whose turn
@@ -560,7 +576,7 @@ func _note_partner_name(value: Dictionary, membership: Dictionary) -> void:
 ## send X-AfterYou-End-Reactions while the server shows them) and partner_name
 ## (to clients that send X-AfterYou-Display-Names while the server shows them).
 static func _optional_keys(value: Dictionary) -> int:
-	return int(value.has("partner_left")) + int(value.has("partner_reaction")) + int(value.has("partner_line")) + int(value.has("partner_name")) + int(value.has("redo")) + int(value.has("open_turns")) + int(value.has("hard")) + int(value.has("expired")) + int(value.has("match_left"))
+	return int(value.has("partner_left")) + int(value.has("partner_reaction")) + int(value.has("partner_line")) + int(value.has("partner_name")) + int(value.has("redo")) + int(value.has("open_turns")) + int(value.has("hard")) + int(value.has("duel")) + int(value.has("expired")) + int(value.has("match_left"))
 
 static func room_key(api_version: int, room_id: String) -> String:
 	return str(api_version) + ":" + room_id
@@ -612,6 +628,7 @@ static func valid_server_room(value: Variant) -> bool:
 	if value.has("redo") and not valid_redo(value.redo): return false
 	if value.has("open_turns") and not valid_open_turns(value.open_turns): return false
 	if value.has("hard") and not Typed.equal(value.hard, true): return false
+	if value.has("duel") and not Typed.equal(value.duel, true): return false
 	if value.has("expired") and not Typed.equal(value.expired, true): return false
 	if value.has("match_left") and not Typed.equal(value.match_left, true): return false
 	# A name is only checked for shape; one that breaks the name rules is ignored later.
@@ -649,6 +666,7 @@ static func valid_room(value: Variant) -> bool:
 	if value.has("redo") and not valid_redo(value.redo): return false
 	if value.has("open_turns") and not _valid_kept_open_turns(value.open_turns): return false
 	if value.has("hard") and not Typed.equal(value.hard, true): return false
+	if value.has("duel") and not Typed.equal(value.duel, true): return false
 	if not value.get("api_version") is int and not value.get("api_version") is float: return false
 	if value.api_version not in [1,2] or not Presence.valid_id(value.get("room_id")): return false
 	if not value.get("chapter_key") is String or value.chapter_key.is_empty() or value.chapter_key.length() > 80: return false

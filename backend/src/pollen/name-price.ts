@@ -44,6 +44,21 @@ export function namePrice(fields: DisplayNameFields, name: string | null, now: n
   return name === null || name === (fields.display_name ?? null) ? 0 : nextNamePrice(fields, now);
 }
 
+/**
+ * The price in name tags (items.ts), for an app that pays with them: a rename costs one. The first name never does,
+ * nor does a change after a moderator's lock passed or away from a name the filter now refuses.
+ */
+export function nameTagCost(fields: DisplayNameFields, name: string | null, now: number): number {
+  if (name === null || name === (fields.display_name ?? null) || setsSoFar(fields) < 1) return 0;
+  if (fields.display_name_locked_until !== undefined && fields.display_name_locked_until <= now) return 0;
+  return fields.display_name !== undefined && shownName(fields.display_name) === null ? 0 : 1;
+}
+/** The same for a username: picking the first one is free, each rename after it costs one name tag. */
+export function usernameTagCost(fields: { username?: string; display_name_locked_until?: number }, now: number): number {
+  if (fields.username === undefined) return 0;
+  return fields.display_name_locked_until !== undefined && fields.display_name_locked_until <= now ? 0 : 1;
+}
+
 /** Counts one more name set, after a change to another non-null name went through. */
 export function countNameSet(fields: DisplayNameFields, before: DisplayNameFields): void {
   fields.display_name_sets = Math.min(MAX_COUNTED_SETS, setsSoFar(before) + 1);
@@ -63,4 +78,14 @@ export function nextUsernamePrice(fields: { username_sets?: number; display_name
 /** What the username change after the next one costs, once the next one goes through. */
 export function nextUsernamePriceAfter(fields: { username_sets?: number }, now: number): number {
   return nextUsernamePrice({ username_sets: Math.min(MAX_COUNTED_SETS, (fields.username_sets ?? 0) + 1) }, now);
+}
+
+/**
+ * What one Save on the names page costs (usernames.ts), in Pollen or, for an app that pays with them, in name tags:
+ * a new username is priced as one, its display name included; a display name changed alone is priced as a display
+ * name (`display` null when it stays). display_name_prompt.gd names_priced makes the same choice on the phone.
+ */
+export function renameCost(fields: DisplayNameFields & { username?: string; username_sets?: number }, newUsername: boolean, display: string | null, now: number, tags = false): number {
+  if (newUsername) return tags ? usernameTagCost(fields, now) : nextUsernamePrice(fields, now);
+  return tags ? nameTagCost(fields, display, now) : namePrice(fields, display, now);
 }

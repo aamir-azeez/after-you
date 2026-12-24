@@ -6,6 +6,7 @@ extends SceneTree
 ## does not replay and prove every stage again in one frame.
 ## - The screen shows the wait card, keeps drawing frames, then the completion
 ##   card on that scene; a journey without the proof is rebuilt as before.
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")

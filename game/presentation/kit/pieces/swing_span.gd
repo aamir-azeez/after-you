@@ -126,3 +126,5 @@ func _make(span_style: String, spec: Dictionary, parent: Node3D) -> void:
 	var across := maxf(width, 2.0 * start) / MODEL_WIDTH
 	plate.scale = Vector3(across, 1.0, across)
 	if bool(spec.get("tiller", true)): Models.moving(MODEL, "span_head", colors, aim)
+	ContactShadows.raised(post)
+	ContactShadows.raised(aim)

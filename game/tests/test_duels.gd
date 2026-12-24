@@ -6,6 +6,7 @@ extends SceneTree
 ## result page with the real pay lines, the party page, Start a duel, Race a
 ## recorded run, Home's Duels row and the Duel tag. Every request goes to a
 ## fake transport; synthetic ids only.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const Driver = preload("res://tests/world_picker_driver.gd")
 const DuelModel = preload("res://services/duel_model.gd")
 const Client = preload("res://services/duels_client.gd")
@@ -544,7 +545,7 @@ func _pages() -> void:
 	await process_frame
 	await process_frame
 	var duel_picker: Control = challenge._picker
-	_check(duel_picker != null and duel_picker.config.mode == "duel" and duel_picker.config.button_text() == "Pick" and duel_picker._hard_chip == null and challenge.back_held(), "A duel picks its chapter in the world picker, with no Hard, and Back stays with the picker")
+	_check(duel_picker != null and duel_picker.config.mode == "duel" and duel_picker.config.button_text() == "Pick" and duel_picker._hard_chip == null and BackLayers.top(challenge) == duel_picker, "A duel picks its chapter in the world picker, with no Hard, and Back stays with the picker")
 	_check(duel_picker.entries.size() == 2, "It offers the chapters open to the player")
 	Driver.button(duel_picker, Registry.LIGHTHOUSE).pressed.emit()
 	await process_frame

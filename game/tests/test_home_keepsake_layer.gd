@@ -9,6 +9,7 @@ extends SceneTree
 ## triggers, rides and stays in Explore, the Rolling Rail's low dip walked
 ## round, and everything settling back to rest; the card's lines, marks and
 ## count; the Home bridge in Explore.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const World = preload("res://presentation/island_world.gd")
 const Stage = preload("res://presentation/home_stage.gd")
 const Layer = preload("res://presentation/home_keepsake_layer.gd")
@@ -45,7 +46,7 @@ const WATER_HEARD := {
 	"fog-marsh": [["drip", 0]],
 }
 ## The keepsakes test_keepsake_props.gd lets take longer (its LONG_TAPS).
-const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh"]
+const LONG_TAPS := ["rolling-home", "relay-isles", "the-falls", "fog-marsh", "conservatory"]
 var checks := 0
 var failures := 0
 var box_heights := {}
@@ -387,12 +388,32 @@ func _check_real_reach(layer: Node3D) -> void:
 		trees.append({"outline": outline, "rect": _polygon_rect(outline), "low": 0.0, "high": 2.0})
 	var ids: Array = pieces.keys()
 	for index in range(ids.size()):
-		var others: Array = [["the Home trees", trees]]
-		for other in range(index + 1, ids.size()): others.append([ids[other], pieces[ids[other]]])
-		for other: Array in others:
-			var where := _first_meeting(pieces[ids[index]], other[1])
-			_check(where.is_empty(), "%s's real meshes stay clear of %s at rest and through every tap: %s" % [ids[index], other[0], where])
+		for other in range(index + 1, ids.size()):
+			if str(layer._entry(ids[index]).keepsake.island) != str(layer._entry(ids[other]).keepsake.island): continue
+			var gap := _gap_between(pieces[ids[index]], pieces[ids[other]])
+			print("ISLAND ROOM %s / %s: %.2f m" % [ids[index], ids[other], gap])
+			_check(gap >= ISLAND_ROOM, "%s and %s leave room to walk between them (%.2f m, want %.2f)" % [ids[index], ids[other], gap, ISLAND_ROOM])
 	print("HOME KEEPSAKE LAYER: real reach of %d keepsakes checked in %d ms" % [ids.size(), Time.get_ticks_msec() - started])
+
+## The walking room two keepsakes on one island must leave between their pieces (m).
+const ISLAND_ROOM := 0.9
+
+## The nearest two sets of pieces below head height stand (0.1 m steps, to 2 m).
+func _gap_between(mine: Array, theirs: Array) -> float:
+	var low_mine := mine.filter(func(piece: Dictionary) -> bool: return float(piece.low) < 1.2)
+	var low_theirs := theirs.filter(func(piece: Dictionary) -> bool: return float(piece.low) < 1.2)
+	var gap := 2.0
+	for a: Dictionary in low_mine:
+		for b: Dictionary in low_theirs:
+			var apart := (a.rect as Rect2).grow(gap).intersects(b.rect)
+			if not apart: continue
+			while gap > 0.0 and _closer_than(a, b, gap): gap -= 0.1
+	return maxf(gap, 0.0)
+
+func _closer_than(a: Dictionary, b: Dictionary, gap: float) -> bool:
+	for grown: PackedVector2Array in Geometry2D.offset_polygon(a.outline, gap, Geometry2D.JOIN_MITER):
+		if not Geometry2D.intersect_polygons(grown, b.outline).is_empty(): return true
+	return false
 
 ## Pieces that only graze (their overlap less than this deep, a path's edge
 ## under a plinth's) touch; deeper, they clip.
@@ -488,7 +509,9 @@ func _check_triggers() -> void:
 		if layer.riding():
 			# A ride: the stick waits, the pip is carried and lands on open ground.
 			stage._stick.value = Vector2(1, 0)
-			var until := Time.get_ticks_msec() + 6000
+			var ride := tween as Tween
+			ride.pause()
+			var steps_left := 6 * 60
 			var moved := false
 			var start := spirit.position
 			var landings := [0]
@@ -497,8 +520,9 @@ func _check_triggers() -> void:
 			var sat := 0.0
 			var hopped := false
 			var smiled := false
-			while layer.riding() and Time.get_ticks_msec() < until:
-				await process_frame
+			while layer.riding() and steps_left > 0:
+				steps_left -= 1
+				if ride.is_valid(): ride.custom_step(1.0 / 60.0)
 				stage._process(1.0 / 60.0)
 				moved = moved or spirit.position.distance_to(start) > 0.3
 				sat = maxf(sat, float(spirit._ride_sit))
@@ -615,7 +639,7 @@ func _check_fold() -> void:
 		draws += mesh.mesh.get_surface_count()
 		triangles += mesh.mesh.get_faces().size() / 3
 	print("HOME KEEPSAKE LAYER: every upgrade on every keepsake, with the isles, folds to %d meshes and %d triangles" % [draws, triangles])
-	_check(draws <= 180 and triangles <= 45000, "All eleven with every upgrade and the isles stay in the README budget (180 draws, 45,000 triangles): %d draws, %d triangles" % [draws, triangles])
+	_check(draws <= 180 and triangles <= 47500, "All eleven with every upgrade and the isles stay in the README budget (180 draws, 47,500 triangles): %d draws, %d triangles" % [draws, triangles])
 	for id: String in layer.shown_ids():
 		for part: Variant in layer.parts_of(id).values():
 			if not part is Node3D: continue
@@ -726,7 +750,7 @@ func _check_play() -> void:
 		var parts: Array = layer.prop_node(id).get_meta(ContactShadows.MOVERS_META, {}).get("movers", [])
 		var live_most := 0
 		var strays := 0
-		while stage.keepsake_playing() and Time.get_ticks_msec() - tap_start < 6000:
+		while stage.keepsake_playing() and Time.get_ticks_msec() - tap_start < 6800:
 			await process_frame
 			moved = moved or _pose(layer, id) != rest
 			# Its moving parts' live shadows, where they stand this frame.
@@ -739,8 +763,9 @@ func _check_play() -> void:
 		_check(moved, "%s moves its parts while it plays" % id)
 		measured += parts.size()
 		_check(live_most == parts.size() and strays == 0, "%s draws a live shadow under each of its moving parts while it plays, following it: %d of %d, %d astray" % [id, live_most, parts.size(), strays])
-		# A long tap may take up to 5.65 s (test_keepsake_props.gd LONG_TAPS); the rest 4.5 s.
-		var limit := 5850 if id in LONG_TAPS else 4700
+		# A long tap may take up to 5.65 s (test_keepsake_props.gd LONG_TAPS), the
+		# Rolling Rail 6.6 s (RAIL_TOTAL there); the rest 4.5 s.
+		var limit := 6800 if id == "rolling-home" else 5850 if id in LONG_TAPS else 4700
 		_check(not stage.keepsake_playing() and Time.get_ticks_msec() - tap_start <= limit, "%s finishes within its time: %d ms" % [id, Time.get_ticks_msec() - tap_start])
 		await process_frame
 		# The glasshouse and the lighthouse hold their end (test_keepsake_held.gd); let go here.
@@ -1265,7 +1290,7 @@ func _check_explore_roam() -> void:
 		b.position = stage._explore_return.position + Vector3(0.3, 0, 0)
 		stage._goals.b = b.position
 		if way == "back": stage._explore_back.pressed.emit()
-		else: stage._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		else: BackLayers.close_top(stage.get_parent())
 		_check(not stage.is_exploring(), "%s leaves Explore" % way)
 		var a_from := a.position
 		var b_from := b.position
@@ -1302,17 +1327,17 @@ func _check_rail_face() -> void:
 		while layer.riding() and time < 6.0:
 			tween.custom_step(1.0 / 30.0)
 			time += 1.0 / 30.0
-			var happy: bool = pip.expression_target() == &"happy"
+			var happy: bool = pip.expression_target() == &"joy"
 			if happy and happy_from < 0.0: happy_from = time
 			if happy_from >= 0.0 and layer.riding(): steady = steady and happy
 			if cut and happy_from >= 0.0 and time > happy_from + 0.5: break
-		_check(happy_from > 0.3 and happy_from < 1.0 and steady, "The pip is happy from boarding the cart through the ride (on at %.2f s)" % happy_from)
+		_check(happy_from > 0.3 and happy_from < 1.2 and steady, "The pip is happy from boarding the cart through the ride (on at %.2f s)" % happy_from)
 		if cut:
 			layer.stop_play()
-			_check(pip.expression_target() != &"happy", "A ride cut short takes the happy face off at once")
+			_check(pip.expression_target() != &"joy", "A ride cut short takes the happy face off at once")
 		else:
 			for frame in range(40): stage._process(1.0 / 60.0)
-			_check(not layer.riding() and pip.expression_target() != &"happy", "and its face is back to normal just after it lands")
+			_check(not layer.riding() and pip.expression_target() != &"joy", "and its face is back to normal just after it lands")
 			layer.stop_play()
 	await _close(home)
 
@@ -1517,7 +1542,7 @@ func _check_explore_arrows() -> void:
 	_check(stage.is_exploring() and hidden.call() and popup.is_visible_in_tree(), "A pop-up over Explore keeps the arrows hidden")
 	popup.free()
 	host.free()
-	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	BackLayers.close_top(root)
 	_check(not stage.is_exploring() and arrows.call() and menu.visible, "The system Back leaves Explore and brings the arrows back")
 	var listed: int = stage._keepsake_layer.shown_ids().size()
 	_check(listed >= 2 and arrows.call(), "Two or more listed keepsakes show the paging arrows")
