@@ -45,7 +45,7 @@ static func source() -> Dictionary:
 ## catches it, and the second is over there with it.
 const ROUTE := {"the-high-shelf": {"turns": [
 	[["walk", [-600, 290]], ["jump", [-540, 380], "crate"], ["jump", [-640, 440], "tree"], ["jump", [-470, 230], "yard"], ["walk", [-440, 175]], ["tap"], ["walk", [-60, 100]], ["wait", 200]],
-	[["jump", [-720, 20], "porch"], ["walk", [-700, 130]], ["walk", [-160, 230]], ["before_end", 170], ["jump", [-60, 100], "on:p0"], ["wait", 4], ["jump", [-60, 5], "shelf"], ["wait", 120], ["walk", [0, -50]], ["wait", 230],
+	[["wait", 40], ["jump", [-720, 20], "porch"], ["walk", [-700, 130]], ["walk", [-160, 230]], ["before_end", 170], ["jump", [-60, 100], "on:p0"], ["wait", 4], ["jump", [-60, 5], "shelf"], ["wait", 120], ["walk", [0, -50]], ["wait", 230],
 		["walk", [210, -60]], ["wait", 4], ["jump", [600, -100], "lookout"], ["walk", [820, -110]], ["wait", 10]],
 	[["walk", [40, 140]], ["walk", [180, 140]], ["until_height", 175], ["walk", [215, 10]], ["tap"], ["jump", [570, 40], "lookout"], ["wait", 120], ["walk", [744, 3]], ["tap"], ["walk", [760, -110]]],
 ]}}

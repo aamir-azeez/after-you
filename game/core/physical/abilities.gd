@@ -116,9 +116,9 @@ static func resting(state: Dictionary, own_turn: int) -> float:
 	var whole := Catalog.cooldown(str(state.id), int(state.level)) * TICK_RATE
 	return clampf(float(state.cool) / float(maxi(1, whole)), 0.0, 1.0)
 
-## Where `player` counts as safe ground for a lifesaver: an island, standing, not mid hop; else {}.
+## Where `player` counts as safe ground for a lifesaver: an island, standing, not mid hop or about to jump; else {}.
 static func safe_spot(level: Dictionary, player: Dictionary) -> Dictionary:
-	if player.has("hop"): return {}
+	if player.has("hop") or player.has("air"): return {}
 	var surface := str(player.get("surface_id", ""))
 	return _footing(player) if level.get("islands", []).any(func(island: Dictionary) -> bool: return str(island.id) == surface) else {}
 
