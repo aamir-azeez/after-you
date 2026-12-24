@@ -95,8 +95,8 @@ static func _stream(world: Node3D, holder: Node3D, key: String) -> void:
 		spine.append([here, across, wide[0], wide[1], d])
 	# The cross section, one side: [out from the water's edge, height].
 	var profile: Array = [[0.34, -0.42], [0.33, 0.0], [0.23, 0.09], [0.08, 0.08], [-0.02, -0.09], [-0.16, -0.19]]
-	var looks: Array = [Primitives.shared_material(Color("8c6a4b")), Primitives.shared_material(Color("93b962")),
-		Primitives.shared_material(Color("a9cf72")), Primitives.shared_material(Color("b59a72")), Primitives.shared_material(Color("8a7c60"))]
+	var looks: Array = [Primitives.shared_material(Color("8c6a4b")), Primitives.shared_material(Color("728f49")),
+		Primitives.shared_material(Color("86a457")), Primitives.shared_material(Color("b59a72")), Primitives.shared_material(Color("8a7c60"))]
 	for side in range(2):
 		var out := -1.0 if side == 0 else 1.0
 		for k in range(profile.size() - 1):
@@ -135,7 +135,7 @@ static func _stream(world: Node3D, holder: Node3D, key: String) -> void:
 	var look := WaterLook.new(world)
 	look.start({})
 	var level := at.y - 0.04
-	look.dress("stream", {"color": Color(0.25, 0.42, 0.47, 0.84), "bed": level - 0.7, "floor": false}, sheet, [])
+	look.dress("stream", {"color": Color(0.25, 0.42, 0.47, 0.93), "bed": level - 1.7, "floor": false}, sheet, [])
 	look.show_level("stream", level)
 	var water := sheet.material_override as ShaderMaterial
 	var map: Dictionary = WaterLook._edge_map(WaterLook._map_rect(wet), wet, [], [])
@@ -154,7 +154,7 @@ static func _stream(world: Node3D, holder: Node3D, key: String) -> void:
 			var j := mini(i + 3, edge.size() - 1)
 			var along: Vector3 = edge[j] - edge[i]
 			var mid: Vector3 = (edge[i] + edge[j]) * 0.5 + Vector3.UP * WaterlineFoam.FOAM_LIFT
-			foam.line(mid, along.length(), 0.85, 0.0, atan2(-along.z, along.x))
+			foam.line(mid, along.length(), 1.0, 0.0, atan2(-along.z, along.x))
 			i = j
 	foam.commit()
 	foam.set_clock(3.0)
