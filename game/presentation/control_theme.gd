@@ -633,7 +633,7 @@ static func _relax_icon_label(button_ref: Variant, ancestor_ref: Variant) -> voi
 		style.content_margin_right = inset
 		button.add_theme_stylebox_override(state, style)
 	# The next frame: the container has taken the smaller minimum and laid the button out by then.
-	if button.is_inside_tree(): button.get_tree().process_frame.connect(_recenter_icon_label_later.bind(button), CONNECT_ONE_SHOT)
+	if button.is_inside_tree(): button.get_tree().process_frame.connect(func() -> void: _recenter_icon_label_later(button), CONNECT_ONE_SHOT)
 
 static func _recenter_icon_label_later(button: Variant) -> void:
 	if is_instance_valid(button) and (button as Node).is_inside_tree(): await (button as Node).get_tree().process_frame
