@@ -243,6 +243,37 @@ describe("a display name beside the username", () => {
   });
 });
 
+describe("a hidden player's two names", () => {
+  const save = (account: Account, username: string, display_name: string) => call("/v1/profile/username", "PUT", account, { schema_version: 1, username, display_name });
+  const hide = async (username: string, display_name: string) => {
+    const a = await create();
+    expect((await save(a, username, display_name)).status).toBe(200);
+    expect((await env.PLAYERS.getByName(a.player_id).hideName(a.player_id, Date.now())).ok).toBe(true);
+    expect((await identityOf(a)).name_hidden).toBe(true);
+    return a;
+  };
+
+  it("stays hidden through a change of capitals", async () => {
+    const a = await hide("first.one", "Badword");
+    expect((await save(a, "second.one", "badWord")).status).toBe(200);
+    expect((await identityOf(a)).name_hidden).toBe(true);
+  });
+
+  it("shows again once both are new, saved together or one at a time", async () => {
+    const together = await hide("old.pair", "Old Pair");
+    expect((await save(together, "new.pair", "New Pair")).status).toBe(200);
+    expect((await identityOf(together)).name_hidden).toBeUndefined();
+    const apart = await hide("old.solo", "Old Solo");
+    expect((await save(apart, "new.solo", "Old Solo")).status).toBe(200);
+    expect((await identityOf(apart)).name_hidden).toBe(true);
+    expect((await save(apart, "new.solo", "New Solo")).status).toBe(200);
+    expect((await identityOf(apart)).name_hidden).toBeUndefined();
+    // Taking the reported one back hides the player again.
+    expect((await save(apart, "new.solo", "Old Solo")).status).toBe(200);
+    expect((await identityOf(apart)).name_hidden).toBe(true);
+  });
+});
+
 describe("friend codes and the friends list", () => {
   it("add by username, show it on both sides of a request, and leave older replies unchanged", async () => {
     const [a, b] = await Promise.all([create(), create()]);
@@ -287,6 +318,18 @@ describe("friend codes and the friends list", () => {
 });
 
 describe("moderation and erasure", () => {
+  it("an erased account's older names are free too, and the oldest past the cap is let go at the rename", async () => {
+    const a = await create(), names = ["old.one", "old.two", "old.three", "old.four", "old.five", "old.six", "old.seven"];
+    const owner = (name: string) => env.USERNAMES.getByName(usernameShard(name)).lookup(name);
+    for (const name of names.slice(0, 6)) { expect((await claim(a, name)).status).toBe(200); advance(USERNAME_HOLD_MS + DAY); }
+    expect(await owner("old.one")).toBe(a.player_id);
+    expect((await claim(a, "old.seven")).status).toBe(200);
+    expect(await owner("old.one")).toBeNull();
+    expect(await owner("old.two")).toBe(a.player_id);
+    expect((await call("/v1/identity", "DELETE", a)).status).toBeLessThan(300);
+    for (const name of names) await vi.waitFor(async () => expect(await owner(name)).toBeNull(), { timeout: 5000 });
+  });
+
   it("a moderator clear takes the name away for good and locks new ones for the player", async () => {
     const [a, b] = await Promise.all([create(), create()]);
     expect((await claim(a, "Bad.Name")).status).toBe(200);

@@ -27,6 +27,7 @@ const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const Prompt = preload("res://presentation/display_name_prompt.gd")
 const Flow = preload("res://presentation/display_name_flow.gd")
+const OwnProfile = preload("res://services/own_profile.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 const VECTORS := "res://tests/fixtures/display_names/username_vectors.json"
@@ -58,6 +59,8 @@ class Host extends Node:
 	var mode := "home"
 	var application_backgrounded := false
 	var ui: Control
+	var free := true
+	func _home_free_for_card() -> bool: return free
 	func _names_scope() -> Dictionary: return {"server": str(api.base_url), "owner": str(api.player_id)}
 	func _toast(text: String) -> void: toasts.append(text)
 
@@ -393,6 +396,7 @@ func _names_page() -> void:
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
 	_check(prompt.name_field.get_global_rect().position.y < prompt.field.get_global_rect().position.y, "The name sits over the username")
 	_check(prompt.anonymous_row == null and prompt.name_field.has_focus(), "No rows; the empty name field takes the keyboard")
+	_check((modal.find_child("DisplayNameShownLabel", true, false) as Label).text == PlayerCopy.DISPLAY_NAME_FIELD and (modal.find_child("DisplayNameUsernameLabel", true, false) as Label).text == PlayerCopy.USERNAME_FIELD, "Each field has its word over it")
 	prompt.name_field.insert_text_at_caret("Ana May")
 	prompt.name_field.text_changed.emit(prompt.name_field.text)
 	_check(prompt.field.text == "AnaMay" and prompt.tag.text == "Ana May", "The username fills from the name and the tag shows the name")
@@ -420,6 +424,7 @@ func _names_page() -> void:
 	await _frames(5)
 	_check(sent.back() == sent[sent.size() - 2] and result.answer == true, "The same save again goes through")
 	_check(store.username(BASE, ME) == "ana.may" and store.own_name(BASE, ME) == "Ana June", "Both names are kept apart")
+	_check(OwnProfile.build(BASE, ME).name == "Ana June", "Your own page offline shows the display name")
 	store.set_username(BASE, ME, "ana.new")
 	_check(store.own_name(BASE, ME) == "Ana June", "A new username never writes over a name of its own")
 	sent.clear()
@@ -449,7 +454,11 @@ func _names_page() -> void:
 	flow.home_offer()
 	_check(not flow.prompt_open(), "Only over Home")
 	host.mode = "home"
+	host.free = false
 	store._scope(BASE, ME).names_asked = false
+	flow.home_offer()
+	_check(not flow.prompt_open() and not store.names_asked(BASE, ME), "A busy Home puts the offer off without spending it")
+	host.free = true
 	flow.home_offer()
 	await _frames(5)
 	modal = page.find_child("DisplayNameModal", true, false)
@@ -464,6 +473,14 @@ func _names_page() -> void:
 	page.find_child("DisplayNameModal", true, false).close()
 	await _frames(3)
 	_check(result.answer == false, "Closed with no names: false")
+	store._scope(BASE, ME).names_asked = false
+	result.answer = null
+	(func() -> void: result.answer = await flow.require_username(page)).call()
+	await _frames(5)
+	page.find_child("DisplayNameModal", true, false).close()
+	await _frames(3)
+	flow.home_offer()
+	_check(store.names_asked(BASE, ME) and not flow.prompt_open(), "Closed at the online gate: Home does not offer it again")
 	store.set_two_names(BASE, ME, false)
 	_check(not await flow.ask_names(page) and not flow.prompt_open(), "A server that takes one name is not asked here")
 	host.queue_free()

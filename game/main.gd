@@ -90,6 +90,7 @@ const FriendRoster = preload("res://services/friend_roster.gd")
 const ChangeGate = preload("res://services/change_gate.gd")
 const FriendsClient = preload("res://services/friends_client.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const FriendRoomEventsClient = preload("res://services/friend_room_events_client.gd")
 const RoomSharing = preload("res://services/room_sharing.gd")
 const LiveConnection = preload("res://services/live_connection.gd")
@@ -418,8 +419,8 @@ func _ready() -> void:
 	add_child(capabilities_refresh,false,Node.INTERNAL_MODE_BACK)
 	# Each answer, or a run of failures, redraws Home's rows that wait on it.
 	capabilities_refresh.changed.connect(_refresh_home_pollen)
-	capabilities_refresh.changed.connect(display_name_flow.home_offer)
 	pollen_client=PollenClient.new(api,_names_scope)
+	DisplayNames.shared().scope_source=_names_scope
 	# The player's own look follows the signed-in player (services/own_look.gd).
 	Wardrobe.shared().scope_source=_names_scope
 	# The unread dots follow the signed-in player (and the Reduce motion setting, in _apply_settings), and Home redraws them on any change.
@@ -838,7 +839,6 @@ func _show_home() -> void:
 	# Reads the screen just left no longer wants stop waiting (RequestQueue.drop_unwanted).
 	if api != null and api.has_method("drop_unwanted_requests"): api.drop_unwanted_requests()
 	redo_home_card.home_shown()
-	display_name_flow.home_offer.call_deferred()
 
 ## Home's Wardrobe row and the monthly Pollen card: the Wardrobe, whose Back returns to Home.
 ## Before this run's first capabilities answer the row shows as if it works
@@ -2499,7 +2499,7 @@ func _service_update_gate() -> void:
 	_show_update_gate()
 
 ## Whether Home is free for a screen or card to come up of its own accord (the
-## update screen, the Pollen card, a leaderboard celebration): Home is up with
+## update screen, the Pollen card, a leaderboard celebration, the names page): Home is up with
 ## nothing over it, no turn, chapter or other screen, no card (What's new, a
 ## confirmation, a celebration) waiting to be read and closed, no finger held on
 ## a Home button, and no walk or pinch on the island in Explore. Online entries
@@ -2678,6 +2678,7 @@ func _process(delta: float) -> void:
 	_service_whats_new()
 	_service_update_gate()
 	_service_grant_card()
+	if not _update_gate_active(): display_name_flow.home_offer()
 	_service_award_letter()
 	fruit_unlock_toasts.service()
 	_service_leaderboard_celebration()

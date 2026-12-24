@@ -85,6 +85,9 @@ const WIDTH := 860.0
 const PIP_SIZE := Vector2(180, 236)
 ## Save's words beside the grain, on the cream main button.
 const SAVE_SIZE := 20
+## The quiet lines' size: on the names page larger, to read on a phone.
+const SMALL_SIZE := 15
+const NAMES_SMALL_SIZE := 20
 
 var modal: Control
 var field: LineEdit
@@ -187,7 +190,12 @@ func _build(card: Control) -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.alignment = BoxContainer.ALIGNMENT_CENTER
 	body.add_child(column)
-	if _two_names(): _add_name_field(column)
+	if _two_names():
+		# Tighter, so each label and line sits with its field.
+		column.add_theme_constant_override("separation", 6)
+		if modal.subtitle_label != null: modal.subtitle_label.add_theme_font_size_override("font_size", NAMES_SMALL_SIZE)
+		_add_name_field(column)
+		_field_label(column, "DisplayNameUsernameLabel", PlayerCopy.USERNAME_FIELD)
 	column.add_child(_field())
 	var under := HBoxContainer.new()
 	under.add_theme_constant_override("separation", 12)
@@ -205,8 +213,8 @@ func _build(card: Control) -> void:
 	_price_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_price_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_price_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_price_note.add_theme_font_size_override("normal_font_size", 15)
-	_price_note.add_theme_font_size_override("bold_font_size", 15)
+	_price_note.add_theme_font_size_override("normal_font_size", _small_size())
+	_price_note.add_theme_font_size_override("bold_font_size", _small_size())
 	_price_note.add_theme_font_override("bold_font", ShopKit.bold_font())
 	_price_note.add_theme_color_override("default_color", MUTED)
 	_price_note.visible = false
@@ -350,6 +358,7 @@ func _two_names() -> bool:
 func _add_name_field(column: VBoxContainer) -> void:
 	name_field = _box("DisplayNameShownField", PlayerCopy.DISPLAY_NAME_FIELD, DisplayNames.MAX_LENGTH)
 	_paint(name_field, false)
+	_field_label(column, "DisplayNameShownLabel", PlayerCopy.DISPLAY_NAME_FIELD)
 	column.add_child(name_field)
 	var under := HBoxContainer.new()
 	under.add_theme_constant_override("separation", 12)
@@ -364,6 +373,13 @@ func _add_name_field(column: VBoxContainer) -> void:
 	# Return goes on to the username with the keyboard still up.
 	name_field.text_submitted.connect(func(_text: String) -> void: _to_username.call_deferred())
 	KeyboardLift.attach(name_field, "", _name_counter)
+
+## The word over a field on the names page: once both are filled, nothing else says which is which.
+func _field_label(column: VBoxContainer, node_name: String, words: String) -> void:
+	_small(words, ThemeRules.CREAM, column).name = node_name
+
+func _small_size() -> int:
+	return NAMES_SMALL_SIZE if _two_names() else SMALL_SIZE
 
 func _to_username() -> void:
 	if not is_instance_valid(field) or not field.is_inside_tree(): return
@@ -419,6 +435,8 @@ func set_held(username: String, display: String) -> void:
 ## included; a display name changed alone is priced as a display name. Every
 ## rename is priced here and by the server (pollen/name-price.ts renameCost),
 ## so a name tag item replaces the price in these two places.
+## NAME TAGS (train/items): its tag costs for a username and for a display name alone
+## must be chosen here as renameCost chooses them, or the page shows the wrong price.
 static func names_priced(price: Dictionary, own: Dictionary, username: String, display: String) -> Array:
 	if price.is_empty() or display.is_empty() or is_change(own, "typed", username): return [price, own, username]
 	var alone := price.duplicate()
@@ -437,7 +455,7 @@ func _priced() -> Array:
 func _small(text: String, color: Color, parent: Node) -> Label:
 	var label := Label.new()
 	label.text = text
-	label.add_theme_font_size_override("font_size", 15)
+	label.add_theme_font_size_override("font_size", _small_size())
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 	return label
@@ -873,7 +891,7 @@ func _add_get_pollen() -> void:
 	get_pollen_link.underline = LinkButton.UNDERLINE_MODE_ALWAYS
 	get_pollen_link.custom_minimum_size = Vector2(0, 44)
 	get_pollen_link.focus_mode = Control.FOCUS_ALL
-	get_pollen_link.add_theme_font_size_override("font_size", 16)
+	get_pollen_link.add_theme_font_size_override("font_size", maxi(16, _small_size()))
 	get_pollen_link.add_theme_color_override("font_color", Color("cfe7dc"))
 	get_pollen_link.add_theme_color_override("font_hover_color", ThemeRules.CREAM)
 	get_pollen_link.visible = false

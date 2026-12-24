@@ -31,7 +31,7 @@ import { balanceOn, noteEarn, noteLimitHit, notePurchase, noteSpend } from "./ba
 import { purse } from "./pollen/currency";
 import type { ProfileSource } from "./profile";
 import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
-import { applyDisplayName, clearDisplayNameFields, publicName, publicUsername, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
+import { applyDisplayName, clearDisplayNameFields, hideNameFields, judgeName, publicName, publicUsername, restoreNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
 import { creditClear, creditRepeatPollen, creditSoloClear, creditTurn, dropWallet, keepClaimXp, stageReceipts, turnClaimKey, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
 import { dropStats, duelWinXp, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
@@ -58,7 +58,7 @@ import { bundleCheckDue, bundlesView, dropBundles, pacedClaim, settleBundles, ty
 import { lookupBundles, readBundles, type BundleAsk } from "./pollen/bundle-provider";
 import { RATES } from "./pollen/rates";
 import { countNameSet, namePrice, nextNamePrice, nextNamePriceAfter, nextUsernamePrice, nextUsernamePriceAfter, renameCost } from "./pollen/name-price";
-import { applyUsername, claimIndex, claimedKeys, clearUsernameFields, holdsUsername, planUsername, usernameIndex, usernameKey, usernamesOn, type UsernameFields, type UsernameOutcome } from "./usernames";
+import { CLAIM_GRACE_MS, applyUsername, claimIndex, claimedKeys, clearUsernameFields, holdsUsername, planUsername, usernameIndex, usernameKey, usernamesOn, type UsernameFields, type UsernameOutcome } from "./usernames";
 import { catalogFor, type Look } from "./pollen/catalog";
 import type { SpendRequest } from "./pollen/spend";
 import { LIVE_FRIENDS_REFRESH_SECONDS, acceptLiveSocket, liveUnauthorized, closeLiveSockets, liveClosed, liveMessage, liveMessageReceived, liveSockets, sendLive, setLiveAutoResponse, validLiveHint, type LiveHint } from "./live";
@@ -934,6 +934,7 @@ export class Player extends DurableObject<Env> {
     if (first.same) return ok({ schema_version: 1, username: name });
     // Other requests may run while the index is asked, so the transaction checks everything again.
     if (first.index && !await claimIndex(this.env, key, owner, Date.now())) return fail(409, "username_taken");
+    let dropped: string[] = [];
     const result = this.ctx.storage.transactionSync((): UsernameOutcome => {
       const now = Date.now(), plan = check(now);
       if ("ok" in plan) return plan;
@@ -941,17 +942,14 @@ export class Player extends DurableObject<Env> {
       const identity = this.identity()!, before = { ...identity };
       // An app with one field moves both names, but never a display name the player set apart.
       const follows = display === undefined && (before.username === undefined || before.display_name === undefined || before.display_name.toLowerCase() === before.username.toLowerCase());
-      applyUsername(identity, name, plan.index, now);
-      if (plan.named) applyDisplayName(identity, display!, revision(before, now), now);
+      dropped = applyUsername(identity, name, plan.index, now);
+      if (plan.named) applyDisplayName(identity, display!, revision(before, now), now, false);
       else if (follows) {
         identity.display_name = name;
         identity.display_name_rev = revision(before, now);
       }
-      // A hide (name_hidden) is lifted only once both names are new ones to judge.
-      if (before.name_hidden === true) {
-        if (plan.index && identity.display_name !== before.display_name) delete identity.name_hidden;
-        else identity.name_hidden = true;
-      }
+      // Judged once, with both names as they now are: judging between the two would count a new name as a left one.
+      judgeName(before, identity, now);
       if (plan.named && shop) countNameSet(identity, before);
       if ((identity.display_name_locked_until ?? Infinity) <= now) delete identity.display_name_locked_until;
       if (plan.cost > 0 && payFromWallet(this.ctx.storage, plan.cost, now) === null) throw new Error("pollen_name_charge_failed");
@@ -962,6 +960,8 @@ export class Player extends DurableObject<Env> {
     // A name claimed but then refused here is let go at once, unless this player holds it after all.
     const current = this.identity();
     if (!result.ok && first.index && !(current && holdsUsername(current, key, Date.now()))) await usernameIndex(this.env, key).release(key, owner).catch(() => undefined);
+    // The oldest name past MAX_HELD_USERNAMES is held no more, so the index lets it go, unless it was claimed again just now.
+    for (const old of dropped) await usernameIndex(this.env, old).release(old, owner, Date.now() - CLAIM_GRACE_MS).catch(() => undefined);
     return result;
   }
   /** Binding only (leaderboards/standing.ts): account age, shown name and partners for the ranking check. Reads only. */
@@ -981,24 +981,22 @@ export class Player extends DurableObject<Env> {
   /**
    * Binding only (display-names.ts hideName): marks this player's name hidden (name_hidden) and lists the v2 rooms
    * that may hold a copy of it. `hidden` is true while the mark is set, newly or already, so a repeat finishes the room
-   * and board steps a failed one left; false for a player with no name or username to hide. Writes only when it marks.
+   * and board steps a failed one left; false for a player with no name or username to hide, or one newer than
+   * `reportedAt` (hideNameFields). `marked`: this call set it. Writes only when it marks.
    */
-  hideName(owner: string): Outcome<{ rooms: string[]; hidden: boolean }> {
+  hideName(owner: string, reportedAt: number): Outcome<{ rooms: string[]; hidden: boolean; marked: boolean }> {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner || identity.state !== "active") return fail(404, "identity_absent");
-    if (identity.name_hidden !== true) {
-      if (identity.display_name === undefined && identity.username === undefined) return ok({ rooms: [], hidden: false });
-      identity.name_hidden = true;
-      this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
-    }
-    return ok({ rooms: this.listRooms().filter(link => roomLinkVersion(link) === 2).slice(0, MAX_CLEARED_ROOMS).map(link => link.room_id), hidden: true });
+    const marked = identity.name_hidden !== true;
+    if (!hideNameFields(identity, reportedAt)) return ok({ rooms: [], hidden: false, marked: false });
+    if (marked) this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
+    return ok({ marked, hidden: true, rooms: this.listRooms().filter(link => roomLinkVersion(link) === 2).slice(0, MAX_CLEARED_ROOMS).map(link => link.room_id) });
   }
   /** Binding only (operator restore-name): shows a hidden name again. `restored` is false when none was hidden. */
   restoreName(owner: string): Outcome<{ restored: boolean }> {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner) return fail(404, "identity_absent");
-    if (identity.name_hidden !== true) return ok({ restored: false });
-    delete identity.name_hidden;
+    if (!restoreNameFields(identity, Date.now())) return ok({ restored: false });
     this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
     return ok({ restored: true });
   }
@@ -1010,8 +1008,10 @@ export class Player extends DurableObject<Env> {
   operatorClearDisplayName(owner: string): Outcome<{ rooms: string[]; username: string | null }> {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner) return fail(404, "identity_absent");
-    clearDisplayNameFields(identity, Date.now());
+    const before = { ...identity }, now = Date.now();
+    clearDisplayNameFields(identity, now);
     clearUsernameFields(identity);
+    judgeName(before, identity, now);
     this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
     return ok({ rooms: this.listRooms().filter(link => roomLinkVersion(link) === 2).slice(0, MAX_CLEARED_ROOMS).map(link => link.room_id), username: identity.username_cleared ?? null });
   }

@@ -19,7 +19,8 @@ import { CHAT_REASONS, CHAT_UPHELD_MIN_DAYS, SAFETY_REPORT_REASONS, type ChatRea
  *   2. one SafetyProfile request: answered age, no restriction, the send budgets, and the word filter's answer, which strikes;
  *   3. the meaning check (chat-check.ts) when it can run and the room is not known here as friends (or friends are checked too);
  *   4. one room request: blocks, the same client id answered as stored, the tier's rules (v2/room.ts typedChatPost).
- *   A contact hit or an unsafe answer strikes (one more SafetyProfile request). Refusals carry `details.restricted`
+ *   A contact hit or an unsafe answer strikes (one more SafetyProfile request), as toward a friend or a stranger by the
+ *   room's own answer. Refusals carry `details.restricted`
  *   ({until, reason}) when a restriction is why.
  * - POST /v2/rooms/<id>/chat/ready: the caller's seat reads typed chat (v2/typed-chat.ts), answered with every message they may see.
  * - POST /v2/rooms/<id>/chat/report {schema_version, idempotency_key, message_id, reason}: hidden for the reporter at once,
@@ -97,19 +98,22 @@ export async function routeRoomChat(request: Request, path: string, owner: strin
   const strict = strictHit(said);
   // Every message is checked (friends and strangers), except one the strict filter already refuses to a stranger, so
   // refused messages cannot spend the allowance; an under-13 sender's is always checked (their tier here may be stale).
-  const friends = tiers.get(roomId) === "friends", stranger = !friends;
+  const friends = tiers.get(roomId) === "friends";
   const check = async (): Promise<Moderated> => await moderate(env, said, gate.under13, Date.now());
   const precheck = strict === null || friends || gate.under13;
   let moderated: Moderated = precheck ? await check() : { verdict: "unchecked", meaning: false };
   for (let attempt = 0; ; attempt++) {
-    if (moderated.verdict === "unsafe") refused(await profile.chatHit(owner, clientId, moderated.meaning ? { kind: "meaning", stranger, under13: false } : undefined));
+    // Only an answer for the suspicion record needs the room, which knows whether this is a friend.
+    const unsafe = moderated.verdict === "unsafe";
+    if (unsafe && !moderated.meaning) refused(await profile.chatHit(owner, clientId));
     // Fail closed: no verdict from any layer holds the message (the phone shows its retry toast); quick chat still works.
     // A message not checked up front (strict hit to a stranger) is refused by the room first, or sent back here for its check.
     if (moderated.verdict === "unchecked" && checkRequired(env, gate.under13) && (precheck || attempt > 0)) throw new ApiError(503, "chat_check_unavailable");
-    const sent = await room.typedChatPost(owner, { client_id: clientId, text: said, ...(place ? { place } : {}) }, { under13: gate.under13, strict, checked: moderated.verdict !== "unchecked", checkWanted: !precheck && attempt === 0 && checkRequired(env, gate.under13) }, safetyToken);
+    const sent = await room.typedChatPost(owner, { client_id: clientId, text: said, ...(place ? { place } : {}) }, { under13: gate.under13, strict, checked: moderated.verdict !== "unchecked", checkWanted: !precheck && attempt === 0 && checkRequired(env, gate.under13), unsafe }, safetyToken);
     if (!sent.ok && sent.code === "chat_check_needed" && attempt === 0) { moderated = await check(); continue; }
-    const target = (sent as { target_under13?: boolean }).target_under13 === true;
-    if (!sent.ok && sent.code === "chat_filtered_contact") refused(await profile.chatHit(owner, clientId, { kind: contactKind(said) as SusKind, stranger: (sent as { stranger?: boolean }).stranger !== false, under13: target }));
+    const { target_under13: target, stranger: toStranger } = sent as { target_under13?: boolean; stranger?: boolean }, stranger = toStranger !== false;
+    if (!sent.ok && sent.code === "chat_unsafe") refused(await profile.chatHit(owner, clientId, { kind: "meaning", stranger, under13: false }));
+    if (!sent.ok && sent.code === "chat_filtered_contact") refused(await profile.chatHit(owner, clientId, { kind: contactKind(said) as SusKind, stranger, under13: target === true }));
     const value = unwrap(sent);
     noteTier(roomId, value.tier);
     return json({ schema_version: 1, message: value.message, tier: value.tier });

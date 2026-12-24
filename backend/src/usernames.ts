@@ -36,7 +36,7 @@ export const USERNAME_HOLD_MS = 30 * 24 * 3_600_000;
 /** Changes to a new name allowed in any rolling USERNAME_WINDOW_MS (the display names' limit); capitals alone never count. */
 export const MAX_USERNAME_CHANGES = 5;
 export const USERNAME_WINDOW_MS = 24 * 3_600_000;
-/** Old names held at once; a sixth change in the window lets the oldest hold go early. */
+/** Old names kept at once, held or run out (so erasure finds them all); one more lets the oldest go, early if it must. */
 export const MAX_HELD_USERNAMES = MAX_USERNAME_CHANGES;
 /**
  * A claim younger than this is never checked against its holder's Player: it may be between the index write and
@@ -162,17 +162,22 @@ export function planUsername(fields: UsernameFields & { display_name_locked_unti
   return { ok: true, same: false, index: true };
 }
 
-/** Applies a planned change in place. A new name is counted and the old one held; capitals alone change nothing else. */
-export function applyUsername(fields: UsernameFields, name: string, counted: boolean, now: number): void {
+/**
+ * Applies a planned change in place. A new name is counted and the old one held; capitals alone change nothing else.
+ * Answers the old names it no longer keeps, for the index to let go.
+ */
+export function applyUsername(fields: UsernameFields, name: string, counted: boolean, now: number): string[] {
   const before = fields.username, key = usernameKey(name);
-  let held = (fields.username_held ?? []).filter(entry => entry.until > now && entry.key !== key);
-  if (before !== undefined && usernameKey(before) !== key) held = [...held, { key: usernameKey(before), until: now + USERNAME_HOLD_MS }].slice(-MAX_HELD_USERNAMES);
+  const all = (fields.username_held ?? []).filter(entry => entry.key !== key);
+  if (before !== undefined && usernameKey(before) !== key) all.push({ key: usernameKey(before), until: now + USERNAME_HOLD_MS });
+  const held = all.slice(-MAX_HELD_USERNAMES);
   if (held.length > 0) fields.username_held = held; else delete fields.username_held;
   fields.username = name;
   if (counted) {
     fields.username_changes = [...(fields.username_changes ?? []).filter(at => at > now - USERNAME_WINDOW_MS), now];
     fields.username_sets = Math.min(2, (fields.username_sets ?? 0) + 1);
   }
+  return all.slice(0, -MAX_HELD_USERNAMES).map(entry => entry.key);
 }
 
 /** The operator clear: no username, its key noted in `username_cleared` for the index to retire; old holds stay. */

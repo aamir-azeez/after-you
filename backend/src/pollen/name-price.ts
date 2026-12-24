@@ -68,7 +68,9 @@ export function nextUsernamePriceAfter(fields: { username_sets?: number }, now: 
 /**
  * What one Save on the names page costs (usernames.ts): a new username is priced as one, its display name included;
  * a display name changed alone is priced as a display name (`display` null when it stays). Every rename is priced
- * here and on the phone by display_name_prompt.gd names_price, so a name tag item replaces the price in these two places.
+ * here and on the phone by display_name_prompt.gd names_priced, so a name tag item replaces the price in these two places.
+ * NAME TAGS (train/items): its usernameTagCost and nameTagCost must be charged through this function and names_priced,
+ * with the same choice between them, or an app that pays with tags is shown and charged the wrong thing on the names page.
  */
 export function renameCost(fields: DisplayNameFields & { username_sets?: number }, newUsername: boolean, display: string | null, now: number): number {
   return newUsername ? nextUsernamePrice(fields, now) : display === null ? 0 : namePrice(fields, display, now);

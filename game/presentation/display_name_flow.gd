@@ -144,23 +144,26 @@ func ask_names(parent: Control) -> bool:
 	if _names_missing(): await _ask_and_wait(parent, false)
 	return not _names_missing()
 
-## Home, drawn or with the server's answer just in: the names page once for a
-## player still missing a name, only online and only over a Home with no card.
+## The names page once for a player still missing a name, only online and only while Home is free for a card
+## (Main._home_free_for_card). Main asks every frame, so a busy Home only puts it off.
 func home_offer() -> void:
-	if str(host.get("mode")) != "home" or host.get("application_backgrounded") == true or not Connectivity.shared().online() or prompt_open(): return
-	if host.has_method("_top_modal") and host._top_modal() != null: return
+	if str(host.get("mode")) != "home" or prompt_open(): return
 	var current := scope()
-	if not _names_missing() or DisplayNames.shared().names_asked(current.server, current.owner): return
+	if current.is_empty(): return
+	var names: RefCounted = DisplayNames.shared()
+	if not names.two_names(current.server, current.owner) or names.names_asked(current.server, current.owner): return
+	if not host.has_method("_home_free_for_card") or not host._home_free_for_card() or not Connectivity.shared().online() or not _names_missing(): return
 	var parent: Variant = host.get("ui")
 	if not parent is Control or not parent.is_inside_tree(): return
-	DisplayNames.shared().mark_names_asked(current.server, current.owner)
+	names.mark_names_asked(current.server, current.owner)
 	_open_username(parent, false, null, true)
 
-## Opens the names card when none is up and waits for it to close.
+## Opens the names card when none is up and waits for it to close. A player who has seen the names page is not
+## offered it again on Home.
 func _ask_and_wait(parent: Control, hint_later: bool) -> void:
 	if prompt_open() or not is_instance_valid(parent) or not parent.is_inside_tree(): return
 	var current := scope()
-	DisplayNames.shared().mark_names_asked(current.server, current.owner)
+	if two_names(): DisplayNames.shared().mark_names_asked(current.server, current.owner)
 	_open_username(parent, false, null, hint_later)
 	var modal: Variant = _prompt.get_ref() if _prompt != null else null
 	if modal is Control and modal.has_signal("closed"): await modal.closed
@@ -175,11 +178,7 @@ func username() -> String:
 ## waits for it to close and says true when a username was saved. Closed without one, a toast says why and it is false.
 func require_username(parent: Control) -> bool:
 	if not usernames_on() or not username().is_empty(): return true
-	var shown := not prompt_open() and is_instance_valid(parent) and parent.is_inside_tree()
-	if shown:
-		_open_username(parent, false, null)
-		var modal: Variant = _prompt.get_ref() if _prompt != null else null
-		if modal is Control and modal.has_signal("closed"): await modal.closed
+	await _ask_and_wait(parent, false)
 	var named := not username().is_empty()
 	if not named and host != null and host.has_method("_toast"): host._toast(PlayerCopy.USERNAME_NEEDED)
 	return named
@@ -406,7 +405,7 @@ func _show_chip(made: Control) -> void:
 	if current.is_empty() or not is_instance_valid(made): return
 	var names: RefCounted = DisplayNames.shared()
 	# Where the two are apart the chip shows the display name; the username is the friend code beside it.
-	var held: String = "" if names.two_names(current.server, current.owner) and not names.own_name(current.server, current.owner).is_empty() else names.username(current.server, current.owner)
+	var held: String = "" if names.shows_own_name(current.server, current.owner) else names.username(current.server, current.owner)
 	if not held.is_empty(): made.show_name(held, names.own(current.server, current.owner), true)
 	else: made.show_name(names.own_shown(current.server, current.owner), names.own(current.server, current.owner))
 
