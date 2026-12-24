@@ -20,7 +20,7 @@ extends RefCounted
 ##             rowboats riding a body of water (kit/water_bodies.gd)
 ##   "fireflies": count of drifting lights near the props (dusk looks)
 ##   "firefly_air": [{surface, at [x, z] cm, y cm, spread}]: spots over a floor where the first of those lights hang, lamp high, three each, strayed up to 0.9 by 0.7 m times "spread" (1 if left out)
-##   "talkers": {id: {stage id or "*": {"at": [x, z] cm, "surface", "y" cm, "yaw" degrees}}}: characters who stand in the
+##   "opening" (each stage's wide first view, cooperative_world.gd open_wide), "talkers": {id: {stage id or "*": {"at": [x, z] cm, "surface", "y" cm, "yaw" degrees}}}: characters who stand in the
 ##             level (kit/talker.gd: assets/characters/<id>.glb); a stage left out has none
 ##   "theme":  a content/dressing/themes.gd preset filling every field above
 ##             the file leaves out ("ground" island by island)

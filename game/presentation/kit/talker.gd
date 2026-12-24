@@ -62,13 +62,17 @@ func say(mood: String, seconds: float) -> void:
 	var clip: String = CLIPS.get(mood, mood)
 	_play(clip if _meta.clips.has(clip) else "talk")
 
+## From now on it stands as it is turned (a scene has walked it somewhere).
+func stand() -> void:
+	_yaw = rotation.y
+
 ## Its next moment. Standing still (Reduce motion, a held world) it keeps its first pose and only its face moves.
 func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	_talking = maxf(0.0, _talking - delta)
 	_age += delta
 	var info: Dictionary = _meta.clips[_clip]
 	if _age >= float(info.length) and not bool(info.loop): _play("talk" if _talking > 0.0 else "idle")
-	elif _talking <= 0.0 and _clip == "talk": _play("idle")
+	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop): _play("idle")
 	info = _meta.clips[_clip]
 	if not reduced or not _posed: _player.advance(0.0 if reduced else delta)
 	_posed = true

@@ -98,6 +98,7 @@ func play(then: Callable) -> bool:
 	_mode_before = host.mode
 	host.mode = MODE
 	player.finished.connect(_finished, CONNECT_ONE_SHOT)
+	player.line_due.connect(host.level_talk.scene_line)
 	player.failed.connect(_failed, CONNECT_ONE_SHOT)
 	return true
 

@@ -2017,7 +2017,9 @@ func _glance_at_goal() -> void:
 	_glancing = false
 	if _live_tries != 1 or bool(settings.get("reduced_motion", false)) or not world.has_method("glance_at_goal"): return
 	if not journey.has_method("open_turns") or int(journey.open_turns().get("turn", 0)) not in [1, 2]: return
-	_glancing = float(world.glance_at_goal()) > 0.0
+	# The stage's very first turn opens on the whole of it, where the level has such a view.
+	if int(journey.open_turns().get("turn", 0)) == 1 and world.has_method("open_wide") and float(world.open_wide()) > 0.0: _glancing = true
+	else: _glancing = float(world.glance_at_goal()) > 0.0
 
 func _end_glance() -> void:
 	_glancing = false

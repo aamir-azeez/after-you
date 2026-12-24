@@ -212,7 +212,7 @@ const TONE_WOOD := {"root": 80.36}
 const TONES := {
 	"garden_opened": TONE_READY, "lift_ready": TONE_READY, "ball_home": TONE_READY, "receivers_joined": TONE_READY,
 	"waypoint": TONE_READY, "seed_caught": TONE_CATCH, "item_given": TONE_CATCH, "island_bloomed": TONE_BLOOM,
-	"bell_rung": TONE_BELL, "tower_bell": TONE_BELL, "item_taken": TONE_PICKUP, "item_placed": TONE_PLACED,
+	"bell_rung": TONE_BELL, "tower_bell": TONE_BELL, "school_bell": TONE_BELL, "item_taken": TONE_PICKUP, "item_placed": TONE_PLACED,
 	"goal_lit": TONE_GOAL, "swap_sparkle": TONE_SPARKLE, "ending_clear": TONE_SPARKLE, "bell_wood_chime": TONE_WOOD,
 }
 ## The reunion slide (REUNION) is tonal too: its tonic as a MIDI note.
@@ -388,6 +388,8 @@ const CUES := {
 	# repeats of one cue walk its span (each repeat is the next variant), so a
 	# run of splashes never sounds the same twice and a rewatch sounds the same.
 	"ending_splash": {"clip": SPLASH, "range": Vector2(-1.0, 1.0), "db": -1.0, "fixed": true},
+	# The schoolhouse's bell, rung for show (its ending and its Home keepsake).
+	"school_bell": {"clip": BELL, "range": Vector2(-2.0, 0.0), "voice": "long", "priority": 3, "fixed": true},
 	"ending_stamp": {"clip": STAMP, "range": Vector2(-1.0, 1.0), "db": -2.0, "fixed": true},
 	# The Fog Marsh ending's rocket: the fog lifting (a soft sparkle), the hatch
 	# opening and shutting (its own creak, then a bolt), the engine catching

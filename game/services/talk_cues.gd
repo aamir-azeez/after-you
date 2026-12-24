@@ -4,18 +4,25 @@ extends RefCounted
 ##   "id", "speaker", "mood", "place" ("bubble", "panel" or "big_moment"), "text", "text_without_name" (when "text" uses
 ##   {name}) and "replies" (services/talk_run.gd);
 ##   "on": what sets it off, "stage": only in that stage, "turn": only on that turn of the stage, "after": seconds (for
-##   "still"), "before": an event that makes a "still" line pointless once it has happened, "while": a true flag of the
-##   snapshot ("objective_done") or an action on offer ("action:take"), "hook": what to ask the game for before the line
-##   (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something.
+##   "still"), "before": an event that makes a "still" line pointless once it has happened, "while": "at_goal" (the live
+##   pip stands at the lit goal), a true flag of the snapshot or an action on offer ("action:take"), "hook": what to ask the game for before the line
+##   (presentation/level_talk.gd HOOKS), "needs_answer": said only when that came back with something;
+##   "then": the lines that answer a bubble at once, each a line like any other without an "on".
+## "text" may be a list of pages: one tap each in a full talk, one bubble after another in play ("text_without_name" has as
+## many). read() turns every page into a line of its own, so nothing after it knows about pages.
 ## `on` is "open" (the full talk before the level's very first turn), "done" (the full talk after its ending), "turn" (a live
 ## turn begins), "watch" (the friend's turn starts playing back), "still" (the player has not touched anything for `after`
 ## seconds), "walked" (the first step of a turn), "pad:<id>" (the live pip steps on it), "action:<id>" (that action is on
-## offer, as "action:throw"), "rests:<spot>" (an item is set down at that spot), or any event of the simulation as it is
+## offer, as "action:throw"), "rests:<spot>" (an item is set down at that spot), "scene:<id>" (the ending's "say" step), or any event of the simulation as it is
 ## ("bridge_opened:plank", "dropped:p0").
 ## Each line in play speaks once per visit to the level. This only watches: it never pauses, steps or reads input for the game.
 signal line_due(line: Dictionary)
 const TICK_RATE := 30.0
 const MOVED := 2
+## The moments of a full talk; every other cue is a line in play.
+const FULL := ["open", "done"]
+## Whether the live pip stands at the lit goal, asked only when a line waits for it (the screen's, it has the simulation).
+var at_goal: Callable
 var _cues: Array = []
 var _said: Dictionary = {}
 var _seen: Dictionary = {}
@@ -33,7 +40,38 @@ func setup(lines: Array) -> void:
 ## The lines of a talk file, [] when it does not load.
 static func read(path: String) -> Array:
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(path)) if not path.is_empty() else null
-	return parsed.lines if parsed is Dictionary and parsed.get("lines") is Array else []
+	return pages(parsed.lines) if parsed is Dictionary and parsed.get("lines") is Array else []
+
+## `lines` with every page a line of its own: the first keeps what sets it off, the last keeps the replies.
+static func pages(lines: Array) -> Array:
+	var result: Array = []
+	for line: Dictionary in lines:
+		var texts: Array = line.text if line.get("text") is Array else [line.get("text", "")]
+		var plain: Variant = line.get("text_without_name", "")
+		var parts: Array = []
+		for index in texts.size():
+			var part := line.duplicate()
+			part.erase("replies")
+			part.erase("then")
+			part.text = str(texts[index])
+			if plain is Array: part.text_without_name = str(plain[index]) if index < plain.size() else ""
+			if index > 0:
+				for key: String in ["hook", "needs_answer"]: part.erase(key)
+				part.id = "%s.%d" % [line.get("id", ""), index + 1]
+				part.page_of = line.get("id", "")
+			parts.append(part)
+		if line.has("replies"):
+			parts[-1].replies = line.replies.map(func(reply: Dictionary) -> Dictionary:
+				var picked := reply.duplicate()
+				picked.then = pages(reply.get("then", []))
+				return picked)
+		# In play the first page is the cue and the rest follow it; a full talk is simply one line after another.
+		var follow: Array = pages(line.get("then", []))
+		if str(line.get("on", "open")) in FULL: result.append_array(parts + follow)
+		else:
+			parts[0].then = parts.slice(1) + follow
+			result.append(parts[0])
+	return result
 
 ## The lines of the full talk at `moment` ("open" or "done"), in order.
 func talk(moment: String) -> Array:
@@ -89,6 +127,7 @@ func step(state: Dictionary) -> void:
 		if str(cue.on) == "still" and _still >= int(float(cue.get("after", 3.0)) * TICK_RATE): _try(index, state)
 
 func _holds(what: String, state: Dictionary) -> bool:
+	if what == "at_goal": return at_goal.is_valid() and bool(at_goal.call())
 	return "action:" + _offered == what if what.begins_with("action:") else bool(state.get(what, false))
 
 func _happened(event: String) -> void:

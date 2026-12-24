@@ -59,6 +59,8 @@ signal finished(watched: bool)
 ## A missed prompt's scene has played to its fail step; the scene is already handed back (like stop()).
 ## `slot` is the world slot of the pip that fell in.
 signal failed(slot: String)
+## A "say" step: the talk's line for this moment is due.
+signal line_due(id: String)
 
 var skippable := false
 ## Per role: false when another player steers the pip a hold asks of, so there is no prompt and it acts by itself.
@@ -172,6 +174,10 @@ var _pulled: Dictionary = {}
 var _pulled_was: Dictionary = {}
 ## A pip's kit/fade.gd Fade by role, for a scene that fades it ("fade" poses).
 var _actor_fades: Dictionary = {}
+## What the level itself stands and the scene moves, by prop id ("placed").
+var _placed: Dictionary = {}
+## Where such a node stood before any scene moved it, on the node.
+const REST_META := "ending_rest"
 
 ## Starts `data` in `world`, cast from `snapshot` (the final one shown), with
 ## its tap catcher and caption in `overlay` (a full-screen Control) when given.
@@ -361,6 +367,12 @@ func _fire(from: float, to: float) -> void:
 		if event.kind == "splash":
 			_bursts.append(SplashBurst.start(_root, event.point, float(event.size), reduced_motion))
 			continue
+		if event.kind == "say":
+			line_due.emit(str(event.id))
+			continue
+		if event.kind == "act":
+			if _placed.has(event.id): _placed[event.id].call("say", str(event.act), float(event.time))
+			continue
 		var actor: Node3D = _world.actors[slots[event.who]]
 		match str(event.kind):
 			"hop": actor.play_hop(float(event.time))
@@ -428,6 +440,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var placed: Vector3 = (held.position as Vector3).lerp(_local(holder) + holder.carry_anchor_position() - yaw * (piece.middle * size), settle)
 		var rest_factor := float(_carry_factors.get(id, 1.0))
 		carried[id] = {"position": placed, "scale": lerpf(float(held.scale) * rest_factor, size, settle), "factor": lerpf(rest_factor, factor, settle), "yaw": holder.facing.rotation.y, "settle": settle, "was": held.position}
+	for id: String in _placed: _move_placed(id, now.props[id])
 	for id: String in _props:
 		var prop: Dictionary = now.props[id]
 		var node: Node3D = _props[id]
@@ -507,6 +520,12 @@ func _build_props(specs: Dictionary) -> void:
 		var spec: Dictionary = specs[id]
 		# The level's own set (kit/ending_set.gd): it stands there before the scene and after it, so none is built here.
 		if bool(spec.get("standing", false)): continue
+		if str(spec.shape) == "placed":
+			var node := _standing(spec)
+			if node == null: continue
+			if not node.has_meta(REST_META): node.set_meta(REST_META, node.transform)
+			_placed[id] = node
+			continue
 		if str(spec.shape) == "item":
 			_build_item(id, spec)
 			continue
@@ -637,6 +656,31 @@ func _float(node: Node3D, spec: Dictionary, age: float) -> void:
 	node.position.y += heave
 	node.rotation.x = sin(age * rate * 0.8 + 1.3) * tilt
 	node.rotation.z = sin(age * rate * 0.6) * tilt
+
+## What a "placed" prop names in the level, null when it is not there.
+func _standing(spec: Dictionary) -> Node3D:
+	if spec.has("node"): return _world.find_child(str(spec.node), true, false) as Node3D
+	if spec.has("talker"): return (_world.get("talkers") as Dictionary).get(str(spec.talker)) if _world.get("talkers") is Dictionary else null
+	return _world.call("item_node", str(spec.item)) if _world.has_method("item_node") else null
+
+## Moves it from where it stands: the way in the world's metres, turns and stretch about its own origin.
+func _move_placed(id: String, prop: Dictionary) -> void:
+	var node: Node3D = _placed[id]
+	if not is_instance_valid(node): return
+	var rest: Transform3D = node.get_meta(REST_META)
+	var way: Vector3 = prop.position - (compiled.props[id].start as Vector3)
+	node.position = rest.origin + (node.get_parent() as Node3D).global_basis.inverse() * (_world.global_basis * way)
+	var turned: Basis = prop.basis if prop.posed else Basis(Vector3.UP, float(prop.spin))
+	node.basis = rest.basis * turned * Basis.from_scale((prop.stretch if prop.posed else Vector3.ONE) * float(prop.scale))
+
+## The scene is over: put back, or left as it is when it "stays".
+func _leave_placed() -> void:
+	for id: String in _placed:
+		var node: Node3D = _placed[id]
+		if not is_instance_valid(node): continue
+		if not bool(compiled_specs[id].get("stays", false)): node.transform = node.get_meta(REST_META)
+		elif node.has_method("stand"): node.call("stand")
+	_placed.clear()
 
 ## The real carried item's look (kit/pieces/carried_item.gd) as prop `id`.
 func _build_item(id: String, spec: Dictionary) -> void:
@@ -1139,6 +1183,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 	_hidden_items.clear()
 	for fade: RefCounted in _item_fades.values(): fade.restore()
 	_item_fades.clear()
+	_leave_placed()
 	if is_instance_valid(_root): _root.queue_free()
 	if is_instance_valid(_layer): _layer.queue_free()
 	_props.clear()

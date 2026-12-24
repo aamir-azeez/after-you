@@ -1116,6 +1116,10 @@ func _objective_done() -> bool:
 	if role == "b" and _open_turns(): return _at_goal(active_slot) and _goal_filled()
 	return _objective
 
+## Whether the live pip stands at the lit goal.
+func stands_at_goal() -> bool:
+	return _at_goal(active_slot)
+
 ## Open turns: whether the goal's own part holds: a ball home goal's ball in
 ## its cradle. A bell has none.
 func _goal_filled() -> bool:

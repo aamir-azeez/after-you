@@ -148,6 +148,12 @@ extends RefCounted
 ##            stops there and tells its flow (EndingPlayer.failed), which shows the
 ##            fell-in-the-water card; its Try again plays the scene from the start.
 ##            Nothing of a miss is recorded or sent.
+## Shape "placed" is something the level itself stands, moved by the scene: "node" a named node of the dressing (the
+## schoolhouse's "SchoolBell"), "talker" a character of the dressing's "talkers", or "item" a carried item where it lies. Its
+## "at" is where it stands ([0, 0, 0] and left out), so a step's "to" is metres from there, and turns, tilts and sways go
+## round its own origin. The scene's end puts it back, or leaves it as the scene did with "stays": true (a door that opened).
+## A talker also takes "act" in a prop step: a mood or clip of its own ("walk", "surprised") for "for" seconds.
+##   say:     {"id"}: the talk file's line with "on": "scene:<id>" is said now (presentation/level_talk.gd); none, nothing.
 ## Shape "cloud" (size [radius], "count" puffs, "spread": [x, y, z] half-sizes of
 ## the box they scatter in): soft round puffs that always face the camera, in
 ## "color" (additive when it has a "glow", for a flame). One prop: alpha, scale
@@ -173,9 +179,11 @@ const Floats = preload("res://presentation/kit/floats.gd")
 const Motes = preload("res://presentation/kit/motes.gd")
 
 const ROLES := ["carrier", "other"]
-const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope", "cloud", "dock", "motes"]
+const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope", "cloud", "dock", "motes", "placed"]
+## What a "placed" prop may name: exactly one of them.
+const PLACED := ["node", "talker", "item"]
 const EASES := Motion.EASES
-const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail"]
+const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail", "say"]
 ## The default letterbox bars (see the format above): the slide-in and the slide-out.
 const BARS_IN := 0.7
 const BARS_OUT := 0.8
@@ -215,7 +223,9 @@ static func check(data: Dictionary) -> String:
 		if prop.shape == "model":
 			if not ResourceLoader.exists(str(prop.get("model", ""))) or str(prop.get("part", "")).is_empty() or not prop.get("colors", {}) is Dictionary: return "model prop %s needs a model, a part and colours" % id
 			continue
-		if prop.shape in ["item", "outline"]:
+		if prop.shape == "placed":
+			if PLACED.filter(func(key: String) -> bool: return not str(prop.get(key, "")).is_empty()).size() != 1: return "placed prop %s names one node, talker or item" % id
+		elif prop.shape in ["item", "outline"]:
 			if str(prop.get("style", "")).is_empty(): return "%s prop %s needs a style" % [prop.shape, id]
 		elif prop.shape == "rope":
 			if not _point(prop.get("from")) is Vector3 or not props.has(str(prop.get("to", ""))) or float(prop.get("length", 0.0)) <= 0.0: return "rope prop %s needs from, a to prop and a length" % id
@@ -306,9 +316,10 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 				if step.has(kind) and not step[kind] is Dictionary: return "a prop's %s is a dictionary" % kind
 			if step.has("scale") and float(step.scale) < 0.0: return "a prop's scale is never negative"
 			if bool(props[str(step.id)].get("standing", false)): return "a standing prop is the level's, no step moves it"
+			if step.has("act") and not props[str(step.id)].has("talker"): return "only a talker acts"
 			if step.has("afloat") and not props[str(step.id)].has("floats"): return "only a floating prop is afloat"
 			if step.has("scale") and str(props[str(step.id)].shape) == "item": return "an item keeps the size it is carried at"
-		"mark", "restore":
+		"mark", "restore", "say":
 			if str(step.get("id", "")).is_empty(): return "%s needs an id" % step.do
 		"hold":
 			if str(step.get("id", "")).is_empty() or float(step.get("window", 0.0)) <= 0.0: return "a hold needs an id and a window"
@@ -468,10 +479,16 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				var cue := str(step.cue)
 				var repeats: int = compiled.events.filter(func(event: Dictionary) -> bool: return event.kind == "sound" and event.cue == cue).size()
 				compiled.events.append({"at": cursor, "kind": "sound", "cue": cue, "variant": int(step.get("variant", repeats))})
+			"say":
+				compiled.events.append({"at": cursor, "kind": "say", "id": str(step.id)})
 			"splash":
 				compiled.events.append({"at": cursor, "kind": "splash", "point": origin + _point(step.at), "size": float(step.size)})
 			"prop":
 				var prop: Dictionary = props[step.id]
+				if step.has("act"):
+					var acts := float(step.get("for", maxf(time, 2.0)))
+					compiled.events.append({"at": cursor, "kind": "act", "id": str(step.id), "act": str(step.act), "time": acts})
+					ends = maxf(ends, cursor + acts)
 				if step.has("show"): prop.shows.append([cursor, bool(step.show)])
 				if step.has("afloat"): prop.afloats.append([cursor, bool(step.afloat)])
 				if step.has("alpha"): _append(prop.alphas, {"at": cursor, "time": time, "ease": ease, "arc": 0.0, "to": float(step.alpha)}, _track(prop.alphas, prop.start_alpha, cursor))

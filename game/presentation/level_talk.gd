@@ -50,6 +50,7 @@ func _init(screen: Node) -> void:
 func setup() -> void:
 	var path := Registry.talk(host.chapter_key)
 	if path.is_empty() or host.online_session != null or host._hard_on(): return
+	cues.at_goal = func() -> bool: return host.sim != null and host.sim.has_method("stands_at_goal") and host.sim.stands_at_goal()
 	cues.setup(TalkCues.read(path))
 
 # --- What the screen tells it ---------------------------------------------
@@ -108,8 +109,15 @@ func checked_name() -> String:
 # --- Lines in play ---------------------------------------------------------
 
 func _due(line: Dictionary) -> void:
-	line_due.emit(line)
-	_queue.append(line)
+	for next: Dictionary in [line] + line.get("then", []):
+		line_due.emit(next)
+		_queue.append(next)
+
+## A moment of the ending: its line ("on": "scene:<id>"), said at once over the scene. The scene's own times space them.
+func scene_line(id: String) -> void:
+	for line: Dictionary in cues.talk("scene:" + id):
+		line_due.emit(line)
+		_bubble(line)
 
 ## Where a line's speaker stands: a pip, or a character the world placed (world.talkers).
 func speaker(id: String) -> Node3D:
@@ -136,9 +144,9 @@ func _say(who: String, text: String, mood: String, seconds: float, layer: Contro
 	_bubbles.avoid = host.play_chat.controls_in_the_way
 	_bubbles.show_over(figure, "talk", str(COLORS.get(who, figure.get_meta("talk_color", ""))), text, seconds)
 
-## In play the bubbles hang on the HUD like a chat line: they take no touch.
+## In play the bubbles hang on the HUD like a chat line: they take no touch. A scene hides the HUD and draws on the overlay.
 func _play_layer() -> Control:
-	return host.hud
+	return host.hud if host.hud.visible else host.overlay
 
 # --- The full talks --------------------------------------------------------
 

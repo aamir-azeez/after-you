@@ -46,6 +46,7 @@ const DATA := {
 	"block_source": ["res://core/journey/pip_school_catalog.gd", "source"],
 	"dressing": "res://content/dressing/pip_school.gd",
 	"water": "res://content/water/pip_school.gd",
+	"ending": "pip_school",
 	"piece_styles": {"stones": "stones", "stump": "stump", "bench": "bench", "far-ring-pedestal": "pedestal"},
 	"thumbnail": "res://assets/chapter_thumbnails/pip-school.png",
 	"keepsakes": [
@@ -57,13 +58,13 @@ const DATA := {
 	# The chapter's keepsake on Home (presentation/keepsakes/).
 	"home_keepsake": {
 		"builder": "res://presentation/keepsakes/pip_school.gd",
-		"island": "right",
-		"slot": [0.0, 0.0],
+		"island": "tide",
+		"slot": [1.75, 0.2],
 		"copy": {
 			"name": PlayerCopy.PIP_SCHOOL_KEEPSAKE_NAME,
 			"action": PlayerCopy.PIP_SCHOOL_KEEPSAKE_ACTION,
 		},
-		"sounds": {"base": "bell_rung"},
+		"sounds": {"base": "school_bell"},
 	},
 	"server": {"flag": "PIP_SCHOOL_CHAPTER_ENABLED", "max_branches": 7},
 }

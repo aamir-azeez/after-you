@@ -62,6 +62,11 @@ func _cues() -> void:
 	cues.turn_began(_state())
 	_same(said.count("hi"), 1, "No line speaks twice")
 	_same(cues.talk("done").map(func(line: Dictionary) -> String: return line.id), ["bye"], "A full talk is its moment's lines")
+	var paged: Array = TalkCues.pages([{"id": "a", "on": "open", "hook": "ask", "needs_answer": true, "text": ["1 {name}", "2"], "text_without_name": ["1", "2"], "replies": [{"text": "x", "then": [{"id": "r", "text": ["3", "4"]}]}]},
+		{"id": "b", "on": "turn", "text": ["5", "6"], "then": [{"id": "c", "text": "7"}]}])
+	_same(paged.map(func(line: Dictionary) -> String: return line.id), ["a", "a.2", "b"], "Every page of a full talk is a line of its own")
+	_check(paged[0].has("hook") and not paged[0].has("replies") and paged[0].text_without_name == "1" and not paged[1].has("hook") and paged[1].replies[0].then.size() == 2, "The first page keeps the hook and the last the replies")
+	_same(paged[2].then.map(func(line: Dictionary) -> String: return line.text), ["6", "7"], "In play the other pages and the answers follow the cue")
 	_same(TalkCues.words(hi, "Sam"), "Hi Sam", "A line can use the player's name")
 	_same(TalkCues.words(hi, ""), "Hi", "Without a name the line has its own words")
 
@@ -168,7 +173,7 @@ func _tap(screen: Node) -> void:
 ## Taps a full talk through, taking the first reply of every question.
 func _talk_through(screen: Node) -> int:
 	var taps := 0
-	while screen.level_talk.talking() and taps < 40:
+	while screen.level_talk.talking() and taps < 60:
 		taps += 1
 		var row: Node = screen.level_talk._layer.get_node_or_null("TalkReplies")
 		if row != null and not row.is_queued_for_deletion(): (row.get_child(0) as Button).pressed.emit()
@@ -209,6 +214,11 @@ func _played(key: String) -> void:
 	for bubble: Node in screen.hud.find_children("ChatBubble*", "Control", true, false):
 		_check((bubble as Control).mouse_filter == Control.MOUSE_FILTER_IGNORE, "%s: a bubble takes no touch" % key)
 	_check(screen.journey.chapter_complete(), "%s: played to its end" % key)
+	# The level's ending plays first, whole, with its own line in it.
+	for _frame in range(3000):
+		if not screen.ending_flow.playing(): break
+		screen.ending_flow._player.advance(1.0 / 30.0)
+	for line: Dictionary in screen.level_talk.cues.talk("scene:dong"): _check(line.id in said, "%s: the ending says %s" % [key, line.id])
 	_talk_through(screen)
 	_check(screen.mode == "complete" and screen.overlay.visible, "%s: the end card follows the closing talk" % key)
 	await _close(screen)

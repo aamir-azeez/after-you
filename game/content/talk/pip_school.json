@@ -6,7 +6,10 @@
    "speaker": "elder",
    "mood": "joy",
    "place": "panel",
-   "text": "Hello. I'm Elder Cane. Am I late? I left yesterday."
+   "text": [
+    "There you are. I'm Elder Cane. Am I late?",
+    "I left yesterday."
+   ]
   },
   {
    "id": "name_question",
@@ -24,24 +27,70 @@
    "speaker": "elder",
    "mood": "joy",
    "place": "panel",
-   "text": "{name}, my lunch is a long way from my bench.",
-   "text_without_name": "My lunch is a long way from my bench."
+   "text": "{name}. Good. I'll try to hang on to that.",
+   "text_without_name": "I'll call you \"you\" for now. You look like one."
   },
   {
-   "id": "skip_offer",
+   "id": "after_name_2",
+   "on": "open",
+   "speaker": "elder",
+   "mood": "thinking",
+   "place": "panel",
+   "text": [
+    "My lunch is over there. My bench is over there.",
+    "That's the trouble with over there. There's two of them."
+   ]
+  },
+  {
+   "id": "start",
    "on": "open",
    "speaker": "elder",
    "mood": "normal",
    "place": "panel",
-   "text": "Got time for Pip School before lunch?",
+   "text": "Got time for a bit of Pip School? It's mostly walking about.",
    "replies": [
     {
      "text": "Let's start school!",
      "then": [
       {
+       "id": "start.1",
        "speaker": "elder",
        "mood": "joy",
-       "text": "Off you go. I'll catch up."
+       "place": "panel",
+       "text": [
+        "Off you go, then. I'll be right behind you.",
+        "Quite a long way right behind you."
+       ]
+      }
+     ]
+    },
+    {
+     "text": "What do we learn?",
+     "then": [
+      {
+       "id": "start.2",
+       "speaker": "elder",
+       "mood": "thinking",
+       "place": "panel",
+       "text": [
+        "How to be in two places at once.",
+        "I've never managed it. Some days I can barely do one."
+       ]
+      }
+     ]
+    },
+    {
+     "text": "Are you a turtle?",
+     "then": [
+      {
+       "id": "start.3",
+       "speaker": "elder",
+       "mood": "normal",
+       "place": "panel",
+       "text": [
+        "Tortoise. Turtles swim.",
+        "People are always hoping I'm the other one."
+       ]
       }
      ]
     },
@@ -50,8 +99,10 @@
      "does": "leave",
      "then": [
       {
+       "id": "start.4",
        "speaker": "elder",
        "mood": "normal",
+       "place": "panel",
        "text": "I'll be right here, {name}. I usually am.",
        "text_without_name": "I'll be right here. I usually am."
       }
@@ -70,29 +121,38 @@
    "mood": "normal",
    "place": "bubble",
    "text": "Drag to walk, {name}.",
-   "text_without_name": "Drag your finger to walk."
+   "text_without_name": "Drag to walk. I'm good at watching."
   },
   {
    "id": "finish",
    "on": "still",
    "stage": "first-walk",
    "turn": 1,
-   "after": 2.0,
-   "while": "can_commit",
+   "after": 1.5,
+   "while": "at_goal",
    "speaker": "elder",
    "mood": "normal",
    "place": "bubble",
-   "text": "Tap Finish when you're ready."
+   "text": "Tap Finish. I love that word."
   },
   {
-   "id": "replay",
+   "id": "two_of_you",
    "on": "turn",
    "stage": "first-walk",
    "turn": 2,
    "speaker": "elder",
    "mood": "thinking",
    "place": "bubble",
-   "text": "Two of you. Which one do I mark late?"
+   "text": "Two of you. Which one do I mark late?",
+   "then": [
+    {
+     "id": "two_of_you_2",
+     "speaker": "blue",
+     "mood": "surprised",
+     "place": "bubble",
+     "text": "Is that how you walk?"
+    }
+   ]
   },
   {
    "id": "plate",
@@ -104,7 +164,7 @@
    "speaker": "elder",
    "mood": "thinking",
    "place": "bubble",
-   "text": "Stand on that plate a moment."
+   "text": "Stand on that board a moment. I would."
   },
   {
    "id": "plank",
@@ -114,7 +174,30 @@
    "speaker": "orange",
    "mood": "normal",
    "place": "bubble",
-   "text": "I've got an itch. Be quick."
+   "text": "I've got an itch. Be quick.",
+   "then": [
+    {
+     "id": "plank_2",
+     "speaker": "blue",
+     "mood": "surprised",
+     "place": "bubble",
+     "text": "Where?"
+    },
+    {
+     "id": "plank_3",
+     "speaker": "orange",
+     "mood": "sad",
+     "place": "bubble",
+     "text": "Behind my leaf."
+    },
+    {
+     "id": "plank_4",
+     "speaker": "blue",
+     "mood": "normal",
+     "place": "bubble",
+     "text": "I'll be very quick."
+    }
+   ]
   },
   {
    "id": "lunch",
@@ -136,7 +219,25 @@
    "speaker": "elder",
    "mood": "normal",
    "place": "bubble",
-   "text": "Try the action button."
+   "text": "Try the action button. I never have."
+  },
+  {
+   "id": "heavy",
+   "on": "item_taken:basket",
+   "stage": "hands-full",
+   "speaker": "orange",
+   "mood": "surprised",
+   "place": "bubble",
+   "text": "It weighs a ton! Is this all for you?",
+   "then": [
+    {
+     "id": "heavy_2",
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "bubble",
+     "text": "Lovely weather, isn't it?"
+    }
+   ]
   },
   {
    "id": "throw",
@@ -146,6 +247,15 @@
    "mood": "surprised",
    "place": "bubble",
    "text": "Just how gently can you throw my lunch?"
+  },
+  {
+   "id": "lands",
+   "on": "item_landed:basket",
+   "stage": "hands-full",
+   "speaker": "elder",
+   "mood": "thinking",
+   "place": "bubble",
+   "text": "Bump. Bump. That'll be the pudding."
   },
   {
    "id": "drop",
@@ -171,58 +281,222 @@
    "on": "rests:bench",
    "stage": "the-school-bell",
    "speaker": "elder",
-   "mood": "normal",
+   "mood": "joy",
    "place": "bubble",
-   "text": "I always eat at the far end. Quieter."
+   "text": "Ah. Now, would you two like to…"
   },
   {
-   "id": "lunch_spot",
+   "id": "dong",
+   "on": "scene:dong",
+   "speaker": "elder",
+   "mood": "surprised",
+   "place": "big_moment",
+   "text": "DONG."
+  },
+  {
+   "id": "bell",
+   "on": "done",
+   "speaker": "orange",
+   "mood": "sad",
+   "place": "panel",
+   "text": "Sorry, sir. Was that right in your ear?"
+  },
+  {
+   "id": "bell_2",
+   "on": "done",
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "panel",
+   "text": "Both of them. Very even. Well done."
+  },
+  {
+   "id": "bell_3",
    "on": "done",
    "speaker": "elder",
    "mood": "thinking",
    "place": "panel",
-   "text": "Where can I eat and still hear myself chew?",
+   "text": [
+    "Every day since spring. The second I lift this lid,",
+    "somebody rings a bell."
+   ]
+  },
+  {
+   "id": "bell_4",
+   "on": "done",
+   "speaker": "blue",
+   "mood": "surprised",
+   "place": "panel",
+   "text": "Every DAY? Who?"
+  },
+  {
+   "id": "bell_5",
+   "on": "done",
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "panel",
+   "text": "I hoped you might have seen. You're always standing right there."
+  },
+  {
+   "id": "bell_6",
+   "on": "done",
+   "speaker": "orange",
+   "mood": "sad",
+   "place": "panel",
+   "text": [
+    "We never see anyone, sir.",
+    "We're always too busy ringing the bell."
+   ]
+  },
+  {
+   "id": "bell_7",
+   "on": "done",
+   "speaker": "elder",
+   "mood": "thinking",
+   "place": "panel",
+   "text": "…"
+  },
+  {
+   "id": "bell_8",
+   "on": "done",
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "panel",
+   "text": "Yes.",
    "replies": [
     {
-     "text": "We'll find a spot!",
+     "text": "We'll catch them, sir!",
      "then": [
       {
-       "speaker": "blue",
-       "mood": "joy",
-       "text": "I'll check there's room for your shell."
+       "id": "bell.1",
+       "speaker": "elder",
+       "mood": "normal",
+       "place": "panel",
+       "text": "I'm sure you will. You're always so close."
       }
      ]
     },
     {
-     "text": "How far can you walk?",
+     "text": "Could it be us?",
      "then": [
       {
+       "id": "bell.2",
+       "speaker": "blue",
+       "mood": "surprised",
+       "place": "panel",
+       "text": [
+        "US? We ring the LUNCH bell.",
+        "He means the one that goes off when he opens his lunch."
+       ]
+      },
+      {
+       "id": "bell.2_2",
+       "speaker": "elder",
+       "mood": "normal",
+       "place": "panel",
+       "text": "Who indeed."
+      }
+     ]
+    },
+    {
+     "text": "Is it a ghost?",
+     "then": [
+      {
+       "id": "bell.3",
        "speaker": "elder",
        "mood": "thinking",
-       "text": "Miles, {name}. Which day is lunch?",
-       "text_without_name": "Oh, miles. Which day is lunch?"
+       "place": "panel",
+       "text": "Two ghosts, I think. Quite short."
+      }
+     ]
+    },
+    {
+     "text": "What were you saying?",
+     "then": [
+      {
+       "id": "bell.4",
+       "speaker": "elder",
+       "mood": "sad",
+       "place": "panel",
+       "text": [
+        "Oh, before the bell? It's gone now.",
+        "It was a nice one, too."
+       ]
       }
      ]
     }
    ]
   },
   {
-   "id": "whistles",
+   "id": "bell_9",
    "on": "done",
-   "hook": "give_hint_items",
+   "speaker": "blue",
+   "mood": "joy",
+   "place": "panel",
+   "text": [
+    "Right. We catch whoever it is.",
+    "And we find you a lunch spot with no bells at all."
+   ]
+  },
+  {
+   "id": "loft",
+   "on": "done",
    "speaker": "elder",
    "mood": "joy",
    "place": "panel",
-   "text": "Take a few whistles, {name}.",
-   "text_without_name": "Here are a few whistles for you to keep."
+   "text": [
+    "There's a very quiet loft, {name}.",
+    "It's a long way off. Take your time."
+   ],
+   "text_without_name": [
+    "There's a very quiet loft I know.",
+    "It's a long way off. Take your time."
+   ]
   },
   {
-   "id": "call",
+   "id": "loft_2",
    "on": "done",
    "speaker": "elder",
    "mood": "normal",
    "place": "panel",
-   "text": "Stuck? Use one to call me. I'd better set off now."
+   "text": [
+    "Take these whistles. Blow one and I can hear you,",
+    "and you can hear me.",
+    "If you're stuck, I'll tell you what I can remember."
+   ],
+   "hook": "give_hint_items",
+   "needs_answer": true
+  },
+  {
+   "id": "goodbye",
+   "on": "done",
+   "speaker": "orange",
+   "mood": "joy",
+   "place": "panel",
+   "text": "We'll call you the minute it's quiet!"
+  },
+  {
+   "id": "goodbye_2",
+   "on": "done",
+   "speaker": "elder",
+   "mood": "normal",
+   "place": "panel",
+   "text": "Every minute. Lovely. I'd better set off now."
+  },
+  {
+   "id": "goodbye_3",
+   "on": "done",
+   "speaker": "orange",
+   "mood": "thinking",
+   "place": "panel",
+   "text": "He's sat down."
+  },
+  {
+   "id": "goodbye_4",
+   "on": "done",
+   "speaker": "blue",
+   "mood": "normal",
+   "place": "panel",
+   "text": "That might be the first bit."
   }
  ]
 }

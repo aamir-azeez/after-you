@@ -64,7 +64,10 @@ func hook_answered(answer: String) -> void:
 	if not running or _waiting.is_empty(): return
 	_waiting = ""
 	var asked: Dictionary = _left.pop_front()
-	if not asked.has("text") or (bool(asked.get("needs_answer", false)) and answer.is_empty()): _next()
+	if not asked.has("text") or (bool(asked.get("needs_answer", false)) and answer.is_empty()):
+		# Its other pages go with it.
+		while not _left.is_empty() and _left[0].has("page_of") and _left[0].page_of == asked.get("id"): _left.pop_front()
+		_next()
 	else: _show(asked)
 
 func pause() -> void:
