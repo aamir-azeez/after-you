@@ -127,6 +127,16 @@ func turn_began(state: Dictionary) -> void:
 	rest(state)
 	raise("turn", str(state.get("stage_id", "")), int(state.get("turn_number", 1)))
 
+## A turn goes on from its middle (a saved one, or after a replay was watched): nothing starts, and only what changes from
+## here is news.
+func goes_on(state: Dictionary) -> void:
+	if not active(): return
+	rest(state)
+	var stage := str(state.get("stage_id", ""))
+	if stage != _stage: _seen = {}
+	_stage = stage
+	_turn = int(state.get("turn_number", 1))
+
 ## What already is as a turn (played or watched) starts, so only what changes from here is news.
 func rest(state: Dictionary) -> void:
 	_still = 0

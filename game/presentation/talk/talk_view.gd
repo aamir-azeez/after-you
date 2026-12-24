@@ -65,6 +65,7 @@ func open(make: Callable, buttons: Array[Button]) -> void:
 	add_child(_box)
 	_box.add_child(moment)
 	_box.add_child(panel)
+	_bubble_more.reduced = reduced
 	_box.add_child(_bubble_more)
 	_bubble_more.position = Vector2(1440, 676)
 	panel.answers.picked.connect(_picked)

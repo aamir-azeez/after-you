@@ -72,6 +72,7 @@ func ask(replies: Array) -> void:
 	answers.ask(replies)
 
 func wait_for_tap(on: bool) -> void:
+	_more.reduced = reduced
 	_more.visible = on
 
 func close() -> void:
