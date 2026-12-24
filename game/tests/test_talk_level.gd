@@ -5,6 +5,7 @@ extends SceneTree
 const Preview = preload("res://relay_preview.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const LevelTalk = preload("res://presentation/level_talk.gd")
 const TalkScript = preload("res://services/talk_script.gd")
 const Witness = preload("res://tests/first_steps_v2_witness.gd")
@@ -123,8 +124,10 @@ func _left_and_paused() -> void:
 	await _run_until(screen, func() -> bool: return talk.view == null, false)
 	_same([screen.mode, screen.running, int(screen.sim.tick)], ["play", true, 0], "and the turn starts, none of its time gone")
 	await _close(screen)
+	Snapshots.release_cached()
 	screen = await _open("left")
 	_same(screen.mode, "ready", "A skipped talk stays skipped")
+	_check(Snapshots.cached_count() + Snapshots.pending() >= 2, "Both pips are drawn for their stickers as the level loads, with no talk open")
 	await _close(screen)
 
 ## Whoever holds the phone is "orange" and gets the answers, in the blue pip too, unless a picture says which pip it was.

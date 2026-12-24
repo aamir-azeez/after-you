@@ -158,10 +158,14 @@ func _pip(slot: String, look: String) -> Texture2D:
 	if _frames.has(id): return _frames[id]
 	var pip: Node3D = pips.call(slot) if pips.is_valid() else null
 	if pip == null: return null
-	var stance := Cast.stance(look, str(tempers.get(slot, "")))
-	var made := Snapshots.request(Cast.PIP_COLOURS[slot], pip.outfit(), PIP_SIZE, deg_to_rad(stance.yaw), _pip_drawn.bind(id), PipOutfit.STUDIO, stance.face, PIP_FOV, true)
+	var made := pip_picture(pip, slot, look, str(tempers.get(slot, "")), _pip_drawn.bind(id))
 	if made != null: _frames[id] = made
 	return _frames.get(id)
+
+## `pip`'s drawing for `slot` in a mood: at once when it is drawn already, else null and `done` is told.
+static func pip_picture(pip: Node3D, slot: String, look: String, temper: String, done: Callable) -> Texture2D:
+	var stance := Cast.stance(look, temper)
+	return Snapshots.request(Cast.PIP_COLOURS[slot], pip.outfit(), PIP_SIZE, deg_to_rad(stance.yaw), done, PipOutfit.STUDIO, stance.face, PIP_FOV, true)
 
 ## A pip's picture came. A method, so a sticker that is gone by then is simply not told.
 func _pip_drawn(_key: String, texture: Texture2D, id: String) -> void:

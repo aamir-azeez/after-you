@@ -103,6 +103,19 @@ func setup() -> void:
 	cues.setup(lines)
 	if "talk_cast" in host.world: host.world.talk_cast = level.get("cast", {})
 	for look: Array in _looks(lines): Sticker.ask(stock, look[0], look[1])
+	warm()
+
+## Has both pips drawn for their stickers while the level loads, as soon as they are in the world: the very first drawing of
+## a pip can take long enough to stop a talk in the middle of its first line.
+func warm() -> void:
+	if not cues.active() or host.world.actors.is_empty(): return
+	_cast()
+	for slot: String in Cast.PIP_COLOURS:
+		if _pip(slot) != null: Sticker.pip_picture(_pip(slot), slot, "normal", str(_tempers.get(slot, "")), _warmed)
+
+## The picture is kept by kit/pip_snapshots.gd for whoever asks next.
+func _warmed(_key: String, _texture: Texture2D) -> void:
+	pass
 
 func _talk_due(id: String) -> void:
 	_hold_for([id], Callable())

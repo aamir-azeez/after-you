@@ -568,6 +568,7 @@ func _build_world_staged() -> void:
 		# replays the partner's turn): the same setup the card would run.
 		_start_opening_turn()
 		await world.build_staged(definition, staged_build_usec, _opening_stage_id())
+		level_talk.warm()
 		# A Home warm-up of this stage would only build it again (world_prewarm.gd).
 		var built: Variant = world.get("_built_stage_id")
 		if built is String and not _leaving and not _leave_after_build: WorldPrewarm.note_built(chapter_key, built)
