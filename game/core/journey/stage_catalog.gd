@@ -15,6 +15,8 @@ const TheFallsCatalog = preload("res://core/journey/the_falls_catalog.gd")
 const FogMarshCatalog = preload("res://core/journey/fog_marsh_catalog.gd")
 const TheWishingWellV2Catalog = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
 const SleepingLighthouseV3Catalog = preload("res://core/journey/sleeping_lighthouse_v3_catalog.gd")
+## The space levels, by slot; none in a player's build.
+const Space = preload("res://content/space/levels.gd")
 const KEYS := ["long-way-home@3","long-way-home@4","turn-of-the-tide@3","conservatory@2","conservatory@3","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3"]
 
 ## Every chapter's definition as it plays: its catalog's, with the hand
@@ -35,11 +37,7 @@ static func _authored(key: String) -> Dictionary:
 		"fog-marsh@1": return FogMarshCatalog.definition()
 		"the-wishing-well@2": return TheWishingWellV2Catalog.definition()
 		"sleeping-lighthouse@3": return SleepingLighthouseV3Catalog.definition()
-	return test_levels[key].call() if test_levels.has(key) else {}
-
-## Key -> its definition's Callable: levels only a test or a probe puts in
-## (tests/low_gravity/level.gd). Always empty in the game.
-static var test_levels: Dictionary = {}
+	return Space.definition(key)
 
 ## A definition is checked against its own id@version.
 static func known(value: Dictionary) -> bool:

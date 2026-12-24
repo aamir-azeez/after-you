@@ -1,0 +1,122 @@
+extends RefCounted
+## The space levels: one slot each, level_01.gd to level_12.gd in this folder. A slot's level is there once its file is,
+## and gone once it is deleted; nothing else names it. Its key is space-<slot>@1, its scene level_<slot>.tscn.
+##
+## A level file gives (content/space/level_01.gd is the pattern):
+##   const TITLE, SUMMARY, COMPLETION   its words
+##   const STAGES := {stage id: {"title", "hint_a", "hint_b"}}
+##   const PIECES := {piece id: style}  (optional, content/dressing/prop_styles.gd)
+##   static func source() -> Dictionary the level in puzzle blocks (core/blocks/stage_blocks.gd); "gravity" is "low" unless it says otherwise
+##   static var DATA := Kit.dressing({...})  its scenery (content/space/kit.gd)
+##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
+##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
+##   const WORLD, THUMBNAIL             (optional) its own world or picture
+##
+## They are offered only when content/chapters/space.gd is released, as the test build makes it. The editor (tests and
+## tools) opens them by key all the same; a player's build never loads one.
+const SWITCH = preload("res://content/chapters/space.gd")
+const Kit = preload("res://content/space/kit.gd")
+const Solid = preload("res://core/solid_footprint.gd")
+const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
+const PiecesRules = preload("res://core/physical/pieces_rules.gd")
+const SLOTS := 12
+const PREFIX := "space-"
+const FILE := "res://content/space/level_%02d.gd"
+const TURN_CAP := 10
+
+static var _lock := Mutex.new()
+static var _definitions: Dictionary = {}
+
+static func released() -> bool: return bool(SWITCH.DATA.released)
+
+## Every slot with a level in it; none in a player's build.
+static func keys() -> Array[String]:
+	var found: Array[String] = []
+	if not released() and not OS.has_feature("editor"): return found
+	for slot in range(1, SLOTS + 1):
+		if ResourceLoader.exists(FILE % slot): found.append("%s%02d@1" % [PREFIX, slot])
+	return found
+
+## The ones the chapter lists show.
+static func offered() -> Array[String]:
+	return keys() if released() else ([] as Array[String])
+
+static func has(key: String) -> bool:
+	return key.begins_with(PREFIX) and key in keys()
+
+static func file(key: String) -> Script:
+	return load(FILE % int(key.get_slice("@", 0).trim_prefix(PREFIX)))
+
+static func _own(key: String, name: String, otherwise: Variant) -> Variant:
+	return file(key).get_script_constant_map().get(name, otherwise)
+
+## The chapter descriptor (content/chapters/index.gd) of `key`, its optional fields for the index to fill.
+static func descriptor(key: String) -> Dictionary:
+	var slot := int(key.get_slice("@", 0).trim_prefix(PREFIX))
+	return {
+		"key": key, "family": "journey", "released": released(),
+		"definition": ["res://content/space/levels.gd", "definition", key], "block_source": ["res://content/space/levels.gd", "source", key],
+		"world": _own(key, "WORLD", "res://presentation/space_world.gd"), "scene": "res://content/space/level_%02d.tscn" % slot,
+		"local_path": "user://space-%02d-v1.json" % slot,
+		"copy": {"title": _own(key, "TITLE", ""), "summary": _own(key, "SUMMARY", ""), "completion": _own(key, "COMPLETION", "")},
+		"stage_copy": _own(key, "STAGES", {}), "piece_styles": _own(key, "PIECES", {}).duplicate(),
+		"thumbnail": _own(key, "THUMBNAIL", "res://assets/chapter_thumbnails/space.png"),
+		"dressing": FILE % slot, "server": {"flag": "", "max_branches": 7},
+		"letter": {"stamp": "daisy", "address": [_own(key, "TITLE", ""), "Space"], "postmark": "Space", "signoff": "See you soon"},
+	}
+
+## The level as its file writes it, with what every space level shares.
+static func source(key: String) -> Dictionary:
+	var level: Dictionary = file(key).source()
+	level.merge({"schema_version": 7, "simulation_version": 9, "id": key.get_slice("@", 0), "version": 1, "premium": false, "closing_ticks": 30,
+		"turn_limits": {"a_ticks": 2730, "b_ticks": 2730}, "props": [], "drops": [], "items": [], "item_spots": [], "bridges": [], "stairs": [], "obstacles": []})
+	for index in range(level.stages.size()):
+		for block: Dictionary in level.stages[index].get("blocks", []):
+			if block.block == "ring_bell": level.stages[index].merge({"receiver_route_cm": [block.at.duplicate()]})
+		level.stages[index].merge({"version": 1, "first_player_slot": "p0" if index % 2 == 0 else "p1", "kind": "route_endpoint", "controls": [], "levers": [], "pressure_pads": [],
+			"ball_pads": [], "gates": [], "entry_latch_routes": [], "source_policy": {"kind": "route_endpoint", "when": {}}, "receiver_action_ticks": 2, "throws": []})
+	return level
+
+static func definition(key: String) -> Dictionary:
+	if not has(key): return {}
+	_lock.lock()
+	if not _definitions.has(key): _definitions[key] = _definition(key)
+	var made: Dictionary = _definitions[key].duplicate(true)
+	_lock.unlock()
+	return made
+
+static func _definition(key: String) -> Dictionary:
+	var made := source(key)
+	var gravity: Variant = made.get("gravity", "low")
+	made.erase("gravity")
+	var caps: Dictionary = {}
+	for stage: Dictionary in made.stages: caps[str(stage.id)] = TURN_CAP
+	var level := PiecesRules.pin(StageBlocks.expand(made), caps)
+	level["gravity"] = gravity
+	var data: Dictionary = file(key).DATA
+	for stage: Dictionary in level.stages: stage["scenery"] = Solid.scenery(Kit.standing(data, str(stage.id)) + _rock_posts(level, stage, _own(key, "PIECES", {})))
+	return level
+
+static func _rock_posts(level: Dictionary, stage: Dictionary, pieces: Dictionary) -> Array:
+	var found: Array = []
+	for platform: Dictionary in stage.get("platforms", []):
+		if str(pieces.get(str(platform.id), "")) != "rock": continue
+		var high: Dictionary = {}
+		for bridge: Dictionary in level.bridges:
+			if str(bridge.id) in platform.stops and (high.is_empty() or int(bridge.height_cm) > int(high.height_cm)): high = bridge
+		var rect: Array = high.rect_cm
+		var floor_id := ""
+		var toward := -1
+		for island: Dictionary in level.islands:
+			if str(island.id) not in [str(high.from_surface), str(high.to_surface)] or int(island.height_cm) != int(high.height_cm): continue
+			floor_id = str(island.id)
+			toward = -1 if int(island.rect_cm[3]) <= int(rect[1]) else 1
+		var side := -1
+		for pad: Dictionary in stage.pressure_pads:
+			for gate: Dictionary in stage.gates:
+				if str(gate.route_id) == str(high.id) and str(pad.id) in JSON.stringify(gate.get("when", {})) and int(pad.position_cm[0]) * 2 > int(rect[0]) + int(rect[2]): side = 1
+		if not floor_id.is_empty(): found.append(Kit.rock_post(rect, floor_id, side, toward))
+	return found
+
+static func route(key: String) -> Dictionary: return _own(key, "ROUTE", {})
+static func boosts(key: String) -> Array: return _own(key, "BOOSTS", [])

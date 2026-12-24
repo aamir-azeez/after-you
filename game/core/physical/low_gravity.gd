@@ -1,7 +1,7 @@
 extends RefCounted
 ## Low gravity (space levels): one data value, and a jump.
 ##
-## A level opts in with "gravity": {"percent": p, "jump": true}. Without the field nothing here runs and
+## A level opts in with "gravity": "low" (KINDS), or its own {"percent": p, "jump": true}. Without the field nothing here runs and
 ## every state, hash and recording is as it was. `percent` is the level's gravity as a share of the ground's:
 ## the stepping stone hop (hop_path.gd: its squat, its flight's ticks, the 20 cm its arc rises) rises higher
 ## and lasts longer by 100 / percent, and a thrown thing flies slower (slowed()).
@@ -53,23 +53,32 @@ const FALL_CM := 170
 const SKY := 1 << 20
 const ON := "on:"
 
+## The named gravities.
+const KINDS := {"low": {"percent": 20, "jump": true}}
+
+## `level`'s gravity, {} for the ground's.
+static func of(level: Dictionary) -> Dictionary:
+	var value: Variant = level.get(KEY)
+	if value is String: return KINDS.get(value, {})
+	return value if value is Dictionary and int(value.get("percent", 0)) > 0 else {}
+
 static func on(level: Dictionary) -> bool:
-	return level.get(KEY) is Dictionary and int(level[KEY].get("percent", 100)) > 0
+	return level.has(KEY) and not of(level).is_empty()
 
 static func jumps(level: Dictionary) -> bool:
-	return on(level) and bool(level[KEY].get("jump", false))
+	return on(level) and bool(of(level).get("jump", false))
 
 ## `ticks` of a throw's flight under `level`'s gravity: the same arc, longer by the square root of the gravity's share.
 static func slowed(level: Dictionary, ticks: int) -> int:
 	if not on(level): return ticks
 	var root := 1
-	while (root + 1) * (root + 1) <= int(level[KEY].percent) * 100: root += 1
+	while (root + 1) * (root + 1) <= int(of(level).percent) * 100: root += 1
 	return ticks * 100 / root
 
 ## What a level's flights and tops are worked out from, once per reset ({} without the field).
 static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Dictionary:
 	if not jumps(level): return {}
-	var percent := int(level[KEY].percent)
+	var percent := int(of(level).percent)
 	var heights: Dictionary = {}
 	var floors: Array = []
 	var lowest := SKY
@@ -97,6 +106,14 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 static func rise(low: Dictionary, tick: int) -> int:
 	var ticks := int(low.ticks)
 	return 4 * int(low.rise) * tick * (ticks - tick) / (ticks * ticks)
+
+## The furthest across a jump lands, in cm, on something `up` cm over its take-off (below it: negative); -1 when that
+## is over the jump's height. No flight goes further (tests/test_low_gravity.gd measures it); the edges' grip is in it.
+static func reach_cm(low: Dictionary, up: int) -> int:
+	if up > int(low.rise): return -1
+	var ticks := int(low.ticks) / 2
+	while ticks < int(low.ticks) * 4 and rise(low, ticks + 1) >= up: ticks += 1
+	return (ticks + 1) * SPEED / 10 + TOP_GRIP_CM * 2
 
 ## One tick of `slot`'s pip.
 static func move(sim: RefCounted, frame: Dictionary, slot: String) -> void:

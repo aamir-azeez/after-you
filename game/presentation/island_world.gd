@@ -1091,7 +1091,7 @@ static var STATIC_FOLD_CHAPTERS: Array[String] = _static_fold_chapters()
 
 static func _static_fold_chapters() -> Array[String]:
 	var result: Array[String] = []
-	for key: String in ChapterIndex.keys():
+	for key: String in ChapterIndex.every_key():
 		if ChapterIndex.data(key).fold_static: result.append(key)
 	result.make_read_only()
 	return result
