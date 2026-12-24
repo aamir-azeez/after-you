@@ -9,6 +9,9 @@ extends RefCounted
 ## is free. Its Refill closes the card and calls `refill`; it needs the server,
 ## so it greys offline.
 ##
+## While items are on (services/items.gd) Refill is the item button (presentation/item_button.gd) for a sprout
+## refill, `refills` held: its tap calls `refill(opener, modal, button)` with the card still up.
+##
 ## Dropped from the board (owner, 2026-11-09: show, don't tell): "Or fill all
 ## 5 now with Fruits." The meter, the minutes line and the button carry it.
 const EnergyMeter = preload("res://presentation/duels/energy_meter.gd")
@@ -19,6 +22,8 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const ItemButton = preload("res://presentation/item_button.gd")
+const Items = preload("res://services/items.gd")
 
 const NAME := "EnergyOut"
 const WIDTH := 660.0
@@ -33,7 +38,7 @@ const FRUITS := "fruits"
 ## player of `scope`, closing any card already up there. `refill_price` > 0
 ## offers the refill at that many Fruits; `refill(opener)` runs from its button.
 ## `say(text)` is where an offline tap says why. Returns the modal, or null while the page is closing.
-static func open(page: CanvasLayer, store: RefCounted, scope: Dictionary, refill_price: int, refill: Callable, opener: Control = null, say: Callable = Callable()) -> Control:
+static func open(page: CanvasLayer, store: RefCounted, scope: Dictionary, refill_price: int, refill: Callable, opener: Control = null, say: Callable = Callable(), refills: int = -1) -> Control:
 	page.close_sheet()
 	var modal: Control = page.sheet(NAME, PlayerCopy.ENERGY_OUT_TITLE, "", opener)
 	if modal == null: return null
@@ -42,9 +47,12 @@ static func open(page: CanvasLayer, store: RefCounted, scope: Dictionary, refill
 	modal.content.add_child(_gap(ABOVE_METER))
 	modal.content.add_child(EnergyMeter.card(store, scope))
 	modal.content.add_child(_gap(UNDER_LINE))
-	var offered := refill_price > 0 and refill.is_valid()
+	var offered := (refill_price > 0 or refills >= 0) and refill.is_valid()
 	var button: Button = modal.add_actions(PlayerCopy.ENERGY_REFILL_FOR, func() -> void:
 		if not offered: return
+		if refills >= 0:
+			refill.call(opener, modal, modal.find_child("EnergyRefill", true, false))
+			return
 		modal.close(false)
 		refill.call(opener), PlayerCopy.ENERGY_WAIT)
 	var wait: Button = modal.find_child("ModalCancel", true, false)
@@ -62,6 +70,11 @@ static func open(page: CanvasLayer, store: RefCounted, scope: Dictionary, refill
 	button.name = "EnergyRefill"
 	button.text = ""
 	button.custom_minimum_size.y = BUTTON_HEIGHT
+	if refills >= 0:
+		OrchardSurface.peach_button(button)
+		ItemButton.paint(button, {"action": PlayerCopy.ITEM_REFILL, "item": Items.SPROUT_REFILL, "have": refills, "ink": OrchardSurface.PEACH_INK, "font_size": 22})
+		OfflineHold.hold(button, say)
+		return modal
 	button.accessibility_name = "%s %s" % [PlayerCopy.ENERGY_REFILL_FOR, PollenMoney.grouped(refill_price)]
 	ShopKit.set_button_content(button, Sheets.buy_words(refill_price, 22, OrchardSurface.PEACH_INK, FRUITS, PlayerCopy.ENERGY_REFILL_FOR))
 	OrchardSurface.peach_button(button)

@@ -145,6 +145,8 @@ const USERNAME_ASK := "What do you want to call your pip?"
 const USERNAME_ASK_NOTE := "Friends add you with it, so they always know it's you."
 const USERNAME_EDIT_TITLE := "Your username"
 const USERNAME_FIELD := "Username"
+## The page that asks both names: its line under the question.
+const NAMES_ASK_NOTE := "Friends see your name and add you with your username."
 ## Under the field: the friend code the name makes. %s is the name in lowercase.
 const USERNAME_CODE := "Your friend code: friend-%s"
 ## After the prompt is closed without a name: where to find it later.
@@ -167,6 +169,7 @@ const USERNAME_ERRORS := {
 	"username_reserved": "That name is kept for the game. Try another.",
 	"username_taken": "Someone already has that name. Try another.",
 	"username_locked": "You can't pick a new name right now. Try again in a few days.",
+	"names_hidden": "Your names are hidden. Change both to show them again.",
 	"pollen_short": "You need more Pollen for this change.",
 	"name_change_price": "The price of a name change just changed. Check it and save again.",
 	"name_price_hidden": DISPLAY_NAME_PRICE_HIDDEN,
@@ -596,6 +599,22 @@ const FRUIT_CHIP_BALANCE := "Fruits: %s"
 ## The store's two tabs.
 const STORE_TAB_POLLEN := "Pollen"
 const STORE_TAB_FRUITS := "Fruits"
+# Items (name tags, whistles, sprout refills): the one item button, the buy card and the Store's Items tab. The item
+# names come from content/items.json.
+const STORE_TAB_ITEMS := "Items"
+const ITEM_HAVE := "have %s"
+const ITEM_YOU_HAVE := "You have %s"
+const ITEM_GET := "Get a %s"
+const ITEM_NONE_LEFT := "No %s left"
+const ITEM_COSTS_ONE := "A %s costs %s %s. You have %s."
+const ITEM_COSTS_MANY := "%d %s cost %s %s. You have %s."
+const ITEM_BUY_FOR := "Buy %d for"
+const ITEM_SEE_BUNDLES := "See bundles ›"
+const ITEM_TIMES := "×%d"
+const ITEM_NAMES_OFFLINE := "You're offline. Names need a connection."
+const ITEM_REFILL := "Refill"
+const ITEM_REFILLING := "Refilling…"
+const ITEM_ASK_ELDER := "Ask {elder}"
 ## The first pack card: its title (the Fruit gift at 100% pays double), the
 ## pack it pictures, and that pack's amount with the gift ("21,000 + 4,200").
 const FRUIT_STORE_FIRST_DOUBLE := "Your first Fruit pack pays double"
@@ -749,6 +768,8 @@ const FRUIT_CONVERT_BUTTON := "Turn %s Fruits into Pollen"
 const FRUIT_CONVERT_DONE := "%s Fruits became %s Pollen."
 ## Why a Fruit spend did not go through (with ORCHARD_ERRORS and WARDROBE_ERRORS).
 const FRUIT_SPEND_ERRORS := {
+	"items_short": "None left. Try again to get one.",
+	"items_disabled": "Items aren't available right now.",
 	"sunshine_active": "Your Sunshine still has turns left.",
 	"fruits_disabled": "Fruits aren't open right now.",
 	"level_unlocks_disabled": "Opening chapters with Fruits isn't on right now.",

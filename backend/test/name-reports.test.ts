@@ -125,7 +125,7 @@ describe("bad name reports", () => {
     expect(await shownTo(target)).toBeNull();
   });
 
-  it("keep a hidden name hidden when the player takes it back, by display name, by username or in other capitals", async () => {
+  it("keep a hidden name hidden when the player takes it back, in other capitals too, and refuse it as a username", async () => {
     const target = await named("Maya");
     await hide(target);
     await rename(target, "maya");
@@ -134,11 +134,10 @@ describe("bad name reports", () => {
     expect(await shownTo(target)).toBeNull();
     await rename(target, "Robin");
     expect(await shownTo(target)).toBe("Robin");
-    await username(target, "MAYA");
-    expect(await shownTo(target)).toBeNull();
-    await username(target, "Robin");
+    // As a username it is refused, so nobody pays for a name that would hide them.
+    await expect(username(target, "MAYA")).rejects.toThrow("username_refused");
     expect(await shownTo(target)).toBe("Robin");
-    await username(target, "Maya");
+    await rename(target, "Maya");
     expect(await shownTo(target)).toBeNull();
     // Restored, it is a good name from then on.
     expect((await operator(`players/${target}/restore-name`)).status).toBe(200);

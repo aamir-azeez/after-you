@@ -45,6 +45,7 @@ import { abilitiesView, type AbilitiesView } from "./pollen/abilities";
 import { duelMoment, settleAchievements, settleStartedAchievements, type Moment } from "./pollen/achievements";
 import { spendSunshineTurn } from "./pollen/fruit-ops";
 import { operatorGrant, type GrantInput, type GrantReply } from "./pollen/operator-grant";
+import { NAME_TAG, addItems, itemCount, itemsView, type ItemsView } from "./pollen/items";
 import { energyView, refundEnergy, spendEnergy, type EnergySpend, type EnergyView } from "./pollen/energy";
 import { knownBoard } from "./leaderboards/boards";
 import { paidLevels } from "./pollen/level-unlocks";
@@ -57,7 +58,7 @@ import { claimBundlesFor, claimFor } from "./pollen/claims";
 import { bundleCheckDue, bundlesView, dropBundles, pacedClaim, settleBundles, type BundleReply, type BundlesView } from "./pollen/bundle-settle";
 import { lookupBundles, readBundles, type BundleAsk } from "./pollen/bundle-provider";
 import { RATES } from "./pollen/rates";
-import { countNameSet, namePrice, nextNamePrice, nextNamePriceAfter, nextUsernamePrice, nextUsernamePriceAfter } from "./pollen/name-price";
+import { countNameSet, nameTagCost, usernameTagCost, namePrice, nextNamePrice, nextNamePriceAfter, nextUsernamePrice, nextUsernamePriceAfter, renameCost } from "./pollen/name-price";
 import { CLAIM_GRACE_MS, applyUsername, claimIndex, claimedKeys, clearUsernameFields, holdsUsername, planUsername, usernameIndex, usernameKey, usernamesOn, type UsernameFields, type UsernameOutcome } from "./usernames";
 import { catalogFor, type Look } from "./pollen/catalog";
 import type { SpendRequest } from "./pollen/spend";
@@ -335,7 +336,7 @@ export class Player extends DurableObject<Env> {
     return hint;
   }
   /** `reach`: the reading app (flags.ts Reach), for the release list and face fields; `withFruits` and `withEnergy` are already its answers. */
-  async authorizeWallet(deviceHash: string, view: "wallet" | "history", mode: WardrobeMode = "off", hint: GrantHint = "none", withFruits = false, withEnergy = false, reach: Reach = null, withLevels = false, withAbilities = false): Promise<{ authorized: boolean; linked: boolean; pollen?: WalletView | HistoryView | (WalletView & { grant?: GrantView }) | (WalletView & { grant?: GrantView; wardrobe: OwnedView }) | (WalletView & { grant?: GrantView; wardrobe: WardrobeView; name_price: number; name_price_next: number; bundles?: BundlesView; abilities?: AbilitiesView }) }> {
+  async authorizeWallet(deviceHash: string, view: "wallet" | "history", mode: WardrobeMode = "off", hint: GrantHint = "none", withFruits = false, withEnergy = false, reach: Reach = null, withLevels = false, withAbilities = false, withItems = false): Promise<{ authorized: boolean; linked: boolean; pollen?: WalletView | HistoryView | (WalletView & { grant?: GrantView }) | (WalletView & { grant?: GrantView; wardrobe: OwnedView }) | (WalletView & { grant?: GrantView; wardrobe: WardrobeView; name_price: number; name_price_next: number; bundles?: BundlesView; abilities?: AbilitiesView; items?: ItemsView }) }> {
     const identity = this.authorized(deviceHash);
     if (!identity) return { authorized: false, linked: true };
     // Fruits ride the shop's read (an app offered the shop), with their own history lines.
@@ -366,7 +367,7 @@ export class Player extends DurableObject<Env> {
     // The pack other players see, so the phone notices one it has to report again (a reinstall, or a row an older server rewrote).
     const worn = withAbilities ? { ...wardrobe, back: wornBack(this.ctx.storage) } : wardrobe;
     return { authorized: true, linked: true, pollen: mode === "shop" ? { ...read, wardrobe: worn, name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now), ...(bundles ? { bundles: bundlesView(this.ctx.storage) } : {}),
-      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, undefined, this.levelsOn() ? { ...this.playerLevelView(), ...(this.gatesWaived(identity) ? { gates_waived: true as const } : {}) } : undefined) } : {}) } : { ...read, wardrobe } };
+      ...(fruitPart ? { fruits: fruitPart } : {}), ...(withItems ? { items: { ...itemsView(this.ctx.storage), name_tag_cost: nameTagCost(identity, "", now) } } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, undefined, this.levelsOn() ? { ...this.playerLevelView(), ...(this.gatesWaived(identity) ? { gates_waived: true as const } : {}) } : undefined) } : {}) } : { ...read, wardrobe } };
   }
   /** Pays back each retired item the player owns, once; a failure never stops the read it rides on (the next read tries again). */
   private refundRetired(): void {
@@ -839,8 +840,10 @@ export class Player extends DurableObject<Env> {
    * `pricing` (only while the shop is on): a change may cost Pollen (pollen/name-price.ts), charged in the same transaction
    * as the change. `shown` is the price the phone showed; one that differs is refused, and a phone that never shows a price
    * (an older app) is refused a paid change with display_name_locked, a code it already settles on.
+   * `tags` (an app that pays with name tags, pollen/items.ts): the count it showed; a rename then takes one tag in
+   * place of Pollen, and a count that differs is refused, so a late repeat never takes a second.
    */
-  setDisplayName(owner: string, deviceHash: string, name: string | null, revision: number, pricing?: { shown?: number }): DisplayNameOutcome {
+  setDisplayName(owner: string, deviceHash: string, name: string | null, revision: number, pricing?: { shown?: number }, tags?: number): DisplayNameOutcome {
     return this.ctx.storage.transactionSync((): DisplayNameOutcome => {
     const identity = this.authorized(deviceHash);
     if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
@@ -849,7 +852,15 @@ export class Player extends DurableObject<Env> {
     if (identity.username !== undefined && usernamesOn(this.env) && name !== (identity.display_name ?? null)) return fail(403, "display_name_locked");
     const named = identity.display_name !== undefined, now = Date.now(), before = { ...identity };
     // A repeated or older revision only answers the state (applyDisplayName), so it is never charged.
-    const cost = pricing && revision > (identity.display_name_rev ?? 0) ? namePrice(identity, name, now) : 0;
+    const fresh = revision > (identity.display_name_rev ?? 0);
+    const cost = pricing && tags === undefined && fresh ? namePrice(identity, name, now) : 0;
+    const tag = tags !== undefined && fresh ? nameTagCost(identity, name, now) : 0;
+    if (tag > 0) {
+      const trial = applyDisplayName({ ...identity }, name, revision, now);
+      if (!trial.outcome.ok) return trial.outcome;
+      const refused = this.tagRefusal(tags!);
+      if (refused) return refused;
+    }
     if (cost > 0) {
       // A change the rules refuse anyway (a lock, the daily limit) answers that refusal, never a price one.
       const trial = applyDisplayName({ ...identity }, name, revision, now);
@@ -860,7 +871,8 @@ export class Player extends DurableObject<Env> {
     }
     const { outcome, changed } = applyDisplayName(identity, name, revision, now);
     const renamed = changed && outcome.ok && name !== null && name !== (before.display_name ?? null);
-    if (renamed && pricing) countNameSet(identity, before);
+    if (renamed && (pricing || tags !== undefined)) countNameSet(identity, before);
+    if (renamed && tag > 0 && !addItems(this.ctx.storage, NAME_TAG, -tag)) throw new Error("name_tag_charge_failed");
     if (renamed && cost > 0 && payFromWallet(this.ctx.storage, cost, now) === null) throw new Error("pollen_name_charge_failed");
     if (renamed && cost > 0) noteSpend(this.env, identity.player_id, this.paidNow, "pollen", "name", "display_name", cost);
     if (changed) this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
@@ -892,34 +904,72 @@ export class Player extends DurableObject<Env> {
   }
   /**
    * GET /v1/profile/username (usernames.ts routeUsername): the username, the display name the route may suggest,
-   * and while the shop is on the next change's price and the one after it. Reads only.
+   * while the shop is on the next change's price and the one after it, and with `tags` the name tags held and what each name's change takes. Reads only.
    */
-  usernameView(owner: string, deviceHash: string, shop: boolean): Outcome<{ username: string | null; display_name: string | null; price?: number; price_next?: number }> {
+  usernameView(owner: string, deviceHash: string, shop: boolean, tags = false): Outcome<{ username: string | null; display_name: string | null; price?: number; price_next?: number; name_price?: number; name_price_next?: number; name_tags?: number; name_tag_cost?: number; display_name_tag_cost?: number }> {
     const identity = this.authorized(deviceHash);
     if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
     const now = Date.now();
-    return ok({ username: identity.username ?? null, display_name: identity.display_name ?? null, ...(shop ? { price: nextUsernamePrice(identity, now), price_next: nextUsernamePriceAfter(identity, now) } : {}) });
+    return ok({ username: identity.username ?? null, display_name: identity.display_name ?? null, ...(shop ? { price: nextUsernamePrice(identity, now), price_next: nextUsernamePriceAfter(identity, now), name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now) } : {}),
+      ...(tags ? { name_tags: itemCount(this.ctx.storage, NAME_TAG), name_tag_cost: usernameTagCost(identity, now), display_name_tag_cost: nameTagCost(identity, "", now) } : {}) });
+  }
+  /** Why a rename for a name tag can not go through: none held, or a count that is not the one the phone showed. */
+  private tagRefusal(shown: number): { ok: false; status: number; code: string } | null {
+    const held = itemCount(this.ctx.storage, NAME_TAG);
+    if (held < 1) return fail(402, "items_short") as { ok: false; status: number; code: string };
+    return shown !== held ? fail(409, "name_change_price") as { ok: false; status: number; code: string } : null;
   }
   /**
-   * PUT /v1/profile/username after the route checked the name's rules (usernames.ts). The checks run, then a new
-   * name is claimed in the index (one request; claimIndex), then everything is checked again and written in one
-   * transaction: the username, the display name (the same text), the old name's hold and the price. A repeat of the
-   * name held and a change of capitals alone need no index request and are free. `shown`: the price the phone showed
-   * beside Save, which must match while the shop is on and the change costs.
+   * PUT /v1/profile/username after the route checked the names' rules (usernames.ts). The checks run, then a new
+   * username is claimed in the index (one request; claimIndex), then everything is checked again and written in one
+   * transaction: the username, the display name, the old username's hold and the price. A repeat of the names held and
+   * a change of capitals alone need no index request and are free. `shown`: the price the phone showed beside Save,
+   * which must match while the shop is on and the change costs. `display`: the display name the names page sends; with
+   * none (an app with one field) the display name stays the username's unless the player has set the two apart.
+   * `tags` (an app that pays with name tags): the count it showed; one Save takes one tag, for one name or both.
    */
-  async claimUsername(owner: string, deviceHash: string, name: string, shown: number | undefined, shop: boolean): Promise<UsernameOutcome> {
+  async claimUsername(owner: string, deviceHash: string, name: string, shown: number | undefined, shop: boolean, display?: string, tags?: number): Promise<UsernameOutcome> {
     const key = usernameKey(name);
-    const check = (now: number): UsernameOutcome | { cost: number; same: boolean; index: boolean } => {
+    type Plan = { cost: number; tag: number; same: boolean; index: boolean; after: Identity; dropped: string[] };
+    const check = (now: number): UsernameOutcome | Plan => {
       const identity = this.authorized(deviceHash);
       if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
       const plan = planUsername(identity, name, now);
       if (!plan.ok) return plan;
-      const cost = shop && plan.index ? nextUsernamePrice(identity, now) : 0;
+      const named = display !== undefined && display !== identity.display_name;
+      // The change on a copy, before anything is claimed or priced.
+      const after = { ...identity }, revision = Math.max((identity.display_name_rev ?? 0) + 1, now);
+      if (named) {
+        // The display name's own lock and daily limit.
+        const trial = applyDisplayName(after, display, revision, now, false).outcome;
+        if (!trial.ok) return trial as UsernameOutcome;
+      }
+      // An app with one field moves both names, but never a display name the player set apart.
+      else if (display === undefined && (identity.username === undefined || identity.display_name === undefined || identity.display_name.toLowerCase() === identity.username.toLowerCase())) {
+        after.display_name = name;
+        after.display_name_rev = revision;
+      }
+      const dropped = applyUsername(after, name, plan.index, now);
+      // Judged once, with both names as they now are: judging between the two would count a new name as a left one.
+      judgeName(identity, after, now);
+      if ((plan.index || named) && after.name_hidden === true) {
+        // Never charged or claimed for a change nobody would see. A player who is not hidden asked for a reported name back.
+        if (identity.name_hidden === true) return fail(409, "names_hidden");
+        return fail(422, named && after.hidden_names?.includes(display.toLowerCase()) ? "display_name_refused" : "username_refused");
+      }
+      if (named && (shop || tags !== undefined)) countNameSet(after, identity);
+      if ((after.display_name_locked_until ?? Infinity) <= now) delete after.display_name_locked_until;
+      const price = renameCost(identity, plan.index, named ? display : null, now, tags !== undefined);
+      const cost = shop && tags === undefined ? price : 0, tag = tags !== undefined ? price : 0;
+      if (tag > 0) {
+        const refused = this.tagRefusal(tags!);
+        if (refused) return refused;
+      }
       if (cost > 0) {
         if (shown !== cost) return fail(409, "name_change_price");
         if (walletBalance(this.ctx.storage, now) < cost) return fail(402, "pollen_short");
       }
-      return { cost, same: plan.same, index: plan.index };
+      return { cost, tag, same: plan.same && !named, index: plan.index, after, dropped };
     };
     const first = check(Date.now());
     if ("ok" in first) return first;
@@ -931,15 +981,11 @@ export class Player extends DurableObject<Env> {
       const now = Date.now(), plan = check(now);
       if ("ok" in plan) return plan;
       if (plan.same) return ok({ schema_version: 1, username: name });
-      const identity = this.identity()!, before = { ...identity };
-      dropped = applyUsername(identity, name, plan.index, now);
-      identity.display_name = name;
-      judgeName(before, identity, now);
-      identity.display_name_rev = Math.max(identity.display_name_rev ?? 0, now);
-      if ((identity.display_name_locked_until ?? Infinity) <= now) delete identity.display_name_locked_until;
+      dropped = plan.dropped;
+      if (plan.tag > 0 && !addItems(this.ctx.storage, NAME_TAG, -plan.tag)) throw new Error("name_tag_charge_failed");
       if (plan.cost > 0 && payFromWallet(this.ctx.storage, plan.cost, now) === null) throw new Error("pollen_name_charge_failed");
-      if (plan.cost > 0) noteSpend(this.env, identity.player_id, this.paidNow, "pollen", "name", "username", plan.cost);
-      this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
+      if (plan.cost > 0) noteSpend(this.env, owner, this.paidNow, "pollen", "name", plan.index ? "username" : "display_name", plan.cost);
+      this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(plan.after));
       return ok({ schema_version: 1, username: name });
     });
     // A name claimed but then refused here is let go at once, unless this player holds it after all.

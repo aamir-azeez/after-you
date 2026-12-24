@@ -86,7 +86,7 @@ describe("usernames", () => {
     expect(meter.calls).toEqual(["PLAYERS.authorize", "PLAYERS.claimUsername"]);
     expect(rows.shard).toEqual({ read: 0, written: 1 });
     expect(await code(await claim(b, "thebluebeanie"))).toEqual({ status: 409, code: "username_taken" });
-    expect(await view(a)).toEqual({ schema_version: 1, username: "TheBlueBeanie" });
+    expect(await view(a)).toEqual({ schema_version: 1, username: "TheBlueBeanie", display_name: "TheBlueBeanie" });
     // The display name follows, so rooms, boards and older apps show it.
     expect((await identityOf(a)).display_name).toBe("TheBlueBeanie");
     // A repeat answers the same and changes nothing; capitals alone change it without the index and are not counted.
@@ -178,11 +178,11 @@ describe("usernames", () => {
   it("suggest the display name when it passes the rules and nobody has it", async () => {
     const [a, b] = await Promise.all([create(), create()]);
     expect((await call("/v1/profile/name", "PUT", a, { schema_version: 1, display_name: "Maple.Leaf", revision: 1 })).status).toBe(200);
-    expect(await view(a)).toEqual({ schema_version: 1, username: null, suggestion: "Maple.Leaf" });
+    expect(await view(a)).toEqual({ schema_version: 1, username: null, display_name: "Maple.Leaf", suggestion: "Maple.Leaf" });
     expect((await claim(b, "maple.leaf")).status).toBe(200);
-    expect(await view(a)).toEqual({ schema_version: 1, username: null });
+    expect(await view(a)).toEqual({ schema_version: 1, username: null, display_name: "Maple.Leaf" });
     expect((await call("/v1/profile/name", "PUT", a, { schema_version: 1, display_name: "Two Words", revision: 2 })).status).toBe(200);
-    expect(await view(a)).toEqual({ schema_version: 1, username: null });
+    expect(await view(a)).toEqual({ schema_version: 1, username: null, display_name: "Two Words" });
   });
 
   it("refuse an older app's display name change while the player has a username", async () => {
@@ -194,6 +194,98 @@ describe("usernames", () => {
     expect((await claim(a, "Kept.Name")).status).toBe(200);
     expect(await code(await call("/v1/profile/name", "PUT", a, { schema_version: 1, display_name: "Other", revision: 1 }))).toEqual({ status: 403, code: "display_name_locked" });
     expect((await call("/v1/profile/name", "PUT", a, { schema_version: 1, display_name: "Kept.Name", revision: 2 })).status).toBe(200);
+  });
+});
+
+describe("a display name beside the username", () => {
+  const both = (account: Account, username: string, display_name: string, vars: Record<string, unknown> = ON, price?: number) =>
+    call("/v1/profile/username", "PUT", account, { schema_version: 1, username, display_name, ...(price !== undefined ? { pollen_price: price } : {}) }, vars);
+
+  it("saves both or neither, and a resend changes nothing", async () => {
+    const [a, b] = await Promise.all([create(), create()]);
+    const caps = await (await call("/v2/capabilities", "GET", a)).json<Record<string, unknown>>();
+    expect(caps.two_names_version).toBe(1);
+    expect((await claim(b, "taken.one")).status).toBe(200);
+    expect(await code(await both(a, "taken.one", "Ana May"))).toEqual({ status: 409, code: "username_taken" });
+    expect((await identityOf(a)).display_name).toBeUndefined();
+    expect(await code(await both(a, "ana.may", "BigBlorf"))).toEqual({ status: 422, code: "display_name_refused" });
+    expect(await view(a)).toEqual({ schema_version: 1, username: null, display_name: null });
+    const saved = { schema_version: 1, username: "AnaMay", display_name: "Ana May" };
+    expect(await (await both(a, "AnaMay", "Ana  May ")).json()).toEqual(saved);
+    const first = await identityOf(a);
+    // The answer was lost: the same save again.
+    expect(await (await both(a, "AnaMay", "Ana May")).json()).toEqual(saved);
+    expect(await identityOf(a)).toEqual(first);
+    expect(await view(a)).toEqual(saved);
+  });
+
+  it("keeps a separate display name when an app with one field renames", async () => {
+    const a = await create();
+    expect((await both(a, "AnaMay", "Ana May")).status).toBe(200);
+    expect((await claim(a, "ana.two")).status).toBe(200);
+    expect(await identityOf(a)).toMatchObject({ username: "ana.two", display_name: "Ana May" });
+    expect((await both(a, "ana.two", "ana.two")).status).toBe(200);
+    expect((await claim(a, "ana.three")).status).toBe(200);
+    expect(await identityOf(a)).toMatchObject({ username: "ana.three", display_name: "ana.three" });
+  });
+
+  it("prices a display name changed alone, once, and limits it", async () => {
+    const a = await create();
+    await runInDurableObject(env.PLAYERS.getByName(a.player_id), async (_, state) => { noteFullJourney(state.storage, Date.now() + DAY, Date.now()); });
+    expect((await both(a, "price.me", "One", SHOP, 0)).status).toBe(200);
+    expect((await both(a, "price.me", "Two", SHOP, 0)).status).toBe(200);
+    expect(await view(a, SHOP)).toMatchObject({ pollen_price: 0, name_price: NAME_CHANGE_PRICE });
+    expect(await code(await both(a, "price.me", "Three", SHOP, 0))).toEqual({ status: 409, code: "name_change_price" });
+    expect(await code(await both(a, "price.me", "Three", SHOP, NAME_CHANGE_PRICE))).toEqual({ status: 402, code: "pollen_short" });
+    expect(await identityOf(a)).toMatchObject({ display_name: "Two" });
+    for (const name of ["Three", "Four", "Five"]) expect((await both(a, "price.me", name)).status).toBe(200);
+    expect(await code(await both(a, "price.me", "Six"))).toEqual({ status: 429, code: "display_name_limited" });
+  });
+});
+
+describe("a hidden player's two names", () => {
+  const save = (account: Account, username: string, display_name: string) => call("/v1/profile/username", "PUT", account, { schema_version: 1, username, display_name });
+  const hide = async (username: string, display_name: string) => {
+    const a = await create();
+    expect((await save(a, username, display_name)).status).toBe(200);
+    expect((await env.PLAYERS.getByName(a.player_id).hideName(a.player_id, Date.now())).ok).toBe(true);
+    expect((await identityOf(a)).name_hidden).toBe(true);
+    return a;
+  };
+
+  it("keeps the reports on the name others see through a change of the other one", async () => {
+    const a = await create();
+    expect((await save(a, "plain.one", "Badword")).status).toBe(200);
+    const reportedAt = Date.now();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect((await save(a, "plain.two", "Badword")).status).toBe(200);
+    // The second reporter lands after the rename; the reports date from before it.
+    expect((await env.PLAYERS.getByName(a.player_id).hideName(a.player_id, reportedAt)).ok).toBe(true);
+    expect((await identityOf(a)).name_hidden).toBe(true);
+  });
+
+  it("stays hidden through a change of capitals", async () => {
+    const a = await hide("first.one", "Badword");
+    expect(await code(await save(a, "second.one", "badWord"))).toEqual({ status: 409, code: "names_hidden" });
+    expect((await identityOf(a)).name_hidden).toBe(true);
+  });
+
+  it("shows again once both are new, and refuses a save that would stay hidden before it claims or prices anything", async () => {
+    const a = await hide("old.solo", "Old Solo");
+    const held = await identityOf(a);
+    expect(await code(await save(a, "new.solo", "Old Solo"))).toEqual({ status: 409, code: "names_hidden" });
+    // Priced while the shop is on, and still the refusal first: no price was sent.
+    expect(await code(await call("/v1/profile/username", "PUT", a, { schema_version: 1, username: "old.solo", display_name: "New Solo" }, SHOP))).toEqual({ status: 409, code: "names_hidden" });
+    expect(await identityOf(a)).toEqual(held);
+    const other = await create();
+    expect((await claim(other, "new.solo")).status).toBe(200);
+    expect((await save(a, "newer.solo", "New Solo")).status).toBe(200);
+    expect((await identityOf(a)).name_hidden).toBeUndefined();
+    // Taking a reported one back would hide the player again, so it is refused as a name that is not allowed.
+    expect(await code(await save(a, "newer.solo", "Old Solo"))).toEqual({ status: 422, code: "display_name_refused" });
+    expect(await code(await save(a, "Old.Solo", "New Solo"))).toEqual({ status: 422, code: "username_refused" });
+    expect(await identityOf(a)).toMatchObject({ username: "newer.solo", display_name: "New Solo" });
+    expect((await identityOf(a)).name_hidden).toBeUndefined();
   });
 });
 
@@ -258,7 +350,7 @@ describe("moderation and erasure", () => {
     expect((await claim(a, "Bad.Name")).status).toBe(200);
     const cleared = await call(`/operator/safety/players/${a.player_id}/clear-name`, "POST", undefined, { schema_version: 1 }, ON, { Authorization: "Bearer " + OPERATOR });
     expect(cleared.status).toBe(200);
-    expect(await view(a)).toEqual({ schema_version: 1, username: null });
+    expect(await view(a)).toEqual({ schema_version: 1, username: null, display_name: null });
     expect(await code(await claim(a, "good.name"))).toEqual({ status: 403, code: "username_locked" });
     advance(CLAIM_GRACE_MS + USERNAME_HOLD_MS);
     expect(await code(await claim(b, "bad.name"))).toEqual({ status: 409, code: "username_taken" });
