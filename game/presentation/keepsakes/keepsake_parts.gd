@@ -54,6 +54,8 @@ static var _tori: Dictionary = {}
 static var _outlines: Dictionary = {}
 static var _trimmed: Dictionary = {}
 static var _ghost: StandardMaterial3D
+## The Rolling Rail's two runs, by whether it is Hard (rolling_rail.gd _run; numbers only, nothing to release).
+static var rail_runs: Dictionary = {}
 
 # --- looks ---------------------------------------------------------------------
 
