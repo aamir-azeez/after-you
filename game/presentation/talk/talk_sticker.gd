@@ -159,6 +159,10 @@ func _pip(slot: String, look: String) -> Texture2D:
 	var pip: Node3D = pips.call(slot) if pips.is_valid() else null
 	if pip == null: return null
 	var stance := Cast.stance(look, str(tempers.get(slot, "")))
-	var made := Snapshots.request(Cast.PIP_COLOURS[slot], pip.outfit(), PIP_SIZE, deg_to_rad(stance.yaw), func(_key: String, texture: Texture2D) -> void: _frames[id] = texture, PipOutfit.STUDIO, stance.face, PIP_FOV, true)
+	var made := Snapshots.request(Cast.PIP_COLOURS[slot], pip.outfit(), PIP_SIZE, deg_to_rad(stance.yaw), _pip_drawn.bind(id), PipOutfit.STUDIO, stance.face, PIP_FOV, true)
 	if made != null: _frames[id] = made
 	return _frames.get(id)
+
+## A pip's picture came. A method, so a sticker that is gone by then is simply not told.
+func _pip_drawn(_key: String, texture: Texture2D, id: String) -> void:
+	_frames[id] = texture

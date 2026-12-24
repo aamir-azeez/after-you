@@ -97,8 +97,12 @@ func setup() -> void:
 	cues.at_goal = _at_goal
 	var lines := TalkCues.of(level)
 	cues.setup(lines)
-	for look: Array in _looks(lines): Sticker.ask(stock, look[0], look[1])
 	if "talk_cast" in host.world: host.world.talk_cast = level.get("cast", {})
+	# Once the screen is up: a load it waits for in the middle of its own setup would run what others put off till after it.
+	_ask_ahead.call_deferred(_looks(lines))
+
+func _ask_ahead(looks: Array) -> void:
+	for look: Array in looks: Sticker.ask(stock, look[0], look[1])
 
 func _talk_due(id: String) -> void:
 	_hold_for([id], Callable())
