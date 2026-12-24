@@ -493,8 +493,11 @@ const RECORD_SWITCH_MENUS := "Menus"
 const RECORD_PILL := "Playing: %s"
 ## A tap on a record whose music is not on the phone yet (services/file_downloads.gd).
 const RECORD_DOWNLOADING := "Downloading this record"
+const RECORDS_DOWNLOADING := "Downloading your records"
 const RECORD_DOWNLOAD_BACKGROUND := "Download in the background"
 const RECORD_DOWNLOAD_FAILED := "This record didn't download. Tap it to try again."
+## Music that is not on the phone (presentation/kit/download_music_button.gd).
+const DOWNLOAD_MUSIC := "Download music"
 ## The Full Journey levels' music (presentation/level_music_notice.gd).
 const LEVEL_MUSIC_ALL_DOWNLOADING := "Downloading level music"
 const LEVEL_MUSIC_DOWNLOADING := "Downloading this level's music"
@@ -877,6 +880,11 @@ const HARD_HOST_UNAVAILABLE := "Hard rooms aren't open yet."
 # opening one this phone had, and joining a friend's from an older app.
 const ROOM_BEFORE_UPDATE := "This room is from before this level was updated. Host a new room to play it again."
 const JOIN_BEFORE_UPDATE := "This room is from an older version of the game. Once your friend updates, host a new room together."
+# Saves and replays made before a level changed (two_pair_proof.gd "outdated"):
+# a solo save put aside, an unfinished turn dropped, a replay that no longer plays.
+const SAVE_BEFORE_UPDATE := "Your saved game is from before this level was updated and can't continue. The old save stays on this phone."
+const DRAFT_BEFORE_UPDATE := "Your unfinished turn is from before this level was updated and can't continue."
+const REPLAY_BEFORE_UPDATE := "This replay is from before this level was updated and can't play any more."
 # Chapter unlocks (services/chapter_unlocks.gd): a locked chapter's card, and
 # the line a tap on it shows. %s is the chapter before it.
 const CHAPTER_LOCKED_NOTE := "Finish %s to open this chapter"
@@ -1209,8 +1217,6 @@ const SETTINGS_GROUP_LIGHT := "Light"
 const SETTINGS_GROUP_WATER := "Water"
 const SETTINGS_GROUP_MOVING := "Moving bits"
 const SETTINGS_GROUP_SCENERY := "Scenery"
-## The rail's line under Graphics: the Look card and the frame rate ("Balanced · 60 fps").
-const SETTINGS_LOOK_SUMMARY := "%s · %s"
 const SETTINGS_FRAME_RATE := "Frame rate"
 const SETTINGS_FRAME_RATE_NOTE := "30 saves battery and keeps the phone cooler. Unlimited uses your screen's full refresh rate."
 const SETTINGS_FPS_30 := "30 fps"
@@ -1887,6 +1893,9 @@ const JOURNEY_ON_CLOSING := "Step off the crossing before it shuts."
 # "stowed" and "slip"; the chapter descriptor's "selector_names" maps them.
 const TURN_OF_THE_TIDE_WINCH_STOWED := "Raised"
 const TURN_OF_THE_TIDE_WINCH_SLIP := "Lowered"
+# A pip pushes toward a lowered ramp the water spoils (presentation/kit/ramp_rules.gd): the water stands over it, or too far under it.
+const RAMP_FLOODED := "The bridge is flooded. The water is too high."
+const RAMP_TOO_HIGH := "The bridge is too high above the water. Raise the water."
 # The action button at Slack Water's chain winches and bar bolts (descriptor "lever_actions").
 const TURN_OF_THE_TIDE_PULL_CHAIN := "Pull chain"
 const TURN_OF_THE_TIDE_PULL_BAR := "Pull bar"
@@ -4128,7 +4137,6 @@ const PROFILE_BLOCK_BODY := "You won't be put together again, and they come off 
 const PROFILE_BLOCK_BODY_STRANGER := "You won't be put together again."
 const PROFILE_BLOCK_KEEP := "Keep"
 const PROFILE_BLOCKED := "Blocked."
-const PROFILE_BLOCK_FAILED := "That didn't work. Try again in a moment."
 const PROFILE_REPORT_NEEDS_MATCH := "You can report players you've played with in the last month."
 const PROFILE_SLOT_WORDS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trail", "rest_face": "Face", "record": "Record", "back": "Ability pack"}
 
@@ -4142,7 +4150,6 @@ const PEOPLE_OTHER_PAIR := "Other pair"
 const PEOPLE_FAILED := "That didn't work. Try again in a moment."
 
 # Quick chat (services/quick_chat.gd, presentation/quick_chat_picker.gd).
-const QUICK_CHAT_BUTTON := "Quick chat"
 const QUICK_CHAT_TITLE := "Say something"
 const QUICK_CHAT_WAIT_TITLE := "Wait how long?"
 const QUICK_CHAT_OFF_TOAST := "Quick chat is off. Turn it on in Settings."
@@ -4156,7 +4163,6 @@ const TYPED_WRITE_SHORT := "Write here"
 const TYPED_REPLYING := "Replying to %s"
 const TYPED_SEND := "Send"
 const TYPED_QUICK_LINES := "Quick lines"
-const TYPED_REPLY_TO := "Reply to %s"
 const TYPED_CHAT_TAB := "Chat"
 const TYPED_CHAT_TAB_UNREAD := "Chat, %d new"
 const TYPED_CANT_SEND := "That message can't be sent. Try other words."

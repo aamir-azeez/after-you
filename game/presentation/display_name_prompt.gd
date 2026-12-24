@@ -264,8 +264,8 @@ func _build(card: Control) -> void:
 				field.text = str(own.get("name", ""))
 		_: field.text = str(own.get("name", ""))
 	field.caret_column = field.text.length()
+	_announced = field.text
 	if _two_names():
-		_announced = field.text
 		_fill_name(str(own.get("display", "")))
 		_follow_name()
 	_show()
@@ -409,7 +409,7 @@ func _follow_name() -> void:
 func _fill(text: String) -> void:
 	field.text = text
 	field.caret_column = text.length()
-	if _two_names(): _announced = text
+	_announced = text
 
 func _fill_name(text: String) -> void:
 	name_field.text = text
@@ -648,6 +648,7 @@ func _pick_platform() -> void:
 		# A gamer name the rules don't take goes into the field to edit.
 		_platform_note.text = PlayerCopy.DISPLAY_NAME_PLATFORM_NOTE
 		field.text = name.left(DisplayNames.MAX_LENGTH)
+		_announced = field.text
 		_choice = "typed"
 		_error.text = str(PlayerCopy.DISPLAY_NAME_ERRORS.get(DisplayNames.problem(field.text), ""))
 		_show()

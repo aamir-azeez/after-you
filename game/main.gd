@@ -103,6 +103,7 @@ const OfflineHold = preload("res://presentation/offline_hold.gd")
 const ChapterThumbnailCatalog = preload("res://services/chapter_thumbnail_catalog.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const LeaderboardCelebration = preload("res://presentation/leaderboard_celebration.gd")
 const LeaderboardPlacings = preload("res://services/leaderboard_placings.gd")
 const LeaderboardRuns = preload("res://services/leaderboard_runs.gd")
@@ -682,14 +683,6 @@ func _back_on_screen() -> void:
 		if button.has_meta(SCREEN_BACK) and button.is_visible_in_tree() and not button.disabled and not button.is_queued_for_deletion():
 			button.pressed.emit()
 			return
-
-## Android Back on the topmost card Main opened over a screen (InGameModal), if
-## any: a step back inside the card, or closing it.
-func _close_top_modal() -> bool:
-	var modal := _top_modal()
-	if modal == null: return false
-	modal.go_back()
-	return true
 
 ## The topmost card open over the screen (InGameModal, or a leaderboard
 ## celebration), or null.
@@ -2428,7 +2421,6 @@ func _start_downloads() -> void:
 	RecordDownloads.attach(downloads, func() -> Array: return (Wardrobe.shared().active_view().get("items", []) as Array).filter(Records.is_record))
 	downloads.busy = func() -> bool: return is_instance_valid(relay_child) or is_instance_valid(shared_replay_child) or is_instance_valid(_chapter_opening)
 	downloads.arrived.connect(_download_arrived)
-	downloads.failed.connect(_download_failed)
 	if not Wardrobe.shared().changed.is_connected(downloads.scan): Wardrobe.shared().changed.connect(downloads.scan)
 	# Its node goes in this frame after Main: the notice joins it there.
 	_start_level_music.call_deferred(downloads)
@@ -2440,9 +2432,15 @@ func _start_level_music(downloads: Node) -> void:
 	if not is_inside_tree(): return
 	var notice := LevelMusicNotice.attach(downloads, toast, _full_journey_access)
 	_level_music_notice = notice
-	notice.reduced = func() -> bool: return bool(saves.data.settings.get("reduced_motion", false))
+	notice.reduced = _reduce_motion_on
 	notice.area = _home_island_area
+	notice.said = wardrobe_flow.record_failed
 	downloads.scan()
+
+## A method, never a lambda: the notice outlives this Main, and only a method can be asked
+## safely whether its owner is still there.
+func _reduce_motion_on() -> bool:
+	return bool(saves.data.settings.get("reduced_motion", false))
 
 ## Home's island side, under its top row of buttons: where the download bar sits. Empty
 ## on any other screen.
@@ -2456,9 +2454,6 @@ func _home_island_area() -> Rect2:
 func _download_arrived(id: String) -> void:
 	soundscape.refresh_music()
 	wardrobe_flow.record_arrived(id)
-
-func _download_failed(id: String) -> void:
-	wardrobe_flow.record_failed(id)
 
 func _connectivity_changed(online: bool) -> void:
 	wardrobe_flow.connectivity_changed(online)
@@ -2762,8 +2757,9 @@ func _notification(what: int) -> void:
 	# The retained parent owns services, while the child owns its active draft,
 	# input and Back/close behavior. Never let both screens process Back.
 	# Checks what first: other notifications arrive before the flows exist and after they are freed.
-	if what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST] and (is_instance_valid(relay_child) or is_instance_valid(shared_replay_child) or is_instance_valid(photo_transfer_child) or is_instance_valid(safety_screen) or friends_flow.is_open() or duels_flow.is_open()):
+	if what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST] and (is_instance_valid(relay_child) or is_instance_valid(shared_replay_child) or is_instance_valid(photo_transfer_child) or friends_flow.is_open() or duels_flow.is_open()):
 		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(safety_screen): return
 	if what==NOTIFICATION_APPLICATION_PAUSED:
 		# Before anything else: shown recovery details hide before the app switcher's picture.
 		if is_instance_valid(account_flow): account_flow.application_paused()
@@ -2777,9 +2773,8 @@ func _notification(what: int) -> void:
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		# The update screen has no Back: the player updates or picks Play Solo.
 		if account_flow.holds_back() or mode == "update_gate": return
-		if _close_top_modal(): return
-		if is_instance_valid(_whats_new_card): _whats_new_card.close()
-		elif mode == ReplaysFlow.MODE_CONFIRM_DELETE:
+		if not BackLayers.reaches(self): return
+		if mode == ReplaysFlow.MODE_CONFIRM_DELETE:
 			if _retry_cancel.is_valid(): _retry_cancel.call()
 		# Together replays: Android Back goes where their on-screen Back goes.
 		elif mode in [ReplaysFlow.MODE_SHARED_REPLAYS, ReplaysFlow.MODE_SHARED_MEMORIES] and not is_instance_valid(shared_replay_child): _show_home()

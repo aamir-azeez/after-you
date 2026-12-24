@@ -1,9 +1,9 @@
-# CI shard for every Godot suite in game/tests/test_<suite>.gd.
+# Every Godot suite in game/tests/test_<suite>.gd, and whether CI runs it.
 # One line per suite, sorted by name:
-#   <suite> <shard>           shard is 1, 2 or 3
+#   <suite> <1, 2 or 3>       CI runs it; any of the three will do
 #   <suite> skip <reason>     CI never runs this suite; say why
-# test_ci_shards.gd checks this file. A new suite can take any shard;
-# python3 scripts/ci_shards.py refresh rebalances them by ci_suite_times.txt.
+# test_ci_shards.gd checks this file. scripts/ci_shards.py spreads the suites
+# over the CI shards on every run, by the seconds in ci_suite_times.txt.
 a_house_for_two_v2 2
 a_house_for_two_v2_world 3
 ability_back 1
@@ -24,6 +24,7 @@ audio_integration 2
 auxiliary_room_context 2
 award_letter 1
 back_button_fit 3
+back_layers 1
 backup_plan 2
 ball_ownership 1
 beam_field 1
@@ -412,6 +413,7 @@ queue_report 2
 quick_chat 1
 race_ghost 1
 race_ghost_2 1
+ramp_hint 2
 reaction_photos 3
 recent_rooms 2
 record_downloads 2
@@ -521,6 +523,7 @@ solo_replay_remove_part 3
 solo_replay_scene_context 2
 solo_replay_visibility 2
 solo_tally 2
+sound_falloff 2
 sound_map 3
 sound_trace 2
 sound_trace_journey 1

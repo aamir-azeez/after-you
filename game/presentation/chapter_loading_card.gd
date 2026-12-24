@@ -191,7 +191,7 @@ func _prepare(scene: String, saves: Array, owner_id: int = 0, prime: Array = [])
 	var tree := get_tree()
 	if not scene.is_empty():
 		# A dropped open lets the loader drop it (_release()).
-		LazyScripts.request(scene)
+		LazyScripts.request(scene, true)
 		_loading = scene
 	var weight := 0.0
 	if not saves.is_empty() or not prime.is_empty():

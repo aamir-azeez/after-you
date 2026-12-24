@@ -2,6 +2,7 @@ extends SceneTree
 ## Closing, leaving and removing rooms from the room hub: which rooms offer it,
 ## the confirm step, the request each choice sends, and that a removed room
 ## stays gone from every list the hub merges.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const Hub = preload("res://presentation/room_hub_screen.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const InboxClient = preload("res://services/room_inbox_client.gd")
@@ -101,7 +102,7 @@ func _hub_choices() -> void:
 	await process_frame
 	modal = hub.find_child("RoomRemoveModal", true, false)
 	_check(modal != null and _label(modal, "Close this room?") and _label(modal, "The room closes for both of you, and its saved turns are deleted. You can't undo this."), "Closing a shared room says it closes for both players")
-	hub.go_back()
+	BackLayers.close_top(hub)
 	await process_frame
 	_check(requests.is_empty() and hub.find_child("RoomRemoveModal", true, false) == null and is_instance_valid(hub), "Android Back closes the question and keeps the hub")
 	guest.pressed.emit()
