@@ -25,6 +25,7 @@ const BlockPopup = preload("res://presentation/block_popup.gd")
 const WardrobePage = preload("res://presentation/wardrobe_page.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
+const HiddenNames = preload("res://services/hidden_names.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -302,8 +303,14 @@ func shown_name() -> String:
 func hold_modal(modal: Control) -> void:
 	_modal = modal
 
+## The name again, once a report from this page may have hidden it.
+func refresh_name() -> void:
+	if is_instance_valid(_title): _title.text = _shown_name()
+
 func _shown_name() -> String:
 	var given := str(_profile.get("name", ""))
+	# A name this player reported stays quiet here too, never their own.
+	if not bool(_profile.get("own", ref == "me")): given = HiddenNames.shown(given, "")
 	var shown := str(name_for.call(given)) if name_for.is_valid() else given
 	return shown if not shown.is_empty() else PlayerCopy.PROFILE_NAME_FALLBACK
 

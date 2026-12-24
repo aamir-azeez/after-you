@@ -35,6 +35,7 @@ const TheirRun = preload("res://services/duel_their_run.gd")
 const Track = preload("res://services/race_ghost_track.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const Outfit = preload("res://services/outfit.gd")
+const LeaderboardRows = preload("res://presentation/leaderboard_rows.gd")
 
 ## Erasure (owner, 2026-11-03): true keeps playing the raced run from this
 ## phone's copy until the race ends, even after the board stops serving it (an
@@ -174,8 +175,8 @@ func _row(race: Dictionary) -> Dictionary:
 
 ## The raced player's name as the board shows it now, or "" (names hidden, or the run no longer listed).
 func _name(race: Dictionary, index: int) -> String:
-	var row := await _row(race)
-	return str(row.names[index]) if row.get("names") is Array and row.names.size() > index else ""
+	var names := LeaderboardRows.shown_names(await _row(race))
+	return str(names[index]) if names.size() > index else ""
 
 func _forget_memory() -> void:
 	_duel_id = ""
