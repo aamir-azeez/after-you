@@ -22,6 +22,7 @@ const FruitSpendFlow = preload("res://presentation/fruit_spend_flow.gd")
 const WalletReply = preload("res://services/wallet_reply.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
+const SpendKeys = preload("res://services/spend_keys.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
@@ -146,6 +147,12 @@ func _path(name: String) -> String:
 
 func _frames(count: int) -> void:
 	for index in range(count): await process_frame
+
+## Waits for `done` to hold, at most 600 frames (the check after it says what is missing).
+func _until(done: Callable) -> void:
+	for index in range(600):
+		if done.call(): return
+		await process_frame
 
 static func part(energy: int, top: int = 5, full_at: int = FULL_AT, now: int = T0) -> Dictionary:
 	return {"schema_version": 1.0, "energy": float(energy), "max": float(top), "full_at": float(full_at), "step_ms": float(STEP), "now": float(now), "refill_fruits": 20.0,
@@ -303,6 +310,8 @@ func _wardrobe_client(name: String, fruits: RefCounted, energy: RefCounted, serv
 	wallet.note_wallet(SERVER, ME, {"schema_version": 1.0, "balance": 24000.0, "earned": 24000.0, "bank": 15.0})
 	var client: RefCounted = WardrobeClient.new(null, func() -> Dictionary: return {"server": SERVER, "owner": ME}, server.call_it, wardrobe, wallet, null, fruits, energy)
 	client.connectivity = Online.new()
+	# Its own keys: one kept after a refusal here never reaches the next client's refill.
+	client.keys = SpendKeys.new(_path(name + "_keys"))
 	return client
 
 func _fruits(name: String, balance: int, on: bool = true) -> RefCounted:
@@ -325,6 +334,19 @@ func _refill_spend() -> void:
 	server.answer = {"ok": false, "status": 409, "code": "energy_full"}
 	answer = await client.refill_energy()
 	_check(answer.code == "energy_full" and server.sent.back()[0] == HTTPClient.METHOD_GET, "Refused at full: the meter is read again with the wallet")
+	# The refusal kept its key (services/spend_keys.gd), so the next refill reuses it: it still fills the meter, then reads the wallet for the balance.
+	var refused_key: String = server.sent[-2][2].idempotency_key
+	energy.note_view(SERVER, ME, {"energy": part(1, 5, T0 + 4 * STEP, T0 + 200)})
+	_check(energy.meter(SERVER, ME).energy == 1, "Energy spent since the refusal")
+	server.sent.clear()
+	server.answer = {"ok": true, "status": 200, "data": {"schema_version": 1.0, "currency": "fruits", "balance": 24000.0, "fruit_balance": 61.0, "energy": part(5, 5, T0 + 300, T0 + 300)}}
+	var filled: Array = []
+	client.changed.connect(func() -> void: filled.append([server.sent.size(), energy.meter(SERVER, ME).energy]))
+	answer = await client.refill_energy()
+	_check(answer.ok and server.sent[0][2].idempotency_key == refused_key, "A refill after a refusal goes with the kept key")
+	_check(not filled.is_empty() and filled[0] == [1, 5], "and its receipt fills the meter before any read: %s" % [filled])
+	_check(server.sent.size() == 2 and server.sent[1][0] == HTTPClient.METHOD_GET, "then the wallet is read once for the balance")
+	_check(client.keys.unresolved(SERVER, ME) == 0, "and the receipt spends the key")
 	var off := _store(clock, part(1))
 	off.set_enabled(SERVER, ME, false)
 	server.sent.clear()
@@ -571,8 +593,10 @@ func _refill_card(online: Online) -> void:
 	_check(confirm != null and confirm.find_child("WardrobeBuyContent", true, false) != null, "A peach Refill for the Fruit and 20")
 	server.answer = {"ok": true, "status": 200, "data": {"schema_version": 1.0, "currency": "fruits", "balance": 24000.0, "fruit_balance": 81.0, "energy": part(5, 5, T0 + 10, T0 + 10)}}
 	confirm.pressed.emit()
-	await _frames(6)
-	_check(server.sent.size() == 1 and server.sent[0][2].kind == "energy" and energy.meter(SERVER, ME).energy == 5, "Refill fills the meter from the receipt")
+	await _until(func() -> bool: return not server.sent.is_empty() and not spend.client.busy())
+	_check(server.sent.size() == 1, "Refill sends once: %s" % [server.sent])
+	_check(not server.sent.is_empty() and server.sent[0][2].get("kind") == "energy", "and what it sends is the energy spend")
+	_check(energy.meter(SERVER, ME).energy == 5, "Refill fills the meter from the receipt: %s" % [energy.meter(SERVER, ME)])
 	_check(spend.refill_energy(parent) == null, "At the max no refill is offered")
 	# Short of 20 Fruits: the shared short card.
 	energy.note_view(SERVER, ME, {"energy": part(1, 5, T0 + 4 * STEP, T0 + 20)})
