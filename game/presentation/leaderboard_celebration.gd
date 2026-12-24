@@ -25,6 +25,7 @@ extends Control
 ## final pose, the view drawn once. Everything is made once when it opens and
 ## freed with it; while it moves it asks the frame policy for full rate.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -149,13 +150,6 @@ func cue() -> String:
 static func showing(parent: Node) -> bool:
 	return _up(parent) != null
 
-## Back over `parent`: closes the celebration up there; false when none is.
-static func close_over(parent: Node) -> bool:
-	var shown := _up(parent)
-	if shown == null: return false
-	shown.go_back()
-	return true
-
 static func _up(parent: Node) -> Control:
 	for child: Node in parent.get_children():
 		if child.is_in_group(GROUP) and not child.is_queued_for_deletion(): return child
@@ -202,10 +196,6 @@ func settled() -> bool:
 func seconds() -> float:
 	return float(_spec.get("seconds", 0.0))
 
-## Back (Android Back, Escape, or the page beneath forwarding it): leaves it.
-func go_back() -> void:
-	close()
-
 func close() -> void:
 	if _closing: return
 	_closing = true
@@ -216,6 +206,7 @@ func close() -> void:
 func _ready() -> void:
 	name = NODE_NAME
 	add_to_group(GROUP)
+	BackLayers.add(self, close)
 	_spec = TIERS[tier]
 	_gold = tier == Placings.FIRST and bool(placing.get("gold_leaf", false))
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -269,7 +260,7 @@ func _layout() -> void:
 func _input(event: InputEvent) -> void:
 	if not _closing and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		go_back()
+		close()
 
 func _process(delta: float) -> void:
 	if _closing: return

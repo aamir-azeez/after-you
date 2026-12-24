@@ -174,12 +174,15 @@ func _carry() -> void:
 	file.close()
 	var tally := SoloTally.new(path)
 	_check(not tally.carried(), "A count from 0.9.0 has not carried its saved turns yet")
+	# Two calls in one go carry once, and the main thread never waits for the journals.
 	tally.carry_saved(true, [journal])
-	tally.carry_saved(true, [journal])
-	_check(tally.carried() and tally.take(NOW, false).ticks == 700, "The saved turns are carried once, less what the count already held")
+	_check(not tally.carried(), "The saved turns are read on a worker thread")
+	await tally.carry_saved(true, [journal])
+	while not tally.carried(): await process_frame
+	_check( tally.take(NOW, false).ticks == 700, "The saved turns are carried once, less what the count already held")
 	var restored := SoloTally.new(_path())
 	restored.set_on(true)
-	restored.carry_saved(false, [journal])
+	await restored.carry_saved(false, [journal])
 	_check(restored.carried() and restored.take(NOW, false).is_empty(), "A brand new install carries nothing over")
 
 func _store(api: Node) -> Dictionary:

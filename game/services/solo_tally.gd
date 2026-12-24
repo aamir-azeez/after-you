@@ -19,6 +19,7 @@ extends RefCounted
 ## reads as empty: the count starts again, nothing else is lost.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
+const WorkerReaper = preload("res://services/worker_reaper.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const Typed = preload("res://services/typed_values.gd")
 
@@ -52,6 +53,7 @@ var _open := {"ticks": 0, "plays": {}}
 var _pending := {}
 ## Whether the time of solo turns saved before this count began was added once (carry_saved).
 var _carried := false
+var _carrying := false
 
 static func shared() -> RefCounted:
 	if _shared == null: _shared = LazyScripts.fetch("res://services/solo_tally.gd").new()
@@ -91,10 +93,19 @@ func record_finish(level_id: String) -> void:
 ## the time of the solo turns still saved on this phone (`paths`: each chapter's journal, with its
 ## kept attempts) is added once. What the earlier count still holds unsent is in those turns, so it
 ## is taken off. `wanted` false (a brand new install, whose journals can only be a restore from
-## another phone that counted them) marks it done with nothing added.
+## another phone that counted them) marks it done with nothing added. The journals are read on a
+## worker thread; a quit before it ends leaves it for the next start.
 func carry_saved(wanted: bool, paths: Array) -> void:
-	if _carried: return
-	if wanted: _open.ticks = mini(MAX_TICKS, int(_open.ticks) + maxi(0, saved_ticks(paths) - int(_open.ticks) - int(_pending.get("ticks", 0))))
+	if _carried or _carrying: return
+	_carrying = true
+	if wanted:
+		var counted := int(_open.ticks) + int(_pending.get("ticks", 0))
+		var saved: Variant = await WorkerReaper.run(Callable(LazyScripts.fetch("res://services/solo_tally.gd"), "saved_ticks").bind(paths.duplicate()))
+		if not saved is int:
+			_carrying = false
+			return
+		_open.ticks = mini(MAX_TICKS, int(_open.ticks) + maxi(0, int(saved) - counted))
+	_carrying = false
 	_carried = true
 	_save()
 

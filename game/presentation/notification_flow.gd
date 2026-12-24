@@ -424,15 +424,29 @@ static func _to_friends(route: Dictionary) -> bool:
 	return str(route.get("kind")) in ["friend_request", "friend_accepted"]
 
 ## An alert for a social event that arrived while the app is open: the shared pop-up with View, not on the screen it
-## names (Friends and Duels read their own live hints). A request shows the same line the Friends read does, so
-## the pop-up queue keeps one.
+## names (Friends and Duels read their own live hints). A request and a team invite carry no name here and their own
+## read tells them by name, so the alert only asks for that read: one event, one pop-up.
 func _social_toast(route: Dictionary) -> void:
 	if not is_instance_valid(host.toast): return
 	var friends := _to_friends(route)
 	if (host.friends_flow.is_open() if friends else host.duels_flow.is_open()): return
+	if route.kind == "friend_request":
+		_friends_hint = true
+		return
+	if route.kind == "duel_invite":
+		_read_invites()
+		return
 	var line: String = PlayerCopy.PUSH_TOASTS[str(route.kind)]
 	if friends: _friends_news(line)
 	else: host.toast.post(line, Toast.FRIENDS_ICON, PlayerCopy.FRIENDS_VIEW, view_duels.bind(_identity_key()), duels_ready)
+
+## One read of the shared room list, which names a new team invite: take_read tells it, or Home's own card does.
+func _read_invites() -> void:
+	var client: RefCounted = host.room_hub_flow.rooms_client()
+	# A read under way may have left before the invite was made.
+	if client.busy: await client.settled
+	await client.refresh()
+	host.redo_home_card.show_card()
 
 ## Whether a pop-up's View may open Duels now.
 func duels_ready() -> bool:
