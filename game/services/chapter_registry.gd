@@ -12,9 +12,9 @@ const Solid = preload("res://core/solid_footprint.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Families = preload("res://services/chapter_families.gd")
 const Typed = preload("res://services/typed_values.gd")
-const RELAY := "relay-isles@3"
-const FIRST_STEPS := "first-steps@2"
-const LIGHTHOUSE := "sleeping-lighthouse@3"
+const RELAY := "relay-isles@4"
+const FIRST_STEPS := "first-steps@3"
+const LIGHTHOUSE := "sleeping-lighthouse@4"
 
 ## The catalog, engine and world scripts chapters and families name, each
 ## loaded the first time something asks for it (_script), so Home loads none of

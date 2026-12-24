@@ -259,6 +259,7 @@ static func _by_key() -> Dictionary:
 		var earlier := str(file.DATA.get("version_of", ""))
 		# A new version on the same blocks keeps what they filled in for the one before it.
 		if not earlier.is_empty(): data.merge((written if file.DATA.has("block_source") else filled)[earlier].duplicate(true), true)
+		data.block_source = []
 		data.merge(file.DATA, true)
 		if not file.DATA.has("released"): data.released = true
 		var key := str(data.get("key", ""))

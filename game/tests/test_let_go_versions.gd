@@ -116,7 +116,7 @@ func _hatch() -> void:
 ## A whole room each: [the floor the friend is shut in on, the turns, how many turns the stage before takes].
 const ROUTES := {
 	HIGH: ["loft", [
-		[["walk", [-246, 56]], ["tap"], ["walk", [-292, 30]], ["walk", [-292, -52]], ["wait", 100]],
+		[["walk", [-400, -128]], ["walk", [-400, 56]], ["walk", [-246, 56]], ["tap"], ["walk", [-400, 56]], ["walk", [-400, -100]], ["walk", [-300, -76]], ["wait", 100]],
 		[["wait", 40], ["walk", [-40, 0]], ["walk", [0, 0]]],
 		[["walk", [-400, -52]], ["wait", 20]],
 		[["input", 40, -100, 0, false]],

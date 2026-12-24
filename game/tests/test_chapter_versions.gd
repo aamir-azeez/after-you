@@ -20,7 +20,7 @@ const VERSIONS := {"high-and-low@2": "high-and-low@3", "conservatory@2": "conser
 ## The versions that also let their crossings go.
 const LETS_GO := ["high-and-low@3", "conservatory@3", "long-way-home@4"]
 ## What a new version's descriptor may say differently from the old one's.
-const OWN := ["key", "version_of", "released", "definition", "scene", "local_path", "server", "home_keepsake"]
+const OWN := ["key", "version_of", "released", "definition", "scene", "local_path", "server", "home_keepsake", "block_source"]
 var checks := 0
 var failures := 0
 
@@ -30,6 +30,7 @@ func _initialize() -> void:
 		_same_level(old, VERSIONS[old])
 		_kept(old, VERSIONS[old])
 		_waiting_run(old, VERSIONS[old])
+	for key: String in [Registry.RELAY, Registry.FIRST_STEPS, Registry.LIGHTHOUSE]: _check(Registry.latest_key(key) == key, "The registry names the version on offer (%s)" % key)
 	print("CHAPTER VERSIONS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
