@@ -11,6 +11,7 @@ extends RefCounted
 ##   "lift"   [x, z] m: its name is a lift style, or a sliding platform's (the "raft" slot); its top is the deck, stretched over the lift's own rect
 ##   "pad"    {"beside" [x, z] m}: its name is a pad style, a plain board with this beside it; the parts with "works"
 ##            (kit/pieces/set_works.gd) turn while a pip stands on the board. It is the board's link to what it moves.
+##   "stand"  {"rest" (how high an item set there lies, m), "reach" (how far it is drawn, m)}: its name is an item spot style
 ##   "lever"  {"beside" [x, z] m}: the same beside a plain lever, turned while it is pulled
 const FILE := "res://content/space/set_%02d.gd"
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -38,7 +39,7 @@ static func row(kind: String) -> Dictionary:
 	var held := of(kind)
 	return held.KINDS.get(kind, {}) if held != null else {}
 
-## Whether `kind` can be the style of `slot` ("goal", "carried_item", "lift", "raft", "pad" or "lever").
+## Whether `kind` can be the style of `slot` ("goal", "carried_item", "item_spot", "lift", "raft", "pad" or "lever").
 static func fits(slot: String, kind: String) -> bool:
-	var field: String = {"carried_item": "item", "raft": "lift"}.get(slot, slot)
-	return field in ["goal", "item", "lift", "pad", "lever"] and row(kind).has(field)
+	var field: String = {"carried_item": "item", "item_spot": "stand", "raft": "lift"}.get(slot, slot)
+	return field in ["goal", "item", "stand", "lift", "pad", "lever"] and row(kind).has(field)

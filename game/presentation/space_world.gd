@@ -19,6 +19,10 @@ const MOONS := [{"at": [-6.9, 0.65], "size": 0.42, "light": "cfd6ea", "dark": "8
 const GIVE := 0.10
 const GIVE_RATE := 17.0
 const GIVE_FADE := 5.0
+## How far a drifting thing rocks (radians).
+const TILT := 0.09
+## How fast the far landmark flies off once a last scene brings its near double (screen heights a second).
+const FLY_OFF := 1.3
 
 var _sky_far: Node3D
 var _drifters: Array = []
@@ -26,6 +30,7 @@ var _springs: Dictionary = {}
 var _solid_props: Dictionary = {}
 var _sky_at := Vector3.ZERO
 var _middle := 0.0
+var _landmark_leaves := false
 
 func show_stage(stage: Dictionary) -> void:
 	if str(stage.get("id", "")) == displayed_stage_id: return
@@ -94,9 +99,9 @@ func _ball(radius: float, light: Color, dark: Color, bands: float, at: Vector3) 
 	ball.rotation.z = -0.32
 	_sky_far.add_child(ball)
 
-func _drifter(node: Node3D, at: Vector3, bob: float, turn: float, slide := Vector3.ZERO) -> void:
+func _drifter(node: Node3D, at: Vector3, bob: float, turn: float, slide := Vector3.ZERO, tilt := TILT) -> void:
 	node.position = at
-	_drifters.append({"node": node, "at": at, "bob": bob, "turn": turn, "slide": slide, "phase": float(_drifters.size()) * 1.7})
+	_drifters.append({"node": node, "at": at, "bob": bob, "turn": turn, "slide": slide, "tilt": tilt, "phase": float(_drifters.size()) * 1.7})
 
 ## Every floor of the stage, in metres across and in depth.
 func _bounds() -> Rect2:
@@ -150,7 +155,7 @@ func _ring() -> Array:
 	return found
 
 ## Lost things drifting by, from the dressing's "space" {"drift": [{"props": [specs], "at": [x, height, z] m, "bob", "turn",
-## "slide": [x, z] m a second}]}.
+## "slide": [x, z] m a second, "tilt": how far it rocks (radians, 0 for what lies still)}]}.
 func _build_drifters() -> void:
 	for lost: Dictionary in dressing.get("space", {}).get("drift", _lost()):
 		var root := Node3D.new()
@@ -159,7 +164,7 @@ func _build_drifters() -> void:
 		for spec: Dictionary in lost.props: _loose(spec.merged({"whole": true}), root, float(spec.get("up", 0.0)), true)
 		_lively.append_array(Lively.found(root))
 		var slide: Array = lost.get("slide", [0.0, 0.0])
-		_drifter(root, Vector3(lost.at[0], lost.at[1], lost.at[2]), float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3(slide[0], 0.0, slide[1]))
+		_drifter(root, Vector3(lost.at[0], lost.at[1], lost.at[2]), float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3(slide[0], 0.0, slide[1]), float(lost.get("tilt", TILT)))
 
 ## A rowing boat with its lantern and a crate, behind the floors.
 func _lost() -> Array:
@@ -238,14 +243,37 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if is_instance_valid(_sky_far) and is_instance_valid(camera): _sky_far.position = _sky_at - Vector3(camera.global_position.x - _middle - 6.0, 0, 0) * PLANET_PARALLAX
 
+## The big things a last scene ("hides", services/ending_scene.gd) puts away by name: a platform's id, and "landmark", which
+## flies off across the far sky instead of going at once.
+func ending_hides(names: Array) -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	if new_pieces != null:
+		for entry: Dictionary in new_pieces.platforms():
+			if entry.id in names: found.append_array(entry.piece.moving_parts())
+	_landmark_leaves = "landmark" in names
+	return found
+
+func set_ending_quiet(quiet: bool) -> void:
+	super.set_ending_quiet(quiet)
+	if quiet: return
+	_landmark_leaves = false
+	if far_sky != null: far_sky.gone = 0.0
+
+## A last scene's origin: the middle of the floor called `name`, at its height.
+func ending_anchor(name: String) -> Variant:
+	for island: Dictionary in _ground():
+		if str(island.id) == name: return to_local(terrain.to_global(Vector3(float(island.rect_cm[0] + island.rect_cm[2]) * 0.005, float(island.height_cm) * 0.01, float(island.rect_cm[1] + island.rect_cm[3]) * 0.005)))
+	return null
+
 func _advance_ambient(delta: float) -> void:
+	if _landmark_leaves and far_sky != null: far_sky.gone += delta * FLY_OFF
 	super._advance_ambient(delta)
 	var clock := 0.0 if reduced_motion else time
 	for drifter: Dictionary in _drifters:
 		if not is_instance_valid(drifter.node): continue
 		var beat: float = clock * 0.55 + drifter.phase
 		drifter.node.position = drifter.at + Vector3(0, sin(beat) * drifter.bob, 0) + drifter.slide * (fposmod(clock + 20.0, 90.0) - 20.0)
-		drifter.node.rotation = Vector3(sin(beat * 0.7) * 0.09, clock * drifter.turn, cos(beat * 0.6) * 0.09)
+		drifter.node.rotation = Vector3(sin(beat * 0.7) * drifter.tilt, clock * drifter.turn, cos(beat * 0.6) * drifter.tilt)
 	for prefix: String in _springs.keys():
 		_springs[prefix] = float(_springs[prefix]) + delta
 		var age: float = _springs[prefix]
