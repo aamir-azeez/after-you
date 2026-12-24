@@ -223,12 +223,25 @@ func show_stage(stage: Dictionary) -> void:
 		garden.position = _garden_on_floor(_completion_garden_position(goal), garden.scale, goal)
 		garden.set_meta("celebration_clear_point", Vector2(_at(goal).x, _at(goal).z))
 		terrain.add_child(garden)
-		# A warm planted bed in dressed chapters; the plain look keeps its slate disc.
-		SocketKit.planter(garden, 1.45, 1.30, 0.0375,
-			Color("a5845f") if not dressing.is_empty() else Color("617769"), Color("6b5240") if not dressing.is_empty() else Color("435b50"))
+		_completion_bed()
 		goal_ring = null
 		_create_garden()
 	if is_instance_valid(camera_exploration): camera_exploration.maximum_pan = Vector2(1.2, 0.4)
+
+## The bed the completion garden grows in: the round stone planter, or, where
+## the garden is stretched long and shallow (its stones would be squashed
+## flat), the kit's boxed bed of that size.
+func _completion_bed() -> void:
+	var stretch := _completion_garden_scale_vector()
+	if stretch.x > stretch.z * 1.5:
+		var unstretched := Node3D.new()
+		unstretched.scale = Vector3.ONE / garden.scale
+		garden.add_child(unstretched)
+		Props.planter_box(unstretched, Vector3.ZERO, 2.9 * garden.scale.x, 2.9 * garden.scale.z, 0.07)
+		return
+	# A warm planted bed in dressed chapters; the plain look keeps its slate disc.
+	SocketKit.planter(garden, 1.45, 1.30, 0.0375,
+		Color("a5845f") if not dressing.is_empty() else Color("617769"), Color("6b5240") if not dressing.is_empty() else Color("435b50"))
 
 ## This chapter's descriptor (content/chapters/index.gd), or the test's.
 func _descriptor() -> Dictionary:
@@ -532,9 +545,8 @@ func _post(r: Array, at: Vector3) -> void:
 func _flowerbed(r: Array, at: Vector3) -> void:
 	var width := float(r[2] - r[0]) / 100.0
 	var depth := float(r[3] - r[1]) / 100.0
-	box(Vector3(width, 0.30, depth), Props.TIMBER, at + Vector3(0, 0.15, 0), terrain)
-	box(Vector3(width - 0.08, 0.03, depth - 0.08), Color("6b5240"), at + Vector3(0, 0.30, 0), terrain)
-	Props.plant_bed(terrain, at + Vector3(0, 0.315, 0), width - 0.08, depth - 0.08)
+	Props.planter_box(terrain, at, width, depth, 0.32)
+	Props.plant_bed(terrain, at + Vector3(0, 0.305, 0), width - 0.14, depth - 0.14)
 
 ## A pulley post by each crossing that needs one (_hangs_pulley), in its style
 ## (kit/pieces/pulley.gd), at its west end on the camera's side and at its

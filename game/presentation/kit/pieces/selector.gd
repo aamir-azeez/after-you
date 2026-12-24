@@ -68,6 +68,7 @@ const VALVE_RATE := 3.0
 const VALVE_OVER := 0.08
 const SIGN_AT := Vector3(0.10, 1.16, -0.19)
 ## A lamp's glass for each value it shows; any other value is dark ("off").
+const LAMP_MODEL := "res://assets/models/lamp_post.glb"
 const LAMP_DARK := Color("4a4038")
 const LAMP_COLORS := {"off": LAMP_DARK, "shut": LAMP_DARK, "rose": Color("e8607e"), "moss": Color("6fae3c")}
 const LAMP_GLOW := 0.9
@@ -76,10 +77,9 @@ const LAMP_GLOW := 0.9
 ## SILL_H thick (an odd millimetre, clear of the floor's own edges).
 const SILL_H := 0.031
 const IRON_BAR := Parts.IRON
-## Lamp post: its foot east of the spot (clear of the handle's sweep), and its
-## height; an iron conduit runs from the housing into its foot.
+## Lamp post: its foot east of the spot (clear of the handle's sweep); an iron
+## conduit runs from the housing into its foot.
 const LAMP_BASE := Vector3(0.42, 0, 0)
-const LAMP_HEIGHT := 1.05
 ## Gate arch: west of the spot (away from the garden door's doorway and its
 ## pulley post), its two posts north and south of it. A plank
 ## leads from the lever to the arch's sill rail, a latch rod lying along it.
@@ -301,18 +301,16 @@ func _make_rope_wheel(knob: Color) -> void:
 	handle.rotation.x = PI / 2.0
 	Parts.ball(0.035, knob, Vector3(WHEEL_R, 0, 0.11), _rope_wheel)
 
-## A post with a glass globe, on a footing it shares with the lever, an iron
-## conduit running from the housing into its foot.
+## The kit's street lamp (assets/models/lamp_post.glb, its glass the value's
+## colour) on a footing it shares with the lever, an iron conduit running from
+## the housing into its foot.
 func _make_lamp_post(id: String) -> void:
 	var base := LAMP_BASE + Vector3(0, SILL_H, 0)
 	Parts.box(Vector3(0.78, SILL_H, 0.26), Parts.TIMBER_DARK, Vector3(0.22, SILL_H * 0.5, 0), root)
 	Parts.rod(0.02, 0.30, IRON_BAR, Vector3(0.24, SILL_H + 0.044, 0), root)
-	Parts.cylinder(0.11, 0.06, Parts.POST, base + Vector3(0, 0.03, 0), root)
-	Parts.cylinder(0.035, LAMP_HEIGHT, Parts.POST, base + Vector3(0, LAMP_HEIGHT * 0.5, 0), root)
-	Parts.box(Vector3(0.26, 0.04, 0.26), Parts.POST, base + Vector3(0, LAMP_HEIGHT + 0.02, 0), root)
-	_lamp = Parts.sphere(0.20, LAMP_COLORS.off, base + Vector3(0, LAMP_HEIGHT + 0.24, 0), root)
+	Models.still(LAMP_MODEL, "lamp_post", {"base": Parts.TIMBER_DARK, "iron": Parts.POST}, root).position = base
+	_lamp = Models.leaf(LAMP_MODEL, "lamp_post_glass", {"glass": LAMP_COLORS.off}, root, base)
 	_lamp.name = "Lamp_" + id
-	Parts.box(Vector3(0.22, 0.035, 0.22), Parts.POST, base + Vector3(0, LAMP_HEIGHT + 0.46, 0), root)
 
 ## An open timber arch over the walk, on a sill rail a plank joins to the lever's footing, a
 ## latch rod lying along the plank from the housing to the rail; its lantern hangs from an arm

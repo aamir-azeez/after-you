@@ -549,13 +549,9 @@ func build_obstacle(obstacle: Dictionary) -> bool:
 			var stone: MeshInstance3D = w.box(Vector3(width * 0.9, 0.72 + 0.12 * float(index % 2), 0.32), STONE_LIGHT, Vector3(at.x, at.y + 0.38, z), w.terrain)
 			stone.rotation.y = 0.08 * (1 if index % 2 == 0 else -1)
 	elif surface.begins_with("garden"):
-		w.box(Vector3(width - 0.01, 0.18, depth - 0.01), SOIL, at + Vector3(0, 0.09, 0), w.terrain)
-		for x in range(int(r[0]) + 16, int(r[2]), 32):
-			for z in range(int(r[1]) + 16, int(r[3]), 32):
-				var tuft: MeshInstance3D = w.sphere(0.14, GRASS.lightened(0.12), Vector3(float(x) / 100.0, at.y + 0.24, float(z) / 100.0), w.terrain)
-				tuft.scale = Vector3(0.9, 0.7, 0.9)
-		w.sphere(0.06, Color("f1c27d"), at + Vector3(0.08, 0.36, 0.05), w.terrain)
-		w.sphere(0.05, Color("e9a3a0"), at + Vector3(-0.1, 0.34, -0.1), w.terrain)
+		# The shared raised bed, on the obstacle's rectangle.
+		Props.planter_box(w.terrain, at, width - 0.01, depth - 0.01, 0.2)
+		Props.plant_bed(w.terrain, at + Vector3(0, 0.185, 0), width - 0.13, depth - 0.13)
 	elif surface == "tower":
 		# A rope drum lying across the wall-walk, its ends a centimetre
 		# inside the tier's face.

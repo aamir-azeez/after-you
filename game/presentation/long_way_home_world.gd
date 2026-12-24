@@ -92,11 +92,14 @@ func _home_along() -> float:
 func _completion_garden_scale_vector() -> Vector3:
 	return Vector3(0.80,0.75,0.26)
 
+## The front planter is the completion garden's bed.
+func _completion_bed() -> void:
+	pass
+
 func _front_planter() -> void:
 	var at := Vector3(13.65+_home_along(),0,4.00)
-	box(Vector3(2.62,0.36,1.02),Color("6b5134"),at+Vector3(0,-0.18,0),terrain)
-	for z: float in [-0.48,0.48]: box(Vector3(2.62,0.10,0.07),POST,at+Vector3(0,0.05,z),terrain)
-	for x: float in [-1.28,1.28]: box(Vector3(0.07,0.10,1.02),POST,at+Vector3(x,0.05,0),terrain)
+	# The shared raised bed, its lip a little over the yard's level.
+	Props.planter_box(terrain, at+Vector3(0,-0.36,0), 2.62, 1.02, 0.41)
 
 ## The tail of a pad's name bubble lands on the pad's centre.
 const PAD_TOP := Vector3(0,0.06,0)

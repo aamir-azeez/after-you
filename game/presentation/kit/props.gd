@@ -163,7 +163,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"reed_bed": radius = 0.75 * s; height = 1.47 * s
 		"post_box": radius = 0.2 * s; height = 1.19 * s
 		"reeds": radius = 0.16 * s; height = 0.78 * s
-		"stamp_desk": half = Vector2(0.38, 0.24) * s; height = 0.74 * s
+		"stamp_desk": half = Vector2(0.38, 0.24) * s; height = 0.87 * s
 		"washing_line": half = Vector2(0.76, 0.1) * s; height = 1.02 * s
 		"fishing_rod": half = Vector2(0.14, 0.46) * s; height = 0.9 * s
 		"rope_coil": radius = 0.17 * s; height = 0.08 * s
@@ -535,9 +535,39 @@ static func _path(root: Node3D, width: float, depth: float) -> void:
 		stone.rotation.y = index * 0.7
 
 static func _planter(root: Node3D, width: float, depth: float, s: float) -> void:
-	_box(Vector3(width, 0.22 * s, depth), TIMBER, Vector3(0, 0.11 * s, 0), root)
-	_box(Vector3(width - 0.06, 0.03, depth - 0.06), SOIL, Vector3(0, 0.215 * s, 0), root)
-	plant_bed(root, Vector3(0, 0.23 * s, 0), width - 0.06, depth - 0.06, s)
+	planter_box(root, Vector3.ZERO, width, depth, 0.22 * s)
+	plant_bed(root, Vector3(0, 0.22 * s, 0), width - 0.12, depth - 0.12, s)
+
+## The one raised bed every level uses (assets/models/planter_box.glb): plank
+## sides on corner posts under a lip, soil just below the lip. It fills exactly
+## `width` by `depth` from `foot`, the middle of its base, and its lip's top is
+## `height` up. A narrow trough gets slimmer timber.
+static func planter_box(root: Node3D, foot: Vector3, width: float, depth: float, height: float) -> void:
+	var k := clampf(minf(width, depth) / 0.34, 0.45, 1.0)
+	var colors := {"board": TIMBER, "lip": TIMBER_LIGHT, "post": TIMBER_DARK}
+	var post := 0.09 * k
+	var side := height - 0.045
+	var courses := 2 if side >= 0.18 else 1
+	var board := (side - 0.018 * float(courses - 1)) / float(courses)
+	# Dark backing shows in the joint between two planks.
+	_box(Vector3(width - post, height - 0.03, depth - post), TIMBER_DARK.darkened(0.25), foot + Vector3(0, (height - 0.03) * 0.5, 0), root)
+	_box(Vector3(width - post - 0.01, 0.03, depth - post - 0.01), SOIL, foot + Vector3(0, height - 0.025, 0), root)
+	for turn in range(4):
+		var long := turn % 2 == 0
+		var along := width if long else depth
+		var out := (depth if long else width) * 0.5
+		var facing := Basis(Vector3.UP, turn * PI * 0.5)
+		for course in range(courses):
+			var plank := _model(root, "planter_box", "board", colors, Vector3(along - post * 1.6, board, k))
+			plank.position = foot + facing * Vector3(0, board * 0.5 + float(course) * (board + 0.018), out - 0.032 * k)
+			plank.rotation.y = turn * PI * 0.5
+		var rail := _model(root, "planter_box", "rail", colors, Vector3(along - post, 1.0, k))
+		rail.position = foot + facing * Vector3(0, height, out - 0.0425 * k)
+		rail.rotation.y = turn * PI * 0.5
+		var corner := foot + facing * Vector3(along * 0.5 - post * 0.5, 0, out - post * 0.5)
+		_model(root, "planter_box", "post", colors, Vector3(k, height + 0.012, k)).position = corner
+		# The cap overhangs its post a little, so it sits in by that much.
+		_model(root, "planter_box", "cap", colors, Vector3.ONE * k).position = corner + Vector3(0, height + 0.012, 0) - facing * Vector3(0.01 * k, 0, 0.01 * k)
 
 ## Leafy clumps with a few small flowers (assets/models/flower_bed.glb) filling
 ## a bed `width` by `depth` whose soil's top is at `centre`. The clumps stay
@@ -643,7 +673,7 @@ static func _fence(root: Node3D, from: Vector2, to: Vector2, s: float) -> void:
 ## The hedge's three leafy lengths (assets/models/hedge.glb), each longer than
 ## the step between them so a run of any length closes into one.
 const HEDGE_PARTS := ["hedge_a", "hedge_b", "hedge_c"]
-const HEDGE_COLORS := {"leaf_a": LEAF, "leaf_b": LEAF_DARK, "leaf_c": LEAF_LIGHT}
+const HEDGE_COLORS := {"leaf_a": LEAF_DARK, "leaf_b": LEAF, "leaf_c": LEAF_LIGHT}
 
 static func _hedge(root: Node3D, from: Vector2, to: Vector2, s: float) -> void:
 	var length := from.distance_to(to)
