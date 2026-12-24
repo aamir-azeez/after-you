@@ -100,7 +100,7 @@ const ROUTE := {
 	"the-dance": {"turns": [
 		[["wait", 60], ["walk", [950, -250]], ["wait", 85], ["walk", [1250, -250]], ["wait", 50], ["walk", [1550, -250]], ["wait", 65], ["walk", [1200, -200]], ["walk", [980, -300]], ["walk", [980, -390]], ["jump", [950, -530], "one-low"], ["wait", 5]],
 		[["walk", [900, -390]], ["jump", [950, -530], "one-up"], ["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1840, -735]], ["before_end", 0], ["walk", [1840, -800]], ["wait", 80], ["walk", [1840, -670]], ["wait", 75], ["walk", [1840, -800]], ["wait", 60], ["walk", [2032, -680]]],
-		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2088, -680]]],
+		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2000, -600]], ["walk", [2088, -600]], ["walk", [2088, -660]]],
 	]},
 	# Turn 1 is a step on the cool box, then gets on the near bay. Turn 2 goes over its head to the far side, lifts the near
 	# bays and gets on the far one. Turn 3 rides up and lifts the far bays by the ropes. Turn 4 rides those.
@@ -112,8 +112,8 @@ const ROUTE := {
 	]},
 	# Turn 1 works the poles slowly enough to walk over. Turn 2 carries the cap up and pulls the ropes. Turn 3 walks up.
 	"the-pearl": {"turns": [
-		[["walk", [3130, -1200]], ["wait", 45], ["walk", [3130, -1120]], ["wait", 85], ["walk", [3310, -1120]], ["wait", 80], ["walk", [3490, -1120]], ["wait", 80], ["walk", [3130, -1220]], ["jump", [3130, -1380], "first-low"], ["wait", 5]],
-		[["walk", [2600, -1346]], ["tap"], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3650, -1420]], ["walk", [3866, -1478]], ["tap"], ["walk", [3770, -1540]], ["before_end", 0], ["walk", [3690, -1560]], ["wait", 85], ["walk", [3690, -1710]], ["wait", 80], ["walk", [3690, -1560]], ["wait", 80], ["walk", [3860, -1560]], ["walk", [4008, -1540]], ["walk", [4008, -1500]]],
+		[["walk", [2770, -1165]], ["walk", [3130, -1200]], ["wait", 45], ["walk", [3130, -1120]], ["wait", 85], ["walk", [3310, -1120]], ["wait", 80], ["walk", [3490, -1120]], ["wait", 80], ["walk", [3130, -1220]], ["jump", [3130, -1380], "first-low"], ["wait", 5]],
+		[["walk", [2790, -1350]], ["walk", [2600, -1346]], ["tap"], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3650, -1420]], ["walk", [3866, -1478]], ["tap"], ["walk", [3770, -1540]], ["before_end", 0], ["walk", [3690, -1560]], ["wait", 85], ["walk", [3690, -1710]], ["wait", 80], ["walk", [3690, -1560]], ["wait", 80], ["walk", [3860, -1560]], ["walk", [4008, -1540]], ["walk", [4008, -1500]]],
 		[["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3700, -1400]], ["walk", [3900, -1400]], ["walk", [3952, -1500]]],
 	]},
 }
@@ -129,8 +129,8 @@ const OTHER := {
 	# The step first, then only the second and third poles.
 	"the-dance": {"turns": [
 		[["walk", [1000, -330]], ["jump", [1122, -380], "05_cool_box"], ["wait", 100], ["walk", [1150, -330]], ["walk", [1250, -250]], ["wait", 75], ["walk", [1550, -250]], ["wait", 65], ["walk", [1200, -200]], ["walk", [980, -300]], ["walk", [980, -390]], ["jump", [950, -530], "one-low"], ["wait", 5]],
-		[["walk", [980, -340]], ["wait", 35], ["jump", [1070, -380], "05_cool_box"], ["jump", [1098, -371], "on:p1"], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1840, -735]], ["before_end", 0], ["walk", [1840, -800]], ["wait", 80], ["walk", [1840, -670]], ["wait", 75], ["walk", [1840, -800]], ["wait", 60], ["walk", [2032, -680]]],
-		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2088, -680]]],
+		[["walk", [980, -340]], ["wait", 35], ["jump", [1070, -380], "05_cool_box"], ["jump", [1098, -371], "on:p1"], ["jump", [1230, -530], "two-up"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1840, -735]], ["before_end", 0], ["walk", [1840, -800]], ["wait", 80], ["walk", [1840, -670]], ["wait", 75], ["walk", [1840, -800]], ["wait", 60], ["walk", [2032, -680]]],
+		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2000, -600]], ["walk", [2088, -600]], ["walk", [2088, -660]]],
 	]},
 	# Nobody goes down the far side: the near side's own pole lifts the bay the friend stopped on.
 	"change-sides": {"turns": [
@@ -140,8 +140,8 @@ const OTHER := {
 	]},
 	# Up with empty hands first; the heavy thing goes up on the reins.
 	"the-pearl": {"turns": [
-		[["walk", [3130, -1200]], ["wait", 10], ["walk", [3130, -1120]], ["wait", 85], ["walk", [3310, -1120]], ["wait", 80], ["walk", [3490, -1120]], ["wait", 80], ["walk", [3000, -1200]], ["walk", [2600, -1346]], ["tap"], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["wait", 5]],
-		[["walk", [3000, -1380]], ["walk", [3130, -1380]], ["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3650, -1420]], ["walk", [3770, -1540]], ["before_end", 0], ["walk", [3690, -1560]], ["wait", 85], ["walk", [3690, -1710]], ["wait", 80], ["walk", [3690, -1560]], ["wait", 80], ["walk", [3860, -1560]], ["walk", [4008, -1540]], ["walk", [4008, -1500]]],
+		[["walk", [2770, -1165]], ["walk", [3130, -1200]], ["wait", 10], ["walk", [3130, -1120]], ["wait", 85], ["walk", [3310, -1120]], ["wait", 80], ["walk", [3490, -1120]], ["wait", 80], ["walk", [3000, -1200]], ["walk", [2600, -1346]], ["tap"], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["wait", 5]],
+		[["walk", [2800, -1360]], ["walk", [3000, -1380]], ["walk", [3130, -1380]], ["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3650, -1420]], ["walk", [3770, -1540]], ["before_end", 0], ["walk", [3690, -1560]], ["wait", 85], ["walk", [3690, -1710]], ["wait", 80], ["walk", [3690, -1560]], ["wait", 80], ["walk", [3860, -1560]], ["walk", [4008, -1540]], ["walk", [4008, -1500]]],
 		[["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3700, -1420]], ["walk", [3862, -1478]], ["tap"], ["walk", [3900, -1400]], ["walk", [3952, -1500]]],
 	]},
 }
@@ -178,14 +178,14 @@ static var DATA := Kit.dressing({
 		"the-tail": [_cool_box([780, 62], "yard"),
 			{"kind": "05_sheet", "at": [330, 90], "surface": "yard", "rot": 12},
 			{"kind": "05_chair", "at": [200, 170], "surface": "yard", "rot": 35},
-			{"kind": "05_mallet", "at": [420, 380], "surface": "yard", "rot": 60},
+			{"kind": "05_mallet", "at": [420, 380], "surface": "yard", "rot": 60, "solid": []},
 			{"kind": "05_sheep", "at": [110, 340], "surface": "yard", "rot": 40},
 		],
 		"the-dance": [_cool_box([1100, -360], "back"),
 			{"kind": "05_chair", "at": [740, -110], "surface": "back", "rot": 60}],
 		"change-sides": [_cool_box([2400, -790], "shoulder", 90),
 			{"kind": "05_sheet", "at": [1830, -800], "surface": "shoulder", "rot": 8}],
-		"the-pearl": [{"kind": "05_cap_bag", "at": [2570, -1370], "surface": "neck", "size": 1.2},
-			{"kind": "05_mallet", "at": [4130, -1700], "surface": "head", "rot": 20}, {"kind": "05_mallet", "at": [4130, -1400], "surface": "head", "rot": -20}],
+		"the-pearl": [{"kind": "05_cap_bag", "at": [2570, -1370], "surface": "neck", "size": 1.2, "solid": []},
+			{"kind": "05_mallet", "at": [4130, -1700], "surface": "head", "rot": 20, "solid": []}, {"kind": "05_mallet", "at": [4130, -1400], "surface": "head", "rot": -20, "solid": []}],
 	},
 })

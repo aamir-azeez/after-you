@@ -17,7 +17,7 @@ const KINDS := {
 	"05_mallet": {"half": Vector3(0.2, 0.14, 0.9), "tint": "red", "parts": ["mallet"], "solid": []},
 	"05_peg": {"half": Vector3(1.08, 0.1, 1.34), "tint": "red", "parts": ["peg"], "solid": [[0, 0, 8, 26]]},
 	"05_sheep": {"half": Vector3(0.34, 0.45, 0.76), "tint": "wool", "parts": ["sheep", {"part": "sheep_head", "at": [0, 0.52, 0.2], "how": {"move": "turn", "angle": 0.5, "rate": 0.3, "near": 1.6, "again": 4.0}}], "solid": [[0, -8, 26, 66], [0, 16, 20, 66]]},
-	"05_chair": {"half": Vector3(0.33, 0.33, 0.96), "tint": "canvas", "parts": ["camp_chair"], "solid": [[0, 0, 28, 45]]},
+	"05_chair": {"half": Vector3(0.33, 0.33, 0.96), "tint": "canvas", "parts": ["camp_chair"], "solid": [[0, 4, 24, 45], [-16, -24, 10, 94], [16, -24, 10, 94]]},
 	"05_tent_heap": {"half": Vector3(3.0, 0.95, 0.5), "parts": ["tent_heap"]},
 	"05_tent_half": {"half": Vector3(3.05, 1.25, 2.2), "parts": ["tent_half"]},
 	"05_tent_length": {"half": Vector3(3.05, 1.35, 2.35), "parts": ["tent_length"]},

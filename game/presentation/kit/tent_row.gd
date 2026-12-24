@@ -109,7 +109,7 @@ func _pose(clock: float, still: bool) -> void:
 		var breath := 0.0 if still else sin(clock * 0.8 - index * 0.9) * 0.012
 		var ripple := sin(_age * 7.0 - index * 1.4) * exp(-_age * 1.3) * 0.05 if _finished and up >= 1.0 else 0.0
 		_tents[index].scale = Vector3(1.0, maxf(up, FLAT) * (1.0 + breath + ripple), 1.0)
-	var first := _counts[0]
+	var first: int = _counts[0]
 	if first < _heaps.size():
 		# It sinks in slow swoops, like a sheet over a bed.
 		var left := 1.0 - _drop / FLOAT

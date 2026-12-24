@@ -623,7 +623,7 @@ func _drive(platform: Dictionary) -> Dictionary:
 
 ## Every pad that lifts canvas bay `platform` over `rect`: {"pulls": [{"at": the pad, "foot": where its floor's edge is
 ## nearest the bay}], "ids"}. Each has a pole or a rope of its own (kit/pieces/canvas_bay.gd).
-func _pulls(platform: Dictionary, rect: Rect2) -> Dictionary:
+func _canvas_pulls(platform: Dictionary, rect: Rect2) -> Dictionary:
 	var found := {"pads": [], "levers": []}
 	for gate: Dictionary in _view.get("gates", []):
 		if str(gate.route_id) == str(platform.stops[platform.stops.size() - 1]): _terms(gate.get("when", {}), found, false)
