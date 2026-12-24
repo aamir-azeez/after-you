@@ -48,7 +48,6 @@ const KINDS := {
 	"06_back_legs": {"half": Vector3(0.22, 0.19, 0.48), "parts": ["horse_back"], "item": SOFT},
 	"06_front_legs": {"half": Vector3(0.22, 0.19, 0.48), "parts": ["horse_front"], "item": SOFT},
 	"06_head": {"half": Vector3(0.42, 0.18, 0.75), "parts": ["horse_head"], "item": {"material": "cloth", "foot": [0.5, 0.34]}},
-	"06_rack": {"half": Vector3(1.0, 0.2, 1.35), "parts": ["rack"], "goal": {"back": 0.7, "sign": 1.75}},
-	"06_rack_tail": {"half": Vector3(1.0, 0.2, 1.35), "parts": ["rack_tail"], "goal": {"back": 0.7, "sign": 1.75}},
-	"06_rack_back": {"half": Vector3(1.0, 0.27, 1.35), "parts": ["rack_back"], "goal": {"back": 0.7, "sign": 1.75}},
+	"06_rack": {"half": Vector3(1.0, 0.2, 1.35), "parts": ["rack"], "goal": {"back": 0.7, "sign": 1.15, "sign_back": 0.1}},
+	"06_rack_tail": {"half": Vector3(1.0, 0.2, 1.35), "parts": ["rack_tail"], "goal": {"back": 0.7, "sign": 1.15, "sign_back": 0.1}},
 }

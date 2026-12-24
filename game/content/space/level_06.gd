@@ -25,7 +25,7 @@ const STAGES := {
 }
 const PIECES := {"a-left": "06_bag", "a-right": "06_bag", "b1-left": "06_bag", "b1-right": "06_bag", "b2-left": "06_bag", "b2-right": "06_bag", "c1-left": "06_bag", "c1-right": "06_bag", "c2-left": "06_bag", "c2-right": "06_bag",
 	"a-top": "crank", "a-foot": "crank", "b-top": "crank", "b-foot": "crank", "c-top": "crank", "c-foot": "crank",
-	"first": "06_tail", "second": "06_back_legs", "third": "06_head", "fourth": "06_front_legs", "first-goal": "06_rack", "second-goal": "06_rack_tail", "third-goal": "06_rack_back"}
+	"first": "06_tail", "second": "06_back_legs", "third": "06_head", "fourth": "06_front_legs", "first-goal": "06_rack", "second-goal": "06_rack_tail", "third-goal": "06_rack"}
 ## Empty hands get up here by jumping, on purpose: only what they carry needs the weights.
 const CLIMBS := ["hall", "loft", "gallery", "nook"]
 const FLOOR := 270
@@ -70,7 +70,8 @@ static func source() -> Dictionary:
 		decks += _stops("c1-" + hand, C, side, "cellar", "nook", true) + _stops("c2-" + hand, C, side, "nook", "hall", false)
 	return {
 		"starts": {"p0": {"position_cm": [-1100, -480], "height_cm": TOP, "surface_id": "hall"}, "p1": {"position_cm": [-900, -520], "height_cm": TOP, "surface_id": "hall"}},
-		"items": [{"id": "first", "at": "first-lost"}, {"id": "second", "at": "second-lost"}, {"id": "third", "at": "third-lost"}, {"id": "fourth", "at": "fourth-lost"}],
+		# A later stage's bits are not down here until that stage, so nobody fills its pedestals early.
+		"items": [{"id": "first", "at": "first-lost"}, {"id": "second", "at": "away"}, {"id": "third", "at": "away"}, {"id": "fourth", "at": "away"}],
 		"item_spots": [{"id": "first-lost", "surface_id": "loft", "position_cm": [A + 200, -50], "height_cm": FLOOR}, {"id": "second-lost", "surface_id": "pit", "position_cm": [B + 260, 250], "height_cm": 0},
 			{"id": "third-lost", "surface_id": "cellar", "position_cm": [C - 190, 250], "height_cm": 0}, {"id": "fourth-lost", "surface_id": "cellar", "position_cm": [C - 340, 210], "height_cm": 0}],
 		"islands": [{"id": "hall", "rect_cm": [-1480, -700, 1480, -340], "height_cm": TOP},
@@ -79,8 +80,8 @@ static func source() -> Dictionary:
 		"bridges": decks,
 		"stages": [
 			{"id": "the-key-fell-down", "blocks": _works() + [_goal("first-goal", A, ["first"])]},
-			{"id": "hold-let-go", "blocks": _works() + [_goal("second-goal", B, ["second"])]},
-			{"id": "two-chains", "blocks": _works() + [_goal("third-goal", C, ["third", "fourth"])]},
+			{"id": "hold-let-go", "item_starts": {"second": "second-lost"}, "blocks": _works() + [_goal("second-goal", B, ["second"])]},
+			{"id": "two-chains", "item_starts": {"third": "third-lost", "fourth": "fourth-lost"}, "blocks": _works() + [_goal("third-goal", C, ["third", "fourth"])]},
 		]}
 
 const ROUTE := {
@@ -144,6 +145,8 @@ static func _house() -> Array:
 
 static var DATA := Kit.dressing({
 	"look": "lantern_night", "ground": {"*": "moon_dock"},
+	# Where each winch's rope goes in the works' model (assets/models/space/06, "rig_*").
+	"crank_aims": {"a-top": [A, -265], "a-foot": [A, -265], "b-top": [B, -265], "b-foot": [B, -75], "c-top": [C + 14, -339], "c-foot": [C - 5, -265]},
 	"space": {"builds": _house(), "drift": [], "rocks": [[-6.2, -1.4, 1.2, 1.5], [5.1, -1.9, 1.6, 1.8], [-14.6, 0.4, 0.8, 1.6], [15.8, 1.2, 0.4, 1.7]]},
 	"props": {"*": _climb(A, "loft", -340) + _climb(B, "gallery", -340) + _climb(C, "nook", -340) + _climb(B, "pit", 0) + _climb(C, "cellar", 0) + [
 		{"kind": "06_rail", "at": [-500, -354], "surface": "hall"}, {"kind": "06_rail", "at": [500, -354], "surface": "hall", "anchor": "wings"},
