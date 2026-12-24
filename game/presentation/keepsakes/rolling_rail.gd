@@ -107,9 +107,6 @@ const LINK := 0.1
 const DOG_EVERY := 7
 const SPEED_STEPS := 320
 
-## The two runs, worked out once each (numbers only).
-static var _runs: Dictionary = {}
-
 static func _points(hard: bool) -> Array:
 	return Track.LOOP if hard else Track.BASE
 
@@ -150,9 +147,10 @@ static func _fall_time(below: float) -> float:
 
 ## The run from the station to the end stop: `times`[i] is when the car is `i`
 ## steps along, `squared`[i] its speed squared over step i; `bump` the speed it
-## still has at the stop, which the pip flies on with.
+## still has at the stop, which the pip flies on with. Worked out once each (the
+## cache lives in keepsake_parts.gd: a subclass script keeps no static var).
 static func _run(hard: bool) -> Dictionary:
-	if _runs.has(hard): return _runs[hard]
+	if P.rail_runs.has(hard): return P.rail_runs[hard]
 	var points := _points(hard)
 	var to := _length(points) - STOP_SHORT
 	var step := (to - REST_AT) / SPEED_STEPS
@@ -190,8 +188,8 @@ static func _run(hard: bool) -> Dictionary:
 			value = minf(value, lerpf(bump * bump, braking, (to - s) / BRAKE_ZONE))
 		squared.append(maxf(value, START_SPEED * START_SPEED))
 		times.append(times[index] + step / sqrt(squared[index]))
-	_runs[hard] = {"points": points, "to": to, "step": step, "times": times, "squared": squared, "bump": bump, "entry": entry}
-	return _runs[hard]
+	P.rail_runs[hard] = {"points": points, "to": to, "step": step, "times": times, "squared": squared, "bump": bump, "entry": entry}
+	return P.rail_runs[hard]
 
 static func _ride_time(hard: bool) -> float:
 	var times: Array = _run(hard).times
