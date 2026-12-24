@@ -26,7 +26,7 @@ static func capture(world: Node3D, key: String, _stage_id: String, kit: Dictiona
 	world.terrain.add_child(holder)
 	match str(kit.what):
 		"ropes": _ropes(world)
-		"stream": load("res://tests/story_stream_kit.gd").build(world, holder, key, str(kit.get("option", "a")))
+		"stream": load("res://tests/story_stream_kit.gd").build(world, holder, key)
 		"sea": _sea(holder)
 		"pink": _pink(world)
 	return holder
