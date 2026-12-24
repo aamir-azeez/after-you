@@ -49,18 +49,18 @@ static func source() -> Dictionary:
 			{"id": "hook", "surface_id": "porch", "position_cm": [-270, -90], "height_cm": PORCH},
 			{"id": "pan", "surface_id": "yard", "position_cm": [-60, 330], "height_cm": 0},
 			{"id": "far-pan", "surface_id": "balcony", "position_cm": [1050, 170], "height_cm": BALCONY},
-			{"id": "net", "surface_id": "moon", "position_cm": [4140, -250], "height_cm": MOON_TOP},
-			{"id": "doorstep-stand", "surface_id": "moon", "position_cm": [4330, -390], "height_cm": MOON_TOP, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}}],
+			{"id": "net", "surface_id": "moon", "position_cm": [3820, -250], "height_cm": MOON_TOP},
+			{"id": "doorstep-stand", "surface_id": "moon", "position_cm": [4010, -390], "height_cm": MOON_TOP, "radius_cm": 36, "solid": {"radius_cm": 28, "reach_cm": 20}}],
 		"islands": [
 			_floor("yard", [-640, 40, 400, 460], 0), _floor("apron", [400, 260, 1080, 460], 0), _floor("porch", [-640, -320, -200, 40], PORCH),
 			_floor("balcony", [560, -300, 1140, 260], BALCONY),
 			_floor("landing", [1140, -160, 1740, 260], LANDING), _floor("ledge", [1960, 200, 2220, 420], LEDGE),
 			_floor("roof", [1900, -460, 2600, 100], ROOF),
-			_floor("jetty", [2600, -460, 3360, -40], JETTY), _floor("moon", [3990, -460, 4610, -20], MOON_TOP), _floor("step", [4210, -1060, 4610, -460], STEP)],
+			_floor("jetty", [2600, -460, 3040, -40], JETTY), _floor("moon", [3670, -460, 4290, -20], MOON_TOP), _floor("step", [3890, -1060, 4290, -460], STEP)],
 		"bridges": [
 			_stop("basket-low", BASKET, "yard", "balcony", 0), _stop("basket-half", BASKET, "yard", "balcony", HALF), _stop("basket-top", BASKET, "yard", "balcony", BALCONY),
 			_stop("tall-low", TALL, "landing", "roof", LANDING), _stop("tall-half", TALL, "landing", "roof", LANDING + HALF), _stop("tall-top", TALL, "landing", "roof", ROOF),
-			_stop("boat-home", [3360, -340, 3540, -180], "jetty", "moon", JETTY), _stop("boat-out", [3580, -340, 3760, -180], "jetty", "moon", JETTY)],
+			_stop("boat-home", [3040, -340, 3220, -180], "jetty", "moon", JETTY), _stop("boat-out", [3260, -340, 3440, -180], "jetty", "moon", JETTY)],
 		"stages": [
 			{"id": PILE, "floors": ["yard", "apron", "porch", "balcony"], "item_starts": {"lantern": "hook"}, "blocks": [
 				{"block": "pad", "id": "pan", "at": [-60, 330], "surface": "yard", "owner": "p0", "height": 0},
@@ -75,12 +75,12 @@ static func source() -> Dictionary:
 				_basket("tall-basket", "tall", "far-pan", "roof-crank"),
 				{"block": "ring_bell", "id": "roof-lamp", "at": [2400, -260], "surface": "roof", "owner": "p1", "height": ROOF, "radius": 60, "plate": true, "when": {"item_id": "lantern", "carried": true}}]},
 			{"id": MOON, "floors": ["roof", "jetty", "moon", "step"],
-				"throws": [{"id": "moon-throw", "mark": {"position_cm": [3240, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 80, "catch_cm": 90}],
+				"throws": [{"id": "moon-throw", "mark": {"position_cm": [2920, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 80, "catch_cm": 90}],
 				"blocks": [
-				{"block": "pad", "id": "jetty-crank", "at": [3270, -400], "surface": "jetty", "owner": "p0", "height": JETTY, "style": "crank"},
-				{"block": "pad", "id": "moon-crank", "at": [4080, -390], "surface": "moon", "owner": "p1", "height": MOON_TOP, "style": "crank"},
+				{"block": "pad", "id": "jetty-crank", "at": [2950, -400], "surface": "jetty", "owner": "p0", "height": JETTY, "style": "crank"},
+				{"block": "pad", "id": "moon-crank", "at": [3760, -390], "surface": "moon", "owner": "p1", "height": MOON_TOP, "style": "crank"},
 				{"block": "platform", "id": "boat", "stops": {"boat-home": {"not": {"any": [{"pad_id": "jetty-crank"}, {"pad_id": "moon-crank"}]}}, "boat-out": {"any": [{"pad_id": "jetty-crank"}, {"pad_id": "moon-crank"}]}}},
-				{"block": "ring_bell", "id": "doorstep", "at": [4410, -600], "surface": "step", "owner": "p1", "height": STEP, "radius": 60, "plate": true, "when": {"item_id": "lantern", "spot_id": "doorstep-stand"}}]}]}
+				{"block": "ring_bell", "id": "doorstep", "at": [4090, -600], "surface": "step", "owner": "p1", "height": STEP, "radius": 60, "plate": true, "when": {"item_id": "lantern", "spot_id": "doorstep-stand"}}]}]}
 
 static func _floor(id: String, rect: Array, height: int) -> Dictionary:
 	return {"id": id, "rect_cm": rect, "height_cm": height}
@@ -112,9 +112,9 @@ const ROUTE := {
 	# Turn 1 holds the crank for an empty boat, then waits in it. Turn 2 throws the lantern over, rides, jumps after it and
 	# catches it, then winds the boat out. Turn 3 is pulled over by that.
 	"the-moons-doorstep": {"turns": [
-		[["walk", [2580, -250]], ["walk", [2750, -300]], ["walk", [3180, -400]], ["wait", 75], ["walk", [3270, -400]], ["wait", 70], ["walk", [3290, -270]], ["wait", 45], ["walk", [3450, -260]], ["wait", 10]],
-		[["walk", [2345, -150]], ["tap"], ["walk", [2350, -75]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 42], ["walk", [3735, -260]], ["wait", 6], ["jump", [4040, -255], "moon"], ["walk", [4130, -250]], ["wait", 22], ["walk", [4282, -375]], ["tap"], ["walk", [4080, -390]], ["wait", 70], ["walk", [4210, -300]], ["walk", [4450, -390]], ["jump", [4440, -580], "step"], ["walk", [4440, -600]]],
-		[["wait", 60], ["walk", [3735, -260]], ["wait", 8], ["jump", [4030, -260], "moon"], ["walk", [4260, -300]], ["walk", [4400, -340]], ["walk", [4400, -420]], ["jump", [4380, -580], "step"], ["walk", [4380, -600]]],
+		[["walk", [2580, -250]], ["walk", [2750, -300]], ["walk", [2860, -400]], ["wait", 75], ["walk", [2950, -400]], ["wait", 70], ["walk", [2970, -270]], ["wait", 45], ["walk", [3130, -260]], ["wait", 10]],
+		[["walk", [2345, -150]], ["tap"], ["walk", [2350, -75]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [2920, -120]], ["tap"], ["walk", [2980, -260]], ["walk", [3180, -260]], ["wait", 42], ["walk", [3415, -260]], ["wait", 6], ["jump", [3720, -255], "moon"], ["walk", [3810, -250]], ["wait", 22], ["walk", [3962, -375]], ["tap"], ["walk", [3760, -390]], ["wait", 70], ["walk", [3890, -300]], ["walk", [4130, -390]], ["jump", [4120, -580], "step"], ["walk", [4120, -600]]],
+		[["wait", 60], ["walk", [3415, -260]], ["wait", 8], ["jump", [3710, -260], "moon"], ["walk", [3940, -300]], ["walk", [4080, -340]], ["walk", [4080, -420]], ["jump", [4060, -580], "step"], ["walk", [4060, -600]]],
 	]},
 }
 
@@ -284,16 +284,16 @@ static var DATA := Kit.dressing({
 	"look": "sunset_dust",
 	"goal": "crest",
 	"far": {"leave_out": ["moon_cheese", "far_kite"], "landmark": {"model": PILE_MODEL, "parts": ["beetle_rock", "beetle_body"], "colors": FAR_COLORS, "tilt": [8, -38, 0], "stages": {
-		PILE: _beetle("wardrobe", 0.30, [0.40, 0.03], 0.2), THROW: _beetle("piano", 0.42, [0.40, 0.0], 0.1), MOON: {"hidden": true}}}},
+		PILE: _beetle("wardrobe", 0.30, [0.40, 0.03], 0.2), THROW: _beetle("piano", 0.42, [0.40, 0.0], 0.1), MOON: _beetle("shed", 0.50, [0.42, 0.0], 0.0).merged({"leaves": [0.5, 1.0]})}}},
 	"ground": {"*": "moon_dock", "yard": "grass", "apron": "grass", "porch": "grass", "landing": "mattress", "ledge": "tabletop", "jetty": "tabletop", "moon": "moon_dust", "step": "moon_dust"},
 	"space": {
-		"rocks": [[-7.6, -0.6, 0.4, 1.8], [-5.2, -1.4, 6.2, 1.5], [3.4, 1.9, -5.2, 1.7], [8.0, -1.6, 6.4, 1.6], [13.6, 0.6, 5.4, 1.5], [15.4, 3.6, -5.4, 1.8], [24.0, 2.4, 6.0, 1.6], [29.0, 2.2, 2.6, 1.7], [35.0, 6.4, -8.4, 1.6], [37.4, 2.6, 1.6, 1.8], [48.6, 4.4, -4.0, 1.9]],
+		"rocks": [[-7.6, -0.6, 0.4, 1.8], [-5.2, -1.4, 6.2, 1.5], [3.4, 1.9, -5.2, 1.7], [8.0, -1.6, 6.4, 1.6], [13.6, 0.6, 5.4, 1.5], [15.4, 3.6, -5.4, 1.8], [24.0, 2.4, 6.0, 1.6], [29.0, 2.2, 2.6, 1.7], [31.8, 6.4, -8.4, 1.6], [34.2, 2.6, 1.6, 1.8], [45.4, 4.4, -4.0, 1.9]],
 		"drift": [{"props": [{"kind": "02_shed", "at": [0, 0], "size": 0.8}], "at": [-3.0, 3.2, -6.4], "bob": 0.12, "turn": 0.05}, {"props": [{"kind": "02_table", "at": [0, 0]}], "at": [16.4, 5.6, -4.6], "turn": 0.16}, {"props": [{"kind": "02_spoon", "at": [0, 0]}], "at": [30.4, 6.6, -7.2], "turn": 0.2}],
 		"stacks": {
 			PILE: [_under(6.6, 2.65, -2.2, 0, ["02_drawers", "02_wardrobe"]), _under(10.6, 2.65, -2.2, 0, ["02_piano", "02_shed"]), _under(10.7, 2.65, 2.0, 0, ["02_drawers", "02_piano", "02_sofa"]), _under(6.4, 2.65, 2.0, 0, ["02_wardrobe", "02_drawers"])],
 			THROW: [_under(6.6, 2.65, 1.9, 0, ["02_wardrobe", "02_drawers", "02_shed"]), _under(10.0, 2.65, 1.9, 0, ["02_piano", "02_sofa", "02_wardrobe"]), _under(12.4, 2.05, 1.9, 0, ["02_drawers", "02_wardrobe"]), _under(16.4, 2.05, 1.9, 0, ["02_piano", "02_shed"]),
 				_under(20.9, 4.35, 3.4, 0, ["02_wardrobe", "02_piano", "02_shed"]), _under(20.0, 5.45, 0.3, 0, ["02_drawers", "02_wardrobe", "02_sofa", "02_shed"]), _under(25.2, 5.45, 0.3, 0, ["02_shed", "02_piano", "02_wardrobe", "02_drawers"])],
-			MOON: [_under(20.0, 5.45, 0.3, 0, ["02_drawers", "02_wardrobe", "02_sofa"]), _under(25.0, 5.45, 0.3, 0, ["02_shed", "02_piano", "02_wardrobe"]), _under(28.4, 4.85, -1.1, 0, ["02_wardrobe", "02_drawers"]), _under(32.6, 4.85, -1.1, 0, ["02_piano", "02_shed"])],
+			MOON: [_under(20.0, 5.45, 0.3, 0, ["02_drawers", "02_wardrobe", "02_sofa"]), _under(25.0, 5.45, 0.3, 0, ["02_shed", "02_piano", "02_wardrobe"]), _under(28.2, 4.85, -1.1, 0, ["02_wardrobe", "02_drawers"])],
 		},
 	},
 	"props": {
@@ -321,10 +321,10 @@ static var DATA := Kit.dressing({
 		],
 		MOON: [
 			{"kind": "02_sofa", "at": [2020, -300], "surface": "roof", "rot": 40},
-			{"kind": "02_wardrobe", "at": [2860, -420], "surface": "jetty"},
-			{"kind": "02_cushions", "at": [4070, -80], "surface": "moon"},
-			{"kind": "02_table", "at": [4330, -390], "surface": "moon", "solid": []},
-			{"kind": "02_beetle", "at": [4410, -900], "surface": "step", "anchor": "beetle"},
+			{"kind": "02_wardrobe", "at": [2690, -420], "surface": "jetty"},
+			{"kind": "02_cushions", "at": [3750, -80], "surface": "moon"},
+			{"kind": "02_table", "at": [4010, -390], "surface": "moon", "solid": []},
+			{"kind": "02_beetle", "at": [4090, -900], "surface": "step", "anchor": "beetle"},
 		],
 	},
 })
