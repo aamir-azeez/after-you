@@ -740,6 +740,7 @@ func _press_swings(delta: float) -> void:
 ## for (kit/new_pieces.gd shove), from where the snapshot has it; one a wheel
 ## ride's car tipped off, past the car's end (tip_shove).
 func _knock_shove(knocked: Dictionary) -> Variant:
+	if knocked.has("bonked"): return super._knock_shove(knocked)
 	var slot := str(knocked.get("slot", ""))
 	if new_pieces == null or not actor_targets.has(slot): return null
 	if knocked.has("tipped"): return new_pieces.tip_shove(str(knocked.tipped), actor_targets[slot])

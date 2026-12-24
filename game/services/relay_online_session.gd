@@ -717,9 +717,7 @@ func create_duel_room(chapter: String, duel_id: String, board: String) -> String
 		return ""
 	var chosen := Registry.descriptor(chapter)
 	var body := {"idempotency_key": RoomsApi.new_key(), "level_id": chosen.level_id, "level_version": chosen.level_version, "definition_hash": chosen.definition_hash, "duel": ask}
-	var requested_rules := int(_simulation_versions().get(chapter, Registry.definition(chapter).simulation_version))
-	if requested_rules != int(Registry.definition(chapter).simulation_version):
-		body["simulation_version"] = requested_rules
+	# Both teams of a duel play the rules the level pins, whichever apps the four have.
 	var made := await _start_lobby("/v2/rooms", body)
 	# A public duel's room is known as one from the moment it is made (its partner is a stand-in).
 	if not made.is_empty(): DuelsClient.note_duel_room(duel_id, made)

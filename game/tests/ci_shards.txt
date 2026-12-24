@@ -373,6 +373,11 @@ piece_styles 3
 pieces 1
 pieces_world 2
 pip_avatar 1
+pip_bonk 2
+pip_bonk_routes_1 1
+pip_bonk_routes_2 2
+pip_bonk_routes_3 3
+pip_bonk_routes_4 1
 pip_outfit 1
 platform_achievements 1
 platform_boards 3

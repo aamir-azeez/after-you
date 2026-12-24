@@ -17,6 +17,7 @@ const Index = preload("res://content/chapters/index.gd")
 const Families = preload("res://services/chapter_families.gd")
 const Golden = preload("res://tests/golden_support.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
+const OpenControls = preload("res://core/physical/open_controls.gd")
 var checks := 0
 var failures := 0
 
@@ -29,7 +30,7 @@ func _run() -> void:
 	var family := Families.row(str(Index.data(key).get("family", "")))
 	_check("%s@%d" % [level.get("id"), int(level.get("version", 0))] == key, "The definition is %s's own" % key)
 	var pinned := int(level.get("simulation_version", 0))
-	_check(pinned >= 9 and Registry.supported_rules(key).map(func(rules: Variant) -> int: return int(rules)) == [pinned], "%s plays rules %d and no other" % [key, pinned])
+	_check(pinned >= 9 and Registry.supported_rules(key).map(func(rules: Variant) -> int: return int(rules)) == OpenControls.played(pinned), "%s plays rules %d, and with pips that bonk, and no other" % [key, pinned])
 	_check(not family.is_empty() and load(family.initial[0]).known(level), "The family catalog knows the definition, so proofs accept it")
 	var evidence: Dictionary = witness.chapter()
 	_check(evidence.error.is_empty(), "Every stage plays through with real inputs: " + str(evidence.error))
