@@ -15,6 +15,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const RoomPageFlow = preload("res://presentation/room_page_flow.gd")
+const DownloadMusicButton = preload("res://presentation/kit/download_music_button.gd")
 const ChapterControls = preload("res://presentation/chapter_controls.gd")
 
 var checks := 0
@@ -68,6 +69,7 @@ func _run() -> void:
 	await _during_play()
 	await _offline_in_a_level()
 	await _lobby_button()
+	await _button_in_line()
 	await _free_levels()
 	Connectivity.use_shared(null)
 	_clear()
@@ -547,6 +549,24 @@ func _lobby_button() -> void:
 	says = {}
 	release.emit()
 	_check(await _until(func() -> bool: return LevelMusic.ready("conservatory") and LevelMusic.ready("conservatory-2")), "And the download carries on")
+	await _done(node)
+
+## Its file waits behind another whose try is lost: both sit out the pause, so the button comes back to be tapped.
+func _button_in_line() -> void:
+	var node := _node()
+	says = {"conservatory": "hold"}
+	node.ask("conservatory")
+	var button: Button = DownloadMusicButton.new(48.0)
+	root.add_child(button)
+	button.follow(["conservatory-2"], node)
+	button.pressed.emit()
+	_check(button.downloading() and button.disabled and asked == ["conservatory"], "In line behind another download, the button shows it coming")
+	says = {"conservatory": "away"}
+	release.emit()
+	_check(await _until(func() -> bool: return node._active.is_empty()) and not button.downloading() and not button.disabled, "The other one is lost: the button is back")
+	button.pressed.emit()
+	_check(await _until(func() -> bool: return LevelMusic.ready("conservatory-2")) and asked[1] == "conservatory-2", "And a tap brings its own file at once")
+	button.free()
 	await _done(node)
 
 func _free_levels() -> void:

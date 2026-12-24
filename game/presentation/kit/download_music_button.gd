@@ -104,8 +104,9 @@ func _tapped() -> void:
 func _started(id: String) -> void:
 	if id in _lacking: _show_downloading(true)
 
-func _failed(id: String) -> void:
-	if id in _lacking: _show_downloading(false)
+## Any file's failure: one queued behind it may now be sitting out the same pause.
+func _failed(_id: String) -> void:
+	if missing(): _show_downloading(_downloads.downloading(_lacking))
 
 func _arrived(id: String) -> void:
 	if not id in _lacking: return
