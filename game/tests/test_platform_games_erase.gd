@@ -8,6 +8,7 @@ extends SceneTree
 const Service = preload("res://services/platform_games/platform_games.gd")
 const GamesProvider = preload("res://services/platform_games/games_provider.gd")
 const NativeProvider = preload("res://services/platform_games/native_games_provider.gd")
+const SaveBundle = preload("res://services/platform_games/cloud_save_bundle.gd")
 const ReplayBundle = preload("res://services/platform_games/cloud_replay_bundle.gd")
 const CloudSync = preload("res://services/platform_games/cloud_save_sync.gd")
 
@@ -21,10 +22,13 @@ class FakeProvider extends "res://services/platform_games/games_provider.gd":
 	var answers: Dictionary = {}
 	var opens := 0
 	var up := true
+	## The account signed in on the platform itself, whatever the game last heard.
+	var platform_key := KEY_A
 	## Runs while a delete is in flight (an account switch in the middle of a slot).
 	var during: Callable = Callable()
 	func kind() -> String: return PLAY_GAMES
 	func available() -> bool: return up
+	func authenticate(_interactive: bool) -> Dictionary: return {"ok": true, "signed_in": true, "player_key": platform_key}
 	func snapshot_open(_name: String) -> Dictionary:
 		opens += 1
 		return {"ok": false, "code": "failed"}
@@ -34,6 +38,35 @@ class FakeProvider extends "res://services/platform_games/games_provider.gd":
 		var answer: Dictionary = answers.get(name, {"ok": true})
 		if answer.ok: deleted.append(name)
 		return answer.duplicate()
+
+## Keeps slots like the platform does (an open makes the slot) and holds an open back until `gate`.
+class SlowProvider extends FakeProvider:
+	signal gate
+	var slots := {}
+	var open_name := ""
+	func snapshot_open(name: String) -> Dictionary:
+		opens += 1
+		await gate
+		open_name = name
+		if not slots.has(name): slots[name] = PackedByteArray()
+		return {"ok": true, "handle": "1", "data": slots[name]}
+	func snapshot_commit(_handle: String, bytes: PackedByteArray, _description: String) -> Dictionary:
+		slots[open_name] = bytes
+		return {"ok": true}
+	func snapshot_discard(_handle: String) -> Dictionary: return {"ok": true}
+	func snapshot_delete(name: String) -> Dictionary:
+		slots.erase(name)
+		return await super(name)
+
+class Progress extends RefCounted:
+	func ready() -> bool: return true
+	func at_home() -> bool: return true
+	func stamp() -> String: return "one"
+	func collect() -> Dictionary:
+		var bundle: Dictionary = SaveBundle.empty()
+		bundle.completed["first-light"] = true
+		return bundle
+	func apply(_merged: Dictionary) -> bool: return true
 
 class FakeAccount extends RefCounted:
 	var identity := "ready"
@@ -69,7 +102,7 @@ func _check(value: bool, message: String) -> void:
 		push_error(message)
 
 func _all_slots() -> Array:
-	var names: Array = [CloudSync.SLOT]
+	var names: Array = range(SaveBundle.OVERFLOW_SLOTS + 1).map(SaveBundle.slot_name)
 	for index: int in ReplayBundle.SLOTS: names.append(ReplayBundle.slot_name(index))
 	return names
 
@@ -94,6 +127,7 @@ func _run() -> void:
 	_dir = "user://erase-test-%d" % Time.get_ticks_usec()
 	DirAccess.make_dir_recursive_absolute(_dir)
 	await _every_slot()
+	await _backup_still_running()
 	await _failures_and_retry()
 	await _signed_out_then_back()
 	await _crossed_calls()
@@ -111,7 +145,7 @@ func _every_slot() -> void:
 	var service := _service(provider, FakeAccount.new(), "all")
 	await service.erase_backups(OWNER)
 	var expected := _all_slots()
-	_check(expected.size() == 11 and provider.deleted == expected, "All eleven slots are deleted: progress, six history, four photo")
+	_check(expected.size() == 17 and provider.deleted == expected, "All seventeen slots are deleted: progress and its six overflow slots, six history, four photo")
 	_check(provider.opens == 0, "Nothing is read or rewritten on the way")
 	_check(service.erase_pending() and _left(service).is_empty(), "The marker stays, with nothing left to clear")
 	_check(not service._cloud_allowed(), "No Saved Games are written after the deletion")
@@ -123,12 +157,32 @@ func _every_slot() -> void:
 
 ## One slot fails and the rest still go; a network or sign-in code stops the round. A repeat
 ## clears only what is left.
+## A backup the platform is slow to answer when the account goes, and still under way once the wait is over: nothing is
+## cleared behind it, it writes nothing back, and the next sign-in clears the slots.
+func _backup_still_running() -> void:
+	var provider := SlowProvider.new()
+	provider.slots[SaveBundle.SLOT] = PackedByteArray()
+	var service := _service(provider, FakeAccount.new(), "running")
+	service.erase_wait_ms = 0
+	service.cloud.set_sources(Progress.new())
+	service.cloud.run()
+	await process_frame
+	_check(service.cloud.busy and provider.opens == 1, "The backup waits on the platform")
+	await service.erase_backups(OWNER)
+	_check(provider.deleted.is_empty() and _left(service) == _all_slots(), "No slot is cleared while a backup could still write it")
+	provider.gate.emit()
+	while service.cloud.busy: await process_frame
+	_check(provider.slots[SaveBundle.SLOT].is_empty() and service.cloud.last_code == "held" and not service.cloud.due(), "The running backup stops without writing")
+	await service._run_erase()
+	_check(provider.slots.is_empty() and provider.deleted == _all_slots() and _left(service).is_empty(), "The next go clears every slot, and none comes back")
+	service.free()
+
 func _failures_and_retry() -> void:
 	var provider := FakeProvider.new()
 	var service := _service(provider, FakeAccount.new(), "fail")
 	provider.answers[ReplayBundle.slot_name(2)] = {"ok": false, "code": "failed"}
 	await service.erase_backups(OWNER)
-	_check(provider.deleted.size() == 10 and _left(service) == [ReplayBundle.slot_name(2)], "A slot that fails stays on the list and the others go")
+	_check(provider.deleted.size() == _all_slots().size() - 1 and _left(service) == [ReplayBundle.slot_name(2)], "A slot that fails stays on the list and the others go")
 	provider.answers[ReplayBundle.slot_name(2)] = {"ok": true}
 	provider.deleted.clear()
 	await service.erase_backups(OWNER)
@@ -137,7 +191,7 @@ func _failures_and_retry() -> void:
 	var phone := _service(offline, FakeAccount.new(), "offline")
 	offline.answers[CloudSync.SLOT] = {"ok": false, "code": "offline"}
 	await phone.erase_backups(OWNER)
-	_check(offline.deleted.is_empty() and _left(phone).size() == 11, "Offline stops the round at once and keeps all eleven")
+	_check(offline.deleted.is_empty() and _left(phone).size() == _all_slots().size(), "Offline stops the round at once and keeps every slot")
 	service.queue_free()
 	phone.queue_free()
 
@@ -149,7 +203,7 @@ func _signed_out_then_back() -> void:
 	# The account linked to the deleted friend code is the one whose slots go, whoever signs in first.
 	service.state.remember_link("play_games", KEY_A, OWNER)
 	await service.erase_backups(OWNER)
-	_check(provider.deleted.is_empty() and _left(service).size() == 11 and not service._cloud_allowed(), "Signed out: nothing is asked and nothing is written")
+	_check(provider.deleted.is_empty() and _left(service).size() == _all_slots().size() and not service._cloud_allowed(), "Signed out: nothing is asked and nothing is written")
 	_sign_in_as(service, KEY_A)
 	await service._resume_erase()
 	_check(provider.deleted == _all_slots() and _left(service).is_empty(), "The next sign-in deletes every slot")
@@ -202,7 +256,7 @@ func _other_account_is_never_touched() -> void:
 	service.notice.connect(func(text: String) -> void: told.append(text))
 	_sign_in_as(service, KEY_B)
 	await service._resume_erase()
-	_check(provider.deleted.is_empty() and _left(service).size() == 11, "Another account signing in deletes nothing and the marker keeps all eleven")
+	_check(provider.deleted.is_empty() and _left(service).size() == _all_slots().size(), "Another account signing in deletes nothing and the marker keeps every slot")
 	_check(told.size() == 1 and "different" in told[0], "and a toast says why: %s" % [told])
 	await service._resume_erase()
 	_check(told.size() == 1, "The toast is told once a sign-in")
@@ -217,8 +271,18 @@ func _other_account_is_never_touched() -> void:
 	racing.during = func() -> void:
 		_sign_in_as(phone, KEY_B)
 	await phone.erase_backups(OWNER)
-	_check(racing.deleted.size() == 1 and _left(phone).size() == 11, "A switch during a slot stops the round and counts nothing as done")
+	_check(racing.deleted.size() == 1 and _left(phone).size() == _all_slots().size(), "A switch during a slot stops the round and counts nothing as done")
 	phone.queue_free()
+	# The platform changed accounts and the game has not heard (Android says nothing): nothing goes from B.
+	var unheard := FakeProvider.new()
+	unheard.platform_key = KEY_B
+	var unaware := _service(unheard, FakeAccount.new(), "unheard")
+	await unaware.erase_backups(OWNER)
+	_check(unheard.deleted.is_empty() and _left(unaware) == _all_slots(), "An account switch the game never heard of deletes nothing")
+	unheard.platform_key = KEY_A
+	await unaware._run_erase()
+	_check(unheard.deleted == _all_slots(), "and the work goes on once the marked account is back")
+	unaware.queue_free()
 	# A marker from an older build names no account: nothing is deleted, and a new identity drops it.
 	var legacy_provider := FakeProvider.new()
 	var legacy := _service(legacy_provider, FakeAccount.new(), "legacy")
@@ -248,7 +312,7 @@ func _unavailable_provider_and_failed_write() -> void:
 	down.up = false
 	var service := _service(down, FakeAccount.new(), "down", false)
 	var written: bool = await service.erase_backups(OWNER)
-	_check(written and service.erase_pending() and _left(service).size() == 11 and down.deleted.is_empty(), "A provider that is not available still gets its marker")
+	_check(written and service.erase_pending() and _left(service).size() == _all_slots().size() and down.deleted.is_empty(), "A provider that is not available still gets its marker")
 	_check(service.state.cloud(Service.ERASE_KEY).get("player_key") == "", "and with no known account it deletes nothing later")
 	var restart := Service.new()
 	restart.configure(FakeProvider.new(), _dir.path_join("down.json"))

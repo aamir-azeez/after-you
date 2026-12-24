@@ -46,6 +46,7 @@ const RecoveryDetails = preload("res://services/recovery_details.gd")
 const DeletedPhotos = preload("res://services/deleted_identity_photo_cleanup.gd")
 const DeletedCaches = preload("res://services/deleted_identity_cache_cleanup.gd")
 const DeletedAck = preload("res://services/deleted_identity_ack.gd")
+const DeletedAsk = preload("res://services/deleted_identity_ask.gd")
 const Typed = preload("res://services/typed_values.gd")
 const DeletedStores = preload("res://services/deleted_identity_stores.gd")
 const SettingsKit = preload("res://presentation/settings_kit.gd")
@@ -96,6 +97,8 @@ var _shown_row: WeakRef
 var _kept_player := ""
 ## The keep step showed the details on screen (its "I kept it" waits for that or a copy).
 var _keep_shown := false
+## The deletion being cleaned up was refused, not confirmed (DeletedAsk).
+var deletion_unreachable := false
 
 func _init(main: Node = null) -> void:
 	host = main
@@ -664,13 +667,24 @@ func delete_identity() -> void:
 	activity.show_percentage=false
 	activity.indeterminate=not bool(host.saves.data.settings.get("reduced_motion",false))
 	card.add_child(activity)
+	var asked: bool = DeletedAsk.standing(host.api, host.saves)
+	if not asked:
+		# Only a credential the server accepts now leaves the note a later refusal is read by. A refused one still asks:
+		# an unfinished deletion refuses everything but itself.
+		var known: Dictionary=await host.api.request_json(HTTPClient.METHOD_GET,"/v1/identity")
+		if known.ok: DeletedAsk.note(host.api, host.saves)
+		elif not DeletedAsk.refused(known):
+			host.identity_busy = false
+			confirm_delete_identity(str(known.error))
+			return
 	var response: Dictionary=await host.api.request_json(HTTPClient.METHOD_DELETE,"/v1/identity")
-	if not response.ok:
+	deletion_unreachable = asked and DeletedAsk.refused(response)
+	if not response.ok and not deletion_unreachable:
 		host.identity_busy = false
 		confirm_delete_identity(str(response.error))
 		return
-	# Only this positive response authorizes local deletion. A missing profile,
-	# authentication failure, or ordinary identity recovery is not confirmation.
+	# Only this positive response confirms the deletion. A missing profile, authentication failure, or ordinary
+	# identity recovery does not; a refused retry of an earlier ask clears this phone only (DeletedAsk).
 	host.deleted_identity_owner=host.api.player_id
 	host.identity_restart_required=true
 	await clear_deleted_identity()
@@ -694,11 +708,15 @@ func clear_deleted_identity() -> void:
 	deletion_cleanup_busy=true
 	host.identity_restart_required=true
 	host.deleted_identity_owner=owner
+	# A retry after a restart keeps the way it was decided.
+	var unreachable: bool = DeletedAsk.unreachable(host.saves, owner) if host.saves.data.has(DeletedPhotos.MARKER_KEY) else deletion_unreachable
+	var decided: Dictionary = {DeletedPhotos.MARKER_KEY:{"schema_version":1,"owner":owner}}
+	if unreachable and not host.saves.data.has(DeletedPhotos.MARKER_KEY): decided.merge(DeletedAsk.changes(host.api, true))
 	# Owner-only tombstone survives a restart; credentials remain in Keystore.
 	# Persist it before any destructive local action, including the native cache.
-	if not host.saves.update_values({DeletedPhotos.MARKER_KEY:{"schema_version":1,"owner":owner}}):
+	if not host.saves.update_values(decided, [] if unreachable else [DeletedAsk.KEY]):
 		deletion_cleanup_busy=false
-		_show_deleted_identity_cleanup(PlayerCopy.MAIN_9C9B9DFD3CC2)
+		_show_deleted_identity_cleanup(_unfinished(PlayerCopy.MAIN_9C9B9DFD3CC2, unreachable))
 		return
 	_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_88E7AC6A1F3D, PlayerCopy.MAIN_88E7AC6A1F3D_NO_PHOTOS),false)
 	if not is_instance_valid(deletion_photo_cleanup):
@@ -709,7 +727,7 @@ func clear_deleted_identity() -> void:
 	var photos: Dictionary=await deletion_photo_cleanup.clear_owner(owner)
 	if not photos.get("ok",false):
 		deletion_cleanup_busy=false
-		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_7EE42FB6B934, PlayerCopy.MAIN_7EE42FB6B934_NO_PHOTOS))
+		_show_deleted_identity_cleanup(_unfinished(PlayerCopy.photo_words(PlayerCopy.MAIN_7EE42FB6B934, PlayerCopy.MAIN_7EE42FB6B934_NO_PHOTOS), unreachable))
 		return
 	if deletion_cache_cleanup == null: deletion_cache_cleanup = DeletedCaches.new()
 	var caches: Dictionary = deletion_cache_cleanup.erase_owner(owner)
@@ -719,7 +737,8 @@ func clear_deleted_identity() -> void:
 		return
 	# Best effort: the deleted player's replays and photos leave Play Games or Game Center saved games.
 	# The marker that names what is left is written first; without it the cleanup stops here and retries.
-	if not await host.platform_games_flow.erase_backups(owner):
+	# An account that may live on another phone keeps them.
+	if not unreachable and not await host.platform_games_flow.erase_backups(owner):
 		deletion_cleanup_busy=false
 		_show_deleted_identity_cleanup(PlayerCopy.ACCOUNT_CLEANUP_CLOUD_MARKER)
 		return
@@ -727,14 +746,15 @@ func clear_deleted_identity() -> void:
 		deletion_cleanup_busy=false
 		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_949AD8CB8BF2, PlayerCopy.MAIN_949AD8CB8BF2_NO_PHOTOS))
 		return
-	var acknowledged: Dictionary = await DeletedAck.finish(host.api, host.saves, owner)
+	# A refused credential has nothing to acknowledge.
+	var acknowledged: Dictionary = {"ok": true} if unreachable else await DeletedAck.finish(host.api, host.saves, owner)
 	if not acknowledged.get("ok", false):
 		deletion_cleanup_busy=false
 		_show_deleted_identity_cleanup(PlayerCopy.MAIN_BCC9D85CF2C1)
 		return
 	if not host.hosting_notification_preferences.clear_owner(owner,host.api.base_url):
 		deletion_cleanup_busy=false
-		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_3820D398892A, PlayerCopy.MAIN_3820D398892A_NO_PHOTOS))
+		_show_deleted_identity_cleanup(_unfinished(PlayerCopy.photo_words(PlayerCopy.MAIN_3820D398892A, PlayerCopy.MAIN_3820D398892A_NO_PHOTOS), unreachable))
 		return
 	var result: Dictionary=await host._await_secret(host.secrets.remove_secret("player_identity"))
 	var removal: Variant=result.get("payload")
@@ -742,7 +762,7 @@ func clear_deleted_identity() -> void:
 	var removed: bool = result.get("ok",false) and removal is Dictionary and removal.size()==1 and removal.get("removed") is bool and (removal.removed or await _identity_secret_absent())
 	if not removed:
 		deletion_cleanup_busy=false
-		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_3820D398892A, PlayerCopy.MAIN_3820D398892A_NO_PHOTOS))
+		_show_deleted_identity_cleanup(_unfinished(PlayerCopy.photo_words(PlayerCopy.MAIN_3820D398892A, PlayerCopy.MAIN_3820D398892A_NO_PHOTOS), unreachable))
 		return
 	host.identity_data={}
 	await host.platform_games_flow.forget_identity()
@@ -751,7 +771,7 @@ func clear_deleted_identity() -> void:
 	# When that cannot even be written down the cleanup stops with a retry, and the marker above stays.
 	if not DeletedStores.new().forget(owner, host.api.base_url, host.friend_nicknames) and not DeletedStores.new().recorded(owner, host.api.base_url):
 		deletion_cleanup_busy=false
-		_show_deleted_identity_cleanup(PlayerCopy.ACCOUNT_CLEANUP_STORES)
+		_show_deleted_identity_cleanup(_unfinished(PlayerCopy.ACCOUNT_CLEANUP_STORES, unreachable))
 		return
 	# Android's backup list is written again now, so the next backup names none of the removed files.
 	if host.has_method("_write_backup_plan"): host._write_backup_plan()
@@ -760,16 +780,20 @@ func clear_deleted_identity() -> void:
 	host.api.device_token=""
 	host.identity_restart_required=true
 	host.purchases.customer_info={}
-	if not host.saves.update_values({},[DeletedPhotos.MARKER_KEY, DeletedAck.KEY]):
+	if not host.saves.update_values({},[DeletedPhotos.MARKER_KEY, DeletedAck.KEY, DeletedAsk.KEY]):
 		deletion_cleanup_busy=false
 		_show_deleted_identity_cleanup(PlayerCopy.photo_words(PlayerCopy.MAIN_32A0D82E6871, PlayerCopy.MAIN_32A0D82E6871_NO_PHOTOS))
 		return
 	host.deleted_identity_owner=""
 	deletion_cleanup_busy=false
 	var card: VBoxContainer = host._card()
-	card.add_child(host._label(PlayerCopy.MAIN_5367370EB8BE,30,CREAM,true))
+	card.add_child(host._label(PlayerCopy.ROOMS_API_EB1D2050F3FD if unreachable else PlayerCopy.MAIN_5367370EB8BE,30,CREAM,true))
 	card.add_child(host._paragraph(PlayerCopy.MAIN_DB7ADD49F62D))
 	card.add_child(host._button("Close After You",func(): host.get_tree().quit()))
+
+## A cleanup the server never confirmed says only that this phone is not done.
+func _unfinished(confirmed: String, unreachable: bool) -> String:
+	return PlayerCopy.MAIN_35527882CDA5 if unreachable else confirmed
 
 func _identity_secret_absent() -> bool:
 	var read: Dictionary = await host._await_secret(host.secrets.get_secret("player_identity"))

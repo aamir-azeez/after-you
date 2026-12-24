@@ -65,6 +65,7 @@ const JourneyFlow = preload("res://presentation/journey_flow.gd")
 const PartnerFriends = preload("res://services/partner_friends.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const PollenClient = preload("res://services/pollen_client.gd")
+const WaitingSaves = preload("res://services/waiting_saves.gd")
 const PollenGrant = preload("res://services/pollen_grant.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
@@ -422,6 +423,7 @@ func _ready() -> void:
 	capabilities_refresh.changed.connect(_refresh_home_pollen)
 	pollen_client=PollenClient.new(api,_names_scope)
 	DisplayNames.shared().scope_source=_names_scope
+	WaitingSaves.ensure(get_tree())
 	# The player's own look follows the signed-in player (services/own_look.gd).
 	Wardrobe.shared().scope_source=_names_scope
 	# The unread dots follow the signed-in player (and the Reduce motion setting, in _apply_settings), and Home redraws them on any change.
