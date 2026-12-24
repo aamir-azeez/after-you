@@ -9,6 +9,7 @@ extends SceneTree
 ## cards. Narrow screens keep the centred card. Online rooms, replay-only
 ## screens, hard runs and a chapter without access get none of it.
 const Preview = preload("res://relay_preview.gd")
+const EndingFlow = preload("res://presentation/ending_flow.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Storage = preload("res://services/local_save.gd")
@@ -39,6 +40,7 @@ func _run() -> void:
 	await _finished_xp()
 	await _finished_xp_by_chapter()
 	await _finish_left_on_review()
+	await _claimed_before_ending()
 	await _start_over()
 	await _narrow_card()
 	await _closed_contexts()
@@ -285,6 +287,26 @@ func _finish_left_on_review() -> void:
 	app._resume_draft()
 	await _settle()
 	_check(app.mode == "review" and app._ending_due and str(app._finish_id).length() == 16, "The resumed finishing turn is this player's finish: %s %s" % [app.mode, app._ending_due])
+	await _close(app)
+
+## The reward is claimed as the ending starts, so closing the app during it loses nothing.
+class HeldEnding extends EndingFlow:
+	func offered() -> bool: return true
+	func play_once(_then: Callable) -> bool: return true
+
+func _claimed_before_ending() -> void:
+	var app := _open(Registry.RELAY, _seeded("end-claim"))
+	var claimed: Array = []
+	app.solo_finished = func(level: String, _finish: String) -> void: claimed.append(level)
+	app.ending_flow = HeldEnding.new(app)
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
+		_check(app.journey.accept_recording(_fixture(name)), "Claim fixture accepts " + name)
+	app._begin_completion(false)
+	app._show_completed()
+	await _settle()
+	_check(claimed.size() == 1, "Claimed once while the ending still plays: " + str(claimed))
+	app._show_completed()
+	_check(claimed.size() == 1, "and not again")
 	await _close(app)
 
 ## The chapter end on the panel: its two lines, then Play my turn again, Start

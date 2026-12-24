@@ -3311,9 +3311,19 @@ func _show_completed() -> void:
 		_present_stage_history(definition.stages[-1],start)
 		world.present(sim.snapshot(), true)
 	mode = "complete"
+	# The reward is claimed before the ending, so closing the app during it loses nothing.
+	if _ending_due: _claim_solo_finish()
 	# A chapter finished just now plays its ending first, then its card.
 	if _ending_due and ending_flow.play_once(_draw_completed.bind(true)): return
 	_draw_completed(finished_now)
+
+## A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
+func _claim_solo_finish() -> void:
+	if online_session != null or not solo_finished.is_valid() or _finish_claimed: return
+	_hand_solo_time()
+	var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
+	_finish_as_chapter = kept is String and str(kept).is_empty()
+	_finish_claimed = not _finish_id.is_empty()
 
 ## The finished chapter's card (after its ending scene, when it has one).
 func _draw_completed(finished_now: bool) -> void:
@@ -3321,12 +3331,7 @@ func _draw_completed(finished_now: bool) -> void:
 		if is_instance_valid(soundscape): soundscape.play_fixed_cue("flourish_chapter")
 		_ring_bell_sound()
 		soundscape.duck(Soundscape.CARD_DUCK)
-	# A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
-	if online_session == null and solo_finished.is_valid() and not _finish_claimed:
-		_hand_solo_time()
-		var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
-		_finish_as_chapter = kept is String and str(kept).is_empty()
-		_finish_claimed = not _finish_id.is_empty()
+	_claim_solo_finish()
 	if hard_flow.complete(): return
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
