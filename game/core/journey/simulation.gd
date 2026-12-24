@@ -580,7 +580,7 @@ func _context_for(slot: String) -> Dictionary:
 	if level.is_empty(): return _action("", "", false, "")
 	for control: Dictionary in stage.get("controls", []):
 		if (_open_controls() or control.owner_slot == slot) and Seven.near(_players[slot],control):
-			return _action("selector", "Turn mirror" if control.kind=="mirror" else "Turn switch", true, control.id)
+			return _action("selector", "Turn mirror" if control.kind=="mirror" else "Turn "+str(control.get("word","switch")), true, control.id)
 	var inherited := super._context_for(slot)
 	if inherited.id == "ring" and not Seven.predicate(stage.goal_policy.get("when", {}),stage,_players,_mechanisms,_optics.signals,_open_controls()):
 		inherited.enabled = false

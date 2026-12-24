@@ -19,7 +19,7 @@ const SUMMARY := "A pop-up book about a crocodile's teeth, and you're in it."
 const COMPLETION := "All his own teeth."
 const STAGES := {
 	"turn-the-page": {"title": "Take a Seat", "hint_a": "Turn the reel and see what the paper does.", "hint_b": "Get on the chair while it's still flat."},
-	"the-castle-page": {"title": "Brush Up", "hint_a": "Every page puts everything at a new height.", "hint_b": "The toothpaste is flat before it's tall."},
+	"the-castle-page": {"title": "Brush Up", "hint_a": "Every page puts everything at a new height.", "hint_b": "Hop from the brush onto the flat toothpaste."},
 	"the-last-page": {"title": "One Loose Tooth", "hint_a": "You can't jump holding his tooth. Walk where the paper is level.", "hint_b": "Sometimes the way up goes down first."},
 }
 const PIECES := {
@@ -37,8 +37,8 @@ const BOOKS := ["1", "2", "3"]
 ## The two ends of a page's ribbon, turning as one.
 static func _ribbon(id: String, low: Array, low_floor: String, low_height: int, high: Array, high_floor: String, high_height: int, pages: int) -> Array:
 	var values := BOOKS.slice(0, pages)
-	return [{"block": "selector", "id": id, "at": low, "surface": low_floor, "owner": "p0", "height": low_height, "values": values, "initial": "1", "joined": id},
-		{"block": "selector", "id": id + "-top", "at": high, "surface": high_floor, "owner": "p1", "height": high_height, "values": values, "initial": "1", "joined": id}]
+	return [{"block": "selector", "id": id, "at": low, "surface": low_floor, "owner": "p0", "height": low_height, "values": values, "initial": "1", "joined": id, "word": "reel"},
+		{"block": "selector", "id": id + "-top", "at": high, "surface": high_floor, "owner": "p1", "height": high_height, "values": values, "initial": "1", "joined": id, "word": "reel"}]
 
 ## A piece of paper that stands at `heights` (cm over `page`, one a page) in `rect`: its stops as crossings.
 static func _paper(id: String, rect: Array, page: int, heights: Array, from: String, to: String) -> Array:
@@ -103,7 +103,7 @@ const ENDING := {
 		"body": {"shape": "paper", "part": "croc_body", "scale": 0.8, "at": [0.0, 0.03, -1.42], "ride": "page"},
 		"mouth": {"shape": "paper", "part": "croc_mouth", "scale": 0.8, "at": [0.0, 0.03, -1.36], "ride": "page"},
 		"jaw": {"shape": "paper", "part": "croc_jaw", "scale": 0.8, "at": [0.0, 0.03, -0.80], "ride": "page"},
-		"teddy": {"shape": "paper", "part": "croc_teddy", "scale": 0.8, "at": [0.0, 0.03, -0.62], "ride": "page"},
+		"teddy": {"shape": "paper", "part": "croc_teddy", "scale": 0.8, "at": [0.35, 0.03, -0.62], "ride": "page"},
 		"head": {"shape": "paper", "part": "croc_head", "scale": 0.8, "at": [0.0, 0.03, -1.40], "ride": "page"},
 		"snout": {"shape": "paper", "part": "croc_snout_doors", "scale": 0.8, "at": [0.0, 0.03, -0.72], "ride": "head"},
 		"door_left": {"shape": "paper", "part": "croc_door", "scale": 0.8, "at": [-0.649, 1.326, -0.71], "ride": "head"},
@@ -119,7 +119,7 @@ const ENDING := {
 		{"do": "prop", "id": "tooth", "follow": "carrier"},
 		{"do": "prop", "id": "page", "tilt": [90, 0], "time": 0.0},
 		{"do": "prop", "id": "head", "to": [0.0, 1.03, -1.40], "time": 0.0},
-		{"do": "camera", "frame": [[-2.9, 0.0, 2.6], [2.9, 0.0, 2.6], [0.0, 4.2, -1.5]], "margin": 0.35, "time": 1.4},
+		{"do": "camera", "frame": [[-2.9, 0.0, 3.8], [2.9, 0.0, 3.8], [0.0, 6.0, -1.5]], "margin": 0.35, "time": 1.4},
 		# A corner each.
 		{"do": "walk", "who": "carrier", "to": [2.25, 0.0, 2.35], "together": true},
 		{"do": "walk", "who": "other", "to": [-2.25, 0.0, 2.35]},
@@ -188,7 +188,7 @@ const ENDING := {
 		{"do": "wait", "time": 0.65},
 		{"do": "move", "who": "carrier", "to": [0.457, 0.52, -0.84], "carried": true, "time": 0.2},
 		{"do": "move", "who": "other", "to": [-0.457, 0.52, -0.84], "carried": true, "time": 0.2},
-		{"do": "camera", "frame": [[-1.9, 0.0, -0.7], [1.9, 3.9, -1.4]], "margin": 0.2, "time": 0.9},
+		{"do": "camera", "frame": [[-1.9, -0.8, -0.7], [1.9, 5.0, -1.4]], "margin": 0.2, "time": 0.9},
 		{"do": "wait", "time": 0.5},
 		{"do": "sound", "cue": "ending_hatch"},
 		{"do": "prop", "id": "door_left", "turn": -118, "time": 0.4, "ease": "back"},
@@ -205,10 +205,10 @@ const ENDING := {
 		{"do": "sound", "cue": "ending_clear"},
 		{"do": "prop", "id": "joy", "show": true},
 		{"do": "prop", "id": "grin", "show": true},
-		{"do": "prop", "id": "teddy", "to": [0.0, 0.03, -0.62], "arc": 0.35, "time": 0.5},
+		{"do": "prop", "id": "teddy", "to": [0.35, 0.03, -0.62], "arc": 0.35, "time": 0.5},
 		{"do": "prop", "id": "head", "to": [0.0, 0.10, -1.40], "time": 0.3, "ease": "back"},
 		{"do": "wait", "time": 0.6},
-		{"do": "prop", "id": "teddy", "to": [0.0, 0.03, -0.62], "arc": 0.25, "time": 0.45},
+		{"do": "prop", "id": "teddy", "to": [0.35, 0.03, -0.62], "arc": 0.25, "time": 0.45},
 		{"do": "wait", "time": 1.6},
 		{"do": "tint", "color": "bfe8d6", "alpha": 1.0, "time": 0.6},
 		{"do": "wait", "time": 0.7},
@@ -254,11 +254,18 @@ static var DATA := Kit.dressing({
 		],
 	},
 	"space": {
-		# The floss runs along the fold of its page and up to the reel at its other end.
+		# The floss runs along the fold of its page and up to the reel at its other end. From page two on it lies at the
+		# foot of the paper and ties into the foot of every piece it moves, so it reads however that piece stands.
 		"ribbons": [
 			FLOSS.merged({"control": "ribbon", "points": [[220, 1, 60], [220, 1, 10], [980, 1, 10], [980, 1, 3], [980, 264, 3], [980, 264, -60]]}),
-			FLOSS.merged({"control": "castle-ribbon", "points": [[800, 263, -290], [800, 263, -325], [1262, 263, -325], [1674, 640, -372], [1750, 638, -372], [1750, 638, -540]]}),
-			FLOSS.merged({"control": "last-ribbon", "points": [[1760, 638, -730], [1760, 638, -765], [2200, 638, -765], [2574, 910, -800], [2660, 908, -800], [2660, 908, -960]]}),
+			FLOSS.merged({"control": "castle-ribbon", "points": [[800, 263, -290], [800, 263, -325], [1225, 263, -325], [1225, 263, -170], [1262, 263, -170]]}),
+			FLOSS.merged({"control": "castle-ribbon", "points": [[1418, 263, -170], [1635, 263, -170], [1635, 263, -372], [1635, 638, -372], [1750, 638, -372], [1750, 638, -540]]}),
+			FLOSS.merged({"control": "castle-ribbon", "points": [[1635, 263, -260], [1682, 263, -260]]}),
+			FLOSS.merged({"control": "castle-ribbon", "points": [[1635, 263, -170], [1635, 263, -80], [1682, 263, -80]]}),
+			FLOSS.merged({"control": "last-ribbon", "points": [[1760, 638, -730], [1760, 638, -765], [2574, 638, -765], [2574, 910, -765], [2660, 908, -800], [2660, 908, -960]]}),
+			FLOSS.merged({"control": "last-ribbon", "points": [[2480, 638, -765], [2480, 638, -718]]}),
+			FLOSS.merged({"control": "last-ribbon", "points": [[2185, 638, -765], [2185, 638, -425], [2480, 638, -425], [2480, 638, -462]]}),
+			FLOSS.merged({"control": "last-ribbon", "points": [[2290, 638, -425], [2290, 638, -462]]}),
 		],
 		"sights": {
 			"turn-the-page": [{"kind": "paper_croc", "at": [2.4, -0.4, -4.3], "size": 1.5, "stand": 0.12, "after": {"stand": 1.0}}],
