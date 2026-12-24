@@ -16,7 +16,7 @@ func _one_hangs_then_watch_replay() -> void:
 	await h.step("host closes the app", func(): await h.reopen(host))
 	var key := "chapter:" + done
 	await h.step("host opens the hub", func(): h.open_hub(host))
-	h.check(host.app.shared_replays == null or host.app.shared_replays.local_sequence(key).is_empty(), "the finished room is not saved on this phone yet")
+	h.check(host.app.shared_replays == null or host.app.shared_replays.listed(key).is_empty(), "the finished room is not saved on this phone yet")
 	await h.step("host hosts", func(): h.host_room(host))
 	var room: String = h.current_room(host)
 	await h.step("host plays the turn", func(): await h.play_turn(host))
@@ -28,7 +28,7 @@ func _one_hangs_then_watch_replay() -> void:
 		await _until(func() -> bool: return host.hub() != null)
 		host.hub()._select_tab("Completed")
 		h.open_room_card(host, done)
-		var shows := func() -> bool: return host.app.replays_flow.shared_replay_room == key and host.app.shared_replays != null and not host.app.shared_replays.local_sequence(key).is_empty()
+		var shows := func() -> bool: return host.app.mode == "shared_memories" and host.app.replays_flow.shared_replay_room == key and host.app.shared_replays != null and host.app.shared_replays.listed(key).size() == 2
 		await _until(shows)
 		h.check(shows.call() and host.api.held == 1, "the replay opens while the turn is still out (at %s)" % host.where())
 		host.api.release_held(), [host])
@@ -59,7 +59,10 @@ func _a_lookup_hangs_then_another_room() -> void:
 		h.check(there.call() and host.api.held == 1, "the other room opens while the lookup is still out (at %s)" % host.where())
 		host.api.release_held(), [host])
 	await h.step("host leaves the other room", func(): h.back(host))
-	await _confirm_on_open(host, room)
+	await h.to_hub(host)
+	await h.step("host opens the first room again", func(): h.open_room_card(host, room))
+	await h.step("time passes", func(): h.elapse(host))
+	h.check(h.current_room(host) == room and host.app.relay_session.coordinator.pending().is_empty() and h.server.accepted(room).size() == 1, "its turn is then confirmed, and taken once (at %s)" % host.where())
 	await h.finish()
 
 func _took(room: String) -> bool:
