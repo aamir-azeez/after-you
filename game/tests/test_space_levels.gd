@@ -91,6 +91,7 @@ func _states(key: String, stage_id: String, sim: RefCounted) -> void:
 	var states := States.new(sim, boosts)
 	for lock: String in states.locks(): _check(false, "%s: %s" % [stage_id, lock])
 	for skip: String in states.skipped(): _check(false, "%s: %s" % [stage_id, skip])
+	for trick: String in states.skipped(true): print("    NOTE: %s: %s" % [stage_id, trick])
 	var alone := states.alone()
 	_check(alone.is_empty(), "%s: %s" % [stage_id, alone])
 	_check(states.fault.is_empty(), "%s: %s" % [stage_id, states.fault])

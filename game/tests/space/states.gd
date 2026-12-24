@@ -37,6 +37,10 @@ var stage: Dictionary
 var allowed: Dictionary
 var fault := ""
 var skips: Dictionary = {}
+## The state the stage begins in, and the floors its pips could be on then.
+var _begin: Array = []
+var _begun: Dictionary = {}
+var climbs: Dictionary = {}
 var states := 0
 
 ## Every top: floors, crossings, tops of things, then one for each platform (its place comes from the world).
@@ -55,10 +59,21 @@ var _levers: Array = []
 var _reels: Array = []
 var _items: Array = []
 var _item_spots: Array = []
+## {item: {item spot: true}} that gates ask for, and that the goal does.
+var _gate_spots: Dictionary = {}
+var _goal_spots: Dictionary = {}
+## Items only the goal wants. They change nothing on the way, so each is searched alone with the rest already delivered.
+var _loads: Array = []
+var _asked: Array = []
+var _delivered: Dictionary = {}
+## How the stage begins: the engine is put elsewhere from then on.
+var _items_at: Dictionary = {}
+var _begun_at: Dictionary = {}
 var _throws: Array = []
 var _legs: Array = []
 var _rides_on := false
 var _loaded_on_heads := false
+var _leaps_off_leaps := false
 
 var _worlds: Dictionary = {}
 var _settings: Array = []
@@ -99,10 +114,27 @@ func _init(on: RefCounted, boosts: Dictionary) -> void:
 		if to >= 0 and top >= 0: _throws.append({"id": str(thrown.id), "top": top, "at": _at(thrown.mark), "to": to, "ticks": LowGravity.slowed(sim.level, int(thrown.flight_ticks))})
 	for leg: Dictionary in stage.get("current_legs", []):
 		if _spot_index(str(leg.from)) >= 0 and _spot_index(str(leg.to)) >= 0: _legs.append({"from": _spot_index(str(leg.from)), "to": _spot_index(str(leg.to)), "when": leg.get("when", {})})
+	_spots_asked(stage.get("gates", []), _gate_spots)
+	for thing: Dictionary in _legs: _spots_asked(thing.when, _gate_spots)
+	_spots_asked(stage.goal_policy.get("when", {}), _goal_spots)
 	for id: String in sim._item_order:
-		if not CarriedItems.is_away(sim._mechanisms.items[id]): _items.append(id)
+		if CarriedItems.is_away(sim._mechanisms.items[id]): continue
+		if _gate_spots.has(id): _asked.append(id)
+		elif _goal_spots.has(id): _loads.append(id)
 	_rides_on = low_gravity_has("_ride")
-	_loaded_on_heads = _sits_loaded()
+	_loaded_on_heads = _ridden(true) > LowGravity.HEAD_CM + int(low.rise) / 2
+	_items_at = sim._mechanisms.items.duplicate(true)
+	_begun_at = {"players": sim._players.duplicate(true), "setting": _setting(sim._mechanisms.levers.duplicate(), sim._mechanisms.controls.duplicate(), _stops_now())}
+	_carry(_each_load()[0])
+	_leaps_off_leaps = _ridden(false) > LowGravity.HEAD_CM + int(low.rise) * 3 / 2
+
+## Every {"item_id", "spot_id"} asked for anywhere in `when`, into `found`.
+func _spots_asked(when: Variant, found: Dictionary) -> void:
+	if when is Array:
+		for part: Variant in when: _spots_asked(part, found)
+	elif when is Dictionary:
+		if when.has("item_id"): found.get_or_add(str(when.item_id), {})[_spot_index(str(when.get("spot_id", "")))] = true
+		for part: Variant in when.values(): _spots_asked(part, found)
 
 static func low_gravity_has(method: String) -> bool:
 	return (LowGravity as Script).get_script_method_list().any(func(found: Dictionary) -> bool: return str(found.name) == method)
@@ -145,7 +177,9 @@ func _add_spot(thing: Dictionary, title: String) -> void:
 	if top < 0: return
 	var there := {"x": int(thing.position_cm[0]), "z": int(thing.position_cm[1]), "height": int(thing.get("height_cm", _tops[top])), "surface_id": str(thing.surface_id)}
 	var pads: Array = stage.get("pressure_pads", []).filter(func(pad: Dictionary) -> bool: return Seven.near(there, pad)).map(func(pad: Dictionary) -> String: return str(pad.id))
-	_spots.append({"top": top, "at": _at(thing), "pads": pads, "goal": thing == stage.goal, "name": title, "there": there})
+	var holds := 0
+	for pad: String in pads: holds |= 1 << stage.pressure_pads.find_custom(func(found: Dictionary) -> bool: return str(found.id) == pad)
+	_spots.append({"top": top, "at": _at(thing), "pads": pads, "holds": holds, "goal": thing == stage.goal, "name": title, "there": there})
 
 # --- Reach between two tops ---
 
@@ -241,9 +275,11 @@ class World:
 	var edges: Array = [{}, {}, {}, {}]
 	var gets: Array = [{}, {}, {}, {}]
 	var same: Array = [{}, {}]
-	var goal := false
+	var goals: Dictionary = {}
 	var turns: Dictionary = {}
 	var boosts: Dictionary = {}
+	var looked: Dictionary = {}
+	var own: Dictionary = {}
 
 ## One change of world: where every platform is at each look. "to" the world it ends in.
 class Turn:
@@ -253,6 +289,7 @@ class Turn:
 	var up: Array = [{}, {}, {}, {}]
 	var down: Array = [{}, {}, {}, {}]
 	var still: Array = [{}, {}, {}, {}]
+	var ends: Dictionary = {}
 
 ## What is pulled, turned and where the platforms stand, as one number.
 func _setting(levers: Dictionary, reels: Dictionary, stops: Array) -> int:
@@ -308,24 +345,37 @@ func _world(levers: Dictionary, reels: Dictionary, stops: Array, pads: Array, la
 	made.decks = _decks_now(stops)
 	for index: int in _crossing:
 		if not bool(sim._routes.get(_crossing[index], false)) or sim._closing.has(_crossing[index]): made.shut[index] = true
-	var goal: Dictionary = _spots.back().there
-	made.goal = Seven.predicate(stage.goal_policy.get("when", {}), stage, {"p0": goal, "p1": goal}, sim._mechanisms, {}, true)
 	_worlds[key] = made
 	return made
 
-func _world_key(setting: int, pads: Array, laid: Dictionary) -> String:
-	var held: Dictionary = {}
-	for spot: int in pads:
-		for pad: String in _spots[spot].pads: held[pad] = true
-	var ids := held.keys()
-	ids.sort()
-	return "%d|%s|%s" % [setting, ids, laid]
+## Which pads are held, where each item a gate asks for lies and `setting`, as one number.
+func _world_key(setting: int, pads: Array, laid: Dictionary) -> int:
+	var key := setting
+	var held := 0
+	for spot: int in pads: held |= _spots[spot].holds
+	key = key << 16 | held
+	for id: String in _items: key = key << 6 | (int(laid[id]) + 1 if laid.has(id) else 0)
+	return key
+
+## Whether the goal is lit in `world` with every item where `state` has it.
+func _lit(state: Array, world: World) -> bool:
+	var laid := _laid_of(state, true)
+	var key := str(laid)
+	if not world.goals.has(key):
+		var items := _items_at.duplicate()
+		for id: String in _items: items[id] = CarriedItems.at_spot(_item_spots[laid[id]].spot) if laid.has(id) else CarriedItems.away()
+		for id: String in _delivered: items[id] = CarriedItems.at_spot(_item_spots[_delivered[id]].spot)
+		var goal: Dictionary = _spots.back().there
+		var held: Dictionary = _settings[world.setting]
+		world.goals[key] = Seven.predicate(stage.goal_policy.get("when", {}), stage, {"p0": goal, "p1": goal}, {"levers": held.levers, "controls": held.reels, "items": items}, {}, true)
+	return world.goals[key]
 
 ## What the engine makes of `from` when its pads, items, levers or reels become these: a Turn. The same as they were: what
 ## goes on by itself (a wheel somebody winds), null when nothing does.
 func _turn(from: World, pads: Array, laid: Dictionary, act: String = "") -> Turn:
-	var key := "%s|%s" % [_world_key(from.setting, pads, laid), act]
-	if from.turns.has(key): return from.turns[key]
+	var key := _world_key(from.setting, pads, laid)
+	if not from.turns.has(act): from.turns[act] = {}
+	if from.turns[act].has(key): return from.turns[act][key]
 	_put(from.setting, pads, laid)
 	if not act.is_empty(): _work(act)
 	var made := Turn.new()
@@ -343,8 +393,8 @@ func _turn(from: World, pads: Array, laid: Dictionary, act: String = "") -> Turn
 	for index in range(now.size()):
 		if now[index] != stops[index]: made.moving.append(index)
 	var nothing: bool = act.is_empty() and made.moving.is_empty() and made.to == from
-	from.turns[key] = null if nothing else made
-	return from.turns[key]
+	from.turns[act][key] = null if nothing else made
+	return from.turns[act][key]
 
 ## Pulls a lever or turns a reel, as a pip beside it does.
 func _work(id: String) -> void:
@@ -512,21 +562,26 @@ func _rides(turn: Turn, mode: int, ready: Dictionary, start: int = -1, at := Vec
 
 ## [p0's place, p1's place, setting, [each item's place]]. A place is a top, or names.size() plus a spot.
 func _start() -> Array:
-	var stops := _stops_now()
 	var places: Array = []
 	for slot: String in SLOTS:
-		var player: Dictionary = sim._players[slot]
+		var player: Dictionary = _begun_at.players[slot]
 		var place := _top_of(str(player.surface_id))
 		if place < 0: place = maxi(0, _homes[names.find(str(player.surface_id))])
 		for index in range(_spots.size()):
 			if Seven.near(player, _spots[index].there.merged({"position_cm": [_spots[index].there.x, _spots[index].there.z], "height_cm": _spots[index].there.height, "radius_cm": 30})): place = names.size() + index
 		places.append(place)
 	var items: Array = _items.map(func(id: String) -> int:
-		var state: Dictionary = sim._mechanisms.items[id]
+		var state: Dictionary = _items_at[id]
 		if not str(state.get("holder", "")).is_empty(): return HELD + SLOTS.find(str(state.holder))
 		var spot := _spot_index(str(state.get("spot", "")))
 		return SPOT + spot if spot >= 0 else _top_of(str(state.get("surface_id", ""))))
-	return [places[0], places[1], _setting(sim._mechanisms.levers.duplicate(), sim._mechanisms.controls.duplicate(), stops), items]
+	return [places[0], places[1], _begun_at.setting, items]
+
+## `state` as one number.
+static func _key(state: Array) -> int:
+	var key: int = (int(state[2]) << 16 | int(state[0]) << 8 | int(state[1]))
+	for place: int in state[3]: key = key << 8 | (place + 1 if place < SPOT else 128 + place - SPOT if place < HELD else 192 + place - HELD)
+	return key
 
 func _pads_of(state: Array) -> Array:
 	var found: Array = []
@@ -534,10 +589,12 @@ func _pads_of(state: Array) -> Array:
 		if state[slot] >= names.size(): found.append(state[slot] - names.size())
 	return found
 
-func _laid_of(state: Array) -> Dictionary:
+## {item: the spot it lies on}: those a gate asks about, or `all`.
+func _laid_of(state: Array, all: bool = false) -> Dictionary:
 	var found: Dictionary = {}
 	for index in range(_items.size()):
-		if state[3][index] >= SPOT and state[3][index] < HELD: found[_items[index]] = state[3][index] - SPOT
+		var place: int = state[3][index]
+		if place >= SPOT and place < HELD and (all or _gate_spots.get(_items[index], {}).has(place - SPOT)): found[_items[index]] = place - SPOT
 	return found
 
 func _world_of(state: Array) -> World:
@@ -561,103 +618,141 @@ func _tidy(state: Array, world: World) -> Array:
 		if state[slot] < names.size(): state[slot] = _same(world, _full(state, slot) >= 0, state[slot])
 	return state
 
-## Everything one step makes of `state`: [[state, what was done], ...]. `acting`: the slots that may do something.
-func _steps(state: Array, sure: bool, acting: Array) -> Array:
+## Everything one step makes of `state`: [[state, what was done], ...].
+func _steps(state: Array, sure: bool, slots: Array = [0, 1]) -> Array:
 	var found: Array = []
 	var world := _world_of(state)
-	for slot: int in acting:
-		var full := _full(state, slot)
-		var mode := int(sure) + (2 if full >= 0 else 0)
-		var place: int = state[slot]
-		# Off a pad (or the goal) first: that alone may change the world.
-		if place >= names.size():
-			var spot: Dictionary = _spots[place - names.size()]
-			_change(found, state, world, slot, spot.top, spot.at, "", 0, sure, acting, ["leaves", slot, spot.name])
-			continue
-		var gets := _gets(world, mode, place)
-		var seen: Dictionary = {place: true}
-		for top: int in gets:
-			var like := _same(world, full >= 0, top)
-			if seen.has(like): continue
-			seen[like] = true
-			found.append([_tidy(_with(state, slot, like), world), ["goes", slot, top]])
-		for index in range(_spots.size()):
-			if gets.has(_spots[index].top): _change(found, state, world, slot, names.size() + index, null, "", 0, sure, acting, ["stands", slot, _spots[index].name])
-		for thing: Dictionary in _levers + _reels:
-			if gets.has(thing.top): _change(found, state, world, slot, thing.top, thing.at, thing.id, 0, sure, acting, ["works", slot, thing.id])
-		if full < 0: _take(found, state, world, slot, gets, sure, acting)
-		else: _lay(found, state, world, slot, full, gets, sure, acting)
+	for slot: int in slots:
+		for step: Array in _own_steps(state, world, slot, sure):
+			var after := [state[0], state[1], state[2], step[1]]
+			after[slot] = step[0]
+			if step.size() == 3: found.append([after, step[2]])
+			else: _both(found, after, world, step[3], slot, step[4], step[5], sure, step[2])
+		if slot != _idle: _caught(found, state, world, slot, sure)
 	# What goes on by itself.
 	var turn := _turn(world, _pads_of(state), _laid_of(state))
-	if turn != null: _both(found, state, world, turn, -1, -1, null, 0, sure, acting, ["waits"])
-	if acting.size() == 2: _heads(found, state, world, sure)
+	if turn != null: _both(found, state, world, turn, -1, null, 0, sure, ["waits"])
+	if _idle < 0: _heads(found, state, world, sure)
 	return found
+
+## What `slot` can do that is no matter of where its friend is, but for the pad it may stand on: [its place, the items' places,
+## what was done], and when that sets something moving also the Turn, where the pip runs from (null: it stays) and its lead.
+func _own_steps(state: Array, world: World, slot: int, sure: bool) -> Array:
+	var asked := [state[0], state[1], 0, state[3]]
+	if state[1 - slot] < names.size(): asked[1 - slot] = 0
+	var key := _key(asked) << 3 | int(slot == _idle) << 2 | slot << 1 | int(sure)
+	if world.own.has(key): return world.own[key]
+	var found: Array = []
+	world.own[key] = found
+	var full := _full(state, slot)
+	var place: int = state[slot]
+	# Off a pad (or the goal) first: that alone may change the world.
+	if place >= names.size():
+		var spot: Dictionary = _spots[place - names.size()]
+		_change(found, state, world, slot, spot.top, state[3], spot.at, "", 0, ["leaves", slot, spot.name])
+		return found
+	var gets := _gets(world, int(sure) + (2 if full >= 0 else 0), place)
+	var seen: Dictionary = {place: true}
+	for top: int in gets:
+		var like := _same(world, full >= 0, top)
+		if seen.has(like): continue
+		seen[like] = true
+		found.append([like, state[3], ["goes", slot, top]])
+	for index in range(_spots.size()):
+		if slot == _idle and (not _spots[index].goal or state[1 - slot] != names.size() + index): continue
+		if gets.has(_spots[index].top): _change(found, state, world, slot, names.size() + index, state[3], null, "", 0, ["stands", slot, _spots[index].name])
+	if slot == _idle: return found
+	for thing: Dictionary in _levers + _reels:
+		if gets.has(thing.top): _change(found, state, world, slot, thing.top, state[3], thing.at, thing.id, 0, ["works", slot, thing.id])
+	if full < 0: _take(found, state, world, slot, gets)
+	else: _lay(found, state, world, slot, full, gets)
+	return found
+
+static func _moved(items: Array, item: int, place: int) -> Array:
+	var made := items.duplicate()
+	made[item] = place
+	return made
+
+## `slot` ends up on `place` having done `act` (a lever, a reel) or moved an item. `at` is where it can run from as the world
+## changes, null when it stays.
+func _change(found: Array, state: Array, world: World, slot: int, place: int, items: Array, at: Variant, act: String, lead: int, how: Array) -> void:
+	var after := [state[0], state[1], state[2], items]
+	after[slot] = place
+	var turn := _turn(world, _pads_of(after), _laid_of(after), act)
+	if turn == null: found.append([place if place >= names.size() else _same(world, _full(after, slot) >= 0, place), items, how])
+	else: found.append([place, items, how, turn, at, lead])
+
+## Where both pips can be once `turn` is over: the one that began it runs, its friend was wherever it liked. What going there
+## before or after makes just as well is left to those steps.
+func _both(found: Array, after: Array, before: World, turn: Turn, slot: int, at: Variant, lead: int, sure: bool, how: Array) -> void:
+	var ends: Array = [[], []]
+	for each in range(2):
+		if after[each] >= names.size():
+			ends[each] = [after[each]]
+			continue
+		var mine := each == slot
+		var full := _full(after, each) >= 0
+		var key := "%d %s %s %s" % [after[each], full, sure, [at, lead] if mine else null]
+		if not turn.ends.has(key): turn.ends[key] = _ends(turn, before, after[each], full, sure, mine, at, lead)
+		ends[each] = turn.ends[key]
+	for one: int in ends[0]:
+		for two: int in ends[1]:
+			found.append([[one, two, turn.to.setting, after[3]], how + [one if slot != 1 else two, two if slot != 1 else one]])
+
+func _ends(turn: Turn, before: World, stay: int, full: bool, sure: bool, mine: bool, at: Variant, lead: int) -> Array:
+	var mode := int(sure) + (2 if full else 0)
+	var first := _gets(before, mode, stay)
+	var there: Dictionary = {stay: 0}
+	if not mine: there = _rides(turn, mode, first)
+	elif at != null: there = _rides(turn, mode, {}, stay, at, lead)
+	var later: Dictionary = {}
+	if not turn.to.shut.has(stay) and not stay - _still in turn.moving: later = _gets(turn.to, mode, stay)
+	var kept: Dictionary = {}
+	for top: int in there:
+		if top != stay:
+			if later.has(top): continue
+			if not mine and not top - _still in turn.moving and first.has(top) and _same(before, full, top) != _same(before, full, stay): continue
+		kept[_same(turn.to, full, top)] = true
+	return kept.keys()
+
+func _take(found: Array, state: Array, world: World, slot: int, gets: Dictionary) -> void:
+	for item in range(_items.size()):
+		var place: int = state[3][item]
+		if place >= HELD: continue
+		var top: int = _item_spots[place - SPOT].top if place >= SPOT else place
+		if not gets.has(top): continue
+		var at: Vector2 = _item_spots[place - SPOT].at if place >= SPOT else _where(world, top)[0].get_center()
+		_change(found, state, world, slot, top, _moved(state[3], item, HELD + slot), at, "", 0, ["takes", slot, _items[item]])
+
+func _lay(found: Array, state: Array, world: World, slot: int, item: int, gets: Dictionary) -> void:
+	for top: int in gets:
+		if _is_floor[top]: found.append([_same(world, false, top), _moved(state[3], item, top), ["lays", slot, _items[item], names[top]]])
+	for index in range(_item_spots.size()):
+		var spot: Dictionary = _item_spots[index]
+		if gets.has(spot.top) and not SPOT + index in state[3]:
+			_change(found, state, world, slot, spot.top, _moved(state[3], item, SPOT + _drifts(state, item, index)), spot.at, "", 0, ["lays", slot, _items[item], spot.id])
+	for thrown: Dictionary in _throws:
+		if gets.has(thrown.top) and not SPOT + thrown.to in state[3]:
+			_change(found, state, world, slot, thrown.top, _moved(state[3], item, SPOT + _drifts(state, item, thrown.to)), thrown.at, "", thrown.ticks, ["throws", slot, _items[item], _item_spots[thrown.to].id])
+
+## A throw caught by a friend who is there, or by whoever threw it when it gets there first.
+func _caught(found: Array, state: Array, world: World, slot: int, sure: bool) -> void:
+	var item := _full(state, slot)
+	if item < 0 or state[slot] >= names.size(): return
+	var other := 1 - slot
+	for thrown: Dictionary in _throws:
+		if not _gets(world, 2 + int(sure), state[slot]).has(thrown.top) or SPOT + thrown.to in state[3]: continue
+		var there: int = _item_spots[thrown.to].top
+		if other != _idle and state[other] < names.size() and _full(state, other) < 0 and _gets(world, int(sure), state[other]).has(there):
+			found.append([_tidy(_with(_with(state, slot, thrown.top, item, HELD + other), other, there), world), ["caught", slot, _items[item], other]])
+		if not sure and _gets(world, 0, thrown.top).has(there) and thrown.at.distance_to(_item_spots[thrown.to].at) / FAST + (HOP / 2.0 if there != thrown.top else 0.0) <= thrown.ticks:
+			found.append([_tidy(_with(state, slot, there, item, HELD + slot), world), ["caught", slot, _items[item], slot]])
 
 func _with(state: Array, slot: int, place: int, item: int = -1, item_place: int = 0) -> Array:
 	var made := [state[0], state[1], state[2], state[3].duplicate()]
 	if slot >= 0: made[slot] = place
 	if item >= 0: made[3][item] = item_place
 	return made
-
-## `slot` ends up on `place` having done `act` (a lever, a reel), or moved an item: `state` already holds that. `at` is where
-## it can run from as the world changes, null when it stays.
-func _change(found: Array, state: Array, world: World, slot: int, place: int, at: Variant, act: String, lead: int, sure: bool, acting: Array, how: Array) -> void:
-	var after := _with(state, slot, place)
-	var turn := _turn(world, _pads_of(after), _laid_of(after), act)
-	if turn == null:
-		found.append([_tidy(after, world), how])
-		return
-	_both(found, after, world, turn, slot, place, at, lead, sure, acting, how)
-
-## Where both pips can be once `turn` is over: the one that began it runs, its friend was wherever it liked.
-func _both(found: Array, after: Array, before: World, turn: Turn, slot: int, place: int, at: Variant, lead: int, sure: bool, acting: Array, how: Array) -> void:
-	var ends: Array = [[], []]
-	for each in range(2):
-		var mode := int(sure) + (2 if _full(after, each) >= 0 else 0)
-		if after[each] >= names.size():
-			ends[each] = [after[each]]
-			continue
-		var there: Dictionary = {}
-		if each == slot:
-			there = _rides(turn, mode, {}, place, at, lead) if at != null else {place: 0}
-		elif not each in acting: there = {after[each]: 0}
-		else: there = _rides(turn, mode, _gets(before, mode, after[each]))
-		var kept: Dictionary = {}
-		for top: int in there: kept[_same(turn.to, mode & 2 != 0, top)] = true
-		ends[each] = kept.keys()
-	for one: int in ends[0]:
-		for two: int in ends[1]:
-			var made := [one, two, turn.to.setting, after[3].duplicate()]
-			found.append([made, how + [one if slot != 1 else two, two if slot != 1 else one]])
-
-func _take(found: Array, state: Array, world: World, slot: int, gets: Dictionary, sure: bool, acting: Array) -> void:
-	for item in range(_items.size()):
-		var place: int = state[3][item]
-		if place >= HELD: continue
-		var top: int = _item_spots[place - SPOT].top if place >= SPOT else place
-		if not gets.has(top): continue
-		var after := _with(state, slot, top, item, HELD + slot)
-		var at: Vector2 = _item_spots[place - SPOT].at if place >= SPOT else _rects[top].get_center()
-		_change(found, after, world, slot, top, at, "", 0, sure, acting, ["takes", slot, _items[item]])
-
-func _lay(found: Array, state: Array, world: World, slot: int, item: int, gets: Dictionary, sure: bool, acting: Array) -> void:
-	for top: int in gets:
-		if _is_floor[top]: found.append([_tidy(_with(state, slot, top, item, top), world), ["lays", slot, _items[item], names[top]]])
-	for index in range(_item_spots.size()):
-		var spot: Dictionary = _item_spots[index]
-		if gets.has(spot.top) and not SPOT + index in state[3]:
-			_change(found, _with(state, slot, spot.top, item, SPOT + _drifts(state, item, index)), world, slot, spot.top, spot.at, "", 0, sure, acting, ["lays", slot, _items[item], spot.id])
-	for thrown: Dictionary in _throws:
-		if not gets.has(thrown.top) or SPOT + thrown.to in state[3]: continue
-		var how := ["throws", slot, _items[item], _item_spots[thrown.to].id]
-		_change(found, _with(state, slot, thrown.top, item, SPOT + _drifts(state, item, thrown.to)), world, slot, thrown.top, thrown.at, "", thrown.ticks, sure, acting, how)
-		# Caught: by a friend who is there, or by whoever threw it when it gets there first.
-		var there: int = _item_spots[thrown.to].top
-		var other := 1 - slot
-		if other in acting and state[other] < names.size() and _full(state, other) < 0 and _gets(world, int(sure), state[other]).has(there):
-			found.append([_tidy(_with(_with(state, slot, thrown.top, item, HELD + other), other, there), world), ["caught", slot, _items[item], other]])
-		if not sure and _gets(world, 0, thrown.top).has(there) and thrown.at.distance_to(_item_spots[thrown.to].at) / FAST + (HOP / 2.0 if there != thrown.top else 0.0) <= thrown.ticks:
-			found.append([_tidy(_with(state, slot, there, item, HELD + slot), world), ["caught", slot, _items[item], slot]])
 
 ## The spot an item put on spot `index` ends up on: a spring or a current may take it on.
 func _drifts(state: Array, item: int, index: int) -> int:
@@ -669,39 +764,54 @@ func _drifts(state: Array, item: int, index: int) -> int:
 
 # --- Off a friend's head ---
 
-## Whether the engine lets a pip with full hands settle on its friend's head.
-func _sits_loaded() -> bool:
-	if sim._item_order.is_empty(): return false
-	var kept: Dictionary = sim._players.duplicate(true)
-	var id: String = sim._item_order[0]
-	var item: Dictionary = sim._mechanisms.items[id]
+## How high the engine takes a pip that stands on its friend's head as the friend jumps, over the friend's floor: with full
+## hands, or jumping itself at the top of its friend's jump.
+func _ridden(loaded: bool) -> int:
+	if loaded and sim._item_order.is_empty(): return 0
+	var kept: Array = [sim._players, sim._mechanisms.items, sim._bonks, sim._low]
 	var floor: Dictionary = low.floors[0]
 	var at := _rect(floor.rect).get_center()
 	var under := {"x": int(at.x), "z": int(at.y), "height": int(floor.top), "surface_id": str(floor.id)}
-	var over := int(floor.top) + LowGravity.HEAD_CM
-	sim._mechanisms.items[id] = CarriedItems.held("p0")
-	sim._players = {"p0": {"x": under.x, "z": under.z, "height": over - 1, "surface_id": "", "air": [int(low.ticks) - 1, int(floor.top), 0, 0, 0, 0, 0, 0]}, "p1": under}
-	LowGravity.settle(sim, "p0", {"p0": Vector3i(under.x, over + 4, under.z), "p1": Vector3i(under.x, int(floor.top), under.z)})
-	var sits: bool = str(sim._players.p0.surface_id) == LowGravity.ON + "p1"
-	sim._players = kept
-	sim._mechanisms.items[id] = item
+	if loaded: sim._mechanisms.items = {sim._item_order[0]: CarriedItems.held("p1")}
+	else: sim._mechanisms.items = {}
+	sim._bonks = false
+	sim._low = low.merged({"boxes": [], "drums": []}, true)
+	sim._players = {"p0": under, "p1": under.merged({"height": int(floor.top) + LowGravity.HEAD_CM, "surface_id": LowGravity.ON + "p0", "off": [0, 0]}, true)}
+	var top := 0
+	for tick in range(int(low.ticks) * 2):
+		var was := LowGravity.places(sim)
+		for slot: String in SLOTS:
+			var frame := {"x": 0, "z": 0, "action": false}
+			if tick == (0 if slot == "p0" else int(low.ticks) / 2 - 2) and not (loaded and slot == "p1"): frame[LowGravity.PRESS] = true
+			LowGravity.move(sim, frame, slot)
+		for slot: String in SLOTS: LowGravity.settle(sim, slot, was)
+		top = maxi(top, int(sim._players.p1.height) - int(floor.top))
+	sim._players = kept[0]
+	sim._mechanisms.items = kept[1]
+	sim._bonks = kept[2]
+	sim._low = kept[3]
 	sim._events = []
 	sim._cuts = {}
-	return sits
+	sim._drowned = {}
+	sim.finished = false
+	return top
 
+## Jumps off a friend's head as steps. Going up with a friend that jumps is no step, only a skip (_look): the state it leads
+## to is no worse than the skip itself.
 func _heads(found: Array, state: Array, world: World, sure: bool) -> void:
 	for slot in range(2):
 		var other := 1 - slot
-		if state[slot] >= names.size(): continue
-		var full := _full(state, slot) >= 0
-		# Riding up on a jumping friend with full hands is a trick too: never a way out.
-		if full and (sure or not _loaded_on_heads): continue
-		var key := "%d %d %d %s %s %s" % [slot, state[slot], state[other], full, _full(state, other) >= 0, sure]
-		if not world.boosts.has(key): world.boosts[key] = _off_heads(state, world, slot, sure)
-		for way: Array in world.boosts[key]:
+		if state[slot] >= names.size() or _full(state, slot) >= 0: continue
+		for way: Array in _ways_off(state, world, slot, sure):
+			if way[2]: continue
 			var after := _with(state, slot, way[1])
 			if state[other] < names.size(): after[other] = _homes[way[0]]
 			found.append([_tidy(after, world), ["boosted", slot, way[0], way[1], way[2]]])
+
+func _ways_off(state: Array, world: World, slot: int, sure: bool) -> Array:
+	var key := "%d %d %d %s %s %s" % [slot, state[slot], state[1 - slot], _full(state, slot) >= 0, _full(state, 1 - slot) >= 0, sure]
+	if not world.boosts.has(key): world.boosts[key] = _off_heads(state, world, slot, sure)
+	return world.boosts[key]
 
 ## What `slot` gets to off its friend's head and not by itself: [[the top the friend is on, the top it gets to, how]].
 func _off_heads(state: Array, world: World, slot: int, sure: bool) -> Array:
@@ -716,7 +826,7 @@ func _off_heads(state: Array, world: World, slot: int, sure: bool) -> Array:
 	var found: Array = []
 	var known: Dictionary = {}
 	# The friend stands still, or jumps with the other on its head: that trick is never a way out, only a skip.
-	for trick: int in ([0] if sure else [0, 1]):
+	for trick: int in ([0] if sure or not (full or _leaps_off_leaps) else [0, 1]):
 		for step: Array in steps:
 			var feet: int = _where(world, step[0])[1]
 			var head := feet + LowGravity.HEAD_CM
@@ -744,35 +854,40 @@ func _off_heads(state: Array, world: World, slot: int, sure: bool) -> Array:
 # --- The search ---
 
 ## Every state from the start, by what may happen: {"states", "from" [parent, how], "sure" (its sure steps), "done"}.
-func _search(acting: Array, sure_too: bool) -> Dictionary:
-	var first := _start()
-	first = _tidy(first, _world_of(first))
-	var ids: Dictionary = {str(first): 0}
+func _search(sure_too: bool) -> Dictionary:
+	var first := _tidy(_with(_begin, -1, 0), _world_of(_begin))
 	var all: Array = [first]
 	var from: Array = [[-1, []]]
+	if _idle >= 0 and first[_idle] >= names.size():
+		all = []
+		from = []
+		for step: Array in _steps(first, false, [_idle]):
+			all.append(step[0])
+			from.append([-1, step[1]])
+	var ids: Dictionary = {}
+	for index in range(all.size()): ids[_key(all[index])] = index
 	var sure: Array = []
 	var done: Dictionary = {}
 	var at := 0
 	while at < all.size():
 		var state: Array = all[at]
 		var world := _world_of(state)
-		if world.goal and acting.all(func(slot: int) -> bool: return state[slot] >= names.size() and _spots[state[slot] - names.size()].goal):
+		if [0, 1].all(func(slot: int) -> bool: return state[slot] >= names.size() and _spots[state[slot] - names.size()].goal) and _lit(state, world):
 			done[at] = true
 			sure.append([])
 			at += 1
-			if acting.size() == 1: break
 			continue
-		if acting.size() == 2: _look(state, world, at)
-		for step: Array in _steps(state, false, acting):
-			var key := str(step[0])
+		if _idle < 0: _look(state, world, at)
+		for step: Array in _steps(state, false):
+			var key := _key(step[0])
 			if ids.has(key): continue
 			ids[key] = all.size()
 			all.append(step[0])
 			from.append([at, step[1]])
 		if sure_too:
 			var on: Dictionary = {}
-			for step: Array in _steps(state, true, acting):
-				var key := str(step[0])
+			for step: Array in _steps(state, true):
+				var key := _key(step[0])
 				if not ids.has(key):
 					ids[key] = all.size()
 					all.append(step[0])
@@ -787,16 +902,45 @@ func _search(acting: Array, sure_too: bool) -> Dictionary:
 
 ## The states both pips can get into and never out of again, as messages with the steps there, the shortest of each kind.
 func locks() -> Array[String]:
-	var search := _search([0, 1], true)
-	_searched = search
-	states = search.states.size()
+	var found: Array[String] = []
+	for load: String in _each_load():
+		_carry(load)
+		for lock: String in _locks_now():
+			if not lock in found: found.append(lock)
+	return found
+
+func _each_load() -> Array: return [""] if _loads.is_empty() else _loads
+
+## Searches with `load` (one of _loads, "" for none) still to bring and the others delivered.
+func _carry(load: String) -> void:
+	_items = _asked.duplicate()
+	_delivered = {}
+	for id: String in _loads:
+		if id == load: _items.append(id)
+		else: _delivered[id] = _goal_spots[id].keys()[0]
+	_begin = _start()
+
+func _locks_now() -> Array[String]:
+	var search := _search(true)
+	for note: String in skips:
+		if not skips[note].has("after"): skips[note].after = _path(search, skips[note].index)
+	var many: int = search.states.size()
+	states += many
 	var before: Array = []
-	before.resize(states)
-	for index in range(states): before[index] = []
+	before.resize(many)
+	for index in range(many): before[index] = []
 	for index in range(search.sure.size()):
 		for to: int in search.sure[index]: before[to].append(index)
+	var easily: Dictionary = {0: true}
+	var waiting: Array = [0]
+	while not waiting.is_empty():
+		var at: int = waiting.pop_back()
+		for to: int in (search.sure[at] if at < search.sure.size() else []):
+			if not easily.has(to):
+				easily[to] = true
+				waiting.append(to)
 	var out: Dictionary = search.done.duplicate()
-	var waiting: Array = out.keys()
+	waiting = out.keys()
 	while not waiting.is_empty():
 		for index: int in before[waiting.pop_back()]:
 			if out.has(index): continue
@@ -808,67 +952,102 @@ func locks() -> Array[String]:
 		return found
 	if not out.has(0): found.append("the goal is never surely reached from the start: a jump it needs is too close to call")
 	var kinds: Dictionary = {}
-	for index in range(states):
+	for index in range(many):
 		if out.has(index) or not out.has(0): continue
 		var state: Array = search.states[index]
 		var last: int = search.from[index][0]
 		if not out.has(last): continue
-		var kind := "%s %s %s" % [state[2], state[3].map(func(place: int) -> bool: return place < SPOT), search.from[index][1][0]]
+		var floors: Array = [_homes[_top_at(state[0])], _homes[_top_at(state[1])]]
+		floors.sort()
+		var kind := "%s %s %s" % [_settings[state[2]].levers, _settings[state[2]].reels, floors]
 		if kinds.has(kind): continue
 		kinds[kind] = index
-	for kind: String in kinds: found.append("locked for good, %s, after: %s" % [_say(search.states[kinds[kind]]), _path(search, kinds[kind])])
-	locked = states - out.size()
+	for kind: String in kinds: found.append("locked for good%s, %s, after: %s" % ["" if easily.has(kinds[kind]) else " (if a jump too close to call lands)", _say(search.states[kinds[kind]]), _path(search, kinds[kind])])
+	locked += many - out.size()
 	return found
 
 var locked := 0
-var _searched: Dictionary = {}
+## The pip that does nothing but get about, -1 for none.
+var _idle := -1
 
-## How one pip does it all while its friend stands where the stage began, "" when it can't.
+## How one pip does it all while its friend only walks, jumps and rides along, "" when it can't. What the friend stood on as
+## the stage began counts as its doing, so it steps off first.
 func alone() -> String:
 	for slot in range(2):
-		var search := _search([slot], false)
-		if not search.done.is_empty(): return "%s does it all alone: %s" % [SLOTS[slot], _path(search, search.done.keys()[0])]
+		var told := ""
+		for load: String in _each_load():
+			_carry(load)
+			_idle = 1 - slot
+			var search := _search(false)
+			_idle = -1
+			_note_climbs(search, slot)
+			if search.done.is_empty():
+				told = ""
+				break
+			told = "%s does it all alone: %s" % [SLOTS[slot], _path(search, search.done.keys()[0])]
+		if not told.is_empty(): return told
 	return ""
 
-## Notes what a pip gets to in `state` that is no sure jump, or off a head where BOOSTS doesn't say so.
+func _note_climbs(search: Dictionary, slot: int) -> void:
+	for index in range(search.states.size()):
+		var state: Array = search.states[index]
+		if state[slot] >= names.size(): continue
+		for top: int in _gets(_world_of(state), 2 if _full(state, slot) >= 0 else 0, state[slot]):
+			if top < _still and _is_floor[top] and not _begun.has(top) and not climbs.has(top): climbs[top] = "%s gets to %s with no help: %s" % [SLOTS[slot], names[top], _path(search, index)]
+
+## Notes what a pip gets to in `state` that is no sure jump, or off a head where BOOSTS doesn't say so. Floors either pip
+## could be on as the stage began are no skip: that is only the way back.
 func _look(state: Array, world: World, index: int) -> void:
-	for slot in range(2):
-		if state[slot] >= names.size() or _full(state, slot) >= 0: continue
-		var key := "looked %d" % state[slot]
-		if world.boosts.has(key): continue
-		world.boosts[key] = true
-		var surely := _gets(world, 1, state[slot])
-		var might := _gets(world, 0, state[slot])
-		if surely.size() == might.size(): continue
-		for a: int in surely:
-			for b: int in _next_to(world, 0, a):
-				if surely.has(b): continue
-				var onto: Array = _gets(world, 0, b).keys().filter(func(top: int) -> bool: return _is_floor[top] and not surely.has(top))
-				if onto.is_empty(): continue
-				var here := _where(world, a)
-				var there := _where(world, b)
-				var note := "close %d %d %d %d" % [a, b, there[1] - here[1], int(_gap(here[0], _round[a], there[0], _round[b]))]
-				if skips.has(note): continue
-				skips[note] = {"kind": "close", "index": index, "world": world, "a": a, "b": b, "slot": slot, "up": there[1] - here[1], "gap": int(_gap(here[0], _round[a], there[0], _round[b])), "onto": onto}
+	if index == 0:
+		for slot in range(2):
+			for top: int in _gets(world, 0, _top_at(state[slot])): _begun[top] = true
 	for slot in range(2):
 		if state[slot] >= names.size(): continue
 		var full := _full(state, slot) >= 0
+		if not full and not world.looked.has(state[slot]):
+			world.looked[state[slot]] = true
+			_look_close(state, world, index, slot)
 		if full and not _loaded_on_heads: continue
-		var key := "%d %d %d %s %s %s" % [slot, state[slot], state[1 - slot], full, _full(state, 1 - slot) >= 0, false]
-		if not world.boosts.has(key): world.boosts[key] = _off_heads(state, world, slot, false)
-		for way: Array in world.boosts[key]:
-			for top: int in _gets(world, 2 if full else 0, way[1]):
-				if not _is_floor[top] or _gets(world, 2 if full else 0, state[slot]).has(top): continue
-				# On from a floor BOOSTS names is the level's own way.
-				if not full and (allowed.has(names[top]) or allowed.has(names[_homes[way[1]]])): continue
-				var note := "%s %d %d" % [full, way[2], top]
-				if not skips.has(note): skips[note] = {"kind": "head", "index": index, "world": world, "step": way[0], "b": way[1], "slot": slot, "trick": way[2], "full": full, "onto": [top]}
+		var key := "%d %d %d %s %s" % [slot, state[slot], state[1 - slot], full, _full(state, 1 - slot) >= 0]
+		if world.looked.has(key): continue
+		world.looked[key] = true
+		var mode := 2 if full else 0
+		for way: Array in _ways_off(state, world, slot, false):
+			# On from a floor BOOSTS names is the level's own way.
+			if not full and _allows(_homes[way[1]]): continue
+			var onto: Array = _gets(world, mode, way[1]).keys().filter(func(top: int) -> bool: return _is_floor[top] and not _gets(world, mode, state[slot]).has(top) and (full or not (_begun.has(top) or _allows(top))))
+			_note("%s %d %s" % [full, way[2], _family(_homes[way[1]])], {"kind": "head", "index": index, "world": world, "step": way[0], "b": way[1], "slot": slot, "trick": way[2], "full": full}, onto)
+
+func _look_close(state: Array, world: World, index: int, slot: int) -> void:
+	var surely := _gets(world, 1, state[slot])
+	if surely.size() == _gets(world, 0, state[slot]).size(): return
+	for a: int in surely:
+		for b: int in _next_to(world, 0, a):
+			if surely.has(b): continue
+			var here := _where(world, a)
+			var there := _where(world, b)
+			var up: int = there[1] - here[1]
+			var gap := int(_gap(here[0], _round[a], there[0], _round[b]))
+			var onto: Array = _gets(world, 0, b).keys().filter(func(top: int) -> bool: return _is_floor[top] and not surely.has(top) and not _begun.has(top))
+			_note("close %d %d %d %d" % [a, b, up, gap], {"kind": "close", "index": index, "world": world, "a": a, "b": b, "slot": slot, "up": up, "gap": gap}, onto)
+
+## Keeps one note for each way, with every floor it leads to.
+func _allows(top: int) -> bool: return allowed.has(_family(top))
+
+## A floor's or a platform's own name; the cabins of one wheel ("one-0" to "one-3") share theirs.
+func _family(top: int) -> String:
+	return names[top].rstrip("0123456789").trim_suffix("-") if top >= _still and sim._platforms[top - _still][0].has("rim") else names[top]
+
+func _note(key: String, note: Dictionary, onto: Array) -> void:
+	if onto.is_empty(): return
+	if not skips.has(key): skips[key] = note.merged({"onto": {}})
+	for top: int in onto: skips[key].onto[top] = true
 
 ## Lifts, rafts and shut crossings empty hands get past without: from the lower floor each joins up to the higher, as the
-## stage begins. A floor BOOSTS names may be.
+## stage begins.
 func _passed() -> Array[String]:
 	var found: Array[String] = []
-	var world := _world_of(_start())
+	var world := _world_of(_begin)
 	var ways: Dictionary = {}
 	for index in range(sim._platforms.size()): ways[_still + index] = sim._platforms[index][1]
 	for index: int in world.shut:
@@ -878,7 +1057,6 @@ func _passed() -> Array[String]:
 			var ends := [names.find(str(stop.from_surface)), names.find(str(stop.to_surface))]
 			if ends[0] == ends[1] or -1 in ends: continue
 			if _tops[ends[0]] > _tops[ends[1]]: ends.reverse()
-			if allowed.has(names[ends[1]]): continue
 			var got: Dictionary = {ends[0]: true}
 			var waiting: Array = [ends[0]]
 			while not waiting.is_empty():
@@ -890,15 +1068,19 @@ func _passed() -> Array[String]:
 			if got.has(ends[1]) and not note in found: found.append(note)
 	return found
 
-## The skips as messages, each with the steps there. Call after locks().
-func skipped() -> Array[String]:
-	var found := _passed()
-	for note: String in skips:
-		var skip: Dictionary = skips[note]
-		var onto := ", ".join(skip.onto.map(func(top: int) -> String: return names[top]))
-		var there := _path(_searched, skip.index)
-		if skip.kind == "close": found.append("a jump too close to call, %s to %s (%d up, %d across), gets to %s. Real tries: %s. After: %s" % [_name(skip.world, skip.a), _name(skip.world, skip.b), skip.up, skip.gap, onto, _tries(skip.world, skip.a, skip.b), there])
-		else: found.append("%s off its friend's head on %s%s gets to %s%s, which BOOSTS doesn't allow. After: %s" % [SLOTS[skip.slot] + (", hands full," if skip.full else ""), _name(skip.world, skip.step), " as the friend jumps" if skip.trick else "", _name(skip.world, skip.b), "" if skip.b in skip.onto else " and so to " + onto, there])
+## The skips as messages, each with the steps there. Call after locks(). `tricks`: those that need a jump off a friend who is
+## itself in the air, on their own.
+func skipped(tricks: bool = false) -> Array[String]:
+	var found: Array[String] = []
+	if not tricks: found = _passed()
+	for key: String in skips:
+		var skip: Dictionary = skips[key]
+		if tricks != (skip.kind == "head" and skip.trick == 1 and not skip.full): continue
+		if tricks and skips.has("false 0 %s" % _family(_homes[skip.b])): continue
+		var onto := ", ".join(skip.onto.keys().filter(func(top: int) -> bool: return top != skip.b).map(func(top: int) -> String: return names[top]))
+		var there: String = skip.after
+		if skip.kind == "close": found.append("a jump too close to call from %s (%d up, %d across) gets onto %s%s. Real tries: %s. After: %s" % [_name(skip.world, skip.a), skip.up, skip.gap, _name(skip.world, skip.b), "" if onto.is_empty() else " and so to " + onto, _tries(skip.world, skip.a, skip.b), there])
+		else: found.append("%s off its friend's head on %s%s gets onto %s%s, which BOOSTS doesn't allow. After: %s" % [SLOTS[skip.slot] + (", hands full," if skip.full else ""), _name(skip.world, skip.step), " as the friend jumps" if skip.trick else "", _name(skip.world, skip.b), "" if onto.is_empty() else " and so to " + onto, there])
 	return found
 
 func _tries(world: World, a: int, b: int) -> String:
@@ -933,8 +1115,9 @@ func _say(state: Array) -> String:
 
 func _path(search: Dictionary, index: int) -> String:
 	var said: Array = []
-	while index > 0:
+	while index >= 0:
 		var step: Array = search.from[index]
+		if step[1].is_empty(): break
 		said.push_front(_tell(step[1], search.states[index]))
 		index = step[0]
 	return "the start" if said.is_empty() else "; ".join(said)
