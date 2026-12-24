@@ -28,21 +28,26 @@ static func tint(id: String, fallback: Color) -> Color:
 	var spec: Dictionary = ModelLooks.LOOKS.get(id, {})
 	return Color(str(spec.colors[spec.tint])) if spec.has("tint") else fallback
 
-## A hat's part on its own, its "centre" slot's middle at the node's origin and facing +z (the Top 10
-## celebration's ribbon).
+## A hat's part on its own, its "centre" slot's middle at the node's origin, facing +z, its "tail" slot
+## hanging straight down (the Top 10 celebration's ribbon).
 static func emblem(id: String) -> MeshInstance3D:
 	var spec: Dictionary = ModelLooks.LOOKS[id]
-	var path := str(spec.model)
-	var part := str(spec.part)
 	var colors := _colors(spec.colors)
-	var middle: Dictionary = {}
-	for slot: String in colors: middle[slot] = colors[slot] if slot == spec.centre else null
 	var unturned := Basis.from_euler(spec.turn).inverse()
+	var middle := _slot_middle(spec, colors, str(spec.centre))
+	var hang := unturned * (_slot_middle(spec, colors, str(spec.tail)) - middle)
+	var upright := Basis(Vector3.BACK, Vector2(hang.x, hang.y).angle_to(Vector2.DOWN)) * unturned
 	var node := MeshInstance3D.new()
-	node.mesh = Models.painted(path, part, colors)
+	node.mesh = Models.painted(str(spec.model), str(spec.part), colors)
 	node.material_override = _material()
-	node.transform = Transform3D(unturned, -(unturned * Models.painted(path, part, middle).get_aabb().get_center()))
+	node.transform = Transform3D(upright, -(upright * middle))
 	return node
+
+## The middle of one slot of a look's part, in the part's own space.
+static func _slot_middle(spec: Dictionary, colors: Dictionary, only: String) -> Vector3:
+	var kept: Dictionary = {}
+	for slot: String in colors: kept[slot] = colors[slot] if slot == only else null
+	return Models.painted(str(spec.model), str(spec.part), kept).get_aabb().get_center()
 
 static func _material() -> StandardMaterial3D:
 	return Primitives.palette_material(Primitives.shared_material(Color.WHITE))

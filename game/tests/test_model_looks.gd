@@ -45,6 +45,9 @@ func _run() -> void:
 			for name: String in slots: only[name] = Color.WHITE if name == look.centre else null
 			var middle: AABB = alone.transform * Models.painted(path, part, only).get_aabb()
 			_check(middle.get_center().length() < 0.01 and middle.size.z < middle.size.x and middle.size.z < middle.size.y, "%s alone is centred and faces front: %s" % [id, str(middle)])
+			for name: String in slots: only[name] = Color.WHITE if name == look.tail else null
+			var tail: Vector3 = (alone.transform * Models.painted(path, part, only).get_aabb()).get_center()
+			_check(tail.y < -0.02 and absf(tail.x) < 0.02, "%s's tail hangs straight down: %s" % [id, str(tail)])
 			alone.free()
 	var used: Array = ModelLooks.LOOKS.values().map(func(look: Dictionary) -> String: return str(look.part))
 	for path: String in [ModelLooks.HATS, ModelLooks.LEAVES]:
