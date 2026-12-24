@@ -31,6 +31,9 @@ void fragment() {
 	COLOR = vec4(mix(vec3(1.0), c.rgb, c.a), a);
 }"""
 
+## The speaker asked for is the one drawn from now on.
+signal changed
+
 var reduced := false
 ## Slot -> its pip (presentation/spirit_visual.gd), for its colour and what it wears.
 var pips: Callable
@@ -93,6 +96,14 @@ func show_speaker(id: String, look: String) -> void:
 		_swap = minf(_swap, 0.0) if _swap >= 1.0 else _swap
 	if reduced: _settle()
 
+## Still showing the last speaker while the one asked for is on the way.
+func changing() -> bool:
+	return not _next.is_empty()
+
+## Takes the one on the way at once.
+func hurry() -> void:
+	if changing(): _settle()
+
 func beat() -> void:
 	_beat = 0.0
 
@@ -106,6 +117,7 @@ func _change() -> void:
 	mood = _next[1]
 	_next = []
 	_felt = 0.0
+	changed.emit()
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree(): return
