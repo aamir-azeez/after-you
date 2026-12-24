@@ -185,7 +185,7 @@ static var DATA := Kit.dressing({
 			{"kind": "05_chair", "at": [740, -110], "surface": "back", "rot": 60}, {"kind": "05_sheet", "at": [770, -370], "surface": "back", "rot": 6}],
 		"change-sides": [_cool_box([2400, -790], "shoulder", 90),
 			{"kind": "05_chair", "at": [1790, -510], "surface": "shoulder", "rot": 50}],
-		"the-pearl": [{"kind": "05_cap_bag", "at": [2541, -1296], "surface": "neck", "rot": -20, "solid": []},
+		"the-pearl": [{"kind": "05_cap_bag", "at": [2545, -1235], "surface": "neck", "solid": []},
 			{"kind": "05_mallet", "at": [3830, -1660], "surface": "head", "rot": 20, "solid": [], "anchor": "mallet-west"}, {"kind": "05_mallet", "at": [4130, -1640], "surface": "head", "rot": -20, "solid": [], "anchor": "mallet-east"},
 			{"kind": "05_pole", "at": [4080, -1760], "surface": "head", "anchor": "spare"}],
 	},
