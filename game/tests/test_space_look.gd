@@ -9,6 +9,10 @@ const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Props = preload("res://presentation/kit/props.gd")
 const Lively = preload("res://presentation/kit/lively.gd")
 const Kit = preload("res://content/space/kit.gd")
+const Sets = preload("res://content/space/sets.gd")
+const Goal = preload("res://presentation/kit/pieces/goal.gd")
+const CarriedItem = preload("res://presentation/kit/pieces/carried_item.gd")
+const Models = preload("res://presentation/kit/models.gd")
 const Surfaces = preload("res://presentation/kit/surfaces.gd")
 ## The most triangles one prop, and all of one sky's far things, may take.
 const PROP_TRIANGLES := 4000
@@ -35,6 +39,7 @@ func _run() -> void:
 	_check_skies()
 	_check_landmark()
 	_check_props()
+	_check_sets()
 	_check_floors()
 	print("SPACE LOOK: %d checks, %d failures" % [_checks, _failed])
 	_root.free()
@@ -97,6 +102,33 @@ func _check_props() -> void:
 			_check(box.end.y <= float(extent.base) + float(extent.height) + SPARE and box.position.y >= float(extent.base) - SPARE, "%s is as tall as it says: %s in %.2f + %.2f" % [kind, box, extent.base, extent.height])
 			_check_lively(kind, prop)
 			prop.free()
+
+## Every level's own set: each kind is named for its slot, builds inside its size, and stands as the goal, item or lift it says.
+func _check_sets() -> void:
+	for slot in range(1, 13):
+		var held := Sets.of("%02d_" % slot + "any")
+		if held == null: continue
+		var names := Models.parts(held.MODEL)
+		_check(not names.is_empty(), "Set %02d has its model" % slot)
+		for kind: String in held.KINDS:
+			_check(kind.begins_with("%02d_" % slot) and Sets.of(kind) == held, "%s is named for its slot" % kind)
+			var prop := Props.build({"kind": kind, "at": [0, 0]}, _root, 0.0, true)
+			_check(prop != null and _triangles(prop) > 0 and _triangles(prop) <= PROP_TRIANGLES, "%s builds within %d triangles" % [kind, PROP_TRIANGLES])
+			if prop == null: continue
+			var half: Vector3 = held.KINDS[kind].half
+			var box := _box(prop)
+			_check(Rect2(-half.x, -half.y, half.x * 2.0, half.y * 2.0).grow(SPARE).encloses(Rect2(box.position.x, box.position.z, box.size.x, box.size.z)), "%s stays on its own ground: %s in %s" % [kind, box, half])
+			_check(box.size.y <= half.z + SPARE, "%s is as tall as it says: %s in %.2f" % [kind, box, half.z])
+			_check_lively(kind, prop)
+			prop.free()
+			if Sets.fits("goal", kind):
+				var goal := Goal.build(kind, Vector3.ZERO, 0.6, _root)
+				_check(goal.root.get_node_or_null("SetGoalModel") != null, "%s stands behind its plate" % kind)
+				goal.root.free()
+			if Sets.fits("carried_item", kind):
+				var item := CarriedItem.build(kind, Vector3.ZERO, _root)
+				_check(_triangles(item.root) > 0, "%s can be carried" % kind)
+				item.root.free()
 
 ## Something moves by itself, the way back to rest is exact, and a pip close by changes the pose where the data says it does.
 func _check_lively(kind: String, prop: Node3D) -> void:

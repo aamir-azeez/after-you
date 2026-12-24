@@ -348,7 +348,7 @@ func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> 
 	parent.add_child(light)
 	for slot: String in PAD_SLOTS:
 		var whole := plate_extent(radius_m, goal_style)
-		pads[slot] = PadKit.build(PadKit.DEFAULT_STYLE, pad_offset(slot, radius_m, goal_style) + Vector3(0, float(DISC_TOPS[goal_style]) - PAD_SINK, 0), pad_half(radius_m, goal_style).x, root, {"owner": slot, "id": "goal-" + slot, "shadow": false, "squircle": {"half": whole, "side": -1 if slot == "p0" else 1}})
+		pads[slot] = PadKit.build(PadKit.DEFAULT_STYLE, pad_offset(slot, radius_m, goal_style) + Vector3(0, float(DISC_TOPS.get(goal_style, SET_DISC)) - PAD_SINK, 0), pad_half(radius_m, goal_style).x, root, {"owner": slot, "id": "goal-" + slot, "shadow": false, "squircle": {"half": whole, "side": -1 if slot == "p0" else 1}})
 
 ## The goal's light, off, at `offset` from the goal in the parent's space.
 func _light(color: Color, reach: float, offset: Vector3) -> void:
