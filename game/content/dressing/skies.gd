@@ -67,7 +67,10 @@ const SKIES := {
 	"bubble_bath": {
 		"sky": {"high": "6fb4d6", "middle": "b8dfea", "low": "ffe0e4", "at": 0.04, "stars": "ffffff", "star_share": 0.35, "star_light": 0.7,
 			"glow": "fff6ea", "glow_at": [-0.45, 0.32, 0.5, 0.6], "clouds": {"top": -0.24, "lit": "fffaf8", "dark": "f2c3d0"}},
-		"haze": "bcdce8", "key": "fff6ea", "shade": "a9a3c8", "far": []},
+		"haze": "bcdce8", "key": "fff6ea", "shade": "a9a3c8",
+		"far": [
+			{"part": "moonlet_washing", "at": [-0.86, 0.30], "size": 0.13, "share": 0.10, "haze": 0.3, "bob": 0.008, "rock": 2.0, "tilt": [16, 14, 0]},
+			{"part": "far_kite", "at": [0.86, 0.36], "size": 0.09, "share": 0.14, "haze": 0.1, "bob": 0.014, "rock": 4.0, "detail": true}]},
 	# A violet night with a river of stars and kites let go into it.
 	"lantern_night": {
 		"sky": {"high": "2a2358", "middle": "57428c", "low": "a06fa8", "at": 0.12, "stars": "fff2cf", "star_share": 1.0, "star_light": 1.0,

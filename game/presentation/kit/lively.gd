@@ -87,7 +87,7 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 				node.transform = Transform3D(rest.basis.scaled(Vector3.ONE * maxf(size, 0.001)), rest.origin + Vector3(sway * sin(clock * 0.7), sway * sin(clock * 1.1 + 1.0), 0))
 			"twirl":
 				var round := float(how.get("turns", 3.0)) * TAU * (1.0 - exp(-1.6 * since)) if since < 30.0 else 0.0
-				var tip := 0.13 * exp(-1.6 * since) * sin(since * 13.0)
+				var tip := 0.13 * exp(-1.6 * since) * sin(since * 13.0) + 0.012 * sin(clock * 0.9)
 				node.transform = rest * Transform3D(Basis(Vector3.RIGHT, tip) * Basis(Vector3.UP, round * -float(node.get_meta(SIDE, 1.0))), Vector3.ZERO)
 			"drift":
 				var share := fposmod(clock / float(how.period), 1.0)

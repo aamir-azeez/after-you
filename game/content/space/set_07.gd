@@ -17,19 +17,19 @@ const WASHED := {"coat": "f8ecd8", "coat_light": "fff6e8", "coat_dark": "efd9bb"
 const POP := {"move": "pop", "reach": 0.07, "near": 0.55, "again": 3.6}
 const KINDS := {
 	# The lift: a bar of soap on a heap of suds in a deep tub, under a watering can that a line pulls over.
-	"07_soap": {"half": Vector3(0.8, 0.8, 0.02), "lift": [1.56, 1.56], "parts": ["soap", "foam"],
+	"07_soap": {"half": Vector3(0.8, 0.8, 2.64), "lift": [1.56, 1.56], "parts": ["soap", "foam"],
 		"works": {"still": ["tub", "stand"], "tips": {"part": "can", "at": [0, 3.95, -1.3], "degrees": 62},
 			"pours": {"part": "pour", "from": [0, 0.66, 1.21], "splash": "splash"},
 			"line": {"at": [0, 4.1, -1.3], "side": 0.72, "slot": "line", "width": 0.028, "hung": ["line_towel", "line_sock", "line_jumper"]}}},
-	"07_brush": {"half": Vector3(0.48, 0.6, 3.1), "pad": {"wide": 0.96, "top": 0.14, "line": [0, 3.04, -0.855]}, "parts": ["brush"]},
+	"07_brush": {"half": Vector3(0.5, 0.97, 3.2), "pad": {"wide": 0.96, "top": 0.14, "line": [0, 3.04, -0.855]}, "parts": ["brush"]},
 	"07_bone": {"half": Vector3(0.31, 0.16, 0.2), "item": {"material": "wood", "foot": [0.62, 0.34]}, "parts": ["bone"]},
 	"07_rail": {"half": Vector3(0.72, 0.15, 1.4), "goal": {"back": 0.78, "sign": 1.75}, "parts": ["towel_rail"]},
 	"07_hook": {"half": Vector3(0.32, 0.36, 1.62), "goal": {"back": 0.72, "sign": 1.95}, "parts": ["hook"]},
 	# The boxes the treat tower is (the level's obstacles) and what the raised floors stand on.
 	"07_treat_tin": {"half": Vector3(0.36, 0.40, 0.87), "solid": [], "parts": ["treat_tin"]},
 	"07_treat_box": {"half": Vector3(0.64, 0.45, 1.72), "solid": [], "parts": ["treat_box"]},
-	"07_stool": {"half": Vector3(0.4, 0.4, 0.02), "solid": [], "parts": ["stool_legs"]},
-	"07_towels": {"half": Vector3(0.4, 0.4, 0.02), "solid": [], "parts": ["towel_pile"]},
+	"07_stool": {"half": Vector3(3.96, 2.21, 2.92), "solid": [], "parts": ["stool_legs"]},
+	"07_towels": {"half": Vector3(2.93, 1.24, 1.96), "solid": [], "parts": ["towel_pile"]},
 	# To poke: bubbles burst, the dish spins, the sponge squashes, the duck hops off.
 	"07_bubbles": {"half": Vector3(0.45, 0.32, 1.1), "solid": [], "parts": [{"part": "suds", "size": 0.5, "at": [0.04, 0, 0.04]},
 		{"part": "bubble", "at": [-0.22, 0.62, 0.05], "glass": true, "how": POP, "kids": {"Shine": {"part": "shine"}}},
