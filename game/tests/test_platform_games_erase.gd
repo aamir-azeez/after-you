@@ -8,6 +8,7 @@ extends SceneTree
 const Service = preload("res://services/platform_games/platform_games.gd")
 const GamesProvider = preload("res://services/platform_games/games_provider.gd")
 const NativeProvider = preload("res://services/platform_games/native_games_provider.gd")
+const SaveBundle = preload("res://services/platform_games/cloud_save_bundle.gd")
 const ReplayBundle = preload("res://services/platform_games/cloud_replay_bundle.gd")
 const CloudSync = preload("res://services/platform_games/cloud_save_sync.gd")
 
@@ -69,7 +70,7 @@ func _check(value: bool, message: String) -> void:
 		push_error(message)
 
 func _all_slots() -> Array:
-	var names: Array = [CloudSync.SLOT]
+	var names: Array = range(SaveBundle.OVERFLOW_SLOTS + 1).map(SaveBundle.slot_name)
 	for index: int in ReplayBundle.SLOTS: names.append(ReplayBundle.slot_name(index))
 	return names
 

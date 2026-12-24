@@ -44,6 +44,7 @@ const NativeProvider = preload("res://services/platform_games/native_games_provi
 const LinkClient = preload("res://services/platform_games/platform_link_client.gd")
 const State = preload("res://services/platform_games/platform_games_state.gd")
 const CloudSync = preload("res://services/platform_games/cloud_save_sync.gd")
+const SaveBundle = preload("res://services/platform_games/cloud_save_bundle.gd")
 const ReplayBundle = preload("res://services/platform_games/cloud_replay_bundle.gd")
 const BackupLimit = preload("res://services/backup_limit.gd")
 const NativeBridge = preload("res://services/native_bridge.gd")
@@ -183,8 +184,13 @@ func _build_provider() -> RefCounted:
 
 func _open_state(path: String) -> void:
 	state = State.new(path)
-	cloud = CloudSync.new(provider, null, state)
-	cloud.description = PlayerCopy.PLATFORM_GAMES_SAVE_DESCRIPTION
+	cloud = null
+	# The progress slot and, behind it, the slots its journals overflow to.
+	for index: int in range(SaveBundle.OVERFLOW_SLOTS, -1, -1):
+		var sync: RefCounted = CloudSync.new(provider, null, state, SaveBundle.slot_name(index), SaveBundle, "" if index == 0 else "o%d_" % index)
+		sync.description = PlayerCopy.PLATFORM_GAMES_SAVE_DESCRIPTION
+		sync.overflow = cloud
+		cloud = sync
 	replays = []
 	for index: int in ReplayBundle.SLOTS:
 		var sync: RefCounted = CloudSync.new(provider, null, state, ReplayBundle.slot_name(index), ReplayBundle, "r%d_" % (index + 1))
@@ -219,7 +225,7 @@ func erase_backups(owner: String) -> bool:
 		if state == null: _open_state(State.PATH)
 	_cloud_stop()
 	# A marker already there (a retry, a second tap) keeps what it has left.
-	var left: Array = [CloudSync.SLOT]
+	var left: Array = range(SaveBundle.OVERFLOW_SLOTS + 1).map(SaveBundle.slot_name)
 	for index: int in ReplayBundle.SLOTS: left.append(ReplayBundle.slot_name(index))
 	var binding := _erase_binding(owner)
 	if erase_pending():
@@ -926,12 +932,18 @@ func _process(delta: float) -> void:
 	if _poll_left > 0.0: return
 	_poll_left = 1.0
 	if not _cloud_allowed(): return
-	if cloud.due(): cloud.poll()
+	if cloud.due(): _poll_progress()
 	elif not cloud.busy and not replays.any(func(sync: RefCounted) -> bool: return sync.busy):
 		for sync: RefCounted in replays:
 			if sync.due():
 				_poll_replay(sync)
 				return
+
+func _poll_progress() -> void:
+	var sync := cloud
+	await sync.poll()
+	if sync.last_code.is_empty() and sync.left_out >= 0: BackupLimit.note("progress", sync.left_out)
+	if BackupLimit.due(): changed.emit()
 
 func _poll_replay(sync: RefCounted) -> void:
 	await sync.poll()

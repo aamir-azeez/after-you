@@ -128,6 +128,13 @@ static func encode(bundle: Dictionary) -> PackedByteArray:
 		kept.erase(order[0])
 	return PackedByteArray()
 
+## As cloud_save_bundle.gd: merge already left out what does not fit (fit), so nothing moves to another slot.
+static func pack(bundle: Dictionary) -> Dictionary:
+	return {"bytes": encode(bundle), "kept": bundle, "left": {}}
+
+static func elsewhere(_bundle: Dictionary) -> bool:
+	return false
+
 ## A bundle from slot bytes: empty bytes are a new slot (empty()); anything malformed, damaged or
 ## from a newer build is {} and is never written over.
 static func decode(bytes: PackedByteArray) -> Dictionary:
