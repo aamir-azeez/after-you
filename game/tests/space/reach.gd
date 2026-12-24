@@ -91,7 +91,7 @@ static func _box(top: Dictionary) -> Rect2:
 	return Rect2(float(top.x), float(top.z), 0.0, 0.0)
 
 ## What jumping skips on this stage as it starts, as messages: a shut crossing whose two floors one pip gets to anyway,
-## alone or off its friend's head (unless that floor is one of `boosts`, the level's word that it is meant), and a goal
+## alone or off its friend's head (unless all it reaches there beyond its own floor is in `boosts`, the level's word that it is meant), and a goal
 ## both pips get to alone with nothing opened, which leaves no puzzle.
 static func skips(sim: RefCounted, boosts: Array) -> Array[String]:
 	var found: Array[String] = []
@@ -110,7 +110,8 @@ static func skips(sim: RefCounted, boosts: Array) -> Array[String]:
 				if not gated.has(str(bridge.id)): continue
 				var ends := [str(bridge.from_surface), str(bridge.to_surface)]
 				if ends[0] == ends[1] or not (could.has(ends[0]) and could.has(ends[1])): continue
-				if boost and (ends[0] in boosts or ends[1] in boosts): continue
+				# A boost floor is meant to be reached off a head: that excuses the way onto it, never one on from it.
+				if boost and ends.all(func(end: String) -> bool: return end == start or end in boosts): continue
 				suspects[str(bridge.id)] = ends
 			if suspects.is_empty() and (boost or not could.has(goal)): continue
 			# The closure ignores walls and running room: ask the real flights.
