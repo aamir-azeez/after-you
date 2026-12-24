@@ -184,7 +184,7 @@ func _locked(key: String) -> bool:
 
 func _listed_keys() -> Array[String]:
 	var result: Array[String] = []
-	for key: String in Registry.offered_keys():
+	for key: String in Registry.shared_keys():
 		if Runs.board_key(key).is_empty(): continue
 		if chapter_filter.is_valid() and not chapter_filter.call(key): continue
 		result.append(key)

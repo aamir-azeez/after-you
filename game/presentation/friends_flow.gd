@@ -284,7 +284,7 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 	page.ref = ref
 	page.soundscape = host.get("soundscape")
 	page.reduced_motion = bool(host.saves.data.settings.get("reduced_motion", false))
-	page.chapter_keys.assign(Registry.offered_keys().filter(func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))))
+	page.chapter_keys.assign(Registry.shared_keys().filter(func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))))
 	if ref == ProfileClient.ME:
 		var own: RefCounted = host._friends_client(true)
 		page.own_outfit = OwnLook.outfit

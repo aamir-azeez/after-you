@@ -9,6 +9,8 @@ const DATA := {
 	"scene": "res://pip_school.tscn",
 	"local_path": "user://pip-school-journey-v1.json",
 	"released": false,
+	"solo_only": true,
+	"turn_clock": false,
 	"copy": {
 		"title": PlayerCopy.PIP_SCHOOL_TITLE,
 		"summary": PlayerCopy.PIP_SCHOOL_SUMMARY,

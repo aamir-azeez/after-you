@@ -48,6 +48,14 @@ const OPTIONAL := {
 	## descriptor's "premium", which this turns on, and the server's own gates
 	## read its row's full_journey (backend/src/v2/chapters.ts paid()).
 	"full_journey": false,
+	## true keeps the chapter to solo play: a card in Solo and a keepsake on Home,
+	## but no rooms, duels, Hard mode or leaderboards, and no place in the unlock
+	## chain, so it neither opens a chapter nor waits for one
+	## (services/chapter_registry.gd shared_keys()).
+	"solo_only": false,
+	## false shows no turn clock: the turns are as long as the rules allow and the
+	## player is never told to hurry.
+	"turn_clock": true,
 	## Journey stages' {stage_id: {title, hint_a, hint_b}}, and optionally
 	## goal_a or goal_b: where that turn ends, shown on the goal card.
 	"stage_copy": {},

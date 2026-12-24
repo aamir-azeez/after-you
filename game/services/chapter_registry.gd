@@ -42,6 +42,21 @@ static func offered_keys() -> Array[String]:
 		if key not in UNRELEASED: result.append(key)
 	return result
 
+## Offered chapters that friends, duels, Hard mode, boards and the unlock chain
+## know: all but the solo only ones (a descriptor's solo_only).
+static func shared_keys() -> Array[String]:
+	var result: Array[String] = []
+	for key: String in offered_keys():
+		if not solo_only(key): result.append(key)
+	return result
+
+static func solo_only(key: String) -> bool:
+	return bool(_chapter(key).get("solo_only", false))
+
+## Whether a turn of the chapter shows its clock (a descriptor's turn_clock).
+static func turn_clock(key: String) -> bool:
+	return bool(_chapter(key).get("turn_clock", true))
+
 static func is_cooperative(key: String) -> bool:
 	return bool(_family(key).get("cooperative", false))
 

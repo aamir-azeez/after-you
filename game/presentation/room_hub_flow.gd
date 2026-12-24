@@ -472,7 +472,7 @@ func together_chapters() -> Array[Dictionary]:
 	var unlocks: Dictionary = host._chapter_unlocks()
 	var news: Array = host.journey_flow.unseen_chapters() if host.get("journey_flow") != null else []
 	var result: Array[Dictionary] = []
-	for offered: String in ChapterRegistry.offered_keys():
+	for offered: String in ChapterRegistry.shared_keys():
 		var item := ChapterArt.entry(offered)
 		if free_only and item.premium: continue
 		# A chapter the chain reached that the player has not seen: its picker line shows an unread dot.

@@ -104,11 +104,11 @@ static func tries_key(chapter_key: String) -> String:
 ## screen, and every earlier version of one (Registry.latest_key).
 static func eligible(chapter_key: String) -> bool:
 	var key := Registry.latest_key(chapter_key)
-	return key in Registry.offered_keys() and not Registry.solo_scene(key).is_empty()
+	return key in Registry.shared_keys() and not Registry.solo_scene(key).is_empty()
 
 static func eligible_keys() -> Array[String]:
 	var keys: Array[String] = []
-	for key: String in Registry.offered_keys():
+	for key: String in Registry.shared_keys():
 		if eligible(key): keys.append(key)
 	return keys
 

@@ -54,6 +54,8 @@ var settings: Dictionary = {}
 ## Solo play: the partner is the player's own memory, so a line with a solo
 ## wording reads that (PlayerCopy.from_canonical).
 var solo := false
+## Whether turns show their clock (a descriptor's "turn_clock"); set before _ready.
+var clock := true
 var ui: Control
 var hud: Control
 var overlay: Control
@@ -327,7 +329,7 @@ func hide_memory_wait() -> void:
 	fast_forward_badge.set_active(false)
 	if _playback:
 		_playback = false
-		turn_progress.visible = true
+		turn_progress.visible = clock
 		_sync_penalty()
 		_place_turn_line()
 		hide_watching()
@@ -513,6 +515,7 @@ func _build_ui() -> void:
 	turn_progress = SeedTimerBar.new()
 	turn_progress.reduced_motion = bool(settings.get("reduced_motion", false))
 	hud.add_child(turn_progress)
+	turn_progress.visible = clock
 	_anchor_rect(turn_progress, Control.PRESET_CENTER_TOP, Rect2(-160, 24, 320, SeedTimerBar.MIN_SIZE.y))
 	timer_label = turn_progress.label
 	penalty_pill = TryPill.new(15)

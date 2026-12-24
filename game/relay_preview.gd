@@ -633,6 +633,7 @@ static func solo_replay_rules(chapter: String, level: Dictionary, simulation_scr
 func _build_ui() -> void:
 	controls=Controls.new()
 	controls.settings=settings.duplicate(true)
+	controls.clock=Registry.turn_clock(chapter_key)
 	add_child(controls)
 	# A card, menu or letter over the level muffles its world (sound included).
 	if soundscape != null: soundscape.muffle_under(controls)

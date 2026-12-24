@@ -214,7 +214,7 @@ static func _build() -> void:
 	if not _chain.is_empty(): return
 	var offered: Array[String] = []
 	var premium := {}
-	for key: String in Registry.offered_keys():
+	for key: String in Registry.shared_keys():
 		if Registry.solo_scene(key).is_empty(): continue
 		offered.append(key)
 		premium[key] = bool(Registry.descriptor(key).get("premium", false))
