@@ -100,6 +100,8 @@ const GREETING_DURATION := 1.2
 const SHADOW_RADIUS := 0.30
 const SHADOW_FADE := 0.18
 const SHADOW_TOP := ContactShadows.SHADE_TOP
+## The player ring's height over where the pip stands (m).
+const RING_TOP := 0.035
 
 var facing := Node3D.new()
 var upper_body := Node3D.new()
@@ -139,6 +141,9 @@ var _walking := false
 ## frame from the drawn position; the root, shadow and ring never move, and
 ## Reduce motion draws none.
 var hop_lift := 0.0
+## How far over its floor the pip stands, on a pad's top (island_world.gd
+## footing_at): its body, ring and shadow all go up with it.
+var footing := 0.0
 ## How deep the pip crouches (0 to 1) on a landing's rim before a hop or after one, and which kind of piece
 ## it last hopped on; `hop_landed` fires as its feet come back down on one (kit/stone_hops.gd apply()).
 var hop_crouch := 0.0
@@ -311,7 +316,7 @@ func _init(color: Color=Look.PEACH) -> void:
 	ring_mesh.outer_radius=0.365
 	ring_mesh.rings=24
 	ring_mesh.ring_segments=8
-	ground_ring=_mesh(ring_mesh,color,Vector3(0,0.035,0),self)
+	ground_ring=_mesh(ring_mesh,color,Vector3(0,RING_TOP,0),self)
 	_build_reunion_sparkles()
 	reset_motion()
 
@@ -731,7 +736,9 @@ func _apply_pose(amount: float) -> void:
 		reunion=0.0
 		lean=Vector2.ZERO
 	# The whole pip leaves the ground on a hop (the feet are in the facing pivot too); the shadow stays.
-	facing.position.y=hop_lift*(HOP_REDUCED if _reduced_motion else 1.0)
+	facing.position.y=footing+hop_lift*(HOP_REDUCED if _reduced_motion else 1.0)
+	ground_shadow.position.y=SHADOW_TOP+footing
+	ground_ring.position.y=RING_TOP+footing
 	upper_body.position=Vector3(sway*0.055,hop*0.072+launch*0.27+reunion*0.11+absf(sin(dance_phase))*dance*0.10,0)
 	# Positive X pitch leans +Z; negative Z roll leans +X in the facing pivot.
 	upper_body.rotation=Vector3(0.035*amount+lean.y,sway*0.14,cos(stride_phase+expression_phase*0.18)*0.032*amount-lean.x+sway*0.24-turn_lean())

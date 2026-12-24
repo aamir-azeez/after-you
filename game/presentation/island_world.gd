@@ -543,6 +543,15 @@ func _keepsake_points(value: Variant, result: Array[Vector2]) -> void:
 		else:
 			for child: Variant in value: _keepsake_points(child,result)
 
+## How far a spirit whose feet are at `at` (global) stands over its floor: the
+## top of the pad under it, a goal's too (kit/pieces/pad.gd footing).
+func footing_at(at: Vector3) -> float:
+	var rise := 0.0
+	if not is_inside_tree(): return rise
+	for found: Node in get_tree().get_nodes_in_group(PadKit.FOOTING_GROUP):
+		if is_ancestor_of(found): rise = maxf(rise, found.get_meta(PadKit.FOOTING_META).footing(at))
+	return rise
+
 func point(coords: Array) -> Vector3:
 	return Vector3(float(coords[0])/100.0,0,float(coords[1])/100.0)
 
@@ -1259,6 +1268,7 @@ func _process(delta: float) -> void:
 		var ridden := actor.position-previous
 		actor.position=actor.position.lerp(target,weight)
 		stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
+		actor.footing=lerpf(actor.footing,footing_at(actor.global_position),weight)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()

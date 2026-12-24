@@ -112,6 +112,9 @@ func _process(delta: float) -> void:
 	var previous := spirit.position
 	spirit.travel_target = _target
 	spirit.position = previous.lerp(_target, minf(delta * 14.0, 1.0))
+	var world := spirit.get_parent()
+	while world != null and not world.has_method("footing_at"): world = world.get_parent()
+	if world != null: spirit.footing = lerpf(spirit.footing, world.call("footing_at", spirit.global_position), minf(delta * 14.0, 1.0))
 	spirit.advance_motion(spirit.position - previous, delta, _reduced)
 
 ## Half strength on every part, its outfit too: the face draws with its
