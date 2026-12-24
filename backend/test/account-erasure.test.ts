@@ -13,8 +13,8 @@ const realNow = Date.now.bind(Date);
 const originals = new Map<Record<string, unknown>, Record<string, unknown>>(); let address = 0;
 beforeEach(() => { vi.spyOn(Date, "now").mockReturnValue(realNow() + 3600000); });
 afterEach(async () => { for (const [config, original] of originals) for (const [key, val] of Object.entries(original)) { if (val === undefined) delete config[key]; else config[key] = val; } originals.clear(); vi.restoreAllMocks(); await reset(); });
-async function call(path: string, method = "GET", account?: Account, body?: unknown, vars: Env = env) {
-  return worker.fetch(new Request("https://game.test" + path, { method, headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.20.0." + ++address, ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }), vars);
+async function call(path: string, method = "GET", account?: Account, body?: unknown) {
+  return worker.fetch(new Request("https://game.test" + path, { method, headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.20.0." + ++address, ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }), env);
 }
 const create = async () => { const response = await call("/v1/identity", "POST", undefined, {}); expect(response.status).toBe(201); return response.json<Account>(); };
 async function configured(a: Account) {
@@ -89,40 +89,6 @@ describe("durable account and provider erasure", () => {
     // The receipt is gone: a retry is refused, and the phone's late acknowledgement is a harmless repeat.
     expect((await call("/v1/identity", "DELETE", a)).status).toBe(401);
     expect(await (await call("/v1/identity/deletion-ack", "POST", a, { schema_version: 1 })).json()).toEqual({ schema_version: 1, acknowledged: true });
-  });
-  it("tells only the credential that asked for the deletion that it is done once the receipt has expired", async () => {
-    const boards = { ...env, CONFIG: configJson({ features: ["LEADERBOARDS"] }) } as Env, DAY = 86_400_000;
-    const a = await create(), older = await create(), never = { ...a, player_id: "n".repeat(22) }, stranger = { ...a, device_token: "x".repeat(43) };
-    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
-    const remove = (account: Account) => call("/v1/identity", "DELETE", account, undefined, boards);
-    const mark = (account: Account) => env.LEADERBOARD_MEMBERS.getByName(account.player_id).read();
-    for (const account of [a, older]) { await configured(account); expect((await remove(account)).status).toBe(200); }
-    // While the receipt is there and after it: someone who only knows the id reads what an id nobody had reads.
-    const unknown = await (await remove(never)).json();
-    const refused = async (account: Account) => { const response = await remove(account); expect(response.status).toBe(401); expect(await response.json()).toEqual(unknown); };
-    await refused(stranger);
-    // A deletion from before the hash was kept leaves only the mark.
-    await runInDurableObject(env.LEADERBOARD_MEMBERS.getByName(older.player_id), (_, ctx) => { ctx.storage.sql.exec("UPDATE lb_member SET data=?", JSON.stringify({ schema_version: 1, boards: [], revision: 0, erased: true })); });
-    vi.spyOn(Date, "now").mockReturnValue(Date.now() + ERASURE_RECEIPT_DAYS * DAY + 1000);
-    for (const account of [a, older]) { expect(await runDurableObjectAlarm(env.SAFETY_PROFILES.getByName(account.player_id))).toBe(true); expect(await job(account)).toBeNull(); }
-    await refused(stranger); await refused(older);
-    expect(await (await remove(a)).json()).toEqual({ deleted: true });
-    expect((await call("/v1/identity", "GET", a, undefined, boards)).status).toBe(401);
-    // Only that phone's acknowledgement takes the hash away, and then nothing answers for it.
-    const ack = (account: Account) => call("/v1/identity/deletion-ack", "POST", account, { schema_version: 1 }, boards);
-    expect((await ack(stranger)).status).toBe(200); expect(await mark(a)).toMatchObject({ erased: true, erased_by: await digest(a.device_token) });
-    for (let i = 0; i < 2; i++) expect(await (await ack(a)).json()).toEqual({ schema_version: 1, acknowledged: true });
-    expect(await mark(a)).toEqual({ schema_version: 1, boards: [], revision: 0, erased: true });
-    await refused(a);
-  });
-  it("never tells a replaced credential it is done while the identity lives", async () => {
-    const a = await create(), hash = await digest(a.device_token);
-    // A deletion that marked the boards and went no further, then a recovery to a new credential.
-    await env.LEADERBOARD_MEMBERS.getByName(a.player_id).forget(hash);
-    const next = { ...a, device_token: randomToken() };
-    expect((await call("/v1/identity/recover", "POST", undefined, { player_id: a.player_id, recovery_code: a.recovery_code, idempotency_key: crypto.randomUUID(), next_device_token: next.device_token, next_recovery_code: randomToken() })).status).toBe(200);
-    expect((await call("/v1/identity", "DELETE", a)).status).toBe(401);
-    expect((await call("/v1/identity", "GET", next)).status).toBe(200);
   });
   it("keeps a late completion's receipt ERASURE_RECEIPT_MIN_DAYS, and gives an older server's receipt its expiry on a retry", async () => {
     const a = await create(), stub = await configured(a), DAY = 86_400_000;

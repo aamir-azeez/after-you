@@ -88,6 +88,7 @@ crossings_let_go 2
 cutout_full_bleed 2
 cutscene_frame 3
 damaged_save 1
+deleted_identity_ask 1
 deleted_identity_caches 1
 deleted_identity_photo_cleanup 2
 deleted_identity_stores 3

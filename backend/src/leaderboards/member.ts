@@ -1,7 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { answerWhileBlank, openLazyStorage } from "../lazy-storage";
 import { knownBoard } from "./boards";
-import { equalHash, fail, type Outcome } from "../protocol";
+import { fail, type Outcome } from "../protocol";
 import { applyParty, blankParty, noteLook, parsedParty, prune, type DuelRef, type PartyAnswer, type PartyOp, type PartyState } from "../duels/party";
 import type { Look } from "../pollen/catalog";
 import { MAX_BLOCKED_BY, PUBLIC_PAUSE_LADDER_MS, PUBLIC_REPORTS_TO_PAUSE, PUBLIC_REPORT_WINDOW_MS, PUBLIC_STRIKE_DROP_MS, PUBLIC_STRIKE_RESET_MS } from "../duels/rules";
@@ -16,8 +16,7 @@ import { termsCovered } from "../public-policy";
  * revision each member's name came from, so an account check that read the
  * name earlier can never write it back over a newer one (board.ts choose).
  * An erased player keeps only `erased`, so a check that was already under way
- * can never add them to a board again, and until the deleting phone confirms (index.ts deletion-ack) `erased_by`, the hash
- * of the credential that asked for it: a deletion retry later than the receipt (safety.ts ERASURE_RECEIPT_DAYS) proves itself with it.
+ * can never add them to a board again.
  *
  * Its own object, not the Player: the Player's portable snapshot accepts only
  * its known tables, and this needs none of the Player's reads.
@@ -50,7 +49,7 @@ export function strikesAt(strikes: PublicStrikes | undefined, now: number): numb
   return clean >= PUBLIC_STRIKE_RESET_MS ? 0 : clean >= PUBLIC_STRIKE_DROP_MS ? Math.max(0, strikes.n - 1) : strikes.n;
 }
 export type DuelBlock = { handle: string; id: string; label: string | null; at: number };
-export type MemberState = { schema_version: 1; boards: string[]; revision: number; erased?: true; erased_by?: string;
+export type MemberState = { schema_version: 1; boards: string[]; revision: number; erased?: true;
   public_off?: true; blocked_by?: string[]; public_reports?: PublicReport[]; public_paused?: true; public_until?: number; public_held?: true; public_strikes?: PublicStrikes; public_warned_at?: number; duel_blocks?: DuelBlock[];
   rules_version?: string };
 
@@ -223,21 +222,12 @@ export class LeaderboardMember extends DurableObject<Env> {
       return state;
     });
   }
-  /** Account erasure: keeps nothing but the mark that the player is gone and which credential asked. */
-  forget(deviceHash: string): void {
+  /** Account erasure: keeps nothing but the mark that the player is gone. */
+  forget(): void {
     this.ctx.storage.transactionSync(() => {
-      this.write({ ...blank(), erased: true, erased_by: deviceHash });
+      this.write({ ...blank(), erased: true });
       this.ctx.storage.sql.exec("DROP TABLE IF EXISTS duel_party");
     });
-  }
-  /** Whether this credential asked for the erasure. A mark made before `erased_by` existed answers no one. */
-  erasedBy(deviceHash: string): boolean {
-    const { erased, erased_by } = this.read();
-    return erased === true && erased_by !== undefined && equalHash(erased_by, deviceHash);
-  }
-  /** The deleting phone has cleared its own copy and will not ask again: only the mark stays. */
-  confirmErased(deviceHash: string): void {
-    if (this.erasedBy(deviceHash)) this.write({ ...blank(), erased: true });
   }
   /**
    * The duel party and pointers (duels/party.ts) as of `now`; blank for a player who never duelled. Reads only,
@@ -284,5 +274,4 @@ export class LeaderboardMember extends DurableObject<Env> {
 }
 
 // A player who never touched leaderboards reads as the default and stores nothing.
-answerWhileBlank(LeaderboardMember, { read: () => blank(), partyRead: () => blankParty(), publicRead: () => ({ party: blankParty(), member: blank() }), removeDuelBlock: () => null,
-  erasedBy: () => false, confirmErased: () => undefined });
+answerWhileBlank(LeaderboardMember, { read: () => blank(), partyRead: () => blankParty(), publicRead: () => ({ party: blankParty(), member: blank() }), removeDuelBlock: () => null });

@@ -48,12 +48,12 @@ export async function syncMemberNameIfKnown(env: Env, playerId: string): Promise
 }
 
 /** forgetLeaderboardPlayer only for a player whose member record ever changed; anyone else costs one read and stores nothing. */
-export async function forgetLeaderboardPlayerIfKnown(env: Env, playerId: string, deviceHash: string): Promise<void> {
-  if (known(await env.LEADERBOARD_MEMBERS.getByName(playerId).read())) await forgetLeaderboardPlayer(env, playerId, deviceHash);
+export async function forgetLeaderboardPlayerIfKnown(env: Env, playerId: string): Promise<void> {
+  if (known(await env.LEADERBOARD_MEMBERS.getByName(playerId).read())) await forgetLeaderboardPlayer(env, playerId);
 }
 
 /**
- * Account erasure: the player's settings keep only an erased mark with the asking credential's hash (so an
+ * Account erasure: the player's settings keep only an erased mark (so an
  * account check already under way cannot add them back), then every board
  * forgets them: their waiting runs go, their ranked runs keep only the pair's
  * time, with no replay, their rewards there go. Every board, not only the listed ones, since
@@ -62,9 +62,9 @@ export async function forgetLeaderboardPlayerIfKnown(env: Env, playerId: string,
  * Requests: 1 (Member) + 1 per board (12 today), plus the party's (at most 11), plus one per room
  * holding a friend duel run copy of theirs and one per board with any (duels/their-run-sweep.ts).
  */
-export async function forgetLeaderboardPlayer(env: Env, playerId: string, deviceHash: string): Promise<void> {
+export async function forgetLeaderboardPlayer(env: Env, playerId: string): Promise<void> {
   await forgetDuelParty(env, playerId);
-  await env.LEADERBOARD_MEMBERS.getByName(playerId).forget(deviceHash);
+  await env.LEADERBOARD_MEMBERS.getByName(playerId).forget();
   await pooled([...boardKeys()], BOARD_CONCURRENCY, async board => {
     const answer = await env.LEADERBOARD_BOARDS.getByName(board).forget(board, playerId);
     if (answer.changed) await storeView(answer.view);

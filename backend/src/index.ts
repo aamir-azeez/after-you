@@ -124,7 +124,7 @@ async function presenceHeartbeat(request: Request, path: string, env: Env): Prom
  * While looks are on, a turn, room creation and joining learn the look the player wears the same way (`memberLook`), as do the duel routes that keep it (looksDuelRoute).
  * A turn from a phone that sends faces beyond the everyday ones learns the faces the player owns the same way (`facePacks`, v2/face-packs.ts).
  */
-async function auth(request: Request, env: Env, path: string, deleting = false): Promise<{ playerId: string; safetyToken?: string; memberName?: string | null; pollen?: PollenMember; pollenView?: WalletView | HistoryView; memberLook?: Look; facePacks?: string[]; platformLinked: boolean; pollenStages?: unknown; erased: boolean }> {
+async function auth(request: Request, env: Env, path: string, deleting = false): Promise<{ playerId: string; safetyToken?: string; memberName?: string | null; pollen?: PollenMember; pollenView?: WalletView | HistoryView; memberLook?: Look; facePacks?: string[]; platformLinked: boolean; pollenStages?: unknown }> {
   const { id, hash } = await credentials(request, env);
   const player = env.PLAYERS.getByName(id), room = ROOM_ROUTE.exec(path)?.[1];
   // The same single Player call either way; a room route also learns whether the room is linked.
@@ -134,17 +134,12 @@ async function auth(request: Request, env: Env, path: string, deleting = false):
   const access: { authorized: boolean; linked: boolean; platform?: boolean; safety_token?: string; display_name?: string | null; fj_until?: number; pollen?: WalletView | HistoryView; look?: Look; owned_faces?: string[]; pollen_stages?: Record<string, PollenReceipt> } = room !== undefined ? await player.authorizeRoom(hash, room, pollenTurnRoute(request, path, env), looks, facePacksTurnRoute(request, path), pollenStagesRoute(request, path, env), request.method !== "GET")
     : namesRoomRoute(request, path, env) || memberRoute || looks || queueJoin ? await player.authorizeNamed(hash, memberRoute || queueJoin, looks) : view !== null ? await player.authorizeWallet(hash, view, walletMode(request, env), grantHint(request), fruitsFor(request, env), energyFor(request, env), clientReach(request), levelsFor(request, env), abilitiesFor(request, env))
     : wantsPlatform(request, path, env) ? await player.authorizeAccess(hash, deleting) : { authorized: await player.authorize(hash, deleting), linked: true };
-  // A retried deletion whose first answer never reached the phone: its receipt says it is done, and once that has
-  // expired (safety.ts ERASURE_RECEIPT_DAYS) the erased mark does, to the same credential only (leaderboards/member.ts erasedBy),
-  // so the phone can still clear its own copy. Anyone else gets the 401 of an id nobody had.
-  const erased = !access.authorized && deleting && (await env.SAFETY_PROFILES.getByName(id).deletionReceipt(id, hash)
-    || await env.LEADERBOARD_MEMBERS.getByName(id).erasedBy(hash) && await player.identityErased());
-  if (!access.authorized && !erased) throw new ApiError(401, "invalid_auth");
+  if (!access.authorized && !(deleting && await env.SAFETY_PROFILES.getByName(id).deletionReceipt(id, hash))) throw new ApiError(401, "invalid_auth");
   await limitPlayer(env, id);
   if (!access.linked) throw new ApiError(404, "room_not_found");
   // The platform account rule (platform-gate.ts): the mark rides on the identity read above. Wallet reads never carry it and are never gated.
   requirePlatformLink(platformRefusal(request, path, env, id), access.platform);
-  return { playerId: id, erased, safetyToken: access.safety_token, memberName: flags.displayNames(env) ? access.display_name : undefined, pollen: pollenMember(access), pollenView: access.pollen, memberLook: looks ? memberLookOf(access) : undefined,
+  return { playerId: id, safetyToken: access.safety_token, memberName: flags.displayNames(env) ? access.display_name : undefined, pollen: pollenMember(access), pollenView: access.pollen, memberLook: looks ? memberLookOf(access) : undefined,
     facePacks: Array.isArray(access.owned_faces) ? access.owned_faces : undefined, platformLinked: access.platform === true, pollenStages: access.pollen_stages ? stagesReply(request, env, access.pollen_stages) : undefined };
 }
 async function ensurePremium(snapshot: RoomSnapshot, nextLevel: boolean, env: Env): Promise<void> {
@@ -207,9 +202,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
         if (!authorization?.startsWith("Bearer ") || !SECRET_PATTERN.test(authorization.slice(7))) throw new ApiError(401, "invalid_auth");
         const input = object(await boundedJson(request, 1024)); exactKeys(input, ["schema_version"]);
         if (Object.keys(input).length !== 1 || input.schema_version !== 1) throw new ApiError(400, "invalid_safety_request");
-        const deviceHash = await digest(authorization.slice(7)), acknowledged = await env.SAFETY_PROFILES.getByName(owner).acknowledgeDeletion(owner, deviceHash);
-        if (acknowledged.ok) await env.LEADERBOARD_MEMBERS.getByName(owner).confirmErased(deviceHash);
-        return result(acknowledged);
+        return result(await env.SAFETY_PROFILES.getByName(owner).acknowledgeDeletion(owner, await digest(authorization.slice(7))));
       }
       // The two timer reads of a signed-in phone ask their Player once: the call that does the work checks the device.
       if (path === "/v1/presence" && request.method === "POST") return await presenceHeartbeat(request, path, env);
@@ -220,7 +213,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
         await limitPlayer(env, id);
         return json(await friendsList(request, env, id, hash, unwrap(first)));
       }
-      const { playerId, safetyToken, memberName, pollen, pollenView, memberLook, facePacks, platformLinked, pollenStages, erased } = await auth(request, env, path, path === "/v1/identity" && request.method === "DELETE");
+      const { playerId, safetyToken, memberName, pollen, pollenView, memberLook, facePacks, platformLinked, pollenStages } = await auth(request, env, path, path === "/v1/identity" && request.method === "DELETE");
       const player = env.PLAYERS.getByName(playerId);
       await limitCostlyRoute(request, path, playerId, env);
       // Absent unless a platform games flag is on: the paths then answer 404 as before.
@@ -289,13 +282,13 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
       }
       if (path === "/v1/identity" && request.method === "GET") return json({ player_id: playerId });
       if (path === "/v1/identity" && request.method === "DELETE") {
-        if (erased || await env.SAFETY_PROFILES.getByName(playerId).deletionReceipt(playerId, await bearerDigest(request))) return json({ deleted: true });
+        if (await env.SAFETY_PROFILES.getByName(playerId).deletionReceipt(playerId, await bearerDigest(request))) return json({ deleted: true });
         const deviceHash = await bearerDigest(request);
         // Every leaderboard forgets the player first; a retried deletion runs it again. While leaderboards
         // are off only a player who ever touched them is forgotten (a blank member's read stores nothing),
         // and a failure here never holds up the deletion.
-        if (flags.leaderboards(env)) await forgetLeaderboardPlayer(env, playerId, deviceHash);
-        else await forgetLeaderboardPlayerIfKnown(env, playerId, deviceHash).catch(() => undefined);
+        if (flags.leaderboards(env)) await forgetLeaderboardPlayer(env, playerId);
+        else await forgetLeaderboardPlayerIfKnown(env, playerId).catch(() => undefined);
         const dispatcher = roomDeletionDispatcher(env.ROOMS, erasingV2Rooms(env));
         return result(await deleteLinkedIdentity(playerId, player, dispatcher, deviceHash));
       }
