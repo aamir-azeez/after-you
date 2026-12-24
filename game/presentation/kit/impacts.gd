@@ -20,11 +20,11 @@ const Motion = preload("res://presentation/kit/motion.gd")
 ## size (m, 0 none); squash: how far a body gives (Motion.squash); ms and amplitude: the buzz (0 ms none);
 ## far: the share left for one far off screen.
 const FEELS := {
-	&"soft": {"shake": 0.5, "seconds": 0.25, "dust": 0.45, "squash": 0.08, "ms": 10, "amplitude": 0.2, "far": 0.0},
-	&"thud": {"shake": 1.0, "seconds": 0.35, "dust": 0.7, "squash": 0.13, "ms": 18, "amplitude": 0.35, "far": 0.2},
-	&"slam": {"shake": 1.5, "seconds": 0.45, "dust": 1.0, "squash": 0.16, "ms": 28, "amplitude": 0.5, "far": 0.4},
+	&"soft": {"shake": 0.5, "seconds": 0.25, "dust": 0.6, "squash": 0.08, "ms": 10, "amplitude": 0.2, "far": 0.0},
+	&"thud": {"shake": 1.0, "seconds": 0.35, "dust": 0.85, "squash": 0.13, "ms": 18, "amplitude": 0.35, "far": 0.2},
+	&"slam": {"shake": 1.5, "seconds": 0.45, "dust": 1.2, "squash": 0.16, "ms": 28, "amplitude": 0.5, "far": 0.4},
 	&"rumble": {"shake": 0.8, "seconds": 0.9, "dust": 0.0, "squash": 0.0, "ms": 40, "amplitude": 0.2, "far": 0.5},
-	&"cheer": {"shake": 0.9, "seconds": 0.4, "dust": 0.55, "squash": 0.1, "ms": 35, "amplitude": 0.4, "far": 1.0},
+	&"cheer": {"shake": 0.9, "seconds": 0.4, "dust": 0.8, "squash": 0.1, "ms": 35, "amplitude": 0.4, "far": 1.0},
 }
 ## The simulation's events that land (their part before the ":"), where ("item" its item, "pip" the pip it
 ## names, "live" the pip playing) and how strong. "buzz" false: the press or the cue buzzes already.
@@ -47,6 +47,8 @@ const MEMORY := 0.5
 ## A piece moves within this many ticks of the live pip's own press or step: it moved it (a crossing holds
 ## on for runtime.gd CLOSING_GRACE_TICKS after its pad is let go).
 const OWN_TICKS := 30
+## A tick (s): what lands sooner lands in the one just shown.
+const TICK := 1.0 / 30.0
 ## How far from the middle of the view (in view heights) an impact is whole, and where only its "far" is left.
 const NEAR := 0.7
 const FAR := 1.8
@@ -137,6 +139,8 @@ func note(state: Dictionary, own: bool, watching: bool = false, buzzed: bool = f
 		if not entry.settled:
 			entry.settled = true
 			if not own: entry.strength *= MEMORY
+		# A second buzz would cut the first one off (the goal's bloom, a press).
+		if buzzed and entry.left < TICK: entry.quiet = true
 	var events: Array = state.get("events", [])
 	if not events.is_empty() and not _placing: _land(state, players, events, buzzed)
 	for slot: String in players:
@@ -211,7 +215,7 @@ func advance(delta: float) -> void:
 		_due.remove_at(index)
 		var strength := _hit(entry)
 		var feel: Dictionary = FEELS[entry.feel]
-		if entry.extra.get("buzz", true) and strength * float(feel.amplitude) > buzz:
+		if not entry.has("quiet") and entry.extra.get("buzz", true) and strength * float(feel.amplitude) > buzz:
 			buzz = strength * float(feel.amplitude)
 			felt = feel
 	# One buzz a frame, the strongest.

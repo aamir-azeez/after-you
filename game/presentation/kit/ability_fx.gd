@@ -65,11 +65,13 @@ const TRAIL_COLORS: Array[Color] = [Color("fff3dc"), Color("ffd98a"), Color("f4c
 ## The dust puff: soft dots (a phone's cap), the cream they are, how far they drift out and rise, their size and strength.
 const PUFFS := 7
 const PUFFS_STILL := 3
-const DUST_COLOR := Color("efe3cc")
-const DUST_OUT := 0.5
+const DUST_COLOR := Color("fbf3e4")
+const DUST_OUT := 0.65
+## The share of that it starts at, so the puff shows round what landed, not inside it.
+const DUST_FROM := 0.35
 const DUST_RISE := 0.12
-const DUST_SIZE := 0.16
-const DUST_ALPHA := 0.7
+const DUST_SIZE := 0.32
+const DUST_ALPHA := 0.85
 
 var root: Node3D
 var _kind: StringName = SWAP
@@ -187,7 +189,9 @@ func release() -> void:
 ## One frame of `delta` seconds. True while any of it is still showing.
 func advance(delta: float) -> bool:
 	# The world (the root's parent) can be freed mid-effect, taking the stars with it.
-	if not is_instance_valid(root): return false
+	if not is_instance_valid(root):
+		busy = false
+		return false
 	_age += maxf(delta, 0.0)
 	if _kind == TRAIL: return _trail(delta)
 	var life := _age / float(LIFE[_kind])
@@ -225,10 +229,10 @@ func _pop(life: float) -> void:
 ## One frame of the dust puff: dots drifting out and up, swelling a little and fading together.
 func _puff(life: float) -> void:
 	var grown: float = 0.6 if _reduced else Motion.ease("out", life)
-	(_bits[0].material_override as StandardMaterial3D).albedo_color.a = DUST_ALPHA * (1.0 - life) * (1.0 - life)
+	(_bits[0].material_override as StandardMaterial3D).albedo_color.a = DUST_ALPHA * (1.0 - life)
 	for bit in _bits:
 		var turn: float = bit.get_meta("angle")
-		var out := _size * DUST_OUT * float(bit.get_meta("reach")) * grown
+		var out := _size * DUST_OUT * float(bit.get_meta("reach")) * lerpf(DUST_FROM, 1.0, grown)
 		bit.position = Vector3(cos(turn) * out, _size * DUST_RISE * grown, sin(turn) * out)
 		bit.scale = Vector3.ONE * (_size * DUST_SIZE * float(bit.get_meta("vary")) * lerpf(0.7, 1.2, grown))
 

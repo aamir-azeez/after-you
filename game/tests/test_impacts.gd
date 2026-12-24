@@ -210,6 +210,11 @@ func _events(world: Node3D) -> void:
 	world.impacts.advance(FRAME)
 	_check(buzzes.is_empty(), "unless the tick's press or cue buzzes already")
 	_settle(world)
+	world._cheer("")
+	world.impacts.note({"players": state.players, "events": []}, true, false, true)
+	world.impacts.advance(FRAME)
+	_check(buzzes.is_empty() and world.camera_exploration.shaking(), "The goal's own buzz is not cut off by the cheer")
+	_settle(world)
 	state.events = ["bridge_opened:x", "swing_creak:y", "chat:p0:1", "item_put:z", "lever"]
 	world.impacts.note(state, true)
 	_check(world.impacts._due.is_empty(), "Small things land nothing of their own")
@@ -241,6 +246,11 @@ func _rest(world: Node3D) -> void:
 	var nodes: int = world.get_tree().get_node_count()
 	for _tick in range(30): world.impacts.note({"players": {"p0": {}, "p1": {}}, "events": []}, true)
 	_check(not world.impacts.moving() and world.get_tree().get_node_count() == nodes, "Ticks with no event leave it at rest")
+	world.impacts.play(&"slam", _middle(world))
+	world.impacts.advance(FRAME)
+	world.impacts._puffs.filter(func(puff: RefCounted) -> bool: return puff.busy)[0].root.free()
+	_settle(world)
+	_check(not world.impacts.moving(), "A puff freed with its stage stops too")
 
 ## Every chapter: its first crossing opening lands at its end, and its goal is a cheer.
 func _every_chapter() -> void:
