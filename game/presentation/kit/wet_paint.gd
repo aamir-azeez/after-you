@@ -140,7 +140,7 @@ func _scaffold(deck: Array) -> void:
 		var bays := maxi(1, roundi((right - left) / 3.4))
 		for index in range(bays + 1):
 			var x := lerpf(left, right, float(index) / bays)
-			Primitives.bar_between(Vector3(x, top, z), Vector3(x, foot, z), 0.075, tube, root)
+			Primitives.mesh_node(Primitives.cached_box(Vector3(0.075, top - foot, 0.075)), tube, Vector3(x, (top + foot) * 0.5, z), root)
 			for joint: float in [top - 0.42, lerpf(top, foot, 0.62)]: Primitives.mesh_node(Primitives.cached_box(Vector3(0.13, 0.13, 0.13)), clamp, Vector3(x, joint, z), root)
 		Primitives.bar_between(Vector3(left, top - 0.42, z), Vector3(right, top - 0.42, z), 0.06, dark, root)
 		Primitives.bar_between(Vector3(left, lerpf(top, foot, 0.62), z), Vector3(right, lerpf(top, foot, 0.62), z), 0.06, dark, root)
