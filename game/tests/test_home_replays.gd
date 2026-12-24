@@ -6,7 +6,10 @@ const LeaveRoute = preload("res://services/leave_route.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
 const SoloReplayLaunch = preload("res://services/solo_replay_launch.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
+const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 const THIRD := "TTTTTTTTTTTTTTTTTTTTTT"
+## Wide, as every phone, and short enough that a few rows scroll.
+const LIST_SIZE := Vector2i(1280, 560)
 
 ## Main with the chapter opens noted instead of changing the scene.
 class Phone extends "res://main.gd":
@@ -42,7 +45,7 @@ func _run() -> void:
 	directory = "user://home-replays-" + Crypto.new().generate_random_bytes(6).hex_encode()
 	DirAccess.make_dir_recursive_absolute(directory)
 	viewport = SubViewport.new()
-	viewport.size = Vector2i(1600, 720)
+	viewport.size = LIST_SIZE
 	viewport.handle_input_locally = true
 	root.add_child(viewport)
 	var app := _phone()
@@ -125,15 +128,15 @@ var _attempt_paths: Dictionary = {}
 func _attempts(app: Node) -> void:
 	var paths := _paths("attempts")
 	_attempt_paths = paths
-	var relay := _pairs(Registry.RELAY)
+	var long: String = Registry.keys().filter(func(key: String) -> bool: return Registry.definition(key).stages.size() >= 4)[0]
+	var played := _pairs(long)
 	var first := _pairs(Registry.FIRST_STEPS)
-	_check(relay.size() >= 3, "The level has enough parts for this test (%d)" % relay.size())
-	var path := str(paths[Registry.RELAY])
+	var path := str(paths[long])
 	# Played in this order: the last stage three times over, then the level started again.
-	for take in range(3): _archive(path, _state(Registry.RELAY, relay.slice(0, relay.size() - 1) + [_other(relay[-1], take + 1)]), 1000 + take)
+	for take in range(3): _archive(path, _state(long, played.slice(0, played.size() - 1) + [_other(played[-1], take + 1)]), 1000 + take)
 	# Put aside by a retry from stage 2, then played no further: the longer attempts hold these same parts.
-	_archive(path, _state(Registry.RELAY, relay.slice(0, 2)), 1500)
-	_journal(path, _state(Registry.RELAY, [_other(relay[0], 7), _other(relay[1], 8)]), 3000)
+	_archive(path, _state(long, played.slice(0, 2)), 1500)
+	_journal(path, _state(long, [_other(played[0], 7), _other(played[1], 8)]), 3000)
 	_journal(str(paths[Registry.FIRST_STEPS]), _state(Registry.FIRST_STEPS, first), 2000)
 	_open_solo(app, PassingSolo.new(paths, ""), "attempts")
 	await _finish_scan(app)
@@ -141,7 +144,8 @@ func _attempts(app: Node) -> void:
 	_check(entries.size() == 5, "Every attempt has its own row and none is listed twice (%d)" % entries.size())
 	_check(entries.all(func(entry: Dictionary) -> bool: return int(entry.parts) <= Registry.definition(str(entry.chapter_key)).stages.size()), "No row holds more parts than its level")
 	var titles: Array = entries.map(func(entry: Dictionary) -> String: return "%s %d" % [str(entry.chapter_key).get_slice("@", 0), int(entry.attempt)])
-	_check(titles == ["relay-isles 4", "first-steps 1", "relay-isles 3", "relay-isles 2", "relay-isles 1"], "The newest attempt comes first, and attempts are numbered in the order they were played: " + str(titles))
+	var name := long.get_slice("@", 0)
+	_check(titles == [name + " 4", "first-steps 1", name + " 3", name + " 2", name + " 1"], "The newest attempt comes first, and attempts are numbered in the order they were played: " + str(titles))
 	app.opened.clear()
 	app.said.clear()
 	var tried := 0
@@ -199,11 +203,11 @@ func _tap_while_checking(app: Node) -> void:
 	flow.solo_replays = held
 	flow._solo_collection_started = false
 	flow.show_collection()
-	var waiting: Array = flow._solo_collection_entries().filter(func(entry: Dictionary) -> bool: return str(entry.chapter_key) == Registry.RELAY)
-	_check(not waiting.is_empty() and waiting[0].checking, "A row of the last list is still being checked")
+	var row: int = flow._solo_collection_entries().map(func(entry: Dictionary) -> String: return entry.chapter_key).find(Registry.RELAY)
+	_check(row >= 0 and flow._solo_collection_entries()[row].checking, "A row of the last list is still being checked")
 	app.opened.clear()
 	app.said.clear()
-	var play: Button = flow._solo_row_views[str(waiting[0].key)].play
+	var play: Button = _buttons(app.overlay).filter(func(button: Button) -> bool: return button.text == "Play")[row]
 	_check(not play.disabled, "Play on a row being checked can be tapped")
 	play.pressed.emit()
 	await _frames(4)
@@ -384,7 +388,7 @@ func _together_parts(app: Node) -> void:
 	app.replays_flow._leave_shared_replay()
 	await _frames(4)
 	_check(app._bounded_card_scroll.scroll_vertical == kept, "Back from a replay is the same place in the list (%d of %d)" % [app._bounded_card_scroll.scroll_vertical, kept])
-	viewport.size = Vector2i(1600, 720)
+	viewport.size = LIST_SIZE
 	await _frames(4)
 	# A run with many redos keeps its newest part last.
 	app.shared_replays._remote_rows[key] = ["p10-1", "p9-1"].map(func(id: String) -> Dictionary: return {"id": id, "stage_index": 1, "cached": false})
@@ -414,7 +418,26 @@ func _together_refresh(app: Node) -> void:
 	await app.replays_flow._refresh_shared_replay_rooms()
 	await _frames(3)
 	_check(app.shared_replays.last_error.is_empty(), "Refresh finds nothing wrong with rooms that finished normally: " + app.shared_replays.last_error)
-	_check(app.replays_flow._listed_shared_rooms().any(func(room: Dictionary) -> bool: return room.room_id == THIRD), "A finished room this phone lacks is offered after a refresh")
+	_check(app.replays_flow._listed_shared_rooms(true).any(func(room: Dictionary) -> bool: return room.room_id == THIRD), "A finished room this phone lacks is offered after a refresh")
+	# The same room as the server sends it once its turns are fingerprints: nothing here proves it, so only its facts are known.
+	_cache.values.erase("shared-replays:%s:chapter:%s" % [HOST, THIRD])
+	_cache.values["shared-replays:%s:index" % HOST].rooms.erase("chapter:" + THIRD)
+	KnownCheckpoints.clear()
+	var bare := _room(THIRD, "2026-09-16T12:00:00.000Z")
+	bare.checkpoint = KnownCheckpoints.flat(bare.checkpoint)
+	api.replies["/v2/rooms"].data.rooms = [bare]
+	api.replies["/v2/rooms/%s/collection" % THIRD] = {"ok": true, "status": 200, "data": {"pairs": [{"pair_id": "p0-0", "branch": 0, "stage_index": 0, "a_hash": "a".repeat(64), "b_hash": "b".repeat(64), "checkpoint_hash": "c".repeat(64)}]}}
+	_open_together(app)
+	await _finish_load(app)
+	await app.replays_flow._refresh_shared_replay_rooms()
+	_check(app.shared_replays.last_error.is_empty() and app.shared_replays.elsewhere("chapter:" + THIRD), "A room played on another phone is found, with nothing wrong: " + app.shared_replays.last_error)
+	var pickers: Array = app.overlay.find_children("*", "OptionButton", true, false)
+	_check(pickers.size() == 1 and app.replays_flow.shared_replay_room != "chapter:" + THIRD, "A saved room stays open and the picker offers the others")
+	if pickers.size() == 1:
+		for index in range(pickers[0].item_count):
+			if str(pickers[0].get_item_metadata(index)) == "chapter:" + THIRD: pickers[0].item_selected.emit(index)
+		await _frames(6)
+		_check(app.replays_flow.shared_replay_room == "chapter:" + THIRD and _rows(app).size() == 1, "Choosing it lists the parts the server knows, to download (%d)" % _rows(app).size())
 
 ## What went wrong with one room, or once, is not shown on every room from then on.
 func _together_errors(app: Node) -> void:
