@@ -262,7 +262,11 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 	Models.still(MODEL, "rail_stand", LOOK, root)
 	var cart := P.pivot(root, Vector3.ZERO, "Cart")
 	cart.transform = _pose(_points(hard), REST_AT)
-	_open(Models.moving(MODEL, "rail_cart", LOOK, cart, false))
+	var body := Models.moving(MODEL, "rail_cart", LOOK, cart, false)
+	# The car's own shape under the sun, following it wherever it goes; taken
+	# before _open() keeps its box off the floor's feet.
+	ContactShadows.raised(cart)
+	_open(body)
 	var bar := P.pivot(cart, BAR_PIVOT, "LapBar")
 	_open(Models.moving(MODEL, "rail_bar", LOOK, bar, false))
 	var chain := MultiMeshInstance3D.new()
@@ -282,7 +286,7 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		var cup := P.pivot(root, CUP, "Cup")
 		Models.moving(UP_MODEL, "rail_cup", UP_LOOK, cup, false)
 		parts["cup"] = cup
-	_shade(root, cart, hard)
+	_shade(root, hard)
 	if hard:
 		var hoop := Models.still(UP_MODEL, "rail_hoop", UP_LOOK, root)
 		hoop.name = "Footing"
@@ -305,9 +309,8 @@ static func _post_shade(root: Node3D, top: Vector3, radius: float, arm: Array) -
 	ContactShadows.post(root, Vector3(top.x, 0, top.z), radius, top.y)
 	ContactShadows.rope(root, PackedVector3Array([top] + arm))
 
-## The rails, their ties and their posts, and the car's body, which keeps its
-## shape and its place under the car wherever that goes.
-static func _shade(root: Node3D, cart: Node3D, hard: bool) -> void:
+## The rails, their ties and their posts.
+static func _shade(root: Node3D, hard: bool) -> void:
 	var points := _points(hard)
 	for side: float in [-GAUGE, GAUGE]:
 		var line := PackedVector3Array()
@@ -320,9 +323,6 @@ static func _shade(root: Node3D, cart: Node3D, hard: bool) -> void:
 		ContactShadows.rope(root, PackedVector3Array([under - Vector3(0, 0, TIE_HALF), under + Vector3(0, 0, TIE_HALF)]))
 	for top: Vector3 in (Track.LOOP_POSTS if hard else Track.BASE_POSTS):
 		ContactShadows.post(root, Vector3(top.x, 0, top.z), 0.07, top.y - 0.09)
-	for side: float in [-0.2, 0.0, 0.2]:
-		ContactShadows.rope(cart, PackedVector3Array([Vector3(-0.38, 0.3, side), Vector3(0.38, 0.3, side)]))
-	ContactShadows.rope(cart, PackedVector3Array([Vector3(-0.42, 0.62, -0.22), Vector3(-0.42, 0.62, 0.22)]))
 
 ## To the stair's foot, up it and into the seat.
 const BOARDING_TIME := FIRST_TURN + STEP_TIME * 5 + FOOT_TURN + BOARD_TIME
