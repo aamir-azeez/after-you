@@ -38,8 +38,8 @@ const APPS_WORDS = new Set(["insta", "ig", "fb", "yt", "psn", "kik", "xbox", "tw
 const ASK_WORDS = new Set(["snap", "mail", "steam", "dm", "dms", "pm", "signal", "gram", "handle"]);
 /** Domains written out: "site.com" (no spaces round the dot, so "for me. me too" stays), "site dot com", "site (dot) com". */
 const DOMAIN = /[a-z0-9](?:\.|\s*\bdot\b\s*|\s*\(dot\)\s*|\s*\[dot\]\s*)(?:com|net|org|io|gg|me|co|ly|app|xyz|tv|uk|us|ca|de|link|site|online|info|biz)\b/u;
-/** The same with spaces round the dot ("site . net"), for the endings that are not everyday words. */
-const DOMAIN_SPACED = /[a-z0-9]\s*\.\s*(?:com|net|org|io|gg|ly|xyz|tv|biz|info)\b/u;
+/** The same with spaces round the dot ("site . net"), for the endings that are not everyday words ("well played. gg" is game talk). */
+const DOMAIN_SPACED = /[a-z0-9]\s*\.\s*(?:com|net|org|io|ly|xyz|tv|biz|info)\b/u;
 /** Digits and symbols read as the letters they stand for ("d1sc0rd", "$napchat", "d!scord"), for the app names only. */
 const SWAPS: Record<string, string> = { "0": "o", "1": "i", "!": "i", "|": "i", "3": "e", "4": "a", "@": "a", "5": "s", "$": "s", "7": "t", "+": "t", "8": "b", "9": "g" };
 /** Typed share codes (friend-<id>, room-<code>). */

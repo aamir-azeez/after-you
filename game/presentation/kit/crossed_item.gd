@@ -32,13 +32,16 @@ const CONTENT := 0.86
 const STRIKE := Color("b9473d")
 const HALO := Color("fff6e2")
 ## The goal tokens' own angle is kept when its silhouette is at least this wide (of its length);
-## a thinner one is looked at from the best of these tilts (degrees) and yaw steps, and one
-## thinner than ROLL_BELOW is turned so its long side lies across the picture.
+## a thinner one is looked at from the best of these tilts (degrees) and yaw steps (saved in TURNS),
+## and one thinner than ROLL_BELOW is turned so its long side lies across the picture.
 const USUAL_FILL := 0.55
 const ROLL_BELOW := 0.45
 const TILTS := [20.0, 45.0, 70.0, 90.0]
 const YAW_STEP := 15
 const FALLBACK := "parcel"
+## The best turn {tilt, yaw} of each style whose usual angle is too thin, worked out ahead: the search
+## is 96 looks at every point of the model. test_hands_full.gd names what to write here for a new one.
+const TURNS := {"raft": {"tilt": 45.0, "yaw": 90.0}, "winch_handle": {"tilt": 20.0, "yaw": 60.0}, "lens": {"tilt": 20.0, "yaw": 0.0}}
 ## Redraws after the first, and the frames between them.
 const REDRAWS := 3
 const REDRAW_GAP := 4
@@ -47,6 +50,8 @@ const TINT := Color.WHITE
 
 ## Style -> its ViewportTexture.
 var _textures: Dictionary = {}
+## Style -> its _framed view, kept for the session: a model is measured once, not once a stage.
+static var _views: Dictionary = {}
 
 ## The crossed picture of `style` (an item style of kit/pieces/carried_item.gd), made
 ## on first ask under `host`, the same texture after.
@@ -121,14 +126,13 @@ func _place_item(style: String, holder: Node3D) -> Dictionary:
 	var item: RefCounted = CarriedItemKit.build(style, Vector3.ZERO, holder, {"id": "crossed-" + style})
 	# A picture is no thing standing in the world: out of the contact shadow pass, which would bake it away.
 	item.root.remove_from_group(ContactShadows.GROUP)
-	var points := _points(item.root)
-	if points.is_empty(): points = PackedVector3Array([Vector3(-0.1, -0.1, 0), Vector3(0.1, 0.1, 0)])
-	var view := _best_view(points, CarriedItemKit.icon_basis(style))
+	if not _views.has(style): _views[style] = _framed(_points(item.root), style)
+	var view: Dictionary = _views[style]
 	item.root.basis = view.basis
 	return {"centre": view.centre, "span": view.span}
 
 ## Every vertex of the item's meshes, in the root's space with the root unturned.
-func _points(root: Node3D) -> PackedVector3Array:
+static func _points(root: Node3D) -> PackedVector3Array:
 	var points := PackedVector3Array()
 	for mesh: Node in root.find_children("*", "MeshInstance3D", true, false):
 		var shape: Mesh = (mesh as MeshInstance3D).mesh
@@ -139,26 +143,35 @@ func _points(root: Node3D) -> PackedVector3Array:
 			chain = (walk as Node3D).transform * chain
 			walk = walk.get_parent()
 		for point: Vector3 in shape.get_faces(): points.append(chain * point)
+	if points.is_empty(): points = PackedVector3Array([Vector3(-0.1, -0.1, 0), Vector3(0.1, 0.1, 0)])
 	return points
 
-## The turn that shows `points` with the widest silhouette: the icon angle the
-## goal tokens use (`usual`) when it already reads well, else the best of a
-## spread of tilts and yaws; a thin one is then rolled so its long side lies
+## How `style` is seen: the icon angle the goal tokens use when it already reads
+## well, else its angle in TURNS; a thin one is then rolled so its long side lies
 ## across the picture. {basis, centre, span}: span is the longest reach on screen.
-func _best_view(points: PackedVector3Array, usual: Basis) -> Dictionary:
-	var best := _measure(points, usual)
-	if float(best.fill) >= USUAL_FILL: return _rolled(points, usual, best)
-	var found := usual
+static func _framed(points: PackedVector3Array, style: String) -> Dictionary:
+	var turn := CarriedItemKit.icon_basis(style)
+	if TURNS.has(style): turn = _turned(float(TURNS[style].tilt), float(TURNS[style].yaw))
+	return _rolled(points, turn, _measure(points, turn))
+
+static func _turned(tilt: float, yaw: float) -> Basis:
+	return Basis(Vector3.RIGHT, -deg_to_rad(tilt)) * Basis(Vector3.UP, deg_to_rad(yaw))
+
+## The search behind TURNS: {} when the usual angle of `points` already reads well,
+## else the {tilt, yaw} with the widest silhouette. For the test; nothing in the game runs it.
+static func best_turn(points: PackedVector3Array, usual: Basis) -> Dictionary:
+	var best := float(_measure(points, usual).fill)
+	if best >= USUAL_FILL: return {}
+	var found := {}
 	for tilt: float in TILTS:
 		for yaw in range(0, 360, YAW_STEP):
-			var turn := Basis(Vector3.RIGHT, -deg_to_rad(tilt)) * Basis(Vector3.UP, deg_to_rad(float(yaw)))
-			var measured := _measure(points, turn)
-			if float(measured.fill) > float(best.fill) + 0.02:
-				best = measured
-				found = turn
-	return _rolled(points, found, best)
+			var fill := float(_measure(points, _turned(tilt, float(yaw))).fill)
+			if fill > best + 0.02:
+				best = fill
+				found = {"tilt": tilt, "yaw": float(yaw)}
+	return found
 
-func _rolled(points: PackedVector3Array, turn: Basis, measured: Dictionary) -> Dictionary:
+static func _rolled(points: PackedVector3Array, turn: Basis, measured: Dictionary) -> Dictionary:
 	if float(measured.fill) < ROLL_BELOW:
 		turn = Basis(Vector3.BACK, float(measured.angle)) * turn
 		measured = _measure(points, turn)
@@ -166,7 +179,7 @@ func _rolled(points: PackedVector3Array, turn: Basis, measured: Dictionary) -> D
 
 ## On screen under `turn`: the longest reach `span` along `angle`, the width
 ## across it as a share of the reach (`fill`), and the middle of it all.
-func _measure(points: PackedVector3Array, turn: Basis) -> Dictionary:
+static func _measure(points: PackedVector3Array, turn: Basis) -> Dictionary:
 	var flat := PackedVector2Array()
 	for point: Vector3 in points:
 		var seen := turn * point

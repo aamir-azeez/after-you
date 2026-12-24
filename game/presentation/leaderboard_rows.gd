@@ -31,6 +31,8 @@ const Runs = preload("res://services/leaderboard_runs.gd")
 const BoardStatus = preload("res://services/board_status.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
 const Outfit = preload("res://services/outfit.gd")
+const DisplayNames = preload("res://services/display_names.gd")
+const HiddenNames = preload("res://services/hidden_names.gd")
 const LEAF_ICON = preload("res://assets/ui/whats_new/leaf.svg")
 const WATCH_ICON = preload("res://assets/ui/play-circle.svg")
 const Icons = preload("res://presentation/kit/icons.gd")
@@ -115,7 +117,7 @@ static func ranked(row: Dictionary, mine: bool, compact: bool, trailing: Array[C
 	var pending := bool(row.get("pending", false))
 	_place(line, int(row.rank), bool(row.get("gold_leaf", false)), compact, 0.0, pending)
 	_pips(line, pending, compact, row.get("looks", []), open_pip)
-	_name(line, pair_title(row), compact, row.get("names"), open_pip)
+	_name(line, pair_title(row), compact, shown_names(row), open_pip)
 	_time(line, int(row.ticks), compact)
 	for cell: Control in trailing: line.add_child(cell)
 	return box
@@ -143,10 +145,20 @@ static func own(ticks: int, rank: int, title: String, compact: bool, watch: Call
 	line.add_child(_gap(TARGET))
 	return box
 
-## "Ada and Bo", or "A pair" for a pair that keeps its names hidden.
-static func pair_title(row: Dictionary) -> String:
+## The two names of a row as this phone shows them, [] for a pair that keeps them hidden. One this player reported
+## (services/hidden_names.gd) reads "A player", never their own, and a pair with both reported counts as hidden. The row
+## keeps the server's names, which find this player's own slot (friends_flow.gd _own_name_slot).
+static func shown_names(row: Dictionary) -> Array:
 	var names: Variant = row.get("names")
-	return PlayerCopy.LEADERBOARD_NAMES % [names[0], names[1]] if names is Array and names.size() == 2 else PlayerCopy.LEADERBOARD_A_PAIR
+	if not names is Array or names.size() != 2: return []
+	var mine: String = DisplayNames.shared().own_current()
+	var shown: Array = names.map(func(name: Variant) -> String: return str(name) if str(name) == mine else HiddenNames.shown(str(name), PlayerCopy.PUBLIC_A_PLAYER))
+	return shown if shown != [PlayerCopy.PUBLIC_A_PLAYER, PlayerCopy.PUBLIC_A_PLAYER] else []
+
+## "Ada and Bo", or "A pair" for a pair that shows no names.
+static func pair_title(row: Dictionary) -> String:
+	var names := shown_names(row)
+	return PlayerCopy.LEADERBOARD_NAMES % names if not names.is_empty() else PlayerCopy.LEADERBOARD_A_PAIR
 
 static func _row(fill: Color, edge: Color, height: float) -> PanelContainer:
 	var panel := PanelContainer.new()

@@ -621,6 +621,11 @@ func present_history(checkpoint: Dictionary) -> void:
 		box(Vector3(0.20,0.035,0.14),CREAM,at,_remembered)
 		box(Vector3(0.04,0.035,0.20),GOLD,at+Vector3(0,0.02,0),_remembered)
 
+## A pip standing in a swing's lane hears that swing as its own.
+func sound_is_own(anchor: String) -> bool:
+	if not anchor.begins_with("swing:"): return super.sound_is_own(anchor)
+	return new_pieces != null and new_pieces.stands_in_lane(anchor.trim_prefix("swing:"), _ears_pip())
+
 func present(state: Dictionary, immediate: bool = false) -> void:
 	_placement_due = true
 	var visual := state.duplicate()
