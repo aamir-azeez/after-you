@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { FLAG_VARS } from "../src/flags";
 import { noteSolo, playerXp, validStats } from "../src/player-stats";
+import { FISH_PAY, catchOf } from "../src/pollen/fishing";
 import { SOLO_REPEAT_POLLEN_CAP, SOLO_REPEAT_XP_CAP } from "../src/pollen/player-level";
 import { POLLEN_HEADER } from "../src/pollen/routes";
 import { POLLEN_CLIENT, withConfig } from "./config";
@@ -154,6 +155,21 @@ describe("repeat solo XP through the Worker", () => {
     const bad = await call("/v1/pollen/clear-claims", "POST", account, { schema_version: 1, claims: [{ level_id: "first-steps", finish: "x" }] });
     expect(bad.status).toBe(400);
     expect(FLAG_VARS.soloRepeatXp).toBe("SOLO_REPEAT_XP");
+  });
+  it("sells the run's catches with the same claim, once a finish, and only while FISH_POLLEN is on", async () => {
+    const account = await (await call("/v1/identity", "POST", undefined, {}, BASE)).json<Account>();
+    const ON = [...BASE, "SOLO_REPEAT_XP", "POLLEN_WARDROBE", "POLLEN_SHOP", "ABILITIES_ENABLED", "BACK_ITEMS", "STAGE_POLLEN", "FISH_POLLEN"];
+    const price = FISH_PAY.prices[catchOf("0a1b2c", "p0", 41)], fish = { game: "f".repeat(16), stages: ["0a1b2c:p0:3:41,60"] };
+    const sell = async (id: string, features = ON, sent: unknown = fish) => call("/v1/pollen/clear-claims", "POST", account, { schema_version: 1, claims: [{ level_id: "first-steps", finish: id, fish: sent }] }, features);
+    const result = async (answer: Promise<Response>) => (await (await answer).json<Result>()).results[0].receipt! as Result["results"][0]["receipt"] & { fish?: unknown };
+    // Off, the finish still counts and the catches are left out.
+    const off = await result(sell(finish(1), ON.slice(0, -1)));
+    expect(off).not.toHaveProperty("fish");
+    const paid = await result(sell(finish(2)));
+    expect(paid).toMatchObject({ earned: 20 + price, balance: off!.balance + 20 + price, fish: { earned: price, left: FISH_PAY.day - price, game: price } });
+    expect(await result(sell(finish(2)))).toMatchObject({ earned: price, balance: paid!.balance, fish: { earned: price } });
+    expect((await (await call("/v1/pollen", "GET", account)).json<{ balance: number }>()).balance).toBe(paid!.balance);
+    expect((await sell(finish(3), ON, { ...fish, stages: ["nope"] })).status).toBe(400);
   });
   it("tells the phone it may send finish ids only while the switch, stats and levels are all on", async () => {
     const account = await (await call("/v1/identity", "POST", undefined, {}, BASE)).json<Account>();

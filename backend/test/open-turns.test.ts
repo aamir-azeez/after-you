@@ -21,7 +21,7 @@ import { chatKeyValid } from "../src/v2/quick-chat";
 import { ABILITY_KEY, CHAT_KEY, abilityHeader, turnLimits } from "../src/v2/protocol-physical-recording";
 import { POLLEN_CLIENT, configJson, withConfig } from "./config";
 import { ABILITY_SET_HEADER } from "../src/v2/ability-rooms";
-import { FISH_PRICES, catchOf } from "../src/pollen/fishing";
+import { FISH_PAY, catchOf } from "../src/pollen/fishing";
 import { POLLEN_HEADER } from "../src/pollen/routes";
 import type { PollenReceipt } from "../src/pollen/wallet";
 import { grantFullJourney } from "./full-journey";
@@ -1026,19 +1026,23 @@ describe("rooms and the second set of abilities", () => {
   });
 
   it("pay each member's catches with the stage, once, only while FISH_POLLEN is on", async () => {
-    const start = initial(), price = (slot: string, tick: number) => FISH_PRICES[catchOf(start.checkpoint_hash as string, slot, tick)];
+    const start = initial(), price = (slot: string, tick: number) => FISH_PAY.prices[catchOf(start.checkpoint_hash as string, slot, tick)];
     const { turns } = await chain(0, start, 0), first = await wearing(turns[0], 7, "5");
     const last = await wearing(await later(setB, "p0", [first], true, start.checkpoint_hash as string), 7, "9"), end = await closing(setEnd, start, [first, last]);
     for (const pays of [true, false]) {
       features = [...ON, "STAGE_POLLEN", ...(pays ? ["FISH_POLLEN"] : [])];
       const { host, guest, room: made } = await pair();
+      // The numbers go only to a phone that reads the second set, and only while they pay.
+      const told = await json<Rec>(ask("/v2/capabilities", "GET", host));
+      if (pays) expect(told).toMatchObject({ fish_pay: FISH_PAY }); else expect(told).not.toHaveProperty("fish_pay");
+      expect(await json<Rec>(ask("/v2/capabilities", "GET", host, undefined, { [POLLEN_HEADER]: "1", ...POLLEN_CLIENT }))).not.toHaveProperty("fish_pay");
       const opened = await json<MutationV2 & { pollen?: Rec }>(post(made, host, first));
       expect(opened.pollen).toEqual({ schema_version: 1, stage_pay: true });
       const closed = await json<MutationV2 & { pollen: PollenReceipt }>(post(opened.room, guest, last, end));
       const read = await json<{ pollen: { stages: Record<string, PollenReceipt> } }>(ask(`/v2/rooms/${made.room_id}`, "GET", host)), theirs = read.pollen.stages[last.recording_hash as string];
       if (!pays) { expect(closed.pollen).not.toHaveProperty("fish"); expect(theirs).not.toHaveProperty("fish"); continue; }
-      expect(closed.pollen.fish).toEqual({ earned: price("p1", 9), left: 15 - price("p1", 9) });
-      expect(theirs.fish).toEqual({ earned: price("p0", 5), left: 15 - price("p0", 5) });
+      expect(closed.pollen.fish).toEqual({ earned: price("p1", 9), left: FISH_PAY.day - price("p1", 9), game: price("p1", 9) });
+      expect(theirs.fish).toEqual({ earned: price("p0", 5), left: FISH_PAY.day - price("p0", 5), game: price("p0", 5) });
       const again = await json<{ results: { receipt: PollenReceipt }[] }>(ask("/v1/pollen/turn-claims", "POST", guest, { schema_version: 1, claims: [{ room_id: made.room_id, recording_hash: last.recording_hash }] }));
       expect(again.results[0].receipt.fish).toEqual(closed.pollen.fish);
       expect(again.results[0].receipt.balance).toBe(closed.pollen.balance);

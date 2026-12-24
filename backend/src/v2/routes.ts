@@ -1,4 +1,6 @@
 import { abilityReader, abilitySetAsked } from "./ability-rooms";
+import { fishPayOn } from "../pollen/features";
+import { fishCapability } from "../pollen/fishing";
 import { chatAsked, chatCapability, chatReader } from "./chat-rooms";
 import { routeRoomChat, typedChatCapability, typedChatSince } from "../typed-chat-routes";
 import { packedAsked, packedCapability, packedReader } from "./packed-rooms";
@@ -149,6 +151,7 @@ export async function routeV2(request: Request, path: string, playerId: string, 
     ...displayNamesCapability(request, env),
     ...usernamesCapability(request, env),
     ...pollenCapability(request, env),
+    ...fishCapability(abilitySetAsked(request), fishPayOn(env)),
     ...storeCapability(request, env),
     ...looksCapability(request, env),
     ...leaderboardsCapability(request, env),

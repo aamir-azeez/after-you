@@ -2,7 +2,7 @@ import { isPacked } from "./recording-codec";
 import { noteReader, packedRoom } from "./packed-rooms";
 import { chatRoom, noteChatReader, noteChatSeat } from "./chat-rooms";
 import { BACK_ITEMS_SET, abilityRoom, noteAbilityReader, noteAbilitySeat, wearsBackItem } from "./ability-rooms";
-import { fishWorth } from "../pollen/fishing";
+import { stageFish } from "../pollen/fishing";
 import { clearTypedChat, eraseTypedChatOf, forgetSeat, hideForReport, noteSeat, recentTexts, sentBefore, typedLevels, storeMessage, storedTier, typedChatView, type Place, type Seat, type Tier, type TypedChatView, type TypedMessage } from "./typed-chat";
 import { phoneLike, strictHit, type StrictHit } from "../chat-filter";
 import { CHAT_KEY } from "./protocol-physical-recording";
@@ -683,12 +683,12 @@ export class RoomV2 extends DurableObject<Env> {
     } catch { /* the closing turn's own time */ }
     return { ticks, tries: stageTries(this.ctx.storage, ids) };
   }
-  /** What each member's catches sell for (FISH_POLLEN, pollen/fishing.ts) in the turns these facts pay: the whole stage's, or this one turn's. Reads the rows stagePayFacts does. Never throws. */
-  private fishFacts(ids: readonly string[] | null, closing: RecordingV2): { fish?: number; partner_fish?: number } {
+  /** What each member's catches in a completed stage sell for (FISH_POLLEN, pollen/fishing.ts). Reads the rows stagePayFacts does. Never throws. */
+  private fishFacts(ids: readonly string[], closing: RecordingV2): { fish?: number; partner_fish?: number } {
     if (!fishPayOn(this.env)) return {};
     try {
-      const turns = [...(ids ?? []).slice(0, -1).map(id => this.turn(id)), closing];
-      const worth = (own: boolean) => turns.reduce((sum, turn) => sum + ((turn.player_slot === closing.player_slot) === own ? fishWorth(turn) : 0), 0);
+      const turns = [...ids.slice(0, -1).map(id => this.turn(id)), closing];
+      const worth = (own: boolean) => stageFish(turns.filter(turn => (turn.player_slot === closing.player_slot) === own));
       const fish = worth(true), partner_fish = worth(false);
       return { ...(fish > 0 ? { fish } : {}), ...(partner_fish > 0 ? { partner_fish } : {}) };
     } catch { return {}; }
@@ -1554,7 +1554,7 @@ export class RoomV2 extends DurableObject<Env> {
           recordTurnFacts(this.ctx.storage, { room_id: state.room_id, recording_hash: recording.recording_hash, turn_id, player, partner,
             host: player === state.host_id, level_id: state.level_id, stage_id, role: recording.role, ticks: recording.duration_ticks, tries,
             premium: paid(chapter(state)), hard: Boolean(current.hard), complete: recording.role === "b" && state.stage_index >= chapter(state).stages.length, accepted_at: Date.now(),
-            duel: duelPremium(duelLink(this.ctx.storage)), duel_held: duelHeld(duelLink(this.ctx.storage)), ...(stageIds ? { stage: this.stagePayFacts(stageIds, recording) } : {}), ...this.fishFacts(stageIds, recording) });
+            duel: duelPremium(duelLink(this.ctx.storage)), duel_held: duelHeld(duelLink(this.ctx.storage)), ...(stageIds ? { stage: this.stagePayFacts(stageIds, recording), ...this.fishFacts(stageIds, recording) } : {}) });
         }
         // A duel room's run is over for the duel once it first finishes (duels/room-link.ts).
         if (recording.role === "b" && !pass && state.stage_index >= chapter(state).stages.length) {

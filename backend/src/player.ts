@@ -32,14 +32,15 @@ import { purse } from "./pollen/currency";
 import type { ProfileSource } from "./profile";
 import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
 import { applyDisplayName, clearDisplayNameFields, hideNameFields, judgeName, publicName, publicUsername, restoreNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
-import { creditClear, creditRepeatPollen, creditSoloClear, creditTurn, dropWallet, keepClaimXp, stageReceipts, turnClaimKey, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
+import type { SoloFish } from "./pollen/fishing";
+import { creditClear, creditRepeatPollen, creditSoloClear, creditSoloFish, creditTurn, dropWallet, keepClaimXp, stageReceipts, turnClaimKey, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
 import { dropStats, duelWinXp, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
 import type { TurnFacts } from "./pollen/turn-facts";
 import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, setBack, spend, wardrobeView, wornBack, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
 import { dropEarned, validEarnedItems } from "./pollen/earned";
-import { abilitiesOn as abilitiesFlagOn, anyBundlesOn, backItemsOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
+import { abilitiesOn as abilitiesFlagOn, anyBundlesOn, backItemsOn, fishPayOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
 import { fruitHistoryView, fruitsView, type FruitsView } from "./pollen/fruits-view";
 import { abilitiesView, abilityRules, type AbilitiesView } from "./pollen/abilities";
 import { duelMoment, settleAchievements, settleStartedAchievements, type Moment } from "./pollen/achievements";
@@ -647,9 +648,9 @@ export class Player extends DurableObject<Env> {
   }
   /**
    * Binding only: a solo first clear the app claims. A paid chapter needs Full Journey (queueFullJourney;
-   * no provider call) or a level opened with Fruits, and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo).
+   * no provider call) or a level opened with Fruits, and a subscriber's room of one gets one subscriber's boost. `finish`: the phone's run id (player-stats.ts noteSolo). `fish`: the run's catches (FISH_POLLEN), sold with it.
    */
-  creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number, finish?: string): Outcome<PollenReceipt> {
+  creditSoloClear(owner: string, levelId: string, premium: boolean, ticks?: number, finish?: string, fish?: SoloFish): Outcome<PollenReceipt> {
     const done = this.markBalance(owner, "solo_clear", null);
     const now = Date.now(), identity = this.identity();
     // A paid level counts for whoever may play it: Full Journey, a gift, a tester or a level opened with Fruits.
@@ -666,9 +667,12 @@ export class Player extends DurableObject<Env> {
       }
       return noted;
     })) : null;
+    const sold = credited.ok && fish && finish !== undefined && fishPayOn(this.env) ? creditSoloFish(this.ctx.storage, fish, finish, now, this.pollenActive(owner)) : null;
     done();
     const out = this.withXp(credited, xp);
-    return out.ok && xp?.pollen ? ok({ ...out.value, earned: out.value.earned + xp.pollen, balance }) : out;
+    if (!out.ok) return out;
+    const paid = xp?.pollen ? { ...out.value, earned: out.value.earned + xp.pollen, balance } : out.value;
+    return ok(sold?.ok ? { ...paid, earned: paid.earned + sold.value.fish.earned, balance: sold.value.balance, fish: sold.value.fish } : paid);
   }
   /** Binding only: the phone's solo tally (player-stats.ts noteTally), counted once per seq. Nothing is paid; PLAYER_STATS off ignores it. */
   creditSoloTally(owner: string, tally: Tally): boolean {

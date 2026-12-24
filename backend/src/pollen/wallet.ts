@@ -11,7 +11,7 @@ import { validTurnFacts } from "./turn-facts";
 import { noteEveryHard } from "./earned";
 import { refId, refStore } from "./claims";
 import type { XpReceipt } from "./player-level";
-import { payFish, type FishReceipt } from "./fishing";
+import { payFish, type FishReceipt, type SoloFish } from "./fishing";
 import { FRUIT_PREFIX, addToPurse, currencyOfKey, dropPurse } from "./currency";
 
 /**
@@ -29,6 +29,7 @@ import { FRUIT_PREFIX, addToPurse, currencyOfKey, dropPurse } from "./currency";
  *                                       Every Hard asks for has one, the player earns it (earned.ts)
  *     duelwin:<duel_id>                 a friend duel's win bonus, 0 when past its weekly limits (duel-pay.ts; pruned with turns)
  *     duelextra:<duel_id>               a public duel's held extra, paid at its end, 0 when forfeited (duel-pay.ts; pruned with duel wins)
+ *     fishday, fishsolo:<run>           what the Fishing rod's catches paid today, and in one solo run (fishing.ts; runs pruned with turns)
  *     ghostwin:<board>                  the first win over Our run on a board (duel-pay.ts; kept)
  *     grant:<anchor>:<n>, grant:lifetime, grantrefund:<anchor>:<n>
  *                                       the monthly grant and its refunds (grant-settle.ts; kept)
@@ -199,7 +200,7 @@ function prune(storage: DurableObjectStorage, wallet: WalletState, now: number, 
   // A turn holding a public duel's extra stays until the longest public duel is over and its extra could be paid (pollen/duel-pay.ts).
   // Energy lines (energy.ts) only keep a duel's spend once; they go with turns too.
   // Conversion lines (fruit-ops.ts) are history only (their receipts are the spend's), so they go with turns and rows stay bounded.
-  storage.sql.exec("DELETE FROM pollen_claims WHERE kind IN ('turn','duelwin','duelextra','convert','fruitconvert','energy') AND created_at<? AND (kind!='turn' OR json_extract(data,'$.receipt.turn.duel_held') IS NULL OR created_at<?)",
+  storage.sql.exec("DELETE FROM pollen_claims WHERE kind IN ('turn','duelwin','duelextra','convert','fruitconvert','energy','fishsolo') AND created_at<? AND (kind!='turn' OR json_extract(data,'$.receipt.turn.duel_held') IS NULL OR created_at<?)",
     now - rates.claims.turn_prune_days * DAY_MS, now - MAX_PUBLIC_DUEL_MS - rates.claims.turn_claim_days * DAY_MS);
   wallet.pruned_day = day;
 }
@@ -304,7 +305,7 @@ export async function creditTurn(storage: DurableObjectStorage, env: ServerVars,
     // A chapter finished together may complete an achievement, even on a turn that pays nothing; paid in this transaction.
     const paidFruits = facts.complete && fruits ? fruits.achievements(storage, now, { level_id: facts.level_id, room_id: facts.room_id, together_level: facts.level_id }) : null;
     // The Fishing rod's catches in these turns (fishing.ts): paid once, with this claim's key.
-    const fish = facts.fish !== undefined ? payFish(storage, facts.fish, facts.accepted_at, now) : null, sold = fish?.earned ?? 0;
+    const fish = facts.fish !== undefined ? payFish(storage, facts.fish, roomFish(storage, facts.room_id), facts.accepted_at, now) : null, sold = fish?.earned ?? 0;
     if (!bank && turn.total === 0 && clears.length === 0 && fish === null) return ok({ schema_version: 1, earned: 0, balance: wallet.balance, turn, clears: [], ...(paidFruits ? { fruits: paidFruits } : {}) });
     prune(storage, wallet, now, rates);
     // Only a bank turn rolls for an item: never an after-bank, repeat or late turn.
@@ -343,6 +344,31 @@ export function stageReceipts(storage: DurableObjectStorage, roomId: string, now
     for (const row of rows) found[row.claim_key.slice(prefix.length)] = { ...(JSON.parse(row.data) as StoredClaim).receipt, balance };
   } catch { return {}; }
   return found;
+}
+
+/** What this room's catches have paid the player so far (fishing.ts FISH_PAY `game`). Read only for a stage with a catch. */
+function roomFish(storage: DurableObjectStorage, roomId: string): number {
+  const prefix = turnClaimKey(roomId, "");
+  return storage.sql.exec<{ sold: number }>("SELECT TOTAL(json_extract(data,'$.receipt.fish.earned')) AS sold FROM pollen_claims WHERE claim_key>=? AND claim_key<?", prefix, prefixEnd(prefix)).one().sold;
+}
+
+/**
+ * Sells a solo run's catches with its finish claim (`finish`: the claim's own run id): the run's one row keeps what it paid, so
+ * the same finish sent again answers the same receipt, and the run finished again after a redo sells only what it adds.
+ */
+export function creditSoloFish(storage: DurableObjectStorage, fish: SoloFish, finish: string, now: number, active: () => boolean, rates: Rates = RATES): Outcome<{ fish: FishReceipt; balance: number }> {
+  return storage.transactionSync((): Outcome<{ fish: FishReceipt; balance: number }> => {
+    if (!active()) return fail(404, "identity_absent");
+    ensureTables(storage);
+    const wallet = current(storage, now, rates), key = `fishsolo:${fish.game}`;
+    const row = storage.sql.exec<{ data: string }>("SELECT data FROM pollen_claims WHERE claim_key=?", key).toArray()[0];
+    const kept = row ? JSON.parse(row.data) as { finish: string; fish: FishReceipt } : null;
+    if (kept?.finish === finish) return ok({ fish: kept.fish, balance: wallet.balance });
+    const paid = kept?.fish.game ?? 0, sold = payFish(storage, Math.max(0, fish.worth - paid), paid, now, now);
+    storage.sql.exec("INSERT OR REPLACE INTO pollen_claims VALUES (?,'fishsolo',?,?,?)", key, sold.game, now, JSON.stringify({ finish, fish: sold }));
+    if (sold.earned > 0) { wallet.balance += sold.earned; wallet.earned += sold.earned; save(storage, wallet, now, rates); }
+    return ok({ fish: sold, balance: wallet.balance });
+  });
 }
 
 /** Credits a first clear (and a first Hard clear) once per chapter. Nothing new to pay writes nothing. */
@@ -437,7 +463,7 @@ export function historyView(storage: DurableObjectStorage, now: number, rates: R
   const bank: BankRules = { left: current(storage, now, rates).bank, refill: rates.bank.refill, cap: rates.bank.cap, tail: rates.tail.map(step => ({ pay: step.pay, turns: step.turns })) };
   if (!present(storage)) return { schema_version: 1, entries: [], first_clears, bank };
   // Pollen lines only: a Fruit line (currency.ts FRUIT_PREFIX) is listed by the Fruits history (fruit-ops.ts fruitHistory).
-  const entries = storage.sql.exec<{ kind: string; amount: number; created_at: number; data: string }>("SELECT kind,amount,created_at,data FROM pollen_claims WHERE NOT (claim_key>=? AND claim_key<?) AND kind NOT IN ('energy','ability','fishday') ORDER BY created_at DESC, claim_key LIMIT ?",
+  const entries = storage.sql.exec<{ kind: string; amount: number; created_at: number; data: string }>("SELECT kind,amount,created_at,data FROM pollen_claims WHERE NOT (claim_key>=? AND claim_key<?) AND kind NOT IN ('energy','ability','fishday','fishsolo') ORDER BY created_at DESC, claim_key LIMIT ?",
     FRUIT_PREFIX, prefixEnd(FRUIT_PREFIX), HISTORY_LIMIT).toArray().map(row => {
     const stored = JSON.parse(row.data) as StoredClaim;
     const detail = stored.detail ?? {};
