@@ -41,7 +41,7 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func _definition(level: Dictionary) -> void:
-	_check(int(level.simulation_version) == OpenControls.OPEN_TURNS_TIDE_RULES_VERSION and Registry.supported_rules(KEY) == [OpenControls.OPEN_TURNS_TIDE_RULES_VERSION], "@3 pins the open tide rules and plays nothing else")
+	_check(int(level.simulation_version) == OpenControls.OPEN_TURNS_TIDE_RULES_VERSION and Registry.supported_rules(KEY) == [OpenControls.OPEN_TURNS_TIDE_RULES_VERSION, OpenControls.BONK_TIDE_RULES_VERSION], "@3 pins the open tide rules and plays nothing else but those with pips that bonk")
 	_check(int(level.closing_ticks) == 25, "A closing crossing keeps its floor 25 ticks")
 	for stage: Dictionary in level.stages:
 		_check(stage.entry_latch_routes.is_empty(), "No crossing in %s is kept on entry" % stage.id)

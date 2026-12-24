@@ -20,7 +20,7 @@ const COMFORT_ALIAS_VERSION := 9
 ## shared ball (runtime.gd _shared_ball), for a level with a ball.
 
 func _open_controls() -> bool:
-	return simulation_version in [OPEN_RULES_VERSION, OpenControls.OPEN_TURNS_RULES_VERSION, OpenControls.SHARED_BALL_RULES_VERSION]
+	return simulation_version in [OPEN_RULES_VERSION, OpenControls.OPEN_TURNS_RULES_VERSION, OpenControls.SHARED_BALL_RULES_VERSION, OpenControls.BONK_TURNS_RULES_VERSION, OpenControls.BONK_BALL_RULES_VERSION]
 
 func _may_complete() -> bool:
 	if not _open_controls() or _open_turns(): return true
@@ -72,7 +72,7 @@ static func _proof(version: int = CURRENT_SIMULATION_VERSION) -> RefCounted:
 ## The only rules this definition may replay: its own pin, or the published 6/8.
 static func rules_allowed(definition: Dictionary, rules_version: int) -> bool:
 	var pinned := pinned_rules(definition)
-	return (rules_version == pinned if pinned > 0 else rules_version in [CURRENT_SIMULATION_VERSION, COMFORT_VERSION]) and turn_limits_valid(definition, rules_version)
+	return (rules_version in OpenControls.played(pinned) if pinned > 0 else rules_version in [CURRENT_SIMULATION_VERSION, COMFORT_VERSION]) and turn_limits_valid(definition, rules_version)
 
 static func pinned_rules(definition: Dictionary) -> int:
 	var declared: Variant = definition.get("simulation_version")
@@ -82,6 +82,7 @@ static func _record_version(record: Dictionary) -> int:
 	# JSON numbers arrive as floats; Array membership would not match them.
 	var declared: Variant = record.get("simulation_version")
 	if declared is int or declared is float:
+		if int(declared) in OpenControls.BONK_RULES: return int(declared)
 		if declared == COMFORT_VERSION: return COMFORT_VERSION
 		if declared == COMFORT_ALIAS_VERSION: return COMFORT_ALIAS_VERSION
 		if declared == OPEN_RULES_VERSION: return OPEN_RULES_VERSION
