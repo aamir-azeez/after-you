@@ -24,6 +24,10 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       and the bucket tips its east end down (set_tip, PiecesRules
 ##       WHEEL_TIP_DEGREES, core/journey/simulation.gd _advance_tips).
 ##
+##   "rock": a small floating rock with a plank deck strapped on, for low gravity: light enough that one rope at its
+##       back corner lifts it. The rope hangs from a short post on the higher floor's edge and runs on, over its
+##       wheel, to the drum of the "crank" pad that powers it. Nothing stands over the deck or under it, so a pip can jump on and off.
+##
 ## The deck (`root`) is the simulation's walking surface; every part of the
 ## structure stays outside the walkable rectangle, under the deck or high over
 ## the floor (the winch's line), and the
@@ -31,15 +35,23 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## part follows the shown height alone (set_height), plus the small bob past
 ## its stop (OVER, Motion.arrival) its host starts with arrive() as a ride ends.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
-const STYLES := ["plain", "rope_tower", "wheel"]
+const STYLES := ["plain", "rope_tower", "wheel", "rock"]
 ## The styles whose own rope runs to the spots that power the lift: a control
 ## link drawn as a pipe would only repeat it (kit/control_links.gd leaves those
 ## links out, asked through shows_link).
-const SHOWS_LINK := ["rope_tower"]
+const SHOWS_LINK := ["rope_tower", "rock"]
 const Models = preload("res://presentation/kit/models.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const RIDE := "res://assets/models/ride_wheel.glb"
 const RAIL := 0.32
+## The rock's model, its share of the deck's width and how deep it hangs, its post's height over the higher floor.
+const ROCK_MODEL := "res://assets/models/home_remodel.glb"
+const ROCK_COLORS := {"rock": Color("8d86a3"), "rock_dark": Color("6d6787"), "moss": Color("7fa564")}
+const ROCK_ACROSS := 2.35
+const ROCK_DEEP := 1.5
+const ROCK_POST := 1.05
+## The deck ring the rope is tied to, over the deck.
+const ROCK_RING := 0.16
 ## The wheel ride's model (assets/models/ride_wheel.glb, metres): the paddle fin's
 ## middle radius, the bucket's floor size, where its arm's strap plate and the
 ## post's axle stand, and how far the arm reaches at its shortest.
@@ -163,6 +175,13 @@ func _place(height: float) -> void:
 	if style == "wheel":
 		_turn_wheel(height)
 		return
+	if style == "rock":
+		var foot := height + ROCK_RING
+		var long := maxf(_rope.position.y - foot, 0.05)
+		_rope.scale = Vector3(1, long, 1)
+		for wheel: Node3D in _wheels: wheel.rotation.z = -(height - _bottom) / WHEEL
+		for crank: RefCounted in _cranks: crank.spin((height - _bottom) / DRUM)
+		return
 	if style != "rope_tower": return
 	var hook := height + HOOK_OVER
 	var wheel_y := _top + TOWER_OVER - WHEEL
@@ -192,6 +211,7 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 	_parts.append(root)
 	if lift_style == "rope_tower": _rope_tower(rect, parent, options)
 	elif lift_style == "wheel": _wheel_ride(rect, parent, options)
+	elif lift_style == "rock": _rock(rect, parent, options)
 	else: _plain(rect, parent)
 
 ## The wheel ride (`options` "toward": the z side, -1 or 1, the higher floor
@@ -240,6 +260,40 @@ func _turn_wheel(height: float) -> void:
 	_arm.rotation.z = atan2(-reach.y, -reach.x)
 	_arm.scale = Vector3(reach.length() / WHEEL_ARM, 1.0, 1.0)
 	_hang.rotation.z = (SWAY * sin(_clock * SWAY_RATE) if _sways else 0.0) - over
+
+func _rock(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
+	var toward: float = -1.0 if float(options.get("toward", -1.0)) < 0.0 else 1.0
+	var width := rect.size.x
+	var depth := rect.size.y
+	var stone := Models.moving(ROCK_MODEL, "crag_mid", ROCK_COLORS, root, false)
+	stone.scale = Vector3(width * ROCK_ACROSS, ROCK_DEEP, depth * ROCK_ACROSS)
+	stone.position.y = -0.13
+	for beam: float in [-0.32, 0.32]: Parts.box(Vector3(width - 0.1, 0.07, 0.12), Parts.TIMBER_DARK, Vector3(0, -0.075, beam * depth), root)
+	var planks := [Color("a98763"), Color("b5936e"), Color("ad8b67"), Color("a17f5c")]
+	for i in range(8): Parts.box(Vector3(width / 8.0 - 0.02, 0.045, depth - 0.04), planks[i % planks.size()], Vector3((float(i) + 0.5) * width / 8.0 - width / 2.0, -0.0225, 0), root)
+	var side := -1.0
+	var powered: Array = options.get("cranks", [])
+	if not powered.is_empty() and powered[0].at.x > rect.get_center().x: side = 1.0
+	var tie := Vector3(side * (width / 2.0 - 0.09), ROCK_RING, toward * (depth / 2.0 - 0.09))
+	Parts.box(Vector3(0.09, ROCK_RING, 0.09), Parts.TIMBER_DARK, Vector3(tie.x, ROCK_RING * 0.5 - 0.02, tie.z), root)
+	Parts.ball(0.05, Parts.BRASS, tie, root)
+	# The post on the higher floor, its arm out over the ring, the wheel on the arm's end.
+	var ring := Vector3(rect.get_center().x + tie.x, _top + ROCK_POST, rect.get_center().y + tie.z)
+	var post := Vector3(ring.x + side * 0.30, _top, rect.get_center().y + toward * (depth / 2.0 + 0.16))
+	_bar(post - Vector3(0, 0.1, 0), post + Vector3(0, ROCK_POST + 0.16, 0), 0.055, Parts.TIMBER_DARK, parent)
+	_bar(post + Vector3(0, ROCK_POST + 0.1, 0), ring + Vector3(0, 0.1, 0), 0.045, Parts.TIMBER, parent)
+	_bar(post + Vector3(0, ROCK_POST - 0.28, 0), ring.lerp(post + Vector3(0, ROCK_POST, 0), 0.45) + Vector3(0, 0.08, 0), 0.03, Parts.TIMBER, parent)
+	var wheel := _wheel(ring + Vector3(side * WHEEL * 0.5, 0, 0), parent)
+	wheel.scale = Vector3.ONE * 0.5
+	_wheels.append(wheel)
+	_rope = Node3D.new()
+	_rope.name = "RockRope"
+	parent.add_child(_rope)
+	_rope.position = ring
+	Parts.cylinder(ROPE_WIDTH * 0.6, 1.0, ROPE, Vector3(0, -0.5, 0), _rope)
+	_parts.append(_rope)
+	for crank: RefCounted in powered: _crank(crank, wheel.position + Vector3(0, WHEEL * 0.5, 0), parent)
+	_parts.append(wheel)
 
 func _plain(rect: Rect2, parent: Node3D) -> void:
 	var width := rect.size.x

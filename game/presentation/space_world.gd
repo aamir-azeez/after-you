@@ -1,0 +1,243 @@
+extends "res://presentation/journey_world.gd"
+## Every space level's world (content/space/levels.gd): the journey world, with a planet and its moons behind it, small
+## rocks and lost things drifting round it, and the rocket and glass garden where the level puts them. Whatever a pip
+## lands on gives a little. A level's dressing says how all of it looks under "space". Everything here is presentation.
+const Models = preload("res://presentation/kit/models.gd")
+const Kit = preload("res://content/space/kit.gd")
+const FogMarshEnding = preload("res://content/endings/fog_marsh.gd")
+const ROCKET := "res://assets/models/marsh_rocket.glb"
+const ROCKET_SCALE := 0.3
+const HOME := "res://assets/models/home_remodel.glb"
+const PLANET := preload("res://presentation/kit/planet.gdshader")
+const RING := preload("res://presentation/kit/planet_ring.gdshader")
+const ROCK := {"rock": Color("8d86a3"), "rock_dark": Color("6d6787"), "moss": Color("7fa564")}
+## How far the planet slides against the camera: nearly not at all.
+const PLANET_PARALLAX := 0.06
+const PLANET_LOOK := {"at": [3.6, 1.35], "size": 2.05, "light": "e0a173", "dark": "b8657a", "bands": 5.0, "ring": "default"}
+const MOONS := [{"at": [-6.9, 0.65], "size": 0.42, "light": "cfd6ea", "dark": "8f97bd"}, {"at": [-9.6, -0.35], "size": 0.17, "light": "a8d9c4", "dark": "5f8f9a", "bands": 3.0}]
+## A landing's give: how deep (a share of the prop's height), how springy and how quickly it settles.
+const GIVE := 0.10
+const GIVE_RATE := 17.0
+const GIVE_FADE := 5.0
+
+var _sky_far: Node3D
+var _drifters: Array = []
+var _springs: Dictionary = {}
+var _solid_props: Dictionary = {}
+var _sky_at := Vector3.ZERO
+var _middle := 0.0
+
+func show_stage(stage: Dictionary) -> void:
+	_drifters.clear()
+	_springs.clear()
+	_solid_props.clear()
+	await super.show_stage(stage)
+	_build_sky()
+	_build_rocks()
+	_build_drifters()
+	_build_own()
+	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
+		var spec: Dictionary = prop.get_meta("dressing_spec", {})
+		if not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
+
+## Props that give stay out of the folded scenery.
+func _static_keep() -> Array:
+	return super._static_keep() + terrain.find_children("Prop_tree", "Node3D", true, false) + terrain.find_children("Prop_crate*", "Node3D", true, false) + terrain.find_children("Prop_b*", "Node3D", true, false) + terrain.find_children("Drift*", "Node3D", true, false)
+
+## The planet behind it all, and its moons, from the dressing's "space": {"planet", "moons"}.
+func _build_sky() -> void:
+	if is_instance_valid(_sky_far): _sky_far.queue_free()
+	var sky: Dictionary = dressing.get("space", {})
+	var planet: Dictionary = PLANET_LOOK.merged(sky.get("planet", {}), true)
+	_sky_at = Vector3(planet.at[0], planet.at[1], -60.0)
+	_middle = _bounds().get_center().x
+	_sky_far = Node3D.new()
+	_sky_far.name = "Planet"
+	camera.add_child(_sky_far)
+	_sky_far.position = _sky_at
+	_ball(float(planet.size), Color(planet.light), Color(planet.dark), float(planet.bands), Vector3.ZERO)
+	if not str(planet.ring).is_empty():
+		var ring := MeshInstance3D.new()
+		var plane := PlaneMesh.new()
+		plane.size = Vector2.ONE * float(planet.size) * 4.3
+		ring.mesh = plane
+		var look := ShaderMaterial.new()
+		look.shader = RING
+		if str(planet.ring) != "default": look.set_shader_parameter("tint", Color(planet.ring))
+		ring.material_override = look
+		ring.rotation = Vector3(0.42, 0.0, -0.32)
+		_sky_far.add_child(ring)
+	for moon: Dictionary in sky.get("moons", MOONS): _ball(float(moon.size), Color(moon.light), Color(moon.dark), float(moon.get("bands", 0.0)), Vector3(moon.at[0], moon.at[1], 0.0))
+
+func _ball(radius: float, light: Color, dark: Color, bands: float, at: Vector3) -> void:
+	var ball := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	mesh.radial_segments = 64
+	mesh.rings = 32
+	ball.mesh = mesh
+	var look := ShaderMaterial.new()
+	look.shader = PLANET
+	look.set_shader_parameter("light", light)
+	look.set_shader_parameter("dark", dark)
+	look.set_shader_parameter("bands", bands)
+	ball.material_override = look
+	ball.position = at
+	ball.rotation.z = -0.32
+	_sky_far.add_child(ball)
+
+func _drifter(node: Node3D, at: Vector3, bob: float, turn: float, slide := Vector3.ZERO) -> void:
+	node.position = at
+	_drifters.append({"node": node, "at": at, "bob": bob, "turn": turn, "slide": slide, "phase": float(_drifters.size()) * 1.7})
+
+## Every floor of the stage, in metres across and in depth.
+func _bounds() -> Rect2:
+	var found := Rect2()
+	for island: Dictionary in _ground():
+		var r: Array = island.rect_cm
+		var rect := Rect2(float(r[0]), float(r[1]), float(r[2]) - float(r[0]), float(r[3]) - float(r[1]))
+		found = rect if found.size == Vector2.ZERO else found.merge(rect)
+	return Rect2(found.position / 100.0, found.size / 100.0)
+
+func _ground() -> Array: return chapter_definition.get("islands", [])
+
+## Small rocks drifting round the floors: the dressing's "space" {"rocks": [[x, height, z (m), size], ...]}, else a ring of
+## them laid out from the floors, the same every time.
+func _build_rocks() -> void:
+	var rocks: Array = dressing.get("space", {}).get("rocks", [])
+	if rocks.is_empty(): rocks = _ring()
+	for index in range(rocks.size()):
+		var rock: Array = rocks[index]
+		var holder := Node3D.new()
+		holder.name = "DriftRock%d" % index
+		terrain.add_child(holder)
+		var stone := Models.moving(HOME, "crag_mid" if index % 3 else "crag_small", ROCK, holder)
+		stone.scale = Vector3.ONE * float(rock[3]) * (1.0 if index % 3 else 1.5)
+		stone.rotation.y = float(index) * 1.3
+		if index % 4 == 2: Props.build({"kind": "pine" if index % 8 == 2 else "flowers", "at": [0, 0], "size": 0.42 if index % 8 == 2 else 0.6}, holder, 0.03 * float(rock[3]), true)
+		_drifter(holder, Vector3(rock[0], rock[1], rock[2]), 0.09, 0.03 if index % 2 else -0.03)
+
+func _ring() -> Array:
+	var found: Array = []
+	var bounds := _bounds()
+	var pick := RandomNumberGenerator.new()
+	pick.seed = hash(str(chapter_definition.get("id", "")))
+	var count := clampi(roundi((bounds.size.x + bounds.size.y) * 0.75), 10, 20)
+	for index in range(count * 3):
+		if found.size() >= count: break
+		var way := Vector2.from_angle(TAU * (float(index) + pick.randf() * 0.6) / float(count))
+		var at := bounds.get_center() + way * (bounds.size * 0.5 + Vector2.ONE * pick.randf_range(0.6, 2.2))
+		var near := false
+		for island: Dictionary in _ground():
+			var r: Array = island.rect_cm
+			if Rect2(float(r[0]) / 100.0, float(r[1]) / 100.0, float(r[2] - r[0]) / 100.0, float(r[3] - r[1]) / 100.0).grow(0.6).has_point(at): near = true
+		if not near: found.append([at.x, pick.randf_range(-1.6, 0.4) if at.y > bounds.get_center().y else pick.randf_range(-0.6, 2.4), at.y, pick.randf_range(1.3, 2.4)])
+	return found
+
+## Lost things drifting by, from the dressing's "space" {"drift": [{"props": [specs], "at": [x, height, z] m, "bob", "turn",
+## "slide": [x, z] m a second}]}.
+func _build_drifters() -> void:
+	for lost: Dictionary in dressing.get("space", {}).get("drift", _lost()):
+		var root := Node3D.new()
+		root.name = "DriftThing"
+		terrain.add_child(root)
+		for spec: Dictionary in lost.props: Props.build(spec, root, float(spec.get("up", 0.0)), true)
+		var slide: Array = lost.get("slide", [0.0, 0.0])
+		_drifter(root, Vector3(lost.at[0], lost.at[1], lost.at[2]), float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3(slide[0], 0.0, slide[1]))
+
+## A rowing boat with its lantern and a crate, behind the floors.
+func _lost() -> Array:
+	var bounds := _bounds()
+	return [{"props": [{"kind": "boat", "at": [0, 0]}, {"kind": "lantern", "at": [38, 0], "size": 0.55, "up": 0.14}], "at": [bounds.position.x + bounds.size.x * 0.4, 1.9, bounds.position.y - 2.6], "bob": 0.14, "turn": 0.05, "slide": [0.1, 0.0]},
+		{"props": [{"kind": "crate", "at": [0, 0], "size": 0.9}], "at": [bounds.position.x + bounds.size.x * 0.72, 2.9, bounds.position.y - 0.6], "turn": 0.22}]
+
+func _build_own() -> void:
+	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
+		var top := 0.0
+		for island: Dictionary in _ground():
+			if str(island.id) == str(spec.surface): top = float(island.height_cm) / 100.0
+		var root := Node3D.new()
+		root.name = str(spec.kind).to_pascal_case()
+		terrain.add_child(root)
+		root.position = Vector3(float(spec.at[0]) / 100.0, top, float(spec.at[1]) / 100.0)
+		root.scale = Vector3.ONE * float(spec.get("size", 1.0))
+		match str(spec.kind):
+			"rocket": _build_rocket(root)
+			"glasshouse": _build_glasshouse(root)
+
+func _build_rocket(holder: Node3D) -> void:
+	var root := Node3D.new()
+	holder.add_child(root)
+	root.position.y = -0.06
+	root.scale = Vector3.ONE * ROCKET_SCALE
+	var colors: Dictionary = {}
+	for slot: String in FogMarshEnding.COLORS: colors[slot] = Color(FogMarshEnding.COLORS[slot])
+	colors.merge({"hull": Color("efe6d2"), "nose": Color("c4574a"), "teal": Color("c4574a"), "grime": Color("d8cdb4"), "board": Color("d8cdb4"), "patch": Color("e8c47a"), "moss": Color("d8cdb4"),
+		"glass": {"color": Color("ffe0a0"), "glow": Color("f2a94e"), "energy": 1.2}}, true)
+	for part: String in ["rocket_body", "rocket_fins", "rocket_ports", "rocket_window", "rocket_door"]:
+		var node := Models.still(ROCKET, part, colors, root)
+		node.transform = Models.transform(ROCKET, part)
+
+func _build_glasshouse(root: Node3D) -> void:
+	Primitives.mesh_node(Primitives.cylinder_mesh(0.55, 0.12, 0.53, 32), Primitives.shared_material(Color("c9b79a")), Vector3(0, 0.06, 0), root)
+	Primitives.mesh_node(Primitives.cylinder_mesh(0.49, 0.03, 0.49, 32), Primitives.shared_material(Color("6f5440")), Vector3(0, 0.125, 0), root)
+	Props.build({"kind": "fern", "at": [-16, 4], "size": 0.9, "pot": false}, root, 0.13, true)
+	Props.build({"kind": "flowers", "at": [12, 10], "size": 0.55}, root, 0.13, true)
+	Props.build({"kind": "tree", "at": [6, -10], "size": 0.3}, root, 0.13, true)
+	var dome := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radius = 0.52
+	mesh.height = 0.58
+	mesh.is_hemisphere = true
+	mesh.radial_segments = 32
+	mesh.rings = 10
+	dome.mesh = mesh
+	var glass := StandardMaterial3D.new()
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.albedo_color = Color(0.78, 0.93, 0.95, 0.26)
+	glass.roughness = 0.1
+	glass.rim_enabled = true
+	glass.rim = 0.9
+	dome.material_override = glass
+	dome.position.y = 0.12
+	root.add_child(dome)
+	for turn in range(4):
+		var rib := MeshInstance3D.new()
+		var arc := TorusMesh.new()
+		arc.inner_radius = 0.515
+		arc.outer_radius = 0.535
+		rib.mesh = arc
+		rib.material_override = Primitives.shared_material(Color("efe2c4"))
+		rib.rotation = Vector3(PI * 0.5, turn * PI * 0.25, 0)
+		rib.position.y = 0.12
+		root.add_child(rib)
+
+func present(state: Dictionary, immediate: bool = false) -> void:
+	super.present(state, immediate)
+	for event: Variant in state.get("events", []):
+		if not str(event).begins_with("landed:"): continue
+		var on := str(state.players[str(event).get_slice(":", 1)].surface_id)
+		for prefix: String in _solid_props:
+			if on.begins_with("on:" + prefix): _springs[prefix] = 0.0
+
+func _process(delta: float) -> void:
+	super._process(delta)
+	if is_instance_valid(_sky_far) and is_instance_valid(camera): _sky_far.position = _sky_at - Vector3(camera.global_position.x - _middle - 6.0, 0, 0) * PLANET_PARALLAX
+
+func _advance_ambient(delta: float) -> void:
+	super._advance_ambient(delta)
+	var clock := 0.0 if reduced_motion else time
+	for drifter: Dictionary in _drifters:
+		if not is_instance_valid(drifter.node): continue
+		var beat: float = clock * 0.55 + drifter.phase
+		drifter.node.position = drifter.at + Vector3(0, sin(beat) * drifter.bob, 0) + drifter.slide * (fposmod(clock + 20.0, 90.0) - 20.0)
+		drifter.node.rotation = Vector3(sin(beat * 0.7) * 0.09, clock * drifter.turn, cos(beat * 0.6) * 0.09)
+	for prefix: String in _springs.keys():
+		_springs[prefix] = float(_springs[prefix]) + delta
+		var age: float = _springs[prefix]
+		var give := 0.0 if reduced_motion else sin(age * GIVE_RATE) * exp(-age * GIVE_FADE) * GIVE
+		_solid_props[prefix].scale = Vector3(1.0 + give * 0.5, 1.0 - give, 1.0 + give * 0.5)
+		if age > 1.2:
+			_solid_props[prefix].scale = Vector3.ONE
+			_springs.erase(prefix)

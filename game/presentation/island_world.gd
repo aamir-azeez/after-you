@@ -16,6 +16,7 @@ signal mechanism_moving(kind: String, id: String, direction: int)
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const LowHops = preload("res://presentation/kit/low_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const CameraExploration = preload("res://presentation/camera_exploration.gd")
 const KeepsakeCatalog = preload("res://services/home_keepsake_catalog.gd")
@@ -102,6 +103,8 @@ var terrain: Node3D
 var actors: Dictionary = {}
 ## The hop between stepping stones and logs (kit/stone_hops.gd), drawn on each pip's body.
 var stone_hops := StoneHops.new()
+## A pip's jump in low gravity (kit/low_hops.gd); empty on every level without it.
+var low_hops := LowHops.new()
 var actor_targets: Dictionary = {}
 ## Per role: the last tick target seen, and seconds since it last moved (planar).
 var _last_target: Dictionary = {}
@@ -1106,7 +1109,7 @@ static var STATIC_FOLD_CHAPTERS: Array[String] = _static_fold_chapters()
 
 static func _static_fold_chapters() -> Array[String]:
 	var result: Array[String] = []
-	for key: String in ChapterIndex.keys():
+	for key: String in ChapterIndex.every_key():
 		if ChapterIndex.data(key).fold_static: result.append(key)
 	result.make_read_only()
 	return result
@@ -1275,8 +1278,11 @@ func _process(delta: float) -> void:
 		var target: Vector3=actor_targets[role]+carried
 		actor.travel_target=target
 		var ridden := actor.position-previous
+		if low_hops.apply(actor,role,target,weight):
+			actor.advance_motion(LowHops.drift(actor.position-previous-ridden,delta),delta,reduced_motion,false)
+			continue
 		actor.position=actor.position.lerp(target,weight)
-		stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
+		if not low_hops.has(role): stone_hops.apply(actor,Vector2(actor.position.x,actor.position.z),role,delta)
 		actor.advance_motion(actor.position-previous-ridden,delta,reduced_motion,_target_walking(role,actor_targets[role],delta))
 	if not (home_view and home_presentation_owner!=0):
 		finish_spirit_motion()

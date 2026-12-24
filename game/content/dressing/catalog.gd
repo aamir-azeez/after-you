@@ -58,7 +58,7 @@ static var _placing := Mutex.new()
 
 static func _files() -> Dictionary:
 	var result: Dictionary = {}
-	for key: String in Index.keys():
+	for key: String in Index.every_key():
 		var path: String = Index.data(key).dressing
 		if not path.is_empty(): result[key] = LazyScripts.fetch(path)
 	result.make_read_only()

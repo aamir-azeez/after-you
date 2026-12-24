@@ -81,6 +81,7 @@ func load_level(definition: Dictionary) -> void:
 	_decks.clear()
 	closing_with.clear()
 	stone_hops.clear()
+	low_hops.clear()
 	crossing_pieces.clear()
 	_mirror_nodes.clear()
 	_source_nodes.clear()
@@ -747,6 +748,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		actor_targets[slot] = Vector3(float(player.x) / 100.0, float(player.get("height", 0)) / 100.0, float(player.z) / 100.0)
 		# The simulation's hop, drawn over the ticks it takes (kit/stone_hops.gd).
 		stone_hops.fly(slot, player, _hop_kind(player) if player.has("hop") else "", immediate)
+		low_hops.take(slot, player, immediate)
 		if immediate:
 			actors[slot].position = actor_targets[slot]
 			actors[slot].reset_motion()

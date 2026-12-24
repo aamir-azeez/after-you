@@ -149,6 +149,8 @@ signal hop_landed(kind: String)
 ## True from a hop's take-off through the frame it comes down (kit/stone_hops.gd sets it each frame): the stride's
 ## contacts stay silent, so a hop sounds once, as its landing (hop_landed), and never as footsteps.
 var hop_busy := false
+## A jump in low gravity (kit/low_hops.gd): its height is the pip's real one, so Reduce motion keeps all of it.
+var hop_true := false
 ## How much of the hop Reduce motion keeps: a tiny lift, no squash.
 const HOP_REDUCED := 0.3
 ## How high its feet tuck in the air (m); its squat and landing squash are kit/stone_hops.gd FEEL.
@@ -390,6 +392,7 @@ func reset_motion() -> void:
 	hop_crouch=0.0
 	hop_squat=false
 	hop_busy=false
+	hop_true=false
 	throw_age=THROW_DURATION
 	release_age=RELEASE_SETTLE_DURATION
 	reunion_age=REUNION_DURATION
@@ -731,7 +734,7 @@ func _apply_pose(amount: float) -> void:
 		reunion=0.0
 		lean=Vector2.ZERO
 	# The whole pip leaves the ground on a hop (the feet are in the facing pivot too); the shadow stays.
-	facing.position.y=hop_lift*(HOP_REDUCED if _reduced_motion else 1.0)
+	facing.position.y=hop_lift*(HOP_REDUCED if _reduced_motion and not hop_true else 1.0)
 	upper_body.position=Vector3(sway*0.055,hop*0.072+launch*0.27+reunion*0.11+absf(sin(dance_phase))*dance*0.10,0)
 	# Positive X pitch leans +Z; negative Z roll leans +X in the facing pivot.
 	upper_body.rotation=Vector3(0.035*amount+lean.y,sway*0.14,cos(stride_phase+expression_phase*0.18)*0.032*amount-lean.x+sway*0.24-turn_lean())

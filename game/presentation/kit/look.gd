@@ -35,6 +35,8 @@ const PRESETS := {
 	"meadow": {"sky": Color("1c4744"), "ambient": Color("e3e2c8"), "ambient_energy": 0.34, "sun": Color("fff0cb"), "sun_energy": 0.72, "bounce": Color("a6c4b0"), "bounce_energy": 0.24, "stars": Color("efe2b0"), "accent": "petals", "accent_color": Color("f6cdd3")},
 	# Golden hour: lamps and windows glow, the sky is a warm plum dusk.
 	"golden": {"sky": Color("2f2a40"), "ambient": Color("d8ccc0"), "ambient_energy": 0.40, "sun": Color("f7ddc2"), "sun_energy": 0.68, "bounce": Color("9b97c6"), "bounce_energy": 0.28, "stars": Color("f2c98e"), "accent": "dust", "accent_color": Color("f4dcae"), "glints": 1.0},
+	# Space levels (low gravity): warm sunlight on small green worlds under a deep violet sky.
+	"orbit": {"sky": Color("201d44"), "ambient": Color("cfc9ea"), "ambient_energy": 0.38, "sun": Color("fff0d2"), "sun_energy": 0.74, "bounce": Color("9a8fd0"), "bounce_energy": 0.32, "stars": Color("f3e3c0"), "accent": "dust", "accent_color": Color("cfc0ff")},
 	# The Falls: a cool green day in the spray, deep green behind the cliffs.
 	# Its accent is pale spray drifting up past the edges.
 	"spray": {"sky": Color("1f3a33"), "ambient": Color("d4e3d4"), "ambient_energy": 0.36, "sun": Color("fff3d6"), "sun_energy": 0.70, "bounce": Color("9fc2b8"), "bounce_energy": 0.26, "stars": Color("e8f2ee"), "accent": "dust", "accent_color": Color("e8f2ee")},

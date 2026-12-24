@@ -24,6 +24,7 @@ extends RefCounted
 ## A witness may instead override chapter().
 const Registry = preload("res://services/chapter_registry.gd")
 const Walk = preload("res://tests/cooperative_witness.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 const ROUTES_DIR := "res://tests/routes/"
 const STEP_KINDS := ["walk", "tap", "wait", "input"]
 
@@ -153,6 +154,8 @@ static func _json(value: Dictionary) -> Dictionary:
 
 ## Plays the steps; returns why a step could not be played, or "".
 static func _play(sim: RefCounted, steps: Array) -> String:
+	# A level pips jump on has its own steps.
+	if LowGravity.jumps(sim.level): return load("res://tests/space/play.gd").steps(sim, steps)
 	for step: Variant in steps:
 		if not step is Array or step.is_empty() or str(step[0]) not in STEP_KINDS:
 			return "unknown step " + JSON.stringify(step)

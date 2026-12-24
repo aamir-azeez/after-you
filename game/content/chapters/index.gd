@@ -174,6 +174,13 @@ const CHAPTERS := [
 	preload("res://content/chapters/long_way_home_v4.gd"),
 ]
 
+## The space levels (content/space/levels.gd): in keys() once they are released; before that the editor opens one by its
+## key alone, and a player's build has none.
+const Space = preload("res://content/space/levels.gd")
+
+static var _space: Dictionary = {}
+static var _space_lock := Mutex.new()
+
 ## Worked out once when this file loads, then only read (workers read it too).
 static var _keys: Array[String] = _ordered_keys()
 ## Key -> the released version that took over from it (filled by _by_key).
@@ -207,11 +214,31 @@ static func home_keepsake(level: String) -> Dictionary:
 ## One chapter's descriptor with every optional field filled in, or {} if it is
 ## not registered. Read-only.
 static func data(key: String) -> Dictionary:
-	return _data.get(key, {})
+	return _data.get(key, {}) if _data.has(key) or not Space.has(key) else _space_data(key)
+
+## Registered keys and the space levels only the editor opens (every_key() is keys() in a player's build).
+static func every_key() -> Array[String]:
+	var result := keys()
+	for key: String in Space.keys():
+		if key not in result: result.append(key)
+	return result
+
+static func _space_data(key: String) -> Dictionary:
+	_space_lock.lock()
+	if not _space.has(key):
+		var data: Dictionary = OPTIONAL.duplicate(true)
+		data.merge(Space.descriptor(key), true)
+		BlockDefaults.fill(data)
+		data.make_read_only()
+		_space[key] = data
+	var found: Dictionary = _space[key]
+	_space_lock.unlock()
+	return found
 
 static func _ordered_keys() -> Array[String]:
 	var result: Array[String] = []
 	for file: Script in CHAPTERS: result.append(str(file.DATA.get("key", "")))
+	result.append_array(Space.offered())
 	result.make_read_only()
 	return result
 
@@ -261,6 +288,7 @@ static func _by_key() -> Dictionary:
 			held.home_keepsake = {}
 			held.released = false
 			if data.released: _newer[earlier] = key
+	for key: String in Space.offered(): result[key] = _space_data(key).duplicate(true)
 	for data: Dictionary in result.values(): data.make_read_only()
 	result.make_read_only()
 	return result

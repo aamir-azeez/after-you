@@ -261,6 +261,7 @@ long_way_home_v3 1
 long_way_home_v3_world 1
 long_way_home_v4 3
 long_way_home_v4_world 2
+low_gravity 2
 memory_wait 2
 menu_back 2
 models 2
@@ -526,6 +527,8 @@ sound_trace 2
 sound_trace_journey 1
 sound_trace_physical 3
 soundscape 2
+space_levels 2
+space_screen 3
 spirit_drag_turn 3
 spirit_idle 1
 spirit_look 1
