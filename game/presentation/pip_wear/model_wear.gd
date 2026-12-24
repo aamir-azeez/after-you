@@ -23,6 +23,27 @@ static func wear(look: RefCounted) -> void:
 		look.mesh(look.head(), Models.painted(path, part, colors), _material())
 		if spec.has("seed_lift"): look.lift_seed(float(spec.seed_lift))
 
+## The colour a flat drawing of an item takes (the Orchard's sprig tiles); `fallback` without one.
+static func tint(id: String, fallback: Color) -> Color:
+	var spec: Dictionary = ModelLooks.LOOKS.get(id, {})
+	return Color(str(spec.colors[spec.tint])) if spec.has("tint") else fallback
+
+## A hat's part on its own, its "centre" slot's middle at the node's origin and facing +z (the Top 10
+## celebration's ribbon).
+static func emblem(id: String) -> MeshInstance3D:
+	var spec: Dictionary = ModelLooks.LOOKS[id]
+	var path := str(spec.model)
+	var part := str(spec.part)
+	var colors := _colors(spec.colors)
+	var middle: Dictionary = {}
+	for slot: String in colors: middle[slot] = colors[slot] if slot == spec.centre else null
+	var unturned := Basis.from_euler(spec.turn).inverse()
+	var node := MeshInstance3D.new()
+	node.mesh = Models.painted(path, part, colors)
+	node.material_override = _material()
+	node.transform = Transform3D(unturned, -(unturned * Models.painted(path, part, middle).get_aabb().get_center()))
+	return node
+
 static func _material() -> StandardMaterial3D:
 	return Primitives.palette_material(Primitives.shared_material(Color.WHITE))
 

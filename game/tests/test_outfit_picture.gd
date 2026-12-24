@@ -79,6 +79,11 @@ func _prune() -> void:
 	for index in range(OutfitPicture.KEEP + 3): OutfitPicture.save("%08x" % index, Image.create(2, 2, false, Image.FORMAT_RGBA8))
 	OutfitPicture.prune()
 	_check(DirAccess.get_files_at(TEST_DIR).size() == OutfitPicture.KEEP, "Pruning keeps the newest %d files" % OutfitPicture.KEEP)
+	_clear()
+	Image.create(2, 2, false, Image.FORMAT_RGBA8).save_png("%s/bbbbbbbb.png" % TEST_DIR)
+	_check(OutfitPicture.save("cccccccc", Image.create(2, 2, false, Image.FORMAT_RGBA8)), "A picture saves beside an old one")
+	OutfitPicture.prune()
+	_check(DirAccess.get_files_at(TEST_DIR) == PackedStringArray([OutfitPicture.path("cccccccc").get_file()]), "A picture drawn with older art is dropped, never shown")
 
 func _home_avatar() -> void:
 	var avatar := HomeAvatar.new()

@@ -16,7 +16,7 @@ extends Control
 ## heard it. Both stand in one small 3D view lit by kit/pip_stage.gd's studio.
 ## It draws every frame only while the pair moves, then holds its last frame
 ## and draws no more. The Top 10 rosette is the ribbon's own drawing
-## (pip_wear/top_ten_ribbon.gd), and on first place each leaf turns to the
+## (its worn model part, pip_wear/model_wear.gd), and on first place each leaf turns to the
 ## Gold leaf cosmetic's own material and then wears the cosmetic itself
 ## (pip_wear/gold_leaf.gd). The stars, leaves, arch, curves and marks are drawn
 ## here with the canvas: no image assets.
@@ -36,7 +36,7 @@ const Preview = preload("res://presentation/kit/spirit_preview.gd")
 const Kit = preload("res://presentation/kit/pip_wear_kit.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const GoldLeaf = preload("res://presentation/pip_wear/gold_leaf.gd")
-const Ribbon = preload("res://presentation/pip_wear/top_ten_ribbon.gd")
+const ModelWear = preload("res://presentation/pip_wear/model_wear.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
@@ -445,10 +445,7 @@ func _build_pair() -> void:
 	if _spec.mark == "ribbon":
 		_ribbon = Node3D.new()
 		_ribbon.name = "Ribbon"
-		var rosette := MeshInstance3D.new()
-		rosette.mesh = Ribbon.rosette()
-		rosette.material_override = Kit.vertex_material()
-		_ribbon.add_child(rosette)
+		_ribbon.add_child(ModelWear.emblem("top_ten_ribbon"))
 		pair.add_child(_ribbon)
 	pips.texture = _view.get_texture()
 	_floor = _on_stage(Vector3(0.0, 0.0, 0.08), width, height)

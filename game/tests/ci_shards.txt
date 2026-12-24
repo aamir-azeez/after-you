@@ -261,6 +261,7 @@ long_way_home_v4 3
 long_way_home_v4_world 2
 memory_wait 2
 menu_back 2
+model_looks 1
 models 2
 motion 1
 navigation_index 3
