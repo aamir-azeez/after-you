@@ -11,7 +11,11 @@ extends SceneTree
 ## - a failed or unreadable capabilities read keeps the row; only a read that
 ##   says the wardrobe is off hides it, and the next that says on shows it;
 ## - an idle refresh or a settled Pollen flush with nothing new keeps the same
-##   chip (never a new one under a finger); a new balance makes a new one.
+##   chip (never a new one under a finger); a new balance makes a new one;
+## - a brand new phone with no identity yet (identity_read_state MISSING) shows
+##   the row too: greyed offline with the existing reason on a tap, and online a
+##   tap makes its identity once (as Friends does) and opens the Wardrobe; the
+##   server saying off hides the row, too many new players says why.
 const Main = preload("res://main.gd")
 const Storage = preload("res://services/local_save.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
@@ -19,6 +23,15 @@ const PollenWallet = preload("res://services/pollen_wallet.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const RelayOnline = preload("res://services/relay_online_session.gd")
 const MemoryStore = preload("res://tests/test_relay_online.gd").MemoryStore
+const Connectivity = preload("res://services/connectivity.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
+const IdentityWait = preload("res://presentation/identity_wait.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
+const Secrets = preload("res://tests/test_identity_wait.gd").Secrets
+const NEW_PLAYER := "NNNNNNNNNNNNNNNNNNNNNN"
+const CAPABILITIES_ON := {"api_version": 2, "simulation_version": 2, "recording_version": 2, "mutations_enabled": true, "validation": "structural_client_replay_required", "chapters": [], "pollen_version": 1, "pollen_wardrobe_version": 1}
+const CAPABILITIES_OFF := {"api_version": 2, "simulation_version": 2, "recording_version": 2, "mutations_enabled": true, "validation": "structural_client_replay_required", "chapters": [], "pollen_version": 1}
 
 const SERVER := "https://home-pollen.example.test"
 const ME := "pppppppppppppppppppppp"
@@ -82,6 +95,8 @@ func _run() -> void:
 	await _test_chapter_return(again)
 	again.queue_free()
 	await _frames()
+	await _test_new_phone(viewport)
+	Connectivity.use_shared(null)
 	viewport.free()
 	await process_frame
 	Wardrobe.use_shared(null)
@@ -203,3 +218,113 @@ func _test_chapter_return(app: Node) -> void:
 	app.identity_read_state = Main.IdentityReadState.LOADED
 	_tick(app)
 	_check(_row(app) and _chip(app) != null, "Home's periodic refresh shows the row and the chip once the identity is ready")
+
+## Counts the opens Home asks for; the availability is the real one.
+class SpyWardrobe:
+	extends WardrobeFlow
+	var opened: Array[String] = []
+	func show_wardrobe(from: String = "settings") -> void:
+		if not available(): return
+		opened.append(from)
+
+## The transport of a phone with no identity: the identity call and the capabilities read answer, the rest is offline.
+class NewPhoneApi:
+	extends "res://tests/fake_rooms_api.gd"
+	var identity_answers: Array = []
+	var capabilities: Dictionary = {}
+	func request_json(method: int, path: String, body: Dictionary = {}, _still: Callable = Callable()) -> Dictionary:
+		calls.append({"method": method, "path": path, "body": body.duplicate(true)})
+		await Engine.get_main_loop().process_frame
+		if path == "/v1/identity" and not identity_answers.is_empty(): return identity_answers.pop_front()
+		if path == "/v2/capabilities" and not capabilities.is_empty(): return {"ok": true, "status": 200, "data": capabilities}
+		return {"ok": false, "status": 0, "code": "connection_interrupted", "error": "offline"}
+	func count(path: String) -> int:
+		return calls.filter(func(call: Dictionary) -> bool: return call.path == path).size()
+
+## A phone that has never made its identity, built as Main is at launch (no friend code kept).
+func _new_phone(viewport: SubViewport, identity: Array, capabilities: Dictionary) -> Node:
+	Wardrobe.use_shared(Wardrobe.new(_path("new-wardrobe")))
+	var app := Main.new()
+	app.saves = Storage.new(_path("new-saves"))
+	app.saves.data.settings.haptics = false
+	viewport.add_child(app)
+	app.set_process(false)
+	app.set_physics_process(false)
+	app.config["revenuecat_public_key"] = ""
+	var api := NewPhoneApi.new()
+	api.base_url = SERVER
+	api.player_id = ""
+	api.device_token = ""
+	api.identity_answers = identity
+	api.capabilities = capabilities
+	app.add_child(api)
+	app.api = api
+	var secrets := Secrets.new()
+	app.add_child(secrets)
+	app.secrets = secrets
+	secrets.completed.connect(app._secret_completed)
+	app.identity_loading = false
+	app.identity_read_state = Main.IdentityReadState.MISSING
+	var spy := SpyWardrobe.new()
+	spy.host = app
+	app.wardrobe_flow = spy
+	app._show_home()
+	await _frames()
+	return app
+
+func _made() -> Dictionary:
+	return {"ok": true, "status": 201, "data": {"player_id": NEW_PLAYER, "device_token": "synthetic-device-token", "recovery_code": "synthetic-recovery-code"}}
+
+func _drop(app: Node) -> void:
+	app.queue_free()
+	await _frames()
+
+## Frames until the tap's identity and first capabilities answer are through (bounded, no sleeps).
+func _settle(app: Node) -> void:
+	for _frame in range(600):
+		if not app._answer_waiting and not app._home_identity_waiting and not app.identity_busy: break
+		await process_frame
+	await _frames()
+
+func _test_new_phone(viewport: SubViewport) -> void:
+	var state: RefCounted = Connectivity.new()
+	state.force(false)
+	Connectivity.use_shared(state)
+	# Offline: the row shows greyed, a tap says why and asks nothing.
+	var app := await _new_phone(viewport, [_made()], CAPABILITIES_ON)
+	var api: NewPhoneApi = app.api
+	var row: Button = app.home_menu_view.wardrobe_button
+	_check(row.visible and OfflineHold.held(row) and row.disabled, "A new phone with no identity sees the Wardrobe row on Home, greyed offline")
+	app._open_wardrobe_from_home()
+	await _frames()
+	_check(app.toast.text == PlayerCopy.OFFLINE_NEEDS_CONNECTION and api.count("/v1/identity") == 0 and api.count("/v2/capabilities") == 0 and app.wardrobe_flow.opened.is_empty(), "A tap on it offline says why, and makes no identity and no request")
+	# Online while Home is open: the row works at once, with no restart.
+	state.force(true)
+	await _frames()
+	_check(row.visible and not OfflineHold.held(row) and not row.disabled, "Going online un-greys the row with no restart")
+	# Several quick taps: one identity, one Wardrobe.
+	for _tap in range(3): app._open_wardrobe_from_home()
+	await _settle(app)
+	_check(api.count("/v1/identity") == 1 and app.api.player_id == NEW_PLAYER, "Several taps make exactly one identity")
+	_check(app.wardrobe_flow.opened == ["home"], "and the Wardrobe opens once, from Home, after the first answer: %s" % [app.wardrobe_flow.opened])
+	_check(row.visible, "The row stays once the server says the wardrobe is on")
+	await _drop(app)
+
+	# The server says the wardrobe is off for this player: the row hides and a tap says why.
+	Wardrobe.use_shared(null)
+	app = await _new_phone(viewport, [_made()], CAPABILITIES_OFF)
+	api = app.api
+	row = app.home_menu_view.wardrobe_button
+	app._open_wardrobe_from_home()
+	await _settle(app)
+	_check(api.count("/v1/identity") == 1 and not row.visible, "The server says the wardrobe is off for a new player: the row hides")
+	_check(app.toast.text == PlayerCopy.REFUSED_UNAVAILABLE and app.wardrobe_flow.opened.is_empty(), "A tap that makes the identity and finds it off says why, and opens nothing")
+	await _drop(app)
+
+	# Too many new players at this address: the existing message, no Wardrobe.
+	app = await _new_phone(viewport, [{"ok": false, "status": 429, "code": IdentityWait.CODE, "retry_after_ms": 60000, "error": "old line"}], CAPABILITIES_ON)
+	api = app.api
+	app._open_wardrobe_from_home()
+	await _settle(app)
+	_check(api.count("/v1/identity") == 1 and app.toast.text == PlayerCopy.IDENTITY_TOO_MANY_NEW and app.wardrobe_flow.opened.is_empty(), "Too many new players says the existing message and opens nothing")
+	await _drop(app)
