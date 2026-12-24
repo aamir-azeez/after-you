@@ -54,7 +54,8 @@ const LOW := 0.16
 ## The share of a kind's footprint (extent()) that rests on the ground: a
 ## tree stands on its trunk, a lamp on its foot. A kind not named rests on
 ## the whole of it.
-const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "signpost": 0.35, "tower": 0.8, "lighthouse": 0.8, "bush": 0.8, "fern": 0.6}
+const FOOT_SHARE := {"tree": 0.25, "pine": 0.3, "lantern": 0.6, "lamp_post": 0.45, "signpost": 0.35, "tower": 0.8, "lighthouse": 0.8, "bush": 0.8, "fern": 0.6,
+	"moon_tree": 0.3, "moss_puff": 0.85, "shrooms": 0.6, "patch_rocket": 0.7, "balloon": 0.5, "whirligig": 0.4, "moon_cottage": 0.85, "parasol": 0.25, "sunflower": 0.4, "cogs": 0.5}
 ## Kinds hung on a wall or a quay face, resting on no floor.
 const HUNG := ["ivy", "shelf", "frame", "basket"]
 ## Kinds that are only light lying on whatever is under them.
@@ -169,12 +170,12 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"fishing_rod": half = Vector2(0.14, 0.46) * s; height = 0.9 * s
 		"rope_coil": radius = 0.17 * s; height = 0.08 * s
 		"light_pool": radius = float(spec.get("radius", 80)) / 100.0 * s; height = 0.0
-		"fence", "hedge", "wall", "stone_wall":
+		"fence", "hedge", "wall", "stone_wall", "star_fence":
 			var from := _point(spec.from)
 			var to := _point(spec.to)
-			var width := 0.06 if kind == "fence" else 0.36 * s if kind == "hedge" else STONE_WALL_DEPTH if kind == "stone_wall" else float(spec.get("thickness", 12)) / 100.0
+			var width := 0.1 if kind == "star_fence" else 0.06 if kind == "fence" else 0.36 * s if kind == "hedge" else STONE_WALL_DEPTH if kind == "stone_wall" else float(spec.get("thickness", 12)) / 100.0
 			var rect := Rect2(from.min(to), Vector2.ZERO).expand(from.max(to)).grow(width * 0.5)
-			var tall := 0.38 * s if kind == "fence" else 0.5 * s if kind == "hedge" else STONE_WALL_HEIGHT if kind == "stone_wall" else float(spec.get("height", 120)) / 100.0
+			var tall := 0.52 * s if kind == "star_fence" else 0.38 * s if kind == "fence" else 0.5 * s if kind == "hedge" else STONE_WALL_HEIGHT if kind == "stone_wall" else float(spec.get("height", 120)) / 100.0
 			return {"rect": rect, "height": tall, "base": float(spec.get("y", 0)) / 100.0, "flat": false}
 	if SpaceSet.has(kind):
 		var space := SpaceSet.size(spec, s)
@@ -185,9 +186,9 @@ static func extent(spec: Dictionary) -> Dictionary:
 	var footprint := Rect2(at - half, half * 2.0) if half != Vector2.ZERO else Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
 	if half != Vector2.ZERO and absf(fmod(float(spec.get("rot", 0)), 180.0)) > 45.0 and absf(fmod(float(spec.get("rot", 0)), 180.0)) < 135.0:
 		footprint = Rect2(at - Vector2(half.y, half.x), Vector2(half.y, half.x) * 2.0)
-	var base := float(spec.get("y", 0)) / 100.0 - float(BELOW.get(kind, 0.0)) * s
+	var base := float(spec.get("y", 0)) / 100.0 - float(BELOW.get(kind, SpaceSet.hangs(kind))) * s
 	if kind == "ivy": base -= float(spec.get("length", 60)) / 100.0
-	return {"rect": footprint, "height": height + float(BELOW.get(kind, 0.0)) * s, "base": base, "flat": height <= 0.02 or kind in ["ivy"], "wall": bool(spec.get("wall", false))}
+	return {"rect": footprint, "height": height + float(BELOW.get(kind, SpaceSet.hangs(kind))) * s, "base": base, "flat": height <= 0.02 or kind in ["ivy"], "wall": bool(spec.get("wall", false))}
 
 ## Expands rows into single props; every other spec passes through.
 static func expand(specs: Array) -> Array:

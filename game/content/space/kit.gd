@@ -22,12 +22,37 @@ const SOLIDS := {
 	"signpost": [[0, 0, 7, 98]],
 	"bollard": [[0, 0, 9, 14]],
 	"rocket": [[0, 0, 44, 160], [0, 0, 29, 200], [0, 0, 15, 240], [-54, 32, 12, 40], [54, 32, 12, 40]],
+	# The space scenery (presentation/kit/space_set.gd).
+	"moon_lamp": [[0, 0, 9, 150]],
+	"star_lamp": [[0, 0, 9, 78]],
+	"moon_tree": [[0, 0, 10, 76], [0, 0, 40, 152, 1]],
+	"moss_puff": [[0, 0, 28, 30]],
+	"cheese_rock": [[0, 0, 32, 46]],
+	"moon_rock": [[0, 0, 32, 38], [32, 14, 13, 17]],
+	"shrooms": [[-5, -6, 20, 42], [24, 10, 14, 27], [-27, 13, 11, 19]],
+	"patch_rocket": [[0, 0, 50, 140], [0, 0, 36, 186], [0, 0, 16, 226]],
+	"mouse_hole": [[0, 0, 28, 17]],
+	"glass_garden": [[0, 0, 52, 44], [0, 0, 38, 68], [0, 0, 18, 86]],
+	"wash_line": [[-98, 0, 7, 140], [98, 0, 7, 140]],
+	"telescope": [[0, 0, 18, 72]],
+	"quilt_basket": [[0, 0, 31, 42]],
+	"balloon": [[0, 0, 14, 16]],
+	"whirligig": [[0, 0, 9, 105]],
+	"moon_cottage": [[0, 0, 80, 92], [0, 0, 58, 116], [0, 0, 30, 136]],
+	"moon_bench": [[-34, 0, 15, 30], [0, 0, 15, 30], [34, 0, 15, 30]],
+	"teapot": [[0, 0, 21, 32]],
+	"float_rock": [[0, 0, 29, 24]],
+	"cloud": [[0, 0, 26, 25], [32, 3, 18, 17], [-31, 4, 16, 16]],
+	"parasol": [[0, 0, 9, 120], [0, 0, 74, 152, 1], [0, 0, 34, 172, 1]],
+	"sunflower": [[0, 0, 8, 80]],
+	"cogs": [[0, 0, 16, 70]],
+	"star_jar": [[0, 0, 15, 45]],
 	"glasshouse": [[0, 0, 52, 34], [0, 0, 40, 54], [0, 0, 24, 66], [0, 0, 10, 70]],
 }
 ## Lines ("from", "to"), as a row of circles: [half the width, top].
-const LINES := {"hedge": [18, 48], "stone_wall": [14, 30], "fence": [5, 37]}
+const LINES := {"hedge": [18, 48], "stone_wall": [14, 30], "fence": [5, 37], "star_fence": [5, 40]}
 ## Walked through, over or under: nothing to stand on.
-const SOFT := ["flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass"]
+const SOFT := ["flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass", "star_flowers", "crater", "moon_hen", "moth", "lantern_string", "paper_plane", "leaf_bough"]
 ## Kinds the space world builds itself (presentation/space_world.gd), listed under "space": {"builds"}.
 const BUILDS := ["rocket", "glasshouse"]
 

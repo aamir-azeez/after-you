@@ -194,7 +194,7 @@ const DEFAULT_PICKS := {
 
 ## Kinds drawn along "from" to "to" by themselves; any other kind given a line
 ## repeats along it as a row.
-const LINE_KINDS := ["fence", "hedge", "wall", "stone_wall"]
+const LINE_KINDS := ["fence", "hedge", "wall", "stone_wall", "star_fence"]
 ## The fields of a row itself; every other field of a slot line belongs to each prop in it.
 const ROW_FIELDS := ["from", "to", "count", "surface", "y", "vary"]
 ## Style fields read only when a style is laid along a line: "row_every" N
