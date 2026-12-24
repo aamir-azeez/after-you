@@ -8,6 +8,10 @@ extends RefCounted
 ## plays the scene over from its start; nothing of the prompts is recorded, saved or sent. Hard runs, replays
 ## and a finished chapter reopened later never start it by themselves.
 ##
+## A "talk" step in it is had by the level's own characters (presentation/level_talk.gd), each once until the scene has been
+## watched, however often a jump is missed. play_film() plays the same kind of scene, marked "film", as a level opens (the
+## descriptor's "opening", once on this phone) or as a picture inside a talk ({"kind": "film", "look": its name}).
+##
 ## Host (relay_preview.gd) members it uses: chapter (the descriptor),
 ## chapter_key, world, sim, overlay, hud, soundscape, settings, controls
 ## (title_font), mode, _hard_on().
@@ -25,19 +29,33 @@ var _then: Callable
 var _mode_before := ""
 var _snapshot: Dictionary = {}
 var _auto_played := false
+## The talks had in the scene so far, kept while a missed jump plays it again.
+var _told: Dictionary = {}
+## What a film hid to play, to show again.
+var _covered: Dictionary = {}
+## The level's own closing talks by the step's id: said once for good. Any other is asked for by its id.
+const CLOSING_TALKS := {"before_ending": &"before_ending", "done": &"closing"}
 
 func _init(screen: Node) -> void:
 	host = screen
+	var talk: Variant = screen.get("level_talk")
+	if talk != null and talk.has_signal("picture_due"): talk.picture_due.connect(picture)
 
 ## The chapter's scene data, or {} when it has none (or it does not load).
 func scene() -> Dictionary:
-	var name := str(host.chapter.get("ending", ""))
+	return _read(str(host.chapter.get("ending", "")))
+
+func _read(name: String) -> Dictionary:
 	if name.is_empty(): return {}
 	var path := "res://content/endings/%s.gd" % name
 	if not ResourceLoader.exists(path): return {}
 	var script: Variant = LazyScripts.fetch(path)
 	var data: Variant = script.get_script_constant_map().get("DATA", {}) if script is Script else {}
 	return data if data is Dictionary and EndingScene.check(data).is_empty() else {}
+
+## Whether the chapter's scene has the talk `id` in it, so nobody plays that before or after the scene.
+func has_talk(id: String) -> bool:
+	return scene().get("steps", []).any(func(step: Dictionary) -> bool: return step.do == "talk" and step.id == id)
 
 func level() -> String:
 	return str(host.chapter_key).get_slice("@", 0)
@@ -74,17 +92,12 @@ func play(then: Callable) -> bool:
 	var data := scene()
 	if data.is_empty(): return false
 	_snapshot = host.sim.snapshot() if host.sim != null else {}
-	var player: Node = EndingPlayer.new()
-	player.name = "EndingPlayer"
-	player.skippable = seen.seen(level())
-	player.reduced_motion = bool(host.settings.get("reduced_motion", false))
-	player.soundscape = host.soundscape
+	var player := _stage_player(seen.seen(level()))
+	player.told = _told
 	# The level's track sounds through the scene, even when it was resting between plays.
 	if is_instance_valid(host.soundscape) and host.soundscape.has_method("start_scene_music"): host.soundscape.start_scene_music(str(host.chapter_key))
 	# Its pips' steps and hops count from the scene's start, so a rewatch sounds the same.
 	if is_instance_valid(host.soundscape) and host.soundscape.has_method("restart_steps"): host.soundscape.restart_steps()
-	if is_instance_valid(host.controls) and host.controls.get("title_font") is Font: player.caption_font = host.controls.title_font
-	host.add_child(player)
 	for child: Node in host.overlay.get_children():
 		host.overlay.remove_child(child)
 		child.queue_free()
@@ -101,18 +114,113 @@ func play(then: Callable) -> bool:
 	# The level's characters may have a line in it.
 	var talk: Variant = host.get("level_talk")
 	if talk != null: player.line_due.connect(talk.scene_line)
+	player.talk_due.connect(_talk)
 	player.failed.connect(_failed, CONNECT_ONE_SHOT)
 	return true
+
+func _stage_player(skippable: bool) -> Node:
+	var player: Node = EndingPlayer.new()
+	player.name = "EndingPlayer"
+	player.skippable = skippable
+	player.reduced_motion = bool(host.settings.get("reduced_motion", false))
+	player.soundscape = host.soundscape
+	if is_instance_valid(host.controls) and host.controls.get("title_font") is Font: player.caption_font = host.controls.title_font
+	host.add_child(player)
+	return player
+
+## A "talk" step: the level's talk with that id, then the scene goes on. A scene watched before has it again.
+func _talk(id: String, then: Callable) -> void:
+	var talk: Variant = host.get("level_talk")
+	if talk == null or talk.talking():
+		then.call()
+		return
+	var closing: StringName = &"" if _player.skippable else CLOSING_TALKS.get(id, &"")
+	if closing != &"" and talk.has_method(closing): talk.call(closing, then)
+	elif talk.has_method("tell"): talk.tell(id, then)
+	else: then.call()
+
+# --- Films -----------------------------------------------------------------
+
+## Whether the shown stage starts with the chapter's opening film: its first stage's first turn, once on this phone.
+func opens() -> bool:
+	if str(host.chapter.get("opening", "")).is_empty() or host._hard_on() or int(host.checkpoint.get("stage_index", -1)) != 0: return false
+	if not host.journey.draft().is_empty() or seen.seen(level() + OPENING): return false
+	if host.online_session == null: return host.role == "a"
+	return not host.journey.has_method("open_turns") or int(host.journey.open_turns().get("turn", 1)) <= 2
+
+const OPENING := ":opening"
+
+func opening(then: Callable) -> void:
+	# Counted before it plays, so one that can't play never holds the level up again.
+	seen.mark(level() + OPENING)
+	if not play_film(str(host.chapter.opening), then): then.call()
+
+## A talk's picture (level_talk.gd picture_due): taken when it is a film, and `done` is called after it.
+func picture(look: Variant, done: Callable, taken: Array) -> void:
+	if look is Dictionary and str(look.get("kind", "")) == "film" and play_film(str(look.get("look", "")), done): taken[0] = true
+
+## Plays the film content/endings/<name>.gd over what is shown, always skippable, and puts everything back as it was before
+## `then`. False (and `then` is not called) when there is no such film.
+func play_film(name: String, then: Callable) -> bool:
+	if playing() or not is_instance_valid(host.world): return false
+	var data := _read(name)
+	if not bool(data.get("film", false)): return false
+	var player := _stage_player(true)
+	_cover()
+	if not player.start(host.world, data, host.sim.snapshot() if host.sim != null else {}, host.overlay):
+		player.queue_free()
+		_uncover()
+		return false
+	_player = player
+	_then = then
+	_mode_before = host.mode
+	host.mode = MODE
+	var talk: Variant = host.get("level_talk")
+	if talk != null: player.line_due.connect(talk.scene_line)
+	player.finished.connect(_film_over, CONNECT_ONE_SHOT)
+	return true
+
+func _film_over(_watched: bool) -> void:
+	_player.queue_free()
+	_player = null
+	host.mode = _mode_before
+	_uncover()
+	var then := _then
+	_then = Callable()
+	if then.is_valid(): then.call()
+
+## Everything over the world is put by for a film: the HUD, the cards, a talk's words and its hold on who looks where.
+func _cover() -> void:
+	_covered = {"hud": host.hud.visible, "overlay": host.overlay.visible, "cards": host.overlay.get_children().filter(func(card: Node) -> bool: return card is CanvasItem and card.visible)}
+	for card: CanvasItem in _covered.cards: card.visible = false
+	host.hud.visible = false
+	host.overlay.visible = true
+	_hold_talk(true)
+
+func _uncover() -> void:
+	for card: Variant in _covered.cards:
+		if is_instance_valid(card): card.visible = true
+	host.hud.visible = _covered.hud
+	host.overlay.visible = _covered.overlay
+	_covered = {}
+	_hold_talk(false)
+
+func _hold_talk(held: bool) -> void:
+	var talk: Variant = host.get("level_talk")
+	if talk == null or not talk.talking(): return
+	if is_instance_valid(talk.get("view")): talk.view.hold(held)
+	if is_instance_valid(talk.get("shot")): talk.shot.set_process(not held)
 
 ## Back during the scene: ends it where it is (a first viewing is not marked
 ## seen, so it stays a must-watch). True when a scene was playing.
 func back() -> bool:
-	if not playing(): return false
+	if not playing() or _player.talking(): return false
 	_player.stop()
 	return true
 
 func _finished(watched: bool) -> void:
 	if watched: seen.mark(level())
+	_told = {}
 	_hand_back()
 	var then := _then
 	_then = Callable()

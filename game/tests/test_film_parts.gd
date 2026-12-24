@@ -1,0 +1,470 @@
+extends SceneTree
+## The film parts of an ending (services/ending_scene.gd "actor", "hurrah", "talk" and "film"), in Pip School's own world, which
+## has a character standing in it: each step at its start, its middle, its end and skipped; what it refuses; a thing handed from a
+## character to a pip; the hurrah the same on a scene's clock and in play, with every hat and back item; a talk the scene
+## waits for, with a stand-in for the talk player; and a film played over a talk or as a level opens, that leaves all as it was.
+const EndingScene = preload("res://services/ending_scene.gd")
+const EndingPlayer = preload("res://presentation/ending_player.gd")
+const EndingFlow = preload("res://presentation/ending_flow.gd")
+const EndingSeen = preload("res://services/ending_seen.gd")
+const AbilityTurn = preload("res://presentation/ability_turn.gd")
+const AbilityCatalog = preload("res://services/ability_catalog.gd")
+const Spirit = preload("res://presentation/spirit_visual.gd")
+const Outfit = preload("res://services/outfit.gd")
+const Cosmetics = preload("res://services/cosmetic_catalog.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const Simulation = preload("res://core/journey/simulation.gd")
+const Catalog = preload("res://core/journey/stage_catalog.gd")
+const KEY := "pip-school@1"
+const FRAME := 1.0 / 30.0
+const CAST := {"holds": "", "fallback": "p0"}
+const PROPS := {
+	"elder": {"shape": "placed", "talker": "elder"},
+	"guest": {"shape": "actor", "character": "elder", "at": [2, 0, 0], "rot": [0, 90, 0], "shown": false},
+	"book": {"shape": "item", "style": "pipsport", "at": [0, 0.4, 1]},
+}
+const HURRAH := {"cast": CAST, "bars": false, "props": PROPS, "steps": [{"do": "hurrah", "who": "carrier", "item": "book", "for": 1.6}, {"do": "wait", "time": 2.0}]}
+
+var checks := 0
+var failures := 0
+var directory := ""
+
+## The talk player as the scene sees it: a talk starts by its id and `then` comes once, when it ends or is skipped.
+class Talk extends RefCounted:
+	signal picture_due(look: Variant, done: Callable, taken: Array)
+	var asked: Array = []
+	var then := Callable()
+	var view: Object = null
+	var shot: Object = null
+	func talking() -> bool: return then.is_valid()
+	func scene_line(_id: String) -> void: pass
+	func tell(id: String, go_on: Callable) -> void:
+		asked.append(id)
+		then = go_on
+	func closing(go_on: Callable) -> void: tell("closing", go_on)
+	func over() -> void:
+		var go_on := then
+		then = Callable()
+		go_on.call()
+
+class Draft extends RefCounted:
+	var held := {}
+	func draft() -> Dictionary: return held
+
+class Host extends Node:
+	var chapter := {}
+	var chapter_key := KEY
+	var world: Node3D
+	var sim: RefCounted
+	var overlay := Control.new()
+	var hud := Control.new()
+	var soundscape: Node = null
+	var settings := {"reduced_motion": false}
+	var controls: Node = null
+	var mode := "ready"
+	var online_session: RefCounted = null
+	var role := "a"
+	var checkpoint := {"stage_index": 0}
+	var journey := Draft.new()
+	var level_talk := Talk.new()
+	var again := Callable()
+	func _hard_on() -> bool: return false
+	func show_ending_fall(_slot: String, retry: Callable) -> void: again = retry
+
+## A film of its own, not one of the game's files.
+class Flow extends EndingFlow:
+	var films := {}
+	func _read(name: String) -> Dictionary: return films.get(name, {})
+
+## A talk's own camera, as presentation/talk/talk_camera.gd has it.
+class Lens extends Camera3D:
+	var now := {"tall": 1.0}
+	var went: Array = []
+	func of_ortho(own: Camera3D) -> Dictionary: return {"tall": own.size}
+	func cut(state: Dictionary) -> void: now = state
+	func go(state: Dictionary, _seconds: float) -> void: went.append(state)
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+func _run() -> void:
+	root.size = Vector2i(1280, 720)
+	directory = "user://film-parts-%s" % Crypto.new().generate_random_bytes(8).hex_encode()
+	DirAccess.make_dir_recursive_absolute(directory)
+	_refusals()
+	_paths()
+	_hands()
+	var setup := _world()
+	_actors(setup)
+	_hurrah(setup)
+	_in_play()
+	_every_look()
+	_talks(setup)
+	await _flows(setup)
+	await _films(setup)
+	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
+	DirAccess.remove_absolute(directory)
+	print("FILM PARTS: %d checks, %d failures" % [checks, failures])
+	quit(1 if failures else 0)
+
+func _check(condition: bool, message: String) -> void:
+	checks += 1
+	if condition: return
+	failures += 1
+	printerr("FAIL: %s" % message)
+
+func _data(steps: Array, more: Dictionary = {}) -> Dictionary:
+	return {"cast": CAST, "bars": false, "props": PROPS, "steps": steps}.merged(more, true)
+
+func _at() -> Dictionary:
+	return {"carrier": Vector3(1, 0, 0), "other": Vector3(-1, 0, 0), "origin": Vector3(10, 0, 0), "camera": Vector3.ZERO, "camera_size": 12.0,
+		"stands": {"elder": {"at": Vector3(12, 0.5, 3), "yaw": PI / 2.0}}}
+
+func _refusals() -> void:
+	for steps: Array in [
+		[{"do": "actor", "id": "book", "to": [0, 0, 0]}], [{"do": "actor", "id": "nobody"}], [{"do": "actor", "id": "elder", "gait": "swim"}],
+		[{"do": "actor", "id": "elder", "path": [[0, 0]]}], [{"do": "actor", "id": "elder", "speed": 0}], [{"do": "actor", "id": "elder", "toward": "door"}],
+		[{"do": "hurrah"}], [{"do": "hurrah", "who": "elder"}], [{"do": "hurrah", "who": "both", "item": "book"}], [{"do": "hurrah", "who": "other", "item": "hat"}],
+		[{"do": "talk"}], [{"do": "prop", "id": "book", "follow": "nobody"}],
+	]: _check(not EndingScene.check(_data(steps + [{"do": "wait", "time": 1.0}])).is_empty(), "Refused: %s" % str(steps[0]))
+	_check(not EndingScene.check(_data([{"do": "wait", "time": 1.0}], {"props": {"a": {"shape": "actor", "character": "nobody"}}})).is_empty(), "A character needs its model")
+	var walk := {"do": "walk", "who": "carrier", "to": [3, 0, 0]}
+	_check(EndingScene.check(_data([walk, {"do": "walk", "who": "carrier", "to": "home"}], {"film": true})).is_empty(), "A film with both pips home again is fine")
+	_check(not EndingScene.check(_data([walk], {"film": true})).is_empty(), "A film may not leave a pip somewhere else")
+	_check(not EndingScene.check(_data([{"do": "tint", "color": "000000", "alpha": 1.0, "time": 0.5}], {"film": true})).is_empty(), "A film may not leave the screen dark")
+
+## The timeline alone: a character goes along its path in the scene's metres, at its gait's pace, facing where it goes.
+func _paths() -> void:
+	var run := {"do": "actor", "id": "elder", "path": [[2, 0.5, 5], [4, 0.5, 5]], "gait": "run", "clip": "wave", "for": 1.0, "toward": [4, 0.5, 9]}
+	var film := EndingScene.compile(_data([run, {"do": "mark", "id": "there"}]), _at())
+	var pace: float = EndingScene.GAITS.run.speed
+	_check(is_equal_approx(film.marks.there, 4.0 / pace), "It takes as long as the way takes")
+	_check(EndingScene.stands_at(film, "elder", 0.0).is_equal_approx(Vector3(12, 0.5, 3)), "It sets off from where it stands")
+	_check(EndingScene.stands_at(film, "elder", 1.0 / pace).is_equal_approx(Vector3(12, 0.5, 4)), "A metre on after a metre's time")
+	_check(EndingScene.stands_at(film, "elder", 3.0 / pace).is_equal_approx(Vector3(13, 0.5, 5)), "Then along the next leg")
+	_check(EndingScene.stands_at(film, "elder", film.duration).is_equal_approx(Vector3(14, 0.5, 5)), "And there at the end")
+	var prop: Dictionary = film.props.elder
+	for row: Array in [[0.0, PI / 2.0], [1.0 / pace, 0.0], [3.5 / pace, PI / 2.0], [film.duration, 0.0]]:
+		_check(absf(angle_difference(EndingScene._faces(prop, row[0]), row[1])) < 0.02, "At %.2f s it faces %.2f, not %.2f" % [row[0], row[1], EndingScene._faces(prop, row[0])])
+	_check(EndingScene.state(film, 1.0).props.elder.act.clips == ["run", "walk"] and EndingScene.state(film, film.marks.there + 0.5).props.elder.act.clips == ["wave"] and EndingScene.state(film, film.duration).props.elder.act == null, "It runs, waves there, and is done")
+	var climb := EndingScene.compile(_data([{"do": "actor", "id": "elder", "to": [2, 2.5, 3], "gait": "climb"}]), _at())
+	_check(is_zero_approx(EndingScene._yaw(climb.props.elder, climb.duration)), "Straight up it keeps facing the ladder")
+	var come := EndingScene.compile(_data([{"do": "actor", "id": "guest", "arrive": true, "to": [4, 0, 0]}, {"do": "wait", "time": 1.0}, {"do": "actor", "id": "guest", "to": [2, 0, 0], "leave": true, "together": true}, {"do": "wait", "time": 3.0}]), _at())
+	var first: Dictionary = EndingScene.state(come, 0.0).props.guest
+	var last: Dictionary = EndingScene.state(come, come.duration).props.guest
+	_check(first.shown and is_zero_approx(first.alpha) and is_equal_approx(EndingScene.state(come, 1.5).props.guest.alpha, 1.0) and not last.shown and is_zero_approx(last.alpha), "It fades in as it comes and out as it leaves")
+
+## A thing changes hands: with the character, over to the pip in a curve, and never a jump on the way.
+func _hands() -> void:
+	var data := _data([{"do": "prop", "id": "book", "follow": "elder", "hold": [0, 0.5, 0.3]}, {"do": "actor", "id": "elder", "to": [2, 0.5, 5]}, {"do": "mark", "id": "give"},
+		{"do": "prop", "id": "book", "follow": "carrier", "time": 0.6, "arc": 0.2}, {"do": "wait", "time": 1.0}, {"do": "actor", "id": "elder", "toward": [9, 0, 5]}, {"do": "wait", "time": 1.0}])
+	_check(EndingScene.check(data).is_empty(), "A character may hold a thing")
+	var film := EndingScene.compile(data, _at())
+	var give: float = film.marks.give
+	_check(EndingScene.prop_position(film, "book", 0.0).is_equal_approx(Vector3(12.3, 1.0, 3)), "In its hands, ahead of it")
+	_check(EndingScene.prop_position(film, "book", give).is_equal_approx(Vector3(12, 1.0, 5.3)), "Still there where it has walked")
+	_check(EndingScene.prop_position(film, "book", give + 0.6).is_equal_approx(Vector3(1, EndingScene.FOLLOW_LIFT, 0)), "Then over the pip's head")
+	var most := 0.0
+	var t := give - 0.1
+	while t < give + 0.8:
+		most = maxf(most, EndingScene.prop_position(film, "book", t).distance_to(EndingScene.prop_position(film, "book", t + 0.01)))
+		t += 0.01
+	_check(most < 0.5, "It is never in two places from one moment to the next (%.2f m)" % most)
+	var turned := float(EndingScene.state(film, give + 0.8).props.book.spin)
+	_check(absf(turned) > 1.0 and is_equal_approx(turned, float(EndingScene.state(film, film.duration).props.book.spin)), "It turned with the character while that one had it, and not after")
+
+func _world() -> Dictionary:
+	var level := Registry.definition(KEY)
+	var world: Node3D = Registry.world_script(KEY).new()
+	root.add_child(world)
+	world.load_level(level)
+	var stage: Dictionary = level.stages[0]
+	world.show_stage(stage)
+	var checkpoint := Catalog.initial_checkpoint(level)
+	world.present_history(checkpoint)
+	var sim := Simulation.new()
+	_check(sim.reset(level, str(stage.id), checkpoint), "Pip School's first stage starts for the films' world")
+	world.present(sim.snapshot(), true)
+	world.set_process(false)
+	_check(world.talkers.has("elder"), "Elder Cane stands in it")
+	return {"world": world, "sim": sim}
+
+func _player(setup: Dictionary, data: Dictionary, reduced := false, overlay: Control = null) -> Node:
+	var player: Node = EndingPlayer.new()
+	player.skippable = true
+	player.reduced_motion = reduced
+	root.add_child(player)
+	player.set_process(false)
+	_check(player.start(setup.world, data, setup.sim.snapshot(), overlay), "The scene starts")
+	return player
+
+func _done(setup: Dictionary, player: Node) -> void:
+	player.free()
+	setup.world.present(setup.sim.snapshot(), true)
+
+## What a player sees of the pips, the characters and the book.
+func _seen(setup: Dictionary, player: Node) -> Array:
+	var found: Array = []
+	for node: Node3D in setup.world.actors.values() + player._placed.values() + player._props.values(): found.append([node.global_position.snappedf(0.001), node.visible])
+	for role: String in EndingScene.ROLES: found.append(snappedf(wrapf(setup.world.actors[player.slots[role]].facing_target, -PI, PI), 0.001))
+	for node: Node3D in player._placed.values(): found.append(snappedf(wrapf(node.rotation.y, -PI, PI), 0.001))
+	return found
+
+func _play_to(player: Node, t: float, step: float = FRAME) -> void:
+	while player.playing and player.t < t - 0.0001: player.advance(minf(step, t - player.t))
+
+## In the world: walked there or skipped there, everyone is in the same place, facing the same way.
+func _actors(setup: Dictionary) -> void:
+	var elder: Node3D = setup.world.talkers.elder
+	var stood := elder.transform
+	var data := _data([
+		{"do": "walk", "who": "other", "to": [1.0, 0, 1.0], "together": true},
+		{"do": "actor", "id": "guest", "arrive": true, "path": [[2, 0, 1], [3, 0, 1]], "together": true},
+		{"do": "actor", "id": "elder", "to": [1.5, 0, 0.5], "parts": {"Cane": false}},
+		{"do": "actor", "id": "guest", "to": [2, 0, 0], "gait": "run", "leave": true},
+		{"do": "actor", "id": "elder", "clip": "wave", "for": 1.0, "toward": "carrier"},
+		{"do": "wait", "time": 1.2},
+	])
+	for reduced: bool in [false, true]:
+		var ends: Array = []
+		for step: float in [FRAME, 0.041, 0.0]:
+			var player := _player(setup, data, reduced)
+			var guest: Node3D = player._placed.guest
+			_check(not guest.visible or player._item_fades.has("guest"), "Whoever arrives is not there before")
+			var length: float = player.duration()
+			if step > 0.0:
+				_play_to(player, length * 0.4, step)
+				_check(guest.visible and elder._clip == "walk", "Elder walks and the guest is here (%s)" % elder._clip)
+				_play_to(player, length - 0.0002, step)
+			player.t = length
+			player._turned.clear()
+			player._apply(EndingScene.state(player.compiled, length), 0.0 if step == 0.0 else 0.0001, step == 0.0)
+			ends.append(_seen(setup, player))
+			_check(not elder.find_child("Cane", true, false).visible and elder._clip == "idle", "His cane is put away and he stands still at the end")
+			elder.show_parts({"Cane": true})
+			_check(not guest.visible, "The guest has left")
+			_done(setup, player)
+			_check(setup.world.talkers.size() == 1 and elder.position.is_equal_approx(stood.origin) and elder.visible, "Elder is back where the level has him, and nobody else")
+		_check(ends[0] == ends[1] and ends[0] == ends[2], "The last frame is one frame, however it is reached: %s" % str(ends))
+
+func _hurrah(setup: Dictionary) -> void:
+	var pip: Node3D = setup.world.actors.p0
+	var player := _player(setup, HURRAH)
+	var book: Node3D = player._props.book
+	_check(pip.hurrah_pose().x == 0.0, "Its arms are down as it begins")
+	var rest: float = pip.facing.position.y
+	_play_to(player, 0.27)
+	_check(pip._arms.size() == 2 and pip._arms[0].visible and pip.hurrah_pose().x > 0.99 and pip.facing.position.y > rest + 0.1, "Both arms are up and it is off the ground")
+	_play_to(player, 1.0)
+	var over: Vector3 = setup.world.to_global(pip.position + pip.carry_anchor_position())
+	_check(absf(book.global_position.x - over.x) < 0.2 and absf(book.global_position.y - over.y) < 0.35 and book.global_position.y > pip.global_position.y + 0.9, "The book is held up over its head")
+	var up: float = pip.carry_anchor_position().y
+	pip.set_hurrah(-1.0, 1.6, true)
+	_check(up - pip.carry_anchor_position().y > Spirit.HURRAH_REACH * 0.8, "Higher than it carries it")
+	_play_to(player, 1.7)
+	_check(not pip._arms[0].visible and not pip._arms[1].visible and not pip.hurrahing(), "And the arms are gone after it")
+	_done(setup, player)
+	# Skipped into the middle of one, the arms are up.
+	var held := HURRAH.duplicate(true)
+	held.steps = [{"do": "wait", "time": 0.5}, {"do": "hurrah", "who": "both", "for": 9.0}, {"do": "wait", "time": 1.0}]
+	held.steps[1].erase("item")
+	player = _player(setup, held)
+	player.t = 1.5
+	player.compiled.duration = 1.5
+	player._apply(EndingScene.state(player.compiled, 1.5), 0.0, true)
+	var still: Vector3 = pip.hurrah_pose()
+	_check(still.x == 1.0 and pip._arms[0].visible and setup.world.actors.p1._arms[1].visible, "A scene that ends in a hurrah ends in it when skipped too")
+	_done(setup, player)
+	player = _player(setup, HURRAH, true)
+	_play_to(player, 0.3)
+	_check(pip.hurrah_pose() == Vector3(1, 0, 0) and is_zero_approx(pip.facing.position.y), "Reduce motion holds it up and stays on the ground")
+	_done(setup, player)
+
+## In play the pip's own clock runs it, the same shape at every frame rate; the event of a back item starts it.
+func _in_play() -> void:
+	for step: float in [1.0 / 30.0, 1.0 / 60.0]:
+		var pip: Node3D = Spirit.new()
+		root.add_child(pip)
+		pip.play_hurrah()
+		var other: Node3D = Spirit.new()
+		root.add_child(other)
+		for frame: int in range(roundi(0.8 / step)): pip.advance_motion(Vector3.ZERO, step, false)
+		other.set_hurrah(0.8)
+		_check(pip.hurrah_pose().is_equal_approx(other.hurrah_pose()) and pip.expression_target() == &"yay", "On its own clock it stands as on a scene's")
+		for frame: int in range(roundi(1.0 / step)): pip.advance_motion(Vector3.ZERO, step, false)
+		_check(not pip.hurrahing() and pip.expression_target() != &"yay", "It is over by itself")
+		pip.free()
+		other.free()
+	var host := Host.new()
+	host.world = _Actors.new()
+	host.world.actors = {"p0": Spirit.new(), "p1": Spirit.new()}
+	for pip: Node3D in host.world.actors.values(): host.world.add_child(pip)
+	root.add_child(host.world)
+	host.sim = RefCounted.new()
+	var turn: RefCounted = AbilityTurn.new(host)
+	turn.ability_effects({"events": ["caught:p1:2", "hurrah:p1"]}, {"p0": Vector3.ZERO})
+	_check(host.world.actors.p1.hurrahing() and not host.world.actors.p0.hurrahing(), "A catch's hurrah is that pip's")
+	host.world.free()
+	_free_host(host)
+
+class _Actors extends Node3D:
+	var actors := {}
+
+func _free_host(host: Host) -> void:
+	for part: Control in [host.overlay, host.hud]:
+		if is_instance_valid(part) and part.get_parent() == null: part.free()
+	host.free()
+
+## Every hat and every back item: the arms are there, in the look of the body, and the outfit comes off clean after.
+func _every_look() -> void:
+	var looks: Array = [{}]
+	for id: String in Cosmetics.ids():
+		if Cosmetics.slot(id) in ["hat", "body"]: looks.append(Outfit.of(id, true))
+	for ability: String in AbilityCatalog.ids(): looks.append({Outfit.BACK: Outfit.back_of(ability, 3)})
+	var pip: Node3D = Spirit.new()
+	root.add_child(pip)
+	Outfit.show_unreleased = true
+	var bad: Array = []
+	for look: Dictionary in looks:
+		pip.wear(look)
+		pip.set_hurrah(1.0, 1.6, true)
+		if pip._arms.size() != 2 or not pip._arms[0].visible or pip._arms[0].material_override != pip.torso.material_override: bad.append(look)
+		pip.set_hurrah(-1.0, 1.6, true)
+		if pip._arms[0].visible: bad.append(look)
+	Outfit.show_unreleased = false
+	_check(looks.size() > 12 and bad.is_empty(), "%d looks do the hurrah, all but %s" % [looks.size(), str(bad)])
+	pip.free()
+
+## The scene waits for a talk with its clock still, and goes on once.
+func _talks(setup: Dictionary) -> void:
+	var data := _data([{"do": "wait", "time": 0.5}, {"do": "talk", "id": "desk"}, {"do": "hurrah", "who": "other"}, {"do": "wait", "time": 0.5}])
+	var player := _player(setup, data)
+	_play_to(player, 1.0)
+	_check(not player.talking(), "With nobody to talk it goes straight on")
+	_done(setup, player)
+	var parent := Control.new()
+	var overlay := Control.new()
+	parent.add_child(overlay)
+	root.add_child(parent)
+	player = _player(setup, data, false, overlay)
+	var due: Array = []
+	player.talk_due.connect(func(id: String, then: Callable) -> void: due.append([id, then]))
+	for frame: int in range(60): player.advance(FRAME)
+	_check(due.size() == 1 and due[0][0] == "desk" and player.talking() and is_equal_approx(player.t, 0.5), "It stops where the talk is and asks for it once")
+	_check(not setup.world.actors[player.slots.other].hurrahing(), "Nothing after the talk has begun")
+	_check(player._layer.get_parent() == parent and player._layer.get_index() < overlay.get_index() and player._layer.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Its bars lie under the talk and take no touch")
+	_check(not player.skip() and player.playing, "The talk's own Skip is the only one meanwhile")
+	due[0][1].call()
+	due[0][1].call()
+	_check(not player.talking() and player._layer.get_parent() == overlay, "The talk over, it goes on")
+	player.advance(0.1)
+	_check(setup.world.actors[player.slots.other].hurrahing() and due.size() == 1, "With what comes next, and the talk is not had again")
+	player.skip()
+	due[0][1].call()
+	_check(not player.playing, "A late answer changes nothing")
+	_done(setup, player)
+	player = _player(setup, data)
+	player.talk_due.connect(func(_id: String, then: Callable) -> void: then.call())
+	_play_to(player, 0.9)
+	_check(player.t > 0.8 and not player.talking(), "A talk that is over at once holds nothing up")
+	_done(setup, player)
+	parent.free()
+
+func _host(setup: Dictionary) -> Host:
+	var host := Host.new()
+	host.world = setup.world
+	host.sim = setup.sim
+	root.add_child(host)
+	host.add_child(host.hud)
+	host.add_child(host.overlay)
+	return host
+
+func _flow(host: Host) -> Flow:
+	var flow := Flow.new(host)
+	flow.seen = EndingSeen.new(directory.path_join("seen-%d.json" % checks))
+	return flow
+
+func _pass_time(flow: Flow, seconds: float) -> void:
+	var left := seconds
+	while left > 0.0 and flow.playing():
+		flow._player.set_process(false)
+		flow._player.advance(FRAME)
+		left -= FRAME
+
+## On the chapter's screen: a missed jump plays the scene again without the talk; watched again it is all there.
+func _flows(setup: Dictionary) -> void:
+	var host := _host(setup)
+	host.chapter = {"ending": "jump"}
+	var flow := _flow(host)
+	flow.films.jump = _data([{"do": "talk", "id": "desk"}, {"do": "talk", "id": "done"}, {"do": "wait", "time": 0.2}, {"do": "hold", "id": "leap", "window": 0.5, "miss": "miss"},
+		{"do": "wait", "time": 0.2}, {"do": "stop"}, {"do": "mark", "id": "miss"}, {"do": "wait", "time": 0.2}, {"do": "fail"}])
+	_check(EndingScene.check(flow.films.jump).is_empty() and flow.has_talk("desk") and not flow.has_talk("open"), "The scene says which talks it has")
+	var over: Array = []
+	_check(flow.play(func() -> void: over.append(true)), "It plays")
+	_pass_time(flow, 0.2)
+	_check(host.level_talk.asked == ["desk"] and not flow.back() and flow.playing(), "Back during the talk is the talk's")
+	host.level_talk.over()
+	_pass_time(flow, 0.2)
+	_check(host.level_talk.asked == ["desk", "closing"], "The level's closing talk is asked for as that")
+	host.level_talk.over()
+	_pass_time(flow, 3.0)
+	_check(host.again.is_valid() and not flow.playing(), "The jump is missed")
+	host.again.call()
+	_pass_time(flow, 0.35)
+	_check(host.level_talk.asked.size() == 2 and flow._player.holding(), "Played again it goes to the jump without the talk")
+	flow._player.answer()
+	_pass_time(flow, 1.0)
+	_check(over.size() == 1 and flow.seen.seen("pip-school"), "Then it is watched")
+	flow.play(func() -> void: pass)
+	_pass_time(flow, 0.2)
+	_check(host.level_talk.asked == ["desk", "closing", "desk"], "Watched once more, it has its talk")
+	host.level_talk.over()
+	flow._player.skip()
+	await process_frame
+	_free_host(host)
+
+## A film: over a talk as its picture, and once as the level opens; the camera and everything else is back after.
+func _films(setup: Dictionary) -> void:
+	var host := _host(setup)
+	host.chapter = {"opening": "wave"}
+	var flow := _flow(host)
+	flow.films.wave = _data([{"do": "camera", "who": "other", "size": 3.0, "time": 0.4}, {"do": "actor", "id": "elder", "clip": "wave", "for": 0.8}, {"do": "wait", "time": 0.8}], {"film": true})
+	_check(EndingScene.check(flow.films.wave).is_empty(), "The film is a good one: %s" % EndingScene.check(flow.films.wave))
+	var card := Control.new()
+	host.overlay.add_child(card)
+	host.hud.visible = false
+	var camera: Camera3D = setup.world.camera
+	var was := [camera.transform, camera.size]
+	var over: Array = []
+	_check(flow.opens(), "The level opens with it")
+	flow.opening(func() -> void: over.append("open"))
+	_check(flow.playing() and flow._player.skippable and not card.visible and host.mode == EndingFlow.MODE, "It plays with Skip, the cards put by")
+	_pass_time(flow, 0.6)
+	_check(not is_equal_approx(camera.size, was[1]), "The camera has gone closer")
+	var before: float = flow._player.duration()
+	var last := EndingScene.state(flow._player.compiled, before)
+	_check(is_equal_approx(last.camera.size, flow._player.compiled.camera.start_size) and last.camera.center.is_equal_approx(flow._player.compiled.camera.start), "It goes back by itself")
+	_pass_time(flow, 5.0)
+	_check(over == ["open"] and card.visible and host.mode == "ready" and not host.hud.visible and camera.transform.is_equal_approx(was[0]) and is_equal_approx(camera.size, was[1]), "And all is as it was")
+	_check(not flow.opens(), "Once on this phone")
+	# As a talk's picture, from the talk's own camera and back to it.
+	var lens := Lens.new()
+	setup.world.add_child(lens)
+	lens.current = true
+	host.mode = "talk"
+	host.level_talk.then = func() -> void: pass
+	var taken := [false]
+	host.level_talk.picture_due.emit("bell.3", func() -> void: over.append("no"), taken)
+	host.level_talk.picture_due.emit({"kind": "window", "look": "wave"}, func() -> void: over.append("no"), taken)
+	_check(not taken[0] and not flow.playing(), "Any other picture is somebody else's")
+	host.level_talk.picture_due.emit({"kind": "film", "look": "wave"}, func() -> void: over.append("picture"), taken)
+	_check(taken[0] and flow.playing() and lens.current and lens.went.size() == 1, "A film is taken, and the talk's camera goes to the level's")
+	_pass_time(flow, EndingPlayer.GLIDE + 0.1)
+	_check(camera.current and flow._player.t < 0.2, "Only then it starts")
+	flow._player.skip()
+	_check(over == ["open", "picture"] and lens.current and lens.went.size() == 2 and lens.went[1] == {"tall": 1.0} and host.mode == "talk", "Skipped, the talk has its camera and its turn back")
+	lens.current = false
+	lens.free()
+	camera.current = true
+	await process_frame
+	_free_host(host)

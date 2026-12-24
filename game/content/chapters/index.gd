@@ -158,6 +158,8 @@ const OPTIONAL := {
 	## format is in services/ending_scene.gd), played in this world after its
 	## last turn (presentation/ending_flow.gd). "" for none.
 	"ending": "",
+	## A short film the chapter opens with, once on a phone, before anyone talks: a file name there too, marked "film". "" for none.
+	"opening": "",
 }
 ## The turn lengths a chapter has while it is built (scripts/new_chapter.py
 ## writes them into a new journey definition and every new version, all on
