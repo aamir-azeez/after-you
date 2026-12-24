@@ -3,6 +3,7 @@ extends SceneTree
 ## replays exactly, everything solid is stood on where it is drawn, and no jump skips a crossing or reaches the goal alone
 ## (tests/space/reach.gd). SPACE_LEVEL=3 in the environment checks slot 3 only.
 const Space = preload("res://content/space/levels.gd")
+const EndingScene = preload("res://services/ending_scene.gd")
 const Kit = preload("res://content/space/kit.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
@@ -29,6 +30,8 @@ static func wanted() -> Array[String]:
 func _run() -> void:
 	Registry.new_runs_bonk = true # A level of now, not a recorded one (tests/recorded_rules.gd).
 	for key: String in wanted():
+		var scene: Variant = Space.file(key).get_script_constant_map().get("ENDING", {})
+		if scene is Dictionary and not scene.is_empty(): _check(EndingScene.check(scene).is_empty(), "%s has a last scene that plays: %s" % [key, EndingScene.check(scene)])
 		_key = key
 		print("  %s %s" % [key, Space._own(key, "TITLE", "")])
 		if _sound(key):
