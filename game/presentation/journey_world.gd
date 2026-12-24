@@ -228,9 +228,10 @@ func _build_selector(control: Dictionary) -> void:
 	_physical_levers[control.id].name = "RouteSwitch_"+str(control.id)
 	bubble.set_anchor(_knob_top(str(control.id)))
 
-## An ending scene puts the selectors' bubbles away while it plays and brings back the ones it hid.
+## An ending scene puts the selectors' bubbles and the goal's sign away while it plays and brings back the ones it hid.
 var _quiet_bubbles: Array[Node3D] = []
 func set_ending_quiet(quiet: bool) -> void:
+	if _goal_piece != null and is_instance_valid(_goal_piece.needs.sign_root): _goal_piece.needs.sign_root.visible = not quiet
 	if quiet:
 		for id: String in _journey_switches:
 			var bubble: Node3D = _journey_switches[id].bubble

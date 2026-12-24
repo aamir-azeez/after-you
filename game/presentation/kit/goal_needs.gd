@@ -61,6 +61,8 @@ const POST := 0.035
 
 ## Per need: {term, disc (the token that lights), icon, tick, met}.
 var needs: Array[Dictionary] = []
+## The whole sign, null when the goal waits for nothing more.
+var sign_root: Node3D
 var _stage: Dictionary = {}
 var _open := false
 var _piece_style := Callable()
@@ -94,7 +96,8 @@ func build(stage: Dictionary, root: Node3D, at: Vector3, post: bool, item_style:
 	var list := terms(stage.get("goal_policy", {}).get("when", {}))
 	if list.is_empty(): return
 	var facing := ViewFit.CAMERA_FROM.normalized()
-	var sign := Node3D.new()
+	sign_root = Node3D.new()
+	var sign := sign_root
 	sign.name = "GoalNeedSign"
 	sign.position = at
 	sign.rotation.y = atan2(facing.x, facing.z)

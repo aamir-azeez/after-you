@@ -7,6 +7,7 @@ extends Node3D
 const SpiritFace = preload("res://presentation/spirit_face.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FOLDER := "res://assets/characters/"
 ## How a talk file's mood is acted: the clip, when it is not the mood's own name.
 const CLIPS := {"normal": "talk", "": "talk"}
@@ -44,7 +45,7 @@ func setup(id: String, yaw: float) -> void:
 	rotation.y = yaw
 	_meta = JSON.parse_string(FileAccess.get_file_as_string(FOLDER + id + ".json"))
 	set_meta("talk_color", str(_meta.head_color))
-	var body: Node3D = (load(path(id)) as PackedScene).instantiate()
+	var body: Node3D = (LazyScripts.fetch(path(id)) as PackedScene).instantiate()
 	add_child(body)
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL

@@ -19,7 +19,7 @@ const HILLS := "res://assets/models/far_hills.glb"
 const HAZE := Color("cfe4dc")
 const HILL_COLORS := {"shore": Color("d9cba4"), "grass": Color("93b87c"), "light": Color("a6c68b"), "path": Color("dccfa8"), "leaf": Color("7fae7a"), "leaf_dark": Color("6d9c70"), "trunk": Color("8f7d66"), "straw": Color("e2c98a")}
 ## Half width, half depth and height of each hill (m at size 1).
-const HILL_SIZES := {"a": Vector3(3.3, 1.4, 1.6), "b": Vector3(2.4, 1.15, 1.35), "c": Vector3(1.6, 0.85, 1.0)}
+const HILL_SIZES := {"a": Vector3(3.42, 1.4, 1.6), "b": Vector3(2.4, 1.15, 1.35), "c": Vector3(1.6, 0.85, 1.0)}
 const BOAT := "res://assets/models/sailboat.glb"
 const TIMBER := Color("8a6b4e")
 const TIMBER_LIGHT := Color("b08a62")
@@ -53,8 +53,8 @@ const DOOR_AT := Vector3(0.29, 0.19, 0.64)
 const VANE_AT := Vector3(0, 4.14, 0.12)
 
 ## kind -> half width, half depth and height (m at size 1).
-const SIZES := {"school": Vector3(1.86, 1.35, 4.7), "chalkboard": Vector3(0.6, 0.34, 1.3), "coat_rail": Vector3(0.76, 0.18, 1.08), "lunch_table": Vector3(0.66, 0.63, 0.55),
-	"book_pile": Vector3(0.16, 0.13, 0.25), "pinwheel": Vector3(0.12, 0.1, 1.15), "bunting": Vector3(1.66, 0.06, 1.58),
+const SIZES := {"school": Vector3(1.9, 2.15, 4.7), "chalkboard": Vector3(0.6, 0.46, 1.3), "coat_rail": Vector3(0.76, 0.18, 1.08), "lunch_table": Vector3(0.66, 0.63, 0.55),
+	"book_pile": Vector3(0.16, 0.13, 0.25), "pinwheel": Vector3(0.25, 0.1, 1.15), "bunting": Vector3(1.66, 0.06, 1.58),
 	"chick": Vector3(0.1, 0.12, 0.27), "butterfly": Vector3(0.1, 0.1, 0.1), "sail": Vector3(0.5, 0.25, 1.2)}
 ## A chalk drawing's half sizes (m at size 1); it lies flat on the floor, off its middle by the hopscotch's own start.
 const CHALK := {"sun": Vector2(0.44, 0.44), "flower": Vector2(0.24, 0.42), "hopscotch": Vector2(0.42, 1.05)}

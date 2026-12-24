@@ -165,7 +165,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"dead_tree": radius = 0.89 * s; height = 3.5 * s
 		"reed_bed": radius = 0.75 * s; height = 1.47 * s
 		"post_box": radius = 0.2 * s; height = 1.19 * s
-		"reeds": radius = 0.16 * s; height = 0.78 * s
+		"reeds": radius = 0.24 * s; height = 0.78 * s
 		"stamp_desk": half = Vector2(0.38, 0.24) * s; height = 0.74 * s
 		"washing_line": half = Vector2(0.76, 0.1) * s; height = 1.02 * s
 		"fishing_rod": half = Vector2(0.14, 0.46) * s; height = 0.9 * s
