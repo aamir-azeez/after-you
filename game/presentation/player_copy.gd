@@ -358,6 +358,9 @@ const WARDROBE_TITLE := "Wardrobe"
 const WARDROBE_BACK := "Back"
 ## The Home square beside Back on the menu screens (presentation/kit/home_square.gd).
 const MENU_HOME := "Home"
+## The Back square on a chapter's pause card (relay_preview.gd _show_paused): a room goes to the lobby, a solo chapter to its list.
+const CARD_BACK_LOBBY := "Back to lobby"
+const CARD_BACK_CHAPTERS := "Back to chapters"
 const WARDROBE_NOTE := "Customize your little pip!"
 const WARDROBE_FEATURED := "Featured this week"
 const WARDROBE_ALL := "All items"

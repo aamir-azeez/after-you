@@ -237,6 +237,7 @@ leaderboard_replay_check 3
 leaderboard_screen 3
 leaderboard_watch 1
 leap_look 2
+leave_route 1
 let_go_versions 3
 letter_lock 1
 letter_view 1
