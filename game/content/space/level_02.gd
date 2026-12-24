@@ -112,8 +112,8 @@ const ROUTE := {
 	# Turn 1 holds the crank for an empty boat, then waits in it. Turn 2 throws the lantern over, rides, jumps after it and
 	# catches it, then winds the boat out. Turn 3 is pulled over by that.
 	"the-moons-doorstep": {"turns": [
-		[["walk", [2580, -250]], ["walk", [2750, -300]], ["walk", [2860, -400]], ["wait", 75], ["walk", [2950, -400]], ["wait", 70], ["walk", [2970, -270]], ["wait", 45], ["walk", [3130, -260]], ["wait", 10]],
-		[["walk", [2345, -150]], ["tap"], ["walk", [2350, -75]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [2920, -120]], ["tap"], ["walk", [2980, -260]], ["walk", [3180, -260]], ["wait", 42], ["walk", [3415, -260]], ["wait", 6], ["jump", [3720, -255], "moon"], ["walk", [3810, -250]], ["wait", 22], ["walk", [3962, -375]], ["tap"], ["walk", [3760, -390]], ["wait", 70], ["walk", [3890, -300]], ["walk", [4130, -390]], ["jump", [4120, -580], "step"], ["walk", [4120, -600]]],
+		[["walk", [2370, -340]], ["walk", [2500, -340]], ["walk", [2750, -300]], ["walk", [2860, -400]], ["wait", 75], ["walk", [2950, -400]], ["wait", 70], ["walk", [2970, -270]], ["wait", 45], ["walk", [3130, -260]], ["wait", 10]],
+		[["walk", [2458, -155]], ["tap"], ["walk", [2480, -80]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [2920, -120]], ["tap"], ["walk", [2980, -260]], ["walk", [3180, -260]], ["wait", 42], ["walk", [3415, -260]], ["wait", 6], ["jump", [3720, -255], "moon"], ["walk", [3810, -250]], ["wait", 22], ["walk", [3962, -375]], ["tap"], ["walk", [3760, -390]], ["wait", 70], ["walk", [3890, -300]], ["walk", [4130, -390]], ["jump", [4120, -580], "step"], ["walk", [4120, -600]]],
 		[["wait", 60], ["walk", [3415, -260]], ["wait", 8], ["jump", [3710, -260], "moon"], ["walk", [3940, -300]], ["walk", [4080, -340]], ["walk", [4080, -420]], ["jump", [4060, -580], "step"], ["walk", [4060, -600]]],
 	]},
 }

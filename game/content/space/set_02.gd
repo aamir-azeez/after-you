@@ -9,7 +9,7 @@ const COLORS := {
 const KINDS := {
 	"02_jar": {"half": Vector3(0.21, 0.21, 0.58), "parts": ["jar_body", {"part": "jar_lid", "at": [0, 0.465, 0]}], "solid": [[0, 0, 20, 57]], "item": {"material": "glass", "foot": [0.4, 0.4], "size": 1.12}},
 	"02_sofa": {"half": Vector3(0.86, 0.45, 0.86), "tint": "sofa", "parts": ["sofa"], "loose": true, "solid": [[-48, 12, 30, 42], [0, 12, 30, 42], [48, 12, 30, 42], [-75, 0, 12, 54], [75, 0, 12, 54], [-50, -34, 14, 84], [0, -34, 14, 84], [50, -34, 14, 84]]},
-	"02_sofa_ride": {"half": Vector3(0.9, 0.8, 0.45), "tint": "sofa", "parts": ["sofa_ride"], "raft": [1.8, 1.6], "hangs": 0.45, "solid": []},
+	"02_sofa_ride": {"half": Vector3(0.9, 0.8, 0.82), "tint": "sofa", "parts": ["sofa_ride"], "raft": [1.8, 1.6], "hangs": 0.45, "solid": []},
 	"02_cushions": {"half": Vector3(0.45, 0.4, 0.1), "tint": "sofa", "parts": [{"part": "cushions", "how": {"move": "squash", "angle": 0.5, "near": 0.6, "again": 1.2}}], "solid": []},
 	"02_piano": {"half": Vector3(0.56, 0.34, 0.91), "parts": ["piano"], "solid": [[-32, -6, 24, 90], [0, -6, 24, 90], [32, -6, 24, 90]], "goal": {"back": 1.0, "sign": 1.75}},
 	"02_wheezy_piano": {"half": Vector3(0.56, 0.34, 0.91), "parts": [{"part": "piano", "how": {"move": "squash", "angle": 0.09, "near": 0.95, "again": 1.6}}], "solid": [[-32, -6, 24, 90], [0, -6, 24, 90], [32, -6, 24, 90]]},
