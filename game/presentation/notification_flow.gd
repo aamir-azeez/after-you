@@ -87,7 +87,7 @@ func configure_service(service: Node, native: Node) -> void:
 	service.foreground_hint.connect(foreground_hint)
 	service.route_available.connect(func():
 		# A monthly Pollen tap only opens Home, so it has no room to announce.
-		if service.pending_route().get("kind") in [TurnNotifications.POLLEN_KIND, TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND, TurnNotifications.LEFT_KIND]: return
+		if service.pending_route().get("kind") in [TurnNotifications.POLLEN_KIND, TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND, TurnNotifications.LEFT_KIND] or is_social(service.pending_route()): return
 		# Only where Main's own screens show; a room or Friends says why on its own.
 		if is_instance_valid(host.toast) and is_instance_valid(host.ui) and host.ui.visible: host._toast(PlayerCopy.MAIN_6FE6B224FD24))
 
@@ -168,6 +168,19 @@ func offer_redo_alerts(parent: Control) -> void:
 		if not turn_notifications_on(): set_turn_notifications(true)
 		set_turn_requests(true), PlayerCopy.REDO_NOT_NOW, false, true)
 
+## Asked once, at a natural moment (after the first friend room turn, or the first friend added), never at launch:
+## whether to hear about friends. The card comes first and the phone's own permission question only after Yes
+## (set_turn_notifications asks it). Skipped while notifications are already on and registered, or once answered
+## (any close counts as Not now). Settings keeps the switch.
+func offer_push(parent: Control) -> void:
+	var prompts: RefCounted = RedoPrompts.shared()
+	if not is_instance_valid(parent) or not is_instance_valid(host.turn_notifications) or prompts.push_asked() or host.turn_notifications.registered(): return
+	prompts.note_push_asked()
+	var modal: Control = InGameModal.open(parent, "PushPrompt", PlayerCopy.PUSH_ASK_TITLE)
+	modal.add_actions(PlayerCopy.PUSH_ASK_YES, func() -> void:
+		if is_instance_valid(modal): modal.close(false)
+		set_turn_notifications(true), PlayerCopy.REDO_NOT_NOW, false, true)
+
 ## The service's own line about where notifications stand.
 func status_line() -> String:
 	return str(host.turn_notifications.status_text) if is_instance_valid(host.turn_notifications) else ""
@@ -201,6 +214,9 @@ func foreground_hint(route: Dictionary) -> void:
 	if route.get("kind") == TurnNotifications.LEFT_KIND:
 		_match_left(route)
 		return
+	if is_social(route):
+		_social_toast(route)
+		return
 	if route.get("kind") == "friend_room_available":
 		# Android shows no banner while the app is open, so say it here: the pop-up
 		# offers View, in a room too.
@@ -230,6 +246,7 @@ func route_safe(route: Dictionary) -> bool:
 	# Home for monthly Pollen; never from the lobby, whose own Back closes it.
 	if route.get("kind") == TurnNotifications.POLLEN_KIND: return host.mode != RelayLobbyFlow.MODE_LOBBY and _can_leave(false) and host.turn_notifications.accepts(route)
 	if route.get("kind") in [TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND, TurnNotifications.LEFT_KIND]: return _can_leave(false) and host.turn_notifications.accepts(route)
+	if is_social(route): return _can_leave(_to_friends(route)) and host.turn_notifications.accepts(route)
 	if not _can_leave(route.get("kind") == "friend_room_available"): return false
 	return host.turn_notifications.accepts(route)
 
@@ -390,6 +407,36 @@ func _open_turn_room(room_id: String) -> void:
 func friends_ready() -> bool:
 	return _can_leave(true)
 
+## A friend request, its answer, a team invite or a duel result (backend SocialHint).
+static func is_social(route: Variant) -> bool:
+	return route is Dictionary and route.get("kind") is String and TurnNotifications.SOCIAL_WORDS.has(route.get("kind"))
+
+## Friend request and its answer belong to Friends; the other two to Duels.
+static func _to_friends(route: Dictionary) -> bool:
+	return str(route.get("kind")) in ["friend_request", "friend_accepted"]
+
+## An alert for a social event that arrived while the app is open: the shared pop-up with View, not on the screen it
+## names (Friends and Duels read their own live hints). A request shows the same line the Friends read does, so
+## the pop-up queue keeps one.
+func _social_toast(route: Dictionary) -> void:
+	if not is_instance_valid(host.toast): return
+	var friends := _to_friends(route)
+	if (host.friends_flow.is_open() if friends else host.duels_flow.is_open()): return
+	var line: String = PlayerCopy.PUSH_TOASTS[str(route.kind)]
+	if friends: _friends_news(line)
+	else: host.toast.post(line, Toast.FRIENDS_ICON, PlayerCopy.FRIENDS_VIEW, view_duels.bind(_identity_key()), duels_ready)
+
+## Whether a pop-up's View may open Duels now.
+func duels_ready() -> bool:
+	return _can_leave(false)
+
+## View on a Duels pop-up, run once leaving this screen is safe: the same guards as view_friends.
+func view_duels(identity: String) -> void:
+	if identity.is_empty() or identity != _identity_key() or host.duels_flow.is_open() or _view_opening: return
+	_view_opening = true
+	await host._show_duels()
+	_view_opening = false
+
 ## "Your match left this room.", once per room (expired_games.gd), with Find a new match.
 func _match_left(route: Dictionary) -> void:
 	ExpiredGames.note(str(host.api.player_id), ExpiredGames.QUEUE_ROOM_LEFT, str(route.room_id))
@@ -447,6 +494,21 @@ func service_route() -> void:
 			_route_busy = true
 			host.turn_notifications.acknowledge_route(str(route.event_id))
 			await host._show_duels()
+			_route_busy = false
+		elif not host.application_backgrounded and _deferred_event != route.event_id:
+			_deferred_event = route.event_id
+			host._toast(PlayerCopy.MAIN_55E41B8A33F9)
+		return
+	# A tapped friend request or its answer opens Friends; a team invite or a duel result opens Duels. Used up once opened.
+	if is_social(route):
+		if route_safe(route):
+			_route_busy = true
+			host.turn_notifications.acknowledge_route(str(route.event_id))
+			if _to_friends(route):
+				if host.friends_flow.is_open(): await host.friends_flow.refresh()
+				else: await host._show_friends()
+			else:
+				await host._show_duels()
 			_route_busy = false
 		elif not host.application_backgrounded and _deferred_event != route.event_id:
 			_deferred_event = route.event_id

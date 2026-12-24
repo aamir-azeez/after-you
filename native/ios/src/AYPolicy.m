@@ -14,8 +14,19 @@ NSString *const AYPollenKind = @"pollen_monthly";
 NSString *const AYMatchKind = @"match_found";
 NSString *const AYGaveUpKind = @"duel_partner_gave_up";
 NSString *const AYLeftKind = @"match_partner_left";
+NSString *const AYFriendRequestKind = @"friend_request";
+NSString *const AYFriendAcceptedKind = @"friend_accepted";
+NSString *const AYDuelInviteKind = @"duel_invite";
+NSString *const AYDuelResultKind = @"duel_result";
 
 @implementation AYPolicy
+
++ (nullable NSString *)socialWordForKind:(nullable NSString *)kind {
+	if (kind == nil) {
+		return nil;
+	}
+	return @{ AYFriendRequestKind : @"freq", AYFriendAcceptedKind : @"facc", AYDuelInviteKind : @"dinv", AYDuelResultKind : @"dres" }[kind];
+}
 
 + (NSString *)groupedAmount:(NSString *)digits {
 	// Text only, never a number formatter: the comma stays whatever the phone's locale.
@@ -158,6 +169,14 @@ NSString *const AYLeftKind = @"match_partner_left";
 		BOOL valid = [data[@"schema_version"] isEqualToString:@"1"] && [data[@"kind"] isEqualToString:AYLeftKind] &&
 				AYMatches(@"[A-Za-z0-9_-]{22}", data[@"room_id"]) && [data[@"event_id"] isEqualToString:[@"left_" stringByAppendingString:data[@"room_id"]]] &&
 				[self validEpoch:data[@"binding_epoch"]];
+		return valid ? [data copy] : nil;
+	}
+	// A social alert has its own exact four keys: no player, room or duel, and an event id made of its kind's word and 32 hex.
+	NSSet *socialKeys = [NSSet setWithArray:@[ @"schema_version", @"event_id", @"kind", @"binding_epoch" ]];
+	if ([keys isEqualToSet:socialKeys]) {
+		NSString *word = [self socialWordForKind:data[@"kind"]];
+		BOOL valid = word != nil && [data[@"schema_version"] isEqualToString:@"1"] &&
+				AYMatches([word stringByAppendingString:@"_[a-f0-9]{32}"], data[@"event_id"]) && [self validEpoch:data[@"binding_epoch"]];
 		return valid ? [data copy] : nil;
 	}
 	// A found match has its own exact six keys too: a mode and the duel or room it made.

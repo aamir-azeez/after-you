@@ -10,12 +10,20 @@ extern NSString *const AYMatchKind;
 extern NSString *const AYGaveUpKind;
 /// A queue match room's other player left it: its only field beside the usual ones is the room id.
 extern NSString *const AYLeftKind;
+/// The social alerts: a friend request, its acceptance, a duel team invite and a duel result. Each names no player, room or duel;
+/// its event id is the kind's word, "_" and 32 hex.
+extern NSString *const AYFriendRequestKind;
+extern NSString *const AYFriendAcceptedKind;
+extern NSString *const AYDuelInviteKind;
+extern NSString *const AYDuelResultKind;
 
 /// Validation shared by every native service. The rules match the Android bridge
 /// (BridgePolicy.kt, InviteLink.kt, NotificationPolicy.kt). Nothing here grants access.
 @interface AYPolicy : NSObject
 
 + (BOOL)validStorageName:(NSString *)name;
+/// The event id word of a social alert's kind, or nil when `kind` is not one.
++ (nullable NSString *)socialWordForKind:(nullable NSString *)kind;
 // The identity's own secrets, kept in the Keychain when the app is removed and installed again:
 // the identity, and a recovery or platform restore still waiting for its answer (it may hold the
 // only copy of new credentials). Everything else starts fresh with the install.
