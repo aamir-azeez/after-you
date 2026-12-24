@@ -59,6 +59,7 @@ const WaitFraming = preload("res://presentation/wait_framing.gd")
 ## Seconds the room panel's camera takes to ease into a new framing.
 const FRAMING_EASE := 0.6
 const ControlTheme = preload("res://presentation/control_theme.gd")
+const FinishTimeLine = preload("res://presentation/finish_time_line.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
@@ -264,6 +265,8 @@ var partner_friends: RefCounted
 ## Wardrobe is on now. Main sets both; without them the card offers no Wear it.
 ## Friends' flow (presentation/friends_flow.gd) for Turn saved's people strip: set by Main, null where there is none.
 var people_flow: Object = null
+## The level's board open over the end card, which Back closes first.
+var _board_page: CanvasLayer
 var _asked_partner := false
 var wear_item: Callable
 var wear_available: Callable
@@ -3464,6 +3467,7 @@ func _draw_completed(finished_now: bool) -> void:
 			lead.add_child(news_box)
 		top = RoomPageBuilder.group(news_box, 4)
 		room_page.add_news(top, {"heading": _end_heading(), "sub": str(chapter.completion_text), "pollen": false})
+		_add_finish_time(top)
 		if wide and online_session != null:
 			var columns := HBoxContainer.new()
 			columns.name = "EndPollenColumns"
@@ -3483,6 +3487,7 @@ func _draw_completed(finished_now: bool) -> void:
 	else:
 		card = _card(_end_heading(), str(chapter.completion_text) + ("\n\n" + PlayerCopy.RELAY_PREVIEW_FF18C2378950 if online_session != null else ""))
 		top = card
+		_add_finish_time(top)
 	# The turn that finished the chapter earned here, with its first clear. A solo card has no friend to share columns with: its Pollen and XP rows take the whole width.
 	_add_end_pollen(top, right)
 	var rest: VBoxContainer = below if below != null else top
@@ -3501,6 +3506,12 @@ func _draw_completed(finished_now: bool) -> void:
 	_set_room_state("complete")
 	room_page.add_room_actions(card, "complete", "turn", room_page.room_facts())
 	room_page.add_chapter_letter(card)
+
+## A finished friend room's time and how it compares (presentation/finish_time_line.gd).
+func _add_finish_time(box: Container) -> void:
+	if online_session == null or journey == null or not journey.has_method("snapshot"): return
+	var line := FinishTimeLine.build(journey.snapshot(), chapter_key)
+	if line != null: box.add_child(line)
 
 ## The end card's heading: a room says its friend carried the path on, a solo game says it is finished.
 func _end_heading() -> String:
@@ -3633,6 +3644,20 @@ var _new_room_button: Button
 func _track_new_room_button(button: Button) -> void:
 	_new_room_button = button
 	if _new_room_gate != null: _new_room_gate.follow(button)
+
+## The end card's Leaderboards: this level's board over the card (friends_flow.gd open_leaderboard_over).
+func _open_leaderboard() -> void:
+	# A tap proves the app is in front (see _play_replays).
+	backgrounded = false
+	var page: CanvasLayer = people_flow.open_leaderboard_over(self, chapter_key)
+	if page != null: _board_page = page
+
+## Whether the end card's leaderboard is open.
+func _board_up() -> bool:
+	return is_instance_valid(_board_page) and not _board_page.is_queued_for_deletion()
+
+func _track_leaderboard_button(button: Button) -> void:
+	OfflineHold.hold(button)
 
 func _create_another_room() -> void:
 	if online_session == null or mode not in ["complete", "hard_full"]: return
@@ -3884,6 +3909,10 @@ func _back_pauses() -> bool:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if is_instance_valid(_redo_screen): return
 	if event is InputEventKey and event.pressed and not event.echo:
+		# Over the leaderboard Escape goes back in it, and no other key reaches the room.
+		if _board_up():
+			if event.physical_keycode == KEY_ESCAPE: BackLayers.close_top(self)
+			return
 		if event.physical_keycode == KEY_SPACE and mode == "play":
 			_request_action()
 		elif event.physical_keycode == KEY_ESCAPE:
@@ -3941,12 +3970,12 @@ func completion_counting() -> bool:
 	return mode == "bloom" and not backgrounded and not memory_wait.ring_pending() and not (_completion_is_replay and not _replay_ready())
 
 
-## Safety and Redo requests are opaque full-screen layers: the world behind
+## Safety, Redo requests and the leaderboard are opaque full-screen layers: the world behind
 ## them is not drawn. The 3D pass comes back when they close or this leaves.
 var _world_covered := false
 
 func _service_world_cover() -> void:
-	var covered := is_instance_valid(_redo_screen)
+	var covered := is_instance_valid(_redo_screen) or _board_up()
 	if covered == _world_covered: return
 	_world_covered = covered
 	get_viewport().disable_3d = covered
@@ -3978,7 +4007,7 @@ func _handles_screen_notifications() -> bool:
 
 func _notification(what: int) -> void:
 	if not _handles_screen_notifications(): return
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and (is_instance_valid(_redo_screen) or is_instance_valid(_block_popup) or is_instance_valid(_report_popup)): return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and (is_instance_valid(_redo_screen) or is_instance_valid(_block_popup) or is_instance_valid(_report_popup) or _board_up()): return
 	# Back closes what is open over the level first, never the level under it.
 	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not BackLayers.reaches(self): return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:

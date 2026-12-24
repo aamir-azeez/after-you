@@ -13,6 +13,13 @@ const Save = preload("res://services/local_save.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Recordings = preload("res://core/physical/recording_primitives.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
+const Connectivity = preload("res://services/connectivity.gd")
+const DuelModel = preload("res://services/duel_model.gd")
+const Runs = preload("res://services/leaderboard_runs.gd")
+const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
+const DuelsClient = preload("res://services/duels_client.gd")
+const Icons = preload("res://presentation/kit/icons.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 ## A paid chapter a guest can join without being able to host it.
@@ -647,6 +654,14 @@ func _real_ui_flow() -> void:
 	var board_line: Control = preview.find_child("BoardStatusLine",true,false)
 	var board_words: Label = board_line.find_child("BoardStatusText",true,false) if board_line != null else null
 	_check(board_line != null and board_line.visible and board_words.text==preload("res://presentation/player_copy.gd").BOARD_LINE_OFF,"The finished room's card says where its time stands (this server has no leaderboards)")
+	await _check_board_button(app,preview,"private room")
+	DuelsClient._public_read = true
+	DuelsClient._public_rooms[ROOM] = true
+	await _check_board_button(app,preview,"public room")
+	DuelsClient._public_rooms.erase(ROOM)
+	_check_hard_card_order(preview)
+	await _check_finish_time(preview,viewport)
+	preview._show_completed()
 	# Replays on the finished room plays it, even when a focus-out never got its focus-in (a popup over the end card).
 	var replays_button := _button_named(preview,"Replays")
 	_check(replays_button != null and replays_button.is_visible_in_tree(),"The finished room offers a visible Replays button")
@@ -703,6 +718,150 @@ func _real_ui_flow() -> void:
 	for reference: WeakRef in released:
 		all_released = all_released and reference.get_ref()==null
 	_check(all_released,"Disposing the real app subtree releases its session, coordinator, API and both soundscapes")
+
+## The finished room's Leaderboards: every refusal says why, one board opens on this level, Back returns to the card.
+## The same card again as a public duel's room, whose partner is a stranger.
+func _check_board_button(app: Node, preview: Node, context: String) -> void:
+	var said: Array = []
+	var say := OfflineHold.say_default
+	OfflineHold.say_default = func(text: String) -> void: said.append(text)
+	var connection := Connectivity.new()
+	Connectivity.use_shared(connection)
+	preview._show_completed()
+	await process_frame
+	var button := _button_named(preview,PlayerCopy.LEADERBOARDS)
+	_check(button != null and button.is_visible_in_tree() and button.icon == Icons.LEADERBOARD,"The finished room's card offers Leaderboards: "+context)
+	if button == null: return
+	button.pressed.emit()
+	_check(said == [PlayerCopy.REFUSED_UNAVAILABLE] and _boards(preview).is_empty(),"With leaderboards off the tap says why: %s %s" % [context,said])
+	var capabilities: Dictionary = app.relay_session.capabilities.duplicate()
+	app.relay_session.capabilities["leaderboards_version"] = 1.0
+	connection.force(false)
+	said.clear()
+	button.pressed.emit()
+	_check(said.is_empty() == false and said.back() == PlayerCopy.OFFLINE_NEEDS_CONNECTION and _boards(preview).is_empty(),"Offline the tap says why: %s %s" % [context,said])
+	connection.force(true)
+	button.pressed.emit()
+	button.pressed.emit()
+	await process_frame
+	var boards := _boards(preview)
+	_check(boards.size() == 1,"One tap opens one board over the card, a second none: "+context)
+	if boards.size() == 1:
+		var board: CanvasLayer = boards[0]
+		_check(board._selected == preview.chapter_key and not board.watching,"The board is on the level just finished: %s (%s)" % [context,board._selected])
+		# The card underneath may be drawn again while the board is up (the friend moved on).
+		preview._show_completed()
+		await process_frame
+		_check(is_instance_valid(board) and _boards(preview).size() == 1,"The board stays while the card under it redraws: "+context)
+		var viewport: Viewport = preview.get_viewport()
+		preview._process(0.0)
+		_check(viewport.disable_3d,"The world behind the board is not drawn: "+context)
+		preview._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		await process_frame
+		preview._process(0.0)
+		_check(not viewport.disable_3d,"It draws again once the board closes: "+context)
+		_check(_boards(preview).is_empty() and preview.mode == "complete" and app.relay_child == preview and _button_named(preview,PlayerCopy.LEADERBOARDS) != null,"Back returns to the same finish card: "+context)
+	# Escape (desktop) closes the board alone.
+	button = _button_named(preview,PlayerCopy.LEADERBOARDS)
+	button.pressed.emit()
+	await process_frame
+	var escape := InputEventKey.new()
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	preview.get_viewport().push_input(escape)
+	await process_frame
+	_check(_boards(preview).is_empty() and app.relay_child == preview and preview.mode == "complete","Escape closes the board and keeps the room: "+context)
+	app.relay_session.capabilities = capabilities
+	Connectivity.use_shared(null)
+	OfflineHold.say_default = say
+
+## A finished Hard room's own card: New room keeps its place and Leaderboards follows it.
+func _check_hard_card_order(preview: Node) -> void:
+	var run: RefCounted = preview.hard
+	preview.hard = HardCardRun.new()
+	preview.hard.together = true
+	preview.hard.session = preview.online_session
+	preview._show_completed()
+	var texts := _visible_buttons(preview).map(func(button: Button): return button.text)
+	_check(preview.overlay.find_children("*","Label",true,false).any(func(label: Label): return label.text == PlayerCopy.HARD_COMPLETE_TITLE),"The Hard end card is drawn: %s" % [texts])
+	_check(texts.has("New room") and texts.find(PlayerCopy.LEADERBOARDS) > texts.find("New room"),"Leaderboards comes after New room: %s" % [texts])
+	_check(preview.overlay.find_child("FinishTimeValue",true,false) != null,"The Hard end card shows the pair's time")
+	preview.hard = run
+
+## The finished room's time: the board's own figure, and how it compares with the best earlier run this phone holds.
+func _check_finish_time(preview: Node, viewport: SubViewport) -> void:
+	Runs.use_path("user://test-finish-time-runs.json")
+	Runs.clear_owner(GUEST)
+	var connection := Connectivity.new()
+	Connectivity.use_shared(connection)
+	connection.force(true)
+	preview._show_completed()
+	var runs := Runs.runs_of(GUEST)
+	_check(runs.size() == 1,"Drawing the card keeps the run the board ranks")
+	if runs.size() != 1: return
+	# The fixtures may be recorded with Forgiving catches on, which the board never ranks; from here the run ranks.
+	var run: Dictionary = runs[0]
+	run.assisted = false
+	var ticks := int(run.ticks)
+	_check(ticks == int(Runs.run_time(preview.chapter_key, preview.journey.snapshot().checkpoint).get("ticks", ticks)) and _finish_words(preview) == [Runs.time_text(ticks)],"A first clear shows the time alone: %s" % [_finish_words(preview)])
+	await _check_panel_fits(preview,viewport,"first clear")
+	var slower := _earlier(run, "slower", ticks + 300)
+	_check(_finish_with(preview, [slower, run]) == _new_best(ticks, 300),"A faster run says it is a new best and by how much: %s" % [_finish_words(preview)])
+	await _check_panel_fits(preview,viewport,"new best")
+	var faster := _earlier(run, "faster", ticks - 30)
+	var best := "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks - 30)]
+	_check(_finish_with(preview, [slower, faster, run]) == [Runs.time_text(ticks), best],"A slower run shows the earlier best: %s" % [_finish_words(preview)])
+	await _check_panel_fits(preview,viewport,"slower")
+	_check(_finish_with(preview, [_earlier(run, "equal", ticks), run]) == [Runs.time_text(ticks), "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks)]],"An equal time is no new best")
+	# Runs that do not count: another board (a changed level), catch assistance, and one finished after this one.
+	var changed := _earlier(run, "changed", ticks - 60)
+	changed.board = "another-level@9"
+	var helped := _earlier(run, "helped", ticks - 60)
+	helped.assisted = true
+	var later := _earlier(run, "later", ticks - 60)
+	later.finished_at = "9999-01-01T00:00:00.000Z"
+	_check(_finish_with(preview, [changed, helped, later, run]) == [Runs.time_text(ticks)],"Other boards, helped runs and later ones are not compared: %s" % [_finish_words(preview)])
+	# This pair's best comes before a faster one with someone else; a partner never met before has only the player's own.
+	var other := _earlier(run, "other", ticks - 90)
+	other.partner = "someone-else"
+	_check(_finish_with(preview, [other, slower, run]) == _new_best(ticks, 300),"The pair's best is the one compared: %s" % [_finish_words(preview)])
+	_check(_finish_with(preview, [other, run]) == [Runs.time_text(ticks), "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks - 90)]],"With no run as this pair, the player's best is compared: %s" % [_finish_words(preview)])
+	connection.force(false)
+	_check(_finish_with(preview, [slower, run]) == [Runs.time_text(ticks)],"Offline the time stands alone: %s" % [_finish_words(preview)])
+	connection.force(true)
+	var assisted := run.duplicate(true)
+	assisted.assisted = true
+	_check(_finish_with(preview, [slower, assisted]) == [Runs.time_text(ticks)],"A run the board will not rank is no new best: %s" % [_finish_words(preview)])
+	Runs.clear_owner(GUEST)
+	Connectivity.use_shared(null)
+	Runs.use_path(Runs.PATH)
+
+func _new_best(ticks: int, margin: int) -> Array:
+	return [Runs.time_text(ticks), PlayerCopy.FINISH_NEW_BEST, PlayerCopy.DUEL_FASTER % DuelModel.margin_text(margin)]
+
+func _earlier(run: Dictionary, id: String, ticks: int) -> Dictionary:
+	var other := run.duplicate(true)
+	other.entry_id = id
+	other.ticks = ticks
+	other.finished_at = ""
+	return other
+
+func _finish_with(preview: Node, runs: Array) -> Array:
+	Runs._save(GUEST, runs.duplicate(true))
+	preview._show_completed()
+	return _finish_words(preview)
+
+func _finish_words(preview: Node) -> Array:
+	var line: Node = preview.overlay.find_child("FinishTime",true,false)
+	return [] if line == null else line.find_children("*","Label",true,false).map(func(label: Label) -> String: return label.text)
+
+class HardCardRun:
+	extends "res://services/hard_run.gd"
+	func active() -> bool: return true
+	func complete_together() -> void: pass
+
+func _boards(preview: Node) -> Array:
+	return preview.get_children().filter(func(child: Node) -> bool: return child.get_script() == LeaderboardScreen and not child.is_queued_for_deletion())
 
 func _play(preview, name: String) -> void:
 	var framed: bool = preview._room_framed

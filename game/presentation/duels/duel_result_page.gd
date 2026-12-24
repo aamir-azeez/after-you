@@ -20,6 +20,8 @@ const Backdrop = preload("res://presentation/duels/duel_result_backdrop.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const PeopleStrip = preload("res://presentation/kit/people_strip.gd")
 const XpLine = preload("res://presentation/xp_line.gd")
+const Icons = preload("res://presentation/kit/icons.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
 
 signal watch_requested(view: Dictionary, control: Control)
 ## Watch their run: the other pair's run, after a friend duel (services/duel_their_run.gd).
@@ -49,6 +51,8 @@ var person_add: Callable
 var person_view: Callable
 ## A tapped pip: `view_player`(index, slot) opens that player's overview, your own too (duels_flow.gd _view_seat).
 var view_player: Callable
+## This duel's level on the leaderboard, over this page (duels_flow.gd).
+var view_board: Callable
 ## The XP row (presentation/xp_line.gd) for this duel's `pay.xp` ({gain, total, level}, when the server's receipt carries it):
 ## `xp_scope` {server, owner} reads the level rules; `xp_motion` {reduced, on_level} plays its beat on the first showing only.
 var xp_scope: Dictionary = {}
@@ -60,6 +64,21 @@ var _buttons: HBoxContainer
 var _backdrop: Control
 
 func page_name() -> String: return "DuelResult"
+
+## Leaderboards at the top right, clear of the result and its buttons.
+func header_action() -> Control:
+	var button := Kit.button(PlayerCopy.LEADERBOARDS, _open_board, false, 52)
+	button.name = "DuelResultLeaderboard"
+	# Not an expanding icon: the button is as wide as the icon and the word together.
+	button.icon = Icons.LEADERBOARD
+	button.add_theme_constant_override("icon_max_width", 28)
+	button.add_theme_constant_override("h_separation", 12)
+	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	OfflineHold.hold(button, func(text: String) -> void: notice.emit(text, false))
+	return button
+
+func _open_board() -> void:
+	if view_board.is_valid(): view_board.call(_picture_key())
 
 func backdrop() -> Control:
 	_backdrop = Backdrop.new()

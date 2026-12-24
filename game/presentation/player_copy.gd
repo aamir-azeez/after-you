@@ -1292,6 +1292,8 @@ const LEADERBOARD_A_PAIR := "A pair"
 const LEADERBOARD_NAMES := "%s and %s"
 const LEADERBOARD_GOLD_LEAF := "Gold leaf"
 const LEADERBOARD_YOUR_BEST := "Your best"
+## Beside the time on a finished friend room's card when it beat the earlier best.
+const FINISH_NEW_BEST := "New best"
 const LEADERBOARD_BACK := "Back"
 const LEADERBOARD_CHAPTERS := "Chapters"
 ## The board's column headings.

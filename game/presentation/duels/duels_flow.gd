@@ -942,10 +942,14 @@ func _open_result(view: Dictionary) -> void:
 	page.xp_motion = {"reduced": _reduced_motion(), "on_level": func() -> void: Soundscape.play_on(host, "ui_level_up")}
 	page.view = view
 	page.watch_requested.connect(func(next: Dictionary, control: Control) -> void: _play(next))
+	page.notice.connect(func(text: String, _news: bool) -> void: host._toast(text))
 	page.their_run_requested.connect(func(next: Dictionary, _control: Control) -> void: _watch_theirs(page, next))
 	page.stranger_requested.connect(func(next: Dictionary, index: int, slot: int) -> void: public().stranger(page, next, index, slot))
 	_wire_people(page)
 	page.view_player = func(index: int, slot: int) -> void: _view_seat(page, index, slot)
+	page.view_board = func(chapter: String) -> CanvasLayer:
+		var friends: Variant = host.get("friends_flow")
+		return friends.open_leaderboard_over(page, chapter) if friends != null else null
 	screen.open_overlay(page)
 	var answer: Dictionary = await client().duel(view.board, view.duel_id)
 	if not is_instance_valid(page) or not answer.get("ok", false): return

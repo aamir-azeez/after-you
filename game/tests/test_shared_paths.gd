@@ -327,6 +327,8 @@ const LEADERBOARD_ICON_SURFACES := {
 	"res://presentation/duels/duel_ghost_page.gd": "each chapter's Top 10 button",
 	"res://presentation/duels/duel_race_picker.gd": "the top 10 picker's heading",
 	"res://presentation/whats_new_kit.gd": "What's new highlights about the board (icon podium)",
+	"res://presentation/room_actions.gd": "a finished room's Leaderboards row",
+	"res://presentation/duels/duel_result_page.gd": "the result's Leaderboards button, top right",
 }
 
 ## (m) The one path to a duel lane's time and dots, and the screens that show one.
