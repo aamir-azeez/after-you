@@ -199,16 +199,20 @@ func _row_play(app: Node) -> void:
 	_open_solo(app, PassingSolo.new(_attempt_paths, ""), "row-play")
 	await _finish_scan(app)
 	await _frames(3)
-	var entry: Dictionary = flow._solo_collection_entries()[0]
+	var entries: Array = flow._solo_collection_entries()
+	var at := 0
+	for index in range(entries.size()):
+		if int(entries[index].parts) > int(entries[at].parts): at = index
+	var entry: Dictionary = entries[at]
 	var count := int(entry.parts)
 	_check(flow.solo_replay_visibility.hide(entry.rows[1]), "A middle part is removed")
 	flow.show_collection()
 	await _frames(3)
-	entry = flow._solo_collection_entries()[0]
+	entry = flow._solo_collection_entries()[at]
 	flow._selected_solo_attempt = entry.duplicate()
 	flow._selected_solo_attempt["part"] = 1
 	app.opened.clear()
-	_buttons(app.overlay).filter(func(button: Button) -> bool: return button.text == "Play")[0].pressed.emit()
+	_buttons(app.overlay).filter(func(button: Button) -> bool: return button.text == "Play")[at].pressed.emit()
 	await _frames(6)
 	_check(app.opened.size() == 1, "The row's Play opens the replay")
 	if app.opened.size() == 1:
