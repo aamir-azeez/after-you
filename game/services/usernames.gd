@@ -81,6 +81,28 @@ static func reserved(name: String) -> bool:
 			if lower.begins_with(prefix + symbol): return true
 	return false
 
+## Accented Latin letters and the plain ones they become in a username made from a name.
+const ACCENTS := "àáâãäåāăąçćĉċčďđèéêëēĕėęěĝğġģĥħìíîïĩīĭįıĵķĺļľŀłñńņňòóôõöøōŏőŕŗřśŝşšţťŧùúûüũūŭůűųŵýÿŷźżž"
+const PLAIN := "aaaaaaaaacccccddeeeeeeeeegggghhiiiiiiiiijklllllnnnnooooooooorrrssssttt" + "uuuuuuuuuuwyyyzzz"
+
+## The username a display name fills in (the names page): spaces and other marks left out, one symbol at a time,
+## none at either end, at most MAX_LENGTH. "" when the name holds letters a username can't spell (another script),
+## so the field stays for the player to write. Save still says what is wrong with a short or taken one.
+static func from_name(name: String) -> String:
+	var made := ""
+	for index: int in name.length():
+		var character := name[index]
+		var accent := ACCENTS.find(character.to_lower())
+		if accent >= 0: character = PLAIN[accent] if character == character.to_lower() else PLAIN[accent].to_upper()
+		var code := character.unicode_at(0)
+		if (code >= 48 and code <= 57) or (code >= 65 and code <= 90) or (code >= 97 and code <= 122): made += character
+		elif character in [".", "_", "-"]:
+			if not made.is_empty() and not made[made.length() - 1] in [".", "_", "-"]: made += character
+		elif code >= 0x80 and character.to_upper() != character.to_lower(): return ""
+	made = made.left(MAX_LENGTH)
+	while not made.is_empty() and made[made.length() - 1] in [".", "_", "-"]: made = made.left(-1)
+	return made
+
 ## The friend code's name part: always lowercase.
 static func key(name: String) -> String:
 	return name.to_lower()

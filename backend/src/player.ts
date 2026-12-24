@@ -57,7 +57,7 @@ import { claimBundlesFor, claimFor } from "./pollen/claims";
 import { bundleCheckDue, bundlesView, dropBundles, pacedClaim, settleBundles, type BundleReply, type BundlesView } from "./pollen/bundle-settle";
 import { lookupBundles, readBundles, type BundleAsk } from "./pollen/bundle-provider";
 import { RATES } from "./pollen/rates";
-import { countNameSet, namePrice, nextNamePrice, nextNamePriceAfter, nextUsernamePrice, nextUsernamePriceAfter } from "./pollen/name-price";
+import { countNameSet, namePrice, nextNamePrice, nextNamePriceAfter, nextUsernamePrice, nextUsernamePriceAfter, renameCost } from "./pollen/name-price";
 import { applyUsername, claimIndex, claimedKeys, clearUsernameFields, holdsUsername, planUsername, usernameIndex, usernameKey, usernamesOn, type UsernameFields, type UsernameOutcome } from "./usernames";
 import { catalogFor, type Look } from "./pollen/catalog";
 import type { SpendRequest } from "./pollen/spend";
@@ -882,32 +882,40 @@ export class Player extends DurableObject<Env> {
    * GET /v1/profile/username (usernames.ts routeUsername): the username, the display name the route may suggest,
    * and while the shop is on the next change's price and the one after it. Reads only.
    */
-  usernameView(owner: string, deviceHash: string, shop: boolean): Outcome<{ username: string | null; display_name: string | null; price?: number; price_next?: number }> {
+  usernameView(owner: string, deviceHash: string, shop: boolean): Outcome<{ username: string | null; display_name: string | null; price?: number; price_next?: number; name_price?: number; name_price_next?: number }> {
     const identity = this.authorized(deviceHash);
     if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
     const now = Date.now();
-    return ok({ username: identity.username ?? null, display_name: identity.display_name ?? null, ...(shop ? { price: nextUsernamePrice(identity, now), price_next: nextUsernamePriceAfter(identity, now) } : {}) });
+    return ok({ username: identity.username ?? null, display_name: identity.display_name ?? null, ...(shop ? { price: nextUsernamePrice(identity, now), price_next: nextUsernamePriceAfter(identity, now), name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now) } : {}) });
   }
   /**
-   * PUT /v1/profile/username after the route checked the name's rules (usernames.ts). The checks run, then a new
-   * name is claimed in the index (one request; claimIndex), then everything is checked again and written in one
-   * transaction: the username, the display name (the same text), the old name's hold and the price. A repeat of the
-   * name held and a change of capitals alone need no index request and are free. `shown`: the price the phone showed
-   * beside Save, which must match while the shop is on and the change costs.
+   * PUT /v1/profile/username after the route checked the names' rules (usernames.ts). The checks run, then a new
+   * username is claimed in the index (one request; claimIndex), then everything is checked again and written in one
+   * transaction: the username, the display name, the old username's hold and the price. A repeat of the names held and
+   * a change of capitals alone need no index request and are free. `shown`: the price the phone showed beside Save,
+   * which must match while the shop is on and the change costs. `display`: the display name the names page sends; with
+   * none (an app with one field) the display name stays the username's unless the player has set the two apart.
    */
-  async claimUsername(owner: string, deviceHash: string, name: string, shown: number | undefined, shop: boolean): Promise<UsernameOutcome> {
+  async claimUsername(owner: string, deviceHash: string, name: string, shown: number | undefined, shop: boolean, display?: string): Promise<UsernameOutcome> {
     const key = usernameKey(name);
-    const check = (now: number): UsernameOutcome | { cost: number; same: boolean; index: boolean } => {
+    const revision = (identity: Identity, now: number): number => Math.max((identity.display_name_rev ?? 0) + 1, now);
+    const check = (now: number): UsernameOutcome | { cost: number; same: boolean; index: boolean; named: boolean } => {
       const identity = this.authorized(deviceHash);
       if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
       const plan = planUsername(identity, name, now);
       if (!plan.ok) return plan;
-      const cost = shop && plan.index ? nextUsernamePrice(identity, now) : 0;
+      const named = display !== undefined && display !== identity.display_name;
+      if (named) {
+        // The display name's own lock and daily limit, on a copy, before anything is claimed.
+        const trial = applyDisplayName({ ...identity }, display, revision(identity, now), now).outcome;
+        if (!trial.ok) return trial as UsernameOutcome;
+      }
+      const cost = shop ? renameCost(identity, plan.index, named ? display : null, now) : 0;
       if (cost > 0) {
         if (shown !== cost) return fail(409, "name_change_price");
         if (walletBalance(this.ctx.storage, now) < cost) return fail(402, "pollen_short");
       }
-      return { cost, same: plan.same, index: plan.index };
+      return { cost, same: plan.same && !named, index: plan.index, named };
     };
     const first = check(Date.now());
     if ("ok" in first) return first;
@@ -918,15 +926,24 @@ export class Player extends DurableObject<Env> {
       const now = Date.now(), plan = check(now);
       if ("ok" in plan) return plan;
       if (plan.same) return ok({ schema_version: 1, username: name });
-      const identity = this.identity()!;
+      const identity = this.identity()!, before = { ...identity };
+      // An app with one field moves both names, but never a display name the player set apart.
+      const follows = display === undefined && (before.username === undefined || before.display_name === undefined || before.display_name.toLowerCase() === before.username.toLowerCase());
       applyUsername(identity, name, plan.index, now);
-      // A different name is a new name to judge: a hide (name_hidden) belonged to the old one.
-      if (plan.index) delete identity.name_hidden;
-      identity.display_name = name;
-      identity.display_name_rev = Math.max(identity.display_name_rev ?? 0, now);
+      if (plan.named) applyDisplayName(identity, display!, revision(before, now), now);
+      else if (follows) {
+        identity.display_name = name;
+        identity.display_name_rev = revision(before, now);
+      }
+      // A hide (name_hidden) is lifted only once both names are new ones to judge.
+      if (before.name_hidden === true) {
+        if (plan.index && identity.display_name !== before.display_name) delete identity.name_hidden;
+        else identity.name_hidden = true;
+      }
+      if (plan.named && shop) countNameSet(identity, before);
       if ((identity.display_name_locked_until ?? Infinity) <= now) delete identity.display_name_locked_until;
       if (plan.cost > 0 && payFromWallet(this.ctx.storage, plan.cost, now) === null) throw new Error("pollen_name_charge_failed");
-      if (plan.cost > 0) noteSpend(this.env, identity.player_id, this.paidNow, "pollen", "name", "username", plan.cost);
+      if (plan.cost > 0) noteSpend(this.env, identity.player_id, this.paidNow, "pollen", "name", plan.index ? "username" : "display_name", plan.cost);
       this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
       return ok({ schema_version: 1, username: name });
     });

@@ -64,3 +64,12 @@ export function nextUsernamePrice(fields: { username_sets?: number; display_name
 export function nextUsernamePriceAfter(fields: { username_sets?: number }, now: number): number {
   return nextUsernamePrice({ username_sets: Math.min(MAX_COUNTED_SETS, (fields.username_sets ?? 0) + 1) }, now);
 }
+
+/**
+ * What one Save on the names page costs (usernames.ts): a new username is priced as one, its display name included;
+ * a display name changed alone is priced as a display name (`display` null when it stays). Every rename is priced
+ * here and on the phone by display_name_prompt.gd names_price, so a name tag item replaces the price in these two places.
+ */
+export function renameCost(fields: DisplayNameFields & { username_sets?: number }, newUsername: boolean, display: string | null, now: number): number {
+  return newUsername ? nextUsernamePrice(fields, now) : display === null ? 0 : namePrice(fields, display, now);
+}

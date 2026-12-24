@@ -5,6 +5,7 @@ import { flags, type ServerVars } from "./flags";
 import { blockedName, nameFilterReady, noteFilterUnavailable } from "./name-filter";
 import { resolveFriendAlias } from "./friend-aliases";
 import { syncMemberName } from "./leaderboards/members";
+import { cleanDisplayName, shownName } from "./display-names";
 import { shopOn } from "./pollen/features";
 
 /**
@@ -12,8 +13,9 @@ import { shopOn } from "./pollen/features";
  * The friend code is friend-<the name in lowercase>; the 22-character friend-<id> codes keep working.
  *
  * - The Player is the truth for what it holds (UsernameFields on its identity JSON): its username, and old names
- *   held for it for USERNAME_HOLD_MS after a change. Claiming one also makes it the display name, so rooms,
- *   leaderboards, the friend link page and older apps show it with no further work (display-names.ts).
+ *   held for it for USERNAME_HOLD_MS after a change. A claim may carry a display name (the names page asks both); one
+ *   without makes the username the display name too, unless the player has set the two apart, so rooms, leaderboards,
+ *   the friend link page and older apps show a name with no further work (display-names.ts).
  * - The index (username-index.ts) only makes a claim atomic: USERNAME_SHARDS UsernameIndex objects, each name's row
  *   in the shard its hash picks. A claim is one index request on top of the Player write the change already makes.
  *   A rename writes nothing to the old name's row; a later claim of it asks the holder's Player whether it still
@@ -24,6 +26,8 @@ import { shopOn } from "./pollen/features";
  */
 export const USERNAMES_HEADER = "X-AfterYou-Usernames";
 export const USERNAMES_VERSION = 1;
+/** The username routes read and take a display name beside the username (the names page). */
+export const TWO_NAMES_VERSION = 1;
 export const USERNAME_PATH = "/v1/profile/username";
 export const MIN_USERNAME_LENGTH: number = rules.min_length;
 export const MAX_USERNAME_LENGTH: number = rules.max_length;
@@ -139,8 +143,9 @@ export function claimedKeys(fields: UsernameFields): string[] {
   return [...new Set([...(fields.username !== undefined ? [usernameKey(fields.username)] : []), ...(fields.username_held ?? []).map(entry => entry.key)])];
 }
 
-export type UsernameState = { schema_version: 1; username: string | null };
-export type UsernameOutcome = Outcome<UsernameState> | { ok: false; status: 429; code: "username_limited"; retry_after_seconds: number };
+/** `display_name` answers a claim that carried one. */
+export type UsernameState = { schema_version: 1; username: string | null; display_name?: string };
+export type UsernameOutcome = Outcome<UsernameState> | { ok: false; status: 429; code: "username_limited" | "display_name_limited"; retry_after_seconds: number };
 
 /**
  * What a change to `name` needs, before any write: `same` (nothing to do), a capitals-only change (`index` false,
@@ -218,20 +223,23 @@ export const usernamesWanted = (request: Request): boolean => request.headers.ge
 /** Usernames are served only to clients that ask while the flags are on. */
 export function usernamesShown(request: Request, env: ServerVars): boolean { return usernamesOn(env) && usernamesWanted(request); }
 /** The capability field for GET /v2/capabilities. */
-export function usernamesCapability(request: Request, env: ServerVars): { usernames_version?: number } {
-  return usernamesShown(request, env) ? { usernames_version: USERNAMES_VERSION } : {};
+export function usernamesCapability(request: Request, env: ServerVars): { usernames_version?: number; two_names_version?: number } {
+  return usernamesShown(request, env) ? { usernames_version: USERNAMES_VERSION, two_names_version: TWO_NAMES_VERSION } : {};
 }
 
-export type UsernameView = { schema_version: 1; username: string | null; suggestion?: string; pollen_price?: number; pollen_price_next?: number };
+export type UsernameView = { schema_version: 1; username: string | null; display_name: string | null; suggestion?: string; pollen_price?: number; pollen_price_next?: number; name_price?: number; name_price_next?: number };
 
 /**
  * GET and PUT /v1/profile/username, after auth().
  *
- * GET answers the username (or null), the change price while the shop is on, and for a player with none their
+ * GET answers the username and the display name (or null each), the two change prices while the shop is on
+ * (pollen_price for a new username, name_price for the display name alone), and for a player with no username their
  * display name as a suggestion when it passes every rule and nobody holds it (one index read, only then).
  *
- * PUT {schema_version: 1, username, pollen_price?}: pollen_price is the price the phone showed beside Save, sent
- * while the shop is on. Refusals: 400 invalid_username, 422 username_refused, username_numbers or username_reserved, 409
+ * PUT {schema_version: 1, username, display_name?, pollen_price?}: pollen_price is the price the phone showed beside
+ * Save, sent while the shop is on. Both names are checked and saved together or not at all; the display name refuses as
+ * PUT /v1/profile/name does (invalid_display_name, display_name_refused, display_name_locked, display_name_limited).
+ * Sending the same pair again changes and charges nothing, so a lost answer is safe to retry. Refusals: 400 invalid_username, 422 username_refused, username_numbers or username_reserved, 409
  * username_taken or name_change_price, 403 username_locked, 402 pollen_short, 429 username_limited.
  */
 export async function routeUsername(request: Request, playerId: string, env: Env): Promise<UsernameView | UsernameState> {
@@ -239,22 +247,29 @@ export async function routeUsername(request: Request, playerId: string, env: Env
   const hash = await bearerDigest(request), player = env.PLAYERS.getByName(playerId), shop = shopOn(env);
   if (request.method === "GET") {
     const view = unwrap(await player.usernameView(playerId, hash, shop));
-    const answer: UsernameView = { schema_version: 1, username: shownUsername(view.username), ...(view.price !== undefined ? { pollen_price: view.price, pollen_price_next: view.price_next } : {}) };
+    const answer: UsernameView = { schema_version: 1, username: shownUsername(view.username), display_name: shownName(view.display_name),
+      ...(view.price !== undefined ? { pollen_price: view.price, pollen_price_next: view.price_next, name_price: view.name_price, name_price_next: view.name_price_next } : {}) };
     const suggestion = view.username === null && view.display_name !== null ? checkUsername(env, playerId, view.display_name) : null;
     if (suggestion?.ok && (await usernameIndex(env, suggestion.key).lookup(suggestion.key)) === null) answer.suggestion = suggestion.name;
     return answer;
   }
   if (request.method !== "PUT") throw new ApiError(405, "method_not_allowed");
   const input = await boundedJson(request, 1024);
-  const priced = isObject(input) && Object.hasOwn(input, "pollen_price");
-  if (!isObject(input) || Object.keys(input).length !== 2 + Number(priced) || input.schema_version !== 1 || typeof input.username !== "string" ||
+  const priced = isObject(input) && Object.hasOwn(input, "pollen_price"), named = isObject(input) && Object.hasOwn(input, "display_name");
+  if (!isObject(input) || Object.keys(input).length !== 2 + Number(priced) + Number(named) || input.schema_version !== 1 || typeof input.username !== "string" || named && typeof input.display_name !== "string" ||
     priced && !(typeof input.pollen_price === "number" && Number.isSafeInteger(input.pollen_price) && input.pollen_price >= 0)) throw new ApiError(400, "invalid_username");
   const checked = checkUsername(env, playerId, input.username);
   if (!checked.ok) throw new ApiError(checked.status, checked.code);
-  const outcome = await player.claimUsername(playerId, hash, checked.name, priced ? input.pollen_price as number : undefined, shop);
+  let display: string | undefined;
+  if (named) {
+    const cleaned = cleanDisplayName(input.display_name);
+    if (!cleaned.ok) throw new ApiError(cleaned.code === "display_name_refused" ? 422 : cleaned.code === "name_filter_unavailable" ? 503 : 400, cleaned.code);
+    display = cleaned.name;
+  }
+  const outcome = await player.claimUsername(playerId, hash, checked.name, priced ? input.pollen_price as number : undefined, shop, display);
   if (!outcome.ok && "retry_after_seconds" in outcome) throw new ApiError(429, outcome.code, { retry_after_seconds: outcome.retry_after_seconds });
   const answer = unwrap(outcome);
   // Boards that show this player's name take the new one (leaderboards/members.ts); best effort, as for display names.
   if (flags.leaderboards(env)) await syncMemberName(env, playerId).catch(() => undefined);
-  return { schema_version: 1, username: answer.username };
+  return { schema_version: 1, username: answer.username, ...(display !== undefined ? { display_name: display } : {}) };
 }

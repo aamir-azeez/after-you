@@ -539,6 +539,7 @@ func _load_capabilities(still: Callable) -> bool:
 	var scope := nickname_scope()
 	if not scope.is_empty(): DisplayNames.shared().set_enabled(str(scope.server), str(scope.owner), display_names_supported())
 	if not scope.is_empty(): DisplayNames.shared().set_usernames(str(scope.server), str(scope.owner), usernames_supported())
+	if not scope.is_empty(): DisplayNames.shared().set_two_names(str(scope.server), str(scope.owner), Typed.equal(capabilities.get("two_names_version"), 1.0))
 	# The faces this server takes, for every faces card wherever it shows (services/face_packs.gd).
 	if not scope.is_empty(): FacePacks.note_version(str(scope.server), str(scope.owner), face_version())
 	# Home's rows that follow the server's public switches keep this answer too (services/server_switches.gd).

@@ -152,7 +152,7 @@ func _scope(server: String, owner: String, create: bool = false) -> Dictionary:
 	var key := scope_key(server, owner)
 	if not _scopes.has(key):
 		if not create: return {}
-		_scopes[key] = {"enabled": false, "own": _blank_own(), "names": {}, "usernames": false, "username": ""}
+		_scopes[key] = {"enabled": false, "own": _blank_own(), "names": {}, "usernames": false, "username": "", "two_names": false, "names_asked": false}
 	return _scopes[key]
 
 ## confirmed: the name the server last confirmed ("" for none), shown while a
@@ -186,25 +186,64 @@ func set_usernames(server: String, owner: String, on: bool) -> void:
 	scope.usernames = on
 	_save()
 
+## Whether the server takes a display name beside the username (the names page).
+func two_names(server: String, owner: String) -> bool:
+	return usernames_on(server, owner) and bool(_scope(server, owner).get("two_names", false))
+
+func set_two_names(server: String, owner: String, on: bool) -> void:
+	var scope := _scope(server, owner, on)
+	if scope.is_empty() or bool(scope.get("two_names", false)) == on: return
+	scope.two_names = on
+	_save()
+
+## Whether Home has offered the names page to this player (once).
+func names_asked(server: String, owner: String) -> bool:
+	return bool(_scope(server, owner).get("names_asked", false))
+
+func mark_names_asked(server: String, owner: String) -> void:
+	var scope := _scope(server, owner, true)
+	if scope.is_empty() or bool(scope.get("names_asked", false)): return
+	scope.names_asked = true
+	_save()
+
+## The display name this player chose ("" for none yet, or anonymous).
+func own_name(server: String, owner: String) -> String:
+	var mine := own(server, owner)
+	if mine.state == REFUSED: return str(mine.confirmed)
+	return str(mine.name) if mine.choice in ["typed", "platform"] else ""
+
+## A display name the server has just confirmed beside the username: it replaces any choice still waiting.
+func confirm_name(server: String, owner: String, name: String) -> void:
+	if not valid_own(name): return
+	var scope := _scope(server, owner, true)
+	if scope.is_empty(): return
+	_hold_name(scope.own, name)
+	_save()
+
+static func _hold_name(mine: Dictionary, name: String) -> void:
+	mine.choice = "typed"
+	mine.name = name
+	mine.state = SYNCED
+	mine.code = ""
+	mine.asked = true
+	mine.confirmed = name
+
 ## This player's username as the server last confirmed it ("" for none yet).
 func username(server: String, owner: String) -> String:
 	return str(_scope(server, owner).get("username", ""))
 
 ## The username the server confirmed (a claim's answer or a friends list), or
-## "" when it says there is none. It is also the display name others see.
+## "" when it says there is none. It is also the display name others see, unless
+## the player has set the two apart.
 func set_username(server: String, owner: String, name: String) -> void:
 	if not name.is_empty() and not Usernames.valid_own(name): return
 	var scope := _scope(server, owner, true)
-	if scope.is_empty() or str(scope.get("username", "")) == name: return
+	var before := str(scope.get("username", ""))
+	if scope.is_empty() or before == name: return
 	scope.username = name
-	if not name.is_empty():
-		var mine: Dictionary = scope.own
-		mine.choice = "typed"
-		mine.name = name
-		mine.state = SYNCED
-		mine.code = ""
-		mine.asked = true
-		mine.confirmed = name
+	var mine: Dictionary = scope.own
+	# The server's rule (backend player.ts claimUsername): a name of its own is never written over.
+	if not name.is_empty() and (before.is_empty() or str(mine.name).is_empty() or str(mine.name).to_lower() == before.to_lower()): _hold_name(mine, name)
 	_save()
 
 # --- This player's own name ---------------------------------------------
@@ -397,7 +436,8 @@ func _load() -> void:
 		if not key is String or not key.contains("|") or not value is Dictionary: continue
 		var kept_username: Variant = value.get("username", "")
 		var scope := {"enabled": Typed.equal(value.get("enabled"), true), "own": _blank_own(), "names": {}, "usernames": Typed.equal(value.get("usernames"), true),
-			"username": kept_username if kept_username is String and (kept_username.is_empty() or Usernames.valid_own(kept_username)) else ""}
+			"username": kept_username if kept_username is String and (kept_username.is_empty() or Usernames.valid_own(kept_username)) else "",
+			"two_names": Typed.equal(value.get("two_names"), true), "names_asked": Typed.equal(value.get("names_asked"), true)}
 		var mine: Variant = value.get("own")
 		if mine is Dictionary and mine.get("choice", "") in CHOICES + [""] and mine.get("state", "") in ["", PENDING, SYNCED, REFUSED]:
 			var name: Variant = mine.get("name", "")
