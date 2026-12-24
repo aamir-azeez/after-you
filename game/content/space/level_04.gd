@@ -120,7 +120,7 @@ const ON_PLATFORM := [
 	{"kind": "04_goose", "at": [420, 270], "surface": "platform", "rot": -30}, {"kind": "04_bags", "at": [560, 285], "surface": "platform", "color": "7fa3b8", "rot": 8}, {"kind": "04_cone", "at": [820, 20], "surface": "platform"}, {"kind": "04_cone", "at": [820, 290], "surface": "platform"}]
 const ON_QUAY_ONE := [{"kind": "04_bags", "at": [1080, -500], "surface": "quay-one"}, {"kind": "04_cone", "at": [1050, -240], "surface": "quay-one"}, {"kind": "04_bag", "at": [1480, -510], "surface": "quay-one", "variant": 2, "color": "d96f5c"}]
 const ON_BOX := [{"kind": "04_booth", "at": [2300, -380], "surface": "signal-box", "size": 0.8}, {"kind": "04_bag", "at": [2110, -400], "surface": "signal-box", "variant": 0}, {"kind": "04_goose", "at": [2420, -400], "surface": "signal-box", "rot": 20}]
-const ON_QUAY_TWO := [{"kind": "04_bags", "at": [3440, -515], "surface": "quay-two", "color": "63b0a8"}, {"kind": "04_cone", "at": [3115, -535], "surface": "quay-two"}]
+const ON_QUAY_TWO := [{"kind": "04_bags", "at": [3440, -515], "surface": "quay-two", "color": "63b0a8"}, {"kind": "04_cone", "at": [3548, -538], "surface": "quay-two"}]
 const ON_RING := [{"kind": "04_bags", "at": [4540, 285], "surface": "low-quay"}, {"kind": "04_goose", "at": [4800, 60], "surface": "low-quay", "rot": -60}, {"kind": "04_cone", "at": [4810, 280], "surface": "low-quay"},
 	{"kind": "04_bags", "at": [4620, -510], "surface": "ring-post", "color": "7fa3b8"}, {"kind": "04_cone", "at": [5240, -500], "surface": "ring-post"}]
 
