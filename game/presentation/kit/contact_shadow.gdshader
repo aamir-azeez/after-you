@@ -23,7 +23,15 @@ uniform vec4 shape = vec4(0.1, 0.1, 0.2, 1.0);
 // over exactly this shadow's disc inside the pip's ring.
 uniform float shadow_strength = 0.55;
 
+// A single quad's soft sun shadow too (a pip's): where it falls from the
+// quad's middle (world x, z per unit of the quad's size), its radius and how
+// far it fades past it; nothing for a zero strength. The darker of the two,
+// never their sum.
+uniform vec4 sun_cast = vec4(0.0, 0.0, 0.1, 0.1);
+uniform float sun_strength = 0.0;
+
 varying vec2 local;
+varying vec2 sunward;
 varying vec4 form;
 varying float weight;
 
@@ -33,6 +41,8 @@ void vertex() {
 	// size; a pip's mesh is already that size in metres.
 	local = from_instance ? VERTEX.xz * (form.xy + form.z) : VERTEX.xz;
 	weight = from_instance ? COLOR.a : 1.0;
+	// Measured in the world, so a turned pip's shadow still falls away from the sun.
+	sunward = (MODEL_MATRIX * vec4(VERTEX, 0.0)).xz / max(length(MODEL_MATRIX[0].xyz), 0.001);
 }
 
 void fragment() {
@@ -45,5 +55,10 @@ void fragment() {
 	// Clamped, and NaN fails the test: a bad value can only lose the shade.
 	float dark = clamp(shadow_strength * weight, 0.0, 1.0) * fade * fade * (3.0 - 2.0 * fade);
 	if (!(dark > 0.0)) dark = 0.0;
+	if (!from_instance && sun_strength > 0.0) {
+		float along = clamp(dot(sunward, sun_cast.xy) / max(dot(sun_cast.xy, sun_cast.xy), 0.0001), 0.0, 1.0);
+		float sun = clamp(1.0 - (length(sunward - sun_cast.xy * along) - sun_cast.z) / max(sun_cast.w, 0.001), 0.0, 1.0);
+		dark = max(dark, clamp(sun_strength, 0.0, 1.0) * sun * sun * (3.0 - 2.0 * sun));
+	}
 	ALBEDO = mix(vec3(1.0), tint, dark);
 }

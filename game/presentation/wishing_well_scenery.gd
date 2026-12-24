@@ -368,6 +368,8 @@ func _build_well() -> void:
 	_bucket_rope = w.mesh_node(Primitives.box_mesh(Vector3(0.024, 1.0, 0.024)), ROPE, Vector3(pad.x, _bucket_rope_top, pad.z), well)
 	_bucket_rope.name = "BucketRope"
 	_place_bucket()
+	ContactShadows.raised(_windlass)
+	ContactShadows.raised(well)
 
 ## The way out's foot stands on a small stone landing flush with the well floor, at the
 ## deck's starting height and as wide as the deck, so its two near posts have ground
@@ -492,6 +494,7 @@ func _build_winch_house() -> void:
 	w.mesh_node(roof, TIMBER, at + Vector3(0, 1.07, 0), house)
 	var wheel: MeshInstance3D = w.ring(0.36, TIMBER, at + Vector3(-0.26, 0.62, 0.30), house)
 	wheel.rotation.z = PI / 2.0
+	ContactShadows.raised(house)
 
 ## The x ranges (m) the folding stairs hang over, a little wider than their steps.
 func _stair_spans() -> Array:
@@ -754,6 +757,7 @@ func _dress() -> void:
 	var bank_x := float(int(cliff_rect[0]) + int(cliff_rect[2])) / 200.0
 	w.box(Vector3(float(bank_cm) / 100.0, 0.30, 0.42), STONE, Vector3(bank_x, cliff + 0.15, -2.29), props)
 	w.box(Vector3(float(bank_cm - 2) / 100.0, 0.05, 0.40), MOSS, Vector3(bank_x, cliff + 0.32, -2.29), props)
+	ContactShadows.ground(props, Rect2(bank_x - float(bank_cm - 2) / 200.0, -2.49, float(bank_cm - 2) / 100.0, 0.40), cliff + 0.345, true)
 	for x: float in [-10.6, -6.4, -2.2, 2.0, 5.6, 9.2]:
 		if x - 0.5 < west or _on_stone(x, -2.36, 0.5): continue
 		_kit_prop({"kind": "tree", "size": 0.9 + 0.12 * absf(sin(x))}, Vector3(x, cliff + 0.32, -2.36), props)

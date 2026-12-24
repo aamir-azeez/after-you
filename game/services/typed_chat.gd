@@ -13,6 +13,7 @@ extends RefCounted
 ##   apart from the account so a new identity on this phone is not asked again) and on the server; never the year.
 ##   There is no way to answer again here; support resets it on the server.
 ## - Reports: hide the message on this phone at once, then send; the server hides it for this player too.
+## - Replays: what is taken in is also kept on this phone (services/typed_chat_keep.gd), under the player it was served to.
 const HEADER := "X-AfterYou-Typed-Chat"
 const MAX_CHARS := 120
 const KEEP := 40
@@ -22,13 +23,14 @@ const STORE_SECTION := "typed_chat"
 const Typed = preload("res://services/typed_values.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
 const SafetyStore = preload("res://services/safety_store.gd")
+const Keep = preload("res://services/typed_chat_keep.gd")
 ## Where the age answer is kept on this phone; tests point it at a scratch file.
 static var store_path := "user://typed_chat.cfg"
 
 ## Every report reason but a name's (backend CHAT_REPORT_REASONS): the shared list, SafetyStore.REASONS.
 static func report_reasons() -> Array:
 	return SafetyStore.REASONS.filter(func(reason: String) -> bool: return reason != "bad_name")
-## room id -> {"tier": String, "seat_ready": bool, "messages": Array (sorted by id), "hidden": Dictionary}
+## room id -> {"tier": String, "seat_ready": bool, "messages": Array (sorted by id), "hidden": Dictionary, "owner": String}
 static var _rooms: Dictionary = {}
 
 var last_code := ""
@@ -86,18 +88,25 @@ static func valid_view(value: Variant) -> bool:
 	return value.messages.size() <= KEEP and value.messages.all(valid_message)
 
 ## Takes in a view a room read, turn reply or ready mark carried. False (and nothing kept) when it is not one.
-static func absorb(room_id: String, view: Variant) -> bool:
+## `owner`: the player the server served this view ("" keeps nothing on disk).
+static func absorb(room_id: String, view: Variant, owner: String = "") -> bool:
 	if not valid_id(room_id) or not valid_view(view): return false
 	var room: Dictionary = _rooms.get(room_id, {"tier": "", "seat_ready": false, "messages": [], "hidden": {}})
 	room.tier = "" if view.tier == null else str(view.tier)
 	room.seat_ready = bool(view.seat_ready)
 	var by_id := {}
 	for message: Dictionary in room.messages: by_id[int(message.id)] = message
+	var served: Array = []
 	for message: Dictionary in view.messages:
 		var kept := message.duplicate(true)
 		kept.id = int(kept.id)
 		kept.at = int(kept.at)
 		by_id[kept.id] = kept
+		# A report still on its way keeps its message off the disk.
+		if not room.hidden.has(kept.id): served.append(kept)
+	if not owner.is_empty():
+		room["owner"] = owner
+		if not served.is_empty(): Keep.keep(owner, room_id, served)
 	var ids := by_id.keys()
 	ids.sort()
 	room.messages = ids.slice(maxi(0, ids.size() - KEEP)).map(func(id: int) -> Dictionary: return by_id[id])
@@ -126,10 +135,13 @@ static func seat_ready(room_id: String) -> bool:
 static func hide_local(room_id: String, message_id: int) -> void:
 	if not _rooms.has(room_id): return
 	_rooms[room_id].hidden[message_id] = true
+	Keep.drop_message(str(_rooms[room_id].get("owner", "")), room_id, message_id)
 
 ## A report that did not go out: the message shows again (its report key is kept by the screen for the retry).
 static func unhide_local(room_id: String, message_id: int) -> void:
-	if _rooms.has(room_id): _rooms[room_id].hidden.erase(message_id)
+	if not _rooms.has(room_id): return
+	_rooms[room_id].hidden.erase(message_id)
+	Keep.keep(str(_rooms[room_id].get("owner", "")), room_id, _rooms[room_id].messages.filter(func(message: Dictionary) -> bool: return int(message.id) == message_id))
 
 ## Whether a message was sent during turn `revision` at a tick (its bubble belongs in that turn's replay, not at once).
 static func is_replay_line(message: Dictionary, revision: int) -> bool:
@@ -157,6 +169,10 @@ static func new_client_id() -> String:
 	return Crypto.new().generate_random_bytes(18).hex_encode()
 
 ## --- Calls ---
+
+func _player() -> String:
+	var id: Variant = _api.get("player_id") if _api != null else null
+	return str(id) if id is String else ""
 
 func _call(method: int, path: String, body: Dictionary = {}) -> Dictionary:
 	if _api == null or not _api.has_method("request_json"): return _refused({"code": "typed_chat_unavailable"})
@@ -220,6 +236,7 @@ func send(room_id: String, text: String, client_id: String = "", place: Dictiona
 	var body := {"schema_version": 1, "client_id": id, "text": said}
 	if not place.is_empty(): body["place"] = place.duplicate()
 	_sending[room_id] = id
+	var owner := _player()
 	var response := await _call(HTTPClient.METHOD_POST, "/v2/rooms/%s/chat" % room_id, body)
 	_sending.erase(room_id)
 	if not response.get("ok", false):
@@ -227,15 +244,16 @@ func send(room_id: String, text: String, client_id: String = "", place: Dictiona
 		return response
 	var data: Variant = response.get("data")
 	if not data is Dictionary or not valid_message(data.get("message")) or data.get("tier") not in TIERS: return _refused({"code": "unsupported_typed_chat_response"})
-	absorb(room_id, {"schema_version": 1, "tier": data.tier, "seat_ready": true, "messages": [data.message]})
+	absorb(room_id, {"schema_version": 1, "tier": data.tier, "seat_ready": true, "messages": [data.message]}, owner)
 	return {"ok": true, "message": data.message.duplicate(true), "tier": str(data.tier), "client_id": id}
 
 ## POST /v2/rooms/<id>/chat/ready: this seat reads typed chat; answers every message it may see.
 func ready(room_id: String) -> Dictionary:
 	if not valid_id(room_id): return _refused({"code": "invalid_chat_request"})
+	var owner := _player()
 	var response := await _call(HTTPClient.METHOD_POST, "/v2/rooms/%s/chat/ready" % room_id)
 	if not response.get("ok", false): return response
-	if not absorb(room_id, response.get("data")): return _refused({"code": "unsupported_typed_chat_response"})
+	if not absorb(room_id, response.get("data"), owner): return _refused({"code": "unsupported_typed_chat_response"})
 	return {"ok": true}
 
 ## POST /v2/rooms/<id>/chat/report: hidden here at once, then sent. `key`: a report sent before with no answer.

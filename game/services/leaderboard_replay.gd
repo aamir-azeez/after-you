@@ -11,6 +11,8 @@ const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const RoomStages = preload("res://services/room_stages.gd")
 const Typed = preload("res://services/typed_values.gd")
+const Track = preload("res://services/run_reaction_track.gd")
+const Catalog = preload("res://services/reaction_catalog.gd")
 ## The server keeps no encoded replay above this (backend rules.ts MAX_REPLAY_BYTES).
 const MAX_BODY_BYTES := 360 * 1024
 ## Canonical checkpoint bytes accepted (the history store's own limit).
@@ -22,6 +24,22 @@ const ANSWER_KEYS := ["schema_version", "board", "entry_id", "rank", "ticks", "f
 static func parts(answer: Variant, board: String, entry_id: String, replay_hash: String, chapter_key: String) -> Array:
 	var kept := blob(answer, board, entry_id, replay_hash)
 	return [] if kept.is_empty() else checkpoint_parts(kept.body, kept.byte_length, replay_hash, chapter_key)
+
+## The run's reactions, {tracks, faces} by recording hash (backend
+## leaderboards/run-reactions.ts), or {} for a run without any. They are only
+## shown, so anything out of shape is left out and never refuses the replay.
+static func reactions(answer: Variant) -> Dictionary:
+	var sent: Variant = answer.get("reactions") if answer is Dictionary else null
+	if not sent is Dictionary or not Typed.equal(sent.get("schema_version"), 1) or not sent.get("tracks") is Dictionary or not sent.get("faces") is Dictionary: return {}
+	var tracks := {}
+	for key: Variant in sent.tracks:
+		var entries := Track.parse(sent.tracks[key], -1, true)
+		if key is String and not entries.is_empty(): tracks[key] = entries
+	var faces := {}
+	for key: Variant in sent.faces:
+		var face := Catalog.shown_face(sent.faces[key])
+		if key is String and not face.is_empty(): faces[key] = face
+	return {} if tracks.is_empty() and faces.is_empty() else {"tracks": tracks, "faces": faces}
 
 ## The answer's replay still encoded, {digest, byte_length, body} as services/duel_their_run.gd
 ## keeps a run, or {} unless it is exactly the replay the row named. Nothing is decoded.

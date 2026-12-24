@@ -466,28 +466,28 @@ func _screen_glue() -> void:
 	ctx.online = true
 	ctx.available = false
 	var host := _host(Vector2(566, 0))
-	_check(EndReactionScreen.attach_ending(ctx, host, fixtures["relay-c"], true) == null, "No picker in a room whose server does not take reactions")
-	Store.pick(str(fixtures["relay-c"].recording_hash), "sad")
-	_check(EndReactionScreen.face_to_send(ctx, fixtures["relay-c"]).is_empty(), "And nothing is sent there")
+	_check(EndReactionScreen.attach_ending(ctx, host, fixtures["relay-b"], true) == null, "No picker in a room whose server does not take reactions")
+	Store.pick(str(fixtures["relay-b"].recording_hash), "sad")
+	_check(EndReactionScreen.face_to_send(ctx, fixtures["relay-b"]).is_empty(), "And nothing is sent there")
 	ctx.available = true
 	ctx.room_id = ROOM
 	ctx.viewer_slot = "p1"
 	ctx.prior = fixtures["relay-a"]
 	Store.new().keep(str(fixtures["relay-a"].recording_hash), "happy")
-	var row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-c"], true)
+	var row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-b"], true)
 	await process_frame
 	await process_frame
 	_check(row != null and row.friend_bubble != null and row.friend_bubble.face == "happy" and is_instance_valid(row.pill), "A second turn's card shows the friend's face on the first turn beside the pill")
 	_check(row.context.note == PlayerCopy.END_REACTIONS_ROOM_NOTE and row.context.color == "mint" and row.friend_bubble.color == "peach", "Its note says the friend sees it, and each face is in its spirit's colour")
 	_check(scape.played.size() == 1 and scape.played[0] == ["relay-isles@3", "relay", "a", str(fixtures["relay-a"].recording_hash), "happy"], "The friend's face pops with its own reaction's sound")
 	row.choose("angry")
-	_check(scape.played.back() == ["relay-isles@3", "relay", "b", str(fixtures["relay-c"].recording_hash), "angry"] and EndReactionScreen.face_to_send(ctx, fixtures["relay-c"]) == "angry", "A pick sounds from its own run and is what Save turn sends")
+	_check(scape.played.back() == ["relay-isles@3", "relay", "b", str(fixtures["relay-b"].recording_hash), "angry"] and EndReactionScreen.face_to_send(ctx, fixtures["relay-b"]) == "angry", "A pick sounds from its own run and is what Save turn sends")
 	host.queue_free()
 	await process_frame
 	host = _host(Vector2(566, 0))
 	ctx.pending = true
 	ctx.pending_face = "angry"
-	row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-c"], true)
+	row = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-b"], true)
 	_check(row.chosen == "angry" and row.pill == null, "A turn waiting to send shows its face fixed")
 	ctx.pending_face = ""
 	var bare = EndReactionScreen.attach_ending(ctx, host, fixtures["relay-a"], true)
@@ -501,7 +501,7 @@ func _screen_glue() -> void:
 	# The chapter's finish: both last faces, the viewer's own by slot.
 	Store.new().keep(str(fixtures["garden-a"].recording_hash), "heart")
 	Store.new().keep(str(fixtures["garden-c"].recording_hash), "squeeze")
-	pairs.append({"a": fixtures["relay-a"], "b": fixtures["relay-c"]})
+	pairs.append({"a": fixtures["relay-a"], "b": fixtures["relay-b"]})
 	pairs.append({"a": fixtures["garden-a"], "b": fixtures["garden-c"]})
 	host = _host(Vector2(566, 0))
 	row = EndReactionScreen.attach_completed(ctx, host)
@@ -549,7 +549,7 @@ func _screen_glue() -> void:
 	await process_frame
 	await process_frame
 	_check(popped.position != before, "A rewatch bubble stays over its spirit while the camera moves")
-	var faceless: Dictionary = fixtures["relay-c"].duplicate(true)
+	var faceless: Dictionary = fixtures["relay-b"].duplicate(true)
 	faceless.recording_hash = "d".repeat(64)
 	_check(EndReactionScreen.pop_replay(ctx, [faceless, {}]) == 0.0 and hud.get_child_count() == 2, "A part without faces pops nothing and does not hold")
 	for node: Node in [world, hud, scape]: node.queue_free()
@@ -670,7 +670,7 @@ func _hard_cards() -> void:
 	var ctx := {"online": true, "available": true, "room_id": ROOM, "viewer_slot": "p1", "chapter_key": "relay-isles@3", "definition": level,
 		"settings": {"reduced_motion": true}, "soundscape": scape, "pairs": func() -> Array: return pairs, "friend_name": func() -> String: return "Sam"}
 	var reactions := func() -> Dictionary: return ctx
-	var slip: Dictionary = fixtures["relay-c"]
+	var slip: Dictionary = fixtures["relay-b"]
 	var own := {"kind": "failed", "chapter_key": "relay-isles@3", "together": true, "room_id": ROOM, "number": 1, "reactions": reactions,
 		"run": {"id": "c".repeat(32), "by": "you", "role": "b", "stage_index": 0, "slip": {"recording": slip, "checkpoint": {}, "prior": {}}}}
 	var host := _host(Vector2(566, 0))

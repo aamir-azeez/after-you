@@ -465,6 +465,7 @@ static func _faded(color: Color, faded: bool) -> Color:
 func _source_body(at: Vector3, base_height: float, parent: Node3D, faded: bool) -> MeshInstance3D:
 	var axis := _beam_height()
 	cylinder(0.08, axis - base_height, _faded(Color("897c67"), faded), at + Vector3(0, (axis + base_height) / 2.0, 0), parent)
+	ContactShadows.post(parent, at + Vector3(0, base_height, 0), 0.08, axis - base_height)
 	var lantern := cylinder(0.16, 0.30, _faded(Color("6c777c"), faded), at + Vector3(0, axis, 0), parent)
 	lantern.name = "HarbourEmitter"
 	var lens := sphere(0.13, _faded(Color("706d5e"), faded), at + Vector3(0.04, axis, 0), parent)
@@ -477,6 +478,7 @@ func _mirror_body(at: Vector3, base_height: float, parent: Node3D, faded: bool, 
 	var look := _piece_style("mirror", id)
 	if not faded and MirrorKit.held(look, axis): return MirrorKit.build(look, at, base_height, parent)
 	cylinder(0.055, axis - base_height, _faded(Color("819199"), faded), at + Vector3(0, (axis + base_height) / 2.0, 0), parent)
+	ContactShadows.post(parent, at + Vector3(0, base_height, 0), 0.055, axis - base_height)
 	var pivot := Node3D.new()
 	pivot.name = "MirrorOrientation"
 	pivot.position = at + Vector3(0, axis, 0)
@@ -485,12 +487,14 @@ func _mirror_body(at: Vector3, base_height: float, parent: Node3D, faded: bool, 
 	for side in [-1, 1]:
 		var glass := box(Vector3(0.62, 0.46, 0.012), _faded(Color("acd6e7"), faded), Vector3(0, 0, side * 0.037), pivot)
 		if not faded: _glow(glass, Color("7eadc3"), 0.25)
+	if not faded: ContactShadows.raised(pivot)
 	return pivot
 
 ## A receiver: its post, its disc and the lens that lights (returned).
 func _receiver_body(at: Vector3, base_height: float, parent: Node3D, faded: bool) -> MeshInstance3D:
 	var axis := _beam_height()
 	cylinder(RECEIVER_POST, axis - base_height, _faded(Color("697a88"), faded), at + Vector3(0, (axis + base_height) / 2.0, 0), parent)
+	ContactShadows.post(parent, at + Vector3(0, base_height, 0), RECEIVER_POST, axis - base_height)
 	var disk := cylinder(0.22, 0.07, _faded(Color("8da2ac"), faded), at + Vector3(0, axis, 0), parent)
 	disk.rotation.x = PI / 2.0
 	var lens := box(Vector3(0.20, 0.20, 0.035), _faded(Color("536579"), faded), at + Vector3(0, axis, 0.052), parent)

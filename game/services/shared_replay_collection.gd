@@ -5,6 +5,7 @@ const Reaper = preload("res://services/worker_reaper.gd")
 ## Participant-bound replay cache. All remote work is GET-only. The active room,
 ## lobby, pending request and rehearsal stores are never changed by this service.
 const Store = preload("res://services/shared_replay_store.gd")
+const TypedChatKeep = preload("res://services/typed_chat_keep.gd")
 const RetiredMarks = preload("res://services/retired_room_marks.gd")
 const RoomRunReset = preload("res://services/room_run_reset.gd")
 const OnlineStore = preload("res://services/relay_online_store.gd")
@@ -795,12 +796,19 @@ func remove_memory(key: String, id: String, expected_entry: Dictionary) -> bool:
 	_busy = false
 	_memories[key].erase(id)
 	_local_verified.erase(key)
+	_forget_typed_lines(expected_entry)
 	# The confirmed marker is authoritative even if pruning the redundant
 	# browsing cache fails. Full transfer/gameplay recovery data is separate.
 	_prune_removed_cache(key, owner, epoch)
 	if not _ready_owner(false) or owner != _owner or epoch != _epoch: return false
 	last_error = ""
 	return true
+
+## A deleted replay takes this phone's copy of what was typed during it.
+func _forget_typed_lines(entry: Dictionary) -> void:
+	var turns: Array = OpenTurns.pair_turns(entry.pair).map(func(turn: Variant) -> String: return str(turn.get("recording_hash", "")))
+	var first: String = turns[0] if int(entry.pair.stage_index) == 0 and int(entry.pair.branch) == 0 else ""
+	TypedChatKeep.drop_turns(_owner, str(entry.room.room_id), turns, first)
 
 func _prune_removed_cache(key: String, owner: String, epoch: int) -> void:
 	# Another collection may have persisted a newer fork since this instance
@@ -949,6 +957,7 @@ func _forget_room_run(owner: String, room_id: String) -> void:
 	if owner != _owner or room_id.is_empty(): return
 	var key := "chapter:" + room_id
 	if _store.has_method("remove_scope"): _store.remove_scope(_scope(key))
+	TypedChatKeep.remove_room(owner, room_id)
 	for cache: Dictionary in [_memories, _remote_rows, _local_verified]: cache.erase(key)
 func _error(message: String) -> bool: last_error = message; return false
 func _hold(message: String) -> bool: _cache_hold = true; return _error(message)
@@ -989,6 +998,7 @@ func _forget_retired(rooms: Dictionary, kept: Dictionary) -> void:
 	for key: Variant in rooms:
 		if kept.has(key): continue
 		_store.remove_scope(_scope(str(key)))
+		TypedChatKeep.remove_room(_owner, str(key).get_slice(":", 1))
 		_store.remove_scope(_scope("removed:" + str(key)))
 
 ## The chapter rooms of a saved index.

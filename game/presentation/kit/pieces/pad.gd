@@ -70,6 +70,15 @@ const BALL_RIMS := {"stone_ring": [0.28, 0.04, 0.01], "woven_mat": [0.245, 0.034
 ## off the board's edge.
 const CRANK_OFFSET := 0.54
 ## Board: its planks' top over the floor, and how far it sinks while held.
+## Every pad's root a spirit can stand on, with its piece (footing()), and how
+## far under a pad's top (m) a spirit's feet may be and still step up onto it
+## (a goal's pads stand on its disc).
+const FOOTING_GROUP := &"spirit_footing"
+const FOOTING_META := &"spirit_footing_piece"
+const FOOTING_UNDER := 0.2
+## Past a top's edge a spirit still stands on it: a goal's centre lies on the
+## seam of its two halves, and neither may round it out.
+const FOOTING_SLACK := 0.02
 const BOARD_TOP := 0.06
 const BOARD_SINK := 0.025
 ## Board: its rim's middle height on the board, the frame's height, and the
@@ -222,6 +231,17 @@ func rest_rim() -> Vector3:
 func top() -> float:
 	return _dish.position.y + (DISH_Y + DISH_THICK / 2.0 if style == "pan" else BELLOWS_TOP if style == "bellows" else 0.0 if style in BALL_STYLES else BOARD_TOP)
 
+## How far a spirit whose feet are at `point` (global) is lifted to stand on
+## this pad's top as it is now (sunk while held): 0 off the pad, under its
+## floor or on a deck over it (FOOTING_UNDER).
+func footing(point: Vector3) -> float:
+	if not root.is_visible_in_tree(): return 0.0
+	var local := root.global_transform.affine_inverse() * point
+	var height := top()
+	if local.y < height - FOOTING_UNDER or local.y >= height: return 0.0
+	if not covers(Vector3.ZERO, radius, half_size, Vector3(local.x, 0, local.z), FOOTING_SLACK, 1.0, shape): return 0.0
+	return maxf((root.global_transform * Vector3(local.x, height, local.z)).y - point.y, 0.0)
+
 ## A "crank" pad's stand turns to face `to` (parent space): its rope leaves
 ## the drum towards it.
 func face(to: Vector3) -> void:
@@ -254,6 +274,7 @@ func tie_rope(to: Vector3, parent: Node3D, width: float = ROPE_WIDTH, eye: bool 
 	var bar := Parts.Primitives.bar_between(from, from + Vector3(0, 0, length), width, Parts.Primitives.shared_material(ROPE_COLOR), parent)
 	bar.set_meta("rope_length", length)
 	relay_rope(bar, to)
+	ContactShadows.rope(bar, PackedVector3Array([Vector3(0, 0, -length * 0.5), Vector3(0, 0, length * 0.5)]))
 	if eye: Parts.ball(ROPE_EYE, Parts.BRASS, to, parent)
 	return bar
 
@@ -299,6 +320,10 @@ func _make(pad_style: String, at_point: Vector3, radius_m: float, parent: Node3D
 	if pad_style != "board" and pad_style not in BALL_STYLES and bool(options.get("shadow", true)): _root("Pad_" + pad_style, at_point, parent)
 	else: _root("Pad_" + pad_style, at_point, parent, false)
 	anchor = root
+	# A spirit over a pad stands on it (footing()); a ball pad holds a ball, never a spirit.
+	if pad_style not in BALL_STYLES:
+		root.add_to_group(FOOTING_GROUP)
+		root.set_meta(FOOTING_META, self)
 	_driven = bool(options.get("driven", false))
 	if pad_style in BALL_STYLES: _make_ball_pad(pad_style, color)
 	elif pad_style == "pan": _make_pan(radius_m, color)

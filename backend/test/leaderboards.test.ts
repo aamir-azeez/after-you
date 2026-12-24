@@ -15,6 +15,7 @@ import { entryId, finishedRun, pairKey, roomRun, runTicks, walkRun, type Leaderb
 import { eligible, playerStanding, type Standing } from "../src/leaderboards/standing";
 import { VIEW_TTL_MS, cachedView, forgetViews, storeView } from "../src/leaderboards/view-cache";
 import { forgetReplays } from "../src/leaderboards/replays";
+import { keptReactions, MAX_BOARD_REACTIONS, MAX_BOARD_REACTION_CHARS } from "../src/leaderboards/run-reactions";
 import { bytesDigest, decodeBlob, ENCODING_DEFLATE } from "../src/blob-codec";
 import { emptyView, type BoardView } from "../src/leaderboards/view";
 import { countingEnv, meterAllRows, meterRows } from "./meter";
@@ -70,7 +71,7 @@ type Any = Record<string, unknown>;
  * A Relay Isles room played up to its final turn (catch assistance off unless `assisted`). `close` sends the final turn,
  * `post` is a member's phone posting the finished run from its own copy, and `last` does both.
  */
-async function almostDone(host?: Account, guest?: Account, vars = ON, assisted = false) {
+async function almostDone(host?: Account, guest?: Account, vars = ON, assisted = false, extra: Any[] = []) {
   host ??= await create(); guest ??= await create();
   const stages = assisted ? RELAY_STAGES : await unassistedRelay();
   const made = await call("/v2/rooms", "POST", host, { ...RELAY_KEY, idempotency_key: crypto.randomUUID() }, vars);
@@ -80,11 +81,11 @@ async function almostDone(host?: Account, guest?: Account, vars = ON, assisted =
   let room = await joined.json<RoomSnapshotV2>();
   const final = nest(room.checkpoint, stages);
   // The host plays each stage's first turn, the guest closes it.
-  for (const [who, recording, checkpoint] of [[host, stages[0].a], [guest, stages[0].b, stages[0].checkpoint], [host, stages[1].a]] as [Account, unknown, unknown?][]) {
-    const answer = await submit(room, who, turn(room, recording, checkpoint), vars); expect(answer.status).toBe(200);
+  for (const [index, [who, recording, checkpoint]] of ([[host, stages[0].a], [guest, stages[0].b, stages[0].checkpoint], [host, stages[1].a]] as [Account, unknown, unknown?][]).entries()) {
+    const answer = await submit(room, who, { ...turn(room, recording, checkpoint), ...extra[index] }, vars); expect(answer.status).toBe(200);
     room = (await answer.json<MutationV2>()).room;
   }
-  const body = turn(room, stages[1].b, stages[1].checkpoint);
+  const body = { ...turn(room, stages[1].b, stages[1].checkpoint), ...extra[3] };
   const close = (vars2 = vars, target?: Env) => submit(room, guest!, body, vars2, target);
   const post = (who = host!, vars2 = vars, target?: Env) => call(`/v1/leaderboards/post/${room.room_id}`, "POST", who, { schema_version: 1, checkpoint: final }, vars2, {}, target);
   return { host, guest, room, body, final, stages, close, post, last: async (vars2 = vars, target?: Env) => { const sent = await close(vars2, target); await post(host, vars2, target); return sent; } };
@@ -1275,5 +1276,58 @@ describe("Our run", () => {
     const next = await run(T - 5, 2000, partner("p"));
     expect((await board().submit(RELAY_BOARD, next, undefined, OWNER)).status).toBe("not_placed");
     expect((await board().view(RELAY_BOARD)).our_run).toMatchObject({ entry_id: before.entry_id, ticks: T - 30 });
+  });
+});
+
+describe("reactions on a leaderboard replay", () => {
+  type Served = { reactions?: { schema_version: 1; tracks: Record<string, unknown>; faces: Record<string, string> } };
+  const replayOf = async (entry: string) => (await call(`/v1/leaderboards/${RELAY_BOARD}/replay/${entry}`)).text();
+  const TAPS = [{ tick: 3, id: "happy" }, { tick: 9, id: "sad" }];
+
+  it("carries both players' reactions from the room, with nothing the phone adds to its post", async () => {
+    const game = await almostDone(undefined, undefined, ON, false, [{ run_reactions: TAPS }, { end_reaction: "heart" }, {}, { end_reaction: "squeeze", run_reactions: [TAPS[0]] }]);
+    expect((await game.close()).status).toBe(200);
+    const forged = await call(`/v1/leaderboards/post/${game.room.room_id}`, "POST", game.host, { schema_version: 1, checkpoint: game.final, reactions: { schema_version: 1, tracks: {}, faces: {} } });
+    expect(forged.status).toBe(400);
+    expect((await game.post()).status).toBe(200);
+    const { entries } = await runJob();
+    await pass(entries);
+    const text = await replayOf(entries[0].entry_id);
+    const [a, b] = [game.stages[0], game.stages[1]];
+    expect((JSON.parse(text) as Served).reactions).toEqual({ schema_version: 1,
+      tracks: { [a.a.recording_hash]: TAPS, [b.b.recording_hash]: [TAPS[0]] },
+      faces: { [a.b.recording_hash]: "heart", [b.b.recording_hash]: "squeeze" } });
+    for (const secret of [game.host.player_id, game.guest.player_id, game.room.room_id]) expect(text).not.toContain(secret);
+    // Erasing either player takes the replay and its reactions.
+    await board().forget(RELAY_BOARD, game.guest.player_id);
+    expect(await runInDurableObject(board(), async (_, ctx) => String(ctx.storage.sql.exec("SELECT data FROM lb_entries").one().data))).not.toContain("heart");
+  });
+
+  it("leaves a run without reactions as it was", async () => {
+    const game = await almostDone();
+    await game.last();
+    const { entries } = await runJob();
+    await pass(entries);
+    expect(JSON.parse(await replayOf(entries[0].entry_id))).not.toHaveProperty("reactions");
+  });
+
+  it("keeps Our run's reactions once its entry has gone", async () => {
+    const owner = "o".repeat(22), hash = "a".repeat(64), reactions = { schema_version: 1 as const, tracks: { [hash]: TAPS }, faces: {} };
+    const entry = { ...await run(500, 1000, [owner, "p".repeat(22)]), reactions: reactions as never };
+    await rankDirect(entry, 1, owner);
+    await runInDurableObject(board(), async (_, ctx) => { ctx.storage.sql.exec("DELETE FROM lb_entries"); ctx.storage.sql.exec("DELETE FROM lb_replays"); });
+    expect((await board().replay(RELAY_BOARD, entry.entry_id)).reactions).toEqual(reactions);
+  });
+
+  it("keeps only preset ids and rising ticks, within the count and size bounds", () => {
+    const hash = "b".repeat(64), of = (tracks: unknown, faces: unknown = {}) => keptReactions({ schema_version: 1, tracks, faces });
+    expect(of({ [hash]: TAPS }, { [hash]: "wink" })).toEqual({ schema_version: 1, tracks: { [hash]: TAPS }, faces: { [hash]: "wink" } });
+    for (const forged of [[{ tick: 1, id: "hello there" }], [{ tick: 1, id: "happy", text: "x" }], [{ tick: 2, id: "sad" }, { tick: 2, id: "sad" }], "happy"]) expect(of({ [hash]: forged })).toBeUndefined();
+    expect(of({}, { [hash]: "a message" })).toBeUndefined();
+    expect(of({ "player-or-room-id": TAPS })).toBeUndefined();
+    const many = Object.fromEntries(Array.from({ length: 128 }, (_, at) => [at.toString(16).padStart(64, "0"), Array.from({ length: 20 }, (_, tick) => ({ tick: 1000 + tick, id: "knocked_out" }))]));
+    const kept = of(many)!;
+    expect(Object.values(kept.tracks).flat().length).toBeLessThanOrEqual(MAX_BOARD_REACTIONS);
+    expect(JSON.stringify(kept).length).toBeLessThanOrEqual(MAX_BOARD_REACTION_CHARS);
   });
 });

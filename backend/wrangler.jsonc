@@ -8,6 +8,7 @@
   ],
   "workers_dev": true,
   "send_metrics": false,
+  "assets": { "directory": "./public" },
   "durable_objects": {
     "bindings": [
       { "name": "SAFETY_PROFILES", "class_name": "SafetyProfile" },

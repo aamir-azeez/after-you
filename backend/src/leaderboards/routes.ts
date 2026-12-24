@@ -117,8 +117,10 @@ export async function routeLeaderboards(request: Request, path: string, playerId
  * not list it yet (submit.ts postRun). Nothing is written while one is missing.
  */
 async function postRoomRun(env: Env, playerId: string, roomId: string): Promise<unknown> {
-  const { board_looks, ...room } = unwrap(await env.ROOMS_V2.getByName(roomId).boardSnapshot(playerId, looksOn(env)));
-  return answerPost(env, playerId, await roomRun(room, board_looks));
+  const { board_looks, board_reactions, ...room } = unwrap(await env.ROOMS_V2.getByName(roomId).boardSnapshot(playerId, looksOn(env)));
+  const run = await roomRun(room, board_looks);
+  if (run) run.reactions = board_reactions;
+  return answerPost(env, playerId, run);
 }
 /**
  * POST_ROOM_PATH (claude-20261011/open-turns-fingerprints/WIRE.md section 10): the body (a turn body, turn-wire.ts,

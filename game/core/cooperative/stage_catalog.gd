@@ -38,6 +38,16 @@ static func stage_definition(level: Dictionary, stage_id: String) -> Dictionary:
 		return result
 	return {}
 
+## A level with the shared ball: the crossings a finished stage leaves open for the
+## next one, {crossing id: the floors the ball must lie on for it}, since that stage
+## has no control of its own for them and its ball could never come over. Beside the
+## definition, like the journey's tall_stones, so no definition hash moves.
+static func carried_crossings(level: Dictionary, stage_id: String) -> Dictionary:
+	match str(level.get("id", "")):
+		"rolling-home": return RollingHomeV2Catalog.CARRIED.get(stage_id, {})
+		"a-house-for-two": return HouseV2Catalog.CARRIED.get(stage_id, {})
+	return {}
+
 static func initial_checkpoint(level: Dictionary) -> Dictionary:
 	var players: Dictionary={}
 	for slot: String in ["p0", "p1"]:

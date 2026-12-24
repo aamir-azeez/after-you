@@ -1,5 +1,6 @@
 extends SceneTree
 
+const RecordDownloads = preload("res://services/record_downloads.gd")
 const Soundscape = preload("res://services/soundscape.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
 const Celebration = preload("res://presentation/leaderboard_celebration.gd")
@@ -1404,8 +1405,8 @@ func _check_records() -> void:
 	var clip := AudioStreamWAV.new()
 	clip.data = PackedByteArray([0, 0, 0, 0])
 	var dir := Soundscape.MUSIC_DIR
-	var rec := Soundscape.RECORDS_DIR + "low_tide.ogg"
-	var other := Soundscape.RECORDS_DIR + "night_porch.ogg"
+	var rec := RecordDownloads.path("low_tide")
+	var other := RecordDownloads.path("night_porch")
 	var have := {dir + "home.ogg": true, dir + "a-walk.ogg": true, rec: true, other: true}
 	probe.music_loader = func(path: String) -> AudioStream: return clip if have.has(path) else null
 	var chosen := [""]
@@ -1418,6 +1419,9 @@ func _check_records() -> void:
 	probe.record_changed.connect(func() -> void: changes[0] += 1)
 	probe.listen_to(world, "home")
 	_check(probe.music_path == dir + "home.ogg" and probe.record_playing().is_empty(), "With no record chosen Home plays home.ogg")
+	chosen[0] = RecordDownloads.path("stargazing")
+	probe.refresh_music()
+	_check(probe.music_path == dir + "home.ogg" and probe.record_playing().is_empty(), "A chosen record that is not on the phone yet leaves Home's track playing")
 	chosen[0] = rec
 	probe.refresh_music()
 	_check(probe.music_path == rec and probe.record_playing() == rec and changes[0] == 1, "A chosen record plays in place of Home's track on Home, and says so")
@@ -1449,7 +1453,7 @@ func _check_records() -> void:
 	probe.configure({"haptics": false})
 	var shown := [0]
 	probe.preview_changed.connect(func() -> void: shown[0] += 1)
-	_check(not probe.play_preview(Soundscape.RECORDS_DIR + "missing.ogg") and probe.preview_path.is_empty(), "A record with no file does not preview")
+	_check(not probe.play_preview(RecordDownloads.dir().path_join("missing.ogg")) and probe.preview_path.is_empty(), "A record with no file does not preview")
 	_check(probe.play_preview(other) and probe.music_path == other and probe.preview_path == other and probe.record_playing() == other and shown[0] == 1, "A preview plays the record over the current music")
 	_check(probe._music_section == 0, "A preview starts at the top")
 	probe.stop_preview()
