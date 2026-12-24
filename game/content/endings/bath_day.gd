@@ -60,7 +60,7 @@ const DATA := {
 	},
 	"steps": [
 		# She comes up to see, paws first.
-		{"do": "camera", "frame": ["carrier", "other", [-1.3, 6.0, -3.1], [-3.6, 0.0, -1.0], [-1.3, 0.0, 1.5]], "margin": 1.2, "time": 1.3},
+		{"do": "camera", "frame": ["carrier", "other", [-1.3, 6.8, -3.1], [-3.6, 0.0, -1.0], [-1.3, 0.0, 1.5]], "margin": 1.2, "time": 1.3},
 		{"do": "face", "who": "carrier", "toward": HER},
 		{"do": "face", "who": "other", "toward": HER},
 		{"do": "prop", "id": "paw_l", "to": HER, "time": 0.45, "ease": "back"},
