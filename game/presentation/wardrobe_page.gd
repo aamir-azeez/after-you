@@ -68,6 +68,7 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const PageFrame = preload("res://presentation/kit/page_frame.gd")
 const PipAvatar = preload("res://presentation/kit/pip_avatar.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
+const PipStage = preload("res://presentation/kit/pip_stage.gd")
 const PollenChip = preload("res://presentation/kit/pollen_chip.gd")
 const ShopKit = preload("res://presentation/kit/shop_kit.gd")
 const TierFrame = preload("res://presentation/kit/tier_frame.gd")
@@ -120,6 +121,12 @@ const CARD_PAD := 10
 static var CARD_PICTURE: float = ShopKit.tile(72.0)
 ## (MoreArt, an inner class, works it out the same way: inner classes see constants, not static vars.)
 static var SHELF_CARD_SIZE: Vector2 = ShopKit.tile(Vector2(150, 150))
+## The Hat, Leaf and Face lists: a narrower card, so more fit a row. Hat and Leaf cards frame the head close
+## (kit/pip_stage.gd HEAD_FOV); the Body and every other list keep the whole pip.
+const HEAD_KINDS: Array[String] = ["hat", "leaf", "rest_face"]
+## Their picture is taller (HEAD_PICTURE times the usual), so the head fills it.
+const HEAD_PICTURE := 1.35
+static var CARD_HEAD_SIZE: Vector2 = ShopKit.tile(Vector2(148, 158 + 72.0 * (HEAD_PICTURE - 1.0)))
 static var CARD_PIP: Vector2 = ShopKit.tile(Vector2(56, 70))
 static var SHELF_PIP: Vector2 = ShopKit.tile(Vector2(50, 62))
 ## A trail's card shows its pip in a wider picture, so the still sample row
@@ -368,6 +375,7 @@ func _make_preview(color: Color) -> void:
 		preview.queue_free()
 	preview = PipAvatar.new(_reduced, color, BIG_VIEW)
 	preview.place = PipOutfit.WARDROBE
+	preview.smooth = true
 	preview.name = "WardrobePip"
 	_pip_box.add_child(preview)
 
@@ -575,6 +583,7 @@ func render(model: Dictionary) -> void:
 		_cards_key = key
 		_fill(_featured, featured, true)
 		_fill_kinds(model.get("kinds", []), kind, bool(model.get("orchard", false)), bool(model.get("abilities_on", false)))
+		_grid.tile = CARD_HEAD_SIZE if kind in HEAD_KINDS else CARD_SIZE
 		_fill(_grid, shown, false)
 		if more: _grid.add_child(_more_card(kind))
 		_show_empty(empty)
@@ -841,15 +850,18 @@ func _abilities_chip(chosen: bool = false) -> Button:
 ## One item card in its tier frame. `small` is a shelf card.
 func _card(entry: Dictionary, small: bool, shop: bool) -> Control:
 	var picked := str(_model.get("selected", "")) == str(entry.id)
-	return card_for(entry, small, shop, _reduced, _view == "friend", picked, func(id: String) -> void: item_chosen.emit(id))
+	var head_card: bool = not small and str(_model.get("kind", "")) in HEAD_KINDS
+	return card_for(entry, small, shop, _reduced, _view == "friend", picked, func(id: String) -> void: item_chosen.emit(id), "", 1.0, 0.0, head_card)
 
 ## The same card for any page (the Wardrobe's, and a player's profile outfit grid,
 ## presentation/profile_page.gd). `chip` ("" for the Wardrobe's own tag, price and button):
-## a slot word in a small pill where they go, with no button. `art_scale` grows the picture (the profile fills its tile); `card_width` (0: the Wardrobe's) is the width a narrower card has.
-static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, friend: bool, picked: bool, chosen: Callable, chip: String = "", art_scale: float = 1.0, card_width: float = 0.0) -> Control:
+## a slot word in a small pill where they go, with no button. `head_card` is the narrower Hat, Leaf and Face card. `art_scale` grows the picture (the profile fills its tile); `card_width` (0: the Wardrobe's) is the width a narrower card has.
+static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, friend: bool, picked: bool, chosen: Callable, chip: String = "", art_scale: float = 1.0, card_width: float = 0.0, head_card: bool = false) -> Control:
 	var card := Button.new()
+	# A Hat, Leaf or Face card draws a taller picture (a head, not a whole pip).
+	var art := art_scale * (HEAD_PICTURE if head_card else 1.0)
 	card.name = ("WardrobeShelfCard_" if small else "WardrobeCard_") + str(entry.id)
-	card.custom_minimum_size = SHELF_CARD_SIZE if small else CARD_SIZE + Vector2(0.0, CARD_PICTURE * (art_scale - 1.0))
+	card.custom_minimum_size = SHELF_CARD_SIZE if small else CARD_HEAD_SIZE if head_card else CARD_SIZE + Vector2(0.0, CARD_PICTURE * (art_scale - 1.0))
 	card.toggle_mode = true
 	card.set_pressed_no_signal(picked)
 	card.accessibility_name = str(entry.name)
@@ -877,7 +889,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 	var picture := PanelContainer.new()
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	picture.add_theme_stylebox_override("panel", ThemeRules.rounded(PICTURE, 12))
-	picture.custom_minimum_size.y = ShopKit.tile(64.0) if small else CARD_PICTURE * art_scale
+	picture.custom_minimum_size.y = ShopKit.tile(64.0) if small else CARD_PICTURE * art
 	column.add_child(picture)
 	var record: bool = entry.slot == Records.SLOT
 	if record:
@@ -897,7 +909,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 		var head := RestFace.new()
 		head.color = "mint" if friend else "peach"
 		head.expression = "normal" if bool(entry.get("classic", false)) else str(entry.id)
-		head.custom_minimum_size = Vector2.ONE * (ShopKit.tile(64.0) if small else CARD_PICTURE * art_scale)
+		head.custom_minimum_size = Vector2.ONE * (ShopKit.tile(64.0) if small else CARD_PICTURE * art)
 		head.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		picture.add_child(head)
 	else:
@@ -906,8 +918,11 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 			pip_size.x = (SHELF_PIP if small else CARD_PIP).x * TRAIL_PIP_WIDTH
 			# A card narrower than the Wardrobe's (the profile's grid) keeps the trail inside its picture.
 			if card_width > 0.0: pip_size.x = minf(pip_size.x, card_width - 2.0 * CARD_PAD - 12.0)
+		var head_view: bool = head_card and str(entry.slot) in ["hat", "leaf"]
+		if head_view: pip_size = Vector2.ONE * (CARD_PICTURE * art - 4.0)
 		var pip := PipAvatar.new(reduced, SpiritLook.PEACH, pip_size, true)
 		pip.place = PipOutfit.WARDROBE
+		if head_view: pip.fixed_fov = PipStage.HEAD_FOV
 		pip.item_card = true
 		# An entry may bring its own look (another player's pack item); an item card shows only that item, never the worn ability pack.
 		pip.outfit = (entry.look as Dictionary).duplicate() if entry.get("look") is Dictionary else Outfit.of(str(entry.id))
@@ -917,21 +932,37 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 	var title_row := HBoxContainer.new()
 	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(title_row)
+	# A narrow card (the profile's grid) gives the name the whole row, wrapping to a second line rather than
+	# cutting it, and the tier word moves to the bottom row.
+	var narrow := card_width > 0.0 and not small
 	var title := ShopKit.text(str(entry.name), ShopKit.tile_text(13 if small else 15), INK, ShopKit.bold_font())
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.clip_text = true
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	if narrow:
+		title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	else:
+		title.clip_text = true
+		title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	title_row.add_child(title)
 	# An Orchard item (in Owned) has its Orchard word; the Pollen tiers their mark and word.
+	var tier_mark: Control = null
 	if record: pass
-	elif not small and entry.get("currency", "") == "fruits": title_row.add_child(ShopKit.text(Orchard.tier_word(tier).to_upper(), ShopKit.tile_text(11), INK_SOFT, ShopKit.bold_font()))
-	elif not small: title_row.add_child(TierFrame.label(tier, ShopKit.tile_text(11), ShopKit.bold_font()))
+	elif not small and entry.get("currency", "") == "fruits": tier_mark = ShopKit.text(Orchard.tier_word(tier).to_upper(), ShopKit.tile_text(11), INK_SOFT, ShopKit.bold_font())
+	elif not small: tier_mark = TierFrame.label(tier, ShopKit.tile_text(11), ShopKit.bold_font())
+	# A Hat, Leaf or Face card is narrow too: its name gets the whole line and the tier sits under it.
+	if tier_mark != null and head_card: column.add_child(tier_mark)
+	elif tier_mark != null and not narrow: title_row.add_child(tier_mark)
 	var bottom := HBoxContainer.new()
 	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bottom.add_theme_constant_override("separation", 6)
 	column.add_child(bottom)
 	if not chip.is_empty():
 		bottom.add_child(_tag(chip))
+		if narrow and tier_mark != null:
+			var gap := Control.new()
+			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			bottom.add_child(gap)
+			bottom.add_child(tier_mark)
 		return card
 	if tier == "earned" and shop and not small: bottom.add_child(_lock_chip())
 	if bool(entry.worn) or bool(entry.owned):
@@ -954,7 +985,7 @@ static func card_for(entry: Dictionary, small: bool, shop: bool, reduced: bool, 
 func _more_card(kind: String) -> Button:
 	var card := Button.new()
 	card.name = "WardrobeGetMore"
-	card.custom_minimum_size = CARD_SIZE
+	card.custom_minimum_size = CARD_HEAD_SIZE if kind in HEAD_KINDS else CARD_SIZE
 	card.accessibility_name = PlayerCopy.WARDROBE_GET_MORE
 	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
 		card.add_theme_stylebox_override(state, ThemeRules.rounded(Color.TRANSPARENT if state in ["normal", "focus"] else Color(CHIP, 0.6), 16))

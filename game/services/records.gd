@@ -9,8 +9,7 @@ extends RefCounted
 ## while Home's music is current). Both are on until the player turns one off.
 ## Levels keep their own music.
 const Catalog = preload("res://services/cosmetic_catalog.gd")
-const Outfit = preload("res://services/outfit.gd")
-const Wardrobe = preload("res://services/wardrobe.gd")
+const OwnLook = preload("res://services/own_look.gd")
 
 const SLOT := "record"
 const HOME_KEY := "record_home"
@@ -18,7 +17,7 @@ const MENUS_KEY := "record_menus"
 
 ## The record chosen now (an id of the record slot the server offers), or "".
 static func equipped() -> String:
-	return str(Outfit.from(Wardrobe.shared().active_look()).get(SLOT, ""))
+	return str(OwnLook.wardrobe().get(SLOT, ""))
 
 ## The chosen record's music file, or "" while none is chosen: the Soundscape's
 ## record_source.
