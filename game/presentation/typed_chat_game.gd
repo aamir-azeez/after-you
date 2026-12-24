@@ -122,19 +122,23 @@ func _more() -> void:
 	close()
 	host.more.call()
 
-## Send: through the flow; the text shows as the pip's own bubble. A refusal keeps the text and says why in one calm line.
+## Send: through the flow; the text shows as the pip's own bubble. The bar closes unless the player typed on meanwhile. A
+## refusal keeps the text and says why in one calm line.
 func _send(text: String) -> void:
 	if not is_open(): return
 	var field = bar.field
 	field.set_busy(true)
+	var typed_then: String = field.input.text
 	var result: Dictionary = await flow.send(text, bar, host.place.call())
 	if not is_instance_valid(bar): return
 	_apply_mode()
-	field.finish(bool(result.get("ok", false)), str(result.get("line", "")))
+	var left := Rules.typed_since(typed_then, field.input.text)
+	field.finish(bool(result.get("ok", false)), str(result.get("line", "")), left)
 	if not result.get("ok", false): return
 	var slots: Dictionary = host.slots.call()
 	host.bubbles.call(str(slots.get("mine", "")), text, Callable(), Callable())
-	close()
+	if left.is_empty(): close()
+	else: _stop_answering()
 
 ## Once a second: marks this seat a reader (or the server never sends it the friend's lines), and in a live turn shows the
 ## newest friend line that arrived since the last one shown, with a reply arrow. A line said on a tick of the replayed turn

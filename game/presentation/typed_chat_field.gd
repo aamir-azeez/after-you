@@ -301,11 +301,13 @@ func _submit() -> void:
 func paused_note() -> String:
 	return _paused_label.text if mode == Rules.MODE_QUICK_ONLY or _narrow else "%s %s." % [_paused_label.text, _paused_date.text]
 
-## The send's answer: sent clears the field; a refusal keeps the text and says why in one calm line.
-func finish(ok: bool, line: String = "") -> void:
+## The send's answer: sent leaves only `left`, the words typed on since (Rules.typed_since); a refusal keeps the text and says
+## why in one calm line.
+func finish(ok: bool, line: String = "", left: String = "") -> void:
 	set_busy(false)
 	if ok:
-		input.text = ""
+		input.text = left
+		input.caret_column = left.length()
 		set_reply()
 		hide_calm()
 	else:

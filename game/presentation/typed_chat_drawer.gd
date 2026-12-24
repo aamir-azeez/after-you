@@ -410,9 +410,5 @@ func _send(text: String) -> void:
 
 func _sent(result: Dictionary) -> void:
 	apply_mode()
-	field.finish(result.ok, str(result.get("line", "")))
-	if not result.ok: return
-	# Words typed on while it was on its way stay.
-	field.input.text = flow.draft
-	field.input.caret_column = flow.draft.length()
-	_refresh_messages()
+	field.finish(result.ok, str(result.get("line", "")), flow.draft)
+	if result.ok: _refresh_messages()

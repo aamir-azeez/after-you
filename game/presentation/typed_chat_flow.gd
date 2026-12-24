@@ -73,11 +73,10 @@ func ready() -> void:
 ## `kind` is "age", "restricted", "quick_only" or "refused". The text is the caller's to keep on a refusal.
 func send(text: String, opener: Control = null, place: Dictionary = {}) -> Dictionary:
 	sending = true
-	var typed_then := draft.strip_edges(false, true)
+	var typed_then := draft
 	var result: Dictionary = await _deliver(text, opener, place)
 	sending = false
-	# Only the words typed on since stay in the draft.
-	if result.ok and TypedChat.clean(typed_then) == text and draft.begins_with(typed_then): draft = draft.substr(typed_then.length()).strip_edges(true, false)
+	if result.ok and TypedChat.clean(typed_then) == text: draft = Rules.typed_since(typed_then, draft)
 	send_ended.emit(result)
 	return result
 

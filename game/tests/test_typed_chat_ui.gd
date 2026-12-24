@@ -129,6 +129,8 @@ func _rules() -> void:
 	_check(Rules.paused_line({"reason": "filter"}) != Rules.paused_line({"reason": "reports"}) and Rules.paused_line({"reason": "report_upheld"}) == Rules.paused_line({"reason": "reports"}) and Rules.paused_line({"reason": "safety"}).contains("Quick lines still work"), "Each pause has a short reason and says quick lines work")
 	_check(Rules.refusal_line("chat_filtered") == PlayerCopy.TYPED_CANT_SEND and Rules.refusal_line("chat_filtered_contact") == PlayerCopy.TYPED_CANT_SEND and Rules.refusal_line("chat_rate_limited") == PlayerCopy.TYPED_SLOW_DOWN and Rules.refusal_line("chat_age_required").is_empty() and Rules.refusal_line("name_filter_unavailable") == PlayerCopy.TYPED_UNAVAILABLE and Rules.refusal_line("typed_chat_unavailable") == PlayerCopy.TYPED_UNAVAILABLE, "Every refusal has one calm line")
 	_check(Rules.unread([_message(1, "a"), _message(2, "b", true), _message(3, "c")], 1) == 1 and Rules.unread([_message(1, "a")], 1) == 0 and Rules.last_from_friend([_message(1, "a"), _message(2, "b", true)]).get("id") == 1, "Unread counts the friend's newer lines only")
+	_check(Rules.typed_since("On my way ", "On my way wait") == "wait" and Rules.typed_since("Go", "Go ") == "" and Rules.typed_since("Go", "Go") == "" and Rules.typed_since("Go", "") == "", "Only the words typed after the sent ones stay")
+	_check(Rules.typed_since("no", "not yet") == "not yet" and Rules.typed_since("Go", "Stop") == "Stop" and Rules.typed_since("On my way", "On my") == "On my", "Rewritten words stay whole, never cut in the middle")
 	_check(not Rules.available(false, true), "Nothing exists while the server's flag is off")
 	_check(Rules.available(true, true) and not Rules.available(true, false), "Typing needs the flag and a chat room")
 	_check(Rules.CHIPS.size() == 6 and Rules.CHIPS.all(func(id: int) -> bool: return not (load("res://core/physical/chat_lines.gd").phrase(id) as Dictionary).is_empty()), "Each chip is a real quick line")
@@ -519,7 +521,7 @@ func _typing_on() -> void:
 		for _i in 3: await process_frame
 		return drawer.field.input.text
 	_check(await send_while.call("On my  way ", "On my  way wait for me", _sent_ok(2, "On my way")) == "wait for me" and flow.draft == "wait for me", "The sent words leave, the new ones stay")
-	_check(await send_while.call("Go", "Stop", _sent_ok(3, "Go")) == "Stop", "Words written over the sent ones stay")
+	_check(await send_while.call("no", "not yet", _sent_ok(3, "no")) == "not yet", "Words written over the sent ones stay whole")
 	_check(await send_while.call("Go", "Go now", {"ok": false, "status": 0, "code": "no_reply"}) == "Go now", "A message that did not go keeps every word")
 	drawer.free()
 	TypedChat.forget(ROOM)
@@ -784,6 +786,20 @@ func _game() -> void:
 	_check(api.sent[-1].body.get("place") == {"revision": 5, "tick": 37}, "A sent line says which turn and tick it was said on")
 	_check(glow[-1] == ["p1", false], "The glow ends when the field closes")
 	_check(spoken[-1] == ["p0", "Okay, I am coming", false] and not game.is_open(), "A sent text is the pip's own bubble and the bar closes")
+	# Typing on while a line is on its way: the bar stays open with the new words, and the answered bubble stops glowing.
+	for typed_on: Array in [["On my way", "On my way wait there", "wait there"], ["no", "not yet", "not yet"], ["Go", "Go ", ""]]:
+		game.open_reply(TypedChat.messages(ROOM)[0])
+		for _i in 3: await process_frame
+		game.bar.field.input.text = typed_on[0]
+		api.hold = true
+		api.replies = [_sent_ok(9, typed_on[0])]
+		game.bar.field.send_button.pressed.emit()
+		game.bar.field.input.text = typed_on[1]
+		api.hold = false
+		api.release.emit()
+		for _i in 6: await process_frame
+		_check(spoken[-1][1] == typed_on[0] and game.bar.field.input.text == typed_on[2] and game.is_open() == (typed_on[2] != "") and glow[-1] == ["p1", false], "Typing on in a level keeps the new words: %s" % [typed_on])
+		game.close()
 	game.open()
 	for _i in 3: await process_frame
 	api.replies = [{"ok": false, "status": 422, "code": "chat_filtered", "data": {}}]
