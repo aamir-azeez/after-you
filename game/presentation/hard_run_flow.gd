@@ -152,6 +152,7 @@ func complete() -> bool:
 	# The turn that finished the run earned here, with its first Hard clear.
 	if host.hard.together: host._add_finish_time(card)
 	host._add_end_pollen(card)
+	host._add_board_line(card)
 	host._set_room_state("complete")
 	host.room_page.add_room_actions(card, "complete", "turn", host.room_page.room_facts())
 	return true

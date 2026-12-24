@@ -3491,9 +3491,7 @@ func _draw_completed(finished_now: bool) -> void:
 	# The turn that finished the chapter earned here, with its first clear. A solo card has no friend to share columns with: its Pollen and XP rows take the whole width.
 	_add_end_pollen(top, right)
 	var rest: VBoxContainer = below if below != null else top
-	if online_session != null and board_line.is_valid() and journey != null and journey.has_method("snapshot"):
-		var line: Variant = board_line.call(journey.snapshot(), chapter_key)
-		if line is Control: rest.add_child(line)
+	_add_board_line(rest)
 	EndReactionScreen.attach_completed(_end_reaction_context(), rest)
 	if compact:
 		_set_room_state("complete_panel")
@@ -3512,6 +3510,12 @@ func _add_finish_time(box: Container) -> void:
 	if online_session == null or journey == null or not journey.has_method("snapshot"): return
 	var line := FinishTimeLine.build(journey.snapshot(), chapter_key)
 	if line != null: box.add_child(line)
+
+## A finished friend room's place on its leaderboard (presentation/board_feedback_flow.gd line_for, which also posts the run).
+func _add_board_line(box: Container) -> void:
+	if online_session == null or not board_line.is_valid() or journey == null or not journey.has_method("snapshot"): return
+	var line: Variant = board_line.call(journey.snapshot(), chapter_key)
+	if line is Control: box.add_child(line)
 
 ## The end card's heading: a room says its friend carried the path on, a solo game says it is finished.
 func _end_heading() -> String:
