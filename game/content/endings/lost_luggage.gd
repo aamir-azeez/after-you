@@ -59,7 +59,7 @@ const DATA := {
 		{"do": "face", "who": "carrier", "toward": [1.2, 0.0, 0.5]},
 		{"do": "face", "who": "other", "toward": [1.2, 0.0, 0.5]},
 		{"do": "wait", "time": 0.7},
-		{"do": "sound", "cue": "barrier_rattle"},
+		{"do": "sound", "cue": "ending_latch"},
 		{"do": "prop", "id": "case", "shiver": {"amp": 0.04, "rate": 14.0, "for": 1.0}, "sway": {"amp": 7.0, "rate": 6.0, "for": 1.0}},
 		{"do": "wait", "time": 0.5},
 		{"do": "pose", "who": "carrier", "bump": true},
@@ -128,7 +128,7 @@ const DATA := {
 		{"do": "prop", "id": "box", "alpha": 0.0, "time": 0.0}, {"do": "prop", "id": "cage", "alpha": 0.0, "time": 0.0}, {"do": "prop", "id": "flat", "alpha": 0.0, "time": 0.0},
 		{"do": "prop", "id": "cab", "alpha": 0.0, "time": 0.0}, {"do": "prop", "id": "bonnet", "alpha": 0.0, "time": 0.0}, {"do": "prop", "id": "case", "alpha": 0.0, "time": 0.0}, {"do": "prop", "id": "case_sock", "alpha": 0.0, "time": 0.0},
 		# The case bursts. Ring after ring swells up until they stick out of the nose.
-		{"do": "sound", "cue": "barrier_rattle"},
+		{"do": "sound", "cue": "ending_latch"},
 		{"do": "camera", "at": [7.6, -0.6, Z], "size": 8.2, "time": 0.8},
 		{"do": "prop", "id": "plane", "shiver": {"amp": 0.05, "rate": 13.0, "for": 1.0}},
 		{"do": "wait", "time": 0.7},
