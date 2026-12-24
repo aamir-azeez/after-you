@@ -133,10 +133,11 @@ func _vine(inner: Rect2, u: float) -> void:
 			for step: int in range(33):
 				var t := step / 32.0
 				points.append(corner + run * t + across * sin(t * TAU * 2.5) * 6.0 * u * (1.0 - t * 0.5))
-			draw_polyline(points, LEAF, 4.0 * u, true)
+			draw_polyline(points, LEAF, 5.0 * u, true)
 			for step: int in range(3, 33, 4):
 				var flip := 1.0 if (step / 4) % 2 == 0 else -1.0
-				_leaf(points[step], run.angle() + PI * 0.5 + flip * 0.9, (24.0 - step * 0.3) * u, LEAF if flip > 0.0 else LEAF_LIGHT)
+				# Lying close along the vine, so no tip reaches the picture.
+				_leaf(points[step], run.angle() + PI * 0.5 + flip * 1.2, (40.0 - step * 0.4) * u, LEAF if flip > 0.0 else LEAF_LIGHT)
 
 func _stars(outer: Rect2, inner: Rect2, u: float) -> void:
 	var rng := RandomNumberGenerator.new()
