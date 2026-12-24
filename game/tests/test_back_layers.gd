@@ -224,7 +224,9 @@ func _screens() -> void:
 	var raised := CanvasLayer.new()
 	raised.layer = 9
 	other.add_child(raised)
-	var away := InGameModal.open(raised, "Away", "Away")
+	var there := Control.new()
+	raised.add_child(there)
+	var away := InGameModal.open(there, "Away", "Away")
 	await _settle()
 	var backs := shown.backs
 	_check(BackLayers.top(shown, true) == null, "A card on another screen is not over this one")
