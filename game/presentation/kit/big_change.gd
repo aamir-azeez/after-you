@@ -1,11 +1,10 @@
 extends RefCounted
 ## A big change: a piece whose move players should notice wherever it is,
 ## even off screen. The view gets a small soft kick as it starts and a bigger
-## thump as it ends (the camera kit, presentation/camera_exploration.gd bump();
-## strength from the piece's HEFT, see gain()), and a move the player's own
-## turn caused (theirs or their memory's, never a replay's) gives the phone a
-## short soft buzz through the soundscape's haptics. The Haptics setting turns
-## off both, and Reduce motion the shake. Its sound is the shared sound map's
+## thump as it ends (the camera kit, presentation/camera_exploration.gd kick();
+## strength from the piece's HEFT, see gain()) with dust and, in the player's
+## own turn, a buzz: both are the shared impacts (kit/impacts.gd big_change).
+## The Haptics setting turns off the shake and the buzz, Reduce motion the shake. Its sound is the shared sound map's
 ## (services/chapter_sound_map.gd), never this file's: a cue's pitch must
 ## follow the recorded tick, and a world only sees the ticks it shows.
 ##
@@ -28,41 +27,42 @@ const KINDS := {
 	"lift": true,
 	# The sea gates' leaves swinging (tide_world).
 	"gate": true,
-	# Off until a world reports it: a water level rising or falling.
-	"water_level": false,
+	# A water level rising or falling (kit/water_bodies.gd).
+	"water_level": true,
 }
+## Kinds with no end to hit: they rumble as they move.
+const RUMBLES := ["water_level"]
 ## How heavy a piece looks, 0 to 1: the share of the shake's size it gets (a
 ## style's entry, "slot:style", else its kind's). A piece with no entry here
 ## (a lever, a pad, an item, a stone) is never a big change however it moves,
 ## and anything under MIN_HEFT is left out. A new heavy piece opts in with a
 ## line here, never with code in a level.
 const HEFT := {
-	"drawbridge": 1.0, "ramp": 0.8, "crossing": 0.5, "gate": 0.7, "lift": 0.5,
+	"drawbridge": 1.0, "ramp": 0.8, "crossing": 0.5, "gate": 0.7, "lift": 0.5, "water_level": 0.6,
 	"lift:plain": 0.35, "lift:rope_tower": 0.6, "lift:wheel": 0.85,
 }
 const MIN_HEFT := 0.2
+## A piece at least this heavy ends in a slam, a lighter one in a thud.
+const SLAM_HEFT := 0.65
 ## The size (m, its longest side) a piece's heft is for: a longer or shorter
 ## piece scales it by size / REF_SIZE, kept between SIZE_SHARE's two ends.
 const REF_SIZE := 3.0
 const SIZE_SHARE := Vector2(0.6, 1.4)
-## The kick: how long the start's and the end's last (s), their strengths
-## (shares of a full one, the end's the bigger) and how fast the view sways.
-const KICK := {"start_seconds": 0.3, "end_seconds": 0.45, "start_gain": 0.55, "end_gain": 1.0, "hz": 9.0, "ease_in": 0.04}
+## The kick: how fast the view sways and how it eases in.
+const KICK := {"hz": 9.0, "ease_in": 0.04}
 ## The most a thump waits after its start (s), so a very long move still ends
 ## in one the player can tie to it.
 const END_MOST := 3.0
-## Kicks the camera can hold at once (two a move).
-const SLOTS := 4
+## Kicks the camera can hold at once.
+const SLOTS := 6
 ## The shake: its size as a share of the view's height (so it is the same on
-## any screen and zoom; the cap a kick of full heft reaches), how many times a
-## second an ending's sways, and the most an ending's lasts. It eases in and
+## any screen and zoom; what a kick of strength 1 reaches), the most all kicks
+## together sway the view, how many times a second an ending's sways, and the most
+## an ending's lasts. It eases in and
 ## fades out, mostly up and down like something heavy settling.
-const SHAKE := {"size": 0.0035, "hz": 11.0, "max_seconds": 1.5, "ease_in": 0.06}
+const SHAKE := {"size": 0.0035, "most": 0.006, "hz": 11.0, "max_seconds": 1.5, "ease_in": 0.06}
 ## A move with no length of its own (a drawbridge that eases into place).
 const SECONDS := 0.4
-## The buzz, short and soft to match the shake: its length and its strength
-## (0 to 1, where the phone can set one).
-const HAPTIC := {"ms": 22, "amplitude": 0.35}
 
 ## Whether pieces of `kind` are a big change in chapter `chapter_key` (a
 ## place with no descriptor, like Home, keeps KINDS).
@@ -95,7 +95,7 @@ static func seed_of(kind: String, id: String, direction: int) -> int:
 
 ## One kick's offset in the camera's plane (x across, y up), as shares of the
 ## view's height, `age` seconds into a kick `seconds` long of strength `gain`
-## (0 to 1). `seed` picks which way it leans first and its sideways phase.
+## (1 a full one). `seed` picks which way it leans first and its sideways phase.
 ## Pure, so any frame rate gives the same sway; zero outside the kick.
 static func kick(age: float, seconds: float, gain: float, seed: int) -> Vector2:
 	if gain <= 0.0 or age < 0.0 or age >= seconds: return Vector2.ZERO

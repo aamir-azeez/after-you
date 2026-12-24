@@ -865,24 +865,30 @@ func _ramp_big_change() -> void:
 	_check(buzzes.is_empty() and not rig.shaking(), "An immediate present neither shakes nor buzzes")
 	world.present(states.slip)
 	var swing: float = world.RAMP_RAISED / world.RAMP_RATE
-	_check(buzzes == [[BigChange.HAPTIC.ms, BigChange.HAPTIC.amplitude]] and rig.shaking(), "The ramp starting to swing kicks the view and buzzes once, softly: %s" % [buzzes])
+	world.impacts.advance(0.0)
+	_check(buzzes.is_empty() and rig.shaking(), "The ramp starting to swing kicks the view")
+	var waiting: int = world.impacts._due.size()
 	world.present(states.slip)
-	_check(buzzes.size() == 1, "A ramp already on its way gives no second big change")
+	_check(world.impacts._due.size() == waiting, "A ramp already on its way gives no second big change")
 	# Real frames of the camera kit: the view sways off its frame, then settles
 	# back exactly once the swing is over.
 	rig.active = func() -> bool: return true
 	rig._process(0.1)
 	var framed: Transform3D = rig._frame.transform
 	_check(rig.camera.position != framed.origin, "A frame at the swing's start kicks the view")
-	rig._process(swing + 1.0)
-	_check(not rig.shaking() and rig.camera.position == framed.origin, "The view settles back on its frame when the swing ends")
+	world.impacts.advance(swing)
+	_check(buzzes.size() == 1 and rig.shaking(), "It lands with a second kick and one buzz: %s" % [buzzes])
+	rig._process(1.0)
+	_check(not rig.shaking() and rig.camera.position == framed.origin, "The view settles back on its frame once it has landed")
 	rig.restore_frame()
 	world.big_change_shake = false
 	world.present(states.stowed)
+	world.impacts.advance(swing)
 	_check(buzzes.size() == 2 and not rig.shaking(), "With Haptics off the ramp swings without a shake (the soundscape drops its buzz)")
 	world.big_change_shake = true
 	world.reduced_motion = true
 	world.present(states.slip)
+	world.impacts.advance(0.0)
 	_check(buzzes.size() == 3 and not rig.shaking(), "Under Reduce motion the ramp snaps without a shake, and still buzzes")
 	world.queue_free()
 func _sim(level: Dictionary, stage_id: String, checkpoint: Dictionary) -> Simulation:

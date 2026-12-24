@@ -149,6 +149,8 @@ signal hop_landed(kind: String)
 ## True from a hop's take-off through the frame it comes down (kit/stone_hops.gd sets it each frame): the stride's
 ## contacts stay silent, so a hop sounds once, as its landing (hop_landed), and never as footsteps.
 var hop_busy := false
+## A landing squash this young (s) is not cut short by a lighter one.
+const SQUASH_HOLD := 0.2
 ## How much of the hop Reduce motion keeps: a tiny lift, no squash.
 const HOP_REDUCED := 0.3
 ## How high its feet tuck in the air (m); its squat and landing squash are kit/stone_hops.gd FEEL.
@@ -267,9 +269,7 @@ var _press_face := false
 
 func _init(color: Color=Look.PEACH) -> void:
 	# A hop ends in the same little landing squash a drop does (landing_squash()).
-	hop_landed.connect(func(_kind: String) -> void:
-		land_age=0.0
-		_land_amount=float(StoneHops.FEEL.squash))
+	hop_landed.connect(func(_kind: String) -> void: play_squash(float(StoneHops.FEEL.squash)))
 	facing.name="Facing"
 	add_child(facing)
 	upper_body.name="UpperBody"
@@ -667,6 +667,12 @@ func _advance_drop(displacement: Vector3, delta: float, walking: bool) -> void:
 func turn_lean() -> float:
 	if _reduced_motion or motion_blend==0.0: return 0.0
 	return clampf(angle_difference(facing.rotation.y,facing_target)*TURN_LEAN,-TURN_LEAN_MOST,TURN_LEAN_MOST)*motion_blend
+
+## The body gives as a landing does, `amount` deep; a deeper one just begun goes on.
+func play_squash(amount: float) -> void:
+	if land_age<SQUASH_HOLD and _land_amount>amount: return
+	land_age=0.0
+	_land_amount=amount
 
 ## The landing squash now (0 at rest).
 func landing_squash() -> float:

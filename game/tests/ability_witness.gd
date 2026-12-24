@@ -508,7 +508,7 @@ func _hold(sim: RefCounted, at: Array) -> void:
 	sim._mechanisms.items.pipsport = CarriedItems.held(str(sim.active_slot))
 
 ## The flight's look (presentation/kit/ability_fx.gd throw_bursts) from the recorded events alone:
-## a thrown item starts a capped trail that follows its node, a landing ends it with a dust puff,
+## a thrown item starts a capped trail that follows its node, a landing ends it,
 ## a loss with the shared splash, and an id nothing was thrown for draws nothing.
 func _throw_fx(thrown: Array, landing: Array, loss: Array) -> void:
 	var scene := Node3D.new()
@@ -528,7 +528,7 @@ func _throw_fx(thrown: Array, landing: Array, loss: Array) -> void:
 			shown = maxi(shown, flight.root.get_children().filter(func(star: Node) -> bool: return (star as Node3D).visible).size())
 		_check(shown > 1 and shown <= Fx.TRAIL_STARS and flight.spot().is_equal_approx(item.position), "The trail leaves stars along the arc and follows the item (%d showing)" % shown)
 		var puff := Fx.throw_bursts(landing, trails, of, reduced)
-		_check(puff.size() == 1 and puff[0].root.get_child_count() == (Fx.PUFFS_STILL if reduced else Fx.PUFFS) and puff[0].root.get_child(0).name == "DustPuff" and trails.is_empty(), "A landing ends the trail with a dust puff (reduced %s)" % reduced)
+		_check(puff.is_empty() and trails.is_empty(), "A landing ends the trail (its dust is the world's, kit/impacts.gd; reduced %s)" % reduced)
 		var again := Fx.throw_bursts(thrown, trails, of, reduced)
 		var splash := Fx.throw_bursts(loss, trails, of, reduced)
 		_check(again.size() == 1 and splash.size() == 1 and splash[0].get_script().resource_path.ends_with("splash_burst.gd") and trails.is_empty(), "A lost item ends it with the shared splash (reduced %s)" % reduced)

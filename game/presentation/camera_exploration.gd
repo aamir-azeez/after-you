@@ -1,8 +1,8 @@
 extends Node
 const Typed = preload("res://services/typed_values.gd")
 signal frame_applied
-## Presentation-only pan/zoom, and the shake a big change gives the view
-## (shake(), kit/big_change.gd). Owners provide the authored frame and UI policy.
+## Presentation-only pan/zoom, and the shake an impact gives the view
+## (kick(), kit/impacts.gd). Owners provide the authored frame and UI policy.
 const BigChange = preload("res://presentation/kit/big_change.gd")
 const RETURN_DELAY := 5.0
 const RETURN_DURATION := 0.7
@@ -11,6 +11,9 @@ var camera: Camera3D
 var active: Callable
 var allowed: Callable
 var reduced_motion: Callable
+## () -> bool: the world still runs though the view is not explored (a turn watched, a pip
+## going under), so impacts sway it all the same.
+var running: Callable
 var manual := false
 var auto_return := true
 var minimum_zoom := 0.52
@@ -30,7 +33,7 @@ var _return_pan := Vector2.ZERO
 var _returning := false
 var _foreground := true
 var _frame: Dictionary = {}
-## The big-change kicks held (kit/big_change.gd SLOTS, filled in turn, never
+## The kicks held (kit/big_change.gd SLOTS, filled in turn, never
 ## allocated per frame): when each starts on the shake clock, its length and
 ## strength, and its seed. A spent or empty slot has no length.
 var _shake_clock := 0.0
@@ -182,39 +185,41 @@ func apply_frame() -> void:
 	camera.size = authored_size * zoom_ratio
 	apply_pan(camera, authored_size)
 	# Like the pan, on top of the authored frame, so restore_frame takes it off.
-	var sway := _sway() * authored_size
-	if sway != Vector2.ZERO: camera.position += camera.basis.x * sway.x + camera.basis.y * sway.y
+	_apply_sway(authored_size)
 	frame_applied.emit()
 
-## Kicks the view for a move that starts now and ends in `seconds` (at most
-## BigChange.END_MOST): a soft kick now and a bigger thump at the end, `gain`
-## (0 to 1, BigChange.gain) strong, leaning as `seed` says (BigChange.seed_of).
-## The world checks Haptics and Reduce motion before it asks; a view that is
-## not exploring (an ending runs its own shake) takes none.
-func bump(gain: float, seed: int, seconds: float) -> void:
-	if gain <= 0.0 or not is_active(): return
-	_add_kick(0.0, float(BigChange.KICK.start_seconds), gain * float(BigChange.KICK.start_gain), seed)
-	_add_kick(clampf(seconds, 0.0, BigChange.END_MOST), float(BigChange.KICK.end_seconds), gain * float(BigChange.KICK.end_gain), seed ^ 0x5bd1)
+func _apply_sway(authored_size: float) -> void:
+	var sway := _sway() * authored_size
+	if sway != Vector2.ZERO: camera.position += camera.basis.x * sway.x + camera.basis.y * sway.y
 
-func _add_kick(after: float, seconds: float, gain: float, seed: int) -> void:
-	_kick_start[_kick_next] = _shake_clock + after
+## Whether the view takes a kick now: explored, or the world running unexplored
+## (`running`). An ending runs its own shake, and a card or a pause none.
+func takes_kicks() -> bool:
+	return is_active() or (_foreground and running.is_valid() and Typed.equal(running.call(), true))
+
+## Kicks the view now, settling in `seconds`, `gain` strong (1 a full one,
+## BigChange.SHAKE), leaning as `seed` says. kit/impacts.gd checks Haptics and
+## Reduce motion before it asks.
+func kick(gain: float, seed: int, seconds: float) -> void:
+	if gain <= 0.0 or not takes_kicks(): return
+	_kick_start[_kick_next] = _shake_clock
 	_kick_seconds[_kick_next] = seconds
 	_kick_gain[_kick_next] = gain
 	_kick_seed[_kick_next] = seed
 	_kick_next = (_kick_next + 1) % BigChange.SLOTS
 
-## Whether a kick is running or waiting its turn.
+## Whether a kick is running.
 func shaking() -> bool:
 	for slot in BigChange.SLOTS:
 		if _shake_clock < _kick_start[slot] + _kick_seconds[slot]: return true
 	return false
 
-## The kicks' summed offset now (shares of the view's height).
+## The kicks' summed offset now (shares of the view's height), never past BigChange.SHAKE.most.
 func _sway() -> Vector2:
 	var sum := Vector2.ZERO
 	for slot in BigChange.SLOTS:
 		sum += BigChange.kick(_shake_clock - _kick_start[slot], _kick_seconds[slot], _kick_gain[slot], _kick_seed[slot])
-	return sum
+	return sum.limit_length(float(BigChange.SHAKE.most))
 
 func _clear_kicks() -> void:
 	_kick_seconds.fill(0.0)
@@ -228,7 +233,13 @@ func _process(delta: float) -> void:
 	if manual: return
 	if not is_active():
 		cancel_gesture()
-		_clear_kicks()
+		if not takes_kicks(): _clear_kicks()
+		elif shaking() and is_instance_valid(camera):
+			# Not explored: the world's own frame, swayed.
+			restore_frame()
+			_shake_clock += maxf(0.0, delta)
+			_frame = {"transform": camera.transform, "size": camera.size, "h_offset": camera.h_offset, "v_offset": camera.v_offset}
+			_apply_sway(camera.size)
 		return
 	advance(delta, reduced_motion.is_valid() and Typed.equal(reduced_motion.call(), true))
 	_shake_clock += maxf(0.0, delta)

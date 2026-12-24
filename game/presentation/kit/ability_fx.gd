@@ -11,9 +11,9 @@ extends RefCounted
 ##   TRAIL: the Throw's flight: a soft trail of little stars left along the item's
 ##         arc (a few pooled stars, each swelling and shrinking where it was left),
 ##         which follows the item node until `release`;
-##   DUST: where a throw comes down on ground: a small cream puff of soft dots
-##         drifting out and fading. Where it is lost in water the shared
-##         SplashBurst (kit/splash_burst.gd) is the splash instead.
+##   DUST: where something comes down on ground (kit/impacts.gd plays it): a small
+##         cream puff of soft dots drifting out and fading. A throw lost in water
+##         makes the shared SplashBurst (kit/splash_burst.gd) instead.
 ##   THROW RING: the Throw's wind-up on the ground under the pip (throw_rings):
 ##         a soft ring filling while it charges, turning into a small arrow at the
 ##         aim, gone on release; read from the recorded throw, so live, replay and
@@ -76,6 +76,10 @@ var _kind: StringName = SWAP
 var _age := 0.0
 var _size := 0.5
 var _reduced := false
+## A kept burst (kept_dust) hides when it is over, to be played again, instead of going.
+var _kept := false
+## Whether any of it still shows.
+var busy := true
 var _bits: Array[MeshInstance3D] = []
 var _ring: MeshInstance3D
 ## The trail's item node, where it was last seen, when its next star is due, the star after this one, and whether it let go.
@@ -92,6 +96,23 @@ static func start(kind: StringName, parent: Node3D, at: Vector3, size: float, re
 	burst._build(kind, parent, at, maxf(size, 0.1), reduced)
 	return burst
 
+## A DUST puff its owner keeps and plays again (kit/impacts.gd).
+static func kept_dust(parent: Node3D, at: Vector3, size: float, reduced: bool) -> RefCounted:
+	var burst := start(DUST, parent, at, size, reduced)
+	burst._kept = true
+	return burst
+
+## Plays a kept burst from its start at another spot (its parent's space), `size` m across.
+func again(at: Vector3, size: float) -> void:
+	_age = 0.0
+	_size = maxf(size, 0.1)
+	root.position = at
+	root.visible = true
+	advance(0.0)
+
+func reduced() -> bool:
+	return _reduced
+
 ## The Throw's trail under `parent`, following `item` (a node of `parent`) until
 ## release(); its stars are `size` m across at most.
 static func trail(parent: Node3D, item: Node3D, size: float, reduced: bool) -> RefCounted:
@@ -102,8 +123,8 @@ static func trail(parent: Node3D, item: Node3D, size: float, reduced: bool) -> R
 	return burst
 
 ## What a tick's `events` ask of the Throw's flight: a thrown item starts its trail
-## (kept in `trails`, item id to trail), a landing ends it with a dust puff where it
-## came down, a lost item with the shared splash. `item_of` gives an item id's node
+## (kept in `trails`, item id to trail), a landing ends it (its dust is the world's,
+## kit/impacts.gd), a lost item too, with the shared splash. `item_of` gives an item id's node
 ## (or null). Returns the new bursts to advance. Only ids a trail was started for
 ## land or are lost, so a stage's own throws and catches draw nothing here.
 static func throw_bursts(events: Array, trails: Dictionary, item_of: Callable, reduced: bool) -> Array:
@@ -123,12 +144,8 @@ static func throw_bursts(events: Array, trails: Dictionary, item_of: Callable, r
 			trails.erase(id)
 			var lost := tag.begins_with("item_lost:")
 			var parent := flight.root.get_parent() as Node3D if is_instance_valid(flight.root) else null
-			var at: Vector3 = flight.spot()
-			if not lost and item != null and item.is_inside_tree() and item.get_parent() == parent:
-				at = parent.to_local(item.global_position)
 			flight.release()
-			if parent != null:
-				made.append(SplashBurst.start(parent, at, 0.5, reduced) if lost else start(DUST, parent, at, 0.5, reduced))
+			if lost and parent != null: made.append(SplashBurst.start(parent, flight.spot(), 0.5, reduced))
 	return made
 
 ## The Throw's ground cue (kit/throw_ring.gd) under each pip that has a wind-up in
@@ -179,8 +196,9 @@ func advance(delta: float) -> bool:
 		if _kind == SWAP: _swirl(life)
 		elif _kind == DUST: _puff(life)
 		else: _pop(life)
-	elif is_instance_valid(root):
-		root.queue_free()
+	elif _kept: root.visible = false
+	else: root.queue_free()
+	busy = live
 	return live
 
 func _swirl(life: float) -> void:

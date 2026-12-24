@@ -213,6 +213,7 @@ hub_exits 3
 hud_efficiency 2
 identity_restore_first 1
 identity_wait 1
+impacts 1
 in_game_notices 1
 ink_mesh 1
 inset_button 3

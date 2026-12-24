@@ -434,7 +434,7 @@ func _ready() -> void:
 		if running and mode in ["play", "replay", "watch"]: soundscape.play_reunion())
 	# A big change buzzes only in the player's own turn (theirs or their memory's).
 	world.big_change_haptic = func(duration_ms: int, amplitude: float) -> void:
-		if running and mode == "play": soundscape.haptic(duration_ms, amplitude)
+		if (running and mode == "play") or mode == "drowning" or (mode == "bloom" and not _completion_is_replay): soundscape.haptic(duration_ms, amplitude)
 	# The level is this screen's place from the start, so a chapter reopened finished (its card, its ending) has its track and bed too.
 	soundscape.listen_to(world, chapter_key)
 	world.reduced_motion = bool(settings.get("reduced_motion", false))
@@ -471,7 +471,7 @@ func _finish_ready_due() -> void:
 ## The rest of _ready: the controls, then the first view or the loading card.
 func _finish_ready() -> void:
 	_build_ui()
-	world.configure_camera_exploration(_camera_exploration_active, _camera_exploration_allowed)
+	world.configure_camera_exploration(_camera_exploration_active, _camera_exploration_allowed, _view_runs)
 	world.camera_exploration.frame_applied.connect(_position_replay_photos)
 	if online_session != null and reaction_photos_enabled:
 		reaction_photos = ReactionPhotos.new()
@@ -4021,6 +4021,10 @@ func _blocked_partner() -> void:
 
 func _camera_exploration_active() -> bool:
 	return not backgrounded and mode in ["play", "replay", "bloom"] and controls.visible and not controls.overlay.visible
+
+## The friend's turn watched and a fall's own beat are not explored, but what lands in them still sways the view.
+func _view_runs() -> bool:
+	return not backgrounded and mode in ["watch", "drowning"] and not controls.overlay.visible
 
 func _camera_exploration_allowed(point: Vector2) -> bool:
 	return not world.CameraExploration.ui_blocks(controls, point)

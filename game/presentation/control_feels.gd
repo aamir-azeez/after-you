@@ -62,12 +62,16 @@ const OPENINGS := ["bridge_opened", "bridge_open"]
 ## above or below its floor (m).
 const PAD_SLACK := 0.02
 const PAD_HEIGHT := 0.3
+const NEVER := -1000000
 const SoundCues = preload("res://services/sound_cues.gd")
+const Impacts = preload("res://presentation/kit/impacts.gd")
 const PadKit = preload("res://presentation/kit/pieces/pad.gd")
 
 ## The pads the live pip stood on held, and the levers, at the last tick.
 var _on_pads: Dictionary = {}
 var _levers: Dictionary = {}
+## The tick of the live pip's last own action.
+var _acted := NEVER
 
 ## The feel of a kind: its own, else its slot's, else DEFAULT_FEEL.
 static func feel(kind: String) -> String:
@@ -85,14 +89,26 @@ static func strongest(kinds: Array) -> Dictionary:
 func reset() -> void:
 	_on_pads = {}
 	_levers = {}
+	_acted = NEVER
 
 ## The buzz the live pip's own actions in `state` give ({} for none), with
 ## `world` showing it (pads, piece styles) and `sounds` its cues; remembered
 ## either way, so a tick that may not buzz still moves the memory on.
 func tick(state: Dictionary, world: Object, sounds: Dictionary, live: bool) -> Dictionary:
 	var kinds := kinds_of(state, world)
-	if not live or kinds.is_empty() or _cue_buzzes(sounds): return {}
+	if not kinds.is_empty(): _acted = int(state.get("tick", 0))
+	if not live or kinds.is_empty() or cue_buzzes(sounds): return {}
 	return strongest(kinds)
+
+## Whether a piece that moves in `state` is the live pip's doing: it acted in the last
+## Impacts.OWN_TICKS, or there is no memory beside it.
+func owns(state: Dictionary) -> bool:
+	if int(state.get("tick", 0)) - _acted <= Impacts.OWN_TICKS: return true
+	var players: Variant = state.get("players")
+	if not players is Dictionary: return true
+	for slot: Variant in players:
+		if players[slot] is Dictionary and bool(players[slot].get("ghost", false)): return false
+	return true
 
 ## The kinds of the live pip's own actions in `state` since the last tick.
 func kinds_of(state: Dictionary, world: Object) -> Array[String]:
@@ -146,7 +162,7 @@ static func _styled(world: Object, slot: String, id: String) -> String:
 	return "%s:%s" % [slot, world.piece_style(slot, id)]
 
 ## Whether a cue of the tick buzzes by itself (sound_cues.gd haptic_ms).
-static func _cue_buzzes(sounds: Dictionary) -> bool:
+static func cue_buzzes(sounds: Dictionary) -> bool:
 	for cue: Variant in sounds.get("cues", []):
 		if int(SoundCues.CUES.get(str(cue), {}).get("haptic_ms", 0)) > 0: return true
 	return false

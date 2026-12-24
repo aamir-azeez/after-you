@@ -1204,7 +1204,7 @@ func _aim_ramps(controls: Dictionary, held: Dictionary, bridges: Dictionary, imm
 		if not is_equal_approx(was, target):
 			hinge.set_meta("from", hinge.rotation.z)
 			hinge.set_meta("age", 0.0)
-			if not immediate: note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE, id, 1 if lowered else -1)
+			if not immediate: note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE, id, 1 if lowered else -1, "", 0.0, [hinge.global_position] if hinge.is_inside_tree() else [])
 		if immediate or reduced_motion:
 			hinge.rotation.z = target
 			_place_ramp_rope(hinge)
@@ -1303,7 +1303,7 @@ func _present_water(state: Dictionary, immediate: bool) -> void:
 	var matched := controls.has("chamber") and str(controls.get("chamber")) == tide
 	for lamp: MeshInstance3D in _chamber_lamps: _lamp(lamp, GOLD, matched)
 	var gate_open := basin != "shut"
-	if not immediate and _sea_gates.size() > 0 and gate_open != bool(_sea_gates[0].get_meta("open", gate_open)): note_big_change("gate", BigChange.SECONDS, "sea-gate", 1 if gate_open else -1)
+	if not immediate and _sea_gates.size() > 0 and gate_open != bool(_sea_gates[0].get_meta("open", gate_open)): note_big_change("gate", BigChange.SECONDS, "sea-gate", 1 if gate_open else -1, "", 0.0, _sea_gates.map(func(hinge: Node3D) -> Vector3: return hinge.global_position) if is_inside_tree() else [])
 	for hinge: Node3D in _sea_gates:
 		# Open leaves swing in along the mouth, staying in the water.
 		hinge.rotation.y = 0.0 if basin == "shut" else -float(hinge.get_meta("side")) * float(hinge.get_meta("outward")) * 1.35

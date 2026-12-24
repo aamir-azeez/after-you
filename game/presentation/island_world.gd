@@ -53,6 +53,7 @@ const LevelLayout = preload("res://services/level_layout.gd")
 const ThrowMark = preload("res://presentation/kit/throw_mark.gd")
 ## A piece's move players should notice: the view's shake and the phone's buzz.
 const BigChange = preload("res://presentation/kit/big_change.gd")
+const Impacts = preload("res://presentation/kit/impacts.gd")
 ## Gates, stair chains, zone ropes and locks: why a pip is refused.
 const RouteBarriers = preload("res://presentation/kit/route_barriers.gd")
 ## The lettered tiles that tie a control to the gates it works.
@@ -1270,6 +1271,7 @@ func _process(delta: float) -> void:
 	_advance_ambient(delta)
 	advance_backdrop(delta)
 	_advance_camera(delta)
+	if impacts.moving(): impacts.advance(delta)
 
 ## The world's own clock and what only looks alive on it (the shared pieces, the
 ## garden, the fireflies). An ending scene, which owns the frame (the spirits, camera
@@ -1337,27 +1339,30 @@ func note_motion(kind: String, id: String, direction: int, animated: bool = true
 		if kind == "drawbridge": note_big_change(kind, TautBridge.SECONDS, id, direction)
 	mechanism_moving.emit(kind, id, direction)
 
-## The screen's buzz for a big change (Callable(ms, amplitude)): set only by
+## How moments land in this world: shake, dust, squash and buzz (kit/impacts.gd).
+var impacts := Impacts.new(self)
+## The screen's buzz for an impact (Callable(ms, amplitude)): set only by
 ## a screen playing its own turn, live or with its memory, so a replay never
 ## buzzes; unset, nothing buzzes.
 var big_change_haptic: Callable
-## The Haptics setting, which a big change's shake follows like its buzz.
+## The Haptics setting, which an impact's shake follows like its buzz.
 var big_change_shake := true
 
+## Each tick shown as it happens (memory_wait.gd step, Impacts.note).
+func note_impacts(state: Dictionary, own: bool, watching: bool, buzzed: bool) -> void:
+	impacts.note(state, own, watching, buzzed)
+
 ## A piece of a big change kind (kit/big_change.gd) started to move and
-## stops in `seconds`: the view gets a soft kick now and a thump then, as
-## strong as the piece is heavy (BigChange.gain from its kind, `style` as
-## "slot:style" and `size` in m), leaning the way the move's own seed says
-## (kind, `id`, `direction`); unless Haptics is off or Reduce motion on. The
-## screen's buzz plays either way. Call it when the piece's pose changes,
-## never on an immediate present (a reset, a retry's first frame or a jump),
-## wherever the piece is: off screen too.
-func note_big_change(kind: String, seconds: float, id: String = "", direction: int = 1, style: String = "", size: float = 0.0) -> void:
+## stops in `seconds`: a soft kick now and a slam or thud then (kit/impacts.gd
+## big_change), as strong as the piece is heavy (BigChange.gain from its kind,
+## `style` as "slot:style" and `size` in m). `spots`: where it lands (global,
+## none: all round). Call it when the piece's pose changes, never on an
+## immediate present (a reset, a retry's first frame or a jump), wherever the
+## piece is: off screen too.
+func note_big_change(kind: String, seconds: float, id: String = "", direction: int = 1, style: String = "", size: float = 0.0, spots: Array = []) -> void:
 	if not BigChange.is_big(kind, _chapter_key()): return
 	var gain := BigChange.gain(kind, style, size)
-	if gain <= 0.0: return
-	if big_change_shake and not reduced_motion and is_instance_valid(camera_exploration): camera_exploration.bump(gain, BigChange.seed_of(kind, id, direction), seconds)
-	if big_change_haptic.is_valid(): big_change_haptic.call(int(BigChange.HAPTIC.ms), float(BigChange.HAPTIC.amplitude))
+	if gain > 0.0: impacts.big_change(kind, id, direction, gain, seconds, spots)
 
 ## Each frame before the spirits move: whatever can carry a spirit moves
 ## first. Nothing does here.
@@ -1382,7 +1387,9 @@ func _advance_camera(delta: float) -> void:
 		var center := Vector3(-2.5,0,0) if home_view else Vector3(0,0,0)
 		camera.h_offset=lerpf(camera.h_offset,center.x,delta*2)
 
-func configure_camera_exploration(active_view: Callable, allowed_point: Callable) -> void:
+## `running_view` (optional): () -> bool, the turn runs though the view is not explored, so impacts still sway it.
+func configure_camera_exploration(active_view: Callable, allowed_point: Callable, running_view: Callable = Callable()) -> void:
+	camera_exploration.running = running_view
 	camera_exploration.active = func() -> bool: return is_visible_in_tree() and home_presentation_owner == 0 and active_view.is_valid() and active_view.call()
 	camera_exploration.allowed = allowed_point
 
@@ -1933,7 +1940,7 @@ func _present_crossings(bridges: Dictionary, immediate: bool) -> void:
 ## Opens or shuts crossing `id`'s piece (_present_crossings, and a world that
 ## reads its own cause for some crossings).
 func _open_crossing(id: String, open: bool, immediate: bool) -> void:
-	if not immediate and open != crossing_pieces[id].is_open(): note_big_change("crossing", TautBridge.SECONDS, id, 1 if open else -1, "", absf(crossing_pieces[id].span().y - crossing_pieces[id].span().x))
+	if not immediate and open != crossing_pieces[id].is_open(): note_big_change("crossing", TautBridge.SECONDS, id, 1 if open else -1, "", absf(crossing_pieces[id].span().y - crossing_pieces[id].span().x), crossing_pieces[id].ends())
 	crossing_pieces[id].reduced_motion = reduced_motion
 	crossing_pieces[id].set_open(open, immediate)
 

@@ -841,6 +841,7 @@ func apply_graphics_quality(quality: String) -> void:
 	if new_pieces != null: new_pieces.set_quality(graphics_quality())
 
 func present(state: Dictionary, immediate: bool = false) -> void:
+	impacts.begin(immediate)
 	if state.get("stage_id", "") != displayed_stage_id:
 		for authored: Dictionary in chapter_definition.get("stages", []):
 			if authored.id == state.get("stage_id", ""): show_stage(authored)
@@ -850,6 +851,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	for slot: String in state.players: _floors[slot] = str(state.players[slot].get("surface_id", ""))
 	# Placed at once, a spirit is where its deck is: nothing to take along.
 	if immediate: _rode.clear()
+	var solved := bool(state.get("complete", false)) and not _completion_view
 	_completion_view = bool(state.get("complete", false))
 	for raised: Node3D in _upper_islands:
 		_set_cutaway(raised, _should_cutaway(raised,state))
@@ -862,6 +864,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	control_links.present(state)
 	pair_tags.present(state)
 	for actor: SpiritVisual in actors.values(): actor.set_celebration(_completion_view, immediate, reduced_motion)
+	if solved: _cheer(str(state.get("stage_id", "")))
 	if is_instance_valid(garden): _present_garden(false, bool(state.get("complete", false)), immediate)
 	for id: String in _physical_balls:
 		var prop: Dictionary = state.get("props", {}).get(id, {})
@@ -878,6 +881,8 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		var ball: Dictionary = state.get("props", {}).get(entry.prop, {})
 		var holder: Dictionary = entry.holder
 		var inside := not ball.is_empty() and str(ball.get("surface_id", "")) == str(holder.surface_id) and Vector2(float(ball.x), float(ball.z)).distance_to(Vector2(float(holder.position_cm[0]), float(holder.position_cm[1]))) <= float(holder.radius_cm)
+		# The heavy ball drops into its holder.
+		if inside and entry.node.visible: impacts.play(&"thud", _physical_balls[entry.prop].global_position if _physical_balls[entry.prop].is_inside_tree() else null, 0.8)
 		entry.node.visible = not inside
 		if inside: held[str(entry.prop)] = true
 	# The ring round a ball, in its pusher's colour: only while a pip pushes it, never at rest or in a holder.
@@ -902,6 +907,12 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	for id: String in _stairs_that_shut:
 		_stairs_that_shut[id].visible = str(state.get("drowned", {}).get("route", "")) != id or bool(state.get("bridges", {}).get(id, false))
 	_present_drowned(state)
+
+## Both pips made it: the stage's end lands under both, the chapter's whole (kit/impacts.gd).
+func _cheer(stage_id: String) -> void:
+	var stages: Array = chapter_definition.get("stages", [])
+	var pips: Array = actors.values().filter(func(pip: Node3D) -> bool: return pip.is_inside_tree())
+	impacts.play(&"cheer", pips.map(func(pip: Node3D) -> Vector3: return pip.global_position), 1.0 if not stages.is_empty() and str(stages.back().id) == stage_id else 0.7, {"both": true, "body": pips})
 
 ## What of crossing `id` goes when it shuts, for the closing warning to fade
 ## (kit/closing_warning.gd): its deck, with everything laid on it (planks,

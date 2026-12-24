@@ -41,6 +41,7 @@ const WaterLocks = preload("res://presentation/kit/water_locks.gd")
 const WallFade = preload("res://presentation/kit/wall_fade.gd")
 const WaterLook = preload("res://presentation/kit/water_look.gd")
 const WalkReach = preload("res://presentation/kit/walk_reach.gd")
+const BigChange = preload("res://presentation/kit/big_change.gd")
 const Surfaces = preload("res://presentation/kit/surfaces.gd")
 ## Water grid lines worked out between two build steps.
 const LINES_PER_STEP := 8
@@ -652,6 +653,10 @@ func present_controls(controls: Dictionary, immediate: bool) -> void:
 func set_level(id: String, level: float, immediate: bool) -> void:
 	var root: Node3D = bodies.get(id)
 	if not is_instance_valid(root): return
+	# A level on its way somewhere new is a big change; a metre of it is one of full size.
+	var rise := level - float(root.get_meta("target", level))
+	if not immediate and not is_zero_approx(rise) and host.has_method("note_big_change"):
+		host.note_big_change("water_level", absf(rise) / maxf(float(water.get("rate", 1.0)), 0.01), id, 1 if rise > 0.0 else -1, "", absf(rise) * BigChange.REF_SIZE)
 	root.set_meta("target", level)
 	if immediate or host.reduced_motion: _show(root, level)
 

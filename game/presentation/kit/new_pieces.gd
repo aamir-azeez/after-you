@@ -275,7 +275,7 @@ func present(state: Dictionary, immediate: bool) -> void:
 			entry.target = float(entry.heights[index])
 			# A lift or mill wheel set off for another stop is a big change.
 			if moved and not immediate and not is_equal_approx(float(entry.shown), float(entry.target)):
-				_world.note_big_change("lift", absf(float(entry.target) - float(entry.shown)) / LIFT_RATE, str(entry.id), 1 if float(entry.target) > float(entry.shown) else -1, "lift:%s" % entry.piece.style, maxf(entry.half.x, entry.half.y) * 2.0)
+				_world.note_big_change("lift", absf(float(entry.target) - float(entry.shown)) / LIFT_RATE, str(entry.id), 1 if float(entry.target) > float(entry.shown) else -1, "lift:%s" % entry.piece.style, maxf(entry.half.x, entry.half.y) * 2.0, [_world.terrain.to_global(entry.anchors[index])] if _world.terrain.is_inside_tree() else [])
 			if entry.piece.style == "wheel":
 				var over := int(state.get("tips", {}).get(entry.id, {}).get("over", 0))
 				entry.piece.set_tip(float(over) / float(PiecesRules.wheel_tip_ticks()), immediate)
