@@ -107,7 +107,7 @@ const ROUTE := {
 	"throw-first": {"turns": [
 		[["walk", [945, -30]], ["tap"], ["walk", [945, 40]], ["walk", [1090, 60]], ["walk", [1250, 100]], ["walk", [1640, 170]], ["tap"], ["walk", [1700, 40]], ["walk", [1785, -15]], ["wait", 150]],
 		[["walk", [1100, 20]], ["walk", [1250, 40]], ["walk", [1690, 50]], ["walk", [1855, 55]], ["until_height", 380], ["jump", [1785, -15], "on:p1"], ["wait", 4], ["jump", [1950, -40], "roof"], ["before_end", -420], ["walk", [2020, 30]], ["wait", 260], ["walk", [2100, -180]], ["walk", [2370, -260]]],
-		[["wait", 60], ["walk", [1600, 20]], ["walk", [1250, 60]], ["jump", [1110, 100], "balcony"], ["walk", [1075, 140]], ["tap"], ["walk", [1110, 100]], ["walk", [1250, 60]], ["walk", [1690, 20]], ["walk", [1820, 20]], ["until_height", 545], ["walk", [1940, -20]], ["walk", [2345, -150]], ["tap"], ["walk", [2330, -200]], ["walk", [2430, -260]]],
+		[["wait", 60], ["walk", [1600, 20]], ["walk", [1250, 60]], ["jump", [1110, 100], "balcony"], ["walk", [1066, 146]], ["tap"], ["walk", [1110, 100]], ["walk", [1250, 60]], ["walk", [1690, 20]], ["walk", [1820, 20]], ["until_height", 545], ["walk", [1940, -20]], ["walk", [2345, -150]], ["tap"], ["walk", [2330, -200]], ["walk", [2430, -260]]],
 	]},
 	# Turn 1 holds the crank for an empty boat, then waits in it. Turn 2 throws the lantern over, rides, jumps after it and
 	# catches it, then winds the boat out. Turn 3 is pulled over by that.

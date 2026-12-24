@@ -39,7 +39,7 @@ func show_stage(stage: Dictionary) -> void:
 	_build_own()
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
-		if not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
+		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
 ## Leaves in the shown level only the floors that are there on `stage_id` (LowGravity.here) and the crossings between them.
 func _keep_floors(stage_id: String) -> void:
@@ -116,6 +116,13 @@ func _bounds() -> Rect2:
 
 func _ground() -> Array: return chapter_definition.get("islands", [])
 
+## A kit prop that is no part of the level's dressing: nothing places it, checks its footing or stands on it.
+static func _loose(spec: Dictionary, parent: Node3D, height: float, lit: bool) -> Node3D:
+	var prop := Props.build(spec, parent, height, lit)
+	for name: String in ["dressing_kind", "dressing_spec"]:
+		if prop != null and prop.has_meta(name): prop.remove_meta(name)
+	return prop
+
 ## Small rocks drifting round the floors: the dressing's "space" {"rocks": [[x, height, z (m), size], ...]}, else a ring of
 ## them laid out from the floors, the same every time.
 func _build_rocks() -> void:
@@ -129,7 +136,7 @@ func _build_rocks() -> void:
 		var stone := Models.moving(HOME, "crag_mid" if index % 3 else "crag_small", ROCK, holder)
 		stone.scale = Vector3.ONE * float(rock[3]) * (1.0 if index % 3 else 1.5)
 		stone.rotation.y = float(index) * 1.3
-		if index % 4 == 2: Props.build({"kind": "pine" if index % 8 == 2 else "flowers", "at": [0, 0], "size": 0.42 if index % 8 == 2 else 0.6}, holder, 0.03 * float(rock[3]), true)
+		if index % 4 == 2: _loose({"kind": "pine" if index % 8 == 2 else "flowers", "at": [0, 0], "size": 0.42 if index % 8 == 2 else 0.6}, holder, 0.03 * float(rock[3]), true)
 		_drifter(holder, Vector3(rock[0], rock[1], rock[2]), 0.09, 0.03 if index % 2 else -0.03)
 
 func _ring() -> Array:
@@ -156,7 +163,7 @@ func _build_drifters() -> void:
 		var root := Node3D.new()
 		root.name = "DriftThing"
 		terrain.add_child(root)
-		for spec: Dictionary in lost.props: Props.build(spec.merged({"whole": true}), root, float(spec.get("up", 0.0)), true)
+		for spec: Dictionary in lost.props: _loose(spec.merged({"whole": true}), root, float(spec.get("up", 0.0)), true)
 		var slide: Array = lost.get("slide", [0.0, 0.0])
 		_drifter(root, Vector3(lost.at[0], lost.at[1], lost.at[2]), float(lost.get("bob", 0.12)), float(lost.get("turn", 0.06)), Vector3(slide[0], 0.0, slide[1]))
 
@@ -196,9 +203,9 @@ func _build_rocket(holder: Node3D) -> void:
 func _build_glasshouse(root: Node3D) -> void:
 	Primitives.mesh_node(Primitives.cylinder_mesh(0.55, 0.12, 0.53, 32), Primitives.shared_material(Color("c9b79a")), Vector3(0, 0.06, 0), root)
 	Primitives.mesh_node(Primitives.cylinder_mesh(0.49, 0.03, 0.49, 32), Primitives.shared_material(Color("6f5440")), Vector3(0, 0.125, 0), root)
-	Props.build({"kind": "fern", "at": [-16, 4], "size": 0.9, "pot": false}, root, 0.13, true)
-	Props.build({"kind": "flowers", "at": [12, 10], "size": 0.55}, root, 0.13, true)
-	Props.build({"kind": "tree", "at": [6, -10], "size": 0.3}, root, 0.13, true)
+	_loose({"kind": "fern", "at": [-16, 4], "size": 0.9, "pot": false}, root, 0.13, true)
+	_loose({"kind": "flowers", "at": [12, 10], "size": 0.55}, root, 0.13, true)
+	_loose({"kind": "tree", "at": [6, -10], "size": 0.3}, root, 0.13, true)
 	var dome := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radius = 0.52
@@ -207,13 +214,11 @@ func _build_glasshouse(root: Node3D) -> void:
 	mesh.radial_segments = 32
 	mesh.rings = 10
 	dome.mesh = mesh
-	var glass := StandardMaterial3D.new()
-	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glass.albedo_color = Color(0.78, 0.93, 0.95, 0.26)
-	glass.roughness = 0.1
-	glass.rim_enabled = true
-	glass.rim = 0.9
-	dome.material_override = glass
+	var look := StandardMaterial3D.new()
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.albedo_color = Color(0.78, 0.93, 0.95, 0.34)
+	look.roughness = 0.1
+	dome.material_override = look
 	dome.position.y = 0.12
 	root.add_child(dome)
 	for turn in range(4):
