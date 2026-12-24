@@ -137,6 +137,7 @@ static func _play(sim: RefCounted, slot: String, from: Dictionary, way: Vector2i
 		var frame := {"x": way.x * push, "z": way.y * push, "action": false}
 		if jump and tick == 0: frame[LowGravity.PRESS] = true
 		var was := LowGravity.places(sim)
+		sim._low_was = was
 		LowGravity.move(sim, frame, slot)
 		LowGravity.settle(sim, slot, was)
 		if not sim._drowned.is_empty():

@@ -29,6 +29,7 @@ static func wanted() -> Array[String]:
 	return Space.keys().filter(func(key: String) -> bool: return only.is_empty() or key == "space-%02d@1" % int(only))
 
 func _run() -> void:
+	Registry.new_runs_bonk = true # A level of now, not a recorded one (tests/recorded_rules.gd).
 	for key: String in wanted():
 		_key = key
 		print("  %s %s" % [key, Space._own(key, "TITLE", "")])

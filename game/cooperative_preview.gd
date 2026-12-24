@@ -166,7 +166,7 @@ func _handles_screen_notifications() -> bool:
 	return _prepared
 
 func _notification(what: int) -> void:
-	if not _prepared and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: _leave()
+	if not _prepared and (what == NOTIFICATION_WM_CLOSE_REQUEST or (what == NOTIFICATION_WM_GO_BACK_REQUEST and BackLayers.reaches(self))): _leave()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		backgrounded = true
 		if is_instance_valid(admission): admission.set_backgrounded(true)

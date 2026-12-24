@@ -25,6 +25,7 @@ extends "res://tests/test_world_fingerprint.gd"
 ## - The chapter card waits for a building screen, never past its bound.
 ## The chapters on the water run as their own suites: test_staged_build_tide
 ## (the Tide's world) and test_staged_build_water (every other water world).
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Preview = preload("res://relay_preview.gd")
 const CONSERVATORY := "conservatory@2"
 const WISHING_WELL := "the-wishing-well@2"

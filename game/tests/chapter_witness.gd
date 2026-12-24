@@ -22,6 +22,7 @@ extends RefCounted
 ## chapter's suite (chapter_suite.gd) plays each from the witness's checkpoint
 ## before its stage.
 ## A witness may instead override chapter().
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Walk = preload("res://tests/cooperative_witness.gd")
 const LowGravity = preload("res://core/physical/low_gravity.gd")
