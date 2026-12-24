@@ -1,6 +1,7 @@
 extends RefCounted
 ## Shared controls for the original islands and authored chapters.
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const INK := UiTokens.INK
 const CREAM := UiTokens.CREAM
 const DANGER_INK := Color("503a37")
@@ -32,6 +33,9 @@ class ChoiceList extends CanvasLayer:
 	var keyboard := false
 	var place: Callable
 	var _closed := false
+
+	func _ready() -> void:
+		BackLayers.add(self, close)
 
 	func pick(index: int) -> void:
 		if _closed: return
@@ -81,9 +85,6 @@ class ChoiceList extends CanvasLayer:
 					get_viewport().set_input_as_handled()
 					engage_keyboard()
 					return
-
-	func _notification(what: int) -> void:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST: close()
 
 	func _on_shade_input(event: InputEvent) -> void:
 		var click := event as InputEventMouseButton

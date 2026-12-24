@@ -1,5 +1,6 @@
 extends CanvasLayer
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const BACK_ICON = preload("res://assets/ui/back.svg")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -21,6 +22,7 @@ var _foreground := true
 
 func _ready() -> void:
 	layer = 51
+	BackLayers.add(self, close)
 	_owner = client._context()
 	var root := Control.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -66,7 +68,6 @@ func _process(_delta: float) -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]: _foreground = false
 	elif what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]: _foreground = true
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST: close()
 
 func _label(text: String, size: int = 22) -> void:
 	var label := Label.new()

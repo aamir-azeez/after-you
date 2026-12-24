@@ -634,6 +634,7 @@ func _initialize() -> void:
 	_playback_controls()
 	_suites()
 	_loads()
+	_back()
 	for id: String in KNOWN_FAILURES:
 		_check(_known_seen.has(id), "KNOWN_FAILURES names '%s', which no check reached: delete it" % id)
 	print("SHARED PATHS: %d checks, %d failures, %d known (KNOWN_FAILURES)" % [checks, failures, known])
@@ -1714,6 +1715,25 @@ func _loads() -> void:
 ## message that names load( never counts as a call.
 static func _strings_out(source: String) -> String:
 	return RegEx.create_from_string("\"(?:[^\"\\\\\\n]|\\\\.)*\"").sub(source, "\"\"", true)
+
+# (aj) Android Back ---------------------------------------------------------------
+
+## presentation/back_layers.gd owns Android Back: a screen that hears the press asks it first, so what is
+## open on top closes alone, and what closes on Escape by itself has told it so (an InGameModal card has).
+func _back() -> void:
+	const OWNER := "res://presentation/back_layers.gd"
+	var screens := 0
+	var overlays := 0
+	for path: String in _sources:
+		if path == OWNER: continue
+		var source := _code(str(_sources[path]))
+		if source.contains("NOTIFICATION_WM_GO_BACK_REQUEST"):
+			screens += 1
+			_check(source.contains("BackLayers.reaches(self)"), "%s answers Android Back without asking BackLayers.reaches(self) first" % path)
+		if source.contains("\"ui_cancel\""):
+			overlays += 1
+			_check(source.contains("BackLayers.add("), "%s closes on Escape but never tells BackLayers.add, so Back goes to the screen under it" % path)
+	_check(screens >= 6 and overlays >= 6, "The Back check reads the screens and what opens over them")
 
 # (ah) Check and cross buttons ----------------------------------------------------
 

@@ -548,7 +548,6 @@ func _open_queue_pick(changing: Dictionary = {}) -> void:
 	setup.energy_cost = energy().shown()
 	_queue_picker = WorldPicker.new(setup)
 	screen.root.add_child(_queue_picker)
-	screen.hold_back(_queue_picker)
 
 func _close_queue_pick() -> void:
 	if not Kit.showing(_queue_picker): return
@@ -873,8 +872,7 @@ func _open_person(over: Node, view: Dictionary, person: Dictionary) -> void:
 	if friends == null: return
 	var id := str(person.id)
 	var stranger_seat := {} if not id.is_empty() or not DuelModel.is_public(view) else {"board": str(view.board), "duel_id": str(view.duel_id), "seat": int(person.side) * 2 + int(person.slot)}
-	var opened: CanvasLayer = friends.show_profile_over(over, id if not id.is_empty() and friends.is_friend(id) else str(person.ref), 70, id, stranger_seat)
-	if opened != null and over.has_method("hold_back"): over.hold_back(opened)
+	friends.show_profile_over(over, id if not id.is_empty() and friends.is_friend(id) else str(person.ref), 70, id, stranger_seat)
 
 ## A duel's pip in `index`, `slot`: that player's overview, yours too (it opens offline from this phone). A refused
 ## open says why (friends_flow.gd _profile_for), never silently.
@@ -891,8 +889,7 @@ func _view_person(over: Node, view: Dictionary, index: int, slot: int) -> void:
 		return
 	var held := DuelModel.seat(view, index, slot) if DuelModel.is_public(view) else {}
 	if str(view.sides[index].members[slot]) == me or held.get("you", false):
-		var own: CanvasLayer = friends.show_profile_over(over, "me", 70)
-		if own != null and over.has_method("hold_back"): over.hold_back(own)
+		friends.show_profile_over(over, "me", 70)
 		return
 	for person: Dictionary in DuelModel.people(view, me, _name_of):
 		if int(person.side) == index and int(person.slot) == slot:

@@ -9,6 +9,7 @@ extends SceneTree
 ## triggers, rides and stays in Explore, the Rolling Rail's low dip walked
 ## round, and everything settling back to rest; the card's lines, marks and
 ## count; the Home bridge in Explore.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const World = preload("res://presentation/island_world.gd")
 const Stage = preload("res://presentation/home_stage.gd")
 const Layer = preload("res://presentation/home_keepsake_layer.gd")
@@ -1265,7 +1266,7 @@ func _check_explore_roam() -> void:
 		b.position = stage._explore_return.position + Vector3(0.3, 0, 0)
 		stage._goals.b = b.position
 		if way == "back": stage._explore_back.pressed.emit()
-		else: stage._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		else: BackLayers.close_top(stage.get_parent())
 		_check(not stage.is_exploring(), "%s leaves Explore" % way)
 		var a_from := a.position
 		var b_from := b.position
@@ -1517,7 +1518,7 @@ func _check_explore_arrows() -> void:
 	_check(stage.is_exploring() and hidden.call() and popup.is_visible_in_tree(), "A pop-up over Explore keeps the arrows hidden")
 	popup.free()
 	host.free()
-	root.propagate_notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	BackLayers.close_top(root)
 	_check(not stage.is_exploring() and arrows.call() and menu.visible, "The system Back leaves Explore and brings the arrows back")
 	var listed: int = stage._keepsake_layer.shown_ids().size()
 	_check(listed >= 2 and arrows.call(), "Two or more listed keepsakes show the paging arrows")

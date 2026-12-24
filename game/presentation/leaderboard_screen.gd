@@ -24,6 +24,7 @@ extends CanvasLayer
 ## Watch on a top 10 row fetches that run's replay and asks Friends' flow
 ## (watch_requested) to play it in the shared replay viewer; the page hides
 ## until the flow calls replay_closed(), so Back from the replay returns here.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
@@ -116,6 +117,7 @@ var _gone: Dictionary = {}
 var _replay_state := ""
 
 func _ready() -> void:
+	BackLayers.add(self, close)
 	layer = 60
 	_keys = _listed_keys()
 	var open_keys := _keys.filter(func(key: String) -> bool: return not _locked(key))
@@ -170,14 +172,6 @@ func close() -> void:
 	_generation += 1
 	closed.emit()
 	queue_free()
-
-## Back (forwarded by Friends, which owns this page) leaves a celebration or
-## the report question first, then the page. While a replay plays, its viewer takes Back.
-func go_back() -> void:
-	if _replay_state == "watching": return
-	if _showing(_celebration): _celebration.go_back()
-	elif _showing(_modal): _modal.go_back()
-	else: close()
 
 func _locked(key: String) -> bool:
 	return chapter_locked.is_valid() and bool(chapter_locked.call(key))

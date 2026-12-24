@@ -3,6 +3,7 @@ extends SceneTree
 ## ours, their ids and times), services/leaderboard_client.gd (reading a board) and presentation/leaderboard_screen.gd (the board, the
 ## pinned "Your best" and still pips only). The restyled
 ## board's states and its celebrations: tests/test_leaderboard_celebration.gd.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const Client = preload("res://services/leaderboard_client.gd")
 const AtomicFile = preload("res://services/atomic_file.gd")
@@ -195,10 +196,10 @@ func _screen() -> void:
 	screen._load(false)
 	for frame in range(4): await process_frame
 	_check(api.requests.filter(func(item: Array) -> bool: return item[1] == "/v1/leaderboards/" + lighthouse_board).size() == reads, "a board read a moment ago is not asked for again")
-	screen.go_back()
+	BackLayers.close_top(screen.get_parent())
 	await process_frame
 	_check(is_instance_valid(screen) and not screen.is_queued_for_deletion(), "Back leaves the celebration first")
-	screen.go_back()
+	BackLayers.close_top(screen.get_parent())
 	await process_frame
 	_check(not is_instance_valid(screen) or screen.is_queued_for_deletion(), "Back closes the page")
 	api.queue_free()
