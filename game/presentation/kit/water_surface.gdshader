@@ -18,6 +18,9 @@ uniform vec4 edge_rect = vec4(0.0, 0.0, 1.0, 1.0);
 // Ripple slopes in RG (0.5 = flat), tiling.
 uniform sampler2D ripples : filter_linear_mipmap, repeat_enable;
 uniform float clock = 0.0;
+// A current: metres a second along a strip whose UV.x is metres along and
+// UV.y across, the ripples drawn out with it. 0 is standing water.
+uniform float stream = 0.0;
 // Where this mesh's vertices sit in the terrain's plan (a flood's centre).
 uniform vec2 offset_xz = vec2(0.0);
 // Metres from the seabed to the water's surface, and 1 while the seabed shows.
@@ -40,11 +43,13 @@ uniform float deep_alpha = 0.9;
 
 varying vec2 plan;
 varying float top;
+varying vec2 along_across;
 
 float hash12(vec2 q) { return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453); }
 
 void vertex() {
 	plan = VERTEX.xz + offset_xz;
+	along_across = UV;
 	top = NORMAL.y > 0.5 ? 1.0 : 0.0;
 }
 
@@ -68,9 +73,11 @@ void fragment() {
 	vec3 shallow = mix(base, vec3(0.72, 0.90, 0.86), 0.30) * deep_shade * 1.08;
 	vec3 col = mix(shallow, base * deep_shade, smoothstep(0.02, 0.22, d));
 	col *= mix(0.95, 1.06, big);
-	// Two ripple layers panning across each other.
-	vec2 na = texture(ripples, p * 0.30 + vec2(clock * 0.020, clock * 0.012)).rg * 2.0 - 1.0;
-	vec2 nb = detail > 0.5 ? texture(ripples, p * 0.47 + vec2(-clock * 0.016, clock * 0.021)).rg * 2.0 - 1.0 : vec2(-na.y, na.x) * 0.8;
+	// Two ripple layers panning across each other; in a current, drawn out
+	// along it and carried downstream.
+	vec2 r = stream > 0.0 ? vec2((along_across.x - clock * stream) * 0.45, along_across.y * 1.5) : p;
+	vec2 na = texture(ripples, r * 0.30 + vec2(clock * 0.020, clock * 0.012)).rg * 2.0 - 1.0;
+	vec2 nb = detail > 0.5 ? texture(ripples, r * 0.47 + vec2(-clock * 0.016, clock * 0.021)).rg * 2.0 - 1.0 : vec2(-na.y, na.x) * 0.8;
 	vec2 slope = (na + nb) * 0.5 * 0.55;
 	vec3 n = normalize(vec3(slope.x, 1.0, slope.y));
 	// Soft lighter streaks where the two layers agree.
