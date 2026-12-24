@@ -91,6 +91,7 @@ var contact_shadows: Node3D
 var footprints: Node3D
 ## Every world camera writes its size through this (tall screens keep the authored width).
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
+const Soundscape = preload("res://services/soundscape.gd")
 var _motion_quality := "balanced"
 ## The kit/look.gd preset the world shows, lit again when the quality changes.
 var _look := "day"
@@ -1325,7 +1326,7 @@ func _advance_lively() -> void:
 	var pips := PackedVector3Array()
 	for actor: SpiritVisual in actors.values():
 		if actor.visible: pips.append(actor.global_position)
-	Lively.advance(_lively, time, pips)
+	for cue: String in Lively.advance(_lively, time, pips): Soundscape.play_on(get_parent(), cue)
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose

@@ -15,6 +15,7 @@ extends RefCounted
 ##   "hat"    drops off its peg onto the head of a pip that walks by, rides along askew, slides off and hops back up;
 ##            one of a stand's hats at a time
 ##   "near"   m: a pip this close sets it off, "again" seconds apart at least (0 or none: it takes no notice)
+##   "sound"  a cue (services/sound_cues.gd) it makes as a pip sets it off
 ##   "phase"  seconds its clock runs ahead, so two of a kind never move together
 const META := &"lively"
 ## When a pip last set it off (its own clock), and the side the pip was on (x).
@@ -46,13 +47,15 @@ static func found(prop: Node3D) -> Array[Node3D]:
 		if node.has_meta(META): result.append(node as Node3D)
 	return result
 
-## Poses `nodes` at `time` (s) for pips standing at `pips` (world space, m).
-static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array) -> void:
+## Poses `nodes` at `time` (s) for pips standing at `pips` (world space, m), and answers the cues of those just set off.
+static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array) -> PackedStringArray:
+	var sounds := PackedStringArray()
 	for node: Node3D in nodes:
 		if not is_instance_valid(node): continue
 		var how: Dictionary = node.get_meta(META)
 		var clock := time + float(how.get("phase", 0.0))
-		if str(how.move) != "hat" or time >= float(node.get_parent().get_meta(HAT_OUT, LONG_AGO)): _notice(node, how, clock, pips)
+		if str(how.move) != "hat" or time >= float(node.get_parent().get_meta(HAT_OUT, LONG_AGO)):
+			if _notice(node, how, clock, pips) and how.has("sound"): sounds.append(str(how.sound))
 		var since := clock - float(node.get_meta(WOKEN, LONG_AGO))
 		var rest: Transform3D = node.get_meta(REST)
 		match str(how.move):
@@ -85,6 +88,7 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 				var share := fposmod(clock / float(how.period), 1.0)
 				node.position = Vector3(lerpf(float(how.from), float(how.to), share), rest.origin.y + 0.025 * sin(clock * 1.1), rest.origin.z)
 				node.basis = rest.basis * Basis(Vector3.BACK, 0.03 * sin(clock * 0.8))
+	return sounds
 
 ## Back to every rest pose (Reduce motion).
 static func still(nodes: Array[Node3D]) -> void:
@@ -94,9 +98,9 @@ static func still(nodes: Array[Node3D]) -> void:
 static func _axis(axis: String) -> Vector3:
 	return Vector3.RIGHT if axis == "x" else Vector3.UP if axis == "y" else Vector3.BACK
 
-static func _notice(node: Node3D, how: Dictionary, clock: float, pips: PackedVector3Array) -> void:
+static func _notice(node: Node3D, how: Dictionary, clock: float, pips: PackedVector3Array) -> bool:
 	var near := float(how.get("near", 0.0))
-	if near <= 0.0 or clock - float(node.get_meta(WOKEN, LONG_AGO)) < float(how.get("again", 4.0)): return
+	if near <= 0.0 or clock - float(node.get_meta(WOKEN, LONG_AGO)) < float(how.get("again", 4.0)): return false
 	var at := node.global_position
 	for index in range(pips.size()):
 		var pip := pips[index]
@@ -104,7 +108,8 @@ static func _notice(node: Node3D, how: Dictionary, clock: float, pips: PackedVec
 		node.set_meta(WOKEN, clock)
 		node.set_meta(WHO, index)
 		node.set_meta(SIDE, -1.0 if pip.x > at.x else 1.0)
-		return
+		return true
+	return false
 
 static func _flit(node: Node3D, how: Dictionary, rest: Transform3D, clock: float, since: float) -> void:
 	var reach := float(how.get("reach", 0.35))

@@ -281,8 +281,10 @@ func _advance_ambient(delta: float) -> void:
 		drifter.node.rotation = Vector3(sin(beat * 0.7) * 0.09, clock * drifter.turn, cos(beat * 0.6) * 0.09)
 	for flown: Dictionary in _flown:
 		if flown.waits or flown.left <= 0.0 or not is_instance_valid(flown.node): continue
+		if flown.left == 1.0: Soundscape.play_on(get_parent(), "rope_creak")
 		flown.left = maxf(float(flown.left) - (0.06 + float(flown.left) * FLIES) * delta, 0.0)
 		flown.node.position.y = lerpf(float(flown.to), float(flown.from), float(flown.left))
+		if flown.left == 0.0 and flown.to < flown.from: Soundscape.play_on(get_parent(), "ending_stamp")
 	for prefix: String in _springs.keys():
 		_springs[prefix] = float(_springs[prefix]) + delta
 		var age: float = _springs[prefix]
