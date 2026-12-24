@@ -18,6 +18,7 @@ const PulleyPiece = preload("res://presentation/kit/pieces/pulley.gd")
 ## The new pieces' looks (rules 20): decks, platforms, ladders and fog.
 const NewPieces = preload("res://presentation/kit/new_pieces.gd")
 const Drowning = preload("res://presentation/kit/drowning.gd")
+const PipBonk = preload("res://presentation/kit/pip_bonk.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 ## The opening glance at the goal (glance_at_goal): this long easing there and
 ## looking, then this long easing back to the spirit.
@@ -89,6 +90,8 @@ const DECK_EDGE := 0.2
 ## A drowning or a fall, shown from the snapshot (kit/drowning.gd): the one
 ## every chapter world shows.
 var drowning := Drowning.new(self)
+## Two pips bonking (kit/pip_bonk.gd): the one every chapter world shows.
+var pip_bonk := PipBonk.new(self)
 ## A closing crossing's blinking fade (kit/closing_warning.gd): the one every
 ## chapter world shows.
 var closing_warning := ClosingWarning.new(self)
@@ -109,6 +112,7 @@ func show_stage(stage: Dictionary) -> void:
 	displayed_stage_id = stage_id
 	_completion_view = false
 	drowning.forget()
+	pip_bonk.forget()
 	closing_warning.forget()
 	_stairs_that_shut.clear()
 	_goal_beacon = null
@@ -901,6 +905,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	closing_warning.show(state.get("route_progress", {}).get("closing", {}))
 	for id: String in _stairs_that_shut:
 		_stairs_that_shut[id].visible = str(state.get("drowned", {}).get("route", "")) != id or bool(state.get("bridges", {}).get(id, false))
+	pip_bonk.present(state, immediate)
 	_present_drowned(state)
 
 ## What of crossing `id` goes when it shuts, for the closing warning to fade
@@ -941,10 +946,11 @@ func _present_drowned(state: Dictionary) -> void:
 	drowning.show(drowned, _knock_shove(drowned))
 
 ## Where the pip the snapshot's drowned record `knocked` names is shoved to
-## before it falls (terrain space), null when nothing knocked it off: a world
-## whose pieces knock pips off says (journey_world's swings).
-func _knock_shove(_knocked: Dictionary) -> Variant:
-	return null
+## before it falls (terrain space), null when nothing knocked it off: where the
+## friend that walked into it sent it (core/physical/runtime.gd _knock_off); a world
+## whose pieces knock pips off says for those (journey_world's swings).
+func _knock_shove(knocked: Dictionary) -> Variant:
+	return point(knocked.bonked) if knocked.has("bonked") else null
 
 func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
 	return _uses_lower_cutaway() and _below_raised(raised,state.players[_active_player])
@@ -1019,6 +1025,7 @@ func advance_ambient(delta: float) -> void:
 
 func _advance_camera(delta: float) -> void:
 	drowning.advance(delta)
+	pip_bonk.advance(delta)
 	_advance_drifting_pieces(delta)
 	if new_pieces != null and actors.has(_active_player): new_pieces.follow((actors[_active_player] as Node3D).global_position + Vector3(0, 0.25, 0))
 	if new_pieces != null: new_pieces.advance_cover(delta, time)
