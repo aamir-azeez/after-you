@@ -116,6 +116,8 @@ const DISPLAY_NAME_CHANGE_FOR := "Change your name, now %s"
 ## Under the name in the Friends header while it waits to be sent, or after the
 ## server said no (the reason is said once, as a pop-up).
 const DISPLAY_NAME_PENDING := "Not sent yet"
+## The same words on a room card whose turn has not reached the server (room_hub_screen.gd).
+const ROOM_TURN_NOT_SENT := DISPLAY_NAME_PENDING
 const DISPLAY_NAME_NOT_SAVED := "Not saved. Tap Change."
 ## The card closed before the server answered.
 const DISPLAY_NAME_SAVED_OFFLINE := "Saved on this phone. Your friends will see it when you are back online."
@@ -1743,7 +1745,6 @@ const REDO_ANSWER_OK := "OK"
 ## The same news as a pop-up toast anywhere else in the app (notification_flow.gd).
 const REDO_YES_TOAST := "%s said yes to your redo"
 const REDO_NO_TOAST := "%s kept their turn"
-## A room whose turn is still sending holds only itself: other rooms say which one and what to do.
 ## The rooms page's note for a room whose redo request never settled: a note, never a lock (room_hub_screen.gd).
 const REDO_HELD_NOTE := "Your redo request in %s is still sending. Open it to retry or cancel."
 const REDO_HELD_OPEN := "Open room"
@@ -1756,7 +1757,6 @@ const NOTICES_MANY := "%d new things are waiting for you."
 const FRIEND_WANTS_TOAST := "%s wants to be friends"
 const FRIEND_REQUESTS_MANY := "%d people want to be friends"
 const FRIEND_REQUEST_SOME := "Someone wants to be friends"
-const TURN_STILL_SENDING := "Your turn in %s is still sending. Open it to send it again."
 const REDO_AGAIN_NOTE := "Your turn again"
 const REDO_ALERTS_TITLE := "Tell you when a friend asks for a redo?"
 const REDO_ALERTS_YES := "Tell me"
@@ -2624,7 +2624,6 @@ const RELAY_ONLINE_SESSION_78B4A09B905D := "Finishing something in your room fir
 # Online chapter room status and errors — Status or error (can leave the room)
 const RELAY_ONLINE_SESSION_800EE194F524 := "Finishing your last room tap first. Try again in a moment."
 # Online chapter room status and errors — Status or error (can leave the room)
-const RELAY_ONLINE_SESSION_1BE2F671819A := "Your last turn is still being checked. Try again in a moment."
 # Online chapter room status and errors — Status or error (create room)
 const RELAY_ONLINE_SESSION_7805B3DE8AEB := "This chapter is not enabled by the service. Existing rooms and local practice are kept."
 # Online chapter room status and errors — Status or error (create room)
@@ -2653,7 +2652,6 @@ const RELAY_ONLINE_SESSION_A9B9B58DCC87 := "This is a room list that requires a 
 # Online chapter room status and errors — Status or error (can lobby mutate)
 const RELAY_ONLINE_SESSION_D8B61E4543F4 := "Online chapter creation and submissions are currently unavailable. Existing rooms and solo practice are kept."
 # Online chapter room status and errors — Status or error (can lobby mutate)
-const RELAY_ONLINE_SESSION_93A87697D639 := "The current room's save could not be read. Before starting or joining another room, reopen the same room."
 # Online chapter room status and errors — Status or error (can lobby mutate)
 # Online chapter room status and errors — Status or error (write index)
 const RELAY_ONLINE_SESSION_E491F4F0F93A := "Couldn't save this room on your phone. Free up some space and try again."
@@ -2664,7 +2662,6 @@ const RELAY_ROOM_COORDINATOR_D83FB37B5CFC := "Complete loading/recovery of ident
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
 const RELAY_ROOM_COORDINATOR_86B1462AD35E := "The identity should be prepared and the room should be valid."
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
-const RELAY_ROOM_COORDINATOR_244F104F48A5 := "Before changing rooms, verify the status of the saved submission."
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
 const RELAY_ROOM_COORDINATOR_51FA87EA6C7A := "Wait for the current room request."
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
@@ -3610,7 +3607,6 @@ const TEXT := {
 	"relay_online_session.edc8e84089ef": RELAY_ONLINE_SESSION_EDC8E84089EF,
 	"relay_online_session.78b4a09b905d": RELAY_ONLINE_SESSION_78B4A09B905D,
 	"relay_online_session.800ee194f524": RELAY_ONLINE_SESSION_800EE194F524,
-	"relay_online_session.1be2f671819a": RELAY_ONLINE_SESSION_1BE2F671819A,
 	"relay_online_session.7805b3de8aeb": RELAY_ONLINE_SESSION_7805B3DE8AEB,
 	"relay_online_session.8c3ac7311985": RELAY_ONLINE_SESSION_8C3AC7311985,
 	"relay_online_session.da1fb43c8998": RELAY_ONLINE_SESSION_DA1FB43C8998,
@@ -3624,12 +3620,10 @@ const TEXT := {
 	"relay_online_session.89150fd11b4c": RELAY_ONLINE_SESSION_89150FD11B4C,
 	"relay_online_session.a9b9b58dcc87": RELAY_ONLINE_SESSION_A9B9B58DCC87,
 	"relay_online_session.d8b61e4543f4": RELAY_ONLINE_SESSION_D8B61E4543F4,
-	"relay_online_session.93a87697d639": RELAY_ONLINE_SESSION_93A87697D639,
 	"relay_online_session.e491f4f0f93a": RELAY_ONLINE_SESSION_E491F4F0F93A,
 	"relay_online_session.9c59acb8fc3a": RELAY_ONLINE_SESSION_9C59ACB8FC3A,
 	"relay_room_coordinator.d83fb37b5cfc": RELAY_ROOM_COORDINATOR_D83FB37B5CFC,
 	"relay_room_coordinator.86b1462ad35e": RELAY_ROOM_COORDINATOR_86B1462AD35E,
-	"relay_room_coordinator.244f104f48a5": RELAY_ROOM_COORDINATOR_244F104F48A5,
 	"relay_room_coordinator.51fa87ea6c7a": RELAY_ROOM_COORDINATOR_51FA87EA6C7A,
 	"relay_room_coordinator.c4afe12fc876": RELAY_ROOM_COORDINATOR_C4AFE12FC876,
 	"relay_room_coordinator.604a0bacd534": RELAY_ROOM_COORDINATOR_604A0BACD534,

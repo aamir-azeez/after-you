@@ -189,6 +189,7 @@ func open_from_home(source: Control) -> void:
 ## What Play waits for: the session free, or out only for a capabilities read,
 ## which show_rooms then waits for (Main._prepare_ordinary_navigation).
 func _session_settled() -> bool:
+	host.let_turn_go()
 	return not host.session_busy()
 
 ## True while a tap on Play waits for the busy session or runs.
@@ -215,6 +216,7 @@ func open_hub(notice: String = "", refresh: bool = true) -> void:
 	screen.quick_chat = Callable(QuickChat, "enabled").bind(host.saves.data.settings)
 	# A duel's room carries a small Duel tag (presentation/duels/duels_flow.gd room_kind).
 	screen.duel_kind = host.duels_flow.room_kind if "duels_flow" in host and host.duels_flow != null else Callable()
+	screen.turns_to_send = _turns_to_send
 	screen.partner_friend = _partner_friend
 	screen.partner_profile = _partner_profile
 	screen.add_friend_requested.connect(_add_partner_friend)
@@ -328,6 +330,7 @@ func refresh_when_idle(hub: CanvasLayer) -> void:
 	# The hub's read takes its turn after a room save or replay delivery still
 	# out, and keeps its saved list meanwhile.
 	if not is_instance_valid(hub) or hub != screen: return
+	host.send_unsent_turns()
 	await hub.refresh()
 	if is_instance_valid(hub) and hub == screen: hub.set_held_request.callv(_held_room_request())
 	if queue_on(): await _read_queue(hub)
@@ -641,11 +644,26 @@ func _open_room(room: Dictionary, source: Control = null) -> void:
 	if room_id.is_empty(): return
 	# Watch replay on a finished room opens the Together page at once; it handles
 	# a save still in progress itself. A room in play waits for its flow.
-	var waits_for: Callable = Callable() if _opens_replay(room) else host._room_session_idle
+	var waits_for: Callable = Callable() if _opens_replay(room) else host._room_session_idle.bind(room_id)
 	await _tap(source, PlayerCopy.HUB_OPENING_ROOM, waits_for, PlayerCopy.MAIN_8184DEB41266, _open_room_now.bind(room), room_id)
 
-## A finished room opens its replay, unless this phone's closing turn was never
-## confirmed: only the room itself can do that, and nothing else opens until it has.
+## The rooms that still have a turn of this phone's to send (services/unsent_turns.gd).
+func _turns_to_send() -> Array:
+	var session: RefCounted = host.relay_session
+	return session.unsent().rooms_to_send() if session != null and session.has_method("unsent") else []
+
+## A turn of a room that is not open was sent, or found waiting: the list says it.
+func unsent_changed(sent: bool) -> void:
+	var hub := screen
+	if not is_open(): return
+	hub.redraw_rooms()
+	if not sent: return
+	# The list read already out may be from before the turn.
+	while is_instance_valid(hub) and hub.refreshing(): await host.get_tree().process_frame
+	if is_instance_valid(hub) and hub == screen: hub.refresh()
+
+## A finished room opens its replay, unless this phone's turn there was never
+## confirmed: only the room itself can do that.
 func _opens_replay(room: Dictionary) -> bool:
 	if room.get("status") != "completed": return false
 	var session: RefCounted = host.relay_session
