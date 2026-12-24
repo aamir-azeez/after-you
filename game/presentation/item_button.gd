@@ -19,11 +19,12 @@ const ICON := 34.0
 const FADED := 0.5
 const STATE := &"item_button_state"
 
-## The item's picture, the one swap point for its model (content/items.json "model").
-static func art(id: String, side: float) -> TextureRect:
+## The picture of `number` of an item (a pack of 1, 5 or 12 has its own), the one swap point for it
+## (content/items.json "pictures").
+static func art(id: String, side: float, number: int = 1) -> TextureRect:
 	var picture := TextureRect.new()
 	picture.name = "ItemArt"
-	picture.texture = LazyScripts.fetch(str(Items.row(id).get("model", "")))
+	picture.texture = LazyScripts.fetch(str(Items.row(id).get("pictures", {}).get(str(number), "")))
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	picture.custom_minimum_size = Vector2(side, side)

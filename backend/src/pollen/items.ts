@@ -13,7 +13,7 @@ import { purse, purseRow, setPurse, type Currency } from "./currency";
  * - A gift (the table's `gifts`) is given once per player, marked by the purse row "gift:<id>".
  * Every function runs inside the caller's transaction.
  */
-export type ItemDef = { id: string; name: string; plural: string; model: string; currency: Currency; prices: Record<string, number>; start: number };
+export type ItemDef = { id: string; name: string; plural: string; pictures: Record<string, string>; currency: Currency; prices: Record<string, number>; start: number };
 export const ITEMS: readonly ItemDef[] = Object.freeze(raw.items as ItemDef[]);
 export const GIFTS: Readonly<Record<string, Record<string, number>>> = Object.freeze(raw.gifts as Record<string, Record<string, number>>);
 export const NAME_TAG = "name_tag", WHISTLE = "whistle", SPROUT_REFILL = "sprout_refill";

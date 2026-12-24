@@ -246,7 +246,7 @@ static func _item_card(parent: Control, spec: Dictionary) -> Control:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 14)
 		box.add_child(line)
-		line.add_child(ItemButton.art(id, 56.0))
+		line.add_child(ItemButton.art(id, 56.0, number))
 		var words := ShopKit.text("%d %s" % [number, thing], 20, CREAM, ShopKit.bold_font())
 		words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		line.add_child(words)

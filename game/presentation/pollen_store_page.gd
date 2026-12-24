@@ -21,7 +21,7 @@ extends Control
 ##   Fruits into Pollen" (each only while its screen can open) and Previous
 ##   purchases; then the store's footnote.
 ## The Items tab (while items are on, services/items.gd; item board 3) is one card per item: its name, "You have
-## N", its picture and a price button for 1, 5 and 12, with only Previous purchases under them.
+## N", and for 1, 5 and 12 each the pack's picture and a price button, with only Previous purchases under them.
 ## Buttons that need the server hold while offline (presentation/offline_hold.gd).
 ##
 ## A view only: presentation/pollen_store_flow.gd builds the model and answers
@@ -457,11 +457,8 @@ func _item_card(entry: Dictionary) -> Control:
 	have.name = "PollenStoreItemHave"
 	pill.add_child(have)
 	head.add_child(pill)
-	var art := ItemButton.art(id, 120.0)
-	art.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	art.size_flags_horizontal = Control.SIZE_FILL
-	column.add_child(art)
 	var packs := HBoxContainer.new()
+	packs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	packs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	packs.add_theme_constant_override("separation", 10)
 	column.add_child(packs)
@@ -470,6 +467,11 @@ func _item_card(entry: Dictionary) -> Control:
 		pack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pack.add_theme_constant_override("separation", 8)
+		# As on a Pollen pack's card: its own picture takes the room, then how many and the price.
+		var art := ItemButton.art(id, 64.0, number)
+		art.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		art.size_flags_horizontal = Control.SIZE_FILL
+		pack.add_child(art)
 		pack.add_child(_centred(PlayerCopy.ITEM_TIMES % number, 23, INK, ShopKit.bold_font()))
 		var cost := int(entry.prices[str(number)])
 		var buy := ShopKit.content_button(ShopKit.amount(cost, 22, CREAM, "", "", str(entry.currency)), 55.0)

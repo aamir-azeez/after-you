@@ -21,7 +21,9 @@ static func open(parent: Control, host: Node, id: String, back: Callable = Calla
 	if OfflineHold.refuse(say) or not is_instance_valid(parent) or not parent.is_inside_tree(): return null
 	var client: RefCounted = host.wardrobe_client()
 	var scope: Dictionary = client.scope()
-	if scope.is_empty(): return null
+	if scope.is_empty():
+		host._toast(error_line("items_disabled"))
+		return null
 	var server := str(scope.server)
 	var owner := str(scope.owner)
 	var items: RefCounted = Items.shared()
