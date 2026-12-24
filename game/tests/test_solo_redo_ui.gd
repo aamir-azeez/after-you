@@ -433,7 +433,14 @@ func _premium_access(key: String) -> void:
 	store.answer(store.requests[-1], true)
 	await _tap(app, AGAIN)
 	_check(app.mode == "ready" and app.role == "a" and app.journey.replacing(), "With access back Play my turn again works")
+	app.ending_flow = PlayingEnding.new(app)
+	app.mode = EndingFlow.MODE
+	store.revoke()
+	_check(app.mode == EndingFlow.MODE, "Access re-checked during an ending leaves the scene up: " + str(app.mode))
 	await _close(app)
+
+class PlayingEnding extends EndingFlow:
+	func playing() -> bool: return true
 
 ## Back during the hold at a replay's end (its faces popping) pauses, never leaves.
 func _back_on_held_replay() -> void:
