@@ -86,8 +86,10 @@ func _init(screen: Node) -> void:
 static func on() -> bool:
 	return ON or forced
 
-## Reads the chapter's talk. A hard run stays quiet.
+## Reads the chapter's talk. A hard run stays quiet, and so does the page that only checks a level's access: it has no world
+## yet, and the level sets up again once it has.
 func setup() -> void:
+	if not is_instance_valid(host.world): return
 	var path := Registry.talk(host.chapter_key) if on() else ""
 	if path.is_empty() or host._hard_on(): return
 	var level := TalkScript.read(path)

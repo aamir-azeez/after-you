@@ -72,9 +72,8 @@ static func _stand(thing: Dictionary) -> void:
 		var own: Transform3D = thing.at * (part[0] as Transform3D)
 		if own.basis.determinant() != 0.0: thing.found.append([own * (part[1] as AABB), own.affine_inverse(), part[1]])
 
-## The pieces between `eye` and somebody in `body`, where they stand now, for between().
-func near(eye: Vector3, body: AABB) -> Array:
-	var reach := body.expand(eye)
+## The pieces that meet `room`, where they stand now, for between().
+func near(room: AABB) -> Array:
 	var found: Array = []
 	for thing: Dictionary in _things:
 		# A leaf that was folded since stands where it stood.
@@ -82,12 +81,14 @@ func near(eye: Vector3, body: AABB) -> Array:
 			if not thing.mesh.is_visible_in_tree(): continue
 			if thing.mesh.global_transform != thing.at: _stand(thing)
 		for piece: Array in thing.found:
-			if reach.intersects(piece[0]): found.append(piece)
+			if room.intersects(piece[0]): found.append(piece)
 	return found
 
 ## Whether one of `pieces` (near()) stands between `eye` and `to`. What somebody stands in (an arch, the water) hides nobody.
 static func between(pieces: Array, eye: Vector3, to: Vector3) -> bool:
-	return pieces.any(func(piece: Array) -> bool:
-		if (piece[0] as AABB).intersects_segment(eye, to) == null: return false
-		var end: Vector3 = (piece[1] as Transform3D) * to
-		return not (piece[2] as AABB).has_point(end) and (piece[2] as AABB).intersects_segment((piece[1] as Transform3D) * eye, end) != null)
+	for piece: Array in pieces:
+		if (piece[0] as AABB).intersects_segment(eye, to) == null: continue
+		var own: Transform3D = piece[1]
+		var box: AABB = piece[2]
+		if not box.has_point(own * to) and box.intersects_segment(own * eye, own * to) != null: return true
+	return false

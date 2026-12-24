@@ -141,7 +141,7 @@ func _played(evidence: Dictionary) -> void:
 	var screen: Node = await _open("played")
 	var talk: RefCounted = screen.level_talk
 	_check(talk.stock.gathered == 1 and not talk.stock._things.is_empty(), "What stands about is looked up as the level opens (%d)" % talk.stock._things.size())
-	_check(talk.stock._pictures.size() + talk.stock._asked.size() >= 10, "and the drawings are on their way")
+	_same(talk.stock._pictures.size() + talk.stock._asked.size(), 8, "and the drawings of its looks are on their way")
 	var one: Control = talk._sticker()
 	var other: Control = talk._sticker()
 	_check(one._drawn("elder", "joy", 0) != null and one.stock == other.stock and one.stock.edge(one.RIM, 0.026) == other.stock.edge(other.RIM, 0.026), "Every sticker draws from the same ones")

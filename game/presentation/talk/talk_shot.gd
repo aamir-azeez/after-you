@@ -125,21 +125,27 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 	var high := tall * 1.32
 	var best := {}
 	var least := INF
+	var tries: Array = []
+	var seen := AABB(at - Vector3(tall, 0, tall) * 0.5, Vector3(tall, tall, tall))
 	for turn: float in MOMENT_TURNS:
 		for side: float in [first, -first]:
 			var yaw := level_yaw + deg_to_rad(turn * side)
 			var across := Vector3(cos(yaw), 0, -sin(yaw)) * high * _aspect() * 0.25 * side
 			var view := TalkCamera.view(at + Vector3(0, tall * 0.5, 0) + across, rad_to_deg(yaw), MOMENT_PITCH, high)
-			var hidden := _hidden(speaking, at, tall, yaw, TalkCamera.stands(view))
-			if hidden >= least: continue
-			least = hidden
-			best = {"view": view, "side": side}
-			if hidden == 0: return best
+			tries.append({"view": view, "side": side, "yaw": yaw})
+			seen = seen.expand(TalkCamera.stands(view))
+	var pieces := stock.near(seen)
+	for each: Dictionary in tries:
+		var hidden := _hidden(pieces, speaking, at, tall, each.yaw, TalkCamera.stands(each.view), least)
+		if hidden >= least: continue
+		least = hidden
+		best = each
+		if hidden == 0: break
 	return best
 
-## How much of a speaker at `at` something else covers, seen from `eye`: a few points of it, each covered or not.
-func _hidden(speaking: Array, at: Vector3, tall: float, yaw: float, eye: Vector3) -> float:
-	var pieces := stock.near(eye, AABB(at - Vector3(tall, 0, tall) * 0.5, Vector3(tall, tall, tall)))
+## How much of a speaker at `at` something else covers, seen from `eye`: a few points of it, each covered or not. It stops
+## counting at `enough`.
+func _hidden(pieces: Array, speaking: Array, at: Vector3, tall: float, yaw: float, eye: Vector3, enough: float) -> float:
 	var right := Vector3(cos(yaw), 0, -sin(yaw)) * tall * 0.38
 	var hidden := 0.0
 	for point: Vector3 in [Vector3(0, tall * 0.68, 0), Vector3(0, tall * 0.62, 0) + right, Vector3(0, tall * 0.62, 0) - right, Vector3(0, tall * 0.25, 0) + right * 0.7, Vector3(0, tall * 0.25, 0) - right * 0.7]:
@@ -149,6 +155,7 @@ func _hidden(speaking: Array, at: Vector3, tall: float, yaw: float, eye: Vector3
 			if id in speaking or covered or not is_instance_valid(_figures[id]): continue
 			covered = AABB(_figures[id].global_position - Vector3(0.36, 0, 0.36), Vector3(0.72, _tall(id), 0.72)).intersects_segment(eye, to) != null
 		if covered: hidden += 1.0
+		if hidden >= enough: break
 	return hidden
 
 func _tall(id: String) -> float:
