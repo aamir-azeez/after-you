@@ -39,6 +39,10 @@ func scene() -> Dictionary:
 	var data: Variant = script.get_script_constant_map().get("DATA", {}) if script is Script else {}
 	return data if data is Dictionary and EndingScene.check(data).is_empty() else {}
 
+## Whether the chapter's scene has the talk `id` in it, so nobody plays that before or after the scene.
+func has_talk(id: String) -> bool:
+	return scene().get("steps", []).any(func(step: Dictionary) -> bool: return step.do == "talk" and step.id == id)
+
 func level() -> String:
 	return str(host.chapter_key).get_slice("@", 0)
 

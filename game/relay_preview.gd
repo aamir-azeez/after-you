@@ -3333,8 +3333,10 @@ func _show_completed() -> void:
 	mode = "complete"
 	# A chapter finished just now plays its ending first, then its card.
 	# One left in the middle of its ending or its closing talk plays both from the top.
-	if _ending_due or level_talk.left_off(): level_talk.before_ending(_play_ending.bind(finished_now))
-	else: _draw_completed(finished_now)
+	# A scene with the talk before it in it plays that itself.
+	if not _ending_due and not level_talk.left_off(): _draw_completed(finished_now)
+	elif ending_flow.has_talk("before_ending"): _play_ending(finished_now)
+	else: level_talk.before_ending(_play_ending.bind(finished_now))
 
 func _play_ending(finished_now: bool) -> void:
 	if not ending_flow.play_once(_finish_talk.bind(true)): _finish_talk(finished_now)
@@ -3817,7 +3819,7 @@ func _process(delta: float) -> void:
 	if (mode == "replay" or (mode == "bloom" and _completion_is_replay)) and not _replay_ready():
 		if is_instance_valid(world): world.set_process(false)
 		return
-	if is_instance_valid(world): world.set_process(not backgrounded and mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE])
+	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE])
 	# The ready and waiting cards hold the world still but let its spirits
 	# breathe, a few times a second (island_world.advance_idle).
 	if is_instance_valid(world) and not backgrounded and not _world_covered and mode in ["ready", "online_waiting"] and world.has_method("advance_idle"): world.advance_idle(delta)

@@ -6,7 +6,8 @@ extends RefCounted
 ##             {personality: [pages]} for "text"; "text_without_name" beside a text that uses {name}
 ##             "cue": a sound of services/sound_cues.gd played for the line in place of a voice; a text written "*CRUNCH*" is one
 ##   choice    {"choice": "orange" or "blue", "options": [{"text" or "variants": one string each, "leads_to": [lines]}]}
-##   picture   {"picture": what the art shows here}: never drawn as words (level_talk.gd picture_due)
+##   picture   {"picture": what the art shows here, "kind", "look"}: never drawn as words. "kind" says who draws it and "look" which
+##             one, {"kind": "film", "look": a film's name}; with neither the talk goes straight on (level_talk.gd picture_due)
 ## One scene is one talk; its trigger is its id. "cues" adds to a trigger what the script leaves open: {"on": "spot", "at":
 ## [x, z] cm, "near": cm, "surface": floor, "stage"} for a place, "fixed": true when "orange" and "blue" are the pips of
 ## those colours (else they are the player and their friend), "view": "level" to keep the level's own camera, "walk":
@@ -69,7 +70,7 @@ static func _lines(source: Array, id: String, place: String) -> Array:
 	for index in source.size():
 		var line: Dictionary = source[index]
 		var line_id := "%s.%d" % [id, index]
-		if line.has("picture"): result.append({"id": line_id, "picture": str(line.picture), "place": place, "text": ""})
+		if line.has("picture"): result.append({"id": line_id, "picture": {"kind": str(line.get("kind", "")), "look": str(line.get("look", ""))}, "place": place, "text": ""})
 		elif line.has("choice"):
 			var by := str(line.choice)
 			var replies: Array = []

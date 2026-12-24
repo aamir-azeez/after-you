@@ -1,6 +1,7 @@
 extends RefCounted
 ## Who can speak in a talk: the name on their tag, the tag's paint and their name's colour in a big moment. The voices are
 ## services/talk_voice.gd's and the stickers assets/talk/<id>/<look>_<n>.webp, by the same id; one without either still talks.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const Personality = preload("res://services/personality.gd")
@@ -44,7 +45,7 @@ static func stance(mood: String, temper: String) -> Dictionary:
 
 static func font(name_: String, weight: float) -> Font:
 	var made := FontVariation.new()
-	made.base_font = load("res://assets/fonts/%s.ttf" % name_)
+	made.base_font = LazyScripts.fetch("res://assets/fonts/%s.ttf" % name_)
 	made.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
 	return made
 
