@@ -63,6 +63,8 @@ const MAX_PAIR_NODES := 220000
 const MAX_SIMULATION_VERSION := 21
 const MAX_HELD := 4
 const STATE_KEYS := ["schema_version", "api_version", "owner_player_id", "room_id", "snapshot", "draft", "held_drafts", "pending", "last_receipt", "auth_required"]
+## Beside them once the room played every ability (_note_packed), so a restart still knows before the first read.
+const ABILITY_SET_KEY := "ability_set"
 const SNAPSHOT_KEYS := ["schema_version", "room_id", "revision", "branch", "stage_index", "level_id", "level_version", "definition_hash", "host_id", "guest_id", "checkpoint", "a_turn_id", "completed_pair_ids", "invite_expires_at", "created_at", "updated_at", "api_version", "active_role", "first_player_id", "active_player_id", "player_slot", "stage_id", "recording_a", "validation"]
 const RECEIPT_KEYS := ["schema_version", "room_id", "idempotency_key", "request_hash", "operation", "accepted_revision", "branch", "stage_index", "stage_id", "turn_id", "recording_hash", "pair_id", "checkpoint_hash"]
 
@@ -308,6 +310,7 @@ func bind_room(room_id: String) -> bool:
 			_old_room_unkept = true
 		if not value.is_empty():
 			_state = value.duplicate(true)
+			if _state.has(ABILITY_SET_KEY): _ability_set = AbilityCatalog.BACK_ITEMS_SET
 			_sync_chapter()
 	_clear_error()
 	return true
@@ -778,7 +781,9 @@ func _note_redo(response: Dictionary) -> void:
 ## (rooms_api.gd takes it out of the room), for the names this phone keeps.
 func _note_packed(response: Dictionary) -> void:
 	if Typed.equal(response.get("packed_recordings"), true) and RoomsApi.packed_supported: _packed_room = true
-	if Typed.equal(response.get("ability_set"), AbilityCatalog.BACK_ITEMS_SET): _ability_set = AbilityCatalog.BACK_ITEMS_SET
+	if _ability_set != AbilityCatalog.BACK_ITEMS_SET and Typed.equal(response.get(ABILITY_SET_KEY), AbilityCatalog.BACK_ITEMS_SET):
+		_ability_set = AbilityCatalog.BACK_ITEMS_SET
+		if not read_only and not _state.is_empty(): _persist(_state.duplicate(true))
 	if Typed.equal(response.get("chat_room"), true) and RoomsApi.chat_supported and not _chat_room:
 		_chat_room = true
 		# A queue-made room notes its seats as each phone reads it, so the second seat can land after this turn's simulation was
@@ -1547,6 +1552,7 @@ func _persist(next: Dictionary, periodic: bool = false) -> bool:
 	if not _guard() or read_only or not _journal_bounded(next):
 		return _error("storage_unavailable", PlayerCopy.RELAY_ROOM_COORDINATOR_66CFB3646B2C)
 	if not _old_room_kept(): return _error("storage_write_failed", PlayerCopy.RELAY_ROOM_COORDINATOR_5DADE5ECBD15)
+	if _ability_set == AbilityCatalog.BACK_ITEMS_SET: next[ABILITY_SET_KEY] = _ability_set
 	if periodic and _background_save.is_valid():
 		_draft_write_generation = _generation
 		_draft_write_next = next.duplicate(true)
@@ -1578,8 +1584,14 @@ func _accept_persisted(next: Dictionary) -> void:
 		Keepsakes.record_friend_prefix(_chapter_key, int(_state.snapshot.stage_index))
 
 
+## A saved room's keys: STATE_KEYS, and the ability set only as the one later set.
+static func state_shaped(value: Dictionary) -> bool:
+	if not value.has(ABILITY_SET_KEY): return _exact(value, STATE_KEYS)
+	return Typed.equal(value[ABILITY_SET_KEY], AbilityCatalog.BACK_ITEMS_SET) and _exact(value, STATE_KEYS + [ABILITY_SET_KEY])
+
+
 func _valid_state(value: Variant) -> bool:
-	if not _journal_bounded(value) or not value is Dictionary or not _exact(value, STATE_KEYS) or not Typed.equal(value.schema_version, 1) or not Typed.equal(value.api_version, 2) or not Typed.equal(value.owner_player_id, _owner) or not Typed.equal(value.room_id, _room) or not value.auth_required is bool:
+	if not _journal_bounded(value) or not value is Dictionary or not state_shaped(value) or not Typed.equal(value.schema_version, 1) or not Typed.equal(value.api_version, 2) or not Typed.equal(value.owner_player_id, _owner) or not Typed.equal(value.room_id, _room) or not value.auth_required is bool:
 		return false
 	if not value.snapshot is Dictionary or (not value.snapshot.is_empty() and not _valid_snapshot(value.snapshot)) or not value.pending is Dictionary or (not value.pending.is_empty() and not _valid_pending(value.pending)):
 		return false

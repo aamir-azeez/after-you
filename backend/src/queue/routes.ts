@@ -11,6 +11,7 @@ import { CHAPTERS, creatable, paid } from "../v2/chapters";
 import { CHAPTER_NOT_OPEN, chapterOpen, openChapters } from "../v2/chapter-unlocks";
 import { boardChapter, boardKey } from "../leaderboards/boards";
 import { publicOpenTo } from "../leaderboards/member";
+import { abilityReader } from "../v2/ability-rooms";
 import { energyOn, looksOn } from "../pollen/features";
 import type { EnergyView } from "../pollen/energy";
 import type { PollenMember } from "../pollen/turn-facts";
@@ -117,7 +118,7 @@ async function enter(request: Request, env: Env, mode: QueueMode, player: string
   await partnersMayQueue(env, team.players.filter(id => id !== player), rows as { adapter: ChapterAdapter }[], open !== undefined);
   const reach = clientReach(request), q = queueAt(env, mode);
   const asked: QueueJoin = { entry_id: entryId, players: team.players, levels: levels as string[], boards: (rows as { board: string }[]).map(row => row.board), fj,
-    energy_key: `q${mode[0]}-${entryId}`, charged: energyOn(env, reach) };
+    energy_key: `q${mode[0]}-${entryId}`, charged: energyOn(env, reach), ...(abilityReader(request, env) ? { abilities: true as const } : {}) };
   let answer: JoinAnswer, energy: EnergyView | null = null;
   try {
     ({ value: answer, energy } = await withEnergy(env, reach, player, team.players, asked.energy_key, async spent => {
@@ -383,6 +384,8 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   // Friends play it as a friend room; a stranger sees the other's name too.
   const known = facts.friends(host, guest);
   const labels = [0, 1].map(index => shownName(facts.names[index]));
+  // Whose phone said at the queue join that it reads the second set of abilities: noted now, so the host's first turn has it.
+  const reads = (id: string) => proposal.entries.some(entry => entry.abilities && entry.players.includes(id));
   // The room's copy of each name the partner sees, from the start (later turns keep it current).
   const nameFor = (index: number): string | undefined => flags.displayNames(env) ? labels[index] ?? undefined : undefined;
   const hostPlayer = env.PLAYERS.getByName(host), guestPlayer = env.PLAYERS.getByName(guest);
@@ -393,9 +396,9 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   const intent = await reserveWithinRoomLimit(env, host, settled => hostPlayer.reserveChapterRoom(`queue-${proposal.match_id}`, { room_id: roomId, invite_code: proposal.invite, host: true, api_version: 2 }, { ...adapter.key }, undefined, settled), settleFromRoomIndex, waitUntil);
   if (!intent.ok) { await guestPlayer.removeRoom(roomId, 2); return capped(host, intent.code); }
   const room = env.ROOMS_V2.getByName(roomId);
-  const made = await room.initialize(roomId, host, proposal.invite, intent.value.chapter, intent.value.simulation_version, undefined, nameFor(0), undefined, undefined, undefined, false, proposal.masks, { known });
+  const made = await room.initialize(roomId, host, proposal.invite, intent.value.chapter, intent.value.simulation_version, undefined, nameFor(0), undefined, undefined, undefined, false, proposal.masks, { known }, false, reads(host));
   // The guest picked this level from the ones their app plays, so they play the rules it pins and meet its join marker.
-  const joined = made.ok ? await room.join(guest, proposal.invite, [intent.value.simulation_version ?? adapter.simulation_version, ...(adapter.join_marker === undefined ? [] : [adapter.join_marker])], false, nameFor(1)) : made;
+  const joined = made.ok ? await room.join(guest, proposal.invite, [intent.value.simulation_version ?? adapter.simulation_version, ...(adapter.join_marker === undefined ? [] : [adapter.join_marker])], false, nameFor(1), undefined, undefined, undefined, false, false, reads(guest)) : made;
   if (!joined.ok) {
     if (made.ok) await room.eraseForPlayer(host);
     await Promise.all([hostPlayer.removeRoom(roomId, 2), guestPlayer.removeRoom(roomId, 2)]);

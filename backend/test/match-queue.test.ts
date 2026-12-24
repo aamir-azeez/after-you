@@ -265,7 +265,7 @@ describe("the match queue", () => {
   });
 
   it("makes a room both phones' new abilities work in from the host's first read", async () => {
-    const config = vars([...BASE, "ENERGY", "MATCH_QUEUE_FRIENDS", "BACK_ITEMS"]), reads = { "X-AfterYou-Ability-Set": "2" };
+    const config = vars([...BASE, "ENERGY", "MATCH_QUEUE_FRIENDS", "POLLEN_WARDROBE", "POLLEN_SHOP", "ABILITIES_ENABLED", "BACK_ITEMS"]), reads = { "X-AfterYou-Ability-Set": "2" };
     const enter = (account: Account, headers: Record<string, string>) => ok(call("/v1/queue/friend", "POST", account, { schema_version: 1, idempotency_key: crypto.randomUUID(), levels: [RELAY] }, config, headers));
     // Both apps read them, only the host's, only the guest's: just the first pair's room takes them.
     for (const [guestReads, hostReads] of [[true, true], [false, true], [true, false]]) {

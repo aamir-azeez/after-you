@@ -3,7 +3,9 @@ extends RefCounted
 ## (services/pollen_client.gd history), checked before anything shows:
 ## - turns: the newest paid turns, newest first, each {amount, at, level_id,
 ##   stage_id, role, bonuses, bloom, reason}; a turn of a chapter this build
-##   does not know, or that is not the contract's, is left out;
+##   does not know, or that is not the contract's, is left out. Among them, what
+##   a solo run paid beyond its first clear (kind "solo": a repeat's Pollen and
+##   the rod's catches), with `solo` and no stage;
 ## - first_clears: each free chapter this build knows, {level_id, price, paid},
 ##   paid -1 until its first clear is paid, in the server's order. Paid chapters
 ##   are left out: the page names them in one sentence (and not at all on a build
@@ -135,6 +137,9 @@ static func _purchase(entry: Variant) -> Dictionary:
 	return kept
 
 static func _turn(entry: Variant) -> Dictionary:
+	if entry is Dictionary and entry.get("kind") == "solo":
+		if not _count(entry.get("amount")) or int(entry.amount) <= 0 or not _count(entry.get("at")) or chapter_key(entry.get("level_id")).is_empty(): return {}
+		return {"amount": Typed.as_int(entry.amount), "at": Typed.as_int(entry.at), "level_id": entry.level_id, "stage_id": "", "solo": true}
 	if not entry is Dictionary or entry.get("kind") != "turn" or not Typed.whole_number(entry.get("amount")) or not _count(entry.get("at")): return {}
 	if chapter_key(entry.get("level_id")).is_empty() or not entry.get("stage_id") is String or not entry.get("role") in ["a", "b"]: return {}
 	var bonuses: Variant = entry.get("bonuses", [])

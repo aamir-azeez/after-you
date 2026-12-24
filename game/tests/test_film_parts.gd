@@ -9,6 +9,9 @@ const EndingPlayer = preload("res://presentation/ending_player.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
 const EndingSeen = preload("res://services/ending_seen.gd")
 const AbilityTurn = preload("res://presentation/ability_turn.gd")
+const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
+const Abilities = preload("res://core/physical/abilities.gd")
+const Primitives = preload("res://presentation/kit/primitives.gd")
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const Outfit = preload("res://services/outfit.gd")
 const Cosmetics = preload("res://services/cosmetic_catalog.gd")
@@ -104,6 +107,7 @@ func _run() -> void:
 	_in_play()
 	_lick(setup)
 	_every_look()
+	_clear_of_head()
 	_talks(setup)
 	await _flows(setup)
 	await _films(setup)
@@ -404,6 +408,25 @@ func _every_look() -> void:
 		pip.free()
 	Outfit.show_unreleased = false
 	_check(looks.size() > 12 and bad.is_empty(), "%d looks hold a thing up close, all but %s" % [looks.size(), str(bad)])
+
+## Pips have no arms: a catch floats clear of the head from the first frame to the last, hops and all.
+func _clear_of_head() -> void:
+	var bad: Array = []
+	for index: int in range(Abilities.CATCH_COUNT):
+		for reduced: bool in [false, true]:
+			var pip: Node3D = Spirit.new()
+			root.add_child(pip)
+			var thing: Node3D = AbilityFx.catch_stand_in(index)
+			var box: AABB = Primitives.bounds(thing)
+			pip.play_hurrah(reduced, thing)
+			var frames := 0
+			while pip.hurrahing():
+				var head: AABB = pip.head.global_transform * pip.head.mesh.get_aabb()
+				if thing.visible and head.intersects(thing.global_transform * box): bad.append("catch %d reduced %s frame %d" % [index, reduced, frames])
+				pip.advance_motion(Vector3.ZERO, 1.0 / 60.0, reduced)
+				frames += 1
+			pip.free()
+	_check(bad.is_empty(), "No catch enters the head's box: %d frames do, first %s" % [bad.size(), str(bad.slice(0, 3))])
 
 ## How high the pip reaches under the middle of `thing` (m).
 func _top(pip: Node3D, thing: Node3D) -> float:

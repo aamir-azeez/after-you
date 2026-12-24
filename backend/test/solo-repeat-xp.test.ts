@@ -7,6 +7,7 @@ import { noteSolo, playerXp, validStats } from "../src/player-stats";
 import { FISH_PAY, catchOf } from "../src/pollen/fishing";
 import { SOLO_REPEAT_POLLEN_CAP, SOLO_REPEAT_XP_CAP } from "../src/pollen/player-level";
 import { POLLEN_HEADER } from "../src/pollen/routes";
+import { applyLedger } from "../src/pollen/wallet";
 import { POLLEN_CLIENT, withConfig } from "./config";
 
 // Solo repeat XP (SOLO_REPEAT_XP, POLLEN-RULES.md "Solo repeat XP"): a solo finish of a chapter already cleared pays a quarter, up to a daily cap.
@@ -129,6 +130,9 @@ describe("repeat solo XP through the Worker", () => {
       body: body === undefined ? undefined : JSON.stringify(body) }), withConfig(Object.assign(plain(env), { POLLEN_SECRET: SECRET, features, TESTER_CODE_LIMITER: { limit: async () => ({ success: true }) } })) as unknown as Env);
   }
   type Result = { results: { status: string; finish?: string; receipt?: { earned: number; balance: number; xp?: { gain: number; total: number; note?: string } } }[] };
+  /** The history's lines for what solo runs paid beyond their first clears, newest first. */
+  const lines = async (account: Account) => (await (await call("/v1/pollen/history", "GET", account)).json<{ entries: { kind: string; amount: number; level_id?: string }[] }>())
+    .entries.filter(entry => entry.kind === "solo").map(entry => [entry.amount, entry.level_id]);
   const claim = async (account: Account, id: string | undefined, features?: string[]) =>
     (await (await call("/v1/pollen/clear-claims", "POST", account, { schema_version: 1, claims: [{ level_id: "first-steps", ...(id ? { finish: id } : {}) }] }, features)).json<Result>()).results[0];
 
@@ -151,6 +155,8 @@ describe("repeat solo XP through the Worker", () => {
     // The day's 30 Pollen: the next repeat takes the last 10, the one after pays none; XP paid in full both times, so the note is "repeat" (Repeat clear).
     expect((await claim(account, finish(8))).receipt).toMatchObject({ earned: 10, xp: { gain: 20, note: "repeat" } });
     expect((await claim(account, finish(9))).receipt).toMatchObject({ earned: 0, balance: repeat.receipt!.balance + 10, xp: { gain: 20, note: "repeat" } });
+    // Each repeat that paid has its one line in the history; one past the day's cap has none.
+    expect(await lines(account)).toEqual([[10, "first-steps"], [20, "first-steps"]]);
     // A finish id must be 16 hex characters.
     const bad = await call("/v1/pollen/clear-claims", "POST", account, { schema_version: 1, claims: [{ level_id: "first-steps", finish: "x" }] });
     expect(bad.status).toBe(400);
@@ -165,10 +171,18 @@ describe("repeat solo XP through the Worker", () => {
     // Off, the finish still counts and the catches are left out.
     const off = await result(sell(finish(1), ON.slice(0, -1)));
     expect(off).not.toHaveProperty("fish");
+    // Without the rod nothing is sold, whatever the claim says.
+    const rodless = await (await call("/v1/identity", "POST", undefined, {}, BASE)).json<Account>();
+    const refused = (await (await call("/v1/pollen/clear-claims", "POST", rodless, { schema_version: 1, claims: [{ level_id: "first-steps", finish: finish(7), fish }] }, ON)).json<Result>()).results[0];
+    expect(refused.status).toBe("credited");
+    expect(refused.receipt).not.toHaveProperty("fish");
+    await runInDurableObject(env.PLAYERS.getByName(account.player_id), async (_, state) => { applyLedger(state.storage, [{ key: "ability:fishingrod:1", kind: "ability", amount: 0, detail: {} }], Date.now()); });
     const paid = await result(sell(finish(2)));
     expect(paid).toMatchObject({ earned: 20 + price, balance: off!.balance + 20 + price, fish: { earned: price, left: FISH_PAY.day - price, game: price } });
     expect(await result(sell(finish(2)))).toMatchObject({ earned: price, balance: paid!.balance, fish: { earned: price } });
     expect((await (await call("/v1/pollen", "GET", account)).json<{ balance: number }>()).balance).toBe(paid!.balance);
+    // The repeat's Pollen and the catches share one line, which the retry left alone.
+    expect(await lines(account)).toEqual([[20 + price, "first-steps"]]);
     expect((await sell(finish(3), ON, { ...fish, stages: ["nope"] })).status).toBe(400);
   });
   it("tells the phone it may send finish ids only while the switch, stats and levels are all on", async () => {

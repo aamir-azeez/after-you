@@ -25,6 +25,8 @@ import { bestGroup, duelSeats, pickBoard, sharedBoards, type Candidate } from ".
 export type QueueState = "waiting" | "paused" | "proposed" | "matched" | "left" | "expired" | "done";
 export type QueueEntry = {
   entry_id: string; players: string[]; levels: string[]; boards: string[]; fj: boolean;
+  /** Its phone reads the second set of abilities (v2/ability-rooms.ts): the room made for it notes the seat at once. */
+  abilities?: true;
   joined_at: number; waiting_since: number; state: QueueState;
   /** When its player last joined or read the queue (QUEUE_RULES.online_window_ms); absent on older entries, which read as not online. Reads only update the in-memory copy, never a row. */
   last_seen?: number;
@@ -52,10 +54,10 @@ export type QueueMatch = {
 export type MadeFacts = { known?: true; labels?: (string | null)[] };
 export type Made = { room_id?: string; duel_id?: string } & MadeFacts;
 /** `replayed`: the key's sprout was spent earlier (a ledger line outlives the entry), so a new entry under it is refused, never marked charged. */
-export type QueueJoin = { entry_id: string; players: string[]; levels: string[]; boards: string[]; fj: boolean; energy_key: string; charged: boolean; replayed?: boolean };
+export type QueueJoin = { entry_id: string; players: string[]; levels: string[]; boards: string[]; fj: boolean; energy_key: string; charged: boolean; replayed?: boolean; abilities?: true };
 export type JoinAnswer = { kind: "joined" | "held" | "merged" | "limit" | "full" | "ended" | "reused"; entry_id: string; view: QueueView };
 /** `exhausted`: a claim that ran out of tries, handed back for the Worker to look for the game it may have made (finish) or let go (release), never made again. */
-export type QueueProposal = { match_id: string; board: string; level: string; entries: { entry_id: string; players: string[] }[]; players: string[]; invite: string; masks: string[]; tries: number; exhausted?: true };
+export type QueueProposal = { match_id: string; board: string; level: string; entries: { entry_id: string; players: string[]; abilities?: true }[]; players: string[]; invite: string; masks: string[]; tries: number; exhausted?: true };
 export type QueueRefund = { entry_id: string; player: string; energy_key: string };
 export type QueueSettle = { match_id: string; board: string; players: string[]; room_id?: string; duel_id?: string };
 export type ShownMatch = { match_id: string; level: string; board: string; room_id: string; duel_id: string; members: string[]; expires_in_ms: number; partner_name?: string };
@@ -220,7 +222,7 @@ export class MatchQueue extends DurableObject<Env> {
     if (join.players.length < 1 || join.players.length > Math.min(2, seatsOf(mode) - 1)) return answer("full", join.entry_id);
     if (join.players.some(player => this.queuedCount(player) >= QUEUE_RULES.limit)) return answer("limit", join.entry_id);
     if (this.waitingCount() >= QUEUE_RULES.max_waiting) return answer("full", join.entry_id);
-    this.put({ entry_id: join.entry_id, players: [...join.players], levels: [...join.levels], boards: [...join.boards], fj: join.fj, joined_at: now, waiting_since: now, last_seen: now,
+    this.put({ entry_id: join.entry_id, players: [...join.players], levels: [...join.levels], boards: [...join.boards], fj: join.fj, ...(join.abilities ? { abilities: true as const } : {}), joined_at: now, waiting_since: now, last_seen: now,
       state: "waiting", charged: join.charged, energy_key: join.energy_key, match_id: null, matched_at: null, ended_at: null, refund_due: [], refunded: false }, false);
     return answer("joined", join.entry_id);
   }
@@ -498,7 +500,7 @@ export class MatchQueue extends DurableObject<Env> {
 
   private proposal(match: QueueMatch): QueueProposal {
     return { match_id: match.match_id, board: match.board, level: match.level, players: [...match.players], invite: match.invite, masks: [...match.masks], tries: match.tries,
-      entries: match.entries.map(id => ({ entry_id: id, players: [...(this.entries.get(id)?.players ?? [])] })) };
+      entries: match.entries.map(id => { const entry = this.entries.get(id); return { entry_id: id, players: [...(entry?.players ?? [])], ...(entry?.abilities ? { abilities: true as const } : {}) }; }) };
   }
 
   private refundsDue(player: string | null, limit: number): QueueRefund[] {
