@@ -16,11 +16,11 @@ import { MAX_V2_BODY_BYTES, acceptedRecording, chapter, boundedTurnValue, checkp
 import { paid, sameChapter } from "./chapters";
 import { checkpointAt } from "./checkpoint-chain";
 import { MAX_ROOM_PAIRS, MAX_ROOM_TURNS } from "./row-bound";
-import { carryFits, fingerprint, firstSlot, isFingerprint, mustFinish, turnId, turnSlot } from "./open-turns";
+import { carryFits, fingerprint, firstSlot, isFingerprint, LET_GO_JOIN, mustFinish, turnId, turnSlot } from "./open-turns";
 import { isStub } from "./history-blob";
 import { clearAttempts, clearHistory, noteHistorySupport, storedAttempts, type AttemptRecord, type HistorySupport } from "./history";
 import { v1Transferred, offloadedCount, stubReleased, acknowledgeAttempt, archived, attemptDownload, checkedUpload, historyView, loadChain, parseAck, parseWant, restoreAttempt, wantAttempt, type HistoryRoom, type HistoryView } from "./history-room";
-import type { ChapterKey } from "./chapter-types";
+import { bonkRules, type ChapterKey } from "./chapter-types";
 import { initializeRoomV2Schema } from "./storage-schema";
 import { compressRows, parseRoom, parseRow, storedRoom, storedRow, storedTurn, type RowData } from "./row-codec";
 import { MAX_TURN_BODY_BYTES, decodeTurnBody, encodeReply, exactTurnFields, type RoomReply, type TurnBody } from "./turn-wire";
@@ -1076,7 +1076,7 @@ export class RoomV2 extends DurableObject<Env> {
     if (!state || !equalHash(state.invite_code, invite)) return fail(404, "invite_not_found");
     const unsupported = this.unsupported(state); if (unsupported) return unsupported;
     const selected = chapter(state);
-    const requiredVersion = state.simulation_version ?? (selected.require_supported_simulation_on_join ? selected.simulation_version : undefined);
+    const requiredVersion = state.simulation_version !== undefined && bonkRules(state.simulation_version) ? LET_GO_JOIN : state.simulation_version ?? (selected.require_supported_simulation_on_join ? selected.simulation_version : undefined);
     if ([requiredVersion, selected.join_marker].some(needed => needed !== undefined && !supportedVersions?.includes(needed))) return fail(422, "unsupported_simulation_version");
     // A phone that would offer retries never joins a hard room.
     if (!hardClient && this.hard.run(this.ctx.storage)) return fail(409, "hard_mode_client_required");
