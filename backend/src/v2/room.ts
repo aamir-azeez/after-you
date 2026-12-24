@@ -16,7 +16,7 @@ import { MAX_V2_BODY_BYTES, acceptedRecording, chapter, boundedTurnValue, checkp
 import { paid, sameChapter } from "./chapters";
 import { checkpointAt } from "./checkpoint-chain";
 import { MAX_ROOM_PAIRS, MAX_ROOM_TURNS } from "./row-bound";
-import { carryFits, fingerprint, firstSlot, isFingerprint, mustFinish, turnId, turnSlot } from "./open-turns";
+import { carryFits, fingerprint, firstSlot, isFingerprint, joinNeeds, mustFinish, turnId, turnSlot } from "./open-turns";
 import { isStub } from "./history-blob";
 import { clearAttempts, clearHistory, noteHistorySupport, storedAttempts, type AttemptRecord, type HistorySupport } from "./history";
 import { v1Transferred, offloadedCount, stubReleased, acknowledgeAttempt, archived, attemptDownload, checkedUpload, historyView, loadChain, parseAck, parseWant, restoreAttempt, wantAttempt, type HistoryRoom, type HistoryView } from "./history-room";
@@ -144,7 +144,7 @@ type BesideFields = { end_reactions?: EndReactionsView; partner_name?: string | 
  * What the Worker learnt of a typed message before the room (typed-chat-routes.ts): the sender's age answer, the strict
  * filter's answer, and the meaning check's (`checked`), with `checkWanted` when a check could run now.
  */
-export type TypedGate = { under13: boolean; strict: StrictHit | null; checked: boolean; checkWanted: boolean };
+export type TypedGate = { under13: boolean; strict: StrictHit | null; checked: boolean; checkWanted: boolean; unsafe: boolean };
 /** How long a room trusts that its pair are not friends for typed chat before asking their Players again. */
 export const TYPED_STRANGER_MEMO_MS = 5 * 60_000;
 /** The earlier messages of a seat the strict filter reads with a new one to a stranger: up to 3, within 10 minutes. */
@@ -282,7 +282,8 @@ export class RoomV2 extends DurableObject<Env> {
    * same client id answered as first stored (a retry or a double tap), then the tier's rules, then one row. Refusals:
    * 403 chat_quick_only (an under-13 sender to a player who is not a friend: their own status only), 422 chat_filtered
    * (numbers or asks to a stranger), 422 chat_filtered_contact (contact to a stranger: the Worker strikes it), 409
-   * chat_check_needed (the meaning check could run and did not: the Worker runs it and sends again).
+   * chat_check_needed (the meaning check could run and did not: the Worker runs it and sends again), 422 chat_unsafe (the
+   * meaning check said no: the Worker strikes it with the tier named here, and the phone reads chat_filtered).
    */
   async typedChatPost(player: string, message: { client_id: string; text: string; place?: Place }, gate: TypedGate, safetyToken?: string): Promise<Outcome<{ message: TypedMessage; tier: Tier }>> {
     if (!flags.typedChat(this.env)) return fail(404, "not_found");
@@ -296,10 +297,11 @@ export class RoomV2 extends DurableObject<Env> {
     if (partner === null || departed(storage, partner)) return fail(409, "room_partner_required");
     const tier = await this.typedTier(player, partner);
     const strangers = tier === "strangers";
-    if (strangers && gate.under13) return fail(403, "chat_quick_only");
+    if (strangers && gate.under13 && !gate.unsafe) return fail(403, "chat_quick_only");
     // The partner's seat level for the suspicion record: "friends" reads as under 13 (or not yet answered), "all" as 13 or over.
     const target = typedLevels(storage)[seat === "host" ? "guest" : "host"];
     const refuse = (code: string) => ({ ...fail(422, code), stranger: strangers, ...(target === undefined ? {} : { target_under13: target !== "all" }) }) as unknown as Outcome<never>;
+    if (gate.unsafe) return refuse("chat_unsafe");
     // Contact (links, apps, handles, 4 or more digits) is refused in every chat; asks only to strangers.
     if (gate.strict === "contact") return refuse("chat_filtered_contact");
     if (strangers && gate.strict !== null) return refuse("chat_filtered");
@@ -1076,8 +1078,7 @@ export class RoomV2 extends DurableObject<Env> {
     if (!state || !equalHash(state.invite_code, invite)) return fail(404, "invite_not_found");
     const unsupported = this.unsupported(state); if (unsupported) return unsupported;
     const selected = chapter(state);
-    const requiredVersion = state.simulation_version ?? (selected.require_supported_simulation_on_join ? selected.simulation_version : undefined);
-    if ([requiredVersion, selected.join_marker].some(needed => needed !== undefined && !supportedVersions?.includes(needed))) return fail(422, "unsupported_simulation_version");
+    if (joinNeeds(selected, state.simulation_version).some(needed => !supportedVersions?.includes(needed))) return fail(422, "unsupported_simulation_version");
     // A phone that would offer retries never joins a hard room.
     if (!hardClient && this.hard.run(this.ctx.storage)) return fail(409, "hard_mode_client_required");
     if (this.member(state, player)) { recordMemberName(this.ctx.storage, player, name); recordMember(this.ctx.storage, player, pollen); recordMemberLook(this.ctx.storage, player, look); return ok(this.view(state, player)); }
@@ -1407,9 +1408,9 @@ export class RoomV2 extends DurableObject<Env> {
       const observed = this.read();
       if (!observed || !this.member(observed, player)) return fail(404, "room_not_found");
       // Quick chat (v2/quick-chat.ts): the record's "chat" key and the end line belong to a chat room alone; the line is dropped elsewhere.
-      const chatOn = this.chatOn();
-      if (CHAT_KEY in raw && !chatOn) return fail(422, "chat_not_allowed");
-      const line = chatAsked && chatOn ? sentLine : undefined;
+      // The flag only stops new lines: a turn recorded with some before it went off still lands, since both apps read the key.
+      if (CHAT_KEY in raw && !chatRoom(this.ctx.storage)) return fail(422, "chat_not_allowed");
+      const line = chatAsked && this.chatOn() ? sentLine : undefined;
       // Only open turns take a later turn without a checkpoint (exactTurnFields); elsewhere it is the missing field it always was.
       if (raw.role === "b" && input.checkpoint === undefined && !chapter(observed).open_turns) return fail(400, "unexpected_fields");
       const recording = await recordingV2(raw, observed), hash = await digest(canonicalJson({ operation: "turns", ...input }));
@@ -1829,7 +1830,7 @@ export class RoomV2 extends DurableObject<Env> {
    * would have made it, and names nobody.
    */
   /** `retire` (retired-rooms.ts): the room's level version is no longer offered, so its tombstone reads "retired" and the lists leave it out instead of showing it closed. */
-  async eraseForPlayer(player: string, pendingCreation = false, retire = false): Promise<Outcome<{ deleted: boolean; match_partner?: string }>> {
+  async eraseForPlayer(player: string, pendingCreation = false, retire = false, keepDuel = false): Promise<Outcome<{ deleted: boolean; match_partner?: string }>> {
     let erased: { room_id: string; partner: string | null; hint: LiveHint | null } | null = null;
     // Balance events: a room closed while still in play.
     let dead: (() => void) | undefined;
@@ -1840,6 +1841,9 @@ export class RoomV2 extends DurableObject<Env> {
       this.ctx.storage.sql.exec("INSERT OR IGNORE INTO room VALUES (1,?)", '{"deleted":true}'); return ok({ deleted: true });
     }
     if (!state || !this.member(state, player)) return fail(404, "room_not_found");
+      // A duel's room with its run not done closes only once the duel says it is over (duels/routes.ts duelRoomOpen).
+      const duel = keepDuel ? duelLink(this.ctx.storage) : null;
+      if (duel && !duel.done) return fail(409, "duel_room_open");
       erased = { room_id: state.room_id, partner: player === state.host_id ? state.guest_id : state.host_id, hint: this.liveHintFrom(state) };
       const inPlay = this.memberRoomState(player) === "in_play";
       if (balanceOn(this.env) && inPlay) {

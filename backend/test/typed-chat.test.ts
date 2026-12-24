@@ -74,12 +74,12 @@ describe("the text checks", () => {
   });
   it("refuse contact everywhere and asks to strangers, and let game talk and short numbers through", () => {
     for (const said of ["my snapchat is bunny", "s n a p c h a t", "add me on d i s c o r d", "find me at bunny.com", "bunny dot com", "mail me at a@b", "friend-abcDEF123", "my ig is pip", "www bunny",
-      "d!scord", "$napchat", "d1sc0rd", "mysite . net", "bit . ly", "on facetime", "pip at yahoo",
+      "d!scord", "$napchat", "d1sc0rd", "mysite . net", "bit . ly", "site.gg", "site dot gg", "on facetime", "pip at yahoo",
       "call 555 0101", "5 5 5-1 2", "five five five one", "twenty seventeen ninety five", "\uFF15\uFF15\uFF15\uFF15"]) expect(strictHit(said), said).toBe("contact");
     for (const said of ["my snapchat is bunny", "find me at bunny.com", "bunny dot com", "mail me at a@b", "call 555 0101", "5 5 5-1 2"]) expect(strictHit(said, "friends"), said).toBe("contact");
     for (const said of ["level 3", "2 more turns", "one two three", "add me", "how old are you", "my tag is coolkid"]) expect(strictHit(said, "friends"), said).toBeNull();
     for (const said of ["how old are you", "where do you live", "add me", "text me later", "oh snap", "\u{1F4F1}", "ins ta", "x box", "my tag is coolkid", "the gram"]) expect(strictHit(said), said).toBe("ask");
-    for (const said of ["nice jump!", "wait for me. me too", "use the net", "one more try", "see you at the bridge", "the kettle is hot", "someone often wins", "level 2", "2 more turns", "\u2460\u2461", "eleven twelve thirteen"]) expect(strictHit(said), said).toBeNull();
+    for (const said of ["nice jump!", "wait for me. me too", "well played. gg", "gg. gg", "use the net", "one more try", "see you at the bridge", "the kettle is hot", "someone often wins", "level 2", "2 more turns", "\u2460\u2461", "eleven twelve thirteen"]) expect(strictHit(said), said).toBeNull();
   });
   it("read Llama Guard's answers, and nothing else", () => {
     expect(readVerdict({ response: "safe" })).toBe("safe");
@@ -394,6 +394,23 @@ const OPERATOR = { Authorization: "Bearer " + "t".repeat(43) };
 const chatOf = (account: Account) => runInDurableObject(env.SAFETY_PROFILES.getByName(account.player_id), async (_i, state) => JSON.parse(state.storage.sql.exec<{ data: string }>("SELECT data FROM safety_profile").one().data).chat);
 
 describe("the suspicion record", () => {
+  it("takes who an unsafe message was for from the room, also for the first one in it", async () => {
+    ai = { run: async () => ({ response: "unsafe\nS10" }) };
+    features = ["TYPED_CHAT_ENABLED", "TYPED_CHAT_AI"];
+    for (const friends of [true, false]) {
+      const { host, room } = await pair(friends);
+      for (const said of ["bad one", "bad two"]) expect(await code(await say(room, host, said))).toBe("chat_filtered");
+      const chat = await chatOf(host);
+      expect(chat.sus.recent.map((a: { kind: string; stranger: boolean }) => [a.kind, a.stranger])).toEqual([["meaning", !friends], ["meaning", !friends]]);
+      expect([chat.sus.suspicious, chat.reason]).toEqual(friends ? [undefined, null] : [true, "safety"]);
+      expect(await view(room, host)).toMatchObject({ messages: [] });
+    }
+  });
+  it("lets a sentence end before gg, in one message or the next", async () => {
+    const { host, room } = await pair(true);
+    for (const said of ["well played. gg", "we did it.", "gg"]) expect((await say(room, host, said)).status, said).toBe(200);
+    expect((await chatOf(host)).hits).toEqual([]);
+  });
   it("keeps kind, time and target flags for contact tries (never text or target ids); two toward strangers in a week restrict as safety; the operator sees it", async () => {
     const { host, guest, room } = await pair(false);
     expect(await code(await say(room, host, "my snapchat is secretpip"))).toBe("chat_filtered");

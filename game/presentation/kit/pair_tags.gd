@@ -54,6 +54,7 @@ extends RefCounted
 ## receiver is traced once per stage, every way its mirrors and selectors can turn. The letter meshes, the
 ## pop-up's font and the shader are made once a session and let go through
 ## SessionRelease. The pop-up chip redraws only when its letter or state changes.
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const OwnerMark = preload("res://presentation/kit/owner_mark.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
@@ -490,6 +491,7 @@ func _plaque(pair: Dictionary) -> void:
 	tile.material_override = _plaque_material
 	tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plate.add_child(tile)
+	ContactShadows.raised(mount)
 
 ## Every tile the stage shows: {control, letter, band, index, sides (CONTROL
 ## and or GATE), gates (route ids), at (terrain space, the floor under its

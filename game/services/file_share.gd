@@ -17,8 +17,8 @@ static func valid_name(file_name: String) -> bool:
 	return file_name.length() <= MAX_NAME and not file_name.contains("..") and RegEx.create_from_string(NAME_PATTERN).search(file_name) != null
 
 ## True when the share sheet was asked to open with the file.
-static func share_file(bytes: PackedByteArray, file_name: String) -> bool:
+static func share_file(bytes: PackedByteArray, file_name: String, mime_type: String = MIME_TYPE) -> bool:
 	if bytes.is_empty() or bytes.size() > MAX_BYTES or not valid_name(file_name): return false
 	var native := NativeBridge.singleton("share")
 	if not NativeBridge.has_method_on(native, "share_file"): return false
-	return Typed.equal(native.callv("share_file", [bytes, file_name, MIME_TYPE]), true)
+	return Typed.equal(native.callv("share_file", [bytes, file_name, mime_type]), true)

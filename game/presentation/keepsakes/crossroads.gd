@@ -3,13 +3,14 @@ extends "res://presentation/keepsakes/keepsake_builder.gd"
 ## low arm at the pip's height. Bumping it (walking onto the circle, or a tap)
 ## spins the post until its first arm points the way to the other spirit, and
 ## a path of stones lights toward it. Together: a mint lantern at the crossing
-## lights as the arms settle. Hard: a third arm and a slate marker, and the
+## lights as the arms settle. Hard: a third arm and a slate standing stone, and the
 ## post spins a full turn first. Together Hard: a gold bird on top takes off
 ## and circles the post.
 const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SIGNPOST := "res://assets/models/signpost.glb"
 const LANTERN_MODEL := "res://assets/models/lantern_post.glb"
+const STONE_MODEL := "res://assets/models/standing_stone.glb"
 const HARD_LIFT := 0.34
 const LANTERN := Vector3(1.15, 0, -0.2)
 const MARKER := Vector3(-0.7, 0, 0.55)
@@ -32,8 +33,7 @@ func build(root: Node3D, state: Dictionary) -> Dictionary:
 		P.cyl(root, 0.12, 0.03, Color("d2c7aa"), Vector3(cos(angle) * 0.6, 0.045, sin(angle) * 0.6))
 	if hard:
 		P.plinth(root, 0.7, 0.7)
-		P.box(root, Vector3(0.36, 0.5, 0.24), P.SLATE, MARKER + Vector3(0, 0.25, 0))
-		P.prism(root, Vector3(0.16, 0.09, 0.03), P.SNOW, MARKER + Vector3(0, 0.36, 0.13))
+		Models.still(STONE_MODEL, "standing_stone", {"stone": P.SLATE, "pebble": P.SLATE.lightened(0.25), "mark": P.SNOW}, root).position = MARKER
 	# The post and its arms are the dressing signpost's (tools/blender/models/signpost.py), sized up.
 	Models.still(SIGNPOST, "signpost_post", {"post": P.WOOD, "cap": P.WOOD.darkened(0.2)}, root).transform = Transform3D(Basis.from_scale(Vector3(2.0, 2.3, 2.0)), Vector3(0, y0, 0))
 	var colors: Array[Color] = [P.PEACH, P.CREAM, P.CORAL]

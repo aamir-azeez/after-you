@@ -4,4 +4,5 @@ func _initialize() -> void:
 	solo_cases = []
 	with_room = true
 	room_again = true
+	with_lost = true
 	_run.call_deferred()

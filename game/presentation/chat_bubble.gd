@@ -27,6 +27,8 @@ const HEIGHT := 2.45
 const SECONDS := 3.0
 ## Where a lifted bubble's tail ends: over the pip's head (just under its name label), so it points at its speaker.
 const HEAD := 1.15
+## The most room a level bubble takes across: a longer line wraps at its own size.
+const LEVEL_WIDTH := 560.0
 var text := ""
 var color := "peach"
 var tail := TAIL_DOWN
@@ -54,6 +56,8 @@ var _base_size := 0
 var _max_text := -1.0
 var _room := -1.0
 var _wrapped := false
+## Wraps at once instead of trying smaller words first, and breaks a word longer than the row.
+var _keep_size := false
 var _text_size := Vector2.ZERO
 
 ## Nunito at the game's weight 600 (the file's own default is the thinnest); one per bubble, so nothing static outlives the session.
@@ -90,21 +94,21 @@ func _fit() -> void:
 	# Too wide for its row: smaller words down to MIN_SIZE, then two lines, never past the row.
 	if _room > 0.0:
 		_limit()
-		while _text_size.x > _max_text and font_size > MIN_SIZE:
+		while _text_size.x > _max_text and font_size > MIN_SIZE and not _keep_size:
 			font_size -= 1
 			_measure()
 			_limit()
 		# Two lines only where the words have a place to break (a glued number never splits): otherwise one line at the least size.
-		if _text_size.x > _max_text and font_size == MIN_SIZE and text.contains(" "):
+		if _text_size.x > _max_text and (_keep_size or font_size == MIN_SIZE and text.contains(" ")):
 			_wrapped = true
 			_measure()
 	var body := Vector2(_pad.x * 2.0 + _dot + 8.0 + _text_size.x + _reply_room(), _pad.y * 2.0 + maxf(float(font_size) * 1.2, _text_size.y))
-	custom_minimum_size = body + (Vector2(0, _reach + (_stretch if tail == TAIL_DOWN else 0.0)) if tail in [TAIL_DOWN, TAIL_UP] else Vector2(_reach, 0) if tail == TAIL_LEFT else Vector2.ZERO)
+	custom_minimum_size = body + (Vector2(0, _reach + _stretch) if tail in [TAIL_DOWN, TAIL_UP] else Vector2(_reach, 0) if tail == TAIL_LEFT else Vector2.ZERO)
 	size = custom_minimum_size
 	pivot_offset = Vector2(size.x * 0.5, size.y) if tail == TAIL_DOWN else Vector2(_up_x(), 0) if tail == TAIL_UP else Vector2(0, size.y * 0.5)
 	queue_redraw()
 
-## Lengthens a downward tail by `stretch` pixels and leans its tip `tip_dx` sideways, so a lifted bubble still points at its
+## Lengthens an upright tail by `stretch` pixels and moves its tip `tip_dx` sideways, so a lifted bubble still points at its
 ## speaker. Refits only when either changed (whole pixels).
 func set_pointer(stretch: float, tip_dx: float) -> void:
 	stretch = roundf(maxf(stretch, 0.0))
@@ -122,9 +126,10 @@ func body_height() -> float:
 func _reply_room() -> float:
 	return float(font_size) * 1.3 if replyable else 0.0
 
-## Makes the bubble a friend's line you can answer (the reply arrow, a tap on it); refits.
-func make_replyable() -> void:
-	replyable = true
+## Makes the bubble a friend's line you can answer (the reply arrow, a tap on it); refits. `answer` false: no arrow, only
+## the long press.
+func make_replyable(answer: bool = true) -> void:
+	replyable = answer
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	LongPress.attach(self, held.emit, tapped.emit)
 	_fit()
@@ -140,19 +145,28 @@ func set_tail(kind: int) -> void:
 	tail = kind
 	_fit()
 
-## Where an upward tail points: over the friend's avatar, at the row's left.
+## Where an upward tail points: over the friend's avatar, at the row's left; in a level at its pip.
 func _up_x() -> float:
-	return minf(size.x * 0.5, 30.0)
+	return size.x * 0.5 + _tip_dx if _keep_size else minf(size.x * 0.5, 30.0)
+
+## Where an upright tail grows from the body: straight by its tip, inside the round corners, so it never runs far aside.
+func _root_x(tip: float) -> float:
+	var corner := minf(24.0 + _reach * 0.8, size.x * 0.5)
+	return clampf(tip, corner, size.x - corner)
 
 func _measure() -> void:
 	_pad = Vector2(font_size * 0.7, font_size * 0.4)
 	_dot = font_size * 0.46
 	_reach = font_size * 0.4
-	_text_size = _nunito().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _max_text if _wrapped else -1.0, font_size)
+	_text_size = _nunito().get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, _max_text if _wrapped else -1.0, font_size, -1, _breaks())
+
+## Where a wrapped line may break.
+func _breaks() -> int:
+	return TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | (TextServer.BREAK_ADAPTIVE if _keep_size else 0)
 
 ## The words' width at this font size: the row's room less the bubble's own chrome.
 func _limit() -> void:
-	_max_text = maxf(_room - (font_size * 1.4 + font_size * 0.46 + 8.0 + (font_size * 0.4 if tail == TAIL_LEFT else 0.0)), 40.0)
+	_max_text = maxf(_room - (font_size * 1.4 + font_size * 0.46 + 8.0 + (font_size * 0.4 if tail == TAIL_LEFT else 0.0) + _reply_room()), 40.0)
 
 ## The words' most width in a row `room` wide (the bubble's own chrome taken off); refits at once.
 func fit_width(room: float) -> void:
@@ -225,7 +239,7 @@ func _body() -> Rect2:
 	match tail:
 		TAIL_DOWN: return Rect2(Vector2.ZERO, Vector2(size.x, size.y - _reach - _stretch))
 		TAIL_LEFT: return Rect2(Vector2(_reach, 0), Vector2(size.x - _reach, size.y))
-		TAIL_UP: return Rect2(Vector2(0, _reach), Vector2(size.x, size.y - _reach))
+		TAIL_UP: return Rect2(Vector2(0, _reach + _stretch), Vector2(size.x, size.y - _reach - _stretch))
 	return Rect2(Vector2.ZERO, size)
 
 func _draw() -> void:
@@ -235,11 +249,13 @@ func _draw() -> void:
 	look.set_border_width_all(3)
 	var points := PackedVector2Array()
 	if tail == TAIL_DOWN:
-		var x := size.x * 0.5
-		points = PackedVector2Array([Vector2(x - _reach * 0.8, body.end.y - 1.0), Vector2(x + _tip_dx, size.y - 1.5), Vector2(x + _reach * 0.8, body.end.y - 1.0)])
+		var tip := size.x * 0.5 + _tip_dx
+		var x := _root_x(tip)
+		points = PackedVector2Array([Vector2(x - _reach * 0.8, body.end.y - 1.0), Vector2(tip, size.y - 1.5), Vector2(x + _reach * 0.8, body.end.y - 1.0)])
 	elif tail == TAIL_UP:
-		var x := _up_x()
-		points = PackedVector2Array([Vector2(x - _reach * 0.8, body.position.y + 1.0), Vector2(x, 1.5), Vector2(x + _reach * 0.8, body.position.y + 1.0)])
+		var tip := _up_x()
+		var x := _root_x(tip) if _keep_size else tip
+		points = PackedVector2Array([Vector2(x - _reach * 0.8, body.position.y + 1.0), Vector2(tip, 1.5), Vector2(x + _reach * 0.8, body.position.y + 1.0)])
 	elif tail == TAIL_LEFT:
 		var y := size.y * 0.5
 		points = PackedVector2Array([Vector2(body.position.x + 1.0, y - _reach * 0.8), Vector2(1.5, y), Vector2(body.position.x + 1.0, y + _reach * 0.8)])
@@ -260,7 +276,7 @@ func _draw() -> void:
 	var at := Vector2(dot_center.x + _dot * 0.5 + 8.0, body.get_center().y + float(font_size) * 0.36)
 	if _wrapped:
 		var top := body.get_center().y - _text_size.y * 0.5 + _nunito().get_ascent(font_size)
-		draw_multiline_string(_nunito(), Vector2(at.x, top), text, HORIZONTAL_ALIGNMENT_LEFT, _max_text, font_size, -1, INK)
+		draw_multiline_string(_nunito(), Vector2(at.x, top), text, HORIZONTAL_ALIGNMENT_LEFT, _max_text, font_size, -1, INK, _breaks())
 	else:
 		draw_string(_nunito(), at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, INK)
 	if replyable: _draw_reply(body)
@@ -280,7 +296,7 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	var at: Variant = follow.call() if follow.is_valid() else null
-	if at is Vector2: position = (at as Vector2) - Vector2(size.x * 0.5, size.y)
+	if at is Vector2: position = (at as Vector2) - Vector2(size.x * 0.5, 0.0 if tail == TAIL_UP else size.y)
 	else: visible = false
 
 ## A level bubble over `parent` (the HUD), its tail's tip at `at`, following `follow`
@@ -290,14 +306,16 @@ static func pop(parent: Control, at: Vector2, line: String, spirit_color: String
 	if not is_instance_valid(parent) or line.is_empty(): return null
 	var bubble = make(line, spirit_color)
 	bubble.name = "ChatBubble"
-	if on_reply.is_valid():
-		bubble.make_replyable()
-		bubble.tapped.connect(on_reply)
+	if on_reply.is_valid() or on_hold.is_valid():
+		bubble.make_replyable(on_reply.is_valid())
+		if on_reply.is_valid(): bubble.tapped.connect(on_reply)
 		if on_hold.is_valid(): bubble.held.connect(on_hold)
-	bubble.position = at - Vector2(bubble.size.x * 0.5, bubble.size.y)
 	bubble.follow = follow_point
-	bubble.set_process(follow_point.is_valid())
 	parent.add_child(bubble)
+	# In the tree: outside it a control never gets narrower than it was.
+	bubble._keep_size = true
+	bubble.fit_width(clampf(parent.size.x - 16.0, 240.0, LEVEL_WIDTH))
+	bubble.position = at - Vector2(bubble.size.x * 0.5, bubble.size.y)
 	var animate := not bool(settings.get("reduced_motion", false))
 	if animate:
 		bubble.scale = Vector2(0.5, 0.5)

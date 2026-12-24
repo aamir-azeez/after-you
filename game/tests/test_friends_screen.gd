@@ -17,6 +17,9 @@ var said: Array = []
 func _heard(text: String, news: bool) -> void:
 	said.append([text,news])
 
+func _poll_failed(text: String) -> void:
+	said.append([text,"poll"])
+
 func _last_said() -> String:
 	return str(said.back()[0]) if not said.is_empty() else ""
 
@@ -36,6 +39,7 @@ func _run() -> void:
 	screen.closed.connect(func(): closes += 1)
 	screen.join_requested.connect(func(_value: Dictionary): joins += 1)
 	screen.notice.connect(_heard)
+	screen.poll_failed.connect(_poll_failed)
 	root.add_child(screen)
 	await process_frame
 	await process_frame
@@ -730,6 +734,7 @@ func _cached_feedback_and_empty_room() -> void:
 	screen = Screen.new()
 	screen.client = client
 	screen.notice.connect(_heard)
+	screen.poll_failed.connect(_poll_failed)
 	root.add_child(screen)
 	await process_frame
 	response = {"ok":false,"code":"friend_not_joinable"}
@@ -742,6 +747,7 @@ func _cached_feedback_and_empty_room() -> void:
 	screen = Screen.new()
 	screen.client = client
 	screen.notice.connect(_heard)
+	screen.poll_failed.connect(_poll_failed)
 	said.clear()
 	root.add_child(screen)
 	await process_frame
@@ -752,7 +758,7 @@ func _cached_feedback_and_empty_room() -> void:
 	now += 60000
 	response = {"ok":false,"code":"connection_interrupted"}
 	await screen._refresh()
-	check(calls.size() == count + 1 and said == [[PlayerCopy.ERR_UNREACHED,false]] and find_label(screen,PlayerCopy.ERR_UNREACHED) == null,"A fresh failed list request says its error once, off the page")
+	check(calls.size() == count + 1 and said == [[PlayerCopy.ERR_UNREACHED,"poll"]] and find_label(screen,PlayerCopy.ERR_UNREACHED) == null,"A fresh failed list request says its error once, off the page")
 	now += 60000
 	await screen._refresh()
 	check(calls.size() == count + 2 and said.size() == 1,"An automatic refresh that fails the same way stays quiet")

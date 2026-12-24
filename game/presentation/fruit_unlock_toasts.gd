@@ -23,6 +23,7 @@ const FruitWallet = preload("res://services/fruit_wallet.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const ToastSpot = preload("res://presentation/toast_spot.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 
 var host: Node
@@ -62,7 +63,8 @@ func service() -> String:
 	# Only where its View opens the page at once (Friends, Journey or a lobby wait).
 	if open_ready.is_valid() and open_ready.call() != true: return ""
 	var toast: Variant = host.get("toast")
-	if toast == null or toast.showing(): return ""
+	# Nothing up and nothing waiting, so the goal it marks shown is the next card.
+	if toast == null or toast.showing() or not ToastSpot.is_free(host.get_viewport() if host.is_inside_tree() else null): return ""
 	var scope: Dictionary = host._names_scope()
 	# No player yet: looked at again once there is one.
 	if scope.is_empty(): return ""

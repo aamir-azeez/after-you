@@ -842,6 +842,19 @@ func _test_match_route() -> void:
 	_check(room.left == 1 and screen.duel_opens == 2 and duels.played.back() == str("b1".repeat(16)), "Play leaves the room through its leave(), then opens the matched duel")
 	screen.relay_child = null
 	room.free()
+	# Not now on a match the queue has not read yet: it is read, then left; one that is gone says so.
+	var duel_id := "b1".repeat(16)
+	var made := {"match_id": "m1", "level": "relay@1", "duel_id": duel_id, "room_id": "", "board": "", "members": [OWNER], "expires_ms": 172800000}
+	f.api.responses["/v1/queue/duel/me"] = {"schema_version": 1, "limit": 5, "entries": [{"entry_id": "q9", "state": "matched", "levels": ["relay@1"], "match": made}]}
+	f.api.responses["/v1/queue/duel/q9"] = {"schema_version": 1, "limit": 5, "entries": []}
+	f.api.calls.clear()
+	await screen.notification_flow._decline_match("duel", duel_id)
+	_check(f.api.calls.map(func(call: Dictionary) -> Array: return [call.method, call.path]) == [[HTTPClient.METHOD_GET, "/v1/queue/duel/me"], [HTTPClient.METHOD_DELETE, "/v1/queue/duel/q9"]], "Not now on an unread match reads the queue, then leaves it: %s" % [f.api.calls])
+	f.api.responses["/v1/queue/duel/me"] = {"schema_version": 1, "limit": 5, "entries": []}
+	f.api.calls.clear()
+	var said: int = screen.messages
+	await screen.notification_flow._decline_match("duel", duel_id)
+	_check(f.api.calls.size() == 1 and screen.messages == said + 1, "A match that is gone says so and leaves nothing: %s" % [f.api.calls])
 	f.state.desired = false
 	_check(not f.service.accepts(_match_route()), "With notifications off, a match alert is refused")
 	screen.free()

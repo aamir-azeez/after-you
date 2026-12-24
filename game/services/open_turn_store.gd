@@ -401,7 +401,8 @@ func learn(engine: Variant, definition: Dictionary, chapter_key: String, value: 
 	if not missing.is_empty(): return {"valid": false, "missing": missing}
 	var turns := checkpoint_turns(value)
 	var derived: Dictionary = engine.derive_checkpoint(definition, before, turns[0], turns[-1], turns.slice(1, turns.size() - 1)) if turns.size() > 2 else engine.derive_checkpoint(definition, before, turns[0], turns[-1])
-	if not derived.get("valid", false) or not Canonical.same(KnownCheckpoints.flat(derived.checkpoint), value): return {"valid": false, "missing": []}
+	if not derived.get("valid", false): return {"valid": false, "missing": [], "outdated": derived.get("outdated", false)}
+	if not Canonical.same(KnownCheckpoints.flat(derived.checkpoint), value): return {"valid": false, "missing": []}
 	return {"valid": keep_checkpoint(value), "missing": []}
 
 ## learn() over a chain of flat checkpoints, first stage first: a phone that

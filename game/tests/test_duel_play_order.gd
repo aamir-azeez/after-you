@@ -4,7 +4,6 @@ extends "res://tests/test_relay_online.gd"
 ## and sent, the room opens for either member whatever the turn order, your
 ## partner's room is joined when theirs came first, and a refusal brings the
 ## duel's page back with its reason, never the room hub. Synthetic ids only.
-const DuelsClient = preload("res://services/duels_client.gd")
 const DuelPage = preload("res://presentation/duels/duel_page.gd")
 const DUEL := "d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1"
 const BOARD := "relay-isles@3"

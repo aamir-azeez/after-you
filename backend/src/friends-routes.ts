@@ -4,6 +4,7 @@ import { FRIEND_REFRESH_SECONDS, OLDER_APP_PAGE_ROWS, fitFriendsPage, friendCap,
 import { interactionBlocked } from "./safety";
 import { FRIEND_ALIAS_HEADER, aliasShaped, friendAliasFor, resolveFriendAlias } from "./friend-aliases";
 import { announceToFriends } from "./live";
+import { splitParty } from "./duels/routes";
 import { tellSocial } from "./social-push";
 import { displayNamesShown, shownName } from "./display-names";
 import { limitCostly } from "./limits";
@@ -250,6 +251,8 @@ export async function routeFriends(request: Request, path: string, owner: string
       // A friendship that ended stays reportable for 30 days (friend-former.ts), for both people.
       if (mine.accepted || theirs.accepted) await Promise.all([env.FRIEND_ROOM_EVENTS.getByName(owner).noteFormer(peer), env.FRIEND_ROOM_EVENTS.getByName(peer).noteFormer(owner)].map(promise => promise.catch(() => undefined)));
       if (mine.changed || theirs.changed) await Promise.all([env.FRIEND_ROOM_EVENTS.getByName(owner).revoke(peer), env.FRIEND_ROOM_EVENTS.getByName(peer).revoke(owner)].map(promise => promise.catch(() => undefined)));
+      // Removing a duel partner ends the party too.
+      if (mine.accepted || theirs.accepted) await splitParty(env, owner, peer, Date.now());
       return { schema_version: 1, removed: true };
     }
     await allowed(env, owner, peer);

@@ -94,6 +94,17 @@ func _run() -> void:
 	for bad: Variant in [false, "yes", 1, null]:
 		hard_room.hard = bad
 		check(not Client.valid_page({"schema_version":1,"rooms":[hard_room]}),"A hard flag out of shape is refused: "+str(bad))
+	# Duel rooms: the row carries duel (true only, to apps that send X-AfterYou-Room-Duel), and the room list leaves it to Duels.
+	var duel_room := relay_room.duplicate(true)
+	duel_room.duel = true
+	check(Client.valid_page({"schema_version":1,"rooms":[duel_room]}),"A duel room's row may carry duel")
+	var duel_view: Dictionary = client._normalize_room(duel_room)
+	check(duel_view.get("duel") == true and Client.valid_room(duel_view),"A kept duel room keeps duel")
+	var hub: Object = load("res://presentation/room_hub_screen.gd").new()
+	check(hub._listed([client._normalize_room(relay_room), duel_view]).size() == 1,"The room list leaves a duel's room out, on a phone that never played it too")
+	hub.free()
+	duel_room.duel = false
+	check(not Client.valid_page({"schema_version":1,"rooms":[duel_room]}),"A duel flag out of shape is refused")
 	check(not client.unread(server_old),"first observation establishes a read baseline")
 	server_old.remote_activity_sequence = 3
 	response = {"ok":true,"data":{"schema_version":1,"rooms":[server_old,server_new]}}
@@ -253,6 +264,10 @@ func _pages_case() -> void:
 	check(not await client.load_older() and client.view().rooms.size() == 100 and client.has_older(),"a refused older page keeps the rooms and the page to ask again")
 	check(client.last_error == RoomsApi.result_line(fail[0]) and client.last_error != "Rooms unavailable" and not client.view().stale,"the refusal's own line is kept and the first page is not marked stale: " + client.last_error)
 	fail[0] = {}
+	# The server's wait holds every read of the list: Home's, the hub's and the older pages.
+	var line := client.last_error
+	check(not await client.refresh() and not await client.load_older() and asked == [0,100] and client.last_error == line,"no read goes out before the server's wait ends, and the line still says to wait: %s, %s" % [asked,client.last_error])
+	client._held_until = Time.get_ticks_msec()
 	# Two taps at once send one request.
 	var landed := []
 	var tap := func() -> void: landed.append(await client.load_older())
@@ -281,6 +296,7 @@ func _refusal_case() -> void:
 		check(not await client.refresh() and client.last_error == expected and expected != "Rooms unavailable","A refresh refused as %s says why: %s" % [case[0],client.last_error])
 		var kept: Dictionary = client.view()
 		check(kept.stale and kept.rooms.size() == 1 and kept.error == expected,"and keeps the saved rooms stale (%s)" % case[0])
+		client._held_until = 0
 	reply[0] = {"ok":true,"data":{"schema_version":1,"rooms":"nope"}}
 	check(not await client.refresh() and client.last_error == "Rooms unavailable" and client.view().rooms.size() == 1,"a malformed reply reads as unavailable and keeps the rooms")
 	api.queue_free()

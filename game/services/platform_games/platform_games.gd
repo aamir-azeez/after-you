@@ -44,6 +44,7 @@ const NativeProvider = preload("res://services/platform_games/native_games_provi
 const LinkClient = preload("res://services/platform_games/platform_link_client.gd")
 const State = preload("res://services/platform_games/platform_games_state.gd")
 const CloudSync = preload("res://services/platform_games/cloud_save_sync.gd")
+const SaveBundle = preload("res://services/platform_games/cloud_save_bundle.gd")
 const ReplayBundle = preload("res://services/platform_games/cloud_replay_bundle.gd")
 const BackupLimit = preload("res://services/backup_limit.gd")
 const NativeBridge = preload("res://services/native_bridge.gd")
@@ -65,6 +66,8 @@ const LEADERBOARD_LISTENERS := "leaderboard_listeners"
 signal changed
 ## A one-line message worth a toast (a restore finished, a choice is waiting).
 signal notice(text: String)
+## Why the player's own "Use it" tap did nothing.
+signal refused(text: String)
 
 enum SignIn { UNAVAILABLE, CHECKING, SIGNED_OUT, SIGNED_IN }
 const LINK_NONE := "none"
@@ -81,8 +84,11 @@ const LINK_ERROR := "error"
 const START_DELAY_MS := 4000
 ## The cloud-state key of the deletion marker: {"owner", "left": slot names still to clear}.
 const ERASE_KEY := "erase"
-## A sync already running when the deletion starts gets this long to end before the slots go.
+## A sync already running when the deletion starts stops at its next step (CloudSync.hold); this long covers the native
+## call it waits on (NativeProvider.SNAPSHOT_TIMEOUT_MS).
 const ERASE_WAIT_MS := 60000
+## Tests shorten it.
+var erase_wait_ms := ERASE_WAIT_MS
 ## How long an online tap on a phone with no friend code waits for the account check.
 const NEW_IDENTITY_WAIT_MS := 12000
 ## Check failures that only mean "not reachable now": no new friend code is made on them.
@@ -183,11 +189,18 @@ func _build_provider() -> RefCounted:
 
 func _open_state(path: String) -> void:
 	state = State.new(path)
-	cloud = CloudSync.new(provider, null, state)
-	cloud.description = PlayerCopy.PLATFORM_GAMES_SAVE_DESCRIPTION
+	cloud = null
+	# The progress slot and, behind it, the slots its journals overflow to.
+	for index: int in range(SaveBundle.OVERFLOW_SLOTS, -1, -1):
+		var sync: RefCounted = CloudSync.new(provider, null, state, SaveBundle.slot_name(index), SaveBundle, "" if index == 0 else "o%d_" % index)
+		sync.description = PlayerCopy.PLATFORM_GAMES_SAVE_DESCRIPTION
+		sync.overflow = cloud
+		sync.hold = erase_blocks_cloud
+		cloud = sync
 	replays = []
 	for index: int in ReplayBundle.SLOTS:
 		var sync: RefCounted = CloudSync.new(provider, null, state, ReplayBundle.slot_name(index), ReplayBundle, "r%d_" % (index + 1))
+		sync.hold = erase_blocks_cloud
 		sync.description = PlayerCopy.PLATFORM_GAMES_SAVE_DESCRIPTION
 		replays.append(sync)
 	_set_cloud_sources(_account)
@@ -219,7 +232,7 @@ func erase_backups(owner: String) -> bool:
 		if state == null: _open_state(State.PATH)
 	_cloud_stop()
 	# A marker already there (a retry, a second tap) keeps what it has left.
-	var left: Array = [CloudSync.SLOT]
+	var left: Array = range(SaveBundle.OVERFLOW_SLOTS + 1).map(SaveBundle.slot_name)
 	for index: int in ReplayBundle.SLOTS: left.append(ReplayBundle.slot_name(index))
 	var binding := _erase_binding(owner)
 	if erase_pending():
@@ -264,8 +277,12 @@ func _erase_account_ok(held: Dictionary) -> bool:
 func _run_erase() -> void:
 	if _erasing or not erase_pending(): return
 	_erasing = true
-	var deadline := Time.get_ticks_msec() + ERASE_WAIT_MS
+	var deadline := Time.get_ticks_msec() + erase_wait_ms
 	while _sync_busy() and Time.get_ticks_msec() < deadline: await get_tree().process_frame
+	# Still under way: a slot cleared now could be written back. The next sign-in clears them.
+	if _sync_busy():
+		_erasing = false
+		return
 	var held: Dictionary = state.cloud(ERASE_KEY) if erase_pending() else {}
 	var left: Array = held.get("left", []).duplicate()
 	for slot_name: String in held.get("left", []):
@@ -275,6 +292,9 @@ func _run_erase() -> void:
 		if not _erase_account_ok(held):
 			_tell_erase_refused()
 			break
+		# Android tells the game nothing when another account signs in, so the platform itself is asked.
+		var now_in: Dictionary = await provider.authenticate(false)
+		if str(now_in.get("player_key", "")) != _player_key or not _erase_account_ok(held): break
 		var answer: Dictionary = await provider.snapshot_delete(slot_name)
 		# A newer marker (another deletion) is never overwritten with this round's older copy.
 		var current: Variant = state.cloud(ERASE_KEY)
@@ -737,7 +757,7 @@ func _offer_for_new_phone(capability: Dictionary, generation: int) -> void:
 			# The player already said yes and the answer was lost: finish that restore.
 			if generation == _generation:
 				changed.emit()
-				await accept_offer()
+				await accept_offer(false)
 			return
 	elif answer.get("ok", false) or int(answer.get("status", 0)) == 404:
 		state.remember_restore_probe(_player_key)
@@ -749,8 +769,9 @@ func _offer_for_new_phone(capability: Dictionary, generation: int) -> void:
 
 ## The player's yes ("Use it", in the prompt or Settings): bring the linked friend code to this
 ## phone. Only this rotates the tokens. A phone that made its own identity meanwhile links instead,
-## which leads to the usual "which friend code should stay" choice.
-func accept_offer() -> void:
+## which leads to the usual "which friend code should stay" choice. `tapped` false: a yes given
+## earlier is being finished, so why it was refused waits its turn like any news.
+func accept_offer(tapped: bool = true) -> void:
 	if busy or link_state != LINK_OFFER or _account == null: return
 	var generation := _generation
 	var capability: Dictionary = state.capability()
@@ -762,9 +783,9 @@ func accept_offer() -> void:
 		"missing": pass
 		_:
 			# A friend code is being made or read right now: keep the offer for a moment later.
-			notice.emit(PlayerCopy.PLATFORM_GAMES_TRY_LATER)
+			_say_refused(PlayerCopy.PLATFORM_GAMES_TRY_LATER, tapped)
 			return
-	var answer := await _restore(capability, false, generation)
+	var answer := await _restore(capability, false, generation, tapped)
 	if generation != _generation: return
 	if answer.get("ok", false):
 		# The identity is ready now: read the real capability, then pull the cloud copy.
@@ -775,7 +796,7 @@ func accept_offer() -> void:
 		# The link went away meanwhile (unlinked or erased on the other phone).
 		state.remember_restore_probe(_player_key)
 		link_state = LINK_NONE
-		notice.emit(PlayerCopy.PLATFORM_GAMES_NO_LINK)
+		_say_refused(PlayerCopy.PLATFORM_GAMES_NO_LINK, tapped)
 		changed.emit()
 
 ## REQUIRE_PLATFORM is on for this app and this player is not exempt (a tester).
@@ -843,7 +864,11 @@ func decline_offer() -> void:
 	offer_declined = true
 	changed.emit()
 
-func _restore(capability: Dictionary, restart: bool, generation: int) -> Dictionary:
+## Only a line that answers a tap cuts in; the rest is news.
+func _say_refused(text: String, tapped: bool) -> void:
+	(refused if tapped else notice).emit(text)
+
+func _restore(capability: Dictionary, restart: bool, generation: int, tapped: bool = true) -> Dictionary:
 	busy = true
 	link_state = LINK_RESTORING
 	changed.emit()
@@ -862,7 +887,7 @@ func _restore(capability: Dictionary, restart: bool, generation: int) -> Diction
 	else:
 		link_state = LINK_ERROR
 		link_code = str(answer.get("code", "failed"))
-		if link_code == "account_changed": notice.emit(PlayerCopy.PLATFORM_GAMES_RESTORE_OTHER_ACCOUNT)
+		if link_code == "account_changed": _say_refused(PlayerCopy.PLATFORM_GAMES_RESTORE_OTHER_ACCOUNT, tapped)
 	changed.emit()
 	return answer
 
@@ -926,12 +951,18 @@ func _process(delta: float) -> void:
 	if _poll_left > 0.0: return
 	_poll_left = 1.0
 	if not _cloud_allowed(): return
-	if cloud.due(): cloud.poll()
+	if cloud.due(): _poll_progress()
 	elif not cloud.busy and not replays.any(func(sync: RefCounted) -> bool: return sync.busy):
 		for sync: RefCounted in replays:
 			if sync.due():
 				_poll_replay(sync)
 				return
+
+func _poll_progress() -> void:
+	var sync := cloud
+	await sync.poll()
+	if sync.last_code.is_empty() and sync.left_out >= 0: BackupLimit.note("progress", sync.left_out)
+	if BackupLimit.due(): changed.emit()
 
 func _poll_replay(sync: RefCounted) -> void:
 	await sync.poll()

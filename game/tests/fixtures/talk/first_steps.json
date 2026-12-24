@@ -2,7 +2,7 @@
  "id": "first-steps",
  "scenes": [
   {"trigger": "open", "status": "keep", "when": "The level opens.", "lines": [
-   {"speaker": "elder", "mood": "joy", "place": "panel", "text": ["Placeholder one. Elder Cane says hello.", "Placeholder two, a second page."]},
+   {"speaker": "elder", "mood": "joy", "place": "panel", "text": ["Placeholder one. {Elder} says hello.", "Placeholder two, a second page."]},
    {"speaker": "elder", "mood": "thinking", "place": "panel", "text": ["Placeholder three. Which way is it, do you think?"]},
    {"choice": "orange", "options": [
     {"text": "Placeholder left", "leads_to": [{"speaker": "blue", "mood": "surprised", "place": "panel", "variants": {

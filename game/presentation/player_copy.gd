@@ -3,6 +3,7 @@ extends RefCounted
 ## Never replace strings inside canonical catalogs or recording/checkpoint data.
 const PlatformSupport = preload("res://services/platform_support.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
+const CastNames = preload("res://services/cast_names.gd")
 
 ## "Friend request sent to Maya." for a room partner's name, or the line with
 ## no name when this phone has none to give (the "a friend" fallback).
@@ -12,6 +13,7 @@ static func add_friend_sent(name: String) -> String:
 # The player characters' name in running text, lowercase. Every line that
 # names them is built from these two, so a rename is one edit here.
 const CREATURE := "pip"
+# The other characters are called what content/cast_names.json says: a line writes {elder}, never a name (services/cast_names.gd).
 
 # Pip cosmetics (content/cosmetics/): each item's name.
 const COSMETIC_DAISY := "Daisy"
@@ -54,7 +56,6 @@ const COSMETIC_FEATHER := "Feather"
 const COSMETIC_MAPLE := "Maple"
 const COSMETIC_TWIN_SPROUT := "Twin sprout"
 const COSMETIC_WARM_TIP := "Warm tip"
-const COSMETIC_POND_BUD := "Pond bud"
 # End of Pollen hats and leaves.
 # Pollen skins, trails and little extras (content/cosmetics/): each item's name.
 const COSMETIC_KNIT := "Knit"
@@ -116,6 +117,8 @@ const DISPLAY_NAME_CHANGE_FOR := "Change your name, now %s"
 ## Under the name in the Friends header while it waits to be sent, or after the
 ## server said no (the reason is said once, as a pop-up).
 const DISPLAY_NAME_PENDING := "Not sent yet"
+## The same words on a room card whose turn has not reached the server (room_hub_screen.gd).
+const ROOM_TURN_NOT_SENT := DISPLAY_NAME_PENDING
 const DISPLAY_NAME_NOT_SAVED := "Not saved. Tap Change."
 ## The card closed before the server answered.
 const DISPLAY_NAME_SAVED_OFFLINE := "Saved on this phone. Your friends will see it when you are back online."
@@ -142,6 +145,8 @@ const USERNAME_ASK := "What do you want to call your pip?"
 const USERNAME_ASK_NOTE := "Friends add you with it, so they always know it's you."
 const USERNAME_EDIT_TITLE := "Your username"
 const USERNAME_FIELD := "Username"
+## The page that asks both names: its line under the question.
+const NAMES_ASK_NOTE := "Friends see your name and add you with your username."
 ## Under the field: the friend code the name makes. %s is the name in lowercase.
 const USERNAME_CODE := "Your friend code: friend-%s"
 ## After the prompt is closed without a name: where to find it later.
@@ -164,6 +169,7 @@ const USERNAME_ERRORS := {
 	"username_reserved": "That name is kept for the game. Try another.",
 	"username_taken": "Someone already has that name. Try another.",
 	"username_locked": "You can't pick a new name right now. Try again in a few days.",
+	"names_hidden": "Your names are hidden. Change both to show them again.",
 	"pollen_short": "You need more Pollen for this change.",
 	"name_change_price": "The price of a name change just changed. Check it and save again.",
 	"name_price_hidden": DISPLAY_NAME_PRICE_HIDDEN,
@@ -491,6 +497,7 @@ const RECORD_SWITCH_MENUS := "Menus"
 const RECORD_PILL := "Playing: %s"
 ## A tap on a record whose music is not on the phone yet (services/file_downloads.gd).
 const RECORD_DOWNLOADING := "Downloading this record"
+const RECORDS_DOWNLOADING := "Downloading your records"
 const RECORD_DOWNLOAD_BACKGROUND := "Download in the background"
 const RECORD_DOWNLOAD_FAILED := "This record didn't download. Tap it to try again."
 ## Music that is not on the phone (presentation/kit/download_music_button.gd).
@@ -592,6 +599,22 @@ const FRUIT_CHIP_BALANCE := "Fruits: %s"
 ## The store's two tabs.
 const STORE_TAB_POLLEN := "Pollen"
 const STORE_TAB_FRUITS := "Fruits"
+# Items (name tags, whistles, sprout refills): the one item button, the buy card and the Store's Items tab. The item
+# names come from content/items.json.
+const STORE_TAB_ITEMS := "Items"
+const ITEM_HAVE := "have %s"
+const ITEM_YOU_HAVE := "You have %s"
+const ITEM_GET := "Get a %s"
+const ITEM_NONE_LEFT := "No %s left"
+const ITEM_COSTS_ONE := "A %s costs %s %s. You have %s."
+const ITEM_COSTS_MANY := "%d %s cost %s %s. You have %s."
+const ITEM_BUY_FOR := "Buy %d for"
+const ITEM_SEE_BUNDLES := "See bundles ›"
+const ITEM_TIMES := "×%d"
+const ITEM_NAMES_OFFLINE := "You're offline. Names need a connection."
+const ITEM_REFILL := "Refill"
+const ITEM_REFILLING := "Refilling…"
+const ITEM_ASK_ELDER := "Ask {elder}"
 ## The first pack card: its title (the Fruit gift at 100% pays double), the
 ## pack it pictures, and that pack's amount with the gift ("21,000 + 4,200").
 const FRUIT_STORE_FIRST_DOUBLE := "Your first Fruit pack pays double"
@@ -745,6 +768,8 @@ const FRUIT_CONVERT_BUTTON := "Turn %s Fruits into Pollen"
 const FRUIT_CONVERT_DONE := "%s Fruits became %s Pollen."
 ## Why a Fruit spend did not go through (with ORCHARD_ERRORS and WARDROBE_ERRORS).
 const FRUIT_SPEND_ERRORS := {
+	"items_short": "None left. Try again to get one.",
+	"items_disabled": "Items aren't available right now.",
 	"sunshine_active": "Your Sunshine still has turns left.",
 	"fruits_disabled": "Fruits aren't open right now.",
 	"level_unlocks_disabled": "Opening chapters with Fruits isn't on right now.",
@@ -877,6 +902,11 @@ const HARD_HOST_UNAVAILABLE := "Hard rooms aren't open yet."
 # opening one this phone had, and joining a friend's from an older app.
 const ROOM_BEFORE_UPDATE := "This room is from before this level was updated. Host a new room to play it again."
 const JOIN_BEFORE_UPDATE := "This room is from an older version of the game. Once your friend updates, host a new room together."
+# Saves and replays made before a level changed (two_pair_proof.gd "outdated"):
+# a solo save put aside, an unfinished turn dropped, a replay that no longer plays.
+const SAVE_BEFORE_UPDATE := "Your saved game is from before this level was updated and can't continue. The old save stays on this phone."
+const DRAFT_BEFORE_UPDATE := "Your unfinished turn is from before this level was updated and can't continue."
+const REPLAY_BEFORE_UPDATE := "This replay is from before this level was updated and can't play any more."
 # Chapter unlocks (services/chapter_unlocks.gd): a locked chapter's card, and
 # the line a tap on it shows. %s is the chapter before it.
 const CHAPTER_LOCKED_NOTE := "Finish %s to open this chapter"
@@ -930,6 +960,14 @@ const HARD_READ_FAILED := "Couldn't fetch your friend's slip, so it won't be in 
 ## Export this run in Replays (the owner only: services/run_export.gd), and its note when no file could be offered.
 const EXPORT_RUN := "Export this run"
 const EXPORT_RUN_FAILED := "Couldn't export this run."
+## Picture mode (presentation/picture_mode.gd).
+const PICTURE_TAKE := "Take a picture"
+const PICTURE_FAILED := "Couldn't take the picture."
+const PICTURE_SHARE_FAILED := "Couldn't open sharing on this device."
+const PICTURE_SHARE := "Share"
+const PICTURE_AGAIN := "Take another"
+## The small name on a shared picture's border.
+const PICTURE_NAME := "After You"
 # A hard room with no room left for another run: the host, then the friend.
 const HARD_ROOM_FULL_TITLE := "This room is full of slips"
 const HARD_ROOM_FULL_BODY := "There's no space here for another hard run. Start a new room for your next try. Your last few slips stay in Replays."
@@ -1254,6 +1292,8 @@ const LEADERBOARD_A_PAIR := "A pair"
 const LEADERBOARD_NAMES := "%s and %s"
 const LEADERBOARD_GOLD_LEAF := "Gold leaf"
 const LEADERBOARD_YOUR_BEST := "Your best"
+## Beside the time on a finished friend room's card when it beat the earlier best.
+const FINISH_NEW_BEST := "New best"
 const LEADERBOARD_BACK := "Back"
 const LEADERBOARD_CHAPTERS := "Chapters"
 ## The board's column headings.
@@ -1737,7 +1777,6 @@ const REDO_ANSWER_OK := "OK"
 ## The same news as a pop-up toast anywhere else in the app (notification_flow.gd).
 const REDO_YES_TOAST := "%s said yes to your redo"
 const REDO_NO_TOAST := "%s kept their turn"
-## A room whose turn is still sending holds only itself: other rooms say which one and what to do.
 ## The rooms page's note for a room whose redo request never settled: a note, never a lock (room_hub_screen.gd).
 const REDO_HELD_NOTE := "Your redo request in %s is still sending. Open it to retry or cancel."
 const REDO_HELD_OPEN := "Open room"
@@ -1750,7 +1789,6 @@ const NOTICES_MANY := "%d new things are waiting for you."
 const FRIEND_WANTS_TOAST := "%s wants to be friends"
 const FRIEND_REQUESTS_MANY := "%d people want to be friends"
 const FRIEND_REQUEST_SOME := "Someone wants to be friends"
-const TURN_STILL_SENDING := "Your turn in %s is still sending. Open it to send it again."
 const REDO_AGAIN_NOTE := "Your turn again"
 const REDO_ALERTS_TITLE := "Tell you when a friend asks for a redo?"
 const REDO_ALERTS_YES := "Tell me"
@@ -1776,7 +1814,7 @@ const START_OVER_CANCEL := "Cancel"
 const SOLO_CHAPTER_DONE := "You finished it."
 const SOLO_START_OVER_BODY := "The chapter goes back to the first stage. A copy of this attempt stays in Replays on this device."
 
-const HOUSE_SUMMARY := "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald."
+const HOUSE_SUMMARY := "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}."
 const HOUSE_OPEN_HINT_A := "There's more than one way through the workshop."
 const HOUSE_OPEN_HINT_B := "Go to the bell in the loft."
 const HOUSE_BELOW_HINT_A := "Look for a way down and retrieve the ball."
@@ -2618,7 +2656,6 @@ const RELAY_ONLINE_SESSION_78B4A09B905D := "Finishing something in your room fir
 # Online chapter room status and errors — Status or error (can leave the room)
 const RELAY_ONLINE_SESSION_800EE194F524 := "Finishing your last room tap first. Try again in a moment."
 # Online chapter room status and errors — Status or error (can leave the room)
-const RELAY_ONLINE_SESSION_1BE2F671819A := "Your last turn is still being checked. Try again in a moment."
 # Online chapter room status and errors — Status or error (create room)
 const RELAY_ONLINE_SESSION_7805B3DE8AEB := "This chapter is not enabled by the service. Existing rooms and local practice are kept."
 # Online chapter room status and errors — Status or error (create room)
@@ -2647,7 +2684,6 @@ const RELAY_ONLINE_SESSION_A9B9B58DCC87 := "This is a room list that requires a 
 # Online chapter room status and errors — Status or error (can lobby mutate)
 const RELAY_ONLINE_SESSION_D8B61E4543F4 := "Online chapter creation and submissions are currently unavailable. Existing rooms and solo practice are kept."
 # Online chapter room status and errors — Status or error (can lobby mutate)
-const RELAY_ONLINE_SESSION_93A87697D639 := "The current room's save could not be read. Before starting or joining another room, reopen the same room."
 # Online chapter room status and errors — Status or error (can lobby mutate)
 # Online chapter room status and errors — Status or error (write index)
 const RELAY_ONLINE_SESSION_E491F4F0F93A := "Couldn't save this room on your phone. Free up some space and try again."
@@ -2658,7 +2694,6 @@ const RELAY_ROOM_COORDINATOR_D83FB37B5CFC := "Complete loading/recovery of ident
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
 const RELAY_ROOM_COORDINATOR_86B1462AD35E := "The identity should be prepared and the room should be valid."
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
-const RELAY_ROOM_COORDINATOR_244F104F48A5 := "Before changing rooms, verify the status of the saved submission."
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
 const RELAY_ROOM_COORDINATOR_51FA87EA6C7A := "Wait for the current room request."
 # Shared chapter rehearsal, room and save errors — Status or error (bind room)
@@ -3604,7 +3639,6 @@ const TEXT := {
 	"relay_online_session.edc8e84089ef": RELAY_ONLINE_SESSION_EDC8E84089EF,
 	"relay_online_session.78b4a09b905d": RELAY_ONLINE_SESSION_78B4A09B905D,
 	"relay_online_session.800ee194f524": RELAY_ONLINE_SESSION_800EE194F524,
-	"relay_online_session.1be2f671819a": RELAY_ONLINE_SESSION_1BE2F671819A,
 	"relay_online_session.7805b3de8aeb": RELAY_ONLINE_SESSION_7805B3DE8AEB,
 	"relay_online_session.8c3ac7311985": RELAY_ONLINE_SESSION_8C3AC7311985,
 	"relay_online_session.da1fb43c8998": RELAY_ONLINE_SESSION_DA1FB43C8998,
@@ -3618,12 +3652,10 @@ const TEXT := {
 	"relay_online_session.89150fd11b4c": RELAY_ONLINE_SESSION_89150FD11B4C,
 	"relay_online_session.a9b9b58dcc87": RELAY_ONLINE_SESSION_A9B9B58DCC87,
 	"relay_online_session.d8b61e4543f4": RELAY_ONLINE_SESSION_D8B61E4543F4,
-	"relay_online_session.93a87697d639": RELAY_ONLINE_SESSION_93A87697D639,
 	"relay_online_session.e491f4f0f93a": RELAY_ONLINE_SESSION_E491F4F0F93A,
 	"relay_online_session.9c59acb8fc3a": RELAY_ONLINE_SESSION_9C59ACB8FC3A,
 	"relay_room_coordinator.d83fb37b5cfc": RELAY_ROOM_COORDINATOR_D83FB37B5CFC,
 	"relay_room_coordinator.86b1462ad35e": RELAY_ROOM_COORDINATOR_86B1462AD35E,
-	"relay_room_coordinator.244f104f48a5": RELAY_ROOM_COORDINATOR_244F104F48A5,
 	"relay_room_coordinator.51fa87ea6c7a": RELAY_ROOM_COORDINATOR_51FA87EA6C7A,
 	"relay_room_coordinator.c4afe12fc876": RELAY_ROOM_COORDINATOR_C4AFE12FC876,
 	"relay_room_coordinator.604a0bacd534": RELAY_ROOM_COORDINATOR_604A0BACD534,
@@ -3891,7 +3923,7 @@ static func for_platform(android_text: String, ios_text: String) -> String:
 
 static func text(key: String) -> String:
 	assert(TEXT.has(key), "Unknown presentation copy key: " + key)
-	return str(TEXT.get(key, key))
+	return CastNames.fill(str(TEXT.get(key, key)))
 
 ## The editable line for a canonical value. solo: the player's partner is
 ## their own memory, so a line with a SOLO wording reads that instead. A value
@@ -3924,7 +3956,7 @@ static func _solo_lines() -> Dictionary:
 	if _solo_by_line.is_empty():
 		for key: String in TEXT:
 			# Two keys sharing one line would share its solo wording too.
-			if TEXT.has(key + SOLO): _solo_by_line[TEXT[key]] = TEXT[key + SOLO]
+			if TEXT.has(key + SOLO): _solo_by_line[text(key)] = text(key + SOLO)
 	return _solo_by_line
 
 # Ordered formatting tokens are part of the call-site contract.
@@ -4205,13 +4237,9 @@ const PIP_SCHOOL_STAGE_4_HINT_A := "Hold the plate so the plank stays down."
 const PIP_SCHOOL_STAGE_4_HINT_B := "Take the basket to Elder's bench."
 const PIP_SCHOOL_KEEPSAKE_NAME := "School bell"
 const PIP_SCHOOL_KEEPSAKE_ACTION := "Ring the bell"
-# Talks (presentation/level_talk.gd): the buttons and who is speaking. The words themselves are the level's data.
+# Talks (presentation/level_talk.gd): the buttons, and the name tags of the pips. The words themselves are the level's data.
 const TALK_SKIP := "Skip"
 const TALK_GO_ON := "Tap to continue"
-const TALK_ELDER := "Elder Cane"
-const TALK_OTTER := "Otter"
-const TALK_KEEPER := "Stamp keeper"
-const TALK_CRAB := "Crab"
 const TALK_ORANGE := "Orange pip"
 const TALK_BLUE := "Blue pip"
 const TALK_BOTH := "Both pips"

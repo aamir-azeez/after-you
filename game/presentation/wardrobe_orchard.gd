@@ -28,7 +28,7 @@ const ThemeRules = preload("res://presentation/control_theme.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 const PollenMoney = preload("res://services/pollen_money.gd")
-const Sprig = preload("res://presentation/pip_wear/sprig.gd")
+const ModelWear = preload("res://presentation/pip_wear/model_wear.gd")
 
 const FRUITS := "fruits"
 ## The plinth's cream and the ring of the picked card.
@@ -273,7 +273,7 @@ func _tile(entry: Dictionary) -> Control:
 	plinth.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	tile.add_child(plinth)
 	var leaf := Leaf.new()
-	leaf.colour = Sprig.COLOURS.get(str(entry.id), LEAF_LIGHT)
+	leaf.colour = ModelWear.tint(str(entry.id), LEAF_LIGHT)
 	plinth.add_child(leaf)
 	_ring(plinth, 16)
 	if bool(entry.owned):

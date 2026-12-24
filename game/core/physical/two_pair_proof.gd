@@ -10,6 +10,8 @@ const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const ChatLines = preload("res://core/physical/chat_lines.gd")
+const OpenControls = preload("res://core/physical/open_controls.gd")
+const PipContact = preload("res://core/physical/pip_contact.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
 const COMFORT_VERSION := 8
@@ -31,6 +33,8 @@ var _schema: int
 ## (runtime.gd handoff_world), by recording hash.
 var _replayed: Dictionary = {}
 var _worlds: Dictionary = {}
+## Pips bonk: the walks each of those turns had cut (runtime.gd walk_cuts), by recording hash.
+var _cuts: Dictionary = {}
 
 func _init(catalog: Script, factory: Script, version: int, schema: int = -1) -> void:
 	_catalog = catalog
@@ -67,6 +71,11 @@ func verify_recording(definition: Dictionary, record: Dictionary, checkpoint: Di
 ## replay with it. They keep each exact replay's result and hand-off world
 ## (memory_trace.gd): a turn checked once is not simulated again, and
 ## `simulate` forces the run when its world is wanted.
+## A result also says "outdated" when the record is whole (its own hash holds)
+## yet no longer plays as it was saved: it was made before its level changed
+## without new rules. Only a finished replay says so, and every check over such
+## a turn passes it on, so a caller can set the save or replay aside; a damaged,
+## foreign or unsupported record never is.
 func _verify_raw(definition: Dictionary, record: Dictionary, checkpoint: Dictionary, prior_a: Dictionary, chain: Array = [], simulate: bool = false) -> Dictionary:
 	var reason := recording_error(definition, record, checkpoint)
 	if not reason.is_empty(): return _invalid(reason)
@@ -84,7 +93,7 @@ func _verify_raw(definition: Dictionary, record: Dictionary, checkpoint: Diction
 			var kept := MemoryTrace.check(id) if not simulate else {}
 			if not kept.is_empty() and recording_hash(prior_a) == prior_a.recording_hash: return kept
 		var first_check := _replayed_turn(definition, prior_a, checkpoint, chain)
-		if not first_check.valid or not first_check.ready: return _invalid("The partner recording is not ready.")
+		if not first_check.valid or not first_check.ready: return _invalid("The partner recording is not ready.", first_check.get("outdated", false))
 		if open:
 			start = turn_start(definition, checkpoint, prior_a, chain)
 			if start.is_empty(): return _invalid("The partner recording is not ready.")
@@ -106,10 +115,10 @@ func _verify_raw(definition: Dictionary, record: Dictionary, checkpoint: Diction
 	# Runtime engines tick without building a snapshot each tick; the Lighthouse room's steps.
 	var lean: bool = simulation.has_method("_tick")
 	for input: Dictionary in expand_recording_inputs(record):
-		if simulation.finished: return _invalid("The recording continues after the turn ended.")
+		if simulation.finished: return _invalid("The recording continues after the turn ended.", true)
 		if lean: simulation._tick(input)
 		else: simulation.step(input)
-	if not Canonical.same(simulation.export_recording(), record): return _invalid("The recording did not replay exactly.")
+	if not Canonical.same(simulation.export_recording(), record): return _invalid("The recording did not replay exactly.", str(simulation.get("error")).is_empty())
 	var state: Dictionary = simulation.snapshot()
 	# A pass may not be the stage's last turn (its cap): that turn must finish the stage.
 	var ready: bool = state.can_commit if record.role == "a" else open and not state.complete and not bool(state.get("must_finish", false)) and int(record.duration_ticks) >= int(simulation.replay_ticks())
@@ -117,25 +126,34 @@ func _verify_raw(definition: Dictionary, record: Dictionary, checkpoint: Diction
 	if open:
 		var handoff: Dictionary = simulation.handoff_world()
 		_worlds[str(record.recording_hash)] = handoff
+		if PipContact.on(_version):
+			_cuts[str(record.recording_hash)] = simulation.walk_cuts()
+			result["cuts"] = simulation.walk_cuts()
 		MemoryTrace.keep(id, result, handoff)
 	return result
 
 ## Open turns: where the turn after `prior` (the stage's turns in `chain`
 ## before it) starts: {"world": the world prior handed off at its tick M,
-## "handoff_tick": H}, from this proof's or the kept worlds, or by checking
+## "handoff_tick": H, and where pips bonk "cuts": prior's walk_cuts}, from this proof's or the kept worlds, or by checking
 ## prior again (which plays the stage's turns once each on a miss); {} when
 ## prior never reached its hand-off or does not replay exactly.
 func turn_start(definition: Dictionary, checkpoint: Dictionary, prior: Dictionary, chain: Array) -> Dictionary:
 	var key := str(prior.get("recording_hash", ""))
 	var world: Dictionary = _worlds.get(key, {})
 	if world.is_empty(): world = MemoryTrace.world(MemoryTrace.key(_factory, _version, prior))
-	if world.is_empty():
+	var bonks := PipContact.on(_version)
+	if bonks and not world.is_empty() and not _cuts.has(key):
+		var kept := MemoryTrace.check(MemoryTrace.key(_factory, _version, prior))
+		if kept.has("cuts"): _cuts[key] = kept.cuts
+	if world.is_empty() or (bonks and not _cuts.has(key)):
 		var checked := _verify_raw(definition, prior, checkpoint, chain.back() if not chain.is_empty() else {}, chain.slice(0, maxi(0, chain.size() - 1)), true)
 		if not checked.valid: return {}
 		world = _worlds.get(key, {})
 	if world.is_empty() or Canonical.digest(world) != str(prior.get(OpenTurns.HANDOFF_HASH, "")): return {}
 	var lengths: Array = (chain + [prior]).map(func(each: Dictionary) -> int: return int(each.get("duration_ticks", 0)))
-	return {"world": world, "handoff_tick": OpenTurns.handoff_tick(lengths, chain.size() + 2)}
+	var start := {"world": world, "handoff_tick": OpenTurns.handoff_tick(lengths, chain.size() + 2)}
+	if bonks: start["cuts"] = _cuts[key]
+	return start
 
 ## _verify_raw once per recording hash in this proof (open turns chains).
 func _replayed_turn(definition: Dictionary, record: Dictionary, checkpoint: Dictionary, chain: Array) -> Dictionary:
@@ -198,7 +216,7 @@ func _level_version(definition: Dictionary) -> int:
 func _rules_fit(definition: Dictionary) -> bool:
 	var declared: Variant = definition.get("simulation_version")
 	var pinned := int(declared) if (declared is int or declared is float) and int(declared) >= FIRST_PINNED_VERSION else 0
-	return (_version == pinned if pinned > 0 else _version < FIRST_PINNED_VERSION) and Runtime.turn_limits_valid(definition, _version)
+	return (_version in OpenControls.played(pinned) if pinned > 0 else _version < FIRST_PINNED_VERSION) and Runtime.turn_limits_valid(definition, _version)
 
 func verify_checkpoint(definition: Dictionary, checkpoint: Dictionary) -> Dictionary:
 	if not _catalog.known(definition): return _invalid("Unknown chapter definition.")
@@ -254,7 +272,7 @@ func _verify_pair(definition: Dictionary, previous: Dictionary, first: Dictionar
 func _verify_turns(definition: Dictionary, previous: Dictionary, turns: Array) -> Dictionary:
 	if turns.size() < 2 or turns[0].get("role") != "a" or turns.slice(1).any(func(turn: Dictionary) -> bool: return turn.get("role") != "b") or (turns.size() > 2 and not OpenTurns.rules(_version)): return _invalid("A stage needs both turns in order.")
 	var check := _verify_raw(definition, turns[-1], previous, turns[-2], turns.slice(0, turns.size() - 2))
-	if not check.valid or not check.get("snapshot", {}).get("complete", false): return _invalid("The pair has not completed this stage.")
+	if not check.valid or not check.get("snapshot", {}).get("complete", false): return _invalid("The pair has not completed this stage.", check.get("outdated", false))
 	return check
 
 ## `passes`: open turns only, the stage's turns between `first` and `second`.
@@ -293,5 +311,5 @@ func _integer(value: Variant) -> bool:
 func _hash(value: Variant) -> bool:
 	return RecordingPrimitives.is_hash(value)
 
-func _invalid(reason: String) -> Dictionary:
-	return {"valid":false,"error":reason}
+func _invalid(reason: String, outdated: bool = false) -> Dictionary:
+	return {"valid":false,"error":reason,"outdated":true} if outdated else {"valid":false,"error":reason}

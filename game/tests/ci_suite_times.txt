@@ -286,6 +286,8 @@ online_scenarios_edges_2 49.8
 online_scenarios_leaves 45
 online_scenarios_more 48.2
 online_scenarios_restarts 49
+online_scenarios_unsent 37
+online_scenarios_unsent_2 43
 online_staged_open 41
 online_unlocks 16.6
 open_controls 5.8

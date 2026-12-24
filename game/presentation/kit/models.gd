@@ -30,7 +30,7 @@ const MISSING := Color.MAGENTA
 
 ## path -> {part: {"xform": Transform3D in the model's space, "slots": {slot: ArrayMesh}}}
 static var _models: Dictionary = {}
-## [path, part, colour key] -> painted ArrayMesh
+## [path, part, slots, colour key] -> painted ArrayMesh
 static var _painted: Dictionary = {}
 
 ## A part's resting transform in the model (where Blender placed its origin).
@@ -68,6 +68,18 @@ static func still(path: String, part: String, colors: Dictionary, parent: Node3D
 	parent.add_child(node)
 	return node
 
+## A part of one slot as a single leaf straight under parent, at `at`: a lens the
+## piece names and lights (Parts.glow swaps its material).
+static func leaf(path: String, part: String, colors: Dictionary, parent: Node3D, at: Vector3) -> MeshInstance3D:
+	var held := still(path, part, colors, parent, false)
+	var found := held.get_child(0) as MeshInstance3D
+	held.remove_child(found)
+	parent.remove_child(held)
+	held.free()
+	found.position = at
+	parent.add_child(found)
+	return found
+
 ## A moving part under parent: one mesh, every slot's colour on its vertices.
 static func moving(path: String, part: String, colors: Dictionary, parent: Node3D, keep := true) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
@@ -86,7 +98,7 @@ static func painted(path: String, part: String, colors: Dictionary) -> ArrayMesh
 		if colors.has(slot) and colors[slot] == null: slot_meshes.erase(slot)
 	var tints: Array = []
 	for slot: String in slot_meshes: tints.append(_color(colors, slot, path, part, true))
-	var key := [path, part, tints]
+	var key := [path, part, slot_meshes.keys(), tints]
 	var kept: ArrayMesh = _painted.get(key)
 	if kept != null: return kept
 	var tool := SurfaceTool.new()

@@ -298,7 +298,7 @@ const WRITES := {
 	"res://services/typed_chat.gd": [4, "keyed: a message carries its client id and a report its idempotency_key; the age answer keeps the first answer and ready sets a state"],
 	"res://services/pollen_client.gd": [2, "unkeyed: each claim names its room and recording, which pay once"],
 	"res://services/redo_client.gd": [3, "keyed: fork and redo; Cancel request withdraws its own request by source, which repeats safely"],
-	"res://services/relay_online_session.gd": [2, "keyed: room create and duel rooms; the Photos switch PUT sets a state"],
+	"res://services/relay_online_session.gd": [3, "keyed: room create and duel rooms, a saved turn sent again; the Photos switch PUT sets a state"],
 	"res://services/relay_room_coordinator.gd": [4, "keyed: turns and stage moves; open turns copies (want, send back, ack) are keyed by recording hash and repeat safely"],
 	"res://services/replay_transfer.gd": [2, "unkeyed: ack and restore name their manifest"],
 	"res://services/safety_client.gd": [6, "keyed: reports; terms, room block, Friends row block, unblock and a public duel unblock set a state"],
@@ -327,6 +327,8 @@ const LEADERBOARD_ICON_SURFACES := {
 	"res://presentation/duels/duel_ghost_page.gd": "each chapter's Top 10 button",
 	"res://presentation/duels/duel_race_picker.gd": "the top 10 picker's heading",
 	"res://presentation/whats_new_kit.gd": "What's new highlights about the board (icon podium)",
+	"res://presentation/room_actions.gd": "a finished room's Leaderboards row",
+	"res://presentation/duels/duel_result_page.gd": "the result's Leaderboards button, top right",
 }
 
 ## (m) The one path to a duel lane's time and dots, and the screens that show one.
@@ -482,6 +484,7 @@ const PIECE_BUILDERS := {
 	"res://presentation/wishing_well_scenery.gd": "lays the way out of the well as the shared rope deck and taut bridge pieces along its sloped climb (island_world lays level crossings only), registered with the world crossings",
 	"res://presentation/cooperative_world.gd": "builds every pad, lever, selector and pulley post in the style its piece resolves to",
 	"res://presentation/island_world.gd": "builds every island world's pads from its family's layout in the style each resolves to (_build_pad), every goal in the style it resolves to (_build_goal), and its crossings as the bridge kit draws them (_build_crossings)",
+	"res://presentation/keepsakes/rolling_rail.gd": "builds nothing: paints its coaster car the pulley's red",
 	"res://presentation/keepsakes/home_bridges.gd": "lays Home's bridges as the shared rope deck and taut bridge pieces (one rule for the level's gap and every keepsake isle)",
 	"res://presentation/kit/new_pieces.gd": "builds the new pieces' decks, moving platforms, rope ladders and swings (rules 20) in the styles they resolve to, for cooperative_world",
 	"res://presentation/kit/prop_rules.gd": "builds nothing: reads how wide each pad and goal style is drawn (drawn_radius), so the level checker keeps pieces apart as drawn",

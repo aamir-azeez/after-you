@@ -66,7 +66,7 @@ const DATA := {
 	"home_keepsake": {
 		"builder": "res://presentation/keepsakes/lighthouse.gd",
 		"island": "journey_left",
-		"slot": [-1.6, 2.4],
+		"slot": [-1.6, 4.4],
 		"copy": {
 			"name": PlayerCopy.KEEPSAKE_LIGHTHOUSE_NAME,
 			"action": PlayerCopy.KEEPSAKE_LIGHTHOUSE_ACTION,

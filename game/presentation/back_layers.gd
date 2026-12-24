@@ -45,7 +45,8 @@ static func close_top(page: Node) -> bool:
 	return true
 
 ## The topmost layer open in `page` as it draws: the highest canvas layer, then the later in the tree.
-## `over`: also what another part of the app opened on a canvas layer over the page.
+## `over`: also what another part of the app opened on a canvas layer over the page, on the same screen
+## (a canvas layer only draws over what shares its viewport).
 static func top(page: Node, over: bool = false) -> Node:
 	var found: Node = null
 	var highest := 0
@@ -53,7 +54,7 @@ static func top(page: Node, over: bool = false) -> Node:
 	for layer: Node in page.get_tree().get_nodes_in_group(GROUP):
 		if layer.is_queued_for_deletion() or not _shown(layer): continue
 		var drawn := _canvas_layer(layer)
-		if not page.is_ancestor_of(layer) and not (over and layer != page and drawn > _canvas_layer(page)): continue
+		if not page.is_ancestor_of(layer) and not (over and layer != page and layer.get_viewport() == page.get_viewport() and drawn > _canvas_layer(page)): continue
 		if found == null or drawn >= highest:
 			found = layer
 			highest = drawn

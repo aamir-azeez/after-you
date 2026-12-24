@@ -372,6 +372,8 @@ func _build_well() -> void:
 	_bucket_rope = w.mesh_node(Primitives.box_mesh(Vector3(0.024, 1.0, 0.024)), ROPE, Vector3(pad.x, _bucket_rope_top, pad.z), well)
 	_bucket_rope.name = "BucketRope"
 	_place_bucket()
+	ContactShadows.raised(_windlass)
+	ContactShadows.raised(well)
 
 ## The way out's foot stands on a small stone landing flush with the well floor, at the
 ## deck's starting height and as wide as the deck, so its two near posts have ground
@@ -497,6 +499,7 @@ func _build_winch_house() -> void:
 	w.mesh_node(roof, TIMBER, at + Vector3(0, 1.07, 0), house)
 	var wheel: MeshInstance3D = w.ring(0.36, TIMBER, at + Vector3(-0.26, 0.62, 0.30), house)
 	wheel.rotation.z = PI / 2.0
+	ContactShadows.raised(house)
 
 ## The x ranges (m) the folding stairs hang over, a little wider than their steps.
 func _stair_spans() -> Array:
@@ -546,6 +549,7 @@ func build_obstacle(obstacle: Dictionary) -> bool:
 	var width := float(r[2] - r[0]) / 100.0
 	var depth := float(r[3] - r[1]) / 100.0
 	var surface := str(obstacle.surface_id)
+	var first: int = w.terrain.get_child_count()
 	if surface == "cliff":
 		# Standing stones: the visible footprint is the collision rectangle.
 		w.box(Vector3(width, 0.08, depth - 0.01), STONE_DARK, at + Vector3(0, 0.04, 0), w.terrain)
@@ -554,13 +558,9 @@ func build_obstacle(obstacle: Dictionary) -> bool:
 			var stone: MeshInstance3D = w.box(Vector3(width * 0.9, 0.72 + 0.12 * float(index % 2), 0.32), STONE_LIGHT, Vector3(at.x, at.y + 0.38, z), w.terrain)
 			stone.rotation.y = 0.08 * (1 if index % 2 == 0 else -1)
 	elif surface.begins_with("garden"):
-		w.box(Vector3(width - 0.01, 0.18, depth - 0.01), SOIL, at + Vector3(0, 0.09, 0), w.terrain)
-		for x in range(int(r[0]) + 16, int(r[2]), 32):
-			for z in range(int(r[1]) + 16, int(r[3]), 32):
-				var tuft: MeshInstance3D = w.sphere(0.14, GRASS.lightened(0.12), Vector3(float(x) / 100.0, at.y + 0.24, float(z) / 100.0), w.terrain)
-				tuft.scale = Vector3(0.9, 0.7, 0.9)
-		w.sphere(0.06, Color("f1c27d"), at + Vector3(0.08, 0.36, 0.05), w.terrain)
-		w.sphere(0.05, Color("e9a3a0"), at + Vector3(-0.1, 0.34, -0.1), w.terrain)
+		# The shared raised bed, on the obstacle's rectangle.
+		Props.planter_box(w.terrain, at, width - 0.01, depth - 0.01, 0.2)
+		Props.plant_bed(w.terrain, at + Vector3(0, 0.185, 0), width - 0.13, depth - 0.13)
 	elif surface == "tower":
 		# A rope drum lying across the wall-walk, its ends a centimetre
 		# inside the tier's face.
@@ -570,6 +570,7 @@ func build_obstacle(obstacle: Dictionary) -> bool:
 			var band: MeshInstance3D = w.cylinder(minf(width, 0.6) * 0.5 + 0.015, 0.05, ROPE, at + Vector3(0, minf(width, 0.6) * 0.5, offset * depth), w.terrain)
 			band.rotation.x = PI / 2.0
 	else: return false
+	w._stands(first, at)
 	return true
 
 func build_stair(stair: Dictionary) -> void:
@@ -780,6 +781,7 @@ func _dress() -> void:
 	var bank_x := float(int(cliff_rect[0]) + int(cliff_rect[2])) / 200.0
 	w.box(Vector3(float(bank_cm) / 100.0, 0.30, 0.42), STONE, Vector3(bank_x, cliff + 0.15, -2.29), props)
 	w.box(Vector3(float(bank_cm - 2) / 100.0, 0.05, 0.40), MOSS, Vector3(bank_x, cliff + 0.32, -2.29), props)
+	ContactShadows.ground(props, Rect2(bank_x - float(bank_cm - 2) / 200.0, -2.49, float(bank_cm - 2) / 100.0, 0.40), cliff + 0.345, true)
 	for x: float in [-10.6, -6.4, -2.2, 2.0, 5.6, 9.2]:
 		if x - 0.5 < west or _on_stone(x, -2.36, 0.5): continue
 		_kit_prop({"kind": "tree", "size": 0.9 + 0.12 * absf(sin(x))}, Vector3(x, cliff + 0.32, -2.36), props)

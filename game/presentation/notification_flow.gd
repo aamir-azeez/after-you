@@ -251,6 +251,7 @@ func hosting_view_ready(_events: Array) -> void:
 
 ## True when a tapped alert may change the screen now.
 func route_safe(route: Dictionary) -> bool:
+	host.let_turn_go(str(route.get("room_id", "")))
 	# Home for monthly Pollen; never from the lobby, whose own Back closes it.
 	if route.get("kind") == TurnNotifications.POLLEN_KIND: return host.mode != RelayLobbyFlow.MODE_LOBBY and _can_leave(false) and host.turn_notifications.accepts(route)
 	if route.get("kind") in [TurnNotifications.MATCH_KIND, TurnNotifications.GAVE_UP_KIND, TurnNotifications.LEFT_KIND]: return _can_leave(false) and host.turn_notifications.accepts(route)
@@ -266,13 +267,20 @@ func _can_leave(friends_ok: bool) -> bool:
 	if not host._relay_identity().ready: return false
 	if host.relay_session != null:
 		if host.relay_session.busy() or not host.relay_session.can_leave(): return false
-		if host.relay_session.coordinator != null and not host.relay_session.coordinator.draft().is_empty(): return false
+		if host.relay_session.turn_in_play(): return false
 	return true
 
 ## A line from the open Friends screen. Its news needs no View: the row it
 ## names is on the page.
 func friends_notice(text: String, news: bool) -> void:
-	if is_instance_valid(host.toast): host.toast.post(text, Toast.FRIENDS_ICON if news else null)
+	if not is_instance_valid(host.toast): return
+	# A line that is no news answers a tap on Friends, so it shows at once.
+	if news: host.toast.post(text, Toast.FRIENDS_ICON)
+	else: host.toast.say(text)
+
+## A friends read nobody asked for failed: it waits its turn.
+func friends_poll_failed(text: String) -> void:
+	host.toast.post(text)
 
 ## Friends news that arrived on another screen, a room included: the pop-up
 ## offers View (it waits its turn behind any line showing, presentation/toast.gd).
@@ -641,13 +649,17 @@ func _match_toast(route: Dictionary) -> void:
 func _decline_match(mode: String, target_id: String) -> void:
 	if target_id.is_empty() or not mode in QueueClient.MODES: return
 	var kept := _match_queue()
-	for item: Dictionary in kept.entries(mode):
-		var found: Dictionary = item.get("match", {})
-		if item.state != "matched" or not target_id in [str(found.get("room_id", "")), str(found.get("duel_id", ""))]: continue
-		var answer: Dictionary = await kept.leave(mode, str(item.entry_id))
-		if not answer.get("ok", false): host._toast(PlayerCopy.QUEUE_MATCHING if str(answer.get("code", "")) == "queue_matching" else PlayerCopy.QUEUE_FAILED)
-		elif answer.get("refunded", false): host._toast(PlayerCopy.QUEUE_REFUND)
-		return
+	var item: Dictionary = kept.matched(mode, target_id)
+	# Nothing reads the queue inside a room, so the alert's match may not be kept yet.
+	if item.is_empty():
+		var read: Dictionary = await kept.read(mode)
+		item = kept.matched(mode, target_id)
+		if item.is_empty():
+			host._toast(PlayerCopy.QUEUE_MATCH_GONE if read.get("ok", false) else PlayerCopy.QUEUE_FAILED)
+			return
+	var answer: Dictionary = await kept.leave(mode, str(item.entry_id))
+	if not answer.get("ok", false): host._toast(PlayerCopy.QUEUE_MATCHING if str(answer.get("code", "")) == "queue_matching" else PlayerCopy.QUEUE_FAILED)
+	elif answer.get("refunded", false): host._toast(PlayerCopy.QUEUE_REFUND)
 
 func _play_match_from_room(route: Dictionary) -> void:
 	if _route_busy or not is_instance_valid(host.relay_child): return

@@ -36,6 +36,9 @@ class LinkMain:
 	func _toast(text: String) -> void:
 		toasts.append(text)
 		super._toast(text)
+	func _news(text: String) -> void:
+		toasts.append(text)
+		super._news(text)
 	func _new_relay_session() -> RefCounted:
 		var session := super._new_relay_session()
 		session._store = preload("res://tests/test_relay_online.gd").MemoryStore.new()

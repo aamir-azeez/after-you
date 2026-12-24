@@ -76,6 +76,10 @@ func _init(main: Node = null) -> void:
 	host = main
 
 ## Builds Friends once Main's entry checks have passed and the hub has gone.
+## Whether Back from Friends goes Home (else to the rooms page).
+func returns_home() -> bool:
+	return _return_home
+
 func open(from_home: bool, overview_host: bool = false) -> void:
 	_return_home = from_home
 	var client: RefCounted = host._friends_client(true)
@@ -102,6 +106,7 @@ func open(from_home: bool, overview_host: bool = false) -> void:
 	screen.hosting_view_ready.connect(hosting_view_ready.emit)
 	screen.room_shared.connect(host.room_sharing.send_owed_alert)
 	screen.notice.connect(host.notification_flow.friends_notice)
+	screen.poll_failed.connect(host.notification_flow.friends_poll_failed)
 	screen.shareable_room = shareable
 	screen.room_title = title
 	screen.shared_room_title = _shared_room_title
@@ -128,6 +133,9 @@ func _block_friend(row: Dictionary) -> String:
 	if await safety.block_friend(row): return ""
 	return safety.last_error if not safety.last_error.is_empty() else "Friends unavailable"
 
+## The board open over a finish card (open_leaderboard_over).
+var _board_over: CanvasLayer
+
 ## Reads the server's capabilities when this session has not yet.
 func _offer_leaderboards(page: CanvasLayer) -> void:
 	host.ensure_relay_session()
@@ -142,6 +150,34 @@ func _offer_leaderboards(page: CanvasLayer) -> void:
 ## celebration's View board.
 func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	if not is_open() or host.application_backgrounded: return
+	var board := _leaderboard_page(chapter_key)
+	if from_home: board.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
+	board.watch_requested.connect(func(parts: Array, chapter_key: String, reactions: Dictionary) -> void: _watch_replay(board, parts, chapter_key, reactions))
+	screen.open_overlay(board)
+
+## The one way a finish card (a room's end card, a duel's result) opens its level's board over itself; Back
+## returns to that card as it is. Its runs don't play from here: the replay viewer takes the whole screen.
+## Null, with the reason said, when boards are off or the phone is offline; null too while one is already up.
+func open_leaderboard_over(over: Node, chapter_key: String) -> CanvasLayer:
+	if is_instance_valid(_board_over) and not _board_over.is_queued_for_deletion(): return null
+	if not host._leaderboards_offered():
+		OfflineHold.say_reason(PlayerCopy.REFUSED_UNAVAILABLE)
+		return null
+	if OfflineHold.refuse(): return null
+	var board := _leaderboard_page(chapter_key)
+	board.watching = false
+	# The level just played is listed and open, whatever this phone owns (a friend's Full Journey room).
+	var shown: Callable = board.chapter_filter
+	board.chapter_filter = func(key: String) -> bool: return key == chapter_key or bool(shown.call(key))
+	board.chapter_locked = func(key: String) -> bool: return key != chapter_key and _chapter_locked(key)
+	over.add_child(board)
+	# Above the duel pages, under a player's overview.
+	board.layer = 65
+	_board_over = board
+	return board
+
+## The leaderboard screen wired to this player, not yet shown.
+func _leaderboard_page(chapter_key: String) -> CanvasLayer:
 	var board = LazyScripts.fetch(LEADERBOARD_SCREEN_PATH).new()
 	board.chapter_key = chapter_key
 	board.reduced_motion = bool(host.saves.data.settings.get("reduced_motion", false))
@@ -153,9 +189,7 @@ func open_leaderboards(chapter_key: String, from_home: bool = false) -> void:
 	board.chapter_locked = _chapter_locked
 	board.view_player = func(key: String, row: Dictionary, slot: int) -> void: show_board_player(board, key, row, slot)
 	board.notice.connect(host.notification_flow.friends_notice)
-	if from_home: board.closed.connect(func() -> void: if is_open(): screen.close.call_deferred())
-	board.watch_requested.connect(func(parts: Array, chapter_key: String, reactions: Dictionary) -> void: _watch_replay(board, parts, chapter_key, reactions))
-	screen.open_overlay(board)
+	return board
 
 ## Whether the player has not unlocked the chapter: the level browser's check (Journey's entries).
 func _chapter_locked(key: String) -> bool:
@@ -313,8 +347,8 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 	_profile_page = page
 	return page
 
-## Friend requests this session sent from an overview, by ref: the page opens again reading Request sent, also for a
-## stranger whose request their own list hides.
+## Friend requests this session sent from an overview, by ref: the page opens again reading Request sent for a player
+## whose id this phone does not have (request_out).
 var _asked_refs: Dictionary = {}
 
 ## The one Add friend of every overview (hidden on your own, Friends for a friend, Request sent while one is out), whichever
@@ -323,11 +357,19 @@ var _asked_refs: Dictionary = {}
 ## ref for a top 10 or room player the server resolves. A refusal answers the reason line the page shows as a toast.
 func _wire_add_friend(page, ref: String, known_id: String, seat_report: Dictionary) -> void:
 	var by_id := Typed.valid_id(known_id)
-	page.request_sent = _asked_refs.has(ref) or (by_id and _link_status(known_id) == "outgoing")
+	page.request_sent = request_out(known_id if by_id else "", _asked_refs.has(ref))
 	page.add_friend = func() -> String:
 		var line := await _send_friend_request(ref, known_id if by_id else "", seat_report)
 		if line.is_empty(): _asked_refs[ref] = true
 		return line
+
+## Whether a request to player `id` is out, for every Add friend button. The friends list says so once it is read, so a
+## request cancelled, declined or since accepted and undone offers Add friend again; `asked` (this session sent one)
+## stands in only while there is no list or no id.
+func request_out(id: String, asked: bool) -> bool:
+	var client: RefCounted = host._friends_client(false)
+	if id.is_empty() or client == null or client.view().is_empty(): return asked
+	return _link_status(id) == "outgoing"
 
 ## "" once Add friend for the player `ref` names went, else the words for why not.
 func _send_friend_request(ref: String, id: String, seat_report: Dictionary) -> String:
@@ -439,10 +481,12 @@ func can_report_seat(seat_report: Dictionary) -> bool:
 func _report_friend(page: CanvasLayer, friend: String, seat_report: Dictionary = {}) -> void:
 	if is_instance_valid(_safety_page) and not _safety_page.is_queued_for_deletion(): return
 	if not is_instance_valid(page) or not page.is_inside_tree() or host.application_backgrounded: return
-	var target := {"name": page.shown_name(), "client": Safety.new(host.api, host._relay_identity)}
+	var target := {"name": page.shown_name(), "hide": page.given_name(), "client": Safety.new(host.api, host._relay_identity)}
 	if seat_report.is_empty(): target["friend"] = friend
 	else: target["seat"] = seat_report
-	_safety_page = ReportPopup.open(page, target, host._toast)
+	_safety_page = ReportPopup.open(page, target, func(line: String) -> void:
+		if is_instance_valid(page): page.refresh_name()
+		host._toast(line))
 	page.hold_modal(_safety_page.modal)
 
 ## A leaderboard run's replay in the shared replay viewer, full screen as Replays
