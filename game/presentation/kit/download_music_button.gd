@@ -90,6 +90,10 @@ func _follow_bar() -> void:
 	_bar.status.visible = false
 
 func _process(_delta: float) -> void:
+	# Godot can switch _process on as the button enters the tree, before any bar exists (the set_process(false) in _init does not hold).
+	if not downloading():
+		set_process(false)
+		return
 	_follow_bar()
 
 func _tapped() -> void:
