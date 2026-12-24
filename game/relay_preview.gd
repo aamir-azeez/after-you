@@ -3801,7 +3801,7 @@ func _service_world_cover() -> void:
 func frame_demand() -> String:
 	if _world_building: return Frames.LOADING
 	if mode == "loading": return Frames.ACTIVE
-	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning"]: return Frames.ACTIVE
+	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", EndingFlow.MODE]: return Frames.ACTIVE
 	return Frames.CALM
 
 
