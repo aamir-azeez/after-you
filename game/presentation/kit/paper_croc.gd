@@ -108,20 +108,14 @@ func _body() -> Array:
 	return shapes
 
 func _head() -> Array:
-	var shapes: Array = []
-	for index in range(5):
-		var x := -1.9 + 0.95 * float(index)
-		var y := 4.05 - absf(x) * 0.42
-		shapes.append([GREEN_DARK, Paper.points([x - 0.32, y - 0.5, x + 0.32, y - 0.5, x, y + 0.36])])
-	shapes += [[GREEN, Paper.oval(0, 2.9, 2.3, 1.25, 0.0, 28)], [GREEN, Paper.oval(-1.05, 3.95, 0.80, 0.86)], [GREEN, Paper.oval(1.05, 3.95, 0.80, 0.86)],
+	return [[GREEN, Paper.oval(0, 2.9, 2.3, 1.25, 0.0, 28)], [GREEN, Paper.oval(-1.05, 3.95, 0.80, 0.86)], [GREEN, Paper.oval(1.05, 3.95, 0.80, 0.86)],
 		[TOOTH, Paper.oval(-1.05, 4.05, 0.57, 0.61), true], [TOOTH, Paper.oval(1.05, 4.05, 0.57, 0.61), true],
 		# Brows that tip up in the middle: he would rather be anywhere else.
 		[GREEN_DARK, Paper.points([-1.72, 4.62, -1.66, 4.76, -0.62, 5.06, -0.60, 4.90])], [GREEN_DARK, Paper.points([1.72, 4.62, 0.60, 4.90, 0.62, 5.06, 1.66, 4.76])],
 		[Color("9fd4ec"), Paper.points([2.0, 4.42, 1.86, 4.14, 1.90, 3.98, 2.0, 3.92, 2.10, 3.98, 2.14, 4.14])]]
-	return shapes
 
 func _mouth() -> Array:
-	return [[MOUTH, Paper.card(-2.1, 0.9, 2.1, 3.0, 0.4)], [TONGUE, Paper.oval(0, 1.35, 1.25, 0.55, 0.0, 24), true], [Color("dd7780"), Paper.card(-0.04, 1.2, 0.04, 1.75, 0.04), true]]
+	return [[MOUTH, Paper.card(-2.1, 0.9, 2.1, 2.62, 0.3)], [TONGUE, Paper.oval(0, 1.35, 1.25, 0.55, 0.0, 24), true], [Color("dd7780"), Paper.card(-0.04, 1.2, 0.04, 1.75, 0.04), true]]
 
 static func _tooth_at(index: int) -> float: return -2.0 + 4.0 * (float(index) + 0.5) / 7.0
 

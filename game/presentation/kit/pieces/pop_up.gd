@@ -116,13 +116,14 @@ static func _picture(style: String, wide: float, tall: float) -> Array:
 				[YELLOW, Paper.oval(0.0, -tall * 0.35, 0.05, 0.05), true]]
 		"pop_brush":
 			# Bristles up, the handle running down into the page.
-			var found: Array = [[CORAL, Paper.points([-0.20, -tall - 0.05, 0.20, -tall - 0.05, 0.17, -tall * 0.55, 0.30, -0.62, -0.30, -0.62, -0.17, -tall * 0.55])],
-				[CORAL, Paper.card(-h * 0.94, -0.70, h * 0.94, -0.38, 0.14)], [Color("ff9d86"), Paper.card(-0.07, -tall, 0.07, -0.95, 0.07), true]]
-			var tufts := maxi(4, roundi(wide / 0.26))
+			var found: Array = [[CORAL, Paper.points([-0.05, -tall - 0.05, 0.25, -tall - 0.05, 0.27, -tall * 0.80, 0.10, -0.98, 0.26, -0.80, -0.26, -0.80, -0.14, -0.98, 0.02, -tall * 0.80])],
+				[CORAL, Paper.card(-h * 0.92, -0.86, h * 0.92, -0.70, 0.07)], [YELLOW, Paper.points([0.03, -tall, 0.18, -tall, 0.20, -tall * 0.84, 0.09, -tall * 0.72, 0.03, -tall * 0.74, 0.08, -tall * 0.84]), true]]
+			var tufts := maxi(5, roundi(wide / 0.22))
 			for index in range(tufts):
 				var x := lerpf(-h * 0.86, h * 0.86, (float(index) + 0.5) / float(tufts))
-				var thick := h * 0.86 / float(tufts) * 0.86
-				found.append([BLUE if index % 2 else Color("f7fbff"), Paper.points([x - thick, -0.40, x + thick, -0.40, x + thick * 1.05, -0.05, x - thick * 1.05, -0.05])])
+				var thick := h * 0.86 / float(tufts)
+				found.append([[Color("f7fbff"), BLUE, Color("9ed9c3")][index % 3], Paper.points([x - thick * 0.62, -0.72, x + thick * 0.62, -0.72, x + thick * 1.02, -0.05, x - thick * 1.02, -0.05])])
+				found.append([Color("d5e4ee"), Paper.points([x - 0.012, -0.70, x + 0.012, -0.70, x + 0.012, -0.12, x - 0.012, -0.12]), true])
 			return found
 		"pop_paste":
 			# The tube stands on its cap; the deck is the folded end.
@@ -141,7 +142,7 @@ static func _picture(style: String, wide: float, tall: float) -> Array:
 			var body := Color("f6c958") if gold else Color("fffaf0")
 			var dim := Color("dda83a") if gold else Color("e9dfca")
 			var neck := -minf(1.05, tall * 0.48)
-			return [[GUM, Paper.points([-h * 0.99, -tall - 0.05, h * 0.99, -tall - 0.05, h * 0.99, neck - 0.30, h * 0.60, neck - 0.16, 0.0, neck - 0.34, -h * 0.60, neck - 0.16, -h * 0.99, neck - 0.30])],
+			return [[GUM, Paper.points([-h * 0.99, -tall - 0.05, h * 0.99, -tall - 0.05, h * 0.99, neck - 0.30, h * 0.60, neck - 0.10, 0.0, neck - 0.02, -h * 0.60, neck - 0.10, -h * 0.99, neck - 0.30])],
 				[body, Paper.points([-h * 0.95, -0.03, h * 0.95, -0.03, h * 0.97, neck * 0.55, h * 0.80, neck - 0.12, h * 0.52, neck - 0.52, h * 0.30, neck - 0.20, 0.0, neck - 0.10, -h * 0.30, neck - 0.20, -h * 0.52, neck - 0.52, -h * 0.80, neck - 0.12, -h * 0.97, neck * 0.55])],
 				[dim, Paper.points([-h * 0.70, -0.20, -h * 0.58, -0.20, -h * 0.62, neck * 0.80, -h * 0.76, neck * 0.80]), true], [Color("fbbcc1"), Paper.oval(-h * 0.5, -tall * 0.86, 0.10, 0.05), true], [Color("fbbcc1"), Paper.oval(h * 0.55, -tall * 0.74, 0.12, 0.05), true]]
 	return []
