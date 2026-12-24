@@ -28,6 +28,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       dish on a timber cradle, nothing over it (a pip stands in it). Held
 ##       (something heavy in it), it sinks down its cradle.
 ##
+##   a space set's kind (content/space/sets.gd "pad"): the board with that model beside it, which works while it is held.
+##
 ## Pressed, the part that sinks (a board or a dish) dips DIP further and
 ## springs back to its held place (Motion.arrival), unless the call was
 ## immediate (a seek, a retry, reduced motion). A board's top stays above the
@@ -46,6 +48,8 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Squircle = preload("res://presentation/kit/squircle.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const Sets = preload("res://content/space/sets.gd")
+const SetWorks = preload("res://presentation/kit/pieces/set_works.gd")
 const STYLES := ["board", "crank_board", "crank", "pan", "bellows"]
 ## The bellows' model, its slot colours, how far it squashes and how far its rod tilts while held.
 const BELLOWS_MODEL := "res://assets/models/lamp_feeder.glb"
@@ -113,6 +117,8 @@ var faced := false
 var _bellows: Node3D
 var _rod: Node3D
 var _held := false
+## A space set's model beside the board (kit/pieces/set_works.gd).
+var _works: RefCounted
 ## Whether the drum follows wind() and not the held pad.
 var _driven := false
 ## How many turns a driven crank makes while its bridge pulls taut.
@@ -180,7 +186,7 @@ static func build(pad_style: String, at: Vector3, radius_m: float, parent: Node3
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/pad.gd").new()
 	var heavy := bool(options.get("heavy", false))
 	var made := pad_style if pad_style in BALL_STYLES else "woven_mat"
-	piece._make(made if heavy else (pad_style if pad_style in STYLES else DEFAULT_STYLE), at, radius_m, parent, options, heavy)
+	piece._make(made if heavy else (pad_style if pad_style in STYLES or Sets.fits("pad", pad_style) else DEFAULT_STYLE), at, radius_m, parent, options, heavy)
 	return piece
 
 func set_held(on: bool, immediate: bool = false) -> void:
@@ -192,6 +198,7 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	_dish.position.y = -(PAN_SINK if style == "pan" else BOARD_SINK) if on and style not in BALL_STYLES else 0.0
 	if _drum != null and style == "gate_board": _drum.position.y = Parts.SLUICE_SHUT + (GATE_LIFT if on else 0.0)
 	elif _drum != null and not _driven: _drum.rotation.x = PI * 0.5 if on else 0.0
+	if _works != null: _works.set_on(on, immediate)
 	if _bellows != null:
 		_bellows.scale.y = BELLOWS_SQUASH if on else 1.0
 		_rod.rotation.x = BELLOWS_ROD_TILT if on else 0.0
@@ -272,10 +279,15 @@ func spin(angle: float) -> void:
 	if _drum != null: _drum.rotation.x = angle
 
 func moving() -> bool:
-	return _arriving()
+	return _arriving() or (_works != null and _works.moving())
 
 func advance(delta: float) -> void:
 	_dip(_arrival_step(delta))
+	if _works != null: _works.advance(delta)
+
+## Whether what stands beside the board shows by itself what the board moves, so no pipe is drawn.
+func shows_link() -> bool:
+	return _works != null
 
 func _dip(offset: float) -> void:
 	_dish.position.y = _dip_rest + offset
@@ -288,6 +300,7 @@ func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = [rim, _dish]
 	if _drum != null: parts.append(_drum)
 	if _bellows != null: parts.append_array([_bellows, _rod])
+	if _works != null: parts.append_array(_works.parts())
 	return parts
 
 func _make(pad_style: String, at_point: Vector3, radius_m: float, parent: Node3D, options: Dictionary, heavy: bool) -> void:
@@ -305,6 +318,7 @@ func _make(pad_style: String, at_point: Vector3, radius_m: float, parent: Node3D
 	elif pad_style == "bellows": _make_bellows(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
 	elif options.has("squircle"): _make_squircle_board(options.squircle, color)
 	else: _make_board(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
+	if Sets.fits("pad", pad_style): _works = SetWorks.new(pad_style, Sets.row(pad_style).pad.beside, root)
 	_rim_rest = rim.position.y
 	# The planks (or the dish) draw as one batch under the part that sinks.
 	StaticBatch.fold(_dish, [self])

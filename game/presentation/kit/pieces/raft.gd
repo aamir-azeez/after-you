@@ -10,12 +10,16 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       corner away from the floors its stops lie beside, so the rope runs
 ##       down the raft's far side, never across where pips step on and off.
 ##
+##   a space set's kind (content/space/sets.gd "lift"): that model, on wheels of its own, with no rope or mast.
+##
 ## The raft (`root`) stands at the stop the snapshot opens and eases there
 ## from where it is at RATE, the live pip riding it (the simulation moves the
 ## pip at once; the spirit follows). Every stop has the same size, so one raft
 ## fits them all. It drifts OVER past a stop as it arrives and settles back
 ## (Motion.arrival), then rests exactly on the stop.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const Sets = preload("res://content/space/sets.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const STYLES := ["logs"]
 const Models = preload("res://presentation/kit/models.gd")
 const MooringPost = preload("res://presentation/kit/mooring_post.gd")
@@ -63,7 +67,7 @@ var _time := 0.0
 ## `shores`: for each stop, the way (x, z) from it to the floors it lies beside.
 static func build(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Node3D, wheels: Array[Vector3] = [], shores: Array[Vector2] = []) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/raft.gd").new()
-	piece._make(raft_style if raft_style in STYLES else "logs", stops, size, parent, wheels, shores)
+	piece._make(raft_style if raft_style in STYLES or Sets.fits("raft", raft_style) else "logs", stops, size, parent, wheels, shores)
 	return piece
 
 ## Shows the raft at stop `index`: eased there, or at once.
@@ -116,6 +120,11 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	_hull = size
 	_root("Raft_" + raft_style, stops[0], parent, false)
 	anchor = root
+	if Sets.fits("raft", raft_style):
+		var made: Array = Sets.row(raft_style).lift
+		SpaceSet.build(root, {"kind": raft_style, "whole": true}, 1.0, true)
+		root.scale = Vector3(size.x / float(made[0]), 1.0, size.y / float(made[1]))
+		return
 	# The log raft model (built 1.0 by 0.8 m, logs along x), stretched to the
 	# stop with its logs along the stop's long side.
 	var across_x := size.x <= size.y

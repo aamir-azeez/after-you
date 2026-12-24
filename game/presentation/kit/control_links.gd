@@ -346,6 +346,12 @@ static func shown_by(world: Node3D) -> Array:
 	# A world that draws a control's answer on the crossing itself (a lamp's colour
 	# on the doorway's own lantern) names those pairs in shown_links().
 	if world != null and world.has_method(&"shown_links"): found.append_array(world.call(&"shown_links"))
+	# A board or lever whose own signal or barrier (kit/pieces/set_works.gd) shows what it moves.
+	for held: String in ["pad_pieces", "_lever_pieces"]:
+		var own: Variant = world.get(held) if world != null else null
+		if own is Dictionary:
+			for id: Variant in own:
+				if own[id] != null and own[id].has_method(&"shows_link") and own[id].shows_link(): found.append([str(id), ""])
 	# What moves because the water level changes needs no link: the water is the
 	# visible cause. A control that sets a body's level (its selector) has none
 	# drawn to what that level floats, sinks or covers.

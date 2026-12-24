@@ -1,26 +1,28 @@
 extends RefCounted
-## Space level 4, The Night Train: one railway line from west to east, and the train on it is the stairs.
+## Space level 4, Lost Luggage: an airport's luggage train runs on one line from west to east, and it is the stairs.
 ##
 ##   platform (0)          quay one (265)      signal box (270)     quay two (265)      low quay (0)  ring post (265)
-##   ==home==>  ........... ==one==> ........... ==box==|barrier ..... ==two==> ......... ==ring==>
+##   ==home==>  ........... ==one==> ........... ==box==|barrier ..... ==two==> ......... ==ring==>  the plane
 ##
-## The train runs east while anyone stands on a signal and rolls back west when nobody does. Its wagons go up like
-## steps: flat wagon 0, van 90, coach 180. A jump rises 100, so only the coach's roof reaches a quay.
-##   1 One pip holds the signal, the other climbs the wagons and jumps off the roof, then sends the train for the first.
-##   2 A barrier stops the train under the signal box. Its lever lets the train go, without whoever pulled it, so they
+## The train runs east while anyone stands on a paddle board and rolls back west when nobody does. Its cars go up like
+## steps: flat cart 0, cage cart 90, tall box 180. A jump rises 100, so only the box's roof reaches a dock.
+##   1 One pip stands on the board, the other climbs the carts and jumps off the roof, then sends the train for the first.
+##   2 A striped arm stops the train at the booth. Its lever lets the train go, without whoever pulled it, so they
 ##     drop onto it as it goes by again.
-##   3 Hands that carry can't jump, so the mail sack is thrown: over to the low quay, then up to the high one. The
-##     train is the way up after it, for as long as the friend stands on the signal.
+##   3 Hands that carry can't jump, so the yellow suitcase is thrown: over to the low dock, then up to the high one. The
+##     train is the way up after it, for as long as the friend stands on the board.
 const Kit = preload("res://content/space/kit.gd")
-const TITLE := "The Night Train"
-const SUMMARY := "The last train of the night, and you are the crew."
-const COMPLETION := "The night train is running again."
+const Set = preload("res://content/space/set_04.gd")
+const TITLE := "Lost Luggage"
+const SUMMARY := "One yellow suitcase missed its plane. Go and get it."
+const COMPLETION := "Nothing to declare."
 const STAGES := {
-	"all-aboard": {"title": "All Aboard", "hint_a": "The train goes while someone stands on the signal.", "hint_b": "Only the tallest roof is high enough for the quay."},
-	"hop-off": {"title": "Hop Off Between Stops", "hint_a": "The train stops at the barrier. The lever is up in the signal box.", "hint_b": "A train that went past once will come past again."},
-	"the-mail": {"title": "The Mail", "hint_a": "No jumping with the sack. Throw it.", "hint_b": "The train is your stairs, as long as it stays."},
+	"all-aboard": {"title": "Ride on the Luggage", "hint_a": "The train goes while somebody stands on a board.", "hint_b": "Only the tall box is high enough for the dock."},
+	"hop-off": {"title": "Off at the Barrier", "hint_a": "The lever for the striped arm is up by the booth.", "hint_b": "Missed the train? It will be back."},
+	"the-mail": {"title": "The Yellow Suitcase", "hint_a": "You can't jump with a suitcase. You can throw it.", "hint_b": "The box is your way up, while somebody stands on a board."},
 }
-const PIECES := {}
+const PIECES := {"flat": "04_cart_flat", "van": "04_cart_cage", "coach": "04_cart_box", "cab": "04_tug_cab", "boiler": "04_tug_nose",
+	"signal-home": "04_paddle_post", "signal-one": "04_paddle_post", "signal-two": "04_paddle_post", "signal-ring": "04_paddle_post", "barrier": "04_barrier", "sack": "04_suitcase_sock"}
 ## Off a friend's head on the tug's bonnet the first dock is in reach: no hint says so.
 const BOOSTS := ["quay-one"]
 const QUAY := 265
@@ -30,8 +32,8 @@ const CARS := {"flat": [190, 0, 0], "van": [190, 90, 200], "coach": [190, 180, 4
 const TRACK := [-200, -40]
 ## Where the train's tail stands at each stop.
 const STOPS := {"home": 0, "one": 720, "box": 1630, "two": 2640, "ring": 4230}
-## As fast as a pip walks.
-const PACE := 240
+## A little faster than a pip walks.
+const PACE := 300
 
 ## The train on a stage: every car a platform with the same stops, {stop: when}.
 static func _train(stops: Dictionary) -> Array:
@@ -84,24 +86,40 @@ static func source() -> Dictionary:
 
 const ROUTE := {
 	"all-aboard": {"turns": [
-		[["walk", [560, 200]], ["wait", 60], ["walk", [-150, 40]], ["wait", 200], ["walk", [-90, 160]], ["wait", 10]],
-		[["walk", [150, 0]], ["walk", [150, -120]], ["jump", [260, -120], "van-home"], ["jump", [470, -120], "coach-home"], ["until_x", 1130], ["jump", [1200, -300], "quay-one"], ["walk", [1500, -260]], ["wait", 370], ["walk", [1318, -440]], ["wait", 10]],
-		[["walk", [780, 100]], ["wait", 20], ["walk", [780, -120]], ["jump", [980, -120], "van-one"], ["jump", [1190, -120], "coach-one"], ["jump", [1240, -300], "quay-one"], ["walk", [1265, -440]]],
+		[["walk", [400, 215]], ["wait", 55], ["walk", [-150, 40]], ["wait", 140], ["walk", [-90, 160]], ["wait", 10]],
+		[["walk", [150, 0]], ["walk", [150, -120]], ["jump", [260, -120], "van-home"], ["jump", [470, -120], "coach-home"], ["until_x", 1130], ["jump", [1200, -300], "quay-one"], ["walk", [1500, -260]], ["wait", 330], ["walk", [1318, -440]], ["wait", 10]],
+		[["walk", [780, 100]], ["walk", [780, -120]], ["jump", [980, -120], "van-one"], ["jump", [1190, -120], "coach-one"], ["jump", [1240, -300], "quay-one"], ["walk", [1265, -440]], ["wait", 60]],
 	]},
 	"hop-off": {"turns": [
-		[["walk", [1440, -330]], ["wait", 60], ["walk", [1500, -260]], ["wait", 210], ["walk", [1440, -330]], ["wait", 130], ["walk", [1500, -260]], ["wait", 290], ["walk", [1440, -330]], ["wait", 10]],
+		[["walk", [1400, -240]], ["wait", 60], ["walk", [1500, -260]], ["wait", 150], ["walk", [1400, -240]], ["wait", 100], ["walk", [1500, -260]], ["wait", 230], ["walk", [1400, -240]], ["wait", 10]],
 		[["walk", [1250, -225]], ["walk", [1250, -120]], ["until_x", 2140], ["jump", [2180, -300], "signal-box"], ["walk", [2435, -290]], ["tap"], ["walk", [2300, -225]], ["until_deck", "flat", 1000], ["until_deck", "coach", 1800], ["walk", [2300, -120]], ["until_deck", "flat", 2620], ["wait", 10], ["jump", [3150, -300], "quay-two"],
-			["walk", [3420, -330]], ["until_deck", "flat", 725], ["wait", 45], ["walk", [3510, -260]], ["wait", 290], ["walk", [3115, -440]], ["wait", 10]],
+			["walk", [3420, -240]], ["until_deck", "flat", 725], ["wait", 45], ["walk", [3510, -260]], ["wait", 210], ["walk", [3115, -440]], ["wait", 10]],
 		[["walk", [1250, -225]], ["until_deck", "flat", 740], ["wait", 10], ["walk", [1250, -120]], ["until_deck", "flat", 2620], ["wait", 10], ["jump", [3150, -300], "quay-two"], ["walk", [3168, -440]], ["wait", 60]],
 	]},
 	"the-mail": {"turns": [
-		[["walk", [3300, -400]], ["tap"], ["walk", [3530, -400]], ["tap"], ["wait", 30], ["walk", [3510, -260]], ["wait", 540], ["walk", [3440, -330]], ["wait", 10]],
-		[["walk", [3140, -225]], ["walk", [3140, -120]], ["until_deck", "flat", 4210], ["wait", 10], ["walk", [4700, 60]], ["walk", [4400, 185]], ["tap"], ["walk", [4680, 230]], ["tap"], ["walk", [4600, 0]], ["jump", [4560, -120], "van-ring"], ["jump", [4680, -120], "coach-ring"], ["jump", [4700, -300], "ring-post"], ["walk", [4760, -385]], ["tap"], ["walk", [4992, -330]], ["tap"], ["walk", [4960, -250]], ["until_deck", "flat", 2660], ["wait", 45], ["walk", [5210, -260]], ["wait", 270], ["walk", [5068, -440]], ["wait", 10]],
+		[["walk", [3300, -400]], ["tap"], ["walk", [3530, -400]], ["tap"], ["wait", 30], ["walk", [3510, -260]], ["wait", 440], ["walk", [3420, -250]], ["wait", 10]],
+		[["walk", [3140, -225]], ["walk", [3140, -120]], ["until_deck", "flat", 4210], ["wait", 10], ["walk", [4700, 60]], ["walk", [4400, 185]], ["tap"], ["walk", [4680, 230]], ["tap"], ["walk", [4600, 0]], ["jump", [4560, -120], "van-ring"], ["jump", [4680, -120], "coach-ring"], ["jump", [4700, -300], "ring-post"], ["walk", [4760, -385]], ["tap"], ["walk", [4992, -330]], ["tap"], ["walk", [4960, -250]], ["until_deck", "flat", 2660], ["wait", 45], ["walk", [5210, -260]], ["wait", 200], ["walk", [5068, -440]], ["wait", 10]],
 		[["walk", [3140, -225]], ["until_deck", "flat", 2660], ["wait", 10], ["walk", [3140, -120]], ["until_deck", "flat", 4210], ["wait", 10], ["jump", [4700, -300], "ring-post"], ["walk", [5015, -440]], ["wait", 60]],
 	]},
 }
 
 static var DATA := Kit.dressing({
-	"look": "ringed_giant", "ground": {"*": "moon_dock"},
-	"props": {"*": []},
+	"look": "aurora", "ground": {"*": "moon_dock", "platform": "moon_dust", "low-quay": "moon_dust"}, "goal": "04_scale",
+	"props": {"*": [
+		# The check-in floor: cases nobody has come for, and the board that says so.
+		{"kind": "04_arrivals", "at": [-190, 180], "surface": "platform", "rot": 62}, {"kind": "04_bags", "at": [20, 285], "surface": "platform"}, {"kind": "04_bag", "at": [95, 295], "surface": "platform", "variant": 1, "color": "63b0a8"},
+		{"kind": "04_goose", "at": [420, 270], "surface": "platform", "rot": -30}, {"kind": "04_bags", "at": [560, 290], "surface": "platform", "color": "7fa3b8", "rot": 8}, {"kind": "04_cone", "at": [820, 20], "surface": "platform"}, {"kind": "04_cone", "at": [820, 290], "surface": "platform"},
+		{"kind": "04_bags", "at": [1080, -500], "surface": "quay-one"}, {"kind": "04_cone", "at": [1050, -240], "surface": "quay-one"}, {"kind": "04_bag", "at": [1480, -510], "surface": "quay-one", "variant": 2, "color": "d96f5c"},
+		{"kind": "04_booth", "at": [2300, -380], "surface": "signal-box", "size": 0.8}, {"kind": "04_bag", "at": [2110, -400], "surface": "signal-box", "variant": 0}, {"kind": "04_goose", "at": [2420, -400], "surface": "signal-box", "rot": 20},
+		{"kind": "04_bags", "at": [3440, -515], "surface": "quay-two", "color": "63b0a8"}, {"kind": "04_cone", "at": [3085, -240], "surface": "quay-two"},
+		{"kind": "04_net", "at": [4400, 200], "surface": "low-quay"}, {"kind": "04_bags", "at": [4280, 270], "surface": "low-quay"}, {"kind": "04_goose", "at": [4800, 60], "surface": "low-quay", "rot": -60}, {"kind": "04_cone", "at": [4810, 280], "surface": "low-quay"},
+		{"kind": "04_net", "at": [4760, -400], "surface": "ring-post"}, {"kind": "04_bags", "at": [4620, -510], "surface": "ring-post", "color": "7fa3b8"}, {"kind": "04_cone", "at": [5240, -500], "surface": "ring-post"},
+	]},
+	"space": {"drift": [
+		{"props": [{"kind": "04_track", "at": [0, 0]}], "at": [26.4, -0.55, -1.2], "bob": 0.0, "turn": 0.0},
+		{"props": [{"kind": "04_plane_open", "at": [0, 0], "size": 2.8}], "at": [58.4, -1.9, -1.2], "bob": 0.05, "turn": 0.0},
+		{"props": [{"kind": "04_bag", "at": [0, 0], "variant": 0}], "at": [9.4, 1.4, 1.4]}, {"props": [{"kind": "04_bag", "at": [0, 0], "variant": 2, "color": "63b0a8"}], "at": [18.0, 0.8, 0.6]},
+		{"props": [{"kind": "04_ring", "at": [0, 0]}], "at": [27.6, 1.2, 0.4]}, {"props": [{"kind": "04_bag", "at": [0, 0], "variant": 1, "color": "d96f5c"}], "at": [38.6, 1.6, 0.6]},
+	]},
+	"far": {"landmark": {"model": Set.MODEL, "parts": ["plane"], "colors": Set.COLORS, "at": [0.42, 0.2], "size": 0.16, "haze": 0.45, "stages": {"hop-off": {"size": 0.26, "haze": 0.3}, "the-mail": {"size": 0.3, "at": [1.4, 0.3]}}}},
 })

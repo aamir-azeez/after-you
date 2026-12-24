@@ -18,6 +18,9 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       the pump handle comes down and the lantern glows, let go it goes dark.
 ##       The world clears the fog round a lit one (kit/fog.gd).
 ##
+##   a space set's kind (content/space/sets.gd "lever"): the plain lever with that model beside it, which works while
+##       it is pulled (a barrier's arm goes up).
+##
 ## A handle style's anchor is its tilting pivot (the knob at journey_world
 ## KNOB); a machine's is a fixed point anchor_lift() over its spot. Every
 ## style stands within REACH every way, inside the circle a solid hand
@@ -31,6 +34,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## overshoot alone, and no frame allocates.
 
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const Sets = preload("res://content/space/sets.gd")
+const SetWorks = preload("res://presentation/kit/pieces/set_works.gd")
 ## Styles that tilt a handle, and machines that move their own parts.
 const HANDLES := ["plain", "brass"]
 const Models = preload("res://presentation/kit/models.gd")
@@ -90,12 +95,15 @@ var _hawse: MeshInstance3D
 var _bolt: Node3D
 var _glass: MeshInstance3D
 var _pump: Node3D
+## A space set's model beside the lever (kit/pieces/set_works.gd).
+var _works: RefCounted
 
 ## A lever in `style` on the spot `at` (parent space) under `parent`, shown let
 ## go. `options`: "owner" ("p0"/"p1") colours its knob. An unknown style is plain.
 static func build(lever_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/lever.gd").new()
 	piece._make(lever_style if lever_style in HANDLES + MACHINES else "plain", at, parent, Parts.owner_color(str(options.get("owner", "p0"))))
+	if Sets.fits("lever", lever_style): piece._works = SetWorks.new(lever_style, Sets.row(lever_style).lever.beside, piece.root)
 	return piece
 
 ## Shows the lever pulled or let go: eased from here, or at once.
@@ -103,6 +111,7 @@ func set_pulled(pulled: bool, immediate: bool = false) -> void:
 	var target := 1.0 if pulled else 0.0
 	var thrown := target != _target
 	_target = target
+	if _works != null: _works.set_on(pulled, immediate)
 	if thrown or immediate:
 		_stop_arrival()
 		_over = 0.0
@@ -124,10 +133,15 @@ func set_mirror(side: float) -> void:
 	if style in HANDLES: _pose()
 
 func moving() -> bool:
-	return _shown != _target or _arriving()
+	return _shown != _target or _arriving() or (_works != null and _works.moving())
+
+## Whether what stands beside the lever shows by itself what it moves, so no pipe is drawn.
+func shows_link() -> bool:
+	return _works != null
 
 func advance(delta: float) -> void:
 	if not moving(): return
+	if _works != null: _works.advance(delta)
 	if _shown != _target:
 		_shown = move_toward(_shown, _target, maxf(delta, 0.0) / PULL_SECONDS)
 		if _shown == _target: _arrive(MACHINE_OVER if _target > 0.5 else -MACHINE_OVER)
@@ -152,6 +166,7 @@ func moving_parts() -> Array[Node3D]:
 		"bolt": parts.append(_bolt)
 		"lantern": parts.append_array([_glass, _pump])
 		_: parts.append(anchor)
+	if _works != null: parts.append_array(_works.parts())
 	return parts
 
 ## A winch's chain leaves the coil wound on its drum, which turns in place about its axle.

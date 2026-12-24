@@ -10,6 +10,9 @@ const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Sets = preload("res://content/space/sets.gd")
 const BITS := "res://assets/models/space_bits.glb"
+## Metas of a part its piece turns (a row's "works", kit/pieces/set_works.gd) and of where it rests.
+const WORKS := "set_works"
+const WORKS_REST := "set_works_rest"
 
 const LAMP := {"color": Color("ffe3a0"), "glow": Color("f2a94e"), "energy": 0.9}
 ## Every slot of the space models (space_bits.glb, space_far.glb) and its usual colour.
@@ -21,7 +24,7 @@ const COLORS := {
 	"iron": Color("6c6a7d"), "dark": Color("4a4060"), "eye": Color("3b3330"), "soil": Color("7d6079"), "puff": Color("fff6e6"), "fur": Color("cdb9d8"), "glass": Color("c5ecf0"),
 }
 
-## kind -> "half": half its footprint (x, z) and its height, m at size 1; "parts": [{"part", "at" [x, y, z], "size", "rot", "how"}]
+## kind -> "half": half its footprint (x, z) and its height, m at size 1; "parts": [{"part", "at" [x, y, z], "size", "rot" (degrees round y, or [x, y, z]), "how"}]
 ## (a plain string is a still part at the foot); "tint": the slot "color" paints; "foot": the share of the footprint on the floor.
 const KINDS := {
 	"moon_tree": {"half": Vector3(0.58, 0.55, 1.62), "tint": "leaf", "variants": [["moon_tree_a"], ["moon_tree_b"]]},
@@ -79,7 +82,9 @@ static func build(root: Node3D, spec: Dictionary, s: float, lit: bool) -> void:
 	var model: String = own.MODEL if own != null else BITS
 	var salt := absf(float(spec.get("at", [0, 0])[0]) * 0.7 + float(spec.get("at", [0, 0])[1]) * 0.31)
 	var colors := COLORS.duplicate()
-	if own != null: colors.merge(own.COLORS, true)
+	if own != null:
+		colors.merge(own.COLORS, true)
+		colors.merge(found.get("colors", {}), true)
 	if not lit: colors["lamp"] = (LAMP.color as Color).darkened(0.25)
 	if spec.has("color") and found.has("tint"): colors[str(found.tint)] = Color(str(spec.color))
 	for slot: String in spec.get("colors", {}): colors[slot] = Color(str(spec.colors[slot]))
@@ -104,17 +109,21 @@ static func _part(model: String, root: Node3D, entry: Dictionary, colors: Dictio
 	var how: Dictionary = entry.get("how", {})
 	# A part that moves is one painted mesh; one with a glow or under glass keeps its own look, so it stays a still part in a node of its own.
 	var glows := entry.has("glass") or Models.slots(model, str(entry.part)).any(func(slot: String) -> bool: return colors[slot] is Dictionary)
-	var node: Node3D = Models.still(model, str(entry.part), colors, root) if glows or not (own_node or not how.is_empty()) else Models.moving(model, str(entry.part), colors, root)
+	var node: Node3D = Models.still(model, str(entry.part), colors, root) if glows or not (own_node or entry.has("works") or not how.is_empty()) else Models.moving(model, str(entry.part), colors, root)
 	if entry.has("glass"):
 		for leaf: MeshInstance3D in node.get_children(): leaf.material_override = _glass()
 	var at: Array = entry.get("at", [0, 0, 0])
 	var k := s * float(entry.get("size", 1.0))
 	node.position = Vector3(at[0], at[1], at[2]) * s + node.position * k
-	node.rotation.y = deg_to_rad(float(entry.get("rot", 0)))
+	var rot: Variant = entry.get("rot", 0)
+	node.rotation_degrees = Vector3(rot[0], rot[1], rot[2]) if rot is Array else Vector3(0, float(rot), 0)
 	node.scale = Vector3(-k if entry.has("flip") else k, k, k)
 	for name: String in entry.get("kids", {}):
 		var kid: Node3D = _part(model, node, entry.kids[name], colors, 1.0, salt, true)
 		kid.name = name
+	if entry.has("works"):
+		node.set_meta(WORKS, entry.works)
+		node.set_meta(WORKS_REST, node.transform)
 	if not how.is_empty():
 		var kept := how.duplicate()
 		kept["phase"] = float(how.get("phase", 0.0)) + fmod(salt, 9.0)

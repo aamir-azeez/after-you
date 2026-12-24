@@ -10,12 +10,14 @@ extends RefCounted
 ##   static var DATA := Kit.dressing({...})  its scenery (content/space/kit.gd)
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
 ##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
+##   const ENDING                       (optional) its ending scene, a file under content/endings
 ##   const WORLD, THUMBNAIL             (optional) its own world or picture
 ##
 ## They are offered only when content/chapters/space.gd is released, as the test build makes it. The editor (tests and
 ## tools) opens them by key all the same; a player's build never loads one.
 const SWITCH = preload("res://content/chapters/space.gd")
 const Kit = preload("res://content/space/kit.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
@@ -74,7 +76,7 @@ static func descriptor(key: String) -> Dictionary:
 		"copy": {"title": _own(key, "TITLE", ""), "summary": _own(key, "SUMMARY", ""), "completion": _own(key, "COMPLETION", "")},
 		"stage_copy": _own(key, "STAGES", {}), "piece_styles": _own(key, "PIECES", {}).duplicate(),
 		"thumbnail": _own(key, "THUMBNAIL", "res://assets/chapter_thumbnails/space.png"),
-		"dressing": FILE % slot, "server": {"flag": "", "max_branches": 7},
+		"dressing": FILE % slot, "ending": _own(key, "ENDING", ""), "server": {"flag": "", "max_branches": 7},
 		"letter": {"stamp": "daisy", "address": [_own(key, "TITLE", ""), "Space"], "postmark": "Space", "signoff": PlayerCopy.LETTER_SEE_YOU_SOON},
 	}
 
@@ -108,8 +110,21 @@ static func _definition(key: String) -> Dictionary:
 	var level := PiecesRules.pin(StageBlocks.expand(made), caps)
 	level["gravity"] = gravity
 	var data: Dictionary = file(key).DATA
-	for stage: Dictionary in level.stages: stage["scenery"] = Solid.scenery(Kit.standing(data, str(stage.id)) + _rock_posts(level, stage, _own(key, "PIECES", {})))
+	for stage: Dictionary in level.stages: stage["scenery"] = Solid.scenery(Kit.standing(data, str(stage.id)) + _rock_posts(level, stage, _own(key, "PIECES", {})) + _signals(stage, _own(key, "PIECES", {})))
 	return level
+
+## What stands beside a board or a lever drawn by the level's set (content/space/sets.gd "pad", "lever").
+static func _signals(stage: Dictionary, pieces: Dictionary) -> Array:
+	var found: Array = []
+	for slot: Array in [["pad", stage.get("pressure_pads", [])], ["lever", stage.get("levers", [])]]:
+		for piece: Dictionary in slot[1]:
+			var kind := str(pieces.get(str(piece.id), ""))
+			if not Sets.fits(slot[0], kind): continue
+			var beside: Array = Sets.row(kind)[slot[0]].beside
+			var spec := {"kind": kind, "surface": str(piece.surface_id), "at": [int(piece.position_cm[0]) + roundi(float(beside[0]) * 100.0), int(piece.position_cm[1]) + roundi(float(beside[1]) * 100.0)]}
+			spec["solid"] = Kit.solid(spec)
+			if not spec.solid.is_empty(): found.append(spec)
+	return found
 
 static func _rock_posts(level: Dictionary, stage: Dictionary, pieces: Dictionary) -> Array:
 	var found: Array = []
