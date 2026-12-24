@@ -304,7 +304,7 @@ class HeldEnding extends EndingFlow:
 func _claimed_before_ending() -> void:
 	var app := _open(Registry.RELAY, _seeded("end-claim"))
 	var claimed: Array = []
-	app.solo_finished = func(level: String, _finish: String) -> void: claimed.append(level)
+	app.solo_finished = func(level: String, _finish: String, _fish: Dictionary) -> void: claimed.append(level)
 	app.ending_flow = HeldEnding.new(app)
 	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
 		_check(app.journey.accept_recording(_fixture(name)), "Claim fixture accepts " + name)
