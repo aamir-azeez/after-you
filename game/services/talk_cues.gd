@@ -6,9 +6,10 @@ extends RefCounted
 ##   {"choice", "options": [{"text", "leads_to": [lines]}]}, the replies to the line before it; {"picture"}: a note for the art;
 ##   "cues": {trigger: what sets it off}, by default the trigger itself: "on" (below), "stage": only in that stage, "turn": only on
 ##   that turn of the stage, "after": seconds (for "still"), "before": an event that makes a "still" line pointless once it has
-##   happened, "while": "at_goal" (the live pip stands at the lit goal), a true flag of the snapshot or an action on offer
-##   ("action:take"), "hook": what to ask the game for (presentation/level_talk.gd HOOKS) before line "hook_at" (the first),
-##   "needs_answer": that line is said only when it came back with something, "leaves": the reply that leaves the level.
+##   happened, "while": "at_goal" (the live pip stands at the lit goal), a true flag of the snapshot, a pad held ("pad:<id>") or an action on
+##   offer ("action:take"), "hook": what to ask the game for (presentation/level_talk.gd HOOKS) before line "hook_at" (the first),
+##   "points": the control shown with it ("stick", "action" or "finish", presentation/chapter_controls.gd point_at), on its own
+##   when the scene has no lines, "needs_answer": that line is said only when it came back with something, "leaves": the reply that leaves the level.
 ## read() turns that into lines, each whole with its "id", its "replies" (services/talk_run.gd) and, on a scene's first, its cue;
 ## every page is a line of its own: one tap each in a full talk, one bubble after another in play ("then").
 ## `on` is "open" (the full talk before the level's very first turn), "done" (the full talk after its ending), "turn" (a live
@@ -54,6 +55,7 @@ static func script_lines(level: Dictionary) -> Array:
 		var cue := {"on": trigger}
 		cue.merge(level.get("cues", {}).get(trigger, {}), true)
 		var said := _said_lines(scene.lines, trigger, str(cue.get("leaves", "")))
+		if said.is_empty() and cue.has("points"): said = [{"id": trigger, "text": ""}]
 		if said.is_empty(): continue
 		if cue.has("hook"):
 			var asks: Dictionary = said[int(cue.get("hook_at", 0))]
@@ -175,6 +177,7 @@ func step(state: Dictionary) -> void:
 
 func _holds(what: String, state: Dictionary) -> bool:
 	if what == "at_goal": return at_goal.is_valid() and bool(at_goal.call())
+	if what.begins_with("pad:"): return bool(_pads.get(what.trim_prefix("pad:"), false))
 	return "action:" + _offered == what if what.begins_with("action:") else bool(state.get(what, false))
 
 func _happened(event: String) -> void:

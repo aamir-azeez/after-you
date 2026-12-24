@@ -21,14 +21,16 @@
    "stage": "first-walk",
    "turn": 1,
    "after": 2.0,
-   "before": "walked"
+   "before": "walked",
+   "points": "stick"
   },
   "idle_orange_in_ring_once": {
    "on": "still",
    "stage": "first-walk",
    "turn": 1,
    "after": 1.5,
-   "while": "at_goal"
+   "while": "at_goal",
+   "points": "finish"
   },
   "first_blue_turn_starts": {
    "on": "turn",
@@ -57,7 +59,8 @@
    "stage": "hands-full",
    "after": 3.0,
    "before": "item_taken:basket",
-   "while": "action:take"
+   "while": "action:take",
+   "points": "action"
   },
   "first_basket_picked_up": {
    "on": "item_taken:basket",
@@ -65,7 +68,8 @@
   },
   "first_reach_throw_mark_carrying_basket": {
    "on": "action:throw",
-   "stage": "hands-full"
+   "stage": "hands-full",
+   "points": "action"
   },
   "first_basket_lands": {
    "on": "item_landed:basket",
@@ -103,6 +107,27 @@
    "on": "floor:yard",
    "stage": "hold-the-plank",
    "turn": 2
+  },
+  "still_on_the_board": {
+   "on": "still",
+   "stage": "hold-the-plank",
+   "after": 3.0,
+   "while": "pad:near-plate",
+   "points": "finish"
+  },
+  "still_on_the_far_board": {
+   "on": "still",
+   "stage": "hold-the-plank",
+   "after": 3.0,
+   "while": "pad:far-plate",
+   "points": "finish"
+  },
+  "still_on_the_last_board": {
+   "on": "still",
+   "stage": "the-school-bell",
+   "after": 3.0,
+   "while": "pad:path-plate",
+   "points": "finish"
   }
  },
  "scenes": [
@@ -194,7 +219,7 @@
          "place": "panel",
          "text": [
           "How to be in two places at once.",
-          "I've never managed it. Some days I can barely do one."
+          "And not to lick the bell. We've had trouble."
          ]
         }
        ],
@@ -204,11 +229,27 @@
        "leads_to": [
         {
          "speaker": "elder",
+         "mood": "surprised",
+         "place": "panel",
+         "text": [
+          "TORTOISE.",
+          "Are you an onion?"
+         ]
+        },
+        {
+         "speaker": "orange",
+         "mood": "surprised",
+         "place": "panel",
+         "text": [
+          "No!"
+         ]
+        },
+        {
+         "speaker": "elder",
          "mood": "normal",
          "place": "panel",
          "text": [
-          "Tortoise. Turtles swim.",
-          "People are always hoping I'm the other one."
+          "Well, then."
          ]
         }
        ],
@@ -245,7 +286,7 @@
       "Drag to walk, {name}."
      ],
      "text_without_name": [
-      "Drag to walk. I'm good at watching."
+      "Drag to walk. That way. No, THAT way."
      ]
     }
    ]
@@ -258,7 +299,7 @@
      "mood": "normal",
      "place": "bubble",
      "text": [
-      "Tap Finish. I love that word."
+      "Tap Finish. Quick, before you sneeze."
      ]
     }
    ]
@@ -281,6 +322,22 @@
      "text": [
       "Is that how you walk?"
      ]
+    },
+    {
+     "speaker": "orange",
+     "mood": "sad",
+     "place": "bubble",
+     "text": [
+      "Why? How do YOU walk?"
+     ]
+    },
+    {
+     "speaker": "blue",
+     "mood": "normal",
+     "place": "bubble",
+     "text": [
+      "On purpose."
+     ]
     }
    ]
   },
@@ -292,7 +349,7 @@
      "mood": "thinking",
      "place": "bubble",
      "text": [
-      "Stand on that board a moment. I would."
+      "Stand on that board. It's mostly safe."
      ]
     }
    ]
@@ -331,6 +388,14 @@
      "text": [
       "I'll be very quick."
      ]
+    },
+    {
+     "speaker": "orange",
+     "mood": "surprised",
+     "place": "bubble",
+     "text": [
+      "It MOVED."
+     ]
     }
    ]
   },
@@ -365,10 +430,10 @@
    "lines": [
     {
      "speaker": "elder",
-     "mood": "normal",
+     "mood": "surprised",
      "place": "bubble",
      "text": [
-      "Try the action button. I never have."
+      "Action button. Quick, it's leaking."
      ]
     }
    ]
@@ -425,10 +490,10 @@
    "lines": [
     {
      "speaker": "elder",
-     "mood": "surprised",
+     "mood": "normal",
      "place": "bubble",
      "text": [
-      "Never mind. I've had wetter lunches."
+      "Good. It needed a wash."
      ]
     }
    ]
@@ -613,12 +678,206 @@
     },
     {
      "speaker": "blue",
+     "mood": "thinking",
+     "place": "panel",
+     "variants": {
+      "cheery": [
+       "Have you got a list? Ooh, can I hold the list?"
+      ],
+      "curious": [
+       "Who've you asked? Have you asked the bell?"
+      ],
+      "calm": [
+       "All right, sir. Who did you blame first?"
+      ],
+      "grumbly": [
+       "Somebody always looks guilty. Who looks guilty?"
+      ]
+     }
+    },
+    {
+     "speaker": "elder",
+     "mood": "thinking",
+     "place": "panel",
+     "text": [
+      "Well. For a whole week I was sure it was the goat."
+     ]
+    },
+    {
+     "speaker": "orange",
+     "mood": "surprised",
+     "place": "panel",
+     "text": [
+      "We've got a GOAT?"
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "sad",
+     "place": "panel",
+     "text": [
+      "No. That's where it fell apart."
+     ]
+    },
+    {
+     "speaker": "blue",
+     "mood": "thinking",
+     "place": "panel",
+     "text": [
+      "Couldn't you just eat FASTER?"
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "I tried that. I got a whole egg in before the bell went."
+     ]
+    },
+    {
+     "speaker": "orange",
+     "mood": "joy",
+     "place": "panel",
+     "text": [
+      "So it WORKED!"
+     ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "sad",
+     "place": "panel",
+     "text": [
+      "It was still in there on the Thursday."
+     ]
+    },
+    {
+     "choice": "orange",
+     "options": [
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "thinking",
+         "place": "panel",
+         "text": [
+          "Sort of… DONG."
+         ]
+        },
+        {
+         "speaker": "blue",
+         "mood": "surprised",
+         "place": "panel",
+         "text": [
+          "That's what OURS sounds like!"
+         ]
+        },
+        {
+         "speaker": "elder",
+         "mood": "normal",
+         "place": "panel",
+         "text": [
+          "Is it?"
+         ]
+        }
+       ],
+       "text": "What does he sound like?"
+      },
+      {
+       "leads_to": [
+        {
+         "speaker": "blue",
+         "mood": "surprised",
+         "place": "panel",
+         "text": [
+          "On the rope! With YOU!"
+         ]
+        },
+        {
+         "speaker": "orange",
+         "mood": "thinking",
+         "place": "panel",
+         "text": [
+          "That's just what you'd say if it was you."
+         ]
+        }
+       ],
+       "text": "Blue, where were YOU?"
+      },
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "surprised",
+         "place": "panel",
+         "text": [
+          "That's the bench."
+         ]
+        },
+        {
+         "speaker": "blue",
+         "mood": "thinking",
+         "place": "panel",
+         "text": [
+          "Then the bench has got mayonnaise on it."
+         ]
+        }
+       ],
+       "text": "I can smell egg"
+      }
+     ]
+    },
+    {
+     "speaker": "blue",
      "mood": "joy",
      "place": "panel",
      "text": [
       "Right. We catch whoever it is.",
       "And we find you a lunch spot with no bells at all."
      ]
+    },
+    {
+     "speaker": "elder",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "That's very kind. Now, which of you licked the bell?"
+     ]
+    },
+    {
+     "speaker": "orange",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "…"
+     ]
+    },
+    {
+     "speaker": "blue",
+     "mood": "normal",
+     "place": "panel",
+     "text": [
+      "…"
+     ]
+    },
+    {
+     "speaker": "blue",
+     "mood": "sad",
+     "place": "panel",
+     "variants": {
+      "cheery": [
+       "It was LOVELY."
+      ],
+      "curious": [
+       "Is it meant to taste of spoons?"
+      ],
+      "calm": [
+       "Only the one side."
+      ],
+      "grumbly": [
+       "It looked at me first."
+      ]
+     }
     }
    ]
   },
@@ -646,6 +905,56 @@
       "Take these whistles. Blow one and I can hear you,",
       "and you can hear me.",
       "If you're stuck, I'll tell you what I can remember."
+     ]
+    },
+    {
+     "choice": "orange",
+     "options": [
+      {
+       "leads_to": [
+        {
+         "picture": "He blows it as hard as he can, right next to Elder's head."
+        },
+        {
+         "speaker": "elder",
+         "mood": "joy",
+         "place": "panel",
+         "text": [
+          "WHAT?",
+          "YOU'LL HAVE TO SPEAK UP!"
+         ]
+        }
+       ],
+       "text": "Can I try it now?"
+      },
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "normal",
+         "place": "panel",
+         "text": [
+          "Stay where you are, and I'll come and get you.",
+          "Take a coat. It might be winter by then."
+         ]
+        }
+       ],
+       "text": "What if we get lost?"
+      },
+      {
+       "leads_to": [
+        {
+         "speaker": "elder",
+         "mood": "thinking",
+         "place": "panel",
+         "text": [
+          "A frog called Dennis.",
+          "I'd give it a wipe."
+         ]
+        }
+       ],
+       "text": "Who had it before us?"
+      }
      ]
     }
    ]
@@ -686,6 +995,18 @@
      ]
     }
    ]
+  },
+  {
+   "trigger": "still_on_the_board",
+   "lines": []
+  },
+  {
+   "trigger": "still_on_the_far_board",
+   "lines": []
+  },
+  {
+   "trigger": "still_on_the_last_board",
+   "lines": []
   }
  ]
 }

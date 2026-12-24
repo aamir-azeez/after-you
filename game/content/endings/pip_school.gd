@@ -100,6 +100,7 @@ const DATA := {
 		{"do": "wait", "time": 1.3},
 		# And back to him, for the talk.
 		{"do": "camera", "home": true, "time": 2.0},
+		{"do": "prop", "id": "elder", "turn": 40, "time": 1.2},
 		{"do": "prop", "id": "leaves", "alpha": 0.0, "time": 1.2},
 		{"do": "prop", "id": "warmth", "alpha": 0.0, "time": 1.2},
 		{"do": "walk", "who": "carrier", "to": "home", "via": [[0.1, -0.14, 2.4]], "together": true},

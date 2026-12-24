@@ -127,6 +127,8 @@ func speaker(id: String) -> Node3D:
 	return figure if figure is Node3D else null
 
 func _bubble(line: Dictionary) -> void:
+	if line.has("points"): host.controls.point_at(str(line.points))
+	if str(line.text).is_empty(): return
 	var seconds := _seconds(str(line.text))
 	_busy_until = Time.get_ticks_msec() + int(seconds * 1000.0)
 	_say(str(line.speaker), TalkCues.words(line, checked_name()), str(line.get("mood", "normal")), seconds, _play_layer())

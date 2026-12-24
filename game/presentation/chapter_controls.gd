@@ -141,6 +141,14 @@ func show_play() -> void:
 	pause_button.visible = true
 	Actions.apply(finish_button, "finish")
 
+## Points at one of the play controls without a word: the stick shows a drag, a button breathes a few times. `what` is
+## "stick", "action" or "finish"; one that is not on offer stays still.
+func point_at(what: String) -> void:
+	if what == "stick": stick.show_drag()
+	else:
+		var button: Button = {"action": action_button, "finish": finish_button}[what]
+		if button.visible and not button.disabled and not settings.get("reduced_motion", false): FastForwardBadge.breathe(button, 4)
+
 func update_state(title: String, remaining: float, state: Dictionary, interactive: bool) -> void:
 	chapter_label.text = title
 	turn_progress.reduced_motion = bool(settings.get("reduced_motion", false))
