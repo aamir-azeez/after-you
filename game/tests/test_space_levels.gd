@@ -79,9 +79,15 @@ func _stages(key: String) -> void:
 	for index in range(played.checkpoints.size()):
 		if index >= level.stages.size(): break
 		var stage_id := str(level.stages[index].id)
+		if Space.other(key).has(stage_id): _other(key, level, stage_id, played.checkpoints[index].duplicate(true))
 		if index < played.pairs.size(): _replays(level, stage_id, played.checkpoints[index], played.pairs[index].turns)
 		var skipped: Array = Reach.skips(Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim, Space.boosts(key))
 		_check(skipped.is_empty(), "No jump skips anything on %s: %s" % [stage_id, "; ".join(skipped)])
+
+## A stage's second plan (OTHER) finishes it too, from where the ROUTE's stage starts.
+func _other(key: String, level: Dictionary, stage_id: String, begin: Dictionary) -> void:
+	var played: Dictionary = Witness._stage(key, level, stage_id, begin, Space.other(key)[stage_id])
+	_check(played.error.is_empty(), "The other plan finishes %s: %s" % [stage_id, played.error])
 
 func _replays(level: Dictionary, stage_id: String, begin: Dictionary, made: Array) -> void:
 	var turns: Array = made.map(func(turn: Dictionary) -> Dictionary: return JSON.parse_string(JSON.stringify(turn)))
