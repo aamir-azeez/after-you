@@ -814,7 +814,10 @@ func _standing(spec: Dictionary) -> Node3D:
 static func standing(world: Node3D, spec: Dictionary) -> Node3D:
 	if spec.has("node"): return world.find_child(str(spec.node), true, false) as Node3D
 	if spec.has("talker"): return (world.get("talkers") as Dictionary).get(str(spec.talker)) if world.get("talkers") is Dictionary else null
-	return world.call("item_node", str(spec.item)) if world.has_method("item_node") else null
+	var item: Node3D = world.call("item_node", str(spec.item)) if world.has_method("item_node") else null
+	# A part of that item, looked for inside it: the sign on a goal stands a second one of the same model.
+	if item == null or not spec.has("part"): return item
+	return item.find_child(str(spec.part), true, false) as Node3D
 
 ## Moves it from where it stands: the way in the world's metres, turns and stretch about its own origin.
 func _move_placed(id: String, prop: Dictionary) -> void:

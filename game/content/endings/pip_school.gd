@@ -16,7 +16,7 @@ const DATA := {
 		"door_r": {"shape": "placed", "node": "SchoolDoorR", "stays": true},
 		"vane": {"shape": "placed", "node": "SchoolVane", "stays": true},
 		"elder": {"shape": "placed", "talker": "elder", "stays": true},
-		"lid": {"shape": "placed", "node": "BasketLid"},
+		"lid": {"shape": "placed", "item": "basket", "part": "BasketLid"},
 		# What the bell shakes out of the belfry: a few leaves and a warm glow out of the open doors.
 		"leaves": {"shape": "motes", "mode": "rise", "count": 12, "rate": 0.32, "size": [0.05], "height": 1.5, "spread": [0.8, 0.5], "drift": [0.7, 0.5], "wobble": 0.12, "color": "ffe08a", "glow": 0.6, "alpha": 0.0, "at": [0.0, 2.9, 0.5]},
 		"warmth": {"shape": "cloud", "size": [0.5], "count": 5, "spread": [0.25, 0.3, 0.1], "color": "ffe2a0", "glow": 0.5, "alpha": 0.0, "at": [0.0, 0.7, 0.8]},
