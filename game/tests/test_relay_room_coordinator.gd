@@ -719,8 +719,7 @@ func _turns_from_before_an_update() -> void:
 ## A room kept in real files: whatever is left out of it for being old, the
 ## finished turns stay in the room and the file as it was stays beside it.
 func _old_turns_stay_on_the_phone() -> void:
-	var folder := "user://coordinator-test-rooms"
-	_remove_tree(folder)
+	var folder := "user://coordinator-test-rooms-" + Crypto.new().generate_random_bytes(6).hex_encode()
 	var boundary := Boundary.new()
 	boundary.identity.player_id = GUEST
 	var scope := "relay-room-v2:" + GUEST + ":" + ROOM
@@ -749,7 +748,8 @@ func _old_turns_stay_on_the_phone() -> void:
 	coordinator = _on_disk(boundary, folder)
 	_check(coordinator.bind_room(ROOM) and coordinator.take_note().is_empty() and Canonical.same(coordinator.snapshot(), room) and coordinator.save_draft(fixtures["relay-b"]), "The next open says nothing, keeps the finished turn and takes a new one")
 	# The finished turn itself is old: the room is read again, its file kept first.
-	saved = RoomFiles.new(folder).load_scope(scope).value
+	files = RoomFiles.new(folder)
+	saved = files.load_scope(scope).value
 	saved.draft = {}
 	saved.snapshot.open_turns.newest.final_state_hash = "0".repeat(64)
 	saved.snapshot.open_turns.newest.recording_hash = _rehash_recording(saved.snapshot.open_turns.newest)
@@ -773,6 +773,8 @@ func _on_disk(boundary: Boundary, folder: String):
 	var coordinator = Coordinator.new(boundary.transport, files.load_scope, files.save_scope, boundary.owner, boundary.key)
 	coordinator.turn_store_root = boundary.turn_root
 	coordinator.keep_old_room = files.keep_scope
+	# A Callable does not keep its object: the coordinator does here, as the session does in the app.
+	coordinator.set_meta("files", files)
 	return coordinator
 
 func _refresh_into(coordinator, result: Dictionary) -> void:
