@@ -130,7 +130,8 @@ class AfterYouAndroid(godot: Godot) : GodotPlugin(godot) {
                     clipData = ClipData.newRawUri(file.name, uri)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                val chooser = Intent.createChooser(send, PlayerCopy.EXPORT_RUN_TITLE).apply { addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                val title = if (type.startsWith("image/")) PlayerCopy.SHARE_PICTURE_TITLE else PlayerCopy.EXPORT_RUN_TITLE
+                val chooser = Intent.createChooser(send, title).apply { addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                 current.startActivity(chooser)
             } catch (_: Exception) { }
         }
