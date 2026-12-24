@@ -75,6 +75,11 @@ static func slowed(level: Dictionary, ticks: int) -> int:
 	while (root + 1) * (root + 1) <= int(of(level).percent) * 100: root += 1
 	return ticks * 100 / root
 
+## Whether floor `island` is there on stage `stage_id`: one that names its "stages" is there on those only, so a level that
+## climbs leaves its lower floors behind and a pip jumping back off falls, instead of standing where nothing leads up again.
+static func here(island: Dictionary, stage_id: String) -> bool:
+	return not island.has("stages") or stage_id in island.stages
+
 ## What a level's flights and tops are worked out from, once per reset ({} without the field).
 static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Dictionary:
 	if not jumps(level): return {}

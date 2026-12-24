@@ -4,6 +4,7 @@ extends "res://presentation/journey_world.gd"
 ## lands on gives a little. A level's dressing says how all of it looks under "space". Everything here is presentation.
 const Models = preload("res://presentation/kit/models.gd")
 const Kit = preload("res://content/space/kit.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 const FogMarshEnding = preload("res://content/endings/fog_marsh.gd")
 const ROCKET := "res://assets/models/marsh_rocket.glb"
 const ROCKET_SCALE := 0.3
@@ -39,6 +40,13 @@ func show_stage(stage: Dictionary) -> void:
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
 		if not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
+
+## Leaves in the shown level only the floors that are there on `stage_id` (LowGravity.here) and the crossings between them.
+func _keep_floors(stage_id: String) -> void:
+	var every: Dictionary = chapter_definition.get_or_add("every_floor", {"islands": chapter_definition.islands, "bridges": chapter_definition.bridges})
+	chapter_definition["islands"] = every.islands.filter(func(island: Dictionary) -> bool: return LowGravity.here(island, stage_id))
+	var ids: Array = chapter_definition.islands.map(func(island: Dictionary) -> String: return str(island.id))
+	chapter_definition["bridges"] = every.bridges.filter(func(bridge: Dictionary) -> bool: return str(bridge.from_surface) in ids and str(bridge.to_surface) in ids)
 
 ## Props that give stay out of the folded scenery, and so does all that drifts.
 const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Prop_quilt_basket", "Drift*"]
