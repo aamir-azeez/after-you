@@ -41,7 +41,7 @@ func show_stage(stage: Dictionary) -> void:
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
 ## Props that give stay out of the folded scenery, and so does all that drifts.
-const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Prop_quilt_basket", "Drift*"]
+const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*"]
 
 func _static_keep() -> Array:
 	var kept := super._static_keep()

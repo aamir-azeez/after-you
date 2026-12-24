@@ -14,12 +14,12 @@ extends RefCounted
 ## A style added here is offered to every level at once. Nothing here is new
 ## art: every style is a kit/props.gd kind with fixed fields.
 
+const Sets = preload("res://content/space/sets.gd")
+
 const SLOTS := {
 	"lamp": {
 		"lantern": {"kind": "lantern"},
 		"lamp_post": {"kind": "lamp_post"},
-		"moon": {"kind": "moon_lamp"},
-		"star": {"kind": "star_lamp"},
 	},
 	"tree": {
 		"orchard": {"kind": "tree"},
@@ -95,7 +95,6 @@ const SLOTS := {
 		"rock": {"kind": "rock"},
 		"cheese": {"kind": "cheese_rock"},
 		"moon_rock": {"kind": "moon_rock"},
-		"quilts": {"kind": "quilt_basket"},
 	},
 	"landmark": {
 		"cottage": {"kind": "cottage"},
@@ -218,7 +217,7 @@ const ROW_FIELDS := ["from", "to", "count", "surface", "y", "vary"]
 const LINE_FIELDS := ["row_every"]
 
 static func has_style(slot: String, style: String) -> bool:
-	return SLOTS.has(slot) and SLOTS[slot].has(style)
+	return SLOTS.has(slot) and (SLOTS[slot].has(style) or Sets.fits(slot, style))
 
 static func style(slot: String, name: String) -> Dictionary:
-	return SLOTS.get(slot, {}).get(name, {})
+	return SLOTS.get(slot, {}).get(name, Sets.row(name).get("item", {}) if slot == "carried_item" else {})

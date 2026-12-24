@@ -6,7 +6,7 @@ extends RefCounted
 ## Positions are screen heights from the middle of the screen, x to the right, y up; sizes are screen heights too, so 0.4 is
 ## four tenths of the screen tall on every phone and at every zoom. A far thing:
 ##   "part"    a part of assets/models/space_far.glb (moon_cheese, moon_crater, moon_moss, moonlet_house, moonlet_washing,
-##             moonlet_tree, far_rock_a, far_rock_b, far_rocket, far_balloon, far_lantern, far_kite), or
+##             moonlet_tree, far_rock_a, far_rock_b, far_rocket, far_kite), or
 ##   "planet"  a banded giant {"light", "dark", "spot", "bands", "ring": {"light", "dark"}}, or
 ##   any kit prop: "kind" and its fields as in a dressing, or "model" (a res:// GLB), "parts" and "colors"
 ##   "at" [x, y]; "size" its height; "share" how fast it slides as the camera pans (0 still, 0.3 near)
@@ -24,7 +24,6 @@ const SKIES := {
 		"far": [
 			{"part": "moon_crater", "at": [0.62, 0.17], "size": 0.62, "share": 0.03, "haze": 0.34, "spin": 0.5, "tilt": [12, 0, -14], "colors": {"rock": "f6d3d3", "rock_dark": "d79fb8", "rock_light": "fff0e4"}},
 			{"part": "moonlet_washing", "at": [-0.62, 0.22], "size": 0.15, "share": 0.10, "haze": 0.38, "bob": 0.008, "rock": 2.0, "tilt": [16, 14, 0]},
-			{"part": "far_balloon", "at": [-0.22, 0.33], "size": 0.13, "share": 0.14, "haze": 0.24, "bob": 0.012, "drift": 0.004, "rock": 2.5, "tilt": [8, 0, 0], "detail": true},
 			{"part": "far_rock_b", "at": [0.98, -0.16], "size": 0.09, "share": 0.18, "haze": 0.3, "bob": 0.01, "spin": 3.0, "tilt": [14, 0, 6], "detail": true}]},
 	# A deep blue evening under a giant with a ring, its moon beside it.
 	"ringed_giant": {
@@ -55,7 +54,7 @@ const SKIES := {
 			{"part": "moon_cheese", "at": [-0.46, -0.12], "size": 0.70, "share": 0.03, "haze": 0.16, "spin": 0.5, "tilt": [10, 0, 12], "colors": {"cheese": "ffd987", "cheese_dark": "e99a5c", "cheese_light": "fff0bf"}},
 			{"part": "far_rock_b", "at": [0.72, 0.27], "size": 0.14, "share": 0.10, "haze": 0.45, "spin": 1.5, "bob": 0.008, "tilt": [14, 0, -8]},
 			{"part": "far_rock_a", "at": [0.48, 0.36], "size": 0.06, "share": 0.08, "haze": 0.5, "spin": 3.0, "bob": 0.006},
-			{"part": "far_balloon", "at": [0.42, 0.10], "size": 0.17, "share": 0.13, "haze": 0.2, "bob": 0.012, "drift": 0.003, "rock": 2.0, "tilt": [8, 0, 0]}]},
+			{"part": "far_kite", "at": [0.42, 0.10], "size": 0.17, "share": 0.13, "haze": 0.2, "bob": 0.012, "drift": 0.003, "rock": 2.0, "tilt": [8, 0, 0]}]},
 	# Inside a great glowing shell, looking out of its mouth at the night.
 	"glow_shell": {
 		"sky": {"high": "213a6b", "middle": "3f6f9c", "low": "8fc4c4", "at": 0.1, "stars": "fff6da", "star_share": 1.0, "star_light": 1.0,
@@ -63,20 +62,16 @@ const SKIES := {
 		"haze": "a87a94", "key": "fff0d8", "shade": "a888b0",
 		"far": [
 			{"part": "moon_crater", "at": [0.36, 0.12], "size": 0.22, "share": 0.05, "haze": 0.2, "spin": 0.8, "colors": {"rock": "dfe6f4", "rock_dark": "a3b4d8", "rock_light": "ffffff"}},
-			{"part": "far_lantern", "at": [-0.64, 0.30], "size": 0.10, "share": 0.13, "haze": 0.0, "bob": 0.012, "rock": 4.0},
-			{"part": "far_lantern", "at": [-0.38, 0.38], "size": 0.07, "share": 0.12, "haze": 0.08, "bob": 0.01, "rock": 5.0},
-			{"part": "far_lantern", "at": [0.98, 0.32], "size": 0.09, "share": 0.13, "haze": 0.0, "bob": 0.012, "rock": 4.0, "detail": true}]},
-	# A violet night with a river of stars and paper lanterns let go into it.
+			{"part": "far_rock_a", "at": [-0.60, 0.30], "size": 0.10, "share": 0.13, "haze": 0.2, "bob": 0.012, "spin": 2.0}]},
+	# A violet night with a river of stars and kites let go into it.
 	"lantern_night": {
 		"sky": {"high": "2a2358", "middle": "57428c", "low": "a06fa8", "at": 0.12, "stars": "fff2cf", "star_share": 1.0, "star_light": 1.0,
 			"weather": "river", "weather_a": "ffe6c4", "weather_b": "b583c9", "glow": "ffc98f", "glow_at": [0.0, -0.6, 0.6, 0.4]},
 		"haze": "5b468e", "key": "fff0d2", "shade": "8f7cc0",
 		"far": [
 			{"part": "moon_cheese", "at": [-0.70, 0.24], "size": 0.32, "share": 0.03, "haze": 0.12, "spin": 0.6, "tilt": [8, 0, 10]},
-			{"part": "far_lantern", "at": [0.24, 0.30], "size": 0.07, "share": 0.08, "haze": 0.15, "bob": 0.014, "drift": 0.003, "rock": 4.0},
-			{"part": "far_lantern", "at": [0.52, 0.13], "size": 0.10, "share": 0.11, "haze": 0.05, "bob": 0.014, "drift": 0.004, "rock": 4.0},
-			{"part": "far_lantern", "at": [0.80, 0.33], "size": 0.085, "share": 0.10, "haze": 0.1, "bob": 0.012, "drift": 0.003, "rock": 5.0},
-			{"part": "far_lantern", "at": [-0.22, 0.10], "size": 0.055, "share": 0.07, "haze": 0.25, "bob": 0.012, "drift": 0.002, "rock": 5.0, "detail": true},
+			{"part": "far_kite", "at": [0.24, 0.30], "size": 0.09, "share": 0.08, "haze": 0.15, "bob": 0.014, "drift": 0.003, "rock": 4.0},
+			{"part": "far_kite", "at": [0.52, 0.13], "size": 0.14, "share": 0.11, "haze": 0.05, "bob": 0.014, "drift": 0.004, "rock": 4.0},
 			{"part": "moonlet_house", "at": [0.98, -0.12], "size": 0.17, "share": 0.13, "haze": 0.25, "bob": 0.008, "rock": 1.5, "tilt": [16, -14, 0]}]},
 	# Close by a big golden sun: cream and gold, hardly a star.
 	"golden_sun": {
