@@ -618,8 +618,10 @@ static func _goal_pedestals(level: Dictionary, stage: Dictionary, blocks: Array,
 	for block: Dictionary in blocks:
 		if str(block.get("block", "")) == "ring_bell" and str(block.get("id", "")) == str(goal.id) and block.get("pedestal") is Array: nudges = block.pedestal
 	var index := 0
+	# One place, or one a pedestal.
+	if nudges.size() == 2 and not nudges[0] is Array: nudges = [nudges]
 	for item: Variant in spots:
-		var at: Array = nudges if index == 0 and nudges.size() == 2 else _pedestal_at(level, stage, goal)
+		var at: Array = nudges[index] if index < nudges.size() else _pedestal_at(level, stage, goal)
 		var spot := PEDESTAL.duplicate(true)
 		spot.merge({"id": spots[item], "surface_id": goal.surface_id, "position_cm": at, "height_cm": int(goal.get("height_cm", 0))})
 		_add(level, stage, "item_spots", spot)

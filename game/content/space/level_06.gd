@@ -55,8 +55,8 @@ static func _works() -> Array:
 		+ _pair("a", a) + _pair("b1", b) + _pair("b2", {"not": b}) + _pair("c1", {"pad_id": "c-top"}) + _pair("c2", {"pad_id": "c-foot"})
 
 ## The goal at the back of the hall: each of `items` rests on a pedestal of its own.
-static func _goal(id: String, x: int, items: Array, side: int) -> Dictionary:
-	return {"block": "ring_bell", "id": id, "at": [x, -610], "surface": "hall", "owner": "p1", "height": TOP, "radius": 60, "plate": true, "when": {"all": items.map(func(item: String) -> Dictionary: return {"item_id": item, "carried": true})}, "pedestal": [x + side * 120, -600]}
+static func _goal(id: String, x: int, items: Array) -> Dictionary:
+	return {"block": "ring_bell", "id": id, "at": [x, -610], "surface": "hall", "owner": "p1", "height": TOP, "radius": 60, "plate": true, "when": {"all": items.map(func(item: String) -> Dictionary: return {"item_id": item, "carried": true})}, "pedestal": [[x - 120, -600], [x + 120, -600]].slice(0, items.size())}
 
 static func source() -> Dictionary:
 	var decks: Array = []
@@ -74,9 +74,9 @@ static func source() -> Dictionary:
 			{"id": "pit", "rect_cm": _box(B, -430, 0, 430, 320), "height_cm": 0}, {"id": "cellar", "rect_cm": _box(C, -430, 0, 430, 320), "height_cm": 0}],
 		"bridges": decks,
 		"stages": [
-			{"id": "the-key-fell-down", "blocks": _works() + [_goal("first-goal", A, ["first"], -1)]},
-			{"id": "hold-let-go", "blocks": _works() + [_goal("second-goal", B, ["second"], -1)]},
-			{"id": "two-chains", "blocks": _works() + [_goal("third-goal", C, ["third", "fourth"], -1)]},
+			{"id": "the-key-fell-down", "blocks": _works() + [_goal("first-goal", A, ["first"])]},
+			{"id": "hold-let-go", "blocks": _works() + [_goal("second-goal", B, ["second"])]},
+			{"id": "two-chains", "blocks": _works() + [_goal("third-goal", C, ["third", "fourth"])]},
 		]}
 
 const ROUTE := {
@@ -93,8 +93,8 @@ const ROUTE := {
 	"two-chains": {"turns": [
 		[["walk", [850, -430]], ["jump", [850, -200], "nook"], ["walk", [900, -40]], ["walk", [900, 80]], ["walk", [820, 238]], ["wait", 20], ["tap"], ["walk", [660, 100]], ["walk", [610, -75]], ["tap"], ["walk", [640, 60]], ["walk", [660, 190]], ["tap"], ["walk", [680, -75]], ["wait", 5]],
 		[["before_end", 60], ["walk", [1000, -450]], ["wait", 210], ["walk", [930, -400]], ["jump", [930, -200], "nook"], ["walk", [950, 80]], ["walk", [1000, 170]], ["wait", 110]],
-		[["until_height", 270], ["walk", [770, -75]], ["tap"], ["walk", [640, -75]], ["tap"], ["walk", [770, -170]], ["walk", [770, -265]], ["walk", [610, -265]], ["tap"], ["walk", [770, -265]], ["walk", [770, -110]], ["tap"], ["walk", [770, -265]], ["walk", [680, -265]], ["until_height", 540], ["walk", [680, -420]], ["walk", [830, -575]], ["tap"], ["walk", [680, -420]], ["walk", [640, -265]], ["tap"], ["walk", [680, -420]], ["walk", [880, -500]], ["walk", [1000, -530]], ["walk", [1060, -560]], ["tap"], ["walk", [968, -610]]],
-		[["wait", 200], ["walk", [1130, 250]], ["jump", [1130, 170], "crate"], ["jump", [1130, 50], "crate"], ["jump", [1040, -80], "nook"], ["walk", [1130, -80]], ["jump", [1130, -170], "crate"], ["jump", [1130, -290], "crate"], ["jump", [1090, -420], "hall"], ["walk", [1032, -610]]],
+		[["until_height", 270], ["walk", [770, -75]], ["tap"], ["walk", [640, -75]], ["tap"], ["walk", [770, -170]], ["walk", [770, -265]], ["walk", [610, -265]], ["tap"], ["walk", [770, -265]], ["walk", [770, -110]], ["tap"], ["walk", [770, -265]], ["walk", [680, -265]], ["until_height", 540], ["walk", [680, -420]], ["walk", [820, -510]], ["walk", [1000, -530]], ["walk", [1066, -575]], ["tap"], ["walk", [1000, -530]], ["walk", [820, -510]], ["walk", [680, -420]], ["walk", [640, -265]], ["tap"], ["walk", [680, -420]], ["walk", [830, -575]], ["tap"], ["walk", [880, -510]], ["walk", [968, -610]]],
+		[["wait", 290], ["walk", [1130, 250]], ["jump", [1130, 170], "crate"], ["jump", [1130, 50], "crate"], ["jump", [1040, -80], "nook"], ["walk", [1130, -80]], ["jump", [1130, -170], "crate"], ["jump", [1130, -290], "crate"], ["jump", [1090, -420], "hall"], ["walk", [1032, -610]]],
 	]},
 }
 
