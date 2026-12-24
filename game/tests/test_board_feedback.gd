@@ -9,6 +9,7 @@ extends SceneTree
 ## one-time Forgiving catches switch off, the cloud never turning it back on,
 ## a player in two pairs lit on both rows, and the platform rule's refused runs.
 ## Every request goes to a fake transport; saves use their own files.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const BoardStatus = preload("res://services/board_status.gd")
 const Line = preload("res://presentation/board_status_line.gd")
 const Flow = preload("res://presentation/board_feedback_flow.gd")
@@ -450,7 +451,7 @@ func _end_of_run_celebration() -> void:
 	_check(room.soundscape.cues == ["ui_third"], "with the place's own sound, on the room's soundscape: %s" % [room.soundscape.cues])
 	_check(Placings.shared().was_shown(OWNER, entry) and not line.visible, "marked shown, and the card says nothing about the check")
 	_check(shown != null and shown.reduced, "under Reduce motion")
-	_check(Celebration.close_over(room.ui) and not Celebration.close_over(room.ui), "Back closes the celebration, and only it")
+	_check(BackLayers.close_top(room.ui) and not BackLayers.close_top(room.ui), "Back closes the celebration, and only it")
 	await _frames(1)
 	# The card drawn again (the room refreshed, or opened again later): no second one.
 	line.queue_free()
@@ -515,7 +516,7 @@ func _end_of_run_celebration() -> void:
 	await _frames(5)
 	shown = room.ui.find_child(Celebration.NODE_NAME, false, false)
 	_check(shown != null and shown.placing.gold_leaf and shown.placing.names == ["Ada", "Bo"] and not Placings.shared().has_pending(OWNER), "a confirmed first place keeps its Gold leaf and names, celebrated once, here")
-	if shown != null: Celebration.close_over(room.ui)
+	if shown != null: BackLayers.close_top(room.ui)
 	line.queue_free()
 	await _frames(1)
 	# A pair a board this phone read names (another chapter's row of theirs): its
@@ -535,7 +536,7 @@ func _end_of_run_celebration() -> void:
 	await _frames(5)
 	shown = room.ui.find_child(Celebration.NODE_NAME, false, false)
 	_check(shown != null and shown.placing.rank == 1 and shown.placing.names == ["Ada", "Bo"], "a waiting run of a pair named on another board carries those names: %s" % [shown.placing.names if shown != null else "no celebration"])
-	if shown != null: Celebration.close_over(room.ui)
+	if shown != null: BackLayers.close_top(room.ui)
 	line.queue_free()
 	await _frames(1)
 	# The room changed under the card's read: nothing, and Home can still celebrate it.
@@ -705,7 +706,7 @@ func _refused_run(me: String) -> void:
 	await _frames(5)
 	var shown: Node = room.ui.find_child(Celebration.NODE_NAME, false, false)
 	_check(shown != null and shown.placing.entry_id == faster and shown.placing.rank == 2, "%s: a listed run above the pair's row is celebrated at its place" % tag)
-	if shown != null: Celebration.close_over(room.ui)
+	if shown != null: BackLayers.close_top(room.ui)
 	line.queue_free()
 	flow._next_check = 0
 	flow.service_home()
@@ -1072,7 +1073,7 @@ func _platform_rule() -> void:
 	# Linking also posted the earlier refused run of this player (Settings links the same way).
 	_check(posts.any(func(request: Array) -> bool: return request[1] == Client.POST_PATH + "/" + room_one) and _kept(OWNER, entry_one).refused == "", "this player's other refused run went again once linked: %s" % [posts])
 	_check(not posts.any(func(request: Array) -> bool: return request[1] == Client.POST_PATH + "/" + room_two), "a run only the partner kept off is not this player's to post")
-	Celebration.close_over(room.ui)
+	BackLayers.close_top(room.ui)
 	line.queue_free()
 	await _frames(1)
 	# Both linked: the final turn posted it, the card's read lists it, so the route is never asked.
@@ -1085,7 +1086,7 @@ func _platform_rule() -> void:
 	_check(host.api.requests.size() == 1 and host.api.requests[0][0] == "GET", "a run the board lists needs no post: %s" % [host.api.requests])
 	shown = room.ui.find_child(Celebration.NODE_NAME, false, false)
 	_check(shown != null and shown.placing.entry_id == Runs.entry_id(listed_room, 1), "and its place is celebrated once the read lists it")
-	Celebration.close_over(room.ui)
+	BackLayers.close_top(room.ui)
 	line.queue_free()
 	await _frames(1)
 	# A post the server did not confirm (not placed, or no answer): no celebration from the guess.

@@ -497,6 +497,31 @@ def fuel_puff() -> list[float]:
     return soft_finish(out, 1800.0)
 
 
+def lick() -> list[float]:
+    """A pip licking something: a soft round blip sliding up over a hush of noise that opens with it, and a tiny
+    pop as the tongue lets go."""
+    out = silence(0.24)
+    overlay(out, tone(lambda t: 300.0 + 420.0 * min(t / 0.13, 1.0) ** 1.6, 0.15,
+                      lambda t: math.sin(math.pi * min(t / 0.15, 1.0)) ** 1.5 * (1.0 + 0.35 * math.sin(2 * math.pi * 26.0 * t)), (1.0, 0.22, 0.06)), 0.0, 0.8)
+    bp = Biquad("bp", 700, 1.6)
+    hush = noise(0.15, 417)
+    for i, x in enumerate(hush):
+        u = i / len(hush)
+        bp.set(700 + 900 * u)
+        hush[i] = bp(x) * math.sin(math.pi * u) ** 2
+    overlay(out, hush, 0.0, 0.3)
+    overlay(out, droplet(520.0, 860.0, 0.05, 0.02), 0.155, 0.6)
+    return one_shot(mellow(out, 4200.0))
+
+
+def bell_ting() -> list[float]:
+    """The school bell touched by next to nothing: one small clear note, C6, with a bell's own partials, soon gone."""
+    out = silence(0.9)
+    for ratio, amp, decay in ((0.5, 0.18, 0.2), (1.0, 1.0, 0.24), (1.2, 0.16, 0.12), (2.0, 0.24, 0.1), (3.0, 0.05, 0.05)):
+        overlay(out, tone(lambda t, f=1046.5 * ratio: f, 0.9, lambda t, d=decay: soft_onset(t, 0.004) * math.exp(-t / d) * (1.0 + 0.12 * math.sin(2 * math.pi * 5.0 * t))), 0.0, amp)
+    return one_shot(fade_out(mellow(out, 5000.0), 0.3))
+
+
 def bowl_plop() -> list[float]:
     """The Bell Arch's fruit dropping back into its bowl: a soft round plop (one low blip that glides up)
     and a tinier second one as the bowl settles. Pure sines, low and rounded, nothing sharp."""
@@ -547,6 +572,8 @@ CUES = {
     "fuel-puff": fuel_puff,
     "award-jingle": award_jingle,
     "bowl-plop": bowl_plop,
+    "lick": lick,
+    "bell-ting": bell_ting,
     **surface_cues(),
 }
 APPROVED = {
@@ -575,6 +602,8 @@ APPROVED = {
     "fuel-glug": "ddecd8fd383d240b439db9b710fb7e138349cc5909acb0cc144ad385c16c8aca",
     "fuel-puff": "123b42f27a9ded542dc8a269cc63738f827cc2209ad6c42899f551ee7861dcd9",
     "bowl-plop": "0eba14724e8b400d04474325bffcbda09f1f600d42a8386544dd37f2b9ed1cca",
+    "lick": "633a26197b796200f08e2f4bd13d1e16ea47b8b0d9904948c7a664bde608a501",
+    "bell-ting": "8962af86ce1a2b17d7bd5f34f7194ebd6d15a023a4983214474477573abce81a",
     "award-jingle": "0192f577a5e434f8784e4dfc0e5090ff682d8a98e411d0dc18b9da436bdbf5dd",
     "step-wood-1": "c2fb00b9f8d222dddaa6722535deacdd634e04e1c9d56099b7def065783fb62d",
     "step-wood-2": "225d6098b08aed89300e672f62d8ded108b86630e9e0685ce79094e347907da1",

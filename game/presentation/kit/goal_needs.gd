@@ -33,6 +33,7 @@ const BUBBLE_CLEAR_META := &"bubble_clear"
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
+const Primitives = preload("res://presentation/kit/primitives.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const SelectorKit = preload("res://presentation/kit/pieces/selector.gd")
@@ -190,7 +191,7 @@ func _miniature(term: Dictionary, holder: Node3D) -> bool:
 			piece = PadKit.build(str(_piece_style.call("pad", id)), Vector3.ZERO, float(def.get("radius_cm", 40)) / 100.0, mini, {"owner": str(def.get("owner_slot", "")), "id": "need-" + id, "shadow": false})
 			piece.set_held(true, true)
 	piece.root.remove_from_group(ContactShadows.GROUP)
-	var box := _bounds(mini)
+	var box := Primitives.bounds(mini)
 	var widest := maxf(box.size.x, maxf(box.size.y, box.size.z))
 	if widest <= 0.001:
 		holder.remove_child(mini)
@@ -220,23 +221,6 @@ func _piece_of(term: Dictionary) -> Dictionary:
 			if def is Dictionary and str(def.get("id", "")) == str(term.pad_id): return {"slot": "pad", "def": def}
 	return {}
 
-## The union of `node`'s meshes' boxes in its own space (m).
-static func _bounds(node: Node3D) -> AABB:
-	var union := AABB()
-	var first := true
-	for mesh: Node in node.find_children("*", "MeshInstance3D", true, false):
-		var shape: Mesh = (mesh as MeshInstance3D).mesh
-		if shape == null: continue
-		var placed := Transform3D.IDENTITY
-		var walk: Node = mesh
-		while walk != node:
-			placed = (walk as Node3D).transform * placed
-			walk = walk.get_parent()
-		var box: AABB = placed * shape.get_aabb()
-		union = box if first else union.merge(box)
-		first = false
-	return union
-
 func _icon(kind: String, term: Dictionary, at: Vector3, root: Node3D, item_style: Callable) -> void:
 	match kind:
 		"item":
@@ -252,7 +236,7 @@ func _icon(kind: String, term: Dictionary, at: Vector3, root: Node3D, item_style
 			# Turned to the angle that reads best (carried_item.gd ICON_VIEW), then
 			# centred over the token and set on it.
 			var turn := CarriedItemKit.icon_basis(look)
-			var seen: AABB = Transform3D(turn, Vector3.ZERO) * _bounds(item.root)
+			var seen: AABB = Transform3D(turn, Vector3.ZERO) * Primitives.bounds(item.root)
 			item.root.basis = turn * Basis.from_scale(Vector3.ONE * fit)
 			var centre := seen.get_center() * fit
 			item.root.position = at + Vector3(-centre.x, -seen.position.y * fit, -centre.z)

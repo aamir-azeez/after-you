@@ -30,6 +30,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## its style's kind, else a raft's): its keel under the water's surface by its
 ## draft, its deck clear of it all through its bob. The root is the only part
 ## that changes, so it is the one moving part.
+const Primitives = preload("res://presentation/kit/primitives.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
@@ -70,10 +71,11 @@ const SEED_RADIUS := 0.13
 const SEED_GOLD := Color("ffda83")
 const SeedVisual = preload("res://presentation/seed_visual.gd")
 
-## Its middle and half its widest side at its own size, from its built parts:
+## Its middle, half its widest side and its height at its own size, from its built parts:
 ## the head carry holds it by these.
 var middle := Vector3.ZERO
 var radius := 0.0
+var height := 0.0
 ## The spirit carrying it, or null while it rests.
 var holder: SpiritVisual = null
 var _rest_at := Vector3.ZERO
@@ -159,22 +161,12 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 			Parts.box(Vector3(0.025, 0.164, 0.192), Parts.CREAM, Vector3(0, 0.07, 0), root)
 	_measure()
 
-## Its middle and half its widest side, from the boxes of its built meshes.
+## Its middle, half its widest side and its height, from the boxes of its built meshes.
 func _measure() -> void:
-	var box := AABB()
-	var first := true
-	for node: Node in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh := node as MeshInstance3D
-		var to_root := mesh.transform
-		var parent := mesh.get_parent()
-		while parent != root:
-			to_root = (parent as Node3D).transform * to_root
-			parent = parent.get_parent()
-		var part: AABB = to_root * mesh.get_aabb()
-		box = part if first else box.merge(part)
-		first = false
+	var box := Primitives.bounds(root)
 	middle = box.get_center()
 	radius = box.size[box.get_longest_axis_index()] / 2.0
+	height = box.size.y
 
 ## How wide its throw blurs: its body's size, a seed's halo being light, not body.
 func throw_radius() -> float:
@@ -196,7 +188,7 @@ func carry(actor: SpiritVisual, immediate: bool = true) -> void:
 	if root.get_parent() != actor.get_parent(): root.reparent(actor.get_parent(), false)
 	# The pip's own shadow shows it now.
 	ContactShadows.set_off(root, true)
-	root.scale = Vector3.ONE * actor.hold_overhead(radius)
+	root.scale = Vector3.ONE * actor.hold_overhead(radius, height)
 	_follow()
 	_draw()
 

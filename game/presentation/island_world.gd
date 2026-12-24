@@ -14,6 +14,7 @@ signal mechanism_moving(kind: String, id: String, direction: int)
 ## Visuals consume simulation snapshots. No gameplay state is owned here.
 
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const SoundCues = preload("res://services/sound_cues.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
@@ -76,9 +77,16 @@ var _firefly_rests: Array[Vector3] = []
 var _bobbing: Array[Node3D] = []
 ## Small things by the path that live and notice a pip (kit/lively.gd).
 var _lively: Array[Node3D] = []
+const Lively = preload("res://presentation/kit/lively.gd")
 ## The characters standing in the shown stage who are not pips, by id (kit/talker.gd; the dressing's "talkers").
 var talkers: Dictionary = {}
-const Lively = preload("res://presentation/kit/lively.gd")
+## More of them, in the same shape, from the level's talk file ("cast"; presentation/level_talk.gd).
+var talk_cast: Dictionary = {}:
+	set(value):
+		talk_cast = value
+		if _dressed_talkers: _stand_talkers()
+## Whether the shown stage's are standing already.
+var _dressed_talkers := false
 const Talker = preload("res://presentation/kit/talker.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
@@ -441,6 +449,7 @@ func load_level(level: Dictionary) -> void:
 	pulled_decks.clear()
 	bridge_cranks.clear()
 	sound_anchors.clear()
+	sound_places.clear()
 	flowers.clear()
 	bloomed = false
 	lift = null
@@ -1428,6 +1437,38 @@ var _sound_live_key := ""
 func mark_sound(anchor: String, node: Node3D) -> void:
 	sound_anchors[anchor] = node
 
+## Looping sounds at places in the level (SoundCues.EMITTERS), from dressing props:
+## {sound, at (this world's space), stages}. The soundscape reads them as they stand.
+var sound_places: Array[Dictionary] = []
+
+## Notes the place sound of prop `spec` standing at `at`, when it has one.
+func place_sound(spec: Dictionary, at: Vector3) -> void:
+	var sound := str(spec.get("sound", ""))
+	if not sound.is_empty(): sound_places.append({"sound": sound, "at": at, "stages": spec.get("stages", [])})
+
+func sound_emitters() -> Array:
+	return sound_places
+
+## The stage on screen, for a place sound kept to some stages.
+func sound_stage() -> String:
+	return displayed_stage_id if not displayed_stage_id.is_empty() else _dressing_stage_id()
+
+## The pip the view follows, whom the world is heard from; null for none.
+func _ears_pip() -> Node3D:
+	for key: String in [camera_focus, _active_player, _sound_live_key]:
+		if actors.has(key): return actors[key]
+	return null
+
+func sound_ears() -> Variant:
+	var pip := _ears_pip()
+	return pip.global_position if pip != null and pip.is_inside_tree() else null
+
+## Whether `anchor` is the ears' own pip: its sounds are never placed.
+func sound_is_own(anchor: String) -> bool:
+	if not anchor.begins_with("spirit:"): return false
+	var pip: Variant = _sound_spirit(anchor.trim_prefix("spirit:"))
+	return pip != null and pip == _ears_pip()
+
 func note_live_spirit(role: String, key: String) -> void:
 	_sound_live_role = role
 	_sound_live_key = key
@@ -1755,6 +1796,11 @@ func _present_stage_marks(state: Dictionary) -> void:
 func _marks_state(state: Dictionary) -> Dictionary:
 	return state
 
+## The line to show when `event` (one of `state`'s "refused" events) is a push into something the world can say
+## more about, such as a ramp the water spoils; "" for none (a world with such pieces overrides it).
+func refusal_note(_state: Dictionary, _event: Dictionary) -> String:
+	return ""
+
 ## Shows the snapshot on the route barriers; a new push into one (the
 ## snapshot's "refused") bumps the spirit back, and a step cut at a drop
 ## (kind EDGE) makes it teeter over the edge.
@@ -2069,6 +2115,7 @@ func _build_pads(pads: Array) -> void:
 	for pad: Dictionary in pads:
 		var from := _model_from()
 		pad_pieces[str(pad.id)] = _build_pad(pad, _floor_point(pad.position_cm, str(pad.get("surface_id", ""))))
+		mark_sound("pad:%s" % pad.id, pad_pieces[str(pad.id)].rim)
 		_model_note(str(pad.id), from)
 	# A pad a pip throws from carries the throw icon (kit/throw_mark.gd).
 	for spot: Dictionary in _throw_pads():
@@ -2143,6 +2190,7 @@ func _load_dressing() -> void:
 	_bobbing.clear()
 	_lively.clear()
 	talkers.clear()
+	_dressed_talkers = false
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2164,8 +2212,12 @@ func _glow_order() -> Variant:
 
 ## Stands the dressing's characters: "talkers": {id: {stage id or "*": {"at": [x, z] cm, "surface", "y" cm, "yaw" degrees}}}.
 func _stand_talkers() -> void:
-	for id: String in dressing.get("talkers", {}):
-		var spots: Dictionary = dressing.talkers[id]
+	_dressed_talkers = true
+	for talker: Node3D in talkers.values(): talker.queue_free()
+	talkers.clear()
+	var cast: Dictionary = dressing.get("talkers", {}).merged(talk_cast)
+	for id: String in cast:
+		var spots: Dictionary = cast[id]
 		var spot: Dictionary = spots.get(_dressing_stage_id(), spots.get("*", {}))
 		if spot.is_empty() or not ResourceLoader.exists(Talker.path(id)): continue
 		var surface := str(spot.get("surface", ""))
@@ -2198,6 +2250,7 @@ func _build_dressing() -> void:
 		if str(spec.kind) in FIREFLY_HAUNTS:
 			anchors.append(parent.position + prop.position)
 		_dressed_prop(prop)
+		place_sound(spec, parent.position + prop.position)
 	_stand_talkers()
 	# The dressing's "firefly_air": [{surface, at [x, z] cm, y cm}]: lamp-high lights hung over the play floors.
 	var air: Array[Vector3] = []

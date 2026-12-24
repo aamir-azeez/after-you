@@ -1,0 +1,30 @@
+{
+	"digest": "630b425353d103c9c8b5d337e64b0455b6e28dd404c8a43a98e79c7d8bb4c394",
+	"links": [
+		{
+			"control": "near-plate",
+			"gate": "plank",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "uL4+QJqZmT326Ma/6FF4QJqZmT0A16M9GVaOQJqZmT11ccA9",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "meadow>yard",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "far-plate",
+			"gate": "plank",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "8UUAQZqZmT2uE8e/XI/iQJqZmT0A16M96KnRQJqZmT10ccA9",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "meadow>yard",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

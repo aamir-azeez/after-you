@@ -200,6 +200,58 @@
 				"stage_id": "a-place-beside-you"
 			}
 		],
+		"pip-school@1": [
+			{
+				"a": [],
+				"b": [
+					"101 flourish_stage b|stage_complete",
+					"101 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "first-walk"
+			},
+			{
+				"a": [
+					"54 bridge_opened_water bridge_opened:plank|bridge_opened:plank",
+					"54 pad_pressed pad:near-plate|pad:near-plate"
+				],
+				"b": [
+					"54 bridge_opened_water bridge_opened:plank|bridge_opened:plank",
+					"54 pad_pressed pad:near-plate|pad:near-plate",
+					"151 pad_pressed pad:far-plate|pad:far-plate"
+				],
+				"stage_id": "hold-the-plank"
+			},
+			{
+				"a": [
+					"61 item_up_wood_1 a|item_taken:basket",
+					"118 seed_thrown a|seed_thrown",
+					"237 seed_landed a|seed_landed"
+				],
+				"b": [
+					"61 item_up_wood_1 b|item_taken:basket",
+					"118 seed_thrown a|seed_thrown",
+					"222 seed_caught b|seed_caught",
+					"295 item_placed b|item_put:basket",
+					"345 flourish_stage b|stage_complete",
+					"345 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "hands-full"
+			},
+			{
+				"a": [
+					"53 bridge_opened_water bridge_opened:school-plank|bridge_opened:school-plank",
+					"53 pad_pressed pad:path-plate|pad:path-plate"
+				],
+				"b": [
+					"30 item_up_wood_1 b|item_taken:basket",
+					"53 bridge_opened_water bridge_opened:school-plank|bridge_opened:school-plank",
+					"53 pad_pressed pad:path-plate|pad:path-plate",
+					"231 item_down_wood_1 b|item_put:basket",
+					"314 pad_pressed pad:school-plate|pad:school-plate"
+				],
+				"stage_id": "the-school-bell"
+			}
+		],
 		"turn-of-the-tide@3": [
 			{
 				"a": [

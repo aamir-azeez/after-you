@@ -69,7 +69,7 @@ func _run() -> void:
 	_check(preview.mode=="safety" and is_instance_valid(preview._report_popup),"The flag opens the report pop-up")
 	_check(is_instance_valid(preview._report_popup) and preview._report_popup.find_child("Reason_harassment",true,false)!=null and not is_instance_valid(preview._block_popup),"The flag opens on the reasons, not the community page")
 	if is_instance_valid(preview._report_popup):
-		preview._report_popup.go_back()
+		preview._report_popup.modal.go_back()
 		await _settle()
 	await _settle()
 	_check(preview.mode=="ready" and not preview._room_state.is_empty(),"Closing the request panel returns to the ready panel")

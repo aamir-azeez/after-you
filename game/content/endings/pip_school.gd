@@ -47,7 +47,7 @@ const DATA := {
 		{"do": "prop", "id": "lid", "tilt": [-84, 0], "time": 0.6, "ease": "inout"},
 		{"do": "wait", "time": 1.5},
 		# Both ropes, together.
-		{"do": "camera", "at": [0.0, 1.95, 0.8], "size": 4.8, "time": 0.55, "ease": "inout"},
+		{"do": "camera", "at": [0.0, 1.95, 0.8], "size": 5.4, "time": 0.55, "ease": "inout"},
 		{"do": "wait", "time": 0.6},
 		{"do": "pose", "who": "carrier", "hop": 0.34},
 		{"do": "pose", "who": "other", "hop": 0.34},
@@ -102,6 +102,7 @@ const DATA := {
 		{"do": "camera", "home": true, "time": 2.0},
 		{"do": "prop", "id": "rope_l", "to": [0, 0, 0], "time": 0.7, "ease": "back"},
 		{"do": "prop", "id": "rope_r", "to": [0, 0, 0], "time": 0.7, "ease": "back"},
+		{"do": "prop", "id": "elder", "turn": 40, "time": 1.2},
 		{"do": "prop", "id": "leaves", "alpha": 0.0, "time": 1.2},
 		{"do": "prop", "id": "warmth", "alpha": 0.0, "time": 1.2},
 		{"do": "walk", "who": "carrier", "to": "home", "via": [[0.1, -0.14, 2.4]], "together": true},

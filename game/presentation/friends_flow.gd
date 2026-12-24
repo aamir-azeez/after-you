@@ -434,8 +434,8 @@ func can_report_seat(seat_report: Dictionary) -> bool:
 	return not seat_report.is_empty() and host.relay_session != null and host.relay_session.seat_report_supported()
 
 ## Report from any player's overview, whatever opened it (Friends, a duel result, a room, a board): the shared
-## report pop-up (report_popup.gd) opens over the overview, which stays up behind its dim and takes Back through
-## the page (hold_modal). Nothing opens without a live overview.
+## report pop-up (report_popup.gd) opens over the overview, which stays up behind its dim and and it holds the
+## page's own cards (hold_modal). Nothing opens without a live overview.
 func _report_friend(page: CanvasLayer, friend: String, seat_report: Dictionary = {}) -> void:
 	if is_instance_valid(_safety_page) and not _safety_page.is_queued_for_deletion(): return
 	if not is_instance_valid(page) or not page.is_inside_tree() or host.application_backgrounded: return

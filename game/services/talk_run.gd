@@ -17,7 +17,8 @@ signal line_up(line: Dictionary, replies: Array)
 signal hook_due(hook: String)
 ## Over: `leaves` when a reply asked to leave the level, `answers` {line id: the reply's place} of the whole talk.
 signal ended(leaves: bool, answers: Dictionary)
-var seen := Seen.new(SEEN_PATH)
+## Every scene of the script fits, however many it grows to.
+var seen := Seen.new(SEEN_PATH, 0)
 var running := false
 var paused := false
 var _id := ""
@@ -26,12 +27,15 @@ var _line: Dictionary = {}
 var _waiting := ""
 var _answers: Dictionary = {}
 var _leaves := false
+var _again := false
 
 func due(id: String) -> bool:
 	return not seen.seen(id)
 
-func start(id: String, lines: Array) -> void:
+## `again`: asked for once more, so nothing is written.
+func start(id: String, lines: Array, again: bool = false) -> void:
 	_forget()
+	_again = again
 	_id = id
 	_left = lines.duplicate()
 	running = true
@@ -103,7 +107,7 @@ func _show(next: Dictionary) -> void:
 	if not paused: line_up.emit(_line, replies())
 
 func _end() -> void:
-	if not _leaves: seen.mark(_id)
+	if not _leaves and not _again: seen.mark(_id)
 	var leaves := _leaves
 	var answers := _answers
 	_forget()

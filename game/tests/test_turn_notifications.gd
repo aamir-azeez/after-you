@@ -10,6 +10,7 @@ const WrongTypes = preload("res://tests/wrong_types.gd")
 const Toast = preload("res://presentation/toast.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ExpiredGames = preload("res://services/expired_games.gd")
+const RedoPrompts = preload("res://services/redo_prompts.gd")
 const OWNER := "AAAAAAAAAAAAAAAAAAAAAA"
 const ROOM := "BBBBBBBBBBBBBBBBBBBBBB"
 const EPOCH := "CCCCCCCCCCCCCCCCCCCCCC"
@@ -139,8 +140,25 @@ class HubStub extends RoomHubFlow:
 	func open_hub(_notice: String = "", _refresh: bool = true) -> void: opened += 1; up = true
 	func play_match(room_id: String) -> void: played.append(room_id)
 
+## The shared room list, whose next read brings a team invite.
+class InviteRooms extends RefCounted:
+	signal settled
+	var busy := false
+	var reads := 0
+	var request_rise := false
+	func view() -> Dictionary: return {"rooms": []}
+	func listed() -> Array: return []
+	func duel_invites() -> Array: return [{"from": "C".repeat(22), "at": 1}] if reads > 0 else []
+	func refresh() -> bool:
+		reads += 1
+		return true
+
 class MatchMain extends PollenMain:
 	var duel_opens := 0
+	var friend_opens := 0
+	func _show_friends(_report: Callable = Callable(), _platform: bool = true, _overview_host: bool = false) -> void:
+		friend_opens += 1
+		mode = "friends"
 	func _show_duels(_report: Callable = Callable()) -> void:
 		duel_opens += 1
 		mode = "duels"
@@ -178,6 +196,7 @@ func _fixture() -> Dictionary:
 	root.add_child(native); root.add_child(api)
 	var service := Notifications.new()
 	service.categories_path = _categories_path()
+	service.friends_path = service.categories_path + ".friends"
 	service.configure(api, native, state.who, state.read_binding, state.write_binding, state.preference, state.save_preference)
 	service.configure_hosting(state.read_hosting,state.save_hosting)
 	root.add_child(service)
@@ -223,6 +242,10 @@ func _run() -> void:
 	await _test_gave_up_notice()
 	_test_left_shapes()
 	await _test_left_notice()
+	_test_social_shapes()
+	await _test_social_notice()
+	await _test_friend_alerts_opt_in()
+	await _test_new_player_is_asked()
 	for name: String in DirAccess.get_files_at(categories_dir): DirAccess.remove_absolute(categories_dir.path_join(name))
 	DirAccess.remove_absolute(categories_dir)
 	print("TURN NOTIFICATIONS: %d checks, %d failures" % [checks, failures])
@@ -841,6 +864,151 @@ func _test_gave_up_shapes() -> void:
 	for update: Dictionary in [{"duel_id": ROOM}, {"duel_id": "D1".repeat(16)}, {"event_id": "gaveup_" + "e1".repeat(16)}, {"event_id": "match_" + "d1".repeat(16)}, {"schema_version": "2"}, {"binding_epoch": "short"}, {"room_id": ROOM}, {"duel_id": "d1".repeat(16) + "\n"}]:
 		var invalid := _gave_up_route(); invalid.merge(update, true)
 		_check(not Notifications.valid_route(invalid), "A malformed or widened give-up hint is refused: " + JSON.stringify(update))
+
+func _social_route(kind: String, epoch: String = EPOCH) -> Dictionary:
+	return {"schema_version": "1", "event_id": str(Notifications.SOCIAL_WORDS[kind]) + "_" + "ab".repeat(16), "kind": kind, "binding_epoch": epoch}
+
+## The four social alerts each have their own exact four keys, an event id made of the kind's word and 32 hex, and no player, room or duel.
+func _test_social_shapes() -> void:
+	for kind: String in Notifications.SOCIAL_WORDS:
+		_check(Notifications.valid_route(_social_route(kind)), "The exact %s hint is accepted" % kind)
+		for field: String in _social_route(kind).keys():
+			var missing := _social_route(kind); missing.erase(field)
+			_check(not Notifications.valid_route(missing), "A %s hint missing a field is refused: %s" % [kind, field])
+			var typed := _social_route(kind); typed[field] = 7
+			_check(not Notifications.valid_route(typed), "A %s hint with a wrongly typed field is refused: %s" % [kind, field])
+		for update: Dictionary in [{"event_id": "x_" + "ab".repeat(16)}, {"event_id": str(Notifications.SOCIAL_WORDS[kind]) + "_" + "AB".repeat(16)}, {"event_id": str(Notifications.SOCIAL_WORDS[kind]) + "_" + "ab".repeat(15)},
+				{"schema_version": "2"}, {"binding_epoch": "short"}, {"room_id": ROOM}, {"duel_id": "d1".repeat(16)}, {"event_id": str(Notifications.SOCIAL_WORDS[kind]) + "_" + "ab".repeat(16) + "\n"}]:
+			var invalid := _social_route(kind); invalid.merge(update, true)
+			_check(not Notifications.valid_route(invalid), "A malformed or widened %s hint is refused: %s" % [kind, JSON.stringify(update)])
+	_check(not Notifications.valid_route(_social_route("friend_request").merged({"event_id": "dres_" + "ab".repeat(16)}, true)), "A request carrying another kind's event id is refused")
+	_check(not Notifications.valid_route(_social_route("friend_request").merged({"kind": "unknown_kind"}, true)), "An unknown kind is not a route, so an old or newer hint is ignored")
+
+## With the app open each is the shared pop-up with View, on a screen that is not the one it names; a tap opens Friends or Duels
+## once and waits during a level; turning notifications off refuses them all.
+func _test_social_notice() -> void:
+	var f := _fixture()
+	f.state.stored = _bind_value(); f.native.bound = EPOCH
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(not f.service.accepts(_social_route("friend_request")), "Turn alerts alone accept no friend alert")
+	f.service.set_friends_enabled(true)
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	var screen := MatchMain.new()
+	screen.api = f.api; screen.turn_notifications = f.service
+	screen.identity_read_state = screen.IdentityReadState.LOADED
+	screen.saves.path = "user://notification-social-test.json"
+	var duels := DuelsStub.new(screen); var hub := HubStub.new(screen)
+	screen.duels_flow = duels; screen.room_hub_flow = hub
+	root.add_child(screen)
+	screen.toast = Toast.new()
+	screen.add_child(screen.toast)
+	for kind: String in Notifications.SOCIAL_WORDS:
+		_check(f.service.accepts(_social_route(kind)), "With notifications on, a %s alert under the current binding is accepted" % kind)
+		_check(not f.service.accepts(_social_route(kind, "D".repeat(22))), "A %s alert for another binding is refused" % kind)
+		if kind in ["friend_request", "duel_invite"]: continue
+		screen.notification_flow.foreground_hint(_social_route(kind))
+		_check(screen.toast.showing() and screen.toast.text == PlayerCopy.PUSH_TOASTS[kind] and screen.toast._action.visible and screen.toast._action.text == PlayerCopy.FRIENDS_VIEW, "An open game shows '%s' with View" % PlayerCopy.PUSH_TOASTS[kind])
+		screen.toast.dismiss()
+	await _one_event_one_pop_up(screen, hub)
+	duels.up = true
+	screen.notification_flow.foreground_hint(_social_route("duel_result"))
+	_check(not screen.toast.showing(), "With Duels open the result alert adds no pop-up: Duels reads its own hints")
+	duels.up = false
+	# A tap waits during a level, then opens its screen once and is used up.
+	for kind: String in ["duel_invite", "friend_request"]:
+		f.native.route = _social_route(kind); await f.service.refresh_pending_route()
+		var opened_before: int = screen.duel_opens + screen.friend_opens
+		screen.mode = "play"
+		await screen.notification_flow.service_route()
+		_check(screen.duel_opens + screen.friend_opens == opened_before and not f.service.pending_route().is_empty(), "A %s tap never pulls the player out of a level; it waits" % kind)
+		screen.mode = "journey"
+		await screen.notification_flow.service_route()
+		_check((screen.duel_opens if kind == "duel_invite" else screen.friend_opens) == 1 and screen.duel_opens + screen.friend_opens == opened_before + 1 and f.service.pending_route().is_empty() and f.native.route.is_empty(), "A %s tap opens its screen once and is used up" % kind)
+	f.state.desired = false
+	_check(not f.service.accepts(_social_route("friend_accepted")), "With notifications off, a social alert is refused")
+	screen.free()
+	if FileAccess.file_exists("user://notification-social-test.json"): DirAccess.remove_absolute("user://notification-social-test.json")
+	_drop(f)
+
+## A request and a team invite are told by the read that names them: their alert only asks for it.
+func _one_event_one_pop_up(screen: Node, hub: HubStub) -> void:
+	var flow: Node = screen.notification_flow
+	flow.foreground_hint(_social_route("friend_request"))
+	_check(not screen.toast.showing() and flow._friends_hint, "A friend request alert asks for the friends read, which names it, and shows nothing itself")
+	flow._friends_hint = false
+	var rooms := InviteRooms.new()
+	hub._client = rooms
+	hub._client_api = screen.api
+	flow.notices.seen_path = "user://notification-social-seen.json"
+	screen.mode = "journey"
+	# A read already on its way may have left before the invite: it is waited for, then one more is made.
+	rooms.busy = true
+	flow.foreground_hint(_social_route("duel_invite"))
+	_check(rooms.reads == 0 and not screen.toast.showing(), "A team invite alert waits for the read under way and shows nothing itself")
+	rooms.busy = false
+	rooms.settled.emit()
+	_check(rooms.reads == 1 and not screen.toast.showing(), "then reads the room list once")
+	flow._reads_seen = 0
+	flow.take_read(rooms)
+	flow.show_next()
+	_check(screen.toast.showing() and screen.toast.text == PlayerCopy.DUELS_PARTY_INVITED % preload("res://services/friend_nicknames.gd").sentence_start(screen._friend_display_name("C".repeat(22))), "The read names the friend in one pop-up: %s" % screen.toast.text)
+	flow.take_read(rooms)
+	_check(flow.notices.empty(), "and never tells it twice")
+	screen.toast.dismiss()
+	hub._client = null
+	if FileAccess.file_exists("user://notification-social-seen.json"): DirAccess.remove_absolute("user://notification-social-seen.json")
+
+## Friend alerts start off and go to the server only as their own header, on a registration sent again when they change.
+func _test_friend_alerts_opt_in() -> void:
+	var f := _fixture()
+	f.state.stored = _bind_value(); f.native.bound = EPOCH
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(not f.service.friends_wanted() and _registrations(f) == 1 and f.api.headers.filter(func(item: Dictionary) -> bool: return Notifications.FRIEND_ALERTS_HEADER in item.extra).is_empty(), "Turn alerts register without asking for friend alerts")
+	_check(f.service.set_friends_enabled(true), "Friend alerts can be switched on")
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(_registrations(f) == 2 and Notifications.FRIEND_ALERTS_HEADER in f.api.headers[-1].extra, "Switching them on registers again with their header")
+	var reopened := Notifications.new()
+	reopened.friends_path = f.service.friends_path
+	_check(reopened.friends_wanted(), "The yes survives a restart")
+	reopened.free()
+	f.service.set_friends_enabled(false)
+	var sent: int = f.api.headers.size()
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(_registrations(f) == 3 and f.api.headers.size() - sent == (1 if PlatformSupport.is_ios() else 0), "Switching them off registers again without the header")
+	_drop(f)
+
+func _registrations(f: Dictionary) -> int:
+	return f.api.calls.filter(func(item: Dictionary) -> bool: return item.path == Notifications.REGISTRATION_PATH and item.method == HTTPClient.METHOD_POST).size()
+
+## A new player on Android 12 or older has the phone permission already. Nothing registers until Yes on the card, and Not now is kept.
+func _test_new_player_is_asked() -> void:
+	var path := "user://notification-new-player.json"
+	var prompts_path := "user://notification-new-player-prompts.json"
+	var fresh := Storage.new(path)
+	fresh.load_data(); fresh.settle_settings()
+	var f := _fixture()
+	f.state.desired = fresh.data.settings.turn_notifications
+	f.native.granted = true; f.native.opted = false
+	await f.service.service(Time.get_ticks_msec(), true, true)
+	_check(fresh.fresh and _registrations(f) == 0 and f.native.count("request_permission") == 0, "A new save with the permission already granted registers nothing")
+	var before: RefCounted = RedoPrompts.shared()
+	RedoPrompts.use_shared(RedoPrompts.new(prompts_path))
+	var screen := MatchMain.new()
+	screen.api = f.api; screen.turn_notifications = f.service
+	var page := Control.new(); root.add_child(page)
+	screen.notification_flow.offer_push(page)
+	var card := page.get_node_or_null("PushPrompt")
+	_check(card != null, "The new player is asked")
+	if card != null:
+		card.close(false)
+		await process_frame
+		screen.notification_flow.offer_push(page)
+		await f.service.service(Time.get_ticks_msec(), true, true)
+		_check(page.get_node_or_null("PushPrompt") == null and not f.state.desired and not f.service.friends_wanted() and _registrations(f) == 0, "Not now is kept: no second card and no registration")
+	RedoPrompts.use_shared(before)
+	page.free(); screen.free(); _drop(f)
+	for file: String in [path, prompts_path]:
+		if FileAccess.file_exists(file): DirAccess.remove_absolute(file)
 
 func _left_route(epoch: String = EPOCH, room: String = ROOM) -> Dictionary:
 	return {"schema_version": "1", "event_id": "left_" + room, "kind": "match_partner_left", "room_id": room, "binding_epoch": epoch}

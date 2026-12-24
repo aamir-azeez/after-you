@@ -40,6 +40,7 @@ extends HBoxContainer
 ## under the pill, closed when the pill leaves the tree. Under Reduce motion a
 ## bubble just appears and stays still.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const Store = preload("res://services/end_reaction_store.gd")
@@ -773,6 +774,7 @@ class FacesCard extends CanvasLayer:
 		anchor = owner_row.pill
 		modal = bool(options.get("modal", true))
 		away = bool(options.get("away", false))
+		BackLayers.add(self, close)
 		shade = ColorRect.new()
 		shade.name = "ReactionShade"
 		# Barely dimmed: the pill it came from stays clear. Not dimmed at all,

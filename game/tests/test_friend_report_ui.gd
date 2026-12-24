@@ -312,7 +312,7 @@ func _entry_points() -> void:
 		if not is_instance_valid(popup): continue
 		await _settle(popup)
 		_check(popup.layer > page.layer and popup.modal.get_viewport_rect().size.y >= popup.modal.find_child("ModalPanel", true, false).size.y and popup.find_child("Reason_harassment", true, false) != null, "%s: it draws above the overview and fits the screen" % label)
-		popup.go_back()
+		popup.modal.go_back()
 		await _settle(page)
 		_check(page.visible and (not is_instance_valid(flow._safety_page) or flow._safety_page.is_queued_for_deletion()) and posts.size() == sent, "%s: Back closes it without sending" % label)
 		report.pressed.emit()

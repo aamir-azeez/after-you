@@ -1,0 +1,30 @@
+{
+	"digest": "e61466ab3ed1f03845f7e21b7f324005d5d240d9f1fd1cefaee4af94d53e1266",
+	"links": [
+		{
+			"control": "path-plate",
+			"gate": "school-plank",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "bMngQZqZmT0VJtW/16PoQZqZmT0g16O+IC/tQZqZmT2CsJy+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "far>school",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "school-plate",
+			"gate": "school-plank",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "kDIFQpqZmT1IYdW/uB4BQpqZmT0g16O+FAT+QZqZmT2CsJy+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "far>school",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

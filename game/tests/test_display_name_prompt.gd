@@ -29,7 +29,6 @@ const Hub = preload("res://presentation/room_hub_screen.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
-const IslandWorld = preload("res://presentation/island_world.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 
 # Synthetic ids only.
@@ -223,8 +222,7 @@ func _prompt() -> void:
 		settle += 1
 	var idle: int = pip.drawn
 	for i in range(60): pip._process(1.0 / 60.0)
-	var hz := int(IslandWorld.IDLE_CARD_HZ)
-	_check(pip.drawn - idle >= hz - 2 and pip.drawn - idle <= hz + 1, "At rest it draws only at the idle rate: %d in 1 s" % (pip.drawn - idle))
+	_check(pip.drawn - idle >= 59, "The big naming pip draws every frame while it shows, so blinks and head turns run smooth: %d in 1 s" % (pip.drawn - idle))
 	pip.set_process(true)
 	# Anonymous, by a real press on its row.
 	await _click(prompt.anonymous_row)

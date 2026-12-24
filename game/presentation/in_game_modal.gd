@@ -7,6 +7,7 @@ extends Control
 ## The frame values are UiTokens CARD_*; the card rises in and fades out
 ## (rise_in), at once under Reduce motion.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const TouchInput = preload("res://presentation/touch_input.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
@@ -62,6 +63,7 @@ static func open(parent: Control, node_name: String, heading: String, subtitle: 
 	return modal
 
 func _build(heading: String, subtitle: String) -> void:
+	BackLayers.add(self, go_back)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = Theme.new()

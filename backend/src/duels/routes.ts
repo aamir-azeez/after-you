@@ -23,6 +23,7 @@ import { duelsOn } from "./turn-hook";
 import type { DuelLink } from "./room-link";
 import { THEIR_RUN_KEEP_MS } from "./their-run";
 import { announceLobby, hintsField } from "./news";
+import { tellSocial } from "../social-push";
 import { blobBase64 } from "../blob-codec";
 import { looksOn } from "../pollen/features";
 import { flags } from "../flags";
@@ -348,6 +349,8 @@ async function partyRoute(env: Env, action: string, player: string, input: unkno
       // Asking another friend takes back the invite to the one asked before, so their Home stops showing it.
       const { withdrawn } = await apply(player, { kind: "invite", to: friend });
       if (withdrawn) { await party(env, withdrawn).partyApply(withdrawn, { kind: "dismiss", from: player }, now); told.push(withdrawn); }
+      // The friends check above covered blocks. One an hour per pair, so asking again and again is one alert.
+      await tellSocial(env, friend, "duel_invite", `${player}:${friend}:${Math.floor(now / 3_600_000)}`);
     } else if (action === "accept") {
       const from = playerId(fields(input, ["from"]).from);
       if (!await friends(env, player, from)) throw new ApiError(403, "party_friends_only");

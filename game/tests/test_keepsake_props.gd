@@ -64,7 +64,7 @@ func _run() -> void:
 		for flags in range(16):
 			var state := {"together": flags & 1 != 0, "hard": flags & 2 != 0 and entry.hard, "top": flags & 4 != 0 and entry.hard}
 			_check_build(stage, entry, builder, state)
-		var full: Dictionary = builder.full_state()
+		var full: Dictionary = builder.full_state() if entry.get("upgrades", true) else {}
 		var prop := Node3D.new()
 		stage.add_child(prop)
 		builder.build(prop, full)
@@ -266,6 +266,7 @@ func _check_upgrades(stage: Node3D, entry: Dictionary, builder: RefCounted) -> v
 	var looks := {}
 	for upgrade: String in ["", "together", "hard", "top"]:
 		if upgrade in ["hard", "top"] and not entry.hard: continue
+		if upgrade == "together" and not entry.get("upgrades", true): continue
 		var state := {}
 		if not upgrade.is_empty(): state[upgrade] = true
 		var prop := Node3D.new()

@@ -24,6 +24,8 @@ enum Result { OK, UNREACHED, BAD }
 ## What ask() answers.
 enum State { READY, LOADING, OFFLINE }
 
+## A fetch began, the first or a later try.
+signal started(id: String)
 signal arrived(id: String)
 ## A download ended without the file (never for one a turn stopped).
 signal failed(id: String)
@@ -42,6 +44,8 @@ var transport: Callable = _transport
 
 ## id -> {route, bytes, sha256, path, source, during_play, warm}.
 var _files: Dictionary = {}
+## The ids progress() found on the phone.
+var _here: Dictionary = {}
 var _queue: Array[String] = []
 var _active := ""
 var _task := -1
@@ -91,6 +95,7 @@ static func open_music(file: String, sha256: String) -> AudioStream:
 ## `during_play` files also come down while a level is on screen; `warm` (path) then opens
 ## the landed file on the worker thread, before arrived.
 func register(id: String, route: String, bytes: int, sha256: String, path: String, source: String = "", during_play: bool = false, warm: Callable = Callable()) -> void:
+	_here.erase(id)
 	_files[id] = {"route": route, "bytes": bytes, "sha256": sha256, "path": path, "source": source, "during_play": during_play, "warm": warm}
 
 func knows(id: String) -> bool:
@@ -105,11 +110,22 @@ func has_file(id: String) -> bool:
 func coming(id: String) -> bool:
 	return id == _active or id in _queue
 
-## 0 to 1: how much of `id` is here.
-func progress(id: String) -> float:
-	if has_file(id): return 1.0
+## Whether one of `ids` is downloading or in line, and not sitting out the pause before a retry.
+func downloading(ids: Array) -> bool:
+	return ids.any(func(id: String) -> bool: return id == _active or (_retry_in <= 0.0 and id in _queue and (not _needs_server(id) or Connectivity.shared().online() or _asks_itself())))
+
+## 0 to 1 of the fetch under way if it is `id`'s, else 0. Touches no file.
+func received(id: String) -> float:
 	if id != _active or _request == null: return 0.0
 	return clampf(float(_request.get_downloaded_bytes()) / float(_files[id].bytes), 0.0, 1.0)
+
+## 0 to 1: how much of `id` is here.
+## Drawn every frame, so it never opens a file it knows about: one still coming, given up or landed.
+func progress(id: String) -> float:
+	if id == _active: return received(id)
+	if coming(id) or not _files.has(id) or _given_up.has(str(_files[id].path)): return 0.0
+	if not _here.has(id) and has_file(id): _here[id] = true
+	return 1.0 if _here.has(id) else 0.0
 
 func _enter_tree() -> void:
 	current = self
@@ -122,7 +138,8 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	Connectivity.shared().changed.connect(_connectivity_changed)
 
-## Asks for a registered file (just tapped) ahead of the others, and says where it stands.
+## Asks for a registered file (just tapped) ahead of the others, and says where it stands:
+## OFFLINE only when no try starts, so LOADING ends with arrived or failed.
 func ask(id: String) -> State:
 	return ask_all([id])
 
@@ -140,10 +157,10 @@ func ask_all(ids: Array, ahead: bool = true) -> State:
 	if ahead: lacking.reverse()
 	for id: String in lacking: want(id, ahead)
 	if offline: Connectivity.shared().check_now()
-	if not offline or _asks_itself():
-		_retry_in = 0.0
-		_pump()
-	return State.OFFLINE if offline else State.LOADING
+	if offline and not _asks_itself(): return State.OFFLINE
+	_retry_in = 0.0
+	_pump()
+	return State.LOADING
 
 ## Queues a registered file that is not on the phone.
 func want(id: String, first: bool = false) -> void:
@@ -209,6 +226,7 @@ func _fetch(id: String) -> void:
 	var part := target + PART
 	DirAccess.make_dir_recursive_absolute(target.get_base_dir())
 	DirAccess.remove_absolute(part)
+	started.emit(id)
 	var result: Result = await transport.call(id, part)
 	var landed := false
 	if result == Result.OK: landed = await _land(id, part, target)

@@ -125,11 +125,27 @@ func show_card() -> void:
 	var invite := _invite() if room.is_empty() else {}
 	if room.is_empty() and invite.is_empty():
 		_close()
+		_offer_push()
 		return
 	if is_instance_valid(card) and _shown_key == (_key(room) if invite.is_empty() else _invite_key(invite)): return
 	if host._top_modal() != null and not is_instance_valid(card): return
 	if invite.is_empty(): open_card(room)
 	else: open_invite(invite)
+
+## The push question's natural moment (never at launch, never over a card or a modal): Home, once a room has had its
+## first turn or a friend is added. Asked once, whatever the answer (notification_flow.gd offer_push).
+func _offer_push() -> void:
+	if host._top_modal() != null or not _push_moment(): return
+	host.notification_flow.offer_push(host.ui)
+
+func _push_moment() -> bool:
+	for room: Dictionary in host.room_hub_flow.rooms_client().view().get("rooms", []):
+		if int(room.get("api_version", 0)) == 2 and int(room.get("revision", 0)) >= 1: return true
+	var friends: RefCounted = host._friends_client(false)
+	if friends == null: return false
+	for peer: Dictionary in friends.view().get("friends", []):
+		if peer.get("status") == "accepted": return true
+	return false
 
 ## The card for `room`, a room-list entry whose redo is asked_you or start_over_asked_you.
 func open_card(room: Dictionary) -> void:

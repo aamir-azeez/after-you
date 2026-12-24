@@ -4,11 +4,9 @@ extends RefCounted
 ## back. The level opens last, before Home is ever used, and the first one back from it is Home itself.
 ## Someone who came in by a friend's link goes to the friend first: the opening is over, and the level waits in Play Solo.
 ##
-## Host members it uses: saves, mode, invite_link_pending, wardrobe_flow, home_keepsakes, _names_scope, _open_chapter_preview.
+## Host members it uses: saves, mode, invite_link_pending, _chapter_marks, _open_chapter_preview.
 const FirstOpening = preload("res://services/first_opening.gd")
 const Registry = preload("res://services/chapter_registry.gd")
-const AbilityState = preload("res://services/ability_state.gd")
-const AbilityCatalog = preload("res://services/ability_catalog.gd")
 var host: Node
 ## Tests and tools build Main by a script of their own (their scene tree has one); only the app itself opens by itself.
 var by_itself := true
@@ -41,15 +39,17 @@ func _go_on() -> void:
 
 # --- The steps: true when one opened something, false when it has nothing to show -----------------
 
-## How your pip talks (still to come: _pick_personality), then what it wears on its back, in the Wardrobe itself.
+## How your pip talks, then the one thing it has to put on. Both open over Home and go on when the player is back.
 func _wardrobe() -> bool:
-	if _pick_personality(): return true
-	if not _owns_back_item() or not host.wardrobe_flow.available(): return false
-	host.wardrobe_flow.show_wardrobe("home")
-	return true
+	return _pick_personality() or _put_on_pack()
 
-## PICK A PERSONALITY goes here: the picker is still being drawn, so there is nothing to show yet.
+## ELDER CANE'S QUESTION goes here (four pips, each with an answer, pick how yours talks): nothing to show until it is built.
 func _pick_personality() -> bool:
+	return false
+
+## THE FIRST WARDROBE PAGE goes here: a new pip has Sleep and nothing else to put on. The Wardrobe itself is never opened
+## for this, since it offers every other pack too.
+func _put_on_pack() -> bool:
 	return false
 
 ## The two-name page as a step of its own would go here. The level's own characters ask for the name
@@ -63,11 +63,6 @@ func _school() -> bool:
 	_level_opened = true
 	host._open_chapter_preview(Registry.solo_scene(key))
 	return true
-
-func _owns_back_item() -> bool:
-	var scope: Dictionary = host._names_scope()
-	if scope.is_empty(): return false
-	return AbilityCatalog.ids().any(func(id: String) -> bool: return AbilityState.shared().level(str(scope.server), str(scope.owner), id) > 0)
 
 func _finished_any() -> bool:
 	return finished_any(host._chapter_marks())

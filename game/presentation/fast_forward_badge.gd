@@ -45,6 +45,14 @@ func _init() -> void:
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(icon)
 
+## `control` breathing about its middle, `breaths` times (0: until the tween is killed). Any control the game points at breathes this way.
+static func breathe(control: Control, breaths: int = 0) -> Tween:
+	control.pivot_offset = control.size * 0.5
+	var tween := control.create_tween().set_loops(breaths).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_property(control, "scale", Vector2.ONE * PULSE_SCALE, PULSE * 0.5)
+	tween.tween_property(control, "scale", Vector2.ONE, PULSE * 0.5)
+	return tween
+
 ## True from the start of a faster wait until the friend arrives.
 func active() -> bool:
 	return _active
@@ -66,9 +74,7 @@ func set_active(on: bool) -> void:
 		visible = true
 		_fade.tween_property(self, "modulate:a", 1.0, maxf(0.01, FADE_IN * (1.0 - modulate.a)))
 		if not reduced_motion:
-			_pulse = create_tween().set_loops().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-			_pulse.tween_property(self, "scale", Vector2.ONE * PULSE_SCALE, PULSE * 0.5)
-			_pulse.tween_property(self, "scale", Vector2.ONE, PULSE * 0.5)
+			_pulse = breathe(self)
 	else:
 		_fade.tween_property(self, "modulate:a", 0.0, maxf(0.01, FADE_OUT * modulate.a))
 		_fade.tween_callback(hide)

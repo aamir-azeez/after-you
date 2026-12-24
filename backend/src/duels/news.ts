@@ -1,6 +1,7 @@
 import { flags, type ServerVars } from "../flags";
 import { hintPlayers, type LiveHint, type PartnerHint } from "../live";
 import { duelsOn } from "./turn-hook";
+import { tellSocial } from "../social-push";
 
 /**
  * Duel hints over the live socket (live.ts), so an open duel screen reads only
@@ -22,7 +23,8 @@ import { duelsOn } from "./turn-hook";
  * the phone's slower backup read or its catch-up read when the socket comes back.
  * Off (DUELS, LEADERBOARDS or LIVE_CONNECTION) means no call at all.
  */
-export type DuelNews = { duel_id: string; at: number; recipients: string[] };
+/** `result`: the duel was just decided with a result (model.ts becameResult), so its recipients also get the result push. */
+export type DuelNews = { duel_id: string; at: number; recipients: string[]; result?: true };
 
 /** Duel hints go out, and phones are told so in every duel read (hintsField), only while duels and the live socket are both on. */
 export function duelHintsOn(env: ServerVars): boolean { return duelsOn(env) && flags.liveConnection(env); }
@@ -32,8 +34,11 @@ export function duelHintsOn(env: ServerVars): boolean { return duelsOn(env) && f
  * (several duels at once, as a verdict batch, is rare; the phone reads its lobby once for them all).
  */
 export function announceDuelNews(env: ServerVars & Pick<Env, "PLAYERS">, news: readonly DuelNews[]): Promise<unknown> {
-  if (!news.length || !duelHintsOn(env)) return Promise.resolve();
-  return Promise.all(news.map(item => hintPlayers(env, item.recipients, { kind: "duels", duel_id: item.duel_id, at: item.at })));
+  if (!news.length) return Promise.resolve();
+  // The result push goes with or without the live socket: it is for a phone with the game closed. One Player request each.
+  const results = news.filter(item => item.result).flatMap(item => item.recipients.map(id => tellSocial(env as Env, id, "duel_result", item.duel_id)));
+  const hints = duelHintsOn(env) ? news.map(item => hintPlayers(env, item.recipients, { kind: "duels", duel_id: item.duel_id, at: item.at })) : [];
+  return Promise.all([...results, ...hints]);
 }
 
 /**

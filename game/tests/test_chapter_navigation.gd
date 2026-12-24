@@ -4,6 +4,7 @@ extends "res://tests/test_home_scene_navigation.gd"
 const Driver = preload("res://tests/world_picker_driver.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Unlocks = preload("res://services/chapter_unlocks.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 func _run() -> void:
 	root.size = Vector2i(1280,720)
@@ -14,6 +15,7 @@ func _run() -> void:
 		_check(not scene.is_empty() and ResourceLoader.exists(scene),"Every bundled chapter has a loadable solo scene: " + key)
 		if not Registry.is_cooperative(key) or key not in Registry.offered_keys(): continue
 		await _navigate(key)
+	await _home_leg()
 	if is_instance_valid(current_scene):
 		current_scene.queue_free()
 		await process_frame
@@ -21,6 +23,25 @@ func _run() -> void:
 	await create_timer(0.2).timeout
 	print("CHAPTER NAVIGATION: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
+
+## A solo chapter's Home button leaves as Back does but lands on Home, not the list.
+func _home_leg() -> void:
+	change_scene_to_file("res://main.tscn")
+	if not await _wait_for_scene("res://main.tscn"): return
+	current_scene.journey_flow.open_solo_chapter(Registry.RELAY)
+	if not await _wait_for_scene(Registry.solo_scene(Registry.RELAY)): return
+	var chapter: Node = current_scene
+	var frames := 0
+	while chapter.has_method("building") and chapter.building() and frames < 600:
+		await process_frame
+		frames += 1
+	# Every card's Home square goes Home (the save error's here), never where the player came from.
+	chapter._show_error("")
+	(chapter.overlay.find_child("CardHome", true, false) as Button).pressed.emit()
+	var target: String = chapter.leave_target
+	chapter = null
+	if not await _wait_for_scene("res://main.tscn"): return
+	_check(current_scene.mode == "home" and target == "home","A solo chapter's Home button lands on Home")
 
 ## A Full Journey chapter to a player without it: premium, or priced in Fruits.
 func _paid(key: String) -> bool:
@@ -78,9 +99,16 @@ func _navigate(key: String) -> void:
 		await process_frame
 		building_frames += 1
 	_check(chapter.chapter_key == key and chapter.mode == "ready" and chapter.world.get_script() == Registry.world_script(key),"The actual scene opens the correct chapter and presentation: " + key)
-	chapter._leave()
+	# The pause card's Back square leaves as Back does.
+	chapter._show_paused("play")
+	var back_square := chapter.overlay.find_child("CardBack", true, false) as Button
+	_check(back_square != null and back_square.accessibility_name == PlayerCopy.CARD_BACK_CHAPTERS,"The pause card has a Back square named Back to chapters: " + key)
+	if back_square != null: back_square.pressed.emit()
 	chapter = null
 	_check(await _wait_for_scene("res://main.tscn"),"Back returns to the real home scene: " + key)
+	# A solo chapter's Back lands on the chapter list it started from (services/leave_route.gd).
+	var back_to: Node = current_scene
+	_check(back_to.mode == "journey" and is_instance_valid(back_to.journey_flow.picker),"A solo chapter's Back opens the chapter list: " + key)
 
 func _chapter_solo(app: Node, key: String) -> Button:
 	## The world picker shows each chapter as one line that opens to its title,

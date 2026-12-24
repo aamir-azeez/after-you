@@ -347,5 +347,13 @@
 		"high-and-low@3",
 		"conservatory@3",
 		"long-way-home@4"
-	]
+	],
+	"solo_only": {
+		"pip-school": [
+			"first-walk",
+			"hold-the-plank",
+			"hands-full",
+			"the-school-bell"
+		]
+	}
 }
