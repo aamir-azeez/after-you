@@ -19,6 +19,8 @@ const Kit = preload("res://content/space/kit.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SLOTS := 12
 const PREFIX := "space-"
 const FILE := "res://content/space/level_%02d.gd"
@@ -26,6 +28,8 @@ const TURN_CAP := 10
 
 static var _lock := Mutex.new()
 static var _definitions: Dictionary = {}
+static var _files_lock := Mutex.new()
+static var _files: Dictionary = {}
 
 static func released() -> bool: return bool(SWITCH.DATA.released)
 
@@ -44,8 +48,17 @@ static func offered() -> Array[String]:
 static func has(key: String) -> bool:
 	return key.begins_with(PREFIX) and key in keys()
 
+## `key`'s own file, kept once loaded. Asked for before any lock here is taken: another thread's load can wait for the main one.
 static func file(key: String) -> Script:
-	return load(FILE % int(key.get_slice("@", 0).trim_prefix(PREFIX)))
+	_files_lock.lock()
+	var held: Script = _files.get(key)
+	_files_lock.unlock()
+	if held != null: return held
+	held = LazyScripts.fetch(FILE % int(key.get_slice("@", 0).trim_prefix(PREFIX)))
+	_files_lock.lock()
+	_files[key] = held
+	_files_lock.unlock()
+	return held
 
 static func _own(key: String, name: String, otherwise: Variant) -> Variant:
 	return file(key).get_script_constant_map().get(name, otherwise)
@@ -62,7 +75,7 @@ static func descriptor(key: String) -> Dictionary:
 		"stage_copy": _own(key, "STAGES", {}), "piece_styles": _own(key, "PIECES", {}).duplicate(),
 		"thumbnail": _own(key, "THUMBNAIL", "res://assets/chapter_thumbnails/space.png"),
 		"dressing": FILE % slot, "server": {"flag": "", "max_branches": 7},
-		"letter": {"stamp": "daisy", "address": [_own(key, "TITLE", ""), "Space"], "postmark": "Space", "signoff": "See you soon"},
+		"letter": {"stamp": "daisy", "address": [_own(key, "TITLE", ""), "Space"], "postmark": "Space", "signoff": PlayerCopy.LETTER_SEE_YOU_SOON},
 	}
 
 ## The level as its file writes it, with what every space level shares.
@@ -79,6 +92,7 @@ static func source(key: String) -> Dictionary:
 
 static func definition(key: String) -> Dictionary:
 	if not has(key): return {}
+	file(key)
 	_lock.lock()
 	if not _definitions.has(key): _definitions[key] = _definition(key)
 	var made: Dictionary = _definitions[key].duplicate(true)
