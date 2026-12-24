@@ -14,6 +14,7 @@ extends RefCounted
 ## Host members it uses: chapter, chapter_key, online_session, world, settings, controls, play_chat, journey, checkpoint, role,
 ## sim, mode, running, hud, overlay, stick, soundscape, pollen_scope, _pause(), _leave().
 const Registry = preload("res://services/chapter_registry.gd")
+const LevelAccount = preload("res://presentation/level_account.gd")
 const TalkCues = preload("res://services/talk_cues.gd")
 const TalkRun = preload("res://services/talk_run.gd")
 const TalkScript = preload("res://services/talk_script.gd")
@@ -270,20 +271,32 @@ func abandon() -> void:
 # --- The hooks -------------------------------------------------------------
 
 ## ASK FOR THE NAME, then go on with it or without it: `then` is called with the name the server has checked, or "" for no
-## name. The two-name page goes here: only while the phone is online and the server can check a name, within a few seconds;
-## offline, refused or late it answers "" and asks another time on Home. Nothing typed is kept or shown before that check.
-## Until the page exists this answers with the checked name the game already shows.
+## name. The names page opens over the level (presentation/level_account.gd), only online and only where the server takes
+## both names; nothing typed is kept or shown before the server's check.
 func ask_for_name(then: Callable) -> void:
-	then.call(checked_name())
+	var account := _account()
+	if account != null: await account.ask_names()
+	if is_instance_valid(host): then.call(checked_name())
 
-## THE HINT ITEMS Elder gives at the end of school go here. Nothing is given yet.
+## THE HINT ITEMS Elder gives at the end of school: the whistles. The answer is "" when none were given, so the line about
+## them is not said (offline or items off: Home asks again, level_account.gd claim_school_gift).
 func give_hint_items(then: Callable) -> void:
-	then.call("")
+	var account := _account()
+	var given: bool = account != null and await account.school_gift()
+	if is_instance_valid(host): then.call("whistles" if given else "")
 
 func checked_name() -> String:
-	var scope: Dictionary = host.pollen_scope.call() if host.pollen_scope.is_valid() else {}
+	var account: Node = null if host.pollen_scope.is_valid() else _account()
+	var scope: Dictionary = host.pollen_scope.call() if host.pollen_scope.is_valid() else account._names_scope() if account != null else {}
 	if scope.is_empty(): return ""
 	return str(DisplayNames.shared().own(str(scope.server), str(scope.owner)).get("confirmed", ""))
+
+var _opened: Node = null
+
+## The signed-in player of a level Main is not there for, opened the first time a talk needs it (null for none).
+func _account() -> Node:
+	if not is_instance_valid(_opened): _opened = LevelAccount.open(host)
+	return _opened
 
 # --- Who is who ------------------------------------------------------------
 

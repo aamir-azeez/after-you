@@ -53,6 +53,7 @@ const PlatformGamesFlow = preload("res://presentation/platform_games_flow.gd")
 const IdentityWait = preload("res://presentation/identity_wait.gd")
 const DisplayNameFlow = preload("res://presentation/display_name_flow.gd")
 const FirstOpeningFlow = preload("res://presentation/first_opening_flow.gd")
+const LevelAccount = preload("res://presentation/level_account.gd")
 const WardrobeFlow = preload("res://presentation/wardrobe_flow.gd")
 const PollenPlayFlow = preload("res://presentation/pollen_play_flow.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
@@ -866,6 +867,7 @@ func _show_home() -> void:
 	if api != null and api.has_method("drop_unwanted_requests"): api.drop_unwanted_requests()
 	redo_home_card.home_shown()
 	first_opening.home_shown()
+	LevelAccount.claim_school_gift(self)
 
 ## Home's Wardrobe row and the monthly Pollen card: the Wardrobe, whose Back returns to Home.
 ## Before this run's first capabilities answer the row shows as if it works
@@ -1210,6 +1212,8 @@ func _open_chapter_preview(scene: String, replay_context: Dictionary = {}, hard:
 	relay_preview.request_letter_unlocks(_chapter_unlocks)
 	# Every open says whether it is a hard one, so none is left for a later open.
 	HardMode.hand_over(hard)
+	# A level replaces Main: its talk reaches the server as this player.
+	if api != null: LevelAccount.hand_over(str(api.base_url), str(api.player_id), str(api.device_token) if _relay_identity().ready else "")
 	if opening.change_scene(scene) != OK:
 		relay_preview.request_staged_build("")
 		relay_preview.request_letter_unlocks(Callable())

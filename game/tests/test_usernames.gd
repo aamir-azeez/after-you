@@ -26,6 +26,7 @@ const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const ShareCodes = preload("res://services/share_codes.gd")
 const Prompt = preload("res://presentation/display_name_prompt.gd")
 const Flow = preload("res://presentation/display_name_flow.gd")
+const LevelAccount = preload("res://presentation/level_account.gd")
 const OwnProfile = preload("res://services/own_profile.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
@@ -49,6 +50,12 @@ class Api extends Node:
 
 class Saves extends RefCounted:
 	var data := {"settings": {"reduced_motion": true}}
+
+class Level extends Node:
+	var settings := {"reduced_motion": true}
+	var soundscape: Node = null
+	var ui: Control
+	func _toast(_line: String) -> void: pass
 
 class Host extends Node:
 	var api: Node
@@ -527,8 +534,41 @@ func _names_page() -> void:
 	store._scope(BASE, ME).names_asked = false
 	flow.home_offer()
 	_check(not flow.prompt_open(), "A server that takes one name is not offered the names page")
+	await _level_way_in(store)
 	host.queue_free()
 	DisplayNames.use_shared(null)
+	await _frames(2)
+
+## A level Main is not there for (presentation/level_account.gd): nobody handed over is no account; else its own names
+## page opens over the level's ui and the wait ends when it closes.
+func _level_way_in(store: RefCounted) -> void:
+	var level := Level.new()
+	level.ui = Control.new()
+	level.ui.size = page.size
+	level.add_child(level.ui)
+	viewport.add_child(level)
+	LevelAccount.hand_over(BASE, ME, "")
+	_check(LevelAccount.open(level) == null, "No token: no account")
+	LevelAccount.hand_over(BASE, ME, "synthetic-token")
+	var account: Node = LevelAccount.open(level)
+	_check(account != null and account._names_scope() == {"server": BASE, "owner": ME}, "The handed over player")
+	store.set_two_names(BASE, ME, true)
+	store._scope(BASE, ME).username = ""
+	account.names = Flow.new(account)
+	account.add_child(account.names)
+	account.names.username_transport = func(_method: int, _path: String, _body: Dictionary) -> Dictionary: return {"ok": false, "code": "network"}
+	var done := [false]
+	(func() -> void:
+		await account.ask_names()
+		done[0] = true).call()
+	await _frames(5)
+	var modal: Control = level.ui.find_child("DisplayNameModal", true, false)
+	_check(modal != null and not done[0], "The names page opens over the level and is waited for")
+	modal.close()
+	await _frames(3)
+	_check(done[0], "Closing it lets the talk go on")
+	LevelAccount.hand_over("", "", "")
+	level.queue_free()
 	await _frames(2)
 
 ## Name tags on the names page: the display name alone takes one as a new username does, one Save never more
