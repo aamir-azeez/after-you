@@ -103,7 +103,7 @@ func _build_rocks() -> void:
 			Props.build({"kind": "pine" if index != 6 else "flowers", "at": [0, 0], "size": 0.42 if index != 6 else 0.6}, holder, 0.03 * float(rock[3]), true)
 		_drifter(holder, Vector3(rock[0], rock[1], rock[2]), 0.09, 0.03 if index % 2 else -0.03)
 
-## Lost things, drifting by: a rowing boat with a lantern, a crate and a watering can.
+## Lost things, drifting by: a rowing boat with a lantern, and a crate.
 func _build_drifters() -> void:
 	var boat := Node3D.new()
 	boat.name = "DriftBoat"
@@ -133,7 +133,7 @@ func _build_rocket() -> void:
 		node.transform = Models.transform(ROCKET, part)
 
 func _build_glasshouse() -> void:
-	var spec: Dictionary = Dressing.OWN[1]
+	var spec: Dictionary = Dressing.OWN[2]
 	var root := Node3D.new()
 	root.name = "Glasshouse"
 	terrain.add_child(root)

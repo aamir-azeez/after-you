@@ -117,7 +117,7 @@ func _heads() -> void:
 	_check(c.jump(Vector2(0, 20)) == "shelf", "From the head the shelf is a jump away: %s" % [c.me()])
 	var d := Play.turn(level, [], {"p0": _at(-430, 190), "p1": near.p1})
 	d.press()
-	_check(d.sim.holds_item("p0"), "It picks the lantern up")
+	_check(d.sim.holds_item("p0"), "It picks the parcel up")
 	d.give({"jump": true})
 	_check(not d.me().has("air") and "jump_full:p0" in d.sim.snapshot().events, "Hands that carry can't jump, and it says so")
 
@@ -139,7 +139,7 @@ func _alone() -> void:
 		var found := Search.reach(sim, slot, 30, 16, Search.HABITS) if thorough else Search.reach(sim, slot)
 		print("  %s alone: %d places on %d surfaces, %d flights in %d ms" % [slot, found.cells, found.surfaces.size(), found.flights, found.ms])
 		if thorough: print("  ", found.surfaces)
-		for surface: String in ["shelf", "lookout", "rock-low", "rock-high"]: _check(not found.surfaces.has(surface), "%s alone never gets to the %s" % [slot, surface])
+		for surface: String in ["shelf", "lookout", "rock-high"]: _check(not found.surfaces.has(surface), "%s alone never gets to the %s" % [slot, surface])
 
 static func _at(x: int, z: int) -> Dictionary:
 	return {"x": x, "z": z, "height": 0, "surface_id": "yard"}

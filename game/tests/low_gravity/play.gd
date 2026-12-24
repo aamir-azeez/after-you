@@ -61,9 +61,9 @@ func jump(to: Vector2, late: int = 0) -> String:
 		give(_aim(to, 60.0) if tick >= late else {})
 	return str(me().surface_id)
 
-## The witness: turn 1 the first pip fetches the lantern and stands at the cliff's foot; turn 2 the second jumps up off its
-## head and holds the plate; turn 3 the first rides the rock up, throws the lantern, jumps after it and catches it, and the
-## second is over there with it. {turns: the records, plays: one player per turn, ok, note}.
+## The witness: turn 1 the first pip fetches the parcel and stands at the cliff's foot; turn 2 the second jumps up off its
+## head, gives it time to get on the rock and winds it up; turn 3 the first rides up, throws the parcel, jumps after it and
+## catches it, and the second is over there with it. {turns: the records, plays: one player per turn, ok, note}.
 static func witness(level: Dictionary) -> Dictionary:
 	var notes: Array = []
 	var a := turn(level)
@@ -74,19 +74,20 @@ static func witness(level: Dictionary) -> Dictionary:
 	a.go(Vector2(-440, 175))
 	a.press()
 	notes.append("a holds %s" % a.sim.holds_item(a.sim.active_slot))
-	a.go(Vector2(40, 100))
+	a.go(Vector2(-60, 100))
 	a.idle(200)
 	var one: Dictionary = a.sim.export_recording()
 	var b := turn(level, [one])
 	notes.append("porch " + b.jump(Vector2(-720, 20)))
 	b.go(Vector2(-700, 130))
-	b.go(Vector2(-60, 230))
+	b.go(Vector2(-160, 230))
 	b.until(int(one.duration_ticks) - 170)
-	notes.append("head " + b.jump(Vector2(40, 100)))
+	notes.append("head " + b.jump(Vector2(-60, 100)))
 	b.idle(4)
-	notes.append("shelf " + b.jump(Vector2(40, 10)))
-	b.go(Vector2(-70, -150))
-	b.idle(180)
+	notes.append("shelf " + b.jump(Vector2(-60, 5)))
+	b.idle(120)
+	b.go(Vector2(0, -50))
+	b.idle(230)
 	b.go(Vector2(210, -60))
 	b.idle(4)
 	notes.append("over " + b.jump(Vector2(600, -100)))
@@ -94,8 +95,7 @@ static func witness(level: Dictionary) -> Dictionary:
 	b.idle(10)
 	var two: Dictionary = b.sim.export_recording()
 	var c := turn(level, [one, two])
-	c.idle(100)
-	c.go(Vector2(60, 140))
+	c.go(Vector2(40, 140))
 	c.go(Vector2(180, 140))
 	notes.append("c on " + str(c.me().surface_id))
 	for _tick in range(500):

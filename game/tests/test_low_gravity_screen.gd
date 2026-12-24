@@ -2,6 +2,7 @@ extends SceneTree
 ## The low gravity test level on the real play screen: its Jump button shows there and on no other level's, a tap jumps,
 ## full hands say why they can't, and the drawn pip rises off the shadow that marks where it will land.
 const Level = preload("res://tests/low_gravity/level.gd")
+const Dressing = preload("res://tests/low_gravity/dressing.gd")
 const Play = preload("res://tests/low_gravity/play.gd")
 const LowGravity = preload("res://core/physical/low_gravity.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -22,6 +23,13 @@ func _run() -> void:
 	game.mode = "play"
 	game.running = true
 	game.advance_input(STILL)
+	# What the simulation stands on is what is drawn there: no solid prop was moved or left out by the placer.
+	var drawn: Dictionary = {}
+	for prop: Node in game.world.find_children("*", "Node3D", true, false):
+		var spec: Dictionary = prop.get_meta("dressing_spec", {})
+		if spec.get("solid") is Array: drawn["%s %d %d" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = float(spec.get("size", 1.0))
+	for spec: Dictionary in Dressing.PROPS:
+		if spec.has("solid"): _check(is_equal_approx(float(drawn.get("%s %d %d" % [spec.kind, int(spec.at[0]), int(spec.at[1])], 0.0)), float(spec.get("size", 1.0))), "The %s at %s is drawn where it is stood on" % [spec.kind, spec.at])
 	var button: Button = game.controls.jump_button
 	_check(button != null and button.visible, "The Jump button shows")
 	button.pressed.emit()
@@ -39,12 +47,12 @@ func _run() -> void:
 		game.advance_input(STILL)
 		game.world._process(1.0 / 30.0)
 	_check(is_zero_approx(pip.hop_lift) and not game.world.low_hops._pips.p0.real is float, "And comes down (%.3f)" % pip.hop_lift)
-	var held: Dictionary = game.sim._mechanisms.items.lantern
-	game.sim._take("lantern", "p0")
+	var held: Dictionary = game.sim._mechanisms.items.parcel
+	game.sim._take("parcel", "p0")
 	game.jump_pressed = false
 	button.pressed.emit()
 	_check(not game.jump_pressed and is_instance_valid(game._toast_line), "Full hands answer with a toast")
-	game.sim._mechanisms.items.lantern = held
+	game.sim._mechanisms.items.parcel = held
 	# The whole witness drawn on it, turn by turn, with no script error.
 	var level := Level.definition()
 	var found := Play.witness(level)

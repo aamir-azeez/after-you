@@ -126,7 +126,7 @@ const SLOTS := {
 	# piece the shared ball rolls onto. The woven mat is the fallback.
 	"ball_pad": {"woven_mat": {}, "stone_ring": {}, "tile_dish": {}},
 	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}},
-	"lift": {"plain": {}, "rope_tower": {}, "wheel": {}},
+	"lift": {"plain": {}, "rope_tower": {}, "wheel": {}, "rock": {}},
 	# The new pieces' looks (rules 20): a crossing's deck, a rope raft, a stair
 	# ridden up only (a pull-up rope ladder or a turning wheel), the fog round a
 	# lit lantern and a spillway made a waterfall.

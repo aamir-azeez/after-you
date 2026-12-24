@@ -3756,7 +3756,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_SPACE and mode == "play":
 			if LowGravity.jumps(definition): _request_jump()
 			else: _request_action()
-		elif event.physical_keycode == KEY_E and mode == "play": _request_action()
+		elif event.physical_keycode == KEY_E and mode == "play" and LowGravity.jumps(definition): _request_action()
 		elif event.physical_keycode == KEY_ESCAPE:
 			if _photo_back(): return
 			if mode == "confirm_retry":

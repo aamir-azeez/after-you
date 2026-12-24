@@ -190,7 +190,7 @@ func show_jump(available: bool, full: bool = false) -> void:
 		throw_aim.pass_through.append(jump_button)
 		var left: bool = settings.get("left_handed", false)
 		var preset := Control.PRESET_BOTTOM_LEFT if left else Control.PRESET_BOTTOM_RIGHT
-		_anchor_rect(jump_button, preset, Rect2(28.0 if left else -30.0 - JumpButton.SIDE, -290, JumpButton.SIDE, JumpButton.SIDE))
+		_anchor_rect(jump_button, preset, Rect2(28.0 if left else -30.0 - JumpButton.SIDE, -302, JumpButton.SIDE, JumpButton.SIDE))
 		var beside := JumpButton.SIDE + 14.0
 		_anchor_rect(ability_button, preset, Rect2(28.0 + beside if left else -30.0 - beside - AbilityButton.SIDE, -280, AbilityButton.SIDE, AbilityButton.SIDE))
 	jump_button.visible = available

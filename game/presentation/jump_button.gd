@@ -1,11 +1,11 @@
 extends Button
 ## The HUD's Jump button, only on levels whose gravity lets pips jump (core/physical/low_gravity.gd): a round button in
-## the stick's look, over the action button where the thumb rests. It jumps as the finger goes down.
+## the action button's colours, over the action button where the thumb rests. It jumps as the finger goes down.
 const ICON := preload("res://assets/ui/jump.svg")
-const SIDE := 92.0
-const KNOB := Color("dce8cb")
-const BACK := Color(0.06, 0.14, 0.15, 0.55)
-const PRESSED := Color("386a5e")
+const SIDE := 104.0
+const FACE := Color("eceddb")
+const PRESSED := Color("c9d6b4")
+const INK := Color("1f4a41")
 
 ## Faded while the pip's hands are full (a tap still says why).
 var full := false
@@ -27,8 +27,11 @@ func show_full(value: bool) -> void:
 func _draw() -> void:
 	var center := size * 0.5
 	var radius := minf(size.x, size.y) * 0.5 - 2.0
-	var ink := Color(KNOB, 0.4 if full else 1.0)
-	draw_circle(center, radius, PRESSED if button_pressed else BACK)
-	draw_arc(center, radius - 1.0, 0.0, TAU, 64, Color(ink, ink.a * 0.85), 2.5, true)
-	var side := radius * 1.05
-	draw_texture_rect(ICON, Rect2(center - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, ink)
+	var ink := Color(INK, 0.45 if full else 1.0)
+	draw_circle(center + Vector2(0, 3), radius, Color(0, 0, 0, 0.22), true, -1.0, true)
+	draw_circle(center, radius, PRESSED if button_pressed else Color(FACE, 0.6 if full else 1.0), true, -1.0, true)
+	draw_arc(center, radius - 5.0, 0.0, TAU, 64, Color(ink, ink.a * 0.18), 2.0, true)
+	var side := radius * 1.3
+	draw_texture_rect(ICON, Rect2(center - Vector2(side * 0.5, side * 0.62), Vector2.ONE * side), false, ink)
+	var font := get_theme_default_font()
+	draw_string(font, center + Vector2(-radius, radius * 0.66), accessibility_name, HORIZONTAL_ALIGNMENT_CENTER, radius * 2.0, 17, ink)

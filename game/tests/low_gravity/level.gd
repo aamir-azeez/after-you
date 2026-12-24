@@ -4,14 +4,14 @@ extends RefCounted
 ## probe (tests/test_low_gravity.gd, the capture rig), so the real play screen,
 ## proof and recordings run on it like any chapter.
 ##
-##   porch (60 cm, the cottage)      shelf (175 cm, the lift's plate)   lookout (240 cm, the lantern's stand)
+##   porch (60 cm, the cottage)      shelf (175 cm, the rock's plate)   lookout (240 cm, the bell)
 ##   yard (0 cm, both start here) --- the rock lift ---^        a 240 cm gap      ^
 ##
 ## A jump rises 100 cm, a pip's head is 84 cm up, and the shelf is 175 cm up.
 ##   1 One pip stands still at the cliff's foot; the other jumps up off its head.
-##   2 The plate on the shelf brings the rock lift down; let go, it floats up with
-##     whoever waits on it. Hands that carry can't jump, so the lantern rides it.
-##   3 The gap is a jump, so the lantern is thrown over it, slowly enough to jump
+##   2 The plate on the shelf winds the floating rock up by its rope, with whoever
+##     stands on it. Hands that carry can't jump, so the parcel rides it.
+##   3 The gap is a jump, so the parcel is thrown over it, slowly enough to jump
 ##     after it and catch your own throw.
 ## No pip gets off the yard alone: nothing there within a jump of the shelf is
 ## over 74 cm tall, and the tall things (the cottage, the lamp, the trees) stand too far off.
@@ -41,7 +41,7 @@ static func source() -> Dictionary:
 		"turn_limits": {"a_ticks": 2730, "b_ticks": 2730},
 		"starts": {"p0": {"position_cm": [-900, 300], "height_cm": 0, "surface_id": "yard"}, "p1": {"position_cm": [-790, 380], "height_cm": 0, "surface_id": "yard"}},
 		"props": [], "drops": [],
-		"items": [{"id": "lantern", "at": "post"}],
+		"items": [{"id": "parcel", "at": "post"}],
 		"item_spots": [_spot("post", "yard", [-430, 150], 0), _spot("landing", "lookout", [580, 40], LOOKOUT)],
 		"islands": [_island("yard", [-1100, 60, 100, 480], 0), _island("porch", [-1100, -200, -640, 60], PORCH), _island("shelf", [-140, -260, 260, 60], SHELF), _island("lookout", [500, -260, 1120, 160], LOOKOUT)],
 		"bridges": [_bridge("rock-low", 0), _bridge("rock-high", SHELF)],
@@ -51,12 +51,12 @@ static func source() -> Dictionary:
 static func _stage() -> Dictionary:
 	return {"id": STAGE, "version": 1, "first_player_slot": "p0", "kind": "route_endpoint", "controls": [], "levers": [], "pressure_pads": [], "ball_pads": [],
 		"gates": [], "entry_latch_routes": [], "source_policy": {"kind": "route_endpoint", "when": {}}, "receiver_route_cm": [GOAL], "receiver_action_ticks": 2,
-		"item_starts": {"lantern": "post"},
-		"throws": [{"id": "lantern-throw", "mark": {"position_cm": [215, 0], "surface_id": "shelf", "height_cm": SHELF, "radius_cm": 34}, "to": "landing", "flight_ticks": 80, "catch_cm": 90}],
+		"item_starts": {"parcel": "post"},
+		"throws": [{"id": "parcel-throw", "mark": {"position_cm": [215, 0], "surface_id": "shelf", "height_cm": SHELF, "radius_cm": 34}, "to": "landing", "flight_ticks": 80, "catch_cm": 90}],
 		"blocks": [
-			{"block": "pad", "id": "plate", "at": [-70, -150], "surface": "shelf", "owner": "p0", "height": SHELF, "style": "crank_board"},
-			{"block": "platform", "id": "rock", "stops": {"rock-low": {"pad_id": "plate"}, "rock-high": {"not": {"pad_id": "plate"}}}},
-			{"block": "ring_bell", "id": "lookout-goal", "at": GOAL, "surface": "lookout", "owner": "p1", "height": LOOKOUT, "radius": 60, "plate": true, "when": {"item_id": "lantern", "carried": true}}]}
+			{"block": "pad", "id": "plate", "at": [0, -50], "surface": "shelf", "owner": "p0", "height": SHELF, "style": "crank"},
+			{"block": "platform", "id": "rock", "stops": {"rock-low": {"not": {"pad_id": "plate"}}, "rock-high": {"pad_id": "plate"}}},
+			{"block": "ring_bell", "id": "lookout-goal", "at": GOAL, "surface": "lookout", "owner": "p1", "height": LOOKOUT, "radius": 60, "plate": true, "when": {"item_id": "parcel", "carried": true}}]}
 
 static func _spot(id: String, surface: String, at: Array, height: int) -> Dictionary:
 	return {"id": id, "surface_id": surface, "position_cm": at, "height_cm": height}
@@ -76,7 +76,7 @@ const DESCRIPTOR := {
 	"stage_copy": {STAGE: {"title": "The High Shelf", "hint_a": "Press Jump to float up. Everything can be stood on.", "hint_b": "Press Jump to float up. Even your friend can be stood on."}},
 	"thumbnail": "res://assets/chapter_thumbnails/first-steps.png",
 	"dressing": "res://tests/low_gravity/dressing.gd",
-	"piece_styles": {"lookout-goal": "lantern", "plate": "crank_board"},
+	"piece_styles": {"plate": "crank", "rock": "rock", "post": "pedestal", "lookout-goal-pedestal": "pedestal"},
 	"server": {"flag": "", "max_branches": 7},
 }
 
