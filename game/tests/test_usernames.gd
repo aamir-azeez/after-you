@@ -301,7 +301,7 @@ func _tags_before_the_wallet(flow: Node, store: RefCounted, server: Dictionary) 
 	_check(save.get_meta(&"item_button_state", "") == "none", "A rename asks for a name tag though no wallet was read")
 	# Off to get a tag (the card closes, and that way can lead to the Store): the next card still has the name.
 	flow._get_tag(null, "Reed.Bank", func() -> void: pass)
-	modal.close()
+	prompt.close_quietly()
 	await _frames(3)
 	flow.edit(page)
 	await _frames(6)
