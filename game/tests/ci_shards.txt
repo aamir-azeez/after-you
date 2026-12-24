@@ -521,6 +521,7 @@ solo_replay_remove_part 3
 solo_replay_scene_context 2
 solo_replay_visibility 2
 solo_tally 2
+sound_falloff 2
 sound_map 3
 sound_trace 2
 sound_trace_journey 1

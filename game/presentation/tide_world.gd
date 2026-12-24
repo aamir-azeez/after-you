@@ -1041,6 +1041,7 @@ func _build_spout() -> void:
 		_spout.name = "SpoutWater"
 		_spout.position = spill.at
 		terrain.add_child(_spout)
+		mark_sound("motion:spout", _spout)
 		var width := FLUME_WIDTH + 0.02
 		var fall := Primitives.mesh_node(Primitives.box_mesh(Vector3(width, 1.0, 0.10)), Primitives.fresh_material(Color(SPOUT, 0.80), 0.2), Vector3.ZERO, _spout)
 		fall.name = "SpoutRibbon"
