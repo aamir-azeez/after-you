@@ -829,6 +829,9 @@ func _show_ready() -> void:
 	if not _reset_live():
 		return
 	world.present(sim.snapshot(), true)
+	if ending_flow.opens():
+		ending_flow.opening(_show_ready)
+		return
 	room_page.ready_card()
 	# A tap still waiting keeps its label on the redrawn button.
 	if _turn_gate != null and _ready_turn_buttons.has(_turn_gate_action): _turn_gate.follow(_ready_turn_buttons[_turn_gate_action])
@@ -3786,7 +3789,7 @@ func _process(delta: float) -> void:
 	if (mode == "replay" or (mode == "bloom" and _completion_is_replay)) and not _replay_ready():
 		if is_instance_valid(world): world.set_process(false)
 		return
-	if is_instance_valid(world): world.set_process(not backgrounded and mode in ["play", "watch", "replay", "bloom", "drowning"])
+	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning"])
 	# The ready and waiting cards hold the world still but let its spirits
 	# breathe, a few times a second (island_world.advance_idle).
 	if is_instance_valid(world) and not backgrounded and not _world_covered and mode in ["ready", "online_waiting"] and world.has_method("advance_idle"): world.advance_idle(delta)

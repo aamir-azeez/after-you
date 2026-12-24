@@ -297,3 +297,20 @@ static func rect_minus_hole(rect: Array, hole: Array) -> Array:
 	for cut: Array in [[rect[0], rect[1], hole[0], rect[3]], [hole[2], rect[1], rect[2], rect[3]], [hole[0], rect[1], hole[2], hole[1]], [hole[0], hole[3], hole[2], rect[3]]]:
 		if cut[2] > cut[0] and cut[3] > cut[1]: result.append(cut)
 	return result
+
+## The box round `root`'s own mesh and every one under it, in its own space (m).
+static func bounds(root: Node3D) -> AABB:
+	var union := AABB()
+	var first := true
+	for node: Node in [root] + root.find_children("*", "MeshInstance3D", true, false):
+		var mesh := node as MeshInstance3D
+		if mesh == null or mesh.mesh == null: continue
+		var placed := Transform3D.IDENTITY
+		var walk: Node = mesh
+		while walk != root:
+			placed = (walk as Node3D).transform * placed
+			walk = walk.get_parent()
+		var box: AABB = placed * mesh.mesh.get_aabb()
+		union = box if first else union.merge(box)
+		first = false
+	return union
