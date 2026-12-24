@@ -165,6 +165,8 @@ extends RefCounted
 ##   hurrah:  {"who": a role, or "both", "item": a prop id, "for": 1.6, "face"}: the pip holds it up high in both hands with a
 ##            little bounce (presentation/spirit_visual.gd HURRAH), empty-handed without one; an "item" it doesn't carry yet
 ##            comes up into its hands from where it is. The cursor stays, as for a pose.
+##   lick:    {"who": a role, "for": 1}: the pip leans to what it faces and licks it once with a small round tongue
+##            (presentation/spirit_visual.gd play_lick). The cursor stays, as for a pose.
 ##   talk:    {"id"}: the whole talk with that id is had here (presentation/level_talk.gd): the scene's clock stands still, and it goes
 ##            on once the talk is over or skipped, or at once when there is none or it was had before a missed jump.
 ## "film": true at the top makes it a short film for an opening or a picture inside a talk (presentation/ending_flow.gd play_film):
@@ -199,7 +201,7 @@ const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "
 ## What a "placed" prop may name: exactly one of them.
 const PLACED := ["node", "talker", "item"]
 const EASES := Motion.EASES
-const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail", "say", "actor", "hurrah", "talk"]
+const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail", "say", "actor", "hurrah", "lick", "talk"]
 ## How a character goes: its clips (the first its model has) and its pace, m/s. It turns to each leg over TURN_TIME and fades
 ## in or out over ARRIVE (seconds).
 const GAITS := {"walk": {"clips": ["walk"], "speed": 1.1}, "run": {"clips": ["run", "walk"], "speed": 2.4}, "climb": {"clips": ["climb", "walk"], "speed": 0.8}}
@@ -210,6 +212,7 @@ const HOLD := [0.0, 0.42, 0.24]
 ## A hurrah's length when the step names none, and how long its item takes up into the hands.
 const HURRAH_SECONDS := 1.6
 const HURRAH_LIFT := 0.25
+const LICK_SECONDS := 1.0
 ## What comes after a talk starts this much later, so nothing of it shows before the talk.
 const TALK_GAP := 0.01
 ## A film's way back to the camera's own place, when it has no step for it.
@@ -373,6 +376,8 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 			if str(step.get("who", "")) not in ROLES + ["both"]: return "a hurrah needs who"
 			if step.has("item") and (not props.has(str(step.item)) or str(step.who) == "both"): return "a hurrah's item is a prop, held by one pip"
 			if step.has("face") and not SpiritLook.has(StringName(str(step.face))): return "unknown face %s" % step.face
+		"lick":
+			if str(step.get("who", "")) not in ROLES: return "a lick needs who"
 		"mark", "restore", "say", "talk":
 			if str(step.get("id", "")).is_empty(): return "%s needs an id" % step.do
 		"hold":
@@ -436,7 +441,7 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 	var origin: Vector3 = at.origin
 	var actors := {}
 	for role: String in ROLES:
-		actors[role] = {"start": at[role], "moves": [], "faces": [], "rests": [], "wobbles": [], "bobs": [], "facings": [], "hides": [], "alphas": [], "hurrahs": []}
+		actors[role] = {"start": at[role], "moves": [], "faces": [], "rests": [], "wobbles": [], "bobs": [], "facings": [], "hides": [], "alphas": [], "hurrahs": [], "licks": []}
 	var camera := {"start": at.camera, "moves": [], "start_size": float(at.camera_size), "sizes": [], "orbits": [], "shakes": []}
 	var aspect := float(at.get("aspect", ViewFit.BASE.x / ViewFit.BASE.y))
 	var view: Vector3 = at.get("view", ViewFit.CAMERA_FROM)
@@ -585,6 +590,10 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 					actors[role].faces.append({"at": cursor, "until": cursor + length, "face": StringName(str(step.get("face", SpiritLook.YAY)))})
 				if step.has("item") and str(carried_by(compiled, str(step.item), cursor).role) != str(step.who):
 					_append(props[step.item].moves, _follow(str(step.who), cursor, HURRAH_LIFT, 0.0, HOLD), own_position(compiled, str(step.item), cursor))
+				ends = maxf(ends, cursor + length)
+			"lick":
+				var length := float(step.get("for", LICK_SECONDS))
+				actors[step.who].licks.append({"at": cursor, "until": cursor + length})
 				ends = maxf(ends, cursor + length)
 			"talk":
 				compiled.talks.append({"at": cursor, "id": str(step.id)})
@@ -937,7 +946,7 @@ static func _wave(items: Array, t: float) -> float:
 ## Everything at `t` (clamped to the scene): per role its "position",
 ## "carried" (moved without walking), "face" (&"" for none), "rest", "lean"
 ## (Vector3 for set_ride_pose), "facing" (radians, or null to follow its walk), "heading" (the way it ends up
-## facing: that, or its last walk's way, null before any), "hurrah" (seconds into one, -1 without) and "hurrah_for";
+## facing: that, or its last walk's way, null before any), "hurrah" (seconds into one, -1 without) and "hurrah_for", "lick" and "lick_for" alike;
 ## the camera's "center", "size", "orbit" and "shake" (shake_at); per prop "position", "shown", "alpha", "level", "act" (a character's: {at, until, clips, pace}, or null), "parts",
 ## "spin" (radians about y), "afloat_age" (seconds afloat, -1 while not); and the "caption" ("" for none).
 static func state(compiled: Dictionary, t: float) -> Dictionary:
@@ -962,11 +971,14 @@ static func state(compiled: Dictionary, t: float) -> Dictionary:
 		var hide: Variant = _latest(actor.hides, t)
 		var cheer: Variant = _latest(actor.hurrahs, t)
 		var cheering: bool = cheer != null and t < float(cheer.until)
+		var lick: Variant = _latest(actor.licks, t)
+		var licking: bool = lick != null and t < float(lick.until)
 		result.actors[role] = {"position": position_of(compiled, role, t) + Vector3.UP * _wave(actor.bobs, t),
 			"carried": walking and bool(move.carried), "hidden": hide != null and bool(hide.hidden), "face": face.face if face != null and t < float(face.until) else &"",
 			"rest": rest.rest if rest != null else SpiritIdle.REST, "lean": Vector3(0, 0, _wave(actor.wobbles, t)), "facing": facing,
 			"alpha": float(_track(actor.alphas, 1.0, t)), "heading": facing if facing != null else _heading(actor, t),
-			"hurrah": t - float(cheer.at) if cheering else -1.0, "hurrah_for": float(cheer.until) - float(cheer.at) if cheering else 0.0}
+			"hurrah": t - float(cheer.at) if cheering else -1.0, "hurrah_for": float(cheer.until) - float(cheer.at) if cheering else 0.0,
+			"lick": t - float(lick.at) if licking else -1.0, "lick_for": float(lick.until) - float(lick.at) if licking else 0.0}
 	result.camera = {"center": camera_center(compiled, t), "size": _track(compiled.camera.sizes, compiled.camera.start_size, t),
 		"orbit": _track(compiled.camera.get("orbits", []), 0.0, t), "shake": shake_at(compiled, t)}
 	var screen: Dictionary = compiled.get("screen", {})

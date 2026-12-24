@@ -37,6 +37,24 @@ const ARM_RADIUS := 0.055
 static func arm() -> ArrayMesh:
 	return _cached("arm", _arm)
 
+## A little tongue: a flat, round-ended slip from its root (the origin) to a tip TONGUE_LENGTH out along +Z. Drawn only in a lick.
+const TONGUE_LENGTH := 0.15
+const TONGUE_HALF := Vector2(0.05, 0.019)
+
+static func tongue() -> ArrayMesh:
+	return _cached("tongue", _tongue)
+
+static func _tongue() -> ArrayMesh:
+	var shape := CapsuleMesh.new()
+	shape.radius = TONGUE_HALF.x
+	shape.height = TONGUE_LENGTH + TONGUE_HALF.x
+	shape.radial_segments = 16
+	shape.rings = 5
+	var surface := SurfaceTool.new()
+	var flat := Basis.from_scale(Vector3(1.0, TONGUE_HALF.y / TONGUE_HALF.x, 1.0)) * Basis(Vector3.RIGHT, PI * 0.5)
+	surface.append_from(shape, 0, Transform3D(flat, Vector3(0, 0, (TONGUE_LENGTH - TONGUE_HALF.x) * 0.5)))
+	return surface.commit()
+
 static func _arm() -> ArrayMesh:
 	var shape := CapsuleMesh.new()
 	shape.radius = ARM_RADIUS

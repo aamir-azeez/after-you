@@ -533,9 +533,11 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 			actor.facing_target = float(shown.heading if shown.heading != null else _began_facing.get(role, 0.0))
 			actor.facing.rotation.y = actor.facing_target
 			actor.set_hurrah(float(shown.hurrah), float(shown.hurrah_for), true)
+			actor.set_lick(float(shown.lick), float(shown.lick_for), true)
 		elif delta > 0.0:
 			var travel := target - before
 			actor.set_hurrah(float(shown.hurrah), float(shown.hurrah_for))
+			actor.set_lick(float(shown.lick), float(shown.lick_for))
 			actor.advance_motion(Vector3.ZERO if shown.carried else travel, delta, reduced_motion)
 	if _world.has_method("set_fog_clear"): _world.set_fog_clear(smoothstep(0.0, 1.0, clampf(t / FOG_FADE, 0.0, 1.0)))
 	if not talking(): _act_all(now, immediate)
@@ -1335,6 +1337,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 		actor.hop_lift = 0.0
 		actor.hop_crouch = 0.0
 		actor.set_hurrah(-1.0)
+		actor.set_lick(-1.0)
 		actor.set_expression(SpiritLook.NORMAL, true)
 		actor.set_pose(SpiritIdle.REST, {}, true)
 	for fade: RefCounted in _actor_fades.values(): fade.restore()

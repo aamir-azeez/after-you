@@ -288,6 +288,20 @@ const HURRAH_RADIUS := 0.13
 var _hurrah_thing: Node3D
 ## Built on the first hurrah only.
 var _arms: Array[MeshInstance3D] = []
+## A lick (play_lick): it leans in, a small round tongue comes out of the front of its face, goes up what it is facing once and is
+## gone again. One animation for every lick: an ending (services/ending_scene.gd "lick"), later a level or the Wardrobe. The
+## tongue is made at the first one and hidden outside it, sits on the head under the eyes, and no hat reaches it.
+const LICK_DURATION := 1.0
+const LICK_LEAN := 0.34
+const LICK_REACH := 0.07
+## In the head's own space: the root just inside the face, and how far the tongue tips down and up through the lick (radians).
+const TONGUE_AT := Vector3(0.0, -0.1, 0.27)
+const TONGUE_DOWN := 0.35
+const TONGUE_UP := -0.75
+var _lick_age := -1.0
+var _lick_length := LICK_DURATION
+var _lick_set := false
+var _tongue: MeshInstance3D
 
 func _init(color: Color=Look.PEACH) -> void:
 	# A hop ends in the same little landing squash a drop does (landing_squash()).
@@ -422,6 +436,7 @@ func reset_motion() -> void:
 	_bump_age=BUMP_DURATION
 	_teeter_age=TEETER_DURATION
 	_end_hurrah()
+	_lick_age=-1.0
 	end_ride()
 	_clear_reunion_sparkles()
 	_clear_reaction()
@@ -617,6 +632,10 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 		_hurrah_age+=delta
 		if _hurrah_age>=_hurrah_length: _end_hurrah()
 	_hurrah_set=false
+	if _lick_age>=0.0 and not _lick_set:
+		_lick_age+=delta
+		if _lick_age>=_lick_length: _lick_age=-1.0
+	_lick_set=false
 	var landed := false
 	if _hop_age<_hop_duration:
 		_hop_age=minf(_hop_duration,_hop_age+delta)
@@ -786,6 +805,10 @@ func _apply_pose(amount: float) -> void:
 		squash+=_ride_sit*0.08
 		upper_body.position.y-=_ride_sit*0.12
 		upper_body.rotation+=_ride_lean
+	var lick := lick_pose()
+	if lick.x>0.0 and not _reduced_motion:
+		upper_body.position.z+=lick.x*LICK_REACH
+		upper_body.rotation.x+=lick.x*LICK_LEAN
 	if _bump_age<BUMP_DURATION and not _reduced_motion:
 		# A bump: the body jolts back from what it walked into, squashed.
 		var jolt := sin(_bump_age/BUMP_DURATION*PI)
@@ -887,6 +910,7 @@ func _apply_pose(amount: float) -> void:
 		if hop_lift>0.0 and not _reduced_motion: feet[index].position.y+=minf(hop_lift/0.08,1.0)*HOP_TUCK
 		if cheer.y>0.0: feet[index].position.y+=minf(cheer.y/0.08,1.0)*HOP_TUCK*(1.0-amount)
 		if (ride_tuck!=0.0 or _ride_sit!=0.0) and not _reduced_motion: feet[index].position+=Vector3(0,ride_tuck+_ride_sit*0.04,_ride_sit*0.18)
+	if lick.y>0.0 or _tongue!=null: _apply_tongue(lick)
 	if not _doze_zs.is_empty(): _apply_doze_zs(idle)
 	if cheer.x>0.0 or not _arms.is_empty(): _apply_arms(cheer.x)
 
@@ -1079,6 +1103,32 @@ func hurrah_pose() -> Vector3:
 		high+=air*float(hop[2])
 		squash+=(Motion.kick(_hurrah_age-float(hop[0])+0.08,0.1)*0.1-air*0.05+Motion.kick(_hurrah_age-float(hop[0])-float(hop[1]),HURRAH_LAND)*0.12)*share
 	return Vector3(up,high,squash)
+
+## Licks what it faces once. Reduce motion keeps the tongue and drops the lean.
+func play_lick() -> void:
+	_lick_age=0.0
+	_lick_length=LICK_DURATION
+
+## The lick `age` seconds in (-1 for none) on somebody else's clock, as set_hurrah() is.
+func set_lick(age: float, length: float = LICK_DURATION, immediate: bool = false) -> void:
+	_lick_age=age if age>=0.0 and age<length else -1.0
+	_lick_length=length
+	_lick_set=true
+	if immediate: _place(motion_blend)
+
+## The lick now: x how far it leans in, y how far the tongue is out, z how far up it has gone (each 0 to 1).
+func lick_pose() -> Vector3:
+	if _lick_age<0.0: return Vector3.ZERO
+	var u := _lick_age/_lick_length
+	return Vector3(smoothstep(0.0,0.24,u)*(1.0-smoothstep(0.72,1.0,u)),smoothstep(0.18,0.32,u)*(1.0-smoothstep(0.62,0.74,u)),smoothstep(0.34,0.6,u))
+
+func _apply_tongue(lick: Vector3) -> void:
+	if _tongue==null:
+		_tongue=_part(Meshes.tongue(),_body_material(Look.TONGUE),TONGUE_AT,head)
+		_tongue.name="Tongue"
+	_tongue.visible=lick.y>0.01 and head.visible
+	_tongue.rotation.x=lerpf(TONGUE_DOWN,TONGUE_UP,lick.z)
+	_tongue.scale=Vector3(1.0,1.0,maxf(lick.y,0.01))
 
 ## Both arms at `up`, in the look its body has on; none once they are down.
 func _apply_arms(up: float) -> void:

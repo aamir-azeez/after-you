@@ -140,6 +140,8 @@ const FOOT_SHADE := 0.06
 
 ## A rounded box head: |x/a|^p + |y/b|^p + |z/c|^p = 1 around HEAD_CENTER.
 const HEAD_CENTER := Vector3(0, 0.57, 0)
+## A lick's tongue.
+const TONGUE := Color("f08a9c")
 const HEAD_HALF := Vector3(0.345, 0.28, 0.31)
 const HEAD_POWER := 3.0
 ## A small, shallow bowl under it; its top hides inside the head.
