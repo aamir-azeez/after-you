@@ -29,9 +29,8 @@ const LINE := "{Elder_short} asked {otter}, {keeper} and {crab}. {elder} waits. 
 const CHAPTER := "res://content/chapters/the_falls.gd"
 ## A source file's folders with nothing a player reads in them.
 const NOT_PLAYER_TEXT := ["res://tests", "res://addons", "res://.godot", "res://assets"]
-## Outside the game folder, where there is one (a CI pack or a TEMP copy may hold the game alone).
-const BESIDE := ["../backend/src", "../native", "../README.md", "../ASSETS-LICENSE.md"]
-const SOURCES := {"gd": "#", "tscn": ";", "ts": "//", "kt": "//", "java": "//", "swift": "//", "mm": "//", "xml": "", "json": "", "md": ""}
+## What a player can read is in these; the text after the mark is a comment.
+const SOURCES := {"gd": "#", "tscn": ";", "json": ""}
 var checks := 0
 var failures := 0
 var _placeholder := RegEx.create_from_string("\\{([A-Za-z_]+)\\}")
@@ -78,17 +77,13 @@ func _forms() -> void:
 	_same(CastNames.fill(LINE), LINE, "With no list the placeholders show")
 	CastNames.use(kept)
 
-## Every string of player text with a name typed into it, as "file:line: string".
+## No string of the game has a name typed into it. scripts/test-cast-names.py looks at the server, the phone plugins and the README.
 func _no_name_typed() -> void:
 	var typed := _typed_pattern(CastNames.names())
-	_same(_typed_in("const A := \"Ask Elder Cane\" # as \"Elder\" said\n## \"Elder\"\nconst B := \"{elder}\"\nvar c := 'Mind the crab.'\nconst D := \"On a crab. An otter.\"", "gd", typed),
+	_same(_typed_in("const A := \"Ask Elder Cane\" # as \"Elder\" said\n## \"Elder\"\nconst B := \"{elder}\"\nvar c := 'Mind the crab.'\nconst D := \"On a crab. {Crab}, an otter.\"", "gd", typed),
 		["1: Ask Elder Cane", "4: Mind the crab."], "A typed name is found in a string, not in a comment, and an animal is not a name")
 	_same(_typed_in("{\"text\": [\"The keeper's scared\"], \"speaker\": \"keeper\"}", "json", typed), ["1: The keeper's scared"], "A typed name is found in a talk file")
 	var files := _files("res://")
-	var game := ProjectSettings.globalize_path("res://")
-	for path: String in BESIDE:
-		var beside := game.path_join(path).simplify_path()
-		files.append_array([beside] if FileAccess.file_exists(beside) else _files(beside))
 	_check(files.size() > 300, "The guard reads the game's files (%d)" % files.size())
 	for path: String in files:
 		if path == CastNames.FILE: continue
@@ -97,7 +92,7 @@ func _no_name_typed() -> void:
 
 func _files(folder: String) -> Array:
 	var result: Array = []
-	if folder.trim_suffix("/") in NOT_PLAYER_TEXT or folder.get_file() in ["node_modules", "build", ".gradle"]: return result
+	if folder.trim_suffix("/") in NOT_PLAYER_TEXT: return result
 	for file: String in DirAccess.get_files_at(folder):
 		if SOURCES.has(file.get_extension()): result.append(folder.path_join(file))
 	for inside: String in DirAccess.get_directories_at(folder): result.append_array(_files(folder.path_join(inside)))
@@ -110,7 +105,7 @@ func _typed_pattern(names: Dictionary) -> RegEx:
 		for form: String in [names[id].name, names[id].get("short", names[id].name), tag.left(1).to_upper() + tag.substr(1)]:
 			for each: String in [form, form.left(1).to_upper() + form.substr(1)]:
 				if each not in forms: forms.append(each)
-	return RegEx.create_from_string("(?<![A-Za-z_])(%s)(?![A-Za-z_])" % "|".join(forms))
+	return RegEx.create_from_string("(?<![A-Za-z_{])(%s)(?![A-Za-z_])" % "|".join(forms))
 
 func _typed_in(source: String, kind: String, typed: RegEx) -> Array:
 	var result: Array = []
@@ -118,14 +113,13 @@ func _typed_in(source: String, kind: String, typed: RegEx) -> Array:
 	var lines := source.split("\n")
 	for index in lines.size():
 		if typed.search(lines[index]) == null: continue
-		for text: String in [lines[index]] if kind == "md" else _strings(lines[index], str(SOURCES[kind])):
+		for text: String in _strings(lines[index], str(SOURCES[kind])):
 			if typed.search(text) != null: result.append("%d: %s" % [index + 1, text])
 	return result
 
 ## The quoted strings of one line of code, up to its comment.
 func _strings(line: String, comment: String) -> Array:
 	var result: Array = []
-	if comment == "//" and line.strip_edges().begins_with("*"): return result
 	var quote := ""
 	var start := 0
 	var at := 0
@@ -133,7 +127,7 @@ func _strings(line: String, comment: String) -> Array:
 		var letter := line[at]
 		if quote.is_empty():
 			if not comment.is_empty() and line.substr(at, comment.length()) == comment: break
-			if letter in ["\"", "'", "`"]:
+			if letter in ["\"", "'"]:
 				quote = letter
 				start = at + 1
 		elif letter == "\\": at += 1
@@ -199,7 +193,7 @@ func _talks_fit() -> void:
 	CastNames.use({"elder": {"name": "Bo"}})
 	_same(_too_long(CastNames.fill_all(level)), [], "A short name fits")
 	CastNames.use({"elder": {"name": "Bartholomew the Third"}})
-	_same(_too_long(CastNames.fill_all(level)), ["open: a bubble holds 40 letters, this has 53: Bartholomew the Third is waiting by the old bench.",
+	_same(_too_long(CastNames.fill_all(level)), ["open: a bubble holds 40 letters, this has 50: Bartholomew the Third is waiting by the old bench.",
 		"open: a reply holds 24 letters, this has 30: Wait for Bartholomew the Third", "open: a moment holds 40 letters, this has 45: Bartholomew the Third! Bartholomew the Third!"], "A name that is too long says which lines")
 	CastNames.use(kept)
 
