@@ -32,6 +32,7 @@ func show_stage(stage: Dictionary) -> void:
 	_drifters.clear()
 	_springs.clear()
 	_solid_props.clear()
+	_keep_floors(str(stage.get("id", "")))
 	await super.show_stage(stage)
 	_build_sky()
 	_build_rocks()

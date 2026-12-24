@@ -75,7 +75,7 @@ static func source() -> Dictionary:
 				_basket("tall-basket", "tall", "far-pan", "roof-crank"),
 				{"block": "ring_bell", "id": "roof-lamp", "at": [2400, -260], "surface": "roof", "owner": "p1", "height": ROOF, "radius": 60, "plate": true, "when": {"item_id": "lantern", "carried": true}}]},
 			{"id": MOON,
-				"throws": [{"id": "moon-throw", "mark": {"position_cm": [3240, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 60, "catch_cm": 90}],
+				"throws": [{"id": "moon-throw", "mark": {"position_cm": [3240, -120], "surface_id": "jetty", "height_cm": JETTY, "radius_cm": 34}, "to": "net", "flight_ticks": 80, "catch_cm": 90}],
 				"blocks": [
 				{"block": "pad", "id": "jetty-crank", "at": [3270, -400], "surface": "jetty", "owner": "p0", "height": JETTY, "style": "crank"},
 				{"block": "pad", "id": "moon-crank", "at": [3970, -390], "surface": "moon", "owner": "p1", "height": MOON_TOP, "style": "crank"},
@@ -112,8 +112,8 @@ const ROUTE := {
 	# Turn 1 holds the crank for an empty boat, then waits in it. Turn 2 throws the lantern over, rides, jumps after it and
 	# catches it, then winds the boat out. Turn 3 is pulled over by that.
 	"the-moons-doorstep": {"turns": [
-		[["walk", [2580, -250]], ["walk", [2750, -300]], ["walk", [3180, -400]], ["wait", 60], ["walk", [3270, -400]], ["wait", 70], ["walk", [3290, -270]], ["wait", 45], ["walk", [3450, -260]], ["wait", 10]],
-		[["walk", [2345, -150]], ["tap"], ["walk", [2580, -120]], ["walk", [2750, -120]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 60], ["jump", [4010, -250], "moon"], ["wait", 60], ["walk", [4165, -370]], ["tap"], ["walk", [3970, -300]], ["before_end", 0], ["walk", [3970, -390]], ["wait", 70], ["walk", [4100, -300]], ["walk", [4340, -390]], ["jump", [4330, -600], "step"]],
+		[["walk", [2580, -250]], ["walk", [2750, -300]], ["walk", [3180, -400]], ["wait", 75], ["walk", [3270, -400]], ["wait", 70], ["walk", [3290, -270]], ["wait", 45], ["walk", [3450, -260]], ["wait", 10]],
+		[["walk", [2345, -150]], ["tap"], ["walk", [2350, -75]], ["walk", [2580, -80]], ["walk", [2750, -100]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 60], ["jump", [4010, -250], "moon"], ["wait", 60], ["walk", [4165, -370]], ["tap"], ["walk", [3970, -300]], ["before_end", 0], ["walk", [3970, -390]], ["wait", 70], ["walk", [4100, -300]], ["walk", [4340, -390]], ["jump", [4330, -600], "step"]],
 		[["wait", 45], ["jump", [3940, -260], "moon"], ["walk", [4300, -390]], ["jump", [4270, -600], "step"]],
 	]},
 }
