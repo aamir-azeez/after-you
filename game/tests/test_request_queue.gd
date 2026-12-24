@@ -313,5 +313,14 @@ func _room_lanes() -> void:
 	_check(paths.call().count("A turns") == 2, "The room's own second write follows its first")
 	api.answer.emit()
 	await process_frame
+	# The lookup of whether a turn arrived waits with that turn, not with the taps.
+	api.sent.clear()
+	var look := func() -> void: await api.request_json(HTTPClient.METHOD_GET, "/v2/rooms/%s/operations/key" % "D".repeat(22))
+	look.call()
+	tap.call()
+	_check(api.sent.size() == 2, "A tap goes out beside a room's slow lookup")
+	_check(api._rooms.keys() == ["D".repeat(22)], "Only the room with something out keeps a lane (%d)" % api._rooms.size())
+	api.answer.emit()
+	await process_frame
 	api.queue_free()
 	await process_frame
