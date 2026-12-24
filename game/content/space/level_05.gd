@@ -157,6 +157,23 @@ static var DATA := Kit.dressing({
 	"ground": {"*": "moon_moss", "shoulder": "cheese_rock", "far-side": "cheese_rock", "neck": "moon_dust", "lane": "moon_dust", "head": "moon_dock"},
 	"far": {"leave_out": ["far_kite"], "landmark": {"kind": "05_tent_heap", "at": [-0.3, 0.12], "size": 0.4, "haze": 0.3, "stages": {
 		"the-dance": _tent("05_tent_half", 0.5, [-0.3, 0.12], 0.22), "change-sides": _tent("05_tent_half", 0.6, [-0.3, 0.12], 0.15), "the-pearl": _tent("05_tent", 0.7, [-0.3, 0.12], 0.1)}}},
+	"space": {
+		# The street of tent beside each climb: two lengths of it go up for good at every finish.
+		"sights": {
+			"the-tail": [{"kind": "tent_row", "at": [1.5, -0.9, -2.9], "way": -1, "size": 1.6, "lengths": 3, "up": 0, "after": {"up": 2}, "thrown": true}],
+			"the-dance": [{"kind": "tent_row", "at": [3.0, 0.5, -10.0], "size": 1.6, "lengths": 3, "up": 1, "after": {"up": 3}}],
+			"change-sides": [{"kind": "tent_row", "at": [20.0, 5.5, -11.0], "size": 1.6, "lengths": 3, "up": 1, "after": {"up": 3}}],
+			"the-pearl": [{"kind": "tent_row", "at": [24.0, 12.0, -19.5], "size": 1.6, "lengths": 3, "up": 1, "after": {"up": 3}}],
+		},
+		"drift": [
+			{"props": [{"kind": "05_mallet"}], "at": [12.0, 5.5, -1.0], "bob": 0.3, "turn": 0.25},
+			{"props": [{"kind": "05_chair"}], "at": [-2.0, 3.6, -6.0], "bob": 0.3, "turn": -0.2},
+			{"props": [{"kind": "05_pole"}], "at": [27.0, 8.0, -3.0], "bob": 0.35, "turn": 0.3},
+			{"props": [{"kind": "05_cool_box"}], "at": [33.0, 16.0, -14.0], "bob": 0.3, "turn": 0.15},
+			{"props": [{"kind": "cloud"}], "at": [6.0, -2.5, 6.5], "bob": 0.15, "slide": [0.05, 0]},
+			{"props": [{"kind": "cloud"}], "at": [22.0, 4.5, 0.0], "bob": 0.15, "slide": [0.06, 0]},
+			{"props": [{"kind": "cloud"}], "at": [40.0, 12.0, -7.0], "bob": 0.15, "slide": [-0.05, 0]},
+		]},
 	"props": {
 		"the-tail": [_cool_box([780, 62], "yard"),
 			{"kind": "05_sheet", "at": [330, 90], "surface": "yard", "rot": 12},

@@ -11,6 +11,11 @@ const HOME := "res://assets/models/home_remodel.glb"
 const PLANET := preload("res://presentation/kit/planet.gdshader")
 const RING := preload("res://presentation/kit/planet_ring.gdshader")
 const ROCK := {"rock": Color("8d86a3"), "rock_dark": Color("6d6787"), "moss": Color("7fa564")}
+## A stage opens on the whole of it for this long (s), and is seen whole again at its finish, from at least this many times the
+## play view's height; the picture leaves this much air round it.
+const OPENING := 3.4
+const WHOLE_VIEW := 2.0
+const WHOLE_AIR := 1.06
 ## How far the planet slides against the camera: nearly not at all.
 const PLANET_PARALLAX := 0.06
 const PLANET_LOOK := {"at": [3.6, 1.35], "size": 2.05, "light": "e0a173", "dark": "b8657a", "bands": 5.0, "ring": "default"}
@@ -36,12 +41,13 @@ func show_stage(stage: Dictionary) -> void:
 	_build_rocks()
 	_build_drifters()
 	_build_own()
+	_build_sights(str(stage.get("id", "")))
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
 ## Props that give stay out of the folded scenery, and so does all that drifts.
-const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*"]
+const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*", "TentRow"]
 
 func _static_keep() -> Array:
 	var kept := super._static_keep()
@@ -166,6 +172,105 @@ func _lost() -> Array:
 	return [{"props": [{"kind": "boat", "at": [0, 0]}, {"kind": "lantern", "at": [38, 0], "size": 0.55, "up": 0.14}], "at": [bounds.position.x + bounds.size.x * 0.4, 1.9, bounds.position.y - 2.6], "bob": 0.14, "turn": 0.05, "slide": [0.1, 0.0]},
 		{"props": [{"kind": "crate", "at": [0, 0], "size": 0.9}], "at": [bounds.position.x + bounds.size.x * 0.72, 2.9, bounds.position.y - 0.6], "turn": 0.22}]
 
+## The big things a level's stages stand before, from the dressing's "space": {"sights": {stage id: [{"kind", ...}]}}: each kind
+## a kit script that builds from its spec and follows the stage (present, advance, flinch).
+const SIGHTS := {"tent_row": "res://presentation/kit/tent_row.gd"}
+var _sights: Array[RefCounted] = []
+var _sight_names: Array[String] = []
+func _build_sights(stage_id: String) -> void:
+	_sights.clear()
+	_sight_names.clear()
+	for spec: Dictionary in dressing.get("space", {}).get("sights", {}).get(stage_id, []): _sights.append(LazyScripts.fetch(SIGHTS[str(spec.kind)]).build(spec, terrain))
+	for spec: Dictionary in dressing.get("space", {}).get("sights", {}).get(stage_id, []): _sight_names.append(str(spec.get("anchor", "")))
+
+## What a last scene puts away while its own double moves (services/ending_scene.gd "hides"): a sight by its "anchor", "goal"
+## for the goal's piece.
+func ending_hides(names: Array) -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	for index in range(_sights.size()):
+		if _sight_names[index] in names: found.append(_sights[index].root)
+	if "goal" in names:
+		for piece: RefCounted in goal_pieces.values(): found.append(piece.root)
+		if _goal_piece != null and _goal_piece.root not in found: found.append(_goal_piece.root)
+	return found
+
+## A last scene's origin: the middle of the floor called `name`, at its height.
+func ending_anchor(name: String) -> Variant:
+	for island: Dictionary in _ground():
+		if str(island.id) == name: return to_local(terrain.to_global(Vector3(float(island.rect_cm[0] + island.rect_cm[2]) * 0.005, float(island.height_cm) * 0.01, float(island.rect_cm[1] + island.rect_cm[3]) * 0.005)))
+	return null
+
+# --- the whole stage in view -----------------------------------------------------
+
+var _opened := ""
+var _opening := false
+var _whole := {}
+
+## The middle and the height of a view that holds every floor of the stage and its sights.
+func _whole_view() -> Dictionary:
+	if not _whole.is_empty(): return _whole
+	var facing := Basis.looking_at(-camera_from(), Vector3.UP)
+	var seen := Rect2()
+	var any := false
+	var spots: Array[Vector3] = []
+	for island: Dictionary in _ground():
+		var r: Array = island.rect_cm
+		for x: int in [r[0], r[2]]:
+			for z: int in [r[1], r[3]]: spots.append(Vector3(x, float(island.height_cm), z) / 100.0)
+	for sight: RefCounted in _sights:
+		if sight.has_method("corners"): spots.append_array(sight.corners())
+	for spot: Vector3 in spots:
+		var at := Vector2(spot.dot(facing.x), spot.dot(facing.y))
+		seen = seen.expand(at) if any else Rect2(at, Vector2.ZERO)
+		any = true
+	if not any: return {"center": Vector3.ZERO, "size": _scroll_done_size()}
+	var view := get_viewport().get_visible_rect().size
+	var middle := seen.get_center()
+	_whole = {"center": facing.x * middle.x + facing.y * middle.y, "size": maxf(maxf(seen.size.y, seen.size.x * view.y / maxf(view.x, 1.0)) * WHOLE_AIR, super._scroll_size() * WHOLE_VIEW)}
+	return _whole
+
+## A stage's first glance shows the whole of it, its sights coming up; later turns glance at the goal.
+func glance_at_goal() -> float:
+	if reduced_motion or _opened == displayed_stage_id or not _uses_scrolling_camera() or not is_instance_valid(camera): return super.glance_at_goal()
+	_opened = displayed_stage_id
+	_opening = true
+	_whole = {}
+	_glance_left = OPENING + GLANCE_BACK
+	_follow_center = _whole_view().center
+	_follow_size = _whole_view().size
+	for sight: RefCounted in _sights:
+		if sight.has_method("rise"): sight.rise()
+	_frame_camera()
+	return _glance_left
+
+func end_glance() -> void:
+	super.end_glance()
+	_end_opening()
+
+func _end_opening() -> void:
+	_opening = false
+
+func _wide() -> bool: return _completion_view or (_opening and _glance_left > GLANCE_BACK)
+
+func _camera_center() -> Vector3:
+	return _whole_view().center if _wide() else super._camera_center()
+
+func _scroll_size() -> float:
+	return float(_whole_view().size) if _wide() else super._scroll_size()
+
+func _scroll_done_size() -> float: return float(_whole_view().size)
+
+func _advance_camera(delta: float) -> void:
+	super._advance_camera(delta)
+	if _opening and _glance_left <= 0.0: _end_opening()
+
+func _advance_sights(delta: float) -> void:
+	if _sights.is_empty(): return
+	var pips := PackedVector3Array()
+	for actor: SpiritVisual in actors.values():
+		if actor.visible: pips.append(actor.global_position)
+	for sight: RefCounted in _sights: sight.advance(delta, time, pips, reduced_motion)
+
 func _build_own() -> void:
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
 		var top := 0.0
@@ -227,6 +332,7 @@ func _build_glasshouse(root: Node3D) -> void:
 
 func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(state, immediate)
+	for sight: RefCounted in _sights: sight.present(bool(state.get("complete", false)), immediate)
 	for event: Variant in state.get("events", []):
 		if not str(event).begins_with("landed:"): continue
 		var on := str(state.players[str(event).get_slice(":", 1)].surface_id)
@@ -239,6 +345,7 @@ func _process(delta: float) -> void:
 
 func _advance_ambient(delta: float) -> void:
 	super._advance_ambient(delta)
+	_advance_sights(delta)
 	var clock := 0.0 if reduced_motion else time
 	for drifter: Dictionary in _drifters:
 		if not is_instance_valid(drifter.node): continue
