@@ -4,7 +4,6 @@ extends "res://tests/test_online_scenarios.gd"
 ## found First Steps there. Every rebuilt hub fell back to its first chapter,
 ## First Steps, so Host after a visit to Friends hosted First Steps; and the
 ## Friends room card never named a shared room that was not the current one.
-const Registry = preload("res://services/chapter_registry.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const RoomInboxClient = preload("res://services/room_inbox_client.gd")
 const FIRST_STEPS := "first-steps@2"
