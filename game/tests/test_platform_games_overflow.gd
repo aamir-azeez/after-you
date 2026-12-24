@@ -67,10 +67,10 @@ func _check(value: bool, message: String) -> void:
 
 func _name(index: int) -> String: return "chapter-%d-journey-v1.json" % index
 
-## A journal of about 1.3 MB that does not compress: two fit one slot, three do not.
+## A journal of about 1.6 MB that does not compress: two fit one slot, three do not.
 func _journal(stages: int) -> Dictionary:
 	var noise := PackedByteArray()
-	noise.resize(960_000)
+	noise.resize(1_200_000)
 	for at: int in range(0, noise.size(), 4): noise.encode_u32(at, random.randi())
 	var pairs: Array = []
 	for _stage: int in stages: pairs.append({"a": {}, "b": {}})

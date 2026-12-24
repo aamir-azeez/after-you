@@ -281,6 +281,9 @@ func _run_erase() -> void:
 		if not _erase_account_ok(held):
 			_tell_erase_refused()
 			break
+		# Android tells the game nothing when another account signs in, so the platform itself is asked.
+		var now_in: Dictionary = await provider.authenticate(false)
+		if str(now_in.get("player_key", "")) != _player_key or not _erase_account_ok(held): break
 		var answer: Dictionary = await provider.snapshot_delete(slot_name)
 		# A newer marker (another deletion) is never overwritten with this round's older copy.
 		var current: Variant = state.cloud(ERASE_KEY)

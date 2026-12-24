@@ -2374,6 +2374,7 @@ func _background_application() -> void:
 		return
 	application_backgrounded=true
 	_sync_world_processing()
+	if pollen_client != null: pollen_client.save_waiting()
 	if is_instance_valid(soundscape):
 		soundscape.set_backgrounded(true)
 	lifecycle_generation+=1
@@ -2794,6 +2795,7 @@ func _notification(what: int) -> void:
 		else:
 			_back_on_screen()
 	if what==NOTIFICATION_WM_CLOSE_REQUEST:
+		if pollen_client != null: pollen_client.save_waiting()
 		get_tree().quit()
 
 func _setup_turn_notifications() -> void:

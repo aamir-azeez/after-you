@@ -57,6 +57,7 @@ func _run() -> void:
 	await _one_at_a_time()
 	await _failures()
 	await _rate_limited()
+	_saved_on_the_way_out()
 	await _wallet_read()
 	await _bounded()
 	await _identity_change()
@@ -193,6 +194,19 @@ func _rate_limited() -> void:
 	await _settle(t.client)
 	_check(t.fake.sent.size() == 2 and t.store.claims(t.api.base_url, ME).is_empty(), "After the wait the claim goes and is credited")
 	t.api.queue_free()
+
+## A claim whose save failed is written when the app goes away, so closing it before the next request loses nothing.
+func _saved_on_the_way_out() -> void:
+	var setup := _setup()
+	var store: RefCounted = setup.store
+	var good: String = store.path
+	store.path = "user://missing-folder-%d/wallet.json" % Time.get_ticks_usec()
+	store.queue_claim(setup.api.base_url, ME, ROOM, _hash(1))
+	_check(store.unsaved(), "The claim's save failed")
+	store.path = good
+	setup.client.save_waiting()
+	_check(not store.unsaved() and PollenWallet.new(good).claims(setup.api.base_url, ME).size() == 1, "Leaving the app writes the claim, and a restart still has it")
+	setup.api.queue_free()
 
 func _wallet_read() -> void:
 	var t := _setup()

@@ -114,6 +114,12 @@ func scope() -> Dictionary:
 	if not value is Dictionary or value.is_empty() or not Presence.valid_id(value.get("owner")): return {}
 	return value if wallet.enabled(str(value.server), str(value.owner)) else {}
 
+## The app is going away: what a failed save left only in memory (a claim, a receipt, an owned item) is written again
+## now, as the next request that would do it may never come.
+func save_waiting() -> void:
+	for store: RefCounted in [wallet, fruits, abilities, bundle_claims]:
+		if store != null: store.retry_save()
+
 func sending() -> bool:
 	return _sending
 

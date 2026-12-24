@@ -253,6 +253,10 @@ func _pages_case() -> void:
 	check(not await client.load_older() and client.view().rooms.size() == 100 and client.has_older(),"a refused older page keeps the rooms and the page to ask again")
 	check(client.last_error == RoomsApi.result_line(fail[0]) and client.last_error != "Rooms unavailable" and not client.view().stale,"the refusal's own line is kept and the first page is not marked stale: " + client.last_error)
 	fail[0] = {}
+	# The server's wait holds every read of the list: Home's, the hub's and the older pages.
+	var line := client.last_error
+	check(not await client.refresh() and not await client.load_older() and asked == [0,100] and client.last_error == line,"no read goes out before the server's wait ends, and the line still says to wait: %s, %s" % [asked,client.last_error])
+	client._held_until = Time.get_ticks_msec()
 	# Two taps at once send one request.
 	var landed := []
 	var tap := func() -> void: landed.append(await client.load_older())
@@ -281,6 +285,7 @@ func _refusal_case() -> void:
 		check(not await client.refresh() and client.last_error == expected and expected != "Rooms unavailable","A refresh refused as %s says why: %s" % [case[0],client.last_error])
 		var kept: Dictionary = client.view()
 		check(kept.stale and kept.rooms.size() == 1 and kept.error == expected,"and keeps the saved rooms stale (%s)" % case[0])
+		client._held_until = 0
 	reply[0] = {"ok":true,"data":{"schema_version":1,"rooms":"nope"}}
 	check(not await client.refresh() and client.last_error == "Rooms unavailable" and client.view().rooms.size() == 1,"a malformed reply reads as unavailable and keeps the rooms")
 	api.queue_free()

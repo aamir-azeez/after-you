@@ -50,6 +50,9 @@ var loading_older := false
 ## Where the older pages loaded so far end (the server's next offset after them), -1 once they reach the end, 0 when unknown.
 var _older_next := 0
 signal settled
+## Time.get_ticks_msec() until which the server asked this phone to wait (a 429), 0 when it did not. Home's card, the
+## hub and its older pages all read through this client, so one refusal holds every one of them.
+var _held_until := 0
 ## The friends asking this player into their duel party, from the latest read
 ## that carried them ([{from, at}], oldest first), and when that read was sent
 ## (ticks). Kept in memory only: Home's card never shows an invite from disk.
@@ -172,6 +175,9 @@ func refresh() -> bool:
 	if not _bind() or busy:
 		if busy or not _rooms.is_empty(): stale = true
 		return false
+	if _held():
+		stale = true
+		return false
 	busy = true
 	last_error = ""
 	var binding := _binding.duplicate(true)
@@ -233,7 +239,7 @@ func has_older() -> bool:
 func load_older() -> bool:
 	while busy and not loading_older: await settled
 	if loading_older: return false
-	if not _bind() or _next_offset < 0: return false
+	if not _bind() or _next_offset < 0 or _held(): return false
 	busy = true
 	loading_older = true
 	last_error = ""
@@ -270,10 +276,18 @@ func _read(offset: int, binding: Dictionary) -> Variant:
 	if offset <= 0: return await _api.request_json(HTTPClient.METHOD_GET,"/v1/room-inbox",{},still)
 	return await _api.request_json_with_headers(HTTPClient.METHOD_GET,"/v1/room-inbox",{},PackedStringArray([RoomsApi.ROOM_PAGE_HEADER + ": %d" % offset]),still)
 
+## Whether the server's wait is still running. The line says the time left, as the refused read did.
+func _held() -> bool:
+	var left := _held_until - Time.get_ticks_msec()
+	if left <= 0: return false
+	last_error = RoomsApi.error_message("rate_limited",HTTPClient.METHOD_GET,"/v1/room-inbox",429,left)
+	return true
+
 ## A refused or failed read keeps the saved rooms and says why, in the player's words (RoomsApi.result_line).
 func _note_failure(response: Variant, mark_stale: bool = true) -> void:
 	if mark_stale: stale = true
 	if response is Dictionary and response.get("cancelled",false): return
+	if response is Dictionary and int(response.get("status",0)) == 429: _held_until = Time.get_ticks_msec() + int(response.get("retry_after_ms",0))
 	if response is Dictionary and not response.get("ok",false):
 		last_error = RoomsApi.result_line(response,HTTPClient.METHOD_GET,"/v1/room-inbox")
 	else:
@@ -408,6 +422,7 @@ func _bind(force: bool = false) -> bool:
 		_duel_invites = []
 		_next_offset = -1
 		_older_next = 0
+		_held_until = 0
 		_older.clear()
 		_rooms.clear()
 		_seen.clear()
@@ -420,6 +435,7 @@ func _bind(force: bool = false) -> bool:
 		_duel_invites_sent_ms = -1
 		_next_offset = -1
 		_older_next = 0
+		_held_until = 0
 		_older.clear()
 		_rooms.clear()
 		_seen.clear()

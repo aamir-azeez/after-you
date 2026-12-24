@@ -70,7 +70,7 @@ describe("durable account and provider erasure", () => {
     expect((await call("/v1/identity", "DELETE", a)).status).toBe(200);
     expect((await call("/v1/identity/deletion-ack", "POST", { ...a, device_token: "x".repeat(43) }, { schema_version: 1 })).status).toBe(401);
     for (let i = 0; i < 2; i++) expect(await (await call("/v1/identity/deletion-ack", "POST", a, { schema_version: 1 })).json()).toEqual({ schema_version: 1, acknowledged: true });
-    expect(await job(a)).toBeNull(); expect((await call("/v1/identity", "DELETE", a)).status).toBe(401);
+    expect(await job(a)).toBeNull(); expect(await (await call("/v1/identity", "DELETE", a)).json()).toEqual({ deleted: true });
   });
   it("removes a completed receipt no phone acknowledges after ERASURE_RECEIPT_DAYS, keeping it until then", async () => {
     const a = await create(), stub = await configured(a), DAY = 86_400_000;
@@ -86,8 +86,13 @@ describe("durable account and provider erasure", () => {
     vi.spyOn(Date, "now").mockReturnValue(done.created_at + ERASURE_RECEIPT_DAYS * DAY + 1000);
     expect(await runDurableObjectAlarm(stub)).toBe(true);
     expect(await job(a)).toBeNull(); expect(await alarm()).toBeNull();
-    // The receipt is gone: a retry is refused, and the phone's late acknowledgement is a harmless repeat.
-    expect((await call("/v1/identity", "DELETE", a)).status).toBe(401);
+    // The receipt is gone and so is the identity: a retry is still told it is done, so the phone can clear its own copy,
+    // and its late acknowledgement is a harmless repeat. Nothing else opens, and a live identity still needs its own token.
+    expect(await (await call("/v1/identity", "DELETE", a)).json()).toEqual({ deleted: true });
+    expect((await call("/v1/identity", "GET", a)).status).toBe(401);
+    const other = await create();
+    expect((await call("/v1/identity", "DELETE", { ...other, device_token: a.device_token })).status).toBe(401);
+    expect((await call("/v1/identity", "GET", other)).status).toBe(200);
     expect(await (await call("/v1/identity/deletion-ack", "POST", a, { schema_version: 1 })).json()).toEqual({ schema_version: 1, acknowledged: true });
   });
   it("keeps a late completion's receipt ERASURE_RECEIPT_MIN_DAYS, and gives an older server's receipt its expiry on a retry", async () => {
