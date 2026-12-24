@@ -2373,6 +2373,7 @@ func _start_record_downloads() -> void:
 	downloads.arrived.connect(func(id: String) -> void:
 		soundscape.refresh_music()
 		wardrobe_flow.record_arrived(id))
+	downloads.failed.connect(func(id: String) -> void: wardrobe_flow.record_failed(id))
 	Wardrobe.shared().changed.connect(downloads.scan)
 	add_child(downloads, false, Node.INTERNAL_MODE_BACK)
 

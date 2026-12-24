@@ -3,8 +3,9 @@ extends Node
 ## (static assets, backend/public/records) once the player owns or tries the record,
 ## checked against the table in content/cosmetics/record_files.gd, and kept on the
 ## phone. One download at a time, never while a turn or a level is on screen, never
-## blocking. A file that is missing or wrong on the server is left until the next start;
-## an unreached server or a failed write is tried again later.
+## blocking. A file that is missing or wrong on the server is not asked for again by itself
+## until the next start; an unreached server or a failed write is tried again later. A tap
+## on the record tries again at once either way.
 const RecordFiles = preload("res://content/cosmetics/record_files.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 
@@ -19,9 +20,11 @@ const TIMEOUT_SECONDS := 300.0
 
 enum Result { OK, UNREACHED, BAD }
 ## What ask() answers for a record not on the phone.
-enum State { READY, LOADING, OFFLINE, FAILED }
+enum State { READY, LOADING, OFFLINE }
 
 signal arrived(id: String)
+## A download ended without the file (never for one a turn stopped).
+signal failed(id: String)
 
 ## Tests and captures keep the files elsewhere.
 static var dir_override := ""
@@ -95,9 +98,9 @@ func _ready() -> void:
 
 ## Asks for record `id` (tried or just chosen) ahead of the others, and says where it stands.
 func ask(id: String) -> State:
-	if not RecordFiles.FILES.has(id): return State.FAILED
 	if ready(id): return State.READY
-	if _given_up.has(id): return State.FAILED
+	_given_up.erase(id)
+	_tries.erase(id)
 	if _local.is_empty() and not Connectivity.shared().online():
 		Connectivity.shared().check_now()
 		_want(id, true)
@@ -161,6 +164,7 @@ func _fetch(id: String) -> void:
 	if _is_busy():
 		_want(id, true)
 		return
+	failed.emit(id)
 	if result == Result.BAD or (result == Result.OK and wrong):
 		_given_up[id] = true
 		return

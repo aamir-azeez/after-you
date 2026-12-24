@@ -3,16 +3,16 @@ extends RefCounted
 ## Each record's file on the server (services/record_downloads.gd fetches it).
 
 const FILES := {
-	"autumn_leaves": {"file": "autumn_leaves.1f9fe468e229.ogg", "bytes": 2082944, "sha256": "1f9fe468e22904b16bf95d924dcd2dd47ba0d2a9976b931160ae930861fd7170"},
-	"firefly_garden": {"file": "firefly_garden.16407375cb49.ogg", "bytes": 1431813, "sha256": "16407375cb496abe2c7d2336f2ad5159c842537e812ea52e3a123be19b72be03"},
-	"lantern_walk": {"file": "lantern_walk.10718d293637.ogg", "bytes": 1465786, "sha256": "10718d29363782f7bcdd821ad4d4039e5057f65101059144d10496e2fc990352"},
-	"little_boat": {"file": "little_boat.286af363df29.ogg", "bytes": 2066336, "sha256": "286af363df29df1c4660a18ba07291f7ef5c700523428a2de7450cdd223a84cd"},
-	"low_tide": {"file": "low_tide.3e75d730ad29.ogg", "bytes": 2034576, "sha256": "3e75d730ad2922b61f2855bcd8b2110353bf8675d2dc39c7d1b33ade946ce40b"},
-	"morning_kettle": {"file": "morning_kettle.65ffd52639c2.ogg", "bytes": 1750013, "sha256": "65ffd52639c2a4a9e8c5f8061505849ceb262064aa292f91e4353f258f187e34"},
-	"night_porch": {"file": "night_porch.17d0d2a0b033.ogg", "bytes": 1861259, "sha256": "17d0d2a0b033a114616a30855f73138f4cd0188634302b962766bd729e9fd24e"},
-	"picnic_hill": {"file": "picnic_hill.f500c4978b0d.ogg", "bytes": 2122952, "sha256": "f500c4978b0dd4926a77a8fe2048a16134aba6d5b1e1a9312e39a8335d9a3c84"},
-	"rain_on_the_roof": {"file": "rain_on_the_roof.7a23f038f7c1.ogg", "bytes": 1849118, "sha256": "7a23f038f7c10333ae8ec8970cf40e4b2ed64f214149665d77579713220aef03"},
-	"sleepy_train": {"file": "sleepy_train.ea0f729f8d21.ogg", "bytes": 1924361, "sha256": "ea0f729f8d216b8b381b8de6013589c741880f468601b64bc522707551ad3cbd"},
-	"snow_day": {"file": "snow_day.da2c5c9da0b6.ogg", "bytes": 1944301, "sha256": "da2c5c9da0b601cd85dad80ff5b7a01ef62e7a599eb7c3d565883f15cd303e47"},
-	"stargazing": {"file": "stargazing.ffef404c71af.ogg", "bytes": 2211578, "sha256": "ffef404c71af07121f8a6108e00d63412a369f72c76e3aee79c5ccd8dda8674a"},
+	"autumn_leaves": {"file": "autumn_leaves.28b33d11360b.ogg", "bytes": 1707863, "sha256": "28b33d11360b18b98d2c47b0701d618c0f533bf55b3d74ac9bd8efb4583b6339"},
+	"firefly_garden": {"file": "firefly_garden.0626755ed60f.ogg", "bytes": 1645442, "sha256": "0626755ed60f43746302b94a6cbcfe229f13ecc88afc52e0bf996fa1a28b7e11"},
+	"lantern_walk": {"file": "lantern_walk.463dd0bbd2e4.ogg", "bytes": 1714719, "sha256": "463dd0bbd2e4172947da2f1b604efac102c425527377ec2753e95eb473fbad13"},
+	"little_boat": {"file": "little_boat.98d63528f672.ogg", "bytes": 1713930, "sha256": "98d63528f67292a75e737c63b5deceab560edac4320766d118439aa1eaa3b191"},
+	"low_tide": {"file": "low_tide.87c737f1dca0.ogg", "bytes": 1652422, "sha256": "87c737f1dca0ecc7f46ba454a43c7b562ce556a099f4b6f5a320eb4476ad9754"},
+	"morning_kettle": {"file": "morning_kettle.19578893fd08.ogg", "bytes": 1428767, "sha256": "19578893fd08bc8cfff75c47be09ea2bdef579432c48720a41682d53e375b137"},
+	"night_porch": {"file": "night_porch.d416a5d56769.ogg", "bytes": 1549699, "sha256": "d416a5d56769b1b7f55098059a871ecfd07776e9c53dbef67c2bf3717631d31e"},
+	"picnic_hill": {"file": "picnic_hill.92c0e8772d5d.ogg", "bytes": 1719591, "sha256": "92c0e8772d5df87acfddb322afcfbd3aa785838ad413dc1b490b772deb472787"},
+	"rain_on_the_roof": {"file": "rain_on_the_roof.623c7594452b.ogg", "bytes": 1493721, "sha256": "623c7594452b4840ebe25014ed411929fa36ec2a8d0b8cd052bf18141ec4457f"},
+	"sleepy_train": {"file": "sleepy_train.de58db1b8aae.ogg", "bytes": 1559513, "sha256": "de58db1b8aae562162cf4e5e326a1233112adccc8f091b3a581574da6526ec01"},
+	"snow_day": {"file": "snow_day.2652214b94b6.ogg", "bytes": 1566097, "sha256": "2652214b94b6248afcb463020ef1be658f299a26cddb556a82b41af56e4e8d30"},
+	"stargazing": {"file": "stargazing.40db82860823.ogg", "bytes": 1784875, "sha256": "40db8286082344bfa46c19ab2ce11cf8ca7614e5f4c682a1f6e7a69f5abb0e52"},
 }

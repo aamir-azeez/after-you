@@ -120,7 +120,12 @@ func _bad_files() -> void:
 		node._retry_in = 0.0
 		node.scan()
 		for i in 4: await process_frame
-		_check(asked == ["night_porch"] and not RecordDownloads.ready("night_porch") and not FileAccess.file_exists(_part("night_porch")) and node.ask("night_porch") == RecordDownloads.State.FAILED, how + ": a wrong or missing file is left until the next start")
+		_check(asked == ["night_porch"] and not RecordDownloads.ready("night_porch") and not FileAccess.file_exists(_part("night_porch")), how + ": a wrong or missing file is not asked for again by itself")
+		var heard: Array = []
+		node.failed.connect(func(id: String) -> void: heard.append(id))
+		_check(node.ask("night_porch") == RecordDownloads.State.LOADING, how + ": a tap tries again")
+		for i in 4: await process_frame
+		_check(asked.size() == 2 and heard == ["night_porch"], how + ": at once, once, and the failure is told")
 		await _done(node)
 	# A file that keeps arriving short (a full disk) is tried a few times, waiting between.
 	var node := _downloads()
@@ -133,7 +138,7 @@ func _bad_files() -> void:
 		node._retry_in = 0.0
 		await process_frame
 		await process_frame
-	_check(asked.size() == RecordDownloads.MAX_TRIES and not RecordDownloads.ready("night_porch") and not FileAccess.file_exists(_part("night_porch")), "Then it is left until the next start")
+	_check(asked.size() == RecordDownloads.MAX_TRIES and not RecordDownloads.ready("night_porch") and not FileAccess.file_exists(_part("night_porch")), "Then it stops trying by itself")
 	await _done(node)
 
 func _unreached_and_offline() -> void:

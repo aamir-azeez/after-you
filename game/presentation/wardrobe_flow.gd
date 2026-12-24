@@ -429,7 +429,10 @@ func _say_record_missing(id: String) -> void:
 	match downloads.ask(id):
 		RecordDownloads.State.OFFLINE: _toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
 		RecordDownloads.State.LOADING: _toast(PlayerCopy.RECORD_DOWNLOADING)
-		RecordDownloads.State.FAILED: _toast(PlayerCopy.RECORD_DOWNLOAD_FAILED)
+
+## A download failed: said while its record is still picked on the open page.
+func record_failed(id: String) -> void:
+	if is_open() and _selected == id: _toast(PlayerCopy.RECORD_DOWNLOAD_FAILED)
 
 ## A download landed: the record still picked on the open page starts to play.
 func record_arrived(id: String) -> void:
