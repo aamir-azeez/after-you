@@ -1305,7 +1305,7 @@ func _advance_ambient(delta: float) -> void:
 	_advance_fireflies()
 	_advance_neighbours(delta)
 
-## Everyone and everything by the path that notices the pips.
+## Everyone by the path that notices the pips.
 func _advance_neighbours(delta: float) -> void:
 	if talkers.is_empty(): return
 	var pips := PackedVector3Array()

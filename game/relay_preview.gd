@@ -851,6 +851,9 @@ func _show_ready() -> void:
 	if not _reset_live():
 		return
 	world.present(sim.snapshot(), true)
+	if ending_flow.opens():
+		ending_flow.opening(_show_ready)
+		return
 	if level_talk.opens():
 		# Solo goes straight on into the turn; a room comes back to its own card.
 		level_talk.opening(_begin if online_session == null else _show_ready)
