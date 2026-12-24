@@ -9,6 +9,8 @@ const ChapterControls = preload("res://presentation/chapter_controls.gd")
 const AudioMix = preload("res://services/audio_mix.gd")
 const LocalSave = preload("res://services/local_save.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
+## Levels silent until their own music is made (the owner's rule: never another level's). A track that arrives needs a key like the rest.
+const WAITING_FOR_MUSIC := ["pip-school@1"]
 
 class Probe:
 	extends "res://services/soundscape.gd"
@@ -1359,6 +1361,7 @@ func _check_music_moments() -> void:
 	var chapters: Array = ChapterRegistry.keys().filter(func(key: String) -> bool: return key not in ChapterRegistry.UNRELEASED)
 	for key: String in ["home"] + chapters:
 		var track := Soundscape.track_of(key.get_slice("@", 0), SoundCues.Index.data(key))
+		if key in WAITING_FOR_MUSIC and not FileAccess.file_exists(track): continue
 		var known := SoundCues.MUSIC_KEYS.has(track.get_file().get_basename().trim_suffix(Soundscape.SECOND_TRACK)) and (FileAccess.file_exists(track) or not Soundscape.downloaded_track(track).is_empty())
 		if not known: push_error("No music key or file for %s: %s" % [key, track])
 		keys_known = keys_known and known

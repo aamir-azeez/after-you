@@ -13,7 +13,7 @@ const BELL_SIZE := 0.62
 const ROPE_TOP := Vector3(0.52, 1.13, 0.0)
 const ROPE_SIZE := 0.36
 const PULL := 0.13
-const BASKET := Vector3(-0.36, 0.0, 0.22)
+const BASKET := Vector3(-0.5, 0.0, 0.24)
 
 func build(root: Node3D, _state: Dictionary) -> Dictionary:
 	Models.still(SchoolSet.BITS, "bell_stand", STAND, root)
@@ -51,4 +51,4 @@ func solids(_state: Dictionary) -> Array[Rect2]:
 	return [Rect2(-0.3, -0.3, 0.6, 0.6), Rect2(BASKET.x - 0.18, BASKET.z - 0.18, 0.36, 0.36)]
 
 func footprint() -> Rect2:
-	return Rect2(-0.56, -0.34, 1.3, 1.08)
+	return Rect2(-0.7, -0.34, 1.44, 1.08)
