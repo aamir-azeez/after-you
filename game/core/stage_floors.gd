@@ -10,3 +10,10 @@ static func keep(level: Dictionary, stage: Dictionary) -> void:
 	level["islands"] = level.islands.filter(func(island: Dictionary) -> bool: return str(island.id) in stage.floors)
 	for kind: String in ["bridges", "stairs"]:
 		level[kind] = level.get(kind, []).filter(func(route: Dictionary) -> bool: return str(route.from_surface) in stage.floors and str(route.to_surface) in stage.floors)
+
+## `level` as `stage` is played on: itself, or a copy with only the stage's floors.
+static func of(level: Dictionary, stage: Dictionary) -> Dictionary:
+	if not stage.has("floors"): return level
+	var kept := level.duplicate()
+	keep(kept, stage)
+	return kept
