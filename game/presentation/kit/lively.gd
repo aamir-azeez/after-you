@@ -11,7 +11,7 @@ extends RefCounted
 ##   "squash" a mushroom cap: breathes a little, and squashes and springs back by "angle" (a share of its height) as a pip passes
 ##   "duck"   a mouse in its hole: peeps up and down by "reach" m, and drops out of sight for a while when a pip comes close
 ##   "turn"   looks round by itself by "angle" (radians) about y, and turns that far towards a pip that comes close
-##   "slide"  slips "reach" m out along its own z as a pip comes close, stays a while and slips back (a drawer)
+##   "slide"  slips "reach" m out along its own z as a pip comes close, stays a while and slips back (a drawer, which never quite shuts by itself)
 ##   "bob"    rides up and down by "reach" m and leans by "angle"; a pip close by sets it swinging
 ##   "near"   m: a pip this close sets it off, "again" seconds apart at least (0 or none: it takes no notice)
 ##   "phase"  seconds its clock runs ahead, so two of a kind never move together
@@ -73,7 +73,7 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 				var look := float(how.get("angle", 0.6)) * lerpf(sin(clock * float(how.get("rate", 0.4))), -float(node.get_meta(SIDE, 1.0)), to_pip)
 				node.transform = rest * Transform3D(Basis(Vector3.UP, look), Vector3.ZERO)
 			"slide":
-				var out := smoothstep(0.0, 0.35, since) * (1.0 - smoothstep(SLIDE_STAY, SLIDE_STAY + 0.5, since))
+				var out := maxf(smoothstep(0.0, 0.35, since) * (1.0 - smoothstep(SLIDE_STAY, SLIDE_STAY + 0.5, since)), 0.12 * maxf(0.0, sin(clock * 0.9)))
 				node.transform = Transform3D(rest.basis, rest.origin + rest.basis.z * float(how.get("reach", 0.2)) * out)
 			"bob":
 				var swing := float(how.get("angle", 0.05)) * (sin(clock * float(how.get("rate", 0.9))) + 4.0 * exp(-1.2 * since) * sin(since * 4.0))

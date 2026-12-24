@@ -50,7 +50,7 @@ func _keep_floors(stage_id: String) -> void:
 	chapter_definition["bridges"] = every.bridges.filter(func(bridge: Dictionary) -> bool: return str(bridge.from_surface) in ids and str(bridge.to_surface) in ids)
 
 ## Props that give stay out of the folded scenery, and so does all that drifts.
-const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Prop_quilt_basket", "Drift*"]
+const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Prop_quilt_basket", "Prop_sofa", "Prop_strong_beetle", "Prop_beetle_lifting", "Drift*"]
 
 func _static_keep() -> Array:
 	var kept := super._static_keep()

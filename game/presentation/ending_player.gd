@@ -203,6 +203,10 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 		if item is Node3D and (item as Node3D).visible:
 			(item as Node3D).visible = false
 			_hidden_items.append(item)
+	for prop: Node in world.find_children("Prop_*", "Node3D", true, false):
+		if str(prop.get_meta("dressing_spec", {}).get("anchor", "")) in data.get("hides", []) and (prop as Node3D).visible:
+			(prop as Node3D).visible = false
+			_hidden_items.append(prop)
 	if is_instance_valid(camera):
 		_held.camera = {"transform": camera.transform, "size": camera.size, "h_offset": camera.h_offset, "v_offset": camera.v_offset, "keep_aspect": camera.keep_aspect, "projection": camera.projection}
 	var at := {"carrier": _local(actors[slots.carrier]), "other": _local(actors[slots.other])}
