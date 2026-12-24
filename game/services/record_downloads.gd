@@ -3,17 +3,15 @@ extends RefCounted
 ## Each file (content/cosmetics/record_files.gd, served from backend/public/records) comes
 ## down once the player owns or tries the record.
 const RecordFiles = preload("res://content/cosmetics/record_files.gd")
+const FileDownloads = preload("res://services/file_downloads.gd")
 
 const ROUTE := "/records/"
 
 ## Tests and captures keep the files elsewhere.
 static var dir_override := ""
 
-## iOS backs up user://, so there the records live in its caches. Android's backup
-## agent copies only the files its plan names, which never include these.
 static func dir() -> String:
-	if not dir_override.is_empty(): return dir_override
-	return OS.get_cache_dir().path_join("records") if OS.has_feature("ios") else "user://records"
+	return dir_override if not dir_override.is_empty() else FileDownloads.keep_dir("records")
 
 ## The file of record `id` on the phone (there or not), "" for no record.
 static func path(id: String) -> String:
@@ -34,7 +32,9 @@ static var _stream: AudioStream
 static func stream(file: String) -> AudioStream:
 	if file == _stream_path and _stream != null: return _stream
 	if not FileAccess.file_exists(file): return null
-	var loaded := AudioStreamOggVorbis.load_from_file(file)
+	var loaded: AudioStream = null
+	for row: Dictionary in RecordFiles.FILES.values():
+		if str(row.file) == file.get_file(): loaded = FileDownloads.open_music(file, str(row.sha256))
 	if loaded == null: return null
 	_stream_path = file
 	_stream = loaded
@@ -43,20 +43,17 @@ static func stream(file: String) -> AudioStream:
 ## Names every record to `downloads` and keeps the ones `owned` answers coming.
 ## `source` is a folder that stands in for the server.
 static func attach(downloads: Node, owned: Callable, source: String = local_folder()) -> void:
+	var first: bool = not RecordFiles.FILES.keys().any(func(id: String) -> bool: return downloads.knows(id))
 	for id: String in RecordFiles.FILES:
 		var row: Dictionary = RecordFiles.FILES[id]
 		var name := str(row.file)
 		downloads.register(id, ROUTE + name, int(row.bytes), str(row.sha256), path(id), source.path_join(name) if not source.is_empty() else "")
 	downloads.wanted.append(owned)
-	_sweep()
+	# Only before the first download: a later sweep would take the half file of one in progress.
+	if first: _sweep()
 
-## The editor (tests, the Windows test build) takes the files from disk: the repo's
-## own, or a "records-source" folder beside the executable.
 static func local_folder() -> String:
-	if not OS.has_feature("editor"): return ""
-	for folder: String in [OS.get_executable_path().get_base_dir().path_join("records-source"), ProjectSettings.globalize_path("res://").path_join("../backend/public/records").simplify_path()]:
-		if DirAccess.dir_exists_absolute(folder): return folder
-	return ""
+	return FileDownloads.local_folder("records", "records-source")
 
 ## Drops half downloads and files an older table named.
 static func _sweep() -> void:
