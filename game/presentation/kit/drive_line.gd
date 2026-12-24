@@ -91,8 +91,8 @@ const COIL_R := 0.517
 const SHEAVE_R := 0.1
 const COIL_OUT := 0.219
 const SHEAVE_LEAN := 0.06
-## The sheave's yoke hangs from an arm this high (m) over its pin; the mast over the axle post is slim up to
-## MAST_LOW (over the floor, a pip's head past it) and square above.
+## The sheave's yoke hangs from an arm this high (m) over its pin; the wheel's axle post is slim up to MAST_LOW
+## (over the floor, a pip's head past it; model ride_wheel.py) and the rope's square mast goes on above.
 const YOKE_UP := 0.17
 const MAST_LOW := 1.05
 const ROPE_R := 0.02
@@ -229,9 +229,7 @@ func _catch(run: Dictionary, rate: float) -> void:
 	_plate(at_pad, out)
 	_plate(at_lip, -out)
 	_lever_rod = _mover("drive_pull", Transform3D(yaw, at_pad - Vector3(0, FOOT_UNDER, 0)))
-	_note("drive_pull", _lever_rod.get_parent())
 	_pawl_rod = _mover("drive_pull", Transform3D(yaw, at_lip - Vector3(0, FOOT_UNDER, 0)))
-	_note("drive_pull", _pawl_rod.get_parent())
 	# The pawl (x along the shaft, z out from the pad) on its stake, which stands on the lip's plate.
 	var along := out.cross(Vector3.UP)
 	var basis := Basis(along, Vector3.UP, out)
@@ -241,6 +239,9 @@ func _catch(run: Dictionary, rate: float) -> void:
 	_note("drive_catch", stake)
 	_pawl = _mover("drive_pawl", Transform3D(basis, pivot))
 	set_press(0.0, true)
+	# The rods are noted at their laid length.
+	_note("drive_pull", _lever_rod.get_parent())
+	_note("drive_pull", _pawl_rod.get_parent())
 	_note("drive_pawl", _pawl.get_parent())
 
 ## A floor plate at `at`, running on from its hole the level way `toward`.
@@ -294,12 +295,9 @@ func tie_hoist(at: Vector3) -> void:
 	var yoke := Models.still(MODEL, "drive_yoke", _colors, root, false)
 	yoke.transform = Transform3D(_about(atan2(toward.z, -toward.x)), pin)
 	_note("drive_yoke", yoke)
-	# The mast on the axle post: slim past a pip's head, then square up to the arm the yoke hangs from.
-	var foot := Models.still(MODEL, "drive_mast", _colors, root, false)
-	foot.position = _post_foot
-	_note("drive_mast", foot)
+	# The mast on the axle post, from just under its top (MAST_LOW, past a pip's head) to the arm the yoke hangs from.
 	var head := Vector3(_post_foot.x, pin.y + YOKE_UP, _post_foot.z)
-	_beam(_post_foot + Vector3(0, MAST_LOW, 0), head)
+	_beam(_post_foot + Vector3(0, MAST_LOW - 0.01, 0), head)
 	_beam(head, Vector3(pin.x, head.y, pin.z))
 	_stick("DriveRope", side, top)
 	# Over the sheave, from its side to its top.
