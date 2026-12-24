@@ -110,8 +110,8 @@ const ALSO := {
 	{"name": "out again with the chain left pulled", "turns": [
 		[["walk", [1258, -108]], ["tap"], ["walk", [1430, -120]], ["tap"], ["walk", [1590, -170]], ["until_height", 550], ["walk", [1760, -150]]],
 		[["walk", [960, -290]], ["before_end", 0], ["walk", [818, -342]], ["tap"], ["walk", [1100, -200]]],
-		[["walk", [1756, -186]], ["before_end", 0], ["tap"], ["jump", [1450, -150], "stool"], ["jump", [1378, -310], "crate"]],
-		[["tap"], ["before_end", 0], ["expect", {"open": "tall-high", "mine": "stool", "friend": "on:scenery-crate"}], ["jump", [1425, -310], "crate"], ["jump", [1378, -310], "on:p0"], ["jump", [1580, -170], "tall-high"], ["walk", [1756, -186]], ["tap"], ["expect", {"open": "tall-low"}]],
+		[["walk", [1756, -186]], ["before_end", 0], ["tap"], ["jump", [1450, -150], "stool"], ["jump", [1368, -310], "crate"]],
+		[["tap"], ["before_end", 0], ["expect", {"open": "tall-high", "mine": "stool", "friend": "on:scenery-crate"}], ["walk", [1220, -400]], ["walk", [1485, -385]], ["jump", [1432, -310], "crate"], ["jump", [1368, -310], "on:p0"], ["jump", [1580, -170], "tall-high"], ["walk", [1756, -186]], ["tap"], ["expect", {"open": "tall-low"}]],
 	]}],
 }
 
