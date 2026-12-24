@@ -32,6 +32,8 @@ export const LEGACY_STAGE_COUNT = 2;
 export type ChapterAdapter = {
   key: Readonly<ChapterKey>; recording_version: number; simulation_version: number; supported_simulation_versions?: readonly number[]; premium: boolean;
   require_supported_simulation_on_join?: boolean;
+  /** One more entry a joining phone must list beside the rules version (open-turns.ts letGoJoin). */
+  join_marker?: number;
   stages: readonly { id: string; first_player_slot: string }[];
   /** Size bounds for a chapter whose proofs nest more than two stages. Absent = the published bounds. */
   limits?: Readonly<ChapterLimits>;

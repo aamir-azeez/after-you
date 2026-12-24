@@ -32,7 +32,7 @@ func _run() -> void:
 	directory = "user://opening-glance-%d" % Time.get_ticks_usec()
 	DirAccess.make_dir_recursive_absolute(directory)
 	var open := _latest_open()
-	_check(open.size() >= 3 and "long-way-home@3" in open and "conservatory@2" in open, "Every latest open version is walked: %s" % [open])
+	_check(open.size() >= 3 and "long-way-home@4" in open and "conservatory@3" in open, "Every latest open version is walked: %s" % [open])
 	for key: String in open: await _walk(key)
 	print("OPENING GLANCE plays at: %s" % [glances])
 	print("OPENING GLANCE stays off at: %s" % [quiet])

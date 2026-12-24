@@ -61,6 +61,7 @@ chapter_thumbnail_catalog 2
 chapter_thumbnail_shelf 2
 chapter_unlock_join 3
 chapter_unlocks 1
+chapter_versions 1
 choice_buttons 2
 ci_shards 3
 clipping 2
@@ -69,6 +70,8 @@ compressed_rooms_client 1
 connectivity 3
 conservatory_v2 2
 conservatory_v2_world 1
+conservatory_v3 3
+conservatory_v3_world 2
 contact_shadows 2
 control_feels 1
 control_links 1
@@ -80,6 +83,7 @@ cooperative_admission 1
 cooperative_integration 2
 cosmetic_catalog 2
 cosmetic_manifest 2
+crossings_let_go 2
 cutout_full_bleed 2
 cutscene_frame 3
 damaged_save 1
@@ -181,6 +185,8 @@ hard_mode_solo 2
 hidden_names 1
 high_and_low_v2 2
 high_and_low_v2_world 2
+high_and_low_v3 1
+high_and_low_v3_world 3
 hint_length 3
 history_store 1
 history_sync 2
@@ -205,6 +211,7 @@ hosting_notification_preferences 2
 hub_exits 3
 hud_efficiency 2
 identity_restore_first 1
+identity_wait 1
 in_game_notices 1
 ink_mesh 1
 inset_button 3
@@ -230,6 +237,7 @@ leaderboard_replay_check 3
 leaderboard_screen 3
 leaderboard_watch 1
 leap_look 2
+let_go_versions 3
 letter_lock 1
 letter_view 1
 level_checker 3
@@ -249,6 +257,8 @@ link_pipes 1
 live_connection 2
 long_way_home_v3 1
 long_way_home_v3_world 1
+long_way_home_v4 3
+long_way_home_v4_world 2
 memory_wait 2
 menu_back 2
 models 2
@@ -289,6 +299,9 @@ open_turns_replays_1 1
 open_turns_replays_10 1
 open_turns_replays_11 2
 open_turns_replays_12 3
+open_turns_replays_13 1
+open_turns_replays_14 2
+open_turns_replays_15 3
 open_turns_replays_2 2
 open_turns_replays_3 3
 open_turns_replays_4 1
@@ -302,6 +315,9 @@ open_turns_rooms_1 3
 open_turns_rooms_10 3
 open_turns_rooms_11 1
 open_turns_rooms_12 3
+open_turns_rooms_13 2
+open_turns_rooms_14 3
+open_turns_rooms_15 1
 open_turns_rooms_2 1
 open_turns_rooms_3 2
 open_turns_rooms_4 3
@@ -315,6 +331,9 @@ open_turns_turns_1 1
 open_turns_turns_10 1
 open_turns_turns_11 3
 open_turns_turns_12 3
+open_turns_turns_13 2
+open_turns_turns_14 1
+open_turns_turns_15 2
 open_turns_turns_2 1
 open_turns_turns_3 1
 open_turns_turns_4 3
@@ -427,6 +446,7 @@ replay_golden_physical 3
 replay_item_drop 2
 replay_loading_feedback 2
 replay_photo_contributions 1
+replay_reactions 1
 replay_row_taps 2
 replay_start_while_away 3
 replay_transfer 3
@@ -549,6 +569,7 @@ turn_save_checks 3
 turn_tries 1
 turn_tries_replays 1
 typed_chat 2
+typed_chat_replay 2
 typed_chat_ui 2
 unread_marks 1
 unreadable_chapter_journal 2

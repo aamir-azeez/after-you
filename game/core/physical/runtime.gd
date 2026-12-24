@@ -74,13 +74,21 @@ const SHARED_BALL_RULES := OpenControls.SHARED_BALL_RULES
 ## the descriptors.
 const WATER_CHAPTERS := ["turn-of-the-tide", "the-falls", "fog-marsh"]
 ## Open turns: how long (ticks) a crossing whose gate lets go keeps its floor
-## before it shuts, the same for every crossing in every level (the journey's
-## _close_slowly; the worlds flash its edges meanwhile, kit/closing_warning.gd):
+## before it shuts, the same for every crossing in every level without a ball
+## (_close_slowly; the worlds flash its edges meanwhile, kit/closing_warning.gd):
 ## 25 ticks, five sixths of a second, a little over half Turn of the Tide's old
 ## 45 (the owner found that too forgiving). No pip stepping off a pad reaches
 ## the far side of the crossing it holds in that time (test_footing). Then a
 ## pip still on it steps off or falls (_keep_footing).
 const CLOSING_GRACE_TICKS := 25
+## The same grace in a level with the shared ball. Its steps stand nearer the far
+## bank and its ball lets crossings go as well, so in the 25 a pip could let go and
+## outrun the crossing it held, which strands both pips on the side with no step.
+## In 18 none can (tests/test_crossings_let_go.gd _nobody_outruns). A level whose
+## crossings all let go (OpenTurns.let_go) says the same number itself.
+const BALL_GRACE_TICKS := OpenTurns.LET_GO_TICKS
+## What ending a turn says while a pip stands on a closing crossing.
+const ON_CLOSING := "Step off the crossing before it shuts."
 ## How far (cm) a pip whose floor went steps back onto floor it touches: the
 ## nearest spot whose whole footprint stands, at most two walk radii away.
 const FOOTING_REACH := PLAYER_RADIUS * 2 + 1
@@ -162,6 +170,8 @@ var _offer_tick := -1
 var _claimed := false
 var _objective := false
 var _comfort_entries: Dictionary = {}
+## Crossing id -> the tick it shuts, for each one let go and still keeping its floor (_close_slowly).
+var _closing: Dictionary = {}
 ## Open controls on the published rules, second turn: the lever and control
 ## ids the memory changed this tick ({"levers": {id: true}, "controls": {id: true}}).
 var _source_toggles: Dictionary = {"levers": {}, "controls": {}}
@@ -286,6 +296,7 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_claimed = false
 	_objective = false
 	_comfort_entries = {}
+	_closing = {}
 	_drowned = {}
 	_source_toggles = {"levers": {}, "controls": {}}
 	_friend_held = false
@@ -378,8 +389,9 @@ func _tick(input: Dictionary = {}) -> void:
 		complete = true
 		finished = true
 		if _keeps_routes_at_completion():
+			if _shared_ball(): _roll_off_at_the_end()
 			for route_id: String in _routes:
-				if _routes[route_id] and route_id not in _mechanisms.latched_bridges and _kept_open(route_id): _mechanisms.latched_bridges.append(route_id)
+				if route_id not in _mechanisms.latched_bridges and _kept_open(route_id): _mechanisms.latched_bridges.append(route_id)
 		_mechanisms.latched_bridges.sort()
 		_events.append("stage_complete")
 	if tick >= duration_limit():
@@ -626,6 +638,8 @@ func save_world() -> Dictionary:
 	if not _abilities.is_empty(): world["abilities"] = _abilities.duplicate(true)
 	# Only while a pip pushes the shared ball, likewise.
 	if not _ball_runs.is_empty(): world["ball_pushes"] = _ball_runs.duplicate(true)
+	# Only while something closes, likewise.
+	if not _closing.is_empty(): world["closing"] = _closing_left()
 	_save_extra(world)
 	return world
 
@@ -646,6 +660,8 @@ func load_world(world: Dictionary, handoff: int) -> void:
 	_drowned = world.get("drowned", {}).duplicate()
 	_abilities = world.get("abilities", {}).duplicate(true)
 	_ball_runs = world.get("ball_pushes", {}).duplicate(true)
+	_closing = {}
+	for id: Variant in world.get("closing", {}): _closing[str(id)] = int(world.closing[id]) + tick
 	_load_extra(world)
 	# The friend's own world starts here too, until the live pip does anything.
 	_start_world = world
@@ -830,7 +846,7 @@ func _pushes(previous: Dictionary, x: int, z: int, height: int, delta: Vector2i,
 		if not pusher or not _can_push(ball): return null
 		# A ball a holder caught on this push holds still against the pip still pushing it.
 		if _shared_ball() and bool(_run_of(prop.id, slot).get("caught", false)): return null
-		var moved := Navigation.at(level, _routes, _mechanisms.levers, ball, int(ball.x) + delta.x, int(ball.z) + delta.y, slot, int(prop.radius_cm), false, cells)
+		var moved := Navigation.at(level, _ball_routes(ball) if _shared_ball() else _routes, _mechanisms.levers, ball, int(ball.x) + delta.x, int(ball.z) + delta.y, slot, int(prop.radius_cm), false, cells)
 		if moved.is_empty(): return null
 		var replacement := ball.duplicate(true)
 		replacement.merge(moved, true)
@@ -864,10 +880,64 @@ func _can_push(ball: Dictionary) -> bool:
 	return _claimed and ball.status == "claimed" and ball.holder_slot == active_slot
 
 func _refresh_routes() -> void:
+	var was: Dictionary = _routes.duplicate() if _closes_slowly() else {}
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		_routes[route.id] = route.id in _mechanisms.latched_bridges or bool(_comfort_entries.get(route.id, false))
 	for gate: Dictionary in stage.get("gates", []):
 		_routes[gate.route_id] = bool(_routes.get(gate.route_id, false)) or _gate_open(gate)
+	if _closes_slowly(): _close_slowly(was)
+
+## Whether a crossing whose gate lets go keeps its floor a while first. A facade's
+## own rule; published rules shut it at once.
+func _closes_slowly() -> bool:
+	return false
+
+## Whether every crossing is open only while its control holds it, however a pip has
+## walked it: the shared ball's levels, and one pinned by OpenTurns.let_go.
+func _lets_go() -> bool:
+	return _shared_ball() or level.has(OpenTurns.LET_GO)
+
+## How long (ticks) a closing crossing keeps its floor.
+func _grace_ticks() -> int:
+	return int(level.get(OpenTurns.LET_GO, BALL_GRACE_TICKS if _shared_ball() else CLOSING_GRACE_TICKS))
+
+## Crossing `id`'s grace: its own "grace_ticks" (a crossing whose floor must
+## not outlast a pip's walk from its pad), else _grace_ticks(). A drop a gate names has
+## none: it shuts at once, or a pip could unlight it and still jump.
+func _grace_of(id: String) -> int:
+	for drop: Dictionary in level.get("drops", []):
+		if str(drop.id) == id: return 0
+	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+		if str(route.id) == id and route.has("grace_ticks"): return int(route.grace_ticks)
+	return _grace_ticks()
+
+## A crossing that was open and whose gate no longer holds keeps its floor
+## until _grace_of() after the tick it started closing, then shuts; the
+## worlds flash its edges meanwhile (kit/closing_warning.gd, from the
+## snapshot's route_progress.closing). Holding again in the meantime, it
+## simply stays open.
+func _close_slowly(was: Dictionary) -> void:
+	for id: String in _routes:
+		if _routes[id]:
+			_closing.erase(id)
+		elif _closing.has(id):
+			if tick < int(_closing[id]): _routes[id] = true
+			else: _closing.erase(id)
+		elif bool(was.get(id, false)) and _grace_of(id) > 0:
+			_closing[id] = tick + _grace_of(id)
+			_routes[id] = true
+			_events.append("closing:" + id)
+
+## Each closing crossing's ticks left before it shuts.
+func _closing_left() -> Dictionary:
+	var left: Dictionary = {}
+	for id: String in _closing: left[id] = int(_closing[id]) - tick
+	return left
+
+## Whether a pip stands on a crossing that is closing: no turn ends then, so every
+## saved end has both pips on open floor.
+func _on_closing() -> bool:
+	return _closing.has(str(_players.p0.surface_id)) or _closing.has(str(_players.p1.surface_id))
 
 ## Whether `gate` holds now: each lever it names on, its pad held, its ball on its pad.
 func _gate_open(gate: Dictionary) -> bool:
@@ -980,7 +1050,7 @@ func source_budget_ticks() -> int:
 	return budget
 
 func can_commit() -> bool:
-	if level.is_empty() or not error.is_empty() or tick == 0 or not _drowned.is_empty(): return false
+	if level.is_empty() or not error.is_empty() or tick == 0 or not _drowned.is_empty() or _on_closing(): return false
 	if role == "b": return complete
 	# Open turns: a first turn may end at any time, its own part done or not
 	# (owner, 2026-11-16); its outcome still says whether it was (_source_ready).
@@ -1095,7 +1165,8 @@ static func _whole_ticks(value: Variant) -> bool:
 #   another holder it meets on the way catches it;
 # - a ball nobody pushes inside a holder's reach eases to its centre;
 # - the cradle holds it (fitted) while it sits at its centre (_fit_ball);
-# - a crossing that shuts under the ball rolls it off to the nearer end (_roll_off_shut).
+# - a crossing that shuts under the ball rolls it off to the nearer end (_roll_off_shut);
+# - the ball never rolls onto a crossing only its own weight holds, or one closing (_ball_routes).
 
 ## The holders of ball `id` on this stage: its ball pads and, on a ball home stage, the cradle.
 func _ball_holders(id: String) -> Array:
@@ -1177,30 +1248,61 @@ func _fit_ball() -> void:
 	ball.holder_slot = ""
 	ball.socket_id = str(stage.goal_policy.socket_id) if centred else ""
 
-## A ball on a crossing that shut rolls off to the nearer end that has room for it, as the
-## crossing goes; it never falls. Only bridges carry the ball (it never rolls along a stair).
+## The crossings `ball` may roll onto now: those open by something other than
+## its own weight. Rolling off its pad would let such a crossing go, so it stops at
+## the bank, as at one that is closing; the crossing it is already on carries it on.
+func _ball_routes(ball: Dictionary) -> Dictionary:
+	var open := _routes.duplicate()
+	for id: String in open:
+		if not open[id] or id == str(ball.surface_id) or id in _mechanisms.latched_bridges: continue
+		open[id] = stage.get("gates", []).any(func(gate: Dictionary) -> bool: return str(gate.route_id) == id and str(gate.get("ball_pad_id", "")).is_empty() and _gate_open(gate))
+	return open
+
+## Each ball loses the crossings that shut or are closing from under it (_seat_ball); on one
+## that is closing it stays until that shuts.
 func _roll_off_shut() -> void:
 	for prop: Dictionary in level.get("props", []):
-		var ball: Dictionary = _mechanisms.props[prop.id]
-		var route := _entity(level.get("bridges", []), str(ball.surface_id))
-		if route.is_empty() or bool(_routes.get(route.id, false)): continue
+		var on := str(_mechanisms.props[prop.id].surface_id)
+		if _closing.is_empty() and bool(_routes.get(on, true)): continue
+		var floors := _routes.duplicate()
+		for id: String in _closing: floors[id] = id == on
+		_seat_ball(prop, floors)
+
+## A stage's end: no ball stays on a crossing the next stage does not start with, so no
+## checkpoint leaves one where there is no floor.
+func _roll_off_at_the_end() -> void:
+	for prop: Dictionary in level.get("props", []):
+		var floors: Dictionary = {}
+		for id: String in _routes: floors[id] = id in _mechanisms.latched_bridges or _kept_open(id)
+		_seat_ball(prop, floors)
+
+## Keeps the ball `prop` whole on floor, with only the crossings `floors` holds true to stand
+## on; it never falls. On a bridge that goes it rolls off to the nearer end that has room for
+## it (only bridges carry the ball, never a stair). On a bank with its rim over one that goes
+## it moves back onto the bank, or no pip could push it once the bridge is gone.
+func _seat_ball(prop: Dictionary, floors: Dictionary) -> void:
+	var ball: Dictionary = _mechanisms.props[prop.id]
+	var here := Vector2i(int(ball.x), int(ball.z))
+	var radius := int(prop.radius_cm)
+	var spots: Array = []
+	var route := _entity(level.get("bridges", []), str(ball.surface_id))
+	if not route.is_empty() and not bool(floors.get(route.id, false)):
 		var rect: Array = route.rect_cm
 		var axis := 0 if int(rect[2]) - int(rect[0]) >= int(rect[3]) - int(rect[1]) else 1
-		var here := Vector2i(int(ball.x), int(ball.z))
-		var radius := int(prop.radius_cm)
 		var ends: Array = [int(rect[axis]) - radius - 1, int(rect[axis + 2]) + radius + 1]
 		if absi(here[axis] - int(ends[1])) < absi(here[axis] - int(ends[0])): ends.reverse()
 		for out: int in range(0, 65, 8):
-			var landed := false
 			for end: int in ends:
 				var to := here
 				to[axis] = end - out if end < here[axis] else end + out
-				var moved := Navigation.at(level, _routes, _mechanisms.levers, ball, to.x, to.y, active_slot, radius, false, _navigation_cells())
-				if moved.is_empty(): continue
-				ball.merge(moved, true)
-				landed = true
-				break
-			if landed: break
+				spots.append(to)
+	else:
+		for offset: Vector2i in Navigation.offsets_by_distance(radius + 1): spots.append(here + offset)
+	for to: Vector2i in spots:
+		var moved := Navigation.at(level, floors, _mechanisms.levers, ball, to.x, to.y, active_slot, radius, false, _navigation_cells())
+		if moved.is_empty(): continue
+		ball.merge(moved, true)
+		return
 
 func _snap_ball(target: Dictionary, prop_id: String) -> bool:
 	# Only the explicit current handoff/finale target can snap. Check every cm
@@ -1226,6 +1328,7 @@ func commit_reason() -> String:
 	if not lost.is_empty(): return lost
 	if can_commit(): return ""
 	if level.is_empty(): return "Choose a chapter."
+	if _on_closing(): return ON_CLOSING
 	if role == "b": return "Finish the route with your partner."
 	if _comfort_rules():
 		if stage.source_policy.kind == "offer_ball":
@@ -1291,6 +1394,7 @@ func snapshot() -> Dictionary:
 	# Open turns only, so a published chapter's snapshot stays byte for byte as it was.
 	if _open_turns(): state.merge({"drowned":_drowned.duplicate(),"turn_number":turn_number,"can_pass":can_pass(),"can_end_early":can_end_early(),"passed":passed,"must_finish":not pass_allowed,"handoff_tick":handoff_tick,"replay_ticks":replay_ticks()})
 	if not _abilities.is_empty(): state["abilities"] = ability_view()
+	if _closes_slowly(): state.route_progress["closing"] = _closing_left()
 	return state
 
 func _objective_display() -> Dictionary:
@@ -1358,6 +1462,8 @@ func _state_body() -> Dictionary:
 	# Only once someone wears an ability, likewise.
 	if not _abilities.is_empty(): value["abilities"] = _abilities.duplicate(true)
 	if not _ball_runs.is_empty(): value["ball_pushes"] = _ball_runs.duplicate(true)
+	# Only while something closes, likewise.
+	if not _closing.is_empty(): value["closing"] = _closing.duplicate()
 	if _comfort_rules():
 		var entries := _comfort_entries.keys()
 		entries.sort()
@@ -1571,9 +1677,10 @@ func _open_controls() -> bool:
 func _open_turns() -> bool:
 	return simulation_version in OpenTurns.RULES
 
-## Whether the facade's rules let a turn pass now. Published rules have no passes.
+## Whether the facade's rules let a turn pass now: never with a pip on a closing
+## crossing. Published rules have no passes.
 func _may_pass() -> bool:
-	return true
+	return not _on_closing()
 
 ## Whether the stage may complete this tick. Published rules always may.
 func _may_complete() -> bool:
@@ -1584,31 +1691,23 @@ func _may_complete() -> bool:
 func _keeps_routes_at_completion() -> bool:
 	return true
 
-## Whether a route open at a stage's end stays open after it, when the facade
-## keeps routes at all. Published rules keep every open one.
-func _kept_open(_route_id: String) -> bool:
-	return true
-
-## Under the shared ball, whether crossing `route_id` is one a ball's weight holds
-## (the bridge's "ball_held": true). Walking onto it never latches it open
-## (_after_move): the ball's weight is what keeps it, so a pip left behind needs
-## the ball on its pad, not a crossing a friend's walk happened to leave open.
-func _weighted(route_id: String) -> bool:
-	if not _shared_ball(): return false
-	for route: Dictionary in level.get("bridges", []):
-		if str(route.id) == route_id: return bool(route.get("ball_held", false))
-	return false
+## Whether a route stays open after a stage's end, when the facade keeps
+## routes at all. Published rules keep every open one.
+func _kept_open(route_id: String) -> bool:
+	return bool(_routes[route_id])
 
 ## `slot`: the pip that walked, the live one unless named. Open turns latch
 ## for either pip in every turn; published rules for the second turn's live pip.
+## Where crossings let go (_lets_go) nothing latches: a pip shut in is its
+## players' to free in later turns.
 func _after_move(slot: String = "") -> void:
 	if slot.is_empty(): slot = active_slot
-	if not _comfort_rules() or (role != "b" and not _open_turns()): return
+	if not _comfort_rules() or _lets_go() or (role != "b" and not _open_turns()): return
 	var player: Dictionary = _players[slot]
 	var point := Vector2i(player.x, player.z)
 	var diagonal := int(ceil(float(PLAYER_RADIUS)*0.707107))
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
-		if not bool(_routes.get(route.id, false)) or not Navigation._owns(route, slot) or _weighted(str(route.id)): continue
+		if not bool(_routes.get(route.id, false)) or not Navigation._owns(route, slot): continue
 		for offset: Vector2i in [Vector2i.ZERO,Vector2i(PLAYER_RADIUS,0),Vector2i(-PLAYER_RADIUS,0),Vector2i(0,PLAYER_RADIUS),Vector2i(0,-PLAYER_RADIUS),Vector2i(diagonal,diagonal),Vector2i(-diagonal,diagonal),Vector2i(diagonal,-diagonal),Vector2i(-diagonal,-diagonal)]:
 			var sample := point + offset
 			if not Navigation.inside(sample, route.rect_cm): continue

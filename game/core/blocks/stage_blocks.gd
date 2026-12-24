@@ -196,7 +196,7 @@ static func problems(source: Dictionary) -> Array[String]:
 	if not found.is_empty(): return found
 	var level := expand(source)
 	var routes: Array = []
-	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []): routes.append(str(route.id))
+	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []) + level.get("drops", []): routes.append(str(route.id))
 	for stage: Dictionary in level.stages:
 		var placed: Array = []
 		for field: String in ["pressure_pads", "levers", "controls", "ball_pads"]:

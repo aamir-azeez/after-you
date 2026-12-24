@@ -49,13 +49,17 @@ static func at(level: Dictionary, routes: Dictionary, levers: Dictionary, previo
 		if zone.surface_id == surface.surface_id and zone.owner_slot != slot and _circle_rect(point, radius, zone.rect_cm): return {}
 	if allow_drop:
 		for drop: Dictionary in level.get("drops", []):
-			var enabled := str(drop.get("requires_lever", "")).is_empty() or bool(levers.get(drop.requires_lever, false))
-			if drop.surface_id == surface.surface_id and enabled and inside(point, drop.rect_cm):
+			if drop.surface_id == surface.surface_id and drop_open(drop, routes, levers) and inside(point, drop.rect_cm):
 				var landing := {"x":x,"z":z,"height":int(drop.height_cm),"surface_id":str(drop.destination_surface)}
 				return at(level, routes, levers, landing, x, z, slot, radius, false, cells)
 	surface["x"] = x
 	surface["z"] = z
 	return surface
+
+## Whether a pip falls through `drop`: its lever is on, and the stage's gate on it, when a
+## gate names the drop as it would a crossing, holds.
+static func drop_open(drop: Dictionary, routes: Dictionary, levers: Dictionary) -> bool:
+	return (str(drop.get("requires_lever", "")).is_empty() or bool(levers.get(drop.requires_lever, false))) and bool(routes.get(drop.id, true))
 
 static func _support(level: Dictionary, routes: Dictionary, point: Vector2i, slot: String, previous: Dictionary, tolerance: int = STEP_CM, cells: Dictionary = {}) -> Dictionary:
 	var old_height := int(previous.get("height", 0))

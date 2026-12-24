@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "e36e5bfe3bac834c10e179e8cd79972cabafd48c0202ffd28295757a39eaeac1",
+	"completed": false,
+	"definition_hash": "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b",
+	"duration_ticks": 380,
+	"final_state_hash": "7ad747a0483545d5fb91686213bcb8439385756d31554e3a3c210a1732e1b03a",
+	"handoff_hash": "536746cba2db2cc7dd52e42c0cfff7dd5185c55d240c2f641084efa5459b36dd",
+	"handoff_tick": 0,
+	"level_id": "conservatory",
+	"level_version": 3,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQkeAJxunAAKAGTgAwAABmQACgCcaGQACABkAgAyc6CluGdJlg130qV8K8Lgg9OhZqUBUS5u5K9Ia1yWnfN3td8MElrCIGGqC4BaNtX9BH1iMpS06CborElKXoPHhUteNeo6bQGzxV67R702ki0+z1ut29/70+WHvAD21p94yB8/+nJw6eNCI2kS/57koLV8eCMzyEY2++07nRy9Q4eGrj774SKC5OSv9mA5+Rd3",
+	"player_slot": "p0",
+	"recording_hash": "10770fad379acd3cf189745e3c5f5eae372617089a489630757b2c72e4b762e3",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 18,
+	"source_recording_hash": "9df0eeadefd9edd9c19a9c8a324a681472848e834ada3579641afd91e38af80a",
+	"stage_id": "the-way-light-returns",
+	"stage_version": 1,
+	"start_hash": "4d90db924320dc20fb841136f9a1e69a5adcd349e4b8fc75c042379f89c5d713",
+	"tick_rate": 30
+}

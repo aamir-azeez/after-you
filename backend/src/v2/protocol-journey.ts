@@ -2,15 +2,19 @@ import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object } from "
 import { boundedValue, exact } from "./protocol-bounds";
 import { checkRoutesAndLevers, openPhysicalRecording, type TurnLimits } from "./protocol-physical-recording";
 import { openTurns, piecesRules, tideRules as tideRulesVersion, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
-import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, openAccepted, openStageEnds, openTurnsProblem } from "./open-turns";
+import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, letGoJoin, openAccepted, openStageEnds, openTurnsProblem } from "./open-turns";
 import { checkItemDefinition, checkItems, declaresItems, isItemTerm, itemHolds, type ItemDefinition } from "./protocol-items";
 import { lightSignals, type LightStage } from "./light-pieces";
 import homeV3Definition from "./long-way-home-v3.json";
 import homeV3Initial from "./long-way-home-v3-initial.json";
+import homeV4Definition from "./long-way-home-v4.json";
+import homeV4Initial from "./long-way-home-v4-initial.json";
 import tideV3Definition from "./turn-of-the-tide-v3.json";
 import tideV3Initial from "./turn-of-the-tide-v3-initial.json";
 import conservatoryV2Definition from "./conservatory-v2.json";
 import conservatoryV2Initial from "./conservatory-v2-initial.json";
+import conservatoryV3Definition from "./conservatory-v3.json";
+import conservatoryV3Initial from "./conservatory-v3-initial.json";
 import firstStepsV2Definition from "./first-steps-v2.json";
 import firstStepsV2Initial from "./first-steps-v2-initial.json";
 import theFallsDefinition from "./the-falls.json";
@@ -26,6 +30,8 @@ import wellV2Initial from "./the-wishing-well-v2-initial.json";
 
 export const LONG_WAY_HOME_V3_HASH = "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f";
 export const TURN_OF_THE_TIDE_V3_HASH = "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e";
+export const LONG_WAY_HOME_V4_HASH = "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506";
+export const CONSERVATORY_V3_HASH = "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b";
 export const CONSERVATORY_V2_HASH = "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a";
 export const FIRST_STEPS_V2_HASH = "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03";
 export const THE_FALLS_HASH = "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33";
@@ -157,15 +163,19 @@ export function journeyAdapter(definition: Definition, initial: ChapterCheckpoin
     need(typeof checkpoint_hash === "string" && HASH_PATTERN.test(checkpoint_hash) && await digest(canonicalJson(body)) === checkpoint_hash, "checkpoint_hash_mismatch");
     return c as ChapterCheckpoint;
   }
-  return { key, recording_version: 7, simulation_version: pinned, supported_simulation_versions: supported, premium: definition.premium, require_supported_simulation_on_join: true,
+  return { key, recording_version: 7, simulation_version: pinned, supported_simulation_versions: supported, premium: definition.premium, require_supported_simulation_on_join: true, ...letGoJoin(definition),
     stages: definition.stages, initial: () => structuredClone(initial), recording: opened.recording, checkpoint, accepted: openAccepted, limits, max_branches: maxBranches, open_turns: openLimits };
 }
 /** Open turns (18): every pad, lever and selector worked by either player. */
 export const longWayHomeV3 = journeyAdapter(homeV3Definition, homeV3Initial, LONG_WAY_HOME_V3_HASH);
+/** Long Way Home@3 with crossings that let go: each open only while its control holds it, whoever has walked it. */
+export const longWayHomeV4 = journeyAdapter(homeV4Definition, homeV4Initial, LONG_WAY_HOME_V4_HASH);
 /** Open turns on the tide rules (19): every control worked by either player. Seven branches. */
 export const turnOfTheTideV3: ChapterAdapter = journeyAdapter(tideV3Definition, tideV3Initial, TURN_OF_THE_TIDE_V3_HASH, 7);
 /** Open turns (18): the court's two forks on a balcony only the first player reaches, and the first turn ending at the court-wait spot on the court. */
 export const conservatoryV2 = journeyAdapter(conservatoryV2Definition, conservatoryV2Initial, CONSERVATORY_V2_HASH);
+/** Conservatory@2 with crossings that let go, and a hatch that also waits for the high light. */
+export const conservatoryV3 = journeyAdapter(conservatoryV3Definition, conservatoryV3Initial, CONSERVATORY_V3_HASH);
 /** Open turns with the new pieces (20): First Steps on the journey rules, its lift a weight lift, its seed a
  * carried item on a solid pedestal, thrown from the loft or carried down. */
 export const firstStepsV2 = journeyAdapter(firstStepsV2Definition as Definition, firstStepsV2Initial, FIRST_STEPS_V2_HASH);

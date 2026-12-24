@@ -189,6 +189,11 @@ func before_new_identity(report: Callable = Callable()) -> String:
 	if answer == "wait": host._report(report, PlayerCopy.PLATFORM_GAMES_TRY_LATER)
 	return answer if answer in ["create", "restored"] else "stop"
 
+## The same check with no pop-up and no line, for a friend code made with no tap (identity_wait.gd).
+func quiet_before_new_identity() -> String:
+	var platform := games()
+	return "create" if platform == null else str(await platform.before_new_identity())
+
 # ---- "Backup is full" ------------------------------------------------------------------------
 
 ## Some newer replays no longer fit a backup: say so once at Home, with no card open (it waits for the

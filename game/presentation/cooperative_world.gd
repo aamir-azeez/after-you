@@ -5,6 +5,8 @@ const CooperativeCatalog = preload("res://core/cooperative/stage_catalog.gd")
 const CarriedHands = preload("res://core/physical/carried_items.gd")
 const PushBall = preload("res://presentation/kit/push_ball.gd")
 const Cutaway = preload("res://presentation/kit/cutaway.gd")
+const OpenControls = preload("res://core/physical/open_controls.gd")
+const Navigation = preload("res://core/cooperative/navigation.gd")
 const GoalBeacon = preload("res://presentation/kit/goal_beacon.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 ## Pads, levers and selectors in their styles (content/dressing/piece_styles.gd).
@@ -90,6 +92,8 @@ var drowning := Drowning.new(self)
 ## A closing crossing's blinking fade (kit/closing_warning.gd): the one every
 ## chapter world shows.
 var closing_warning := ClosingWarning.new(self)
+## Stair id -> its root, for the stairs that shut once let go (_hold_stair).
+var _stairs_that_shut: Dictionary = {}
 
 func load_level(definition: Dictionary) -> void:
 	chapter_definition = definition.duplicate(true)
@@ -106,6 +110,7 @@ func show_stage(stage: Dictionary) -> void:
 	_completion_view = false
 	drowning.forget()
 	closing_warning.forget()
+	_stairs_that_shut.clear()
 	_goal_beacon = null
 	_glance_left = 0.0
 	end_drift()
@@ -147,6 +152,7 @@ func show_stage(stage: Dictionary) -> void:
 		var from := _model_from()
 		_build_stair(stair)
 		_model_note(str(stair.id), from)
+		if _lets_go(stair, view): _hold_stair(str(stair.id), int(from[terrain]))
 		await _build_step()
 	for pad: Dictionary in view.get("pressure_pads", []):
 		var from := _model_from()
@@ -197,7 +203,7 @@ func show_stage(stage: Dictionary) -> void:
 		for index in range(4):
 			box(Vector3(float(rect[2] - rect[0]) / 100.0, 0.035, 0.035), CREAM, Vector3(0, 0, (float(index) - 1.5) * float(rect[3] - rect[1]) / 400.0), hatch)
 		if str(drop.get("requires_lever", "")).is_empty(): hatch.visible = false
-		else: _hatches[drop.requires_lever] = hatch
+		else: _hatches[drop] = hatch
 		if marked: ring(0.32, TEAL, center + Vector3(0, 0.025, 0), terrain)
 		# Dashes inside the open shaft make its landing legible from above.
 		for index in range(3): sphere(0.035, CREAM, center + Vector3(0, height * float(index + 1) / 4.0, 0), terrain)
@@ -880,7 +886,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		var pusher := "" if held.has(id) or prop.is_empty() else str(prop.get("controller_slot", ""))
 		route_barriers.show_ring(id, pusher, _physical_balls[id].position)
 	for id: String in _lever_pieces: _lever_pieces[id].set_pulled(bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
-	for id: String in _hatches: _set_hatch(_hatches[id], bool(state.get("levers", {}).get(id, false)), immediate or reduced_motion)
+	for drop: Dictionary in _hatches: _set_hatch(_hatches[drop], Navigation.drop_open(drop, state.get("bridges", {}), state.get("levers", {})), immediate or reduced_motion)
 	for id: String in _physical_pads:
 		var pressed: bool = state.get("hold_pads", {}).get(id, false)
 		_glow(_physical_pads[id], LIGHT_COLOR, 1.0 if pressed else 0.0)
@@ -893,6 +899,8 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	if new_pieces != null: new_pieces.present(state, immediate or reduced_motion)
 	if immediate: _snap_follow()
 	closing_warning.show(state.get("route_progress", {}).get("closing", {}))
+	for id: String in _stairs_that_shut:
+		_stairs_that_shut[id].visible = str(state.get("drowned", {}).get("route", "")) != id or bool(state.get("bridges", {}).get(id, false))
 	_present_drowned(state)
 
 ## What of crossing `id` goes when it shuts, for the closing warning to fade
@@ -906,6 +914,24 @@ func closing_parts(id: String) -> Array:
 	for node: Variant in closing_with.get(id, []):
 		if node is Node3D and is_instance_valid(node): parts.append(node)
 	return parts
+
+## Whether a pip can be on stair `stair` as it shuts: the shared ball's rules
+## (rules 21) and a level that lets go (OpenTurns.let_go), where a crossing is
+## open only while its control holds it.
+func _lets_go(stair: Dictionary, view: Dictionary) -> bool:
+	return (chapter_definition.has(OpenTurns.LET_GO) or int(chapter_definition.get("simulation_version", 0)) >= OpenControls.SHARED_BALL_RULES_VERSION) and view.get("gates", []).any(func(gate: Dictionary) -> bool: return gate.route_id == stair.id)
+
+## Puts what stair `id` was built of (the terrain's children from `first` on)
+## under one root, so the closing warning fades it whole and it goes from under
+## a pip that falls as it shuts. A shut stair stands behind its gates again.
+func _hold_stair(id: String, first: int) -> void:
+	var root := Node3D.new()
+	root.name = "Stair_" + id
+	var parts := terrain.get_children().slice(first)
+	terrain.add_child(root)
+	for part: Node in parts: part.reparent(root, false)
+	closing_with[id] = [root]
+	_stairs_that_shut[id] = root
 
 ## Who drowned or fell, from the snapshot (kit/drowning.gd), shoved over the
 ## edge first when something knocked it off (_knock_shove). The water world

@@ -18,8 +18,19 @@ const MAX_BYTES := 3670016
 ## the stage being played counted from 1; {} when there is none (no journal, nothing
 ## started, or every stage done).
 static func waiting(chapter_key: String, mode: String) -> Dictionary:
-	var path := HardMode.journal_path(chapter_key) if mode == HARD else str(Registry.descriptor(chapter_key).get("local_path", ""))
-	return in_journal(path, int(Registry.descriptor(chapter_key).get("stage_count", 0)), mode)
+	return in_journal(_path(chapter_key, mode), int(Registry.descriptor(chapter_key).get("stage_count", 0)), mode)
+
+## The version of an offered chapter its card opens in `mode`: an earlier one whose
+## run is still waiting there, while the offered one has never been started, so a
+## new version never costs a player the stages of a run under way; else `chapter_key`.
+static func version_of_run(chapter_key: String, mode: String) -> String:
+	for earlier: String in Registry.keys():
+		if earlier == chapter_key or Registry.latest_key(earlier) != chapter_key: continue
+		if not AtomicFile.read_candidates(_path(chapter_key, mode)).any(FileAccess.file_exists) and not waiting(earlier, mode).is_empty(): return earlier
+	return chapter_key
+
+static func _path(chapter_key: String, mode: String) -> String:
+	return HardMode.journal_path(chapter_key) if mode == HARD else Registry.local_path(chapter_key)
 
 ## The same read from a journal file's path, for a given stage count.
 static func in_journal(path: String, stages: int, mode: String) -> Dictionary:

@@ -4,6 +4,7 @@
 interface __BaseEnv_Env {
 	BALANCE: AnalyticsEngineDataset;
 	TESTER_CODE_LIMITER: RateLimit;
+	IDENTITY_LIMITER: RateLimit;
 	AUTH_LIMITER: RateLimit;
 	PUBLIC_LIMITER: RateLimit;
 	PLAYER_LIMITER: RateLimit;

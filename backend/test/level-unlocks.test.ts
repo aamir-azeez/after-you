@@ -93,12 +93,13 @@ const LEVELS = { ...FRUITS, features: [...FRUITS.features, "LEVEL_UNLOCKS"] };
 const [PRICED, PRICE] = Object.entries(LEVEL_PRICES)[0];
 let address = 0;
 const shared = env as unknown as Record<string, unknown>;
-beforeEach(() => { shared.POLLEN_SECRET = SECRET; });
+beforeEach(() => { shared.POLLEN_SECRET = SECRET; delete shared.CONFIG; });
 async function call(path: string, method = "GET", account?: Account, body?: unknown, vars: Record<string, unknown> = LEVELS): Promise<Response> {
+  const { CONFIG: _objects, ...base } = env as Env & { CONFIG?: string }; void _objects;
   return worker.fetch(new Request("https://levels.test" + path, { method,
     headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.18.96." + (++address % 250), [POLLEN_HEADER]: "1", ...POLLEN_CLIENT,
       ...(account ? { "X-Player-Id": account.player_id, Authorization: "Bearer " + account.device_token } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body) }), withConfig(Object.assign({ ...env }, vars)) as Env);
+    body: body === undefined ? undefined : JSON.stringify(body) }), withConfig(Object.assign({ ...base }, vars)) as Env);
 }
 async function create(): Promise<Account> {
   const made = await call("/v1/identity", "POST", undefined, {}); expect(made.status).toBe(201);
@@ -111,6 +112,17 @@ type Read = { fruits?: { balance: number; levels?: { prices: Record<string, numb
 const code = async (response: Response) => [response.status, (await response.json<{ error: { code: string } }>()).error.code];
 
 describe("the level unlock routes", () => {
+  it("pays a tester's solo first clear of a Full Journey chapter, which rooms already pay, and refuses anyone else's", async () => {
+    const tester = await create(), other = await create();
+    const testers = { ...LEVELS, revenuecat: { tester_ids: [tester.player_id] } };
+    // The objects read the shared env's CONFIG, which the Worker's own vars leave out (call).
+    shared.CONFIG = (withConfig(Object.assign({ ...env }, testers)) as unknown as { CONFIG: string }).CONFIG;
+    const claim = async (account: Account) => (await (await call("/v1/pollen/clear-claims", "POST", account, { schema_version: 1, claims: [{ level_id: "rolling-home" }] }, testers)).json<{ results: { status: string; code?: string; receipt?: { earned: number } }[] }>()).results[0];
+    expect(await claim(other)).toMatchObject({ status: "refused", code: "full_journey_required" });
+    expect(await claim(tester)).toMatchObject({ status: "credited", receipt: { earned: 2000 } });
+    expect(await claim(tester)).toMatchObject({ status: "credited", receipt: { earned: 0 } });
+    delete shared.CONFIG;
+  });
   it("say nothing and charge nothing while LEVEL_UNLOCKS is off", async () => {
     const account = await create();
     await inAccount(account, storage => { fund(storage, 10); });

@@ -91,7 +91,9 @@ func _run() -> void:
 ## A descriptor file names every required field and only known optional ones
 ## (index.gd lists both); an optional field it leaves out takes the default.
 func _fields(key: String, raw: Dictionary) -> void:
-	for field: String in Index.REQUIRED:
+	# A new version of a chapter in the game takes what it leaves out from the one before it.
+	var needed: Array = ["key", "definition", "scene", "local_path", "server"] if raw.has("version_of") else Index.REQUIRED
+	for field: String in needed:
 		_check(raw.has(field), "Descriptor %s names its required field %s" % [key, field])
 	for field: Variant in raw:
 		_check(field in Index.REQUIRED or Index.OPTIONAL.has(field), "Descriptor %s has an unknown field %s (a typo, or add it to content/chapters/index.gd)" % [key, field])
@@ -347,7 +349,7 @@ func _own_words() -> void:
 func _offering() -> void:
 	for key: String in Index.keys():
 		var data := Index.data(key)
-		_same(key in Golden.GOLDEN_KEYS, data.released, "A released chapter is pinned by the goldens, an unreleased one is not: " + key)
+		_same(key in Golden.GOLDEN_KEYS, data.released or Index.newest(key) != key, "A released chapter, and a version one took over from, is pinned by the goldens, an unreleased one is not: " + key)
 		if data.shown_after != "":
 			_check(data.shown_after != key.get_slice("@", 0) and Index.keys().any(func(other: String) -> bool: return other.get_slice("@", 0) == data.shown_after), "shown_after names another registered level: " + key)
 		if data.released: _finished(key, data)

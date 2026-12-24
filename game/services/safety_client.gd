@@ -6,6 +6,7 @@ const RoomsApi = preload("res://services/rooms_api.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Typed = preload("res://services/typed_values.gd")
 const DisplayNames = preload("res://services/display_names.gd")
+const TypedChatKeep = preload("res://services/typed_chat_keep.gd")
 ## The community rules' first version. The server names the current one in its config
 ## (/v1/safety/config): it moves on when the rules change (public duels add theirs), and
 ## this phone accepts whichever dated version the server asks for.
@@ -89,6 +90,8 @@ func _persist(value: Dictionary) -> bool:
 	if Typed.same(value, _state): return true
 	if not _store.write(_owner, value, _state): return _fail("safety_storage_unavailable")
 	_state = value.duplicate(true)
+	# A blocked player's typed lines leave this phone's replay copies too.
+	TypedChatKeep.drop_blocked(_owner, _state.get("blocked_players", []), _state.get("blocked_rooms", {}))
 	return true
 
 func _net(generation: int, method: int, path: String, body: Dictionary = {}) -> Dictionary:

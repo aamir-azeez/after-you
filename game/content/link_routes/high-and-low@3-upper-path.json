@@ -1,0 +1,29 @@
+{
+	"digest": "24c8b24f552b9acc454ca53efbc2499277a30b84a08bdd71cbf9c9fd32629c10",
+	"links": [
+		{
+			"control": "lower-switch",
+			"gate": "blue-stair",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "SOE6wJqZmT1o/bS+SOE6wJqZmT0A16O+/qAWwJqZmT0OVZq+",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "shore>loft",
+			"style": "glow",
+			"under": "001",
+			"walls": []
+		}
+	],
+	"skipped": [
+		{
+			"control": "shore-lever",
+			"gate": "blue-stair",
+			"reason": "the control and its crossing touch"
+		},
+		{
+			"control": "stair-top-lever",
+			"gate": "blue-stair",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

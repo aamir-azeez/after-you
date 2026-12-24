@@ -56,8 +56,8 @@ const ROW_FADE := 0.4
 ## A short line for the app's pop-up (presentation/toast.gd).
 signal notice(text: String, news: bool)
 signal closed
-## A run's replay is ready: the viewer's parts (services/leaderboard_replay.gd) and its chapter key.
-signal watch_requested(parts: Array, chapter_key: String)
+## A run's replay is ready: the viewer's parts and the run's reactions (services/leaderboard_replay.gd) and its chapter key.
+signal watch_requested(parts: Array, chapter_key: String, reactions: Dictionary)
 ## A pip's or name's player overview, over this page: (board, row, slot). The flow opens it, or says why not
 ## (friends_flow.gd show_board_player).
 var view_player: Callable
@@ -540,7 +540,7 @@ func _watch(row: Dictionary) -> void:
 		return
 	_replay_state = "watching"
 	visible = false
-	watch_requested.emit(answer.parts, chapter)
+	watch_requested.emit(answer.parts, chapter, answer.get("reactions", {}))
 
 ## The replay closed (or could not open): the board shows again as it was.
 func replay_closed() -> void:

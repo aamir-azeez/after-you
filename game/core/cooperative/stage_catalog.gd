@@ -3,18 +3,20 @@ extends RefCounted
 const Canonical = preload("res://core/v2/canonical.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const HighAndLowV2Catalog = preload("res://core/cooperative/high_and_low_v2_catalog.gd")
+const HighAndLowV3Catalog = preload("res://core/cooperative/high_and_low_v3_catalog.gd")
 const RollingHomeV2Catalog = preload("res://core/cooperative/rolling_home_v2_catalog.gd")
 const HouseV2Catalog = preload("res://core/cooperative/a_house_for_two_v2_catalog.gd")
-const KEYS := ["high-and-low@2", "rolling-home@2", "a-house-for-two@2"]
+const KEYS := ["high-and-low@2", "high-and-low@3", "rolling-home@2", "a-house-for-two@2"]
 
 ## Every chapter's definition as it plays: its catalog's, with the hand
 ## controls made solid (core/solid_footprint.gd with_hands, the one rule).
-static func definition(key: String = "high-and-low@2") -> Dictionary:
+static func definition(key: String = "high-and-low@3") -> Dictionary:
 	return Solid.with_hands(_authored(key))
 
 static func _authored(key: String) -> Dictionary:
 	match key:
 		"high-and-low@2": return HighAndLowV2Catalog.definition()
+		"high-and-low@3": return HighAndLowV3Catalog.definition()
 		"rolling-home@2": return RollingHomeV2Catalog.definition()
 		"a-house-for-two@2": return HouseV2Catalog.definition()
 	return {}
@@ -36,6 +38,16 @@ static func stage_definition(level: Dictionary, stage_id: String) -> Dictionary:
 		result["stage_id"]=stage.id
 		result["stage_version"]=stage.version
 		return result
+	return {}
+
+## A level with the shared ball: the crossings a finished stage leaves open for the
+## next one, {crossing id: the floors the ball must lie on for it}, since that stage
+## has no control of its own for them and its ball could never come over. Beside the
+## definition, like the journey's tall_stones, so no definition hash moves.
+static func carried_crossings(level: Dictionary, stage_id: String) -> Dictionary:
+	match str(level.get("id", "")):
+		"rolling-home": return RollingHomeV2Catalog.CARRIED.get(stage_id, {})
+		"a-house-for-two": return HouseV2Catalog.CARRIED.get(stage_id, {})
 	return {}
 
 static func initial_checkpoint(level: Dictionary) -> Dictionary:

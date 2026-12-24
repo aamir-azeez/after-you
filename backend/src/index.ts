@@ -176,8 +176,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
       if (path.startsWith(PHOTO_PURGE_PREFIX) && flags.photoPurge(env)) { await limitPublic(request, env); return json(await routePhotoPurge(request, path, env)); }
       if (request.method === "OPTIONS") return new Response(null, { status: 405, headers: JSON_HEADERS });
       if (path === "/v1/identity" && request.method === "POST") {
-        await limitPublic(request, env); const input = object(await boundedJson(request, 4096)); exactKeys(input, []);
-        await limitIdentity(request, env);
+        await limitIdentity(request, env); const input = object(await boundedJson(request, 4096)); exactKeys(input, []);
         const player_id = randomToken(16), device_token = randomToken(), recovery_code = randomToken();
         unwrap(await env.PLAYERS.getByName(player_id).create(player_id, await digest(device_token), await digest(recovery_code)));
         return json({ player_id, device_token, recovery_code }, 201);

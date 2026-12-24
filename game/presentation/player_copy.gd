@@ -2046,6 +2046,8 @@ const MAIN_5BC549F4B951 := "Close After You and open it again to finish the chan
 const MAIN_29B12DE56EEF := "Your account is still loading. Try again in a moment."
 # Ensure identity — toast / status or error
 const MAIN_21155817127A := "Getting your account ready. Try again in a moment."
+# Ensure identity — too many new players at one address (identity_wait.gd)
+const IDENTITY_TOO_MANY_NEW := "Lots of new players are joining right now. We'll try again in a minute."
 # Ensure identity — toast / status or error
 const MAIN_3E8E7DA4CEE6 := "Online identity storage requires the Android app."
 # Ensure identity — toast / status or error

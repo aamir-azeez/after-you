@@ -122,7 +122,7 @@ func post_room(room_id: String, chapter_key: String = "") -> Dictionary:
 	if status in ["posted", "not_placed", "not_postable"]: return {"ok": true, "status": status}
 	return {"ok": false, "code": "invalid_response"}
 
-## {ok, parts} for the run `row` (a row of board `key`, with a replay_hash) of
+## {ok, parts, reactions} for the run `row` (a row of board `key`, with a replay_hash) of
 ## chapter `chapter_key`: the viewer's parts, decoded and hash-checked, or {ok: false, code}.
 func replay(key: String, chapter_key: String, row: Dictionary) -> Dictionary:
 	if not _hash(row.get("replay_hash")) or not _entry(row.get("entry_id")): return {"ok": false, "code": "no_replay"}
@@ -131,7 +131,7 @@ func replay(key: String, chapter_key: String, row: Dictionary) -> Dictionary:
 	var work := Callable(LeaderboardReplay, "parts").bind(response.get("data"), key, str(row.entry_id), str(row.replay_hash), chapter_key)
 	var parts: Variant = await Reaper.run(work, true)
 	if not parts is Array or parts.is_empty(): return {"ok": false, "code": "invalid_replay"}
-	return {"ok": true, "parts": parts}
+	return {"ok": true, "parts": parts, "reactions": LeaderboardReplay.reactions(response.get("data"))}
 
 ## {ok, blob} for the run `entry_id` of board `key` whose replay is `replay_hash`:
 ## its replay still encoded ({digest, byte_length, body}, services/leaderboard_replay.gd

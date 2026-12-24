@@ -300,6 +300,10 @@ describe("reads, retention and erasure", () => {
     const poll = await (await call(`/v2/rooms/${room.room_id}`, "GET", guest, undefined, { ...known, [TYPED_CHAT_HEADER]: String(first.message.id) })).json<{ unchanged: true; typed_chat: View }>();
     expect(poll.unchanged).toBe(true);
     expect(poll.typed_chat.messages.map(m => m.text)).toEqual(["two"]);
+    // The replay list carries the same, so a phone filling its own copy asks for nothing extra.
+    const listed = async (headers: Record<string, string>) => (await call(`/v2/rooms/${room.room_id}/collection`, "GET", guest, undefined, headers)).json<{ typed_chat?: View }>();
+    expect((await listed(TYPED)).typed_chat?.messages.map(m => m.text)).toEqual(["one", "two"]);
+    expect(await listed({})).not.toHaveProperty("typed_chat");
   });
 
   it("a room keeps its last 40 messages", async () => {
