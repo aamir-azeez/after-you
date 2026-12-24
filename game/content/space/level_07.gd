@@ -80,7 +80,7 @@ const ROUTE := {
 	# The bone pours for whoever threw it; the friend brings it up when the chain is pulled.
 	EARS: {"turns": [
 		[["walk", [1258, -108]], ["tap"], ["walk", [1430, -120]], ["tap"], ["walk", [1590, -170]], ["until_height", 550], ["walk", [1760, -150]]],
-		[["walk", [960, -290]], ["before_end", 0], ["walk", [835, -335]], ["tap"], ["walk", [1400, -170]], ["walk", [1590, -170]]],
+		[["walk", [960, -290]], ["before_end", 0], ["walk", [818, -342]], ["tap"], ["walk", [1400, -170]], ["walk", [1590, -170]]],
 		[["walk", [2110, -130]], ["before_end", 0], ["tap"], ["jump", [2000, -300], "shelf"], ["walk", [2048, -470]]],
 		[["until_height", 550], ["walk", [1790, -110]], ["tap"], ["jump", [1850, -380], "shelf"], ["wait", 40], ["walk", [2040, -390]], ["tap"], ["walk", [2112, -470]]],
 	]},
