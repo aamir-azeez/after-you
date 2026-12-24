@@ -153,7 +153,7 @@ func _prompt() -> void:
 	_check(prompt.field.text == "Maple.Leaf", "A suggestion fills the empty field")
 	_check(prompt.tag_bubble.modulate.a == 1.0 and prompt.tag.text == "Maple.Leaf", "The bubble shows as soon as there is text")
 	prompt.field.text = ""
-	prompt._show()
+	prompt._typed("")
 	_check(prompt._dotting and prompt.tag.text.begins_with(".") and not prompt._dots_timer.is_stopped(), "An emptied box brings the dots back")
 	prompt.field.text = "Maple.Leaf"
 	prompt._typed("Maple.Leaf")

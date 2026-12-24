@@ -112,7 +112,7 @@ func _cards() -> void:
 	await _sheet("Public duels, the first time", func(page: Control) -> void: _script("duels/public_sheets").first_time(page, _nothing))
 	await _sheet("The community rules", func(page: Control) -> void: _script("duels/public_sheets").rules_entry(page, {}, _nothing, _nothing))
 	await _sheet("Another player's card", func(page: Control) -> void: _script("duels/public_sheets").stranger(page, {"name": "Kite", "partner": false, "color": "peach", "over": false, "duel_id": "c".repeat(32)}, {}, {"add": _nothing, "mute": _nothing, "report": _nothing, "block": _nothing}))
-	await _sheet("Match found", func(page: Control) -> void: _script("queue_kit").match_card(page, {"queue_id": "q", "chapter": Registry.RELAY, "levels": [Registry.RELAY]}, "You and Maya", null, _nothing, _nothing))
+	await _sheet("Match found", func(page: Control) -> void: _script("queue_kit").match_card(page, {"entry_id": "q1", "state": "matched", "levels": [Registry.RELAY], "match": {"match_id": "m1", "level": Registry.RELAY, "room_id": "R1", "duel_id": ""}}, "You and Maya", null, _nothing, _nothing))
 	await _sheet("The username question", func(page: Control) -> void: _script("display_name_prompt").open(page, {"username": true, "edit": true, "own": {"choice": "typed", "name": "OldPip", "fold": true}}))
 	await _sheet("The report warning", func(page: Control) -> void: _script("report_warning_card").show_over(page, "p1", 1000, "user://back-layers-warning.json"))
 	DirAccess.remove_absolute("user://back-layers-warning.json")
@@ -121,7 +121,7 @@ func _cards() -> void:
 	await _sheet("Carry on with a photo", func(page: Control) -> void: resume.show_prompt(page, {"room_id": "A".repeat(22)}))
 	resume.queue_free()
 
-func _entry() -> Dictionary: return {"version": "0.9.1", "date": "2026-12-24", "highlights": [{"icon": "sparkle", "text": "A new line"}]}
+func _entry() -> Dictionary: return {"version": "0.9.1", "date": "2026-12-24", "highlights": [{"icon": "gift", "text": "A new line"}]}
 
 ## The quick chat list's "Wait N" line opens its second step.
 func _step_into_wait(page: Control) -> void:

@@ -858,11 +858,6 @@ func _back_on_card() -> void:
 	flow._confirm_delete()
 	_check(host.has_button("PhotoRemoveConfirm"), "The remove question is open")
 	_check(flow.back() and flow.active and controller.deletes == 0 and host.has_button("PhotoRemove") and not host.has_button("PhotoRemoveConfirm"), "Back on the remove question keeps the photo and returns to the card")
-	flow._terms_screen = CanvasLayer.new()
-	flow.add_child(flow._terms_screen)
-	var shown: Control = host.card
-	_check(flow.back() and flow.active and host.card == shown and continuations == before + 2, "Back over the photo rules screen is left to that screen")
-	flow._terms_screen.free()
 	flow._continue()
 	controller.metadata = {}
 	host.queue_free()

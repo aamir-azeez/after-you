@@ -158,9 +158,9 @@ func _tapped_first() -> void:
 	releaser.start(_release_once_next.bind(gate, tapped))
 	_check(LazyScripts.fetch(tapped) is Script, "A tapped screen's script comes")
 	releaser.wait_to_finish()
-	_check(LazyScripts.status(tapped) == LazyScripts.NONE, "and the loader does not keep it")
 	await _until(func() -> bool: return not LazyScripts.busy())
 	_check(_log(gate) == ["slow in", "slow out", "tapped in", "ahead_0 in", "ahead_1 in", "ahead_2 in", "ahead_3 in"], "It loads right after the one in flight, before all that loads ahead: %s" % [_log(gate)])
+	_check(LazyScripts.status(tapped) == LazyScripts.NONE, "The loader does not keep what nobody asked it to hold")
 	# The same for one a tap waits for frame by frame, and for one already in the queue.
 	gate = _new_gate()
 	LazyScripts.request(_gated_script("slow_again"))

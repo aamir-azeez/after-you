@@ -931,7 +931,7 @@ func _test_social_notice() -> void:
 	_drop(f)
 
 ## A request and a team invite are told by the read that names them: their alert only asks for it.
-func _one_event_one_pop_up(screen: Node, hub: RefCounted) -> void:
+func _one_event_one_pop_up(screen: Node, hub: HubStub) -> void:
 	var flow: RefCounted = screen.notification_flow
 	flow.foreground_hint(_social_route("friend_request"))
 	_check(not screen.toast.showing() and flow._friends_hint, "A friend request alert asks for the friends read, which names it, and shows nothing itself")
