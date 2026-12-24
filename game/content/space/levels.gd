@@ -21,6 +21,7 @@ const Sets = preload("res://content/space/sets.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
+const OpenControls = preload("res://core/physical/open_controls.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SLOTS := 12
@@ -147,5 +148,9 @@ static func _rock_posts(level: Dictionary, stage: Dictionary, pieces: Dictionary
 		if not floor_id.is_empty(): found.append(Kit.rock_post(rect, floor_id, side, toward))
 	return found
 
-static func route(key: String) -> Dictionary: return _own(key, "ROUTE", {})
+## Each stage's steps, played by the rules a new run takes (pips bonk).
+static func route(key: String) -> Dictionary:
+	var stages: Dictionary = _own(key, "ROUTE", {}).duplicate()
+	for id: String in stages: stages[id] = stages[id].merged({"rules": OpenControls.played(OpenControls.PIECES_RULES_VERSION).back()})
+	return stages
 static func boosts(key: String) -> Array: return _own(key, "BOOSTS", [])

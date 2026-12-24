@@ -44,9 +44,9 @@ func _run() -> void:
 	quit(1 if failures else 0)
 
 func _numbers() -> void:
-	_check(OpenControls.OPEN_RULES == [12, 13, 18, 19, 20, 21] and OpenControls.TIDE_RULES == [10, 13, 19, 20] and OpenControls.OPEN_TURNS_RULES == [18, 19, 20, 21] and 11 not in OpenControls.OPEN_RULES, "Open controls are 12 and 13, 18 and 19 with open turns, 20 with the new pieces too, 21 with the shared ball; 11 stays the Lighthouse room's")
+	_check(OpenControls.OPEN_RULES == [12, 13, 18, 19, 20, 21, 23, 24, 25, 26] and OpenControls.TIDE_RULES == [10, 13, 19, 20, 24, 25] and OpenControls.OPEN_TURNS_RULES == [18, 19, 20, 21, 23, 24, 25, 26] and 11 not in OpenControls.OPEN_RULES, "Open controls are 12 and 13, 18 and 19 with open turns, 20 with the new pieces too, 21 with the shared ball, 23 to 26 the same with pips that bonk; 11 stays the Lighthouse room's")
 	_check(OpenControls.rules_for(9) == 12 and OpenControls.rules_for(7) == 12 and OpenControls.rules_for(10) == 13 and OpenControls.rules_for(19) == 19, "The open rules keep the earlier rules: tide (10) becomes 13, the rest 12, and open turns stay")
-	_check(Registry.supported_rules(HOME) == [20] and Registry.supported_rules(TIDE) == [19] and Registry.supported_rules("conservatory@2") == [18], "Each new version plays only its open rules, with open turns")
+	_check(Registry.supported_rules(HOME) == [20, 25] and Registry.supported_rules(TIDE) == [19, 24] and Registry.supported_rules("conservatory@2") == [18, 23], "Each new version plays only its open rules, with open turns")
 	_check(Simulation._record_version({"simulation_version": 18.0}) == 18 and Simulation._record_version({"simulation_version": 19}) == 19, "A record names its open turns rules, JSON floats included")
 	_check(not Simulation.rules_allowed(Registry.definition(HOME), 9) and not Simulation.rules_allowed(Registry.definition(TIDE), 12), "No open chapter plays the old rules")
 	_check(Simulation._record_version({"simulation_version": 12.0}) == 12 and Simulation._record_version({"simulation_version": 13}) == 13 and Cooperative._record_version({"simulation_version": 12.0}) == 12, "A record names its open rules, JSON floats included")
