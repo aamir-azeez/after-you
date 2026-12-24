@@ -10,7 +10,8 @@ extends RefCounted
 ##   static var DATA := Kit.dressing({...})  its scenery (content/space/kit.gd)
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
 ##   const ALSO := {stage id: [{"name", "turns"}]}  (optional) other ways through, checked like ROUTE
-##   const BOOSTS := {floor id: why}    (optional) the skips that are meant: a floor got to off a friend's head, or past its lift by jumping
+##   const BOOSTS := {floor id: why}    (optional) floors a pip is meant to reach off its friend's head
+##   const CLIMBS := {floor id: why}    (optional) floors one pip is meant to get up to with no help
 ##   const RESTS := [throw ids]        (optional) throws that wait where they land, so nobody has to catch them
 ##   const ENDING                       (optional) its last scene (services/ending_scene.gd): the data itself, or the name of
 ##                                      a file under content/endings
@@ -169,7 +170,9 @@ static func also(key: String) -> Dictionary:
 	return stages
 
 static func _newest() -> Dictionary: return {"rules": OpenControls.played(OpenControls.PIECES_RULES_VERSION).back()}
-static func boosts(key: String) -> Dictionary:
-	var own: Variant = _own(key, "BOOSTS", {})
+
+## BOOSTS or CLIMBS (`list`): {floor id: why}.
+static func allowed(key: String, list: String) -> Dictionary:
+	var own: Variant = _own(key, list, {})
 	# A bare list gives no reasons, which the check fails (tests/test_space_levels.gd).
 	return own if own is Dictionary else own.reduce(func(made: Dictionary, id: String) -> Dictionary: return made.merged({id: ""}), {})

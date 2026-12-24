@@ -98,14 +98,15 @@ func _stages(key: String) -> void:
 
 func _states(key: String, stage_id: String, sim: RefCounted) -> void:
 	var began := Time.get_ticks_msec()
-	var boosts := Space.boosts(key)
-	for floor_id: String in boosts: _check(not str(boosts[floor_id]).is_empty(), "BOOSTS says why %s may be skipped to" % floor_id)
-	var states := States.new(sim, boosts)
+	var boosts := Space.allowed(key, "BOOSTS")
+	var climbs := Space.allowed(key, "CLIMBS")
+	for floor_id: String in boosts: _check(not str(boosts[floor_id]).is_empty(), "BOOSTS says why %s may be got to off a head" % floor_id)
+	for floor_id: String in climbs: _check(not str(climbs[floor_id]).is_empty(), "CLIMBS says why one pip may get to %s" % floor_id)
+	var states := States.new(sim, boosts, climbs)
 	for lock: String in states.locks(): _check(false, "%s: %s" % [stage_id, lock])
-	for skip: String in states.skipped(): _check(false, "%s: %s" % [stage_id, skip])
-	for trick: String in states.skipped(true): print("    NOTE: %s: %s" % [stage_id, trick])
 	var alone := states.alone()
 	_check(alone.is_empty(), "%s: %s" % [stage_id, alone])
+	for skip: String in states.skipped(): _check(false, "%s: %s" % [stage_id, skip])
 	_check(states.fault.is_empty(), "%s: %s" % [stage_id, states.fault])
 	print("    %s: %d states, %d locked, %d ms" % [stage_id, states.states, states.locked, Time.get_ticks_msec() - began])
 

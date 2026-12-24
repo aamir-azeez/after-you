@@ -27,6 +27,7 @@ func _run() -> void:
 	_same_again()
 	_swapped()
 	_full_hands()
+	_off_a_friend()
 	_no_end_in_the_air()
 	_lower_down()
 	_lifesaved()
@@ -270,6 +271,45 @@ static func _between_cm(play: RefCounted) -> int:
 	var a := LowGravity.actual(play.sim, "p0")
 	var b := LowGravity.actual(play.sim, "p1")
 	return int(Vector2(a.x - b.x, a.z - b.z).length())
+
+## A friend's head is jumped off only while that friend stands: whenever either presses, live or played back, nobody gets
+## higher than the head and a jump. Once the friend has landed the head is a step again.
+func _off_a_friend() -> void:
+	var low := [_floor("low", 0, 1200, 0)]
+	var most := LowGravity.HEAD_CM + 100
+	for rider_plays: bool in [true, false]:
+		var pips := {"p0": _at(400, "low"), "p1": _at(400, "low")}
+		pips["p1" if rider_plays else "p0"] = {"x": X + 400, "z": 200, "height": LowGravity.HEAD_CM, "surface_id": "on:p0" if rider_plays else "on:p1", "off": [0, 0]}
+		var jumped := 0
+		for late in range(-8, 76, 2):
+			var first := _on(low, pips)
+			first.idle(20 if rider_plays else 20 + late)
+			first.jump(Vector2(X + 400, 200))
+			first.idle(60)
+			var play := _on(low, pips, [], [first.sim.export_recording()])
+			play.idle(20 + late if rider_plays else 20)
+			play.give({"jump": true})
+			var rider := "p1" if rider_plays else "p0"
+			var highest := 0
+			for _tick in range(160):
+				play.give({})
+				highest = maxi(highest, int(play.sim._players[rider].height))
+			_check(highest <= most, "Pressed %d ticks after its friend's jump, the one on top (%s) gets %d cm up" % [late, "live" if rider_plays else "played back", highest])
+			if highest == most: jumped += 1
+			if late < 0 or late > 70: _check(highest == most, "Off a friend who stands it jumps, %d ticks after: %d" % [late, highest])
+		_check(jumped > 0, "Some jump off")
+	# The screen asks before it takes the press, and says why not.
+	var under := _on(low, {"p0": _at(400, "low"), "p1": {"x": X + 400, "z": 200, "height": LowGravity.HEAD_CM, "surface_id": "on:p0", "off": [0, 0]}}, [], [_jumper(low)])
+	under.idle(15)
+	_check(not LowGravity.on_flier(under.sim, "p1"), "The friend stands")
+	under.idle(20)
+	_check(LowGravity.on_flier(under.sim, "p1"), "The friend is in the air")
+
+func _jumper(floors: Array) -> Dictionary:
+	var play := _on(floors, {"p0": _at(400, "low"), "p1": {"x": X + 400, "z": 200, "height": LowGravity.HEAD_CM, "surface_id": "on:p0", "off": [0, 0]}})
+	play.idle(20)
+	play.jump(Vector2(X + 400, 200))
+	return play.sim.export_recording()
 
 ## No turn ends in flight: Finish waits for the landing, a jump that would outlast the clock is refused, and a flight the
 ## clock ends all the same is a fall.

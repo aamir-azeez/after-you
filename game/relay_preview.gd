@@ -2574,10 +2574,11 @@ func _name_lever_action(display: Dictionary) -> Dictionary:
 	named.context_action.label = label
 	return named
 
-## Low gravity: the Jump button. Full hands say why it does nothing.
+## Low gravity: the Jump button. When it does nothing it says why.
 func _request_jump() -> void:
 	if not running or backgrounded or mode != "play" or ability_turn.throw_aiming() or _standing_still(): return
 	if sim.holds_item(sim.active_slot): _toast(PlayerCopy.JUMP_HANDS_FULL)
+	elif LowGravity.on_flier(sim, sim.active_slot): _toast(PlayerCopy.JUMP_FRIEND_IN_AIR)
 	elif LowGravity.jump_late(sim, sim.active_slot): _toast(PlayerCopy.JUMP_NO_TIME)
 	else: jump_pressed = true
 

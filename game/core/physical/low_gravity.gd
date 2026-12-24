@@ -178,8 +178,14 @@ static func jump_late(sim: RefCounted, slot: String) -> bool:
 static func _late_key(tick: int) -> String:
 	return "late:%d" % tick
 
+## Whether `slot`'s pip is on the head of a friend who is off the ground: a head is a step only while its pip stands. (A
+## friend whose own press came this tick or the last still stands: whose pip moves first makes no difference.)
+static func on_flier(sim: RefCounted, slot: String) -> bool:
+	var other: String = sim._other(slot)
+	return str(sim._players[slot].surface_id) == ON + other and int(sim._players[other].get("air", [-HopPath.SQUAT_TICKS])[0]) > -HopPath.SQUAT_TICKS
+
 static func _may_leap(sim: RefCounted, slot: String) -> bool:
-	if not may_jump(sim, slot): return false
+	if not may_jump(sim, slot) or on_flier(sim, slot): return false
 	if not jump_late(sim, slot): return true
 	if slot == sim.active_slot: sim._cuts[_late_key(sim.tick)] = true
 	return false
