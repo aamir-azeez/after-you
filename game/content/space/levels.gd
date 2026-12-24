@@ -9,7 +9,7 @@ extends RefCounted
 ##   static func source() -> Dictionary the level in puzzle blocks (core/blocks/stage_blocks.gd); "gravity" is "low" unless it says otherwise
 ##   static var DATA := Kit.dressing({...})  its scenery (content/space/kit.gd)
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
-##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
+##   const BOOSTS := {floor id: why}    (optional) the skips that are meant: a floor got to off a friend's head, or past its lift by jumping
 ##   const WORLD, THUMBNAIL             (optional) its own world or picture
 ##
 ## They are offered only when content/chapters/space.gd is released, as the test build makes it. The editor (tests and
@@ -138,4 +138,7 @@ static func route(key: String) -> Dictionary:
 	var stages: Dictionary = _own(key, "ROUTE", {}).duplicate()
 	for id: String in stages: stages[id] = stages[id].merged({"rules": OpenControls.played(OpenControls.PIECES_RULES_VERSION).back()})
 	return stages
-static func boosts(key: String) -> Array: return _own(key, "BOOSTS", [])
+static func boosts(key: String) -> Dictionary:
+	var own: Variant = _own(key, "BOOSTS", {})
+	# A bare list gives no reasons, which the check fails (tests/test_space_levels.gd).
+	return own if own is Dictionary else own.reduce(func(made: Dictionary, id: String) -> Dictionary: return made.merged({id: ""}), {})

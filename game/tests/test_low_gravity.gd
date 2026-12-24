@@ -3,7 +3,6 @@ extends SceneTree
 ## scales, heads, the record's header, a hand-off in mid-air that replays exactly, and how far and how high a jump goes, which is
 ## what the level check reckons with (tests/space/reach.gd). Every space level is checked in test_space_levels.gd.
 const Play = preload("res://tests/space/play.gd")
-const Reach = preload("res://tests/space/reach.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const LowGravity = preload("res://core/physical/low_gravity.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
