@@ -26,6 +26,7 @@ func _run() -> void:
 	_along_a_wall()
 	_same_again()
 	_swapped()
+	_full_hands()
 	_no_end_in_the_air()
 	_lower_down()
 	_lifesaved()
@@ -228,6 +229,47 @@ func _swapped() -> void:
 	second.give({"move_x": 1.0})
 	second.give({"move_x": 1.0})
 	_check(int(second.friend().x) - int(second.me().x) == int(second.friend().off[0]), "And is carried along")
+
+## Stepping off a floor onto the friend's head: empty hands land there and ride the friend's jump, full hands slip down
+## beside it, live and played back.
+func _full_hands() -> void:
+	var floors := [_floor("low", 0, 1200, 0), _floor("high", 0, 200, 100)]
+	var rides := 0
+	for x in range(230, 420, 6):
+		var pips := {"p0": _at(170, "high", 100), "p1": _at(x, "low")}
+		var empty := _off_the_edge(_on(floors, pips), false)
+		if str(empty.me().surface_id) != "on:p1": continue
+		rides += 1
+		var full := _off_the_edge(_on(floors, pips), true)
+		_check(full.sim.holds_item("p0") and str(full.me().surface_id) == "low" and not full.me().has("air"), "With full hands it comes down to the floor, not on the friend at %d: %s" % [x, full.me()])
+		_check(_between_cm(full) >= PipContact.BODY_CM, "And beside its friend at %d, not in it: %d cm" % [x, _between_cm(full)])
+		# Played back onto a friend that waits there: a live pip in the way of full hands steps aside.
+		for carrying: bool in [false, true]:
+			var turn: Dictionary = (full if carrying else empty).sim.export_recording()
+			var again := _on(floors, pips, [], [turn])
+			if carrying: _give_parcel(again)
+			again.idle(int(turn.duration_ticks))
+			if carrying:
+				_check(str(again.friend().surface_id) == "low" and not again.friend().has("air") and _between_cm(again) >= PipContact.BODY_CM, "Played back at %d it stays off its friend's head: %s by %s" % [x, again.friend(), again.me()])
+			else:
+				_check(str(again.friend().surface_id) == "on:p1", "Played back, empty hands ride at %d: %s" % [x, again.friend()])
+				again.jump(Vector2(X + x + 120, 200))
+				_check(str(again.friend().surface_id) == "on:p1" and int(again.friend().height) == int(again.me().height) + LowGravity.HEAD_CM, "And ride its jump at %d: %s on %s" % [x, again.friend(), again.me()])
+	_check(rides > 0, "Some friends stand where a step off the edge comes down on their head")
+
+func _off_the_edge(play: RefCounted, carrying: bool) -> RefCounted:
+	if carrying: _give_parcel(play)
+	for _tick in range(150):
+		play.give({"move_x": 1.0} if str(play.me().surface_id) == "high" else {})
+	return play
+
+static func _give_parcel(play: RefCounted) -> void:
+	play.sim._mechanisms.items.parcel = {"holder": "p0", "spot": "", "x": 0, "z": 0, "height": 0, "surface_id": ""}
+
+static func _between_cm(play: RefCounted) -> int:
+	var a := LowGravity.actual(play.sim, "p0")
+	var b := LowGravity.actual(play.sim, "p1")
+	return int(Vector2(a.x - b.x, a.z - b.z).length())
 
 ## No turn ends in flight: Finish waits for the landing, a jump that would outlast the clock is refused, and a flight the
 ## clock ends all the same is a fall.
