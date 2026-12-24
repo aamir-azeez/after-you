@@ -473,6 +473,7 @@ func _moorings(route: Dictionary) -> void:
 		cylinder(0.05, top - waters.seabed(), PILE, Vector3(x, (top + waters.seabed()) * 0.5, z), terrain).name = "Mooring_" + str(route.id)
 		# On the bank it meets the floor at the crossing's height.
 		ContactShadows.post(terrain, Vector3(x, top - MOORING_RISE, z), 0.05, MOORING_RISE)
+		foam_round(Vector3(x, 0.0, z), 0.10, top, waters.seabed())
 		cylinder(0.065, 0.04, TIMBER, Vector3(x, top - 0.015, z), terrain).name = "MooringCap_" + str(route.id)
 
 # --- Wheels and levers ---
@@ -1022,6 +1023,7 @@ func _build_mouth_lamps() -> void:
 		# timber pile down to the seabed; the teal bands mark the water value.
 		var foot := top + 0.06 - MOUTH_LAMP * 1.3
 		cylinder(0.035, foot - waters.seabed(), TIMBER.darkened(0.1), at + Vector3(0, (foot + waters.seabed()) * 0.5, 0), terrain)
+		foam_round(at, 0.07, foot, waters.seabed())
 		for band in range(_water_mark(value)):
 			cylinder(0.05, 0.03, TEAL, at + Vector3(0, top - 0.24 - float(band) * 0.07, 0), terrain)
 		_mouth_lamps[value] = _status_lamp(at + Vector3(0, foot, 0), MOUTH_LAMP, "MouthLamp_" + value)
