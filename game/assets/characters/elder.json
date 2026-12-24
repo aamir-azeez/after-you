@@ -157,6 +157,107 @@
     ]
    ],
    "blinks": []
+  },
+  "lift_lid": {
+   "length": 3.0,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     1.767,
+     "joy"
+    ]
+   ],
+   "blinks": []
+  },
+  "hand_stop": {
+   "length": 2.6,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "surprised"
+    ],
+    [
+     1.5,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "eat": {
+   "length": 2.4,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.767,
+     "joy"
+    ],
+    [
+     2.2,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "lean": {
+   "length": 3.4,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.567,
+     "joy"
+    ],
+    [
+     1.4,
+     "normal"
+    ],
+    [
+     2.0,
+     "joy"
+    ],
+    [
+     2.9,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "sit": {
+   "length": 4.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": [
+    1.3,
+    3.05
+   ]
+  },
+  "walk_basket": {
+   "length": 1.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
   }
  },
  "triangles": 4844,
@@ -173,6 +274,6 @@
   "ArmR": 284
  },
  "height_m": 1.121,
- "bytes": 446960,
+ "bytes": 610704,
  "eye_rise": 0.05761
 }

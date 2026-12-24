@@ -47,6 +47,8 @@ const BELL := "SchoolBell"
 const ROPES := ["SchoolRopeL", "SchoolRopeR"]
 const DOORS := ["SchoolDoorL", "SchoolDoorR"]
 const VANE := "SchoolVane"
+## The front half of the lunch basket's lid, turned about its own x to open (-80 degrees is wide open).
+const LID := "BasketLid"
 const BELL_AT := Vector3(0, 3.24, 0.12)
 const ROPE_AT := Vector3(0.33, 2.66, 0.84)
 const DOOR_AT := Vector3(0.29, 0.19, 0.64)
@@ -129,6 +131,12 @@ static func build(root: Node3D, spec: Dictionary, s: float) -> void:
 			root.add_child(boat)
 			for part: String in Models.parts(BOAT): Models.moving(BOAT, part, _boat_colors(part), boat).scale *= s
 			Lively.mark(boat, {"move": "drift", "from": (float(spec.from_x) - salt) / 100.0, "to": (float(spec.to_x) - salt) / 100.0, "period": float(spec.get("period", 60)), "phase": float(spec.get("ahead", 0))})
+
+## Elder's lunch basket with its lid.
+static func basket(root: Node3D) -> void:
+	Models.moving(BITS, "lunch_basket", BASKET_COLORS, root)
+	Models.moving(BITS, "lunch_basket_lid", BASKET_COLORS, root).name = LID
+
 
 static func _boat_colors(part: String) -> Dictionary:
 	var colors := {}

@@ -22,7 +22,7 @@ func build(root: Node3D, _state: Dictionary) -> Dictionary:
 	var rope := P.pivot(root, ROPE_TOP, "Rope")
 	Models.moving(SchoolSet.HOUSE, "school_rope", SchoolSet.ROPE_COLORS, rope).scale = Vector3.ONE * ROPE_SIZE
 	var basket := P.pivot(root, BASKET, "Basket")
-	Models.moving(SchoolSet.BITS, "lunch_basket", SchoolSet.BASKET_COLORS, basket)
+	SchoolSet.basket(basket)
 	return {"bell": bell, "rope": rope, "basket": basket}
 
 func base_time() -> float:
