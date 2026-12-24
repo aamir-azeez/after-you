@@ -26,6 +26,7 @@ const DATA := {
 		},
 	},
 	"thumbnail": "res://assets/chapter_thumbnails/first-steps.png",
+	"thumbnail_focus": 0.41,
 	"dressing": "res://content/dressing/first_steps.gd",
 	"beds": ["layer_first_steps"],
 	# The loft spot is a crank with its own rope to the lift's tower; the loft bell keeps its bell, the garden's lamp is a low crest beside the

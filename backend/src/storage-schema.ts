@@ -94,6 +94,10 @@ export const SAFETY_PAUSE_TABLES: readonly LazyTable[] = Object.freeze([
   { name: "safety_pause", schema: "CREATE TABLE safety_pause (id TEXT PRIMARY KEY, until INTEGER NOT NULL)", maxRows: 128 }
 ]);
 /** Every Pollen table a Player may hold, and the stats row: account erasure drops them all, and snapshots refuse a Player that has any (the stats are the only copy). */
+/** When each kind of social push last went to this player (social-push.ts takeSocialPush). Operational: made by the first one, not in snapshots. */
+export const SOCIAL_PUSH_TABLES: readonly LazyTable[] = Object.freeze([
+  { name: "social_push_log", schema: "CREATE TABLE social_push_log (id INTEGER PRIMARY KEY CHECK(id=1), data TEXT NOT NULL)", maxRows: 1 }
+]);
 export const POLLEN_PLAYER_TABLES: readonly LazyTable[] = Object.freeze([...POLLEN_WALLET_TABLES, ...POLLEN_SHOP_TABLES, ...POLLEN_GRANT_TABLES, ...POLLEN_EARNED_TABLES, ...POLLEN_BUNDLE_TABLES, ...POLLEN_PURSE_TABLES, ...PLAYER_STATS_TABLES]);
 /** RoomV2: frozen Pollen facts per accepted turn and each member's Full Journey end (pollen/turn-facts.ts). */
 export const POLLEN_ROOM_TABLES: readonly LazyTable[] = Object.freeze([
