@@ -46,6 +46,8 @@ static func feet(route: Dictionary) -> Array:
 func build(view: Dictionary, parent: Node3D, style_of: Callable = Callable()) -> Array:
 	signs.clear()
 	_style_of = style_of
+	var hands := CarriedItems.hands_routes(view)
+	if hands.is_empty(): return []
 	# Every item the level has is drawn once now, so a sign never shows a picture still waiting.
 	var first: Texture2D = null
 	for item: Dictionary in view.get("items", []):
@@ -54,7 +56,6 @@ func build(view: Dictionary, parent: Node3D, style_of: Callable = Callable()) ->
 		if first == null: first = picture
 	if first == null: first = icons.texture(parent, "")
 	var bubbles: Array = []
-	var hands := CarriedItems.hands_routes(view)
 	for route: Dictionary in view.get("bridges", []) + view.get("stairs", []):
 		if not hands.has(str(route.id)): continue
 		for end: Dictionary in feet(route):
