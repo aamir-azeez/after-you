@@ -99,22 +99,22 @@ const ROUTE := {
 	# that friend: up, over, and on the crank. Turn 3 is wound up with the lantern.
 	"the-big-pile": {"turns": [
 		[["walk", [-150, 110]], ["jump", [-235, -20], "porch"], ["walk", [-252, -62]], ["tap"], ["walk", [-235, 20]], ["walk", [-200, 160]], ["walk", [-60, 330]], ["wait", 120], ["walk", [280, 250]], ["wait", 60], ["walk", [330, 160]], ["walk", [470, 150]], ["wait", 15]],
-		[["walk", [480, 140]], ["until_height", 175], ["jump", [640, 130], "balcony"], ["walk", [730, 90]], ["before_end", 0], ["walk", [800, 170]], ["wait", 190], ["walk", [900, 20]], ["walk", [975, -142]]],
-		[["until_height", 265], ["walk", [640, 110]], ["walk", [900, 20]], ["walk", [945, -25]], ["tap"], ["walk", [930, -80]], ["walk", [1025, -112]]],
+		[["walk", [480, 140]], ["until_height", 175], ["jump", [640, 130], "balcony"], ["walk", [730, 90]], ["before_end", 0], ["walk", [800, 170]], ["wait", 190], ["walk", [900, 20]], ["walk", [1030, -130]]],
+		[["until_height", 265], ["walk", [640, 110]], ["walk", [900, 20]], ["walk", [945, -25]], ["tap"], ["walk", [930, -80]], ["walk", [970, -130]]],
 	]},
 	# Turn 1 throws the lantern at the far pan and is in the basket before it lands. Turn 2 gets in too, jumps to the roof
 	# off that friend's head, and winds. Turn 3 fetches the lantern and is wound up with it.
 	"throw-first": {"turns": [
-		[["walk", [945, -30]], ["tap"], ["walk", [1090, 60]], ["walk", [1250, 100]], ["walk", [1640, 170]], ["tap"], ["walk", [1700, 40]], ["walk", [1785, -15]], ["wait", 150]],
-		[["walk", [1100, 20]], ["walk", [1250, 40]], ["walk", [1690, 50]], ["walk", [1855, 55]], ["until_height", 380], ["jump", [1785, -15], "on:p1"], ["wait", 4], ["jump", [1950, -40], "roof"], ["before_end", -420], ["walk", [2020, 30]], ["wait", 260], ["walk", [2100, -180]], ["walk", [2378, -275]]],
-		[["walk", [1600, 20]], ["walk", [1250, 60]], ["jump", [1110, 100], "balcony"], ["walk", [1075, 140]], ["tap"], ["walk", [1110, 100]], ["walk", [1250, 60]], ["walk", [1690, 20]], ["walk", [1820, 20]], ["until_height", 545], ["walk", [1940, -20]], ["walk", [2345, -150]], ["tap"], ["walk", [2330, -210]], ["walk", [2424, -240]]],
+		[["walk", [945, -30]], ["tap"], ["walk", [945, 40]], ["walk", [1090, 60]], ["walk", [1250, 100]], ["walk", [1640, 170]], ["tap"], ["walk", [1700, 40]], ["walk", [1785, -15]], ["wait", 150]],
+		[["walk", [1100, 20]], ["walk", [1250, 40]], ["walk", [1690, 50]], ["walk", [1855, 55]], ["until_height", 380], ["jump", [1785, -15], "on:p1"], ["wait", 4], ["jump", [1950, -40], "roof"], ["before_end", -420], ["walk", [2020, 30]], ["wait", 260], ["walk", [2100, -180]], ["walk", [2370, -260]]],
+		[["walk", [1600, 20]], ["walk", [1250, 60]], ["jump", [1110, 100], "balcony"], ["walk", [1075, 140]], ["tap"], ["walk", [1110, 100]], ["walk", [1250, 60]], ["walk", [1690, 20]], ["walk", [1820, 20]], ["until_height", 545], ["walk", [1940, -20]], ["walk", [2345, -150]], ["tap"], ["walk", [2330, -200]], ["walk", [2430, -260]]],
 	]},
 	# Turn 1 holds the crank for an empty boat, then waits in it. Turn 2 throws the lantern over, rides, jumps after it and
 	# catches it, then winds the boat out. Turn 3 is pulled over by that.
 	"the-moons-doorstep": {"turns": [
 		[["walk", [2580, -250]], ["walk", [2750, -300]], ["walk", [3180, -400]], ["wait", 60], ["walk", [3270, -400]], ["wait", 70], ["walk", [3290, -270]], ["wait", 45], ["walk", [3450, -260]], ["wait", 10]],
-		[["walk", [2345, -150]], ["tap"], ["walk", [2580, -120]], ["walk", [2750, -120]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 60], ["jump", [4010, -250], "moon"], ["wait", 60], ["walk", [4165, -370]], ["tap"], ["walk", [3970, -300]], ["before_end", 0], ["walk", [3970, -390]], ["wait", 70], ["walk", [4100, -300]], ["walk", [4340, -390]], ["jump", [4260, -600], "step"]],
-		[["wait", 45], ["jump", [3940, -260], "moon"], ["walk", [4340, -390]], ["jump", [4340, -600], "step"]],
+		[["walk", [2345, -150]], ["tap"], ["walk", [2580, -120]], ["walk", [2750, -120]], ["walk", [3240, -120]], ["tap"], ["walk", [3300, -260]], ["walk", [3500, -260]], ["wait", 60], ["jump", [4010, -250], "moon"], ["wait", 60], ["walk", [4165, -370]], ["tap"], ["walk", [3970, -300]], ["before_end", 0], ["walk", [3970, -390]], ["wait", 70], ["walk", [4100, -300]], ["walk", [4340, -390]], ["jump", [4330, -600], "step"]],
+		[["wait", 45], ["jump", [3940, -260], "moon"], ["walk", [4300, -390]], ["jump", [4270, -600], "step"]],
 	]},
 }
 
