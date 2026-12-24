@@ -182,6 +182,11 @@ func _advance_sights(delta: float) -> void:
 		if actor.visible: pips.append(actor.global_position)
 	for sight: RefCounted in _sights: sight.advance(delta, time, pips, reduced_motion)
 
+## An ending's origin the level names itself, in the dressing's "space": {"anchors": {name: [x, height, z] m}}.
+func ending_anchor(anchor_name: String) -> Variant:
+	var spot: Array = dressing.get("space", {}).get("anchors", {}).get(anchor_name, [])
+	return to_local(terrain.to_global(Vector3(spot[0], spot[1], spot[2]))) if spot.size() == 3 else super.ending_anchor(anchor_name)
+
 func _build_own() -> void:
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
 		var top := 0.0

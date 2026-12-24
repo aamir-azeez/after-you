@@ -14,7 +14,7 @@ const PAINTS := ["yellow", "aqua", "coral"]
 const SLAP := 1.7
 const RUN := 2.4
 ## Half the stripe's width, and how near the wall (m) and the stripe's middle a pip paints.
-const STRIPE := 0.62
+const STRIPE := 0.56
 const NEAR := Vector2(1.5, 1.3)
 ## The row of finished silos: [pattern, one colour, the other].
 const ROW := [[1, "yellow", "coral"], [2, "aqua", "puff"], [3, "pink", "red"], [4, "puff", "coral"], [5, "aqua", "yellow"], [6, "pink", "puff"], [2, "coral", "yellow"]]
@@ -33,6 +33,11 @@ var _down := 0.0
 var _feet := Vector3.ZERO
 var _bird := Vector2.ZERO
 var _flown := -1.0
+var _pink: Node3D
+var _wings: Array[Node3D] = []
+## Seconds the painted pigeon goes on sitting there once they are down, and it flies for.
+const SITS := 2.6
+const FLIES := 3.2
 
 ## `spec`: "silo" [x, roof's edge, z] m, "bands" how many it has from the stages before, "band" [top, height] m of this
 ## stage's, "legs" [[x0, z0, x1, z1, top, foot] m, ...] scaffolding, "shed" [x, roof, z] m (optional), "pigeon" m under the roof,
@@ -77,6 +82,19 @@ func _make(spec: Dictionary, parent: Node3D) -> void:
 		_bird = Vector2(0.0, float(spec.pigeon))
 		pigeon = Models.moving(Set.MODEL, "pigeon", Set.COLORS, root)
 		pigeon.position = at + Vector3(0, -_bird.y - 0.02, RADIUS + 0.2)
+		var paint := Set.COLORS.duplicate()
+		for slot: String in ["pigeon", "pigeon_light"]: paint[slot] = Set.COLORS.pink
+		paint["pigeon_dark"] = (Set.COLORS.pink as Color).darkened(0.12)
+		_pink = Node3D.new()
+		_pink.name = "PinkPigeon"
+		root.add_child(_pink)
+		_pink.position = pigeon.position
+		for part: String in ["pigeon", "pigeon_flying"]: Models.moving(Set.MODEL, part, paint, _pink).name = part
+		for side: float in [1.0, -1.0]:
+			var wing := Models.moving(Set.MODEL, "pigeon_feather", paint, _pink.get_node("pigeon_flying"))
+			wing.scale.x = side
+			_wings.append(wing)
+		_pink.visible = false
 
 ## One silo with its roof's edge at `at`, every part under one shader: [its materials].
 func _silo(at: Vector3, share: float, centre: Vector3, whole := true) -> Array[ShaderMaterial]:
@@ -147,7 +165,9 @@ func flinch() -> void: pass
 func _unpaint() -> void:
 	_down = 0.0
 	_flown = -1.0
-	if pigeon != null: pigeon.visible = true
+	if pigeon != null:
+		pigeon.visible = true
+		_pink.visible = false
 	_each("stripe", Vector3.ZERO)
 	_each("spared", Vector3.ZERO)
 
@@ -164,6 +184,7 @@ func advance(delta: float, _time: float, pips: PackedVector3Array, reduced: bool
 		_age = SLAP + RUN if reduced else _age + delta
 		_lay()
 	_stripe(pips)
+	_fly(delta, reduced)
 
 ## The stripe comes down with the pips in front of the wall. Back on the roof (the ending again) it is bare again.
 func _stripe(pips: PackedVector3Array) -> void:
@@ -179,4 +200,23 @@ func _stripe(pips: PackedVector3Array) -> void:
 	_each("stripe", Vector3(0.0, STRIPE, _down))
 	if pigeon != null and _down > _bird.y - 0.3 and pigeon.visible:
 		pigeon.visible = false
+		_pink.visible = true
+		_pose_bird(0.0)
+		_flown = 0.0
 		_each("spared", Vector3(_bird.x, _bird.y - 0.24, 1.0))
+
+## The painted pigeon sits on, then flies off and out of sight.
+func _fly(delta: float, reduced: bool) -> void:
+	if _flown < 0.0 or not _pink.visible: return
+	_flown += delta
+	if _flown < SITS: return
+	var share := (_flown - SITS) / FLIES
+	_pose_bird(share)
+	if share >= 1.0 or reduced: _pink.visible = false
+
+func _pose_bird(share: float) -> void:
+	(_pink.get_node("pigeon") as Node3D).visible = share <= 0.0
+	(_pink.get_node("pigeon_flying") as Node3D).visible = share > 0.0
+	_pink.position = pigeon.position + Vector3(share * 7.0, share * share * 5.0 + sin(share * PI) * 0.6, share * 3.0)
+	_pink.rotation.y = 0.0 if share <= 0.0 else 1.1
+	for index in range(2): _wings[index].rotation.z = (sin(share * 62.0) * 0.8 + 0.15) * (1.0 if index == 0 else -1.0)

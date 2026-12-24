@@ -17,6 +17,7 @@ const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const TITLE := "Wet Paint"
 const SUMMARY := "Ride a wheel of paint pots to the top. Jump off with the roller."
 const COMPLETION := "Missed a bit."
+const ENDING := "wet_paint"
 const STAGES := {
 	"first-coat": {"title": "First Coat", "hint_a": "The wheel only turns while somebody winds it.", "hint_b": "You can end your turn at the crank."},
 	"second-coat": {"title": "Second Coat", "hint_a": "The two wheels meet halfway up.", "hint_b": "Too far? Try from higher up."},
@@ -57,13 +58,13 @@ static func source() -> Dictionary:
 			{"id": "terrace", "rect_cm": [390, -260, 750, 440], "height_cm": TERRACE}, {"id": "pier", "rect_cm": [750, 80, 1180, 440], "height_cm": TERRACE},
 			{"id": "booth", "rect_cm": [430, -430, 690, -260], "height_cm": TERRACE + 160},
 			{"id": "plaza", "rect_cm": [2150, -260, 2550, 440], "height_cm": PLAZA}, {"id": "front", "rect_cm": [2550, 80, 3640, 440], "height_cm": PLAZA}, {"id": "yard", "rect_cm": [3240, -540, 3640, 80], "height_cm": PLAZA},
-			{"id": "perch", "rect_cm": [2260, -640, 2440, -470], "height_cm": PLAZA + 40},
+			{"id": "perch", "rect_cm": [2190, -640, 2520, -470], "height_cm": PLAZA + 40},
 			{"id": "top", "rect_cm": [2520, -290, 2920, -80], "height_cm": TOP}, {"id": "shed", "rect_cm": [3090, -800, 3430, -540], "height_cm": SHED}],
 		"bridges": one.bridges + red.bridges + blue.bridges + big.bridges,
 		"stages": [
 			{"id": "first-coat", "floors": ["ground", "wing", "terrace"], "item_starts": {"roller": "away"}, "blocks": [_crank("crank-1", [-490, -110], "wing", 0)] + one.blocks + _goal("goal-1", [540, -130], "terrace", TERRACE)},
 			{"id": "second-coat", "floors": ["terrace", "pier", "booth", "plaza"], "item_starts": {"roller": "away"}, "blocks": [_crank("crank-2", [500, -345], "booth", TERRACE + 160)] + red.blocks + blue.blocks + _goal("goal-2", [2320, -130], "plaza", PLAZA)},
-			{"id": "top-coat", "floors": ["plaza", "front", "yard", "perch", "top", "shed"], "item_starts": {"roller": "roller-rest"}, "blocks": [_crank("crank-3", [2350, -560], "perch", PLAZA + 40)] + big.blocks
+			{"id": "top-coat", "floors": ["plaza", "front", "yard", "perch", "top", "shed"], "item_starts": {"roller": "roller-rest"}, "blocks": [_crank("crank-3", [2430, -560], "perch", PLAZA + 40)] + big.blocks
 				+ _goal("goal-3", [2660, -190], "top", TOP, {"when": {"item_id": "roller", "carried": true}, "pedestal": [2550, -200]})},
 		]}
 
@@ -79,9 +80,9 @@ const ROUTE := {
 		[["wait", 170], ["walk", [720, -200]], ["walk", [760, 200]], ["walk", [1000, 130]], ["wait", 40], ["walk", [1000, 0]], ["until_height", 858], ["walk", [1068, 0]], ["wait", 30], ["jump", [1760, 0]], ["until_height", 555], ["walk", [2230, 0]], ["walk", [2352, -130]], ["wait", 20]],
 	]},
 	"top-coat": {"turns": [
-		[["walk", [2350, -200]], ["jump", [2350, -520], "perch"], ["walk", [2350, -560]], ["wait", 20]],
+		[["walk", [2350, -200]], ["jump", [2400, -520], "perch"], ["walk", [2430, -560]], ["wait", 20]],
 		[["walk", [2555, 105]], ["walk", [2800, 75]], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2840, -120]], ["walk", [2692, -190]], ["wait", 20]],
-		[["wait", 115], ["walk", [2350, -480]], ["jump", [2350, -200], "plaza"], ["walk", [2550, 200]], ["walk", [2840, 130]], ["wait", 40], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2890, -270]], ["jump", [3190, -600], "shed"], ["walk", [3280, -664]], ["tap"], ["walk", [3340, -560]], ["walk", [3340, -440]],
+		[["wait", 115], ["walk", [2400, -480]], ["jump", [2350, -200], "plaza"], ["walk", [2550, 200]], ["walk", [2840, 130]], ["wait", 40], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2890, -270]], ["jump", [3190, -600], "shed"], ["walk", [3280, -664]], ["tap"], ["walk", [3340, -560]], ["walk", [3340, -440]],
 			["walk", [3270, 110]], ["walk", [2840, 130]], ["wait", 40], ["walk", [2840, 0]], ["until_height", 1118], ["walk", [2840, -110]], ["walk", [2550, -146]], ["tap"], ["walk", [2628, -190]], ["wait", 20]],
 	]},
 }
@@ -93,12 +94,12 @@ const THIRD := [6.3, 2.1]
 static var DATA := Kit.dressing({
 	"look": "ringed_giant", "goal": "09_rack", "rim": "09_wheel", "pad": "crank", "carried_item": "09_roller", "fireflies": 0,
 	"ground": {"*": "moon_dock", "ground": "moon_dust", "wing": "moon_dust", "shed": "moon_dock"},
-	"space": {"sights": {
+	"space": {"anchors": {"silo": [22.9, 12.0, -9.9]}, "sights": {
 		"first-coat": [{"kind": "wet_paint", "silo": [-4.4, 12.0, -9.9], "band": FIRST, "done": [], "pigeon": 12.0, "legs": [[3.9, -2.6, 7.5, 4.4, 2.35, -2.6]]}],
 		"second-coat": [{"kind": "wet_paint", "silo": [13.8, 12.0, -9.9], "band": SECOND, "done": [FIRST], "pigeon": 8.0,
 			"legs": [[3.9, -2.6, 7.5, 4.4, 2.35, -1.6], [7.5, 0.8, 11.8, 4.4, 2.35, -1.6], [4.3, -4.3, 6.9, -2.6, 3.95, -1.6], [21.5, -2.6, 25.5, 4.4, 4.95, 0.6]]}],
-		"top-coat": [{"kind": "wet_paint", "silo": [23.5, 12.0, -9.9], "band": THIRD, "done": [FIRST, SECOND], "pigeon": 4.0, "shed": [32.6, 8.32, -6.7],
-			"legs": [[21.5, -2.6, 25.5, 4.4, 4.95, 0.6], [25.5, 0.8, 36.4, 4.4, 4.95, 0.6], [22.6, -6.4, 24.4, -4.7, 5.35, 0.6], [25.2, -2.9, 29.2, -1.6, 10.95, 0.6]]}],
+		"top-coat": [{"kind": "wet_paint", "silo": [22.9, 12.0, -9.9], "band": THIRD, "done": [FIRST, SECOND], "pigeon": 4.0, "shed": [32.6, 8.32, -6.7],
+			"legs": [[21.5, -2.6, 25.5, 4.4, 4.95, 0.6], [25.5, 0.8, 36.4, 4.4, 4.95, 0.6], [21.9, -6.4, 25.2, -4.7, 5.35, 0.6], [25.2, -2.9, 29.2, -1.6, 10.95, 0.6]]}],
 	}},
 	"props": {
 		"first-coat": [
