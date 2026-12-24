@@ -95,6 +95,24 @@ static func picture_frame(min_size: Vector2, radius: int) -> PanelContainer:
 	frame.add_child(picture)
 	return frame
 
+## Centres a picture_frame's covered picture on `focus` of its height (0 top, 1
+## bottom) instead of its middle, never past either edge. 0.5 leaves it as built.
+static func focus_picture(frame: PanelContainer, focus: float) -> void:
+	if is_equal_approx(focus, 0.5): return
+	var picture := frame.get_child(0) as TextureRect
+	var window := Control.new()
+	window.clip_contents = true
+	window.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.remove_child(picture)
+	frame.add_child(window)
+	frame.move_child(window, 0)
+	window.add_child(picture)
+	window.resized.connect(func() -> void:
+		# The bundled pictures are all 16:9.
+		var tall := maxf(window.size.y, window.size.x * 9.0 / 16.0)
+		picture.size = Vector2(window.size.x, tall)
+		picture.position = Vector2(0.0, clampf(window.size.y * 0.5 - tall * focus, window.size.y - tall, 0.0)))
+
 ## The button that opens a picker from another screen: the current chapter's
 ## title with a chevron, in the outlined secondary look of the old dropdown.
 static func chooser(title: String) -> Button:
