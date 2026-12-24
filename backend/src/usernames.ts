@@ -259,10 +259,13 @@ export async function routeUsername(request: Request, playerId: string, env: Env
     priced && !(typeof input.pollen_price === "number" && Number.isSafeInteger(input.pollen_price) && input.pollen_price >= 0) ||
     tagged && !(typeof input.name_tags === "number" && Number.isSafeInteger(input.name_tags) && input.name_tags >= 0)) throw new ApiError(400, "invalid_username");
   // Items turned off since the card opened: it reads the price again, as after any change of price.
-  if (tagged && !itemsFor(request, env)) throw new ApiError(409, "name_change_price");
+  const items = itemsFor(request, env);
+  if (tagged && !items) throw new ApiError(409, "name_change_price");
   const checked = checkUsername(env, playerId, input.username);
   if (!checked.ok) throw new ApiError(checked.status, checked.code);
-  const outcome = await player.claimUsername(playerId, hash, checked.name, priced ? input.pollen_price as number : undefined, shop, tagged ? input.name_tags as number : undefined);
+  const outcome = await player.claimUsername(playerId, hash, checked.name, priced ? input.pollen_price as number : undefined, shop,
+    // An app with items that showed no count showed 0 (display-names.ts).
+    items ? tagged ? input.name_tags as number : 0 : undefined);
   if (!outcome.ok && "retry_after_seconds" in outcome) throw new ApiError(429, outcome.code, { retry_after_seconds: outcome.retry_after_seconds });
   const answer = unwrap(outcome);
   // Boards that show this player's name take the new one (leaderboards/members.ts); best effort, as for display names.

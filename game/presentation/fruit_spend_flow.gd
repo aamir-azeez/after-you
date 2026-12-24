@@ -250,7 +250,11 @@ func _refill(parent: Control, opener: Control) -> void:
 		return
 	var answer: Dictionary = await _client().refill_energy()
 	var code := str(answer.get("code", ""))
-	if answer.get("ok", false):
+	var at := _scope()
+	# An old receipt answering a lost reply's key fills nothing: no sound for it, and it says so.
+	if answer.get("ok", false) and not at.is_empty() and _client().energy.refill_offered(str(at.server), str(at.owner)):
+		_say(error_line(code))
+	elif answer.get("ok", false):
 		# The meter fills from the receipt (services/wallet_reply.gd): it shows the refill, no line says it.
 		Soundscape.play_on(host, "ui_bought")
 		spent.emit(WardrobeClient.ENERGY)

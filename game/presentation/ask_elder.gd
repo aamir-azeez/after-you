@@ -8,7 +8,6 @@ extends RefCounted
 ## remembered only while the app runs.
 const Items = preload("res://services/items.gd")
 const ItemBuy = preload("res://presentation/item_buy.gd")
-const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Soundscape = preload("res://services/soundscape.gd")
 
 static var enabled := false

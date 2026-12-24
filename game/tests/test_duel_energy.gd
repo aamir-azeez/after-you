@@ -17,6 +17,7 @@ extends SceneTree
 ## - offline: Start a duel, Accept, Send challenge and every Race grey, and the
 ##   duels flow sends nothing.
 const DuelEnergy = preload("res://services/duel_energy.gd")
+const Items = preload("res://services/items.gd")
 const WalletReply = preload("res://services/wallet_reply.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
@@ -107,6 +108,20 @@ class FakeMain extends Node:
 	var said: Array = []
 	func _toast(text: String) -> void: said.append(text)
 
+class ItemPage extends CanvasLayer:
+	var root := Control.new()
+	func _init() -> void:
+		root.size = Vector2(1561, 720)
+		add_child(root)
+	func alive() -> bool: return true
+
+class ItemMain extends Node:
+	var api: Node
+	var client: RefCounted
+	var said: Array = []
+	func wardrobe_client() -> RefCounted: return client
+	func _toast(text: String) -> void: said.append(text)
+
 class FakeFlow extends Node:
 	var host: Node
 
@@ -156,6 +171,7 @@ func _run() -> void:
 	await _pages()
 	await _flow(online)
 	await _refill_card(online)
+	await _refill_item()
 	_full_journey()
 	await _offline(online)
 	DuelEnergy.use_shared(null)
@@ -666,4 +682,41 @@ func _offline(online: Online) -> void:
 	challenge.close()
 	ghosts.close()
 	main.queue_free()
+	await _frames(2)
+
+## With items on, a refill that did nothing (an old receipt answering a lost reply's key) keeps the card, says
+## so and sounds nothing; one that fills the meter closes it.
+func _refill_item() -> void:
+	var clock := Clock.new()
+	clock.ms = T0
+	var energy := _store(clock, part(1, 5, T0 + 4 * STEP - 1000))
+	var server := Server.new()
+	var items: RefCounted = Items.new()
+	Items.use_shared(items)
+	items.note_view(SERVER, ME, {"items": {"schema_version": 1.0, "counts": {"name_tag": 1.0, "whistle": 0.0, "sprout_refill": 2.0}, "prices": {}}})
+	var main := ItemMain.new()
+	main.client = _wardrobe_client("item", _fruits("item", 101), energy, server)
+	var api := FakeApi.new()
+	root.add_child(main)
+	main.add_child(api)
+	main.api = api
+	var owner := FakeFlow.new()
+	owner.host = main
+	main.add_child(owner)
+	var flow: RefCounted = EnergyFlow.new(owner, energy)
+	var page := ItemPage.new()
+	root.add_child(page)
+	var card := InGameModal.open(page.root, "EnergyOut", "Out of energy")
+	var button := Button.new()
+	card.content.add_child(button)
+	server.answer = {"ok": true, "status": 200, "data": {"schema_version": 1.0, "currency": "pollen", "balance": 24000.0}}
+	await flow.use_refill(page, null, card, button)
+	_check(is_instance_valid(card) and not card.is_queued_for_deletion() and main.said.size() == 1, "A refill that filled nothing stays and says so: %s" % [main.said])
+	server.answer.data["energy"] = part(5, 5, T0 + 100, T0 + 100)
+	await flow.use_refill(page, null, card, button)
+	await _frames(2)
+	_check(main.said.size() == 1 and (not is_instance_valid(card) or card.is_queued_for_deletion()), "A full meter closes the card")
+	page.queue_free()
+	main.queue_free()
+	Items.use_shared(null)
 	await _frames(2)

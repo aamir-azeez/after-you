@@ -76,6 +76,10 @@ func _init(main: Node = null) -> void:
 	host = main
 
 ## Builds Friends once Main's entry checks have passed and the hub has gone.
+## Whether Back from Friends goes Home (else to the rooms page).
+func returns_home() -> bool:
+	return _return_home
+
 func open(from_home: bool, overview_host: bool = false) -> void:
 	_return_home = from_home
 	var client: RefCounted = host._friends_client(true)

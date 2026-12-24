@@ -143,10 +143,16 @@ func use_refill(page: CanvasLayer, opener: Control, card: Control, button: Butto
 	ItemButton.paint(button, {"item": Items.SPROUT_REFILL, "have": have, "busy": PlayerCopy.ITEM_REFILLING, "ink": OrchardSurface.PEACH_INK, "font_size": 22})
 	var main := host()
 	var answer: Dictionary = await client.use_item(Items.SPROUT_REFILL)
-	if is_instance_valid(card): card.close()
 	if not is_instance_valid(main): return
-	if answer.get("ok", false): Soundscape.play_on(main, "ui_bought")
-	else: main._toast(ItemBuy.error_line(str(answer.get("code", ""))))
+	# A reply lost before: the kept key answers with that old receipt, which fills nothing. That is no refill: the
+	# card stays, says so, and the next tap (a new key) refills.
+	if answer.get("ok", false) and not store.refill_offered(str(player.server), str(player.owner)):
+		if is_instance_valid(card): card.close()
+		Soundscape.play_on(main, "ui_bought")
+		return
+	main._toast(ItemBuy.error_line(str(answer.get("code", ""))))
+	if is_instance_valid(button):
+		ItemButton.paint(button, {"action": PlayerCopy.ITEM_REFILL, "item": Items.SPROUT_REFILL, "have": Items.shared().count(str(player.server), str(player.owner), Items.SPROUT_REFILL), "ink": OrchardSurface.PEACH_INK, "font_size": 22})
 
 ## Reads the wallet for the meter (its stale mark makes the flush read it).
 func _read() -> void:

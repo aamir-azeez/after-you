@@ -5,13 +5,13 @@ extends RefCounted
 ## never two cards at once; a purchase runs `back`, which puts the player where they were to tap once more.
 ##
 ## `host` is the screen's Main-like owner: wardrobe_client(), _names_scope(), _toast(text), and when it has them
-## pollen_store_flow (its purchase engine and the store) and soundscape.
+## pollen_store_flow (its purchase engine) with open_store(tab), and soundscape.
 const Items = preload("res://services/items.gd")
 const Sheets = preload("res://presentation/wardrobe_sheets.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Soundscape = preload("res://services/soundscape.gd")
-const Connectivity = preload("res://services/connectivity.gd")
+const FruitSpendFlow = preload("res://presentation/fruit_spend_flow.gd")
 const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 
 ## `can_leave` false (in a level) offers nothing that leaves the screen: no store and no Get Fruits.
@@ -44,7 +44,7 @@ static func open(parent: Control, host: Node, id: String, back: Callable = Calla
 		if can_leave:
 			spec["see_bundles"] = func() -> void:
 				modal_ref[0].close(false)
-				store.show_store(str(host.get("mode")), "items")
+				host.open_store("items")
 		if not fruit:
 			spec["buyer"] = store.purchase
 			spec["credited"] = func() -> void:
@@ -54,7 +54,7 @@ static func open(parent: Control, host: Node, id: String, back: Callable = Calla
 		else:
 			spec["offer"] = client.fruits.offer(server, owner)
 			if can_leave and store.fruit_packs_sell():
-				spec["get_fruits"] = func() -> void: store.show_store(str(host.get("mode")), "fruits")
+				spec["get_fruits"] = func() -> void: host.open_store("fruits")
 	var modal: Control = Sheets.short_of(parent, spec)
 	modal_ref.append(modal)
 	return modal
@@ -76,6 +76,6 @@ static func _buy(parent: Control, host: Node, id: String, number: int, cost: int
 		# Short after all, or a new price: the card again, with what the server says now.
 		if str(answer.get("code", "")) in ["pollen_short", "fruits_short", "pollen_price_changed"] and is_instance_valid(parent): again.call()
 
+## Why a spend was refused, in the Fruit spends' words.
 static func error_line(code: String) -> String:
-	if PlayerCopy.FRUIT_SPEND_ERRORS.has(code): return str(PlayerCopy.FRUIT_SPEND_ERRORS[code])
-	return str(PlayerCopy.WARDROBE_ERRORS.get(code, PlayerCopy.WARDROBE_ERROR))
+	return FruitSpendFlow.error_line(code)

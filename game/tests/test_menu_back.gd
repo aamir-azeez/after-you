@@ -21,6 +21,9 @@ const FruitsPageFlow = preload("res://presentation/fruits_page_flow.gd")
 const WalletView = preload("res://presentation/fruit_wallet_view.gd")
 const HomeSquare = preload("res://presentation/kit/home_square.gd")
 const Connectivity = preload("res://services/connectivity.gd")
+const DuelsFlow = preload("res://presentation/duels/duels_flow.gd")
+const Items = preload("res://services/items.gd")
+const AskElder = preload("res://presentation/ask_elder.gd")
 
 ## Links followed after the starting screen.
 const DEPTH := 3
@@ -44,7 +47,16 @@ class OpenFruits extends FruitsPageFlow:
 	func available() -> bool: return true
 	func refresh() -> void: pass
 
+class OpenDuels extends DuelsFlow:
+	func supported() -> bool: return true
+
 class OpenMain extends Main:
+	## A synthetic signed-in player, only for the Store over Friends and Duels.
+	var signed := false
+	func _relay_identity() -> Dictionary: return {"ready": true, "player_id": str(api.player_id), "epoch": 1} if signed else super()
+	func _show_friends(_report: Callable = Callable(), _platform: bool = true, overview_host: bool = false) -> void:
+		friends_flow.open(mode == "home", overview_host)
+	func _show_duels(_report: Callable = Callable()) -> void: duels_flow.open()
 	func _new_wardrobe_flow() -> WardrobeFlow: return OpenWardrobe.new(self)
 	func _new_pollen_store_flow() -> PollenStoreFlow: return OpenStore.new(self)
 	func _new_pollen_play_flow() -> PollenPlayFlow: return OpenPlay.new(self)
@@ -84,11 +96,48 @@ func _run() -> void:
 	for start: String in [MenuBack.HOME, MenuBack.SETTINGS]:
 		await _walk(start, [])
 	_check(paths > 100, "Every chain was walked: %d" % paths)
+	await _over_layers()
 	viewport.free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	print("AFTER YOU MENU BACK: %d checks, %d failures, %d chains" % [checks, failures, paths])
 	quit(1 if failures > 0 else 0)
+
+## Friends and Duels are layers above the menu screens: a card's See bundles or Get Fruits (Main.open_store)
+## puts the Store on top where it can be seen, and Back returns to them. The Items tab sells whistles only
+## while Ask Elder Cane is on.
+func _over_layers() -> void:
+	app.signed = true
+	app.api.base_url = "https://synthetic.invalid"
+	app.api.player_id = "PPPPPPPPPPPPPPPPPPPPPP"
+	app.api.device_token = "synthetic"
+	var duels := OpenDuels.new(app)
+	app.add_child(duels, false, Node.INTERNAL_MODE_BACK)
+	app.duels_flow = duels
+	var items: RefCounted = Items.new()
+	Items.use_shared(items)
+	items.note_view(app.api.base_url, app.api.player_id, {"items": {"schema_version": 1.0, "counts": {"name_tag": 1.0, "whistle": 3.0, "sprout_refill": 0.0}, "prices": {}}})
+	for layer: String in [MenuBack.FRIENDS, MenuBack.DUELS]:
+		app._show_home()
+		await process_frame
+		var flow: Node = app.friends_flow if layer == MenuBack.FRIENDS else app.duels_flow
+		if layer == MenuBack.FRIENDS: app._show_friends()
+		else: app._show_duels()
+		await process_frame
+		_check(flow.is_open() and not app.ui.visible, "%s is up over the menus" % layer)
+		app.open_store("items")
+		await process_frame
+		_check(app.pollen_store_flow.is_open() and app.ui.visible and not flow.is_open(), "From %s the Store opens where it can be seen" % layer)
+		_check(app.overlay.find_child("PollenStoreItem_name_tag", true, false) != null and app.overlay.find_child("PollenStoreItem_whistle", true, false) == null, "No whistles for sale while Ask Elder Cane is off")
+		app.menu_back.back(MenuBack.STORE)
+		await process_frame
+		await process_frame
+		_check(flow.is_open() and not app.ui.visible and not app.pollen_store_flow.is_open(), "Back from the Store returns to %s" % layer)
+		flow.close()
+		app.mode = "home"
+		app.ui.visible = true
+	Items.use_shared(null)
+	app.signed = false
 
 ## The cross-links on `screen`: name -> what the player taps.
 func _links(screen: String) -> Dictionary:

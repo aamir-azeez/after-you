@@ -255,7 +255,8 @@ func _build(card: Control) -> void:
 		field.text = draft
 		_choice = "typed"
 		_edited = true
-	if _context.has("tag"): Connectivity.shared().changed.connect(_connection_changed)
+	# Also when a tag cost arrives later (set_tag).
+	Connectivity.shared().changed.connect(_connection_changed)
 	field.caret_column = field.text.length()
 	_announced = field.text
 	_show()

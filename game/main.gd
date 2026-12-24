@@ -1495,6 +1495,8 @@ func _make_menu_back() -> MenuBack:
 		MenuBack.SETTINGS: func() -> bool:
 			settings_flow.show_settings()
 			return true,
+		MenuBack.FRIENDS: _reopen_layer.bind(MenuBack.FRIENDS),
+		MenuBack.DUELS: _reopen_layer.bind(MenuBack.DUELS),
 		MenuBack.ROOMS: func() -> bool:
 			_clear_overlay()
 			room_hub_flow.open_hub()
@@ -1530,6 +1532,8 @@ func menu_opened(screen: String, from: String, back: Button) -> void:
 ## Orchard and the Fruit spends share, so one request at a time holds across
 ## Orchard buys, converting and Sunshine. Made on first use, once api is set.
 var _wardrobe_client: RefCounted
+## Whether the Friends the Store opened over had been opened from the rooms page.
+var _friends_over_rooms := false
 func wardrobe_client() -> RefCounted:
 	if _wardrobe_client == null: _wardrobe_client = WardrobeClient.new(api, _names_scope)
 	return _wardrobe_client
@@ -1542,7 +1546,7 @@ func _host_fruit_spend_flow() -> FruitSpendFlow:
 	# Read at call time: the short card's Get Fruits opens the store on its Fruits tab, Back
 	# coming to the screen it was on. Over the store's own Fruits tab the packs are already
 	# there: the card just closes.
-	flow.get_fruits = func() -> void: if not pollen_store_flow.is_open(): pollen_store_flow.show_store(_fruit_screen(), "fruits")
+	flow.get_fruits = func() -> void: if not pollen_store_flow.is_open(): open_store("fruits")
 	pollen_play_flow.fruit_spends = flow
 	flow.spent.connect(_fruit_spent)
 	return flow
@@ -2604,11 +2608,41 @@ func _own_profile_local() -> Dictionary:
 ## Change outfit on your own profile: the Wardrobe, with Friends and the profile gone behind it.
 func _change_outfit_from_profile() -> void:
 	if not wardrobe_flow.available(): return
-	# Friends closes without navigating once Main's mode is not Friends; the Wardrobe then sets its own.
-	mode = "home"
-	friends_flow.close()
-	ui.visible = true
+	_leave_layers()
 	wardrobe_flow.show_wardrobe("home")
+
+## Closes Friends or Duels, layers above ui, before a screen Main draws: they close without navigating once
+## Main's mode is not theirs. Returns the back history's name for the one that was up, "" for neither.
+func _leave_layers() -> String:
+	var left := MenuBack.FRIENDS if friends_flow.is_open() else MenuBack.DUELS if duels_flow.is_open() else ""
+	if left.is_empty(): return left
+	mode = "home"
+	if left == MenuBack.FRIENDS: friends_flow.close()
+	else: duels_flow.close()
+	ui.visible = true
+	return left
+
+## The one way a card opens the Store (Get Fruits, See bundles), from any screen: on top, with Back coming to where
+## the player was. A Store that can not open leaves the screen as it is and says why.
+func open_store(tab: String) -> void:
+	if pollen_store_flow.is_open():
+		pollen_store_flow.set_tab(tab)
+		return
+	if not pollen_store_flow.available() or OfflineHold.refuse(_toast): return
+	# Friends opened from the rooms page goes back there from its own Back, so it is reopened the same way.
+	if friends_flow.is_open(): _friends_over_rooms = not friends_flow.returns_home()
+	var from := _leave_layers()
+	pollen_store_flow.show_store(from if not from.is_empty() else _fruit_screen(), tab)
+
+## Back from the Store to Friends or Duels: Home (or the rooms page) under it, then the layer again.
+func _reopen_layer(screen: String) -> bool:
+	_show_home()
+	if screen == MenuBack.DUELS:
+		_show_duels()
+		return true
+	if _friends_over_rooms: mode = RoomHubFlow.MODE_ROOMS
+	_show_friends()
+	return true
 
 ## Shows Home's podium while the server has leaderboards on (and drops it if it stops).
 func _service_home_leaderboard() -> void:

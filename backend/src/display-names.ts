@@ -310,7 +310,8 @@ export async function routeDisplayName(request: Request, playerId: string, env: 
   if (!flags.displayNames(env)) throw new ApiError(503, "display_names_disabled");
   if (request.method !== "PUT") throw new ApiError(405, "method_not_allowed");
   const { name, revision, shown, tags } = parseRequest(await boundedJson(request, 1024));
-  if (tags !== undefined && !itemsFor(request, env)) throw new ApiError(409, "name_change_price");
+  const items = itemsFor(request, env);
+  if (tags !== undefined && !items) throw new ApiError(409, "name_change_price");
   let cleaned: string | null = null;
   if (name !== null) {
     const result = cleanDisplayName(name);
@@ -319,7 +320,9 @@ export async function routeDisplayName(request: Request, playerId: string, env: 
   }
   // While the shop is on, a change may cost Pollen (pollen/name-price.ts); the Player charges it with the change.
   const pricing = shopOn(env) ? { shown } : undefined;
-  const outcome = await env.PLAYERS.getByName(playerId).setDisplayName(playerId, await bearerDigest(request), cleaned, revision, pricing, tags);
+  const outcome = await env.PLAYERS.getByName(playerId).setDisplayName(playerId, await bearerDigest(request), cleaned, revision, pricing,
+    // An app with items that showed none (it had not read its wallet yet) showed 0: it is told, never renamed for Pollen or free.
+    items ? tags ?? 0 : undefined);
   if (!outcome.ok && "retry_after_seconds" in outcome) throw new ApiError(429, outcome.code, { retry_after_seconds: outcome.retry_after_seconds });
   // Going anonymous takes the name out of the player's rooms now, not at their next turn there.
   // It happens at most once per named set, so the 5-a-day limit bounds it. Best effort: a room

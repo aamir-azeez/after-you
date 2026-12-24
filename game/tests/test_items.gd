@@ -39,9 +39,17 @@ class Server extends RefCounted:
 		sent.append([method, path, body.duplicate(true)])
 		return {"ok": false, "status": 0, "code": "connection_interrupted"}
 
+class Store extends Node:
+	var purchase: Node = null
+	func available() -> bool: return true
+	func fruit_packs_sell() -> bool: return false
+
 class Host extends Node:
 	var client: RefCounted
+	var pollen_store_flow: Node
+	var opened: Array = []
 	var said: Array = []
+	func open_store(tab: String) -> void: opened.append(tab)
 	func wardrobe_client() -> RefCounted: return client
 	func _toast(text: String) -> void: said.append(text)
 
@@ -139,6 +147,19 @@ func _card(items: RefCounted, online: Online) -> void:
 	var short: Control = ItemBuy.open(page, host, Items.WHISTLE)
 	await _frames()
 	_check(short != null and short.find_child("WardrobeShortNeed", true, false) != null and short.find_child("ItemBuy", true, false) == null, "Short: what is needed, and no Buy")
+	short.close(false)
+	await _frames()
+	host.pollen_store_flow = Store.new()
+	host.add_child(host.pollen_store_flow)
+	var level: Control = ItemBuy.open(page, host, Items.WHISTLE, Callable(), null, 1, false)
+	await _frames()
+	_check(level.find_child("ItemSeeBundles", true, false) == null, "In a level nothing leads off the screen")
+	level.close(false)
+	await _frames()
+	var full: Control = ItemBuy.open(page, host, Items.WHISTLE)
+	await _frames()
+	full.find_child("ItemSeeBundles", true, false).pressed.emit()
+	_check(host.opened == ["items"], "See bundles opens the Store by Main's one way")
 	online.on = false
 	host.said.clear()
 	_check(ItemBuy.open(page, host, Items.WHISTLE) == null and not host.said.is_empty(), "Offline says why and opens nothing")

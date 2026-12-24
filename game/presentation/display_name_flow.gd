@@ -188,7 +188,8 @@ func _read_username(modal: Control, editing: bool) -> void:
 		prompt.close_quietly()
 		return
 	var tag_cost: Variant = data.get("name_tag_cost")
-	if (tag_cost is int or tag_cost is float) and not _prompt_tag.is_empty():
+	# The server sends it only while names cost tags, which may be news here: the wallet may not be read yet.
+	if tag_cost is int or tag_cost is float:
 		_prompt_tag = {"have": int(data.get("name_tags", 0)), "cost": int(tag_cost)}
 		prompt.set_tag(_prompt_tag)
 	var priced: Variant = data.get("pollen_price") if _prompt_tag.is_empty() else null
@@ -221,13 +222,13 @@ func _save_username(_choice: String, name: String) -> Dictionary:
 	# A code with no line of its own here (a wait, a busy tap, usernames off, an outage) says its reason
 	# in the shared server-code words, the wait included (RoomsApi.error_message).
 	var said := ""
-	if code in ["items_short", "items_disabled"]:
+	if code == "items_short":
 		said = str(PlayerCopy.FRUIT_SPEND_ERRORS[code])
 		code = "network"
 	elif not PlayerCopy.USERNAME_ERRORS.has(code) or code == "username_limited":
 		said = RoomsApi.error_message(code, HTTPClient.METHOD_PUT, Usernames.PATH, int(response.get("status", 0)), int(response.get("retry_after_ms", 0)))
 		code = "network"
-	_refresh_wardrobe(code in ["pollen_short", "name_change_price", "items_short", "items_disabled"])
+	_refresh_wardrobe(code in ["pollen_short", "name_change_price", "items_short"])
 	# The price shown was out of date (or never read): the open card reads it again.
 	var open: Variant = _prompt.get_ref() if _prompt != null else null
 	if code == "name_change_price" and open is Control and is_instance_valid(open): _read_username(open, true)

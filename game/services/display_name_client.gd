@@ -15,7 +15,7 @@ const SAVE_WAIT_MS := 2000
 ## Codes that refuse the name itself. Any other failure is sent again later.
 ## pollen_short and name_change_price come only while the shop is on: the change costs Pollen
 ## (backend src/pollen/name-price.ts) and the balance is short, or the price is not the one sent.
-const REFUSALS := ["invalid_display_name", "display_name_refused", "display_name_limited", "display_name_locked", "pollen_short", "name_change_price", "items_short", "items_disabled"]
+const REFUSALS := ["invalid_display_name", "display_name_refused", "display_name_limited", "display_name_locked", "pollen_short", "name_change_price", "items_short"]
 
 ## A send came back: {"ok", "code"} as DisplayNames recorded it.
 signal settled(answer: Dictionary)

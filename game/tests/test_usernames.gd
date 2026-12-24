@@ -248,7 +248,10 @@ func _flow() -> void:
 	flow.username_transport = func(method: int, _path: String, body: Dictionary) -> Dictionary:
 		sent.append([method, body])
 		await process_frame
-		if method == HTTPClient.METHOD_GET: return {"ok": true, "data": {"schema_version": 1, "username": server.username, "suggestion": "Maple.Leaf"}}
+		if method == HTTPClient.METHOD_GET:
+			var data := {"schema_version": 1, "username": server.username, "suggestion": "Maple.Leaf"}
+			data.merge(server.get("tags", {}))
+			return {"ok": true, "data": data}
 		return {"ok": true, "data": {"schema_version": 1, "username": body.username}}
 	_check(not flow.maybe_ask(page), "Usernames off: no prompt")
 	store.set_enabled(BASE, ME, true)
@@ -277,9 +280,27 @@ func _flow() -> void:
 	_check(again == null or again.is_queued_for_deletion(), "The card closes when the server says the player has one")
 	_check(store.username(BASE, ME) == "TheBlueBeanie" and host.toasts.is_empty(), "The name is kept and nothing is said")
 	await _gate(host, flow, store, server)
+	await _tags_before_the_wallet(flow, store, server)
 	host.queue_free()
 	DisplayNames.use_shared(null)
 	await _frames(2)
+
+## The name card opened before the first wallet read: the username read's tag cost still counts, so it never
+## shows the old price and a rename still asks for a tag.
+func _tags_before_the_wallet(flow: Node, store: RefCounted, server: Dictionary) -> void:
+	store.set_username(BASE, ME, "TheBlueBeanie")
+	server.username = "TheBlueBeanie"
+	server.tags = {"name_tags": 0, "name_tag_cost": 1}
+	flow.edit(page)
+	await _frames(6)
+	var modal: Control = page.find_child("DisplayNameModal", true, false)
+	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
+	prompt.field.text = "Reed.Bank"
+	prompt._typed("Reed.Bank")
+	var save: Button = modal.find_child("DisplayNameSave", true, false)
+	_check(save.get_meta(&"item_button_state", "") == "none", "A rename asks for a name tag though no wallet was read")
+	modal.close()
+	await _frames(3)
 
 ## The gate before a first online play: a player with a username (or usernames off) goes straight through; one
 ## without gets the card, and the answer is true only once a name is saved, else a toast says why.

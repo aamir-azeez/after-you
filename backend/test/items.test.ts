@@ -136,6 +136,9 @@ describe("items", () => {
     expect((await put("Moss", 2)).status).toBe(200);
     expect(await inAccount(account, storage => itemCount(storage, "name_tag"))).toBe(0);
     expect(await code(await put("Reed", 3, { name_tags: 0 }))).toEqual({ status: 402, code: "items_short" });
+    // An app with items that had not read its wallet sends no count: never renamed for Pollen or free.
+    expect(await code(await put("Reed", 3, { pollen_price: 0 }))).toEqual({ status: 402, code: "items_short" });
+    expect(await code(await put("Reed", 3, {}))).toEqual({ status: 402, code: "items_short" });
     // An older app is priced as ever: two names set, so this one costs Pollen, not a tag.
     expect(await code(await put("Reed", 3, { pollen_price: 0 }, {}))).toEqual({ status: 409, code: "name_change_price" });
   });
