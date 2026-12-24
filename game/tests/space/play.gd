@@ -54,6 +54,11 @@ func follow(list: Array) -> String:
 					if int(LowGravity.actual(sim, sim.active_slot).y) >= int(step[1]) or sim.finished: break
 					idle(1)
 				if not sim.finished and int(LowGravity.actual(sim, sim.active_slot).y) < int(step[1]): problem = "never got that high"
+			"expect":
+				var wanted: Dictionary = step[1]
+				if wanted.has("open") and not bool(sim._routes.get(str(wanted.open), false)): problem = "is not so: the crossing is shut"
+				if wanted.has("mine") and not str(me().surface_id).begins_with(str(wanted.mine)): problem = "is not so"
+				if wanted.has("friend") and not str(friend().surface_id).begins_with(str(wanted.friend)): problem = "is not so: the friend is on '%s'" % friend().surface_id
 			_: problem = "is no step"
 		if not problem.is_empty(): return "step %d %s %s, at %s on '%s'" % [index + 1, JSON.stringify(step), problem, LowGravity.actual(sim, sim.active_slot), me().surface_id]
 	return ""

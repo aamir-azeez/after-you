@@ -24,8 +24,9 @@ const STAGES := {
 }
 const PIECES := {"dish": "pedestal", "shelf-goal-pedestal": "pedestal", "soap": "07_soap", "tall-soap": "07_soap", "brush": "07_brush", "tall-brush": "07_brush", "bone": "07_bone",
 	"chain": "winch", "tall-chain": "winch", "stool-goal": "07_rail", "shelf-goal": "07_hook"}
-## Up off a friend's head from the treat box.
-const BOOSTS := ["stool"]
+## Up off a friend's head from the treat box, and from the crate by the tall tub: the way up again when the chain is
+## left pulled and both are down.
+const BOOSTS := ["stool", "towels"]
 const STOOL := 310
 const TOWELS := 550
 const SHELF := 640
@@ -103,6 +104,14 @@ const ALSO := {
 		[["walk", [800, -350]], ["wait", 150], ["walk", [1400, -170]], ["walk", [1530, -170]]],
 		[["until_height", 550], ["walk", [1790, -110]], ["tap"], ["jump", [1850, -380], "shelf"], ["wait", 40], ["walk", [2040, -390]], ["tap"], ["walk", [2000, -290]], ["walk", [1900, -200]], ["walk", [1775, -192]], ["before_end", 0], ["tap"], ["jump", [1850, -320], "shelf"], ["walk", [2048, -470]]],
 		[["until_height", 550], ["jump", [1760, -330], "shelf"], ["walk", [2060, -290]], ["walk", [2160, -380]], ["walk", [2112, -470]]],
+	]},
+	# The chain left pulled with both down on the stool: the soap stays up, so one stands on the crate, the other goes
+	# up off that head and lets the chain go.
+	{"name": "out again with the chain left pulled", "turns": [
+		[["walk", [1258, -108]], ["tap"], ["walk", [1430, -120]], ["tap"], ["walk", [1590, -170]], ["until_height", 550], ["walk", [1760, -150]]],
+		[["walk", [960, -290]], ["before_end", 0], ["walk", [818, -342]], ["tap"], ["walk", [1100, -200]]],
+		[["walk", [1756, -186]], ["before_end", 0], ["tap"], ["jump", [1450, -150], "stool"], ["jump", [1378, -310], "crate"]],
+		[["expect", {"open": "tall-high", "mine": "stool"}], ["tap"], ["before_end", 0], ["expect", {"friend": "on:scenery-crate"}], ["jump", [1425, -310], "crate"], ["jump", [1378, -310], "on:p0"], ["jump", [1580, -170], "tall-high"], ["walk", [1756, -186]], ["tap"], ["expect", {"open": "tall-low"}]],
 	]}],
 }
 
@@ -132,7 +141,8 @@ static var DATA := Kit.dressing({
 		EARS: [
 			{"kind": "07_duck", "at": [2180, -70], "surface": "towels", "rot": -40},
 			{"kind": "07_bubbles", "at": [2000, -80], "surface": "towels"}, {"kind": "07_shampoo", "at": [1730, -508], "surface": "shelf", "size": 0.7, "color": "f08f86", "rot": 12},
-			{"kind": "07_suds", "at": [2206, -310], "surface": "shelf"}, {"kind": "07_sponge", "at": [1330, -396], "surface": "stool", "rot": 24}]},
+			{"kind": "07_suds", "at": [2206, -310], "surface": "shelf"}, {"kind": "07_sponge", "at": [1330, -396], "surface": "stool", "rot": 24},
+			{"kind": "crate", "at": [1400, -310], "surface": "stool", "size": 2.5}]},
 	"space": {"builds": [{"kind": "07_stool", "at": [1110, -230], "surface": "stool"}, {"kind": "07_towels", "at": [1970, -140], "surface": "towels"}, {"kind": "07_stool", "at": [1970, -410], "surface": "shelf", "size": 0.73}], "drift": [
 		{"props": [{"kind": "07_bubbles", "at": [0, 0], "size": 2.6}], "at": [-1.6, 0.4, 3.0], "bob": 0.3, "slide": [0.05, 0]},
 		{"props": [{"kind": "07_bubbles", "at": [0, 0], "size": 3.4}], "at": [9.6, 0.2, 2.6], "bob": 0.35, "slide": [0.04, 0]},
