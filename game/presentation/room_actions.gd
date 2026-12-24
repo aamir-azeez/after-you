@@ -238,8 +238,8 @@ static func applies(id: String, fact: Callable, state: String = "") -> bool:
 	return true
 
 static func label(id: String, fact: Callable = Callable()) -> String:
-	# A saved draft's record is a second go at a turn already begun.
-	if id == "record" and fact.is_valid() and bool(fact.call("draft", "")): return "Record again"
+	# With a saved draft, the record row starts that turn over.
+	if id == "record" and fact.is_valid() and bool(fact.call("draft", "")): return "Restart turn"
 	var row: Dictionary = ACTIONS[id]
 	return str(ActionButtons.DEFINITIONS[row.button].label) if row.has("button") else str(row.text)
 

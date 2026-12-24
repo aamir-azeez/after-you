@@ -487,7 +487,7 @@ func _add_alerts_status(parent: Container, _id: String, _facts: Callable, _look:
 
 ## Drawn hooks: each takes the row's button.
 
-## A tap still waiting keeps its label on the redrawn Record or Resume.
+## A tap still waiting keeps its label on the redrawn Play or Resume.
 func _track_turn_button(button: Button) -> void:
 	host._ready_turn_buttons[str(button.get_meta("action_id"))] = button
 

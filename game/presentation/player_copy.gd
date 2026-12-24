@@ -2355,7 +2355,7 @@ const BEAM_FIELD_9D3F80045721 := "Overrides must be based on existing optical ID
 # Additional source scan; review surrounding UI flow
 const BEAM_FIELD_2BA97C2AA40E := "Unsupported active property of this optical entity."
 # Shared action buttons — play action; tooltip
-const ACTION_BUTTONS_720AD17C8CC7 := "Begin making a recording of this turn."
+const ACTION_BUTTONS_720AD17C8CC7 := "Play your turn."
 # Shared action buttons — resume action; tooltip
 const ACTION_BUTTONS_B35F6908BD12 := "Pick up where you left off."
 # Shared action buttons — retry action; tooltip
