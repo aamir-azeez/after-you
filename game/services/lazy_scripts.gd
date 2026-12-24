@@ -40,11 +40,12 @@ extends RefCounted
 ##   every script the screen brings (claude startup trace). A flow keeps the
 ##   path as a const, makes the screen with fetch(PATH).new() and asks is_a()
 ##   where it used `is`.
-## - At exit (SessionRelease) the queue is cleared, the load in flight waited
-##   for and the results let go: a load still compiling while the engine stops
-##   fails.
+## - At exit (SessionRelease) the reaper's workers are let finish, the queue
+##   is cleared, the load in flight waited for and the results let go: a load
+##   still compiling while the engine stops fails.
 const SCRIPT_PATH := "res://services/lazy_scripts.gd"
 const SESSION_RELEASE := "res://presentation/kit/session_release.gd"
+const REAPER := "res://services/worker_reaper.gd"
 
 enum {NONE, WAITING, LOADED, FAILED}
 
@@ -247,9 +248,16 @@ static func busy() -> bool:
 	_lock.unlock()
 	return result
 
-## Clears the queue, waits for a queued load in flight and lets every result
-## go (SessionRelease at exit; tests). Main thread.
+## Lets the reaper's workers end (a dropped card may still be priming its
+## chapter, and would queue a load after this), serving their loads meanwhile;
+## then clears the queue, waits for a queued load in flight and lets every
+## result go (SessionRelease at exit; tests). Main thread.
 static func release() -> void:
+	# Never loaded here: with no reaper script there is no worker to wait for.
+	var reaper: Variant = _complete(REAPER)
+	while reaper != null and reaper.working():
+		_wait_turn()
+		OS.delay_usec(100)
 	_lock.lock()
 	_queue.clear()
 	var runner := _runner
