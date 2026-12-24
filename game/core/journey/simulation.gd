@@ -93,6 +93,8 @@ var _surfaces_before: Dictionary = {}
 var _swing_plan: Array = []
 var _swing_counts: Dictionary = {}
 var _swing_braked: Dictionary = {}
+## Low gravity: how high each pip was as the tick began.
+var _low_was: Dictionary = {}
 
 func _init() -> void:
 	simulation_version = CURRENT_SIMULATION_VERSION
@@ -188,6 +190,7 @@ func _reset_mechanics() -> void:
 ## The pieces rules: each pip's surface as the tick began (who stepped onto a
 ## stone last), and each travelling deck a tick further along.
 func _before_moves() -> void:
+	if not _low.is_empty(): _low_was = LowGravity.heights(self)
 	if not _pieces_rules(): return
 	_surfaces_before = {"p0": str(_players.p0.surface_id), "p1": str(_players.p1.surface_id)}
 	for id: String in _decks.keys():
@@ -441,6 +444,20 @@ func _left_high(id: String) -> bool:
 func _stands_fast(slot: String) -> bool:
 	return _tide_rules() and _left_high(str(_players[slot].surface_id))
 
+## Low gravity (core/physical/low_gravity.gd): a level that has it moves its pips there; a press is kept on the
+## record as it comes, presses closer than PRESS_GAP_TICKS as one.
+func _move(frame: Dictionary, slot: String = "") -> void:
+	if slot.is_empty(): slot = active_slot
+	if _low.is_empty():
+		super._move(frame, slot)
+		return
+	if slot == active_slot and frame.has(LowGravity.PRESS):
+		if not _jumps.is_empty() and tick < int(_jumps[-1]) + LowGravity.PRESS_GAP_TICKS:
+			frame = frame.duplicate()
+			frame.erase(LowGravity.PRESS)
+		else: _jumps.append(tick)
+	LowGravity.move(self, frame, slot)
+
 ## Whether `slot` walks this tick: the live pip by its input, the friend's by
 ## its recorded one (a step _move would take): on open turns the friend's
 ## replay from the hand-off, before them the memory's own turn.
@@ -497,6 +514,7 @@ func _refresh_optics() -> void:
 ## `slot`: the pip that walked; open turns latch for either pip in every turn.
 func _after_move(slot: String = "") -> void:
 	if slot.is_empty(): slot = active_slot
+	if not _low.is_empty(): LowGravity.settle(self, slot, _low_was)
 	if role != "b" and not _open_turns(): return
 	var player: Dictionary = _players[slot]
 	var point := Vector2i(player.x, player.z)
@@ -622,6 +640,9 @@ func snapshot() -> Dictionary:
 		# The pieces rules: what each pip carries on its back.
 		if _carrying:
 			for slot: String in value.players: value.players[slot]["carrying"]=CarriedItems.held_by(_mechanisms.items,slot)
+		# Low gravity: what each pip would come down on (null over nothing), for its landing shadow.
+		if not _low.is_empty():
+			for slot: String in value.players: value.players[slot]["ground"]=LowGravity.ground(self,slot)
 	return value
 
 func _state_body() -> Dictionary:
@@ -782,7 +803,7 @@ func _throw(id: String, slot: String) -> bool:
 	var thrown := CarriedItems.throw_at(stage, _players[slot])
 	if thrown.is_empty(): return false
 	var from := {"x": int(_players[slot].x), "z": int(_players[slot].z), "height": int(_players[slot].height) + CarriedItems.THROW_LIFT_CM}
-	_flights[id] = {"throw": str(thrown.id), "from": from, "left": int(thrown.flight_ticks)}
+	_flights[id] = {"throw": str(thrown.id), "from": from, "left": LowGravity.slowed(level, int(thrown.flight_ticks))}
 	_mechanisms.items[id] = CarriedItems.flying(from, from, 0, 1)
 	_legs_taken.erase(id)
 	_events.append("item_thrown:" + id)
@@ -815,7 +836,7 @@ func _advance_flights() -> void:
 			continue
 		var thrown: Dictionary = _throws[flight.throw]
 		var landing := CarriedItems.spot(level, str(thrown.to))
-		var duration := int(thrown.flight_ticks)
+		var duration := LowGravity.slowed(level, int(thrown.flight_ticks))
 		flight.left = int(flight.left) - 1
 		var to := {"x": int(landing.position_cm[0]), "z": int(landing.position_cm[1]), "height": int(landing.get("height_cm", 0))}
 		_mechanisms.items[id] = CarriedItems.flying(flight.from, to, duration - int(flight.left), duration)
@@ -876,7 +897,7 @@ func _throw_flight(slot: String, power: int, dir: int) -> Dictionary:
 	var at: Vector2i = outcome.at
 	var target: Vector2i = outcome.target
 	var steps := int(outcome.steps)
-	var pace := Abilities.throw_ticks(power)
+	var pace := LowGravity.slowed(level, Abilities.throw_ticks(power))
 	var ticks := maxi(1, (int(outcome.step) * pace + steps - 1) / steps)
 	var feet := int(player.height)
 	var from := {"x": int(player.x), "z": int(player.z), "height": feet + CarriedItems.THROW_LIFT_CM}

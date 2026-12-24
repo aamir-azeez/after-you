@@ -66,6 +66,7 @@ const DuelPenalty = preload("res://services/duel_penalty.gd")
 const RoomPartnerNames = preload("res://services/room_partner_names.gd")
 const MemoryWait = preload("res://presentation/memory_wait.gd")
 const Toast = preload("res://presentation/toast.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 const TurnPaths = preload("res://presentation/kit/turn_paths.gd")
 const TurnEndings = preload("res://presentation/turn_endings.gd")
 const EndingBadge = preload("res://presentation/ending_badge.gd")
@@ -218,6 +219,8 @@ var running := false:
 		if value: LevelMusicNotice.playing(self)
 var mode := "ready"
 var action_pressed := false
+## Low gravity: the Jump button went down since the last tick.
+var jump_pressed := false
 var _toast_line: Toast
 ## The worn ability on this screen (presentation/ability_turn.gd).
 var ability_turn := AbilityTurn.new(self)
@@ -657,6 +660,7 @@ func _build_ui() -> void:
 	controls.action_requested.connect(_request_action)
 	controls.finish_requested.connect(_finish)
 	controls.skip_wait_requested.connect(_skip_memory_wait)
+	controls.jump_requested.connect(_request_jump)
 	controls.ability_requested.connect(ability_turn.request_ability)
 	controls.chat_requested.connect(play_chat.chat_tapped)
 	controls.throw_aim.aimed.connect(ability_turn.throw_aimed)
@@ -2107,7 +2111,9 @@ func _physics_process(_delta: float) -> void:
 		var direction := (Vector3(right.x, 0, right.z).normalized() * move.x + Vector3(forward.x, 0, forward.z).normalized() * move.y).limit_length()
 		if direction.length() > 0.2: _facing_move = Vector2(direction.x, direction.z)
 		input = play_chat.with_chat(ability_turn.with_ability({"move_x": direction.x, "move_z": direction.z, "interact": action_pressed}))
+		if jump_pressed: input[LowGravity.PRESS] = true
 		action_pressed = false
+	jump_pressed = false
 	advance_input(input)
 	# A turn that ended (a fall, the goal) ends an aim still open; the last tick already threw it.
 	if bool(sim.get("finished")): ability_turn.close_throw_aim()
@@ -2457,6 +2463,7 @@ func _update_hud(state: Dictionary) -> void:
 	controls.set("solo", online_session == null)
 	controls.update_state(title,(int(state.get("duration_ticks", 600))-int(state.tick))/30.0,display,mode in ["play", "watch", "replay"])
 	ability_turn.show_ability(state)
+	if LowGravity.jumps(definition): controls.show_jump(mode == "play" and not _standing_still(), sim.holds_item(sim.active_slot))
 	play_chat.show_chat()
 	_update_run_pill(int(state.tick))
 
@@ -2482,6 +2489,12 @@ func _name_lever_action(display: Dictionary) -> Dictionary:
 	named.context_action = (action as Dictionary).duplicate()
 	named.context_action.label = label
 	return named
+
+## Low gravity: the Jump button. Full hands say why it does nothing.
+func _request_jump() -> void:
+	if not running or backgrounded or mode != "play" or ability_turn.throw_aiming() or _standing_still(): return
+	if sim.holds_item(sim.active_slot): _toast(PlayerCopy.JUMP_HANDS_FULL)
+	else: jump_pressed = true
 
 func _request_action() -> void:
 	if running and not backgrounded and mode=="play" and not ability_turn.throw_aiming() and sim.context_action().get("enabled",false):
@@ -3741,7 +3754,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if is_instance_valid(_redo_screen): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_SPACE and mode == "play":
-			_request_action()
+			if LowGravity.jumps(definition): _request_jump()
+			else: _request_action()
+		elif event.physical_keycode == KEY_E and mode == "play": _request_action()
 		elif event.physical_keycode == KEY_ESCAPE:
 			if _photo_back(): return
 			if mode == "confirm_retry":

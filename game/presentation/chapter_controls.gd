@@ -8,6 +8,8 @@ signal action_requested
 signal finish_requested
 ## Skip to end, while the live spirit waits for its friend's memory.
 signal skip_wait_requested
+## The Jump button went down (presentation/jump_button.gd).
+signal jump_requested
 ## The ability button was tapped (presentation/ability_button.gd).
 signal ability_requested
 ## The quick chat button was tapped (its availability and the muted state: show_chat).
@@ -39,6 +41,7 @@ const SpiritLook = preload("res://presentation/spirit_look.gd")
 const HomeSquare = preload("res://presentation/kit/home_square.gd")
 const LetterView = preload("res://presentation/letter/letter_view.gd")
 const AbilityButton = preload("res://presentation/ability_button.gd")
+const JumpButton = preload("res://presentation/jump_button.gd")
 const ThrowAim = preload("res://presentation/throw_aim.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -106,6 +109,8 @@ var skip_wait_button: Button
 var fast_forward_badge: FastForwardBadge
 ## Open turns: the worn ability, over the action button, and the Throw's aim over the world.
 var ability_button: AbilityButton
+## Built the first time a level with low gravity shows it (show_jump).
+var jump_button: JumpButton
 var throw_aim: ThrowAim
 var _memory_wait := false
 ## Whether the wait shows Skip to end (a Sleep ability doze has Fast-forward only).
@@ -172,6 +177,24 @@ func show_ability(view: Dictionary, usable: bool, dozing: bool = false, cancel: 
 		ability_button.visible = false
 		return
 	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing, cancel)
+
+## Low gravity: the Jump button, on levels that have one; `full`: the pip's hands are full. The ability button moves
+## over beside it.
+func show_jump(available: bool, full: bool = false) -> void:
+	if jump_button == null:
+		if not available: return
+		jump_button = JumpButton.new()
+		jump_button.pressed.connect(func() -> void: jump_requested.emit())
+		ButtonTicks.quiet(jump_button)
+		hud.add_child(jump_button)
+		throw_aim.pass_through.append(jump_button)
+		var left: bool = settings.get("left_handed", false)
+		var preset := Control.PRESET_BOTTOM_LEFT if left else Control.PRESET_BOTTOM_RIGHT
+		_anchor_rect(jump_button, preset, Rect2(28.0 if left else -30.0 - JumpButton.SIDE, -290, JumpButton.SIDE, JumpButton.SIDE))
+		var beside := JumpButton.SIDE + 14.0
+		_anchor_rect(ability_button, preset, Rect2(28.0 + beside if left else -30.0 - beside - AbilityButton.SIDE, -280, AbilityButton.SIDE, AbilityButton.SIDE))
+	jump_button.visible = available
+	jump_button.show_full(full)
 
 ## Quick chat: the button shows while the turn is played live in a chat room. `muted` (Show quick chat off)
 ## greys it with a slash; a tap still answers with a toast saying why.

@@ -10,6 +10,7 @@ const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const ChatLines = preload("res://core/physical/chat_lines.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
 const COMFORT_VERSION := 8
@@ -150,7 +151,9 @@ func recording_error(definition: Dictionary, record: Dictionary, checkpoint: Dic
 	var worn := open and record.has(Abilities.RECORD_KEY)
 	# A turn that held quick chat lines also names them (chat_lines.gd RECORD_KEY).
 	var talked := open and record.has(ChatLines.RECORD_KEY)
-	if not _exact_keys(record, RecordingCodec.keys_for(record, (RECORD_KEYS + OpenTurns.RECORD_FIELDS + ([Abilities.RECORD_KEY] if worn else []) + ([ChatLines.RECORD_KEY] if talked else [])) if open else RECORD_KEYS)): return "Malformed recording."
+	# A turn whose pip jumped (a low gravity level) also names its presses.
+	var jumped := open and LowGravity.jumps(definition) and record.has(LowGravity.RECORD_KEY)
+	if not _exact_keys(record, RecordingCodec.keys_for(record, (RECORD_KEYS + OpenTurns.RECORD_FIELDS + ([Abilities.RECORD_KEY] if worn else []) + ([ChatLines.RECORD_KEY] if talked else []) + ([LowGravity.RECORD_KEY] if jumped else [])) if open else RECORD_KEYS)): return "Malformed recording."
 	for key: String in ["schema_version", "simulation_version", "level_version", "stage_version"]:
 		var expected := _version if key == "simulation_version" else _schema if key == "schema_version" else _level_version(definition) if key == "level_version" else 1
 		if not _integer(record[key]) or int(record[key]) != expected: return "Unsupported recording version."
@@ -164,6 +167,7 @@ func recording_error(definition: Dictionary, record: Dictionary, checkpoint: Dic
 	if not _integer(record.tick_rate) or int(record.tick_rate) != TICK_RATE or not _integer(record.duration_ticks) or int(record.duration_ticks) < 1 or int(record.duration_ticks) > limit: return "Invalid recording duration."
 	if worn and not Abilities.header_error(record[Abilities.RECORD_KEY], int(record.duration_ticks)).is_empty(): return "Invalid ability."
 	if talked and not ChatLines.header_error(record[ChatLines.RECORD_KEY], int(record.duration_ticks)).is_empty(): return "Invalid chat."
+	if jumped and not LowGravity.header_error(record[LowGravity.RECORD_KEY], int(record.duration_ticks)).is_empty(): return "Invalid jumps."
 	if not record.catch_assistance is bool or not record.completed is bool or not record.outcome is Dictionary or not _exact_keys(record.outcome, OUTCOME_KEYS): return "Invalid recording outcome."
 	for key: String in OUTCOME_KEYS:
 		if not record.outcome[key] is bool: return "Invalid recording outcome."

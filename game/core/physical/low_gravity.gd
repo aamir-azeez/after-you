@@ -1,0 +1,402 @@
+extends RefCounted
+## Low gravity (space levels): one data value, and a jump.
+##
+## A level opts in with "gravity": {"percent": p, "jump": true}. Without the field nothing here runs and
+## every state, hash and recording is as it was. `percent` is the level's gravity as a share of the ground's:
+## the stepping stone hop (hop_path.gd: its squat, its flight's ticks, the 20 cm its arc rises) rises higher
+## and lasts longer by 100 / percent, and a thrown thing flies slower (slowed()).
+##
+## Everything solid can be stood on. A top is an island, an open crossing, a platform's deck where it is this
+## tick, a level obstacle with a "top_cm" (one without is a wall to the sky), a solid prop or control
+## (Solid.top_cm, the one place a prop's height comes from), or the other pip's head. Sides are walls until the
+## feet clear the top (a "canopy" has none: pips rise through it). So only height, distance and what moves keep a pip out: a low gate or rail stops no one.
+##
+## All whole numbers and ticks, decided in the simulation (core/journey/simulation.gd calls move() and
+## settle()), so live play, a memory, a retry and a replay agree. A press is one recorded tick (RECORD_KEY).
+##
+## A pip's state gains, only while it needs them:
+##   "air": [tick, base, vx, vz, rest x, rest z, buffered press, lock]: tick below 0 is the squat (it still
+##          stands on its floor); then height = base + rise(tick), v in tenths of a cm a tick, rest the
+##          tenths left over; lock counts the ticks a step off an edge ignores the edge it left. surface_id is "" in flight.
+##   surface_id "on:<id>": standing on a solid's or an obstacle's top, or "on:p0"/"on:p1" on that pip's head
+##          with "off": [dx, dz] from its middle, carried wherever that pip goes.
+const HopPath = preload("res://core/physical/hop_path.gd")
+const Navigation = preload("res://core/cooperative/navigation.gd")
+const Solid = preload("res://core/solid_footprint.gd")
+const KEY := "gravity"
+## The input and the record's optional header: the presses' ticks, increasing, joined by ",".
+const PRESS := "jump"
+const RECORD_KEY := "jumps"
+## Presses closer than this are one press, which bounds the header.
+const PRESS_GAP_TICKS := 6
+## The stone hop's own numbers (stone_hops.gd FEEL height, and a 40 cm gap's flight).
+const HOP_CM := 20
+const HOP_TICKS := HopPath.AIR_BASE_TICKS + 40 * HopPath.AIR_TICKS_PER_M / 100
+## Across, in tenths of a cm a tick, and how much of it the stick turns each tick (half that lets go).
+const SPEED := 60
+const STEER := 4
+## A press this many ticks before landing jumps again at once.
+const BUFFER_TICKS := 6
+const LOCK_TICKS := 8
+const BODY := Solid.BODY_CM
+const STEP := Navigation.STEP_CM
+## A pip's head: how high over its feet, and how far from its middle another pip still stands on it.
+const HEAD_CM := 84
+const HEAD_REACH_CM := 22
+## How far past a prop's edge a pip's middle still stands on it, and past a floor's edge it is still caught.
+const TOP_GRIP_CM := 8
+## On a prop's top a pip walks up or down this much (a roof's slope); more is a jump or a float down.
+const TOP_STEP_CM := 20
+const EDGE_GRIP_CM := 8
+## How far below the lowest floor a pip drifts before its turn ends.
+const FALL_CM := 170
+const SKY := 1 << 20
+const ON := "on:"
+
+static func on(level: Dictionary) -> bool:
+	return level.get(KEY) is Dictionary and int(level[KEY].get("percent", 100)) > 0
+
+static func jumps(level: Dictionary) -> bool:
+	return on(level) and bool(level[KEY].get("jump", false))
+
+## `ticks` of a throw's flight under `level`'s gravity: the same arc, longer by the square root of the gravity's share.
+static func slowed(level: Dictionary, ticks: int) -> int:
+	if not on(level): return ticks
+	var root := 1
+	while (root + 1) * (root + 1) <= int(level[KEY].percent) * 100: root += 1
+	return ticks * 100 / root
+
+## What a level's flights and tops are worked out from, once per reset ({} without the field).
+static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Dictionary:
+	if not jumps(level): return {}
+	var percent := int(level[KEY].percent)
+	var heights: Dictionary = {}
+	var floors: Array = []
+	var lowest := SKY
+	for island: Dictionary in level.get("islands", []):
+		heights[str(island.id)] = int(island.height_cm)
+		floors.append({"id": str(island.id), "rect": island.rect_cm, "top": int(island.height_cm)})
+		lowest = mini(lowest, int(island.height_cm))
+	var stops: Dictionary = {}
+	for platform: Dictionary in stage.get("platforms", []):
+		for id: Variant in platform.stops: stops[str(id)] = true
+	var decks: Array = []
+	var bridges: Array = []
+	for bridge: Dictionary in level.get("bridges", []):
+		(decks if stops.has(str(bridge.id)) else bridges).append({"id": str(bridge.id), "rect": bridge.rect_cm, "top": int(bridge.height_cm)})
+	var boxes: Array = []
+	for box: Dictionary in level.get("obstacles", []):
+		var stands := box.has("top_cm")
+		boxes.append({"id": str(box.id), "rect": box.rect_cm, "stands": stands, "top": int(heights.get(str(box.surface_id), 0)) + int(box.top_cm) if stands else SKY})
+	var drums: Array = []
+	for solid: Dictionary in solids:
+		drums.append({"id": str(solid.id), "x": int(solid.position_cm[0]), "z": int(solid.position_cm[1]), "radius": int(solid.solid.radius_cm), "canopy": bool(solid.solid.get("canopy", false)), "top": int(heights.get(str(solid.get("surface_id", "")), 0)) + Solid.top_cm(solid)})
+	return {"rise": HOP_CM * 100 / percent, "ticks": HOP_TICKS * 100 / percent / 2 * 2, "floors": floors, "bridges": bridges, "decks": decks, "boxes": boxes, "drums": drums, "lowest": lowest}
+
+## How far over its take-off a pip is `tick` ticks into a flight (below it, past the end).
+static func rise(low: Dictionary, tick: int) -> int:
+	var ticks := int(low.ticks)
+	return 4 * int(low.rise) * tick * (ticks - tick) / (ticks * ticks)
+
+## One tick of `slot`'s pip.
+static func move(sim: RefCounted, frame: Dictionary, slot: String) -> void:
+	var player: Dictionary = sim._players[slot]
+	var pressed := frame.has(PRESS)
+	if player.has("air"):
+		if pressed: player.air[6] = BUFFER_TICKS
+		_fly(sim, frame, slot)
+	elif pressed and may_jump(sim, slot): _squat(sim, slot)
+	elif str(player.surface_id).begins_with(ON): _walk_top(sim, frame, slot)
+	else:
+		if pressed: sim._events.append("jump_full:" + slot)
+		var before := Vector2i(int(player.x), int(player.z))
+		sim._walk_frame(frame, slot)
+		_step_off(sim, frame, slot, before)
+
+## Both hands are for the jump, as on a ladder or a stone: a pip carrying something puts it down or throws it first.
+static func may_jump(sim: RefCounted, slot: String) -> bool:
+	return sim._drowned.is_empty() and not sim.holds_item(slot)
+
+static func aloft(player: Dictionary) -> bool:
+	return str(player.surface_id).is_empty() or str(player.surface_id).begins_with(ON)
+
+## Where `slot`'s pip is, [x, height, z]: on a deck under way, where the deck has it.
+static func actual(sim: RefCounted, slot: String) -> Vector3i:
+	var player: Dictionary = sim._players[slot]
+	return Vector3i(int(player.x), int(player.height), int(player.z)) + _deck_off(sim, str(player.surface_id))
+
+static func _deck_off(sim: RefCounted, surface: String) -> Vector3i:
+	if not sim._stops.has(surface): return Vector3i.ZERO
+	var entry: Array = sim._platforms[int(sim._stops[surface])]
+	for stop: Dictionary in entry[1]:
+		if str(stop.id) != surface: continue
+		var deck: Array = sim._deck_now(entry, stop)
+		var corner: Array = sim._corner(stop)
+		return Vector3i(int(deck[0]) - int(corner[0]), int(deck[2]) - int(corner[2]), int(deck[1]) - int(corner[1]))
+	return Vector3i.ZERO
+
+static func _squat(sim: RefCounted, slot: String) -> void:
+	sim._players[slot]["air"] = [-HopPath.SQUAT_TICKS, 0, 0, 0, 0, 0, 0, 0]
+	sim._events.append("jump:" + slot)
+
+static func _aim(frame: Dictionary) -> Vector2i:
+	var direction := Vector2(float(frame.x), float(frame.z)).limit_length(100.0)
+	return Vector2i(roundi(direction.x * SPEED / 100.0), roundi(direction.y * SPEED / 100.0))
+
+static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
+	var low: Dictionary = sim._low
+	var player: Dictionary = sim._players[slot]
+	var air: Array = player.air
+	air[0] = int(air[0]) + 1
+	air[6] = maxi(0, int(air[6]) - 1)
+	var tick := int(air[0])
+	if tick < 0: return
+	var aim := _aim(frame)
+	if tick == 0:
+		var at := actual(sim, slot)
+		sim._players[slot] = {"x": at.x, "z": at.z, "height": at.y, "surface_id": "", "air": [0, at.y, aim.x, aim.y, 0, 0, int(air[6]), 0]}
+		sim._events.append("leapt:" + slot)
+		return
+	if int(air[7]) > 0: air[7] = int(air[7]) - 1
+	else:
+		var turn := STEER if aim != Vector2i.ZERO else STEER / 2
+		air[2] = int(air[2]) + clampi(aim.x - int(air[2]), -turn, turn)
+		air[3] = int(air[3]) + clampi(aim.y - int(air[3]), -turn, turn)
+	# A step off an edge passes over the edge it left until the lock runs out.
+	var left := int(air[1]) + int(low.rise) + STEP if int(air[7]) > 0 else -SKY
+	var across := Vector2i(int(air[2]) + int(air[4]), int(air[3]) + int(air[5]))
+	var whole := Vector2i(across.x / 10, across.y / 10)
+	air[4] = across.x - whole.x * 10
+	air[5] = across.y - whole.y * 10
+	if not _slide(sim, slot, whole, Vector2i(maxi(int(player.height), left), 0).x):
+		# Against a wall it only keeps the speed along it.
+		if not _open(sim, slot, Vector2i(signi(whole.x), 0), maxi(int(player.height), left)): air[2] = 0
+		if not _open(sim, slot, Vector2i(0, signi(whole.y)), maxi(int(player.height), left)): air[3] = 0
+	var from := int(player.height)
+	var to := int(air[1]) + rise(low, tick)
+	player.height = to
+	if tick * 2 <= int(low.ticks): return
+	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, mini(from, left - 2 * STEP - 4) if int(air[7]) > 0 else from, true)
+	if not found.is_empty(): _land(sim, slot, found)
+	elif to < int(low.lowest) - FALL_CM: sim._lose_footing(slot, "")
+
+## Moves `slot` by `by` whole cm, one at a time, sliding along what its feet (at `feet`) have not cleared:
+## whether it got all the way.
+static func _slide(sim: RefCounted, slot: String, by: Vector2i, feet: int) -> bool:
+	var steps := maxi(absi(by.x), absi(by.y))
+	var walls := _walls_near(sim, slot, steps, feet)
+	var walked := Vector2i.ZERO
+	var whole := true
+	for index in range(1, steps + 1):
+		var next := Vector2i(by.x * index / steps, by.y * index / steps)
+		var unit := next - walked
+		walked = next
+		if _shift(sim, slot, unit, walls): continue
+		whole = false
+		if unit.x != 0 and unit.y != 0 and not _shift(sim, slot, Vector2i(unit.x, 0), walls): _shift(sim, slot, Vector2i(0, unit.y), walls)
+	return whole
+
+## The sides `feet` have not cleared that `slot`'s pip could meet within `steps` cm: {"rects", "drums"}.
+static func _walls_near(sim: RefCounted, slot: String, steps: int, feet: int) -> Dictionary:
+	var player: Dictionary = sim._players[slot]
+	return _walls(sim._low, Vector2i(int(player.x), int(player.z)), feet, steps)
+
+static func _walls(low: Dictionary, at: Vector2i, feet: int, steps: int) -> Dictionary:
+	var reach := BODY + steps + 1
+	var rects: Array = []
+	for list: Array in [low.floors, low.boxes]:
+		for wall: Dictionary in list:
+			if int(wall.top) > feet + STEP and _apart(at, wall.rect) < 2 * reach * reach: rects.append(wall.rect)
+	var drums: Array = []
+	for drum: Dictionary in low.drums:
+		if int(drum.top) <= feet + STEP or drum.canopy: continue
+		var span := reach + int(drum.radius)
+		if absi(at.x - int(drum.x)) <= span and absi(at.y - int(drum.z)) <= span: drums.append(drum)
+	return {"rects": rects, "drums": drums}
+
+static func _open(sim: RefCounted, slot: String, unit: Vector2i, feet: int) -> bool:
+	var player: Dictionary = sim._players[slot]
+	var from := Vector2i(int(player.x), int(player.z))
+	return not _walled(_walls_near(sim, slot, 1, feet), from, from + unit)
+
+static func _shift(sim: RefCounted, slot: String, unit: Vector2i, walls: Dictionary) -> bool:
+	var player: Dictionary = sim._players[slot]
+	var from := Vector2i(int(player.x), int(player.z))
+	if _walled(walls, from, from + unit): return false
+	player.x = int(player.x) + unit.x
+	player.z = int(player.z) + unit.y
+	return true
+
+## Whether a step to `to` runs into one of `walls` (_walls: a floor's cliff, an obstacle or a solid prop). A pip
+## already against one may always step away from it.
+static func _walled(walls: Dictionary, from: Vector2i, to: Vector2i) -> bool:
+	for rect: Array in walls.rects:
+		var after := _apart(to, rect)
+		if after < BODY * BODY and after <= _apart(from, rect): return true
+	for drum: Dictionary in walls.drums:
+		var keep := int(drum.radius) + BODY
+		var after := to.distance_squared_to(Vector2i(int(drum.x), int(drum.z)))
+		if after < keep * keep and after <= from.distance_squared_to(Vector2i(int(drum.x), int(drum.z))): return true
+	return false
+
+static func _apart(point: Vector2i, rect: Array) -> int:
+	return point.distance_squared_to(Vector2i(clampi(point.x, int(rect[0]), int(rect[2])), clampi(point.y, int(rect[1]), int(rect[3]))))
+
+## The highest top under `point` between `low_cm` and `high_cm`: {"kind", "id", "top", "rect"?, "off"?}, or {}.
+## `grip`: a pip coming down, caught a little past an edge.
+static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, high_cm: int, grip: bool) -> Dictionary:
+	var low: Dictionary = sim._low
+	var edge := EDGE_GRIP_CM * EDGE_GRIP_CM if grip else 0
+	var best: Dictionary = {}
+	for floor: Dictionary in low.floors:
+		if _between(floor, low_cm, high_cm, best) and _apart(point, floor.rect) <= edge: best = {"kind": "floor", "id": floor.id, "top": int(floor.top), "rect": floor.rect}
+	for bridge: Dictionary in low.bridges:
+		if _between(bridge, low_cm, high_cm, best) and bool(sim._routes.get(bridge.id, false)) and _apart(point, bridge.rect) <= edge: best = {"kind": "floor", "id": bridge.id, "top": int(bridge.top), "rect": bridge.rect}
+	for deck: Dictionary in low.decks:
+		if not bool(sim._routes.get(deck.id, false)): continue
+		var off := _deck_off(sim, deck.id)
+		var top := int(deck.top) + off.y
+		# A deck on its way up meets the feet a little early.
+		if top < low_cm or top > high_cm + 6 or (not best.is_empty() and top <= int(best.top)): continue
+		if _apart(point - Vector2i(off.x, off.z), deck.rect) <= edge: best = {"kind": "deck", "id": deck.id, "top": top, "rect": deck.rect, "off": off}
+	for box: Dictionary in low.boxes:
+		if box.stands and _between(box, low_cm, high_cm, best) and _apart(point, box.rect) <= TOP_GRIP_CM * TOP_GRIP_CM: best = {"kind": "top", "id": box.id, "top": int(box.top)}
+	for drum: Dictionary in low.drums:
+		var reach := int(drum.radius) + TOP_GRIP_CM
+		if _between(drum, low_cm, high_cm, best) and point.distance_squared_to(Vector2i(int(drum.x), int(drum.z))) <= reach * reach: best = {"kind": "top", "id": drum.id, "top": int(drum.top)}
+	return best
+
+static func _between(top: Dictionary, low_cm: int, high_cm: int, best: Dictionary) -> bool:
+	return int(top.top) >= low_cm and int(top.top) <= high_cm and (best.is_empty() or int(top.top) > int(best.top))
+
+## Sets `slot`'s pip down on `found` (_under): its whole footprint on a floor, as a pip walks one.
+static func _land(sim: RefCounted, slot: String, found: Dictionary) -> void:
+	var player: Dictionary = sim._players[slot]
+	var again: bool = player.has("air") and int(player.air[6]) > 0
+	var at := Vector2i(int(player.x), int(player.z))
+	var landed := {"x": at.x, "z": at.y, "height": int(found.top), "surface_id": ON + str(found.id)}
+	if found.kind != "top":
+		var off: Vector3i = found.get("off", Vector3i.ZERO)
+		var rect: Array = found.rect
+		landed = {"x": clampi(at.x - off.x, int(rect[0]) + BODY, int(rect[2]) - BODY), "z": clampi(at.y - off.z, int(rect[1]) + BODY, int(rect[3]) - BODY), "height": int(found.top) - off.y, "surface_id": str(found.id)}
+		var spot: Dictionary = sim._footing_near(landed, slot, sim._navigation_cells())
+		if not spot.is_empty(): landed = spot
+	sim._players[slot] = landed
+	sim._events.append("landed:" + slot)
+	if again and may_jump(sim, slot): _squat(sim, slot)
+
+## Walking on a prop's top or a friend's head: past its edge the pip steps onto what is level with it, or floats off.
+static func _walk_top(sim: RefCounted, frame: Dictionary, slot: String) -> void:
+	var aim := _aim(frame)
+	if aim == Vector2i.ZERO: return
+	var player: Dictionary = sim._players[slot]
+	var before := Vector2i(int(player.x), int(player.z))
+	_slide(sim, slot, Vector2i(aim.x * sim.MOVE_PER_TICK / SPEED, aim.y * sim.MOVE_PER_TICK / SPEED), int(player.height) + TOP_STEP_CM - STEP)
+	var now := Vector2i(int(player.x), int(player.z))
+	if now == before: return
+	var other: String = sim._other(slot)
+	if str(player.surface_id) == ON + other:
+		var off := now - before + Vector2i(int(player.off[0]), int(player.off[1]))
+		player.off = [off.x, off.y]
+		if off.length_squared() <= HEAD_REACH_CM * HEAD_REACH_CM: return
+	var found := _under(sim, slot, now, int(player.height) - TOP_STEP_CM, int(player.height) + TOP_STEP_CM, false)
+	if not found.is_empty() and found.kind == "top":
+		player.surface_id = ON + str(found.id)
+		player.height = int(found.top)
+		player.erase("off")
+	elif not found.is_empty(): _land(sim, slot, found)
+	else: _float_off(sim, slot, aim, 0)
+
+## The pip leaves what it stood on level, as from the top of a hop, and drifts down.
+static func _float_off(sim: RefCounted, slot: String, across: Vector2i, lock: int) -> void:
+	var player: Dictionary = sim._players[slot]
+	var half := int(sim._low.ticks) / 2
+	sim._players[slot] = {"x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": "", "air": [half, int(player.height) - int(sim._low.rise), across.x, across.y, 0, 0, 0, lock]}
+	sim._events.append("leapt:" + slot)
+
+## A walk stopped at an edge floats off it where something stands below to land on; over nothing the edge holds, as in every level.
+static func _step_off(sim: RefCounted, frame: Dictionary, slot: String, before: Vector2i) -> void:
+	var player: Dictionary = sim._players[slot]
+	if not sim._drowned.is_empty() or aloft(player): return
+	var aim := _aim(frame)
+	for axis in range(2):
+		if absi(aim[axis]) < SPEED / 2 or (int(player.x) if axis == 0 else int(player.z)) != before[axis]: continue
+		var out := Vector2i.ZERO
+		out[axis] = signi(aim[axis]) * (BODY * 2 + 4)
+		var at := actual(sim, slot)
+		var probe := Vector2i(at.x, at.z) + out
+		if _walled(_walls(sim._low, probe, at.y, 0), probe, probe): continue
+		var found := _under(sim, slot, probe, -SKY, at.y, false)
+		if found.is_empty() or int(found.top) >= at.y - STEP: continue
+		player.x = at.x
+		player.z = at.z
+		player.height = at.y
+		aim[axis] = signi(aim[axis]) * SPEED
+		_float_off(sim, slot, aim, LOCK_TICKS)
+		return
+
+## Before the pips move: where each stands, for who comes down on whose head.
+static func heights(sim: RefCounted) -> Dictionary:
+	return {"p0": actual(sim, "p0").y, "p1": actual(sim, "p1").y}
+
+## After both pips moved: a pip on the other's head goes where that pip went, and one coming down on a head lands on it.
+static func settle(sim: RefCounted, slot: String, was: Dictionary) -> void:
+	if not sim._drowned.is_empty(): return
+	var player: Dictionary = sim._players[slot]
+	var other: String = sim._other(slot)
+	var head := actual(sim, other)
+	head.y += HEAD_CM
+	if str(player.surface_id) == ON + other:
+		var from := Vector2i(int(player.x), int(player.z))
+		var to := Vector2i(head.x + int(player.off[0]), head.z + int(player.off[1]))
+		if to != from and _walled(_walls(sim._low, to, head.y, 0), from, to):
+			_float_off(sim, slot, Vector2i.ZERO, 0)
+			return
+		player.x = to.x
+		player.z = to.y
+		player.height = head.y
+		return
+	if not player.has("air") or int(player.air[0]) * 2 <= int(sim._low.ticks) or str(sim._players[other].surface_id) == ON + slot: return
+	var off := Vector2i(int(player.x) - head.x, int(player.z) - head.z)
+	if off.length_squared() > HEAD_REACH_CM * HEAD_REACH_CM or int(was[slot]) < int(was[other]) + HEAD_CM or int(player.height) > head.y: return
+	var again := int(player.air[6]) > 0
+	sim._players[slot] = {"x": int(player.x), "z": int(player.z), "height": head.y, "surface_id": ON + other, "off": [off.x, off.y]}
+	sim._events.append("landed:" + slot)
+	sim._events.append("on_head:" + slot)
+	if again and may_jump(sim, slot): _squat(sim, slot)
+
+## The top a pip would come down on now, for its landing shadow: its height (cm), or null over nothing.
+static func ground(sim: RefCounted, slot: String) -> Variant:
+	var at := actual(sim, slot)
+	var found := _under(sim, slot, Vector2i(at.x, at.z), -SKY, at.y, true)
+	var head := actual(sim, sim._other(slot))
+	head.y += HEAD_CM
+	if head.y <= at.y and (found.is_empty() or head.y > int(found.top)) and Vector2i(head.x - at.x, head.z - at.z).length_squared() <= HEAD_REACH_CM * HEAD_REACH_CM: return head.y
+	return null if found.is_empty() else int(found.top)
+
+# --- The record's header ---
+
+static func header(ticks: Array) -> String:
+	return ",".join(ticks.map(func(tick: int) -> String: return str(tick)))
+
+static func parse(text: Variant) -> Array:
+	if not text is String or text.is_empty(): return []
+	var ticks: Array = []
+	for part: String in text.split(","):
+		if not part.is_valid_int() or str(part.to_int()) != part: return []
+		ticks.append(part.to_int())
+	return ticks
+
+static func header_error(value: Variant, duration: int) -> String:
+	var ticks := parse(value)
+	if ticks.is_empty() or header(ticks) != value: return "Invalid jumps."
+	var last := -PRESS_GAP_TICKS
+	for tick: int in ticks:
+		if tick < last + PRESS_GAP_TICKS or tick >= duration: return "Invalid jumps."
+		last = tick
+	return ""
+
+static func expand_frames(record: Dictionary, frames: Array) -> Array:
+	for tick: int in parse(record.get(RECORD_KEY)):
+		if tick >= 0 and tick < frames.size(): frames[tick][PRESS] = true
+	return frames

@@ -35,7 +35,11 @@ static func _authored(key: String) -> Dictionary:
 		"fog-marsh@1": return FogMarshCatalog.definition()
 		"the-wishing-well@2": return TheWishingWellV2Catalog.definition()
 		"sleeping-lighthouse@3": return SleepingLighthouseV3Catalog.definition()
-	return {}
+	return test_levels[key].call() if test_levels.has(key) else {}
+
+## Key -> its definition's Callable: levels only a test or a probe puts in
+## (tests/low_gravity/level.gd). Always empty in the game.
+static var test_levels: Dictionary = {}
 
 ## A definition is checked against its own id@version.
 static func known(value: Dictionary) -> bool:

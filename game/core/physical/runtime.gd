@@ -16,6 +16,7 @@ const GoalPlate = preload("res://core/goal_plate.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const ChatLines = preload("res://core/physical/chat_lines.gd")
+const LowGravity = preload("res://core/physical/low_gravity.gd")
 const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
@@ -223,6 +224,9 @@ var _ability_uses: Array = []
 ## Quick chat (chat_lines.gd): whether this room records lines (every member's app reads them), and the live pip's lines this turn as [tick, id(, step)].
 var chat_enabled := false
 var _chat_uses: Array = []
+## Low gravity (low_gravity.gd): this level's flights and tops ({} on every other level), and the live pip's presses this turn.
+var _low: Dictionary = {}
+var _jumps: Array = []
 
 ## `chain`: open turns only, the stage's turns before `prior_a` (the friend's
 ## latest turn), oldest first. The turn starts from prior_a's hand-off world
@@ -270,7 +274,10 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_definition_hash = ""
 	_hop_ready = false
 	stage = stage_by_id(level, stage_id)
-	_solids = Solid.solids(level.get("item_spots", []) + stage.get("levers", []) + stage.get("controls", []) + stage.get("scenery", []))
+	var solid: Array = level.get("item_spots", []) + stage.get("levers", []) + stage.get("controls", []) + stage.get("scenery", [])
+	_solids = Solid.solids(solid)
+	_low = LowGravity.plan(level, stage, Solid.tops(solid))
+	_jumps = []
 	role = current_role
 	# Open turns: the stage's first pip comes from the checkpoint (the host's on a first stage).
 	first_player_slot = OpenTurns.first_slot(checkpoint) if _open_turns() else stage.first_player_slot
@@ -356,7 +363,7 @@ func _tick(input: Dictionary = {}) -> void:
 	var previous_routes := _routes.duplicate()
 	var frame := quantize_input(input)
 	_append_frame(frame)
-	if int(frame.x) != 0 or int(frame.z) != 0 or bool(frame.action): _live_moved = true
+	if int(frame.x) != 0 or int(frame.z) != 0 or bool(frame.action) or frame.has(LowGravity.PRESS): _live_moved = true
 	if _open_turns(): _play_both(frame)
 	else:
 		if role == "b": _advance_source()
@@ -1435,6 +1442,8 @@ func export_recording() -> Dictionary:
 	# Open turns: the live pip's ability and its uses, only when it wore one.
 	if _open_turns() and not _ability_worn.is_empty(): record[Abilities.RECORD_KEY] = Abilities.header(_ability_worn, _ability_uses)
 	# Open turns: the live pip's quick chat lines, only when it said any.
+	# Low gravity: the live pip's jump presses, only when it pressed.
+	if not _jumps.is_empty(): record[LowGravity.RECORD_KEY] = LowGravity.header(_jumps)
 	if _open_turns() and not _chat_uses.is_empty(): record[ChatLines.RECORD_KEY] = ChatLines.header(_chat_uses)
 	if packed_recordings or _open_turns(): record = RecordingCodec.packed_form(record)
 	record["recording_hash"] = recording_hash(record)
@@ -1583,6 +1592,7 @@ func _keep_footing(was: Dictionary) -> void:
 	var cells := _navigation_cells()
 	for slot: String in SLOTS:
 		var player: Dictionary = _players[slot]
+		if not _low.is_empty() and LowGravity.aloft(player): continue
 		var surface := str(player.surface_id)
 		var shut := _routes.has(surface) and not bool(_routes[surface])
 		var here := Navigation.at(level, _routes, _mechanisms.levers, player, int(player.x), int(player.z), slot, PLAYER_RADIUS, false, cells)
