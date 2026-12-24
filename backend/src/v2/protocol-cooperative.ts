@@ -9,13 +9,19 @@ import highV3Definition from "./high-and-low-v3.json";
 import highV3Initial from "./high-and-low-v3-initial.json";
 import rollingV2Definition from "./rolling-home-v2.json";
 import rollingV2Initial from "./rolling-home-v2-initial.json";
+import rollingV3Definition from "./rolling-home-v3.json";
+import rollingV3Initial from "./rolling-home-v3-initial.json";
 import houseV2Definition from "./a-house-for-two-v2.json";
 import houseV2Initial from "./a-house-for-two-v2-initial.json";
+import houseV3Definition from "./a-house-for-two-v3.json";
+import houseV3Initial from "./a-house-for-two-v3-initial.json";
 
 export const HIGH_AND_LOW_V2_HASH = "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0";
 export const HIGH_AND_LOW_V3_HASH = "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c";
 export const ROLLING_HOME_V2_HASH = "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220";
+export const ROLLING_HOME_V3_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 export const HOUSE_V2_HASH = "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d";
+export const HOUSE_V3_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 
 type Surface = { id: string; rect_cm: number[]; height_cm?: number; owner_slot?: string; axis?: string; from_height_cm?: number; to_height_cm?: number };
 type Marker = { id: string; position_cm: number[]; surface_id: string; radius_cm: number; owner_slot?: string; prop_id?: string; plate?: boolean; plate_cm?: number[] };
@@ -111,5 +117,9 @@ export const highAndLowV3 = adapter(highV3Definition, highV3Initial, HIGH_AND_LO
 /** Open turns with the shared ball (21): both players push the ball, a player holds each bridge for the other, and the last stage
  * ends with the ball in its cradle and both players home. */
 export const rollingHomeV2 = adapter(rollingV2Definition, rollingV2Initial, ROLLING_HOME_V2_HASH);
+/** Rolling Home@2 with pips that bonk into each other. */
+export const rollingHomeV3 = adapter(rollingV3Definition, rollingV3Initial, ROLLING_HOME_V3_HASH);
 /** Open turns with the shared ball (21): both players at each bell, a held step at the loft stairs and at the lower hall's passage. */
 export const houseForTwoV2 = adapter(houseV2Definition, houseV2Initial, HOUSE_V2_HASH);
+/** A House for Two@2 with pips that bonk into each other. */
+export const houseForTwoV3 = adapter(houseV3Definition, houseV3Initial, HOUSE_V3_HASH);

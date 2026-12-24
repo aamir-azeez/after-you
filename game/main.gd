@@ -1333,7 +1333,7 @@ func _host_store_flow() -> StoreFlow:
 	flow.settings_requested.connect(func(): settings_flow.show_settings(SettingsFlow.ACCOUNT))
 	flow.chapters_requested.connect(func(): journey_flow.show_journey())
 	flow.rooms_requested.connect(func(): room_hub_flow.show_rooms())
-	flow.lighthouse_requested.connect(func(): journey_flow.open_solo_chapter(ChapterRegistry.LIGHTHOUSE))
+	flow.lighthouse_requested.connect(func(): journey_flow.open_solo_chapter(ChapterRegistry.latest_key(ChapterRegistry.LIGHTHOUSE)))
 	flow.google_play_requested.connect(_open_google_play)
 	return flow
 

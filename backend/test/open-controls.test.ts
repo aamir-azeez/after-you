@@ -4,10 +4,22 @@ import { afterEach, describe, expect, it } from "vitest";
 import worker from "../src/index";
 import { canonicalJson, digest } from "../src/protocol";
 import { chapter, checkpointV2, initialCheckpoint, recordingV2, acceptedRecording } from "../src/v2/protocol";
-import { conservatoryV2, conservatoryV3, longWayHomeV3, longWayHomeV4, turnOfTheTideV3, CONSERVATORY_V2_HASH, CONSERVATORY_V3_HASH, LONG_WAY_HOME_V3_HASH, LONG_WAY_HOME_V4_HASH, TURN_OF_THE_TIDE_V3_HASH } from "../src/v2/protocol-journey";
+import { conservatoryV2, conservatoryV3, firstStepsV3, FIRST_STEPS_V3_HASH, longWayHomeV3, longWayHomeV4, turnOfTheTideV3, CONSERVATORY_V2_HASH, CONSERVATORY_V3_HASH, LONG_WAY_HOME_V3_HASH, LONG_WAY_HOME_V4_HASH, TURN_OF_THE_TIDE_V3_HASH } from "../src/v2/protocol-journey";
 import { advertisedChapters, chapterFlag, creatable } from "../src/v2/chapters";
 import { COMFORT_RULES, OPEN_TURNS_RULES, openControls, openTurns, piecesRules, sharedBall, tideRules, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "../src/v2/chapter-types";
 import type { MutationV2, RoomSnapshotV2 } from "../src/v2/room";
+import stepsDefinitionBonk from "../../game/tests/fixtures/journey/first-steps-v3-definition.json";
+import stepsInitialBonk from "../../game/tests/fixtures/journey/first-steps-v3-initial-checkpoint.json";
+import stepsLiftABonk from "../../game/tests/fixtures/journey/first-steps-v3-a-little-lift-a.json";
+import stepsLiftBBonk from "../../game/tests/fixtures/journey/first-steps-v3-a-little-lift-b.json";
+import stepsLiftCBonk from "../../game/tests/fixtures/journey/first-steps-v3-a-little-lift-c.json";
+import stepsLiftEndBonk from "../../game/tests/fixtures/journey/first-steps-v3-a-little-lift-checkpoint.json";
+import stepsGrowABonk from "../../game/tests/fixtures/journey/first-steps-v3-a-place-to-grow-a.json";
+import stepsGrowBBonk from "../../game/tests/fixtures/journey/first-steps-v3-a-place-to-grow-b.json";
+import stepsGrowCBonk from "../../game/tests/fixtures/journey/first-steps-v3-a-place-to-grow-c.json";
+import stepsGrowEndBonk from "../../game/tests/fixtures/journey/first-steps-v3-a-place-to-grow-checkpoint.json";
+import bundledStepsBonk from "../src/v2/first-steps-v3.json";
+import bundledStepsInitialBonk from "../src/v2/first-steps-v3-initial.json";
 import homeDefinition from "../../game/tests/fixtures/journey/long-way-home-v3-definition.json";
 import homeInitial from "../../game/tests/fixtures/journey/long-way-home-v3-initial-checkpoint.json";
 import homePathA from "../../game/tests/fixtures/journey/long-way-home-v3-the-path-you-leave-a.json";
@@ -147,11 +159,14 @@ const CHAINS: Chain[] = [
   { name: "conservatory@3", adapter: conservatoryV3, hash: CONSERVATORY_V3_HASH, rules: 18, flag: "CONSERVATORY_V3_CHAPTER_ENABLED", definition: roomsDefinitionLetGo, initial: roomsInitialLetGo,
     bundled: bundledRoomsLetGo, bundledInitial: bundledRoomsInitialLetGo, stages: [[roomsAboveALetGo, roomsAboveBLetGo, roomsAboveCLetGo, flat(roomsAboveEndLetGo)], [roomsReturnALetGo, roomsReturnBLetGo, roomsReturnCLetGo, flat(roomsReturnEndLetGo)]] },
   { name: "long-way-home@4", adapter: longWayHomeV4, hash: LONG_WAY_HOME_V4_HASH, rules: 20, flag: "LONG_WAY_HOME_V4_CHAPTER_ENABLED", definition: homeDefinitionLetGo, initial: homeInitialLetGo,
-    bundled: bundledHomeLetGo, bundledInitial: bundledHomeInitialLetGo, stages: [[homePathALetGo, homePathBLetGo, homePathCLetGo, flat(homePathEndLetGo)], [homePlaceALetGo, homePlaceBLetGo, homePlaceCLetGo, flat(homePlaceEndLetGo)]] }
+    bundled: bundledHomeLetGo, bundledInitial: bundledHomeInitialLetGo, stages: [[homePathALetGo, homePathBLetGo, homePathCLetGo, flat(homePathEndLetGo)], [homePlaceALetGo, homePlaceBLetGo, homePlaceCLetGo, flat(homePlaceEndLetGo)]] },
+  // Pips that bonk into each other.
+  { name: "first-steps@3", adapter: firstStepsV3, hash: FIRST_STEPS_V3_HASH, rules: 20, flag: "FIRST_STEPS_V3_CHAPTER_ENABLED", definition: stepsDefinitionBonk, initial: stepsInitialBonk,
+    bundled: bundledStepsBonk, bundledInitial: bundledStepsInitialBonk, stages: [[stepsLiftABonk, stepsLiftBBonk, stepsLiftCBonk, flat(stepsLiftEndBonk)], [stepsGrowABonk, stepsGrowBBonk, stepsGrowCBonk, flat(stepsGrowEndBonk)]] }
 ];
 // Older apps: none of them offers open turns (18 to 21).
 const OLD_CLIENTS = [[2, 4, 5, 6, 7, 8, 9, 10], [2, 4, 5, 6, 7, 8, 9, 10, 11], [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]], NEW_CLIENT = [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 22];
-/** The apps before the let go versions (open-turns.ts LET_GO_JOIN): every rules version, but not those levels. */
+/** The apps before the let go and bonk versions (open-turns.ts LET_GO_JOIN): every rules version, but not those levels. */
 const BEFORE_LET_GO = NEW_CLIENT.slice(0, -1);
 const key = () => crypto.randomUUID();
 let requestNo = 0;
@@ -283,8 +298,8 @@ describe("open controls and open turns (rules 18 to 21)", () => {
         const rejected = await call("/v2/rooms/join", "POST", oldGuest, { invite_code: room.invite_code, ...(versions ? { supported_simulation_versions: versions } : {}) }, flags);
         expect(rejected.status, chain.name).toBe(422); expect(await rejected.json()).toMatchObject({ error: { code: "unsupported_simulation_version" } });
       }
-      const letsGo = Object.hasOwn(chain.definition as object, "let_go_ticks");
-      expect(letsGo, chain.name).toBe(["high-and-low@3", "conservatory@3", "long-way-home@4"].includes(chain.name));
+      const letsGo = Object.hasOwn(chain.definition as object, "let_go_ticks") || Object.hasOwn(chain.definition as object, "pips_bonk");
+      expect(letsGo, chain.name).toBe(["high-and-low@3", "conservatory@3", "long-way-home@4", "first-steps@3"].includes(chain.name));
       if (letsGo) {
         const early = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: BEFORE_LET_GO }, flags);
         expect(early.status, chain.name).toBe(422); expect(await early.json()).toMatchObject({ error: { code: "unsupported_simulation_version" } });

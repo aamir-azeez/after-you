@@ -172,6 +172,15 @@ const CHAPTERS := [
 	preload("res://content/chapters/high_and_low_v3.gd"),
 	preload("res://content/chapters/conservatory_v3.gd"),
 	preload("res://content/chapters/long_way_home_v4.gd"),
+	preload("res://content/chapters/first_steps_v3.gd"),
+	preload("res://content/chapters/relay_isles_v4.gd"),
+	preload("res://content/chapters/rolling_home_v3.gd"),
+	preload("res://content/chapters/a_house_for_two_v3.gd"),
+	preload("res://content/chapters/the_wishing_well_v3.gd"),
+	preload("res://content/chapters/sleeping_lighthouse_v4.gd"),
+	preload("res://content/chapters/turn_of_the_tide_v4.gd"),
+	preload("res://content/chapters/the_falls_v2.gd"),
+	preload("res://content/chapters/fog_marsh_v2.gd"),
 ]
 
 ## Worked out once when this file loads, then only read (workers read it too).

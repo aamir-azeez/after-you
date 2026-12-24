@@ -18,9 +18,9 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 ## Every pinned chapter runs in exactly one suite; a newly pinned chapter must
 ## be added to one of them (this suite checks the split).
 const SUITES := {
-	"replay_golden": ["first-steps@2", "relay-isles@3", "sleeping-lighthouse@3"],
-	"replay_golden_physical": ["high-and-low@2", "high-and-low@3", "rolling-home@2", "a-house-for-two@2", "the-wishing-well@2", "the-falls@1"],
-	"replay_golden_journey": ["conservatory@2", "conservatory@3", "long-way-home@3", "long-way-home@4", "turn-of-the-tide@3", "fog-marsh@1"],
+	"replay_golden": ["first-steps@2", "first-steps@3", "relay-isles@3", "relay-isles@4", "sleeping-lighthouse@3", "sleeping-lighthouse@4"],
+	"replay_golden_physical": ["high-and-low@2", "high-and-low@3", "rolling-home@2", "rolling-home@3", "a-house-for-two@2", "a-house-for-two@3", "the-wishing-well@2", "the-wishing-well@3", "the-falls@1", "the-falls@2"],
+	"replay_golden_journey": ["conservatory@2", "conservatory@3", "long-way-home@3", "long-way-home@4", "turn-of-the-tide@3", "turn-of-the-tide@4", "fog-marsh@1", "fog-marsh@2"],
 }
 var checks := 0
 var failures := 0

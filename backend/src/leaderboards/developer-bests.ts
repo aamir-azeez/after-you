@@ -25,4 +25,13 @@ export const DEVELOPER_BESTS: Readonly<Record<string, number | null>> = Object.f
   "high-and-low@3": null,
   "conservatory@3": null,
   "long-way-home@4": null,
+  "fog-marsh@2": null,
+  "the-falls@2": null,
+  "turn-of-the-tide@4": null,
+  "sleeping-lighthouse@4": null,
+  "the-wishing-well@3": null,
+  "a-house-for-two@3": null,
+  "rolling-home@3": null,
+  "relay-isles@4": null,
+  "first-steps@3": null,
 });

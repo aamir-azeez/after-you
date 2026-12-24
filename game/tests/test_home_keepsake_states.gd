@@ -56,7 +56,7 @@ func _check_entries() -> void:
 	_check(free.map(func(entry: Dictionary) -> String: return entry.id) == ORDER.slice(0, 6), "A build that sells nothing stands the six free chapters")
 	var keys := {}
 	for entry: Dictionary in entries: keys[entry.id] = entry.key
-	_check(keys["sleeping-lighthouse"] == "sleeping-lighthouse@3" and keys["turn-of-the-tide"] == "turn-of-the-tide@3" and keys["long-way-home"] == "long-way-home@4", "A keepsake lives on its chapter's offered version: %s" % [keys])
+	_check(keys["sleeping-lighthouse"] == "sleeping-lighthouse@4" and keys["turn-of-the-tide"] == "turn-of-the-tide@4" and keys["long-way-home"] == "long-way-home@4", "A keepsake lives on its chapter's offered version: %s" % [keys])
 	for entry: Dictionary in entries:
 		_check(entry.keepsake.has("builder") and ResourceLoader.exists(str(entry.keepsake.builder)), "Keepsake %s names a builder" % entry.id)
 		_check(entry.hard, "Every chapter has Hard: " + entry.id)
@@ -69,7 +69,7 @@ func _check_chapter_rules() -> void:
 	# The keepsake ledger's chapter marks are ChapterCompletion's: every stage in one mode.
 	var solo := _state(_cleared("first-steps", true, false))
 	var expected := ChapterCompletion.chapters(_earned(_cleared("first-steps", true, false)))
-	_check(expected["first-steps@2"].solo and _item(solo, "first-steps").base and not _item(solo, "first-steps").together and _item(solo, "first-steps").look == "keepsake", "Cleared solo shows the base alone")
+	_check(expected["first-steps@3"].solo and _item(solo, "first-steps").base and not _item(solo, "first-steps").together and _item(solo, "first-steps").look == "keepsake", "Cleared solo shows the base alone")
 	_check(_item(solo, "relay-isles").look == "next", "The next outline moves on to the first chapter with no marks")
 	var friend := _state(_cleared("relay-isles", false, true))
 	_check(_item(friend, "relay-isles").base and _item(friend, "relay-isles").together and not _item(friend, "relay-isles").hard, "Cleared with a friend shows base and Together")
@@ -90,13 +90,13 @@ func _check_chapter_rules() -> void:
 
 func _check_versions() -> void:
 	# Hard marks of an earlier version and of the offered one meet in one keepsake.
-	var tide := _state({}, {"turn-of-the-tide@2": {"solo": true, "together": false}, "turn-of-the-tide@3": {"solo": false, "together": true}})
+	var tide := _state({}, {"turn-of-the-tide@2": {"solo": true, "together": false}, "turn-of-the-tide@4": {"solo": false, "together": true}})
 	_check(_item(tide, "turn-of-the-tide").hard and _item(tide, "turn-of-the-tide").top, "Both Tide versions' Hard marks join")
 	var way := _state(_cleared("long-way-home", true, false), {"long-way-home@2": {"solo": true, "together": false}})
 	_check(_item(way, "long-way-home").base and _item(way, "long-way-home").hard, "Long Way Home's places and its @2 Hard mark join")
 	var light_places := _places("sleeping-lighthouse")
-	_check(light_places.size() == 6 and light_places.all(func(id: String) -> bool: return Catalog.by_id(id).chapter_key == "sleeping-lighthouse@3"), "The Lighthouse's six stages are its places")
-	var light := _state(_cleared("sleeping-lighthouse", true, false), {"sleeping-lighthouse@3": {"solo": true, "together": true}})
+	_check(light_places.size() == 6 and light_places.all(func(id: String) -> bool: return Catalog.by_id(id).chapter_key == "sleeping-lighthouse@4"), "The Lighthouse's six stages are its places")
+	var light := _state(_cleared("sleeping-lighthouse", true, false), {"sleeping-lighthouse@4": {"solo": true, "together": true}})
 	var item := _item(light, "sleeping-lighthouse")
 	_check(item.base and item.hard and item.top and item.together, "The Lighthouse's stages and its Hard marks join")
 	_check(not _state({}, {"nowhere@1": {"solo": true, "together": true}, "earlier@1": {"solo": true, "together": true}}).items.any(func(item: Dictionary) -> bool: return item.base), "Hard marks of unknown chapters, or the earlier islands, show nothing")
@@ -131,7 +131,7 @@ func _check_counts() -> void:
 	for level: String in ["first-steps", "relay-isles", "the-wishing-well", "sleeping-lighthouse", "a-house-for-two"]: _cleared(level, true, true, part)
 	for level: String in ["high-and-low", "turn-of-the-tide", "rolling-home"]: _cleared(level, true, false, part)
 	part[_places("conservatory")[0]] = [true, false]
-	var part_hard := {"first-steps@2": {"solo": true, "together": true}, "high-and-low@3": {"solo": true, "together": false}, "the-wishing-well@2": {"solo": true, "together": false}, "sleeping-lighthouse@3": {"solo": true, "together": true}}
+	var part_hard := {"first-steps@3": {"solo": true, "together": true}, "high-and-low@3": {"solo": true, "together": false}, "the-wishing-well@3": {"solo": true, "together": false}, "sleeping-lighthouse@4": {"solo": true, "together": true}}
 	var board := _state(part, part_hard)
 	_check(board.keepsakes == [8, 12] and board.upgrades == [11, 36] and board.hard == [4, 12], "The part-way player: %s %s %s" % [board.keepsakes, board.upgrades, board.hard])
 	_check(_item(board, "conservatory").look == "started" and _item(board, "the-falls").look == "next" and _item(board, "long-way-home").look == "none", "with the Glasshouse started and the Falls next")

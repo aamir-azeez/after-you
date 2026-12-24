@@ -52,7 +52,7 @@ const JOIN_SIMULATION_VERSIONS := [2, 4, 5, 6, 7, 8, 9, 10]
 ## carry-over open turns (core/physical/open_turns.gd); 20 = 19 with the new
 ## pieces (core/physical/pieces_rules.gd); 21 = 18 with the shared ball
 ## (core/physical/runtime.gd _shared_ball); 22 = no rules, only that this app has
-## the versions whose crossings let go (backend open-turns.ts LET_GO_JOIN), so an
+## the versions whose crossings let go and whose pips bonk (backend open-turns.ts LET_GO_JOIN), so an
 ## app without them is told to update. With the short list that is all of the 16
 ## entries a room-level-2 server accepts (backend MAX_JOIN_VERSIONS).
 const ROOM_LEVEL_JOIN_VERSIONS := [11, 12, 13, 18, 19, 20, 21, 22]

@@ -18,7 +18,7 @@ describe("per-chapter limits", () => {
   });
 
   it("gives every chapter its open turns bounds and the seven branches that fit its archive", () => {
-    expect(CHAPTERS.length).toBe(15);
+    expect(CHAPTERS.length).toBe(24);
     for (const { adapter } of CHAPTERS) {
       expect(adapter.open_turns, adapter.key.level_id).toBeDefined();
       expect(adapter.max_branches).toBe(OPEN_TURNS_BRANCHES);

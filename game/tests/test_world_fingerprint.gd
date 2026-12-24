@@ -38,11 +38,11 @@ const DUMP_ENV := "AFTER_YOU_FINGERPRINT_DUMP"
 const DELTA := 1.0 / 60.0
 ## Every pinned chapter is fingerprinted in exactly one suite.
 const SUITES := {
-	"world_fingerprint": ["first-steps@2", "relay-isles@3", "the-wishing-well@2", "turn-of-the-tide@3"],
-	"world_fingerprint_physical": ["high-and-low@2", "high-and-low@3", "rolling-home@2", "a-house-for-two@2"],
-	"world_fingerprint_falls": ["the-falls@1"],
-	"world_fingerprint_journey": ["conservatory@2", "conservatory@3", "long-way-home@3", "long-way-home@4", "sleeping-lighthouse@3"],
-	"world_fingerprint_marsh": ["fog-marsh@1"],
+	"world_fingerprint": ["first-steps@2", "first-steps@3", "relay-isles@3", "relay-isles@4", "the-wishing-well@2", "the-wishing-well@3", "turn-of-the-tide@3", "turn-of-the-tide@4"],
+	"world_fingerprint_physical": ["high-and-low@2", "high-and-low@3", "rolling-home@2", "rolling-home@3", "a-house-for-two@2", "a-house-for-two@3"],
+	"world_fingerprint_falls": ["the-falls@1", "the-falls@2"],
+	"world_fingerprint_journey": ["conservatory@2", "conservatory@3", "long-way-home@3", "long-way-home@4", "sleeping-lighthouse@3", "sleeping-lighthouse@4"],
+	"world_fingerprint_marsh": ["fog-marsh@1", "fog-marsh@2"],
 }
 ## Properties never fingerprinted on resources: identity and bookkeeping only.
 const SKIPPED_PROPERTIES := ["resource_local_to_scene", "resource_path", "resource_name", "resource_scene_unique_id", "script"]

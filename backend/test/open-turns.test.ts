@@ -143,7 +143,7 @@ afterEach(async () => { await reset(); vi.restoreAllMocks(); });
 
 describe("open turns: rules and bounds", () => {
   it("gives every chapter open turns, with a cap a stage and bounds that never grow with the stages", () => {
-    expect(CHAPTERS.length).toBe(15);
+    expect(CHAPTERS.length).toBe(24);
     for (const row of CHAPTERS) {
       const open = row.adapter.open_turns;
       expect(open, row.adapter.key.level_id + "@" + row.adapter.key.level_version).toBeDefined();

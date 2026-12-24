@@ -138,6 +138,24 @@ export const FLAG_VARS = Object.freeze({
   conservatoryV3Chapter: "CONSERVATORY_V3_CHAPTER_ENABLED",
   /** Creating Long Way Home@4 rooms (long-way-home@4, crossings that let go), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
   longWayHomeV4Chapter: "LONG_WAY_HOME_V4_CHAPTER_ENABLED",
+  /** Creating First Steps@3 rooms (first-steps@3, pips that bonk into each other), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  firstStepsV3Chapter: "FIRST_STEPS_V3_CHAPTER_ENABLED",
+  /** Creating Relay Isles@4 rooms (relay-isles@4, pips that bonk into each other), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  relayIslesV4Chapter: "RELAY_ISLES_V4_CHAPTER_ENABLED",
+  /** Creating Rolling Home@3 rooms (rolling-home@3, pips that bonk into each other), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  rollingHomeV3Chapter: "ROLLING_HOME_V3_CHAPTER_ENABLED",
+  /** Creating A House for Two@3 rooms (a-house-for-two@3, pips that bonk into each other), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  houseForTwoV3Chapter: "A_HOUSE_FOR_TWO_V3_CHAPTER_ENABLED",
+  /** Creating The Wishing Well@3 rooms (the-wishing-well@3, pips that bonk into each other), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  wishingWellV3Chapter: "THE_WISHING_WELL_V3_CHAPTER_ENABLED",
+  /** Creating The Sleeping Lighthouse@4 rooms (sleeping-lighthouse@4, pips that bonk into each other), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  sleepingLighthouseV4Chapter: "SLEEPING_LIGHTHOUSE_V4_CHAPTER_ENABLED",
+  /** Creating Turn of the Tide@4 rooms (turn-of-the-tide@4, pips that bonk into each other), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  turnOfTheTideV4Chapter: "TURN_OF_THE_TIDE_V4_CHAPTER_ENABLED",
+  /** Creating The Falls@2 rooms (the-falls@2, pips that bonk into each other), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  theFallsV2Chapter: "THE_FALLS_V2_CHAPTER_ENABLED",
+  /** Creating Fog Marsh@2 rooms (fog-marsh@2, pips that bonk into each other), read through the CHAPTERS table in v2/chapters.ts. Unreleased until the owner says. */
+  fogMarshV2Chapter: "FOG_MARSH_V2_CHAPTER_ENABLED",
   /** Internal balancing events (balance-events.ts): points written to the BALANCE Analytics Engine dataset, never read by the game. Off writes nothing. */
   balanceEvents: "BALANCE_EVENTS",
 } as const);

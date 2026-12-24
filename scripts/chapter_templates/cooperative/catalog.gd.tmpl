@@ -2,19 +2,22 @@ extends RefCounted
 ## {{TITLE}}: two placeholder stages on the cooperative rules, pinned to open
 ## turns (core/physical/open_turns.gd, 18: the comfort rules with every pad and
 ## lever worked by either pip, and a stage passing back and forth until both
-## pips end a turn at its bell, up to its cap; a level with a ball gets 21).
+## pips end a turn at its bell, up to its cap; a level with a ball gets 21), with
+## pips that bonk into each other (core/physical/pip_contact.gd).
 ## The layout is High and Low's (high-and-low@2): a shore, a raised loft, a
 ## lower ledge and a garden, in integer cm, every crossing open to both pips,
 ## a lever atop the stair and one in the garden so both pips can reach each
 ## bell. The turn limits are the development ones (content/chapters/index.gd
 ## DEVELOPMENT_TURN_LIMITS, the same for every turn) until play sets them
 ## (scripts/chapter_turn_limits.py).
+const GoalPlate = preload("res://core/goal_plate.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
+const PipContact = preload("res://core/physical/pip_contact.gd")
 ## Turns a stage may take: 10, or 20 on a hard stage (the owner's call).
 const CAPS := {"{{STAGE_1}}": 10, "{{STAGE_2}}": 10}
 
 static func definition() -> Dictionary:
-	var level := OpenTurns.pin(_level(), CAPS)
+	var level := PipContact.pin(OpenTurns.pin(_level(), CAPS))
 	level.turn_limits = {{DEV_TURN_LIMITS}}
 	return level
 
@@ -30,7 +33,7 @@ static func _level() -> Dictionary:
 			"pressure_pads":[_pad("lower-switch",[-448,-128],"shore","p0")],
 			"gates":[{"route_id":"blue-stair","pad_id":"lower-switch","lever_id":"shore-lever","ball_pad_id":""},{"route_id":"blue-stair","pad_id":"","lever_id":"stair-top-lever","ball_pad_id":""}],
 			"source_policy":{"kind":"hold_switch","pad_id":"lower-switch","lever_id":"shore-lever","minimum_hold_ticks":15},
-			"goal_policy":{"kind":"ring"},"goal":_goal("loft-bell",[160,-128],"loft","p1"),
+			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(_goal("loft-bell",[160,-128],"loft","p1")),
 			"receiver_route_cm":[[-288,0],[160,0],[160,-128]],"receiver_action_ticks":1,
 			"hint_a":"TODO copy: {{TITLE}}, stage 1, first turn",
 			"hint_b":"TODO copy: {{TITLE}}, stage 1, second turn"
@@ -40,7 +43,7 @@ static func _level() -> Dictionary:
 			"pressure_pads":[_pad("lower-ledge-switch",[448,48],"lower-ledge","p1")],
 			"gates":[{"route_id":"lower-causeway","pad_id":"lower-ledge-switch","lever_id":"loft-lever","ball_pad_id":""},{"route_id":"red-passage","pad_id":"lower-ledge-switch","lever_id":"loft-lever","ball_pad_id":""},{"route_id":"red-passage","pad_id":"","lever_id":"garden-lever","ball_pad_id":""}],
 			"source_policy":{"kind":"hold_switch","pad_id":"lower-ledge-switch","lever_id":"loft-lever","minimum_hold_ticks":15},
-			"goal_policy":{"kind":"ring"},"goal":_goal("garden-bell",[912,0],"garden","p0"),
+			"goal_policy":{"kind":"ring"},"goal":GoalPlate.plated(_goal("garden-bell",[912,0],"garden","p0")),
 			"receiver_route_cm":[[-448,144],[448,144],[448,0],[912,0]],"receiver_action_ticks":1,
 			"hint_a":"TODO copy: {{TITLE}}, stage 2, first turn",
 			"hint_b":"TODO copy: {{TITLE}}, stage 2, second turn"

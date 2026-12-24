@@ -15,7 +15,14 @@ const TheFallsCatalog = preload("res://core/journey/the_falls_catalog.gd")
 const FogMarshCatalog = preload("res://core/journey/fog_marsh_catalog.gd")
 const TheWishingWellV2Catalog = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
 const SleepingLighthouseV3Catalog = preload("res://core/journey/sleeping_lighthouse_v3_catalog.gd")
-const KEYS := ["long-way-home@3","long-way-home@4","turn-of-the-tide@3","conservatory@2","conservatory@3","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3"]
+const FirstStepsV3Catalog = preload("res://core/journey/first_steps_v3_catalog.gd")
+const RelayIslesV4Catalog = preload("res://core/journey/relay_isles_v4_catalog.gd")
+const TheWishingWellV3Catalog = preload("res://core/journey/the_wishing_well_v3_catalog.gd")
+const SleepingLighthouseV4Catalog = preload("res://core/journey/sleeping_lighthouse_v4_catalog.gd")
+const TurnOfTheTideV4Catalog = preload("res://core/journey/turn_of_the_tide_v4_catalog.gd")
+const TheFallsV2Catalog = preload("res://core/journey/the_falls_v2_catalog.gd")
+const FogMarshV2Catalog = preload("res://core/journey/fog_marsh_v2_catalog.gd")
+const KEYS := ["long-way-home@3","long-way-home@4","turn-of-the-tide@3","turn-of-the-tide@4","conservatory@2","conservatory@3","first-steps@2","first-steps@3","the-falls@1","the-falls@2","fog-marsh@1","fog-marsh@2","relay-isles@3","relay-isles@4","the-wishing-well@2","the-wishing-well@3","sleeping-lighthouse@3","sleeping-lighthouse@4"]
 
 ## Every chapter's definition as it plays: its catalog's, with the hand
 ## controls made solid (core/solid_footprint.gd with_hands, the one rule).
@@ -27,14 +34,21 @@ static func _authored(key: String) -> Dictionary:
 		"long-way-home@3": return LongWayHomeV3Catalog.definition()
 		"long-way-home@4": return LongWayHomeV4Catalog.definition()
 		"turn-of-the-tide@3": return TurnOfTheTideV3Catalog.definition()
+		"turn-of-the-tide@4": return TurnOfTheTideV4Catalog.definition()
 		"conservatory@2": return ConservatoryV2Catalog.definition()
 		"conservatory@3": return ConservatoryV3Catalog.definition()
 		"first-steps@2": return FirstStepsV2Catalog.definition()
+		"first-steps@3": return FirstStepsV3Catalog.definition()
 		"relay-isles@3": return RelayIslesV3Catalog.definition()
+		"relay-isles@4": return RelayIslesV4Catalog.definition()
 		"the-falls@1": return TheFallsCatalog.definition()
+		"the-falls@2": return TheFallsV2Catalog.definition()
 		"fog-marsh@1": return FogMarshCatalog.definition()
+		"fog-marsh@2": return FogMarshV2Catalog.definition()
 		"the-wishing-well@2": return TheWishingWellV2Catalog.definition()
+		"the-wishing-well@3": return TheWishingWellV3Catalog.definition()
 		"sleeping-lighthouse@3": return SleepingLighthouseV3Catalog.definition()
+		"sleeping-lighthouse@4": return SleepingLighthouseV4Catalog.definition()
 	return {}
 
 ## A definition is checked against its own id@version.

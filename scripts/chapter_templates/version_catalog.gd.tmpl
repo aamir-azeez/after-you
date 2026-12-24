@@ -3,12 +3,13 @@ extends RefCounted
 ## turns (core/physical/open_turns.gd: 19 after the tide rules, 21 with a ball, else 18), so it
 ## never shares a record with an earlier version, its controls carry no owner,
 ## and a stage passes back and forth until both pips end a turn at its goal, up
-## to its cap. Its words are the descriptor's copy and stage_copy, never the
+## to its cap, with pips that bonk (core/physical/pip_contact.gd). Its words are the descriptor's copy and stage_copy, never the
 ## definition's, and its turn limits are the development ones
 ## (content/chapters/index.gd DEVELOPMENT_TURN_LIMITS, the same for every turn)
 ## until play sets them (scripts/chapter_turn_limits.py).
 const Earlier = preload("{{EARLIER_SCRIPT}}")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
+const PipContact = preload("res://core/physical/pip_contact.gd")
 const WORDS := ["title", "subtitle", "hint_a", "hint_b"]
 ## Turns a stage may take, by stage id: a stage left out keeps its earlier cap,
 ## or 10. The owner sets 20 on hard stages.
@@ -17,7 +18,7 @@ const CAPS := {}
 static func definition() -> Dictionary:
 	var level: Dictionary = Earlier.{{EARLIER_CALL}}.duplicate(true)
 	level.version = {{VERSION}}
-	OpenTurns.pin(level, CAPS)
+	PipContact.pin(OpenTurns.pin(level, CAPS))
 	level.turn_limits = {{DEV_TURN_LIMITS}}
 	for field: String in WORDS:
 		level.erase(field)

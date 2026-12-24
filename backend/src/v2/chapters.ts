@@ -1,7 +1,7 @@
 import { ApiError, object } from "../protocol";
 import { flagOn, type FlagVar } from "../flags";
-import { longWayHomeV3, longWayHomeV4, conservatoryV2, conservatoryV3, firstStepsV2, fogMarsh, relayIslesV3, sleepingLighthouseV3, theFalls, turnOfTheTideV3, wishingWellV2 } from "./protocol-journey";
-import { highAndLowV2, highAndLowV3, rollingHomeV2, houseForTwoV2 } from "./protocol-cooperative";
+import { longWayHomeV3, longWayHomeV4, conservatoryV2, conservatoryV3, firstStepsV2, firstStepsV3, fogMarsh, fogMarshV2, relayIslesV3, relayIslesV4, sleepingLighthouseV3, sleepingLighthouseV4, theFalls, theFallsV2, turnOfTheTideV3, turnOfTheTideV4, wishingWellV2, wishingWellV3 } from "./protocol-journey";
+import { highAndLowV2, highAndLowV3, rollingHomeV2, rollingHomeV3, houseForTwoV2, houseForTwoV3 } from "./protocol-cooperative";
 import { LEGACY_STAGE_COUNT, type ChapterAdapter, type ChapterKey } from "./chapter-types";
 
 /** Every chapter in advertised order, with the flag that gates creating it
@@ -29,6 +29,15 @@ export const CHAPTERS: readonly { readonly adapter: ChapterAdapter; readonly fla
   { adapter: highAndLowV3, flag: "HIGH_AND_LOW_V3_CHAPTER_ENABLED" },
   { adapter: conservatoryV3, flag: "CONSERVATORY_V3_CHAPTER_ENABLED" },
   { adapter: longWayHomeV4, flag: "LONG_WAY_HOME_V4_CHAPTER_ENABLED" },
+  { adapter: firstStepsV3, flag: "FIRST_STEPS_V3_CHAPTER_ENABLED" },
+  { adapter: relayIslesV4, flag: "RELAY_ISLES_V4_CHAPTER_ENABLED" },
+  { adapter: rollingHomeV3, flag: "ROLLING_HOME_V3_CHAPTER_ENABLED" },
+  { adapter: houseForTwoV3, flag: "A_HOUSE_FOR_TWO_V3_CHAPTER_ENABLED" },
+  { adapter: wishingWellV3, flag: "THE_WISHING_WELL_V3_CHAPTER_ENABLED" },
+  { adapter: sleepingLighthouseV4, flag: "SLEEPING_LIGHTHOUSE_V4_CHAPTER_ENABLED" },
+  { adapter: turnOfTheTideV4, flag: "TURN_OF_THE_TIDE_V4_CHAPTER_ENABLED", full_journey: true },
+  { adapter: theFallsV2, flag: "THE_FALLS_V2_CHAPTER_ENABLED" },
+  { adapter: fogMarshV2, flag: "FOG_MARSH_V2_CHAPTER_ENABLED" },
 ]);
 const entries: readonly ChapterAdapter[] = CHAPTERS.map(row => row.adapter);
 /** Exact immutable authored registry; unknown versions never fall back. */

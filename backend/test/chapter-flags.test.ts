@@ -25,9 +25,10 @@ const DELETED = [{ level_id: "relay-isles", level_version: 2, definition_hash: "
   { level_id: "first-steps", level_version: 1, definition_hash: "72ddc480e0f493c983fb012ce7bfa20a9cb1984ef7263d236c11509a527df85b" }];
 
 describe("chapter table", () => {
-  it("holds the fifteen kept chapters, each behind its own flag", () => {
+  it("holds the twenty-four kept chapters, each behind its own flag", () => {
     expect(ids(CHAPTERS.map(row => row.adapter.key))).toEqual(["long-way-home@3", "turn-of-the-tide@3", "conservatory@2", "high-and-low@2", "the-wishing-well@2", "first-steps@2",
-      "rolling-home@2", "a-house-for-two@2", "the-falls@1", "fog-marsh@1", "relay-isles@3", "sleeping-lighthouse@3", "high-and-low@3", "conservatory@3", "long-way-home@4"]);
+      "rolling-home@2", "a-house-for-two@2", "the-falls@1", "fog-marsh@1", "relay-isles@3", "sleeping-lighthouse@3", "high-and-low@3", "conservatory@3", "long-way-home@4",
+      "first-steps@3", "relay-isles@4", "rolling-home@3", "a-house-for-two@3", "the-wishing-well@3", "sleeping-lighthouse@4", "turn-of-the-tide@4", "the-falls@2", "fog-marsh@2"]);
     for (const row of CHAPTERS) {
       expect(row.flag, row.adapter.key.level_id).toMatch(/_CHAPTER_ENABLED$/);
       expect(chapterFlag(row.adapter)).toBe(row.flag);

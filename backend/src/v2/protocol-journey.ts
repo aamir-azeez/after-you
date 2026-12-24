@@ -11,34 +11,55 @@ import homeV4Definition from "./long-way-home-v4.json";
 import homeV4Initial from "./long-way-home-v4-initial.json";
 import tideV3Definition from "./turn-of-the-tide-v3.json";
 import tideV3Initial from "./turn-of-the-tide-v3-initial.json";
+import tideV4Definition from "./turn-of-the-tide-v4.json";
+import tideV4Initial from "./turn-of-the-tide-v4-initial.json";
 import conservatoryV2Definition from "./conservatory-v2.json";
 import conservatoryV2Initial from "./conservatory-v2-initial.json";
 import conservatoryV3Definition from "./conservatory-v3.json";
 import conservatoryV3Initial from "./conservatory-v3-initial.json";
 import firstStepsV2Definition from "./first-steps-v2.json";
 import firstStepsV2Initial from "./first-steps-v2-initial.json";
+import firstStepsV3Definition from "./first-steps-v3.json";
+import firstStepsV3Initial from "./first-steps-v3-initial.json";
 import theFallsDefinition from "./the-falls.json";
 import theFallsInitial from "./the-falls-initial.json";
+import theFallsV2Definition from "./the-falls-v2.json";
+import theFallsV2Initial from "./the-falls-v2-initial.json";
 import fogMarshDefinition from "./fog-marsh.json";
 import fogMarshInitial from "./fog-marsh-initial.json";
+import fogMarshV2Definition from "./fog-marsh-v2.json";
+import fogMarshV2Initial from "./fog-marsh-v2-initial.json";
 import relayIslesV3Definition from "./relay-isles-v3.json";
 import relayIslesV3Initial from "./relay-isles-v3-initial.json";
+import relayIslesV4Definition from "./relay-isles-v4.json";
+import relayIslesV4Initial from "./relay-isles-v4-initial.json";
 import sleepingLighthouseV3Definition from "./sleeping-lighthouse-v3.json";
 import sleepingLighthouseV3Initial from "./sleeping-lighthouse-v3-initial.json";
+import sleepingLighthouseV4Definition from "./sleeping-lighthouse-v4.json";
+import sleepingLighthouseV4Initial from "./sleeping-lighthouse-v4-initial.json";
 import wellV2Definition from "./the-wishing-well-v2.json";
 import wellV2Initial from "./the-wishing-well-v2-initial.json";
+import wellV3Definition from "./the-wishing-well-v3.json";
+import wellV3Initial from "./the-wishing-well-v3-initial.json";
 
 export const LONG_WAY_HOME_V3_HASH = "93329a8c837484310f78b76c2f88b62c76c2f8faa76698c30d1a26caad26a77f";
 export const TURN_OF_THE_TIDE_V3_HASH = "3cb847f8f042023ee00b736a3b7be1757cf0befdb6cdefc130aa0a92ae0d9c1e";
+export const TURN_OF_THE_TIDE_V4_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 export const LONG_WAY_HOME_V4_HASH = "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506";
 export const CONSERVATORY_V3_HASH = "46636c3fd7941427e9ef790d6e1be8221075217e41e536055a650ef90946f25b";
 export const CONSERVATORY_V2_HASH = "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a";
 export const FIRST_STEPS_V2_HASH = "a6034e7ff5b9e947af75a005fbb199c8bc2adf0d2eac5648193ba8e51b652e03";
+export const FIRST_STEPS_V3_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 export const THE_FALLS_HASH = "e8f80db8baaae01d06e57bd5f3585ad26db8db3c5cad0ca71dfa529e0635db33";
+export const THE_FALLS_V2_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 export const RELAY_ISLES_V3_HASH = "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384";
+export const RELAY_ISLES_V4_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 export const WISHING_WELL_V2_HASH = "d5663eeadef0ac4e72b3d6d8521320d24e691345240ccc4fbb3822bfe5aa35b4";
+export const WISHING_WELL_V3_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 export const FOG_MARSH_HASH = "bdce489f1a3fee758900c5a463f761ada89d31b7ddb567087cf61a38bb636812";
+export const FOG_MARSH_V2_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 export const SLEEPING_LIGHTHOUSE_V3_HASH = "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7";
+export const SLEEPING_LIGHTHOUSE_V4_HASH = "0000000000000000000000000000000000000000000000000000000000000000";
 type Surface = { id: string; rect_cm: number[]; height_cm?: number; owner_slot?: string; axis?: string; from_height_cm?: number; to_height_cm?: number };
 export type Marker = { id: string; position_cm: number[]; surface_id: string; height_cm: number; radius_cm: number; owner_slot?: string; plate?: boolean; plate_cm?: number[] };
 export type Predicate = { all?: Predicate[]; any?: Predicate[]; not?: Predicate; control_id?: string; value?: string; lever_id?: string; pad_id?: string; signal_id?: string; item_id?: string; carried?: boolean; spot_id?: string };
@@ -172,6 +193,8 @@ export const longWayHomeV3 = journeyAdapter(homeV3Definition, homeV3Initial, LON
 export const longWayHomeV4 = journeyAdapter(homeV4Definition, homeV4Initial, LONG_WAY_HOME_V4_HASH);
 /** Open turns on the tide rules (19): every control worked by either player. Seven branches. */
 export const turnOfTheTideV3: ChapterAdapter = journeyAdapter(tideV3Definition, tideV3Initial, TURN_OF_THE_TIDE_V3_HASH, 7);
+/** Turn of the Tide@3 with pips that bonk into each other. */
+export const turnOfTheTideV4: ChapterAdapter = journeyAdapter(tideV4Definition, tideV4Initial, TURN_OF_THE_TIDE_V4_HASH, 7);
 /** Open turns (18): the court's two forks on a balcony only the first player reaches, and the first turn ending at the court-wait spot on the court. */
 export const conservatoryV2 = journeyAdapter(conservatoryV2Definition, conservatoryV2Initial, CONSERVATORY_V2_HASH);
 /** Conservatory@2 with crossings that let go, and a hatch that also waits for the high light. */
@@ -179,16 +202,28 @@ export const conservatoryV3 = journeyAdapter(conservatoryV3Definition, conservat
 /** Open turns with the new pieces (20): First Steps on the journey rules, its lift a weight lift, its seed a
  * carried item on a solid pedestal, thrown from the loft or carried down. */
 export const firstStepsV2 = journeyAdapter(firstStepsV2Definition as Definition, firstStepsV2Initial, FIRST_STEPS_V2_HASH);
+/** First Steps@2 with pips that bonk into each other. */
+export const firstStepsV3 = journeyAdapter(firstStepsV3Definition as Definition, firstStepsV3Initial, FIRST_STEPS_V3_HASH);
 /** The new pieces with carried items (20): four stages carrying the pipsport up the falls. Unreleased. */
 export const theFalls = journeyAdapter(theFallsDefinition, theFallsInitial, THE_FALLS_HASH);
+/** The Falls@1 with pips that bonk into each other. */
+export const theFallsV2 = journeyAdapter(theFallsV2Definition, theFallsV2Initial, THE_FALLS_V2_HASH);
 /** The new pieces with carried items (20): three stages catching the pipsport in the marsh and carrying it home. Unreleased. */
 export const fogMarsh = journeyAdapter(fogMarshDefinition, fogMarshInitial, FOG_MARSH_HASH);
+/** Fog Marsh@1 with pips that bonk into each other. */
+export const fogMarshV2 = journeyAdapter(fogMarshV2Definition, fogMarshV2Initial, FOG_MARSH_V2_HASH);
 /** Open turns with the new pieces (20): the Relay Isles on the journey rules, the seed a carried item on a solid
  * pedestal, placed in a solid nest and thrown over the garden's rope bridge. */
 export const relayIslesV3 = journeyAdapter(relayIslesV3Definition as Definition, relayIslesV3Initial, RELAY_ISLES_V3_HASH);
+/** Relay Isles@3 with pips that bonk into each other. */
+export const relayIslesV4 = journeyAdapter(relayIslesV4Definition as Definition, relayIslesV4Initial, RELAY_ISLES_V4_HASH);
 /** Open turns with the new pieces and light pieces (20): the six Lighthouse stages on the journey rules, its bridges held by
  * light (light-pieces.ts), its lens a carried item thrown to Rest Rock. Seven branches, as every open chapter. */
 export const sleepingLighthouseV3 = journeyAdapter(sleepingLighthouseV3Definition as unknown as Definition, sleepingLighthouseV3Initial, SLEEPING_LIGHTHOUSE_V3_HASH, 7);
+/** The Sleeping Lighthouse@3 with pips that bonk into each other. */
+export const sleepingLighthouseV4 = journeyAdapter(sleepingLighthouseV4Definition as unknown as Definition, sleepingLighthouseV4Initial, SLEEPING_LIGHTHOUSE_V4_HASH, 7);
 /** Open turns with the new pieces (20): the Wishing Well on the journey rules, shorter walks, the old crane's swinging bucket
  * over the garden plank with its brake board, and the winch handle thrown up from the well. */
 export const wishingWellV2 = journeyAdapter(wellV2Definition as Definition, wellV2Initial, WISHING_WELL_V2_HASH);
+/** The Wishing Well@2 with pips that bonk into each other. */
+export const wishingWellV3 = journeyAdapter(wellV3Definition as Definition, wellV3Initial, WISHING_WELL_V3_HASH);

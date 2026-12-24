@@ -1,0 +1,1817 @@
+{
+	"bridges": [
+		{
+			"from_surface": "w-beach",
+			"height_cm": 0,
+			"id": "sand-1",
+			"rect_cm": [
+				-128,
+				320,
+				64,
+				448
+			],
+			"to_surface": "m-beach"
+		},
+		{
+			"from_surface": "w-terrace",
+			"height_cm": 48,
+			"hop": "log",
+			"id": "stones-1",
+			"rect_cm": [
+				-128,
+				-32,
+				64,
+				32
+			],
+			"to_surface": "m-terrace"
+		},
+		{
+			"from_surface": "w-quay",
+			"height_cm": 96,
+			"id": "jetty-1",
+			"rect_cm": [
+				-128,
+				-416,
+				64,
+				-288
+			],
+			"to_surface": "m-quay"
+		},
+		{
+			"from_surface": "m-terrace",
+			"height_cm": 48,
+			"hop": "log",
+			"id": "stones-2",
+			"rect_cm": [
+				448,
+				-32,
+				640,
+				32
+			],
+			"to_surface": "e-terrace-west"
+		},
+		{
+			"from_surface": "m-quay",
+			"height_cm": 96,
+			"id": "jetty-2",
+			"rect_cm": [
+				448,
+				-416,
+				640,
+				-288
+			],
+			"to_surface": "e-quay"
+		},
+		{
+			"from_surface": "e-terrace-west",
+			"height_cm": 48,
+			"id": "lock-west",
+			"rect_cm": [
+				832,
+				-64,
+				992,
+				64
+			],
+			"to_surface": "lock-chamber"
+		},
+		{
+			"from_surface": "lock-chamber",
+			"height_cm": 48,
+			"id": "lock-east",
+			"rect_cm": [
+				1088,
+				-64,
+				1248,
+				64
+			],
+			"to_surface": "e-terrace-east"
+		},
+		{
+			"from_surface": "e-beach",
+			"height_cm": 0,
+			"id": "slipway",
+			"rect_cm": [
+				1408,
+				288,
+				1600,
+				416
+			],
+			"to_surface": "r-beach"
+		},
+		{
+			"from_surface": "e-terrace-east",
+			"height_cm": 48,
+			"hop": "log",
+			"id": "stones-3",
+			"rect_cm": [
+				1408,
+				-32,
+				1600,
+				32
+			],
+			"to_surface": "r-terrace"
+		},
+		{
+			"from_surface": "e-quay",
+			"height_cm": 96,
+			"id": "jetty-3",
+			"rect_cm": [
+				1408,
+				-416,
+				1600,
+				-288
+			],
+			"to_surface": "r-quay"
+		},
+		{
+			"from_surface": "m-quay",
+			"height_cm": 96,
+			"id": "quay-step",
+			"rect_cm": [
+				96,
+				-544,
+				160,
+				-480
+			],
+			"to_surface": "quay-step"
+		},
+		{
+			"from_surface": "m-quay",
+			"height_cm": 96,
+			"id": "wheel-step",
+			"rect_cm": [
+				224,
+				-544,
+				288,
+				-480
+			],
+			"to_surface": "wheel-step"
+		},
+		{
+			"from_surface": "m-quay",
+			"height_cm": 96,
+			"id": "bollard-step",
+			"rect_cm": [
+				352,
+				-544,
+				416,
+				-480
+			],
+			"to_surface": "bollard-step"
+		},
+		{
+			"from_surface": "m-beach",
+			"height_cm": 0,
+			"id": "towpath",
+			"rect_cm": [
+				256,
+				368,
+				640,
+				448
+			],
+			"to_surface": "e-beach"
+		},
+		{
+			"from_surface": "w-quay",
+			"height_cm": 96,
+			"id": "boom-jetty",
+			"rect_cm": [
+				-896,
+				-416,
+				-512,
+				-288
+			],
+			"to_surface": "mole-quay"
+		},
+		{
+			"from_surface": "w-terrace",
+			"height_cm": 48,
+			"id": "sea-gate-in",
+			"rect_cm": [
+				-672,
+				-64,
+				-512,
+				64
+			],
+			"to_surface": "sea-chamber"
+		},
+		{
+			"from_surface": "sea-chamber",
+			"height_cm": 48,
+			"id": "sea-gate-out",
+			"rect_cm": [
+				-896,
+				-64,
+				-736,
+				64
+			],
+			"to_surface": "mole-terrace"
+		},
+		{
+			"from_surface": "w-beach",
+			"height_cm": 0,
+			"id": "punt-ferry",
+			"rect_cm": [
+				-896,
+				288,
+				-512,
+				416
+			],
+			"to_surface": "mole-beach"
+		},
+		{
+			"from_surface": "w-quay",
+			"height_cm": 96,
+			"id": "quay-catwalk",
+			"rect_cm": [
+				-512,
+				-544,
+				-456,
+				-480
+			],
+			"to_surface": "quay-catwalk"
+		},
+		{
+			"from_surface": "w-terrace",
+			"height_cm": 48,
+			"id": "boom-post",
+			"rect_cm": [
+				-512,
+				-192,
+				-456,
+				-128
+			],
+			"to_surface": "boom-post"
+		},
+		{
+			"from_surface": "w-terrace",
+			"height_cm": 48,
+			"id": "bar-catwalk",
+			"rect_cm": [
+				-440,
+				-192,
+				-384,
+				-128
+			],
+			"to_surface": "bar-catwalk"
+		},
+		{
+			"from_surface": "w-terrace",
+			"height_cm": 48,
+			"id": "gate-catwalk",
+			"rect_cm": [
+				-512,
+				128,
+				-456,
+				192
+			],
+			"to_surface": "gate-catwalk"
+		},
+		{
+			"from_surface": "w-beach",
+			"height_cm": 0,
+			"id": "line-step",
+			"rect_cm": [
+				-368,
+				200,
+				-312,
+				256
+			],
+			"to_surface": "line-step"
+		},
+		{
+			"from_surface": "w-terrace",
+			"height_cm": 48,
+			"id": "gate-post",
+			"rect_cm": [
+				-344,
+				-192,
+				-288,
+				-128
+			],
+			"to_surface": "gate-post"
+		},
+		{
+			"from_surface": "w-beach",
+			"height_cm": 0,
+			"id": "beach-catwalk",
+			"rect_cm": [
+				-476,
+				480,
+				-420,
+				544
+			],
+			"to_surface": "beach-catwalk"
+		},
+		{
+			"from_surface": "w-beach",
+			"height_cm": 0,
+			"id": "punt-post",
+			"rect_cm": [
+				-356,
+				480,
+				-300,
+				544
+			],
+			"to_surface": "punt-post"
+		}
+	],
+	"closing_ticks": 25,
+	"drops": [
+		{
+			"destination_surface": "e-beach",
+			"height_cm": 0,
+			"id": "spout",
+			"rect_cm": [
+				664,
+				268,
+				712,
+				308
+			],
+			"requires_lever": "sluice",
+			"surface_id": "aq-span"
+		}
+	],
+	"id": "turn-of-the-tide",
+	"islands": [
+		{
+			"height_cm": 0,
+			"id": "mole-beach",
+			"rect_cm": [
+				-1152,
+				224,
+				-896,
+				480
+			]
+		},
+		{
+			"height_cm": 48,
+			"id": "mole-terrace",
+			"rect_cm": [
+				-1152,
+				-128,
+				-896,
+				128
+			]
+		},
+		{
+			"height_cm": 96,
+			"id": "mole-quay",
+			"rect_cm": [
+				-1152,
+				-480,
+				-896,
+				-224
+			]
+		},
+		{
+			"height_cm": 48,
+			"id": "sea-chamber",
+			"rect_cm": [
+				-736,
+				-96,
+				-672,
+				96
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "w-beach",
+			"rect_cm": [
+				-512,
+				256,
+				-128,
+				480
+			]
+		},
+		{
+			"height_cm": 48,
+			"id": "w-terrace",
+			"rect_cm": [
+				-512,
+				-128,
+				-128,
+				128
+			]
+		},
+		{
+			"height_cm": 96,
+			"id": "w-quay",
+			"rect_cm": [
+				-512,
+				-480,
+				-128,
+				-224
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "m-beach",
+			"rect_cm": [
+				64,
+				224,
+				256,
+				480
+			]
+		},
+		{
+			"height_cm": 48,
+			"id": "m-terrace",
+			"rect_cm": [
+				64,
+				-128,
+				448,
+				128
+			]
+		},
+		{
+			"height_cm": 96,
+			"id": "m-quay",
+			"rect_cm": [
+				64,
+				-480,
+				448,
+				-224
+			]
+		},
+		{
+			"height_cm": 48,
+			"id": "aq-feeder",
+			"rect_cm": [
+				352,
+				128,
+				416,
+				320
+			]
+		},
+		{
+			"height_cm": 48,
+			"id": "aq-span",
+			"rect_cm": [
+				352,
+				256,
+				736,
+				320
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "e-beach",
+			"rect_cm": [
+				640,
+				224,
+				1408,
+				480
+			]
+		},
+		{
+			"height_cm": 48,
+			"id": "e-terrace-west",
+			"rect_cm": [
+				640,
+				-128,
+				832,
+				128
+			]
+		},
+		{
+			"height_cm": 48,
+			"id": "lock-chamber",
+			"rect_cm": [
+				992,
+				-96,
+				1088,
+				96
+			]
+		},
+		{
+			"height_cm": 48,
+			"id": "e-terrace-east",
+			"rect_cm": [
+				1248,
+				-128,
+				1408,
+				128
+			]
+		},
+		{
+			"height_cm": 96,
+			"id": "e-quay",
+			"rect_cm": [
+				640,
+				-480,
+				1408,
+				-224
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "r-beach",
+			"rect_cm": [
+				1600,
+				224,
+				1984,
+				480
+			]
+		},
+		{
+			"height_cm": 48,
+			"id": "r-terrace",
+			"rect_cm": [
+				1600,
+				-128,
+				1984,
+				128
+			]
+		},
+		{
+			"height_cm": 96,
+			"id": "r-quay",
+			"rect_cm": [
+				1600,
+				-480,
+				1984,
+				-224
+			]
+		}
+	],
+	"premium": false,
+	"props": [],
+	"schema_version": 7,
+	"simulation_version": 19,
+	"stages": [
+		{
+			"ball_pads": [],
+			"controls": [
+				{
+					"height_cm": 96,
+					"id": "tide",
+					"initial": "low",
+					"kind": "selector",
+					"position_cm": [
+						256,
+						-352
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "m-quay",
+					"values": [
+						"low",
+						"half",
+						"high"
+					]
+				},
+				{
+					"height_cm": 0,
+					"id": "winch",
+					"initial": "stowed",
+					"kind": "selector",
+					"position_cm": [
+						1402,
+						284
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "e-beach",
+					"values": [
+						"stowed",
+						"slip"
+					]
+				},
+				{
+					"height_cm": 48,
+					"id": "lock",
+					"initial": "west",
+					"kind": "selector",
+					"position_cm": [
+						1040,
+						48
+					],
+					"radius_cm": 28,
+					"surface_id": "lock-chamber",
+					"values": [
+						"west",
+						"east"
+					]
+				}
+			],
+			"entry_latch_routes": [],
+			"first_player_slot": "p0",
+			"gates": [
+				{
+					"route_id": "w-steps-low"
+				},
+				{
+					"route_id": "w-steps-high"
+				},
+				{
+					"route_id": "mill-steps"
+				},
+				{
+					"route_id": "mill-ladder"
+				},
+				{
+					"route_id": "east-steps"
+				},
+				{
+					"route_id": "boathouse-steps"
+				},
+				{
+					"route_id": "rock-steps-low"
+				},
+				{
+					"route_id": "rock-steps-high"
+				},
+				{
+					"route_id": "sand-1",
+					"when": {
+						"control_id": "tide",
+						"value": "low"
+					}
+				},
+				{
+					"route_id": "stones-1",
+					"when": {
+						"control_id": "tide",
+						"value": "half"
+					}
+				},
+				{
+					"route_id": "jetty-1",
+					"when": {
+						"control_id": "tide",
+						"value": "high"
+					}
+				},
+				{
+					"route_id": "stones-2",
+					"when": {
+						"control_id": "tide",
+						"value": "half"
+					}
+				},
+				{
+					"route_id": "jetty-2",
+					"when": {
+						"control_id": "tide",
+						"value": "high"
+					}
+				},
+				{
+					"route_id": "slipway",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "low"
+							},
+							{
+								"control_id": "winch",
+								"value": "slip"
+							},
+							{
+								"pad_id": "slipway-pad"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "stones-3",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "half"
+							},
+							{
+								"lever_id": "sluice"
+							},
+							{
+								"lever_id": "stone-bar"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "jetty-3",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "high"
+							},
+							{
+								"pad_id": "jetty-pad"
+							},
+							{
+								"lever_id": "gangway"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "lock-west",
+					"when": {
+						"control_id": "lock",
+						"value": "west"
+					}
+				},
+				{
+					"route_id": "lock-east",
+					"when": {
+						"control_id": "lock",
+						"value": "east"
+					}
+				},
+				{
+					"route_id": "wheel-step"
+				},
+				{
+					"route_id": "quay-step"
+				},
+				{
+					"route_id": "bollard-step"
+				}
+			],
+			"goal": {
+				"height_cm": 48,
+				"id": "harbour-bell",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					1746,
+					0
+				],
+				"radius_cm": 60,
+				"surface_id": "r-terrace"
+			},
+			"goal_policy": {
+				"kind": "ring"
+			},
+			"id": "set-the-tide",
+			"kind": "choice_pad",
+			"levers": [
+				{
+					"height_cm": 48,
+					"id": "sluice",
+					"position_cm": [
+						664,
+						108
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "e-terrace-west"
+				},
+				{
+					"height_cm": 96,
+					"id": "gangway",
+					"position_cm": [
+						1396,
+						-466
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "e-quay"
+				},
+				{
+					"height_cm": 48,
+					"id": "stone-bar",
+					"position_cm": [
+						1626,
+						96
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "r-terrace"
+				}
+			],
+			"pressure_pads": [
+				{
+					"height_cm": 0,
+					"id": "slipway-pad",
+					"position_cm": [
+						1340,
+						448
+					],
+					"radius_cm": 20,
+					"surface_id": "e-beach"
+				},
+				{
+					"height_cm": 96,
+					"id": "quay-step-pad",
+					"position_cm": [
+						128,
+						-512
+					],
+					"radius_cm": 20,
+					"surface_id": "quay-step"
+				},
+				{
+					"height_cm": 96,
+					"id": "jetty-pad",
+					"position_cm": [
+						1340,
+						-256
+					],
+					"radius_cm": 20,
+					"surface_id": "e-quay"
+				}
+			],
+			"receiver_action_ticks": 4,
+			"receiver_route_cm": [
+				[
+					1600,
+					-352
+				],
+				[
+					1700,
+					0
+				]
+			],
+			"source_policy": {
+				"branches": [
+					{
+						"id": "low",
+						"pad_id": "slipway-pad",
+						"receiver_action_ticks": 2,
+						"receiver_route_cm": [
+							[
+								384,
+								128
+							],
+							[
+								1600,
+								352
+							],
+							[
+								1700,
+								0
+							]
+						]
+					},
+					{
+						"id": "half",
+						"pad_id": "quay-step-pad",
+						"receiver_action_ticks": 4,
+						"receiver_route_cm": [
+							[
+								992,
+								0
+							],
+							[
+								1040,
+								48
+							],
+							[
+								1700,
+								0
+							]
+						]
+					},
+					{
+						"id": "high",
+						"pad_id": "jetty-pad",
+						"receiver_action_ticks": 4,
+						"receiver_route_cm": [
+							[
+								1600,
+								-352
+							],
+							[
+								1700,
+								0
+							]
+						]
+					}
+				],
+				"kind": "choice_pad"
+			},
+			"turn_cap": 10,
+			"version": 1
+		},
+		{
+			"ball_pads": [],
+			"controls": [
+				{
+					"height_cm": 96,
+					"id": "tide",
+					"initial": "low",
+					"kind": "selector",
+					"position_cm": [
+						256,
+						-352
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "m-quay",
+					"values": [
+						"low",
+						"half",
+						"high"
+					]
+				},
+				{
+					"height_cm": 48,
+					"id": "lock",
+					"initial": "west",
+					"kind": "selector",
+					"position_cm": [
+						1040,
+						48
+					],
+					"radius_cm": 28,
+					"surface_id": "lock-chamber",
+					"values": [
+						"west",
+						"east"
+					]
+				},
+				{
+					"height_cm": 48,
+					"id": "chamber",
+					"initial": "half",
+					"kind": "selector",
+					"position_cm": [
+						-704,
+						-48
+					],
+					"radius_cm": 28,
+					"surface_id": "sea-chamber",
+					"values": [
+						"low",
+						"half",
+						"high"
+					]
+				},
+				{
+					"height_cm": 48,
+					"id": "basin",
+					"initial": "shut",
+					"kind": "selector",
+					"position_cm": [
+						-232,
+						-64
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "w-terrace",
+					"values": [
+						"shut",
+						"low",
+						"half",
+						"high"
+					]
+				}
+			],
+			"entry_latch_routes": [],
+			"first_player_slot": "p1",
+			"gates": [
+				{
+					"route_id": "w-steps-low"
+				},
+				{
+					"route_id": "w-steps-high"
+				},
+				{
+					"route_id": "mill-steps"
+				},
+				{
+					"route_id": "mill-ladder"
+				},
+				{
+					"route_id": "east-steps"
+				},
+				{
+					"route_id": "boathouse-steps"
+				},
+				{
+					"route_id": "rock-steps-low"
+				},
+				{
+					"route_id": "rock-steps-high"
+				},
+				{
+					"route_id": "mole-slip"
+				},
+				{
+					"route_id": "towpath"
+				},
+				{
+					"route_id": "sand-1",
+					"when": {
+						"control_id": "tide",
+						"value": "low"
+					}
+				},
+				{
+					"route_id": "stones-1",
+					"when": {
+						"control_id": "tide",
+						"value": "half"
+					}
+				},
+				{
+					"route_id": "jetty-1",
+					"when": {
+						"control_id": "tide",
+						"value": "high"
+					}
+				},
+				{
+					"route_id": "stones-2",
+					"when": {
+						"control_id": "tide",
+						"value": "half"
+					}
+				},
+				{
+					"route_id": "jetty-2",
+					"when": {
+						"control_id": "tide",
+						"value": "high"
+					}
+				},
+				{
+					"route_id": "lock-west"
+				},
+				{
+					"route_id": "lock-east"
+				},
+				{
+					"route_id": "boom-jetty",
+					"when": {
+						"all": [
+							{
+								"lever_id": "boom-chain"
+							},
+							{
+								"control_id": "basin",
+								"value": "half"
+							},
+							{
+								"control_id": "tide",
+								"value": "high"
+							},
+							{
+								"pad_id": "boom-post-pad"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "mole-steps",
+					"when": {
+						"all": [
+							{
+								"lever_id": "boom-pin"
+							},
+							{
+								"control_id": "basin",
+								"value": "half"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "sea-gate-in",
+					"when": {
+						"all": [
+							{
+								"lever_id": "gate-bar"
+							},
+							{
+								"lever_id": "sea-bar"
+							},
+							{
+								"any": [
+									{
+										"all": [
+											{
+												"control_id": "chamber",
+												"value": "low"
+											},
+											{
+												"control_id": "tide",
+												"value": "low"
+											}
+										]
+									},
+									{
+										"all": [
+											{
+												"control_id": "chamber",
+												"value": "half"
+											},
+											{
+												"control_id": "tide",
+												"value": "half"
+											}
+										]
+									},
+									{
+										"all": [
+											{
+												"control_id": "chamber",
+												"value": "high"
+											},
+											{
+												"control_id": "tide",
+												"value": "high"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				},
+				{
+					"route_id": "sea-gate-out",
+					"when": {
+						"all": [
+							{
+								"lever_id": "sea-key"
+							},
+							{
+								"any": [
+									{
+										"all": [
+											{
+												"control_id": "chamber",
+												"value": "low"
+											},
+											{
+												"control_id": "basin",
+												"value": "low"
+											}
+										]
+									},
+									{
+										"all": [
+											{
+												"control_id": "chamber",
+												"value": "half"
+											},
+											{
+												"control_id": "basin",
+												"value": "half"
+											}
+										]
+									},
+									{
+										"all": [
+											{
+												"control_id": "chamber",
+												"value": "high"
+											},
+											{
+												"control_id": "basin",
+												"value": "high"
+											}
+										]
+									}
+								]
+							}
+						]
+					}
+				},
+				{
+					"route_id": "line-step",
+					"when": {
+						"control_id": "tide",
+						"value": "low"
+					}
+				},
+				{
+					"route_id": "punt-ferry",
+					"when": {
+						"all": [
+							{
+								"lever_id": "punt-chain"
+							},
+							{
+								"lever_id": "punt-line"
+							},
+							{
+								"control_id": "basin",
+								"value": "high"
+							},
+							{
+								"control_id": "tide",
+								"value": "half"
+							},
+							{
+								"pad_id": "punt-post-pad"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "bollard-step",
+					"when": {
+						"control_id": "tide",
+						"value": "half"
+					}
+				},
+				{
+					"route_id": "quay-step",
+					"when": {
+						"control_id": "tide",
+						"value": "low"
+					}
+				},
+				{
+					"route_id": "gate-catwalk",
+					"when": {
+						"any": [
+							{
+								"control_id": "basin",
+								"value": "low"
+							},
+							{
+								"control_id": "basin",
+								"value": "half"
+							},
+							{
+								"control_id": "basin",
+								"value": "high"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "bar-catwalk",
+					"when": {
+						"control_id": "basin",
+						"value": "shut"
+					}
+				},
+				{
+					"route_id": "quay-catwalk",
+					"when": {
+						"control_id": "basin",
+						"value": "shut"
+					}
+				},
+				{
+					"route_id": "beach-catwalk",
+					"when": {
+						"any": [
+							{
+								"control_id": "basin",
+								"value": "shut"
+							},
+							{
+								"control_id": "basin",
+								"value": "low"
+							},
+							{
+								"control_id": "basin",
+								"value": "half"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "boom-post",
+					"when": {
+						"control_id": "basin",
+						"value": "half"
+					}
+				},
+				{
+					"route_id": "gate-post",
+					"when": {
+						"control_id": "basin",
+						"value": "low"
+					}
+				},
+				{
+					"route_id": "punt-post",
+					"when": {
+						"control_id": "basin",
+						"value": "high"
+					}
+				},
+				{
+					"route_id": "slipway",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "low"
+							},
+							{
+								"control_id": "winch",
+								"value": "slip"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "stones-3",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "half"
+							},
+							{
+								"lever_id": "sluice"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "jetty-3",
+					"when": {
+						"control_id": "tide",
+						"value": "high"
+					}
+				},
+				{
+					"route_id": "wheel-step",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "low"
+							},
+							{
+								"control_id": "winch",
+								"value": "slip"
+							},
+							{
+								"lever_id": "sluice"
+							}
+						]
+					}
+				},
+				{
+					"route_id": "quay-step",
+					"when": {
+						"all": [
+							{
+								"control_id": "tide",
+								"value": "half"
+							},
+							{
+								"lever_id": "sluice"
+							}
+						]
+					}
+				}
+			],
+			"goal": {
+				"height_cm": 48,
+				"id": "harbour-lantern",
+				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					-1072,
+					0
+				],
+				"radius_cm": 60,
+				"surface_id": "mole-terrace"
+			},
+			"goal_policy": {
+				"kind": "ring"
+			},
+			"id": "slack-water",
+			"kind": "choice_pad",
+			"levers": [
+				{
+					"height_cm": 96,
+					"id": "boom-chain",
+					"position_cm": [
+						-484,
+						-512
+					],
+					"radius_cm": 28,
+					"surface_id": "quay-catwalk"
+				},
+				{
+					"height_cm": 0,
+					"id": "punt-chain",
+					"position_cm": [
+						-448,
+						512
+					],
+					"radius_cm": 28,
+					"surface_id": "beach-catwalk"
+				},
+				{
+					"height_cm": 48,
+					"id": "gate-bar",
+					"position_cm": [
+						-484,
+						160
+					],
+					"radius_cm": 28,
+					"surface_id": "gate-catwalk"
+				},
+				{
+					"height_cm": 48,
+					"id": "sea-bar",
+					"position_cm": [
+						-412,
+						-160
+					],
+					"radius_cm": 28,
+					"surface_id": "bar-catwalk"
+				},
+				{
+					"height_cm": 0,
+					"id": "punt-line",
+					"position_cm": [
+						-340,
+						228
+					],
+					"radius_cm": 28,
+					"surface_id": "line-step"
+				},
+				{
+					"height_cm": 96,
+					"id": "boom-pin",
+					"position_cm": [
+						-930,
+						-246
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "mole-quay"
+				},
+				{
+					"height_cm": 48,
+					"id": "sea-key",
+					"position_cm": [
+						-935,
+						104
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "mole-terrace"
+				}
+			],
+			"pressure_pads": [
+				{
+					"height_cm": 48,
+					"id": "boom-post-pad",
+					"position_cm": [
+						-484,
+						-160
+					],
+					"radius_cm": 16,
+					"surface_id": "boom-post"
+				},
+				{
+					"height_cm": 48,
+					"id": "gate-post-pad",
+					"position_cm": [
+						-316,
+						-160
+					],
+					"radius_cm": 16,
+					"surface_id": "gate-post"
+				},
+				{
+					"height_cm": 0,
+					"id": "punt-post-pad",
+					"position_cm": [
+						-328,
+						512
+					],
+					"radius_cm": 16,
+					"surface_id": "punt-post"
+				}
+			],
+			"receiver_action_ticks": 14,
+			"receiver_route_cm": [
+				[
+					384,
+					-512
+				],
+				[
+					256,
+					-352
+				],
+				[
+					-512,
+					0
+				],
+				[
+					256,
+					-352
+				],
+				[
+					-704,
+					-48
+				],
+				[
+					-1028,
+					0
+				]
+			],
+			"source_policy": {
+				"branches": [
+					{
+						"id": "boom",
+						"pad_id": "boom-post-pad",
+						"receiver_action_ticks": 26,
+						"receiver_route_cm": [
+							[
+								-484,
+								-512
+							],
+							[
+								256,
+								-352
+							],
+							[
+								-512,
+								-352
+							],
+							[
+								-960,
+								-260
+							],
+							[
+								-1056,
+								-128
+							],
+							[
+								-1028,
+								0
+							]
+						]
+					},
+					{
+						"id": "sea-lock",
+						"pad_id": "gate-post-pad",
+						"receiver_action_ticks": 14,
+						"receiver_route_cm": [
+							[
+								384,
+								-512
+							],
+							[
+								256,
+								-352
+							],
+							[
+								-512,
+								0
+							],
+							[
+								256,
+								-352
+							],
+							[
+								-704,
+								-48
+							],
+							[
+								-1028,
+								0
+							]
+						]
+					},
+					{
+						"id": "punt",
+						"pad_id": "punt-post-pad",
+						"receiver_action_ticks": 10,
+						"receiver_route_cm": [
+							[
+								-340,
+								228
+							],
+							[
+								256,
+								-352
+							],
+							[
+								-512,
+								352
+							],
+							[
+								-896,
+								352
+							],
+							[
+								-1056,
+								128
+							],
+							[
+								-1028,
+								0
+							]
+						]
+					}
+				],
+				"kind": "choice_pad"
+			},
+			"turn_cap": 20,
+			"version": 1
+		}
+	],
+	"stairs": [
+		{
+			"axis": "z",
+			"from_height_cm": 48,
+			"from_surface": "w-terrace",
+			"id": "w-steps-low",
+			"rect_cm": [
+				-224,
+				128,
+				-128,
+				256
+			],
+			"to_height_cm": 0,
+			"to_surface": "w-beach"
+		},
+		{
+			"axis": "z",
+			"from_height_cm": 96,
+			"from_surface": "w-quay",
+			"id": "w-steps-high",
+			"rect_cm": [
+				-224,
+				-224,
+				-128,
+				-128
+			],
+			"to_height_cm": 48,
+			"to_surface": "w-terrace"
+		},
+		{
+			"axis": "z",
+			"from_height_cm": 48,
+			"from_surface": "m-terrace",
+			"id": "mill-steps",
+			"rect_cm": [
+				112,
+				128,
+				208,
+				224
+			],
+			"to_height_cm": 0,
+			"to_surface": "m-beach"
+		},
+		{
+			"axis": "z",
+			"from_height_cm": 96,
+			"from_surface": "m-quay",
+			"id": "mill-ladder",
+			"rect_cm": [
+				112,
+				-224,
+				208,
+				-128
+			],
+			"to_height_cm": 48,
+			"to_surface": "m-terrace"
+		},
+		{
+			"axis": "z",
+			"from_height_cm": 96,
+			"from_surface": "e-quay",
+			"id": "east-steps",
+			"rect_cm": [
+				736,
+				-224,
+				832,
+				-128
+			],
+			"to_height_cm": 48,
+			"to_surface": "e-terrace-west"
+		},
+		{
+			"axis": "z",
+			"from_height_cm": 48,
+			"from_surface": "e-terrace-west",
+			"id": "boathouse-steps",
+			"rect_cm": [
+				704,
+				128,
+				800,
+				224
+			],
+			"to_height_cm": 0,
+			"to_surface": "e-beach"
+		},
+		{
+			"axis": "z",
+			"from_height_cm": 48,
+			"from_surface": "r-terrace",
+			"id": "rock-steps-low",
+			"rect_cm": [
+				1648,
+				128,
+				1744,
+				224
+			],
+			"to_height_cm": 0,
+			"to_surface": "r-beach"
+		},
+		{
+			"axis": "z",
+			"from_height_cm": 96,
+			"from_surface": "r-quay",
+			"id": "rock-steps-high",
+			"rect_cm": [
+				1648,
+				-224,
+				1744,
+				-128
+			],
+			"to_height_cm": 48,
+			"to_surface": "r-terrace"
+		},
+		{
+			"axis": "z",
+			"from_height_cm": 96,
+			"from_surface": "mole-quay",
+			"id": "mole-steps",
+			"rect_cm": [
+				-1104,
+				-224,
+				-1008,
+				-128
+			],
+			"to_height_cm": 48,
+			"to_surface": "mole-terrace"
+		},
+		{
+			"axis": "z",
+			"from_height_cm": 48,
+			"from_surface": "mole-terrace",
+			"id": "mole-slip",
+			"rect_cm": [
+				-1104,
+				128,
+				-1008,
+				224
+			],
+			"to_height_cm": 0,
+			"to_surface": "mole-beach"
+		}
+	],
+	"starts": {
+		"p0": {
+			"height_cm": 0,
+			"position_cm": [
+				-320,
+				288
+			],
+			"surface_id": "w-beach"
+		},
+		"p1": {
+			"height_cm": 0,
+			"position_cm": [
+				-320,
+				416
+			],
+			"surface_id": "w-beach"
+		}
+	},
+	"turn_limits": {
+		"a_ticks": 1800,
+		"b_ticks": 1800
+	},
+	"version": 3
+}

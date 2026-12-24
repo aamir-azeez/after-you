@@ -1,0 +1,456 @@
+{
+	"bridges": [
+		{
+			"from_surface": "foyer",
+			"height_cm": 0,
+			"id": "workshop-entry",
+			"rect_cm": [
+				-192,
+				64,
+				0,
+				160
+			],
+			"to_surface": "workshop"
+		},
+		{
+			"from_surface": "foyer",
+			"height_cm": 0,
+			"id": "workshop-return",
+			"rect_cm": [
+				-192,
+				-160,
+				0,
+				-64
+			],
+			"to_surface": "workshop"
+		},
+		{
+			"from_surface": "workshop",
+			"height_cm": 0,
+			"id": "lower-hall-passage",
+			"rect_cm": [
+				320,
+				-48,
+				512,
+				48
+			],
+			"to_surface": "lower-hall"
+		},
+		{
+			"from_surface": "lower-hall",
+			"height_cm": 0,
+			"id": "sunroom-entry",
+			"rect_cm": [
+				832,
+				-48,
+				1024,
+				48
+			],
+			"to_surface": "sunroom"
+		}
+	],
+	"drops": [
+		{
+			"destination_surface": "lower-hall",
+			"height_cm": 0,
+			"id": "loft-hatch",
+			"rect_cm": [
+				576,
+				-72,
+				640,
+				-8
+			],
+			"requires_lever": "loft-lever",
+			"surface_id": "loft"
+		}
+	],
+	"id": "a-house-for-two",
+	"islands": [
+		{
+			"height_cm": 0,
+			"id": "foyer",
+			"rect_cm": [
+				-640,
+				-256,
+				-192,
+				256
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "workshop",
+			"rect_cm": [
+				0,
+				-256,
+				320,
+				256
+			]
+		},
+		{
+			"height_cm": 160,
+			"id": "loft",
+			"rect_cm": [
+				512,
+				-256,
+				760,
+				0
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "lower-hall",
+			"rect_cm": [
+				512,
+				-256,
+				832,
+				256
+			]
+		},
+		{
+			"height_cm": 0,
+			"id": "sunroom",
+			"rect_cm": [
+				1024,
+				-256,
+				1408,
+				256
+			]
+		}
+	],
+	"obstacles": [
+		{
+			"id": "workshop-bench",
+			"rect_cm": [
+				88,
+				-16,
+				160,
+				80
+			],
+			"surface_id": "workshop"
+		}
+	],
+	"premium": true,
+	"props": [
+		{
+			"id": "house-ball",
+			"kind": "ball",
+			"position_cm": [
+				-448,
+				112
+			],
+			"radius_cm": 20,
+			"surface_id": "foyer"
+		}
+	],
+	"schema_version": 6,
+	"simulation_version": 21,
+	"stages": [
+		{
+			"ball_pads": [
+				{
+					"id": "entry-weight",
+					"position_cm": [
+						-246,
+						112
+					],
+					"prop_id": "house-ball",
+					"radius_cm": 36,
+					"surface_id": "foyer"
+				},
+				{
+					"id": "stair-weight",
+					"position_cm": [
+						270,
+						-165
+					],
+					"prop_id": "house-ball",
+					"radius_cm": 36,
+					"surface_id": "workshop"
+				}
+			],
+			"first_player_slot": "p0",
+			"gates": [
+				{
+					"ball_pad_id": "entry-weight",
+					"lever_id": "",
+					"pad_id": "",
+					"route_id": "workshop-entry"
+				},
+				{
+					"ball_pad_id": "",
+					"lever_id": "workshop-lever",
+					"pad_id": "",
+					"route_id": "workshop-entry"
+				},
+				{
+					"ball_pad_id": "",
+					"lever_id": "workshop-lever",
+					"pad_id": "",
+					"route_id": "workshop-return"
+				},
+				{
+					"ball_pad_id": "stair-weight",
+					"lever_id": "",
+					"pad_id": "workshop-step",
+					"route_id": "loft-stairs"
+				},
+				{
+					"ball_pad_id": "",
+					"lever_id": "stair-top-lever",
+					"pad_id": "",
+					"route_id": "loft-stairs"
+				}
+			],
+			"goal": {
+				"id": "loft-bell",
+				"owner_slot": "p1",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					704,
+					-128
+				],
+				"radius_cm": 60,
+				"surface_id": "loft"
+			},
+			"goal_policy": {
+				"kind": "ring"
+			},
+			"hint_a": "There's more than one way through the workshop.",
+			"hint_b": "Go to the bell in the loft.",
+			"id": "open-the-house",
+			"kind": "weight_switch",
+			"levers": [
+				{
+					"id": "workshop-lever",
+					"position_cm": [
+						16,
+						0
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "workshop"
+				},
+				{
+					"id": "stair-top-lever",
+					"position_cm": [
+						544,
+						-118
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "loft"
+				}
+			],
+			"pressure_pads": [
+				{
+					"id": "workshop-step",
+					"position_cm": [
+						268,
+						-50
+					],
+					"radius_cm": 32,
+					"surface_id": "workshop"
+				}
+			],
+			"receiver_action_ticks": 1,
+			"receiver_route_cm": [
+				[
+					-528,
+					-112
+				],
+				[
+					-528,
+					-192
+				],
+				[
+					-240,
+					-192
+				],
+				[
+					-240,
+					-112
+				],
+				[
+					256,
+					-112
+				],
+				[
+					704,
+					-112
+				],
+				[
+					704,
+					-128
+				]
+			],
+			"source_policy": {
+				"kind": "hold_switch",
+				"minimum_hold_ticks": 15,
+				"pad_id": "workshop-step",
+				"prop_id": "house-ball"
+			},
+			"title": "Open the House",
+			"turn_cap": 10,
+			"version": 1
+		},
+		{
+			"ball_pads": [
+				{
+					"id": "sunroom-weight",
+					"position_cm": [
+						792,
+						30
+					],
+					"prop_id": "house-ball",
+					"radius_cm": 36,
+					"surface_id": "lower-hall"
+				}
+			],
+			"first_player_slot": "p1",
+			"gates": [
+				{
+					"ball_pad_id": "",
+					"lever_id": "",
+					"pad_id": "hall-step",
+					"route_id": "lower-hall-passage"
+				},
+				{
+					"ball_pad_id": "sunroom-weight",
+					"lever_id": "",
+					"pad_id": "",
+					"route_id": "sunroom-entry"
+				}
+			],
+			"goal": {
+				"id": "sunroom-bell",
+				"owner_slot": "p0",
+				"plate": true,
+				"plate_cm": [
+					59,
+					30
+				],
+				"position_cm": [
+					1216,
+					112
+				],
+				"radius_cm": 60,
+				"surface_id": "sunroom"
+			},
+			"goal_policy": {
+				"kind": "ring"
+			},
+			"hint_a": "Look for a way down and retrieve the ball.",
+			"hint_b": "Open the sunroom.",
+			"id": "the-room-below",
+			"kind": "offer_ball",
+			"levers": [
+				{
+					"id": "loft-lever",
+					"position_cm": [
+						688,
+						-36
+					],
+					"radius_cm": 28,
+					"solid": {
+						"radius_cm": 20,
+						"reach_cm": 20
+					},
+					"surface_id": "loft"
+				}
+			],
+			"pressure_pads": [
+				{
+					"id": "hall-step",
+					"position_cm": [
+						570,
+						50
+					],
+					"radius_cm": 32,
+					"surface_id": "lower-hall"
+				}
+			],
+			"receiver_action_ticks": 2,
+			"receiver_route_cm": [
+				[
+					544,
+					0
+				],
+				[
+					688,
+					0
+				],
+				[
+					688,
+					96
+				],
+				[
+					784,
+					96
+				],
+				[
+					784,
+					0
+				],
+				[
+					1216,
+					0
+				],
+				[
+					1216,
+					112
+				]
+			],
+			"source_policy": {
+				"kind": "hold_switch",
+				"minimum_hold_ticks": 15,
+				"pad_id": "hall-step",
+				"prop_id": "house-ball"
+			},
+			"title": "The Room Below",
+			"turn_cap": 10,
+			"version": 1
+		}
+	],
+	"stairs": [
+		{
+			"axis": "x",
+			"from_height_cm": 0,
+			"from_surface": "workshop",
+			"id": "loft-stairs",
+			"rect_cm": [
+				320,
+				-160,
+				512,
+				-64
+			],
+			"to_height_cm": 160,
+			"to_surface": "loft"
+		}
+	],
+	"starts": {
+		"p0": [
+			-528,
+			112
+		],
+		"p1": [
+			-528,
+			-112
+		]
+	},
+	"title": "A House for Two",
+	"turn_limits": {
+		"a_ticks": 2700,
+		"b_ticks": 2700
+	},
+	"version": 2
+}
