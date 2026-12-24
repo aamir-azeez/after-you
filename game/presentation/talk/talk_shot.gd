@@ -17,6 +17,9 @@ const PITCH := 14.0
 const MOMENT_PITCH := 6.0
 ## How far round from the level's own camera a big moment may be seen from (degrees), the first that shows the speaker whole.
 const MOMENT_TURNS := [16.0, 4.0, 32.0, 48.0]
+## Where a speaker is looked at to see whether it is whole: across its face, close enough together that no post fits between
+## two of them, and its two sides lower down. [sideways, up], in shares of how tall it is.
+const LOOKED_AT := [[0.0, 0.64], [0.1, 0.64], [-0.1, 0.64], [0.2, 0.64], [-0.2, 0.64], [0.29, 0.64], [-0.29, 0.64], [0.38, 0.62], [-0.38, 0.62], [0.27, 0.25], [-0.27, 0.25]]
 ## A pip or a character turns its face at most this far from the camera's side.
 const TURN := deg_to_rad(62.0)
 const TURN_CLOSE := deg_to_rad(26.0)
@@ -146,10 +149,10 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 ## How much of a speaker at `at` something else covers, seen from `eye`: a few points of it, each covered or not. It stops
 ## counting at `enough`.
 func _hidden(pieces: Array, speaking: Array, at: Vector3, tall: float, yaw: float, eye: Vector3, enough: float) -> float:
-	var right := Vector3(cos(yaw), 0, -sin(yaw)) * tall * 0.38
+	var right := Vector3(cos(yaw), 0, -sin(yaw)) * tall
 	var hidden := 0.0
-	for point: Vector3 in [Vector3(0, tall * 0.68, 0), Vector3(0, tall * 0.62, 0) + right, Vector3(0, tall * 0.62, 0) - right, Vector3(0, tall * 0.25, 0) + right * 0.7, Vector3(0, tall * 0.25, 0) - right * 0.7]:
-		var to := at + point
+	for point: Array in LOOKED_AT:
+		var to := at + right * float(point[0]) + Vector3(0, tall * float(point[1]), 0)
 		var covered := Stock.between(pieces, eye, to)
 		for id: String in _figures:
 			if id in speaking or covered or not is_instance_valid(_figures[id]): continue
