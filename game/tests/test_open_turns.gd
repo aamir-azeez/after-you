@@ -1012,6 +1012,18 @@ func _early_first_turn() -> void:
 	var two := Simulation.new()
 	_check(two.reset(level, STAGE, start, early, "b"), "The next turn plays over it (%s)" % two.error)
 	_check(two.snapshot().objective_display.is_empty() and Registry.stage_presentation(TIDE, level.stages[0]).get("hint_b") == "", "Open turns show no Bell card and no bell hint")
+	var controls := ChapterControls.new()
+	root.add_child(controls)
+	for key: String in ["conservatory@2", "long-way-home@3", TIDE]:
+		var chapter := Registry.definition(key)
+		var second := Simulation.new()
+		second.reset(chapter, chapter.stages[0].id, Registry.initial_checkpoint(key), {}, "a")
+		second.role = "b"
+		for entry: Dictionary in chapter.stages:
+			second.stage = second.stage_by_id(chapter, entry.id)
+			controls.update_state("", 30.0, second.snapshot(), true)
+			_check(not controls.objective_panel.visible, "A second turn shows no goal card (%s, %s): %s" % [key, entry.id, controls.objective_panel.label.text])
+	controls.free()
 	while int(two.tick) < int(early.duration_ticks): two.step({})
 	two.pass_turn()
 	var pass_two: Dictionary = _json(two.export_recording())

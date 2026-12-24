@@ -1,7 +1,8 @@
 import { env, exports } from "cloudflare:workers";
 import { reset, evictDurableObject } from "cloudflare:test";
 import { runInDurableObject } from "./room-objects";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi, onTestFinished } from "vitest";
+import { realIdentityLimiter } from "./open-identity";
 import { entitlement } from "../src/entitlement";
 import worker from "../src/index";
 import { LEVEL_IDS, randomToken, type Recording, type RoomSnapshot } from "../src/protocol";
@@ -356,16 +357,19 @@ describe("native client HTTP contract in Workers runtime", () => {
   it("blocks bootstrap abuse with a bounded rate limiter", async () => {
     // The real limiter uses wall-clock minute buckets in a separate Worker.
     // If a batch straddles a reset, retry with a fresh key; never relax the limit.
+    const open = env.IDENTITY_LIMITER;
+    onTestFinished(() => { env.IDENTITY_LIMITER = open; });
+    env.IDENTITY_LIMITER = realIdentityLimiter;
     for (let attempt = 0; attempt < 2; attempt++) {
       const startedWindow = Math.floor(Date.now() / 60_000);
       const responses: Response[] = [];
-      for (let count = 0; count < 22; count++) {
+      for (let count = 0; count < 12; count++) {
         responses.push(await exports.default.fetch(new Request("https://after-you.test/v1/identity", {
           method: "POST", headers: { "Content-Type": "application/json", "CF-Connecting-IP": `203.0.113.${12 + attempt}` }, body: "{}"
         })));
       }
       if (Math.floor(Date.now() / 60_000) !== startedWindow) continue;
-      expect(responses.map(response => response.status)).toEqual([...Array(20).fill(201), 429, 429]);
+      expect(responses.map(response => response.status)).toEqual([...Array(10).fill(201), 429, 429]);
       expect(responses.slice(-2).map(response => response.headers.get("Retry-After"))).toEqual(["60", "60"]);
       return;
     }
