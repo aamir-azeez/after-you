@@ -39,7 +39,8 @@ func show_stage(stage: Dictionary) -> void:
 	_springs.clear()
 	_solid_props.clear()
 	_whole = {}
-	_end_opening()
+	_opening = false
+	_free_cover()
 	await super.show_stage(stage)
 	_build_sky()
 	_build_rocks()
@@ -260,6 +261,10 @@ func end_glance() -> void:
 
 func _end_opening() -> void:
 	_opening = false
+	if _cover != null and _follow_size > super._scroll_size() * 1.15: return
+	_free_cover()
+
+func _free_cover() -> void:
 	if _cover != null and is_instance_valid(_cover.root): _cover.root.queue_free()
 	_cover = null
 
@@ -275,12 +280,11 @@ func _scroll_done_size() -> float: return float(_whole_view().size)
 
 func _advance_camera(delta: float) -> void:
 	super._advance_camera(delta)
-	if _opening and _glance_left <= 0.0: _end_opening()
+	# The turned page stays until the view has left it.
+	if (_opening or _cover != null) and _glance_left <= 0.0: _end_opening()
 
 func _advance_sights(delta: float) -> void:
-	if _cover != null and not _cover.turn_on(delta):
-		_cover.root.queue_free()
-		_cover = null
+	if _cover != null: _cover.turn_on(delta)
 	if _sights.is_empty(): return
 	var pips := PackedVector3Array()
 	for actor: SpiritVisual in actors.values():

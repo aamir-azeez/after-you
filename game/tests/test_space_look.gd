@@ -108,8 +108,8 @@ func _check_sets() -> void:
 	for slot in range(1, 13):
 		var held := Sets.of("%02d_" % slot + "any")
 		if held == null: continue
-		var names := Models.parts(held.MODEL)
-		_check(not names.is_empty(), "Set %02d has its model" % slot)
+		# A set all cut out of paper has no model file.
+		_check(str(held.MODEL).is_empty() or not Models.parts(held.MODEL).is_empty(), "Set %02d has its model" % slot)
 		for kind: String in held.KINDS:
 			_check(kind.begins_with("%02d_" % slot) and Sets.of(kind) == held, "%s is named for its slot" % kind)
 			var prop := Props.build({"kind": kind, "at": [0, 0]}, _root, 0.0, true)

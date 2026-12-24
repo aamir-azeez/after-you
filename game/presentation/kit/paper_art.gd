@@ -28,15 +28,15 @@ static func build(name: String, tint: Color, across: bool, parent: Node3D) -> No
 static func shapes(name: String, tint: Color) -> Array:
 	if name.begins_with("croc_"): return LazyScripts.fetch("res://presentation/kit/paper_croc.gd").part(name)
 	match name:
-		# Seen far off: teeth standing in a row like hills, and a cloud.
-		"tooth_hills":
-			var row: Array = []
-			for index in range(9):
-				var x := -4.0 + float(index)
-				var up := [1.0, 1.45, 1.2, 1.7, 1.3, 1.05, 1.55, 1.25, 1.6][index] as float
-				row.append([tint, Paper.points([x - 0.62, -0.4, x + 0.62, -0.4, x + 0.60, up - 0.30, x + 0.42, up - 0.04, x + 0.22, up, x, up - 0.12, x - 0.22, up, x - 0.42, up - 0.04, x - 0.60, up - 0.30])])
-				row.append([tint.lightened(0.35), Paper.points([x - 0.44, up * 0.35, x - 0.32, up * 0.35, x - 0.30, up - 0.38, x - 0.42, up - 0.42]), true])
-			return row
+		# Seen far off: false teeth, open.
+		"dentures":
+			var set: Array = []
+			for side: float in [-1.0, 1.0]:
+				set.append([tint, Paper.points([-1.5, side * 0.42, 1.5, side * 0.42, 1.55, side * 0.75, 1.2, side * 1.12, 0.6, side * 1.28, -0.6, side * 1.28, -1.2, side * 1.12, -1.55, side * 0.75] if side > 0.0 else [-1.55, -0.75, -1.2, -1.12, -0.6, -1.28, 0.6, -1.28, 1.2, -1.12, 1.55, -0.75, 1.5, -0.42, -1.5, -0.42])])
+				for index in range(6):
+					var x := -1.2 + 0.48 * float(index)
+					set.append([Color("fffaf0"), Paper.points([x - 0.21, side * 0.70, x - 0.20, side * 0.28, x - 0.10, side * 0.18, x + 0.10, side * 0.18, x + 0.20, side * 0.28, x + 0.21, side * 0.70, x, side * 0.80])])
+			return set
 		"cloud": return [[tint, Paper.oval(-0.42, 0.20, 0.34, 0.20)], [tint, Paper.oval(0.44, 0.20, 0.36, 0.20)], [tint, Paper.oval(-0.02, 0.32, 0.42, 0.32)], [tint, Paper.card(-0.74, 0.0, 0.78, 0.26, 0.12)]]
 		"lolly_stick": return [[CREAM, Paper.card(-0.035, -0.02, 0.035, 0.95, 0.02)]]
 		"lolly_head":

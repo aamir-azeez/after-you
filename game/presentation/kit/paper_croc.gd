@@ -92,7 +92,7 @@ func _make(spec: Dictionary, parent: Node3D) -> void:
 		_new_tooth.visible = false
 	_teddy = _node(_all, "Teddy", Vector3.ZERO)
 	_layer(_teddy, 0.46, _arms())
-	for part: Node3D in [_top, _all]:
+	for part: Node3D in [_pupils[0], _pupils[1], _teddy, _top, _all]:
 		var slot := ShaderMaterial.new()
 		slot.shader = SLOT
 		_slots.append(slot)
@@ -260,11 +260,15 @@ func _pose() -> void:
 	var jolt := sin(_flinch / FLINCH * PI * 3.0) * (1.0 - _flinch / FLINCH)
 	_all.position = Vector3(0, -(1.0 - float(_now.stand)) * DEEP - absf(jolt) * 0.06, 0)
 	_top.position.y = LIFT * float(_now.open)
-	_slots[1].set_shader_parameter("height", _all.position.y - FOOT)
-	_slots[0].set_shader_parameter("height", _all.position.y + _top.position.y - FOOT)
 	_top.rotation.z = jolt * 0.012
 	var hide := smoothstep(0.0, 1.0, _shy)
-	_teddy.position = Vector3(-1.32 * hide, jolt * 0.05 + (2.35 + LIFT * float(_now.open)) * hide, 0.0)
+	_teddy.position = Vector3(-1.32 * hide, jolt * 0.05 + (2.7 + LIFT * float(_now.open)) * hide, 0.0)
+	# What is still under the page he comes up through is not drawn, however far each part has moved.
+	var up := _all.position.y - FOOT
+	for index in range(2): _slots[index].set_shader_parameter("height", up + _top.position.y + _pupils[index].position.y)
+	_slots[2].set_shader_parameter("height", up + _teddy.position.y)
+	_slots[3].set_shader_parameter("height", up + _top.position.y)
+	_slots[4].set_shader_parameter("height", up)
 
 ## Every node that moves, for the static fold to keep.
 func moving_parts() -> Array[Node]:

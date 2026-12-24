@@ -16,6 +16,6 @@ const KINDS := {
 	"03_tooth": {"half": Vector3(0.20, 0.20, 0.42), "solid": [], "item": {"material": "wood", "foot": [0.26, 0.26]}, "parts": [{"paper": "loose_tooth", "across": true}]},
 	"03_rinse_cup": {"half": Vector3(0.32, 0.32, 1.3), "solid": [], "goal": {"back": 0.8, "sign": 1.75}, "parts": [{"paper": "brush_a", "size": 1.45, "at": [-0.09, 0.14, -0.03]}, {"paper": "brush_b", "size": 1.45, "at": [0.10, 0.14, 0.03]}, {"paper": "cup", "size": 1.45, "across": true}]},
 	# Far off behind it all.
-	"03_tooth_hills": {"half": Vector3(4.7, 0.1, 1.8), "tint": "paper", "solid": [], "parts": [{"paper": "tooth_hills"}]},
+	"03_dentures": {"half": Vector3(1.62, 0.1, 2.7), "tint": "paper", "solid": [], "parts": [{"paper": "dentures", "at": [0, 1.3, 0]}]},
 	"03_cloud": {"half": Vector3(0.85, 0.1, 0.7), "tint": "paper", "solid": [], "parts": [{"paper": "cloud"}]},
 }

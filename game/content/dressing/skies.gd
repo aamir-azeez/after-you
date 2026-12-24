@@ -21,8 +21,8 @@ const SKIES := {
 		"sky": {"high": "9fd8c4", "middle": "bfe8d6", "low": "e4f6e8", "at": 0.05, "stars": "ffffff", "star_share": 0.0, "star_light": 0.0, "glow": "f4fbe9", "glow_at": [0.1, -0.1, 0.9, 0.5]},
 		"haze": "bfe8d6", "key": "fff6e2", "shade": "8fc4b4",
 		"far": [
-			{"kind": "03_tooth_hills", "at": [-0.25, 0.36], "size": 0.30, "share": 0.02, "haze": 0.74, "color": "8fd0b9"},
-			{"kind": "03_tooth_hills", "at": [0.55, 0.27], "size": 0.26, "share": 0.05, "haze": 0.58, "color": "f7c3c4"},
+			{"kind": "03_dentures", "at": [0.78, 0.24], "size": 0.34, "share": 0.05, "haze": 0.55, "color": "f2a0a8", "rock": 5.0, "bob": 0.012, "tilt": [0, -18, 10]},
+			{"kind": "03_dentures", "at": [-0.86, -0.20], "size": 0.20, "share": 0.09, "haze": 0.42, "color": "f2a0a8", "rock": 7.0, "bob": 0.010, "tilt": [0, 16, -14]},
 			{"kind": "03_cloud", "at": [-0.70, 0.40], "size": 0.11, "share": 0.06, "haze": 0.12, "color": "fffaf0", "drift": 0.006, "bob": 0.006},
 			{"kind": "03_cloud", "at": [0.62, 0.45], "size": 0.08, "share": 0.05, "haze": 0.25, "color": "fffaf0", "drift": 0.004, "bob": 0.005},
 			{"kind": "03_cloud", "at": [0.10, -0.42], "size": 0.13, "share": 0.09, "haze": 0.15, "color": "fffaf0", "drift": -0.008, "bob": 0.008}]},

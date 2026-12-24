@@ -16,7 +16,6 @@ const OVER := 1.35
 var root: Node3D
 var _sheet: Node3D
 var _calm := 0.0
-var _turning := false
 var _age := 0.0
 
 ## `spec`: "at" [x, height, z] m (the middle of its fold), "size", "part" (kit/paper_art.gd).
@@ -32,7 +31,6 @@ static func build(spec: Dictionary, parent: Node3D) -> RefCounted:
 static func turn(rect: Rect2, height: float, color: Color, parent: Node3D) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/paper_page.gd").new()
 	piece._make(Vector3(rect.position.x, height, rect.get_center().y), parent)
-	piece._turning = true
 	var half := rect.size.y * 0.5
 	var big := minf(rect.size.x, rect.size.y) * 1.25
 	var tooth := PackedVector2Array()
@@ -59,9 +57,8 @@ func advance(delta: float, clock: float, pips: PackedVector3Array, still: bool) 
 	_calm = move_toward(_calm, 0.0 if near else 1.0, delta * 2.0)
 	_sheet.rotation.x = -BREATH * _calm * (0.5 + 0.5 * sin(clock * 1.1))
 
-## Moves a turning page on; false once it is off the stage.
-func turn_on(delta: float) -> bool:
+## Moves a turning page on.
+func turn_on(delta: float) -> void:
 	_age += delta
 	var share := clampf((_age - REST) / OVER, 0.0, 1.0)
 	_sheet.rotation.z = PI * Motion.ease("inout", share)
-	return share < 1.0
