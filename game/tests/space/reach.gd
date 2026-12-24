@@ -17,6 +17,9 @@ const LONGEST := 260
 static func reach(sim: RefCounted, slot: String, grid: int = 90, jumps: int = 8, habits: Array = HABITS.slice(0, 3), boost: bool = false) -> Dictionary:
 	var started := Time.get_ticks_msec()
 	var first: Dictionary = sim._players[slot].duplicate(true)
+	# Where it gets to by itself, its friend out of its way.
+	var bonks: bool = sim._bonks
+	sim._bonks = false
 	var seen: Dictionary = {_cell(first, grid): true}
 	var waiting: Array = [first]
 	var surfaces: Dictionary = {str(first.surface_id): 1}
@@ -38,6 +41,7 @@ static func reach(sim: RefCounted, slot: String, grid: int = 90, jumps: int = 8,
 			surfaces[str(end.surface_id)] = int(surfaces.get(str(end.surface_id), 0)) + 1
 			waiting.append(end)
 	sim._players[slot] = first
+	sim._bonks = bonks
 	sim.finished = false
 	return {"surfaces": surfaces, "cells": seen.size(), "flights": flights, "ms": Time.get_ticks_msec() - started}
 
@@ -130,7 +134,7 @@ static func _play(sim: RefCounted, slot: String, from: Dictionary, way: Vector2i
 		var push: int = habit[mini(tick / third, 2)]
 		var frame := {"x": way.x * push, "z": way.y * push, "action": false}
 		if jump and tick == 0: frame[LowGravity.PRESS] = true
-		var was := LowGravity.heights(sim)
+		var was := LowGravity.places(sim)
 		LowGravity.move(sim, frame, slot)
 		LowGravity.settle(sim, slot, was)
 		if not sim._drowned.is_empty():

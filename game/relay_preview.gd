@@ -2494,6 +2494,7 @@ func _name_lever_action(display: Dictionary) -> Dictionary:
 func _request_jump() -> void:
 	if not running or backgrounded or mode != "play" or ability_turn.throw_aiming() or _standing_still(): return
 	if sim.holds_item(sim.active_slot): _toast(PlayerCopy.JUMP_HANDS_FULL)
+	elif LowGravity.jump_late(sim, sim.active_slot): _toast(PlayerCopy.JUMP_NO_TIME)
 	else: jump_pressed = true
 
 func _request_action() -> void:
@@ -2523,6 +2524,9 @@ func _persist_draft(after_retry: String = "play", periodic: bool = false) -> boo
 func _finish() -> void:
 	# Greyed while a throw is aimed: the aim always ends in its throw first.
 	if mode == "play" and ability_turn.throw_aiming(): return
+	if mode == "play" and bool(sim.snapshot().get("lands_first", false)):
+		_toast(PlayerCopy.JOURNEY_IN_FLIGHT)
+		return
 	if mode == "play" and sim.has_method("can_end_early") and sim.can_end_early():
 		_end_turn_early()
 		return
