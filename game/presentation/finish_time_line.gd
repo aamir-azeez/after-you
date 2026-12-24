@@ -7,7 +7,8 @@ extends RefCounted
 ## room_run, compared by Runs.earlier_best), and only the time while offline. A
 ## duel's room has its time on the duel's own result page.
 ## A solo card shows a kept stage's or the whole chapter's time, compared with the
-## best on this phone (services/solo_bests.gd). No request is made.
+## best on this phone (services/solo_bests.gd). The lobby between turns shows the
+## time of the stage being played (so_far). No request is made.
 const BoardStatus = preload("res://services/board_status.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const Connectivity = preload("res://services/connectivity.gd")
@@ -28,6 +29,24 @@ static func build(snapshot: Dictionary, chapter_key: String) -> Control:
 	if run.is_empty(): return null
 	var earlier := 0 if bool(run.assisted) or not Connectivity.shared().online() else Runs.earlier_best(owner, run)
 	return _line(int(run.ticks), earlier)
+
+## The lobby's line between turns: the turns kept so far in the stage being
+## played. A friend room on a stage nobody has played yet shows the stage just
+## closed (solo's stage card has that already). Null in a duel and with nothing
+## played.
+static func so_far(journey: RefCounted, online: bool) -> Control:
+	if online and (not journey.has_method("snapshot") or journey.snapshot().get("duel") == true): return null
+	var turns: Array = journey.memory_chain()
+	var prior: Dictionary = journey.prior_recording()
+	if prior.is_empty():
+		var closed := Runs.stage_time(journey.full_checkpoint()) if online else {}
+		return null if closed.is_empty() else _line(int(closed.ticks), 0)
+	turns.append(prior)
+	var time := Runs.turns_time(turns)
+	if time.is_empty(): return null
+	var line := Kit.text(PlayerCopy.STAGE_SO_FAR % Runs.time_text(int(time.ticks)), 22, UiTokens.CREAM, true)
+	line.name = "StageTime"
+	return line
 
 ## A solo card's line: the newest stage a solo journal kept, or (`whole`) the finished chapter.
 ## Null when there is no time to show.

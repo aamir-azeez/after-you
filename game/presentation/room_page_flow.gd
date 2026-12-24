@@ -41,7 +41,7 @@ func ready_card() -> void:
 	var joined: bool = host.online_session != null and host.journey.snapshot().get("guest_id") != null
 	if invited and not joined:
 		body += "\n\nInvitation: " + ShareCodes.display(ShareCodes.ROOM, host.online_session.invitation_code())
-	var title: String = host.hard_flow.heading(host._turn_title(int(host.checkpoint.stage_index), host.role))
+	var title: String = host.hard_flow.heading(host._turn_title(host.role))
 	var compact: bool = host._room_panel_fits()
 	var facts := room_facts()
 	# A friend's start over request leads the page (redo_flow.gd): its rows follow.
@@ -83,6 +83,7 @@ func waiting_card(room: Dictionary, heading: String, subline: String, whose: Str
 	if chip != null: card.move_child(chip, 0)
 	RoomPageBuilder.waiting_lines(card, subline, whose, notices)
 	_add_turn_line(card)
+	host._add_stage_time(card)
 	if saved: host._add_pollen_line(card)
 	host._set_room_state("waiting_card")
 	var facts := room_facts()
@@ -112,6 +113,7 @@ func _waiting_panel(room: Dictionary, heading: String, subline: String, whose: S
 		top.add_child(title)
 	RoomPageBuilder.waiting_lines(top, subline if partner_present or not saved else "", whose, notices)
 	_add_turn_line(top)
+	host._add_stage_time(top)
 	if saved: host._add_pollen_line(top)
 	add_room_actions(top, host._room_state, "status", facts)
 	add_panel_actions(card, facts)
@@ -142,12 +144,14 @@ func turn_news() -> Dictionary:
 ## centred card. On the panel a divider follows (add_panel_actions); with
 ## no news the empty group goes, and nothing stands above the first row.
 func add_news(parent: VBoxContainer, news: Dictionary, card: bool = false) -> void:
+	var before := parent.get_child_count()
 	if news.is_empty():
+		host._add_stage_time(parent)
 		if not card and parent.get_child_count() == 0:
 			parent.get_parent().remove_child(parent)
 			parent.queue_free()
+		elif card: _move_to_top(parent, before)
 		return
-	var before := parent.get_child_count()
 	var heading: Label = host._label(str(news.heading), 30)
 	heading.name = "TurnNewsHeading"
 	heading.add_theme_font_override("font", host.title_font)
@@ -157,7 +161,11 @@ func add_news(parent: VBoxContainer, news: Dictionary, card: bool = false) -> vo
 	# The stage just kept is the stage cleared card: under stage pay it shows the stage's Pollen, whoever closed it.
 	if news.get("pollen", true): host._add_pollen_line(parent, host._stage_result() if str(news.heading) == str(host.chapter.checkpoint_title) else {})
 	if host.online_session == null and str(news.heading) == str(host.chapter.checkpoint_title): host._add_finish_time(parent, false)
-	if not card: return
+	host._add_stage_time(parent)
+	if card: _move_to_top(parent, before)
+
+## Moves what was added after the first `before` children up to lead a centred card.
+func _move_to_top(parent: Container, before: int) -> void:
 	for index in range(parent.get_child_count() - before): parent.move_child(parent.get_child(before + index), index)
 
 func ordinary_card(title: String, hint: String) -> VBoxContainer:
@@ -253,6 +261,7 @@ func _add_turn_line(card: Control) -> void:
 	var chip := TurnLine.new(24, bool(host.settings.get("reduced_motion", false)))
 	chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	chip.friend_id = host._partner_id(room)
+	chip.name_width = 220.0
 	chip.show_line(open, host._turn_line_name(room))
 	line.visible = false
 	line.get_parent().add_child(chip)

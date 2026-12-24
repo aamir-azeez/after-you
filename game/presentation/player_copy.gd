@@ -1294,6 +1294,8 @@ const LEADERBOARD_GOLD_LEAF := "Gold leaf"
 const LEADERBOARD_YOUR_BEST := "Your best"
 ## Beside the time on a finished friend room's card when it beat the earlier best.
 const FINISH_NEW_BEST := "New best"
+## The lobby's time for the stage being played, between turns.
+const STAGE_SO_FAR := "So far %s"
 const LEADERBOARD_BACK := "Back"
 const LEADERBOARD_CHAPTERS := "Chapters"
 ## The board's column headings.
@@ -2352,7 +2354,7 @@ const BEAM_FIELD_040A3B136A0E := "Active overrides must be a bounded object."
 const BEAM_FIELD_9D3F80045721 := "Overrides must be based on existing optical IDs."
 # Additional source scan; review surrounding UI flow
 const BEAM_FIELD_2BA97C2AA40E := "Unsupported active property of this optical entity."
-# Shared action buttons — record action; tooltip
+# Shared action buttons — play action; tooltip
 const ACTION_BUTTONS_720AD17C8CC7 := "Begin making a recording of this turn."
 # Shared action buttons — resume action; tooltip
 const ACTION_BUTTONS_B35F6908BD12 := "Pick up where you left off."

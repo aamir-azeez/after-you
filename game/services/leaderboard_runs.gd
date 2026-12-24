@@ -98,7 +98,10 @@ static func stage_time(checkpoint: Dictionary, hashes: Array = []) -> Dictionary
 	var proof: Variant = checkpoint.get("proof")
 	if not proof is Dictionary: return {}
 	# Every turn of the stage: a and b, or every open turn (core/physical/open_turns.gd).
-	var turns := OpenTurns.proof_turns(proof)
+	return turns_time(OpenTurns.proof_turns(proof), hashes)
+
+## {ticks, assisted} of one stage's turns in play order, or {}.
+static func turns_time(turns: Array, hashes: Array = []) -> Dictionary:
 	if turns.is_empty(): return {}
 	var ticks := 0
 	var assisted := false
