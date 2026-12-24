@@ -1045,11 +1045,16 @@ func open_world(id: String) -> void:
 		if state == "worlds": _shut(covers.get(SPACE) as Control)
 		else: _show(SPACE)
 
-## Space's pages stay shut from the worlds page: the cover only gives a little shake.
+## Space's pages stay shut from the worlds page: the cover only gives a little shake,
+## or with Reduce motion dims for a moment, so the tap is never silent.
 func _shut(cover: Control) -> void:
-	if cover == null or reduced_motion: return
+	if cover == null: return
 	cover.pivot_offset = cover.size * 0.5
 	var shake := create_tween()
+	if reduced_motion:
+		cover.modulate = Color(0.72, 0.72, 0.72)
+		shake.tween_property(cover, "modulate", Color.WHITE, 0.35)
+		return
 	for step: float in [0.012, -0.01, 0.006, 0.0]: shake.tween_property(cover, "rotation", step, 0.07)
 
 func _build_space() -> void:
