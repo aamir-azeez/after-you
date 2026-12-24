@@ -42,6 +42,8 @@ var _things: Array[Dictionary] = []
 var _shown: Array = []
 ## The camera's pan as the stage began.
 var _from: Variant = null
+## How long the landmark has been flying off to the left (screen heights at first, then faster): a last scene brings it near.
+var gone := 0.0
 
 ## Stands up what `vista` and the dressing's `far` name for `stage`; again only when that changes.
 func dress(vista: String, far: Dictionary, stage: String, detailed: bool) -> void:
@@ -152,6 +154,7 @@ func advance(clock: float, camera: Camera3D) -> void:
 		var slid: Vector2 = (pan - _from) * float(spec.get("share", 0.05))
 		if spec.get("landmark", false): slid = Vector2(HOLD * tanh(slid.x / HOLD), HOLD * tanh(slid.y / HOLD))
 		var at := Vector2(float(spec.at[0]), float(spec.at[1])) - slid
+		if spec.get("landmark", false) and gone > 0.0: at += Vector2(-1.0, 0.22) * gone * gone
 		at.y += float(spec.get("bob", 0.0)) * sin(clock * 0.5 + phase)
 		if spec.has("real"):
 			var off := Vector3(spec.real.at[0], spec.real.at[1], spec.real.at[2]) - middle

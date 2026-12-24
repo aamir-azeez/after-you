@@ -39,6 +39,7 @@ const Deck = preload("res://presentation/kit/pieces/deck.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Raft = preload("res://presentation/kit/pieces/raft.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Swings = preload("res://core/physical/swings.gd")
 const Lift = preload("res://presentation/kit/pieces/lift.gd")
 const RopeLadder = preload("res://presentation/kit/pieces/rope_ladder.gd")
@@ -219,6 +220,10 @@ func build(lantern_spots: Dictionary) -> void:
 			var shores: Array[Vector2] = []
 			for stop: Dictionary in stops: shores.append(_shore(stop))
 			entry.piece = Raft.build(_world._piece_style("raft", str(platform.id)), centres, rect.size, _world.terrain, wheels, shores)
+			if platform.has("pace_cm"): entry.piece.rate = float(platform.pace_cm) / 100.0
+			# A set's car on wheels: the signal that sends it shows its link, and a letter where it stops would lie on thin air.
+			if Sets.row(entry.piece.style).has("lift"):
+				for stop: String in entry.stops: _world.pair_tags.skip("", stop)
 			# A wheel the raft's own rope winds onto is that rope's link to every stop (shown_links).
 			for index: int in entry.piece.wound:
 				for stop: String in entry.stops: _shown.append([wheel_ids[index], stop])
@@ -464,6 +469,10 @@ func advance_cover(delta: float, seconds: float) -> void:
 func set_quality(quality: String) -> void:
 	if cover != null: cover.set_quality(quality)
 ## Every node that moves or changes after the build, kept whole by the static fold.
+## Every platform as built: {"id", "stops", "piece", ...}.
+func platforms() -> Array:
+	return _platforms
+
 ## The drawn model of each lift's and raft's stops, by stop id (its piece's roots),
 ## for the control links' sockets (island_world link_models).
 func models() -> Dictionary:

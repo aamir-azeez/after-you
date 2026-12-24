@@ -3,6 +3,7 @@ extends SceneTree
 ## replays exactly, everything solid is stood on where it is drawn, and no jump skips a crossing or reaches the goal alone
 ## (tests/space/reach.gd). SPACE_LEVEL=3 in the environment checks slot 3 only.
 const Space = preload("res://content/space/levels.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Kit = preload("res://content/space/kit.gd")
 const Sets = preload("res://content/space/sets.gd")
 const Registry = preload("res://services/chapter_registry.gd")

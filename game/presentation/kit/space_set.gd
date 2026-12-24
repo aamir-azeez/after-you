@@ -11,6 +11,9 @@ const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Sets = preload("res://content/space/sets.gd")
 const BITS := "res://assets/models/space_bits.glb"
+## Metas of a part its piece turns (a row's "works", kit/pieces/set_works.gd) and of where it rests.
+const WORKS := "set_works"
+const WORKS_REST := "set_works_rest"
 
 const LAMP := {"color": Color("ffe3a0"), "glow": Color("f2a94e"), "energy": 0.9}
 ## Every slot of the space models (space_bits.glb, space_far.glb) and its usual colour.
@@ -108,7 +111,7 @@ static func _part(model: String, root: Node3D, entry: Dictionary, colors: Dictio
 	if entry.has("paper"): return _placed(PaperArt.build(str(entry.paper), colors.get("paper", Color("e8705c")), entry.has("across"), root), entry, how, s, salt)
 	# A part that moves is one painted mesh; one with a glow or under glass keeps its own look, so it stays a still part in a node of its own.
 	var glows := entry.has("glass") or Models.slots(model, str(entry.part)).any(func(slot: String) -> bool: return colors[slot] is Dictionary)
-	var node: Node3D = Models.still(model, str(entry.part), colors, root) if glows or not (own_node or not how.is_empty()) else Models.moving(model, str(entry.part), colors, root)
+	var node: Node3D = Models.still(model, str(entry.part), colors, root) if glows or not (own_node or entry.has("works") or not how.is_empty()) else Models.moving(model, str(entry.part), colors, root)
 	if entry.has("glass"):
 		for leaf: MeshInstance3D in node.get_children(): leaf.material_override = _glass()
 	for name: String in entry.get("kids", {}):
@@ -123,6 +126,12 @@ static func _placed(node: Node3D, entry: Dictionary, how: Dictionary, s: float, 
 	var rot: Variant = entry.get("rot", 0)
 	node.rotation_degrees = Vector3(rot[0], rot[1], rot[2]) if rot is Array else Vector3(0, float(rot), 0)
 	node.scale = Vector3(-k if entry.has("flip") else k, k, k)
+	for name: String in entry.get("kids", {}):
+		var kid: Node3D = _part(model, node, entry.kids[name], colors, 1.0, salt, true)
+		kid.name = name
+	if entry.has("works"):
+		node.set_meta(WORKS, entry.works)
+		node.set_meta(WORKS_REST, node.transform)
 	if not how.is_empty():
 		var kept := how.duplicate()
 		kept["phase"] = float(how.get("phase", 0.0)) + fmod(salt, 9.0)

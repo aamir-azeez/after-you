@@ -430,6 +430,7 @@ const PAIR_TAG_OVERRIDES := {
 	"res://presentation/water_world.gd": "no pipe or tag runs to a control the dressing lists in water_driven: the water moves it (skip)",
 	"res://presentation/tide_world.gd": "the tide wheel shows on the gauges and the second spirit's stubs on their mouth marks (skip); the sea key's tile stands on its sign (tag); gate tiles start at a stub's mouth and keep clear of the gauges and mouth marks (hooks)",
 	"res://presentation/journey_world.gd": "a control without a floor of its own stands on the highest island under it (_pair_control_anchor)",
+	"res://presentation/kit/new_pieces.gd": "a car or lift the level's set draws has no floor of its own to lay a tile on: no letter marks it (skip)",
 }
 ## (t) The route barriers kit and the base worlds that keep it: island_world
 ## keeps and builds every world's, cooperative_world skips the closed stairs a

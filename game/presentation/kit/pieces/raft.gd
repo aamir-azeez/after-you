@@ -10,15 +10,18 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       corner away from the floors its stops lie beside, so the rope runs
 ##       down the raft's far side, never across where pips step on and off.
 ##
+##   a space set's kind (content/space/sets.gd): a "lift" one is that model on wheels of its own, with no rope or mast;
+##       a "raft" one covers the roped raft.
+##
 ## The raft (`root`) stands at the stop the snapshot opens and eases there
 ## from where it is at RATE, the live pip riding it (the simulation moves the
 ## pip at once; the spirit follows). Every stop has the same size, so one raft
 ## fits them all. It drifts OVER past a stop as it arrives and settles back
 ## (Motion.arrival), then rests exactly on the stop.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
-const STYLES := ["logs"]
-const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Sets = preload("res://content/space/sets.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const STYLES := ["logs"]
 const Models = preload("res://presentation/kit/models.gd")
 const MooringPost = preload("res://presentation/kit/mooring_post.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
@@ -29,7 +32,7 @@ const LASHING := Parts.ROPE_TAN
 const ROPE := Color("b08a52")
 ## The line rope's thickness (m): 6 cm, so it reads across ten metres of water and fog.
 const ROPE_THICK := 0.06
-## Metres a second the raft travels, the simulation's own pace for it.
+## Metres a second the raft travels, the simulation's own pace for it (a platform's "pace_cm" sets `rate`).
 const RATE := PiecesRules.RAFT_CM_A_SECOND / 100.0
 ## How far past its stop the raft drifts as it arrives (m).
 const OVER := 0.02
@@ -43,6 +46,7 @@ const DRUM_REACH := 0.07
 ## How far past the raft's end (m, along the rope) the post or wheel at each end stands.
 const BEYOND := 0.3
 
+var rate := RATE
 var _stops: Array[Vector3] = []
 var _target := Vector3.ZERO
 ## The way the raft was going as it arrived.
@@ -100,7 +104,7 @@ func advance(delta: float) -> void:
 		_foam()
 		return
 	var was := root.position
-	root.position = root.position.move_toward(_target, maxf(delta, 0.0) * RATE)
+	root.position = root.position.move_toward(_target, maxf(delta, 0.0) * rate)
 	if root.position.is_equal_approx(_target):
 		root.position = _target
 		_heading = (_target - was).normalized()
@@ -117,6 +121,11 @@ func _make(raft_style: String, stops: Array[Vector3], size: Vector2, parent: Nod
 	_hull = size
 	_root("Raft_" + raft_style, stops[0], parent, false)
 	anchor = root
+	if Sets.row(raft_style).has("lift"):
+		var made: Array = Sets.row(raft_style).lift
+		SpaceSet.build(root, {"kind": raft_style, "whole": true}, 1.0, true)
+		root.scale = Vector3(size.x / float(made[0]), 1.0, size.y / float(made[1]))
+		return
 	# The log raft model (built 1.0 by 0.8 m, logs along x), stretched to the
 	# stop with its logs along the stop's long side.
 	var across_x := size.x <= size.y

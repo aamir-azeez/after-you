@@ -61,7 +61,8 @@ extends RefCounted
 ##   weight_pan            J  "pad" (a pan: a pip, or one of "items" resting in
 ##                            it) holds each of "routes" open
 ##   platform              J  a moving platform "id" whose "stops" {route:
-##                            when} it stands at while that when holds.
+##                            when} it stands at while that when holds;
+##                            "pace_cm" how fast it goes, cm a second;
 ##                            "solid": under its deck it is walls to a jump
 ##                            (core/physical/low_gravity.gd)
 ##   weight_lift           J  platform "id" at "high" while something heavy
@@ -393,7 +394,10 @@ static func _emit(level: Dictionary, stage: Dictionary, block: Dictionary, famil
 			var heavy := _pan(level, stage, block.pad, block.get("items", []), family)
 			for route: String in block.routes: _add(level, stage, "gates", {"route_id": route, "when": heavy.duplicate(true)})
 		"platform":
-			_platform(level, stage, str(block.id), block.stops, "", {"solid": true} if bool(block.get("solid", false)) else {})
+			var more := {}
+			if bool(block.get("solid", false)): more["solid"] = true
+			if block.has("pace_cm"): more["pace_cm"] = int(block.pace_cm)
+			_platform(level, stage, str(block.id), block.stops, "", more)
 		"weight_lift":
 			var heavy: Array = []
 			for pad: Variant in block.pads: heavy.append(_pan(level, stage, pad, block.get("items", []), family))

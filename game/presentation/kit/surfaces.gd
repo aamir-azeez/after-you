@@ -61,6 +61,8 @@ const STYLES := {
 	# A mattress as big as a floor, and a plain table top: furniture for a floor, no rock below.
 	"mattress": {"top": Color("d3bfa4"), "trim": Color("6fb1ab"), "skirt": Color("e6d2b2"), "band": Color("6fb1ab"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("ae967c"), "spacing": 0.8, "rockless": true},
 	"tabletop": {"top": Color("93684f"), "trim": Color("74493a"), "skirt": Color("6b4335"), "band": Color("57362b"), "rock": Color("8d7f9c"), "lines": "x", "line": Color("7a523f"), "spacing": 0.72, "rockless": true},
+	# Polished airport tiles with a painted safety line round the edge.
+	"hall_tile": {"top": Color("a59cb8"), "trim": Color("d9a840"), "skirt": Color("857b9c"), "band": Color("70668a"), "rock": Color("8d86a3"), "lines": "xz", "line": Color("978dac"), "spacing": 0.9},
 	# Thick greenhouse glass in a brass frame: the sky shows through it.
 	"star_glass": {"top": Color(0.74, 0.92, 0.95, 0.34), "trim": Color("e0b45e"), "skirt": Color("c9964a"), "band": Color("a8783c"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("e9c67c"), "spacing": 1.2, "rockless": true, "glass": true},
 	# The open page of a big book, on the pile it lies on (kit/book_pile.gd): "cover" is its cover, "ink" its printing.
@@ -75,7 +77,7 @@ static func has_style(name: String) -> bool:
 ## What each style's ground sounds like underfoot (SoundCues.STEP_SURFACES): wood, stone, grass or sand.
 const STEP_OF := {"grass": "grass", "reed_bank": "grass", "deck": "wood", "timber": "wood", "boardwalk": "wood", "sand": "sand",
 	"tile": "stone", "sandstone": "stone", "harbour": "stone", "terracotta": "stone", "honey_cobble": "stone", "mossy_flags": "stone", "river_stone": "stone",
-	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "mattress": "grass", "tabletop": "wood", "star_glass": "stone",
+	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "mattress": "grass", "tabletop": "wood", "hall_tile": "stone", "star_glass": "stone",
 	"book_page": "wood", "book_page_teal": "wood", "book_page_gold": "wood"}
 
 ## The step surface of the ground `at` (world space) stands on, "" on none (a crossing, water): the

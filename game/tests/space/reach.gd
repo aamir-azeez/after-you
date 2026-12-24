@@ -97,6 +97,8 @@ static func skips(sim: RefCounted, boosts: Array) -> Array[String]:
 	var found: Array[String] = []
 	var goal := str(sim.stage.goal.surface_id)
 	var goes: Array = []
+	var gated: Dictionary = {}
+	for gate: Dictionary in sim.stage.get("gates", []): gated[str(gate.route_id)] = true
 	for slot: String in ["p0", "p1"]:
 		var start := str(sim._players[slot].surface_id)
 		for boost: bool in [false, true]:
@@ -104,6 +106,8 @@ static func skips(sim: RefCounted, boosts: Array) -> Array[String]:
 			var suspects: Dictionary = {}
 			for bridge: Dictionary in sim.level.get("bridges", []):
 				if bool(sim._routes.get(str(bridge.id), false)): continue
+				# One no gate of this stage opens belongs to another stage: nothing here is skipped.
+				if not gated.has(str(bridge.id)): continue
 				var ends := [str(bridge.from_surface), str(bridge.to_surface)]
 				if ends[0] == ends[1] or not (could.has(ends[0]) and could.has(ends[1])): continue
 				if boost and (ends[0] in boosts or ends[1] in boosts): continue

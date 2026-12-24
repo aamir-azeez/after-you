@@ -8,9 +8,14 @@ extends RefCounted
 ##   "solid"  its shape to stand on, as content/space/kit.gd SOLIDS gives it; [] is walked through
 ##   "goal"   {"back" (m behind the plate), "sign" (m up)}: its name is a goal style, stood behind the plate
 ##   "item"   {"material" (the sound it makes), "foot" [x, z] m, "size"}: its name is a carried item's style
-##   "raft"   [x, z] m: its name is a raft style; its foot is the deck, stretched over the raft's own size
+##   "raft"   [x, z] m: its name is a raft style, a cover over the roped raft; its foot is the deck, stretched over the raft's own size
 ##   "loose"  true: it gives as a pip lands on it, or an ending puts it away, so it stays out of the folded scenery
-##   "lift"   [x, z] m: its name is a lift style; its top is the deck, stretched over the lift's own rect
+##   "lift"   [x, z] m: its name is a lift style, or a sliding platform's own car on wheels (the "raft" slot, no rope); its top is
+##            the deck, stretched over the lift's own rect
+##   "pad"    {"beside" [x, z] m}: its name is a pad style, a plain board with this beside it; the parts with "works"
+##            (kit/pieces/set_works.gd) turn while a pip stands on the board. It is the board's link to what it moves.
+##   "stand"  {"rest" (how high an item set there lies, m), "reach" (how far it is drawn, m)}: its name is an item spot style
+##   "lever"  {"beside" [x, z] m}: the same beside a plain lever, turned while it is pulled
 const FILE := "res://content/space/set_%02d.gd"
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 
@@ -37,7 +42,8 @@ static func row(kind: String) -> Dictionary:
 	var held := of(kind)
 	return held.KINDS.get(kind, {}) if held != null else {}
 
-## Whether `kind` can be the style of `slot` ("goal", "carried_item", "lift" or "raft").
+## Whether `kind` can be the style of `slot` ("goal", "carried_item", "item_spot", "lift", "raft", "pad" or "lever").
 static func fits(slot: String, kind: String) -> bool:
-	var field := "item" if slot == "carried_item" else slot
-	return field in ["goal", "item", "lift", "raft"] and row(kind).has(field)
+	var field: String = {"carried_item": "item", "item_spot": "stand"}.get(slot, slot)
+	if field == "raft" and row(kind).has("lift"): return true
+	return field in ["goal", "item", "stand", "lift", "raft", "pad", "lever"] and row(kind).has(field)
