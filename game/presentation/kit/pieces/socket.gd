@@ -224,7 +224,7 @@ static func item_spot(style: String, root: Node3D, spot: Dictionary, item_style:
 		"cradle": cradle(root, float(spot.get("radius_cm", 30)) / 100.0, Parts.CREAM)
 		"desk": desk(root, spot)
 		"keep_cradle": holder(root, style)
-	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.FOOTPRINTS.has(item_style) and style != "none" else null
+	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.footprint(item_style) != Vector2.ZERO and style != "none" else null
 
 ## The reach of a solid spot (m): its circle, a pip's body and its reach.
 static func reach(spot: Dictionary) -> float:
@@ -243,7 +243,7 @@ static func desk(root: Node3D, spot: Dictionary) -> void:
 ## the colour its spot's `style` shows best on. Returns its node, which the
 ## world hides while the item rests there and pulses (pulse()) while it is missing.
 static func outline(root: Node3D, item_style: String, lift: float, style: String = "") -> Node3D:
-	var size: Vector2 = CarriedItemKit.FOOTPRINTS[item_style] + Vector2.ONE * OUTLINE_GROW
+	var size: Vector2 = CarriedItemKit.footprint(item_style) + Vector2.ONE * OUTLINE_GROW
 	var corners := PackedVector2Array([Vector2(-size.x, -size.y) * 0.5, Vector2(size.x, -size.y) * 0.5, Vector2(size.x, size.y) * 0.5, Vector2(-size.x, size.y) * 0.5])
 	return _dotted(root, corners, Vector3(0, lift + 0.008, 0), style in OUTLINE_LIGHT_STYLES)
 
