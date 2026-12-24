@@ -33,6 +33,16 @@ const DATA := {
 	"spillway": "falls",
 	# The old mill's gate board lets the river run: the running water, not a pipe, is its link to what it moves.
 	"water_driven": ["gate-board"],
+	# ... and the same board turns the mill wheel through a timber line shaft (kit/drive_line.gd): on stanchions along
+	# the lip of the deck's east edge, outside where pips walk, with one bend at the wheel's end, to a peg gear on the axle. The axle
+	# also winds the sack lift's rope off a spool, straight to its own pulley on the hoist post, so the sack
+	# lifts because the wheel turns. The wheel is 7.6 m from the board and the rope runs 10 m to the hoist: a long drive.
+	"drives": [{
+		"from": "gate-board", "axle": "wheel",
+		"long": "the old mill's one line shaft: the board is 7.6 m from the wheel, with the pad and the wheel both fixed by the layout",
+		"feed": [[5746, 545], [5746, 340, "post"], [5746, 110, "post"], [5746, "gear", "bend"]],
+		"pulley": [4450, 154, 1.8],
+	}],
 	"carried_item": "pipsport",
 	"current": "ripples",
 	"props": {"*": [
@@ -80,7 +90,7 @@ const DATA := {
 		{"slot": "clutter", "floor": "big", "edge": "back", "spacing": 110, "moss": true},
 		{"slot": "clutter", "floor": "beach", "edge": "left", "spacing": 120, "moss": true, "out": 70},
 		{"slot": "clutter", "floor": "ledge-4", "edge": "back", "spacing": 110, "moss": true},
-		{"slot": "clutter", "floor": "deck", "edge": "right", "spacing": 120, "moss": true},
+		{"slot": "clutter", "floor": "deck", "edge": "front", "span": [0.0, 0.5], "spacing": 120, "moss": true},
 		# Lived in: washing out on the line behind the ledge, pots of flowers
 		# there and on the island, a bench by the bank and the big rock.
 		{"kind": "washing_line", "floor": "ledge", "edge": "back", "along": 0.5},

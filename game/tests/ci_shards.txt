@@ -96,6 +96,7 @@ display_names 3
 dressing_lint 1
 dressing_mixes 1
 drift_camera 1
+drive_line 1
 duel_energy 3
 duel_give_up 2
 duel_keepsakes 2

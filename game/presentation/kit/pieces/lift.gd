@@ -52,6 +52,8 @@ const WHEEL_ARM_MIN := 0.11
 const WHEEL_AXLE := 1.55
 ## The axle stands this high over the lower floor (the post's bearing).
 const WHEEL_AXLE_UP := 0.8
+## The bearing's half length along the axle (assets/models/ride_wheel.glb ride_post).
+const BEARING_HALF := 0.11
 ## The bucket's sway on its plate: how far it rocks (rad) and how fast (rad/s).
 const SWAY := 0.035
 const SWAY_RATE := 2.3
@@ -94,6 +96,9 @@ var _over := 0.0
 var _rim: Node3D
 var _arm: Node3D
 var _hub := Vector3.ZERO
+## The way the wheel's axle points out of its post's bearing (away from the higher floor's wall).
+var _axle_out := Vector3.BACK
+var _post_z := 0.0
 var _plate_x := 0.0
 ## The bucket hung on its plate (it sways and tips about the pin), how far over
 ## the top the car has gone (0 to 1, shown and wanted), whether it sways and the
@@ -223,7 +228,20 @@ func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	var post := Models.still(RIDE, "ride_post", colors, parent, false)
 	post.position = Vector3(_hub.x, _bottom, wall - toward * (WHEEL_AXLE - 0.01))
 	post.rotation.y = 0.0 if toward < 0.0 else PI
+	_axle_out = Vector3(0, 0, -toward)
+	_post_z = post.position.z
 	_turn_wheel(_bottom)
+
+## Where a wheel ride's axle ends at its post's bearing, for a drive line (kit/drive_line.gd)
+## to put its gear on: {"at": the bearing's outer face on the axle's line (parent space), "out":
+## the way the axle's free end points, away from the far wall}. Empty for any other style.
+func axle_mount() -> Dictionary:
+	if style != "wheel" or _rim == null: return {}
+	return {"at": Vector3(_hub.x, _hub.y, _post_z) + _axle_out * BEARING_HALF, "out": _axle_out}
+
+## How far the wheel has turned (radians): what a drive line's shafts and gears follow.
+func rim_turn() -> float:
+	return _rim.rotation.z if _rim != null else 0.0
 
 ## The wheel at the bucket's `height`: its pin fin at the bucket's arm, the arm
 ## stretched from the bucket's plate to the fin. Past the top (_tip) the wheel
