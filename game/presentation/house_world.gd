@@ -126,13 +126,19 @@ func _build_obstacle(obstacle: Dictionary) -> void:
 	var depth := float(r[3]-r[1])/100.0
 	var at := point([(r[0]+r[2])*0.5,(r[1]+r[3])*0.5])
 	at.y = _surface_height(str(obstacle.surface_id))
-	box(Vector3(width,0.09,depth),FRAME,at+Vector3(0,0.58,0),terrain)
+	var bench := Node3D.new()
+	bench.name = "Bench"
+	bench.position.y = at.y
+	terrain.add_child(bench)
+	ContactShadows.mark(bench)
+	at.y = 0.0
+	box(Vector3(width,0.09,depth),FRAME,at+Vector3(0,0.58,0),bench)
 	for x: int in [-1,1]:
 		for z: int in [-1,1]:
-			box(Vector3(0.10,0.55,0.10),FRAME,at+Vector3(x*(width*0.5-0.08),0.28,z*(depth*0.5-0.08)),terrain)
-	box(Vector3(width-0.12,0.08,depth-0.12),TIMBER,at+Vector3(0,0.20,0),terrain)
-	box(Vector3(0.20,0.10,0.16),GOLD,at+Vector3(0.12,0.67,-0.12),terrain)
-	box(Vector3(0.32,0.025,0.20),CREAM,at+Vector3(-0.17,0.64,0.12),terrain)
+			box(Vector3(0.10,0.55,0.10),FRAME,at+Vector3(x*(width*0.5-0.08),0.28,z*(depth*0.5-0.08)),bench)
+	box(Vector3(width-0.12,0.08,depth-0.12),TIMBER,at+Vector3(0,0.20,0),bench)
+	box(Vector3(0.20,0.10,0.16),GOLD,at+Vector3(0.12,0.67,-0.12),bench)
+	box(Vector3(0.32,0.025,0.20),CREAM,at+Vector3(-0.17,0.64,0.12),bench)
 
 func _build_bridge(definition: Dictionary) -> void:
 	super._build_bridge(definition)

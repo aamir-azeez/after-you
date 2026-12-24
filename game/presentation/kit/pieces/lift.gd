@@ -83,6 +83,8 @@ const OVER := 0.012
 var _bottom := 0.0
 var _top := 1.0
 var _rope: Node3D
+## The rope tower's still timber and ropes, under one node (they cast together).
+var _tower: Node3D
 var _wheels: Array[Node3D] = []
 var _drums: Array[Node3D] = []
 ## The "crank" pads whose drums turn with the ride.
@@ -216,6 +218,9 @@ func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	_rim = Models.moving(RIDE, "ride_rim", colors, parent)
 	_rim.position = _hub
 	_arm = Models.moving(RIDE, "ride_arm", colors, parent)
+	ContactShadows.raised(_rim, true)
+	ContactShadows.raised(_arm)
+	ContactShadows.raised(_hang)
 	_parts.append(_rim)
 	_parts.append(_arm)
 	# The post on the lower floor, the axle running to the higher floor's wall.
@@ -223,6 +228,7 @@ func _wheel_ride(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	var post := Models.still(RIDE, "ride_post", colors, parent, false)
 	post.position = Vector3(_hub.x, _bottom, wall - toward * (WHEEL_AXLE - 0.01))
 	post.rotation.y = 0.0 if toward < 0.0 else PI
+	ContactShadows.raised(post)
 	_turn_wheel(_bottom)
 
 ## The wheel at the bucket's `height`: its pin fin at the bucket's arm, the arm
@@ -249,11 +255,16 @@ func _plain(rect: Rect2, parent: Node3D) -> void:
 	Parts.ring(0.40, Parts.GOLD, Vector3(0, 0.035, 0), root)
 	var height := _top - _bottom
 	var center := Vector3(rect.get_center().x, _bottom, rect.get_center().y)
+	var poles := Node3D.new()
+	poles.name = "LiftPoles"
+	parent.add_child(poles)
 	for side in [-1, 1]:
 		for edge in [-1, 1]:
-			Parts.cylinder(0.045, height + 0.40, Color("809d91"), center + Vector3(edge * (width / 2.0 - 0.16), height / 2.0, side * (depth / 2.0 + 0.10)), parent)
+			Parts.cylinder(0.045, height + 0.40, Color("809d91"), center + Vector3(edge * (width / 2.0 - 0.16), height / 2.0, side * (depth / 2.0 + 0.10)), poles)
 		# Its faces half a centimetre off the whole centimetres the floors beside the shaft end on.
 		Parts.box(Vector3(width, 0.05, 0.05), Parts.CREAM, Vector3(0, 0.33, side * (depth / 2.0 + 0.04)), root)
+	ContactShadows.raised(poles)
+	ContactShadows.raised(root)
 
 func _rope_tower(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	var width := rect.size.x
@@ -276,6 +287,10 @@ func _rope_tower(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 		Parts.box(Vector3(width - 0.08, 0.04, 0.04), Parts.TIMBER, Vector3(0, RAIL * 0.5, side * (depth / 2.0 - 0.04)), root)
 	Parts.box(Vector3(0.16, 0.12, 0.12), Parts.IRON, hook, root)
 	Parts.ball(0.035, Parts.BRASS, hook + Vector3(0, 0.08, 0), root)
+	ContactShadows.raised(root)
+	_tower = Node3D.new()
+	_tower.name = "LiftTower"
+	parent.add_child(_tower)
 	# The tower: four posts outside the deck's closed sides, from below the
 	# lower floor to over the upper one, braced, with a top frame.
 	var top_y := _top + TOWER_OVER
@@ -284,30 +299,31 @@ func _rope_tower(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	for side in [-1, 1]:
 		for edge in [-1, 1]:
 			var foot := center + Vector3(edge * post_x, -1.2, side * post_z)
-			_bar(foot, Vector3(foot.x, top_y + 0.06, foot.z), 0.05, Parts.TIMBER, parent)
+			_bar(foot, Vector3(foot.x, top_y + 0.06, foot.z), 0.05, Parts.TIMBER, _tower)
 		# Top beams are thicker than the posts and sit at different heights
 		# from the end beams, so no two faces lie together (they would flicker).
-		_bar(center + Vector3(-post_x, top_y, side * post_z), center + Vector3(post_x, top_y, side * post_z), BEAM, Parts.TIMBER_DARK, parent)
+		_bar(center + Vector3(-post_x, top_y, side * post_z), center + Vector3(post_x, top_y, side * post_z), BEAM, Parts.TIMBER_DARK, _tower)
 		# A cross brace on each closed side, low enough to stay under the upper floor's edge.
-		_bar(center + Vector3(-post_x, _bottom - center.y - 1.0, side * post_z), center + Vector3(post_x, _bottom - center.y - 0.15, side * post_z), 0.03, Parts.TIMBER_DARK, parent)
+		_bar(center + Vector3(-post_x, _bottom - center.y - 1.0, side * post_z), center + Vector3(post_x, _bottom - center.y - 0.15, side * post_z), 0.03, Parts.TIMBER_DARK, _tower)
 	for edge in [-1, 1]:
-		_bar(center + Vector3(edge * post_x, top_y - 0.10, -post_z), center + Vector3(edge * post_x, top_y - 0.10, post_z), BEAM, Parts.TIMBER_DARK, parent)
+		_bar(center + Vector3(edge * post_x, top_y - 0.10, -post_z), center + Vector3(edge * post_x, top_y - 0.10, post_z), BEAM, Parts.TIMBER_DARK, _tower)
 	# A small ridge roof high over the head beam, short enough that the wheel
 	# under it stays in view from the play camera.
 	for side in [-1, 1]:
-		var slope := Parts.box(Vector3(0.62, 0.04, 0.42), Color("b5643f"), center + Vector3(0, top_y + 0.62, side * 0.17), parent)
+		var slope := Parts.box(Vector3(0.62, 0.04, 0.42), Color("b5643f"), center + Vector3(0, top_y + 0.62, side * 0.17), _tower)
 		slope.rotation.x = side * 0.5
 	for side in [-1, 1]:
-		Parts.box(Vector3(0.05, 0.62, 0.05), Parts.TIMBER_DARK, center + Vector3(side * 0.26, top_y + 0.3, 0), parent)
+		Parts.box(Vector3(0.05, 0.62, 0.05), Parts.TIMBER_DARK, center + Vector3(side * 0.26, top_y + 0.3, 0), _tower)
 	# The head beam across the middle carries the main wheel; the hook rope hangs from it.
-	_bar(center + Vector3(0, top_y + 0.065, -post_z), center + Vector3(0, top_y + 0.065, post_z), 0.06, Parts.TIMBER, parent)
+	_bar(center + Vector3(0, top_y + 0.065, -post_z), center + Vector3(0, top_y + 0.065, post_z), 0.06, Parts.TIMBER, _tower)
 	var wheel_y := top_y - WHEEL
-	_wheels.append(_wheel(center + Vector3(0, wheel_y, 0), parent))
+	_wheels.append(_wheel(center + Vector3(0, wheel_y, 0), _tower))
 	_rope = Node3D.new()
 	_rope.name = "HookRope"
 	parent.add_child(_rope)
 	_rope.position = center + Vector3(0, wheel_y, 0)
 	Parts.cylinder(ROPE_WIDTH * 0.6, 1.0, ROPE, Vector3.ZERO, _rope)
+	ContactShadows.raised(_rope)
 	_parts.append(_rope)
 	# Over the top to a second wheel at a back corner on the side of each spot
 	# that powers the lift, down that post and along the floor to the winch.
@@ -322,6 +338,7 @@ func _rope_tower(rect: Rect2, parent: Node3D, options: Dictionary) -> void:
 	for crank: RefCounted in cranks:
 		var corner := _corner(-post_x if crank.at.x < center.x else post_x, center, top_y, wheel_y, post_z, corners, parent)
 		_crank(crank, corner + Vector3(signf(corner.x - center.x) * WHEEL, 0, 0), parent)
+	ContactShadows.raised(_tower)
 	for part: Node3D in _wheels: _parts.append(part)
 
 ## The tower's back corner wheel on side `x` (from the centre), the hook rope
@@ -330,7 +347,7 @@ func _corner(x: float, center: Vector3, top_y: float, wheel_y: float, post_z: fl
 	if corners.has(x): return corners[x]
 	var corner := center + Vector3(x, wheel_y, -post_z)
 	_wheels.append(_wheel(corner, parent))
-	_bar(center + Vector3(0, top_y + 0.12, 0), corner + Vector3(0, WHEEL + 0.02, 0), ROPE_WIDTH, ROPE, parent)
+	_bar(center + Vector3(0, top_y + 0.12, 0), corner + Vector3(0, WHEEL + 0.02, 0), ROPE_WIDTH, ROPE, _tower)
 	corners[x] = corner
 	return corner
 
@@ -341,11 +358,12 @@ func _winch(spot: Vector3, to: Vector3, parent: Node3D) -> void:
 	var at := spot + toward * Parts.WINCH_OFFSET
 	# The drum lies across the rope, which leaves it towards the tower.
 	var winch := Parts.hand_winch(at, toward, parent)
+	ContactShadows.mark(winch.frame)
 	_drums.append(winch.drum)
 	_parts.append(winch.drum)
 	# Off the top of the drum, one taut line up over the tower's corner wheel,
 	# high over the floor: the pull reads from the winch to the wheels.
-	_bar(at + Vector3(0, Parts.WINCH_TOP, 0), to, DRIVE_ROPE, ROPE, parent)
+	_bar(at + Vector3(0, Parts.WINCH_TOP, 0), to, DRIVE_ROPE, ROPE, _tower)
 
 ## A "crank" pad's own stand: turned to face the tower's corner wheel `to`,
 ## then its rope runs from the pad's drum up to that wheel.
@@ -367,6 +385,8 @@ func _wheel(at: Vector3, parent: Node3D) -> Node3D:
 		var bar := Parts.box(Vector3(WHEEL * 1.7, 0.035, 0.085), Parts.TIMBER_DARK, Vector3.ZERO, wheel)
 		bar.rotation.z = float(spoke) * PI / 3.0
 	Parts.ball(0.04, Parts.BRASS, Vector3(0, 0, 0.05), wheel)
+	# The rim is round, so the wheel's shadow holds still as it turns.
+	ContactShadows.raised(rim)
 	return wheel
 
 ## A round bar from `a` to `b` (parent space).

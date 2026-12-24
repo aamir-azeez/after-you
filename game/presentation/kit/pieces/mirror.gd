@@ -6,6 +6,7 @@ extends RefCounted
 ##   keep_stand: a slim timber post on a small stone footing, the round brass mirror in a fork
 ##       on its collar and a brass hand wheel on the post's front (models/lighthouse_stands.py:
 ##       a stand that never turns and a mirror part that does); every slot takes its colour from COLORS here.
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const MODEL := "res://assets/models/lighthouse_stands.glb"
@@ -44,6 +45,7 @@ static func build(style: String, at: Vector3, base: float, parent: Node3D) -> No
 	pivot.position = at + Vector3(0, AXIS, 0)
 	parent.add_child(pivot)
 	Models.still(MODEL, parts[1], COLORS, pivot, false)
+	ContactShadows.raised(pivot)
 	return pivot
 
 ## Whether `style` has its own hand wheel.

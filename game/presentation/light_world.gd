@@ -487,6 +487,7 @@ func _mirror_body(at: Vector3, base_height: float, parent: Node3D, faded: bool, 
 	for side in [-1, 1]:
 		var glass := box(Vector3(0.62, 0.46, 0.012), _faded(Color("acd6e7"), faded), Vector3(0, 0, side * 0.037), pivot)
 		if not faded: _glow(glass, Color("7eadc3"), 0.25)
+	if not faded: ContactShadows.raised(pivot)
 	return pivot
 
 ## A receiver: its post, its disc and the lens that lights (returned).

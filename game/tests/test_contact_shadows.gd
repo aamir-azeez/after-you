@@ -52,6 +52,7 @@ func _run() -> void:
 	_check_patch()
 	await _check_layer()
 	_check_playing()
+	await _check_raised()
 	_check_pip()
 	_check_goal_footing()
 	print("CONTACT SHADOWS: %d checks, %d failures" % [checks, failures])
@@ -517,6 +518,40 @@ func _check_layer() -> void:
 	lawn.visible = false
 	await _settle(layer)
 	_check(layer.overlays().is_empty() and layer.baked_roots().is_empty() and overlay.mesh != null and overlay.layers == 0, "A hidden floor bakes nothing and its overlay stays whole, drawing nothing")
+	world.free()
+
+## A world with a sun, as the chapters' worlds have.
+class Sunny extends Node3D:
+	var sun: DirectionalLight3D
+
+## Structure up in the air (raised()) casts the sun's shadow only, down the sun
+## on the floor under it, and follows what moves; over no floor, none.
+func _check_raised() -> void:
+	var world := Sunny.new()
+	root.add_child(world)
+	world.sun = DirectionalLight3D.new()
+	# Straight along +x, half a metre of floor per metre of height.
+	world.sun.basis = Basis.looking_at(Vector3(0.5, -1.0, 0.0))
+	world.add_child(world.sun)
+	var layer: Node3D = ContactShadows.new()
+	world.add_child(layer)
+	ContactShadows.ground(world, Rect2(-3, -3, 6, 6), 0.0, false)
+	var beam := Node3D.new()
+	beam.position = Vector3(0, 2, 0)
+	world.add_child(beam)
+	_box(beam, Vector3(0.4, 0.1, 0.4), Vector3.ZERO)
+	ContactShadows.raised(beam)
+	await _settle(layer)
+	var cast := func(x: float) -> float:
+		var found: Array = layer.overlays()
+		return 0.0 if found.is_empty() or found[0].moving == null else (found[0].moving as Image).get_pixel(int((x + 3.0) / ContactShadows.TEXEL), int(3.0 / ContactShadows.TEXEL)).b
+	_check(cast.call(1.0) > 0.9 and cast.call(0.0) == 0.0, "A raised part's shadow lies down the sun from it: %.2f %.2f" % [cast.call(1.0), cast.call(0.0)])
+	beam.position.y = 1.0
+	await _settle(layer)
+	_check(cast.call(0.5) > 0.9 and cast.call(1.0) < 0.1, "It follows as the part comes down")
+	beam.position.x = 8.0
+	await _settle(layer)
+	_check(cast.call(0.5) == 0.0, "Over no floor it casts none")
 	world.free()
 
 ## Frames until the layer has baked everything waiting.

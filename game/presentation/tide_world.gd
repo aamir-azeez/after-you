@@ -588,6 +588,7 @@ func _key_sign(route: Dictionary) -> void:
 	glyph.scale = Vector3.ONE * 1.4
 	sign.add_child(glyph)
 	# The key's pair tag, standing on the sign.
+	ContactShadows.raised(sign)
 	pair_tags.tag("sea-key", PairTags.SIGN, Vector3.ZERO, glyph)
 
 ## Tide values a gate needs outright (through "all" only), low to high.
@@ -747,6 +748,7 @@ func _build_sluice(lever: Dictionary, piece: RefCounted) -> void:
 		"over": over, "down": gate.to_global(hub + Vector3(0, 0, SLUICE_SHEAVE)), "eye": eye,
 		"spot": Vector2(float(spot[0]), float(spot[1])) / 100.0, "out": out, "sill": height + SLUICE_SILL}
 	_pose_sluice(_sluices[str(lever.id)])
+	ContactShadows.raised(gate)
 
 ## A sluice's plank where its winch has it, its chain from the drum over the sheave to the eye, and its
 ## water falling while it is up and its flume has somewhere to take it.
@@ -1159,13 +1161,18 @@ func _build_ramps() -> void:
 			coil.rotation.x = PI / 2.0
 		var axle := cylinder(0.03, DRUM_LENGTH + 0.12, PILE, Vector3.ZERO, turner)
 		axle.rotation.x = PI / 2.0
+		ContactShadows.raised(turner)
 		var frame_z := drum_z + DRUM_LENGTH * 0.5 + 0.05
-		box(Vector3(0.34, 0.04, 0.16), TIMBER.darkened(0.3), Vector3(wheel.x, 0.02, frame_z) + hinge.position, terrain).name = "RampFrameFoot"
-		box(Vector3(0.08, RAMP_AXLE + 0.08, 0.08), PILE, Vector3(wheel.x, (RAMP_AXLE + 0.08) * 0.5, frame_z) + hinge.position, terrain).name = "RampFrame"
+		var stand := Node3D.new()
+		stand.name = "RampStand"
+		terrain.add_child(stand)
+		box(Vector3(0.34, 0.04, 0.16), TIMBER.darkened(0.3), Vector3(wheel.x, 0.02, frame_z) + hinge.position, stand).name = "RampFrameFoot"
+		box(Vector3(0.08, RAMP_AXLE + 0.08, 0.08), PILE, Vector3(wheel.x, (RAMP_AXLE + 0.08) * 0.5, frame_z) + hinge.position, stand).name = "RampFrame"
 		for lean in [-1, 1]:
-			var brace := box(Vector3(0.05, 0.40, 0.05), PILE, Vector3(wheel.x + lean * 0.10, 0.20, frame_z) + hinge.position, terrain)
+			var brace := box(Vector3(0.05, 0.40, 0.05), PILE, Vector3(wheel.x + lean * 0.10, 0.20, frame_z) + hinge.position, stand)
 			brace.rotation.z = -lean * 0.45
 			brace.name = "RampBrace"
+		ContactShadows.raised(stand)
 		var rope := Primitives.mesh_node(Primitives.cached_box(Vector3(0.03, 0.03, 1.0)), Primitives.shared_material(ROPE.darkened(0.05)), hinge.position, terrain)
 		rope.name = "RampRope"
 		ContactShadows.rope(rope, PackedVector3Array([Vector3(0, 0, -0.5), Vector3(0, 0, 0.5)]))

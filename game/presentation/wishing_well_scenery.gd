@@ -368,6 +368,8 @@ func _build_well() -> void:
 	_bucket_rope = w.mesh_node(Primitives.box_mesh(Vector3(0.024, 1.0, 0.024)), ROPE, Vector3(pad.x, _bucket_rope_top, pad.z), well)
 	_bucket_rope.name = "BucketRope"
 	_place_bucket()
+	ContactShadows.raised(_windlass)
+	ContactShadows.raised(well)
 
 ## The way out's foot stands on a small stone landing flush with the well floor, at the
 ## deck's starting height and as wide as the deck, so its two near posts have ground
@@ -492,6 +494,7 @@ func _build_winch_house() -> void:
 	w.mesh_node(roof, TIMBER, at + Vector3(0, 1.07, 0), house)
 	var wheel: MeshInstance3D = w.ring(0.36, TIMBER, at + Vector3(-0.26, 0.62, 0.30), house)
 	wheel.rotation.z = PI / 2.0
+	ContactShadows.raised(house)
 
 ## The x ranges (m) the folding stairs hang over, a little wider than their steps.
 func _stair_spans() -> Array:
