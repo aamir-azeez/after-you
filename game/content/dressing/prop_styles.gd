@@ -14,6 +14,8 @@ extends RefCounted
 ## A style added here is offered to every level at once. Nothing here is new
 ## art: every style is a kit/props.gd kind with fixed fields.
 
+const Sets = preload("res://content/space/sets.gd")
+
 const SLOTS := {
 	"lamp": {
 		"lantern": {"kind": "lantern"},
@@ -23,6 +25,7 @@ const SLOTS := {
 		"orchard": {"kind": "tree"},
 		"pine": {"kind": "pine"},
 		"potted_fern": {"kind": "fern"},
+		"moon": {"kind": "moon_tree"},
 	},
 	"shrub": {
 		"flowering": {"kind": "bush"},
@@ -31,6 +34,8 @@ const SLOTS := {
 		"pot": {"kind": "pot"},
 		"wild_fern": {"kind": "fern", "pot": false},
 		"reeds": {"kind": "reeds"},
+		"moss_puff": {"kind": "moss_puff"},
+		"shrooms": {"kind": "shrooms"},
 	},
 	# Low things along the front of a bank. Each stays under kit/props.gd LOW
 	# laid at trim size on a bank's front lip, so it never hides a spirit
@@ -38,6 +43,7 @@ const SLOTS := {
 	"trim": {
 		"flowers": {"kind": "flowers"},
 		"bollards": {"kind": "bollard"},
+		"star_flowers": {"kind": "star_flowers"},
 	},
 	# Low bits that may lie on walkable ground. Lay them along a floor's edges,
 	# off the walking lines. Shells lay about half as many clusters as a line
@@ -53,12 +59,15 @@ const SLOTS := {
 		"terracotta": {"kind": "bank", "side": "b97b5a", "top": "6b5240"},
 		"moss": {"kind": "bank", "top": "8fa56c"},
 		"sand": {"kind": "bank", "side": "c7a877", "top": "e7d5a6"},
+		"moon": {"kind": "bank", "side": "a596bf", "top": "86c79c"},
+		"cheese": {"kind": "bank", "side": "d7a456", "top": "f4d487"},
 	},
 	# A line along the ground at an island's side or back.
 	"fence": {
 		"hedge": {"kind": "hedge"},
 		"picket": {"kind": "fence"},
 		"stone": {"kind": "stone_wall"},
+		"stars": {"kind": "star_fence"},
 	},
 	# A line along the back of a raised floor.
 	"railing": {
@@ -70,6 +79,7 @@ const SLOTS := {
 		"bench": {"kind": "bench"},
 		"crates": {"kind": "crate", "stack": true},
 		"barrel": {"kind": "barrel"},
+		"moon": {"kind": "moon_bench"},
 	},
 	# Flat on the floor: never in a spirit's way.
 	"path": {
@@ -83,6 +93,8 @@ const SLOTS := {
 		"barrel": {"kind": "barrel"},
 		"lobster_pot": {"kind": "lobster_pot"},
 		"rock": {"kind": "rock"},
+		"cheese": {"kind": "cheese_rock"},
+		"moon_rock": {"kind": "moon_rock"},
 	},
 	"landmark": {
 		"cottage": {"kind": "cottage"},
@@ -93,6 +105,8 @@ const SLOTS := {
 		"valve": {"kind": "pipe_oddity", "type": "valve"},
 		"gauge": {"kind": "pipe_oddity", "type": "gauge"},
 		"junction": {"kind": "pipe_oddity", "type": "junction"},
+		"patch_rocket": {"kind": "patch_rocket"},
+		"moon_cottage": {"kind": "moon_cottage"},
 	},
 	# Hung on a room's back wall above head height.
 	"wall_hanging": {
@@ -203,7 +217,7 @@ const ROW_FIELDS := ["from", "to", "count", "surface", "y", "vary"]
 const LINE_FIELDS := ["row_every"]
 
 static func has_style(slot: String, style: String) -> bool:
-	return SLOTS.has(slot) and SLOTS[slot].has(style)
+	return SLOTS.has(slot) and (SLOTS[slot].has(style) or Sets.fits(slot, style))
 
 static func style(slot: String, name: String) -> Dictionary:
-	return SLOTS.get(slot, {}).get(name, {})
+	return SLOTS.get(slot, {}).get(name, Sets.row(name).get("item", {}) if slot == "carried_item" else {})

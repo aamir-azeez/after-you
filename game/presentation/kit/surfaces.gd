@@ -185,7 +185,6 @@ static func _top_look(style: Dictionary) -> StandardMaterial3D:
 	if not style.has("glass"): return Primitives.shared_material(style.top)
 	if _glass == null:
 		_glass = Primitives.fresh_material(style.top, 0.2)
-		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_glass.render_priority = -20
 		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/surfaces.gd"), "release_cached"))
 	return _glass

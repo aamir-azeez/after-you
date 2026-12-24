@@ -5,6 +5,7 @@ extends RefCounted
 ## kind (circles [dx, dz, radius, top] cm at size 1; a fifth 1 is a crown: stood on from above, passed from below).
 ## A prop spec gives its own "solid" to differ, [] to be walked through.
 const Solid = preload("res://core/solid_footprint.gd")
+const Sets = preload("res://content/space/sets.gd")
 
 const SOLIDS := {
 	"tree": [[0, 0, 9, 76], [0, 0, 38, 158, 1]],
@@ -23,8 +24,6 @@ const SOLIDS := {
 	"bollard": [[0, 0, 9, 14]],
 	"rocket": [[0, 0, 44, 160], [0, 0, 29, 200], [0, 0, 15, 240], [-54, 32, 12, 40], [54, 32, 12, 40]],
 	# The space scenery (presentation/kit/space_set.gd).
-	"moon_lamp": [[0, 0, 9, 150]],
-	"star_lamp": [[0, 0, 9, 78]],
 	"moon_tree": [[0, 0, 10, 76], [0, 0, 40, 152, 1]],
 	"moss_puff": [[0, 0, 28, 30]],
 	"cheese_rock": [[0, 0, 32, 46]],
@@ -34,31 +33,25 @@ const SOLIDS := {
 	"mouse_hole": [[0, 0, 28, 17]],
 	"glass_garden": [[0, 0, 52, 44], [0, 0, 38, 68], [0, 0, 18, 86]],
 	"wash_line": [[-98, 0, 7, 140], [98, 0, 7, 140]],
-	"telescope": [[0, 0, 18, 72]],
-	"quilt_basket": [[0, 0, 31, 42]],
-	"balloon": [[0, 0, 14, 16]],
 	"whirligig": [[0, 0, 9, 105]],
 	"moon_cottage": [[0, 0, 80, 92], [0, 0, 58, 116], [0, 0, 30, 136]],
 	"moon_bench": [[-34, 0, 15, 30], [0, 0, 15, 30], [34, 0, 15, 30]],
-	"teapot": [[0, 0, 21, 32]],
 	"float_rock": [[0, 0, 29, 24]],
 	"cloud": [[0, 0, 26, 25], [32, 3, 18, 17], [-31, 4, 16, 16]],
 	"parasol": [[0, 0, 9, 120], [0, 0, 74, 152, 1], [0, 0, 34, 172, 1]],
 	"sunflower": [[0, 0, 8, 80]],
-	"cogs": [[0, 0, 16, 70]],
-	"star_jar": [[0, 0, 15, 45]],
 	"glasshouse": [[0, 0, 52, 34], [0, 0, 40, 54], [0, 0, 24, 66], [0, 0, 10, 70]],
 }
 ## Lines ("from", "to"), as a row of circles: [half the width, top].
 const LINES := {"hedge": [18, 48], "stone_wall": [14, 30], "fence": [5, 37], "star_fence": [5, 40]}
 ## Walked through, over or under: nothing to stand on.
-const SOFT := ["flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass", "star_flowers", "crater", "moon_hen", "moth", "lantern_string", "paper_plane", "leaf_bough"]
+const SOFT := ["flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass", "star_flowers", "crater", "moon_hen", "moth", "paper_plane", "leaf_bough"]
 ## Kinds the space world builds itself (presentation/space_world.gd), listed under "space": {"builds"}.
 const BUILDS := ["rocket", "glasshouse"]
 
 const DRESSING := {
-	# Space is the one place with no bells (owner, 2026-12-24): a goal is a lantern to light unless the level says otherwise.
-	"goal": "harbour_lantern",
+	# No bells and no lanterns in space (owner, 2026-12-24): a level names a goal of its own (content/space/sets.gd); one without gets a plain planter.
+	"goal": "planter",
 	"theme": "garden", "look": "orbit", "ground": {"*": "grass"}, "fireflies": 24,
 	"camera": {"follow": {"size": 6.2, "axes": "xz", "lift": 1.1, "inset": [5.0, 1.6], "zoom": [0.75, 1.6], "pan": [1.0, 0.7], "from": [6.0, 12.0, 20.0]}},
 	"space": {},
@@ -93,7 +86,7 @@ static func solid(spec: Dictionary) -> Array:
 	if kind == "cottage": return _roof(size)
 	var turn := deg_to_rad(float(spec.get("rot", 0.0)))
 	var found: Array = []
-	for circle: Array in SOLIDS.get(kind, []):
+	for circle: Array in SOLIDS.get(kind, Sets.row(kind).get("solid", [])):
 		var off := Vector2(float(circle[0]), float(circle[1])) * size
 		var top := float(circle[3]) * size * (2.0 if kind == "crate" and bool(spec.get("stack", false)) else 1.0)
 		found.append([roundi(off.x * cos(turn) + off.y * sin(turn)), roundi(off.y * cos(turn) - off.x * sin(turn)), roundi(float(circle[2]) * size), roundi(top)] + circle.slice(4))
