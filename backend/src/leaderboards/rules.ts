@@ -54,6 +54,14 @@ export const WIDE_MARGIN_RATIO = 0;
 export const MIN_ACCOUNT_AGE_MS = 0;
 /** Each player has turns alongside at least this many different partners. At 0 ranking reads no partners (standing.ts). */
 export const MIN_PARTNERS = 0;
+/**
+ * Failed runs kept for a person (flagged-runs.ts): a board keeps the newest MAX_FLAGGED for FLAGGED_KEEP_MS.
+ * Worst case 12 x 20 x MAX_REPLAY_BYTES, under 90 MB.
+ */
+export const MAX_FLAGGED = 20;
+export const FLAGGED_KEEP_MS = 30 * 86_400_000;
+/** Failures this close together are "at about the same time". */
+export const FLAGGED_ALIKE_MS = 86_400_000;
 /** Distinct reporters kept per entry. */
 export const MAX_REPORTERS = 32;
 

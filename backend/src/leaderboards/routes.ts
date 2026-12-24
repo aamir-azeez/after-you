@@ -5,6 +5,7 @@ import { knownBoard } from "./boards";
 import { cachedView, storeView } from "./view-cache";
 import { serveReplay } from "./replays";
 import { publicView } from "./view";
+import { clientLabel } from "../app-status";
 import { looksOn } from "../pollen/features";
 import { platformRequiredOn } from "./platform-rule";
 import { roomRun, type LeaderboardRun } from "./run";
@@ -80,12 +81,12 @@ export async function routeLeaderboards(request: Request, path: string, playerId
     if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
     const input = await boundedJson(request, 1024);
     if (!isObject(input) || Object.keys(input).length !== 2 || input.schema_version !== 1) throw new ApiError(400, "invalid_leaderboard_request");
-    return postRoomRun(env, playerId, text(input.room_id, ID_PATTERN));
+    return postRoomRun(env, playerId, text(input.room_id, ID_PATTERN), clientLabel(request));
   }
   const posted = POST_ROOM_PATH.exec(path);
   if (posted) {
     if (request.method !== "POST") throw new ApiError(405, "method_not_allowed");
-    return postOpenRun(env, playerId, posted[1], await readTurnBody(request));
+    return postOpenRun(env, playerId, posted[1], await readTurnBody(request), clientLabel(request));
   }
   const report = REPORT_PATH.exec(path);
   if (report) {
@@ -116,11 +117,11 @@ export async function routeLeaderboards(request: Request, path: string, playerId
  * only when both are linked, the run might place and the cached board does
  * not list it yet (submit.ts postRun). Nothing is written while one is missing.
  */
-async function postRoomRun(env: Env, playerId: string, roomId: string): Promise<unknown> {
+async function postRoomRun(env: Env, playerId: string, roomId: string, app?: string): Promise<unknown> {
   const { board_looks, board_reactions, ...room } = unwrap(await env.ROOMS_V2.getByName(roomId).boardSnapshot(playerId, looksOn(env)));
   const run = await roomRun(room, board_looks);
   if (run) run.reactions = board_reactions;
-  return answerPost(env, playerId, run);
+  return answerPost(env, playerId, run && { ...run, app });
 }
 /**
  * POST_ROOM_PATH (claude-20261011/open-turns-fingerprints/WIRE.md section 10): the body (a turn body, turn-wire.ts,
@@ -131,11 +132,11 @@ async function postRoomRun(env: Env, playerId: string, roomId: string): Promise<
  * A duel room's run is its duel's proof too (v2/room.ts postedRun): while duel run checks are on, the room hands back
  * the duel's note with it, and it goes to the duel's board (1 request more), whatever the run's own board answers.
  */
-async function postOpenRun(env: Env, playerId: string, roomId: string, body: TurnBody): Promise<unknown> {
+async function postOpenRun(env: Env, playerId: string, roomId: string, body: TurnBody, app?: string): Promise<unknown> {
   const posted = unwrap(await env.ROOMS_V2.getByName(roomId).postedRun(playerId, body, looksOn(env), duelRunChecksOn(env)));
   if (posted.duel) await sendDuelNote(env, roomId, posted.duel.link, posted.duel.made, playerId);
   // RPC loses the members tuple's length; the room built it as a LeaderboardRun.
-  return answerPost(env, playerId, posted.run as LeaderboardRun | null);
+  return answerPost(env, playerId, posted.run && { ...posted.run as LeaderboardRun, app });
 }
 async function answerPost(env: Env, playerId: string, run: LeaderboardRun | null): Promise<unknown> {
   if (!run) return { schema_version: 1, status: "not_postable" };

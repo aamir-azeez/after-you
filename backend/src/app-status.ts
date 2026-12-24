@@ -35,6 +35,12 @@ export function clientHeader(request: Request): { version: Version; text: string
 /** The app a request comes from, for the version gates (flags.ts Reach): its version, or null when it names none, which is older than any gate. */
 export function clientReach(request: Request): Version | null { return clientHeader(request)?.version ?? null; }
 
+/** The app a request comes from as one short label, "<version> <channel>", or undefined when it names none. */
+export function clientLabel(request: Request): string | undefined {
+  const client = clientHeader(request);
+  return client ? `${client.text} ${client.channel}` : undefined;
+}
+
 /** The minimum a channel needs, or null when it is missing or malformed. */
 export function channelMinimum(env: ServerVars, channel: Channel): { version: Version; text: string } | null {
   if (channel === "dev") return null;

@@ -44,6 +44,7 @@ import { looksCapability, looksShown } from "../pollen/looks-routes";
 import { leaderboardsCapability } from "../leaderboards/routes";
 import { profilesCapability } from "../profile";
 import { postPreparedRun } from "../leaderboards/submit";
+import { clientLabel } from "../app-status";
 import { claimDuelRoom, duelsCapability, parseDuelAsk, prepareDuelRoom } from "../duels/routes";
 import { queueCapability } from "../queue/routes";
 import { duelsOn, sendDuelNote } from "../duels/turn-hook";
@@ -405,7 +406,7 @@ async function standaloneTurn(request: Request, room: DurableObjectStub<RoomV2>,
   }
   const { reply, hooks } = answer;
   // RPC loses the members tuple's length; the room built it as a LeaderboardRun.
-  await postPreparedRun(env, hooks.run as LeaderboardRun | undefined);
+  await postPreparedRun(env, hooks.run && { ...hooks.run as LeaderboardRun, app: clientLabel(request) });
   const noted = hooks.duel ? await sendDuelNote(env, hooks.duel.room_id, hooks.duel.link, hooks.duel.made, playerId, hooks.duel_partner_hint?.to) : null;
   const [, credit] = await Promise.all([hooks.duel_partner_hint ? sendTurnHints(env, hooks.duel_partner_hint, noted) : null, creditTurn(request, env, playerId, hooks.pollen_facts, hooks.members, hooks.run_ticks)]);
   return replyResponse(reply, credit);

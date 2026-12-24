@@ -9,6 +9,7 @@ import { keptLook, servedLook, type PairLooks } from "./run-looks";
 import { keptReactions, type BoardReactions } from "./run-reactions";
 import type { Look } from "../pollen/catalog";
 import { emptyView, type BoardRow, type BoardView } from "./view";
+import { FLAGGED_TABLE, FlaggedRuns, type FlaggedReplay, type FlaggedRun } from "./flagged-runs";
 import { fail, type Outcome } from "../protocol";
 import { DuelStore, type DuelAction, type DuelReplayWork, type FinishProof, type RunCopyWork } from "../duels/store";
 import type { PayoutShown } from "../duels/payout-receipt";
@@ -38,6 +39,9 @@ import type { Duel, Ghost, ProgressNote, SideRoom } from "../duels/model";
  * pushed out of the full checked pool was never judged and leaves none, so its
  * retry may enter again.
  *
+ * A run that fails the replay check is dropped like any other and also kept,
+ * with its replay, for a person to look at (flagged-runs.ts).
+ *
  * Every write is one synchronous transaction, so out-of-order and repeated
  * calls are safe: a verdict names the proof hash it checked and is ignored
  * when the entry has moved on.
@@ -60,6 +64,8 @@ type EntryData = {
   eligible: boolean | null; holds: string[]; reports: string[]; gold: boolean; submitted_at: number;
   /** The pair's platform accounts as one key (pair-accounts.ts), from a post while the platform rule was on. Kept in the JSON, not a column, so older code reads the row as before. */
   account_key?: string;
+  /** The app the posting request named ("<version> <channel>"), for a failed run's listing. In the JSON as `account_key` is. */
+  app?: string;
   /** Both players' reactions on the run (run-reactions.ts), served beside its replay. In the JSON as `account_key` is. */
   reactions?: BoardReactions;
 };
@@ -97,13 +103,15 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS lb_our_run (slot INTEGER PRIMARY KEY, entry_id TEXT NOT NULL, ticks INTEGER NOT NULL, members TEXT NOT NULL, proof_hash TEXT NOT NULL, byte_length INTEGER NOT NULL, body BLOB NOT NULL)",
   // Our run's reactions, when it has any: its entry row may go while Our run stays. A table of its own so older code writes lb_our_run as before.
   "CREATE TABLE IF NOT EXISTS lb_our_run_reactions (slot INTEGER PRIMARY KEY, entry_id TEXT NOT NULL, data TEXT NOT NULL)",
-  REWARD_LEDGER_SCHEMA
+  REWARD_LEDGER_SCHEMA,
+  FLAGGED_TABLE
 ];
 
 export class LeaderboardBoard extends DurableObject<Env> {
   private readonly rewards: RewardSink & BoardRewardLedger;
   private readonly duels: DuelStore;
   private readonly proofs: BoardProofs;
+  private readonly flagged: FlaggedRuns;
   /** Our run's row as last read (null: none kept), undefined until read; every write forgets it, so a rolled back write never lingers. */
   private ourRunRow: OurRunRow | null | undefined;
   constructor(ctx: DurableObjectState, env: Env) {
@@ -113,6 +121,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
     // Duel run checks are read from this object's own CONFIG at each call (duels/turn-hook.ts duelRunChecksOn).
     this.duels = new DuelStore(ctx.storage, news => ctx.waitUntil(announceDuelNews(env, news)), () => duelRunChecksOn(env));
     this.proofs = new BoardProofs(ctx.storage);
+    this.flagged = new FlaggedRuns(ctx.storage);
     ctx.blockConcurrencyWhile(async () => openLazyStorage(this, ctx.storage, "lb_entries", () => { for (const sql of SCHEMA) ctx.storage.sql.exec(sql); openRewardSync(ctx.storage); }));
   }
 
@@ -162,7 +171,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
       if (checked) members.forEach((member, index) => choose(member, checked.members[index]));
       const reactions = keptReactions(run.reactions);
       const data: EntryData = { ...(reactions ? { reactions } : {}), finished_at: run.finished_at, chapter: run.chapter, simulation_version: run.simulation_version, members,
-        eligible: checked ? true : null, holds: [], reports: [], gold: false, submitted_at: Date.now(), ...(run.account_key ? { account_key: run.account_key } : {}) };
+        eligible: checked ? true : null, holds: [], reports: [], gold: false, submitted_at: Date.now(), ...(run.account_key ? { account_key: run.account_key } : {}), ...(run.app ? { app: run.app } : {}) };
       this.ctx.storage.sql.exec("INSERT INTO lb_entries VALUES (?,?,?,?,?,?)", run.entry_id, run.pair_key, "checking", run.ticks, run.finished_ms, JSON.stringify(data));
       this.proofs.put(run.entry_id, proof);
       return "checking";
@@ -206,6 +215,8 @@ export class LeaderboardBoard extends DurableObject<Env> {
   async pendingWork(maxChars = MAX_REPLAY_CHARS, rewardLimit = 0, now = Date.now()): Promise<PendingWork> {
     // Raw runs from before the blob format are encoded once, so only the blob form is ever sent.
     this.dropBroken(await this.proofs.convertLegacy());
+    // Old flagged runs go here too, so an unread list still empties.
+    this.flagged.expire(now);
     const standing: StandingWork[] = [], replay: (ReplayWork | DuelReplayWork)[] = [];
     let chars = 0;
     for (const entry of this.entries().filter(item => item.state === "checking").sort(compareRuns)) {
@@ -250,7 +261,8 @@ export class LeaderboardBoard extends DurableObject<Env> {
   /**
    * Replay verdicts. A verdict counts only for a checking, eligible entry whose
    * stored proof it checked. A failed replay or a measured time other than the
-   * claimed one drops the run. A passed run waits for a person when it holds
+   * claimed one drops the run, which is also
+   * kept for a person (flagged-runs.ts). A passed run waits for a person when it holds
    * (rules.ts holdsFor, against `developerBest`, null when unknown), else ranks
    * at once. Returns the runs that ranked.
    *
@@ -272,7 +284,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
         const encoded = replays.get(entry.entry_id), replay = encoded?.proof_hash === proofHash ? encoded : undefined;
         // The job could not judge it (its build lacks the chapter, or the check broke): a person looks.
         if (!verdict.valid && REVIEW_REASONS.includes(verdict.reason)) { this.toReview(entry, [verdict.reason], replay); continue; }
-        if (!verdict.valid || verdict.measured_ticks !== entry.ticks) { this.drop(entry.entry_id, "failed"); continue; }
+        if (!verdict.valid || verdict.measured_ticks !== entry.ticks) { this.flag(entry, verdict); this.drop(entry.entry_id, "failed"); continue; }
         if (replay) this.offerOurRun(entry, replay, owner);
         const first = this.ranked().find(item => !samePair(keysOf(item), keysOf(entry)));
         const holds = holdsFor(entry.ticks, developerBest, first ? first.ticks : null);
@@ -365,13 +377,17 @@ export class LeaderboardBoard extends DurableObject<Env> {
     });
   }
 
-  /** The runs a person should look at: waiting for review, or reported. */
-  reviewList(): ReviewItem[] {
+  /** The runs a person should look at: waiting for review, or reported; and `flagged`, the runs that failed their replay. */
+  reviewList(): { entries: ReviewItem[]; flagged: FlaggedRun[] } {
     const ranked = this.ranked();
-    return this.entries().filter(entry => entry.state === "review" || entry.data.reports.length > 0).map(entry => ({
+    const entries = this.entries().filter(entry => entry.state === "review" || entry.data.reports.length > 0).map(entry => ({
       entry_id: entry.entry_id, state: entry.state, rank: entry.state === "ranked" ? ranked.findIndex(item => item.entry_id === entry.entry_id) + 1 : null,
       ticks: entry.ticks, finished_at: entry.data.finished_at, holds: entry.data.holds, reports: entry.data.reports.length }));
+    return { entries, flagged: this.flagged.list() };
   }
+
+  /** A flagged run's replay, for a person to watch, or null. */
+  flaggedReplay(entryId: string): FlaggedReplay | null { return this.flagged.replay(entryId); }
 
   /** A player's current display name, on every run of theirs here. Returns how many runs changed and the board now. */
   setMember(board: string, player: string, name: string | null, rev: number): { changed: number; view: BoardView } {
@@ -415,6 +431,7 @@ export class LeaderboardBoard extends DurableObject<Env> {
         this.ctx.storage.sql.exec("UPDATE lb_entries SET pair_key=? WHERE entry_id=?", crypto.randomUUID(), entry.entry_id);
       }
       this.rewards.forgetPlayer(player);
+      this.flagged.forgetPlayer(player);
       // Our run goes with either player's account: the board has none until the owner's next run here.
       if (this.ourRun()?.members.some(member => member.id === player)) { this.dropOurRun(); count++; }
       return count + this.duels.forgetPlayer(player, Date.now());
@@ -458,6 +475,14 @@ export class LeaderboardBoard extends DurableObject<Env> {
       for (const member of members) this.rewards.grant(member, "gold_leaf", board, entry.entry_id);
     }
     return true;
+  }
+
+  /** Keeps a run that failed its replay, before it is dropped. Inside the caller's transaction. */
+  private flag(entry: Entry, verdict: Verdict): void {
+    const proof = this.proofs.get(entry.entry_id), [a, b] = entry.data.members;
+    if (!proof || a.id === null || b.id === null) return;
+    this.flagged.keep(entry.entry_id, { pair: [{ id: a.id, name: a.name }, { id: b.id, name: b.name }], chapter: entry.data.chapter, simulation_version: entry.data.simulation_version,
+      app: entry.data.app ?? null, finished_at: entry.data.finished_at, ticks: entry.ticks, measured_ticks: verdict.measured_ticks, reason: verdict.valid ? "time_mismatch" : verdict.reason }, proof);
   }
 
   /** Sends a run to a person, its waiting proof dropped and `replay`, when given, kept until their answer. A full review list gives up its slowest run for a faster one. */
@@ -627,7 +652,7 @@ function noteOf(entry: Entry): RankedNote {
 answerWhileBlank(LeaderboardBoard, {
   view: (board: string) => emptyView(board), replay: (board: string) => ({ replay: null, view: emptyView(board) }), pendingWork: async () => ({ standing: [], replay: [] }), standings: async (board: string) => ({ work: { standing: [], replay: [] }, view: emptyView(board) }),
   verdicts: async (board: string) => ({ ranked: [], view: emptyView(board) }), review: (board: string) => ({ done: false, ranked: null, view: emptyView(board) }),
-  strike: (board: string) => ({ done: false, promoted: [], view: emptyView(board) }), report: () => null, reviewList: () => [], rewardsDelivered: () => undefined,
+  strike: (board: string) => ({ done: false, promoted: [], view: emptyView(board) }), report: () => null, reviewList: () => ({ entries: [], flagged: [] }), flaggedReplay: () => null, rewardsDelivered: () => undefined,
   setMember: (board: string) => ({ changed: 0, view: emptyView(board) }), forget: (board: string) => ({ changed: 0, view: emptyView(board), copies: [] }), rewardsFor: () => [],
   duelRead: () => [], duelAct: () => fail(404, "duel_not_found"), duelProgress: async () => fail(404, "duel_not_found"), runCopiesDone: () => undefined, duelPublicPlayer: () => 0, profileMember: () => null
 });

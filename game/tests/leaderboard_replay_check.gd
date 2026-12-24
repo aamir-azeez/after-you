@@ -28,7 +28,8 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 ## A stored run's checkpoint is at most this long (backend board.ts MAX_PROOF_CHARS, duels/rules.ts MAX_DUEL_PROOF_CHARS).
 const MAX_CHECKPOINT_BYTES := 1_900_000
 
-## {valid, measured_ticks, reason}; reason is "" when valid.
+## {valid, measured_ticks, reason}; reason is "" when valid, else a code and,
+## where known, the stage it went wrong at (the server keeps it for a person).
 static func check(entry: Dictionary) -> Dictionary:
 	var key := Registry.resolve(entry.get("chapter"))
 	if key.is_empty(): return _result(false, 0, "unknown_chapter")
@@ -42,19 +43,19 @@ static func check(entry: Dictionary) -> Dictionary:
 	var engine: Script = Registry.simulation_script(key)
 	if engine == null: return _result(false, 0, "unknown_chapter")
 	var verified: Dictionary = engine.verify_checkpoint(definition, checkpoint)
-	if not verified.get("valid", false): return _result(false, 0, "replay_failed")
+	if not verified.get("valid", false): return _result(false, 0, _failed_at(engine, definition, checkpoint, str(verified.get("error", ""))))
 	var measured := 0
 	var current: Dictionary = checkpoint
 	for index in range(stages, 0, -1):
 		var proof: Variant = current.get("proof")
-		if not Typed.equal(current.get("stage_index"), index) or not proof is Dictionary: return _result(false, measured, "broken_chain")
+		if not Typed.equal(current.get("stage_index"), index) or not proof is Dictionary: return _result(false, measured, "broken_chain stage %d" % index)
 		# Every turn of the stage: a and b, or every open turn (core/physical/open_turns.gd).
 		var turns := OpenTurns.proof_turns(proof)
-		if turns.is_empty(): return _result(false, measured, "broken_chain")
+		if turns.is_empty(): return _result(false, measured, "broken_chain stage %d" % index)
 		var lengths := []
 		for turn: Variant in turns:
-			if not turn is Dictionary or not Typed.whole_number(turn.get("duration_ticks")): return _result(false, measured, "broken_chain")
-			if not Typed.equal(turn.get("catch_assistance"), false): return _result(false, measured, "assisted_run")
+			if not turn is Dictionary or not Typed.whole_number(turn.get("duration_ticks")): return _result(false, measured, "broken_chain stage %d" % index)
+			if not Typed.equal(turn.get("catch_assistance"), false): return _result(false, measured, "assisted_run stage %d" % index)
 			lengths.append(int(turn.duration_ticks))
 		# Carry-over turns overlap on one shared timeline: a stage counts once (OpenTurns.timeline_shares).
 		var carried := turns.all(func(turn: Dictionary) -> bool: return turn.has(OpenTurns.HANDOFF_TICK))
@@ -63,6 +64,18 @@ static func check(entry: Dictionary) -> Dictionary:
 	if not Typed.equal(current.get("stage_index"), 0): return _result(false, measured, "broken_chain")
 	if not Typed.whole_number(entry.get("ticks")) or int(entry.ticks) != measured: return _result(false, measured, "time_mismatch")
 	return _result(true, measured, "")
+
+## The first stage whose proof does not replay, with the engine's own words. The server takes 120 characters at most.
+static func _failed_at(engine: Script, definition: Dictionary, checkpoint: Dictionary, error: String) -> String:
+	var chain: Array = []
+	var current: Variant = checkpoint
+	while current is Dictionary and current.get("proof") is Dictionary:
+		chain.push_front(current)
+		current = current.proof.get("checkpoint")
+	for stage in range(chain.size()):
+		var verified: Dictionary = engine.verify_checkpoint(definition, chain[stage])
+		if not verified.get("valid", false): return ("replay_failed stage %d: %s" % [stage + 1, str(verified.get("error", ""))]).left(120)
+	return ("replay_failed: %s" % error).left(120)
 
 ## The run's final checkpoint, decoded from its blob body (or inline, as tests pass it).
 static func _checkpoint(entry: Dictionary) -> Variant:
