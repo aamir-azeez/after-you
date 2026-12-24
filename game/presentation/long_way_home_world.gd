@@ -121,13 +121,19 @@ func _garden_on_floor(at: Vector3, scale: Vector3, goal: Dictionary) -> Vector3:
 	if not _front_bed().has_area(): return super._garden_on_floor(at, scale, goal)
 	return at + Vector3(0,0.05,0)
 
-func _front_planter() -> void:
-	var bed := _front_bed()
-	var at := _bed_centre()
-	if bed.has_area():
-		# The shared raised bed, only a lip high.
-		Props.planter_box(terrain, at, bed.size.x, bed.size.y, 0.07)
+## The front bed is drawn wherever the level makes it solid, on every stage.
+func _build_obstacle(obstacle: Dictionary) -> void:
+	if obstacle.id != "front-bed":
+		super._build_obstacle(obstacle)
 		return
+	# The shared raised bed, only a lip high.
+	var bed := _front_bed()
+	Props.planter_box(terrain, _bed_centre(), bed.size.x, bed.size.y, 0.07)
+
+## long-way-home@3's planter off the deck.
+func _front_planter() -> void:
+	if _front_bed().has_area(): return
+	var at := _bed_centre()
 	box(Vector3(2.62,0.36,1.02),Color("6b5134"),at+Vector3(0,-0.18,0),terrain)
 	for z: float in [-0.48,0.48]: box(Vector3(2.62,0.10,0.07),POST,at+Vector3(0,0.05,z),terrain)
 	for x: float in [-1.28,1.28]: box(Vector3(0.07,0.10,1.02),POST,at+Vector3(x,0.05,0),terrain)
