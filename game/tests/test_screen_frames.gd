@@ -169,7 +169,7 @@ func _back_home() -> void:
 	_check(scene.mode == "ready", "A chapter screen opens")
 	var world: Node3D = scene.world
 	var home := ScreenSwitch.home_scene()
-	scene._leave()
+	scene._leave(false, true)
 	_check(not world.is_inside_tree() and is_instance_valid(world), "Back leaves the chapter's world out of the tree, not freed in the frame of the tap")
 	await process_frame
 	_check(current_scene != null and current_scene.scene_file_path == ScreenSwitch.HOME_SCENE and ScreenSwitch.home_scene() == home, "Back opens Home from its kept scene")

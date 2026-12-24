@@ -38,7 +38,7 @@ static func slot_color(slot: String) -> Color:
 	return Look.MINT if str(Look.SLOT_COLOR_NAMES.get(slot, "peach")) == "mint" else Look.PEACH
 
 ## The sticker of `look` as a picture (shared with every caller of the same look: read it, never edit it) `height_px` tall, from the cache when the look is unchanged.
-## With `unreleased` (the test build's maker page, tests) items not offered yet are drawn too.
+## With `unreleased` (the test build's maker page, tests) items held back are drawn too.
 static func make(the_look: Dictionary, height_px: int, unreleased: bool = false) -> Image:
 	var worn := shown(the_look.get("outfit", {}), unreleased)
 	var key := cache_key(the_look, worn, height_px)
