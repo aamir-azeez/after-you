@@ -66,6 +66,7 @@ func attach() -> void:
 	OnlineGate.shared().bind(platform, show_card)
 	if not platform.changed.is_connected(_on_changed): platform.changed.connect(_on_changed)
 	if not platform.notice.is_connected(_on_notice): platform.notice.connect(_on_notice)
+	if not platform.refused.is_connected(_on_refused): platform.refused.connect(_on_refused)
 	if host.settings_flow.has_signal("closed") and not host.settings_flow.closed.is_connected(note_progress): host.settings_flow.closed.connect(note_progress)
 	platform.note_progress()
 	BackupLimit.note_phone()
@@ -79,6 +80,7 @@ func detach() -> void:
 	OnlineGate.shared().unbind()
 	if platform.changed.is_connected(_on_changed): platform.changed.disconnect(_on_changed)
 	if platform.notice.is_connected(_on_notice): platform.notice.disconnect(_on_notice)
+	if platform.refused.is_connected(_on_refused): platform.refused.disconnect(_on_refused)
 
 func note_progress() -> void:
 	var platform := games()
@@ -98,6 +100,9 @@ func forget_identity() -> void:
 
 func _on_notice(text: String) -> void:
 	if host != null and is_instance_valid(host): host._news(text)
+
+func _on_refused(text: String) -> void:
+	if host != null and is_instance_valid(host): host._toast(text)
 
 func _on_changed() -> void:
 	if host == null or not is_instance_valid(host): return

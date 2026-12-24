@@ -4,7 +4,8 @@ extends RefCounted
 ## island beside the menu; elsewhere the safe area), its top edge TOP under the safe top.
 ## - The next card shows PAUSE_SEC after the one before has gone, in the order they came.
 ## - URGENT (the answer to a tap) shows at once, ahead of the queue. The card it interrupts
-##   comes back after it; an URGENT one already read (toast.gd SEEN_SEC) does not.
+##   comes back after it. A newer answer (ticket.answer, toast.gd say) drops every older one,
+##   so no old refusal comes back after it.
 ## - YIELDS (the download bar, up for minutes) never keeps anything waiting: it slides out
 ##   for the next card and comes back when nothing else wants the spot.
 ## - A panel that reaches up to the spot (a level's ready panel) is named with keep_clear: a
@@ -41,7 +42,7 @@ const SCREEN := &"toast_spot_screen"
 
 ## One per screen, by its viewport's id:
 ## - free_part: () -> Rect2, the free part of the screen up now; empty (or unset) for the whole safe area.
-## - now: the ticket holding the spot, empty for none: {card: Control, rank: int, show: Callable,
+## - now: the ticket holding the spot, empty for none: {card: Control, rank: int, answer: bool (optional), show: Callable,
 ##   hide: Callable(urgent: bool) -> bool (false: it does not come back), fit: Callable}.
 ## - queue: tickets waiting, URGENT first and YIELDS last, otherwise in the order they came.
 ## - pause: seconds before the next waiting card shows.
@@ -93,6 +94,10 @@ static func width(viewport: Viewport, most: float) -> float:
 static func ask(ticket: Dictionary) -> void:
 	var screen := _enter(ticket.card)
 	_prune(screen)
+	var answer: bool = ticket.get("answer", false)
+	if answer:
+		for index: int in range(screen.queue.size() - 1, -1, -1):
+			if screen.queue[index].get("answer", false): screen.queue.remove_at(index)
 	var now: Dictionary = screen.now
 	if not now.is_empty():
 		var urgent: bool = ticket.rank == URGENT
@@ -101,7 +106,7 @@ static func ask(ticket: Dictionary) -> void:
 			return
 		screen.now = {}
 		# The card it takes the spot from comes back, ahead of those of its rank.
-		if now.hide.call(urgent): _insert(screen, now, true)
+		if now.hide.call(urgent) and not (answer and now.get("answer", false)): _insert(screen, now, true)
 		if urgent:
 			_grant(screen, ticket)
 		else:

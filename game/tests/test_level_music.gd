@@ -371,7 +371,7 @@ func _records_told() -> void:
 	for i in 4:
 		node._retry_in = 0.0
 		await _frames()
-	_check(asked.size() >= 4 and records.all(func(id: String) -> bool: return id in asked) and _toast().is_empty() and toast._queue.is_empty(), "Neither its later tries nor the next record's say it again: %s" % [asked])
+	_check(asked.size() >= 4 and records.all(func(id: String) -> bool: return id in asked) and _toast().is_empty() and toast.waiting_lines().is_empty(), "Neither its later tries nor the next record's say it again: %s" % [asked])
 	# Another file landing does not make an old failure new.
 	node.arrived.emit("long-way-home")
 	node.failed.emit(records[0])

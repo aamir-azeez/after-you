@@ -398,15 +398,12 @@ func _spot() -> void:
 	there.say("Refused there")
 	_check(toast.showing() and there.showing() and toast.waiting_lines().is_empty() and there.waiting_lines().is_empty(), "Each screen holds its own card")
 	other.free()
-	# An answer to a tap never loses an older one that was not read yet.
+	# A newer answer to a tap takes the older one's place for good; the news still comes back.
 	toast.dismiss()
 	toast.post("News here")
 	toast.say("First refusal")
 	toast.say("Second refusal")
-	_check(toast.text == "Second refusal" and toast.waiting_lines().map(func(entry: Dictionary) -> String: return entry.text) == ["First refusal", "News here"], "An unread refusal and the news wait behind the newer one: %s" % [toast.waiting_lines()])
-	toast._current.left -= Toast.SEEN_SEC
-	toast.say("Third refusal")
-	_check(toast.text == "Third refusal" and toast.waiting_lines().map(func(entry: Dictionary) -> String: return entry.text) == ["First refusal", "News here"], "A read refusal does not come back")
+	_check(toast.text == "Second refusal" and toast.waiting_lines().map(func(entry: Dictionary) -> String: return entry.text) == ["News here"], "Only the news waits behind the newer refusal: %s" % [toast.waiting_lines()])
 	toast.free()
 	# A level: its turn buttons and timer stay clear, both cards up.
 	var key := "conservatory@2"
@@ -469,7 +466,7 @@ func _turns() -> void:
 	toast.say("You are offline")
 	_check(toast.text == "You are offline" and toast.showing(), "A refused tap shows its reason at once")
 	toast.say("Still updating")
-	_check(toast.text == "Still updating" and toast.waiting_lines().map(func(e: Dictionary) -> String: return e.text) == ["You are offline", "First news", "Second news"], "A newer reason shows; the unread one and the news wait")
+	_check(toast.text == "Still updating" and toast.waiting_lines().map(func(e: Dictionary) -> String: return e.text) == ["First news", "Second news"], "A newer reason takes the older one's place; the news waits")
 	toast.dismiss()
 	_pause_out()
 	_check(bar.on_spot(), "With nothing else the bar is back")

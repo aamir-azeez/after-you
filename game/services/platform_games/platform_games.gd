@@ -66,6 +66,8 @@ const LEADERBOARD_LISTENERS := "leaderboard_listeners"
 signal changed
 ## A one-line message worth a toast (a restore finished, a choice is waiting).
 signal notice(text: String)
+## Why the player's own "Use it" tap did nothing.
+signal refused(text: String)
 
 enum SignIn { UNAVAILABLE, CHECKING, SIGNED_OUT, SIGNED_IN }
 const LINK_NONE := "none"
@@ -780,7 +782,7 @@ func accept_offer() -> void:
 		"missing": pass
 		_:
 			# A friend code is being made or read right now: keep the offer for a moment later.
-			notice.emit(PlayerCopy.PLATFORM_GAMES_TRY_LATER)
+			refused.emit(PlayerCopy.PLATFORM_GAMES_TRY_LATER)
 			return
 	var answer := await _restore(capability, false, generation)
 	if generation != _generation: return
@@ -793,7 +795,7 @@ func accept_offer() -> void:
 		# The link went away meanwhile (unlinked or erased on the other phone).
 		state.remember_restore_probe(_player_key)
 		link_state = LINK_NONE
-		notice.emit(PlayerCopy.PLATFORM_GAMES_NO_LINK)
+		refused.emit(PlayerCopy.PLATFORM_GAMES_NO_LINK)
 		changed.emit()
 
 ## REQUIRE_PLATFORM is on for this app and this player is not exempt (a tester).
@@ -880,7 +882,7 @@ func _restore(capability: Dictionary, restart: bool, generation: int) -> Diction
 	else:
 		link_state = LINK_ERROR
 		link_code = str(answer.get("code", "failed"))
-		if link_code == "account_changed": notice.emit(PlayerCopy.PLATFORM_GAMES_RESTORE_OTHER_ACCOUNT)
+		if link_code == "account_changed": refused.emit(PlayerCopy.PLATFORM_GAMES_RESTORE_OTHER_ACCOUNT)
 	changed.emit()
 	return answer
 
