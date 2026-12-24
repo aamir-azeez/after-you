@@ -70,7 +70,7 @@ func take_turn(list: Array, last: bool) -> String:
 		if not last and game.finish_button.visible and not game.finish_button.disabled: tap(game.finish_button)
 		tick()
 	if bool(sim.complete) != last: return "the stage %s, at tick %d in %s" % ["never finished" if last else "finished early", int(sim.tick), game.mode]
-	if not await _cards(["ready", "complete"]): return "the turn was never saved: %s" % game.mode
+	if not await _cards(["ready", "complete"]): return "the turn was never saved: %s (%s)" % [game.mode, game.journey.last_error]
 	return ""
 
 ## Taps what a card offers to go on until the game is in one of `modes`.
