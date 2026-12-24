@@ -45,6 +45,8 @@ static func build(world: Node3D, holder: Node3D, key: String, option: String) ->
 	var book: RefCounted = CarriedItem.build("pipsport", Vector3.ZERO, piece)
 	book.root.scale = Vector3.ONE * 1.75
 	_pink(book.root)
+	# It floats and moves: no floor shadow left behind where it was built.
+	CarriedItem.ContactShadows.set_off(book.root, true)
 	var updates: Array[Callable] = []
 	if option == "a":
 		var path: Array = []
@@ -291,8 +293,9 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 		var q := lip + across_end * half * (k - 2) * 0.38 - forward * (0.03 + 0.03 * (k % 2))
 		foam.line(_v(q, level + WaterlineFoam.FOAM_LIFT), half * 0.55, 1.0, 0.0, atan2(-across_end.y, across_end.x))
 	if sprung:
-		var splash: Vector2 = corners[0] + _at(line, 0.0)[1] * 0.38
-		foam.ring(_v(splash, level + WaterlineFoam.FOAM_LIFT), Vector2(0.14, 0.14), 1.0, 1.0)
+		var splash: Vector2 = corners[0] + _at(line, 0.0)[1] * 0.26
+		water.set_shader_parameter("rings", PackedVector4Array([Vector4(splash.x, splash.y, 0.0, 0.6)]))
+		water.set_shader_parameter("ring_count", 1)
 	foam.commit()
 	var fall_half := across_end * (half - 0.02)
 	_fall(piece, _v(lip - fall_half, level), _v(lip + fall_half, level), forward, 0.32, 1.7, updates)
@@ -336,10 +339,10 @@ static func _pool(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dictio
 	node.mesh = sheet.commit()
 	piece.add_child(node)
 	var water := _water(world, node, site, level, wet)
-	water.set_shader_parameter("depth_m", 0.45)
+	water.set_shader_parameter("depth_m", 0.75)
 	# The spring welling up at the back, in the water's own rings.
 	var well := centre + Vector2(-0.2, -0.12)
-	water.set_shader_parameter("rings", PackedVector4Array([Vector4(well.x, well.y, 0.0, 1.0)]))
+	water.set_shader_parameter("rings", PackedVector4Array([Vector4(well.x, well.y, 0.0, 0.45)]))
 	water.set_shader_parameter("ring_count", 1)
 	water.set_shader_parameter("pool", Vector4(centre.x, centre.y, radius, 1.0))
 	piece.set_meta("water", water)
