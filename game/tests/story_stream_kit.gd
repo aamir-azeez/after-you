@@ -4,6 +4,7 @@ extends RefCounted
 ## gives: its floor, its colours and where the water runs.
 
 const Primitives = preload("res://presentation/kit/primitives.gd")
+const Parts = preload("res://presentation/kit/pieces/parts.gd")
 const WaterLook = preload("res://presentation/kit/water_look.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -82,10 +83,10 @@ static func _booklet(piece: Node3D) -> Node3D:
 	var root := Node3D.new()
 	root.scale = Vector3.ONE * 2.28
 	piece.add_child(root)
-	Primitives.box(Vector3(0.16, 0.01, 0.22), BOOK_PINK, Vector3(0, 0.006, 0), root)
-	Primitives.box(Vector3(0.148, 0.022, 0.204), CREAM, Vector3(0.001, 0.022, 0), root)
-	Primitives.box(Vector3(0.16, 0.01, 0.22), BOOK_PINK, Vector3(0, 0.038, 0), root)
-	Primitives.box(Vector3(0.016, 0.042, 0.22), BOOK_PINK.darkened(0.08), Vector3(-0.077, 0.022, 0), root)
+	Parts.box(Vector3(0.16, 0.01, 0.22), BOOK_PINK, Vector3(0, 0.006, 0), root)
+	Parts.box(Vector3(0.148, 0.022, 0.204), CREAM, Vector3(0.001, 0.022, 0), root)
+	Parts.box(Vector3(0.16, 0.01, 0.22), BOOK_PINK, Vector3(0, 0.038, 0), root)
+	Parts.box(Vector3(0.016, 0.042, 0.22), BOOK_PINK.darkened(0.08), Vector3(-0.077, 0.022, 0), root)
 	for ring: Array in [[0.052, 0.0445, CREAM], [0.033, 0.047, Color("f2b84b")]]:
 		var disc := MeshInstance3D.new()
 		disc.mesh = Primitives.cylinder_mesh(ring[0], 0.004, -1.0, 14)
