@@ -1325,6 +1325,167 @@
 			},
 			"world_script": "res://presentation/long_way_home_world.gd"
 		},
+		"pip-school@1": {
+			"definition_digest": "5ee7e8fcd2cf2303577050a36fdd13bcdf675eb57aa534eab6da334443fb7521",
+			"definition_typed_digest": "5ee7e8fcd2cf2303577050a36fdd13bcdf675eb57aa534eab6da334443fb7521",
+			"descriptor": {
+				"checkpoint_text": "Your friend can carry on from here.",
+				"checkpoint_title": "A path kept",
+				"completion_text": "{elder} has his lunch, and everyone heard the bell.",
+				"definition_hash": "5ee7e8fcd2cf2303577050a36fdd13bcdf675eb57aa534eab6da334443fb7521",
+				"ending": "pip_school",
+				"key": "pip-school@1",
+				"level_id": "pip-school",
+				"level_version": 1,
+				"local_path": "user://pip-school-journey-v1.json",
+				"opening": "",
+				"premium": false,
+				"recording_version": 7,
+				"simulation_version": 20,
+				"stage_count": 4,
+				"summary": "{elder}'s lunch is at the wrong end of school. Walk it over, throw it over the water, and catch it.",
+				"title": "Pip School"
+			},
+			"initial_checkpoint_hash": "c0827878f9e29bcdf21ee1b40307ef097e684398d9e865dd7687beb08a4b5d0f",
+			"initial_checkpoint_typed_digest": "20875083a46a7ad02553e9dcda4eacbc1b4fb0261e8144796657bd6fefd47ca8",
+			"is_cooperative": true,
+			"is_journey": true,
+			"keepsake_local_path": "user://pip-school-journey-v1.json",
+			"keepsake_places": [
+				"pip-school/first-walk",
+				"pip-school/hold-the-plank",
+				"pip-school/hands-full",
+				"pip-school/the-school-bell"
+			],
+			"paid_entry": {},
+			"preferred_rules": [
+				20,
+				"int"
+			],
+			"previous_checkpoint": {
+				"both_fields": "20875083a46a7ad02553e9dcda4eacbc1b4fb0261e8144796657bd6fefd47ca8",
+				"final": {
+					"fixture": "journey/pip-school-final-checkpoint.json",
+					"fixture_hash": "87175787e25fe0f34441e2dbf864bdf24ce3c5e31fe0c441c7e080440ca6c661",
+					"previous_hash": "c4060247c34b3b044b714fed3b4508d17bbc8205420617bae0bfbfb0b036d81e",
+					"previous_stage_index": "f:3.000000",
+					"previous_typed_digest": "6d000bbb8c7e140da22e0363484c70231209ed67a7fcd0016e43e0a42f1af402"
+				},
+				"initial": {},
+				"mid": {
+					"fixture": "journey/first-walk-checkpoint.json",
+					"fixture_hash": "505d9bbd8fc1215874d61035e72b16cc19851b459b6fdb4ac07ac4d2213ffe4a",
+					"previous_hash": "c0827878f9e29bcdf21ee1b40307ef097e684398d9e865dd7687beb08a4b5d0f",
+					"previous_stage_index": "f:0.000000",
+					"previous_typed_digest": "1fec1bf7de930f5c6c5d5480006656690c3e2f8c162130ab6195ec808f75aadb"
+				},
+				"no_proof": {}
+			},
+			"reset_simulation": {
+				"default": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "6b0cbeb68d13d0532546a2df9c3f245f7eb9c8c0f1341c7570f973fc0410271a"
+				},
+				"recording_1": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				},
+				"recording_20": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 20,
+					"state_hash": "6b0cbeb68d13d0532546a2df9c3f245f7eb9c8c0f1341c7570f973fc0410271a"
+				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "aae2ce6bfd67bb05ce4ff7b8ec4f36ccde279dcc470d3dea29c2a91626909077"
+				},
+				"recording_99": {
+					"error": "Unsupported recording version.",
+					"ok": false,
+					"simulation_version": 7,
+					"state_hash": ""
+				}
+			},
+			"resolve": {
+				"descriptor": "pip-school@1",
+				"float_version": "pip-school@1",
+				"other_version": "",
+				"tampered_hash": "",
+				"triple": "pip-school@1"
+			},
+			"scene": {
+				"exists": true,
+				"packed": true,
+				"properties": {
+					"chapter_key": "pip-school@1",
+					"script": "res://cooperative_preview.gd"
+				},
+				"root_name": "PipSchool",
+				"root_type": "Node3D"
+			},
+			"simulation_script": "res://core/journey/simulation.gd",
+			"solo_replay_stamp": "[20, 25]",
+			"solo_scene": "res://pip_school.tscn",
+			"stage_ids": [
+				"first-walk",
+				"hold-the-plank",
+				"hands-full",
+				"the-school-bell"
+			],
+			"stage_presentation": {
+				"first-walk": {
+					"hint_a": "Walk to the glowing ring.",
+					"hint_b": "Now walk your other pip to the ring.",
+					"is_authored_stage": false,
+					"title": "First walk",
+					"typed_digest": "3a8d135c6ddd197de1543d151e47cd34103a87f9c98a25232d94226844865703"
+				},
+				"hands-full": {
+					"hint_a": "Pick up the basket and throw it over the water.",
+					"hint_b": "Hop over the stones and catch the basket.",
+					"is_authored_stage": false,
+					"title": "{elder_short}'s lunch",
+					"typed_digest": "43fa35432ea787a0317a39ee6d75c42aaa57e140a8d5d07f0e6349f720dd32f8"
+				},
+				"hold-the-plank": {
+					"hint_a": "Stand on the plate. The plank comes down.",
+					"hint_b": "Cross while the plank is down, then hold the next plate.",
+					"is_authored_stage": false,
+					"title": "Hold the plank",
+					"typed_digest": "ab06519dcebf8462f324b5d34a697ebf2767bad1c8abbd295f519d6e6dc0e9b9"
+				},
+				"the-school-bell": {
+					"hint_a": "Hold the plate so the plank stays down.",
+					"hint_b": "Take the basket to {elder_short}'s bench.",
+					"is_authored_stage": false,
+					"title": "The school bell",
+					"typed_digest": "b33a114ae6c6f8330085d2cbc1d34010197259fdc0bbf43a116477d93bea0174"
+				}
+			},
+			"supported_rules": [
+				[
+					20,
+					"int"
+				],
+				[
+					25,
+					"int"
+				]
+			],
+			"supported_rules_text": "[20, 25]",
+			"thumbnail": {
+				"key": "pip-school@1",
+				"texture": "res://assets/chapter_thumbnails/pip-school.png"
+			},
+			"world_script": "res://presentation/pip_school_world.gd"
+		},
 		"relay-isles@3": {
 			"definition_digest": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
 			"definition_typed_digest": "8b21a03f210a5dc3933446f360e854c6282f30c93dc0f58ac1beb68869861384",
@@ -4013,7 +4174,8 @@
 				"fog-marsh@1",
 				"long-way-home@4",
 				"sleeping-lighthouse@3",
-				"turn-of-the-tide@3"
+				"turn-of-the-tide@3",
+				"pip-school@1"
 			],
 			"rows": [
 				{
@@ -4211,6 +4373,34 @@
 					"id": "turn-of-the-tide/slack-water",
 					"stage_id": "slack-water",
 					"title": "Slack Water"
+				},
+				{
+					"chapter_key": "pip-school@1",
+					"family": "pip-school",
+					"id": "pip-school/first-walk",
+					"stage_id": "first-walk",
+					"title": "First walk"
+				},
+				{
+					"chapter_key": "pip-school@1",
+					"family": "pip-school",
+					"id": "pip-school/hold-the-plank",
+					"stage_id": "hold-the-plank",
+					"title": "Hold the plank"
+				},
+				{
+					"chapter_key": "pip-school@1",
+					"family": "pip-school",
+					"id": "pip-school/hands-full",
+					"stage_id": "hands-full",
+					"title": "{elder_short}'s lunch"
+				},
+				{
+					"chapter_key": "pip-school@1",
+					"family": "pip-school",
+					"id": "pip-school/the-school-bell",
+					"stage_id": "the-school-bell",
+					"title": "The school bell"
 				}
 			]
 		},
@@ -4229,7 +4419,8 @@
 			"fog-marsh@1",
 			"high-and-low@3",
 			"conservatory@3",
-			"long-way-home@4"
+			"long-way-home@4",
+			"pip-school@1"
 		],
 		"offered_keys_order": [
 			"first-steps@2",
@@ -4243,7 +4434,8 @@
 			"fog-marsh@1",
 			"long-way-home@4",
 			"sleeping-lighthouse@3",
-			"turn-of-the-tide@3"
+			"turn-of-the-tide@3",
+			"pip-school@1"
 		],
 		"paid_levels": [
 			"sleeping-lighthouse",
@@ -4296,6 +4488,10 @@
 					"key": "long-way-home@4",
 					"texture": "res://assets/paid_levels/long-way-home.png"
 				},
+				"pip-school@1": {
+					"key": "pip-school@1",
+					"texture": "res://assets/chapter_thumbnails/pip-school.png"
+				},
 				"relay-isles@3": {
 					"key": "relay-isles@3",
 					"texture": "res://assets/chapter_thumbnails/relay-isles.png"
@@ -4341,7 +4537,8 @@
 				"fog-marsh@1",
 				"high-and-low@3",
 				"conservatory@3",
-				"long-way-home@4"
+				"long-way-home@4",
+				"pip-school@1"
 			]
 		},
 		"unknown_key": {
