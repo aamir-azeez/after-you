@@ -811,7 +811,7 @@ func _show_home() -> void:
 	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"profile":_open_profile_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall},title_font)
 	home_menu_view = menu
 	# A toast up while Home's menu moves, hides or goes is placed again.
-	for moved: Signal in [menu.item_rect_changed, menu.visibility_changed, menu.tree_exited]: moved.connect(ToastSpot.on_change)
+	for moved: Signal in [menu.item_rect_changed, menu.visibility_changed, menu.tree_exited]: moved.connect(ToastSpot.hook(&"changed"))
 	# Playing with a friend and Duels need the server: greyed while offline or while the platform rule asks
 	# for a sign-in, back on their own. Friends opens offline, so only the platform rule greys it.
 	OfflineHold.hold_online(menu.play_button)
@@ -1693,7 +1693,7 @@ var _full_journey_was_owned := false
 func _customer_info_changed(_payload: Dictionary) -> void:
 	# The store's own word: a Tester switching Full Journey off is not the store ending it.
 	var owned: bool = purchases.has_entitlement()
-	if _full_journey_was_owned and not owned: _toast(PlayerCopy.FULL_JOURNEY_ENDED)
+	if _full_journey_was_owned and not owned: toast.post(PlayerCopy.FULL_JOURNEY_ENDED)
 	_full_journey_was_owned = owned
 	# Full Journey's music starts coming now, not at the downloader's next look.
 	if is_instance_valid(FileDownloads.current): FileDownloads.current.scan()
@@ -2646,8 +2646,9 @@ func _report(report: Callable, text: String) -> void:
 	if report.is_valid(): report.call(text)
 	else: _toast(text)
 
+## The answer to a tap (why it was refused): ahead of anything waiting for the spot.
 func _toast(text: String) -> void:
-	toast.post(text)
+	toast.say(text)
 
 func _process(delta: float) -> void:
 	_service_world_cover()

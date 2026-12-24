@@ -247,7 +247,10 @@ func _can_leave(friends_ok: bool) -> bool:
 ## A line from the open Friends screen. Its news needs no View: the row it
 ## names is on the page.
 func friends_notice(text: String, news: bool) -> void:
-	if is_instance_valid(host.toast): host.toast.post(text, Toast.FRIENDS_ICON if news else null)
+	if not is_instance_valid(host.toast): return
+	# A line that is no news answers a tap on Friends, so it shows at once.
+	if news: host.toast.post(text, Toast.FRIENDS_ICON)
+	else: host.toast.say(text)
 
 ## Friends news that arrived on another screen, a room included: the pop-up
 ## offers View (it waits its turn behind any line showing, presentation/toast.gd).

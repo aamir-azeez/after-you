@@ -7,11 +7,11 @@ const Typed = preload("res://services/typed_values.gd")
 ## - It draws above every screen (Friends is layer 50, the room hub 60) and below
 ##   the version badge (100). Only its action button takes input, so the page
 ##   or chapter under it keeps every tap and drag.
-## - post() shows a line at once when nothing is up. While one is up (or fading
-##   out) a new line waits in a short queue and shows PAUSE_SEC after the one
-##   before has gone, in the order it came. The same line twice waits once, and
-##   at most QUEUE_MAX wait (the oldest extra is dropped). A line that is the one
-##   showing only starts its time over. A waiting line keeps its View.
+## - post() shows a line when the spot gives it its turn (presentation/toast_spot.gd, one
+##   card at a time for every pop-up). The same line twice waits once, and at most QUEUE_MAX
+##   lines wait (the oldest extra is dropped). A line that is the one showing only starts its
+##   time over. A waiting line keeps its View.
+## - say() is for why a tap was refused: it shows at once, ahead of the queue.
 ## - A line with an icon gets it in a disc at its left and a bar that drains
 ##   while it shows: friend news its picture, and a currency line (a Fruit goal)
 ##   its currency's own mark (kit/currency_mark.gd), the same mark the chips
@@ -38,8 +38,6 @@ const BAR := Color("86c2ac")
 const ICON_DISC := Color("d2e4da")
 ## The pair of icon buttons a line with a decline wears (match found, your turn) is the kit's check and cross.
 const SHOW_SEC := 6.0
-## The gap between one line going and the next one showing.
-const PAUSE_SEC := 0.45
 ## Lines that may wait behind the one showing.
 const QUEUE_MAX := 3
 const FADE_SEC := 0.18
@@ -81,14 +79,17 @@ var _bar: ColorRect
 var _mark: Control
 ## {text, icon, action_text, action, ready, left, total}; empty while nothing shows.
 var _current: Dictionary = {}
-## Entries waiting their turn, oldest first.
-var _queue: Array[Dictionary] = []
-## Seconds left of the pause before the next waiting line shows.
-var _gap := 0.0
 ## {action, ready}: a View tapped while it could not run, kept until it can.
 var _wanted: Dictionary = {}
 ## Fade direction: 1 while appearing, -1 while going, 0 at rest.
 var _fade := 0
+
+## A freed pop-up takes its lines (and their pictures) out of the queue with it.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE: return
+	# The card may be gone already: then placing drops what it held.
+	if is_instance_valid(card): ToastSpot.forget(card)
+	else: ToastSpot.arrange()
 
 ## The pop-up's cream card, for another pop-up to wear (presentation/download_toast.gd).
 static func card_style() -> StyleBoxFlat:
@@ -178,30 +179,51 @@ func _init() -> void:
 	card.add_child(_bar)
 
 func _ready() -> void:
-	_place()
+	ToastSpot.arrange()
 
-## Shows `line` now. `icon` is a picture (friend news) or a currency's name
+## Shows `line` in its turn. `icon` is a picture (friend news) or a currency's name
 ## (CurrencyMark.FRUITS, CurrencyMark.POLLEN) for its mark. `action_text` with
 ## `action` adds a button that closes the pop-up and runs `action` through
 ## when_free with `ready`.
 func post(line: String, icon: Variant = null, action_text: String = "", action: Callable = Callable(), ready: Callable = Callable(), decline: Callable = Callable(), decline_text: String = "") -> void:
-	if line.is_empty(): return
-	var entry := {"text": line, "icon": icon, "action_text": action_text if action.is_valid() else "", "action": action, "ready": ready, "decline": decline if action.is_valid() else Callable(), "decline_text": decline_text, "left": SHOW_SEC, "total": SHOW_SEC}
-	if not showing() and _queue.is_empty():
-		_show(entry)
+	_post(ToastSpot.NORMAL, {"text": line, "icon": icon, "action_text": action_text if action.is_valid() else "", "action": action, "ready": ready, "decline": decline if action.is_valid() else Callable(), "decline_text": decline_text, "left": SHOW_SEC, "total": SHOW_SEC})
+
+## Why a tap was refused: shown at once, as it is only useful right then.
+func say(line: String) -> void:
+	_post(ToastSpot.URGENT, {"text": line, "icon": null, "action_text": "", "action": Callable(), "ready": Callable(), "decline": Callable(), "decline_text": "", "left": SHOW_SEC, "total": SHOW_SEC})
+
+func _post(rank: int, entry: Dictionary) -> void:
+	if entry.text.is_empty(): return
+	if _showing() and _current.text == entry.text:
+		_current.merge(entry, true)
+		_show(_current)
 		return
-	if _showing() and _current.text == line:
-		_show(entry)
-		return
-	for waiting_entry: Dictionary in _queue:
-		if waiting_entry.text == line: return
-	_queue.append(entry)
-	if _queue.size() > QUEUE_MAX: _queue.remove_at(0)
+	for ticket: Dictionary in ToastSpot.waiting(card):
+		if ticket.entry.text != entry.text: continue
+		if rank != ToastSpot.URGENT: return
+		ToastSpot.unqueue(ticket)
+	ToastSpot.ask({"card": card, "rank": rank, "entry": entry, "show": _show.bind(entry), "hide": _step_aside, "fit": _fit})
+	var lines := ToastSpot.waiting(card)
+	if lines.size() > QUEUE_MAX: ToastSpot.unqueue(lines[0])
+
+## The lines waiting for the spot, the next one first.
+func waiting_lines() -> Array[Dictionary]:
+	var lines: Array[Dictionary] = []
+	for ticket: Dictionary in ToastSpot.waiting(card): lines.append(ticket.entry)
+	return lines
 
 ## Closes the pop-up at once and forgets every waiting line.
 func dismiss() -> void:
-	_queue.clear()
+	ToastSpot.forget(card)
 	_close()
+
+## Another card takes the spot; this line keeps the time it has left and comes back.
+func _step_aside(_urgent: bool) -> bool:
+	var again: bool = _showing()
+	_current = {}
+	_fade = 0
+	visible = false
+	return again
 
 ## Hands over the plain line showing now and stops showing it; the next waiting
 ## line shows after the pause. "" when the line showing has an action or none shows.
@@ -211,14 +233,13 @@ func take_plain() -> String:
 	_close()
 	return line
 
-## Hides the line showing and starts the pause before the next waiting one.
+## Hides the line showing and gives up the spot.
 func _close() -> void:
 	_current = {}
 	_fade = 0
 	_root.modulate.a = 1.0
 	visible = false
-	ToastSpot.leave(card)
-	_gap = PAUSE_SEC
+	ToastSpot.done(card)
 
 ## Runs `action` now when `ready` says it may (or says nothing), else keeps it
 ## and runs it on the first frame it may, in place of any kept before.
@@ -238,7 +259,8 @@ func waiting() -> bool:
 ## the player who got them is no longer the one signed in. Plain lines stay.
 func drop_actions() -> void:
 	_wanted = {}
-	_queue = _queue.filter(func(entry: Dictionary) -> bool: return entry.action_text.is_empty())
+	for ticket: Dictionary in ToastSpot.waiting(card):
+		if not ticket.entry.action_text.is_empty(): ToastSpot.unqueue(ticket)
 	if showing() and not _current.action_text.is_empty(): _close()
 
 ## True while a line shows (or fades out).
@@ -281,7 +303,7 @@ func _show(entry: Dictionary) -> void:
 	if icons:
 		_yes.accessibility_name = CheckCross.spoken(entry.action_text, entry.text)
 		_no.accessibility_name = CheckCross.spoken(entry.decline_text, entry.text)
-	_place()
+	ToastSpot.arrange()
 
 func _act() -> void:
 	if not _showing(): return
@@ -314,10 +336,6 @@ func _run_wanted() -> void:
 
 func _reduced() -> bool:
 	return reduced_motion.is_valid() and Typed.equal(reduced_motion.call(), true)
-
-## Puts the card on the spot (nothing while no line is up).
-func _place() -> void:
-	if is_inside_tree() and not _current.is_empty(): ToastSpot.join(card, _fit)
 
 ## Sizes the card for its line.
 func _fit() -> void:
@@ -365,12 +383,7 @@ func _draw_bar() -> void:
 
 func _process(delta: float) -> void:
 	_run_wanted()
-	if _current.is_empty():
-		if not _queue.is_empty():
-			_gap -= delta
-			if _gap <= 0.0: _show(_queue.pop_front())
-		return
-	if not visible: return
+	if _current.is_empty() or not visible: return
 	if _fade != 0:
 		if _reduced():
 			_root.modulate.a = 1.0 if _fade > 0 else 0.0

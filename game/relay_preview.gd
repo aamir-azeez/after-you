@@ -2389,7 +2389,7 @@ func _toast(line: String) -> void:
 		_toast_line = Toast.new()
 		_toast_line.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
 		add_child(_toast_line)
-	_toast_line.post(line)
+	_toast_line.say(line)
 
 ## Open turns: Finish while the memory still plays. The pip dozes where it
 ## stands, the wait runs with its Fast-forward and Skip to end, and the turn

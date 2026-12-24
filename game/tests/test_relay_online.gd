@@ -497,8 +497,7 @@ func _real_ui_flow() -> void:
 		var gate_posts := func() -> int: return api.calls.filter(func(call: Dictionary) -> bool: return call.method==HTTPClient.METHOD_POST and str(call.path).begins_with("/v2/rooms")).size()
 		var gate_before: int = gate_posts.call()
 		var gate_calls: int = api.calls.size()
-		app.toast._queue.clear()
-		app.toast._current = {}
+		app.toast.dismiss()
 		# A friend duel's room is made by Play's own step (duels_flow._make_room), so that real path is what runs here.
 		if gated[0] == "duel": app.duels_flow._make_room(gated[2],gated[1])
 		else: app.relay_lobby_flow.lobby_action(gated[0],gated[1],false,gated[2])
@@ -512,7 +511,7 @@ func _real_ui_flow() -> void:
 		var gate_sent: Array = api.calls.slice(gate_calls).filter(func(call: Dictionary) -> bool: return call.path!=Usernames.PATH)
 		_check(gate_sent.is_empty(),"%s with the card closed makes no online call besides the card's own read (sent %s)" % [gated[0], str(gate_sent.map(func(call: Dictionary) -> String: return str(call.path)))])
 		var gate_lines: Array = [] if not app.toast.showing() else [str(app.toast._current.get("text",""))]
-		for waiting: Dictionary in app.toast._queue: gate_lines.append(str(waiting.text))
+		for waiting: Dictionary in app.toast.waiting_lines(): gate_lines.append(str(waiting.text))
 		_check(gate_lines==[PlayerCopy.USERNAME_NEEDED],"%s with the card closed shows exactly the username toast, once (saw %s)" % [gated[0], str(gate_lines)])
 	DisplayNames.use_shared(null)
 	for gate_suffix in ["", ".tmp", ".backup"]:

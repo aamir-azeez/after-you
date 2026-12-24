@@ -306,9 +306,23 @@ func _show_note() -> void:
 	label.add_theme_font_size_override("font_size", 20)
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
+	panel.visible = false
 	host.controls.hud.add_child(panel)
-	ToastSpot.join(panel, panel.reset_size)
-	host.get_tree().create_timer(NOTE_SECONDS).timeout.connect(func() -> void: if is_instance_valid(panel): panel.queue_free())
+	# Its time counts only while it has the spot.
+	var time := Timer.new()
+	time.one_shot = true
+	time.wait_time = NOTE_SECONDS
+	time.timeout.connect(panel.queue_free)
+	panel.add_child(time)
+	var shows := func() -> void:
+		panel.visible = true
+		time.paused = false
+		if time.is_stopped(): time.start()
+	var steps_aside := func(_urgent: bool) -> bool:
+		panel.visible = false
+		time.paused = true
+		return true
+	ToastSpot.ask({"card": panel, "rank": ToastSpot.NORMAL, "fit": panel.reset_size, "show": shows, "hide": steps_aside})
 
 ## Home's Play my turn again (or Start over, `kind` "start_over") opened `room_id`: once its
 ## request shows, it is answered.

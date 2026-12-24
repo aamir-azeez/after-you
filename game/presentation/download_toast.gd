@@ -7,7 +7,8 @@ extends CanvasLayer
 ## follow() shows it only if the file is still missing about a second later, at once while
 ## it is already up. It closes by itself when the file lands or fails, so its user says what
 ## comes next. It wears the pop-up's card (presentation/toast.gd) on the one toast spot
-## (presentation/toast_spot.gd), and only its button takes input. While nothing is known about the size, a light sweeps the bar; with
+## (presentation/toast_spot.gd), where it slides out for any other card and comes back after it,
+## and only its button takes input. While nothing is known about the size, a light sweeps the bar; with
 ## Reduce motion the bar waits for the first real progress.
 const Toast = preload("res://presentation/toast.gd")
 const LoadingBar = preload("res://presentation/replay_loading_bar.gd")
@@ -35,6 +36,9 @@ var label: Label
 var _ids: Array[String] = []
 var _downloads: Node
 var _turn := 0
+var _slide: Tween
+## It slid out for another card, so it slides back.
+var _away := false
 
 func _init() -> void:
 	layer = Toast.LAYER - 1
@@ -86,7 +90,9 @@ func close() -> void:
 	_turn += 1
 	_ids.clear()
 	if is_instance_valid(card):
-		ToastSpot.leave(card)
+		ToastSpot.forget(card)
+		offset.y = 0.0
+		_away = false
 		remove_child(card.get_parent())
 		card.get_parent().queue_free()
 	card = null
@@ -106,14 +112,12 @@ func _failed(id: String) -> void:
 
 func _build(line: String, button_text: String) -> void:
 	var before: Control = card if is_instance_valid(card) else null
-	if before != null:
-		remove_child(card.get_parent())
-		card.get_parent().queue_free()
 	var root := Control.new()
 	root.name = "DownloadToast"
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.theme = theme
+	root.visible = false
 	add_child(root)
 	card = PanelContainer.new()
 	card.name = "DownloadCard"
@@ -157,7 +161,45 @@ func _build(line: String, button_text: String) -> void:
 	button.pressed.connect(_put_away)
 	row.add_child(button)
 	_update_bar()
-	ToastSpot.join(card, _fit, before)
+	var ticket := {"card": card, "rank": ToastSpot.YIELDS, "show": _reveal, "hide": _step_aside, "fit": _fit}
+	if before == null:
+		ToastSpot.ask(ticket)
+		return
+	ToastSpot.swap(before, ticket)
+	remove_child(before.get_parent())
+	before.get_parent().queue_free()
+
+## Its turn on the spot: at once the first time, sliding back after it stepped out.
+func _reveal() -> void:
+	if _slide != null: _slide.kill()
+	(card.get_parent() as Control).visible = true
+	offset.y = -_way() if _away and not reduced_motion else 0.0
+	_away = false
+	if offset.y != 0.0:
+		_slide = create_tween()
+		_slide.tween_property(self, "offset:y", 0.0, ToastSpot.SLIDE_SEC)
+
+## Another card takes the spot: out it goes, at once for a refusal.
+func _step_aside(urgent: bool) -> bool:
+	if _slide != null: _slide.kill()
+	_away = true
+	var root := card.get_parent() as Control
+	if urgent or reduced_motion or not is_inside_tree():
+		offset.y = 0.0
+		root.visible = false
+		return true
+	_slide = create_tween()
+	_slide.tween_property(self, "offset:y", -_way(), ToastSpot.SLIDE_SEC)
+	_slide.tween_callback(root.hide)
+	return true
+
+## How far up takes the card off the screen.
+func _way() -> float:
+	return card.global_position.y + card.size.y + 16.0
+
+## Whether the card is on the spot now (up, it may be waiting for another one).
+func on_spot() -> bool:
+	return showing() and ToastSpot.holds(card)
 
 func _put_away() -> void:
 	var id := following()

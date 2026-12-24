@@ -294,7 +294,7 @@ func _missing_and_failing() -> void:
 		for i in 3:
 			node._retry_in = 0.0
 			await _frames()
-		_check(_toast().is_empty() and toast._queue.is_empty(), how + ": it is not said again for the automatic tries")
+		_check(_toast().is_empty() and toast.waiting_lines().is_empty(), how + ": it is not said again for the automatic tries")
 		# The button on the notice tries again, and says so again if it fails again.
 		var before := asked.size()
 		Notice.current._failed("long-way-home")

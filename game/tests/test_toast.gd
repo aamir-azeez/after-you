@@ -31,11 +31,13 @@ class FreshMain:
 func _run() -> void:
 	await _component()
 	await _spot()
+	await _turns()
 	await _in_app()
 	print("TOAST: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
 
 func _toast() -> Toast:
+	ToastSpot.reset()
 	var toast := Toast.new()
 	toast.reduced_motion = func() -> bool: return reduced
 	root.add_child(toast)
@@ -57,34 +59,34 @@ func _component() -> void:
 	_check(toast._action.mouse_filter == Control.MOUSE_FILTER_STOP and toast._bar.visible,"Only View takes taps, and the bar shows the time left")
 	# A second line waits for the first to leave, then shows after a short pause.
 	toast.post("Error line")
-	_check(toast.text == "New friend request" and toast._queue.size() == 1,"A second line waits while the first shows")
+	_check(toast.text == "New friend request" and toast.waiting_lines().size() == 1,"A second line waits while the first shows")
 	toast._process(Toast.SHOW_SEC + 0.1)
 	_check(toast.showing() and toast.text == "New friend request" and toast._fade < 0,"The first fades out before the next shows")
 	toast._process(Toast.FADE_SEC * 2.0)
-	_check(not toast.showing() and toast._queue.size() == 1,"Nothing shows in the pause between them")
-	toast._process(Toast.PAUSE_SEC - 0.1)
+	_check(not toast.showing() and toast.waiting_lines().size() == 1,"Nothing shows in the pause between them")
+	ToastSpot.tick(ToastSpot.PAUSE_SEC - 0.1)
 	_check(not toast.showing(),"The pause holds the next line back")
-	toast._process(0.2)
-	_check(toast.showing() and toast.text == "Error line" and not toast._action.visible and toast._queue.is_empty(),"The waiting line shows after the pause")
+	ToastSpot.tick(0.2)
+	_check(toast.showing() and toast.text == "Error line" and not toast._action.visible and toast.waiting_lines().is_empty(),"The waiting line shows after the pause")
 	toast.post("Error line")
-	_check(toast._queue.is_empty() and toast.text == "Error line","The line showing posted again only starts over")
+	_check(toast.waiting_lines().is_empty() and toast.text == "Error line","The line showing posted again only starts over")
 	# The same line twice while waiting shows once.
 	toast.post("Dup line",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 10)
 	toast.post("Dup line",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 10)
-	_check(toast._queue.size() == 1,"The same line posted twice while waiting is kept once")
+	_check(toast.waiting_lines().size() == 1,"The same line posted twice while waiting is kept once")
 	# The cap holds and drops the oldest.
 	toast.post("Wait 2")
 	toast.post("Wait 3")
 	toast.post("Wait 4")
-	_check(toast._queue.size() == Toast.QUEUE_MAX and toast._queue[0].text == "Wait 2" and toast._queue[-1].text == "Wait 4","At most QUEUE_MAX wait and the oldest extra is dropped")
+	_check(toast.waiting_lines().size() == Toast.QUEUE_MAX and toast.waiting_lines()[0].text == "Wait 2" and toast.waiting_lines()[-1].text == "Wait 4","At most QUEUE_MAX wait and the oldest extra is dropped")
 	# A waiting line keeps its View for when it shows.
 	toast.drop_actions()
-	_check(toast._queue.size() == Toast.QUEUE_MAX and toast._queue.all(func(entry: Dictionary) -> bool: return entry.action_text.is_empty()),"Dropping action lines keeps the plain waiting lines")
+	_check(toast.waiting_lines().size() == Toast.QUEUE_MAX and toast.waiting_lines().all(func(entry: Dictionary) -> bool: return entry.action_text.is_empty()),"Dropping action lines keeps the plain waiting lines")
 	toast.dismiss()
-	_check(toast._queue.is_empty() and not toast.visible,"Dismiss closes the pop-up and forgets the waiting lines")
+	_check(toast.waiting_lines().is_empty() and not toast.visible,"Dismiss closes the pop-up and forgets the waiting lines")
 	toast.post("Plain line")
 	toast.post("Room available",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 100)
-	_spin(toast,Toast.SHOW_SEC + Toast.FADE_SEC * 2.0 + Toast.PAUSE_SEC + 0.3)
+	_spin(toast,Toast.SHOW_SEC + Toast.FADE_SEC * 2.0 + ToastSpot.PAUSE_SEC + 0.3)
 	_check(toast.text == "Room available" and toast._action.visible,"A View line that waited shows with its View")
 	toast._action.pressed.emit()
 	_check(not toast.visible and pressed[0] == 100,"View runs its own line's action and closes the pop-up")
@@ -96,15 +98,15 @@ func _component() -> void:
 	toast.post("First",Toast.FRIENDS_ICON,"View",func() -> void: pass)
 	toast.post("Behind")
 	toast._action.pressed.emit()
-	_check(not toast.visible and toast._queue.size() == 1,"View closes its line and the next waits")
-	toast._process(Toast.PAUSE_SEC + 0.1)
+	_check(not toast.visible and toast.waiting_lines().size() == 1,"View closes its line and the next waits")
+	ToastSpot.tick(ToastSpot.PAUSE_SEC + 0.1)
 	_check(toast.text == "Behind","The line behind shows after the pause")
 	# The hub takes a plain line for its own notice; the next waiting line follows.
 	toast.dismiss()
 	toast.post("Room unavailable")
 	toast.post("New friend request",Toast.FRIENDS_ICON,"View",func() -> void: pass)
 	_check(toast.take_plain() == "Room unavailable" and not toast.showing(),"The hub takes the plain line")
-	toast._process(Toast.PAUSE_SEC + 0.1)
+	ToastSpot.tick(ToastSpot.PAUSE_SEC + 0.1)
 	_check(toast.showing() and toast.text == "New friend request" and toast._action.visible and toast.take_plain() == "","The waiting View line shows next and is never taken as a plain notice")
 	toast.dismiss()
 	toast.post("Room available",Toast.FRIENDS_ICON,"View",func() -> void: pass)
@@ -144,7 +146,9 @@ func _component() -> void:
 
 ## Runs the pop-up's own clock for `seconds` in small steps.
 func _spin(toast: Toast,seconds: float) -> void:
-	for _i in int(ceilf(seconds / 0.05)): toast._process(0.05)
+	for _i in int(ceilf(seconds / 0.05)):
+		toast._process(0.05)
+		ToastSpot.tick(0.05)
 
 func _in_app() -> void:
 	var viewport := SubViewport.new()
@@ -193,7 +197,7 @@ func _in_app() -> void:
 	await process_frame
 	_check(app.toast.card.get_global_rect().grow(0.5).encloses(app.toast.label.get_global_rect()),"On Friends its line sits inside the card: card %s line %s" % [app.toast.card.get_global_rect(),app.toast.label.get_global_rect()])
 	app.friends_flow.screen.notice.emit("Friends unavailable",false)
-	_check(app.toast.text == "New friend request" and app.toast._queue.size() == 1 and not app.toast._queue[0].icon,"A Friends error waits behind the news and keeps the plain look")
+	_check(app.toast.text == "Friends unavailable" and not app.toast._icon_disc.visible and app.toast.waiting_lines().size() == 1 and app.toast.waiting_lines()[0].text == "New friend request","A refused tap says why at once, ahead of the news, which comes back after it")
 	app.toast.dismiss()
 	app.friends_flow.screen.close()
 	await process_frame
@@ -234,8 +238,8 @@ func _in_app() -> void:
 	app.relay_child = Node3D.new()
 	app.toast.post("First line")
 	app.notification_flow._friends_news("Sam sent a friend request")
-	_check(app.toast.text == "First line" and app.toast._queue.size() == 1 and app.toast._queue[0].action_text == Copy.FRIENDS_VIEW,"Friends news in a room waits its turn behind the line showing")
-	_spin(app.toast,Toast.SHOW_SEC + Toast.FADE_SEC * 2.0 + Toast.PAUSE_SEC + 0.3)
+	_check(app.toast.text == "First line" and app.toast.waiting_lines().size() == 1 and app.toast.waiting_lines()[0].action_text == Copy.FRIENDS_VIEW,"Friends news in a room waits its turn behind the line showing")
+	_spin(app.toast,Toast.SHOW_SEC + Toast.FADE_SEC * 2.0 + ToastSpot.PAUSE_SEC + 0.3)
 	_check(app.toast.showing() and app.toast.text == "Sam sent a friend request" and app.toast._action.visible,"Then it shows with View in the room")
 	app.relay_child.free()
 	app.relay_child = null
@@ -332,20 +336,22 @@ func _screens(app: Node) -> void:
 				for _i in 4: await process_frame
 				var place := "%s %s cut %s" % [page[0], size, cut]
 				_on_spot(app, app.toast.card, place)
-				var line: Rect2 = app.toast.card.get_global_rect()
-				var under: Rect2 = bar.card.get_global_rect()
-				_check(not line.intersects(under) and is_equal_approx(under.position.y, line.end.y + ToastSpot.GAP) and absf(under.get_center().x - line.get_center().x) <= 1.0, "%s: the second sits right under the first: %s then %s" % [place, line, under])
+				_check(not bar.on_spot() and not bar.card.is_visible_in_tree() and ToastSpot.waiting(bar.card).size() == 1, "%s: the bar waits its turn, never a second card" % place)
 			SafeArea.simulate(Rect2())
 			SafeArea.poll(self)
 	viewport.size = window
 	for _i in 4: await process_frame
 	# Nothing is placed while nothing changes.
+	for _i in 20: await process_frame
 	var placed := ToastSpot.placements
 	for _i in 20: await process_frame
 	_check(ToastSpot.placements == placed, "Idle frames place nothing: %d more" % (ToastSpot.placements - placed))
 	app.toast.dismiss()
+	ToastSpot.tick(ToastSpot.PAUSE_SEC + 0.1)
 	for _i in 2: await process_frame
-	_check(is_equal_approx(bar.card.global_position.y, ToastSpot.TOP), "Once the first goes, the second moves up to the spot")
+	_check(bar.on_spot() and bar.card.is_visible_in_tree(), "After the pause the bar has the spot")
+	_on_spot(app, bar.card, "the bar on Home")
+	_clear_of_buttons(app, bar.card, "the bar on Home")
 	bar.close()
 	placed = ToastSpot.placements
 	app._show_home()
@@ -384,18 +390,110 @@ func _spot() -> void:
 	var level: Node = load(Registry.solo_scene(key)).instantiate()
 	viewport.add_child(level)
 	for _i in 4: await process_frame
+	ToastSpot.reset()
+	var bar := _bar_up(viewport)
+	for _i in 3: await process_frame
+	_check(bar.on_spot(), "On a level the bar is up during a download")
+	_clear_of_buttons(level, bar.card, "A level's bar")
 	var line := Toast.new()
 	viewport.add_child(line)
 	line.post("Sam sent a friend request", Toast.FRIENDS_ICON, "View", func() -> void: pass)
-	var bar := _bar_up(viewport)
+	_check(not line.showing() and bar.card.is_visible_in_tree(), "The bar slides out before the line shows")
+	for _i in 3000:
+		if line.showing(): break
+		await process_frame
 	for _i in 3: await process_frame
-	_clear_of_buttons(level, line.card, "A level")
-	_clear_of_buttons(level, bar.card, "A level's second card")
-	_check(line.card.global_position.y > ToastSpot.TOP and not line.card.get_global_rect().intersects(bar.card.get_global_rect()), "On a level the cards stack under its ready panel")
+	_check(line.showing() and not bar.on_spot() and not bar.card.is_visible_in_tree(), "Only the line is up")
+	_clear_of_buttons(level, line.card, "A level's line")
 	var ready_panel: Control = level.find_child("RoomActionsPanel", true, false)
+	_check(line.card.global_position.y >= ready_panel.get_global_rect().end.y, "On a level it sits under the ready panel and its Record button: %s %s" % [line.card.get_global_rect(), ready_panel.get_global_rect()])
 	ready_panel.hide()
 	for _i in 2: await process_frame
-	_check(line.card.global_position.y == ToastSpot.TOP and bar.card.global_position.y > line.card.global_position.y, "With the panel gone they go back up to the spot")
+	_check(line.card.global_position.y == ToastSpot.TOP, "With the panel gone it goes back up to the spot")
 	viewport.queue_free()
 	await process_frame
 	await process_frame
+
+func _pause_out() -> void:
+	ToastSpot.tick(ToastSpot.PAUSE_SEC + 0.1)
+
+## One card at a time: the download bar, refusals and the redo note take their turns.
+func _turns() -> void:
+	ToastSpot.reset()
+	var toast := Toast.new()
+	toast.reduced_motion = func() -> bool: return true
+	root.add_child(toast)
+	toast.set_process(false)
+	var bar := _bar_up(root)
+	bar.reduced_motion = true
+	for _i in 2: await process_frame
+	_check(bar.on_spot() and bar.card.is_visible_in_tree(), "Alone, the download bar has the spot")
+	var spot_top := bar.card.global_position.y
+	toast.post("Sam sent a friend request", Toast.FRIENDS_ICON)
+	_check(not bar.card.is_visible_in_tree() and not toast.showing(), "The bar goes first")
+	ToastSpot.tick(ToastSpot.SLIDE_SEC + 0.1)
+	_check(toast.showing() and not bar.on_spot() and toast.card.position.y == spot_top, "Then the line has its turn in the same spot")
+	bar.progress_of = func(_id: String) -> float: return 0.75
+	bar._process(0.1)
+	toast.dismiss()
+	_check(not bar.card.is_visible_in_tree(), "The short pause comes first")
+	_pause_out()
+	_check(bar.on_spot() and bar.card.is_visible_in_tree() and is_equal_approx(bar.progress(), 0.75), "The bar comes back with its real progress")
+	# A refusal is ahead of everything waiting, and what it interrupts comes back.
+	toast.post("First news")
+	ToastSpot.tick(ToastSpot.SLIDE_SEC + 0.1)
+	toast.post("Second news")
+	toast.say("You are offline")
+	_check(toast.text == "You are offline" and toast.showing(), "A refused tap shows its reason at once")
+	toast.say("Still updating")
+	_check(toast.text == "Still updating" and toast.waiting_lines().map(func(e: Dictionary) -> String: return e.text) == ["First news", "Second news"], "A newer reason replaces it; the news keeps its order")
+	toast.dismiss()
+	_pause_out()
+	_check(bar.on_spot(), "With nothing else the bar is back")
+	toast.say("You are offline")
+	_check(toast.showing() and not bar.card.is_visible_in_tree(), "A refusal does not wait for the bar to slide")
+	# Finished, or sent to the background, while it was away: it does not come back.
+	bar.close()
+	toast.dismiss()
+	_pause_out()
+	_check(not bar.showing() and not ToastSpot.holds(bar.card) and toast.waiting_lines().is_empty(), "A download that ended does not come back")
+	bar = _bar_up(root)
+	bar.reduced_motion = true
+	bar.button.pressed.emit()
+	_check(not bar.showing(), "Sent to the background, it goes")
+	# The redo note (any card) waits for the spot and its own time starts there.
+	_pause_out()
+	toast.post("Sam sent a friend request")
+	var note := PanelContainer.new()
+	note.visible = false
+	root.add_child(note)
+	var shown := [0]
+	ToastSpot.ask({"card": note, "rank": ToastSpot.NORMAL, "fit": Callable(), "show": func() -> void:
+		note.visible = true
+		shown[0] += 1, "hide": func(_urgent: bool) -> bool:
+		note.visible = false
+		return true})
+	_check(shown[0] == 0 and not note.visible, "The note waits while a line has the spot")
+	toast.dismiss()
+	_pause_out()
+	_check(shown[0] == 1 and note.visible and not toast.showing(), "Then it has its turn")
+	toast.post("Behind the note")
+	_check(not toast.showing(), "A line waits for the note")
+	note.free()
+	_pause_out()
+	_check(toast.showing() and toast.text == "Behind the note", "A card that is freed gives up the spot")
+	# A card that slides: up and off, then back.
+	toast.dismiss()
+	_pause_out()
+	bar = _bar_up(root)
+	for _i in 2: await process_frame
+	toast.post("Slide over")
+	for _i in 60:
+		if not bar.card.is_visible_in_tree(): break
+		await process_frame
+	_check(not bar.card.is_visible_in_tree() and bar.offset.y < 0.0, "The bar slides up and out")
+	bar.close()
+	bar.queue_free()
+	toast.queue_free()
+	await process_frame
+	ToastSpot.reset()
