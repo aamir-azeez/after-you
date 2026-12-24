@@ -206,6 +206,7 @@ func show_elder(available: bool, have: int, ask: Callable) -> void:
 	if elder_button == null:
 		elder_button = button_for("elder", func(): elder_requested.emit())
 		elder_button.name = "AskElder"
+		elder_button.icon = null
 		elder_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		elder_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		elder_button.offset_top = 20
