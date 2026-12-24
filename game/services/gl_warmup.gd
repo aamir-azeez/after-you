@@ -203,16 +203,23 @@ func _on_drawn() -> void:
 ## A StandardMaterial3D's feature key: its own switch, mode and texture
 ## properties that differ from a new one.
 static func material_key(material: BaseMaterial3D) -> Dictionary:
-	var fresh := StandardMaterial3D.new()
+	if _key_fields.is_empty(): _key_fields = _read_key_fields()
 	var key: Dictionary = {}
+	for name: StringName in _key_fields:
+		var value: Variant = material.get(name)
+		if value != _key_fields[name]: key[str(name)] = true if value is Object else value
+	return key
+
+## Each property a material key is made of and its value on a new material (null for a texture). Read once: it never changes in a run.
+static var _key_fields: Dictionary = {}
+static func _read_key_fields() -> Dictionary:
+	var fresh := StandardMaterial3D.new()
+	var fields: Dictionary = {}
 	for property: Dictionary in ClassDB.class_get_property_list("BaseMaterial3D", true):
 		var name := str(property.name)
 		if property.usage & PROPERTY_USAGE_STORAGE == 0 or name in NOT_KEYS: continue
-		if property.type == TYPE_OBJECT:
-			if material.get(name) != null: key[name] = true
-		elif property.type in [TYPE_BOOL, TYPE_INT] and material.get(name) != fresh.get(name):
-			key[name] = material.get(name)
-	return key
+		if property.type in [TYPE_OBJECT, TYPE_BOOL, TYPE_INT]: fields[StringName(name)] = fresh.get(name)
+	return fields
 
 ## A Label3D's key: the properties its material is made from that differ from
 ## a new Label3D, and whether its font draws from a distance field.

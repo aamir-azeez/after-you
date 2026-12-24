@@ -95,6 +95,8 @@ func _fingerprint(world: Node3D, key: String, _reduced: bool, scenario: String) 
 	return {"hash": 0, "order_hash": 0}
 
 func _collect_drawn(world: Node3D, key: String, scenario: String) -> void:
+	# Nodes share materials: each one's key is read once per walk (a moment may change a material, so nothing is kept between walks).
+	var read: Dictionary = {}
 	var stack: Array[Node] = [world]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
@@ -113,14 +115,15 @@ func _collect_drawn(world: Node3D, key: String, scenario: String) -> void:
 					found.append(mesh_node.get_surface_override_material(surface))
 					found.append(mesh_node.mesh.surface_get_material(surface))
 			for material: Material in found:
-				while material != null:
+				while material != null and not read.has(material):
+					read[material] = true
 					if material is BaseMaterial3D:
 						var found_key := Warmup.material_key(material)
 						_add(_materials, found_key, key, scenario)
 						_drew(key, "m", Warmup.MATERIALS.find(found_key))
 					elif material is ShaderMaterial and (material as ShaderMaterial).shader != null:
 						_shaders[(material as ShaderMaterial).shader.code] = "%s %s" % [key, scenario]
-						_drew(key, "s", _shader_codes().find((material as ShaderMaterial).shader.code))
+						_drew(key, "s", _shader_index((material as ShaderMaterial).shader.code))
 					material = material.next_pass
 
 ## What each chapter drew, as gl_warmup.gd CHAPTERS lists it (-1: unlisted,
@@ -130,8 +133,14 @@ func _drew(chapter: String, kind: String, index: int) -> void:
 	if not _by_chapter.has(chapter): _by_chapter[chapter] = {"m": [], "s": [], "l": []}
 	if index not in _by_chapter[chapter][kind]: _by_chapter[chapter][kind].append(index)
 
-func _shader_codes() -> Array:
-	return Warmup.shaders().map(func(shader: Shader) -> String: return shader.code)
+## Where the warm-up lists this shader (-1: nowhere), from its list read once per run.
+var _shader_places: Dictionary = {}
+func _shader_index(code: String) -> int:
+	if _shader_places.is_empty():
+		var listed := Warmup.shaders()
+		for place in range(listed.size()):
+			if not _shader_places.has(listed[place].code): _shader_places[listed[place].code] = place
+	return _shader_places.get(code, -1)
 
 ## Every chapter this suite walked has its CHAPTERS entry, exactly.
 func _check_chapters() -> void:
