@@ -44,6 +44,8 @@ var transport: Callable = _transport
 
 ## id -> {route, bytes, sha256, path, source, during_play, warm}.
 var _files: Dictionary = {}
+## The ids progress() found on the phone.
+var _here: Dictionary = {}
 var _queue: Array[String] = []
 var _active := ""
 var _task := -1
@@ -93,6 +95,7 @@ static func open_music(file: String, sha256: String) -> AudioStream:
 ## `during_play` files also come down while a level is on screen; `warm` (path) then opens
 ## the landed file on the worker thread, before arrived.
 func register(id: String, route: String, bytes: int, sha256: String, path: String, source: String = "", during_play: bool = false, warm: Callable = Callable()) -> void:
+	_here.erase(id)
 	_files[id] = {"route": route, "bytes": bytes, "sha256": sha256, "path": path, "source": source, "during_play": during_play, "warm": warm}
 
 func knows(id: String) -> bool:
@@ -117,9 +120,12 @@ func received(id: String) -> float:
 	return clampf(float(_request.get_downloaded_bytes()) / float(_files[id].bytes), 0.0, 1.0)
 
 ## 0 to 1: how much of `id` is here.
+## Drawn every frame, so it never opens a file it knows about: one still coming, given up or landed.
 func progress(id: String) -> float:
-	if has_file(id): return 1.0
-	return received(id)
+	if id == _active: return received(id)
+	if coming(id) or not _files.has(id) or _given_up.has(str(_files[id].path)): return 0.0
+	if not _here.has(id) and has_file(id): _here[id] = true
+	return 1.0 if _here.has(id) else 0.0
 
 func _enter_tree() -> void:
 	current = self

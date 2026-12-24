@@ -4,6 +4,7 @@ extends Control
 ## nothing else on the page moves. Inside: the room's typed messages (the friend's cream on the left, yours teal on the
 ## right) and the one typed field (typed_chat_field.gd). Sends go through typed_chat_flow.gd, the same as in a level.
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ChatBubble = preload("res://presentation/chat_bubble.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -150,7 +151,9 @@ func build(typed_flow: RefCounted, partner_name: String) -> void:
 	_layout()
 	_open = start_open
 	_slide_to(1.0 if _open else 0.0)
-	if _open: _mark_seen()
+	if _open:
+		BackLayers.add(self, close)
+		_mark_seen()
 	set_process(true)
 
 ## "Write to <name>", or "Write here" when the name would be cut off in the narrow field.
@@ -208,6 +211,7 @@ func toggle() -> void:
 func open() -> void:
 	if _open: return
 	_open = true
+	BackLayers.add(self, close)
 	_opened_at = Time.get_ticks_msec()
 	flow.drawer_open = true
 	_strip.visible = false
@@ -221,6 +225,7 @@ func open() -> void:
 func close() -> void:
 	if not _open: return
 	_open = false
+	BackLayers.remove(self)
 	flow.drawer_open = false
 	_strip.visible = true
 	field.input.release_focus()

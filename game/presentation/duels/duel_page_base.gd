@@ -8,6 +8,7 @@ extends CanvasLayer
 ## body in _build() and redraws its content in _render(); it never redraws per
 ## frame. Back closes the page's own pop-up first, then the page.
 const Kit = preload("res://presentation/duels/duel_kit.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
@@ -33,8 +34,6 @@ var _subtitle: Label
 var _header: HBoxContainer
 var _alive := true
 var _modal: Control
-## A screen of another kind over this page that takes Back itself (hold_back), while it is up.
-var _back_holder: Node
 var _page_scroll: ScrollContainer
 
 func _ready() -> void:
@@ -153,12 +152,9 @@ func alive() -> bool:
 	return _alive and is_inside_tree()
 
 func go_back() -> void:
-	if back_held(): return
-	if Kit.showing(_modal): _modal.go_back()
-	else: close()
+	if not BackLayers.close_top(self): close()
 
-## Opens a card over this page (presentation/in_game_modal.gd), the one Back
-## closes before the page; null while another card is up or the page is closing.
+## Opens a card over this page (presentation/in_game_modal.gd); null while another card is up or the page is closing.
 func sheet(node_name: String, title: String, subtitle: String = "", opener: Control = null) -> Control:
 	if Kit.showing(_modal) or not _alive: return null
 	_modal = preload("res://presentation/in_game_modal.gd").open(root, node_name, title, subtitle, opener)
@@ -169,16 +165,8 @@ func close_sheet() -> void:
 	if Kit.showing(_modal): _modal.close(false)
 	_modal = null
 
-## Lets `screen` (a full screen of its own, such as the community rules) take Back while it is up,
-## so one Back never closes it and this page too.
-func hold_back(screen: Node) -> void:
-	_back_holder = screen
-
-func back_held() -> bool:
-	return is_instance_valid(_back_holder) and _back_holder.is_inside_tree()
-
 ## Keeps `modal` (a card another script opened over this page's root) as this page's own
-## pop-up, so Back closes it first and a second card waits for it to close.
+## pop-up, so a second card waits for it to close.
 func hold_modal(modal: Control) -> void:
 	if not Kit.showing(_modal): _modal = modal
 	elif modal != _modal: modal.queue_free()

@@ -21,9 +21,6 @@ static func open(parent: Node, who: String, confirm: Callable, on_closed: Callab
 	popup._build(who, confirm, on_closed, note, friend)
 	return popup
 
-func go_back() -> void:
-	if is_instance_valid(modal): modal.go_back()
-
 func _build(who: String, confirm: Callable, on_closed: Callable, note: String, friend: bool) -> void:
 	# Over the screen it was opened from: a tie with an ancestor canvas layer is not settled by tree order.
 	layer = 80

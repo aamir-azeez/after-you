@@ -530,8 +530,6 @@ func _delete() -> void:
 ## stays in the room with the saved turn. The rules screen over the card closes itself.
 ## False when no photo card is open.
 func back() -> bool:
-	if is_instance_valid(_terms_screen):
-		return true
 	if not active:
 		return false
 	if _back_action.is_valid(): _back_action.call()

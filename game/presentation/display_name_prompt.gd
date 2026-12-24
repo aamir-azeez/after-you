@@ -241,6 +241,7 @@ func _build(card: Control) -> void:
 				field.text = str(own.get("name", ""))
 		_: field.text = str(own.get("name", ""))
 	field.caret_column = field.text.length()
+	_announced = field.text
 	_show()
 	if _choice == "typed" and not _context.get("edit", false):
 		# A username card waits for its suggestion before the keyboard opens: text put in
@@ -500,6 +501,7 @@ func _pick_platform() -> void:
 		# A gamer name the rules don't take goes into the field to edit.
 		_platform_note.text = PlayerCopy.DISPLAY_NAME_PLATFORM_NOTE
 		field.text = name.left(DisplayNames.MAX_LENGTH)
+		_announced = field.text
 		_choice = "typed"
 		_error.text = str(PlayerCopy.DISPLAY_NAME_ERRORS.get(DisplayNames.problem(field.text), ""))
 		_show()
@@ -622,6 +624,7 @@ func set_suggestion(name: String) -> void:
 	if not _busy and not _edited and not field.has_focus() and field.text.strip_edges().is_empty() and not name.is_empty():
 		field.text = name
 		field.caret_column = name.length()
+		_announced = field.text
 		_show()
 	settle()
 

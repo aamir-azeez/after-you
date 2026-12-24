@@ -3,6 +3,7 @@ extends SceneTree
 ## what the server offers, where it opens, how it closes, the Leave room
 ## confirm card (both-left text included), the Hidden rooms section with Show
 ## again, and the outlined hub tabs that never wrap.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const Hub = preload("res://presentation/room_hub_screen.gd")
 const InboxClient = preload("res://services/room_inbox_client.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -145,7 +146,7 @@ func _anchoring_and_closing() -> void:
 		menu = await _open(hub, "done")
 		var closed_hub := [false]
 		hub.closed.connect(func(): closed_hub[0] = true)
-		hub.go_back()
+		BackLayers.close_top(hub)
 		await process_frame
 		_check(hub.room_menu() == null and not closed_hub[0], "Back closes the menu first and keeps the hub" + label)
 		menu = await _open(hub, "done")
@@ -251,7 +252,7 @@ func _leave_card() -> void:
 	await process_frame
 	modal = hub.find_child("RoomLeaveModal", true, false)
 	_check(modal != null and _label(modal, PlayerCopy.ROOM_LEAVE_BODY_LAST % "Sam") and not _label(modal, PlayerCopy.ROOM_LEAVE_BODY % "Sam"), "When the friend already left, the card says the room is deleted for good")
-	hub.go_back()
+	BackLayers.close_top(hub)
 	await process_frame
 	_check(hub.find_child("RoomLeaveModal", true, false) == null and is_instance_valid(hub), "Back closes the card")
 	hub.queue_free()
