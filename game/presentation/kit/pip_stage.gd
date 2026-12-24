@@ -24,6 +24,10 @@ const LOOK_AT := Vector3(0.0, 0.53, 0.0)
 const FOV := 24.0
 ## Home's small pips (the avatar, the Wardrobe row icon) look 12% wider than their base view, so a whole head and hat show (owner, 2026-12-15).
 const ZOOM_OUT := 1.12
+## The head view (a fixed_fov of exactly HEAD_FOV): the camera looks at the head and what sits on it, close, for the
+## Wardrobe's Hat and Leaf tiles, so the item reads big. The pip keeps its size and a wide item may clip.
+const HEAD_FOV := 17.0
+const HEAD_AT := Vector3(0.0, 0.72, 0.0)
 ## With a tall item: how much farther the camera stands, and how much higher
 ## it looks.
 ## An item reaching more than this (metres) past the pip's outline pulls the views back.
@@ -94,6 +98,9 @@ static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.
 static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, record_player := false, fixed_fov := 0.0) -> void:
 	# A fixed view (Home's small pips) ignores the outfit: the pip keeps its size and a worn item may clip.
 	camera.fov = fixed_fov if fixed_fov > 0.0 else FOV
+	if is_equal_approx(fixed_fov, HEAD_FOV):
+		camera.look_at_from_position(HEAD_AT + (CAMERA_AT - LOOK_AT) * 1.3, HEAD_AT)
+		return
 	if fixed_fov > 0.0:
 		camera.look_at_from_position(CAMERA_AT, LOOK_AT)
 		return
