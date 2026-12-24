@@ -38,7 +38,7 @@ static func hand_over(base_url: String, owner: String, token: String) -> void:
 ## The handed over player's account for `of`, added under it, or null.
 static func open(of: Node) -> Node:
 	if _handed.is_empty(): return null
-	var account: Node = (load("res://presentation/level_account.gd") as GDScript).new()
+	var account: Node = (LazyScripts.fetch("res://presentation/level_account.gd") as GDScript).new()
 	account.level = of
 	account.player_id = str(_handed.owner)
 	account.saves = {"data": {"settings": of.settings}}
