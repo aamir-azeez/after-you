@@ -155,6 +155,7 @@ func _tool_in_use() -> void:
 	var app := _screen(_sim(level))
 	app.world = _stub("extends Node3D\nvar actors := {}\n")
 	root.add_child(app.world)
+	app.mode = "watch"  # No aim to read: a replay shows the tool alike.
 	var pip: Node3D = Spirit.new()
 	app.world.add_child(pip)
 	app.world.actors["p0"] = pip

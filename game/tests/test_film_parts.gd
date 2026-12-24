@@ -299,7 +299,7 @@ func _hurrah(setup: Dictionary) -> void:
 	_check(absf(book.global_position.x - over.x) < 0.2 and absf(book.global_position.y - over.y) < 0.35 and book.global_position.y > pip.global_position.y + 0.9, "The book is held up over its head")
 	var up: float = pip.carry_anchor_position().y
 	pip.set_hurrah(-1.0, 1.6, true)
-	_check(up < pip.carry_anchor_position().y, "No higher than it carries it")
+	_check(up >= pip.carry_height(0.0) + pip.HURRAH_GAP, "Held up clearly over its head (%.3f)" % up)
 	_play_to(player, 1.7)
 	_check(not pip.hurrahing(), "And it is over")
 	_done(setup, player)
