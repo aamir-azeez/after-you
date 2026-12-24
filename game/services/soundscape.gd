@@ -2,10 +2,10 @@ extends Node
 ## Presentation-only sound. Consume events once per simulation step, never snapshot.
 ## In a recorded turn, pitch and gain derive from the event identity
 ## (chapter, stage, cause, kind, ordinal). Home meetups stay random.
-## Where a turn's cue or a step is heard (pan, fade and a touch of dullness,
-## SoundCues.PLACE) comes from where the piece or pip that caused it shows on the
-## listened world's camera, after its identity is set, so placing never changes
-## which cue plays or its pitch. Every player plays through services/audio_mix.gd's
+## Where a turn's cue, a step or a looping place sound is heard (SoundCues.PLACE,
+## services/sound_falloff.gd): pan from where it shows on the listened world's
+## camera, loudness and muffling from its distance to the ears. A cue is placed
+## after its identity is set, so placing never changes which cue plays or its pitch. Every player plays through services/audio_mix.gd's
 ## buses: music on Music, beds and calls on Ambience, a world's cues, steps and
 ## mechanisms on Sfx (placed ones through its pan buses), screen cues on Ui.
 
@@ -17,6 +17,7 @@ const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const AudioMix = preload("res://services/audio_mix.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
+const SoundFalloff = preload("res://services/sound_falloff.gd")
 ## Cue name -> clip and pitch range (semitones), both from sound_cues.gd.
 static var CLIPS: Dictionary = _cue_table("clip")
 static var CUE_RANGES: Dictionary = _cue_table("range")
@@ -59,6 +60,11 @@ const MAX_CUES_PER_FRAME := CUE_VOICES
 ## Loops and beds fade in and out instead of clicking.
 const LOOP_FADE := 0.15
 const SILENT_DB := -60.0
+## Place sounds: how often distances are read, the seconds a voice takes to come or go,
+## and how fast its level follows a walking pip (dB a second).
+const PLACE_CHECK_SECONDS := 0.1
+const PLACE_FADE := 0.25
+const PLACE_SLEW_DB := 40.0
 ## Music: its own bus, a short crossfade, and the folder a place's track is
 ## looked for in when its chapter descriptor sets none.
 const MUSIC_BUS: String = AudioMix.MUSIC
@@ -143,6 +149,20 @@ var _motions: Dictionary = {}
 ## Which loop voice plays which mechanism or bed: id -> voice.
 var _sounding: Dictionary = {}
 var _world: Node3D
+## Place sounds (SoundCues.EMITTERS; tests add to their own copy): the looping voices,
+## and per voice the sound it has, its fade (0 to 1), its level now and wanted.
+var emitter_table: Dictionary = SoundCues.EMITTERS.duplicate()
+var place_voices: Array[AudioStreamPlayer] = []
+var _place_names: Array[String] = []
+var _place_fade := PackedFloat32Array()
+var _place_db := PackedFloat32Array()
+var _place_target := PackedFloat32Array()
+var _place_wanted := PackedByteArray()
+var _place_check: Timer
+## The loudest sounds found by one check, kept to allocate nothing.
+var _best_names: Array[String] = []
+var _best_db := PackedFloat32Array()
+var _best_at := PackedVector3Array()
 ## The two music voices (one sounds, the other takes over in a crossfade), the
 ## one sounding now, and the path it plays ("" is silence).
 var music_voices: Array[AudioStreamPlayer] = []
@@ -242,6 +262,23 @@ func _ready() -> void:
 	_world_check.wait_time = WORLD_CHECK_SECONDS
 	_world_check.timeout.connect(_sync_loops)
 	add_child(_world_check)
+	for i in range(int(SoundCues.PLACE.voices)):
+		var voice := AudioStreamPlayer.new()
+		add_child(voice)
+		place_voices.append(voice)
+		_place_names.append("")
+		_best_names.append("")
+	_place_fade.resize(place_voices.size())
+	_place_db.resize(place_voices.size())
+	_place_target.resize(place_voices.size())
+	_place_wanted.resize(place_voices.size())
+	_best_db.resize(place_voices.size())
+	_best_at.resize(place_voices.size())
+	_place_check = Timer.new()
+	_place_check.wait_time = PLACE_CHECK_SECONDS
+	_place_check.timeout.connect(_sync_places)
+	add_child(_place_check)
+	set_process(false)
 	call_voice = AudioStreamPlayer.new()
 	call_voice.bus = AudioMix.AMBIENCE
 	add_child(call_voice)
@@ -400,12 +437,16 @@ static func event_source(event: String, live_role: String) -> String:
 ## The piece a named cause sounds from (island_world sound_anchors): its
 ## kind of anchor. Rattles, locked controls and teeters sound from the pip that pushed.
 const ANCHOR_KINDS := {"lever": "control", "selector": "control", "route": "control", "water": "control",
-	"mirror": "mirror", "bridge_open": "bridge", "bridge_opened": "bridge", "closing": "bridge"}
+	"mirror": "mirror", "pad": "pad", "bridge_open": "bridge", "bridge_opened": "bridge", "closing": "bridge"}
 
 ## Where a source (event_source, chapter_sound_map.gd) is heard from, for the
 ## world's sound_point: "<kind>:<id>" for a piece, "spirit:<role or slot>" for
 ## the pip that caused it, "" for nowhere in particular.
 static func source_anchor(source: String) -> String:
+	# A swinging hazard is heard from where it swings, whoever's turn it is (its cue's
+	# identity, and so its pitch, stays the turn's).
+	var event := source.get_slice("|", 1)
+	if event.get_slice(":", 0) in ["swing", "swing_creak", "knocked"]: return "swing:" + event.get_slice(":", 1)
 	var cause := source.get_slice("|", 0)
 	var head := cause.get_slice(":", 0)
 	var id := cause.get_slice(":", 1)
@@ -472,7 +513,8 @@ func consume_events(events: Array, live_play: bool) -> void:
 ## Plays a turn's cue where its source happened, once its identity is set:
 ## the place moves only its pan and fade, never which cue or its pitch.
 func _play_placed(key: String, step: float, gain: float, live_play: bool, source: String) -> void:
-	_placing = _place(source_anchor(source))
+	var cue: Dictionary = SoundCues.CUES[key]
+	_placing = null if cue.get("clear", false) else _place(source_anchor(source), str(cue.get("reach", "")))
 	_play_cue(key, step, gain, live_play)
 	_placing = null
 
@@ -805,29 +847,156 @@ func _view_camera() -> Camera3D:
 	var camera: Variant = _world.get("camera") if is_instance_valid(_world) else null
 	return camera if is_instance_valid(camera) and camera is Camera3D and (camera as Camera3D).is_inside_tree() else null
 
-## How a sound `x`, `y` across the screen is heard (-1 one edge, 1 the other,
-## past 1 off screen): {bus, db}. It pans with x (AudioMix pan steps), fades
-## from PLACE.near to PLACE.far by its farthest of the two, and plays a touch
-## duller off screen. Reads only x and y, so one spot always sounds the same.
-static func placement(x: float, y: float) -> Dictionary:
-	var place: Dictionary = SoundCues.PLACE
-	var off := maxf(absf(x), absf(y))
-	var fade := lerpf(0.0, float(place.fade_db), clampf((off - float(place.near)) / (float(place.far) - float(place.near)), 0.0, 1.0))
-	return {"bus": AudioMix.bus_for(AudioMix.pan_step(x), off > float(place.dull_from)), "db": fade}
+## How a sound `x` across the screen (-1 one edge, 1 the other) and `distance` metres
+## from the ears is heard in range `reach`: {bus, db}. Reads nothing else, so one spot
+## always sounds the same.
+static func placement(x: float, distance: float, reach: String) -> Dictionary:
+	return {"bus": AudioMix.bus_for(AudioMix.pan_step(x), SoundFalloff.dull(reach, distance)), "db": SoundFalloff.db(reach, distance)}
 
-## Where an anchor (source_anchor) is heard: placement of where it shows on the
-## listened camera, or null when no camera shows the world or the world cannot
-## place it (it plays unplaced, centred).
-func _place(anchor: String) -> Variant:
+## Where the listened world is heard from: its followed pip, else the ground at the
+## middle of the camera's view. null with neither.
+func _ears(camera: Camera3D) -> Variant:
+	var pip: Variant = _world.sound_ears() if _world.has_method("sound_ears") else null
+	if pip is Vector3: return pip
+	var forward := -camera.global_basis.z
+	if absf(forward.y) < 0.001: return null
+	return camera.global_position - forward * (camera.global_position.y / forward.y)
+
+## Where `at` shows across the camera's screen, -1 to 1 (0 behind it or with no screen).
+func _screen_x(camera: Camera3D, at: Vector3) -> float:
+	var width := camera.get_viewport().get_visible_rect().size.x
+	return 0.0 if width <= 0.0 or camera.is_position_behind(at) else camera.unproject_position(at).x / width * 2.0 - 1.0
+
+## Where an anchor (source_anchor) is heard, in range `reach` (its kind's when ""), or
+## null when it plays unplaced, centred and whole: no camera shows the world, the world
+## cannot place it, or it is the ears' own pip.
+func _place(anchor: String, reach: String = "") -> Variant:
 	if anchor.is_empty() or not is_instance_valid(_world) or not _world.has_method("sound_point"): return null
 	var camera := _view_camera()
 	if camera == null: return null
+	if _world.has_method("sound_is_own") and _world.sound_is_own(anchor): return null
 	var at: Variant = _world.sound_point(anchor)
-	if not at is Vector3 or camera.is_position_behind(at): return null
-	var size := camera.get_viewport().get_visible_rect().size
-	if size.x <= 0.0 or size.y <= 0.0: return null
-	var screen := camera.unproject_position(at)
-	return placement(screen.x / size.x * 2.0 - 1.0, screen.y / size.y * 2.0 - 1.0)
+	var ears: Variant = _ears(camera)
+	if not at is Vector3 or not ears is Vector3: return null
+	if reach.is_empty(): reach = str(SoundCues.PLACE.reach.get(anchor.get_slice(":", 0), "room"))
+	return placement(_screen_x(camera, at), SoundFalloff.distance(ears, at), reach)
+
+# --- Place sounds: loops at places in the level (SoundCues.EMITTERS) ----------
+
+## Finds the loudest of the world's place sounds that are in range in this stage, one
+## voice a sound (at its nearest place), and fades voices to match.
+func _sync_places() -> void:
+	if place_voices.is_empty(): return
+	var found := 0
+	var emitters: Array = []
+	if not _hushed() and is_instance_valid(_world) and _world.is_visible_in_tree() and _world.has_method("sound_emitters"): emitters = _world.sound_emitters()
+	var camera := _view_camera() if not emitters.is_empty() else null
+	var ears: Variant = _ears(camera) if camera != null and _sfx_on() else null
+	if ears is Vector3:
+		var stage := str(_world.sound_stage()) if _world.has_method("sound_stage") else turn_stage
+		for name: String in emitter_table:
+			var spec: Dictionary = emitter_table[name]
+			var nearest := INF
+			var at := Vector3.ZERO
+			for emitter: Dictionary in emitters:
+				if emitter.sound != name or not (emitter.stages.is_empty() or stage in emitter.stages): continue
+				var there: Vector3 = _world.to_global(emitter.at)
+				var far := SoundFalloff.distance(ears, there)
+				if far < nearest:
+					nearest = far
+					at = there
+			if nearest == INF or not SoundFalloff.has_range(spec.reach): continue
+			var fall := SoundFalloff.db(spec.reach, nearest)
+			# Quieter than a voice can be set is out of range.
+			if float(spec.db) + fall <= SILENT_DB: continue
+			found = _keep_loudest(found, name, float(spec.db) + fall, at)
+	for index in range(place_voices.size()): _place_wanted[index] = 0
+	# A sound already on a voice keeps it; a new one takes a silent voice.
+	for pass_new in [false, true]:
+		for pick in range(found):
+			var voice := _place_names.find(_best_names[pick])
+			if (voice < 0) != pass_new: continue
+			var starting := voice < 0
+			if starting:
+				voice = _place_names.find("")
+				if voice < 0: continue
+			_aim_place(voice, pick, camera, ears, starting)
+	var instant := _hushed() or not _sfx_on()
+	for index in range(place_voices.size()):
+		if _place_wanted[index] == 1 or _place_names[index].is_empty(): continue
+		if instant: _stop_place(index)
+		else: _place_target[index] = SILENT_DB
+	var watch := not instant and is_instance_valid(_world) and _world.has_method("sound_emitters")
+	if _place_check.is_inside_tree():
+		if watch and _place_check.is_stopped(): _place_check.start()
+		elif not watch: _place_check.stop()
+	set_process(_place_names.any(_has_sound))
+
+static func _has_sound(name: String) -> bool:
+	return not name.is_empty()
+
+## Puts a sound into the loudest-first list of one check; answers how many it holds.
+func _keep_loudest(found: int, name: String, db: float, at: Vector3) -> int:
+	var slot := found
+	while slot > 0 and _best_db[slot - 1] < db: slot -= 1
+	if slot >= _best_names.size(): return found
+	for move in range(mini(found, _best_names.size() - 1), slot, -1):
+		_best_names[move] = _best_names[move - 1]
+		_best_db[move] = _best_db[move - 1]
+		_best_at[move] = _best_at[move - 1]
+	_best_names[slot] = name
+	_best_db[slot] = db
+	_best_at[slot] = at
+	return mini(found + 1, _best_names.size())
+
+func _aim_place(index: int, pick: int, camera: Camera3D, ears: Vector3, starting: bool) -> void:
+	var name := _best_names[pick]
+	var spec: Dictionary = emitter_table[name]
+	var voice := place_voices[index]
+	var at := _best_at[pick]
+	var side := AudioMix.pan_step(_screen_x(camera, at))
+	var bus: StringName = AudioMix.bus_for(side, SoundFalloff.dull(spec.reach, SoundFalloff.distance(ears, at)))
+	if voice.bus != bus: voice.bus = bus
+	_place_wanted[index] = 1
+	_place_target[index] = _best_db[pick]
+	if not starting: return
+	_place_names[index] = name
+	_place_fade[index] = 0.0
+	_place_db[index] = _best_db[pick]
+	if not _looped.has(name): _looped[name] = _looping(spec.clip)
+	voice.stream = _looped[name]
+	voice.volume_db = SILENT_DB
+	voice.play(loop_position(name))
+
+## Where a place sound's loop stands now: it runs on the clock, heard or not, so one that
+## comes back after walking away, a pause, a skip or a replay is where it would have been.
+func loop_position(name: String) -> float:
+	var spec: Dictionary = emitter_table[name]
+	var clip: AudioStreamWAV = spec.clip
+	return fposmod(float(_now_msec()) / 1000.0, clip.get_length())
+
+func _now_msec() -> int:
+	return Time.get_ticks_msec()
+
+func _stop_place(index: int) -> void:
+	_place_names[index] = ""
+	_place_fade[index] = 0.0
+	place_voices[index].stop()
+
+## Glides every place voice to its level; idle (not processing) when none sounds.
+func _process(delta: float) -> void:
+	var busy := false
+	for index in range(place_voices.size()):
+		if _place_names[index].is_empty(): continue
+		var leaving := _place_target[index] <= SILENT_DB
+		_place_fade[index] = move_toward(_place_fade[index], 0.0 if leaving else 1.0, delta / PLACE_FADE)
+		if leaving and _place_fade[index] <= 0.0:
+			_stop_place(index)
+			continue
+		if not leaving: _place_db[index] = move_toward(_place_db[index], _place_target[index], delta * PLACE_SLEW_DB)
+		place_voices[index].volume_db = maxf(_place_db[index] + linear_to_db(maxf(_place_fade[index], 0.001)), SILENT_DB)
+		busy = true
+	if not busy: set_process(false)
 
 ## Variant 0 is the cue's one pitch (its identity keeps the "keepsake" salt,
 ## so every keepsake beat keeps the pitch it always had). Variant n walks on
@@ -858,11 +1027,12 @@ func play_run_reaction(slot: String, track: Array, index: int) -> void:
 	if index < 0 or index >= track.size() or not _sfx_on() or _hushed() or voices.is_empty() or not _frame_allows_cue(): return
 	var voice := voices[next_voice]
 	next_voice = (next_voice + 1) % voices.size()
-	voice.bus = AudioMix.SFX
+	var placed: Variant = _place("spirit:" + slot)
+	voice.bus = str(placed.bus) if placed != null else AudioMix.SFX
 	voice.stream = SoundCues.REACTION.clip
 	voice.pitch_scale = semitones_to_pitch(run_reaction_pitch(turn_chapter, turn_stage, slot, track, index))
 	var span: Vector2 = SoundCues.REACTION.gain
-	voice.volume_db = CUE_DB + float(SoundCues.REACTION.db) + lerpf(span.x, span.y, identity_unit(_run_reaction_id(turn_chapter, turn_stage, slot, track, index) + ["gain"]))
+	voice.volume_db = CUE_DB + float(SoundCues.REACTION.db) + lerpf(span.x, span.y, identity_unit(_run_reaction_id(turn_chapter, turn_stage, slot, track, index) + ["gain"])) + (float(placed.db) if placed != null else 0.0)
 	voice.play()
 
 static func run_reaction_pitch(chapter: String, stage: String, slot: String, track: Array, index: int) -> float:
@@ -1164,7 +1334,7 @@ func _sync_loops() -> void:
 		for id: String in _motions:
 			if motion_spent(_motions[id], now): continue
 			var motion: Dictionary = SoundCues.MOTION[_motions[id].kind]
-			wanted[id] = {"loop": motion.loop, "pitch": float(motion.pitch) + (float(motion.rise) if int(_motions[id].direction) > 0 else 0.0), "bed": false}
+			wanted[id] = {"loop": motion.loop, "pitch": float(motion.pitch) + (float(motion.rise) if int(_motions[id].direction) > 0 else 0.0), "bed": false, "reach": motion.reach}
 	var instant := not (_sfx_on() or _ambience_on()) or _hushed()
 	_set_calls(calls, instant)
 	for id: String in _sounding.keys():
@@ -1181,12 +1351,19 @@ func _sync_loops() -> void:
 			voice.volume_db = SILENT_DB
 			voice.play()
 		voice.pitch_scale = semitones_to_pitch(spec.pitch)
-		_fade(voice, float(SoundCues.LOOPS[spec.loop].db))
+		var level := float(SoundCues.LOOPS[spec.loop].db)
+		if not spec.bed:
+			# A moving machine is heard from where it moves; half dB steps spare a new fade every check.
+			var placed: Variant = _place("motion:" + id, str(spec.reach))
+			voice.bus = str(placed.bus) if placed != null else AudioMix.SFX
+			if placed != null: level += snappedf(float(placed.db), 0.5)
+		_fade(voice, level)
 	# Only a listened world with something to play needs watching.
 	var watch := is_instance_valid(_world) and not instant and (not _motions.is_empty() or not SoundCues.beds(place()).is_empty())
 	if is_instance_valid(_world_check) and _world_check.is_inside_tree():
 		if watch and _world_check.is_stopped(): _world_check.start()
 		elif not watch and not _world_check.is_stopped(): _world_check.stop()
+	_sync_places()
 
 # --- Calls: sparse one-shots over a bed (SoundCues.CALLS) ---------------------
 
