@@ -6,6 +6,7 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const Cutaway = preload("res://presentation/kit/cutaway.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
 const Look = preload("res://presentation/kit/look.gd")
+const Skies = preload("res://content/dressing/skies.gd")
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const WallFade = preload("res://presentation/kit/wall_fade.gd")
@@ -242,7 +243,11 @@ func _check_looks() -> void:
 		# Applied twice, as a chapter load does after _ready: the gains never compound.
 		Look.apply(world, name)
 		Look.apply(world, name)
-		_check(env.sky.sky_material.get_shader_parameter(&"sky_color") == look.sky and env.sky.sky_material.get_shader_parameter(&"star_color") == look.stars, "Look %s colours the space backdrop" % name)
+		# A space sky (content/dressing/skies.gd) brings its own colours, the look's "sky" being its middle one.
+		var vista := str(look.get("vista", ""))
+		var drawn: Color = env.sky.sky_material.get_shader_parameter(&"sky_color" if vista.is_empty() else &"middle_color")
+		var stars: Color = look.stars if vista.is_empty() else Color(str(Skies.sky(vista).sky.stars))
+		_check(drawn == look.sky and env.sky.sky_material.get_shader_parameter(&"star_color") == stars, "Look %s colours the space backdrop" % name)
 		_check(not world.sun.shadow_enabled and is_equal_approx(world.sun.light_energy, look.sun_energy * Look.SUN_GAIN) and is_equal_approx(env.ambient_light_energy, look.ambient_energy * Look.AMBIENT_GAIN),
 			"Look %s lights the sun and ambient with the shared gains and no shadow pass" % name)
 		var bounce: DirectionalLight3D = world.find_children("*", "DirectionalLight3D", false, false).filter(func(light: DirectionalLight3D) -> bool: return light != world.sun)[0]

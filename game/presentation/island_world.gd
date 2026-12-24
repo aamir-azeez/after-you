@@ -1659,6 +1659,10 @@ func _apply_follow_limits() -> void:
 func _uses_scrolling_camera() -> bool:
 	return false
 
+## The z the camera centres on over a finished stage (space_world.gd follows the spirits back).
+func _done_depth() -> float:
+	return 0.0
+
 ## What the follow camera centres on: the live spirit, or the memory it waits for.
 func _focus_point() -> Vector3:
 	return actors[_camera_slot(_active_player)].position
@@ -1671,14 +1675,12 @@ func _camera_center() -> Vector3:
 	if _completion_view:
 		var left := target.x
 		var right := target.x
-		var deep := 0.0
 		for actor: Node3D in actors.values():
 			left = minf(left, actor.position.x)
 			right = maxf(right, actor.position.x)
-			deep += actor.position.z / actors.size()
 		if is_instance_valid(garden): right = maxf(right, garden.position.x + 1.0)
 		target.x = (left + right) * 0.5
-		target.z = clampf(deep, minf(_follow_limits()[0].y, 0.0), 0.0) if str(_follow_data().get("axes", "x")) == "xz" else 0.0
+		target.z = _done_depth()
 	else:
 		var limits := _follow_limits()
 		target.x = clampf(target.x, limits[0].x, limits[1].x)

@@ -116,7 +116,10 @@ jobs:
               XDG_DATA_HOME="$RUNNER_TEMP/godot-native-wrappers" timeout 120s "$GODOT" --headless \
                 --path "$RUNNER_TEMP/after-you-game" --script "$GITHUB_WORKSPACE/native/tests/test_wrappers.gd" > "$log" 2>&1 || status=$?
             else
-              XDG_DATA_HOME="$RUNNER_TEMP/godot-state-$name" timeout 300s "$GODOT" --headless \
+              # The two suites that play every space level through get longer.
+              local limit=300s
+              case "$name" in space_levels|space_taps) limit=900s ;; esac
+              XDG_DATA_HOME="$RUNNER_TEMP/godot-state-$name" timeout $limit "$GODOT" --headless \
                 --path "$RUNNER_TEMP/after-you-game" --script "res://tests/test_$name.gd" > "$log" 2>&1 || status=$?
               # Godot can return zero after a dependent script failed to compile.
               # A worker destroyed while it runs can crash the exit; see worker_reaper.gd.

@@ -305,6 +305,13 @@ func _free_cover() -> void:
 
 func _wide() -> bool: return _completion_view or (_opening and _glance_left > GLANCE_BACK)
 
+## Over a finished stage a level that follows both ways keeps the spirits' own depth, no further back than its floors.
+func _done_depth() -> float:
+	if str(_follow_data().get("axes", "x")) != "xz": return super._done_depth()
+	var deep := 0.0
+	for actor: Node3D in actors.values(): deep += actor.position.z / actors.size()
+	return clampf(deep, minf(_follow_limits()[0].y, 0.0), 0.0)
+
 func _camera_center() -> Vector3:
 	return _whole_view().center if _wide() else super._camera_center()
 
