@@ -119,7 +119,7 @@ const ENDING := {
 		{"do": "prop", "id": "tooth", "follow": "carrier"},
 		{"do": "prop", "id": "page", "tilt": [90, 0], "time": 0.0},
 		{"do": "prop", "id": "head", "to": [0.0, 1.03, -1.40], "time": 0.0},
-		{"do": "camera", "frame": [[-2.9, 0.0, 3.4], [2.9, 0.0, 3.4], [0.0, 5.0, -1.5]], "margin": 0.35, "time": 1.4},
+		{"do": "camera", "frame": [[-2.9, 0.0, 3.8], [2.9, 0.0, 3.8], [0.0, 6.0, -1.5]], "margin": 0.35, "time": 1.4},
 		# A corner each.
 		{"do": "walk", "who": "carrier", "to": [2.25, 0.0, 2.35], "together": true},
 		{"do": "walk", "who": "other", "to": [-2.25, 0.0, 2.35]},
@@ -188,7 +188,7 @@ const ENDING := {
 		{"do": "wait", "time": 0.65},
 		{"do": "move", "who": "carrier", "to": [0.457, 0.52, -0.84], "carried": true, "time": 0.2},
 		{"do": "move", "who": "other", "to": [-0.457, 0.52, -0.84], "carried": true, "time": 0.2},
-		{"do": "camera", "frame": [[-1.9, -0.45, -0.7], [1.9, 5.0, -1.4]], "margin": 0.2, "time": 0.9},
+		{"do": "camera", "frame": [[-1.9, -0.8, -0.7], [1.9, 5.0, -1.4]], "margin": 0.2, "time": 0.9},
 		{"do": "wait", "time": 0.5},
 		{"do": "sound", "cue": "ending_hatch"},
 		{"do": "prop", "id": "door_left", "turn": -118, "time": 0.4, "ease": "back"},

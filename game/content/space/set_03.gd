@@ -13,7 +13,7 @@ const KINDS := {
 	"03_tube": {"half": Vector3(0.62, 0.20, 0.36), "tint": "paper", "solid": [], "parts": [{"paper": "tube"}, {"paper": "paste", "at": [0.46, 0.05, 0.02], "how": {"move": "hop", "reach": 0.30, "near": 0.8, "again": 2.2}}]},
 	# The gap the tooth came out of.
 	"03_gum": {"half": Vector3(0.42, 0.42, 0.16), "solid": [], "parts": [{"paper": "gum", "across": true}]},
-	"03_tooth": {"half": Vector3(0.32, 0.32, 0.82), "solid": [], "item": {"material": "wood", "foot": [0.34, 0.34]}, "parts": [{"paper": "loose_tooth", "size": 1.4, "across": true}]},
+	"03_tooth": {"half": Vector3(0.38, 0.38, 0.99), "solid": [], "item": {"material": "wood", "foot": [0.34, 0.34]}, "parts": [{"paper": "loose_tooth", "size": 1.7, "across": true}]},
 	"03_rinse_cup": {"half": Vector3(0.32, 0.32, 1.3), "solid": [], "goal": {"back": 0.8, "sign": 1.75}, "parts": [{"paper": "brush_a", "size": 1.45, "at": [-0.09, 0.14, -0.03]}, {"paper": "brush_b", "size": 1.45, "at": [0.10, 0.14, 0.03]}, {"paper": "cup", "size": 1.45, "across": true}]},
 	# Far off behind it all.
 	"03_dentures": {"half": Vector3(1.62, 0.1, 2.7), "tint": "paper", "solid": [], "parts": [{"paper": "dentures", "at": [0, 1.3, 0]}]},
