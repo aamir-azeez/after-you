@@ -1,5 +1,6 @@
 class_name RelayJourney
 extends RefCounted
+const StageFloors = preload("res://core/stage_floors.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## Local v2 progression. The v1 journey and Android identity vault are untouched.
 
@@ -489,7 +490,8 @@ static func _draft_state(job: Dictionary) -> Dictionary:
 	# application code; all values are copied before they reach storage.
 	# Open turns: a turn over a pass plays over that pass (_memory), not turn 1.
 	var memory := _memory(state)
-	if not str(simulation.get("error")).is_empty() or simulation.get("role") != job.role or not Typed.same(simulation.get("level"), level) or not Typed.same(simulation.get("stage"), family.stage_by_id(level, str(checkpoint.next_stage_id))) or not Typed.same(simulation.get("_checkpoint"), checkpoint) or not Typed.same(simulation.get("_prior"), memory):
+	var stage: Dictionary = family.stage_by_id(level, str(checkpoint.next_stage_id))
+	if not str(simulation.get("error")).is_empty() or simulation.get("role") != job.role or not Typed.same(simulation.get("level"), StageFloors.of(level, stage)) or not Typed.same(simulation.get("stage"), stage) or not Typed.same(simulation.get("_checkpoint"), checkpoint) or not Typed.same(simulation.get("_prior"), memory):
 		return {"ok": false, "error": PlayerCopy.LIGHTHOUSE_JOURNEY_A3F995624F41}
 	var recording: Dictionary = simulation.export_recording()
 	if recording.get("simulation_version") != state.simulation_version:
