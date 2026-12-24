@@ -369,7 +369,8 @@ func _make_ball_pad(ball_style: String, color: Color) -> void:
 func _make_plate_crank(radius_m: float) -> void:
 	_dish = Node3D.new()
 	root.add_child(_dish)
-	rim = Parts.ring(radius_m, Parts.CREAM, Vector3.ZERO, _dish)
+	half_size = Vector2.ONE * board_half(radius_m)
+	rim = Parts.Primitives.mesh_node(Parts.Primitives.frame_mesh((half_size - Vector2.ONE * RIM_EDGE) * 2.0, rim_tube(half_size) * 2.0, RIM_HEIGHT), Parts.Primitives.shared_material(Parts.CREAM), Vector3.ZERO, _dish)
 	rim.visible = false
 	var winch := Parts.hand_winch(Vector3(0, 0, radius_m + PLATE_CRANK_GAP), Vector3(0, 0, 1), root)
 	_stand = winch.frame

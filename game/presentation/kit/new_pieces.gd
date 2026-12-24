@@ -77,6 +77,8 @@ var _pulls: Dictionary = {}
 ## at each stop], "half": the deck's half size (m), "lift": bool, "shown": m, "target": m, "at": the stop it
 ## goes to, "hurry": bool (ride_off)}]
 var _platforms: Array = []
+## The wheels a belt joins already: [x, x cm, way].
+var _belted: Array = []
 ## Whether the last snapshot was of a finished stage.
 var _done := false
 ## Stair id -> {"piece", "rect" (m), "foot" (m)}.
@@ -265,19 +267,43 @@ func _tie_brake(swing: Dictionary, piece: RefCounted) -> void:
 	var tie: Vector3 = piece.rope_point()
 	pad.tie_rope(tie, _world.terrain, pad.ROPE_WIDTH, true)
 
-## A cabin on a big wheel ("rim"): the first on each wheel stands the wheel too, tied to every "crank" pad that winds it.
+## A cabin on a big wheel ("rim"): the first on each wheel stands the wheel too, tied to every "crank" pad that winds it. A
+## pad that winds more than one has its rope to the nearest, and belts take it on from there.
 func _hang(entry: Dictionary, platform: Dictionary, stops: Array) -> void:
 	var on := _platforms.filter(func(other: Dictionary) -> bool: return other.has("rim") and other.rim == platform.rim.centre_cm)
 	var cranks: Array = []
+	var belts: Array = []
 	for wind: Dictionary in platform.rim.get("winds", []):
 		var found := {"pads": [], "levers": []}
 		_terms(wind.when, found, false)
 		for id: String in found.pads:
 			var pad: Variant = _world.pad_pieces.get(id)
-			if on.is_empty() and pad != null and pad.style in ["crank", "plate_crank"]: cranks.append(pad)
+			if not on.is_empty() or pad == null or pad.style not in ["crank", "plate_crank"]: continue
+			var near: Array = _nearest_wheel(id, pad.at)
+			if near[0] == platform.rim.centre_cm: cranks.append(pad)
+			else:
+				var way := 1 if signi(int(near[1])) == signi(int(wind.turn)) else -1
+				var pair := [mini(near[0][0], platform.rim.centre_cm[0]), maxi(near[0][0], platform.rim.centre_cm[0]), way]
+				if pair in _belted: continue
+				_belted.append(pair)
+				belts.append([near[0][0], near[0][1], way])
 	entry.rim = platform.rim.centre_cm
-	entry.piece = RimWheel.build(_world._piece_style("rim", str(platform.id)), platform, stops, on.size(), _world.terrain, {"wheel": on.is_empty(), "cranks": cranks})
+	entry.piece = RimWheel.build(_world._piece_style("rim", str(platform.id)), platform, stops, on.size(), _world.terrain, {"wheel": on.is_empty(), "cranks": cranks, "belts": belts})
 	entry.piece.reduced_motion = _world.reduced_motion
+
+## [the middle (cm) of the wheel nearest `at` that pad `id` winds, the way it winds it].
+func _nearest_wheel(id: String, at: Vector3) -> Array:
+	var best: Array = []
+	var closest := INF
+	for platform: Dictionary in _view.get("platforms", []):
+		for wind: Dictionary in platform.get("rim", {}).get("winds", []):
+			var found := {"pads": [], "levers": []}
+			_terms(wind.when, found, false)
+			var off := absf(float(platform.rim.centre_cm[0]) / 100.0 - at.x)
+			if id in found.pads and off < closest:
+				closest = off
+				best = [platform.rim.centre_cm, int(wind.turn)]
+	return best
 
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).

@@ -9,6 +9,7 @@ extends RefCounted
 ##   "goal"   {"back" (m behind the plate), "sign" (m up)}: its name is a goal style, stood behind the plate
 ##   "item"   {"material" (the sound it makes), "foot" [x, z] m}: its name is a carried item's style
 ##   "lift"   [x, z] m: its name is a lift style; its top is the deck, stretched over the lift's own rect
+##   "wet"    m: whoever walks that near it leaves footprints in its "color" for a few steps
 ##   "rim"    its name is a big wheel's style (presentation/kit/pieces/rim_wheel.gd ROW says its fields)
 const FILE := "res://content/space/set_%02d.gd"
 const LazyScripts = preload("res://services/lazy_scripts.gd")

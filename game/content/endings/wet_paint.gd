@@ -29,7 +29,7 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		{"do": "walk", "who": "carrier", "to": DECK_C, "hop": 0.1, "together": true},
 		{"do": "walk", "who": "other", "to": DECK_O, "hop": 0.1},
-		{"do": "sound", "cue": "item_taken"},
+		{"do": "sound", "cue": "ending_latch"},
 		{"do": "prop", "id": "roller", "to": DECK_R, "time": 0.45, "arc": 0.35, "ease": "back"},
 		{"do": "face", "who": "carrier", "toward": ROOF_R}, {"do": "face", "who": "other", "toward": ROOF_R},
 		{"do": "wait", "time": 0.7},

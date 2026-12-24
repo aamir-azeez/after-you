@@ -4,6 +4,7 @@ extends "res://presentation/journey_world.gd"
 ## lands on gives a little. A level's dressing says how all of it looks under "space". Everything here is presentation.
 const Models = preload("res://presentation/kit/models.gd")
 const Kit = preload("res://content/space/kit.gd")
+const Sets = preload("res://content/space/sets.gd")
 const FogMarshEnding = preload("res://content/endings/fog_marsh.gd")
 const ROCKET := "res://assets/models/marsh_rocket.glb"
 const ROCKET_SCALE := 0.3
@@ -37,8 +38,11 @@ func show_stage(stage: Dictionary) -> void:
 	_build_drifters()
 	_build_own()
 	_build_sights(str(stage.get("id", "")))
+	footprints.wet.clear()
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
+		var wet := float(Sets.row(str(spec.get("kind", ""))).get("wet", 0.0))
+		if wet > 0.0: footprints.wet.append({"at": (prop as Node3D).global_position, "radius": wet, "color": Color(str(spec.color))})
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
 ## Props that give stay out of the folded scenery, and so does all that drifts.

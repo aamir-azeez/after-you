@@ -34,6 +34,7 @@ func _run() -> void:
 	_check_surfaces(world, trail)
 	_check_fade(trail)
 	_check_pool(world, trail)
+	_check_paint(world, trail)
 	_check_pip(world, trail)
 	_check_long_walk(trail)
 	_check_sources()
@@ -96,6 +97,24 @@ func _check_pool(world: Node3D, trail: Node3D) -> void:
 	_check(FootprintTrail.POOL_LOW < FootprintTrail.POOL and FootprintTrail.POOL <= 72, "The pool is small and Low smaller")
 	trail.set_quality("balanced")
 	lawn.free()
+
+## A pip that stepped in wet paint leaves PAINTED prints in its colour, then plain ones again.
+func _check_paint(world: Node3D, trail: Node3D) -> void:
+	trail.set_quality("balanced")
+	trail.wet = [{"at": Vector3(2, 0, 2), "radius": 0.4, "color": Color.RED}]
+	var pip := Node3D.new()
+	world.add_child(pip)
+	var step := func(at: Vector3) -> Color:
+		pip.position = at
+		trail.step(pip)
+		return trail._paints[posmod(trail._next - 1, trail.pool_size())]
+	_check(step.call(Vector3(1, 0, 2)) == Color.BLACK and step.call(Vector3(2, 1, 2)) == Color.BLACK, "Dry feet print plain, over the paint too")
+	_check(step.call(Vector3(2.1, 0, 2)) == Color.RED, "A step in the paint prints in its colour")
+	var red := 1
+	while red < 99 and step.call(Vector3(3 + red * 0.1, 0, 2)) == Color.RED: red += 1
+	_check(red == FootprintTrail.PAINTED, "The paint wears off after a few steps: %d" % red)
+	trail.wet = []
+	pip.free()
 
 ## A pip's step alternates feet and prints under it only where there is ground.
 func _check_pip(world: Node3D, trail: Node3D) -> void:

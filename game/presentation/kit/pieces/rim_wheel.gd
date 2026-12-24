@@ -2,7 +2,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## World kit: a cabin on a big wheel's rim (a platform's "rim", core/physical/pieces_rules.gd), in one of its styles
 ## (content/dressing/prop_styles.gd "rim"). Its `root` is the cabin's deck, hung exactly where the snapshot's ride has it and
 ## drawn on between two ticks. The first cabin of a wheel also stands the wheel itself: its hoop, which turns with it, the legs
-## behind it and a rope from its hub to every "crank" pad that winds it.
+## behind it, a rope from its hub to every "crank" pad that winds it, and a belt to a wheel beside it on the same crank.
 ##
 ##   "plain": boxes and tubes.
 ##   a level set's own (content/space/sets.gd), from its model: ROW.
@@ -18,6 +18,8 @@ const ROW := {"cabin": "", "hoop": "", "radius": 3.0, "tint": "", "paints": [], 
 const PLAIN := {"legs": Parts.IRON_LIGHT, "ties": Parts.IRON, "feet": Parts.TIMBER_DARK, "base": Parts.TIMBER}
 ## How far behind the decks' middle (m) the hoop and its legs stand.
 const HOOP := 1.0
+## How far off the hub's middle a belt runs (m).
+const PULLEY := 0.2
 const LEGS := 1.36
 ## Turns a crank's drum makes for one of the wheel's.
 const GEAR := 5.0
@@ -39,7 +41,8 @@ var _turned := 0.0
 var _once := -1.0
 
 ## The cabin of `platform` over `stops` (its crossings, in order), painted in the `paint`th colour. `options`: "wheel" (this
-## cabin stands the wheel too) and "cranks" (the pads that wind it).
+## cabin stands the wheel too), "cranks" (the pads that wind it) and "belts" [[x, z of another wheel's middle, cm, 1 or -1]]
+## (the wheels a belt joins it to, crossed when they turn opposite ways).
 static func build(rim_style: String, platform: Dictionary, stops: Array, paint: int, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/rim_wheel.gd").new()
 	piece._make(rim_style if Sets.fits("rim", rim_style) else STYLES[0], platform, stops, paint, parent, options)
@@ -61,10 +64,10 @@ func _make(rim_style: String, platform: Dictionary, stops: Array, paint: int, pa
 		var own: Script = Sets.of(rim_style)
 		var cabin := Models.moving(own.MODEL, str(row.cabin), own.COLORS.merged({str(row.tint): own.COLORS[row.paints[paint % row.paints.size()]]}, true), root)
 		cabin.scale = Vector3(size.x, 1.0, size.y)
-	if options.get("wheel", false): _wheel(parent, options.get("cranks", []))
+	if options.get("wheel", false): _wheel(parent, options.get("cranks", []), options.get("belts", []))
 	_place(_rest())
 
-func _wheel(parent: Node3D, cranks: Array) -> void:
+func _wheel(parent: Node3D, cranks: Array, belts: Array) -> void:
 	var row: Dictionary = Sets.row(style).get("rim", {})
 	var own: Script = Sets.of(style)
 	var color := func(part: String) -> Color: return PLAIN[part] if row.is_empty() else own.COLORS[row[part]]
@@ -93,6 +96,11 @@ func _wheel(parent: Node3D, cranks: Array) -> void:
 	for crank: RefCounted in cranks:
 		crank.drive()
 		crank.tie_rope(_centre + Vector3(0, 0, -HOOP - 0.24), parent, 0.04)
+	var rope := Parts.Primitives.shared_material(Parts.ROPE_TAN)
+	for belt: Array in belts:
+		var from := _centre + Vector3(0, 0, -HOOP - 0.24)
+		var to := Vector3(float(belt[0]) / 100.0, float(belt[1]) / 100.0, from.z)
+		for side: float in [-PULLEY, PULLEY]: Parts.Primitives.bar_between(from + Vector3(0, side, 0), to + Vector3(0, side * float(belt[2]), 0), 0.04, rope, parent)
 
 ## The snapshot: the cabin stands at stop `index`, or is on its `ride` there ({} at rest).
 func set_ride(index: int, ride: Dictionary, immediate: bool) -> void:

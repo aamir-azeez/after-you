@@ -11,6 +11,7 @@ extends Node3D
 ##
 ## When: the pip's own `stepped` signal, the same contact the footstep sound
 ## plays on, so a replay or a memory prints exactly as a live pip does.
+## A pip that has stepped in wet paint (`wet`) leaves its next few prints in that colour.
 ## Presentation only: nothing here feeds the simulation, a recording or a
 ## checkpoint.
 ##
@@ -68,6 +69,12 @@ var _clock := 0.0
 var _carry := 0.0
 var _next := 0
 var _births := PackedFloat32Array()
+var _paints := PackedColorArray()
+## Spots of wet paint: [{"at" (world space), "radius" m, "color"}].
+var wet: Array = []
+## How many prints one step in paint colours; the pip carries [colour, prints left].
+const PAINTED := 12
+const PAINT_META := &"footprint_paint"
 ## Where the last print went (world space).
 var last_spot := Vector3.ZERO
 
@@ -104,6 +111,7 @@ func _resize(size: int) -> void:
 	_many.instance_count = size
 	_births.resize(size)
 	_births.fill(NEVER)
+	_paints.resize(size)
 	_next = 0
 	for index in range(size):
 		_many.set_instance_transform(index, GONE)
@@ -136,7 +144,7 @@ func _rebase() -> void:
 		_births[index] = NEVER if gone else born
 		if _many == null: continue
 		if gone: _many.set_instance_transform(index, GONE)
-		_many.set_instance_custom_data(index, Color(_births[index], 0, 0, 0))
+		_many.set_instance_custom_data(index, _data(index))
 
 func _show_clock() -> void:
 	if _look != null: _look.set_shader_parameter("now", _clock)
@@ -172,7 +180,21 @@ func step(pip: Node3D) -> bool:
 	var pitch := _pitch_of(pip, at)
 	var walk: Variant = pip.trail_walk() if pip.has_method("trail_walk") else null
 	if walk != null: return walk.drop(foot_spot(at, yaw, side, AHEAD * swing, pitch), yaw, pitch)
-	return stamp(at, yaw, side, AHEAD * swing, pitch)
+	return stamp(at, yaw, side, AHEAD * swing, pitch, _paint_of(pip, at))
+
+## The paint under `pip`'s feet at `at`, black when they are dry.
+func _paint_of(pip: Node3D, at: Vector3) -> Color:
+	for spot: Dictionary in wet:
+		if absf(spot.at.y - at.y) < 0.1 and Vector2(spot.at.x - at.x, spot.at.z - at.z).length() < spot.radius: pip.set_meta(PAINT_META, [spot.color, PAINTED])
+	if not pip.has_meta(PAINT_META): return Color.BLACK
+	var had: Array = pip.get_meta(PAINT_META)
+	if had[1] <= 1: pip.remove_meta(PAINT_META)
+	else: pip.set_meta(PAINT_META, [had[0], had[1] - 1])
+	return had[0]
+
+func _data(index: int) -> Color:
+	var paint := _paints[index]
+	return Color(_births[index], paint.r, paint.g, paint.b)
 
 ## Where one foot's print sits: at `at` (the pip's feet), `side` 1 right or -1
 ## left, `ahead_by` m forward along `yaw`, on a surface rising `pitch` radians
@@ -196,16 +218,17 @@ func _pitch_of(pip: Node3D, at: Vector3) -> float:
 
 ## Prints one foot at `at` (world space, the pip's feet) heading `yaw`, `side` 1
 ## right or -1 left, `ahead` m forward of `at`, on a surface rising `pitch`
-## radians along the heading; false with no pool yet.
-func stamp(at: Vector3, yaw: float, side: int, ahead_by: float = 0.0, pitch: float = 0.0) -> bool:
+## radians along the heading, in `paint` (black: plain); false with no pool yet.
+func stamp(at: Vector3, yaw: float, side: int, ahead_by: float = 0.0, pitch: float = 0.0, paint := Color.BLACK) -> bool:
 	if _many == null or not is_inside_tree(): return false
 	var spot := foot_spot(at, yaw, side, ahead_by, pitch)
 	last_spot = spot
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var basis := Basis(right, -pitch) * Basis(Vector3.UP, yaw)
 	_many.set_instance_transform(_next, Transform3D(basis, to_local(spot)))
-	_many.set_instance_custom_data(_next, Color(_clock, 0, 0, 0))
 	_births[_next] = _clock
+	_paints[_next] = paint
+	_many.set_instance_custom_data(_next, _data(_next))
 	_next = (_next + 1) % _pool
 	_show_clock()
 	set_process(true)

@@ -47,7 +47,8 @@ vec3 daft(vec2 p) {
 void fragment() {
 	float turn = atan(spot.x, spot.z);
 	vec2 at = vec2(turn * radius, -spot.y);
-	vec3 color = base;
+	// Unpainted it is a shade under white, or the sun burns it out.
+	vec3 color = base * vec3(0.76, 0.78, 0.83);
 	if (pattern > 0) color = daft(at) * mix(0.86, 1.0, step(0.97, base.r));
 	float wet = 0.0;
 	for (int i = 0; i < 4; i++) {
@@ -71,5 +72,5 @@ void fragment() {
 	ALBEDO = mix(color, haze_color, haze);
 	ROUGHNESS = mix(0.8, 0.35, wet);
 	SPECULAR = mix(0.2, 0.5, wet);
-	EMISSION = mix(color * 0.24, haze_color * 0.35, haze);
+	EMISSION = mix(color * 0.2, haze_color * 0.35, haze);
 }

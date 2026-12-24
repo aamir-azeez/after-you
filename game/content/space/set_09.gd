@@ -11,13 +11,13 @@ const COLORS := {
 }
 const BLOP := {"move": "squash", "near": 0.75, "again": 0.9}
 const KINDS := {
-	"09_wheel": {"half": Vector3(3.2, 0.2, 6.2), "parts": ["hoop"], "rim": {"cabin": "cradle", "hoop": "hoop", "radius": 3.0, "tint": "paint", "paints": ["yellow", "aqua", "coral", "pink"], "legs": "tube", "ties": "tube_dark", "feet": "clamp", "base": "plank_dark"}},
+	"09_wheel": {"half": Vector3(3.2, 0.4, 6.2), "parts": ["hoop"], "rim": {"cabin": "cradle", "hoop": "hoop", "radius": 3.0, "tint": "paint", "paints": ["yellow", "aqua", "coral", "pink"], "legs": "tube", "ties": "tube_dark", "feet": "clamp", "base": "plank_dark"}},
 	"09_crate": {"half": Vector3(0.43, 0.43, 0.9), "parts": ["crate"], "solid": [[0, 0, 40, 90]]},
 	"09_rack": {"half": Vector3(0.8, 0.14, 1.6), "parts": ["rack"], "goal": {"back": 0.86, "sign": 1.75}},
-	"09_roller": {"half": Vector3(0.6, 0.3, 0.95), "parts": ["roller"], "item": {"material": "wood", "foot": [1.1, 0.32]}},
+	"09_roller": {"half": Vector3(0.6, 0.3, 0.95), "parts": ["roller"], "item": {"material": "wood", "foot": [0.62, 0.3]}},
 	"09_tins": {"half": Vector3(0.42, 0.28, 0.36), "parts": [{"part": "tins", "how": BLOP}], "solid": []},
 	"09_tin": {"half": Vector3(0.21, 0.21, 0.34), "tint": "paint", "parts": [{"part": "tin_open", "how": BLOP}], "solid": []},
 	"09_steps": {"half": Vector3(0.34, 0.42, 1.3), "parts": ["steps"], "solid": [[0, 0, 26, 129]]},
 	"09_brush": {"half": Vector3(0.2, 0.1, 1.26), "tint": "paint", "parts": ["brush"], "solid": []},
-	"09_splat": {"half": Vector3(0.5, 0.4, 0.02), "tint": "paint", "parts": ["splat"], "solid": []},
+	"09_splat": {"half": Vector3(0.5, 0.4, 0.02), "tint": "paint", "parts": ["splat"], "solid": [], "wet": 0.42},
 }
