@@ -25,7 +25,7 @@ const STAGES := {
 }
 const PIECES := {"a-left": "06_bag", "a-right": "06_bag", "b1-left": "06_bag", "b1-right": "06_bag", "b2-left": "06_bag", "b2-right": "06_bag", "c1-left": "06_bag", "c1-right": "06_bag", "c2-left": "06_bag", "c2-right": "06_bag",
 	"a-top": "crank", "a-foot": "crank", "b-top": "crank", "b-foot": "crank", "c-top": "crank", "c-foot": "crank",
-	"first": "06_tail", "second": "06_back_legs", "third": "06_head", "fourth": "06_front_legs", "first-goal": "06_rack", "second-goal": "06_rack_tail", "third-goal": "06_rack"}
+	"first": "06_tail", "second": "06_back_legs", "third": "06_head", "fourth": "06_front_legs", "first-goal": "06_rack", "second-goal": "06_rack", "third-goal": "06_rack"}
 ## Empty hands get up here by jumping, on purpose: only what they carry needs the weights.
 const CLIMBS := ["hall", "loft", "gallery", "nook"]
 const FLOOR := 270
@@ -145,8 +145,9 @@ static func _house() -> Array:
 
 static var DATA := Kit.dressing({
 	"look": "lantern_night", "ground": {"*": "moon_dock"},
-	# Where each winch's rope goes in the works' model (assets/models/space/06, "rig_*").
-	"crank_aims": {"a-top": [A, -265], "a-foot": [A, -265], "b-top": [B, -265], "b-foot": [B, -75], "c-top": [C + 14, -339], "c-foot": [C - 5, -265]},
+	# Which way each winch faces, as the works' model draws its ropes from them ("rig_*"): the top ones turned aside, so they
+	# don't stand between the camera and whoever is on the board.
+	"crank_aims": {"a-top": [A - 220, -265], "a-foot": [A, -265], "b-top": [B - 220, -265], "b-foot": [B, -75], "c-top": [C - 220, -265], "c-foot": [C - 5, -265]},
 	"space": {"builds": _house(), "drift": [], "rocks": [[-6.2, -1.4, 1.2, 1.5], [5.1, -1.9, 1.6, 1.8], [-14.6, 0.4, 0.8, 1.6], [15.8, 1.2, 0.4, 1.7]]},
 	"props": {"*": _climb(A, "loft", -340) + _climb(B, "gallery", -340) + _climb(C, "nook", -340) + _climb(B, "pit", 0) + _climb(C, "cellar", 0) + [
 		{"kind": "06_rail", "at": [-500, -354], "surface": "hall"}, {"kind": "06_rail", "at": [500, -354], "surface": "hall", "anchor": "wings"},

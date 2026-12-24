@@ -27,7 +27,7 @@ const DATA := {
 		"usher_2": {"shape": "model", "model": MODEL, "part": "penguin", "colors": BIRD, "at": [10.1, 0, -1.35]},
 	},
 	# The ropes, the rig and the bits they found go up out of the way.
-	"strikes": {"ids": ["c-rig-left", "c-rig-right", "c-ropes", "c2-left-low", "c2-right-low", "c-top", "third-goal", "first", "second", "third", "fourth"], "up": 9, "at": 0.35, "time": 0.95},
+	"strikes": {"ids": ["c-rig-left", "c-rig-right", "c-ropes", "c2-left-low", "c2-right-low", "c-top", "third-goal", "first", "second", "third", "fourth"], "up": 16, "at": 0.35, "time": 0.95},
 	"steps": [
 		# The middle starts folded to the gap between the halves.
 		{"do": "prop", "id": "middle", "squash": 0.52, "time": 0.01},
