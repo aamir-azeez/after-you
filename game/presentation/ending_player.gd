@@ -578,7 +578,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		var held: Dictionary = now.props[id]
 		var piece: RefCounted = _pieces[id]
 		var holder: Node3D = _world.actors[slots[holder_role]]
-		var factor: float = holder.hold_overhead(piece.radius, piece.height)
+		var factor: float = holder.hold_overhead(piece.radius, piece.height, piece.overhead())
 		var size: float = float(held.scale) * factor
 		var yaw := Basis(Vector3.UP, holder.facing.rotation.y)
 		var settle := smoothstep(0.0, 1.0, clampf((t - float(held.carried_since)) / CARRY_SETTLE, 0.0, 1.0))
@@ -893,7 +893,7 @@ func _build_item(id: String, spec: Dictionary) -> void:
 	var node: Node3D = piece.root
 	node.name = id
 	_pieces[id] = piece
-	_carry_factors[id] = minf(piece.radius, Spirit.CARRY_RADIUS_MOST) / piece.radius if piece.radius > 0.0 else 1.0
+	_carry_factors[id] = minf(piece.radius, piece.overhead()) / piece.radius if piece.radius > 0.0 else 1.0
 	node.set_meta("ending_prop", id)
 	# A scene's item moves through the air: no shadow stuck down under it.
 	ContactShadows.set_off(node, true)

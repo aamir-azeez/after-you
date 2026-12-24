@@ -137,6 +137,25 @@ func _on_the_way() -> void:
 	for _tick in range(90): off.give({"move_x": -1.0, "move_z": 0.3})
 	_check(str(off.me().surface_id) == "yard", "A step off a high deck floats down to the floor below: %s" % [off.me()])
 
+## A flight goes where its car goes each tick, on the luggage train (space level 4): jumped from just before the train
+## stops, or turns back, it still comes down on the same spot of the same car.
+func _train_changes() -> void:
+	for case: Array in [["stops", 65, false], ["turns back", 30, true]]:
+		var play := Play.turn("space-04@1", "", [], {}, {"p0": {"x": 95, "z": -120, "height": 0, "surface_id": "flat-home"}, "p1": {"x": -150, "z": 40, "height": 0, "surface_id": "platform"}})
+		play.idle(int(case[1]))
+		var spot: int = LowGravity.actual(play.sim, "p0").x - play.deck_x("flat")
+		play.give({"jump": true})
+		play.idle(6)
+		if case[2]: play.sim._players.p1.z = 250 # Off the board: the train rolls back.
+		var went: Array = [play.deck_x("flat")]
+		for _tick in range(100):
+			if not play.me().has("air"): break
+			play.idle(1)
+			went.append(play.deck_x("flat"))
+		var changed: bool = went[-1] < went.max() if case[2] else went[-1] == 720 and went[-2] == 720 and went[0] < 720
+		var now: int = LowGravity.actual(play.sim, "p0").x - play.deck_x("flat")
+		_check(changed and str(play.me().surface_id).begins_with("flat-") and absi(now - spot) <= 6, "A jump just before the train %s comes down on the same spot of its car: %d then %d, %s, the car %s" % [case[0], spot, now, play.me(), went])
+
 static func _at(x: int, z: int) -> Dictionary:
 	return {"x": x, "z": z, "height": 0, "surface_id": "yard"}
 

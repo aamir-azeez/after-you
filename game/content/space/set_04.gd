@@ -15,7 +15,8 @@ const KINDS := {
 	"04_tug_cab": {"half": Vector3(0.48, 0.82, 2.35), "parts": ["tug_cab"], "lift": [0.9, 1.6]},
 	"04_tug_nose": {"half": Vector3(0.88, 0.8, 1.65), "parts": ["tug_nose"], "lift": [1.6, 1.6]},
 	"04_suitcase": {"half": Vector3(0.52, 0.2, 0.53), "colors": SUITCASE, "parts": ["case", {"part": "sock", "at": [0.27, 0.38, 0.05]}], "item": {"material": "cloth", "foot": [0.64, 0.34]}},
-	"04_suitcase_sock": {"half": Vector3(0.66, 0.2, 0.53), "colors": SUITCASE, "parts": ["case", {"part": "sock", "at": [0.27, 0.38, 0.05], "size": 1.7}], "item": {"material": "cloth", "foot": [0.64, 0.34]}},
+	# Drawn big: it is carried, and has to read on a phone.
+	"04_suitcase_sock": {"half": Vector3(0.86, 0.26, 0.69), "colors": SUITCASE, "parts": [{"part": "case", "size": 1.3}, {"part": "sock", "at": [0.35, 0.49, 0.065], "size": 2.2}], "item": {"material": "cloth", "foot": [0.83, 0.44], "overhead": 0.46}},
 	"04_scale": {"half": Vector3(0.48, 0.3, 1.67), "tint": "red", "parts": ["scale", {"part": "scale_needle", "at": [0, 1.22, -0.012], "how": {"move": "sway", "angle": 0.4, "rate": 2.2, "near": 1.0, "again": 1.8}}], "goal": {"back": 0.75, "sign": 2.0}, "solid": [[-22, 0, 24, 16], [22, 0, 24, 16], [0, -14, 20, 166]]},
 	"04_paddle_post": {"half": Vector3(0.42, 0.24, 2.0), "tint": "orange", "parts": ["paddle_post", {"part": "paddle", "at": [0.12, 1.36, 0.02], "works": WAVE}, {"part": "paddle", "at": [-0.12, 1.36, 0.02], "rot": 180, "works": WAVE}], "pad": {"beside": [0.45, -0.42]}, "solid": [[0, 0, 13, 166]]},
 	"04_barrier": {"half": Vector3(0.2, 2.85, 0.9), "parts": ["gate_post", {"part": "booth_arm", "at": [0, 0.72, 0.1], "size": 1.36, "rot": -90, "works": {"off": -0.95, "on": 1.15}}], "lever": {"beside": [0.42, 0.62]}, "solid": [[0, 0, 12, 82]]},
@@ -29,5 +30,5 @@ const KINDS := {
 	"04_net": {"half": Vector3(0.54, 0.46, 0.2), "tint": "orange", "parts": ["net"], "solid": [], "stand": {"rest": 0.1, "reach": 0.54}},
 	"04_track": {"half": Vector3(29.3, 0.85, 0.52), "hangs": 0.2, "parts": ["track"], "solid": []},
 	"04_cone": {"half": Vector3(0.17, 0.17, 0.46), "tint": "orange", "parts": ["cone"], "solid": []},
-	"04_trolley": {"half": Vector3(0.39, 0.3, 0.2), "parts": [{"part": "cart_flat", "at": [0.02, 0.19, 0], "size": 0.35}], "solid": [], "stand": {"rest": 0.19, "reach": 0.42}},
+	"04_trolley": {"half": Vector3(0.5, 0.38, 0.26), "parts": [{"part": "cart_flat", "at": [0.03, 0.25, 0], "size": 0.45}], "solid": [], "stand": {"rest": 0.25, "reach": 0.52}},
 }

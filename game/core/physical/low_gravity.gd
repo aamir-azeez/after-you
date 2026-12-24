@@ -22,8 +22,8 @@ extends RefCounted
 ##   "air": [tick, base, vx, vz, rest x, rest z, buffered press, lock]: tick below 0 is the squat (it still
 ##          stands on its floor); then height = base + rise(tick), v in tenths of a cm a tick, rest the
 ##          tenths left over; lock counts the ticks a step off an edge ignores the edge it left. surface_id is "" in flight.
-##          Off a deck on its way (a wagon, a raft) two more, [..., along x, along z]: the deck's own pace across, tenths of a
-##          cm a tick, kept for the whole flight, so a jump on a moving deck comes down on the same spot of it.
+##          Off a car (a platform's deck: a wagon, a raft) three more, [..., platform, x, z]: where its corner was last
+##          tick. The pip goes as far as the car goes each tick, moving, stopped or turned back, so it stays over it.
 ##   surface_id "on:<id>": standing on a solid's or an obstacle's top, or "on:p0"/"on:p1" on that pip's head
 ##          with "off": [dx, dz] from its middle, carried wherever that pip goes.
 const HopPath = preload("res://core/physical/hop_path.gd")
@@ -143,11 +143,11 @@ static func rise(low: Dictionary, tick: int) -> int:
 
 ## The furthest across a jump lands, in cm, on something `up` cm over its take-off (below it: negative); -1 when that
 ## is over the jump's height. No flight goes further (tests/test_low_gravity.gd measures it); the edges' grip is in it.
-static func reach_cm(low: Dictionary, up: int) -> int:
+static func reach_cm(low: Dictionary, up: int, carried: int = 0) -> int:
 	if up > int(low.rise): return -1
 	var ticks := int(low.ticks) / 2
 	while ticks < int(low.ticks) * 4 and rise(low, ticks + 1) >= up: ticks += 1
-	return (ticks + 1) * SPEED / 10 + TOP_GRIP_CM * 2
+	return (ticks + 1) * (SPEED + carried * 10) / 10 + TOP_GRIP_CM * 2
 
 ## One tick of `slot`'s pip.
 static func move(sim: RefCounted, frame: Dictionary, slot: String) -> void:
@@ -199,19 +199,20 @@ static func longest_ticks(sim: RefCounted, slot: String) -> int:
 	for floor: Dictionary in low.floors:
 		if int(floor.top) <= at.y and _apart(here, floor.rect) == 0 and (island.is_empty() or int(floor.top) > int(island.top)): island = floor
 	var lowest := at.y
+	var carried := _carried_cm(sim, slot)
 	for landing: Dictionary in low.landings:
-		if int(landing.top) < lowest and _reaches(low, here, at.y, landing, island): lowest = int(landing.top)
+		if int(landing.top) < lowest and _reaches(low, here, at.y, landing, island, carried): lowest = int(landing.top)
 	return HopPath.SQUAT_TICKS + int(low.ticks) / 2 + _fall_ticks(low, int(low.rise) + at.y - lowest)
 
 ## Whether a jump from `here`, `height` cm up, may come down on `landing`. One lower than the `island` under it is met only
 ## past the island's edge, and only where the jump is over that edge before it is back down on the island.
-static func _reaches(low: Dictionary, here: Vector2i, height: int, landing: Dictionary, island: Dictionary) -> bool:
-	var reach := reach_cm(low, int(landing.top) - height)
+static func _reaches(low: Dictionary, here: Vector2i, height: int, landing: Dictionary, island: Dictionary, carried: int) -> bool:
+	var reach := reach_cm(low, int(landing.top) - height, carried)
 	var rect: Array = landing.rect
 	if island.is_empty() or int(landing.top) >= int(island.top): return _apart(here, rect) <= reach * reach
 	var own: Array = island.rect
 	var edge := mini(mini(here.x - int(own[0]), int(own[2]) - here.x), mini(here.y - int(own[1]), int(own[3]) - here.y))
-	if edge > reach_cm(low, int(island.top) - height): return false
+	if edge > reach_cm(low, int(island.top) - height, carried): return false
 	for axis in range(2):
 		var before := rect.duplicate()
 		before[axis + 2] = mini(int(rect[axis + 2]), int(own[axis]))
@@ -258,20 +259,35 @@ static func _squat(sim: RefCounted, slot: String) -> void:
 	sim._players[slot]["air"] = [-HopPath.SQUAT_TICKS, 0, 0, 0, 0, 0, 0, 0]
 	sim._events.append("jump:" + slot)
 
-## The pace across of the deck under way that `slot`'s pip stands on, or its friend does under it, as the last two of
-## its "air": [] on anything that stands still or only goes up and down.
-static func _pace(sim: RefCounted, slot: String) -> Array:
+## The car (a platform's deck) that `slot`'s pip stands on, or its friend does under it, as the last three of its "air":
+## [platform, x, z] where that deck's corner is, so the flight goes wherever the car goes; [] off anything else.
+static func _ride(sim: RefCounted, slot: String) -> Array:
 	var on := str(sim._players[slot].surface_id)
 	if on.begins_with(ON): on = str(sim._players[sim._other(slot)].surface_id) if on == ON + sim._other(slot) else ""
 	if not sim._stops.has(on): return []
-	var entry: Array = sim._platforms[int(sim._stops[on])]
-	var deck: Dictionary = sim._decks.get(str(entry[0].id), {})
-	for stop: Dictionary in entry[1] if deck.has("from") else []:
-		if str(stop.id) != on: continue
-		var to: Array = sim._corner(stop)
-		var pace := [(int(to[0]) - int(deck.from[0])) * 10 / int(deck.ticks), (int(to[1]) - int(deck.from[1])) * 10 / int(deck.ticks)]
-		return pace if pace != [0, 0] else []
-	return []
+	var index := int(sim._stops[on])
+	if sim._platforms[index][0].has("pivot_cm"): return [] # A swing span turns: there is no one way it goes.
+	var at := _corner_now(sim, index)
+	return [index, at.x, at.y]
+
+## The most the car `slot`'s pip stands on, or jumped from, takes it across in a tick, cm: 0 off any car.
+static func _carried_cm(sim: RefCounted, slot: String) -> int:
+	var air: Array = sim._players[slot].get("air", [])
+	var ride: Array = air.slice(8) if air.size() > 8 else _ride(sim, slot)
+	if ride.is_empty(): return 0
+	var entry: Array = sim._platforms[int(ride[0])]
+	var pace := PiecesRules.RIM_CM_A_SECOND if entry[0].has("rim") else int(entry[0].get("pace_cm", 0))
+	if pace <= 0: pace = PiecesRules.LIFT_CM_A_SECOND if bool(entry[2]) else PiecesRules.RAFT_CM_A_SECOND
+	return ceili(float(pace) / PiecesRules.TICKS_A_SECOND)
+
+## Where the deck of platform `index` has its corner this tick, [x, z] cm.
+static func _corner_now(sim: RefCounted, index: int) -> Vector2i:
+	var entry: Array = sim._platforms[index]
+	for stop: Dictionary in entry[1]:
+		if not bool(sim._routes.get(stop.id, false)): continue
+		var at: Array = sim._deck_now(entry, stop)
+		return Vector2i(int(at[0]), int(at[1]))
+	return Vector2i.ZERO
 
 static func _aim(frame: Dictionary) -> Vector2i:
 	var direction := Vector2(float(frame.x), float(frame.z)).limit_length(100.0)
@@ -288,7 +304,7 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var aim := _aim(frame)
 	if tick == 0:
 		var at := actual(sim, slot)
-		sim._players[slot] = {"x": at.x, "z": at.z, "height": at.y, "surface_id": "", "air": [0, at.y, aim.x, aim.y, 0, 0, int(air[6]), 0] + _pace(sim, slot)}
+		sim._players[slot] = {"x": at.x, "z": at.z, "height": at.y, "surface_id": "", "air": [0, at.y, aim.x, aim.y, 0, 0, int(air[6]), 0] + _ride(sim, slot)}
 		sim._events.append("leapt:" + slot)
 		return
 	var lock := int(air[7])
@@ -301,8 +317,14 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	# A step off an edge is over that edge until the lock runs out.
 	var most := int(air[1]) + int(low.rise)
 	var clear := mini(int(player.height) if lock == 0 else most, most - STEP)
-	var along := Vector2i(int(air[8]), int(air[9])) if air.size() > 8 else Vector2i.ZERO
-	var across := Vector2i(int(air[2]) + int(air[4]), int(air[3]) + int(air[5])) + along
+	# How far the car it jumped from went this tick, whether it rolls on, stops or turns back.
+	var along := Vector2i.ZERO
+	if air.size() > 8:
+		var now := _corner_now(sim, int(air[8]))
+		along = now - Vector2i(int(air[9]), int(air[10]))
+		air[9] = now.x
+		air[10] = now.y
+	var across := Vector2i(int(air[2]) + int(air[4]), int(air[3]) + int(air[5])) + along * 10
 	var whole := Vector2i(across.x / 10, across.y / 10)
 	air[4] = across.x - whole.x * 10
 	air[5] = across.y - whole.y * 10
@@ -313,12 +335,8 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var was := Vector2i(int(player.x), int(player.z))
 	if not _slide(sim, slot, whole, clear):
 		# Against a wall it only keeps the speed along it.
-		for axis in range(2):
-			var into := Vector2i.ZERO
-			into[axis] = signi(whole[axis])
-			if _open(sim, slot, into, clear): continue
-			air[2 + axis] = 0
-			if air.size() > 8: air[8 + axis] = 0
+		if not _open(sim, slot, Vector2i(signi(whole.x), 0), clear): air[2] = 0
+		if not _open(sim, slot, Vector2i(0, signi(whole.y)), clear): air[3] = 0
 		if _bumped(sim, slot): _set_speed(air, Vector2i.ZERO)
 	_keep_cut(sim, slot, was)
 	var from := int(player.height)
@@ -327,7 +345,7 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	if tick * 2 <= int(low.ticks): return
 	# While it is locked it comes down only on what it nears, never on the floor it leaves; as the lock runs out, on
 	# whatever it was stopped over.
-	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, most if lock > 0 else mini(from + STEP, most), true, was if lock > 1 else null, along / 10)
+	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, most if lock > 0 else mini(from + STEP, most), true, was if lock > 1 else null, along)
 	if not found.is_empty(): _land(sim, slot, found)
 	elif to < int(low.lowest) - FALL_CM: sim._lose_footing(slot, "")
 
@@ -572,7 +590,7 @@ static func _stand(sim: RefCounted, slot: String, before: Vector2i, aim: Vector2
 static func _float_off(sim: RefCounted, slot: String, across: Vector2i, lock: int) -> void:
 	var player: Dictionary = sim._players[slot]
 	var half := int(sim._low.ticks) / 2
-	sim._players[slot] = {"x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": "", "air": [half, int(player.height) - int(sim._low.rise), across.x, across.y, 0, 0, 0, lock] + _pace(sim, slot)}
+	sim._players[slot] = {"x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": "", "air": [half, int(player.height) - int(sim._low.rise), across.x, across.y, 0, 0, 0, lock] + _ride(sim, slot)}
 	sim._events.append("leapt:" + slot)
 
 ## A walk stopped at an edge floats off it where something stands below to land on; over nothing the edge holds, as in every level.

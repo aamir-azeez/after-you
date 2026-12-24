@@ -12,21 +12,21 @@ const TEAL_RING := {"red": "63b0a8", "cream": "fdeed2"}
 const GOLD_RING := {"red": "e0aa45", "cream": "fdeed2"}
 ## The line's height off the dock's middle, and how far the train still has to go from its stop to be inside.
 const Z := 2.6
-const DRIVE := 14.2
+const DRIVE := 15.1
 const IN := 2.6
 ## The plane, as big as the train needs: where it stands and where its nose hinges.
 const BIG := 2.8
-const PLANE := [9.8, -4.55, Z]
-const HINGE := [7.336, 0.126, Z]
-const MOUTH := [6.7, -1.7, Z]
+const PLANE := [10.7, -4.55, Z]
+const HINGE := [8.236, 0.126, Z]
+const MOUTH := [7.6, -1.7, Z]
 ## Where each pip sits on its back, and the same two places as it climbs away, leaning back with it.
-const SEAT_A := [9.6, 0.49, Z]
-const SEAT_B := [11.2, 0.49, Z]
+const SEAT_A := [10.5, 0.49, Z]
+const SEAT_B := [12.1, 0.49, Z]
 const AWAY := [-17.0, 11.0, Z]
 const AWAY_A := [-16.322, 15.999, Z]
 const AWAY_B := [-14.746, 15.721, Z]
 const CLIMB := 3.4
-const GOOSE := [-1.2, -2.33, 4.4]
+const GOOSE := [-1.2, -2.55, 4.4]
 
 const DATA := {
 	"cast": {"holds": "sack", "fallback": "p0"},
@@ -41,15 +41,15 @@ const DATA := {
 		"case": {"shape": "model", "model": MODEL, "part": "case", "colors": YELLOW_CASE, "at": [1.2, 0.19, 0.53]},
 		"case_sock": {"shape": "model", "model": MODEL, "part": "sock", "colors": YELLOW_CASE, "scale": 1.7, "at": [1.47, 0.57, 0.58], "ride": "case"},
 		"plane": {"shape": "model", "model": MODEL, "part": "plane", "colors": COLORS, "scale": BIG, "at": [44.0, 13.0, Z]},
-		"nose": {"shape": "model", "model": MODEL, "part": "plane_nose", "colors": COLORS, "scale": BIG, "at": [41.536, 17.676, Z], "ride": "plane"},
+		"nose": {"shape": "model", "model": MODEL, "part": "plane_nose", "colors": COLORS, "scale": BIG, "at": [41.886, 17.476, Z], "ride": "plane"},
 		"sock": {"shape": "model", "model": MODEL, "part": "sock", "colors": YELLOW_CASE, "scale": 5.0, "at": [41.3, 14.6, Z + 1.75], "ride": "plane"},
-		"ring_a": {"shape": "model", "model": MODEL, "part": "ring", "colors": COLORS, "scale": 2.3, "at": [10.5, -2.6, Z], "rot": [62, 25, 0]},
-		"ring_b": {"shape": "model", "model": MODEL, "part": "ring", "colors": TEAL_RING, "scale": 2.4, "at": [10.8, -2.0, Z], "rot": [80, -30, 0]},
-		"ring_c": {"shape": "model", "model": MODEL, "part": "ring", "colors": GOLD_RING, "scale": 2.1, "at": [11.1, -2.4, Z], "rot": [40, 60, 0]},
-		"ring_goose": {"shape": "model", "model": MODEL, "part": "ring", "colors": COLORS, "scale": 1.15, "at": [10.2, -1.8, Z]},
-		"seat_a": {"shape": "model", "model": MODEL, "part": "ring", "colors": COLORS, "scale": 1.7, "at": [9.4, -1.8, Z]},
-		"seat_b": {"shape": "model", "model": MODEL, "part": "ring", "colors": TEAL_RING, "scale": 1.7, "at": [10.2, -2.2, Z]},
-		"steam": {"shape": "cloud", "size": [0.7], "count": 12, "spread": [2.6, 0.4, 1.2], "color": "eef4f2", "alpha": 0.0, "at": [9.8, -4.2, Z]},
+		"ring_a": {"shape": "model", "model": MODEL, "part": "ring", "colors": COLORS, "scale": 2.3, "at": [11.4, -2.6, Z], "rot": [62, 25, 0]},
+		"ring_b": {"shape": "model", "model": MODEL, "part": "ring", "colors": TEAL_RING, "scale": 2.4, "at": [11.7, -2.0, Z], "rot": [80, -30, 0]},
+		"ring_c": {"shape": "model", "model": MODEL, "part": "ring", "colors": GOLD_RING, "scale": 2.1, "at": [12.0, -2.4, Z], "rot": [40, 60, 0]},
+		"ring_goose": {"shape": "model", "model": MODEL, "part": "ring", "colors": TEAL_RING, "scale": 1.15, "at": [11.1, -1.8, Z]},
+		"seat_a": {"shape": "model", "model": MODEL, "part": "ring", "colors": COLORS, "scale": 1.7, "at": [10.3, -1.8, Z]},
+		"seat_b": {"shape": "model", "model": MODEL, "part": "ring", "colors": TEAL_RING, "scale": 1.7, "at": [11.1, -2.2, Z]},
+		"steam": {"shape": "cloud", "size": [0.7], "count": 12, "spread": [2.6, 0.4, 1.2], "color": "eef4f2", "alpha": 0.0, "at": [10.7, -4.2, Z]},
 	},
 	"steps": [
 		# The scale is happy. The case is not: something wants out.
@@ -66,7 +66,7 @@ const DATA := {
 		{"do": "pose", "who": "other", "bump": true},
 		{"do": "wait", "time": 0.6},
 		# The plane comes in at the end of the line.
-		{"do": "camera", "at": [7.6, 0.6, Z], "size": 11.0, "time": 1.5},
+		{"do": "camera", "at": [8.5, 0.6, Z], "size": 11.0, "time": 1.5},
 		{"do": "prop", "id": "plane", "to": PLANE, "time": 2.3, "ease": "out"},
 		{"do": "face", "who": "carrier", "toward": PLANE},
 		{"do": "face", "who": "other", "toward": PLANE},
@@ -81,7 +81,7 @@ const DATA := {
 		{"do": "wait", "time": 0.55},
 		# Its whole nose lifts open like a mouth.
 		{"do": "sound", "cue": "ending_hatch"},
-		{"do": "prop", "id": "nose", "tilt": [0.0, -104.0], "time": 1.0, "ease": "back"},
+		{"do": "prop", "id": "nose", "tilt": [0.0, -96.0], "time": 1.0, "ease": "back"},
 		{"do": "wait", "time": 0.6},
 		{"do": "pose", "who": "carrier", "cheer": true},
 		{"do": "pose", "who": "other", "cheer": true},
@@ -117,7 +117,7 @@ const DATA := {
 		{"do": "pose", "who": "other", "rest": "sit", "face": "happy", "for": 3.0},
 		{"do": "face", "who": "carrier", "toward": PLANE},
 		{"do": "face", "who": "other", "toward": PLANE},
-		{"do": "camera", "at": [7.4, -0.5, Z], "size": 9.2, "time": IN},
+		{"do": "camera", "at": [8.3, -0.5, Z], "size": 9.2, "time": IN},
 		{"do": "prop", "id": "box", "to": [-1.95 + DRIVE, -0.85, Z], "time": IN, "ease": "in"},
 		{"do": "prop", "id": "case", "to": [0.9 + DRIVE, -1.55, Z], "time": IN, "ease": "in"},
 		{"do": "move", "who": "carrier", "to": [-1.5 + DRIVE, -0.85, Z], "time": IN, "ease": "in", "carried": true},
@@ -129,17 +129,17 @@ const DATA := {
 		{"do": "prop", "id": "cab", "alpha": 0.0, "time": 0.0}, {"do": "prop", "id": "bonnet", "alpha": 0.0, "time": 0.0}, {"do": "prop", "id": "case", "alpha": 0.0, "time": 0.0}, {"do": "prop", "id": "case_sock", "alpha": 0.0, "time": 0.0},
 		# The case bursts. Ring after ring swells up until they stick out of the nose.
 		{"do": "sound", "cue": "ending_latch"},
-		{"do": "camera", "at": [7.6, -0.6, Z], "size": 8.2, "time": 0.8},
+		{"do": "camera", "at": [8.5, -0.6, Z], "size": 8.2, "time": 0.8},
 		{"do": "prop", "id": "plane", "shiver": {"amp": 0.05, "rate": 13.0, "for": 1.0}},
 		{"do": "wait", "time": 0.7},
 		{"do": "sound", "cue": "ending_burp"},
-		{"do": "prop", "id": "ring_a", "to": [6.6, -2.65, 3.1], "scale": 2.3, "time": 0.4, "ease": "back"},
+		{"do": "prop", "id": "ring_a", "to": [7.5, -2.65, 3.1], "scale": 2.3, "time": 0.4, "ease": "back"},
 		{"do": "wait", "time": 0.4},
 		{"do": "sound", "cue": "ending_burp"},
-		{"do": "prop", "id": "ring_b", "to": [6.5, -1.3, 2.0], "scale": 2.4, "time": 0.4, "ease": "back"},
+		{"do": "prop", "id": "ring_b", "to": [7.4, -1.3, 2.0], "scale": 2.4, "time": 0.4, "ease": "back"},
 		{"do": "wait", "time": 0.32},
 		{"do": "sound", "cue": "ending_burp"},
-		{"do": "prop", "id": "ring_c", "to": [6.2, -1.1, 3.3], "scale": 2.1, "time": 0.4, "ease": "back"},
+		{"do": "prop", "id": "ring_c", "to": [7.1, -1.1, 3.3], "scale": 2.1, "time": 0.4, "ease": "back"},
 		{"do": "wait", "time": 0.55},
 		# The nose comes down on them. Once.
 		{"do": "prop", "id": "nose", "tilt": [0.0, -62.0], "time": 0.45, "ease": "in"},
@@ -164,7 +164,7 @@ const DATA := {
 		{"do": "prop", "id": "ring_c", "squash": 1.0, "time": 0.4, "ease": "back"}, {"do": "prop", "id": "ring_b", "squash": 1.0, "time": 0.4, "ease": "back"},
 		{"do": "wait", "time": 0.85},
 		# Third time it shuts, and out pop the pips.
-		{"do": "camera", "at": [8.6, 0.2, Z], "size": 8.8, "time": 0.9},
+		{"do": "camera", "at": [9.5, 0.2, Z], "size": 8.8, "time": 0.9},
 		{"do": "move", "who": "carrier", "to": MOUTH, "time": 0.0, "carried": true},
 		{"do": "move", "who": "other", "to": MOUTH, "time": 0.0, "carried": true},
 		{"do": "prop", "id": "seat_a", "to": MOUTH, "time": 0.0}, {"do": "prop", "id": "seat_b", "to": MOUTH, "time": 0.0},
@@ -174,7 +174,7 @@ const DATA := {
 		{"do": "wait", "time": 0.2},
 		{"do": "pose", "who": "other", "hidden": false, "rest": "sit", "face": "happy", "for": 12.0},
 		{"do": "prop", "id": "seat_b", "to": SEAT_B, "time": 0.95, "arc": 2.8}, {"do": "move", "who": "other", "to": SEAT_B, "time": 0.95, "arc": 2.8, "carried": true},
-		{"do": "prop", "id": "ring_a", "to": [9.4, -2.6, Z], "scale": 0.8, "time": 0.4, "ease": "in"}, {"do": "prop", "id": "ring_b", "to": [9.6, -2.0, Z], "scale": 0.8, "time": 0.4, "ease": "in"}, {"do": "prop", "id": "ring_c", "to": [9.8, -2.3, Z], "scale": 0.8, "time": 0.4, "ease": "in"},
+		{"do": "prop", "id": "ring_a", "to": [10.3, -2.6, Z], "scale": 0.8, "time": 0.4, "ease": "in"}, {"do": "prop", "id": "ring_b", "to": [10.5, -2.0, Z], "scale": 0.8, "time": 0.4, "ease": "in"}, {"do": "prop", "id": "ring_c", "to": [10.7, -2.3, Z], "scale": 0.8, "time": 0.4, "ease": "in"},
 		{"do": "prop", "id": "nose", "tilt": [0.0, 0.0], "time": 0.55, "ease": "in"},
 		{"do": "wait", "time": 0.55},
 		{"do": "sound", "cue": "ending_latch"},

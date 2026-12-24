@@ -4,6 +4,7 @@ extends Label3D
 ## clear of the one below it. It starts rising as the two near each other and
 ## stays the upper one while they pass, so nothing jumps or flickers. The one
 ## place that keeps badges readable in every chapter, replay and duel view.
+const Spirit = preload("res://presentation/spirit_visual.gd")
 const GROUP := &"role_badges"
 ## One line, in the label's own units (font pixels), and the screen space a
 ## font pixel takes: pixel_size / 2 of the view height (see badges.gd).
@@ -13,11 +14,18 @@ const EASE := 14.0
 
 ## The badges this one is standing over while the two are near (instance ids).
 var _over := {}
+## Its anchor's height as made, over the spirit's feet.
+var _anchor := 0.0
 
 func _ready() -> void:
 	add_to_group(GROUP)
+	_anchor = position.y
 
 func _process(delta: float) -> void:
+	# Over something held bigger than usual (spirit_visual.gd hold_overhead), the tag stands clear of it.
+	var spirit := get_parent() as Spirit
+	var big := spirit != null and spirit.carrying_seed
+	position.y = _anchor + (maxf(0.0, spirit.carried_radius - Spirit.CARRY_RADIUS_MOST) * 2.5 if big else 0.0)
 	var target := _lift()
 	# Rising is immediate, so a frame drawn the moment two pips meet (a turn
 	# ending at the goal freezes the world) never shows two tags on top of each

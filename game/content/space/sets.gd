@@ -7,7 +7,7 @@ extends RefCounted
 ##   "colors" {slot: colour}: its own over the set's, so one model gives several kinds
 ##   "solid"  its shape to stand on, as content/space/kit.gd SOLIDS gives it; [] is walked through
 ##   "goal"   {"back" (m behind the plate), "sign" (m up)}: its name is a goal style, stood behind the plate
-##   "item"   {"material" (the sound it makes), "foot" [x, z] m, "size"}: its name is a carried item's style
+##   "item"   {"material" (the sound it makes), "foot" [x, z] m, "size", "overhead"?: the most its half width is over a head, m}: its name is a carried item's style
 ##   "raft"   [x, z] m: its name is a raft style, a cover over the roped raft; its foot is the deck, stretched over the raft's own size
 ##   "loose"  true: it gives as a pip lands on it, or an ending puts it away, so it stays out of the folded scenery
 ##   "lift"   [x, z] m: its name is a lift style, or a sliding platform's own car on wheels (the "raft" slot, no rope); its top is

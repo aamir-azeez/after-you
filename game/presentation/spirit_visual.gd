@@ -1216,11 +1216,11 @@ func advance_carried(delta: float, reduced_motion: bool) -> void:
 ## Carries something `radius` m across (half its widest side) over the head
 ## from now on: a seed, a lens or any carried item (kit/pieces/carried_item.gd),
 ## until the world sets carrying_seed false. Returns the scale to draw it at:
-## 1, or less for anything wider than CARRY_RADIUS_MOST. `height`: how tall it is, when that is less than across (a hurrah
+## 1, or less for anything wider than `most`. `height`: how tall it is, when that is less than across (a hurrah
 ## holds it that much closer).
-func hold_overhead(radius: float, height: float = INF) -> float:
+func hold_overhead(radius: float, height: float = INF, most: float = CARRY_RADIUS_MOST) -> float:
 	carrying_seed=true
-	carried_radius=minf(radius,CARRY_RADIUS_MOST)
+	carried_radius=minf(radius,most)
 	var size := carried_radius/radius if radius>0.0 else 1.0
 	_carried_half=height*0.5*size
 	return size
