@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "374369dbcfa2b52155c18258f32664d8ebf1a67fa092001016963c7cf5ad71e3",
+	"completed": false,
+	"definition_hash": "1a7ca621b3f46e61ada456f84eadcb7b8b1ac32c43ec59e8d2940466d0915f5b",
+	"duration_ticks": 2243,
+	"final_state_hash": "1326bc3320063bea1a301339065ff57704cd8764ca05aeeaadd05476419028cc",
+	"handoff_hash": "85d712248f82773bbf8c04692c0a386829a1b4f83e044f55a26525fb728a732f",
+	"handoff_tick": 0,
+	"level_id": "a-house-for-two",
+	"level_version": 3,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "ASGsAgAACpwAAs4AAgCcAgDaGgBkAgAyZpwAMgCcAgDBDmQALABkAgAyCpwAAsEACgBkAgA/hgFkAAoAZAIAJgJYABYAnJAcZAAIAGQCACZSZAACPwAaAGQCAEsGZAACMgACAGQCADIobOqUozO/Pbd0hye5DQ3/zpkcxV5jSi+ApSBu9tbLVLpG8Ws/hsnQtQTuTKl1twdQFhh4t/+RSoJAbXAAKVjxAb+bkIK1b01tg8c9uNWismTlnaV4YfvC7G7wob726frduaUPE64JQ7K56DUmlLMtNc5JDO7RALw4cBnZ0LnXyXRiF7EnJnyioUeBDyPGRP/5V6bDWfw3RU4D7oQLMtlRTDlty7gl01E3KshH2rJNydpCPLghZD4vn5QH4Rp6Sf3s2KgWRDVjMlkxQWdfXkgsL3HzD4/FInZdtuNBdAvHT0g1QesuszYm9lNY+IG63ZUKBJ2niX+GgNf1OeLLs6H5MmZnrgytQTmjSfUZ4BRrMWowgZiyBKqwEM3zeTvsAoIyYIZSfmJ+177AIHLhQs9SjgiS/FW7ulX24Uxp/nZ0FsnvxYmXmZrtRAYNOKZ1yGr4deQw5fl7gi1KBOM5z9ZZQIE4CtxuOWfFuK/dOewV+em1Ey/X8eCGaapXpKLrCjC068YBlYTM/BipUU6eW620ZqfURXwdeVNHon//EyAR0L5yRZWqlRSSIAqLTdmVQlE+1tGinTHaJkhgg4JEXOH3q31qm+yQTXqELkx4Nl5Rpw6X9fGeMJlvDK529+BDV9rBRHgtUL+IZAf0/T0CAYQGpGX2xNxtZ3KAjzJciJjM76tcF8Kd+eI7RtIDHpiKHamNrYMxQZ3zKCreAxYwugk9dafDdX9DfoIu3d5G+JR9HUTgqxE2WLSqJufOioRpR8YC6rPGCzoYbDXu48oDFsdXFZ//ppbLZvaCkNhfJSdGIqSskPdKA2jcE/c7V7RHHwE0RdSb5b7sXoBcoq/hxQ1adrIVF2yup1QIsHq8FmDevmc46cBCckyO3pGDN8vWS4Qs1M5vwzqQocioWO+HkLTOU4zWcF78rHrII5XrejG5PtPdiv216QEcQ9LMNvwrQpo84ndbyWuJc0VL01WtNNm+0F1mYyHv/+wj4+ykpwHsTcmsSnyR8lYkIitkZZ4n7WrPU5Jzjz3WRJYTm3pryBom7YCINZ91w/sVYXzRidWXaQp6zfdC4yzwO28V1nJC7eid79K0PWF3YXAmBLmtmjZunF6zVgpIBFAQ0RiOu7cZxj+qWWof25xqLEMRVwLVMyNELCdJwOq9fpGrKuw6NzbgsczqRUnusqIoy/5MCgFeXYPS0Ha5PKpauew/ejk/QWPh8t6cEQVYA9f3I8u6CuDl",
+	"player_slot": "p0",
+	"recording_hash": "8ab6262f7f960ec630129dd6450916f0d3a3bc72792924a76c50e409bbed0d5a",
+	"role": "b",
+	"schema_version": 6,
+	"simulation_version": 21,
+	"source_recording_hash": "89c60bf774536da9be297f0d9e0f5d8b907b7ea411047c5949628482e269d9d1",
+	"stage_id": "the-room-below",
+	"stage_version": 1,
+	"start_hash": "6ea4ea81b19cf4536d390dd30b2b1c122915043f3667524a9a8020ef0603ed23",
+	"tick_rate": 30
+}

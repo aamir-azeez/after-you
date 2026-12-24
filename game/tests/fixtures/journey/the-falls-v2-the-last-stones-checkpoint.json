@@ -1,0 +1,762 @@
+{
+	"checkpoint_hash": "7ddf86c6652043407e47389bb2e347373358d34614b8fbbaa43fad7771af2820",
+	"completed_stage_id": "the-last-stones",
+	"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+	"level_id": "the-falls",
+	"level_version": 2,
+	"mechanisms": {
+		"controls": {
+			"pool": "LOW",
+			"stream": "LOW"
+		},
+		"items": {
+			"pipsport": {
+				"height": 940,
+				"holder": "",
+				"spot": "stones-goal-pedestal",
+				"surface_id": "far",
+				"x": 13025,
+				"z": -97
+			}
+		},
+		"latched_bridges": [],
+		"levers": {
+			"bar": true,
+			"hatch": true
+		},
+		"props": {}
+	},
+	"next_first_slot": "p0",
+	"next_stage_id": "",
+	"players": {
+		"p0": {
+			"height": 940,
+			"surface_id": "far",
+			"x": 12993,
+			"z": -209
+		},
+		"p1": {
+			"height": 940,
+			"surface_id": "far",
+			"x": 13037,
+			"z": -237
+		}
+	},
+	"previous_checkpoint_hash": "7f21c821c041b843c9d83a5ad72587418403d3044eb1e2eb3d24fabfc5d43288",
+	"proof": {
+		"checkpoint": {
+			"checkpoint_hash": "7f21c821c041b843c9d83a5ad72587418403d3044eb1e2eb3d24fabfc5d43288",
+			"completed_stage_id": "behind-the-falls",
+			"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+			"level_id": "the-falls",
+			"level_version": 2.0,
+			"mechanisms": {
+				"controls": {
+					"pool": "LOW",
+					"stream": "HIGH"
+				},
+				"items": {
+					"pipsport": {
+						"height": 810.0,
+						"holder": "",
+						"spot": "behind-goal-pedestal",
+						"surface_id": "etop",
+						"x": 9590.0,
+						"z": -307.0
+					}
+				},
+				"latched_bridges": [],
+				"levers": {
+					"hatch": true
+				},
+				"props": {}
+			},
+			"next_first_slot": "p1",
+			"next_stage_id": "the-last-stones",
+			"players": {
+				"p0": {
+					"height": 810.0,
+					"surface_id": "etop",
+					"x": 9552.0,
+					"z": -392.0
+				},
+				"p1": {
+					"height": 810.0,
+					"surface_id": "etop",
+					"x": 9622.0,
+					"z": -420.0
+				}
+			},
+			"previous_checkpoint_hash": "22927020524cc92cc34c9016ba7baca6e63971fb7fc6ea23a2fd6ac6b10351fd",
+			"proof": {
+				"checkpoint": {
+					"checkpoint_hash": "22927020524cc92cc34c9016ba7baca6e63971fb7fc6ea23a2fd6ac6b10351fd",
+					"completed_stage_id": "the-old-mill",
+					"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+					"level_id": "the-falls",
+					"level_version": 2.0,
+					"mechanisms": {
+						"controls": {
+							"pool": "LOW",
+							"stream": "HIGH"
+						},
+						"items": {
+							"pipsport": {
+								"height": 440.0,
+								"holder": "",
+								"spot": "mill-goal-pedestal",
+								"surface_id": "loft",
+								"x": 5120.0,
+								"z": -377.0
+							}
+						},
+						"latched_bridges": [],
+						"levers": {
+							"hatch": true
+						},
+						"props": {}
+					},
+					"next_first_slot": "p1",
+					"next_stage_id": "behind-the-falls",
+					"players": {
+						"p0": {
+							"height": 440.0,
+							"surface_id": "loft",
+							"x": 5068.0,
+							"z": -490.0
+						},
+						"p1": {
+							"height": 440.0,
+							"surface_id": "loft",
+							"x": 5152.0,
+							"z": -490.0
+						}
+					},
+					"previous_checkpoint_hash": "8426540b32f4fd3dd7350b99e74808fef6600bcee38b745a0d392cf02e6217b3",
+					"proof": {
+						"checkpoint": {
+							"checkpoint_hash": "8426540b32f4fd3dd7350b99e74808fef6600bcee38b745a0d392cf02e6217b3",
+							"completed_stage_id": "foot-of-the-falls",
+							"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+							"level_id": "the-falls",
+							"level_version": 2.0,
+							"mechanisms": {
+								"controls": {
+									"pool": "LOW",
+									"stream": "HIGH"
+								},
+								"items": {
+									"pipsport": {
+										"height": 120.0,
+										"holder": "",
+										"spot": "foot-goal-pedestal",
+										"surface_id": "ledge",
+										"x": 1688.0,
+										"z": -293.0
+									}
+								},
+								"latched_bridges": [],
+								"levers": {},
+								"props": {}
+							},
+							"next_first_slot": "p0",
+							"next_stage_id": "the-old-mill",
+							"players": {
+								"p0": {
+									"height": 120.0,
+									"surface_id": "ledge",
+									"x": 1656.0,
+									"z": -406.0
+								},
+								"p1": {
+									"height": 120.0,
+									"surface_id": "ledge",
+									"x": 1704.0,
+									"z": -382.0
+								}
+							},
+							"previous_checkpoint_hash": "25598c7aecc33471ef16abf0143df7ae9b19ccccbeecb33050358766a194c731",
+							"proof": {
+								"checkpoint": {
+									"a_recording_hash": "",
+									"b_recording_hash": "",
+									"checkpoint_hash": "25598c7aecc33471ef16abf0143df7ae9b19ccccbeecb33050358766a194c731",
+									"completed_stage_id": "",
+									"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+									"level_id": "the-falls",
+									"level_version": 2.0,
+									"mechanisms": {
+										"controls": {
+											"pool": "HIGH",
+											"stream": "HIGH"
+										},
+										"items": {
+											"pipsport": {
+												"height": 0.0,
+												"holder": "",
+												"spot": "post",
+												"surface_id": "isle",
+												"x": 1584.0,
+												"z": 434.0
+											}
+										},
+										"latched_bridges": [],
+										"levers": {},
+										"props": {}
+									},
+									"next_stage_id": "foot-of-the-falls",
+									"players": {
+										"p0": {
+											"height": 120.0,
+											"surface_id": "mill",
+											"x": 390.0,
+											"z": -280.0
+										},
+										"p1": {
+											"height": 0.0,
+											"surface_id": "beach",
+											"x": 390.0,
+											"z": 280.0
+										}
+									},
+									"previous_checkpoint_hash": "",
+									"proof": {},
+									"schema_version": 7.0,
+									"stage_index": 0.0
+								},
+								"turns": [
+									{
+										"catch_assistance": true,
+										"checkpoint_hash": "25598c7aecc33471ef16abf0143df7ae9b19ccccbeecb33050358766a194c731",
+										"completed": false,
+										"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+										"duration_ticks": 113.0,
+										"final_state_hash": "d3bf17f7beb18cc1e310a20a35f15799316677f1989f4225aaf4767e1fe662b9",
+										"handoff_hash": "16841172befb2f0dc6783d07fe1eccec8c8ebb227201f11707a73e423d75c8a2",
+										"handoff_tick": 0.0,
+										"level_id": "the-falls",
+										"level_version": 2.0,
+										"outcome": {
+											"objective_complete": false,
+											"source_ready": true
+										},
+										"packed": "AQgsnAACtQAWAJwCAM4CAAADAAAWAGSCAWQAEaSSkwWQ5x54DOEn+p5TWjllqapH5pJQ",
+										"player_slot": "p0",
+										"recording_hash": "e03eda33da9755adb334e35afdca9f9190c2e673dd29caff42e085e642bf16fa",
+										"role": "a",
+										"schema_version": 7.0,
+										"simulation_version": 20.0,
+										"source_recording_hash": "",
+										"stage_id": "foot-of-the-falls",
+										"stage_version": 1.0,
+										"start_hash": "16841172befb2f0dc6783d07fe1eccec8c8ebb227201f11707a73e423d75c8a2",
+										"tick_rate": 30.0
+									},
+									{
+										"catch_assistance": true,
+										"checkpoint_hash": "25598c7aecc33471ef16abf0143df7ae9b19ccccbeecb33050358766a194c731",
+										"completed": false,
+										"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+										"duration_ticks": 538.0,
+										"final_state_hash": "0b1aa9a9e236e9bb425aeacf2676056743830c4f9b97cbcd282089004542d7e9",
+										"handoff_hash": "402ad3d84675e7cd290959c07ed0f6e953e9dd7bbea9f7b186a8f4d70caad9d4",
+										"handoff_tick": 0.0,
+										"level_id": "the-falls",
+										"level_version": 2.0,
+										"outcome": {
+											"objective_complete": false,
+											"source_ready": true
+										},
+										"packed": "ARECANq2A2QAJgBkAgA/AgAAAwAA0AFkAEwAnAIAzgIAAAMAAEqcAEIAnAIA55IBnAAMAJwCAOeUoNxfbl+wnLbkPdvgrdPoqlbt8cM72IeM+hHHh4gTyXAxXH94x5LpSKCKwBMAQ1m41AxvRGMxBaSyOgV2A8nsH93sAEaL3AYMIC48sosfUku5RTPF8VakFhF4yyMESdQ+nzhyNTRqohqW5b/ZFjYt3Sv/NNmy2QYVdmc9RiDukKfijGX3rL7d8S8VRXPuOazuKRjwMAY0DBAK/JCYMh16mgBCu9fx5XjbOUFuFE+za/RXyUseWcjOJg7pGB2T5Cv9sLyuPTxosyKL2/j243hh",
+										"player_slot": "p1",
+										"recording_hash": "10267d3cda8bdd463126fdb1268de96cfff915ea74bf6eaab36b33e959a68b73",
+										"role": "b",
+										"schema_version": 7.0,
+										"simulation_version": 20.0,
+										"source_recording_hash": "e03eda33da9755adb334e35afdca9f9190c2e673dd29caff42e085e642bf16fa",
+										"stage_id": "foot-of-the-falls",
+										"stage_version": 1.0,
+										"start_hash": "16841172befb2f0dc6783d07fe1eccec8c8ebb227201f11707a73e423d75c8a2",
+										"tick_rate": 30.0
+									},
+									{
+										"catch_assistance": true,
+										"checkpoint_hash": "25598c7aecc33471ef16abf0143df7ae9b19ccccbeecb33050358766a194c731",
+										"completed": false,
+										"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+										"duration_ticks": 950.0,
+										"final_state_hash": "a1911de9a0c52eaa02131dedb8d0527969629ec735573eaddffbcba4b2caad0c",
+										"handoff_hash": "65f752d536479f019c3c88b7cb7ba3943fa70f3bf75a1c4698f51512c9043ba1",
+										"handoff_tick": 113.0,
+										"level_id": "the-falls",
+										"level_version": 2.0,
+										"outcome": {
+											"objective_complete": false,
+											"source_ready": true
+										},
+										"packed": "ARjYBAAAxgNkAAIyACgAZAIAMr4BZAAgAJwCAOfwAQAABJwAJgCcAgDOAgAAAwAAJgBkAgAZqAGcAALOAAIAAAMAABacACYAnAIA5w5kAOhXhNIoIL5ogzCnpFW4PfLfBIYOZL6xfKlcUlYoBWR1kaZXdmHTWRrL9PUdKV6QeJ94NIwUTIQIyee0BvMbB1VwnRzltrQwwzZ2mcf8xInnSH9q6vnBzfNRkvR0W2njE17Je2Yp7xF4ioWfOVRNweNGtLUHESOB1fJTu4G4EImStTthDaMKiRBwxhz0PlpDL2M5+fUrUGLXbyutoKUiBOw1IvfSjw55l618VJxPU4Z0cmvktNcpko0n+78Elf7mBMgLM1FxwnKEqj5i8NiV/qaf6shhQaVkwzoJEPwfCBeXL/gdIad0nzjryNrBLOxEbXYt0W8TrRnJujk4JTwu4ENX6YgG9stq+HVRqHzaLThUD07d0Vxh32i8IgpHamaYI4dCgUOUHRe5IuPlKzJooKR32/K06vIeP1BTEEhr1ijNavPBSg51/ryv5QOnDmAJRXyL5aH5SXAGo6G2+qkRCO9keCgHdf+MgE1V63cnqYFVGRbJ1+YYvlnRkjtBEn2Xz7uk78pXAPO0",
+										"player_slot": "p0",
+										"recording_hash": "57de5ad4e73eef710c83c5e41ddaa23208abdb5b04b4d1b2de92f4464141a06e",
+										"role": "b",
+										"schema_version": 7.0,
+										"simulation_version": 20.0,
+										"source_recording_hash": "10267d3cda8bdd463126fdb1268de96cfff915ea74bf6eaab36b33e959a68b73",
+										"stage_id": "foot-of-the-falls",
+										"stage_version": 1.0,
+										"start_hash": "402ad3d84675e7cd290959c07ed0f6e953e9dd7bbea9f7b186a8f4d70caad9d4",
+										"tick_rate": 30.0
+									},
+									{
+										"catch_assistance": true,
+										"checkpoint_hash": "25598c7aecc33471ef16abf0143df7ae9b19ccccbeecb33050358766a194c731",
+										"completed": true,
+										"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+										"duration_ticks": 654.0,
+										"final_state_hash": "e46ec623eeed9926d8221dc04a1667eec0771eb0bdcc1e53734c9dccb00e3c2a",
+										"handoff_hash": "c00ca3f7854d2a8f7880b2b7619ff5f5542e98e34c7a97710e09c082a43a5114",
+										"handoff_tick": 425.0,
+										"level_id": "the-falls",
+										"level_version": 2.0,
+										"outcome": {
+											"objective_complete": true,
+											"source_ready": true
+										},
+										"packed": "AQiwCQAANgCcEGQABgBkAmQABABkFmQABACcqEbsHaqLMKfpJ8XaDKaYlvXpVBmbD8/Px+SuW6fJ/xoAEZh/iaMN5WrCH16JR3AYjvymII6x1xuu7sUzOBSWsRUE+0R4d07IZe+Vy839Q5w/JtNg9jZdRoeCpsUWgcbBKUpHRCBYYyiulTJtudzEcySkY4ZzLoiiTna8mrC4M2WdjuyM9XlZgS1jR5FO0mLhEtIJEDM+TVYMSmQlgQU9Zrg1uqoYyjp68wi3MnjyHPSu8+ZhxwHB60w0Hoqyz3jeDUoAin9igoc0Gd1sEBq9nGzpuG0VyfBtxvYFQW9eB8WZN4RyZWptzidg0933uktIjnbbfc5ml/6vs/SFH58FD1dUCe7Q5izW",
+										"player_slot": "p1",
+										"recording_hash": "69c9ddff9d8652aa3ec1f76f443029f75c116f1884cdb6ae23ab38ccfa49a26c",
+										"role": "b",
+										"schema_version": 7.0,
+										"simulation_version": 20.0,
+										"source_recording_hash": "57de5ad4e73eef710c83c5e41ddaa23208abdb5b04b4d1b2de92f4464141a06e",
+										"stage_id": "foot-of-the-falls",
+										"stage_version": 1.0,
+										"start_hash": "65f752d536479f019c3c88b7cb7ba3943fa70f3bf75a1c4698f51512c9043ba1",
+										"tick_rate": 30.0
+									}
+								]
+							},
+							"schema_version": 9.0,
+							"stage_index": 1.0,
+							"turn_hashes": [
+								"e03eda33da9755adb334e35afdca9f9190c2e673dd29caff42e085e642bf16fa",
+								"10267d3cda8bdd463126fdb1268de96cfff915ea74bf6eaab36b33e959a68b73",
+								"57de5ad4e73eef710c83c5e41ddaa23208abdb5b04b4d1b2de92f4464141a06e",
+								"69c9ddff9d8652aa3ec1f76f443029f75c116f1884cdb6ae23ab38ccfa49a26c"
+							]
+						},
+						"turns": [
+							{
+								"catch_assistance": true,
+								"checkpoint_hash": "8426540b32f4fd3dd7350b99e74808fef6600bcee38b745a0d392cf02e6217b3",
+								"completed": false,
+								"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+								"duration_ticks": 1.0,
+								"final_state_hash": "ee467c5136c1388c49df44147a7f7f883997f30a40fd94bf5255c33b4743089d",
+								"handoff_hash": "8593a9450689fbe9f6078e0ed4c5bf5ae1fa2b62c93feef72fc1bdc88b0bb510",
+								"handoff_tick": 0.0,
+								"level_id": "the-falls",
+								"level_version": 2.0,
+								"outcome": {
+									"objective_complete": false,
+									"source_ready": true
+								},
+								"packed": "AQECAAA=",
+								"player_slot": "p0",
+								"recording_hash": "0490692b9533462ba4362a7f92964775bd02b5c733440ffd9508ccc21c878df0",
+								"role": "a",
+								"schema_version": 7.0,
+								"simulation_version": 20.0,
+								"source_recording_hash": "",
+								"stage_id": "the-old-mill",
+								"stage_version": 1.0,
+								"start_hash": "8593a9450689fbe9f6078e0ed4c5bf5ae1fa2b62c93feef72fc1bdc88b0bb510",
+								"tick_rate": 30.0
+							},
+							{
+								"catch_assistance": true,
+								"checkpoint_hash": "8426540b32f4fd3dd7350b99e74808fef6600bcee38b745a0d392cf02e6217b3",
+								"completed": false,
+								"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+								"duration_ticks": 618.0,
+								"final_state_hash": "f080ce8887a97d43f14b3212a3023efadf443af7dfba46d7b802f2b686de1582",
+								"handoff_hash": "6c381a603409e20c8a69b45f7d32c9f70a67ce3e1f3a6fb908307683a6180077",
+								"handoff_tick": 0.0,
+								"level_id": "the-falls",
+								"level_version": 2.0,
+								"outcome": {
+									"objective_complete": false,
+									"source_ready": true
+								},
+								"packed": "ARGuAWQABgCcHgBkAgAm5gFkADQAZAIAGY4CZAA4AGQCACYCAAADAAAmAJwCAMGqAmQARACcAgDBxNAIVbrKMjJB6qgP91L3zPXDzciK/MSK0hI4jDePG4gPZIxZLRuw+r+klbcK4rhLwTCVi2sTncukLeucafGDfR49cBuGA8gPNegzUYf/wGQboKkawQgqsQRQBLCFXNNR5FBhanim81+iuqaOGHH0/nXyPPnWZ3H4UBshS/nNGTSno7lNCYWGbjsdNa1OhuVudXeLT/uNu6FOFnuAHu5A5JHpgTz3J+BDHCZJ551Ncatw8y67g9DON5+N2hyRHxlNB6vR7ORm4i5PTmfGZAxMB+gGz/frd0ozz4PG/w4JkP3x9FcTI471a7MBHX8EOUfVdXert3Fdl5CSdM0TIWGBYQ==",
+								"player_slot": "p1",
+								"recording_hash": "5fd1c83de4ded5469984ae7d4867977b89240a9f9ada8bd6e1dd3ccedd5ed908",
+								"role": "b",
+								"schema_version": 7.0,
+								"simulation_version": 20.0,
+								"source_recording_hash": "0490692b9533462ba4362a7f92964775bd02b5c733440ffd9508ccc21c878df0",
+								"stage_id": "the-old-mill",
+								"stage_version": 1.0,
+								"start_hash": "8593a9450689fbe9f6078e0ed4c5bf5ae1fa2b62c93feef72fc1bdc88b0bb510",
+								"tick_rate": 30.0
+							},
+							{
+								"catch_assistance": true,
+								"checkpoint_hash": "8426540b32f4fd3dd7350b99e74808fef6600bcee38b745a0d392cf02e6217b3",
+								"completed": false,
+								"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+								"duration_ticks": 767.0,
+								"final_state_hash": "fc33d96dddfd588eabe43239c0db5b73ebaa581b96522b46e74b62f6d8164517",
+								"handoff_hash": "eacfb401eb0892fd28d8c88b65e3f508c841238a8936c7a07261dfe0b331d326",
+								"handoff_tick": 1.0,
+								"level_id": "the-falls",
+								"level_version": 2.0,
+								"outcome": {
+									"objective_complete": false,
+									"source_ready": true
+								},
+								"packed": "AROwAWQAHgBkAgAmBGQAAgBkDmQAAgCc2AFkADQAZAIAGQxkAAIZAI4CZAAQAGQCAEusAmQArAIAAIIBAGQCAEu8tsf6kWE6L0kTssaoPS8/6Hkm29+phS7eQCypejN2zRTXdeb3oEBpWsbp9Rb5idKZ36P94UBCTBdg6u0NeGH3juyBJRQ4OrYt3+wfbDWQ+rxZ919N9rLHW2VdlR5+JrbKAG1y1nIzHKmjcrpH8Y+pjlYBy01BDdDA8BDGjL16lgKvWwZdGW/zNYdU5XCVgDfcekJhIZ4mKIRU6+ufDax8CXhCgilteAGP1KTaBdeo+f2ZcMA80YGYE+Ulfdcly4XoLUI/Zs/S5gvOMyTXPGgMAEBY9zew7Fg/DDiQJeACS6WeTNAWzJGn+S4RMYg4uNzOxe9qa/HTKUmwwvvDJ9e2wfqFeeFGYK9Hg6zj20yEIny9lpqpNRMFMhCKphOB8yDAOj7vHfVPSwN9Oh/eCX+XPvmL2noVBorGnYC6JstASw==",
+								"player_slot": "p0",
+								"recording_hash": "78ce4d4a545eaff350f42bda2d35ea0c2d4fe5ef862c00e0adf8a56e0964d56f",
+								"role": "b",
+								"schema_version": 7.0,
+								"simulation_version": 20.0,
+								"source_recording_hash": "5fd1c83de4ded5469984ae7d4867977b89240a9f9ada8bd6e1dd3ccedd5ed908",
+								"stage_id": "the-old-mill",
+								"stage_version": 1.0,
+								"start_hash": "6c381a603409e20c8a69b45f7d32c9f70a67ce3e1f3a6fb908307683a6180077",
+								"tick_rate": 30.0
+							},
+							{
+								"catch_assistance": true,
+								"checkpoint_hash": "8426540b32f4fd3dd7350b99e74808fef6600bcee38b745a0d392cf02e6217b3",
+								"completed": false,
+								"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+								"duration_ticks": 513.0,
+								"final_state_hash": "fa191d024f37772b365b1c4d3fac639f2fb65ea4049a8b67e4a07e4feabf1a56",
+								"handoff_hash": "d0a23a6b4984ed792b66d3144074ebb94661eb52c1b0e49b845cd4e57f409158",
+								"handoff_tick": 617.0,
+								"level_id": "the-falls",
+								"level_version": 2.0,
+								"outcome": {
+									"objective_complete": false,
+									"source_ready": true
+								},
+								"packed": "ARegAwCcAgCozAGcAAK1AA4AZAIAAAMAAFycAALnABgAnAIAtQIAAAMAAKYBZAACGQAmAGQCADICAAADAAAYAJwCAM4UZAACSwD2iqHAzL9eowAZJA2nED4yjDVMw/Bpv9rusv3/4VCjqn2VQbVHghvVJ8Q/L9AtoN8SiXNcpYeJI7BKcOFcXla/3Ig/eM3dFyO0LpE10rfDsfAKAQ/ywhA6CBOeuUN7qVCZb+ky69MKQQidLrIP+mwWG++o/GpzMEuUaUHQoS133SM8QA1znMCB3QCU7FCBkrm19QDhxh9zuDS02YXFaH6ezJlXRNikYoP79DTZYNc6Pebcjp5cfNj8CjBc9dTWQb+xygR0PmF0geNy7Ig61Rz0",
+								"player_slot": "p1",
+								"recording_hash": "1525acc19a3991ed98e1d8e9b44f0cf7a19c74ab9553072f5849ffca17561c61",
+								"role": "b",
+								"schema_version": 7.0,
+								"simulation_version": 20.0,
+								"source_recording_hash": "78ce4d4a545eaff350f42bda2d35ea0c2d4fe5ef862c00e0adf8a56e0964d56f",
+								"stage_id": "the-old-mill",
+								"stage_version": 1.0,
+								"start_hash": "eacfb401eb0892fd28d8c88b65e3f508c841238a8936c7a07261dfe0b331d326",
+								"tick_rate": 30.0
+							},
+							{
+								"catch_assistance": true,
+								"checkpoint_hash": "8426540b32f4fd3dd7350b99e74808fef6600bcee38b745a0d392cf02e6217b3",
+								"completed": true,
+								"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+								"duration_ticks": 887.0,
+								"final_state_hash": "68850a11fd1a4fb3b4f4fb1478eae6072d1d2818cb9e1c78e2eafc4ff9fe6d71",
+								"handoff_hash": "ea1b7a9e6a9e9ed92c033f691e2a2a0ae76f2494247f3bb72065fc9f41ccc6aa",
+								"handoff_tick": 150.0,
+								"level_id": "the-falls",
+								"level_version": 2.0,
+								"outcome": {
+									"objective_complete": true,
+									"source_ready": true
+								},
+								"packed": "AQiwCQAAjAEAnAIA2twBnAAC2gB4AJwCAKhYZAAGTG5eUnrVyKZLQUZUiiEuyd/QdXVaIRpARNBXMs5MH54DcdWmNNdfAG4SqKPPozwXpIL0lixrLKdgLTrQ1/aXtsh0XnncTW/KmsUYpwe3tEaMNGQTBi+D5H8EwDmD44pCB+WxE/5xmLtuFHD8uodGLicUM9uZ70DFloZ4fuI26bmD6JNCOR4wDD29ZIomrWYidgIxYAlUVzNaDvgABE6rjsZmbmXz2yD34m0fWfv+WOJUpWcu8vbYxfVo31Ot5FK3WlcDhngr1zQtYcZyKoNvsSegmKIhZ6u6kIGpwSOee3PvIERa+qx/DUCKTQleLkU8dYzFBd59FcX2p8t2qxNf54zvmKTRzvfh9e7ZDCMl/qRmx0XGRZXIHO3sCxHVdYLaQJGxZJOmAK6A3j8f35oSLuOq/2BDAQCWyNJXQ9EyeYMjajmGCbbzZgNknCAgZ8kMkPQoQAkSPWK2C62Zy3hY",
+								"player_slot": "p0",
+								"recording_hash": "15430e17eb5cf1e2116f4923dcbeb8ecc8c735788cb5e7f7b5b46128fe1b396c",
+								"role": "b",
+								"schema_version": 7.0,
+								"simulation_version": 20.0,
+								"source_recording_hash": "1525acc19a3991ed98e1d8e9b44f0cf7a19c74ab9553072f5849ffca17561c61",
+								"stage_id": "the-old-mill",
+								"stage_version": 1.0,
+								"start_hash": "d0a23a6b4984ed792b66d3144074ebb94661eb52c1b0e49b845cd4e57f409158",
+								"tick_rate": 30.0
+							}
+						]
+					},
+					"schema_version": 9.0,
+					"stage_index": 2.0,
+					"turn_hashes": [
+						"0490692b9533462ba4362a7f92964775bd02b5c733440ffd9508ccc21c878df0",
+						"5fd1c83de4ded5469984ae7d4867977b89240a9f9ada8bd6e1dd3ccedd5ed908",
+						"78ce4d4a545eaff350f42bda2d35ea0c2d4fe5ef862c00e0adf8a56e0964d56f",
+						"1525acc19a3991ed98e1d8e9b44f0cf7a19c74ab9553072f5849ffca17561c61",
+						"15430e17eb5cf1e2116f4923dcbeb8ecc8c735788cb5e7f7b5b46128fe1b396c"
+					]
+				},
+				"turns": [
+					{
+						"catch_assistance": true,
+						"checkpoint_hash": "22927020524cc92cc34c9016ba7baca6e63971fb7fc6ea23a2fd6ac6b10351fd",
+						"completed": false,
+						"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+						"duration_ticks": 1126.0,
+						"final_state_hash": "2f83f6a865350560730ccd96724c6a49d64122c171cf7b2b45d773f3f37a1fdb",
+						"handoff_hash": "3c928a128f5e6a54ee8220f661a8941f0672cb69a172125e0dcabb4bd3513834",
+						"handoff_tick": 0.0,
+						"level_id": "the-falls",
+						"level_version": 2.0,
+						"outcome": {
+							"objective_complete": false,
+							"source_ready": true
+						},
+						"packed": "AQ8InAACANqkAmQAAlgAFACcQmQAAgAAAwAAJABkAgBLwAFkAAImABgAZAIAWMAMAADWalzWOMAFkwldHKioXDSpuuRrVeySqvWC8FF0itOS61CAzT2hdPOZcOqf6Iww8y94LvQHXVNX4taQg0Z/HY/poUxCvZuffy7LtKUFA87aWDnQnXRNSTmxo/3HboxAuNQELCJ7HwbmnE+Z1Xf8ex1Zl5U8cN1sDUBSvV+I6W1nAqC2WmVgJ42aR4IFiSmb6Z1DqJYO14NTEnN84afzi/vqH3F9IfEd5SXbZhMfTyvGvfr4BmYQkGNuIx8fdXIvZT+SUN2k5BuGAM6ddqPoOf4zjSC84WazWqQdbnEk9d66Pm6v+QYILPCfJo0UCBS6Z9Qu2JOawEL7Zv5q+oWUozYBFyTyRx2ZArI+7cmdD2NKAvyJdI0qxzUe9OtPm2GMrt1FqxgABeGLxpzPHfLiHvLhFRvOvCyoJvQfCBnkiifhPexGa++MK73jSd+Nqu/uAK2Dil6B5DBvs2vTcFdrMHsxTe3sC8QMOIuI/r8JNC3S4h3AnTfGCNYiqZMdcq0TTFwfPPE/8YOu6ir4F+woxQfHYvVRjRiJiOuNfkpG5eGepryn61RZsWHXGWLk0Epx6N9EYkl5lTPzUzMDlCz2pbfoAl9vGvmxgcLv4MfZn/rsAA==",
+						"player_slot": "p1",
+						"recording_hash": "19fc597bf0be57d625854481a75a4f279f896829e9b485899934df4602d243ea",
+						"role": "a",
+						"schema_version": 7.0,
+						"simulation_version": 20.0,
+						"source_recording_hash": "",
+						"stage_id": "behind-the-falls",
+						"stage_version": 1.0,
+						"start_hash": "3c928a128f5e6a54ee8220f661a8941f0672cb69a172125e0dcabb4bd3513834",
+						"tick_rate": 30.0
+					},
+					{
+						"catch_assistance": true,
+						"checkpoint_hash": "22927020524cc92cc34c9016ba7baca6e63971fb7fc6ea23a2fd6ac6b10351fd",
+						"completed": false,
+						"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+						"duration_ticks": 1731.0,
+						"final_state_hash": "3281d97cb24dee598be89bab1d84b09e9aa8c92c0e345f22e7e7db5a836c9f6d",
+						"handoff_hash": "d588905c9426001f5067eb845ffd8a89a960d6bc02ae822bf54e5d457d68a50f",
+						"handoff_tick": 0.0,
+						"level_id": "the-falls",
+						"level_version": 2.0,
+						"outcome": {
+							"objective_complete": false,
+							"source_ready": true
+						},
+						"packed": "ASsEZAACANoEAGQCADICZAACAGQOZAACAJyUAmQAAgBkDmQAAgCcEGQAAlgAEABkAgBLpgZkAAJLAAYAnAIAtQacAAK1ACQAnAIAqNoEAAADAABAZAACMgAmAGQCABkmAGQCABkYnAAC5wACAAADAAAYnAACtQAQnAACtQAMAJwCALX4CgAABaZkKFbULRfxiHxShQcsY7HH0JU5PfXKdEPghLwfYu11ry4DasoNqEJOH1biJBb/VPU/N+aX7VIzKnaIu0DM6GHlbwyRI4OffDecrvA8+8A92qpDh4fmyMkXSCKk38ldE6TLYJG3/AsgTNL50+75I026hk20lVciUBRB7jYDJ29ylbU57hU/wZIqueeRnyRN/s55grXMkyEomZwbpClsICAqtxfFrpm984MkTv/+93eZuq+ev9Ualq7PDAYI2TlKXxnXPe3eCh+uDGovgxZ7C4AgqiF/ImmtSNol+aU2E1BMKGfBCSSuTMzawPpf8Up2N3DbBGLr+3JHe/ijCwH3A57udIJGzjFbiZTyVU1W8vLD9oy3rLvRYpj6leR88dokfFVWuonNdaSauE6eEut9Kuy1Txc27I6WUeWmNUR2uphBgOlYGnMkjSonU8/brNF2ZdS80HAujSiivL0Hv7LdKRPU1xP58u5STzo0BupfT3CO279mrgFbPVj0LdsxjPx/sksoQtSpbcz8XEpRamEt8lCjD0cIGK5tPqoQsSZfZCJjNZDSILwSQ4rxnEZVs/v8cy+SIUpPsgCL5eMLWfxmwYc6GVHyC8AjyHHEkgOWVoEPqTym1MCpJgUkxBU8ruy4LhxUwyZ6tIgYYY4CX+D5niy0ygZrnc2Jn8KB89j3sZ1VsNNb+duUKhT2vbHXAQcdBAAVlz1nCyJmOUKtkZZbMlYN1Y8Fc3JayECa3Sn9k4OtJ5dKFDcx7w8YPlnlU8vZYG6yHVrLOdy3GSw81+EXymVJBH24nbvl9BB5r8JvfGN+vBh2moeg82cJvADzKFUe3iAuiOd5x/rw2/73Xxq+A7UdFpj+5Y+vblwltFR2+4QwF1dytaJ0hllfqiFxgUzHZfqWKczVOg1Ule7bq97ZWwAxXZNCGxelaQnPWW1n4WHzNPkq24DZTPAFN/zA3PXO",
+						"player_slot": "p0",
+						"recording_hash": "d518d1644da74e6276791431cd9cdddb18a658d6b56e94aaf5cdf7be2e5289d4",
+						"role": "b",
+						"schema_version": 7.0,
+						"simulation_version": 20.0,
+						"source_recording_hash": "19fc597bf0be57d625854481a75a4f279f896829e9b485899934df4602d243ea",
+						"stage_id": "behind-the-falls",
+						"stage_version": 1.0,
+						"start_hash": "3c928a128f5e6a54ee8220f661a8941f0672cb69a172125e0dcabb4bd3513834",
+						"tick_rate": 30.0
+					},
+					{
+						"catch_assistance": true,
+						"checkpoint_hash": "22927020524cc92cc34c9016ba7baca6e63971fb7fc6ea23a2fd6ac6b10351fd",
+						"completed": false,
+						"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+						"duration_ticks": 605.0,
+						"final_state_hash": "1d04b7c379cea13c11d8d17eb222a744de88ee508a8bb64cf6427226fd25fe34",
+						"handoff_hash": "07088a20622955cbc21ec7f7af5f0d7baacf04ef370a28f840a7aa6cdcf9f841",
+						"handoff_tick": 1126.0,
+						"level_id": "the-falls",
+						"level_version": 2.0,
+						"outcome": {
+							"objective_complete": false,
+							"source_ready": true
+						},
+						"packed": "AQcYAJwCAKiWBGQAAjIAJmQAAgAm4AQAABSMF4YDKjTHdtugNsMA0ZDYM8GTOWkZxyou5CefahQLu5CNQNHFH6jU9Kj8yXTxu3OncRUaaLBQFuCAJoSm6mdaa+ma9yEfmnGnmW/e53Fgo1vIyHrYIEc/lc5L2yNOKl3xu7aTJbGRstLBG7Bu+p5cuCxGiree24HheoDJCEJsNVXsuK3mY7wuo/vAgj0Q6H/tUmFkyBEiWJ1MHwTzKBK+Kx3eynBeflnPMihGW4w7O3bqEC7utlK4wCENxcaYXxjGY+xYx/nRPc/5ht/xvherEqsPOeHZrrcKvMDSSsB5DB6aOLFvv9tYvW05UsJLYsyxed7lTjiOomnXJq+oO3k=",
+						"player_slot": "p1",
+						"recording_hash": "1d33c0c3dfd4da1656ddd8753e8b311637c27e5312bdff6d49340021bba49a8f",
+						"role": "b",
+						"schema_version": 7.0,
+						"simulation_version": 20.0,
+						"source_recording_hash": "d518d1644da74e6276791431cd9cdddb18a658d6b56e94aaf5cdf7be2e5289d4",
+						"stage_id": "behind-the-falls",
+						"stage_version": 1.0,
+						"start_hash": "d588905c9426001f5067eb845ffd8a89a960d6bc02ae822bf54e5d457d68a50f",
+						"tick_rate": 30.0
+					},
+					{
+						"catch_assistance": true,
+						"checkpoint_hash": "22927020524cc92cc34c9016ba7baca6e63971fb7fc6ea23a2fd6ac6b10351fd",
+						"completed": true,
+						"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+						"duration_ticks": 909.0,
+						"final_state_hash": "d44f87737f3d2c97093279f075e1ec3d0be93f1f0218f62827aeb638d32a49aa",
+						"handoff_hash": "07088a20622955cbc21ec7f7af5f0d7baacf04ef370a28f840a7aa6cdcf9f841",
+						"handoff_tick": 605.0,
+						"level_id": "the-falls",
+						"level_version": 2.0,
+						"outcome": {
+							"objective_complete": true,
+							"source_ready": true
+						},
+						"packed": "AQMgZADoDUsAEgCclYveNgs39lmT7S79zx58JEOwXNjuC9Qs3x3+Te6kfyRLuEiGuKaKF4N16Bh5gSNl7b7vvRnolDOavMAsUMypOOLbcpH6ts01rtRqHlvaK0HacjTCMlvb6vhkaQQFcteSS6TlJhLyVDXM828kpW3xtvRvsZaF2Vle01iLKYANRDOWVEsOGfOaBVZ4m6FcWZQiH7NsNdJ5SnBq2/KtrYduxxHuflV2sqAe6QOCuZA+Xz0IJY5VgplcMhJY32NmO8V4lorLIq6de0j9SBS/keNaY5UB+BXvhxv4L0/P9lAKHgXSFN3u9g8GDpO+GWQ/eG3N7Es6KDPi5yi6zaEiVBxORUOg5W1avpDV7AnRl5bx0DjZYGB22HbL8Oxu1q8j1Y8xmD5HxWJ147PiclqvwuvVBKno7at9LkMaREklKX/XX8PqomreeUm548FFUmlQKUzt4nwp9e1vCHyrUmpVETFuJJkGOFHxhl/Kn3XSVE86riUlYqp0Qqs+83gM4qGxblyu",
+						"player_slot": "p0",
+						"recording_hash": "9029f8221e98b60a2becb49aa30247aae58927f873f2055dca5fe8bdbc0663aa",
+						"role": "b",
+						"schema_version": 7.0,
+						"simulation_version": 20.0,
+						"source_recording_hash": "1d33c0c3dfd4da1656ddd8753e8b311637c27e5312bdff6d49340021bba49a8f",
+						"stage_id": "behind-the-falls",
+						"stage_version": 1.0,
+						"start_hash": "07088a20622955cbc21ec7f7af5f0d7baacf04ef370a28f840a7aa6cdcf9f841",
+						"tick_rate": 30.0
+					}
+				]
+			},
+			"schema_version": 9.0,
+			"stage_index": 3.0,
+			"turn_hashes": [
+				"19fc597bf0be57d625854481a75a4f279f896829e9b485899934df4602d243ea",
+				"d518d1644da74e6276791431cd9cdddb18a658d6b56e94aaf5cdf7be2e5289d4",
+				"1d33c0c3dfd4da1656ddd8753e8b311637c27e5312bdff6d49340021bba49a8f",
+				"9029f8221e98b60a2becb49aa30247aae58927f873f2055dca5fe8bdbc0663aa"
+			]
+		},
+		"turns": [
+			{
+				"catch_assistance": true,
+				"checkpoint_hash": "7f21c821c041b843c9d83a5ad72587418403d3044eb1e2eb3d24fabfc5d43288",
+				"completed": false,
+				"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+				"duration_ticks": 186.0,
+				"final_state_hash": "b2135e80031d4a515e84afa910685107231f54c1e6b9d3659dc6dc9286265927",
+				"handoff_hash": "af358782a2edadf2479754a1db43f279012999fd2d0b914ba2894605ca2bf8a5",
+				"handoff_tick": 0.0,
+				"level_id": "the-falls",
+				"level_version": 2.0,
+				"outcome": {
+					"objective_complete": false,
+					"source_ready": true
+				},
+				"packed": "AQcGnAACANruAWQAAhkARgBkNGQAAhkA6KnUtZPsR+CVz7aZuITU/l/w2F95VyjOZs/bBCm8zbwrqg3crrN8FKl59A7DZd6L0MZPeU+lx3TW24p7Cv3n4scdXR7ul502",
+				"player_slot": "p1",
+				"recording_hash": "400adff4eb909c77cd5a5dadb65ca2b33cb5c9804ddb3930e7551f0abf348d85",
+				"role": "a",
+				"schema_version": 7.0,
+				"simulation_version": 20.0,
+				"source_recording_hash": "",
+				"stage_id": "the-last-stones",
+				"stage_version": 1.0,
+				"start_hash": "af358782a2edadf2479754a1db43f279012999fd2d0b914ba2894605ca2bf8a5",
+				"tick_rate": 30.0
+			},
+			{
+				"catch_assistance": true,
+				"checkpoint_hash": "7f21c821c041b843c9d83a5ad72587418403d3044eb1e2eb3d24fabfc5d43288",
+				"completed": false,
+				"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+				"duration_ticks": 321.0,
+				"final_state_hash": "03223412c270332fe5b55587ad567988aef588efd3a2d78b90a3c2eb7476777e",
+				"handoff_hash": "488a510d48f8287118a2d480fb5d865136152d1cf146c1a3245322552cf633bc",
+				"handoff_tick": 0.0,
+				"level_id": "the-falls",
+				"level_version": 2.0,
+				"outcome": {
+					"objective_complete": false,
+					"source_ready": true
+				},
+				"packed": "AQ1QAAAIZAACSwAGAJwCAKjwAWQAAhkAwAEAZAIAGTRkAAIZADQAZAIAGRuGaDIb2et0k8J3i3pkTbYlPf7OVveN+c6jXEUJIIg8y7r1FjQoF9BQazpuYSlpwQQjwCkECInulcY+QyHhjxT1TTvkXUHuaEXwdUsnMpkTNEqjPPV3bUYXwiqdsD4So9gjMiW2+rml3T8knD7Yss1UDN4i7bTQYctUrYWtCrW4",
+				"player_slot": "p0",
+				"recording_hash": "52d84306f1ffebc30cf4ef835f49f5df0255829e92eec2cbd8586f78c5aef875",
+				"role": "b",
+				"schema_version": 7.0,
+				"simulation_version": 20.0,
+				"source_recording_hash": "400adff4eb909c77cd5a5dadb65ca2b33cb5c9804ddb3930e7551f0abf348d85",
+				"stage_id": "the-last-stones",
+				"stage_version": 1.0,
+				"start_hash": "af358782a2edadf2479754a1db43f279012999fd2d0b914ba2894605ca2bf8a5",
+				"tick_rate": 30.0
+			},
+			{
+				"catch_assistance": true,
+				"checkpoint_hash": "7f21c821c041b843c9d83a5ad72587418403d3044eb1e2eb3d24fabfc5d43288",
+				"completed": false,
+				"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+				"duration_ticks": 1600.0,
+				"final_state_hash": "fea1debd477d1fb6324462d4b9cbaad469f26532ea4dd8b3a6880317eff4d4ed",
+				"handoff_hash": "bb9ed9ee03cbb0a92fed2106d34026224ec6750ac4bc27e07e7cafa8fca2b290",
+				"handoff_tick": 186.0,
+				"level_id": "the-falls",
+				"level_version": 2.0,
+				"outcome": {
+					"objective_complete": false,
+					"source_ready": true
+				},
+				"packed": "ARsmnACIDgBkDpwAAucAFACcAgC1GJwAAtoABABkAgA/KgAAAwAAzgMAAAMAAAScAAQAnAacAAIAnAacAAIAnAKcAD4AnAIAqJwFZAACMgACPwAWAGR5v09B23Tg9qsOhvWRRjc9V2pOCLx6nEbZS1NTGzKVLxm2s8ditZR2bmgXzUwsmnfiHcdvs7DWQYdB2TCzTOO/zPn7Rg5h44JbooNUgc8+y9eelUHGAjVt5vmwH690nvZefFo7fdu+NJ6f7GCkz+OUnDEBz+FbNnIUWnOUoZYXVRvkLtXfVCvIt+5v5wDG5gACj23ikT3Owxb5/iWZaQwa7WSQ53EnH5mmFxd3SlWQHUBborUVX/l2laAVs1+KtUkxNokfrf9WZKLEUApGUywcOxqfRRYAqb1d0WNZ5nfOSYjbdRjjrFFghto1TAQNpKRw2T3j2d4/BDu4wGsGM3uBZnZodgIZB/s8TagJTHuU4M5Y2Vifm8Xgrocoi19OI2ggPFk6QM1sMS2kgRCdsWg4Y1cMwxHUvjXE7didqX1fGIT9+PlLJj5yf9SGPDJe11w+KRfLdz/mSgenS68orOYNd04g+ZkxjeD0FeO335XJFprlVbgEucVKzdxlcL9SYLBktiwGGUje18H7qZaYqf4bCz9chfetZcjhAOvq1Bs3Z6loRkTb9h8CrtfjiKElEmeZrRkviVDSUohGWuq1juL0YfueflmbZQlfCazfg03mr3MYFanx+Qx9gan66N4DVnpcWTNn9RzYq0Qn6FHHw5xkCN6x+zrSnj3vCuewILwMy/gNulxFt7pDZ4g3vCmW0p93Zdp8ABiq/mSVNwFSLo2F/NyzwPavbENPPu5lQC5uTnh/TXpUUtSiPppbv7ctpGE7jmiM7iRhfsfl2euXhNmvLcKRNTx4QSXh1PzpC8LnRWmbrden5akfQQHG+L1fG3paaQJwxY2KCVK00aZECyDWcngfzWSwnqxc4QTH63RS3zVmX7GZMjhY",
+				"player_slot": "p1",
+				"recording_hash": "1c50fdccf61a1074ee51d278ed40e02d4404fc1fa48851c32e71a6072ed00446",
+				"role": "b",
+				"schema_version": 7.0,
+				"simulation_version": 20.0,
+				"source_recording_hash": "52d84306f1ffebc30cf4ef835f49f5df0255829e92eec2cbd8586f78c5aef875",
+				"stage_id": "the-last-stones",
+				"stage_version": 1.0,
+				"start_hash": "488a510d48f8287118a2d480fb5d865136152d1cf146c1a3245322552cf633bc",
+				"tick_rate": 30.0
+			},
+			{
+				"catch_assistance": true,
+				"checkpoint_hash": "7f21c821c041b843c9d83a5ad72587418403d3044eb1e2eb3d24fabfc5d43288",
+				"completed": false,
+				"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+				"duration_ticks": 1727.0,
+				"final_state_hash": "1fec0ad7008c66b0251729f438448fd690551cf8d28c6c105d5bcf65e9f74528",
+				"handoff_hash": "c4d9b9bf22aa06413ccb776520e007349ffb4d1b608824642772493eb489043d",
+				"handoff_tick": 135.0,
+				"level_id": "the-falls",
+				"level_version": 2.0,
+				"outcome": {
+					"objective_complete": false,
+					"source_ready": true
+				},
+				"packed": "ASqYAgAAgg1kAAIyAOIBAJwCALWoBQAAWmQABACcAmQABACcFmQACABklgFkAAJLAAKcAALnAAqcABgAZAZkAAYAZAJkAAwAZAKcAAIAZAacAAIASwIAAAMAABpkAAJLACYAnAIAtUoAZBJkAAImAAIAAAMAABKcAALaACYAnApkAAImABWycV0PhiLmcjLZOcwRWyGDaqE2TWLbpvq7w4axqCp1OltHDETt601Abl47dQ1TcJj2vK9FIeAjGkntrfX7oZ/UYlTgDv7JlhaZkGmBEjvSOcirKmDCBRaFzaH0ceDo0uluztIu7LByvt1N6XRqAcFbOoh5+1RAMqo9XQ925JZaTGsSzRIuO211Ws82cdjQyGOtM1rVcb6wstIMEW2NDRHdOG0wGEEqOZh11AY97Usa+bUNS/0OEUjr+YpUDCCewzRCx5mm6Mvjn6vn1tOkeXeb9aLJJyx998YdIWCmLORll6t5HHmzMd7nl77tQPnjDWya4PcaEtP2rSc358FK5qdqPk7+QjLgSxbqnOYFUQyPiH6pNO/nf6T/qt91teBRJ8JzpU4oHjDnqPZTR+f6wc6u7uIjxtKX+OQ7bx6jgMX9gdg9oELljmFr4L3tj8efog86ougqNwJZKkYpSpuEmJEqSi4csPP3B2othxDhaWwuWrVebn3h6BhK5Vmw3eJa3OTvfCDHAPAOnCcXBDpYf3JNY+KFzfUL//R2fTgrxbvp7jIpdLp83+jDqKKMtmphvNKqqZIFpF9SLTSdEXXGEjC2xnDrGIKU/xPJ/zRtGR5YmTCbuaVBQHWOjV/8e7NyP4ndtZlTOAQLFepVVstS4z7cKEJoqMRln+hLI8K2Yl86IKakmHoVV4CceZiFcmkv3bQuZFAG5LCFUGHqJBXSDqnD9yTUND6vCtssXYCrOBEXLBTbr1wImFeSTL5Dev/xi69eGowB1t5N/IjQI8b7FB6d3EcogFTkyx+PZ7/Rx+Q6ol/EHL2i0iI1BNS39lJU41cV12mzw9om4sacxF0X/WOwNVx9bkgQQV2txoErZ5d87QShbpXLgzgpY+7yqA/h9OZCB+reC6da1/OyGi8rd0NhF3J6SUXdAcUWVuiZFYJPMkY5fbDUwP0ZZwLU1EVm7Q==",
+				"player_slot": "p0",
+				"recording_hash": "1c3edb4704eeaae5b6dd976e7e85b76087fa2b5caeebe1219d742911baa4a12c",
+				"role": "b",
+				"schema_version": 7.0,
+				"simulation_version": 20.0,
+				"source_recording_hash": "1c50fdccf61a1074ee51d278ed40e02d4404fc1fa48851c32e71a6072ed00446",
+				"stage_id": "the-last-stones",
+				"stage_version": 1.0,
+				"start_hash": "bb9ed9ee03cbb0a92fed2106d34026224ec6750ac4bc27e07e7cafa8fca2b290",
+				"tick_rate": 30.0
+			},
+			{
+				"catch_assistance": true,
+				"checkpoint_hash": "7f21c821c041b843c9d83a5ad72587418403d3044eb1e2eb3d24fabfc5d43288",
+				"completed": true,
+				"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+				"duration_ticks": 387.0,
+				"final_state_hash": "0ba00ff08a01d2f3b8d4bc4cad2f39098f2022a1b87a9ed4ad760bedac09ebcb",
+				"handoff_hash": "b089e8c6a675599241f17c77548971e4301f38f9a3a35a0fda07a7dd88b44c43",
+				"handoff_tick": 1465.0,
+				"level_id": "the-falls",
+				"level_version": 2.0,
+				"outcome": {
+					"objective_complete": true,
+					"source_ready": true
+				},
+				"packed": "AQuIBAAAAsEAAgCosAFkAAJLACIAZAIAWAJkAAoAnBRkAAQAZEl0Ck1lSezwh9oaEHqj8bDmU011G1ombhLlVtpaPXR4IfX27c+0l+i9i38gYtldFg/pR5Du2J4DgMFAnsV3Z6N1AZ+fqqiWkTPokLodM6dvdndGehetHTC3ZFa+YXKcjTu1tNmR4ZkOpXt8P92X4Bhdm//tBVecslz9owKjnG6V3h+IjXaMkSI9V4qJpUEoAw==",
+				"player_slot": "p1",
+				"recording_hash": "71bb68e3f0db4495fe9caa65c66f238edac3703e1ff19002f5b256d781a6a71c",
+				"role": "b",
+				"schema_version": 7.0,
+				"simulation_version": 20.0,
+				"source_recording_hash": "1c3edb4704eeaae5b6dd976e7e85b76087fa2b5caeebe1219d742911baa4a12c",
+				"stage_id": "the-last-stones",
+				"stage_version": 1.0,
+				"start_hash": "c4d9b9bf22aa06413ccb776520e007349ffb4d1b608824642772493eb489043d",
+				"tick_rate": 30.0
+			}
+		]
+	},
+	"schema_version": 9,
+	"stage_index": 4,
+	"turn_hashes": [
+		"400adff4eb909c77cd5a5dadb65ca2b33cb5c9804ddb3930e7551f0abf348d85",
+		"52d84306f1ffebc30cf4ef835f49f5df0255829e92eec2cbd8586f78c5aef875",
+		"1c50fdccf61a1074ee51d278ed40e02d4404fc1fa48851c32e71a6072ed00446",
+		"1c3edb4704eeaae5b6dd976e7e85b76087fa2b5caeebe1219d742911baa4a12c",
+		"71bb68e3f0db4495fe9caa65c66f238edac3703e1ff19002f5b256d781a6a71c"
+	]
+}

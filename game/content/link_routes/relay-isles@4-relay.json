@@ -1,0 +1,30 @@
+{
+	"digest": "9e721bf84f848beac51213199852858468494ed168bfa1fcfd912e1bc849ff7f",
+	"links": [
+		{
+			"control": "west-plate",
+			"gate": "west-relay",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "FAhdwJqZmT3oAZ2+FK5HwJqZmT0A16O+PV0jwJqZmT2Svpu+",
+			"reason": "",
+			"row": "west>relay",
+			"style": "pipe",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "relay-plate",
+			"gate": "west-relay",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "iCtvPpqZmT2h4Jy+gML1vZqZmT0A16O+Hzk6v5qZmT2Svpu+",
+			"reason": "",
+			"row": "west>relay",
+			"style": "pipe",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

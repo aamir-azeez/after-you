@@ -1,0 +1,54 @@
+{
+	"digest": "ac1d450cf38a8c589d53257d81db5b71235a6bdca68e5a81cfb94e86b84541b5",
+	"links": [
+		{
+			"control": "first-path",
+			"gate": "court-rest",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "FD0XQZqZmT1Jwba+rEcBQZqZmT2AFK6+Z6/xQJqZmT3h1qW+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "court>rest-rock",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "rest-eye",
+			"gate": "court-rest",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "j7oBQZqZmT3k2oM/9Cj8QJqZmT1Ahes+Fb/xQJqZmT120uA+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "court>rest-rock",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "second-path",
+			"gate": "rest-tower",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "N7RUQZqZmT1CKs4+rEdRQZqZmT3AHoU+ZNNIQZqZmT1IW30+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "rest-rock>tower",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "tower-path",
+			"gate": "rest-tower",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "ox5UQZqZmT2QmoK/rEdRQZqZmT2AFK6+tNdIQZqZmT3h1qW+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "rest-rock>tower",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

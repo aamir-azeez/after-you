@@ -127,6 +127,7 @@
 			"id": "seed"
 		}
 	],
+	"pips_bonk": true,
 	"premium": false,
 	"props": [],
 	"schema_version": 7,
@@ -353,5 +354,5 @@
 		"a_ticks": 1800,
 		"b_ticks": 1800
 	},
-	"version": 3
+	"version": 4
 }

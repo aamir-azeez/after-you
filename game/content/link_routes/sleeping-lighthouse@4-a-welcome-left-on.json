@@ -1,0 +1,11 @@
+{
+	"digest": "2c36e5fbff7f15c13b8244f900838a0718619f85f90415c9f83d6109e7435818",
+	"links": [],
+	"skipped": [
+		{
+			"control": "ladder-eye",
+			"gate": "gallery-ladder",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

@@ -1871,6 +1871,10 @@
 					}
 				}
 			}
+		},
+		"fog-marsh@2": {
+			"normal": {},
+			"reduced": {}
 		}
 	},
 	"child_order": {
@@ -1923,6 +1927,10 @@
 				"s2.d.mid": "a3a774ca591b97f9e2db00c4b8611a9ce86d4fabd1aef87cd2e2fbbd6b0de835",
 				"s2.start": "3152d96ae903e5a92932480eeca07662fc98ffd3abc8fb3f1c974af26216e238"
 			}
+		},
+		"fog-marsh@2": {
+			"normal": {},
+			"reduced": {}
 		}
 	}
 }

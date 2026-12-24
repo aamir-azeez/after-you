@@ -85,7 +85,7 @@ func _waiting_run(old: String, new: String) -> void:
 		_write(paths[old], 1)
 		_check(SoloRunWaiting.version_of_run(new, mode) == old, "A run waiting on %s is the one the card opens (%s)" % [old, mode])
 		if mode == SoloRunWaiting.NORMAL: _check(Unlocks.touched().has(new), "A journal of %s keeps its level open" % old)
-		_write(paths[old], 2)
+		_write(paths[old], Registry.definition(old).stages.size())
 		_check(SoloRunWaiting.version_of_run(new, mode) == new, "Once %s is finished the card opens %s (%s)" % [old, new, mode])
 		_write(paths[old], 1)
 		_write(paths[new], 0)

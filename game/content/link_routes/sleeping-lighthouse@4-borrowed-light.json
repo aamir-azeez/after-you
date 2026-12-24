@@ -1,0 +1,30 @@
+{
+	"digest": "5c1e7975b3e927086bfef552325a922e21fe38b44112e2ae0d6fb7bdd4f97284",
+	"links": [
+		{
+			"control": "harbour-eye",
+			"gate": "harbour-court",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "zTaLwJqZmT1I17u/DNeDwJqZmT2AFK6+zV5jwJqZmT3h1qW+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "harbour>court",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "court-eye",
+			"gate": "harbour-court",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "t8elv5qZmT3OlRE/0PWov5qZmT1Ahes+RJ3Sv5qZmT120uA+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "harbour>court",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

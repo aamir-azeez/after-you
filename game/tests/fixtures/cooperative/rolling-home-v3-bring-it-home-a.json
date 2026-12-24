@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "eae5bd881929643fb24e71f1e92ed8921211a23347a9506768da99082b6007ec",
+	"completed": false,
+	"definition_hash": "328448ac0b947632c2ad0865b24009dd9fb0a44b1bfcfb949618f99717623fd1",
+	"duration_ticks": 820,
+	"final_state_hash": "e3c167840f6452678710df85d89299a2cca667b0eafd45ec9a63a4d14db634ea",
+	"handoff_hash": "e5a12d2b03696fc5763778af177119c6de392eb32261bcafea280d68e629864b",
+	"handoff_tick": 0,
+	"level_id": "rolling-home",
+	"level_version": 3,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQYEnAAeAJwCALUCnAAC5wDADAAAT7AA1b/O4GO7RUPWtOIfom4lqvvGdrmBA7nuWAPp2vwpUot04c5qQhTRKtj5HYBpSeYsI6hqj1QInah6UeyImPBuQ0rewhK7NtFnTK1+rYqgX6nvAv42jpsRdjX0wi/+7y8jpL75q73Cqyyh3NXCNDnHO1e0pPUcbcU19oEJbuSMJS/zSL5E5oNbwfd3JD9qyMNydEOqYl9Pr1sAGheXEfx6hf4PMdjE7FPxzQF1TtUZZQQ3jacw5KlsIMaljBRsOZnJ9Ml4IHAn9lS2Ch/vW2xo6ramAWgBnyTAi1SS2BFs/0M6a6zGn5VXi2Q0Yx0iVz99ufqAsQNnrekPNpNmy0B9K4Myu7FEEfN9F+6d+i+WZcmeu8khYVVQpRwauQdbM3kILQOdYEnKsXFEgtRHeQWXwXViFeImvqsuPaldkNldXnvt7/4jDJQ9GuMu7XvC",
+	"player_slot": "p1",
+	"recording_hash": "df02386a86d854cf5e1e656d7b06e2ca4f537ef6b4233ff999ed94e846cea161",
+	"role": "a",
+	"schema_version": 6,
+	"simulation_version": 21,
+	"source_recording_hash": "",
+	"stage_id": "bring-it-home",
+	"stage_version": 1,
+	"start_hash": "e5a12d2b03696fc5763778af177119c6de392eb32261bcafea280d68e629864b",
+	"tick_rate": 30
+}

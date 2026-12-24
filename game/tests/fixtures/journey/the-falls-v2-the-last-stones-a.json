@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "7f21c821c041b843c9d83a5ad72587418403d3044eb1e2eb3d24fabfc5d43288",
+	"completed": false,
+	"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+	"duration_ticks": 186,
+	"final_state_hash": "b2135e80031d4a515e84afa910685107231f54c1e6b9d3659dc6dc9286265927",
+	"handoff_hash": "af358782a2edadf2479754a1db43f279012999fd2d0b914ba2894605ca2bf8a5",
+	"handoff_tick": 0,
+	"level_id": "the-falls",
+	"level_version": 2,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQcGnAACANruAWQAAhkARgBkNGQAAhkA6KnUtZPsR+CVz7aZuITU/l/w2F95VyjOZs/bBCm8zbwrqg3crrN8FKl59A7DZd6L0MZPeU+lx3TW24p7Cv3n4scdXR7ul502",
+	"player_slot": "p1",
+	"recording_hash": "400adff4eb909c77cd5a5dadb65ca2b33cb5c9804ddb3930e7551f0abf348d85",
+	"role": "a",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "",
+	"stage_id": "the-last-stones",
+	"stage_version": 1,
+	"start_hash": "af358782a2edadf2479754a1db43f279012999fd2d0b914ba2894605ca2bf8a5",
+	"tick_rate": 30
+}

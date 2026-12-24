@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "5a060b8b0c5b5edb4dd39aff27e2a64e70f67f5ef3e967fbf714329eca2ff9d6",
+	"completed": false,
+	"definition_hash": "de994fc1304bc7691e3f7edac3c847988929ade58bac68ee646749f5a0d16e3d",
+	"duration_ticks": 65,
+	"final_state_hash": "97b95aed9a8491498063add191fb9968413845121a6b3351c3d5fa4a6abb8ab4",
+	"handoff_hash": "2217655e0a3fc5305dbe2ddeac78892e0055626999293fd416455b4e7b8a4163",
+	"handoff_tick": 0,
+	"level_id": "sleeping-lighthouse",
+	"level_version": 4,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQQcZAAoAJwCAOc8AAA8/JUxwI35EoTvJufEq9NS",
+	"player_slot": "p0",
+	"recording_hash": "ca7f8e21e212bca7b74add8298719977c978e40f4f05ed5423b7138f51fe0b19",
+	"role": "a",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "",
+	"stage_id": "borrowed-light",
+	"stage_version": 1,
+	"start_hash": "2217655e0a3fc5305dbe2ddeac78892e0055626999293fd416455b4e7b8a4163",
+	"tick_rate": 30
+}

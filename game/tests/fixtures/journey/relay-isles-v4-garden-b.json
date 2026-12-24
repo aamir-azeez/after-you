@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "2185d52db583784df640dbe59b89212cade1f18437d4bca2e1447a77cef5122a",
+	"completed": false,
+	"definition_hash": "f337ccc180f0532257c99adffcac6ebafb6af4ba5e9f38f6fd7adaa66e5dd659",
+	"duration_ticks": 635,
+	"final_state_hash": "14d939aec4e3bd94eb26c3fc35a1f3310c64e1749073d5a713fa9494862d2c3e",
+	"handoff_hash": "f22546b3274cdb502518e7bb314e218b92efa85b4212aa0c4d5e4044cf0623a5",
+	"handoff_tick": 0,
+	"level_id": "relay-isles",
+	"level_version": 4,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "ARd4AABGZAACGQAoAJx4AABYZAACSwAMAAADAAAkZAAeAGQCAAADAAA8nAAC5wA+AJwCAKjgAwAAVGQAAksACJwAKgBkAgBYl1Y0xCC8zJ3TrVQdZ38KNlpYIt7wdEKf5nTfwXosA9708vG1VkQj55AT84ylzZBB3Bw+auKdAG3brfpbL2oPPBMxLOlgE7Z3sBf9jFHct/s99y2FL3wNTPEtcYZkFK6YzbXe+q+7HKO0OjcndTK5CCMwRqnGPAIS4rLS9Mf8imrWh5dE1K3P1+8cam14zhMuUfndIyUwQWlhxD/bMquJztQKp46rOeykbSR66zpuQyQCaS8g0e3Acl0CMni3+VHvC19mq7zbCOFrrnq17flYOQHdTY0oR6x6rAl7zsN9LiwR3VkUMyJUM1Me79napjBdwx0Z2SvaSEW5OURZHI5J4a/B+GPeZ8xU",
+	"player_slot": "p0",
+	"recording_hash": "0c8fbcf6ef21a93a826c1213b2d61a832991fcaf4f8d36f6467d9be01b64a76f",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "cd5ab5e455a6321d885bdd6694db19252eabda88a750255dd3f054a8486a5434",
+	"stage_id": "garden",
+	"stage_version": 1,
+	"start_hash": "bd4e2dff21c5b666cc486d899bad38df0358b9d0589bf512b0718695ad4640be",
+	"tick_rate": 30
+}

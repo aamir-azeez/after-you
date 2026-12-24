@@ -1,0 +1,43 @@
+{
+	"a_recording_hash": "",
+	"b_recording_hash": "",
+	"checkpoint_hash": "ee961d53fc5a28fd62ad88eae5d843a6481d1a8b9d75cce15b1d046a9eeffc7b",
+	"completed_stage_id": "",
+	"definition_hash": "1a7ca621b3f46e61ada456f84eadcb7b8b1ac32c43ec59e8d2940466d0915f5b",
+	"level_id": "a-house-for-two",
+	"level_version": 3,
+	"mechanisms": {
+		"latched_bridges": [],
+		"levers": {},
+		"props": {
+			"house-ball": {
+				"height": 0,
+				"holder_slot": "",
+				"socket_id": "",
+				"status": "free",
+				"surface_id": "foyer",
+				"x": -448,
+				"z": 112
+			}
+		}
+	},
+	"next_stage_id": "open-the-house",
+	"players": {
+		"p0": {
+			"height": 0,
+			"surface_id": "foyer",
+			"x": -528,
+			"z": 112
+		},
+		"p1": {
+			"height": 0,
+			"surface_id": "foyer",
+			"x": -528,
+			"z": -112
+		}
+	},
+	"previous_checkpoint_hash": "",
+	"proof": {},
+	"schema_version": 6,
+	"stage_index": 0
+}

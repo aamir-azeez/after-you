@@ -1,0 +1,54 @@
+{
+	"digest": "2ae21d589722c5c538446579e08c423f740b05cb07ea6cd773fdb4f2b14ded38",
+	"links": [
+		{
+			"control": "cradle-eye",
+			"gate": "court-rest",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "ozCoQJqZmT14PVU/wPWoQJqZmT1Ahes+Uae0QJqZmT120uA+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "court>rest-rock",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "perch-eye",
+			"gate": "court-rest",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "hBuoQJqZmT3ENVW/wPWoQJqZmT2AFK6+/7a0QJqZmT3h1qW+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "court>rest-rock",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "tower-eye",
+			"gate": "rest-tower",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "eutRQZqZmT1yTVW/rEdRQZqZmT2AFK6+tNdIQZqZmT3h1qW+",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "rest-rock>tower",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "projector-eye",
+			"gate": "rest-tower",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "a3ROQZqZmT3hNe8+ehROQZqZmT1Ahes+i99IQZqZmT120uA+",
+			"reason": "the line would bend more than once",
+			"row": "rest-rock>tower",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

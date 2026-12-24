@@ -1,11 +1,11 @@
 {
 	"a_recording_hash": "",
 	"b_recording_hash": "",
-	"checkpoint_hash": "4db8f2d820250a57c61b4fb1a4146686e3dff3be5f878e5f34831488895cf7db",
+	"checkpoint_hash": "5a060b8b0c5b5edb4dd39aff27e2a64e70f67f5ef3e967fbf714329eca2ff9d6",
 	"completed_stage_id": "",
-	"definition_hash": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
+	"definition_hash": "de994fc1304bc7691e3f7edac3c847988929ade58bac68ee646749f5a0d16e3d",
 	"level_id": "sleeping-lighthouse",
-	"level_version": 3,
+	"level_version": 4,
 	"mechanisms": {
 		"controls": {
 			"court-mirror": "slash",

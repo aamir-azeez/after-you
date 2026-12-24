@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "22927020524cc92cc34c9016ba7baca6e63971fb7fc6ea23a2fd6ac6b10351fd",
+	"completed": false,
+	"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+	"duration_ticks": 1731,
+	"final_state_hash": "3281d97cb24dee598be89bab1d84b09e9aa8c92c0e345f22e7e7db5a836c9f6d",
+	"handoff_hash": "d588905c9426001f5067eb845ffd8a89a960d6bc02ae822bf54e5d457d68a50f",
+	"handoff_tick": 0,
+	"level_id": "the-falls",
+	"level_version": 2,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "ASsEZAACANoEAGQCADICZAACAGQOZAACAJyUAmQAAgBkDmQAAgCcEGQAAlgAEABkAgBLpgZkAAJLAAYAnAIAtQacAAK1ACQAnAIAqNoEAAADAABAZAACMgAmAGQCABkmAGQCABkYnAAC5wACAAADAAAYnAACtQAQnAACtQAMAJwCALX4CgAABaZkKFbULRfxiHxShQcsY7HH0JU5PfXKdEPghLwfYu11ry4DasoNqEJOH1biJBb/VPU/N+aX7VIzKnaIu0DM6GHlbwyRI4OffDecrvA8+8A92qpDh4fmyMkXSCKk38ldE6TLYJG3/AsgTNL50+75I026hk20lVciUBRB7jYDJ29ylbU57hU/wZIqueeRnyRN/s55grXMkyEomZwbpClsICAqtxfFrpm984MkTv/+93eZuq+ev9Ualq7PDAYI2TlKXxnXPe3eCh+uDGovgxZ7C4AgqiF/ImmtSNol+aU2E1BMKGfBCSSuTMzawPpf8Up2N3DbBGLr+3JHe/ijCwH3A57udIJGzjFbiZTyVU1W8vLD9oy3rLvRYpj6leR88dokfFVWuonNdaSauE6eEut9Kuy1Txc27I6WUeWmNUR2uphBgOlYGnMkjSonU8/brNF2ZdS80HAujSiivL0Hv7LdKRPU1xP58u5STzo0BupfT3CO279mrgFbPVj0LdsxjPx/sksoQtSpbcz8XEpRamEt8lCjD0cIGK5tPqoQsSZfZCJjNZDSILwSQ4rxnEZVs/v8cy+SIUpPsgCL5eMLWfxmwYc6GVHyC8AjyHHEkgOWVoEPqTym1MCpJgUkxBU8ruy4LhxUwyZ6tIgYYY4CX+D5niy0ygZrnc2Jn8KB89j3sZ1VsNNb+duUKhT2vbHXAQcdBAAVlz1nCyJmOUKtkZZbMlYN1Y8Fc3JayECa3Sn9k4OtJ5dKFDcx7w8YPlnlU8vZYG6yHVrLOdy3GSw81+EXymVJBH24nbvl9BB5r8JvfGN+vBh2moeg82cJvADzKFUe3iAuiOd5x/rw2/73Xxq+A7UdFpj+5Y+vblwltFR2+4QwF1dytaJ0hllfqiFxgUzHZfqWKczVOg1Ule7bq97ZWwAxXZNCGxelaQnPWW1n4WHzNPkq24DZTPAFN/zA3PXO",
+	"player_slot": "p0",
+	"recording_hash": "d518d1644da74e6276791431cd9cdddb18a658d6b56e94aaf5cdf7be2e5289d4",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "19fc597bf0be57d625854481a75a4f279f896829e9b485899934df4602d243ea",
+	"stage_id": "behind-the-falls",
+	"stage_version": 1,
+	"start_hash": "3c928a128f5e6a54ee8220f661a8941f0672cb69a172125e0dcabb4bd3513834",
+	"tick_rate": 30
+}

@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "7f21c821c041b843c9d83a5ad72587418403d3044eb1e2eb3d24fabfc5d43288",
+	"completed": false,
+	"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+	"duration_ticks": 1727,
+	"final_state_hash": "1fec0ad7008c66b0251729f438448fd690551cf8d28c6c105d5bcf65e9f74528",
+	"handoff_hash": "c4d9b9bf22aa06413ccb776520e007349ffb4d1b608824642772493eb489043d",
+	"handoff_tick": 135,
+	"level_id": "the-falls",
+	"level_version": 2,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "ASqYAgAAgg1kAAIyAOIBAJwCALWoBQAAWmQABACcAmQABACcFmQACABklgFkAAJLAAKcAALnAAqcABgAZAZkAAYAZAJkAAwAZAKcAAIAZAacAAIASwIAAAMAABpkAAJLACYAnAIAtUoAZBJkAAImAAIAAAMAABKcAALaACYAnApkAAImABWycV0PhiLmcjLZOcwRWyGDaqE2TWLbpvq7w4axqCp1OltHDETt601Abl47dQ1TcJj2vK9FIeAjGkntrfX7oZ/UYlTgDv7JlhaZkGmBEjvSOcirKmDCBRaFzaH0ceDo0uluztIu7LByvt1N6XRqAcFbOoh5+1RAMqo9XQ925JZaTGsSzRIuO211Ws82cdjQyGOtM1rVcb6wstIMEW2NDRHdOG0wGEEqOZh11AY97Usa+bUNS/0OEUjr+YpUDCCewzRCx5mm6Mvjn6vn1tOkeXeb9aLJJyx998YdIWCmLORll6t5HHmzMd7nl77tQPnjDWya4PcaEtP2rSc358FK5qdqPk7+QjLgSxbqnOYFUQyPiH6pNO/nf6T/qt91teBRJ8JzpU4oHjDnqPZTR+f6wc6u7uIjxtKX+OQ7bx6jgMX9gdg9oELljmFr4L3tj8efog86ougqNwJZKkYpSpuEmJEqSi4csPP3B2othxDhaWwuWrVebn3h6BhK5Vmw3eJa3OTvfCDHAPAOnCcXBDpYf3JNY+KFzfUL//R2fTgrxbvp7jIpdLp83+jDqKKMtmphvNKqqZIFpF9SLTSdEXXGEjC2xnDrGIKU/xPJ/zRtGR5YmTCbuaVBQHWOjV/8e7NyP4ndtZlTOAQLFepVVstS4z7cKEJoqMRln+hLI8K2Yl86IKakmHoVV4CceZiFcmkv3bQuZFAG5LCFUGHqJBXSDqnD9yTUND6vCtssXYCrOBEXLBTbr1wImFeSTL5Dev/xi69eGowB1t5N/IjQI8b7FB6d3EcogFTkyx+PZ7/Rx+Q6ol/EHL2i0iI1BNS39lJU41cV12mzw9om4sacxF0X/WOwNVx9bkgQQV2txoErZ5d87QShbpXLgzgpY+7yqA/h9OZCB+reC6da1/OyGi8rd0NhF3J6SUXdAcUWVuiZFYJPMkY5fbDUwP0ZZwLU1EVm7Q==",
+	"player_slot": "p0",
+	"recording_hash": "1c3edb4704eeaae5b6dd976e7e85b76087fa2b5caeebe1219d742911baa4a12c",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "1c50fdccf61a1074ee51d278ed40e02d4404fc1fa48851c32e71a6072ed00446",
+	"stage_id": "the-last-stones",
+	"stage_version": 1,
+	"start_hash": "bb9ed9ee03cbb0a92fed2106d34026224ec6750ac4bc27e07e7cafa8fca2b290",
+	"tick_rate": 30
+}

@@ -1,0 +1,32 @@
+{
+	"digest": "e4dad7dc1871a59f1e8541bb384a42554371719288dc573e329cf2a4c7b7642e",
+	"links": [
+		{
+			"apart": true,
+			"control": "far-step",
+			"gate": "far-home",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "7JcWQZqZmT2AZsK7UrgWQZqZmT0AAAAA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "far-bank>home",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"apart": true,
+			"control": "home-pad",
+			"gate": "far-home",
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "JDU5QZqZmT0AAAAAexQ2QZqZmT0AAAAA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "far-bank>home",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

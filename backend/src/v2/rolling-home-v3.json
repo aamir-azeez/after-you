@@ -97,6 +97,7 @@
 			"surface_id": "far-bank"
 		}
 	],
+	"pips_bonk": true,
 	"premium": true,
 	"props": [
 		{
@@ -392,5 +393,5 @@
 		"a_ticks": 1800,
 		"b_ticks": 1800
 	},
-	"version": 2
+	"version": 3
 }

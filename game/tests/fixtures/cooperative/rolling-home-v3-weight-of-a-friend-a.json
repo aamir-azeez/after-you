@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "eb6c7f1fdc25fbaff780fa10b125bf68559fde5133c120bee61b260b2dffc021",
+	"completed": false,
+	"definition_hash": "328448ac0b947632c2ad0865b24009dd9fb0a44b1bfcfb949618f99717623fd1",
+	"duration_ticks": 124,
+	"final_state_hash": "1bed0b93b25aadb58449c9c39bb3e8a26a18d92f5ee51eaf25a224211fa6fd97",
+	"handoff_hash": "99144db19e5bc7fb0c0a3ce54c2c20094e8a25ae43da2cfe3a9a00b64e14d0f5",
+	"handoff_tick": 0,
+	"level_id": "rolling-home",
+	"level_version": 3,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQUoZAACSwAEAJwCAM7IAQAAtTa74UOhMVFJ1ciF8ut2CSRcUG/jwoMt9hdR2FJAog8=",
+	"player_slot": "p0",
+	"recording_hash": "11351c468cd8e9b27823305098d50daf84c1b816054f731ec1343207964a0ed0",
+	"role": "a",
+	"schema_version": 6,
+	"simulation_version": 21,
+	"source_recording_hash": "",
+	"stage_id": "weight-of-a-friend",
+	"stage_version": 1,
+	"start_hash": "99144db19e5bc7fb0c0a3ce54c2c20094e8a25ae43da2cfe3a9a00b64e14d0f5",
+	"tick_rate": 30
+}

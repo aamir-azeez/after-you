@@ -22,6 +22,28 @@
 			],
 			"unlock_fruits": 0
 		},
+		"a-house-for-two@3": {
+			"definition_fixture": "cooperative/a-house-for-two-v3-definition.json",
+			"definition_hash": "1a7ca621b3f46e61ada456f84eadcb7b8b1ac32c43ec59e8d2940466d0915f5b",
+			"family": "cooperative",
+			"flag": "A_HOUSE_FOR_TWO_V3_CHAPTER_ENABLED",
+			"full_journey": false,
+			"hard": true,
+			"initial_checkpoint_hash": "ee961d53fc5a28fd62ad88eae5d843a6481d1a8b9d75cce15b1d046a9eeffc7b",
+			"initial_fixture": "cooperative/a-house-for-two-v3-initial-checkpoint.json",
+			"key": "a-house-for-two@3",
+			"level_id": "a-house-for-two",
+			"level_version": 3,
+			"max_branches": 7,
+			"premium": true,
+			"recording_version": 6,
+			"simulation_version": 21,
+			"stage_count": 2,
+			"supported_simulation_versions": [
+				21
+			],
+			"unlock_fruits": 0
+		},
 		"conservatory@2": {
 			"definition_fixture": "journey/conservatory-v2-definition.json",
 			"definition_hash": "7623b7eeea4e9d756b1dd2134c9aa2e6a0aa4378a90998f8394a0123ec71068a",
@@ -78,6 +100,28 @@
 			"key": "first-steps@2",
 			"level_id": "first-steps",
 			"level_version": 2,
+			"max_branches": 7,
+			"premium": false,
+			"recording_version": 7,
+			"simulation_version": 20,
+			"stage_count": 2,
+			"supported_simulation_versions": [
+				20
+			],
+			"unlock_fruits": 0
+		},
+		"first-steps@3": {
+			"definition_fixture": "journey/first-steps-v3-definition.json",
+			"definition_hash": "59586caf48bc1a73b304a620ddc6b76aa4b139cfd1252f6c5f531aeb95f0e41f",
+			"family": "journey",
+			"flag": "FIRST_STEPS_V3_CHAPTER_ENABLED",
+			"full_journey": false,
+			"hard": true,
+			"initial_checkpoint_hash": "899a954a814615e5729df43ccad4ee1e7f60d515785fba7ba82f629c7df412fd",
+			"initial_fixture": "journey/first-steps-v3-initial-checkpoint.json",
+			"key": "first-steps@3",
+			"level_id": "first-steps",
+			"level_version": 3,
 			"max_branches": 7,
 			"premium": false,
 			"recording_version": 7,
@@ -178,12 +222,12 @@
 		},
 		"long-way-home@4": {
 			"definition_fixture": "journey/long-way-home-v4-definition.json",
-			"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+			"definition_hash": "0eeead5c30852eb7d618a617f16098d17cbdc557360646b0eb410d6984de08f4",
 			"family": "journey",
 			"flag": "LONG_WAY_HOME_V4_CHAPTER_ENABLED",
 			"full_journey": false,
 			"hard": true,
-			"initial_checkpoint_hash": "89b004f2b1b459386f2edda6647ac4e59f4879cba9e9aaf9cf200ac4c6a9b1b4",
+			"initial_checkpoint_hash": "45f0936917f609318bdcd1e17352f898e9df469869a2b2f2af5e109f7ab98349",
 			"initial_fixture": "journey/long-way-home-v4-initial-checkpoint.json",
 			"key": "long-way-home@4",
 			"level_id": "long-way-home",
@@ -220,6 +264,28 @@
 			],
 			"unlock_fruits": 0
 		},
+		"relay-isles@4": {
+			"definition_fixture": "journey/relay-isles-v4-definition.json",
+			"definition_hash": "f337ccc180f0532257c99adffcac6ebafb6af4ba5e9f38f6fd7adaa66e5dd659",
+			"family": "journey",
+			"flag": "RELAY_ISLES_V4_CHAPTER_ENABLED",
+			"full_journey": false,
+			"hard": true,
+			"initial_checkpoint_hash": "4744122d54f93c2747efd3881318c8698ca7c72fbdf6343aa37e9e3a47e18dfa",
+			"initial_fixture": "journey/relay-isles-v4-initial-checkpoint.json",
+			"key": "relay-isles@4",
+			"level_id": "relay-isles",
+			"level_version": 4,
+			"max_branches": 7,
+			"premium": false,
+			"recording_version": 7,
+			"simulation_version": 20,
+			"stage_count": 2,
+			"supported_simulation_versions": [
+				20
+			],
+			"unlock_fruits": 0
+		},
 		"rolling-home@2": {
 			"definition_fixture": "cooperative/rolling-home-v2-definition.json",
 			"definition_hash": "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220",
@@ -242,6 +308,28 @@
 			],
 			"unlock_fruits": 0
 		},
+		"rolling-home@3": {
+			"definition_fixture": "cooperative/rolling-home-v3-definition.json",
+			"definition_hash": "328448ac0b947632c2ad0865b24009dd9fb0a44b1bfcfb949618f99717623fd1",
+			"family": "cooperative",
+			"flag": "ROLLING_HOME_V3_CHAPTER_ENABLED",
+			"full_journey": false,
+			"hard": true,
+			"initial_checkpoint_hash": "eb6c7f1fdc25fbaff780fa10b125bf68559fde5133c120bee61b260b2dffc021",
+			"initial_fixture": "cooperative/rolling-home-v3-initial-checkpoint.json",
+			"key": "rolling-home@3",
+			"level_id": "rolling-home",
+			"level_version": 3,
+			"max_branches": 7,
+			"premium": true,
+			"recording_version": 6,
+			"simulation_version": 21,
+			"stage_count": 2,
+			"supported_simulation_versions": [
+				21
+			],
+			"unlock_fruits": 0
+		},
 		"sleeping-lighthouse@3": {
 			"definition_fixture": "journey/sleeping-lighthouse-v3-definition.json",
 			"definition_hash": "438534fdccc2d5d1fafc36e91f830004a32201f12dc514859e1c764d5f7ed5e7",
@@ -254,6 +342,28 @@
 			"key": "sleeping-lighthouse@3",
 			"level_id": "sleeping-lighthouse",
 			"level_version": 3,
+			"max_branches": 7,
+			"premium": true,
+			"recording_version": 7,
+			"simulation_version": 20,
+			"stage_count": 6,
+			"supported_simulation_versions": [
+				20
+			],
+			"unlock_fruits": 0
+		},
+		"sleeping-lighthouse@4": {
+			"definition_fixture": "journey/sleeping-lighthouse-v4-definition.json",
+			"definition_hash": "de994fc1304bc7691e3f7edac3c847988929ade58bac68ee646749f5a0d16e3d",
+			"family": "journey",
+			"flag": "SLEEPING_LIGHTHOUSE_V4_CHAPTER_ENABLED",
+			"full_journey": false,
+			"hard": true,
+			"initial_checkpoint_hash": "5a060b8b0c5b5edb4dd39aff27e2a64e70f67f5ef3e967fbf714329eca2ff9d6",
+			"initial_fixture": "journey/sleeping-lighthouse-v4-initial-checkpoint.json",
+			"key": "sleeping-lighthouse@4",
+			"level_id": "sleeping-lighthouse",
+			"level_version": 4,
 			"max_branches": 7,
 			"premium": true,
 			"recording_version": 7,
@@ -346,6 +456,11 @@
 		"fog-marsh@1",
 		"high-and-low@3",
 		"conservatory@3",
-		"long-way-home@4"
+		"long-way-home@4",
+		"first-steps@3",
+		"relay-isles@4",
+		"rolling-home@3",
+		"a-house-for-two@3",
+		"sleeping-lighthouse@4"
 	]
 }

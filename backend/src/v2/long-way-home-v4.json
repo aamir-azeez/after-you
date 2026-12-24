@@ -271,6 +271,7 @@
 		}
 	],
 	"let_go_ticks": 18,
+	"pips_bonk": true,
 	"premium": true,
 	"props": [],
 	"schema_version": 7,

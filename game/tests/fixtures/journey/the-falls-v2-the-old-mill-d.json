@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "8426540b32f4fd3dd7350b99e74808fef6600bcee38b745a0d392cf02e6217b3",
+	"completed": false,
+	"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+	"duration_ticks": 513,
+	"final_state_hash": "fa191d024f37772b365b1c4d3fac639f2fb65ea4049a8b67e4a07e4feabf1a56",
+	"handoff_hash": "d0a23a6b4984ed792b66d3144074ebb94661eb52c1b0e49b845cd4e57f409158",
+	"handoff_tick": 617,
+	"level_id": "the-falls",
+	"level_version": 2,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "ARegAwCcAgCozAGcAAK1AA4AZAIAAAMAAFycAALnABgAnAIAtQIAAAMAAKYBZAACGQAmAGQCADICAAADAAAYAJwCAM4UZAACSwD2iqHAzL9eowAZJA2nED4yjDVMw/Bpv9rusv3/4VCjqn2VQbVHghvVJ8Q/L9AtoN8SiXNcpYeJI7BKcOFcXla/3Ig/eM3dFyO0LpE10rfDsfAKAQ/ywhA6CBOeuUN7qVCZb+ky69MKQQidLrIP+mwWG++o/GpzMEuUaUHQoS133SM8QA1znMCB3QCU7FCBkrm19QDhxh9zuDS02YXFaH6ezJlXRNikYoP79DTZYNc6Pebcjp5cfNj8CjBc9dTWQb+xygR0PmF0geNy7Ig61Rz0",
+	"player_slot": "p1",
+	"recording_hash": "1525acc19a3991ed98e1d8e9b44f0cf7a19c74ab9553072f5849ffca17561c61",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "78ce4d4a545eaff350f42bda2d35ea0c2d4fe5ef862c00e0adf8a56e0964d56f",
+	"stage_id": "the-old-mill",
+	"stage_version": 1,
+	"start_hash": "eacfb401eb0892fd28d8c88b65e3f508c841238a8936c7a07261dfe0b331d326",
+	"tick_rate": 30
+}

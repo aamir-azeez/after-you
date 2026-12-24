@@ -1,0 +1,43 @@
+{
+	"a_recording_hash": "",
+	"b_recording_hash": "",
+	"checkpoint_hash": "eb6c7f1fdc25fbaff780fa10b125bf68559fde5133c120bee61b260b2dffc021",
+	"completed_stage_id": "",
+	"definition_hash": "328448ac0b947632c2ad0865b24009dd9fb0a44b1bfcfb949618f99717623fd1",
+	"level_id": "rolling-home",
+	"level_version": 3,
+	"mechanisms": {
+		"latched_bridges": [],
+		"levers": {},
+		"props": {
+			"round-ball": {
+				"height": 0,
+				"holder_slot": "",
+				"socket_id": "",
+				"status": "free",
+				"surface_id": "shore",
+				"x": -464,
+				"z": 0
+			}
+		}
+	},
+	"next_stage_id": "weight-of-a-friend",
+	"players": {
+		"p0": {
+			"height": 0,
+			"surface_id": "shore",
+			"x": -528,
+			"z": 0
+		},
+		"p1": {
+			"height": 0,
+			"surface_id": "shore",
+			"x": -528,
+			"z": 144
+		}
+	},
+	"previous_checkpoint_hash": "",
+	"proof": {},
+	"schema_version": 6,
+	"stage_index": 0
+}

@@ -1,0 +1,19 @@
+{
+	"digest": "a940d69220fca5eeb773041c6b952e0d1711c8393549b2d1df53578b5c43145b",
+	"links": [
+		{
+			"apart": true,
+			"control": "north-eye",
+			"gate": "court-north",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "AAAAQJqZmT0fDe+/AAAAQJqZmT1xPQrA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "court>north",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

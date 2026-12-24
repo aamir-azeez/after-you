@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "374369dbcfa2b52155c18258f32664d8ebf1a67fa092001016963c7cf5ad71e3",
+	"completed": true,
+	"definition_hash": "1a7ca621b3f46e61ada456f84eadcb7b8b1ac32c43ec59e8d2940466d0915f5b",
+	"duration_ticks": 1740,
+	"final_state_hash": "ce9598bee72adf3c425724236c122d8558231b6e6d97a8a49a7bc18a3c730afe",
+	"handoff_hash": "",
+	"handoff_tick": 498,
+	"level_id": "a-house-for-two",
+	"level_version": 3,
+	"outcome": {
+		"objective_complete": true,
+		"source_ready": true
+	},
+	"packed": "ARAUAJw0ZAAEAGQCZAACAGQUZAAGAJxIZAACWAAEAJwCALUiAGQCAEsWZAACMgCiGQAASexqMLd4dEbHIALLe9GUmx/Ur8pguJXvrWuLNOsZ6xo9W/C2gMla4IPOUpVOiEcBVBFQaGAmb20bZClOW38JaiZbULRFRku61nWUJisr6pEkOTqgUlDQn3B2Qyug2TJLNZQq1i49C23mE4aeejeD85+jYIQkYZ56Il50eTZaiaNl2aescBKL5EtL4xD7IVZiSkIH1Av9pBgvTuJeE4H/fbSgFBhT9lGsNnxJOuTCLP9DUqc/cy5VUP8eOElzOSuLlIHs1ZwIu7VHY0qtNsknS53tdzgoPsvssazTE7H79hgy+/wu+IXXf+4aA1t1lrLmx2hb87EwVMRVAG9OhpnDnt5i7p4tECrTY/n4SQUHtN6QfqG0SSc8qmtTa3RUqr/Lxfn3ypP6pPHW8pazsKFFFUuHG52uBQxG/4nxLpE6pSA8qQuRLm4M1r2x/GR3m1erY4BHWYZjPpIDfR1Lf+FP68vL+NziUdFiVQH9JV70hUE+beorGFCsFgG00pNzs1THzkevb0E34XgunynOakd7hVZgbP/QBJuE51WHGSrGqDJHmFdMxkj5vHTTSK0B26ncFEf9cKIff2cOeMB5btLFpg+cKhjCG1KtA4fcAYoMI41nyE9yLwqvJV+8ylBV3Uli+QUYaR8zvaJ8zoaHLlqXeA3pc6FT9E5z6Xb47xh1YkwLJtFtUd68Lyqfd1XaBBqoDRaWHzS9hAhFtjj+3EGMX1G1M6A0CLG5f3d3s79mJp9BFDa1aNEGOMbYns9wFu4xZ1ZqNB4iW3x7c0pGf6J6vpTLdDtWmfiCQCazSyH3FMFZidt4r6N6a0gVX+jA6nFLu0K0FAFpQT8Sw45hiXbbxI9z0X4VzRu1aaBtN1jYA0E+OrWAnD79SOBNEDjssQ7vNO3aAfvdTWCtji9Uulo6wggx6FeII4lhybhEWDGzT1UHhuNF+5gH7T700YCcOuFC",
+	"player_slot": "p1",
+	"recording_hash": "7679b617570cb498d923b4ad054ce4b9c0567bc8749b8f31823005579ca6c077",
+	"role": "b",
+	"schema_version": 6,
+	"simulation_version": 21,
+	"source_recording_hash": "8ab6262f7f960ec630129dd6450916f0d3a3bc72792924a76c50e409bbed0d5a",
+	"stage_id": "the-room-below",
+	"stage_version": 1,
+	"start_hash": "85d712248f82773bbf8c04692c0a386829a1b4f83e044f55a26525fb728a732f",
+	"tick_rate": 30
+}

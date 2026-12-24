@@ -129,6 +129,7 @@
 			"surface_id": "workshop"
 		}
 	],
+	"pips_bonk": true,
 	"premium": true,
 	"props": [
 		{
@@ -452,5 +453,5 @@
 		"a_ticks": 2700,
 		"b_ticks": 2700
 	},
-	"version": 2
+	"version": 3
 }

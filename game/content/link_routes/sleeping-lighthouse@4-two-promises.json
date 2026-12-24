@@ -1,0 +1,43 @@
+{
+	"digest": "8503179f8edd91047fce2aa82830794ccb03dfbfaa0a76c86663df143027e976",
+	"links": [
+		{
+			"control": "north-promise",
+			"gate": "court-north",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "m9TMP5qZmT1QeOm/MArXP5qZmT3oUfi/if3YP5qZmT3KzhjA",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "court>north",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"apart": true,
+			"control": "south-way",
+			"gate": "court-south",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "AAAAQJqZmT1I/5lAAAAAQJqZmT3Xo5BA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "court>south",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "south-promise",
+			"gate": "court-south",
+			"group": "receivers",
+			"kind": "other",
+			"pts": "rbdYQJqZmT2FS59AULgeQJqZmT24HpVA0lUdQJqZmT0EcIlA",
+			"reason": "the line would be longer than a link is drawn",
+			"row": "court>south",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

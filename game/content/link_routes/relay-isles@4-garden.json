@@ -1,0 +1,30 @@
+{
+	"digest": "7e331002b34ea22c41a9bce181e8f8d1cc02cd3bcc21d6043c44f2057808b26e",
+	"links": [
+		{
+			"control": "relay-crank",
+			"gate": "relay-east",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "rncaQJqZmT1wJZG/ULgeQJqZmT0A16O+ceo9QJqZmT2Svpu+",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "relay>east",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "garden-crank",
+			"gate": "relay-east",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "j1mnQJqZmT0phpe/xPWoQJqZmT0A16O+s1yZQJqZmT2Svpu+",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "relay>east",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

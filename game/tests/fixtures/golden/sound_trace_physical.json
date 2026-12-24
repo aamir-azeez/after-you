@@ -50,6 +50,58 @@
 				"stage_id": "the-room-below"
 			}
 		],
+		"a-house-for-two@3": [
+			{
+				"a": [
+					"29 pad_pressed pad:entry-weight|pad:entry-weight",
+					"30 bridge_opened bridge_opened:workshop-entry|bridge_opened:workshop-entry",
+					"122 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
+					"122 lever_pulled lever:workshop-lever|lever:workshop-lever",
+					"204 pad_released pad:entry-weight|pad:entry-weight",
+					"300 pad_pressed pad:workshop-step|pad:workshop-step",
+					"303 pad_released pad:workshop-step|pad:workshop-step",
+					"309 pad_pressed pad:stair-weight|pad:stair-weight",
+					"324 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs",
+					"324 pad_pressed pad:workshop-step|pad:workshop-step"
+				],
+				"b": [
+					"29 pad_pressed pad:entry-weight|pad:entry-weight",
+					"30 bridge_opened bridge_opened:workshop-entry|bridge_opened:workshop-entry",
+					"122 bridge_opened bridge_opened:workshop-return|bridge_opened:workshop-return",
+					"122 lever_pulled lever:workshop-lever|lever:workshop-lever",
+					"204 pad_released pad:entry-weight|pad:entry-weight",
+					"300 pad_pressed pad:workshop-step|pad:workshop-step",
+					"303 pad_released pad:workshop-step|pad:workshop-step",
+					"309 pad_pressed pad:stair-weight|pad:stair-weight",
+					"324 bridge_opened bridge_opened:loft-stairs|bridge_opened:loft-stairs",
+					"324 pad_pressed pad:workshop-step|pad:workshop-step",
+					"1447 lever_pulled lever:stair-top-lever|lever:stair-top-lever",
+					"1483 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "open-the-house"
+			},
+			{
+				"a": [
+					"5 pips_bonk bonk:into:p1|bonk:into:p1",
+					"16 lever_pulled lever:loft-lever|lever:loft-lever",
+					"23 seed_landed a|drop",
+					"44 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
+					"44 pad_pressed pad:hall-step|pad:hall-step"
+				],
+				"b": [
+					"5 pips_bonk bonk:into:p1|bonk:into:p1",
+					"16 lever_pulled lever:loft-lever|lever:loft-lever",
+					"23 seed_landed a|drop",
+					"44 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
+					"44 pad_pressed pad:hall-step|pad:hall-step",
+					"165 seed_landed b|drop",
+					"362 pad_pressed pad:sunroom-weight|pad:sunroom-weight",
+					"363 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry",
+					"2238 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "the-room-below"
+			}
+		],
 		"high-and-low@2": [
 			{
 				"a": [
@@ -93,42 +145,13 @@
 		],
 		"high-and-low@3": [
 			{
-				"a": [
-					"39 pad_pressed pad:lower-switch|pad:lower-switch",
-					"45 pad_released pad:lower-switch|pad:lower-switch",
-					"55 lever_pulled lever:shore-lever|lever:shore-lever",
-					"66 bridge_opened bridge_opened:blue-stair|bridge_opened:blue-stair",
-					"66 pad_pressed pad:lower-switch|pad:lower-switch"
-				],
-				"b": [
-					"39 pad_pressed pad:lower-switch|pad:lower-switch",
-					"45 pad_released pad:lower-switch|pad:lower-switch",
-					"55 lever_pulled lever:shore-lever|lever:shore-lever",
-					"66 bridge_opened bridge_opened:blue-stair|bridge_opened:blue-stair",
-					"66 pad_pressed pad:lower-switch|pad:lower-switch",
-					"100 lever_pulled lever:stair-top-lever|lever:stair-top-lever",
-					"137 goal_lit goal:lit|goal_lit"
-				],
+				"a": [],
+				"b": [],
 				"stage_id": "upper-path"
 			},
 			{
-				"a": [
-					"19 lever_pulled lever:loft-lever|lever:loft-lever",
-					"28 seed_landed a|drop",
-					"41 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
-					"41 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage",
-					"41 pad_pressed pad:lower-ledge-switch|pad:lower-ledge-switch"
-				],
-				"b": [
-					"19 lever_pulled lever:loft-lever|lever:loft-lever",
-					"28 seed_landed a|drop",
-					"41 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
-					"41 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage",
-					"41 pad_pressed pad:lower-ledge-switch|pad:lower-ledge-switch",
-					"42 seed_landed b|drop",
-					"140 lever_pulled lever:garden-lever|lever:garden-lever",
-					"164 goal_lit goal:lit|goal_lit"
-				],
+				"a": [],
+				"b": [],
 				"stage_id": "down-and-around"
 			}
 		],
@@ -157,6 +180,35 @@
 					"14 bridge_opened bridge_opened:far-home|bridge_opened:far-home",
 					"14 pad_pressed pad:far-step|pad:far-step",
 					"369 pad_pressed pad:home-pad|pad:home-pad"
+				],
+				"stage_id": "bring-it-home"
+			}
+		],
+		"rolling-home@3": [
+			{
+				"a": [
+					"18 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle",
+					"18 pad_pressed pad:shore-step|pad:shore-step"
+				],
+				"b": [
+					"18 bridge_opened bridge_opened:shore-middle|bridge_opened:shore-middle",
+					"18 pad_pressed pad:shore-step|pad:shore-step",
+					"80 pad_pressed pad:heavy-pad|pad:heavy-pad",
+					"106 bridge_opened bridge_opened:middle-far|bridge_opened:middle-far",
+					"106 lever_pulled lever:middle-lever|lever:middle-lever",
+					"257 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "weight-of-a-friend"
+			},
+			{
+				"a": [
+					"14 bridge_opened bridge_opened:far-home|bridge_opened:far-home",
+					"14 pad_pressed pad:far-step|pad:far-step"
+				],
+				"b": [
+					"14 bridge_opened bridge_opened:far-home|bridge_opened:far-home",
+					"14 pad_pressed pad:far-step|pad:far-step",
+					"366 pad_pressed pad:home-pad|pad:home-pad"
 				],
 				"stage_id": "bring-it-home"
 			}
@@ -201,6 +253,58 @@
 					"906 item_up_paper_1 b|item_taken:pipsport",
 					"994 item_placed b|item_put:pipsport",
 					"1019 pad_pressed pad:east-crank|pad:east-crank"
+				],
+				"stage_id": "behind-the-falls"
+			},
+			{
+				"a": [],
+				"b": [],
+				"stage_id": "the-last-stones"
+			}
+		],
+		"the-falls@2": [
+			{
+				"a": [
+					"37 bridge_opened_water bridge_opened:stones|bridge_opened:stones",
+					"37 valve_turned selector:pool|selector:pool",
+					"37 water_fall water:pool|water"
+				],
+				"b": [
+					"37 bridge_opened_water bridge_opened:stones|bridge_opened:stones",
+					"37 valve_turned selector:pool|selector:pool",
+					"37 water_fall water:pool|water",
+					"242 item_up_paper_1 b|item_taken:pipsport",
+					"387 item_down_paper_1 b|item_put:pipsport",
+					"534 bridge_opened_water bridge_opened:footbridge|bridge_opened:footbridge",
+					"534 pad_pressed pad:pan|pad:pan"
+				],
+				"stage_id": "foot-of-the-falls"
+			},
+			{
+				"a": [],
+				"b": [
+					"414 item_down_paper_1 b|item_put:pipsport"
+				],
+				"stage_id": "the-old-mill"
+			},
+			{
+				"a": [
+					"197 item_down_paper_1 a|item_put:pipsport",
+					"322 bridge_opened_water bridge_opened:rope-bridge|bridge_opened:rope-bridge",
+					"322 pad_pressed pad:crank|pad:crank",
+					"714 item_drifted:pipsport a|item_drifted:pipsport"
+				],
+				"b": [
+					"3 pips_bonk bonk:aside:p0|bonk:aside:p0",
+					"154 pips_bonk bonk:into:p0|bonk:into:p0",
+					"197 item_down_paper_1 b|item_put:pipsport",
+					"311 pips_bonk bonk:aside:p0|bonk:aside:p0",
+					"322 bridge_opened_water bridge_opened:rope-bridge|bridge_opened:rope-bridge",
+					"322 pad_pressed pad:crank|pad:crank",
+					"714 item_drifted:pipsport b|item_drifted:pipsport",
+					"914 item_up_paper_1 b|item_taken:pipsport",
+					"1002 item_placed b|item_put:pipsport",
+					"1027 pad_pressed pad:east-crank|pad:east-crank"
 				],
 				"stage_id": "behind-the-falls"
 			},
@@ -262,6 +366,63 @@
 					"226 item_down_metal_1 b|item_put:handle",
 					"226 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder",
 					"314 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "back-for-you"
+			}
+		],
+		"the-wishing-well@3": [
+			{
+				"a": [
+					"7 winch_unwound a|swing_creak:well-crane",
+					"12 bridge_opened bridge_opened:cliff-steps|bridge_opened:cliff-steps",
+					"12 pad_pressed pad:gate-step|pad:gate-step",
+					"15 seed_thrown a|swing:well-crane",
+					"52 winch_unwound a|swing_creak:well-crane"
+				],
+				"b": [
+					"7 winch_unwound b|swing_creak:well-crane",
+					"10 pips_bonk bonk:into:p1|bonk:into:p1",
+					"12 bridge_opened bridge_opened:cliff-steps|bridge_opened:cliff-steps",
+					"12 pad_pressed pad:gate-step|pad:gate-step",
+					"15 seed_thrown b|swing:well-crane",
+					"52 winch_unwound b|swing_creak:well-crane",
+					"60 seed_thrown b|swing:well-crane",
+					"97 winch_unwound b|swing_creak:well-crane",
+					"105 seed_thrown b|swing:well-crane",
+					"142 winch_unwound b|swing_creak:well-crane",
+					"150 seed_thrown b|swing:well-crane",
+					"160 pad_pressed pad:brake-board|pad:brake-board",
+					"389 winch_unwound b|swing_creak:well-crane",
+					"389 pad_released pad:brake-board|pad:brake-board",
+					"397 seed_thrown b|swing:well-crane",
+					"434 winch_unwound b|swing_creak:well-crane",
+					"442 seed_thrown b|swing:well-crane",
+					"479 winch_unwound b|swing_creak:well-crane",
+					"487 seed_thrown b|swing:well-crane",
+					"512 well_plunk b|drop",
+					"512 bridge_opened bridge_opened:long-stair|bridge_opened:long-stair",
+					"512 pad_pressed pad:bucket-rope|pad:bucket-rope"
+				],
+				"stage_id": "go-on-ahead"
+			},
+			{
+				"a": [
+					"27 well_plunk a|drop",
+					"27 item_up_metal_1 a|item_taken:handle",
+					"27 bridge_opened bridge_opened:rope-walk|bridge_opened:rope-walk",
+					"27 pad_pressed pad:still-holding|pad:still-holding",
+					"33 seed_thrown a|seed_thrown"
+				],
+				"b": [
+					"27 item_up_metal_1 b|item_taken:handle",
+					"27 bridge_opened bridge_opened:rope-walk|bridge_opened:rope-walk",
+					"27 pad_pressed pad:still-holding|pad:still-holding",
+					"27 well_plunk a|drop",
+					"33 seed_thrown a|seed_thrown",
+					"148 seed_caught b|seed_caught",
+					"226 item_down_metal_1 b|item_put:handle",
+					"226 bridge_opened bridge_opened:well-ladder|bridge_opened:well-ladder",
+					"318 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "back-for-you"
 			}

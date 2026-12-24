@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "4744122d54f93c2747efd3881318c8698ca7c72fbdf6343aa37e9e3a47e18dfa",
+	"completed": false,
+	"definition_hash": "f337ccc180f0532257c99adffcac6ebafb6af4ba5e9f38f6fd7adaa66e5dd659",
+	"duration_ticks": 109,
+	"final_state_hash": "319d8e6cf8e551c70ba2e9a01de8b13888ba920142fe65361aab5e5d47632afa",
+	"handoff_hash": "38162c248ca93d43610d0f6aef56d9ffe8214dab33e7de06850709e1bcbb2178",
+	"handoff_tick": 0,
+	"level_id": "relay-isles",
+	"level_version": 4,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "ARAWnAAC5wAOAJwCAM4CAAADAAA0ZAACGQAQAGQCAEsCAAADAAAC5wAiAJwCAM48AABIPhMIzPnQgH8PI2uPwohR/ViwXuxtZsk=",
+	"player_slot": "p0",
+	"recording_hash": "9801c3c995b94422533322da9ff80a9625003ff11aad743c610ea7df753b0a37",
+	"role": "a",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "",
+	"stage_id": "relay",
+	"stage_version": 1,
+	"start_hash": "38162c248ca93d43610d0f6aef56d9ffe8214dab33e7de06850709e1bcbb2178",
+	"tick_rate": 30
+}

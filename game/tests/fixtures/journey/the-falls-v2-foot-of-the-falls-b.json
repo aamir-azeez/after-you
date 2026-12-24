@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "25598c7aecc33471ef16abf0143df7ae9b19ccccbeecb33050358766a194c731",
+	"completed": false,
+	"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+	"duration_ticks": 538,
+	"final_state_hash": "0b1aa9a9e236e9bb425aeacf2676056743830c4f9b97cbcd282089004542d7e9",
+	"handoff_hash": "402ad3d84675e7cd290959c07ed0f6e953e9dd7bbea9f7b186a8f4d70caad9d4",
+	"handoff_tick": 0,
+	"level_id": "the-falls",
+	"level_version": 2,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "ARECANq2A2QAJgBkAgA/AgAAAwAA0AFkAEwAnAIAzgIAAAMAAEqcAEIAnAIA55IBnAAMAJwCAOeUoNxfbl+wnLbkPdvgrdPoqlbt8cM72IeM+hHHh4gTyXAxXH94x5LpSKCKwBMAQ1m41AxvRGMxBaSyOgV2A8nsH93sAEaL3AYMIC48sosfUku5RTPF8VakFhF4yyMESdQ+nzhyNTRqohqW5b/ZFjYt3Sv/NNmy2QYVdmc9RiDukKfijGX3rL7d8S8VRXPuOazuKRjwMAY0DBAK/JCYMh16mgBCu9fx5XjbOUFuFE+za/RXyUseWcjOJg7pGB2T5Cv9sLyuPTxosyKL2/j243hh",
+	"player_slot": "p1",
+	"recording_hash": "10267d3cda8bdd463126fdb1268de96cfff915ea74bf6eaab36b33e959a68b73",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "e03eda33da9755adb334e35afdca9f9190c2e673dd29caff42e085e642bf16fa",
+	"stage_id": "foot-of-the-falls",
+	"stage_version": 1,
+	"start_hash": "16841172befb2f0dc6783d07fe1eccec8c8ebb227201f11707a73e423d75c8a2",
+	"tick_rate": 30
+}

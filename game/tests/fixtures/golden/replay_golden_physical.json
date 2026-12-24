@@ -194,6 +194,204 @@
 				"stage_complete"
 			]
 		},
+		"a-house-for-two@3": {
+			"chains": {
+				"rules21": {
+					"final_checkpoint_hash": "cf255e0f2ab308cbee1bad8367605cbc7ac9f74a47e5f9b1be48b7ef42b3cce5",
+					"final_typed_digest": "610dcd8452f6e8f2b310b07f89f31aa54c9f4859c46fa0a025ba29c03ce1f735",
+					"initial_checkpoint_hash": "ee961d53fc5a28fd62ad88eae5d843a6481d1a8b9d75cce15b1d046a9eeffc7b",
+					"stages": [
+						{
+							"checkpoint_hash": "374369dbcfa2b52155c18258f32664d8ebf1a67fa092001016963c7cf5ad71e3",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 1,
+							"next_first_slot": "p1",
+							"next_stage_id": "the-room-below",
+							"stage_id": "open-the-house",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 828,
+									"event_counts": {
+										"bridge_opened:loft-stairs": 1,
+										"bridge_opened:workshop-entry": 1,
+										"bridge_opened:workshop-return": 1,
+										"lever": 1
+									},
+									"events_digest": "390b5e9833062f168e5be5bb0f70d3fd59e17940d97527f494c33a75a270bc46",
+									"exact_reexport": true,
+									"final_snapshot_digest": "390d9722fb3f6d4a6e9a58a89e6fe31642081b6aff7a90460d5937f3f7c6d3a2",
+									"final_snapshot_typed_digest": "4234355c6c7b3090f52aab47ddda323d351631ca8e5ec5f8c771a0cc07855f47",
+									"final_state_hash": "0997a4e7f6282ced60d8b99e7243c39141121a343a1c47edffe2610dd4382b13",
+									"finished": false,
+									"fixture_recording_hash": "771094490d7161eebaf9a73a6016e964e103d6577c31ce7f6f4fb598c0f1e553",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "771094490d7161eebaf9a73a6016e964e103d6577c31ce7f6f4fb598c0f1e553",
+									"replay_checks": 0,
+									"simulation_version": 21
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 1486,
+									"event_counts": {
+										"bridge_opened:loft-stairs": 1,
+										"bridge_opened:workshop-entry": 1,
+										"bridge_opened:workshop-return": 1,
+										"lever": 2
+									},
+									"events_digest": "c5f5f13de881a2816cbae638ca9184c7429e8d7c30e9c26c024612682a2bc6ac",
+									"exact_reexport": true,
+									"final_snapshot_digest": "937b5fc3e1d720ffec9c7fc6c9b90000476694584dd4f5380e510945c7c26cfb",
+									"final_snapshot_typed_digest": "66a29d5e34840cdd84593e28a9bbfac67477b0dfe0747d23e050c88ad8dd978e",
+									"final_state_hash": "1c60536a13b1caed011a7aa93fe8f1aaa04cdeedfa4e668634f858bbd08d0511",
+									"finished": false,
+									"fixture_recording_hash": "79d332d2d9b47d08393277bdd51b167c6e6a4e0e1bb32032d84ccf5f4f72da4a",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "79d332d2d9b47d08393277bdd51b167c6e6a4e0e1bb32032d84ccf5f4f72da4a",
+									"replay_checks": 0,
+									"simulation_version": 21
+								},
+								"c": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 694,
+									"event_counts": {
+										"lever": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "d423c250f85554ac06acbbf4851a648f7e0e0eb0a4008fed73ac2e783934d4b7",
+									"exact_reexport": true,
+									"final_snapshot_digest": "de5e1738d41e817c04b1156d07b6596efbde7a5e79ca573c1eafbde73aebf371",
+									"final_snapshot_typed_digest": "8f6b4c62b72ddf1982a28b0bbada6d5221ced16dceb95dbf563de0811141fb68",
+									"final_state_hash": "0d0862896e7e9759bddafdea25086db4fafa25d86ca69c1a8ef31184549b9163",
+									"finished": true,
+									"fixture_recording_hash": "22ccfe495978d960ccd1466c2a407c990075a6cc1519e59ab0f70a14bad0ec81",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "22ccfe495978d960ccd1466c2a407c990075a6cc1519e59ab0f70a14bad0ec81",
+									"replay_checks": 0,
+									"simulation_version": 21
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "cf255e0f2ab308cbee1bad8367605cbc7ac9f74a47e5f9b1be48b7ef42b3cce5",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 2,
+							"next_first_slot": "p0",
+							"next_stage_id": "",
+							"stage_id": "the-room-below",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 498,
+									"event_counts": {
+										"bonk:into:p1": 1,
+										"bridge_opened:lower-hall-passage": 1,
+										"drop": 1,
+										"lever": 1
+									},
+									"events_digest": "df27d259fbd8f9e7ae10aae5a27d5f1bbef2828cf1d88e1a7d83a2c1731d9b27",
+									"exact_reexport": true,
+									"final_snapshot_digest": "9f6e4fbcb54e3979abe6e4be299fffe1866a6cb79fb8cfcfbeb599cd5d923ea7",
+									"final_snapshot_typed_digest": "a53ecaf909211f93c34aa9d8c7eb17710a7451a68fefa964e08cbd4b27812bab",
+									"final_state_hash": "1ccf1ad8589a31806b0650afb5145b632cfb79b1f1ffab065789f50a0f5b1468",
+									"finished": false,
+									"fixture_recording_hash": "89c60bf774536da9be297f0d9e0f5d8b907b7ea411047c5949628482e269d9d1",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "89c60bf774536da9be297f0d9e0f5d8b907b7ea411047c5949628482e269d9d1",
+									"replay_checks": 0,
+									"simulation_version": 21
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 2243,
+									"event_counts": {
+										"bonk:into:p1": 1,
+										"bridge_opened:lower-hall-passage": 1,
+										"bridge_opened:sunroom-entry": 1,
+										"drop": 1,
+										"lever": 1
+									},
+									"events_digest": "e541586d96f8ec183a6d5e8d3ecbb32333fef09266399fa847894ca95c563c44",
+									"exact_reexport": true,
+									"final_snapshot_digest": "7ac90d547a498f6bdb8497dda52afa0b3b620171e3c6976a593d7256698d24bb",
+									"final_snapshot_typed_digest": "2c7ff1caf185384b76d19357016b71b4d0941b7cba9fd0292ce73fc0f3458c36",
+									"final_state_hash": "1326bc3320063bea1a301339065ff57704cd8764ca05aeeaadd05476419028cc",
+									"finished": false,
+									"fixture_recording_hash": "8ab6262f7f960ec630129dd6450916f0d3a3bc72792924a76c50e409bbed0d5a",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "8ab6262f7f960ec630129dd6450916f0d3a3bc72792924a76c50e409bbed0d5a",
+									"replay_checks": 0,
+									"simulation_version": 21
+								},
+								"c": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 1740,
+									"event_counts": {
+										"bonk:into:p1": 1,
+										"closing:lower-hall-passage": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "5f91da593717e6763405988bcd3eda197a7937b25d4ff9e0a377848715403ceb",
+									"exact_reexport": true,
+									"final_snapshot_digest": "f47eae2b2b38e6bc0b716c5281572b1c524cdd97de35ce91d98cb07d9fe275e5",
+									"final_snapshot_typed_digest": "2609d2313aab819347ad7b9cd18cb58856a547db398d03781d5763b9cd6f8e8d",
+									"final_state_hash": "ce9598bee72adf3c425724236c122d8558231b6e6d97a8a49a7bc18a3c730afe",
+									"finished": true,
+									"fixture_recording_hash": "7679b617570cb498d923b4ad054ce4b9c0567bc8749b8f31823005579ca6c077",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "7679b617570cb498d923b4ad054ce4b9c0567bc8749b8f31823005579ca6c077",
+									"replay_checks": 0,
+									"simulation_version": 21
+								}
+							}
+						}
+					]
+				}
+			},
+			"engine": "res://core/cooperative/simulation.gd",
+			"events": [
+				"bonk:into:p1",
+				"bridge_opened:loft-stairs",
+				"bridge_opened:lower-hall-passage",
+				"bridge_opened:sunroom-entry",
+				"bridge_opened:workshop-entry",
+				"bridge_opened:workshop-return",
+				"closing:lower-hall-passage",
+				"drop",
+				"lever",
+				"stage_complete"
+			]
+		},
 		"high-and-low@2": {
 			"chains": {
 				"rules18": {
@@ -383,196 +581,9 @@
 			]
 		},
 		"high-and-low@3": {
-			"chains": {
-				"rules18": {
-					"final_checkpoint_hash": "b5d500479b0780b227bdfeb1e7e863e78acfbfb8fd365cffdbf12036d9bb2447",
-					"final_typed_digest": "22d9a01c1239c3aa96bca28990edcbe669e447b0a76631a0d07af7ad526ea39e",
-					"initial_checkpoint_hash": "0ba8cd4746b9ac9042e3968d8db9bee8754753d907b7081e38c99966996d7e28",
-					"stages": [
-						{
-							"checkpoint_hash": "a2d87f073d86ea7102e8e537313d0a4374fab683fedccf2cc5d2d29132ae81f9",
-							"checkpoint_matches_fixture": true,
-							"checkpoint_stage_index": 1,
-							"next_first_slot": "p1",
-							"next_stage_id": "down-and-around",
-							"stage_id": "upper-path",
-							"turns": {
-								"a": {
-									"can_commit": true,
-									"completed": false,
-									"duration_ticks": 80,
-									"event_counts": {
-										"bridge_opened:blue-stair": 1,
-										"lever": 1
-									},
-									"events_digest": "106aae27a77d529b011cdf661d454ab45e77456eaf9f5dd5c2c88005e89b6127",
-									"exact_reexport": true,
-									"final_snapshot_digest": "e99b7b0255721e49a49867170b3b7cbe02b46a9bd2e02757ac7751cb94f68f05",
-									"final_snapshot_typed_digest": "aec5416337a4896878ac26105af1f210c3a2664fabfa324b2e1d25a4882dd6de",
-									"final_state_hash": "6ff8e7333ac2a8093a0159df7f1e9f7cacf5efd34679e05a21995de749d81760",
-									"finished": false,
-									"fixture_recording_hash": "61b8922c530ee73cecf13c9fc5931df1ebb01b4559ac59f9f0ec48d36a42bfd3",
-									"outcome": {
-										"objective_complete": false,
-										"source_ready": true
-									},
-									"passed": false,
-									"recording_hash": "61b8922c530ee73cecf13c9fc5931df1ebb01b4559ac59f9f0ec48d36a42bfd3",
-									"replay_checks": 0,
-									"simulation_version": 18
-								},
-								"b": {
-									"can_commit": false,
-									"completed": false,
-									"duration_ticks": 140,
-									"event_counts": {
-										"bridge_opened:blue-stair": 1,
-										"lever": 2
-									},
-									"events_digest": "ca443e21e0966a90192d704117d1c74d192a1dc938350f931967b35a64d040f6",
-									"exact_reexport": true,
-									"final_snapshot_digest": "2dc6fea480cb782e184f4d5460e336bb637ca17e2f24afbcef6090888de52b76",
-									"final_snapshot_typed_digest": "212606c2fdb7c7964c9e1c214f7d7d41a29629254a24cb64572ff1cb3389e64e",
-									"final_state_hash": "c2c44cd6b84e43f0dc8353d8e490b9dbdb438179278f35e4661f42a3f6656ca2",
-									"finished": false,
-									"fixture_recording_hash": "8ef679ff837813bf7dcdd0f3d5374a08e835b8a3d1e6877f0bf8ff6ef7c2d28b",
-									"outcome": {
-										"objective_complete": false,
-										"source_ready": true
-									},
-									"passed": false,
-									"recording_hash": "8ef679ff837813bf7dcdd0f3d5374a08e835b8a3d1e6877f0bf8ff6ef7c2d28b",
-									"replay_checks": 0,
-									"simulation_version": 18
-								},
-								"c": {
-									"can_commit": true,
-									"completed": true,
-									"duration_ticks": 95,
-									"event_counts": {
-										"closing:blue-stair": 1,
-										"lever": 1,
-										"stage_complete": 1
-									},
-									"events_digest": "d5226ff0c46e3695a7a0e669c698c2fdc79e763e3ef6bf0fd88d624045cfea70",
-									"exact_reexport": true,
-									"final_snapshot_digest": "1f6ba7fc40525bc04c58c3947855b03bfd9542e97a88c6aba635d14c0b3955e6",
-									"final_snapshot_typed_digest": "1654e85e8b8060dae7505157b27ec222ef872308c67e41467f64052f7fc7c666",
-									"final_state_hash": "0c1d58567f721600d68a1e004687d63874b31bcd0fca028d05fb5871f27c47ac",
-									"finished": true,
-									"fixture_recording_hash": "2d6e934ce4c34d528e71dfd92d752ef8df0c9bde0e809247744a850094361096",
-									"outcome": {
-										"objective_complete": true,
-										"source_ready": true
-									},
-									"passed": false,
-									"recording_hash": "2d6e934ce4c34d528e71dfd92d752ef8df0c9bde0e809247744a850094361096",
-									"replay_checks": 0,
-									"simulation_version": 18
-								}
-							}
-						},
-						{
-							"checkpoint_hash": "b5d500479b0780b227bdfeb1e7e863e78acfbfb8fd365cffdbf12036d9bb2447",
-							"checkpoint_matches_fixture": true,
-							"checkpoint_stage_index": 2,
-							"next_first_slot": "p0",
-							"next_stage_id": "",
-							"stage_id": "down-and-around",
-							"turns": {
-								"a": {
-									"can_commit": true,
-									"completed": false,
-									"duration_ticks": 55,
-									"event_counts": {
-										"bridge_opened:lower-causeway": 1,
-										"bridge_opened:red-passage": 1,
-										"drop": 1,
-										"lever": 1
-									},
-									"events_digest": "cd264684360433bcf702dbe3acde9fc71ebea49e2ca3dc658bf9d5dad321dff1",
-									"exact_reexport": true,
-									"final_snapshot_digest": "87c2c240b68e5db5c807c37947f5729b490e6aa6bba29d9dfbfcaf4eab8ae4ab",
-									"final_snapshot_typed_digest": "e46f8a4d353d5933164800c72e557e9dbe940040a81b1f09ad76456601fabcc4",
-									"final_state_hash": "ee750f127381a84bbbb39d57ec0fb0a59b19403e106d915a9e95b90c78a3c47b",
-									"finished": false,
-									"fixture_recording_hash": "8a555618aab9342dfe3f8d13a49678b6ea53bdbbd4c1ab2ecc13ed353cf41b13",
-									"outcome": {
-										"objective_complete": false,
-										"source_ready": true
-									},
-									"passed": false,
-									"recording_hash": "8a555618aab9342dfe3f8d13a49678b6ea53bdbbd4c1ab2ecc13ed353cf41b13",
-									"replay_checks": 0,
-									"simulation_version": 18
-								},
-								"b": {
-									"can_commit": false,
-									"completed": false,
-									"duration_ticks": 291,
-									"event_counts": {
-										"bridge_opened:lower-causeway": 1,
-										"bridge_opened:red-passage": 1,
-										"drop": 1,
-										"lever": 2
-									},
-									"events_digest": "32cbfec64333ffe87163f337b66b224b548b6c6e7bc18625ac6ddbabe9864f4a",
-									"exact_reexport": true,
-									"final_snapshot_digest": "96137a49c320ecd9b62b45758b079ad432aba949d0d292acccd2fdb1f0aea28c",
-									"final_snapshot_typed_digest": "c5097f1e609b4826abdfede0213026f6e22370d7967ec506b95e4150b716dda8",
-									"final_state_hash": "1b1090715df20624c4cb43486ae20cfd5eed84e1cda3de70b3dbed78c29c712a",
-									"finished": false,
-									"fixture_recording_hash": "ff6a58c506664be665b916d286fb1d852f6a024f4415536e4ec103368505bf52",
-									"outcome": {
-										"objective_complete": false,
-										"source_ready": true
-									},
-									"passed": false,
-									"recording_hash": "ff6a58c506664be665b916d286fb1d852f6a024f4415536e4ec103368505bf52",
-									"replay_checks": 0,
-									"simulation_version": 18
-								},
-								"c": {
-									"can_commit": true,
-									"completed": true,
-									"duration_ticks": 398,
-									"event_counts": {
-										"closing:lower-causeway": 1,
-										"lever": 1,
-										"stage_complete": 1
-									},
-									"events_digest": "3486042ba255253a63ed42e6517f65e5d3dcbdb83a41ee9cd98125a8e007e4f3",
-									"exact_reexport": true,
-									"final_snapshot_digest": "a7152bc35b59b433ad6cec3c9b37aff9dea92f3108fd58660414f669f74f416a",
-									"final_snapshot_typed_digest": "7bbbd72d965bf8de79d6a16beea6f096a51982deb1d6d798c4173f26d9ca381e",
-									"final_state_hash": "03b327f3904ea1a03ab21a0ae74ad0678b719cd8a359f5360eda06637b6858fc",
-									"finished": true,
-									"fixture_recording_hash": "28c31a3476f1b47ccd3f58179823ea936d7d5d52679f49e973a14e46ac39b3d5",
-									"outcome": {
-										"objective_complete": true,
-										"source_ready": true
-									},
-									"passed": false,
-									"recording_hash": "28c31a3476f1b47ccd3f58179823ea936d7d5d52679f49e973a14e46ac39b3d5",
-									"replay_checks": 0,
-									"simulation_version": 18
-								}
-							}
-						}
-					]
-				}
-			},
+			"chains": {},
 			"engine": "res://core/cooperative/simulation.gd",
-			"events": [
-				"bridge_opened:blue-stair",
-				"bridge_opened:lower-causeway",
-				"bridge_opened:red-passage",
-				"closing:blue-stair",
-				"closing:lower-causeway",
-				"drop",
-				"lever",
-				"stage_complete"
-			]
+			"events": []
 		},
 		"rolling-home@2": {
 			"chains": {
@@ -737,6 +748,187 @@
 									},
 									"passed": false,
 									"recording_hash": "c260d291d6b60aee832caefdcc86ee78626d24faeab220d81b76b167f4512a5b",
+									"replay_checks": 0,
+									"simulation_version": 21
+								}
+							}
+						}
+					]
+				}
+			},
+			"engine": "res://core/cooperative/simulation.gd",
+			"events": [
+				"bridge_opened:far-home",
+				"bridge_opened:middle-far",
+				"bridge_opened:shore-middle",
+				"closing:far-home",
+				"lever",
+				"stage_complete"
+			]
+		},
+		"rolling-home@3": {
+			"chains": {
+				"rules21": {
+					"final_checkpoint_hash": "a03386c108b12830c5fce709f399d031890d501600b1516bee21eaecd264f6ea",
+					"final_typed_digest": "bc33145f30f6da9e8acdb5cfa59d2a7569cef352659baeaca16eeab27f0b220e",
+					"initial_checkpoint_hash": "eb6c7f1fdc25fbaff780fa10b125bf68559fde5133c120bee61b260b2dffc021",
+					"stages": [
+						{
+							"checkpoint_hash": "eae5bd881929643fb24e71f1e92ed8921211a23347a9506768da99082b6007ec",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 1,
+							"next_first_slot": "p1",
+							"next_stage_id": "bring-it-home",
+							"stage_id": "weight-of-a-friend",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 124,
+									"event_counts": {
+										"bridge_opened:shore-middle": 1
+									},
+									"events_digest": "1befbb3e9b931b58d2e812e6262376fb13bf6eb761ce940f5be94be79d4bd726",
+									"exact_reexport": true,
+									"final_snapshot_digest": "ce695dd342ea1174e59a6e88693176752e65a5ea7d6467660109c4b3baad4040",
+									"final_snapshot_typed_digest": "f8b8ebc41272fe210b8e70332b52320d7732d10b9b9437d581ce4501064d0a78",
+									"final_state_hash": "1bed0b93b25aadb58449c9c39bb3e8a26a18d92f5ee51eaf25a224211fa6fd97",
+									"finished": false,
+									"fixture_recording_hash": "11351c468cd8e9b27823305098d50daf84c1b816054f731ec1343207964a0ed0",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "11351c468cd8e9b27823305098d50daf84c1b816054f731ec1343207964a0ed0",
+									"replay_checks": 0,
+									"simulation_version": 21
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 260,
+									"event_counts": {
+										"bridge_opened:middle-far": 1,
+										"bridge_opened:shore-middle": 1,
+										"lever": 1
+									},
+									"events_digest": "1e3f928fdb36f092d18523cff3f64d755be391ff5fef6d17170887f47ddc4897",
+									"exact_reexport": true,
+									"final_snapshot_digest": "558751bdee451ce9f0228b438a9c7bf096c863f8c95ddffbdf0008ce3a7d6748",
+									"final_snapshot_typed_digest": "d7ff536e3c5c145a8561cf8b524768953252587668d128ed4ea039450dd5adaf",
+									"final_state_hash": "642516177a6992c451a58925f196192dea7c1b4c2462039c8e0ccae89f91adc9",
+									"finished": false,
+									"fixture_recording_hash": "552e0d6cda4f47b38e9afbabe1c8e7dd4baa4ec08180411720f7ad91eb5e3227",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "552e0d6cda4f47b38e9afbabe1c8e7dd4baa4ec08180411720f7ad91eb5e3227",
+									"replay_checks": 0,
+									"simulation_version": 21
+								},
+								"c": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 183,
+									"event_counts": {
+										"stage_complete": 1
+									},
+									"events_digest": "b45a0db36a06d4e032a289100a91d48c6508d21aba06a1174cba66d6499f3140",
+									"exact_reexport": true,
+									"final_snapshot_digest": "ce4b4cf7a08bbb974973df3cde6d0d7ed228236b79eb91e2d5fa127450e794cc",
+									"final_snapshot_typed_digest": "c95f197fc8bff84e199f1f87a113b7a0dc57947b268499b92d80987c19552040",
+									"final_state_hash": "e426c77a67601d1cf5f94f98d0a7d55616a3cf3fadaab2af473e4bd659e30520",
+									"finished": true,
+									"fixture_recording_hash": "106caaf8494407107ab5635ff1b90fc2b6798d54c8b08f807cdaa636148d270f",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "106caaf8494407107ab5635ff1b90fc2b6798d54c8b08f807cdaa636148d270f",
+									"replay_checks": 0,
+									"simulation_version": 21
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "a03386c108b12830c5fce709f399d031890d501600b1516bee21eaecd264f6ea",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 2,
+							"next_first_slot": "p0",
+							"next_stage_id": "",
+							"stage_id": "bring-it-home",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 820,
+									"event_counts": {
+										"bridge_opened:far-home": 1
+									},
+									"events_digest": "af00b1cf5212a54f7475a29206162d102cdad44c70c7e26c60bf97e0f42e9003",
+									"exact_reexport": true,
+									"final_snapshot_digest": "a988dd1a5c7bc18385e055ecfd56aec2456218e27b89a5b7a57563530133970b",
+									"final_snapshot_typed_digest": "eb59cc09186258628fbc0f97a4b17cc46e5288afccd069903d9665389c41b45a",
+									"final_state_hash": "e3c167840f6452678710df85d89299a2cca667b0eafd45ec9a63a4d14db634ea",
+									"finished": false,
+									"fixture_recording_hash": "df02386a86d854cf5e1e656d7b06e2ca4f537ef6b4233ff999ed94e846cea161",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "df02386a86d854cf5e1e656d7b06e2ca4f537ef6b4233ff999ed94e846cea161",
+									"replay_checks": 0,
+									"simulation_version": 21
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 820,
+									"event_counts": {
+										"bridge_opened:far-home": 1
+									},
+									"events_digest": "af00b1cf5212a54f7475a29206162d102cdad44c70c7e26c60bf97e0f42e9003",
+									"exact_reexport": true,
+									"final_snapshot_digest": "3671871cb76df9b467280b31b81f9a52f85fe0e8f030c868f08843aa408ec532",
+									"final_snapshot_typed_digest": "877d20ba36c00a01f81c7175b73244cb72f0a9017f192ae2e60e49869aa0beba",
+									"final_state_hash": "c644184a5ae35e20762e06f36be6609e4697177bedbb961d4aa8d953c4276678",
+									"finished": false,
+									"fixture_recording_hash": "a362aca5586ea3cdcdf9e1e816068d2a9dc4b59080cdc4fb33fbf30d97fdc38f",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "a362aca5586ea3cdcdf9e1e816068d2a9dc4b59080cdc4fb33fbf30d97fdc38f",
+									"replay_checks": 0,
+									"simulation_version": 21
+								},
+								"c": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 88,
+									"event_counts": {
+										"closing:far-home": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "5b8671d34b4d07711ff4aa82741b4086754a6763bb76c131cdd9bf09ec447a18",
+									"exact_reexport": true,
+									"final_snapshot_digest": "c1889d8026e5f645f15cdcf45899a85b9caa0a26e31750313f35f8daebe020ea",
+									"final_snapshot_typed_digest": "cb72e4fb75a420c49faf5563de5e206300354ad91dcf44f5c64ec2557132888f",
+									"final_state_hash": "3ebd0d1fdb5c5b5f83e28e72ab04735ef334bf1bb5a49c611fe1bc76fe8d5a03",
+									"finished": true,
+									"fixture_recording_hash": "a60e6728d7e69e1b5188ba06c91df1539e1df2558f7fa8a5f38ecf8ffdb89060",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "a60e6728d7e69e1b5188ba06c91df1539e1df2558f7fa8a5f38ecf8ffdb89060",
 									"replay_checks": 0,
 									"simulation_version": 21
 								}
@@ -1305,6 +1497,564 @@
 				"stage_complete"
 			]
 		},
+		"the-falls@2": {
+			"chains": {
+				"rules20": {
+					"final_checkpoint_hash": "7ddf86c6652043407e47389bb2e347373358d34614b8fbbaa43fad7771af2820",
+					"final_typed_digest": "e915d4a4d85bf549543d513ac4db0b857470e4afd500c6e2be909ea47b588502",
+					"initial_checkpoint_hash": "25598c7aecc33471ef16abf0143df7ae9b19ccccbeecb33050358766a194c731",
+					"stages": [
+						{
+							"checkpoint_hash": "8426540b32f4fd3dd7350b99e74808fef6600bcee38b745a0d392cf02e6217b3",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 1,
+							"next_first_slot": "p0",
+							"next_stage_id": "the-old-mill",
+							"stage_id": "foot-of-the-falls",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 113,
+									"event_counts": {
+										"bridge_opened:stones": 1,
+										"selector:pool": 1
+									},
+									"events_digest": "df5cc0f1968374500b217c2731d0dcfbce31707dc1f8159a68e949850b0fea27",
+									"exact_reexport": true,
+									"final_snapshot_digest": "35abe71e77f7f0871c552ffa7ebb6b1da6386c567ac2744dca98cfce795c150b",
+									"final_snapshot_typed_digest": "38314e5e57c3d4256d04f7696e37b9846d51c270acd6b14b73525a8acf8094a6",
+									"final_state_hash": "d3bf17f7beb18cc1e310a20a35f15799316677f1989f4225aaf4767e1fe662b9",
+									"finished": false,
+									"fixture_recording_hash": "e03eda33da9755adb334e35afdca9f9190c2e673dd29caff42e085e642bf16fa",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "e03eda33da9755adb334e35afdca9f9190c2e673dd29caff42e085e642bf16fa",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 538,
+									"event_counts": {
+										"bridge_opened:footbridge": 1,
+										"bridge_opened:stones": 1,
+										"item_put:pipsport": 1,
+										"item_taken:pipsport": 1,
+										"selector:pool": 1
+									},
+									"events_digest": "5b88dfe935d46ce2181bfb4be64c14bec0e779b209ee7ff05182b0b79f0e6296",
+									"exact_reexport": true,
+									"final_snapshot_digest": "005a9be6254ed81283c84f8ab4f013f0afce15a9b9bca4384cd640837e39a800",
+									"final_snapshot_typed_digest": "e27be6508264d82677c865d295113f5125ff9d8f09ed29bc9f0d96ef65e0a2a8",
+									"final_state_hash": "0b1aa9a9e236e9bb425aeacf2676056743830c4f9b97cbcd282089004542d7e9",
+									"finished": false,
+									"fixture_recording_hash": "10267d3cda8bdd463126fdb1268de96cfff915ea74bf6eaab36b33e959a68b73",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "10267d3cda8bdd463126fdb1268de96cfff915ea74bf6eaab36b33e959a68b73",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 950,
+									"event_counts": {
+										"bridge_opened:footbridge": 1,
+										"item_drifted:pipsport": 1,
+										"item_put:pipsport": 2,
+										"item_taken:pipsport": 2
+									},
+									"events_digest": "e174df77df253f08e008e29b9b864932aa626686b7ae61aa224d74526194ff58",
+									"exact_reexport": true,
+									"final_snapshot_digest": "f4406d8f328094297879c3b55b08d1c4f89a9483ff268463daf9488222a776f1",
+									"final_snapshot_typed_digest": "8c2961966e10a77d197be5f4be07d5843444798beffcc53f2a2224144a70988f",
+									"final_state_hash": "a1911de9a0c52eaa02131dedb8d0527969629ec735573eaddffbcba4b2caad0c",
+									"finished": false,
+									"fixture_recording_hash": "57de5ad4e73eef710c83c5e41ddaa23208abdb5b04b4d1b2de92f4464141a06e",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "57de5ad4e73eef710c83c5e41ddaa23208abdb5b04b4d1b2de92f4464141a06e",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 654,
+									"event_counts": {
+										"closing:footbridge": 1,
+										"item_drifted:pipsport": 1,
+										"item_put:pipsport": 1,
+										"item_taken:pipsport": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "2f2640c838f9e61ae14b093eaae8f9a0d060cd81089edca0f9ebce07495f00bc",
+									"exact_reexport": true,
+									"final_snapshot_digest": "64c7d72603f2b4f22937e4862b5a422895d261cf0e47fdaf6febd312389e161f",
+									"final_snapshot_typed_digest": "fdf7f366772f07d948d6db9fe1072b5766c4e44a8baa7d9cb81aae2b4c49b788",
+									"final_state_hash": "e46ec623eeed9926d8221dc04a1667eec0771eb0bdcc1e53734c9dccb00e3c2a",
+									"finished": true,
+									"fixture_recording_hash": "69c9ddff9d8652aa3ec1f76f443029f75c116f1884cdb6ae23ab38ccfa49a26c",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "69c9ddff9d8652aa3ec1f76f443029f75c116f1884cdb6ae23ab38ccfa49a26c",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "22927020524cc92cc34c9016ba7baca6e63971fb7fc6ea23a2fd6ac6b10351fd",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 2,
+							"next_first_slot": "p1",
+							"next_stage_id": "behind-the-falls",
+							"stage_id": "the-old-mill",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 1,
+									"event_counts": {},
+									"events_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+									"exact_reexport": true,
+									"final_snapshot_digest": "90d6d00e2812dfe8046e050e69f9ae4909612f59b12e7a8dab46cb0c6159f499",
+									"final_snapshot_typed_digest": "f9197189fd16b1e81c828cea702f2e6e26f23ca0e946ccf1c2d0d0400750b171",
+									"final_state_hash": "ee467c5136c1388c49df44147a7f7f883997f30a40fd94bf5255c33b4743089d",
+									"finished": false,
+									"fixture_recording_hash": "0490692b9533462ba4362a7f92964775bd02b5c733440ffd9508ccc21c878df0",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "0490692b9533462ba4362a7f92964775bd02b5c733440ffd9508ccc21c878df0",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 618,
+									"event_counts": {
+										"item_put:pipsport": 1
+									},
+									"events_digest": "0e1547777956b71dc655b60564a5a9efff47f1fade64f003bb1df1d4bc3f6394",
+									"exact_reexport": true,
+									"final_snapshot_digest": "0690aa768fe2b4c6a9c91f1abd2ec60ed8b53588122b1d7a5faa5c50026cac83",
+									"final_snapshot_typed_digest": "3a3b37dd909e3422a067c3b66553f744a62b35bea0b9eceb5cfb5e6bd3169b01",
+									"final_state_hash": "f080ce8887a97d43f14b3212a3023efadf443af7dfba46d7b802f2b686de1582",
+									"finished": false,
+									"fixture_recording_hash": "5fd1c83de4ded5469984ae7d4867977b89240a9f9ada8bd6e1dd3ccedd5ed908",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "5fd1c83de4ded5469984ae7d4867977b89240a9f9ada8bd6e1dd3ccedd5ed908",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 767,
+									"event_counts": {
+										"bonk:aside:p0": 1,
+										"bonk:into:p0": 3,
+										"bridge_opened:riverbed": 1,
+										"bridge_opened:wheel-high": 1,
+										"closing:mill-steps": 1,
+										"item_put:pipsport": 1,
+										"rode:wheel": 1
+									},
+									"events_digest": "ac84ebe0217a93464245bed359be9cf6c0251c8eec3a130b3d20485cf5137924",
+									"exact_reexport": true,
+									"final_snapshot_digest": "1c65b02710269b11f3deed92ada9ce1a69bf92ac2dd3c56c2bba666edfe0a93d",
+									"final_snapshot_typed_digest": "8a4a0b357d2db3038cda7c5cca5e4f5d66eeff579851a4a8a1c1d18886bd5b8f",
+									"final_state_hash": "fc33d96dddfd588eabe43239c0db5b73ebaa581b96522b46e74b62f6d8164517",
+									"finished": false,
+									"fixture_recording_hash": "78ce4d4a545eaff350f42bda2d35ea0c2d4fe5ef862c00e0adf8a56e0964d56f",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "78ce4d4a545eaff350f42bda2d35ea0c2d4fe5ef862c00e0adf8a56e0964d56f",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 513,
+									"event_counts": {
+										"bridge_opened:attic-ladder": 1,
+										"bridge_opened:riverbed": 1,
+										"bridge_opened:wheel-high": 1,
+										"closing:mill-steps": 1,
+										"item_drifted:pipsport": 1,
+										"item_put:pipsport": 1,
+										"item_taken:pipsport": 1,
+										"lever": 1,
+										"rode:wheel": 1
+									},
+									"events_digest": "f434fe574132966b7f700cdf866c0c158a2ba3b8378e8d588c1e300971ec5d44",
+									"exact_reexport": true,
+									"final_snapshot_digest": "1fa29cd67a62da24db23889c3a677ddd842515bcaf0ad1a017cbc03d0a61aeb5",
+									"final_snapshot_typed_digest": "8680b4ff30d334f3be1843ddc42d4bd86e3de6568ab800f2cead3cfd437400f1",
+									"final_state_hash": "fa191d024f37772b365b1c4d3fac639f2fb65ea4049a8b67e4a07e4feabf1a56",
+									"finished": false,
+									"fixture_recording_hash": "1525acc19a3991ed98e1d8e9b44f0cf7a19c74ab9553072f5849ffca17561c61",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "1525acc19a3991ed98e1d8e9b44f0cf7a19c74ab9553072f5849ffca17561c61",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"e": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 887,
+									"event_counts": {
+										"bridge_opened:attic-ladder": 1,
+										"bridge_opened:mill-steps": 1,
+										"bridge_opened:wheel-low": 1,
+										"closing:riverbed": 1,
+										"item_drifted:pipsport": 1,
+										"item_put:pipsport": 1,
+										"item_taken:pipsport": 1,
+										"lever": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "851ad53a640b4bff35d03448fac31677c811e068a286cd24a56369511d6ae4c8",
+									"exact_reexport": true,
+									"final_snapshot_digest": "81e42e4686fa440b217f352bc4f54f7ef658f8e5f55445e81c4ee4017333bba3",
+									"final_snapshot_typed_digest": "2ff7d6be43e8bdfa28ce90b510d477c53dea5524482bf8dd5ae26c9bfaf96210",
+									"final_state_hash": "68850a11fd1a4fb3b4f4fb1478eae6072d1d2818cb9e1c78e2eafc4ff9fe6d71",
+									"finished": true,
+									"fixture_recording_hash": "15430e17eb5cf1e2116f4923dcbeb8ecc8c735788cb5e7f7b5b46128fe1b396c",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "15430e17eb5cf1e2116f4923dcbeb8ecc8c735788cb5e7f7b5b46128fe1b396c",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "7f21c821c041b843c9d83a5ad72587418403d3044eb1e2eb3d24fabfc5d43288",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 3,
+							"next_first_slot": "p1",
+							"next_stage_id": "the-last-stones",
+							"stage_id": "behind-the-falls",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 1126,
+									"event_counts": {
+										"bridge_opened:rope-bridge": 1,
+										"item_drifted:pipsport": 1,
+										"item_put:pipsport": 1
+									},
+									"events_digest": "11ebc57b5c6907f7b6e38783eacd0e70051d215b969e5745d0e047afe49e6235",
+									"exact_reexport": true,
+									"final_snapshot_digest": "f84bf64eced0da930f2dd3950461afea2b2caf2c693d02fc7f09cfc1851316ed",
+									"final_snapshot_typed_digest": "317b18e30091b7feb684a59f00039a1572da170781e807489c9d1b59897766b9",
+									"final_state_hash": "2f83f6a865350560730ccd96724c6a49d64122c171cf7b2b45d773f3f37a1fdb",
+									"finished": false,
+									"fixture_recording_hash": "19fc597bf0be57d625854481a75a4f279f896829e9b485899934df4602d243ea",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "19fc597bf0be57d625854481a75a4f279f896829e9b485899934df4602d243ea",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 1731,
+									"event_counts": {
+										"bonk:aside:p0": 2,
+										"bonk:into:p0": 1,
+										"bridge_opened:rope-bridge": 1,
+										"item_drifted:pipsport": 1,
+										"item_put:pipsport": 2,
+										"item_taken:pipsport": 1
+									},
+									"events_digest": "2c56533f13936d54800e81feae2de3393e706b4bf5d4b7bd9f8e2d4c07450f4c",
+									"exact_reexport": true,
+									"final_snapshot_digest": "220830e88159b78b27deabc1c0e8788098596897852d7871b98cfbb6a57d4635",
+									"final_snapshot_typed_digest": "3bdad6660d4963061097475622e3c0f9202cfc67dddbb753b031c6c5cb54553b",
+									"final_state_hash": "3281d97cb24dee598be89bab1d84b09e9aa8c92c0e345f22e7e7db5a836c9f6d",
+									"finished": false,
+									"fixture_recording_hash": "d518d1644da74e6276791431cd9cdddb18a658d6b56e94aaf5cdf7be2e5289d4",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "d518d1644da74e6276791431cd9cdddb18a658d6b56e94aaf5cdf7be2e5289d4",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 605,
+									"event_counts": {},
+									"events_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+									"exact_reexport": true,
+									"final_snapshot_digest": "30bf2ee95d6c3cfe4538539657f70d7b3892f9be5fc0eaff247c4210a8facfaf",
+									"final_snapshot_typed_digest": "e9eb02f858db519933c87bcf61238c4b64c372c60b5c9502db27fad1734fcdcf",
+									"final_state_hash": "1d04b7c379cea13c11d8d17eb222a744de88ee508a8bb64cf6427226fd25fe34",
+									"finished": false,
+									"fixture_recording_hash": "1d33c0c3dfd4da1656ddd8753e8b311637c27e5312bdff6d49340021bba49a8f",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "1d33c0c3dfd4da1656ddd8753e8b311637c27e5312bdff6d49340021bba49a8f",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 909,
+									"event_counts": {
+										"closing:rope-bridge": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "6d540b03ea8cc9f546e0117ff4f691e30f1b361772ac285c5488fd5e5ca6c7e4",
+									"exact_reexport": true,
+									"final_snapshot_digest": "d52208cb4eb5c0f9bc66fe0854285d070a745106d8a580b5b027f292866c14c4",
+									"final_snapshot_typed_digest": "98963d6c0442cdf0cf160c04416b0da3ab648b0d9a78ba8b9ae3933de3f035f6",
+									"final_state_hash": "d44f87737f3d2c97093279f075e1ec3d0be93f1f0218f62827aeb638d32a49aa",
+									"finished": true,
+									"fixture_recording_hash": "9029f8221e98b60a2becb49aa30247aae58927f873f2055dca5fe8bdbc0663aa",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "9029f8221e98b60a2becb49aa30247aae58927f873f2055dca5fe8bdbc0663aa",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "7ddf86c6652043407e47389bb2e347373358d34614b8fbbaa43fad7771af2820",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 4,
+							"next_first_slot": "p0",
+							"next_stage_id": "",
+							"stage_id": "the-last-stones",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 186,
+									"event_counts": {},
+									"events_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+									"exact_reexport": true,
+									"final_snapshot_digest": "ca17324a5b2ed21dddd2deae2e8b98de0745f1e865f9f353dc4742d8ddd25c3a",
+									"final_snapshot_typed_digest": "ce09e7eb738e1607e294798fcd2f3001df9e4298e56b7d157c15da62bd62f385",
+									"final_state_hash": "b2135e80031d4a515e84afa910685107231f54c1e6b9d3659dc6dc9286265927",
+									"finished": false,
+									"fixture_recording_hash": "400adff4eb909c77cd5a5dadb65ca2b33cb5c9804ddb3930e7551f0abf348d85",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "400adff4eb909c77cd5a5dadb65ca2b33cb5c9804ddb3930e7551f0abf348d85",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 321,
+									"event_counts": {},
+									"events_digest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+									"exact_reexport": true,
+									"final_snapshot_digest": "d96152609f5906968e5b0cfbd1f1ea1b354d8fab90e7f6a559f3f56a2bb2565e",
+									"final_snapshot_typed_digest": "e07c9de4e4dc7f97e186597c31214a398838bfcfc0a3b9d30f19f24bf7bbd28e",
+									"final_state_hash": "03223412c270332fe5b55587ad567988aef588efd3a2d78b90a3c2eb7476777e",
+									"finished": false,
+									"fixture_recording_hash": "52d84306f1ffebc30cf4ef835f49f5df0255829e92eec2cbd8586f78c5aef875",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "52d84306f1ffebc30cf4ef835f49f5df0255829e92eec2cbd8586f78c5aef875",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 1600,
+									"event_counts": {
+										"bridge_opened:far-gate": 1,
+										"bridge_opened:middle-steps": 1,
+										"bridge_opened:s1": 1,
+										"bridge_opened:s2": 1,
+										"bridge_opened:s3": 1,
+										"bridge_opened:s4": 1,
+										"closing:log": 1,
+										"closing:middle-steps": 1,
+										"selector:stream": 2
+									},
+									"events_digest": "c3bdf960d2d561504fbd3f96eba768e3249dec0c6eddd43f723f727be0a77440",
+									"exact_reexport": true,
+									"final_snapshot_digest": "2447595d61c16be0937de29c241bad3fc3f0cba13b67191adc29f8f8dde31146",
+									"final_snapshot_typed_digest": "20b740b95541d07758622893a95821fcefc29149453cc26494b40ced35e02276",
+									"final_state_hash": "fea1debd477d1fb6324462d4b9cbaad469f26532ea4dd8b3a6880317eff4d4ed",
+									"finished": false,
+									"fixture_recording_hash": "1c50fdccf61a1074ee51d278ed40e02d4404fc1fa48851c32e71a6072ed00446",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "1c50fdccf61a1074ee51d278ed40e02d4404fc1fa48851c32e71a6072ed00446",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 1727,
+									"event_counts": {
+										"bridge_opened:far-gate": 1,
+										"bridge_opened:middle-steps": 1,
+										"bridge_opened:rope-span": 1,
+										"bridge_opened:s1": 1,
+										"bridge_opened:s2": 1,
+										"bridge_opened:s3": 1,
+										"bridge_opened:s4": 1,
+										"closing:log": 1,
+										"closing:middle-steps": 1,
+										"closing:rope-span": 1,
+										"item_put:pipsport": 1,
+										"lever": 1,
+										"selector:stream": 2
+									},
+									"events_digest": "2caf66b963ed8eeda15fad83b2b993f084d297c260b1e7dc3c5e3fc6da806b90",
+									"exact_reexport": true,
+									"final_snapshot_digest": "78408020b5d1c05c126271c6ea02801497d958ece1b47395cae79ff8354c1397",
+									"final_snapshot_typed_digest": "13bd8098c0e63c22d1002c2f8ae55146a5064cbf823f543dc2544084b4bef75c",
+									"final_state_hash": "1fec0ad7008c66b0251729f438448fd690551cf8d28c6c105d5bcf65e9f74528",
+									"finished": false,
+									"fixture_recording_hash": "1c3edb4704eeaae5b6dd976e7e85b76087fa2b5caeebe1219d742911baa4a12c",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "1c3edb4704eeaae5b6dd976e7e85b76087fa2b5caeebe1219d742911baa4a12c",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"e": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 387,
+									"event_counts": {
+										"bonk:into:p1": 1,
+										"item_put:pipsport": 1,
+										"lever": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "e35226e6950985d3051aa70b7a441d0499546ee4d16e874d3336571a9ee8d721",
+									"exact_reexport": true,
+									"final_snapshot_digest": "3bc02153e975ad4548714ead01b399b758e53cac10ceb20d76eafdc151dcae08",
+									"final_snapshot_typed_digest": "b7252a234c629479d81b5d4579be26e3ab82fbf44c49e3eb39eae72e2d39545a",
+									"final_state_hash": "0ba00ff08a01d2f3b8d4bc4cad2f39098f2022a1b87a9ed4ad760bedac09ebcb",
+									"finished": true,
+									"fixture_recording_hash": "71bb68e3f0db4495fe9caa65c66f238edac3703e1ff19002f5b256d781a6a71c",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "71bb68e3f0db4495fe9caa65c66f238edac3703e1ff19002f5b256d781a6a71c",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						}
+					]
+				}
+			},
+			"engine": "res://core/journey/simulation.gd",
+			"events": [
+				"bonk:aside:p0",
+				"bonk:into:p0",
+				"bonk:into:p1",
+				"bridge_opened:attic-ladder",
+				"bridge_opened:far-gate",
+				"bridge_opened:footbridge",
+				"bridge_opened:middle-steps",
+				"bridge_opened:mill-steps",
+				"bridge_opened:riverbed",
+				"bridge_opened:rope-bridge",
+				"bridge_opened:rope-span",
+				"bridge_opened:s1",
+				"bridge_opened:s2",
+				"bridge_opened:s3",
+				"bridge_opened:s4",
+				"bridge_opened:stones",
+				"bridge_opened:wheel-high",
+				"bridge_opened:wheel-low",
+				"closing:footbridge",
+				"closing:log",
+				"closing:middle-steps",
+				"closing:mill-steps",
+				"closing:riverbed",
+				"closing:rope-bridge",
+				"closing:rope-span",
+				"item_drifted:pipsport",
+				"item_put:pipsport",
+				"item_taken:pipsport",
+				"lever",
+				"rode:wheel",
+				"selector:pool",
+				"selector:stream",
+				"stage_complete"
+			]
+		},
 		"the-wishing-well@2": {
 			"chains": {
 				"rules20": {
@@ -1525,6 +2275,247 @@
 			},
 			"engine": "res://core/journey/simulation.gd",
 			"events": [
+				"bridge_opened:cliff-steps",
+				"bridge_opened:long-stair",
+				"bridge_opened:rope-walk",
+				"bridge_opened:well-ladder",
+				"closing:cliff-steps",
+				"closing:long-stair",
+				"closing:rope-walk",
+				"drop",
+				"item_caught:handle",
+				"item_put:handle",
+				"item_taken:handle",
+				"item_thrown:handle",
+				"stage_complete",
+				"swing:well-crane",
+				"swing_creak:well-crane"
+			]
+		},
+		"the-wishing-well@3": {
+			"chains": {
+				"rules20": {
+					"final_checkpoint_hash": "36d5e6e19f29cb1417a43247b7adfbb4c93fe857c4ec6bfe809d37fd2e1f9ef5",
+					"final_typed_digest": "b75aeb2a204a1680bae53654a8753c8431c0bf1112d4bb0b08c57ce7fb5c4558",
+					"initial_checkpoint_hash": "141863fabf9f34638ef5f2f3c1d57de29431c3a0d51e4594f4341cd8019968f1",
+					"stages": [
+						{
+							"checkpoint_hash": "f97adf15a4cb315540dc9c8b6c2c2404bee7cb8ca2860e6e99c3c000041da6ae",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 1,
+							"next_first_slot": "p0",
+							"next_stage_id": "back-for-you",
+							"stage_id": "go-on-ahead",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 57,
+									"event_counts": {
+										"bridge_opened:cliff-steps": 1,
+										"swing:well-crane": 1,
+										"swing_creak:well-crane": 2
+									},
+									"events_digest": "c578276e2b789b75e1f616c7320a4ff29d367f56dd00486004ca6254de082e33",
+									"exact_reexport": true,
+									"final_snapshot_digest": "48bb51913c98224b04a0edc2e34caa9ecee6f26178dcd32a08297d2738448491",
+									"final_snapshot_typed_digest": "87a7ccb1d1a82b5129fc2a476fa44a838aae4c1dfe56c71d8b7e23d729df0b5d",
+									"final_state_hash": "b31532df02564b15e709b01c61f4cf6a693482417e7847955c665064fc700c41",
+									"finished": false,
+									"fixture_recording_hash": "2b2788d1faa9a06778c8b1189a6662d1a79780bca79fac5cd37b6bf0e5fe7832",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "2b2788d1faa9a06778c8b1189a6662d1a79780bca79fac5cd37b6bf0e5fe7832",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 523,
+									"event_counts": {
+										"bonk:into:p1": 1,
+										"bridge_opened:cliff-steps": 1,
+										"bridge_opened:long-stair": 1,
+										"drop": 1,
+										"swing:well-crane": 7,
+										"swing_creak:well-crane": 7
+									},
+									"events_digest": "032251283ca9876b234b68a95f92ee5dff59ff47baa7abda931a71ea7cb32009",
+									"exact_reexport": true,
+									"final_snapshot_digest": "6327a134c48118dcfdebc00c5f15a1749069f956285cdab084836178a54a753a",
+									"final_snapshot_typed_digest": "104973b9b7046afab34ff87ea7cba775b26c32bd2b3baffe0be951754e07fc74",
+									"final_state_hash": "b89c1926a9453ff1312f5c191b4cb2f75cf6dad8e3cc7dce1fb01ccfe66868df",
+									"finished": false,
+									"fixture_recording_hash": "782c673edb972c33fbfecf4fa9c924173f4baf61b6e02e4c52a1bf30119a214d",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "782c673edb972c33fbfecf4fa9c924173f4baf61b6e02e4c52a1bf30119a214d",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 660,
+									"event_counts": {
+										"bridge_opened:long-stair": 1,
+										"bridge_opened:rope-walk": 1,
+										"closing:cliff-steps": 1,
+										"closing:rope-walk": 1,
+										"swing:well-crane": 11,
+										"swing_creak:well-crane": 10
+									},
+									"events_digest": "b793f825e83714098c8a97dfa3fd0a2b3282ecc5fc2e58fb0b3308cbd88e8556",
+									"exact_reexport": true,
+									"final_snapshot_digest": "7604d352db948c3fafbe1fc62fe1d943bcce261e7b0b35604208c507652cb4f8",
+									"final_snapshot_typed_digest": "8836c4c36d683ce0118901182492df507ef5fc3f955f40e110dc0ddc4978c222",
+									"final_state_hash": "b337da2b2369f7dae5502118043da13bed481447a81a3a8c3175f0a9660cf6b3",
+									"finished": false,
+									"fixture_recording_hash": "41b37cf3307ff460e84628b0e60d01e837df8830da981029a9f4887d42bdbea7",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "41b37cf3307ff460e84628b0e60d01e837df8830da981029a9f4887d42bdbea7",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"d": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 186,
+									"event_counts": {
+										"bonk:aside:p1": 1,
+										"bridge_opened:rope-walk": 1,
+										"closing:long-stair": 1,
+										"closing:rope-walk": 1,
+										"stage_complete": 1,
+										"swing:well-crane": 4,
+										"swing_creak:well-crane": 5
+									},
+									"events_digest": "228f69e63727efb9b92a7e3173917d99995c63b8c1244b4b70f8f0d7702d9530",
+									"exact_reexport": true,
+									"final_snapshot_digest": "922d55473306f8e883229814f800335ea1f4623b826f6af3e2cad3a13a7d47c4",
+									"final_snapshot_typed_digest": "141b2bd955a9b0c43051ae7e7a30a777ab768701c22fafeaee63d4ed2dee3969",
+									"final_state_hash": "49797af358509f0ce3192de764cb77367620b0e47c046a4d0a5d2482c086c5ab",
+									"finished": true,
+									"fixture_recording_hash": "9fcea7f483b4cb6680885618f38de0096b4ee8ee70c6f4385ac1827584b1be9e",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "9fcea7f483b4cb6680885618f38de0096b4ee8ee70c6f4385ac1827584b1be9e",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "36d5e6e19f29cb1417a43247b7adfbb4c93fe857c4ec6bfe809d37fd2e1f9ef5",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 2,
+							"next_first_slot": "p1",
+							"next_stage_id": "",
+							"stage_id": "back-for-you",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 43,
+									"event_counts": {
+										"bridge_opened:rope-walk": 1,
+										"drop": 1,
+										"item_taken:handle": 1,
+										"item_thrown:handle": 1
+									},
+									"events_digest": "23dbb5ac7a5685b928276df38bddf0514d3728a9f4dc369f4857c475742cb1db",
+									"exact_reexport": true,
+									"final_snapshot_digest": "244346bad74e42fd198e267e38cff0c3b6b3d3c80514f7173c4f2cf8f3da75be",
+									"final_snapshot_typed_digest": "572c036286d9141b5ef6bf6bc90c1f0d108e2b3b1bbfcef89463cc101d0308d1",
+									"final_state_hash": "6cfe89da202c5e7a6e181c27821ab21feec907c7c66ada70869333ece53cac31",
+									"finished": false,
+									"fixture_recording_hash": "08351defdfd58362f089d9b07e21e5d48923348bbcf880d52ec91903516a1df6",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "08351defdfd58362f089d9b07e21e5d48923348bbcf880d52ec91903516a1df6",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 321,
+									"event_counts": {
+										"bridge_opened:rope-walk": 1,
+										"bridge_opened:well-ladder": 1,
+										"item_caught:handle": 1,
+										"item_put:handle": 1,
+										"item_taken:handle": 1,
+										"item_thrown:handle": 1
+									},
+									"events_digest": "6ef8cba46c2c19f0094e5f3e46daa51aa27a70508f77a4785c5bd07143398679",
+									"exact_reexport": true,
+									"final_snapshot_digest": "15d4e244de61a411157de08b5f45eff0ef51e2d339fbd43566fd9687bba3f323",
+									"final_snapshot_typed_digest": "b85bb23d8d850b23c22bff0616d89f54b987e815cdc6b21509b85e34c931c2ed",
+									"final_state_hash": "5d3ef21c712362174dc26d3220fa37c9d2f563fbd08c24a229854a423aa5837b",
+									"finished": false,
+									"fixture_recording_hash": "afae4d7094488fbc6230f9159f5b894a29b4b0062b63b09907d0cdcc6827d0c2",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "afae4d7094488fbc6230f9159f5b894a29b4b0062b63b09907d0cdcc6827d0c2",
+									"replay_checks": 0,
+									"simulation_version": 20
+								},
+								"c": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 275,
+									"event_counts": {
+										"bridge_opened:well-ladder": 1,
+										"item_caught:handle": 1,
+										"item_put:handle": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "c19fb75cbe3535fc1c3555c8ac110d13525e1bcba3cd0d4e6f13438ed0f981b3",
+									"exact_reexport": true,
+									"final_snapshot_digest": "2f29998d161df079e4ab4fb26ddac8bf0fdd09c0d44ab7f6fb70a28abbff1852",
+									"final_snapshot_typed_digest": "cb80759c8f64b0569b2bc6e3ef55f43d13e5f57c2fc54cb9d043fb6b8370489b",
+									"final_state_hash": "43c6a9884dbcd11bc6dd511d5c43002f17a4e8b569eebf358c8ef0879e5489f2",
+									"finished": true,
+									"fixture_recording_hash": "42379e8451c2c40e746d28e2d1403dd90cb60fdc20f9caf2c6ca8bb252959a49",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "42379e8451c2c40e746d28e2d1403dd90cb60fdc20f9caf2c6ca8bb252959a49",
+									"replay_checks": 0,
+									"simulation_version": 20
+								}
+							}
+						}
+					]
+				}
+			},
+			"engine": "res://core/journey/simulation.gd",
+			"events": [
+				"bonk:aside:p1",
+				"bonk:into:p1",
 				"bridge_opened:cliff-steps",
 				"bridge_opened:long-stair",
 				"bridge_opened:rope-walk",

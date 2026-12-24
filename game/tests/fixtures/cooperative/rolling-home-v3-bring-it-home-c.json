@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "eae5bd881929643fb24e71f1e92ed8921211a23347a9506768da99082b6007ec",
+	"completed": true,
+	"definition_hash": "328448ac0b947632c2ad0865b24009dd9fb0a44b1bfcfb949618f99717623fd1",
+	"duration_ticks": 88,
+	"final_state_hash": "3ebd0d1fdb5c5b5f83e28e72ab04735ef334bf1bb5a49c611fe1bc76fe8d5a03",
+	"handoff_hash": "57c183d35cc6e1c6bccff3164b614851ca402b248b93696f10bbd3861839680e",
+	"handoff_tick": 820,
+	"level_id": "rolling-home",
+	"level_version": 3,
+	"outcome": {
+		"objective_complete": true,
+		"source_ready": true
+	},
+	"packed": "AQ0wZAACSwACAJwCAOcKAGRIZAACSwACGQAWAGQCABkCnAACtQAIAGQhJbXYm2KC4zOzjRgHerHs",
+	"player_slot": "p1",
+	"recording_hash": "a60e6728d7e69e1b5188ba06c91df1539e1df2558f7fa8a5f38ecf8ffdb89060",
+	"role": "b",
+	"schema_version": 6,
+	"simulation_version": 21,
+	"source_recording_hash": "a362aca5586ea3cdcdf9e1e816068d2a9dc4b59080cdc4fb33fbf30d97fdc38f",
+	"stage_id": "bring-it-home",
+	"stage_version": 1,
+	"start_hash": "57c183d35cc6e1c6bccff3164b614851ca402b248b93696f10bbd3861839680e",
+	"tick_rate": 30
+}

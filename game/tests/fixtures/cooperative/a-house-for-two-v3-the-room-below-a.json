@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "374369dbcfa2b52155c18258f32664d8ebf1a67fa092001016963c7cf5ad71e3",
+	"completed": false,
+	"definition_hash": "1a7ca621b3f46e61ada456f84eadcb7b8b1ac32c43ec59e8d2940466d0915f5b",
+	"duration_ticks": 498,
+	"final_state_hash": "1ccf1ad8589a31806b0650afb5145b632cfb79b1f1ffab065789f50a0f5b1468",
+	"handoff_hash": "6ea4ea81b19cf4536d390dd30b2b1c122915043f3667524a9a8020ef0603ed23",
+	"handoff_tick": 0,
+	"level_id": "a-house-for-two",
+	"level_version": 3,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQ4KnAAOAGQCACYCnAACAAADAAAUnAACwQAGAGQCAD8KnAAWAGQCABmEBwAAaF01q0jVrDNPMfUtPRXKSKGP2atGxrAKbgGTWcdah0s7zfM7U0M948tHkfUYhrt1/7Bn9zydkhU5NoTr6tWFfoKI8MNc5eL1sKVHxIZiSHKaHiqYKpBjZVxYfoVEZyXZkNA2McpORDcpM4xJ/kiCdCfIs7AyYZBv+WjExIW5hpQ+rPxDSn9PUagEboKQknrY8X2cHX+ROiOLkKEXA2d+Zel/kYCtRURbsXcNjchowOM+IauKIQwZhxq2W8ao0F3A8ftiLEVHRx4=",
+	"player_slot": "p1",
+	"recording_hash": "89c60bf774536da9be297f0d9e0f5d8b907b7ea411047c5949628482e269d9d1",
+	"role": "a",
+	"schema_version": 6,
+	"simulation_version": 21,
+	"source_recording_hash": "",
+	"stage_id": "the-room-below",
+	"stage_version": 1,
+	"start_hash": "6ea4ea81b19cf4536d390dd30b2b1c122915043f3667524a9a8020ef0603ed23",
+	"tick_rate": 30
+}

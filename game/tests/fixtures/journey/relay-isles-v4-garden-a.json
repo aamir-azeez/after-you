@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "2185d52db583784df640dbe59b89212cade1f18437d4bca2e1447a77cef5122a",
+	"completed": false,
+	"definition_hash": "f337ccc180f0532257c99adffcac6ebafb6af4ba5e9f38f6fd7adaa66e5dd659",
+	"duration_ticks": 103,
+	"final_state_hash": "5d6b6c933cf9589839a06ef4368a60929890d5c3f14092ad5eb8bed5144b1a11",
+	"handoff_hash": "bd4e2dff21c5b666cc486d899bad38df0358b9d0589bf512b0718695ad4640be",
+	"handoff_tick": 0,
+	"level_id": "relay-isles",
+	"level_version": 4,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AREaZAACMgAGAJwCAM4CAAADAAACnAACzgBAAJwCAM4CAAADAAAYZAACMgAEAGQCADI8AAD89zr8YIgEwnN9oW0FFzOiPidfEpODqQg=",
+	"player_slot": "p1",
+	"recording_hash": "cd5ab5e455a6321d885bdd6694db19252eabda88a750255dd3f054a8486a5434",
+	"role": "a",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "",
+	"stage_id": "garden",
+	"stage_version": 1,
+	"start_hash": "bd4e2dff21c5b666cc486d899bad38df0358b9d0589bf512b0718695ad4640be",
+	"tick_rate": 30
+}

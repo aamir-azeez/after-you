@@ -1,0 +1,31 @@
+{
+	"digest": "4f2c0ce1f8299288899b4f8e86d9428a414e7a91f3f2d569879e45555789dd27",
+	"links": [
+		{
+			"control": "hall-step",
+			"gate": "lower-hall-passage",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "wc+1QJqZmT3rQ6s+jsK1QJqZmT0g16M+dVKiQJqZmT2xvps+",
+			"reason": "the line would bend more than once",
+			"row": "workshop>lower-hall",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"apart": true,
+			"control": "sunroom-weight",
+			"gate": "sunroom-entry",
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "XHcAQZqZmT3NzBo+cD0CQZqZmT0AAAAA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "lower-hall>sunroom",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		}
+	],
+	"skipped": []
+}

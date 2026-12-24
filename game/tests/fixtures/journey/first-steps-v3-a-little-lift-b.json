@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "899a954a814615e5729df43ccad4ee1e7f60d515785fba7ba82f629c7df412fd",
+	"completed": false,
+	"definition_hash": "59586caf48bc1a73b304a620ddc6b76aa4b139cfd1252f6c5f531aeb95f0e41f",
+	"duration_ticks": 448,
+	"final_state_hash": "3a8eafe26b32721cfd0f69f23f2b69c9d14ace22bdf75c9dc2803ff34713647b",
+	"handoff_hash": "8cfba0bb8af8f7aed75aab9c6c1d62f34a876db1a41270589ff84d21b628f5c8",
+	"handoff_tick": 0,
+	"level_id": "first-steps",
+	"level_version": 3,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQ4uZAACSwB4AABoZAACJgA4ZAACSwC0AQAAGgBkAgBLrAIAABJkACQAnAIAtQ9DXqsJPoPHpYG7qdElhZuQDgqRFJRD3E1bkOeRiyS9hfqsvPKxOAg77Ox/Y//XqD3ga+JlT61lXoOTMsW4krtm2b1kn63+fNzWq02WFy4OtZOV4oOmxEcF9QJaya9iB0P1YaG+ZgS50e+j0x7zgl7zSO1h8f+DrKyETu4DdeFMKsyNlGkaoU16P3ECvHoZmDrXg7gVCJUarn0/RuiVqKo=",
+	"player_slot": "p1",
+	"recording_hash": "9ce69937edc64b6619ecea02690e6527ccee03d12170b3ec4174ba9f64fc4d5b",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "c5bfd6f4cd386a67618ae19c6770b2e7f4014a4c396b9185b27bdc163d1ddb8a",
+	"stage_id": "a-little-lift",
+	"stage_version": 1,
+	"start_hash": "696b4957c02ceeb3705eb6f7553a9f72f35b8cdd6de73f37bb0da06ff0e8f8f7",
+	"tick_rate": 30
+}

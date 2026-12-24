@@ -253,16 +253,19 @@ static func _shown_order() -> Array[String]:
 static func _by_key() -> Dictionary:
 	var result: Dictionary = {}
 	var written: Dictionary = {}
+	var filled: Dictionary = {}
 	for file: Script in CHAPTERS:
 		var data: Dictionary = OPTIONAL.duplicate(true)
 		var earlier := str(file.DATA.get("version_of", ""))
-		if not earlier.is_empty(): data.merge(written[earlier].duplicate(true), true)
+		# A new version on the same blocks keeps what they filled in for the one before it.
+		if not earlier.is_empty(): data.merge((written if file.DATA.has("block_source") else filled)[earlier].duplicate(true), true)
 		data.merge(file.DATA, true)
 		if not file.DATA.has("released"): data.released = true
 		var key := str(data.get("key", ""))
 		assert(not result.has(key), "Two chapter descriptors share the key %s" % key)
 		written[key] = data.duplicate(true)
 		BlockDefaults.fill(data)
+		filled[key] = data.duplicate(true)
 		result[key] = data
 		if not earlier.is_empty():
 			# One of the two versions is offered and holds the Home keepsake.

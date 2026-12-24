@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "22927020524cc92cc34c9016ba7baca6e63971fb7fc6ea23a2fd6ac6b10351fd",
+	"completed": false,
+	"definition_hash": "e8369bc67d624b431cf149a64b9b746a89049ba435a831da9fb5823bcdc4d66b",
+	"duration_ticks": 605,
+	"final_state_hash": "1d04b7c379cea13c11d8d17eb222a744de88ee508a8bb64cf6427226fd25fe34",
+	"handoff_hash": "07088a20622955cbc21ec7f7af5f0d7baacf04ef370a28f840a7aa6cdcf9f841",
+	"handoff_tick": 1126,
+	"level_id": "the-falls",
+	"level_version": 2,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "AQcYAJwCAKiWBGQAAjIAJmQAAgAm4AQAABSMF4YDKjTHdtugNsMA0ZDYM8GTOWkZxyou5CefahQLu5CNQNHFH6jU9Kj8yXTxu3OncRUaaLBQFuCAJoSm6mdaa+ma9yEfmnGnmW/e53Fgo1vIyHrYIEc/lc5L2yNOKl3xu7aTJbGRstLBG7Bu+p5cuCxGiree24HheoDJCEJsNVXsuK3mY7wuo/vAgj0Q6H/tUmFkyBEiWJ1MHwTzKBK+Kx3eynBeflnPMihGW4w7O3bqEC7utlK4wCENxcaYXxjGY+xYx/nRPc/5ht/xvherEqsPOeHZrrcKvMDSSsB5DB6aOLFvv9tYvW05UsJLYsyxed7lTjiOomnXJq+oO3k=",
+	"player_slot": "p1",
+	"recording_hash": "1d33c0c3dfd4da1656ddd8753e8b311637c27e5312bdff6d49340021bba49a8f",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "d518d1644da74e6276791431cd9cdddb18a658d6b56e94aaf5cdf7be2e5289d4",
+	"stage_id": "behind-the-falls",
+	"stage_version": 1,
+	"start_hash": "d588905c9426001f5067eb845ffd8a89a960d6bc02ae822bf54e5d457d68a50f",
+	"tick_rate": 30
+}

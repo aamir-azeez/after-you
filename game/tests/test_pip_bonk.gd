@@ -321,7 +321,7 @@ func _plays_back() -> void:
 	_hold(second, NORTH, 6)
 	_hold(second, {}, 40)
 	_hold(second, SOUTH, 6)
-	_hold(second, EAST, 20)
+	_hold(second, WEST, 20)
 	for _tick in range(60):
 		if second.can_pass(): break
 		second.step({})

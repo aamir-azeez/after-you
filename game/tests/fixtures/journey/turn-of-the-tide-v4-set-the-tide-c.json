@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "9867b566d6836a697823005aa217b8987cd325717581d821d8c48f5acb6eb476",
+	"completed": true,
+	"definition_hash": "55146878e7dd0583faac7e5251bb6a6f39a1487aae7b4f201b7508b779fd81c7",
+	"duration_ticks": 508,
+	"final_state_hash": "f26b7b98a1e68ae4ad1c447a993acdf27824286d76c54c402037039e13cb485a",
+	"handoff_hash": "9bdbac76fabf7d7a1b729dd6f803877fbe73da209b9071a2752e22cbd0c5fdca",
+	"handoff_tick": 511,
+	"level_id": "turn-of-the-tide",
+	"level_version": 4,
+	"outcome": {
+		"objective_complete": true,
+		"source_ready": true
+	},
+	"packed": "ASYUAJwCAM6GApwAAucAAgCcAgDOAgAAAwAAAgAAAwAABJwABgBkBpwAAgBkDJwAAgCcApwABgCcDpwAArUAAgBkAgAyVABkAgAyxgFkABIAZAIAGQIAAAMAAAQAnAIAtVhkAAIAAAMAAFZkAAwAnAIAzpgBZACcRpSKC4lbLpeidGC6lBbp3lE3lHA1RhQNtKZVdWZcpGmIqNOufzIyVPAFIrWwRZ7stSlfzBAF2A+TGqBAUzvsA1LT8mUQ/v81B8QYbXHM2DLXYItRQ3vF2zDXADhDl7KeM8etLtmQw4odgSaUwR9MYiYzYYKg6pZ0UnLKxwisyGHCsouZVUu53JadSY27B2DPvWcee8kgf2DcnUtrdWBBo2WuJpHEQ3nTCTRq2WsYQSqfLa537WvOy/PhuYaXZHnnP98q8MtOgw==",
+	"player_slot": "p0",
+	"recording_hash": "eb713395959d0365276e4614888d7095de4fb2e79d3e0394a2d05aca110bcfcb",
+	"role": "b",
+	"schema_version": 7,
+	"simulation_version": 19,
+	"source_recording_hash": "e6daefa838c0ddec3cefef0e0ccc813de136adfb566e6650414f9e7fa1d2dcba",
+	"stage_id": "set-the-tide",
+	"stage_version": 1,
+	"start_hash": "cfd782d67be2d0f918bef07f4e6aa7d9f2a2f5332c907ffca97cc511a5822bb9",
+	"tick_rate": 30
+}

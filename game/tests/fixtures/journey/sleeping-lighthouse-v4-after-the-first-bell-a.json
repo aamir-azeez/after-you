@@ -1,0 +1,27 @@
+{
+	"catch_assistance": true,
+	"checkpoint_hash": "1c87093313a2d60e90e856c4b70f5413cfa08c2d0ccc0a4a11200294f2f29e0c",
+	"completed": false,
+	"definition_hash": "de994fc1304bc7691e3f7edac3c847988929ade58bac68ee646749f5a0d16e3d",
+	"duration_ticks": 423,
+	"final_state_hash": "d56ccdb1f648e7b58f9346210df4c53920aee4500f0953e6d1d16a8fb09e6a79",
+	"handoff_hash": "24593e5f6b31d7997f527586c8e5e395f8c1f55994cf3dd4345a7a4aefdca6fc",
+	"handoff_tick": 0,
+	"level_id": "sleeping-lighthouse",
+	"level_version": 4,
+	"outcome": {
+		"objective_complete": false,
+		"source_ready": true
+	},
+	"packed": "ASQCnAAIAGQCnAACAGQUnAAKAJwanAACzgDiAQBkAgBYHpwAArUAAgAAAwAAIJwAAqgAFACceAAAIGQAAlgABABkBmQABgBkAmQADABkApwAAgBkBpwAAgBkAgAmAgAAAwAAIJwAAqgAFACcyAEAAPZWqWCPFwuJDGm4YmEPtQ4rax2SWcd6/xXAE/Z7g+PiaEyEuEGuS60FqtNjwZgRNSs1LGW7CQf4yPULv6ckDid+KyVOQfAbizVO4PHYw5RoUPBxrTUhvsXeTVAX78+DSMr05lXuR7rujM8LltyNPc2XxkQJNIhlRODFxofa6wdwJ6NJ8OvhgwjN8bp7HoApyw8mIAQSkm+pQXxidvM9GN8=",
+	"player_slot": "p1",
+	"recording_hash": "865f381733ee0f577f75c26bb2ff1e12a41a798787bfe0e7a6c66f7b49cd3b44",
+	"role": "a",
+	"schema_version": 7,
+	"simulation_version": 20,
+	"source_recording_hash": "",
+	"stage_id": "after-the-first-bell",
+	"stage_version": 1,
+	"start_hash": "24593e5f6b31d7997f527586c8e5e395f8c1f55994cf3dd4345a7a4aefdca6fc",
+	"tick_rate": 30
+}

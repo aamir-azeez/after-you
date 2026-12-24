@@ -1,0 +1,56 @@
+{
+	"digest": "6a5d8e9b3f3cbff397d67decf9850f3ace5ca52c3ad118ad4701467fac32e47d",
+	"links": [
+		{
+			"apart": true,
+			"control": "heavy-pad",
+			"gate": "shore-middle",
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "hVvZvpqZmT0AAAAAUrgev5qZmT0AAAAA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "shore>middle",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"apart": true,
+			"control": "heavy-pad",
+			"gate": "middle-far",
+			"group": "ball_pads",
+			"kind": "pad",
+			"pts": "UDhjvZqZmT0AAAAAKFwPPpqZmT0AAAAA",
+			"reason": "no clean end on the control's or the crossing's own model",
+			"row": "middle>far-bank",
+			"style": "glow",
+			"under": "00",
+			"walls": []
+		},
+		{
+			"control": "middle-lever",
+			"gate": "middle-far",
+			"group": "levers",
+			"kind": "lever",
+			"pts": "qccaPpqZmT2wBze/IFyPPpqZmT3gzMy+rya9PpqZmT0c98i+",
+			"reason": "the line would bend more than once",
+			"row": "middle>far-bank",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "shore-step",
+			"gate": "shore-middle",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "FARdwJqZmT3KzEy+SOE6wJqZmT3AzEy+3H4WwJqZmT3KYUC+",
+			"reason": "",
+			"row": "shore>middle",
+			"style": "pipe",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": []
+}
