@@ -904,7 +904,8 @@ func _sync_places() -> void:
 					at = there
 			if nearest == INF or not SoundFalloff.has_range(spec.reach): continue
 			var fall := SoundFalloff.db(spec.reach, nearest)
-			if fall <= SoundFalloff.SILENT: continue
+			# Quieter than a voice can be set is out of range.
+			if float(spec.db) + fall <= SILENT_DB: continue
 			found = _keep_loudest(found, name, float(spec.db) + fall, at)
 	for index in range(place_voices.size()): _place_wanted[index] = 0
 	# A sound already on a voice keeps it; a new one takes a silent voice.

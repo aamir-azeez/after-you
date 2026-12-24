@@ -168,6 +168,9 @@ func _check_loops() -> void:
 	world.ears = Vector3(0, 0, reach.far + reach.tail + 1.0)
 	_run_for(probe, 1.0)
 	_check(_playing(probe) == 0 and not probe.is_processing(), "Out of range in his stage, no voice plays")
+	world.ears = Vector3(0, 0, reach.far + reach.tail - 0.01)
+	_run_for(probe, 0.5)
+	_check(_playing(probe) == 0 and not probe.is_processing(), "At the very edge of the range no voice starts and stops over and over")
 	# Walking in: faint first, louder all the way, no frame jumping.
 	var heard: Array[float] = []
 	var worst := 0.0
@@ -267,6 +270,10 @@ func _check_falls_world() -> void:
 	var sounds: Array = world.sound_emitters().map(func(emitter: Dictionary) -> String: return emitter.sound)
 	_check(sounds.count("waterfall") == 5 and sounds.count("mill_wheel") == 1, "The Falls places its five waterfalls and its mill: %s" % [sounds])
 	_check(world.sound_stage() == str(definition.stages[0].id), "The world says which stage it shows")
+	for index in [1, 2, 0]:
+		world.show_stage(definition.stages[index])
+		for frame in range(3): await process_frame
+	_check(world.sound_emitters().size() == sounds.size(), "Changing stage never piles up place sounds (%d after three more)" % world.sound_emitters().size())
 	world.queue_free()
 	viewport.queue_free()
 	await process_frame

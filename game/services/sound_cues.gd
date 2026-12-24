@@ -350,7 +350,7 @@ const CUES := {
 	"item_given": {"clip": CATCH, "range": Vector2(-1.0, 2.0), "db": -3.0, "priority": 2},
 	"goal_lit": {"clip": GOAL_LIT, "range": Vector2(0.0, 2.0), "db": -2.0, "priority": 3, "clear": true},
 	"platform_rode": {"clip": LIFT, "range": Vector2(-1.0, 1.0), "db": -4.0},
-	"stone_sank": {"clip": SINK, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3, "reach": "stage"},
+	"stone_sank": {"clip": SINK, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
 	"spirit_knocked": {"clip": BONK, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 3},
 	# Abilities (core/physical/abilities.gd events): a pip dozing off by Sleep (waking is
 	# spirit_woke), a Swap's leave and arrive in one sparkle, a Lifesaver's pop-back, and a
@@ -358,7 +358,7 @@ const CUES := {
 	"ability_sleep": {"clip": ABILITY_DOZE, "range": Vector2(-1.0, 1.0), "db": -4.0, "priority": 2},
 	"swap_sparkle": {"clip": SWAP_SPARKLE, "range": Vector2(-1.0, 2.0), "db": -4.0, "priority": 3},
 	"lifesaver_pop": {"clip": LIFESAVER_POP, "range": Vector2(-1.0, 2.0), "db": -3.0, "priority": 3},
-	"item_lost": {"clip": SPLASH, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3, "reach": "stage"},
+	"item_lost": {"clip": SPLASH, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
 	# Fixed cues (soundscape play_fixed_cue): one pitch from the cue's name and
 	# a variant, never an engine event's, so a keepsake or a screen sounds the
 	# same every time and no turn's pitches move. No engine event has these names.
@@ -530,8 +530,8 @@ const PLACE := {"pan": 0.6, "pan_steps": 5, "dull_hz": 4500.0, "voices": 3,
 const EMITTERS := {
 	# Borrowed clips until each has its own: the spout's running water, lower, for a
 	# waterfall; the winch reel, far lower, for the mill's big wheel creaking round.
-	"waterfall": {"clip": SPOUT, "db": -25.0, "pitch": -5.0, "reach": "landmark", "bus": "ambience"},
-	"mill_wheel": {"clip": REEL, "db": -25.0, "pitch": -10.0, "reach": "close", "bus": "ambience"},
+	"waterfall": {"clip": SPOUT, "db": -16.0, "pitch": -5.0, "reach": "landmark", "bus": "ambience"},
+	"mill_wheel": {"clip": REEL, "db": -17.0, "pitch": -10.0, "reach": "close", "bus": "ambience"},
 }
 const PROP_SOUNDS := {"waterfall": "waterfall", "mill_wheel": "mill_wheel"}
 
