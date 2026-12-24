@@ -19,7 +19,9 @@ extends RefCounted
 ##
 ## Blocks (C cooperative rules, schema 6; J journey rules, schema 7):
 ##   pad, lever          C J  place a pressure pad or a lever
-##   selector              J  place a selector: "values", "initial"
+##   selector              J  place a selector: "values", "initial". Selectors
+##                            with one "joined" name turn as one, whichever of
+##                            them is turned (the two ends of a ribbon)
 ##   open_route          C J  "routes" always open
 ##   hold_door           C J  "pad" holds "routes" open; with "lever", only
 ##                            while that lever is pulled too. "finish": hold
@@ -510,6 +512,7 @@ static func _point(spec: Dictionary, kind: String, family: String) -> Dictionary
 static func _selector(spec: Dictionary) -> Dictionary:
 	var control := _point(spec, "selector", JOURNEY)
 	control.merge({"kind": "selector", "values": spec.values.duplicate(), "initial": spec.initial})
+	if spec.has("joined"): control["joined"] = str(spec.joined)
 	return control
 
 static func _value(control: String, value: Variant) -> Dictionary:

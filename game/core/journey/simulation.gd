@@ -575,6 +575,9 @@ func _interact(slot: String = "") -> void:
 	var values: Array = control.values
 	var index := values.find(_mechanisms.controls[control.id])
 	_mechanisms.controls[control.id] = values[(index+1)%values.size()]
+	if control.has("joined"):
+		for other: Dictionary in stage.controls:
+			if str(other.get("joined", "")) == str(control.joined): _mechanisms.controls[other.id] = _mechanisms.controls[control.id]
 	_events.append("selector:"+control.id)
 
 func _update_source_readiness() -> void:
