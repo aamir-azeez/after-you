@@ -1,0 +1,286 @@
+{
+ "character": "keeper",
+ "scale": 0.42,
+ "head_color": "fbe5b8",
+ "eye_nodes": [
+  "EyeL",
+  "EyeR"
+ ],
+ "godot_import": "animation/remove_immutable_tracks=false",
+ "clips": {
+  "idle": {
+   "length": 4.644,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "joy"
+    ]
+   ],
+   "hits": [],
+   "blinks": [
+    2.1
+   ]
+  },
+  "work": {
+   "length": 9.288,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "joy"
+    ]
+   ],
+   "hits": [
+    1.771,
+    4.093,
+    8.157
+   ],
+   "blinks": [
+    3.0,
+    6.9
+   ]
+  },
+  "walk": {
+   "length": 0.8,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "joy"
+    ]
+   ],
+   "hits": [],
+   "blinks": []
+  },
+  "thump": {
+   "length": 1.2,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "joy"
+    ]
+   ],
+   "hits": [
+    0.76
+   ],
+   "blinks": []
+  },
+  "ink": {
+   "length": 2.0,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "joy"
+    ]
+   ],
+   "hits": [
+    0.64,
+    1.27
+   ],
+   "blinks": []
+  },
+  "proud": {
+   "length": 2.6,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.333,
+     "joy"
+    ],
+    [
+     2.4,
+     "normal"
+    ]
+   ],
+   "hits": [],
+   "blinks": []
+  },
+  "talk": {
+   "length": 2.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "surprised"
+    ]
+   ],
+   "hits": [],
+   "blinks": [
+    1.4
+   ]
+  },
+  "smash": {
+   "length": 3.2,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.633,
+     "surprised"
+    ],
+    [
+     1.7,
+     "normal"
+    ],
+    [
+     2.233,
+     "joy"
+    ]
+   ],
+   "hits": [
+    1.68
+   ],
+   "blinks": []
+  },
+  "turn_stamp": {
+   "length": 3.0,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.833,
+     "surprised"
+    ],
+    [
+     1.7,
+     "normal"
+    ],
+    [
+     2.533,
+     "joy"
+    ]
+   ],
+   "hits": [],
+   "blinks": []
+  },
+  "happy": {
+   "length": 2.6,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.333,
+     "joy"
+    ],
+    [
+     2.4,
+     "normal"
+    ]
+   ],
+   "hits": [],
+   "blinks": []
+  },
+  "sad": {
+   "length": 3.0,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.3,
+     "sad"
+    ],
+    [
+     2.733,
+     "normal"
+    ]
+   ],
+   "hits": [],
+   "blinks": []
+  },
+  "surprised": {
+   "length": 2.2,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.133,
+     "surprised"
+    ],
+    [
+     1.833,
+     "normal"
+    ]
+   ],
+   "hits": [],
+   "blinks": []
+  },
+  "thinking": {
+   "length": 4.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "thinking"
+    ]
+   ],
+   "hits": [],
+   "blinks": [
+    3.2
+   ]
+  },
+  "thump_face": {
+   "length": 1.2,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "joy"
+    ]
+   ],
+   "hits": [
+    0.76
+   ],
+   "blinks": []
+  },
+  "smash_face": {
+   "length": 3.2,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     0.633,
+     "surprised"
+    ],
+    [
+     1.7,
+     "normal"
+    ],
+    [
+     2.233,
+     "joy"
+    ]
+   ],
+   "hits": [
+    1.68
+   ],
+   "blinks": []
+  }
+ },
+ "triangles": 3410,
+ "height_m": 1.23
+}

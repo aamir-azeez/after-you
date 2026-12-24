@@ -17,6 +17,8 @@ const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
 const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
 const EndingSet = preload("res://presentation/kit/ending_set.gd")
+const InkCircle = preload("res://presentation/kit/ink_circle.gd")
+const KeeperFigure = preload("res://presentation/kit/keeper_figure.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -47,6 +49,9 @@ const ROPE := Parts.ROPE_PALE
 const SOIL := Color("6b5240")
 ## The little lighthouse's red bands and cap.
 const STRIPE := Color("c4574a")
+
+## The slot colours a "story_bit" starts from; its row's "colors" go over them.
+const BIT_COLORS := {"crate": Color("b8925f"), "crate_band": Color("8a6a44"), "wood": TIMBER, "wood_light": TIMBER_LIGHT, "wood_dark": TIMBER_DARK, "leaf": LEAF, "leaf_dark": LEAF_DARK, "stone": STONE, "stone_dark": STONE_DARK, "plaster": PLASTER, "roof": ROOF, "pot": POT, "rope": ROPE}
 
 ## Kinds lower than this (metres) never hide a spirit or a control.
 const LOW := 0.16
@@ -164,6 +169,16 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"post_box": radius = 0.2 * s; height = 1.19 * s
 		"reeds": radius = 0.16 * s; height = 0.78 * s
 		"stamp_desk": half = Vector2(0.38, 0.24) * s; height = 0.74 * s
+		"ink_circle": radius = InkCircle.radius_of(spec); height = 0.0
+		"ink_steps":
+			var path := InkCircle.points(spec)
+			var walk := Rect2(path[0], Vector2.ZERO)
+			for point: Vector2 in path: walk = walk.expand(point)
+			return {"rect": walk.grow(0.09), "height": 0.0, "base": float(spec.get("y", 0)) / 100.0, "flat": true}
+		"stamp_keeper": half = Vector2(0.5, 0.55) * s; height = 1.25 * s
+		"story_bit":
+			var box := Models.bounds(_bit_path(spec), _bit_part(spec))
+			half = Vector2(maxf(absf(box.position.x), absf(box.end.x)), maxf(absf(box.position.z), absf(box.end.z))) * s; height = box.end.y * s
 		"washing_line": half = Vector2(0.76, 0.1) * s; height = 1.02 * s
 		"fishing_rod": half = Vector2(0.14, 0.46) * s; height = 0.9 * s
 		"rope_coil": radius = 0.17 * s; height = 0.08 * s
@@ -327,6 +342,10 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"post_box": _post_box(root, s)
 		"reeds": _reeds(root, s, int(absf(float(spec.at[0]) * 3.0 + float(spec.at[1]) * 7.0)))
 		"stamp_desk": _stamp_desk(root, s)
+		"ink_circle": InkCircle.build(root, spec)
+		"ink_steps": InkCircle.build_steps(root, spec)
+		"stamp_keeper": KeeperFigure.build(root, spec)
+		"story_bit": _story_bit(root, spec, s)
 		"washing_line": _washing_line(root, s)
 		"fishing_rod": _fishing_rod(root, s)
 		"rope_coil": _rope_coil(root, s, bool(spec.get("lean", false)))
@@ -342,6 +361,27 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		_box(Vector3(width, wade + 0.02, width), TIMBER_DARK, Vector3(0, -wade * 0.5 + 0.01, 0), root).name = "WadePole"
 	ContactShadows.prop(root, spec)
 	return root
+
+## The model and part a row that names none stands as.
+const BIT_MODEL := "keeper_desk"
+const BIT_PART := "crate"
+
+## A small story prop with no kind of its own: "model" (assets/models/<model>.glb),
+## "part" (the model's name when not given), "colors" {slot: hex} over BIT_COLORS.
+## The part stands on the prop's spot.
+static func _bit_path(spec: Dictionary) -> String:
+	return MODEL_DIR + str(spec.get("model", BIT_MODEL)) + ".glb"
+
+static func _bit_part(spec: Dictionary) -> String:
+	return str(spec.get("part", spec.get("model", BIT_PART)))
+
+static func _story_bit(root: Node3D, spec: Dictionary, s: float) -> void:
+	var colors := BIT_COLORS.duplicate()
+	for slot: String in spec.get("colors", {}): colors[slot] = Color(str(spec.colors[slot]))
+	var path := _bit_path(spec)
+	var part := _bit_part(spec)
+	var node := Models.still(path, part, colors, root, false)
+	node.transform = Transform3D(Models.transform(path, part).basis.scaled(Vector3.ONE * s), Vector3.ZERO)
 
 ## A Blender model's still part (kit/models.gd), scaled from its foot.
 static func _model(root: Node3D, model: String, part: String, colors: Dictionary, scale: Vector3) -> Node3D:

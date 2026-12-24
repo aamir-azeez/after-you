@@ -37,6 +37,11 @@ const LIFTOFF := preload("res://assets/audio/liftoff.wav")
 const REEL := preload("res://assets/audio/reel.wav")
 const SPOUT := preload("res://assets/audio/spout.wav")
 const WATER_LAP := preload("res://assets/audio/water-lap.wav")
+# The stamp keeper (kit/keeper_figure.gd).
+const STAMP_KEEPER_WORK := preload("res://assets/audio/stamp-keeper-work.wav")
+const KEEPER_THUMP := preload("res://assets/audio/keeper-thump.wav")
+const KEEPER_DIP := preload("res://assets/audio/keeper-dip.wav")
+const KEEPER_SMASH := preload("res://assets/audio/keeper-smash.wav")
 ## One quiet background layer per level (ElevenLabs sound effects, assets/audio/layers/), the
 ## level's own idea under both its tracks.
 const LAYER_FIRST_STEPS := preload("res://assets/audio/layers/first-steps.wav")
@@ -269,6 +274,10 @@ const CUES := {
 	"switch_set": {"clip": SWITCH, "range": Vector2(-1.0, 1.0), "priority": 2},
 	"handoff_offered": {"clip": THROW, "range": Vector2(-2.0, 2.0), "priority": 2},
 	# The Lighthouse tower bell: the same bell, a fourth or so lower.
+	# The stamp keeper in a film: one stamp, the handle in the ink, the big one.
+	"keeper_thump": {"clip": KEEPER_THUMP, "range": Vector2(-1.0, 1.0)},
+	"keeper_dip": {"clip": KEEPER_DIP, "range": Vector2(-1.0, 1.0)},
+	"keeper_smash": {"clip": KEEPER_SMASH, "range": Vector2(-1.0, 1.0), "priority": 3},
 	"tower_bell": {"clip": BELL, "range": Vector2(-5.0, -3.0), "voice": "long", "priority": 3, "clear": true},
 	"ball_home": {"clip": READY, "range": Vector2(0.0, 3.0)},
 	"receivers_joined": {"clip": READY, "range": Vector2(5.0, 9.0), "db": -2.0},
@@ -524,8 +533,11 @@ const PLACE := {"pan": 0.6, "pan_steps": 5, "dull_hz": 4500.0, "voices": 3,
 ## Sounds that loop at a place in a level: `clip`, `db` beside it and `reach` (a PLACE
 ## range, required); they follow the Sound slider. A dressing prop sounds one by naming
 ## it ("sound": name), and "stages": [stage ids] keeps it to those stages. No level code.
-## None yet: the stamp keeper's hum is the first to come (agent-docs/AUDIO.md).
-const EMITTERS := {}
+## "stamp_keeper" is his hum with the three thumps in its gaps, on the clock his figure
+## works to (presentation/kit/keeper_figure.gd), so a thump is heard as it is seen.
+const EMITTERS := {
+	"stamp_keeper": {"clip": STAMP_KEEPER_WORK, "db": -16.0, "reach": "landmark"},
+}
 
 ## The mix every sound plays through (services/audio_mix.gd). Times are seconds,
 ## levels dB, cutoffs Hz.

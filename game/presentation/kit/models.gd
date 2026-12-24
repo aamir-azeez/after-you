@@ -37,6 +37,13 @@ static var _painted: Dictionary = {}
 static func transform(path: String, part: String) -> Transform3D:
 	return _part(path, part).get("xform", Transform3D.IDENTITY)
 
+## The box round a part's meshes, turned and scaled as the model has it, about the part's own origin.
+static func bounds(path: String, part: String) -> AABB:
+	var box := AABB()
+	for mesh: Mesh in (_part(path, part).get("slots", {}) as Dictionary).values():
+		box = mesh.get_aabb() if box.size == Vector3.ZERO else box.merge(mesh.get_aabb())
+	return Transform3D(transform(path, part).basis, Vector3.ZERO) * box
+
 ## Every part a model has, sorted.
 static func parts(path: String) -> Array[String]:
 	var names: Array[String] = []
