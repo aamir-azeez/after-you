@@ -52,11 +52,11 @@ export function seatOf(duel: Duel, player: string): number {
 export function seated(duel: Duel): string[] {
   return [0, 1, 2, 3].map(seat => holder(duel, seat)).filter((id): id is string => id !== null);
 }
-export type PublicPost = { duel_id: string; board: string; chapter: ChapterKey; steps: number; players: string[]; labels: (string | null)[]; looks?: (Look | undefined)[]; known: string[] };
+export type PublicPost = { duel_id: string; board: string; chapter: ChapterKey; simulation_version?: number; steps: number; players: string[]; labels: (string | null)[]; looks?: (Look | undefined)[]; known: string[] };
 /** A duel the match queue made, all four seats taken. Running at once: there is no challenge step. */
 export function newPublicDuel(post: PublicPost, now: number): Duel {
   const blank = (): Side => ({ members: [null, null], pair_key: "", room: null, revision: 0, steps: 0, ticks: 0, turn: null, finished_ms: null, entry_id: null, check: "none", left: false, last_ms: null });
-  const duel: Duel = { schema_version: 1, duel_id: post.duel_id, kind: "friend", board: post.board, chapter: post.chapter, steps: post.steps, status: "running",
+  const duel: Duel = { schema_version: 1, duel_id: post.duel_id, kind: "friend", board: post.board, chapter: post.chapter, ...(post.simulation_version === undefined ? {} : { simulation_version: post.simulation_version }), steps: post.steps, status: "running",
     created_ms: now, accepted_ms: now, updated_ms: now, starter: post.players[0], sides: [blank(), blank()], ghost: null, known: [...new Set(post.known)].sort(),
     eligible: true, result: null, modifiers: [], public: { posted_ms: now, seats: [0, 1, 2, 3].map(() => ({ label: null })) } };
   seatPlayers(duel, 0, post.players, post.labels, post.looks);

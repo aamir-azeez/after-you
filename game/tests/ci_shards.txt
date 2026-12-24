@@ -271,6 +271,7 @@ model_looks 1
 models 2
 motion 1
 navigation_index 3
+newest_rules_room 2
 object_motion_trail 1
 objective_panel 2
 old_story_replays 2

@@ -4,12 +4,13 @@ extends SceneTree
 ## - a live pip that walks into the other stops there with one bonk, and slides or
 ##   pushes nowhere however long the stick is held;
 ## - the friend's replay always gets its way: the live pip steps aside where two fit,
-##   and is knocked off a narrow bridge or a stone, which ends the turn as a fall does;
+##   and is knocked off a stone or any floor too narrow for two, which ends the turn as a
+##   fall does; how narrow a floor is comes from walking it, whatever piece it is;
 ## - a turn plays back exactly as it was played, from a fresh start or the kept one,
 ##   the live pip's own bonks included (runtime.gd walk_cuts);
 ## - standing still where your turn starts is always safe;
-## - a stage ends with the pips side by side on its goal, which has room for both in every
-##   level, and one that opens from an old finish inside each other opens with them apart;
+## - at the goal nobody is shoved, so a turn passed there plays back to the same spot, and a
+##   stage that opens from a finish with the pips inside each other opens with them apart;
 ## - under the rules a level pins (rooms, saves and runs from before) it plays as it always did.
 ## test_pip_bonk_routes_* plays every level through with them.
 const Registry = preload("res://services/chapter_registry.gd")
@@ -22,6 +23,7 @@ const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const Refusals = preload("res://presentation/barrier_refusals.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
+const Navigation = preload("res://core/cooperative/navigation.gd")
 const Routes = preload("res://tests/pip_bonk_routes.gd")
 const KEY := "relay-isles@3"
 const BRIDGE := "west-relay"
@@ -44,9 +46,12 @@ func _run() -> void:
 	_steps_aside()
 	_wide_bridge()
 	_narrow_bridge()
+	_past_the_mouth()
+	_aqueduct()
 	_stones()
 	_at_the_goal()
-	_finishes_apart()
+	_finishes()
+	_no_shove_at_the_goal()
 	_opens_apart()
 	_starts_safe()
 	_carries_on()
@@ -132,12 +137,43 @@ static func _turn(sim: RefCounted) -> Dictionary:
 	return JSON.parse_string(JSON.stringify(sim.export_recording()))
 
 func _widths() -> void:
-	_check(PipContact.narrow_routes(_level()).is_empty() and PipContact.narrow_routes(_level(64)).keys() == [BRIDGE], "Only the 64 cm bridge has no room for two")
-	_check(PipContact.narrow_routes(_level(64, true)).is_empty(), "A row of stones is one pip a stone, not a narrow bridge")
+	for key: String in Registry.offered_keys(): _walked_widths(key)
 	for key: String in Registry.offered_keys():
 		var pinned := int(Registry.definition(key).simulation_version)
 		_check(Registry.supported_rules(key) == [pinned, OpenControls.BONKS[pinned]] and Registry.preferred_rules(key) == OpenControls.BONKS[pinned], "%s plays under the rules it pins and starts new runs where pips bonk" % key)
 		_check(PipContact.on(OpenControls.BONKS[pinned]) and not PipContact.on(pinned), "Only the later number is the rule (%s)" % key)
+
+## At the middle of every floor, with every crossing open, the room PipContact.spans finds is the
+## room a pip has that walks there a centimetre at a time.
+func _walked_widths(key: String) -> void:
+	var level := Registry.definition(key)
+	# What stands on a floor makes no floor narrow, and a pip may come down a ladder that is only climbed.
+	level.erase("obstacles")
+	level.erase("access_zones")
+	var routes: Dictionary = {}
+	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
+		route.erase("owner_slot")
+		route.erase("one_way")
+		routes[str(route.id)] = true
+	var narrow: Array = []
+	for floor: Dictionary in level.islands + level.get("bridges", []) + level.get("stairs", []):
+		var rect: Array = floor.rect_cm
+		var middle := Vector2i((int(rect[0]) + int(rect[2])) / 2, (int(rect[1]) + int(rect[3])) / 2)
+		var pip := {"x": middle.x, "z": middle.y, "height": PipContact._height(floor, middle), "surface_id": str(floor.id)}
+		var spans := PipContact.spans(level, routes, pip, "p0")
+		for axis in range(2):
+			var walked := 2 * PipContact.FOOT_CM
+			for way: int in [-1, 1]:
+				var at := pip
+				while walked < PipContact.PASS_CM:
+					var next := PipContact.at(at)
+					next[axis] += way
+					at = Navigation.at(level, routes, {}, at, next.x, next.y, "p0", PipContact.FOOT_CM, false)
+					if at.is_empty(): break
+					walked += 1
+			_check(PipContact.is_narrow(spans[axis]) == (walked < PipContact.PASS_CM), "%s/%s has the room a pip walks along %s (%s, walked %d)" % [key, floor.id, "xz"[axis], spans[axis], walked])
+			if walked < PipContact.PASS_CM and str(floor.id) not in narrow: narrow.append(str(floor.id))
+	if key == "turn-of-the-tide@3": _check("aq-feeder" in narrow and "aq-span" in narrow and "towpath" in narrow and "m-terrace" not in narrow, "The Tide's aqueduct is as narrow as its towpath (%s)" % [narrow])
 
 func _walks_into_friend() -> void:
 	var level := _level()
@@ -212,6 +248,37 @@ func _narrow_bridge() -> void:
 	var parked := _begin(level, _opening(level, [-330, 0], [-160, 0]))
 	_check(_hold(parked, EAST, 60) == ["bonk:into:p0"] and parked._drowned.is_empty() and not parked.finished and _at(parked, "p1") == Vector2i(-160, 0), "Walking into a friend on a narrow bridge only bonks")
 
+## The friend walks past the mouth of a narrow bridge you stand in: there is room along it.
+func _past_the_mouth() -> void:
+	var level := _level(64)
+	var mouth := 0
+	for bridge: Dictionary in level.bridges:
+		if bridge.id == BRIDGE: mouth = int(bridge.rect_cm[0])
+	var played := _friend_turn(level, [mouth - 14, -120], [-600, 0], SOUTH, 20, 30)
+	var second := _begin(level, played[0], [played[1]])
+	second._players.p1.merge({"x": mouth + 14, "z": 0, "surface_id": BRIDGE}, true)
+	_check(_hold(second, {}, 60) == ["bonk:aside:p1"] and second._drowned.is_empty() and str(second._players.p1.surface_id) == BRIDGE and _at(second, "p0") == played[2], "You step along the bridge out of its way (%s)" % _at(second, "p1"))
+
+## Turn of the Tide's aqueduct, islands 64 cm wide: narrow like any bridge.
+func _aqueduct() -> void:
+	var key := "turn-of-the-tide@3"
+	var level := Registry.definition(key)
+	for way: Array in [[EAST, "aq-span", [430, 288], [540, 292], [540, 320 + PipContact.SHOULDER_CM]], [WEST, "aq-span", [560, 288], [450, 284], [450, 256 - PipContact.SHOULDER_CM]], [SOUTH, "aq-feeder", [384, 150], [380, 230], [352 - PipContact.SHOULDER_CM, 230]]]:
+		var friend: String = _stage(key, level, 0, way[2], way[1], way[3]).active_slot
+		var you := "p1" if friend == "p0" else "p0"
+		var spots := {friend: way[2], you: [700, 288] if way[1] == "aq-span" else [384, 300]}
+		var first := _stage(key, level, 0, spots.p0, way[1], spots.p1)
+		_hold(first, {}, 20)
+		_hold(first, way[0], 12)
+		var second := _stage(key, level, 0, spots.p0, way[1], spots.p1, [_turn(first)])
+		second._players[you].merge({"x": way[3][0], "z": way[3][1]}, true)
+		var heard := _hold(second, {}, 60)
+		_check(heard == ["bonk:off:" + you] and second.finished and str(second._drowned.get("slot", "")) == you and second._drowned.get("bonked") == way[4], "On %s you are knocked off over the side (%s, %s)" % [way[1], heard, second._drowned])
+		# Under the rules the level pins the friend still walks through.
+		var before := _stage(key, level, 0, spots.p0, way[1], spots.p1, [], int(level.simulation_version))
+		before._players[you].merge({"x": way[3][0], "z": way[3][1]}, true)
+		_check(_hold(before, way[0], 12).is_empty() and before._drowned.is_empty() and _at(before, friend) == _at(first, friend), "Under the rules from before pips pass there")
+
 func _stones() -> void:
 	var level := _level(96, true)
 	var row: Dictionary = HopPath.rows_for(level, "pip-bonk-stones")[0]
@@ -244,8 +311,8 @@ func _at_the_goal() -> void:
 	_hold(second, {}, 70)
 	_check(second._near_goal(second._players.p1, "p1") and second._drowned.is_empty() and _at(second, "p0") == _at(first, "p0"), "The friend walking in never moves you off the goal (%s)" % [_at(second, "p1")])
 
-## The friend's replay walks in to where you wait on the goal: you make room on your half, then the stage ends.
-func _finishes_apart() -> void:
+## The friend's replay walks in to where you wait on the goal: the stage ends there and then.
+func _finishes() -> void:
 	var key := "high-and-low@3"
 	var level := Registry.definition(key)
 	var goal: Dictionary = level.stages[1].goal
@@ -266,10 +333,38 @@ func _finishes_apart() -> void:
 		_hold(sim, NORTH, 13)
 		_check(sim._at_goal(waits), "You wait on yours (%s)" % _at(sim, waits))
 		_hold(sim, {}, 40)
-		_check(sim.complete and sim._at_goal("p0") and sim._at_goal("p1") and _at(sim, "p0").distance_to(_at(sim, "p1")) >= PipContact.BODY_CM, "The stage ends with both on the goal, side by side (%s, %s, %s)" % [sim.complete, _at(sim, "p0"), _at(sim, "p1")])
+		_check(sim.complete and sim._at_goal("p0") and sim._at_goal("p1"), "The stage ends with both on the goal (%s, %s, %s)" % [sim.complete, _at(sim, "p0"), _at(sim, "p1")])
 
-## Every level on offer, every stage: its goal has room for both, and it opens from
-## the goal before with both pips on one spot.
+## Rolling Home's last stage, its ball not home: you walk in past your friend's shoulder on the
+## goal and pass. Nobody is shoved, and your turn plays back to the very same spot.
+func _no_shove_at_the_goal() -> void:
+	var key := "rolling-home@2"
+	var level := Registry.definition(key)
+	var bell: Array = level.stages[1].bell.position_cm
+	var spots := {"p0": [int(bell[0]) - 8, int(bell[1]) - 208], "p1": [int(bell[0]) + 32, int(bell[1]) - 88]}
+	var turns: Array = []
+	var friend: String = _stage(key, level, 1, spots.p0, "home", spots.p1).active_slot
+	var you := "p1" if friend == "p0" else "p0"
+	if friend == "p0": spots = {"p0": [int(bell[0]) - 32, int(bell[1]) - 88], "p1": [int(bell[0]) + 8, int(bell[1]) - 208]}
+	var first := _stage(key, level, 1, spots.p0, "home", spots.p1)
+	_hold(first, SOUTH, 11)
+	turns.append(_turn(first))
+	var waits := _at(first, friend)
+	var second := _stage(key, level, 1, spots.p0, "home", spots.p1, turns)
+	_hold(second, {}, 15)
+	var heard := _hold(second, SOUTH, 26)
+	var stood := _at(second, you)
+	_check(second._in_goal(second._players.p0, "p0") and second._in_goal(second._players.p1, "p1"), "Both stand at the goal (%s, %s)" % [waits, stood])
+	_check(heard.is_empty() and stood == Vector2i(int(spots[you][0]), int(bell[1])) and stood.distance_to(waits) < PipContact.BODY_CM, "You walk in past its shoulder and stop where you let go (%s, %s)" % [heard, stood])
+	_hold(second, {}, 10)
+	_check(_at(second, you) == stood and _at(second, friend) == waits and second.can_pass(), "Nobody is shoved, and you may pass (%s, %s)" % [_at(second, you), _at(second, friend)])
+	second.pass_turn()
+	turns.append(_turn(second))
+	var third := _stage(key, level, 1, spots.p0, "home", spots.p1, turns)
+	_hold(third, {}, 60)
+	_check(third.active_slot == friend and _at(third, friend) == waits and _at(third, you) == stood, "Your friend sees your turn end where it ended, and stays put (%s, %s)" % [_at(third, friend), _at(third, you)])
+
+## Every level on offer, every stage opens apart from the goal before with both pips on one spot.
 func _opens_apart() -> void:
 	for key: String in Registry.offered_keys():
 		var level := Registry.definition(key)
@@ -277,11 +372,6 @@ func _opens_apart() -> void:
 			var goal: Dictionary = level.stages[index].get("bell", level.stages[index].goal)
 			var name := "%s/%s" % [key, level.stages[index].id]
 			var at: Array = goal.position_cm
-			var ending := _stage(key, level, index, at, str(goal.surface_id), at)
-			for slot: String in ["p0", "p1"]:
-				var other := "p1" if slot == "p0" else "p0"
-				for pip: String in ["p0", "p1"]: ending._players[pip].merge({"x": int(at[0]) + (8 if pip == "p1" else -8) * int(pip == other), "z": int(at[1])}, true)
-				_check(not ending._clear_spot(slot, PipContact.BODY_CM, true).is_empty(), "%s's goal has room for %s beside its friend" % [name, slot])
 			if index + 1 == level.stages.size(): continue
 			var opened := _stage(key, level, index + 1, at, str(goal.surface_id), at)
 			var places := [_at(opened, "p0"), _at(opened, "p1")]
@@ -290,7 +380,7 @@ func _opens_apart() -> void:
 				_check(_hold(_stage(key, level, index + 1, at, str(goal.surface_id), at), way, 1).is_empty(), "Nobody bonks on the first step after %s" % name)
 
 ## `key`'s stage `index` opened with its pips at p0 and p1 ([x, z]) on `surface`: its first turn, or the one after `chain`.
-static func _stage(key: String, level: Dictionary, index: int, p0: Array, surface: String, p1: Array, chain: Array = []) -> RefCounted:
+static func _stage(key: String, level: Dictionary, index: int, p0: Array, surface: String, p1: Array, chain: Array = [], rules: int = 0) -> RefCounted:
 	var checkpoint := Registry.initial_checkpoint(key)
 	checkpoint.stage_index = index
 	checkpoint.next_stage_id = level.stages[index].id
@@ -300,7 +390,7 @@ static func _stage(key: String, level: Dictionary, index: int, p0: Array, surfac
 	checkpoint.players.p0 = {"x": int(p0[0]), "z": int(p0[1]), "height": height, "surface_id": surface}
 	checkpoint.players.p1 = {"x": int(p1[0]), "z": int(p1[1]), "height": height, "surface_id": surface}
 	var sim: RefCounted = Registry.simulation_script(key).new()
-	sim.simulation_version = _rules(level)
+	sim.simulation_version = rules if rules > 0 else _rules(level)
 	sim._reset_trusted(level, str(checkpoint.next_stage_id), checkpoint, {} if chain.is_empty() else chain[-1], "a" if chain.is_empty() else "b", chain.slice(0, maxi(0, chain.size() - 1)))
 	return sim
 

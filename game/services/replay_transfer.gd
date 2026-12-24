@@ -218,7 +218,7 @@ static func _manifest_valid(value: Variant, owner: String, room_id: String) -> b
 	var stages := RoomStages.count(level)
 	if not _integer(room.revision, 1, MAX_INTEGER) or not _integer(room.branch, 0, 31) or not Typed.equal(room.stage_index, stages) or room.a_turn_id != null or not _hash(room.checkpoint_hash): return false
 	var rules: Variant = room.get("simulation_version", level.simulation_version)
-	if not _integer(rules, 1, MAX_INTEGER) or int(rules) not in Registry.supported_rules(chapter): return false
+	if not Registry.plays(chapter, rules): return false
 	for name: String in ["created_at", "updated_at", "invite_expires_at"]:
 		if not _timestamp(room[name]): return false
 	# At least an A and a B turn and one pair per stage; at most the server's room history.

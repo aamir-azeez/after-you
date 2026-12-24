@@ -17,6 +17,8 @@ import { purse, setPurse } from "../src/pollen/currency";
 import { noteFullJourney } from "../src/pollen/wallet";
 import { LIVE_PATH } from "../src/live";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
+import { BONKS, bonkRules } from "../src/v2/chapter-types";
+import { BONK_APP_VERSION, matchedRules } from "../src/v2/matched-rules";
 import { QUEUE_RULES, queueName, type QueueMode } from "../src/queue/rules";
 import { PUBLIC_MATCH_RULES } from "../src/public-match-rules";
 import { sideAnswered, sweepQueues } from "../src/queue/routes";
@@ -273,6 +275,70 @@ describe("the match queue", () => {
       expect(made?.state, level).toBe("matched");
       for (const account of [a, b]) for (const entry of (await ok(me(account, "friend", FREE_ENERGY))).entries) await ok(leave(account, "friend", entry.entry_id, FREE_ENERGY));
     }
+  });
+
+  describe("the rules of the rooms it makes", () => {
+    /** The usual CONFIG with `minimum` as the oldest app each channel lets play online, energy left out. */
+    const from = (minimum: Record<string, string>) => ({ ...FREE_ENERGY, CONFIG: configJson({ features: [...new Set([...BASE, "MATCH_QUEUE_DUELS", "MATCH_QUEUE_FRIENDS"])], min_client_version: minimum }) });
+    const every = (version: string) => from({ play: version, github: version, app_store: version });
+    const [before, now] = [every("0.9.0"), every(BONK_APP_VERSION)];
+    const roomRules = async (account: Account, room: string) => (await ok<{ simulation_version?: number }>(call(`/v2/rooms/${room}`, "GET", account, undefined, now))).simulation_version;
+
+    it("are the ones where pips bonk only once no channel lets an app before 0.9.1 play online", () => {
+      const rules = (config: Record<string, unknown>) => CHAPTERS.map(row => matchedRules(Object.assign({ ...env }, config) as Env, row.adapter));
+      const pinned = CHAPTERS.map(() => undefined);
+      for (const config of [FREE_ENERGY, before, from({ play: "0.9.1", github: "0.9.1" }), from({ play: "0.9.1", github: "0.9.0", app_store: "0.9.1" })]) expect(rules(config)).toEqual(pinned);
+      for (const config of [now, every("1.0.0")]) expect(rules(config)).toEqual(CHAPTERS.map(row => BONKS[row.adapter.simulation_version]));
+      expect(rules(now).every(version => version !== undefined && bonkRules(version))).toBe(true);
+    });
+
+    it("hold for a friend room on every level, and a claim tried again keeps the ones its first try picked", async () => {
+      const [a, b] = [await player(), await player()];
+      for (const account of [a, b]) await fullJourney(account);
+      const match = async (level: string, config: Record<string, unknown>) => {
+        await ok(join(a, "friend", [level], undefined, config));
+        const made = (await ok(join(b, "friend", [level], undefined, config))).entries.find(entry => entry.match?.level === level);
+        expect(made?.state, level).toBe("matched");
+        return made!.match!;
+      };
+      const clear = async () => { for (const account of [a, b]) for (const entry of (await ok(me(account, "friend", now))).entries) await ok(leave(account, "friend", entry.entry_id, now)); };
+      for (const row of CHAPTERS) {
+        const made = await match(boardKey(row.adapter.key), now);
+        expect(await roomRules(a, made.room_id), made.level).toBe(BONKS[row.adapter.simulation_version]);
+        await clear();
+      }
+      for (const [first, then] of [[before, now], [now, before]]) {
+        const made = await match(RELAY, first), rules = await roomRules(a, made.room_id);
+        expect(rules).toBe(first === now ? BONKS[20] : undefined);
+        // As if the finish of the claim never landed and its lease ran out: the next try makes the same game.
+        await inQueue("friend", queue => { const inner = queue as unknown as Inner; rewind(queue, made.match_id); inner.putMatch({ ...inner.matches.get(made.match_id)!, tries: 1 }); });
+        expect((await ok(me(a, "friend", then))).entries).toEqual([expect.objectContaining({ state: "matched", match: expect.objectContaining({ room_id: made.room_id }) })]);
+        expect(await roomRules(b, made.room_id)).toBe(rules);
+        await clear();
+      }
+    });
+
+    it("are a duel's own, the same for both teams however the minimum moves after it is made", async () => {
+      for (const [first, then] of [[before, now], [now, before]]) {
+        const team = [await player(), await player(), await player(), await player()];
+        for (const account of team.slice(0, 3)) await ok(join(account, "duel", [RELAY], undefined, first));
+        const { duel_id, board } = (await ok(join(team[3], "duel", [RELAY], undefined, first))).entries[0].match!;
+        const duel = await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (_, state) =>
+          JSON.parse(state.storage.sql.exec<{ data: string }>("SELECT data FROM duels WHERE duel_id=?", duel_id).one().data) as Duel);
+        const rules = first === now ? BONKS[20] : undefined, key = CHAPTERS.find(row => boardKey(row.adapter.key) === RELAY)!.adapter.key;
+        expect(duel.simulation_version).toBe(rules);
+        const make = (id: string | null, extra: Any = {}) => call("/v2/rooms", "POST", team.find(account => account.player_id === id), { ...key, idempotency_key: crypto.randomUUID(), duel: { duel_id, board }, ...extra }, then);
+        const [one, two] = duel.sides.map(side => side!.members[0]);
+        // An app never picks a duel's rules.
+        if (rules === undefined) expect(await codeOf(make(one, { simulation_version: BONKS[20] }))).toBe("422 unsupported_simulation_version");
+        for (const [side, id] of [one, two].entries()) {
+          const room = await ok<{ room_id: string; invite_code: string; simulation_version?: number }>(make(id));
+          expect(room.simulation_version).toBe(rules);
+          const mate = team.find(account => account.player_id === duel.sides[side]!.members[1])!;
+          expect((await ok<{ simulation_version?: number }>(call("/v2/rooms/join", "POST", mate, { invite_code: room.invite_code, supported_simulation_versions: JOIN_VERSIONS }, then))).simulation_version).toBe(rules);
+        }
+      }
+    });
   });
 
   it("makes a full duel from a party and two players, the party on one side", async () => {

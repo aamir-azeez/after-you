@@ -221,19 +221,16 @@ var _solids: Array = []
 var _abilities: Dictionary = {}
 var _ability_worn: Dictionary = {}
 var _ability_uses: Array = []
-## Pips bonk (pip_contact.gd), all fixed at reset but the last five: whether this
-## level plays it, its narrow crossings and its slopes, the friend's turn's cuts
-## (walk_cuts), this turn's own, whether the pips still touch since their last bonk
-## (world state), whether they met this tick, whether the live pip is still
-## making room at the goal, and the friend's walk that met the live pip.
+## Pips bonk (pip_contact.gd), all fixed at reset but the last four: whether this
+## level plays it, its slopes, the friend's turn's cuts (walk_cuts), this turn's own,
+## whether the pips still touch since their last bonk (world state), whether they met
+## this tick, and the friend's walk that met the live pip.
 var _bonks := false
-var _narrow: Dictionary = {}
 var _slopes: Dictionary = {}
 var _friend_cuts: Dictionary = {}
 var _cuts: Dictionary = {}
 var _touching := false
 var _met := false
-var _parting := false
 var _friend_met := Vector2i.ZERO
 ## Quick chat (chat_lines.gd): whether this room records lines (every member's app reads them), and the live pip's lines this turn as [tick, id(, step)].
 var chat_enabled := false
@@ -330,12 +327,10 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_ball_runs = {}
 	_walk_dirs = {}
 	_bonks = PipContact.on(simulation_version)
-	_narrow = PipContact.narrow_routes(level) if _bonks else {}
 	_slopes = PipContact.slopes(level) if _bonks else {}
 	_friend_cuts = {}
 	_cuts = {}
 	_touching = false
-	_parting = false
 	tick = 0
 	finished = false
 	complete = false
@@ -405,7 +400,7 @@ func _tick(input: Dictionary = {}) -> void:
 		_fit_ball()
 	elif role == "b" and stage.goal_policy.kind == "ball_home": _check_ball_home()
 	# Open turns: the goal holds while both pips stand at it (open_turns.gd), a ball home goal with its ball in.
-	if role == "b" and _open_turns(): _objective = _at_goal(active_slot) and _at_goal(memory_slot) and _goal_filled() and not _parting
+	if role == "b" and _open_turns(): _objective = _at_goal(active_slot) and _at_goal(memory_slot) and _goal_filled()
 	tick += 1
 	# Only a hazard (_check_hazards) can have ended the turn before this point.
 	# Open turns finish the moment both pips are at the lit goal; the rest of the friend's replay is dropped.
@@ -482,7 +477,6 @@ func _move_bodies(frames: Dictionary) -> void:
 		elif _friend_met != Vector2i.ZERO: _give_way(_friend_met)
 	# A hop held toward a friend's stone keeps meeting them from a stone away.
 	if _touching and not _met and not PipContact.near(_players.p0, _players.p1, PipContact.PART_CM): _touching = false
-	_part_at_goal()
 
 func _overlapped() -> bool:
 	return PipContact.near(_players.p0, _players.p1, PipContact.BODY_CM) and PipContact.level_with(_players.p0, _players.p1, _slopes)
@@ -493,26 +487,14 @@ func _overlapped() -> bool:
 func _part_at_start() -> void:
 	if not _overlapped(): return
 	for slot: String in ["p1", "p0"]:
-		var spot := _clear_spot(slot, PipContact.PART_CM, false)
+		var spot := _clear_spot(slot, PipContact.PART_CM)
 		if spot.is_empty(): continue
 		_players[slot] = spot
 		return
 
-## Both pips at the goal finish side by side: a live pip its friend's replay walked into
-## there makes room on its own half first, the finish waiting those few ticks. Where the
-## goal has no clear spot left it stays, and the stage finishes as they stand.
-func _part_at_goal() -> void:
-	_parting = false
-	if role != "b" or not _overlapped() or not _at_goal(active_slot) or not _at_goal(memory_slot): return
-	var spot := _clear_spot(active_slot, PipContact.BODY_CM, true)
-	if spot.is_empty(): return
-	var here := PipContact.at(_players[active_slot])
-	_step_to(PipContact.at(spot))
-	_parting = _overlapped() and PipContact.at(_players[active_slot]) != here
-
 ## The nearest spot on `slot`'s own floor, `apart` cm from the other pip, that it can walk
-## straight to ({} for none), its own side of a goal first. `at_goal`: still at the goal.
-func _clear_spot(slot: String, apart: int, at_goal: bool) -> Dictionary:
+## straight to ({} for none), its own side of a goal first.
+func _clear_spot(slot: String, apart: int) -> Dictionary:
 	var here := PipContact.at(_players[slot])
 	var other := PipContact.at(_players[_other(slot)])
 	var side := 1 if slot == "p1" else -1
@@ -520,12 +502,11 @@ func _clear_spot(slot: String, apart: int, at_goal: bool) -> Dictionary:
 		for way: Vector2i in PipContact.WAYS:
 			var to := here + Vector2i(way.x * side, way.y) * reach / 16
 			if to.distance_squared_to(other) < apart * apart: continue
-			if at_goal and not _in_goal({"x": to.x, "z": to.y, "surface_id": _players[slot].surface_id}, slot): continue
-			var spot := _aside_at(slot, to, at_goal)
+			var spot := _aside_at(slot, to, false)
 			if spot.is_empty() or str(spot.surface_id) != str(_players[slot].surface_id): continue
 			var open := true
 			for step in range(PipContact.ASIDE_CM, reach, PipContact.ASIDE_CM):
-				if _aside_at(slot, here + (to - here) * step / reach, at_goal).is_empty():
+				if _aside_at(slot, here + (to - here) * step / reach, false).is_empty():
 					open = false
 					break
 			if open: return spot
@@ -607,27 +588,32 @@ func _bonk(how: String, slot: String) -> void:
 	_touching = true
 	_met = true
 
-## The friend's replay, walking `heading`, met the live pip: on a narrow crossing it
-## knocks it off, anywhere else the live pip steps aside.
+## The friend's replay, walking `heading`, met the live pip: along a place with no room
+## for two (PipContact.spans) it knocks it off, anywhere else the live pip steps aside.
 func _give_way(heading: Vector2i) -> void:
 	var you: Dictionary = _players[active_slot]
-	var surface := str(you.surface_id)
 	if you.has("hop") or not HopPath.row_at(_hop_cache, int(you.x), int(you.z)).is_empty(): return
-	if _narrow.has(surface) and not _rides(surface):
-		var axis := int(_narrow[surface])
-		if str(_players[memory_slot].surface_id) == surface or absi(heading[axis]) >= absi(heading[1 - axis]): _knock_off(heading)
-		return
-	_bonk("aside", active_slot)
-	_step_aside(heading)
+	var narrow := false
+	if not _rides(str(you.surface_id)):
+		var spans := PipContact.spans(level, _routes, you, active_slot)
+		for across in range(2):
+			if not PipContact.is_narrow(spans[across]): continue
+			narrow = true
+			if absi(heading[1 - across]) >= absi(heading[across]):
+				_knock_off(heading)
+				return
+	# Its friend comes from the side of a narrow place: there is room along it, or none at all.
+	if not _step_aside(heading) and narrow and str(_players[memory_slot].surface_id) == str(you.surface_id): _knock_off(heading)
+	else: _bonk("aside", active_slot)
 
-## The live pip, met by its friend walking `heading`, loses its place on a stone or a
-## narrow crossing: it steps back onto the bank it still touches, else it falls or
-## drowns as when the crossing goes from under it. The record's "bonked" is the
-## point (cm) past the crossing's side it goes over, for the screen.
+## The live pip, met by its friend walking `heading`, loses its place on a stone or
+## where the floor is narrow: it steps back onto the bank it still touches, else it falls
+## or drowns as when a crossing goes from under it. The record's "bonked" is the point
+## (cm) past the floor's side it goes over, for the screen.
 func _knock_off(heading: Vector2i) -> void:
 	_bonk("off", active_slot)
 	var you: Dictionary = _players[active_slot]
-	var bank := _footing_near(you, active_slot, _navigation_cells(), {})
+	var bank := _bank_near(you)
 	if not bank.is_empty():
 		_players[active_slot] = bank
 		_events.append("stepped_back:" + active_slot)
@@ -635,28 +621,35 @@ func _knock_off(heading: Vector2i) -> void:
 	_lose_footing(active_slot, str(you.surface_id))
 	_drowned["bonked"] = _over_side(you, heading)
 
-## Where a pip knocked off `you`'s crossing goes over: past the side nearer to it
-## (the one its friend's `heading` leans to when it stands in the middle), or past
-## the other where that side has ground beside it.
+## The bank `you`, knocked off its floor, steps back onto: off a crossing, the nearest
+## island it touches; off a narrow island, another one with room for two.
+func _bank_near(you: Dictionary) -> Dictionary:
+	if _routes.has(str(you.surface_id)): return _footing_near(you, active_slot, _navigation_cells(), {})
+	for offset: Vector2i in Navigation.offsets_by_distance(FOOTING_REACH):
+		var spot := Navigation.at(level, {}, _mechanisms.levers, you, int(you.x) + offset.x, int(you.z) + offset.y, active_slot, PLAYER_RADIUS, false, _navigation_cells())
+		if spot.is_empty() or str(spot.surface_id) == str(you.surface_id) or _in_solid(spot): continue
+		if not PipContact.spans(level, _routes, spot, active_slot).any(PipContact.is_narrow): return spot
+	return {}
+
+## Where a pip knocked off where `you` stands goes over: past the side nearer to it (the
+## one its friend's `heading` leans to when it stands in the middle), or past the other
+## where that side has ground beside it.
 func _over_side(you: Dictionary, heading: Vector2i) -> Array:
 	var at := PipContact.at(you)
-	var surface := str(you.surface_id)
-	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
-		if str(route.id) != surface: continue
-		var side := 1 - PipContact.run_axis(route)
-		var low := int(route.rect_cm[side]) - PipContact.SHOULDER_CM
-		var high := int(route.rect_cm[side + 2]) + PipContact.SHOULDER_CM
-		var nearer := 2 * at[side] - low - high
-		var ways := [low, high] if (nearer if nearer != 0 else heading[side]) < 0 else [high, low]
-		for way: int in ways:
-			var over := at
-			over[side] = way
-			if way == ways[1] or Navigation.at(level, _routes, _mechanisms.levers, you, over.x, over.y, active_slot, PLAYER_RADIUS, true, _navigation_cells()).is_empty(): return [over.x, over.y]
+	var spans := PipContact.spans(level, _routes, you, active_slot)
+	var side := 0 if spans[0].y - spans[0].x < spans[1].y - spans[1].x else 1
+	var low := spans[side].x - PipContact.SHOULDER_CM
+	var high := spans[side].y + PipContact.SHOULDER_CM
+	var nearer := 2 * at[side] - low - high
+	var ways := [low, high] if (nearer if nearer != 0 else heading[side]) < 0 else [high, low]
+	for way: int in ways:
+		at[side] = way
+		if Navigation.at(level, _routes, _mechanisms.levers, you, at.x, at.y, active_slot, PLAYER_RADIUS, true, _navigation_cells()).is_empty(): break
 	return [at.x, at.y]
 
 ## The live pip steps out of its friend's way: to the side it is already on when it
-## can stand clear there, else to the other; where neither is free it stays.
-func _step_aside(heading: Vector2i) -> void:
+## can stand clear there, else to the other; where neither is free it stays (false).
+func _step_aside(heading: Vector2i) -> bool:
 	var friend := PipContact.at(_players[memory_slot])
 	var here := PipContact.at(_players[active_slot])
 	var aside := PipContact.across(friend, heading, here)
@@ -664,8 +657,9 @@ func _step_aside(heading: Vector2i) -> void:
 	var step := PipContact.clear_step(heading, aside, side)
 	if _aside_at(active_slot, here + step).is_empty():
 		step = PipContact.clear_step(heading, aside, -side)
-		if _aside_at(active_slot, here + step).is_empty(): return
+		if _aside_at(active_slot, here + step).is_empty(): return false
 	_step_to(here + step)
+	return true
 
 ## Moves the live pip toward `to` as far as one tick gives way (ASIDE_CM).
 func _step_to(to: Vector2i) -> void:
