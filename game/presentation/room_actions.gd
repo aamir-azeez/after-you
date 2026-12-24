@@ -173,7 +173,7 @@ const LAYOUT := {
 		"last": ["start_over"],
 	},
 	"complete": {
-		"turn": ["hard_again", "ending", "redo_self", "replays", "local_replays", "leaderboard", "new_room", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
+		"turn": ["hard_again", "ending", "redo_self", "replays", "local_replays", "new_room", "leaderboard", "add_friend", "friend_requested", "safety", "photo", "start_over", "back"],
 	},
 }
 

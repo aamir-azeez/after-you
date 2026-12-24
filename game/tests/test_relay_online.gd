@@ -657,6 +657,7 @@ func _real_ui_flow() -> void:
 	DuelsClient._public_rooms[ROOM] = true
 	await _check_board_button(app,preview,"public room")
 	DuelsClient._public_rooms.erase(ROOM)
+	_check_hard_card_order(preview)
 	preview._show_completed()
 	# Replays on the finished room plays it, even when a focus-out never got its focus-in (a popup over the end card).
 	var replays_button := _button_named(preview,"Replays")
@@ -749,12 +750,44 @@ func _check_board_button(app: Node, preview: Node, context: String) -> void:
 		preview._show_completed()
 		await process_frame
 		_check(is_instance_valid(board) and _boards(preview).size() == 1,"The board stays while the card under it redraws: "+context)
+		var viewport: Viewport = preview.get_viewport()
+		preview._process(0.0)
+		_check(viewport.disable_3d,"The world behind the board is not drawn: "+context)
 		preview._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
 		await process_frame
+		preview._process(0.0)
+		_check(not viewport.disable_3d,"It draws again once the board closes: "+context)
 		_check(_boards(preview).is_empty() and preview.mode == "complete" and app.relay_child == preview and _button_named(preview,PlayerCopy.LEADERBOARDS) != null,"Back returns to the same finish card: "+context)
+	# Escape (desktop) closes the board alone.
+	button = _button_named(preview,PlayerCopy.LEADERBOARDS)
+	button.pressed.emit()
+	await process_frame
+	var escape := InputEventKey.new()
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	preview.get_viewport().push_input(escape)
+	await process_frame
+	_check(_boards(preview).is_empty() and app.relay_child == preview and preview.mode == "complete","Escape closes the board and keeps the room: "+context)
 	app.relay_session.capabilities = capabilities
 	Connectivity.use_shared(null)
 	OfflineHold.say_default = say
+
+## A finished Hard room's own card: New room keeps its place and Leaderboards follows it.
+func _check_hard_card_order(preview: Node) -> void:
+	var run: RefCounted = preview.hard
+	preview.hard = HardCardRun.new()
+	preview.hard.together = true
+	preview.hard.session = preview.online_session
+	preview._show_completed()
+	var texts := _visible_buttons(preview).map(func(button: Button): return button.text)
+	_check(preview.overlay.find_children("*","Label",true,false).any(func(label: Label): return label.text == PlayerCopy.HARD_COMPLETE_TITLE),"The Hard end card is drawn: %s" % [texts])
+	_check(texts.has("New room") and texts.find(PlayerCopy.LEADERBOARDS) > texts.find("New room"),"Leaderboards comes after New room: %s" % [texts])
+	preview.hard = run
+
+class HardCardRun:
+	extends "res://services/hard_run.gd"
+	func active() -> bool: return true
+	func complete_together() -> void: pass
 
 func _boards(preview: Node) -> Array:
 	return preview.get_children().filter(func(child: Node) -> bool: return child.get_script() == LeaderboardScreen and not child.is_queued_for_deletion())

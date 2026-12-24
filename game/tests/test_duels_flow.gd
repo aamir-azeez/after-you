@@ -9,6 +9,8 @@ const Flow = preload("res://presentation/duels/duels_flow.gd")
 const Client = preload("res://services/duels_client.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Connectivity = preload("res://services/connectivity.gd")
+const Runs = preload("res://services/leaderboard_runs.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const LogWatch = preload("res://tests/log_watch.gd")
 const Clock = preload("res://services/refresh_schedule.gd")
@@ -204,7 +206,14 @@ class FakeBoard extends CanvasLayer:
 ## A finished duel's result offers its level's board, and Back leaves the board before the page.
 func _result_board(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	main.friends_flow = FakeBoards.new()
-	var won := Client.valid_view(_view({"finished": true}, "decided"))
+	# A chapter changed since its board opened ranks under a hashed board id, which is no chapter key.
+	var chapter := Runs.chapter_of(BOARD)
+	var known := Registry.descriptor(chapter)
+	Runs._opened = {"%s@%d" % [known.level_id, int(known.level_version)]: "0000000000000000"}
+	var hashed := Runs.board_key(chapter)
+	var raw := _view({"finished": true}, "decided")
+	raw.board = hashed
+	var won := Client.valid_view(raw)
 	won.result = {"outcome": "won", "reason": "faster", "margin_ticks": 30}
 	flow.open()
 	await _frames(2)
@@ -216,13 +225,31 @@ func _result_board(main: FakeMain, api: FakeApi, flow: Node) -> void:
 	if button != null:
 		button.pressed.emit()
 		var asked: Array = main.friends_flow.asked
-		_check(asked.size() == 1 and asked[0][0] == page and asked[0][1] == won.chapter, "over the result, on the duel's level: %s" % [asked])
+		_check(asked.size() == 1 and asked[0][0] == page and hashed != chapter and asked[0][1] == chapter, "over the result, on the duel's level: %s from %s" % [asked, hashed])
 		page.go_back()
 		await _frames(2)
 		_check(is_instance_valid(page) and page.alive() and not is_instance_valid(main.friends_flow.board), "Back leaves the board and keeps the result")
 		page.go_back()
 		await _frames(2)
 		_check(not is_instance_valid(page), "the next Back leaves the result")
+	Runs._opened = {}
+	# Offline, a tap on the greyed button says why.
+	var connection := Connectivity.new()
+	Connectivity.use_shared(connection)
+	connection.force(false)
+	flow._open_result(won)
+	await _frames(3)
+	var held := flow.screen._overlay.root.find_child("DuelResultLeaderboard", true, false) as Button
+	main.toasts.clear()
+	for pressed: bool in [true, false]:
+		var tap := InputEventMouseButton.new()
+		tap.button_index = MOUSE_BUTTON_LEFT
+		tap.pressed = pressed
+		tap.position = held.size / 2.0
+		held.gui_input.emit(tap)
+	await _frames(2)
+	_check(held.disabled and main.toasts.has(PlayerCopy.OFFLINE_NEEDS_CONNECTION), "offline the tap says why: %s" % [main.toasts])
+	Connectivity.use_shared(null)
 	flow.close()
 	await _frames(2)
 

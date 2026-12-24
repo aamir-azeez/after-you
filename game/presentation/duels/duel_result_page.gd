@@ -79,7 +79,7 @@ func header_action() -> Control:
 	return button
 
 func _open_board() -> void:
-	var page: Node = view_board.call(str(view.get("chapter", ""))) if view_board.is_valid() else null
+	var page: Node = view_board.call(_picture_key()) if view_board.is_valid() else null
 	if page != null: _board_page = page
 
 func go_back() -> void:

@@ -3528,6 +3528,10 @@ func _open_leaderboard() -> void:
 	var page: CanvasLayer = people_flow.open_leaderboard_over(self, chapter_key)
 	if page != null: _board_page = page
 
+## Whether the end card's leaderboard is open.
+func _board_up() -> bool:
+	return is_instance_valid(_board_page) and not _board_page.is_queued_for_deletion()
+
 func _track_leaderboard_button(button: Button) -> void:
 	OfflineHold.hold(button)
 
@@ -3752,6 +3756,10 @@ func _exit_tree() -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if is_instance_valid(_redo_screen): return
 	if event is InputEventKey and event.pressed and not event.echo:
+		# Over the leaderboard Escape goes back in it, and no other key reaches the room.
+		if _board_up():
+			if event.physical_keycode == KEY_ESCAPE: _board_page.go_back()
+			return
 		if event.physical_keycode == KEY_SPACE and mode == "play":
 			_request_action()
 		elif event.physical_keycode == KEY_ESCAPE:
@@ -3809,12 +3817,12 @@ func completion_counting() -> bool:
 	return mode == "bloom" and not backgrounded and not memory_wait.ring_pending() and not (_completion_is_replay and not _replay_ready())
 
 
-## Safety and Redo requests are opaque full-screen layers: the world behind
+## Safety, Redo requests and the leaderboard are opaque full-screen layers: the world behind
 ## them is not drawn. The 3D pass comes back when they close or this leaves.
 var _world_covered := false
 
 func _service_world_cover() -> void:
-	var covered := is_instance_valid(_redo_screen)
+	var covered := is_instance_valid(_redo_screen) or _board_up()
 	if covered == _world_covered: return
 	_world_covered = covered
 	get_viewport().disable_3d = covered
@@ -3868,7 +3876,7 @@ func _notification(what: int) -> void:
 			soundscape.set_backgrounded(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:
 		# Back over the leaderboard goes back in it, never in the room under it.
-		if is_instance_valid(_board_page) and not _board_page.is_queued_for_deletion():
+		if _board_up():
 			if what == NOTIFICATION_WM_GO_BACK_REQUEST: _board_page.go_back()
 			return
 		# Back over a leaderboard celebration closes it, never the room under it.
