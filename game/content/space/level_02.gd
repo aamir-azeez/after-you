@@ -306,7 +306,7 @@ static var DATA := Kit.dressing({
 			{"kind": "02_door", "at": [-560, 110], "surface": "yard", "rot": 20},
 			{"kind": "02_spoon", "at": [-420, 190], "surface": "yard"},
 			{"kind": "02_hammer", "at": [-330, 300], "surface": "yard", "rot": 15},
-			{"kind": "02_sofa", "at": [-220, 422], "surface": "yard", "rot": -8},
+			{"kind": "02_sofa", "at": [-220, 415], "surface": "yard", "rot": -8},
 			{"kind": "bush", "at": [370, 430], "surface": "yard", "size": 0.9},
 			{"kind": "02_pickle_wardrobe", "at": [650, -240], "surface": "balcony"},
 			{"kind": "02_drawers", "at": [765, -255], "surface": "balcony", "rot": -6},
