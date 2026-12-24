@@ -1,0 +1,56 @@
+{
+ "head_color": "9fc283",
+ "height_m": 0.9,
+ "clips": {
+  "idle": {
+   "length": 3.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": [
+    1.0
+   ]
+  },
+  "talk": {
+   "length": 2.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": [
+    1.0
+   ]
+  },
+  "walk": {
+   "length": 1.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": [
+    1.0
+   ]
+  },
+  "wave": {
+   "length": 1.5,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  }
+ }
+}

@@ -1,8 +1,9 @@
 extends SceneTree
-## The film parts of an ending (services/ending_scene.gd "actor", "hurrah", "talk" and "film"), in Pip School's own world, which
-## has a character standing in it: each step at its start, its middle, its end and skipped; what it refuses; a thing handed from a
+## The film parts of an ending (services/ending_scene.gd "actor", "hurrah", "talk" and "film"), in First Steps' world with a
+## stand-in character (code-built, stand_in.json beside it) standing in it: each step at its start, its middle, its end and skipped; what it refuses; a thing handed from a
 ## character to a pip; the hurrah the same on a scene's clock and in play, with every hat and back item; a talk the scene
-## waits for, with a stand-in for the talk player; and a film played over a talk or as a level opens, that leaves all as it was.
+## waits for, with a stand-in for the talk player; a film played
+## over a talk or as a level opens, that leaves all as it was; and the goal's sign put away until the last of them is over.
 const EndingScene = preload("res://services/ending_scene.gd")
 const EndingPlayer = preload("res://presentation/ending_player.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
@@ -15,12 +16,15 @@ const Cosmetics = preload("res://services/cosmetic_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
-const KEY := "pip-school@1"
+const Talker = preload("res://presentation/kit/talker.gd")
+const KEY := "first-steps@2"
+## The stand-in, as a character's id (kit/talker.gd path()).
+const STAND_IN := "../../tests/fixtures/stand_in"
 const FRAME := 1.0 / 30.0
 const CAST := {"holds": "", "fallback": "p0"}
 const PROPS := {
-	"elder": {"shape": "placed", "talker": "elder"},
-	"guest": {"shape": "actor", "character": "elder", "at": [2, 0, 0], "rot": [0, 90, 0], "shown": false},
+	"keeper": {"shape": "placed", "talker": STAND_IN},
+	"guest": {"shape": "actor", "character": STAND_IN, "at": [2, 0, 0], "rot": [0, 90, 0], "shown": false},
 	"book": {"shape": "item", "style": "pipsport", "at": [0, 0.4, 1]},
 }
 const HURRAH := {"cast": CAST, "bars": false, "props": PROPS, "steps": [{"do": "hurrah", "who": "carrier", "item": "book", "for": 1.6}, {"do": "wait", "time": 2.0}]}
@@ -91,6 +95,7 @@ func _run() -> void:
 	root.size = Vector2i(1280, 720)
 	directory = "user://film-parts-%s" % Crypto.new().generate_random_bytes(8).hex_encode()
 	DirAccess.make_dir_recursive_absolute(directory)
+	var body := _stand_in()
 	_refusals()
 	_paths()
 	_hands()
@@ -103,6 +108,7 @@ func _run() -> void:
 	_talks(setup)
 	await _flows(setup)
 	await _films(setup)
+	_signs(setup)
 	for filename: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
 	DirAccess.remove_absolute(directory)
 	print("FILM PARTS: %d checks, %d failures" % [checks, failures])
@@ -119,13 +125,13 @@ func _data(steps: Array, more: Dictionary = {}) -> Dictionary:
 
 func _at() -> Dictionary:
 	return {"carrier": Vector3(1, 0, 0), "other": Vector3(-1, 0, 0), "origin": Vector3(10, 0, 0), "camera": Vector3.ZERO, "camera_size": 12.0,
-		"stands": {"elder": {"at": Vector3(12, 0.5, 3), "yaw": PI / 2.0}}}
+		"stands": {"keeper": {"at": Vector3(12, 0.5, 3), "yaw": PI / 2.0}}}
 
 func _refusals() -> void:
 	for steps: Array in [
-		[{"do": "actor", "id": "book", "to": [0, 0, 0]}], [{"do": "actor", "id": "nobody"}], [{"do": "actor", "id": "elder", "gait": "swim"}],
-		[{"do": "actor", "id": "elder", "path": [[0, 0]]}], [{"do": "actor", "id": "elder", "speed": 0}], [{"do": "actor", "id": "elder", "toward": "door"}],
-		[{"do": "hurrah"}], [{"do": "lick"}], [{"do": "lick", "who": "both"}], [{"do": "hurrah", "who": "elder"}], [{"do": "hurrah", "who": "both", "item": "book"}], [{"do": "hurrah", "who": "other", "item": "hat"}],
+		[{"do": "actor", "id": "book", "to": [0, 0, 0]}], [{"do": "actor", "id": "nobody"}], [{"do": "actor", "id": "keeper", "gait": "swim"}],
+		[{"do": "actor", "id": "keeper", "path": [[0, 0]]}], [{"do": "actor", "id": "keeper", "speed": 0}], [{"do": "actor", "id": "keeper", "toward": "door"}],
+		[{"do": "hurrah"}], [{"do": "lick"}], [{"do": "lick", "who": "both"}], [{"do": "hurrah", "who": "keeper"}], [{"do": "hurrah", "who": "both", "item": "book"}], [{"do": "hurrah", "who": "other", "item": "hat"}],
 		[{"do": "talk"}], [{"do": "prop", "id": "book", "follow": "nobody"}],
 	]: _check(not EndingScene.check(_data(steps + [{"do": "wait", "time": 1.0}])).is_empty(), "Refused: %s" % str(steps[0]))
 	_check(not EndingScene.check(_data([{"do": "wait", "time": 1.0}], {"props": {"a": {"shape": "actor", "character": "nobody"}}})).is_empty(), "A character needs its model")
@@ -136,20 +142,20 @@ func _refusals() -> void:
 
 ## The timeline alone: a character goes along its path in the scene's metres, at its gait's pace, facing where it goes.
 func _paths() -> void:
-	var run := {"do": "actor", "id": "elder", "path": [[2, 0.5, 5], [4, 0.5, 5]], "gait": "run", "clip": "wave", "for": 1.0, "toward": [4, 0.5, 9]}
+	var run := {"do": "actor", "id": "keeper", "path": [[2, 0.5, 5], [4, 0.5, 5]], "gait": "run", "clip": "wave", "for": 1.0, "toward": [4, 0.5, 9]}
 	var film := EndingScene.compile(_data([run, {"do": "mark", "id": "there"}]), _at())
 	var pace: float = EndingScene.GAITS.run.speed
 	_check(is_equal_approx(film.marks.there, 4.0 / pace), "It takes as long as the way takes")
-	_check(EndingScene.stands_at(film, "elder", 0.0).is_equal_approx(Vector3(12, 0.5, 3)), "It sets off from where it stands")
-	_check(EndingScene.stands_at(film, "elder", 1.0 / pace).is_equal_approx(Vector3(12, 0.5, 4)), "A metre on after a metre's time")
-	_check(EndingScene.stands_at(film, "elder", 3.0 / pace).is_equal_approx(Vector3(13, 0.5, 5)), "Then along the next leg")
-	_check(EndingScene.stands_at(film, "elder", film.duration).is_equal_approx(Vector3(14, 0.5, 5)), "And there at the end")
-	var prop: Dictionary = film.props.elder
+	_check(EndingScene.stands_at(film, "keeper", 0.0).is_equal_approx(Vector3(12, 0.5, 3)), "It sets off from where it stands")
+	_check(EndingScene.stands_at(film, "keeper", 1.0 / pace).is_equal_approx(Vector3(12, 0.5, 4)), "A metre on after a metre's time")
+	_check(EndingScene.stands_at(film, "keeper", 3.0 / pace).is_equal_approx(Vector3(13, 0.5, 5)), "Then along the next leg")
+	_check(EndingScene.stands_at(film, "keeper", film.duration).is_equal_approx(Vector3(14, 0.5, 5)), "And there at the end")
+	var prop: Dictionary = film.props.keeper
 	for row: Array in [[0.0, PI / 2.0], [1.0 / pace, 0.0], [3.5 / pace, PI / 2.0], [film.duration, 0.0]]:
 		_check(absf(angle_difference(EndingScene._faces(prop, row[0]), row[1])) < 0.02, "At %.2f s it faces %.2f, not %.2f" % [row[0], row[1], EndingScene._faces(prop, row[0])])
-	_check(EndingScene.state(film, 1.0).props.elder.act.clips == ["run", "walk"] and EndingScene.state(film, film.marks.there + 0.5).props.elder.act.clips == ["wave"] and EndingScene.state(film, film.duration).props.elder.act == null, "It runs, waves there, and is done")
-	var climb := EndingScene.compile(_data([{"do": "actor", "id": "elder", "to": [2, 2.5, 3], "gait": "climb"}]), _at())
-	_check(is_zero_approx(EndingScene._yaw(climb.props.elder, climb.duration)), "Straight up it keeps facing the ladder")
+	_check(EndingScene.state(film, 1.0).props.keeper.act.clips == ["run", "walk"] and EndingScene.state(film, film.marks.there + 0.5).props.keeper.act.clips == ["wave"] and EndingScene.state(film, film.duration).props.keeper.act == null, "It runs, waves there, and is done")
+	var climb := EndingScene.compile(_data([{"do": "actor", "id": "keeper", "to": [2, 2.5, 3], "gait": "climb"}]), _at())
+	_check(is_zero_approx(EndingScene._yaw(climb.props.keeper, climb.duration)), "Straight up it keeps facing the ladder")
 	var come := EndingScene.compile(_data([{"do": "actor", "id": "guest", "arrive": true, "to": [4, 0, 0]}, {"do": "wait", "time": 1.0}, {"do": "actor", "id": "guest", "to": [2, 0, 0], "leave": true, "together": true}, {"do": "wait", "time": 3.0}]), _at())
 	var first: Dictionary = EndingScene.state(come, 0.0).props.guest
 	var last: Dictionary = EndingScene.state(come, come.duration).props.guest
@@ -157,8 +163,8 @@ func _paths() -> void:
 
 ## A thing changes hands: with the character, over to the pip in a curve, and never a jump on the way.
 func _hands() -> void:
-	var data := _data([{"do": "prop", "id": "book", "follow": "elder", "hold": [0, 0.5, 0.3]}, {"do": "actor", "id": "elder", "to": [2, 0.5, 5]}, {"do": "mark", "id": "give"},
-		{"do": "prop", "id": "book", "follow": "carrier", "time": 0.6, "arc": 0.2}, {"do": "wait", "time": 1.0}, {"do": "actor", "id": "elder", "toward": [9, 0, 5]}, {"do": "wait", "time": 1.0}])
+	var data := _data([{"do": "prop", "id": "book", "follow": "keeper", "hold": [0, 0.5, 0.3]}, {"do": "actor", "id": "keeper", "to": [2, 0.5, 5]}, {"do": "mark", "id": "give"},
+		{"do": "prop", "id": "book", "follow": "carrier", "time": 0.6, "arc": 0.2}, {"do": "wait", "time": 1.0}, {"do": "actor", "id": "keeper", "toward": [9, 0, 5]}, {"do": "wait", "time": 1.0}])
 	_check(EndingScene.check(data).is_empty(), "A character may hold a thing")
 	var film := EndingScene.compile(data, _at())
 	var give: float = film.marks.give
@@ -174,20 +180,48 @@ func _hands() -> void:
 	var turned := float(EndingScene.state(film, give + 0.8).props.book.spin)
 	_check(absf(turned) > 1.0 and is_equal_approx(turned, float(EndingScene.state(film, film.duration).props.book.spin)), "It turned with the character while that one had it, and not after")
 
+## A character with the parts and clips a scene asks for, under the path its model would have. Held while the test runs.
+func _stand_in() -> PackedScene:
+	var body := Node3D.new()
+	var spots := {"Head": Vector3(0, 0.6, 0), "EyeL": Vector3(-0.06, 0.62, 0.2), "EyeR": Vector3(0.06, 0.62, 0.2), "Stick": Vector3(0.3, 0.3, 0)}
+	for part: String in spots:
+		var mesh := MeshInstance3D.new()
+		mesh.name = part
+		mesh.mesh = SphereMesh.new()
+		mesh.position = spots[part]
+		body.add_child(mesh)
+		mesh.owner = body
+	var clips := AnimationLibrary.new()
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Talker.FOLDER + STAND_IN + ".json"))
+	for clip: String in info.clips:
+		var motion := Animation.new()
+		motion.length = float(info.clips[clip].length)
+		clips.add_animation(clip, motion)
+	var player := AnimationPlayer.new()
+	player.add_animation_library("", clips)
+	body.add_child(player)
+	player.owner = body
+	var packed := PackedScene.new()
+	packed.pack(body)
+	body.free()
+	packed.take_over_path(Talker.path(STAND_IN).simplify_path())
+	return packed
+
 func _world() -> Dictionary:
 	var level := Registry.definition(KEY)
 	var world: Node3D = Registry.world_script(KEY).new()
 	root.add_child(world)
 	world.load_level(level)
 	var stage: Dictionary = level.stages[0]
+	world.dressing = world.dressing.merged({"talkers": {STAND_IN: {"*": {"at": [150, 100], "yaw": 30}}}}, true)
 	world.show_stage(stage)
 	var checkpoint := Catalog.initial_checkpoint(level)
 	world.present_history(checkpoint)
 	var sim := Simulation.new()
-	_check(sim.reset(level, str(stage.id), checkpoint), "Pip School's first stage starts for the films' world")
+	_check(sim.reset(level, str(stage.id), checkpoint), "The level's first stage starts for the films' world")
 	world.present(sim.snapshot(), true)
 	world.set_process(false)
-	_check(world.talkers.has("elder"), "Elder Cane stands in it")
+	_check(world.talkers.has(STAND_IN), "The character stands in it")
 	return {"world": world, "sim": sim}
 
 func _player(setup: Dictionary, data: Dictionary, reduced := false, overlay: Control = null) -> Node:
@@ -216,14 +250,14 @@ func _play_to(player: Node, t: float, step: float = FRAME) -> void:
 
 ## In the world: walked there or skipped there, everyone is in the same place, facing the same way.
 func _actors(setup: Dictionary) -> void:
-	var elder: Node3D = setup.world.talkers.elder
-	var stood := elder.transform
+	var keeper: Node3D = setup.world.talkers[STAND_IN]
+	var stood := keeper.transform
 	var data := _data([
 		{"do": "walk", "who": "other", "to": [1.0, 0, 1.0], "together": true},
 		{"do": "actor", "id": "guest", "arrive": true, "path": [[2, 0, 1], [3, 0, 1]], "together": true},
-		{"do": "actor", "id": "elder", "to": [1.5, 0, 0.5], "parts": {"Cane": false}},
+		{"do": "actor", "id": "keeper", "to": [1.5, 0, 0.5], "parts": {"Stick": false}},
 		{"do": "actor", "id": "guest", "to": [2, 0, 0], "gait": "run", "leave": true},
-		{"do": "actor", "id": "elder", "clip": "wave", "for": 1.0, "toward": "carrier"},
+		{"do": "actor", "id": "keeper", "clip": "wave", "for": 1.0, "toward": "carrier"},
 		{"do": "wait", "time": 1.2},
 	])
 	for reduced: bool in [false, true]:
@@ -235,17 +269,17 @@ func _actors(setup: Dictionary) -> void:
 			var length: float = player.duration()
 			if step > 0.0:
 				_play_to(player, length * 0.4, step)
-				_check(guest.visible and elder._clip == "walk", "Elder walks and the guest is here (%s)" % elder._clip)
+				_check(guest.visible and keeper._clip == "walk", "The keeper walks and the guest is here (%s)" % keeper._clip)
 				_play_to(player, length - 0.0002, step)
 			player.t = length
 			player._turned.clear()
 			player._apply(EndingScene.state(player.compiled, length), 0.0 if step == 0.0 else 0.0001, step == 0.0)
 			ends.append(_seen(setup, player))
-			_check(not elder.find_child("Cane", true, false).visible and elder._clip == "idle", "His cane is put away and he stands still at the end")
-			elder.show_parts({"Cane": true})
+			_check(not keeper.find_child("Stick", true, false).visible and keeper._clip == "idle", "Its stick is put away and it stands still at the end")
+			keeper.show_parts({"Stick": true})
 			_check(not guest.visible, "The guest has left")
 			_done(setup, player)
-			_check(setup.world.talkers.size() == 1 and elder.position.is_equal_approx(stood.origin) and elder.visible, "Elder is back where the level has him, and nobody else")
+			_check(setup.world.talkers.size() == 1 and keeper.position.is_equal_approx(stood.origin) and keeper.visible, "The keeper is back where the level has it, and nobody else")
 		_check(ends[0] == ends[1] and ends[0] == ends[2], "The last frame is one frame, however it is reached: %s" % str(ends))
 
 func _hurrah(setup: Dictionary) -> void:
@@ -445,7 +479,7 @@ func _flows(setup: Dictionary) -> void:
 	_check(host.level_talk.asked.size() == 2 and flow._player.holding(), "Played again it goes to the jump without the talk")
 	flow._player.answer()
 	_pass_time(flow, 1.0)
-	_check(over.size() == 1 and flow.seen.seen("pip-school"), "Then it is watched")
+	_check(over.size() == 1 and flow.seen.seen(KEY.get_slice("@", 0)), "Then it is watched")
 	flow.play(func() -> void: pass)
 	_pass_time(flow, 0.2)
 	_check(host.level_talk.asked == ["desk", "closing", "desk"], "Watched once more, it has its talk")
@@ -459,7 +493,7 @@ func _films(setup: Dictionary) -> void:
 	var host := _host(setup)
 	host.chapter = {"opening": "wave"}
 	var flow := _flow(host)
-	flow.films.wave = _data([{"do": "camera", "who": "other", "size": 3.0, "time": 0.4}, {"do": "actor", "id": "elder", "clip": "wave", "for": 0.8}, {"do": "wait", "time": 0.8}], {"film": true})
+	flow.films.wave = _data([{"do": "camera", "who": "other", "size": 3.0, "time": 0.4}, {"do": "actor", "id": "keeper", "clip": "wave", "for": 0.8}, {"do": "wait", "time": 0.8}], {"film": true})
 	_check(EndingScene.check(flow.films.wave).is_empty(), "The film is a good one: %s" % EndingScene.check(flow.films.wave))
 	var card := Control.new()
 	host.overlay.add_child(card)
@@ -499,3 +533,14 @@ func _films(setup: Dictionary) -> void:
 	camera.current = true
 	await process_frame
 	_free_host(host)
+
+## The goal's sign is away from the first scene or talk that asks until the last is done.
+func _signs(setup: Dictionary) -> void:
+	var world: Node3D = setup.world
+	world.show_stage(Registry.definition(KEY).stages[-1])
+	var sign: Node3D = world._goal_piece.needs.sign_root
+	var shown: Array = [sign.visible]
+	for quiet: bool in [true, true, false, false]:
+		world.set_ending_quiet(quiet)
+		shown.append(sign.visible)
+	_check(shown == [true, false, false, false, true], "A film inside a talk keeps the sign away till the talk is over: %s" % str(shown))
