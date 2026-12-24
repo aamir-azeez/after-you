@@ -150,8 +150,10 @@ var _missing_turns: Array = []
 ## The last room, draft or recording checked here failed only because a turn in
 ## it was made before its level changed (two_pair_proof.gd "outdated").
 var _before_update := false
-## What the player is told once after an unfinished turn here was dropped (take_note).
-var _note := ""
+## What the player is told once for each room an unfinished turn was dropped
+## from, by room id (take_note). Kept until it is told: opening a room binds it
+## more than once.
+var _notes: Dictionary = {}
 ## Keeps a copy of a room's file before anything old leaves it: func(scope) ->
 ## bool (relay_online_store.gd keep_scope). Nothing is written over such a room
 ## until its copy is confirmed, so without this it is only read.
@@ -224,6 +226,7 @@ func invalidate_identity() -> void:
 	finish_live_draft_save()
 	_clear_chapter()
 	_retire_live()
+	_notes = {}
 	_last_refresh_result = {}
 	_generation += 1
 	_busy = 0
@@ -287,7 +290,6 @@ func bind_room(room_id: String) -> bool:
 	_gone = _gone and keep_remote_hold
 	_remote_hold = keep_remote_hold
 	_before_update = false
-	_note = ""
 	_old_room_unkept = false
 	var loaded: Variant = _load.call(_scope)
 	if not loaded is Dictionary or not loaded.get("ok", false):
@@ -304,9 +306,6 @@ func bind_room(room_id: String) -> bool:
 		if not value.is_empty():
 			_state = value.duplicate(true)
 			_sync_chapter()
-			# The old turns leave the file at once, so the player hears of it once.
-			# A failure here loses nothing: the next save tries again.
-			if _old_room_unkept and keep_old_room.is_valid(): _persist(_state)
 	_clear_error()
 	return true
 
@@ -318,17 +317,30 @@ func bind_room(room_id: String) -> bool:
 func _without_outdated(value: Dictionary) -> Variant:
 	if not value.snapshot.is_empty() and not _valid_snapshot(value.snapshot): return {} if _before_update else null
 	var next := value.duplicate(true)
-	if not next.pending.is_empty() and not _valid_pending(next.pending) and _before_update: next.pending = {}
-	if not _valid_draft(next.draft) and _before_update: next.draft = {}
-	next.held_drafts = next.held_drafts.filter(func(held: Variant) -> bool: return _valid_draft(held) or not _before_update) if next.held_drafts is Array else []
+	if not next.pending.is_empty() and _outdated(_valid_pending, next.pending): next.pending = {}
+	if _outdated(_valid_draft, next.draft): next.draft = {}
+	if next.held_drafts is Array: next.held_drafts = next.held_drafts.filter(func(held: Variant) -> bool: return not _outdated(_valid_draft, held))
 	if not _valid_state(next): return null
-	_note = PlayerCopy.DRAFT_BEFORE_UPDATE
+	# A turn kept aside before this was never the player's to go on with: it goes quietly.
+	if not Typed.same(next.pending, value.pending) or not Typed.same(next.draft, value.draft): _notes[_room] = PlayerCopy.DRAFT_BEFORE_UPDATE
 	return next
 
-## The line about an unfinished turn dropped here, once; "" when there is none.
+## Whether `value` fails its check only for a turn made before its level changed.
+func _outdated(check: Callable, value: Variant) -> bool:
+	_before_update = false
+	return not check.call(value) and _before_update
+
+## The line about an unfinished turn dropped from this room, once; "" when there
+## is none. The old turn leaves the room's file here at the latest, so the next
+## launch says nothing. When it cannot, nothing is lost and the next save tries.
 func take_note() -> String:
-	var line := _note
-	_note = ""
+	var line := str(_notes.get(_room, ""))
+	_notes.erase(_room)
+	if not line.is_empty() and _old_room_unkept:
+		var error := [last_code, last_error]
+		if not _persist(_state):
+			last_code = error[0]
+			last_error = error[1]
 	return line
 
 ## Whether the last room checked here holds a turn made before its level changed.

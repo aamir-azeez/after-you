@@ -12,6 +12,7 @@ const DiskStore = preload("res://services/relay_online_store.gd")
 const Save = preload("res://services/local_save.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Recordings = preload("res://core/physical/recording_primitives.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 ## A paid chapter a guest can join without being able to host it.
@@ -140,6 +141,7 @@ func _run() -> void:
 	await _capabilities_outage_line()
 	await _waiting_viewers()
 	await _real_ui_flow()
+	await _old_turn_after_an_update()
 	_disk_boundaries()
 	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
 	for path: String in cleanup_paths:
@@ -798,6 +800,50 @@ func _recent_room_recovery(app: Node, api: FakeApi, store: MemoryStore) -> void:
 	preview.set_physics_process(false)
 	_check(preview.mode=="ready" and preview.journey.my_turn(), "Explicit reopen restores rehearsal after automatic terminal hold")
 	_check(api.receipts.is_empty(), "Opening or recovering recent rooms never submits a turn")
+
+## An update closes the app on an unfinished turn in the last room: a tap on the
+## room binds it twice, and the player still hears why the turn went, once.
+func _old_turn_after_an_update() -> void:
+	OpenTurnStore.erase_owner(HOST)
+	var directory := "user://relay-old-turn-"+Crypto.new().generate_random_bytes(8).hex_encode()
+	var scope := "relay-room-v2:"+HOST+":"+ROOM
+	var path := directory.path_join(scope.sha256_text()+".json")
+	var api := _api()
+	api.exists = true
+	api.joined = true
+	var identity := Identity.new()
+	var session := Session.new(api,identity.get_value,DiskStore.new(directory))
+	_check(await session.load_lobby() and await session.open_room(ROOM) and session.coordinator.save_draft(fixtures["relay-a"]),"A turn is under way in the last room")
+	var disk := DiskStore.new(directory)
+	var saved: Dictionary = disk.load_scope(scope).value
+	saved.draft.recording.final_state_hash = "0".repeat(64)
+	saved.draft.recording.recording_hash = Recordings.recording_hash(saved.draft.recording)
+	_check(disk.save_scope(scope,saved).ok,"It is from before the level changed")
+	var bytes := FileAccess.get_file_as_bytes(path)
+	session = Session.new(api,identity.get_value,DiskStore.new(directory))
+	_check(await session.load_lobby() and await session.open_room(ROOM) and session.coordinator.draft().is_empty() and session.coordinator.my_turn(),"After the update the room opens without it")
+	var preview := Preview.new()
+	preview.online_session = session
+	preview.settings = {"haptics":false,"reduced_motion":true,"assistance":true}
+	root.add_child(preview)
+	preview.set_process(false)
+	preview.set_physics_process(false)
+	_check(preview.mode == "ready" and is_instance_valid(preview._toast_line) and preview._toast_line.text == PlayerCopy.DRAFT_BEFORE_UPDATE,"The room says why the unfinished turn went")
+	_check(FileAccess.get_file_as_bytes(path+".retired-"+_sha256(bytes)+".json") == bytes,"The room as it was stays on the phone")
+	preview.queue_free()
+	await process_frame
+	session = Session.new(api,identity.get_value,DiskStore.new(directory))
+	_check(await session.load_lobby() and await session.open_room(ROOM) and session.coordinator.take_note().is_empty(),"The next launch says nothing")
+	api.queue_free()
+	for name: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(name))
+	DirAccess.remove_absolute(directory)
+	OpenTurnStore.erase_owner(HOST)
+
+static func _sha256(bytes: PackedByteArray) -> String:
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	hash.update(bytes)
+	return hash.finish().hex_encode()
 
 func _disk_boundaries() -> void:
 	var directory := "user://relay-store-"+Crypto.new().generate_random_bytes(8).hex_encode()

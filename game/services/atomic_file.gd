@@ -124,7 +124,8 @@ static func remove(path: String, tmp_suffix: String = TMP) -> bool:
 
 ## Renames `source` to `stem` + its SHA-256 + ".json", a recovery name no store
 ## reads, writes or removes. When that name already holds the same bytes,
-## `source` is removed instead, since its bytes are kept there. With `expected`,
+## `source` is removed instead, since its bytes are kept there; other bytes
+## there are a copy cut off part way, and are replaced. With `expected`,
 ## only a file whose SHA-256 is `expected` moves. False when the move cannot be
 ## confirmed.
 static func move_aside(source: String, stem: String, expected: String = "") -> bool:
@@ -133,8 +134,9 @@ static func move_aside(source: String, stem: String, expected: String = "") -> b
 		return false
 	var aside := stem + digest + ".json"
 	if FileAccess.file_exists(aside):
-		return FileAccess.get_sha256(aside) == digest and DirAccess.remove_absolute(source) == OK
-	return DirAccess.rename_absolute(source, aside) == OK and FileAccess.get_sha256(aside) == digest
+		if FileAccess.get_sha256(aside) == digest: return _remove(source) == OK
+		if _remove(aside) != OK: return false
+	return _rename(source, aside) == OK and FileAccess.get_sha256(aside) == digest
 
 ## Moves the file and every copy a write may have left beside it aside with
 ## move_aside, each to `<copy>` + `label` + its SHA-256 + ".json", the file
@@ -155,14 +157,20 @@ static func keep_unreadable(path: String) -> bool:
 	return keep_copy(path, path + ".unreadable-", "")
 
 ## Copies `source` whole to `stem` + its SHA-256 + `ending`, a recovery name no
-## store reads or writes. A copy already there is reused only while its bytes
-## still match. False when the copy cannot be confirmed.
+## store reads or writes. The copy is made beside that name and renamed to it
+## once it is whole. A copy already there is reused while its bytes match;
+## otherwise it was cut off part way, and is replaced. False when the copy
+## cannot be confirmed.
 static func keep_copy(source: String, stem: String, ending: String = ".json") -> bool:
 	var digest := FileAccess.get_sha256(source)
 	if digest.is_empty(): return false
 	var aside := stem + digest + ending
-	if FileAccess.file_exists(aside): return FileAccess.get_sha256(aside) == digest
-	return DirAccess.copy_absolute(ProjectSettings.globalize_path(source), ProjectSettings.globalize_path(aside)) == OK and FileAccess.get_sha256(aside) == digest
+	if FileAccess.file_exists(aside) and FileAccess.get_sha256(aside) == digest: return true
+	var temporary := aside + TMP
+	if DirAccess.copy_absolute(ProjectSettings.globalize_path(source), ProjectSettings.globalize_path(temporary)) == OK and FileAccess.get_sha256(temporary) == digest:
+		if (not FileAccess.file_exists(aside) or _remove(aside) == OK) and _rename(temporary, aside) == OK: return true
+	if FileAccess.file_exists(temporary): _remove(temporary)
+	return false
 
 ## Removes every copy keep_unreadable kept of `path` and of the copies a write
 ## may leave beside it (account deletion: a damaged copy cannot be cleared of

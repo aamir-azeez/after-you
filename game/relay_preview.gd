@@ -2038,17 +2038,21 @@ func _end_drift_follow() -> void:
 	if is_instance_valid(world) and world.has_method("end_drift"): world.end_drift()
 
 
-## Says once why a save or an unfinished turn was put aside (take_note).
+## Says once why a save or an unfinished turn was put aside (take_note). The
+## turn starts again as its first try: an update is no slip of a hard run.
 func _tell_note() -> void:
 	var line: String = journey.take_note() if is_instance_valid(journey) and journey.has_method("take_note") else ""
-	if not line.is_empty(): _toast(line)
+	if line.is_empty(): return
+	if online_session == null: _restart_tries()
+	else: turn_tries.close(_tries_slot())
+	_toast(line)
 
 func _resume_draft() -> void:
 	if _room_context_lost: return
 	if online_session != null and online_session.busy(): return
 	var draft: Dictionary = journey.draft()
 	# The unfinished turn was put aside: the stage waits on its card, ready to play.
-	if draft.is_empty() and not journey.read_only and not hard_flow.on():
+	if draft.is_empty() and not journey.read_only:
 		_show_ready()
 		_tell_note()
 		return

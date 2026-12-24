@@ -747,6 +747,23 @@ func _old_turns_stay_on_the_phone() -> void:
 	_check(coordinator.take_note() == Coordinator.PlayerCopy.DRAFT_BEFORE_UPDATE and FileAccess.get_file_as_bytes(copy) == bytes, "The file with the old turn stays beside it, byte for byte")
 	coordinator = _on_disk(boundary, folder)
 	_check(coordinator.bind_room(ROOM) and coordinator.take_note().is_empty() and Canonical.same(coordinator.snapshot(), room) and coordinator.save_draft(fixtures["relay-b"]), "The next open says nothing, keeps the finished turn and takes a new one")
+	# Only a turn kept aside long ago is old: the player had none under way.
+	files = RoomFiles.new(folder)
+	saved = files.load_scope(scope).value
+	var held: Dictionary = saved.draft.duplicate(true)
+	held.recording = old
+	saved.held_drafts = [held]
+	_check(files.save_scope(scope, saved).ok, "A turn kept aside is from before the level changed")
+	copy = path + ".retired-" + FileAccess.get_sha256(path) + ".json"
+	bytes = FileAccess.get_file_as_bytes(path)
+	# An app closed while it copied left half a copy, and half of a new one.
+	for half: String in [copy, copy + ".tmp"]:
+		var file := FileAccess.open(half, FileAccess.WRITE)
+		file.store_buffer(bytes.slice(0, 100))
+		file.close()
+	coordinator = _on_disk(boundary, folder)
+	_check(coordinator.bind_room(ROOM) and coordinator.held_drafts().is_empty() and Canonical.same(coordinator.draft(), fixtures["relay-b"]) and coordinator.take_note().is_empty(), "It goes without a word and the turn under way stays")
+	_check(coordinator.save_draft(fixtures["relay-b"]) and FileAccess.get_file_as_bytes(copy) == bytes, "Half a copy never locks the room: a whole one replaces it")
 	# The finished turn itself is old: the room is read again, its file kept first.
 	files = RoomFiles.new(folder)
 	saved = files.load_scope(scope).value
@@ -761,6 +778,9 @@ func _old_turns_stay_on_the_phone() -> void:
 	coordinator = _on_disk(boundary, folder)
 	_check(coordinator.bind_room(ROOM) and coordinator.snapshot().is_empty() and FileAccess.get_file_as_bytes(path) == bytes, "Such a room binds as if never kept")
 	_check(coordinator.accept_room_snapshot(_snapshot(GUEST, 0, 0, 3)) and FileAccess.get_file_as_bytes(copy) == bytes, "Its file is kept before the room starts again over it")
+	var torn := FileAccess.open(copy + ".tmp", FileAccess.WRITE)
+	torn.store_buffer(bytes.slice(0, 100))
+	torn.close()
 	var cleanup := AccountCleanup.new()
 	cleanup.relay_directory = folder
 	cleanup.shared_directory = folder.path_join("shared")
