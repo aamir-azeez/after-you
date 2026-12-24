@@ -152,6 +152,11 @@ var _missing_turns: Array = []
 var _before_update := false
 ## What the player is told once after an unfinished turn here was dropped (take_note).
 var _note := ""
+## Keeps a copy of a room's file before anything old leaves it: func(scope) ->
+## bool (relay_online_store.gd keep_scope). Nothing is written over such a room
+## until its copy is confirmed, so without this it is only read.
+var keep_old_room: Callable
+var _old_room_unkept := false
 var _unproved: Dictionary = {}
 var _earlier_checkpoints: Array = []
 
@@ -283,6 +288,7 @@ func bind_room(room_id: String) -> bool:
 	_remote_hold = keep_remote_hold
 	_before_update = false
 	_note = ""
+	_old_room_unkept = false
 	var loaded: Variant = _load.call(_scope)
 	if not loaded is Dictionary or not loaded.get("ok", false):
 		return _hold("storage_unavailable", PlayerCopy.RELAY_ROOM_COORDINATOR_C4AFE12FC876)
@@ -294,9 +300,13 @@ func bind_room(room_id: String) -> bool:
 		if not _valid_state(value):
 			value = _without_outdated(value) if _before_update else null
 			if value == null: return _hold("invalid_saved_room", PlayerCopy.RELAY_ROOM_COORDINATOR_604A0BACD534)
+			_old_room_unkept = true
 		if not value.is_empty():
 			_state = value.duplicate(true)
 			_sync_chapter()
+			# The old turns leave the file at once, so the player hears of it once.
+			# A failure here loses nothing: the next save tries again.
+			if _old_room_unkept and keep_old_room.is_valid(): _persist(_state)
 	_clear_error()
 	return true
 
@@ -629,6 +639,7 @@ func save_live_draft(simulation: RefCounted, periodic: bool = false) -> bool:
 	if periodic and _background_save.is_valid() and str(simulation.get("error")).is_empty() and simulation.get("role") == room.active_role:
 		if not _guard() or read_only:
 			return _error("storage_unavailable", PlayerCopy.RELAY_ROOM_COORDINATOR_66CFB3646B2C)
+		if not _old_room_kept(): return _error("storage_write_failed", PlayerCopy.RELAY_ROOM_COORDINATOR_5DADE5ECBD15)
 		var base: Dictionary = _state.duplicate()
 		base.draft = {}
 		var job := {"simulation": Frozen.of(simulation), "family": _simulation, "level": _level, "room": room, "prior": prior, "state": base, "scope": _scope, "save": _background_save}
@@ -1497,10 +1508,18 @@ func _settle_gone_room(code: String) -> bool:
 	_retire_live()
 	return _error(code, PlayerCopy.ROOMS_API_A7ACF38988EE)
 
+## Whether the room's file may be written over: always, but for one something
+## old was left out of, which is copied first.
+func _old_room_kept() -> bool:
+	if _old_room_unkept and keep_old_room.is_valid() and keep_old_room.call(_scope): _old_room_unkept = false
+	return not _old_room_unkept
+
+
 func _persist(next: Dictionary, periodic: bool = false) -> bool:
 	if not finish_live_draft_save(): return false
 	if not _guard() or read_only or not _journal_bounded(next):
 		return _error("storage_unavailable", PlayerCopy.RELAY_ROOM_COORDINATOR_66CFB3646B2C)
+	if not _old_room_kept(): return _error("storage_write_failed", PlayerCopy.RELAY_ROOM_COORDINATOR_5DADE5ECBD15)
 	if periodic and _background_save.is_valid():
 		_draft_write_generation = _generation
 		_draft_write_next = next.duplicate(true)

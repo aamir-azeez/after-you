@@ -327,7 +327,7 @@ func draft() -> Dictionary:
 ## accepted turn stays. False when either step fails; the journey then holds.
 func _put_draft_aside() -> bool:
 	if replacing() or not finish_live_draft_save(): return false
-	if _background_drafts and not _keep_copy(_path, ".retired-draft-"): return false
+	if not _storage.keep_copy(".retired-draft-"): return false
 	var next := _state.duplicate(true)
 	next.draft = {}
 	if not _write_verified_state(next, _checkpoint): return false
@@ -1067,20 +1067,7 @@ func _start_fresh(unreadable: Array[String]) -> bool:
 
 
 func _preserve_unreadable(candidate: String) -> bool:
-	return _keep_copy(candidate, ".unreadable-")
-
-
-## Copies `candidate` whole to a recovery name nothing reads, `label` in it.
-static func _keep_copy(candidate: String, label: String) -> bool:
-	var digest := FileAccess.get_sha256(candidate)
-	if digest.is_empty():
-		return false
-	var archive := candidate + label + digest + ".json"
-	# No existing recovery artifact is overwritten. A repeated recovery can
-	# reuse only an artifact whose bytes still match the damaged generation.
-	if FileAccess.file_exists(archive):
-		return FileAccess.get_sha256(archive) == digest
-	return DirAccess.copy_absolute(candidate, archive) == OK and FileAccess.get_sha256(archive) == digest
+	return AtomicFile.keep_copy(candidate, candidate + ".unreadable-")
 
 
 ## A journal (or archived attempt) of this chapter's level and version under

@@ -206,7 +206,7 @@ func _persisted_trust(archive_path: String) -> void:
 func _per_chapter_trust(paths: Dictionary, trusted_rows: Array[Dictionary]) -> void:
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(verified))
 	_check(saved.get("schema_version") == 2 and saved.size() == 4 and saved.get("chapters") is Dictionary, "Recorded checks name the chapter whose rules made them")
-	_check(saved.get("stamp") == "%d|%s" % [Collection.VERIFIER_VERSION, Engine.get_version_info().string], "The shared stamp holds only the verifier and engine, never the chapter list")
+	_check(saved.get("stamp") == "%d|%d|%s" % [Collection.VERIFIER_VERSION, Collection.MemoryTrace.TRACE_VERSION, Engine.get_version_info().string], "The shared stamp holds only the verifier, the way turns play and the engine, never the chapter list")
 	var owners := {}
 	for entry: Array in saved.keys: owners[entry[1]] = int(owners.get(entry[1], 0)) + 1
 	_check(owners.has(Registry.RELAY) and owners.has(Registry.FIRST_STEPS), "Each chapter's checks are filed under that chapter")

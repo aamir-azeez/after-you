@@ -805,6 +805,7 @@ func _disk_boundaries() -> void:
 	var scope := "relay-lobby-v2:"+HOST
 	_check(store.load_scope(scope)=={"ok":true,"found":false,"value":{}},"Missing scoped file is explicitly absent")
 	_check(store.save_scope(scope,{"probe":1}).ok,"Real recoverable adapter writes separate local generation")
+	_check(Session.new(_api(),Identity.new().get_value,store)._ordinary_coordinator().keep_old_room == store.keep_scope,"A room opened in the app keeps its old file before anything replaces it")
 	var path := directory.path_join(scope.sha256_text()+".json")
 	cleanup_paths.append(path)
 	_check(Canonical.same(DiskStore.new(directory).load_scope(scope).value,{"probe":1}),"Fresh adapter reloads actual persisted JSON")

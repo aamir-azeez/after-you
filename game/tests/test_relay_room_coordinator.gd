@@ -7,6 +7,8 @@ const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
+const RoomFiles = preload("res://services/relay_online_store.gd")
+const AccountCleanup = preload("res://services/deleted_identity_cache_cleanup.gd")
 const HOST := "HHHHHHHHHHHHHHHHHHHHHH"
 const GUEST := "GGGGGGGGGGGGGGGGGGGGGG"
 const ROOM := "RRRRRRRRRRRRRRRRRRRRRR"
@@ -672,8 +674,10 @@ func _live_autosave() -> void:
 	var before := boundary.requests.size()
 	_check(not await coordinator.commit(live.export_recording()) and boundary.requests.size() == before, "Corrupt internal live state cannot bypass native replay at commit")
 	_check(coordinator.draft().is_empty() and coordinator.read_only, "Even same-process draft resume replays and holds a corrupt live state")
+	var kept: Dictionary = boundary.disk.duplicate(true)
 	resumed = _coordinator(boundary)
-	_check(not resumed.bind_room(ROOM) and resumed.read_only, "Restart holds a corrupt live draft without replacing its persisted data")
+	_check(resumed.bind_room(ROOM) and resumed.draft().is_empty() and Canonical.same(resumed.snapshot(), coordinator.snapshot()), "Restart leaves out a corrupt live draft and keeps the room")
+	_check(not resumed.save_draft(fixtures["relay-a"]) and Canonical.same(boundary.disk, kept), "Nothing is written over it while no copy of it can be kept")
 
 ## The friend's app plays the level as it was before it changed in place, so
 ## its turn is whole but ends elsewhere here: the room says so instead of only
@@ -710,6 +714,66 @@ func _turns_from_before_an_update() -> void:
 	coordinator = _coordinator(boundary)
 	_check(coordinator.bind_room(ROOM) and not coordinator.read_only and not coordinator.snapshot().is_empty() and coordinator.draft().is_empty(), "A room with an old unfinished turn opens without it (%s)" % coordinator.last_error)
 	_check(coordinator.take_note() == Coordinator.PlayerCopy.DRAFT_BEFORE_UPDATE and coordinator.take_note().is_empty(), "The player hears once why it went")
+	_old_turns_stay_on_the_phone()
+
+## A room kept in real files: whatever is left out of it for being old, the
+## finished turns stay in the room and the file as it was stays beside it.
+func _old_turns_stay_on_the_phone() -> void:
+	var folder := "user://coordinator-test-rooms"
+	_remove_tree(folder)
+	var boundary := Boundary.new()
+	boundary.identity.player_id = GUEST
+	var scope := "relay-room-v2:" + GUEST + ":" + ROOM
+	var path := folder.path_join(scope.sha256_text() + ".json")
+	var old: Dictionary = fixtures["relay-b"].duplicate(true)
+	old.final_state_hash = "0".repeat(64)
+	old.recording_hash = _rehash_recording(old)
+	var room := _snapshot(GUEST, 0, 1, 2)
+	var coordinator = _on_disk(boundary, folder)
+	_check(coordinator.bind_room(ROOM) and coordinator.accept_room_snapshot(room) and coordinator.save_draft(fixtures["relay-b"]), "A turn is finished and the next one under way")
+	var files := RoomFiles.new(folder)
+	var saved: Dictionary = files.load_scope(scope).value
+	saved.draft.recording = old
+	_check(files.save_scope(scope, saved).ok, "The turn under way is from before the level changed")
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var copy := path + ".retired-" + FileAccess.get_sha256(path) + ".json"
+	# The copy cannot be made yet: nothing is lost and nothing is written.
+	DirAccess.make_dir_recursive_absolute(copy)
+	coordinator = _on_disk(boundary, folder)
+	_check(coordinator.bind_room(ROOM) and coordinator.draft().is_empty() and Canonical.same(coordinator.snapshot(), room), "The room opens with its finished turn")
+	_check(not coordinator.save_draft(fixtures["relay-b"]) and FileAccess.get_file_as_bytes(path) == bytes, "Without a copy the old turn's file is never written over")
+	DirAccess.remove_absolute(copy)
+	coordinator = _on_disk(boundary, folder)
+	_check(coordinator.bind_room(ROOM) and coordinator.draft().is_empty() and Canonical.same(coordinator.snapshot(), room), "The room opens with its finished turn once the copy is made")
+	_check(coordinator.take_note() == Coordinator.PlayerCopy.DRAFT_BEFORE_UPDATE and FileAccess.get_file_as_bytes(copy) == bytes, "The file with the old turn stays beside it, byte for byte")
+	coordinator = _on_disk(boundary, folder)
+	_check(coordinator.bind_room(ROOM) and coordinator.take_note().is_empty() and Canonical.same(coordinator.snapshot(), room) and coordinator.save_draft(fixtures["relay-b"]), "The next open says nothing, keeps the finished turn and takes a new one")
+	# The finished turn itself is old: the room is read again, its file kept first.
+	saved = RoomFiles.new(folder).load_scope(scope).value
+	saved.draft = {}
+	saved.snapshot.open_turns.newest.final_state_hash = "0".repeat(64)
+	saved.snapshot.open_turns.newest.recording_hash = _rehash_recording(saved.snapshot.open_turns.newest)
+	saved.snapshot.open_turns.turn_hashes = [saved.snapshot.open_turns.newest.recording_hash]
+	saved.snapshot.recording_a = OpenTurnStore.strip(saved.snapshot.open_turns.newest)
+	_check(files.save_scope(scope, saved).ok, "The finished turn is from before the level changed")
+	bytes = FileAccess.get_file_as_bytes(path)
+	copy = path + ".retired-" + FileAccess.get_sha256(path) + ".json"
+	coordinator = _on_disk(boundary, folder)
+	_check(coordinator.bind_room(ROOM) and coordinator.snapshot().is_empty() and FileAccess.get_file_as_bytes(path) == bytes, "Such a room binds as if never kept")
+	_check(coordinator.accept_room_snapshot(_snapshot(GUEST, 0, 0, 3)) and FileAccess.get_file_as_bytes(copy) == bytes, "Its file is kept before the room starts again over it")
+	var cleanup := AccountCleanup.new()
+	cleanup.relay_directory = folder
+	cleanup.shared_directory = folder.path_join("shared")
+	cleanup.safety_directory = folder.path_join("safety")
+	_check(cleanup.erase_owner(GUEST).ok and DirAccess.get_files_at(folder).is_empty(), "Deleting the account takes the kept files too")
+	_remove_tree(folder)
+
+func _on_disk(boundary: Boundary, folder: String):
+	var files := RoomFiles.new(folder)
+	var coordinator = Coordinator.new(boundary.transport, files.load_scope, files.save_scope, boundary.owner, boundary.key)
+	coordinator.turn_store_root = boundary.turn_root
+	coordinator.keep_old_room = files.keep_scope
+	return coordinator
 
 func _refresh_into(coordinator, result: Dictionary) -> void:
 	result.value = await coordinator.refresh()

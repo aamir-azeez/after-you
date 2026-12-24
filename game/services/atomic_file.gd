@@ -152,11 +152,17 @@ static func set_aside(path: String, label: String, tmp_suffix: String = TMP) -> 
 ## copy already there is reused only while its bytes still match. False when
 ## the copy cannot be confirmed.
 static func keep_unreadable(path: String) -> bool:
-	var digest := FileAccess.get_sha256(path)
+	return keep_copy(path, path + ".unreadable-", "")
+
+## Copies `source` whole to `stem` + its SHA-256 + `ending`, a recovery name no
+## store reads or writes. A copy already there is reused only while its bytes
+## still match. False when the copy cannot be confirmed.
+static func keep_copy(source: String, stem: String, ending: String = ".json") -> bool:
+	var digest := FileAccess.get_sha256(source)
 	if digest.is_empty(): return false
-	var aside := path + ".unreadable-" + digest
+	var aside := stem + digest + ending
 	if FileAccess.file_exists(aside): return FileAccess.get_sha256(aside) == digest
-	return DirAccess.copy_absolute(ProjectSettings.globalize_path(path), ProjectSettings.globalize_path(aside)) == OK and FileAccess.get_sha256(aside) == digest
+	return DirAccess.copy_absolute(ProjectSettings.globalize_path(source), ProjectSettings.globalize_path(aside)) == OK and FileAccess.get_sha256(aside) == digest
 
 ## Removes every copy keep_unreadable kept of `path` and of the copies a write
 ## may leave beside it (account deletion: a damaged copy cannot be cleared of

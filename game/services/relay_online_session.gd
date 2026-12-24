@@ -923,6 +923,7 @@ func redo_extras_supported() -> bool:
 func _ordinary_coordinator() -> RefCounted:
 	var background_writer: Callable = _store.save_scope if _store.get_script() == Store else Callable()
 	var result := Coordinator.new(transport,_store.load_scope,_store.save_scope,_identity,Callable(),background_writer)
+	if _store.has_method("keep_scope"): result.keep_old_room = _store.keep_scope
 	result.supported_simulation_versions = _simulation_versions()
 	result.accepted_pair_cache = accepted_pair_cache
 	result.partner_name_sink = _note_partner_name

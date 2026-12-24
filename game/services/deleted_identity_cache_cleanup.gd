@@ -56,7 +56,7 @@ func _owned_files(owner: String, directory: String, field: String, max_bytes: in
 		if count > MAX_FILES or dir.current_is_dir() or dir.is_link(name):
 			dir.list_dir_end()
 			return result
-		if not Safety.matches(name, "^[a-f0-9]{64}\\.json(?:\\.backup|\\.tmp)?$"):
+		if not Safety.matches(name, "^[a-f0-9]{64}\\.json(?:\\.backup|\\.tmp|\\.retired-[a-f0-9]{64}\\.json)?$"):
 			dir.list_dir_end()
 			return result
 		var base := name.get_slice(".", 0) + ".json"
