@@ -79,6 +79,7 @@ func _cards(modes: Array) -> bool:
 	for _frame in range(LONGEST_WAIT):
 		if game.mode in modes and not game._glancing: return true
 		if game.mode in ["watch", "play"]: tick()
+		elif game.ending_flow.playing(): game.ending_flow._player.advance(TICK)
 		var button := _way_on()
 		if button != null: tap(button)
 		await tree.process_frame
