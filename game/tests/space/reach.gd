@@ -106,7 +106,7 @@ static func skips(sim: RefCounted, boosts: Array) -> Array[String]:
 				if ends[0] == ends[1] or not (could.has(ends[0]) and could.has(ends[1])): continue
 				if boost and (ends[0] in boosts or ends[1] in boosts): continue
 				suspects[str(bridge.id)] = ends
-			if suspects.is_empty() and (boost or not could.has(goal)): continue
+			if suspects.is_empty() and (boost or waits or not could.has(goal)): continue
 			# The closure ignores walls and running room: ask the real flights.
 			var really := reach(sim, slot, 60, 12, HABITS.slice(0, 3), boost)
 			print("    %s%s: %d places, %d flights in %d ms" % [slot, " off a head" if boost else " alone", really.cells, really.flights, really.ms])

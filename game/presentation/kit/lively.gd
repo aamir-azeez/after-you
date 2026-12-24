@@ -13,7 +13,7 @@ extends RefCounted
 ##   "turn"   looks round by itself by "angle" (radians) about y, and turns that far towards a pip that comes close
 ##   "bob"    rides up and down by "reach" m and leans by "angle"; a pip close by sets it swinging
 ##   "skate"  a slippery thing: slides "reach" m off along x away from a pip that comes close, turning as it goes, and drifts back
-##   "raise"  held still, then lifted "reach" m for a while, now and then and for a pip that comes close
+##   "raise"  held still, then lifted "reach" m for a while, now and then and for a pip that comes close, or for as long as hold() says
 ##   "near"   m: a pip this close sets it off, "again" seconds apart at least (0 or none: it takes no notice)
 ##   "phase"  seconds its clock runs ahead, so two of a kind never move together
 const META := &"lively"
@@ -21,6 +21,8 @@ const META := &"lively"
 const WOKEN := &"lively_woken"
 const SIDE := &"lively_side"
 const REST := &"lively_rest"
+## Since when hold() keeps it up (the caller's clock).
+const HELD := &"lively_held"
 const LONG_AGO := -1000.0
 ## A hopper stays off its spot this long (s) before it hops back.
 const HOP_STAY := 2.4
@@ -77,8 +79,9 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 			"skate":
 				var off := (1.0 - exp(-5.0 * since)) * (1.0 - smoothstep(2.2, 3.4, since)) if since < 3.4 else 0.0
 				var slid := float(node.get_meta(SIDE, 1.0)) * off
-				node.transform = Transform3D(rest.basis * Basis(Vector3.UP, slid * 4.0), rest.origin + Vector3(slid * float(how.get("reach", 0.7)), 0, 0))
-			"raise": node.transform = Transform3D(rest.basis, rest.origin + Vector3(0, float(how.get("reach", 0.3)) * _raise(clock, since), 0))
+				var shiver := 0.12 * sin(clock * 9.0) * pow(maxf(sin(clock * 0.9), 0.0), 8.0)
+				node.transform = Transform3D(rest.basis * Basis(Vector3.UP, slid * 4.0 + shiver), rest.origin + Vector3(slid * float(how.get("reach", 0.7)), 0, 0))
+			"raise": node.transform = Transform3D(rest.basis, rest.origin + Vector3(0, float(how.get("reach", 0.3)) * maxf(_raise(clock, since), smoothstep(0.0, 0.3, time - float(node.get_meta(HELD, INF)))), 0))
 			"drift":
 				var share := fposmod(clock / float(how.period), 1.0)
 				node.position = Vector3(lerpf(float(how.from), float(how.to), share), rest.origin.y + 0.025 * sin(clock * 1.1), rest.origin.z)
@@ -88,6 +91,12 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 static func still(nodes: Array[Node3D]) -> void:
 	for node: Node3D in nodes:
 		if is_instance_valid(node) and node.transform != node.get_meta(REST): node.transform = node.get_meta(REST)
+
+## Keeps a "raise" up from `time` on, or lets it go again.
+static func hold(node: Node3D, up: bool, time: float) -> void:
+	if up == node.has_meta(HELD): return
+	if up: node.set_meta(HELD, time)
+	else: node.remove_meta(HELD)
 
 static func _raise(clock: float, since: float) -> float:
 	var now_and_then := fposmod(clock, 9.0)

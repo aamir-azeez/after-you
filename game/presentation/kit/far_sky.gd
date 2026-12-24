@@ -6,6 +6,7 @@ extends Node3D
 ## The landmark is any kit prop or Blender model, drawn from the game's own angle and hazed. "stages" {stage id: {fields}}
 ## changes it stage by stage, so it can grow as the pips come nearer:
 ##   {"kind": "windmill", "at": [0.45, 0.1], "size": 0.35, "haze": 0.4, "stages": {"last-hill": {"size": 0.7, "haze": 0.2}}}
+## "won" {"at", "size"} is where it moves to as the stage is finished (win()), to stay there.
 ## It always starts a stage exactly at "at" and never slides off the screen (HOLD).
 ##
 ## Everything is placed in screen heights round the camera, so a far thing keeps its size on screen at every zoom. Each is one
@@ -45,6 +46,14 @@ var _from: Variant = null
 const LEAVE := 3.0
 var _left := -1.0
 var _clock := 0.0
+## How long the landmark takes to its "won" place, and when it set off (the clock), or -1.
+const WIN := 2.6
+var _won_at := -1.0
+
+## The stage is finished (or, started again, not yet).
+func win(won: bool, immediate: bool = false) -> void:
+	if won == (_won_at >= 0.0): return
+	_won_at = -1.0 if not won else maxf(_clock - (WIN if immediate else 0.0), 0.0)
 
 func send_off() -> void:
 	for thing: Dictionary in _things:
@@ -57,6 +66,7 @@ func dress(vista: String, far: Dictionary, stage: String, detailed: bool) -> voi
 	_shown = wanted
 	_from = null
 	_left = -1.0
+	_won_at = -1.0
 	for thing: Dictionary in _things: thing.node.queue_free()
 	_things.clear()
 	var sky := Skies.sky(vista)
@@ -156,6 +166,10 @@ func advance(clock: float, camera: Camera3D) -> void:
 		at.y += float(spec.get("bob", 0.0)) * sin(clock * 0.5 + phase)
 		if spec.has("drift"): at.x = fposmod(at.x + clock * float(spec.drift) + ROUND * 0.5, ROUND) - ROUND * 0.5
 		var size := float(spec.get("size", 0.2)) * tall
+		if _won_at >= 0.0 and spec.has("won"):
+			var there := smoothstep(0.0, 1.0, (clock - _won_at) / WIN)
+			at = at.lerp(Vector2(float(spec.won.at[0]), float(spec.won.at[1])), there)
+			size = lerpf(size, float(spec.won.size) * tall, there)
 		if _left >= 0.0 and spec.get("landmark", false):
 			var gone := clampf((clock - _left) / LEAVE, 0.0, 1.0)
 			size *= 1.0 + 1.6 * gone
@@ -196,7 +210,7 @@ static func release_cached() -> void:
 static func _mesh(spec: Dictionary) -> Mesh:
 	var shown := {}
 	for field: Variant in spec:
-		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden", "lands"]: shown[field] = spec[field]
+		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden", "lands", "won"]: shown[field] = spec[field]
 	return _kept(shown.duplicate(true), func() -> Mesh: return _bake(_built(shown)))
 
 ## The thing as the kit builds it, off the tree.

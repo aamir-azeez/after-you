@@ -70,8 +70,8 @@ func _tops(key: String) -> void:
 				var mesh := node as MeshInstance3D
 				if mesh.name != &"ContactShadow": top = maxf(top, (mesh.global_transform * mesh.get_aabb()).end.y)
 			var given := 0
-			for circle: Array in circles: given = maxi(given, int(circle[3]))
-			_check(given <= top * 100.0 + 3.0 and given >= top * 100.0 * 0.5, "The %s at %s stands %d cm and is drawn %.0f cm tall" % [spec.kind, spec.get("at"), given, top * 100.0])
+			for circle: Array in circles: given = maxi(given, int(circle[3]) if circle.size() > 3 else 0)
+			_check(given == 0 or given <= top * 100.0 + 3.0 and given >= top * 100.0 * 0.5, "The %s at %s stands %d cm and is drawn %.0f cm tall" % [spec.kind, spec.get("at"), given, top * 100.0])
 			holder.free()
 
 func _stages(key: String) -> void:

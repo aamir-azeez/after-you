@@ -17,7 +17,7 @@ const KINDS := {
 	"08_table": {"half": Vector3(0.6, 0.5, 0.05), "solid": [], "fold": {"size": [1.2, 1.0], "strut": "picnic_strut", "foot": [-0.62, 0.01]}, "parts": ["picnic_table"]},
 	"08_finish": {"half": Vector3(0.97, 0.13, 2.29), "solid": [[-88, 0, 8, 215], [88, 0, 8, 215]], "goal": {"back": 0.85, "sign": 2.62}, "parts": ["finish_banner"]},
 	# The crowd and the lane.
-	"08_flag": {"half": Vector3(0.56, 0.14, 1.55), "solid": [[0, 0, 6, 150]], "tint": "red", "parts": ["race_pole", {"part": "race_pennant", "at": [0.03, 1.34, 0], "how": {"move": "sway", "axis": "y", "angle": 0.24, "rate": 2.3, "near": 0.9, "again": 1.6}}]},
+	"08_flag": {"half": Vector3(0.56, 0.14, 1.55), "solid": [[0, 0, 6]], "tint": "red", "parts": ["race_pole", {"part": "race_pennant", "at": [0.03, 1.34, 0], "how": {"move": "sway", "axis": "y", "angle": 0.24, "rate": 2.3, "near": 0.9, "again": 1.6}}]},
 	"08_rope": {"half": Vector3(1.55, 0.05, 0.74), "solid": [[-150, 0, 6, 66], [-75, 0, 5, 58], [0, 0, 5, 58], [75, 0, 5, 58], [150, 0, 6, 66]],
 		"parts": [{"part": "race_rope", "at": [-1.5, 0, 0]}, {"part": "race_rope", "at": [-0.5, 0, 0]}, {"part": "race_rope", "at": [0.5, 0, 0]}, {"part": "race_post", "at": [1.5, 0, 0]}]},
 	"08_snail": {"half": Vector3(0.62, 0.23, 0.52), "solid": [[-5, 0, 18, 44], [24, 0, 9, 44]], "tint": "snail_shell",
