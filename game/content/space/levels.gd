@@ -11,6 +11,7 @@ extends RefCounted
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
 ##   const OTHER := {stage id: {"turns"}}  (optional) a second plan of a stage, played from the same start
 ##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
+##   const ENDING                       (optional) its last scene (services/ending_scene.gd)
 ##   const WORLD, THUMBNAIL             (optional) its own world or picture
 ##
 ## They are offered only when content/chapters/space.gd is released, as the test build makes it. The editor (tests and
@@ -71,6 +72,7 @@ static func descriptor(key: String) -> Dictionary:
 	return {
 		"key": key, "family": "journey", "released": released(),
 		"definition": ["res://content/space/levels.gd", "definition", key], "block_source": ["res://content/space/levels.gd", "source", key],
+		"ending": FILE % slot if file(key).get_script_constant_map().has("ENDING") else "",
 		"world": _own(key, "WORLD", "res://presentation/space_world.gd"), "scene": "res://content/space/level_%02d.tscn" % slot,
 		"local_path": "user://space-%02d-v1.json" % slot,
 		"copy": {"title": _own(key, "TITLE", ""), "summary": _own(key, "SUMMARY", ""), "completion": _own(key, "COMPLETION", "")},
