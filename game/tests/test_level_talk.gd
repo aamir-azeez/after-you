@@ -146,6 +146,9 @@ func _line_words(key: String, line: Dictionary, full: bool) -> void:
 	var text := str(line.get("text", ""))
 	if line.has("points"): _check(line.points in ["stick", "action", "finish"], "%s: a line points at a play control: %s" % [key, line])
 	if line.has("points") and text.is_empty(): return
+	if line.has("picture"):
+		_check(full and str(line.picture.kind) == "film" and load("res://content/endings/%s.gd" % line.picture.look).DATA.film, "%s: a full talk shows a film there is: %s" % [key, line])
+		return
 	_check(not text.is_empty() and not str(line.get("speaker", "")).is_empty(), "%s: every line has words and a speaker: %s" % [key, line])
 	_check(not text.contains("{") or text.count("{") == text.count("{name}") and not str(line.get("text_without_name", "")).is_empty(), "%s: a line with a name can be said without one: %s" % [key, text])
 	if not line.has("replies"): return
@@ -208,8 +211,8 @@ func _talk_through(screen: Node) -> int:
 		if screen.ending_flow.playing():
 			await _watch_film(screen)
 			continue
-		var row: Node = screen.level_talk._layer.get_node_or_null("TalkReplies")
-		if row != null and not row.is_queued_for_deletion(): (row.get_child(0) as Button).pressed.emit()
+		var row: Variant = screen.level_talk._replies
+		if is_instance_valid(row): (row.get_child(0) as Button).pressed.emit()
 		else: _tap(screen)
 	return taps
 
