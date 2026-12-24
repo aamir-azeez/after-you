@@ -275,6 +275,8 @@ var _press_face := false
 const HURRAH_DURATION := 1.6
 const HURRAH_RISE := 0.22
 const HURRAH_LOWER := 0.25
+## How far a thing only the hurrah holds goes on up as it leaves (m).
+const HURRAH_AWAY := 0.25
 const HURRAH_HOPS := [[0.08, 0.38, 0.17], [0.56, 0.26, 0.07]]
 const HURRAH_LAND := 0.16
 ## Seconds into it, -1 for none, and its length; _hurrah_set when a scene's clock has set it for this frame (set_hurrah).
@@ -284,6 +286,7 @@ var _hurrah_set := false
 ## What only the hurrah holds (a catch, say), gone after it, and its box.
 var _hurrah_thing: Node3D
 var _hurrah_box := AABB()
+var _hurrah_scale := Vector3.ONE
 ## A lick (play_lick): it leans in, a small round tongue comes out of the front of its face, goes up what it is facing once and is
 ## gone again. One animation for every lick: an ending (services/ending_scene.gd "lick"), later a level or the Wardrobe. The
 ## tongue is made at the first one and hidden outside it, sits on the head under the eyes, and no hat reaches it.
@@ -1070,6 +1073,7 @@ func play_hurrah(reduced: bool, thing: Node3D = null) -> void:
 	if thing==null: return
 	_hurrah_thing=thing
 	_hurrah_box=Primitives.bounds(thing)
+	_hurrah_scale=thing.scale
 	add_child(thing)
 	_hold_hurrah_thing()
 
@@ -1088,11 +1092,17 @@ func _end_hurrah() -> void:
 	if is_instance_valid(_hurrah_thing): _hurrah_thing.queue_free()
 	_hurrah_thing=null
 
-## Up from in front of it to over its head, the thing's middle over the pip's, turned the way the pip faces.
+## Over its head from the first frame to the last, never on the way through it (pips have no arms): it grows where it is
+## held, its middle over the pip's and turned the way the pip faces, then goes on up as it shrinks away.
 func _hold_hurrah_thing() -> void:
 	if not is_instance_valid(_hurrah_thing): return
-	var up := 1.0-pow(1.0-hurrah_pose().x,2.0)
-	var middle := facing.transform*(upper_body.transform*Vector3(0.0,0.3,0.4).lerp(Vector3(0.0,_hurrah_height(_hurrah_box.size.y*0.5),0.0),up))
+	var size := 1.0-pow(1.0-hurrah_pose().x,2.0)
+	_hurrah_thing.visible=size>0.0
+	if size<=0.0: return
+	var away := 1.0-size if _hurrah_age>_hurrah_length*0.5 else 0.0
+	# The half height is added outside the body, so a squash at a landing never dips the thing into the head.
+	var middle := facing.transform*(upper_body.transform*Vector3(0.0,_hurrah_height(0.0),0.0))+Vector3(0.0,_hurrah_box.size.y*0.5+HURRAH_AWAY*away,0.0)
+	_hurrah_thing.scale=_hurrah_scale*size
 	_hurrah_thing.rotation.y=facing.rotation.y
 	_hurrah_thing.position=middle-_hurrah_thing.basis*_hurrah_box.get_center()
 
