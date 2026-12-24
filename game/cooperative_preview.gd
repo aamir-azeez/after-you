@@ -75,11 +75,15 @@ func _access_changed(state: String, _reason: String) -> void:
 			if _completion_is_replay and sim.finished: _show_paused("bloom")
 			elif replay_cursor >= replay_frames.size(): _replay_ended()
 			else: _show_paused("replay")
+		elif level_talk.talking():
+			# The talk waited under the check: Resume goes on from the same line, and to what follows it.
+			_show_paused(LevelTalk.MODE)
 		else:
 			_show_ready()
 		return
 	if _prepared and mode != "access":
 		_held_mode = mode
+		if level_talk.talking(): level_talk.pause()
 		if mode == "play": _admission_save_failed = not _persist_draft()
 		running = false
 		action_pressed = false
@@ -166,7 +170,7 @@ func _handles_screen_notifications() -> bool:
 	return _prepared
 
 func _notification(what: int) -> void:
-	if not _prepared and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: _leave()
+	if not _prepared and (what == NOTIFICATION_WM_CLOSE_REQUEST or (what == NOTIFICATION_WM_GO_BACK_REQUEST and BackLayers.reaches(self))): _leave()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		backgrounded = true
 		if is_instance_valid(admission): admission.set_backgrounded(true)

@@ -24,6 +24,10 @@ const LOOK_AT := Vector3(0.0, 0.53, 0.0)
 const FOV := 24.0
 ## Home's small pips (the avatar, the Wardrobe row icon) look 12% wider than their base view, so a whole head and hat show (owner, 2026-12-15).
 const ZOOM_OUT := 1.12
+## The head view (a fixed_fov of exactly HEAD_FOV): the camera looks at the head and what sits on it, close, for the
+## Wardrobe's Hat and Leaf tiles, so the item reads big. The pip keeps its size and a wide item may clip.
+const HEAD_FOV := 17.0
+const HEAD_AT := Vector3(0.0, 0.72, 0.0)
 ## With a tall item: how much farther the camera stands, and how much higher
 ## it looks.
 ## An item reaching more than this (metres) past the pip's outline pulls the views back.
@@ -54,16 +58,14 @@ static func build(view: SubViewport, pip: Node3D, outfit: Dictionary) -> Camera3
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_CLEAR_COLOR
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("ffe6c8")
-	environment.ambient_light_energy = 0.42
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	view.add_child(world)
 	var sun := DirectionalLight3D.new()
-	sun.light_energy = 0.8
 	sun.light_color = Color("ffeedd")
 	sun.rotation = Vector3(deg_to_rad(-38.0), deg_to_rad(28.0), 0.0)
 	view.add_child(sun)
+	light(view)
 	view.add_child(pip)
 	var camera := Camera3D.new()
 	camera.fov = FOV
@@ -72,6 +74,14 @@ static func build(view: SubViewport, pip: Node3D, outfit: Dictionary) -> Camera3
 	frame(camera, outfit, place if place is StringName else PipOutfit.STUDIO)
 	camera.current = true
 	return camera
+
+## The studio's light in `view`: its warm sun, or `flat` with no shade at all (a sticker).
+static func light(view: SubViewport, flat := false) -> void:
+	for child: Node in view.get_children():
+		if child is DirectionalLight3D: child.light_energy = 0.0 if flat else 0.8
+		elif child is WorldEnvironment:
+			child.environment.ambient_light_color = Color.WHITE if flat else Color("ffe6c8")
+			child.environment.ambient_light_energy = 1.0 if flat else 0.42
 
 ## A pip for the studio, in `color`, wearing `outfit`, drawn for `place`
 ## (pip_outfit.gd PLACES: a picture of a pip unless a room, result or
@@ -94,6 +104,9 @@ static func pip(color: Color, outfit: Dictionary, place: StringName = PipOutfit.
 static func frame(camera: Camera3D, outfit: Dictionary, place: StringName = PipOutfit.STUDIO, record_player := false, fixed_fov := 0.0) -> void:
 	# A fixed view (Home's small pips) ignores the outfit: the pip keeps its size and a worn item may clip.
 	camera.fov = fixed_fov if fixed_fov > 0.0 else FOV
+	if is_equal_approx(fixed_fov, HEAD_FOV):
+		camera.look_at_from_position(HEAD_AT + (CAMERA_AT - LOOK_AT) * 1.3, HEAD_AT)
+		return
 	if fixed_fov > 0.0:
 		camera.look_at_from_position(CAMERA_AT, LOOK_AT)
 		return

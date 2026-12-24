@@ -5,9 +5,11 @@ extends RefCounted
 ## build one from anything and get the same answer.
 ##
 ## from() is the only way in: it keeps one item per known slot, and drops a
-## slot it does not know, an id that is unknown, worn in another slot or not
-## released, and anything not a String. SpiritVisual.wear() cleans every
-## outfit this way, so no pip ever shows an unreleased item, whatever source
+## slot it does not know, an id that is unknown, worn in another slot or held
+## back, and anything not a String. An item this build has the model for is
+## drawn whether or not it is released here (Catalog.drawable): released only
+## decides what the shop sells and what can be equipped. SpiritVisual.wear() cleans every
+## outfit this way, so no pip ever shows an item held back or unknown, whatever source
 ## its outfit came from.
 ## digest() is a short stable key for caches (kit/pip_snapshots.gd).
 const Catalog = preload("res://services/cosmetic_catalog.gd")
@@ -35,7 +37,7 @@ static func from(value: Variant, unreleased: bool = false) -> Dictionary:
 		if not id is String and not id is StringName: continue
 		var key := str(id)
 		if Catalog.slot(key) != slot: continue
-		if not unreleased and not show_unreleased and not Catalog.released(key): continue
+		if not unreleased and not show_unreleased and not Catalog.drawable(key): continue
 		result[slot] = key
 	var back: Variant = value.get(BACK)
 	if (back is String or back is StringName) and not back_ability(str(back)).is_empty(): result[BACK] = str(back)

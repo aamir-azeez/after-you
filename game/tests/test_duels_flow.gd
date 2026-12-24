@@ -182,6 +182,7 @@ class FakeMain extends Node:
 	func _friends_client(_create: bool) -> RefCounted: return friends
 	func _friend_display_name(id: String) -> String: return {MAYA: "Maya", FINN: "Finn"}.get(id, "a friend")
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 	func _chapter_unlocks() -> Dictionary: return unlocks
 	func _full_journey_access() -> bool: return false
 	func _paid_content_hidden() -> bool: return false

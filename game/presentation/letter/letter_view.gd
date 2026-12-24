@@ -8,6 +8,7 @@ extends Control
 ## The words come from Registry.letter (services/chapter_registry.gd).
 const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const Emphasis = preload("res://presentation/emphasis.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
 const LetterText = preload("res://presentation/letter/letter_text.gd")
 const CloseX = preload("res://presentation/kit/close_x.gd")
@@ -92,8 +93,10 @@ func configure(title: String, letter: Dictionary, title_font: Font, reduced_moti
 	heading.add_theme_font_size_override("font_size", TITLE_SIZE)
 	heading.add_theme_color_override("font_color", CREAM)
 	column.add_child(heading)
-	# The shared X does what the Back tag does: the room's own Back.
-	CloseX.pin(_panel, func() -> void: back.pressed.emit(), 14.0)
+	# The shared X and Android Back do what the Back tag does: the room's own Back.
+	var leave := func() -> void: back.pressed.emit()
+	CloseX.pin(_panel, leave, 14.0)
+	BackLayers.add(self, leave)
 	_stage = Control.new()
 	_stage.name = "LetterStage"
 	_stage.clip_contents = true

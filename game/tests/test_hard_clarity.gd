@@ -45,6 +45,7 @@ class Host extends Node:
 	func hard_states(_together: Variant = null) -> Dictionary: return {}
 	func _show_home() -> void: pass
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 	func _open_chapter_preview(scene: String, _context: Dictionary = {}, hard: Dictionary = {}) -> void: opened.append({"scene": scene, "hard": hard})
 	func _open_premium_chapter(scene: String, _context: Dictionary = {}, hard: Dictionary = {}) -> void: opened.append({"scene": scene, "hard": hard})
 

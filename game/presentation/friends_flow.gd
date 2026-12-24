@@ -102,6 +102,7 @@ func open(from_home: bool, overview_host: bool = false) -> void:
 	screen.hosting_view_ready.connect(hosting_view_ready.emit)
 	screen.room_shared.connect(host.room_sharing.send_owed_alert)
 	screen.notice.connect(host.notification_flow.friends_notice)
+	screen.poll_failed.connect(host.notification_flow.friends_poll_failed)
 	screen.shareable_room = shareable
 	screen.room_title = title
 	screen.shared_room_title = _shared_room_title
@@ -313,8 +314,8 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 	_profile_page = page
 	return page
 
-## Friend requests this session sent from an overview, by ref: the page opens again reading Request sent, also for a
-## stranger whose request their own list hides.
+## Friend requests this session sent from an overview, by ref: the page opens again reading Request sent for a player
+## whose id this phone does not have (request_out).
 var _asked_refs: Dictionary = {}
 
 ## The one Add friend of every overview (hidden on your own, Friends for a friend, Request sent while one is out), whichever
@@ -323,11 +324,19 @@ var _asked_refs: Dictionary = {}
 ## ref for a top 10 or room player the server resolves. A refusal answers the reason line the page shows as a toast.
 func _wire_add_friend(page, ref: String, known_id: String, seat_report: Dictionary) -> void:
 	var by_id := Typed.valid_id(known_id)
-	page.request_sent = _asked_refs.has(ref) or (by_id and _link_status(known_id) == "outgoing")
+	page.request_sent = request_out(known_id if by_id else "", _asked_refs.has(ref))
 	page.add_friend = func() -> String:
 		var line := await _send_friend_request(ref, known_id if by_id else "", seat_report)
 		if line.is_empty(): _asked_refs[ref] = true
 		return line
+
+## Whether a request to player `id` is out, for every Add friend button. The friends list says so once it is read, so a
+## request cancelled, declined or since accepted and undone offers Add friend again; `asked` (this session sent one)
+## stands in only while there is no list or no id.
+func request_out(id: String, asked: bool) -> bool:
+	var client: RefCounted = host._friends_client(false)
+	if id.is_empty() or client == null or client.view().is_empty(): return asked
+	return _link_status(id) == "outgoing"
 
 ## "" once Add friend for the player `ref` names went, else the words for why not.
 func _send_friend_request(ref: String, id: String, seat_report: Dictionary) -> String:
@@ -434,15 +443,17 @@ func can_report_seat(seat_report: Dictionary) -> bool:
 	return not seat_report.is_empty() and host.relay_session != null and host.relay_session.seat_report_supported()
 
 ## Report from any player's overview, whatever opened it (Friends, a duel result, a room, a board): the shared
-## report pop-up (report_popup.gd) opens over the overview, which stays up behind its dim and takes Back through
-## the page (hold_modal). Nothing opens without a live overview.
+## report pop-up (report_popup.gd) opens over the overview, which stays up behind its dim and and it holds the
+## page's own cards (hold_modal). Nothing opens without a live overview.
 func _report_friend(page: CanvasLayer, friend: String, seat_report: Dictionary = {}) -> void:
 	if is_instance_valid(_safety_page) and not _safety_page.is_queued_for_deletion(): return
 	if not is_instance_valid(page) or not page.is_inside_tree() or host.application_backgrounded: return
 	var target := {"name": page.shown_name(), "client": Safety.new(host.api, host._relay_identity)}
 	if seat_report.is_empty(): target["friend"] = friend
 	else: target["seat"] = seat_report
-	_safety_page = ReportPopup.open(page, target, host._toast)
+	_safety_page = ReportPopup.open(page, target, func(line: String) -> void:
+		if is_instance_valid(page): page.refresh_name()
+		host._toast(line))
 	page.hold_modal(_safety_page.modal)
 
 ## A leaderboard run's replay in the shared replay viewer, full screen as Replays

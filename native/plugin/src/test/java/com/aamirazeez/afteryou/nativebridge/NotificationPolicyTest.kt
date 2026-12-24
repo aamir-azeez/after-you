@@ -160,6 +160,40 @@ class NotificationPolicyTest {
         assertNull(NotificationPolicy.parse(valid() + ("kind" to "match_partner_left")))
     }
 
+    private fun social(kind: String, word: String) = mapOf("schema_version" to "1", "event_id" to word + "_" + "ab".repeat(16),
+        "kind" to kind, "binding_epoch" to "a".repeat(22))
+    private val socialKinds = mapOf("friend_request" to "freq", "friend_accepted" to "facc", "duel_invite" to "dinv", "duel_result" to "dres")
+
+    @Test fun socialAlertsUseTheirOwnFourKeySchemaAndTheApprovedLines() {
+        for ((kind, word) in socialKinds) {
+            val parsed = NotificationPolicy.parse(social(kind, word))
+            assertNotNull(kind, parsed)
+            assertTrue(parsed!!.isSocial)
+            assertEquals("", parsed.roomId)
+            assertEquals(social(kind, word), parsed.fields())
+            assertEquals(NotificationDelivery.TURN_CHANNEL, NotificationDelivery.channelFor(kind))
+        }
+        assertEquals("You have a new friend request.", PlayerCopy.NOTIFICATIONDELIVERY_FRIEND_REQUEST_TITLE)
+        assertEquals("Your friend request was accepted.", PlayerCopy.NOTIFICATIONDELIVERY_FRIEND_ACCEPTED_TITLE)
+        assertEquals("A friend asked you to team up for duels.", PlayerCopy.NOTIFICATIONDELIVERY_DUEL_INVITE_TITLE)
+        assertEquals("Your duel result is ready.", PlayerCopy.NOTIFICATIONDELIVERY_DUEL_RESULT_TITLE)
+    }
+
+    @Test fun socialAlertsRejectBadShapesAndUnknownKinds() {
+        for ((kind, word) in socialKinds) {
+            for (key in social(kind, word).keys) assertNull(NotificationPolicy.parse(social(kind, word) - key))
+            assertNull(NotificationPolicy.parse(social(kind, word) + ("url" to "x")))
+            assertNull(NotificationPolicy.parse(social(kind, word) + ("event_id" to "x_" + "ab".repeat(16))))
+            assertNull(NotificationPolicy.parse(social(kind, word) + ("event_id" to word + "_" + "AB".repeat(16))))
+            assertNull(NotificationPolicy.parse(social(kind, word) + ("event_id" to word + "_" + "ab".repeat(15))))
+            assertNull(NotificationPolicy.parse(social(kind, word) + ("schema_version" to "2")))
+            assertNull(NotificationPolicy.parse(social(kind, word) + ("binding_epoch" to "short")))
+        }
+        // A kind a newer server sends is dropped, never shown as a turn.
+        assertNull(NotificationPolicy.parse(social("friend_request", "freq") + ("kind" to "newer_kind")))
+        assertNull(NotificationPolicy.parse(social("friend_request", "freq") + ("kind" to "duel_result")))
+    }
+
     @Test fun monthlyPollenUsesItsOwnExactFiveKeySchema() {
         val parsed = NotificationPolicy.parse(pollen())
         assertNotNull(parsed)

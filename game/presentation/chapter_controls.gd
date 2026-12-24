@@ -173,6 +173,10 @@ func show_ability(view: Dictionary, usable: bool, dozing: bool = false, cancel: 
 		return
 	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing, cancel)
 
+## Where the next small button of the top right row ends: left of Pause, and of Chat while that shows.
+func row_end() -> float:
+	return (chat_button if chat_button.visible else pause_button).offset_left - CHAT_GAP
+
 ## Quick chat: the button shows while the turn is played live in a chat room. `muted` (Show quick chat off)
 ## greys it with a slash; a tap still answers with a toast saying why.
 func show_chat(available: bool, muted: bool) -> void:
@@ -899,6 +903,48 @@ func card_home(action: Callable) -> Button:
 	line.add_child(square)
 	line.move_child(square, 0)
 	return square
+
+## The card's Back square, first on its title line (before Home, which card_home puts before the title):
+## the same size and coral look as the Home square. `label` names it for screen readers.
+func card_back(action: Callable, label: String) -> Button:
+	var square := HomeSquare.make_back(action, Vector2(CARD_HOME_SIDE, CARD_HOME_SIDE), label)
+	square.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	var line := _card_title_line()
+	line.add_child(square)
+	line.move_child(square, 0)
+	return square
+
+## Centres the card's title on the full card width: an invisible spacer at the line's right end stands
+## in for the squares on the left (their widths and gaps), so the title's middle is the card's middle.
+## Called last, once the squares and any Report flag are in place. Narrow cards wrap the title in the room left between them.
+func centre_card_title() -> void:
+	if not is_instance_valid(modal_stack) or _card_title == null: return
+	var line := modal_stack.get_node_or_null("CardTitleLine") as HBoxContainer
+	if line == null: return
+	var gap := float(line.get_theme_constant("separation"))
+	var spacer := line.get_node_or_null("CardTitleSpacer") as Control
+	if spacer == null:
+		spacer = Control.new()
+		spacer.name = "CardTitleSpacer"
+		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		line.add_child(spacer)
+	line.move_child(spacer, line.get_child_count() - 1)
+	# Each child before the title costs its width and a gap; each one after it costs a gap and its width.
+	var left := 0.0
+	var right := 0.0
+	var past_title := false
+	for child: Node in line.get_children():
+		if child == spacer: continue
+		if child == _card_title:
+			past_title = true
+			continue
+		var item := child as Control
+		if item == null or not item.visible: continue
+		var width := item.get_combined_minimum_size().x
+		if past_title: right += gap + width
+		else: left += width + gap
+	spacer.custom_minimum_size.x = maxf(0.0, left - right - gap)
+	_card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 ## The current card's top line: its title, with Home before it and Report after.
 func _card_title_line() -> HBoxContainer:

@@ -26,6 +26,7 @@ const HOME_SCENE := "res://main.tscn"
 const FREE_SLICE_USEC := 2000
 
 static var _home: PackedScene
+static var _arrival := ""
 ## A switch node made while the root was busy waits for its deferred add.
 static var _pending: WeakRef
 
@@ -60,9 +61,19 @@ static func to_file(tree: SceneTree, path: String) -> Error:
 	if packed == null: return ERR_CANT_OPEN
 	return to_packed(tree, packed)
 
-## Back to Home.
-static func to_home(tree: SceneTree) -> Error:
-	return to_file(tree, HOME_SCENE)
+## Back to Home; `arrival` (services/leave_route.gd) names the page Home opens
+## on, which Main takes once (take_arrival).
+static func to_home(tree: SceneTree, arrival: String = "") -> Error:
+	_arrival = arrival
+	var result := to_file(tree, HOME_SCENE)
+	if result != OK: _arrival = ""
+	return result
+
+## The page the last to_home asked Home to open on ("" for Home itself); asked once.
+static func take_arrival() -> String:
+	var page := _arrival
+	_arrival = ""
+	return page
 
 ## Home's scene, loaded once a session.
 static func home_scene() -> PackedScene:

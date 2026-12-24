@@ -23,9 +23,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## straight cord; the plate is only the look of the rule (a pip at the foot or on the
 ## ladder lets it down, new_pieces.gd), it feeds nothing back.
 ##
-## A ladder that is let down by something (the well's winch, which hangs it
-## from its drum) shows itself from its head down with set_amount; every other
-## ladder always stands.
+## Every other ladder always stands.
 ## Presentation only.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -150,15 +148,8 @@ func _unroll() -> void:
 	var share := maxf(ROLL_MIN + (1.0 - ROLL_MIN) * sqrt(1.0 - eased), 0.001)
 	_rolled.scale = Vector3(share, share, 1.0) if _along_x else Vector3(1.0, share, share)
 
-## Lets the ladder down to `amount` (0 to 1) from its head: 0 nothing shows,
-## 1 all of it.
-func set_amount(amount: float) -> void:
-	for part: Dictionary in _parts:
-		(part.node as Node3D).visible = amount > 0.0 and float(part.at) <= amount + 0.0001
-
-## Every rail tile and rung: a ladder let down shows and hides them one by one
-## (set_amount), so the static fold keeps each whole. A pull-up ladder adds its
-## bundle and its plate's moving parts.
+## Every rail tile and rung, which the static fold keeps whole: a pull-up ladder
+## shows and hides them one by one. It adds its bundle and its plate's moving parts.
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = []
 	for part: Dictionary in _parts: parts.append(part.node as Node3D)
@@ -193,13 +184,13 @@ func _make(rect: Rect2, foot: float, head: float, along_x: bool, rising: bool, p
 			var rail := Models.still(MODEL, "ladder_rail", COLORS, root, false)
 			rail.transform = Transform3D(frame.scaled_local(Vector3(1.0, 1.0, tile)), bottom + slope * (from + tile * 0.5) + side * edge)
 			# `u`: how far its upper end is from the rails' top end, `tile` its length (the unrolling).
-			_parts.append({"node": rail, "at": clampf(1.0 - (from + tile) / length, 0.0, 1.0), "tile": tile, "u": total - (from + tile), "full": rail.transform})
+			_parts.append({"node": rail, "tile": tile, "u": total - (from + tile), "full": rail.transform})
 	var count := maxi(3, int(round(length / RUNG_GAP)))
 	for index in range(count):
 		var along := (float(index) + 0.5) / float(count)
 		var rung := Models.still(MODEL, "ladder_rung", COLORS, root, false)
 		rung.transform = Transform3D(frame.scaled_local(Vector3(half * 2.0 + RAIL_WIDTH, 1.0, 1.0)), bottom + slope * (along * length) - Vector3(0, 0.03, 0))
-		_parts.append({"node": rung, "at": 1.0 - along, "u": total - along * length, "full": rung.transform})
+		_parts.append({"node": rung, "u": total - along * length, "full": rung.transform})
 	if pull_up:
 		_smooth = true
 		_along_x = along_x

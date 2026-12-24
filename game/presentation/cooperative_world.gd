@@ -696,6 +696,7 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 	var piece: RefCounted = PadPiece.build(style, _at(pad), float(pad.radius_cm) / 100.0, terrain, {"owner": str(pad.get("owner_slot", "")), "heavy": heavy, "id": str(pad.id)})
 	pad_pieces[pad.id] = piece
 	_physical_pads[pad.id] = piece.rim
+	mark_sound("pad:%s" % pad.id, piece.rim)
 
 ## Every ball holder (each ball pad and a ball home stage's cradle, as the rules hold
 ## them: runtime.gd _ball_holders) shows a dotted ghost of the ball it waits for,

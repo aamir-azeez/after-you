@@ -22,9 +22,10 @@ export const REPORT_TTL = 90 * 86400000;
  * - REPORTS_PER_REPORTER a day per reporter (as before). Other than child_safety: REPORTS_PER_TARGET open ones a day
  *   naming one player and REPORTS_PER_ROOM naming one room; past them the answer is report_rate_limited.
  * - A bad_name report counts toward hiding the name: when HIDE_NAME_REPORTERS different reporters (never the erased one)
- *   have an open bad_name report on one player, that player's name is hidden from everyone else (display-names.ts hideName).
+ *   have an open bad_name report on one player's current name, that name is hidden from everyone else (display-names.ts hideName).
  * - The same report again while one is open (reporter, player, room and photo, for the same reason or already as
- *   child_safety) is received without a second row: the phone gets its receipt and the open one is reviewed.
+ *   child_safety) is received without a second row: the phone gets its receipt and the open one is reviewed. A repeated
+ *   bad_name report moves the open one to now, since the player may have taken another bad name in between.
  */
 /**
  * An identity deletion's provider step (RevenueCat) and its cleanup each get ERASURE_FAST_ATTEMPTS tries with a doubling
@@ -603,7 +604,7 @@ export class SafetyInbox extends DurableObject<Env> {
     checkedReport(report);
     text(deviceHash, HASH_PATTERN);
     if (!await this.env.PLAYERS.getByName(report.reporter_id).authorize(deviceHash)) return fail(401, "invalid_auth");
-    let inserted = false;
+    let inserted = false, repeated = false;
     const result = await this.ctx.storage.transaction(async () => {
       this.prune();
       const old = this.ctx.storage.sql.exec<{ data: string }>("SELECT data FROM safety_reports WHERE report_id=?", report.report_id).toArray()[0];
@@ -613,8 +614,17 @@ export class SafetyInbox extends DurableObject<Env> {
       const child = report.reason === "child_safety";
       // The same report again (an open one from this reporter on the same player, room and photo, for the same reason or
       // already as child safety) is received without a second row: its receipt answers, and the open one is reviewed.
-      if (count(`SELECT COUNT(*) AS n FROM safety_reports WHERE reporter_id=? AND json_extract(data,'$.target_id')=? AND json_extract(data,'$.room_id')=? AND ${OPEN} AND IFNULL(json_extract(data,'$.photo.turn_id'),'')=? AND IFNULL(json_extract(data,'$.photo.sha256'),'')=? AND IFNULL(json_extract(data,'$.chat.message_id'),0)=? AND (json_extract(data,'$.reason')=? OR ${CHILD})`,
-        report.reporter_id, report.target_id, report.room_id, report.photo?.turn_id ?? "", report.photo?.sha256 ?? "", report.chat?.message_id ?? 0, report.reason) > 0) return ok(receipt(report));
+      const same = this.ctx.storage.sql.exec<{ report_id: string; reason: string }>(`SELECT report_id, json_extract(data,'$.reason') AS reason FROM safety_reports WHERE reporter_id=? AND json_extract(data,'$.target_id')=? AND json_extract(data,'$.room_id')=? AND ${OPEN} AND IFNULL(json_extract(data,'$.photo.turn_id'),'')=? AND IFNULL(json_extract(data,'$.photo.sha256'),'')=? AND IFNULL(json_extract(data,'$.chat.message_id'),0)=? AND (json_extract(data,'$.reason')=? OR ${CHILD})`,
+        report.reporter_id, report.target_id, report.room_id, report.photo?.turn_id ?? "", report.photo?.sha256 ?? "", report.chat?.message_id ?? 0, report.reason).toArray();
+      if (same.length > 0) {
+        const named = same.find(row => row.reason === "bad_name");
+        if (named) {
+          this.ctx.storage.sql.exec("UPDATE safety_reports SET created_at=?, data=json_set(data,'$.created_at',?) WHERE report_id=? AND created_at<?", report.created_at, report.created_at, named.report_id, report.created_at);
+          repeated = true;
+          await this.schedule();
+        }
+        return ok(receipt(report));
+      }
       if (!child) {
         if (count(`SELECT COUNT(*) AS n FROM safety_reports WHERE json_extract(data,'$.target_id')=? AND created_at>? AND ${OPEN} AND NOT ${CHILD}`, report.target_id, day) >= REPORTS_PER_TARGET ||
           count(`SELECT COUNT(*) AS n FROM safety_reports WHERE json_extract(data,'$.room_id')=? AND created_at>? AND ${OPEN} AND NOT ${CHILD}`, report.room_id, day) >= REPORTS_PER_ROOM) return fail(429, "report_rate_limited");
@@ -631,8 +641,8 @@ export class SafetyInbox extends DurableObject<Env> {
       await this.schedule();
       return ok(receipt(report));
     });
-    // Only a report that was stored counts: a repeat of one already open makes no further requests.
-    if (result.ok && inserted && report.reason === "bad_name") await this.hideNameIfReported(report.target_id);
+    // Only a report that was stored counts, or a repeated bad_name one; any other repeat makes no further requests.
+    if (result.ok && (inserted && report.reason === "bad_name" || repeated)) await this.hideNameIfReported(report.target_id, repeated);
 
     if (result.ok && !await this.env.PLAYERS.getByName(report.reporter_id).authorize(deviceHash)) {
       // Erasure may have run after the first authorization returned but before
@@ -647,11 +657,17 @@ export class SafetyInbox extends DurableObject<Env> {
     }
     return result;
   }
-  /** Hides the player's name once HIDE_NAME_REPORTERS different players have an open bad_name report on it. Best effort: the report is stored. */
-  private async hideNameIfReported(target: string): Promise<void> {
+  /**
+   * Hides the player's name once HIDE_NAME_REPORTERS different players have an open bad_name report on it. The Player
+   * compares its name's age with the time by which that many had made theirs, counted from the newest. Best effort: the
+   * report is stored. Counted here, not grouped in SQL, which would read more rows.
+   */
+  private async hideNameIfReported(target: string, repeated: boolean): Promise<void> {
     try {
-      const reporters = this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(DISTINCT reporter_id) AS n FROM safety_reports WHERE json_extract(data,'$.target_id')=? AND json_extract(data,'$.reason')='bad_name' AND reporter_id!=? AND "+OPEN, target, ERASED_REPORTER).one().n;
-      if (reporters >= HIDE_NAME_REPORTERS) await hideName(this.env, target);
+      const newest = new Map<string, number>();
+      for (const row of this.ctx.storage.sql.exec<{ reporter_id: string; created_at: number }>("SELECT reporter_id, created_at FROM safety_reports WHERE json_extract(data,'$.target_id')=? AND json_extract(data,'$.reason')='bad_name' AND reporter_id!=? AND "+OPEN, target, ERASED_REPORTER)) newest.set(row.reporter_id, Math.max(newest.get(row.reporter_id) ?? 0, row.created_at));
+      const enough = [...newest.values()].sort((a, b) => b - a)[HIDE_NAME_REPORTERS - 1];
+      if (enough !== undefined) await hideName(this.env, target, enough, repeated);
     } catch (error) { logWarning("name_hide_failed", { error: String(error) }); }
   }
   async reportReceipt(owner: string, key: string): Promise<Outcome<ReportReceipt>> {

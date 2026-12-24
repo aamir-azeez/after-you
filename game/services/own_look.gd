@@ -8,6 +8,7 @@ extends RefCounted
 const Look = preload("res://presentation/spirit_look.gd")
 const Outfit = preload("res://services/outfit.gd")
 const Wardrobe = preload("res://services/wardrobe.gd")
+const Catalog = preload("res://services/cosmetic_catalog.gd")
 const AbilityEquip = preload("res://services/ability_equip.gd")
 
 ## The colour the player's own pip is drawn in outside a room.
@@ -18,8 +19,13 @@ static func color() -> Color:
 ## and sent (turn looks, equip, leaderboard and duel looks). The ability back item
 ## is not a wardrobe slot, so it never goes in here; it travels in each recording's
 ## ability header (presentation/slot_looks.gd puts it back on when a pip is drawn).
+## Only released items: one the server no longer offers comes off the player's own pip,
+## though another player's may still be drawn with it (Catalog.drawable).
 static func wardrobe() -> Dictionary:
-	return Outfit.from(Wardrobe.shared().active_look())
+	var look := Outfit.from(Wardrobe.shared().active_look())
+	for slot: String in look.keys():
+		if not Outfit.show_unreleased and not Catalog.released(str(look[slot])): look.erase(slot)
+	return look
 
 ## What the player's own pip wears on this phone (services/outfit.gd): wardrobe()
 ## and, with the abilities on, the back item of the ability they wear

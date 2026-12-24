@@ -26,6 +26,8 @@ class FakeHost extends Node:
 	var application_backgrounded := false
 	var room_hub_flow := FakeHub.new()
 	func _relay_identity() -> Dictionary: return {"ready": true}
+	func _top_modal() -> Control: return null
+	func _friends_client(_make: bool = true) -> RefCounted: return null
 
 var checks := 0
 var failures := 0
