@@ -41,6 +41,7 @@ func _run() -> void:
 	await _start_over()
 	await _narrow_card()
 	await _closed_contexts()
+	await _back_on_held_replay()
 	await _shared_chapter("the-wishing-well@2", "journey/the-wishing-well-v2-")
 	await _shared_chapter("turn-of-the-tide@3", "journey/turn-of-the-tide-v3-")
 	await _premium_access("rolling-home@2")
@@ -386,6 +387,17 @@ func _premium_access(key: String) -> void:
 	store.answer(store.requests[-1], true)
 	await _tap(app, AGAIN)
 	_check(app.mode == "ready" and app.role == "a" and app.journey.replacing(), "With access back Play my turn again works")
+	await _close(app)
+
+## Back during the hold at a replay's end (its faces popping) pauses, never leaves.
+func _back_on_held_replay() -> void:
+	var app := _open(Registry.RELAY, _seeded("held-replay"))
+	_check(app.journey.accept_recording(_fixture("relay-a")), "Held replay fixture accepts the first turn")
+	app._show_ready()
+	app.mode = "replay"
+	app.running = false
+	app.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	_check(app.mode == "paused" and not app._leaving, "Back on a held replay pauses it: " + str(app.mode))
 	await _close(app)
 
 func _open(key: String, path: String) -> Node:

@@ -3723,6 +3723,11 @@ func _exit_tree() -> void:
 		reaction_photos.invalidate()
 
 
+## Back pauses whatever is in motion. A replay held on its last picture for its faces
+## (_hold_replay_end) is still the replay: it pauses too, never leaves.
+func _back_pauses() -> bool:
+	return running or mode in ["replay", "bloom", "drowning"]
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if is_instance_valid(_redo_screen): return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -3732,7 +3737,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if _photo_back(): return
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
-			else: _pause() if running or mode in ["bloom", "drowning"] else _leave()
+			else: _pause() if _back_pauses() else _leave()
 
 
 func _process(delta: float) -> void:
@@ -3856,7 +3861,7 @@ func _notification(what: int) -> void:
 		if is_instance_valid(stick):
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
-			else: _pause() if running or mode in ["bloom", "drowning"] else _leave()
+			else: _pause() if _back_pauses() else _leave()
 
 
 func update_notification_offer() -> void:
