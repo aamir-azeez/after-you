@@ -45,7 +45,7 @@ const WATER_HEARD := {
 	"fog-marsh": [["drip", 0]],
 }
 ## The keepsakes test_keepsake_props.gd lets take longer (its LONG_TAPS).
-const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory"]
+const LONG_TAPS := ["rolling-home", "relay-isles", "the-falls", "fog-marsh", "conservatory"]
 var checks := 0
 var failures := 0
 var box_heights := {}
@@ -1322,17 +1322,17 @@ func _check_rail_face() -> void:
 		while layer.riding() and time < 6.0:
 			tween.custom_step(1.0 / 30.0)
 			time += 1.0 / 30.0
-			var happy: bool = pip.expression_target() == &"happy"
+			var happy: bool = pip.expression_target() == &"joy"
 			if happy and happy_from < 0.0: happy_from = time
 			if happy_from >= 0.0 and layer.riding(): steady = steady and happy
 			if cut and happy_from >= 0.0 and time > happy_from + 0.5: break
 		_check(happy_from > 0.3 and happy_from < 1.0 and steady, "The pip is happy from boarding the cart through the ride (on at %.2f s)" % happy_from)
 		if cut:
 			layer.stop_play()
-			_check(pip.expression_target() != &"happy", "A ride cut short takes the happy face off at once")
+			_check(pip.expression_target() != &"joy", "A ride cut short takes the happy face off at once")
 		else:
 			for frame in range(40): stage._process(1.0 / 60.0)
-			_check(not layer.riding() and pip.expression_target() != &"happy", "and its face is back to normal just after it lands")
+			_check(not layer.riding() and pip.expression_target() != &"joy", "and its face is back to normal just after it lands")
 			layer.stop_play()
 	await _close(home)
 

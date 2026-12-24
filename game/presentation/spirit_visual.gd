@@ -221,6 +221,10 @@ var _hop_duration := 1.0
 var _hop_contact := 0.8
 var _hop_landed := true
 var _ride_sit := 0.0
+## A tipped or seated ride (set_ride_turn, set_ride_facing): how it stood before
+## ([basis, shadow shown, ring shown]), and whether its facing is held.
+var _ride_stood: Array = []
+var _ride_held := false
 var _ride_lean := Vector3.ZERO
 ## The face a ride put on (cleared when the ride lets go).
 var _ride_face := false
@@ -995,6 +999,23 @@ func set_ride_pose(sit: float, lean: Vector3) -> void:
 	_ride_sit=clampf(sit,0.0,1.0)
 	_ride_lean=lean
 
+## A ride tips the whole spirit by `turn` (in its parent's space) from how it
+## stood, over to head down and back; its ground shadow and ring, which belong
+## on the floor, are not drawn meanwhile. end_ride() stands it up again.
+func set_ride_turn(turn: Basis) -> void:
+	if _ride_stood.is_empty(): _ride_stood=[basis,ground_shadow.visible,ground_ring.visible]
+	basis=turn*(_ride_stood[0] as Basis)
+	ground_shadow.visible=false
+	ground_ring.visible=false
+
+## A seated rider looks `toward` (its parent's space, before any tip) and holds
+## that way: being carried does not turn it.
+func set_ride_facing(toward: Vector3) -> void:
+	var own: Vector3=(_ride_stood[0] as Basis).inverse()*toward if not _ride_stood.is_empty() else toward
+	facing_target=atan2(own.x,own.z)
+	facing.rotation.y=facing_target
+	_ride_held=true
+
 ## A ride's face (the existing expressions, spirit_look.gd), held until the
 ## ride lets go.
 func set_ride_face(face: StringName) -> void:
@@ -1015,13 +1036,19 @@ func end_ride(linger: float = 0.0) -> void:
 	_ride_sit=0.0
 	_ride_lean=Vector3.ZERO
 	_carried=false
+	_ride_held=false
+	if not _ride_stood.is_empty():
+		basis=_ride_stood[0]
+		ground_shadow.visible=_ride_stood[1]
+		ground_ring.visible=_ride_stood[2]
+		_ride_stood=[]
 
 ## A frame of being carried by a ride (which moves the spirit itself): the
 ## spirit turns toward where it has been carried since the last frame, and its
 ## feet do not walk.
 func advance_carried(delta: float, reduced_motion: bool) -> void:
 	var planar := Vector2(position.x-_carried_from.x,position.z-_carried_from.z)
-	if _carried and delta>0.0 and planar.length()/delta>0.025: facing_target=atan2(planar.x,planar.y)
+	if _carried and not _ride_held and delta>0.0 and planar.length()/delta>0.025: facing_target=atan2(planar.x,planar.y)
 	_carried_from=position
 	_carried=true
 	advance_motion(Vector3.ZERO,delta,reduced_motion)

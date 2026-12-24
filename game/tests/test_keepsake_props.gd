@@ -40,9 +40,11 @@ const TOTAL_MAX := 5.65
 ## the Conservatory's watering with the can (the can lifts over the roof, pours on
 ## the flower, which then grows; added on train/keepsakes-redo, the owner has not
 ## confirmed the longer tap yet);
+## The Rolling Rail takes longer too, for its loop to be read (the owner asked for
+## a bigger loop that really loops, and has not confirmed the longer tap yet);
 ## every other keepsake keeps the first limits: a base beat of at most
 ## USUAL_BASE, a tap of USUAL_TOTAL.
-const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory"]
+const LONG_TAPS := ["relay-isles", "the-falls", "fog-marsh", "conservatory", "rolling-home"]
 const USUAL_BASE := 2.5
 const USUAL_TOTAL := 4.5
 var checks := 0

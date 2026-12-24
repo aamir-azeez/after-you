@@ -127,10 +127,24 @@ func path(node: Node3D, where: Callable, at: float, time: float, peak: float = 1
 		if is_instance_valid(node): node.position = where.call(t)
 	tween.tween_method(step, 0.0, 1.0, maxf(time, 0.01)).set_delay(start + at)
 
+## path() for a part that also turns as it goes: `where.call(t)` is its whole
+## transform (a car on a looping track).
+func path_pose(node: Node3D, where: Callable, at: float, time: float, peak: float = 1.0) -> void:
+	touched[node] = true
+	if reduced:
+		_jump(node, "transform", where.call(peak))
+		return
+	if tween == null: return
+	var step := func(t: float) -> void:
+		if is_instance_valid(node): node.transform = where.call(t)
+	tween.tween_method(step, 0.0, 1.0, maxf(time, 0.01)).set_delay(start + at)
+
 ## Carries the pip along `where.call(t)` (the keepsake's own frame) for t from
 ## 0 to 1, starting `at` for `time` seconds. No rider, no carry. Reduced motion
 ## moves nothing now: the layer lands the pip where the last carry ends.
-func carry(where: Callable, at: float, time: float) -> void:
+## `turn`, when given: (t) -> the Basis the whole pip is tipped by there, in the
+## keepsake's frame (spirit_visual.gd set_ride_turn; end_ride() stands it up).
+func carry(where: Callable, at: float, time: float, turn: Callable = Callable()) -> void:
 	if rider == null: return
 	var end: Vector3 = rider_frame * (where.call(1.0) as Vector3)
 	if start + at + time >= _landing_at:
@@ -140,8 +154,25 @@ func carry(where: Callable, at: float, time: float) -> void:
 	var node := rider
 	var frame := rider_frame
 	var step := func(t: float) -> void:
-		if is_instance_valid(node): node.position = frame * (where.call(t) as Vector3)
+		if not is_instance_valid(node): return
+		node.position = frame * (where.call(t) as Vector3)
+		if turn.is_valid() and node.has_method(&"set_ride_turn"): node.set_ride_turn(frame.basis * (turn.call(t) as Basis) * frame.basis.inverse())
 	tween.tween_method(step, 0.0, 1.0, maxf(time, 0.01)).set_delay(start + at)
+
+## Carries the pip seated in a moving, turning part: at `seat` in the frame
+## `where.call(t)` gives (the part's transform, as path_pose takes it), tipped
+## with it all the way over, sitting tucked and looking along `look` (the part's frame).
+func ride_seat(where: Callable, seat: Vector3, look: Vector3, at: float, time: float) -> void:
+	if rider == null: return
+	carry(func(t: float) -> Vector3: return (where.call(t) as Transform3D) * seat, at, time, func(t: float) -> Basis: return (where.call(t) as Transform3D).basis)
+	if reduced or tween == null or not rider.has_method(&"set_ride_facing"): return
+	var node := rider
+	var ahead: Vector3 = rider_frame.basis * look
+	var sit := func(u: float) -> void:
+		if not is_instance_valid(node): return
+		node.set_ride_facing(ahead)
+		node.set_ride_pose(u, Vector3.ZERO)
+	tween.tween_method(sit, 0.0, 1.0, minf(0.15, time)).set_delay(start + at)
 
 ## Calls the pip's own ride hook `method` (presentation/spirit_visual.gd:
 ## play_hop, play_carry_release) at `at`. Nothing without a rider that has it,
@@ -297,6 +328,22 @@ func _slide_joy(points: Array[Vector3], seat: float, sit_time: float, time: floa
 		tween.tween_callback(func() -> void:
 			if is_instance_valid(node): heart.call(node)).set_delay(start + at + time * float(joy.heart_at))
 	if joy.get("haptic", false) and haptic.is_valid(): tween.tween_callback(haptic).set_delay(start + landed)
+
+## The joy at a ride's end, for a carried pip: a heart pops over it and the
+## phone taps lightly (its own Settings switch) at `at`. Under Reduce motion the
+## tap only, at once; nothing without a rider.
+func cheer(at: float) -> void:
+	if rider == null: return
+	if reduced:
+		if haptic.is_valid(): haptic.call()
+		return
+	if tween == null: return
+	var node := rider
+	if pop_heart.is_valid():
+		var heart := pop_heart
+		tween.tween_callback(func() -> void:
+			if is_instance_valid(node): heart.call(node)).set_delay(start + at)
+	if haptic.is_valid(): tween.tween_callback(haptic).set_delay(start + at)
 
 ## Puts `face` (spirit_look.gd) on a carried pip from `at`, a beat's time: the
 ## face swaps in just before, so the swap is done by then, and the layer takes
