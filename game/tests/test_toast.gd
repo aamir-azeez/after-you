@@ -404,6 +404,14 @@ func _spot() -> void:
 	toast.say("First refusal")
 	toast.say("Second refusal")
 	_check(toast.text == "Second refusal" and toast.waiting_lines().map(func(entry: Dictionary) -> String: return entry.text) == ["News here"], "Only the news waits behind the newer refusal: %s" % [toast.waiting_lines()])
+	# A purchase result is never dropped: interrupted or still waiting, it comes back.
+	toast.dismiss()
+	toast.say("Paid, not unlocked", true)
+	toast.say("Third refusal")
+	toast.say("Fourth refusal")
+	_check(toast.text == "Fourth refusal" and toast.waiting_lines().map(func(entry: Dictionary) -> String: return entry.text) == ["Paid, not unlocked"], "A kept result waits behind newer refusals: %s" % [toast.waiting_lines()])
+	toast.say("Second result", true)
+	_check(toast.text == "Second result" and toast.waiting_lines().map(func(entry: Dictionary) -> String: return entry.text) == ["Paid, not unlocked"], "and behind a newer result, while the refusal goes: %s" % [toast.waiting_lines()])
 	toast.free()
 	# A level: its turn buttons and timer stay clear, both cards up.
 	var key := "conservatory@2"

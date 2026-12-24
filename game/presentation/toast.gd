@@ -11,7 +11,7 @@ const Typed = preload("res://services/typed_values.gd")
 ##   card at a time for every pop-up). No posted line is dropped; the same line twice waits once.
 ##   A line that is the one showing only starts its time over. A waiting line keeps its View.
 ## - say() is the answer to a tap (why it was refused): it shows at once, ahead of the queue,
-##   and takes the place of every older answer, showing or waiting.
+##   and takes the place of every older answer, showing or waiting (a kept one comes back).
 ## - A line with an icon gets it in a disc at its left and a bar that drains
 ##   while it shows: friend news its picture, and a currency line (a Fruit goal)
 ##   its currency's own mark (kit/currency_mark.gd), the same mark the chips
@@ -187,10 +187,11 @@ func post(line: String, icon: Variant = null, action_text: String = "", action: 
 	_post(ToastSpot.NORMAL, {"text": line, "icon": icon, "action_text": action_text if action.is_valid() else "", "action": action, "ready": ready, "decline": decline if action.is_valid() else Callable(), "decline_text": decline_text, "left": SHOW_SEC, "total": SHOW_SEC})
 
 ## Why a tap was refused: shown at once, as it is only useful right then.
-func say(line: String) -> void:
-	_post(ToastSpot.URGENT, {"text": line, "icon": null, "action_text": "", "action": Callable(), "ready": Callable(), "decline": Callable(), "decline_text": "", "left": SHOW_SEC, "total": SHOW_SEC})
+## `kept`: a purchase's result, which a newer answer interrupts but never drops.
+func say(line: String, kept: bool = false) -> void:
+	_post(ToastSpot.URGENT, {"text": line, "icon": null, "action_text": "", "action": Callable(), "ready": Callable(), "decline": Callable(), "decline_text": "", "left": SHOW_SEC, "total": SHOW_SEC}, kept)
 
-func _post(rank: int, entry: Dictionary) -> void:
+func _post(rank: int, entry: Dictionary, kept: bool = false) -> void:
 	if entry.text.is_empty(): return
 	if _showing() and _current.text == entry.text:
 		_current.merge(entry, true)
@@ -200,7 +201,7 @@ func _post(rank: int, entry: Dictionary) -> void:
 		if ticket.entry.text != entry.text: continue
 		if rank != ToastSpot.URGENT: return
 		ToastSpot.unqueue(ticket)
-	ToastSpot.ask({"card": card, "rank": rank, "answer": rank == ToastSpot.URGENT, "entry": entry, "show": _show.bind(entry), "hide": _step_aside, "fit": _fit})
+	ToastSpot.ask({"card": card, "rank": rank, "answer": rank == ToastSpot.URGENT, "kept": kept, "entry": entry, "show": _show.bind(entry), "hide": _step_aside, "fit": _fit})
 
 ## The lines waiting for the spot, the next one first.
 func waiting_lines() -> Array[Dictionary]:

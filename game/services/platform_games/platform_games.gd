@@ -757,7 +757,7 @@ func _offer_for_new_phone(capability: Dictionary, generation: int) -> void:
 			# The player already said yes and the answer was lost: finish that restore.
 			if generation == _generation:
 				changed.emit()
-				await accept_offer()
+				await accept_offer(false)
 			return
 	elif answer.get("ok", false) or int(answer.get("status", 0)) == 404:
 		state.remember_restore_probe(_player_key)
@@ -769,8 +769,9 @@ func _offer_for_new_phone(capability: Dictionary, generation: int) -> void:
 
 ## The player's yes ("Use it", in the prompt or Settings): bring the linked friend code to this
 ## phone. Only this rotates the tokens. A phone that made its own identity meanwhile links instead,
-## which leads to the usual "which friend code should stay" choice.
-func accept_offer() -> void:
+## which leads to the usual "which friend code should stay" choice. `tapped` false: a yes given
+## earlier is being finished, so why it was refused waits its turn like any news.
+func accept_offer(tapped: bool = true) -> void:
 	if busy or link_state != LINK_OFFER or _account == null: return
 	var generation := _generation
 	var capability: Dictionary = state.capability()
@@ -782,9 +783,9 @@ func accept_offer() -> void:
 		"missing": pass
 		_:
 			# A friend code is being made or read right now: keep the offer for a moment later.
-			refused.emit(PlayerCopy.PLATFORM_GAMES_TRY_LATER)
+			_say_refused(PlayerCopy.PLATFORM_GAMES_TRY_LATER, tapped)
 			return
-	var answer := await _restore(capability, false, generation)
+	var answer := await _restore(capability, false, generation, tapped)
 	if generation != _generation: return
 	if answer.get("ok", false):
 		# The identity is ready now: read the real capability, then pull the cloud copy.
@@ -795,7 +796,7 @@ func accept_offer() -> void:
 		# The link went away meanwhile (unlinked or erased on the other phone).
 		state.remember_restore_probe(_player_key)
 		link_state = LINK_NONE
-		refused.emit(PlayerCopy.PLATFORM_GAMES_NO_LINK)
+		_say_refused(PlayerCopy.PLATFORM_GAMES_NO_LINK, tapped)
 		changed.emit()
 
 ## REQUIRE_PLATFORM is on for this app and this player is not exempt (a tester).
@@ -863,7 +864,11 @@ func decline_offer() -> void:
 	offer_declined = true
 	changed.emit()
 
-func _restore(capability: Dictionary, restart: bool, generation: int) -> Dictionary:
+## Only a line that answers a tap cuts in; the rest is news.
+func _say_refused(text: String, tapped: bool) -> void:
+	(refused if tapped else notice).emit(text)
+
+func _restore(capability: Dictionary, restart: bool, generation: int, tapped: bool = true) -> Dictionary:
 	busy = true
 	link_state = LINK_RESTORING
 	changed.emit()
@@ -882,7 +887,7 @@ func _restore(capability: Dictionary, restart: bool, generation: int) -> Diction
 	else:
 		link_state = LINK_ERROR
 		link_code = str(answer.get("code", "failed"))
-		if link_code == "account_changed": refused.emit(PlayerCopy.PLATFORM_GAMES_RESTORE_OTHER_ACCOUNT)
+		if link_code == "account_changed": _say_refused(PlayerCopy.PLATFORM_GAMES_RESTORE_OTHER_ACCOUNT, tapped)
 	changed.emit()
 	return answer
 

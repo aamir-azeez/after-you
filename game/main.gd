@@ -2659,6 +2659,10 @@ func _report(report: Callable, text: String) -> void:
 func _toast(text: String) -> void:
 	toast.say(text)
 
+## How a purchase or restore ended: shown at once, and never dropped unread by a later answer.
+func _result(text: String) -> void:
+	toast.say(text, true)
+
 ## A line no tap asked for (a background read, a result that arrived): it waits its turn.
 func _news(text: String) -> void:
 	toast.post(text)

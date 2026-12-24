@@ -469,6 +469,8 @@ func _test_lighthouse_paywall(app: Node) -> void:
 		app.store_flow.purchase_completed("gone",gone[0],{})
 		app.identity_loading = false
 		_check(not app.store_flow.store_action_pending and app.toast.text == gone[1],"%s finishing with the account not ready says so: %s" % [gone[0],app.toast.text])
+		app._toast("Synthetic later refusal.")
+		_check(app.toast.waiting_lines().any(func(entry: Dictionary) -> bool: return entry.text == gone[1]),"and a later refusal does not drop it")
 	# Full Journey ending while the app is open says so once.
 	app.toast.dismiss()
 	app.toast.text = ""
