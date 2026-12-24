@@ -18,6 +18,8 @@ extends RefCounted
 ##   "air": [tick, base, vx, vz, rest x, rest z, buffered press, lock]: tick below 0 is the squat (it still
 ##          stands on its floor); then height = base + rise(tick), v in tenths of a cm a tick, rest the
 ##          tenths left over; lock counts the ticks a step off an edge ignores the edge it left. surface_id is "" in flight.
+##          Off a deck on its way (a wagon, a raft) two more, [..., along x, along z]: the deck's own pace across, tenths of a
+##          cm a tick, kept for the whole flight, so a jump on a moving deck comes down on the same spot of it.
 ##   surface_id "on:<id>": standing on a solid's or an obstacle's top, or "on:p0"/"on:p1" on that pip's head
 ##          with "off": [dx, dz] from its middle, carried wherever that pip goes.
 const HopPath = preload("res://core/physical/hop_path.gd")
@@ -156,6 +158,21 @@ static func _squat(sim: RefCounted, slot: String) -> void:
 	sim._players[slot]["air"] = [-HopPath.SQUAT_TICKS, 0, 0, 0, 0, 0, 0, 0]
 	sim._events.append("jump:" + slot)
 
+## The pace across of the deck under way that `slot`'s pip stands on, or its friend does under it, as the last two of
+## its "air": [] on anything that stands still or only goes up and down.
+static func _pace(sim: RefCounted, slot: String) -> Array:
+	var on := str(sim._players[slot].surface_id)
+	if on.begins_with(ON): on = str(sim._players[sim._other(slot)].surface_id) if on == ON + sim._other(slot) else ""
+	if not sim._stops.has(on): return []
+	var entry: Array = sim._platforms[int(sim._stops[on])]
+	var deck: Dictionary = sim._decks.get(str(entry[0].id), {})
+	for stop: Dictionary in entry[1] if not deck.is_empty() else []:
+		if str(stop.id) != on: continue
+		var to: Array = sim._corner(stop)
+		var pace := [(int(to[0]) - int(deck.from[0])) * 10 / int(deck.ticks), (int(to[1]) - int(deck.from[1])) * 10 / int(deck.ticks)]
+		return pace if pace != [0, 0] else []
+	return []
+
 static func _aim(frame: Dictionary) -> Vector2i:
 	var direction := Vector2(float(frame.x), float(frame.z)).limit_length(100.0)
 	return Vector2i(roundi(direction.x * SPEED / 100.0), roundi(direction.y * SPEED / 100.0))
@@ -171,7 +188,7 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var aim := _aim(frame)
 	if tick == 0:
 		var at := actual(sim, slot)
-		sim._players[slot] = {"x": at.x, "z": at.z, "height": at.y, "surface_id": "", "air": [0, at.y, aim.x, aim.y, 0, 0, int(air[6]), 0]}
+		sim._players[slot] = {"x": at.x, "z": at.z, "height": at.y, "surface_id": "", "air": [0, at.y, aim.x, aim.y, 0, 0, int(air[6]), 0] + _pace(sim, slot)}
 		sim._events.append("leapt:" + slot)
 		return
 	if int(air[7]) > 0: air[7] = int(air[7]) - 1
@@ -181,14 +198,19 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 		air[3] = int(air[3]) + clampi(aim.y - int(air[3]), -turn, turn)
 	# A step off an edge passes over the edge it left until the lock runs out.
 	var left := int(air[1]) + int(low.rise) + STEP if int(air[7]) > 0 else -SKY
-	var across := Vector2i(int(air[2]) + int(air[4]), int(air[3]) + int(air[5]))
+	var along := Vector2i(int(air[8]), int(air[9])) if air.size() > 8 else Vector2i.ZERO
+	var across := Vector2i(int(air[2]) + int(air[4]), int(air[3]) + int(air[5])) + along
 	var whole := Vector2i(across.x / 10, across.y / 10)
 	air[4] = across.x - whole.x * 10
 	air[5] = across.y - whole.y * 10
 	if not _slide(sim, slot, whole, Vector2i(maxi(int(player.height), left), 0).x):
 		# Against a wall it only keeps the speed along it.
-		if not _open(sim, slot, Vector2i(signi(whole.x), 0), maxi(int(player.height), left)): air[2] = 0
-		if not _open(sim, slot, Vector2i(0, signi(whole.y)), maxi(int(player.height), left)): air[3] = 0
+		for axis in range(2):
+			var into := Vector2i.ZERO
+			into[axis] = signi(whole[axis])
+			if _open(sim, slot, into, maxi(int(player.height), left)): continue
+			air[2 + axis] = 0
+			if air.size() > 8: air[8 + axis] = 0
 	var from := int(player.height)
 	var to := int(air[1]) + rise(low, tick)
 	player.height = to
@@ -328,7 +350,8 @@ static func _walk_top(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 static func _float_off(sim: RefCounted, slot: String, across: Vector2i, lock: int) -> void:
 	var player: Dictionary = sim._players[slot]
 	var half := int(sim._low.ticks) / 2
-	sim._players[slot] = {"x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": "", "air": [half, int(player.height) - int(sim._low.rise), across.x, across.y, 0, 0, 0, lock]}
+	var pace := _pace(sim, slot)
+	sim._players[slot] = {"x": int(player.x), "z": int(player.z), "height": int(player.height), "surface_id": "", "air": [half, int(player.height) - int(sim._low.rise), across.x, across.y, 0, 0, 0, lock] + pace}
 	sim._events.append("leapt:" + slot)
 
 ## A walk stopped at an edge floats off it where something stands below to land on; over nothing the edge holds, as in every level.

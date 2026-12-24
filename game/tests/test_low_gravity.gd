@@ -25,6 +25,7 @@ func _run() -> void:
 	_heads()
 	_header()
 	_mid_air()
+	_on_the_way()
 	print("LOW GRAVITY: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -119,6 +120,18 @@ func _header() -> void:
 	_check(play.sim.export_recording().get(LowGravity.RECORD_KEY) == "5,11", "A held press is one press: %s" % [play.sim.export_recording().get(LowGravity.RECORD_KEY)])
 	var frames := RecordingPrimitives.expand_recording_inputs(play.sim.export_recording())
 	_check(frames[5].get("jump") == true and not frames[6].has("jump"), "And comes back on its tick")
+
+## A jump on a deck under way goes along with it.
+func _on_the_way() -> void:
+	var play := Play.turn(KEY, "", [], {}, {"p0": {"x": 180, "z": 140, "height": 0, "surface_id": "rock-low"}})
+	play.sim._decks["rock"] = {"from": [-900, 60, 0], "done": 0, "ticks": 188}
+	play.idle(10)
+	var from := LowGravity.actual(play.sim, "p0")
+	play.give({"jump": true})
+	for _tick in range(100):
+		if not play.me().has("air"): break
+		play.idle(1)
+	_check(str(play.me().surface_id) == "rock-low" and absi(int(play.me().x) - 180) <= 6 and LowGravity.actual(play.sim, "p0").x > from.x + 300, "A jump on a moving deck comes down on the same spot of it: %s from %s" % [play.me(), from])
 
 static func _at(x: int, z: int) -> Dictionary:
 	return {"x": x, "z": z, "height": 0, "surface_id": "yard"}
