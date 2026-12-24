@@ -81,7 +81,7 @@ const DATA := {
 		{"do": "prop", "id": "lid", "tilt": [0, 0], "time": 0.16, "ease": "in"},
 		{"do": "wait", "time": 1.7},
 		# He looks at them, slowly. They are still holding the rope.
-		{"do": "prop", "id": "elder", "turn": 158, "time": 1.0},
+		{"do": "prop", "id": "elder", "turn": 105, "time": 1.0},
 		{"do": "wait", "time": 1.3},
 		{"do": "camera", "at": [-0.55, 0.9, 2.8], "size": 8.2, "time": 1.2},
 		{"do": "face", "who": "carrier", "toward": [-1.6, 0.2, 6.0]},
