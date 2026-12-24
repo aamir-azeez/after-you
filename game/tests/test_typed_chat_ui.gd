@@ -17,7 +17,10 @@ const ChatBubble = preload("res://presentation/chat_bubble.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const LongPress = preload("res://presentation/long_press.gd")
 const QuickChatPlayer = preload("res://presentation/quick_chat_player.gd")
+const PlayChatFlow = preload("res://presentation/play_chat_flow.gd")
+const RoomRefreshFlow = preload("res://presentation/room_refresh_flow.gd")
 const ROOM := "AbCdEfGhIjKlMnOpQrStUv"
+const LONG := "Meet me on the far side of the big bridge when the water is low, then bring the little lamp and wait by the old gate ok"
 
 var checks := 0
 var failures := 0
@@ -26,9 +29,48 @@ var root_control: Control
 class FakeApi extends RefCounted:
 	var sent: Array = []
 	var replies: Array = []
+	var hold := false
+	signal release
 	func request_json(method: int, path: String, body: Dictionary = {}, _still: Callable = Callable()) -> Dictionary:
 		sent.append({"method": method, "path": path, "body": body.duplicate(true)})
+		if hold: await release
 		return replies.pop_front() if not replies.is_empty() else {"ok": false, "status": 0, "code": "no_reply"}
+
+## The level screen as play_chat_flow.gd reads it (its host contract).
+class FakeSim extends RefCounted:
+	var role := "b"
+	var tick := 0
+	var handoff_tick := 0
+	var active_slot := "p0"
+	var memory_slot := "p1"
+	var chat_enabled := true
+class FakeJourney extends RefCounted:
+	var revision := 5
+	func snapshot() -> Dictionary: return {"room_id": ROOM, "revision": revision}
+	func chat_room() -> bool: return true
+class FakeSession extends RefCounted:
+	var chat: RefCounted
+	var room := ROOM
+	func typed_chat() -> RefCounted: return chat
+	func last_room() -> String: return room
+class FakeScreen extends Node:
+	var sim := FakeSim.new()
+	var _watch := {}
+	var hud := Control.new()
+	var settings := {}
+	var controls := RefCounted.new()
+	var mode := "watch"
+	var running := true
+	var online_session := FakeSession.new()
+	var journey := FakeJourney.new()
+	func _init() -> void: add_child(hud)
+	func _toast(_line: String) -> void: pass
+	func _open_block() -> void: pass
+	func _waiting_partner_name(_room: Dictionary) -> String: return "Sam"
+class FakePage extends Node:
+	var _block_popup: CanvasLayer
+	var overlay := Control.new()
+	func _init() -> void: add_child(overlay)
 
 func _initialize() -> void: _run.call_deferred()
 func _check(okay: bool, message: String) -> void:
@@ -63,8 +105,12 @@ func _run() -> void:
 	await _age()
 	await _bar()
 	await _drawer()
+	await _redraw()
+	await _newest()
+	await _typing_on()
 	_bubble()
 	_player()
+	_turns()
 	_copy()
 	await _game()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(TypedChat.store_path))
@@ -83,6 +129,8 @@ func _rules() -> void:
 	_check(Rules.paused_line({"reason": "filter"}) != Rules.paused_line({"reason": "reports"}) and Rules.paused_line({"reason": "report_upheld"}) == Rules.paused_line({"reason": "reports"}) and Rules.paused_line({"reason": "safety"}).contains("Quick lines still work"), "Each pause has a short reason and says quick lines work")
 	_check(Rules.refusal_line("chat_filtered") == PlayerCopy.TYPED_CANT_SEND and Rules.refusal_line("chat_filtered_contact") == PlayerCopy.TYPED_CANT_SEND and Rules.refusal_line("chat_rate_limited") == PlayerCopy.TYPED_SLOW_DOWN and Rules.refusal_line("chat_age_required").is_empty() and Rules.refusal_line("name_filter_unavailable") == PlayerCopy.TYPED_UNAVAILABLE and Rules.refusal_line("typed_chat_unavailable") == PlayerCopy.TYPED_UNAVAILABLE, "Every refusal has one calm line")
 	_check(Rules.unread([_message(1, "a"), _message(2, "b", true), _message(3, "c")], 1) == 1 and Rules.unread([_message(1, "a")], 1) == 0 and Rules.last_from_friend([_message(1, "a"), _message(2, "b", true)]).get("id") == 1, "Unread counts the friend's newer lines only")
+	_check(Rules.typed_since("On my way ", "On my way wait") == "wait" and Rules.typed_since("Go", "Go ") == "" and Rules.typed_since("Go", "Go") == "" and Rules.typed_since("Go", "") == "", "Only the words typed after the sent ones stay")
+	_check(Rules.typed_since("no", "not yet") == "not yet" and Rules.typed_since("Go", "Stop") == "Stop" and Rules.typed_since("On my way", "On my") == "On my", "Rewritten words stay whole, never cut in the middle")
 	_check(not Rules.available(false, true), "Nothing exists while the server's flag is off")
 	_check(Rules.available(true, true) and not Rules.available(true, false), "Typing needs the flag and a chat room")
 	_check(Rules.CHIPS.size() == 6 and Rules.CHIPS.all(func(id: int) -> bool: return not (load("res://core/physical/chat_lines.gd").phrase(id) as Dictionary).is_empty()), "Each chip is a real quick line")
@@ -188,9 +236,16 @@ func _age() -> void:
 	await process_frame
 	_check(toasts == [PlayerCopy.PEOPLE_FAILED] and is_instance_valid(modal) and result[0] == null, "A failed answer keeps the card and says so")
 	api.replies = [_status(true, true)]
-	modal.find_child("TypedAgeContinue", true, false).pressed.emit()
+	api.hold = true
+	var answers := api.sent.size()
+	go_button.pressed.emit()
+	wheel.set_year(year - 14)
+	_check(go_button.disabled, "The wheel never wakes Continue while the answer is on its way")
+	go_button.pressed.emit()
+	api.hold = false
+	api.release.emit()
 	for _i in 6: await process_frame
-	_check(api.sent[-1].path == "/v1/chat/age" and int(api.sent[-1].body.birth_year) == year - 13, "Continue sends the picked year once")
+	_check(api.sent.size() == answers + 1 and api.sent[-1].path == "/v1/chat/age" and int(api.sent[-1].body.birth_year) == year - 13, "Continue sends the picked year once")
 	var ready: Node = root_control.get_node_or_null("TypedChatReady")
 	_check(ready != null and ready.find_children("TypedReadyRow*", "PanelContainer", true, false).size() == 2 and ready.find_children("On", "Control", true, false).size() == 2, "Thirteen or over: typing is on with friends and with others")
 	ready.find_child("ModalConfirm", true, false).pressed.emit()
@@ -251,6 +306,16 @@ func _bar() -> void:
 	_check(not bar.chips_shown() and bar.field.replying() and bar.field.get_node("TypedChatReplying").find_child("*", true, false) != null, "1c: the same field, marked Replying, chips tucked away")
 	bar.get_node("TypedChatPanel").find_child("TypedChatLines", true, false).pressed.emit()
 	_check(bar.chips_shown(), "The lines button brings the chips back")
+	var short_pill: float = bar.field.get_node("TypedChatReplying").size.x
+	_check(short_pill > 150.0 and short_pill < bar.size.x * 0.5, "A short line keeps a short pill: " + str(short_pill))
+	for line: String in [LONG, "W".repeat(TypedChat.MAX_CHARS)]:
+		bar.open("Write to Sam", {"name": "Seedling 35 of the Hills", "text": line, "color": "mint"})
+		for _i in 2: await process_frame
+		_check(bar.get_node("TypedChatPanel").size.x <= bar.size.x + 0.5 and bar.field.send_button.get_global_rect().end.x <= bar.get_global_rect().end.x, "Replying to a long line leaves Send on the screen")
+	root_control.size.x = 900
+	for _i in 2: await process_frame
+	_check(bar.get_node("TypedChatPanel").size.x <= 900.5, "The pill gives way when the screen narrows")
+	root_control.size.x = 1200
 	var shut := [0]
 	bar.closed.connect(func() -> void: shut[0] += 1)
 	_check(BackLayers.top(root_control) == bar, "Back is the open bar's")
@@ -274,6 +339,7 @@ func _drawer() -> void:
 	_check(KeyboardLift.attached(drawer.field.input), "The room drawer has no keyboard handling, so its field is attached to the keyboard lift")
 	drawer.size = root_control.size
 	await process_frame
+	_check(not drawer.get_node("DrawerPanel").is_visible_in_tree(), "Closed, nothing of the panel is drawn, so none of it shows beside a camera cutout")
 	_check(not drawer.is_open() and drawer.get_node("DrawerPanel").position.x < 0.0 and drawer.get_node("DrawerTab").position.x >= -1.0, "4b: closed by default, only the tab shows")
 	_check(drawer.get_node("DrawerTab/TabUnread").visible and drawer.get_node("DrawerTab/TabUnread").text == "2" and drawer.unread_count() == 2, "The tab carries an unread dot with the count")
 	_check(root_control.get_children().size() == neighbours + 0 or root_control.get_children().size() == neighbours, "Nothing else on the page changes")
@@ -290,6 +356,7 @@ func _drawer() -> void:
 	root_control.add_child(wide_drawer)
 	wide_drawer.build(flow, "Sam")
 	wide_drawer.size = Vector2(1900, 540)
+	wide_drawer.open()
 	for _i in 3: await process_frame
 	_check(wide_drawer.field.input.placeholder_text == "Write to Sam", "The field is addressed to the friend")
 	wide_drawer.queue_free()
@@ -298,6 +365,7 @@ func _drawer() -> void:
 	root_control.add_child(long_drawer)
 	long_drawer.build(flow, "Seedling 35 of the Hills")
 	long_drawer.size = root_control.size
+	long_drawer.open()
 	for _i in 3: await process_frame
 	_check(long_drawer.field.input.placeholder_text == PlayerCopy.TYPED_WRITE_SHORT, "A name too long for the narrow field says Write here")
 	long_drawer.queue_free()
@@ -341,6 +409,206 @@ func _drawer() -> void:
 	drawer.free()
 	TypedChat.forget(ROOM)
 
+## The room page is redrawn under the drawer: the words, the caret and the typing stay, a send on its way ends in the new
+## drawer, and a card being answered holds the redraw back.
+func _redraw() -> void:
+	var api := FakeApi.new()
+	var flow := Flow.new(TypedChat.new(api), ROOM)
+	flow.status = {"age_set": true, "strangers": true, "restricted": {}}
+	TypedChat.absorb(ROOM, _view([_message(1, "Hi")]))
+	var page := FakePage.new()
+	root.add_child(page)
+	page.overlay.size = root_control.size
+	var draw := func() -> Drawer:
+		for child: Node in page.overlay.get_children():
+			page.overlay.remove_child(child)
+			child.queue_free()
+		var made := Drawer.new()
+		made.reduced_motion = true
+		page.overlay.add_child(made)
+		made.size = page.overlay.size
+		made.build(flow, "Sam")
+		return made
+	var drawer: Drawer = draw.call()
+	drawer.open()
+	await process_frame
+	drawer.field.input.grab_focus()
+	drawer.field.input.insert_text_at_caret("Meet you at the")
+	drawer.field.input.caret_column = 4
+	drawer.field.input.text_changed.emit(drawer.field.input.text)
+	drawer = draw.call()
+	_check(drawer.is_open() and drawer.field.input.text == "Meet you at the" and drawer.field.input.caret_column == 4 and drawer.field.input.has_focus(), "A redraw keeps the words, the caret and the typing")
+	drawer.field.input.release_focus()
+	await process_frame
+	drawer = draw.call()
+	_check(drawer.field.input.text == "Meet you at the" and not drawer.field.input.has_focus(), "A field nobody was typing in does not bring the keyboard up")
+	# The page is redrawn while the message is on its way.
+	api.hold = true
+	api.replies = [_sent_ok(3, "Meet you at the")]
+	drawer.field.send_button.pressed.emit()
+	drawer = draw.call()
+	_check(drawer.field.send_button.disabled, "The new Send waits for the message on its way")
+	drawer.field.send_button.pressed.emit()
+	api.hold = false
+	api.release.emit()
+	for _i in 3: await process_frame
+	_check(api.sent.size() == 1 and drawer.field.input.text.is_empty() and flow.draft.is_empty() and not drawer.field.send_button.disabled, "It is sent once and leaves the new field")
+	# The friend's line that crossed it still lights the tab's dot.
+	drawer.close()
+	TypedChat.absorb(ROOM, _view([_message(2, "Wait!"), _message(3, "Meet you at the", true)]))
+	drawer._refresh_messages()
+	_check(drawer.unread_count() == 1, "The friend's line that crossed yours is unread")
+	var refresh := RoomRefreshFlow.new(page)
+	_check(not refresh.card_over_page(), "The drawer alone never holds a redraw back")
+	drawer.report_menu(TypedChat.messages(ROOM)[0])
+	_check(refresh.card_over_page(), "A redraw waits for Report or Block")
+	drawer = draw.call()
+	var card := AgeCard.new()
+	var answered := [null]
+	var ask := func() -> void: answered[0] = await card.ask(page.overlay, flow.typed, Callable())
+	ask.call()
+	_check(refresh.card_over_page(), "A redraw waits for the age question")
+	page.overlay.get_node("TypedChatAge").find_child("TypedAgeNotNow", true, false).pressed.emit()
+	_check(not refresh.card_over_page(), "The redraw goes on once it is answered")
+	for _i in 2: await process_frame
+	page.free()
+	TypedChat.forget(ROOM)
+
+## A drawer built closed with more lines than fit opens on the newest one, with its slide playing, and again after more lines
+## came while it was closed. Opened in a physics step, its first frame starts before the slide has moved.
+func _newest() -> void:
+	var flow := Flow.new(TypedChat.new(FakeApi.new()), ROOM)
+	flow.status = {"age_set": true, "strangers": true, "restricted": {}}
+	TypedChat.absorb(ROOM, _view(range(1, 31).map(func(id: int) -> Dictionary: return _message(id, "Line %d" % id))))
+	var drawer := Drawer.new()
+	root_control.add_child(drawer)
+	drawer.size = root_control.size
+	drawer.build(flow, "Sam")
+	var list: ScrollContainer = drawer._scroll
+	var bar := list.get_v_scroll_bar()
+	for newest in [30, 42]:
+		if newest > 30:
+			TypedChat.absorb(ROOM, _view(range(31, newest + 1).map(func(id: int) -> Dictionary: return _message(id, "Line %d" % id))))
+			drawer._refresh_messages()
+		for _i in 2: await process_frame
+		await physics_frame
+		drawer.open()
+		await drawer._tween.finished
+		_check(bar.max_value > bar.page and list.scroll_vertical >= int(bar.max_value - bar.page), "The drawer opens on line %d, the newest (%d of %d)" % [newest, list.scroll_vertical, int(bar.max_value - bar.page)])
+		drawer.close()
+		await drawer._tween.finished
+		_check(not drawer.get_node("DrawerPanel").visible, "Once it has slid shut the panel is hidden again")
+	drawer.free()
+	TypedChat.forget(ROOM)
+
+## Typing on while a message is on its way keeps only the new words; a message that did not go keeps them all.
+func _typing_on() -> void:
+	var api := FakeApi.new()
+	var flow := Flow.new(TypedChat.new(api), ROOM)
+	flow.status = {"age_set": true, "strangers": true, "restricted": {}}
+	TypedChat.absorb(ROOM, _view([_message(1, "Hi")]))
+	var drawer := Drawer.new()
+	drawer.reduced_motion = true
+	root_control.add_child(drawer)
+	drawer.size = root_control.size
+	drawer.build(flow, "Sam")
+	drawer.open()
+	var type := func(text: String) -> void:
+		drawer.field.input.text = text
+		drawer.field.input.text_changed.emit(text)
+	var send_while := func(first: String, then: String, reply: Dictionary) -> String:
+		type.call(first)
+		api.hold = true
+		api.replies = [reply]
+		drawer.field.send_button.pressed.emit()
+		type.call(then)
+		api.hold = false
+		api.release.emit()
+		for _i in 3: await process_frame
+		return drawer.field.input.text
+	_check(await send_while.call("On my  way ", "On my  way wait for me", _sent_ok(2, "On my way")) == "wait for me" and flow.draft == "wait for me", "The sent words leave, the new ones stay")
+	_check(await send_while.call("no", "not yet", _sent_ok(3, "no")) == "not yet", "Words written over the sent ones stay whole")
+	_check(await send_while.call("Go", "Go now", {"ok": false, "status": 0, "code": "no_reply"}) == "Go now", "A message that did not go keeps every word")
+	drawer.free()
+	TypedChat.forget(ROOM)
+
+## The friend's lines of a turn, through the level's own wiring (play_chat_flow.gd): first watched, then beside the live turn.
+func _turns() -> void:
+	RoomsApi.typed_chat_supported = true
+	Game._shown.clear()
+	var api := FakeApi.new()
+	var screen := FakeScreen.new()
+	root.add_child(screen)
+	screen.online_session.chat = TypedChat.new(api)
+	var said: Array = []
+	var places := {30: 10, 31: 599, 32: 700}
+	var lines: Array = places.keys().map(func(id: int) -> Dictionary: return _message(id, "line %d" % id).merged({"place": {"revision": 4.0, "tick": float(places[id])}}))
+	var older := _message(29, "older").merged({"place": {"revision": 2.0, "tick": 5.0}})
+	TypedChat.absorb(ROOM, _view([older] + lines))
+	var play := PlayChatFlow.new(screen)
+	var at := [0]
+	play._typed().host["bubbles"] = func(slot: String, text: String, reply: Callable, hold: Callable) -> void: said.append([at[0], slot, text, reply.is_valid(), hold.is_valid()])
+	# Watching: the friend's pip (p1) is the one that plays, no quick line was said in the recording, and typing is closed.
+	var watch := func() -> void:
+		var live := FakeSim.new()
+		live.handoff_tick = 600
+		screen._watch = {"live": live}
+		screen.sim = FakeSim.new()
+		screen.sim.active_slot = "p1"
+		screen.sim.memory_slot = "p0"
+		screen.sim.chat_enabled = false
+		screen.mode = "watch"
+	var run := func(ticks: int) -> void:
+		for tick in range(1, ticks + 1):
+			at[0] = tick
+			screen.sim.tick = tick
+			play.typed_note({"tick": tick})
+	var take_over := func() -> void:
+		screen.sim = screen._watch.live
+		screen._watch = {}
+		screen.mode = "play"
+	watch.call()
+	run.call(600)
+	_check(said == [[11, "p1", "line 30", false, true], [600, "p1", "line 31", false, true]], "The first watch shows each line on its tick over the friend's pip, with no reply arrow: " + str(said))
+	_check(play._slots() == {"mine": "p0", "friend": "p1"}, "Watched or live, the friend is the same pip")
+	said.clear()
+	take_over.call()
+	run.call(200)
+	_check(said == [[101, "p1", "line 32", true, true]], "After the hand-off only the later line comes, on the friend's own clock: " + str(said))
+	said.clear()
+	run.call(200)
+	_check(said.size() == 1 and said[0][0] == 101, "A retried turn plays it again on its tick, never one from before the hand-off")
+	said.clear()
+	watch.call()
+	run.call(600)
+	_check(said.map(func(line: Array) -> String: return line[2]) == ["line 30", "line 31"], "Watching it a second time shows the same lines")
+	# Taken over halfway through the watch: the live turn starts at its own hand-off.
+	watch.call()
+	run.call(300)
+	said.clear()
+	take_over.call()
+	run.call(200)
+	_check(said.map(func(line: Array) -> Array: return line.slice(0, 3)) == [[101, "p1", "line 32"]], "A take-over halfway never brings the skipped lines back")
+	# A stage's first turn has no friend's replay beside it.
+	said.clear()
+	screen.sim = FakeSim.new()
+	screen.sim.role = "a"
+	run.call(200)
+	play._typed().tick()
+	_check(said.is_empty(), "A stage's first turn repeats no line of the turn before: " + str(said))
+	_check(api.sent.is_empty(), "A seat already marked asks the server nothing")
+	# A live turn asks on every tick; the server hears it once.
+	TypedChat.forget(ROOM)
+	for _i in 300: play.show_chat()
+	for _i in 30: play._typed().tick()
+	_check(api.sent.size() == 1, "A turn's ticks and looks send one ready mark: " + str(api.sent.size()))
+	# Another room on the same screen gets its own chat.
+	var before := play._typed()
+	screen.online_session.room = "BbCdEfGhIjKlMnOpQrStUv"
+	_check(play._typed() != before and play._typed() == play._typed(), "A new room gets its own chat, once")
+	screen.free()
+	TypedChat.forget(ROOM)
+
 ## The game forgets the friend line it already showed (a new turn's first tick).
 func _shown_reset(game: Node) -> void:
 	Game._shown.clear()
@@ -360,12 +628,51 @@ func _player() -> void:
 	bubble.set_meta("slot", "p1")
 	var tip: Vector2 = player._placed(Vector2(455, 330), bubble)
 	_check(not Rect2(tip - Vector2(bubble.size.x * 0.5, bubble.size.y), Vector2(bubble.size.x, bubble.body_height())).intersects(head), "A friend's bubble never covers your own pip's head")
-	_check(tip == Vector2(455, 330) and bubble._stretch > 0.0, "A lifted bubble's tail stretches down to its own pip: " + str([tip, bubble._stretch]))
+	_check(tip.is_equal_approx(Vector2(455, 330)) and bubble._stretch > 0.0, "A lifted bubble's tail stretches down to its own pip: " + str([tip, bubble._stretch]))
 	bubble.set_meta("slot", "p0")
-	_check(player._placed(Vector2(455, 330), bubble) == Vector2(455, 330), "Your own bubble stays over your own pip")
+	_check(player._placed(Vector2(455, 330), bubble).is_equal_approx(Vector2(455, 330)), "Your own bubble stays over your own pip")
 	player.clear_of = func(_slot: String) -> Array: return [Rect2(0, 0, 1200, 540)]
-	_check(player._placed(Vector2(455, 330), bubble) == Vector2(455, 330), "A bubble with no clear spot above stays on its pip")
+	_check(player._placed(Vector2(455, 330), bubble).is_equal_approx(Vector2(455, 330)), "A bubble with no clear spot above stays on its pip")
 	hud.queue_free()
+	_edges()
+
+## A pip at any edge of a 2400 x 1080 phone's screen: its bubble (a quick line, a friend's long typed one) stays on the screen
+## and clear of the timer and the turn pill, and its tail stays short and ends at its pip.
+func _edges() -> void:
+	var hud := Control.new()
+	hud.size = Vector2(1600, 720)
+	root.add_child(hud)
+	var player := QuickChatPlayer.new()
+	player.hud = hud
+	var controls := [Rect2(640, 24, 320, 66), Rect2(590, 94, 420, 36), Rect2(1500, 24, 76, 76)]
+	player.avoid = func() -> Array: return controls
+	# The feet; the head is 60 px and the bubble's own point 110 px above them (the level camera's scale).
+	var pips := {"top, under the timer": Vector2(800, 150), "top, half out of view": Vector2(800, 40), "top, lower": Vector2(720, 215), "top left": Vector2(60, 90), "top right, by the buttons": Vector2(1560, 120),
+		"left": Vector2(4, 400), "right": Vector2(1596, 400), "bottom": Vector2(800, 716), "bottom left": Vector2(10, 716), "just out of the bottom": Vector2(800, 790), "middle": Vector2(800, 420)}
+	for line: String in ["Wait up!", LONG]:
+		for place: String in pips:
+			var bubble: Control = ChatBubble.pop(hud, Vector2.ZERO, line, "mint", {"reduced_motion": true}, 3.0, Callable(), func() -> void: pass)
+			var foot: Vector2 = pips[place]
+			for _pass in 3:
+				var tip: Vector2 = player._placed(foot - Vector2(0, 110), bubble, foot - Vector2(0, 60), foot)
+				var down: bool = bubble.tail == ChatBubble.TAIL_DOWN
+				var body := Rect2(tip - Vector2(bubble.size.x * 0.5, bubble.size.y if down else -bubble._stretch), Vector2(bubble.size.x, bubble.body_height()))
+				var what := "%s, %d letters: %s tail %s %s" % [place, line.length(), str(body), str(bubble._stretch), str(bubble._tip_dx)]
+				_check(Rect2(Vector2.ZERO, hud.size).encloses(body), "The bubble stays on the screen, " + what)
+				_check(not controls.any(func(rect: Rect2) -> bool: return rect.intersects(body)), "The bubble stays off the timer, the turn pill and the buttons, " + what)
+				_check(bubble._stretch <= 140.0 and absf(bubble._tip_dx) <= bubble.size.x * 0.5 + 1.0 and tip.y >= 0.0 and tip.y <= hud.size.y, "The tail stays short and on the screen, " + what)
+				_check(absf(clampf(foot.x, 8.0, 1592.0) - tip.x - bubble._tip_dx) <= 9.0, "The tail ends at its pip, " + what)
+			# The typing bar and the keyboard take the lower half: the controls still stay clear.
+			controls.append(Rect2(0, 370, 1600, 350))
+			var squeezed: Vector2 = player._placed(Vector2(800, 190), bubble, Vector2(800, 240), Vector2(800, 300))
+			var over := Rect2(squeezed - Vector2(bubble.size.x * 0.5, bubble.size.y), Vector2(bubble.size.x, bubble.body_height()))
+			_check(not controls.any(func(rect: Rect2) -> bool: return rect.intersects(over)), "Between the turn pill and the keyboard it stays clear of both: " + str(over))
+			controls.pop_back()
+			bubble.set_tail(ChatBubble.TAIL_DOWN)
+			player._placed(Vector2(800, 310), bubble, Vector2(800, 360), Vector2(800, 420))
+			if place == "middle": _check(bubble.tail == ChatBubble.TAIL_DOWN and bubble._stretch == 0.0, "With room over the pip nothing moves")
+			bubble.free()
+	hud.free()
 
 ## The stranger rule line says nothing about numbers; no typed line does.
 func _copy() -> void:
@@ -405,6 +712,20 @@ func _bubble() -> void:
 	long_press._fire(long_press._turn)
 	long_press.handle(release)
 	_check(held == [1, 0], "A drag cancels both the hold and the tap")
+	# A long line wraps at its own size inside the screen, clear of the reply arrow, whatever its words are.
+	var hud := Control.new()
+	hud.size = Vector2(1200, 540)
+	root.add_child(hud)
+	for line: String in [LONG, "W".repeat(TypedChat.MAX_CHARS), "7 ".repeat(60).strip_edges()]:
+		for on_reply: Callable in [Callable(), func() -> void: pass]:
+			var long_line: Control = ChatBubble.pop(hud, Vector2(600, 400), line, "mint", {"reduced_motion": true}, 3.0, Callable(), on_reply)
+			_check(long_line.size.x <= ChatBubble.LEVEL_WIDTH + 0.5 and long_line.size.y < 400.0 and long_line.font_size == 26 and long_line._text_size.x <= long_line._max_text + 0.5, "A long line stays inside the screen at a size to read: " + str(long_line.size))
+			var fitted: Vector2 = long_line.size
+			long_line.set_pointer(20.0, 0.0)
+			_check(long_line.size == fitted + Vector2(0, 20) and long_line.scale == Vector2.ONE, "It keeps its lines when its tail stretches, and Reduce motion shows it at once")
+	var hold_only: Control = ChatBubble.pop(hud, Vector2(600, 400), "Wait up!", "mint", {}, 3.0, Callable(), Callable(), func() -> void: pass)
+	_check(not hold_only.replyable and hold_only.mouse_filter == Control.MOUSE_FILTER_STOP and is_equal_approx(hold_only.size.x, plain.size.x), "A watched line has the long press and no arrow")
+	hud.free()
 	reply.set_glow(true)
 	_check(reply.glow, "A bubble being answered glows")
 	sample.free()
@@ -471,6 +792,20 @@ func _game() -> void:
 	_check(api.sent[-1].body.get("place") == {"revision": 5, "tick": 37}, "A sent line says which turn and tick it was said on")
 	_check(glow[-1] == ["p1", false], "The glow ends when the field closes")
 	_check(spoken[-1] == ["p0", "Okay, I am coming", false] and not game.is_open(), "A sent text is the pip's own bubble and the bar closes")
+	# Typing on while a line is on its way: the bar stays open with the new words, and the answered bubble stops glowing.
+	for typed_on: Array in [["On my way", "On my way wait there", "wait there"], ["no", "not yet", "not yet"], ["Go", "Go ", ""]]:
+		game.open_reply(TypedChat.messages(ROOM)[0])
+		for _i in 3: await process_frame
+		game.bar.field.input.text = typed_on[0]
+		api.hold = true
+		api.replies = [_sent_ok(9, typed_on[0])]
+		game.bar.field.send_button.pressed.emit()
+		game.bar.field.input.text = typed_on[1]
+		api.hold = false
+		api.release.emit()
+		for _i in 6: await process_frame
+		_check(spoken[-1][1] == typed_on[0] and game.bar.field.input.text == typed_on[2] and game.is_open() == (typed_on[2] != "") and glow[-1] == ["p1", false], "Typing on in a level keeps the new words: %s" % [typed_on])
+		game.close()
 	game.open()
 	for _i in 3: await process_frame
 	api.replies = [{"ok": false, "status": 422, "code": "chat_filtered", "data": {}}]
@@ -491,13 +826,13 @@ func _game() -> void:
 	var stray := _message(21, "Later")
 	stray["place"] = {"revision": 6.0, "tick": 2.0}
 	TypedChat.absorb(ROOM, _view([_message(1, "Wait up!"), _message(9, "Okay, I am coming", true), placed, stray]))
-	game.note_state({"tick": 10})
+	game.note_tick(10)
 	_check(spoken.is_empty(), "A line is not shown before its tick")
-	game.note_state({"tick": 11})
-	game.note_state({"tick": 12})
+	game.note_tick(11)
+	game.note_tick(12)
 	_check(spoken == [["p1", "Almost there", true]], "A friend's typed line shows at the tick it was sent, once")
-	game.note_state({"tick": 1})
-	game.note_state({"tick": 11})
+	game.note_tick(1)
+	game.note_tick(11)
 	_check(spoken.size() == 2, "A restarted turn plays its lines again")
 	_shown_reset(game)
 	spoken.clear()
