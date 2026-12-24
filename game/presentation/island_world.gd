@@ -524,6 +524,7 @@ func show_keepsake_landmark(stage_id: String) -> void:
 	keepsake_landmark.name = "IslandKeepsake"
 	keepsake_landmark.position = Vector3(best.x/100.0,height,best.y/100.0)
 	terrain.add_child(keepsake_landmark)
+	ContactShadows.mark(keepsake_landmark)
 	cylinder(0.43,0.16,Color("a8a38a"),Vector3(0,0.08,0),keepsake_landmark)
 	var prop := Node3D.new()
 	prop.name = "Keepsake_" + str(descriptor.family).replace("-", "_")

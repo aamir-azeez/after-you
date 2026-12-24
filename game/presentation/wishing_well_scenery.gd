@@ -754,6 +754,7 @@ func _dress() -> void:
 	var bank_x := float(int(cliff_rect[0]) + int(cliff_rect[2])) / 200.0
 	w.box(Vector3(float(bank_cm) / 100.0, 0.30, 0.42), STONE, Vector3(bank_x, cliff + 0.15, -2.29), props)
 	w.box(Vector3(float(bank_cm - 2) / 100.0, 0.05, 0.40), MOSS, Vector3(bank_x, cliff + 0.32, -2.29), props)
+	ContactShadows.ground(props, Rect2(bank_x - float(bank_cm - 2) / 200.0, -2.49, float(bank_cm - 2) / 100.0, 0.40), cliff + 0.345, true)
 	for x: float in [-10.6, -6.4, -2.2, 2.0, 5.6, 9.2]:
 		if x - 0.5 < west or _on_stone(x, -2.36, 0.5): continue
 		_kit_prop({"kind": "tree", "size": 0.9 + 0.12 * absf(sin(x))}, Vector3(x, cliff + 0.32, -2.36), props)

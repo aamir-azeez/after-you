@@ -471,6 +471,8 @@ func _moorings(route: Dictionary) -> void:
 		var x := float(at[0]) / 100.0
 		var z := float(at[1]) / 100.0
 		cylinder(0.05, top - waters.seabed(), PILE, Vector3(x, (top + waters.seabed()) * 0.5, z), terrain).name = "Mooring_" + str(route.id)
+		# On the bank it meets the floor at the crossing's height.
+		ContactShadows.post(terrain, Vector3(x, top - MOORING_RISE, z), 0.05, MOORING_RISE)
 		cylinder(0.065, 0.04, TIMBER, Vector3(x, top - 0.015, z), terrain).name = "MooringCap_" + str(route.id)
 
 # --- Wheels and levers ---

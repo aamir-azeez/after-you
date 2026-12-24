@@ -80,6 +80,9 @@ const Cutaway = preload("res://presentation/kit/cutaway.gd")
 const ORDER := -2
 const NODE_NAME := "ContactShadows"
 const GROUP := &"contact_shadow"
+## Nodes holding posts (post()), and {foot: (radius, height)} on each.
+const POST_GROUP := &"contact_post"
+const POST_META := &"contact_posts"
 ## Floor tops a still thing can be baked into (ground()).
 const GROUND_GROUP := &"contact_ground"
 ## On a ground: its bounds in its own space (x, z), the rectangles of them
@@ -101,6 +104,8 @@ const CASTERS_META := &"contact_shadow_casters"
 const OFF_META := &"contact_shadow_off"
 ## On a marked root: it moves, so it gets a quad instead of being baked.
 const LIVE_META := &"contact_shadow_live"
+## On a marked root: it rolls (rolls()), so its shadow keeps to its middle and never turns with it.
+const ROLLS_META := &"contact_shadow_rolls"
 ## On a marked root: its lowest point is where it stands (a model that rests on its own base a
 ## little over its origin, as a rocket does on its pad), however high that is over the root's origin.
 const STANDS_META := &"contact_shadow_stands"
@@ -257,6 +262,33 @@ static func mark(root: Node3D, live: bool = false, stands: bool = false) -> void
 	if live: root.set_meta(LIVE_META, true)
 	if stands: root.set_meta(STANDS_META, true)
 	root.add_to_group(GROUP)
+
+## Marks a ball whose origin is its middle, `radius` m: a live round shadow
+## under it, however it has turned.
+static func rolls(root: Node3D, radius: float) -> void:
+	root.set_meta(ROLLS_META, true)
+	root.set_meta(FEET_META, [[Vector2.ZERO, Vector2.ONE * radius * 0.6, -radius, 1.0, Vector2.RIGHT, 1.0, false]])
+	root.set_meta(CASTERS_META, [])
+	mark(root, true)
+
+## Grounds a plain post that is no marked root of its own (a lamp's cylinder,
+## a link's socket): a round foot of `radius` m at `at` (`parent`'s space, on
+## its floor) and the sun's shadow of `height` m, baked into the floor under it.
+## No node is added and the post may fold away; over no floor (a pile in the
+## water) it has none. Kept on `parent`, gone with it or by unpost().
+static func post(parent: Node3D, at: Vector3, radius: float, height: float) -> void:
+	var posts: Dictionary = parent.get_meta(POST_META, {})
+	posts[at] = Vector2(radius, height)
+	parent.set_meta(POST_META, posts)
+	parent.add_to_group(POST_GROUP)
+	touch()
+
+static func unpost(parent: Node3D, at: Vector3) -> void:
+	if (parent.get_meta(POST_META, {}) as Dictionary).erase(at): touch()
+
+## `seen` as the shadow takes it: a ball's without its turn.
+static func _upright(root: Node3D, seen: Transform3D) -> Transform3D:
+	return Transform3D(Basis(), seen.origin) if root.has_meta(ROLLS_META) else seen
 
 ## Marks `part` as one that moves, shows or hides as its thing plays: no foot
 ## of its root, but baked on its own where it rests and drawn live while its
@@ -1086,6 +1118,7 @@ func _gather(members: int, grounds_count: int) -> void:
 			if not cast.is_empty(): (on_ground[stood][1] as Array).append(cast)
 		still.append([root, stood, to_stood])
 	_still = still
+	_gather_posts(world, grounds, on_ground, sun)
 	# Bake only the floors whose feet changed; a floor that went or hid is
 	# emptied (its overlay stays with it, holding nothing).
 	for ground: Variant in _baked.keys():
@@ -1099,6 +1132,27 @@ func _gather(members: int, grounds_count: int) -> void:
 		_queue(ground, "still", entry[0], entry[1], entry[2])
 		_queue_moving(ground)
 	_place_live(live)
+
+## Adds every shown post (post()) to the floor under it.
+func _gather_posts(world: Node, grounds: Array[Node3D], on_ground: Dictionary, sun: Vector3) -> void:
+	for found: Node in get_tree().get_nodes_in_group(POST_GROUP):
+		if not world.is_ancestor_of(found): continue
+		var parent := found as Node3D
+		if not parent.visibility_changed.is_connected(_on_member_shown): parent.visibility_changed.connect(_on_member_shown)
+		if not parent.is_visible_in_tree(): continue
+		var posts: Dictionary = parent.get_meta(POST_META)
+		for at_local: Vector3 in posts:
+			var at := parent.global_transform * at_local
+			var ground := _floor_at(at, grounds)
+			if ground == null: continue
+			var local := ground.global_transform.affine_inverse() * at
+			var size: Vector2 = posts[at_local]
+			var half := Vector2.ONE * size.x
+			var centre := Vector2(local.x, local.z)
+			(on_ground[ground][0] as Array).append([centre, half, 1.0, Vector2.RIGHT, 1.0, true])
+			(on_ground[ground][2] as Array).append([local, size])
+			var cast := _cast([centre, half, 0.0, size.y, 1.0], Transform3D.IDENTITY, ground.global_transform.basis.inverse() * sun)
+			if not cast.is_empty(): (on_ground[ground][1] as Array).append(cast)
 
 ## Queues one of a floor's textures (KINDS) to bake when what it holds
 ## (`made_of`: what each stamp is) changed since it was last baked; a moving
@@ -1172,7 +1226,10 @@ func _replay() -> void:
 ## The floor top a foot of root stands on: the one whose rect holds its
 ## centre at its height, the nearest under it; null for none.
 func _ground_for(root: Node3D, foot: Array, grounds: Array[Node3D]) -> Node3D:
-	var at := root.global_transform * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)
+	return _floor_at(root.global_transform * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y), grounds)
+
+## The floor top holding the point `at` (global) at its height (_ground_for).
+func _floor_at(at: Vector3, grounds: Array[Node3D]) -> Node3D:
 	var best: Node3D = null
 	var best_gap := INF
 	for ground: Node3D in grounds:
@@ -1305,14 +1362,14 @@ func _place_live(entries: Array) -> void:
 	var to_layer := global_transform.affine_inverse()
 	for entry: Array in entries:
 		var foot: Array = entry[1]
-		var at := to_layer * (entry[0] as Node3D).global_transform * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)
+		var at := _upright(entry[0], to_layer * (entry[0] as Node3D).global_transform) * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)
 		entry.append([-_q(float(entry[2])), _q(at.x), _q(at.z), _q(at.y)])
 	entries.sort_custom(func(a: Array, b: Array) -> bool: return _before(a[3], b[3]))
 	_shown = []
 	for index in range(entries.size()):
 		var entry: Array = entries[index]
 		var root: Node3D = entry[0]
-		var seen := to_layer * root.global_transform
+		var seen := _upright(root, to_layer * root.global_transform)
 		var foot: Array = entry[1]
 		# Where it rests now: its feet's ground in the layer's space.
 		_shown.append([root, foot, seen, (seen * Vector3((foot[0] as Vector2).x, float(foot[2]), (foot[0] as Vector2).y)).y, {}])
@@ -1459,7 +1516,7 @@ func _moved(index: int, to_layer: Transform3D) -> bool:
 	if not is_instance_valid(root) or not (root as Node3D).is_inside_tree():
 		_dirty = true
 		return false
-	var now := to_layer * (root as Node3D).global_transform
+	var now := _upright(root as Node3D, to_layer * (root as Node3D).global_transform)
 	if now.is_equal_approx(_shown[index][2]): return false
 	_place(index, now)
 	return true
