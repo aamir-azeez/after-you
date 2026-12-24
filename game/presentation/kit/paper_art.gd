@@ -1,7 +1,8 @@
 extends RefCounted
-## Small things cut out of paper for a pop-up book's pages (kit/space_set.gd rows with a "paper" part): each is a picture
+## Small things cut out of paper for a pop-up book's pages (a "paper" part of a kit/space_set.gd row): each is a picture
 ## (kit/paper.gd cut_out) standing on its foot, slotted across a second one so it is never seen edge on.
 const Paper = preload("res://presentation/kit/paper.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 const CREAM := Color("fff4e0")
 const CORAL := Color("e8705c")
 const TEAL := Color("2f8f8a")
@@ -25,7 +26,18 @@ static func build(name: String, tint: Color, across: bool, parent: Node3D) -> No
 	return root
 
 static func shapes(name: String, tint: Color) -> Array:
+	if name.begins_with("croc_"): return LazyScripts.fetch("res://presentation/kit/paper_croc.gd").part(name)
 	match name:
+		# Seen far off: teeth standing in a row like hills, and a cloud.
+		"tooth_hills":
+			var row: Array = []
+			for index in range(9):
+				var x := -4.0 + float(index)
+				var up := [1.0, 1.45, 1.2, 1.7, 1.3, 1.05, 1.55, 1.25, 1.6][index] as float
+				row.append([tint, Paper.points([x - 0.62, -0.4, x + 0.62, -0.4, x + 0.60, up - 0.30, x + 0.42, up - 0.04, x + 0.22, up, x, up - 0.12, x - 0.22, up, x - 0.42, up - 0.04, x - 0.60, up - 0.30])])
+				row.append([tint.lightened(0.35), Paper.points([x - 0.44, up * 0.35, x - 0.32, up * 0.35, x - 0.30, up - 0.38, x - 0.42, up - 0.42]), true])
+			return row
+		"cloud": return [[tint, Paper.oval(-0.42, 0.20, 0.34, 0.20)], [tint, Paper.oval(0.44, 0.20, 0.36, 0.20)], [tint, Paper.oval(-0.02, 0.32, 0.42, 0.32)], [tint, Paper.card(-0.74, 0.0, 0.78, 0.26, 0.12)]]
 		"lolly_stick": return [[CREAM, Paper.card(-0.035, -0.02, 0.035, 0.95, 0.02)]]
 		"lolly_head":
 			# Rings round the middle, with a bite of light.
@@ -43,6 +55,13 @@ static func shapes(name: String, tint: Color) -> Array:
 			# A round sign: a biscuit, crossed out.
 			return [[TEAL, Paper.card(-0.035, -0.02, 0.035, 0.80, 0.0)], [CORAL, Paper.oval(0, 0.98, 0.32, 0.32, 0.0, 24)], [CREAM, Paper.oval(0, 0.98, 0.24, 0.24, 0.0, 24), true], [Color("c99462"), Paper.oval(0, 0.98, 0.15, 0.15, 0.0, 16), true], [Color("7a5c43"), Paper.oval(-0.05, 1.02, 0.025, 0.025, 0.0, 8), true], [Color("7a5c43"), Paper.oval(0.06, 0.96, 0.025, 0.025, 0.0, 8), true],
 				[Color("7a5c43"), Paper.oval(-0.02, 0.92, 0.02, 0.02, 0.0, 8), true], [CORAL, Paper.points([-0.20, 1.14, -0.16, 1.18, 0.20, 0.82, 0.16, 0.78]), true]]
+		"loose_tooth":
+			return [[Color("fffaf0"), Paper.points([-0.17, 0.40, -0.19, 0.24, -0.13, 0.0, -0.07, 0.0, 0.0, 0.13, 0.07, 0.0, 0.13, 0.0, 0.19, 0.24, 0.17, 0.40, 0.08, 0.43, 0.0, 0.40, -0.08, 0.43])], [Color("e6dcc6"), Paper.card(-0.13, 0.22, -0.09, 0.37, 0.02), true],
+				[Color("33303a"), Paper.oval(-0.05, 0.27, 0.018, 0.024, 0.0, 8), true], [Color("33303a"), Paper.oval(0.05, 0.27, 0.018, 0.024, 0.0, 8), true]]
+		"gum": return [[GUM, Paper.points([-0.40, 0.0, 0.40, 0.0, 0.38, 0.09, 0.27, 0.15, 0.18, 0.05, -0.18, 0.05, -0.27, 0.15, -0.38, 0.09])]]
+		"tube":
+			return [[TEAL, Paper.points([-0.58, 0.02, 0.16, 0.0, 0.28, 0.09, 0.28, 0.25, 0.16, 0.34, -0.58, 0.30])], [CORAL, Paper.card(-0.62, 0.0, -0.52, 0.32, 0.02)], [CREAM, Paper.points([-0.36, 0.01, -0.16, 0.01, -0.02, 0.33, -0.22, 0.32]), true], [CREAM, Paper.card(0.27, 0.10, 0.40, 0.24, 0.02)]]
+		"paste": return [[Color("fffaf0"), Paper.points([-0.06, 0.06, 0.02, 0.0, 0.12, 0.03, 0.15, 0.12, 0.08, 0.19, 0.10, 0.11, 0.04, 0.08, 0.0, 0.14])], [CORAL, Paper.points([-0.02, 0.06, 0.03, 0.03, 0.09, 0.06, 0.11, 0.11, 0.07, 0.07, 0.03, 0.055, 0.0, 0.09]), true]]
 		"cup": return [[tint, Paper.points([-0.15, 0.0, 0.15, 0.0, 0.20, 0.36, -0.20, 0.36])], [CREAM, Paper.points([-0.165, 0.12, 0.165, 0.12, 0.175, 0.20, -0.175, 0.20]), true]]
 		"brush_a", "brush_b":
 			var own := Color("f0913a") if name == "brush_a" else Color("2fa39a")

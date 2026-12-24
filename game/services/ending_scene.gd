@@ -18,7 +18,7 @@ extends RefCounted
 ##             box, [radius, height] for the others, "color", "at", "shown"
 ##             (true), "alpha" (1), "glow" (0), "rot": degrees [x, y, z],
 ##             "scale" (1), "ride": a prop id it rides on (it keeps its "at"
-##             offset from that prop wherever that prop goes, and grows and shrinks with its scale, offset and size), "flicker":
+##             offset from that prop wherever that prop goes, a "to" of its own moves it as if that prop stood where it started, and grows and shrinks with its scale, offset and size), "flicker":
 ##             {"amp", "rate"} makes its size breathe}}:
 ##             props built when the scene starts and freed when it ends, for
 ##             what the world does not stand itself. "shape": "item" with a
@@ -42,6 +42,8 @@ extends RefCounted
 ##             over the game's own stepping stones and logs (kit/stone_hops.gd,
 ##             laid on the body by presentation/ending_player.gd), whatever walks
 ##             it there: no second hop look, and no per-step arcs for stones.
+##   "hides":  names of what the level itself shows (a dressing prop's "anchor", or a world's own big thing), put away while
+##             the scene plays because it brings its moving double in "props".
 ##   "steps":  in order. Each starts at the cursor; only "wait" moves the
 ##             cursor on, so the steps between two waits run together.
 ##     wait:    {"time"}
@@ -158,6 +160,8 @@ extends RefCounted
 ## of fluid sliding along a hose to the coupling. The prop's alpha is the gate, so a prop step fades a
 ## stream or a fizz in and out; "level" (from the spec or a prop step) is how high a rising mote climbs;
 ## "color", "glow" (additive) and "ride" are a cloud's.
+## A prop of shape "paper" is a picture cut out of paper (kit/paper_art.gd): {"shape": "paper", "part": name, "color": hex,
+## "across" (a second one slotted through it), "scale", "at", "rot"}; it needs no "size", and turns, tilts and squashes as a model does.
 ## A prop of shape "model" is a part of a Blender model (kit/models.gd):
 ##   {"shape": "model", "model": res path, "part": name, "colors": {slot: hex},
 ##    "scale": 1, "at", "rot", "alpha", "glow" (0), "glow_color": hex}; it needs no "size".
@@ -173,7 +177,7 @@ const Floats = preload("res://presentation/kit/floats.gd")
 const Motes = preload("res://presentation/kit/motes.gd")
 
 const ROLES := ["carrier", "other"]
-const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "ring", "outline", "rope", "cloud", "dock", "motes"]
+const SHAPES := ["box", "sphere", "cylinder", "cone", "item", "model", "paper", "ring", "outline", "rope", "cloud", "dock", "motes"]
 const EASES := Motion.EASES
 const STEPS := ["wait", "move", "walk", "face", "pose", "camera", "sound", "prop", "caption", "splash", "bars", "tint", "shake", "mark", "restore", "hold", "stop", "fail"]
 ## The default letterbox bars (see the format above): the slide-in and the slide-out.
@@ -215,7 +219,9 @@ static func check(data: Dictionary) -> String:
 		if prop.shape == "model":
 			if not ResourceLoader.exists(str(prop.get("model", ""))) or str(prop.get("part", "")).is_empty() or not prop.get("colors", {}) is Dictionary: return "model prop %s needs a model, a part and colours" % id
 			continue
-		if prop.shape in ["item", "outline"]:
+		if prop.shape == "paper":
+			if str(prop.get("part", "")).is_empty(): return "paper prop %s needs a part" % id
+		elif prop.shape in ["item", "outline"]:
 			if str(prop.get("style", "")).is_empty(): return "%s prop %s needs a style" % [prop.shape, id]
 		elif prop.shape == "rope":
 			if not _point(prop.get("from")) is Vector3 or not props.has(str(prop.get("to", ""))) or float(prop.get("length", 0.0)) <= 0.0: return "rope prop %s needs from, a to prop and a length" % id
@@ -661,7 +667,7 @@ static func prop_position(compiled: Dictionary, id: String, t: float) -> Vector3
 	var prop: Dictionary = compiled.props[id]
 	if str(prop.ride).is_empty(): return own_position(compiled, id, t) + _shiver(prop, t)
 	var parent: Dictionary = compiled.props[str(prop.ride)]
-	var offset: Vector3 = prop.ride_offset * grown(compiled, str(prop.ride), t)
+	var offset: Vector3 = (prop.ride_offset + own_position(compiled, id, t) - prop.start) * grown(compiled, str(prop.ride), t)
 	# A parent that tilts, turns or squashes carries its riders round its origin.
 	if bool(parent.get("posed", false)): offset = orientation(compiled, str(prop.ride), t) * (stretch(compiled, str(prop.ride), t) * offset)
 	return prop_position(compiled, str(prop.ride), t) + offset

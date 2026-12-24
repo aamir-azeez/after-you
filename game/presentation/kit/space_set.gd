@@ -54,12 +54,6 @@ const KINDS := {
 	"parasol": {"half": Vector3(0.88, 0.88, 1.84), "tint": "red", "parts": ["parasol"]},
 	"sunflower": {"half": Vector3(0.28, 0.2, 1.1), "tint": "gold", "parts": ["sunflower_stem", {"part": "sunflower_head", "at": [0, 0.82, 0.0], "how": {"move": "turn", "angle": 0.7, "rate": 0.25, "near": 1.9, "again": 4.5}}]},
 	"leaf_bough": {"half": Vector3(1.45, 0.35, 0.45), "hangs": 0.35, "tint": "leaf", "parts": ["leaf_bough"]},
-	# Cut out of paper (kit/paper_art.gd), for the pages of a pop-up book.
-	"paper_lolly": {"half": Vector3(0.36, 0.36, 1.30), "tint": "paper", "parts": [{"paper": "lolly_stick", "across": true}, {"paper": "lolly_head", "at": [0, 0.98, 0], "how": {"move": "spin", "rate": 0.0, "near": 0.9, "again": 2.5}}]},
-	"paper_sweet": {"half": Vector3(0.37, 0.37, 0.34), "tint": "paper", "parts": [{"paper": "sweet", "across": true, "how": {"move": "hop", "reach": 0.35, "near": 0.75, "again": 3.5}}]},
-	"mouthwash": {"half": Vector3(0.26, 0.26, 0.92), "parts": [{"paper": "mouthwash", "across": true, "how": {"move": "squash", "angle": 0.16, "near": 0.8, "again": 1.6}}]},
-	"apple_core": {"half": Vector3(0.22, 0.22, 0.56), "parts": [{"paper": "apple_core", "across": true, "how": {"move": "sway", "angle": 0.05, "rate": 1.1, "near": 0.8, "again": 2.0}}]},
-	"no_biting": {"half": Vector3(0.33, 0.1, 1.32), "parts": [{"paper": "no_biting", "how": {"move": "sway", "angle": 0.03, "rate": 1.0, "near": 0.9, "again": 2.0}}]},
 }
 ## Drawn along "from" to "to" (cm): "section" [part, its length, m], and "end" the last post.
 const LINES := {"star_fence": {"section": ["star_fence", 0.5], "end": "star_post", "tint": "gold"}}

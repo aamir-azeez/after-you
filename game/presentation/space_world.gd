@@ -12,6 +12,12 @@ const HOME := "res://assets/models/home_remodel.glb"
 const PLANET := preload("res://presentation/kit/planet.gdshader")
 const RING := preload("res://presentation/kit/planet_ring.gdshader")
 const ROCK := {"rock": Color("8d86a3"), "rock_dark": Color("6d6787"), "moss": Color("7fa564")}
+const PAPER_PAGE := "res://presentation/kit/paper_page.gd"
+## A stage opens on the whole of it for this long (s), and is seen whole again at its finish, from at least this many times the
+## play view's height; the picture leaves this much air round it.
+const OPENING := 3.4
+const WHOLE_VIEW := 2.0
+const WHOLE_AIR := 1.06
 ## How far the planet slides against the camera: nearly not at all.
 const PLANET_PARALLAX := 0.06
 const PLANET_LOOK := {"at": [3.6, 1.35], "size": 2.05, "light": "e0a173", "dark": "b8657a", "bands": 5.0, "ring": "default"}
@@ -32,6 +38,8 @@ func show_stage(stage: Dictionary) -> void:
 	_drifters.clear()
 	_springs.clear()
 	_solid_props.clear()
+	_whole = {}
+	_end_opening()
 	await super.show_stage(stage)
 	_build_sky()
 	_build_rocks()
@@ -171,13 +179,108 @@ func _lost() -> Array:
 
 ## The big things a level's stages stand before, from the dressing's "space": {"sights": {stage id: [{"kind", ...}]}}: each kind
 ## a kit script that builds from its spec and follows the stage (present, advance, flinch).
-const SIGHTS := {"paper_croc": "res://presentation/kit/paper_croc.gd"}
+const SIGHTS := {"paper_croc": "res://presentation/kit/paper_croc.gd", "loose_page": PAPER_PAGE}
 var _sights: Array[RefCounted] = []
+var _sight_names: Array[String] = []
 func _build_sights(stage_id: String) -> void:
 	_sights.clear()
+	_sight_names.clear()
 	for spec: Dictionary in dressing.get("space", {}).get("sights", {}).get(stage_id, []): _sights.append(LazyScripts.fetch(SIGHTS[str(spec.kind)]).build(spec, terrain))
+	for spec: Dictionary in dressing.get("space", {}).get("sights", {}).get(stage_id, []): _sight_names.append(str(spec.get("anchor", "")))
+
+## What a last scene puts away while its own double moves (services/ending_scene.gd "hides"): a sight by its "anchor", "goal"
+## for the goal's piece.
+func ending_hides(names: Array) -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	for index in range(_sights.size()):
+		if _sight_names[index] in names: found.append(_sights[index].root)
+	if "goal" in names:
+		for piece: RefCounted in goal_pieces.values(): found.append(piece.root)
+		if _goal_piece != null and _goal_piece.root not in found: found.append(_goal_piece.root)
+	return found
+
+## A last scene's origin: the middle of the floor called `name`, at its height.
+func ending_anchor(name: String) -> Variant:
+	for island: Dictionary in _ground():
+		if str(island.id) == name: return to_local(terrain.to_global(Vector3(float(island.rect_cm[0] + island.rect_cm[2]) * 0.005, float(island.height_cm) * 0.01, float(island.rect_cm[1] + island.rect_cm[3]) * 0.005)))
+	return null
+
+# --- the whole stage in view -----------------------------------------------------
+
+var _opened := ""
+var _opening := false
+var _cover: RefCounted
+var _whole := {}
+
+## The middle and the height of a view that holds every floor of the stage and its sights.
+func _whole_view() -> Dictionary:
+	if not _whole.is_empty(): return _whole
+	var facing := Basis.looking_at(-camera_from(), Vector3.UP)
+	var seen := Rect2()
+	var any := false
+	var spots: Array[Vector3] = []
+	for island: Dictionary in _ground():
+		var r: Array = island.rect_cm
+		for x: int in [r[0], r[2]]:
+			for z: int in [r[1], r[3]]: spots.append(Vector3(x, float(island.height_cm), z) / 100.0)
+	for sight: RefCounted in _sights:
+		if sight.has_method("corners"): spots.append_array(sight.corners())
+	for spot: Vector3 in spots:
+		var at := Vector2(spot.dot(facing.x), spot.dot(facing.y))
+		seen = seen.expand(at) if any else Rect2(at, Vector2.ZERO)
+		any = true
+	if not any: return {"center": Vector3.ZERO, "size": _scroll_done_size()}
+	var view := get_viewport().get_visible_rect().size
+	var middle := seen.get_center()
+	_whole = {"center": facing.x * middle.x + facing.y * middle.y, "size": maxf(maxf(seen.size.y, seen.size.x * view.y / maxf(view.x, 1.0)) * WHOLE_AIR, super._scroll_size() * WHOLE_VIEW)}
+	return _whole
+
+## A stage's first glance shows the whole of it, its "opening" page turning over to uncover it; later turns glance at the goal.
+func glance_at_goal() -> float:
+	if reduced_motion or _opened == displayed_stage_id or not _uses_scrolling_camera() or not is_instance_valid(camera): return super.glance_at_goal()
+	_opened = displayed_stage_id
+	_opening = true
+	_whole = {}
+	_glance_left = OPENING + GLANCE_BACK
+	_follow_center = _whole_view().center
+	_follow_size = _whole_view().size
+	var pages: Dictionary = dressing.get("space", {}).get("opening", {})
+	if pages.has(displayed_stage_id):
+		var top := 0.0
+		for island: Dictionary in _ground(): top = maxf(top, float(island.height_cm) / 100.0)
+		_cover = LazyScripts.fetch(PAPER_PAGE).turn(_bounds().grow(0.5), top + 0.4, Color(str(pages[displayed_stage_id])), terrain)
+		for sight: RefCounted in _sights:
+			if sight.has_method("rise"): sight.rise()
+	_frame_camera()
+	return _glance_left
+
+func end_glance() -> void:
+	super.end_glance()
+	_end_opening()
+
+func _end_opening() -> void:
+	_opening = false
+	if _cover != null and is_instance_valid(_cover.root): _cover.root.queue_free()
+	_cover = null
+
+func _wide() -> bool: return _completion_view or (_opening and _glance_left > GLANCE_BACK)
+
+func _camera_center() -> Vector3:
+	return _whole_view().center if _wide() else super._camera_center()
+
+func _scroll_size() -> float:
+	return float(_whole_view().size) if _wide() else super._scroll_size()
+
+func _scroll_done_size() -> float: return float(_whole_view().size)
+
+func _advance_camera(delta: float) -> void:
+	super._advance_camera(delta)
+	if _opening and _glance_left <= 0.0: _end_opening()
 
 func _advance_sights(delta: float) -> void:
+	if _cover != null and not _cover.turn_on(delta):
+		_cover.root.queue_free()
+		_cover = null
 	if _sights.is_empty(): return
 	var pips := PackedVector3Array()
 	for actor: SpiritVisual in actors.values():
