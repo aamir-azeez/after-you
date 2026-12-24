@@ -53,10 +53,10 @@ const ITEM_THROWS := {"item_thrown": "seed_thrown", "item_caught": "seed_caught"
 ## Cues for the journey engine's world events, keyed by the event's name before
 ## its colon (core/journey/simulation.gd, core/physical/runtime.gd): an item
 ## handed over, a platform setting off with a rider, a stone going
-## under, a swing's knock, a wheel car tipping and a pip stepped back from a
+## under, a swing's knock, two pips bonking, a wheel car tipping and a pip stepped back from a
 ## drop (the same reaction pop as a teeter). item_taken and item_put are _item_cue's.
 const WORLD_EVENTS := {"item_given": "item_given", "rode": "platform_rode", "sank": "stone_sank",
-	"knocked": "spirit_knocked", "item_bonked": "spirit_knocked", "tipping": "spirit_teeter", "stepped_back": "spirit_teeter"}
+	"knocked": "spirit_knocked", "item_bonked": "spirit_knocked", "bonk": "pips_bonk", "tipping": "spirit_teeter", "stepped_back": "spirit_teeter"}
 ## A goal's pedestal item spot is named "<goal id>-pedestal" (core/blocks/stage_blocks.gd).
 const PEDESTAL := "-pedestal"
 ## No chapter cues or water levels: shared and never written.

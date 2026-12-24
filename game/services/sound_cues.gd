@@ -350,6 +350,8 @@ const CUES := {
 	"platform_rode": {"clip": LIFT, "range": Vector2(-1.0, 1.0), "db": -4.0},
 	"stone_sank": {"clip": SINK, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
 	"spirit_knocked": {"clip": BONK, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 3},
+	# Two pips bumping into each other: the knock's bonk, higher and softer, with a light tap.
+	"pips_bonk": {"clip": BONK, "range": Vector2(4.0, 7.0), "db": -6.0, "haptic_ms": 18, "priority": 2},
 	# Abilities (core/physical/abilities.gd events): a pip dozing off by Sleep (waking is
 	# spirit_woke), a Swap's leave and arrive in one sparkle, a Lifesaver's pop-back, and a
 	# thrown item lost in water or off the world (the shared splash; its landing is seed_landed).

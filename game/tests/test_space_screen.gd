@@ -46,6 +46,7 @@ func _level(key: String) -> void:
 	game.advance_input(STILL)
 	_jump(game)
 	var level := Registry.definition(key)
+	await _once(game, level)
 	var found: Dictionary = Witness.play(key, Space.route(key))
 	for index in range(found.pairs.size()):
 		var stage_id := str(level.stages[index].id)
@@ -65,6 +66,16 @@ func _level(key: String) -> void:
 		_budget(game, stage_id)
 	game.queue_free()
 	await process_frame
+
+## A ready card, Begin and Retry show the stage on screen again: what drifts round it is there once.
+func _once(game: Node, level: Dictionary) -> void:
+	var wanted: int = game.world.dressing.get("space", {}).get("drift", game.world._lost()).size()
+	var things: int = game.world.terrain.find_children("*DriftThing*", "Node3D", true, false).size()
+	_check(things == wanted, "After Begin %d lost things drift by, of %d" % [things, wanted])
+	var nodes: int = game.world.terrain.find_children("*", "", true, false).size()
+	await _show_stage(game, level, str(level.stages[0].id))
+	var after: int = game.world.terrain.find_children("*", "", true, false).size()
+	_check(after == nodes, "Showing the stage again builds nothing twice (%d nodes, then %d)" % [nodes, after])
 
 func _show_stage(game: Node, level: Dictionary, stage_id: String) -> void:
 	for stage: Dictionary in level.stages:
