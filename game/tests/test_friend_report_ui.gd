@@ -359,6 +359,17 @@ func _identity_everywhere() -> void:
 	var over := CanvasLayer.new()
 	host.add_child(over)
 	var row := {"player_id": PEER, "request_id": "RRRRRRRRRRRRRRRRRRRRRR", "status": "accepted", "username": null}
+	# A request sent here reads Request sent only while the friends list still has it out.
+	flow._asked_refs[PEER] = true
+	var asked_row := {"player_id": PEER, "request_id": "RRRRRRRRRRRRRRRRRRRRRR", "status": "outgoing", "username": null}
+	for listed: Array in [[[asked_row], true], [[], false], [[asked_row.merged({"status": "incoming"}, true)], false]]:
+		host.list.rows = listed[0]
+		var asked_page: CanvasLayer = flow.show_profile_over(over, PEER, 70, PEER)
+		_check(asked_page.request_sent == listed[1], "A request that is %s the list: Request sent is %s" % ["out on" if listed[1] else "gone from", listed[1]])
+		await _settle(asked_page)
+		asked_page.free()
+	_check(flow.request_out("", true) and not flow.request_out("", false), "With no id, what this session sent decides")
+	flow._asked_refs.clear()
 	var names: Array[String] = []
 	for friends: bool in [false, true]:
 		host.list.rows = [row] if friends else []
