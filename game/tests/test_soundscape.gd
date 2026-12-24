@@ -1359,7 +1359,7 @@ func _check_music_moments() -> void:
 	var chapters: Array = ChapterRegistry.keys().filter(func(key: String) -> bool: return key not in ChapterRegistry.UNRELEASED)
 	for key: String in ["home"] + chapters:
 		var track := Soundscape.track_of(key.get_slice("@", 0), SoundCues.Index.data(key))
-		var known := SoundCues.MUSIC_KEYS.has(track.get_file().get_basename().trim_suffix(Soundscape.SECOND_TRACK)) and FileAccess.file_exists(track)
+		var known := SoundCues.MUSIC_KEYS.has(track.get_file().get_basename().trim_suffix(Soundscape.SECOND_TRACK)) and (FileAccess.file_exists(track) or not Soundscape.downloaded_track(track).is_empty())
 		if not known: push_error("No music key or file for %s: %s" % [key, track])
 		keys_known = keys_known and known
 	_check(keys_known, "Every place's track has a key")
@@ -1637,7 +1637,7 @@ func _check_two_tracks(probe: Soundscape, have: Dictionary) -> void:
 	var second := dir + "home-2.ogg"
 	_check(Soundscape.partner_of(home) == second and Soundscape.partner_of(second) == home, "The first and second tracks are each other's partner")
 	_check(Soundscape._sections_of(second) == SoundCues.MUSIC_SECTIONS["home"], "The second track shares its place's section times")
-	var missing := SoundCues.MUSIC_SECTIONS.keys().filter(func(place: String) -> bool: return not (ResourceLoader.exists(dir + place + "-2.ogg") and load(dir + place + "-2.ogg") is AudioStreamOggVorbis and not (load(dir + place + "-2.ogg") as AudioStreamOggVorbis).loop))
+	var missing := SoundCues.MUSIC_SECTIONS.keys().filter(func(place: String) -> bool: return Soundscape.downloaded_track(dir + place + "-2.ogg").is_empty() and not (ResourceLoader.exists(dir + place + "-2.ogg") and load(dir + place + "-2.ogg") is AudioStreamOggVorbis and not (load(dir + place + "-2.ogg") as AudioStreamOggVorbis).loop))
 	_check(missing.is_empty(), "Every place with music has a second track, imported with loop off (missing: %s)" % [missing])
 	have[second] = true
 	var starts := []

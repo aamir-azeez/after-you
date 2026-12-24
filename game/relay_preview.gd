@@ -1,4 +1,5 @@
 extends Node3D
+const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -211,7 +212,10 @@ var _glancing := false
 var _stick_was_down := false
 var _shown_pill := ""
 var _solo_replay_context_error := false
-var running := false
+var running := false:
+	set(value):
+		running = value
+		if value: LevelMusicNotice.playing(self)
 var mode := "ready"
 var action_pressed := false
 var _toast_line: Toast
