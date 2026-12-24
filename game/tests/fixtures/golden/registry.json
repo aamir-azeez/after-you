@@ -18,7 +18,7 @@
 				"recording_version": 6,
 				"simulation_version": 21,
 				"stage_count": 2,
-				"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+				"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 				"title": "A House for Two"
 			},
 			"initial_checkpoint_hash": "cffb726c443b4dc95e647414e69c09b67af94d86a74e0f71acc511a129823447",
@@ -2200,7 +2200,7 @@
 						"recording_version": 6,
 						"simulation_version": 21,
 						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 						"title": "A House for Two"
 					},
 					{
@@ -2629,7 +2629,7 @@
 						"recording_version": 6,
 						"simulation_version": 21,
 						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 						"title": "A House for Two"
 					},
 					{
@@ -2910,7 +2910,7 @@
 						"recording_version": 6,
 						"simulation_version": 21,
 						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 						"title": "A House for Two"
 					},
 					{
@@ -3216,7 +3216,7 @@
 						"recording_version": 6,
 						"simulation_version": 21,
 						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 						"title": "A House for Two"
 					},
 					{
@@ -3512,7 +3512,7 @@
 						"recording_version": 6,
 						"simulation_version": 21,
 						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 						"title": "A House for Two"
 					},
 					{

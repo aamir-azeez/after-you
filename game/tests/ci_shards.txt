@@ -45,6 +45,7 @@ capabilities_refresh 3
 carried_items 2
 carried_items_checker 2
 carried_items_world 2
+cast_names 2
 changelog 3
 chapter_access 2
 chapter_controls 1

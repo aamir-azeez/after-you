@@ -14,6 +14,7 @@ extends RefCounted
 ## {speaker: [x, z] cm}. "cast" stands characters in the level, in the shape of a dressing's "talkers". "sounds" {word: speech sounds} is services/talk_voice.gd's.
 ## lines() turns that into the cue lines services/talk_cues.gd and services/talk_run.gd work with, and spoken() picks
 ## the words a talk is said with, as it starts. Pure data: nothing here draws, saves or asks the game.
+const CastNames = preload("res://services/cast_names.gd")
 const Personality = preload("res://services/personality.gd")
 const FOLDER := "res://content/talk/"
 ## The place of a talk nothing else starts: the screen holds the level for these, whatever they are made of.
@@ -26,11 +27,12 @@ static var folder := FOLDER
 static func path(chapter_key: String) -> String:
 	return folder + chapter_key.get_slice("@", 0).replace("-", "_") + ".json"
 
-## A talk file's content, {} when there is none or it does not load.
+## A talk file's content with the characters' names filled in ({elder}, services/cast_names.gd), {} when there is none or it
+## does not load.
 static func read(file: String) -> Dictionary:
 	if file.is_empty() or not FileAccess.file_exists(file): return {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(file))
-	return parsed if parsed is Dictionary else {}
+	return CastNames.fill_all(parsed) if parsed is Dictionary else {}
 
 ## What a trigger's name says: when it is, and in which stage.
 static func cue(trigger: String) -> Dictionary:
