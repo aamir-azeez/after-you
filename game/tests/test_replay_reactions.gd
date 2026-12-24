@@ -30,6 +30,7 @@ func _suite() -> String:
 func _run() -> void:
 	_sent()
 	_timing()
+	_whose()
 	await _in_the_viewer()
 	print("AFTER YOU REPLAY REACTIONS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -46,6 +47,12 @@ func _sent() -> void:
 
 func _turn(hash_value: String, duration: int, handoff: int) -> Dictionary:
 	return {"recording_hash": hash_value, "duration_ticks": duration, OpenTurns.HANDOFF_TICK: handoff}
+
+func _whose() -> void:
+	var ctx := {"definition": {"stages": [{"id": "s", "first_player_slot": "p0"}]}}
+	for pair: Array in [["a", "p1"], ["b", "p0"], ["a", "p0"], ["b", "p1"]]:
+		_check(EndReactionScreen.slot_of(ctx, {"stage_id": "s", "role": pair[0], "player_slot": pair[1]}) == pair[1], "A turn's reaction goes over the pip that played it (%s, %s)" % pair)
+	_check(EndReactionScreen.slot_of(ctx, {"stage_id": "s", "role": "b"}) == "p1", "A recording that names no pip goes by its turn")
 
 ## The tick each turn's end falls on, by the hashes popped there.
 func _ends_of(view: View) -> Dictionary:

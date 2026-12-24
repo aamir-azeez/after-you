@@ -393,7 +393,7 @@ func _plan_ends(turns: Array, index: int, stretches: Array) -> void:
 func _pop_ends(tick: int) -> float:
 	if not _ends.has(tick): return 0.0
 	return EndReactionScreen.pop_replay({"available": true, "world": world, "hud": controls.hud, "settings": settings, "soundscape": soundscape,
-		"chapter_key": entry.room.chapter_key, "definition": Registry.definition(entry.room.chapter_key), "faces": board_reactions.get("faces", {}), "named_slots": true}, _ends[tick])
+		"chapter_key": entry.room.chapter_key, "definition": Registry.definition(entry.room.chapter_key), "faces": board_reactions.get("faces", {})}, _ends[tick])
 
 ## What a stage plays, in order: carry-over turns straight through their
 ## shared timeline (OpenTurnStore.timeline); before them each later turn whole

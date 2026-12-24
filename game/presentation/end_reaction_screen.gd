@@ -20,8 +20,6 @@ extends RefCounted
 ##   memory this turn was played alongside), settings, soundscape, world, hud
 ##   faces         by recording hash, ahead of what this phone keeps (a
 ##                 leaderboard run's, in the shared replay view)
-##   named_slots   each recording's own spirit (that view: a stage there may
-##                 hold more than two turns)
 ##   pairs         Callable() -> Array: the chapter's saved parts
 ##   friend_name   Callable() -> String: the friend's display name
 ## The picker and bubbles are presentation/end_reactions.gd; the faces and what
@@ -192,11 +190,12 @@ static func pop_replay(ctx: Dictionary, runs: Array) -> float:
 		if sound.is_valid(): sound.call(face)
 	return hold if shown > 0 else 0.0
 
-## The slot ("p0" or "p1") that played `recording`: its stage's first slot for
-## a first turn, the other for a second, or with `named_slots` the one it names.
+## The slot ("p0" or "p1") that played `recording`: the one it names (any
+## turn of a stage may be either pip's), else its stage's first slot for a first
+## turn and the other for a second.
 static func slot_of(ctx: Dictionary, recording: Dictionary) -> String:
 	var own := str(recording.get("player_slot", ""))
-	if bool(ctx.get("named_slots", false)) and Look.SLOT_COLOR_NAMES.has(own): return own
+	if Look.SLOT_COLOR_NAMES.has(own): return own
 	var first := "p0"
 	for item: Variant in Typed.as_dict(ctx.get("definition")).get("stages", []):
 		if item is Dictionary and str(item.get("id", "")) == str(recording.get("stage_id", "")): first = str(item.get("first_player_slot", "p0"))
