@@ -23,6 +23,7 @@ import { duelsOn } from "./turn-hook";
 import type { DuelLink } from "./room-link";
 import { THEIR_RUN_KEEP_MS } from "./their-run";
 import { announceLobby, hintsField } from "./news";
+import { splitQueued } from "../queue/routes";
 import { tellSocial } from "../social-push";
 import { blobBase64 } from "../blob-codec";
 import { looksOn } from "../pollen/features";
@@ -334,6 +335,7 @@ async function partyRoute(env: Env, action: string, player: string, input: unkno
     if (!previous || previous === from) return;
     await party(env, previous).partyApply(previous, { kind: "unpartner", partner: from }, now);
     told.push(previous);
+    await splitQueued(env, from, previous, now).catch(() => undefined);
   };
   // A party is two: a player whose party is full (partner named back, pairOf intact) neither invites nor says yes until they leave it.
   // `with`: a repeat accept from the partner already held is safe.
@@ -378,6 +380,28 @@ async function partyRoute(env: Env, action: string, player: string, input: unkno
     await announceLobby(env, told.filter(id => id !== player), now);
   }
   return lobby(env, player, now, look);
+}
+
+/** Whether the duel behind a room still plays its side there, so the room must not be closed. A failed read refuses the close (retried). */
+export async function duelRoomOpen(env: Env, roomId: string, player: string, link: DuelLink | null): Promise<boolean> {
+  if (!link || !duelsOn(env)) return false;
+  const [duel] = await duelsAt(env, link.board).read([link.duel_id], player);
+  return !!duel && isOpen(duel) && duel.sides[link.side]?.room?.room_id === roomId;
+}
+
+/**
+ * `player` removed or blocked `peer`: if they were a duel party it ends, and its queued entry with it. One Member request
+ * when they were not. Never throws: the block or removal is stored by now, and a match checks the party again.
+ */
+export async function splitParty(env: Env, player: string, peer: string, now: number): Promise<void> {
+  if (!duelsOn(env)) return;
+  try {
+    const left = unwrap(await party(env, player).partyApply(player, { kind: "unpartner", partner: peer }, now));
+    if (!left.previous) return;
+    await party(env, peer).partyApply(peer, { kind: "unpartner", partner: player }, now);
+    await splitQueued(env, player, peer, now);
+    await announceLobby(env, [peer], now);
+  } catch { /* the match's own check still holds */ }
 }
 
 /** Every pair of players across the two pairs who are friends: they see each other's ids. Requests: 2 per pair checked. */

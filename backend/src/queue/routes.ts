@@ -19,6 +19,7 @@ import type { ChapterAdapter } from "../v2/chapter-types";
 import { onceMore, withEnergy } from "../duels/energy-charge";
 import { shownName } from "../display-names";
 import { addPublicRefs, joiners, publicDuelsOn, type Seated } from "../duels/public-routes";
+import { mutual } from "../duels/party";
 import { duelsAt, party, recentStarts } from "../duels/routes";
 import { leaveHold } from "../public-match-rules";
 import { newPublicDuel } from "../duels/public";
@@ -207,6 +208,13 @@ async function payRefunds(env: Env, mode: QueueMode, refunds: readonly QueueRefu
   return { energy: mine, landed: done };
 }
 
+/** A party that ended takes its queued duel entry with it, the sprouts paid back at once (one that does not land stays owed). */
+export async function splitQueued(env: Env, a: string, b: string, now: number): Promise<void> {
+  if (!queueOn(env, "duel")) return;
+  const refunds = await queueAt(env, "duel").split(a, b, now) as QueueRefund[];
+  if (refunds.length) await payRefunds(env, "duel", refunds, null);
+}
+
 /** Who played their part of a match: a room's host by starting it and its guest by taking a turn; a duel side's members by starting or finishing its run, each by their own part when the side is only seated. */
 async function answered(env: Env, settle: QueueSettle): Promise<string[]> {
   if (settle.room_id) {
@@ -334,7 +342,12 @@ async function make(env: Env, mode: QueueMode, proposal: QueueProposal, now: num
   const entryOf = (id: string) => proposal.entries.find(entry => entry.players.includes(id))?.entry_id;
   const avoid: [string, string][] = [];
   for (const row of rows) for (const other of rows) if (row.id < other.id && entryOf(row.id) !== entryOf(other.id) && (row.blocked.has(other.id) || other.blocked.has(row.id))) avoid.push([row.id, other.id]);
-  if (drop.length || pause.length || avoid.length) return { kind: "release", note: { drop, pause, avoid } };
+  // A party entry whose two are no party any more, or one blocked the other since they joined: it leaves the queue.
+  const split = proposal.entries.filter(entry => {
+    const [a, b] = entry.players.map(id => rows.find(row => row.id === id)!);
+    return b !== undefined && (!mutual(a.id, a.seated.party, b.id, b.seated.party) || a.blocked.has(b.id) || b.blocked.has(a.id));
+  }).map(entry => entry.entry_id);
+  if (drop.length || pause.length || avoid.length || split.length) return { kind: "release", note: { drop, pause, avoid, split } };
   const adapter = boardChapter(proposal.board);
   if (!adapter) return { kind: "release", note: {} };
   // Full Journey can lapse while a queue waits: a paid level needs every player to hold it now.

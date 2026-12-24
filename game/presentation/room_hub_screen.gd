@@ -1354,8 +1354,7 @@ func _hidden_rooms() -> Array:
 ## page only. The tabs, their counts, the footer and Completed's hidden rooms all
 ## read this one filter, so they agree.
 func _listed(rooms: Array) -> Array:
-	if not duel_kind.is_valid(): return rooms
-	return rooms.filter(func(room: Variant) -> bool: return not (room is Dictionary and not str(duel_kind.call(str(room.get("room_id","")))).is_empty()))
+	return rooms.filter(func(room: Variant) -> bool: return not (room is Dictionary and (room.get("duel") == true or (duel_kind.is_valid() and not str(duel_kind.call(str(room.get("room_id","")))).is_empty()))))
 
 ## The fold line "Hidden rooms · N" under the finished rooms, and, unfolded, a
 ## smaller dimmed card for each hidden room with Show again.
