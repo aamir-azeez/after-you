@@ -600,19 +600,8 @@ func verify_turn(recording: Dictionary) -> Dictionary:
 	return _verify_current(recording)
 
 
-## Whether `recording` plays this run's rules. A run nothing was played in yet takes the rules of
-## its first turn, any the level plays under (Registry.supported_rules); after that they never change.
-func _same_rules(recording: Dictionary) -> bool:
-	var rules: Variant = recording.get("simulation_version")
-	if Typed.equal(rules, _state.simulation_version): return true
-	if not _state.pairs.is_empty() or not _state.a.is_empty() or not _state.draft.is_empty(): return false
-	if not Typed.whole_number(rules) or int(rules) not in Registry.supported_rules(_chapter_key): return false
-	_state.simulation_version = int(rules)
-	return true
-
-
 func _verify_current(recording: Dictionary) -> Dictionary:
-	if not _same_rules(recording):
+	if not Typed.equal(recording.get("simulation_version"), _state.simulation_version):
 		return _invalid("Unsupported recording version.")
 	if not Typed.equal(recording.get("role"), role()) or not Typed.equal(recording.get("stage_id"), stage_id()):
 		return {"valid": false, "error": PlayerCopy.LIGHTHOUSE_JOURNEY_1E2666F7F555}
@@ -647,7 +636,7 @@ func _remember_turn(key: String, checked: Dictionary) -> void:
 func turn_check_job(recording: Dictionary) -> Dictionary:
 	_ensure_loaded()
 	if read_only or recording.is_empty(): return {}
-	if not _same_rules(recording): return {}
+	if recording.get("simulation_version") != _state.simulation_version: return {}
 	if recording.get("role") != role() or recording.get("stage_id") != stage_id(): return {}
 	var key := _turn_key(recording)
 	if _verified_turns.has(key): return {}

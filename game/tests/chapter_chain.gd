@@ -3,6 +3,7 @@ extends RefCounted
 ## (golden_support.gd fixture_prefixes): every stage's turns in order, the
 ## checkpoint each stage starts from, and each later turn as a receiver
 ## against the turn before it.
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Golden = preload("res://tests/golden_support.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")

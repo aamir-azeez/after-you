@@ -5,6 +5,7 @@ extends SceneTree
 ## byte-identical (var_to_bytes, so int/float and key order count) to the full
 ## public chain check and the family's own reset. Changed bytes, a damaged
 ## proof file and a draft are never trusted.
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
