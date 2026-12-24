@@ -514,6 +514,8 @@ static func _point(spec: Dictionary, kind: String, family: String) -> Dictionary
 static func _selector(spec: Dictionary) -> Dictionary:
 	var control := _point(spec, "selector", JOURNEY)
 	control.merge({"kind": "selector", "values": spec.values.duplicate(), "initial": spec.initial})
+	# What a turn button calls it, when "switch" is wrong ("reel").
+	if spec.has("word"): control["word"] = str(spec.word)
 	if spec.has("joined"): control["joined"] = str(spec.joined)
 	return control
 

@@ -8,6 +8,7 @@ const CORAL := Color("e8705c")
 const TEAL := Color("2f8f8a")
 const GUM := Color("f2a0a8")
 const YELLOW := Color("f4bd4a")
+const INK := Color("33303a")
 
 ## Builds picture `name` under `parent`; `tint` is its main colour, `across` slots a second one through it. A picture called
 ## `name`_back is printed on its far side.
@@ -62,8 +63,10 @@ static func shapes(name: String, tint: Color) -> Array:
 			return [[TEAL, Paper.card(-0.035, 0.03, 0.035, 0.80, 0.0)], [CORAL, Paper.oval(0, 0.98, 0.32, 0.32, 0.0, 24)], [CREAM, Paper.oval(0, 0.98, 0.24, 0.24, 0.0, 24), true], [Color("c99462"), Paper.oval(0, 0.98, 0.15, 0.15, 0.0, 16), true], [Color("7a5c43"), Paper.oval(-0.05, 1.02, 0.025, 0.025, 0.0, 8), true], [Color("7a5c43"), Paper.oval(0.06, 0.96, 0.025, 0.025, 0.0, 8), true],
 				[Color("7a5c43"), Paper.oval(-0.02, 0.92, 0.02, 0.02, 0.0, 8), true], [CORAL, Paper.points([-0.20, 1.14, -0.16, 1.18, 0.20, 0.82, 0.16, 0.78]), true]]
 		"loose_tooth":
-			return [[Color("fffaf0"), Paper.points([-0.17, 0.40, -0.19, 0.24, -0.13, 0.0, -0.07, 0.0, 0.0, 0.13, 0.07, 0.0, 0.13, 0.0, 0.19, 0.24, 0.17, 0.40, 0.08, 0.43, 0.0, 0.40, -0.08, 0.43])], [Color("e6dcc6"), Paper.card(-0.13, 0.22, -0.09, 0.37, 0.02), true],
-				[Color("33303a"), Paper.oval(-0.05, 0.27, 0.018, 0.024, 0.0, 8), true], [Color("33303a"), Paper.oval(0.05, 0.27, 0.018, 0.024, 0.0, 8), true]]
+			# A dark line round it and a long pink root, so it still reads small, by a pip's head.
+			return [[INK, Paper.points([-0.21, 0.54, -0.23, 0.36, -0.18, 0.20, -0.16, -0.01, -0.06, -0.03, 0.0, 0.11, 0.06, -0.03, 0.16, -0.01, 0.18, 0.20, 0.23, 0.36, 0.21, 0.54, 0.09, 0.58, 0.0, 0.55, -0.09, 0.58])],
+				[Color("fffaf0"), Paper.points([-0.17, 0.51, -0.19, 0.36, -0.14, 0.22, 0.14, 0.22, 0.19, 0.36, 0.17, 0.51, 0.08, 0.54, 0.0, 0.51, -0.08, 0.54]), true], [GUM, Paper.points([-0.14, 0.24, -0.12, 0.02, -0.07, 0.01, 0.0, 0.16, 0.07, 0.01, 0.12, 0.02, 0.14, 0.24]), true],
+				[Color("e6dcc6"), Paper.card(-0.13, 0.33, -0.09, 0.48, 0.02), true], [INK, Paper.oval(-0.05, 0.39, 0.022, 0.03, 0.0, 8), true], [INK, Paper.oval(0.06, 0.39, 0.022, 0.03, 0.0, 8), true]]
 		"gum": return [[GUM, Paper.points([-0.40, 0.0, 0.40, 0.0, 0.38, 0.09, 0.27, 0.15, 0.18, 0.05, -0.18, 0.05, -0.27, 0.15, -0.38, 0.09])]]
 		"tube":
 			return [[TEAL, Paper.points([-0.58, 0.02, 0.16, 0.0, 0.28, 0.09, 0.28, 0.25, 0.16, 0.34, -0.58, 0.30])], [CORAL, Paper.card(-0.62, 0.0, -0.52, 0.32, 0.02)], [CREAM, Paper.points([-0.36, 0.01, -0.16, 0.01, -0.02, 0.33, -0.22, 0.32]), true], [CREAM, Paper.card(0.27, 0.10, 0.40, 0.24, 0.02)]]

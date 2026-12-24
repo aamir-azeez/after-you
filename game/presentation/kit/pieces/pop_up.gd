@@ -21,7 +21,7 @@ const LOOKS := {
 	"pop_paste": {"wall": Color("d7e8f7"), "wall_dark": Color("bcd6ee"), "deck": Color("e8705c"), "deck_ink": Color("fff4e0"), "top": "stripes"},
 	"pop_mirror": {"wall": Color("e4e0f2"), "wall_dark": Color("cdc7e4"), "deck": Color("c3dfe8"), "deck_ink": Color("f4fbfd"), "top": "shine"},
 	"pop_tooth": {"wall": Color("f7c3c4"), "wall_dark": Color("eeabad"), "deck": Color("fffaf0"), "deck_ink": Color("e6dcc6"), "top": "crown"},
-	"pop_gold_tooth": {"wall": Color("f7c3c4"), "wall_dark": Color("eeabad"), "deck": Color("f6c958"), "deck_ink": Color("dda83a"), "top": "crown"},
+	"pop_gold_tooth": {"wall": Color("f7c3c4"), "wall_dark": Color("eeabad"), "deck": Color("fffaf0"), "deck_ink": Color("dda83a"), "top": "cap"},
 }
 ## About how tall one panel of paper is between two creases (m), the deck sheet's thickness and its white rim.
 const PANEL := 0.40
@@ -139,12 +139,15 @@ static func _picture(style: String, wide: float, tall: float) -> Array:
 		"pop_tooth", "pop_gold_tooth":
 			# A back tooth: a fat crown on two roots in pink gum.
 			var gold := style == "pop_gold_tooth"
-			var body := Color("f6c958") if gold else Color("fffaf0")
-			var dim := Color("dda83a") if gold else Color("e9dfca")
+			var body := Color("fffaf0")
+			var dim := Color("e9dfca")
 			var neck := -minf(1.05, tall * 0.48)
-			return [[GUM, Paper.points([-h * 0.99, -tall - 0.05, h * 0.99, -tall - 0.05, h * 0.99, neck - 0.30, h * 0.60, neck - 0.10, 0.0, neck - 0.02, -h * 0.60, neck - 0.10, -h * 0.99, neck - 0.30])],
+			var tooth: Array = [[GUM, Paper.points([-h * 0.99, -tall - 0.05, h * 0.99, -tall - 0.05, h * 0.99, neck - 0.30, h * 0.60, neck - 0.10, 0.0, neck - 0.02, -h * 0.60, neck - 0.10, -h * 0.99, neck - 0.30])],
 				[body, Paper.points([-h * 0.95, -0.03, h * 0.95, -0.03, h * 0.97, neck * 0.55, h * 0.80, neck - 0.12, h * 0.52, neck - 0.52, h * 0.30, neck - 0.20, 0.0, neck - 0.10, -h * 0.30, neck - 0.20, -h * 0.52, neck - 0.52, -h * 0.80, neck - 0.12, -h * 0.97, neck * 0.55])],
 				[dim, Paper.points([-h * 0.70, -0.20, -h * 0.58, -0.20, -h * 0.62, neck * 0.80, -h * 0.76, neck * 0.80]), true], [Color("fbbcc1"), Paper.oval(-h * 0.5, -tall * 0.86, 0.10, 0.05), true], [Color("fbbcc1"), Paper.oval(h * 0.55, -tall * 0.74, 0.12, 0.05), true]]
+			# The gold one: a little cap on one corner.
+			if gold: tooth.append([Color("f6c958"), Paper.points([h * 0.34, -0.03, h * 0.95, -0.03, h * 0.96, -0.30, h * 0.66, -0.22, h * 0.34, -0.30]), true])
+			return tooth
 	return []
 
 static func _top(sheet: Paper, area: Rect2, print: String, look: Dictionary) -> void:
@@ -172,6 +175,12 @@ static func _top(sheet: Paper, area: Rect2, print: String, look: Dictionary) -> 
 			var middle := area.get_center()
 			sheet.round_spot(middle, minf(area.size.x, area.size.y) * 0.44, y, Color("dff1f6"), 24)
 			for slide: float in [-0.12, 0.14]: sheet.flat(PackedVector2Array([middle + Vector2(slide - 0.28, 0.30), middle + Vector2(slide - 0.16, 0.30), middle + Vector2(slide + 0.28, -0.30), middle + Vector2(slide + 0.16, -0.30)]), y + 0.002, look.deck_ink)
+		"cap":
+			# A white back tooth with a little gold cap on it.
+			var side := minf(area.size.x, area.size.y) * 0.46
+			var cap := Rect2(area.get_center() - Vector2.ONE * side * 0.5, Vector2.ONE * side)
+			sheet.rect(cap, y, Color("f6c958"))
+			for edge: Rect2 in _frame(cap, 0.035): sheet.rect(edge, y + 0.002, look.deck_ink)
 		"crown":
 			# The dents on top of a back tooth.
 			var middle := area.get_center()
