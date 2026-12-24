@@ -14,6 +14,7 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const Connectivity = preload("res://services/connectivity.gd")
+const DuelModel = preload("res://services/duel_model.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
@@ -805,7 +806,7 @@ func _check_finish_time(preview: Node, viewport: SubViewport) -> void:
 	_check(ticks == int(Runs.run_time(preview.chapter_key, preview.journey.snapshot().checkpoint).get("ticks", ticks)) and _finish_words(preview) == [Runs.time_text(ticks)],"A first clear shows the time alone: %s" % [_finish_words(preview)])
 	await _check_panel_fits(preview,viewport,"first clear")
 	var slower := _earlier(run, "slower", ticks + 300)
-	_check(_finish_with(preview, [slower, run]) == [Runs.time_text(ticks), PlayerCopy.FINISH_NEW_BEST],"A faster run says it is a new best: %s" % [_finish_words(preview)])
+	_check(_finish_with(preview, [slower, run]) == _new_best(ticks, 300),"A faster run says it is a new best and by how much: %s" % [_finish_words(preview)])
 	await _check_panel_fits(preview,viewport,"new best")
 	var faster := _earlier(run, "faster", ticks - 30)
 	var best := "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks - 30)]
@@ -823,7 +824,7 @@ func _check_finish_time(preview: Node, viewport: SubViewport) -> void:
 	# This pair's best comes before a faster one with someone else; a partner never met before has only the player's own.
 	var other := _earlier(run, "other", ticks - 90)
 	other.partner = "someone-else"
-	_check(_finish_with(preview, [other, slower, run]) == [Runs.time_text(ticks), PlayerCopy.FINISH_NEW_BEST],"The pair's best is the one compared: %s" % [_finish_words(preview)])
+	_check(_finish_with(preview, [other, slower, run]) == _new_best(ticks, 300),"The pair's best is the one compared: %s" % [_finish_words(preview)])
 	_check(_finish_with(preview, [other, run]) == [Runs.time_text(ticks), "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks - 90)]],"With no run as this pair, the player's best is compared: %s" % [_finish_words(preview)])
 	connection.force(false)
 	_check(_finish_with(preview, [slower, run]) == [Runs.time_text(ticks)],"Offline the time stands alone: %s" % [_finish_words(preview)])
@@ -834,6 +835,9 @@ func _check_finish_time(preview: Node, viewport: SubViewport) -> void:
 	Runs.clear_owner(GUEST)
 	Connectivity.use_shared(null)
 	Runs.use_path(Runs.PATH)
+
+func _new_best(ticks: int, margin: int) -> Array:
+	return [Runs.time_text(ticks), PlayerCopy.FINISH_NEW_BEST, PlayerCopy.DUEL_FASTER % DuelModel.margin_text(margin)]
 
 func _earlier(run: Dictionary, id: String, ticks: int) -> Dictionary:
 	var other := run.duplicate(true)
@@ -849,7 +853,7 @@ func _finish_with(preview: Node, runs: Array) -> Array:
 
 func _finish_words(preview: Node) -> Array:
 	var line: Node = preview.overlay.find_child("FinishTime",true,false)
-	return [] if line == null else line.get_children().map(func(label: Label) -> String: return label.text)
+	return [] if line == null else line.find_children("*","Label",true,false).map(func(label: Label) -> String: return label.text)
 
 class HardCardRun:
 	extends "res://services/hard_run.gd"
