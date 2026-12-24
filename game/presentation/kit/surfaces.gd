@@ -13,6 +13,9 @@ extends RefCounted
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const WalkReach = preload("res://presentation/kit/walk_reach.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
+const SessionRelease = preload("res://presentation/kit/session_release.gd")
+const MoonShell = preload("res://presentation/kit/moon_shell.gd")
 
 const STYLES := {
 	# Meadow grass over a soil band and warm sandstone. A floating shell under
@@ -44,6 +47,18 @@ const STYLES := {
 	"boardwalk": {"top": Color("c2a77f"), "trim": Color("8c7656"), "skirt": Color("7a6548"), "band": Color("5f4f3b"), "rock": Color("8a7d63"), "lines": "x", "line": Color("7f694b"), "spacing": 0.3,
 		"alt": Color("b0956c"), "joints": 1.4},
 	"reed_bank": {"top": Color("aaa27e"), "trim": Color("8f8a64"), "skirt": Color("7f7a58"), "band": Color("6f6548"), "rock": Color("7f7660"), "lines": "", "worn": true},
+	# The space levels. "shell": the floor sits on its own little moon with a soft wavy lip instead of a straight edge and a
+	# rock (kit/moon_shell.gd; "dents" names what marks its sides), and "patches" and "craters" are painted on its top.
+	"moon_moss": {"top": Color("8fc99a"), "trim": Color("a9dcae"), "skirt": Color("5fa283"), "band": Color("5b9a7e"), "rock": Color("b3a5c9"), "underside": Color("76669a"), "lines": "", "worn": true, "shell": true, "dents": "side_crater",
+		"patches": [Color("a2d8a6"), Color("7fbd90"), Color("b3e0ae")], "craters": 2, "crater_rim": Color("b7e2b4"), "crater_dish": Color("74b189")},
+	"cheese_rock": {"top": Color("f1d388"), "trim": Color("fbe7b0"), "skirt": Color("d8a455"), "band": Color("cf9c50"), "rock": Color("e6bd6a"), "underside": Color("b37d48"), "lines": "", "shell": true, "dents": "side_hole",
+		"patches": [Color("f7dfa0"), Color("eac877")], "craters": 5, "crater_rim": Color("e3bb68"), "crater_dish": Color("d3a251")},
+	"moon_dust": {"top": Color("e2cfe0"), "trim": Color("f2e6ee"), "skirt": Color("b79ac4"), "band": Color("a88bb8"), "rock": Color("a893c2"), "underside": Color("6f5e96"), "lines": "", "shell": true, "dents": "side_crater",
+		"patches": [Color("eddfe9"), Color("d5bdd8")], "craters": 4, "crater_rim": Color("f3e8ef"), "crater_dish": Color("c4a8cc")},
+	# A plank pier on round logs, no rock below.
+	"moon_dock": {"top": Color("cfa274"), "trim": Color("8a6148"), "skirt": Color("7d5743"), "band": Color("6a4a3c"), "rock": Color("8d7f9c"), "lines": "x", "line": Color("936c4e"), "spacing": 0.3, "alt": Color("bd9066"), "joints": 1.4, "rockless": true, "logs": Color("8a6148")},
+	# Thick greenhouse glass in a brass frame: the sky shows through it.
+	"star_glass": {"top": Color(0.74, 0.92, 0.95, 0.34), "trim": Color("e0b45e"), "skirt": Color("c9964a"), "band": Color("a8783c"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("e9c67c"), "spacing": 1.2, "rockless": true, "glass": true},
 }
 
 static func has_style(name: String) -> bool:
@@ -51,7 +66,8 @@ static func has_style(name: String) -> bool:
 
 ## What each style's ground sounds like underfoot (SoundCues.STEP_SURFACES): wood, stone, grass or sand.
 const STEP_OF := {"grass": "grass", "reed_bank": "grass", "deck": "wood", "timber": "wood", "boardwalk": "wood", "sand": "sand",
-	"tile": "stone", "sandstone": "stone", "harbour": "stone", "terracotta": "stone", "honey_cobble": "stone", "mossy_flags": "stone", "river_stone": "stone"}
+	"tile": "stone", "sandstone": "stone", "harbour": "stone", "terracotta": "stone", "honey_cobble": "stone", "mossy_flags": "stone", "river_stone": "stone",
+	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "star_glass": "stone"}
 
 ## The step surface of the ground `at` (world space) stands on, "" on none (a crossing, water): the
 ## registered ground whose top is at its height and whose drawn pieces hold the point.
@@ -75,8 +91,9 @@ static func soil(name: String) -> Dictionary:
 ## plain shore: <id>Floor (the first piece's top) and <id>LowerRock. `notches`
 ## are landings (WalkReach.landings rects, cm) a deck's end sits in: each is cut
 ## out of the top down to a sill under the deck, and no trim runs across it, so
-## the end plank meets the floor's top with no lip.
-static func build(island: Dictionary, style_name: String, parent: Node3D, with_rock: bool = true, shape: Array = [], notches: Array = []) -> void:
+## the end plank meets the floor's top with no lip. `near` are the crossings and
+## other floors (rects, cm) a style's soft lip keeps clear of (kit/moon_shell.gd).
+static func build(island: Dictionary, style_name: String, parent: Node3D, with_rock: bool = true, shape: Array = [], notches: Array = [], near: Array = []) -> void:
 	var style: Dictionary = STYLES[style_name]
 	if shape.is_empty(): shape = [island.rect_cm]
 	var whole: Array = shape[0].duplicate()
@@ -99,7 +116,7 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 		var high := Vector2(float(r[2]) / 100.0 + (0.01 if sides[2] == 0 else 0.0), float(r[3]) / 100.0 + (0.01 if sides[3] == 0 else 0.0))
 		var floor: MeshInstance3D = null
 		for solid: Array in _cut_around([low.x, low.y, high.x, high.y], notches):
-			var top := Primitives.mesh_node(Primitives.cached_box(Vector3(solid[2] - solid[0], 0.20, solid[3] - solid[1])), Primitives.shared_material(style.top), Vector3((solid[0] + solid[2]) * 0.5, -0.10, (solid[1] + solid[3]) * 0.5), parent)
+			var top := Primitives.mesh_node(Primitives.cached_box(Vector3(solid[2] - solid[0], 0.20, solid[3] - solid[1])), _top_look(style), Vector3((solid[0] + solid[2]) * 0.5, -0.10, (solid[1] + solid[3]) * 0.5), parent)
 			if floor == null: floor = top
 		for notch: Array in notches:
 			var piece_box := [low.x, low.y, high.x, high.y]
@@ -132,7 +149,7 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 	# run along the shape's outer edges only, each a centimetre short of its
 	# ends, so an end never lies on the face of what stands at a corner (a
 	# hatch's rim, a post, a frame).
-	for edge: Array in joined(WalkReach.outline(shape)):
+	for edge: Array in joined(WalkReach.outline(shape)) if not style.has("shell") else []:
 		for span: Array in _trim_spans(edge, notches):
 			var length := (float(span[1]) - float(span[0])) / 100.0 - 0.02
 			var middle := (float(span[0]) + float(span[1])) / 200.0
@@ -140,6 +157,11 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 			var along_x: bool = edge[3]
 			if length <= 0.0: continue
 			Primitives.mesh_node(Primitives.cached_box(Vector3(length, TRIM_TOP, 0.04) if along_x else Vector3(0.04, TRIM_TOP, length)), Primitives.shared_material(style.trim), Vector3(middle, TRIM_TOP * 0.5, line) if along_x else Vector3(line, TRIM_TOP * 0.5, middle), parent)
+	MoonShell.paint(shape, style, parent)
+	if style.has("shell"):
+		MoonShell.build(shape, style, near, parent)
+		return
+	if style.has("logs"): _logs(whole, style, parent)
 	# The skirts of a rockless floor run under the whole drawn shape; the rock
 	# stays under the walkable rectangle.
 	if not with_rock or style.get("rockless", false):
@@ -157,6 +179,39 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 		var rock := lower_rock(center, width, depth, style.rock)
 		if not parent.has_node(str(island.id) + "LowerRock"): rock.name = str(island.id) + "LowerRock"
 		parent.add_child(rock)
+
+## The floor's top: its own colour, or thick glass drawn before everything else see-through that lies on it.
+static func _top_look(style: Dictionary) -> StandardMaterial3D:
+	if not style.has("glass"): return Primitives.shared_material(style.top)
+	if _glass == null:
+		_glass = Primitives.fresh_material(style.top, 0.2)
+		_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_glass.render_priority = -20
+		SessionRelease.on_exit(Callable(LazyScripts.fetch("res://presentation/kit/surfaces.gd"), "release_cached"))
+	return _glass
+
+static var _glass: StandardMaterial3D
+
+static func release_cached() -> void:
+	_glass = null
+
+## Round logs under a pier: two along it and one across every couple of metres, their sawn ends out past the edge.
+static func _logs(whole: Array, style: Dictionary, parent: Node3D) -> void:
+	var low := Vector2(whole[0], whole[1]) / 100.0
+	var high := Vector2(whole[2], whole[3]) / 100.0
+	var middle := (low + high) * 0.5
+	var bark := Primitives.shared_material(style.logs)
+	var cut := Primitives.shared_material((style.top as Color).lightened(0.12))
+	for z: float in [low.y + 0.28, high.y - 0.28]:
+		var beam := Primitives.mesh_node(Primitives.shared_mesh("cylinder", 0.10, high.x - low.x + 0.16, 0.10), bark, Vector3(middle.x, -0.40, z), parent)
+		beam.rotation.z = PI / 2.0
+	var count := maxi(2, roundi((high.x - low.x) / 1.8))
+	for index in range(count):
+		var x := lerpf(low.x + 0.35, high.x - 0.35, float(index) / (count - 1))
+		var log := Primitives.mesh_node(Primitives.shared_mesh("cylinder", 0.115, high.y - low.y + 0.22, 0.115), bark, Vector3(x, -0.56, middle.y), parent)
+		log.rotation.x = PI / 2.0
+		var end := Primitives.mesh_node(Primitives.shared_mesh("cylinder", 0.092, 0.02, 0.092), cut, Vector3(x, -0.56, high.y + 0.112), parent)
+		end.rotation.x = PI / 2.0
 
 ## The top of a landing's sill under the deck's end (m, under the floor's top):
 ## a deck plank (0.035 thick, laid at -0.02) rests on it, its top flush with the floor.
