@@ -48,6 +48,10 @@ static NSString *const AYCopyMatchDuelBody = @"Your duel is ready.";
 static NSString *const AYCopyMatchRoomBody = @"Your room is ready.";
 static NSString *const AYCopyGaveUpTitle = @"Your teammate gave up this duel.";
 static NSString *const AYCopyLeftTitle = @"Your match left this room.";
+static NSString *const AYCopyFriendRequestTitle = @"You have a new friend request.";
+static NSString *const AYCopyFriendAcceptedTitle = @"Your friend request was accepted.";
+static NSString *const AYCopyDuelInviteTitle = @"A friend asked you to team up for duels.";
+static NSString *const AYCopyDuelResultTitle = @"Your duel result is ready.";
 static NSString *const AYPollenThread = @"after_you_pollen";
 
 static int64_t AYNowMs(void) {
@@ -282,6 +286,9 @@ static NSString *AYJson(NSDictionary *value) {
 	} else if ([kind isEqualToString:AYLeftKind]) {
 		content.title = AYCopyLeftTitle;
 		content.body = @"";
+	} else if ([AYPolicy socialWordForKind:kind] != nil) {
+		content.title = @{ AYFriendRequestKind : AYCopyFriendRequestTitle, AYFriendAcceptedKind : AYCopyFriendAcceptedTitle, AYDuelInviteKind : AYCopyDuelInviteTitle, AYDuelResultKind : AYCopyDuelResultTitle }[kind];
+		content.body = @"";
 	} else if ([kind isEqualToString:AYMatchKind]) {
 		content.title = AYCopyMatchTitle;
 		content.body = [event[@"mode"] isEqualToString:@"duel"] ? AYCopyMatchDuelBody : AYCopyMatchRoomBody;
@@ -295,7 +302,8 @@ static NSString *AYJson(NSDictionary *value) {
 	// One visible notification per room and kind, and one for monthly Pollen (the server's
 	// apns-collapse-id): a newer hint replaces the older one.
 	BOOL match = [kind isEqualToString:AYMatchKind];
-	NSString *key = pollen ? kind : ((match || [kind isEqualToString:AYGaveUpKind] || [kind isEqualToString:AYLeftKind]) ? event[@"event_id"] : [NSString stringWithFormat:@"%@:%@:%@", event[@"room_family"], event[@"room_id"], kind]);
+	// A social alert has no room, so its key is its kind: one visible alert per kind.
+	NSString *key = (pollen || [AYPolicy socialWordForKind:kind] != nil) ? kind : ((match || [kind isEqualToString:AYGaveUpKind] || [kind isEqualToString:AYLeftKind]) ? event[@"event_id"] : [NSString stringWithFormat:@"%@:%@:%@", event[@"room_family"], event[@"room_id"], kind]);
 	NSString *tag = [AYTagPrefix stringByAppendingString:[AYNotificationStore sha256:key]];
 	content.threadIdentifier = pollen ? AYPollenThread : tag;
 	UNNotificationRequest *request = [UNNotificationRequest requestWithIdentifier:tag content:content trigger:nil];

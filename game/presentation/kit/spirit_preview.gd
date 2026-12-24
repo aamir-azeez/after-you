@@ -54,6 +54,10 @@ var place: StringName = PipOutfit.STUDIO
 ## Above 0: the camera ignores the outfit and looks with this field of view (Stage.frame fixed_fov), so a worn
 ## item never shrinks the pip; set before it enters the tree.
 var fixed_fov := 0.0
+## A big preview (the Wardrobe's pip, the player overview, the naming dialog): drawn every frame, at the
+## game's capped rate, whenever it is on screen, so blinks and head turns run smooth. Small previews and
+## cards keep the idle rate. Set before it enters the tree. Reduce motion still settles it.
+var smooth := false
 var _view: SubViewport
 var _spirit: SpiritVisual
 var _camera: Camera3D
@@ -214,8 +218,10 @@ func _process(delta: float) -> void:
 	var turned := turn.advance(delta)
 	# The record player moving draws every frame, as a finger turning the pip does.
 	turned = turned or _record_busy
+	var smooth_now := smooth and not _reduced
+	if smooth_now and not turned: turned = on_screen()
 	if _settled and not turned and not _face_due:
-		if not turn.busy(): set_process(false)
+		if not turn.busy() and not smooth_now: set_process(false)
 		return
 	_clock += maxf(delta, 0.0)
 	var face_moving := _face_due or _spirit.face_art.swapping()
