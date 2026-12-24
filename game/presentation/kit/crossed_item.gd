@@ -41,7 +41,7 @@ const YAW_STEP := 15
 const FALLBACK := "parcel"
 ## The best turn {tilt, yaw} of each style whose usual angle is too thin, worked out ahead: the search
 ## is 96 looks at every point of the model. test_hands_full.gd names what to write here for a new one.
-const TURNS := {"winch_handle": {"tilt": 20.0, "yaw": 60.0}}
+const TURNS := {"raft": {"tilt": 45.0, "yaw": 90.0}, "winch_handle": {"tilt": 20.0, "yaw": 60.0}, "lens": {"tilt": 20.0, "yaw": 0.0}}
 ## Redraws after the first, and the frames between them.
 const REDRAWS := 3
 const REDRAW_GAP := 4
