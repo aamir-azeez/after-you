@@ -95,6 +95,7 @@ var _swing_counts: Dictionary = {}
 var _swing_braked: Dictionary = {}
 ## Low gravity: how high each pip was as the tick began.
 var _low_was: Dictionary = {}
+var _low_bumped := false
 
 func _init() -> void:
 	simulation_version = CURRENT_SIMULATION_VERSION
@@ -191,7 +192,8 @@ func _reset_mechanics() -> void:
 ## The pieces rules: each pip's surface as the tick began (who stepped onto a
 ## stone last), and each travelling deck a tick further along.
 func _before_moves() -> void:
-	if not _low.is_empty(): _low_was = LowGravity.heights(self)
+	if not _low.is_empty(): _low_was = LowGravity.places(self)
+	_low_bumped = false
 	if not _pieces_rules(): return
 	_surfaces_before = {"p0": str(_players.p0.surface_id), "p1": str(_players.p1.surface_id)}
 	for id: String in _decks.keys():
@@ -294,6 +296,15 @@ func _deck_meets(surface: String, height: int) -> bool:
 ## Pips bonk: the platforms carry pips, so nobody is knocked off one.
 func _rides(surface: String) -> bool:
 	return _stops.has(surface)
+
+## Low gravity: a pip in the air or on a prop meets the other's body wherever they are at one height.
+func _level_with(a: Dictionary, b: Dictionary) -> bool:
+	if not _low.is_empty() and (LowGravity.aloft(a) or LowGravity.aloft(b)): return LowGravity.abreast(self)
+	return super._level_with(a, b)
+
+## There the live pip slips aside by itself (LowGravity.settle).
+func _give_way(heading: Vector2i) -> void:
+	if _low.is_empty() or not LowGravity.aloft(_players[active_slot]): super._give_way(heading)
 
 func _rides_apart(a: Dictionary, b: Dictionary) -> bool:
 	if _decks.is_empty() or str(a.surface_id) == str(b.surface_id): return false

@@ -545,7 +545,9 @@ func _clear_spot(slot: String, apart: int, at_goal: bool) -> Dictionary:
 ## How many of a walk's `steps` this tick the friend's replay takes: those its own turn took.
 func _friend_reach(slot: String, steps: int) -> int:
 	if slot != memory_slot or role != "b": return steps
-	var cut := int(_friend_cuts.get(handoff_tick + tick, steps))
+	# A bonk in the air keeps a list (low_gravity.gd), for a pip in the air.
+	var kept: Variant = _friend_cuts.get(handoff_tick + tick)
+	var cut: int = kept if kept is int else steps
 	# The friend bonked here in its own turn: it shows while the live pip still stands there.
 	if cut < steps and PipContact.near(_players[slot], _players[active_slot], PipContact.BODY_CM + MOVE_PER_TICK): _bonk("into", slot)
 	return cut
@@ -558,7 +560,7 @@ func _walks_into(slot: String, unit: Vector2i, heading: Vector2i) -> bool:
 	var other: Dictionary = _players[_other(slot)]
 	var from := PipContact.at(pip)
 	if not _hop_cache.is_empty() and _hops_into(from + unit, unit, pip, other): return true
-	return PipContact.meets(from, from + unit, heading, PipContact.at(other)) and PipContact.level_with(pip, other, _slopes) and not _rides_apart(pip, other)
+	return PipContact.meets(from, from + unit, heading, PipContact.at(other)) and _level_with(pip, other) and not _rides_apart(pip, other)
 
 ## Whether a step to `to` leaves a stone (or the bank) on a hop whose landing the other pip
 ## stands on or hops to, or that it comes the other way along.
@@ -686,6 +688,7 @@ func _step_to(to: Vector2i) -> void:
 	for index in range(1, mini(count, PipContact.ASIDE_CM) + 1):
 		var spot := _aside_at(active_slot, here + Vector2i(roundi(float(step.x * index) / count), roundi(float(step.y * index) / count)))
 		if spot.is_empty(): return
+		if _players[active_slot].has("air"): spot["air"] = _players[active_slot].air
 		_players[active_slot] = spot
 
 ## Where `slot`'s pip stands if it steps aside to `to`, or {} where it may not: only its
@@ -709,6 +712,10 @@ func _aside_at(slot: String, to: Vector2i, keep: bool = true) -> Dictionary:
 ## bridge): nobody is knocked off one. None here.
 func _rides(_surface: String) -> bool:
 	return false
+
+## Whether two pips stand at one height, so their bodies meet.
+func _level_with(a: Dictionary, b: Dictionary) -> bool:
+	return PipContact.level_with(a, b, _slopes)
 
 ## Whether one of two pips is on a deck still on its way, out of the other's reach.
 func _rides_apart(_a: Dictionary, _b: Dictionary) -> bool:
