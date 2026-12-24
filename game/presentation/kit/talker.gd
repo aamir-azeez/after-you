@@ -9,7 +9,6 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SpiritFace = preload("res://presentation/spirit_face.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
-const LazyScripts = preload("res://services/lazy_scripts.gd")
 const FOLDER := "res://assets/characters/"
 ## How a talk file's mood is acted: the clip, when it is not the mood's own name.
 const CLIPS := {"normal": "talk", "": "talk"}
