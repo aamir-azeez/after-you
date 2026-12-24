@@ -292,7 +292,7 @@ var _arms: Array[MeshInstance3D] = []
 ## gone again. One animation for every lick: an ending (services/ending_scene.gd "lick"), later a level or the Wardrobe. The
 ## tongue is made at the first one and hidden outside it, sits on the head under the eyes, and no hat reaches it.
 const LICK_DURATION := 1.0
-const LICK_LEAN := 0.34
+const LICK_LEAN := 0.2
 const LICK_REACH := 0.07
 ## In the head's own space: the root just inside the face, and how far the tongue tips down and up through the lick (radians).
 const TONGUE_AT := Vector3(0.0, -0.1, 0.27)
@@ -414,8 +414,9 @@ func show_leaf() -> void:
 	if _wearing != null: _wearing.show_leaf()
 	else: sprout.visible = true
 
-func reset_motion() -> void:
+func reset_motion(reduced_motion: bool = _reduced_motion) -> void:
 	# A replay seek or level reset is a placement, not a giant walking step.
+	_reduced_motion=reduced_motion
 	stride_phase=0.0
 	step_phase=0.0
 	motion_blend=0.0

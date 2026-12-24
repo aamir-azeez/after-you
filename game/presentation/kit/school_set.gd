@@ -47,13 +47,13 @@ const BELL := "SchoolBell"
 const ROPES := ["SchoolRopeL", "SchoolRopeR"]
 const DOORS := ["SchoolDoorL", "SchoolDoorR"]
 const VANE := "SchoolVane"
-const BELL_AT := Vector3(0, 3.24, 0.12)
+const BELL_AT := Vector3(0, 3.76, 0.12)
 const ROPE_AT := Vector3(0.33, 2.66, 0.84)
 const DOOR_AT := Vector3(0.29, 0.19, 0.64)
-const VANE_AT := Vector3(0, 4.14, 0.12)
+const VANE_AT := Vector3(0, 4.68, 0.12)
 
 ## kind -> half width, half depth and height (m at size 1).
-const SIZES := {"school": Vector3(1.9, 2.15, 4.7), "chalkboard": Vector3(0.6, 0.46, 1.3), "coat_rail": Vector3(0.76, 0.18, 1.08), "lunch_table": Vector3(0.66, 0.63, 0.55),
+const SIZES := {"school": Vector3(1.9, 2.15, 5.25), "chalkboard": Vector3(0.6, 0.46, 1.3), "coat_rail": Vector3(0.76, 0.18, 1.08), "lunch_table": Vector3(0.66, 0.63, 0.55),
 	"book_pile": Vector3(0.16, 0.13, 0.25), "pinwheel": Vector3(0.25, 0.1, 1.15), "bunting": Vector3(1.66, 0.06, 1.58),
 	"chick": Vector3(0.1, 0.12, 0.27), "butterfly": Vector3(0.1, 0.1, 0.1), "sail": Vector3(0.5, 0.25, 1.2)}
 ## A chalk drawing's half sizes (m at size 1); it lies flat on the floor, off its middle by the hopscotch's own start.

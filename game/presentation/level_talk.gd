@@ -15,6 +15,9 @@ const TalkRun = preload("res://services/talk_run.gd")
 const QuickChatPlayer = preload("res://presentation/quick_chat_player.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const DisplayNames = preload("res://services/display_names.gd")
+const Look = preload("res://presentation/spirit_look.gd")
+## The face a pip makes for a line's mood; any other mood keeps its own face.
+const FACES := {"joy": Look.JOY, "sad": Look.SAD, "surprised": Look.SURPRISED, "startled": Look.GASP, "thinking": Look.HUH, "mad": Look.ANNOYED}
 ## Bubbles stay this long, and this much longer per letter: a slow reader gets to the end.
 const BUBBLE_SECONDS := 2.4
 const SECONDS_PER_LETTER := 0.055
@@ -27,6 +30,8 @@ const PIPS := {"orange": "p0", "blue": "p1"}
 const COLORS := {"orange": "peach", "blue": "mint"}
 const HOOKS := {"ask_for_name": &"ask_for_name", "give_hint_items": &"give_hint_items"}
 signal line_due(line: Dictionary)
+## A picture in a full talk is due: whoever shows it (presentation/ending_flow.gd) sets `taken[0]` and calls `done` after it.
+signal picture_due(look: Dictionary, done: Callable, taken: Array)
 
 var host: Node
 var cues := TalkCues.new()
@@ -140,6 +145,7 @@ func _say(who: String, text: String, mood: String, seconds: float, layer: Contro
 	var figure := speaker(who)
 	if figure == null: return
 	if figure.has_method("say"): figure.call("say", mood, seconds)
+	elif FACES.has(mood): figure.call("show_expression", FACES[mood], seconds)
 	_bubbles.world = host.world
 	_bubbles.hud = layer
 	_bubbles.settings = host.settings
@@ -202,7 +208,14 @@ func _id(moment: String) -> String:
 
 func _line_up(line: Dictionary, replies: Array) -> void:
 	_drop_replies()
+	if line.has("picture"):
+		var taken := [false]
+		clear()
+		picture_due.emit(line.picture, run.go_on, taken)
+		if not taken[0]: run.go_on()
+		return
 	line_due.emit(line)
+	_rest_faces()
 	_say(str(line.speaker), TalkCues.words(line, checked_name()), str(line.get("mood", "normal")), HELD_SECONDS, _layer)
 	if not replies.is_empty(): _offer(replies)
 
@@ -221,6 +234,11 @@ func _offer(replies: Array) -> void:
 	grid.offset_bottom = -24.0
 	_replies = grid
 
+func _rest_faces() -> void:
+	for id: String in PIPS:
+		var pip := speaker(id)
+		if pip != null: pip.call("show_expression", Look.NORMAL, 0.0)
+
 func _drop_replies() -> void:
 	if is_instance_valid(_replies): _replies.queue_free()
 	_replies = null
@@ -232,6 +250,7 @@ func _drop_layer() -> void:
 
 func _ended(leaves: bool, _answers: Dictionary) -> void:
 	clear()
+	_rest_faces()
 	_drop_layer()
 	host.mode = _before.mode
 	host.hud.visible = _before.hud

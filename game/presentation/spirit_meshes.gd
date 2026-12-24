@@ -38,8 +38,8 @@ static func arm() -> ArrayMesh:
 	return _cached("arm", _arm)
 
 ## A little tongue: a flat, round-ended slip from its root (the origin) to a tip TONGUE_LENGTH out along +Z. Drawn only in a lick.
-const TONGUE_LENGTH := 0.15
-const TONGUE_HALF := Vector2(0.05, 0.019)
+const TONGUE_LENGTH := 0.19
+const TONGUE_HALF := Vector2(0.058, 0.021)
 
 static func tongue() -> ArrayMesh:
 	return _cached("tongue", _tongue)

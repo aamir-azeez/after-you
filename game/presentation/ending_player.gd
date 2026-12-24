@@ -529,8 +529,7 @@ func _apply(now: Dictionary, delta: float, immediate: bool) -> void:
 		actor.set_ride_pose(0.0, Vector3.ZERO if reduced_motion else shown.lean)
 		if immediate:
 			# Set down where it is, facing the way it would have come to face.
-			actor.set_reduced(reduced_motion)
-			actor.reset_motion()
+			actor.reset_motion(reduced_motion)
 			actor.facing_target = float(shown.heading if shown.heading != null else _began_facing.get(role, 0.0))
 			actor.facing.rotation.y = actor.facing_target
 			actor.set_hurrah(float(shown.hurrah), float(shown.hurrah_for), true)
