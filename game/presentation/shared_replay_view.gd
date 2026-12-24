@@ -1,5 +1,6 @@
 extends Node3D
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 ## An immutable, read-only view. This scene has no gameplay journal or commit API.
 ## It plays a room's verified parts from Replays, or, with `leaderboard_chapter`
 ## set, a leaderboard run (services/leaderboard_replay.gd).
@@ -49,6 +50,8 @@ var _stretch := 0
 var _end := 0
 var _validation_worker: Thread
 var _validation_progress := LoadProgress.new()
+## What the check found besides valid or not: "outdated" for a part made before its level changed.
+var _refusal: Dictionary = {}
 var _loading_bar: VBoxContainer
 var settings: Dictionary = {}
 var identity: Callable
@@ -184,8 +187,8 @@ func _ready() -> void:
 	# Joined in _process once it ends, or by the reaper after _exit_tree.
 	Reaper.ensure()
 	_validation_worker = Thread.new()
-	var check := Callable(get_script(), "valid_board_sequence").bind(sequence, leaderboard_chapter, _validation_progress) if _board_run() \
-		else Callable(get_script(), "valid_sequence").bind(sequence, str(_binding.player_id), _validation_progress)
+	var check := Callable(get_script(), "valid_board_sequence").bind(sequence, leaderboard_chapter, _validation_progress, _refusal) if _board_run() \
+		else Callable(get_script(), "valid_sequence").bind(sequence, str(_binding.player_id), _validation_progress, _refusal)
 	# The worker also loads the chapter's scripts, so the world is made without a load.
 	var first: Variant = sequence[0] if not sequence.is_empty() else null
 	var room: Variant = (first as Dictionary).get("room") if first is Dictionary else null
@@ -248,7 +251,7 @@ func _board_run() -> bool:
 	return not leaderboard_chapter.is_empty()
 
 func _unverified_text() -> String:
-	return _words.unverified
+	return PlayerCopy.REPLAY_BEFORE_UPDATE if _refusal.get("outdated", false) else _words.unverified
 
 ## The viewer's words for a room's replay, or for a leaderboard run.
 static func _words_for(board: bool) -> Dictionary:
@@ -276,23 +279,24 @@ static func _primed_check(check: Callable, chapter: String) -> bool:
 	Registry.prime(chapter)
 	return check.call()
 
-static func valid_sequence(values: Array, owner: String, progress: RefCounted = null) -> bool:
-	return _valid_parts(values, func(value: Variant) -> bool: return Collection.verify_entry(value, owner), progress)
+## `refusal` says "outdated" when a part was made before its level changed.
+static func valid_sequence(values: Array, owner: String, progress: RefCounted = null, refusal: Dictionary = {}) -> bool:
+	return _valid_parts(values, func(value: Variant) -> bool: return Collection.verify_entry(value, owner, refusal), progress)
 
 ## A leaderboard run: every stage of `chapter_key` from its first, each part
 ## replayed and nested in the next. Its parts carry only the chapter, never a
 ## room or a player.
-static func valid_board_sequence(values: Array, chapter_key: String, progress: RefCounted = null) -> bool:
+static func valid_board_sequence(values: Array, chapter_key: String, progress: RefCounted = null, refusal: Dictionary = {}) -> bool:
 	if values.size() != RoomStages.count(Registry.definition(chapter_key)): return false
-	return _valid_parts(values, func(value: Variant) -> bool: return _valid_board_part(value, chapter_key), progress)
+	return _valid_parts(values, func(value: Variant) -> bool: return _valid_board_part(value, chapter_key, refusal), progress)
 
-static func _valid_board_part(value: Variant, chapter_key: String) -> bool:
+static func _valid_board_part(value: Variant, chapter_key: String, refusal: Dictionary) -> bool:
 	if not value is Dictionary or value.size() != 3 or not Typed.equal(value.get("schema_version"), 1) or not Collection.Coordinator._pair_bounded(value): return false
 	var room: Variant = value.get("room")
 	var pair: Variant = value.get("pair")
 	if not room is Dictionary or room.size() != 2 or room.get("family") != "chapter" or room.get("chapter_key") != chapter_key or not pair is Dictionary: return false
 	if not pair.get("a") is Dictionary or not pair.get("b") is Dictionary or not Typed.equal(pair.a.get("role"), "a") or not Typed.equal(pair.b.get("role"), "b"): return false
-	return Collection._verify_entry_proof(value)
+	return Collection._verify_entry_proof(value, refusal)
 
 static func _valid_parts(values: Array, verify: Callable, progress: RefCounted) -> bool:
 	if values.is_empty() or values.size() > RoomStages.MAX_STAGES: return false
@@ -614,9 +618,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_pause() if running or mode == "bloom" else _leave()
 
 func _notification(what: int) -> void:
-	if is_instance_valid(_report_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _report_popup.go_back()
-		return
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not BackLayers.reaches(self): return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(_report_popup): return
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		backgrounded = true
 		if running or mode == "bloom": _pause()

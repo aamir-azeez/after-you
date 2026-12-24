@@ -24,6 +24,7 @@ var turns: Array = []
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
+	Registry.new_runs_bonk = true # A level of now, not a recorded one (tests/recorded_rules.gd).
 	_rules()
 	_level()
 	_alone()

@@ -20,6 +20,7 @@ var _key := ""
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
+	Registry.new_runs_bonk = true # A level of now, not a recorded one (tests/recorded_rules.gd).
 	for key: String in Levels.wanted():
 		_key = key
 		await _level(key)
