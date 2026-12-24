@@ -13,7 +13,7 @@ const SLIDE := 2.6
 const DRIFT := 0.12
 ## The toss: when it starts, how fast it goes up (m/s), how fast that wears off, its flips a second and how long it is seen (s).
 const TOSS := 0.5
-const UP := 6.0
+const UP := 5.0
 const SLOWS := 1.3
 const FLIPS := 1.6
 const GONE := 1.9

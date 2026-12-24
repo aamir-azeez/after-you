@@ -814,8 +814,18 @@ func _tie_tables(view: Dictionary) -> void:
 		if not table is FoldTable: continue
 		for lever: Dictionary in view.get("levers", []):
 			if str(lever.id) not in PairTags.references(gate): continue
-			table.stay((_decks[str(gate.route_id)] as Node3D).transform.affine_inverse() * _at(lever))
+			var to_deck := (_decks[str(gate.route_id)] as Node3D).transform.affine_inverse()
+			table.stay(to_deck * _at(lever), to_deck * _way_on(view, str(gate.route_id)))
 			_tied.append([str(lever.id), str(gate.route_id)])
+
+## The middle of the floor crossing `id` is walked onto from.
+func _way_on(view: Dictionary, id: String) -> Vector3:
+	for route: Dictionary in view.bridges:
+		if str(route.id) != id: continue
+		for island: Dictionary in _route_islands():
+			var r: Array = island.rect_cm
+			if str(island.id) == str(route.from_surface): return point([(r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5])
+	return Vector3.ZERO
 
 ## What this world's own pieces already link, so no pipe is laid (kit/control_links.gd shown_by).
 func shown_links() -> Array:

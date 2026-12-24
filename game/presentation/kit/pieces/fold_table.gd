@@ -37,6 +37,7 @@ var _stay: Node3D
 var _lengths: Array[MeshInstance3D] = []
 var _knot: MeshInstance3D
 var _foot := Vector3.ZERO
+var _way_on := Vector3.ZERO
 
 ## The floor of `islands` that `crossing` hangs on: the one over its height whose edge it touches, as [it, the way the
 ## table points out from it], or [] for none.
@@ -90,9 +91,11 @@ func _make(kind: String, pulled: Node3D, hinge: Vector3, out: Vector3, size: Vec
 	pulled.add_child(_stay)
 	_pose()
 
-## Ties the table to the control standing at `at` (deck-local m, on its floor).
-func stay(at: Vector3) -> void:
+## Ties the table to the control standing at `at` (deck-local m, on its floor); pips step onto it from the floor whose
+## middle is `way_on`, so the rope takes the other side.
+func stay(at: Vector3, way_on: Vector3) -> void:
 	_foot = at
+	_way_on = way_on
 	for index in range(2): _lengths.append(Primitives.mesh_node(Primitives.cylinder_mesh(ROPE, 1.0, ROPE, 8), Primitives.shared_material(Parts.ROPE_TAN), Vector3.ZERO, _stay))
 	_knot = Primitives.mesh_node(Primitives.cylinder_mesh(ROPE * 2.2, ROPE * 2.2, ROPE * 2.2, 10), Primitives.shared_material(Parts.TIMBER_DARK), Vector3.ZERO, _stay)
 	_pose()
@@ -142,8 +145,7 @@ func _pose() -> void:
 func _run_stay() -> void:
 	var frame := _table.get_parent() as Node3D
 	var from := frame.transform.affine_inverse() * _foot
-	# On the control's side of the table; a control at its middle takes the right one.
-	var side := signf(from.x) if absf(from.x) > 0.1 else 1.0
+	var side := -1.0 if (frame.transform.affine_inverse() * _way_on).x > 0.0 else 1.0
 	var knot := frame.transform * (_table.transform * Vector3(side * (_size.x * 0.5 - TIED_IN), -0.02, _size.y))
 	var flat := Vector3(knot.x - _foot.x, 0, knot.z - _foot.z).normalized()
 	var start := _foot + flat * FOOT_OUT + Vector3(0, FOOT_UP, 0)

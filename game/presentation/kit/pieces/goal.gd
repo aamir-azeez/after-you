@@ -284,7 +284,7 @@ func missing() -> bool:
 ## or pad a need waits on, which its token shows a copy of.
 func add_needs(stage: Dictionary, item_style: Callable, piece_style: Callable = Callable()) -> void:
 	var own: Dictionary = Sets.row(style).get("goal", {})
-	var sign: Dictionary = NEED_SIGNS[style] if own.is_empty() else {"at": Vector3(0, float(own.sign), float(own.get("out", 0.0)) - float(own.back)), "post": false}
+	var sign: Dictionary = NEED_SIGNS[style] if own.is_empty() else {"at": Vector3(0, float(own.sign), -float(own.back)), "post": false}
 	needs.build(stage, root, sign.at, sign.post, item_style, piece_style)
 
 ## The plate's top over the goal's floor while free (m).
