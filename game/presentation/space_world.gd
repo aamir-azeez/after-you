@@ -94,13 +94,13 @@ func _drifter(node: Node3D, at: Vector3, bob: float, turn: float, slide := Vecto
 ## Every floor of the stage, in metres across and in depth.
 func _bounds() -> Rect2:
 	var found := Rect2()
-	for island: Dictionary in _floors():
+	for island: Dictionary in _ground():
 		var r: Array = island.rect_cm
 		var rect := Rect2(float(r[0]), float(r[1]), float(r[2]) - float(r[0]), float(r[3]) - float(r[1]))
 		found = rect if found.size == Vector2.ZERO else found.merge(rect)
 	return Rect2(found.position / 100.0, found.size / 100.0)
 
-func _floors() -> Array: return chapter_definition.get("islands", [])
+func _ground() -> Array: return chapter_definition.get("islands", [])
 
 ## Small rocks drifting round the floors: the dressing's "space" {"rocks": [[x, height, z (m), size], ...]}, else a ring of
 ## them laid out from the floors, the same every time.
@@ -129,7 +129,7 @@ func _ring() -> Array:
 		var way := Vector2.from_angle(TAU * (float(index) + pick.randf() * 0.6) / float(count))
 		var at := bounds.get_center() + way * (bounds.size * 0.5 + Vector2.ONE * pick.randf_range(0.6, 2.2))
 		var near := false
-		for island: Dictionary in _floors():
+		for island: Dictionary in _ground():
 			var r: Array = island.rect_cm
 			if Rect2(float(r[0]) / 100.0, float(r[1]) / 100.0, float(r[2] - r[0]) / 100.0, float(r[3] - r[1]) / 100.0).grow(0.6).has_point(at): near = true
 		if not near: found.append([at.x, pick.randf_range(-1.6, 0.4) if at.y > bounds.get_center().y else pick.randf_range(-0.6, 2.4), at.y, pick.randf_range(1.3, 2.4)])
@@ -155,7 +155,7 @@ func _lost() -> Array:
 func _build_own() -> void:
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):
 		var top := 0.0
-		for island: Dictionary in _floors():
+		for island: Dictionary in _ground():
 			if str(island.id) == str(spec.surface): top = float(island.height_cm) / 100.0
 		var root := Node3D.new()
 		root.name = str(spec.kind).to_pascal_case()
