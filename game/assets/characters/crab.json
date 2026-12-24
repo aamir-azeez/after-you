@@ -1,0 +1,138 @@
+{
+ "character": "crab",
+ "look": "lid",
+ "scale": 0.86,
+ "head_color": "ee7458",
+ "eye_nodes": [
+  "EyeL",
+  "EyeR"
+ ],
+ "godot_import": "animation/remove_immutable_tracks=false",
+ "marks": {
+  "old": "MarkOld",
+  "wet": "MarkWet",
+  "claw": "MarkClaw",
+  "stamp": "MarkStamp"
+ },
+ "marks_shown": [
+  "old"
+ ],
+ "clips": {
+  "idle": {
+   "length": 4.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ],
+    [
+     2.3,
+     "annoyed"
+    ],
+    [
+     3.7,
+     "normal"
+    ]
+   ],
+   "blinks": [
+    1.3,
+    3.8
+   ]
+  },
+  "talk": {
+   "length": 2.4,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": [
+    1.7
+   ]
+  },
+  "claw_up": {
+   "length": 4.0,
+   "loop": false,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": [
+    2.4
+   ]
+  },
+  "sleep": {
+   "length": 4.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "sleepy"
+    ]
+   ],
+   "blinks": []
+  },
+  "scuttle": {
+   "length": 0.6,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "walk": {
+   "length": 0.6,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "normal"
+    ]
+   ],
+   "blinks": []
+  },
+  "float": {
+   "length": 4.0,
+   "loop": true,
+   "eyes": [
+    [
+     0.0,
+     "sleepy"
+    ]
+   ],
+   "blinks": []
+  }
+ },
+ "triangles": 2028,
+ "meshes": {
+  "Head": 360,
+  "Shell": 440,
+  "MarkOld": 48,
+  "MarkWet": 72,
+  "MarkStamp": 116,
+  "BrowL": 42,
+  "BrowR": 42,
+  "LegL1": 48,
+  "LegL2": 48,
+  "LegL3": 48,
+  "LegR1": 48,
+  "LegR2": 48,
+  "LegR3": 48,
+  "ArmL": 32,
+  "ClawL": 372,
+  "ArmR": 32,
+  "ClawR": 372,
+  "MarkClaw": 36
+ },
+ "height_m": 0.615,
+ "eye_rise": 0.09078,
+ "bytes": 372316
+}
