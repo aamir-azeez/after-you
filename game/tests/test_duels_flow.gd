@@ -220,15 +220,15 @@ func _run() -> void:
 	await flow._send_once("ghost|lost", lost)
 	_check(race_keys.size() == 2 and race_keys[0] == race_keys[1], "A race tapped again after leaving Duels keeps its key: %s" % [race_keys])
 	# The kept key answered with a duel declined since: the tap asks again with a new one.
-	var sent: Array = []
+	var asked_keys: Array = []
 	var answered := func(key: String) -> Dictionary:
-		sent.append(key)
+		asked_keys.append(key)
 		return {"ok": true, "duel": {"status": "declined" if key == race_keys[0] else "challenged"}}
 	var fresh: Dictionary = await flow._send_once("ghost|lost", answered)
-	_check(sent.size() == 2 and sent[0] == race_keys[0] and sent[1] != sent[0] and fresh.duel.status == "challenged", "A kept key whose duel is over sends once more with a new one: %s" % [sent])
-	sent.clear()
+	_check(asked_keys.size() == 2 and asked_keys[0] == race_keys[0] and asked_keys[1] != asked_keys[0] and fresh.duel.status == "challenged", "A kept key whose duel is over sends once more with a new one: %s" % [asked_keys])
+	asked_keys.clear()
 	await flow._send_once("ghost|lost", answered)
-	_check(sent.size() == 1 and sent[0] != race_keys[0], "An answered key is not kept: %s" % [sent])
+	_check(asked_keys.size() == 1 and asked_keys[0] != race_keys[0], "An answered key is not kept: %s" % [asked_keys])
 	flow.open()
 	_check(not flow.is_open() and flow.room_kind(ROOM) == "", "duels stay hidden while the server has them off")
 	var ghost_wait := {"kind": "ghost", "mine": 0, "sides": [{"check": "waiting"}, null]}
