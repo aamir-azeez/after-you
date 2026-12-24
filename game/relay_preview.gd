@@ -144,6 +144,8 @@ var _ending_due := false
 ## A room this screen showed unfinished: a completion it reads later landed
 ## while it was open, so the friend's closing turn plays back here first.
 var _saw_unfinished := false
+## A turn of this player's was on its way to the room when this screen last looked.
+var _sent_unconfirmed := false
 ## The worn Bell sound has played on this screen (_ring_bell_sound), and
 ## how long after the end card it rings (seconds).
 var _bell_rung := false
@@ -798,6 +800,7 @@ func _show_ready() -> void:
 	# A turn refused after a hard room started again belongs to the old run.
 	hard_flow.settle_held()
 	if online_session != null and not journey.pending().is_empty():
+		_sent_unconfirmed = true
 		_show_online_waiting()
 		return
 	if _ordinary_redo_available() and not redo_flow.replacing():
@@ -811,6 +814,9 @@ func _show_ready() -> void:
 		_show_completed()
 		return
 	_saw_unfinished = true
+	# An earlier stage's finish is not the chapter's, and nothing sent is still unconfirmed.
+	_ending_due = false
+	_sent_unconfirmed = false
 	if online_session != null and not journey.my_turn():
 		_show_online_waiting()
 		return
@@ -2047,6 +2053,8 @@ func _resume_draft() -> void:
 	_wait().show(sim.snapshot(), true)
 	if sim.finished:
 		review = draft
+		# A finishing turn left on its review card, maybe by closing the app, is still this player's finish.
+		if sim.snapshot().get("complete", false): _note_own_finish()
 		_show_review()
 	else:
 		_start_play()
@@ -2527,14 +2535,19 @@ func _finish() -> void:
 	else:
 		_after_visible_wait(_show_review)
 
+## This player's own turn finishes the stage on this visit: the ending is due if it
+## is the chapter's last, and a solo finish gets its own id for the reward.
+func _note_own_finish() -> void:
+	_completion_live = true
+	_ending_due = true
+	_finish_id = Crypto.new().generate_random_bytes(8).hex_encode()
+	_finish_claimed = false
+	_finish_as_chapter = false
+
 func _begin_completion(from_replay: bool) -> void:
 	# The chapter finishes on this visit, played or watched as a memory: its end card rings the Bell sound.
 	_completion_live = true
-	if not from_replay:
-		_ending_due = true
-		_finish_id = Crypto.new().generate_random_bytes(8).hex_encode()
-		_finish_claimed = false
-		_finish_as_chapter = false
+	if not from_replay: _note_own_finish()
 	running = false
 	mode = "bloom"
 	_update_run_pill(Journey.tick_of(sim))
@@ -3256,7 +3269,10 @@ func _show_completed() -> void:
 	# A room the friend finished while this screen had it open finished on this
 	# visit too: their closing turn plays back first (when it can), then the
 	# ending, as on the phone that played it.
-	if online_session != null and _saw_unfinished and not _ending_due and ending_flow.offered():
+	# Its own turn that was still sending when the room opened finished it: no playing it back as theirs.
+	if online_session != null and _sent_unconfirmed and not _ending_due:
+		_note_own_finish()
+	elif online_session != null and _saw_unfinished and not _ending_due and ending_flow.offered():
 		_completion_live = true
 		_ending_due = true
 		if _watch_turn(_closing_playback(), true): return

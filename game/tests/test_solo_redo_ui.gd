@@ -38,6 +38,7 @@ func _run() -> void:
 	await _finished_chapter()
 	await _finished_xp()
 	await _finished_xp_by_chapter()
+	await _finish_left_on_review()
 	await _start_over()
 	await _narrow_card()
 	await _closed_contexts()
@@ -262,6 +263,29 @@ func _finished_xp_by_chapter() -> void:
 	await _close(app)
 	PollenWallet.use_shared(null)
 	PollenSurfaces.set_shared_for_tests(null)
+
+## The last turn left on its review card, the app closed: resuming it is still
+## this player's finish, with its ending due and its own id for the reward.
+func _finish_left_on_review() -> void:
+	var path := _seeded("end-resume")
+	var app := _open(Registry.RELAY, path)
+	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b"]:
+		_check(app.journey.accept_recording(_fixture(name)), "Resume fixture accepts " + name)
+	app._show_ready()
+	app._begin()
+	for input: Dictionary in app.sim.get_script().expand_recording_inputs(_fixture("garden-c")):
+		if app.mode == "watch":
+			while app.mode == "watch": app._physics_process(1.0 / 30.0)
+		if app.mode != "play": break
+		app.advance_input(input)
+	_check(app.sim.snapshot().get("complete", false) and not app.review.is_empty(), "The last turn finishes the chapter: " + str(app.mode))
+	await _close(app)
+	app = _open(Registry.RELAY, path)
+	app._show_ready()
+	app._resume_draft()
+	await _settle()
+	_check(app.mode == "review" and app._ending_due and str(app._finish_id).length() == 16, "The resumed finishing turn is this player's finish: %s %s" % [app.mode, app._ending_due])
+	await _close(app)
 
 ## The chapter end on the panel: its two lines, then Play my turn again, Start
 ## over and Replays, and nothing else.
