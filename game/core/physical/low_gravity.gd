@@ -174,26 +174,32 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 		sim._players[slot] = {"x": at.x, "z": at.z, "height": at.y, "surface_id": "", "air": [0, at.y, aim.x, aim.y, 0, 0, int(air[6]), 0]}
 		sim._events.append("leapt:" + slot)
 		return
-	if int(air[7]) > 0: air[7] = int(air[7]) - 1
+	var lock := int(air[7])
+	if lock > 0: air[7] = lock - 1
 	else:
 		var turn := STEER if aim != Vector2i.ZERO else STEER / 2
 		air[2] = int(air[2]) + clampi(aim.x - int(air[2]), -turn, turn)
 		air[3] = int(air[3]) + clampi(aim.y - int(air[3]), -turn, turn)
-	# A step off an edge passes over the edge it left until the lock runs out.
-	var left := int(air[1]) + int(low.rise) + STEP if int(air[7]) > 0 else -SKY
+	# What its feet are over: never more than the flight rises to, so every side they pass is a top they land on (below).
+	# A step off an edge is over that edge until the lock runs out.
+	var most := int(air[1]) + int(low.rise)
+	var clear := mini(int(player.height) if lock == 0 else most, most - STEP)
 	var across := Vector2i(int(air[2]) + int(air[4]), int(air[3]) + int(air[5]))
 	var whole := Vector2i(across.x / 10, across.y / 10)
 	air[4] = across.x - whole.x * 10
 	air[5] = across.y - whole.y * 10
-	if not _slide(sim, slot, whole, Vector2i(maxi(int(player.height), left), 0).x):
+	var was := Vector2i(int(player.x), int(player.z))
+	if not _slide(sim, slot, whole, clear):
 		# Against a wall it only keeps the speed along it.
-		if not _open(sim, slot, Vector2i(signi(whole.x), 0), maxi(int(player.height), left)): air[2] = 0
-		if not _open(sim, slot, Vector2i(0, signi(whole.y)), maxi(int(player.height), left)): air[3] = 0
+		if not _open(sim, slot, Vector2i(signi(whole.x), 0), clear): air[2] = 0
+		if not _open(sim, slot, Vector2i(0, signi(whole.y)), clear): air[3] = 0
 	var from := int(player.height)
 	var to := int(air[1]) + rise(low, tick)
 	player.height = to
 	if tick * 2 <= int(low.ticks): return
-	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, mini(from, left - 2 * STEP - 4) if int(air[7]) > 0 else from, true)
+	# While it is locked it comes down only on what it nears, never on the floor it leaves; as the lock runs out, on
+	# whatever it was stopped over.
+	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, most if lock == 1 else mini(from + STEP, most), true, was if lock > 1 else null)
 	if not found.is_empty(): _land(sim, slot, found)
 	elif to < int(low.lowest) - FALL_CM: sim._lose_footing(slot, "")
 
@@ -260,28 +266,32 @@ static func _apart(point: Vector2i, rect: Array) -> int:
 	return point.distance_squared_to(Vector2i(clampi(point.x, int(rect[0]), int(rect[2])), clampi(point.y, int(rect[1]), int(rect[3]))))
 
 ## The highest top under `point` between `low_cm` and `high_cm`: {"kind", "id", "top", "rect"?, "off"?}, or {}.
-## `grip`: a pip coming down, caught a little past an edge.
-static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, high_cm: int, grip: bool) -> Dictionary:
+## `grip`: a pip coming down, caught a little past an edge. `was`: where it came from, for only the floors it nears.
+static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, high_cm: int, grip: bool, was: Variant = null) -> Dictionary:
 	var low: Dictionary = sim._low
 	var edge := EDGE_GRIP_CM * EDGE_GRIP_CM if grip else 0
 	var best: Dictionary = {}
 	for floor: Dictionary in low.floors:
-		if _between(floor, low_cm, high_cm, best) and _apart(point, floor.rect) <= edge: best = {"kind": "floor", "id": floor.id, "top": int(floor.top), "rect": floor.rect}
+		if _between(floor, low_cm, high_cm, best) and _apart(point, floor.rect) <= edge and _nears(was, point, floor.rect): best = {"kind": "floor", "id": floor.id, "top": int(floor.top), "rect": floor.rect}
 	for bridge: Dictionary in low.bridges:
-		if _between(bridge, low_cm, high_cm, best) and bool(sim._routes.get(bridge.id, false)) and _apart(point, bridge.rect) <= edge: best = {"kind": "floor", "id": bridge.id, "top": int(bridge.top), "rect": bridge.rect}
+		if _between(bridge, low_cm, high_cm, best) and bool(sim._routes.get(bridge.id, false)) and _apart(point, bridge.rect) <= edge and _nears(was, point, bridge.rect): best = {"kind": "floor", "id": bridge.id, "top": int(bridge.top), "rect": bridge.rect}
 	for deck: Dictionary in low.decks:
 		if not bool(sim._routes.get(deck.id, false)): continue
 		var off := _deck_off(sim, deck.id)
 		var top := int(deck.top) + off.y
 		# A deck on its way up meets the feet a little early.
 		if top < low_cm or top > high_cm + 6 or (not best.is_empty() and top <= int(best.top)): continue
-		if _apart(point - Vector2i(off.x, off.z), deck.rect) <= edge: best = {"kind": "deck", "id": deck.id, "top": top, "rect": deck.rect, "off": off}
+		var slid := Vector2i(off.x, off.z)
+		if _apart(point - slid, deck.rect) <= edge and (was == null or _nears(was - slid, point - slid, deck.rect)): best = {"kind": "deck", "id": deck.id, "top": top, "rect": deck.rect, "off": off}
 	for box: Dictionary in low.boxes:
 		if box.stands and _between(box, low_cm, high_cm, best) and _apart(point, box.rect) <= TOP_GRIP_CM * TOP_GRIP_CM: best = {"kind": "top", "id": box.id, "top": int(box.top)}
 	for drum: Dictionary in low.drums:
 		var reach := int(drum.radius) + TOP_GRIP_CM
 		if _between(drum, low_cm, high_cm, best) and point.distance_squared_to(Vector2i(int(drum.x), int(drum.z))) <= reach * reach: best = {"kind": "top", "id": drum.id, "top": int(drum.top)}
 	return best
+
+static func _nears(was: Variant, now: Vector2i, rect: Array) -> bool:
+	return was == null or _apart(now, rect) < _apart(was, rect)
 
 static func _between(top: Dictionary, low_cm: int, high_cm: int, best: Dictionary) -> bool:
 	return int(top.top) >= low_cm and int(top.top) <= high_cm and (best.is_empty() or int(top.top) > int(best.top))
