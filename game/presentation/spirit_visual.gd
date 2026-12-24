@@ -275,8 +275,6 @@ const HURRAH_RISE := 0.22
 const HURRAH_LOWER := 0.25
 const HURRAH_HOPS := [[0.08, 0.38, 0.17], [0.56, 0.26, 0.07]]
 const HURRAH_LAND := 0.16
-## How far under the walking carry's clearance the held thing's underside comes (m).
-const HURRAH_CLOSE := 0.0
 ## Seconds into it, -1 for none, and its length; _hurrah_set when a scene's clock has set it for this frame (set_hurrah).
 var _hurrah_age := -1.0
 var _hurrah_length := HURRAH_DURATION
@@ -1088,7 +1086,7 @@ func _hold_hurrah_thing() -> void:
 
 ## How high the middle of a thing sits held up, `half` its height (m): its underside just over the head, or the hat on it.
 func _hurrah_height(half: float) -> float:
-	return carry_height(0.0)+_seed_lift-HURRAH_CLOSE+half
+	return carry_height(0.0)+_seed_lift+half
 
 func hurrahing() -> bool:
 	return _hurrah_age>=0.0
