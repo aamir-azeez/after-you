@@ -490,6 +490,11 @@ const RECORD_PILL := "Playing: %s"
 ## Both lines wait for the owner's yes.
 const RECORD_DOWNLOADING := "Downloading this record. It plays when it's here."
 const RECORD_DOWNLOAD_FAILED := "This record didn't download. Tap it to try again."
+## The Full Journey levels' music (presentation/level_music_notice.gd).
+const LEVEL_MUSIC_ALL_DOWNLOADING := "Downloading level music"
+const LEVEL_MUSIC_DOWNLOADING := "Downloading this level's music"
+const LEVEL_MUSIC_FAILED := "Music didn't download"
+const LEVEL_MUSIC_RETRY := "Try again"
 const WARDROBE_STAYS := "Every item stays in the shop"
 const WARDROBE_BUY_FOR := "Buy for"
 const WARDROBE_NOT_FOR_SALE := "Not for sale"

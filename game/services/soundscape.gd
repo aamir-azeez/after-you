@@ -11,6 +11,9 @@ extends Node
 
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const RecordDownloads = preload("res://services/record_downloads.gd")
+const LevelMusic = preload("res://services/level_music.gd")
+const FileDownloads = preload("res://services/file_downloads.gd")
+const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const AudioMix = preload("res://services/audio_mix.gd")
 const SoundCues = preload("res://services/sound_cues.gd")
@@ -64,6 +67,8 @@ const MUSIC_DIR := "res://assets/audio/music/"
 const SECOND_TRACK := "-2"
 const MUSIC_HOME := "home"
 const MUSIC_FADE := 1.0
+## A level's music that lands while the level is up comes in more slowly.
+const ARRIVAL_FADE := 3.0
 ## Every track, record and preview plays at this level. Set so the music bed's mean above 300 Hz (what a laptop
 ## or phone speaker plays) sits about 8 to 10 dB under the footsteps' and hops' peaks (measured with ffmpeg,
 ## 2026-12-11); the level layers (SoundCues.LOOPS) keep their step under it.
@@ -143,6 +148,9 @@ var _world: Node3D
 var music_voices: Array[AudioStreamPlayer] = []
 var music_path := ""
 var _music_voice: AudioStreamPlayer
+## The place whose downloaded music was last asked for, and how long the next start fades in.
+var _music_asked := ""
+var _music_fade := MUSIC_FADE
 ## The rest between two plays, the track's last started section, and the track
 ## that section belongs to (kept across hush so music resumes at the next one).
 var _music_gap: Timer
@@ -251,6 +259,7 @@ func _ready() -> void:
 	_music_gap.one_shot = true
 	_music_gap.timeout.connect(_on_music_gap_due)
 	add_child(_music_gap)
+	if is_instance_valid(FileDownloads.current): FileDownloads.current.arrived.connect(_on_download_arrived)
 	_update_ambience()
 
 ## The Settings volume sliders (0 to 1) on the mix's buses; shared by every screen.
@@ -959,7 +968,14 @@ func _music_hushed() -> bool:
 
 func _load_music(path: String) -> AudioStream:
 	if RecordDownloads.is_path(path): return RecordDownloads.stream(path)
+	var track := downloaded_track(path)
+	if not track.is_empty(): return LevelMusic.stream(track)
 	return LazyScripts.fetch(path) as AudioStream if ResourceLoader.exists(path) else null
+
+## The download a music path names (services/level_music.gd), "" for a track in the app.
+static func downloaded_track(path: String) -> String:
+	var track := path.get_file().get_basename()
+	return track if path.begins_with(MUSIC_DIR) and LevelMusic.Files.FILES.has(track) else ""
 
 ## Plays the current place's track once, then rests (nature sounds only) and
 ## plays it again from the next section; crossfades when the track changes.
@@ -969,6 +985,7 @@ func _load_music(path: String) -> AudioStream:
 ## child with its own music covers this screen or the file is missing.
 func _sync_music() -> void:
 	if music_voices.is_empty(): return
+	_want_level_music()
 	var path := ""
 	if _music_on() and not _music_hushed():
 		path = preview_path if not preview_path.is_empty() else music_track()
@@ -996,6 +1013,21 @@ func _sync_music() -> void:
 	elif _music_section_path != path: _music_sections.clear()
 	# A preview starts at the top of the record.
 	_start_music(file, stream, 0 if path == preview_path else _next_section(file), old)
+
+## A level on screen (not one a child covers) whose tracks are downloads asks for them once:
+## it is how a friend's room or a replay brings a level's music without Full Journey.
+func _want_level_music() -> void:
+	var here := place()
+	if here == _music_asked or music_covered or LevelMusic.tracks(here).is_empty(): return
+	_music_asked = here
+	LevelMusicNotice.level_opened(here)
+
+## The level up now was silent for want of this file: it fades in.
+func _on_download_arrived(id: String) -> void:
+	if not id in LevelMusic.tracks(place()) or not music_path.is_empty(): return
+	_music_fade = ARRIVAL_FADE
+	_sync_music()
+	_music_fade = MUSIC_FADE
 
 ## Tells listeners (the pill) when the record sounding changed.
 func _note_record() -> void:
@@ -1081,7 +1113,7 @@ func _fade_music(voice: AudioStreamPlayer, target_db: float, instant: bool, stop
 		else: voice.volume_db = target_db
 		return
 	var tween := voice.create_tween()
-	tween.tween_property(voice, "volume_db", target_db, MUSIC_FADE)
+	tween.tween_property(voice, "volume_db", target_db, MUSIC_FADE if stop_after else _music_fade)
 	if stop_after: tween.tween_callback(voice.stop)
 	voice.set_meta("fade", tween)
 

@@ -55,6 +55,7 @@ const Wardrobe = preload("res://services/wardrobe.gd")
 const Records = preload("res://services/records.gd")
 const RecordDownloads = preload("res://services/record_downloads.gd")
 const FileDownloads = preload("res://services/file_downloads.gd")
+const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
 const PollenStoreFlow = preload("res://presentation/pollen_store_flow.gd")
 const MenuBack = preload("res://presentation/menu_back.gd")
 const BundleClaims = preload("res://services/bundle_claims.gd")
@@ -442,7 +443,7 @@ func _ready() -> void:
 	pollen_client.purchasing=func() -> bool: return store_flow != null and store_flow.store_action_pending
 	# An item bloom's item is owned at once in the wardrobe.
 	Wardrobe.shared().follow_drops(PollenWallet.shared().item_dropped)
-	_start_record_downloads()
+	_start_downloads()
 	# A wallet read that lands while Home shows updates its chip (the gain shows then).
 	# Every capabilities read with Pollen on ends in a flush, so the Wardrobe row follows it too.
 	pollen_client.settled.connect(_refresh_home_pollen)
@@ -1667,6 +1668,8 @@ func _customer_info_changed(_payload: Dictionary) -> void:
 	var owned: bool = purchases.has_entitlement()
 	if _full_journey_was_owned and not owned: _toast(PlayerCopy.FULL_JOURNEY_ENDED)
 	_full_journey_was_owned = owned
+	# Full Journey's music starts coming now, not at the downloader's next look.
+	if is_instance_valid(FileDownloads.current): FileDownloads.current.scan()
 	# The store often reports Full Journey after launch's first flush: the grant's wallet read then goes now, not on the next resume.
 	if pollen_client != null and _full_journey_access(): pollen_client.flush()
 	# The store may finish loading after the grid opens. Refresh the locks here;
@@ -2365,18 +2368,30 @@ func _check_app_status() -> void:
 func _offline_blocked(report: Callable = Callable()) -> bool:
 	return OfflineHold.refuse(func(text: String) -> void: _report(report,text))
 
-## The owned records' music comes down as soon as the wardrobe says they are owned (services/file_downloads.gd).
-func _start_record_downloads() -> void:
-	var downloads := FileDownloads.new()
+## The music that is not in the app (services/file_downloads.gd): the owned records' as soon as
+## the wardrobe says they are owned, and the Full Journey levels' as soon as there is access.
+func _start_downloads() -> void:
+	var downloads := FileDownloads.shared(get_tree())
 	downloads.base_url = api.base_url
+	downloads.wanted.clear()
 	RecordDownloads.attach(downloads, func() -> Array: return (Wardrobe.shared().active_view().get("items", []) as Array).filter(Records.is_record))
 	downloads.busy = func() -> bool: return is_instance_valid(relay_child) or is_instance_valid(shared_replay_child) or is_instance_valid(_chapter_opening)
-	downloads.arrived.connect(func(id: String) -> void:
-		soundscape.refresh_music()
-		wardrobe_flow.record_arrived(id))
-	downloads.failed.connect(func(id: String) -> void: wardrobe_flow.record_failed(id))
-	Wardrobe.shared().changed.connect(downloads.scan)
-	add_child(downloads, false, Node.INTERNAL_MODE_BACK)
+	downloads.arrived.connect(_download_arrived)
+	downloads.failed.connect(_download_failed)
+	if not Wardrobe.shared().changed.is_connected(downloads.scan): Wardrobe.shared().changed.connect(downloads.scan)
+	# Its node goes in this frame after Main: the notice joins it there.
+	_start_level_music.call_deferred(downloads)
+
+func _start_level_music(downloads: Node) -> void:
+	LevelMusicNotice.attach(downloads, toast, _full_journey_access)
+	downloads.scan()
+
+func _download_arrived(id: String) -> void:
+	soundscape.refresh_music()
+	wardrobe_flow.record_arrived(id)
+
+func _download_failed(id: String) -> void:
+	wardrobe_flow.record_failed(id)
 
 func _connectivity_changed(online: bool) -> void:
 	wardrobe_flow.connectivity_changed(online)
@@ -3022,6 +3037,8 @@ func _sync_presence() -> void:
 		friend_presence.monitor_room(family,room)
 
 func _exit_tree() -> void:
+	# A level replaces Main: the downloads carry on under the root, the records' waiting as they did.
+	if is_instance_valid(FileDownloads.current): FileDownloads.current.busy = FileDownloads.in_level
 	# The warning listener is a static that captures this node.
 	ReportWarning.listener = Callable()
 	ExpiredGames.listener = Callable()

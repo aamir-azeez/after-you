@@ -55,7 +55,7 @@ func _table() -> void:
 		var source := served.path_join(str(row.file))
 		_check(FileAccess.file_exists(source) and FileAccess.get_sha256(source) == row.sha256 and FileAccess.get_file_as_bytes(source).size() == row.bytes and row.file == "%s.%s.ogg" % [id, str(row.sha256).left(12)], "%s: run scripts/update_records.py" % id)
 	var names: Array = RecordFiles.FILES.values().map(func(row: Dictionary) -> String: return row.file)
-	_check(Array(DirAccess.get_files_at(served)).all(func(file: String) -> bool: return file in names) and Array(DirAccess.get_directories_at(served.get_base_dir())) == ["records"] and DirAccess.get_files_at(served.get_base_dir()).is_empty(), "The served folder holds only the records, so no asset can shadow an API path")
+	_check(Array(DirAccess.get_files_at(served)).all(func(file: String) -> bool: return file in names) and Array(DirAccess.get_directories_at(served.get_base_dir())) == ["level-music", "records"] and DirAccess.get_files_at(served.get_base_dir()).is_empty(), "The served folders hold only music, so no asset can shadow an API path")
 	for id: String in RecordFiles.FILES:
 		var stream := AudioStreamOggVorbis.load_from_file(served.path_join(str(RecordFiles.FILES[id].file)))
 		_check(stream != null and not stream.loop and stream.get_length() > 30.0, "%s loads and does not loop" % id)

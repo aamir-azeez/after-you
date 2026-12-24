@@ -1,11 +1,15 @@
 extends Node
 ## Music files that are not in the app: fetched from the game's server, checked by size
 ## and SHA-256, and kept on the phone. Its users name each file (register); the records
-## are one (services/record_downloads.gd). One download at a time, never while a turn or
-## a level is on screen, never blocking. A file that is missing or wrong on the server is
+## are one (services/record_downloads.gd), the Full Journey levels' music another
+## (services/level_music.gd). One download at a time, never blocking, and never while a turn
+## or a level is on screen, except a file registered `during_play`: it is checked and opened
+## on a worker thread, so none of that lands on a frame. The app's node sits under the root
+## and outlives Main, so a download carries on into a level (shared()). A file that is missing or wrong on the server is
 ## not asked for again by itself until the next start; an unreached server or a failed
 ## write is tried again later, and at once when back online. A tap tries again either way.
 const Connectivity = preload("res://services/connectivity.gd")
+const LazyScripts = preload("res://services/lazy_scripts.gd")
 
 const PART := ".part"
 ## Seconds before a failed download is tried again, and between looks at what is wanted.
@@ -35,10 +39,11 @@ var wanted: Array[Callable] = []
 ## (id, part_path) -> Result, awaited. Tests replace it.
 var transport: Callable = _transport
 
-## id -> {route, bytes, sha256, path, source}.
+## id -> {route, bytes, sha256, path, source, during_play, warm}.
 var _files: Dictionary = {}
 var _queue: Array[String] = []
 var _active := ""
+var _task := -1
 var _request: HTTPRequest
 ## By the file's path, for the whole launch: Main, and this with it, is made again after every level.
 static var _tries: Dictionary = {}
@@ -46,10 +51,45 @@ static var _given_up: Dictionary = {}
 var _retry_in := 0.0
 var _scan_in := 0.0
 
+## `busy` once Main has given way to a level screen.
+static func in_level() -> bool:
+	return true
+
+## The one the app keeps, under the root (made on first use).
+static func shared(tree: SceneTree) -> Node:
+	if is_instance_valid(current) and current.get_parent() in [null, tree.root]: return current
+	var made: Node = LazyScripts.fetch("res://services/file_downloads.gd").new()
+	made.name = "FileDownloads"
+	current = made
+	tree.root.add_child.call_deferred(made)
+	return made
+
+## Where a kind of downloaded file is kept. iOS backs up user://, so there it is the app's
+## caches. Android's backup agent copies only the files its plan names, never these.
+static func keep_dir(folder: String) -> String:
+	return OS.get_cache_dir().path_join(folder) if OS.has_feature("ios") else "user://".path_join(folder)
+
+## The editor (tests, the Windows test build) takes the files from disk: a "<beside>"
+## folder beside the executable, or the repo's own backend/public/<folder>.
+static func local_folder(folder: String, beside: String) -> String:
+	if not OS.has_feature("editor"): return ""
+	for path: String in [OS.get_executable_path().get_base_dir().path_join(beside), ProjectSettings.globalize_path("res://").path_join("../backend/public").path_join(folder).simplify_path()]:
+		if DirAccess.dir_exists_absolute(path): return path
+	return ""
+
 ## Names a file: `route` on the server ("/records/x.ogg"), where it lands, and a file on this
 ## disk that stands in for the server ("" for the server; the editor's and the test build's).
-func register(id: String, route: String, bytes: int, sha256: String, path: String, source: String = "") -> void:
-	_files[id] = {"route": route, "bytes": bytes, "sha256": sha256, "path": path, "source": source}
+## `during_play` files also come down while a level is on screen; `warm` (path) then opens
+## the landed file on the worker thread, before arrived.
+func register(id: String, route: String, bytes: int, sha256: String, path: String, source: String = "", during_play: bool = false, warm: Callable = Callable()) -> void:
+	_files[id] = {"route": route, "bytes": bytes, "sha256": sha256, "path": path, "source": source, "during_play": during_play, "warm": warm}
+
+func knows(id: String) -> bool:
+	return _files.has(id)
+
+## Whether `id` is coming: queued or on its way.
+func pending(id: String) -> bool:
+	return id == _active or id in _queue
 
 ## On the phone, whole (its hash was checked as it landed).
 func has_file(id: String) -> bool:
@@ -67,22 +107,33 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	if current == self: current = null
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
 
 func _ready() -> void:
 	Connectivity.shared().changed.connect(_connectivity_changed)
 
 ## Asks for a registered file (just tapped) ahead of the others, and says where it stands.
 func ask(id: String) -> State:
-	if has_file(id): return State.READY
-	var path := str(_files[id].path)
-	_given_up.erase(path)
-	_tries.erase(path)
-	if _needs_server(id) and not Connectivity.shared().online():
+	return ask_all([id])
+
+## The same for several, in their order, the first starting first. Without `ahead` they
+## keep their place behind what is already queued.
+func ask_all(ids: Array, ahead: bool = true) -> State:
+	var lacking := ids.filter(func(id: String) -> bool: return not has_file(id))
+	if lacking.is_empty(): return State.READY
+	var offline := false
+	for id: String in lacking:
+		var path := str(_files[id].path)
+		_given_up.erase(path)
+		_tries.erase(path)
+		if _needs_server(id) and not Connectivity.shared().online(): offline = true
+	if ahead: lacking.reverse()
+	for id: String in lacking: want(id, ahead)
+	if offline:
 		Connectivity.shared().check_now()
-		want(id, true)
 		return State.OFFLINE
 	_retry_in = 0.0
-	want(id, true)
 	_pump()
 	return State.LOADING
 
@@ -117,16 +168,23 @@ func _connectivity_changed(online: bool) -> void:
 func _is_busy() -> bool:
 	return busy.is_valid() and bool(busy.call())
 
+## A level is on screen and `id` waits for it to go.
+func _blocked(id: String) -> bool:
+	return _is_busy() and not bool(_files[id].during_play)
+
 func _pump() -> void:
-	if _is_busy():
-		# A turn started: the download stops and waits its place.
-		if _request != null:
-			_request.cancel_request()
-			_request.request_completed.emit(HTTPRequest.RESULT_REQUEST_FAILED, 0, PackedStringArray(), PackedByteArray())
+	# A turn started: the download stops and waits its place.
+	if _request != null and _blocked(_active):
+		_request.cancel_request()
+		_request.request_completed.emit(HTTPRequest.RESULT_REQUEST_FAILED, 0, PackedStringArray(), PackedByteArray())
 		return
 	if not _active.is_empty() or _queue.is_empty() or _retry_in > 0.0: return
-	if _needs_server(_queue.front()) and (base_url.is_empty() or not Connectivity.shared().online()): return
-	_fetch(_queue.pop_front())
+	for id: String in _queue:
+		if _blocked(id): continue
+		if _needs_server(id) and (base_url.is_empty() or not Connectivity.shared().online()): return
+		_queue.erase(id)
+		_fetch(id)
+		return
 
 func _fetch(id: String) -> void:
 	_active = id
@@ -135,29 +193,43 @@ func _fetch(id: String) -> void:
 	DirAccess.make_dir_recursive_absolute(target.get_base_dir())
 	DirAccess.remove_absolute(part)
 	var result: Result = await transport.call(id, part)
+	var landed := false
+	if result == Result.OK: landed = await _land(id, part, target)
 	_active = ""
-	if result == Result.OK and _checks_out(id, part) and DirAccess.rename_absolute(part, target) == OK:
+	if landed:
 		arrived.emit(id)
 		return
 	var length := FileAccess.get_file_as_bytes(part).size()
 	# The right size and the wrong bytes: the server's file is wrong.
 	var wrong := length == int(_files[id].bytes) and not _checks_out(id, part)
 	DirAccess.remove_absolute(part)
-	if _is_busy():
+	if _blocked(id):
 		want(id, true)
 		return
-	failed.emit(id)
 	if result == Result.BAD or (result == Result.OK and wrong):
 		_given_up[target] = true
-		return
 	# Bytes that came and could not be kept cost data each time: only a few tries.
-	if result == Result.OK or length > 0:
+	elif result == Result.OK or length > 0:
 		_tries[target] = int(_tries.get(target, 0)) + 1
-		if int(_tries[target]) >= MAX_TRIES:
-			_given_up[target] = true
-			return
-	_retry_in = RETRY_SECONDS
-	want(id)
+		if int(_tries[target]) >= MAX_TRIES: _given_up[target] = true
+	if not _given_up.has(target):
+		_retry_in = RETRY_SECONDS
+		want(id)
+	failed.emit(id)
+
+## Checks the part and puts it in place; a during_play file does both, and opens it, off the frame.
+func _land(id: String, part: String, target: String) -> bool:
+	if not bool(_files[id].during_play): return _checks_out(id, part) and DirAccess.rename_absolute(part, target) == OK
+	var done: Array = [false]
+	var warm: Callable = _files[id].warm
+	_task = WorkerThreadPool.add_task(func() -> void:
+		done[0] = _checks_out(id, part) and DirAccess.rename_absolute(part, target) == OK
+		if done[0] and warm.is_valid(): warm.call(target))
+	while _task >= 0 and not WorkerThreadPool.is_task_completed(_task):
+		await get_tree().process_frame
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	return done[0]
 
 func _checks_out(id: String, part: String) -> bool:
 	var file := FileAccess.open(part, FileAccess.READ)
