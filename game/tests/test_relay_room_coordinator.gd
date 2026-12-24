@@ -94,6 +94,7 @@ func _run() -> void:
 	await _late_terminal_room_refresh()
 	await _untrusted_storage_and_memories()
 	await _live_autosave()
+	await _turns_from_before_an_update()
 	_remove_tree(TURN_ROOT)
 	print("Relay room coordinator: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -673,6 +674,42 @@ func _live_autosave() -> void:
 	_check(coordinator.draft().is_empty() and coordinator.read_only, "Even same-process draft resume replays and holds a corrupt live state")
 	resumed = _coordinator(boundary)
 	_check(not resumed.bind_room(ROOM) and resumed.read_only, "Restart holds a corrupt live draft without replacing its persisted data")
+
+## The friend's app plays the level as it was before it changed in place, so
+## its turn is whole but ends elsewhere here: the room says so instead of only
+## failing, and a copy kept on this phone never holds the other rooms.
+func _turns_from_before_an_update() -> void:
+	var good: Dictionary = fixtures["relay-a"]
+	var old := good.duplicate(true)
+	old.final_state_hash = "0".repeat(64)
+	old.recording_hash = _rehash_recording(old)
+	var boundary := Boundary.new()
+	boundary.identity.player_id = GUEST
+	var coordinator = await _open(boundary, _snapshot(GUEST, 0, 0, 1))
+	fixtures["relay-a"] = old
+	var room := _snapshot(GUEST, 0, 1, 2)
+	fixtures["relay-a"] = good
+	boundary.responses.append(_ok(room))
+	_check(not await coordinator.refresh() and coordinator.before_update() and coordinator.last_error == Coordinator.PlayerCopy.JOIN_BEFORE_UPDATE and not coordinator.read_only, "A friend's turn from before the level changed says to host a new room (%s)" % coordinator.last_error)
+	var wrong := room.duplicate(true)
+	wrong.open_turns.newest.final_state_hash = "1".repeat(64)
+	boundary.responses.append(_ok(wrong))
+	_check(not await coordinator.refresh() and not coordinator.before_update() and coordinator.last_error != Coordinator.PlayerCopy.JOIN_BEFORE_UPDATE, "A damaged turn is still refused as before")
+	# This phone kept the room while its app still played the old level.
+	var scope: String = boundary.disk.keys()[0]
+	boundary.disk[scope].snapshot = room
+	var kept: Dictionary = boundary.disk.duplicate(true)
+	coordinator = _coordinator(boundary)
+	_check(coordinator.bind_room(ROOM) and not coordinator.read_only and coordinator.snapshot().is_empty() and Canonical.same(boundary.disk, kept), "A kept room with an old turn binds as if never kept, its bytes untouched")
+	# Only the unfinished turn is old: the room stays, the turn goes.
+	boundary = Boundary.new()
+	coordinator = await _open(boundary)
+	_check(coordinator.save_draft(good), "An unfinished turn is saved in the room")
+	scope = boundary.disk.keys()[0]
+	boundary.disk[scope].draft.recording = old
+	coordinator = _coordinator(boundary)
+	_check(coordinator.bind_room(ROOM) and not coordinator.read_only and not coordinator.snapshot().is_empty() and coordinator.draft().is_empty(), "A room with an old unfinished turn opens without it (%s)" % coordinator.last_error)
+	_check(coordinator.take_note() == Coordinator.PlayerCopy.DRAFT_BEFORE_UPDATE and coordinator.take_note().is_empty(), "The player hears once why it went")
 
 func _refresh_into(coordinator, result: Dictionary) -> void:
 	result.value = await coordinator.refresh()

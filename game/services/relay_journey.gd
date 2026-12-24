@@ -23,6 +23,8 @@ const PATH := "user://relay-journey-v2.json"
 ## 0.69 of raw, at most 0.75 for base64). test_open_turns.gd checks it.
 const MAX_SAVE_BYTES := 3670016
 const MAX_ARCHIVED_ATTEMPTS := 32
+## The recovery label of an archived attempt that can no longer be played here.
+const RETIRED_ATTEMPT := ".retired-attempt-"
 const STATE_KEYS := ["schema_version", "simulation_version", "level_id", "level_version", "definition_hash", "pairs", "a", "draft"]
 ## Open turns: a state may also hold "passes", the current stage's later turns
 ## after its first (`a`), oldest first, written only while there are any. The
@@ -32,6 +34,8 @@ const ENVELOPE_KEYS := ["version", "generation", "settings", "attempts", "comple
 
 var last_error := ""
 var read_only := false
+## What the player is told once after a save or draft here was put aside (take_note).
+var _note := ""
 var _storage: RefCounted
 var _chapter_key := Registry.RELAY
 var _level: Dictionary = {}
@@ -97,6 +101,7 @@ func load_data() -> void:
 	_replace = {}
 	_verified_turns.clear()
 	last_error = ""
+	_note = ""
 	read_only = false
 	if _level.is_empty() or _simulation == null or _path.is_empty():
 		_hold(PlayerCopy.RELAY_JOURNEY_AAD38006E9E9)
@@ -144,6 +149,9 @@ func load_data() -> void:
 		var validation: Dictionary = verified_generations.get(state_digest, {})
 		if validation.is_empty():
 			validation = Proofs.validate(self, raw.relay)
+		if validation.get("outdated", false):
+			retired.append(candidate)
+			continue
 		if not validation.valid:
 			_hold(PlayerCopy.LIGHTHOUSE_JOURNEY_9E86081E1033 + str(validation.error))
 			return
@@ -155,6 +163,8 @@ func load_data() -> void:
 		any_existing = false
 		for candidate: String in AtomicFile.read_candidates(_path):
 			any_existing = any_existing or FileAccess.file_exists(candidate)
+		# An old copy beside a save that still plays goes quietly.
+		if _path in retired or not any_existing: _note = PlayerCopy.SAVE_BEFORE_UPDATE
 	_storage.load_data()
 	if _background_drafts and _storage.loaded_from.is_empty() and _start_fresh(unreadable):
 		return
@@ -180,6 +190,13 @@ func load_data() -> void:
 	last_error = str(_storage.last_error)
 	if not unreadable.is_empty():
 		last_error = PlayerCopy.LIGHTHOUSE_JOURNEY_02EA99BBE9D2
+
+
+## The line about a save or draft put aside, once; "" when there is none.
+func take_note() -> String:
+	var line := _note
+	_note = ""
+	return line
 
 
 ## Start over on a held journal (relay_preview.gd): only a chapter on its own
@@ -296,11 +313,27 @@ func draft() -> Dictionary:
 	# perform the same replay verification used for arbitrary incoming data.
 	if not read_only and not _draft_replay_verified:
 		var checked := _verify_current(_state.draft)
-		if not checked.valid:
+		if checked.get("outdated", false) and _put_draft_aside():
+			_note = PlayerCopy.DRAFT_BEFORE_UPDATE
+		elif not checked.valid:
 			_hold(PlayerCopy.LIGHTHOUSE_JOURNEY_BA7ED957F6B2 + str(checked.error))
 		else:
 			_draft_replay_verified = true
 	return {} if read_only else _state.draft.duplicate(true)
+
+
+## A draft that no longer plays (two_pair_proof.gd "outdated"): the whole save is
+## copied to a recovery name nothing reads, then the draft leaves it and every
+## accepted turn stays. False when either step fails; the journey then holds.
+func _put_draft_aside() -> bool:
+	if replacing() or not finish_live_draft_save(): return false
+	if _background_drafts and not _keep_copy(_path, ".retired-draft-"): return false
+	var next := _state.duplicate(true)
+	next.draft = {}
+	if not _write_verified_state(next, _checkpoint): return false
+	_draft_replay_verified = true
+	_live_simulation = null
+	return true
 
 
 ## Whether a draft is saved, without checking it; draft() checks it.
@@ -910,6 +943,10 @@ func archived_pairs(id: String) -> Array:
 	if read_only: return []
 	var state := Archive.load_attempt(_path, "relay", id, MAX_SAVE_BYTES)
 	var checked := _validate_state(state)
+	# An attempt from before the level changed goes aside, and the list goes on without it.
+	if checked.get("outdated", false) and AtomicFile.move_aside(_path + ".attempt-" + id + ".json", _path + RETIRED_ATTEMPT):
+		last_error = ""
+		return []
 	if not checked.valid:
 		last_error = str(checked.error)
 		return []
@@ -957,7 +994,7 @@ func _validate_state(value: Variant, trusted: Dictionary = {}) -> Dictionary:
 		if proven: continue
 		var checked: Dictionary = CheckpointPairs.derive(_simulation, _level, derived, pair)
 		if not checked.valid:
-			return _invalid(str(checked.error))
+			return _invalid(str(checked.error), checked)
 		derived = checked.checkpoint
 	if proven:
 		derived = trusted.checkpoint
@@ -969,7 +1006,7 @@ func _validate_state(value: Variant, trusted: Dictionary = {}) -> Dictionary:
 		if not Typed.equal(value.a.get("simulation_version"), value.simulation_version): return _invalid("Unsupported recording version.")
 		var first: Dictionary = {"valid": true, "snapshot": {"can_commit": true}} if proven and trusted.get("a_verified", false) else _simulation.verify_recording(_level, value.a, derived)
 		if not Typed.equal(value.a.get("role"), "a") or not first.valid or not first.get("snapshot", {}).get("can_commit", false):
-			return _invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_1393CFB1623B)
+			return _invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_1393CFB1623B, first)
 	# Open turns: the passes follow the first turn, each the next pip's, the latest ready to be played over.
 	var held: Array = value.get(PASSES, [])
 	if not held.is_empty():
@@ -978,7 +1015,7 @@ func _validate_state(value: Variant, trusted: Dictionary = {}) -> Dictionary:
 			if not Typed.equal(turn.get("simulation_version"), value.simulation_version): return _invalid("Unsupported recording version.")
 		if not (proven and trusted.get("passes_verified", false)):
 			var latest: Dictionary = Proofs.rehearse(self, held[-1], derived, _memory({"a": value.a, PASSES: held.slice(0, held.size() - 1)}), _chain({"a": value.a, PASSES: held.slice(0, held.size() - 1)}))
-			if not latest.get("valid", false) or not latest.get("ready", false): return _invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_1393CFB1623B)
+			if not latest.get("valid", false) or not latest.get("ready", false): return _invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_1393CFB1623B, latest)
 	if not value.draft.is_empty():
 		if not Typed.equal(value.draft.get("simulation_version"), value.simulation_version): return _invalid("Unsupported recording version.")
 		var expected_role := "a" if value.a.is_empty() else "b"
@@ -986,7 +1023,7 @@ func _validate_state(value: Variant, trusted: Dictionary = {}) -> Dictionary:
 			return _invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_2A6C3206C0FC)
 		var rehearsal: Dictionary = Proofs.rehearse(self, value.draft, derived, _memory(value), _chain(value)) if proven or not held.is_empty() else _simulation.verify_recording(_level, value.draft, derived, value.a)
 		if not rehearsal.valid:
-			return _invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_3E836B83D99B + str(rehearsal.error))
+			return _invalid(PlayerCopy.LIGHTHOUSE_JOURNEY_3E836B83D99B + str(rehearsal.error), rehearsal)
 	return {"valid": true, "error": "", "checkpoint": derived}
 
 
@@ -1030,10 +1067,15 @@ func _start_fresh(unreadable: Array[String]) -> bool:
 
 
 func _preserve_unreadable(candidate: String) -> bool:
+	return _keep_copy(candidate, ".unreadable-")
+
+
+## Copies `candidate` whole to a recovery name nothing reads, `label` in it.
+static func _keep_copy(candidate: String, label: String) -> bool:
 	var digest := FileAccess.get_sha256(candidate)
 	if digest.is_empty():
 		return false
-	var archive := candidate + ".unreadable-" + digest + ".json"
+	var archive := candidate + label + digest + ".json"
 	# No existing recovery artifact is overwritten. A repeated recovery can
 	# reuse only an artifact whose bytes still match the damaged generation.
 	if FileAccess.file_exists(archive):
@@ -1045,7 +1087,8 @@ func _preserve_unreadable(candidate: String) -> bool:
 ## another definition (Registry.retired) cannot replay here, so load_data
 ## moves it aside whole and the chapter starts fresh from its first stage:
 ## every turn names the definition it was played on, so no earlier stage of
-## it carries over.
+## it carries over. load_data moves a journal whose turns no longer play as
+## they were saved (two_pair_proof.gd "outdated") aside the same way.
 func _retired(value: Variant) -> bool:
 	return value is Dictionary and Typed.equal(value.get("level_id"), _level.id) and Typed.equal(value.get("level_version"), _level.version) and Registry.retired(value)
 
@@ -1062,7 +1105,7 @@ func _move_aside_retired(generations: Array[String]) -> bool:
 		if not filename.begins_with(prefix) or not filename.ends_with(".json"): continue
 		var id := filename.trim_prefix(prefix).trim_suffix(".json")
 		if not _retired(Archive.load_attempt(_path, "relay", id, MAX_SAVE_BYTES)): continue
-		if not AtomicFile.move_aside(_path.get_base_dir().path_join(filename), _path + ".retired-attempt-"):
+		if not AtomicFile.move_aside(_path.get_base_dir().path_join(filename), _path + RETIRED_ATTEMPT):
 			return false
 	return true
 
@@ -1087,5 +1130,6 @@ static func _exact_keys(value: Dictionary, expected: Array) -> bool:
 	return true
 
 
-static func _invalid(reason: String) -> Dictionary:
-	return {"valid": false, "error": reason}
+## `because`: the check that failed, whose "outdated" the verdict passes on.
+static func _invalid(reason: String, because: Dictionary = {}) -> Dictionary:
+	return {"valid": false, "error": reason, "outdated": true} if because.get("outdated", false) else {"valid": false, "error": reason}

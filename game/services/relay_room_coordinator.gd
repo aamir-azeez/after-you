@@ -147,6 +147,11 @@ const CHECK_USEC_PER_TICK := 1000
 var turn_store_root := OpenTurnStore.ROOT
 var _turns: RefCounted
 var _missing_turns: Array = []
+## The last room, draft or recording checked here failed only because a turn in
+## it was made before its level changed (two_pair_proof.gd "outdated").
+var _before_update := false
+## What the player is told once after an unfinished turn here was dropped (take_note).
+var _note := ""
 var _unproved: Dictionary = {}
 var _earlier_checkpoints: Array = []
 
@@ -276,6 +281,8 @@ func bind_room(room_id: String) -> bool:
 	# Reloading the same cache cannot undo a known remote rejection.
 	_gone = _gone and keep_remote_hold
 	_remote_hold = keep_remote_hold
+	_before_update = false
+	_note = ""
 	var loaded: Variant = _load.call(_scope)
 	if not loaded is Dictionary or not loaded.get("ok", false):
 		return _hold("storage_unavailable", PlayerCopy.RELAY_ROOM_COORDINATOR_C4AFE12FC876)
@@ -285,12 +292,38 @@ func bind_room(room_id: String) -> bool:
 	if loaded.get("found", false) and not (loaded.get("value") is Dictionary and loaded.value.get("snapshot") is Dictionary and Registry.retired(loaded.value.snapshot)):
 		var value: Variant = loaded.get("value")
 		if not _valid_state(value):
-			return _hold("invalid_saved_room", PlayerCopy.RELAY_ROOM_COORDINATOR_604A0BACD534)
-		_state = value.duplicate(true)
-		_sync_chapter()
+			value = _without_outdated(value) if _before_update else null
+			if value == null: return _hold("invalid_saved_room", PlayerCopy.RELAY_ROOM_COORDINATOR_604A0BACD534)
+		if not value.is_empty():
+			_state = value.duplicate(true)
+			_sync_chapter()
 	_clear_error()
 	return true
 
+
+## A saved room that failed only on turns made before its level changed: {} when
+## the room's own turns are among them (it binds as if never kept, as a retired
+## one does), else the room without the unfinished and unsent turns that no
+## longer play. null when anything else in it is wrong too.
+func _without_outdated(value: Dictionary) -> Variant:
+	if not value.snapshot.is_empty() and not _valid_snapshot(value.snapshot): return {} if _before_update else null
+	var next := value.duplicate(true)
+	if not next.pending.is_empty() and not _valid_pending(next.pending) and _before_update: next.pending = {}
+	if not _valid_draft(next.draft) and _before_update: next.draft = {}
+	next.held_drafts = next.held_drafts.filter(func(held: Variant) -> bool: return _valid_draft(held) or not _before_update) if next.held_drafts is Array else []
+	if not _valid_state(next): return null
+	_note = PlayerCopy.DRAFT_BEFORE_UPDATE
+	return next
+
+## The line about an unfinished turn dropped here, once; "" when there is none.
+func take_note() -> String:
+	var line := _note
+	_note = ""
+	return line
+
+## Whether the last room checked here holds a turn made before its level changed.
+func before_update() -> bool:
+	return _before_update
 
 func chapter_key() -> String:
 	return _chapter_key if _guard() else ""
@@ -1031,7 +1064,7 @@ func recover_turns() -> bool:
 	_unproved = view
 	if not _valid_snapshot(view):
 		_unproved = view
-		return _error("turns_missing", PlayerCopy.OPEN_TURNS_MISSING)
+		return _error("turns_missing", _refused_room() if _before_update else PlayerCopy.OPEN_TURNS_MISSING)
 	return _accept_snapshot(view)
 
 ## Which stage each turn the view or its earlier checkpoints name plays: {hash: stage index}.
@@ -1231,7 +1264,7 @@ func _recover_guest_join() -> bool:
 	var room: Variant = response.get("data")
 	if not _valid_snapshot(room):
 		_remote_hold = true
-		return _error("invalid_snapshot", PlayerCopy.RELAY_ROOM_COORDINATOR_97B931D8DEE0)
+		return _error("invalid_snapshot", _refused_room())
 	if room.revision != 1 or room.guest_id == null: return false
 	var joined: Dictionary = rejected.origin.duplicate(true)
 	joined.revision = 1
@@ -1317,7 +1350,7 @@ func _accept_snapshot(value: Variant) -> bool:
 			_unproved = value.duplicate(true)
 			return _error("turns_missing", PlayerCopy.OPEN_TURNS_MISSING)
 		_remote_hold = true
-		return _error("invalid_snapshot", PlayerCopy.RELAY_ROOM_COORDINATOR_97B931D8DEE0)
+		return _error("invalid_snapshot", _refused_room())
 	_unproved = {}
 	if not _state.snapshot.is_empty():
 		if int(value.revision) < int(_state.snapshot.revision) or int(value.branch) < int(_state.snapshot.branch):
@@ -1516,8 +1549,15 @@ func _valid_state(value: Variant) -> bool:
 	return value.last_receipt is Dictionary and (value.last_receipt.is_empty() or _exact(value.last_receipt, RECEIPT_KEYS))
 
 
+## Why a room read from the server is not taken: a turn in it is from before
+## its level changed, or it is wrong in another way.
+func _refused_room() -> String:
+	return PlayerCopy.JOIN_BEFORE_UPDATE if _before_update else PlayerCopy.RELAY_ROOM_COORDINATOR_97B931D8DEE0
+
+
 func _valid_snapshot(value: Variant) -> bool:
 	_missing_turns = []
+	_before_update = false
 	if not _bounded(value) or not value is Dictionary:
 		return false
 	var chapter := Registry.resolve(value)
@@ -1635,6 +1675,7 @@ func _learn_checkpoint(chapter: String, level: Dictionary, engine: Script, room:
 		return false
 	var learned: Dictionary = _turns.learn_chain(engine, level, chapter, chain, room.open_turns.get("closing"))
 	if learned.valid: return true
+	_before_update = learned.get("outdated", false)
 	_missing_turns = learned.get("missing", [])
 	return false
 
@@ -1664,6 +1705,7 @@ func _checked_turn(chapter: String, checkpoint: Dictionary, prior: Dictionary, r
 	var checked: Dictionary = Registry.simulation_script(chapter).verify_recording(Registry.definition(chapter), recording, checkpoint, prior, chain) if not chain.is_empty() else Registry.simulation_script(chapter).verify_recording(Registry.definition(chapter), recording, checkpoint, prior)
 	_note_check_time(Time.get_ticks_usec() - started, recording, prior)
 	_remember_turn(key, checked, {})
+	_before_update = checked.get("outdated", false)
 	return checked
 
 

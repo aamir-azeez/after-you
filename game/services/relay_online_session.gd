@@ -798,23 +798,30 @@ func retry_lobby() -> String:
 	# A friend's room from an older app, on an earlier definition of its level
 	# (Registry.retired), never opens here, so the join settles now instead of
 	# holding every other room behind it.
-	if request.path == "/v2/rooms/join" and Registry.retired(room):
-		if not _ready() or not Typed.same(_index.pending, request): return ""
-		var settled := _index.duplicate(true)
-		settled.pending = {}
-		if not _write_index(settled): return ""
-		last_error = PlayerCopy.JOIN_BEFORE_UPDATE
-		return ""
+	if request.path == "/v2/rooms/join" and Registry.retired(room): return _settle_old_join(request)
 	# Creation/join acceptance alone cannot bypass the coordinator's full
 	# native checkpoint validation. Keep the pending key until that read passes.
+	_open_before_update = false
 	if not await open_room(room.room_id):
-		return ""
+		# So does one whose turns were made before the level changed.
+		return _settle_old_join(request) if request.path == "/v2/rooms/join" and _open_before_update else ""
 	if request.path == "/v2/rooms" and (coordinator.chapter_key() != Registry.resolve(request.body) or coordinator.snapshot().get("simulation_version") != request.body.get("simulation_version")):
 		last_error = PlayerCopy.RELAY_ONLINE_SESSION_DD6B81F86F45
 		return ""
 	var next := _index.duplicate(true)
 	next.pending = {}
 	return str(room.room_id) if _write_index(next) else ""
+
+## Whether the last open_room was refused for a turn made before its level changed.
+var _open_before_update := false
+
+## Lets go of a join to a room that never opens on this app, and says why.
+func _settle_old_join(request: Dictionary) -> String:
+	if not _ready() or not Typed.same(_index.pending, request): return ""
+	var settled := _index.duplicate(true)
+	settled.pending = {}
+	if _write_index(settled): last_error = PlayerCopy.JOIN_BEFORE_UPDATE
+	return ""
 
 ## Create and join refusals that will answer the same on every retry
 ## (backend v2/routes.ts and v2/room.ts): the invitation is wrong, expired,
@@ -1112,7 +1119,8 @@ func _probe_standalone_owned(room_id: String, lease: Dictionary) -> bool:
 		last_error = PlayerCopy.ROOM_BEFORE_UPDATE
 		return false
 	if kind != "ordinary" and not candidate.verify_room_snapshot(response.get("data")):
-		last_error = PlayerCopy.RELAY_ONLINE_SESSION_C0AD24FCB05A
+		_open_before_update = candidate.before_update()
+		last_error = PlayerCopy.JOIN_BEFORE_UPDATE if _open_before_update else PlayerCopy.RELAY_ONLINE_SESSION_C0AD24FCB05A
 		return false
 	# Finish the fallible native cache work before changing selection. If the
 	# later index save fails, only a verified, unselected cache may remain.

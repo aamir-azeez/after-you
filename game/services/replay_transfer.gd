@@ -306,7 +306,7 @@ static func verify_archive(archive: Variant, manifest: Dictionary, owner: String
 		if not pair is Dictionary or not _exact(pair, ["pair_id", "branch", "stage_index", "a", "b", "checkpoint"]) or not pair.a is Dictionary or not pair.b is Dictionary or not pair.checkpoint is Dictionary: return _failure("invalid_replay_pair")
 		var facts := {"pair_id": pair.pair_id, "branch": pair.branch, "stage_index": pair.stage_index, "a_hash": pair.a.get("recording_hash"), "b_hash": pair.b.get("recording_hash"), "checkpoint_hash": pair.checkpoint.get("checkpoint_hash")}
 		var entry := {"schema_version": 1, "room": native_room, "pair": pair}
-		if not Typed.same(facts, manifest.pairs[index]) or not Collection.verify_entry(entry, owner): return _failure("invalid_replay_pair")
+		if not Typed.same(facts, manifest.pairs[index]) or not Collection.kept_entry(entry, owner): return _failure("invalid_replay_pair")
 		var stem := "t%d-%d-" % [pair.branch, pair.stage_index]
 		var closing := _closing(turns, stem)
 		# Every turn the stage's checkpoint nests is the branch's turn of that number (a and b before open turns).

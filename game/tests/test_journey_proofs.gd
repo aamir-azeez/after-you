@@ -11,6 +11,8 @@ const Proofs = preload("res://services/journey_proofs.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Preview = preload("res://cooperative_preview.gd")
+const Archive = preload("res://services/attempt_archive.gd")
+const Recordings = preload("res://core/physical/recording_primitives.gd")
 const WrongTypes = preload("res://tests/wrong_types.gd")
 const WELL := "the-wishing-well@2"
 
@@ -46,6 +48,10 @@ func _run() -> void:
 	_backup_shares_stages()
 	_written_turns_are_remembered()
 	print("drafts, damage and backups: %d ms" % (Time.get_ticks_msec() - started))
+	started = Time.get_ticks_msec()
+	_saves_from_before_an_update()
+	await _drafts_from_before_an_update()
+	print("saves from before a level changed: %d ms" % (Time.get_ticks_msec() - started))
 	_wrong_type_cache()
 	print("JOURNEY PROOFS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -210,7 +216,7 @@ func _drafts_and_damage() -> void:
 
 ## The real screen: Resume shows the wait card first, then refuses a damaged
 ## draft with the error card.
-func _resume_on_screen(chapter: String, state: Dictionary) -> void:
+func _resume_on_screen(chapter: String, state: Dictionary, outdated: bool = false) -> void:
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(1280, 720)
 	root.add_child(viewport)
@@ -229,9 +235,109 @@ func _resume_on_screen(chapter: String, state: Dictionary) -> void:
 		resume.pressed.emit()
 		_check(screen.mode == "turn_wait", "Wishing Well: Resume shows the wait card before checking the draft")
 		for frame in range(6): await process_frame
-		_check(screen.mode == "error" and screen.journey.read_only, "Wishing Well: a damaged draft ends on the error card")
+		if outdated: _check(screen.mode == "ready" and not screen.journey.read_only and is_instance_valid(screen._toast_line) and screen._toast_line.text == PlayerCopy.DRAFT_BEFORE_UPDATE, "Wishing Well: an old draft goes back to the ready card with one message (%s)" % screen.mode)
+		else: _check(screen.mode == "error" and screen.journey.read_only, "Wishing Well: a damaged draft ends on the error card")
 	viewport.queue_free()
 	await process_frame
+
+## A turn as an app before the level changed saved it: whole, its own hash
+## right, but it ends in another state than it plays to here.
+func _outdated(turn: Dictionary) -> Dictionary:
+	var old := turn.duplicate(true)
+	old.final_state_hash = "0".repeat(64)
+	old.recording_hash = Recordings.recording_hash(old)
+	return old
+
+func _aside(path: String, label: String) -> Array:
+	return Array(DirAccess.get_files_at(path.get_base_dir())).filter(func(name: String) -> bool: return name.begins_with(path.get_file() + label))
+
+## Turns saved in 0.9.0, before Rolling Home and A House for Two changed in
+## place: the save goes aside whole and the level opens fresh with one message.
+func _saves_from_before_an_update() -> void:
+	var played: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/saves/first-stages-played-in-0.9.0.json"))
+	for chapter: String in played:
+		var state: Dictionary = Journey.new(_path(chapter, "old"), null, chapter)._empty_state()
+		state.pairs = [{"a": played[chapter][0], "b": played[chapter][2], "passes": [played[chapter][1]]}]
+		_old_save(chapter, chapter + " from 0.9.0", state)
+	# The same for any level, and for a stage under way.
+	var first := _state(WELL, 0, "b")
+	first.a = _outdated(first.a)
+	_old_save(WELL, "An old first turn", first)
+	_kept_saves()
+
+func _old_save(chapter: String, label: String, state: Dictionary) -> void:
+	_forget()
+	var path := _write(chapter, state)
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var archive := path + ".attempt-" + Canonical.digest(state) + ".json"
+	_check(Archive.save(path, "relay", state, Journey.MAX_SAVE_BYTES, Journey.MAX_ARCHIVED_ATTEMPTS).is_empty() and FileAccess.file_exists(archive), label + ": an attempt is archived beside it")
+	var opened := Journey.new(path, null, chapter)
+	var checked: Dictionary = opened._validate_state(state)
+	_check(not checked.valid and checked.get("outdated", false), label + ": its turns no longer play as they were saved (%s)" % checked.error)
+	opened.load_data()
+	_check(not opened.read_only and opened.last_error.is_empty() and opened.pairs().is_empty() and opened.role() == "a" and opened.stage_id() == str(Registry.definition(chapter).stages[0].id), label + ": the level opens fresh (%s)" % opened.last_error)
+	_check(opened.take_note() == PlayerCopy.SAVE_BEFORE_UPDATE and opened.take_note().is_empty(), label + ": the player hears why, once")
+	var aside := _aside(path, ".retired-")
+	_check(aside.size() == 1 and FileAccess.get_file_as_bytes(path.get_base_dir().path_join(aside[0])) == bytes, label + ": the old save is kept whole beside it")
+	_check(state.pairs.is_empty() or (opened.archived_attempts().size() == 1 and opened.archived_pairs(Canonical.digest(state)).is_empty() and opened.last_error.is_empty() and opened.archived_attempts().is_empty() and _aside(path, ".retired-attempt-").size() == 1), label + ": the old attempt leaves the replays without an error")
+	var again := Journey.new(path, null, chapter)
+	again.load_data()
+	_check(not again.read_only and again.take_note().is_empty(), label + ": the next open says nothing")
+
+## Everything else that does not open stays held and where it is.
+func _kept_saves() -> void:
+	var state := _state(WELL, 0, "b")
+	var damaged := state.duplicate(true)
+	damaged.a.final_state_hash = "0".repeat(64)
+	var newer := state.duplicate(true)
+	newer.simulation_version = int(newer.simulation_version) + 1
+	newer.a.simulation_version = newer.simulation_version
+	for case: Array in [["A damaged save", damaged], ["A save on rules this app does not have", newer]]:
+		_forget()
+		var path := _write(WELL, case[1])
+		var bytes := FileAccess.get_file_as_bytes(path)
+		var held := Journey.new(path, null, WELL)
+		held.load_data()
+		_check(held.read_only and held.take_note().is_empty() and _aside(path, ".retired-").is_empty() and FileAccess.get_file_as_bytes(path) == bytes, case[0] + " is held, never put aside")
+	# The old save cannot move (its name is taken): held, and still there.
+	var old := state.duplicate(true)
+	old.a = _outdated(old.a)
+	var blocked := _write(WELL, old)
+	var target := blocked + ".retired-" + FileAccess.get_sha256(blocked) + ".json"
+	DirAccess.make_dir_recursive_absolute(target)
+	var stuck := Journey.new(blocked, null, WELL)
+	stuck.load_data()
+	_check(stuck.read_only and FileAccess.file_exists(blocked) and stuck.take_note().is_empty(), "An old save that cannot be moved is held where it is")
+	DirAccess.remove_absolute(target)
+	stuck.load_data()
+	_check(not stuck.read_only and stuck.take_note() == PlayerCopy.SAVE_BEFORE_UPDATE, "Once it can move, the level opens fresh")
+	# Only the copy behind a good save is old: it goes quietly and the save opens.
+	var path := _path(WELL, "old-backup")
+	var writer := Journey.new(path, null, WELL)
+	writer._storage.load_data()
+	_check(writer._storage.update_values({"relay": old}) and writer._storage.update_values({"relay": state}) and FileAccess.file_exists(path + ".backup"), "A good save is written over an old one")
+	var opened := Journey.new(path, null, WELL)
+	opened.load_data()
+	_check(not opened.read_only and opened.role() == "b" and opened.take_note().is_empty() and _aside(path, ".backup.retired-").size() == 1, "A good save opens as it is beside an old backup")
+
+## Only the unfinished turn is old: it is dropped, every accepted turn stays.
+func _drafts_from_before_an_update() -> void:
+	var state := _state(WELL, 0, "b")
+	state.draft = _outdated(_fixture(WELL, str(Registry.definition(WELL).stages[0].id), "b"))
+	_forget()
+	var path := _write(WELL, state)
+	var bytes := FileAccess.get_file_as_bytes(path)
+	var opened := Journey.new(path, null, WELL)
+	opened.load_data()
+	_check(not opened.read_only and opened.has_draft() and opened.take_note().is_empty(), "A save with an old unfinished turn opens")
+	_check(opened.create_live_simulation(true) != null and not opened.read_only and not opened.has_draft() and opened.role() == "b", "Resume starts the turn fresh over the turns already saved (%s)" % opened.last_error)
+	_check(opened.take_note() == PlayerCopy.DRAFT_BEFORE_UPDATE and opened.take_note().is_empty(), "The player hears once why the unfinished turn went")
+	var aside := _aside(path, ".retired-draft-")
+	_check(aside.size() == 1 and FileAccess.get_file_as_bytes(path.get_base_dir().path_join(aside[0])) == bytes, "The save as it was is kept beside it")
+	var again := Journey.new(path, null, WELL)
+	again.load_data()
+	_check(not again.read_only and again.role() == "b" and not again.has_draft() and again.prior_recording().recording_hash == state.a.recording_hash, "The saved turn is still there at the next open")
+	await _resume_on_screen(WELL, state, true)
 
 ## A save and its backup share their earlier stages: each stage is replayed
 ## once, and both generations get the full check's checkpoint bytes.

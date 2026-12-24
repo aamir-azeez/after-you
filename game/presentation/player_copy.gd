@@ -876,6 +876,11 @@ const HARD_HOST_UNAVAILABLE := "Hard rooms aren't open yet."
 # opening one this phone had, and joining a friend's from an older app.
 const ROOM_BEFORE_UPDATE := "This room is from before this level was updated. Host a new room to play it again."
 const JOIN_BEFORE_UPDATE := "This room is from an older version of the game. Once your friend updates, host a new room together."
+# Saves and replays made before a level changed (two_pair_proof.gd "outdated"):
+# a solo save put aside, an unfinished turn dropped, a replay that no longer plays.
+const SAVE_BEFORE_UPDATE := "Your saved game is from before this level was updated and can't continue. The old save stays on this phone."
+const DRAFT_BEFORE_UPDATE := "Your unfinished turn is from before this level was updated and can't continue."
+const REPLAY_BEFORE_UPDATE := "This replay is from before this level was updated and can't play any more."
 # Chapter unlocks (services/chapter_unlocks.gd): a locked chapter's card, and
 # the line a tap on it shows. %s is the chapter before it.
 const CHAPTER_LOCKED_NOTE := "Finish %s to open this chapter"

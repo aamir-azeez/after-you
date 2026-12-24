@@ -501,6 +501,7 @@ func _show_first_view() -> void:
 		_play_collection_pair()
 	else:
 		_show_ready()
+		_tell_note()
 		_resume_photo()
 
 
@@ -618,6 +619,7 @@ func _poll_journal_load() -> void:
 		return
 	journey = loaded
 	_show_ready()
+	_tell_note()
 
 ## What a solo replay hand-off must hold for this chapter (services/solo_replay_launch.gd):
 ## every accepted pair rebuilds its stage's checkpoint from the chapter's start.
@@ -2036,10 +2038,20 @@ func _end_drift_follow() -> void:
 	if is_instance_valid(world) and world.has_method("end_drift"): world.end_drift()
 
 
+## Says once why a save or an unfinished turn was put aside (take_note).
+func _tell_note() -> void:
+	var line: String = journey.take_note() if is_instance_valid(journey) and journey.has_method("take_note") else ""
+	if not line.is_empty(): _toast(line)
+
 func _resume_draft() -> void:
 	if _room_context_lost: return
 	if online_session != null and online_session.busy(): return
 	var draft: Dictionary = journey.draft()
+	# The unfinished turn was put aside: the stage waits on its card, ready to play.
+	if draft.is_empty() and not journey.read_only and not hard_flow.on():
+		_show_ready()
+		_tell_note()
+		return
 	if not _reset_live(true):
 		# A hard draft that cannot go on ends the run (presentation/hard_run_flow.gd).
 		hard_flow.resume_failed()
@@ -3482,6 +3494,8 @@ func _show_local_replays() -> void:
 		_add_replay_rows(card, journey.pairs())
 	for attempt: Dictionary in archives:
 		var saved: Array = journey.archived_pairs(str(attempt.id))
+		# An attempt from before the level changed is put aside and left out.
+		if saved.is_empty() and journey.last_error.is_empty(): continue
 		if saved.is_empty(): _show_error(journey.last_error)
 		else: _add_replay_rows(card, saved)
 	card.add_child(_action_button("back", _show_ready))

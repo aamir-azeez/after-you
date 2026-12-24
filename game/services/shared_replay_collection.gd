@@ -29,6 +29,9 @@ const EndReactionStore = preload("res://services/end_reaction_store.gd")
 const RunReactionStore = preload("res://services/run_reaction_store.gd")
 const VERIFIED_PROOF_LIMIT := 256
 static var _verified_proofs: Dictionary = {}
+## Whole parts that no longer play, made before their level changed
+## (two_pair_proof.gd "outdated"): they stay saved and listed, and say so when opened.
+static var _outdated_proofs: Dictionary = {}
 static var _verified_proof_mutex := Mutex.new()
 var last_error := ""
 ## Room history: (room_id, chapter_key, pair_id) -> the pair from an attempt this
@@ -269,7 +272,7 @@ static func _verify_local_room(job: Dictionary) -> Dictionary:
 		progress.set_phase("entries")
 	for id: Variant in entries:
 		var entry: Variant = entries[id]
-		if not entry is Dictionary or not verify_entry(entry, job.owner) or _room_key(entry.room) != job.key or str(id) != summary(entry).id: return {"ok": false}
+		if not entry is Dictionary or not kept_entry(entry, job.owner) or _room_key(entry.room) != job.key or str(id) != summary(entry).id: return {"ok": false}
 		if progress != null: progress.advance()
 	if progress != null: progress.set_phase("journal")
 	var room: Dictionary = {}
@@ -427,6 +430,7 @@ func local_sequence(room_key: String) -> Array:
 	if not _ready_owner() or not _memories.has(room_key) or not _load_memories(room_key): return []
 	var values: Array = _memories[room_key].values()
 	var endings: Array = values.filter(func(value: Dictionary): return value.room.family == "chapter" and int(value.pair.stage_index) == RoomStages.count(Registry.definition(str(value.room.chapter_key))) - 1)
+	endings = endings.filter(func(value: Dictionary) -> bool: return not _known_outdated(value, _owner))
 	endings.sort_custom(func(a: Dictionary, b: Dictionary): return a.pair.branch > b.pair.branch)
 	for last: Dictionary in endings:
 		var sequence: Array = [last.duplicate(true)]
@@ -504,6 +508,8 @@ func cache_history_pairs(facts: Dictionary, pairs: Array) -> bool:
 		var entry := {"schema_version": 1, "room": room.duplicate(true), "pair": pair.duplicate(true)}
 		var proven: bool = await _verify_on_worker(entry, owner)
 		if generation != _generation or owner != _owner: return false
+		# A part from before the level changed is passed over; the others still come back.
+		if not proven and _known_outdated(entry, owner): continue
 		if not proven: return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_021757D055C8)
 		if not _cache(entry): return false
 	return true
@@ -610,7 +616,8 @@ static func verify_keepsake_snapshot(source: Dictionary) -> Dictionary:
 	var ids: Array[String] = []
 	for id: Variant in entries:
 		var entry: Variant = entries[id]
-		if not entry is Dictionary or not verify_entry(entry, source.owner) or _room_key(entry.room) != source.room_key or str(id) != summary(entry).id: return {"ok": false, "ids": []}
+		if not entry is Dictionary or not kept_entry(entry, source.owner) or _room_key(entry.room) != source.room_key or str(id) != summary(entry).id: return {"ok": false, "ids": []}
+		if _known_outdated(entry, source.owner): continue
 		for place: String in _keepsake_places(entry):
 			if not ids.has(place): ids.append(place)
 	return {"ok": true, "ids": ids}
@@ -676,6 +683,7 @@ func open_memory(room_key: String, memory_id: String, expected: Dictionary = {})
 		# inputs. Navigation returns a copy.
 		if cached.room.family == "chapter" and not _matches_summary(cached.pair, expected):
 			_error(PlayerCopy.SHARED_REPLAY_COLLECTION_DEC15671DC42); return {}
+		if _known_outdated(cached, _owner): _error(PlayerCopy.REPLAY_BEFORE_UPDATE); return {}
 		return cached.duplicate(true)
 	var room: Dictionary = _rooms[room_key]
 	if room.family != "chapter" or not _pair_id(memory_id): return {}
@@ -699,7 +707,7 @@ func open_memory(room_key: String, memory_id: String, expected: Dictionary = {})
 	var entry := {"schema_version": 1, "room": room.duplicate(true), "pair": pair.duplicate(true)}
 	var proven: bool = await _verify_on_worker(entry, _owner)
 	if generation != _generation: return {}
-	if not proven: _error(PlayerCopy.SHARED_REPLAY_COLLECTION_021757D055C8); return {}
+	if not proven: _error(PlayerCopy.REPLAY_BEFORE_UPDATE if _known_outdated(entry, _owner) else PlayerCopy.SHARED_REPLAY_COLLECTION_021757D055C8); return {}
 	if not _matches_summary(pair, expected):
 		_error(PlayerCopy.SHARED_REPLAY_COLLECTION_DEC15671DC42); return {}
 	if not _cache(entry): return {}
@@ -742,7 +750,7 @@ func _load_memories(key: String) -> bool:
 	if not value is Dictionary or value.size() != 3 or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("owner"), _owner) or not value.get("entries") is Dictionary or value.entries.size() > 65: return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_E4268D68D7C0)
 	for id: Variant in value.entries:
 		var entry: Variant = value.entries[id]
-		if not entry is Dictionary or not verify_entry(entry, _owner) or _room_key(entry.room) != key or str(id) != summary(entry).id: return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_358437D8CCC9)
+		if not entry is Dictionary or not kept_entry(entry, _owner) or _room_key(entry.room) != key or str(id) != summary(entry).id: return _error(PlayerCopy.SHARED_REPLAY_COLLECTION_358437D8CCC9)
 	var retained: Dictionary = value.entries.duplicate(true)
 	if not _filter_removed(key, retained): return false
 	_memories[key] = retained
@@ -771,7 +779,7 @@ func _cache(entry: Dictionary) -> bool:
 # Removal markers affect only this owner's collection. They never modify the
 # gameplay checkpoint, complete transfer archive, photos or partner's copy.
 func remove_memory(key: String, id: String, expected_entry: Dictionary) -> bool:
-	if not _ready_owner() or not _rooms.has(key) or not verify_entry(expected_entry, _owner) or _room_key(expected_entry.room) != key or str(summary(expected_entry).id) != id: return false
+	if not _ready_owner() or not _rooms.has(key) or not kept_entry(expected_entry, _owner) or _room_key(expected_entry.room) != key or str(summary(expected_entry).id) != id: return false
 	var removed := _read_removals(key)
 	if not removed.get("ok", false): return false
 	if _entry_removed(removed.entries, id, expected_entry): return true
@@ -819,7 +827,7 @@ func _prune_removed_cache(key: String, owner: String, epoch: int) -> void:
 	if not value is Dictionary or value.size() != 3 or not Typed.equal(value.get("schema_version"), 1) or not Typed.equal(value.get("owner"), owner) or not value.get("entries") is Dictionary or value.entries.size() > 65: return
 	for id: Variant in value.entries:
 		var entry: Variant = value.entries[id]
-		if not entry is Dictionary or not verify_entry(entry, owner) or _room_key(entry.room) != key or str(id) != summary(entry).id: return
+		if not entry is Dictionary or not kept_entry(entry, owner) or _room_key(entry.room) != key or str(id) != summary(entry).id: return
 	var retained: Dictionary = value.entries.duplicate(true)
 	if not _filter_removed(key, retained): return
 	if not _ready_owner(false) or owner != _owner or epoch != _epoch: return
@@ -1026,7 +1034,8 @@ static func _valid_room(room: Variant, owner: String) -> bool:
 static func _verify_on_worker(entry: Dictionary, owner: String) -> bool:
 	return Typed.equal(await Reaper.run(Callable(LazyScripts.fetch("res://services/shared_replay_collection.gd"), "verify_entry").bind(entry.duplicate(true), owner), true), true)
 
-static func verify_entry(entry: Variant, owner: String) -> bool:
+## `refusal` says "outdated" when the part is whole but was made before its level changed.
+static func verify_entry(entry: Variant, owner: String, refusal: Dictionary = {}) -> bool:
 	if not Coordinator._pair_bounded(entry) or not entry is Dictionary or entry.size() != 3 or not Typed.equal(entry.get("schema_version"), 1) or not _valid_room(entry.get("room"), owner) or not entry.get("pair") is Dictionary or entry.room.guest_id == null: return false
 	var pair: Dictionary = entry.pair
 	if not pair.get("a") is Dictionary or not pair.get("b") is Dictionary or not Typed.equal(pair.a.get("role"), "a") or not Typed.equal(pair.b.get("role"), "b"): return false
@@ -1039,16 +1048,36 @@ static func verify_entry(entry: Variant, owner: String) -> bool:
 	if verified:
 		_verified_proofs.erase(key)
 		_verified_proofs[key] = true
+	var outdated := _outdated_proofs.has(key)
 	_verified_proof_mutex.unlock()
 	if verified: return true
-	if not _verify_entry_proof(entry): return false
+	var valid := not outdated and _verify_entry_proof(entry, refusal)
+	if outdated: refusal["outdated"] = true
+	if not valid and not refusal.get("outdated", false): return false
+	var proofs := _verified_proofs if valid else _outdated_proofs
 	_verified_proof_mutex.lock()
-	_verified_proofs.erase(key)
-	_verified_proofs[key] = true
-	while _verified_proofs.size() > VERIFIED_PROOF_LIMIT:
-		_verified_proofs.erase(_verified_proofs.keys()[0])
+	proofs.erase(key)
+	proofs[key] = true
+	while proofs.size() > VERIFIED_PROOF_LIMIT: proofs.erase(proofs.keys()[0])
 	_verified_proof_mutex.unlock()
-	return true
+	return valid
+
+## A saved part that stays as it is: it plays, or it did before its level changed.
+static func kept_entry(entry: Variant, owner: String) -> bool:
+	var refusal := {}
+	return verify_entry(entry, owner, refusal) or refusal.get("outdated", false)
+
+## Whether a check here already found `entry` made before its level changed. Replays nothing.
+static func _known_outdated(entry: Dictionary, owner: String) -> bool:
+	_verified_proof_mutex.lock()
+	var known := not _outdated_proofs.is_empty()
+	_verified_proof_mutex.unlock()
+	if not known: return false
+	var key := _entry_proof_key(entry, owner)
+	_verified_proof_mutex.lock()
+	known = _outdated_proofs.has(key)
+	_verified_proof_mutex.unlock()
+	return known
 
 static func _entry_proof_key(entry: Dictionary, owner: String) -> String:
 	var hash := HashingContext.new()
@@ -1056,7 +1085,7 @@ static func _entry_proof_key(entry: Dictionary, owner: String) -> String:
 	hash.update(var_to_bytes(entry))
 	return owner + ":" + hash.finish().hex_encode()
 
-static func _verify_entry_proof(entry: Dictionary) -> bool:
+static func _verify_entry_proof(entry: Dictionary, refusal: Dictionary = {}) -> bool:
 	var pair: Dictionary = entry.pair
 	if entry.room.family == "chapter":
 		if pair.size() != 6 or not _pair_id(pair.get("pair_id")) or not Typed.equal(pair.get("branch"), int(pair.pair_id.substr(1).get_slice("-", 0))) or not Typed.equal(pair.get("stage_index"), int(pair.pair_id.get_slice("-", 1))) or not pair.get("checkpoint") is Dictionary: return false
@@ -1065,6 +1094,7 @@ static func _verify_entry_proof(entry: Dictionary) -> bool:
 		var engine: Script = Registry.simulation_script(entry.room.chapter_key)
 		Proofs.prepare_traces()
 		var checked: Dictionary = CheckpointPairs.derive(engine, Registry.definition(entry.room.chapter_key), start, pair)
+		if checked.get("outdated", false): refusal["outdated"] = true
 		return checked.get("valid", false) and Typed.same(checked.get("checkpoint"), pair.checkpoint) and int(pair.checkpoint.stage_index) == int(pair.stage_index) + 1
 	return false
 

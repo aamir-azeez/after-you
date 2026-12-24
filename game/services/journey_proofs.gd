@@ -27,6 +27,7 @@ const RUNTIME_FAMILIES := ["res://core/journey/simulation.gd", "res://core/coope
 const Typed = preload("res://services/typed_values.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
+const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const TraceStore = preload("res://services/memory_trace_store.gd")
 const PathsStore = preload("res://services/turn_paths_store.gd")
 ## Open turns' checked turns and memory traces (core/physical/memory_trace.gd), beside the proofs.
@@ -35,7 +36,8 @@ const TRACES := "open-turn-traces"
 ## One small file per chapter, never a journal.
 const DIRECTORY := "user://journey-proofs"
 const SCHEMA := 1
-## Bump when the meaning of a proven solo save changes.
+## Bump when the meaning of a proven solo save changes. A level changed without
+## new rules bumps memory_trace.gd TRACE_VERSION, which is in every key too.
 const PROOF_VERSION := 1
 ## The current save, its backup and a write in progress, with room to spare.
 const ENTRIES_PER_CHAPTER := 4
@@ -254,7 +256,7 @@ static func _prove(journey: RefCounted, value: Variant, cancelled: Callable = Ca
 		if cancelled.is_valid() and cancelled.call(): return {}
 		var pair: Variant = value.pairs[index]
 		if not pair is Dictionary or not pair.get("a") is Dictionary or not pair.get("b") is Dictionary: return {}
-		var stage_key := "|".join(PackedStringArray([str(PROOF_VERSION), str(journey._chapter_key), str(Registry.supported_rules(str(journey._chapter_key))), str(derived.get("checkpoint_hash", "")), Canonical.digest(OpenTurns.pair_turns(pair))]))
+		var stage_key := "|".join(PackedStringArray([_version(), str(journey._chapter_key), str(Registry.supported_rules(str(journey._chapter_key))), str(derived.get("checkpoint_hash", "")), Canonical.digest(OpenTurns.pair_turns(pair))]))
 		_mutex.lock()
 		var known: Variant = _stages.get(stage_key)
 		_mutex.unlock()
@@ -314,6 +316,9 @@ static func prepare_traces() -> void:
 	# Where each checked turn's pip walked, for a fog cover's history, beside them.
 	PathsStore.attach(folder)
 
+static func _version() -> String:
+	return "%d.%d" % [PROOF_VERSION, MemoryTrace.TRACE_VERSION]
+
 ## The exact accepted turns under this build's rules for the chapter; the
 ## draft is left out, so a draft never makes anything trusted.
 static func _key(journey: RefCounted, value: Variant) -> String:
@@ -324,7 +329,7 @@ static func _key(journey: RefCounted, value: Variant) -> String:
 	if chapter.is_empty(): return ""
 	var body: Dictionary = value.duplicate()
 	body.erase("draft")
-	return "|".join(PackedStringArray([str(PROOF_VERSION), str(Engine.get_version_info().get("string", "")), chapter, str(Registry.supported_rules(chapter)), Canonical.digest(body)])).sha256_text()
+	return "|".join(PackedStringArray([_version(), str(Engine.get_version_info().get("string", "")), chapter, str(Registry.supported_rules(chapter)), Canonical.digest(body)])).sha256_text()
 
 
 static func _bytes_digest(value: Variant) -> String:

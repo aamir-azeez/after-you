@@ -4,6 +4,7 @@ const Disk = preload("res://services/shared_replay_store.gd")
 const View = preload("res://presentation/shared_replay_view.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
+const Recordings = preload("res://core/physical/recording_primitives.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Main = preload("res://main.gd")
 const Save = preload("res://services/local_save.gd")
@@ -183,6 +184,7 @@ func _run() -> void:
 	var tampered := entry.duplicate(true)
 	tampered.pair.b.final_state_hash = "0".repeat(64)
 	_check(not Collection.verify_entry(tampered, HOST), "A tampered final recording cannot become a shared replay")
+	await _parts_from_before_an_update(entry, api, owner)
 	_check(not Collection.verify_entry(entry, OTHER), "Another identity cannot reuse participant-bound cached metadata")
 	api.replies["/v2/rooms/" + ROOM + "/collection"] = _ok({"pairs": [{"pair_id": "p1-1", "branch": 1, "stage_index": 1, "a_hash": entry.pair.a.recording_hash, "b_hash": entry.pair.b.recording_hash, "checkpoint_hash": entry.pair.checkpoint.checkpoint_hash}], "active_pair_ids": []})
 	var archived: Dictionary = entry.pair.duplicate(true)
@@ -253,6 +255,32 @@ func _unreadable_rooms(api: Node, _spent: Boundary) -> void:
 	_check(reader._remember_room(_snapshot(Registry.FIRST_STEPS, extra), true, false), "A new room saves beside unreadable ones")
 	var saved: Dictionary = store.values[scope].rooms
 	_check(saved.has("chapter:" + OTHER) and saved.has("chapter:" + str(odd.room_id)) and saved.has("chapter:" + extra) and saved.has("chapter:" + ROOM), "Unreadable rooms stay in the index file when it is saved again")
+
+## A part made before its level changed in place: whole, but it no longer plays.
+## It stays saved, the room's other parts still open, and a tap says why.
+func _parts_from_before_an_update(entry: Dictionary, api: Node, owner: RefCounted) -> void:
+	var old := entry.duplicate(true)
+	old.pair.b.final_state_hash = "0".repeat(64)
+	old.pair.b.recording_hash = Recordings.recording_hash(old.pair.b)
+	old.pair.checkpoint.proof.turns[-1] = old.pair.b.duplicate(true)
+	old.pair.pair_id = "p1-1"
+	old.pair.branch = 1
+	var refusal := {}
+	_check(not Collection.verify_entry(old, HOST, refusal) and refusal.get("outdated", false) and Collection.kept_entry(old, HOST), "An old part is told apart from a damaged one")
+	var store := Memory.new()
+	var key := "chapter:" + ROOM
+	var writer := Collection.new(api, owner.identity, store, OnlineMemory.new())
+	writer.rooms()
+	_check(writer._remember_room(_snapshot(Registry.FIRST_STEPS), true, false) and writer._cache(entry), "A room with one good part is saved")
+	store.values["shared-replays:" + HOST + ":" + key].entries["p1-1"] = old
+	var saved := Canonical.digest(store.values)
+	var reader := Collection.new(api, owner.identity, store, OnlineMemory.new())
+	_check(reader.rooms().size() == 1 and reader.memories(key).size() == 2 and reader.last_error.is_empty(), "The room lists both parts: " + reader.last_error)
+	_check(not (await reader.open_memory(key, "p0-1")).is_empty(), "The good part opens")
+	_check((await reader.open_memory(key, "p1-1")).is_empty() and reader.last_error == Collection.PlayerCopy.REPLAY_BEFORE_UPDATE, "The old part says why it can't play: " + reader.last_error)
+	_check(Canonical.digest(store.values) == saved and api.calls.is_empty(), "Nothing saved changes")
+	_check(not View.valid_sequence([old], HOST, null, refusal) and refusal.outdated, "The viewer learns why it cannot play the part")
+	_check(reader.remove_memory(key, "p1-1", old) and reader.memories(key).size() == 1, "The player can delete it")
 
 func _drain_local(collection: RefCounted) -> void:
 	var deadline := Time.get_ticks_msec() + 15000
