@@ -39,9 +39,9 @@ const DELTA := 1.0 / 60.0
 ## Every pinned chapter is fingerprinted in exactly one suite.
 const SUITES := {
 	"world_fingerprint": ["first-steps@2", "relay-isles@3", "the-wishing-well@2", "turn-of-the-tide@3"],
-	"world_fingerprint_physical": ["high-and-low@2", "rolling-home@2", "a-house-for-two@2"],
+	"world_fingerprint_physical": ["high-and-low@2", "high-and-low@3", "rolling-home@2", "a-house-for-two@2"],
 	"world_fingerprint_falls": ["the-falls@1"],
-	"world_fingerprint_journey": ["conservatory@2", "long-way-home@3", "sleeping-lighthouse@3"],
+	"world_fingerprint_journey": ["conservatory@2", "conservatory@3", "long-way-home@3", "long-way-home@4", "sleeping-lighthouse@3"],
 	"world_fingerprint_marsh": ["fog-marsh@1"],
 }
 ## Properties never fingerprinted on resources: identity and bookkeeping only.

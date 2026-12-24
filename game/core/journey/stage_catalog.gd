@@ -5,26 +5,30 @@ const Solid = preload("res://core/solid_footprint.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
 const LongWayHomeV3Catalog = preload("res://core/journey/long_way_home_v3_catalog.gd")
+const LongWayHomeV4Catalog = preload("res://core/journey/long_way_home_v4_catalog.gd")
 const TurnOfTheTideV3Catalog = preload("res://core/journey/turn_of_the_tide_v3_catalog.gd")
 const ConservatoryV2Catalog = preload("res://core/journey/conservatory_v2_catalog.gd")
+const ConservatoryV3Catalog = preload("res://core/journey/conservatory_v3_catalog.gd")
 const FirstStepsV2Catalog = preload("res://core/journey/first_steps_v2_catalog.gd")
 const RelayIslesV3Catalog = preload("res://core/journey/relay_isles_v3_catalog.gd")
 const TheFallsCatalog = preload("res://core/journey/the_falls_catalog.gd")
 const FogMarshCatalog = preload("res://core/journey/fog_marsh_catalog.gd")
 const TheWishingWellV2Catalog = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
 const SleepingLighthouseV3Catalog = preload("res://core/journey/sleeping_lighthouse_v3_catalog.gd")
-const KEYS := ["long-way-home@3","turn-of-the-tide@3","conservatory@2","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3"]
+const KEYS := ["long-way-home@3","long-way-home@4","turn-of-the-tide@3","conservatory@2","conservatory@3","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3"]
 
 ## Every chapter's definition as it plays: its catalog's, with the hand
 ## controls made solid (core/solid_footprint.gd with_hands, the one rule).
-static func definition(key: String = "long-way-home@3") -> Dictionary:
+static func definition(key: String = "long-way-home@4") -> Dictionary:
 	return Solid.with_hands(_authored(key))
 
 static func _authored(key: String) -> Dictionary:
 	match key:
 		"long-way-home@3": return LongWayHomeV3Catalog.definition()
+		"long-way-home@4": return LongWayHomeV4Catalog.definition()
 		"turn-of-the-tide@3": return TurnOfTheTideV3Catalog.definition()
 		"conservatory@2": return ConservatoryV2Catalog.definition()
+		"conservatory@3": return ConservatoryV3Catalog.definition()
 		"first-steps@2": return FirstStepsV2Catalog.definition()
 		"relay-isles@3": return RelayIslesV3Catalog.definition()
 		"the-falls@1": return TheFallsCatalog.definition()

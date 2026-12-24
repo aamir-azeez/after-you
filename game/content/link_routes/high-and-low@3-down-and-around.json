@@ -1,0 +1,36 @@
+{
+	"digest": "78265a7680da31b5ada9ffa19f21f3848bbd3f8f05e86e58d61fbff82403a22c",
+	"links": [
+		{
+			"control": "lower-ledge-switch",
+			"gate": "lower-causeway",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "cd0JQJqZmT0Ubo0/2KPwP5qZmT1wPYo/B3GdP5qZmT0MYYo/",
+			"reason": "the line would bend more than once",
+			"row": "shore>lower-ledge",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		},
+		{
+			"control": "lower-ledge-switch",
+			"gate": "red-passage",
+			"group": "pressure_pads",
+			"kind": "pad",
+			"pts": "exwfQJqZmT1c140/7FE4QJqZmT1wPYo/Rj1aQJqZmT0zXoo/",
+			"reason": "the line would bend more than once",
+			"row": "lower-ledge>garden",
+			"style": "glow",
+			"under": "000",
+			"walls": []
+		}
+	],
+	"skipped": [
+		{
+			"control": "garden-lever",
+			"gate": "red-passage",
+			"reason": "the control and its crossing touch"
+		}
+	]
+}

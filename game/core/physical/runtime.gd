@@ -84,8 +84,9 @@ const CLOSING_GRACE_TICKS := 25
 ## The same grace in a level with the shared ball. Its steps stand nearer the far
 ## bank and its ball lets crossings go as well, so in the 25 a pip could let go and
 ## outrun the crossing it held, which strands both pips on the side with no step.
-## In 18 none can (tests/test_crossings_let_go.gd _nobody_outruns).
-const BALL_GRACE_TICKS := 18
+## In 18 none can (tests/test_crossings_let_go.gd _nobody_outruns). A level whose
+## crossings all let go (OpenTurns.let_go) says the same number itself.
+const BALL_GRACE_TICKS := OpenTurns.LET_GO_TICKS
 ## What ending a turn says while a pip stands on a closing crossing.
 const ON_CLOSING := "Step off the crossing before it shuts."
 ## How far (cm) a pip whose floor went steps back onto floor it touches: the
@@ -891,13 +892,21 @@ func _refresh_routes() -> void:
 func _closes_slowly() -> bool:
 	return false
 
+## Whether every crossing is open only while its control holds it, however a pip has
+## walked it: the shared ball's levels, and one pinned by OpenTurns.let_go.
+func _lets_go() -> bool:
+	return _shared_ball() or level.has(OpenTurns.LET_GO)
+
 ## How long (ticks) a closing crossing keeps its floor.
 func _grace_ticks() -> int:
-	return BALL_GRACE_TICKS if _shared_ball() else CLOSING_GRACE_TICKS
+	return int(level.get(OpenTurns.LET_GO, BALL_GRACE_TICKS if _shared_ball() else CLOSING_GRACE_TICKS))
 
 ## Crossing `id`'s grace: its own "grace_ticks" (a crossing whose floor must
-## not outlast a pip's walk from its pad), else _grace_ticks().
+## not outlast a pip's walk from its pad), else _grace_ticks(). A drop a gate names has
+## none: it shuts at once, or a pip could unlight it and still jump.
 func _grace_of(id: String) -> int:
+	for drop: Dictionary in level.get("drops", []):
+		if str(drop.id) == id: return 0
 	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
 		if str(route.id) == id and route.has("grace_ticks"): return int(route.grace_ticks)
 	return _grace_ticks()
@@ -1689,11 +1698,11 @@ func _kept_open(route_id: String) -> bool:
 
 ## `slot`: the pip that walked, the live one unless named. Open turns latch
 ## for either pip in every turn; published rules for the second turn's live pip.
-## Under the shared ball nothing latches: a crossing is open only while its
-## control holds it, and a pip shut in is its players' to free in later turns.
+## Where crossings let go (_lets_go) nothing latches: a pip shut in is its
+## players' to free in later turns.
 func _after_move(slot: String = "") -> void:
 	if slot.is_empty(): slot = active_slot
-	if not _comfort_rules() or _shared_ball() or (role != "b" and not _open_turns()): return
+	if not _comfort_rules() or _lets_go() or (role != "b" and not _open_turns()): return
 	var player: Dictionary = _players[slot]
 	var point := Vector2i(player.x, player.z)
 	var diagonal := int(ceil(float(PLAYER_RADIUS)*0.707107))
