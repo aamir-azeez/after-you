@@ -22,11 +22,16 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_PREDELETE:
 		for path: String in _asked: LazyScripts.drop(path)
 
-## Loads a drawing ahead, behind whatever is on screen.
+## Loads a drawing ahead, behind whatever is on screen: from the next frame on, never in the middle of a screen's setup. A
+## load that setup waits for runs what others put off, and theirs would be done too early.
 func ask(path: String) -> void:
 	if _pictures.has(path) or _asked.has(path) or not ResourceLoader.exists(path): return
 	_asked[path] = true
-	LazyScripts.request(path)
+	var frame: Signal = (Engine.get_main_loop() as SceneTree).process_frame
+	if not frame.is_connected(_load_asked): frame.connect(_load_asked, CONNECT_ONE_SHOT)
+
+func _load_asked() -> void:
+	for path: String in _asked: LazyScripts.request(path)
 
 ## A drawing, null when there is none.
 func picture(path: String) -> Texture2D:
