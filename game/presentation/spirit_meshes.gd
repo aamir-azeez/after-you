@@ -3,7 +3,7 @@ extends RefCounted
 ## shared by every spirit: a rounded box head, a small bowl torso, a foot and
 ## the leaf. Light enough for many spirits on a phone (about 2,600 triangles
 ## for a whole spirit, fewer than the spheres it replaced), with smooth normals. Each mesh's origin is its part's
-## pivot: the head's and torso's centres, the foot's centre, the leaf's stalk.
+## pivot (the arm's is its shoulder): the head's and torso's centres, the foot's centre, the leaf's stalk.
 
 const Look = preload("res://presentation/spirit_look.gd")
 
@@ -29,6 +29,23 @@ static func torso_fine() -> ArrayMesh:
 
 static func foot_fine() -> ArrayMesh:
 	return _cached("foot_fine", func() -> ArrayMesh: return _superellipsoid(Look.FOOT_HALF, 2.0, 12, 24))
+
+## A stubby arm: a round-ended capsule from its shoulder (the origin) to a hand ARM_LENGTH up +Y. Drawn only in a hurrah.
+const ARM_LENGTH := 0.55
+const ARM_RADIUS := 0.055
+
+static func arm() -> ArrayMesh:
+	return _cached("arm", _arm)
+
+static func _arm() -> ArrayMesh:
+	var shape := CapsuleMesh.new()
+	shape.radius = ARM_RADIUS
+	shape.height = ARM_LENGTH + ARM_RADIUS * 2.0
+	shape.radial_segments = 12
+	shape.rings = 4
+	var surface := SurfaceTool.new()
+	surface.append_from(shape, 0, Transform3D(Basis.IDENTITY, Vector3(0, ARM_LENGTH * 0.5, 0)))
+	return surface.commit()
 
 static func leaf() -> ArrayMesh:
 	return _cached("leaf", _leaf)

@@ -265,6 +265,30 @@ var _press_dir := Vector2.ZERO
 var _press_time := 0.0
 var _press_face := false
 
+## The hurrah (play_hurrah): both arms up, whatever it carries held high over its head, a hop and a smaller one after it. One
+## animation for every "got it": a catch, a stamp, an ending (services/ending_scene.gd "hurrah"). A pip has arms only while it
+## lasts: ARM_FROM to ARM_UP is where a hand goes, from its side to over its head (x is out to its own side, in the body's
+## space), ARM_SHOULDER where the arm starts. HURRAH_HOPS: when each hop leaves the ground, how long it lasts, how high it goes.
+const HURRAH_DURATION := 1.6
+const HURRAH_RISE := 0.22
+const HURRAH_LOWER := 0.25
+const HURRAH_HOPS := [[0.08, 0.38, 0.17], [0.56, 0.26, 0.07]]
+const HURRAH_LAND := 0.16
+## How much higher than its walking carry it holds a thing up (m).
+const HURRAH_REACH := 0.07
+const ARM_SHOULDER := Vector3(0.19, 0.3, 0.02)
+const ARM_FROM := Vector3(0.25, 0.2, 0.08)
+const ARM_UP := Vector3(0.43, 0.8, 0.05)
+## Seconds into it, -1 for none, and its length; _hurrah_set when a scene's clock has set it for this frame (set_hurrah).
+var _hurrah_age := -1.0
+var _hurrah_length := HURRAH_DURATION
+var _hurrah_set := false
+## What only the hurrah holds (a catch, say), about HURRAH_RADIUS across its middle, and gone after it.
+const HURRAH_RADIUS := 0.13
+var _hurrah_thing: Node3D
+## Built on the first hurrah only.
+var _arms: Array[MeshInstance3D] = []
+
 func _init(color: Color=Look.PEACH) -> void:
 	# A hop ends in the same little landing squash a drop does (landing_squash()).
 	hop_landed.connect(func(_kind: String) -> void:
@@ -397,6 +421,7 @@ func reset_motion() -> void:
 	_celebration_complete=false
 	_bump_age=BUMP_DURATION
 	_teeter_age=TEETER_DURATION
+	_end_hurrah()
 	end_ride()
 	_clear_reunion_sparkles()
 	_clear_reaction()
@@ -588,6 +613,10 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	_bump_age=minf(BUMP_DURATION,_bump_age+delta)
 	_teeter_age=minf(TEETER_DURATION,_teeter_age+delta)
 	_press_time=_press_time+delta if _press>0.0 else 0.0
+	if _hurrah_age>=0.0 and not _hurrah_set:
+		_hurrah_age+=delta
+		if _hurrah_age>=_hurrah_length: _end_hurrah()
+	_hurrah_set=false
 	var landed := false
 	if _hop_age<_hop_duration:
 		_hop_age=minf(_hop_duration,_hop_age+delta)
@@ -623,6 +652,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 		land_age=MOTION_EVENT_END
 		_drop=0.0
 		_apply_pose(0.0)
+		_hold_hurrah_thing()
 		# Reduced motion changes the pose, not the player's sound preference.
 		if (contacts>0 and not hop_busy) or landed:
 			step_landed=landed
@@ -643,6 +673,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 		stride_phase=step_phase
 	_advance_expression(delta)
 	_apply_pose(motion_blend)
+	_hold_hurrah_thing()
 	_apply_reunion_sparkles()
 	# A stalled render frame must not release a burst of queued sounds.
 	if (contacts>0 and not hop_busy) or landed:
@@ -731,7 +762,8 @@ func _apply_pose(amount: float) -> void:
 		reunion=0.0
 		lean=Vector2.ZERO
 	# The whole pip leaves the ground on a hop (the feet are in the facing pivot too); the shadow stays.
-	facing.position.y=hop_lift*(HOP_REDUCED if _reduced_motion else 1.0)
+	var cheer := hurrah_pose()
+	facing.position.y=hop_lift*(HOP_REDUCED if _reduced_motion else 1.0)+cheer.y*(1.0-amount)
 	upper_body.position=Vector3(sway*0.055,hop*0.072+launch*0.27+reunion*0.11+absf(sin(dance_phase))*dance*0.10,0)
 	# Positive X pitch leans +Z; negative Z roll leans +X in the facing pivot.
 	upper_body.rotation=Vector3(0.035*amount+lean.y,sway*0.14,cos(stride_phase+expression_phase*0.18)*0.032*amount-lean.x+sway*0.24-turn_lean())
@@ -739,6 +771,7 @@ func _apply_pose(amount: float) -> void:
 	if not _reduced_motion:
 		# Down into the take-off (and down from a landing) while moving; an airborne pip stretches a little.
 		squash+=hop_crouch*(1.0 if hop_squat else motion_blend)*float(StoneHops.FEEL.crouch)-minf(hop_lift/0.16,1.0)*0.05
+		squash+=cheer.z*(1.0-amount)
 	# A ride's hop: crouch to take off, stretch with the feet tucked, squash to land.
 	var ride_tuck := 0.0
 	if _hop_age<_hop_duration and not _reduced_motion:
@@ -852,8 +885,10 @@ func _apply_pose(amount: float) -> void:
 		feet[index].rotation.x -= tap*0.22
 		if rest.body_shift!=Vector3.ZERO or rest.feet_forward!=0.0: feet[index].position+=rest.body_shift+Vector3(0,0,rest.feet_forward)
 		if hop_lift>0.0 and not _reduced_motion: feet[index].position.y+=minf(hop_lift/0.08,1.0)*HOP_TUCK
+		if cheer.y>0.0: feet[index].position.y+=minf(cheer.y/0.08,1.0)*HOP_TUCK*(1.0-amount)
 		if (ride_tuck!=0.0 or _ride_sit!=0.0) and not _reduced_motion: feet[index].position+=Vector3(0,ride_tuck+_ride_sit*0.04,_ride_sit*0.18)
 	if not _doze_zs.is_empty(): _apply_doze_zs(idle)
+	if cheer.x>0.0 or not _arms.is_empty(): _apply_arms(cheer.x)
 
 ## The pose layer's offsets this frame, faded by `idle` (none while walking).
 ## Reduce motion gives each pose's still frame: nothing at all for rest.
@@ -989,6 +1024,82 @@ func set_pressed(amount: float, away: Vector2 = Vector2.ZERO) -> void:
 		_press_face=false
 		if _reaction==Look.SQUEEZE and _reaction_age<_reaction_duration: _reaction_duration=_reaction_age+PRESS_FACE_LINGER
 
+## Holds up what it carries, both empty hands, or `thing` (not yet in the tree; the pip's from now on and gone after it), and is
+## pleased about it, with sparkles. Played from an event of the rules ("hurrah:<slot>"), so a replay cheers alike. `reduced`
+## (Reduce motion) keeps the arms, the thing and the face, and drops the hops and the sparkles.
+func play_hurrah(reduced: bool, thing: Node3D = null) -> void:
+	_end_hurrah()
+	show_expression(Look.YAY,HURRAH_DURATION)
+	_hurrah_age=0.0
+	_hurrah_length=HURRAH_DURATION
+	if not reduced: reunion_sparkle_age=0.0
+	if thing==null: return
+	_hurrah_thing=thing
+	add_child(thing)
+	_hold_hurrah_thing()
+
+## The hurrah `age` seconds in (-1 for none) on somebody else's clock: an ending's, a still picture's. Set every frame it lasts,
+## before advance_motion; `immediate` poses it now.
+func set_hurrah(age: float, length: float = HURRAH_DURATION, immediate: bool = false) -> void:
+	var on := age>=0.0 and age<length
+	if on and _hurrah_age<0.0 and age<REUNION_SPARKLE_DURATION and not immediate: reunion_sparkle_age=age
+	_hurrah_age=age if on else -1.0
+	_hurrah_length=length
+	_hurrah_set=true
+	if immediate: _place(motion_blend)
+
+func _end_hurrah() -> void:
+	_hurrah_age=-1.0
+	if is_instance_valid(_hurrah_thing): _hurrah_thing.queue_free()
+	_hurrah_thing=null
+
+## Up from the chest to over the head with the arms, quicker than them, turned the way the pip faces.
+func _hold_hurrah_thing() -> void:
+	if not is_instance_valid(_hurrah_thing): return
+	var up := 1.0-pow(1.0-hurrah_pose().x,2.0)
+	var over := Vector3(0.0,carry_height(HURRAH_RADIUS)+_seed_lift+HURRAH_REACH,0.0)
+	_hurrah_thing.position=facing.transform*(upper_body.transform*Vector3(0.0,0.3,0.4).lerp(over,up))
+	_hurrah_thing.rotation.y=facing.rotation.y
+
+func hurrahing() -> bool:
+	return _hurrah_age>=0.0
+
+## The hurrah now: x how far up the arms are (0 to 1), y the height of its hop (m), z its squash (negative stretches).
+func hurrah_pose() -> Vector3:
+	if _hurrah_age<0.0: return Vector3.ZERO
+	if _reduced_motion: return Vector3(1.0,0.0,0.0)
+	var up := smoothstep(0.0,HURRAH_RISE,_hurrah_age)*(1.0-smoothstep(_hurrah_length-HURRAH_LOWER,_hurrah_length,_hurrah_age))
+	var high := 0.0
+	var squash := 0.0
+	for hop: Array in HURRAH_HOPS:
+		# A hop with no time left to land in is not begun.
+		if float(hop[0])+float(hop[1])+HURRAH_LAND>_hurrah_length: break
+		var air := Motion.kick(_hurrah_age-float(hop[0]),float(hop[1]))
+		var share := float(hop[2])/float(HURRAH_HOPS[0][2])
+		high+=air*float(hop[2])
+		squash+=(Motion.kick(_hurrah_age-float(hop[0])+0.08,0.1)*0.1-air*0.05+Motion.kick(_hurrah_age-float(hop[0])-float(hop[1]),HURRAH_LAND)*0.12)*share
+	return Vector3(up,high,squash)
+
+## Both arms at `up`, in the look its body has on; none once they are down.
+func _apply_arms(up: float) -> void:
+	if _arms.is_empty():
+		for side: String in ["LeftArm","RightArm"]:
+			var arm := _part(Meshes.arm(),torso.material_override,Vector3.ZERO,upper_body)
+			arm.name=side
+			_arms.append(arm)
+	for index in range(2):
+		var arm := _arms[index]
+		arm.visible=up>0.01 and torso.visible
+		if not arm.visible: continue
+		var out := Vector3(-1.0 if index==0 else 1.0,1.0,1.0)
+		var shoulder := ARM_SHOULDER*out
+		var along := ARM_FROM.lerp(ARM_UP,up)*out-shoulder
+		var way := along.normalized()
+		var across := way.cross(Vector3.BACK).normalized()
+		# The mesh reaches one ARM_LENGTH up from its shoulder.
+		arm.transform=Transform3D(Basis(across,way*(along.length()/Meshes.ARM_LENGTH),across.cross(way)),shoulder)
+		arm.material_override=torso.material_override
+
 ## A ride's seated tuck (`sit` 0 to 1: the body drops and the feet come
 ## forward) and its lean (radians, in the facing pivot: +x leans forward).
 func set_ride_pose(sit: float, lean: Vector3) -> void:
@@ -1045,7 +1156,7 @@ func carry_anchor_position() -> Vector3:
 	var wobble := Vector3.ZERO
 	if carrying_seed and not _reduced_motion:
 		wobble=Vector3(sin(stride_phase+expression_phase)*0.022*motion_blend+sin(_expression_time*1.8+expression_phase)*0.004*_idle_blend,0,cos(stride_phase+expression_phase)*0.012*motion_blend)
-	return facing.transform*(upper_body.transform*(Vector3(0,carry_height(carried_radius)+_seed_lift,0)+wobble))+Vector3(0,seed_hop,0)
+	return facing.transform*(upper_body.transform*(Vector3(0,carry_height(carried_radius)+_seed_lift+hurrah_pose().x*HURRAH_REACH,0)+wobble))+Vector3(0,seed_hop,0)
 
 ## How high a carried seed or lens of `radius` sits over the upper body's
 ## origin. The wider Lighthouse lens also clears the sprout beside the head.
