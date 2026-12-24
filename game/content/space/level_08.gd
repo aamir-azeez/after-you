@@ -114,7 +114,7 @@ const PROPS := {
 		["08_snail", 86, 72, -62, 1.0], ["08_snail", 176, 78, -92, 1.15, {"color": "7fb0c9"}], ["08_snail", 262, 70, -115, 0.9, {"color": "e3b04f"}],
 		["moon_tree", 42, 190, 0, 0.95], ["08_flour", 60, 330, 20, 1.0], ["08_flour", 122, 380, -25, 0.8], ["08_jug", 52, 400, 150, 0.9], ["08_stack", 470, 52, 0, 1.0],
 		["08_flag", 556, 60, 0, 1.0], ["08_flag", 556, 404, 0, 1.0, {"color": "6f9fd0"}], ["08_butter", 410, 96, 20, 1.0], ["08_butter", 392, 398, -30, 1.1], ["08_butter", 478, 372, 15, 0.8],
-		["star_flowers", 250, 416, 0, 1.0], ["star_flowers", 400, 46, 0, 0.9], ["tuft", 220, 400, 0, 1.0], ["tuft", 510, 410, 0, 1.0], ["shrooms", 336, 398, 0, 0.7]],
+		["star_flowers", 300, 416, 0, 1.0], ["star_flowers", 400, 46, 0, 0.9], ["tuft", 220, 400, 0, 1.0], ["tuft", 510, 410, 0, 1.0], ["shrooms", 226, 372, 0, 0.7]],
 	"bank": [["08_flag", 920, 4, 0, 1.0], ["08_flag", 1196, 400, 0, 1.0, {"color": "e3b04f"}], ["08_snail", 1110, 354, 112, 1.0, {"color": "7fae6a"}], ["08_snail", 1030, 360, 80, 0.9], ["08_stack", 1212, 268, 30, 0.85],
 		["08_butter", 990, 118, -20, 1.0], ["08_butter", 1180, 330, 40, 0.9], ["08_dash", 955, 262, -8, 1.0], ["08_dash", 960, 150, 6, 1.0], ["08_dash", 1185, 110, 0, 1.0],
 		["moss_puff", 1020, 14, 0, 0.8], ["star_flowers", 1140, 8, 0, 1.0], ["star_flowers", 890, 300, 0, 0.8], ["tuft", 940, 404, 0, 1.0], ["tuft", 1232, 180, 0, 0.9]],
@@ -133,7 +133,7 @@ const PROPS := {
 ## The ropes the crowd stands behind, along each hill's far edge: [its middle x, z].
 const ROPES := {"moss": [182, 22], "wing": [1650, -284], "shoulder": [2330, -324], "tail": [3630, -284]}
 ## Still on lap one.
-const TORTOISE := {"catch": ["moss", 340, 330], "over-her-back": ["wing", 1580, 60]}
+const TORTOISE := {"catch": ["moss", 340, 330], "over-her-back": ["wing", 1690, 60]}
 
 static func _props(stage: String) -> Array:
 	var found: Array = []
@@ -149,7 +149,7 @@ static func _props(stage: String) -> Array:
 static var DATA := Kit.dressing({
 	"goal": "08_finish", "look": "moon_dawn", "ground": {"*": "moon_moss"},
 	"far": {"leave_out": ["moon_crater"], "landmark": {"model": Race.MODEL, "parts": ["pancake"], "colors": {"batter": "f6dda6", "golden": "dc9a45", "brown": "b9702c"},
-		"at": [0.52, 0.2], "size": 0.028, "lands": true, "haze": 0.2, "tilt": [62, 0, 14], "spin": 7.0, "stages": {"over-her-back": {"parts": ["pancake_bitten"], "at": [0.46, 0.2], "size": 0.046, "haze": 0.08}}}},
+		"at": [0.5, 0.16], "size": 0.058, "lands": true, "haze": 0.2, "tilt": [62, 0, 14], "spin": 7.0, "stages": {"over-her-back": {"parts": ["pancake_bitten"], "at": [0.42, 0.14], "size": 0.088, "haze": 0.06}}}},
 	"space": {"drift": [
 		{"props": [{"kind": "cloud", "at": [0, 0], "size": 2.2}], "at": [7.4, -1.6, 1.0], "turn": 0.0, "bob": 0.1},
 		{"props": [{"kind": "cloud", "at": [0, 0], "size": 1.8}], "at": [13.6, -0.9, 0.6], "turn": 0.0, "bob": 0.12},

@@ -40,6 +40,12 @@ func show_stage(stage: Dictionary) -> void:
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
+## Every crossing at its own height: the shared deck builder lays each at the ground.
+func _build_bridge(definition: Dictionary) -> void:
+	var before := terrain.get_child_count()
+	super._build_bridge(definition)
+	for index in range(before, terrain.get_child_count()): (terrain.get_child(index) as Node3D).position.y += float(definition.get("height_cm", 0)) / 100.0
+
 ## Props that give stay out of the folded scenery, and so does all that drifts.
 const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*"]
 
