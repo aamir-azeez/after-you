@@ -15,7 +15,7 @@ const BELOW := [-1.3, -5.6, -2.15]
 const S := 1.4
 ## The can over her head, and the chain that hangs from it to the pips.
 const HIGH := [-1.3, 5.2, -3.1]
-const CHAIN := [-1.3, 2.75, -0.55]
+const CHAIN := [-1.3, 3.05, 0.5]
 const MUD := "8a5f43"
 
 const DATA := {
@@ -35,8 +35,8 @@ const DATA := {
 		"clean_paw_l": {"shape": "model", "model": MODEL, "part": "dog_paw_l", "colors": WASHED, "scale": S, "at": HER, "shown": false},
 		"clean_paw_r": {"shape": "model", "model": MODEL, "part": "dog_paw_r", "colors": WASHED, "scale": S, "at": HER, "shown": false},
 		"can": {"shape": "model", "model": MODEL, "part": "can", "colors": CAN, "scale": 2.0, "at": [HIGH[0], 9.5, HIGH[2]]},
-		"chain": {"shape": "cylinder", "size": [0.035, 3.1], "color": "aab6c2", "at": [CHAIN[0], 7.0, CHAIN[2]]},
-		"ring": {"shape": "sphere", "size": [0.12, 0.24], "color": "f2b84e", "at": [CHAIN[0], 5.4, CHAIN[2]], "ride": "chain"},
+		"chain": {"shape": "cylinder", "size": [0.035, 3.7], "color": "aab6c2", "at": [CHAIN[0], 7.0, CHAIN[2]]},
+		"ring": {"shape": "sphere", "size": [0.12, 0.24], "color": "f2b84e", "at": [CHAIN[0], 5.1, CHAIN[2]], "ride": "chain"},
 		"pour": {"shape": "model", "model": MODEL, "part": "pour", "colors": CAN, "scale": 3.4, "at": [-1.3, 5.0, -1.9], "shown": false},
 		"crown": {"shape": "model", "model": MODEL, "part": "splash", "colors": CAN, "scale": 2.4, "at": [-1.3, 2.5, -2.0], "shown": false},
 		"suds": {"shape": "cloud", "size": [0.5], "count": 12, "spread": [1.1, 0.5, 0.5], "color": "fffaf6", "alpha": 0.0, "at": [-1.3, 2.3, -1.8]},
@@ -44,8 +44,8 @@ const DATA := {
 		"duck": {"shape": "model", "model": MODEL, "part": "duck", "colors": THINGS, "scale": 1.1, "at": [-1.1, 1.4, -2.0], "shown": false},
 		"hat_a": {"shape": "model", "model": MODEL, "part": "blob", "colors": THINGS, "scale": 0.42, "at": [0, 1, 0], "shown": false},
 		"hat_b": {"shape": "model", "model": MODEL, "part": "blob", "colors": THINGS, "scale": 0.36, "at": [0, 1, 0], "shown": false},
-		"splat_a": {"shape": "model", "model": MODEL, "part": "puddle", "colors": {"mud": MUD, "mud_dark": "704a33"}, "scale": 0.8, "at": [-0.9, 0.0, 0.35], "shown": false},
-		"splat_b": {"shape": "model", "model": MODEL, "part": "puddle", "colors": {"mud": MUD, "mud_dark": "704a33"}, "scale": 0.5, "at": [0.9, 0.0, 0.55], "rot": [0, 70, 0], "shown": false},
+		"splat_a": {"shape": "model", "model": MODEL, "part": "puddle", "colors": {"mud": MUD, "mud_dark": "704a33"}, "scale": 0.8, "at": [-1.6, 0.0, 0.75], "shown": false},
+		"splat_b": {"shape": "model", "model": MODEL, "part": "puddle", "colors": {"mud": MUD, "mud_dark": "704a33"}, "scale": 0.5, "at": [-0.7, 0.0, 0.85], "rot": [0, 70, 0], "shown": false},
 		# What flies at the screen: from her, out along the way the camera looks from.
 		"b1": {"shape": "model", "model": MODEL, "part": "blob", "colors": THINGS, "scale": 0.3, "at": [-1.3, 1.6, -1.2], "shown": false},
 		"b2": {"shape": "model", "model": MODEL, "part": "blob", "colors": SUDS, "scale": 0.3, "at": [-1.7, 1.9, -1.2], "shown": false},
@@ -109,8 +109,6 @@ const DATA := {
 		{"do": "wait", "time": 0.4},
 		# The shake: slow, then not.
 		{"do": "prop", "id": "dog", "sway": {"amp": 13, "rate": 2.6, "for": 2.7, "peak": 0.85}},
-		{"do": "prop", "id": "ear_l", "sway": {"amp": 34, "rate": 2.6, "for": 2.7, "peak": 0.85}},
-		{"do": "prop", "id": "ear_r", "sway": {"amp": 34, "rate": 2.6, "for": 2.7, "peak": 0.85}},
 		{"do": "sound", "cue": "slosh"},
 		{"do": "wait", "time": 1.2},
 		{"do": "shake", "amount": 1.2, "for": 0.5, "hold": 0.6},
@@ -154,7 +152,7 @@ const DATA := {
 		{"do": "wait", "time": 0.7},
 		# The bone, at their feet. And there is where the duck went.
 		{"do": "prop", "id": "bone", "show": true},
-		{"do": "prop", "id": "bone", "to": [-1.3, 0.0, 0.25], "time": 0.7, "arc": 0.5, "ease": "bounce"},
+		{"do": "prop", "id": "bone", "to": [-1.3, 0.0, 1.25], "time": 0.7, "arc": 0.5, "ease": "bounce"},
 		{"do": "wait", "time": 0.5},
 		{"do": "sound", "cue": "ending_latch"},
 		{"do": "pose", "who": "carrier", "face": "joy", "for": 1.4, "hop": 0.4, "cheer": true},
