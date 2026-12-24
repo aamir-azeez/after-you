@@ -98,6 +98,7 @@ func _run() -> void:
 	_actors(setup)
 	_hurrah(setup)
 	_in_play()
+	_lick(setup)
 	_every_look()
 	_talks(setup)
 	await _flows(setup)
@@ -124,7 +125,7 @@ func _refusals() -> void:
 	for steps: Array in [
 		[{"do": "actor", "id": "book", "to": [0, 0, 0]}], [{"do": "actor", "id": "nobody"}], [{"do": "actor", "id": "elder", "gait": "swim"}],
 		[{"do": "actor", "id": "elder", "path": [[0, 0]]}], [{"do": "actor", "id": "elder", "speed": 0}], [{"do": "actor", "id": "elder", "toward": "door"}],
-		[{"do": "hurrah"}], [{"do": "hurrah", "who": "elder"}], [{"do": "hurrah", "who": "both", "item": "book"}], [{"do": "hurrah", "who": "other", "item": "hat"}],
+		[{"do": "hurrah"}], [{"do": "lick"}], [{"do": "lick", "who": "both"}], [{"do": "hurrah", "who": "elder"}], [{"do": "hurrah", "who": "both", "item": "book"}], [{"do": "hurrah", "who": "other", "item": "hat"}],
 		[{"do": "talk"}], [{"do": "prop", "id": "book", "follow": "nobody"}],
 	]: _check(not EndingScene.check(_data(steps + [{"do": "wait", "time": 1.0}])).is_empty(), "Refused: %s" % str(steps[0]))
 	_check(not EndingScene.check(_data([{"do": "wait", "time": 1.0}], {"props": {"a": {"shape": "actor", "character": "nobody"}}})).is_empty(), "A character needs its model")
@@ -279,6 +280,30 @@ func _hurrah(setup: Dictionary) -> void:
 	_play_to(player, 0.3)
 	_check(pip.hurrah_pose() == Vector3(1, 0, 0) and is_zero_approx(pip.facing.position.y), "Reduce motion holds it up and stays on the ground")
 	_done(setup, player)
+
+## A lick: the tongue is out only in the middle of it, on a scene's clock and in play alike, and Reduce motion keeps the pip upright.
+func _lick(setup: Dictionary) -> void:
+	var pip: Node3D = setup.world.actors.p1
+	var player := _player(setup, {"cast": CAST, "bars": false, "props": PROPS, "steps": [{"do": "lick", "who": "other"}, {"do": "wait", "time": 1.5}]})
+	_check(pip._tongue == null, "No tongue before the first lick")
+	_play_to(player, 0.45)
+	_check(pip._tongue.visible and pip._tongue.scale.z > 0.95 and pip.lick_pose().x > 0.95 and setup.world.actors.p0._tongue == null, "The one asked has its tongue out")
+	_play_to(player, 1.1)
+	_check(not pip._tongue.visible and pip.lick_pose() == Vector3.ZERO, "And away again")
+	_done(setup, player)
+	for reduced: bool in [false, true]:
+		var own: Node3D = Spirit.new()
+		root.add_child(own)
+		own.play_lick()
+		for frame: int in range(27): own.advance_motion(Vector3.ZERO, 1.0 / 60.0, reduced)
+		_check(own._tongue.visible and (own.upper_body.rotation.x > 0.15) != reduced, "In play it licks alike, upright with Reduce motion (%s)" % reduced)
+		for frame: int in range(40): own.advance_motion(Vector3.ZERO, 1.0 / 60.0, reduced)
+		_check(not own._tongue.visible, "It is over by itself")
+		own.play_lick()
+		own.advance_motion(Vector3.ZERO, 0.4, reduced)
+		own.reset_motion()
+		_check(not own._tongue.visible, "A reset puts the tongue away")
+		own.queue_free()
 
 ## In play the pip's own clock runs it, the same shape at every frame rate; the event of a back item starts it.
 func _in_play() -> void:
