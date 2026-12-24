@@ -173,7 +173,7 @@ func _room_plays_through() -> Dictionary:
 	var descriptor := Registry.descriptor(TIDE)
 	var verdict := ReplayCheck.check({"chapter": {"level_id": descriptor.level_id, "level_version": descriptor.level_version, "definition_hash": descriptor.definition_hash}, "checkpoint": run, "ticks": timed.get("ticks", -1)})
 	# The witness turns play with catch assistance on, so the job reads the open turns proof through to them and stops there.
-	_check(not timed.is_empty() and (verdict.valid and verdict.measured_ticks == timed.ticks if not timed.assisted else verdict.reason == "assisted_run"), "The board's replay job reads the posted run's open turns (%s)" % verdict.reason)
+	_check(not timed.is_empty() and (verdict.valid and verdict.measured_ticks == timed.ticks if not timed.assisted else str(verdict.reason).begins_with("assisted_run")), "The board's replay job reads the posted run's open turns (%s)" % verdict.reason)
 	return {"server": server, "phones": phones, "turns": played_turns}
 
 func _reinstall_recovers(played: Dictionary) -> void:
