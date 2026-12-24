@@ -7,6 +7,7 @@ extends RefCounted
 ##   ["tap"]                              the action button (pick up, put down, throw, pull)
 ##   ["wait", ticks]                      30 a second
 ##   ["before_end", ticks]                waits until that long before the turn played back is over
+##   ["until_held"]                       waits until it holds something (a catch)
 ##   ["until_height", cm]                 waits until it stands that high (a ride)
 ## Used by the witness (tests/chapter_witness.gd), the checks and the capture rig.
 const LowGravity = preload("res://core/physical/low_gravity.gd")
@@ -50,6 +51,11 @@ static func steps(on: RefCounted, list: Array) -> String:
 					if int(LowGravity.actual(on, on.active_slot).y) >= int(step[1]) or on.finished: break
 					play.idle(1)
 				if not on.finished and int(LowGravity.actual(on, on.active_slot).y) < int(step[1]): problem = "never got that high"
+			"until_held":
+				for _tick in range(900):
+					if on.holds_item(on.active_slot) or on.finished: break
+					play.idle(1)
+				if not on.finished and not on.holds_item(on.active_slot): problem = "never caught it"
 			_: problem = "is no step"
 		if not problem.is_empty(): return "step %d %s %s, at %s on '%s'" % [index + 1, JSON.stringify(step), problem, LowGravity.actual(on, on.active_slot), play.me().surface_id]
 	return ""

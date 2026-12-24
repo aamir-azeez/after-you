@@ -1,0 +1,41 @@
+extends SceneTree
+## Scratch: every step of space-08's ROUTE, with where all stands.
+const Play = preload("res://tests/space/play.gd")
+const Space = preload("res://content/space/levels.gd")
+const Low = preload("res://core/physical/low_gravity.gd")
+const Registry = preload("res://services/chapter_registry.gd")
+const KEY := "space-08@1"
+func _initialize() -> void: _run.call_deferred()
+func _run() -> void:
+	var level := Registry.definition(KEY)
+	var begin := Registry.initial_checkpoint(KEY)
+	for spot: Dictionary in level.item_spots: print("SPOT %s %s %s" % [spot.id, spot.position_cm, spot.surface_id])
+	for stage: Dictionary in level.stages:
+		var made: Array = []
+		var turns: Array = Space.route(KEY).get(stage.id, {}).get("turns", [])
+		for index in range(turns.size()):
+			var sim: RefCounted = Play.turn(KEY, str(stage.id), made, begin.duplicate(true)).sim
+			print("== %s turn %d, prior %s, error %s" % [stage.id, index + 1, sim._prior.get("duration_ticks", 0), sim.error])
+			for step: Array in turns[index]:
+				var problem := Play.steps(sim, [step])
+				_say(sim, JSON.stringify(step), problem)
+			for _tick in range(3000):
+				if sim.finished or (index < turns.size() - 1 and (index == 0 or sim.can_pass())): break
+				sim.step({})
+			_say(sim, "END finished %s complete %s commit %s %s" % [sim.finished, sim.complete, sim.can_commit(), sim.commit_reason()], "")
+			if index > 0 and sim.can_pass(): sim.pass_turn()
+			made.append(sim.export_recording())
+		var last: RefCounted = null
+		if made.size() > 1:
+			var derived: Dictionary = Registry.simulation_script(KEY).derive_checkpoint(level, JSON.parse_string(JSON.stringify(begin)), JSON.parse_string(JSON.stringify(made[0])), JSON.parse_string(JSON.stringify(made[-1])), made.slice(1, made.size() - 1).map(func(t: Dictionary) -> Dictionary: return JSON.parse_string(JSON.stringify(t))))
+			print("CHECKPOINT %s %s" % [derived.valid, derived.get("error", "")])
+			if not derived.valid: break
+			begin = derived.checkpoint
+	print("SPACE TRACE: done")
+	quit(1)
+func _say(sim: RefCounted, what: String, problem: String) -> void:
+	var a := Low.actual(sim, "p0")
+	var b := Low.actual(sim, "p1")
+	var item: Dictionary = sim._mechanisms.items.get("egg", {})
+	var open: Array = sim._routes.keys().filter(func(id: Variant) -> bool: return bool(sim._routes[id]))
+	print("%5d %-42s %s | p0 %s %s | p1 %s %s | egg %s%s (%s,%s) | %s" % [sim.tick, what.left(80), "!! " + problem if not problem.is_empty() else "", a, sim._players.p0.surface_id, b, sim._players.p1.surface_id, item.get("holder", ""), item.get("spot", ""), item.get("x"), item.get("z"), open])

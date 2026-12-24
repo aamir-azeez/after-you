@@ -93,6 +93,8 @@ static func skips(sim: RefCounted, boosts: Array) -> Array[String]:
 	var found: Array[String] = []
 	var goal := str(sim.stage.goal.surface_id)
 	var goes: Array = []
+	# A goal that waits for an item is no finish without it, and full hands don't jump: quickest() is that check.
+	var waits := "item_id" in JSON.stringify(sim.stage.get("goal_policy", {}).get("when", {}))
 	for slot: String in ["p0", "p1"]:
 		var start := str(sim._players[slot].surface_id)
 		for boost: bool in [false, true]:
@@ -111,7 +113,7 @@ static func skips(sim: RefCounted, boosts: Array) -> Array[String]:
 			if not boost and really.surfaces.has(goal): goes.append(slot)
 			for id: String in suspects:
 				if suspects[id].all(func(end: String) -> bool: return really.surfaces.has(end)): found.append("%s%s gets to both ends of %s by jumping while it is shut" % [slot, ", off its friend's head," if boost else " alone", id])
-	if goes.size() == 2: found.append("both pips jump to the goal alone, with nothing opened")
+	if goes.size() == 2 and not waits: found.append("both pips jump to the goal alone, with nothing opened")
 	return found
 
 static func _cell(player: Dictionary, grid: int) -> String:
@@ -137,5 +139,40 @@ static func _play(sim: RefCounted, slot: String, from: Dictionary, way: Vector2i
 			sim._drowned = {}
 			return {}
 		if sim._players[slot].has("air"): continue
+		_took = tick + 1
 		if jump or tick >= 7: break
 	return sim._players[slot]
+
+static var _took := 0
+
+## The fewest ticks in which `slot`'s pip gets from where it stands to within `near` cm of `to`, on floor `floor_id`, over the
+## real flights; -1 when that takes over `limit`. A thrown item in the air longer than this can be caught by its own thrower.
+static func quickest(sim: RefCounted, slot: String, to: Vector2, floor_id: String, near: int, limit: int, grid: int = 40) -> int:
+	var first: Dictionary = sim._players[slot].duplicate(true)
+	var waiting: Dictionary = {0: [first]}
+	var seen: Dictionary = {}
+	var best := -1
+	for ticks in range(limit + 1):
+		for from: Dictionary in waiting.get(ticks, []):
+			if best >= 0: break
+			if str(from.surface_id) == floor_id and Vector2(from.x, from.z).distance_to(to) <= near:
+				best = ticks
+				break
+			var cell := _cell(from, grid)
+			if seen.has(cell): continue
+			seen[cell] = true
+			var straight := roundi(rad_to_deg((to - Vector2(from.x, from.z)).angle()))
+			for turn: int in [0, 15, -15, 30, -30, 50, -50, 75, -75, 110, -110, 180]:
+				var way := Vector2i((Vector2.from_angle(deg_to_rad(straight + turn)) * 100.0).round())
+				for jump: bool in [false, true]:
+					var end := _play(sim, slot, from, way, [1, 1, 1], jump)
+					if end.is_empty(): continue
+					var at := ticks + _took
+					if at + int((Vector2(end.x, end.z).distance_to(to) - near) / 8.0) > limit: continue
+					if not waiting.has(at): waiting[at] = []
+					waiting[at].append(end)
+		waiting.erase(ticks)
+		if best >= 0: break
+	sim._players[slot] = first
+	sim.finished = false
+	return best
