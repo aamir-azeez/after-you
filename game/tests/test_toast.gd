@@ -469,7 +469,7 @@ func _turns() -> void:
 	toast.say("You are offline")
 	_check(toast.text == "You are offline" and toast.showing(), "A refused tap shows its reason at once")
 	toast.say("Still updating")
-	_check(toast.text == "Still updating" and toast.waiting_lines().map(func(e: Dictionary) -> String: return e.text) == ["First news", "Second news"], "A newer reason replaces it; the news keeps its order")
+	_check(toast.text == "Still updating" and toast.waiting_lines().map(func(e: Dictionary) -> String: return e.text) == ["You are offline", "First news", "Second news"], "A newer reason shows; the unread one and the news wait")
 	toast.dismiss()
 	_pause_out()
 	_check(bar.on_spot(), "With nothing else the bar is back")

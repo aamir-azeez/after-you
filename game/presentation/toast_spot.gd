@@ -119,6 +119,9 @@ static func _enter(card: Control) -> Dictionary:
 
 ## `ticket` takes the turn or the place in the queue of `card`, which it replaces.
 static func swap(card: Control, ticket: Dictionary) -> void:
+	if not is_instance_valid(card):
+		ask(ticket)
+		return
 	var screen := _of(card)
 	if holds(card):
 		_enter(ticket.card)
@@ -132,6 +135,7 @@ static func swap(card: Control, ticket: Dictionary) -> void:
 	ask(ticket)
 
 static func holds(card: Control) -> bool:
+	if not is_instance_valid(card): return false
 	var now: Dictionary = _of(card).now
 	return not now.is_empty() and is_same(now.card, card)
 
@@ -145,6 +149,7 @@ static func is_free(viewport: Viewport) -> bool:
 
 ## The tickets `card` has waiting, the next one first.
 static func waiting(card: Control) -> Array[Dictionary]:
+	if not is_instance_valid(card): return []
 	return _of(card).queue.filter(func(ticket: Dictionary) -> bool: return is_same(ticket.card, card))
 
 static func unqueue(ticket: Dictionary) -> void:
@@ -163,6 +168,7 @@ static func done(card: Control) -> void:
 
 ## The card no longer wants the spot, now or later.
 static func forget(card: Control) -> void:
+	if not is_instance_valid(card): return
 	var queue: Array = _of(card).queue
 	for index: int in range(queue.size() - 1, -1, -1):
 		if is_same(queue[index].card, card): queue.remove_at(index)
