@@ -10,9 +10,11 @@ extends SceneTree
 ## - Add friend and Block send once however fast they are tapped, and Block asks first;
 ## - the capability: profiles_supported reads `profiles_version` 1, and the request headers carry the outfit
 ##   field on the friends list only.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ProfileClient = preload("res://services/profile_client.gd")
 const ProfilePage = preload("res://presentation/profile_page.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const HiddenNames = preload("res://services/hidden_names.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Catalog = preload("res://services/cosmetic_catalog.gd")
 const RoomsApi = preload("res://services/rooms_api.gd")
@@ -291,7 +293,7 @@ func _pages() -> void:
 	_check(page.find_child("ProfileEmpty_body", true, false) != null and page.find_child("WardrobeCard_daisy", true, false) != null and page.find_child("WardrobeCard_tide", true, false) == null, "A slot with nothing worn still has its place")
 	var closed := [0]
 	page.closed.connect(func() -> void: closed[0] += 1)
-	page.go_back()
+	BackLayers.close_top(page.get_parent())
 	await _settle()
 	_check(closed[0] == 1, "Back closes the page")
 	# No level yet, no Pollen figure sent: the badge and the tiles go.
@@ -318,6 +320,21 @@ func _pages() -> void:
 		made.report_player = func() -> void: pass)
 	await _settle()
 	_check(_text(friend, "ProfileName") == "Sunny", "A friend shows under the name the player gave them")
+	# A name reported from the open page goes quiet on it at once; your own page never changes.
+	HiddenNames.reset("user://test-hidden-names-profile.json")
+	HiddenNames.hide("Finn")
+	friend.refresh_name()
+	_check(_text(friend, "ProfileName") == PlayerCopy.PROFILE_NAME_FALLBACK and friend.shown_name().is_empty(), "A reported name is not shown: %s" % _text(friend, "ProfileName"))
+	var own_page := _page(_client(), "me", keys)
+	await _settle()
+	var own_name := _text(own_page, "ProfileName")
+	HiddenNames.hide(own_name)
+	own_page.refresh_name()
+	_check(not own_name.is_empty() and own_name != PlayerCopy.PROFILE_NAME_FALLBACK and _text(own_page, "ProfileName") == own_name, "Your own name stays: %s" % own_name)
+	own_page.close()
+	HiddenNames.clear()
+	HiddenNames.reset()
+	friend.refresh_name()
 	for tile: String in ["Time", "Duels", "Won", "FullJourney"]:
 		_check(friend.find_child("ProfileStat_" + tile, true, false) != null, "Someone else's page has the %s tile" % tile)
 	for tile: String in ["Games", "Solo", "Pollen", "Fruits"]:

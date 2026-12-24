@@ -11,6 +11,7 @@ var failures := 0
 func _initialize() -> void: _run.call_deferred()
 
 func _run() -> void:
+	Registry.new_runs_bonk = true # A level of now, not a recorded one (tests/recorded_rules.gd).
 	for key: String in Levels.wanted(): await _level(key)
 	print("SPACE TAPS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

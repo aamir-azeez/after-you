@@ -81,6 +81,8 @@ var _typed: RefCounted
 var _toast: Callable
 var _answered := false
 var _done := false
+## The answer is on its way: Continue waits, whatever the wheel does (a member, since a lambda only copies a local).
+var _sending := false
 
 ## Opens the question over `parent`. `typed` is the TypedChat service; `toast` shows a line (Callable(String)).
 func ask(parent: Control, typed: RefCounted, toast: Callable, opener: Control = null) -> bool:
@@ -122,14 +124,13 @@ func _question(parent: Control, opener: Control) -> void:
 		if not _answered: _finish({"answered": false})
 	modal.tree_exiting.connect(settle)
 	later.pressed.connect(func() -> void: modal.close())
-	var sending := false
-	wheel.changed.connect(func(_year: int) -> void: go.disabled = sending)
+	wheel.changed.connect(func(_year: int) -> void: go.disabled = _sending)
 	go.pressed.connect(func() -> void:
 		if go.disabled or not wheel.picked: return
-		sending = true
+		_sending = true
 		go.disabled = true
 		var reply: Dictionary = await _typed.answer_age(wheel.year)
-		sending = false
+		_sending = false
 		if not is_instance_valid(go): return
 		go.disabled = false
 		if not reply.get("ok", false):
