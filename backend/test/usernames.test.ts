@@ -253,6 +253,17 @@ describe("a hidden player's two names", () => {
     return a;
   };
 
+  it("keeps the reports on the name others see through a change of the other one", async () => {
+    const a = await create();
+    expect((await save(a, "plain.one", "Badword")).status).toBe(200);
+    const reportedAt = Date.now();
+    await new Promise(resolve => setTimeout(resolve, 5));
+    expect((await save(a, "plain.two", "Badword")).status).toBe(200);
+    // The second reporter lands after the rename; the reports date from before it.
+    expect((await env.PLAYERS.getByName(a.player_id).hideName(a.player_id, reportedAt)).ok).toBe(true);
+    expect((await identityOf(a)).name_hidden).toBe(true);
+  });
+
   it("stays hidden through a change of capitals", async () => {
     const a = await hide("first.one", "Badword");
     expect((await save(a, "second.one", "badWord")).status).toBe(200);

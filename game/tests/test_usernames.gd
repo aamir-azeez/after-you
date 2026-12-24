@@ -16,8 +16,7 @@ extends SceneTree
 ##   when the player turns out to have one;
 ## - the names page (a server that takes a display name too): the username fills from the name until the player
 ##   writes in it, both are saved in one request and two taps send one, each refusal goes under its own field,
-##   a lost answer is safe to send again, a card left mid-save still keeps the names, and ask_names and the one
-##   Home offer;
+##   a lost answer is safe to send again, a card left mid-save still keeps the names, and the one Home offer;
 ## - the gate before a first online play (require_username): through at once with a username or with usernames
 ##   off, else the card, a toast when it closes without a name, true once a name is saved.
 const Usernames = preload("res://services/usernames.gd")
@@ -390,7 +389,7 @@ func _names_page() -> void:
 	store.set_usernames(BASE, ME, true)
 	store.set_two_names(BASE, ME, true)
 	var result := {"answer": null}
-	(func() -> void: result.answer = await flow.ask_names(page)).call()
+	(func() -> void: result.answer = await flow.require_username(page)).call()
 	await _frames(5)
 	var modal: Control = page.find_child("DisplayNameModal", true, false)
 	var prompt: Node = modal.find_child("DisplayNamePrompt", true, false)
@@ -428,7 +427,10 @@ func _names_page() -> void:
 	store.set_username(BASE, ME, "ana.new")
 	_check(store.own_name(BASE, ME) == "Ana June", "A new username never writes over a name of its own")
 	sent.clear()
-	_check(await flow.ask_names(page) and page.find_child("DisplayNameModal", true, false) == null, "With both names there is nothing to ask")
+	store._scope(BASE, ME).names_asked = false
+	host.mode = "home"
+	flow.home_offer()
+	_check(store.names_asked(BASE, ME) and page.find_child("DisplayNameModal", true, false) == null, "With both names there is nothing to ask, and Home stops looking")
 
 	# Changing one who has both: the username never follows the name.
 	server.username = "ana.new"
@@ -446,7 +448,7 @@ func _names_page() -> void:
 	await _frames(5)
 	_check(store.own_name(BASE, ME) == "Bo", "Left while saving: the answer is still kept")
 
-	# Home offers it once to a player still missing a name, and ask_names says false when closed.
+	# Home offers it once to a player still missing a name.
 	store.set_username(BASE, ME, "")
 	server.username = null
 	server.display_name = null
@@ -467,12 +469,6 @@ func _names_page() -> void:
 	await _frames(3)
 	flow.home_offer()
 	_check(not flow.prompt_open(), "Once only")
-	result.answer = null
-	(func() -> void: result.answer = await flow.ask_names(page)).call()
-	await _frames(5)
-	page.find_child("DisplayNameModal", true, false).close()
-	await _frames(3)
-	_check(result.answer == false, "Closed with no names: false")
 	store._scope(BASE, ME).names_asked = false
 	result.answer = null
 	(func() -> void: result.answer = await flow.require_username(page)).call()
@@ -480,9 +476,11 @@ func _names_page() -> void:
 	page.find_child("DisplayNameModal", true, false).close()
 	await _frames(3)
 	flow.home_offer()
-	_check(store.names_asked(BASE, ME) and not flow.prompt_open(), "Closed at the online gate: Home does not offer it again")
+	_check(result.answer == false and store.names_asked(BASE, ME) and not flow.prompt_open(), "Closed at the online gate: false, and Home does not offer it again")
 	store.set_two_names(BASE, ME, false)
-	_check(not await flow.ask_names(page) and not flow.prompt_open(), "A server that takes one name is not asked here")
+	store._scope(BASE, ME).names_asked = false
+	flow.home_offer()
+	_check(not flow.prompt_open(), "A server that takes one name is not offered the names page")
 	host.queue_free()
 	DisplayNames.use_shared(null)
 	await _frames(2)

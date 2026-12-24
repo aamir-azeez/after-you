@@ -107,13 +107,18 @@ export const MAX_HIDDEN_NAMES = 20;
 type NameFields = DisplayNameFields & { username?: string };
 /** The lowercase names a player goes by: the username, and the display name when it differs. */
 const nameKeys = (fields: NameFields): string[] => [...new Set([fields.username, fields.display_name].filter(name => name !== undefined).map(name => name.toLowerCase()))];
-/** After any change of name or username, with the fields as they were `before`: hides a name that was hidden earlier, and starts judging a new one from `now`. */
+/** The name other players see, lowercase: the display name, or the username without one. */
+const seenName = (fields: NameFields): string | undefined => (fields.display_name ?? fields.username)?.toLowerCase();
+/**
+ * After any change of name or username, with the fields as they were `before`: hides a name that was hidden earlier, and
+ * starts judging from `now` when the name others see changes. A change of the other name leaves its reports counting.
+ */
 export function judgeName(before: NameFields, fields: NameFields, now: number): void {
-  const left = nameKeys(before), held = nameKeys(fields), fresh = held.find(key => !left.includes(key));
+  const left = nameKeys(before), held = nameKeys(fields), seen = seenName(fields);
   // Recorded once per hide, at its first change: a name taken while the other one still holds the hide was never reported.
   if (before.name_hidden === true && !left.some(key => fields.hidden_names?.includes(key))) fields.hidden_names = [...(fields.hidden_names ?? []), ...left].slice(-MAX_HIDDEN_NAMES);
   if (held.some(key => fields.hidden_names?.includes(key))) fields.name_hidden = true; else delete fields.name_hidden;
-  if (fresh !== undefined && fields.name_judged?.name !== fresh) fields.name_judged = { name: fresh, from: now };
+  if (seen !== undefined && seen !== seenName(before) && fields.name_judged?.name !== seen) fields.name_judged = { name: seen, from: now };
 }
 /** Marks the name hidden when it was reported by enough players at `reportedAt` and that is about this name. False when it is not hidden. */
 export function hideNameFields(fields: NameFields, reportedAt: number): boolean {
@@ -129,7 +134,8 @@ export function restoreNameFields(fields: NameFields, now: number): boolean {
   const held = nameKeys(fields), kept = (fields.hidden_names ?? []).filter(key => !held.includes(key));
   delete fields.name_hidden;
   if (kept.length > 0) fields.hidden_names = kept; else delete fields.hidden_names;
-  if (held.length > 0) fields.name_judged = { name: held[0], from: now };
+  const seen = seenName(fields);
+  if (seen !== undefined) fields.name_judged = { name: seen, from: now };
   return true;
 }
 /** The display name other players may be served: none while the name is hidden. */

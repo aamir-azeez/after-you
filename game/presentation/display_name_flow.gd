@@ -35,9 +35,8 @@ extends Node
 ## friend code at once (friends_flow username_changed).
 ##
 ## Where the server takes both (DisplayNames.two_names), that card is the names
-## page: a display name over the username, saved together. ask_names is its way
-## in for Pip School; Home offers it once to a player still missing one
-## (home_offer).
+## page: a display name over the username, saved together. Home offers it once
+## to a player still missing one (home_offer).
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const DisplayNameClient = preload("res://services/display_name_client.gd")
@@ -130,20 +129,6 @@ func own_name() -> String:
 func _names_missing() -> bool:
 	return two_names() and (username().is_empty() or own_name().is_empty())
 
-## The names page's one way in for a moment that asks on purpose (Pip School
-## after Elder's hello): true once this player has both names, already or saved
-## on the page now. False when the page was closed, or names can't be asked
-## here: offline, a server that takes only one, or no account. Elder then says
-## own_name().
-func ask_names(parent: Control) -> bool:
-	if not Connectivity.shared().online(): return false
-	if scope().is_empty() and (not host.has_method("_ensure_identity") or not await host._ensure_identity(Callable(), false)): return false
-	# A new account has not heard yet what the server takes.
-	if not two_names() and host.has_method("_read_capabilities_now"): await host._read_capabilities_now()
-	if not two_names(): return false
-	if _names_missing(): await _ask_and_wait(parent, false)
-	return not _names_missing()
-
 ## The names page once for a player still missing a name, only online and only while Home is free for a card
 ## (Main._home_free_for_card). Main asks every frame, so a busy Home only puts it off.
 func home_offer() -> void:
@@ -152,7 +137,11 @@ func home_offer() -> void:
 	if current.is_empty(): return
 	var names: RefCounted = DisplayNames.shared()
 	if not names.two_names(current.server, current.owner) or names.names_asked(current.server, current.owner): return
-	if not host.has_method("_home_free_for_card") or not host._home_free_for_card() or not Connectivity.shared().online() or not _names_missing(): return
+	# Nothing to ask: marked too, so Home stops looking.
+	if not _names_missing():
+		names.mark_names_asked(current.server, current.owner)
+		return
+	if not host.has_method("_home_free_for_card") or not host._home_free_for_card() or not Connectivity.shared().online(): return
 	var parent: Variant = host.get("ui")
 	if not parent is Control or not parent.is_inside_tree(): return
 	names.mark_names_asked(current.server, current.owner)
