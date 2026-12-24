@@ -24,7 +24,7 @@ func _initialize() -> void: _run.call_deferred()
 func _run() -> void:
 	Registry.new_runs_bonk = true # chapter_witness.gd keeps the recorded fixtures' rules (recorded_rules.gd).
 	var levels := _levels()
-	var numbers := OpenControls.get_script_constant_map()
+	var numbers := (OpenControls as Script).get_script_constant_map()
 	var newest := 0
 	for named: String in numbers:
 		if named.ends_with("_RULES_VERSION"): newest = maxi(newest, int(numbers[named]))
