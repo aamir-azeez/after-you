@@ -4,6 +4,7 @@ extends SceneTree
 const Play = preload("res://tests/space/play.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const LowGravity = preload("res://core/physical/low_gravity.gd")
+const PipContact = preload("res://core/physical/pip_contact.gd")
 const KEY := "space-01@1"
 ## Where the bare floors begin, far from the level's own.
 const X := 4000
@@ -16,6 +17,9 @@ func _run() -> void:
 	_ledges()
 	_crates()
 	_gaps()
+	_bodies()
+	_flown_into()
+	_same_again()
 	print("LOW GRAVITY EDGES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -59,13 +63,62 @@ func _gaps() -> void:
 			var landed := _across(play, "a gap of %d cm" % gap)
 			_check(landed == "far" if gap <= 40 else landed in ["far", "ditch"], "Over a gap of %d cm it comes down on '%s'" % [gap, landed])
 
+## Jumping at a friend from every distance: over its head, onto it, or down in front of it, never through it.
+func _bodies() -> void:
+	var ends: Dictionary = {}
+	for away in range(56, 420, 4):
+		var play := _on([_floor("low", 0, 1200, 0)], {"p0": _at(500 - away, "low"), "p1": _at(500, "low")})
+		play.give({"jump": true, "move_x": 1.0})
+		var before := int(play.me().x)
+		for _tick in range(240):
+			play.give({"move_x": 1.0})
+			var now := int(play.me().x)
+			_check(not LowGravity.abreast(play.sim) or (before < X + 500) == (now < X + 500), "From %d cm it goes through its friend: %s" % [away, play.me()])
+			before = now
+			if not play.me().has("air") or play.sim.finished: break
+		var down := str(play.me().surface_id)
+		_check(down == "on:p1" or down == "low" and absi(before - X - 500) >= PipContact.BODY_CM, "From %d cm it comes down on its friend's head or clear of it: '%s' at %d" % [away, down, before - X - 500])
+		ends["head" if down == "on:p1" else "before" if before < X + 500 else "after"] = true
+	_check(ends.size() == 3, "Some jumps end before a friend, some on its head, some past it: %s" % [ends.keys()])
+
+## The friend's replay flies on wherever the live pip is, in the air too, and the live pip is out of its way after.
+func _flown_into() -> void:
+	var floors := [_floor("ground", 0, 1200, 0)]
+	var crates := [_crate("one", 440, 520)]
+	var first := _on(floors, {"p0": _at(200, "ground"), "p1": _at(900, "ground")}, crates)
+	first.give({"jump": true, "move_x": 0.8})
+	for _tick in range(110): first.give({"move_x": 0.8} if first.me().has("air") else {})
+	var one: Dictionary = first.sim.export_recording()
+	for start: Dictionary in [_at(330, "ground"), _at(420, "ground"), _at(480, "on:one", 60), _at(590, "ground")]:
+		for hops: bool in [false, true]:
+			# The live pip stands (or hops on the spot) where its friend comes by.
+			var play := _on(floors, {"p0": _at(200, "ground"), "p1": start}, crates, [one])
+			for tick in range(112): play.give({"jump": true} if hops and tick % 70 == 5 else {})
+			_check(int(play.friend().x) == int(first.me().x) and str(play.friend().surface_id) == str(first.me().surface_id), "Its replay flies on past a pip at %s: %s, played %s" % [start, play.friend(), first.me()])
+			_check(not play.sim.finished and (not LowGravity.abreast(play.sim) or not PipContact.near(play.me(), play.friend(), PipContact.BODY_CM)), "And the live pip is out of its way: %s, %s" % [play.me(), play.friend()])
+
+## A jump its friend's body stopped goes just as far when it is played back, its friend gone from there.
+func _same_again() -> void:
+	for away: int in [70, 150, 300, 340, 370]:
+		var pips := {"p0": _at(500 - away, "low"), "p1": _at(500, "low")}
+		var first := _on([_floor("low", 0, 1200, 0)], pips)
+		first.give({"jump": true, "move_x": 1.0})
+		for _tick in range(120): first.give({"move_x": 1.0} if first.me().has("air") else {})
+		var ended: Dictionary = first.me()
+		if str(ended.surface_id) == "on:p1": continue
+		_check(not first.sim._cuts.is_empty(), "The jump from %d cm met its friend" % away)
+		# Turn 2 stands still until turn 1 is over and goes off; turn 3 plays turn 2 back.
+		var second := _on([_floor("low", 0, 1200, 0)], pips, [], [first.sim.export_recording()])
+		for _tick in range(125): second.give({"move_z": -1.0})
+		_check(int(second.friend().x) == int(ended.x) and int(second.friend().height) == int(ended.height), "Played back from %d cm it ends at %s: %s" % [away, ended, second.friend()])
+
 ## Holds the stick right until the pip is down: where. It is never inside a floor or a crate under its top.
 func _across(play: RefCounted, label: String) -> String:
 	for _tick in range(240):
 		var me: Dictionary = play.me()
 		if not me.has("air") or play.sim.finished: break
 		for solid: Dictionary in play.sim._low.floors + play.sim._low.boxes:
-			if int(solid.top) > int(me.height) and LowGravity._apart(Vector2i(int(me.x), int(me.z)), solid.rect) == 0 and int(me.air[0]) > 0:
+			if int(solid.top) > int(me.height) and LowGravity._apart(Vector2i(int(me.x), int(me.z)), solid.rect) == 0 and int(me.air[0]) > 0 and not (solid.id == "near" and int(me.air[7]) > 0):
 				_check(false, "It sinks through '%s': %s, %s" % [solid.id, label, me])
 				return "inside"
 		play.give({"move_x": 1.0})

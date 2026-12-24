@@ -11,6 +11,9 @@ extends RefCounted
 ## (Solid.top_cm, the one place a prop's height comes from), or the other pip's head. Sides are walls until the
 ## feet clear the top (a "canopy" has none: pips rise through it). So only height, distance and what moves keep a pip out: a low gate or rail stops no one.
 ##
+## Pips bonk here as on the ground (pip_contact.gd): in the air or on a prop the live pip stops at its friend's body,
+## slides down beside it and never through; only a head is stood on. The friend's replay goes on, the live pip slips aside.
+##
 ## All whole numbers and ticks, decided in the simulation (core/journey/simulation.gd calls move() and
 ## settle()), so live play, a memory, a retry and a replay agree. A press is one recorded tick (RECORD_KEY).
 ##
@@ -23,6 +26,7 @@ extends RefCounted
 const HopPath = preload("res://core/physical/hop_path.gd")
 const Navigation = preload("res://core/cooperative/navigation.gd")
 const Solid = preload("res://core/solid_footprint.gd")
+const PipContact = preload("res://core/physical/pip_contact.gd")
 const KEY := "gravity"
 ## The input and the record's optional header: the presses' ticks, increasing, joined by ",".
 const PRESS := "jump"
@@ -43,6 +47,8 @@ const STEP := Navigation.STEP_CM
 ## A pip's head: how high over its feet, and how far from its middle another pip still stands on it.
 const HEAD_CM := 84
 const HEAD_REACH_CM := 22
+## Feet this far over the other pip's are over its head, not at its body.
+const OVER_CM := HEAD_CM - STEP
 ## How far past a prop's edge a pip's middle still stands on it, and past a floor's edge it is still caught.
 const TOP_GRIP_CM := 8
 ## On a prop's top a pip walks up or down this much (a roof's slope); more is a jump or a float down.
@@ -188,11 +194,17 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var whole := Vector2i(across.x / 10, across.y / 10)
 	air[4] = across.x - whole.x * 10
 	air[5] = across.y - whole.y * 10
+	var cut := _cut(sim, slot)
+	if not cut.is_empty():
+		whole = Vector2i(cut[0], cut[1])
+		_set_speed(air, Vector2i(cut[2], cut[3]))
 	var was := Vector2i(int(player.x), int(player.z))
 	if not _slide(sim, slot, whole, clear):
 		# Against a wall it only keeps the speed along it.
 		if not _open(sim, slot, Vector2i(signi(whole.x), 0), clear): air[2] = 0
 		if not _open(sim, slot, Vector2i(0, signi(whole.y)), clear): air[3] = 0
+		if sim._low_bumped: _set_speed(air, Vector2i.ZERO)
+	_keep_cut(sim, slot, was)
 	var from := int(player.height)
 	var to := int(air[1]) + rise(low, tick)
 	player.height = to
@@ -203,21 +215,84 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	if not found.is_empty(): _land(sim, slot, found)
 	elif to < int(low.lowest) - FALL_CM: sim._lose_footing(slot, "")
 
+static func _set_speed(air: Array, speed: Vector2i) -> void:
+	air[2] = speed.x
+	air[3] = speed.y
+	air[4] = 0
+	air[5] = 0
+
+# --- Pips bonk ---
+
+## Whether the pips' bodies are at one height, neither standing on the other's head.
+static func abreast(sim: RefCounted) -> bool:
+	for slot: String in ["p0", "p1"]:
+		if str(sim._players[slot].surface_id) == ON + sim._other(slot): return false
+	return absi(actual(sim, "p0").y - actual(sim, "p1").y) < OVER_CM
+
+## The live pip's turn keeps what a bonk made of its tick ([x, z] it went, then its speed), so that turn's replay goes just as far.
+static func _keep_cut(sim: RefCounted, slot: String, was: Vector2i) -> void:
+	if not sim._low_bumped or slot != sim.active_slot: return
+	var player: Dictionary = sim._players[slot]
+	var air: Array = player.get("air", [0, 0, 0, 0])
+	sim._cuts[sim.tick] = [int(player.x) - was.x, int(player.z) - was.y, int(air[2]), int(air[3])]
+
+static func _cut(sim: RefCounted, slot: String) -> Array:
+	if slot == sim.active_slot or sim._friend_cuts.is_empty(): return []
+	var cut: Variant = sim._friend_cuts.get(sim.handoff_tick + sim.tick)
+	return cut if cut is Array else []
+
+## The live pip inside its friend's body, in the air or on a prop, slips out of it (its friend came there, or it came down
+## beside its friend), off the prop too.
+static func _slip(sim: RefCounted, slot: String) -> void:
+	var player: Dictionary = sim._players[slot]
+	if not sim._bonks or slot != sim.active_slot or not aloft(player) or not abreast(sim) or "landed:" + slot in sim._events: return
+	var other := actual(sim, sim._other(slot))
+	var was := Vector2i(int(player.x), int(player.z))
+	var way := was - Vector2i(other.x, other.z)
+	if way.length_squared() >= PipContact.BODY_CM * PipContact.BODY_CM: return
+	if way == Vector2i.ZERO: way = Vector2i(1 if slot == "p1" else -1, 0)
+	var out := Vector2(way).normalized()
+	var step := out * minf(PipContact.ASIDE_CM, ceilf(PipContact.BODY_CM - Vector2(way).length()) + 1.0)
+	sim._bonk("aside", slot)
+	sim._low_bumped = true
+	var on_top: bool = not player.has("air")
+	_slide(sim, slot, Vector2i(roundi(step.x), roundi(step.y)), int(player.height) + (TOP_STEP_CM - STEP if on_top else -STEP))
+	if on_top: _stand(sim, slot, was, Vector2i(roundi(out.x * SPEED), roundi(out.y * SPEED)))
+	elif int(player.air[2]) * way.x + int(player.air[3]) * way.y < 0: _set_speed(player.air, Vector2i.ZERO)
+	_keep_cut(sim, slot, Vector2i(sim._low_was[slot].x, sim._low_was[slot].z))
+
 ## Moves `slot` by `by` whole cm, one at a time, sliding along what its feet (at `feet`) have not cleared:
-## whether it got all the way.
+## whether it got all the way. The live pip stops where it meets its friend's body.
 static func _slide(sim: RefCounted, slot: String, by: Vector2i, feet: int) -> bool:
 	var steps := maxi(absi(by.x), absi(by.y))
 	var walls := _walls_near(sim, slot, steps, feet)
+	var body: Variant = _body_near(sim, slot, steps)
 	var walked := Vector2i.ZERO
 	var whole := true
 	for index in range(1, steps + 1):
 		var next := Vector2i(by.x * index / steps, by.y * index / steps)
 		var unit := next - walked
 		walked = next
+		if body != null:
+			var from := Vector2i(int(sim._players[slot].x), int(sim._players[slot].z))
+			if PipContact.meets(from, from + unit, by, body):
+				if slot == sim.active_slot:
+					sim._low_bumped = true
+					sim._bonk("into", slot)
+					return false
+				sim._friend_met = by
 		if _shift(sim, slot, unit, walls): continue
 		whole = false
 		if unit.x != 0 and unit.y != 0 and not _shift(sim, slot, Vector2i(unit.x, 0), walls): _shift(sim, slot, Vector2i(0, unit.y), walls)
 	return whole
+
+## Where the other pip's body is, when `slot`'s could meet it within `steps` cm; else null.
+static func _body_near(sim: RefCounted, slot: String, steps: int) -> Variant:
+	if not sim._bonks or not abreast(sim): return null
+	var other := actual(sim, sim._other(slot))
+	var at := Vector2i(other.x, other.z)
+	var reach := PipContact.BODY_CM + steps
+	return at if at.distance_squared_to(Vector2i(int(sim._players[slot].x), int(sim._players[slot].z))) < reach * reach else null
 
 ## The sides `feet` have not cleared that `slot`'s pip could meet within `steps` cm: {"rects", "drums"}.
 static func _walls_near(sim: RefCounted, slot: String, steps: int, feet: int) -> Dictionary:
@@ -315,10 +390,21 @@ static func _land(sim: RefCounted, slot: String, found: Dictionary) -> void:
 ## Walking on a prop's top or a friend's head: past its edge the pip steps onto what is level with it, or floats off.
 static func _walk_top(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var aim := _aim(frame)
-	if aim == Vector2i.ZERO: return
+	var by := Vector2i(aim.x * sim.MOVE_PER_TICK / SPEED, aim.y * sim.MOVE_PER_TICK / SPEED)
+	var cut := _cut(sim, slot)
+	if not cut.is_empty():
+		by = Vector2i(cut[0], cut[1])
+		aim = Vector2i(cut[2], cut[3])
+	if by == Vector2i.ZERO: return
 	var player: Dictionary = sim._players[slot]
 	var before := Vector2i(int(player.x), int(player.z))
-	_slide(sim, slot, Vector2i(aim.x * sim.MOVE_PER_TICK / SPEED, aim.y * sim.MOVE_PER_TICK / SPEED), int(player.height) + TOP_STEP_CM - STEP)
+	_slide(sim, slot, by, int(player.height) + TOP_STEP_CM - STEP)
+	_keep_cut(sim, slot, before)
+	_stand(sim, slot, before, aim)
+
+## `slot`'s pip on a top, moved there from `before`: what it stands on now, or it floats off the way `aim` goes.
+static func _stand(sim: RefCounted, slot: String, before: Vector2i, aim: Vector2i) -> void:
+	var player: Dictionary = sim._players[slot]
 	var now := Vector2i(int(player.x), int(player.z))
 	if now == before: return
 	var other: String = sim._other(slot)
@@ -345,6 +431,8 @@ static func _float_off(sim: RefCounted, slot: String, across: Vector2i, lock: in
 static func _step_off(sim: RefCounted, frame: Dictionary, slot: String, before: Vector2i) -> void:
 	var player: Dictionary = sim._players[slot]
 	if not sim._drowned.is_empty() or aloft(player): return
+	# Stopped by its friend, not by the edge.
+	if (sim._met if slot == sim.active_slot else sim._friend_cuts.get(sim.handoff_tick + sim.tick) is int): return
 	var aim := _aim(frame)
 	for axis in range(2):
 		if absi(aim[axis]) < SPEED / 2 or (int(player.x) if axis == 0 else int(player.z)) != before[axis]: continue
@@ -362,9 +450,9 @@ static func _step_off(sim: RefCounted, frame: Dictionary, slot: String, before: 
 		_float_off(sim, slot, aim, LOCK_TICKS)
 		return
 
-## Before the pips move: where each stands, for who comes down on whose head.
-static func heights(sim: RefCounted) -> Dictionary:
-	return {"p0": actual(sim, "p0").y, "p1": actual(sim, "p1").y}
+## Before the pips move: where each is, for who comes down on whose head.
+static func places(sim: RefCounted) -> Dictionary:
+	return {"p0": actual(sim, "p0"), "p1": actual(sim, "p1")}
 
 ## After both pips moved: a pip on the other's head goes where that pip went, and one coming down on a head lands on it.
 static func settle(sim: RefCounted, slot: String, was: Dictionary) -> void:
@@ -383,9 +471,11 @@ static func settle(sim: RefCounted, slot: String, was: Dictionary) -> void:
 		player.z = to.y
 		player.height = head.y
 		return
-	if not player.has("air") or int(player.air[0]) * 2 <= int(sim._low.ticks) or str(sim._players[other].surface_id) == ON + slot: return
 	var off := Vector2i(int(player.x) - head.x, int(player.z) - head.z)
-	if off.length_squared() > HEAD_REACH_CM * HEAD_REACH_CM or int(was[slot]) < int(was[other]) + HEAD_CM or int(player.height) > head.y: return
+	var falls: bool = player.has("air") and int(player.air[0]) * 2 > int(sim._low.ticks) and str(sim._players[other].surface_id) != ON + slot
+	if not falls or off.length_squared() > HEAD_REACH_CM * HEAD_REACH_CM or int(was[slot].y) < int(was[other].y) + OVER_CM or int(player.height) > head.y:
+		_slip(sim, slot)
+		return
 	var again := int(player.air[6]) > 0
 	sim._players[slot] = {"x": int(player.x), "z": int(player.z), "height": head.y, "surface_id": ON + other, "off": [off.x, off.y]}
 	sim._events.append("landed:" + slot)
