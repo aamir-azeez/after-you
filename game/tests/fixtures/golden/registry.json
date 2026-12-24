@@ -13,11 +13,12 @@
 				"level_id": "a-house-for-two",
 				"level_version": 2,
 				"local_path": "user://a-house-for-two-journey-v2.json",
+				"opening": "",
 				"premium": true,
 				"recording_version": 6,
 				"simulation_version": 21,
 				"stage_count": 2,
-				"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+				"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 				"title": "A House for Two"
 			},
 			"initial_checkpoint_hash": "cffb726c443b4dc95e647414e69c09b67af94d86a74e0f71acc511a129823447",
@@ -78,6 +79,12 @@
 					"simulation_version": 21,
 					"state_hash": "d36aebae4e148772cc9847aabb39d1d76bc16b01c17de15d3abbec76fb25e114"
 				},
+				"recording_26": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 26,
+					"state_hash": "7659a5bdd74a8b4cfa490d889918f5cf2cf64e0248dbd5f3d397bc82e2a2b590"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -103,7 +110,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/cooperative/simulation.gd",
-			"solo_replay_stamp": "[21]",
+			"solo_replay_stamp": "[21, 26]",
 			"solo_scene": "res://a_house_for_two_v2.tscn",
 			"stage_ids": [
 				"open-the-house",
@@ -129,9 +136,13 @@
 				[
 					21,
 					"int"
+				],
+				[
+					26,
+					"int"
 				]
 			],
-			"supported_rules_text": "[21]",
+			"supported_rules_text": "[21, 26]",
 			"thumbnail": {
 				"key": "a-house-for-two@2",
 				"texture": "res://assets/paid_levels/a-house-for-two.png"
@@ -151,6 +162,7 @@
 				"level_id": "conservatory",
 				"level_version": 2,
 				"local_path": "user://conservatory-journey-v2.json",
+				"opening": "",
 				"premium": true,
 				"recording_version": 7,
 				"simulation_version": 18,
@@ -216,6 +228,12 @@
 					"simulation_version": 18,
 					"state_hash": "3fb4ccb355ec2dc95707bf7a7d39f8dcd960fb2e6f63496a6e7bcb32d7096700"
 				},
+				"recording_23": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 23,
+					"state_hash": "9c1ad5a151b904ce85bffb3cd39218d8ff70fccfafd6d5342548aac10345f8dc"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -241,7 +259,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[18]",
+			"solo_replay_stamp": "[18, 23]",
 			"solo_scene": "res://conservatory_v2.tscn",
 			"stage_ids": [
 				"a-light-above",
@@ -267,9 +285,13 @@
 				[
 					18,
 					"int"
+				],
+				[
+					23,
+					"int"
 				]
 			],
-			"supported_rules_text": "[18]",
+			"supported_rules_text": "[18, 23]",
 			"thumbnail": {
 				"key": "conservatory@2",
 				"texture": "res://assets/paid_levels/conservatory.png"
@@ -289,6 +311,7 @@
 				"level_id": "conservatory",
 				"level_version": 3,
 				"local_path": "user://conservatory-journey-v3.json",
+				"opening": "",
 				"premium": true,
 				"recording_version": 7,
 				"simulation_version": 18,
@@ -354,6 +377,12 @@
 					"simulation_version": 18,
 					"state_hash": "7a727082a6e29b6e744bdf4a2ef7d56c44ea4e1bccd2198ab57b9e2825c198d3"
 				},
+				"recording_23": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 23,
+					"state_hash": "8f9884d69a4c20aee5b9cd9615407a78d61ede2718114b6b6c27348c6bdb3c2f"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -379,7 +408,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[18]",
+			"solo_replay_stamp": "[18, 23]",
 			"solo_scene": "res://conservatory_v3.tscn",
 			"stage_ids": [
 				"a-light-above",
@@ -405,9 +434,13 @@
 				[
 					18,
 					"int"
+				],
+				[
+					23,
+					"int"
 				]
 			],
-			"supported_rules_text": "[18]",
+			"supported_rules_text": "[18, 23]",
 			"thumbnail": {
 				"key": "conservatory@3",
 				"texture": "res://assets/paid_levels/conservatory.png"
@@ -427,6 +460,7 @@
 				"level_id": "first-steps",
 				"level_version": 2,
 				"local_path": "user://first-steps-journey-v2.json",
+				"opening": "",
 				"premium": false,
 				"recording_version": 7,
 				"simulation_version": 20,
@@ -486,6 +520,12 @@
 					"simulation_version": 20,
 					"state_hash": "1694c8153dc94afe818ab90da0c9cd3a3c6749a5f45d748ecfdd188148cd00df"
 				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "dd11038d47f394680eccbe3d618def37eeeff8822b1140b41d0c1c58cc8f33c2"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -511,7 +551,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[20]",
+			"solo_replay_stamp": "[20, 25]",
 			"solo_scene": "res://first_steps_v2.tscn",
 			"stage_ids": [
 				"a-little-lift",
@@ -537,9 +577,13 @@
 				[
 					20,
 					"int"
+				],
+				[
+					25,
+					"int"
 				]
 			],
-			"supported_rules_text": "[20]",
+			"supported_rules_text": "[20, 25]",
 			"thumbnail": {
 				"key": "first-steps@2",
 				"texture": "res://assets/chapter_thumbnails/first-steps.png"
@@ -559,6 +603,7 @@
 				"level_id": "fog-marsh",
 				"level_version": 1,
 				"local_path": "user://fog-marsh-journey-v1.json",
+				"opening": "",
 				"premium": false,
 				"recording_version": 7,
 				"simulation_version": 20,
@@ -618,6 +663,12 @@
 					"simulation_version": 20,
 					"state_hash": "7a06b64be9e581bb28e658e1b295e187c627317fc76823988b3c8734f86d9fdc"
 				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "31622b3e32aef5105bc281b7ea85e70625a026bd2037243136cf3b4968002d42"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -643,7 +694,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[20]",
+			"solo_replay_stamp": "[20, 25]",
 			"solo_scene": "res://fog_marsh.tscn",
 			"stage_ids": [
 				"where-the-stream-went",
@@ -677,9 +728,13 @@
 				[
 					20,
 					"int"
+				],
+				[
+					25,
+					"int"
 				]
 			],
-			"supported_rules_text": "[20]",
+			"supported_rules_text": "[20, 25]",
 			"thumbnail": {
 				"key": "fog-marsh@1",
 				"texture": "res://assets/chapter_thumbnails/fog-marsh.png"
@@ -699,6 +754,7 @@
 				"level_id": "high-and-low",
 				"level_version": 2,
 				"local_path": "user://high-and-low-journey-v2.json",
+				"opening": "",
 				"premium": false,
 				"recording_version": 6,
 				"simulation_version": 18,
@@ -758,6 +814,12 @@
 					"simulation_version": 18,
 					"state_hash": "48e506276311b1fbec9b0184dee58c4fcd15f8b1d7c477c2b2edde321b8cf834"
 				},
+				"recording_23": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 23,
+					"state_hash": "af365234c0fb4a11b6fc9df2a92faf1f4e87d4d2fd96f97d06624b3f963e42ae"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -783,7 +845,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/cooperative/simulation.gd",
-			"solo_replay_stamp": "[18]",
+			"solo_replay_stamp": "[18, 23]",
 			"solo_scene": "res://high_and_low_v2.tscn",
 			"stage_ids": [
 				"upper-path",
@@ -809,9 +871,13 @@
 				[
 					18,
 					"int"
+				],
+				[
+					23,
+					"int"
 				]
 			],
-			"supported_rules_text": "[18]",
+			"supported_rules_text": "[18, 23]",
 			"thumbnail": {
 				"key": "high-and-low@2",
 				"texture": "res://assets/chapter_thumbnails/high-and-low.png"
@@ -831,6 +897,7 @@
 				"level_id": "high-and-low",
 				"level_version": 3,
 				"local_path": "user://high-and-low-journey-v3.json",
+				"opening": "",
 				"premium": false,
 				"recording_version": 6,
 				"simulation_version": 18,
@@ -890,6 +957,12 @@
 					"simulation_version": 18,
 					"state_hash": "6f00b2f5bd92db018d6082a33aeaa7b6cefb47145859744dd88cabbaacb01038"
 				},
+				"recording_23": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 23,
+					"state_hash": "ff81b3de0408ee488ce54cbe8409efa55b002132bedb90e110b99880ea28913f"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -915,7 +988,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/cooperative/simulation.gd",
-			"solo_replay_stamp": "[18]",
+			"solo_replay_stamp": "[18, 23]",
 			"solo_scene": "res://high_and_low_v3.tscn",
 			"stage_ids": [
 				"upper-path",
@@ -941,9 +1014,13 @@
 				[
 					18,
 					"int"
+				],
+				[
+					23,
+					"int"
 				]
 			],
-			"supported_rules_text": "[18]",
+			"supported_rules_text": "[18, 23]",
 			"thumbnail": {
 				"key": "high-and-low@3",
 				"texture": "res://assets/chapter_thumbnails/high-and-low.png"
@@ -963,6 +1040,7 @@
 				"level_id": "long-way-home",
 				"level_version": 3,
 				"local_path": "user://long-way-home-journey-v3.json",
+				"opening": "",
 				"premium": true,
 				"recording_version": 7,
 				"simulation_version": 20,
@@ -1028,6 +1106,12 @@
 					"simulation_version": 20,
 					"state_hash": "5a5983e8fd89b61192d6fe53eca0d5a42dfc8de0e9f3129537d2d188604bd304"
 				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "fd9a2f25507b9e3fd73415c75a78471e5573a37f9a879b108a49aa5376272af1"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -1053,7 +1137,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[20]",
+			"solo_replay_stamp": "[20, 25]",
 			"solo_scene": "res://long_way_home_v3.tscn",
 			"stage_ids": [
 				"the-path-you-leave",
@@ -1079,9 +1163,13 @@
 				[
 					20,
 					"int"
+				],
+				[
+					25,
+					"int"
 				]
 			],
-			"supported_rules_text": "[20]",
+			"supported_rules_text": "[20, 25]",
 			"thumbnail": {
 				"key": "long-way-home@3",
 				"texture": "res://assets/paid_levels/long-way-home.png"
@@ -1089,18 +1177,19 @@
 			"world_script": "res://presentation/long_way_home_world.gd"
 		},
 		"long-way-home@4": {
-			"definition_digest": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
-			"definition_typed_digest": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+			"definition_digest": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
+			"definition_typed_digest": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
 			"descriptor": {
 				"checkpoint_text": "Your friend can carry on from here.",
 				"checkpoint_title": "A path kept",
 				"completion_text": "",
-				"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+				"definition_hash": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
 				"ending": "",
 				"key": "long-way-home@4",
 				"level_id": "long-way-home",
 				"level_version": 4,
 				"local_path": "user://long-way-home-journey-v4.json",
+				"opening": "",
 				"premium": true,
 				"recording_version": 7,
 				"simulation_version": 20,
@@ -1108,8 +1197,8 @@
 				"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 				"title": "Long Way Home"
 			},
-			"initial_checkpoint_hash": "89b004f2b1b459386f2edda6647ac4e59f4879cba9e9aaf9cf200ac4c6a9b1b4",
-			"initial_checkpoint_typed_digest": "c49cd2bf8ab49a58eee10358c2a9e0abffefbe74fc60b715dfd15081f686da91",
+			"initial_checkpoint_hash": "9367b5c7cf988d8390747b346974131125316828baa32dbe44c46b79f0aa3f2a",
+			"initial_checkpoint_typed_digest": "986779c0c3ea748c19f945a61fa09c399d86b9f73860e47f5f6a8248d81678fe",
 			"is_cooperative": true,
 			"is_journey": true,
 			"keepsake_local_path": "user://long-way-home-journey-v4.json",
@@ -1129,21 +1218,21 @@
 				"int"
 			],
 			"previous_checkpoint": {
-				"both_fields": "c49cd2bf8ab49a58eee10358c2a9e0abffefbe74fc60b715dfd15081f686da91",
+				"both_fields": "986779c0c3ea748c19f945a61fa09c399d86b9f73860e47f5f6a8248d81678fe",
 				"final": {
 					"fixture": "journey/long-way-home-v4-final-checkpoint.json",
-					"fixture_hash": "d7c439ecbcff8654bcb5cce8576c9c6d2b2bae7c2eda9e1a7c017358eda7e620",
-					"previous_hash": "c4ecc3942890ff48a3752141e8374ec9317011dc1c95f13232000f9287b8503f",
+					"fixture_hash": "99d9b0b5eb6bac4d603c26be477a36065edb258fdc1abf88dc750c6bf2c90685",
+					"previous_hash": "b1945dbf960134c0d07825f8c654a6658eef00ce8f30feaf9776f7bf52c59a8c",
 					"previous_stage_index": "f:1.000000",
-					"previous_typed_digest": "ca14ac9c2fdd5fa30f7b1cf1553ef55633c7ec517a184135df3ac36db6335472"
+					"previous_typed_digest": "b0706f7751198548ad19675d01c2323a7ec04b035c8a7b775355c556e87c841f"
 				},
 				"initial": {},
 				"mid": {
 					"fixture": "journey/long-way-home-v4-the-path-you-leave-checkpoint.json",
-					"fixture_hash": "c4ecc3942890ff48a3752141e8374ec9317011dc1c95f13232000f9287b8503f",
-					"previous_hash": "89b004f2b1b459386f2edda6647ac4e59f4879cba9e9aaf9cf200ac4c6a9b1b4",
+					"fixture_hash": "b1945dbf960134c0d07825f8c654a6658eef00ce8f30feaf9776f7bf52c59a8c",
+					"previous_hash": "9367b5c7cf988d8390747b346974131125316828baa32dbe44c46b79f0aa3f2a",
 					"previous_stage_index": "f:0.000000",
-					"previous_typed_digest": "6f6aae8c3a9d1a7a5aac11baef95190c80b5b8a35f91075332b4cac926c5c125"
+					"previous_typed_digest": "fdf268d8df5bc57b1e28ea5d6c03089c956fe23474f915154e19cb35ce6bb354"
 				},
 				"no_proof": {}
 			},
@@ -1152,7 +1241,7 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "3b715f3f14c4cf14636fb96c1461e6f4a42bd227b12c48a499414d856debcdef"
+					"state_hash": "6f7e34cd54ac4fa1a14ce6e63f0f6e4f4367e3095bf3d4f9a7ac2e347480577e"
 				},
 				"recording_1": {
 					"error": "Unsupported recording version.",
@@ -1164,7 +1253,13 @@
 					"error": "",
 					"ok": true,
 					"simulation_version": 20,
-					"state_hash": "3b715f3f14c4cf14636fb96c1461e6f4a42bd227b12c48a499414d856debcdef"
+					"state_hash": "6f7e34cd54ac4fa1a14ce6e63f0f6e4f4367e3095bf3d4f9a7ac2e347480577e"
+				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "b05e2e04ea9be14d4d1f17cf2d8d64e29176d2e23939537bb176545a4fd84e78"
 				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
@@ -1191,7 +1286,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[20]",
+			"solo_replay_stamp": "[20, 25]",
 			"solo_scene": "res://long_way_home_v4.tscn",
 			"stage_ids": [
 				"the-path-you-leave",
@@ -1217,9 +1312,13 @@
 				[
 					20,
 					"int"
+				],
+				[
+					25,
+					"int"
 				]
 			],
-			"supported_rules_text": "[20]",
+			"supported_rules_text": "[20, 25]",
 			"thumbnail": {
 				"key": "long-way-home@4",
 				"texture": "res://assets/paid_levels/long-way-home.png"
@@ -1239,6 +1338,7 @@
 				"level_id": "relay-isles",
 				"level_version": 3,
 				"local_path": "user://relay-isles-journey-v3.json",
+				"opening": "",
 				"premium": false,
 				"recording_version": 7,
 				"simulation_version": 20,
@@ -1298,6 +1398,12 @@
 					"simulation_version": 20,
 					"state_hash": "3e24e1697fcfbf613acd11b92d9128fa06d820cf32ae2398bb600ebf1f38b869"
 				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "c42dcc394447947d5f7db595a88c34593fe51317df71f29d344b7c53ac3d7b56"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -1323,7 +1429,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[20]",
+			"solo_replay_stamp": "[20, 25]",
 			"solo_scene": "res://relay_isles_v3.tscn",
 			"stage_ids": [
 				"relay",
@@ -1349,9 +1455,13 @@
 				[
 					20,
 					"int"
+				],
+				[
+					25,
+					"int"
 				]
 			],
-			"supported_rules_text": "[20]",
+			"supported_rules_text": "[20, 25]",
 			"thumbnail": {
 				"key": "relay-isles@3",
 				"texture": "res://assets/chapter_thumbnails/relay-isles.png"
@@ -1371,6 +1481,7 @@
 				"level_id": "rolling-home",
 				"level_version": 2,
 				"local_path": "user://rolling-home-journey-v2.json",
+				"opening": "",
 				"premium": true,
 				"recording_version": 6,
 				"simulation_version": 21,
@@ -1436,6 +1547,12 @@
 					"simulation_version": 21,
 					"state_hash": "3ee1d640e3f83f5d51fba8f4106b566bb3ee2a3141167215cb40d457f0605c2b"
 				},
+				"recording_26": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 26,
+					"state_hash": "db31d42906578295153d0669b7174d45490e98f04c973725857ed1c0b697fea8"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -1461,7 +1578,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/cooperative/simulation.gd",
-			"solo_replay_stamp": "[21]",
+			"solo_replay_stamp": "[21, 26]",
 			"solo_scene": "res://rolling_home_v2.tscn",
 			"stage_ids": [
 				"weight-of-a-friend",
@@ -1487,9 +1604,13 @@
 				[
 					21,
 					"int"
+				],
+				[
+					26,
+					"int"
 				]
 			],
-			"supported_rules_text": "[21]",
+			"supported_rules_text": "[21, 26]",
 			"thumbnail": {
 				"key": "rolling-home@2",
 				"texture": "res://assets/paid_levels/rolling-home.png"
@@ -1509,6 +1630,7 @@
 				"level_id": "sleeping-lighthouse",
 				"level_version": 3,
 				"local_path": "user://sleeping-lighthouse-journey-v3.json",
+				"opening": "",
 				"premium": true,
 				"recording_version": 7,
 				"simulation_version": 20,
@@ -1578,6 +1700,12 @@
 					"simulation_version": 20,
 					"state_hash": "c8988ee25655417d8e77c0dc6a17287c435360024cc81abcce3cdd1652fa0407"
 				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "d95d24436abcf2e53b74de28ee73b201807d4bbe6d428f6690d223d3f4580776"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -1603,7 +1731,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[20]",
+			"solo_replay_stamp": "[20, 25]",
 			"solo_scene": "res://sleeping_lighthouse_v3.tscn",
 			"stage_ids": [
 				"borrowed-light",
@@ -1661,9 +1789,13 @@
 				[
 					20,
 					"int"
+				],
+				[
+					25,
+					"int"
 				]
 			],
-			"supported_rules_text": "[20]",
+			"supported_rules_text": "[20, 25]",
 			"thumbnail": {
 				"key": "sleeping-lighthouse@3",
 				"texture": "res://assets/paid_levels/sleeping-lighthouse.png"
@@ -1683,6 +1815,7 @@
 				"level_id": "the-falls",
 				"level_version": 1,
 				"local_path": "user://the-falls-journey-v1.json",
+				"opening": "",
 				"premium": false,
 				"recording_version": 7,
 				"simulation_version": 20,
@@ -1742,6 +1875,12 @@
 					"simulation_version": 20,
 					"state_hash": "757abd851cfcf21e542a7737d72afb747d8894f17dffb2bf3225c4da27bf4152"
 				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "136b083c19ab4e519f085b14bdfeee25c638549c54082f5c7e405f396a4fbaca"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -1767,7 +1906,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[20]",
+			"solo_replay_stamp": "[20, 25]",
 			"solo_scene": "res://the_falls.tscn",
 			"stage_ids": [
 				"foot-of-the-falls",
@@ -1809,9 +1948,13 @@
 				[
 					20,
 					"int"
+				],
+				[
+					25,
+					"int"
 				]
 			],
-			"supported_rules_text": "[20]",
+			"supported_rules_text": "[20, 25]",
 			"thumbnail": {
 				"key": "the-falls@1",
 				"texture": "res://assets/chapter_thumbnails/the-falls.png"
@@ -1831,6 +1974,7 @@
 				"level_id": "the-wishing-well",
 				"level_version": 2,
 				"local_path": "user://the-wishing-well-journey-v2.json",
+				"opening": "",
 				"premium": false,
 				"recording_version": 7,
 				"simulation_version": 20,
@@ -1890,6 +2034,12 @@
 					"simulation_version": 20,
 					"state_hash": "e83964460cb744e3c3347142baa7b530ef97d75a6120708d7e2f6ba3640259d0"
 				},
+				"recording_25": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 25,
+					"state_hash": "98745105c6a10aa74c70c86b6c87d19e1844d9d298ded81f55b30d1316ebcaea"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -1915,7 +2065,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[20]",
+			"solo_replay_stamp": "[20, 25]",
 			"solo_scene": "res://the_wishing_well_v2.tscn",
 			"stage_ids": [
 				"go-on-ahead",
@@ -1941,9 +2091,13 @@
 				[
 					20,
 					"int"
+				],
+				[
+					25,
+					"int"
 				]
 			],
-			"supported_rules_text": "[20]",
+			"supported_rules_text": "[20, 25]",
 			"thumbnail": {
 				"key": "the-wishing-well@2",
 				"texture": "res://assets/chapter_thumbnails/the-wishing-well.png"
@@ -1963,6 +2117,7 @@
 				"level_id": "turn-of-the-tide",
 				"level_version": 3,
 				"local_path": "user://turn-of-the-tide-journey-v3.json",
+				"opening": "",
 				"premium": true,
 				"recording_version": 7,
 				"simulation_version": 19,
@@ -2028,6 +2183,12 @@
 					"simulation_version": 19,
 					"state_hash": "7408533385184260d9ee8a532ba77584b27eb5fd68afbba1bd45d6375d799813"
 				},
+				"recording_24": {
+					"error": "",
+					"ok": true,
+					"simulation_version": 24,
+					"state_hash": "f696fdec9f7a5f5be82b282b16084ec91e0620b04a230a9ebe7624a09480c2ad"
+				},
 				"recording_99": {
 					"error": "Unsupported recording version.",
 					"ok": false,
@@ -2053,7 +2214,7 @@
 				"root_type": "Node3D"
 			},
 			"simulation_script": "res://core/journey/simulation.gd",
-			"solo_replay_stamp": "[19]",
+			"solo_replay_stamp": "[19, 24]",
 			"solo_scene": "res://turn_of_the_tide_v3.tscn",
 			"stage_ids": [
 				"set-the-tide",
@@ -2079,9 +2240,13 @@
 				[
 					19,
 					"int"
+				],
+				[
+					24,
+					"int"
 				]
 			],
-			"supported_rules_text": "[19]",
+			"supported_rules_text": "[19, 24]",
 			"thumbnail": {
 				"key": "turn-of-the-tide@3",
 				"texture": "res://assets/chapter_thumbnails/turn-of-the-tide.png"
@@ -2108,6 +2273,7 @@
 						"level_id": "first-steps",
 						"level_version": 2,
 						"local_path": "user://first-steps-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2125,6 +2291,7 @@
 						"level_id": "relay-isles",
 						"level_version": 3,
 						"local_path": "user://relay-isles-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2142,6 +2309,7 @@
 						"level_id": "high-and-low",
 						"level_version": 2,
 						"local_path": "user://high-and-low-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 6,
 						"simulation_version": 18,
@@ -2159,6 +2327,7 @@
 						"level_id": "rolling-home",
 						"level_version": 2,
 						"local_path": "user://rolling-home-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 6,
 						"simulation_version": 21,
@@ -2176,11 +2345,12 @@
 						"level_id": "a-house-for-two",
 						"level_version": 2,
 						"local_path": "user://a-house-for-two-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 6,
 						"simulation_version": 21,
 						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 						"title": "A House for Two"
 					},
 					{
@@ -2193,6 +2363,7 @@
 						"level_id": "conservatory",
 						"level_version": 2,
 						"local_path": "user://conservatory-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 18,
@@ -2210,6 +2381,7 @@
 						"level_id": "the-wishing-well",
 						"level_version": 2,
 						"local_path": "user://the-wishing-well-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2227,6 +2399,7 @@
 						"level_id": "long-way-home",
 						"level_version": 3,
 						"local_path": "user://long-way-home-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2244,6 +2417,7 @@
 						"level_id": "sleeping-lighthouse",
 						"level_version": 3,
 						"local_path": "user://sleeping-lighthouse-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2261,6 +2435,7 @@
 						"level_id": "turn-of-the-tide",
 						"level_version": 3,
 						"local_path": "user://turn-of-the-tide-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 19,
@@ -2278,6 +2453,7 @@
 						"level_id": "the-falls",
 						"level_version": 1,
 						"local_path": "user://the-falls-journey-v1.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2295,6 +2471,7 @@
 						"level_id": "fog-marsh",
 						"level_version": 1,
 						"local_path": "user://fog-marsh-journey-v1.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2312,6 +2489,7 @@
 						"level_id": "high-and-low",
 						"level_version": 3,
 						"local_path": "user://high-and-low-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 6,
 						"simulation_version": 18,
@@ -2329,6 +2507,7 @@
 						"level_id": "conservatory",
 						"level_version": 3,
 						"local_path": "user://conservatory-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 18,
@@ -2340,12 +2519,13 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "",
-						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+						"definition_hash": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
 						"ending": "",
 						"key": "long-way-home@4",
 						"level_id": "long-way-home",
 						"level_version": 4,
 						"local_path": "user://long-way-home-journey-v4.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2464,6 +2644,7 @@
 						"level_id": "turn-of-the-tide",
 						"level_version": 3,
 						"local_path": "user://turn-of-the-tide-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 19,
@@ -2487,6 +2668,7 @@
 						"level_id": "relay-isles",
 						"level_version": 3,
 						"local_path": "user://relay-isles-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2520,9 +2702,10 @@
 						"level_id": "first-steps",
 						"level_version": 2,
 						"local_path": "user://first-steps-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
-						"simulation_version": 20,
+						"simulation_version": 25,
 						"stage_count": 2,
 						"summary": "The little cottage up top has been empty all winter, and today we're moving in. Right after breakfast, you said. We're on our second pot of tea on the doorstep now, and you've just asked if there's any more toast. There isn't. The cottage looks a bit lonely up there on its own. Finish your cup and I'll wash up, then we're going.",
 						"title": "First Steps"
@@ -2537,9 +2720,10 @@
 						"level_id": "relay-isles",
 						"level_version": 3,
 						"local_path": "user://relay-isles-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
-						"simulation_version": 20,
+						"simulation_version": 25,
 						"stage_count": 2,
 						"summary": "Three islands in a row and one bench, and you got to it first again. You said you were saving it for me, and then you lay down on all of it. The cottage at the far end looks lovely from here. I suppose I'll go and check. If I'm not back by supper, come and find me, and bring the biscuits.",
 						"title": "The Relay Isles"
@@ -2554,9 +2738,10 @@
 						"level_id": "high-and-low",
 						"level_version": 2,
 						"local_path": "user://high-and-low-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 6,
-						"simulation_version": 18,
+						"simulation_version": 23,
 						"stage_count": 2,
 						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
 						"title": "High and Low"
@@ -2571,9 +2756,10 @@
 						"level_id": "rolling-home",
 						"level_version": 2,
 						"local_path": "user://rolling-home-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 21,
+						"simulation_version": 26,
 						"stage_count": 2,
 						"summary": "It's a short walk home across the meadow, or it should be. You've stopped to say hello to every bee, and some of them twice. We set off after lunch and I can still see the tree we sat under. I've started counting bees too, so I can't really tell you off. See you at the next hedge.",
 						"title": "Rolling Home"
@@ -2588,11 +2774,12 @@
 						"level_id": "a-house-for-two",
 						"level_version": 2,
 						"local_path": "user://a-house-for-two-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 6,
-						"simulation_version": 21,
+						"simulation_version": 26,
 						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 						"title": "A House for Two"
 					},
 					{
@@ -2605,9 +2792,10 @@
 						"level_id": "conservatory",
 						"level_version": 2,
 						"local_path": "user://conservatory-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 18,
+						"simulation_version": 23,
 						"stage_count": 2,
 						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
 						"title": "Conservatory"
@@ -2622,9 +2810,10 @@
 						"level_id": "the-wishing-well",
 						"level_version": 2,
 						"local_path": "user://the-wishing-well-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
-						"simulation_version": 20,
+						"simulation_version": 25,
 						"stage_count": 2,
 						"summary": "We each tossed a coin in the well, and you keep asking what I wished for. I'm not telling. You guessed six times on the way back and got it wrong six times, though one was close. Up the cliff, the windows are coming on one by one. It's getting chilly, so bring a jumper if you come back out.",
 						"title": "The Wishing Well"
@@ -2639,9 +2828,10 @@
 						"level_id": "long-way-home",
 						"level_version": 3,
 						"local_path": "user://long-way-home-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 20,
+						"simulation_version": 25,
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
@@ -2656,9 +2846,10 @@
 						"level_id": "sleeping-lighthouse",
 						"level_version": 3,
 						"local_path": "user://sleeping-lighthouse-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 20,
+						"simulation_version": 25,
 						"stage_count": 6,
 						"summary": "The striped lighthouse over the water has been dark all year. I'm fairly sure it's haunted. You packed a picnic anyway, with the good jam. If a ghost turns up, I'm telling it the sandwiches were your idea. Save me the one with the most jam.",
 						"title": "Sleeping Lighthouse"
@@ -2673,9 +2864,10 @@
 						"level_id": "turn-of-the-tide",
 						"level_version": 3,
 						"local_path": "user://turn-of-the-tide-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 19,
+						"simulation_version": 24,
 						"stage_count": 2,
 						"summary": "There's an old boat lying on its side up the beach, and I've moved in. You have questions about a house with no roof. I say it has a lovely view of the sky. It's a bit sandy and it smells of fish, but it's mine. You can visit if you knock first. There isn't a door, so knock on the side.",
 						"title": "Turn of the Tide"
@@ -2690,9 +2882,10 @@
 						"level_id": "the-falls",
 						"level_version": 1,
 						"local_path": "user://the-falls-journey-v1.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
-						"simulation_version": 20,
+						"simulation_version": 25,
 						"stage_count": 4,
 						"summary": "The falls are so loud today that I've shouted at you for ten minutes, and you'd never hear me from there, so I'm writing instead. The wheel is turning, the stones in the pool keep hiding, and there's a raft tied up at the bottom. I think it's for us. Bring the pipsport, and keep a good grip on it.",
 						"title": "The Falls"
@@ -2707,9 +2900,10 @@
 						"level_id": "fog-marsh",
 						"level_version": 1,
 						"local_path": "user://fog-marsh-journey-v1.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
-						"simulation_version": 20,
+						"simulation_version": 25,
 						"stage_count": 3,
 						"summary": "There's a windmill out here that leans more every time I look. Or the fog moves it, I can't tell. I've counted a lot of fireflies and no pipsport. Yours has a gold crest and is probably soggy by now. The stamp on the post office desk is ready whenever it turns up. Follow the lamps if the fog gets thick.",
 						"title": "Fog Marsh"
@@ -2724,9 +2918,10 @@
 						"level_id": "high-and-low",
 						"level_version": 3,
 						"local_path": "user://high-and-low-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 6,
-						"simulation_version": 18,
+						"simulation_version": 23,
 						"stage_count": 2,
 						"summary": "I'm writing this from the deck, where the breeze is lovely and nobody's shouting. Well, you're shouting. You say the grass down below is warmer, and you've said it about nine times since lunch. I can see your hat from up here and it looks very small. Come up and see for yourself, or I'll come down, but only for a bit.",
 						"title": "High and Low"
@@ -2741,9 +2936,10 @@
 						"level_id": "conservatory",
 						"level_version": 3,
 						"local_path": "user://conservatory-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 18,
+						"simulation_version": 23,
 						"stage_count": 2,
 						"summary": "There's a new deck up among the hanging baskets, and you've made it your nap spot. Every afternoon, same time. I can hear the snoring from the garden. The ferns can probably hear it too. I've left you a cushion up there, so at least you'll be comfy while you keep the whole place awake.",
 						"title": "Conservatory"
@@ -2752,15 +2948,16 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "",
-						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+						"definition_hash": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
 						"ending": "",
 						"key": "long-way-home@4",
 						"level_id": "long-way-home",
 						"level_version": 4,
 						"local_path": "user://long-way-home-journey-v4.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
-						"simulation_version": 20,
+						"simulation_version": 25,
 						"stage_count": 2,
 						"summary": "It's getting dark on the wooden path, and you say you know a shortcut. You knew a shortcut last week too. We ended up in a hedge and you called it the scenic route. I've packed a snack this time, and most of my patience. Lead on, then.",
 						"title": "Long Way Home"
@@ -2786,6 +2983,7 @@
 						"level_id": "first-steps",
 						"level_version": 2,
 						"local_path": "user://first-steps-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2803,6 +3001,7 @@
 						"level_id": "relay-isles",
 						"level_version": 3,
 						"local_path": "user://relay-isles-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2820,6 +3019,7 @@
 						"level_id": "high-and-low",
 						"level_version": 2,
 						"local_path": "user://high-and-low-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 6,
 						"simulation_version": 18,
@@ -2837,6 +3037,7 @@
 						"level_id": "rolling-home",
 						"level_version": 2,
 						"local_path": "user://rolling-home-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 6,
 						"simulation_version": 21,
@@ -2854,11 +3055,12 @@
 						"level_id": "a-house-for-two",
 						"level_version": 2,
 						"local_path": "user://a-house-for-two-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 6,
 						"simulation_version": 21,
 						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 						"title": "A House for Two"
 					},
 					{
@@ -2871,6 +3073,7 @@
 						"level_id": "conservatory",
 						"level_version": 2,
 						"local_path": "user://conservatory-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 18,
@@ -2888,6 +3091,7 @@
 						"level_id": "the-wishing-well",
 						"level_version": 2,
 						"local_path": "user://the-wishing-well-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2905,6 +3109,7 @@
 						"level_id": "long-way-home",
 						"level_version": 3,
 						"local_path": "user://long-way-home-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2922,6 +3127,7 @@
 						"level_id": "sleeping-lighthouse",
 						"level_version": 3,
 						"local_path": "user://sleeping-lighthouse-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2939,6 +3145,7 @@
 						"level_id": "turn-of-the-tide",
 						"level_version": 3,
 						"local_path": "user://turn-of-the-tide-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 19,
@@ -2956,6 +3163,7 @@
 						"level_id": "the-falls",
 						"level_version": 1,
 						"local_path": "user://the-falls-journey-v1.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2973,6 +3181,7 @@
 						"level_id": "fog-marsh",
 						"level_version": 1,
 						"local_path": "user://fog-marsh-journey-v1.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -2990,6 +3199,7 @@
 						"level_id": "high-and-low",
 						"level_version": 3,
 						"local_path": "user://high-and-low-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 6,
 						"simulation_version": 18,
@@ -3007,6 +3217,7 @@
 						"level_id": "conservatory",
 						"level_version": 3,
 						"local_path": "user://conservatory-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 18,
@@ -3018,12 +3229,13 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "",
-						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+						"definition_hash": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
 						"ending": "",
 						"key": "long-way-home@4",
 						"level_id": "long-way-home",
 						"level_version": 4,
 						"local_path": "user://long-way-home-journey-v4.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3077,6 +3289,7 @@
 						"level_id": "first-steps",
 						"level_version": 2,
 						"local_path": "user://first-steps-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3094,6 +3307,7 @@
 						"level_id": "relay-isles",
 						"level_version": 3,
 						"local_path": "user://relay-isles-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3111,6 +3325,7 @@
 						"level_id": "high-and-low",
 						"level_version": 2,
 						"local_path": "user://high-and-low-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 6,
 						"simulation_version": 18,
@@ -3128,6 +3343,7 @@
 						"level_id": "rolling-home",
 						"level_version": 2,
 						"local_path": "user://rolling-home-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 6,
 						"simulation_version": 21,
@@ -3145,11 +3361,12 @@
 						"level_id": "a-house-for-two",
 						"level_version": 2,
 						"local_path": "user://a-house-for-two-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 6,
 						"simulation_version": 21,
 						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 						"title": "A House for Two"
 					},
 					{
@@ -3162,6 +3379,7 @@
 						"level_id": "conservatory",
 						"level_version": 2,
 						"local_path": "user://conservatory-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 18,
@@ -3179,6 +3397,7 @@
 						"level_id": "the-wishing-well",
 						"level_version": 2,
 						"local_path": "user://the-wishing-well-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3196,6 +3415,7 @@
 						"level_id": "long-way-home",
 						"level_version": 3,
 						"local_path": "user://long-way-home-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3213,6 +3433,7 @@
 						"level_id": "sleeping-lighthouse",
 						"level_version": 3,
 						"local_path": "user://sleeping-lighthouse-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3230,6 +3451,7 @@
 						"level_id": "turn-of-the-tide",
 						"level_version": 3,
 						"local_path": "user://turn-of-the-tide-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 19,
@@ -3247,6 +3469,7 @@
 						"level_id": "the-falls",
 						"level_version": 1,
 						"local_path": "user://the-falls-journey-v1.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3264,6 +3487,7 @@
 						"level_id": "fog-marsh",
 						"level_version": 1,
 						"local_path": "user://fog-marsh-journey-v1.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3281,6 +3505,7 @@
 						"level_id": "high-and-low",
 						"level_version": 3,
 						"local_path": "user://high-and-low-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 6,
 						"simulation_version": 18,
@@ -3298,6 +3523,7 @@
 						"level_id": "conservatory",
 						"level_version": 3,
 						"local_path": "user://conservatory-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 18,
@@ -3309,12 +3535,13 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "",
-						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+						"definition_hash": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
 						"ending": "",
 						"key": "long-way-home@4",
 						"level_id": "long-way-home",
 						"level_version": 4,
 						"local_path": "user://long-way-home-journey-v4.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3358,6 +3585,7 @@
 						"level_id": "first-steps",
 						"level_version": 2,
 						"local_path": "user://first-steps-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3375,6 +3603,7 @@
 						"level_id": "relay-isles",
 						"level_version": 3,
 						"local_path": "user://relay-isles-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3392,6 +3621,7 @@
 						"level_id": "high-and-low",
 						"level_version": 2,
 						"local_path": "user://high-and-low-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 6,
 						"simulation_version": 18,
@@ -3409,6 +3639,7 @@
 						"level_id": "rolling-home",
 						"level_version": 2,
 						"local_path": "user://rolling-home-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 6,
 						"simulation_version": 21,
@@ -3426,11 +3657,12 @@
 						"level_id": "a-house-for-two",
 						"level_version": 2,
 						"local_path": "user://a-house-for-two-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 6,
 						"simulation_version": 21,
 						"stage_count": 2,
-						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it Gerald.",
+						"summary": "It's our first evening in the new house and we still haven't agreed who gets the top shelf. You've already hung a painting up there. It's upside down. I haven't said anything yet, because you looked so pleased with it. The workshop smells of sawdust, and one of the hanging plants already has a name. You called it {plant}.",
 						"title": "A House for Two"
 					},
 					{
@@ -3443,6 +3675,7 @@
 						"level_id": "conservatory",
 						"level_version": 2,
 						"local_path": "user://conservatory-journey-v2.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 18,
@@ -3460,6 +3693,7 @@
 						"level_id": "the-wishing-well",
 						"level_version": 2,
 						"local_path": "user://the-wishing-well-journey-v2.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3477,6 +3711,7 @@
 						"level_id": "long-way-home",
 						"level_version": 3,
 						"local_path": "user://long-way-home-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3494,6 +3729,7 @@
 						"level_id": "sleeping-lighthouse",
 						"level_version": 3,
 						"local_path": "user://sleeping-lighthouse-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3511,6 +3747,7 @@
 						"level_id": "turn-of-the-tide",
 						"level_version": 3,
 						"local_path": "user://turn-of-the-tide-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 19,
@@ -3528,6 +3765,7 @@
 						"level_id": "the-falls",
 						"level_version": 1,
 						"local_path": "user://the-falls-journey-v1.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3545,6 +3783,7 @@
 						"level_id": "fog-marsh",
 						"level_version": 1,
 						"local_path": "user://fog-marsh-journey-v1.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 7,
 						"simulation_version": 20,
@@ -3562,6 +3801,7 @@
 						"level_id": "high-and-low",
 						"level_version": 3,
 						"local_path": "user://high-and-low-journey-v3.json",
+						"opening": "",
 						"premium": false,
 						"recording_version": 6,
 						"simulation_version": 18,
@@ -3579,6 +3819,7 @@
 						"level_id": "conservatory",
 						"level_version": 3,
 						"local_path": "user://conservatory-journey-v3.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 18,
@@ -3590,12 +3831,13 @@
 						"checkpoint_text": "Your friend can carry on from here.",
 						"checkpoint_title": "A path kept",
 						"completion_text": "",
-						"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+						"definition_hash": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
 						"ending": "",
 						"key": "long-way-home@4",
 						"level_id": "long-way-home",
 						"level_version": 4,
 						"local_path": "user://long-way-home-journey-v4.json",
+						"opening": "",
 						"premium": true,
 						"recording_version": 7,
 						"simulation_version": 20,

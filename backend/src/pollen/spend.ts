@@ -20,7 +20,9 @@ import type { Currency } from "./currency";
  */
 /** The kinds bought with Fruits through fruitSpend (fruit-ops.ts and friends) and so not priced by quote() here. */
 export const FRUIT_SPEND_KINDS: ReadonlySet<SpendKind> = new Set(["convert", "sunshine", "energy", "level"]);
-export type SpendKind = "item" | "set" | "pack" | "convert" | "sunshine" | "energy" | "level" | "ability";
+/** The item kinds (items.ts): a pack of 1, 5 or 12 ("<item>:<count>"), using one, and a one-time gift. */
+export const ITEM_SPEND_KINDS: ReadonlySet<SpendKind> = new Set(["buy_item", "use_item", "item_gift"]);
+export type SpendKind = "item" | "set" | "pack" | "convert" | "sunshine" | "energy" | "level" | "ability" | "buy_item" | "use_item" | "item_gift";
 /** `xp`: only an ability step carries it (abilities.ts), the phone's XP for that ability. */
 export type SpendRequest = { kind: SpendKind; id: string; xp?: number };
 /** `pieces`: what the purchase adds; `full`: their prices added up; `cost`: what is charged, in `currency`. */

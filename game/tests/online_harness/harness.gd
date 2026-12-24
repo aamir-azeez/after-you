@@ -12,6 +12,8 @@ const FakeServer = preload("res://tests/online_harness/fake_server.gd")
 const Device = preload("res://tests/online_harness/device.gd")
 const RelayStore = preload("res://services/relay_online_store.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Witness = preload("res://tests/chapter_witness.gd")
+const BonkRoutes = preload("res://tests/pip_bonk_routes.gd")
 const RELAY := Registry.RELAY
 ## Each stage's turns in play order: a first turn, a pass, then the closing turn.
 ## A stage starts with the pip its checkpoint names and the turns alternate, so
@@ -31,7 +33,8 @@ var server: RefCounted
 var host: Node
 var guest: Node
 var devices: Array[Node] = []
-## The six turns above and the four checkpoints, by name (relay-isles-v3 fixtures).
+## The six turns above by name, for each rules number a room of the level plays under: the relay-isles-v3
+## fixtures (with the four checkpoints) under the one it pins, and its bonk routes (tests/routes/bonk/) under a new room's.
 var fixtures: Dictionary = {}
 var checks := 0
 var failures := 0
@@ -57,8 +60,20 @@ func print_slowest(count: int = 12) -> void:
 var _user_files_before: Dictionary = {}
 
 func _ready() -> void:
+	Registry.new_runs_bonk = true # As the app ships; chapter_witness.gd keeps the recorded fixtures' rules (recorded_rules.gd).
+	var recorded := {}
 	for name: String in TURNS[0] + TURNS[1] + CHECKPOINTS:
-		fixtures[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-" + name + ".json"))
+		recorded[name] = JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-" + name + ".json"))
+	fixtures = {Registry.pinned_rules(RELAY): recorded, Registry.preferred_rules(RELAY): _bonk_turns()}
+
+## The turns of the level played where pips bonk, named like the fixtures.
+func _bonk_turns() -> Dictionary:
+	var played: Dictionary = Witness.play(RELAY, BonkRoutes.of(RELAY))
+	check(played.error.is_empty(), "the level plays through where pips bonk (%s)" % played.error)
+	var named := {}
+	for stage in played.pairs.size():
+		for turn in TURNS[stage].size(): named[TURNS[stage][turn]] = Witness._json(played.pairs[stage].turns[turn])
+	return named
 
 func check(condition: bool, message: String) -> bool:
 	checks += 1
@@ -133,8 +148,8 @@ func _quiet() -> bool:
 	for device: Node in devices:
 		if not device.running(): continue
 		var app: Node = device.app
-		if device.api._queue.busy() or device.api.held > 0: return false
-		if app.relay_session != null and app.relay_session.busy(): return false
+		if device.api._queue.busy() or device.api._turns.busy() or device.api.held > 0: return false
+		if app.relay_session != null and (app.relay_session.busy() or app.relay_session.unsent().sending()): return false
 		if app.room_hub_flow.inbox != null and app.room_hub_flow.inbox.busy: return false
 		# A hosting alert and its quiet retries belong to the step that hosted.
 		if (app.friend_room_events != null and app.friend_room_events.busy) or app.room_sharing.retrying(): return false
@@ -363,12 +378,17 @@ func current_room(device: Node) -> String:
 	var child: Node = device.child()
 	return str(child.journey.snapshot().get("room_id", "")) if child != null else ""
 
-## The fixture this player records now: the room's stage and the turn it is on.
-func fixture_for(child: Node) -> String:
+## The rules a room plays under: the ones it was made with, or the ones its level pins.
+func room_rules(room: Dictionary) -> int:
+	return int(room.get("simulation_version", Registry.pinned_rules(RELAY)))
+
+## The turn this player records now, by the room's rules, its stage and the turn it is on ({} for none).
+func fixture_for(child: Node) -> Dictionary:
 	var open: Dictionary = child.journey.open_turns()
 	var stage := int(open.get("stage_index", -1))
 	var turn := int(open.get("turn", 0))
-	return TURNS[stage][turn - 1] if stage >= 0 and stage < TURNS.size() and turn >= 1 and turn <= TURNS[stage].size() else ""
+	if stage < 0 or stage >= TURNS.size() or turn < 1 or turn > TURNS[stage].size(): return {}
+	return fixtures.get(room_rules(child.journey.snapshot()), {}).get(TURNS[stage][turn - 1], {})
 
 ## Starts a turn and plays `fraction` of its inputs (1.0 plays it to the end).
 ## A later turn first watches the friend's turn up to the hand-off, then the
@@ -376,12 +396,12 @@ func fixture_for(child: Node) -> String:
 func play_turn(device: Node, fraction: float = 1.0) -> bool:
 	var child: Node = device.child()
 	if child == null or child.mode != "ready" or not child.journey.my_turn(): return false
-	var named := fixture_for(child)
-	if named.is_empty(): return false
+	var fixture := fixture_for(child)
+	if fixture.is_empty(): return false
 	if not press(device, "record"): return false
 	_watch_friend(child)
 	if child.mode != "play": return false
-	var inputs: Array = child.sim.get_script().expand_recording_inputs(fixtures[named])
+	var inputs: Array = child.sim.get_script().expand_recording_inputs(fixture)
 	_feed(child, inputs, inputs.size() if fraction >= 1.0 else int(inputs.size() * fraction))
 	if fraction >= 1.0: await _to_review(child, inputs.size())
 	return true
@@ -390,10 +410,10 @@ func play_turn(device: Node, fraction: float = 1.0) -> bool:
 func finish_turn(device: Node) -> void:
 	var child: Node = device.child()
 	if child == null or child.mode not in ["watch", "play"]: return
-	var named := fixture_for(child)
-	if named.is_empty(): return
+	var fixture := fixture_for(child)
+	if fixture.is_empty(): return
 	_watch_friend(child)
-	var inputs: Array = child.sim.get_script().expand_recording_inputs(fixtures[named])
+	var inputs: Array = child.sim.get_script().expand_recording_inputs(fixture)
 	_feed(child, inputs, inputs.size())
 	await _to_review(child, inputs.size())
 

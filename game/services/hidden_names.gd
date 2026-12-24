@@ -1,7 +1,8 @@
 extends RefCounted
 ## Names this player reported as a bad name, hidden on this phone from then on: every screen that takes a name
 ## through DisplayNames.valid_remote or Usernames.valid_remote (friends, room partners, queue partners), a public
-## duel's seat label and a room's duel partner shows the anonymous or "A player" line instead. The server hides the
+## duel's seat label, a room's duel partner, a board row's pair (presentation/leaderboard_rows.gd shown_names) and
+## the player overview show the anonymous, "A player" or "Player" line instead. The server hides the
 ## same name for everyone once two players reported it (backend src/safety.ts, display-names.ts hideName); this
 ## list is only the reporter's own, immediate part. Kept by lowercase name in one small file, oldest forgotten
 ## past MAX_HIDDEN; DisplayNames.clear_owner clears it with the other names.

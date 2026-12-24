@@ -4,6 +4,7 @@ extends SceneTree
 ## registry refactor must leave tests/fixtures/golden/registry.json unchanged.
 ## Regenerate only for an intended change; see tests/golden_support.gd.
 const Golden = preload("res://tests/golden_support.gd")
+const CastNamesSupport = preload("res://tests/cast_names_support.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const KeepsakeCatalog = preload("res://services/home_keepsake_catalog.gd")
@@ -25,6 +26,8 @@ func _check(value: bool, message: String) -> bool:
 	return value
 
 func _run() -> void:
+	# The golden holds the placeholders of the characters' names, so giving one a new name never changes it.
+	CastNamesSupport.call_them({})
 	for problem: String in Golden.coverage_problems():
 		_check(false, problem)
 	_check(Golden.coverage_problems().is_empty(), "Every registered chapter is pinned or explicitly new")

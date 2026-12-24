@@ -143,6 +143,8 @@ const OPTIONAL := {
 	## format is in services/ending_scene.gd), played in this world after its
 	## last turn (presentation/ending_flow.gd). "" for none.
 	"ending": "",
+	## A short film the chapter opens with, once on a phone, before anyone talks: a file name there too, marked "film". "" for none.
+	"opening": "",
 }
 ## The turn lengths a chapter has while it is built (scripts/new_chapter.py
 ## writes them into a new journey definition and every new version, all on
@@ -152,6 +154,8 @@ const OPTIONAL := {
 ## real ones (scripts/chapter_turn_limits.py), and test_chapter_descriptors
 ## fails a released chapter still on these.
 const DEVELOPMENT_TURN_LIMITS := {"a_ticks": 2730, "b_ticks": 2730}
+## Fills in the characters' names.
+const CastNames = preload("res://services/cast_names.gd")
 ## Fills a block-built chapter's default words, looks and water levels.
 const BlockDefaults = preload("res://content/blocks/defaults.gd")
 const REQUIRED := ["key", "family", "definition", "world", "scene", "local_path", "copy", "thumbnail", "server"]
@@ -261,6 +265,9 @@ static func _by_key() -> Dictionary:
 			held.home_keepsake = {}
 			held.released = false
 			if data.released: _newer[earlier] = key
-	for data: Dictionary in result.values(): data.make_read_only()
+	for key: String in result:
+		# The characters' names go into every word of a descriptor here ({elder}).
+		result[key] = CastNames.fill_all(result[key])
+		result[key].make_read_only()
 	result.make_read_only()
 	return result

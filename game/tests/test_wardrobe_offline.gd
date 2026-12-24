@@ -64,6 +64,7 @@ class Host extends Node:
 	func _clear_overlay() -> void:
 		for child: Node in overlay.get_children(): child.queue_free()
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 
 func _initialize() -> void:
 	_run.call_deferred()

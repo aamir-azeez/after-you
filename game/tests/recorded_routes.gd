@@ -35,7 +35,7 @@ static func stage_route(chapter_key: String, pair: Dictionary) -> Dictionary:
 	var route := {"a": from_recording(pair.a), "b": from_recording(pair.b)}
 	if not passes.is_empty(): route = {"turns": ([pair.a] + later).map(func(turn: Dictionary) -> Array: return from_recording(turn))}
 	var rules := int(pair.a.get("simulation_version", 0))
-	if rules != Registry.preferred_rules(chapter_key) and rules in Registry.supported_rules(chapter_key): route["rules"] = rules
+	if rules != Registry.pinned_rules(chapter_key) and rules in Registry.supported_rules(chapter_key): route["rules"] = rules
 	var unassisted: Array = []
 	if not bool(pair.a.get("catch_assistance", true)): unassisted.append("a")
 	if later.any(func(turn: Dictionary) -> bool: return not bool(turn.get("catch_assistance", true))): unassisted.append("b")

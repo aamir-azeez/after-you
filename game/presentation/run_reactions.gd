@@ -1,4 +1,4 @@
-extends Button
+extends "res://presentation/kit/tap_button.gd"
 ## Reactions during a run: the cream split React pill beside Finish (round two,
 ## design 4). Its left half is your last face: one tap sends it again. A thin
 ## divider parts it from React, which opens the shared faces card
@@ -235,3 +235,4 @@ class Back extends Control:
 		var width := minf(size.x * (1.0 - ratio), size.x - 2.0)
 		if width < RADIUS: return
 		draw_style_box(_sweep_edge if width < size.x - RADIUS else _sweep, Rect2(Vector2(1, 1), Vector2(width, size.y - 2.0)))
+

@@ -36,6 +36,9 @@ var _clip := ""
 var _age := 0.0
 ## Seconds it still talks for.
 var _talking := 0.0
+## Whether that is a scene's act, and how fast it plays (act).
+var _scene := false
+var _pace := 1.0
 var _yaw := 0.0
 var _posed := false
 var _steep := 0.0
@@ -47,13 +50,13 @@ var _speed := 0.0
 var _eye_rest := 0.0
 
 static func path(id: String) -> String:
-	return FOLDER + id + ".glb"
+	return (FOLDER + id + ".glb").simplify_path()
 
 func setup(id: String, yaw: float) -> void:
 	name = "Talker_" + id
 	_yaw = yaw
 	rotation.y = yaw
-	_meta = JSON.parse_string(FileAccess.get_file_as_string(FOLDER + id + ".json"))
+	_meta = JSON.parse_string(FileAccess.get_file_as_string(path(id).get_basename() + ".json"))
 	set_meta("talk_color", str(_meta.head_color))
 	var body: Node3D = (LazyScripts.fetch(path(id)) as PackedScene).instantiate()
 	add_child(body)
@@ -69,6 +72,8 @@ func setup(id: String, yaw: float) -> void:
 
 ## Acts out a line said for `seconds` in `mood` (a talk file's).
 func say(mood: String, seconds: float) -> void:
+	_scene = false
+	_pace = 1.0
 	var clip: String = CLIPS.get(mood, mood)
 	if not _meta.clips.has(clip): clip = "talk"
 	# A short line still gets its taps.
@@ -76,11 +81,40 @@ func say(mood: String, seconds: float) -> void:
 	_talking = seconds if taps.is_empty() else maxf(seconds, float(taps.back()) + 0.1)
 	_play(clip)
 
+## A scene's moment (presentation/ending_player.gd): the first of `clips` (a mood's or its own) it has, for `seconds`, played
+## `pace` times as fast; then, or with none, it only stands there. `since` 0 or more puts it that far into it at once (a skip).
+func act(clips: Array, seconds: float, pace: float = 1.0, since: float = -1.0) -> void:
+	_talking = seconds
+	_scene = true
+	# A walk a talk began is the scene's now.
+	_to = Vector3.INF
+	_pace = pace
+	var known: Array = clips.map(func(clip: Variant) -> String: return CLIPS.get(str(clip), str(clip))).filter(func(clip: String) -> bool: return _meta.clips.has(clip))
+	if not known.is_empty(): _play(known[0])
+	elif _clip != "idle": _play("idle")
+	if since < 0.0: return
+	var info: Dictionary = _meta.clips[_clip]
+	_age = fmod(since * pace, float(info.length)) if bool(info.loop) else minf(since * pace, float(info.length))
+	_player.play(_clip, 0.0)
+	_player.seek(_age, true)
+
+## Shows or hides parts of its model by name ({"Parcel": false}: what it held is given away).
+func show_parts(parts: Dictionary) -> void:
+	for part: String in parts:
+		var node := find_child(part, true, false) as Node3D
+		if node != null: node.visible = bool(parts[part])
+
+## The way it stands (radians), whoever it is looking round at.
+func stands_facing() -> float:
+	return _yaw
+
 ## Walks (or runs, when it has a clip for it and `speed` asks) from where it stands to `point`, then stands there.
 func walk_to(point: Vector3, speed: float = WALK) -> void:
 	_to = point
 	_speed = speed
 	_talking = 0.0
+	_scene = false
+	_pace = 1.0
 	_play("run" if speed > WALK * 1.5 and _meta.clips.has("run") else "walk")
 
 func walking() -> bool:
@@ -105,14 +139,14 @@ func stand() -> void:
 func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	if walking(): _step(delta)
 	_talking = maxf(0.0, _talking - delta)
-	_age += delta
+	_age += delta * _pace
 	var info: Dictionary = _meta.clips[_clip]
 	for tap: float in ([] if reduced else info.get("taps", [])):
-		if floorf((_age - tap) / float(info.length)) > floorf((_age - delta - tap) / float(info.length)): tapped.emit(str(info.tap))
-	if _age >= float(info.length) and not bool(info.loop): _play("talk" if _talking > 0.0 else "idle")
+		if floorf((_age - tap) / float(info.length)) > floorf((_age - delta * _pace - tap) / float(info.length)): tapped.emit(str(info.tap))
+	if _age >= float(info.length) and not bool(info.loop): _play("talk" if _talking > 0.0 and not _scene else "idle")
 	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop) and not walking(): _play("idle")
 	info = _meta.clips[_clip]
-	if not reduced or not _posed: _player.advance(0.0 if reduced else delta)
+	if not reduced or not _posed: _player.advance(0.0 if reduced else delta * _pace)
 	_posed = true
 	var at := fmod(_age, float(info.length))
 	var eyes := "normal"

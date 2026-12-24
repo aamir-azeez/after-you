@@ -11,6 +11,7 @@ extends Control
 ## tick), hold() freezes it under a pause and gives the same aim back, and close() is
 ## only for a turn that is over or a world that is gone. A tap anywhere but the HUD's
 ## own buttons (pass_through) is the aim's.
+const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const KNOB := Color("dce8cb")
 ## A throw that would be lost (water, or off the world): the marker and its dots in the
@@ -206,7 +207,7 @@ func _gui_input(event: InputEvent) -> void:
 func _has_point(point: Vector2) -> bool:
 	var at := get_global_transform() * point
 	for control: Control in pass_through:
-		if is_instance_valid(control) and control.is_visible_in_tree() and control.get_global_rect().has_point(at): return false
+		if is_instance_valid(control) and control.is_visible_in_tree() and TapReach.takes(control, control.get_global_transform().affine_inverse() * at): return false
 	return Rect2(Vector2.ZERO, size).has_point(point)
 
 ## Where the throw of `power` and `degrees` comes down: {"point" (on screen, where the

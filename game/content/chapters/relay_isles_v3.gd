@@ -44,7 +44,7 @@ const DATA := {
 	"home_keepsake": {
 		"builder": "res://presentation/keepsakes/relay_masts.gd",
 		"island": "right",
-		"slot": [0.2, -1.7],
+		"slot": [0.2, 2.67],
 		# Turned about, so its basket and first mast stand clear of the Bell
 		# Arch and the pip walks straight on from the Home bridge.
 		"yaw": PI,

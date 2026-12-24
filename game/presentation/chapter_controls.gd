@@ -10,12 +10,17 @@ signal finish_requested
 signal skip_wait_requested
 ## The ability button was tapped (presentation/ability_button.gd).
 signal ability_requested
+## The Ask Elder Cane button was tapped (show_elder).
+signal elder_requested
 ## The quick chat button was tapped (its availability and the muted state: show_chat).
 signal chat_requested
 ## A card, menu or letter started or stopped covering the level (covering()):
 ## the soundscape muffles the world under it (Soundscape.muffle_under).
 signal cover_changed
 
+const ItemButton = preload("res://presentation/item_button.gd")
+const Items = preload("res://services/items.gd")
+const CastNames = preload("res://services/cast_names.gd")
 const Joystick = preload("res://presentation/joystick.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -66,6 +71,9 @@ var _chip_room := PlaceholderTexture2D.new()
 var finish_button: Button
 var pause_button: Button
 var chat_button: Button
+## Ask Elder Cane (presentation/ask_elder.gd), made on first use.
+var elder_button: Button
+var _elder_shown := []
 var _chat_muted := false
 var timer_label: Label
 var chapter_label: Label
@@ -173,14 +181,51 @@ func show_ability(view: Dictionary, usable: bool, dozing: bool = false, cancel: 
 		return
 	ability_button.show_ability(str(view.get("id", "")), float(view.get("resting", 0.0)), usable, dozing, cancel)
 
-## Where the next small button of the top right row ends: left of Pause, and of Chat while that shows.
+## Where the next small button of the top right row ends: left of Pause, of Chat and of Ask Elder while they show.
 func row_end() -> float:
+	if elder_button == null or not elder_button.visible: return _elder_end()
+	# Its painted words can be wider than its offsets; it grows leftwards.
+	return elder_button.offset_right - maxf(elder_button.offset_right - elder_button.offset_left, elder_button.get_combined_minimum_size().x) - CHAT_GAP
+
+## Where Ask Elder ends: left of Pause, and of Chat while that shows.
+func _elder_end() -> float:
 	return (chat_button if chat_button.visible else pause_button).offset_left - CHAT_GAP
+
+func _place_elder() -> void:
+	if elder_button == null: return
+	elder_button.offset_right = _elder_end()
+	elder_button.offset_left = elder_button.offset_right - elder_button.custom_minimum_size.x
+
+## Ask Elder Cane, level with Pause: the item button for a whistle, `have` held. While it shows, the hint line
+## it stands for is hidden. `ask` runs from its tap.
+func show_elder(available: bool, have: int, ask: Callable) -> void:
+	hint_label.visible = not available
+	if not available:
+		if elder_button != null: elder_button.visible = false
+		return
+	if elder_button == null:
+		elder_button = button_for("elder", func(): elder_requested.emit())
+		elder_button.name = "AskElder"
+		elder_button.icon = null
+		elder_button.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		elder_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		elder_button.offset_top = 20
+		elder_button.offset_bottom = 70
+		hud.add_child(elder_button)
+		elder_requested.connect(ask)
+	elder_button.visible = true
+	_place_elder()
+	if _elder_shown == [have]: return
+	_elder_shown = [have]
+	ItemButton.paint(elder_button, {"action": CastNames.fill(PlayerCopy.ITEM_ASK_ELDER), "item": Items.WHISTLE, "have": have, "font_size": 17,
+		"ink": elder_button.get_theme_color("font_color")})
+
 
 ## Quick chat: the button shows while the turn is played live in a chat room. `muted` (Show quick chat off)
 ## greys it with a slash; a tap still answers with a toast saying why.
 func show_chat(available: bool, muted: bool) -> void:
 	chat_button.visible = available
+	_place_elder()
 	if muted == _chat_muted: return
 	_chat_muted = muted
 	chat_button.modulate = Color(1, 1, 1, 0.5) if muted else Color.WHITE
@@ -892,6 +937,14 @@ func card_report(action: Callable) -> Button:
 	_card_title_line().add_child(flag)
 	return flag
 
+## Picture mode, on the pause card's top line beside its title (kit/icons.gd).
+func card_picture(action: Callable) -> Button:
+	var square := Icons.tab_button(Icons.CAMERA, action, PlayerCopy.PICTURE_TAKE)
+	square.name = "CardPicture"
+	square.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+	_card_title_line().add_child(square)
+	return square
+
 ## The current card's way home, in place of a Back row: the Home square
 ## (kit/home_square.gd) at its top left, beside its title. `action` is what
 ## Back did; Android Back and Escape still do it. Returns the button.
@@ -914,8 +967,9 @@ func card_back(action: Callable, label: String) -> Button:
 	line.move_child(square, 0)
 	return square
 
-## Centres the card's title on the full card width: an invisible spacer at the line's right end stands
-## in for the squares on the left (their widths and gaps), so the title's middle is the card's middle.
+## Centres the card's title on the full card width: an invisible spacer right after the title stands
+## in for the squares on the left (their widths and gaps), so the title's middle is the card's middle
+## and a square on the right stays at the card's edge.
 ## Called last, once the squares and any Report flag are in place. Narrow cards wrap the title in the room left between them.
 func centre_card_title() -> void:
 	if not is_instance_valid(modal_stack) or _card_title == null: return
@@ -928,7 +982,7 @@ func centre_card_title() -> void:
 		spacer.name = "CardTitleSpacer"
 		spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(spacer)
-	line.move_child(spacer, line.get_child_count() - 1)
+	line.move_child(spacer, _card_title.get_index() + 1)
 	# Each child before the title costs its width and a gap; each one after it costs a gap and its width.
 	var left := 0.0
 	var right := 0.0
@@ -944,6 +998,8 @@ func centre_card_title() -> void:
 		if past_title: right += gap + width
 		else: left += width + gap
 	spacer.custom_minimum_size.x = maxf(0.0, left - right - gap)
+	# An empty spacer would still cost its gap, pushing a right square off the edge.
+	spacer.visible = left - right >= gap
 	_card_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 ## The current card's top line: its title, with Home before it and Report after.

@@ -193,6 +193,19 @@ static func clear_owner(owner: String) -> bool:
 	var saved := _write()
 	return AtomicFile.remove_unreadable(_path) and saved
 
+## The earlier time `run` is compared with on its end card, in ticks, or 0 for
+## none: of the runs on its board that rank and finished no later than it, this
+## pair's fastest, or this player's fastest when the phone knows none with this
+## partner (a public room's partner is a new stand-in in every room).
+static func earlier_best(owner: String, run: Dictionary) -> int:
+	var earlier := runs_of(owner).filter(func(other: Dictionary) -> bool:
+		return other.board == run.board and other.entry_id != run.entry_id and not other.assisted and (str(run.finished_at).is_empty() or str(other.finished_at) <= str(run.finished_at)))
+	var pair := earlier.filter(func(other: Dictionary) -> bool: return not str(run.partner).is_empty() and other.partner == run.partner)
+	var best := 0
+	for other: Dictionary in (earlier if pair.is_empty() else pair):
+		if best == 0 or int(other.ticks) < best: best = int(other.ticks)
+	return best
+
 ## This player's runs, oldest first.
 static func runs_of(owner: String) -> Array:
 	_load()

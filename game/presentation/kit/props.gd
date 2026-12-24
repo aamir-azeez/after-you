@@ -15,6 +15,7 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
+const Gull = preload("res://presentation/kit/gull.gd")
 const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
 const EndingSet = preload("res://presentation/kit/ending_set.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -163,7 +164,7 @@ static func extent(spec: Dictionary) -> Dictionary:
 		"reed_bed": radius = 0.75 * s; height = 1.47 * s
 		"post_box": radius = 0.2 * s; height = 1.19 * s
 		"reeds": radius = 0.16 * s; height = 0.78 * s
-		"stamp_desk": half = Vector2(0.38, 0.24) * s; height = 0.74 * s
+		"stamp_desk": half = Vector2(0.38, 0.24) * s; height = 0.87 * s
 		"washing_line": half = Vector2(0.76, 0.1) * s; height = 1.02 * s
 		"fishing_rod": half = Vector2(0.14, 0.46) * s; height = 0.9 * s
 		"rope_coil": radius = 0.17 * s; height = 0.08 * s
@@ -311,7 +312,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"driftwood": _seaside(root, "driftwood", SEASIDE_COLORS, s)
 		"starfish": _seaside(root, "starfish", SEASIDE_COLORS, s)
 		"crab": _seaside(root, "crab", SEASIDE_COLORS, s)
-		"gull": _seaside(root, "gull", SEASIDE_COLORS, s)
+		"gull": _gull(root, s, spec)
 		"tide_pool": _seaside(root, "tide_pool", SEASIDE_COLORS, s)
 		"beach_grass": _seaside(root, "beach_grass", SEASIDE_COLORS, s)
 		"waterfall": _waterfall(root, s, spec)
@@ -535,13 +536,65 @@ static func _path(root: Node3D, width: float, depth: float) -> void:
 		stone.rotation.y = index * 0.7
 
 static func _planter(root: Node3D, width: float, depth: float, s: float) -> void:
-	_box(Vector3(width, 0.22 * s, depth), TIMBER, Vector3(0, 0.11 * s, 0), root)
-	_box(Vector3(width - 0.06, 0.03, depth - 0.06), SOIL, Vector3(0, 0.215 * s, 0), root)
-	var count := maxi(2, int(width / 0.28))
-	for index in range(count):
-		var x := (float(index) + 0.5) / float(count) * width - width * 0.5
-		_ball(0.13 * s, LEAF if index % 2 == 0 else LEAF_LIGHT, Vector3(x, 0.3 * s, 0), root, Vector3(1.1, 0.8, minf(1.0, depth / 0.3)))
-		if index % 2 == 1: _ball(0.045 * s, BLOSSOMS[index % BLOSSOMS.size()], Vector3(x, 0.42 * s, 0.04), root)
+	planter_box(root, Vector3.ZERO, width, depth, 0.22 * s)
+	plant_bed(root, Vector3(0, 0.22 * s, 0), width - 0.12, depth - 0.12, s)
+
+## The one raised bed every level uses (assets/models/planter_box.glb): plank
+## sides on corner posts under a lip, soil just below the lip. It fills exactly
+## `width` by `depth` from `foot`, the middle of its base, and its lip's top is
+## `height` up. A narrow trough gets slimmer timber.
+static func planter_box(root: Node3D, foot: Vector3, width: float, depth: float, height: float) -> void:
+	var k := clampf(minf(width, depth) / 0.34, 0.45, 1.0)
+	var colors := {"board": TIMBER, "lip": TIMBER_LIGHT, "post": TIMBER_DARK}
+	var post := 0.09 * k
+	var side := height - 0.045
+	var courses := 2 if side >= 0.18 else 1
+	var board := (side - 0.018 * float(courses - 1)) / float(courses)
+	# Dark backing shows in the joint between two planks.
+	_box(Vector3(width - post, height - 0.03, depth - post), TIMBER_DARK.darkened(0.25), foot + Vector3(0, (height - 0.03) * 0.5, 0), root)
+	_box(Vector3(width - post - 0.01, 0.03, depth - post - 0.01), SOIL, foot + Vector3(0, height - 0.025, 0), root)
+	for turn in range(4):
+		var long := turn % 2 == 0
+		var along := width if long else depth
+		var out := (depth if long else width) * 0.5
+		var facing := Basis(Vector3.UP, turn * PI * 0.5)
+		for course in range(courses):
+			var plank := _model(root, "planter_box", "board", colors, Vector3(along - post * 1.6, board, k))
+			plank.position = foot + facing * Vector3(0, board * 0.5 + float(course) * (board + 0.018), out - 0.032 * k)
+			plank.rotation.y = turn * PI * 0.5
+		var rail := _model(root, "planter_box", "rail", colors, Vector3(along - post, 1.0, k))
+		rail.position = foot + facing * Vector3(0, height, out - 0.0425 * k)
+		rail.rotation.y = turn * PI * 0.5
+		var corner := foot + facing * Vector3(along * 0.5 - post * 0.5, 0, out - post * 0.5)
+		_model(root, "planter_box", "post", colors, Vector3(k, height + 0.012, k)).position = corner
+		# The cap overhangs its post a little, so it sits in by that much.
+		_model(root, "planter_box", "cap", colors, Vector3.ONE * k).position = corner + Vector3(0, height + 0.012, 0) - facing * Vector3(0.01 * k, 0, 0.01 * k)
+
+## Leafy clumps with a few small flowers (assets/models/flower_bed.glb) filling
+## a bed `width` by `depth` whose soil's top is at `centre`. The clumps stay
+## inside it and stand at most 0.19 `s` over it.
+static func plant_bed(root: Node3D, centre: Vector3, width: float, depth: float, s: float = 1.0) -> void:
+	var columns := maxi(1, roundi(width / 0.27))
+	var rows := maxi(1, roundi(depth / 0.27))
+	var cell := Vector2(width / float(columns), depth / float(rows))
+	var spread := minf(minf(cell.x, cell.y) / 0.22, 1.25)
+	for column in range(columns):
+		for row in range(rows):
+			var index := column * rows + row
+			var seed := int(roundf(width * 100.0)) * 4099 + index
+			var key := "abc"[(column + 2 * row + int(_seeded(seed, 1) * 2.0)) % 3]
+			var size := Vector3(spread, minf(spread, 0.95) * s, spread)
+			var reach := Vector2(maxf(width * 0.5 - 0.16 * spread, 0.0), maxf(depth * 0.5 - 0.16 * spread, 0.0))
+			var at := Vector2((float(column) + 0.3 + 0.4 * float(row % 2)) * cell.x - width * 0.5, (float(row) + 0.5) * cell.y - depth * 0.5)
+			at += Vector2(_seeded(seed, 2) - 0.5, _seeded(seed, 3) - 0.5) * 0.06
+			var turn := _seeded(seed, 4) * TAU
+			var clump := _model(root, "flower_bed", "clump_" + key, {"leaf": [LEAF, LEAF_LIGHT, LEAF.darkened(0.08)][index % 3]}, size)
+			clump.position = centre + Vector3(clampf(at.x, -reach.x, reach.x), 0, clampf(at.y, -reach.y, reach.y))
+			clump.rotation.y = turn
+			if _seeded(seed, 5) > 0.55: continue
+			var blooms := _model(root, "flower_bed", "blooms_" + key, {"petal": BLOSSOMS[index % BLOSSOMS.size()], "heart": BLOSSOMS[(index + 2) % BLOSSOMS.size()]}, size)
+			blooms.position = clump.position
+			blooms.rotation.y = turn
 
 static func _basket(root: Node3D, s: float) -> void:
 	_model(root, "garden_pots", "hanging_basket", {"rope": ROPE, "basket": TIMBER_LIGHT, "leaf": LEAF, "leaf_dark": LEAF_DARK}, Vector3.ONE * s)
@@ -585,6 +638,16 @@ const SEASIDE_COLORS := {
 static func _seaside(root: Node3D, part: String, colors: Dictionary, s: float) -> void:
 	_model(root, SEASIDE, part, colors, Vector3.ONE * s)
 
+## The gull: its feet fold with the scenery, the rest of it lives (kit/gull.gd).
+## "alive" names the node the world poses each frame.
+static func _gull(root: Node3D, s: float, spec: Dictionary) -> void:
+	_seaside(root, "gull_feet", SEASIDE_COLORS, s)
+	var bird := Gull.new()
+	root.add_child(bird)
+	bird.build(SEASIDE_COLORS, absi(hash(str(spec.get("at", [0, 0])))))
+	bird.scale = Vector3.ONE * s
+	root.set_meta("alive", bird)
+
 ## A squat harbour bollard with a coil of rope at its foot (assets/models/harbour_bits.glb).
 static func _bollard(root: Node3D, s: float) -> void:
 	_model(root, "harbour_bits", "bollard", {"iron": Color("3f4448"), "rope": ROPE}, Vector3.ONE * s)
@@ -618,14 +681,31 @@ static func _fence(root: Node3D, from: Vector2, to: Vector2, s: float) -> void:
 		var at := from + direction * length * float(index) / float(count - 1)
 		_box(Vector3(0.05, 0.36, 0.05) * Vector3(1, s, 1), PICKET, Vector3(at.x, 0.18 * s, at.y), root)
 
+## The hedge's three leafy lengths (assets/models/hedge.glb), each longer than
+## the step between them so a run of any length closes into one.
+const HEDGE_PARTS := ["hedge_a", "hedge_b", "hedge_c"]
+const HEDGE_COLORS := {"leaf_a": LEAF_DARK, "leaf_b": LEAF, "leaf_c": LEAF_LIGHT}
+
 static func _hedge(root: Node3D, from: Vector2, to: Vector2, s: float) -> void:
 	var length := from.distance_to(to)
 	var direction := (to - from).normalized()
 	var count := maxi(2, int(length / 0.3) + 1)
+	var seed := int(absf(from.x * 310.0 + from.y * 170.0 + to.x * 70.0 + to.y * 30.0))
+	var last := -1
 	for index in range(count):
 		var at := from + direction * length * float(index) / float(count - 1)
-		_ball(0.2 * s, LEAF.darkened(0.06 * float(index % 3)), Vector3(at.x, 0.24 * s, at.y), root, Vector3(1.15, 1.2, 0.95))
-		if index % 4 == 2: _ball(0.045 * s, BLOSSOMS[index % BLOSSOMS.size()], Vector3(at.x, 0.46 * s, at.y + 0.12), root)
+		var pick := int(_seeded(seed, index) * 3.0)
+		if pick == last: pick = (pick + 1) % 3
+		last = pick
+		var turn := -direction.angle() + (PI if _seeded(seed, index + 101) < 0.5 else 0.0) + (_seeded(seed, index + 202) - 0.5) * 0.3
+		var size := Vector3(1.0, 0.96 + 0.07 * _seeded(seed, index + 303), 1.0) * s
+		var leaves := _model(root, "hedge", HEDGE_PARTS[pick], HEDGE_COLORS, size)
+		leaves.position = Vector3(at.x, 0, at.y)
+		leaves.rotation.y = turn
+		if _seeded(seed, index + 404) > 0.24: continue
+		var bloom := _model(root, "hedge", "hedge_bloom", {"bloom": BLOSSOMS[index % BLOSSOMS.size()]}, Vector3.ONE * s)
+		bloom.position = Vector3(at.x, (size.y - s) * 0.5, at.y)
+		bloom.rotation.y = turn
 
 ## A low planted bank or trough just outside a floor's edge: never walkable,
 ## it gives edge props real ground to stand on. It reaches down past the floor.
@@ -1126,13 +1206,10 @@ static func _windmill(root: Node3D, s: float) -> void:
 	root.add_child(sails)
 	Models.moving(path, "marsh_windmill_sails", LANDMARK_COLORS, sails, false).scale = Vector3.ONE * s
 
-## A red post box on a timber post: a slot across its front and a little## pitched roof.
+## A rounded red post box on a timber post, its flag up (models/office_bits.py).
 static func _post_box(root: Node3D, s: float) -> void:
-	_box(Vector3(0.07, 0.71, 0.07) * s, TIMBER_DARK, Vector3(0, 0.355 * s, 0), root)
-	_box(Vector3(0.3, 0.34, 0.24) * s, Color("c0483c"), Vector3(0, 0.89 * s, 0), root)
-	_box(Vector3(0.18 * s, 0.03 * s, 0.24 * s + STANDOFF * 2.0), Color("3c1e1a"), Vector3(0, 0.96 * s, 0), root)
-	var roof := Primitives.mesh_node(Primitives.shared_mesh("prism", 0.36 * s, 0.12 * s, 0.3 * s), _m(Color("96382f")), Vector3(0, 1.12 * s + STANDOFF, 0), root)
-	roof.name = "PostBoxRoof"
+	_model(root, "office_bits", "post_box", {"post": TIMBER_DARK, "box": Color("cf4f41"), "trim": Color("96382f"),
+		"dark": Color("3c1e1a"), "flag": Color("f0c35a")}, Vector3.ONE * s)
 
 const REED := Color("6f8a56")
 const REED_DARK := Color("586f45")
@@ -1158,17 +1235,13 @@ static func _reeds(root: Node3D, s: float, seed: int) -> void:
 		var blade := _box(Vector3(0.05, 0.36, 0.008) * s, REED_DARK, Vector3(side * 0.05 * s, 0.17 * s, 0.02 * s), root)
 		blade.rotation = Vector3(0, side * 0.6, side * 0.35)
 
-## A small timber desk with the post office's red ink pad and a stack of
-## forms. The stamp itself is Fog Marsh's ending's own, which comes down on it.
+## A sturdy timber desk with the post office's red ink pad and a stack of
+## forms (models/office_bits.py; the middle of its top stays clear, where the
+## pipsport rests, socket.gd DESK_TOP). The stamp itself is Fog Marsh's
+## ending's own, which comes down on it.
 static func _stamp_desk(root: Node3D, s: float) -> void:
-	_box(Vector3(0.72, 0.05, 0.44) * s, TIMBER_LIGHT, Vector3(0, 0.66 * s, 0), root)
-	for x: float in [-0.31, 0.31]:
-		for z: float in [-0.18, 0.18]: _box(Vector3(0.05, 0.625, 0.05) * s, TIMBER, Vector3(x * s, 0.3125 * s, z * s), root)
-	_box(Vector3(0.66, 0.16, 0.03) * s, TIMBER, Vector3(0, 0.55 * s, -0.15 * s), root)
-	# The middle of the top stays clear: the pipsport rests there (socket.gd DESK_TOP), whichever way the desk faces.
-	_box(Vector3(0.14, 0.02, 0.1) * s, Color("b0473c"), Vector3(0.26 * s, 0.695 * s + STANDOFF, 0.04 * s), root)
-	var forms := _box(Vector3(0.18, 0.03, 0.24) * s, PICKET, Vector3(-0.26 * s, 0.7 * s + STANDOFF, -0.02 * s), root)
-	forms.rotation.y = 0.12
+	_model(root, "office_bits", "stamp_desk", {"wood": TIMBER_LIGHT, "wood_dark": TIMBER_DARK, "drawer": TIMBER_LIGHT.lightened(0.12),
+		"brass": Color("d3a64f"), "tin": Color("4d5a66"), "ink": Color("b0473c"), "paper": PICKET}, Vector3.ONE * s)
 
 # --- Lived-in touches: a washing line, a fishing rod, a coil of rope, and the
 # warm pool a lantern throws on the boards ---
@@ -1176,17 +1249,16 @@ static func _stamp_desk(root: Node3D, s: float) -> void:
 const CLOTHS := [Color("f4ecd8"), Color("a9c6d8"), Color("e6aaa0"), Color("b7c99a")]
 const LAMP_POOL := Color(0.95, 0.6, 0.28, 0.26)
 
-## Two posts and a line between them along x, with four cloths pegged on it.
-## Each cloth hangs below the line, so no face of one meets the line's.
+## Two posts, a sagging line and the washing pegged on it, along x
+## (assets/models/washing_line.glb); each cloth hangs from the line.
 static func _washing_line(root: Node3D, s: float) -> void:
-	for x: float in [-0.7, 0.7]: _box(Vector3(0.05, 1.0, 0.05) * s, TIMBER_DARK, Vector3(x * s, 0.5 * s, 0), root)
-	_box(Vector3(1.4, 0.012, 0.012) * s, ROPE, Vector3(0, 0.95 * s, 0), root)
-	var x := -0.52
+	var line := Node3D.new()
+	line.scale = Vector3.ONE * s
+	root.add_child(line)
+	var path := MODEL_DIR + "washing_line.glb"
+	Models.still(path, "washing_line", {"post": TIMBER_DARK, "rope": ROPE, "peg": TIMBER_LIGHT}, line)
 	for index in range(CLOTHS.size()):
-		var wide := 0.2 + 0.05 * float(index % 2)
-		var tall := 0.22 + 0.07 * float((index + 1) % 3)
-		_box(Vector3(wide, tall, 0.02) * s, CLOTHS[index], Vector3((x + wide * 0.5) * s, (0.935 - tall * 0.5) * s, 0), root)
-		x += wide + 0.05
+		Models.still(path, "cloth_" + "abcd"[index], {"cloth": CLOTHS[index]}, line)
 
 ## A rod propped on a forked stick, leaning out along -z over the water, its
 ## line hanging from the tip to a red float, and a little bucket at its butt.

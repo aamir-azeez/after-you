@@ -45,6 +45,23 @@ function Get-AndroidVersionCode([string]$Repository, [string]$Version) {
     return $code
 }
 
+# The text with the characters' names in place of their placeholders ({elder}), by the
+# rules of game/services/cast_names.gd.
+function Get-CastText([string]$Repository, [string]$Text) {
+    if (!$Text.Contains('{')) { return $Text }
+    $capital = { param($Words) $Words.Substring(0, 1).ToUpperInvariant() + $Words.Substring(1) }
+    $names = [IO.File]::ReadAllText((Join-Path $Repository 'game/content/cast_names.json'), [Text.UTF8Encoding]::new($false)) | ConvertFrom-Json
+    foreach ($entry in $names.PSObject.Properties) {
+        $name = [string]$entry.Value.name
+        $short = if ($entry.Value.PSObject.Properties.Name -contains 'short') { [string]$entry.Value.short } else { $name }
+        $forms = @{ '' = $name; '_short' = $short; '_tag' = (& $capital ($name -creplace '^the ', '')) }
+        foreach ($form in $forms.Keys) {
+            $Text = $Text.Replace("{$($entry.Name)$form}", $forms[$form]).Replace("{$(& $capital $entry.Name)$form}", (& $capital $forms[$form]))
+        }
+    }
+    return $Text
+}
+
 # The paragraphs one build shows for a version, in order. App Store builds use a
 # paragraph's ios_text when it has one, and skip it when that text is empty.
 function Get-ReleaseParagraphs([string]$Repository, [string]$Version, [string]$Channel) {
@@ -58,7 +75,7 @@ function Get-ReleaseParagraphs([string]$Repository, [string]$Version, [string]$C
         if ($null -ne $paragraph.channels -and @($paragraph.channels) -notcontains $Channel) { continue }
         $text = [string]$paragraph.text
         if ($Channel -eq 'app_store' -and $paragraph.PSObject.Properties.Name -contains 'ios_text') { $text = [string]$paragraph.ios_text }
-        if ($text.Length -gt 0) { $result.Add($text) }
+        if ($text.Length -gt 0) { $result.Add((Get-CastText $Repository $text)) }
     }
     if ($result.Count -eq 0) { throw "The $Version entry has no paragraphs for $Channel." }
     return , $result.ToArray()

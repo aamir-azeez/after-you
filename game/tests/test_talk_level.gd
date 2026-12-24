@@ -31,6 +31,7 @@ func _run() -> void:
 	await _put_away_as_it_ends()
 	await _long_list()
 	await _beside_chat()
+	await _beside_elder()
 	await _access_checked()
 	TalkScript.folder = TalkScript.FOLDER
 	LevelTalk.forced = false
@@ -325,6 +326,29 @@ func _beside_chat() -> void:
 	skip.pressed.emit()
 	_check(not talk.bubbles.busy(), "and it still skips")
 	await _close(screen)
+
+## Skip and Ask Elder stand side by side on the narrowest and widest screens, with Chat and without.
+func _beside_elder() -> void:
+	var was := root.size
+	for size: Vector2i in [Vector2i(1024, 768), Vector2i(568, 320), Vector2i(2400, 1080)]:
+		root.size = size
+		var screen: Node = await _open("elder-%d" % size.x)
+		await _skip_talk(screen)
+		var talk: RefCounted = screen.level_talk
+		screen.controls.show_elder(true, 3, func() -> void: pass)
+		talk._say(talk.cues.talk("first_near_the_plate")[0])
+		for chat: bool in [false, true, false]:
+			screen.controls.show_chat(chat, false)
+			await process_frame
+			talk.bubbles.advance(0.0)
+			var skip: Button = screen.hud.get_node("TalkBubbleSkip")
+			var row: Array[Button] = [skip, screen.controls.elder_button, screen.controls.pause_button]
+			if chat: row.insert(2, screen.controls.chat_button)
+			for at in row.size() - 1:
+				_check(row[at].is_visible_in_tree() and row[at].get_global_rect().end.x <= row[at + 1].get_global_rect().position.x, "%s stands left of %s at %s, chat %s" % [row[at].name, row[at + 1].name, size, chat])
+			_check(skip.get_global_rect().position.x >= 0.0, "Skip stays on screen at %s" % size)
+		await _close(screen)
+	root.size = was
 
 ## A Full Journey level put away in a talk checks its access again: the talk waits under that card and goes on to what follows it.
 func _access_checked() -> void:

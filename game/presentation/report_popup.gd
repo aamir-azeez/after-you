@@ -9,6 +9,8 @@ extends CanvasLayer
 ##   {"name": "Finn", "client": safety client, "friend": "<player id>"}                              client.report_friend
 ##   {"name": "",     "client": safety client, "seat": {"board", "duel_id", "seat"}}                 client.report_seat
 ##   {"name": "Finn", "send": Callable(reason)}  a sender that keeps its own retries and toast (the public duel card)
+## "name" is the one on screen, which may be this player's nickname for them; "hide" (optional) is the name they go
+## by themselves, when the caller has it. A bad name report hides that one, never the nickname (_real_names).
 ## The sending, the saved report and its retries stay in services/safety_client.gd. The popup closes first, then the
 ## report goes out and a toast says it was received, or why it was not (the client's last_error).
 const LazyScripts = preload("res://services/lazy_scripts.gd")
@@ -65,9 +67,6 @@ static func send(target: Dictionary, reason: String) -> bool:
 		return await client.report_seat(str(seat.board), str(seat.duel_id), int(seat.seat), reason)
 	var photo: Variant = target.get("photo")
 	return await client.report(target.room, reason, photo if photo is Dictionary else null)
-
-func go_back() -> void:
-	if is_instance_valid(modal): modal.go_back()
 
 func _build(on_closed: Callable) -> void:
 	# Over the screen it was opened from: a tie with an ancestor canvas layer is not settled by tree order.
@@ -151,7 +150,16 @@ func _send() -> void:
 static func _deliver(target: Dictionary, reason: String, toast: Callable) -> void:
 	var ok: bool = await send(target, reason)
 	# A reported name goes quiet on this phone at once; the server hides it for everyone after two reporters.
-	var who := str(target.get("name", "")).strip_edges()
-	if ok and reason == "bad_name" and who.to_lower() not in [FriendNicknames.FALLBACK.to_lower(), PlayerCopy.PUBLIC_A_PLAYER.to_lower()]: HiddenNames.hide(who)
+	if ok and reason == "bad_name":
+		for real: String in _real_names(target):
+			if real.to_lower() not in [FriendNicknames.FALLBACK.to_lower(), PlayerCopy.PUBLIC_A_PLAYER.to_lower()]: HiddenNames.hide(real)
 	if target.has("send") or not toast.is_valid(): return
 	toast.call(PlayerCopy.SAFETY_SCREEN_258F2B933FD3 if ok else str((target.client as RefCounted).last_error))
+
+## The names the reported player goes by themselves: "hide" when the caller has it, else the ones behind the name on
+## screen (a nickname here is not theirs).
+static func _real_names(target: Dictionary) -> Array:
+	var given := str(target.get("hide", "")).strip_edges()
+	if not given.is_empty(): return [given]
+	var peer := str(target.get("friend", (target.get("room", {}) as Dictionary).get("peer_id", "")))
+	return FriendNicknames.new().own_names(str(target.get("name", "")), peer)

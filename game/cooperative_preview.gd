@@ -60,6 +60,9 @@ func _access_changed(state: String, _reason: String) -> void:
 	if _leaving or not is_inside_tree(): return
 	# A staged open's controls may still be due (relay_preview._ready).
 	_finish_ready_due()
+	# A finished chapter's ending plays out: a re-check of access (the app losing focus) must
+	# not draw over it. Every tap after it still asks for access.
+	if _prepared and ending_flow.playing(): return
 	if state == "granted":
 		if not _prepared:
 			if is_instance_valid(controls): _prepare_after_access()
@@ -170,7 +173,7 @@ func _handles_screen_notifications() -> bool:
 	return _prepared
 
 func _notification(what: int) -> void:
-	if not _prepared and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: _leave()
+	if not _prepared and (what == NOTIFICATION_WM_CLOSE_REQUEST or (what == NOTIFICATION_WM_GO_BACK_REQUEST and BackLayers.reaches(self))): _leave()
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		backgrounded = true
 		if is_instance_valid(admission): admission.set_backgrounded(true)

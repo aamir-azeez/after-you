@@ -4,7 +4,7 @@ extends RefCounted
 ## chin down to just above the body) with an oval opening for the face, and
 ## the fruit's own top: the Apple hood's curved brown stem and leaf, the
 ## Blueberry hood's little star crown. One art script serves both, each
-## descriptor naming it; the look is picked by the worn hat's id (as sprig.gd
+## descriptor naming it; the look is picked by the worn hat's id (as model_wear.gd
 ## picks a colour).
 ##
 ## The shell is a round ball a little bigger than the head all round, so no

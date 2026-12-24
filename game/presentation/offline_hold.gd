@@ -21,6 +21,7 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const OnlineGate = preload("res://services/online_gate.gd")
+const TapReach = preload("res://presentation/kit/tap_reach.gd")
 const PATH := "res://presentation/offline_hold.gd"
 const NAME := "OfflineHold"
 ## Mouse emulation sends a touch twice; one reason per tap.
@@ -155,7 +156,7 @@ func _on_input(event: InputEvent) -> void:
 		return
 	var started := _pressed_at
 	_pressed_at = Vector2.INF
-	if started == Vector2.INF or started.distance_to(at) > TAP_SLOP or not Rect2(Vector2.ZERO, _button.size).has_point(at): return
+	if started == Vector2.INF or started.distance_to(at) > TAP_SLOP or not TapReach.takes(_button, at): return
 	var now := Time.get_ticks_msec()
 	if now - _last_tap < TAP_GAP_MS: return
 	_last_tap = now

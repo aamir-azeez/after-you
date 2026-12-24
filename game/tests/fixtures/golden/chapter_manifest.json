@@ -18,7 +18,8 @@
 			"simulation_version": 21,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				21
+				21,
+				26
 			],
 			"unlock_fruits": 0
 		},
@@ -40,7 +41,8 @@
 			"simulation_version": 18,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				18
+				18,
+				23
 			],
 			"unlock_fruits": 0
 		},
@@ -62,7 +64,8 @@
 			"simulation_version": 18,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				18
+				18,
+				23
 			],
 			"unlock_fruits": 0
 		},
@@ -84,7 +87,8 @@
 			"simulation_version": 20,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				20
+				20,
+				25
 			],
 			"unlock_fruits": 0
 		},
@@ -106,7 +110,8 @@
 			"simulation_version": 20,
 			"stage_count": 3,
 			"supported_simulation_versions": [
-				20
+				20,
+				25
 			],
 			"unlock_fruits": 3
 		},
@@ -128,7 +133,8 @@
 			"simulation_version": 18,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				18
+				18,
+				23
 			],
 			"unlock_fruits": 0
 		},
@@ -150,7 +156,8 @@
 			"simulation_version": 18,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				18
+				18,
+				23
 			],
 			"unlock_fruits": 0
 		},
@@ -172,18 +179,19 @@
 			"simulation_version": 20,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				20
+				20,
+				25
 			],
 			"unlock_fruits": 0
 		},
 		"long-way-home@4": {
 			"definition_fixture": "journey/long-way-home-v4-definition.json",
-			"definition_hash": "1035583a3514a9823702b3c7255fe91508d21679ae4351ac983a472116e25506",
+			"definition_hash": "8c00553c84ba87ec7da22363f54ee8688692a0c9b75aa674bc6de44e31e9b7a0",
 			"family": "journey",
 			"flag": "LONG_WAY_HOME_V4_CHAPTER_ENABLED",
 			"full_journey": false,
 			"hard": true,
-			"initial_checkpoint_hash": "89b004f2b1b459386f2edda6647ac4e59f4879cba9e9aaf9cf200ac4c6a9b1b4",
+			"initial_checkpoint_hash": "9367b5c7cf988d8390747b346974131125316828baa32dbe44c46b79f0aa3f2a",
 			"initial_fixture": "journey/long-way-home-v4-initial-checkpoint.json",
 			"key": "long-way-home@4",
 			"level_id": "long-way-home",
@@ -194,7 +202,8 @@
 			"simulation_version": 20,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				20
+				20,
+				25
 			],
 			"unlock_fruits": 0
 		},
@@ -216,7 +225,8 @@
 			"simulation_version": 20,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				20
+				20,
+				25
 			],
 			"unlock_fruits": 0
 		},
@@ -238,7 +248,8 @@
 			"simulation_version": 21,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				21
+				21,
+				26
 			],
 			"unlock_fruits": 0
 		},
@@ -260,7 +271,8 @@
 			"simulation_version": 20,
 			"stage_count": 6,
 			"supported_simulation_versions": [
-				20
+				20,
+				25
 			],
 			"unlock_fruits": 0
 		},
@@ -282,7 +294,8 @@
 			"simulation_version": 20,
 			"stage_count": 4,
 			"supported_simulation_versions": [
-				20
+				20,
+				25
 			],
 			"unlock_fruits": 0
 		},
@@ -304,7 +317,8 @@
 			"simulation_version": 20,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				20
+				20,
+				25
 			],
 			"unlock_fruits": 0
 		},
@@ -326,7 +340,8 @@
 			"simulation_version": 19,
 			"stage_count": 2,
 			"supported_simulation_versions": [
-				19
+				19,
+				24
 			],
 			"unlock_fruits": 0
 		}

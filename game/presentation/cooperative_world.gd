@@ -18,6 +18,7 @@ const PulleyPiece = preload("res://presentation/kit/pieces/pulley.gd")
 ## The new pieces' looks (rules 20): decks, platforms, ladders and fog.
 const NewPieces = preload("res://presentation/kit/new_pieces.gd")
 const Drowning = preload("res://presentation/kit/drowning.gd")
+const PipBonk = preload("res://presentation/kit/pip_bonk.gd")
 const ClosingWarning = preload("res://presentation/kit/closing_warning.gd")
 ## The opening glance at the goal (glance_at_goal): this long easing there and
 ## looking, then this long easing back to the spirit.
@@ -89,6 +90,8 @@ const DECK_EDGE := 0.2
 ## A drowning or a fall, shown from the snapshot (kit/drowning.gd): the one
 ## every chapter world shows.
 var drowning := Drowning.new(self)
+## Two pips bonking (kit/pip_bonk.gd): the one every chapter world shows.
+var pip_bonk := PipBonk.new(self)
 ## A closing crossing's blinking fade (kit/closing_warning.gd): the one every
 ## chapter world shows.
 var closing_warning := ClosingWarning.new(self)
@@ -109,6 +112,7 @@ func show_stage(stage: Dictionary) -> void:
 	displayed_stage_id = stage_id
 	_completion_view = false
 	drowning.forget()
+	pip_bonk.forget()
 	closing_warning.forget()
 	_stairs_that_shut.clear()
 	_goal_beacon = null
@@ -229,12 +233,25 @@ func show_stage(stage: Dictionary) -> void:
 		garden.position = _garden_on_floor(_completion_garden_position(goal), garden.scale, goal)
 		garden.set_meta("celebration_clear_point", Vector2(_at(goal).x, _at(goal).z))
 		terrain.add_child(garden)
-		# A warm planted bed in dressed chapters; the plain look keeps its slate disc.
-		cylinder(1.45, 0.10, Color("a5845f") if not dressing.is_empty() else Color("617769"), Vector3(0, 0.01, 0), garden)
-		cylinder(1.30, 0.02, Color("6b5240") if not dressing.is_empty() else Color("435b50"), Vector3(0, 0.06, 0), garden)
+		_completion_bed()
 		goal_ring = null
 		_create_garden()
 	if is_instance_valid(camera_exploration): camera_exploration.maximum_pan = Vector2(1.2, 0.4)
+
+## The bed the completion garden grows in: the round stone planter, or, where
+## the garden is stretched long and shallow (its stones would be squashed
+## flat), the kit's boxed bed of that size.
+func _completion_bed() -> void:
+	var stretch := _completion_garden_scale_vector()
+	if stretch.x > stretch.z * 1.5:
+		var unstretched := Node3D.new()
+		unstretched.scale = Vector3.ONE / garden.scale
+		garden.add_child(unstretched)
+		Props.planter_box(unstretched, Vector3.ZERO, 2.9 * garden.scale.x, 2.9 * garden.scale.z, 0.07)
+		return
+	# A warm planted bed in dressed chapters; the plain look keeps its slate disc.
+	SocketKit.planter(garden, 1.45, 1.30, 0.0375,
+		Color("a5845f") if not dressing.is_empty() else Color("617769"), Color("6b5240") if not dressing.is_empty() else Color("435b50"))
 
 ## This chapter's descriptor (content/chapters/index.gd), or the test's.
 func _descriptor() -> Dictionary:
@@ -507,16 +524,31 @@ func _build_obstacle(obstacle: Dictionary) -> void:
 	var r: Array = obstacle.rect_cm
 	var at := point([(r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5])
 	at.y = _surface_height(str(obstacle.surface_id))
-	if str(dressing.get("obstacles", "")) == "flowerbed":
-		_flowerbed(r, at)
-		return
 	if str(dressing.get("obstacles", "")) == "post":
 		_post(r, at)
 		return
-	box(Vector3(float(r[2] - r[0]) / 100.0, 0.35, float(r[3] - r[1]) / 100.0), Color("718b79"), at + Vector3(0, 0.175, 0), terrain)
-	for x in range(int(r[0]) + 18, int(r[2]), 35):
-		var tuft := sphere(0.21, Color("8dad95"), Vector3(float(x) / 100.0, at.y + 0.4, at.z), terrain)
-		tuft.scale = Vector3(0.7, 0.6, 1)
+	var first := terrain.get_child_count()
+	if str(dressing.get("obstacles", "")) == "flowerbed":
+		_flowerbed(r, at)
+	else:
+		box(Vector3(float(r[2] - r[0]) / 100.0, 0.35, float(r[3] - r[1]) / 100.0), Color("718b79"), at + Vector3(0, 0.175, 0), terrain)
+		for x in range(int(r[0]) + 18, int(r[2]), 35):
+			var tuft := sphere(0.21, Color("8dad95"), Vector3(float(x) / 100.0, at.y + 0.4, at.z), terrain)
+			tuft.scale = Vector3(0.7, 0.6, 1)
+	_stands(first, at)
+
+## Gathers what was added to the terrain from child `first` on under one node at `at`, its floor point, that
+## stands there and casts its shadow (kit/contact_shadows.gd).
+func _stands(first: int, at: Vector3) -> void:
+	var parts := terrain.get_children().slice(first)
+	var holder := Node3D.new()
+	holder.name = "Obstacle"
+	holder.position = at
+	terrain.add_child(holder)
+	for part: Node3D in parts:
+		part.reparent(holder, false)
+		part.position -= at
+	ContactShadows.mark(holder)
 
 ## A timber post exactly on the obstacle's collision rectangle, standing up to
 ## the underside of the raised floor over it (its 20 cm deep planks), else
@@ -538,15 +570,8 @@ func _post(r: Array, at: Vector3) -> void:
 func _flowerbed(r: Array, at: Vector3) -> void:
 	var width := float(r[2] - r[0]) / 100.0
 	var depth := float(r[3] - r[1]) / 100.0
-	box(Vector3(width, 0.30, depth), Props.TIMBER, at + Vector3(0, 0.15, 0), terrain)
-	box(Vector3(width - 0.08, 0.03, depth - 0.08), Color("6b5240"), at + Vector3(0, 0.30, 0), terrain)
-	var index := 0
-	for x in range(int(r[0]) + 20, int(r[2]), 30):
-		for z in range(int(r[1]) + 20, int(r[3]), 30):
-			var leaf := sphere(0.13, Props.LEAF if index % 2 == 0 else Props.LEAF_LIGHT, Vector3(float(x) / 100.0, at.y + 0.38, float(z) / 100.0), terrain)
-			leaf.scale = Vector3(1.0, 0.75, 1.0)
-			if index % 3 == 1: sphere(0.05, Props.BLOSSOMS[index % Props.BLOSSOMS.size()], Vector3(float(x) / 100.0 + 0.04, at.y + 0.48, float(z) / 100.0 + 0.03), terrain)
-			index += 1
+	Props.planter_box(terrain, at, width, depth, 0.32)
+	Props.plant_bed(terrain, at + Vector3(0, 0.305, 0), width - 0.14, depth - 0.14)
 
 ## A pulley post by each crossing that needs one (_hangs_pulley), in its style
 ## (kit/pieces/pulley.gd), at its west end on the camera's side and at its
@@ -653,18 +678,22 @@ func _build_stair(stair: Dictionary) -> void:
 func _stair_frame(r: Array, from_height: float, rise: float, along_x: bool, authored: Array) -> void:
 	# Stringers stand half a centimetre off the whole centimetres the floors
 	# beside them end on.
+	var frame := Node3D.new()
+	frame.name = "StairFrame"
+	terrain.add_child(frame)
 	for side: float in ([float(r[1]) / 100.0 - 0.04, float(r[3]) / 100.0 + 0.04] if along_x else [float(r[0]) / 100.0 - 0.04, float(r[2]) / 100.0 + 0.04]):
 		var start := Vector3(float(r[0]) / 100.0, from_height - 0.10, side) if along_x else Vector3(side, from_height - 0.10, float(r[1]) / 100.0)
 		var finish := Vector3(float(r[2]) / 100.0, from_height + rise - 0.10, side) if along_x else Vector3(side, from_height + rise - 0.10, float(r[3]) / 100.0)
-		Primitives.bar_between(start, finish, 0.07, Primitives.shared_material(Props.TIMBER), terrain)
+		Primitives.bar_between(start, finish, 0.07, Primitives.shared_material(Props.TIMBER), frame)
 	var walled := str(dressing.get("stair_rail", "")) == "open" and _floor_against_far_side(authored, maxf(from_height, from_height + rise), along_x)
 	var rail := (float(r[3]) / 100.0 + 0.055 if walled else float(r[1]) / 100.0 - 0.055) if along_x else (float(r[2]) / 100.0 + 0.055 if walled else float(r[0]) / 100.0 - 0.055)
 	var foot := Vector3(float(r[0]) / 100.0, from_height + 0.62, rail) if along_x else Vector3(rail, from_height + 0.62, float(r[1]) / 100.0)
 	var head := Vector3(float(r[2]) / 100.0, from_height + rise + 0.62, rail) if along_x else Vector3(rail, from_height + rise + 0.62, float(r[3]) / 100.0)
-	Primitives.bar_between(foot, head, 0.04, Primitives.shared_material(Props.TIMBER_DARK), terrain)
+	Primitives.bar_between(foot, head, 0.04, Primitives.shared_material(Props.TIMBER_DARK), frame)
 	for t: float in [0.0, 0.5, 1.0]:
 		var top := foot.lerp(head, t)
-		Primitives.mesh_node(Primitives.shared_mesh("box", 0.04, 0.62, 0.04), Primitives.shared_material(Props.TIMBER_DARK), top - Vector3(0, 0.31, 0), terrain)
+		Primitives.mesh_node(Primitives.shared_mesh("box", 0.04, 0.62, 0.04), Primitives.shared_material(Props.TIMBER_DARK), top - Vector3(0, 0.31, 0), frame)
+	ContactShadows.raised(frame)
 
 ## Whether a timber stair has a frame (stringers and a rail): a water
 ## world's stairs stand between its walls, parapets and fenders instead.
@@ -696,6 +725,7 @@ func _build_physical_pad(pad: Dictionary, heavy: bool) -> void:
 	var piece: RefCounted = PadPiece.build(style, _at(pad), float(pad.radius_cm) / 100.0, terrain, {"owner": str(pad.get("owner_slot", "")), "heavy": heavy, "id": str(pad.id)})
 	pad_pieces[pad.id] = piece
 	_physical_pads[pad.id] = piece.rim
+	mark_sound("pad:%s" % pad.id, piece.rim)
 
 ## Every ball holder (each ball pad and a ball home stage's cradle, as the rules hold
 ## them: runtime.gd _ball_holders) shows a dotted ghost of the ball it waits for,
@@ -841,6 +871,7 @@ func apply_graphics_quality(quality: String) -> void:
 	if new_pieces != null: new_pieces.set_quality(graphics_quality())
 
 func present(state: Dictionary, immediate: bool = false) -> void:
+	impacts.begin(immediate)
 	if state.get("stage_id", "") != displayed_stage_id:
 		for authored: Dictionary in chapter_definition.get("stages", []):
 			if authored.id == state.get("stage_id", ""): show_stage(authored)
@@ -850,6 +881,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	for slot: String in state.players: _floors[slot] = str(state.players[slot].get("surface_id", ""))
 	# Placed at once, a spirit is where its deck is: nothing to take along.
 	if immediate: _rode.clear()
+	var solved := bool(state.get("complete", false)) and not _completion_view
 	_completion_view = bool(state.get("complete", false))
 	for raised: Node3D in _upper_islands:
 		_set_cutaway(raised, _should_cutaway(raised,state))
@@ -862,6 +894,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	control_links.present(state)
 	pair_tags.present(state)
 	for actor: SpiritVisual in actors.values(): actor.set_celebration(_completion_view, immediate, reduced_motion)
+	if solved: _cheer(str(state.get("stage_id", "")))
 	if is_instance_valid(garden): _present_garden(false, bool(state.get("complete", false)), immediate)
 	for id: String in _physical_balls:
 		var prop: Dictionary = state.get("props", {}).get(id, {})
@@ -878,6 +911,8 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		var ball: Dictionary = state.get("props", {}).get(entry.prop, {})
 		var holder: Dictionary = entry.holder
 		var inside := not ball.is_empty() and str(ball.get("surface_id", "")) == str(holder.surface_id) and Vector2(float(ball.x), float(ball.z)).distance_to(Vector2(float(holder.position_cm[0]), float(holder.position_cm[1]))) <= float(holder.radius_cm)
+		# The heavy ball drops into its holder.
+		if inside and entry.node.visible: impacts.play(&"thud", _physical_balls[entry.prop].global_position if _physical_balls[entry.prop].is_inside_tree() else null, 0.8)
 		entry.node.visible = not inside
 		if inside: held[str(entry.prop)] = true
 	# The ring round a ball, in its pusher's colour: only while a pip pushes it, never at rest or in a holder.
@@ -901,7 +936,15 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	closing_warning.show(state.get("route_progress", {}).get("closing", {}))
 	for id: String in _stairs_that_shut:
 		_stairs_that_shut[id].visible = str(state.get("drowned", {}).get("route", "")) != id or bool(state.get("bridges", {}).get(id, false))
+	pip_bonk.present(state, immediate)
 	_present_drowned(state)
+
+## Both pips made it: the stage's end lands under both, the chapter's whole (kit/impacts.gd). They hop for joy by
+## themselves (set_celebration); a squash too would let the goal's lamp, inside their heads, shine out.
+func _cheer(stage_id: String) -> void:
+	var stages: Array = chapter_definition.get("stages", [])
+	var pips: Array = actors.values().filter(func(pip: Node3D) -> bool: return pip.is_inside_tree())
+	impacts.play(&"cheer", pips.map(func(pip: Node3D) -> Vector3: return pip.global_position), 1.0 if not stages.is_empty() and str(stages.back().id) == stage_id else 0.7, {"both": true})
 
 ## What of crossing `id` goes when it shuts, for the closing warning to fade
 ## (kit/closing_warning.gd): its deck, with everything laid on it (planks,
@@ -941,10 +984,11 @@ func _present_drowned(state: Dictionary) -> void:
 	drowning.show(drowned, _knock_shove(drowned))
 
 ## Where the pip the snapshot's drowned record `knocked` names is shoved to
-## before it falls (terrain space), null when nothing knocked it off: a world
-## whose pieces knock pips off says (journey_world's swings).
-func _knock_shove(_knocked: Dictionary) -> Variant:
-	return null
+## before it falls (terrain space), null when nothing knocked it off: where the
+## friend that walked into it sent it (core/physical/runtime.gd _knock_off); a world
+## whose pieces knock pips off says for those (journey_world's swings).
+func _knock_shove(knocked: Dictionary) -> Variant:
+	return point(knocked.bonked) if knocked.has("bonked") else null
 
 func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
 	return _uses_lower_cutaway() and _below_raised(raised,state.players[_active_player])
@@ -1019,6 +1063,7 @@ func advance_ambient(delta: float) -> void:
 
 func _advance_camera(delta: float) -> void:
 	drowning.advance(delta)
+	pip_bonk.advance(delta)
 	_advance_drifting_pieces(delta)
 	if new_pieces != null and actors.has(_active_player): new_pieces.follow((actors[_active_player] as Node3D).global_position + Vector3(0, 0.25, 0))
 	if new_pieces != null: new_pieces.advance_cover(delta, time)

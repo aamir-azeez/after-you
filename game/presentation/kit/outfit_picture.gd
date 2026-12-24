@@ -2,14 +2,14 @@ extends RefCounted
 ## A pip's saved picture, kept on the device by outfit hash: the server's
 ## friend rows carry the worn look and its 8 character hash (`outfit`: {h, ids}),
 ## and the picture is drawn once per hash through kit/pip_snapshots.gd and saved
-## as user://avatars/<h>.png (services/atomic_file.gd). It is redrawn only when
-## the hash changes. Every avatar of another player (a friend row, an end strip)
+## as user://avatars/<h>-v<ART_VERSION>.png (services/atomic_file.gd). It is redrawn
+## only when the hash or the art version changes. Every avatar of another player (a friend row, an end strip)
 ## asks here; a row without an outfit keeps its player_avatar.gd mark.
 ##
 ## - request() answers at once from memory or the saved file, or draws the pip and
 ##   calls back when it is saved.
-## - The saved files are pruned to the newest KEEP, and the kept textures let
-##   go, at shutdown (kit/session_release.gd).
+## - Files of an older art version are dropped, the rest pruned to the newest KEEP,
+##   and the kept textures let go, at shutdown (kit/session_release.gd).
 ## - Without a GPU (headless runs) the picture is a blank and is not saved.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
@@ -20,6 +20,9 @@ const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const SCRIPT_PATH := "res://presentation/kit/outfit_picture.gd"
 
 const DIR := "user://avatars"
+## The worn art's version. The hash names only item ids, so raise this whenever an
+## item's look changes and every phone draws its saved pictures again.
+const ART_VERSION := 2
 const KEEP := 200
 const MEMORY := 64
 ## The picture's size in pixels.
@@ -42,7 +45,10 @@ static func valid_hash(value: Variant) -> bool:
 	return true
 
 static func path(hash: String) -> String:
-	return "%s/%s.png" % [dir, hash]
+	return "%s/%s%s" % [dir, hash, _suffix()]
+
+static func _suffix() -> String:
+	return "-v%d.png" % ART_VERSION
 
 ## The picture now, or null while it is drawn; `done(hash, texture)` is called
 ## once it is. A field that is not valid answers null and never calls back.
@@ -76,13 +82,16 @@ static func release_cached() -> void:
 	_memory.clear()
 	prune()
 
-## Deletes the oldest saved pictures past KEEP.
+## Deletes pictures of an older art version, then the oldest saved ones past KEEP.
 static func prune() -> void:
-	var names := DirAccess.get_files_at(dir)
+	var names: Array[String] = []
+	for file: String in DirAccess.get_files_at(dir):
+		if not file.ends_with(".png"): continue
+		if file.ends_with(_suffix()): names.append(file)
+		else: DirAccess.remove_absolute("%s/%s" % [dir, file])
 	if names.size() <= KEEP: return
 	var files: Array = []
-	for file: String in names:
-		if file.ends_with(".png"): files.append({"file": file, "time": FileAccess.get_modified_time("%s/%s" % [dir, file])})
+	for file: String in names: files.append({"file": file, "time": FileAccess.get_modified_time("%s/%s" % [dir, file])})
 	files.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.time > b.time)
 	for index: int in range(KEEP, files.size()): DirAccess.remove_absolute("%s/%s" % [dir, files[index].file])
 

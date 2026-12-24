@@ -12,6 +12,15 @@ const DiskStore = preload("res://services/relay_online_store.gd")
 const Save = preload("res://services/local_save.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Recordings = preload("res://core/physical/recording_primitives.gd")
+const OfflineHold = preload("res://presentation/offline_hold.gd")
+const Connectivity = preload("res://services/connectivity.gd")
+const DuelModel = preload("res://services/duel_model.gd")
+const Runs = preload("res://services/leaderboard_runs.gd")
+const LeaderboardScreen = preload("res://presentation/leaderboard_screen.gd")
+const DuelsClient = preload("res://services/duels_client.gd")
+const LeaderboardClient = preload("res://services/leaderboard_client.gd")
+const Icons = preload("res://presentation/kit/icons.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 ## A paid chapter a guest can join without being able to host it.
@@ -140,6 +149,7 @@ func _run() -> void:
 	await _capabilities_outage_line()
 	await _waiting_viewers()
 	await _real_ui_flow()
+	await _old_turn_after_an_update()
 	_disk_boundaries()
 	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
 	for path: String in cleanup_paths:
@@ -256,15 +266,14 @@ func _adapter_holds() -> void:
 	session = Session.new(api,identity.get_value,store)
 	_check(await session.load_lobby(),"Lobby can load while last room remains unreadable")
 	var creations := api.creation_keys.size()
-	_check((await session.create_room()).is_empty(),"First create attempt observes unreadable prior room lock")
-	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations,"Repeated create cannot bypass a read-only coordinator")
-	_check(not await session.open_room("Z".repeat(22)),"Room switching cannot bypass an unknown saved submission")
+	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations+1,"An unreadable prior room does not stop a create; this one answers with that same room, which cannot open")
+	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations+1,"The create that is not settled yet is not doubled")
 	store.fail_read_scope = ""
 	_check(await session.open_room(ROOM),"Explicit same-room open retries a recovered disk read")
 	store.values[scope]["schema_version"] = 99
 	session = Session.new(api,identity.get_value,store)
 	_check(await session.load_lobby() and not await session.open_room(ROOM),"Unsupported saved room is held")
-	_check((await session.create_room()).is_empty() and not await session.open_room("Z".repeat(22)),"Repeated actions preserve an unsupported room rather than discard its possible lock")
+	_check((await session.create_room()).is_empty(),"Repeated actions preserve an unsupported room")
 	_check(store.values[scope].schema_version==99,"Unsupported saved bytes were not replaced")
 	store.values[scope] = saved
 	_check(await session.open_room(ROOM),"Restored compatible room can be reread explicitly")
@@ -280,8 +289,8 @@ func _adapter_holds() -> void:
 	store.fail_read_scope = "relay-room-v2:"+HOST+":"+other_room
 	_check(not await session.open_room(other_room) and session.last_room()==other_room,"Unreadable selected target is recorded before opening it")
 	session = Session.new(api,identity.get_value,store)
-	_check(await session.load_lobby() and (await session.create_room()).is_empty() and session.last_room()==other_room,"Restart preserves the newly selected room's unknown submission hold")
-	_check(not await session.open_room(ROOM),"Restart cannot silently escape the unreadable selected target")
+	_check(await session.load_lobby() and session.last_room()==other_room,"Restart keeps the newly selected room")
+	_check(await session.open_room(ROOM) and session.last_room()==ROOM,"A room that cannot be read holds only itself")
 	identity.player = GUEST
 	identity.epoch += 1
 	api.player_id = GUEST
@@ -497,8 +506,7 @@ func _real_ui_flow() -> void:
 		var gate_posts := func() -> int: return api.calls.filter(func(call: Dictionary) -> bool: return call.method==HTTPClient.METHOD_POST and str(call.path).begins_with("/v2/rooms")).size()
 		var gate_before: int = gate_posts.call()
 		var gate_calls: int = api.calls.size()
-		app.toast._queue.clear()
-		app.toast._current = {}
+		app.toast.dismiss()
 		# A friend duel's room is made by Play's own step (duels_flow._make_room), so that real path is what runs here.
 		if gated[0] == "duel": app.duels_flow._make_room(gated[2],gated[1])
 		else: app.relay_lobby_flow.lobby_action(gated[0],gated[1],false,gated[2])
@@ -512,7 +520,7 @@ func _real_ui_flow() -> void:
 		var gate_sent: Array = api.calls.slice(gate_calls).filter(func(call: Dictionary) -> bool: return call.path!=Usernames.PATH)
 		_check(gate_sent.is_empty(),"%s with the card closed makes no online call besides the card's own read (sent %s)" % [gated[0], str(gate_sent.map(func(call: Dictionary) -> String: return str(call.path)))])
 		var gate_lines: Array = [] if not app.toast.showing() else [str(app.toast._current.get("text",""))]
-		for waiting: Dictionary in app.toast._queue: gate_lines.append(str(waiting.text))
+		for waiting: Dictionary in app.toast.waiting_lines(): gate_lines.append(str(waiting.text))
 		_check(gate_lines==[PlayerCopy.USERNAME_NEEDED],"%s with the card closed shows exactly the username toast, once (saw %s)" % [gated[0], str(gate_lines)])
 	DisplayNames.use_shared(null)
 	for gate_suffix in ["", ".tmp", ".backup"]:
@@ -647,6 +655,15 @@ func _real_ui_flow() -> void:
 	var board_line: Control = preview.find_child("BoardStatusLine",true,false)
 	var board_words: Label = board_line.find_child("BoardStatusText",true,false) if board_line != null else null
 	_check(board_line != null and board_line.visible and board_words.text==preload("res://presentation/player_copy.gd").BOARD_LINE_OFF,"The finished room's card says where its time stands (this server has no leaderboards)")
+	await _check_board_button(app,preview,"private room")
+	DuelsClient._public_read = true
+	DuelsClient._public_rooms[ROOM] = true
+	await _check_board_button(app,preview,"public room")
+	DuelsClient._public_rooms.erase(ROOM)
+	_check_hard_card_order(preview)
+	await _check_hard_run_posts(app,preview,api)
+	await _check_finish_time(preview,viewport)
+	preview._show_completed()
 	# Replays on the finished room plays it, even when a focus-out never got its focus-in (a popup over the end card).
 	var replays_button := _button_named(preview,"Replays")
 	_check(replays_button != null and replays_button.is_visible_in_tree(),"The finished room offers a visible Replays button")
@@ -703,6 +720,178 @@ func _real_ui_flow() -> void:
 	for reference: WeakRef in released:
 		all_released = all_released and reference.get_ref()==null
 	_check(all_released,"Disposing the real app subtree releases its session, coordinator, API and both soundscapes")
+
+## The finished room's Leaderboards: every refusal says why, one board opens on this level, Back returns to the card.
+## The same card again as a public duel's room, whose partner is a stranger.
+func _check_board_button(app: Node, preview: Node, context: String) -> void:
+	var said: Array = []
+	var say := OfflineHold.say_default
+	OfflineHold.say_default = func(text: String) -> void: said.append(text)
+	var connection := Connectivity.new()
+	Connectivity.use_shared(connection)
+	preview._show_completed()
+	await process_frame
+	var button := _button_named(preview,PlayerCopy.LEADERBOARDS)
+	_check(button != null and button.is_visible_in_tree() and button.icon == Icons.LEADERBOARD,"The finished room's card offers Leaderboards: "+context)
+	if button == null: return
+	button.pressed.emit()
+	_check(said == [PlayerCopy.REFUSED_UNAVAILABLE] and _boards(preview).is_empty(),"With leaderboards off the tap says why: %s %s" % [context,said])
+	var capabilities: Dictionary = app.relay_session.capabilities.duplicate()
+	app.relay_session.capabilities["leaderboards_version"] = 1.0
+	connection.force(false)
+	said.clear()
+	button.pressed.emit()
+	_check(said.is_empty() == false and said.back() == PlayerCopy.OFFLINE_NEEDS_CONNECTION and _boards(preview).is_empty(),"Offline the tap says why: %s %s" % [context,said])
+	connection.force(true)
+	button.pressed.emit()
+	button.pressed.emit()
+	await process_frame
+	var boards := _boards(preview)
+	_check(boards.size() == 1,"One tap opens one board over the card, a second none: "+context)
+	if boards.size() == 1:
+		var board: CanvasLayer = boards[0]
+		_check(board._selected == preview.chapter_key and not board.watching,"The board is on the level just finished: %s (%s)" % [context,board._selected])
+		# The card underneath may be drawn again while the board is up (the friend moved on).
+		preview._show_completed()
+		await process_frame
+		_check(is_instance_valid(board) and _boards(preview).size() == 1,"The board stays while the card under it redraws: "+context)
+		var viewport: Viewport = preview.get_viewport()
+		preview._process(0.0)
+		_check(viewport.disable_3d,"The world behind the board is not drawn: "+context)
+		preview._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+		await process_frame
+		preview._process(0.0)
+		_check(not viewport.disable_3d,"It draws again once the board closes: "+context)
+		_check(_boards(preview).is_empty() and preview.mode == "complete" and app.relay_child == preview and _button_named(preview,PlayerCopy.LEADERBOARDS) != null,"Back returns to the same finish card: "+context)
+	# Escape (desktop) closes the board alone.
+	button = _button_named(preview,PlayerCopy.LEADERBOARDS)
+	button.pressed.emit()
+	await process_frame
+	var escape := InputEventKey.new()
+	escape.physical_keycode = KEY_ESCAPE
+	escape.pressed = true
+	preview.get_viewport().push_input(escape)
+	await process_frame
+	_check(_boards(preview).is_empty() and app.relay_child == preview and preview.mode == "complete","Escape closes the board and keeps the room: "+context)
+	app.relay_session.capabilities = capabilities
+	Connectivity.use_shared(null)
+	OfflineHold.say_default = say
+
+## A finished Hard room's own card: New room keeps its place and Leaderboards follows it.
+func _check_hard_card_order(preview: Node) -> void:
+	var run: RefCounted = preview.hard
+	preview.hard = HardCardRun.new()
+	preview.hard.together = true
+	preview.hard.session = preview.online_session
+	preview._show_completed()
+	var texts := _visible_buttons(preview).map(func(button: Button): return button.text)
+	_check(preview.overlay.find_children("*","Label",true,false).any(func(label: Label): return label.text == PlayerCopy.HARD_COMPLETE_TITLE),"The Hard end card is drawn: %s" % [texts])
+	_check(texts.has("New room") and texts.find(PlayerCopy.LEADERBOARDS) > texts.find("New room"),"Leaderboards comes after New room: %s" % [texts])
+	_check(preview.overlay.find_child("FinishTimeValue",true,false) != null,"The Hard end card shows the pair's time")
+	preview.hard = run
+
+## A finished Together Hard run on an open turns level goes to its board through the card, as a normal run does.
+func _check_hard_run_posts(app: Node, preview: Node, api: FakeApi) -> void:
+	Runs.use_path("user://test-hard-post-runs.json")
+	Runs.clear_owner(GUEST)
+	var run: RefCounted = preview.hard
+	preview.hard = HardCardRun.new()
+	preview.hard.together = true
+	preview.hard.session = preview.online_session
+	var capabilities: Dictionary = app.relay_session.capabilities.duplicate()
+	preview._show_completed()
+	var kept := Runs.runs_of(GUEST)
+	_check(kept.size() == 1,"The Hard end card keeps the run the board ranks")
+	if kept.size() == 1:
+		# The fixtures may be recorded with Forgiving catches on, which the board never ranks.
+		kept[0].assisted = false
+		Runs._save(GUEST, kept.duplicate(true))
+		app.relay_session.capabilities["leaderboards_version"] = 1.0
+		var posts := func() -> int: return api.calls.filter(func(call: Dictionary) -> bool: return str(call.path).begins_with(LeaderboardClient.POST_PATH)).size()
+		var before: int = posts.call()
+		preview._show_completed()
+		for frame in 30: await process_frame
+		_check(posts.call() == before + 1,"A Hard open turns run is posted from its end card: %d posts" % [posts.call() - before])
+		_check(preview.overlay.find_child("BoardStatusLine",true,false) != null,"The Hard end card says where its time stands")
+	app.relay_session.capabilities = capabilities
+	preview.hard = run
+	Runs.clear_owner(GUEST)
+	Runs.use_path(Runs.PATH)
+
+## The finished room's time: the board's own figure, and how it compares with the best earlier run this phone holds.
+func _check_finish_time(preview: Node, viewport: SubViewport) -> void:
+	Runs.use_path("user://test-finish-time-runs.json")
+	Runs.clear_owner(GUEST)
+	var connection := Connectivity.new()
+	Connectivity.use_shared(connection)
+	connection.force(true)
+	preview._show_completed()
+	var runs := Runs.runs_of(GUEST)
+	_check(runs.size() == 1,"Drawing the card keeps the run the board ranks")
+	if runs.size() != 1: return
+	# The fixtures may be recorded with Forgiving catches on, which the board never ranks; from here the run ranks.
+	var run: Dictionary = runs[0]
+	run.assisted = false
+	var ticks := int(run.ticks)
+	_check(ticks == int(Runs.run_time(preview.chapter_key, preview.journey.snapshot().checkpoint).get("ticks", ticks)) and _finish_words(preview) == [Runs.time_text(ticks)],"A first clear shows the time alone: %s" % [_finish_words(preview)])
+	await _check_panel_fits(preview,viewport,"first clear")
+	var slower := _earlier(run, "slower", ticks + 300)
+	_check(_finish_with(preview, [slower, run]) == _new_best(ticks, 300),"A faster run says it is a new best and by how much: %s" % [_finish_words(preview)])
+	await _check_panel_fits(preview,viewport,"new best")
+	var faster := _earlier(run, "faster", ticks - 30)
+	var best := "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks - 30)]
+	_check(_finish_with(preview, [slower, faster, run]) == [Runs.time_text(ticks), best],"A slower run shows the earlier best: %s" % [_finish_words(preview)])
+	await _check_panel_fits(preview,viewport,"slower")
+	_check(_finish_with(preview, [_earlier(run, "equal", ticks), run]) == [Runs.time_text(ticks), "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks)]],"An equal time is no new best")
+	# Runs that do not count: another board (a changed level), catch assistance, and one finished after this one.
+	var changed := _earlier(run, "changed", ticks - 60)
+	changed.board = "another-level@9"
+	var helped := _earlier(run, "helped", ticks - 60)
+	helped.assisted = true
+	var later := _earlier(run, "later", ticks - 60)
+	later.finished_at = "9999-01-01T00:00:00.000Z"
+	_check(_finish_with(preview, [changed, helped, later, run]) == [Runs.time_text(ticks)],"Other boards, helped runs and later ones are not compared: %s" % [_finish_words(preview)])
+	# This pair's best comes before a faster one with someone else; a partner never met before has only the player's own.
+	var other := _earlier(run, "other", ticks - 90)
+	other.partner = "someone-else"
+	_check(_finish_with(preview, [other, slower, run]) == _new_best(ticks, 300),"The pair's best is the one compared: %s" % [_finish_words(preview)])
+	_check(_finish_with(preview, [other, run]) == [Runs.time_text(ticks), "%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(ticks - 90)]],"With no run as this pair, the player's best is compared: %s" % [_finish_words(preview)])
+	connection.force(false)
+	_check(_finish_with(preview, [slower, run]) == [Runs.time_text(ticks)],"Offline the time stands alone: %s" % [_finish_words(preview)])
+	connection.force(true)
+	var assisted := run.duplicate(true)
+	assisted.assisted = true
+	_check(_finish_with(preview, [slower, assisted]) == [Runs.time_text(ticks)],"A run the board will not rank is no new best: %s" % [_finish_words(preview)])
+	Runs.clear_owner(GUEST)
+	Connectivity.use_shared(null)
+	Runs.use_path(Runs.PATH)
+
+func _new_best(ticks: int, margin: int) -> Array:
+	return [Runs.time_text(ticks), PlayerCopy.FINISH_NEW_BEST, PlayerCopy.DUEL_FASTER % DuelModel.margin_text(margin)]
+
+func _earlier(run: Dictionary, id: String, ticks: int) -> Dictionary:
+	var other := run.duplicate(true)
+	other.entry_id = id
+	other.ticks = ticks
+	other.finished_at = ""
+	return other
+
+func _finish_with(preview: Node, runs: Array) -> Array:
+	Runs._save(GUEST, runs.duplicate(true))
+	preview._show_completed()
+	return _finish_words(preview)
+
+func _finish_words(preview: Node) -> Array:
+	var line: Node = preview.overlay.find_child("FinishTime",true,false)
+	return [] if line == null else line.find_children("*","Label",true,false).map(func(label: Label) -> String: return label.text)
+
+class HardCardRun:
+	extends "res://services/hard_run.gd"
+	func active() -> bool: return true
+	func complete_together() -> void: pass
+
+func _boards(preview: Node) -> Array:
+	return preview.get_children().filter(func(child: Node) -> bool: return child.get_script() == LeaderboardScreen and not child.is_queued_for_deletion())
 
 func _play(preview, name: String) -> void:
 	var framed: bool = preview._room_framed
@@ -799,12 +988,57 @@ func _recent_room_recovery(app: Node, api: FakeApi, store: MemoryStore) -> void:
 	_check(preview.mode=="ready" and preview.journey.my_turn(), "Explicit reopen restores rehearsal after automatic terminal hold")
 	_check(api.receipts.is_empty(), "Opening or recovering recent rooms never submits a turn")
 
+## An update closes the app on an unfinished turn in the last room: a tap on the
+## room binds it twice, and the player still hears why the turn went, once.
+func _old_turn_after_an_update() -> void:
+	OpenTurnStore.erase_owner(HOST)
+	var directory := "user://relay-old-turn-"+Crypto.new().generate_random_bytes(8).hex_encode()
+	var scope := "relay-room-v2:"+HOST+":"+ROOM
+	var path := directory.path_join(scope.sha256_text()+".json")
+	var api := _api()
+	api.exists = true
+	api.joined = true
+	var identity := Identity.new()
+	var session := Session.new(api,identity.get_value,DiskStore.new(directory))
+	_check(await session.load_lobby() and await session.open_room(ROOM) and session.coordinator.save_draft(fixtures["relay-a"]),"A turn is under way in the last room")
+	var disk := DiskStore.new(directory)
+	var saved: Dictionary = disk.load_scope(scope).value
+	saved.draft.recording.final_state_hash = "0".repeat(64)
+	saved.draft.recording.recording_hash = Recordings.recording_hash(saved.draft.recording)
+	_check(disk.save_scope(scope,saved).ok,"It is from before the level changed")
+	var bytes := FileAccess.get_file_as_bytes(path)
+	session = Session.new(api,identity.get_value,DiskStore.new(directory))
+	_check(await session.load_lobby() and await session.open_room(ROOM) and session.coordinator.draft().is_empty() and session.coordinator.my_turn(),"After the update the room opens without it")
+	var preview := Preview.new()
+	preview.online_session = session
+	preview.settings = {"haptics":false,"reduced_motion":true,"assistance":true}
+	root.add_child(preview)
+	preview.set_process(false)
+	preview.set_physics_process(false)
+	_check(preview.mode == "ready" and is_instance_valid(preview._toast_line) and preview._toast_line.text == PlayerCopy.DRAFT_BEFORE_UPDATE,"The room says why the unfinished turn went")
+	_check(FileAccess.get_file_as_bytes(path+".retired-"+_sha256(bytes)+".json") == bytes,"The room as it was stays on the phone")
+	preview.queue_free()
+	await process_frame
+	session = Session.new(api,identity.get_value,DiskStore.new(directory))
+	_check(await session.load_lobby() and await session.open_room(ROOM) and session.coordinator.take_note().is_empty(),"The next launch says nothing")
+	api.queue_free()
+	for name: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(name))
+	DirAccess.remove_absolute(directory)
+	OpenTurnStore.erase_owner(HOST)
+
+static func _sha256(bytes: PackedByteArray) -> String:
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	hash.update(bytes)
+	return hash.finish().hex_encode()
+
 func _disk_boundaries() -> void:
 	var directory := "user://relay-store-"+Crypto.new().generate_random_bytes(8).hex_encode()
 	var store := DiskStore.new(directory)
 	var scope := "relay-lobby-v2:"+HOST
 	_check(store.load_scope(scope)=={"ok":true,"found":false,"value":{}},"Missing scoped file is explicitly absent")
 	_check(store.save_scope(scope,{"probe":1}).ok,"Real recoverable adapter writes separate local generation")
+	_check(Session.new(_api(),Identity.new().get_value,store)._ordinary_coordinator().keep_old_room == store.keep_scope,"A room opened in the app keeps its old file before anything replaces it")
 	var path := directory.path_join(scope.sha256_text()+".json")
 	cleanup_paths.append(path)
 	_check(Canonical.same(DiskStore.new(directory).load_scope(scope).value,{"probe":1}),"Fresh adapter reloads actual persisted JSON")
@@ -934,7 +1168,7 @@ func _check_report_block_buttons(preview, context: String) -> void:
 	var popup: CanvasLayer = preview._report_popup
 	_check(is_instance_valid(popup) and preview.mode == "safety" and popup.find_child("Reason_harassment",true,false) != null and popup.layer >= 50,"Report opens the shared report pop-up over the room: "+context)
 	if is_instance_valid(popup):
-		popup.go_back()
+		popup.modal.go_back()
 		await process_frame
 	_check(preview.mode != "safety" and not is_instance_valid(preview._report_popup),"Closing it returns to the room: "+context)
 	block = _button_named(preview,RoomActions.label("block"))
@@ -945,7 +1179,7 @@ func _check_report_block_buttons(preview, context: String) -> void:
 	var block_card: CanvasLayer = preview._block_popup
 	_check(is_instance_valid(block_card) and preview.mode == "safety" and block_card.find_child("BlockPopupCard",true,false) != null and block_card.layer >= 50 and not preview.get_children().any(func(node: Node) -> bool: return node is CanvasLayer and node.get_script() != null and str(node.get_script().resource_path).ends_with("safety_screen.gd")),"Block asks first in the shared block pop-up, not the old safety page: "+context)
 	if is_instance_valid(block_card):
-		block_card.go_back()
+		block_card.modal.go_back()
 		await process_frame
 	_check(preview.mode != "safety" and not is_instance_valid(preview._block_popup),"Keeping them returns to the room: "+context)
 

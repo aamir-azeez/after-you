@@ -1,7 +1,7 @@
 import { checkRoutesAndLevers, openPhysicalRecording } from "./protocol-physical-recording";
 import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object } from "../protocol";
 import { boundedValue, exact } from "./protocol-bounds";
-import { openTurns, sharedBall, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
+import { openTurns, playedRules, sharedBall, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
 import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, letGoJoin, openAccepted, openBallProblem, openStageEnds, openTurnsProblem } from "./open-turns";
 import highV2Definition from "./high-and-low-v2.json";
 import highV2Initial from "./high-and-low-v2-initial.json";
@@ -47,7 +47,7 @@ export function adapter(definition: Definition, initial: ChapterCheckpoint, defi
   const key = Object.freeze({ level_id: definition.id, level_version: definition.version, definition_hash: definitionHash });
   function catalog(value: Record<string, unknown>): void { need(value.level_id === key.level_id && value.level_version === key.level_version && value.definition_hash === key.definition_hash, "unsupported_chapter"); }
   // Every cooperative chapter plays open turns (18 and 21, open-turns.ts): a stage takes turns until both players stand at its goal.
-  const pinned = definition.simulation_version, supported: readonly number[] = [pinned];
+  const pinned = definition.simulation_version, supported = playedRules(pinned);
   if (!openTurns(pinned)) throw new Error("cooperative chapters play open turns");
   const opened = openPhysicalRecording(definition, key, 6, supported), { open, limits } = opened;
   /** A player or prop where it stands: inside a floor of the definition, at that floor's height, on a crossing only while it is latched. */
@@ -77,7 +77,7 @@ export function adapter(definition: Definition, initial: ChapterCheckpoint, defi
     const c = object(value); exact(c, OPEN_CHECKPOINT_KEYS); catalog(c);
     const index = previous.stage_index + 1, stage = definition.stages[index - 1];
     need(c.schema_version === OPEN_CHECKPOINT_SCHEMA && c.stage_index === index && stage && c.completed_stage_id === stage.id && c.next_stage_id === (definition.stages[index]?.id ?? ""), "checkpoint_stage_mismatch");
-    need(all.every(turn => turn.simulation_version === pinned) && all[0].role === "a" && all.slice(1).every(turn => turn.role === "b") &&
+    need(supported.includes(a.simulation_version) && all.every(turn => turn.simulation_version === a.simulation_version) && all[0].role === "a" && all.slice(1).every(turn => turn.role === "b") &&
       all.every((turn, i) => openAccepted(turn) && (i === 0 || turn.completed === (i === all.length - 1))), "checkpoint_recording_mismatch");
     need(c.previous_checkpoint_hash === previous.checkpoint_hash && all.every((turn, i) => turn.checkpoint_hash === previous.checkpoint_hash && turn.stage_id === stage.id &&
       (i === 0 || turn.source_recording_hash === all[i - 1].recording_hash)), "checkpoint_source_mismatch");

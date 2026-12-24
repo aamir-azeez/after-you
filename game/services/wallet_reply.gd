@@ -1,4 +1,5 @@
 extends RefCounted
+const Items = preload("res://services/items.gd")
 ## One answered wallet read (GET /v1/pollen) recorded in every store it feeds,
 ## the same way whichever client made it (services/pollen_client.gd,
 ## services/wardrobe_client.gd): the wallet (services/pollen_wallet.gd), the
@@ -6,7 +7,7 @@ extends RefCounted
 ## (services/pollen_grant.gd), the Fruits (services/fruit_wallet.gd) and the
 ## duel energy meter (services/duel_energy.gd) and the abilities
 ## (services/ability_state.gd, `abilities` part and "ability" receipts) and the player level
-## (services/player_level.gd, the `abilities.player_level` part). Each
+## (services/player_level.gd, the `abilities.player_level` part) and the items (services/items.gd). Each
 ## store checks its own part, so a part that cannot be kept never stops the
 ## others: the server may have paid a monthly instalment inside this very read,
 ## and its card must still show.
@@ -19,6 +20,7 @@ static func note(server: String, owner: String, data: Variant, wallet: RefCounte
 	if energy != null: energy.note_view(server, owner, data)
 	if abilities != null: abilities.note_view(server, owner, data)
 	if levels != null: levels.note_view(server, owner, data)
+	Items.shared().note_view(server, owner, data)
 	return {"wallet": kept_wallet, "wardrobe": kept_wardrobe, "fruits": kept_fruits}
 
 ## One confirmed spend (POST /v1/pollen/spend) recorded the same way in every
@@ -27,6 +29,7 @@ static func note(server: String, owner: String, data: Variant, wallet: RefCounte
 ## balance, the Sunshine turns left and a refill's energy meter. A null store is skipped.
 static func note_spend(server: String, owner: String, receipt: Variant, wallet: RefCounted, wardrobe: RefCounted, fruits: RefCounted, energy: RefCounted, abilities: RefCounted = null) -> void:
 	if not receipt is Dictionary: return
+	Items.shared().note_spend(server, owner, receipt)
 	if abilities != null: abilities.note_spend(server, owner, receipt)
 	if wardrobe != null: wardrobe.note_spend(server, owner, receipt)
 	if wallet != null: wallet.note_balance(server, owner, receipt.get("balance"))
@@ -37,7 +40,7 @@ static func note_spend(server: String, owner: String, receipt: Variant, wallet: 
 ## Sunshine turns left), for a receipt the server may be replaying: what it bought still counts.
 static func without_balances(receipt: Dictionary) -> Dictionary:
 	var kept := receipt.duplicate()
-	for key: String in ["balance", "fruit_balance", "sunshine_left"]: kept.erase(key)
+	for key: String in ["balance", "fruit_balance", "sunshine_left", "items"]: kept.erase(key)
 	return kept
 
 ## A duel start or join reply (services/duels_client.gd, the friend and public

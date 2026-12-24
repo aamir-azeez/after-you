@@ -140,6 +140,19 @@ class HubStub extends RoomHubFlow:
 	func open_hub(_notice: String = "", _refresh: bool = true) -> void: opened += 1; up = true
 	func play_match(room_id: String) -> void: played.append(room_id)
 
+## The shared room list, whose next read brings a team invite.
+class InviteRooms extends RefCounted:
+	signal settled
+	var busy := false
+	var reads := 0
+	var request_rise := false
+	func view() -> Dictionary: return {"rooms": []}
+	func listed() -> Array: return []
+	func duel_invites() -> Array: return [{"from": "C".repeat(22), "at": 1}] if reads > 0 else []
+	func refresh() -> bool:
+		reads += 1
+		return true
+
 class MatchMain extends PollenMain:
 	var duel_opens := 0
 	var friend_opens := 0
@@ -829,6 +842,19 @@ func _test_match_route() -> void:
 	_check(room.left == 1 and screen.duel_opens == 2 and duels.played.back() == str("b1".repeat(16)), "Play leaves the room through its leave(), then opens the matched duel")
 	screen.relay_child = null
 	room.free()
+	# Not now on a match the queue has not read yet: it is read, then left; one that is gone says so.
+	var duel_id := "b1".repeat(16)
+	var made := {"match_id": "m1", "level": "relay@1", "duel_id": duel_id, "room_id": "", "board": "", "members": [OWNER], "expires_ms": 172800000}
+	f.api.responses["/v1/queue/duel/me"] = {"schema_version": 1, "limit": 5, "entries": [{"entry_id": "q9", "state": "matched", "levels": ["relay@1"], "match": made}]}
+	f.api.responses["/v1/queue/duel/q9"] = {"schema_version": 1, "limit": 5, "entries": []}
+	f.api.calls.clear()
+	await screen.notification_flow._decline_match("duel", duel_id)
+	_check(f.api.calls.map(func(call: Dictionary) -> Array: return [call.method, call.path]) == [[HTTPClient.METHOD_GET, "/v1/queue/duel/me"], [HTTPClient.METHOD_DELETE, "/v1/queue/duel/q9"]], "Not now on an unread match reads the queue, then leaves it: %s" % [f.api.calls])
+	f.api.responses["/v1/queue/duel/me"] = {"schema_version": 1, "limit": 5, "entries": []}
+	f.api.calls.clear()
+	var said: int = screen.messages
+	await screen.notification_flow._decline_match("duel", duel_id)
+	_check(f.api.calls.size() == 1 and screen.messages == said + 1, "A match that is gone says so and leaves nothing: %s" % [f.api.calls])
 	f.state.desired = false
 	_check(not f.service.accepts(_match_route()), "With notifications off, a match alert is refused")
 	screen.free()
@@ -892,9 +918,11 @@ func _test_social_notice() -> void:
 	for kind: String in Notifications.SOCIAL_WORDS:
 		_check(f.service.accepts(_social_route(kind)), "With notifications on, a %s alert under the current binding is accepted" % kind)
 		_check(not f.service.accepts(_social_route(kind, "D".repeat(22))), "A %s alert for another binding is refused" % kind)
+		if kind in ["friend_request", "duel_invite"]: continue
 		screen.notification_flow.foreground_hint(_social_route(kind))
 		_check(screen.toast.showing() and screen.toast.text == PlayerCopy.PUSH_TOASTS[kind] and screen.toast._action.visible and screen.toast._action.text == PlayerCopy.FRIENDS_VIEW, "An open game shows '%s' with View" % PlayerCopy.PUSH_TOASTS[kind])
 		screen.toast.dismiss()
+	await _one_event_one_pop_up(screen, hub)
 	duels.up = true
 	screen.notification_flow.foreground_hint(_social_route("duel_result"))
 	_check(not screen.toast.showing(), "With Duels open the result alert adds no pop-up: Duels reads its own hints")
@@ -914,6 +942,34 @@ func _test_social_notice() -> void:
 	screen.free()
 	if FileAccess.file_exists("user://notification-social-test.json"): DirAccess.remove_absolute("user://notification-social-test.json")
 	_drop(f)
+
+## A request and a team invite are told by the read that names them: their alert only asks for it.
+func _one_event_one_pop_up(screen: Node, hub: HubStub) -> void:
+	var flow: Node = screen.notification_flow
+	flow.foreground_hint(_social_route("friend_request"))
+	_check(not screen.toast.showing() and flow._friends_hint, "A friend request alert asks for the friends read, which names it, and shows nothing itself")
+	flow._friends_hint = false
+	var rooms := InviteRooms.new()
+	hub._client = rooms
+	hub._client_api = screen.api
+	flow.notices.seen_path = "user://notification-social-seen.json"
+	screen.mode = "journey"
+	# A read already on its way may have left before the invite: it is waited for, then one more is made.
+	rooms.busy = true
+	flow.foreground_hint(_social_route("duel_invite"))
+	_check(rooms.reads == 0 and not screen.toast.showing(), "A team invite alert waits for the read under way and shows nothing itself")
+	rooms.busy = false
+	rooms.settled.emit()
+	_check(rooms.reads == 1 and not screen.toast.showing(), "then reads the room list once")
+	flow._reads_seen = 0
+	flow.take_read(rooms)
+	flow.show_next()
+	_check(screen.toast.showing() and screen.toast.text == PlayerCopy.DUELS_PARTY_INVITED % preload("res://services/friend_nicknames.gd").sentence_start(screen._friend_display_name("C".repeat(22))), "The read names the friend in one pop-up: %s" % screen.toast.text)
+	flow.take_read(rooms)
+	_check(flow.notices.empty(), "and never tells it twice")
+	screen.toast.dismiss()
+	hub._client = null
+	if FileAccess.file_exists("user://notification-social-seen.json"): DirAccess.remove_absolute("user://notification-social-seen.json")
 
 ## Friend alerts start off and go to the server only as their own header, on a registration sent again when they change.
 func _test_friend_alerts_opt_in() -> void:

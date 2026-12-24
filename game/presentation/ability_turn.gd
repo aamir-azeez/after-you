@@ -168,7 +168,7 @@ func actor_spots() -> Dictionary:
 	return spots
 
 ## The tick's ability moments (kit/ability_fx.gd): the swap's sparkle where each pip
-## left and where it arrived, the lifesaver's pop round the pip it saved. Shown in every
+## left and where it arrived, the lifesaver's pop round the pip it saved, the hurrah of a pip that got something. Shown in every
 ## mode the event happens in (live, a friend's replay, the memory), never part of the rules.
 func ability_effects(state: Dictionary, before: Dictionary) -> void:
 	if before.is_empty(): return
@@ -186,6 +186,9 @@ func ability_effects(state: Dictionary, before: Dictionary) -> void:
 			if actors.has(slot) and is_instance_valid(actors[slot]):
 				var pip := actors[slot] as Node3D
 				_ability_bursts.append(AbilityFx.start(AbilityFx.POP, pip.get_parent(), pip.position, 0.5, reduced))
+		elif tag.begins_with("hurrah:"):
+			var slot := tag.get_slice(":", 1)
+			if actors.has(slot) and is_instance_valid(actors[slot]): actors[slot].play_hurrah(reduced)
 
 	if host.sim.has_method("wears_abilities") and host.sim.wears_abilities() and host.world.has_method("item_node"):
 		_ability_bursts.append_array(AbilityFx.throw_bursts(state.get("events", []), _throw_trails, Callable(host.world, "item_node"), reduced))

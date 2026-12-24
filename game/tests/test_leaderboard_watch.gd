@@ -5,6 +5,7 @@ extends SceneTree
 ## leaderboard_screen.gd), and Friends' flow opening the shared replay viewer in
 ## its leaderboard mode over everything, with Back returning to the board.
 ## Every request goes to a fake transport.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const Client = preload("res://services/leaderboard_client.gd")
 const Screen = preload("res://presentation/leaderboard_screen.gd")
 const FriendsFlow = preload("res://presentation/friends_flow.gd")
@@ -149,7 +150,7 @@ func _watch(answer: Dictionary) -> void:
 	while view.mode in ["loading", "preparing"] and Time.get_ticks_msec() < deadline: await process_frame
 	_check(view.mode == "replay" and view.running and view._photos == null and not is_instance_valid(view.strip), "the run plays, with no photos: %s" % view.mode)
 	_check(view.controls.chapter_label.text.begins_with("LEADERBOARD RUN"), "the viewer says it is a leaderboard run: %s" % view.controls.chapter_label.text)
-	board.go_back()
+	BackLayers.close_top(friends)
 	await process_frame
 	_check(is_instance_valid(board) and not board.is_queued_for_deletion(), "Back while the run plays never closes the board beneath it")
 	view._notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)

@@ -138,7 +138,7 @@ const DATA := {
 		{"kind": "light_pool", "floor": "office", "edge": "left", "along": 0.25, "out": -55, "radius": 52},
 		# The post office's stamp desk, on the floor where the desk item spot
 		# counts a put down (the catalog's _desk).
-		{"kind": "stamp_desk", "at": [11160, 540], "surface": "office", "y": 0, "rot": 90, "anchor": "stamp_desk"},
+		{"kind": "stamp_desk", "at": [11160, 540], "surface": "office", "y": 0, "anchor": "stamp_desk"},
 		{"slot": "clutter", "floor": "dock", "edge": "left", "spacing": 150},
 		# Lived in: a little boat tied up off the dock, someone's fishing rod
 		# out over the water off the jetty, coils of rope left on the landings.

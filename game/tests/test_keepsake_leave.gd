@@ -5,6 +5,7 @@ extends SceneTree
 ## - deactivate() returns while the check runs, asks it to stop after its
 ##   current stage, the reaper holds it, and later joins it; nothing it found
 ##   is awarded after Home went away.
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const Keepsakes = preload("res://services/home_keepsakes.gd")
 const Reaper = preload("res://services/worker_reaper.gd")

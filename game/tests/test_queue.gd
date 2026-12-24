@@ -100,6 +100,8 @@ class Server extends Node:
 			if hold_reads:
 				await released
 			return snapshot
+		if method == HTTPClient.METHOD_POST and path.ends_with("/accept"):
+			return _ok(mode)
 		if method == HTTPClient.METHOD_POST:
 			var key := str(body.idempotency_key)
 			var answer: Dictionary
@@ -180,6 +182,9 @@ func _run() -> void:
 	await _match_card()
 	await _check_cross_words()
 	await _match_popup()
+	await _accept_from_alert()
+	await _join_after_a_lost_reply_and_leave()
+	await _replace_with_a_lost_reply()
 	_forget_seen()
 	DuelEnergy.use_shared(null)
 	print("AFTER YOU QUEUE: %d checks, %d failures" % [checks, failures])
@@ -848,3 +853,37 @@ func _match_popup() -> void:
 	host.free()
 	server.queue_free()
 	_forget_seen()
+
+## Play on a tapped alert, with nothing read yet: the queue is read, then the tap counts.
+func _accept_from_alert() -> void:
+	var server := Server.new()
+	root.add_child(server)
+	server.queues.friend.append({"entry_id": "q9", "state": "waiting", "levels": ["a"], "shortest_wait_s": 180.0, "party": false, "members": [ME]})
+	server.match_first("friend")
+	await QueueClient.new(server, ME).accept("Rq9")
+	_check(server.calls.any(func(call: Dictionary) -> bool: return str(call.path).ends_with("friend/q9/accept")), "Accept is sent for a match this phone had not read: %s" % [server.calls])
+	server.free()
+
+## A join applied but never heard of, then left: the same levels queue again.
+func _join_after_a_lost_reply_and_leave() -> void:
+	var server := Server.new()
+	root.add_child(server)
+	var client := QueueClient.new(server, ME)
+	server.lose_next_reply = true
+	await client.join("friend", ["a"])
+	await client.read("friend")
+	await client.leave("friend", str(client.entries("friend")[0].entry_id))
+	await client.join("friend", ["a"])
+	_check(server.queues.friend.size() == 1 and client.entries("friend").size() == 1, "The next tap queues again: %s" % [server.queues.friend])
+	server.free()
+
+## Changing levels when the new join's reply is lost leaves one queue, not two.
+func _replace_with_a_lost_reply() -> void:
+	var server := Server.new()
+	root.add_child(server)
+	var client := QueueClient.new(server, ME)
+	await client.join("friend", ["a"])
+	server.lose_next_reply = true
+	var answer: Dictionary = await client.replace("friend", str(client.entries("friend")[0].entry_id), ["b"])
+	_check(answer.ok and server.queues.friend.size() == 1 and server.queues.friend[0].levels == ["b"] and server.energy == 6, "One queue with the new levels and one sprout spent: %s %d" % [server.queues.friend, server.energy])
+	server.free()

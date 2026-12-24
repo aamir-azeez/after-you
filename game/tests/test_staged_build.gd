@@ -25,6 +25,7 @@ extends "res://tests/test_world_fingerprint.gd"
 ## - The chapter card waits for a building screen, never past its bound.
 ## The chapters on the water run as their own suites: test_staged_build_tide
 ## (the Tide's world) and test_staged_build_water (every other water world).
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Preview = preload("res://relay_preview.gd")
 const CONSERVATORY := "conservatory@2"
 const WISHING_WELL := "the-wishing-well@2"
@@ -33,6 +34,7 @@ const Journey = preload("res://services/relay_journey.gd")
 const Card = preload("res://presentation/chapter_loading_card.gd")
 const World = preload("res://presentation/island_world.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const FoldPresent = preload("res://tests/test_fold_present.gd")
 const TIDE_WORLD := "res://presentation/tide_world.gd"
 
@@ -216,6 +218,8 @@ func _scenery_boxes(world: Node3D) -> int:
 func _built(key: String, staged: bool, stage_index: int) -> Dictionary:
 	var definition := Registry.definition(key)
 	var stage: Dictionary = definition.stages[stage_index]
+	# The pips' sun shadow look is shared by the whole process and keeps the last baked world's sun: both builds start without one.
+	ContactShadows._light_pips(Vector3.ZERO)
 	var viewport := _viewport()
 	var world: Node3D = Registry.world_script(key).new()
 	_mount(viewport, world, false)

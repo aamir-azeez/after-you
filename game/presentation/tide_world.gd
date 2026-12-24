@@ -11,6 +11,8 @@ extends "res://presentation/water_world.gd"
 ## gates, spout, foreshore, ramps and lamps through its hooks (its
 ## moored boats and a drowning are the water world's).
 const RampRules = preload("res://presentation/kit/ramp_rules.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Runtime = preload("res://core/physical/runtime.gd")
 const Motion = preload("res://presentation/kit/motion.gd")
 const WaterLook = preload("res://presentation/kit/water_look.gd")
 const Deck = preload("res://presentation/kit/pieces/deck.gd")
@@ -29,6 +31,10 @@ const DRUM_RADIUS := 0.11
 const BRASS_PEG := Color("c9a24a")
 ## How far the ramp's side rails stop short of each end (m).
 const RAIL_INSET := 0.30
+## A ramp the water spoils (kit/ramp_rules.gd hindrance) shows its deck as a dotted outline this far (m) over where
+## the deck lies, and a little inside the walls it spans.
+const GHOST_LIFT := 0.03
+const GHOST_INSET := Vector2(0.06, 0.04)
 ## How far the drum turns for each radian the ramp swings.
 const DRUM_TURNS := 8.0
 ## A closing crossing's warning and a drowning are every world's
@@ -183,6 +189,8 @@ func _forget_stage() -> void:
 	_spout_streaks.clear()
 	_history_tide = ""
 	_ramps.clear()
+	_ramp_ghosts.clear()
+	_ramp_hindered.clear()
 	_ramp_on.clear()
 	_whole_decks.clear()
 	_sluices.clear()
@@ -471,6 +479,9 @@ func _moorings(route: Dictionary) -> void:
 		var x := float(at[0]) / 100.0
 		var z := float(at[1]) / 100.0
 		cylinder(0.05, top - waters.seabed(), PILE, Vector3(x, (top + waters.seabed()) * 0.5, z), terrain).name = "Mooring_" + str(route.id)
+		# On the bank it meets the floor at the crossing's height.
+		ContactShadows.post(terrain, Vector3(x, top - MOORING_RISE, z), 0.05, MOORING_RISE)
+		foam_round(Vector3(x, 0.0, z), 0.10, top, waters.seabed())
 		cylinder(0.065, 0.04, TIMBER, Vector3(x, top - 0.015, z), terrain).name = "MooringCap_" + str(route.id)
 
 # --- Wheels and levers ---
@@ -585,6 +596,7 @@ func _key_sign(route: Dictionary) -> void:
 	glyph.scale = Vector3.ONE * 1.4
 	sign.add_child(glyph)
 	# The key's pair tag, standing on the sign.
+	ContactShadows.raised(sign)
 	pair_tags.tag("sea-key", PairTags.SIGN, Vector3.ZERO, glyph)
 
 ## Tide values a gate needs outright (through "all" only), low to high.
@@ -744,6 +756,7 @@ func _build_sluice(lever: Dictionary, piece: RefCounted) -> void:
 		"over": over, "down": gate.to_global(hub + Vector3(0, 0, SLUICE_SHEAVE)), "eye": eye,
 		"spot": Vector2(float(spot[0]), float(spot[1])) / 100.0, "out": out, "sill": height + SLUICE_SILL}
 	_pose_sluice(_sluices[str(lever.id)])
+	ContactShadows.raised(gate)
 
 ## A sluice's plank where its winch has it, its chain from the drum over the sheave to the eye, and its
 ## water falling while it is up and its flume has somewhere to take it.
@@ -1020,6 +1033,7 @@ func _build_mouth_lamps() -> void:
 		# timber pile down to the seabed; the teal bands mark the water value.
 		var foot := top + 0.06 - MOUTH_LAMP * 1.3
 		cylinder(0.035, foot - waters.seabed(), TIMBER.darkened(0.1), at + Vector3(0, (foot + waters.seabed()) * 0.5, 0), terrain)
+		foam_round(at, 0.07, foot, waters.seabed())
 		for band in range(_water_mark(value)):
 			cylinder(0.05, 0.03, TEAL, at + Vector3(0, top - 0.24 - float(band) * 0.07, 0), terrain)
 		_mouth_lamps[value] = _status_lamp(at + Vector3(0, foot, 0), MOUTH_LAMP, "MouthLamp_" + value)
@@ -1041,6 +1055,7 @@ func _build_spout() -> void:
 		_spout.name = "SpoutWater"
 		_spout.position = spill.at
 		terrain.add_child(_spout)
+		mark_sound("motion:spout", _spout)
 		var width := FLUME_WIDTH + 0.02
 		var fall := Primitives.mesh_node(Primitives.box_mesh(Vector3(width, 1.0, 0.10)), Primitives.fresh_material(Color(SPOUT, 0.80), 0.2), Vector3.ZERO, _spout)
 		fall.name = "SpoutRibbon"
@@ -1155,15 +1170,21 @@ func _build_ramps() -> void:
 			coil.rotation.x = PI / 2.0
 		var axle := cylinder(0.03, DRUM_LENGTH + 0.12, PILE, Vector3.ZERO, turner)
 		axle.rotation.x = PI / 2.0
+		ContactShadows.raised(turner)
 		var frame_z := drum_z + DRUM_LENGTH * 0.5 + 0.05
-		box(Vector3(0.34, 0.04, 0.16), TIMBER.darkened(0.3), Vector3(wheel.x, 0.02, frame_z) + hinge.position, terrain).name = "RampFrameFoot"
-		box(Vector3(0.08, RAMP_AXLE + 0.08, 0.08), PILE, Vector3(wheel.x, (RAMP_AXLE + 0.08) * 0.5, frame_z) + hinge.position, terrain).name = "RampFrame"
+		var stand := Node3D.new()
+		stand.name = "RampStand"
+		terrain.add_child(stand)
+		box(Vector3(0.34, 0.04, 0.16), TIMBER.darkened(0.3), Vector3(wheel.x, 0.02, frame_z) + hinge.position, stand).name = "RampFrameFoot"
+		box(Vector3(0.08, RAMP_AXLE + 0.08, 0.08), PILE, Vector3(wheel.x, (RAMP_AXLE + 0.08) * 0.5, frame_z) + hinge.position, stand).name = "RampFrame"
 		for lean in [-1, 1]:
-			var brace := box(Vector3(0.05, 0.40, 0.05), PILE, Vector3(wheel.x + lean * 0.10, 0.20, frame_z) + hinge.position, terrain)
+			var brace := box(Vector3(0.05, 0.40, 0.05), PILE, Vector3(wheel.x + lean * 0.10, 0.20, frame_z) + hinge.position, stand)
 			brace.rotation.z = -lean * 0.45
 			brace.name = "RampBrace"
+		ContactShadows.raised(stand)
 		var rope := Primitives.mesh_node(Primitives.cached_box(Vector3(0.03, 0.03, 1.0)), Primitives.shared_material(ROPE.darkened(0.05)), hinge.position, terrain)
 		rope.name = "RampRope"
+		ContactShadows.rope(rope, PackedVector3Array([Vector3(0, 0, -0.5), Vector3(0, 0, 0.5)]))
 		rope.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var lip := length - RAIL_INSET - 0.05
 		var cleat := box(Vector3(0.10, 0.07, 0.12), PILE, Vector3(lip, 0.07, drum_z), hinge)
@@ -1175,6 +1196,14 @@ func _build_ramps() -> void:
 		hinge.rotation.z = RAMP_RAISED
 		hinge.set_meta("target", RAMP_RAISED)
 		_ramps[id] = hinge
+		# Its deck's dotted outline, shown while the water spoils the crossing (_aim_ramps), flat where the deck lies down.
+		var ghost := Node3D.new()
+		ghost.name = "RampGhost_" + id
+		ghost.position = hinge.position + Vector3(length * 0.5, 0.035, 0)
+		ghost.visible = false
+		terrain.add_child(ghost)
+		ghost.set_meta("outline", SocketKit.rect_outline(ghost, Vector2(length, lane) - GHOST_INSET * 2.0, GHOST_LIFT, true))
+		_ramp_ghosts[id] = ghost
 		# While its crossing closes, the ramp blinks with it (kit/closing_warning.gd).
 		closing_with[id] = [hinge]
 		_place_ramp_rope(hinge)
@@ -1186,6 +1215,10 @@ func _build_ramps() -> void:
 var _ramp_controls: Dictionary = {}
 var _ramp_held: Dictionary = {}
 var _ramp_bridges: Dictionary = {}
+## Each ramp's dotted deck outline (a Node3D holding it, meta "outline"), and each ramp's RampRules hindrance
+## in the last snapshot shown: what a push into its deck says (refusal_note).
+var _ramp_ghosts: Dictionary = {}
+var _ramp_hindered: Dictionary = {}
 
 ## Where each ramp heads from the snapshot's controls and held pads, by the
 ## shared ramp rules (kit/ramp_rules.gd), which the sound map hears too. A ramp
@@ -1199,17 +1232,37 @@ func _aim_ramps(controls: Dictionary, held: Dictionary, bridges: Dictionary, imm
 		var hinge: Node3D = _ramps[id]
 		var lowered := RampRules.lowered(id, _ramp_on[id], chapter_definition, current_level, waters.water, controls, held, bridges)
 		var target := 0.0 if lowered else RAMP_RAISED
+		var spoiled := RampRules.hindrance(id, _ramp_on[id], chapter_definition, current_level, waters.water, controls, held, bridges)
+		_ramp_hindered[id] = spoiled
+		if _ramp_ghosts.has(id):
+			var ghost: Node3D = _ramp_ghosts[id]
+			ghost.visible = spoiled != RampRules.CLEAR
+			SocketKit.pulse(ghost.get_meta("outline"), time, reduced_motion)
 		var was := float(hinge.get_meta("target"))
 		hinge.set_meta("target", target)
 		if not is_equal_approx(was, target):
 			hinge.set_meta("from", hinge.rotation.z)
 			hinge.set_meta("age", 0.0)
-			if not immediate: note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE, id, 1 if lowered else -1)
+			if not immediate: note_big_change("ramp", absf(target - hinge.rotation.z) / RAMP_RATE, id, 1 if lowered else -1, "", 0.0, [hinge.global_position] if hinge.is_inside_tree() else [])
 		if immediate or reduced_motion:
 			hinge.rotation.z = target
 			_place_ramp_rope(hinge)
 
+## What a push into a ramp the water spoils says, as a line to show: `event` is a "refused" edge of `state` (the
+## pip's step was cut at a drop) and its pip pushes into the deck of a lowered ramp whose water is wrong. "" otherwise.
+func refusal_note(state: Dictionary, event: Dictionary) -> String:
+	if str(event.get("kind", "")) != str(RouteBarriers.EDGE): return ""
+	var player: Variant = state.get("players", {}).get(str(event.get("slot", "")))
+	if not player is Dictionary: return ""
+	for id: String in _ramp_hindered:
+		var why: StringName = _ramp_hindered[id]
+		if why == RampRules.CLEAR or not RampRules.faces(_route(id), player, event.get("push", Vector2.ZERO), Runtime.PLAYER_RADIUS, Runtime.MOVE_PER_TICK): continue
+		return PlayerCopy.RAMP_FLOODED if why == RampRules.FLOODED else PlayerCopy.RAMP_TOO_HIGH
+	return ""
+
 func _swing_ramps(delta: float) -> void:
+	for ghost: Node3D in _ramp_ghosts.values():
+		if is_instance_valid(ghost) and ghost.visible: SocketKit.pulse(ghost.get_meta("outline"), time, reduced_motion)
 	for hinge: Node3D in _ramps.values():
 		if not is_instance_valid(hinge): continue
 		var target := float(hinge.get_meta("target"))
@@ -1303,7 +1356,7 @@ func _present_water(state: Dictionary, immediate: bool) -> void:
 	var matched := controls.has("chamber") and str(controls.get("chamber")) == tide
 	for lamp: MeshInstance3D in _chamber_lamps: _lamp(lamp, GOLD, matched)
 	var gate_open := basin != "shut"
-	if not immediate and _sea_gates.size() > 0 and gate_open != bool(_sea_gates[0].get_meta("open", gate_open)): note_big_change("gate", BigChange.SECONDS, "sea-gate", 1 if gate_open else -1)
+	if not immediate and _sea_gates.size() > 0 and gate_open != bool(_sea_gates[0].get_meta("open", gate_open)): note_big_change("gate", BigChange.SECONDS, "sea-gate", 1 if gate_open else -1, "", 0.0, _sea_gates.map(func(hinge: Node3D) -> Vector3: return hinge.global_position) if is_inside_tree() else [])
 	for hinge: Node3D in _sea_gates:
 		# Open leaves swing in along the mouth, staying in the water.
 		hinge.rotation.y = 0.0 if basin == "shut" else -float(hinge.get_meta("side")) * float(hinge.get_meta("outward")) * 1.35
@@ -1378,6 +1431,7 @@ func _static_keep() -> Array:
 	keep.append_array(_chamber_lamps)
 	keep.append_array(_sea_gates)
 	keep.append_array(_ramps.values())
+	keep.append_array(_ramp_ghosts.values())
 	for hinge: Node3D in _ramps.values():
 		if is_instance_valid(hinge) and hinge.has_meta("rope"): keep.append_array([hinge.get_meta("rope"), hinge.get_meta("drum_node")])
 	keep.append_array(_spout_streaks)
