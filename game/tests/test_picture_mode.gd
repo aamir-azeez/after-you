@@ -228,7 +228,9 @@ func _sharing(app: Node, picture: Node) -> void:
 	await _back(app)
 	_check(is_instance_valid(picture) and picture.is_open() and picture.preview == null and picture.ui.visible, "Android Back goes from the card to posing")
 	picture.grab = func() -> Image: return null
-	await _shoot(picture)
+	# One tap: this grab answers at once, so a second press is a second try.
+	picture.shutter.pressed.emit()
+	await process_frame
 	_check(said == [PlayerCopy.PICTURE_FAILED] and picture.preview == null and shared.size() == 2, "A screen that cannot be grabbed is said and nothing is shown")
 	OfflineHold.say_default = usual
 
