@@ -126,9 +126,6 @@ static func _placed(node: Node3D, entry: Dictionary, how: Dictionary, s: float, 
 	var rot: Variant = entry.get("rot", 0)
 	node.rotation_degrees = Vector3(rot[0], rot[1], rot[2]) if rot is Array else Vector3(0, float(rot), 0)
 	node.scale = Vector3(-k if entry.has("flip") else k, k, k)
-	for name: String in entry.get("kids", {}):
-		var kid: Node3D = _part(model, node, entry.kids[name], colors, 1.0, salt, true)
-		kid.name = name
 	if entry.has("works"):
 		node.set_meta(WORKS, entry.works)
 		node.set_meta(WORKS_REST, node.transform)
