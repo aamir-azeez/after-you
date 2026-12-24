@@ -82,7 +82,9 @@ func _character(id: String) -> void:
 	var who: Node3D = Talker.new()
 	root.add_child(who)
 	who.setup(id, 0.0)
-	_check(who._parts.has("arm") and who._parts.has("arm_r") and (who._parts.has("head") or who._parts.has("bare_head")), "%s has a head and arms to pose" % id)
+	_check((who._parts.has("both") or (who._parts.has("arm") and who._parts.has("arm_r"))) and (who._parts.has("head") or who._parts.has("bare_head")), "%s has a head and arms to pose" % id)
+	var ink: Dictionary = who._meta.get("marks", {})
+	_check(ink.keys().all(func(key: String) -> bool: return who.find_child(ink[key], true, false).visible == (key in who._meta.marks_shown)), "%s wears only the ink it has" % id)
 	for feeling: String in Feelings.LIST:
 		who.feel(feeling, 0.2, true)
 		var high := 0.0
