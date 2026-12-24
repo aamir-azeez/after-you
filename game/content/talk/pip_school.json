@@ -147,7 +147,7 @@
      "mood": "joy",
      "place": "panel",
      "text": [
-      "There you are. I'm Elder Cane. Am I late?",
+      "There you are. I'm {elder}. Am I late?",
       "I left yesterday."
      ]
     }
@@ -547,7 +547,7 @@
      ]
     },
     {
-     "picture": "Close on the bench. Elder lifts the lid. DONG. His hand stops. The lid falls shut. He looks at the pips, who are still holding the bell rope. The pips look behind them to see who did it. Hold it."
+     "picture": "Close on the bench. {Elder_short} lifts the lid. DONG. His hand stops. The lid falls shut. He looks at the pips, who are still holding the bell rope. The pips look behind them to see who did it. Hold it."
     }
    ]
   },
@@ -911,7 +911,7 @@
       {
        "leads_to": [
         {
-         "picture": "He blows it as hard as he can, right next to Elder's head."
+         "picture": "He blows it as hard as he can, right next to {elder_short}'s head."
         },
         {
          "speaker": "elder",
@@ -946,7 +946,7 @@
          "mood": "thinking",
          "place": "panel",
          "text": [
-          "A frog called Dennis.",
+          "A frog called {frog}.",
           "I'd give it a wipe."
          ]
         }

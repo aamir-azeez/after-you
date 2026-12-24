@@ -63,7 +63,10 @@ func _turn(level: Dictionary, evidence: Dictionary, index: int, role: String) ->
 		await process_frame
 		screen._poll_journal_load()
 	# A level that opens with a talk (presentation/level_talk.gd) goes from it straight into the turn.
-	if screen.level_talk.talking(): screen.level_talk.run.skip()
+	for _frame in range(600):
+		if not screen.level_talk.talking(): break
+		screen.level_talk.run.skip()
+		await process_frame
 	_check(screen.chapter_key == key and screen.mode in ["ready", "play"], "The solo scene opens %s ready to play: %s/%s" % [key, id, role])
 	_check(is_instance_valid(screen.world) and screen.world.get_script() == Registry.world_script(key), "The scene builds the descriptor's world")
 	if is_instance_valid(screen.world): screen.world.set_process(false)

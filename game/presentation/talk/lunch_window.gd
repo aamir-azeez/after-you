@@ -162,7 +162,7 @@ func _draw_wave(shown: Rect2) -> void:
 func _draw_pips(shown: Rect2) -> void:
 	var tall := shown.size.y * PIP_TALL
 	for slot: String in PIP_FEET:
-		var picture := _pip(slot)
+		var picture: Variant = _pip(slot)
 		if picture == null: continue
 		var side := tall * 1.3
 		var feet: Vector2 = shown.position + (PIP_FEET[slot] as Vector2) * shown.size
