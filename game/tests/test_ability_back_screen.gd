@@ -205,8 +205,9 @@ func _sold() -> void:
 	app.journey.set("prior", {"checkpoint_hash": "0".repeat(64), "player_slot": "p1", "recording_hash": "e".repeat(64), "duration_ticks": 18000, "ability": {"code": 7, "level": 3, "uses": ",".join(range(20).map(func(index: int) -> String: return str(index * 900)))}})
 	app.ability_turn.reset_turn()
 	for time: int in range(2):
+		app._toast_line.free()
 		app.ability_turn._sell(caught, pip, false)
-		_check(app.hud.get_child_count() == 1 and _last_said(app) == (PlayerCopy.ABILITY_CAUGHT_UNSOLD.stage if time == 0 else PlayerCopy.ABILITY_CAUGHT) % PlayerCopy.ABILITY_CATCHES[caught], "Past the stage's limit there is no \"+N\", and it says why once (%s)" % _last_said(app))
+		_check(app.hud.get_child_count() == 1 and _said(app) == (PlayerCopy.ABILITY_CAUGHT_UNSOLD.stage if time == 0 else PlayerCopy.ABILITY_CAUGHT) % PlayerCopy.ABILITY_CATCHES[caught], "Past the stage's limit there is no \"+N\", and it says why once (%s)" % _said(app))
 	# In a room only this player's own turns count, and a stage already paid sells nothing.
 	app.online_session = _stub_ref("extends RefCounted\nfunc nickname_scope() -> Dictionary: return {\"server\": \"%s\", \"owner\": \"%s\"}\n" % [server, me])
 	var room := _stub_ref("extends RefCounted\nvar prior := {}\nfunc memory_chain() -> Array: return []\nfunc prior_recording() -> Dictionary: return prior\nfunc snapshot() -> Dictionary: return {\"room_id\": \"RRRRRRRRRRRRRRRRRRRRRR\", \"stage_index\": 0}\n")
@@ -223,8 +224,3 @@ func _sold() -> void:
 	PollenWallet.use_shared(null)
 	for suffix: String in ["", ".tmp", ".backup"]:
 		if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
-
-func _last_said(app: Node) -> String:
-	var toast: Node = app.get("_toast_line")
-	var waiting: Variant = toast.get("_queue")
-	return str(waiting.back().get("text", "")) if waiting is Array and not waiting.is_empty() else _said(app)
