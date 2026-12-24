@@ -352,7 +352,7 @@ func _visible_join_routes() -> void:
 		var before_calls := api.calls.size()
 		waiting._show_online_waiting()
 		_check(waiting.mode=="online_waiting","Joined First Steps guest waits while the host records")
-		_check(not waiting.running and _find_button(waiting.overlay,"Record")==null,"Correct guest label grants no First Steps recording authority")
+		_check(not waiting.running and _find_button(waiting.overlay,"Play")==null,"Correct guest label grants no First Steps recording authority")
 		_check(Canonical.same(before_room,waiting.journey.snapshot()) and Canonical.same(before_pending,waiting.journey.pending()) and Canonical.digest(store.values)==before_saved and store.writes==before_writes and api.calls.size()==before_calls,"First Steps viewer presentation leaves canonical room, pending request and storage untouched")
 		await _capture("first-steps-guest-waiting-identity",viewport)
 	if is_instance_valid(app.relay_child): app.relay_child._leave()
