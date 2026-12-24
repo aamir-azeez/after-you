@@ -14,6 +14,7 @@ var checks := 0
 var failures := 0
 var directory := ""
 var _licks := 0
+var _elder := Vector3.ZERO
 
 func _initialize() -> void: _run.call_deferred()
 
@@ -225,6 +226,7 @@ func _watch_film(screen: Node) -> void:
 	var film: Node = screen.ending_flow._player
 	var blue: Node3D = screen.world.actors.p1
 	var home := blue.position
+	_check(screen.world.talkers.elder.position.is_equal_approx(_elder), "Elder tells it from where the ending left him")
 	_licks += 1
 	var shown := 0
 	var rang := false
@@ -299,7 +301,9 @@ func _played(key: String) -> void:
 	for line: Dictionary in screen.level_talk.cues.talk("scene:dong"):
 		if line.has("speaker"): _check(line.id in said, "%s: the ending says %s" % [key, line.id])
 	_licks = 0
+	_elder = screen.world.talkers.elder.position
 	await _talk_through(screen)
+	_check(screen.world.talkers.elder.position.is_equal_approx(_elder), "%s: and he stays there" % key)
 	_check(_licks == 1, "%s: its film is in the closing talk, once" % key)
 	_check(screen.mode == "complete" and screen.overlay.visible, "%s: the end card follows the closing talk" % key)
 	await _close(screen)

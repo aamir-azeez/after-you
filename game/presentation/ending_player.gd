@@ -205,6 +205,9 @@ const GLIDE := 0.7
 var _began_facing: Dictionary = {}
 ## Where such a node stood before any scene moved it, on the node.
 const REST_META := "ending_rest"
+## A film goes on from where the last scene left things, and gives the ending its own starting places back: node -> that place.
+var _film := false
+var _kept := {}
 
 ## Starts `data` in `world`, cast from `snapshot` (the final one shown), with
 ## its tap catcher and caption in `overlay` (a full-screen Control) when given.
@@ -245,6 +248,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	at.camera = camera.position - _from() if is_instance_valid(camera) else at.origin
 	at.camera_size = camera.size if is_instance_valid(camera) else 10.0
 	at.view = _from()
+	_film = bool(data.get("film", false))
 	at.stands = _stands(data.get("props", {}), at.origin)
 	for role: String in EndingScene.ROLES: _began_facing[role] = (actors[slots[role]] as Node3D).get("facing").rotation.y
 	var view := world.get_viewport().get_visible_rect().size
@@ -288,7 +292,9 @@ func _stands(specs: Dictionary, origin: Vector3) -> Dictionary:
 
 ## Keeps where a node of the level stands before a scene first moves it; a character as it stands, not as it looks round just now.
 func _note_rest(node: Node3D) -> void:
-	if node.has_meta(REST_META): return
+	if node.has_meta(REST_META):
+		if not _film or _kept.has(node): return
+		_kept[node] = node.get_meta(REST_META)
 	var rest := node.transform
 	if node.has_method("stands_facing"): rest.basis = Basis(Vector3.UP, node.stands_facing())
 	node.set_meta(REST_META, rest)
@@ -858,6 +864,9 @@ func _leave_placed() -> void:
 		elif node.has_method("stand"): node.call("stand")
 	for id: String in _brought:
 		if _world.talkers.get(_brought[id]) == _placed.get(id): _world.talkers.erase(_brought[id])
+	for node: Variant in _kept:
+		if is_instance_valid(node): node.set_meta(REST_META, _kept[node])
+	_kept.clear()
 	_brought.clear()
 	_placed.clear()
 	_acting.clear()
