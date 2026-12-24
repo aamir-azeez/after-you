@@ -48,6 +48,8 @@ const TOP_GRIP_CM := 8
 ## On a prop's top a pip walks up or down this much (a roof's slope); more is a jump or a float down.
 const TOP_STEP_CM := 20
 const EDGE_GRIP_CM := 8
+## A deck on its way up meets the feet this much early, but never the feet of a pip just stepping off it.
+const DECK_EARLY_CM := 6
 ## How far below the lowest floor a pip drifts before its turn ends.
 const FALL_CM := 170
 const SKY := 1 << 20
@@ -198,7 +200,7 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var to := int(air[1]) + rise(low, tick)
 	player.height = to
 	if tick * 2 <= int(low.ticks): return
-	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, mini(from, left - 2 * STEP - 4) if int(air[7]) > 0 else from, true)
+	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, mini(from, left - 2 * STEP - 4) if int(air[7]) > 0 else from, true, 0 if int(air[7]) > 0 else DECK_EARLY_CM)
 	if not found.is_empty(): _land(sim, slot, found)
 	elif to < int(low.lowest) - FALL_CM: sim._lose_footing(slot, "")
 
@@ -266,7 +268,7 @@ static func _apart(point: Vector2i, rect: Array) -> int:
 
 ## The highest top under `point` between `low_cm` and `high_cm`: {"kind", "id", "top", "rect"?, "off"?}, or {}.
 ## `grip`: a pip coming down, caught a little past an edge.
-static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, high_cm: int, grip: bool) -> Dictionary:
+static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, high_cm: int, grip: bool, early: int = DECK_EARLY_CM) -> Dictionary:
 	var low: Dictionary = sim._low
 	var edge := EDGE_GRIP_CM * EDGE_GRIP_CM if grip else 0
 	var best: Dictionary = {}
@@ -278,8 +280,7 @@ static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, 
 		if not bool(sim._routes.get(deck.id, false)): continue
 		var off := _deck_off(sim, deck.id)
 		var top := int(deck.top) + off.y
-		# A deck on its way up meets the feet a little early.
-		if top < low_cm or top > high_cm + 6 or (not best.is_empty() and top <= int(best.top)): continue
+		if top < low_cm or top > high_cm + early or (not best.is_empty() and top <= int(best.top)): continue
 		if _apart(point - Vector2i(off.x, off.z), deck.rect) <= edge: best = {"kind": "deck", "id": deck.id, "top": top, "rect": deck.rect, "off": off}
 	for box: Dictionary in low.boxes:
 		if box.stands and _between(box, low_cm, high_cm, best) and _apart(point, box.rect) <= TOP_GRIP_CM * TOP_GRIP_CM: best = {"kind": "top", "id": box.id, "top": int(box.top)}

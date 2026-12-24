@@ -16,7 +16,7 @@ func _run() -> void:
 		for index in range(turns.size()):
 			var sim: RefCounted = Play.turn(KEY, str(stage.id), made, begin.duplicate(true)).sim
 			print("== %s turn %d, prior %s, error %s" % [stage.id, index + 1, sim._prior.get("duration_ticks", 0), sim.error])
-			if str(stage.id) == "throw-first" and index == 2:
+			if str(stage.id) == "throw-first" and index == 9:
 				for _i in range(30):
 					sim.step({"move_x": -1.0, "move_z": 0.0})
 					print("PROBE %s %s %s ev %s" % [sim.tick, sim._players.p1, sim._players.p0, sim._events])
