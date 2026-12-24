@@ -33,6 +33,7 @@ var _sky_at := Vector3.ZERO
 var _middle := 0.0
 
 func show_stage(stage: Dictionary) -> void:
+	if str(stage.get("id", "")) == displayed_stage_id: return
 	_drifters.clear()
 	_springs.clear()
 	_solid_props.clear()
