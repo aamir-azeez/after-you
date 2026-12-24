@@ -3398,6 +3398,8 @@ func _show_completed() -> void:
 		_present_stage_history(definition.stages[-1],start)
 		world.present(sim.snapshot(), true)
 	mode = "complete"
+	# The reward is claimed before the ending, so closing the app during it loses nothing.
+	if _ending_due: _claim_solo_finish()
 	# A chapter finished just now plays its ending first, then its card.
 	# One left in the middle of its ending or its closing talk plays both from the top.
 	# A scene with the talk before it in it plays that itself.
@@ -3412,18 +3414,21 @@ func _play_ending(finished_now: bool) -> void:
 func _finish_talk(finished_now: bool) -> void:
 	level_talk.closing(_draw_completed.bind(finished_now))
 
+## A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
+func _claim_solo_finish() -> void:
+	if online_session != null or not solo_finished.is_valid() or _finish_claimed: return
+	_hand_solo_time()
+	var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
+	_finish_as_chapter = kept is String and str(kept).is_empty()
+	_finish_claimed = not _finish_id.is_empty()
+
 ## The finished chapter's card (after its ending scene, when it has one).
 func _draw_completed(finished_now: bool) -> void:
 	if finished_now:
 		if is_instance_valid(soundscape): soundscape.play_fixed_cue("flourish_chapter")
 		_ring_bell_sound()
 		soundscape.duck(Soundscape.CARD_DUCK)
-	# A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
-	if online_session == null and solo_finished.is_valid() and not _finish_claimed:
-		_hand_solo_time()
-		var kept: Variant = solo_finished.call(chapter_key.get_slice("@", 0), _finish_id)
-		_finish_as_chapter = kept is String and str(kept).is_empty()
-		_finish_claimed = not _finish_id.is_empty()
+	_claim_solo_finish()
 	if hard_flow.complete(): return
 	# Wide screens: the room page's panel, its heading and line, then the
 	# rows; narrow ones keep the centred card, as every turn does.
@@ -3871,6 +3876,11 @@ func _exit_tree() -> void:
 		reaction_photos.invalidate()
 
 
+## Back pauses whatever is in motion. A replay held on its last picture for its faces
+## (_hold_replay_end) is still the replay: it pauses too, never leaves.
+func _back_pauses() -> bool:
+	return running or mode == "replay" or mode in PAUSED_FROM
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if is_instance_valid(_redo_screen): return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -3880,7 +3890,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if _close_picture() or _photo_back(): return
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
-			else: _pause() if running or mode in PAUSED_FROM else _leave()
+			else: _pause() if _back_pauses() else _leave()
 
 
 func _process(delta: float) -> void:
@@ -3949,7 +3959,7 @@ func _service_world_cover() -> void:
 func frame_demand() -> String:
 	if _world_building: return Frames.LOADING
 	if mode == "loading": return Frames.ACTIVE
-	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE]: return Frames.ACTIVE
+	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE, EndingFlow.MODE]: return Frames.ACTIVE
 	return Frames.CALM
 
 
@@ -3991,7 +4001,7 @@ func _notification(what: int) -> void:
 		if is_instance_valid(stick):
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
-			else: _pause() if running or mode in PAUSED_FROM else _leave()
+			else: _pause() if _back_pauses() else _leave()
 
 
 func update_notification_offer() -> void:

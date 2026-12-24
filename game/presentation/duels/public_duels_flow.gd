@@ -127,7 +127,8 @@ func _rules_retry(again: Callable) -> void:
 	_turning_on = true
 	var accepted := await _rules_entry(safety)
 	_turning_on = false
-	if accepted and flow.is_open(): again.call()
+	# Each `again` checks its own screen is still up: the room hub's queue has no Duels screen behind it.
+	if accepted: again.call()
 
 ## The community rules card (rules page board A) over the page in front, or over Settings: Read the rules opens
 ## the full rules; Accept and join asks for them afresh and accepts in one tap. True once accepted, false when
