@@ -71,16 +71,21 @@ func _surface_built(island: Dictionary, surface: Node3D) -> void:
 	_greeting_light.omni_range = 3.0
 	surface.add_child(_greeting_light)
 
-## The completion garden grows in a front planter outside the house, not
-## indoors. The planter is not an island, so give the garden bed its walls: plants keep
-## a margin inside the box (the bed point margin is 0.48 m).
+## Where the front bed lies: a low soil bed let into the front of the deck,
+## inside its edge (the porch rug ends just behind it).
+const BED_X := 13.65
+const BED_Z := 3.05
+const BED_SIZE := Vector2(2.62, 0.66)
+
+## The completion garden grows in that bed, not indoors. The bed is not an island, so give
+## the garden bed its walls: plants keep a margin inside it (the bed point margin is 0.48 m).
 func _find_garden_bounds() -> void:
 	super._find_garden_bounds()
-	_garden_bed_bounds = Rect2(13.65+_home_along()-1.53,4.00-0.73,3.06,1.46)
+	_garden_bed_bounds = Rect2(BED_X+_home_along()-1.53,BED_Z-0.73,3.06,1.46)
 	_garden_has_bounds = true
 
 func _completion_garden_position(_goal: Dictionary) -> Vector3:
-	return Vector3(13.65+_home_along(),0,4.00)
+	return Vector3(BED_X+_home_along(),0,BED_Z)
 
 ## How far the house stands east of HOME_WEST_CM (m), for the
 ## things this world places by hand, since the floors are spread out.
@@ -90,7 +95,7 @@ func _home_along() -> float:
 	return 0.0
 
 func _completion_garden_scale_vector() -> Vector3:
-	return Vector3(0.80,0.75,0.26)
+	return Vector3(0.80,0.75,0.21)
 
 ## The front planter is the completion garden's bed.
 func _completion_bed() -> void:
@@ -98,12 +103,11 @@ func _completion_bed() -> void:
 
 ## The sprout stays in that bed, on its soil, instead of being pulled back onto the floor.
 func _garden_on_floor(at: Vector3, _scale: Vector3, _goal: Dictionary) -> Vector3:
-	return at + Vector3(0,0.04,0)
+	return at + Vector3(0,0.05,0)
 
 func _front_planter() -> void:
-	var at := Vector3(13.65+_home_along(),0,4.00)
-	# The shared raised bed, its lip a little over the yard's level.
-	Props.planter_box(terrain, at+Vector3(0,-0.36,0), 2.62, 1.02, 0.41)
+	# The shared raised bed, only a lip high, so the pips step over it.
+	Props.planter_box(terrain, Vector3(BED_X+_home_along(),0,BED_Z), BED_SIZE.x, BED_SIZE.y, 0.07)
 
 ## The tail of a pad's name bubble lands on the pad's centre.
 const PAD_TOP := Vector3(0,0.06,0)

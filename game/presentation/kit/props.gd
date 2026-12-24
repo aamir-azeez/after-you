@@ -15,6 +15,7 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
+const Gull = preload("res://presentation/kit/gull.gd")
 const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
 const EndingSet = preload("res://presentation/kit/ending_set.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -311,7 +312,7 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"driftwood": _seaside(root, "driftwood", SEASIDE_COLORS, s)
 		"starfish": _seaside(root, "starfish", SEASIDE_COLORS, s)
 		"crab": _seaside(root, "crab", SEASIDE_COLORS, s)
-		"gull": _seaside(root, "gull", SEASIDE_COLORS, s)
+		"gull": _gull(root, s, spec)
 		"tide_pool": _seaside(root, "tide_pool", SEASIDE_COLORS, s)
 		"beach_grass": _seaside(root, "beach_grass", SEASIDE_COLORS, s)
 		"waterfall": _waterfall(root, s, spec)
@@ -636,6 +637,16 @@ const SEASIDE_COLORS := {
 }
 static func _seaside(root: Node3D, part: String, colors: Dictionary, s: float) -> void:
 	_model(root, SEASIDE, part, colors, Vector3.ONE * s)
+
+## The gull: its feet fold with the scenery, the rest of it lives (kit/gull.gd).
+## "alive" names the node the world poses each frame.
+static func _gull(root: Node3D, s: float, spec: Dictionary) -> void:
+	_seaside(root, "gull_feet", SEASIDE_COLORS, s)
+	var bird := Gull.new()
+	root.add_child(bird)
+	bird.build(SEASIDE_COLORS, absi(hash(str(spec.get("at", [0, 0])))))
+	bird.scale = Vector3.ONE * s
+	root.set_meta("alive", bird)
 
 ## A squat harbour bollard with a coil of rope at its foot (assets/models/harbour_bits.glb).
 static func _bollard(root: Node3D, s: float) -> void:

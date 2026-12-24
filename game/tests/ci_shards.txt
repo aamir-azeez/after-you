@@ -173,6 +173,7 @@ graphics_policy 3
 graphics_settings 3
 graphics_suggest 3
 grass_steps 2
+gull 1
 hand_reach 3
 hands_full 1
 hard_clarity 1
