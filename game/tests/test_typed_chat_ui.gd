@@ -466,8 +466,8 @@ func _redraw() -> void:
 	page.free()
 	TypedChat.forget(ROOM)
 
-## A drawer built closed with more lines than fit opens on the newest one, with its slide playing. Opened just before a
-## physics step, its first frame starts before the slide has moved.
+## A drawer built closed with more lines than fit opens on the newest one, with its slide playing, and again after more lines
+## came while it was closed. Opened in a physics step, its first frame starts before the slide has moved.
 func _newest() -> void:
 	var flow := Flow.new(TypedChat.new(FakeApi.new()), ROOM)
 	flow.status = {"age_set": true, "strangers": true, "restricted": {}}
@@ -476,16 +476,20 @@ func _newest() -> void:
 	root_control.add_child(drawer)
 	drawer.size = root_control.size
 	drawer.build(flow, "Sam")
-	for _i in 2: await process_frame
-	await physics_frame
-	drawer.open()
-	await drawer._tween.finished
 	var list: ScrollContainer = drawer._scroll
 	var bar := list.get_v_scroll_bar()
-	_check(bar.max_value > bar.page and list.scroll_vertical >= int(bar.max_value - bar.page), "The drawer opens on the newest line (%d of %d)" % [list.scroll_vertical, int(bar.max_value - bar.page)])
-	drawer.close()
-	await drawer._tween.finished
-	_check(not drawer.get_node("DrawerPanel").visible, "Once it has slid shut the panel is hidden again")
+	for newest in [30, 42]:
+		if newest > 30:
+			TypedChat.absorb(ROOM, _view(range(31, newest + 1).map(func(id: int) -> Dictionary: return _message(id, "Line %d" % id))))
+			drawer._refresh_messages()
+		for _i in 2: await process_frame
+		await physics_frame
+		drawer.open()
+		await drawer._tween.finished
+		_check(bar.max_value > bar.page and list.scroll_vertical >= int(bar.max_value - bar.page), "The drawer opens on line %d, the newest (%d of %d)" % [newest, list.scroll_vertical, int(bar.max_value - bar.page)])
+		drawer.close()
+		await drawer._tween.finished
+		_check(not drawer.get_node("DrawerPanel").visible, "Once it has slid shut the panel is hidden again")
 	drawer.free()
 	TypedChat.forget(ROOM)
 
