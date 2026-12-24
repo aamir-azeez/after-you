@@ -23,6 +23,7 @@ extends Node
 ## scene over). Nothing of it is recorded or sent: it is only this screen's play. When the local player does
 ## not steer the pip a hold asks of (`asked_of` false for that role) there is no pill and
 ## the pip simply does it, a moment after the hold begins.
+const Badges = preload("res://presentation/kit/badges.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const ViewFit = preload("res://presentation/kit/view_fit.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
@@ -192,11 +193,7 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	world.set_process(false)
 	# A world with speech bubbles over its controls puts them away while the scene plays.
 	if world.has_method("set_ending_quiet"): world.call("set_ending_quiet", true)
-	for slot: String in [slots.carrier, slots.other]:
-		for badge: Node in (actors[slot] as Node).find_children("*", "Label3D", true, false):
-			if badge.has_meta("replay_role_badge") and (badge as Node3D).visible:
-				(badge as Node3D).visible = false
-				_badges.append(badge)
+	_badges = Badges.put_away([actors[slots.carrier], actors[slots.other]])
 	var holds := str(data.get("cast", {}).get("holds", ""))
 	if not holds.is_empty() and world.has_method("item_node"):
 		var item: Variant = world.call("item_node", holds)
@@ -1131,9 +1128,7 @@ func _end(watched: bool, tell: bool = true) -> void:
 	if _world.has_method("set_fog_clear"): _world.set_fog_clear(0.0)
 	_world.set_process(bool(_held.get("processing", true)))
 	if _world.has_method("set_ending_quiet"): _world.call("set_ending_quiet", false)
-	for badge: Node3D in _badges:
-		if is_instance_valid(badge): badge.visible = true
-	_badges.clear()
+	Badges.bring_back(_badges)
 	for item: Node3D in _hidden_items:
 		if is_instance_valid(item): item.visible = true
 	_hidden_items.clear()

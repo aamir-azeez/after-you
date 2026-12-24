@@ -1,0 +1,502 @@
+extends RefCounted
+## A level's talking characters on its screen (relay_preview.gd, or any screen with the same members). The words are data
+## (services/talk_script.gd), services/talk_cues.gd says when something is due, services/talk_run.gd walks a talk from line to
+## line, and this shows it, all three looks through one player (presentation/talk/talk_view.gd):
+##   a talk that holds the level (a panel, a big moment, any question) stops the turn between two ticks, so it takes no turn
+##   time, in a duel either; it can be skipped, a pause holds it, and leaving in the middle plays it from the top next time;
+##   bubbles in play come up over their speaker while the turn goes on, and Skip ends the ones on screen.
+## A talk is over for good once it ended or was skipped (the run's `seen`), unless it is asked for again (tell()).
+##
+## Online each phone has its own talk, from its own copy of the words: nothing waits for the friend, nothing is sent and the
+## recording is unchanged. The player is "orange" of the script and the friend is "blue", whatever their colours. What a
+## finished turn had said over it is kept on this phone by its recording hash (services/talk_notes.gd) for its replay.
+##
+## Host members it uses: chapter, chapter_key, online_session, world, settings, controls, play_chat, journey, checkpoint, role,
+## sim, mode, running, hud, overlay, stick, soundscape, pollen_scope, _pause(), _leave().
+const Registry = preload("res://services/chapter_registry.gd")
+const TalkCues = preload("res://services/talk_cues.gd")
+const TalkRun = preload("res://services/talk_run.gd")
+const TalkScript = preload("res://services/talk_script.gd")
+const TalkNotes = preload("res://services/talk_notes.gd")
+const TalkVoice = preload("res://services/talk_voice.gd")
+const Personality = preload("res://services/personality.gd")
+const TalkView = preload("res://presentation/talk/talk_view.gd")
+const Sticker = preload("res://presentation/talk/talk_sticker.gd")
+const TalkShot = preload("res://presentation/talk/talk_shot.gd")
+const TalkBubbles = preload("res://presentation/talk/talk_bubbles.gd")
+const Cast = preload("res://presentation/talk/talk_cast.gd")
+const EndReactions = preload("res://presentation/end_reactions.gd")
+const PlayerCopy = preload("res://presentation/player_copy.gd")
+const DisplayNames = preload("res://services/display_names.gd")
+## Off until the story's words are final: no level talks, whatever files it has.
+const ON := false
+## The screen's mode while a talk holds the level.
+const MODE := "talk"
+const HOOKS := {"ask_for_name": &"ask_for_name", "give_hint_items": &"give_hint_items"}
+## Tests and the debug scene turn it on for themselves.
+static var forced := false
+signal line_due(line: Dictionary)
+## A picture the script asks for between two lines. Whoever draws it takes it (`taken[0] = true`) and calls `done`.
+signal picture_due(id: String, done: Callable, taken: Array)
+
+var host: Node
+var cues := TalkCues.new()
+var run := TalkRun.new()
+var notes := TalkNotes.new()
+var bubbles := TalkBubbles.new()
+var view: Control
+var shot: Node
+var _sounds := {}
+var _then: Callable
+var _before := {}
+## Slot -> its pip's personality, read as a turn or a talk starts.
+var _tempers := {}
+var _fixed := false
+var _me := "p0"
+var _live := "p0"
+## The bubble talks of the turn being played: [[tick, talk id]], and the ones an earlier try of it already showed.
+var _said: Array = []
+var _shown := {}
+var _turn := ""
+## The friend's turn being watched, and what came up in it.
+var _watched := ""
+var _watch_said: Array = []
+## A replayed turn's bubbles still to come, and whether that turn has a note.
+var _again: Array = []
+var _noted := false
+
+func _init(screen: Node) -> void:
+	host = screen
+	cues.line_due.connect(_due)
+	cues.talk_due.connect(func(id: String) -> void: _hold_for([id], Callable()))
+	run.line_up.connect(_line_up)
+	run.hook_due.connect(_hook_due)
+	run.ended.connect(_ended)
+	bubbles.over.connect(_bubbles_over)
+
+static func on() -> bool:
+	return ON or forced
+
+## Reads the chapter's talk. A hard run stays quiet.
+func setup() -> void:
+	var path := Registry.talk(host.chapter_key) if on() else ""
+	if path.is_empty() or host._hard_on(): return
+	var level := TalkScript.read(path)
+	_sounds = level.get("sounds", {})
+	cues.at_goal = func() -> bool: return host.sim != null and host.sim.has_method("stands_at_goal") and host.sim.stands_at_goal()
+	cues.setup(TalkCues.of(level))
+	if "talk_cast" in host.world: host.world.talk_cast = level.get("cast", {})
+
+# --- What the screen tells it ---------------------------------------------
+
+## The talks still to hear as the shown stage opens, before its first turn: the level's own, then the stage's.
+func opens() -> bool:
+	return cues.active() and not _opening().is_empty()
+
+func opening(then: Callable) -> void:
+	_hold_for(_opening(), then)
+
+func _opening() -> Array[String]:
+	if not host.journey.draft().is_empty() or not _first_turn(): return []
+	var stage := _stage()
+	return _left((cues.held("open") if int(host.checkpoint.get("stage_index", -1)) == 0 else ([] as Array[String])) + cues.held("stage_open", stage))
+
+## Whether this player has not played in the shown stage yet.
+func _first_turn() -> bool:
+	if host.online_session == null: return host.role == "a"
+	return not host.journey.has_method("open_turns") or int(host.journey.open_turns().get("turn", 1)) <= 2
+
+func _stage() -> String:
+	return str(host.journey.stage_id()) if host.journey.has_method("stage_id") else ""
+
+## Whether the full talk of `moment` ("open", "done", a talk's id) is still to come.
+func due(moment: String) -> bool:
+	return not cues.talk(moment).is_empty() and run.due(_id(moment))
+
+## A stage is over: what is said about it, then `then`.
+func stage_over(stage: String, then: Callable) -> void:
+	_hold_for(_left(cues.held("stage_done", stage)), then)
+
+## The last stage is done and the ending is next.
+func before_ending(then: Callable) -> void:
+	_hold_for(_left(cues.held("before_ending")), then)
+
+## The closing talk, or `then` at once when there is none left to hear.
+func closing(then: Callable) -> void:
+	_hold_for(_left(cues.held("done")), then)
+
+## A finished level reopened with its closing talk never heard: it was left in the middle, unless it was played before it had
+## talks at all.
+func left_off() -> bool:
+	return due("done") and (cues.talk("open").is_empty() or not run.due(_id("open")))
+
+## Plays a talk once more because the player asked: nothing about it is written.
+func tell(id: String, then: Callable) -> void:
+	_hold_for([id], then, true)
+
+func turn_began(state: Dictionary) -> void:
+	if not cues.active(): return
+	clear()
+	_again = []
+	_noted = false
+	_watched = ""
+	cues.story_only = false
+	var turn := "%s:%d" % [state.get("stage_id", ""), int(state.get("turn_number", 1))]
+	if turn != _turn: _shown = {}
+	_turn = turn
+	_said = []
+	_live = str(state.get("active_slot", "p0"))
+	for id: String in _shown: cues.again(id)
+	_cast()
+	cues.turn_began(state)
+
+## The friend's turn starts playing back; `recording` is that turn's.
+func watch_began(stage_id: String, recording: Dictionary = {}, state: Dictionary = {}) -> void:
+	if not cues.active(): return
+	clear()
+	_watched = str(recording.get("recording_hash", ""))
+	_watch_said = []
+	_live = str(state.get("active_slot", _live))
+	_cast()
+	_replay(_watched)
+	cues.rest(state)
+	cues.raise("watch", stage_id)
+	cues.story_only = true
+
+func step(state: Dictionary) -> void:
+	if not cues.active(): return
+	cues.step(state)
+
+## One tick of the friend's turn as it is watched: what they walked into comes up here too, once. `quiet`: it is being skipped.
+func watched(state: Dictionary, quiet: bool) -> void:
+	if not cues.active() or quiet: return
+	if not _noted: cues.step(state)
+	else: replay_step(int(state.get("tick", 0)))
+
+## The watched turn is over: its bubbles stay with it.
+func watch_over() -> void:
+	if not _watched.is_empty(): _keep(_watched, _watch_said)
+	_watched = ""
+	clear()
+
+## A saved turn plays again: its own bubbles come up on their ticks, said as they were then.
+func replaying(recording: Dictionary) -> void:
+	if not cues.active(): return
+	clear()
+	_live = str(host.sim.get("active_slot"))
+	_cast()
+	_replay(str(recording.get("recording_hash", "")))
+
+func _replay(recording_hash: String) -> void:
+	var note := notes.of(recording_hash)
+	_again = note.get("said", []).duplicate()
+	_noted = not note.is_empty()
+	if note.is_empty(): return
+	_tempers = note.tempers
+	_me = note.me
+
+func replay_step(tick: int) -> void:
+	while not _again.is_empty() and int(_again[0][0]) <= tick:
+		var lines := cues.talk(str(_again.pop_front()[1]))
+		if not lines.is_empty() and not TalkCues.full(lines[0]): _say(lines[0])
+
+## What the finished turn had said over it, for keep().
+func said() -> Array:
+	return _said.duplicate(true)
+
+func keep(recording_hash: String, entries: Array) -> void:
+	_keep(recording_hash, entries)
+	_shown = {}
+
+func _keep(recording_hash: String, entries: Array) -> void:
+	if not entries.is_empty(): notes.keep(recording_hash, {"tempers": _tempers, "me": _me, "said": entries})
+
+func clear() -> void:
+	bubbles.clear()
+
+## The screen is leaving: a talk still going is forgotten.
+func abandon() -> void:
+	run.abandon()
+	bubbles.clear()
+	_drop()
+
+# --- The hooks -------------------------------------------------------------
+
+## ASK FOR THE NAME, then go on with it or without it: `then` is called with the name the server has checked, or "" for no
+## name. The two-name page goes here: only while the phone is online and the server can check a name, within a few seconds;
+## offline, refused or late it answers "" and asks another time on Home. Nothing typed is kept or shown before that check.
+## Until the page exists this answers with the checked name the game already shows.
+func ask_for_name(then: Callable) -> void:
+	then.call(checked_name())
+
+## THE HINT ITEMS Elder gives at the end of school go here. Nothing is given yet.
+func give_hint_items(then: Callable) -> void:
+	then.call("")
+
+func checked_name() -> String:
+	var scope: Dictionary = host.pollen_scope.call() if host.pollen_scope.is_valid() else {}
+	if scope.is_empty(): return ""
+	return str(DisplayNames.shared().own(str(scope.server), str(scope.owner)).get("confirmed", ""))
+
+# --- Who is who ------------------------------------------------------------
+
+## Read once as a turn or a talk starts, so a changed personality counts from the next one.
+func _cast() -> void:
+	_me = _mine()
+	_tempers = {_me: Personality.own(host.settings), _other(_me): Personality.SOLO_FRIEND if host.online_session == null else ""}
+
+## A script's speakers as the pips here. "orange" is whoever holds this phone and "blue" the friend, whatever their colours,
+## except in a talk whose cue is "fixed" (a picture in it shows which pip did it). "pip" is whose turn it is, "friend" the other.
+func _seats() -> Dictionary:
+	var you := "p0" if _fixed else _me
+	return {TalkScript.PLAYER: you, TalkScript.FRIEND: _other(you), "pip": _live, "friend": _other(_live)}
+
+## `lines` in the words of the pips here, with every answer already picked that is not this player's to give: they answer for
+## their own pip, and in solo for the pip whose turn it is. `asking` false: a bubble in play asks nothing.
+func _spoken(lines: Array, asking := true) -> Array:
+	var seats := _seats()
+	var tempers := {"both": _tempers.get(_me, "")}
+	var others: Array = []
+	for speaker: String in seats:
+		tempers[speaker] = _tempers.get(seats[speaker], "")
+		var mine: bool = seats[speaker] == _me or (speaker == "pip" and host.online_session == null)
+		if not asking or not mine: others.append(speaker)
+	return TalkCues.pages(TalkScript.spoken(lines, tempers, others))
+
+## A sticker that knows the two pips here: what they wear, and how each of them is.
+func _sticker() -> Control:
+	var made := Sticker.new()
+	made.reduced = bool(host.settings.get("reduced_motion", false))
+	made.pips = func(slot: String) -> Node3D: return host.world.actors.get(slot)
+	made.tempers = _tempers
+	return made
+
+func _mine() -> String:
+	if host.online_session == null: return "p0"
+	var room: Dictionary = host.journey.snapshot() if host.journey.has_method("snapshot") else {}
+	var turns: Dictionary = host.journey.open_turns() if host.journey.has_method("open_turns") else {}
+	return str(turns.get("player_slot", room.get("player_slot", "p0")))
+
+static func _other(slot: String) -> String:
+	return "p1" if slot == "p0" else "p0"
+
+## A script's speaker as somebody here: a pip's slot, a character's id, or "both".
+func who(speaker: String) -> String:
+	return _seats().get(speaker, speaker)
+
+## Where a speaker stands: a pip, or a character the world placed (world.talkers).
+func figure(id: String) -> Node3D:
+	if not is_instance_valid(host.world): return null
+	var figures: Variant = host.world.get("actors") if id in ["p0", "p1", "both"] else host.world.get("talkers")
+	var found: Variant = figures.get("p0" if id == "both" else id) if figures is Dictionary else null
+	return found if found is Node3D and found.visible else null
+
+func _id(moment: String) -> String:
+	return "%s:%s" % [str(host.chapter_key).get_slice("@", 0), moment]
+
+func _left(ids: Array[String]) -> Array[String]:
+	return ids.filter(func(id: String) -> bool: return run.due(_id(id)))
+
+# --- Lines in play ---------------------------------------------------------
+
+func _due(line: Dictionary) -> void:
+	var talk := str(line.get("talk", ""))
+	if not talk.is_empty():
+		# A retried turn meets it again: it stays in the turn's note and is not said twice.
+		if not _shown.has(talk) and not run.due(_id(talk)): return
+		(_said if _watched.is_empty() else _watch_said).append([int(host.sim.get("tick")) if host.sim != null else 0, talk])
+		if _shown.has(talk): return
+		_shown[talk] = true
+	_say(line)
+
+func _say(line: Dictionary) -> void:
+	_fixed = bool(line.get("fixed", false))
+	for next: Dictionary in _spoken([line], false):
+		for each: Dictionary in [next] + next.get("then", []):
+			line_due.emit(each)
+			bubbles.add(who(str(each.speaker)), TalkCues.words(each, checked_name()), str(each.get("mood", "normal")), str(line.get("talk", "")), str(each.get("cue", "")))
+	_show_bubbles()
+
+func _show_bubbles() -> void:
+	bubbles.world = host.world
+	bubbles.layer = _play_layer()
+	bubbles.settings = host.settings
+	bubbles.soundscape = host.soundscape
+	bubbles.sounds = _sounds
+	bubbles.avoid = _in_the_way
+	bubbles.figure = figure
+	bubbles.sticker = _sticker
+	bubbles.skip_button = func() -> Button: return host.controls.button(PlayerCopy.TALK_SKIP, func() -> void: pass, false)
+	bubbles.show_next()
+
+func _in_the_way() -> Array:
+	return host.play_chat.controls_in_the_way() + host.play_chat.chat_player.rects()
+
+## The talk's last bubble went (or was skipped).
+func _bubbles_over(talk: String) -> void:
+	if not talk.is_empty() and run.due(_id(talk)): run.seen.mark(_id(talk))
+
+## A moment of the ending: its line ("on": "scene:<id>"), said at once over the scene. The scene's own times space them.
+func scene_line(id: String) -> void:
+	_cast()
+	for line: Dictionary in cues.talk("scene:" + id): _say(line)
+
+## In play the bubbles hang on the HUD like a chat line. A scene hides the HUD and draws on the overlay.
+func _play_layer() -> Control:
+	return host.hud if host.hud.visible else host.overlay
+
+# --- The talks that hold the level -----------------------------------------
+
+func talking() -> bool:
+	return run.running or view != null
+
+## Plays `ids` one after another over the world, holding the level (host.mode MODE) until they are over, then calls `then`, or
+## goes on as it was, or leaves the level when a reply asked to.
+func _hold_for(ids: Array[String], then: Callable, asked := false) -> void:
+	if talking(): return
+	if ids.is_empty():
+		if then.is_valid(): then.call()
+		return
+	if not asked and not run.due(_id(ids[0])):
+		_hold_for(ids.slice(1), then)
+		return
+	_then = func() -> void: _hold_for(ids.slice(1), then, asked)
+	clear()
+	_cast()
+	var source := cues.talk(ids[0])
+	_fixed = not source.is_empty() and bool(source[0].get("fixed", false))
+	var lines := _spoken(source)
+	if lines.is_empty():
+		_then.call()
+		return
+	_before = {"mode": host.mode, "running": host.running, "hud": host.hud.visible, "overlay": host.overlay.visible}
+	_hold_screen()
+	_open(lines)
+	run.start(_id(ids[0]), lines, asked)
+
+func _hold_screen() -> void:
+	host.mode = MODE
+	host.running = false
+	host.overlay.visible = false
+	host.hud.visible = false
+	host.stick.release()
+
+func _open(lines: Array) -> void:
+	view = TalkView.new()
+	view.reduced = bool(host.settings.get("reduced_motion", false))
+	view.soundscape = host.soundscape
+	view.sounds = _sounds
+	host.overlay.add_sibling(view)
+	host.overlay.get_parent().move_child(view, host.overlay.get_index())
+	var skipping: Button = host.controls.button(PlayerCopy.TALK_SKIP, skip, false)
+	skipping.name = "TalkSkip"
+	var pausing: Button = host.controls.button_for("pause", host._pause)
+	pausing.name = "TalkPause"
+	view.open(_sticker, [pausing, skipping] as Array[Button])
+	view.go_on.connect(run.go_on)
+	view.picked.connect(run.reply)
+	var cast := {}
+	for id: String in _speakers(lines):
+		view.warm(id, "normal")
+		for each: String in (["p0", "p1"] if id == "both" else [id]):
+			if figure(each) != null: cast[each] = figure(each)
+	shot = TalkShot.new()
+	shot.reduced = view.reduced
+	view.add_child(shot)
+	var walks := {}
+	for speaker: String in lines[0].get("walk", {}): walks[who(speaker)] = _floor(lines[0].walk[speaker])
+	shot.open(host.world, cast, str(lines[0].get("view", "")) != "level", walks)
+
+func _floor(spot: Array) -> Vector3:
+	return host.world._floor_point([spot[0], spot[1]], str(spot[2]) if spot.size() > 2 else "")
+
+func _speakers(lines: Array) -> Array[String]:
+	var found: Array[String] = []
+	for line: Dictionary in lines:
+		var id := who(str(line.get("speaker", "")))
+		if line.has("speaker") and id not in found: found.append(id)
+		for reply: Dictionary in line.get("replies", []):
+			for each: String in _speakers(reply.get("then", [])):
+				if each not in found: found.append(each)
+	return found
+
+func _line_up(line: Dictionary, _replies: Array) -> void:
+	if line.has("picture"):
+		var taken := [false]
+		picture_due.emit(str(line.id), run.go_on, taken)
+		if not taken[0]: run.go_on()
+		return
+	line_due.emit(line)
+	var id := who(str(line.get("speaker", "")))
+	var mood := str(line.get("mood", "normal"))
+	var shown := line
+	var text := TalkCues.words(line, checked_name())
+	var moment := str(line.get("place", "")) == "moment"
+	var side: float = shot.speak(id, moment)
+	# Nobody to go close to, or nobody to hang a bubble on: the panel says it.
+	if (moment and side == 0.0) or (str(line.get("place", "")) == "bubble" and figure(id) == null):
+		shown = line.duplicate()
+		shown.place = "panel"
+	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)))
+	_act(id, mood, float(TalkVoice.plan(Cast.voices(id)[0], text, mood, _sounds).length) if not line.has("cue") else 0.0)
+
+func _tall(id: String) -> float:
+	var stands := figure(id)
+	return stands.height() * 1.08 if stands != null and stands.has_method("height") else 1.15
+
+## Whoever says a line acts it out in the world too.
+func _act(id: String, mood: String, seconds: float) -> void:
+	for each: String in (["p0", "p1"] if id == "both" else [id]):
+		var stands := figure(each)
+		if stands == null: continue
+		if stands.has_method("say"): stands.say(mood, seconds)
+		elif Cast.FACES.has(mood) and stands.has_method("show_expression"): stands.show_expression(Cast.face(mood), seconds + 0.8)
+
+## The pause card is up over the talk; Resume shows the same line again.
+func pause() -> void:
+	run.pause()
+	if view != null: view.hold(true)
+
+func resume() -> void:
+	_hold_screen()
+	if view != null: view.hold(false)
+	run.resume()
+
+func _ended(leaves: bool, _answers: Dictionary) -> void:
+	if view == null: return
+	if leaves:
+		_drop()
+		_restore()
+		host._leave()
+		return
+	view.close()
+	shot.close(_skipped, _over)
+
+func _over() -> void:
+	_drop()
+	_restore()
+	var then := _then
+	_then = Callable()
+	if then.is_valid(): then.call()
+
+var _skipped := false
+
+func skip() -> void:
+	_skipped = true
+	run.skip()
+	_skipped = false
+
+func _restore() -> void:
+	host.mode = _before.mode
+	host.running = _before.running
+	host.hud.visible = _before.hud
+	host.overlay.visible = _before.overlay
+
+func _drop() -> void:
+	if is_instance_valid(shot): shot.drop()
+	shot = null
+	if is_instance_valid(view): view.queue_free()
+	view = null
+
+func _hook_due(hook: String) -> void:
+	call(HOOKS[hook], run.hook_answered)
