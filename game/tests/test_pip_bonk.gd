@@ -374,7 +374,7 @@ func _over_walls() -> void:
 	var across: Array[Rect2] = [Rect2(-5.0, 1.5, 10.0, 0.1)]
 	var everywhere: Array[Rect2] = [Rect2(-5.0, -5.0, 10.0, 10.0)]
 	_check(Drowning.landing(from, to, open) == [to, Drowning.FALL_DRIFT], "It comes down where it went over")
-	_check(Drowning.landing(from, to, corner)[0].is_equal_approx(to - Vector3(0.24, 0.0, 0.0)), "Beside a wall's end it slides along clear of it (%s)" % [Drowning.landing(from, to, corner)])
+	_check(Drowning.landing(from, to, corner)[0].is_equal_approx(to - Vector3(0.12, 0.0, 0.0)), "Beside a wall's end it slides along clear of it (%s)" % [Drowning.landing(from, to, corner)])
 	_check(Drowning.landing(from, to, across)[0].is_equal_approx(to + Vector3(0.0, 0.0, 0.16)), "Past a wall along the side it goes further out (%s)" % [Drowning.landing(from, to, across)])
 	_check(Drowning.landing(from, to, everywhere).is_empty(), "And nowhere where all is solid")
 

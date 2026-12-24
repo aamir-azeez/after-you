@@ -391,6 +391,7 @@ pip_bonk_routes_1 1
 pip_bonk_routes_2 2
 pip_bonk_routes_3 3
 pip_bonk_routes_4 1
+pip_bonk_walls 2
 pip_outfit 1
 platform_achievements 1
 platform_boards 3

@@ -85,10 +85,13 @@ const SHOVE_TIP := 0.9
 const OVER := 0.42
 const OVER_CLEAR := 0.16
 const OVER_FROM := 0.3
-## Where it comes down it slides along the side or further out (m, the nearest first) to fall
-## clear of every wall and floor beside it (landing).
+## Where it comes down it slides along the side, further out or, last, nearer in (m) to fall
+## clear of every wall and floor beside it (landing); half as wide as DOWN_HALF, a little inside
+## its body, so a tight pocket of water still takes it.
 const SLIDES := [0.0, 0.12, -0.12, 0.24, -0.24, 0.36, -0.36, 0.48, -0.48, 0.6, -0.6]
-const FURTHER := [0.0, 0.16, 0.32, 0.48]
+const FURTHER := [0.0, 0.16, 0.32, 0.48, -0.13]
+const DOWN_HALF := 0.21
+const ENDS_WITHIN := 1.2
 ## The puff where it went: [x offset, y offset, z offset, radius] in metres,
 ## fixed so every replay blooms alike; it grows this much over its life (s).
 const PUFF := [[0.0, 0.0, 0.0, 0.11], [0.12, 0.04, 0.03, 0.08], [-0.11, 0.05, -0.02, 0.085], [0.04, 0.11, -0.06, 0.07], [-0.05, -0.06, 0.07, 0.075]]
@@ -266,22 +269,27 @@ func _shove_at(push: Vector3, across: float) -> Vector3:
 	return _top + push * across + Vector3(0.0, _lift * (1.0 - left * left) if _lift > 0.0 else SHOVE_HOP * sin(PI * share), 0.0)
 
 ## A bonked off pip's way over the side of the floor `route`, from `_top`: where it comes down,
-## and how high it goes. Where walls stand all over that side it takes the other, if that is clear.
+## and how high it goes. Where walls stand all over that side it takes the other, or an end of
+## the floor no further than ENDS_WITHIN, if that is clear.
 func _go_over(route: String) -> void:
 	var walls := _walls()
 	var solid: Array[Rect2] = []
 	for wall: AABB in walls: solid.append(Rect2(wall.position.x, wall.position.z, wall.size.x, wall.size.z))
 	var level: Dictionary = _world.chapter_definition
-	var other := _shoved
+	var ways: Array[Vector3] = [_shoved]
 	for floor: Dictionary in level.get("islands", []) + level.get("bridges", []) + level.get("stairs", []):
 		var rect: Array = floor.rect_cm
 		var box := Rect2(float(rect[0]) / 100.0, float(rect[1]) / 100.0, float(rect[2] - rect[0]) / 100.0, float(rect[3] - rect[1]) / 100.0)
 		solid.append(box.grow(WalkReach.REACH_CM / 100.0))
 		if str(floor.id) != route: continue
-		if absf(_shoved.x - _top.x) > absf(_shoved.z - _top.z): other.x = 2.0 * box.get_center().x - _shoved.x
-		else: other.z = 2.0 * box.get_center().y - _shoved.z
-	var down := landing(_top, _shoved, solid)
-	if down.is_empty(): down = landing(_top, other, solid)
+		var past := box.grow(PipContact.OVER_CM / 100.0)
+		var sides: Array[Vector3] = [Vector3(past.position.x, _top.y, _top.z), Vector3(past.end.x, _top.y, _top.z), Vector3(_top.x, _top.y, past.position.y), Vector3(_top.x, _top.y, past.end.y)]
+		if absf(_shoved.x - _top.x) < absf(_shoved.z - _top.z): sides = [sides[2], sides[3], sides[0], sides[1]]
+		ways.append_array(sides.slice(0, 2))
+		ways.append_array(sides.slice(2).filter(func(end: Vector3) -> bool: return end.distance_to(_top) <= ENDS_WITHIN))
+	var down: Array = []
+	for to: Vector3 in ways:
+		if down.is_empty(): down = landing(_top, to, solid)
 	if not down.is_empty():
 		_shoved = down[0]
 		_drift = down[1]
@@ -292,15 +300,14 @@ func _go_over(route: String) -> void:
 static func landing(from: Vector3, to: Vector3, solid: Array[Rect2]) -> Array:
 	var way := (to - from).normalized()
 	var along := Vector3(-way.z, 0.0, way.x)
-	var half := PipContact.BODY_HALF_CM / 100.0
-	var most := Rect2(to.x, to.z, 0.0, 0.0).grow(half + 1.0)
+	var most := Rect2(to.x, to.z, 0.0, 0.0).grow(DOWN_HALF + 1.0)
 	var near := solid.filter(func(box: Rect2) -> bool: return box.intersects(most))
 	for drift: float in [FALL_DRIFT, 0.0]:
 		for further: float in FURTHER:
 			for slide: float in SLIDES:
 				var at := to + along * slide + way * further
 				var end := at + (at - from).normalized() * drift
-				var body := Rect2(minf(at.x, end.x), minf(at.z, end.z), absf(end.x - at.x), absf(end.z - at.z)).grow(half)
+				var body := Rect2(minf(at.x, end.x), minf(at.z, end.z), absf(end.x - at.x), absf(end.z - at.z)).grow(DOWN_HALF)
 				if not near.any(func(box: Rect2) -> bool: return box.intersects(body)): return [at, drift]
 	return []
 
