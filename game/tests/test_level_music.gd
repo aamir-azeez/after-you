@@ -35,6 +35,7 @@ class Lobby extends Node:
 	var controls: GDScript = ChapterControls
 	var said: Array[String] = []
 	func _toast(text: String) -> void: said.append(text)
+	func _news(text: String) -> void: said.append(text)
 
 ## A level screen as far as the notice reads it.
 class Screen extends Node:
@@ -309,7 +310,7 @@ func _missing_and_failing() -> void:
 		for i in 3:
 			node._retry_in = 0.0
 			await _frames()
-		_check(_toast().is_empty() and toast._queue.is_empty(), how + ": it is not said again for the automatic tries")
+		_check(_toast().is_empty() and toast.waiting_lines().is_empty(), how + ": it is not said again for the automatic tries")
 		# The button on the notice tries again, and says so again if it fails again.
 		var before := asked.size()
 		Notice.current._failed("long-way-home")
@@ -370,7 +371,7 @@ func _records_told() -> void:
 	for i in 4:
 		node._retry_in = 0.0
 		await _frames()
-	_check(asked.size() >= 4 and records.all(func(id: String) -> bool: return id in asked) and _toast().is_empty() and toast._queue.is_empty(), "Neither its later tries nor the next record's say it again: %s" % [asked])
+	_check(asked.size() >= 4 and records.all(func(id: String) -> bool: return id in asked) and _toast().is_empty() and toast.waiting_lines().is_empty(), "Neither its later tries nor the next record's say it again: %s" % [asked])
 	# Another file landing does not make an old failure new.
 	node.arrived.emit("long-way-home")
 	node.failed.emit(records[0])

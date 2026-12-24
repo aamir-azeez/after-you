@@ -93,6 +93,7 @@ class Host extends Node:
 	func _clear_overlay() -> void:
 		for child: Node in overlay.get_children(): child.queue_free()
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 
 ## An iPhone's Main: its one capabilities read this run (Main._read_store_support)
 ## notes the server's answer, and the bundles that read carries.

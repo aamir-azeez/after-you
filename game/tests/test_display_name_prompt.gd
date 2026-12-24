@@ -67,6 +67,7 @@ class Host extends Node:
 	func _relay_identity() -> Dictionary: return {"ready": true, "player_id": api.player_id, "epoch": 1}
 	func _names_scope() -> Dictionary: return {"server": str(api.base_url), "owner": str(api.player_id)}
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 
 ## Stands in for the PlatformGames autoload: the name offered and signed in together
 ## (test_platform_name_choice.gd drives the real service through the real Main).

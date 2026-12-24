@@ -89,6 +89,7 @@ crossings_let_go 2
 cutout_full_bleed 2
 cutscene_frame 3
 damaged_save 1
+deleted_identity_ask 1
 deleted_identity_caches 1
 deleted_identity_photo_cleanup 2
 deleted_identity_stores 3
@@ -380,6 +381,7 @@ platform_boards 3
 platform_games_bundle 2
 platform_games_cloud 2
 platform_games_erase 2
+platform_games_overflow 2
 platform_games_replays 1
 platform_games_service 2
 platform_name_choice 3
@@ -549,6 +551,8 @@ subclass_statics 2
 subscription_access 3
 swing_piece 2
 swing_span 3
+talk 1
+talk_level 3
 tap_reliability 1
 tester_switches 2
 tester_switches_screen 2
@@ -583,6 +587,7 @@ unreadable_chapter_journal 2
 update_gate 2
 usernames 1
 wait_framing 1
+waiting_saves 1
 wardrobe 3
 wardrobe_flow 1
 wardrobe_offline 1

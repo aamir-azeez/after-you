@@ -138,6 +138,7 @@ class Host extends Node:
 	func _clear_overlay() -> void:
 		for child: Node in overlay.get_children(): child.queue_free()
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 
 ## Main's settings save, as far as the Wardrobe's record switches reach it.
 class SettingsStub extends Object:

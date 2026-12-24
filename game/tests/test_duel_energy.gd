@@ -107,6 +107,7 @@ class FakeMain extends Node:
 	var fruit_spend_flow: Node
 	var said: Array = []
 	func _toast(text: String) -> void: said.append(text)
+	func _news(text: String) -> void: said.append(text)
 
 class FakeFlow extends Node:
 	var host: Node
@@ -115,6 +116,7 @@ class Host extends Node:
 	var said: Array = []
 	var api: Node = null
 	func _toast(text: String) -> void: said.append(text)
+	func _news(text: String) -> void: said.append(text)
 
 func _initialize() -> void: _run.call_deferred()
 
