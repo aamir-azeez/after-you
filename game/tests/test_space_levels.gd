@@ -4,6 +4,7 @@ extends SceneTree
 ## (tests/space/reach.gd). SPACE_LEVEL=3 in the environment checks slot 3 only.
 const Space = preload("res://content/space/levels.gd")
 const Kit = preload("res://content/space/kit.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
 const Play = preload("res://tests/space/play.gd")
@@ -58,7 +59,7 @@ func _tops(key: String) -> void:
 		for spec: Dictionary in data.props[stage]:
 			var circles := Kit.solid(spec)
 			if circles.is_empty():
-				_check(spec.has("solid") or str(spec.kind) in Kit.SOFT, "The %s at %s says how it is stood on (\"solid\", [] to walk through)" % [spec.kind, spec.get("at")])
+				_check(spec.has("solid") or str(spec.kind) in Kit.SOFT or Sets.row(str(spec.kind)).has("solid"), "The %s at %s says how it is stood on (\"solid\", [] to walk through)" % [spec.kind, spec.get("at")])
 				continue
 			var holder := Node3D.new()
 			root.add_child(holder)
