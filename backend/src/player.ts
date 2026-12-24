@@ -1717,6 +1717,8 @@ export class Player extends DurableObject<Env> {
     const identity = this.identity();
     return identity?.state === "deleting" && identity.player_id === owner && equalHash(identity.device_hash, deviceHash);
   }
+  /** Whether this player was here and has been deleted: its storage stays, its identity is gone. An id nobody ever had answers false (answerWhileBlank below). */
+  identityErased(): boolean { return this.identity() === null; }
   deletionInProgress(owner: string): boolean { const identity = this.identity(); return identity?.state === "deleting" && identity.player_id === owner; }
   /** With `username`: also only while this player holds that name (a friend code that named it; friends-routes.ts). */
   safetyIdentityActive(owner: string, username?: string): boolean {
@@ -1783,7 +1785,7 @@ answerWhileBlank(Player, { authorize: () => false, authorizeAccess: () => ({ aut
   authorizeNamed: () => ({ authorized: false, linked: true }), authorizeWallet: async () => ({ authorized: false, linked: true }),
   creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditSoloTally: () => false, creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBack: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), operatorGrant: () => fail(404, "identity_absent"), hideName: () => fail(404, "identity_absent"), restoreName: () => fail(404, "identity_absent"), publicDisplayName: () => null, matchFacts: () => null,
   operatorUsername: () => fail(404, "identity_absent"), usernameHolds: () => false, usernameView: () => fail(401, "invalid_auth"), claimUsername: async () => fail(401, "invalid_auth"),
-  deletingWith: () => false, noteRoomIndex: () => undefined, leaderboardStanding: () => null,
+  deletingWith: () => false, identityErased: () => false, noteRoomIndex: () => undefined, leaderboardStanding: () => null,
   // Friend calls can name any player id: one nobody made answers as an empty identity and stores nothing.
   friendEdge: () => null, safetyIdentityActive: () => false, friendReceive: () => fail(404, "friend_unavailable"),
   friendForget: (_owner, _peer, _request, deviceHash) => deviceHash !== undefined ? fail(401, "invalid_auth") : ok({ removed: true as const, changed: false }),

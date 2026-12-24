@@ -135,9 +135,8 @@ async function auth(request: Request, env: Env, path: string, deleting = false):
     : namesRoomRoute(request, path, env) || memberRoute || looks || queueJoin ? await player.authorizeNamed(hash, memberRoute || queueJoin, looks) : view !== null ? await player.authorizeWallet(hash, view, walletMode(request, env), grantHint(request), fruitsFor(request, env), energyFor(request, env), clientReach(request), levelsFor(request, env), abilitiesFor(request, env))
     : wantsPlatform(request, path, env) ? await player.authorizeAccess(hash, deleting) : { authorized: await player.authorize(hash, deleting), linked: true };
   // A retried deletion whose first answer never reached the phone: its receipt says it is done, and once that has
-  // expired (safety.ts ERASURE_RECEIPT_DAYS) the missing identity does, so the phone can still clear its own copy.
-  const erased = !access.authorized && deleting && (await env.SAFETY_PROFILES.getByName(id).deletionReceipt(id, hash)
-    || !await player.safetyIdentityActive(id) && !await player.deletionInProgress(id));
+  // expired (safety.ts ERASURE_RECEIPT_DAYS) the erased player does, so the phone can still clear its own copy.
+  const erased = !access.authorized && deleting && (await env.SAFETY_PROFILES.getByName(id).deletionReceipt(id, hash) || await player.identityErased());
   if (!access.authorized && !erased) throw new ApiError(401, "invalid_auth");
   await limitPlayer(env, id);
   if (!access.linked) throw new ApiError(404, "room_not_found");
