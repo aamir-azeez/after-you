@@ -493,6 +493,8 @@ const RECORD_PILL := "Playing: %s"
 const RECORD_DOWNLOADING := "Downloading this record"
 const RECORD_DOWNLOAD_BACKGROUND := "Download in the background"
 const RECORD_DOWNLOAD_FAILED := "This record didn't download. Tap it to try again."
+## Music that is not on the phone (presentation/kit/download_music_button.gd).
+const DOWNLOAD_MUSIC := "Download music"
 ## The Full Journey levels' music (presentation/level_music_notice.gd).
 const LEVEL_MUSIC_ALL_DOWNLOADING := "Downloading level music"
 const LEVEL_MUSIC_DOWNLOADING := "Downloading this level's music"
@@ -1207,8 +1209,6 @@ const SETTINGS_GROUP_LIGHT := "Light"
 const SETTINGS_GROUP_WATER := "Water"
 const SETTINGS_GROUP_MOVING := "Moving bits"
 const SETTINGS_GROUP_SCENERY := "Scenery"
-## The rail's line under Graphics: the Look card and the frame rate ("Balanced · 60 fps").
-const SETTINGS_LOOK_SUMMARY := "%s · %s"
 const SETTINGS_FRAME_RATE := "Frame rate"
 const SETTINGS_FRAME_RATE_NOTE := "30 saves battery and keeps the phone cooler. Unlimited uses your screen's full refresh rate."
 const SETTINGS_FPS_30 := "30 fps"
@@ -1885,6 +1885,9 @@ const JOURNEY_ON_CLOSING := "Step off the crossing before it shuts."
 # "stowed" and "slip"; the chapter descriptor's "selector_names" maps them.
 const TURN_OF_THE_TIDE_WINCH_STOWED := "Raised"
 const TURN_OF_THE_TIDE_WINCH_SLIP := "Lowered"
+# A pip pushes toward a lowered ramp the water spoils (presentation/kit/ramp_rules.gd): the water stands over it, or too far under it.
+const RAMP_FLOODED := "The bridge is flooded. The water is too high."
+const RAMP_TOO_HIGH := "The bridge is too high above the water. Raise the water."
 # The action button at Slack Water's chain winches and bar bolts (descriptor "lever_actions").
 const TURN_OF_THE_TIDE_PULL_CHAIN := "Pull chain"
 const TURN_OF_THE_TIDE_PULL_BAR := "Pull bar"
@@ -4126,7 +4129,6 @@ const PROFILE_BLOCK_BODY := "You won't be put together again, and they come off 
 const PROFILE_BLOCK_BODY_STRANGER := "You won't be put together again."
 const PROFILE_BLOCK_KEEP := "Keep"
 const PROFILE_BLOCKED := "Blocked."
-const PROFILE_BLOCK_FAILED := "That didn't work. Try again in a moment."
 const PROFILE_REPORT_NEEDS_MATCH := "You can report players you've played with in the last month."
 const PROFILE_SLOT_WORDS := {"hat": "Hat", "body": "Body", "leaf": "Leaf", "trail": "Trail", "rest_face": "Face", "record": "Record", "back": "Ability pack"}
 
@@ -4140,7 +4142,6 @@ const PEOPLE_OTHER_PAIR := "Other pair"
 const PEOPLE_FAILED := "That didn't work. Try again in a moment."
 
 # Quick chat (services/quick_chat.gd, presentation/quick_chat_picker.gd).
-const QUICK_CHAT_BUTTON := "Quick chat"
 const QUICK_CHAT_TITLE := "Say something"
 const QUICK_CHAT_WAIT_TITLE := "Wait how long?"
 const QUICK_CHAT_OFF_TOAST := "Quick chat is off. Turn it on in Settings."
@@ -4154,7 +4155,6 @@ const TYPED_WRITE_SHORT := "Write here"
 const TYPED_REPLYING := "Replying to %s"
 const TYPED_SEND := "Send"
 const TYPED_QUICK_LINES := "Quick lines"
-const TYPED_REPLY_TO := "Reply to %s"
 const TYPED_CHAT_TAB := "Chat"
 const TYPED_CHAT_TAB_UNREAD := "Chat, %d new"
 const TYPED_CANT_SEND := "That message can't be sent. Try other words."

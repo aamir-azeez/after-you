@@ -12,6 +12,7 @@ extends CanvasLayer
 ## never reaches the server itself: the flow that opens it (friends_flow.gd open_profile) hands it the
 ## client and the actions. A profile the server refuses, or cannot send, is a gentle line, never a code.
 ## The level ring and badge stay hidden until the server sends a level.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
@@ -128,6 +129,7 @@ var _shown_outfit := ""
 var _shown_record := ""
 
 func _ready() -> void:
+	BackLayers.add(self, close)
 	layer = 60
 	_root = Control.new()
 	_root.name = "ProfilePage"
@@ -215,11 +217,6 @@ func _ready() -> void:
 	_render()
 	_load(false)
 
-## Back (forwarded by Friends, which owns this page) closes a card first, then the page.
-func go_back() -> void:
-	if is_instance_valid(_modal) and not _modal.is_queued_for_deletion(): _modal.go_back()
-	else: close()
-
 func close() -> void:
 	if not _alive: return
 	_alive = false
@@ -298,7 +295,7 @@ func shown_name() -> String:
 	var shown := _shown_name()
 	return "" if shown == PlayerCopy.PROFILE_NAME_FALLBACK else shown
 
-## A card another flow opened over this page (the report pop-up): Back closes it first.
+## A card another flow opened over this page (the report pop-up): no second card opens until it closes.
 func hold_modal(modal: Control) -> void:
 	_modal = modal
 

@@ -223,6 +223,7 @@ func _age() -> void:
 	TypedChat._forget_local()
 
 func _bar() -> void:
+	const BackLayers := preload("res://presentation/back_layers.gd")
 	var bar := Bar.new()
 	root_control.add_child(bar)
 	_check(not KeyboardLift.attached(bar.field.input), "The bar lifts its whole panel itself, so its field is not attached to the keyboard lift")
@@ -252,8 +253,10 @@ func _bar() -> void:
 	_check(bar.chips_shown(), "The lines button brings the chips back")
 	var shut := [0]
 	bar.closed.connect(func() -> void: shut[0] += 1)
+	_check(BackLayers.top(root_control) == bar, "Back is the open bar's")
 	bar.get_node("TypedChatPanel").find_child("TypedChatClose", true, false).pressed.emit()
 	_check(not bar.visible and shut[0] == 1 and not bar.field.replying(), "X closes and forgets the reply")
+	_check(BackLayers.top(root_control) == null, "A closed bar leaves Back to the level")
 	bar.free()
 
 func _drawer() -> void:
@@ -279,6 +282,9 @@ func _drawer() -> void:
 	await process_frame
 	_check(drawer.is_open() and absf(drawer.get_node("DrawerPanel").position.x) < 0.5 and not drawer.get_node("DrawerTab/TabUnread").visible and flow.drawer_open and flow.drawer_seen == 3, "4c: the tab opens the drawer, the dot clears")
 	_check(drawer.get_node("DrawerPanel").find_children("DrawerMessage*", "HBoxContainer", true, false).size() == 3, "The room's messages show")
+	const BackLayers := preload("res://presentation/back_layers.gd")
+	_check(BackLayers.close_top(root_control) and not drawer.is_open() and BackLayers.top(root_control) == null, "Back closes the open drawer, and a closed one leaves Back to the room")
+	drawer.open()
 	var wide_drawer := Drawer.new()
 	wide_drawer.reduced_motion = true
 	root_control.add_child(wide_drawer)

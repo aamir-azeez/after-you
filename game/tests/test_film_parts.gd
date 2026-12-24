@@ -191,7 +191,7 @@ func _stand_in() -> PackedScene:
 		body.add_child(mesh)
 		mesh.owner = body
 	var clips := AnimationLibrary.new()
-	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Talker.FOLDER + STAND_IN + ".json"))
+	var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(Talker.path(STAND_IN).get_basename() + ".json"))
 	for clip: String in info.clips:
 		var motion := Animation.new()
 		motion.length = float(info.clips[clip].length)
@@ -203,7 +203,7 @@ func _stand_in() -> PackedScene:
 	var packed := PackedScene.new()
 	packed.pack(body)
 	body.free()
-	packed.take_over_path(Talker.path(STAND_IN).simplify_path())
+	packed.take_over_path(Talker.path(STAND_IN))
 	return packed
 
 func _world() -> Dictionary:

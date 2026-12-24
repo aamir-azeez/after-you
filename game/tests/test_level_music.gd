@@ -14,6 +14,9 @@ const Connectivity = preload("res://services/connectivity.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const RoomPageFlow = preload("res://presentation/room_page_flow.gd")
+const DownloadMusicButton = preload("res://presentation/kit/download_music_button.gd")
+const ChapterControls = preload("res://presentation/chapter_controls.gd")
 
 var checks := 0
 var failures := 0
@@ -24,6 +27,14 @@ var asked: Array[String] = []
 var owned := false
 
 signal release
+
+## A level lobby as far as its "Download music" button reads it.
+class Lobby extends Node:
+	var chapter_key := ""
+	var settings := {}
+	var controls: GDScript = ChapterControls
+	var said: Array[String] = []
+	func _toast(text: String) -> void: said.append(text)
 
 ## A level screen as far as the notice reads it.
 class Screen extends Node:
@@ -56,6 +67,9 @@ func _run() -> void:
 	await _back_online_and_damaged()
 	await _connection_lost_halfway()
 	await _during_play()
+	await _offline_in_a_level()
+	await _lobby_button()
+	await _button_in_line()
 	await _free_levels()
 	Connectivity.use_shared(null)
 	_clear()
@@ -463,6 +477,96 @@ func _during_play() -> void:
 	probe.queue_free()
 	screen.queue_free()
 	node._queue.clear()
+	await _done(node)
+
+## Still reading offline in a level, the download finds the server itself: that try shows its
+## bar, and only its end may say it failed.
+func _offline_in_a_level() -> void:
+	var node := _node()
+	node.busy = func() -> bool: return true
+	Connectivity.shared().force(false)
+	says = {"conservatory": "hold"}
+	var probe := _soundscape("conservatory@2")
+	_check(await _until(func() -> bool: return _bar() == PlayerCopy.LEVEL_MUSIC_DOWNLOADING) and _toast().is_empty(), "Offline in a level, the try under way shows its bar and no failure")
+	release.emit()
+	_check(await _until(func() -> bool: return LevelMusic.ready("conservatory") and LevelMusic.ready("conservatory-2")) and _toast().is_empty() and not Notice.current._failure_pending, "It arrived, so nothing says it failed")
+	Connectivity.shared().force(true)
+	probe.queue_free()
+	await _done(node)
+
+## "Download music" on a level's lobby.
+func _lobby_button() -> void:
+	var node := _node()
+	var lobby := Lobby.new()
+	root.add_child(lobby)
+	var page: RefCounted = RoomPageFlow.new(lobby)
+	for key: String in Registry.keys():
+		if Registry.descriptor(key).premium: continue
+		lobby.chapter_key = key
+		_check(page.music_button() == null, key + ": music in the app, no button")
+	lobby.chapter_key = "conservatory@2"
+	says = {"conservatory": "gone", "conservatory-2": "gone"}
+	var button: Button = page.music_button()
+	lobby.add_child(button)
+	_check(button.missing() and not button.disabled and not button.downloading() and button.text == PlayerCopy.DOWNLOAD_MUSIC, "Missing: the button offers it")
+	button.pressed.emit()
+	_check(await _until(func() -> bool: return _toast() == PlayerCopy.LEVEL_MUSIC_FAILED and node._active.is_empty()) and not button.disabled and not button.downloading() and button.modulate.a == 1.0, "Failed: said, and the button is there again")
+	Notice.current._own.dismiss()
+	says = {"conservatory": "hold", "conservatory-2": "hold"}
+	button.pressed.emit()
+	_check(button.disabled and button.downloading() and asked.back() == "conservatory", "A tap starts it at once and the button shows it coming")
+	await _frames()
+	var size := button.size
+	release.emit()
+	_check(await _until(func() -> bool: return node._active == "conservatory-2") and button.downloading(), "Still coming for the second track")
+	release.emit()
+	var landed := await _until(func() -> bool: return LevelMusic.ready("conservatory-2") and not button.missing())
+	await _frames()
+	_check(landed and button.modulate.a == 0.0 and button.disabled and button.visible and button.size == size, "Landed: gone from sight, its place kept")
+	_check(page.music_button() == null, "A lobby opened now has none")
+	button.free()
+
+	# Offline it says why, asks nothing and stays.
+	node.queue_free()
+	await process_frame
+	node = _node()
+	Connectivity.shared().force(false)
+	button = page.music_button()
+	lobby.add_child(button)
+	button.pressed.emit()
+	_check(lobby.said == [PlayerCopy.OFFLINE_NEEDS_CONNECTION] and asked.is_empty() and not button.disabled and _toast().is_empty(), "Offline: the offline reason, once")
+	Connectivity.shared().force(true)
+	button.free()
+
+	# The lobby goes while the music comes: nothing left holds on to it.
+	says = {"conservatory": "hold", "conservatory-2": "hold"}
+	button = page.music_button()
+	lobby.add_child(button)
+	button.pressed.emit()
+	_check(button.downloading(), "Coming as the lobby is left")
+	lobby.free()
+	_check(node.arrived.get_connections().all(func(row: Dictionary) -> bool: return is_instance_valid((row.callable as Callable).get_object())), "Freed with its button, it listens to nothing")
+	says = {}
+	release.emit()
+	_check(await _until(func() -> bool: return LevelMusic.ready("conservatory") and LevelMusic.ready("conservatory-2")), "And the download carries on")
+	await _done(node)
+
+## Its file waits behind another whose try is lost: both sit out the pause, so the button comes back to be tapped.
+func _button_in_line() -> void:
+	var node := _node()
+	says = {"conservatory": "hold"}
+	node.ask("conservatory")
+	var button: Button = DownloadMusicButton.new(48.0)
+	root.add_child(button)
+	button.follow(["conservatory-2"], node)
+	button.pressed.emit()
+	_check(button.downloading() and button.disabled and asked == ["conservatory"], "In line behind another download, the button shows it coming")
+	says = {"conservatory": "away"}
+	release.emit()
+	_check(await _until(func() -> bool: return node._active.is_empty()) and not button.downloading() and not button.disabled, "The other one is lost: the button is back")
+	button.pressed.emit()
+	_check(await _until(func() -> bool: return LevelMusic.ready("conservatory-2")) and asked[1] == "conservatory-2", "And a tap brings its own file at once")
+	button.free()
 	await _done(node)
 
 func _free_levels() -> void:

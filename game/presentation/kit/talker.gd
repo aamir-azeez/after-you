@@ -40,13 +40,13 @@ var _steep := 0.0
 var _eye_rest := 0.0
 
 static func path(id: String) -> String:
-	return FOLDER + id + ".glb"
+	return (FOLDER + id + ".glb").simplify_path()
 
 func setup(id: String, yaw: float) -> void:
 	name = "Talker_" + id
 	_yaw = yaw
 	rotation.y = yaw
-	_meta = JSON.parse_string(FileAccess.get_file_as_string(FOLDER + id + ".json"))
+	_meta = JSON.parse_string(FileAccess.get_file_as_string(path(id).get_basename() + ".json"))
 	set_meta("talk_color", str(_meta.head_color))
 	var body: Node3D = (LazyScripts.fetch(path(id)) as PackedScene).instantiate()
 	add_child(body)

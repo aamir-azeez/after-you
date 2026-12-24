@@ -10,6 +10,7 @@ extends SceneTree
 ## - Add friend and Block send once however fast they are tapped, and Block asks first;
 ## - the capability: profiles_supported reads `profiles_version` 1, and the request headers carry the outfit
 ##   field on the friends list only.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ProfileClient = preload("res://services/profile_client.gd")
 const ProfilePage = preload("res://presentation/profile_page.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -291,7 +292,7 @@ func _pages() -> void:
 	_check(page.find_child("ProfileEmpty_body", true, false) != null and page.find_child("WardrobeCard_daisy", true, false) != null and page.find_child("WardrobeCard_tide", true, false) == null, "A slot with nothing worn still has its place")
 	var closed := [0]
 	page.closed.connect(func() -> void: closed[0] += 1)
-	page.go_back()
+	BackLayers.close_top(page.get_parent())
 	await _settle()
 	_check(closed[0] == 1, "Back closes the page")
 	# No level yet, no Pollen figure sent: the badge and the tiles go.

@@ -71,6 +71,8 @@ func load_level(definition: Dictionary) -> void:
 	terrain.name = "BorrowedLightShore"
 	add_child(terrain)
 	actors.clear()
+	sound_anchors.clear()
+	sound_places.clear()
 	_hand_controls.clear()
 	_hand_values.clear()
 	actor_targets.clear()

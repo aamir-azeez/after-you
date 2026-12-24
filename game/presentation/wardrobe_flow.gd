@@ -237,6 +237,8 @@ func show_wardrobe(from: String = "settings") -> void:
 	_page.tree_exiting.connect(_page_leaving)
 	_page.record_switch_chosen.connect(set_record_switch)
 	_page.record_play_pressed.connect(toggle_record)
+	# "Download music": the same ask as a tap on the record, without playing it when it lands.
+	_page.record_ask = _say_record_missing.bind(false)
 	_page.retry_pressed.connect(refresh)
 	_page.plus_pressed.connect(func() -> void: if bundles(): store_requested.emit())
 	_page.pollen_pressed.connect(func() -> void: pollen_requested.emit())
@@ -441,15 +443,17 @@ func _download_pop_up() -> DownloadToast:
 	return download_toast
 
 ## A record whose music is not on the phone: it is asked for, and the tap says why nothing plays.
-func _say_record_missing(id: String) -> void:
+func _say_record_missing(id: String, play_after: bool = true) -> FileDownloads.State:
 	var downloads: Node = FileDownloads.current
-	if downloads == null: return
-	_awaited = id
-	match downloads.ask(id):
+	if downloads == null: return FileDownloads.State.OFFLINE
+	_awaited = id if play_after else ""
+	var state: FileDownloads.State = downloads.ask(id)
+	match state:
 		FileDownloads.State.OFFLINE:
 			_download_pop_up().close()
 			_toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
 		FileDownloads.State.LOADING: _download_pop_up().follow(PlayerCopy.RECORD_DOWNLOADING, id, PlayerCopy.RECORD_DOWNLOAD_BACKGROUND, downloads)
+	return state
 
 ## A download failed: said while its record is still picked on the open page.
 func record_failed(id: String) -> void:
