@@ -32,9 +32,9 @@ var _up: Dictionary = {}
 var _teller: Node
 var _skip: Button
 
-## `cue`: the sound the line is, in place of a voice.
-func add(who: String, text: String, mood: String, talk: String, cue := "") -> void:
-	_queue.append({"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue})
+## `cue`: the sound the line is, in place of a voice. `listeners`: {id: the feeling the line gives them}.
+func add(who: String, text: String, mood: String, talk: String, cue := "", listeners: Dictionary = {}) -> void:
+	_queue.append({"who": who, "text": text, "mood": mood, "talk": talk, "cue": cue, "listeners": listeners})
 
 func busy() -> bool:
 	return not _up.is_empty() or not _queue.is_empty()
@@ -65,13 +65,16 @@ func show_next() -> void:
 		bubble.follow = func() -> Variant: return EndReactions.point_above(layer.get_viewport().get_camera_3d(), stands, layer, tall) if is_instance_valid(stands) and is_instance_valid(layer) else null
 		layer.add_child(bubble)
 		next.bubble = bubble
-		if stands.has_method("say"): stands.say(next.mood, float(next.plan.length))
-		elif Cast.FACES.has(next.mood) and stands.has_method("show_expression"): stands.show_expression(Cast.face(next.mood), next.stay)
+		_feel(stands, next.mood, true)
+		for id: String in next.listeners: _feel(figure.call(id), next.listeners[id], false)
 	if not is_instance_valid(_teller):
 		_teller = Teller.new()
 		_teller.owner_ = self
 		layer.add_child(_teller)
 	if skip_button.is_valid() and not str(next.talk).is_empty() and not is_instance_valid(_skip): _add_skip()
+
+func _feel(stands: Node3D, feeling: String, aloud: bool) -> void:
+	if stands != null and stands.has_method("feel"): stands.feel(feeling, float(_up.plan.length), aloud, bool(settings.get("reduced_motion", false)))
 
 func _add_skip() -> void:
 	_skip = skip_button.call()

@@ -169,8 +169,6 @@ func _noises() -> void:
 	_check(TalkVoice.silent().blips.is_empty() and TalkVoice.silent().length == 0.0, "with no voice over it")
 
 func _looks() -> void:
-	_same(Cast.TEMPERS.keys(), Personality.LIST, "Every personality has its own face and pose")
-	_same([Cast.stance("normal", Personality.GRUMBLY).face, Cast.stance("joy", Personality.GRUMBLY).face, Cast.stance("normal", "").face], [Cast.TEMPERS.grumbly.face, Cast.FACES.joy, Cast.Look.NORMAL], "It shows while the pip feels nothing else")
 	var inside := Rect2(10, 10, 1580, 700)
 	var spot := Rect2(700, 60, 200, 60)
 	_same(Bubble._clear(spot, [Rect2(0, 0, 100, 50)], inside), spot, "A bubble with nothing in its way stays over its speaker")

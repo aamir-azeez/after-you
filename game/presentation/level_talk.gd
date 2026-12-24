@@ -314,8 +314,14 @@ func _say(line: Dictionary) -> void:
 	for next: Dictionary in _spoken([line], false):
 		for each: Dictionary in [next] + next.get("then", []):
 			line_due.emit(each)
-			bubbles.add(who(str(each.speaker)), TalkCues.words(each, checked_name()), str(each.get("mood", "normal")), str(line.get("talk", "")), str(each.get("cue", "")))
+			bubbles.add(who(str(each.speaker)), TalkCues.words(each, checked_name()), str(each.get("mood", "normal")), str(line.get("talk", "")), str(each.get("cue", "")), _listeners(each))
 	_show_bubbles()
+
+## Who else a line moves, by the figure: {id: feeling}.
+func _listeners(line: Dictionary) -> Dictionary:
+	var found := {}
+	for speaker: String in line.get("listeners", {}): found[who(speaker)] = str(line.listeners[speaker])
+	return found
 
 func _show_bubbles() -> void:
 	bubbles.world = host.world
@@ -438,19 +444,20 @@ func _line_up(line: Dictionary, _replies: Array) -> void:
 		shown = line.duplicate()
 		shown.place = "panel"
 	view.say(shown, id, text, side, func() -> Variant: return EndReactions.point_above(host.world.get_viewport().get_camera_3d(), figure(id), view, _tall(id)))
-	_act(id, mood, float(TalkVoice.plan(Cast.voices(id)[0], text, mood, _sounds).length) if not line.has("cue") else 0.0)
+	var seconds := float(TalkVoice.plan(Cast.voices(id)[0], text, mood, _sounds).length) if not line.has("cue") else 0.0
+	_act(id, mood, seconds, true)
+	var listeners := _listeners(line)
+	for each: String in listeners: _act(each, listeners[each], seconds, false)
 
 func _tall(id: String) -> float:
 	var stands := figure(id)
 	return stands.height() * 1.08 if stands != null and stands.has_method("height") else 1.15
 
-## Whoever says a line acts it out in the world too.
-func _act(id: String, mood: String, seconds: float) -> void:
+## Whoever says a line shows how it feels in the world too, and so does whoever it makes jump ("listeners").
+func _act(id: String, mood: String, seconds: float, aloud: bool) -> void:
 	for each: String in (["p0", "p1"] if id == "both" else [id]):
 		var stands := figure(each)
-		if stands == null: continue
-		if stands.has_method("say"): stands.say(mood, seconds)
-		elif Cast.FACES.has(mood) and stands.has_method("show_expression"): stands.show_expression(Cast.face(mood), seconds + 0.8)
+		if stands != null and stands.has_method("feel"): stands.feel(mood, seconds, aloud, bool(host.settings.get("reduced_motion", false)))
 
 ## The pause card is up over the talk; Resume shows the same line again.
 func pause() -> void:

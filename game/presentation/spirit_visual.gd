@@ -16,6 +16,7 @@ const SparkleStar = preload("res://presentation/kit/sparkle_star.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
 const Outfit = preload("res://services/outfit.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
+const Feelings = preload("res://presentation/feelings.gd")
 
 signal stepped
 ## Set before each `stepped`: true when the contact is a hop coming down (play_hop), false for a stride.
@@ -232,6 +233,10 @@ var _carried := false
 const BUMP_DURATION := 0.28
 const BUMP_FACE := 0.5
 var _bump_age := BUMP_DURATION
+## What it feels in a talk (feelings.gd), since when (before 0 it has not noticed yet) and for how long.
+var _feeling := {}
+var _felt := 0.0
+var _feel_stays := 0.0
 ## A teeter at a drop it may not walk off (play_teeter): it tips out over the
 ## edge with a little stretch, rocks side to side with the leaf flailing, then
 ## pulls back and plops steady. TEETER_TIP seconds to tip out, TEETER_LEAN
@@ -396,6 +401,7 @@ func reset_motion() -> void:
 	celebration_age=CELEBRATION_DURATION
 	_celebration_complete=false
 	_bump_age=BUMP_DURATION
+	_feeling={}
 	_teeter_age=TEETER_DURATION
 	end_ride()
 	_clear_reunion_sparkles()
@@ -586,6 +592,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	celebration_age=minf(CELEBRATION_DURATION,celebration_age+delta)
 	_wake_age=minf(SpiritIdle.WAKE_DURATION,_wake_age+delta)
 	_bump_age=minf(BUMP_DURATION,_bump_age+delta)
+	if not _feeling.is_empty(): _advance_feeling(delta)
 	_teeter_age=minf(TEETER_DURATION,_teeter_age+delta)
 	_press_time=_press_time+delta if _press>0.0 else 0.0
 	var landed := false
@@ -787,12 +794,20 @@ func _apply_pose(amount: float) -> void:
 			squash+=_press*PRESS_SQUASH
 			flail+=press_rock*2.4
 	var nod := 0.0
+	var felt_tilt := 0.0
+	if not _feeling.is_empty() and not _reduced_motion:
+		var felt := Feelings.body(_feeling,_felt,_feel_stays)
+		facing.position.y+=felt.hop
+		upper_body.rotation.z+=deg_to_rad(felt.roll)
+		squash+=1.0-felt.sq
+		nod=deg_to_rad(felt.nod)
+		felt_tilt=deg_to_rad(felt.tilt)
 	if not _reduced_motion:
 		squash+=Motion.kick(start_age,START_CROUCH)*0.1-Motion.kick(start_age-START_CROUCH,START_STRETCH)*0.06
 		# Past MOTION_EVENT_END the wobble is far below a pixel: rest is exact.
 		if stop_age<MOTION_EVENT_END:
 			squash+=Motion.settle(stop_age,0.09,2.6,7.0)
-			nod=Motion.settle(stop_age,0.14,2.2,5.5)
+			nod+=Motion.settle(stop_age,0.14,2.2,5.5)
 		squash+=landing_squash()
 	upper_body.scale=Vector3(1.0+squash*0.45,1.0-squash,1.0+squash*0.45)
 	var settle := 0.0
@@ -801,6 +816,7 @@ func _apply_pose(amount: float) -> void:
 		settle=sin(phase*TAU*1.5)*SETTLE_SWING*pow(1.0-phase,2.0)
 	var tilt := (_look.x*0.06+sin(_expression_time*0.91+expression_phase)*0.018*idle)*(1.0-amount*0.65)+settle-sway*0.08
 	if _reduced_motion: tilt=0.0
+	tilt+=felt_tilt
 	var rest := _sample_pose(idle)
 	_eyes_closed=rest.eyes_closed
 	face_art.request(_expression_target(),_reduced_motion or _placing)
@@ -936,6 +952,29 @@ func play_hop(duration: float, contact: float = 0.8) -> void:
 	_hop_contact=clampf(contact,0.3,0.95)
 	_hop_age=0.0
 	_hop_landed=false
+
+## Shows `feeling` (feelings.gd) with a line it says for `seconds`, or with one it only hears (`aloud` false): its face, and
+## a small move of the body that Reduce motion leaves out. Walking on ends the move.
+func feel(feeling: String, seconds: float, aloud: bool, reduced: bool) -> void:
+	var asked := Feelings.entry(feeling)
+	# The next page of the same line goes on with it.
+	if asked==_feeling and _felt>=0.0:
+		_feel_stays=_felt+Feelings.stay(seconds)
+		_show_feeling()
+		return
+	_feeling=asked
+	_feel_stays=Feelings.stay(seconds)
+	_felt=0.0 if aloud or reduced else -Feelings.REACT
+	if _felt>=0.0: _show_feeling()
+
+func _show_feeling() -> void:
+	if _feeling.face!=Look.NORMAL: show_expression(_feeling.face,_feel_stays)
+
+func _advance_feeling(delta: float) -> void:
+	var unseen := _felt<0.0
+	_felt+=delta
+	if unseen and _felt>=0.0: _show_feeling()
+	if _felt>=_feel_stays or motion_blend>0.5: _feeling={}
 
 ## A small bump against a barrier it may not pass (a shut gate, a rope, a
 ## stair's chain): the body jolts back and squashes, and the face starts.

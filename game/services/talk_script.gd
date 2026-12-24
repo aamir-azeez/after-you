@@ -2,8 +2,9 @@ extends RefCounted
 ## The words of a level: one data file per level, content/talk/<level id with _ for ->.json, found by its name (or named by
 ## the descriptor's "talk"), so a level needs no code to have a talk. A file is one level of the story script as it is:
 ##   {"id", "scenes": [{"trigger", "lines": [...]}], "cues": {}, "cast": {}, "sounds": {}}
-##   line      {"speaker", "mood", "place": "panel", "bubble" or "moment", "text": [pages, one tap each]}, or "variants"
-##             {personality: [pages]} for "text"; "text_without_name" beside a text that uses {name}
+##   line      {"speaker", "mood" (presentation/feelings.gd), "place": "panel", "bubble" or "moment", "text": [pages, one tap each]}, or "variants"
+##             {personality: [pages]} for "text"; "text_without_name" beside a text that uses {name}; "listeners" {speaker: feeling} for
+##             who only hears it and shows it (they jump when it is shouted)
 ##             "cue": a sound of services/sound_cues.gd played for the line in place of a voice; a text written "*CRUNCH*" is one
 ##   choice    {"choice": "orange" or "blue", "options": [{"text" or "variants": one string each, "leads_to": [lines]}]}
 ##   picture   {"picture": what the art shows here}: never drawn as words (level_talk.gd picture_due)

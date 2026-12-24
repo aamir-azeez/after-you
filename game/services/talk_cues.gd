@@ -76,7 +76,7 @@ static func pages(lines: Array) -> Array:
 			part.text = str(texts[index])
 			if plain is Array: part.text_without_name = str(plain[index]) if index < plain.size() else ""
 			if index > 0:
-				for key: String in ["hook", "needs_answer"]: part.erase(key)
+				for key: String in ["hook", "needs_answer", "listeners"]: part.erase(key)
 				part.id = "%s.%d" % [line.get("id", ""), index + 1]
 				part.page_of = line.get("id", "")
 			parts.append(part)

@@ -51,6 +51,10 @@ const PEEKABOO := &"peekaboo"
 const YAY := &"yay"
 const STARRY := &"starry"
 const FLOWER := &"flower"
+## Two of the feelings a talk shows (presentation/feelings.gd): cross with red cheeks, softer than Angry, and wide with the
+## pupils down to a dot.
+const MAD := &"mad"
+const STARTLED := &"startled"
 ## The resting faces (content/cosmetics/faces.gd slot "rest_face"): worn like a
 ## hat, each stands in for NORMAL on the pip that wears it (SpiritFace rest).
 ## Classic, the face every pip has, is NORMAL itself. Each id is its item id.
@@ -64,7 +68,7 @@ const REST_FACES: Array[StringName] = [REST_BUTTON, REST_BEAN, REST_ROUND, REST_
 ## The faces that move: eye_at() changes them on the face's own clock.
 const ANIMATED: Array[StringName] = [GIGGLE, CURIOUS, NERVOUS, DROWSY, GASP, PEEKABOO, YAY, STARRY, FLOWER]
 const EXPRESSIONS: Array[StringName] = [NORMAL, HAPPY, ANNOYED, SAD, ANGRY, SURPRISED, SLEEPY, SQUEEZE, KNOCKED_OUT, JOY, PROUD, WINK, WOW, CRYING, DIZZY,
-	AWW, SHY, HUH, PLEASE, TOUCHED, LUCKY, GIGGLE, CURIOUS, NERVOUS, DROWSY, GASP, PEEKABOO, YAY, STARRY, FLOWER,
+	AWW, SHY, HUH, PLEASE, TOUCHED, LUCKY, GIGGLE, CURIOUS, NERVOUS, DROWSY, GASP, PEEKABOO, YAY, STARRY, FLOWER, MAD, STARTLED,
 	REST_BUTTON, REST_BEAN, REST_ROUND, REST_WIDE, REST_SPROUT]
 ## The expressions that never blink: those drawn as dark strokes only, with no
 ## cream, and those that hold an eye shut (Wink, Smitten).
@@ -249,6 +253,22 @@ static func eye(expression: StringName, index: int) -> Dictionary:
 			e.pupil = Vector4(0.068, 0.070, p.x, p.y)
 			e.pupil_wave = Vector4(0.02, 0.015, 0, 0)
 			e.pupil_phase = calm_phase
+		MAD:
+			# Angry's slope, gentler, over big round pupils, with Joy's cheeks puffed out.
+			var slope := 0.50
+			var length := sqrt(slope * slope + 1.0)
+			e.outer = Vector4(0.092, 0.094, 0, -0.004)
+			e.cut = Vector4(-slope * side / length, 1.0 / length, 0.034 / length, 0)
+			var p: Vector2 = at.call(-0.006, 0.0)
+			e.pupil = Vector4(0.070, 0.074, p.x, p.y)
+			e.pupil_wave = Vector4(0.02, 0.015, 0, 0)
+			e.pupil_phase = calm_phase
+			var cheek: Vector2 = at.call(0.056, -0.108)
+			e.blush = Vector4(0.056, 0.038, cheek.x, cheek.y)
+		STARTLED:
+			# Surprised, wider, with next to no pupil left.
+			e.outer = Vector4(0.114, 0.124, 0, 0.008)
+			e.pupil = Vector4(0.017, 0.019, 0, 0.004)
 		SAD:
 			# Round cream eyes, strongly blobby pupils, and one tear lobe: the
 			# viewer's right eye only, at its lower outer corner.

@@ -3,13 +3,12 @@ extends Node3D
 ## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
 ## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"); a new model is a new file there and nothing else. Its
 ## face suits the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns
-## to the pip near it and acts out what it says (say()); the words are presentation/level_talk.gd's.
+## to the pip near it and shows a feeling as it speaks or listens (feel()); the words are presentation/level_talk.gd's.
 const SpiritFace = preload("res://presentation/spirit_face.gd")
 const Look = preload("res://presentation/spirit_look.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const Feelings = preload("res://presentation/feelings.gd")
 const FOLDER := "res://assets/characters/"
-## How a talk file's mood is acted: the clip, when it is not the mood's own name.
-const CLIPS := {"normal": "talk", "": "talk"}
 ## The model's eye names the pips' face has no shape for.
 const EYES := {"thinking": Look.HUH, "thinkingside": Look.HUH}
 ## It turns to a pip this near (m), at most this far round from the way it faces (radians).
@@ -25,12 +24,18 @@ const STEEP_FULL := 51.0
 
 var _meta: Dictionary = {}
 var _player: AnimationPlayer
+var _body: Node3D
+var _parts := {}
 var _face: RefCounted
 var _eyes: Array[Node3D] = []
 var _clip := ""
 var _age := 0.0
 ## Seconds it still talks for.
 var _talking := 0.0
+## What it feels (presentation/feelings.gd), for how long yet and since when; before 0 it has not noticed yet.
+var _feeling := {}
+var _felt := 0.0
+var _stays := 0.0
 var _yaw := 0.0
 var _posed := false
 var _steep := 0.0
@@ -52,6 +57,8 @@ func setup(id: String, yaw: float) -> void:
 	set_meta("talk_color", str(_meta.head_color))
 	var body: Node3D = (load(path(id)) as PackedScene).instantiate()
 	add_child(body)
+	_body = body
+	_parts = Feelings.parts(body)
 	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	_face = SpiritFace.new(Color(str(_meta.head_color)))
@@ -62,17 +69,32 @@ func setup(id: String, yaw: float) -> void:
 	_play("idle")
 	advance(0.0, PackedVector3Array(), true)
 
-## Acts out a line said for `seconds` in `mood` (a talk file's).
-func say(mood: String, seconds: float) -> void:
-	_talking = seconds
-	var clip: String = CLIPS.get(mood, mood)
-	_play(clip if _meta.clips.has(clip) else "talk")
+## Shows `feeling` (presentation/feelings.gd) with a line it says for `seconds`, or with one it only hears (`aloud` false):
+## the model's own clip for it when it has one, else its face and a move of the body.
+func feel(feeling: String, seconds: float, aloud: bool, _reduced: bool = false) -> void:
+	_talking = seconds if aloud else 0.0
+	var asked := Feelings.entry(feeling)
+	var clip := str(asked.get("clip", ""))
+	var own: bool = _meta.clips.has(clip) and (aloud or clip != "talk")
+	if own or aloud: _play(clip if own else "talk")
+	if own: _calm()
+	elif asked == _feeling and _felt >= 0.0: _stays = _felt + Feelings.stay(seconds)
+	else:
+		_feeling = asked
+		_felt = 0.0 if aloud else -Feelings.REACT
+		_stays = Feelings.stay(seconds)
+
+func _calm() -> void:
+	if _feeling.is_empty(): return
+	_feeling = {}
+	_body.transform = Transform3D.IDENTITY
 
 ## Walks (or runs, when it has a clip for it and `speed` asks) from where it stands to `point`, then stands there.
 func walk_to(point: Vector3, speed: float = WALK) -> void:
 	_to = point
 	_speed = speed
 	_talking = 0.0
+	_calm()
 	_play("run" if speed > WALK * 1.5 and _meta.clips.has("run") else "walk")
 
 func walking() -> bool:
@@ -98,21 +120,26 @@ func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
 	if walking(): _step(delta)
 	_talking = maxf(0.0, _talking - delta)
 	_age += delta
+	_felt += delta
+	if _felt >= _stays: _calm()
 	var info: Dictionary = _meta.clips[_clip]
 	if _age >= float(info.length) and not bool(info.loop): _play("talk" if _talking > 0.0 else "idle")
 	elif _talking <= 0.0 and _clip != "idle" and bool(info.loop) and not walking(): _play("idle")
 	info = _meta.clips[_clip]
 	if not reduced or not _posed: _player.advance(0.0 if reduced else delta)
 	_posed = true
+	if not reduced and not _feeling.is_empty(): Feelings.lay(_body, _parts, Feelings.body(_feeling, _felt, _stays))
 	var at := fmod(_age, float(info.length))
 	var eyes := "normal"
 	for change: Array in info.eyes:
 		if float(change[0]) <= at + 0.001: eyes = str(change[1])
-	_face.request(EYES.get(eyes, StringName(eyes)), reduced)
+	var face: StringName = EYES.get(eyes, StringName(eyes))
+	if _felt > 0.0 and not _feeling.is_empty() and _feeling.face != Look.NORMAL: face = _feeling.face
+	_face.request(face, reduced)
 	_face.advance(delta, reduced)
 	var lid := 1.0
 	for blink: float in info.blinks:
-		if not reduced and at >= blink and at < blink + 0.13: lid = 0.06 if absf(at - blink - 0.065) < 0.033 else 0.5
+		if not reduced and at >= blink and at < blink + 0.13 and Look.is_open(_face.shown): lid = 0.06 if absf(at - blink - 0.065) < 0.033 else 0.5
 	for eye: Node3D in _eyes: eye.scale.y = lid * _face.openness()
 	_face.place_eyes(_eyes, Vector2.ZERO)
 	var turn := _yaw
