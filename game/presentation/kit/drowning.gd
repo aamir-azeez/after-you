@@ -463,7 +463,7 @@ func _rise() -> void:
 func _surface_of(route_id: String, drowning: String) -> float:
 	var waters: RefCounted = _world.waters
 	var rect: Array = [0, 0, 0, 0]
-	for route: Dictionary in _world.chapter_definition.get("bridges", []) + _world.chapter_definition.get("stairs", []):
+	for route: Dictionary in _world.chapter_definition.get("bridges", []) + _world.chapter_definition.get("stairs", []) + _world.chapter_definition.get("islands", []):
 		if str(route.id) == route_id: rect = route.rect_cm
 	var body: Node3D = waters.bodies.get(waters.body_of(rect))
 	if not is_instance_valid(body): body = waters.bodies.get(waters.first_body())

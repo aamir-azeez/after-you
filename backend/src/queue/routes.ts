@@ -15,7 +15,9 @@ import { energyOn, looksOn } from "../pollen/features";
 import type { EnergyView } from "../pollen/energy";
 import type { PollenMember } from "../pollen/turn-facts";
 import type { LiveHint } from "../live";
-import type { ChapterAdapter } from "../v2/chapter-types";
+import { BONKS, type ChapterAdapter } from "../v2/chapter-types";
+import { matchedRules } from "../v2/matched-rules";
+import { joinNeeds } from "../v2/open-turns";
 import { onceMore, withEnergy } from "../duels/energy-charge";
 import { shownName } from "../display-names";
 import { addPublicRefs, joiners, publicDuelsOn, type Seated } from "../duels/public-routes";
@@ -380,7 +382,7 @@ async function makeDuel(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   const labels = ids.map((_, index) => shownName(facts.names[index]));
   const parties = proposal.entries.filter(entry => entry.players.length === 2).map(entry => knownKey(entry.players[0], entry.players[1]));
   const friends = ids.flatMap((a, i) => ids.slice(i + 1).filter(b => facts.friends(a, b)).map(b => knownKey(a, b)));
-  const duel: Duel = newPublicDuel({ duel_id: duelId, board: proposal.board, chapter: { ...adapter.key }, steps: adapter.stages.length, players: ids, labels,
+  const duel: Duel = newPublicDuel({ duel_id: duelId, board: proposal.board, chapter: { ...adapter.key }, simulation_version: matchedRules(env, adapter), steps: adapter.stages.length, players: ids, labels,
     looks: looksOn(env) ? seated.map(row => row.party.look) : undefined, known: [...parties, ...friends] }, now);
   // A retried claim finds the duel its first try made (the board answers the one it holds).
   const made = await duelsAt(env, proposal.board).create(duel);
@@ -403,12 +405,16 @@ async function makeRoom(env: Env, proposal: QueueProposal, adapter: ChapterAdapt
   const guestLink = await reserveWithinRoomLimit(env, guest, settled => guestPlayer.addRoom({ room_id: roomId, invite_code: "", host: false, api_version: 2 }, settled), settleFromRoomIndex, waitUntil);
   if (!guestLink.ok) return capped(guest, guestLink.code);
   // Keyed by the match, so a retried claim reserves the same room again.
-  const intent = await reserveWithinRoomLimit(env, host, settled => hostPlayer.reserveChapterRoom(`queue-${proposal.match_id}`, { room_id: roomId, invite_code: proposal.invite, host: true, api_version: 2 }, { ...adapter.key }, undefined, settled), settleFromRoomIndex, waitUntil);
+  const reserve = (rules?: number) => reserveWithinRoomLimit(env, host, settled => hostPlayer.reserveChapterRoom(`queue-${proposal.match_id}`, { room_id: roomId, invite_code: proposal.invite, host: true, api_version: 2 }, { ...adapter.key }, rules, settled), settleFromRoomIndex, waitUntil);
+  const rules = matchedRules(env, adapter);
+  let intent = await reserve(rules);
+  // The minimum app version moved between two tries of this claim: the room keeps the rules its first try picked.
+  if (!intent.ok && intent.code === "idempotency_simulation_mismatch") intent = await reserve(rules === undefined ? BONKS[adapter.simulation_version] : undefined);
   if (!intent.ok) { await guestPlayer.removeRoom(roomId, 2); return capped(host, intent.code); }
   const room = env.ROOMS_V2.getByName(roomId);
   const made = await room.initialize(roomId, host, proposal.invite, intent.value.chapter, intent.value.simulation_version, undefined, nameFor(0), undefined, undefined, undefined, false, proposal.masks, { known });
-  // The guest picked this level from the ones their app plays, so they play the rules it pins and meet its join marker.
-  const joined = made.ok ? await room.join(guest, proposal.invite, [intent.value.simulation_version ?? adapter.simulation_version, ...(adapter.join_marker === undefined ? [] : [adapter.join_marker])], false, nameFor(1)) : made;
+  // The guest picked this level from the ones their app plays, so they meet what a join asks for.
+  const joined = made.ok ? await room.join(guest, proposal.invite, joinNeeds(adapter, intent.value.simulation_version), false, nameFor(1)) : made;
   if (!joined.ok) {
     if (made.ok) await room.eraseForPlayer(host);
     await Promise.all([hostPlayer.removeRoom(roomId, 2), guestPlayer.removeRoom(roomId, 2)]);

@@ -13,7 +13,8 @@ extends RefCounted
 ##   "initial":      [catalog script, true if its initial_checkpoint() takes the definition]
 ##   "rules":        supported rules versions
 ##   "pinned_rules": true if a definition may pin later rules instead
-##                   (the simulation's pinned_rules(definition) > 0 means [pinned])
+##                   (the simulation's pinned_rules(definition) > 0 means the rules
+##                   it may play under, core/physical/open_controls.gd played)
 ##   "checkpoint_field": where a checkpoint's proof keeps the previous checkpoint
 ##   "stage_hud":    where in-play stage titles and hints come from:
 ##                   "authored" = the definition's stage, "stage_copy" = the

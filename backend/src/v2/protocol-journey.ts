@@ -1,7 +1,7 @@
 import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object } from "../protocol";
 import { boundedValue, exact } from "./protocol-bounds";
 import { checkRoutesAndLevers, openPhysicalRecording, type TurnLimits } from "./protocol-physical-recording";
-import { openTurns, piecesRules, tideRules as tideRulesVersion, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
+import { openTurns, piecesRules, playedRules, tideRules as tideRulesVersion, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
 import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, letGoJoin, openAccepted, openStageEnds, openTurnsProblem } from "./open-turns";
 import { checkItemDefinition, checkItems, declaresItems, isItemTerm, itemHolds, type ItemDefinition } from "./protocol-items";
 import { lightSignals, type LightStage } from "./light-pieces";
@@ -96,7 +96,7 @@ export function journeyAdapter(definition: Definition, initial: ChapterCheckpoin
   checkItemDefinition(definition as unknown as ItemDefinition);
   const withItems = declaresItems(definition);
   // Every journey chapter plays open turns (18 to 20, open-turns.ts): a stage takes turns until its goal holds; their bounds and parser are every family's (openPhysicalRecording).
-  const pinned = definition.simulation_version, supported: readonly number[] = [pinned];
+  const pinned = definition.simulation_version, supported = playedRules(pinned);
   if (!openTurns(pinned)) throw new Error("journey chapters play open turns");
   // Tide rules (13 and 19) latch no route: a player may end a stage on a stub only while one of this stage's gates for it holds on the end state.
   const tideRules = tideRulesVersion(pinned);

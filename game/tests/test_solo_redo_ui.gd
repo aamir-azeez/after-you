@@ -8,6 +8,7 @@ extends SceneTree
 ## chapter goes back to its first stage. Pause and review match the room's
 ## cards. Narrow screens keep the centred card. Online rooms, replay-only
 ## screens, hard runs and a chapter without access get none of it.
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Preview = preload("res://relay_preview.gd")
 const EndingFlow = preload("res://presentation/ending_flow.gd")
 const Journey = preload("res://services/relay_journey.gd")
