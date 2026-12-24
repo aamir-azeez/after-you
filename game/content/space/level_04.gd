@@ -94,7 +94,7 @@ const ROUTE := {
 	"hop-off": {"turns": [
 		[["walk", [1320, -240]], ["wait", 60], ["walk", [1420, -260]], ["wait", 150], ["walk", [1320, -240]], ["wait", 100], ["walk", [1420, -260]], ["wait", 230], ["walk", [1320, -240]], ["wait", 10]],
 		[["walk", [1250, -225]], ["walk", [1250, -120]], ["until_x", 2140], ["jump", [2180, -300], "signal-box"], ["walk", [2435, -290]], ["tap"], ["walk", [2300, -225]], ["until_deck", "flat", 1000], ["until_deck", "coach", 1800], ["walk", [2300, -120]], ["until_deck", "flat", 2620], ["wait", 10], ["jump", [3150, -300], "quay-two"],
-			["walk", [3420, -240]], ["until_deck", "flat", 725], ["wait", 45], ["walk", [3510, -260]], ["wait", 210], ["walk", [3115, -440]], ["wait", 10]],
+			["walk", [3420, -240]], ["until_deck", "flat", 725], ["wait", 45], ["walk", [3510, -260]], ["wait", 300], ["walk", [3115, -440]], ["wait", 10]],
 		[["walk", [1250, -225]], ["until_deck", "flat", 740], ["wait", 10], ["walk", [1250, -120]], ["until_deck", "flat", 2620], ["wait", 10], ["jump", [3150, -300], "quay-two"], ["walk", [3168, -440]], ["wait", 60]],
 	]},
 	"the-mail": {"turns": [
@@ -116,7 +116,7 @@ const ON_RING := [{"kind": "04_bags", "at": [4280, 270], "surface": "low-quay"},
 	{"kind": "04_bags", "at": [4620, -510], "surface": "ring-post", "color": "7fa3b8"}, {"kind": "04_cone", "at": [5240, -500], "surface": "ring-post"}]
 
 static var DATA := Kit.dressing({
-	"look": "aurora", "ground": {"*": "moon_dock", "platform": "hall_tile", "low-quay": "hall_tile"}, "goal": "04_scale",
+	"look": "aurora", "keep_line": [-40, -55], "ground": {"*": "moon_dock", "platform": "hall_tile", "low-quay": "hall_tile"}, "goal": "04_scale",
 	"props": {"all-aboard": ON_PLATFORM + ON_QUAY_ONE, "hop-off": ON_QUAY_ONE + ON_BOX + ON_QUAY_TWO, "the-mail": ON_QUAY_TWO + ON_RING},
 	"space": {"drift": [
 		{"props": [{"kind": "04_track", "at": [0, 0]}], "at": [26.4, -0.55, -1.2], "bob": 0.0, "turn": 0.0, "tilt": 0.0},

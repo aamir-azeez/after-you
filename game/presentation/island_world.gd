@@ -1697,11 +1697,52 @@ func _present_follow(state: Dictionary, immediate: bool) -> void:
 	_completion_view = bool(state.get("complete", false))
 	if immediate and _uses_scrolling_camera(): _snap_follow()
 
+## Where a throw from here would land (this world's space, m), while Throw shows; else null (journey_world.present).
+var throw_view: Variant = null
+## The part of the view, in view heights from its middle, a kept point stays in: clear of the title, the stick and the
+## buttons; and of its width, from the middle to each side.
+const KEEP_ABOVE := 0.34
+const KEEP_BELOW := 0.2
+const KEEP_ACROSS := 0.4
+
+## What the follow camera holds on screen with its pip: a throw's target, and the line the level's dressing keeps
+## ("keep_line": [z, height] cm, such as a track under the floors) beside the pip.
+func _kept_points() -> Array[Vector3]:
+	var found: Array[Vector3] = []
+	if throw_view is Vector3: found.append(throw_view)
+	var line: Array = dressing.get("keep_line", [])
+	if not line.is_empty(): found.append(Vector3(actors[_camera_slot(_active_player)].position.x, float(line[1]) / 100.0, float(line[0]) / 100.0))
+	return found
+
+## The follow camera's [centre, size]: over its pip as ever, moved and pulled back only as far as its kept points need.
+func _follow_frame() -> Array:
+	var center := _camera_center()
+	var size := _scroll_done_size() if _completion_view else _scroll_size()
+	var points := _kept_points()
+	if _completion_view or points.is_empty(): return [center, size]
+	points.append(actors[_camera_slot(_active_player)].position)
+	var looking := Basis.looking_at(-camera_from())
+	var low := Vector2(INF, INF)
+	var high := -low
+	for point: Vector3 in points:
+		var away := point - center
+		var seen := Vector2(away.dot(looking.x), away.dot(looking.y))
+		low = low.min(seen)
+		high = high.max(seen)
+	var screen := get_viewport().get_visible_rect().size
+	var across := KEEP_ACROSS * maxf(screen.x / maxf(screen.y, 1.0), 1.0)
+	size = maxf(size, maxf((high.y - low.y) / (KEEP_ABOVE + KEEP_BELOW), (high.x - low.x) / (across * 2.0)))
+	var move := Vector2(clampf(0.0, high.x - across * size, low.x + across * size), clampf(0.0, high.y - KEEP_ABOVE * size, low.y + KEEP_BELOW * size))
+	return [center + looking.x * move.x + looking.y * move.y, size]
+
 ## Puts the follow camera on its spirit at once (an immediate present), so a
 ## kept world and one built again show the same.
 func _snap_follow() -> void:
-	if actors.has(_active_player): _follow_center = _camera_center()
-	_follow_size = _scroll_done_size() if _completion_view else _scroll_size()
+	if actors.has(_active_player):
+		var frame := _follow_frame()
+		_follow_center = frame[0]
+		_follow_size = frame[1]
+	else: _follow_size = _scroll_done_size() if _completion_view else _scroll_size()
 	_apply_follow_limits()
 	_frame_camera()
 
@@ -1709,8 +1750,9 @@ func _snap_follow() -> void:
 ## snapshot delivery and pinch zoom never feed back into it.
 func _ease_follow(delta: float, rate: float = FOLLOW_RATE) -> void:
 	var weight := 1.0 if reduced_motion else 1.0 - exp(-rate * maxf(delta, 0.0))
-	if actors.has(_active_player): _follow_center = _follow_center.lerp(_camera_center(), weight)
-	_follow_size = lerpf(_follow_size, _scroll_done_size() if _completion_view else _scroll_size(), weight)
+	var frame := _follow_frame() if actors.has(_active_player) else [_follow_center, _scroll_done_size() if _completion_view else _scroll_size()]
+	_follow_center = _follow_center.lerp(frame[0], weight)
+	_follow_size = lerpf(_follow_size, frame[1], weight)
 
 ## Frames the view: a scrolling world over its follow point (_frame_follow);
 ## the others frame themselves.
