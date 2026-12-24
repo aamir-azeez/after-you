@@ -106,7 +106,7 @@ const ROUTE := {
 	"change-sides": {"turns": [
 		[["walk", [2320, -780]], ["jump", [2435, -800], "crate"], ["wait", 85], ["walk", [2370, -760]], ["jump", [2370, -950], "near-low-low"], ["wait", 5]],
 		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "crate"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-low"], ["jump", [3110, -760], "far-side"], ["walk", [3135, -640]], ["wait", 80], ["walk", [3135, -500]], ["wait", 80], ["walk", [3210, -640]], ["walk", [3170, -800]], ["jump", [3150, -950], "far-low-low"], ["wait", 5]],
-		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["wait", 30], ["walk", [2600, -1140]], ["wait", 80], ["walk", [2920, -1140]], ["wait", 60], ["walk", [2732, -1260]]],
+		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["wait", 90], ["walk", [2600, -1140]], ["wait", 80], ["walk", [2920, -1140]], ["wait", 60], ["walk", [2732, -1260]]],
 		[["until_height", 1076], ["jump", [2870, -900], "far-high-low"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2788, -1260]]],
 	]},
 	# Turn 1 works the poles slowly enough to walk over. Turn 2 carries the cap up and pulls the ropes. Turn 3 walks up.
@@ -121,7 +121,7 @@ const ROUTE := {
 const OTHER := {
 	# A tower of two on the cool box instead of the pole.
 	"the-tail": {"turns": [
-		[["walk", [720, 150]], ["jump", [800, 45], "crate"], ["wait", 70], ["walk", [745, 90]], ["walk", [690, 160]], ["walk", [640, 70]], ["jump", [620, -90], "tail-low"], ["wait", 5]],
+		[["walk", [720, 150]], ["jump", [800, 45], "crate"], ["wait", 95], ["walk", [745, 90]], ["walk", [690, 160]], ["walk", [640, 70]], ["jump", [620, -90], "tail-low"], ["wait", 5]],
 		[["walk", [690, 160]], ["wait", 10], ["jump", [748, 60], "crate"], ["jump", [800, 45], "on:p0"], ["jump", [860, -110], "back"], ["walk", [800, -250]], ["before_end", 0], ["walk", [790, -340]], ["wait", 70], ["walk", [948, -200]]],
 		[["until_height", 180], ["jump", [790, -150], "back"], ["walk", [892, -200]]],
 	]},
