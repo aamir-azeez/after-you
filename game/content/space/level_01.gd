@@ -108,7 +108,7 @@ static var DATA := Kit.dressing({
 			{"kind": "flowers", "at": [520, 130], "surface": "lookout", "size": 0.8},
 			{"kind": "flowers", "at": [690, -235], "surface": "lookout", "size": 0.9},
 			{"kind": "flowers", "at": [960, 125], "surface": "lookout", "size": 0.8},
-			{"kind": "flowers", "at": [1095, -225], "surface": "lookout", "size": 0.9},
+			{"kind": "flowers", "at": [1096, -38], "surface": "lookout", "size": 0.9},
 			{"kind": "flowers", "at": [820, 130], "surface": "lookout", "size": 0.7},
 			{"kind": "tuft", "at": [-830, 440], "surface": "yard"},
 			{"kind": "tuft", "at": [-400, 330], "surface": "yard"},
