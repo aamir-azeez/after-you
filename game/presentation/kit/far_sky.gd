@@ -2,7 +2,7 @@ extends Node3D
 ## The far things of a space sky: a ringed giant, whole moons, little houses and rockets drifting by, and the level's own
 ## landmark seen far off, all behind the world and in front of the sky shader. What stands there is data: the sky's own "far"
 ## list (content/dressing/skies.gd, which says every field), then the dressing's "far":
-##   "far": {"landmark": {...}, "items": [{...}], "leave_out": ["far_balloon"]}
+##   "far": {"landmark": {...}, "items": [{...}], "leave_out": ["far_kite"]}
 ## The landmark is any kit prop or Blender model, drawn from the game's own angle and hazed. "stages" {stage id: {fields}}
 ## changes it stage by stage, so it can grow as the pips come nearer:
 ##   {"kind": "windmill", "at": [0.45, 0.1], "size": 0.35, "haze": 0.4, "stages": {"last-hill": {"size": 0.7, "haze": 0.2}}}

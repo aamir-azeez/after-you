@@ -14,12 +14,12 @@ extends RefCounted
 ## A style added here is offered to every level at once. Nothing here is new
 ## art: every style is a kit/props.gd kind with fixed fields.
 
+const Sets = preload("res://content/space/sets.gd")
+
 const SLOTS := {
 	"lamp": {
 		"lantern": {"kind": "lantern"},
 		"lamp_post": {"kind": "lamp_post"},
-		"moon": {"kind": "moon_lamp"},
-		"star": {"kind": "star_lamp"},
 	},
 	"tree": {
 		"orchard": {"kind": "tree"},
@@ -95,7 +95,6 @@ const SLOTS := {
 		"rock": {"kind": "rock"},
 		"cheese": {"kind": "cheese_rock"},
 		"moon_rock": {"kind": "moon_rock"},
-		"quilts": {"kind": "quilt_basket"},
 	},
 	"landmark": {
 		"cottage": {"kind": "cottage"},
@@ -150,7 +149,7 @@ const SLOTS := {
 	# (services/sound_cues.gd BRIDGE_CUES). A level with water under it
 	# sounds "water" unless a pin says otherwise.
 	"bridge_sound": {"rope": {}, "water": {}},
-	"raft": {"logs": {}, "sofa": {}},
+	"raft": {"logs": {}},
 	"ladder": {"rope": {}},
 	# What lets a pull-up ladder down (kit/pieces/ladder.gd): nothing drawn, or a pressure plate on the
 	# landing at its foot joined to the roller by a cord. Only the look; a pip at the foot does it either way.
@@ -167,7 +166,7 @@ const SLOTS := {
 	# current that carries them (kit/pieces/current.gd).
 	# "material" is what it sounds like taken and put down (services/sound_cues.gd ITEM_SOUNDS; no material
 	# plays ITEM_DEFAULT_SOUND, "sound" names a set of its own instead).
-	"carried_item": {"parcel": {"material": "paper"}, "pipsport": {"material": "paper"}, "raft": {"material": "wood"}, "seed": {"material": "fruit_seed"}, "winch_handle": {"material": "metal"}, "lens": {"material": "glass"}, "pickle_jar": {"material": "glass"}},
+	"carried_item": {"parcel": {"material": "paper"}, "pipsport": {"material": "paper"}, "raft": {"material": "wood"}, "seed": {"material": "fruit_seed"}, "winch_handle": {"material": "metal"}, "lens": {"material": "glass"}},
 	# Where an item rests (kit/pieces/socket.gd item_spot): nothing drawn, a
 	# stone pedestal, a garden planter, the relay nest, a winch a handle fits
 	# or a lens cradle, a ring round a desk (a solid spot a pip sets things on),
@@ -218,7 +217,7 @@ const ROW_FIELDS := ["from", "to", "count", "surface", "y", "vary"]
 const LINE_FIELDS := ["row_every"]
 
 static func has_style(slot: String, style: String) -> bool:
-	return SLOTS.has(slot) and SLOTS[slot].has(style)
+	return SLOTS.has(slot) and (SLOTS[slot].has(style) or Sets.fits(slot, style))
 
 static func style(slot: String, name: String) -> Dictionary:
-	return SLOTS.get(slot, {}).get(name, {})
+	return SLOTS.get(slot, {}).get(name, Sets.row(name).get("item", {}) if slot == "carried_item" else {})
