@@ -90,16 +90,24 @@ func _bodies() -> void:
 func _flown_into() -> void:
 	var floors := [_floor("ground", 0, 1200, 0)]
 	var crates := [_crate("one", 440, 520)]
-	var first := _on(floors, {"p0": _at(200, "ground"), "p1": _at(900, "ground")}, crates)
+	var pips := {"p0": _at(200, "ground"), "p1": _at(480, "ground", 0, 350)}
+	var first := _on(floors, pips, crates)
+	first.idle(200)
 	first.give({"jump": true, "move_x": 0.8})
 	for _tick in range(110): first.give({"move_x": 0.8} if first.me().has("air") else {})
 	var one: Dictionary = first.sim.export_recording()
-	for start: Dictionary in [_at(330, "ground"), _at(420, "ground"), _at(480, "on:one", 60), _at(590, "ground")]:
+	for at: int in [330, 420, 480, 590]:
 		for hops: bool in [false, true]:
 			# The live pip stands (or hops on the spot) where its friend comes by.
-			var play := _on(floors, {"p0": _at(200, "ground"), "p1": start}, crates, [one])
-			for tick in range(112): play.give({"jump": true} if hops and tick % 70 == 5 else {})
-			_check(int(play.friend().x) == int(first.me().x) and str(play.friend().surface_id) == str(first.me().surface_id), "Its replay flies on past a pip at %s: %s, played %s" % [start, play.friend(), first.me()])
+			var play := _on(floors, pips, crates, [one])
+			if at == 480: play.jump(Vector2(X + at, 200))
+			else:
+				play.go(Vector2(X + at, 350))
+				play.go(Vector2(X + at, 200))
+			_check(absi(int(play.me().x) - X - at) < 12 and absi(int(play.me().z) - 200) < 12 and play.sim.tick < 190, "It stands in the way at %d: %s" % [at, play.me()])
+			play.until(190)
+			for tick in range(122): play.give({"jump": true} if hops and tick % 70 == 5 else {})
+			_check(int(play.friend().x) == int(first.me().x) and str(play.friend().surface_id) == str(first.me().surface_id), "Its replay flies on past a pip at %d: %s, played %s" % [at, play.friend(), first.me()])
 			_check(not play.sim.finished and (not LowGravity.abreast(play.sim) or not PipContact.near(play.me(), play.friend(), PipContact.BODY_CM)), "And the live pip is out of its way: %s, %s" % [play.me(), play.friend()])
 
 ## A jump its friend's body stopped goes just as far when it is played back, its friend gone from there.
