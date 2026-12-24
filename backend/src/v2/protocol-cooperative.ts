@@ -2,7 +2,7 @@ import { checkRoutesAndLevers, openPhysicalRecording } from "./protocol-physical
 import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object } from "../protocol";
 import { boundedValue, exact } from "./protocol-bounds";
 import { openTurns, sharedBall, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
-import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, openAccepted, openBallProblem, openStageEnds, openTurnsProblem } from "./open-turns";
+import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, letGoJoin, openAccepted, openBallProblem, openStageEnds, openTurnsProblem } from "./open-turns";
 import highV2Definition from "./high-and-low-v2.json";
 import highV2Initial from "./high-and-low-v2-initial.json";
 import highV3Definition from "./high-and-low-v3.json";
@@ -99,7 +99,7 @@ export function adapter(definition: Definition, initial: ChapterCheckpoint, defi
     }
     return hashed(c);
   }
-  return { key, recording_version: 6, simulation_version: pinned, supported_simulation_versions: supported, premium: definition.premium, require_supported_simulation_on_join: true,
+  return { key, recording_version: 6, simulation_version: pinned, supported_simulation_versions: supported, premium: definition.premium, require_supported_simulation_on_join: true, ...letGoJoin(definition),
     stages: definition.stages, initial: () => structuredClone(initial), recording: opened.recording, checkpoint, accepted: openAccepted,
     limits, max_branches: open.branches, open_turns: open };
 }

@@ -150,7 +150,9 @@ const CHAINS: Chain[] = [
     bundled: bundledHomeLetGo, bundledInitial: bundledHomeInitialLetGo, stages: [[homePathALetGo, homePathBLetGo, homePathCLetGo, flat(homePathEndLetGo)], [homePlaceALetGo, homePlaceBLetGo, homePlaceCLetGo, flat(homePlaceEndLetGo)]] }
 ];
 // Older apps: none of them offers open turns (18 to 21).
-const OLD_CLIENTS = [[2, 4, 5, 6, 7, 8, 9, 10], [2, 4, 5, 6, 7, 8, 9, 10, 11], [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]], NEW_CLIENT = [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21];
+const OLD_CLIENTS = [[2, 4, 5, 6, 7, 8, 9, 10], [2, 4, 5, 6, 7, 8, 9, 10, 11], [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]], NEW_CLIENT = [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19, 20, 21, 22];
+/** The apps before the let go versions (open-turns.ts LET_GO_JOIN): every rules version, but not those levels. */
+const BEFORE_LET_GO = NEW_CLIENT.slice(0, -1);
 const key = () => crypto.randomUUID();
 let requestNo = 0;
 async function call(path: string, method = "GET", account?: Account, body?: unknown, overrides: Record<string, unknown> = {}): Promise<Response> {
@@ -281,7 +283,13 @@ describe("open controls and open turns (rules 18 to 21)", () => {
         const rejected = await call("/v2/rooms/join", "POST", oldGuest, { invite_code: room.invite_code, ...(versions ? { supported_simulation_versions: versions } : {}) }, flags);
         expect(rejected.status, chain.name).toBe(422); expect(await rejected.json()).toMatchObject({ error: { code: "unsupported_simulation_version" } });
       }
-      const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: NEW_CLIENT }, flags);
+      const letsGo = Object.hasOwn(chain.definition as object, "let_go_ticks");
+      expect(letsGo, chain.name).toBe(["high-and-low@3", "conservatory@3", "long-way-home@4"].includes(chain.name));
+      if (letsGo) {
+        const early = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: BEFORE_LET_GO }, flags);
+        expect(early.status, chain.name).toBe(422); expect(await early.json()).toMatchObject({ error: { code: "unsupported_simulation_version" } });
+      }
+      const joined = await call("/v2/rooms/join", "POST", guest, { invite_code: room.invite_code, supported_simulation_versions: letsGo ? NEW_CLIENT : BEFORE_LET_GO }, flags);
       expect(joined.status, chain.name).toBe(200);
       // Each stage: the first turn, a pass, then the first player's closing turn with both at the goal.
       const [[setA, setB, setC, setEnd], [nextA, nextB, nextC, nextEnd]] = chain.stages;

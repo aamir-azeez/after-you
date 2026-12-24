@@ -1073,7 +1073,7 @@ export class RoomV2 extends DurableObject<Env> {
     const unsupported = this.unsupported(state); if (unsupported) return unsupported;
     const selected = chapter(state);
     const requiredVersion = state.simulation_version ?? (selected.require_supported_simulation_on_join ? selected.simulation_version : undefined);
-    if (requiredVersion !== undefined && !supportedVersions?.includes(requiredVersion)) return fail(422, "unsupported_simulation_version");
+    if ([requiredVersion, selected.join_marker].some(needed => needed !== undefined && !supportedVersions?.includes(needed))) return fail(422, "unsupported_simulation_version");
     // A phone that would offer retries never joins a hard room.
     if (!hardClient && this.hard.run(this.ctx.storage)) return fail(409, "hard_mode_client_required");
     if (this.member(state, player)) { recordMemberName(this.ctx.storage, player, name); recordMember(this.ctx.storage, player, pollen); recordMemberLook(this.ctx.storage, player, look); return ok(this.view(state, player)); }

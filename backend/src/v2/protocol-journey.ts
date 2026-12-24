@@ -2,7 +2,7 @@ import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object } from "
 import { boundedValue, exact } from "./protocol-bounds";
 import { checkRoutesAndLevers, openPhysicalRecording, type TurnLimits } from "./protocol-physical-recording";
 import { openTurns, piecesRules, tideRules as tideRulesVersion, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
-import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, openAccepted, openStageEnds, openTurnsProblem } from "./open-turns";
+import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, letGoJoin, openAccepted, openStageEnds, openTurnsProblem } from "./open-turns";
 import { checkItemDefinition, checkItems, declaresItems, isItemTerm, itemHolds, type ItemDefinition } from "./protocol-items";
 import { lightSignals, type LightStage } from "./light-pieces";
 import homeV3Definition from "./long-way-home-v3.json";
@@ -163,7 +163,7 @@ export function journeyAdapter(definition: Definition, initial: ChapterCheckpoin
     need(typeof checkpoint_hash === "string" && HASH_PATTERN.test(checkpoint_hash) && await digest(canonicalJson(body)) === checkpoint_hash, "checkpoint_hash_mismatch");
     return c as ChapterCheckpoint;
   }
-  return { key, recording_version: 7, simulation_version: pinned, supported_simulation_versions: supported, premium: definition.premium, require_supported_simulation_on_join: true,
+  return { key, recording_version: 7, simulation_version: pinned, supported_simulation_versions: supported, premium: definition.premium, require_supported_simulation_on_join: true, ...letGoJoin(definition),
     stages: definition.stages, initial: () => structuredClone(initial), recording: opened.recording, checkpoint, accepted: openAccepted, limits, max_branches: maxBranches, open_turns: openLimits };
 }
 /** Open turns (18): every pad, lever and selector worked by either player. */
