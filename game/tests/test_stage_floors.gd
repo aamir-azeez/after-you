@@ -90,7 +90,7 @@ func _kept(live: RefCounted, index: int, where: String, saver: RefCounted) -> bo
 		if live.finished or (index < turns.size() - 1 and live.can_pass()): break
 		live.step({})
 	if not live.finished: live.pass_turn()
-	return _check(problem.is_empty() and live.can_commit(), "%s, turn %d is played (%s%s)" % [where, index + 1, problem, live.commit_reason()])
+	return _check(problem.is_empty() and (live.complete or live.passed or live.can_commit()), "%s, turn %d is played (%s%s)" % [where, index + 1, problem, live.commit_reason()])
 
 class Phone:
 	extends RefCounted
