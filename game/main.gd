@@ -251,6 +251,8 @@ var mode := "home":
 			replays_flow.cancel_solo_collection_scan()
 		var changed := mode!=value
 		mode=value
+		# Picture mode is Home's alone: every screen Main opens (a pop-up's View, a link, an alert) changes the mode.
+		if changed and value!="home": _close_picture()
 		if changed: ToastSpot.changed()
 		# Home's chosen record plays on Home and in menus by its two switches (services/records.gd).
 		if changed and is_instance_valid(soundscape) and soundscape.has_method("refresh_music"): soundscape.refresh_music()
@@ -616,6 +618,8 @@ func _build_ui() -> void:
 	overlay=Control.new()
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(overlay)
+	# A card over Home keeps the mode, and picture mode closes for it too.
+	ui.child_entered_tree.connect(func(_card: Node) -> void: _close_picture())
 	toast=Toast.new()
 	toast.theme=ui_theme
 	toast.reduced_motion=func() -> bool: return bool(saves.data.settings.get("reduced_motion",false))
@@ -2523,7 +2527,7 @@ func _service_update_gate() -> void:
 ## a Home button, and no walk or pinch on the island in Explore. Online entries
 ## still ask _online_gated, which shows the update screen at once.
 func _home_free_for_card() -> bool:
-	if mode != "home" or application_backgrounded or is_instance_valid(relay_child) or is_instance_valid(_chapter_opening) or friends_flow.is_open() or room_hub_flow.is_open(): return false
+	if mode != "home" or application_backgrounded or _picture_open() or is_instance_valid(relay_child) or is_instance_valid(_chapter_opening) or friends_flow.is_open() or room_hub_flow.is_open(): return false
 	if is_instance_valid(shared_replay_child) or is_instance_valid(photo_transfer_child) or is_instance_valid(safety_screen): return false
 	if is_instance_valid(_whats_new_card) or is_instance_valid(_award_letter) or _top_modal() != null or TouchInput.press_held(overlay): return false
 	return not (is_instance_valid(home_stage_view) and home_stage_view.is_exploring())

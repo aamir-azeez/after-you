@@ -296,6 +296,15 @@ func _home(viewport: SubViewport) -> void:
 	await process_frame
 	var picture: Node = app.picture
 	_check(is_instance_valid(picture) and picture.is_open() and not menu.is_visible_in_tree(), "Picture mode covers nothing of Home with its menu")
+	# The share sheet puts the app away: the card is still there on the way back.
+	_stub(picture, [true])
+	await _shoot(picture)
+	for what: int in [Node.NOTIFICATION_APPLICATION_PAUSED, Node.NOTIFICATION_APPLICATION_RESUMED]:
+		app.notification(what)
+		if is_instance_valid(picture): picture.notification(what)
+		await process_frame
+	_check(app._picture_open() and picture.preview != null, "Home keeps the card through a trip out of the app")
+	await _back(app)
 	await _back(app)
 	_check(app.mode == "home" and menu.is_visible_in_tree() and not app._picture_open(), "Android Back returns Home")
 	_check(_view(app.world) == view and _pips(app.world) == pips, "Home's view and pips are as they were")
