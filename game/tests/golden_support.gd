@@ -18,6 +18,7 @@ extends RefCounted
 ##
 ## Goldens hold no floats: values are rounded to integers (mm, 1/1000, 1/255)
 ## or tagged as "f:<value>" strings, so they match on every platform.
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Index = preload("res://content/chapters/index.gd")

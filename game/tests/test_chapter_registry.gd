@@ -351,8 +351,6 @@ func _local_storage() -> void:
 	var journal := Journey.new(path,null,Registry.FIRST_STEPS)
 	journal.load_data()
 	_check(not journal.read_only and journal.stage_id()=="a-little-lift", "New local file starts its independently versioned engine")
-	# A journey begun before pips bonked keeps its rules, and takes only turns played by them.
-	journal._state.simulation_version = int(_record(0).simulation_version)
 	_check(journal.accept_recording(_record(0)), "Local First Steps accepts real no-seed source")
 	var reopened := Journey.new(path,null,Registry.FIRST_STEPS)
 	reopened.load_data()

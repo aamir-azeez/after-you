@@ -20,6 +20,7 @@ extends SceneTree
 ##   energy perk too at 1600x738, 1280x720 and 1600x720; the monthly card
 ##   as "Your monthly gifts arrived" with both amounts and next month's two,
 ##   today's Pollen card whenever Fruits are off or the instalment brought none.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const Main = preload("res://tests/unlocked_main.gd")
 const PlatformSupport = preload("res://services/platform_support.gd")
 const Purchases = preload("res://services/purchases.gd")
@@ -394,7 +395,7 @@ func _fruit_grant_card(app: Node, kept_grant: RefCounted, fruits: RefCounted, sc
 	card = app.ui.find_child("PollenGrantCard", false, false)
 	texts = card.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text) if card != null else []
 	_check(card != null and PlayerCopy.POLLEN_GRANT_TITLE in texts and "From Full Journey, month 4 of your ladder.\nNext month: 5,500." in texts and card.find_child("PollenGrantFruits", true, false) == null, "An instalment with no Fruits: today's card: " + str(texts))
-	if card != null: app._close_top_modal()
+	if card != null: BackLayers.close_top(app)
 	await process_frame
 	# Fruits off: today's card, unchanged.
 	fruits.note_view(server, owner, {"fruits": {"schema_version": 1.0, "balance": 70.0, "earned": 70.0, "achievements": [], "grant": {"next": 15.0, "top": 24.0, "welcome": 10.0, "welcome_paid": true, "latest": {"amount": 14.0, "welcome": 0.0, "at": float(at + 2000)}}}})
@@ -406,7 +407,7 @@ func _fruit_grant_card(app: Node, kept_grant: RefCounted, fruits: RefCounted, sc
 	card = app.ui.find_child("PollenGrantCard", false, false)
 	texts = card.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text) if card != null else []
 	_check(card != null and PlayerCopy.POLLEN_GRANT_TITLE in texts and not "+14" in texts and card.find_child("FruitMark", true, false) == null, "Fruits off: today's Pollen card: " + str(texts))
-	if card != null: app._close_top_modal()
+	if card != null: BackLayers.close_top(app)
 	await process_frame
 	PollenGrant.use_shared(kept_grant)
 
@@ -472,7 +473,7 @@ func _grant_over_home(app: Node, grant: RefCounted, scope: Dictionary, viewport:
 	# Android Back closes it too, faces and all.
 	var backed: Control = GrantCard.open(app.ui, {"key": "grant:1790000000000:3", "amount": 5000, "next": 5250, "top": 12000, "months": 3}, spirits)
 	await process_frame
-	_check(app._close_top_modal(), "Back closes the card")
+	_check(BackLayers.close_top(app), "Back closes the card")
 	await process_frame
 	_check(not is_instance_valid(backed) and spirits.all(func(actor: Node3D) -> bool: return actor.expression_target() != SpiritLook.JOY), "and the pips stop cheering")
 
@@ -539,7 +540,7 @@ func _wardrobe_paid(app: Node, grant: RefCounted, scope: Dictionary) -> void:
 	var card: Control = app.ui.find_child("PollenGrantCard", false, false)
 	var texts: Array = card.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text) if card != null else []
 	_check(card != null and "+5,000" in texts, "The card shows on Home for the Wardrobe's payment: " + str(texts))
-	if card != null: app._close_top_modal()
+	if card != null: BackLayers.close_top(app)
 	await process_frame
 	app._service_grant_card()
 	await process_frame
@@ -560,7 +561,7 @@ func _wardrobe_paid(app: Node, grant: RefCounted, scope: Dictionary) -> void:
 	await process_frame
 	var bought: Control = app.ui.find_child("PollenGrantCard", false, false)
 	_check(bought != null, "Back on Home it shows")
-	if bought != null: app._close_top_modal()
+	if bought != null: BackLayers.close_top(app)
 	await process_frame
 	app.wardrobe_flow.client = null
 
