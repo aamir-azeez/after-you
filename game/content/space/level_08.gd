@@ -56,7 +56,7 @@ static func source() -> Dictionary:
 		"bridges": [{"id": "step", "rect_cm": [2160, 60, 2280, 160], "from_surface": "wing", "to_surface": "shoulder", "height_cm": STEP}],
 		"stages": [
 			{"id": "catch",
-				"throws": [_throw("near-throw", [530, 210], "moss", 0, "bank-ring", 50), _throw("far-throw", [910, 360], "bank", BANK, "wing-ring", 52)],
+				"throws": [_throw("near-throw", [530, 210], "moss", 0, "bank-ring", 50), _throw("far-throw", [910, 360], "bank", BANK, "wing-ring", 50)],
 				"current_legs": [_back("bank-ring", "found"), _back("wing-ring", "bank-rest")],
 				"blocks": [
 					{"block": "raw", "gates": [{"route_id": "step", "when": {"any": []}}]},
@@ -76,10 +76,10 @@ const ROUTE := {
 		[["walk", [590, 250]], ["jump", [900, 230], "bank"], ["walk", [1080, 210]]],
 		[["walk", [290, 160]], ["tap"], ["walk", [530, 210]], ["tap"], ["walk", [600, 190]], ["jump", [900, 90], "bank"], ["walk", [1230, 20]], ["jump", [1500, -60], "wing"], ["walk", [2030, -185]]],
 		[["until_held"], ["walk", [910, 360]], ["tap"], ["walk", [1230, 100]], ["jump", [1500, 0], "wing"], ["walk", [1800, -80]]],
-		[["until_held"], ["walk", [1860, 40]], ["tap"], ["walk", [1850, -60]]],
+		[["until_held"], ["walk", [1886, 16]], ["tap"], ["walk", [1850, -60]]],
 	]},
 	"over-her-back": {"turns": [
-		[["walk", [1880, 10]], ["tap"], ["walk", [1990, 80]], ["tap"], ["walk", [2134, -60]]],
+		[["walk", [1800, 14]], ["tap"], ["walk", [1990, 80]], ["tap"], ["walk", [2134, -60]]],
 		[["walk", [2040, -110]], ["before_end", 1], ["jump", [2134, -60], "on:p0"], ["wait", 2], ["jump", [2220, -70], "shoulder"], ["walk", [2320, -110]], ["until_held"], ["walk", [2225, -10]], ["tap"], ["walk", [2330, 10]]],
 		[["wait", 200], ["walk", [2130, 110]], ["jump", [2215, 110], "step"], ["wait", 2], ["jump", [2240, 20], "shoulder"], ["walk", [2580, -150]], ["jump", [2800, -200], "back"], ["walk", [3040, -200]], ["jump", [3290, -150], "tail"], ["walk", [3690, 100]]],
 		[["tap"], ["walk", [2580, -150]], ["jump", [2800, -200], "back"], ["walk", [3040, -200]], ["jump", [3290, -150], "tail"], ["walk", [3380, -80]]],

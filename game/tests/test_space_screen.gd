@@ -58,19 +58,13 @@ func _level(key: String) -> void:
 			game.world.present(game.sim.snapshot(), true)
 			for frame: Dictionary in RecordingPrimitives.expand_recording_inputs(turns[number]):
 				if game.sim.finished: break
-				game.world.present(game.sim.step(input_of(frame)))
+				game.world.present(game.sim.step(frame))
 				game.world._process(1.0 / 30.0)
 			game._update_hud(game.sim.snapshot())
 		_check(game.sim.complete, "Its ROUTE ends %s on the screen" % stage_id)
 		_budget(game, stage_id)
 	game.queue_free()
 	await process_frame
-
-## A recorded tick as the input that made it.
-static func input_of(frame: Dictionary) -> Dictionary:
-	var input := {"move_x": float(frame.x) / 100.0, "move_z": float(frame.z) / 100.0, "interact": bool(frame.action)}
-	if frame.has("jump"): input["jump"] = true
-	return input
 
 func _show_stage(game: Node, level: Dictionary, stage_id: String) -> void:
 	for stage: Dictionary in level.stages:

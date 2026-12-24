@@ -28,36 +28,39 @@ static func turn(key: String, stage_id: String = "", turns: Array = [], checkpoi
 	play.sim._reset_trusted(level, stage_id if not stage_id.is_empty() else str(level.stages[0].id), checkpoint, {} if turns.is_empty() else turns.back(), "a" if turns.is_empty() else "b", turns.slice(0, maxi(0, turns.size() - 1)))
 	return play
 
-## Plays `steps`; why one could not be played, or "".
+## Plays `list` on `on`; why a step could not be played, or "".
 static func steps(on: RefCounted, list: Array) -> String:
 	var play: RefCounted = load("res://tests/space/play.gd").new()
 	play.sim = on
+	return play.follow(list)
+
+func follow(list: Array) -> String:
 	for index in range(list.size()):
 		var step: Array = list[index]
-		if on.finished: return ""
+		if sim.finished: return ""
 		var problem := ""
 		match str(step[0]):
 			"walk":
-				if not play.go(_point(step[1])): problem = "stopped"
+				if not go(_point(step[1])): problem = "stopped"
 			"jump":
-				var landed: String = play.jump(_point(step[1]))
+				var landed: String = jump(_point(step[1]))
 				var wanted := str(step[2]) if step.size() > 2 else landed
 				if landed != wanted and not landed.begins_with("on:scenery-%s-" % wanted): problem = "came down on '%s'" % landed
-			"tap": play.press()
-			"wait": play.idle(int(step[1]))
-			"before_end": play.until(int(on._prior.get("duration_ticks", 0)) - int(step[1]))
+			"tap": press()
+			"wait": idle(int(step[1]))
+			"before_end": until(int(sim._prior.get("duration_ticks", 0)) - int(step[1]))
 			"until_height":
 				for _tick in range(900):
-					if int(LowGravity.actual(on, on.active_slot).y) >= int(step[1]) or on.finished: break
-					play.idle(1)
-				if not on.finished and int(LowGravity.actual(on, on.active_slot).y) < int(step[1]): problem = "never got that high"
+					if int(LowGravity.actual(sim, sim.active_slot).y) >= int(step[1]) or sim.finished: break
+					idle(1)
+				if not sim.finished and int(LowGravity.actual(sim, sim.active_slot).y) < int(step[1]): problem = "never got that high"
 			"until_held":
 				for _tick in range(900):
-					if on.holds_item(on.active_slot) or on.finished: break
-					play.idle(1)
-				if not on.finished and not on.holds_item(on.active_slot): problem = "never caught it"
+					if sim.holds_item(sim.active_slot) or sim.finished: break
+					idle(1)
+				if not sim.finished and not sim.holds_item(sim.active_slot): problem = "never caught it"
 			_: problem = "is no step"
-		if not problem.is_empty(): return "step %d %s %s, at %s on '%s'" % [index + 1, JSON.stringify(step), problem, LowGravity.actual(on, on.active_slot), play.me().surface_id]
+		if not problem.is_empty(): return "step %d %s %s, at %s on '%s'" % [index + 1, JSON.stringify(step), problem, LowGravity.actual(sim, sim.active_slot), me().surface_id]
 	return ""
 
 static func _point(at: Array) -> Vector2: return Vector2(float(at[0]), float(at[1]))
