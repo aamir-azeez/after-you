@@ -20,7 +20,7 @@ const STAGES := {
 	"change-sides": {"title": "Crossed Poles", "hint_a": "The poles cross over. Your side holds up the other side.", "hint_b": "Somebody has to go over first."},
 	"the-pearl": {"title": "The Heavy Bit", "hint_a": "No jumping with the cap. Walk across when the canvas is level.", "hint_b": "You could always go up and get the ropes first."},
 }
-const PIECES := {"claw": "pedestal", "cushion": "pedestal", "tail": "canvas", "one": "canvas", "two": "canvas", "three": "canvas", "near-low": "canvas", "near-high": "canvas",
+const PIECES := {"claw": "pedestal", "cushion": "none", "pearl": "05_cap", "tail": "canvas", "one": "canvas", "two": "canvas", "three": "canvas", "near-low": "canvas", "near-high": "canvas",
 	"far-high": "canvas", "far-low": "canvas", "first": "canvas", "second": "canvas", "third": "canvas"}
 ## Up off a friend's head on a cool box: past the first bay of a climb, or over to the far side.
 const BOOSTS := ["back", "shoulder", "neck"]
@@ -105,8 +105,8 @@ const ROUTE := {
 	# Turn 1 is a step on the cool box, then gets on the near bay. Turn 2 goes over its head to the far side, lifts the near
 	# bays and gets on the far one. Turn 3 rides up and lifts the far bays by the ropes. Turn 4 rides those.
 	"change-sides": {"turns": [
-		[["walk", [2320, -780]], ["jump", [2435, -800], "crate"], ["wait", 85], ["walk", [2370, -760]], ["jump", [2370, -950], "near-low-low"], ["wait", 5]],
-		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "crate"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-low"], ["jump", [3110, -760], "far-side"], ["walk", [3135, -640]], ["wait", 80], ["walk", [3135, -500]], ["wait", 80], ["walk", [3210, -640]], ["walk", [3170, -800]], ["jump", [3150, -950], "far-low-low"], ["wait", 5]],
+		[["walk", [2320, -780]], ["jump", [2435, -800], "05_cool_box"], ["wait", 85], ["walk", [2370, -760]], ["jump", [2370, -950], "near-low-low"], ["wait", 5]],
+		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-low"], ["jump", [3110, -760], "far-side"], ["walk", [3135, -640]], ["wait", 80], ["walk", [3135, -500]], ["wait", 80], ["walk", [3210, -640]], ["walk", [3170, -800]], ["jump", [3150, -950], "far-low-low"], ["wait", 5]],
 		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["wait", 90], ["walk", [2600, -1140]], ["wait", 80], ["walk", [2920, -1140]], ["wait", 60], ["walk", [2732, -1260]]],
 		[["until_height", 1076], ["jump", [2870, -900], "far-high-low"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2788, -1260]]],
 	]},
@@ -122,20 +122,20 @@ const ROUTE := {
 const OTHER := {
 	# A tower of two on the cool box instead of the pole.
 	"the-tail": {"turns": [
-		[["walk", [720, 150]], ["jump", [800, 45], "crate"], ["wait", 95], ["walk", [745, 90]], ["walk", [690, 160]], ["walk", [640, 70]], ["jump", [620, -90], "tail-low"], ["wait", 5]],
-		[["walk", [690, 160]], ["wait", 10], ["jump", [748, 60], "crate"], ["jump", [800, 45], "on:p0"], ["jump", [860, -110], "back"], ["walk", [800, -250]], ["before_end", 0], ["walk", [790, -340]], ["wait", 70], ["walk", [948, -200]]],
+		[["walk", [720, 150]], ["jump", [800, 45], "05_cool_box"], ["wait", 95], ["walk", [745, 90]], ["walk", [690, 160]], ["walk", [640, 70]], ["jump", [620, -90], "tail-low"], ["wait", 5]],
+		[["walk", [690, 160]], ["wait", 10], ["jump", [748, 60], "05_cool_box"], ["jump", [800, 45], "on:p0"], ["jump", [860, -110], "back"], ["walk", [800, -250]], ["before_end", 0], ["walk", [790, -340]], ["wait", 70], ["walk", [948, -200]]],
 		[["until_height", 180], ["jump", [790, -150], "back"], ["walk", [892, -200]]],
 	]},
 	# The step first, then only the second and third poles.
 	"the-dance": {"turns": [
-		[["walk", [1000, -330]], ["jump", [1122, -380], "crate"], ["wait", 115], ["walk", [1150, -330]], ["walk", [1250, -250]], ["wait", 50], ["walk", [1550, -250]], ["wait", 65], ["walk", [1200, -200]], ["walk", [980, -300]], ["walk", [980, -390]], ["jump", [950, -530], "one-low"], ["wait", 5]],
-		[["walk", [980, -340]], ["wait", 35], ["jump", [1070, -380], "crate"], ["jump", [1122, -380], "on:p1"], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-up"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1840, -735]], ["before_end", 0], ["walk", [1840, -800]], ["wait", 80], ["walk", [1840, -670]], ["wait", 75], ["walk", [1840, -800]], ["wait", 60], ["walk", [2032, -680]]],
+		[["walk", [1000, -330]], ["jump", [1122, -380], "05_cool_box"], ["wait", 100], ["walk", [1150, -330]], ["walk", [1250, -250]], ["wait", 50], ["walk", [1550, -250]], ["wait", 65], ["walk", [1200, -200]], ["walk", [980, -300]], ["walk", [980, -390]], ["jump", [950, -530], "one-low"], ["wait", 5]],
+		[["walk", [980, -340]], ["wait", 35], ["jump", [1070, -380], "05_cool_box"], ["jump", [1098, -371], "on:p1"], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-up"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1840, -735]], ["before_end", 0], ["walk", [1840, -800]], ["wait", 80], ["walk", [1840, -670]], ["wait", 75], ["walk", [1840, -800]], ["wait", 60], ["walk", [2032, -680]]],
 		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2088, -680]]],
 	]},
 	# Nobody goes down the far side: the near side's own pole lifts the bay the friend stopped on.
 	"change-sides": {"turns": [
-		[["walk", [2320, -780]], ["jump", [2435, -800], "crate"], ["wait", 85], ["walk", [2385, -720]], ["walk", [2385, -500]], ["wait", 110], ["walk", [2310, -640]], ["walk", [2310, -800]], ["jump", [2350, -950], "near-low-low"], ["wait", 5]],
-		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "crate"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-up"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2700, -1120]], ["before_end", 0], ["walk", [2600, -1140]], ["wait", 80], ["walk", [2920, -1140]], ["wait", 60], ["walk", [2788, -1260]]],
+		[["walk", [2320, -780]], ["jump", [2435, -800], "05_cool_box"], ["wait", 85], ["walk", [2385, -720]], ["walk", [2385, -500]], ["wait", 110], ["walk", [2310, -640]], ["walk", [2310, -800]], ["jump", [2350, -950], "near-low-low"], ["wait", 5]],
+		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-up"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2700, -1120]], ["before_end", 0], ["walk", [2600, -1140]], ["wait", 80], ["walk", [2920, -1140]], ["wait", 60], ["walk", [2788, -1260]]],
 		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["walk", [2732, -1260]]],
 	]},
 	# Up with empty hands first; the heavy thing goes up on the reins.
@@ -146,11 +146,29 @@ const OTHER := {
 	]},
 }
 
+static func _cool_box(at: Array, surface: String, turn := 0) -> Dictionary:
+	return {"kind": "05_cool_box", "at": at, "surface": surface, "size": 1.41, "rot": turn}
+
+static func _tent(model: String, size: float, at: Array, haze: float) -> Dictionary:
+	return {"kind": model, "size": size, "at": at, "haze": haze}
+
 static var DATA := Kit.dressing({
-	"look": "lantern_night", "ground": {"*": "moon_dock"},
-	"props": {"*": [
-		{"kind": "crate", "at": [780, 62], "surface": "yard", "size": 2.82},
-		{"kind": "crate", "at": [1100, -360], "surface": "back", "size": 2.82},
-		{"kind": "crate", "at": [2400, -798], "surface": "shoulder", "size": 2.82},
-	]},
+	"look": "golden_sun", "goal": "05_pole_tips", "fireflies": 0,
+	"ground": {"*": "moon_moss", "shoulder": "cheese_rock", "far-side": "cheese_rock", "neck": "moon_dust", "lane": "moon_dust", "head": "moon_dock"},
+	"far": {"leave_out": ["far_kite"], "landmark": {"kind": "05_tent_heap", "at": [-0.3, 0.12], "size": 0.4, "haze": 0.3, "stages": {
+		"the-dance": _tent("05_tent_half", 0.5, [-0.3, 0.12], 0.22), "change-sides": _tent("05_tent_half", 0.6, [-0.3, 0.12], 0.15), "the-pearl": _tent("05_tent", 0.7, [-0.3, 0.12], 0.1)}}},
+	"props": {
+		"the-tail": [_cool_box([780, 62], "yard"),
+			{"kind": "05_sheet", "at": [330, 90], "surface": "yard", "rot": 12},
+			{"kind": "05_chair", "at": [200, 170], "surface": "yard", "rot": 35},
+			{"kind": "05_mallet", "at": [420, 380], "surface": "yard", "rot": 60},
+			{"kind": "05_sheep", "at": [110, 340], "surface": "yard", "rot": 40},
+		],
+		"the-dance": [_cool_box([1100, -360], "back"),
+			{"kind": "05_chair", "at": [740, -110], "surface": "back", "rot": 60}],
+		"change-sides": [_cool_box([2400, -790], "shoulder", 90),
+			{"kind": "05_sheet", "at": [1830, -800], "surface": "shoulder", "rot": 8}],
+		"the-pearl": [{"kind": "05_cap_bag", "at": [2570, -1370], "surface": "neck", "size": 1.2},
+			{"kind": "05_mallet", "at": [4130, -1700], "surface": "head", "rot": 20}, {"kind": "05_mallet", "at": [4130, -1400], "surface": "head", "rot": -20}],
+	},
 })
