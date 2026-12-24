@@ -22,9 +22,11 @@ func _run() -> void:
 	_gaps()
 	_bodies()
 	_flown_into()
+	_along_a_wall()
 	_same_again()
 	_swapped()
 	_no_end_in_the_air()
+	_lower_down()
 	_lifesaved()
 	print("LOW GRAVITY EDGES: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -111,6 +113,85 @@ func _flown_into() -> void:
 			_check(int(play.friend().x) == int(first.me().x) and str(play.friend().surface_id) == str(first.me().surface_id), "Its replay flies on past a pip at %d: %s, played %s" % [at, play.friend(), first.me()])
 			_check(not play.sim.finished and (not LowGravity.abreast(play.sim) or not PipContact.near(play.me(), play.friend(), PipContact.BODY_CM)), "And the live pip is out of its way: %s, %s" % [play.me(), play.friend()])
 
+## Bumped in the air by the live pip while it slides along a wall, the friend's replay still flies exactly as it was played.
+func _along_a_wall() -> void:
+	var floors := [_floor("low", 0, 1200, 0), {"id": "wall", "rect_cm": [X, 300, X + 1200, 400], "height_cm": 300}]
+	var pips := {"p0": _at(420, "low", 0, 280), "p1": _at(800, "low", 0, 280)}
+	var first := _on(floors, pips)
+	first.idle(5)
+	var one: Dictionary = first.sim.export_recording()
+	# Turn 2's pip jumps along the wall, pressed against it all the way.
+	var second := _on(floors, pips, [], [one])
+	second.until(20)
+	var went: Dictionary = {}
+	for tick in range(90):
+		second.give({"jump": true, "move_x": -0.7, "move_z": 0.7} if tick == 0 else {"move_x": -0.7, "move_z": 0.7} if second.me().has("air") else {})
+		went[int(second.sim.tick)] = _place(second.me())
+	var two: Dictionary = second.sim.export_recording()
+	# Turn 3's pip, the one that moves first, jumps at it: early or late, so some bumps fall on a tick the wall stops it too.
+	var both := 0
+	for late in range(12):
+		var third := _on(floors, pips, [], [one, two])
+		_check(third.sim.active_slot == "p0" and str(third.friend().surface_id) == "low", "Turn 3 is the first pip's again")
+		third.until(20 - int(third.sim.handoff_tick) + late)
+		var strayed := ""
+		for tick in range(80 - late):
+			var toward := int(third.friend().get("air", [0, 0, 0, 0])[3])
+			third.give({"jump": true, "move_x": 1.0} if tick == 0 else {"move_x": 1.0})
+			if third.sim._low_bumped and LowGravity.flying(third.friend()) and toward > 0 and int(third.friend().air[3]) == 0: both += 1
+			var at: int = third.sim.handoff_tick + third.sim.tick
+			if strayed.is_empty() and _place(third.friend()) != went[at]: strayed = "at %d %s, played %s" % [at, _place(third.friend()), went[at]]
+		_check(strayed.is_empty(), "Bumped %d ticks after it, the friend flies on as it was played: %s" % [late, strayed])
+	_check(both > 0, "Some bumps come on a tick the wall stops the friend")
+
+static func _place(pip: Dictionary) -> Array:
+	return [int(pip.x), int(pip.height), int(pip.z), str(pip.surface_id)]
+
+## A jump goes down to a lower floor too: refused, and says so, with less time left than that landing takes. A jump that
+## can only come back to its own floor needs no more than that.
+func _lower_down() -> void:
+	var needs := LowGravity.HopPath.SQUAT_TICKS + int(LowGravity.plan(Registry.definition(KEY), {}, []).ticks)
+	var ditch := [_floor("high", 0, 200, 100), _floor("low", 0, 1200, 0)]
+	var pips := {"p0": _at(180, "high", 100), "p1": _at(900, "low")}
+	var free := _on(ditch, pips)
+	free.give({"jump": true, "move_x": 1.0})
+	var takes := 0
+	while free.me().has("air") and takes < 240:
+		free.give({"move_x": 1.0})
+		takes += 1
+	_check(str(free.me().surface_id) == "low" and takes == LowGravity.longest_ticks(_on(ditch, pips).sim, "p0") and takes > needs + 10, "The jump down takes %d ticks, on its own floor %d" % [takes, needs])
+	for left in range(needs, takes + 3):
+		var play := _on(ditch, pips)
+		play.until(int(play.sim.duration_limit()) - left)
+		var late := LowGravity.jump_late(play.sim, "p0")
+		play.give({"jump": true, "move_x": 1.0})
+		_check(late == (left <= takes) and play.me().has("air") != late and ("jump_late:p0" in play.sim.snapshot().events) == late, "With %d ticks left a jump down is %s" % [left, "refused, and says so" if left <= takes else "taken"])
+		for _tick in range(left - 1): play.give({} if late else {"move_x": 1.0})
+		_check(play.sim.finished and play.sim.snapshot().drowned.is_empty() and str(play.me().surface_id) == ("high" if late else "low"), "And with %d the turn ends on the ground: %s" % [left, play.me()])
+	# The lower floor too far away, or only under its own.
+	for floors: Array in [[_floor("high", 0, 1200, 100), _floor("low", 1200, 1500, 0)], [_floor("high", 0, 1200, 100), _floor("low", 100, 1100, 0)]]:
+		var near := _on(floors, {"p0": _at(300, "high", 100), "p1": _at(900, "high", 100)})
+		near.until(int(near.sim.duration_limit()) - needs - 1)
+		near.give({"jump": true, "move_x": 1.0})
+		_check(near.me().has("air"), "A jump with no lower floor to reach is taken")
+		for _tick in range(needs): near.give({"move_x": 1.0})
+		_check(near.sim.finished and near.sim.snapshot().drowned.is_empty() and str(near.me().surface_id) == "high", "And lands in time: %s" % [near.me()])
+	# Turn 2's refused press is refused as turn 3 plays it back, though not because of the clock alone.
+	var first := _on(ditch, {"p0": _at(1100, "low"), "p1": _at(180, "high", 100)})
+	first.idle(5)
+	var one: Dictionary = first.sim.export_recording()
+	var second := _on(ditch, {"p0": _at(1100, "low"), "p1": _at(180, "high", 100)}, [], [one])
+	second.until(int(second.sim.duration_limit()) - needs - 5)
+	second.give({"jump": true})
+	_check(not second.me().has("air"), "Turn 2's press comes too late")
+	second.idle(needs + 4)
+	var third := _on(ditch, {"p0": _at(1100, "low"), "p1": _at(180, "high", 100)}, [], [one, second.sim.export_recording()])
+	var hopped := false
+	while not third.sim.finished and third.sim.tick < third.sim.replay_ticks():
+		third.give({})
+		hopped = hopped or third.friend().has("air")
+	_check(not hopped, "And its replay stays down as well")
+
 ## A jump its friend's body stopped goes just as far when it is played back, its friend gone from there.
 func _same_again() -> void:
 	for away: int in [70, 150, 300, 340, 370]:
@@ -175,7 +256,8 @@ func _no_end_in_the_air() -> void:
 		_check(late.me().has("air") == (left > needs) and ("jump_late:p0" in late.sim.snapshot().events) == (left <= needs), "With %d ticks left a jump is %s" % [left, "taken" if left > needs else "refused, and says so"])
 		late.idle(left)
 		_check(late.sim.finished and late.sim.snapshot().drowned.is_empty() and not late.me().has("air") and late.sim.can_commit(), "And the turn ends on the ground: %s" % [late.me()])
-	var over := _on(floors, {"p0": _at(180, "high", 100), "p1": _at(900, "low")})
+	# Off a floor with nothing around it to come down on.
+	var over := _on([floors[1]], {"p0": _at(180, "high", 100), "p1": _at(60, "high", 100)})
 	over.until(int(over.sim.duration_limit()) - needs - 4)
 	over.jump(Vector2(X + 500, 200))
 	_check(over.sim.finished and over.sim.snapshot().drowned.has("fell") and not over.sim.can_commit(), "A flight the clock ends is a fall: %s" % [over.sim.snapshot().drowned])
