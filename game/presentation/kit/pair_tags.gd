@@ -242,8 +242,7 @@ func skip(control_id: String, gate_id: String = "") -> void:
 ## A tile the world places itself: on a sign it builds (side SIGN, `at` in
 ## `parent`'s space, lying in the parent's x and z), or on a plaque facing the
 ## camera on a post it builds (side POST: `at` its foot and `post` {top, radius}
-## in `parent`'s space). A POST gives its control a letter even when it works
-## no crossing.
+## in `parent`'s space).
 func tag(control_id: String, side: StringName, at: Vector3, parent: Node3D, post: Dictionary = {}) -> void:
 	if side in [SIGN, POST]: _signs.append({"control": control_id, "side": side, "at": at, "parent": parent, "post": post})
 
@@ -270,6 +269,13 @@ static func pairs_of(view: Dictionary, skips: Array = []) -> Array[Dictionary]:
 				found.append(by_control[control])
 			if routes[route_id] not in by_control[control].gates: by_control[control].gates.append(routes[route_id])
 			by_control[control].values[route_id] = _values(gate.get("when", {}), control)
+	# A current's stop is a drawn sluice gate, no crossing: what holds it shut
+	# has a letter too, on the gate's post (tag(), POST).
+	for leg: Dictionary in view.get("current_legs", []):
+		for control: String in predicate_references(leg.get("stop", {})):
+			if not entities.has(control) or by_control.has(control) or skipped(skips, control, ""): continue
+			by_control[control] = {"control": control, "entity": entities[control], "kind": _kind(view, control), "group": groups[control], "prompted": groups[control] in PROMPTED, "gates": [], "values": {}, "index": found.size()}
+			found.append(by_control[control])
 	var lights := _light_inputs(view)
 	for pair: Dictionary in found:
 		# A receiver nothing a pip works lights (a fixed beam) is read at itself.
@@ -377,16 +383,6 @@ static func band_of(index: int) -> int:
 static func colour_of(index: int) -> Color:
 	return PALETTE[index % PALETTE.size()]
 
-## A pair for every control the world posted a plaque for that works no
-## crossing (tag(), POST), lettered after the rest.
-func _add_posted(view: Dictionary) -> void:
-	for sign: Dictionary in _signs:
-		var id := str(sign.control)
-		if sign.side != POST or not _pair(id).is_empty() or skipped(_skips, id, ""): continue
-		var input := input_of(view, id)
-		if input.is_empty(): continue
-		_pairs.append({"control": id, "entity": input.entity, "kind": input.kind, "group": input.group, "prompted": input.group in PROMPTED, "gates": [], "values": {}, "inputs": [{"id": id, "entity": input.entity, "group": input.group}], "index": _pairs.size()})
-
 ## Takes the stage to lay out once everything else on it is built: when it
 ## is first shown (present) or read (placed, states).
 func prepare(view: Dictionary) -> void:
@@ -402,7 +398,6 @@ func _ensure_built() -> void:
 ## world's terrain, now.
 func build(view: Dictionary) -> void:
 	_pairs = pairs_of(view, _skips)
-	_add_posted(view)
 	if _pairs.size() > MAX_PAIRS: push_warning("PairTags: %d pairs on one stage; past %d their tiles share a state and their bands crowd the letter" % [_pairs.size(), MAX_PAIRS])
 	_rows = _layout(view)
 	# One state slot per tile, so each lights for its own gates.
