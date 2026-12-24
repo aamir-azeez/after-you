@@ -12,6 +12,8 @@ extends RefCounted
 ##   "duck"   a mouse in its hole: peeps up and down by "reach" m, and drops out of sight for a while when a pip comes close
 ##   "turn"   looks round by itself by "angle" (radians) about y, and turns that far towards a pip that comes close
 ##   "bob"    rides up and down by "reach" m and leans by "angle"; a pip close by sets it swinging
+##   "skate"  a slippery thing: slides "reach" m off along x away from a pip that comes close, turning as it goes, and drifts back
+##   "raise"  held still, then lifted "reach" m for a while, now and then and for a pip that comes close
 ##   "near"   m: a pip this close sets it off, "again" seconds apart at least (0 or none: it takes no notice)
 ##   "phase"  seconds its clock runs ahead, so two of a kind never move together
 const META := &"lively"
@@ -72,6 +74,11 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 			"bob":
 				var swing := float(how.get("angle", 0.05)) * (sin(clock * float(how.get("rate", 0.9))) + 4.0 * exp(-1.2 * since) * sin(since * 4.0))
 				node.transform = Transform3D(rest.basis * Basis(_axis(str(how.get("axis", "z"))), swing), rest.origin + Vector3(0, float(how.get("reach", 0.05)) * sin(clock * float(how.get("rate", 0.9)) * 0.83 + 1.0), 0))
+			"skate":
+				var off := (1.0 - exp(-5.0 * since)) * (1.0 - smoothstep(2.2, 3.4, since)) if since < 3.4 else 0.0
+				var slid := float(node.get_meta(SIDE, 1.0)) * off
+				node.transform = Transform3D(rest.basis * Basis(Vector3.UP, slid * 4.0), rest.origin + Vector3(slid * float(how.get("reach", 0.7)), 0, 0))
+			"raise": node.transform = Transform3D(rest.basis, rest.origin + Vector3(0, float(how.get("reach", 0.3)) * _raise(clock, since), 0))
 			"drift":
 				var share := fposmod(clock / float(how.period), 1.0)
 				node.position = Vector3(lerpf(float(how.from), float(how.to), share), rest.origin.y + 0.025 * sin(clock * 1.1), rest.origin.z)
@@ -81,6 +88,11 @@ static func advance(nodes: Array[Node3D], time: float, pips: PackedVector3Array)
 static func still(nodes: Array[Node3D]) -> void:
 	for node: Node3D in nodes:
 		if is_instance_valid(node) and node.transform != node.get_meta(REST): node.transform = node.get_meta(REST)
+
+static func _raise(clock: float, since: float) -> float:
+	var now_and_then := fposmod(clock, 9.0)
+	var asked := smoothstep(0.0, 0.25, since) * (1.0 - smoothstep(1.8, 2.3, since))
+	return maxf(asked, smoothstep(0.0, 0.4, now_and_then) * (1.0 - smoothstep(1.4, 1.9, now_and_then)))
 
 static func _axis(axis: String) -> Vector3:
 	return Vector3.RIGHT if axis == "x" else Vector3.UP if axis == "y" else Vector3.BACK

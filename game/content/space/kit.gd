@@ -47,12 +47,18 @@ const SOLIDS := {
 	"sunflower": [[0, 0, 8, 80]],
 	"cogs": [[0, 0, 16, 70]],
 	"star_jar": [[0, 0, 15, 45]],
+	"race_pole": [[0, 0, 6, 150]],
+	"pancake_stack": [[0, 0, 35, 49]],
+	"syrup_jug": [[0, 0, 26, 68]],
+	"flour_sack": [[0, 0, 29, 58]],
+	"race_tortoise": [[0, 0, 31, 43]],
+	"race_snail": [[-5, 0, 18, 44], [24, 0, 9, 44]],
 	"glasshouse": [[0, 0, 52, 34], [0, 0, 40, 54], [0, 0, 24, 66], [0, 0, 10, 70]],
 }
 ## Lines ("from", "to"), as a row of circles: [half the width, top].
-const LINES := {"hedge": [18, 48], "stone_wall": [14, 30], "fence": [5, 37], "star_fence": [5, 40]}
+const LINES := {"hedge": [18, 48], "stone_wall": [14, 30], "fence": [5, 37], "star_fence": [5, 40], "race_rope": [5, 60]}
 ## Walked through, over or under: nothing to stand on.
-const SOFT := ["flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass", "star_flowers", "crater", "moon_hen", "moth", "lantern_string", "paper_plane", "leaf_bough"]
+const SOFT := ["flowers", "tuft", "path", "rug", "fern", "light_pool", "ivy", "shells", "starfish", "rope_coil", "bank", "reeds", "beach_grass", "star_flowers", "crater", "moon_hen", "moth", "lantern_string", "paper_plane", "leaf_bough", "butter_pat", "start_line", "chalk_dash"]
 ## Kinds the space world builds itself (presentation/space_world.gd), listed under "space": {"builds"}.
 const BUILDS := ["rocket", "glasshouse"]
 

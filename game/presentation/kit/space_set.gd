@@ -9,6 +9,7 @@ const Lively = preload("res://presentation/kit/lively.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const BITS := "res://assets/models/space_bits.glb"
+const PancakeRace = preload("res://presentation/kit/pancake_race.gd")
 
 const LAMP := {"color": Color("ffe3a0"), "glow": Color("f2a94e"), "energy": 0.9}
 ## Every slot of the space models (space_bits.glb, space_far.glb) and its usual colour.
@@ -21,7 +22,7 @@ const COLORS := {
 }
 
 ## kind -> "half": half its footprint (x, z) and its height, m at size 1; "parts": [{"part", "at" [x, y, z], "size", "rot", "how"}]
-## (a plain string is a still part at the foot); "tint": the slot "color" paints; "foot": the share of the footprint on the floor.
+## (a plain string is a still part at the foot); "from": a script with a MODEL and COLORS of its own, else BITS; "tint": the slot "color" paints; "foot": the share of the footprint on the floor.
 const KINDS := {
 	"moon_lamp": {"half": Vector3(0.45, 0.18, 1.62), "parts": ["moon_lamp", {"part": "moon_lamp_light"}]},
 	"star_lamp": {"half": Vector3(0.12, 0.12, 0.9), "parts": ["star_lamp", {"part": "star_lamp_light"}]},
@@ -62,9 +63,20 @@ const KINDS := {
 		{"part": "cog_small", "at": [0.42, 0.88, 0], "how": {"move": "spin", "rate": -0.857}}]},
 	"star_jar": {"half": Vector3(0.19, 0.19, 0.6), "parts": ["star_jar", {"part": "star_jar_light"}, {"part": "star_jar_glass", "glass": true}]},
 	"leaf_bough": {"half": Vector3(1.45, 0.35, 0.45), "hangs": 0.65, "tint": "leaf", "parts": ["leaf_bough", {"part": "hung_lantern", "at": [0.62, 0.04, 0.16], "how": {"move": "sway", "angle": 0.09, "rate": 1.2}, "kids": {"Light": {"part": "hung_lantern_light"}}}]},
+	# The pancake race (kit/pancake_race.gd).
+	"race_pole": {"from": PancakeRace, "half": Vector3(0.12, 0.12, 1.55), "tint": "red", "parts": ["race_pole", {"part": "race_pennant", "at": [0.03, 1.34, 0], "how": {"move": "sway", "axis": "y", "angle": 0.24, "rate": 2.3, "near": 0.9, "again": 1.6}}]},
+	"pancake_stack": {"from": PancakeRace, "half": Vector3(0.38, 0.38, 0.57), "parts": ["pancake_stack"]},
+	"butter_pat": {"from": PancakeRace, "half": Vector3(0.13, 0.11, 0.11), "parts": [{"part": "butter_pat", "how": {"move": "skate", "reach": 0.75, "near": 0.42, "again": 3.4}}]},
+	"syrup_jug": {"from": PancakeRace, "half": Vector3(0.34, 0.27, 0.8), "tint": "syrup", "parts": ["syrup_jug"]},
+	"flour_sack": {"from": PancakeRace, "half": Vector3(0.31, 0.31, 0.66), "parts": ["flour_sack"]},
+	"race_tortoise": {"from": PancakeRace, "half": Vector3(0.5, 0.36, 0.5), "tint": "shell", "parts": ["tortoise", {"part": "tortoise_head", "at": [0.3, 0.17, 0], "how": {"move": "sway", "angle": 0.12, "rate": 0.7, "near": 0.9, "again": 3.0}}]},
+	"race_snail": {"from": PancakeRace, "half": Vector3(0.38, 0.16, 0.52), "tint": "snail_shell", "parts": ["snail", {"part": "snail_plate", "at": [0.42, 0.26, 0.04], "how": {"move": "raise", "reach": 0.3, "near": 1.0, "again": 3.0, "cheers": true}}]},
+	"start_line": {"from": PancakeRace, "half": Vector3(1.0, 0.2, 0.0), "parts": ["start_line"]},
+	"chalk_dash": {"from": PancakeRace, "half": Vector3(0.25, 0.05, 0.0), "parts": ["chalk_dash"]},
 }
 ## Drawn along "from" to "to" (cm): "section" [part, its length, m], and "end" the last post.
-const LINES := {"star_fence": {"section": ["star_fence", 0.5], "end": "star_post", "tint": "gold"}}
+const LINES := {"star_fence": {"section": ["star_fence", 0.5], "end": "star_post", "tint": "gold"},
+	"race_rope": {"from": PancakeRace, "section": ["race_rope", 1.0], "end": "race_post", "tint": "red"}}
 
 static func has(kind: String) -> bool:
 	return KINDS.has(kind) or LINES.has(kind)
@@ -82,31 +94,35 @@ static func build(root: Node3D, spec: Dictionary, s: float, lit: bool) -> void:
 	var row: Dictionary = LINES[str(spec.kind)] if line else KINDS[str(spec.kind)]
 	var salt := absf(float(spec.get("at", [0, 0])[0]) * 0.7 + float(spec.get("at", [0, 0])[1]) * 0.31)
 	var colors := COLORS.duplicate()
+	var model := BITS
+	if row.has("from"):
+		model = row.from.MODEL
+		colors.merge(row.from.COLORS, true)
 	if not lit: colors["lamp"] = (LAMP.color as Color).darkened(0.25)
 	if spec.has("color") and row.has("tint"): colors[str(row.tint)] = Color(str(spec.color))
 	for slot: String in spec.get("colors", {}): colors[slot] = Color(str(spec.colors[slot]))
 	if line:
-		_line(root, row, Vector2(spec.from[0], spec.from[1]) / 100.0, Vector2(spec.to[0], spec.to[1]) / 100.0, colors, s)
+		_line(root, row, Vector2(spec.from[0], spec.from[1]) / 100.0, Vector2(spec.to[0], spec.to[1]) / 100.0, colors, s, model)
 		return
 	var parts: Array = row.parts if row.has("parts") else row.variants[posmod(int(spec.get("variant", int(salt))), row.variants.size())]
-	for entry: Variant in parts: _part(root, entry if entry is Dictionary else {"part": entry}, colors, s, salt, spec.has("whole"))
+	for entry: Variant in parts: _part(root, entry if entry is Dictionary else {"part": entry}, colors, s, salt, spec.has("whole"), model)
 
 ## Whole sections from `from` to `to`, each stretched a touch so the last ends on its post.
-static func _line(root: Node3D, row: Dictionary, from: Vector2, to: Vector2, colors: Dictionary, s: float) -> void:
+static func _line(root: Node3D, row: Dictionary, from: Vector2, to: Vector2, colors: Dictionary, s: float, model := BITS) -> void:
 	var step := (to - from).length()
 	var count := maxi(1, roundi(step / (float(row.section[1]) * s)))
 	var stretch := step / count / float(row.section[1])
 	var turn := Basis(Vector3.UP, -(to - from).angle())
 	for index in range(count + 1):
 		var at := from.lerp(to, float(index) / count)
-		var node := Models.still(BITS, str(row.end if index == count else row.section[0]), colors, root)
+		var node := Models.still(model, str(row.end if index == count else row.section[0]), colors, root)
 		node.transform = Transform3D(turn * Basis.from_scale(Vector3(stretch, s, s)), Vector3(at.x, 0, at.y))
 
-static func _part(root: Node3D, entry: Dictionary, colors: Dictionary, s: float, salt: float, own_node := false) -> Node3D:
+static func _part(root: Node3D, entry: Dictionary, colors: Dictionary, s: float, salt: float, own_node := false, model := BITS) -> Node3D:
 	var how: Dictionary = entry.get("how", {})
 	# A part that moves is one painted mesh; one with a glow or under glass keeps its own look, so it stays a still part in a node of its own.
-	var glows := entry.has("glass") or Models.slots(BITS, str(entry.part)).any(func(slot: String) -> bool: return colors[slot] is Dictionary)
-	var node: Node3D = Models.still(BITS, str(entry.part), colors, root) if glows or not (own_node or not how.is_empty()) else Models.moving(BITS, str(entry.part), colors, root)
+	var glows := entry.has("glass") or Models.slots(model, str(entry.part)).any(func(slot: String) -> bool: return colors[slot] is Dictionary)
+	var node: Node3D = Models.still(model, str(entry.part), colors, root) if glows or not (own_node or not how.is_empty()) else Models.moving(model, str(entry.part), colors, root)
 	if entry.has("glass"):
 		for leaf: MeshInstance3D in node.get_children(): leaf.material_override = _glass()
 	var at: Array = entry.get("at", [0, 0, 0])
@@ -115,7 +131,7 @@ static func _part(root: Node3D, entry: Dictionary, colors: Dictionary, s: float,
 	node.rotation.y = deg_to_rad(float(entry.get("rot", 0)))
 	node.scale = Vector3(-k if entry.has("flip") else k, k, k)
 	for name: String in entry.get("kids", {}):
-		var kid: Node3D = _part(node, entry.kids[name], colors, 1.0, salt, true)
+		var kid: Node3D = _part(node, entry.kids[name], colors, 1.0, salt, true, model)
 		kid.name = name
 	if not how.is_empty():
 		var kept := how.duplicate()
