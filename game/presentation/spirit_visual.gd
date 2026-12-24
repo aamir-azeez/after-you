@@ -269,7 +269,7 @@ var _press_face := false
 ## animation for every "got it": a catch, a stamp, an ending (services/ending_scene.gd "hurrah"). A pip has arms only while it
 ## lasts: ARM_FROM to ARM_UP is where a hand goes, from its side to over its head (x is out to its own side, in the body's
 ## space), ARM_SHOULDER where the arm starts. HURRAH_HOPS: when each hop leaves the ground, how long it lasts, how high it goes.
-const HURRAH_SECONDS := 1.6
+const HURRAH_DURATION := 1.6
 const HURRAH_RISE := 0.22
 const HURRAH_LOWER := 0.25
 const HURRAH_HOPS := [[0.08, 0.38, 0.17], [0.56, 0.26, 0.07]]
@@ -281,8 +281,11 @@ const ARM_FROM := Vector3(0.25, 0.2, 0.08)
 const ARM_UP := Vector3(0.43, 0.8, 0.05)
 ## Seconds into it, -1 for none, and its length; _hurrah_set when a scene's clock has set it for this frame (set_hurrah).
 var _hurrah_age := -1.0
-var _hurrah_length := HURRAH_SECONDS
+var _hurrah_length := HURRAH_DURATION
 var _hurrah_set := false
+## What only the hurrah holds (a catch, say), about HURRAH_RADIUS across its middle, and gone after it.
+const HURRAH_RADIUS := 0.13
+var _hurrah_thing: Node3D
 ## Built on the first hurrah only.
 var _arms: Array[MeshInstance3D] = []
 
@@ -418,7 +421,7 @@ func reset_motion() -> void:
 	_celebration_complete=false
 	_bump_age=BUMP_DURATION
 	_teeter_age=TEETER_DURATION
-	_hurrah_age=-1.0
+	_end_hurrah()
 	end_ride()
 	_clear_reunion_sparkles()
 	_clear_reaction()
@@ -612,7 +615,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	_press_time=_press_time+delta if _press>0.0 else 0.0
 	if _hurrah_age>=0.0 and not _hurrah_set:
 		_hurrah_age+=delta
-		if _hurrah_age>=_hurrah_length: _hurrah_age=-1.0
+		if _hurrah_age>=_hurrah_length: _end_hurrah()
 	_hurrah_set=false
 	var landed := false
 	if _hop_age<_hop_duration:
@@ -649,6 +652,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 		land_age=MOTION_EVENT_END
 		_drop=0.0
 		_apply_pose(0.0)
+		_hold_hurrah_thing()
 		# Reduced motion changes the pose, not the player's sound preference.
 		if (contacts>0 and not hop_busy) or landed:
 			step_landed=landed
@@ -669,6 +673,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 		stride_phase=step_phase
 	_advance_expression(delta)
 	_apply_pose(motion_blend)
+	_hold_hurrah_thing()
 	_apply_reunion_sparkles()
 	# A stalled render frame must not release a burst of queued sounds.
 	if (contacts>0 and not hop_busy) or landed:
@@ -1019,20 +1024,42 @@ func set_pressed(amount: float, away: Vector2 = Vector2.ZERO) -> void:
 		_press_face=false
 		if _reaction==Look.SQUEEZE and _reaction_age<_reaction_duration: _reaction_duration=_reaction_age+PRESS_FACE_LINGER
 
-## Holds up what it carries, or both empty hands, for `length` seconds, and is pleased about it. Reduce motion keeps the arms
-## and the face and drops the hops.
-func play_hurrah(length: float = HURRAH_SECONDS) -> void:
-	show_expression(Look.YAY,length)
+## Holds up what it carries, both empty hands, or `thing` (not yet in the tree; the pip's from now on and gone after it), and is
+## pleased about it, with sparkles. Played from an event of the rules ("hurrah:<slot>"), so a replay cheers alike. `reduced`
+## (Reduce motion) keeps the arms, the thing and the face, and drops the hops and the sparkles.
+func play_hurrah(reduced: bool, thing: Node3D = null) -> void:
+	_end_hurrah()
+	show_expression(Look.YAY,HURRAH_DURATION)
 	_hurrah_age=0.0
-	_hurrah_length=length
+	_hurrah_length=HURRAH_DURATION
+	if not reduced: reunion_sparkle_age=0.0
+	if thing==null: return
+	_hurrah_thing=thing
+	add_child(thing)
+	_hold_hurrah_thing()
 
 ## The hurrah `age` seconds in (-1 for none) on somebody else's clock: an ending's, a still picture's. Set every frame it lasts,
 ## before advance_motion; `immediate` poses it now.
-func set_hurrah(age: float, length: float = HURRAH_SECONDS, immediate: bool = false) -> void:
-	_hurrah_age=age if age<length else -1.0
+func set_hurrah(age: float, length: float = HURRAH_DURATION, immediate: bool = false) -> void:
+	var on := age>=0.0 and age<length
+	if on and _hurrah_age<0.0 and age<REUNION_SPARKLE_DURATION and not immediate: reunion_sparkle_age=age
+	_hurrah_age=age if on else -1.0
 	_hurrah_length=length
 	_hurrah_set=true
 	if immediate: _place(motion_blend)
+
+func _end_hurrah() -> void:
+	_hurrah_age=-1.0
+	if is_instance_valid(_hurrah_thing): _hurrah_thing.queue_free()
+	_hurrah_thing=null
+
+## Up from the chest to over the head with the arms, quicker than them, turned the way the pip faces.
+func _hold_hurrah_thing() -> void:
+	if not is_instance_valid(_hurrah_thing): return
+	var up := 1.0-pow(1.0-hurrah_pose().x,2.0)
+	var over := Vector3(0.0,carry_height(HURRAH_RADIUS)+_seed_lift+HURRAH_REACH,0.0)
+	_hurrah_thing.position=facing.transform*(upper_body.transform*Vector3(0.0,0.3,0.4).lerp(over,up))
+	_hurrah_thing.rotation.y=facing.rotation.y
 
 func hurrahing() -> bool:
 	return _hurrah_age>=0.0

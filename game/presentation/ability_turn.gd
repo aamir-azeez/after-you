@@ -188,7 +188,7 @@ func ability_effects(state: Dictionary, before: Dictionary) -> void:
 				_ability_bursts.append(AbilityFx.start(AbilityFx.POP, pip.get_parent(), pip.position, 0.5, reduced))
 		elif tag.begins_with("hurrah:"):
 			var slot := tag.get_slice(":", 1)
-			if actors.has(slot) and is_instance_valid(actors[slot]): actors[slot].play_hurrah()
+			if actors.has(slot) and is_instance_valid(actors[slot]): actors[slot].play_hurrah(reduced)
 
 	if host.sim.has_method("wears_abilities") and host.sim.wears_abilities() and host.world.has_method("item_node"):
 		_ability_bursts.append_array(AbilityFx.throw_bursts(state.get("events", []), _throw_trails, Callable(host.world, "item_node"), reduced))
