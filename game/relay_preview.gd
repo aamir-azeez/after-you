@@ -791,6 +791,7 @@ func _presence_badge() -> Label:
 
 func _show_ready() -> void:
 	refresh_flow.forget_owed_redraw()
+	if level_talk.talking(): level_talk.abandon()
 	if _journal_loader != null or _world_building:
 		_show_journal_loading()
 		return
@@ -1984,6 +1985,7 @@ func _start_play() -> void:
 	if ability_turn.throw_aiming(): controls.throw_aim.hold(false)
 	_update_hud(sim.snapshot())
 	if Journey.tick_of(sim) == 0: level_talk.turn_began(sim.snapshot())
+	else: level_talk.turn_goes_on(sim.snapshot())
 	_show_race_ghost()
 	redo_flow.update_hud()
 

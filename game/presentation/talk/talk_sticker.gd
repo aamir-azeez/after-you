@@ -3,7 +3,7 @@ extends Control
 ## with a white rim. A character's are drawn beforehand (assets/talk/<id>/<look>_<n>.webp); a pip's is that very pip in what
 ## it wears now (kit/pip_snapshots.gd), so a hat is never missing. A change of speaker dips out of sight behind the plank and
 ## the new one springs up; Reduce motion holds one drawing and fades.
-const LazyScripts = preload("res://services/lazy_scripts.gd")
+const Stock = preload("res://presentation/talk/talk_stock.gd")
 const Cast = preload("res://presentation/talk/talk_cast.gd")
 const Snapshots = preload("res://presentation/kit/pip_snapshots.gd")
 const PipOutfit = preload("res://presentation/pip_outfit.gd")
@@ -37,10 +37,9 @@ var pips: Callable
 ## Slot -> its pip's personality (services/personality.gd), "" when it is not known.
 var tempers := {}
 ## The white edge's width, as a share of the sticker.
-var rim := 0.026:
-	set(value):
-		rim = value
-		_rim.set_shader_parameter("wide", value)
+var rim := 0.026
+## The level's own (talk_stock.gd), so every sticker of a level shares one set of drawings; one made here has its own.
+var stock := Stock.new()
 var who := ""
 var mood := "normal"
 var _next: Array = []
@@ -49,12 +48,9 @@ var _time := 0.0
 var _beat := 9.0
 var _frames := {}
 var _pictures: Array[TextureRect] = []
-var _rim := ShaderMaterial.new()
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rim.shader = Shader.new()
-	_rim.shader.code = RIM
 	for _i in 2:
 		var picture := TextureRect.new()
 		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -70,13 +66,17 @@ static func has(id: String) -> bool:
 static func _path(id: String, look: String, index: int) -> String:
 	return "%s%s/%s_%d.webp" % [FOLDER, id, look, index]
 
+## Has the drawings of a character's look loaded into `into` behind whatever is on screen.
+static func ask(into: Stock, id: String, look: String) -> void:
+	for index: int in COUNTS.get(look, 3): into.ask(_path(id, look, index))
+	if look == "normal": into.ask(_path(id, "shut", 0))
+
 ## Gets a speaker's look ready before it is shown.
 func warm(id: String, look: String) -> void:
 	if not has(id): return
 	for slot: String in _slots(id):
 		if Cast.PIP_VOICES.has(id): _pip(slot, look)
-		else:
-			for index: int in COUNTS.get(look, 3): _drawn(id, look, index)
+		else: ask(stock, id, look)
 
 func show_speaker(id: String, look: String) -> void:
 	if who.is_empty() or id == who:
@@ -139,7 +139,7 @@ func _draw_now() -> void:
 		picture.scale = Vector2(1.0 / sqrt(squash), squash)
 		if Cast.PIP_VOICES.has(who):
 			picture.texture = _pip(slots[index], mood)
-			picture.material = _rim
+			picture.material = stock.edge(RIM, rim)
 			var stance := Cast.stance(mood, str(tempers.get(slots[index], "")))
 			picture.rotation_degrees = LEANS[held % int(COUNTS.get(mood, 3))] + float(stance.lean)
 			picture.scale *= Vector2(1.0 / sqrt(float(stance.tall)), stance.tall)
@@ -150,9 +150,8 @@ func _draw_now() -> void:
 			picture.rotation = 0.0
 
 func _drawn(id: String, look: String, index: int) -> Texture2D:
-	var path := _path(id, look, index)
-	if not _frames.has(path): _frames[path] = LazyScripts.fetch(path) if ResourceLoader.exists(path) else (_drawn(id, "normal", 0) if look != "normal" else null)
-	return _frames[path]
+	var found := stock.picture(_path(id, look, index))
+	return found if found != null or look == "normal" else stock.picture(_path(id, "normal", 0))
 
 func _pip(slot: String, look: String) -> Texture2D:
 	var id := slot + look

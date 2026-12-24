@@ -5,6 +5,7 @@ extends Node
 ## the turn has them. Speakers too far apart, or a talk with "view": "level", keep the level's camera.
 const TalkCamera = preload("res://presentation/talk/talk_camera.gd")
 const Badges = preload("res://presentation/kit/badges.gd")
+const Stock = preload("res://presentation/talk/talk_stock.gd")
 const TOGETHER := 4.2
 const GLIDE := 1.1
 const CLOSE_IN := 0.8
@@ -22,6 +23,8 @@ const TURN_CLOSE := deg_to_rad(26.0)
 
 var world: Node3D
 var reduced := false
+## The level's own (talk_stock.gd), which knows what stands about; one made here knows of nothing.
+var stock := Stock.new()
 var _lens: Camera3D
 var _own: Camera3D
 var _figures := {}
@@ -34,7 +37,6 @@ var _close := false
 var _close_up := false
 ## Where the camera looks from, once it is there.
 var _ahead := 0.0
-var _things: Array = []
 var _leaving := -1.0
 var _done: Callable
 var _hurry := 1.0
@@ -137,37 +139,17 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 
 ## How much of a speaker at `at` something else covers, seen from `eye`: a few points of it, each covered or not.
 func _hidden(speaking: Array, at: Vector3, tall: float, yaw: float, eye: Vector3) -> float:
-	if _things.is_empty(): _things = _solid()
+	var pieces := stock.near(eye, AABB(at - Vector3(tall, 0, tall) * 0.5, Vector3(tall, tall, tall)))
 	var right := Vector3(cos(yaw), 0, -sin(yaw)) * tall * 0.38
 	var hidden := 0.0
 	for point: Vector3 in [Vector3(0, tall * 0.68, 0), Vector3(0, tall * 0.62, 0) + right, Vector3(0, tall * 0.62, 0) - right, Vector3(0, tall * 0.25, 0) + right * 0.7, Vector3(0, tall * 0.25, 0) - right * 0.7]:
 		var to := at + point
-		var covered := _things.any(func(thing: Array) -> bool: return _between(thing, eye, to))
+		var covered := Stock.between(pieces, eye, to)
 		for id: String in _figures:
 			if id in speaking or covered or not is_instance_valid(_figures[id]): continue
 			covered = AABB(_figures[id].global_position - Vector3(0.36, 0, 0.36), Vector3(0.72, _tall(id), 0.72)).intersects_segment(eye, to) != null
 		if covered: hidden += 1.0
 	return hidden
-
-## Whether `thing` is really in the way: its box first, then its own triangles, since a level's still pieces are one big mesh
-## whose box has everyone in it.
-static func _between(thing: Array, eye: Vector3, to: Vector3) -> bool:
-	var from: Vector3 = (thing[0] as Transform3D) * eye
-	var end: Vector3 = (thing[0] as Transform3D) * to
-	if (thing[1] as AABB).intersects_segment(from, end) == null: return false
-	if thing.size() == 3: thing.append((thing[2] as Mesh).generate_triangle_mesh())
-	return thing[3] != null and not (thing[3] as TriangleMesh).intersect_segment(from, end).is_empty()
-
-## What stands about in the level near the talk, as [into its own space, its box, its mesh]; the pips and characters are not
-## in it.
-func _solid() -> Array:
-	var found: Array = []
-	for mesh: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
-		if not mesh.is_visible_in_tree() or mesh.mesh == null or _figures.values().any(func(figure: Node) -> bool: return figure.is_ancestor_of(mesh)): continue
-		var box := mesh.get_aabb()
-		if mesh.global_transform.basis.determinant() == 0.0 or box.size.length() < 0.05: continue
-		found.append([mesh.global_transform.affine_inverse(), box, mesh.mesh])
-	return found
 
 func _tall(id: String) -> float:
 	return float(_figures[id].height()) if _figures[id].has_method("height") else PIP_TALL
@@ -193,6 +175,11 @@ func _walk(id: String, to: Vector3, hurry: float) -> void:
 		elif _figures[id].has_method("walk_to"): _figures[id].walk_to(to, _figures[id].WALK * hurry)
 		return
 	_walks[id] = {"to": to, "speed": PIP_WALK * hurry}
+
+## A pause: the camera and whoever walks stop where they are, on the way back too, and go on from there.
+func hold(on: bool) -> void:
+	set_process(not on)
+	if is_instance_valid(_lens): _lens.set_process(not on)
 
 func _process(delta: float) -> void:
 	if not is_instance_valid(world): return
@@ -250,6 +237,5 @@ func drop() -> void:
 		_lens.queue_free()
 	_lens = null
 	_figures = {}
-	_things = []
 	_homes = {}
 	_walks = {}

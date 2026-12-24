@@ -27,6 +27,8 @@ var figure: Callable
 var sticker: Callable
 ## () -> a Skip button that calls skip(), or no button when it is not set.
 var skip_button: Callable
+## () -> where Skip ends, from the right edge: left of whatever shows there, which may come and go while bubbles are up.
+var skip_end: Callable
 var _queue: Array[Dictionary] = []
 var _up: Dictionary = {}
 var _teller: Node
@@ -60,7 +62,7 @@ func show_next() -> void:
 		var bubble := Bubble.new(next.who, next.text, next.mood, sticker.call())
 		bubble.name = "TalkBubble"
 		bubble.reduced = bool(settings.get("reduced_motion", false))
-		bubble.avoid = avoid
+		if avoid.is_valid(): bubble.avoid = _taken
 		bubble.words.visible_characters = 0
 		bubble.follow = func() -> Variant: return EndReactions.point_above(layer.get_viewport().get_camera_3d(), stands, layer, tall) if is_instance_valid(stands) and is_instance_valid(layer) else null
 		layer.add_child(bubble)
@@ -78,10 +80,18 @@ func _add_skip() -> void:
 	_skip.name = "TalkBubbleSkip"
 	layer.add_child(_skip)
 	_skip.set_anchors_preset(Control.PRESET_TOP_RIGHT)
-	_skip.offset_right = -170.0
-	_skip.offset_left = -280.0
+	_place_skip()
+
+func _place_skip() -> void:
+	if not is_instance_valid(_skip): return
+	_skip.offset_right = skip_end.call()
+	_skip.offset_left = _skip.offset_right - 110.0
 	_skip.offset_top = 20.0
 	_skip.offset_bottom = 70.0
+
+## What a bubble keeps off, Skip included.
+func _taken() -> Array:
+	return avoid.call() + ([Rect2(_skip.position, _skip.size)] if is_instance_valid(_skip) else [])
 
 ## Skip: this talk's bubbles are over, and count as heard.
 func skip() -> void:
@@ -112,6 +122,7 @@ func _settle() -> void:
 	_skip = null
 
 func advance(delta: float) -> void:
+	_place_skip()
 	if _up.is_empty(): return
 	_up.age += delta
 	var plan: Dictionary = _up.plan
