@@ -346,7 +346,13 @@ func _live_drafts() -> void:
 	restarted = Journey.new(path)
 	restarted.load_data()
 	_check(not restarted.read_only and restarted.has_draft() and FileAccess.get_file_as_string(path) == held_bytes, "Reopening keeps an unchecked live draft for Resume without replaying it yet")
-	_check(restarted.draft().is_empty() and restarted.read_only and restarted.create_live_simulation(true) == null and FileAccess.get_file_as_string(path) == held_bytes, "Resume detects a live draft whose state does not match its recorded actions and preserves bytes")
+	_check(restarted.draft().is_empty() and not restarted.has_draft() and not restarted.read_only, "Resume finds a live draft whose state does not match its recorded actions and leaves it out")
+	var copy := path + ".retired-draft-" + held_bytes.sha256_text() + ".json"
+	paths.append(copy)
+	_check(FileAccess.get_file_as_string(copy) == held_bytes, "The save with that draft stays on the phone, byte for byte")
+	restarted = Journey.new(path)
+	restarted.load_data()
+	_check(not restarted.has_draft() and restarted.passes().size() == 1 and Canonical.same(restarted.prior_recording(), first_pass), "Every finished turn is still there at the next open")
 	var directory := _path("live-io").trim_suffix(".json")
 	var missing := directory + "/chapter.json"
 	paths.append(missing)

@@ -211,9 +211,15 @@ static func supported_rules(key: String) -> Array:
 ## The rules the published level names, which a server advertises first; a new run plays preferred_rules.
 static func pinned_rules(key: String) -> int:
 	var versions := supported_rules(key)
-	return int(versions[0]) if not versions.is_empty() and OpenControls.BONKS.has(versions[0]) else preferred_rules(key)
+	if versions.is_empty(): return -1
+	return int(versions[0] if OpenControls.BONKS.has(versions[0]) else versions[-1])
 
+## False: new runs keep the rules their level pins (tests/recorded_rules.gd). Set before any run starts.
+static var new_runs_bonk := true
+
+## The rules a new run takes: the latest the level plays under.
 static func preferred_rules(key: String) -> int:
+	if not new_runs_bonk: return pinned_rules(key)
 	var versions := supported_rules(key)
 	return int(versions[-1]) if not versions.is_empty() else -1
 

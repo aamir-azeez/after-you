@@ -97,6 +97,31 @@ func _calls() -> void:
 	var quick: Dictionary = await chat.send(ROOM, "hello")
 	_check(quick.code == "chat_quick_only" and not quick.has("restricted") and chat.restricted.is_empty(), "A refusal with no restriction names none")
 	_check((await chat.send("bad", "hi")).code == "invalid_chat_text" and (await chat.send(ROOM, "   ")).code == "invalid_chat_text", "Nothing is sent for a bad room or no text")
+	# The friend's line landed just before a send: the send's own id never moves the cursor past it, and the next read brings it.
+	TypedChat.forget(ROOM)
+	TypedChat.absorb(ROOM, _view([_message(8, "before")]))
+	api.replies = [{"ok": true, "status": 200, "data": {"schema_version": 1.0, "tier": "friends", "message": _message(10, "mine", true)}}]
+	await chat.send(ROOM, "mine")
+	_check(TypedChat.cursor(ROOM) == 8 and TypedChat.messages(ROOM).size() == 2, "A send leaves the read cursor where the last read put it")
+	TypedChat.absorb(ROOM, _view([_message(9, "theirs"), _message(10, "mine", true)]))
+	_check(TypedChat.cursor(ROOM) == 10 and TypedChat.messages(ROOM).map(func(m: Dictionary) -> int: return m.id) == [8, 9, 10], "The next read brings the line that crossed it, each once and in order")
+	TypedChat.forget(ROOM)
+	# A ready mark goes out once however often it is asked, and a failed one waits before it goes again.
+	var asked := api.sent.size()
+	api.hold = true
+	api.replies = [{"ok": false, "status": 0, "code": "no_reply"}]
+	for _i in 100: chat.ready(ROOM)
+	_check(api.sent.size() == asked + 1, "A hundred asks while one is on its way send one ready mark")
+	api.hold = false
+	api.release.emit()
+	for _i in 100: await chat.ready(ROOM)
+	_check(api.sent.size() == asked + 1 and int(chat._ready_wait[ROOM].until) - Time.get_ticks_msec() > TypedChat.READY_RETRY_MS / 2, "After a failure nothing goes out until the wait is over")
+	chat._ready_wait[ROOM].until = 0
+	await chat.ready(ROOM)
+	chat._ready_wait[ROOM].until = 0
+	await chat.ready(ROOM)
+	_check(api.sent.size() == asked + 3 and int(chat._ready_wait[ROOM].until) - Time.get_ticks_msec() > TypedChat.READY_RETRY_MS, "Each failure waits longer")
+	chat._ready_wait[ROOM].until = 0
 	# Ready answers the room's messages; a report hides at once and sends the server's id.
 	api.replies = [{"ok": true, "status": 200, "data": _view([_message(11, "from them")], "strangers")}]
 	_check((await chat.ready(ROOM)).ok and TypedChat.room_tier(ROOM) == "strangers" and api.sent[-1].path.ends_with("/chat/ready"), "Ready takes in the room's view")

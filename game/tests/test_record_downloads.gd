@@ -110,6 +110,10 @@ func _lands_whole() -> void:
 	await process_frame
 	await process_frame
 	_check(node.has_file("low_tide") and node.progress("low_tide") == 1.0 and node.progress("night_porch") == 0.0, "Its progress is told")
+	# Drawn every frame: once landed, or while it waits, no file is opened again.
+	DirAccess.rename_absolute(RecordDownloads.path("low_tide"), _part("low_tide"))
+	_check(not node.has_file("low_tide") and node.progress("low_tide") == 1.0, "A landed file is looked for once, not every frame")
+	DirAccess.rename_absolute(_part("low_tide"), RecordDownloads.path("low_tide"))
 	_check(RecordDownloads.ready("low_tide") and arrived == ["low_tide"] and not FileAccess.file_exists(_part("low_tide")), "An owned record lands whole")
 	_check(RecordDownloads.stream(RecordDownloads.path("low_tide")) != null and node.ask("low_tide") == FileDownloads.State.READY, "It plays from the phone")
 	node.scan()

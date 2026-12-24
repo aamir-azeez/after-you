@@ -229,7 +229,9 @@ func build(lantern_spots: Dictionary) -> void:
 		var id := str(swing.id)
 		_swing_defs[id] = swing
 		_swings[id] = Swing.build(_world._piece_style("swing", id), swing, _floor_under(swing.pivot_cm), _height_of(str(swing.lane.surface_id)), _world.terrain)
-	for id: String in _swings: _tie_brake(_swing_defs[id], _swings[id])
+	for id: String in _swings:
+		_tie_brake(_swing_defs[id], _swings[id])
+		_world.mark_sound("swing:%s" % id, _swings[id].hanger)
 	_face_cranks()
 	fog = Fog.build(str(_world.dressing.get("fog", "mist")) if not _world.dressing.is_empty() else "mist", _view, lantern_spots, _world.terrain)
 	var lanterns: Dictionary = {}
@@ -307,6 +309,12 @@ func present(state: Dictionary, immediate: bool) -> void:
 		for slot: String in state.get("players", {}):
 			var player: Variant = state.players[slot]
 			if player is Dictionary and Swings.in_lane(_swing_defs[id], player): _in_lane[id][slot] = true
+
+## Whether `pip` (an actor) stands in swing `id`'s lane.
+func stands_in_lane(id: String, pip: Node3D) -> bool:
+	for slot: String in _in_lane.get(id, {}):
+		if pip != null and _world.actors.get(slot) == pip: return true
+	return false
 
 ## Whether the stage has a swing.
 func has_swings() -> bool:

@@ -12,6 +12,7 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const RelayJourney = preload("res://services/relay_journey.gd")
 const Reaper = preload("res://services/worker_reaper.gd")
 const Typed = preload("res://services/typed_values.gd")
+const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const Index = preload("res://services/solo_replay_index.gd")
 const MAX_SAVE_BYTES := RelayJourney.MAX_SAVE_BYTES
 const MAX_ARCHIVED_ATTEMPTS := 32
@@ -351,9 +352,10 @@ func _trust(key: String, chapter: String) -> void:
 	while _trusted.size() > VERIFIED_LIMIT: _trusted.erase(_trusted.keys()[0])
 	_trusted_dirty = true
 
-## Verifier and engine: a different native verifier never inherits any trust.
+## Verifier, what turns play (memory_trace.gd TRACE_VERSION) and engine: a
+## different native verifier never inherits any trust.
 static func _verifier_stamp() -> String:
-	return "|".join(PackedStringArray([str(VERIFIER_VERSION), str(Engine.get_version_info().get("string", ""))]))
+	return "|".join(PackedStringArray([str(VERIFIER_VERSION), str(MemoryTrace.TRACE_VERSION), str(Engine.get_version_info().get("string", ""))]))
 
 ## One chapter's rules. Only digests of a chapter whose rules changed are dropped.
 static func _chapter_stamp(chapter: String) -> String:
@@ -477,12 +479,13 @@ static func _verify_snapshot(snapshot: Dictionary, validator: RefCounted, truste
 			if value.size() != 2 or not Typed.equal(value.get("archive_version"), 1) or not value.get(field) is Dictionary or Canonical.digest(value[field]) != snapshot.source_id: return {"ok": false, "hold": true}
 			var archived: Dictionary = value[field]
 			var checked_archive: Dictionary = {"valid": true} if trusted else validator._validate_state(archived)
-			if not checked_archive.get("valid", false): return {"ok": false, "hold": true}
+			if not checked_archive.get("valid", false): return {"ok": false, "hold": not checked_archive.get("outdated", false)}
 			return {"ok": true, "rows": _rows_for(snapshot, archived.get("pairs", []))}
 		if not validator._envelope_valid(value) or not value.get(field) is Dictionary: return {"ok": false, "hold": true}
 		var state: Dictionary = value[field]
 		var checked_current: Dictionary = {"valid": true} if trusted else validator._validate_state(state)
-		if not checked_current.get("valid", false): return {"ok": false, "hold": true}
+		# Turns from before the level changed are no error: opening the level puts them aside.
+		if not checked_current.get("valid", false): return {"ok": false, "hold": not checked_current.get("outdated", false)}
 		var generation := int(value.get("generation", 0))
 		if generation > selected_generation:
 			selected_generation = generation

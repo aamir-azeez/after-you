@@ -15,6 +15,7 @@ extends SceneTree
 ## - Archived attempts are checked without adding to the proof cache, so many
 ##   of them never push out the live save's proof: the next open proves
 ##   nothing again.
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Keepsakes = preload("res://services/home_keepsakes.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const Registry = preload("res://services/chapter_registry.gd")

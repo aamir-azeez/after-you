@@ -241,6 +241,18 @@ describe("friend codes and the friends list", () => {
 });
 
 describe("moderation and erasure", () => {
+  it("an erased account's older names are free too, and the oldest past the cap is let go at the rename", async () => {
+    const a = await create(), names = ["old.one", "old.two", "old.three", "old.four", "old.five", "old.six", "old.seven"];
+    const owner = (name: string) => env.USERNAMES.getByName(usernameShard(name)).lookup(name);
+    for (const name of names.slice(0, 6)) { expect((await claim(a, name)).status).toBe(200); advance(USERNAME_HOLD_MS + DAY); }
+    expect(await owner("old.one")).toBe(a.player_id);
+    expect((await claim(a, "old.seven")).status).toBe(200);
+    expect(await owner("old.one")).toBeNull();
+    expect(await owner("old.two")).toBe(a.player_id);
+    expect((await call("/v1/identity", "DELETE", a)).status).toBeLessThan(300);
+    for (const name of names) await vi.waitFor(async () => expect(await owner(name)).toBeNull(), { timeout: 5000 });
+  });
+
   it("a moderator clear takes the name away for good and locks new ones for the player", async () => {
     const [a, b] = await Promise.all([create(), create()]);
     expect((await claim(a, "Bad.Name")).status).toBe(200);

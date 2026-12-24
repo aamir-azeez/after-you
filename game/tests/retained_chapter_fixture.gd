@@ -1,6 +1,7 @@
 extends RefCounted
 ## A real older empty journal for tests using immutable published recordings.
 ## This never changes an existing save, recording, checkpoint or authored pin.
+const RecordedRules = preload("res://tests/recorded_rules.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Storage = preload("res://services/local_save.gd")
 const Canonical = preload("res://core/v2/canonical.gd")

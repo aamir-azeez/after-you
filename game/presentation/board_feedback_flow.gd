@@ -51,6 +51,8 @@ const READ_MS := 600_000
 const WATCH_SECONDS := 172_800.0
 ## Refused runs posted again at most when this player links (the newest first).
 const MAX_REPOST := 8
+## A sweep the server did not answer goes again after this long.
+const SWEEP_RETRY_MS := 120_000
 
 var host: Node
 ## entry_id -> true: runs a read showed ranked or off the board.
@@ -71,6 +73,7 @@ var _was_linked := false
 var _reposting := false
 ## Whether this session swept this player's refused runs once linked, and the posts in flight (entry_id -> true).
 var _swept := false
+var _next_sweep := 0
 var _posting: Dictionary = {}
 
 func _init(main: Node) -> void:
@@ -170,7 +173,10 @@ func _post(client: RefCounted, run: Dictionary, room_id: String) -> Dictionary:
 		_games().server_refused()
 		await _games().retry()
 		if _games().linked() and owner == _owner(): answer = await client.post_room(room_id, chapter)
-	if not answer.get("ok", false) or owner != _owner(): return answer
+	if owner != _owner(): return answer
+	# Its room left the server, or the server will never take this run: nothing is left to post.
+	if answer.get("gone", false): Runs.set_refused(owner, run.entry_id, "")
+	if not answer.get("ok", false): return answer
 	var who := ""
 	if answer.status == "platform_required": who = Runs.REFUSED_PARTNER if answer.you else Runs.REFUSED_YOU
 	Runs.set_refused(owner, run.entry_id, who, room_id)
@@ -230,8 +236,12 @@ func _repost_mine() -> void:
 		if _posting.has(run.entry_id): continue
 		_posting[run.entry_id] = true
 		var answer: Dictionary = await _post(_client(), run, str(run.room))
-		if not answer.get("ok", false): _swept = false
 		_posting.erase(run.entry_id)
+		# No answer, or a busy server: the rest waits too, for a sweep after SWEEP_RETRY_MS. Any other answer holds for the session.
+		if not answer.get("ok", false) and answer.get("retry_helps", false):
+			_swept = false
+			_next_sweep = Time.get_ticks_msec() + SWEEP_RETRY_MS
+			break
 	_reposting = false
 
 ## Home's upkeep for the platform rule, at most every CHECK_MS: with the rule
@@ -247,7 +257,7 @@ func _platform_upkeep() -> void:
 		return
 	var games := _games()
 	_watch_games(games)
-	if not _swept and games != null and games.can_post() and not Runs.refused_by_me(owner).is_empty(): _repost_mine()
+	if not _swept and Time.get_ticks_msec() >= _next_sweep and games != null and games.can_post() and not Runs.refused_by_me(owner).is_empty(): _repost_mine()
 
 ## `listed_only`: celebrate only when this read lists the run (a post the server did not confirm).
 ## Returns the board read ({} when it failed).
