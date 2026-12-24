@@ -66,6 +66,8 @@ func _init(sticker_: Control) -> void:
 
 func say(id: String, mood: String, text: String, replies: Array) -> void:
 	var who := Cast.who(id)
+	# Coming up from out of sight it has nobody to put away first: the one from before a big moment never shows.
+	if not _open: sticker.who = ""
 	_open = true
 	sticker.show_speaker(id, mood)
 	_tab.recolour(Plank.paint(who.tag))
