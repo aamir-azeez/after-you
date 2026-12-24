@@ -506,6 +506,7 @@ func _show_first_view() -> void:
 		_play_collection_pair()
 	else:
 		_show_ready()
+		_tell_note()
 		_resume_photo()
 
 
@@ -623,6 +624,7 @@ func _poll_journal_load() -> void:
 		return
 	journey = loaded
 	_show_ready()
+	_tell_note()
 
 ## What a solo replay hand-off must hold for this chapter (services/solo_replay_launch.gd):
 ## every accepted pair rebuilds its stage's checkpoint from the chapter's start.
@@ -2041,10 +2043,24 @@ func _end_drift_follow() -> void:
 	if is_instance_valid(world) and world.has_method("end_drift"): world.end_drift()
 
 
+## Says once why a save or an unfinished turn was put aside (take_note). The
+## turn starts again as its first try: an update is no slip of a hard run.
+func _tell_note() -> void:
+	var line: String = journey.take_note() if is_instance_valid(journey) and journey.has_method("take_note") else ""
+	if line.is_empty(): return
+	if online_session == null: _restart_tries()
+	else: turn_tries.close(_tries_slot())
+	_toast(line)
+
 func _resume_draft() -> void:
 	if _room_context_lost: return
 	if online_session != null and online_session.busy(): return
 	var draft: Dictionary = journey.draft()
+	# The unfinished turn was put aside: the stage waits on its card, ready to play.
+	if draft.is_empty() and not journey.read_only:
+		_show_ready()
+		_tell_note()
+		return
 	if not _reset_live(true):
 		# A hard draft that cannot go on ends the run (presentation/hard_run_flow.gd).
 		hard_flow.resume_failed()
@@ -2897,7 +2913,7 @@ func _add_partner_strip(card: Container) -> void:
 	if id.is_empty() or room_id.is_empty() or not RoomPartnerNames.public_partner(room_id, func(_friend: String) -> String: return "").is_empty(): return
 	var seat := "room:%s:%s" % [room_id, "guest" if room.get("player_slot") == "p0" else "host"]
 	var person := {"name": _waiting_partner_name(room) if not _waiting_partner_name(room).is_empty() else FriendNicknames.FALLBACK,
-		"caption": PlayerCopy.PEOPLE_PARTNER, "look": TurnLooks.shared().member(id), "friend": people_flow.is_friend(id), "sent": _asked_partner}
+		"caption": PlayerCopy.PEOPLE_PARTNER, "look": TurnLooks.shared().member(id), "friend": people_flow.is_friend(id), "sent": people_flow.request_out(id, _asked_partner)}
 	var add := func(_who: Dictionary) -> bool:
 		var sent: bool = await people_flow.befriend(id)
 		_asked_partner = _asked_partner or sent
@@ -3498,6 +3514,8 @@ func _show_local_replays() -> void:
 		_add_replay_rows(card, journey.pairs())
 	for attempt: Dictionary in archives:
 		var saved: Array = journey.archived_pairs(str(attempt.id))
+		# An attempt from before the level changed is put aside and left out.
+		if saved.is_empty() and journey.last_error.is_empty(): continue
 		if saved.is_empty(): _show_error(journey.last_error)
 		else: _add_replay_rows(card, saved)
 	card.add_child(_action_button("back", _show_ready))

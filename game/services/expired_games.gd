@@ -5,7 +5,7 @@ extends RefCounted
 ## services/queue_client.gd, presentation/relay_lobby_flow.gd) calls `note` with what it saw; the first
 ## time for one game it keeps the game as seen and calls `listener` (main.gd posts
 ## the shared toast with `words`), never again for the same game. The seen set is per player id, in
-## its own file through atomic_file, capped. The server says all of this already (duel status "expired",
+## its own file through atomic_file, capped per case. The server says all of this already (duel status "expired",
 ## a result reason "stalled" or "nobody_joined", a queue entry state "expired", the join code
 ## "invite_expired"), so nothing here needs the server to change.
 const AtomicFile = preload("res://services/atomic_file.gd")
@@ -14,6 +14,7 @@ const DuelModel = preload("res://services/duel_model.gd")
 
 const PATH := "user://expired-games.json"
 const MAX_PLAYERS := 8
+## Keys kept per case, so a busy case (each friend turn, each invite) never pushes out another's.
 const MAX_SEEN := 80
 ## A duel that ended longer ago than this is old news, not shown after an update or a new phone.
 const FRESH_MS := 14 * 86_400_000
@@ -95,7 +96,8 @@ static func keep(owner: String, kind: String, id: String, path: String = PATH) -
 	var held := _read(path)
 	var keys: Array = held.get(owner, [])
 	keys.append(key_of(kind, id))
-	while keys.size() > MAX_SEEN: keys.pop_front()
+	var same: Array = keys.filter(func(key: String) -> bool: return key.begins_with(kind + ":"))
+	for index in range(same.size() - MAX_SEEN): keys.erase(same[index])
 	held.erase(owner)
 	while held.size() >= MAX_PLAYERS: held.erase(held.keys()[0])
 	held[owner] = keys

@@ -67,6 +67,11 @@ func verify_recording(definition: Dictionary, record: Dictionary, checkpoint: Di
 ## replay with it. They keep each exact replay's result and hand-off world
 ## (memory_trace.gd): a turn checked once is not simulated again, and
 ## `simulate` forces the run when its world is wanted.
+## A result also says "outdated" when the record is whole (its own hash holds)
+## yet no longer plays as it was saved: it was made before its level changed
+## without new rules. Only a finished replay says so, and every check over such
+## a turn passes it on, so a caller can set the save or replay aside; a damaged,
+## foreign or unsupported record never is.
 func _verify_raw(definition: Dictionary, record: Dictionary, checkpoint: Dictionary, prior_a: Dictionary, chain: Array = [], simulate: bool = false) -> Dictionary:
 	var reason := recording_error(definition, record, checkpoint)
 	if not reason.is_empty(): return _invalid(reason)
@@ -84,7 +89,7 @@ func _verify_raw(definition: Dictionary, record: Dictionary, checkpoint: Diction
 			var kept := MemoryTrace.check(id) if not simulate else {}
 			if not kept.is_empty() and recording_hash(prior_a) == prior_a.recording_hash: return kept
 		var first_check := _replayed_turn(definition, prior_a, checkpoint, chain)
-		if not first_check.valid or not first_check.ready: return _invalid("The partner recording is not ready.")
+		if not first_check.valid or not first_check.ready: return _invalid("The partner recording is not ready.", first_check.get("outdated", false))
 		if open:
 			start = turn_start(definition, checkpoint, prior_a, chain)
 			if start.is_empty(): return _invalid("The partner recording is not ready.")
@@ -106,10 +111,10 @@ func _verify_raw(definition: Dictionary, record: Dictionary, checkpoint: Diction
 	# Runtime engines tick without building a snapshot each tick; the Lighthouse room's steps.
 	var lean: bool = simulation.has_method("_tick")
 	for input: Dictionary in expand_recording_inputs(record):
-		if simulation.finished: return _invalid("The recording continues after the turn ended.")
+		if simulation.finished: return _invalid("The recording continues after the turn ended.", true)
 		if lean: simulation._tick(input)
 		else: simulation.step(input)
-	if not Canonical.same(simulation.export_recording(), record): return _invalid("The recording did not replay exactly.")
+	if not Canonical.same(simulation.export_recording(), record): return _invalid("The recording did not replay exactly.", str(simulation.get("error")).is_empty())
 	var state: Dictionary = simulation.snapshot()
 	# A pass may not be the stage's last turn (its cap): that turn must finish the stage.
 	var ready: bool = state.can_commit if record.role == "a" else open and not state.complete and not bool(state.get("must_finish", false)) and int(record.duration_ticks) >= int(simulation.replay_ticks())
@@ -254,7 +259,7 @@ func _verify_pair(definition: Dictionary, previous: Dictionary, first: Dictionar
 func _verify_turns(definition: Dictionary, previous: Dictionary, turns: Array) -> Dictionary:
 	if turns.size() < 2 or turns[0].get("role") != "a" or turns.slice(1).any(func(turn: Dictionary) -> bool: return turn.get("role") != "b") or (turns.size() > 2 and not OpenTurns.rules(_version)): return _invalid("A stage needs both turns in order.")
 	var check := _verify_raw(definition, turns[-1], previous, turns[-2], turns.slice(0, turns.size() - 2))
-	if not check.valid or not check.get("snapshot", {}).get("complete", false): return _invalid("The pair has not completed this stage.")
+	if not check.valid or not check.get("snapshot", {}).get("complete", false): return _invalid("The pair has not completed this stage.", check.get("outdated", false))
 	return check
 
 ## `passes`: open turns only, the stage's turns between `first` and `second`.
@@ -288,5 +293,5 @@ func _integer(value: Variant) -> bool:
 func _hash(value: Variant) -> bool:
 	return RecordingPrimitives.is_hash(value)
 
-func _invalid(reason: String) -> Dictionary:
-	return {"valid":false,"error":reason}
+func _invalid(reason: String, outdated: bool = false) -> Dictionary:
+	return {"valid":false,"error":reason,"outdated":true} if outdated else {"valid":false,"error":reason}
