@@ -27,6 +27,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "rock": a small floating rock with a plank deck strapped on, for low gravity: light enough that one rope at its
 ##       back corner lifts it. The rope hangs from a short post on the higher floor's edge and runs on, over its
 ##       wheel, to the drum of the "crank" pad that powers it. Nothing stands over the deck or under it, so a pip can jump on and off.
+##   "canvas": a bay of a tent (kit/pieces/canvas_bay.gd), up on the tent poles and guy ropes of the pads that lift it.
 ##
 ## The deck (`root`) is the simulation's walking surface; every part of the
 ## structure stays outside the walkable rectangle, under the deck or high over
@@ -35,11 +36,11 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## part follows the shown height alone (set_height), plus the small bob past
 ## its stop (OVER, Motion.arrival) its host starts with arrive() as a ride ends.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
-const STYLES := ["plain", "rope_tower", "wheel", "rock"]
+const STYLES := ["plain", "rope_tower", "wheel", "rock", "canvas"]
 ## The styles whose own rope runs to the spots that power the lift: a control
 ## link drawn as a pipe would only repeat it (kit/control_links.gd leaves those
 ## links out, asked through shows_link).
-const SHOWS_LINK := ["rope_tower", "rock"]
+const SHOWS_LINK := ["rope_tower", "rock", "canvas"]
 const Models = preload("res://presentation/kit/models.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const RIDE := "res://assets/models/ride_wheel.glb"
@@ -95,6 +96,8 @@ const OVER := 0.012
 var _bottom := 0.0
 var _top := 1.0
 var _rope: Node3D
+## The canvas style's bay (canvas_bay.gd).
+var _bay: RefCounted
 var _wheels: Array[Node3D] = []
 var _drums: Array[Node3D] = []
 ## The "crank" pads whose drums turn with the ride.
@@ -172,6 +175,9 @@ func advance(delta: float) -> void:
 
 func _place(height: float) -> void:
 	root.position.y = height
+	if style == "canvas":
+		_bay.place(height)
+		return
 	if style == "wheel":
 		_turn_wheel(height)
 		return
@@ -210,6 +216,9 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 	anchor = root
 	_parts.append(root)
 	if lift_style == "rope_tower": _rope_tower(rect, parent, options)
+	elif lift_style == "canvas":
+		_bay = LazyScripts.fetch("res://presentation/kit/pieces/canvas_bay.gd").build(rect, bottom, top, root, parent, options.get("pulls", []))
+		_parts.append_array(_bay.moving)
 	elif lift_style == "wheel": _wheel_ride(rect, parent, options)
 	elif lift_style == "rock": _rock(rect, parent, options)
 	else: _plain(rect, parent)

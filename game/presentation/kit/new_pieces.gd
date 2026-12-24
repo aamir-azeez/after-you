@@ -198,6 +198,7 @@ func build(lantern_spots: Dictionary) -> void:
 			var lift_style: String = _world._piece_style("lift", str(platform.id))
 			var drive := _drive(platform)
 			drive["toward"] = _higher_side(stops[0])
+			if lift_style == "canvas": drive.merge(_pulls(platform, _rect(stops[0].rect_cm)), true)
 			entry.piece = Lift.build(lift_style, rect, heights.min(), heights.max(), _world.terrain, drive)
 			# Its own rope to those spots shows their link (shown_links).
 			if Lift.shows_link(lift_style):
@@ -619,6 +620,26 @@ func _drive(platform: Dictionary) -> Dictionary:
 				options.ids.append(str(pad.id))
 	if not cranks.is_empty(): options["cranks"] = cranks
 	return options
+
+## Every pad that lifts canvas bay `platform` over `rect`: {"pulls": [{"at": the pad, "foot": where its floor's edge is
+## nearest the bay}], "ids"}. Each has a pole or a rope of its own (kit/pieces/canvas_bay.gd).
+func _pulls(platform: Dictionary, rect: Rect2) -> Dictionary:
+	var found := {"pads": [], "levers": []}
+	for gate: Dictionary in _view.get("gates", []):
+		if str(gate.route_id) == str(platform.stops[platform.stops.size() - 1]): _terms(gate.get("when", {}), found, false)
+	var pulls: Array = []
+	for pad: Dictionary in _view.get("pressure_pads", []):
+		if str(pad.id) not in found.pads: continue
+		var at: Vector3 = _world._at(pad)
+		for island: Dictionary in _view.get("islands", []):
+			if str(island.id) != str(pad.surface_id): continue
+			var edge := _rect(island.rect_cm)
+			# Straight from the board to the side that faces the bay, so the lines along a floor never cross.
+			var foot := Vector3(clampf(at.x, rect.position.x, rect.end.x), at.y, edge.position.y if rect.get_center().y < at.z else edge.end.y)
+			if rect.position.x >= edge.end.x - 0.01: foot = Vector3(edge.end.x, at.y, at.z)
+			elif rect.end.x <= edge.position.x + 0.01: foot = Vector3(edge.position.x, at.y, at.z)
+			pulls.append({"at": at, "foot": foot})
+	return {"pulls": pulls, "ids": found.pads}
 
 ## The [control, crossing] pairs a piece already shows a physical link for (a
 ## lift's own rope to its power spots): kit/control_links.gd draws no pipe for them.
