@@ -35,6 +35,7 @@ var _sky_at := Vector3.ZERO
 var _middle := 0.0
 
 func show_stage(stage: Dictionary) -> void:
+	if str(stage.get("id", "")) == displayed_stage_id: return
 	_drifters.clear()
 	_springs.clear()
 	_solid_props.clear()
@@ -235,6 +236,20 @@ func _whole_view() -> Dictionary:
 	var middle := seen.get_center()
 	_whole = {"center": facing.x * middle.x + facing.y * middle.y, "size": maxf(maxf(seen.size.y, seen.size.x * view.y / maxf(view.x, 1.0)) * WHOLE_AIR, super._scroll_size() * WHOLE_VIEW)}
 	return _whole
+
+## A floor fades only while it stands between the camera and a pip: the camera looks in low from the front, so a pip before a
+## tall floor has nothing over it.
+const PIP_ROOM := 0.35
+func _should_cutaway(raised: Node3D, state: Dictionary) -> bool:
+	if not super._should_cutaway(raised, state): return false
+	var r: Array = raised.get_meta("bounds")
+	var body := AABB(Vector3(float(r[0]) / 100.0, raised.position.y - 60.0, float(r[1]) / 100.0), Vector3(float(r[2] - r[0]) / 100.0, 60.0, float(r[3] - r[1]) / 100.0)).grow(PIP_ROOM)
+	for slot: String in state.players:
+		if slot != str(state.active_slot) and not _completion_view: continue
+		var player: Dictionary = state.players[slot]
+		var at := Vector3(float(player.x), float(player.height), float(player.z)) / 100.0
+		if at.y < raised.position.y - 0.5 and body.intersects_segment(at, at + camera_from().normalized() * 60.0): return true
+	return false
 
 ## A stage's first glance shows the whole of it, its "opening" page turning over to uncover it; later turns glance at the goal.
 func glance_at_goal() -> float:
