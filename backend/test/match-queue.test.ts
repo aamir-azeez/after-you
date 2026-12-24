@@ -368,6 +368,38 @@ describe("the match queue", () => {
     expect(mixed?.players).toEqual(["r2", "r1", "q1", "q2"]);
   });
 
+  it("takes a party's queued entry out, sprouts back, when one leaves it, removes the friend or blocks them", async () => {
+    const request = async (a: Account, b: Account) => (await ok<{ friends: { player_id: string; request_id: string }[] }>(call("/v1/friends", "GET", a))).friends.find(friend => friend.player_id === b.player_id)!.request_id;
+    const ends: ((a: Account, b: Account) => Promise<unknown>)[] = [
+      (_, b) => ok(call("/v1/duels/party/leave", "POST", b, { schema_version: 1 })),
+      async (a, b) => ok(call(`/v1/friends/${a.player_id}`, "DELETE", b, { schema_version: 1, request_id: await request(b, a) })),
+      async (a, b) => ok(call(`/v1/safety/blocks/${a.player_id}`, "POST", b, { schema_version: 1, request_id: await request(b, a) })),
+    ];
+    for (const end of ends) {
+      const [a, b] = [await player(), await player()];
+      await partner(a, b);
+      await ok(join(a, "duel"));
+      await end(a, b);
+      expect([await energyOf(a), await energyOf(b)]).toEqual([TOP, TOP]);
+      for (const account of [a, b]) expect((await ok(me(account, "duel"))).entries.filter(entry => entry.state === "waiting")).toEqual([]);
+      expect((await env.LEADERBOARD_MEMBERS.getByName(a.player_id).partyRead(Date.now())).partner).toBeNull();
+    }
+  }, 60_000);
+
+  it("lets a party go at match time when the two are no party any more, matching neither", async () => {
+    const [a, b, c, d] = [await player(), await player(), await player(), await player()];
+    await partner(a, b);
+    await ok(join(a, "duel"));
+    // As after a removal whose queue call was lost: one row no longer names the other.
+    await env.LEADERBOARD_MEMBERS.getByName(b.player_id).partyApply(b.player_id, { kind: "unpartner", partner: a.player_id }, Date.now());
+    await ok(join(c, "duel"));
+    expect((await ok(join(d, "duel"))).entries[0].state).toBe("waiting");
+    for (const account of [a, b]) {
+      expect((await ok(me(account, "duel"))).entries.filter(entry => entry.state === "waiting")).toEqual([]);
+      expect(await energyOf(account)).toBe(TOP);
+    }
+  }, 60_000);
+
   it("never groups a pair where one blocked the other", async () => {
     const [a, b, c] = [await player(), await player(), await player()];
     const { request_id } = await ok<{ request_id: string }>(call("/v1/friends/request", "POST", a, { schema_version: 1, friend_code: b.player_id }));

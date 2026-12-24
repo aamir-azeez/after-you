@@ -94,6 +94,17 @@ func _run() -> void:
 	for bad: Variant in [false, "yes", 1, null]:
 		hard_room.hard = bad
 		check(not Client.valid_page({"schema_version":1,"rooms":[hard_room]}),"A hard flag out of shape is refused: "+str(bad))
+	# Duel rooms: the row carries duel (true only, to apps that send X-AfterYou-Room-Duel), and the room list leaves it to Duels.
+	var duel_room := relay_room.duplicate(true)
+	duel_room.duel = true
+	check(Client.valid_page({"schema_version":1,"rooms":[duel_room]}),"A duel room's row may carry duel")
+	var duel_view: Dictionary = client._normalize_room(duel_room)
+	check(duel_view.get("duel") == true and Client.valid_room(duel_view),"A kept duel room keeps duel")
+	var hub: Object = load("res://presentation/room_hub_screen.gd").new()
+	check(hub._listed([client._normalize_room(relay_room), duel_view]).size() == 1,"The room list leaves a duel's room out, on a phone that never played it too")
+	hub.free()
+	duel_room.duel = false
+	check(not Client.valid_page({"schema_version":1,"rooms":[duel_room]}),"A duel flag out of shape is refused")
 	check(not client.unread(server_old),"first observation establishes a read baseline")
 	server_old.remote_activity_sequence = 3
 	response = {"ok":true,"data":{"schema_version":1,"rooms":[server_old,server_new]}}

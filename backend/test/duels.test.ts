@@ -355,6 +355,22 @@ describe("give up", () => {
     expect((await call(`/v1/duels/${RELAY}/${duel.duel_id}/keep-playing`, "POST", b1, { schema_version: 1, answering: 1 })).status).toBe(404);
   }, 60_000);
 
+  it("keep a duel's room from being closed while its run is not done, and mark it on an inbox that asks", async () => {
+    const { a1, b1 } = await pairs();
+    const duel = await accepted(a1, b1);
+    const chapter = CHAPTERS.find(row => boardOfRow(row) === RELAY)!.adapter.key;
+    const room = await ok<{ room_id: string }>(call("/v2/rooms", "POST", a1, { ...chapter, idempotency_key: crypto.randomUUID(), duel: { duel_id: duel.duel_id, board: RELAY } }));
+    const rows = async (headers: Record<string, string>) => (await ok<{ rooms: Any[] }>(call("/v1/room-inbox", "GET", a1, undefined, ON, headers))).rooms.filter(row => row.room_id === room.room_id);
+    expect(await rows({ "X-AfterYou-Room-Duel": "1" })).toEqual([expect.objectContaining({ duel: true })]);
+    expect((await rows({}))[0]).not.toHaveProperty("duel");
+    const close = () => call(`/v2/rooms/${room.room_id}`, "DELETE", a1);
+    const refused = await close();
+    expect([refused.status, await errorCode(refused)]).toEqual([409, "duel_room_open"]);
+    // The duel over (the other pip gives up), the room closes as any other.
+    await ok(call(`/v1/duels/${RELAY}/${duel.duel_id}/give-up`, "POST", b1, { schema_version: 1 }));
+    await ok(close());
+  }, 60_000);
+
   it("hold a player who gave up three duels in a day from starting, accepting or queueing, until the oldest leaves the window", async () => {
     const { a1, b1 } = await pairs();
     for (let index = 0; index < MAX_GIVE_UPS; index++) await ok(giveUp(b1, await accepted(a1, b1)));

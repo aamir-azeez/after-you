@@ -44,7 +44,7 @@ import { looksCapability, looksShown } from "../pollen/looks-routes";
 import { leaderboardsCapability } from "../leaderboards/routes";
 import { profilesCapability } from "../profile";
 import { postPreparedRun } from "../leaderboards/submit";
-import { claimDuelRoom, duelsCapability, parseDuelAsk, prepareDuelRoom } from "../duels/routes";
+import { claimDuelRoom, duelsCapability, duelRoomOpen, parseDuelAsk, prepareDuelRoom } from "../duels/routes";
 import { queueCapability } from "../queue/routes";
 import { duelsOn, sendDuelNote } from "../duels/turn-hook";
 import { MAX_TURN_BODY_BYTES, compressedAsked, compressedCapability, readTurnBody, replyResponse } from "./turn-wire";
@@ -333,7 +333,10 @@ export async function routeV2(request: Request, path: string, playerId: string, 
   if (request.method !== "DELETE") await requireInteraction(env, playerId, "relay", id, safetyToken);
   if (!operation && request.method === "DELETE") {
     await requireInPlay(request, () => room.memberRoomState(playerId));
-    const { match_partner: partner, ...deleted } = unwrap(await room.eraseForPlayer(playerId)); await player.removeRoom(id, 2);
+    let erased = await room.eraseForPlayer(playerId, false, false, true);
+    // A duel's room whose run is not done closes only once the duel no longer wants it (old apps still offer Close).
+    if (!erased.ok && erased.code === "duel_room_open" && !await duelRoomOpen(env, id, playerId, await room.duelLinkOf())) erased = await room.eraseForPlayer(playerId);
+    const { match_partner: partner, ...deleted } = unwrap(erased); await player.removeRoom(id, 2);
     // A queue room's other player is told, and the close counts toward the hold on new games (public-match-rules.ts).
     if (partner) await publicRoomLeft(env, { room_id: id, player: playerId, partner }, "closed", Date.now());
     return json(deleted);

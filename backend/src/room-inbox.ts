@@ -8,6 +8,7 @@ import { partnerEnd, shownFace, type Face, type FaceVersion } from "./v2/end-rea
 import { partnerNameField, shownName } from "./display-names";
 import { roomMasks } from "./v2/public-room";
 import { inboxRedo } from "./redo-control";
+import { duelLink } from "./duels/room-link";
 import { unpackCheckpoint } from "./v2/row-codec";
 import { firstSlot } from "./v2/open-turns";
 
@@ -32,6 +33,8 @@ export const ROOM_INBOX_REDO_HEADER = "X-AfterYou-Room-Redo";
 export const ROOM_INBOX_OPEN_TURNS_HEADER = "X-AfterYou-Open-Turns";
 /** Clients that mark Hard rooms on the room list send this ("1"); a hard room then carries `hard: true`. */
 export const ROOM_INBOX_HARD_HEADER = "X-AfterYou-Room-Hard";
+/** Clients that leave duel rooms to Duels send this ("1"); a duel's room then carries `duel: true`. */
+export const ROOM_INBOX_DUEL_HEADER = "X-AfterYou-Room-Duel";
 /** Clients that show a count on Home's Friends row send this ("1"); the first page then carries friend_requests (the waiting requests), read inside the room index call. */
 export const ROOM_INBOX_FRIEND_REQUESTS_HEADER = "X-AfterYou-Friend-Requests";
 /** 0 (no redo), 1, or 2 with X-AfterYou-Redo-Extras: 1 (start over requests too). */
@@ -64,6 +67,8 @@ export type RoomInboxEntry = {
   open_turns?: { turn: number; cap: number };
   /** Only for clients that send ROOM_INBOX_HARD_HEADER, on a hard room (v2/hard-mode.ts): always true. */
   hard?: true;
+  /** Only for clients that send ROOM_INBOX_DUEL_HEADER, on a duel's room (duels/room-link.ts): always true. */
+  duel?: true;
   /** Only on a "closed" entry (clients that send ROOM_INBOX_CLOSED_HEADER): a queue match that ended by itself with no turns for the public match idle time, not one a member closed. */
   expired?: true;
   /** Only on a "closed" entry (clients that send ROOM_INBOX_CLOSED_HEADER "3"): a queue match room its other player left (closed, or erased their account). */
@@ -153,6 +158,7 @@ export function relayInboxProjection(storage: DurableObjectStorage, player: stri
     ...(row.guest_id ? inboxRedo(storage, player, row, () => checkpointHash(row)) : {}),
     ...(open ? { open_turns: open } : {}),
     ...(hard ? { hard: true as const } : {}),
+    ...(duelLink(storage) ? { duel: true as const } : {}),
     // A public duel's or queue room: the Worker shows the partner's stand-in, never their id (duels/public-mask.ts).
     ...roomMasks(storage, row)
   });
@@ -219,9 +225,9 @@ export type InboxSource = () => Promise<Outcome<RoomInboxProjection> | null> | O
  * whose pair is blocked in either direction is left out (null). partner_left
  * is kept only with showLeft, partner_reaction only with showReactions (a pack face as its everyday
  * stand-in unless facePacks: v2/end-reactions.ts shownFace), and with showNames every
- * entry carries partner_name, checked again against the name rules (an index row may be a day old). `redo` is kept only with showRedo (1: redo requests, 2: start over requests too), `open_turns` only with showOpenTurns, `hard` only with showHard.
+ * entry carries partner_name, checked again against the name rules (an index row may be a day old). `redo` is kept only with showRedo (1: redo requests, 2: start over requests too), `open_turns` only with showOpenTurns, `hard` only with showHard, `duel` only with showDuel.
  */
-export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed: ClosedVersion, showLeft: boolean, blocked: (host: string, guest: string | null) => Promise<boolean>, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false, showHard = false, showChat = false): Promise<RoomInboxEntry | null> {
+export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed: ClosedVersion, showLeft: boolean, blocked: (host: string, guest: string | null) => Promise<boolean>, showReactions = false, showNames = false, facePacks: FaceVersion = 0, showRedo = 0, showOpenTurns = false, showHard = false, showChat = false, showDuel = false): Promise<RoomInboxEntry | null> {
   const version = roomLinkVersion(link);
   const named = (entry: RoomInboxEntry, name: unknown = null): RoomInboxEntry => showNames ? { ...entry, partner_name: shownName(name) } : entry;
   if (version !== 1 && version !== 2) return named(fallback(link));
@@ -234,13 +240,13 @@ export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed
       const marked = result.code === "room_expired" ? { expired: true as const } : result.code === "room_left" && showClosed === 3 ? { match_left: true as const } : {};
       return named({ ...fallback(link, "closed"), ...marked });
     }
-    const { partner_left, partner_reaction, partner_line, partner_name, redo, open_turns, hard, ...value } = result.value;
+    const { partner_left, partner_reaction, partner_line, partner_name, redo, open_turns, hard, duel, ...value } = result.value;
     if (await blocked(value.membership.host_id!, value.membership.guest_id)) return null;
     return named({ ...value, family: version === 1 ? "legacy" : "relay", api_version: version, ...(showLeft && partner_left ? { partner_left } : {}),
       ...(showReactions && partner_reaction !== undefined ? { partner_reaction: shownFace(partner_reaction, facePacks) } : {}),
       ...(showChat && partner_line !== undefined ? { partner_line } : {}),
       ...(redo !== undefined && (showRedo >= 2 || (showRedo === 1 && !redo.state.startsWith("start_over_"))) ? { redo } : {}),
-      ...(showOpenTurns && open_turns !== undefined ? { open_turns } : {}), ...(showHard && hard ? { hard } : {}) }, partner_name);
+      ...(showOpenTurns && open_turns !== undefined ? { open_turns } : {}), ...(showHard && hard ? { hard } : {}), ...(showDuel && duel ? { duel } : {}) }, partner_name);
   } catch (error) { logWarning("room_inbox_entry_failed", { api_version: version, reason: errorCode(error) }); return named(fallback(link)); }
 }
 

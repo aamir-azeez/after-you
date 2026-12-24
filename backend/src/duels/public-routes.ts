@@ -16,7 +16,7 @@ import { isFinal, type Duel } from "./model";
 import { lastingAnswer, type ShownHeld } from "./payout-receipt";
 import { finishedPublic, heldState, holder, publicKnown, seatOf } from "./public";
 import { RECENT_PARTNER_MS } from "../friend-former";
-import { boardOf, duelsAt, fields, openDuels, party } from "./routes";
+import { boardOf, duelsAt, fields, openDuels, party, splitParty } from "./routes";
 import { duelsOn } from "./turn-hook";
 import { announceLobby } from "./news";
 import type { DuelRef, PartyState } from "./party";
@@ -67,7 +67,8 @@ export async function joiners(env: Env, player: string, as: "alone" | "auto", no
   const avoid = (rows: readonly Seated[], lists: readonly string[][]) => new Set([...lists.flat(), ...rows.flatMap(row => row.member.blocked_by ?? [])]);
   const partner = mine.party.partner;
   const alone = (): Team => ({ players: [player], rows: [mine], looks: [mine.party.look], avoid: avoid([mine], [myGate.blocked_players]) });
-  if (as === "alone" || !partner) return alone();
+  // A partner blocked either way since the party formed is queued with no more.
+  if (as === "alone" || !partner || myGate.blocked_players.includes(partner) || mine.member.blocked_by?.includes(partner)) return alone();
   const [theirs, theirGate] = await Promise.all([read(env, partner, now), gate(partner)]);
   if (theirs.party.partner !== player) return alone();
   if (!publicOpenTo(theirs.member)) throw new ApiError(409, "partner_public_off");
@@ -151,6 +152,7 @@ export async function blockPlayer(env: Env, owner: string, deviceHash: string, t
   if (handle !== null) await party(env, owner).addDuelBlock({ handle, id: target, label: label ?? null, at: now } satisfies DuelBlock);
   unwrap(await env.SAFETY_PROFILES.getByName(owner).setBlock(owner, deviceHash, target, true));
   await party(env, target).noteBlockedBy(owner, true);
+  await splitParty(env, owner, target, now);
   return handle ?? target;
 }
 

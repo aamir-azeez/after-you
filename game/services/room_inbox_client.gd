@@ -505,7 +505,7 @@ func _normalize_room(value: Dictionary) -> Dictionary:
 		"remote_activity_sequence":int(value.get("remote_activity_sequence",0)),
 		"activity_at":timestamp,
 		"family":str(value.get("family","unknown")),
-	}.merged({"partner_left":true} if Typed.equal(value.get("partner_left"), true) else {}).merged(_partner_reaction(value)).merged(_partner_line(value)).merged({"redo":value.redo.duplicate()} if valid_redo(value.get("redo")) else {}).merged(_open_turns(value)).merged({"hard":true} if Typed.equal(value.get("hard"), true) else {})
+	}.merged({"partner_left":true} if Typed.equal(value.get("partner_left"), true) else {}).merged(_partner_reaction(value)).merged(_partner_line(value)).merged({"redo":value.redo.duplicate()} if valid_redo(value.get("redo")) else {}).merged(_open_turns(value)).merged({"hard":true} if Typed.equal(value.get("hard"), true) else {}).merged({"duel":true} if Typed.equal(value.get("duel"), true) else {})
 
 ## An open turns room in play (to clients that send X-AfterYou-Open-Turns): its
 ## turn and cap, and the slot that played turn 1, worked out from whose turn
@@ -560,7 +560,7 @@ func _note_partner_name(value: Dictionary, membership: Dictionary) -> void:
 ## send X-AfterYou-End-Reactions while the server shows them) and partner_name
 ## (to clients that send X-AfterYou-Display-Names while the server shows them).
 static func _optional_keys(value: Dictionary) -> int:
-	return int(value.has("partner_left")) + int(value.has("partner_reaction")) + int(value.has("partner_line")) + int(value.has("partner_name")) + int(value.has("redo")) + int(value.has("open_turns")) + int(value.has("hard")) + int(value.has("expired")) + int(value.has("match_left"))
+	return int(value.has("partner_left")) + int(value.has("partner_reaction")) + int(value.has("partner_line")) + int(value.has("partner_name")) + int(value.has("redo")) + int(value.has("open_turns")) + int(value.has("hard")) + int(value.has("duel")) + int(value.has("expired")) + int(value.has("match_left"))
 
 static func room_key(api_version: int, room_id: String) -> String:
 	return str(api_version) + ":" + room_id
@@ -612,6 +612,7 @@ static func valid_server_room(value: Variant) -> bool:
 	if value.has("redo") and not valid_redo(value.redo): return false
 	if value.has("open_turns") and not valid_open_turns(value.open_turns): return false
 	if value.has("hard") and not Typed.equal(value.hard, true): return false
+	if value.has("duel") and not Typed.equal(value.duel, true): return false
 	if value.has("expired") and not Typed.equal(value.expired, true): return false
 	if value.has("match_left") and not Typed.equal(value.match_left, true): return false
 	# A name is only checked for shape; one that breaks the name rules is ignored later.
@@ -649,6 +650,7 @@ static func valid_room(value: Variant) -> bool:
 	if value.has("redo") and not valid_redo(value.redo): return false
 	if value.has("open_turns") and not _valid_kept_open_turns(value.open_turns): return false
 	if value.has("hard") and not Typed.equal(value.hard, true): return false
+	if value.has("duel") and not Typed.equal(value.duel, true): return false
 	if not value.get("api_version") is int and not value.get("api_version") is float: return false
 	if value.api_version not in [1,2] or not Presence.valid_id(value.get("room_id")): return false
 	if not value.get("chapter_key") is String or value.chapter_key.is_empty() or value.chapter_key.length() > 80: return false
