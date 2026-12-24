@@ -34,7 +34,7 @@ var _close := false
 var _close_up := false
 ## Where the camera looks from, once it is there.
 var _ahead := 0.0
-var _boxes: Array = []
+var _things: Array = []
 var _leaving := -1.0
 var _done: Callable
 var _hurry := 1.0
@@ -137,26 +137,36 @@ func _moment_view(speaking: Array, at: Vector3, tall: float) -> Dictionary:
 
 ## How much of a speaker at `at` something else covers, seen from `eye`: a few points of it, each covered or not.
 func _hidden(speaking: Array, at: Vector3, tall: float, yaw: float, eye: Vector3) -> float:
-	if _boxes.is_empty(): _boxes = _solid()
-	var right := Vector3(cos(yaw), 0, -sin(yaw)) * tall * 0.3
+	if _things.is_empty(): _things = _solid()
+	var right := Vector3(cos(yaw), 0, -sin(yaw)) * tall * 0.38
 	var hidden := 0.0
-	for point: Vector3 in [Vector3(0, tall * 0.68, 0), Vector3(0, tall * 0.62, 0) + right, Vector3(0, tall * 0.62, 0) - right, Vector3(0, tall * 0.25, 0)]:
+	for point: Vector3 in [Vector3(0, tall * 0.68, 0), Vector3(0, tall * 0.62, 0) + right, Vector3(0, tall * 0.62, 0) - right, Vector3(0, tall * 0.25, 0) + right * 0.7, Vector3(0, tall * 0.25, 0) - right * 0.7]:
 		var to := at + point
-		var covered := _boxes.any(func(box: Array) -> bool: return (box[1] as AABB).intersects_segment((box[0] as Transform3D) * eye, (box[0] as Transform3D) * to) != null and not (box[1] as AABB).has_point((box[0] as Transform3D) * to))
+		var covered := _things.any(func(thing: Array) -> bool: return _between(thing, eye, to))
 		for id: String in _figures:
 			if id in speaking or covered or not is_instance_valid(_figures[id]): continue
 			covered = AABB(_figures[id].global_position - Vector3(0.36, 0, 0.36), Vector3(0.72, _tall(id), 0.72)).intersects_segment(eye, to) != null
 		if covered: hidden += 1.0
 	return hidden
 
-## What stands about in the level near the talk, as [into its own space, its box]; the pips and characters are not in it.
+## Whether `thing` is really in the way: its box first, then its own triangles, since a level's still pieces are one big mesh
+## whose box has everyone in it.
+static func _between(thing: Array, eye: Vector3, to: Vector3) -> bool:
+	var from: Vector3 = (thing[0] as Transform3D) * eye
+	var end: Vector3 = (thing[0] as Transform3D) * to
+	if (thing[1] as AABB).intersects_segment(from, end) == null: return false
+	if thing.size() == 3: thing.append((thing[2] as Mesh).generate_triangle_mesh())
+	return thing[3] != null and not (thing[3] as TriangleMesh).intersect_segment(from, end).is_empty()
+
+## What stands about in the level near the talk, as [into its own space, its box, its mesh]; the pips and characters are not
+## in it.
 func _solid() -> Array:
 	var found: Array = []
 	for mesh: MeshInstance3D in world.find_children("*", "MeshInstance3D", true, false):
 		if not mesh.is_visible_in_tree() or mesh.mesh == null or _figures.values().any(func(figure: Node) -> bool: return figure.is_ancestor_of(mesh)): continue
 		var box := mesh.get_aabb()
 		if mesh.global_transform.basis.determinant() == 0.0 or box.size.length() < 0.05: continue
-		found.append([mesh.global_transform.affine_inverse(), box])
+		found.append([mesh.global_transform.affine_inverse(), box, mesh.mesh])
 	return found
 
 func _tall(id: String) -> float:
@@ -240,6 +250,6 @@ func drop() -> void:
 		_lens.queue_free()
 	_lens = null
 	_figures = {}
-	_boxes = []
+	_things = []
 	_homes = {}
 	_walks = {}
