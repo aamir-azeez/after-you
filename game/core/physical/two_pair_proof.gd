@@ -10,6 +10,7 @@ const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const ChatLines = preload("res://core/physical/chat_lines.gd")
+const PipContact = preload("res://core/physical/pip_contact.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
 const COMFORT_VERSION := 8
@@ -31,6 +32,8 @@ var _schema: int
 ## (runtime.gd handoff_world), by recording hash.
 var _replayed: Dictionary = {}
 var _worlds: Dictionary = {}
+## Pips bonk: the walks each of those turns had cut (runtime.gd walk_cuts), by recording hash.
+var _cuts: Dictionary = {}
 
 func _init(catalog: Script, factory: Script, version: int, schema: int = -1) -> void:
 	_catalog = catalog
@@ -117,25 +120,34 @@ func _verify_raw(definition: Dictionary, record: Dictionary, checkpoint: Diction
 	if open:
 		var handoff: Dictionary = simulation.handoff_world()
 		_worlds[str(record.recording_hash)] = handoff
+		if PipContact.on(definition, _version):
+			_cuts[str(record.recording_hash)] = simulation.walk_cuts()
+			result["cuts"] = simulation.walk_cuts()
 		MemoryTrace.keep(id, result, handoff)
 	return result
 
 ## Open turns: where the turn after `prior` (the stage's turns in `chain`
 ## before it) starts: {"world": the world prior handed off at its tick M,
-## "handoff_tick": H}, from this proof's or the kept worlds, or by checking
+## "handoff_tick": H, and where pips bonk "cuts": prior's walk_cuts}, from this proof's or the kept worlds, or by checking
 ## prior again (which plays the stage's turns once each on a miss); {} when
 ## prior never reached its hand-off or does not replay exactly.
 func turn_start(definition: Dictionary, checkpoint: Dictionary, prior: Dictionary, chain: Array) -> Dictionary:
 	var key := str(prior.get("recording_hash", ""))
 	var world: Dictionary = _worlds.get(key, {})
 	if world.is_empty(): world = MemoryTrace.world(MemoryTrace.key(_factory, _version, prior))
-	if world.is_empty():
+	var bonks := PipContact.on(definition, _version)
+	if bonks and not world.is_empty() and not _cuts.has(key):
+		var kept := MemoryTrace.check(MemoryTrace.key(_factory, _version, prior))
+		if kept.has("cuts"): _cuts[key] = kept.cuts
+	if world.is_empty() or (bonks and not _cuts.has(key)):
 		var checked := _verify_raw(definition, prior, checkpoint, chain.back() if not chain.is_empty() else {}, chain.slice(0, maxi(0, chain.size() - 1)), true)
 		if not checked.valid: return {}
 		world = _worlds.get(key, {})
 	if world.is_empty() or Canonical.digest(world) != str(prior.get(OpenTurns.HANDOFF_HASH, "")): return {}
 	var lengths: Array = (chain + [prior]).map(func(each: Dictionary) -> int: return int(each.get("duration_ticks", 0)))
-	return {"world": world, "handoff_tick": OpenTurns.handoff_tick(lengths, chain.size() + 2)}
+	var start := {"world": world, "handoff_tick": OpenTurns.handoff_tick(lengths, chain.size() + 2)}
+	if bonks: start["cuts"] = _cuts[key]
+	return start
 
 ## _verify_raw once per recording hash in this proof (open turns chains).
 func _replayed_turn(definition: Dictionary, record: Dictionary, checkpoint: Dictionary, chain: Array) -> Dictionary:

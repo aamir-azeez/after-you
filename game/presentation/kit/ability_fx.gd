@@ -14,6 +14,8 @@ extends RefCounted
 ##   DUST: where a throw comes down on ground: a small cream puff of soft dots
 ##         drifting out and fading. Where it is lost in water the shared
 ##         SplashBurst (kit/splash_burst.gd) is the splash instead.
+##   BONK: two pips bumping into each other (kit/pip_bonk.gd): four small stars in
+##         the trail's creams popping up and out from between them.
 ##   THROW RING: the Throw's wind-up on the ground under the pip (throw_rings):
 ##         a soft ring filling while it charges, turning into a small arrow at the
 ##         aim, gone on release; read from the recorded throw, so live, replay and
@@ -30,12 +32,14 @@ const SWAP := &"swap"
 const POP := &"pop"
 const TRAIL := &"trail"
 const DUST := &"dust"
+const BONK := &"bonk"
 ## How long each lasts, in seconds (a trail lasts until released, then its last star's life).
-const LIFE := {SWAP: 0.85, POP: 0.7, DUST: 0.5}
+const LIFE := {SWAP: 0.85, POP: 0.7, DUST: 0.5, BONK: 0.5}
 ## The swap's star colours (the pips' peach and mint, and cream) and the pop's (the ring's red and cream).
 const SWAP_COLORS: Array[Color] = [Color("f4c38d"), Color("91d6c6"), Color("fff3dc")]
 const POP_COLORS: Array[Color] = [Color("e5584a"), Color("fff3e2")]
 const STARS := 6
+const BONK_STARS := 4
 const DOTS := 12
 ## A star's size (its half width, metres, times the burst's size) and how far it spirals and rises.
 const STAR_SIZE := 0.09
@@ -176,7 +180,7 @@ func advance(delta: float) -> bool:
 	var life := _age / float(LIFE[_kind])
 	var live := life < 1.0
 	if live:
-		if _kind == SWAP: _swirl(life)
+		if _kind == SWAP or _kind == BONK: _swirl(life)
 		elif _kind == DUST: _puff(life)
 		else: _pop(life)
 	elif is_instance_valid(root):
@@ -248,13 +252,14 @@ func _build(kind: StringName, parent: Node3D, at: Vector3, size: float, reduced:
 	root.name = "AbilityFx"
 	root.position = at
 	parent.add_child(root)
-	if kind == SWAP:
-		for index in range(STARS):
+	if kind == SWAP or kind == BONK:
+		var colors := SWAP_COLORS if kind == SWAP else TRAIL_COLORS
+		for index in range(STARS if kind == SWAP else BONK_STARS):
 			var vary := 0.7 + 0.3 * fposmod(float(index) * 0.618034, 1.0)
 			var star := MeshInstance3D.new()
-			star.name = "SwapStar"
+			star.name = "SwapStar" if kind == SWAP else "BonkStar"
 			star.mesh = SparkleStar.star()
-			star.material_override = SparkleStar.look(SWAP_COLORS[index % SWAP_COLORS.size()])
+			star.material_override = SparkleStar.look(colors[index % colors.size()])
 			star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			star.set_meta("angle", float(index) * 2.399963)
 			star.set_meta("reach", 0.55 + 0.45 * fposmod(float(index) * 0.381966, 1.0))

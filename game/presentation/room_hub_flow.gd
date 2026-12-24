@@ -79,7 +79,7 @@ var host: Node
 ## The chapter last chosen or hosted in Play with a friend. Every rebuilt hub
 ## starts from it, so leaving for Friends or a room keeps the choice; First
 ## Steps is only the default before the first choice.
-var selected_chapter := ChapterRegistry.FIRST_STEPS
+var selected_chapter := ChapterRegistry.latest_key(ChapterRegistry.FIRST_STEPS)
 var host_visibility := "friends"
 ## The host panel's Hard chip as last chosen (services/hard_mode.gd).
 var host_hard := false

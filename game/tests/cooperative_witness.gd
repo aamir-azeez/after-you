@@ -3,6 +3,7 @@ extends RefCounted
 const Simulation = preload("res://core/cooperative/simulation.gd")
 const Catalog = preload("res://core/cooperative/stage_catalog.gd")
 const Solid = preload("res://core/solid_footprint.gd")
+const PipContact = preload("res://core/physical/pip_contact.gd")
 
 static func chapter(key: String) -> Dictionary:
 	var level := Catalog.definition(key)
@@ -78,11 +79,16 @@ static func receiver(level: Dictionary, stage_id: String, checkpoint: Dictionary
 ## the side the pip comes from, where it works it; a leg that runs into one
 ## stops there rather than pushing at it. A leg that pushes the shared ball
 ## into a holder ends where the holder's catch stops the pip (runtime.gd
-## _ball_holders), as a player would let go there.
+## _ball_holders), as a player would let go there. The other pip, where pips
+## bonk (core/physical/pip_contact.gd), is walked round like a hand; one standing
+## at the destination ends the walk beside them, one at the corner has the legs
+## walked the other way round, and one that leaves no way round is waited for
+## while its replay lasts.
 static func walk(sim: RefCounted, destination: Array) -> void:
 	var hands := hands_of(sim)
 	destination = beside(hands, sim.snapshot().players[sim.active_slot], destination)
-	for axis: String in ["x", "z"]:
+	var legs := ["x", "z"]
+	for axis: String in legs:
 		var index := 0 if axis == "x" else 1
 		var line := Line.new(sim, axis)
 		for _tick in range(Simulation.MAX_TICKS):
@@ -98,6 +104,13 @@ static func walk(sim: RefCounted, destination: Array) -> void:
 			if int(now.x) == int(player.x) and int(now.z) == int(player.z) and against(hands, now, axis, signi(distance)):
 				line.detour = sidestep(sim, hands, axis, signi(distance))
 				if line.detour.is_empty(): break
+			elif friend_ahead(sim, now, axis, signi(distance)):
+				var friend: Dictionary = sim._players[sim.memory_slot]
+				if (int(destination[index]) - int(friend[axis])) * signi(distance) < PipContact.BODY_CM:
+					if legs.size() == 2 and axis == "x" and PipContact.at(friend).distance_to(Vector2i(int(destination[0]), int(destination[1]))) >= PipContact.BODY_CM: legs.append("x")
+					break
+				line.detour = sidestep(sim, hands, axis, signi(distance))
+				if line.detour.is_empty() and sim.tick >= sim.replay_ticks(): break
 			elif int(now.x) == int(player.x) and int(now.z) == int(player.z) and caught_against(sim): break
 
 ## Whether a holder caught the shared ball on the live pip's push going on (runtime.gd _ball_runs).
@@ -127,6 +140,7 @@ class Line:
 		var next := Vector2i(int(player.x), int(player.z)) + (Vector2i(back * 8, 0) if other == "x" else Vector2i(0, back * 8))
 		for hand: Dictionary in hands:
 			if str(hand.get("surface_id", "")) == str(player.surface_id) and Solid.blocked([hand], next, Solid.BODY_CM): return false
+		if sim.get("_bonks") == true and PipContact.meets(Vector2i(int(player.x), int(player.z)), next, next - Vector2i(int(player.x), int(player.z)), PipContact.at(sim._players[sim.memory_slot])): return false
 		var input := {"move_x": 0.0, "move_z": 0.0}
 		input["move_" + other] = clampf(float(at - int(player[other])) / 8.0, -1.0, 1.0)
 		sim.step(input)
@@ -138,6 +152,13 @@ class Line:
 static func hands_of(sim: RefCounted) -> Array:
 	var stage: Variant = sim.get("stage")
 	return Solid.solids(stage.get("levers", []) + stage.get("controls", [])) if stage is Dictionary else []
+
+## Whether a step along `axis` the way of `sign` would walk into the other pip (never where pips do not bonk).
+static func friend_ahead(sim: RefCounted, player: Dictionary, axis: String, sign: int) -> bool:
+	if sim.get("_bonks") != true: return false
+	var friend: Dictionary = sim._players[sim.memory_slot]
+	var way := Vector2i(sign * 8, 0) if axis == "x" else Vector2i(0, sign * 8)
+	return PipContact.level_with(friend, sim._players[sim.active_slot], sim._slopes) and PipContact.meets(PipContact.at(player), PipContact.at(player) + way, way, PipContact.at(friend))
 
 ## `destination` moved out of any of `hands`' kept-out circles, to its edge
 ## on the side `player` stands.
@@ -165,16 +186,20 @@ static func sidestep(sim: RefCounted, hands: Array, axis: String, sign: int) -> 
 			var centre := int(hand.position_cm[1 if other == "z" else 0])
 			away = 1 if int(start[other]) >= centre else -1
 			found = hand
+	if found.is_empty() and friend_ahead(sim, start, axis, sign):
+		var friend: Dictionary = sim._players[sim.memory_slot]
+		found = {"position_cm": [int(friend.x), int(friend.z)]}
+		away = 1 if int(start[other]) >= int(friend[other]) else -1
 	for side: int in [away, -away]:
 		for _tick in range(16):
 			var player: Dictionary = sim.snapshot().players[sim.active_slot]
-			if not against(hands, player, axis, sign): return found
+			if not against(hands, player, axis, sign) and not friend_ahead(sim, player, axis, sign): return found
 			var input := {"move_x": 0.0, "move_z": 0.0}
 			input["move_" + other] = float(side)
 			sim.step(input)
 			var now: Dictionary = sim.snapshot().players[sim.active_slot]
 			if int(now.x) == int(player.x) and int(now.z) == int(player.z): break
-		if not against(hands, sim.snapshot().players[sim.active_slot], axis, sign): return found
+		if not against(hands, sim.snapshot().players[sim.active_slot], axis, sign) and not friend_ahead(sim, sim.snapshot().players[sim.active_slot], axis, sign): return found
 	return {}
 
 ## Whether a step along `axis` the way of `sign` would enter a hand's footprint.

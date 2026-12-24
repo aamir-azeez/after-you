@@ -232,6 +232,16 @@ var _carried := false
 const BUMP_DURATION := 0.28
 const BUMP_FACE := 0.5
 var _bump_age := BUMP_DURATION
+## A bonk into the other pip (play_bonk): how long the squash and the tiny hop
+## back last, how far back and up it goes (m), its squash, and the face's time.
+const BONK_DURATION := 0.36
+const BONK_BACK := 0.16
+const BONK_UP := 0.12
+const BONK_SQUASH := 0.17
+const BONK_FACE := 0.7
+var _bonk_age := BONK_DURATION
+## The way it hops (x, z, in the parent's space), scaled by how hard it was hit.
+var _bonk_away := Vector2.ZERO
 ## A teeter at a drop it may not walk off (play_teeter): it tips out over the
 ## edge with a little stretch, rocks side to side with the leaf flailing, then
 ## pulls back and plops steady. TEETER_TIP seconds to tip out, TEETER_LEAN
@@ -396,6 +406,7 @@ func reset_motion() -> void:
 	celebration_age=CELEBRATION_DURATION
 	_celebration_complete=false
 	_bump_age=BUMP_DURATION
+	_bonk_age=BONK_DURATION
 	_teeter_age=TEETER_DURATION
 	end_ride()
 	_clear_reunion_sparkles()
@@ -586,6 +597,7 @@ func advance_motion(displacement: Vector3, delta: float, reduced_motion: bool, m
 	celebration_age=minf(CELEBRATION_DURATION,celebration_age+delta)
 	_wake_age=minf(SpiritIdle.WAKE_DURATION,_wake_age+delta)
 	_bump_age=minf(BUMP_DURATION,_bump_age+delta)
+	_bonk_age=minf(BONK_DURATION,_bonk_age+delta)
 	_teeter_age=minf(TEETER_DURATION,_teeter_age+delta)
 	_press_time=_press_time+delta if _press>0.0 else 0.0
 	var landed := false
@@ -759,6 +771,12 @@ func _apply_pose(amount: float) -> void:
 		upper_body.position.z-=jolt*0.04
 		upper_body.rotation.x-=jolt*0.3
 		squash+=jolt*0.1
+	if _bonk_age<BONK_DURATION:
+		# A bonk: squashed as the two meet, a tiny hop back, a soft plop.
+		var jump := sin(clampf(_bonk_age/BONK_DURATION*1.25-0.15,0.0,1.0)*PI)
+		var back := facing.basis.inverse()*Vector3(_bonk_away.x,0.0,_bonk_away.y)
+		upper_body.position+=back*BONK_BACK*jump+Vector3(0.0,BONK_UP*_bonk_away.length()*jump,0.0)
+		squash+=(Motion.kick(_bonk_age,BONK_DURATION*0.4)+Motion.kick(_bonk_age-BONK_DURATION*0.8,BONK_DURATION*0.4)*0.5)*BONK_SQUASH*_bonk_away.length()
 	var flail := 0.0
 	if _teeter_age<TEETER_DURATION:
 		var teeter := teeter_pose()
@@ -944,6 +962,16 @@ func play_hop(duration: float, contact: float = 0.8) -> void:
 func play_bump(reduced: bool) -> void:
 	show_expression(Look.SURPRISED, BUMP_FACE)
 	if not reduced: _bump_age = 0.0
+
+## A bonk into the other pip, which stands the other way from `away` (x, z, in
+## the parent's space; its length, up to 1, is how hard): a quick squash, a tiny
+## hop back and a startled face. Called for the simulation's own bonk, so a
+## replay bonks alike. Only the drawing moves. Reduce motion keeps only the face.
+func play_bonk(away: Vector2, reduced: bool) -> void:
+	show_expression(Look.SURPRISED, BONK_FACE)
+	if reduced: return
+	_bonk_away = away.limit_length(1.0)
+	_bonk_age = 0.0
 
 ## A wobble at a drop it may not walk off (water, a gap, the map's edge),
 ## `toward` it (x, z, in the parent's space): it turns to face the drop, tips

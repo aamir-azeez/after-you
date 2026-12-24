@@ -176,6 +176,15 @@ static func on_stone(row: Dictionary, along: int) -> bool:
 		if along >= int(stone[0]) and along <= int(stone[1]): return true
 	return false
 
+## The stone whose top holds (x, z) cm, as "<crossing>#<its place in the row>", or "".
+static func stone_at(rows: Array, x: int, z: int) -> String:
+	var row := row_at(rows, x, z)
+	if row.is_empty(): return ""
+	var along := x if int(row.axis) == 0 else z
+	for index in range(row.stones.size()):
+		if along >= int(row.stones[index][0]) and along <= int(row.stones[index][1]): return "%s#%d" % [row.id, index]
+	return ""
+
 ## The water a pip at `along` (not on a stone) is over: [low, high] cm along the row, from the stone (or bank)
 ## behind it to the next.
 static func gap_at(row: Dictionary, along: int) -> Array:

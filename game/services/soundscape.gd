@@ -392,7 +392,7 @@ func in_turn() -> bool:
 static func event_source(event: String, live_role: String) -> String:
 	# Named by what moved, whoever played it: the same crossing, spirit or control
 	# sounds the same live, in memory, on retry and in replay.
-	if event.begins_with("bridge_open") or event.begins_with("selector:") or event.begins_with("closing:") or event.begins_with("drowned:") or event.begins_with("fell:") or event.begins_with("dropped:") or event.begins_with("lifesaved:") or event.begins_with("ability:sleep:") or event.begins_with("item_lost:") or event == "swapped": return event + "|" + event
+	if event.begins_with("bridge_open") or event.begins_with("selector:") or event.begins_with("closing:") or event.begins_with("drowned:") or event.begins_with("fell:") or event.begins_with("dropped:") or event.begins_with("lifesaved:") or event.begins_with("ability:sleep:") or event.begins_with("item_lost:") or event.begins_with("bonk:") or event == "swapped": return event + "|" + event
 	if event in FIRST_SPIRIT_EVENTS: return "a|" + event
 	if event in SECOND_SPIRIT_EVENTS: return "b|" + event
 	return live_role + "|" + event

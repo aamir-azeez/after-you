@@ -153,7 +153,8 @@ func annotate(state: Dictionary, input: Dictionary = {}) -> Dictionary:
 	return shown
 
 func _refused(slot: String, frame: Dictionary, player: Variant, state: Dictionary, tick: int) -> Dictionary:
-	if not player is Dictionary or not _last.has(slot): return {}
+	# A pip stopped by the other pip (core/physical/pip_contact.gd) met no barrier or edge.
+	if not player is Dictionary or not _last.has(slot) or bool(state.get("touching", false)): return {}
 	var cut := held_back(frame, _last[slot], Vector2i(int(player.x), int(player.z)))
 	if cut == Vector2i.ZERO: return {}
 	var into := Vector2(cut).normalized()
