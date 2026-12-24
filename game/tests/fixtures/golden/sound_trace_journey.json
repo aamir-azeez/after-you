@@ -35,6 +35,43 @@
 				"stage_id": "the-way-light-returns"
 			}
 		],
+		"conservatory@3": [
+			{
+				"a": [
+					"46 switch_set selector:court-fork|selector:court-fork",
+					"108 bridge_opened bridge_opened:high-stair|bridge_opened:high-stair",
+					"108 bridge_opened bridge_opened:balcony-hatch|bridge_opened:balcony-hatch",
+					"108 switch_set selector:high-return|selector:high-return"
+				],
+				"b": [
+					"46 switch_set selector:court-fork|selector:court-fork",
+					"71 lever_pulled lever:hatch-bolt|lever:hatch-bolt",
+					"108 bridge_opened bridge_opened:high-stair|bridge_opened:high-stair",
+					"108 bridge_opened bridge_opened:balcony-hatch|bridge_opened:balcony-hatch",
+					"108 switch_set selector:high-return|selector:high-return",
+					"220 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
+					"220 switch_set selector:garden-return|selector:garden-return",
+					"229 seed_landed b|drop",
+					"338 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "a-light-above"
+			},
+			{
+				"a": [
+					"70 bridge_opened bridge_opened:lower-crossing|bridge_opened:lower-crossing",
+					"70 switch_set selector:crossing-return|selector:crossing-return"
+				],
+				"b": [
+					"70 bridge_opened bridge_opened:lower-crossing|bridge_opened:lower-crossing",
+					"70 switch_set selector:crossing-return|selector:crossing-return",
+					"72 bridge_opened bridge_opened:room-return|bridge_opened:room-return",
+					"72 pad_pressed pad:return-shutter|pad:return-shutter",
+					"321 bridge_closed closing:room-return|closing:room-return",
+					"321 pad_released pad:return-shutter|pad:return-shutter"
+				],
+				"stage_id": "the-way-light-returns"
+			}
+		],
 		"fog-marsh@1": [
 			{
 				"a": [
@@ -86,6 +123,45 @@
 			}
 		],
 		"long-way-home@3": [
+			{
+				"a": [
+					"998 bridge_opened bridge_opened:friend-crossing|bridge_opened:friend-crossing",
+					"998 switch_set selector:home-swing|selector:home-swing",
+					"998 bridge_closed bridge_opened:home-shortcut|bridge_closed"
+				],
+				"b": [
+					"30 bridge_opened bridge_opened:bank-steps|bridge_opened:bank-steps",
+					"30 switch_set selector:bank-swing|selector:bank-swing",
+					"30 bridge_closed bridge_opened:bank-rest|bridge_closed",
+					"998 bridge_opened bridge_opened:friend-crossing|bridge_opened:friend-crossing",
+					"998 switch_set selector:home-swing|selector:home-swing",
+					"998 bridge_closed bridge_opened:home-shortcut|bridge_closed",
+					"1377 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "the-path-you-leave"
+			},
+			{
+				"a": [
+					"21 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
+					"21 switch_set selector:hall-lamp|selector:hall-lamp",
+					"47 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"47 pad_pressed pad:near-window|pad:near-window"
+				],
+				"b": [
+					"21 bridge_opened bridge_opened:garden-arch|bridge_opened:garden-arch",
+					"21 switch_set selector:hall-lamp|selector:hall-lamp",
+					"47 bridge_opened bridge_opened:near-crossing|bridge_opened:near-crossing",
+					"47 pad_pressed pad:near-window|pad:near-window",
+					"225 bridge_opened bridge_opened:garden-door|bridge_opened:garden-door",
+					"225 switch_set selector:walk-gate|selector:walk-gate",
+					"375 bridge_opened bridge_opened:porch-door|bridge_opened:porch-door",
+					"375 switch_set selector:porch-shutter|selector:porch-shutter",
+					"472 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "a-place-beside-you"
+			}
+		],
+		"long-way-home@4": [
 			{
 				"a": [
 					"998 bridge_opened bridge_opened:friend-crossing|bridge_opened:friend-crossing",
