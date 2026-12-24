@@ -229,7 +229,7 @@ static func item_spot(style: String, root: Node3D, spot: Dictionary, item_style:
 		_ when Sets.fits("item_spot", style):
 			ContactShadows.mark(root)
 			SpaceSet.build(root, {"kind": style}, 1.0, true)
-	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.footprint(item_style) != null and style != "none" else null
+	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.footprint(item_style) != Vector2.ZERO and style != "none" else null
 
 ## The reach of a solid spot (m): its circle, a pip's body and its reach.
 static func reach(spot: Dictionary) -> float:

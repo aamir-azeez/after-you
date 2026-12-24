@@ -52,12 +52,6 @@ const LENS_RING := Color("d5b876")
 ## (socket.gd outline); a style missing here has no outline. The lens stands on its edge facing the camera:
 ## its footprint is its ring's width and a thin depth.
 const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72), "lens": Vector2(0.41, 0.05)}
-## The same for any style, a space set's item included (its row's "foot"); null for a style with none.
-static func footprint(item_style: String) -> Variant:
-	if FOOTPRINTS.has(item_style): return FOOTPRINTS[item_style]
-	var foot: Array = Sets.row(item_style).get("item", {}).get("foot", [])
-	return Vector2(foot[0], foot[1]) if foot.size() == 2 else null
-
 ## How an item's icon is turned on a goal's sign (goal_needs.gd), whose face the
 ## camera looks straight down on: `tilt` stands the item up toward the viewer
 ## (degrees; 0 lies it flat, 90 shows its front square on; the sign already faces the camera, so a flat item wants little and a standing one a lot), `yaw` turns it about
@@ -110,6 +104,11 @@ var throw_look: RefCounted = null
 static func icon_basis(item_style: String) -> Basis:
 	var view: Dictionary = ICON_VIEW.get(item_style, ICON_VIEW_DEFAULT)
 	return Basis(Vector3.RIGHT, -deg_to_rad(float(view.tilt))) * Basis(Vector3.UP, deg_to_rad(float(view.yaw)))
+
+## `item_style`'s ground (m), a space set's from its row; `without` when it has none.
+static func footprint(item_style: String, without := Vector2.ZERO) -> Vector2:
+	var foot: Array = Sets.row(item_style).get("item", {}).get("foot", [])
+	return FOOTPRINTS.get(item_style, without) if foot.is_empty() else Vector2(foot[0], foot[1])
 
 ## An item in `item_style` under `parent`, at `at` until the first present.
 static func build(item_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
@@ -240,7 +239,7 @@ func _draw_foam() -> void:
 	if is_nan(_water):
 		if _waterline != null: _waterline.show_cut(0, 0.0)
 		return
-	if _waterline == null: _waterline = WaterlineFoam.afloat(root, FOOTPRINTS.get(style, DEFAULT_HULL), 0.3, Vector2.ZERO, float(Floats.kind(style).draft))
+	if _waterline == null: _waterline = WaterlineFoam.afloat(root, footprint(style, DEFAULT_HULL), 0.3, Vector2.ZERO, float(Floats.kind(style).draft))
 	_waterline.show_cut(0, 1.0)
 	_waterline.set_clock(NAN if reduced_motion else _clock)
 	_waterline.lift_to(0, _water - root.position.y + WaterlineFoam.FOAM_LIFT)
