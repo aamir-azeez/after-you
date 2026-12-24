@@ -908,11 +908,12 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 		_stairs_that_shut[id].visible = str(state.get("drowned", {}).get("route", "")) != id or bool(state.get("bridges", {}).get(id, false))
 	_present_drowned(state)
 
-## Both pips made it: the stage's end lands under both, the chapter's whole (kit/impacts.gd).
+## Both pips made it: the stage's end lands under both, the chapter's whole (kit/impacts.gd). They hop for joy by
+## themselves (set_celebration); a squash too would let the goal's lamp, inside their heads, shine out.
 func _cheer(stage_id: String) -> void:
 	var stages: Array = chapter_definition.get("stages", [])
 	var pips: Array = actors.values().filter(func(pip: Node3D) -> bool: return pip.is_inside_tree())
-	impacts.play(&"cheer", pips.map(func(pip: Node3D) -> Vector3: return pip.global_position), 1.0 if not stages.is_empty() and str(stages.back().id) == stage_id else 0.7, {"both": true, "body": pips})
+	impacts.play(&"cheer", pips.map(func(pip: Node3D) -> Vector3: return pip.global_position), 1.0 if not stages.is_empty() and str(stages.back().id) == stage_id else 0.7, {"both": true})
 
 ## What of crossing `id` goes when it shuts, for the closing warning to fade
 ## (kit/closing_warning.gd): its deck, with everything laid on it (planks,

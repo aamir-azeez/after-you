@@ -24,7 +24,7 @@ const FEELS := {
 	&"thud": {"shake": 1.4, "seconds": 0.35, "dust": 0.85, "squash": 0.13, "ms": 18, "amplitude": 0.35, "far": 0.2},
 	&"slam": {"shake": 1.7, "seconds": 0.45, "dust": 1.2, "squash": 0.16, "ms": 28, "amplitude": 0.5, "far": 0.4},
 	&"rumble": {"shake": 1.0, "seconds": 0.9, "dust": 0.0, "squash": 0.0, "ms": 40, "amplitude": 0.2, "far": 0.5},
-	&"cheer": {"shake": 1.3, "seconds": 0.4, "dust": 0.8, "squash": 0.1, "ms": 35, "amplitude": 0.4, "far": 1.0},
+	&"cheer": {"shake": 1.3, "seconds": 0.4, "dust": 0.8, "squash": 0.0, "ms": 35, "amplitude": 0.4, "far": 1.0},
 }
 ## The simulation's events that land (their part before the ":"), where ("item" its item, "pip" the pip it
 ## names, "live" the pip playing) and how strong. "buzz" false: the press or the cue buzzes already.
