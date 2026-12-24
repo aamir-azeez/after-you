@@ -27,6 +27,7 @@ extends RefCounted
 ## _show_ready(), _show_online_waiting(), _online_refresh(), _begin(),
 ## _after_visible_wait(), _drop_prefetch(), _solo_turn_changed(), ability_turn.ability_level_restarted(), _note_refusal(),
 ## _leave_turn_for_redo() and offer_redo_alerts.
+const ToastSpot = preload("res://presentation/toast_spot.gd")
 const RedoClient = preload("res://services/redo_client.gd")
 const RedoPrompts = preload("res://services/redo_prompts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -306,9 +307,7 @@ func _show_note() -> void:
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
 	host.controls.hud.add_child(panel)
-	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	panel.size = panel.get_combined_minimum_size()
-	panel.position = Vector2((host.controls.hud.size.x - panel.size.x) * 0.5, 104.0)
+	ToastSpot.join(panel, panel.reset_size)
 	host.get_tree().create_timer(NOTE_SECONDS).timeout.connect(func() -> void: if is_instance_valid(panel): panel.queue_free())
 
 ## Home's Play my turn again (or Start over, `kind` "start_over") opened `room_id`: once its

@@ -5,10 +5,21 @@ extends "res://tests/test_friends_navigation.gd"
 const Toast = preload("res://presentation/toast.gd")
 const Copy = preload("res://presentation/player_copy.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
+const ToastSpot = preload("res://presentation/toast_spot.gd")
+const DownloadToast = preload("res://presentation/download_toast.gd")
 ## A synthetic friend who sends this player a request.
 const ASKER := "QQQQQQQQQQQQQQQQQQQQQQ"
 var reduced := false
 var requested := false
+
+## A download that never lands, for the bar.
+class Coming:
+	extends Node
+	signal arrived(id: String)
+	signal failed(id: String)
+	func coming(_id: String) -> bool: return true
+	func has_file(_id: String) -> bool: return false
+	func progress(_id: String) -> float: return 0.4
 
 class FreshMain:
 	extends "res://main.gd"
@@ -19,6 +30,7 @@ class FreshMain:
 
 func _run() -> void:
 	await _component()
+	await _spot()
 	await _in_app()
 	print("TOAST: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
@@ -37,7 +49,7 @@ func _component() -> void:
 	_check(toast.card.mouse_filter == Control.MOUSE_FILTER_IGNORE and toast.label.mouse_filter == Control.MOUSE_FILTER_IGNORE,"The card lets taps through to the screen under it")
 	toast.post("Plain line")
 	_check(toast.visible and toast.text == "Plain line" and not toast._action.visible and not toast._icon_disc.visible and toast.label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER,"A plain line keeps today's centred look")
-	_check(is_equal_approx(toast.card.size.x,Toast.WIDTH) and is_equal_approx(toast.card.size.y,Toast.HEIGHT) and is_equal_approx(toast.card.position.y,Toast.TOP),"It keeps today's size and spot")
+	_check(is_equal_approx(toast.card.size.x,Toast.WIDTH) and is_equal_approx(toast.card.size.y,Toast.HEIGHT) and is_equal_approx(toast.card.position.y,ToastSpot.TOP),"It keeps today's size and spot")
 	toast.dismiss()
 	var pressed := [0]
 	toast.post("New friend request",Toast.FRIENDS_ICON,"View",func() -> void: pressed[0] += 1)
@@ -117,20 +129,12 @@ func _component() -> void:
 	toast._process(Toast.SHOW_SEC)
 	_check(not toast.visible,"With Reduce motion it goes at once")
 	reduced = false
-	# Header row and safe area.
-	toast.in_header = func() -> bool: return true
-	toast.post("New friend request",Toast.FRIENDS_ICON)
-	_check(is_equal_approx(toast.card.position.y,Toast.HEADER_TOP) and toast.card.size.x <= Toast.HEADER_WIDTH,"With a header row it sits in that row")
-	await process_frame
-	await process_frame
-	_check(toast.card.get_global_rect().grow(0.5).encloses(toast.label.get_global_rect()) and toast.card.get_global_rect().grow(0.5).encloses(toast._icon_disc.get_global_rect()),"Its icon and line sit inside the card in the header row: card %s line %s" % [toast.card.get_global_rect(),toast.label.get_global_rect()])
-	toast.in_header = Callable()
 	# A left camera cutout, in the screen's own pixels (as test_cutout_full_bleed does).
 	var native := toast.get_viewport().get_screen_transform() * toast.get_viewport().get_visible_rect()
 	SafeArea.simulate(Rect2(native.position + Vector2(native.size.x * 0.1, 0), native.size - Vector2(native.size.x * 0.1, 0)))
-	toast._place()
+	toast.post("Under a cutout")
 	var safe := SafeArea.rect(toast.get_viewport())
-	_check(safe != toast.get_viewport().get_visible_rect() and safe.encloses(toast.card.get_global_rect()) and is_equal_approx(toast.card.position.y,safe.position.y + Toast.TOP) and is_equal_approx(toast.card.get_global_rect().get_center().x,safe.get_center().x),"It keeps inside the safe area under a camera cutout: safe %s card %s" % [safe,toast.card.get_global_rect()])
+	_check(safe != toast.get_viewport().get_visible_rect() and safe.encloses(toast.card.get_global_rect()) and is_equal_approx(toast.card.position.y,safe.position.y + ToastSpot.TOP) and is_equal_approx(toast.card.get_global_rect().get_center().x,safe.get_center().x),"It keeps inside the safe area under a camera cutout: safe %s card %s" % [safe,toast.card.get_global_rect()])
 	SafeArea.simulate(Rect2())
 	toast.dismiss()
 	toast.post("A long line that wraps ".repeat(8))
@@ -164,25 +168,27 @@ func _in_app() -> void:
 	app._show_home()
 	await process_frame
 	_check(app.toast.get_parent() == app and app.toast.layer > 60,"Main's pop-up is its own layer above Friends and the hub")
-	# Home: a pop-up sits below the avatar badge, never over it (the Home avatar's rect).
+	# Home: the pop-up is centred in the island beside the menu, clear of everything to tap there.
 	app.toast.post("Pick a username to play online.")
 	await process_frame
 	await process_frame
 	var avatar: Rect2 = app.home_menu_view.home_avatar.get_global_rect()
 	var card: Rect2 = app.toast.card.get_global_rect()
-	_check(avatar.has_area() and not card.intersects(avatar) and card.position.y >= avatar.end.y,"On Home the pop-up sits below the avatar badge: card %s avatar %s" % [card, avatar])
+	_check(avatar.has_area() and not card.intersects(avatar),"On Home the pop-up is clear of the avatar badge: card %s avatar %s" % [card, avatar])
+	_on_spot(app, app.toast.card, "Home")
+	_clear_of_buttons(app, app.toast.card, "Home")
 	app.toast.dismiss()
 	await process_frame
 	app.saves.data.settings.reduced_motion = true
 	_check(app.toast._reduced(),"Main's pop-up follows the Reduce motion setting")
 	app.saves.data.settings.reduced_motion = false
-	# Friends: its lines go to the pop-up, in the header row, news without View.
+	# Friends: its lines go to the pop-up, news without View.
 	await app._show_friends()
 	await process_frame
 	_check(app.friends_flow.is_open() and app.toast.layer > app.friends_flow.screen.layer,"The pop-up draws above the open Friends screen")
 	app.friends_flow.screen.notice.emit("New friend request",true)
 	_check(app.toast.showing() and app.toast.text == "New friend request" and not app.toast._action.visible and app.toast._icon_disc.visible,"On Friends a new request shows without View, since its row is on the page")
-	_check(is_equal_approx(app.toast.card.position.y,Toast.HEADER_TOP),"On Friends it sits in the header row")
+	_on_spot(app, app.toast.card, "Friends")
 	await process_frame
 	await process_frame
 	_check(app.toast.card.get_global_rect().grow(0.5).encloses(app.toast.label.get_global_rect()),"On Friends its line sits inside the card: card %s line %s" % [app.toast.card.get_global_rect(),app.toast.label.get_global_rect()])
@@ -195,7 +201,7 @@ func _in_app() -> void:
 	# Elsewhere: View opens Friends.
 	app.notification_flow._friends_news("New friend request")
 	var view_card: Rect2 = app.toast.card.get_global_rect()
-	_check(app.toast.showing() and app.toast._action.visible and app.toast._action.text == Copy.FRIENDS_VIEW and app.toast.card.position.y >= Toast.TOP and not view_card.intersects(app.home_menu_view.home_avatar.get_global_rect()),"On Home a request offers View in the usual spot, clear of the avatar")
+	_check(app.toast.showing() and app.toast._action.visible and app.toast._action.text == Copy.FRIENDS_VIEW and app.toast.card.position.y >= ToastSpot.TOP and not view_card.intersects(app.home_menu_view.home_avatar.get_global_rect()),"On Home a request offers View in the usual spot, clear of the avatar")
 	app.toast._action.pressed.emit()
 	for _i in 4: await process_frame
 	_check(app.friends_flow.is_open() and app.mode == "friends","View opens Friends")
@@ -252,8 +258,11 @@ func _in_app() -> void:
 	app.notification_flow.service_friends()
 	for _i in 3: await process_frame
 	_check(_friend_reads(api) == reads + 1,"A second hint waits for the list's own floor")
+	await _screens(app)
+	_check(ToastSpot.free_part == Callable(app._home_island_area), "Main gives the spot its free part")
 	app.queue_free()
 	await process_frame
+	_check(ToastSpot.free_part.is_null(), "A freed Main lets the spot's free part go")
 	viewport.queue_free()
 	await process_frame
 	for suffix: String in ["", ".tmp", ".backup"]:
@@ -266,3 +275,127 @@ func _server(request: Dictionary, api: FakeApi) -> Dictionary:
 	if request.path == "/v1/friends" and requested:
 		return _ok({"schema_version":1,"friend_code":request.owner,"refresh_after_seconds":30,"shared_room":null,"friends":[{"player_id":ASKER,"request_id":"R".repeat(22),"status":"incoming","online":false,"join_available":false,"expires_after_seconds":0}]})
 	return super._server(request,api)
+
+## Centred in the room the spot gives, its top edge TOP under the safe top.
+func _on_spot(app: Node, card: Control, place: String) -> void:
+	var space := ToastSpot.room(card.get_viewport())
+	var safe := SafeArea.rect(card.get_viewport())
+	var rect := card.get_global_rect()
+	_check(absf(rect.get_center().x - space.get_center().x) <= 1.0 and is_equal_approx(rect.position.y, safe.position.y + ToastSpot.TOP) and safe.encloses(rect), "%s: the pop-up is on the spot: card %s room %s safe %s (%s)" % [place, rect, space, safe, app.mode])
+	var island: Rect2 = app._home_island_area()
+	_check(island.has_area() == (app.mode == "home") and (not island.has_area() or (island.position.x >= 480.0 and island.encloses(rect))), "%s: only Home keeps it off its menu: %s in %s" % [place, rect, island])
+
+func _clear_of_buttons(screen: Node, card: Control, place: String) -> void:
+	var rect := card.get_global_rect()
+	var covered: Array[String] = []
+	for button: Node in screen.find_children("*", "BaseButton", true, false):
+		if card.is_ancestor_of(button) or not button.is_visible_in_tree() or button.name.begins_with("Toast"): continue
+		if rect.intersects((button as Control).get_global_rect()): covered.append("%s %s '%s' in %s" % [button.name, (button as Control).get_global_rect(), button.get("text"), button.get_parent().get_path()])
+	_check(covered.is_empty(), "%s: the card %s covers no button: %s" % [place, rect, covered])
+
+func _bar_up(parent: Node) -> DownloadToast:
+	var downloads := Coming.new()
+	parent.add_child(downloads)
+	var bar := DownloadToast.new()
+	bar.wait = func() -> void: pass
+	parent.add_child(bar)
+	bar.follow("Getting this level's music", "music", "Hide", downloads)
+	return bar
+
+## Every page, a narrow and a wide phone, a cutout, and both cards up at once.
+func _screens(app: Node) -> void:
+	app.toast.dismiss()
+	app._show_home()
+	for _i in 3: await process_frame
+	var viewport: Viewport = app.get_viewport()
+	var window: Variant = viewport.size
+	app.toast.post("A line that stays up while the pages change")
+	var bar := _bar_up(app)
+	for _i in 3: await process_frame
+	var pages: Array = [
+		["Home", func() -> void: app._show_home()],
+		["Settings", func() -> void: app.settings_flow.show_settings()],
+		["the room hub", func() -> void: app.room_hub_flow.show_rooms()],
+		["Friends", func() -> void: app._show_friends()],
+		["Home again", func() -> void:
+			app.friends_flow.screen.close()
+			app._show_home()]]
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 720)]:
+		viewport.size = size
+		for cut: bool in [false, true]:
+			if cut:
+				var native := viewport.get_screen_transform() * viewport.get_visible_rect()
+				SafeArea.simulate(Rect2(native.position + Vector2(native.size.x * 0.08, 0), native.size * Vector2(0.92, 0.95)))
+			for page: Array in pages:
+				page[1].call()
+				SafeArea.poll(self)
+				for _i in 4: await process_frame
+				var place := "%s %s cut %s" % [page[0], size, cut]
+				_on_spot(app, app.toast.card, place)
+				var line: Rect2 = app.toast.card.get_global_rect()
+				var under: Rect2 = bar.card.get_global_rect()
+				_check(not line.intersects(under) and is_equal_approx(under.position.y, line.end.y + ToastSpot.GAP) and absf(under.get_center().x - line.get_center().x) <= 1.0, "%s: the second sits right under the first: %s then %s" % [place, line, under])
+			SafeArea.simulate(Rect2())
+			SafeArea.poll(self)
+	viewport.size = window
+	for _i in 4: await process_frame
+	# Nothing is placed while nothing changes.
+	var placed := ToastSpot.placements
+	for _i in 20: await process_frame
+	_check(ToastSpot.placements == placed, "Idle frames place nothing: %d more" % (ToastSpot.placements - placed))
+	app.toast.dismiss()
+	for _i in 2: await process_frame
+	_check(is_equal_approx(bar.card.global_position.y, ToastSpot.TOP), "Once the first goes, the second moves up to the spot")
+	bar.close()
+	placed = ToastSpot.placements
+	app._show_home()
+	for _i in 4: await process_frame
+	_check(ToastSpot.placements == placed, "With nothing up, a page change places nothing")
+	bar.queue_free()
+
+## The spot by itself: freed or empty free parts, very narrow screens, no safe area, a level.
+func _spot() -> void:
+	var owner := Node.new()
+	var gone := Callable(owner, "get_child_count")
+	owner.free()
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1280, 720)
+	root.add_child(viewport)
+	var toast := Toast.new()
+	viewport.add_child(toast)
+	toast.set_process(false)
+	for part: Callable in [Callable(), gone, func() -> Variant: return null, func() -> Rect2: return Rect2(), func() -> Rect2: return Rect2(1200, 0, 80, 720)]:
+		ToastSpot.free_part = part
+		toast.dismiss()
+		toast.post("Still on screen")
+		_check(is_equal_approx(toast.card.get_global_rect().get_center().x, 640.0) and toast.card.position.y == ToastSpot.TOP, "A free part that is freed, empty or a sliver leaves the whole screen: %s" % toast.card.get_global_rect())
+	ToastSpot.free_part = Callable()
+	for size: Vector2i in [Vector2i(640, 360), Vector2i(400, 225)]:
+		viewport.size = size
+		toast.dismiss()
+		toast.post("Sam wants to play", Toast.FRIENDS_ICON, "Yes", func() -> void: pass, Callable(), func() -> void: pass, "No")
+		for _i in 3: await process_frame
+		var screen := Rect2(Vector2.ZERO, Vector2(size))
+		_check(screen.encloses(toast._yes.get_global_rect()) and screen.encloses(toast._no.get_global_rect()), "On a %s screen both buttons can be tapped: %s %s" % [size, toast._yes.get_global_rect(), toast._no.get_global_rect()])
+	toast.free()
+	viewport.size = Vector2i(1280, 720)
+	# A level: its turn buttons and timer stay clear, both cards up.
+	var key := "conservatory@2"
+	var level: Node = load(Registry.solo_scene(key)).instantiate()
+	viewport.add_child(level)
+	for _i in 4: await process_frame
+	var line := Toast.new()
+	viewport.add_child(line)
+	line.post("Sam sent a friend request", Toast.FRIENDS_ICON, "View", func() -> void: pass)
+	var bar := _bar_up(viewport)
+	for _i in 3: await process_frame
+	_clear_of_buttons(level, line.card, "A level")
+	_clear_of_buttons(level, bar.card, "A level's second card")
+	_check(line.card.global_position.y > ToastSpot.TOP and not line.card.get_global_rect().intersects(bar.card.get_global_rect()), "On a level the cards stack under its ready panel")
+	var ready_panel: Control = level.find_child("RoomActionsPanel", true, false)
+	ready_panel.hide()
+	for _i in 2: await process_frame
+	_check(line.card.global_position.y == ToastSpot.TOP and bar.card.global_position.y > line.card.global_position.y, "With the panel gone they go back up to the spot")
+	viewport.queue_free()
+	await process_frame
+	await process_frame

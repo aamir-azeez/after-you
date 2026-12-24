@@ -117,6 +117,7 @@ const WhatsNewCard = preload("res://presentation/whats_new_card.gd")
 const ChapterArt = preload("res://presentation/chapter_art.gd")
 const ThumbnailShelf = preload("res://presentation/chapter_thumbnail_shelf.gd")
 const Toast = preload("res://presentation/toast.gd")
+const ToastSpot = preload("res://presentation/toast_spot.gd")
 const FriendPlayIcon = preload("res://presentation/friend_play_icon.gd")
 const NotificationBridge = preload("res://services/turn_notification_bridge.gd")
 const InviteLinkBridge = preload("res://services/invite_link_bridge.gd")
@@ -243,6 +244,7 @@ var mode := "home":
 			replays_flow.cancel_solo_collection_scan()
 		var changed := mode!=value
 		mode=value
+		if changed: ToastSpot.changed()
 		# Home's chosen record plays on Home and in menus by its two switches (services/records.gd).
 		if changed and is_instance_valid(soundscape) and soundscape.has_method("refresh_music"): soundscape.refresh_music()
 var _retry_cancel: Callable
@@ -607,11 +609,8 @@ func _build_ui() -> void:
 	toast.theme=ui_theme
 	toast.reduced_motion=func() -> bool: return bool(saves.data.settings.get("reduced_motion",false))
 	InGameModal.reduced_motion=func() -> bool: return bool(saves.data.settings.get("reduced_motion",false))
-	toast.in_header=func() -> bool: return friends_flow.is_open() or duels_flow.is_open()
-	# Home's avatar badge (presentation/home_menu.gd avatar_rect): a pop-up sits below it, never over it. Friends and duels
-	# cover Home, so their header row (in_header) is the one place a pop-up goes then.
-	toast.keep_clear=func() -> Rect2: return home_menu_view.avatar_rect() if mode=="home" and is_instance_valid(home_menu_view) and not (friends_flow.is_open() or duels_flow.is_open()) else Rect2()
 	add_child(toast)
+	ToastSpot.free_part=_home_island_area
 
 func _refresh_safe_area() -> void:
 	if not is_instance_valid(ui):
@@ -811,6 +810,8 @@ func _show_home() -> void:
 	# A tap made while the room session is still busy waits on the Play button (RoomHubFlow.open_from_home).
 	menu.build({"play":room_hub_flow.open_from_home,"solo":journey_flow.show_journey,"friends":_show_friends,"duels":_show_duels,"replays":replays_flow.show_collection,"wardrobe":_open_wardrobe_from_home,"invite":_share_invite_from_home,"whats_new":_open_whats_new_from_home,"leaderboard":_open_leaderboard_from_home,"profile":_open_profile_from_home,"settings":settings_flow.show_settings,"full_journey":store_flow.show_paywall},title_font)
 	home_menu_view = menu
+	# A toast up while Home's menu moves, hides or goes is placed again.
+	for moved: Signal in [menu.item_rect_changed, menu.visibility_changed, menu.tree_exited]: moved.connect(ToastSpot.on_change)
 	# Playing with a friend and Duels need the server: greyed while offline or while the platform rule asks
 	# for a sign-in, back on their own. Friends opens offline, so only the platform rule greys it.
 	OfflineHold.hold_online(menu.play_button)
@@ -2424,17 +2425,15 @@ func _start_downloads() -> void:
 func _start_level_music(downloads: Node) -> void:
 	var notice := LevelMusicNotice.attach(downloads, toast, _full_journey_access)
 	notice.reduced = func() -> bool: return bool(saves.data.settings.get("reduced_motion", false))
-	notice.area = _home_island_area
 	downloads.scan()
 
-## Home's island side, under its top row of buttons: where the download bar sits. Empty
-## on any other screen.
+## Home's island side, the part of Home toasts centre in (presentation/toast_spot.gd).
+## Empty on any other screen.
 func _home_island_area() -> Rect2:
-	if mode != "home" or not is_instance_valid(home_menu_view) or not is_instance_valid(home_stage_view) or friends_flow.is_open() or duels_flow.is_open(): return Rect2()
+	if mode != "home" or not is_instance_valid(home_menu_view) or not home_menu_view.is_visible_in_tree(): return Rect2()
 	var safe := SafeArea.rect(get_viewport())
 	var left: float = home_menu_view.global_position.x + UiTokens.HOME_PANEL_WIDTH
-	var top: float = home_stage_view.header_bottom()
-	return Rect2(left, top, safe.end.x - left, safe.end.y - top)
+	return Rect2(left, safe.position.y, safe.end.x - left, safe.size.y)
 
 func _download_arrived(id: String) -> void:
 	soundscape.refresh_music()
@@ -3094,6 +3093,8 @@ func _exit_tree() -> void:
 	ReportWarning.listener = Callable()
 	ExpiredGames.listener = Callable()
 	InGameModal.reduced_motion = Callable()
+	# The toast spot outlives Main; only the Main that set its free part lets it go.
+	if ToastSpot.free_part == Callable(_home_island_area): ToastSpot.free_part = Callable()
 	# The next scene draws 3D in this same root viewport.
 	if is_instance_valid(_backdrop_view): _backdrop_view.queue_free()
 	if _world_covered:

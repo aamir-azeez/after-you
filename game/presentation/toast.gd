@@ -20,13 +20,11 @@ const Typed = preload("res://services/typed_values.gd")
 ##   such as during play, is kept and runs on the first frame it can, so a View
 ##   never pulls the player out of a room, a replay or a chapter (when_free).
 ##   One is kept at a time; a newer one replaces it and drop_actions forgets it.
-## - It sits inside the safe area. While `in_header` says so (Friends is up) it
-##   sits in the page's header row, so the page under it never moves.
+## - It sits on the one toast spot (presentation/toast_spot.gd).
 ## - With Reduce motion it shows and goes at once and the bar stays hidden;
 ##   otherwise it fades in and out over FADE_SEC.
-## Main owns the one instance (Main.toast) and sets `theme`, `reduced_motion`
-## and `in_header`.
-const SafeArea = preload("res://presentation/safe_area.gd")
+## Main owns the one instance (Main.toast) and sets `theme` and `reduced_motion`.
+const ToastSpot = preload("res://presentation/toast_spot.gd")
 const CurrencyMark = preload("res://presentation/kit/currency_mark.gd")
 const CheckCross = preload("res://presentation/kit/check_cross.gd")
 const FRIENDS_ICON = preload("res://assets/ui/social/users.svg")
@@ -49,15 +47,8 @@ const FONT_SIZE := 18
 ## A line that asks (match found, your turn) is bigger: its words and its check and cross, still inside WIDTH.
 const ASK_FONT_SIZE := 26
 const ASK_BUTTON := 84.0
-## Width and distance from the top of the safe area, in the default spot and in a header row.
 const WIDTH := 700.0
-const TOP := 112.0
-const HEADER_WIDTH := 520.0
-const HEADER_TOP := 22.0
 const HEIGHT := 60.0
-const SIDE_GAP := 16.0
-## The card's gap below a rect it moved down to clear.
-const CLEAR_GAP := 8.0
 const ICON_SIZE := 36.0
 ## A currency's mark in the disc.
 const MARK_SIZE := 24.0
@@ -76,12 +67,6 @@ var theme: Theme:
 		if is_instance_valid(_root): _root.theme = value
 ## Returns true while the player asked for less motion.
 var reduced_motion: Callable
-## Returns true while the screen up has a header row the pop-up sits in.
-var in_header: Callable
-## Returns the viewport rect the card must not cover (Home's avatar badge), or an empty Rect2 for none. A card that
-## would cover it sits just below it instead; it is asked each frame, so the card follows a layout that moves.
-var keep_clear: Callable
-var _last_clear := Rect2()
 ## The card; exposed for layout checks.
 var card: Panel
 var label: Label
@@ -102,7 +87,6 @@ var _queue: Array[Dictionary] = []
 var _gap := 0.0
 ## {action, ready}: a View tapped while it could not run, kept until it can.
 var _wanted: Dictionary = {}
-var _header := false
 ## Fade direction: 1 while appearing, -1 while going, 0 at rest.
 var _fade := 0
 
@@ -194,7 +178,6 @@ func _init() -> void:
 	card.add_child(_bar)
 
 func _ready() -> void:
-	SafeArea.watch(self, _place)
 	_place()
 
 ## Shows `line` now. `icon` is a picture (friend news) or a currency's name
@@ -234,6 +217,7 @@ func _close() -> void:
 	_fade = 0
 	_root.modulate.a = 1.0
 	visible = false
+	ToastSpot.leave(card)
 	_gap = PAUSE_SEC
 
 ## Runs `action` now when `ready` says it may (or says nothing), else keeps it
@@ -331,12 +315,14 @@ func _run_wanted() -> void:
 func _reduced() -> bool:
 	return reduced_motion.is_valid() and Typed.equal(reduced_motion.call(), true)
 
-## Sizes the card for its line and sets it in the safe area.
+## Puts the card on the spot (nothing while no line is up).
 func _place() -> void:
-	if not is_inside_tree() or _current.is_empty(): return
-	var safe := SafeArea.rect(get_viewport())
-	_header = in_header.is_valid() and Typed.equal(in_header.call(), true)
-	var width := minf(HEADER_WIDTH, safe.size.x * 0.42) if _header else minf(WIDTH, safe.size.x - SIDE_GAP * 2.0)
+	if is_inside_tree() and not _current.is_empty(): ToastSpot.join(card, _fit)
+
+## Sizes the card for its line.
+func _fit() -> void:
+	if _current.is_empty(): return
+	var width := ToastSpot.width(get_viewport(), WIDTH)
 	var news := _icon_disc.visible
 	var left := 12.0 if news else 20.0
 	var icons := _yes.visible
@@ -352,11 +338,6 @@ func _place() -> void:
 	var text_height := ceilf(font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, text_width, font_size).y)
 	var height := maxf(maxf(HEIGHT, text_height + 24.0), ASK_BUTTON + 16.0 if icons else 0.0)
 	card.size = Vector2(width, height)
-	var x := safe.position.x + roundf((safe.size.x - width) * 0.5)
-	var y := safe.position.y + (HEADER_TOP if _header else TOP)
-	_last_clear = _keep_clear_rect()
-	if _last_clear.has_area() and Rect2(x, y, width, height).intersects(_last_clear): y = _last_clear.end.y + CLEAR_GAP
-	card.position = Vector2(x, y)
 	# Placed by hand, not by a container. A wrapping label keeps the height it
 	# measured at its last width as its minimum, so it gets the new width and
 	# measures again before its height is set.
@@ -373,11 +354,6 @@ func _place() -> void:
 		_yes.position = _action.position
 		_no.position = _action.position + Vector2(ASK_BUTTON + CheckCross.GAP, 0.0)
 	_draw_bar()
-
-## The rect the card keeps clear of now (empty for none).
-func _keep_clear_rect() -> Rect2:
-	var rect: Variant = keep_clear.call() if keep_clear.is_valid() else null
-	return rect if rect is Rect2 else Rect2()
 
 func _draw_bar() -> void:
 	var drains: bool = not _current.is_empty() and _current.icon != null and not _reduced()
@@ -406,7 +382,6 @@ func _process(delta: float) -> void:
 			return
 	if _fade < 0: return
 	_current.left -= delta
-	if _header != (in_header.is_valid() and Typed.equal(in_header.call(), true)) or _keep_clear_rect() != _last_clear: _place()
 	_draw_bar()
 	if _current.left > 0.0: return
 	if _reduced():
