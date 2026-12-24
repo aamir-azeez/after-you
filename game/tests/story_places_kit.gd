@@ -14,7 +14,7 @@ const SCHOOL := "res://assets/models/school_house.glb"
 const ROPE_COLORS := {"rope": Color("a87b45"), "trim": Color("c9664a")}
 const ROPE_X := 0.53
 const ROPE_TOP := 1.56
-const ROPE_END := 0.72
+const ROPE_END := 0.78
 const PINK := Color("e2779c")
 
 static func capture(world: Node3D, key: String, _stage_id: String, kit: Dictionary) -> Node:
