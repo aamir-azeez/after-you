@@ -21,7 +21,6 @@ const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
 const HiddenNames = preload("res://services/hidden_names.gd")
-const DisplayNames = preload("res://services/display_names.gd")
 const WIDTH := 740.0
 ## Every reason row draws its icon in the same square and keeps the same gap before its text, whatever the glyph
 ## or the length of the text (an expanding icon shrank when the text was long).
@@ -160,13 +159,10 @@ static func _deliver(target: Dictionary, reason: String, toast: Callable) -> voi
 	if target.has("send") or not toast.is_valid(): return
 	toast.call(PlayerCopy.SAFETY_SCREEN_258F2B933FD3 if ok else str((target.client as RefCounted).last_error))
 
-## The names the reported player goes by themselves: "hide" when the caller has it; else, where the name on screen is
-## a nickname here, what that friend calls themselves; else the name on screen.
+## The names the reported player goes by themselves: "hide" when the caller has it, else the ones behind the name on
+## screen (a nickname here is not theirs).
 static func _real_names(target: Dictionary) -> Array:
 	var given := str(target.get("hide", "")).strip_edges()
 	if not given.is_empty(): return [given]
-	var who := str(target.get("name", "")).strip_edges()
 	var peer := str(target.get("friend", (target.get("room", {}) as Dictionary).get("peer_id", "")))
-	var called: Array = FriendNicknames.new().friends_called(who).filter(func(entry: Dictionary) -> bool: return peer.is_empty() or entry.friend == peer)
-	if called.is_empty(): return [who]
-	return called.map(func(entry: Dictionary) -> String: return DisplayNames.shared().chosen(entry.server, entry.owner, entry.friend))
+	return FriendNicknames.new().own_names(str(target.get("name", "")), peer)

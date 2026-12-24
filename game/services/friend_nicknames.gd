@@ -19,10 +19,12 @@ func nickname(server: String, owner: String, friend: String) -> String:
 			return str(entry.nickname)
 	return ""
 
-## Who this device calls `name` by nickname: {server, owner, friend} of each, so a screen that only has the shown
-## words can find the friend behind them.
-func friends_called(name: String) -> Array:
-	return _entries.filter(func(entry: Dictionary) -> bool: return str(entry.nickname).to_lower() == name.strip_edges().to_lower())
+## The names behind `shown`, a name as this device shows it: where it is a nickname here (of `friend`, when the
+## caller knows who), what each of those friends calls themselves; else `shown` itself.
+func own_names(shown: String, friend: String = "") -> Array:
+	var called: Array = _entries.filter(func(entry: Dictionary) -> bool: return str(entry.nickname).to_lower() == shown.strip_edges().to_lower() and (friend.is_empty() or entry.friend == friend))
+	if called.is_empty(): return [shown.strip_edges()]
+	return called.map(func(entry: Dictionary) -> String: return DisplayNames.shared().chosen(entry.server, entry.owner, entry.friend))
 
 ## What a friend is called when this player has given them no nickname. Players
 ## never see a raw player id as a name.
