@@ -109,6 +109,8 @@ var _drum: Node3D
 var _stand: Node3D
 ## Whether the winch has been turned to face what it pulls.
 var faced := false
+## Whether the winch frame stays out of the static fold, so an ending can fly it away with its pad (a winch a level aims itself).
+var loose := false
 ## A bellows pad's squashing bellows and tilting rod.
 var _bellows: Node3D
 var _rod: Node3D
@@ -287,6 +289,7 @@ func pull_part() -> Node3D:
 func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = [rim, _dish]
 	if _drum != null: parts.append(_drum)
+	if loose and _stand != null: parts.append(_stand)
 	if _bellows != null: parts.append_array([_bellows, _rod])
 	return parts
 

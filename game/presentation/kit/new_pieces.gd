@@ -246,7 +246,9 @@ func _face_cranks() -> void:
 	var aims: Dictionary = _world.dressing.get("crank_aims", {})
 	for id: String in aims:
 		var pad: Variant = _world.pad_pieces.get(id)
-		if pad != null and pad.style == "crank": pad.face(Vector3(float(aims[id][0]) / 100.0, pad.at.y, float(aims[id][1]) / 100.0))
+		if pad == null or pad.style != "crank": continue
+		pad.face(Vector3(float(aims[id][0]) / 100.0, pad.at.y, float(aims[id][1]) / 100.0))
+		pad.loose = true
 	var rects: Dictionary = {}
 	for kind: String in ["bridges", "stairs"]:
 		for route: Dictionary in _view.get(kind, []): rects[str(route.id)] = _rect(route.rect_cm)
@@ -468,6 +470,17 @@ func advance_cover(delta: float, seconds: float) -> void:
 
 func set_quality(quality: String) -> void:
 	if cover != null: cover.set_quality(quality)
+## Everything the lift or raft with stop `id` draws apart from the scenery: its roots, and the wheels and ropes it hangs beside
+## them. [] for an id that is no stop.
+func whole(id: String) -> Array:
+	for entry: Dictionary in _platforms:
+		if id not in entry.stops: continue
+		var nodes: Array = (entry.piece.roots as Array).duplicate()
+		for part: Node3D in entry.piece.moving_parts():
+			if not nodes.any(func(node: Node3D) -> bool: return node == part or node.is_ancestor_of(part)): nodes.append(part)
+		return nodes
+	return []
+
 ## Every node that moves or changes after the build, kept whole by the static fold.
 ## The drawn model of each lift's and raft's stops, by stop id (its piece's roots),
 ## for the control links' sockets (island_world link_models).

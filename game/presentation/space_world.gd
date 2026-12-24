@@ -213,9 +213,8 @@ func _build_own() -> void:
 ## What an ending flies out of the way: the nodes drawing each of these items, goals, pads, lift stops and named builds.
 func struck(ids: Array) -> Array[Node3D]:
 	var nodes: Array[Node3D] = []
-	var models: Dictionary = new_pieces.models() if new_pieces != null else {}
 	for id: String in ids:
-		var drawn: Array = models.get(id, [])
+		var drawn: Array = new_pieces.whole(id) if new_pieces != null else []
 		if _item_pieces.has(id): drawn = [_item_pieces[id].root]
 		elif goal_pieces.has(id): drawn = _goal_props(goal_pieces[id])
 		elif pad_pieces.has(id): drawn = [pad_pieces[id].root]
