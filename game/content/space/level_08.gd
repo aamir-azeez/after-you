@@ -162,8 +162,8 @@ static var DATA := Kit.dressing({
 	"far": {"leave_out": ["moon_crater"], "landmark": {"model": Race.MODEL, "parts": ["pancake"], "colors": BIG,
 		"at": [0.5, 0.16], "size": 0.058, "lands": true, "haze": 0.2, "tilt": [62, 0, 14], "spin": 7.0, "won": {"at": [0.4, 0.17], "size": 0.088}, "stages": {"over-her-back": {"parts": ["pancake_bitten"], "at": [0.42, 0.14], "size": 0.088, "haze": 0.06, "won": {"at": [0.26, 0.17], "size": 0.125}}}}},
 	"space": {"whole": PLAYED, "sights": {
-		"catch": [_shade("catch", {"from": [31.0, -13.0], "to": [18.9, -1.0], "radius": 5.0, "tossed": {"model": Race.MODEL, "part": "pancake", "colors": BIG, "at": [3.2, 0.14, 1.5], "size": 1.3}})],
-		"over-her-back": [_shade("over-her-back", {"from": [46.0, -13.0], "to": [34.0, -0.8], "radius": 5.6, "bite": true})],
+		"catch": [_shade("catch", {"from": [31.0, -13.0], "to": [18.5, -0.5], "radius": 3.3, "tossed": {"model": Race.MODEL, "part": "pancake", "colors": BIG, "at": [3.2, 0.14, 1.5], "size": 1.3}})],
+		"over-her-back": [_shade("over-her-back", {"from": [46.0, -13.0], "to": [34.6, -0.5], "radius": 3.2, "bite": true})],
 	}, "drift": [
 		{"props": [{"kind": "cloud", "at": [0, 0], "size": 2.2}], "at": [7.4, -1.6, 1.0], "turn": 0.0, "bob": 0.1},
 		{"props": [{"kind": "cloud", "at": [0, 0], "size": 1.8}], "at": [13.6, -0.9, 0.6], "turn": 0.0, "bob": 0.12},

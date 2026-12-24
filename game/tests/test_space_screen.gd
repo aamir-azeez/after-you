@@ -71,12 +71,19 @@ func _level(key: String) -> void:
 
 ## A ready card, Begin and Retry show the stage on screen again: what drifts round it is there once.
 func _once(game: Node, level: Dictionary) -> void:
+<<<<<<< HEAD
 	await _folded(game)
 	var nodes: int = game.world.terrain.find_children("*", "", true, false).size()
 	await _show_stage(game, level, str(level.stages[0].id))
 	await _folded(game)
 	var after: int = game.world.terrain.find_children("*", "", true, false).size()
 	_check(after == nodes, "Showing the stage again builds nothing twice (%d nodes, then %d)" % [nodes, after])
+=======
+	var drifting: Callable = func() -> Array: return game.world._drifters.map(func(drifter: Dictionary) -> Node: return drifter.node)
+	var before: Array = drifting.call()
+	await _show_stage(game, level, str(level.stages[0].id))
+	_check(not before.is_empty() and drifting.call() == before, "Showing the stage again builds nothing twice")
+>>>>>>> origin/train/space-base
 
 ## The scenery folds over real frames, which a test plays through in none: what is counted is what a player's screen draws.
 func _folded(game: Node) -> void:

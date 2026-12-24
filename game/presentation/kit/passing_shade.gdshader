@@ -7,7 +7,7 @@ uniform vec2 middle;
 uniform float radius = 5.0;
 uniform float dark = 0.0;
 uniform float bite = 0.0;
-uniform vec3 tint = vec3(0.52, 0.47, 0.66);
+uniform vec3 tint = vec3(0.80, 0.74, 0.88);
 // How soft its edge is, and how far in from a floor's edge it starts (m).
 const float SOFT = 0.3;
 const float EDGE = 0.16;
