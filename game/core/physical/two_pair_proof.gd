@@ -10,6 +10,7 @@ const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 const Abilities = preload("res://core/physical/abilities.gd")
 const ChatLines = preload("res://core/physical/chat_lines.gd")
+const OpenControls = preload("res://core/physical/open_controls.gd")
 const PipContact = preload("res://core/physical/pip_contact.gd")
 const TICK_RATE := 30
 const MAX_TICKS := 900
@@ -120,7 +121,7 @@ func _verify_raw(definition: Dictionary, record: Dictionary, checkpoint: Diction
 	if open:
 		var handoff: Dictionary = simulation.handoff_world()
 		_worlds[str(record.recording_hash)] = handoff
-		if PipContact.on(definition, _version):
+		if PipContact.on(_version):
 			_cuts[str(record.recording_hash)] = simulation.walk_cuts()
 			result["cuts"] = simulation.walk_cuts()
 		MemoryTrace.keep(id, result, handoff)
@@ -135,7 +136,7 @@ func turn_start(definition: Dictionary, checkpoint: Dictionary, prior: Dictionar
 	var key := str(prior.get("recording_hash", ""))
 	var world: Dictionary = _worlds.get(key, {})
 	if world.is_empty(): world = MemoryTrace.world(MemoryTrace.key(_factory, _version, prior))
-	var bonks := PipContact.on(definition, _version)
+	var bonks := PipContact.on(_version)
 	if bonks and not world.is_empty() and not _cuts.has(key):
 		var kept := MemoryTrace.check(MemoryTrace.key(_factory, _version, prior))
 		if kept.has("cuts"): _cuts[key] = kept.cuts
@@ -210,7 +211,7 @@ func _level_version(definition: Dictionary) -> int:
 func _rules_fit(definition: Dictionary) -> bool:
 	var declared: Variant = definition.get("simulation_version")
 	var pinned := int(declared) if (declared is int or declared is float) and int(declared) >= FIRST_PINNED_VERSION else 0
-	return (_version == pinned if pinned > 0 else _version < FIRST_PINNED_VERSION) and Runtime.turn_limits_valid(definition, _version)
+	return (_version in OpenControls.played(pinned) if pinned > 0 else _version < FIRST_PINNED_VERSION) and Runtime.turn_limits_valid(definition, _version)
 
 func verify_checkpoint(definition: Dictionary, checkpoint: Dictionary) -> Dictionary:
 	if not _catalog.known(definition): return _invalid("Unknown chapter definition.")

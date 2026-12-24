@@ -329,7 +329,7 @@ func _reset_trusted(definition: Dictionary, stage_id: String, checkpoint: Dictio
 	_chat_uses = []
 	_ball_runs = {}
 	_walk_dirs = {}
-	_bonks = PipContact.on(level, simulation_version)
+	_bonks = PipContact.on(simulation_version)
 	_narrow = PipContact.narrow_routes(level) if _bonks else {}
 	_slopes = PipContact.slopes(level) if _bonks else {}
 	_friend_cuts = {}

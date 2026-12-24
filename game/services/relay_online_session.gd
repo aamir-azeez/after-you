@@ -52,7 +52,7 @@ const JOIN_SIMULATION_VERSIONS := [2, 4, 5, 6, 7, 8, 9, 10]
 ## carry-over open turns (core/physical/open_turns.gd); 20 = 19 with the new
 ## pieces (core/physical/pieces_rules.gd); 21 = 18 with the shared ball
 ## (core/physical/runtime.gd _shared_ball); 22 = no rules, only that this app has
-## the versions whose crossings let go and whose pips bonk (backend open-turns.ts LET_GO_JOIN), so an
+## the versions whose crossings let go (backend open-turns.ts LET_GO_JOIN), so an
 ## app without them is told to update. With the short list that is all of the 16
 ## entries a room-level-2 server accepts (backend MAX_JOIN_VERSIONS).
 const ROOM_LEVEL_JOIN_VERSIONS := [11, 12, 13, 18, 19, 20, 21, 22]
@@ -717,9 +717,7 @@ func create_duel_room(chapter: String, duel_id: String, board: String) -> String
 		return ""
 	var chosen := Registry.descriptor(chapter)
 	var body := {"idempotency_key": RoomsApi.new_key(), "level_id": chosen.level_id, "level_version": chosen.level_version, "definition_hash": chosen.definition_hash, "duel": ask}
-	var requested_rules := int(_simulation_versions().get(chapter, Registry.definition(chapter).simulation_version))
-	if requested_rules != int(Registry.definition(chapter).simulation_version):
-		body["simulation_version"] = requested_rules
+	# Both teams of a duel play the rules the level pins, whichever apps the four have.
 	var made := await _start_lobby("/v2/rooms", body)
 	# A public duel's room is known as one from the moment it is made (its partner is a stand-in).
 	if not made.is_empty(): DuelsClient.note_duel_room(duel_id, made)

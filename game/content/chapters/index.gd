@@ -172,15 +172,6 @@ const CHAPTERS := [
 	preload("res://content/chapters/high_and_low_v3.gd"),
 	preload("res://content/chapters/conservatory_v3.gd"),
 	preload("res://content/chapters/long_way_home_v4.gd"),
-	preload("res://content/chapters/first_steps_v3.gd"),
-	preload("res://content/chapters/relay_isles_v4.gd"),
-	preload("res://content/chapters/rolling_home_v3.gd"),
-	preload("res://content/chapters/a_house_for_two_v3.gd"),
-	preload("res://content/chapters/the_wishing_well_v3.gd"),
-	preload("res://content/chapters/sleeping_lighthouse_v4.gd"),
-	preload("res://content/chapters/turn_of_the_tide_v4.gd"),
-	preload("res://content/chapters/the_falls_v2.gd"),
-	preload("res://content/chapters/fog_marsh_v2.gd"),
 ]
 
 ## Worked out once when this file loads, then only read (workers read it too).
@@ -253,20 +244,16 @@ static func _shown_order() -> Array[String]:
 static func _by_key() -> Dictionary:
 	var result: Dictionary = {}
 	var written: Dictionary = {}
-	var filled: Dictionary = {}
 	for file: Script in CHAPTERS:
 		var data: Dictionary = OPTIONAL.duplicate(true)
 		var earlier := str(file.DATA.get("version_of", ""))
-		# A new version on the same blocks keeps what they filled in for the one before it.
-		if not earlier.is_empty(): data.merge((written if file.DATA.has("block_source") else filled)[earlier].duplicate(true), true)
-		data.block_source = []
+		if not earlier.is_empty(): data.merge(written[earlier].duplicate(true), true)
 		data.merge(file.DATA, true)
 		if not file.DATA.has("released"): data.released = true
 		var key := str(data.get("key", ""))
 		assert(not result.has(key), "Two chapter descriptors share the key %s" % key)
 		written[key] = data.duplicate(true)
 		BlockDefaults.fill(data)
-		filled[key] = data.duplicate(true)
 		result[key] = data
 		if not earlier.is_empty():
 			# One of the two versions is offered and holds the Home keepsake.

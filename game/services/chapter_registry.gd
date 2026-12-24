@@ -7,14 +7,15 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const RecordingCodec = preload("res://core/v2/recording_codec.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Emphasis = preload("res://presentation/emphasis.gd")
+const OpenControls = preload("res://core/physical/open_controls.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Families = preload("res://services/chapter_families.gd")
 const Typed = preload("res://services/typed_values.gd")
-const RELAY := "relay-isles@4"
-const FIRST_STEPS := "first-steps@3"
-const LIGHTHOUSE := "sleeping-lighthouse@4"
+const RELAY := "relay-isles@3"
+const FIRST_STEPS := "first-steps@2"
+const LIGHTHOUSE := "sleeping-lighthouse@3"
 
 ## The catalog, engine and world scripts chapters and families name, each
 ## loaded the first time something asks for it (_script), so Home loads none of
@@ -110,7 +111,7 @@ static func _descriptor(key: String) -> Dictionary:
 	var words := _words(key)
 	return {"key": key, "level_id": level.id, "level_version": level.version,
 		"definition_hash": Canonical.digest(level), "title": words.get("title", level.get("title", "")), "premium": level.get("premium", false) or _chapter(key).get("full_journey", false),
-		"simulation_version": preferred_rules(key), "recording_version": level.schema_version,
+		"simulation_version": pinned_rules(key), "recording_version": level.schema_version,
 		"stage_count": level.stages.size(), "local_path": _chapter(key).local_path,
 		"summary": Emphasis.plain(str(words.get("summary", ""))),
 		"checkpoint_title": words.get("checkpoint_title", ""), "checkpoint_text": words.get("checkpoint_text", ""),
@@ -204,8 +205,13 @@ static func supported_rules(key: String) -> Array:
 	if family.pinned_rules:
 		# A chapter pinned to later rules (9+) is playable only under them.
 		var pinned: int = simulation_script(key).pinned_rules(definition(key))
-		if pinned > 0: return [pinned]
+		if pinned > 0: return OpenControls.played(pinned)
 	return family.rules.duplicate()
+
+## The rules the published level names, which a server advertises first; a new run plays preferred_rules.
+static func pinned_rules(key: String) -> int:
+	var versions := supported_rules(key)
+	return int(versions[0]) if not versions.is_empty() and OpenControls.BONKS.has(versions[0]) else preferred_rules(key)
 
 static func preferred_rules(key: String) -> int:
 	var versions := supported_rules(key)

@@ -10,18 +10,19 @@ extends SceneTree
 ## - standing still where your turn starts is always safe;
 ## - a stage ends with the pips side by side on its goal, which has room for both in every
 ##   level, and one that opens from an old finish inside each other opens with them apart;
-## - a level without the rule plays as it always did.
-## test_open_turns_* plays every level's own route through the same rule.
+## - under the rules a level pins (rooms, saves and runs from before) it plays as it always did.
+## test_pip_bonk_routes_* plays every level through with them.
 const Registry = preload("res://services/chapter_registry.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
 const PipContact = preload("res://core/physical/pip_contact.gd")
+const OpenControls = preload("res://core/physical/open_controls.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const HopPath = preload("res://core/physical/hop_path.gd")
 const MemoryTrace = preload("res://core/physical/memory_trace.gd")
 const Refusals = preload("res://presentation/barrier_refusals.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
-const KEY := "relay-isles@4"
-const EARLIER := "relay-isles@3"
+const Routes = preload("res://tests/pip_bonk_routes.gd")
+const KEY := "relay-isles@3"
 const BRIDGE := "west-relay"
 const EAST := {"move_x": 1.0}
 const WEST := {"move_x": -1.0}
@@ -59,8 +60,8 @@ func _check(ok: bool, message: String) -> void:
 	print("FAIL: " + message)
 
 ## The level with its west bridge `width` cm wide (0: as authored), stones when `hop`.
-static func _level(width: int = 0, hop: bool = false, key: String = KEY) -> Dictionary:
-	var level := Registry.definition(key)
+static func _level(width: int = 0, hop: bool = false) -> Dictionary:
+	var level := Registry.definition(KEY)
 	for bridge: Dictionary in level.bridges:
 		if bridge.id != BRIDGE: continue
 		if width > 0: bridge.rect_cm = [bridge.rect_cm[0], -width / 2, bridge.rect_cm[2], width / 2]
@@ -81,11 +82,15 @@ static func _opening(level: Dictionary, p0: Array, p1: Array) -> Dictionary:
 	return checkpoint
 
 ## Turn 1 (p0 live) or, after `chain`, the next one.
-static func _begin(level: Dictionary, opening: Dictionary, chain: Array = []) -> RefCounted:
+static func _begin(level: Dictionary, opening: Dictionary, chain: Array = [], rules: int = 0) -> RefCounted:
 	var sim: RefCounted = Registry.simulation_script(KEY).new()
-	sim.simulation_version = int(level.simulation_version)
+	sim.simulation_version = rules if rules > 0 else _rules(level)
 	sim._reset_trusted(level, str(level.stages[0].id), opening, {} if chain.is_empty() else chain[-1], "a" if chain.is_empty() else "b", chain.slice(0, maxi(0, chain.size() - 1)))
 	return sim
+
+## The rules a new run of `level` plays: the ones it pins, with pips that bonk.
+static func _rules(level: Dictionary) -> int:
+	return OpenControls.BONKS[int(level.simulation_version)]
 
 ## Holds `input` for `count` ticks; the bonks heard, as ["<tick> <event>"].
 static func _hold(sim: RefCounted, input: Dictionary, count: int) -> Array:
@@ -106,7 +111,10 @@ static func _turn(sim: RefCounted) -> Dictionary:
 func _widths() -> void:
 	_check(PipContact.narrow_routes(_level()).is_empty() and PipContact.narrow_routes(_level(64)).keys() == [BRIDGE], "Only the 64 cm bridge has no room for two")
 	_check(PipContact.narrow_routes(_level(64, true)).is_empty(), "A row of stones is one pip a stone, not a narrow bridge")
-	_check(PipContact.on(_level(), int(_level().simulation_version)) and not PipContact.on(_level(0, false, EARLIER), int(_level().simulation_version)), "Only the new version asks for the rule")
+	for key: String in Registry.offered_keys():
+		var pinned := int(Registry.definition(key).simulation_version)
+		_check(Registry.supported_rules(key) == [pinned, OpenControls.BONKS[pinned]] and Registry.preferred_rules(key) == OpenControls.BONKS[pinned], "%s plays under the rules it pins and starts new runs where pips bonk" % key)
+		_check(PipContact.on(OpenControls.BONKS[pinned]) and not PipContact.on(pinned), "Only the later number is the rule (%s)" % key)
 
 func _walks_into_friend() -> void:
 	var level := _level()
@@ -237,12 +245,11 @@ func _finishes_apart() -> void:
 		_hold(sim, {}, 40)
 		_check(sim.complete and sim._at_goal("p0") and sim._at_goal("p1") and _at(sim, "p0").distance_to(_at(sim, "p1")) >= PipContact.BODY_CM, "The stage ends with both on the goal, side by side (%s, %s, %s)" % [sim.complete, _at(sim, "p0"), _at(sim, "p1")])
 
-## Every level with the rule, every stage: its goal has room for both, and it opens from
+## Every level on offer, every stage: its goal has room for both, and it opens from
 ## the goal before with both pips on one spot.
 func _opens_apart() -> void:
 	for key: String in Registry.offered_keys():
 		var level := Registry.definition(key)
-		if not PipContact.pinned(level): continue
 		for index in range(level.stages.size()):
 			var goal: Dictionary = level.stages[index].get("bell", level.stages[index].goal)
 			var name := "%s/%s" % [key, level.stages[index].id]
@@ -270,7 +277,7 @@ static func _stage(key: String, level: Dictionary, index: int, p0: Array, surfac
 	checkpoint.players.p0 = {"x": int(p0[0]), "z": int(p0[1]), "height": height, "surface_id": surface}
 	checkpoint.players.p1 = {"x": int(p1[0]), "z": int(p1[1]), "height": height, "surface_id": surface}
 	var sim: RefCounted = Registry.simulation_script(key).new()
-	sim.simulation_version = int(level.simulation_version)
+	sim.simulation_version = _rules(level)
 	sim._reset_trusted(level, str(checkpoint.next_stage_id), checkpoint, {} if chain.is_empty() else chain[-1], "a" if chain.is_empty() else "b", chain.slice(0, maxi(0, chain.size() - 1)))
 	return sim
 
@@ -295,9 +302,9 @@ func _starts_safe() -> void:
 		var moved := _hold(gone, EAST if narrow else NORTH, 60)
 		_check(_at(gone, "p0") == stopped and _at(still, "p0") == stopped and moved.is_empty(), "With you gone its replay still stops where it stopped (%s, %s)" % [_at(gone, "p0"), stopped])
 
-## A pip carrying something keeps it through a bonk (first-steps@3's second stage: its seed).
+## A pip carrying something keeps it through a bonk (first-steps@2's second stage: its seed).
 func _carries_on() -> void:
-	var key := "first-steps@3"
+	var key := "first-steps@2"
 	var level := Registry.definition(key)
 	var checkpoint := Registry.initial_checkpoint(key)
 	checkpoint.stage_index = 1
@@ -306,7 +313,7 @@ func _carries_on() -> void:
 	checkpoint.players.p1 = {"x": 330, "z": 20, "height": 160, "surface_id": "loft"}
 	checkpoint.checkpoint_hash = Catalog.checkpoint_hash(checkpoint)
 	var sim: RefCounted = Registry.simulation_script(key).new()
-	sim.simulation_version = int(level.simulation_version)
+	sim.simulation_version = _rules(level)
 	sim._reset_trusted(level, str(checkpoint.next_stage_id), checkpoint, {}, "a", [])
 	sim._mechanisms.items["seed"] = CarriedItems.held(sim.active_slot)
 	var heard := _hold(sim, EAST if sim.active_slot == "p0" else WEST, 20)
@@ -336,7 +343,7 @@ func _plays_back() -> void:
 		ends[-1].append(third.world_hash())
 	_check(ends[0] == ends[1] and ends[0][0] == chain[1].get("handoff_world_hash", ends[0][0]), "The same turns play the same twice")
 	# The real proof, from the turns' kept worlds (a skip) and played whole again.
-	var played: Dictionary = Witness.play(KEY, Witness.routes(KEY))
+	var played: Dictionary = Witness.play(KEY, Routes.of(KEY))
 	_check(played.error.is_empty(), "%s plays through (%s)" % [KEY, played.error])
 	if not played.error.is_empty(): return
 	var turns: Array = played.pairs[0].turns
@@ -349,8 +356,8 @@ func _plays_back() -> void:
 		starts.append([sim.world_hash(), sim._friend_cuts])
 	_check(starts[0] == starts[1], "The friend's turn starts the same skipped or played again")
 
-## The version players have keeps passing through.
+## A room, save or run from before keeps passing through.
 func _earlier_versions() -> void:
-	var level := _level(0, false, EARLIER)
-	var sim := _begin(level, _opening(level, [-500, LANE], [-400, LANE]))
-	_check(_hold(sim, EAST, 25).is_empty() and _at(sim, "p0").x == -300 and sim.walk_cuts().is_empty() and not sim.save_world().has("touching"), "%s's pips pass through each other as before" % EARLIER)
+	var level := _level()
+	var sim := _begin(level, _opening(level, [-500, LANE], [-400, LANE]), [], int(level.simulation_version))
+	_check(_hold(sim, EAST, 25).is_empty() and _at(sim, "p0").x == -300 and sim.walk_cuts().is_empty() and not sim.save_world().has("touching"), "Under the rules the level pins, pips pass through each other as before")

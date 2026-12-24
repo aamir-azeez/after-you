@@ -1,6 +1,6 @@
 extends RefCounted
-## Pips bonk: the one rule for two pips' bodies, for every open turns level whose
-## definition says so (FIELD). Whole centimetres, two pips, no world of its own:
+## Pips bonk: the one rule for two pips' bodies, for every open turns level under
+## the rules that have it (open_controls.gd BONK_RULES). Whole centimetres, two pips, no world of its own:
 ## runtime.gd holds the pips and asks here (its "Pips bonk" part), so live play,
 ## the friend's replay, memories, checks and replays all agree.
 ##
@@ -17,8 +17,6 @@ extends RefCounted
 ## there) it does not walk through in its replay either: a played turn keeps the
 ## steps each bonk cut (runtime.gd walk_cuts), and the replay walks just as far.
 const OpenControls = preload("res://core/physical/open_controls.gd")
-## The definition's field: true plays these rules.
-const FIELD := "pips_bonk"
 ## How near (cm) two pips' centres come: the drawn torsos touch. Under the hand
 ## over's reach (carried_items.gd HAND_REACH_CM), so a pip still hands over.
 const BODY_CM := 52
@@ -44,17 +42,9 @@ const WAYS_STEP_CM := 4
 ## Floors this near in height (cm) are one floor (navigation.gd STEP_CM).
 const LEVEL_CM := 2
 
-## `level` with bodies its pips bonk into. Changes and returns `level`.
-static func pin(level: Dictionary) -> Dictionary:
-	level[FIELD] = true
-	return level
-
-static func pinned(definition: Dictionary) -> bool:
-	return definition.get(FIELD, false) == true
-
-## Whether `definition` plays them (only under open turns).
-static func on(definition: Dictionary, version: int) -> bool:
-	return pinned(definition) and version in OpenControls.OPEN_TURNS_RULES
+## Whether pips bonk under rules `version`.
+static func on(version: int) -> bool:
+	return version in OpenControls.BONK_RULES
 
 static func at(pip: Dictionary) -> Vector2i:
 	return Vector2i(int(pip.x), int(pip.z))

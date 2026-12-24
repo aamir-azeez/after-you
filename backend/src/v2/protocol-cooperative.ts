@@ -1,7 +1,7 @@
 import { checkRoutesAndLevers, openPhysicalRecording } from "./protocol-physical-recording";
 import { ApiError, HASH_PATTERN, canonicalJson, digest, integer, object } from "../protocol";
 import { boundedValue, exact } from "./protocol-bounds";
-import { openTurns, sharedBall, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
+import { openTurns, playedRules, sharedBall, type ChapterAdapter, type ChapterCheckpoint, type ChapterRecording } from "./chapter-types";
 import { OPEN_CHECKPOINT_KEYS, OPEN_CHECKPOINT_SCHEMA, letGoJoin, openAccepted, openBallProblem, openStageEnds, openTurnsProblem } from "./open-turns";
 import highV2Definition from "./high-and-low-v2.json";
 import highV2Initial from "./high-and-low-v2-initial.json";
@@ -9,19 +9,13 @@ import highV3Definition from "./high-and-low-v3.json";
 import highV3Initial from "./high-and-low-v3-initial.json";
 import rollingV2Definition from "./rolling-home-v2.json";
 import rollingV2Initial from "./rolling-home-v2-initial.json";
-import rollingV3Definition from "./rolling-home-v3.json";
-import rollingV3Initial from "./rolling-home-v3-initial.json";
 import houseV2Definition from "./a-house-for-two-v2.json";
 import houseV2Initial from "./a-house-for-two-v2-initial.json";
-import houseV3Definition from "./a-house-for-two-v3.json";
-import houseV3Initial from "./a-house-for-two-v3-initial.json";
 
 export const HIGH_AND_LOW_V2_HASH = "23556bb3296a418814812b62ecac76abed79c692906bd5b3442ad840d3e475e0";
 export const HIGH_AND_LOW_V3_HASH = "ebc8ae61f3aa4589cfd8713b9f0e26467cc0126e1bfed8590bffef722b9c185c";
 export const ROLLING_HOME_V2_HASH = "8ae035f2980bdb13ebcce60d3f173c2995547d477fac9e3b93c67ef6ab5b2220";
-export const ROLLING_HOME_V3_HASH = "328448ac0b947632c2ad0865b24009dd9fb0a44b1bfcfb949618f99717623fd1";
 export const HOUSE_V2_HASH = "ffc80fe74a8867236f27997278d4ba1c49f480981fbc9b3e3526a43fc0303f1d";
-export const HOUSE_V3_HASH = "1a7ca621b3f46e61ada456f84eadcb7b8b1ac32c43ec59e8d2940466d0915f5b";
 
 type Surface = { id: string; rect_cm: number[]; height_cm?: number; owner_slot?: string; axis?: string; from_height_cm?: number; to_height_cm?: number };
 type Marker = { id: string; position_cm: number[]; surface_id: string; radius_cm: number; owner_slot?: string; prop_id?: string; plate?: boolean; plate_cm?: number[] };
@@ -53,7 +47,7 @@ export function adapter(definition: Definition, initial: ChapterCheckpoint, defi
   const key = Object.freeze({ level_id: definition.id, level_version: definition.version, definition_hash: definitionHash });
   function catalog(value: Record<string, unknown>): void { need(value.level_id === key.level_id && value.level_version === key.level_version && value.definition_hash === key.definition_hash, "unsupported_chapter"); }
   // Every cooperative chapter plays open turns (18 and 21, open-turns.ts): a stage takes turns until both players stand at its goal.
-  const pinned = definition.simulation_version, supported: readonly number[] = [pinned];
+  const pinned = definition.simulation_version, supported = playedRules(pinned);
   if (!openTurns(pinned)) throw new Error("cooperative chapters play open turns");
   const opened = openPhysicalRecording(definition, key, 6, supported), { open, limits } = opened;
   /** A player or prop where it stands: inside a floor of the definition, at that floor's height, on a crossing only while it is latched. */
@@ -83,7 +77,7 @@ export function adapter(definition: Definition, initial: ChapterCheckpoint, defi
     const c = object(value); exact(c, OPEN_CHECKPOINT_KEYS); catalog(c);
     const index = previous.stage_index + 1, stage = definition.stages[index - 1];
     need(c.schema_version === OPEN_CHECKPOINT_SCHEMA && c.stage_index === index && stage && c.completed_stage_id === stage.id && c.next_stage_id === (definition.stages[index]?.id ?? ""), "checkpoint_stage_mismatch");
-    need(all.every(turn => turn.simulation_version === pinned) && all[0].role === "a" && all.slice(1).every(turn => turn.role === "b") &&
+    need(supported.includes(a.simulation_version) && all.every(turn => turn.simulation_version === a.simulation_version) && all[0].role === "a" && all.slice(1).every(turn => turn.role === "b") &&
       all.every((turn, i) => openAccepted(turn) && (i === 0 || turn.completed === (i === all.length - 1))), "checkpoint_recording_mismatch");
     need(c.previous_checkpoint_hash === previous.checkpoint_hash && all.every((turn, i) => turn.checkpoint_hash === previous.checkpoint_hash && turn.stage_id === stage.id &&
       (i === 0 || turn.source_recording_hash === all[i - 1].recording_hash)), "checkpoint_source_mismatch");
@@ -117,9 +111,5 @@ export const highAndLowV3 = adapter(highV3Definition, highV3Initial, HIGH_AND_LO
 /** Open turns with the shared ball (21): both players push the ball, a player holds each bridge for the other, and the last stage
  * ends with the ball in its cradle and both players home. */
 export const rollingHomeV2 = adapter(rollingV2Definition, rollingV2Initial, ROLLING_HOME_V2_HASH);
-/** Rolling Home@2 with pips that bonk into each other. */
-export const rollingHomeV3 = adapter(rollingV3Definition, rollingV3Initial, ROLLING_HOME_V3_HASH);
 /** Open turns with the shared ball (21): both players at each bell, a held step at the loft stairs and at the lower hall's passage. */
 export const houseForTwoV2 = adapter(houseV2Definition, houseV2Initial, HOUSE_V2_HASH);
-/** A House for Two@2 with pips that bonk into each other. */
-export const houseForTwoV3 = adapter(houseV3Definition, houseV3Initial, HOUSE_V3_HASH);

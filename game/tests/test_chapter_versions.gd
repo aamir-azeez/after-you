@@ -2,25 +2,19 @@ extends SceneTree
 ## A published level's new version takes over from the one before it ("version_of",
 ## content/chapters/index.gd): every surface offers only the new one, everything a
 ## player made on the old one still counts and still plays, and the two differ only
-## in the rules that let crossings go (core/physical/open_turns.gd let_go) and that
-## make pips bonk (core/physical/pip_contact.gd).
+## in the rules that let crossings go (core/physical/open_turns.gd let_go).
 const Index = preload("res://content/chapters/index.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
-const PipContact = preload("res://core/physical/pip_contact.gd")
 const Catalog = preload("res://services/home_keepsake_catalog.gd")
 const HardMode = preload("res://services/hard_mode.gd")
 const Unlocks = preload("res://services/chapter_unlocks.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const SoloRunWaiting = preload("res://services/solo_run_waiting.gd")
-const VERSIONS := {"high-and-low@2": "high-and-low@3", "conservatory@2": "conservatory@3", "long-way-home@3": "long-way-home@4",
-	"first-steps@2": "first-steps@3", "relay-isles@3": "relay-isles@4", "rolling-home@2": "rolling-home@3", "a-house-for-two@2": "a-house-for-two@3",
-	"the-wishing-well@2": "the-wishing-well@3", "sleeping-lighthouse@3": "sleeping-lighthouse@4", "turn-of-the-tide@3": "turn-of-the-tide@4", "the-falls@1": "the-falls@2", "fog-marsh@1": "fog-marsh@2"}
-## The versions that also let their crossings go.
-const LETS_GO := ["high-and-low@3", "conservatory@3", "long-way-home@4"]
+const VERSIONS := {"high-and-low@2": "high-and-low@3", "conservatory@2": "conservatory@3", "long-way-home@3": "long-way-home@4"}
 ## What a new version's descriptor may say differently from the old one's.
-const OWN := ["key", "version_of", "released", "definition", "scene", "local_path", "server", "home_keepsake", "block_source"]
+const OWN := ["key", "version_of", "released", "definition", "scene", "local_path", "server", "home_keepsake"]
 var checks := 0
 var failures := 0
 
@@ -30,7 +24,6 @@ func _initialize() -> void:
 		_same_level(old, VERSIONS[old])
 		_kept(old, VERSIONS[old])
 		_waiting_run(old, VERSIONS[old])
-	for key: String in [Registry.RELAY, Registry.FIRST_STEPS, Registry.LIGHTHOUSE]: _check(Registry.latest_key(key) == key, "The registry names the version on offer (%s)" % key)
 	print("CHAPTER VERSIONS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
 
@@ -55,12 +48,10 @@ func _same_level(old: String, new: String) -> void:
 		if field not in OWN: _check(Canonical.same(after[field], before.get(field)), "%s changes no %s" % [new, field])
 	var was := Registry.definition(old).duplicate(true)
 	var now := Registry.definition(new).duplicate(true)
-	_check(int(now.get(OpenTurns.LET_GO, 0)) == (OpenTurns.LET_GO_TICKS if new in LETS_GO else 0) and not was.has(OpenTurns.LET_GO), "Only %s may let crossings go" % new)
-	_check(PipContact.pinned(now) and not PipContact.pinned(was), "Pips bonk on %s and pass through each other on %s" % [new, old])
+	_check(int(now.get(OpenTurns.LET_GO, 0)) == OpenTurns.LET_GO_TICKS and not was.has(OpenTurns.LET_GO), "Only %s lets crossings go" % new)
 	for level: Dictionary in [was, now]:
 		level.erase("version")
 		level.erase(OpenTurns.LET_GO)
-		level.erase(PipContact.FIELD)
 		for stage: Dictionary in level.stages:
 			stage.erase("entry_latch_routes")
 			stage.gates = stage.gates.filter(func(gate: Dictionary) -> bool: return gate.route_id != "balcony-hatch")
@@ -86,7 +77,7 @@ func _waiting_run(old: String, new: String) -> void:
 		_write(paths[old], 1)
 		_check(SoloRunWaiting.version_of_run(new, mode) == old, "A run waiting on %s is the one the card opens (%s)" % [old, mode])
 		if mode == SoloRunWaiting.NORMAL: _check(Unlocks.touched().has(new), "A journal of %s keeps its level open" % old)
-		_write(paths[old], Registry.definition(old).stages.size())
+		_write(paths[old], 2)
 		_check(SoloRunWaiting.version_of_run(new, mode) == new, "Once %s is finished the card opens %s (%s)" % [old, new, mode])
 		_write(paths[old], 1)
 		_write(paths[new], 0)
