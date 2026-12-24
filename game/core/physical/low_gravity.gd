@@ -48,6 +48,8 @@ const TOP_GRIP_CM := 8
 ## On a prop's top a pip walks up or down this much (a roof's slope); more is a jump or a float down.
 const TOP_STEP_CM := 20
 const EDGE_GRIP_CM := 8
+## How far over the feet a platform's deck still meets them, for one on its way up.
+const DECK_EARLY_CM := 6
 ## How far below the lowest floor a pip drifts before its turn ends.
 const FALL_CM := 170
 const SKY := 1 << 20
@@ -193,7 +195,7 @@ static func _fly(sim: RefCounted, frame: Dictionary, slot: String) -> void:
 	var to := int(air[1]) + rise(low, tick)
 	player.height = to
 	if tick * 2 <= int(low.ticks): return
-	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, mini(from, left - 2 * STEP - 4) if int(air[7]) > 0 else from, true)
+	var found := _under(sim, slot, Vector2i(int(player.x), int(player.z)), to, mini(from, left - 2 * STEP - 4 - DECK_EARLY_CM) if int(air[7]) > 0 else from, true)
 	if not found.is_empty(): _land(sim, slot, found)
 	elif to < int(low.lowest) - FALL_CM: sim._lose_footing(slot, "")
 
@@ -274,7 +276,7 @@ static func _under(sim: RefCounted, slot: String, point: Vector2i, low_cm: int, 
 		var off := _deck_off(sim, deck.id)
 		var top := int(deck.top) + off.y
 		# A deck on its way up meets the feet a little early.
-		if top < low_cm or top > high_cm + 6 or (not best.is_empty() and top <= int(best.top)): continue
+		if top < low_cm or top > high_cm + DECK_EARLY_CM or (not best.is_empty() and top <= int(best.top)): continue
 		if _apart(point - Vector2i(off.x, off.z), deck.rect) <= edge: best = {"kind": "deck", "id": deck.id, "top": top, "rect": deck.rect, "off": off}
 	for box: Dictionary in low.boxes:
 		if box.stands and _between(box, low_cm, high_cm, best) and _apart(point, box.rect) <= TOP_GRIP_CM * TOP_GRIP_CM: best = {"kind": "top", "id": box.id, "top": int(box.top)}
