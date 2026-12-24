@@ -104,7 +104,8 @@ func _hard_toggled(on: bool) -> void:
 ## The chapter's solo run waiting in the mode the chip is not on (a Hard run while
 ## the chip is Normal, a Normal run while it is Hard), for its card's strip.
 func waiting_run(key: String) -> Dictionary:
-	return SoloRunWaiting.waiting(key, SoloRunWaiting.NORMAL if hard else SoloRunWaiting.HARD)
+	var mode := SoloRunWaiting.NORMAL if hard else SoloRunWaiting.HARD
+	return SoloRunWaiting.waiting(SoloRunWaiting.version_of_run(key, mode), mode)
 
 ## The strip's Continue: the chip switches to that run's mode and the run opens
 ## where it was left. The page is drawn again first, so a refusal's toast
@@ -132,8 +133,9 @@ func open_solo_chapter(key: String) -> void:
 		_open_hard_chapter(key)
 		return
 	if not own_solo_card(key): return
-	if ChapterRegistry.descriptor(key).premium: host._open_premium_chapter(ChapterRegistry.solo_scene(key))
-	else: host._open_chapter_preview(ChapterRegistry.solo_scene(key))
+	var scene := ChapterRegistry.solo_scene(SoloRunWaiting.version_of_run(key, SoloRunWaiting.NORMAL))
+	if ChapterRegistry.descriptor(key).premium: host._open_premium_chapter(scene)
+	else: host._open_chapter_preview(scene)
 
 ## The picker's button for `key`, the confirm card's opener (focus returns to it).
 func _opener(key: String) -> Control:
@@ -156,6 +158,7 @@ func _open_hard_chapter(key: String) -> void:
 	if not HardMode.unlocked(host._chapter_marks(), key):
 		host._toast(PlayerCopy.HARD_LOCKED_TOAST)
 		return
+	key = SoloRunWaiting.version_of_run(key, SoloRunWaiting.HARD)
 	var request := {"chapter_key": key, "kind": "play"}
 	if ChapterRegistry.descriptor(key).premium: host._open_premium_chapter(ChapterRegistry.solo_scene(key), {}, request)
 	else: host._open_chapter_preview(ChapterRegistry.solo_scene(key), {}, request)

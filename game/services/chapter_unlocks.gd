@@ -176,14 +176,15 @@ static func title(key: String) -> String:
 
 ## Chapters the player has already been in, outside the keepsake marks
 ## (progress() reads those), keyed by chain key: a room for it
-## (`room_chapters`, chapter keys) or, with `journals`, its journal on this phone.
+## (`room_chapters`, chapter keys) or, with `journals`, a version's journal on this phone.
 static func touched(room_chapters: Array = [], journals: bool = true) -> Dictionary:
 	_build()
 	var result := {}
 	for key: Variant in room_chapters: result[chain_key(str(key))] = true
-	for key: String in (_chain if journals else []):
+	for source: String in (Index.keys() if journals else []):
+		var key := chain_key(source)
 		if result.has(key): continue
-		var path := _journal(key)
+		var path := _journal(source)
 		if not path.is_empty() and FileAccess.file_exists(path): result[key] = true
 	result.erase("")
 	return result

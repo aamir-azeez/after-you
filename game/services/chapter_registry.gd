@@ -26,8 +26,9 @@ const LIGHTHOUSE := "sleeping-lighthouse@3"
 static var _scripts: Dictionary = {}
 static var _scripts_lock := Mutex.new()
 ## Registered chapters held back from the pickers (a descriptor's released:
-## false). An unreleased key stays loadable for saves, replays, rooms and
-## keepsakes; it is only not offered.
+## false, or a version a newer one took over from: Index.newest). An unreleased
+## key stays loadable for saves, replays, rooms and keepsakes; it is only not
+## offered.
 static var UNRELEASED: Array[String] = _unreleased()
 
 static func keys() -> Array[String]:
@@ -47,13 +48,13 @@ static func is_cooperative(key: String) -> bool:
 static func is_journey(key: String) -> bool:
 	return _chapter(key).get("family") == "journey"
 
-## The registered version of `key`'s level when `key` is an earlier version of it
-## (a hard mark kept under a version that is no longer in the game counts for the
-## one that is), else `key`.
+## The version of `key`'s level that is offered when `key` is an earlier version of
+## it, still in the game or not (a hard mark kept under an earlier version counts
+## for the offered one), else `key`.
 static func latest_key(key: String) -> String:
-	if key in keys(): return key
+	if key in keys(): return Index.newest(key)
 	for held: String in keys():
-		if held.get_slice("@", 0) == key.get_slice("@", 0) and int(held.get_slice("@", 1)) > int(key.get_slice("@", 1)): return held
+		if held.get_slice("@", 0) == key.get_slice("@", 0) and int(held.get_slice("@", 1)) > int(key.get_slice("@", 1)): return Index.newest(held)
 	return key
 
 static func solo_scene(key: String) -> String:
