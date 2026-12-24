@@ -16,7 +16,7 @@ const SUMMARY := "One of you runs underneath with the poles. The other runs alon
 const COMPLETION := "There's always one bit left over."
 const STAGES := {
 	"the-tail": {"title": "This End Up", "hint_a": "Stand on a pole's foot and the canvas goes up.", "hint_b": "Step off and it sags again."},
-	"the-dance": {"title": "Three Poles, Two People", "hint_a": "Run from pole to pole. Your friend is on the roof.", "hint_b": "The red ropes up top pull the same canvas."},
+	"the-dance": {"title": "Three Poles, Two People", "hint_a": "Run from pole to pole so your friend can get up.", "hint_b": "The ropes up top pull the same canvas."},
 	"change-sides": {"title": "Crossed Poles", "hint_a": "The poles cross over. Your side holds up the other side.", "hint_b": "Somebody has to go over first."},
 	"the-pearl": {"title": "The Heavy Bit", "hint_a": "No jumping with the cap. Walk across when the canvas is level.", "hint_b": "You could always go up and get the ropes first."},
 }
@@ -80,7 +80,7 @@ static func source() -> Dictionary:
 				_board("odd-rein", 1840, -800, "shoulder", SHOULDER), _board("even-rein", 1840, -670, "shoulder", SHOULDER),
 				_hump("one", ["pole-one", "odd-rein"]), _hump("two", ["pole-two", "even-rein"]), _hump("three", ["pole-three", "odd-rein"]), _goal("shoulder-lamp", 2060, -680, "shoulder", SHOULDER)]},
 			{"id": "change-sides", "floors": ["shoulder", "far-side", "neck"], "blocks": [_board("west-low", 2385, -640, "shoulder", SHOULDER), _board("west-high", 2385, -500, "shoulder", SHOULDER), _board("east-low", 3135, -640, "far-side", SHOULDER), _board("east-high", 3135, -500, "far-side", SHOULDER),
-				_board("low-rein", 2600, -1140, "neck", NECK), _board("high-rein", 2920, -1140, "neck", NECK),
+				_board("low-rein", 2600, -1150, "neck", NECK), _board("high-rein", 2760, -1075, "neck", NECK),
 				_hump("near-low", ["east-low", "low-rein"]), _hump("near-high", ["east-high", "high-rein"]), _hump("far-high", ["west-high", "high-rein"]), _hump("far-low", ["west-low", "low-rein"]), _goal("neck-lamp", 2760, -1260, "neck", NECK)]},
 			{"id": "the-pearl", "floors": ["neck", "lane", "head"], "item_starts": {"pearl": "cushion"}, "blocks": [_board("first-pole", 3130, -1120, "lane", NECK), _board("second-pole", 3310, -1120, "lane", NECK), _board("third-pole", 3490, -1120, "lane", NECK),
 				_board("outer-rein", 3690, -1560, "head", HEAD), _board("middle-rein", 3690, -1710, "head", HEAD),
@@ -106,8 +106,8 @@ const ROUTE := {
 	# bays and gets on the far one. Turn 3 rides up and lifts the far bays by the ropes. Turn 4 rides those.
 	"change-sides": {"turns": [
 		[["walk", [2320, -780]], ["jump", [2435, -800], "05_cool_box"], ["wait", 85], ["walk", [2370, -760]], ["jump", [2370, -950], "near-low-low"], ["wait", 5]],
-		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-low"], ["jump", [3110, -760], "far-side"], ["walk", [3135, -640]], ["wait", 80], ["walk", [3135, -500]], ["wait", 80], ["walk", [3210, -640]], ["walk", [3170, -800]], ["jump", [3150, -950], "far-low-low"], ["wait", 5]],
-		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["wait", 90], ["walk", [2600, -1140]], ["wait", 80], ["walk", [2920, -1140]], ["wait", 60], ["walk", [2732, -1260]]],
+		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-low"], ["jump", [3230, -740], "far-side"], ["walk", [3135, -640]], ["wait", 80], ["walk", [3135, -500]], ["wait", 80], ["walk", [3210, -640]], ["walk", [3230, -800]], ["jump", [3200, -950], "far-low-low"], ["wait", 5]],
+		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["wait", 90], ["walk", [2600, -1150]], ["wait", 80], ["walk", [2760, -1075]], ["wait", 60], ["walk", [2732, -1260]]],
 		[["until_height", 1076], ["jump", [2870, -900], "far-high-low"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2788, -1260]]],
 	]},
 	# Turn 1 works the poles slowly enough to walk over. Turn 2 carries the cap up and pulls the ropes. Turn 3 walks up.
@@ -135,7 +135,7 @@ const ALSO := {
 	# Nobody goes down the far side: the near side's own pole lifts the bay the friend stopped on.
 	"change-sides": [{"name": "nobody goes down the far side: the near side's own pole lifts the bay the friend stopped on", "turns": [
 		[["walk", [2320, -780]], ["jump", [2435, -800], "05_cool_box"], ["wait", 85], ["walk", [2385, -720]], ["walk", [2385, -500]], ["wait", 110], ["walk", [2310, -640]], ["walk", [2310, -800]], ["jump", [2350, -950], "near-low-low"], ["wait", 5]],
-		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-up"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2700, -1120]], ["before_end", 0], ["walk", [2600, -1140]], ["wait", 80], ["walk", [2920, -1140]], ["wait", 60], ["walk", [2788, -1260]]],
+		[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-up"], ["until_height", 1256], ["jump", [2850, -1080], "neck"], ["walk", [2700, -1120]], ["before_end", 0], ["walk", [2600, -1150]], ["wait", 80], ["walk", [2760, -1075]], ["wait", 60], ["walk", [2788, -1260]]],
 		[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["until_height", 1256], ["jump", [2650, -1080], "neck"], ["walk", [2732, -1260]]],
 	]}],
 	# Up with empty hands first; the heavy thing goes up on the reins.
@@ -145,6 +145,18 @@ const ALSO := {
 		[["until_height", 1464], ["walk", [3310, -1380]], ["until_height", 1584], ["walk", [3490, -1380]], ["until_height", 1704], ["walk", [3700, -1420]], ["walk", [3862, -1478]], ["tap"], ["walk", [3900, -1400]], ["walk", [3952, -1500]]],
 	]}],
 }
+
+## Both pips on the far side with nobody left to lift a bay, and the way back: the far side's cool box and a head on it.
+## "at": the turn after which both stand on "on"; after the last both stand on "out", as the stage began.
+const STUCK := {"change-sides": {"at": 3, "on": "far-side", "out": "shoulder", "turns": [
+	[["walk", [2320, -780]], ["jump", [2435, -800], "05_cool_box"], ["wait", 85], ["walk", [2370, -760]], ["jump", [2370, -950], "near-low-low"], ["wait", 5]],
+	# Over to the far side, and stays on its first board.
+	[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-low"], ["jump", [3230, -740], "far-side"], ["walk", [3135, -640]], ["wait", 5]],
+	[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["jump", [2870, -900], "far-high-low"], ["jump", [3300, -600], "far-side"], ["before_end", 0]],
+	[["before_end", 0], ["walk", [3125, -640]], ["jump", [3125, -760], "05_cool_box"], ["wait", 5]],
+	[["before_end", 0], ["walk", [3250, -800]], ["jump", [3190, -760], "05_cool_box"], ["jump", [3125, -760], "on:p1"], ["jump", [2870, -900], "far-high-low"], ["jump", [2650, -900], "near-high-low"], ["jump", [2370, -950], "near-low-low"], ["jump", [2310, -700], "shoulder"], ["walk", [2385, -640]], ["wait", 5]],
+	[["before_end", 0], ["jump", [3150, -950], "far-low-up"], ["jump", [2870, -900], "far-high-low"], ["jump", [2650, -900], "near-high-low"], ["jump", [2370, -950], "near-low-low"], ["jump", [2300, -760], "shoulder"]],
+]}}
 
 static func _cool_box(at: Array, surface: String, turn := 0) -> Dictionary:
 	return {"kind": "05_cool_box", "at": at, "surface": surface, "size": 1.41, "rot": turn}
@@ -183,7 +195,7 @@ static var DATA := Kit.dressing({
 		],
 		"the-dance": [_cool_box([1100, -360], "back"),
 			{"kind": "05_chair", "at": [740, -110], "surface": "back", "rot": 60}, {"kind": "05_sheet", "at": [770, -370], "surface": "back", "rot": 6}],
-		"change-sides": [_cool_box([2400, -790], "shoulder", 90),
+		"change-sides": [_cool_box([2400, -770], "shoulder", 90), _cool_box([3160, -750], "far-side", 90),
 			{"kind": "05_chair", "at": [1790, -510], "surface": "shoulder", "rot": 50}],
 		"the-pearl": [{"kind": "05_cap_bag", "at": [2545, -1235], "surface": "neck", "solid": []},
 			{"kind": "05_mallet", "at": [3830, -1660], "surface": "head", "rot": 20, "solid": [], "anchor": "mallet-west"}, {"kind": "05_mallet", "at": [4130, -1640], "surface": "head", "rot": -20, "solid": [], "anchor": "mallet-east"},
@@ -289,19 +301,26 @@ const ENDING := {
 		{"do": "pose", "who": "carrier", "cheer": true},
 		{"do": "pose", "who": "other", "cheer": true},
 		{"do": "wait", "time": 1.3},
-		# A pole. Nobody saw that.
+		# One pole left over, and it comes to rest on a head.
 		{"do": "camera", "frame": ["carrier", "other", [0.7, 1.9, 0.0]], "margin": 0.6, "time": 1.0},
-		{"do": "prop", "id": "spare", "to": [2.4, 0.12, 0.15], "arc": 0.3, "time": 0.9},
-		{"do": "wait", "time": 1.0},
-		{"do": "face", "who": "other", "toward": [2.6, 0.6, 0.3]},
-		{"do": "pose", "who": "other", "face": "wow", "for": 1.2},
+		{"do": "face", "who": "carrier", "toward": [1.85, 1.0, 0.1]},
+		{"do": "face", "who": "other", "toward": [1.85, 0.6, 3.0]},
+		{"do": "prop", "id": "spare", "to": [2.45, 1.06, 0.1], "tilt": [0, 90], "scale": 0.65, "arc": 0.6, "time": 1.0},
+		{"do": "wait", "time": 1.1},
 		{"do": "sound", "cue": "ending_burp"},
-		{"do": "wait", "time": 1.0},
-		{"do": "face", "who": "other", "toward": "carrier"},
-		{"do": "wait", "time": 0.4},
-		{"do": "prop", "id": "spare", "to": [1.95, 0.0, -0.4], "time": 0.35},
-		{"do": "face", "who": "carrier", "toward": "other"},
+		{"do": "pose", "who": "other", "face": "huh", "for": 1.6},
+		{"do": "pose", "who": "carrier", "face": "wow", "for": 1.6},
+		{"do": "face", "who": "other", "toward": [3.6, 1.0, 0.6]},
 		{"do": "wait", "time": 0.8},
+		{"do": "face", "who": "other", "toward": "carrier"},
+		{"do": "wait", "time": 0.8},
+		# Behind its back, ends showing, and nobody has seen any pole.
+		{"do": "prop", "id": "spare", "to": [2.45, 0.34, -0.36], "time": 0.45},
+		{"do": "face", "who": "other", "toward": [1.85, 0.5, 4.0]},
+		{"do": "wait", "time": 0.5},
+		{"do": "pose", "who": "other", "face": "happy", "for": 2.0},
+		{"do": "face", "who": "carrier", "toward": "other"},
+		{"do": "wait", "time": 1.1},
 		# The tent leans. So do they.
 		{"do": "camera", "frame": [[-13.0, -6.0, -5.9], [10.5, 0.6, -5.9], "carrier", "other"], "margin": 0.6, "time": 1.2},
 		{"do": "wait", "time": 0.7},

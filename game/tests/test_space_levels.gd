@@ -85,6 +85,7 @@ func _stages(key: String) -> void:
 	for index in range(played.checkpoints.size()):
 		if index >= level.stages.size(): break
 		var stage_id := str(level.stages[index].id)
+		if Space._own(key, "STUCK", {}).has(stage_id): _stuck(key, stage_id, played.checkpoints[index])
 		if index < played.pairs.size(): _replays(level, stage_id, played.checkpoints[index], played.pairs[index].turns)
 		for other: Dictionary in Space.also(key).get(stage_id, []):
 			var way: Dictionary = Witness._stage(key, level, stage_id, played.checkpoints[index].duplicate(true), other)
@@ -112,6 +113,27 @@ func _throws(level: Dictionary, stage: Dictionary, stage_id: String, checkpoint:
 		print("    %s %s: flies %d ticks, the quickest run there takes %s" % [stage_id, thrown.id, flight, str(ran) if ran >= 0 else "over %d" % (flight + 90)])
 		if str(thrown.id) in Space._own(_key, "FRIEND", []): _check(ran < 0 or ran - int(mark.radius_cm) / 8 >= flight + CLEAR, "%s can't be caught by whoever threw it" % thrown.id)
 		else: _check(ran >= 0 and ran + SLACK <= flight, "%s can be caught by whoever threw it" % thrown.id)
+
+## A level's STUCK plan: from the stage's start into the corner it names, and out again.
+func _stuck(key: String, stage_id: String, begin: Dictionary) -> void:
+	var plan: Dictionary = Space._own(key, "STUCK", {})[stage_id]
+	var turns: Array = []
+	for list: Array in plan.turns:
+		var play: RefCounted = Play.turn(key, stage_id, turns, begin.duplicate(true))
+		var problem: String = Play.steps(play.sim, list)
+		# A turn after the first is handed back once its memory is over (tests/chapter_witness.gd).
+		if not turns.is_empty():
+			for _tick in range(play.sim.duration_limit()):
+				if play.sim.finished or play.sim.can_pass(): break
+				play.sim.step({})
+			if problem.is_empty() and play.sim.can_pass(): play.sim.pass_turn()
+		var handed: bool = play.sim.can_commit() if turns.is_empty() else bool(play.sim.passed)
+		_check(problem.is_empty() and handed, "%s turn %d of the way out of a corner plays: %s %s" % [stage_id, turns.size() + 1, problem, play.sim.commit_reason()])
+		if not problem.is_empty() or not handed: return
+		turns.append(play.sim.export_recording())
+		var on: Array = play.sim.snapshot().players.values().map(func(player: Dictionary) -> String: return str(player.surface_id))
+		if turns.size() == int(plan.at): _check(on.all(func(id: String) -> bool: return id == str(plan.on)), "%s reaches the corner, both on %s: %s" % [stage_id, plan.on, on])
+		if turns.size() == plan.turns.size(): _check(on.all(func(id: String) -> bool: return id == str(plan.out)), "%s gets back out, both on %s: %s" % [stage_id, plan.out, on])
 
 func _replays(level: Dictionary, stage_id: String, begin: Dictionary, made: Array) -> void:
 	var turns: Array = made.map(func(turn: Dictionary) -> Dictionary: return JSON.parse_string(JSON.stringify(turn)))

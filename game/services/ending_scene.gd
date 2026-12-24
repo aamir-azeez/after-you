@@ -44,8 +44,6 @@ extends RefCounted
 ##             over the game's own stepping stones and logs (kit/stone_hops.gd,
 ##             laid on the body by presentation/ending_player.gd), whatever walks
 ##             it there: no second hop look, and no per-step arcs for stones.
-##   "hides":  names of what the level itself shows (a dressing prop's "anchor", or a world's own big thing), put away while
-##             the scene plays because it brings its moving double in "props".
 ##   "steps":  in order. Each starts at the cursor; only "wait" moves the
 ##             cursor on, so the steps between two waits run together.
 ##     wait:    {"time"}

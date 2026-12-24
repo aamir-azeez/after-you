@@ -75,7 +75,16 @@ func _static_keep() -> Array:
 	for named: String in GIVING: kept += terrain.find_children(named, "Node3D", true, false)
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
 		if Sets.row(str(prop.get_meta("dressing_spec", {}).get("kind", ""))).has("loose"): kept.append(prop)
-	return kept
+	# What a last scene may put away stays whole, or hiding it would hide nothing.
+	return kept + _anchored()
+
+## The dressing's props with a name of their own ("anchor"), one of `names` when given.
+func _anchored(names: Array = []) -> Array[Node3D]:
+	var found: Array[Node3D] = []
+	for node: Node in terrain.find_children("*", "Node3D", true, false):
+		var named := str(node.get_meta("dressing_spec", {}).get("anchor", ""))
+		if not named.is_empty() and (names.is_empty() or named in names): found.append(node)
+	return found
 
 ## The planet behind it all, and its moons, from the dressing's "space": {"planet", "moons"}.
 func _build_sky() -> void:
@@ -437,10 +446,12 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_sky_far) and is_instance_valid(camera): _sky_far.position = _sky_at - Vector3(camera.global_position.x - _middle - 6.0, 0, 0) * PLANET_PARALLAX
 
 ## The big things a last scene ("hides", services/ending_scene.gd) puts away by name while its own double moves: a sight
-## by its "anchor", "goal" for the goal's piece, a platform by its id, and "landmark", which flies off across the far sky
+## by its "anchor", a prop by its own, "goal" for the goal's piece, a platform by its id, and "landmark", which flies off across the far sky
 ## instead of going at once.
 func ending_hides(names: Array) -> Array[Node3D]:
+	# The second prop of a kind has no "Prop_" name for the player to find it by.
 	var found: Array[Node3D] = []
+	if not names.is_empty(): found = _anchored(names)
 	for index in range(_sights.size()):
 		if _sight_names[index] not in names: continue
 		var canvas: Variant = _sights[index].get("canvas")

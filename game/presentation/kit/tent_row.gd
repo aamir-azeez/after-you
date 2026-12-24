@@ -59,6 +59,7 @@ func _make(spec: Dictionary, parent: Node3D) -> void:
 	root.scale = Vector3.ONE * float(spec.get("size", 1.0))
 	var lengths := int(spec.get("lengths", 3))
 	_counts = [int(spec.get("up", 0)), int(spec.get("after", {}).get("up", spec.get("up", 0)))]
+	_thrown = bool(spec.get("thrown", false)) and _counts[0] < lengths
 	for index in range(lengths):
 		_ball(GROUND, _place(index) + Vector3(0, -0.5, 0), Vector3(4.6, 0.52, 2.7))
 		_ball(ROCK, _place(index) + Vector3(0, -1.75, 0), Vector3(3.9, 1.55, 1.9))
@@ -103,11 +104,13 @@ func advance(delta: float, clock: float, _pips: PackedVector3Array, still: bool)
 func rise() -> void:
 	if _thrown: _drop = 0.0
 
-## The corners of what goes up on this stage, for a view that holds it.
+## The corners of what goes up on this stage, and of canvas still to come down, for a view that holds it.
 func corners() -> Array:
 	var found: Array = []
 	for index in range(_counts[0], maxi(_counts[1], _counts[0] + 1)):
 		for corner: Vector3 in [Vector3(-3, 0, 1.2), Vector3(3, 0, 1.2), Vector3(-3, 2.3, 0), Vector3(3, 2.3, 0)]: found.append(root.transform * (corner + _place(index)))
+	if _thrown:
+		for x: float in [-3.0, 3.0]: found.append(root.transform * (Vector3(x, THROWN + 1.3, 0) + _place(_counts[0])))
 	return found
 
 func _pose(clock: float, still: bool) -> void:

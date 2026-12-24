@@ -232,7 +232,7 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 	_parts.append(root)
 	if lift_style == "rope_tower": _rope_tower(rect, parent, options)
 	elif lift_style == "canvas":
-		_bay = LazyScripts.fetch("res://presentation/kit/pieces/canvas_bay.gd").build(rect, bottom, top, root, parent, options.get("pulls", []))
+		_bay = LazyScripts.fetch("res://presentation/kit/pieces/canvas_bay.gd").build(rect, bottom, top, root, parent, options.get("pulls", []), int(options.get("tint", 0)))
 		_parts.append_array(_bay.moving)
 	elif lift_style == "wheel": _wheel_ride(rect, parent, options)
 	elif lift_style == "rock": _rock(rect, parent, options)
