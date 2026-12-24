@@ -11,10 +11,10 @@ const CarriedItem = preload("res://presentation/kit/pieces/carried_item.gd")
 const PipWear = preload("res://presentation/kit/pip_wear_kit.gd")
 
 const SCHOOL := "res://assets/models/school_house.glb"
-const ROPE_COLORS := {"rope": Color("d1b98c"), "trim": Color("c9664a")}
+const ROPE_COLORS := {"rope": Color("a87b45"), "trim": Color("c9664a")}
 const ROPE_X := 0.53
 const ROPE_TOP := 1.56
-const ROPE_END := 0.42
+const ROPE_END := 0.72
 const PINK := Color("e2779c")
 
 static func capture(world: Node3D, key: String, _stage_id: String, kit: Dictionary) -> Node:
@@ -34,8 +34,8 @@ static func _ropes(world: Node3D) -> void:
 	for bell: Node3D in found:
 		for side: float in [-1.0, 1.0]:
 			var rope := Models.moving(SCHOOL, "school_rope", ROPE_COLORS, bell)
-			rope.position = Vector3(side * ROPE_X, ROPE_TOP, 0.02)
-			rope.scale = Vector3(1.5, (ROPE_TOP - ROPE_END) / 2.1, 1.8)
+			rope.position = Vector3(side * ROPE_X, ROPE_TOP, 0.0)
+			rope.scale = Vector3(1.5, (ROPE_TOP - ROPE_END) / 2.1, 2.0)
 
 ## The pink of the book: every navy part of a pipsport under `root`.
 static func _pink(root: Node) -> void:
@@ -89,7 +89,7 @@ static func _strip(holder: Node3D, points: Array, widen: float, drop: float, mat
 ## toward the camera, and over the end as a fall among the stars, the book
 ## riding on it. The same piece in both levels, placed by `at`.
 static func _stream(holder: Node3D, key: String) -> void:
-	var at := Vector3(7.4, -0.35, -6.4) if key.begins_with("conservatory") else Vector3(22.6, 0.55, -4.4)
+	var at := Vector3(9.4, -0.35, -7.0) if key.begins_with("conservatory") else Vector3(22.6, 0.55, -4.4)
 	var points: Array = []
 	for i in range(14): points.append([at + Vector3(-26.0 + 2.0 * i, 0, 0.18 * sin(i * 1.3)), 0.95])
 	var radius := 1.4
@@ -120,7 +120,7 @@ static func _stream(holder: Node3D, key: String) -> void:
 	var stars := PipWear.stars("story-stream-%s" % key, spots, Color("f4efd8"))
 	stars.position.z = tip.z
 	holder.add_child(stars)
-	var book_at := at + Vector3(-1.6, 0.03, 0.0)
+	var book_at := at + Vector3(-0.4 if key.begins_with("conservatory") else -1.6, 0.03, 0.0)
 	var book: RefCounted = CarriedItem.build("pipsport", book_at, holder)
 	book.root.rotation.y = 0.5
 	_pink(holder)
@@ -128,7 +128,7 @@ static func _stream(holder: Node3D, key: String) -> void:
 static func _sea(holder: Node3D) -> void:
 	var shape := SurfaceTool.new()
 	shape.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var y := -0.55
+	var y := -1.5
 	var a := Vector3(-40, y, -34)
 	var b := Vector3(52, y, -34)
 	var c := Vector3(-40, y, 30)
