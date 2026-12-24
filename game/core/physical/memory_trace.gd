@@ -16,7 +16,7 @@ const MAX_CHECKS := 256
 ## restart does not replay the stage's turns again. Core never touches files.
 ## Bump TRACE_VERSION whenever what a turn plays changes without new rules; a
 ## kept turn under another stamp (this, the app version or Godot's) is ignored.
-const TRACE_VERSION := 2
+const TRACE_VERSION := 3
 const MAX_BYTES := 8388608
 static var _worlds: Dictionary = {}
 static var _checks: Dictionary = {}

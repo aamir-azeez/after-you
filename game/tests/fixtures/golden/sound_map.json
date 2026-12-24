@@ -846,6 +846,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -927,6 +935,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -1705,6 +1721,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -2526,6 +2544,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -2607,6 +2633,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -3385,6 +3419,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -4206,6 +4242,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -4287,6 +4331,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -5065,6 +5117,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -5886,6 +5940,14 @@
 						"bridge_closed_water"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -5967,6 +6029,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -6745,6 +6815,8 @@
 				"bridge_opened_water",
 				"bridge_opened_water",
 				"bridge_opened_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
@@ -7566,6 +7638,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -7647,6 +7727,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -8425,6 +8513,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -9246,6 +9336,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -9327,6 +9425,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -10105,6 +10211,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -10926,6 +11034,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -11007,6 +11123,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -11785,6 +11909,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -12606,6 +12732,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -12687,6 +12821,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -13465,6 +13607,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -14286,6 +14430,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -14367,6 +14519,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -15145,6 +15305,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -15966,6 +16128,14 @@
 						"bridge_closed_water"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -16047,6 +16217,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -16825,6 +17003,8 @@
 				"bridge_opened_water",
 				"bridge_opened_water",
 				"bridge_opened_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
@@ -17646,6 +17826,14 @@
 						"bridge_closed"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -17727,6 +17915,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -18505,6 +18701,8 @@
 				"bridge_opened",
 				"bridge_opened",
 				"bridge_opened",
+				"bridge_closed",
+				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
 				"bridge_closed",
@@ -19326,6 +19524,14 @@
 						"bridge_closed_water"
 					]
 				},
+				"closing:far-home": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
 				"closing:footbridge": {
 					"audible": [
 						true
@@ -19407,6 +19613,14 @@
 					]
 				},
 				"closing:low-boards": {
+					"audible": [
+						true
+					],
+					"cues": [
+						"bridge_closed_water"
+					]
+				},
+				"closing:lower-hall-passage": {
 					"audible": [
 						true
 					],
@@ -20222,6 +20436,8 @@
 				"bridge_closed_water",
 				"bridge_closed_water",
 				"bridge_closed_water",
+				"bridge_closed_water",
+				"bridge_closed_water",
 				"seed_landed",
 				"seed_caught",
 				"handoff_offered",
@@ -20383,6 +20599,7 @@
 		"closing:court-rest",
 		"closing:court-south",
 		"closing:door",
+		"closing:far-home",
 		"closing:footbridge",
 		"closing:gallery-ladder",
 		"closing:gate-post",
@@ -20394,6 +20611,7 @@
 		"closing:log",
 		"closing:long-stair",
 		"closing:low-boards",
+		"closing:lower-hall-passage",
 		"closing:middle-jetty",
 		"closing:middle-steps",
 		"closing:mill-steps",
