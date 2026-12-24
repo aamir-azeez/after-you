@@ -40,7 +40,7 @@ const DATA := {
 	"drives": [{
 		"from": "gate-board", "axle": "wheel",
 		"long": "the old mill's one line shaft: the board is 8.6 m from the wheel, with the pad and the wheel both fixed by the layout",
-		"feed": [[5754, 545], [5754, 340], [5754, 110], [5754, -160]],
+		"feed": [[5760, 545], [5760, 340], [5760, 110], [5760, -160]],
 		"pulley": [4450, 154, 1.8],
 	}],
 	"carried_item": "pipsport",

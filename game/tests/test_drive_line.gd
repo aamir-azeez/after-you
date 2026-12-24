@@ -18,6 +18,9 @@ const PropRules = preload("res://presentation/kit/prop_rules.gd")
 const LevelLayout = preload("res://services/level_layout.gd")
 const Pad = preload("res://presentation/kit/pieces/pad.gd")
 const Runtime = preload("res://core/physical/runtime.gd")
+const Look = preload("res://presentation/spirit_look.gd")
+## Half the width (m) of a pip's body, under its head (kit/walk_reach.gd).
+const BODY_HALF := 0.24
 ## A part lower than this (m) over a floor is in a pip's way: the top of its head leaf (spirit_look.gd).
 const PIP_TOP := 1.0
 ## The drives allowed to reach past DriveLine.REACH_MAX (pad id -> why). An entry no drive matches fails.
@@ -111,7 +114,7 @@ func _check_meshing(line: RefCounted, lift: RefCounted, pieces: RefCounted) -> v
 	var bend: Vector3 = cogs[0].global_position
 	var level: Vector3 = -cogs[0].get_parent().global_basis.z
 	# Where the bend's cogs touch, and where the gear's bottom pegs meet the pinion's.
-	var touches := {"bend": [cogs[0], cogs[1], bend + (level + Vector3.DOWN) * 0.17], "gear": [gear, pinion, pinion.global_position + (gear.global_position - pinion.global_position) * Vector3(1, 0, 1) * 0.3]}
+	var touches := {"bend": [cogs[0], cogs[1], bend + (level + Vector3.DOWN) * 0.145], "gear": [gear, pinion, pinion.global_position + (gear.global_position - pinion.global_position) * Vector3(1, 0, 1) * 0.262]}
 	_stand(lift, pieces, 3.8)
 	var before := {}
 	for node: Node3D in [cogs[0], cogs[1], gear, pinion, near, far]: before[node] = node.global_transform
@@ -130,13 +133,13 @@ func _check_meshing(line: RefCounted, lift: RefCounted, pieces: RefCounted) -> v
 		_stand(lift, pieces, 3.2 + 0.01 * step)
 		for one: int in range(8):
 			for other: int in range(8): closest = minf(closest, _peg(cogs[0], one).distance_to(_peg(cogs[1], other)))
-	_check(closest > 0.04, "The bend's pegs pass between each other (nearest %.3f m, a peg is 0.04 m thick)" % closest)
+	_check(closest > 0.036, "The bend's pegs pass between each other (nearest %.3f m, a peg is 0.036 m thick)" % closest)
 	_stand(lift, pieces, 3.2)
 
 ## The middle of a bend cog's peg `index` (model drive_line.py drive_cog).
 func _peg(cog: Node3D, index: int) -> Vector3:
 	var angle := TAU * index / 8.0
-	return cog.global_transform * Vector3(cos(angle) * 0.175, sin(angle) * 0.175, -0.18)
+	return cog.global_transform * Vector3(cos(angle) * 0.145, sin(angle) * 0.145, -0.15)
 
 ## The pad's press: the lever dips, the rod slides in to the pad and never past the lip, its far eye on the crank's pin,
 ## and the crank takes the shaft with it the same way round; then all come back.
@@ -184,12 +187,11 @@ func _check_floor(world: Node3D, line: RefCounted) -> void:
 		if part.name in ["drive_channel", "drive_hood", "drive_rod"]: _check((part.rect as Rect2).position.y >= pad_side - 0.01, "%s at %s belongs to the pad's channel, none crosses to the wheel" % [part.name, part.rect])
 
 ## No part of the drive stands where a pip can walk: the footprint of every part (the gear and the uprights too) that
-## reaches a walkable floor (wheel platform and decks too, and whatever crosses one below a pip's height) lies outside every walking space of the stage (PropRules.walkable, the plan's
-## floors, crossings and stairs the movement code runs on), clear of a pip's own body (Runtime.PLAYER_RADIUS).
+## reaches a walkable floor (wheel platform and decks too, and whatever crosses one below a pip's height) is clear of the drawn pip, head and body, wherever it can stand on every walking space of the stage (PropRules.walkable, the plan's
+## floors, crossings and stairs the movement code runs on, its middle Runtime.PLAYER_RADIUS inside them).
 ## The drive is dressing with no collision, so a post there would be walked through.
 func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 	var view := Placement.stage_view("the-falls@1", "the-old-mill", level)
-	var body := float(Runtime.PLAYER_RADIUS) / 100.0
 	# The pad's own board is floor pips already step on: its lever may lie inside that footprint, nothing else may.
 	var board := Rect2()
 	for spot: Dictionary in LevelLayout.spots(view):
@@ -219,30 +221,41 @@ func _check_off_the_floor(line: RefCounted, level: Dictionary) -> void:
 			var top := float(space.y) + float(space.rise)
 			if float(part.low) > top + PIP_TOP or float(part.high) < float(space.y): continue
 			stood += 1
-			_check(not (space.rect as Rect2).grow(body).intersects(rect.grow(-0.005)), "%s at %s stands clear of %s" % [part.name, rect, space.name])
+			_check(not _reached(space, float(part.low), float(part.high)).intersects(rect.grow(-0.001)), "%s at %s stands clear of a pip on %s" % [part.name, rect, space.name])
 	# The crank, up and pressed, by its own corners: it swings, so a level box round it says too much.
 	for share: float in [0.0, 1.0]:
 		line.set_press(share)
-		var rect := _footprint(line._crank)
-		for space: Dictionary in PropRules.walkable(view): _check(not (space.rect as Rect2).grow(body).intersects(rect.grow(-0.005)), "The crank, pressed %.0f, at %s stands clear of %s" % [share, rect, space.name])
+		var corners := _corners(line._crank)
+		for space: Dictionary in PropRules.walkable(view):
+			var hit := corners.filter(func(at: Vector3) -> bool: return at.y > float(space.y) + 0.04 and at.y < float(space.y) + float(space.rise) + PIP_TOP and _reached(space, at.y, at.y).grow(-0.001).has_point(Vector2(at.x, at.z)))
+			_check(hit.is_empty(), "The crank, pressed %.0f, stands clear of a pip on %s (%s)" % [share, space.name, hit.slice(0, 3)])
 	line.set_press(0.0)
 	# The hoist rope goes over every pip's head.
 	var rope: Node3D = line.root.get_node("DriveRope")
 	for step: int in range(41):
 		var at: Vector3 = rope.position + rope.basis.y.normalized() * line.rope_length * (float(step) / 40.0 - 0.5)
 		for space: Dictionary in PropRules.walkable(view):
-			if (space.rect as Rect2).grow(body).has_point(Vector2(at.x, at.z)): _check(at.y > float(space.y) + float(space.rise) + PIP_TOP, "The hoist rope at %s passes over a pip's head on %s" % [at, space.name])
+			if (space.rect as Rect2).grow(0.3).has_point(Vector2(at.x, at.z)): _check(at.y > float(space.y) + float(space.rise) + PIP_TOP, "The hoist rope at %s passes over a pip's head on %s" % [at, space.name])
 	_check(on_board == 1, "The pad has its own lever on its board")
 	_check(flush >= 5, "The hood, the channel, the rod and the collars were found (%d) and lie flush" % flush)
 	_check(stood >= 4, "The drive's floor posts were found (%d) to be checked" % stood)
 
-## The level rectangle (m) the meshes under `node` cover, by their own corners.
-func _footprint(node: Node3D) -> Rect2:
-	var found := Rect2()
+## What the drawn pip reaches (m) between heights `low` and `high` wherever it can stand on `space`: its middle stays
+## Runtime.PLAYER_RADIUS inside, its body is BODY_HALF wide and its head a rounded block (presentation/spirit_look.gd).
+func _reached(space: Dictionary, low: float, high: float) -> Rect2:
+	var half := 0.0
+	for step: int in range(21):
+		var up := clampf(lerpf(low, high, step / 20.0) - float(space.y), 0.0, float(space.rise) + PIP_TOP) if float(space.rise) == 0.0 else Look.HEAD_CENTER.y
+		var off := absf(up - Look.HEAD_CENTER.y) / Look.HEAD_HALF.y
+		half = maxf(half, maxf(BODY_HALF if up < Look.HEAD_CENTER.y else 0.0, Look.HEAD_HALF.x * pow(maxf(0.0, 1.0 - pow(off, Look.HEAD_POWER)), 1.0 / Look.HEAD_POWER)))
+	return (space.rect as Rect2).grow(half - float(Runtime.PLAYER_RADIUS) / 100.0)
+
+## Every corner of the meshes under `node`, in the world.
+func _corners(node: Node3D) -> Array[Vector3]:
+	var found: Array[Vector3] = []
 	for mesh: MeshInstance3D in [node] + node.find_children("*", "MeshInstance3D", true, false) if node is MeshInstance3D else node.find_children("*", "MeshInstance3D", true, false):
 		for corner: Vector3 in mesh.mesh.get_faces():
-			var at := mesh.global_transform * corner
-			found = Rect2(at.x, at.z, 0, 0) if found == Rect2() else found.expand(Vector2(at.x, at.z))
+			found.append(mesh.global_transform * corner)
 	return found
 
 func _check(ok: bool, what: String) -> void:

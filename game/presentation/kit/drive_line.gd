@@ -17,8 +17,8 @@ extends RefCounted
 ##    "feed": waypoints from the pad's end to the bend, "pulley": the hoist post's sheave,
 ##    "long": why a reach over REACH_MAX is allowed (the guard lists it)}
 ## A feed waypoint is [x_cm, z_cm]: the line's start at the pad's end, the posts on the way, and last the bend
-## (which has its own post). Every post is an edge stanchion (SADDLE_OUT), so the data lays the shaft just
-## outside a floor's edge, on its lip, where nobody walks (the test guards it).
+## (which has its own post). Every post is an edge stanchion (SADDLE_OUT), so the data lays the shaft
+## out past a floor's drawn edge, clear of the head of a pip standing at it (the test guards it).
 ## The pulley is [x_cm, z_cm, up_m]: the hoist post's axis and the sheave's height over the floor the
 ## pad stands on. The kit lays the posts, runs, cogs and rope, and nothing here moves a pip or
 ## feeds the simulation.
@@ -39,10 +39,10 @@ const HI := 0.8
 ## The wheel's gear against an upright's pinion (model drive_line.py): the pegs' distance from the axle, how far the
 ## upright's axis stands out from the wheel's middle, the pinion's reach down from its pegs, and the turns the line
 ## makes per turn of the wheel.
-const GEAR_R := 0.38
-const UPRIGHT_OUT := 0.313
+const GEAR_R := 0.46
+const UPRIGHT_OUT := 0.293
 const PINION_REACH := 0.10
-const RATIO := 4.0
+const RATIO := 6.0
 ## An upright ends this far (m) under the floor, in the box under its collar.
 const FOOT_UNDER := 0.03
 ## A bend's cog body reaches this far back from its apex, and the post by the run coming in stands this far from it.
@@ -59,16 +59,16 @@ const CRANK_AT := 0.12
 ## edge and up (the model's hinge), the rod's pad-end eye rests this far out of the edge, the hood is this long, and the
 ## channel stops this far short of the shaft (the lip's edge).
 const ROD_Y := 0.011
-const ARM := 0.80
+const ARM := 0.81
 const LEVER_IN := 0.03
 const LEVER_UP := 0.07
 const ROD_START := 0.08
 const HOOD_LEN := 0.26
-const LIP_GAP := 0.12
+const LIP_GAP := 0.18
 ## The crank hangs leaning in, its pin LEAN (m) from under the shaft, so the rod ends over the floor's lip. Pressed all
 ## the way down, the pad pulls the rod SLIDE (m) toward itself, the crank and the shaft turn by the angle that takes, and
 ## the pad's lever dips by LEVER_TILT (radians).
-const LEAN := 0.13
+const LEAN := 0.19
 const SLIDE := 0.06
 const LEVER_TILT := 0.113
 ## Half the width (m) of the strip of floor the channel lies in: no seam or trim is laid there (floor_slot).
@@ -76,7 +76,7 @@ const SLOT_HALF := 0.08
 ## No channel, hood or collar stands higher over the floor than this (m): they are flush, pips walk over them.
 const FLUSH := 0.03
 ## A post's saddle stands this far (m) out of its leg, toward the side its model faces (model drive_line.py).
-const SADDLE_OUT := 0.08
+const SADDLE_OUT := 0.14
 ## One shaft tile laid per this many metres (the model is one metre, stretched to fit).
 const TILE := 1.0
 ## The farthest (m) from the control's post to the axle gear a drive reaches without saying why ("long").
@@ -85,9 +85,9 @@ const REACH_MAX := 6.0
 const SPAN_MAX := 3.4
 ## The winding's radius round the gear, the sheave's radius, how far out from the wheel's middle the winding is,
 ## the bracket's arm length, and the rope's drop under the sheave and its radius (m).
-const COIL_R := 0.437
+const COIL_R := 0.517
 const SHEAVE_R := 0.1
-const COIL_OUT := 0.222
+const COIL_OUT := 0.219
 const BRACKET_ARM := 0.30
 const DROP := 0.9
 const ROPE_R := 0.02
