@@ -4,7 +4,6 @@ extends "res://tests/test_online_scenarios.gd"
 ## a friend still on 0.6.0, a pair with twenty finished rooms behind them, and
 ## a friend's room-ready notes inside a room.
 const Canonical = preload("res://core/v2/canonical.gd")
-const Registry = preload("res://services/chapter_registry.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 
 ## Half the edges; test_online_scenarios_edges_2 runs the rest.
@@ -230,6 +229,7 @@ func _host_after_twenty_finished_rooms() -> void:
 func _finished_rooms(count: int) -> Array[String]:
 	var level: Dictionary = Registry.definition(h.RELAY)
 	var closers := {"relay-c": "relay-checkpoint", "garden-c": "final-checkpoint"}
+	var turns: Dictionary = h.fixtures[Registry.pinned_rules(h.RELAY)] # These rooms ask for no rules of their own.
 	var made: Array[String] = []
 	for index in count:
 		var created: Dictionary = _send(host, "/v2/rooms", {"idempotency_key": "earlier-room-%02d-0000000000" % index, "level_id": level.id, "level_version": level.version, "definition_hash": Canonical.digest(level)})
@@ -237,9 +237,9 @@ func _finished_rooms(count: int) -> Array[String]:
 		_send(guest, "/v2/rooms/join", {"invite_code": created.body.get("invite_code", "")})
 		for name: String in h.TURNS[0] + h.TURNS[1]:
 			var state: Dictionary = h.server.rooms[room_id]
-			var recording: Dictionary = h.fixtures[name]
+			var recording: Dictionary = turns[name]
 			var body := {"base_revision": state.revision, "branch": state.branch, "idempotency_key": "earlier-turn-%02d-%s" % [index, name], "recording": recording}
-			if closers.has(name): body["checkpoint"] = KnownCheckpoints.flat(h.fixtures[closers[name]])
+			if closers.has(name): body["checkpoint"] = KnownCheckpoints.flat(turns[closers[name]])
 			_send(host if recording.player_slot == "p0" else guest, "/v2/rooms/%s/turns" % room_id, body)
 		made.append(room_id)
 	return made

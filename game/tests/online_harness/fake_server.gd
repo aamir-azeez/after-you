@@ -80,6 +80,8 @@ var history_offload_enabled := false
 ## Chapters the server can create, as the live Worker's advertisedChapters
 ## (v2/chapters.ts). relay-isles@3 is always creatable there.
 var chapters: Array[String] = [RELAY]
+## False: a server from before pips bonked, which plays each level only under the rules it pins.
+var bonks := true
 var mutations_enabled := true
 ## LEGACY_TRANSFERRED_ROOM_UNBLOCK on the live Worker (off unless "true").
 var legacy_transferred_unblock := false
@@ -340,12 +342,16 @@ func _redo_source(room: Dictionary) -> Variant:
 	return {"room_id": room.room_id, "revision": room.revision, "branch": room.branch, "stage_index": room.stage_index,
 		"a_hash": room.ots.stage[0].hash, "first_player_id": first, "second_player_id": room.guest_id if first == room.host_id else room.host_id}
 
+## The rules a room of `key` may be made under (chapter-types.ts playedRules).
+func _rules(key: String) -> Array:
+	return Registry.supported_rules(key) if bonks else [Registry.pinned_rules(key)]
+
 func _capabilities(headers: Dictionary) -> Dictionary:
 	var offered: Array = []
 	for key: String in chapters:
 		var descriptor := Registry.descriptor(key)
 		var chapter := {"level_id": descriptor.level_id, "level_version": descriptor.level_version, "definition_hash": descriptor.definition_hash, "premium": descriptor.premium,
-			"recording_version": descriptor.recording_version, "simulation_version": descriptor.simulation_version, "supported_simulation_versions": Registry.supported_rules(key)}
+			"recording_version": descriptor.recording_version, "simulation_version": descriptor.simulation_version, "supported_simulation_versions": _rules(key)}
 		if headers.has("x-afteryou-room-level"): chapter["stage_count"] = Registry.definition(key).stages.size()
 		offered.append(chapter)
 	var value := {"api_version": 2, "mutations_enabled": mutations_enabled, "recording_version": 2, "simulation_version": 2,
@@ -524,7 +530,7 @@ func _create(player: String, body: Dictionary) -> Dictionary:
 		var descriptor := Registry.descriptor(offered)
 		if body.level_id == descriptor.level_id and int(body.level_version) == int(descriptor.level_version) and body.definition_hash == descriptor.definition_hash: created = offered
 	if created.is_empty(): return _fail(422, "unsupported_chapter")
-	if body.has("simulation_version") and int(body.simulation_version) not in Registry.supported_rules(created): return _fail(422, "unsupported_simulation_version")
+	if body.has("simulation_version") and int(body.simulation_version) not in _rules(created): return _fail(422, "unsupported_simulation_version")
 	var key := str(body.idempotency_key)
 	if not RegEx.create_from_string("^[a-zA-Z0-9_-]{16,80}$").search(key): return _fail(400, "invalid_field")
 	var known: Variant = players[player].keys.get(key)
