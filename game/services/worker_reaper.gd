@@ -79,6 +79,11 @@ static func pending_count() -> int:
 	var reaper: Variant = _instance(false)
 	return 0 if reaper == null else reaper._threads.size()
 
+## True while a handed-over thread still runs.
+static func working() -> bool:
+	var reaper: Variant = _instance(false)
+	return reaper != null and reaper._threads.any(func(thread: Thread) -> bool: return thread.is_alive())
+
 ## True while this thread is handed over and not joined yet.
 static func holds(thread: Thread) -> bool:
 	var reaper: Variant = _instance(false)

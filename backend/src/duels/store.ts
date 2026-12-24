@@ -4,7 +4,7 @@ import type { CheckpointV2 } from "../v2/protocol";
 import type { ReplayWork } from "../leaderboards/board";
 import { REVIEW_REASONS } from "../leaderboards/rules";
 import type { ChapterKey } from "../v2/chapter-types";
-import { accept, awaitsCheck, claimRoom, decide, decline, forgetPlayer, giveUp, isFinal, leave, milestone, missingProof, newsRecipients, progress, settle, sideOf, verdict, waiveChecks, type Duel, type Milestone, type ProgressNote, type Side, type SideRoom } from "./model";
+import { accept, awaitsCheck, becameResult, claimRoom, decide, decline, forgetPlayer, giveUp, isFinal, leave, milestone, missingProof, newsRecipients, progress, settle, sideOf, verdict, waiveChecks, type Duel, type Milestone, type ProgressNote, type Side, type SideRoom } from "./model";
 import type { DuelNews } from "./news";
 import { MAX_BOARD_DUELS, MAX_DUEL_PROOFS, MAX_DUEL_PROOF_CHARS, MAX_SETTLED_ON_FULL, STALL_MS } from "./rules";
 import { enterSeat, relabel } from "./public";
@@ -399,8 +399,8 @@ export class DuelStore {
   }
   private save(duel: Duel): void {
     if (this.loaded) {
-      const recipients = newsRecipients(this.loaded.get(duel.duel_id) ?? null, duel, this.actor, this.covered);
-      if (recipients.length) this.news.set(duel.duel_id, { duel_id: duel.duel_id, at: duel.updated_ms, recipients });
+      const before = this.loaded.get(duel.duel_id) ?? null, recipients = newsRecipients(before, duel, this.actor, this.covered);
+      if (recipients.length) this.news.set(duel.duel_id, { duel_id: duel.duel_id, at: duel.updated_ms, recipients, ...(becameResult(before, duel) ? { result: true } : {}) });
     }
     if (isFinal(duel) && duel.kind === "friend" && !duel.copies_queued) { this.queueCopies(duel, duel.updated_ms); duel.copies_queued = true; }
     this.storage.sql.exec("INSERT OR REPLACE INTO duels VALUES (?,?,?,?)", duel.duel_id, duel.status, duel.updated_ms, JSON.stringify(duel));

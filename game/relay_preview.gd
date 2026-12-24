@@ -1,5 +1,6 @@
 extends Node3D
 const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -294,6 +295,7 @@ var _wait_frames := 0
 var _fresh_live: Dictionary = {}
 const Reaper = preload("res://services/worker_reaper.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
+const LeaveRoute = preload("res://services/leave_route.gd")
 const OpeningCard = preload("res://presentation/chapter_loading_card.gd")
 const Proofs = preload("res://services/journey_proofs.gd")
 const Typed = preload("res://services/typed_values.gd")
@@ -327,6 +329,10 @@ var _leaving := false
 ## stage the proof cache does not already know); nothing reads it until joined.
 var _journal_loader: RefCounted
 var _leave_after_load := false
+## The Home button's leave, kept for a leave that waits on a load or a build.
+var _leave_home := false
+## Set as this screen closes: where the room lands (services/leave_route.gd), read by Main.
+var leave_target := ""
 ## A staged world build, asked for by Main's chapter open behind its card
 ## (request_staged_build): the world builds over several frames, a few
 ## milliseconds each, while this screen waits in "loading" and the card keeps
@@ -558,7 +564,7 @@ func _build_world_staged() -> void:
 	_world_building = false
 	if _leaving: return
 	if _leave_after_build:
-		_leave()
+		_leave(false, _leave_home)
 	elif mode == "loading" and _journal_loader == null:
 		_show_first_view()
 
@@ -610,7 +616,7 @@ func _poll_journal_load() -> void:
 	var loaded: RefCounted = _journal_loader.take_result()
 	_journal_loader = null
 	if _leave_after_load:
-		_leave()
+		_leave(false, _leave_home)
 		return
 	if loaded == null:
 		_show_error(PlayerCopy.LIGHTHOUSE_PREVIEW_E51024E31751)
@@ -2170,6 +2176,7 @@ func advance_input(input: Dictionary) -> void:
 		_live_tries = turn_tries.start(_try_slot)
 	state = _refusals.annotate(state, input)
 	_wait().step(state, _sounds_of(state), mode == "play")
+	_note_refusals(state)
 	_run_player().step(int(state.tick))
 	_update_hud(state)
 	ability_turn.ability_effects(state, before)
@@ -2394,6 +2401,15 @@ func _toast(line: String) -> void:
 		_toast_line.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
 		add_child(_toast_line)
 	_toast_line.post(line)
+
+## A push of the live pip the world can explain (a ramp the water spoils) says why in a pop-up: a refused tap
+## always shows its reason. Only the player's own turn speaks; the memory and replays stay quiet.
+func _note_refusals(state: Dictionary) -> void:
+	if mode != "play" or not is_instance_valid(world) or not world.has_method("refusal_note"): return
+	for event: Variant in state.get("refused", []):
+		if not event is Dictionary or str(event.get("slot", "")) != str(state.get("active_slot", "")): continue
+		var line: String = world.refusal_note(state, event)
+		if not line.is_empty(): _toast(line)
 
 ## Open turns: Finish while the memory still plays. The pip dozes where it
 ## stands, the wait runs with its Fast-forward and Skip to end, and the turn
@@ -3599,7 +3615,13 @@ func _show_paused(previous: String) -> void:
 	_add_safety_flag()
 	# Wherever the page offers Play last turn again (never in Hard), whatever was paused.
 	if previous in ["play", "watch", "replay", "bloom"]: _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
+	# Back to the page this came from, and the Home square straight Home: one leave, two landings.
+	# Back is the first square on the title line, Home the second, then the title.
 	_card_home()
+	if not _solo_replay_only and not _solo_replay_context_error:
+		controls.card_back(_leave, PlayerCopy.CARD_BACK_LOBBY if online_session != null else PlayerCopy.CARD_BACK_CHAPTERS)
+	# Last: the title centres on the full card width, with the squares (one or two) and any Report flag counted.
+	controls.centre_card_title()
 
 ## Watching this turn back from its review card (Preview), as against a saved
 ## pair or replay: the turn is still this screen's to keep or retry.
@@ -3641,7 +3663,7 @@ func _start_over() -> void:
 	_show_ready()
 
 
-func _show_save_problem(message: String, after_retry: String) -> void:
+func _show_save_problem(message: String, after_retry: String, leave_home: bool = false) -> void:
 	# Keep the live simulation/draft in memory. A transient full disk or I/O
 	# failure is recoverable here without discarding the latest contribution.
 	mode = "save_error"
@@ -3656,7 +3678,7 @@ func _show_save_problem(message: String, after_retry: String) -> void:
 			else:
 				_start_play()
 	))
-	card.add_child(_action_button("leave_unsaved", func(): _leave(true)))
+	card.add_child(_action_button("leave_unsaved", func(): _leave(true, leave_home)))
 
 
 ## Leaves the room as Back does; true once it has left (false while a load,
@@ -3665,18 +3687,20 @@ func leave() -> bool:
 	_leave()
 	return _leaving
 
-func _leave(allow_unsaved: bool = false) -> void:
+func _leave(allow_unsaved: bool = false, home: bool = false) -> void:
 	if _leaving:
 		return
 	if _journal_loader != null:
 		# The worker owns the journal until joined; leave once it ends.
 		_leave_after_load = true
+		_leave_home = home
 		_journal_loader.cancel()
 		if is_instance_valid(_loading_label): _loading_label.text = PlayerCopy.LIGHTHOUSE_PREVIEW_28D04CCA22A1
 		return
 	if _world_building:
 		# The world is whole within a moment; this screen leaves then.
 		_leave_after_build = true
+		_leave_home = home
 		return
 	# Back on the save-error card keeps it, solo or online: Leave unsaved and
 	# Retry save are the only ways on from an unsaved turn.
@@ -3686,9 +3710,10 @@ func _leave(allow_unsaved: bool = false) -> void:
 	if online_session != null and journey != null:
 		var durable: bool = journey.finish_live_draft_save()
 		if not allow_unsaved and not durable:
-			_show_save_problem(journey.last_error, "play")
+			_show_save_problem(journey.last_error, "play", home)
 			return
 	_leaving = true
+	leave_target = LeaveRoute.target(online_session != null, home, _solo_replay_only or _solo_replay_context_error)
 	running = false
 	action_pressed = false
 	mode = "leaving"
@@ -3703,7 +3728,7 @@ func _leave(allow_unsaved: bool = false) -> void:
 		_clear_reaction_view()
 		closed.emit()
 	else:
-		ScreenSwitch.to_home(get_tree())
+		ScreenSwitch.to_home(get_tree(), leave_target)
 
 
 func _exit_tree() -> void:
@@ -3825,13 +3850,9 @@ func _handles_screen_notifications() -> bool:
 
 func _notification(what: int) -> void:
 	if not _handles_screen_notifications(): return
-	if is_instance_valid(_redo_screen) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: return
-	if is_instance_valid(_block_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _block_popup.go_back()
-		return
-	if is_instance_valid(_report_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _report_popup.go_back()
-		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and (is_instance_valid(_redo_screen) or is_instance_valid(_block_popup) or is_instance_valid(_report_popup)): return
+	# Back closes what is open over the level first, never the level under it.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not BackLayers.reaches(self): return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		backgrounded = true
 		if is_instance_valid(soundscape):
@@ -3846,15 +3867,6 @@ func _notification(what: int) -> void:
 		if is_instance_valid(soundscape):
 			soundscape.set_backgrounded(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		# Back over a leaderboard celebration closes it, never the room under it.
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(ui) and LeaderboardCelebration.close_over(ui): return
-		# Back from the chapter letter returns to the level page.
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and mode == "room_details":
-			_show_ready()
-			return
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(run_reactions) and run_reactions.faces_open():
-			run_reactions.close_faces()
-			return
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and _photo_back(): return
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and ending_flow.back(): return
 		_finish_ready_due()
@@ -3911,12 +3923,12 @@ func _show_deferred_notes() -> void:
 	note.text = "\n".join(_deferred_notes)
 
 ## Report or block on the pause card: the flag at its top right, when this room offers it.
-## A card's way home (ChapterControls.card_home): the Home square at its top
-## left, leaving the chapter as Back did.
+## A card's Home square at its top left (ChapterControls.card_home): it goes Home from every
+## card; Android Back goes to the page the player came from (services/leave_route.gd).
 func _card_home() -> Button:
-	return controls.card_home(_leave)
+	return controls.card_home(_leave.bind(false, true))
 
-## The room actions' Back on a card: the card's Home square, never a row.
+## The room actions' way out on a card: the card's Home square, never a row.
 func _add_card_home(_parent: Container, _id: String, _facts: Callable, _look: Dictionary) -> Button:
 	_card_home()
 	return null

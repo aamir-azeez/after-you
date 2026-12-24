@@ -153,7 +153,7 @@ func _prompt() -> void:
 	_check(prompt.field.text == "Maple.Leaf", "A suggestion fills the empty field")
 	_check(prompt.tag_bubble.modulate.a == 1.0 and prompt.tag.text == "Maple.Leaf", "The bubble shows as soon as there is text")
 	prompt.field.text = ""
-	prompt._show()
+	prompt._typed("")
 	_check(prompt._dotting and prompt.tag.text.begins_with(".") and not prompt._dots_timer.is_stopped(), "An emptied box brings the dots back")
 	prompt.field.text = "Maple.Leaf"
 	prompt._typed("Maple.Leaf")
@@ -211,6 +211,17 @@ func _edit_old_name() -> void:
 		_check(field.text.is_empty(), "%s: an emptied field is not refilled by a late suggestion" % mode)
 		modal.close()
 		await _frames(2)
+	# The whole saved name cleared in one go (select all, delete) is an edit too.
+	var cleared: Control = Prompt.open(page, {"username": true, "edit": true, "own": {"choice": "typed", "name": "OldPip", "fold": true}, "save": func(_c: String, _n: String) -> Dictionary: return {"closed": true}})
+	await _frames(3)
+	var emptied: Node = cleared.find_child("DisplayNamePrompt", true, false)
+	emptied.field.text = ""
+	emptied.field.text_changed.emit("")
+	emptied.field.release_focus()
+	emptied.set_suggestion("Maple.Leaf")
+	_check(emptied.field.text.is_empty(), "A saved name cleared in one go stays cleared")
+	cleared.close()
+	await _frames(2)
 	var fresh: Control = Prompt.open(page, {"username": true, "own": {"choice": "typed", "name": "", "fold": true}, "save": func(_c: String, _n: String) -> Dictionary: return {"closed": true}})
 	await _frames(3)
 	var late: Node = fresh.find_child("DisplayNamePrompt", true, false)

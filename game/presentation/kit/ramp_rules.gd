@@ -15,7 +15,16 @@ extends RefCounted
 ## hold that pad (the step's own gate needs the water low), so it lies down
 ## under the water, plainly no way across.
 const WaterBodies = preload("res://presentation/kit/water_bodies.gd")
+const Navigation = preload("res://core/cooperative/navigation.gd")
 const NONE := {}
+## Why a lowered ramp is still no way across although its own selector stands
+## where its gate wants it: the water is higher than the gate wants (the deck
+## lies under it) or lower (the deck hangs above it).
+const FLOODED := &"flooded"
+const TOO_HIGH := &"too_high"
+const CLEAR := &""
+## Two water levels (m) closer than this are the same level.
+const SAME_LEVEL := 0.001
 
 ## Ramps by chapter key, worked out once per key (learn(); the definition
 ## never changes while the game runs): {definition, water, ramps}.
@@ -48,6 +57,39 @@ static func lowered(id: String, ramp: Array, definition: Dictionary, stage: Dict
 	if bool(bridges.get(id, false)): return true
 	if str(controls.get(str(ramp[0]), "")) != str(ramp[1]): return false
 	return pads_held(stage, id, held) or under_water(route_of(definition, id), str(ramp[2]), water, controls)
+
+## Whether ramp `id` is down but its crossing stays shut because the water is
+## not where the stage's gate wants it: FLOODED when the water stands higher,
+## TOO_HIGH when lower, CLEAR otherwise (a ramp that is raised, or open, or
+## whose water is right, is not this). Reads the same snapshot parts as lowered().
+static func hindrance(id: String, ramp: Array, definition: Dictionary, stage: Dictionary, water: Dictionary, controls: Dictionary, held: Dictionary, bridges: Dictionary = NONE) -> StringName:
+	if bool(bridges.get(id, false)) or not lowered(id, ramp, definition, stage, water, controls, held, bridges): return CLEAR
+	var when: Dictionary = WaterBodies.gate_for_stage(stage, id).get("when", {})
+	var levels := levels_of(water, str(ramp[2]))
+	for term: Dictionary in [when] + when.get("all", []):
+		if str(term.get("control_id", "")) != str(ramp[2]) or not levels.has(str(term.get("value", ""))): continue
+		var now := str(controls.get(str(ramp[2]), ""))
+		if not levels.has(now): return CLEAR
+		var gap := float(levels[now]) - float(levels[str(term.value)])
+		if absf(gap) < SAME_LEVEL: return CLEAR
+		return FLOODED if gap > 0.0 else TOO_HIGH
+	return CLEAR
+
+## The levels (m) by value of the water `selector` moves; {} for none.
+static func levels_of(water: Dictionary, selector: String) -> Dictionary:
+	for body: Dictionary in water.get("bodies", []):
+		if str(body.selector) == selector: return body.get("levels", NONE)
+	return NONE
+
+## Whether a spirit at `player` (the snapshot's player, cm) pressing `push` (a
+## unit Vector2) walks into `route`'s deck: ground a step ahead, taken the way
+## barrier_refusals.gd drop_off() looks (a spirit's radius and one `step` out).
+static func faces(route: Dictionary, player: Dictionary, push: Vector2, radius: int, step: int) -> bool:
+	if route.is_empty() or push.is_zero_approx(): return false
+	var at := Vector2(float(player.get("x", 0)), float(player.get("z", 0)))
+	for reach: int in [radius + 2, radius + int(step * 0.5), radius + step]:
+		if Navigation.inside(Vector2i((at + push.normalized() * float(reach)).round()), route.rect_cm): return true
+	return false
 
 ## Whether every pad the stage's gate on `id` names is held.
 static func pads_held(stage: Dictionary, id: String, held: Dictionary) -> bool:

@@ -1,5 +1,6 @@
 extends CanvasLayer
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const UnreadDot = preload("res://presentation/kit/unread_dot.gd")
@@ -282,11 +283,7 @@ func _process(_delta: float) -> void:
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT]: _foreground = false
 	elif what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]: _foreground = true
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST:
-		# Back closes an open pop-up first, as its own Back would, then the page.
-		if is_instance_valid(_overlay) and not _overlay.is_queued_for_deletion(): _overlay.go_back()
-		elif is_instance_valid(_modal) and not _modal.is_queued_for_deletion(): _modal.go_back()
-		else: close()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and BackLayers.reaches(self): close()
 	if what in [NOTIFICATION_APPLICATION_PAUSED,NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]: _update_countdowns()
 
 func _update_countdowns() -> void:

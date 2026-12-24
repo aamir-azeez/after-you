@@ -12,6 +12,7 @@ const HomeLayout = preload("res://presentation/home_layout.gd")
 const HomeStage = preload("res://presentation/home_stage.gd")
 const HomeKeepsakeLayer = preload("res://presentation/home_keepsake_layer.gd")
 const ScreenSwitch = preload("res://services/screen_switch.gd")
+const LeaveRoute = preload("res://services/leave_route.gd")
 const HomeKeepsakes = preload("res://services/home_keepsakes.gd")
 const ChapterCompletion = preload("res://presentation/chapter_completion.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
@@ -89,6 +90,7 @@ const FriendRoster = preload("res://services/friend_roster.gd")
 const ChangeGate = preload("res://services/change_gate.gd")
 const FriendsClient = preload("res://services/friends_client.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
+const DisplayNames = preload("res://services/display_names.gd")
 const FriendRoomEventsClient = preload("res://services/friend_room_events_client.gd")
 const RoomSharing = preload("res://services/room_sharing.gd")
 const LiveConnection = preload("res://services/live_connection.gd")
@@ -101,6 +103,7 @@ const OfflineHold = preload("res://presentation/offline_hold.gd")
 const ChapterThumbnailCatalog = preload("res://services/chapter_thumbnail_catalog.gd")
 const RoomChapterTitle = preload("res://services/room_chapter_title.gd")
 const InGameModal = preload("res://presentation/in_game_modal.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const LeaderboardCelebration = preload("res://presentation/leaderboard_celebration.gd")
 const LeaderboardPlacings = preload("res://services/leaderboard_placings.gd")
 const LeaderboardRuns = preload("res://services/leaderboard_runs.gd")
@@ -418,6 +421,7 @@ func _ready() -> void:
 	# Each answer, or a run of failures, redraws Home's rows that wait on it.
 	capabilities_refresh.changed.connect(_refresh_home_pollen)
 	pollen_client=PollenClient.new(api,_names_scope)
+	DisplayNames.shared().scope_source=_names_scope
 	# The player's own look follows the signed-in player (services/own_look.gd).
 	Wardrobe.shared().scope_source=_names_scope
 	# The unread dots follow the signed-in player (and the Reduce motion setting, in _apply_settings), and Home redraws them on any change.
@@ -533,6 +537,8 @@ func _ready() -> void:
 	_refresh_safe_area.call_deferred()
 	_apply_settings()
 	_show_home()
+	# Back from a solo chapter opens the chapter list it started from (services/leave_route.gd).
+	if ScreenSwitch.take_arrival() == LeaveRoute.JOURNEY: journey_flow.show_journey()
 	StartupTrace.mark("home_shown")
 	# Then the online session, which the capabilities read soon after: asked any earlier, its
 	# load holds the one loader while Home's own loads wait for it (startup-ab: +1 s to home_shown).
@@ -677,14 +683,6 @@ func _back_on_screen() -> void:
 		if button.has_meta(SCREEN_BACK) and button.is_visible_in_tree() and not button.disabled and not button.is_queued_for_deletion():
 			button.pressed.emit()
 			return
-
-## Android Back on the topmost card Main opened over a screen (InGameModal), if
-## any: a step back inside the card, or closing it.
-func _close_top_modal() -> bool:
-	var modal := _top_modal()
-	if modal == null: return false
-	modal.go_back()
-	return true
 
 ## The topmost card open over the screen (InGameModal, or a leaderboard
 ## celebration), or null.
@@ -2094,6 +2092,7 @@ var _new_room_after_leave := ""
 func _leave_online_relay() -> void:
 	var new_room := _new_room_after_leave
 	_new_room_after_leave = ""
+	var landing: String = str(relay_child.leave_target) if is_instance_valid(relay_child) else LeaveRoute.ROOMS
 	if is_instance_valid(relay_child):
 		remove_child(relay_child)
 		relay_child.queue_free()
@@ -2103,7 +2102,13 @@ func _leave_online_relay() -> void:
 	soundscape.set_covered(false)
 	lifecycle_generation += 1
 	_sync_presence()
-	_return_to_room_hub("" if not new_room.is_empty() else relay_session.last_error if relay_session != null else "",false)
+	if new_room.is_empty() and landing == LeaveRoute.HOME:
+		# The Home button: the same leave as Back, landing on Home.
+		relay_lobby_flow.cancel()
+		_show_home()
+		if relay_session != null and not str(relay_session.last_error).is_empty(): _toast(str(relay_session.last_error))
+	else:
+		_return_to_room_hub("" if not new_room.is_empty() else relay_session.last_error if relay_session != null else "",false)
 	_deliver_then_refresh_hub.call_deferred()
 	if not new_room.is_empty(): room_hub_flow.host_again(new_room)
 
@@ -2429,9 +2434,14 @@ func _start_level_music(downloads: Node) -> void:
 	if not is_inside_tree(): return
 	var notice := LevelMusicNotice.attach(downloads, toast, _full_journey_access)
 	_level_music_notice = notice
-	notice.reduced = func() -> bool: return bool(saves.data.settings.get("reduced_motion", false))
+	notice.reduced = _reduce_motion_on
 	notice.area = _home_island_area
 	downloads.scan()
+
+## A method, never a lambda: the notice outlives this Main, and only a method can be asked
+## safely whether its owner is still there.
+func _reduce_motion_on() -> bool:
+	return bool(saves.data.settings.get("reduced_motion", false))
 
 ## Home's island side, under its top row of buttons: where the download bar sits. Empty
 ## on any other screen.
@@ -2750,8 +2760,9 @@ func _notification(what: int) -> void:
 	# The retained parent owns services, while the child owns its active draft,
 	# input and Back/close behavior. Never let both screens process Back.
 	# Checks what first: other notifications arrive before the flows exist and after they are freed.
-	if what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST] and (is_instance_valid(relay_child) or is_instance_valid(shared_replay_child) or is_instance_valid(photo_transfer_child) or is_instance_valid(safety_screen) or friends_flow.is_open() or duels_flow.is_open()):
+	if what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST] and (is_instance_valid(relay_child) or is_instance_valid(shared_replay_child) or is_instance_valid(photo_transfer_child) or friends_flow.is_open() or duels_flow.is_open()):
 		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(safety_screen): return
 	if what==NOTIFICATION_APPLICATION_PAUSED:
 		# Before anything else: shown recovery details hide before the app switcher's picture.
 		if is_instance_valid(account_flow): account_flow.application_paused()
@@ -2765,9 +2776,8 @@ func _notification(what: int) -> void:
 	elif what==NOTIFICATION_WM_GO_BACK_REQUEST:
 		# The update screen has no Back: the player updates or picks Play Solo.
 		if account_flow.holds_back() or mode == "update_gate": return
-		if _close_top_modal(): return
-		if is_instance_valid(_whats_new_card): _whats_new_card.close()
-		elif mode == ReplaysFlow.MODE_CONFIRM_DELETE:
+		if not BackLayers.reaches(self): return
+		if mode == ReplaysFlow.MODE_CONFIRM_DELETE:
 			if _retry_cancel.is_valid(): _retry_cancel.call()
 		# Together replays: Android Back goes where their on-screen Back goes.
 		elif mode in [ReplaysFlow.MODE_SHARED_REPLAYS, ReplaysFlow.MODE_SHARED_MEMORIES] and not is_instance_valid(shared_replay_child): _show_home()

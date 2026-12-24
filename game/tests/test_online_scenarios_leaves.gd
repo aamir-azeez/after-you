@@ -1,8 +1,23 @@
 extends "res://tests/test_online_scenarios.gd"
 ## Leaving at a stage's end, leaving and rejoining, and invites that ran out.
+const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 func scenarios() -> Array[Callable]:
-	return [_leave_at_stage_boundary, _guest_leaves_and_rejoins, _expired_and_closed_invites]
+	return [_home_from_pause, _leave_at_stage_boundary, _guest_leaves_and_rejoins, _expired_and_closed_invites]
+
+## The pause card's Home square leaves as Back does (same kept draft) but lands on Home, not the room lobby.
+func _home_from_pause() -> void:
+	await _begin("Home from the pause card")
+	var room: String = await h.hosted_and_joined()
+	await h.step("host starts stage 1 turn 1", func(): await h.play_turn(host, 0.5))
+	await h.step("host presses Back (pause)", func(): h.back(host))
+	h.check(host.button("CardBack") != null and host.button("CardBack").accessibility_name == PlayerCopy.CARD_BACK_LOBBY and host.button("CardHome") != null, "the pause card offers Back and Home")
+	await h.step("host taps Home twice", func(): h.press(host, "CardHome", 2))
+	h.check(host.child() == null and host.hub() == null and host.app.mode == "home", "Home lands on Home")
+	await h.step("host opens the hub", func(): h.open_hub(host))
+	await h.step("host opens the room again", func(): h.open_room_card(host, room))
+	h.check(host.child() != null and host.button("resume") != null, "the kept draft still offers Resume")
+	await h.finish()
 
 func suite_name() -> String:
 	return "Online scenarios (leaves)"

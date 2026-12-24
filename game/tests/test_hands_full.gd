@@ -23,6 +23,8 @@ const PlayerCopy = preload("res://presentation/player_copy.gd")
 const ChapterSoundMap = preload("res://services/chapter_sound_map.gd")
 const SpiritLook = preload("res://presentation/spirit_look.gd")
 const HandsSigns = preload("res://presentation/kit/hands_signs.gd")
+const CrossedItem = preload("res://presentation/kit/crossed_item.gd")
+const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 var checks := 0
 var failures := 0
 
@@ -45,6 +47,7 @@ func _run() -> void:
 	_check(timber != null and timber.style == "timber" and world.terrain.find_child("Ladder", true, false) != null and world.new_pieces._ladders.ladder.fixed, "A two-way stair that needs both hands is drawn as a fixed timber ladder, not treads")
 	_carrying(level, world)
 	_empty_handed(level, world)
+	_saved_turns()
 	_words()
 	world.queue_free()
 	await process_frame
@@ -97,6 +100,20 @@ func _empty_handed(level: Dictionary, world: Node3D) -> void:
 	var at: Dictionary = sim.snapshot().players.p0
 	_check(not seen and not sim.finished, "Empty-handed, no sign ever shows and nothing ends the turn")
 	_check(str(at.surface_id) == "loft" and int(at.height) == 48, "Empty-handed, the pip climbs onto the loft: %s" % [at])
+
+## The angle of each item's crossed-out picture is worked out ahead (CrossedItem.TURNS), and a model is measured once.
+func _saved_turns() -> void:
+	for style: String in CarriedItemKit.STYLES:
+		# A seed is a plant's own look, never a picture on a sign.
+		if style == "seed": continue
+		var holder := Node3D.new()
+		root.add_child(holder)
+		var item: RefCounted = CarriedItemKit.build(style, Vector3.ZERO, holder, {"id": "turn-" + style})
+		var points := CrossedItem._points(item.root)
+		var best := CrossedItem.best_turn(points, CarriedItemKit.icon_basis(style))
+		_check(CrossedItem.TURNS.get(style, {}) == best, "CrossedItem.TURNS holds the best angle of %s: %s" % [style, best])
+		holder.free()
+	_check(CrossedItem._views.has("pipsport"), "A measured model's view is kept for the next stage")
 
 func _words() -> void:
 	_check(PlayerCopy.dropped_line(true, false, "pipsport", "rope_ladder") == "You dropped the pipsport. It's hard to hold onto it on a rope ladder.", "A rope ladder is named as one")

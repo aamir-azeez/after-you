@@ -258,8 +258,7 @@ func is_open() -> bool:
 
 ## Android Back or Escape while the hub is up: the hub's own Back.
 func go_back() -> void:
-	if is_instance_valid(_safety_page) and not _safety_page.is_queued_for_deletion(): _safety_page.go_back()
-	else: screen.go_back()
+	screen.go_back()
 
 ## Draws the chapter cards again, for a change in hosting access.
 func redraw_chapters() -> void:

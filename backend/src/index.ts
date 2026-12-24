@@ -44,7 +44,7 @@ import { deleteLinkedIdentity, roomDeletionDispatcher, roomLinkVersion, type Roo
 import { reserveWithinRoomLimit } from "./room-limit";
 import { indexedLegacyRooms, indexedRoomInbox, pageOffset, settleFromRoomIndex, withNext } from "./room-index-lists";
 import { routeV2 } from "./v2/routes";
-import { BINDING_PATTERN, registrationPlatform, validNotificationToken } from "./notifications";
+import { BINDING_PATTERN, friendAlertsOptedIn, registrationPlatform, validNotificationToken } from "./notifications";
 export { PhotoTransfer, PhotoTransferBudget } from "./photo-transfer";
 export { Player } from "./player";
 export { PlatformLinks } from "./platform-links";
@@ -270,7 +270,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext | undefi
         if (!validNotificationToken(input.token)) throw new ApiError(400, "invalid_notification_registration");
         const platform = registrationPlatform(request);
         if (platform === "invalid") throw new ApiError(400, "invalid_notification_registration");
-        return result(await player.registerNotifications(deviceHash, input.token, epoch, friendEventsCapable(request), platform));
+        return result(await player.registerNotifications(deviceHash, input.token, epoch, friendEventsCapable(request), platform, friendAlertsOptedIn(request)));
       }
       if (path === "/v1/notifications/categories" && request.method === "POST") {
         // Separate from registration, whose exact keys older servers enforce.

@@ -70,7 +70,7 @@ func _run() -> void:
 	_check(not popup.send_button.disabled, "A pick frees Send report")
 	_reason(popup, "privacy").button_pressed = true
 	_check(not _reason(popup, "hate").button_pressed and client.calls.is_empty(), "One reason at a time, and a pick sends nothing")
-	popup.go_back()
+	popup.modal.go_back()
 	await _frames()
 	_check(client.calls.is_empty() and toasts.is_empty() and closed == 1 and not is_instance_valid(popup), "Back closes without sending")
 
@@ -89,7 +89,7 @@ func _run() -> void:
 	var shown: Array[String] = []
 	for button: Button in popup.find_child("ReportReasons", true, false).get_children(): shown.append(button.text)
 	_check(shown == CODES.keys() and ReportPopup.REASONS.size() == 8 and ReportPopup.REASONS.size() % 2 == 0 and ReportPopup.REASONS.map(func(reason: Array) -> String: return str(reason[1])) == SafetyStore.REASONS, "The eight reasons in order, the codes the server takes: %s" % [shown])
-	popup.go_back()
+	popup.modal.go_back()
 	await _frames()
 
 	# Each reason sends its own code, through the room report.
@@ -161,7 +161,7 @@ func _run() -> void:
 	for unnamed: String in ["", "a friend"]:
 		popup = await _open({"name": unnamed, "client": client, "room": room})
 		_check(popup.modal.title_label.text == PlayerCopy.REPORT_POPUP_UNNAMED, "'%s' is titled for an unnamed player" % unnamed)
-		popup.go_back()
+		popup.modal.go_back()
 		await _frames()
 
 	# Fit: the card is no scroller, taller than nothing and inside the screen and the safe area, a cutout on both sides.
@@ -173,7 +173,7 @@ func _run() -> void:
 	_check(safe.encloses(panel.get_global_rect()) and panel.size.y <= 540.0 and panel.size.y > 0.0, "The card fits 960x540 inside the safe area: %s in %s" % [panel.get_global_rect(), safe])
 	var reasons := popup.find_child("ReportReasons", true, false)
 	_check(reasons.get_global_rect().size.x <= panel.size.x, "The reasons stay inside the card")
-	popup.go_back()
+	popup.modal.go_back()
 	await _frames()
 	SafeArea.simulate(Rect2())
 	view.queue_free()

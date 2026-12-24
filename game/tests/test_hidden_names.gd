@@ -1,11 +1,13 @@
 extends SceneTree
 ## Names the player reported as a bad name (services/hidden_names.gd): kept by lowercase name in one file, and every
 ## screen that takes another player's name leaves them out: DisplayNames and Usernames valid_remote (friends rows, room
-## and queue partners), a name kept before the report, a public duel's seat label and a duel room's partner label.
+## and queue partners), a name kept before the report, a public duel's seat label, a duel room's partner label and a
+## leaderboard row's pair.
 const HiddenNames = preload("res://services/hidden_names.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const Usernames = preload("res://services/usernames.gd")
 const DuelModel = preload("res://services/duel_model.gd")
+const LeaderboardRows = preload("res://presentation/leaderboard_rows.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 
 # Synthetic ids only.
@@ -65,6 +67,17 @@ func _run() -> void:
 	var view := {"public": {"posted_ms": 1}, "sides": [{"members": [null, null], "seats": [{"you": false, "label": "Sam"}, {"you": false, "label": "Kite"}], "you": false}], "mine": 0}
 	var no_names := func(_id: Variant) -> String: return ""
 	_check(DuelModel.seat_name(view, 0, 0, no_names) == PlayerCopy.PUBLIC_A_PLAYER and DuelModel.seat_name(view, 0, 1, no_names) == "Kite", "A hidden stranger's seat reads A player")
+
+	# A board row: the reported name alone goes quiet, the row keeps what the server sent, and your own name stays.
+	var row := {"names": ["Sam", "Kite"]}
+	_check(LeaderboardRows.pair_title(row) == PlayerCopy.LEADERBOARD_NAMES % [PlayerCopy.PUBLIC_A_PLAYER, "Kite"] and row.names == ["Sam", "Kite"], "A hidden name on a board reads A player: %s" % LeaderboardRows.pair_title(row))
+	HiddenNames.hide("Kite")
+	_check(LeaderboardRows.shown_names(row).is_empty() and LeaderboardRows.pair_title(row) == PlayerCopy.LEADERBOARD_A_PAIR, "Both hidden read A pair")
+	store.adopt(BASE, ME, "Sam")
+	store.scope_source = func() -> Dictionary: return {"server": BASE, "owner": ME}
+	DisplayNames.use_shared(store)
+	_check(store.own_current() == "Sam" and LeaderboardRows.shown_names(row) == ["Sam", PlayerCopy.PUBLIC_A_PLAYER], "The player's own name stays on their row: %s" % [LeaderboardRows.shown_names(row)])
+	DisplayNames.use_shared(null)
 
 	HiddenNames.clear()
 	HiddenNames.reset(FILE)

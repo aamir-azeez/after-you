@@ -18,7 +18,7 @@ import { PLATFORM_LINKS_OBJECT } from "./platform-links";
 import { readCreation, validChapterCreation, type ChapterCreation } from "./v2/creation-intent";
 import { sameChapter } from "./v2/chapters";
 import type { ChapterKey } from "./v2/chapter-types";
-import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validGaveUpHint, validMatchHint, validMatchLeftHint, validRoomHint, validNotificationToken, type GaveUpHint, type IosRegistration, type MatchHint, type MatchLeftHint, type RoomHint, type SendResult } from "./notifications";
+import { BINDING_PATTERN, FcmSender, MAX_REGISTRATIONS, REGISTRATION_TTL_MS, makeFriendRoomHint, notificationsConfigured, validGaveUpHint, validMatchHint, validMatchLeftHint, validRoomHint, validSocialHint, validNotificationToken, type GaveUpHint, type IosRegistration, type MatchHint, type MatchLeftHint, type RoomHint, type SendResult, type SocialHint } from "./notifications";
 import { pushPhones, sendToPhones, type FinishedPushes } from "./notification-phones";
 import { clearRegistrations, initializeNotifications, pruneNotificationCategories, type DeliveryResult } from "./notification-storage";
 import { checkedFriendPublication, checkedFriendSubscription, FRIEND_PUBLICATION_OPS_TABLE, FRIEND_PUBLICATION_TABLE, FRIEND_SUBSCRIPTIONS_TABLE, MAX_FRIEND_SUBSCRIPTIONS, MAX_PUBLICATION_RECEIPTS, PUBLICATION_ID_PATTERN, type FriendPublication, type FriendSubscription } from "./friend-room-event-storage";
@@ -31,15 +31,15 @@ import { balanceOn, noteEarn, noteLimitHit, notePurchase, noteSpend } from "./ba
 import { purse } from "./pollen/currency";
 import type { ProfileSource } from "./profile";
 import { clearPresence, initializePresence, MAX_PRESENCE_SESSIONS, PRESENCE_EXTEND_WITHIN_MS, PRESENCE_SESSION, PRESENCE_TTL_MS, presenceChangeBudget, presenceAlarmOwned, presencePolicy, prunePresence, schedulePresence, type PresencePolicy } from "./presence";
-import { applyDisplayName, clearDisplayNameFields, publicName, publicUsername, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
+import { applyDisplayName, clearDisplayNameFields, hideNameFields, judgeName, publicName, publicUsername, restoreNameFields, MAX_CLEARED_ROOMS, type DisplayNameFields, type DisplayNameOutcome } from "./display-names";
 import { creditClear, creditRepeatPollen, creditSoloClear, creditTurn, dropWallet, keepClaimXp, stageReceipts, turnClaimKey, fullJourneyUntil, historyView, noteFullJourney, purchaseLines, payFromWallet, walletBalance, walletView, type FruitHooks, type HistoryView, type PollenReceipt, type WalletView } from "./pollen/wallet";
 import { refundRetired } from "./pollen/retired";
 import { dropStats, duelWinXp, duelXpGain, noteClear, noteDuel, noteJourney, noteSolo, noteTally, noteTurn, playerXp, statsView, type StatsView, type Tally } from "./player-stats";
 import { PLAYER_LEVEL_RULES, type PlayerLevelView, type XpReceipt } from "./pollen/player-level";
 import type { TurnFacts } from "./pollen/turn-facts";
-import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, spend, wardrobeView, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
+import { addDroppedItem, dropWardrobe, equip, noteBoardRewards, ownedFaceIds, ownedItemIds, setBack, spend, wardrobeView, wornBack, wornLook, type EquipReceipt, type OpKey, type OwnedView, type SpendReceipt, type WardrobeView } from "./pollen/wardrobe";
 import { dropEarned, validEarnedItems } from "./pollen/earned";
-import { anyBundlesOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
+import { abilitiesOn as abilitiesFlagOn, anyBundlesOn, faceSinglesOn, fruitsOn, grantAlarmOn, grantOn, itemDropsOn, refundsOn, stagePayOn, type WardrobeMode } from "./pollen/features";
 import { fruitHistoryView, fruitsView, type FruitsView } from "./pollen/fruits-view";
 import { abilitiesView, type AbilitiesView } from "./pollen/abilities";
 import { duelMoment, settleAchievements, settleStartedAchievements, type Moment } from "./pollen/achievements";
@@ -59,12 +59,13 @@ import { bundleCheckDue, bundlesView, dropBundles, pacedClaim, settleBundles, ty
 import { lookupBundles, readBundles, type BundleAsk } from "./pollen/bundle-provider";
 import { RATES } from "./pollen/rates";
 import { countNameSet, nameTagCost, usernameTagCost, namePrice, nextNamePrice, nextNamePriceAfter, nextUsernamePrice, nextUsernamePriceAfter } from "./pollen/name-price";
-import { applyUsername, claimIndex, claimedKeys, clearUsernameFields, holdsUsername, planUsername, usernameIndex, usernameKey, usernamesOn, type UsernameFields, type UsernameOutcome } from "./usernames";
+import { CLAIM_GRACE_MS, applyUsername, claimIndex, claimedKeys, clearUsernameFields, holdsUsername, planUsername, usernameIndex, usernameKey, usernamesOn, type UsernameFields, type UsernameOutcome } from "./usernames";
 import { catalogFor, type Look } from "./pollen/catalog";
 import type { SpendRequest } from "./pollen/spend";
 import { LIVE_FRIENDS_REFRESH_SECONDS, acceptLiveSocket, liveUnauthorized, closeLiveSockets, liveClosed, liveMessage, liveMessageReceived, liveSockets, sendLive, setLiveAutoResponse, validLiveHint, type LiveHint } from "./live";
 import { roomStub } from "./room-stub";
 import { SafetyPause } from "./safety-pause";
+import { dropSocialPushes, takeSocialPush } from "./social-push";
 import { carriedToken } from "./v2/block-memo";
 import { CLIENT_UPDATE_REQUIRED } from "./platform-gate";
 
@@ -91,6 +92,9 @@ const MAX_FINISHED_PUSHES = 64;
 function pruneCreationHistory(storage: DurableObjectStorage): void {
   storage.sql.exec("DELETE FROM creations WHERE rowid NOT IN (SELECT rowid FROM creations ORDER BY rowid DESC LIMIT 128)");
 }
+/** The `back` slot of a profile look: the ability pack a player reported, or nothing. */
+const backLook = (back: string): Record<string, string> => back ? { back } : {};
+
 export class Player extends DurableObject<Env> {
   private readonly notificationSender: FcmSender;
   /**
@@ -360,7 +364,9 @@ export class Player extends DurableObject<Env> {
     const wardrobe = wardrobeView(this.ctx.storage, mode === "shop", catalogFor(this.env, reach), fruits, faceSinglesOn(this.env, reach));
     // The Fruits part reads in one transaction: its first read may pay what the player's records already earned (achievements.ts).
     const fruitPart = fruits ? this.fruitsPart(now, withLevels) : undefined;
-    return { authorized: true, linked: true, pollen: mode === "shop" ? { ...read, wardrobe, name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now), ...(bundles ? { bundles: bundlesView(this.ctx.storage) } : {}),
+    // The pack other players see, so the phone notices one it has to report again (a reinstall, or a row an older server rewrote).
+    const worn = withAbilities ? { ...wardrobe, back: wornBack(this.ctx.storage) } : wardrobe;
+    return { authorized: true, linked: true, pollen: mode === "shop" ? { ...read, wardrobe: worn, name_price: nextNamePrice(identity, now), name_price_next: nextNamePriceAfter(identity, now), ...(bundles ? { bundles: bundlesView(this.ctx.storage) } : {}),
       ...(fruitPart ? { fruits: fruitPart } : {}), ...(withItems ? { items: { ...itemsView(this.ctx.storage), name_tag_cost: nameTagCost(identity, "", now) } } : {}), ...(withAbilities ? { abilities: abilitiesView(this.ctx.storage, undefined, this.levelsOn() ? { ...this.playerLevelView(), ...(this.gatesWaived(identity) ? { gates_waived: true as const } : {}) } : undefined) } : {}) } : { ...read, wardrobe } };
   }
   /** Pays back each retired item the player owns, once; a failure never stops the read it rides on (the next read tries again). */
@@ -559,6 +565,12 @@ export class Player extends DurableObject<Env> {
     const identity = this.authorized(deviceHash);
     if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
     return equip(this.ctx.storage, op, look, revision, Date.now(), this.pollenActive(owner), undefined, reactions, faceSinglesOn(this.env, reach));
+  }
+  /** Binding only: reports the ability worn on the pip's back (POST /v1/pollen/back, pollen/wardrobe.ts setBack). */
+  pollenBack(owner: string, deviceHash: string, back: unknown, revision: unknown): Outcome<{ schema_version: 1; back: string; revision: number }> {
+    const identity = this.authorized(deviceHash);
+    if (!identity || identity.player_id !== owner) return fail(401, "invalid_auth");
+    return setBack(this.ctx.storage, back, revision, Date.now(), this.pollenActive(owner));
   }
   /**
    * Binding only: what one leaderboard gives the player now (pollen/wardrobe.ts noteBoardRewards), from the
@@ -818,7 +830,7 @@ export class Player extends DurableObject<Env> {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner || identity.state !== "active") return null;
     const storage = this.ctx.storage, safe = <T>(read: () => T, none: T): T => { try { return read(); } catch { return none; } };
-    return { display_name: (own ? identity.display_name : publicName(identity)) ?? null, username: (own ? identity.username : publicUsername(identity)) ?? null, look: wornLook(storage),
+    return { display_name: (own ? identity.display_name : publicName(identity)) ?? null, username: (own ? identity.username : publicUsername(identity)) ?? null, look: { ...wornLook(storage), ...(abilitiesFlagOn(this.env) ? backLook(wornBack(storage)) : {}) },
       stats: flags.playerStats(this.env) ? safe(() => statsView(storage), null) : null,
       ...(this.levelsOn() ? { xp: safe(() => playerXp(storage).xp, 0) } : {}),
       ...(own ? { pollen_earned: safe(() => walletView(storage, Date.now()).earned, 0), fruits_earned: safe(() => purse(storage, "fruits").earned, 0) } : {}) };
@@ -938,15 +950,15 @@ export class Player extends DurableObject<Env> {
     if (first.same) return ok({ schema_version: 1, username: name });
     // Other requests may run while the index is asked, so the transaction checks everything again.
     if (first.index && !await claimIndex(this.env, key, owner, Date.now())) return fail(409, "username_taken");
+    let dropped: string[] = [];
     const result = this.ctx.storage.transactionSync((): UsernameOutcome => {
       const now = Date.now(), plan = check(now);
       if ("ok" in plan) return plan;
       if (plan.same) return ok({ schema_version: 1, username: name });
-      const identity = this.identity()!;
-      applyUsername(identity, name, plan.index, now);
-      // A different name is a new name to judge: a hide (name_hidden) belonged to the old one.
-      if (plan.index) delete identity.name_hidden;
+      const identity = this.identity()!, before = { ...identity };
+      dropped = applyUsername(identity, name, plan.index, now);
       identity.display_name = name;
+      judgeName(before, identity, now);
       identity.display_name_rev = Math.max(identity.display_name_rev ?? 0, now);
       if ((identity.display_name_locked_until ?? Infinity) <= now) delete identity.display_name_locked_until;
       if (plan.tag > 0 && !addItems(this.ctx.storage, NAME_TAG, -plan.tag)) throw new Error("name_tag_charge_failed");
@@ -958,6 +970,8 @@ export class Player extends DurableObject<Env> {
     // A name claimed but then refused here is let go at once, unless this player holds it after all.
     const current = this.identity();
     if (!result.ok && first.index && !(current && holdsUsername(current, key, Date.now()))) await usernameIndex(this.env, key).release(key, owner).catch(() => undefined);
+    // The oldest name past MAX_HELD_USERNAMES is held no more, so the index lets it go, unless it was claimed again just now.
+    for (const old of dropped) await usernameIndex(this.env, old).release(old, owner, Date.now() - CLAIM_GRACE_MS).catch(() => undefined);
     return result;
   }
   /** Binding only (leaderboards/standing.ts): account age, shown name and partners for the ranking check. Reads only. */
@@ -977,24 +991,22 @@ export class Player extends DurableObject<Env> {
   /**
    * Binding only (display-names.ts hideName): marks this player's name hidden (name_hidden) and lists the v2 rooms
    * that may hold a copy of it. `hidden` is true while the mark is set, newly or already, so a repeat finishes the room
-   * and board steps a failed one left; false for a player with no name or username to hide. Writes only when it marks.
+   * and board steps a failed one left; false for a player with no name or username to hide, or one newer than
+   * `reportedAt` (hideNameFields). `marked`: this call set it. Writes only when it marks.
    */
-  hideName(owner: string): Outcome<{ rooms: string[]; hidden: boolean }> {
+  hideName(owner: string, reportedAt: number): Outcome<{ rooms: string[]; hidden: boolean; marked: boolean }> {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner || identity.state !== "active") return fail(404, "identity_absent");
-    if (identity.name_hidden !== true) {
-      if (identity.display_name === undefined && identity.username === undefined) return ok({ rooms: [], hidden: false });
-      identity.name_hidden = true;
-      this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
-    }
-    return ok({ rooms: this.listRooms().filter(link => roomLinkVersion(link) === 2).slice(0, MAX_CLEARED_ROOMS).map(link => link.room_id), hidden: true });
+    const marked = identity.name_hidden !== true;
+    if (!hideNameFields(identity, reportedAt)) return ok({ rooms: [], hidden: false, marked: false });
+    if (marked) this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
+    return ok({ marked, hidden: true, rooms: this.listRooms().filter(link => roomLinkVersion(link) === 2).slice(0, MAX_CLEARED_ROOMS).map(link => link.room_id) });
   }
   /** Binding only (operator restore-name): shows a hidden name again. `restored` is false when none was hidden. */
   restoreName(owner: string): Outcome<{ restored: boolean }> {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner) return fail(404, "identity_absent");
-    if (identity.name_hidden !== true) return ok({ restored: false });
-    delete identity.name_hidden;
+    if (!restoreNameFields(identity, Date.now())) return ok({ restored: false });
     this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
     return ok({ restored: true });
   }
@@ -1006,8 +1018,10 @@ export class Player extends DurableObject<Env> {
   operatorClearDisplayName(owner: string): Outcome<{ rooms: string[]; username: string | null }> {
     const identity = this.identity();
     if (!identity || identity.player_id !== owner) return fail(404, "identity_absent");
-    clearDisplayNameFields(identity, Date.now());
+    const before = { ...identity }, now = Date.now();
+    clearDisplayNameFields(identity, now);
     clearUsernameFields(identity);
+    judgeName(before, identity, now);
     this.ctx.storage.sql.exec("UPDATE identity SET data=? WHERE id=1", JSON.stringify(identity));
     return ok({ rooms: this.listRooms().filter(link => roomLinkVersion(link) === 2).slice(0, MAX_CLEARED_ROOMS).map(link => link.room_id), username: identity.username_cleared ?? null });
   }
@@ -1366,7 +1380,7 @@ export class Player extends DurableObject<Env> {
     if (!identity || identity.player_id !== owner || identity.state !== "active") return { friend: false, on: false };
     return { friend: this.social(identity).links.some(link => link.player_id === peer && link.accepted), on: identity.photos === true };
   }
-  registerNotifications(deviceHash: string, token: string, epoch: string, friendEvents = false, ios: IosRegistration | null = null): Outcome<{ registered: true; binding_epoch: string }> {
+  registerNotifications(deviceHash: string, token: string, epoch: string, friendEvents = false, ios: IosRegistration | null = null, friendAlerts = false): Outcome<{ registered: true; binding_epoch: string }> {
     if (!this.authorize(deviceHash)) return fail(401, "invalid_auth");
     if (!validNotificationToken(token) || !BINDING_PATTERN.test(epoch)) return fail(400, "invalid_notification_registration");
     if (!notificationsConfigured(this.env)) return fail(503, "notifications_unavailable");
@@ -1375,12 +1389,12 @@ export class Player extends DurableObject<Env> {
       this.ctx.storage.sql.exec("DELETE FROM notification_registrations WHERE json_extract(data,'$.device_hash')!=? OR json_extract(data,'$.updated_at')<? OR (json_extract(data,'$.token')=? AND binding_epoch!=?)", deviceHash, now - REGISTRATION_TTL_MS, token, epoch);
       const old = this.ctx.storage.sql.exec<{ data: string }>("SELECT data FROM notification_registrations WHERE binding_epoch=?", epoch).toArray();
       if (!old.length && this.ctx.storage.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM notification_registrations").one().n >= MAX_REGISTRATIONS) return fail(409, "notification_registration_limit");
-      const fields = { token, device_hash: deviceHash, ...(friendEvents ? { friend_events: 2 } : {}), ...(ios ? { platform: ios.platform, categories: ios.categories } : {}) };
+      const fields = { token, device_hash: deviceHash, ...(friendEvents ? { friend_events: 2 } : {}), ...(friendAlerts ? { friend_alerts: 1 } : {}), ...(ios ? { platform: ios.platform, categories: ios.categories } : {}) };
       // The phone registers on every cold start: the same registration writes again only to refresh its age once a day.
       const held = old.length ? JSON.parse(old[0].data) as Record<string, unknown> : null;
       const same = held !== null && typeof held.updated_at === "number" && now - held.updated_at < REGISTRATION_REFRESH_MS &&
         Object.keys(held).length === Object.keys(fields).length + 1 && Object.entries(fields).every(([key, value]) => JSON.stringify(held[key]) === JSON.stringify(value));
-      if (!same) this.ctx.storage.sql.exec("INSERT OR REPLACE INTO notification_registrations VALUES (?,?)", epoch, JSON.stringify({ token, device_hash: deviceHash, updated_at: now, ...(friendEvents ? { friend_events: 2 } : {}), ...(ios ? { platform: ios.platform, categories: ios.categories } : {}) }));
+      if (!same) this.ctx.storage.sql.exec("INSERT OR REPLACE INTO notification_registrations VALUES (?,?)", epoch, JSON.stringify({ ...fields, updated_at: now }));
       pruneNotificationCategories(this.ctx.storage);
       return ok({ registered: true, binding_epoch: epoch });
     });
@@ -1471,6 +1485,23 @@ export class Player extends DurableObject<Env> {
     const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
     if (!phones?.length) return;
     await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: hint.kind === "duel_partner_gave_up" ? "gaveup" : "left", hint, authorized: hash => this.authorize(hash) });
+  }
+  /**
+   * Binding only (friends-routes.ts, duels/routes.ts, duels/news.ts, once per event): a friend request, its acceptance, a duel
+   * team invite or a duel result pushed to this player's own phones of the current device, as deliverMatchNotification sends a found
+   * match: best effort, one try per phone, never retried. Only a registration that opted into these (`friend_alerts`, sent by an
+   * app whose player said yes to them) gets one: an older app, and any registration without it, keeps to turns. A repeat of the
+   * same event is dropped by the finished-push memory; a burst of one kind is held by takeSocialPush (social-push.ts), so a flood
+   * of requests never floods a phone. Whoever blocked the sender never gets here: every caller checks blocks first.
+   */
+  async deliverSocialNotification(owner: string, hint: SocialHint): Promise<void> {
+    if (!validSocialHint(hint) || !notificationsConfigured(this.env)) return;
+    const identity = this.identity(); if (!identity || identity.state !== "active" || identity.player_id !== owner) return;
+    const now = Date.now();
+    const phones = pushPhones(this.ctx.storage, this.env, hint.kind, { optIn: "all", include: data => data.friend_alerts === 1 && data.device_hash === identity.device_hash && now - data.updated_at < REGISTRATION_TTL_MS });
+    if (!phones?.length || phones.every(phone => this.pushMemory.finished(`social:${hint.event_id}:${phone.binding_epoch}:${phone.registration.token}`))) return;
+    if (!takeSocialPush(this.ctx.storage, hint.kind, now)) return;
+    await sendToPhones(this.ctx.storage, this.notificationSender, phones, this.pushMemory, { family: "social", hint, authorized: hash => this.authorize(hash) });
   }
   recover(recoveryHash: string, nextDeviceHash: string, nextRecoveryHash: string, requestHash: string): Outcome<{ player_id: string; recovered: true }> {
     const identity = this.identity();
@@ -1763,6 +1794,7 @@ export class Player extends DurableObject<Env> {
       dropGrant(this.ctx.storage);
       dropBundles(this.ctx.storage);
       this.safetyPause.drop();
+      dropSocialPushes(this.ctx.storage);
       // The one alarm's marker may name a grant wake a month away; nothing is left to wake for.
       this.ctx.storage.sql.exec("DELETE FROM presence_alarm");
     });
@@ -1776,7 +1808,7 @@ export class Player extends DurableObject<Env> {
 answerWhileBlank(Player, { authorize: () => false, authorizeAccess: () => ({ authorized: false, linked: true, platform: false }), notePlatformLink: () => false,
   authorizeRoom: () => ({ authorized: false, linked: false }), pauseSafety: () => undefined, rotateSafetyToken: () => undefined, updatePresence: async () => fail(401, "invalid_auth"), friendList: () => fail(401, "invalid_auth"),
   authorizeNamed: () => ({ authorized: false, linked: true }), authorizeWallet: async () => ({ authorized: false, linked: true }),
-  creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditSoloTally: () => false, creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), operatorGrant: () => fail(404, "identity_absent"), hideName: () => fail(404, "identity_absent"), restoreName: () => fail(404, "identity_absent"), publicDisplayName: () => null, matchFacts: () => null,
+  creditTurn: async () => fail(404, "identity_absent"), playerStats: () => null, profileSource: () => null, creditTogetherClear: () => fail(404, "identity_absent"), creditSoloClear: () => fail(404, "identity_absent"), creditSoloTally: () => false, creditDuelWin: () => fail(404, "identity_absent"), creditGhostWin: () => fail(404, "identity_absent"), duelRoomPay: () => ({ turns: 0, plain: 0, blooms: 0, duel: 0, duel_percent: 0, boost: 0, boost_percent: 0, total: 0, held: 0 }), settlePublicDuel: () => ({ extra: fail(404, "identity_absent") }), spendEnergy: () => fail(404, "identity_absent"), refundEnergy: () => fail(404, "identity_absent"), queueAccess: () => null, setDisplayName: () => fail(401, "invalid_auth"), pollenSpend: () => fail(401, "invalid_auth"), pollenEquip: () => fail(401, "invalid_auth"), pollenBack: () => fail(401, "invalid_auth"), pollenBundleClaim: async () => fail(401, "invalid_auth"), noteBoardRewards: () => fail(404, "identity_absent"), operatorClearDisplayName: () => fail(404, "identity_absent"), operatorGrant: () => fail(404, "identity_absent"), hideName: () => fail(404, "identity_absent"), restoreName: () => fail(404, "identity_absent"), publicDisplayName: () => null, matchFacts: () => null,
   operatorUsername: () => fail(404, "identity_absent"), usernameHolds: () => false, usernameView: () => fail(401, "invalid_auth"), claimUsername: async () => fail(401, "invalid_auth"),
   deletingWith: () => false, noteRoomIndex: () => undefined, leaderboardStanding: () => null,
   // Friend calls can name any player id: one nobody made answers as an empty identity and stores nothing.
