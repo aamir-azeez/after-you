@@ -41,7 +41,7 @@ static func build(world: Node3D, holder: Node3D, key: String, option: String) ->
 	holder.add_child(piece)
 	var solid := SurfaceTool.new()
 	solid.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var level: float = site.floor + (0.12 if option == "a" else 0.14)
+	var level: float = site.floor + 0.17  # over the glasshouse side rib (15 cm), so it runs under the water
 	var book: RefCounted = CarriedItem.build("pipsport", Vector3.ZERO, piece)
 	book.root.scale = Vector3.ONE * 1.75
 	_pink(book.root)
@@ -66,7 +66,7 @@ static func build(world: Node3D, holder: Node3D, key: String, option: String) ->
 			book.root.position = Vector3(centre.x + cos(a) * 0.19, level + 0.07, centre.y + sin(a) * 0.19)
 			book.root.rotation = Vector3(0.5, -0.35 + 0.25 * sin(a), 0.0)
 			water.set_shader_parameter("wake", Vector3(book.root.position.x, book.root.position.z, 0.9)))
-		_channel(world, piece, solid, site, level, [centre + Vector2(0.42, 0), Vector2(out, centre.y)], false, updates, 0.22)
+		_channel(world, piece, solid, site, level, [centre + Vector2(0.44, 0), Vector2(out, centre.y)], false, updates, 0.19)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = solid.commit()
 	var paint := StandardMaterial3D.new()
@@ -154,7 +154,7 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 	var d := joint + 0.4
 	while d < run - 0.55:
 		cuts.append(d)
-		d += 0.42
+		d += 0.55
 	for t: float in [0.5, 0.3, 0.14, 0.0]: cuts.append(maxf(run - t, off))
 	cuts.sort()
 	var rows: Array = []
@@ -172,7 +172,7 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 				var out: float = BANK[k][0]
 				var up: float = BANK[k][1]
 				if k < 4 and k > 0: up = lerpf(-0.03, up, round_off)
-				if out > 0.0: out *= lerpf(0.35, 1.0, round_off)
+				if out > 0.0: out *= lerpf(0.35, 1.0, round_off) * (1.0 if sprung else 0.5)
 				if k == 0 and on_island: up = site.floor - level - 0.01
 				points.append(_v((here[0] as Vector2) + across * side * (half + out), level + up))
 			sides.append(points)
@@ -181,8 +181,8 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 	for i in range(rows.size() - 1):
 		var one: Dictionary = rows[i]
 		var two: Dictionary = rows[i + 1]
-		var island: bool = float(two.d) <= joint + 0.001
-		var sand := Color("938060") if two.bend else Color("5f6b45")
+		var island: bool = not sprung or float(two.d) <= joint + 0.001
+		var sand := Color("66803f")
 		var looks: Array = [site.rim, site.cap, site.cap, site.rim] if island else [earth, Color("566c37"), Color("66803f"), sand]
 		for s in range(2):
 			for k in range(BANK.size() - 1):
@@ -242,13 +242,11 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 			var to := _v(mouth, level + 0.26)
 			_quad(solid, from + ra, to + ra, from + rb, to + rb, Color("b57a4c"))
 			_tri(solid, to, to + rb, to + ra, Color("3c2c24"))
-		_fall(piece, _v(mouth - side * 0.08, level + 0.19), _v(mouth + side * 0.08, level + 0.19), head, 0.14, 0.22, updates)
+		_fall(piece, _v(mouth - side * 0.09, level + 0.2), _v(mouth + side * 0.09, level + 0.2), head, 0.16, 0.23, updates, 0.03)
 	# Two or three rocks at the lip and a thin foam line along it.
 	for rock: Array in ([[1.0, 0.1, 0.19], [-1.0, 0.1, 0.17], [-1.0, 0.27, 0.11]] if sprung else [[1.0, 0.06, 0.16], [-1.0, 0.06, 0.15]]):
 		_stone(solid, _v((last.p as Vector2) + across_end * float(rock[0]) * (half + 0.06) - forward * float(rock[1]), level + 0.02), float(rock[2]), Color("a89f89") if float(rock[2]) > 0.15 else Color("8e8a7c"))
 	var lip: Vector2 = (last.p as Vector2) + forward * 0.15
-	var span := across_end * (half - 0.02)
-	_quad(solid, _v(lip - span - forward * 0.08, level + 0.006), _v(lip - span, level + 0.006), _v(lip + span - forward * 0.08, level + 0.006), _v(lip + span, level + 0.006), Color("c4e0dc"))
 	# The water, 15 cm past the bed.
 	var sheet := SurfaceTool.new()
 	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -288,6 +286,14 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 			var b: Vector2 = (two[0] as Vector2) + (two[1] as Vector2).rotated(PI * 0.5) * side * (half - 0.015)
 			foam.line(_v((a + b) * 0.5, level + WaterlineFoam.FOAM_LIFT), a.distance_to(b), 0.8, 0.0, atan2(-(b - a).y, (b - a).x))
 			at += 0.2
+	# Broken foam where it tips over, and where the spring lands.
+	for k in range(5):
+		var q := lip + across_end * half * (k - 2) * 0.38 - forward * (0.03 + 0.03 * (k % 2))
+		foam.line(_v(q, level + WaterlineFoam.FOAM_LIFT), half * 0.55, 1.0, 0.0, atan2(-across_end.y, across_end.x))
+	if sprung:
+		var splash: Vector2 = corners[0] + _at(line, 0.0)[1] * 0.38
+		for k in range(2):
+			foam.line(_v(splash, level + WaterlineFoam.FOAM_LIFT), 0.2, 1.0, 0.0, k * PI * 0.5 + 0.4)
 	foam.commit()
 	var fall_half := across_end * (half - 0.02)
 	_fall(piece, _v(lip - fall_half, level), _v(lip + fall_half, level), forward, 0.32, 1.7, updates)
@@ -306,7 +312,7 @@ static func _pool(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dictio
 		var one := Vector2(cos(a), sin(a))
 		var two := Vector2(cos(b), sin(b))
 		var ring: Array = [[radius + 0.16, float(site.floor)], [radius + 0.14, level + 0.1], [radius + 0.02, level + 0.1], [radius - 0.01, level - 0.08]]
-		if k != 0:
+		if k != 0 and k != 1 and k != sides - 1:
 			for j in range(3):
 				var color: Color = [site.rim, site.cap, site.rim][j]
 				_quad(solid, _v(centre + one * float(ring[j][0]), ring[j][1]), _v(centre + two * float(ring[j][0]), ring[j][1]),
@@ -331,7 +337,7 @@ static func _pool(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dictio
 	node.mesh = sheet.commit()
 	piece.add_child(node)
 	var water := _water(world, node, site, level, wet)
-	water.set_shader_parameter("base_color", (site.water as Color).darkened(0.12))
+	water.set_shader_parameter("depth_m", 0.45)
 	water.set_shader_parameter("pool", Vector4(centre.x, centre.y, radius, 1.0))
 	piece.set_meta("water", water)
 	updates.append(func(t: float, _w: ShaderMaterial) -> void:
@@ -354,7 +360,7 @@ static func _water(world: Node3D, sheet: MeshInstance3D, site: Dictionary, level
 
 ## The Falls' running water over a lip, at full strength from the first
 ## centimetre (the shader fades in over its first 0.8 m, so UV starts there).
-static func _fall(piece: Node3D, left: Vector3, right: Vector3, forward: Vector2, reach: float, drop: float, updates: Array[Callable]) -> void:
+static func _fall(piece: Node3D, left: Vector3, right: Vector3, forward: Vector2, reach: float, drop: float, updates: Array[Callable], soft: float = 0.18) -> void:
 	var lip := (left + right) * 0.5
 	var width := left.distance_to(right)
 	var half := (right - left) * 0.5
@@ -382,7 +388,7 @@ static func _fall(piece: Node3D, left: Vector3, right: Vector3, forward: Vector2
 	node.mesh = shape.commit()
 	var material := ShaderMaterial.new()
 	material.shader = FallsWater
-	material.set_shader_parameter("edge_reach", 0.18)
+	material.set_shader_parameter("edge_reach", soft)
 	material.set_shader_parameter("water_color", Color(0.45, 0.68, 0.71, 1.0))
 	node.material_override = material
 	piece.add_child(node)

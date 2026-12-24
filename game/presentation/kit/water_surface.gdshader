@@ -93,7 +93,7 @@ void fragment() {
 	// Soft lighter streaks where the two layers agree.
 	float along = abs(slope.x + slope.y);
 	float lines = smoothstep(0.18, 0.32, along) * (1.0 - smoothstep(0.32, 0.5, along));
-	col = mix(col, col * 1.2 + 0.04, lines * 0.45 * smoothstep(0.05, 0.2, d));
+	col = mix(col, col * 1.2 + 0.04, lines * (stream > 0.0 ? 0.85 : 0.45) * smoothstep(0.05, 0.2, d));
 	float sparkle = smoothstep(0.30, 0.42, dot(na, nb)) * smoothstep(0.35, 0.8, big) * smoothstep(0.1, 0.2, d);
 	float alpha = base_color.a;
 	// What lies under thin water still shows, but always through the water's own
@@ -158,9 +158,9 @@ void fragment() {
 		bool round_pool = pool.w > 0.0;
 		float pale = 0.0;
 		vec2 q = p - pool.xy;
-		for (int i = 0; i < (round_pool ? 3 : 6); i++) {
+		for (int i = 0; i < (round_pool ? 4 : 11); i++) {
 			float f = float(i);
-			float half_len = 0.2 + 0.2 * fract(f * 0.73);
+			float half_len = 0.07 + 0.11 * fract(f * 0.73);
 			float u, v;
 			if (round_pool) {
 				float lane = pool.z * (0.35 + 0.5 * fract(f * 0.618));
@@ -170,9 +170,11 @@ void fragment() {
 			} else {
 				float at = mod(f * 0.618 * stream_length + clock * stream, stream_length);
 				u = (along_across.x - at) / half_len;
-				v = along_across.y - (fract(f * 0.377 + 0.13) - 0.5) * 0.55;
+				v = along_across.y - (fract(f * 0.377 + 0.13) - 0.5) * 0.56 - 0.025 * sin(u * 2.6 + f * 2.0);
 			}
-			pale = max(pale, (1.0 - smoothstep(0.5, 1.0, abs(u))) * (1.0 - smoothstep(0.008, 0.024, abs(v))));
+			// Tapered to points and unevenly bright, so none reads as a painted line.
+			float thick = 0.022 * max(1.0 - u * u, 0.0);
+			pale = max(pale, (1.0 - smoothstep(thick * 0.3, thick + 0.004, abs(v))) * (1.0 - smoothstep(0.7, 1.0, abs(u))) * (0.55 + 0.45 * fract(f * 0.29 + 0.4)));
 		}
 		vec2 w = (round_pool ? p : along_across) - wake.xy;
 		float behind = 1.0 - smoothstep(-0.12, 0.02, w.x);
