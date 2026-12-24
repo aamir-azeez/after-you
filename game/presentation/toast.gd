@@ -106,6 +106,30 @@ var _header := false
 ## Fade direction: 1 while appearing, -1 while going, 0 at rest.
 var _fade := 0
 
+## The pop-up's cream card, for another pop-up to wear (presentation/download_toast.gd).
+static func card_style() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = CREAM
+	style.set_corner_radius_all(12)
+	style.shadow_color = Color(0, 0, 0, 0.22)
+	style.shadow_size = 10
+	style.shadow_offset = Vector2(0, 3)
+	return style
+
+## The outlined words button a pop-up wears.
+static func outline_button(button: Button) -> void:
+	button.add_theme_font_size_override("font_size", FONT_SIZE)
+	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		var outline := StyleBoxFlat.new()
+		outline.bg_color = Color(INK, 0.12 if state in ["pressed", "hover_pressed"] else 0.06 if state == "hover" else 0.0)
+		outline.set_corner_radius_all(10)
+		outline.set_border_width_all(2)
+		outline.border_color = INK
+		outline.content_margin_left = 16
+		outline.content_margin_right = 16
+		button.add_theme_stylebox_override(state, outline)
+		button.add_theme_color_override("font_color" if state == "normal" else "font_" + state + "_color", INK)
+
 ## Built at once, so a line posted before the pop-up enters the tree (a test's
 ## Main) is kept and shows when it does.
 func _init() -> void:
@@ -121,13 +145,7 @@ func _init() -> void:
 	card = Panel.new()
 	card.name = "ToastCard"
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = CREAM
-	style.set_corner_radius_all(12)
-	style.shadow_color = Color(0, 0, 0, 0.22)
-	style.shadow_size = 10
-	style.shadow_offset = Vector2(0, 3)
-	card.add_theme_stylebox_override("panel", style)
+	card.add_theme_stylebox_override("panel", card_style())
 	_root.add_child(card)
 	_icon_disc = Panel.new()
 	_icon_disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -157,17 +175,7 @@ func _init() -> void:
 	_action.name = "ToastAction"
 	_action.custom_minimum_size = Vector2(84, 40)
 	_action.focus_mode = Control.FOCUS_NONE
-	_action.add_theme_font_size_override("font_size", FONT_SIZE)
-	for state: String in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
-		var outline := StyleBoxFlat.new()
-		outline.bg_color = Color(INK, 0.12 if state in ["pressed", "hover_pressed"] else 0.06 if state == "hover" else 0.0)
-		outline.set_corner_radius_all(10)
-		outline.set_border_width_all(2)
-		outline.border_color = INK
-		outline.content_margin_left = 16
-		outline.content_margin_right = 16
-		_action.add_theme_stylebox_override(state, outline)
-		_action.add_theme_color_override("font_color" if state == "normal" else "font_" + state + "_color", INK)
+	outline_button(_action)
 	_action.pressed.connect(_act)
 	card.add_child(_action)
 	_yes = CheckCross.check("ToastYes", "")

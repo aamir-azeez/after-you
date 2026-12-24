@@ -110,6 +110,8 @@ const Soundscape = preload("res://services/soundscape.gd")
 const Outfit = preload("res://services/outfit.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Records = preload("res://services/records.gd")
+const FileDownloads = preload("res://services/file_downloads.gd")
+const DownloadToast = preload("res://presentation/download_toast.gd")
 const WearFit = preload("res://presentation/kit/wear_fit.gd")
 const FeaturedShelf = preload("res://services/featured_shelf.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
@@ -419,7 +421,45 @@ func _soundscape() -> Node:
 func _play_preview(id: String) -> void:
 	var sound := _soundscape()
 	if sound == null or sound.preview_path == Catalog.music(id): return
-	sound.play_preview(Catalog.music(id))
+	if not sound.play_preview(Catalog.music(id)): _say_record_missing(id)
+	elif download_toast != null and download_toast.following() != id: download_toast.close()
+
+## The pop-up for the picked record while its music is on its way (presentation/download_toast.gd).
+var download_toast: DownloadToast
+## The record that starts to play when it lands: the tapped one, until the player puts its pop-up away.
+var _awaited := ""
+
+func _download_pop_up() -> DownloadToast:
+	if download_toast == null:
+		download_toast = DownloadToast.new()
+		download_toast.dismissed.connect(func(_id: String) -> void: _awaited = "")
+		add_child(download_toast)
+	var ui: Variant = host.get("ui")
+	download_toast.theme = (ui as Control).theme if ui is Control else null
+	var saves: Variant = host.get("saves")
+	download_toast.reduced_motion = saves != null and bool(saves.data.settings.get("reduced_motion", false))
+	return download_toast
+
+## A record whose music is not on the phone: it is asked for, and the tap says why nothing plays.
+func _say_record_missing(id: String) -> void:
+	var downloads: Node = FileDownloads.current
+	if downloads == null: return
+	_awaited = id
+	match downloads.ask(id):
+		FileDownloads.State.OFFLINE:
+			_download_pop_up().close()
+			_toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
+		FileDownloads.State.LOADING: _download_pop_up().follow(PlayerCopy.RECORD_DOWNLOADING, id, PlayerCopy.RECORD_DOWNLOAD_BACKGROUND, downloads)
+
+## A download failed: said while its record is still picked on the open page.
+func record_failed(id: String) -> void:
+	if is_open() and _selected == id: _toast(PlayerCopy.RECORD_DOWNLOAD_FAILED)
+
+## A download landed: the record still picked on the open page starts to play.
+func record_arrived(id: String) -> void:
+	if not is_open() or _selected != id or _awaited != id: return
+	_play_preview(id)
+	_redraw()
 
 ## The record's play square: stops record `id` while it plays, else plays it over the current music.
 func toggle_record(id: String) -> void:
@@ -442,6 +482,9 @@ func _page_leaving() -> void:
 var _leaving := false
 
 func _stop_preview() -> void:
+	# Another pick, another chip or the page going: its download carries on by itself.
+	_awaited = ""
+	if download_toast != null: download_toast.close()
 	var sound := _soundscape()
 	if sound != null: sound.stop_preview()
 
