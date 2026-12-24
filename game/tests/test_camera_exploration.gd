@@ -73,6 +73,11 @@ func _test_shake() -> void:
 	_check(start_sway > 0.0 and start_sway <= 12.0 * float(Big.SHAKE.size), "The kick sways the view by a small share of its height: %s" % start_sway)
 	rig.restore_frame()
 	_check(camera.transform == authored, "Restoring the frame takes the shake off exactly")
+	rig.zoom_ratio = 0.5
+	rig.apply_frame()
+	_check(is_equal_approx(camera.position.distance_to(authored.origin), start_sway * 0.5), "Zoomed in, a kick is the same share of the view")
+	rig.restore_frame()
+	rig.zoom_ratio = 1.0
 	rig._shake_clock = 0.45
 	rig.apply_frame()
 	_check(not rig.shaking() and camera.position == authored.origin, "A spent shake leaves the view still")
