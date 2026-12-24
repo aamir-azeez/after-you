@@ -110,7 +110,7 @@ const Soundscape = preload("res://services/soundscape.gd")
 const Outfit = preload("res://services/outfit.gd")
 const OwnLook = preload("res://services/own_look.gd")
 const Records = preload("res://services/records.gd")
-const RecordDownloads = preload("res://services/record_downloads.gd")
+const FileDownloads = preload("res://services/file_downloads.gd")
 const WearFit = preload("res://presentation/kit/wear_fit.gd")
 const FeaturedShelf = preload("res://services/featured_shelf.gd")
 const ChapterRegistry = preload("res://services/chapter_registry.gd")
@@ -424,11 +424,11 @@ func _play_preview(id: String) -> void:
 
 ## A record whose music is not on the phone: it is asked for, and the tap says why nothing plays.
 func _say_record_missing(id: String) -> void:
-	var downloads: Node = RecordDownloads.current
+	var downloads: Node = FileDownloads.current
 	if downloads == null: return
 	match downloads.ask(id):
-		RecordDownloads.State.OFFLINE: _toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
-		RecordDownloads.State.LOADING: _toast(PlayerCopy.RECORD_DOWNLOADING)
+		FileDownloads.State.OFFLINE: _toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
+		FileDownloads.State.LOADING: _toast(PlayerCopy.RECORD_DOWNLOADING)
 
 ## A download failed: said while its record is still picked on the open page.
 func record_failed(id: String) -> void:

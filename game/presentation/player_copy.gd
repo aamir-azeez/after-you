@@ -486,7 +486,7 @@ const RECORD_ON := "On"
 const RECORD_SWITCH_HOME := "Home"
 const RECORD_SWITCH_MENUS := "Menus"
 const RECORD_PILL := "Playing: %s"
-## A tap on a record whose music is not on the phone yet (services/record_downloads.gd).
+## A tap on a record whose music is not on the phone yet (services/file_downloads.gd).
 ## Both lines wait for the owner's yes.
 const RECORD_DOWNLOADING := "Downloading this record. It plays when it's here."
 const RECORD_DOWNLOAD_FAILED := "This record didn't download. Tap it to try again."
