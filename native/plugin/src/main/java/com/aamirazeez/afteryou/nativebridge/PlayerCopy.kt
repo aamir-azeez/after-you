@@ -58,6 +58,15 @@ internal object PlayerCopy {
     // notificationdelivery.left_title (a queue room's other player left; shown as the title with no body)
     const val NOTIFICATIONDELIVERY_LEFT_TITLE = "Your match left this room."
 
+    // notificationdelivery.friend_request_title (social alerts: shown as the title with no body)
+    const val NOTIFICATIONDELIVERY_FRIEND_REQUEST_TITLE = "You have a new friend request."
+    // notificationdelivery.friend_accepted_title
+    const val NOTIFICATIONDELIVERY_FRIEND_ACCEPTED_TITLE = "Your friend request was accepted."
+    // notificationdelivery.duel_invite_title
+    const val NOTIFICATIONDELIVERY_DUEL_INVITE_TITLE = "A friend asked you to team up for duels."
+    // notificationdelivery.duel_result_title
+    const val NOTIFICATIONDELIVERY_DUEL_RESULT_TITLE = "Your duel result is ready."
+
     fun matchBody(mode: String): String = if (mode == "duel") NOTIFICATIONDELIVERY_MATCH_DUEL_BODY else NOTIFICATIONDELIVERY_MATCH_ROOM_BODY
 
     fun pollenBody(amount: Long): String = NOTIFICATIONDELIVERY_POLLEN_BODY.replace("%s", pollenAmount(amount))

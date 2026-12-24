@@ -52,9 +52,12 @@ export class UsernameIndex extends DurableObject<Env> {
     const row = this.row(key);
     return row && !row.retired ? row.owner : null;
   }
-  /** Binding only: forgets `player`'s claim (an erased account, a claim whose Player change failed). A retired row stays. */
-  release(key: string, player: string): void {
-    this.ctx.storage.sql.exec("DELETE FROM usernames WHERE key=? AND owner=? AND retired=0", key, player);
+  /**
+   * Binding only: forgets `player`'s claim (an erased account, a claim whose Player change failed, an old name it stopped
+   * keeping), unless it was made after `claimedBy`. A retired row stays.
+   */
+  release(key: string, player: string, claimedBy = Number.MAX_SAFE_INTEGER): void {
+    this.ctx.storage.sql.exec("DELETE FROM usernames WHERE key=? AND owner=? AND retired=0 AND claimed_at<=?", key, player, claimedBy);
   }
   /** Binding only (the moderator clear): nobody may claim the name again. */
   retire(key: string, player: string, now: number): void {

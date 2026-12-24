@@ -530,6 +530,15 @@ export function milestone(duel: Duel): Milestone {
 }
 
 /**
+ * Whether `duel` was settled with a result by the move from `before` (a duel already seen, so a new duel never counts): it is
+ * decided now and was not. A duel that ended because a player left or was erased has its own push, so it is not a result.
+ */
+export function becameResult(before: Milestone | null, duel: Duel): boolean {
+  if (!before || duel.status !== "decided" || !duel.result || ["left", "erased", "nobody_joined"].includes(duel.result.reason)) return false;
+  return (JSON.parse(before.shared) as unknown[])[0] !== "decided";
+}
+
+/**
  * The players to tell that `duel` moved from `before` (null: not seen before, so everyone), leaving out
  * `actor`, whose own reply already shows it, and `covered`, who hears of it another way (a duel room turn's partner,
  * news.ts sendTurnHints). Empty when nothing that matters changed.

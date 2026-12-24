@@ -254,6 +254,7 @@ func _run() -> void:
 	await _tab_rows()
 	await _records_choose()
 	await _records_download_note()
+	await _records_download_button()
 	for path: String in _paths:
 		for suffix: String in ["", ".tmp", ".backup"]:
 			if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
@@ -694,7 +695,7 @@ func _get_more() -> void:
 		t.flow.set_kind(kind)
 		var grid: Node = page.find_child("WardrobeItems", true, false)
 		var tile: Button = page.find_child("WardrobeGetMore", true, false)
-		_check(tile != null and tile.get_parent() == grid and grid.get_child(-1) == tile and grid.get_child_count() == 2 and tile.custom_minimum_size == Page.CARD_SIZE, "Get more: the last card on Owned %s, an item card's size" % kind)
+		_check(tile != null and tile.get_parent() == grid and grid.get_child(-1) == tile and grid.get_child_count() == 2 and tile.custom_minimum_size == (Page.CARD_HEAD_SIZE if kind in Page.HEAD_KINDS else Page.CARD_SIZE), "Get more: the last card on Owned %s, an item card's size" % kind)
 		_check(tile != null and _texts(tile) == [PlayerCopy.WARDROBE_GET_MORE] and tile.accessibility_name == PlayerCopy.WARDROBE_GET_MORE and tile.find_child("PipAvatar*", true, false) == null and tile.find_children("*", "SubViewport", true, false).is_empty(), "Get more: its words and the hanger drawing, with no pip render on %s" % kind)
 	t.flow.select("gold_leaf")
 	var picked: Button = page.find_child("WardrobeGetMore", true, false)
@@ -1460,6 +1461,68 @@ func _records_setup(items: Array, look: Dictionary, on: bool = true) -> Dictiona
 ## The wait before the download pop-up ends when the test says so.
 signal download_note_due
 signal download_note_never
+signal download_button_release
+
+## "Download music" in the Play square's place on an owned record whose file is missing.
+func _records_download_button() -> void:
+	var t := await _records_setup(["low_tide", "night_porch"], {})
+	RecordDownloads.dir_override = "user://test-wardrobe-button-%s" % Crypto.new().generate_random_bytes(6).hex_encode()
+	var clip: AudioStream = t.sound.music_loader.call("")
+	t.sound.music_loader = func(path: String) -> AudioStream: return clip if FileAccess.file_exists(path) else null
+	Connectivity.use_shared(Connectivity.new())
+	FileDownloads._tries.clear()
+	FileDownloads._given_up.clear()
+	var downloads: Node = FileDownloads.new()
+	RecordDownloads.attach(downloads, Callable(), "")
+	downloads.base_url = SERVER
+	var answers := [FileDownloads.Result.BAD]
+	var served := ProjectSettings.globalize_path("res://").path_join("../backend/public/records").simplify_path()
+	downloads.transport = func(id: String, part: String) -> int:
+		if answers[0] == FileDownloads.Result.BAD: return FileDownloads.Result.BAD
+		await download_button_release
+		DirAccess.copy_absolute(served.path_join(RecordDownloads.path(id).get_file()), part)
+		return FileDownloads.Result.OK
+	t.host.add_child(downloads)
+	t.flow._download_pop_up().wait = func() -> void: await process_frame
+	t.flow.set_kind("records")
+	t.flow.select("low_tide")
+	var page: Control = t.flow._page
+	var button: Button = page.find_child("WardrobeRecordDownload", true, false)
+	var play: Button = page.find_child("WardrobeRecordPlay", true, false)
+	_check(button.visible and not play.visible and button.text == PlayerCopy.DOWNLOAD_MUSIC and not button.disabled, "Missing and failed: Download music where Play is")
+	# Offline it says why and asks nothing.
+	Connectivity.shared().force(false)
+	t.host.toasts.clear()
+	button.pressed.emit()
+	_check(t.host.toasts == [PlayerCopy.OFFLINE_NEEDS_CONNECTION] and not button.disabled, "Offline: the offline reason, once: %s" % [t.host.toasts])
+	Connectivity.shared().force(true)
+	downloads._queue.clear()
+	answers[0] = FileDownloads.Result.OK
+	button.pressed.emit()
+	_check(button.disabled and button.downloading() and downloads.coming("low_tide"), "A tap starts it and the button shows it coming")
+	download_button_release.emit()
+	for i in 200:
+		if play.visible: break
+		await process_frame
+	_check(play.visible and not button.visible and t.flow.previewing().is_empty(), "Landed: it turns back into Play")
+	# Leaving the page mid-download leaves nothing listening.
+	t.flow.select("night_porch")
+	button.pressed.emit()
+	_check(downloads.coming("night_porch"), "Coming as the page is left")
+	t.flow._download_pop_up().close()
+	page.free()
+	_check(downloads.arrived.get_connections().all(func(row: Dictionary) -> bool: return is_instance_valid((row.callable as Callable).get_object())), "Freed with its button, it listens to nothing")
+	download_button_release.emit()
+	for i in 200:
+		if RecordDownloads.ready("night_porch"): break
+		await process_frame
+	_check(RecordDownloads.ready("night_porch"), "And the download carries on")
+	Connectivity.use_shared(null)
+	for file: String in DirAccess.get_files_at(RecordDownloads.dir()): DirAccess.remove_absolute(RecordDownloads.dir().path_join(file))
+	DirAccess.remove_absolute(RecordDownloads.dir())
+	RecordDownloads.dir_override = ""
+	t.host.queue_free()
+	await _frames()
 
 ## A tap on a record that is not on the phone brings the download pop-up only if it
 ## is still missing and still picked when the wait ends; a failure says so at once.
