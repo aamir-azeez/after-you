@@ -86,11 +86,13 @@ func _kept(live: RefCounted, index: int, where: String, saver: RefCounted) -> bo
 	live.step({})
 	_check(saver.save_live_draft(live, true) and saver.finish_live_draft_save(), "%s, turn %d keeps its draft while it plays (%s)" % [where, index + 1, saver.last_error])
 	if problem.is_empty(): problem = Play.steps(live, steps.slice(2))
+	# A first turn ends where its steps do; a later one waits for its friend, to finish the stage or to pass.
+	var last := index == turns.size() - 1
 	for _tick in range(int(live.duration_limit())):
-		if live.finished or (index < turns.size() - 1 and live.can_pass()): break
+		if live.role == "a" or live.finished or (not last and live.can_pass()): break
 		live.step({})
-	if not live.finished: live.pass_turn()
-	return _check(problem.is_empty() and (live.complete or live.passed or live.can_commit()), "%s, turn %d is played (%s%s)" % [where, index + 1, problem, live.commit_reason()])
+	if live.role == "b" and not live.finished: live.pass_turn()
+	return _check(problem.is_empty() and (live.complete if last else live.passed or live.can_commit()), "%s, turn %d is played (%s%s)" % [where, index + 1, problem, live.commit_reason()])
 
 class Phone:
 	extends RefCounted
