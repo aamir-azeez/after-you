@@ -257,6 +257,13 @@ func _finished_xp_by_chapter() -> void:
 	await _settle()
 	_check(claimed == [[level_id, finish]] and finish.length() == 16, "A live finish claims once with its run id: " + str(claimed))
 	_check(app.overlay.find_child("PlayerXpLine", true, false) == null, "No answer yet, no XP row")
+	# A run with catches says what they add while its claim waits (services/fish_pay.gd).
+	wallet.note_fish_pay(server, owner, {"prices": [1, 1, 1, 2, 2, 2, 3, 3, 4, 5], "stage": 20, "game": 50, "day": 200})
+	wallet.queue_clear(server, owner, "solo:%s:%s" % [level_id, finish], {"game": "f".repeat(16), "stages": ["0a1b2c:p0:3:0"]})
+	app._fill_end_pollen()
+	var waits := app.overlay.find_child("SoloXpWaiting", true, false) as Label
+	_check(waits != null and waits.text.ends_with(PlayerCopy.SOLO_FISH_WAITING % "3"), "The waiting line has the fishing Pollen too (%s)" % (waits.text if waits != null else ""))
+	wallet.settle_clear(server, owner, "solo:%s:%s" % [level_id, finish], {"status": "refused"})
 	wallet.settle_clear(server, owner, key, {"status": "credited", "level_id": level_id, "receipt": {"schema_version": 1.0, "earned": 300.0, "balance": 300.0, "clears": [], "xp": {"gain": 60.0, "total": 380.0, "level": 3.0}}})
 	await _settle()
 	var gained := app.overlay.find_child("XpGain", true, false) as Label

@@ -316,6 +316,7 @@ const OpenTurns = preload("res://core/physical/open_turns.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const CheckpointPairs = preload("res://services/checkpoint_pairs.gd")
 const PollenResultLine = preload("res://presentation/pollen_result_line.gd")
+const PollenMoney = preload("res://services/pollen_money.gd")
 const PeopleStrip = preload("res://presentation/kit/people_strip.gd")
 const TurnLooks = preload("res://services/turn_looks.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
@@ -1108,7 +1109,7 @@ func _add_solo_waiting_line() -> void:
 	label.name = "SoloXpWaiting"
 	label.text = ("+%d XP saved. " % gain if gain > 0 else "XP and Pollen saved. ") + "It counts when you are online."
 	var fish: int = wallet.fish_waiting(str(scope.server), str(scope.owner), "solo:%s:%s" % [level, _finish_id])
-	if fish > 0: label.text += "\n" + PlayerCopy.SOLO_FISH_WAITING % fish
+	if fish > 0: label.text += "\n" + PlayerCopy.SOLO_FISH_WAITING % PollenMoney.grouped(fish)
 	label.add_theme_color_override("font_color", MUTED)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

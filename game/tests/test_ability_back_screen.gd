@@ -191,7 +191,8 @@ func _sold() -> void:
 	var pip := Spirit.new()
 	app.world.add_child(pip)
 	_check(_use(sim), "The rod casts")
-	for _step in range(Abilities.REEL_TICKS): sim.step({})
+	# The line is in on the last of the reel's ticks, the cast's own the first (test_ability_back_items.gd _rod).
+	for _step in range(Abilities.REEL_TICKS - 1): sim.step({})
 	var tick := int(sim.snapshot().tick)
 	var cast := tick - Abilities.REEL_TICKS
 	var caught := Abilities.catch_of(str(sim._checkpoint.checkpoint_hash), "p0", cast)

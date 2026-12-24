@@ -331,8 +331,10 @@ func _fish_game() -> Dictionary:
 	_fish = {"rules": rules, "day": wallet.fish_day_left(server, owner), "done": false}
 	if host.online_session != null:
 		var room: Dictionary = host.journey.snapshot()
-		var paid: int = wallet.fish_paid(server, owner, str(room.room_id))
-		_fish.merge({"stage": int(room.stage_index), "closed": paid, "paid": paid, "done": wallet.stages_paid(server, owner, str(room.room_id)) > int(room.stage_index)})
+		var room_id := str(room.get("room_id", ""))
+		var index := int(room.get("stage_index", 0))
+		var paid: int = wallet.fish_paid(server, owner, room_id)
+		_fish.merge({"stage": index, "closed": paid, "paid": paid, "done": wallet.stages_paid(server, owner, room_id) > index}, true)
 		turns = turns.filter(func(turn: Dictionary) -> bool: return turn.player_slot == str(host.sim.active_slot))
 	else:
 		var pairs: Array = host.journey.pairs()

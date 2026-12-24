@@ -4,6 +4,7 @@ extends Control
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PollenMark = preload("res://presentation/kit/pollen_mark.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
+const PollenMoney = preload("res://services/pollen_money.gd")
 const EndReactions = preload("res://presentation/end_reactions.gd")
 const FONT_SIZE := 28
 const SECONDS := 1.5
@@ -35,7 +36,7 @@ static func start(hud: Node, amount: int, over: Callable, wait: float, still: bo
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 4)
 	var label := Label.new()
-	label.text = "+%d" % amount
+	label.text = "+" + PollenMoney.grouped(amount)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.add_theme_font_size_override("font_size", FONT_SIZE)
 	label.add_theme_color_override("font_color", ControlTheme.CREAM)

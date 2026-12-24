@@ -92,7 +92,7 @@ func _claim() -> void:
 	_check(FishPay.claim_worth(long, rules) == 50 and long.stages.size() == 3 and JSON.stringify(long).length() < 700, "Past the limits it stays small and comes to the game's limit (%d)" % JSON.stringify(long).length())
 
 static func _receipt(earned: int, fish: Dictionary, extra: Dictionary = {}) -> Dictionary:
-	return {"schema_version": 1.0, "earned": float(earned), "balance": 500.0, "clears": [], "fish": fish}.merged(extra)
+	return {"schema_version": 1.0, "earned": float(earned), "balance": 500.0, "clears": [], "fish": fish}.merged(extra, true)
 
 static func _stage(total: int) -> Dictionary:
 	return {"turn": {"kind": "bank", "stage": true, "amount": float(total), "total": float(total), "bonus_percent": 0.0, "bonuses": [], "bonus_percents": [], "base": float(total), "boost": 0.0, "boost_percent": 0.0, "bloom": 1.0, "bloom_extra": 0.0}}

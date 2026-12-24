@@ -493,7 +493,7 @@ const LEVEL_XP_GAIN_HARD := "+%s XP (Hard)"
 ## The XP row's small note on a solo repeat clear, and when the day's repeat limit is reached (no XP given).
 const LEVEL_XP_REPEAT := "Repeat clear"
 ## Under a solo finish still waiting to be claimed: what its catches will add.
-const SOLO_FISH_WAITING := "+%d Pollen from fishing saved too."
+const SOLO_FISH_WAITING := "+%s Pollen from fishing saved too."
 const LEVEL_XP_CAP := "Daily repeat limit reached"
 ## The XP row's small note when the gain holds the first-of-the-day bonus.
 const LEVEL_XP_DAY := "+%s first game today"
