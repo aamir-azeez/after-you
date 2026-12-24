@@ -125,7 +125,7 @@ func _cards() -> void:
 	PollenWallet.shared().set_enabled(SERVER, OWNER, true)
 	var app: Node = load(Registry.solo_scene(Registry.RELAY)).instantiate()
 	app.chapter_key = Registry.RELAY
-	app.journey = Journey.new(folder.path_join("cards.json"), null, Registry.RELAY)
+	app.journey = Journey.new(_journal_path(), null, Registry.RELAY)
 	app.settings = SETTINGS.duplicate()
 	root.add_child(app)
 	app.set_process(false)
@@ -188,7 +188,7 @@ func _fits(app: Node, context: String) -> void:
 func _stays_here() -> void:
 	var path := folder.path_join("bests.json")
 	DirAccess.remove_absolute(path)
-	var journal := folder.path_join("cards.json")
+	var journal := _journal_path()
 	var kept := Journey.new(journal, null, Registry.RELAY)
 	kept.load_data()
 	FinishTimeLine.keep_solo(Kept.new(_unassisted(kept.checkpoint())), Registry.RELAY, false, true)
@@ -228,6 +228,10 @@ func _stays_here() -> void:
 	api.queue_free()
 	await _settle()
 	while Reaper.pending_count() > 0: await process_frame
+
+## The relay journal under its own file name, as the cloud bundle knows it.
+func _journal_path() -> String:
+	return folder.path_join(str(Registry.descriptor(Registry.RELAY).local_path).get_file())
 
 func _fixture(name: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://tests/fixtures/journey/relay-isles-v3-" + name + ".json"))
