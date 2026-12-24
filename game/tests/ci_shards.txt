@@ -530,6 +530,7 @@ soundscape 2
 space_levels 2
 space_look 1
 space_screen 3
+space_taps 2
 spirit_drag_turn 3
 spirit_idle 1
 spirit_look 1
