@@ -451,9 +451,12 @@ func _say_record_missing(id: String) -> void:
 			_toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
 		FileDownloads.State.LOADING: _download_pop_up().follow(PlayerCopy.RECORD_DOWNLOADING, id, PlayerCopy.RECORD_DOWNLOAD_BACKGROUND, downloads)
 
-## A download failed: said while its record is still picked on the open page.
-func record_failed(id: String) -> void:
-	if is_open() and _selected == id: _toast(PlayerCopy.RECORD_DOWNLOAD_FAILED)
+## A download failed: said here while its record is still picked on the open page. False when it was not
+## (presentation/level_music_notice.gd then says it).
+func record_failed(id: String) -> bool:
+	var here := is_open() and _selected == id
+	if here: _toast(PlayerCopy.RECORD_DOWNLOAD_FAILED)
+	return here
 
 ## A download landed: the record still picked on the open page starts to play.
 func record_arrived(id: String) -> void:

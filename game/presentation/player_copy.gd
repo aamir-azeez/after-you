@@ -491,6 +491,7 @@ const RECORD_SWITCH_MENUS := "Menus"
 const RECORD_PILL := "Playing: %s"
 ## A tap on a record whose music is not on the phone yet (services/file_downloads.gd).
 const RECORD_DOWNLOADING := "Downloading this record"
+const RECORDS_DOWNLOADING := "Downloading your records"
 const RECORD_DOWNLOAD_BACKGROUND := "Download in the background"
 const RECORD_DOWNLOAD_FAILED := "This record didn't download. Tap it to try again."
 ## The Full Journey levels' music (presentation/level_music_notice.gd).

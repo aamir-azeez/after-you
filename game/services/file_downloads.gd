@@ -27,6 +27,8 @@ enum State { READY, LOADING, OFFLINE }
 signal arrived(id: String)
 ## A download ended without the file (never for one a turn stopped).
 signal failed(id: String)
+## A tap asks for these: a failure of theirs is worth telling again.
+signal asked(ids: Array)
 
 ## The one Main runs, or null (tests of screens alone).
 static var current: Node = null
@@ -131,6 +133,7 @@ func ask(id: String) -> State:
 func ask_all(ids: Array, ahead: bool = true) -> State:
 	var lacking := ids.filter(func(id: String) -> bool: return not has_file(id))
 	if lacking.is_empty(): return State.READY
+	asked.emit(lacking)
 	var offline := false
 	for id: String in lacking:
 		var path := str(_files[id].path)
