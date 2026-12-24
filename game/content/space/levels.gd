@@ -14,6 +14,7 @@ extends RefCounted
 ##   const ENDING                       (optional) its last scene (services/ending_scene.gd): the data itself, or the name of
 ##                                      a file under content/endings
 ##   const WORLD, THUMBNAIL             (optional) its own world or picture
+##   const ENDING                       (optional) its ending scene, a file name in content/endings
 ##
 ## They are offered only when content/chapters/space.gd is released, as the test build makes it. The editor (tests and
 ## tools) opens them by key all the same; a player's build never loads one.

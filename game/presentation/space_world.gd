@@ -55,12 +55,15 @@ func show_stage(stage: Dictionary) -> void:
 	_build_own()
 	_build_ribbons()
 	_build_sights(str(stage.get("id", "")))
+	footprints.wet.clear()
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
+		var wet := float(Sets.row(str(spec.get("kind", ""))).get("wet", 0.0))
+		if wet > 0.0: footprints.wet.append({"at": (prop as Node3D).global_position, "radius": wet, "color": Color(str(spec.color))})
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
 ## Props that give stay out of the folded scenery, and so does all that drifts.
-const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*", "PaperCroc", "TentRow"]
+const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*", "PaperCroc", "TentRow", "WetPaint"]
 
 func _static_keep() -> Array:
 	var kept := super._static_keep()
@@ -207,7 +210,7 @@ func _build_stacks() -> void:
 
 ## The big things a level's stages stand before, from the dressing's "space": {"sights": {stage id: [{"kind", ...}]}}: each kind
 ## a kit script that builds from its spec and follows the stage (present, advance, flinch).
-const SIGHTS := {"paper_croc": "res://presentation/kit/paper_croc.gd", "loose_page": PAPER_PAGE, "tent_row": "res://presentation/kit/tent_row.gd"}
+const SIGHTS := {"paper_croc": "res://presentation/kit/paper_croc.gd", "loose_page": PAPER_PAGE, "tent_row": "res://presentation/kit/tent_row.gd", "wet_paint": "res://presentation/kit/wet_paint.gd"}
 var _sights: Array[RefCounted] = []
 var _sight_names: Array[String] = []
 func _build_sights(stage_id: String) -> void:
@@ -442,11 +445,14 @@ func set_ending_quiet(quiet: bool) -> void:
 	_landmark_leaves = false
 	if far_sky != null: far_sky.gone = 0.0
 
-## A last scene's origin: the middle of the floor called `name`, at its height.
-func ending_anchor(name: String) -> Variant:
+## A last scene's origin: one the level names itself, in the dressing's "space": {"anchors": {name: [x, height, z] m}},
+## else the middle of the floor called `anchor_name`, at its height.
+func ending_anchor(anchor_name: String) -> Variant:
+	var spot: Array = dressing.get("space", {}).get("anchors", {}).get(anchor_name, [])
+	if spot.size() == 3: return to_local(terrain.to_global(Vector3(spot[0], spot[1], spot[2])))
 	for island: Dictionary in _ground():
-		if str(island.id) == name: return to_local(terrain.to_global(Vector3(float(island.rect_cm[0] + island.rect_cm[2]) * 0.005, float(island.height_cm) * 0.01, float(island.rect_cm[1] + island.rect_cm[3]) * 0.005)))
-	return null
+		if str(island.id) == anchor_name: return to_local(terrain.to_global(Vector3(float(island.rect_cm[0] + island.rect_cm[2]) * 0.005, float(island.height_cm) * 0.01, float(island.rect_cm[1] + island.rect_cm[3]) * 0.005)))
+	return super.ending_anchor(anchor_name)
 
 func _advance_ambient(delta: float) -> void:
 	if _landmark_leaves and far_sky != null: far_sky.gone += delta * FLY_OFF

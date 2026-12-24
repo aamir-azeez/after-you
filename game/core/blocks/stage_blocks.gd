@@ -64,7 +64,9 @@ extends RefCounted
 ##                            when} it stands at while that when holds;
 ##                            "pace_cm" how fast it goes, cm a second;
 ##                            "solid": under its deck it is walls to a jump
-##                            (core/physical/low_gravity.gd)
+##                            (core/physical/low_gravity.gd); with "rim"
+##                            {"centre_cm": [x, height], "turn"} it is a cabin on a
+##                            wheel and goes round between them (pieces_rules.gd)
 ##   weight_lift           J  platform "id" at "high" while something heavy
 ##                            sits in one of "pads" (a pip, or one of "items")
 ##                            or "also" holds, and none in "top_pads"; at "low"
@@ -397,6 +399,7 @@ static func _emit(level: Dictionary, stage: Dictionary, block: Dictionary, famil
 			var more := {}
 			if bool(block.get("solid", false)): more["solid"] = true
 			if block.has("pace_cm"): more["pace_cm"] = int(block.pace_cm)
+			if block.has("rim"): more["rim"] = block.rim
 			_platform(level, stage, str(block.id), block.stops, "", more)
 		"weight_lift":
 			var heavy: Array = []
@@ -545,6 +548,27 @@ static func _pan(level: Dictionary, stage: Dictionary, pad: Variant, items: Arra
 	var terms: Array = [{"pad_id": id}]
 	for item: Variant in items: terms.append({"item_id": str(item), "spot_id": id})
 	return _any_of(terms)
+
+## A big wheel, for a level's source: {"bridges", "blocks"} to add to it, one "platform" block with a "rim" for each cabin
+## and one crossing for each place a cabin stops. `spec`: {"id", "centre": [x, z], "height" (the axle's), "radius",
+## "size": [across, deep], "count" cabins evenly round it, "first": the degrees cabin 0 hangs at to begin with (270 is
+## the bottom), "winds": [{"when", "turn"}] (pieces_rules.gd), "from", "to": the floors it joins}. Cabin i stands on
+## "<id>-<i>-<k>" when the wheel has gone k stops round from where it began, the way "turn" 1 goes.
+static func big_wheel(spec: Dictionary) -> Dictionary:
+	var found := {"bridges": [], "blocks": []}
+	var count := int(spec.count)
+	for cabin in range(count):
+		var stops: Dictionary = {}
+		for gone in range(count):
+			var angle := deg_to_rad(float(spec.first) + float((cabin + gone) * 360) / float(count))
+			var x := int(spec.centre[0]) + roundi(cos(angle) * float(spec.radius)) - int(spec.size[0]) / 2
+			var z := int(spec.centre[1]) - int(spec.size[1]) / 2
+			var id := "%s-%d-%d" % [spec.id, cabin, gone]
+			found.bridges.append({"id": id, "rect_cm": [x, z, x + int(spec.size[0]), z + int(spec.size[1])], "from_surface": str(spec.from), "to_surface": str(spec.to), "height_cm": int(spec.height) + roundi(sin(angle) * float(spec.radius))})
+			# No gate opens a stop: the wheel stands where it was wound to.
+			stops[id] = {"any": []}
+		found.blocks.append({"block": "platform", "id": "%s-%d" % [spec.id, cabin], "stops": stops, "rim": {"centre_cm": [int(spec.centre[0]), int(spec.height)], "turn": 0, "winds": spec.winds.duplicate(true)}})
+	return found
 
 ## A moving platform (rules 20): a gate for each stop, in order, and the
 ## stage's "platforms" entry naming them.

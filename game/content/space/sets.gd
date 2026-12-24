@@ -19,6 +19,8 @@ extends RefCounted
 ##            the whole model is the pad and sinks under a pip
 ##   "stand"  {"rest" (how high an item set there lies, m), "reach" (how far it is drawn, m)}: its name is an item spot style
 ##   "lever"  {"beside" [x, z] m}: the same beside a plain lever, turned while it is pulled
+##   "wet"    m: whoever walks that near it leaves footprints in its "color" for a few steps
+##   "rim"    its name is a big wheel's style (presentation/kit/pieces/rim_wheel.gd ROW says its fields)
 const FILE := "res://content/space/set_%02d.gd"
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 
@@ -49,4 +51,4 @@ static func row(kind: String) -> Dictionary:
 static func fits(slot: String, kind: String) -> bool:
 	var field: String = {"carried_item": "item", "item_spot": "stand"}.get(slot, slot)
 	if field == "raft" and row(kind).has("lift"): return true
-	return field in ["goal", "item", "stand", "lift", "raft", "pad", "lever"] and row(kind).has(field)
+	return field in ["goal", "item", "stand", "lift", "raft", "pad", "lever", "rim"] and row(kind).has(field)

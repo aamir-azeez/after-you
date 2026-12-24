@@ -51,6 +51,7 @@ const FallsCurtain = preload("res://presentation/kit/pieces/falls_curtain.gd")
 const Swing = preload("res://presentation/kit/pieces/swing.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const SwingSpan = preload("res://presentation/kit/pieces/swing_span.gd")
+const RimWheel = preload("res://presentation/kit/pieces/rim_wheel.gd")
 ## A brake rope's colour, radius and the brass eye it ties on (m).
 const LabelBubble = preload("res://presentation/kit/label_bubble.gd")
 ## The water in a filled pan.
@@ -79,6 +80,10 @@ var _pulls: Dictionary = {}
 ## at each stop], "half": the deck's half size (m), "lift": bool, "shown": m, "target": m, "at": the stop it
 ## goes to, "hurry": bool (ride_off)}]
 var _platforms: Array = []
+## The wheels a belt joins already: [x, x cm, way].
+var _belted: Array = []
+## Whether the last snapshot was of a finished stage.
+var _done := false
 ## Stair id -> {"piece", "rect" (m), "foot" (m)}.
 var _ladders: Dictionary = {}
 ## Path id -> the falls' water hung over it while shut.
@@ -210,6 +215,7 @@ func build(lantern_spots: Dictionary) -> void:
 					for stop: String in entry.stops: _shown.append([id, stop])
 			entry.piece.set_height(heights[0])
 			_fill_pans(platform, lantern_spots)
+		elif platform.has("rim"): _hang(entry, platform, stops)
 		elif span:
 			entry.piece = SwingSpan.build(_world._piece_style("span", str(platform.id)), {"pivot_cm": platform.pivot_cm, "height": heights[0], "stops": stops.map(func(stop: Dictionary) -> Array: return stop.rect_cm), "floors": _view.get("islands", []).map(func(island: Dictionary) -> Array: return island.rect_cm), "knob": _knob_of(platform), "tiller": platform.has("tiller")}, _world.terrain)
 		else:
@@ -272,6 +278,44 @@ func _tie_brake(swing: Dictionary, piece: RefCounted) -> void:
 	var tie: Vector3 = piece.rope_point()
 	pad.tie_rope(tie, _world.terrain, pad.ROPE_WIDTH, true)
 
+## A cabin on a big wheel ("rim"): the first on each wheel stands the wheel too, tied to every "crank" pad that winds it. A
+## pad that winds more than one has its rope to the nearest, and belts take it on from there.
+func _hang(entry: Dictionary, platform: Dictionary, stops: Array) -> void:
+	var on := _platforms.filter(func(other: Dictionary) -> bool: return other.has("rim") and other.rim == platform.rim.centre_cm)
+	var cranks: Array = []
+	var belts: Array = []
+	for wind: Dictionary in platform.rim.get("winds", []):
+		var found := {"pads": [], "levers": []}
+		_terms(wind.when, found, false)
+		for id: String in found.pads:
+			var pad: Variant = _world.pad_pieces.get(id)
+			if not on.is_empty() or pad == null or pad.style not in ["crank", "plate_crank"]: continue
+			var near: Array = _nearest_wheel(id, pad.at)
+			if near[0] == platform.rim.centre_cm: cranks.append(pad)
+			else:
+				var way := 1 if signi(int(near[1])) == signi(int(wind.turn)) else -1
+				var pair := [mini(near[0][0], platform.rim.centre_cm[0]), maxi(near[0][0], platform.rim.centre_cm[0]), way]
+				if pair in _belted: continue
+				_belted.append(pair)
+				belts.append([near[0][0], near[0][1], way])
+	entry.rim = platform.rim.centre_cm
+	entry.piece = RimWheel.build(_world._piece_style("rim", str(platform.id)), platform, stops, on.size(), _world.terrain, {"wheel": on.is_empty(), "cranks": cranks, "belts": belts})
+	entry.piece.reduced_motion = _world.reduced_motion
+
+## [the middle (cm) of the wheel nearest `at` that pad `id` winds, the way it winds it].
+func _nearest_wheel(id: String, at: Vector3) -> Array:
+	var best: Array = []
+	var closest := INF
+	for platform: Dictionary in _view.get("platforms", []):
+		for wind: Dictionary in platform.get("rim", {}).get("winds", []):
+			var found := {"pads": [], "levers": []}
+			_terms(wind.when, found, false)
+			var off := absf(float(platform.rim.centre_cm[0]) / 100.0 - at.x)
+			if id in found.pads and off < closest:
+				closest = off
+				best = [platform.rim.centre_cm, int(wind.turn)]
+	return best
+
 ## Each snapshot: platforms toward their open stop, ladders hung or rolled,
 ## the fog cleared round lit lanterns (and let back round the ones put out).
 func present(state: Dictionary, immediate: bool) -> void:
@@ -295,7 +339,11 @@ func present(state: Dictionary, immediate: bool) -> void:
 				entry.shown = entry.target
 				entry.piece.set_height(entry.shown)
 				entry.piece.arrive(0.0)
+		elif entry.has("rim"):
+			entry.piece.set_ride(index, state.get("rims", {}).get(entry.id, {}), immediate)
+			if bool(state.get("complete", false)) and not _done and not immediate: entry.piece.celebrate()
 		else: entry.piece.set_value(index, immediate)
+	_done = bool(state.get("complete", false))
 	for id: String in _curtains: _curtains[id].visible = not bool(routes.get(id, false))
 	for fill: Dictionary in _fills: fill.node.visible = bool(state.get("levers", {}).get(fill.lever, false))
 	for id: String in _ladders:
@@ -417,6 +465,8 @@ static func carried(root: Node3D, was: Transform3D, at: Vector3) -> Vector3:
 func ride_off(root: Node3D) -> Array:
 	for entry: Dictionary in _platforms:
 		if entry.piece.root != root: continue
+		# A cabin is drawn where the simulation has it, so whoever steps off is off.
+		if entry.has("rim"): return []
 		var anchor: Vector3 = entry.anchors[int(entry.at)]
 		var away: bool = float(entry.shown) != float(entry.target) if entry.lift else not root.position.is_equal_approx(anchor)
 		if not away: return []

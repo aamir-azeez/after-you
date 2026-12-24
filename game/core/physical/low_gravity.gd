@@ -266,7 +266,7 @@ static func _pace(sim: RefCounted, slot: String) -> Array:
 	if not sim._stops.has(on): return []
 	var entry: Array = sim._platforms[int(sim._stops[on])]
 	var deck: Dictionary = sim._decks.get(str(entry[0].id), {})
-	for stop: Dictionary in entry[1] if not deck.is_empty() else []:
+	for stop: Dictionary in entry[1] if deck.has("from") else []:
 		if str(stop.id) != on: continue
 		var to: Array = sim._corner(stop)
 		var pace := [(int(to[0]) - int(deck.from[0])) * 10 / int(deck.ticks), (int(to[1]) - int(deck.from[1])) * 10 / int(deck.ticks)]

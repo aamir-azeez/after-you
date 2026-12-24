@@ -16,6 +16,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       its tower, runs the rope from rope_point() and spins the drum with the
 ##       ride), so no pipe link is needed. Held, the pad dips like a board's and
 ##       a drum no lift drives (drive()) turns a quarter.
+##   "plate_crank": the "crank" pad's winch alone, off the edge of the goal plate that
+##       winds it (the plate is the board).
 ##   "gate_board": the board with a little sluice gate at its north edge (a
 ##       board that opens the water gate): the blue plank slides up between
 ##       its two posts while held, and drops shut when it is let go.
@@ -51,7 +53,9 @@ const Models = preload("res://presentation/kit/models.gd")
 const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Sets = preload("res://content/space/sets.gd")
 const SetWorks = preload("res://presentation/kit/pieces/set_works.gd")
-const STYLES := ["board", "crank_board", "crank", "pan", "bellows"]
+const STYLES := ["board", "crank_board", "crank", "plate_crank", "pan", "bellows"]
+## How far off its plate's edge a "plate_crank" stands (m).
+const PLATE_CRANK_GAP := 0.36
 ## The bellows' model, its slot colours, how far it squashes and how far its rod tilts while held.
 const BELLOWS_MODEL := "res://assets/models/lamp_feeder.glb"
 const BELLOWS_COLORS := {"wood": Parts.TIMBER, "leather": Color("8c6a4a"), "iron": Parts.IRON, "brass": Color("b8914f")}
@@ -242,7 +246,7 @@ func face(to: Vector3) -> void:
 	if _stand == null: return
 	faced = true
 	var toward := Vector3(to.x - at.x, 0, to.z - at.z).normalized()
-	_stand.position = toward * CRANK_OFFSET
+	_stand.position = toward * (CRANK_OFFSET if style == "crank" else radius + PLATE_CRANK_GAP)
 	_stand.rotation.y = atan2(toward.x, toward.z)
 
 ## Where a crank pad's rope leaves its drum (parent space); a "crank" pad after face().
@@ -325,6 +329,7 @@ func _make(pad_style: String, at_point: Vector3, radius_m: float, parent: Node3D
 	elif pad_style == "bellows": _make_bellows(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
 	elif _set_row(pad_style).has("wide"): _make_set_pad(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
 	elif options.has("squircle"): _make_squircle_board(options.squircle, color)
+	elif pad_style == "plate_crank": _make_plate_crank(radius_m)
 	else: _make_board(options.get("size", Vector2.ONE * board_half(radius_m) * 2.0), color)
 	if _set_row(pad_style).has("beside"): _works = SetWorks.new(pad_style, _set_row(pad_style).beside, root)
 	_rim_rest = rim.position.y
@@ -397,6 +402,17 @@ func _make_ball_pad(ball_style: String, color: Color) -> void:
 	Models.still(BALL_MODEL, ball_style, BALL_COLORS, _dish)
 	var lit: Array = BALL_RIMS[ball_style]
 	rim = Parts.torus(float(lit[0]), float(lit[2]), color, Vector3(0, float(lit[1]), 0), _dish, 24, 6)
+
+## A goal plate's winch: nothing sinks or lights here, the plate does both.
+func _make_plate_crank(radius_m: float) -> void:
+	_dish = Node3D.new()
+	root.add_child(_dish)
+	half_size = Vector2.ONE * board_half(radius_m)
+	rim = Parts.Primitives.mesh_node(Parts.Primitives.frame_mesh((half_size - Vector2.ONE * RIM_EDGE) * 2.0, rim_tube(half_size) * 2.0, RIM_HEIGHT), Parts.Primitives.shared_material(Parts.CREAM), Vector3.ZERO, _dish)
+	rim.visible = false
+	var winch := Parts.hand_winch(Vector3(0, 0, radius_m + PLATE_CRANK_GAP), Vector3(0, 0, 1), root)
+	_stand = winch.frame
+	_drum = winch.drum
 
 ## A timber board `size` across (x, z), four thick planks standing on the
 ## floor that sink into it as one while held, its square-cornered rim (one
