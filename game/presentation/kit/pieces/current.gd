@@ -18,7 +18,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       the same hoist with a burlap sling (models/hoist_sack.py) hung from
 ##       the trolley's iron hook, and a hook post at the start: the sack lift
 ##       the old mill's winding board and gate board haul.
-##   "sprung_pan": a frying pan on a spring at a wound leg's start (kit/pancake_race.gd).
+##   a space set's "pan" (content/space/sets.gd): a frying pan on a spring at a wound leg's start.
 ##       What nobody caught lands in it, and the pan flips it back to the leg's end.
 ##
 ## Each marks leg is a row of marks from its start to its end, laid on the water
@@ -57,22 +57,22 @@ const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
-const STYLES := ["ripples", "chevrons", "bucket", "sack", "sprung_pan"]
+const STYLES := ["ripples", "chevrons", "bucket", "sack", PAN]
 ## The styles that are a hoist, each with the model and part that hangs from
 ## the trolley and the colours of the model's slots.
 const HOISTS := {
 	"bucket": {"model": "res://assets/models/hoist_bucket.glb", "part": "hoist_bucket", "colors": {"bucket_wood": Color("a07850"), "metal": Parts.IRON, "wood": Parts.TIMBER}},
 	"sack": {"model": "res://assets/models/hoist_sack.glb", "part": "hoist_sack", "colors": {"sack": Color("b99d6a"), "rope": Color("8a6a43")}},
-	"sprung_pan": {},
+	PAN: {},
 }
-const PancakeRace = preload("res://presentation/kit/pancake_race.gd")
-## A flipped item's arc over the line from the pan to its leg's end (m), the pan's floor over its foot (m), and its
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
+## The style every set's pan is drawn in.
+const PAN := "sprung_pan"
+## A flipped item's arc over the line from the pan to its leg's end (m), and its
 ## kick: the share of the flight it lasts, how far it jumps (m) and tips (radians).
 const FLIP := 1.7
-const PAN_SEAT := 0.064
 const KICK := Vector3(0.16, 0.09, 0.32)
-## Which way the model's handle points (radians round y from +x).
-const PAN_HANDLE := 0.41
 ## The styles that lay marks on the water.
 const MARKS := ["ripples", "chevrons"]
 ## How far apart the marks stand along a leg (m), and how far in from its ends.
@@ -162,10 +162,17 @@ static func build(current_style: String, legs: Array, parent: Node3D, keep: Call
 	piece._keep = keep
 	piece._stage = stage
 	piece._open = stage.get("pressure_pads", []).any(func(pad: Dictionary) -> bool: return str(pad.get("owner_slot", "")).is_empty())
+	if Sets.fits("current", current_style):
+		piece._pan = Sets.row(current_style).pan
+		piece._pan_kind = current_style
+		current_style = PAN
 	piece._make(current_style if current_style in STYLES else "ripples", legs, parent)
 	return piece
 
 var _keep: Callable
+## A space set's pan: its row's "pan" and its kind.
+var _pan: Dictionary = {}
+var _pan_kind := ""
 var _shown: Array = []
 
 func _make(current_style: String, legs: Array, parent: Node3D) -> void:
@@ -239,18 +246,20 @@ func _hoist(index: int, leg: Dictionary, entry: Dictionary) -> Dictionary:
 	var line_y := maxf(start.y, end.y) + LINE_OVER
 	entry.merge({"when": leg.get("when", {}), "stop": leg.get("stop", {}), "from_id": str(leg.get("from_id", "")), "to_id": str(leg.get("to_id", "")),
 		"start": start, "end": end, "line": line_y, "travel": maxf(start.y, end.y) + TRAVEL_OVER, "shown": 0.0, "target": 0.0, "ticks": int(leg.get("ticks", 0))})
-	if style == "sprung_pan":
+	if style == PAN:
 		var seat_at := Node3D.new()
 		seat_at.name = "Flip%d" % index
 		root.add_child(seat_at)
 		entry["bucket"] = seat_at
-		Models.still(PancakeRace.MODEL, "pan_spring", PancakeRace.COLORS, root).position = start
+		var set_script := Sets.of(_pan_kind)
+		Models.still(set_script.MODEL, str(_pan.spring), set_script.COLORS, root).position = start
 		var pan := Node3D.new()
 		pan.name = "Pan%d" % index
 		root.add_child(pan)
 		# The handle points away from where it throws.
 		var away := atan2(-(start.z - end.z), start.x - end.x)
-		Models.moving(PancakeRace.MODEL, "sprung_pan", PancakeRace.COLORS, pan).rotation.y = away - PAN_HANDLE
+		SpaceSet.build(pan, {"kind": _pan_kind, "whole": true}, 1.0, true)
+		pan.get_child(0).rotation.y = away - float(_pan.handle)
 		entry["pan"] = pan
 		_pose(entry)
 		return entry
@@ -464,14 +473,14 @@ func carry(id: String, spot: String, immediate: bool = false) -> Variant:
 func spot_seat(spot: String) -> Variant:
 	if not style in HOISTS or spot.is_empty(): return null
 	for leg: Dictionary in _legs:
-		if spot == str(leg.from_id) or (spot == str(leg.to_id) and float(leg.target) >= 1.0 and float(leg.shown) >= 1.0): return (leg.bucket as Node3D).position + Vector3(0, PAN_SEAT if style == "sprung_pan" else SEAT, 0)
+		if spot == str(leg.from_id) or (spot == str(leg.to_id) and float(leg.target) >= 1.0 and float(leg.shown) >= 1.0): return (leg.bucket as Node3D).position + Vector3(0, float(_pan.seat) if style == PAN else SEAT, 0)
 	return null
 
 ## The floor of the bucket item `id` rides in now (the parent's space), or null.
 func seat(id: String) -> Variant:
 	if not style in HOISTS: return _raft_seat(id)
 	if not _riders.has(id): return null
-	return (_legs[int(_riders[id])].bucket as Node3D).position + Vector3(0, PAN_SEAT if style == "sprung_pan" else SEAT, 0)
+	return (_legs[int(_riders[id])].bucket as Node3D).position + Vector3(0, float(_pan.seat) if style == PAN else SEAT, 0)
 
 func moving() -> bool:
 	if not style in HOISTS: return _legs.any(func(leg: Dictionary) -> bool: return leg.has("gate") and not is_equal_approx(float(leg.gate_shown), float(leg.gate_target))) or _rafts.values().any(func(raft: Dictionary) -> bool: return bool(raft.shown) and (not reduced_motion or raft.at != raft.target))
@@ -506,7 +515,7 @@ func _path(leg: Dictionary) -> Vector3:
 ## Puts a bucket leg's trolley, rope and bucket where `shown` has them: wound
 ## up off the start, run across, set down on the end, each run eased.
 func _pose(leg: Dictionary) -> void:
-	if style == "sprung_pan":
+	if style == PAN:
 		var gone := float(leg.shown)
 		(leg.bucket as Node3D).position = (leg.start as Vector3).lerp(leg.end, gone) + Vector3(0, sin(PI * gone) * FLIP, 0)
 		var kick := sin(PI * minf(gone / KICK.x, 1.0)) if float(leg.target) > 0.0 and not reduced_motion else 0.0

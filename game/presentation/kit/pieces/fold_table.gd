@@ -1,15 +1,13 @@
 extends "res://presentation/kit/pieces/piece.gd"
-## World kit: a crossing's deck that is a picnic table folded up flat against the higher floor's side (the "picnic_table"
-## deck style, kit/pancake_race.gd). Opening, it drops onto its two struts with a clap and settles; shut, it folds back up.
+## World kit: a crossing's deck that is a table folded up flat against the higher floor's side (a space set's "fold",
+## content/space/sets.gd). Opening, it drops onto its two struts with a clap and settles; shut, it folds back up.
 ## The world drives it as it does a pulled deck (light_world.gd _present_crossings, kit/pieces/taut_bridge.gd): it only
 ## shows the snapshot, and an immediate call snaps.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Models = preload("res://presentation/kit/models.gd")
-const PancakeRace = preload("res://presentation/kit/pancake_race.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
 const SECONDS := 0.45
-## The model's table: along its hinge and out from it (m), and where its struts stand on the cliff, down and out from the hinge.
-const SIZE := Vector2(1.2, 1.0)
-const FOOT := Vector2(-0.62, 0.01)
 ## How far the struts swing out from the cliff (radians).
 const STRUT := 1.0
 ## The overshoot it settles from (a share of the way).
@@ -38,15 +36,17 @@ static func hung_from(crossing: Dictionary, islands: Array) -> Array:
 			if int(r[2]) == int(f[0]): return [island, Vector3.LEFT]
 	return []
 
-## The table in `pulled` (the crossing's deck node), hinged at `hinge` (its hinge's middle, deck-local m), pointing `out`,
+## The table of set kind `kind` in `pulled` (the crossing's deck node), hinged at `hinge` (its hinge's middle, deck-local m), pointing `out`,
 ## `size` m along the hinge and out from it. `across_x`, `low` and `high` are the crossing's own run, as a pulled deck's.
-static func build(pulled: Node3D, hinge: Vector3, out: Vector3, size: Vector2, across_x: bool, low: float, high: float) -> RefCounted:
+static func build(kind: String, pulled: Node3D, hinge: Vector3, out: Vector3, size: Vector2, across_x: bool, low: float, high: float) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/fold_table.gd").new()
-	piece._make(pulled, hinge, out, size, across_x, low, high)
+	piece._make(kind, pulled, hinge, out, size, across_x, low, high)
 	return piece
 
-func _make(pulled: Node3D, hinge: Vector3, out: Vector3, size: Vector2, across_x: bool, low: float, high: float) -> void:
-	style = "picnic_table"
+func _make(kind: String, pulled: Node3D, hinge: Vector3, out: Vector3, size: Vector2, across_x: bool, low: float, high: float) -> void:
+	style = kind
+	var own := Sets.of(kind)
+	var fold: Dictionary = Sets.row(kind).fold
 	deck = pulled
 	root = pulled
 	roots.append(pulled)
@@ -56,15 +56,16 @@ func _make(pulled: Node3D, hinge: Vector3, out: Vector3, size: Vector2, across_x
 	var frame := Node3D.new()
 	frame.name = "FoldTable"
 	frame.position = hinge
-	frame.basis = Basis(Vector3.UP, atan2(out.x, out.z)) * Basis.from_scale(Vector3(size.x / SIZE.x, 1.0, size.y / SIZE.y))
+	frame.basis = Basis(Vector3.UP, atan2(out.x, out.z)) * Basis.from_scale(Vector3(size.x / float(fold.size[0]), 1.0, size.y / float(fold.size[1])))
 	pulled.add_child(frame)
 	_table = Node3D.new()
 	frame.add_child(_table)
-	Models.moving(PancakeRace.MODEL, "picnic_table", PancakeRace.COLORS, _table).position.z += SIZE.y * 0.5
+	SpaceSet.build(_table, {"kind": kind, "whole": true}, 1.0, true)
+	(_table.get_child(0) as Node3D).position.z += float(fold.size[1]) * 0.5
 	_strut = Node3D.new()
-	_strut.position = Vector3(0, FOOT.x, FOOT.y)
+	_strut.position = Vector3(0, float(fold.foot[0]), float(fold.foot[1]))
 	frame.add_child(_strut)
-	Models.moving(PancakeRace.MODEL, "picnic_strut", PancakeRace.COLORS, _strut)
+	Models.moving(own.MODEL, str(fold.strut), own.COLORS, _strut)
 	ContactShadows.mark(pulled, true)
 	_pose()
 

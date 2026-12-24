@@ -6,7 +6,7 @@ type="PackedScene"
 
 [deps]
 
-source_file="res://assets/models/pancake_race.glb"
+source_file="res://assets/models/space/08/race.glb"
 
 [params]
 

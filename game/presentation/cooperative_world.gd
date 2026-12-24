@@ -15,6 +15,7 @@ const LeverPiece = preload("res://presentation/kit/pieces/lever.gd")
 const SelectorPiece = preload("res://presentation/kit/pieces/selector.gd")
 ## The pulley post by a missing crossing, in its style (_hang_pulleys).
 const PulleyPiece = preload("res://presentation/kit/pieces/pulley.gd")
+const Sets = preload("res://content/space/sets.gd")
 const FoldTable = preload("res://presentation/kit/pieces/fold_table.gd")
 ## The new pieces' looks (rules 20): decks, platforms, ladders and fog.
 const NewPieces = preload("res://presentation/kit/new_pieces.gd")
@@ -603,11 +604,12 @@ func _stepping_stones() -> Array:
 ## the path behind the falls and a platform's stops show their own cause.
 func _pulls_deck(definition: Dictionary) -> bool:
 	var style: String = new_pieces.deck_style(str(definition.id)) if new_pieces != null else "plank"
-	return style in ["plank", "rope", "plank_walk", "picnic_table"]
+	return style in ["plank", "rope", "plank_walk"] or Sets.fits("deck", style)
 
-## A picnic table folds down off the higher floor it hangs on (kit/pieces/fold_table.gd).
+## A set's table folds down off the higher floor it hangs on (kit/pieces/fold_table.gd).
 func _crossing_piece(definition: Dictionary, across_x: bool, low: float, high: float) -> RefCounted:
-	if new_pieces == null or new_pieces.deck_style(str(definition.id)) != "picnic_table": return super._crossing_piece(definition, across_x, low, high)
+	var style: String = new_pieces.deck_style(str(definition.id)) if new_pieces != null else ""
+	if not Sets.fits("deck", style): return super._crossing_piece(definition, across_x, low, high)
 	var hung: Array = FoldTable.hung_from(definition, chapter_definition.get("islands", []))
 	if hung.is_empty(): return super._crossing_piece(definition, across_x, low, high)
 	var out: Vector3 = hung[1]
@@ -618,7 +620,7 @@ func _crossing_piece(definition: Dictionary, across_x: bool, low: float, high: f
 	var face := float(cliff[side + 2] if out.x + out.z > 0.0 else cliff[side])
 	var reach := absf(float(lies[side + 2] if out.x + out.z > 0.0 else lies[side]) - face)
 	var hinge := point([(lies[0] + lies[2]) * 0.5 if side == 1 else face, face if side == 1 else (lies[1] + lies[3]) * 0.5]) - point([(lies[0] + lies[2]) * 0.5, (lies[1] + lies[3]) * 0.5])
-	return FoldTable.build(_deck, hinge, out, Vector2(float(lies[3 - side] - lies[1 - side]), reach) / 100.0, across_x, low, high)
+	return FoldTable.build(style, _deck, hinge, out, Vector2(float(lies[3 - side] - lies[1 - side]), reach) / 100.0, across_x, low, high)
 
 ## A new piece lays its own deck (kit/new_pieces.gd); every other crossing
 ## keeps the Lighthouse planks.

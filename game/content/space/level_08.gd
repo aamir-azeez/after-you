@@ -12,7 +12,7 @@ extends RefCounted
 ## The shoulder is 176 up: off a friend's head, or by the picnic table its lever lets down for the second pip.
 ## Far off, the pancake somebody tossed on Tuesday still turns in the sky, a little nearer each stage.
 const Kit = preload("res://content/space/kit.gd")
-const PancakeRace = preload("res://presentation/kit/pancake_race.gd")
+const Race = preload("res://content/space/set_08.gd")
 const TITLE := "It Hasn't Come Down Yet"
 const SUMMARY := "Somebody tossed a pancake on Tuesday. The race starts anyway."
 const COMPLETION := "It came down."
@@ -20,8 +20,8 @@ const STAGES := {
 	"catch": {"title": "Flip and Run", "hint_a": "Nobody jumps with a pancake. Throw it, then run after it.", "hint_b": "The long throw is too fast to chase. Put a friend in the pan."},
 	"over-her-back": {"title": "Over the Hill", "hint_a": "Your friend's head is a good first step.", "hint_b": "Be in the pan before the pancake is."},
 }
-const PIECES := {"egg": "pancake", "found": "griddle", "wing-goal-pedestal": "plate_table", "nest-goal-pedestal": "plate_table",
-	"bank-ring": "sprung_pan", "shoulder-ring": "sprung_pan", "step": "picnic_table"}
+const PIECES := {"egg": "08_pancake", "found": "08_griddle", "wing-goal-pedestal": "08_plate", "nest-goal-pedestal": "08_plate",
+	"bank-ring": "08_pan", "shoulder-ring": "08_pan", "step": "08_table"}
 const BOOSTS := ["shoulder"]
 const FRIEND := ["far-throw", "over-throw"]
 const BANK := 50
@@ -92,53 +92,53 @@ const ROUTE := {
 
 ## The crowd along the ropes, the lane and what is left lying about: [kind, x, z, turn, size, and what else].
 const PROPS := {
-	"moss": [["start_line", 430, 230, 90, 1.0], ["chalk_dash", 505, 128, 0, 1.0], ["chalk_dash", 580, 132, 4, 1.0], ["chalk_dash", 505, 334, -3, 1.0], ["chalk_dash", 580, 330, 2, 1.0], ["chalk_dash", 200, 262, 0, 1.0], ["chalk_dash", 290, 258, 3, 1.0],
-		["race_snail", 86, 72, -62, 1.0], ["race_snail", 176, 66, -92, 1.15, {"color": "7fb0c9"}], ["race_snail", 262, 70, -115, 0.9, {"color": "e3b04f"}],
-		["moon_tree", 42, 190, 0, 0.95], ["flour_sack", 60, 330, 20, 1.0], ["flour_sack", 122, 380, -25, 0.8], ["syrup_jug", 52, 400, 150, 0.9], ["pancake_stack", 560, 48, 0, 1.0],
-		["race_pole", 604, 90, 0, 1.0], ["race_pole", 604, 420, 0, 1.0, {"color": "6f9fd0"}], ["butter_pat", 410, 96, 20, 1.0], ["butter_pat", 392, 398, -30, 1.1], ["butter_pat", 478, 372, 15, 0.8],
-		["star_flowers", 300, 408, 0, 1.0], ["star_flowers", 470, 60, 0, 0.9], ["tuft", 220, 400, 0, 1.0], ["tuft", 540, 400, 0, 1.0], ["shrooms", 226, 180, 0, 0.7]],
-	"bank": [["race_pole", 872, 6, 0, 1.0], ["race_pole", 1246, 404, 0, 1.0, {"color": "e3b04f"}], ["race_snail", 1188, 372, 118, 1.0, {"color": "7fae6a"}], ["race_snail", 1112, 392, 92, 0.9], ["pancake_stack", 1212, 268, 30, 0.85],
-		["butter_pat", 990, 118, -20, 1.0], ["butter_pat", 1130, 318, 40, 0.9], ["chalk_dash", 955, 262, -8, 1.0], ["chalk_dash", 960, 150, 6, 1.0], ["chalk_dash", 1185, 110, 0, 1.0],
+	"moss": [["08_start", 430, 230, 90, 1.0], ["08_dash", 505, 128, 0, 1.0], ["08_dash", 580, 132, 4, 1.0], ["08_dash", 505, 334, -3, 1.0], ["08_dash", 580, 330, 2, 1.0], ["08_dash", 200, 262, 0, 1.0], ["08_dash", 290, 258, 3, 1.0],
+		["08_snail", 86, 72, -62, 1.0], ["08_snail", 176, 66, -92, 1.15, {"color": "7fb0c9"}], ["08_snail", 262, 70, -115, 0.9, {"color": "e3b04f"}],
+		["moon_tree", 42, 190, 0, 0.95], ["08_flour", 60, 330, 20, 1.0], ["08_flour", 122, 380, -25, 0.8], ["08_jug", 52, 400, 150, 0.9], ["08_stack", 560, 48, 0, 1.0],
+		["08_flag", 604, 90, 0, 1.0], ["08_flag", 604, 420, 0, 1.0, {"color": "6f9fd0"}], ["08_butter", 410, 96, 20, 1.0], ["08_butter", 392, 398, -30, 1.1], ["08_butter", 478, 372, 15, 0.8],
+		["star_flowers", 250, 416, 0, 1.0], ["star_flowers", 470, 60, 0, 0.9], ["tuft", 220, 400, 0, 1.0], ["tuft", 540, 400, 0, 1.0], ["shrooms", 336, 398, 0, 0.7]],
+	"bank": [["08_flag", 872, 6, 0, 1.0], ["08_flag", 1246, 404, 0, 1.0, {"color": "e3b04f"}], ["08_snail", 1188, 372, 118, 1.0, {"color": "7fae6a"}], ["08_snail", 1112, 392, 92, 0.9], ["08_stack", 1212, 268, 30, 0.85],
+		["08_butter", 990, 118, -20, 1.0], ["08_butter", 1130, 318, 40, 0.9], ["08_dash", 955, 262, -8, 1.0], ["08_dash", 960, 150, 6, 1.0], ["08_dash", 1185, 110, 0, 1.0],
 		["moss_puff", 1020, 14, 0, 0.8], ["star_flowers", 1140, 8, 0, 1.0], ["star_flowers", 890, 300, 0, 0.8], ["tuft", 1040, 400, 0, 1.0], ["tuft", 1232, 180, 0, 0.9]],
-	"wing": [["race_snail", 1560, -236, -70, 1.0], ["race_snail", 1652, -244, -92, 1.15, {"color": "7fb0c9"}], ["race_snail", 1744, -236, -112, 0.95, {"color": "7fae6a"}], ["moon_tree", 1500, -190, 0, 1.0, {"variant": 1}],
-		["race_pole", 1474, 186, 0, 1.0], ["race_pole", 2146, 186, 0, 1.0, {"color": "6f9fd0"}], ["pancake_stack", 1600, 128, 0, 1.1], ["flour_sack", 1690, 162, 30, 0.9], ["syrup_jug", 1512, 92, 160, 1.0],
-		["butter_pat", 1660, -60, 15, 1.0], ["butter_pat", 1890, -220, -25, 1.0], ["butter_pat", 1780, 128, 50, 0.9], ["chalk_dash", 1560, -112, 0, 1.0], ["chalk_dash", 1650, -118, 3, 1.0], ["chalk_dash", 1560, 24, 0, 1.0], ["chalk_dash", 1650, 28, -4, 1.0],
-		["star_flowers", 1960, -272, 0, 1.0], ["star_flowers", 1820, 176, 0, 0.9], ["tuft", 1720, -160, 0, 1.0], ["tuft", 2060, 170, 0, 1.0], ["shrooms", 2110, -270, 0, 0.8]],
-	"shoulder": [["race_snail", 2232, -282, -80, 1.0, {"color": "e3b04f"}], ["race_snail", 2336, -288, -96, 1.1], ["moon_tree", 2560, -290, 0, 0.9], ["race_pole", 2586, 44, 0, 1.0], ["race_pole", 2172, -190, 0, 0.9, {"color": "6f9fd0"}],
-		["butter_pat", 2486, -70, 20, 1.0], ["butter_pat", 2440, -236, -40, 0.9], ["chalk_dash", 2470, -120, 0, 1.0], ["star_flowers", 2500, 30, 0, 0.9], ["tuft", 2580, -60, 0, 1.0]],
-	"back": [["race_snail", 2836, -372, -80, 0.95, {"color": "7fb0c9"}], ["race_snail", 2930, -380, -98, 1.1, {"color": "7fae6a"}], ["race_pole", 3044, -404, 0, 1.0], ["pancake_stack", 3016, -300, 0, 0.8], ["butter_pat", 2900, -262, 25, 1.0],
-		["chalk_dash", 2880, -160, 0, 1.0], ["chalk_dash", 2970, -164, 3, 1.0], ["star_flowers", 2776, -290, 0, 0.9]],
-	"tail": [["race_snail", 3552, -244, -72, 1.0], ["race_snail", 3642, -236, -94, 1.2, {"color": "e3b04f"}], ["race_snail", 3734, -222, -116, 0.95, {"color": "7fb0c9"}], ["race_pole", 3256, 184, 0, 1.0], ["race_pole", 3786, 184, 0, 1.0, {"color": "e3b04f"}],
-		["pancake_stack", 3700, -110, 0, 1.4], ["pancake_stack", 3300, 110, 20, 0.9], ["syrup_jug", 3764, -30, 200, 1.0], ["flour_sack", 3560, 168, 0, 0.9], ["butter_pat", 3560, -20, 15, 1.0], ["butter_pat", 3600, 90, -30, 1.0],
-		["chalk_dash", 3300, -44, 60, 1.0], ["start_line", 3570, -120, 90, 0.8], ["star_flowers", 3300, -262, 0, 1.0], ["star_flowers", 3420, 170, 0, 1.0], ["tuft", 3640, 170, 0, 1.0]],
+	"wing": [["08_snail", 1560, -236, -70, 1.0], ["08_snail", 1652, -244, -92, 1.15, {"color": "7fb0c9"}], ["08_snail", 1744, -236, -112, 0.95, {"color": "7fae6a"}], ["moon_tree", 1500, -190, 0, 1.0, {"variant": 1}],
+		["08_flag", 1474, 186, 0, 1.0], ["08_flag", 2146, 186, 0, 1.0, {"color": "6f9fd0"}], ["08_stack", 1600, 128, 0, 1.1], ["08_flour", 1690, 162, 30, 0.9], ["08_jug", 1512, 92, 160, 1.0],
+		["08_butter", 1660, -60, 15, 1.0], ["08_butter", 1890, -220, -25, 1.0], ["08_butter", 1780, 128, 50, 0.9], ["08_dash", 1560, -112, 0, 1.0], ["08_dash", 1650, -118, 3, 1.0], ["08_dash", 1560, 24, 0, 1.0], ["08_dash", 1650, 28, -4, 1.0],
+		["star_flowers", 1960, -272, 0, 1.0], ["star_flowers", 1820, 176, 0, 0.9], ["tuft", 1720, -160, 0, 1.0], ["tuft", 2060, 170, 0, 1.0], ["shrooms", 1886, -268, 0, 0.8]],
+	"shoulder": [["08_snail", 2232, -282, -80, 1.0, {"color": "e3b04f"}], ["08_snail", 2336, -288, -96, 1.1], ["moon_tree", 2560, -290, 0, 0.9], ["08_flag", 2586, 44, 0, 1.0], ["08_flag", 2172, -190, 0, 0.9, {"color": "6f9fd0"}],
+		["08_butter", 2486, -70, 20, 1.0], ["08_butter", 2440, -236, -40, 0.9], ["08_dash", 2470, -120, 0, 1.0], ["star_flowers", 2500, 30, 0, 0.9], ["tuft", 2580, -60, 0, 1.0]],
+	"back": [["08_snail", 2836, -372, -80, 0.95, {"color": "7fb0c9"}], ["08_snail", 2930, -380, -98, 1.1, {"color": "7fae6a"}], ["08_flag", 3044, -404, 0, 1.0], ["08_stack", 3016, -300, 0, 0.8], ["08_butter", 2900, -262, 25, 1.0],
+		["08_dash", 2880, -160, 0, 1.0], ["08_dash", 2970, -164, 3, 1.0], ["star_flowers", 2776, -290, 0, 0.9]],
+	"tail": [["08_snail", 3552, -244, -72, 1.0], ["08_snail", 3642, -236, -94, 1.2, {"color": "e3b04f"}], ["08_snail", 3734, -222, -116, 0.95, {"color": "7fb0c9"}], ["08_flag", 3256, 184, 0, 1.0], ["08_flag", 3786, 184, 0, 1.0, {"color": "e3b04f"}],
+		["08_stack", 3700, -110, 0, 1.4], ["08_stack", 3300, 110, 20, 0.9], ["08_jug", 3764, -30, 200, 1.0], ["08_flour", 3560, 168, 0, 0.9], ["08_butter", 3560, -20, 15, 1.0], ["08_butter", 3600, 90, -30, 1.0],
+		["08_dash", 3300, -44, 60, 1.0], ["08_start", 3570, -120, 90, 0.8], ["star_flowers", 3300, -262, 0, 1.0], ["star_flowers", 3420, 170, 0, 1.0], ["tuft", 3640, 170, 0, 1.0]],
 }
-## The ropes the crowd stands behind, along each hill's far edge: [from x, to x, z].
-const ROPES := {"moss": [30, 330, 24], "wing": [1500, 1800, -284], "shoulder": [2180, 2480, -324], "back": [2780, 2980, -408], "tail": [3480, 3780, -284]}
+## The ropes the crowd stands behind, along each hill's far edge: [its middle x, z].
+const ROPES := {"moss": [182, 22], "wing": [1650, -284], "shoulder": [2330, -324], "tail": [3630, -284]}
 ## Still on lap one.
 const TORTOISE := {"catch": ["moss", 340, 330], "over-her-back": ["wing", 1580, 60]}
 
 static func _props(stage: String) -> Array:
 	var found: Array = []
-	if stage != "*": return [{"kind": "race_tortoise", "surface": TORTOISE[stage][0], "at": [TORTOISE[stage][1], TORTOISE[stage][2]]}]
+	if stage != "*": return [{"kind": "08_tortoise", "surface": TORTOISE[stage][0], "at": [TORTOISE[stage][1], TORTOISE[stage][2]]}]
 	for surface: String in PROPS:
 		for row: Array in PROPS[surface]:
 			var spec := {"kind": row[0], "surface": surface, "at": [row[1], row[2]], "rot": row[3], "size": row[4]}
 			if row.size() > 5: spec.merge(row[5])
 			found.append(spec)
-	for surface: String in ROPES: found.append({"kind": "race_rope", "surface": surface, "from": [ROPES[surface][0], ROPES[surface][2]], "to": [ROPES[surface][1], ROPES[surface][2]]})
+	for surface: String in ROPES: found.append({"kind": "08_rope", "surface": surface, "at": ROPES[surface]})
 	return found
 
 static var DATA := Kit.dressing({
-	"goal": "finish_banner", "look": "moon_dawn", "ground": {"*": "moon_moss"},
-	"far": {"leave_out": ["moon_crater", "far_balloon"], "landmark": {"model": PancakeRace.MODEL, "parts": ["pancake"], "colors": {"batter": "f6dda6", "golden": "dc9a45", "brown": "b9702c"},
+	"goal": "08_finish", "look": "moon_dawn", "ground": {"*": "moon_moss"},
+	"far": {"leave_out": ["moon_crater"], "landmark": {"model": Race.MODEL, "parts": ["pancake"], "colors": {"batter": "f6dda6", "golden": "dc9a45", "brown": "b9702c"},
 		"at": [0.52, 0.2], "size": 0.2, "haze": 0.2, "tilt": [62, 0, 14], "spin": 7.0, "stages": {"over-her-back": {"parts": ["pancake_bitten"], "at": [0.46, 0.2], "size": 0.34, "haze": 0.08}}}},
 	"space": {"drift": [
 		{"props": [{"kind": "cloud", "at": [0, 0], "size": 2.2}], "at": [7.4, -1.6, 1.0], "turn": 0.0, "bob": 0.1},
 		{"props": [{"kind": "cloud", "at": [0, 0], "size": 1.8}], "at": [13.6, -0.9, 0.6], "turn": 0.0, "bob": 0.12},
 		{"props": [{"kind": "cloud", "at": [0, 0], "size": 2.0}], "at": [26.8, 1.4, -1.0], "turn": 0.0, "bob": 0.1},
 		{"props": [{"kind": "cloud", "at": [0, 0], "size": 1.9}], "at": [31.5, 1.2, -1.2], "turn": 0.0, "bob": 0.12},
-		{"props": [{"kind": "float_rock", "at": [0, 0], "size": 1.3}, {"kind": "race_pole", "at": [0, 0], "size": 0.7}], "at": [7.3, 1.7, -2.6], "bob": 0.12},
-		{"props": [{"kind": "float_rock", "at": [0, 0], "size": 1.2}, {"kind": "race_snail", "at": [0, 0], "size": 0.8}], "at": [26.7, 4.6, -4.6], "bob": 0.12, "turn": 0.02},
+		{"props": [{"kind": "float_rock", "at": [0, 0], "size": 1.3}, {"kind": "08_flag", "at": [0, 0], "size": 0.7}], "at": [7.3, 1.7, -2.6], "bob": 0.12},
+		{"props": [{"kind": "float_rock", "at": [0, 0], "size": 1.2}, {"kind": "08_snail", "at": [0, 0], "size": 0.8}], "at": [26.7, 4.6, -4.6], "bob": 0.12, "turn": 0.02},
 	]},
 	"props": {"*": _props("*"), "catch": _props("catch"), "over-her-back": _props("over-her-back")},
 })

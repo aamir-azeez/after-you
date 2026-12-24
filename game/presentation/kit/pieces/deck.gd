@@ -23,7 +23,7 @@ extends RefCounted
 ##       with a mossy lip, laid while the water gate holds the falls back;
 ##       while the falls run, their water pours over it off a rock lip
 ##       (kit/pieces/falls_curtain.gd), so the closed path shows why.
-##   "picnic_table": a table folded up on a higher floor's side, let down as the crossing
+##   a space set's "fold" (content/space/sets.gd): a table folded up on a higher floor's side, let down as the crossing
 ##       opens. The whole of it is kit/pieces/fold_table.gd, so nothing is laid here.
 ##   "stones": sinking stones (sinking_stones). Flat stones, each its own
 ##       shape (kit/hop_row.gd), laid across the gap a small hop apart with water between them. Under
@@ -38,7 +38,7 @@ const Ladder = preload("res://presentation/kit/pieces/ladder.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const RopeRig = preload("res://presentation/kit/pieces/rope_rig.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
-const STYLES := ["rope", "plank_walk", "stones", "falls_path", "ladder", "picnic_table"]
+const STYLES := ["rope", "plank_walk", "stones", "falls_path", "ladder"]
 ## The styles that hang between two end posts (rope_ends()).
 const ROPED := ["rope", "plank_walk"]
 ## The "plank_walk" boards: pale, about a quarter metre along the walk, as wide as the crossing (a pip stands on them to the edge).

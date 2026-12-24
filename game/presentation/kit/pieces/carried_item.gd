@@ -14,7 +14,6 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       socket.gd winch()) it stands with its stub in the socket (fit()).
 ##   "lens": the Lighthouse's portable lens: a sea-glass disc in a brass ring
 ##       with three notches (light_world.gd's lens), standing on its edge.
-##   "pancake": a pancake as wide as a pip (kit/pancake_race.gd), flat in both hands.
 ##
 ## The world shows each snapshot's item state (journey_world _present_items):
 ## over a spirit's head (carry: held the one way a seed or a lens is, its
@@ -33,10 +32,11 @@ extends "res://presentation/kit/pieces/piece.gd"
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
-const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens", "pancake"]
-const PancakeRace = preload("res://presentation/kit/pancake_race.gd")
+const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens"]
 const HANDLE := "res://assets/models/winch_handle.glb"
 ## The handle lying on its side: turned onto its grip's flat, its 5 cm iron
 ## half over the floor, the middle of its length over its spot.
@@ -51,14 +51,20 @@ const LENS_RING := Color("d5b876")
 ## depth (z), or a disc's radius. A spot wanting that item outlines it
 ## (socket.gd outline); a style missing here has no outline. The lens stands on its edge facing the camera:
 ## its footprint is its ring's width and a thin depth.
-const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72), "lens": Vector2(0.41, 0.05), "pancake": Vector2(0.62, 0.62)}
+const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72), "lens": Vector2(0.41, 0.05)}
+## The same for any style, a space set's item included (its row's "foot"); null for a style with none.
+static func footprint(item_style: String) -> Variant:
+	if FOOTPRINTS.has(item_style): return FOOTPRINTS[item_style]
+	var foot: Array = Sets.row(item_style).get("item", {}).get("foot", [])
+	return Vector2(foot[0], foot[1]) if foot.size() == 2 else null
+
 ## How an item's icon is turned on a goal's sign (goal_needs.gd), whose face the
 ## camera looks straight down on: `tilt` stands the item up toward the viewer
 ## (degrees; 0 lies it flat, 90 shows its front square on; the sign already faces the camera, so a flat item wants little and a standing one a lot), `yaw` turns it about
 ## its own up first. A style missing here gets ICON_VIEW_DEFAULT, a three-quarter
 ## view; a flat piece that reads edge-on (a lens, a disc, a plate) names its own.
 const ICON_VIEW_DEFAULT := {"tilt": 20.0, "yaw": -20.0}
-const ICON_VIEW := {"lens": {"tilt": 68.0, "yaw": -20.0}, "pancake": {"tilt": 55.0, "yaw": 0.0}}
+const ICON_VIEW := {"lens": {"tilt": 68.0, "yaw": -20.0}}
 ## What a float of a style with no footprint of its own covers on the water (m).
 const DEFAULT_HULL := Vector2(0.3, 0.3)
 ## How long a pick-up or a set-down takes between the ground and the head (s).
@@ -108,7 +114,7 @@ static func icon_basis(item_style: String) -> Basis:
 ## An item in `item_style` under `parent`, at `at` until the first present.
 static func build(item_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/carried_item.gd").new()
-	piece._make(item_style if item_style in STYLES else "parcel", at, parent, options)
+	piece._make(item_style if item_style in STYLES or Sets.fits("carried_item", item_style) else "parcel", at, parent, options)
 	return piece
 
 func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary) -> void:
@@ -120,11 +126,11 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 	_rest_at = at
 	_place = at
 	match item_style:
+		_ when Sets.fits("carried_item", item_style): SpaceSet.build(root, {"kind": item_style, "whole": true}, 1.0, true)
 		"pipsport":
 			Parts.box(Vector3(0.16, 0.035, 0.22), NAVY, Vector3(0, 0.02, 0), root)
 			Parts.box(Vector3(0.012, 0.047, 0.232), NAVY.lightened(0.25), Vector3(-0.078, 0.02, 0), root)
 			Parts.disc(0.035, 0.008, Parts.GOLD, Vector3(0.01, 0.045, -0.02), root)
-		"pancake": Models.moving(PancakeRace.MODEL, "pancake", PancakeRace.COLORS, root)
 		"seed":
 			SeedVisual.create(SEED_RADIUS, SEED_GOLD, Vector3(0, SEED_RADIUS, 0), root)
 		"winch_handle":

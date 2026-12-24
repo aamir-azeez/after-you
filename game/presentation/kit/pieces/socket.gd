@@ -106,10 +106,9 @@ const WINCH_REACH := 0.38
 const WINCH_COLORS := {"stone": Color("9a8d76"), "wood": Parts.TIMBER, "wood_dark": Color("5f4a38"), "rope": Parts.ROPE_PALE, "metal": Parts.IRON}
 ## How high an item resting at a spot of each "item_spot" style sits (metres).
 const REST := {"pedestal": PEDESTAL_TOP, "planter": PLANTER + 0.02, "nest": NEST_REST, "winch": WINCH_AXLE, "cradle": CRADLE_TOP, "desk": DESK_TOP,
-	"keep_cradle": 0.30, "pad": 0.06, "griddle": 0.03, "plate_table": 0.41}
-const PancakeRace = preload("res://presentation/kit/pancake_race.gd")
-## The stands of the pancake race: their parts, and how far each reaches from its spot (m).
-const RACE_STANDS := {"griddle": [["griddle", "griddle_light"], 0.64], "plate_table": [["plate_table"], 0.33]}
+	"keep_cradle": 0.30, "pad": 0.06}
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
 ## The Lighthouse keep's lens cradle (models/lighthouse_stands.py): its stand and cradle ring part, and how far it
 ## reaches from the spot (m). The ring is the node the world lights while a lens rests there ("CradleRing").
 const HOLDER_MODEL := "res://assets/models/lighthouse_stands.glb"
@@ -227,10 +226,10 @@ static func item_spot(style: String, root: Node3D, spot: Dictionary, item_style:
 		"cradle": cradle(root, float(spot.get("radius_cm", 30)) / 100.0, Parts.CREAM)
 		"desk": desk(root, spot)
 		"keep_cradle": holder(root, style)
-		"griddle", "plate_table":
-			for part: String in RACE_STANDS[style][0]: Models.still(PancakeRace.MODEL, part, PancakeRace.COLORS, root)
+		_ when Sets.fits("item_spot", style):
 			ContactShadows.mark(root)
-	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.FOOTPRINTS.has(item_style) and style != "none" else null
+			SpaceSet.build(root, {"kind": style}, 1.0, true)
+	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.footprint(item_style) != null and style != "none" else null
 
 ## The reach of a solid spot (m): its circle, a pip's body and its reach.
 static func reach(spot: Dictionary) -> float:
@@ -249,7 +248,7 @@ static func desk(root: Node3D, spot: Dictionary) -> void:
 ## the colour its spot's `style` shows best on. Returns its node, which the
 ## world hides while the item rests there and pulses (pulse()) while it is missing.
 static func outline(root: Node3D, item_style: String, lift: float, style: String = "") -> Node3D:
-	var size: Vector2 = CarriedItemKit.FOOTPRINTS[item_style] + Vector2.ONE * OUTLINE_GROW
+	var size: Vector2 = CarriedItemKit.footprint(item_style) + Vector2.ONE * OUTLINE_GROW
 	var corners := PackedVector2Array([Vector2(-size.x, -size.y) * 0.5, Vector2(size.x, -size.y) * 0.5, Vector2(size.x, size.y) * 0.5, Vector2(-size.x, size.y) * 0.5])
 	return _dotted(root, corners, Vector3(0, lift + 0.008, 0), style in OUTLINE_LIGHT_STYLES)
 
@@ -353,7 +352,7 @@ static func drawn_radius(style: String, spot: Dictionary) -> float:
 		"winch": return WINCH_REACH
 		"cradle": return maxf(CRADLE_DRUM, radius + 0.025)
 		"keep_cradle": return float(HOLDERS[style][2])
-		"griddle", "plate_table": return float(RACE_STANDS[style][1])
+		_ when Sets.fits("item_spot", style): return float(Sets.row(style).stand.reach)
 		"desk": return (float(int(Solid.of(spot).get("radius_cm", 0)) + Solid.BODY_CM) / 100.0 + reach(spot)) * 0.5 + RING_TUBE
 	return 0.0
 
@@ -363,7 +362,7 @@ static func landing_radius(radius: float = LANDING) -> float:
 
 ## How high an item resting at a spot of `style` sits over its floor (metres).
 static func rest_height(style: String) -> float:
-	return float(REST.get(style, 0.0))
+	return float(REST[style]) if REST.has(style) else float(Sets.row(style).get("stand", {}).get("rest", 0.0))
 
 ## The landing mark under `root` (the node the world moves to each landing),
 ## its ring `radius` across (a thrown item's landing spot's own radius).
