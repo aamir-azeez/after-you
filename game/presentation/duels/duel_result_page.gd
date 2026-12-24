@@ -51,9 +51,8 @@ var person_add: Callable
 var person_view: Callable
 ## A tapped pip: `view_player`(index, slot) opens that player's overview, your own too (duels_flow.gd _view_seat).
 var view_player: Callable
-## This duel's level on the leaderboard, over this page (duels_flow.gd); returns the opened board or null.
+## This duel's level on the leaderboard, over this page (duels_flow.gd).
 var view_board: Callable
-var _board_page: Node
 ## The XP row (presentation/xp_line.gd) for this duel's `pay.xp` ({gain, total, level}, when the server's receipt carries it):
 ## `xp_scope` {server, owner} reads the level rules; `xp_motion` {reduced, on_level} plays its beat on the first showing only.
 var xp_scope: Dictionary = {}
@@ -79,12 +78,7 @@ func header_action() -> Control:
 	return button
 
 func _open_board() -> void:
-	var page: Node = view_board.call(_picture_key()) if view_board.is_valid() else null
-	if page != null: _board_page = page
-
-func go_back() -> void:
-	if is_instance_valid(_board_page) and not _board_page.is_queued_for_deletion(): _board_page.go_back()
-	else: super()
+	if view_board.is_valid(): view_board.call(_picture_key())
 
 func backdrop() -> Control:
 	_backdrop = Backdrop.new()

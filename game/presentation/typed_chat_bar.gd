@@ -6,6 +6,7 @@ extends Control
 ## Signals: `line_picked(args)` a quick chip, `more_pressed` the "..." chip (the full list), `typed(text)` a typed message to
 ## send, `closed`.
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ChatBubble = preload("res://presentation/chat_bubble.gd")
 const ChatLines = preload("res://core/physical/chat_lines.gd")
 const ControlTheme = preload("res://presentation/control_theme.gd")
@@ -16,7 +17,6 @@ const CHAT_ICON = preload("res://assets/ui/chat.svg")
 const PANEL := Color("12302d")
 const EDGE := Color("2c5a52")
 const ICON := UiTokens.CREAM
-const MOVE_SECONDS := 0.16
 signal line_picked(args: Array)
 signal more_pressed
 signal typed(text: String)
@@ -34,6 +34,7 @@ var _open := false
 
 func _init() -> void:
 	name = "TypedChatBar"
+	BackLayers.add(self, close)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	visible = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -174,6 +175,7 @@ func _process(_delta: float) -> void:
 
 func _place() -> void:
 	var keyboard := keyboard_height()
+	field.fit_reply(size.x - _panel.get_theme_stylebox("panel").get_minimum_size().x)
 	_panel.size = Vector2(size.x, 0)
 	_panel.size = Vector2(size.x, _panel.get_combined_minimum_size().y)
 	_panel.position = Vector2(0, size.y - keyboard - _panel.size.y)

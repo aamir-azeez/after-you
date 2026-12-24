@@ -5,6 +5,9 @@ extends RefCounted
 ##
 ## Host contract (relay_preview.gd): the screen's room state, nodes and handlers, each read as host.<name>.
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const LevelMusic = preload("res://services/level_music.gd")
+const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
+const DownloadMusicButton = preload("res://presentation/kit/download_music_button.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const RoomReadyPanel = preload("res://presentation/room_ready_panel.gd")
@@ -176,7 +179,7 @@ func ordinary_card(title: String, hint: String) -> VBoxContainer:
 	host._frame_ready_world.call_deferred()
 	# The envelope sits on every room page (ready, waiting, finished), here once.
 	var envelope: Button = host.controls.letter_button(host.chapter_key, host._show_chapter_letter, host._letter_readable())
-	if envelope != null: host._room_ready_panel.add_letter(envelope)
+	host._room_ready_panel.add_foot(envelope, music_button())
 	add_typed_drawer()
 	return card
 
@@ -202,6 +205,22 @@ func add_typed_drawer() -> void:
 func add_chapter_letter(card: VBoxContainer) -> void:
 	var envelope: Button = host.controls.letter_button(host.chapter_key, host._show_chapter_letter, host._letter_readable())
 	if envelope != null: card.add_child(envelope)
+	var download := music_button()
+	if download != null: card.add_child(download)
+
+## "Download music" while this level's own music is not on the phone, else null. A lobby is
+## only ever open to a player who has the level, and a free level's music is in the app.
+func music_button() -> Button:
+	var tracks := LevelMusic.tracks(host.chapter_key)
+	if tracks.is_empty(): return null
+	var button := DownloadMusicButton.new(host.controls.LETTER_BUTTON_SIDE)
+	button.reduced_motion = bool(host.settings.get("reduced_motion", false))
+	button.ask = LevelMusicNotice.tapped
+	button.say = host._toast
+	button.follow(tracks)
+	if button.missing(): return button
+	button.free()
+	return null
 
 func _add_room_status_chip(card: VBoxContainer, fixed_text: String = "") -> PanelContainer:
 	# One pill for the room's status: fixed text when the room snapshot already

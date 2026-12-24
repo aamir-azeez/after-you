@@ -5,7 +5,9 @@ import { flags, type ServerVars } from "../flags";
  * is told `chat_version: 1`, and its create or join notes its seat as a reader. A room whose host and guest both did is
  * a chat room for good: it takes the "chat" record key and an end-of-turn line, and a read or turn reply that asked says
  * `chat_room: true` beside the room. Every other room refuses a recording with the key (422 chat_not_allowed), so a member
- * on an older app never meets a key it cannot read. The seats hold no player id. Same shape as packed-rooms.ts.
+ * on an older app never meets a key it cannot read. With the flag off a chat room says nothing of it and drops the
+ * end-of-turn line, but still takes a turn whose recording already holds the key. The seats hold no player id. Same shape
+ * as packed-rooms.ts.
  */
 export const CHAT_HEADER = "X-AfterYou-Chat";
 export const CHAT_TABLE = { name: "chat_readers", schema: "CREATE TABLE chat_readers (seat TEXT PRIMARY KEY CHECK(seat IN ('host','guest')))", columns: ["rowid", "seat"], maxRows: 2 } as const;

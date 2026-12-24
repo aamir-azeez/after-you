@@ -1,5 +1,6 @@
 extends Control
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const EdgeTeeter = preload("res://presentation/kit/edge_teeter.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -1059,6 +1060,9 @@ func set_exploring(on: bool) -> void:
 	_cancel_gesture()
 	_exploring = on
 	if on:
+		# The system Back leaves Explore like the Back button.
+		BackLayers.add(self, func() -> void:
+			if _is_active(): set_exploring(false))
 		_explore_return = {"position": actor.position, "zoom_target": zoom_target}
 		# Every Explore starts at the close follow; Home's own view is kept for Back.
 		_explore_view.reset_view()
@@ -1073,6 +1077,7 @@ func set_exploring(on: bool) -> void:
 		_explore_recheck = true
 		_explore_last = actor.position
 	else:
+		BackLayers.remove(self)
 		if is_instance_valid(_keepsake_layer): _keepsake_layer.end_explore()
 		for node: CanvasItem in _explore_hidden:
 			if is_instance_valid(node): node.visible = true
@@ -1194,9 +1199,6 @@ func _notification(what: int) -> void:
 		if is_instance_valid(_stick): _stick.release()
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
 		_foreground = true
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and _exploring and _is_active():
-		# The system Back leaves Explore like the Back button.
-		set_exploring(false)
 
 ## Plays the ability level-up moment due (services/ability_state.gd take_levelup: once per level reached, kept
 ## across restarts) on each Home pip that wears the pack, then keeps every moment running by `delta`.

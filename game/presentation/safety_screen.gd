@@ -1,5 +1,6 @@
 extends CanvasLayer
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 ## Explicit community rules and unblocking. Back stays available. Reporting is the shared pop-up (report_popup.gd).
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -31,6 +32,7 @@ func _init(service: RefCounted = null, on_closed: Callable = Callable(), rules_o
 	terms_only = rules_only
 
 func _ready() -> void:
+	BackLayers.add(self, close)
 	layer = 50
 	# Over the screen it was opened from: an ancestor canvas layer at 50 or more (Friends, the room hub) is a tie
 	# that tree order does not settle across parents, and the page would draw and take taps behind it.
@@ -278,4 +280,4 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		close()
 
 func _notification(what: int) -> void:
-	if what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST] and _alive and is_instance_valid(client): close()
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and _alive and is_instance_valid(client): close()

@@ -182,7 +182,7 @@ func _leaderboard_page(chapter_key: String) -> CanvasLayer:
 	board.player_id = str(host.api.player_id)
 	board.chapter_filter = func(key: String) -> bool: return not (host._paid_content_hidden() and bool(Registry.descriptor(key).get("premium", false)))
 	board.chapter_locked = _chapter_locked
-	board.view_player = func(key: String, row: Dictionary, slot: int) -> void: board.hold_page(show_board_player(board, key, row, slot))
+	board.view_player = func(key: String, row: Dictionary, slot: int) -> void: show_board_player(board, key, row, slot)
 	board.notice.connect(host.notification_flow.friends_notice)
 	return board
 
@@ -463,15 +463,17 @@ func can_report_seat(seat_report: Dictionary) -> bool:
 	return not seat_report.is_empty() and host.relay_session != null and host.relay_session.seat_report_supported()
 
 ## Report from any player's overview, whatever opened it (Friends, a duel result, a room, a board): the shared
-## report pop-up (report_popup.gd) opens over the overview, which stays up behind its dim and takes Back through
-## the page (hold_modal). Nothing opens without a live overview.
+## report pop-up (report_popup.gd) opens over the overview, which stays up behind its dim and and it holds the
+## page's own cards (hold_modal). Nothing opens without a live overview.
 func _report_friend(page: CanvasLayer, friend: String, seat_report: Dictionary = {}) -> void:
 	if is_instance_valid(_safety_page) and not _safety_page.is_queued_for_deletion(): return
 	if not is_instance_valid(page) or not page.is_inside_tree() or host.application_backgrounded: return
 	var target := {"name": page.shown_name(), "client": Safety.new(host.api, host._relay_identity)}
 	if seat_report.is_empty(): target["friend"] = friend
 	else: target["seat"] = seat_report
-	_safety_page = ReportPopup.open(page, target, host._toast)
+	_safety_page = ReportPopup.open(page, target, func(line: String) -> void:
+		if is_instance_valid(page): page.refresh_name()
+		host._toast(line))
 	page.hold_modal(_safety_page.modal)
 
 ## A leaderboard run's replay in the shared replay viewer, full screen as Replays

@@ -5,6 +5,7 @@ extends SceneTree
 ## tiers, their timing, Reduce motion, the gold spread on first place, one 3D
 ## view made once), and the board screen's restyled states and the board and
 ## Home showing a celebration. Every request goes to a fake transport.
+const BackLayers = preload("res://presentation/back_layers.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const Placings = preload("res://services/leaderboard_placings.gd")
 const Client = preload("res://services/leaderboard_client.gd")
@@ -221,7 +222,7 @@ func _reduced() -> void:
 	_check(made.settled() and made._pose == Celebration.pose(made.tier, made.seconds()), "Reduce motion starts in the final pose")
 	_check(made.modulate.a < 1.0, "and fades in")
 	await _settle(made)
-	made.go_back()
+	BackLayers.close_top(_parent)
 	_check(made.is_queued_for_deletion(), "Back leaves it")
 	await process_frame
 	var gold: Control = Celebration.open(_parent, _placing(1, true), true)
@@ -324,7 +325,7 @@ func _screen() -> void:
 	_check(pips.size() == 20 and pips.all(func(pip: Node) -> bool: return pip.still), "rows draw still pips only: %d" % pips.size())
 	var celebration: Control = screen.find_child(Celebration.NODE_NAME, true, false)
 	_check(celebration != null and celebration.tier == Placings.TOP_TEN and screen.find_children("*", "SubViewport", true, false).size() == 1, "a run the board confirmed in its top 10 is celebrated over the board, its view the page's only one")
-	screen.go_back()
+	BackLayers.close_top(screen.get_parent())
 	await process_frame
 	_check(is_instance_valid(screen) and not screen.is_queued_for_deletion() and not Celebration.showing(screen._root), "Back leaves the celebration first, then the page")
 	# The checked run passes: a refresh fades its row in, and celebrates it.
@@ -342,10 +343,10 @@ func _screen() -> void:
 	_check(is_instance_valid(passed) and passed.modulate.a == 1.0, "over about 0.4 s")
 	celebration = screen.find_child(Celebration.NODE_NAME, true, false)
 	_check(celebration != null and celebration.placing.entry_id == NEWEST, "and its celebration shows once it is confirmed")
-	screen.go_back()
+	BackLayers.close_top(screen.get_parent())
 	await process_frame
 	_check(is_instance_valid(screen) and not screen.is_queued_for_deletion(), "Back takes the celebration first")
-	screen.go_back()
+	BackLayers.close_top(screen.get_parent())
 	await process_frame
 	_check(not is_instance_valid(screen) or screen.is_queued_for_deletion(), "then the page")
 	# An empty board.
@@ -422,7 +423,7 @@ func _home() -> void:
 	Placings.shared().learn(OWNER, BOARD, _view([_row(1, SECOND, 6400)]))
 	app._service_leaderboard_celebration()
 	_check(Celebration.showing(app.ui), "the next placing waits its turn")
-	app._close_top_modal()
+	BackLayers.close_top(app)
 	await process_frame
 	_check(not Celebration.showing(app.ui), "Back leaves it")
 	# View board from Home: Friends' leaderboards, open on the placing's chapter.

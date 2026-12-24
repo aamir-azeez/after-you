@@ -125,13 +125,7 @@ func opened() -> void:
 	tree_exiting.connect(_commit_results)
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_GO_BACK_REQUEST: go_back()
-
-func go_back() -> void:
-	# A screen over Duels that takes Back itself (the community rules) closes alone.
-	if back_held(): return
-	if Kit.showing(_overlay): _overlay.go_back()
-	else: super()
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and BackLayers.reaches(self): close()
 
 ## Opens a page over the lobby; it closes with the lobby, and Back reaches it first.
 func open_overlay(page: CanvasLayer) -> void:
@@ -139,6 +133,7 @@ func open_overlay(page: CanvasLayer) -> void:
 	_overlay = page
 	page.set("stack_layer", layer + 1)
 	page.closed.connect(func() -> void: if alive(): refresh_requested.emit())
+	BackLayers.add(page, page.close)
 	add_child(page)
 
 func overlay() -> CanvasLayer:

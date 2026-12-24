@@ -4,12 +4,13 @@ extends CanvasLayer
 ## edge on the button's right edge and a small pointer up to the button. It
 ## looks like the chapter choice list (control_theme.gd ChoiceList): dark panel,
 ## light-green outline, rounded rows lit on focus. The rest of the screen dims;
-## a tap outside, Escape or the hub's Back (go_back) closes it. Rows take focus
+## a tap outside, Escape or Android Back closes it. Rows take focus
 ## only when the menu was opened from the keyboard or keys are used after a tap.
 ##
 ## Rows are {id, title, detail, icon, tone}; tone "danger" draws the row in
 ## soft pink, "muted" in the quiet grey of a row that only informs. Picking a row closes the menu, then emits chosen(id).
 const UiTokens = preload("res://presentation/ui_tokens.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ThemeRules = preload("res://presentation/control_theme.gd")
@@ -46,6 +47,7 @@ static func open(source: Control, entries: Array[Dictionary], use_keyboard: bool
 	return menu
 
 func _build(entries: Array[Dictionary], font: Font) -> void:
+	BackLayers.add(self, close)
 	shade = ColorRect.new()
 	shade.name = "RoomMenuShade"
 	shade.color = Color(0.02,0.08,0.08,0.32)

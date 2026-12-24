@@ -9,6 +9,7 @@ const Flow = preload("res://presentation/duels/duels_flow.gd")
 const Client = preload("res://services/duels_client.gd")
 const ChapterUnlocks = preload("res://services/chapter_unlocks.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -201,7 +202,7 @@ class FakeBoards extends RefCounted:
 		return board
 
 class FakeBoard extends CanvasLayer:
-	func go_back() -> void: queue_free()
+	func _ready() -> void: BackLayers.add(self, queue_free)
 
 ## A finished duel's result offers its level's board, and Back leaves the board before the page.
 func _result_board(main: FakeMain, api: FakeApi, flow: Node) -> void:

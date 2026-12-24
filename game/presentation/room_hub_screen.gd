@@ -589,16 +589,8 @@ func show_notice(text: String) -> void:
 	_message = text
 	_render()
 
-## Android Back and Escape: the chapter picker handles its own Back, so this
-## closes the hub only when nothing is open on top of it.
+## Android Back and Escape with nothing open over the hub (presentation/back_layers.gd).
 func go_back() -> void:
-	if is_instance_valid(_menu) and not _menu.is_closed():
-		_menu.close()
-		return
-	if is_instance_valid(_modal):
-		_modal.close()
-		return
-	if is_instance_valid(_picker_page) and _picker_page.visible: return
 	closed.emit()
 
 ## True while the app closes or removes a room; the remove buttons wait.

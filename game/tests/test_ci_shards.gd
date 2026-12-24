@@ -1,8 +1,7 @@
 extends SceneTree
 ## Every game/tests/test_*.gd suite has exactly one line in ci_shards.txt,
-## which scripts/ci_shards.py reads to pick each CI shard's suites.
+## which scripts/ci_shards.py spreads over the CI shards, each suite on exactly one.
 const LIST := "res://tests/ci_shards.txt"
-const SHARDS := ["1", "2", "3"]
 var checks := 0
 var failures := 0
 
@@ -17,7 +16,7 @@ func _run() -> void:
 	_check(not text.is_empty(), "ci_shards.txt is readable")
 	var line_pattern := RegEx.create_from_string("^([a-z0-9_]+) (1|2|3|skip)(?: (\\S.*))?$")
 	var assigned := {}
-	var counts := {"1": 0, "2": 0, "3": 0, "skip": 0}
+	var skipped := 0
 	var previous := ""
 	for raw: String in text.split("\n"):
 		var line := raw.trim_suffix("\r")
@@ -33,15 +32,13 @@ func _run() -> void:
 		_check((shard == "skip") == not reason.is_empty(), "Skipped suites give a reason and shard lines do not: " + line)
 		_check(FileAccess.file_exists("res://tests/test_%s.gd" % suite), "Listed suite has a file: test_%s.gd" % suite)
 		assigned[suite] = shard
-		counts[shard] += 1
+		if shard == "skip": skipped += 1
 		previous = suite
 	for file: String in DirAccess.get_files_at("res://tests"):
 		if not file.begins_with("test_") or not file.ends_with(".gd"): continue
 		var suite := file.trim_prefix("test_").trim_suffix(".gd")
-		_check(assigned.has(suite), "Add '%s <shard>' to game/tests/ci_shards.txt, or '%s skip <reason>'" % [suite, suite])
-	for shard: String in SHARDS:
-		_check(counts[shard] > 0, "Shard %s runs at least one suite" % shard)
-	_check(assigned.get("ci_shards", "skip") in SHARDS, "This guard runs in a shard")
-	print("CI SHARDS: shard 1 %d, shard 2 %d, shard 3 %d, skipped %d" % [counts["1"], counts["2"], counts["3"], counts.skip])
+		_check(assigned.has(suite), "Add '%s <1|2|3>' to game/tests/ci_shards.txt, or '%s skip <reason>'" % [suite, suite])
+	_check(assigned.get("ci_shards", "skip") != "skip", "CI runs this guard")
+	print("CI SHARDS: %d suites run, %d skipped" % [assigned.size() - skipped, skipped])
 	print("CI SHARDS: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)

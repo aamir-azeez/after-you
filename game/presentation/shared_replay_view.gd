@@ -1,5 +1,6 @@
 extends Node3D
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 ## An immutable, read-only view. This scene has no gameplay journal or commit API.
 ## It plays a room's verified parts from Replays, or, with `leaderboard_chapter`
 ## set, a leaderboard run (services/leaderboard_replay.gd).
@@ -614,9 +615,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_pause() if running or mode == "bloom" else _leave()
 
 func _notification(what: int) -> void:
-	if is_instance_valid(_report_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _report_popup.go_back()
-		return
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not BackLayers.reaches(self): return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_instance_valid(_report_popup): return
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]:
 		backgrounded = true
 		if running or mode == "bloom": _pause()

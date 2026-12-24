@@ -1,5 +1,6 @@
 extends Node3D
 const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -2173,6 +2174,7 @@ func advance_input(input: Dictionary) -> void:
 		_live_tries = turn_tries.start(_try_slot)
 	state = _refusals.annotate(state, input)
 	_wait().step(state, _sounds_of(state), mode == "play")
+	_note_refusals(state)
 	_run_player().step(int(state.tick))
 	_update_hud(state)
 	ability_turn.ability_effects(state, before)
@@ -2397,6 +2399,15 @@ func _toast(line: String) -> void:
 		_toast_line.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
 		add_child(_toast_line)
 	_toast_line.post(line)
+
+## A push of the live pip the world can explain (a ramp the water spoils) says why in a pop-up: a refused tap
+## always shows its reason. Only the player's own turn speaks; the memory and replays stay quiet.
+func _note_refusals(state: Dictionary) -> void:
+	if mode != "play" or not is_instance_valid(world) or not world.has_method("refusal_note"): return
+	for event: Variant in state.get("refused", []):
+		if not event is Dictionary or str(event.get("slot", "")) != str(state.get("active_slot", "")): continue
+		var line: String = world.refusal_note(state, event)
+		if not line.is_empty(): _toast(line)
 
 ## Open turns: Finish while the memory still plays. The pip dozes where it
 ## stands, the wait runs with its Fast-forward and Skip to end, and the turn
@@ -3617,7 +3628,7 @@ func _show_paused(previous: String) -> void:
 	if previous in ["play", "watch", "replay", "bloom"]: _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
 	# Back to the page this came from, and the Home square straight Home: one leave, two landings.
 	# Back is the first square on the title line, Home the second, then the title.
-	_card_home(true)
+	_card_home()
 	if not _solo_replay_only and not _solo_replay_context_error:
 		controls.card_back(_leave, PlayerCopy.CARD_BACK_LOBBY if online_session != null else PlayerCopy.CARD_BACK_CHAPTERS)
 	# Last: the title centres on the full card width, with the squares (one or two) and any Report flag counted.
@@ -3758,7 +3769,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		# Over the leaderboard Escape goes back in it, and no other key reaches the room.
 		if _board_up():
-			if event.physical_keycode == KEY_ESCAPE: _board_page.go_back()
+			if event.physical_keycode == KEY_ESCAPE: BackLayers.close_top(self)
 			return
 		if event.physical_keycode == KEY_SPACE and mode == "play":
 			_request_action()
@@ -3854,13 +3865,9 @@ func _handles_screen_notifications() -> bool:
 
 func _notification(what: int) -> void:
 	if not _handles_screen_notifications(): return
-	if is_instance_valid(_redo_screen) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: return
-	if is_instance_valid(_block_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _block_popup.go_back()
-		return
-	if is_instance_valid(_report_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _report_popup.go_back()
-		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and (is_instance_valid(_redo_screen) or is_instance_valid(_block_popup) or is_instance_valid(_report_popup) or _board_up()): return
+	# Back closes what is open over the level first, never the level under it.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not BackLayers.reaches(self): return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		backgrounded = true
 		if is_instance_valid(soundscape):
@@ -3875,19 +3882,6 @@ func _notification(what: int) -> void:
 		if is_instance_valid(soundscape):
 			soundscape.set_backgrounded(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		# Back over the leaderboard goes back in it, never in the room under it.
-		if _board_up():
-			if what == NOTIFICATION_WM_GO_BACK_REQUEST: _board_page.go_back()
-			return
-		# Back over a leaderboard celebration closes it, never the room under it.
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(ui) and LeaderboardCelebration.close_over(ui): return
-		# Back from the chapter letter returns to the level page.
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and mode == "room_details":
-			_show_ready()
-			return
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(run_reactions) and run_reactions.faces_open():
-			run_reactions.close_faces()
-			return
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and _photo_back(): return
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and ending_flow.back(): return
 		_finish_ready_due()
@@ -3944,12 +3938,12 @@ func _show_deferred_notes() -> void:
 	note.text = "\n".join(_deferred_notes)
 
 ## Report or block on the pause card: the flag at its top right, when this room offers it.
-## A card's way home (ChapterControls.card_home): the Home square at its top
-## left, leaving the chapter as Back did.
-func _card_home(home: bool = false) -> Button:
-	return controls.card_home(_leave.bind(false, true) if home else _leave)
+## A card's Home square at its top left (ChapterControls.card_home): it goes Home from every
+## card; Android Back goes to the page the player came from (services/leave_route.gd).
+func _card_home() -> Button:
+	return controls.card_home(_leave.bind(false, true))
 
-## The room actions' Back on a card: the card's Home square, never a row.
+## The room actions' way out on a card: the card's Home square, never a row.
 func _add_card_home(_parent: Container, _id: String, _facts: Callable, _look: Dictionary) -> Button:
 	_card_home()
 	return null

@@ -1022,7 +1022,7 @@ func _check_report_block_buttons(preview, context: String) -> void:
 	var popup: CanvasLayer = preview._report_popup
 	_check(is_instance_valid(popup) and preview.mode == "safety" and popup.find_child("Reason_harassment",true,false) != null and popup.layer >= 50,"Report opens the shared report pop-up over the room: "+context)
 	if is_instance_valid(popup):
-		popup.go_back()
+		popup.modal.go_back()
 		await process_frame
 	_check(preview.mode != "safety" and not is_instance_valid(preview._report_popup),"Closing it returns to the room: "+context)
 	block = _button_named(preview,RoomActions.label("block"))
@@ -1033,7 +1033,7 @@ func _check_report_block_buttons(preview, context: String) -> void:
 	var block_card: CanvasLayer = preview._block_popup
 	_check(is_instance_valid(block_card) and preview.mode == "safety" and block_card.find_child("BlockPopupCard",true,false) != null and block_card.layer >= 50 and not preview.get_children().any(func(node: Node) -> bool: return node is CanvasLayer and node.get_script() != null and str(node.get_script().resource_path).ends_with("safety_screen.gd")),"Block asks first in the shared block pop-up, not the old safety page: "+context)
 	if is_instance_valid(block_card):
-		block_card.go_back()
+		block_card.modal.go_back()
 		await process_frame
 	_check(preview.mode != "safety" and not is_instance_valid(preview._block_popup),"Keeping them returns to the room: "+context)
 

@@ -74,6 +74,24 @@ static func playing(screen: Node) -> void:
 static func level_opened(place: String) -> void:
 	if is_instance_valid(current): current._level_opened(place)
 
+## The player's own tap on "Download music" (presentation/kit/download_music_button.gd): the
+## same ask as opening the level, and a failure is told again. Offline, the button says why.
+static func tapped(tracks: Array) -> FileDownloads.State:
+	var list: Array[String] = []
+	list.assign(tracks)
+	if not is_instance_valid(current): return FileDownloads.current.ask_all(list)
+	return current._tapped(list)
+
+func _tapped(tracks: Array[String]) -> FileDownloads.State:
+	LevelMusic.remember(tracks)
+	_failure_told = false
+	_failure_pending = false
+	_last = tracks
+	var before := _failures
+	var state: FileDownloads.State = get_parent().ask_all(tracks)
+	if state == FileDownloads.State.LOADING and _failures == before and not _in_turn(): _show_coming(PlayerCopy.LEVEL_MUSIC_DOWNLOADING, tracks)
+	return state
+
 ## Asked by the downloader's scan: Full Journey's tracks while the player has it, said once.
 func _full_journey() -> bool:
 	if reduced.is_valid(): _still = bool(reduced.call())
@@ -167,6 +185,8 @@ func _popup() -> Toast:
 		_own.theme = _font()
 		# On a level it sits in the header row, clear of the turn's buttons.
 		_own.in_header = func() -> bool: return true
+		# Main's answer, kept from while it was up.
+		_own.reduced_motion = func() -> bool: return _still
 		add_child(_own)
 	return _own
 

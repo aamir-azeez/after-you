@@ -66,9 +66,6 @@ static func send(target: Dictionary, reason: String) -> bool:
 	var photo: Variant = target.get("photo")
 	return await client.report(target.room, reason, photo if photo is Dictionary else null)
 
-func go_back() -> void:
-	if is_instance_valid(modal): modal.go_back()
-
 func _build(on_closed: Callable) -> void:
 	# Over the screen it was opened from: a tie with an ancestor canvas layer is not settled by tree order.
 	layer = 80

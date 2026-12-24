@@ -7,6 +7,8 @@ extends SceneTree
 ##   until it ends.
 ## - Queued loads run one at a time: status, take, drop, arrive and release
 ##   behave as they say, with a load held at a known point.
+## - What a tap opens goes ahead of everything only loaded ahead: it waits for
+##   the load in flight and no other.
 ## - A chapter scene loading ahead, which needs the main loop while it loads,
 ##   is waited for by the main thread without a stall.
 ## - Overlapping cold scripts and scenes loaded at once on six threads, the
@@ -29,6 +31,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_lock_held_while_loading()
 	await _worker_queue()
+	await _tapped_first()
 	await _scene_ahead()
 	await _overlapping_loads()
 	LazyScripts.release()
@@ -130,6 +133,49 @@ func _worker_queue() -> void:
 	_check(LazyScripts.take(unrequested) is Script, "take() of a path never requested loads it here")
 	LazyScripts.release()
 	_check(LazyScripts.status(later) == LazyScripts.NONE and not LazyScripts.busy(), "release() lets everything go")
+
+## Lets the load in flight go once `path` heads the queue (or after 5 s, so a wrong order fails instead of hanging).
+static func _release_once_next(gate: Dictionary, path: String) -> void:
+	for attempt in range(5000):
+		LazyScripts._lock.lock()
+		var next: bool = not LazyScripts._queue.is_empty() and LazyScripts._queue[0] == path
+		LazyScripts._lock.unlock()
+		if next: break
+		OS.delay_msec(1)
+	gate.release.post()
+
+func _tapped_first() -> void:
+	var gate := _new_gate()
+	var ahead: Array[String] = []
+	LazyScripts.request(_gated_script("slow"))
+	for index in range(4):
+		ahead.append(_logged_script("ahead_%d" % index))
+		LazyScripts.request(ahead[index])
+	await process_frame
+	gate.entered.wait()
+	var tapped := _logged_script("tapped")
+	var releaser := Thread.new()
+	releaser.start(_release_once_next.bind(gate, tapped))
+	_check(LazyScripts.fetch(tapped) is Script, "A tapped screen's script comes")
+	releaser.wait_to_finish()
+	await _until(func() -> bool: return not LazyScripts.busy())
+	_check(_log(gate) == ["slow in", "slow out", "tapped in", "ahead_0 in", "ahead_1 in", "ahead_2 in", "ahead_3 in"], "It loads right after the one in flight, before all that loads ahead: %s" % [_log(gate)])
+	_check(LazyScripts.status(tapped) == LazyScripts.NONE, "The loader does not keep what nobody asked it to hold")
+	# The same for one a tap waits for frame by frame, and for one already in the queue.
+	gate = _new_gate()
+	LazyScripts.request(_gated_script("slow_again"))
+	LazyScripts.request(_logged_script("later_0"))
+	var shown := _logged_script("shown")
+	LazyScripts.request(shown)
+	await process_frame
+	gate.entered.wait()
+	releaser = Thread.new()
+	releaser.start(_release_once_next.bind(gate, shown))
+	_check(await LazyScripts.arrive(shown) is Script, "arrive() hands over what was already queued")
+	releaser.wait_to_finish()
+	await _until(func() -> bool: return not LazyScripts.busy())
+	_check(_log(gate) == ["slow_again in", "slow_again out", "shown in", "later_0 in"], "arrive() goes first too: %s" % [_log(gate)])
+	LazyScripts.release()
 
 ## First Steps' scene loads ahead; the main thread then takes it at once, and
 ## its wait keeps the main loop's servers going (a blocked main thread stalled

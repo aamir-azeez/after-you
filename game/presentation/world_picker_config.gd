@@ -56,7 +56,7 @@ var open_key := ""
 ## Back from the contents leaves the picker, as a picker opened from another
 ## screen's chapter choice does, instead of going to the worlds page.
 var direct := false
-## The picker answers Android Back itself. A screen whose host presses its marked
+## The picker takes Android Back while it shows (presentation/back_layers.gd). A screen whose host presses its marked
 ## Back button for Android Back (Main, Play Solo) turns this off.
 var android_back := true
 var reduced_motion := false
