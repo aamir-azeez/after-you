@@ -1,7 +1,8 @@
 extends SceneTree
 ## Every space level (content/space/levels.gd), each on its own: it is sound, its ROUTE finishes every stage, every turn
-## replays exactly, everything solid is stood on where it is drawn, and no jump skips a crossing or reaches the goal alone
-## (tests/space/reach.gd). SPACE_LEVEL=3 in the environment checks slot 3 only.
+## replays exactly, everything solid is stood on where it is drawn, and in every state two pips can get a stage into the goal
+## is still in reach, no jump skips anything BOOSTS doesn't allow and no pip does it all alone (tests/space/states.gd).
+## SPACE_LEVEL=3 in the environment checks slot 3 only.
 const Space = preload("res://content/space/levels.gd")
 const EndingScene = preload("res://services/ending_scene.gd")
 const Kit = preload("res://content/space/kit.gd")
@@ -10,6 +11,7 @@ const Registry = preload("res://services/chapter_registry.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
 const Play = preload("res://tests/space/play.gd")
 const Reach = preload("res://tests/space/reach.gd")
+const States = preload("res://tests/space/states.gd")
 const LowGravity = preload("res://core/physical/low_gravity.gd")
 const Catalog = preload("res://core/journey/stage_catalog.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
@@ -91,9 +93,21 @@ func _stages(key: String) -> void:
 			var way: Dictionary = Witness._stage(key, level, stage_id, played.checkpoints[index].duplicate(true), other)
 			_check(way.error.is_empty(), "%s is also finished by %s: %s" % [stage_id, other.name, way.error])
 			if way.error.is_empty(): _replays(level, stage_id, played.checkpoints[index], way.turns)
-		var skipped: Array = Reach.skips(Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim, Space.boosts(key), Space.climbs(key))
 		_throws(level, level.stages[index], stage_id, played.checkpoints[index])
-		_check(skipped.is_empty(), "No jump skips anything on %s: %s" % [stage_id, "; ".join(skipped)])
+		_states(key, stage_id, Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim)
+
+func _states(key: String, stage_id: String, sim: RefCounted) -> void:
+	var began := Time.get_ticks_msec()
+	var boosts := Space.boosts(key)
+	for floor_id: String in boosts: _check(not str(boosts[floor_id]).is_empty(), "BOOSTS says why %s may be skipped to" % floor_id)
+	var states := States.new(sim, boosts)
+	for lock: String in states.locks(): _check(false, "%s: %s" % [stage_id, lock])
+	for skip: String in states.skipped(): _check(false, "%s: %s" % [stage_id, skip])
+	for trick: String in states.skipped(true): print("    NOTE: %s: %s" % [stage_id, trick])
+	var alone := states.alone()
+	_check(alone.is_empty(), "%s: %s" % [stage_id, alone])
+	_check(states.fault.is_empty(), "%s: %s" % [stage_id, states.fault])
+	print("    %s: %d states, %d locked, %d ms" % [stage_id, states.states, states.locked, Time.get_ticks_msec() - began])
 
 ## A throw a level's FRIEND names needs someone standing where it lands: the quickest run there takes CLEAR ticks longer than
 ## the flight, with every crossing open. Any other can be outrun, with SLACK to spare.
