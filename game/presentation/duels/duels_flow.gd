@@ -333,7 +333,6 @@ func _left() -> void:
 	screen = null
 	_queue_picker = null
 	_match_card = null
-	_unanswered.clear()
 	if host.mode == MODE_DUELS:
 		host.ui.visible = true
 		home_requested.emit()
@@ -643,7 +642,8 @@ func _open_with(friend: String, board: String) -> Dictionary:
 	return {}
 
 ## Sends `request` with the key kept for `asked` (_unanswered), made on its
-## first tap, and drops that key once the server answers it.
+## first tap, and drops that key once the server answers it. It outlives leaving Duels: a
+## race tapped again after a lost reply is the same race, never a second one and its sprouts.
 func _send_once(asked: String, request: Callable) -> Dictionary:
 	if not _unanswered.has(asked): _unanswered[asked] = DuelsClient.new_key()
 	var answer: Dictionary = await request.call(_unanswered[asked])

@@ -211,6 +211,14 @@ func _run() -> void:
 	api.replies["GET /v1/duels"] = {"ok": true, "data": {"schema_version": 1, "party": {"partner": MAYA, "intact": true, "invites_in": [], "invite_out": null}, "duels": [_view({}, "challenged")]}}
 	# Off: nothing opens and no room is tagged.
 	main.relay_session.on = false
+	var race_keys: Array = []
+	var lost := func(key: String) -> Dictionary:
+		race_keys.append(key)
+		return {"ok": false, "status": 0, "retryable": true}
+	await flow._send_once("ghost|lost", lost)
+	flow._left()
+	await flow._send_once("ghost|lost", lost)
+	_check(race_keys.size() == 2 and race_keys[0] == race_keys[1], "A race tapped again after leaving Duels keeps its key: %s" % [race_keys])
 	flow.open()
 	_check(not flow.is_open() and flow.room_kind(ROOM) == "", "duels stay hidden while the server has them off")
 	var ghost_wait := {"kind": "ghost", "mine": 0, "sides": [{"check": "waiting"}, null]}
