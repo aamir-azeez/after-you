@@ -104,7 +104,7 @@ func _middle(world: Node3D) -> Vector3:
 	return world.actors.p0.global_position
 
 func _puffs(world: Node3D) -> int:
-	return world.terrain.find_children("AbilityFx", "Node3D", false, false).filter(func(puff: Node3D) -> bool: return puff.visible).size()
+	return world.impacts._puffs.filter(func(puff: RefCounted) -> bool: return puff.busy and puff.root.visible and puff.root.get_parent() == world.terrain).size()
 
 func _plain_impact(world: Node3D) -> void:
 	var at := _middle(world)
@@ -128,6 +128,7 @@ func _plain_impact(world: Node3D) -> void:
 	_check(body.scale == Vector3.ONE * 0.7, "A thing picked up as it gives keeps its holder's size")
 	body.free()
 	# However many land, the view stays under its cap and the puffs few.
+	var before: int = world.terrain.get_child_count()
 	for index in range(12): world.impacts.play(&"slam", at, 1.0, {"seed": index})
 	world.impacts.advance(FRAME)
 	_check(buzzes.size() == 1, "A frame buzzes once")
@@ -135,7 +136,7 @@ func _plain_impact(world: Node3D) -> void:
 	var most := _sway(world)
 	_check(most > 0.0 and most <= float(BigChange.SHAKE.most) * 1.0001, "Shakes never stack past the cap: %s" % most)
 	_settle(world)
-	_check(world.terrain.find_children("AbilityFx", "Node3D", false, false).size() <= Impacts.PUFFS, "The puffs are kept and played again")
+	_check(world.terrain.get_child_count() <= before + Impacts.PUFFS, "The puffs are kept and played again")
 
 func _strengths(world: Node3D) -> void:
 	var at := _middle(world)
