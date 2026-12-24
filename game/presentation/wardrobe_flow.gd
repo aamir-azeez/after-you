@@ -459,7 +459,7 @@ func _say_record_missing(id: String, play_after: bool = true) -> FileDownloads.S
 ## (presentation/level_music_notice.gd then says it).
 func record_failed(id: String) -> bool:
 	var here := is_open() and _selected == id
-	if here: _toast(PlayerCopy.RECORD_DOWNLOAD_FAILED)
+	if here and host.has_method("_news"): host._news(PlayerCopy.RECORD_DOWNLOAD_FAILED)
 	return here
 
 ## A download landed: the record still picked on the open page starts to play.

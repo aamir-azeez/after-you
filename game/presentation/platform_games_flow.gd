@@ -97,7 +97,7 @@ func forget_identity() -> void:
 	if platform != null: platform.forget_identity()
 
 func _on_notice(text: String) -> void:
-	if host != null and is_instance_valid(host): host._toast(text)
+	if host != null and is_instance_valid(host): host._news(text)
 
 func _on_changed() -> void:
 	if host == null or not is_instance_valid(host): return

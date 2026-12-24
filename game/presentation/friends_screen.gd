@@ -67,6 +67,8 @@ signal join_requested(descriptor: Dictionary)
 ## or `news` (a friend request, a room made available). The page never draws
 ## it, so nothing on the page moves for one.
 signal notice(text: String, news: bool)
+## A read nobody asked for failed.
+signal poll_failed(text: String)
 var client: RefCounted
 var event_client: RefCounted
 ## The phone's live socket (services/live_connection.gd), or null. An early
@@ -1256,7 +1258,8 @@ func _refresh(manual: bool = false) -> void:
 		if _foreground: _say(FriendsClient.change_notice(before,client.view()),true)
 	elif manual or error != _poll_error:
 		_poll_error = error
-		_say(error)
+		if manual: _say(error)
+		elif not error.is_empty(): poll_failed.emit(error)
 	if _drawn_from() != _render_signature: _render_when_free()
 	else: _update_countdowns()
 	if refreshed and social_loaded and _foreground: hosting_view_ready.emit(_social_events.duplicate(true))

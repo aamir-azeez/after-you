@@ -2046,7 +2046,7 @@ func _tell_note() -> void:
 	if line.is_empty(): return
 	if online_session == null: _restart_tries()
 	else: turn_tries.close(_tries_slot())
-	_toast(line)
+	_news(line)
 
 func _resume_draft() -> void:
 	if _room_context_lost: return
@@ -2408,11 +2408,18 @@ func _standing_still() -> bool:
 
 ## One line in this screen's own toast, made on first use.
 func _toast(line: String) -> void:
+	_room_toast().say(line)
+
+## A line no tap asked for: it waits its turn.
+func _news(line: String) -> void:
+	_room_toast().post(line)
+
+func _room_toast() -> Toast:
 	if not is_instance_valid(_toast_line):
 		_toast_line = Toast.new()
 		_toast_line.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
 		add_child(_toast_line)
-	_toast_line.post(line)
+	return _toast_line
 
 ## A push of the live pip the world can explain (a ramp the water spoils) says why in a pop-up: a refused tap
 ## always shows its reason. Only the player's own turn speaks; the memory and replays stay quiet.

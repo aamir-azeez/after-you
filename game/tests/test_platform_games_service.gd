@@ -28,6 +28,7 @@ class FakeHost extends Node:
 		add_child(ui)
 		add_child(settings_flow)
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 	func _report(report: Callable, text: String) -> void:
 		if report.is_valid(): report.call(text)
 		else: toasts.append(text)

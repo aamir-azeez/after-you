@@ -53,6 +53,7 @@ class Host extends Node:
 	var soundscape: Node = null
 	func _names_scope() -> Dictionary: return {"server": str(api.base_url), "owner": str(api.player_id)}
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 
 func _initialize() -> void:
 	_run.call_deferred()

@@ -427,6 +427,7 @@ class StoreHost extends Node:
 	var mode := "home"
 	func _store_identity_settled() -> bool: return true
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 
 ## A restored friend code's purchases: once the store is set up for it, one quiet read, then the
 ## wallet with Full Journey's word, then one bundle claim; a failed read stays quiet and keeps the mark.
