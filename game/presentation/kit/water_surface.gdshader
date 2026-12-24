@@ -158,7 +158,7 @@ void fragment() {
 		bool round_pool = pool.w > 0.0;
 		float pale = 0.0;
 		vec2 q = p - pool.xy;
-		for (int i = 0; i < 6; i++) {
+		for (int i = 0; i < (round_pool ? 3 : 6); i++) {
 			float f = float(i);
 			float half_len = 0.2 + 0.2 * fract(f * 0.73);
 			float u, v;
@@ -175,7 +175,12 @@ void fragment() {
 			pale = max(pale, (1.0 - smoothstep(0.5, 1.0, abs(u))) * (1.0 - smoothstep(0.008, 0.024, abs(v))));
 		}
 		vec2 w = (round_pool ? p : along_across) - wake.xy;
-		float behind = round_pool ? 1.0 : 1.0 - smoothstep(-0.12, 0.02, w.x);
+		float behind = 1.0 - smoothstep(-0.12, 0.02, w.x);
+		if (round_pool) {
+			// It turns with the water: behind it is against its own way round.
+			vec2 from = wake.xy - pool.xy;
+			behind = 1.0 - smoothstep(-0.02, 0.12, dot(w, normalize(vec2(-from.y, from.x))));
+		}
 		float arc = (1.0 - smoothstep(0.012, 0.035, abs(length(w) - 0.27))) * behind;
 		float lift = max(pale * 0.6, arc * wake.z * 0.45);
 		col = mix(col, vec3(0.86, 0.96, 0.94), lift);

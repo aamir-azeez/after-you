@@ -18,12 +18,12 @@ const BANK := [[0.22, -0.26], [0.22, 0.02], [0.15, 0.11], [0.03, 0.09], [-0.03, 
 ## floor: the island's top (m); edge: the island's right side (m), the water
 ## leaves it there; a: the run's corners, spring first; b: the pool's middle.
 const SITES := {
-	"conservatory": {"floor": 1.6, "edge": 6.72, "water": Color(0.22, 0.47, 0.49, 0.97),
+	"conservatory": {"floor": 1.6, "edge": 6.72, "water": Color(0.19, 0.46, 0.56, 0.97),
 		"rim": Color("b8684a"), "cap": Color("d68c62"),
-		"a": [[6.25, -3.55], [10.75, -3.55], [10.75, -1.05]], "b": [6.05, -3.7]},
-	"well": {"floor": 1.6, "edge": 23.36, "water": Color(0.21, 0.36, 0.40, 0.97),
+		"a": [[6.25, -3.55], [11.4, -3.55], [11.4, -1.05]], "b": [6.08, -3.65]},
+	"well": {"floor": 1.6, "edge": 23.36, "water": Color(0.21, 0.35, 0.45, 0.97),
 		"rim": Color("908a80"), "cap": Color("b5ad9e"),
-		"a": [[22.95, -0.35], [26.6, -0.35], [26.6, 2.15]], "b": [22.95, -0.35]},
+		"a": [[22.95, -0.55], [26.6, -0.55], [26.6, 1.95]], "b": [22.85, -0.5]},
 }
 
 class Ticker extends Node3D:
@@ -41,7 +41,7 @@ static func build(world: Node3D, holder: Node3D, key: String, option: String) ->
 	holder.add_child(piece)
 	var solid := SurfaceTool.new()
 	solid.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var level: float = site.floor + (0.06 if option == "a" else 0.1)
+	var level: float = site.floor + (0.12 if option == "a" else 0.14)
 	var book: RefCounted = CarriedItem.build("pipsport", Vector3.ZERO, piece)
 	book.root.scale = Vector3.ONE * 1.75
 	_pink(book.root)
@@ -63,10 +63,10 @@ static func build(world: Node3D, holder: Node3D, key: String, option: String) ->
 		var water := _pool(world, piece, solid, site, level, centre, updates)
 		updates.append(func(t: float, _unused: ShaderMaterial) -> void:
 			var a := 2.3 + t * SPEED / 0.27
-			book.root.position = Vector3(centre.x + cos(a) * 0.25, level + 0.07, centre.y + sin(a) * 0.25)
+			book.root.position = Vector3(centre.x + cos(a) * 0.19, level + 0.07, centre.y + sin(a) * 0.19)
 			book.root.rotation = Vector3(0.5, -0.35 + 0.25 * sin(a), 0.0)
-			water.set_shader_parameter("wake", Vector3(book.root.position.x, book.root.position.z, 1.0)))
-		_channel(world, piece, solid, site, level, [centre + Vector2(0.55, 0), Vector2(out, centre.y)], false, updates, 0.22)
+			water.set_shader_parameter("wake", Vector3(book.root.position.x, book.root.position.z, 0.9)))
+		_channel(world, piece, solid, site, level, [centre + Vector2(0.42, 0), Vector2(out, centre.y)], false, updates, 0.22)
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = solid.commit()
 	var paint := StandardMaterial3D.new()
@@ -149,8 +149,9 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 	var run := _length(line)
 	var off := 0.0
 	while off < run and _at(line, off)[0].x < site.edge: off += 0.02
-	var cuts: Array = [0.0, off]
-	var d := off + 0.4
+	var joint := minf(off + (0.4 if sprung else 0.0), run - 0.6)
+	var cuts: Array = [0.0, off, joint]
+	var d := joint + 0.4
 	while d < run - 0.55:
 		cuts.append(d)
 		d += 0.42
@@ -180,26 +181,30 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 	for i in range(rows.size() - 1):
 		var one: Dictionary = rows[i]
 		var two: Dictionary = rows[i + 1]
-		var island: bool = float(two.d) <= off + 0.001
-		var sand := Color("a8916c") if two.bend else Color("5f6b45")
+		var island: bool = float(two.d) <= joint + 0.001
+		var sand := Color("938060") if two.bend else Color("5f6b45")
 		var looks: Array = [site.rim, site.cap, site.cap, site.rim] if island else [earth, Color("566c37"), Color("66803f"), sand]
 		for s in range(2):
 			for k in range(BANK.size() - 1):
 				_quad(solid, one.sides[s][k], two.sides[s][k], one.sides[s][k + 1], two.sides[s][k + 1], looks[k])
 		_quad(solid, one.sides[0][4], two.sides[0][4], one.sides[1][4], two.sides[1][4], Color("4d5a4e"))
-		if island: continue
+		if float(two.d) <= off + 0.001: continue
 		var keels: Array = []
 		for row: Dictionary in [one, two]:
 			var share := clampf((float(row.d) - off) / maxf(run - off, 0.1), 0.0, 1.0)
-			var deep := lerpf(1.15, 0.8, share) if share < 0.999 else 0.55
+			var deep := lerpf(1.15, 0.85, share) if share < 0.999 else 0.6
 			var mid: Vector2 = row.p
-			var across: Vector2 = row.across
-			keels.append([row.sides[0][0], _v(mid - across * (half * 0.75), level - deep * 0.62), _v(mid, level - deep), _v(mid + across * (half * 0.75), level - deep * 0.62), row.sides[1][0]])
-		var shades: Array = [Color("7d5d42"), Color("68503c"), Color("5f4938"), Color("735640")]
-		for k in range(4):
+			var left: Vector3 = row.sides[0][0]
+			var right: Vector3 = row.sides[1][0]
+			var under := _v(mid, level - deep)
+			var reach: Vector3 = (right - left) * 0.5
+			var drop := Vector3.DOWN * (deep * 0.55 - 0.26)
+			keels.append([left, left + reach * 0.08 + drop, under - reach * 0.5 + Vector3.UP * 0.08, under, under + reach * 0.5 + Vector3.UP * 0.08, right - reach * 0.08 + drop, right])
+		var shades: Array = [Color("8c6a4b"), Color("6f5440"), Color("5f4938"), Color("5f4938"), Color("6f5440"), Color("8c6a4b")]
+		for k in range(6):
 			_quad(solid, keels[0][k], keels[1][k], keels[0][k + 1], keels[1][k + 1], shades[k])
 		if i == rows.size() - 2:
-			for k in range(1, 4): _tri(solid, keels[1][0], keels[1][k], keels[1][k + 1], Color("7d5d42"))
+			for k in range(1, 6): _tri(solid, keels[1][0], keels[1][k], keels[1][k + 1], Color("7d5d42"))
 	# Both bank ends closed, rounded by the rows before them.
 	for s in range(2):
 		var tip: Array = rows.back().sides[s]
@@ -218,7 +223,7 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 		# The spring: a block at the head with a pipe over the water.
 		var head: Vector2 = _at(line, 0.0)[1]
 		var back: Vector2 = corners[0] - head * 0.14
-		var wide: Vector2 = head.rotated(PI * 0.5) * (half + 0.22)
+		var wide: Vector2 = head.rotated(PI * 0.5) * (half + 0.17)
 		var block: Array = []
 		for y: float in [float(site.floor), level + 0.34]:
 			for q: Vector2 in [back - head * 0.14 - wide, back + head * 0.14 - wide, back - head * 0.14 + wide, back + head * 0.14 + wide]:
@@ -226,24 +231,24 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 		_quad(solid, block[4], block[5], block[6], block[7], site.cap)
 		for f: Array in [[0, 1, 4, 5], [2, 3, 6, 7], [0, 2, 4, 6], [1, 3, 5, 7]]:
 			_quad(solid, block[f[0]], block[f[1]], block[f[2]], block[f[3]], site.rim)
-		var mouth: Vector2 = corners[0] + head * 0.16
+		var mouth: Vector2 = corners[0] + head * 0.22
 		var side: Vector2 = head.rotated(PI * 0.5)
 		for k in range(8):
 			var a := TAU * k / 8.0
 			var b := TAU * (k + 1) / 8.0
-			var ra := _v(side * cos(a) * 0.09, sin(a) * 0.09)
-			var rb := _v(side * cos(b) * 0.09, sin(b) * 0.09)
-			var from := _v(back + head * 0.1, level + 0.23)
-			var to := _v(mouth, level + 0.23)
+			var ra := _v(side * cos(a) * 0.11, sin(a) * 0.11)
+			var rb := _v(side * cos(b) * 0.11, sin(b) * 0.11)
+			var from := _v(back + head * 0.1, level + 0.26)
+			var to := _v(mouth, level + 0.26)
 			_quad(solid, from + ra, to + ra, from + rb, to + rb, Color("b57a4c"))
 			_tri(solid, to, to + rb, to + ra, Color("3c2c24"))
-		_fall(piece, _v(mouth - side * 0.06, level + 0.2), _v(mouth + side * 0.06, level + 0.2), head, 0.1, 0.22, updates)
+		_fall(piece, _v(mouth - side * 0.08, level + 0.19), _v(mouth + side * 0.08, level + 0.19), head, 0.14, 0.22, updates)
 	# Two or three rocks at the lip and a thin foam line along it.
-	for rock: Array in [[1.0, 0.1, 0.19], [-1.0, 0.1, 0.17], [-1.0, 0.27, 0.11]]:
+	for rock: Array in ([[1.0, 0.1, 0.19], [-1.0, 0.1, 0.17], [-1.0, 0.27, 0.11]] if sprung else [[1.0, 0.06, 0.16], [-1.0, 0.06, 0.15]]):
 		_stone(solid, _v((last.p as Vector2) + across_end * float(rock[0]) * (half + 0.06) - forward * float(rock[1]), level + 0.02), float(rock[2]), Color("a89f89") if float(rock[2]) > 0.15 else Color("8e8a7c"))
 	var lip: Vector2 = (last.p as Vector2) + forward * 0.15
 	var span := across_end * (half - 0.02)
-	_quad(solid, _v(lip - span - forward * 0.08, level + 0.006), _v(lip - span, level + 0.006), _v(lip + span - forward * 0.08, level + 0.006), _v(lip + span, level + 0.006), Color("e9f6f2"))
+	_quad(solid, _v(lip - span - forward * 0.08, level + 0.006), _v(lip - span, level + 0.006), _v(lip + span - forward * 0.08, level + 0.006), _v(lip + span, level + 0.006), Color("c4e0dc"))
 	# The water, 15 cm past the bed.
 	var sheet := SurfaceTool.new()
 	sheet.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -293,14 +298,14 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 
 ## The spring pool: a round brick or stone rim, open toward the spill.
 static func _pool(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dictionary, level: float, centre: Vector2, updates: Array[Callable]) -> ShaderMaterial:
-	var radius := 0.58
+	var radius := 0.47
 	var sides := 16
 	for k in range(sides):
 		var a := TAU * (k - 0.5) / sides
 		var b := TAU * (k + 0.5) / sides
 		var one := Vector2(cos(a), sin(a))
 		var two := Vector2(cos(b), sin(b))
-		var ring: Array = [[radius + 0.17, float(site.floor)], [radius + 0.15, level + 0.1], [radius + 0.02, level + 0.1], [radius - 0.01, level - 0.08]]
+		var ring: Array = [[radius + 0.16, float(site.floor)], [radius + 0.14, level + 0.1], [radius + 0.02, level + 0.1], [radius - 0.01, level - 0.08]]
 		if k != 0:
 			for j in range(3):
 				var color: Color = [site.rim, site.cap, site.rim][j]
@@ -321,11 +326,12 @@ static func _pool(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dictio
 		var x := sqrt(maxf(radius * radius - z * z, 0.0))
 		wet.append(Rect2(centre.x - x, centre.y + z, x * 2.0, 0.04))
 		z += 0.04
-	wet.append(Rect2(centre.x, centre.y - 0.2, 1.2, 0.4))
+	wet.append(Rect2(centre.x, centre.y - 0.2, 1.0, 0.4))
 	var node := MeshInstance3D.new()
 	node.mesh = sheet.commit()
 	piece.add_child(node)
 	var water := _water(world, node, site, level, wet)
+	water.set_shader_parameter("base_color", (site.water as Color).darkened(0.12))
 	water.set_shader_parameter("pool", Vector4(centre.x, centre.y, radius, 1.0))
 	piece.set_meta("water", water)
 	updates.append(func(t: float, _w: ShaderMaterial) -> void:
