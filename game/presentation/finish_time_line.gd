@@ -1,19 +1,22 @@
 extends RefCounted
-## The pair's time on a finished friend room's card: the run the leaderboard
-## ranks (services/board_status.gd room_run, written by Runs.time_text) in the
-## duel result's large figure, with how it compares with the best earlier time
-## (Runs.earlier_best): a faster run is a new best, by the margin the duel
-## result words, and any other shows that best. A first clear shows the time
-## alone, and so do a run catch assistance keeps off the board and a phone that
-## is offline. A duel's
-## room has its time on the duel's own result page. No request is made.
+## The time on a finished card, in the duel result's large figure, with how it
+## compares with the best earlier time: a faster run is a new best, by the margin
+## the duel result words, and any other shows that best. A first finish shows the
+## time alone, and so does a run with catch assistance.
+## A friend room shows the pair's run the leaderboard ranks (services/board_status.gd
+## room_run, compared by Runs.earlier_best), and only the time while offline. A
+## duel's room has its time on the duel's own result page.
+## A solo card shows a kept stage's or the whole chapter's time, compared with the
+## best on this phone (services/solo_bests.gd). No request is made.
 const BoardStatus = preload("res://services/board_status.gd")
 const Runs = preload("res://services/leaderboard_runs.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const Kit = preload("res://presentation/duels/duel_kit.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const DuelModel = preload("res://services/duel_model.gd")
+const SoloBests = preload("res://services/solo_bests.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
+const Typed = preload("res://services/typed_values.gd")
 
 ## Null when the card has no time to show.
 static func build(snapshot: Dictionary, chapter_key: String) -> Control:
@@ -23,24 +26,46 @@ static func build(snapshot: Dictionary, chapter_key: String) -> Control:
 	var owner := str(mine)
 	var run := BoardStatus.room_run(owner, snapshot, chapter_key)
 	if run.is_empty(): return null
+	var earlier := 0 if bool(run.assisted) or not Connectivity.shared().online() else Runs.earlier_best(owner, run)
+	return _line(int(run.ticks), earlier)
+
+## A solo card's line: the newest stage a solo journal kept, or (`whole`) the finished chapter.
+## Null when there is no time to show.
+static func solo(journey: RefCounted, chapter_key: String, hard: bool, whole: bool) -> Control:
+	var time := keep_solo(journey, chapter_key, hard, whole)
+	return null if time.is_empty() else _line(int(time.ticks), int(time.earlier))
+
+## Counts that time toward this phone's solo best, and returns {ticks, earlier} or {}.
+## Counted when the turn is saved too, since not every kept stage draws a card.
+static func keep_solo(journey: RefCounted, chapter_key: String, hard: bool, whole: bool) -> Dictionary:
+	var board := Runs.board_key(chapter_key)
+	var checkpoint: Dictionary = journey.checkpoint()
+	if board.is_empty() or not Typed.whole_number(checkpoint.get("stage_index")): return {}
+	var hashes: Array = []
+	var time := Runs.run_time(chapter_key, checkpoint, hashes) if whole else Runs.stage_time(checkpoint, hashes)
+	if time.is_empty(): return {}
+	var key := SoloBests.slot(board, -1 if whole else int(checkpoint.stage_index) - 1, hard)
+	var earlier := 0 if bool(time.assisted) else SoloBests.note(key, "\n".join(hashes).sha256_text(), int(time.ticks))
+	return {"ticks": int(time.ticks), "earlier": earlier}
+
+static func _line(ticks: int, earlier: int) -> Control:
 	var line := HBoxContainer.new()
 	line.name = "FinishTime"
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_theme_constant_override("separation", 14)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var time := Kit.text(Runs.time_text(int(run.ticks)), 40, UiTokens.CREAM, true)
+	var time := Kit.text(Runs.time_text(ticks), 40, UiTokens.CREAM, true)
 	time.name = "FinishTimeValue"
 	line.add_child(time)
-	var earlier := 0 if bool(run.assisted) or not Connectivity.shared().online() else Runs.earlier_best(owner, run)
 	if earlier <= 0: return line
 	var compare := VBoxContainer.new()
 	compare.name = "FinishTimeBest"
 	compare.add_theme_constant_override("separation", 0)
 	compare.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	compare.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if int(run.ticks) < earlier:
+	if ticks < earlier:
 		compare.add_child(Kit.text(PlayerCopy.FINISH_NEW_BEST, 24, UiTokens.CREAM, true))
-		compare.add_child(Kit.text(PlayerCopy.DUEL_FASTER % DuelModel.margin_text(earlier - int(run.ticks)), 18))
+		compare.add_child(Kit.text(PlayerCopy.DUEL_FASTER % DuelModel.margin_text(earlier - ticks), 18))
 	else:
 		compare.add_child(Kit.text("%s %s" % [PlayerCopy.LEADERBOARD_YOUR_BEST, Runs.time_text(earlier)], 24))
 	line.add_child(compare)

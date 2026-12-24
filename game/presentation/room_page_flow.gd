@@ -156,6 +156,7 @@ func add_news(parent: VBoxContainer, news: Dictionary, card: bool = false) -> vo
 	RoomPageBuilder.waiting_lines(parent, str(news.get("sub", "")), "", PackedStringArray())
 	# The stage just kept is the stage cleared card: under stage pay it shows the stage's Pollen, whoever closed it.
 	if news.get("pollen", true): host._add_pollen_line(parent, host._stage_result() if str(news.heading) == str(host.chapter.checkpoint_title) else {})
+	if host.online_session == null and str(news.heading) == str(host.chapter.checkpoint_title): host._add_finish_time(parent, false)
 	if not card: return
 	for index in range(parent.get_child_count() - before): parent.move_child(parent.get_child(before + index), index)
 

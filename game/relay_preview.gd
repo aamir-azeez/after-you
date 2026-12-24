@@ -2897,6 +2897,7 @@ func _accept() -> void:
 			_show_save_problem(journey.last_error, "commit")
 			return
 		turn_tries.close(slot)
+		for whole: bool in [false, true]: FinishTimeLine.keep_solo(journey, chapter_key, hard_flow.on(), whole)
 		EndReactionScreen.keep_solo(review)
 		RunReactionStore.new().keep(str(review.get("recording_hash", "")), _review_track)
 	_after_accept()
@@ -3505,10 +3506,13 @@ func _draw_completed(finished_now: bool) -> void:
 	room_page.add_room_actions(card, "complete", "turn", room_page.room_facts())
 	room_page.add_chapter_letter(card)
 
-## A finished friend room's time and how it compares (presentation/finish_time_line.gd).
-func _add_finish_time(box: Container) -> void:
-	if online_session == null or journey == null or not journey.has_method("snapshot"): return
-	var line := FinishTimeLine.build(journey.snapshot(), chapter_key)
+## A finished card's time and how it compares (presentation/finish_time_line.gd): the pair's for a
+## finished room; solo, the whole chapter's or (`whole` off) the newest kept stage's.
+func _add_finish_time(box: Container, whole: bool = true) -> void:
+	if journey == null or _solo_replay_only: return
+	var line: Control = null
+	if online_session == null: line = FinishTimeLine.solo(journey, chapter_key, hard_flow.on(), whole)
+	elif whole and journey.has_method("snapshot"): line = FinishTimeLine.build(journey.snapshot(), chapter_key)
 	if line != null: box.add_child(line)
 
 ## A finished friend room's place on its leaderboard (presentation/board_feedback_flow.gd line_for, which also posts the run).

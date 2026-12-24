@@ -76,28 +76,42 @@ static func entry_id(room_id: String, branch: int) -> String:
 	return ("%s%s\n%d" % [ENTRY_DOMAIN, room_id, branch]).sha256_text().left(32)
 
 ## {ticks, assisted} of a whole run from its final checkpoint, or {} when the chain is not a whole run.
-static func run_time(chapter_key: String, checkpoint: Dictionary) -> Dictionary:
+## `hashes` collects the recording hashes of the turns counted.
+static func run_time(chapter_key: String, checkpoint: Dictionary, hashes: Array = []) -> Dictionary:
 	var stages := int(Registry.descriptor(chapter_key).get("stage_count", 0))
 	if stages < 1 or not Typed.equal(checkpoint.get("stage_index"), stages): return {}
 	var ticks := 0
 	var assisted := false
 	var current := checkpoint
 	for index in range(stages, 0, -1):
-		var proof: Variant = current.get("proof")
-		if not Typed.equal(current.get("stage_index"), index) or not proof is Dictionary: return {}
-		# Every turn of the stage: a and b, or every open turn (core/physical/open_turns.gd).
-		var turns := OpenTurns.proof_turns(proof)
-		if turns.is_empty(): return {}
-		var lengths := []
-		for turn: Variant in turns:
-			if not turn is Dictionary or not Typed.whole_number(turn.get("duration_ticks")): return {}
-			lengths.append(int(turn.duration_ticks))
-			assisted = assisted or not Typed.equal(turn.get("catch_assistance"), false)
-		# Carry-over turns overlap on one shared timeline: a stage counts once (OpenTurns.timeline_shares).
-		var carried := turns.all(func(turn: Dictionary) -> bool: return turn.has(OpenTurns.HANDOFF_TICK))
-		for share: int in (OpenTurns.timeline_shares(lengths) if carried else lengths): ticks += share
+		if not Typed.equal(current.get("stage_index"), index): return {}
+		var stage := stage_time(current, hashes)
+		if stage.is_empty(): return {}
+		ticks += int(stage.ticks)
+		assisted = assisted or bool(stage.assisted)
 		current = Registry.previous_checkpoint(chapter_key, current)
 	return {"ticks": ticks, "assisted": assisted} if Typed.equal(current.get("stage_index"), 0) else {}
+
+## {ticks, assisted} of the stage a checkpoint closed, or {}: the turns that were kept (a turn
+## played again replaces its earlier take), at their played ticks, so no talk, pause or replay.
+static func stage_time(checkpoint: Dictionary, hashes: Array = []) -> Dictionary:
+	var proof: Variant = checkpoint.get("proof")
+	if not proof is Dictionary: return {}
+	# Every turn of the stage: a and b, or every open turn (core/physical/open_turns.gd).
+	var turns := OpenTurns.proof_turns(proof)
+	if turns.is_empty(): return {}
+	var ticks := 0
+	var assisted := false
+	var lengths := []
+	for turn: Variant in turns:
+		if not turn is Dictionary or not Typed.whole_number(turn.get("duration_ticks")): return {}
+		lengths.append(int(turn.duration_ticks))
+		hashes.append(str(turn.get("recording_hash", "")))
+		assisted = assisted or not Typed.equal(turn.get("catch_assistance"), false)
+	# Carry-over turns overlap on one shared timeline: a stage counts once (OpenTurns.timeline_shares).
+	var carried := turns.all(func(turn: Dictionary) -> bool: return turn.has(OpenTurns.HANDOFF_TICK))
+	for share: int in (OpenTurns.timeline_shares(lengths) if carried else lengths): ticks += share
+	return {"ticks": ticks, "assisted": assisted}
 
 ## A room this phone remembers; kept only when it is a finished run with a partner.
 static func note(owner: String, snapshot: Dictionary, chapter_key: String) -> void:

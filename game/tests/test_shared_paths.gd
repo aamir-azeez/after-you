@@ -599,6 +599,7 @@ func _initialize() -> void:
 	_names()
 	_pollen()
 	_saves()
+	_solo_bests()
 	_writes()
 	_taps()
 	_recovery()
@@ -1006,6 +1007,12 @@ func _saves() -> void:
 		_check(false, "%s writes a file itself (line %d): write it through services/atomic_file.gd (write_text, or ConfigFile.encode_to_text into write_text)" % [path, lines[0]])
 	for path: String in SAVE_EXEMPT:
 		_check(seen.has(path), "SAVE_EXEMPT names %s, which writes nothing itself now: delete it" % path)
+
+## Solo best times stay on the phone: only the finish card's line reads them, so no request,
+## cloud save bundle or profile can carry one (services/solo_bests.gd).
+func _solo_bests() -> void:
+	var users: Array = _sources.keys().filter(func(path: String) -> bool: return path != "res://services/solo_bests.gd" and (_sources[path].contains("solo_bests") or _sources[path].contains("solo-bests")))
+	_check(users == ["res://presentation/finish_time_line.gd"], "Only the finish time line reaches the solo best times: %s" % [users])
 
 ## Lines where `source` writes a file without AtomicFile.
 static func _writers(source: String) -> Array[int]:
