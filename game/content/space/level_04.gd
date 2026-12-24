@@ -116,7 +116,7 @@ const ON_RING := [{"kind": "04_bags", "at": [4280, 270], "surface": "low-quay"},
 	{"kind": "04_bags", "at": [4620, -510], "surface": "ring-post", "color": "7fa3b8"}, {"kind": "04_cone", "at": [5240, -500], "surface": "ring-post"}]
 
 static var DATA := Kit.dressing({
-	"look": "aurora", "keep_line": [-40, -55], "ground": {"*": "moon_dock", "platform": "hall_tile", "low-quay": "hall_tile"}, "goal": "04_scale",
+	"look": "aurora", "keep_line": [-40, -45], "ground": {"*": "moon_dock", "platform": "hall_tile", "low-quay": "hall_tile"}, "goal": "04_scale",
 	"props": {"all-aboard": ON_PLATFORM + ON_QUAY_ONE, "hop-off": ON_QUAY_ONE + ON_BOX + ON_QUAY_TWO, "the-mail": ON_QUAY_TWO + ON_RING},
 	"space": {"drift": [
 		{"props": [{"kind": "04_track", "at": [0, 0]}], "at": [26.4, -0.55, -1.2], "bob": 0.0, "turn": 0.0, "tilt": 0.0},

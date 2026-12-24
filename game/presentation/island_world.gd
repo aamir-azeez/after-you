@@ -1701,9 +1701,11 @@ func _present_follow(state: Dictionary, immediate: bool) -> void:
 var throw_view: Variant = null
 ## The part of the view, in view heights from its middle, a kept point stays in: clear of the title, the stick and the
 ## buttons; and of its width, from the middle to each side.
-const KEEP_ABOVE := 0.34
-const KEEP_BELOW := 0.2
+const KEEP_ABOVE := 0.3
+const KEEP_BELOW := 0.24
 const KEEP_ACROSS := 0.4
+## A kept pip is held whole: its head and what it carries, this far over its feet (m).
+const KEEP_PIP := 1.2
 
 ## What the follow camera holds on screen with its pip: a throw's target, and the line the level's dressing keeps
 ## ("keep_line": [z, height] cm, such as a track under the floors) beside the pip.
@@ -1720,7 +1722,8 @@ func _follow_frame() -> Array:
 	var size := _scroll_done_size() if _completion_view else _scroll_size()
 	var points := _kept_points()
 	if _completion_view or points.is_empty(): return [center, size]
-	points.append(actors[_camera_slot(_active_player)].position)
+	var feet: Vector3 = actors[_camera_slot(_active_player)].position
+	points.append_array([feet, feet + Vector3.UP * KEEP_PIP])
 	var looking := Basis.looking_at(-camera_from())
 	var low := Vector2(INF, INF)
 	var high := -low

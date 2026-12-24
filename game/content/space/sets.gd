@@ -7,7 +7,7 @@ extends RefCounted
 ##   "colors" {slot: colour}: its own over the set's, so one model gives several kinds
 ##   "solid"  its shape to stand on, as content/space/kit.gd SOLIDS gives it; [] is walked through
 ##   "goal"   {"back" (m behind the plate), "sign" (m up)}: its name is a goal style, stood behind the plate
-##   "item"   {"material" (the sound it makes), "foot" [x, z] m}: its name is a carried item's style
+##   "item"   {"material" (the sound it makes), "foot" [x, z] m, "overhead"?: the most its half width is over a head, m}: its name is a carried item's style
 ##   "lift"   [x, z] m: its name is a lift style, or a sliding platform's (the "raft" slot); its top is the deck, stretched over the lift's own rect
 ##   "pad"    {"beside" [x, z] m}: its name is a pad style, a plain board with this beside it; the parts with "works"
 ##            (kit/pieces/set_works.gd) turn while a pip stands on the board. It is the board's link to what it moves.

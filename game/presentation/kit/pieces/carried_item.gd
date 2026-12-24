@@ -180,6 +180,10 @@ func _measure() -> void:
 	middle = box.get_center()
 	radius = box.size[box.get_longest_axis_index()] / 2.0
 
+## The widest half width it is held at over a head (m): a space set's item may ask for more ("overhead").
+func overhead() -> float:
+	return float(Sets.row(style).get("item", {}).get("overhead", SpiritVisual.CARRY_RADIUS_MOST))
+
 ## How wide its throw blurs: its body's size, a seed's halo being light, not body.
 func throw_radius() -> float:
 	return SEED_RADIUS if style == "seed" else radius
@@ -200,7 +204,7 @@ func carry(actor: SpiritVisual, immediate: bool = true) -> void:
 	if root.get_parent() != actor.get_parent(): root.reparent(actor.get_parent(), false)
 	# The pip's own shadow shows it now.
 	ContactShadows.set_off(root, true)
-	root.scale = Vector3.ONE * actor.hold_overhead(radius)
+	root.scale = Vector3.ONE * actor.hold_overhead(radius, overhead())
 	_follow()
 	_draw()
 
