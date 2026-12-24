@@ -425,12 +425,16 @@ func _together_refresh(app: Node) -> void:
 	KnownCheckpoints.clear()
 	var bare := _room(THIRD, "2026-09-16T12:00:00.000Z")
 	bare.checkpoint = KnownCheckpoints.flat(bare.checkpoint)
-	api.replies["/v2/rooms"].data.rooms = [bare]
+	# And one still in play there: no replay to list yet, and nothing wrong.
+	var playing := _room("VVVVVVVVVVVVVVVVVVVVVV", "2026-09-17T12:00:00.000Z")
+	playing.merge({"stage_index": 1, "active_role": "a", "completed_pair_ids": ["p0-0"], "checkpoint": KnownCheckpoints.flat(ChapterChain.read(Registry.FIRST_STEPS).checkpoints[1])}, true)
+	api.replies["/v2/rooms"].data.rooms = [bare, playing]
 	api.replies["/v2/rooms/%s/collection" % THIRD] = {"ok": true, "status": 200, "data": {"pairs": [{"pair_id": "p0-0", "branch": 0, "stage_index": 0, "a_hash": "a".repeat(64), "b_hash": "b".repeat(64), "checkpoint_hash": "c".repeat(64)}]}}
 	_open_together(app)
 	await _finish_load(app)
 	await app.replays_flow._refresh_shared_replay_rooms()
 	_check(app.shared_replays.last_error.is_empty() and app.shared_replays.elsewhere("chapter:" + THIRD), "A room played on another phone is found, with nothing wrong: " + app.shared_replays.last_error)
+	_check(not app.shared_replays.rooms().any(func(room: Dictionary) -> bool: return room.room_id == playing.room_id), "A room still in play on another phone is not among the finished ones")
 	var pickers: Array = app.overlay.find_children("*", "OptionButton", true, false)
 	_check(pickers.size() == 1 and app.replays_flow.shared_replay_room != "chapter:" + THIRD, "A saved room stays open and the picker offers the others")
 	if pickers.size() == 1:
