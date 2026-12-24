@@ -75,11 +75,8 @@ var _firefly_rests: Array[Vector3] = []
 ## Dressing props that bob on their water (a spec's "bob"): each holds its rest
 ## height and a phase in meta, and rides kit/floats.gd's rowboat heave.
 var _bobbing: Array[Node3D] = []
-## Small things by the path that live and notice a pip (kit/lively.gd).
-var _lively: Array[Node3D] = []
 ## The characters standing in the shown stage who are not pips, by id (kit/talker.gd; the dressing's "talkers").
 var talkers: Dictionary = {}
-const Lively = preload("res://presentation/kit/lively.gd")
 const Talker = preload("res://presentation/kit/talker.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
@@ -1298,19 +1295,17 @@ func _advance_ambient(delta: float) -> void:
 	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
-	_advance_neighbours(delta)
+	_advance_talkers(delta)
 
-## Everyone and everything by the path that notices the pips.
-func _advance_neighbours(delta: float) -> void:
-	if _lively.is_empty() and talkers.is_empty(): return
+## The characters by the path breathe and turn to the pips.
+func _advance_talkers(delta: float) -> void:
+	if talkers.is_empty(): return
 	var pips := PackedVector3Array()
 	for actor: SpiritVisual in actors.values():
 		if actor.visible: pips.append(actor.global_position)
 	for talker: Node3D in talkers.values():
 		talker.advance(delta, pips, reduced_motion)
 		talker.face_to(get_viewport().get_camera_3d())
-	if reduced_motion: Lively.still(_lively)
-	else: Lively.advance(_lively, time, pips)
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose
@@ -2180,7 +2175,6 @@ func _load_dressing() -> void:
 	_fireflies.clear()
 	_firefly_rests.clear()
 	_bobbing.clear()
-	_lively.clear()
 	talkers.clear()
 
 func _dressing_stage_id() -> String:
@@ -2381,7 +2375,6 @@ func _dressed_prop(prop: Node3D) -> void:
 		prop.set_meta("rest_y", prop.position.y)
 		prop.set_meta("phase", float(prop.position.x) * 0.9)
 		_bobbing.append(prop)
-	_lively.append_array(Lively.found(prop))
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water
 ## world floats a boat that stands over water); false builds it as a prop.
