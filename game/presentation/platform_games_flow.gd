@@ -43,6 +43,8 @@ var _offer_modal: Control
 var _offer_retry := false
 ## "Use it" was tapped and the friend code is on its way here.
 var _restoring := false
+## That "Use it" was refused and the player has been told why.
+var _restore_said := false
 
 ## The pop-up closed: true for "Use it".
 signal _offer_answered(accepted: bool)
@@ -66,6 +68,7 @@ func attach() -> void:
 	OnlineGate.shared().bind(platform, show_card)
 	if not platform.changed.is_connected(_on_changed): platform.changed.connect(_on_changed)
 	if not platform.notice.is_connected(_on_notice): platform.notice.connect(_on_notice)
+	if not platform.refused.is_connected(_on_refused): platform.refused.connect(_on_refused)
 	if host.settings_flow.has_signal("closed") and not host.settings_flow.closed.is_connected(note_progress): host.settings_flow.closed.connect(note_progress)
 	platform.note_progress()
 	BackupLimit.note_phone()
@@ -79,6 +82,7 @@ func detach() -> void:
 	OnlineGate.shared().unbind()
 	if platform.changed.is_connected(_on_changed): platform.changed.disconnect(_on_changed)
 	if platform.notice.is_connected(_on_notice): platform.notice.disconnect(_on_notice)
+	if platform.refused.is_connected(_on_refused): platform.refused.disconnect(_on_refused)
 
 func note_progress() -> void:
 	var platform := games()
@@ -97,6 +101,9 @@ func forget_identity() -> void:
 	if platform != null: platform.forget_identity()
 
 func _on_notice(text: String) -> void:
+	if host != null and is_instance_valid(host): host._news(text)
+
+func _on_refused(text: String) -> void:
 	if host != null and is_instance_valid(host): host._toast(text)
 
 func _on_changed() -> void:
@@ -159,7 +166,11 @@ func _open_offer(platform: Node) -> void:
 func _accept(platform: Node) -> void:
 	if _restoring: return
 	_restoring = true
+	_restore_said = false
+	var heard := func(_text: String) -> void: _restore_said = true
+	platform.refused.connect(heard)
 	await platform.accept_offer()
+	platform.refused.disconnect(heard)
 	_restoring = false
 	_restore_finished.emit()
 
@@ -183,8 +194,8 @@ func before_new_identity(report: Callable = Callable()) -> String:
 		if not accepted:
 			host._report(report, PlayerCopy.PLATFORM_GAMES_BRING_BACK_FIRST % platform.display_name())
 			return "stop"
-		# The restore failed (its own state says why in Settings): nothing is made now.
-		host._report(report, PlayerCopy.PLATFORM_GAMES_TRY_LATER)
+		# The restore failed: nothing is made now. A refusal has said why; a second line would replace it.
+		if not _restore_said: host._report(report, PlayerCopy.PLATFORM_GAMES_TRY_LATER)
 		return "stop"
 	if answer == "wait": host._report(report, PlayerCopy.PLATFORM_GAMES_TRY_LATER)
 	return answer if answer in ["create", "restored"] else "stop"

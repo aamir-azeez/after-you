@@ -43,6 +43,14 @@ static func offered_keys() -> Array[String]:
 		if key not in UNRELEASED: result.append(key)
 	return result
 
+## The file of the chapter's talking characters (services/talk_cues.gd): the descriptor's "talk", or content/talk/<level id>.json
+## when there is one, or "".
+static func talk(key: String) -> String:
+	var named := str(_chapter(key).get("talk", ""))
+	if not named.is_empty(): return named
+	var found: String = LazyScripts.fetch("res://services/talk_script.gd").path(key)
+	return found if FileAccess.file_exists(found) else ""
+
 static func is_cooperative(key: String) -> bool:
 	return bool(_family(key).get("cooperative", false))
 
@@ -115,7 +123,7 @@ static func _descriptor(key: String) -> Dictionary:
 		"stage_count": level.stages.size(), "local_path": _chapter(key).local_path,
 		"summary": Emphasis.plain(str(words.get("summary", ""))),
 		"checkpoint_title": words.get("checkpoint_title", ""), "checkpoint_text": words.get("checkpoint_text", ""),
-		"completion_text": words.get("completion", ""), "ending": str(_chapter(key).get("ending", ""))}
+		"completion_text": words.get("completion", ""), "ending": str(_chapter(key).get("ending", "")), "opening": str(_chapter(key).get("opening", ""))}
 
 ## The chapter's letter for About this chapter: {"greeting", "body" (the
 ## summary with its *emphasis* markup), "signoff", "address", "postmark",

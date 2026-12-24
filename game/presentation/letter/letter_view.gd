@@ -6,6 +6,7 @@ extends Control
 ## tag taped over its corner. A long letter scrolls under the title while the
 ## tag stays put. Reduced motion shows the letter at once.
 ## The words come from Registry.letter (services/chapter_registry.gd).
+const TapButton = preload("res://presentation/kit/tap_button.gd")
 const Emphasis = preload("res://presentation/emphasis.gd")
 const BackLayers = preload("res://presentation/back_layers.gd")
 const SoftEdges = preload("res://presentation/kit/soft_edges.gd")
@@ -321,7 +322,8 @@ func _card_style() -> StyleBoxFlat:
 ## then its back (flap, seal), the flap opening as `flap` goes from 0 to 1.
 ## With front_flaps off, the side and bottom flaps are left to the Pocket,
 ## which draws them over the letter.
-class Envelope extends Button:
+class Envelope extends TapButton:
+
 	var letter: Dictionary = {}
 	var stamp: Texture2D
 	var paper_colour := ENVELOPE

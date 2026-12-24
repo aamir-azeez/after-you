@@ -259,8 +259,6 @@ func bind_room(room_id: String) -> bool:
 		return _error("identity_unavailable", PlayerCopy.RELAY_ROOM_COORDINATOR_86B1462AD35E)
 	if _owner != "" and (identity.player_id != _owner or int(identity.epoch) != _epoch):
 		invalidate_identity()
-	if not _state.is_empty() and not _state.pending.is_empty() and room_id != _room:
-		return _error("pending_operation", PlayerCopy.RELAY_ROOM_COORDINATOR_244F104F48A5)
 	if _busy != 0 or _replay_recovering:
 		return _error("request_busy", PlayerCopy.RELAY_ROOM_COORDINATOR_51FA87EA6C7A)
 	var keep_remote_hold: bool = _remote_hold and _owner == identity.player_id and _epoch == int(identity.epoch) and _room == room_id
@@ -483,6 +481,11 @@ func snapshot() -> Dictionary:
 
 func pending() -> Dictionary:
 	return _state.pending.duplicate(true) if _guard() else {}
+
+
+## pending() without the copy, only to read (services/unsent_turns.gd).
+func waiting_request() -> Dictionary:
+	return _state.pending if _guard() else {}
 
 
 func last_receipt() -> Dictionary:
@@ -1450,11 +1453,8 @@ func _network_error(response: Dictionary, definitive_rejection: bool = false) ->
 		_retire_live()
 		next.auth_required = true
 		changed = true
-	# A failed lookup or revoked credential says nothing about whether an earlier
-	# POST was accepted. Only a definitive mutation rejection permits archival.
-	# Restoring the host's access can admit this same exact request later.
-	# Keep its durable key and rehearsal available for normal reconciliation.
-	if definitive_rejection and status >= 400 and status < 500 and status not in [401, 408, 429] and code != "host_unlock_required" and code not in PlayerCopy.ERR_RETRY_HELPS and not next.pending.is_empty():
+	# A failed lookup says nothing about whether an earlier POST was accepted.
+	if definitive_rejection and refused_for_good(status, code) and not next.pending.is_empty():
 		next.pending.held = true
 		next.pending.error_code = code
 		changed = true
@@ -1483,6 +1483,13 @@ func _network_error(response: Dictionary, definitive_rejection: bool = false) ->
 	elif status in [404, 410]:
 		message = PlayerCopy.RELAY_ROOM_COORDINATOR_DEB2573FA986
 	return _error(code, message)
+
+
+## Whether this answer to a sent turn is the server's last word on it. A revoked
+## credential, a rate limit or an outage says nothing about the turn, and
+## restoring the host's access can admit the same exact request later.
+static func refused_for_good(status: int, code: String) -> bool:
+	return status >= 400 and status < 500 and status not in [401, 408, 429] and code != "host_unlock_required" and code not in PlayerCopy.ERR_RETRY_HELPS
 
 
 ## The server no longer has this room for this player: the other member closed

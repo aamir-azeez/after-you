@@ -1,4 +1,4 @@
-extends Button
+extends "res://presentation/kit/tap_button.gd"
 ## The button in the leaderboard screen's chapter title row that opens the same chapter's board in
 ## Google Play Games (Android) or Game Center (iPhone), board 1 of the platform boards concept
 ## (claude-20261011 platform-boards). Everything it shows comes from PlatformGames
@@ -85,3 +85,4 @@ func _open() -> void:
 	if _service == null or board.is_empty() or _service.board_showing(): return
 	var still := func() -> bool: return is_inside_tree() and is_visible_in_tree()
 	await _service.show_board(board, still)
+

@@ -31,7 +31,6 @@
 		"maple",
 		"twin_sprout",
 		"warm_tip",
-		"pond_bud",
 		"knit",
 		"night_sky",
 		"patchwork",
@@ -638,18 +637,6 @@
 			"slot": "carry",
 			"sold": true,
 			"tier": "common",
-			"unlock": ""
-		},
-		"pond_bud": {
-			"code": 213,
-			"currency": "pollen",
-			"id": "pond_bud",
-			"price": 5000,
-			"released": false,
-			"set": "",
-			"slot": "leaf",
-			"sold": true,
-			"tier": "uncommon",
 			"unlock": ""
 		},
 		"proud": {

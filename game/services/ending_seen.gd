@@ -11,9 +11,12 @@ const PATH := "user://endings_seen.json"
 const MOST := 64
 
 var path := PATH
+## 0: no limit, for a list whose ids all come from the levels' own files (the talks', services/talk_run.gd).
+var most := MOST
 
-func _init(save_path: String = PATH) -> void:
+func _init(save_path: String = PATH, limit: int = MOST) -> void:
 	path = save_path
+	most = limit
 
 ## The level ids watched, oldest first. A missing or broken file reads as none.
 func levels() -> Array[String]:
@@ -21,7 +24,7 @@ func levels() -> Array[String]:
 	var result: Array[String] = []
 	if not data is Dictionary: return result
 	for level: Variant in data.levels:
-		if level is String and not level.is_empty() and not level in result and result.size() < MOST: result.append(level)
+		if level is String and not level.is_empty() and not level in result and (most == 0 or result.size() < most): result.append(level)
 	return result
 
 func seen(level: String) -> bool:
@@ -32,5 +35,5 @@ func mark(level: String) -> bool:
 	var known := levels()
 	if level in known: return true
 	known.append(level)
-	while known.size() > MOST: known.remove_at(0)
+	while most > 0 and known.size() > most: known.remove_at(0)
 	return AtomicFile.write_text(path, JSON.stringify({"levels": known}))

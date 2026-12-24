@@ -114,6 +114,7 @@ class FakeHost extends Node:
 	func _view_leaderboard(board: String) -> void: boards_viewed.append(board)
 	func _home_settling() -> bool: return false
 	func _toast(text: String) -> void: toasts.append(text)
+	func _news(text: String) -> void: toasts.append(text)
 
 func _run() -> void:
 	for path: String in [RUNS_PATH, PLACINGS_PATH]: _clear(path)

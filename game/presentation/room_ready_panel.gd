@@ -1,6 +1,7 @@
 extends MarginContainer
 ## Ordinary online room presentation; the caller retains all turn/session actions.
 const ThemeRules = preload("res://presentation/control_theme.gd")
+const ToastSpot = preload("res://presentation/toast_spot.gd")
 const BACK = preload("res://assets/ui/social/arrow-left.svg")
 ## The shade behind the title and hint: the page colour, and how far below
 ## the hint it fades out.
@@ -73,6 +74,7 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	panel.add_theme_stylebox_override("panel",ThemeRules.rounded(Color("163c36"),20,Color("54766a")))
 	columns.add_child(panel)
+	ToastSpot.keep_clear(panel)
 	var inset := MarginContainer.new()
 	inset.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var padding := 20 if short_layout else 28

@@ -27,6 +27,7 @@ extends RefCounted
 ## _show_ready(), _show_online_waiting(), _online_refresh(), _begin(),
 ## _after_visible_wait(), _drop_prefetch(), _solo_turn_changed(), ability_turn.ability_level_restarted(), _note_refusal(),
 ## _leave_turn_for_redo() and offer_redo_alerts.
+const ToastSpot = preload("res://presentation/toast_spot.gd")
 const RedoClient = preload("res://services/redo_client.gd")
 const RedoPrompts = preload("res://services/redo_prompts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -245,7 +246,7 @@ func note_answers() -> void:
 func _answered(accepted: bool) -> void:
 	var friend := partner()
 	if not accepted and host.running:
-		OfflineHold.say_reason(PlayerCopy.REDO_KEPT % friend + ". " + PlayerCopy.REDO_NO_LINE)
+		host._news(PlayerCopy.REDO_KEPT % friend + ". " + PlayerCopy.REDO_NO_LINE)
 		update_hud()
 		return
 	if accepted: host._leave_turn_for_redo()
@@ -305,11 +306,20 @@ func _show_note() -> void:
 	label.add_theme_font_size_override("font_size", 20)
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
+	panel.visible = false
 	host.controls.hud.add_child(panel)
-	panel.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	panel.size = panel.get_combined_minimum_size()
-	panel.position = Vector2((host.controls.hud.size.x - panel.size.x) * 0.5, 104.0)
-	host.get_tree().create_timer(NOTE_SECONDS).timeout.connect(func() -> void: if is_instance_valid(panel): panel.queue_free())
+	# It answers the tap that started the turn, so it takes the spot at once; its time counts
+	# from now, shown or not, so it never comes up late in the turn.
+	var time := Timer.new()
+	time.one_shot = true
+	time.timeout.connect(panel.queue_free)
+	panel.add_child(time)
+	time.start(NOTE_SECONDS)
+	var shows := func() -> void: panel.visible = true
+	var steps_aside := func(_urgent: bool) -> bool:
+		panel.visible = false
+		return true
+	ToastSpot.ask({"card": panel, "rank": ToastSpot.URGENT, "fit": panel.reset_size, "show": shows, "hide": steps_aside})
 
 ## Home's Play my turn again (or Start over, `kind` "start_over") opened `room_id`: once its
 ## request shows, it is answered.

@@ -300,6 +300,8 @@ func _test_identity_and_entitlement() -> void:
 	app.purchases._configuration = {"purchase_mode":"google_play","entitlement_id":"full_journey_play"}
 	app.set_process(false)
 	app.set_physics_process(false)
+	await process_frame
+	_check(root.has_node("WaitingSaves"),"Main starts what saves waiting claims as the app goes away, in a solo level too")
 	app.config["revenuecat_public_key"]=""
 	var fake := FakeApi.new()
 	app.add_child(fake)
@@ -467,6 +469,8 @@ func _test_lighthouse_paywall(app: Node) -> void:
 		app.store_flow.purchase_completed("gone",gone[0],{})
 		app.identity_loading = false
 		_check(not app.store_flow.store_action_pending and app.toast.text == gone[1],"%s finishing with the account not ready says so: %s" % [gone[0],app.toast.text])
+		app._toast("Synthetic later refusal.")
+		_check(app.toast.waiting_lines().any(func(entry: Dictionary) -> bool: return entry.text == gone[1]),"and a later refusal does not drop it")
 	# Full Journey ending while the app is open says so once.
 	app.toast.dismiss()
 	app.toast.text = ""

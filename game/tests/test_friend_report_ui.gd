@@ -74,6 +74,7 @@ class Nicknames extends RefCounted:
 
 class Notices extends Node:
 	var lines: Array = []
+	func friends_poll_failed(_text: String) -> void: pass
 	func friends_notice(text: String, _news: bool) -> void:
 		lines.append(text)
 

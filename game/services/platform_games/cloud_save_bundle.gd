@@ -13,6 +13,9 @@ extends RefCounted
 ## - journals: per chapter, the copy with more finished stages; this phone's on a tie;
 ## - settings: the copy changed last, by its change stamp (never a device's clock order alone:
 ##   a copy with no recorded change has stamp 0 and loses to any real change).
+## Journals that do not fit one slot go to the overflow slots (slot_name, cloud_save_sync.gd), in
+## this same format. Any copy that leaves some out says so with ELSEWHERE, so phones know to read those slots.
+##
 ## merge(a, b) is commutative in content except where it prefers `a` on an exact tie, and
 ## merge(x, x) == x, so applying the same cloud copy twice changes nothing.
 ##
@@ -26,8 +29,15 @@ const MAGIC := "AYC1"
 ## Saved Games allows 3 MiB a slot; this leaves room for the header and Google's own limit checks.
 const MAX_BYTES := 2_900_000
 ## Larger than any real bundle; a decompressed size above this is refused, and
-## encode drops journals until it fits.
+## pack leaves journals out until it fits.
 const MAX_JSON_BYTES := 24_000_000
+const SLOT := "after-you-progress"
+## Slots after the first, used only once the journals outgrow it. Each holds at least one journal
+## of any size (relay_journey.gd MAX_SAVE_BYTES), and many of the usual ones.
+const OVERFLOW_SLOTS := 6
+## In a copy's "completed": more journals are in the next slot. Older builds pass an id they do not
+## know through and never apply it, so they still read and keep such a copy.
+const ELSEWHERE := "journals-in-the-next-slot"
 ## Settings that follow a player between phones. Graphics, frame rate and notification
 ## switches belong to the device (and to its system permission), so they stay local.
 ## Every key a copy may hold: older builds wrote "assistance" and the "sound" switch too, so a copy with them still reads.
@@ -47,6 +57,14 @@ static var _patterns: Dictionary = {}
 ## Compiles every pattern once on the calling (main) thread, so worker threads only read the cache.
 static func warm() -> void:
 	for pattern: String in [LEVEL_ID, JOURNAL_NAME, KEEPSAKE_ID, DIGEST, CHAPTER_KEY]: _matches("", pattern)
+
+## The progress slots in order: 0 is the one every build reads, the rest are the overflow.
+static func slot_name(index: int) -> String:
+	return SLOT if index == 0 else "%s-%d" % [SLOT, index + 1]
+
+## Whether a copy left journals out for the next slot.
+static func elsewhere(bundle: Dictionary) -> bool:
+	return bundle.get("completed", {}).has(ELSEWHERE)
 
 static func empty() -> Dictionary:
 	return {"schema_version": SCHEMA_VERSION, "settings": {"values": {}, "stamp": 0}, "completed": {}, "replays": {}, "removed_replays": {}, "keepsakes": {}, "journals": {}, "hard": {}}
@@ -141,18 +159,22 @@ static func adds_to(merged: Dictionary, held: Dictionary) -> bool:
 static func fingerprint(bundle: Dictionary) -> String:
 	return JSON.stringify(_sorted(bundle)).sha256_text()
 
-## Bytes for a Saved Games slot: magic, raw length, then zstd JSON. Journals are dropped,
-## fewest stages first, until the bundle fits; completions, keepsakes and settings always fit.
-static func encode(bundle: Dictionary) -> PackedByteArray:
-	var working := bundle.duplicate(true)
-	# A copy with no Hard marks keeps the seven fields older builds read.
-	if working.get("hard", {}).is_empty(): working.erase("hard")
-	var order: Array = working.journals.keys()
+## What one Saved Games slot takes of a bundle: {"bytes": magic, raw length, then zstd JSON,
+## "kept": the bundle in them, "left": the journals that did not fit, by name}. Journals are left
+## out fewest stages first; completions, keepsakes and settings always fit.
+static func pack(bundle: Dictionary) -> Dictionary:
+	var kept := bundle.duplicate()
+	kept.journals = bundle.journals.duplicate()
+	var left := {}
+	var order: Array = kept.journals.keys()
 	order.sort_custom(func(x: String, y: String) -> bool:
-		var sx := int(working.journals[x].stages)
-		var sy := int(working.journals[y].stages)
+		var sx := int(kept.journals[x].stages)
+		var sy := int(kept.journals[y].stages)
 		return sx < sy or (sx == sy and x < y))
 	while true:
+		var working := kept.duplicate()
+		# A copy with no Hard marks keeps the seven fields older builds read.
+		if working.get("hard", {}).is_empty(): working.erase("hard")
 		var raw := JSON.stringify(_sorted(working)).to_utf8_buffer()
 		var packed := raw.compress(FileAccess.COMPRESSION_ZSTD)
 		var out := MAGIC.to_ascii_buffer()
@@ -161,9 +183,17 @@ static func encode(bundle: Dictionary) -> PackedByteArray:
 		size.encode_u32(0, raw.size())
 		out.append_array(size)
 		out.append_array(packed)
-		if (out.size() <= MAX_BYTES and raw.size() <= MAX_JSON_BYTES) or order.is_empty(): return out
-		working.journals.erase(order.pop_front())
-	return PackedByteArray()
+		if (out.size() <= MAX_BYTES and raw.size() <= MAX_JSON_BYTES) or order.is_empty(): return {"bytes": out, "kept": kept, "left": left}
+		var name: String = order.pop_front()
+		left[name] = kept.journals[name]
+		kept.journals.erase(name)
+		if not elsewhere(kept):
+			kept.completed = kept.completed.duplicate()
+			kept.completed[ELSEWHERE] = true
+	return {}
+
+static func encode(bundle: Dictionary) -> PackedByteArray:
+	return pack(bundle).bytes
 
 ## A bundle from slot bytes. Empty bytes are a new slot (empty()). Anything malformed is {}.
 static func decode(bytes: PackedByteArray) -> Dictionary:
