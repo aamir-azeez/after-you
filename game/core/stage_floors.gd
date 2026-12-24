@@ -4,6 +4,8 @@ extends RefCounted
 ## that is over. A stage without the field has the whole level, as always. Read in the two places a stage's own level is
 ## put together: the simulation (core/physical/runtime.gd) and the world's view (core/cooperative/stage_catalog.gd).
 
+const Typed = preload("res://services/typed_values.gd")
+
 ## Leaves in `level` (a copy) only what `stage` stands on.
 static func keep(level: Dictionary, stage: Dictionary) -> void:
 	if not stage.has("floors"): return
@@ -17,3 +19,8 @@ static func of(level: Dictionary, stage: Dictionary) -> Dictionary:
 	var kept := level.duplicate()
 	keep(kept, stage)
 	return kept
+
+## Whether `simulation` still stands on `stage` of `level` as a turn started there does: what a save checks, alone and in a
+## room, before it keeps the turn.
+static func plays(simulation: RefCounted, level: Dictionary, stage: Dictionary) -> bool:
+	return Typed.same(simulation.get("level"), of(level, stage)) and Typed.same(simulation.get("stage"), stage)
