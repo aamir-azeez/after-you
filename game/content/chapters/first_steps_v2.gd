@@ -50,7 +50,7 @@ const DATA := {
 			"hard": PlayerCopy.KEEPSAKE_BELL_ARCH_HARD,
 			"top": PlayerCopy.KEEPSAKE_BELL_ARCH_TOP,
 		},
-		"sounds": {"base": "bell_rung", "together": "lift_ready", "top": "island_bloomed"},
+		"sounds": {"base": "bell_rung", "together": "lift_ready", "hard": "tower_bell", "top": "island_bloomed"},
 	},
 	"letter": {"stamp": "teacup", "address": [PlayerCopy.LETTER_COTTAGE, PlayerCopy.LETTER_COTTAGE_LINE],
 		"postmark": PlayerCopy.LETTER_POST_MEADOW, "signoff": PlayerCopy.LETTER_SEE_YOU_SOON},
