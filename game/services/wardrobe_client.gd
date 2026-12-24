@@ -56,7 +56,7 @@ const SPEND_PATH := "/v1/pollen/spend"
 const EQUIP_PATH := "/v1/pollen/equip"
 ## Tells the server which ability the pip wears on its back, for other players' view of the profile.
 const BACK_PATH := "/v1/pollen/back"
-## Sends of one action that got no answer before it gives up (the next tap starts a new one).
+## Sends of one action that got no answer before it gives up.
 const MAX_SENDS := 3
 ## Answers after which the phone reads the wardrobe again, because what it showed was out of date.
 const STALE := ["already_owned", "pollen_price_changed", "not_for_sale", "not_owned", "pollen_locked", "fruits_short", "fruits_blocked", "sunshine_active", "energy_full", "level_free", "level_unlocks_disabled", "ability_xp_short", "ability_step_locked", "abilities_disabled", "level_required"]
@@ -89,7 +89,7 @@ var energy: RefCounted
 var abilities: RefCounted
 ## The player level kept from the same reads (services/player_level.gd).
 var levels: RefCounted
-## The keys of purchases the server has not answered for sure, kept on disk (services/spend_keys.gd).
+## The keys of purchases with no receipt yet, kept on disk (services/spend_keys.gd).
 var keys: RefCounted
 var _api: Node
 ## () -> {server, owner} of the signed-in player, or {} (Main's _names_scope).
@@ -246,7 +246,7 @@ func _spend(kind: String, id: String, cost: int, fruit_only: bool, extra: Dictio
 	if not online(): return {"ok": false, "code": "offline", "receipt": {}}
 	if _busy: return {"ok": false, "code": "busy", "receipt": {}}
 	_busy = true
-	# The key of a request the server has not answered for sure comes back with it, so a
+	# The key of a request with no receipt yet comes back with it, so a
 	# committed spend whose reply was lost is answered, never made twice (services/spend_keys.gd).
 	var request := SpendKeys.signature(kind, id, cost, extra)
 	var kept: Dictionary = keys.key_for(str(context.server), str(context.owner), request, new_key)
@@ -254,8 +254,10 @@ func _spend(kind: String, id: String, cost: int, fruit_only: bool, extra: Dictio
 	body.merge(extra)
 	var response := await _send(SPEND_PATH, body)
 	var answer := _answer(response)
-	# Any answer below 500 is the server's last word on this key; no answer keeps it for the next tap.
-	if response.get("ok", false) or (int(response.get("status", 0)) > 0 and int(response.get("status", 0)) < 500):
+	# Only the receipt spends the key. A refusal keeps it: the request limit, the sign-in and a login page on
+	# the way answer before the server looks for the key's receipt, and an earlier send may still land after
+	# any refusal. Sent again it buys once either way. A key the server holds for another request goes.
+	if answer.ok or answer.code == "idempotency_key_reused":
 		keys.settle(str(context.server), str(context.owner), request)
 	if answer.ok and scope() == context:
 		# A receipt the server replays may be older than what shows: the balances it carries are
