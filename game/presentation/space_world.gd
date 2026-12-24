@@ -227,11 +227,18 @@ func _build_glasshouse(root: Node3D) -> void:
 
 func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(state, immediate)
+	if far_sky != null: far_sky.win(bool(state.get("complete", false)))
 	for event: Variant in state.get("events", []):
 		if not str(event).begins_with("landed:"): continue
 		var on := str(state.players[str(event).get_slice(":", 1)].surface_id)
 		for prefix: String in _solid_props:
 			if on.begins_with("on:" + prefix): _springs[prefix] = 0.0
+
+## What eyes on the far landmark follow: the level's own item, else a pip.
+func _eye_catcher() -> Variant:
+	for piece: RefCounted in _item_pieces.values(): return piece.root.global_position
+	for actor: Node3D in actors.values(): return actor.global_position
+	return null
 
 func _process(delta: float) -> void:
 	super._process(delta)
@@ -239,6 +246,7 @@ func _process(delta: float) -> void:
 
 func _advance_ambient(delta: float) -> void:
 	super._advance_ambient(delta)
+	if far_sky != null: far_sky.look_at_spot(_eye_catcher())
 	var clock := 0.0 if reduced_motion else time
 	for drifter: Dictionary in _drifters:
 		if not is_instance_valid(drifter.node): continue

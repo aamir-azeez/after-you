@@ -63,6 +63,11 @@ const SKIES := {
 		"far": [
 			{"part": "moon_crater", "at": [0.36, 0.12], "size": 0.22, "share": 0.05, "haze": 0.2, "spin": 0.8, "colors": {"rock": "dfe6f4", "rock_dark": "a3b4d8", "rock_light": "ffffff"}},
 			{"part": "far_rock_a", "at": [-0.60, 0.30], "size": 0.10, "share": 0.13, "haze": 0.2, "bob": 0.012, "spin": 2.0}]},
+	# Bath time: a clean pale blue going pink, with banks of cloud like suds.
+	"bubble_bath": {
+		"sky": {"high": "6fb4d6", "middle": "b8dfea", "low": "ffe0e4", "at": 0.04, "stars": "ffffff", "star_share": 0.35, "star_light": 0.7,
+			"glow": "fff6ea", "glow_at": [-0.45, 0.32, 0.5, 0.6], "clouds": {"top": -0.24, "lit": "fffaf8", "dark": "f2c3d0"}},
+		"haze": "bcdce8", "key": "fff6ea", "shade": "a9a3c8", "far": []},
 	# A violet night with a river of stars and kites let go into it.
 	"lantern_night": {
 		"sky": {"high": "2a2358", "middle": "57428c", "low": "a06fa8", "at": 0.12, "stars": "fff2cf", "star_share": 1.0, "star_light": 1.0,
