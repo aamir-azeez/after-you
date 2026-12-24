@@ -30,7 +30,7 @@ const MISSING := Color.MAGENTA
 
 ## path -> {part: {"xform": Transform3D in the model's space, "slots": {slot: ArrayMesh}}}
 static var _models: Dictionary = {}
-## [path, part, colour key] -> painted ArrayMesh
+## [path, part, slots, colour key] -> painted ArrayMesh
 static var _painted: Dictionary = {}
 
 ## A part's resting transform in the model (where Blender placed its origin).
@@ -86,7 +86,7 @@ static func painted(path: String, part: String, colors: Dictionary) -> ArrayMesh
 		if colors.has(slot) and colors[slot] == null: slot_meshes.erase(slot)
 	var tints: Array = []
 	for slot: String in slot_meshes: tints.append(_color(colors, slot, path, part, true))
-	var key := [path, part, tints]
+	var key := [path, part, slot_meshes.keys(), tints]
 	var kept: ArrayMesh = _painted.get(key)
 	if kept != null: return kept
 	var tool := SurfaceTool.new()
