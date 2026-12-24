@@ -10,6 +10,7 @@ extends RefCounted
 ##   static var DATA := Kit.dressing({...})  its scenery (content/space/kit.gd)
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
 ##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
+##   const CLIMBS := [surface ids]      (optional) floors empty hands are meant to jump up to: the goal then needs an item, as full hands can't jump
 ##   const WORLD, THUMBNAIL             (optional) its own world or picture
 ##
 ## They are offered only when content/chapters/space.gd is released, as the test build makes it. The editor (tests and
@@ -120,3 +121,4 @@ static func _rock_posts(level: Dictionary, stage: Dictionary, pieces: Dictionary
 
 static func route(key: String) -> Dictionary: return _own(key, "ROUTE", {})
 static func boosts(key: String) -> Array: return _own(key, "BOOSTS", [])
+static func climbs(key: String) -> Array: return _own(key, "CLIMBS", [])

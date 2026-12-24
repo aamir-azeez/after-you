@@ -88,31 +88,54 @@ static func _box(top: Dictionary) -> Rect2:
 
 ## What jumping skips on this stage as it starts, as messages: a shut crossing whose two floors one pip gets to anyway,
 ## alone or off its friend's head (unless that floor is one of `boosts`, the level's word that it is meant), and a goal
-## both pips get to alone with nothing opened, which leaves no puzzle.
-static func skips(sim: RefCounted, boosts: Array) -> Array[String]:
+## both pips get to alone with nothing opened, which leaves no puzzle. Between floors of two heights only the way up
+## counts: falling down is free. `climbs`: floors empty hands are meant to jump up to; a goal on one must need an item
+## (full hands never jump).
+static func skips(sim: RefCounted, boosts: Array, climbs: Array = []) -> Array[String]:
 	var found: Array[String] = []
 	var goal := str(sim.stage.goal.surface_id)
+	var climbed := goal in climbs
+	if climbed and not '"item_id"' in JSON.stringify(sim.stage.get("goal_policy", {})): found.append("empty hands climb to the goal and it needs no item")
 	var goes: Array = []
 	for slot: String in ["p0", "p1"]:
-		var start := str(sim._players[slot].surface_id)
+		var start: Dictionary = sim._players[slot].duplicate(true)
 		for boost: bool in [false, true]:
-			var could := closure(sim, [start], boost)
+			var could := closure(sim, [str(start.surface_id)], boost)
+			# Where each search sets off, and the shut crossings it could skip.
 			var suspects: Dictionary = {}
 			for bridge: Dictionary in sim.level.get("bridges", []):
 				if bool(sim._routes.get(str(bridge.id), false)): continue
 				var ends := [str(bridge.from_surface), str(bridge.to_surface)]
 				if ends[0] == ends[1] or not (could.has(ends[0]) and could.has(ends[1])): continue
 				if boost and (ends[0] in boosts or ends[1] in boosts): continue
-				suspects[str(bridge.id)] = ends
-			if suspects.is_empty() and (boost or not could.has(goal)): continue
-			# The closure ignores walls and running room: ask the real flights.
-			var really := reach(sim, slot, 60, 12, HABITS.slice(0, 3), boost)
-			print("    %s%s: %d places, %d flights in %d ms" % [slot, " off a head" if boost else " alone", really.cells, really.flights, really.ms])
-			if not boost and really.surfaces.has(goal): goes.append(slot)
-			for id: String in suspects:
-				if suspects[id].all(func(end: String) -> bool: return really.surfaces.has(end)): found.append("%s%s gets to both ends of %s by jumping while it is shut" % [slot, ", off its friend's head," if boost else " alone", id])
+				var tall := _floors(sim, ends)
+				var from := ""
+				if int(tall[0].top) != int(tall[1].top):
+					if int(tall[0].top) > int(tall[1].top): ends.reverse()
+					if ends[1] in climbs or not closure(sim, [ends[0]], boost).has(ends[1]): continue
+					from = ends[0]
+				if not suspects.has(from): suspects[from] = {}
+				suspects[from][str(bridge.id)] = ends
+			if not boost and not climbed and could.has(goal) and not suspects.has(""): suspects[""] = {}
+			for from: String in suspects:
+				# The closure ignores walls and running room: ask the real flights.
+				if not from.is_empty(): sim._players[slot] = _middle(sim, from)
+				var really := reach(sim, slot, 60, 12, HABITS.slice(0, 3), boost)
+				sim._players[slot] = start.duplicate(true)
+				print("    %s%s%s: %d places, %d flights in %d ms" % [slot, " off a head" if boost else " alone", " from " + from if from else "", really.cells, really.flights, really.ms])
+				if not boost and not climbed and from.is_empty() and really.surfaces.has(goal): goes.append(slot)
+				for id: String in suspects[from]:
+					if suspects[from][id].all(func(end: String) -> bool: return really.surfaces.has(end)): found.append("%s%s gets to both ends of %s by jumping while it is shut" % [slot, ", off its friend's head," if boost else " alone", id])
 	if goes.size() == 2: found.append("both pips jump to the goal alone, with nothing opened")
 	return found
+
+static func _floors(sim: RefCounted, ids: Array) -> Array:
+	return ids.map(func(id: String) -> Dictionary: return sim._low.floors.filter(func(floor: Dictionary) -> bool: return str(floor.id) == id)[0])
+
+## A pip in the middle of floor `id`.
+static func _middle(sim: RefCounted, id: String) -> Dictionary:
+	var floor: Dictionary = _floors(sim, [id])[0]
+	return {"x": (int(floor.rect[0]) + int(floor.rect[2])) / 2, "z": (int(floor.rect[1]) + int(floor.rect[3])) / 2, "height": int(floor.top), "surface_id": id}
 
 static func _cell(player: Dictionary, grid: int) -> String:
 	return "%s %d %d" % [player.surface_id, floori(int(player.x) / float(grid)), floori(int(player.z) / float(grid))]

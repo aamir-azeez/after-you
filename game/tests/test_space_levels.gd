@@ -80,7 +80,7 @@ func _stages(key: String) -> void:
 		if index >= level.stages.size(): break
 		var stage_id := str(level.stages[index].id)
 		if index < played.pairs.size(): _replays(level, stage_id, played.checkpoints[index], played.pairs[index].turns)
-		var skipped: Array = Reach.skips(Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim, Space.boosts(key))
+		var skipped: Array = Reach.skips(Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim, Space.boosts(key), Space.climbs(key))
 		_check(skipped.is_empty(), "No jump skips anything on %s: %s" % [stage_id, "; ".join(skipped)])
 
 func _replays(level: Dictionary, stage_id: String, begin: Dictionary, made: Array) -> void:
