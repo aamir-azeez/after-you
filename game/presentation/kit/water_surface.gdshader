@@ -170,7 +170,7 @@ void fragment() {
 			} else {
 				float at = mod(f * 0.618 * stream_length + clock * stream, stream_length);
 				u = (along_across.x - at) / half_len;
-				v = along_across.y - (fract(f * 0.377 + 0.13) - 0.5) * 0.56 - 0.025 * sin(u * 2.6 + f * 2.0);
+				v = along_across.y - (fract(f * 0.377 + 0.13) - 0.5) * 0.56 - 0.01 * sin(u * 2.6 + f * 2.0);
 			}
 			// Tapered to points and unevenly bright, so none reads as a painted line.
 			float thick = 0.022 * max(1.0 - u * u, 0.0);

@@ -17,7 +17,11 @@ const CarriedItem = preload("res://presentation/kit/pieces/carried_item.gd")
 const PINK := Color("e2779c")
 
 static func capture(world: Node3D, key: String, _stage_id: String, kit: Dictionary) -> Node:
+	# A runner keeps one world for neighbouring shots: drop the last shot's piece.
+	for old: Node in world.terrain.get_children():
+		if old.has_meta("story_places"): old.free()
 	var holder := Node3D.new()
+	holder.set_meta("story_places", true)
 	holder.name = "StoryPlaces"
 	world.terrain.add_child(holder)
 	match str(kit.what):

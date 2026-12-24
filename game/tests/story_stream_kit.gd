@@ -154,7 +154,7 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 	var d := joint + 0.4
 	while d < run - 0.55:
 		cuts.append(d)
-		d += 0.55
+		d += 0.6
 	for t: float in [0.5, 0.3, 0.14, 0.0]: cuts.append(maxf(run - t, off))
 	cuts.sort()
 	var rows: Array = []
@@ -292,8 +292,7 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 		foam.line(_v(q, level + WaterlineFoam.FOAM_LIFT), half * 0.55, 1.0, 0.0, atan2(-across_end.y, across_end.x))
 	if sprung:
 		var splash: Vector2 = corners[0] + _at(line, 0.0)[1] * 0.38
-		for k in range(2):
-			foam.line(_v(splash, level + WaterlineFoam.FOAM_LIFT), 0.2, 1.0, 0.0, k * PI * 0.5 + 0.4)
+		foam.ring(_v(splash, level + WaterlineFoam.FOAM_LIFT), Vector2(0.14, 0.14), 1.0, 1.0)
 	foam.commit()
 	var fall_half := across_end * (half - 0.02)
 	_fall(piece, _v(lip - fall_half, level), _v(lip + fall_half, level), forward, 0.32, 1.7, updates)
