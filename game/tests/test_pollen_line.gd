@@ -227,8 +227,8 @@ func _check_layout(preview: Preview, redraw: Callable, context: String) -> void:
 	redraw.call()
 	await _settle()
 
-## The finished room's panel at a phone, a wide phone and a tablet shape: every button (pinned under the rows) sits whole
-## inside the screen, and the XP row does once scrolled to (the card keeps the one width, so long results scroll).
+## The finished room's panel at a phone, a wide phone and a tablet shape: nothing scrolls, and every button (pinned under
+## the content) and the XP row sit whole inside the screen.
 func _check_end_fit(preview: Preview) -> void:
 	var viewport := preview.get_parent() as SubViewport
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(1600, 720), Vector2i(1280, 960)]:
@@ -237,14 +237,12 @@ func _check_end_fit(preview: Preview) -> void:
 		await _settle()
 		var screen := Rect2(Vector2.ZERO, Vector2(size))
 		var scroll := preview.overlay.find_child("RoomActionsScroll", true, false) as ScrollContainer
+		_check(scroll != null and scroll.get_v_scroll_bar().max_value <= scroll.size.y + 0.5, "The end card fits without scrolling at %s (%.0f of %.0f)" % [size, scroll.get_v_scroll_bar().max_value if scroll != null else -1.0, scroll.size.y if scroll != null else -1.0])
 		var footer := preview.overlay.find_child("RoomActionsFooter", true, false) as Control
 		_check(footer != null and footer.visible and footer.get_child_count() > 0, "The end card's buttons are pinned in the footer at %s" % size)
 		for button: Button in preview.overlay.find_children("*", "Button", true, false):
-			if button.is_visible_in_tree() and button.size.x > 0.0 and not scroll.is_ancestor_of(button): _check(screen.encloses(button.get_global_rect()), "'%s' is whole inside the screen at %s (%s)" % [button.text, size, button.get_global_rect()])
+			if button.is_visible_in_tree() and button.size.x > 0.0: _check(screen.encloses(button.get_global_rect()), "'%s' is whole inside the screen at %s (%s)" % [button.text, size, button.get_global_rect()])
 		var xp := preview.overlay.find_child("PlayerXpLine", true, false) as Control
-		if scroll != null and xp != null:
-			scroll.ensure_control_visible(xp)
-			await _settle()
 		_check(xp != null and screen.encloses(xp.get_global_rect()), "The XP row is inside the screen at %s" % size)
 	viewport.size = SIZES[0]
 	preview._show_completed()

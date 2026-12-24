@@ -104,5 +104,4 @@ static func _stage_line(ticks: int, earlier: int) -> Control:
 	time.name = "FinishTimeValue"
 	line.add_child(time)
 	if earlier > 0: line.add_child(_compare(ticks, earlier, 18, 16))
-	for label: Node in line.find_children("*", "Label", true, false): (label as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	return line

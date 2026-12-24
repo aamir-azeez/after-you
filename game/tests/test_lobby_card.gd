@@ -1,7 +1,8 @@
 extends "res://tests/test_relay_online.gd"
 ## The lobby between turns (presentation/room_ready_panel.gd): its card has one
 ## width and one place in every state, solo and online, on every screen size,
-## whatever it holds, and it shows the stage's time so far.
+## whatever it holds (a finished friend room on a wide screen takes the results
+## width instead), and it shows the stage's time so far.
 const RecordedRules = preload("res://tests/recorded_rules.gd")
 const ReadyPanel = preload("res://presentation/room_ready_panel.gd")
 const Journey = preload("res://services/relay_journey.gd")
@@ -125,8 +126,10 @@ func _states(app: Node, context: String, words: String) -> void:
 		_check(panel != null and panel.is_visible_in_tree(), "The card is drawn at " + at)
 		if panel == null: continue
 		var rect := panel.get_global_rect()
-		_check(is_equal_approx(rect.size.x, ReadyPanel.WIDTH), "The card is %.0f wide, not %.0f, at %s" % [ReadyPanel.WIDTH, rect.size.x, at])
-		var first: Rect2 = first_rects.get_or_add(size[0], rect)
+		var results: bool = app.online_session != null and context == "finished" and app.ui.size.x >= 1100.0
+		var width: float = ReadyPanel.RESULTS_WIDTH if results else ReadyPanel.WIDTH
+		_check(is_equal_approx(rect.size.x, width), "The card is %.0f wide, not %.0f, at %s" % [rect.size.x, width, at])
+		var first: Rect2 = rect if results else first_rects.get_or_add(size[0], rect)
 		_check(is_equal_approx(rect.position.x, first.position.x) and is_equal_approx(rect.position.y, first.position.y) and is_equal_approx(rect.size.x, first.size.x), "The card stays where it was (%s, was %s) at %s" % [rect, first, at])
 		_check(root.get_visible_rect().encloses(rect), "The card is on screen at %s: %s" % [at, rect])
 		if app.online_session == null and not context.ends_with("finished"):

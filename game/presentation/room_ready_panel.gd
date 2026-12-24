@@ -9,11 +9,14 @@ const SHADE := Color(0.055, 0.17, 0.16, 0.8)
 const SHADE_FADE := 72.0
 ## The card's one width on every room page, whatever it holds: long text wraps or shortens inside.
 const WIDTH := 520.0
+## The one exception: a finished friend room's results, two columns side by side on a wide screen, so nothing scrolls.
+const RESULTS_WIDTH := 920.0
 var scene_space: Control
 var actions: VBoxContainer
 ## The actions pinned under the scrolling content, at the panel's bottom (the finished chapter's buttons).
 var footer: VBoxContainer
 var header: HBoxContainer
+var _panel: PanelContainer
 ## The page's left column: the stage text, the scene and the envelope under it.
 var introduction: VBoxContainer
 var short_layout := false
@@ -65,6 +68,7 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	introduction.add_child(scene_space)
 	_add_title_shade()
 	var panel := PanelContainer.new()
+	_panel = panel
 	panel.name = "RoomActionsPanel"
 	panel.custom_minimum_size.x = WIDTH
 	# Hug the actions and sit at the top of the row; the scroll viewport caps the
@@ -120,6 +124,10 @@ func build(chapter: String, turn: String, hint: String, heading_font: Font, back
 	columns.resized.connect(fit.call_deferred)
 	fit.call_deferred()
 	return actions
+
+## Gives the card the results width (RESULTS_WIDTH).
+func show_results() -> void:
+	_panel.custom_minimum_size.x = RESULTS_WIDTH
 
 ## A soft shade behind the title and hint rows, so they stay readable when the
 ## room camera brings the scene up under them. It reaches the screen's top and
