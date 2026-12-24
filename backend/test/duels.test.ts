@@ -363,6 +363,12 @@ describe("give up", () => {
     const rows = async (headers: Record<string, string>) => (await ok<{ rooms: Any[] }>(call("/v1/room-inbox", "GET", a1, undefined, ON, headers))).rooms.filter(row => row.room_id === room.room_id);
     expect(await rows({ "X-AfterYou-Room-Duel": "1" })).toEqual([expect.objectContaining({ duel: true })]);
     expect((await rows({}))[0]).not.toHaveProperty("duel");
+    // A rolled back Worker sends every stored value field to apps: each must be one the live one (4e154af54) knows.
+    const kept = await runInDurableObject(env.PLAYERS.getByName(a1.player_id), async (_, ctx) =>
+      JSON.parse(ctx.storage.sql.exec<{ entry: string }>("SELECT entry FROM room_index WHERE room_id=?", room.room_id).one().entry) as { duel?: true; value: Any });
+    expect(kept.duel).toBe(true);
+    const live = ["room_id", "chapter", "membership", "status", "revision", "remote_activity_sequence", "activity_at", "partner_left", "partner_reaction", "partner_line", "partner_name", "redo", "open_turns", "hard", "expired", "match_left", "duel_masks"];
+    expect(Object.keys(kept.value).filter(key => !live.includes(key))).toEqual([]);
     const close = () => call(`/v2/rooms/${room.room_id}`, "DELETE", a1);
     const refused = await close();
     expect([refused.status, await errorCode(refused)]).toEqual([409, "duel_room_open"]);

@@ -74,7 +74,12 @@ export type RoomInboxEntry = {
   /** Only on a "closed" entry (clients that send ROOM_INBOX_CLOSED_HEADER "3"): a queue match room its other player left (closed, or erased their account). */
   match_left?: true;
 };
-export type RoomInboxProjection = Omit<RoomInboxEntry, "family" | "api_version">;
+export type RoomInboxProjection = Omit<RoomInboxEntry, "family" | "api_version" | "duel">;
+/**
+ * A room's answer as the room index stores it. `duel` sits beside `value`, never in it: a rolled back Worker sends every
+ * stored value field to apps, which refuse a whole list over one they don't know.
+ */
+export type RoomInboxRead = Outcome<RoomInboxProjection> & { duel?: true };
 
 /** A room erased by a member (closed, or their identity deleted) keeps only a tombstone row. */
 function closedRoom(storage: DurableObjectStorage): boolean {
@@ -125,7 +130,7 @@ export function legacyInboxProjection(storage: DurableObjectStorage, player: str
  * still reads as the finished chapter rather than an unknown room.
  */
 /** `names` (the display names flag): the projection also carries the other member's stored name, when there is one (display-names.ts). */
-export function relayInboxProjection(storage: DurableObjectStorage, player: string, names = false, hard = false): Outcome<RoomInboxProjection> {
+export function relayInboxProjection(storage: DurableObjectStorage, player: string, names = false, hard = false): RoomInboxRead {
   const row = storage.sql.exec<{
     room_id: string; revision: number; stage_index: number; branch: number; level_id: string; level_version: number;
     definition_hash: string; host_id: string; guest_id: string | null; a_turn_id: string | null; checkpoint_hash: string | null; packed_checkpoint: string | null; updated_at: string; passes: number | null; next_first_slot: string | null;
@@ -147,7 +152,7 @@ export function relayInboxProjection(storage: DurableObjectStorage, player: stri
     }
   } catch { return fail(409, "unsupported_chapter"); }
   const activity = remoteRoomActivity(storage, player);
-  return ok({
+  const read = ok<RoomInboxProjection>({
     room_id: row.room_id, chapter: { id: row.level_id, version: row.level_version },
     membership: { host_id: row.host_id, guest_id: row.guest_id, you_are_host: row.host_id === player },
     status: turnStatus(player, row.guest_id, active), revision: row.revision,
@@ -158,10 +163,10 @@ export function relayInboxProjection(storage: DurableObjectStorage, player: stri
     ...(row.guest_id ? inboxRedo(storage, player, row, () => checkpointHash(row)) : {}),
     ...(open ? { open_turns: open } : {}),
     ...(hard ? { hard: true as const } : {}),
-    ...(duelLink(storage) ? { duel: true as const } : {}),
     // A public duel's or queue room: the Worker shows the partner's stand-in, never their id (duels/public-mask.ts).
     ...roomMasks(storage, row)
   });
+  return duelLink(storage) ? { ...read, duel: true } : read;
 }
 
 /** The checkpoint's next_first_slot from either row form (carry-over turns only); an unreadable packed checkpoint names none. */
@@ -216,7 +221,7 @@ export async function pooled<T, R>(items: readonly T[], size: number, work: (ite
 }
 
 /** A link's projection, read live or taken from the room index; null stands for a read that failed. */
-export type InboxSource = () => Promise<Outcome<RoomInboxProjection> | null> | Outcome<RoomInboxProjection> | null;
+export type InboxSource = () => Promise<RoomInboxRead | null> | RoomInboxRead | null;
 
 /**
  * The one way an inbox entry is built, for the original and the indexed inbox.
@@ -240,13 +245,13 @@ export async function inboxEntry(link: RoomLink, source: InboxSource, showClosed
       const marked = result.code === "room_expired" ? { expired: true as const } : result.code === "room_left" && showClosed === 3 ? { match_left: true as const } : {};
       return named({ ...fallback(link, "closed"), ...marked });
     }
-    const { partner_left, partner_reaction, partner_line, partner_name, redo, open_turns, hard, duel, ...value } = result.value;
+    const { partner_left, partner_reaction, partner_line, partner_name, redo, open_turns, hard, ...value } = result.value;
     if (await blocked(value.membership.host_id!, value.membership.guest_id)) return null;
     return named({ ...value, family: version === 1 ? "legacy" : "relay", api_version: version, ...(showLeft && partner_left ? { partner_left } : {}),
       ...(showReactions && partner_reaction !== undefined ? { partner_reaction: shownFace(partner_reaction, facePacks) } : {}),
       ...(showChat && partner_line !== undefined ? { partner_line } : {}),
       ...(redo !== undefined && (showRedo >= 2 || (showRedo === 1 && !redo.state.startsWith("start_over_"))) ? { redo } : {}),
-      ...(showOpenTurns && open_turns !== undefined ? { open_turns } : {}), ...(showHard && hard ? { hard } : {}), ...(showDuel && duel ? { duel } : {}) }, partner_name);
+      ...(showOpenTurns && open_turns !== undefined ? { open_turns } : {}), ...(showHard && hard ? { hard } : {}), ...(showDuel && result.duel ? { duel: result.duel } : {}) }, partner_name);
   } catch (error) { logWarning("room_inbox_entry_failed", { api_version: version, reason: errorCode(error) }); return named(fallback(link)); }
 }
 
