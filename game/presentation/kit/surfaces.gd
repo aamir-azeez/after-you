@@ -16,6 +16,7 @@ const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const MoonShell = preload("res://presentation/kit/moon_shell.gd")
+const BookPile = preload("res://presentation/kit/book_pile.gd")
 
 const STYLES := {
 	# Meadow grass over a soil band and warm sandstone. A floating shell under
@@ -59,6 +60,10 @@ const STYLES := {
 	"moon_dock": {"top": Color("cfa274"), "trim": Color("8a6148"), "skirt": Color("7d5743"), "band": Color("6a4a3c"), "rock": Color("8d7f9c"), "lines": "x", "line": Color("936c4e"), "spacing": 0.3, "alt": Color("bd9066"), "joints": 1.4, "rockless": true, "logs": Color("8a6148")},
 	# Thick greenhouse glass in a brass frame: the sky shows through it.
 	"star_glass": {"top": Color(0.74, 0.92, 0.95, 0.34), "trim": Color("e0b45e"), "skirt": Color("c9964a"), "band": Color("a8783c"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("e9c67c"), "spacing": 1.2, "rockless": true, "glass": true},
+	# The open page of a big book, on the pile it lies on (kit/book_pile.gd): "cover" is its cover, "ink" its printing.
+	"book_page": {"top": Color("f6ead0"), "trim": Color("fffaf0"), "skirt": Color("e4d3ad"), "band": Color("d8c498"), "rock": Color("d8c498"), "lines": "", "cover": Color("c9503f"), "ink": Color("c5b593")},
+	"book_page_teal": {"top": Color("f3ead6"), "trim": Color("fffaf0"), "skirt": Color("e4d3ad"), "band": Color("d8c498"), "rock": Color("d8c498"), "lines": "", "cover": Color("2f7f86"), "ink": Color("b9bda6")},
+	"book_page_gold": {"top": Color("f8e9c6"), "trim": Color("fffaf0"), "skirt": Color("e4d3ad"), "band": Color("d8c498"), "rock": Color("d8c498"), "lines": "", "cover": Color("e2a63c"), "ink": Color("cfb27c")},
 }
 
 static func has_style(name: String) -> bool:
@@ -67,7 +72,8 @@ static func has_style(name: String) -> bool:
 ## What each style's ground sounds like underfoot (SoundCues.STEP_SURFACES): wood, stone, grass or sand.
 const STEP_OF := {"grass": "grass", "reed_bank": "grass", "deck": "wood", "timber": "wood", "boardwalk": "wood", "sand": "sand",
 	"tile": "stone", "sandstone": "stone", "harbour": "stone", "terracotta": "stone", "honey_cobble": "stone", "mossy_flags": "stone", "river_stone": "stone",
-	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "star_glass": "stone"}
+	"moon_moss": "grass", "cheese_rock": "stone", "moon_dust": "sand", "moon_dock": "wood", "star_glass": "stone",
+	"book_page": "wood", "book_page_teal": "wood", "book_page_gold": "wood"}
 
 ## The step surface of the ground `at` (world space) stands on, "" on none (a crossing, water): the
 ## registered ground whose top is at its height and whose drawn pieces hold the point.
@@ -149,7 +155,7 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 	# run along the shape's outer edges only, each a centimetre short of its
 	# ends, so an end never lies on the face of what stands at a corner (a
 	# hatch's rim, a post, a frame).
-	for edge: Array in joined(WalkReach.outline(shape)) if not style.has("shell") else []:
+	for edge: Array in joined(WalkReach.outline(shape)) if not style.has("shell") and not style.has("cover") else []:
 		for span: Array in _trim_spans(edge, notches):
 			var length := (float(span[1]) - float(span[0])) / 100.0 - 0.02
 			var middle := (float(span[0]) + float(span[1])) / 200.0
@@ -160,6 +166,10 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 	MoonShell.paint(shape, style, parent)
 	if style.has("shell"):
 		MoonShell.build(shape, style, near, parent)
+		return
+	if style.has("cover"):
+		BookPile.print_page(shape, style, parent)
+		BookPile.build(shape, style, float(island.get("height_cm", 0)) / 100.0, parent)
 		return
 	if style.has("logs"): _logs(whole, style, parent)
 	# The skirts of a rockless floor run under the whole drawn shape; the rock

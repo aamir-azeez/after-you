@@ -20,6 +20,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       control itself: a spoked wheel on a timber post, facing the camera,
 ##       rope wound on its drum and a handle knob in the owner's colour on its
 ##       rim; it turns a half turn to each next value.
+##   "ribbon_reel": a fat reel of ribbon on a stand, facing the camera, turning a third of the way on at each next value and
+##       never back; the level lays its ribbon ("space": {"ribbons"}, presentation/space_world.gd).
 ##   "tiller": a swing span's control (kit/pieces/swing_span.gd): nothing drawn, the span's
 ##       capstan is it. Only an anchor over the post for the bubble's tail; the world builds
 ##       it for a platform's "tiller", never from a pin.
@@ -46,7 +48,9 @@ const LEVER_STYLES := ["plain", "brass"]
 ## Styles that stand a prop beside a plain lever.
 const PROPS := ["lamp_post", "gate_arch", "shutter"]
 ## Styles that are a turning wheel, the control itself, with no lever.
-const WHEELS := ["valve", "rope_wheel", "lens_crank"]
+const WHEELS := ["valve", "rope_wheel", "lens_crank", "ribbon_reel"]
+## The ones no line leaves and whose knob needs no side of its own.
+const FREE_WHEELS := ["lens_crank", "ribbon_reel"]
 ## Lens crank: the Lighthouse gallery crank (assets/models/lens_crank.glb), a flat hand wheel turning about up
 ## a third of a turn to each next value; the rod from its gearbox plugs into the keep lantern room.
 const CRANK_MODEL := "res://assets/models/lens_crank.glb"
@@ -100,6 +104,12 @@ const ROPE_WHEEL_AT := Vector3(0, 0.66, 0.02)
 const WHEEL_R := 0.26
 const ROPE_TOP := 1.02
 const ROPE := Parts.ROPE_TAN
+## Ribbon reel: its axle over its spot, its cream sides' radius and how wide the ribbon is.
+const REEL_AT := Vector3(0, 0.40, 0)
+const REEL_R := 0.30
+const REEL_WIDE := 0.20
+const REEL_TOP := 0.86
+const RIBBON := Color("d8453e")
 
 var _lever: RefCounted
 var _values: Array = []
@@ -107,6 +117,7 @@ var _shown := 0.0
 var _target := 0.0
 var _count := 1
 var _placed := false
+var _index := 0
 var _over := 0.0
 var _wheel: Node3D
 var _lamp: MeshInstance3D
@@ -131,6 +142,14 @@ func set_value(index: int, immediate: bool = false) -> void:
 	if index < 0: return
 	var value := str(_values[index]) if index < _values.size() else ""
 	match style:
+		"ribbon_reel":
+			# On by as many values as it moved, wherever the last one was, so it never winds back.
+			_target += TAU / 3.0 * float(posmod(index - _index, maxi(_values.size(), 1)))
+			_index = index
+			if immediate or not _placed:
+				_placed = true
+				_shown = _target
+				_pose()
 		"valve", "rope_wheel", "lens_crank":
 			var target := value_angle(index, _count) if style == "valve" else TAU * float(index) / 3.0 if style == "lens_crank" else PI * float(index) + _knob_turn
 			if target != _target or immediate:
@@ -159,7 +178,7 @@ func _face_first_pill() -> void:
 		# A handle at the first value leans over by -TILT about z.
 		var pulled := Vector3(sin(Lever.TILT), cos(Lever.TILT), 0.0)
 		_lever.set_mirror(-1.0 if handle_side(pulled, frame, LabelBubble.world_view(anchor)) > 0.0 else 1.0)
-	elif is_instance_valid(_rope_wheel) and style != "lens_crank":
+	elif is_instance_valid(_rope_wheel) and style not in FREE_WHEELS:
 		var knob := Vector3.RIGHT
 		var turn := PI if handle_side(knob, _frame(_rope_wheel.get_parent()), LabelBubble.world_view(_rope_wheel)) > 0.0 else 0.0
 		_knob_turn = turn
@@ -204,6 +223,7 @@ func anchor_lift() -> float:
 		"valve": return VALVE_TOP - Lever.KNOB_REACH
 		"rope_wheel": return ROPE_TOP - Lever.KNOB_REACH
 		"lens_crank": return CRANK_TOP - Lever.KNOB_REACH
+		"ribbon_reel": return REEL_TOP - Lever.KNOB_REACH
 		"tiller": return SwingSpan.TILLER_TOP - Lever.KNOB_REACH
 	return _lever.anchor_lift()
 
@@ -224,11 +244,11 @@ func shown() -> float:
 
 ## A rope wheel's rope leaves its rim; a lever selector's, its lever's drum.
 func pull_part() -> Node3D:
-	if is_instance_valid(_rope_wheel) and style != "lens_crank": return _rope_wheel
+	if is_instance_valid(_rope_wheel) and style not in FREE_WHEELS: return _rope_wheel
 	return _lever.pull_part() if _lever != null else null
 
 func pull_line() -> String:
-	if is_instance_valid(_rope_wheel) and style != "lens_crank": return "rope"
+	if is_instance_valid(_rope_wheel) and style not in FREE_WHEELS: return "rope"
 	return _lever.pull_line() if _lever != null else "rope"
 
 func moving_parts() -> Array[Node3D]:
@@ -259,6 +279,7 @@ func _make(selector_style: String, at: Vector3, parent: Node3D, options: Diction
 		var knob := Parts.owner_color(str(options.get("owner", "p0")))
 		if style == "valve": _make_valve(knob, Array(options.get("marks", [])))
 		elif style == "lens_crank": _make_lens_crank()
+		elif style == "ribbon_reel": _make_ribbon_reel(knob)
 		else: _make_rope_wheel(knob)
 		_pose()
 		return
@@ -278,6 +299,24 @@ func _make_lens_crank() -> void:
 	Models.still(CRANK_MODEL, "rod_mark", CRANK_COLORS, root)
 	_rope_wheel = Models.moving(CRANK_MODEL, "rim", CRANK_COLORS, root)
 	_rope_wheel.name = "LensCrankWheel"
+
+## Two cream sides with the ribbon wound between them, on a low stand, and a handle knob in the owner's colour.
+func _make_ribbon_reel(knob: Color) -> void:
+	for side: float in [-1.0, 1.0]:
+		for lean: float in [-1.0, 1.0]:
+			var leg := Parts.box(Vector3(0.05, REEL_AT.y + 0.06, 0.04), Parts.TIMBER, Vector3(lean * 0.09, REEL_AT.y * 0.5, side * (REEL_WIDE * 0.5 + 0.075)), root)
+			leg.rotation.z = lean * 0.42
+	_rope_wheel = Node3D.new()
+	_rope_wheel.name = "RibbonReel"
+	_rope_wheel.position = REEL_AT
+	root.add_child(_rope_wheel)
+	Parts.disc(REEL_R * 0.80, REEL_WIDE, RIBBON, Vector3.ZERO, _rope_wheel, -1.0, 24).rotation.x = PI / 2.0
+	for side: float in [-1.0, 1.0]:
+		var face := side * (REEL_WIDE * 0.5 + 0.016)
+		Parts.disc(REEL_R, 0.032, Parts.CREAM, Vector3(0, 0, face), _rope_wheel, -1.0, 24).rotation.x = PI / 2.0
+		for spoke in range(3): Parts.disc(0.05, 0.012, RIBBON, Vector3(cos(float(spoke) * TAU / 3.0), sin(float(spoke) * TAU / 3.0), 0) * REEL_R * 0.58 + Vector3(0, 0, side * (REEL_WIDE * 0.5 + 0.036)), _rope_wheel, -1.0, 12).rotation.x = PI / 2.0
+	Parts.disc(0.03, REEL_WIDE + 0.20, Parts.BRASS, Vector3.ZERO, _rope_wheel).rotation.x = PI / 2.0
+	Parts.ball(0.05, knob, Vector3(REEL_R * 0.72, 0, REEL_WIDE * 0.5 + 0.09), _rope_wheel)
 
 ## A timber post on a plank foot holding a spoked wheel (turning about the
 ## north-south axis, so it faces the camera) with rope wound on its drum and

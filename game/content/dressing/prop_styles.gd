@@ -135,13 +135,13 @@ const SLOTS := {
 	# each built by its kit under presentation/kit/pieces/. A piece behaves the
 	# same in every style; only its look changes.
 	"lever": {"plain": {}, "brass": {}, "winch": {}, "bolt": {}, "lantern": {}},
-	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "rope_wheel": {}, "lens_crank": {}},
+	"selector": {"plain": {}, "brass": {}, "valve": {}, "lamp_post": {}, "gate_arch": {}, "shutter": {}, "rope_wheel": {}, "lens_crank": {}, "ribbon_reel": {}},
 	"pad": {"board": {}, "crank_board": {}, "crank": {}, "pan": {}, "bellows": {}},
 	# A ball pad (kit/pieces/pad.gd BALL_STYLES, assets/models/ball_pads.glb): the floor
 	# piece the shared ball rolls onto. The woven mat is the fallback.
 	"ball_pad": {"woven_mat": {}, "stone_ring": {}, "tile_dish": {}},
 	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}},
-	"lift": {"plain": {}, "rope_tower": {}, "wheel": {}, "rock": {}},
+	"lift": {"plain": {}, "rope_tower": {}, "wheel": {}, "rock": {}, "pop_house": {}, "pop_tree": {}, "pop_tower": {}, "pop_swan": {}, "pop_cloud": {}, "pop_gold": {}},
 	# The new pieces' looks (rules 20): a crossing's deck, a rope raft, a stair
 	# ridden up only (a pull-up rope ladder or a turning wheel), the fog round a
 	# lit lantern and a spillway made a waterfall.

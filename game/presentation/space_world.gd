@@ -4,6 +4,7 @@ extends "res://presentation/journey_world.gd"
 ## lands on gives a little. A level's dressing says how all of it looks under "space". Everything here is presentation.
 const Models = preload("res://presentation/kit/models.gd")
 const Kit = preload("res://content/space/kit.gd")
+const Paper = preload("res://presentation/kit/paper.gd")
 const FogMarshEnding = preload("res://content/endings/fog_marsh.gd")
 const ROCKET := "res://assets/models/marsh_rocket.glb"
 const ROCKET_SCALE := 0.3
@@ -36,6 +37,7 @@ func show_stage(stage: Dictionary) -> void:
 	_build_rocks()
 	_build_drifters()
 	_build_own()
+	_build_ribbons()
 	for prop: Node in terrain.find_children("Prop_*", "Node3D", true, false):
 		var spec: Dictionary = prop.get_meta("dressing_spec", {})
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
@@ -164,6 +166,24 @@ func _lost() -> Array:
 	var bounds := _bounds()
 	return [{"props": [{"kind": "boat", "at": [0, 0]}, {"kind": "lantern", "at": [38, 0], "size": 0.55, "up": 0.14}], "at": [bounds.position.x + bounds.size.x * 0.4, 1.9, bounds.position.y - 2.6], "bob": 0.14, "turn": 0.05, "slide": [0.1, 0.0]},
 		{"props": [{"kind": "crate", "at": [0, 0], "size": 0.9}], "at": [bounds.position.x + bounds.size.x * 0.72, 2.9, bounds.position.y - 0.6], "turn": 0.22}]
+
+## The ribbons that join a "ribbon_reel" to what it turns, from the dressing's "space": {"ribbons": [{"control": a control of
+## the stage, "points": [[x, height, z] cm, ...]}]}: one flat band along the points. A ribbon is its control's link, so no pipe
+## is laid for it.
+const RIBBON_WIDE := 0.15
+func _ribbons() -> Array:
+	var here: Array = _shown_stage.get("controls", []).map(func(control: Dictionary) -> String: return str(control.id))
+	return dressing.get("space", {}).get("ribbons", []).filter(func(ribbon: Dictionary) -> bool: return str(ribbon.control) in here)
+
+func shown_links() -> Array:
+	return _ribbons().map(func(ribbon: Dictionary) -> Array: return [str(ribbon.control), ""])
+
+func _build_ribbons() -> void:
+	for ribbon: Dictionary in _ribbons():
+		var paper := Paper.new()
+		var points: Array = ribbon.points.map(func(point: Array) -> Vector3: return Vector3(point[0], point[1], point[2]) / 100.0)
+		paper.band(points, RIBBON_WIDE, Color("d8453e"), Color("f4a08e"))
+		paper.done(terrain, "Ribbon")
 
 func _build_own() -> void:
 	for spec: Dictionary in dressing.get("space", {}).get("builds", []):

@@ -21,7 +21,10 @@ const STAGES := {
 	"the-castle-page": {"title": "The Castle Page", "hint_a": "Everything on the page moves at once. Watch all three.", "hint_b": "The tower is flat before it is tall."},
 	"the-last-page": {"title": "The Last Page", "hint_a": "No jumping with the star. Walk where the paper is level.", "hint_b": "Sometimes the way up goes down first."},
 }
-const PIECES := {}
+const PIECES := {
+	"ribbon": "ribbon_reel", "ribbon-top": "ribbon_reel", "castle-ribbon": "ribbon_reel", "castle-ribbon-top": "ribbon_reel", "last-ribbon": "ribbon_reel", "last-ribbon-top": "ribbon_reel",
+	"house": "pop_house", "tree": "pop_tree", "tower": "pop_tower", "swan": "pop_swan", "left": "pop_tree", "right-hand": "pop_gold", "cloud": "pop_cloud",
+}
 ## Reached off a friend's head too, from the ink bottle or from paper that stands halfway.
 const BOOSTS := ["shelf", "last"]
 ## The heights of the pages (cm).
@@ -88,5 +91,14 @@ const ROUTE := {
 }
 
 static var DATA := Kit.dressing({
+	"ground": {"*": "book_page", "shelf": "book_page_teal", "last": "book_page_gold"},
 	"props": {"*": []},
+	"space": {
+		# Each ribbon runs along the fold of its page and up to the reel at its other end.
+		"ribbons": [
+			{"control": "ribbon", "points": [[220, 1, 60], [220, 1, 10], [980, 1, 10], [980, 1, 3], [980, 264, 3], [980, 264, -60]]},
+			{"control": "castle-ribbon", "points": [[800, 263, -290], [800, 263, -325], [1262, 263, -325], [1674, 640, -372], [1750, 638, -372], [1750, 638, -540]]},
+			{"control": "last-ribbon", "points": [[1760, 638, -730], [1760, 638, -765], [2200, 638, -765], [2574, 910, -800], [2660, 908, -800], [2660, 908, -960]]},
+		],
+	},
 })
