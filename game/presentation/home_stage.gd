@@ -1,5 +1,6 @@
 extends Control
 const ButtonTicks = preload("res://presentation/button_ticks.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const EdgeTeeter = preload("res://presentation/kit/edge_teeter.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -365,10 +366,6 @@ static func _fit_pill(button: Button) -> void:
 ## the header actions it keeps clear of, and the size, visibility and text of the
 ## controls it places. Equal to the last layout's means placing them again
 ## would change nothing.
-## The bottom of the top-left pill (Explore, or Back while exploring), in screen coordinates.
-func header_bottom() -> float:
-	return _explore_button.get_global_rect().end.y if is_instance_valid(_explore_button) else global_position.y + UiTokens.HOME_TOP
-
 func _layout_inputs() -> Array:
 	var inputs: Array = [size, global_position, zoom_target, _view().pan, _exploring, _hint.text]
 	for control: Control in [_reset, _explore_button, _explore_back, _react, _record_pill, _keepsake_box, _keepsake_content, _keepsake_count, _keepsake_status, _keepsake_title, _keepsake_variant_icons]:
@@ -435,11 +432,13 @@ func _place_everything() -> void:
 	# its hand icon just before the words; the keepsake box always ends above that band.
 	var band_left := rect.position.x-global_position.x
 	_hint.position = Vector2(band_left, size.y-68)
-	_hint.size = Vector2(maxf(1, size.x-30-band_left), 50)
+	# It ends before a header action down in that band (the camera).
+	var hint_end := minf(size.x-30, _top_bar_end(Rect2(band_left, size.y-68, 1, 50)))
+	_hint.size = Vector2(maxf(1, hint_end-band_left), 50)
 	if not _hint_width.has(_hint.text):
 		_hint_width = {_hint.text: _hint.get_theme_font("font").get_string_size(_hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _hint.get_theme_font_size("font_size")).x}
 	var words: float = _hint_width[_hint.text]
-	_hint_icon.position = Vector2(size.x-30-words-10-HINT_ICON_SIZE, size.y-18-_hint.get_line_height()*0.5-HINT_ICON_SIZE*0.5)
+	_hint_icon.position = Vector2(hint_end-words-10-HINT_ICON_SIZE, size.y-18-_hint.get_line_height()*0.5-HINT_ICON_SIZE*0.5)
 	_hint.visible = not _exploring
 	# The icon goes with a one-line hint; a wrapped one shows the words alone.
 	_hint_icon.visible = _hint.visible and words + 10 + HINT_ICON_SIZE <= _hint.size.x
@@ -1059,6 +1058,9 @@ func set_exploring(on: bool) -> void:
 	_cancel_gesture()
 	_exploring = on
 	if on:
+		# The system Back leaves Explore like the Back button.
+		BackLayers.add(self, func() -> void:
+			if _is_active(): set_exploring(false))
 		_explore_return = {"position": actor.position, "zoom_target": zoom_target}
 		# Every Explore starts at the close follow; Home's own view is kept for Back.
 		_explore_view.reset_view()
@@ -1073,6 +1075,7 @@ func set_exploring(on: bool) -> void:
 		_explore_recheck = true
 		_explore_last = actor.position
 	else:
+		BackLayers.remove(self)
 		if is_instance_valid(_keepsake_layer): _keepsake_layer.end_explore()
 		for node: CanvasItem in _explore_hidden:
 			if is_instance_valid(node): node.visible = true
@@ -1194,9 +1197,6 @@ func _notification(what: int) -> void:
 		if is_instance_valid(_stick): _stick.release()
 	elif what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
 		_foreground = true
-	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and _exploring and _is_active():
-		# The system Back leaves Explore like the Back button.
-		set_exploring(false)
 
 ## Plays the ability level-up moment due (services/ability_state.gd take_levelup: once per level reached, kept
 ## across restarts) on each Home pip that wears the pack, then keeps every moment running by `delta`.

@@ -235,7 +235,8 @@ func _test_main() -> void:
 	_set_identity(app, api, storage)
 	_check(app.saves.update_values({"completed": {"first_light": true}, "room": {"room_id": ROOM}}), "Create isolated ordinary save")
 	var solo_before: Dictionary = app.saves.data.completed.duplicate(true)
-	api.responses = [{"ok": false, "status": 401, "error": "Not signed in"}]
+	var refused := {"ok": false, "status": 401, "code": "invalid_auth", "error": "Not signed in"}
+	api.responses = [refused, refused]
 	api.hold_reply=true
 	app.account_flow.confirm_delete_identity()
 	app.account_flow.delete_identity.call_deferred()
@@ -257,12 +258,12 @@ func _test_main() -> void:
 	await process_frame
 	_check(not app.identity_busy and _button(app,"Delete identity and shared rooms")!=null and _label_visible(app,"Not signed in"), "Failed deletion restores confirmation with a visible error and retry")
 	_check(not app.saves.data.has(Cleanup.MARKER_KEY) and cleanup.calls.is_empty() and storage.removes == 0, "HTTP failure is never treated as remote deletion confirmation")
-	api.responses = [{"ok": true, "data": {}}]
+	api.responses = [{"ok": true, "data": {}}, {"ok": true, "data": {}}]
 	await app.account_flow.delete_identity()
 	_check(cleanup.calls == [OWNER] and storage.removes == 0 and not storage.identity.is_empty(), "Failed photo cleanup retains encrypted identity")
 	_check(Cleanup.marker_owner(app.saves.data.get(Cleanup.MARKER_KEY)) == OWNER, "Confirmed deletion persists an owner-only retry marker")
 	_check(not JSON.stringify(app.saves.data).contains(storage.identity.device_token), "Deletion marker never writes the device credential to ordinary saves")
-	_check(not await app._ensure_identity() and api.calls.size() == 2, "Pending cleanup prevents new identities and online calls")
+	_check(not await app._ensure_identity() and api.calls.size() == 4, "Pending cleanup prevents new identities and online calls")
 	var reloaded := Save.new(path)
 	reloaded.load_data()
 	app.saves = reloaded
@@ -289,7 +290,7 @@ func _test_main() -> void:
 		while app.account_flow.deletion_cleanup_busy:
 			await process_frame
 	_check(app.identity_data.is_empty() and storage.identity.is_empty() and not app.saves.data.has(Cleanup.MARKER_KEY), "Actual retry action clears the marker only after photo and Keystore acknowledgements")
-	_check(api.calls.size() == 3 and not app.saves.data.has(Ack.KEY), "Keystore retry reuses durable server ACK and clears both markers last")
+	_check(api.calls.size() == 5 and not app.saves.data.has(Ack.KEY), "Keystore retry reuses durable server ACK and clears both markers last")
 	_check(app.saves.data.completed == solo_before and app.saves.data.room.is_empty(), "Account deletion retains solo progress while clearing online room state")
 	_check(_button(app, "Close After You") != null and _button(app, "Retry device cleanup") == null, "Completed UI appears only after every local step succeeds")
 	# No implicit deletion: calling cleanup without confirmation, then a

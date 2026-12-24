@@ -14,6 +14,7 @@ signal mechanism_moving(kind: String, id: String, direction: int)
 ## Visuals consume simulation snapshots. No gameplay state is owned here.
 
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const SoundCues = preload("res://services/sound_cues.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const StoneHops = preload("res://presentation/kit/stone_hops.gd")
 const HopRow = preload("res://presentation/kit/hop_row.gd")
@@ -74,6 +75,16 @@ var _firefly_rests: Array[Vector3] = []
 ## Dressing props that bob on their water (a spec's "bob"): each holds its rest
 ## height and a phase in meta, and rides kit/floats.gd's rowboat heave.
 var _bobbing: Array[Node3D] = []
+## The characters standing in the shown stage who are not pips, by id (kit/talker.gd; the dressing's "talkers").
+var talkers: Dictionary = {}
+## More of them, in the same shape, from the level's talk file ("cast"; presentation/level_talk.gd).
+var talk_cast: Dictionary = {}:
+	set(value):
+		talk_cast = value
+		if _dressed_talkers: _stand_talkers()
+## Whether the shown stage's are standing already.
+var _dressed_talkers := false
+const Talker = preload("res://presentation/kit/talker.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -435,6 +446,7 @@ func load_level(level: Dictionary) -> void:
 	pulled_decks.clear()
 	bridge_cranks.clear()
 	sound_anchors.clear()
+	sound_places.clear()
 	flowers.clear()
 	bloomed = false
 	lift = null
@@ -1063,12 +1075,13 @@ func greet_home_spirits() -> bool:
 	for actor: SpiritVisual in pair:
 		actor.play_greeting(reduced_motion)
 		if not reduced_motion and is_instance_valid(camera):
-			actor.facing_target=_greeting_facing(actor,pair)
+			actor.facing_target=viewer_facing(actor,pair)
 	# The pair shares one sound through the existing reunion route.
 	reunion.emit()
 	return true
 
-func _greeting_facing(actor: SpiritVisual, pair: Array[SpiritVisual]) -> float:
+## The turn that shows a pip to the camera, a little toward its partner in `pair`.
+func viewer_facing(actor: SpiritVisual, pair: Array[SpiritVisual]) -> float:
 	# Face the viewer, turned a little toward the partner, so the eyes read.
 	var inverse := actor.global_basis.inverse()
 	var toward := inverse*camera.global_basis.z
@@ -1290,6 +1303,17 @@ func _advance_ambient(delta: float) -> void:
 	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
+	_advance_neighbours(delta)
+
+## Everyone and everything by the path that notices the pips.
+func _advance_neighbours(delta: float) -> void:
+	if talkers.is_empty(): return
+	var pips := PackedVector3Array()
+	for actor: SpiritVisual in actors.values():
+		if actor.visible: pips.append(actor.global_position)
+	for talker: Node3D in talkers.values():
+		talker.advance(delta, pips, reduced_motion)
+		talker.face_to(get_viewport().get_camera_3d())
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose
@@ -1310,14 +1334,18 @@ func advance_idle(delta: float) -> bool:
 	if _idle_card_clock<1.0/IDLE_CARD_HZ: return false
 	var step := _idle_card_clock
 	_idle_card_clock=0.0
+	pose_actors(step)
+	_idle_card_settled=reduced_motion
+	return true
+
+## The spirits alone, standing where they are: their poses, faces and what they carry.
+func pose_actors(delta: float) -> void:
 	update_spirit_attention()
 	for role in actors:
 		var actor: SpiritVisual=actors[role]
-		actor.advance_motion(Vector3.ZERO,step,reduced_motion)
+		actor.advance_motion(Vector3.ZERO,delta,reduced_motion)
 	finish_spirit_motion()
 	_idle_card_frame()
-	_idle_card_settled=reduced_motion
-	return true
 
 ## The rest of a card frame: what a spirit carries back on its carry anchor
 ## (worlds add their own, such as Lighthouse lenses and settled bubbles).
@@ -1408,6 +1436,38 @@ var _sound_live_key := ""
 
 func mark_sound(anchor: String, node: Node3D) -> void:
 	sound_anchors[anchor] = node
+
+## Looping sounds at places in the level (SoundCues.EMITTERS), from dressing props:
+## {sound, at (this world's space), stages}. The soundscape reads them as they stand.
+var sound_places: Array[Dictionary] = []
+
+## Notes the place sound of prop `spec` standing at `at`, when it has one.
+func place_sound(spec: Dictionary, at: Vector3) -> void:
+	var sound := str(spec.get("sound", ""))
+	if not sound.is_empty(): sound_places.append({"sound": sound, "at": at, "stages": spec.get("stages", [])})
+
+func sound_emitters() -> Array:
+	return sound_places
+
+## The stage on screen, for a place sound kept to some stages.
+func sound_stage() -> String:
+	return displayed_stage_id if not displayed_stage_id.is_empty() else _dressing_stage_id()
+
+## The pip the view follows, whom the world is heard from; null for none.
+func _ears_pip() -> Node3D:
+	for key: String in [camera_focus, _active_player, _sound_live_key]:
+		if actors.has(key): return actors[key]
+	return null
+
+func sound_ears() -> Variant:
+	var pip := _ears_pip()
+	return pip.global_position if pip != null and pip.is_inside_tree() else null
+
+## Whether `anchor` is the ears' own pip: its sounds are never placed.
+func sound_is_own(anchor: String) -> bool:
+	if not anchor.begins_with("spirit:"): return false
+	var pip: Variant = _sound_spirit(anchor.trim_prefix("spirit:"))
+	return pip != null and pip == _ears_pip()
 
 func note_live_spirit(role: String, key: String) -> void:
 	_sound_live_role = role
@@ -1735,6 +1795,11 @@ func _present_stage_marks(state: Dictionary) -> void:
 func _marks_state(state: Dictionary) -> Dictionary:
 	return state
 
+## The line to show when `event` (one of `state`'s "refused" events) is a push into something the world can say
+## more about, such as a ramp the water spoils; "" for none (a world with such pieces overrides it).
+func refusal_note(_state: Dictionary, _event: Dictionary) -> String:
+	return ""
+
 ## Shows the snapshot on the route barriers; a new push into one (the
 ## snapshot's "refused") bumps the spirit back, and a step cut at a drop
 ## (kind EDGE) makes it teeter over the edge.
@@ -2049,6 +2114,7 @@ func _build_pads(pads: Array) -> void:
 	for pad: Dictionary in pads:
 		var from := _model_from()
 		pad_pieces[str(pad.id)] = _build_pad(pad, _floor_point(pad.position_cm, str(pad.get("surface_id", ""))))
+		mark_sound("pad:%s" % pad.id, pad_pieces[str(pad.id)].rim)
 		_model_note(str(pad.id), from)
 	# A pad a pip throws from carries the throw icon (kit/throw_mark.gd).
 	for spot: Dictionary in _throw_pads():
@@ -2121,6 +2187,8 @@ func _load_dressing() -> void:
 	_fireflies.clear()
 	_firefly_rests.clear()
 	_bobbing.clear()
+	talkers.clear()
+	_dressed_talkers = false
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2139,6 +2207,23 @@ func _ground_style(island_id: String) -> String:
 ## fog cover), or null where the look says nothing.
 func _glow_order() -> Variant:
 	return Look.preset(str(dressing.get("look", ""))).get("glow_order")
+
+## Stands the dressing's characters: "talkers": {id: {stage id or "*": {"at": [x, z] cm, "surface", "y" cm, "yaw" degrees}}}.
+func _stand_talkers() -> void:
+	_dressed_talkers = true
+	for talker: Node3D in talkers.values(): talker.queue_free()
+	talkers.clear()
+	var cast: Dictionary = dressing.get("talkers", {}).merged(talk_cast)
+	for id: String in cast:
+		var spots: Dictionary = cast[id]
+		var spot: Dictionary = spots.get(_dressing_stage_id(), spots.get("*", {}))
+		if spot.is_empty() or not ResourceLoader.exists(Talker.path(id)): continue
+		var surface := str(spot.get("surface", ""))
+		var talker := Talker.new()
+		(_surface_nodes.get(surface, terrain) as Node3D).add_child(talker)
+		talker.position = Vector3(float(spot.at[0]) / 100.0, (0.0 if _surface_nodes.has(surface) else _surface_base(surface)) + float(spot.get("y", 0)) / 100.0, float(spot.at[1]) / 100.0)
+		talker.setup(id, deg_to_rad(float(spot.get("yaw", 0))))
+		talkers[id] = talker
 
 ## Props from the dressing data: visual only, never collision or state. A
 ## staged build gets the frame back between props. Await it.
@@ -2163,6 +2248,8 @@ func _build_dressing() -> void:
 		if str(spec.kind) in FIREFLY_HAUNTS:
 			anchors.append(parent.position + prop.position)
 		_dressed_prop(prop)
+		place_sound(spec, parent.position + prop.position)
+	_stand_talkers()
 	# The dressing's "firefly_air": [{surface, at [x, z] cm, y cm}]: lamp-high lights hung over the play floors.
 	var air: Array[Vector3] = []
 	var spreads: Array[float] = []

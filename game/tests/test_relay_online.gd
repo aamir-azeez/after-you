@@ -12,6 +12,7 @@ const DiskStore = preload("res://services/relay_online_store.gd")
 const Save = preload("res://services/local_save.gd")
 const Canonical = preload("res://core/v2/canonical.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Recordings = preload("res://core/physical/recording_primitives.gd")
 const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const KnownCheckpoints = preload("res://core/physical/known_checkpoints.gd")
 ## A paid chapter a guest can join without being able to host it.
@@ -140,6 +141,7 @@ func _run() -> void:
 	await _capabilities_outage_line()
 	await _waiting_viewers()
 	await _real_ui_flow()
+	await _old_turn_after_an_update()
 	_disk_boundaries()
 	for player: String in [HOST, GUEST]: OpenTurnStore.erase_owner(player)
 	for path: String in cleanup_paths:
@@ -256,15 +258,14 @@ func _adapter_holds() -> void:
 	session = Session.new(api,identity.get_value,store)
 	_check(await session.load_lobby(),"Lobby can load while last room remains unreadable")
 	var creations := api.creation_keys.size()
-	_check((await session.create_room()).is_empty(),"First create attempt observes unreadable prior room lock")
-	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations,"Repeated create cannot bypass a read-only coordinator")
-	_check(not await session.open_room("Z".repeat(22)),"Room switching cannot bypass an unknown saved submission")
+	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations+1,"An unreadable prior room does not stop a create; this one answers with that same room, which cannot open")
+	_check((await session.create_room()).is_empty() and api.creation_keys.size()==creations+1,"The create that is not settled yet is not doubled")
 	store.fail_read_scope = ""
 	_check(await session.open_room(ROOM),"Explicit same-room open retries a recovered disk read")
 	store.values[scope]["schema_version"] = 99
 	session = Session.new(api,identity.get_value,store)
 	_check(await session.load_lobby() and not await session.open_room(ROOM),"Unsupported saved room is held")
-	_check((await session.create_room()).is_empty() and not await session.open_room("Z".repeat(22)),"Repeated actions preserve an unsupported room rather than discard its possible lock")
+	_check((await session.create_room()).is_empty(),"Repeated actions preserve an unsupported room")
 	_check(store.values[scope].schema_version==99,"Unsupported saved bytes were not replaced")
 	store.values[scope] = saved
 	_check(await session.open_room(ROOM),"Restored compatible room can be reread explicitly")
@@ -280,8 +281,8 @@ func _adapter_holds() -> void:
 	store.fail_read_scope = "relay-room-v2:"+HOST+":"+other_room
 	_check(not await session.open_room(other_room) and session.last_room()==other_room,"Unreadable selected target is recorded before opening it")
 	session = Session.new(api,identity.get_value,store)
-	_check(await session.load_lobby() and (await session.create_room()).is_empty() and session.last_room()==other_room,"Restart preserves the newly selected room's unknown submission hold")
-	_check(not await session.open_room(ROOM),"Restart cannot silently escape the unreadable selected target")
+	_check(await session.load_lobby() and session.last_room()==other_room,"Restart keeps the newly selected room")
+	_check(await session.open_room(ROOM) and session.last_room()==ROOM,"A room that cannot be read holds only itself")
 	identity.player = GUEST
 	identity.epoch += 1
 	api.player_id = GUEST
@@ -497,8 +498,7 @@ func _real_ui_flow() -> void:
 		var gate_posts := func() -> int: return api.calls.filter(func(call: Dictionary) -> bool: return call.method==HTTPClient.METHOD_POST and str(call.path).begins_with("/v2/rooms")).size()
 		var gate_before: int = gate_posts.call()
 		var gate_calls: int = api.calls.size()
-		app.toast._queue.clear()
-		app.toast._current = {}
+		app.toast.dismiss()
 		# A friend duel's room is made by Play's own step (duels_flow._make_room), so that real path is what runs here.
 		if gated[0] == "duel": app.duels_flow._make_room(gated[2],gated[1])
 		else: app.relay_lobby_flow.lobby_action(gated[0],gated[1],false,gated[2])
@@ -512,7 +512,7 @@ func _real_ui_flow() -> void:
 		var gate_sent: Array = api.calls.slice(gate_calls).filter(func(call: Dictionary) -> bool: return call.path!=Usernames.PATH)
 		_check(gate_sent.is_empty(),"%s with the card closed makes no online call besides the card's own read (sent %s)" % [gated[0], str(gate_sent.map(func(call: Dictionary) -> String: return str(call.path)))])
 		var gate_lines: Array = [] if not app.toast.showing() else [str(app.toast._current.get("text",""))]
-		for waiting: Dictionary in app.toast._queue: gate_lines.append(str(waiting.text))
+		for waiting: Dictionary in app.toast.waiting_lines(): gate_lines.append(str(waiting.text))
 		_check(gate_lines==[PlayerCopy.USERNAME_NEEDED],"%s with the card closed shows exactly the username toast, once (saw %s)" % [gated[0], str(gate_lines)])
 	DisplayNames.use_shared(null)
 	for gate_suffix in ["", ".tmp", ".backup"]:
@@ -799,12 +799,57 @@ func _recent_room_recovery(app: Node, api: FakeApi, store: MemoryStore) -> void:
 	_check(preview.mode=="ready" and preview.journey.my_turn(), "Explicit reopen restores rehearsal after automatic terminal hold")
 	_check(api.receipts.is_empty(), "Opening or recovering recent rooms never submits a turn")
 
+## An update closes the app on an unfinished turn in the last room: a tap on the
+## room binds it twice, and the player still hears why the turn went, once.
+func _old_turn_after_an_update() -> void:
+	OpenTurnStore.erase_owner(HOST)
+	var directory := "user://relay-old-turn-"+Crypto.new().generate_random_bytes(8).hex_encode()
+	var scope := "relay-room-v2:"+HOST+":"+ROOM
+	var path := directory.path_join(scope.sha256_text()+".json")
+	var api := _api()
+	api.exists = true
+	api.joined = true
+	var identity := Identity.new()
+	var session := Session.new(api,identity.get_value,DiskStore.new(directory))
+	_check(await session.load_lobby() and await session.open_room(ROOM) and session.coordinator.save_draft(fixtures["relay-a"]),"A turn is under way in the last room")
+	var disk := DiskStore.new(directory)
+	var saved: Dictionary = disk.load_scope(scope).value
+	saved.draft.recording.final_state_hash = "0".repeat(64)
+	saved.draft.recording.recording_hash = Recordings.recording_hash(saved.draft.recording)
+	_check(disk.save_scope(scope,saved).ok,"It is from before the level changed")
+	var bytes := FileAccess.get_file_as_bytes(path)
+	session = Session.new(api,identity.get_value,DiskStore.new(directory))
+	_check(await session.load_lobby() and await session.open_room(ROOM) and session.coordinator.draft().is_empty() and session.coordinator.my_turn(),"After the update the room opens without it")
+	var preview := Preview.new()
+	preview.online_session = session
+	preview.settings = {"haptics":false,"reduced_motion":true,"assistance":true}
+	root.add_child(preview)
+	preview.set_process(false)
+	preview.set_physics_process(false)
+	_check(preview.mode == "ready" and is_instance_valid(preview._toast_line) and preview._toast_line.text == PlayerCopy.DRAFT_BEFORE_UPDATE,"The room says why the unfinished turn went")
+	_check(FileAccess.get_file_as_bytes(path+".retired-"+_sha256(bytes)+".json") == bytes,"The room as it was stays on the phone")
+	preview.queue_free()
+	await process_frame
+	session = Session.new(api,identity.get_value,DiskStore.new(directory))
+	_check(await session.load_lobby() and await session.open_room(ROOM) and session.coordinator.take_note().is_empty(),"The next launch says nothing")
+	api.queue_free()
+	for name: String in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(name))
+	DirAccess.remove_absolute(directory)
+	OpenTurnStore.erase_owner(HOST)
+
+static func _sha256(bytes: PackedByteArray) -> String:
+	var hash := HashingContext.new()
+	hash.start(HashingContext.HASH_SHA256)
+	hash.update(bytes)
+	return hash.finish().hex_encode()
+
 func _disk_boundaries() -> void:
 	var directory := "user://relay-store-"+Crypto.new().generate_random_bytes(8).hex_encode()
 	var store := DiskStore.new(directory)
 	var scope := "relay-lobby-v2:"+HOST
 	_check(store.load_scope(scope)=={"ok":true,"found":false,"value":{}},"Missing scoped file is explicitly absent")
 	_check(store.save_scope(scope,{"probe":1}).ok,"Real recoverable adapter writes separate local generation")
+	_check(Session.new(_api(),Identity.new().get_value,store)._ordinary_coordinator().keep_old_room == store.keep_scope,"A room opened in the app keeps its old file before anything replaces it")
 	var path := directory.path_join(scope.sha256_text()+".json")
 	cleanup_paths.append(path)
 	_check(Canonical.same(DiskStore.new(directory).load_scope(scope).value,{"probe":1}),"Fresh adapter reloads actual persisted JSON")
@@ -934,7 +979,7 @@ func _check_report_block_buttons(preview, context: String) -> void:
 	var popup: CanvasLayer = preview._report_popup
 	_check(is_instance_valid(popup) and preview.mode == "safety" and popup.find_child("Reason_harassment",true,false) != null and popup.layer >= 50,"Report opens the shared report pop-up over the room: "+context)
 	if is_instance_valid(popup):
-		popup.go_back()
+		popup.modal.go_back()
 		await process_frame
 	_check(preview.mode != "safety" and not is_instance_valid(preview._report_popup),"Closing it returns to the room: "+context)
 	block = _button_named(preview,RoomActions.label("block"))
@@ -945,7 +990,7 @@ func _check_report_block_buttons(preview, context: String) -> void:
 	var block_card: CanvasLayer = preview._block_popup
 	_check(is_instance_valid(block_card) and preview.mode == "safety" and block_card.find_child("BlockPopupCard",true,false) != null and block_card.layer >= 50 and not preview.get_children().any(func(node: Node) -> bool: return node is CanvasLayer and node.get_script() != null and str(node.get_script().resource_path).ends_with("safety_screen.gd")),"Block asks first in the shared block pop-up, not the old safety page: "+context)
 	if is_instance_valid(block_card):
-		block_card.go_back()
+		block_card.modal.go_back()
 		await process_frame
 	_check(preview.mode != "safety" and not is_instance_valid(preview._block_popup),"Keeping them returns to the room: "+context)
 

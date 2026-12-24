@@ -14,6 +14,7 @@ const HardRun = preload("res://services/hard_run.gd")
 const HardModeView = preload("res://presentation/hard_mode_view.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Registry = preload("res://services/chapter_registry.gd")
+const Recordings = preload("res://core/physical/recording_primitives.gd")
 const Index = preload("res://content/chapters/index.gd")
 const Witness = preload("res://tests/chapter_witness.gd")
 const Walk = preload("res://tests/cooperative_witness.gd")
@@ -302,6 +303,25 @@ func _pause_and_kill() -> void:
 	await process_frame
 	_check(app.mode == "play" and app._live_tries == 1, "The early turn resumes as the same try")
 	await _close(app)
+	# The level changed under that turn: an update is no slip, so the run goes on
+	# from its card, its finished turn kept, and the turn is a first try again.
+	var journal := HardMode.journal_path(KEY)
+	var state: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(journal))
+	state.relay.draft.final_state_hash = "0".repeat(64)
+	state.relay.draft.recording_hash = Recordings.recording_hash(state.relay.draft)
+	var file := FileAccess.open(journal, FileAccess.WRITE)
+	file.store_string(JSON.stringify(state))
+	file.close()
+	app = _screen()
+	await process_frame
+	app._resume_draft()
+	_check(app.mode == "ready" and app.hard.last_run.is_empty() and app.journey.role() == "b" and is_instance_valid(app._toast_line) and app._toast_line.text == PlayerCopy.DRAFT_BEFORE_UPDATE, "An old unfinished turn goes back to the card and says why (%s)" % app.mode)
+	app._begin()
+	await process_frame
+	_check(app.mode == "play" and app._live_tries == 1 and app.hard.last_run.is_empty(), "Playing it again is a first try and the hard run goes on")
+	await _close(app)
+	for name: String in DirAccess.get_files_at(journal.get_base_dir()):
+		if name.begins_with(journal.get_file() + ".retired-"): DirAccess.remove_absolute(journal.get_base_dir().path_join(name))
 	# Stopped before its first tick (closed, or paused then Back): the run has
 	# not started, so starting again is the same first try and the run goes on.
 	_fresh()

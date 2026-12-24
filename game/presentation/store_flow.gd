@@ -554,7 +554,8 @@ func purchase_completed(id: String, operation: String, payload: Dictionary) -> v
 			host._toast(PlayerCopy.PURCHASE_PAID_NOT_UNLOCKED if operation=="purchase_package" else PlayerCopy.MAIN_5FE98B59E6BA)
 			if host.mode==MODE_PAYWALL: show_paywall(store_manual)
 			return
-		host._toast("Full Journey unlocked." if host.purchases.has_entitlement() else PurchaseErrors.not_found_line(operation))
+		if host.purchases.has_entitlement(): host._news("Full Journey unlocked.")
+		else: host._toast(PurchaseErrors.not_found_line(operation))
 		# The monthly Pollen starts with the wallet read this sends (services/pollen_client.gd), not on the next launch.
 		var pollen: Variant = host.get("pollen_client")
 		if host.purchases.has_entitlement() and pollen is RefCounted: pollen.note_full_journey_bought()
@@ -592,7 +593,9 @@ func purchase_failed(id: String,operation: String,code: String,message: String,c
 			else: show_paywall(store_manual)
 	if host.mode == MODE_PAYWALL and not store_action_pending and (operation in ["configure","get_customer_info","get_offerings"] or purchase_offer.is_empty()):
 		_show_store_problem(line)
-	host._toast(line)
+	# The player's own Buy or Restore cuts in; a background read waits its turn.
+	if operation in ["purchase_package","restore_purchases"]: host._toast(line)
+	else: host._news(line)
 
 func configure_purchases(manual_store: bool = false) -> void:
 	if host.purchases is Purchases and host._purchase_session_identity():

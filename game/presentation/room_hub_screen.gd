@@ -109,6 +109,9 @@ var quick_chat: Callable
 ## (display_name is called with the member and its room: a public duel's room names its partner by the duel.)
 ## (room_id) -> "friend", "ghost" or "": a duel's room shows a small Duel tag beside its title.
 var duel_kind: Callable
+## () -> the ids of rooms whose turn has not reached the server: their cards say so.
+var turns_to_send: Callable
+var _unsent_rooms: Array = []
 ## (room: Dictionary) -> {"state": PartnerFriends state, "partner": id}: whether
 ## a finished room's menu offers to add its partner as a friend.
 var partner_friend: Callable
@@ -589,16 +592,8 @@ func show_notice(text: String) -> void:
 	_message = text
 	_render()
 
-## Android Back and Escape: the chapter picker handles its own Back, so this
-## closes the hub only when nothing is open on top of it.
+## Android Back and Escape with nothing open over the hub (presentation/back_layers.gd).
 func go_back() -> void:
-	if is_instance_valid(_menu) and not _menu.is_closed():
-		_menu.close()
-		return
-	if is_instance_valid(_modal):
-		_modal.close()
-		return
-	if is_instance_valid(_picker_page) and _picker_page.visible: return
 	closed.emit()
 
 ## True while the app closes or removes a room; the remove buttons wait.
@@ -837,6 +832,10 @@ func _update_hard() -> void:
 	_hard_note.text = PlayerCopy.HARD_LOCKED_NOTE if not allowed else PlayerCopy.HARD_HOST_NOTE_ON if _hard_on else PlayerCopy.HARD_HOST_NOTE_OFF
 	_hard_note.visible = not _hard_note.text.is_empty()
 
+## What the cards say changed on this phone alone (a turn sent, or found waiting).
+func redraw_rooms() -> void:
+	_render()
+
 func _render() -> void:
 	if not is_instance_valid(_rooms_list): return
 	var state: Dictionary = client.view() if client != null else {"rooms":[],"stale":true,"error":"Rooms unavailable"}
@@ -848,6 +847,7 @@ func _render() -> void:
 		var completed: bool = value.get("status") == "completed"
 		if (_tab == "Completed" and completed) or (_tab == "Your rooms" and not completed): filtered.append(value)
 	_visible_rooms = filtered
+	_unsent_rooms = turns_to_send.call() if turns_to_send.is_valid() else []
 	# Only a list that has really loaded is "empty"; before the first fetch it
 	# is loading. Offline, or showing saved rooms, the notice above says so.
 	var list_status := "ready" if client != null and not state.get("stale",true) else "offline" if not str(state.get("error","")).is_empty() or not rooms.is_empty() else "loading"
@@ -939,7 +939,7 @@ func _room_cards_key(filtered: Array[Dictionary], list_status: String) -> int:
 		var names: Array[String] = []
 		for member: Variant in room.get("member_ids",[]):
 			names.append(_member_shown(str(member), room))
-		parts.append([room, Sources.room_news(client, room), _removal(room), _menu_ids(room), names])
+		parts.append([room, Sources.room_news(client, room), _removal(room), _menu_ids(room), names, room.get("room_id") in _unsent_rooms])
 	if _tab == "Completed": parts.append([_hidden_open, _hidden_rooms().map(func(room: Dictionary) -> Array: return [room, _friend(room)])])
 	return hash(parts)
 
@@ -1026,7 +1026,7 @@ func _add_room_card(room: Dictionary) -> void:
 	else:
 		details.add_child(meta_label)
 	var status := str(room.get("status","unavailable"))
-	details.add_child(_status_line(room, status))
+	details.add_child(_status_line(room, "not_sent" if room.get("room_id") in _unsent_rooms else status))
 	var action := Button.new()
 	action.text = "Watch replay" if status == "completed" else "Continue" if status == "your_turn" else "Open"
 	action.custom_minimum_size = Vector2(ROOM_ACTION_WIDTH,50)
@@ -1557,6 +1557,7 @@ func _status_label(value: String) -> String:
 		"waiting_for_friend": return "Waiting for a friend"
 		"completed": return "Completed"
 		"closed": return "Closed"
+		"not_sent": return PlayerCopy.ROOM_TURN_NOT_SENT
 		"offline": return "Offline"
 		_: return "Unavailable"
 

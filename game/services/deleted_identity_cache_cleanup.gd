@@ -56,7 +56,7 @@ func _owned_files(owner: String, directory: String, field: String, max_bytes: in
 		if count > MAX_FILES or dir.current_is_dir() or dir.is_link(name):
 			dir.list_dir_end()
 			return result
-		if not Safety.matches(name, "^[a-f0-9]{64}\\.json(?:\\.backup|\\.tmp)?$"):
+		if not Safety.matches(name, "^[a-f0-9]{64}\\.json(?:\\.backup|\\.tmp|\\.retired-[a-f0-9]{64}\\.json(?:\\.tmp)?)?$"):
 			dir.list_dir_end()
 			return result
 		var base := name.get_slice(".", 0) + ".json"
@@ -69,7 +69,7 @@ func _owned_files(owner: String, directory: String, field: String, max_bytes: in
 		var anchor := ""
 		# Index/lobby filenames alone identify these exact owner scopes, even
 		# after an interrupted write. Room groups require a surviving envelope.
-		var known_scopes: Array = ["relay-lobby-v2:" + owner, "relay-campaign-lobby-v1:" + owner, "relay-campaign-terminal-v1:" + owner, "relay-campaign-admission-terminal-v1:" + owner] if field == "relay_online_scope" else ["shared-replays:" + owner + ":index", "shared-replays:" + owner + ":times"]
+		var known_scopes: Array = ["relay-lobby-v2:" + owner, "relay-unsent-v1:" + owner, "relay-campaign-lobby-v1:" + owner, "relay-campaign-terminal-v1:" + owner, "relay-campaign-admission-terminal-v1:" + owner] if field == "relay_online_scope" else ["shared-replays:" + owner + ":index", "shared-replays:" + owner + ":times"]
 		for known: String in known_scopes:
 			if base == known.sha256_text() + ".json": scoped_owner = owner
 		for path: String in groups[base]:

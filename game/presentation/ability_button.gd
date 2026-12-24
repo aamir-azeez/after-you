@@ -1,4 +1,4 @@
-extends Button
+extends "res://presentation/kit/tap_button.gd"
 ## The HUD's one ability button (presentation/chapter_controls.gd): a round
 ## button in the stick's look with the worn ability's mark, and its rest as a
 ## dark sweep that shrinks back to ready (show_ability). Drawn, so it needs no
@@ -128,3 +128,4 @@ func _head(tip: Vector2, along: Vector2, length: float, ink: Color) -> void:
 	var back := tip - along * length
 	var side := along.orthogonal() * length * 0.6
 	draw_colored_polygon(PackedVector2Array([tip, back + side, back - side]), ink)
+

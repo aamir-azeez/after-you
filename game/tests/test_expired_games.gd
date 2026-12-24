@@ -37,6 +37,10 @@ func _initialize() -> void:
 	_check(not ExpiredGames.note("p1", "made_up", "x", {}, PATH) and not ExpiredGames.note("", ExpiredGames.INVITE, "x", {}, PATH), "An unknown case or no player shows nothing")
 	for index in range(ExpiredGames.MAX_SEEN + 10): ExpiredGames.note("p3", ExpiredGames.QUEUE_FRIEND, "e%d" % index, {}, PATH)
 	_check(ExpiredGames._read(PATH).p3.size() == ExpiredGames.MAX_SEEN and ExpiredGames.seen("p3", ExpiredGames.QUEUE_FRIEND, "e%d" % (ExpiredGames.MAX_SEEN + 9), PATH) and not ExpiredGames.seen("p3", ExpiredGames.QUEUE_FRIEND, "e0", PATH), "The seen set is capped, oldest first")
+	# A busy case (friend turns) never pushes out another case's key: the closed room is not told again.
+	ExpiredGames.note("p4", ExpiredGames.QUEUE_ROOM_LEFT, "room", {}, PATH)
+	for index in range(ExpiredGames.MAX_SEEN + 1): ExpiredGames.keep("p4", "turn_toast", "t%d" % index, PATH)
+	_check(ExpiredGames.seen("p4", ExpiredGames.QUEUE_ROOM_LEFT, "room", PATH) and not ExpiredGames.seen("p4", "turn_toast", "t0", PATH) and not ExpiredGames.note("p4", ExpiredGames.QUEUE_ROOM_LEFT, "room", {}, PATH), "Each case has its own cap")
 	ExpiredGames.listener = Callable()
 
 	var toast := Toast.new()
@@ -54,7 +58,7 @@ func _initialize() -> void:
 	# Several at once: they show one by one, each in the order it came.
 	toast.post(ExpiredGames.words(ExpiredGames.INVITE).line, Toast.CLOCK_ICON, "Go", func() -> void: pass)
 	toast.post(ExpiredGames.words(ExpiredGames.DUEL_NOBODY).line, Toast.CLOCK_ICON, "Go", func() -> void: pass)
-	_check(toast.text == ExpiredGames.words(ExpiredGames.INVITE).line and toast._queue.size() == 1, "A second expired game waits behind the first")
+	_check(toast.text == ExpiredGames.words(ExpiredGames.INVITE).line and toast.waiting_lines().size() == 1, "A second expired game waits behind the first")
 	_check(ExpiredGames.words(ExpiredGames.QUEUE_ROOM).line == PlayerCopy.EXPIRED_QUEUE_ROOM and ExpiredGames.words(ExpiredGames.QUEUE_ROOM).go == PlayerCopy.EXPIRED_GO_QUEUE, "A queue room that ran out of turns has its own line and offers a new match")
 	_check(ExpiredGames.words(ExpiredGames.QUEUE_FRIEND, {"refunded": true}).line.ends_with(PlayerCopy.QUEUE_REFUND) and not ExpiredGames.words(ExpiredGames.QUEUE_FRIEND, {}).line.ends_with(PlayerCopy.QUEUE_REFUND), "A refunded queue says the sprout is back")
 	toast.free()

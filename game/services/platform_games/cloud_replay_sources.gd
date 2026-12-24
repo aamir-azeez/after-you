@@ -277,9 +277,9 @@ func apply(merged: Dictionary) -> bool:
 		failed = 0
 		return false
 	if failed > 0:
-		if not _toasted and host != null and host.has_method("_toast"):
+		if not _toasted and host != null and host.has_method("_news"):
 			_toasted = true
-			host._toast(PlayerCopy.PLATFORM_GAMES_RESTORE_INCOMPLETE)
+			host._news(PlayerCopy.PLATFORM_GAMES_RESTORE_INCOMPLETE)
 		return false
 	_toasted = false
 	settled()

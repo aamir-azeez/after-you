@@ -49,6 +49,15 @@ static func refusal_line(code: String) -> String:
 		"chat_age_required": return ""
 	return PlayerCopy.TYPED_UNAVAILABLE
 
+## What stays in a field once its message went: the words written after the ones that were `sent`. Anything that no longer
+## starts with those whole words was rewritten, so all of it stays.
+static func typed_since(sent: String, now: String) -> String:
+	var said := sent.strip_edges(false, true)
+	if not now.begins_with(said): return now
+	var rest := now.substr(said.length())
+	var left := rest.strip_edges(true, false)
+	return left if left.is_empty() or left.length() < rest.length() else now
+
 ## Messages from the friend that arrived after `seen_id`.
 static func unread(messages: Array, seen_id: int) -> int:
 	var count := 0

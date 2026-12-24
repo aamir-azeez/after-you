@@ -1,9 +1,9 @@
-# CI shard for every Godot suite in game/tests/test_<suite>.gd.
+# Every Godot suite in game/tests/test_<suite>.gd, and whether CI runs it.
 # One line per suite, sorted by name:
-#   <suite> <shard>           shard is 1, 2 or 3
+#   <suite> <1, 2 or 3>       CI runs it; any of the three will do
 #   <suite> skip <reason>     CI never runs this suite; say why
-# test_ci_shards.gd checks this file. A new suite can take any shard;
-# python3 scripts/ci_shards.py refresh rebalances them by ci_suite_times.txt.
+# test_ci_shards.gd checks this file. scripts/ci_shards.py spreads the suites
+# over the CI shards on every run, by the seconds in ci_suite_times.txt.
 a_house_for_two_v2 2
 a_house_for_two_v2_world 3
 ability_back 1
@@ -24,6 +24,7 @@ audio_integration 2
 auxiliary_room_context 2
 award_letter 1
 back_button_fit 3
+back_layers 1
 backup_plan 2
 ball_ownership 1
 beam_field 1
@@ -88,6 +89,7 @@ crossings_let_go 2
 cutout_full_bleed 2
 cutscene_frame 3
 damaged_save 1
+deleted_identity_ask 1
 deleted_identity_caches 1
 deleted_identity_photo_cleanup 2
 deleted_identity_stores 3
@@ -288,6 +290,8 @@ online_scenarios_edges_2 3
 online_scenarios_leaves 3
 online_scenarios_more 1
 online_scenarios_restarts 3
+online_scenarios_unsent 1
+online_scenarios_unsent_2 2
 online_staged_open 2
 online_unlocks 2
 open_controls 1
@@ -368,6 +372,7 @@ photo_resume_after_restart 3
 photo_transfer_client 2
 photo_transfer_screen 1
 picker_flows 3
+picture_mode 2
 piece_styles 3
 pieces 1
 pieces_world 2
@@ -378,6 +383,7 @@ platform_boards 3
 platform_games_bundle 2
 platform_games_cloud 2
 platform_games_erase 2
+platform_games_overflow 2
 platform_games_replays 1
 platform_games_service 2
 platform_name_choice 3
@@ -412,6 +418,7 @@ queue_report 2
 quick_chat 1
 race_ghost 1
 race_ghost_2 1
+ramp_hint 2
 reaction_photos 3
 recent_rooms 2
 record_downloads 2
@@ -489,6 +496,7 @@ safety_photos 2
 safety_screen 3
 scene_prewarm 1
 screen_frames 3
+screen_sizes 1
 scroll_lists 3
 scrolling_camera 3
 seed_spin 1
@@ -521,6 +529,7 @@ solo_replay_remove_part 3
 solo_replay_scene_context 2
 solo_replay_visibility 2
 solo_tally 2
+sound_falloff 2
 sound_map 3
 sound_trace 2
 sound_trace_journey 1
@@ -545,6 +554,8 @@ subclass_statics 2
 subscription_access 3
 swing_piece 2
 swing_span 3
+talk 1
+talk_level 3
 tap_reliability 1
 tester_switches 2
 tester_switches_screen 2
@@ -579,6 +590,7 @@ unreadable_chapter_journal 2
 update_gate 2
 usernames 1
 wait_framing 1
+waiting_saves 1
 wardrobe 3
 wardrobe_flow 1
 wardrobe_offline 1

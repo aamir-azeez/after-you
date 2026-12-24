@@ -1,5 +1,6 @@
 extends Node3D
 const LevelMusicNotice = preload("res://presentation/level_music_notice.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 const ChapterIndex = preload("res://content/chapters/index.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
@@ -37,12 +38,14 @@ const ReactionPhotos = preload("res://presentation/reaction_photo_flow.gd")
 const ReactionStrip = preload("res://presentation/reaction_photo_strip.gd")
 const BlockPopup = preload("res://presentation/block_popup.gd")
 const ReportPopup = preload("res://presentation/report_popup.gd")
+const PictureMode = preload("res://presentation/picture_mode.gd")
 const RedoClient = preload("res://services/redo_client.gd")
 const RaceGhostView = preload("res://presentation/race_ghost_view.gd")
 const RedoScreen = preload("res://presentation/redo_screen.gd")
 const RedoFlow = preload("res://presentation/redo_flow.gd")
 const AbilityTurn = preload("res://presentation/ability_turn.gd")
 const PlayChatFlow = preload("res://presentation/play_chat_flow.gd")
+const LevelTalk = preload("res://presentation/level_talk.gd")
 const RoomPageFlow = preload("res://presentation/room_page_flow.gd")
 const PresenceBadge = preload("res://presentation/friend_presence_badge.gd")
 const XpLine = preload("res://presentation/xp_line.gd")
@@ -151,6 +154,8 @@ var _unconfirmed_hash := ""
 ## how long after the end card it rings (seconds).
 var _bell_rung := false
 const BELL_AFTER := 0.4
+## Besides a running turn, what Back and the app going away pause.
+const PAUSED_FROM := ["bloom", "drowning", LevelTalk.MODE]
 ## How many pitch steps the worn Bell sound picks between (_bell_variant).
 const BELL_VARIANTS := 8
 var controls: CanvasLayer
@@ -161,8 +166,12 @@ var run_reactions: Button
 var run_player := RunReactionPlayer.new()
 ## Quick and typed chat during a level (presentation/play_chat_flow.gd).
 var play_chat := PlayChatFlow.new(self)
+## The level's characters talking (presentation/level_talk.gd): the level's talk file.
+var level_talk := LevelTalk.new(self)
 ## The finished turn's own reactions, kept with it when it is saved or sent.
 var _review_track: Array = []
+## What the characters said over it (level_talk.gd said()).
+var _review_said: Array = []
 var ui: Control
 var refresh_schedule := RefreshClock.new()
 var online_sync_status: Label
@@ -220,6 +229,8 @@ var running := false:
 		running = value
 		if value: LevelMusicNotice.playing(self)
 var mode := "ready"
+## Picture mode while it is open over the pause card.
+var picture: CanvasLayer
 var action_pressed := false
 var _toast_line: Toast
 ## The worn ability on this screen (presentation/ability_turn.gd).
@@ -504,6 +515,7 @@ func _show_first_view() -> void:
 		_play_collection_pair()
 	else:
 		_show_ready()
+		_tell_note()
 		_resume_photo()
 
 
@@ -621,6 +633,7 @@ func _poll_journal_load() -> void:
 		return
 	journey = loaded
 	_show_ready()
+	_tell_note()
 
 ## What a solo replay hand-off must hold for this chapter (services/solo_replay_launch.gd):
 ## every accepted pair rebuilds its stage's checkpoint from the chapter's start.
@@ -657,6 +670,7 @@ func _build_ui() -> void:
 	controls.pause_requested.connect(_pause)
 	controls.redo_chip_pressed.connect(func() -> void: redo_flow.ask(controls.redo_chip))
 	controls.watch_view(world)
+	level_talk.setup()
 	controls.action_requested.connect(_request_action)
 	controls.finish_requested.connect(_finish)
 	controls.skip_wait_requested.connect(_skip_memory_wait)
@@ -766,6 +780,7 @@ func _plain_card(title: String, body: String) -> VBoxContainer:
 ## What every card does to the room page first: the live world and its
 ## panel stop, and the turn's state is let go.
 func _leave_room_page() -> void:
+	_close_picture()
 	_end_glance()
 	if is_instance_valid(world) and world.has_method("set_goal_beacon_live"): world.set_goal_beacon_live(false)
 	_restore_ready_world()
@@ -786,6 +801,7 @@ func _presence_badge() -> Label:
 
 func _show_ready() -> void:
 	refresh_flow.forget_owed_redraw()
+	if level_talk.talking(): level_talk.abandon()
 	if _journal_loader != null or _world_building:
 		_show_journal_loading()
 		return
@@ -835,6 +851,10 @@ func _show_ready() -> void:
 	if not _reset_live():
 		return
 	world.present(sim.snapshot(), true)
+	if level_talk.opens():
+		# Solo goes straight on into the turn; a room comes back to its own card.
+		level_talk.opening(_begin if online_session == null else _show_ready)
+		return
 	room_page.ready_card()
 	# A tap still waiting keeps its label on the redrawn button.
 	if _turn_gate != null and _ready_turn_buttons.has(_turn_gate_action): _turn_gate.follow(_ready_turn_buttons[_turn_gate_action])
@@ -1745,6 +1765,7 @@ func _watch_turn(shown: Dictionary, closing: bool) -> bool:
 	_watch_state = sim.snapshot()
 	_wait().show(_watch_state, true)
 	_update_hud(_watch_state)
+	level_talk.watch_began(str(shown.stage_id), watched, _watch_state)
 	return true
 
 ## One physics tick of the playback: Skip to end, Hold to fast-forward or
@@ -1769,14 +1790,21 @@ func _advance_watch(_input: Dictionary) -> void:
 	ability_turn.note_sleep(state)
 	play_chat.chat().note_state(state)
 	play_chat.typed_note(state)
+	level_talk.watched(state, memory_wait.skipping)
 
 ## The playback is over: this turn's own live simulation, built at the
 ## hand-off, takes over in that same world. The friend's pip becomes the
 ## memory beside this one's, which turns live.
 func _hand_off() -> void:
+	level_talk.watch_over()
 	if _watch.get("closing", false):
-		_closing_watched()
+		level_talk.stage_over(str(_watch.stage), _closing_watched)
 		return
+	# A stage they finished is talked about in its own world, before the next one comes.
+	if str(_watch.get("stage", "")) != journey.stage_id(): level_talk.stage_over(str(_watch.get("stage", "")), _take_over)
+	else: _take_over()
+
+func _take_over() -> void:
 	var stage_changed: bool = str(_watch.get("stage", "")) != journey.stage_id()
 	sim = _watch.live
 	_watch = {}
@@ -1905,7 +1933,7 @@ func _run_turn_tap(action: String) -> void:
 ## Whether the pips' steps and hops sound: in a turn being played, replayed or
 ## watched, and through an ending scene, whose pips walk and hop on their own.
 func _pips_heard() -> bool:
-	return mode == EndingFlow.MODE or (running and mode in ["play", "replay", "watch"])
+	return mode in [EndingFlow.MODE, LevelTalk.MODE] or (running and mode in ["play", "replay", "watch"])
 
 func _turn_key() -> String:
 	var room: Dictionary = journey.snapshot() if online_session != null else {}
@@ -1970,6 +1998,8 @@ func _start_play() -> void:
 	# Resumed from a pause: the same aim, sweeping on from where it stood.
 	if ability_turn.throw_aiming(): controls.throw_aim.hold(false)
 	_update_hud(sim.snapshot())
+	if Journey.tick_of(sim) == 0: level_talk.turn_began(sim.snapshot())
+	else: level_talk.turn_goes_on(sim.snapshot())
 	_show_race_ghost()
 	redo_flow.update_hud()
 
@@ -2043,10 +2073,24 @@ func _end_drift_follow() -> void:
 	if is_instance_valid(world) and world.has_method("end_drift"): world.end_drift()
 
 
+## Says once why a save or an unfinished turn was put aside (take_note). The
+## turn starts again as its first try: an update is no slip of a hard run.
+func _tell_note() -> void:
+	var line: String = journey.take_note() if is_instance_valid(journey) and journey.has_method("take_note") else ""
+	if line.is_empty(): return
+	if online_session == null: _restart_tries()
+	else: turn_tries.close(_tries_slot())
+	_news(line)
+
 func _resume_draft() -> void:
 	if _room_context_lost: return
 	if online_session != null and online_session.busy(): return
 	var draft: Dictionary = journey.draft()
+	# The unfinished turn was put aside: the stage waits on its card, ready to play.
+	if draft.is_empty() and not journey.read_only:
+		_show_ready()
+		_tell_note()
+		return
 	if not _reset_live(true):
 		# A hard draft that cannot go on ends the run (presentation/hard_run_flow.gd).
 		hard_flow.resume_failed()
@@ -2180,6 +2224,7 @@ func advance_input(input: Dictionary) -> void:
 		_live_tries = turn_tries.start(_try_slot)
 	state = _refusals.annotate(state, input)
 	_wait().step(state, _sounds_of(state), mode == "play")
+	_note_refusals(state)
 	_run_player().step(int(state.tick))
 	_update_hud(state)
 	ability_turn.ability_effects(state, before)
@@ -2187,6 +2232,8 @@ func advance_input(input: Dictionary) -> void:
 	ability_turn.note_sleep(state)
 	play_chat.chat().note_state(state)
 	play_chat.typed_note(state)
+	if mode == "replay": level_talk.replay_step(int(state.tick))
+	elif mode == "play" and not state.finished: level_talk.step(state)
 	if mode == "play" and (int(state.tick) % 30 == 0 or hard_flow.saves_tick(int(state.tick))) and not state.finished and not _persist_draft("play", true):
 		return
 	if state.finished:
@@ -2399,11 +2446,27 @@ func _standing_still() -> bool:
 
 ## One line in this screen's own toast, made on first use.
 func _toast(line: String) -> void:
+	_room_toast().say(line)
+
+## A line no tap asked for: it waits its turn.
+func _news(line: String) -> void:
+	_room_toast().post(line)
+
+func _room_toast() -> Toast:
 	if not is_instance_valid(_toast_line):
 		_toast_line = Toast.new()
 		_toast_line.reduced_motion = func() -> bool: return bool(settings.get("reduced_motion", false))
 		add_child(_toast_line)
-	_toast_line.post(line)
+	return _toast_line
+
+## A push of the live pip the world can explain (a ramp the water spoils) says why in a pop-up: a refused tap
+## always shows its reason. Only the player's own turn speaks; the memory and replays stay quiet.
+func _note_refusals(state: Dictionary) -> void:
+	if mode != "play" or not is_instance_valid(world) or not world.has_method("refusal_note"): return
+	for event: Variant in state.get("refused", []):
+		if not event is Dictionary or str(event.get("slot", "")) != str(state.get("active_slot", "")): continue
+		var line: String = world.refusal_note(state, event)
+		if not line.is_empty(): _toast(line)
 
 ## Open turns: Finish while the memory still plays. The pip dozes where it
 ## stands, the wait runs with its Fast-forward and Skip to end, and the turn
@@ -2600,6 +2663,7 @@ func _end_reaction_context() -> Dictionary:
 func _take_review() -> void:
 	review = sim.export_recording()
 	_review_track = run_player.live.track()
+	_review_said = level_talk.said()
 
 ## Reactions during a run (presentation/run_reaction_player.gd): a turn starts
 ## on tick zero. `live`: the player plays it (their spirit can react); else
@@ -2828,6 +2892,12 @@ func _accept() -> void:
 
 
 func _after_accept() -> void:
+	level_talk.keep(str(review.get("recording_hash", "")), _review_said)
+	# The turn is saved or sent before anyone talks about it, so the friend never waits for that.
+	if bool(sim.snapshot().get("complete", false)): level_talk.stage_over(str(review.get("stage_id", "")), _after_talk)
+	else: _after_talk()
+
+func _after_talk() -> void:
 	if _show_turn_saved(): return
 	_after_turn_saved()
 
@@ -2895,7 +2965,7 @@ func _add_partner_strip(card: Container) -> void:
 	if id.is_empty() or room_id.is_empty() or not RoomPartnerNames.public_partner(room_id, func(_friend: String) -> String: return "").is_empty(): return
 	var seat := "room:%s:%s" % [room_id, "guest" if room.get("player_slot") == "p0" else "host"]
 	var person := {"name": _waiting_partner_name(room) if not _waiting_partner_name(room).is_empty() else FriendNicknames.FALLBACK,
-		"caption": PlayerCopy.PEOPLE_PARTNER, "look": TurnLooks.shared().member(id), "friend": people_flow.is_friend(id), "sent": _asked_partner}
+		"caption": PlayerCopy.PEOPLE_PARTNER, "look": TurnLooks.shared().member(id), "friend": people_flow.is_friend(id), "sent": people_flow.request_out(id, _asked_partner)}
 	var add := func(_who: Dictionary) -> bool:
 		var sent: bool = await people_flow.befriend(id)
 		_asked_partner = _asked_partner or sent
@@ -3096,6 +3166,7 @@ func _start_replay(recording: Dictionary, start: Dictionary, source: Dictionary)
 	_begin_sound_turn()
 	_begin_memory_wait(str(recording.role), source)
 	_begin_run_reactions(false, recording, source)
+	level_talk.replaying(recording)
 	sim.catch_assistance = bool(recording.get("catch_assistance", true))
 	checkpoint = start
 	_dress([recording, source], true)
@@ -3322,8 +3393,18 @@ func _show_completed() -> void:
 	# The reward is claimed before the ending, so closing the app during it loses nothing.
 	if _ending_due: _claim_solo_finish()
 	# A chapter finished just now plays its ending first, then its card.
-	if _ending_due and ending_flow.play_once(_draw_completed.bind(true)): return
-	_draw_completed(finished_now)
+	# One left in the middle of its ending or its closing talk plays both from the top.
+	# A scene with the talk before it in it plays that itself.
+	if not _ending_due and not level_talk.left_off(): _draw_completed(finished_now)
+	elif ending_flow.has_talk("before_ending"): _play_ending(finished_now)
+	else: level_talk.before_ending(_play_ending.bind(finished_now))
+
+func _play_ending(finished_now: bool) -> void:
+	if not ending_flow.play_once(_finish_talk.bind(true)): _finish_talk(finished_now)
+
+## The level's closing talk, then the finished chapter's card.
+func _finish_talk(finished_now: bool) -> void:
+	level_talk.closing(_draw_completed.bind(finished_now))
 
 ## A solo finish is claimed before either card (a Hard run's too), so its XP row fills in as soon as the answer is in.
 func _claim_solo_finish() -> void:
@@ -3506,6 +3587,8 @@ func _show_local_replays() -> void:
 		_add_replay_rows(card, journey.pairs())
 	for attempt: Dictionary in archives:
 		var saved: Array = journey.archived_pairs(str(attempt.id))
+		# An attempt from before the level changed is put aside and left out.
+		if saved.is_empty() and journey.last_error.is_empty(): continue
 		if saved.is_empty(): _show_error(journey.last_error)
 		else: _add_replay_rows(card, saved)
 	card.add_child(_action_button("back", _show_ready))
@@ -3615,21 +3698,45 @@ func _show_paused(previous: String) -> void:
 		card.add_child(_action_button("resume", _resume_replay))
 		_add_preview_retry(card, previous)
 		_add_replay_photo_action(card)
+	elif previous == LevelTalk.MODE:
+		level_talk.pause()
+		card.add_child(_action_button("resume", level_talk.resume))
 	elif previous == "bloom":
 		card.add_child(_action_button("resume", _resume_completion))
 		_add_preview_retry(card, previous)
 	else:
 		card.add_child(_action_button("continue", _show_ready))
+	controls.card_picture(_open_picture)
 	_add_safety_flag()
 	# Wherever the page offers Play last turn again (never in Hard), whatever was paused.
 	if previous in ["play", "watch", "replay", "bloom"]: _add_redo_action(card, RoomActions.TURN_REDO_ACTIONS)
 	# Back to the page this came from, and the Home square straight Home: one leave, two landings.
 	# Back is the first square on the title line, Home the second, then the title.
-	_card_home(true)
+	_card_home()
 	if not _solo_replay_only and not _solo_replay_context_error:
 		controls.card_back(_leave, PlayerCopy.CARD_BACK_LOBBY if online_session != null else PlayerCopy.CARD_BACK_CHAPTERS)
 	# Last: the title centres on the full card width, with the squares (one or two) and any Report flag counted.
 	controls.centre_card_title()
+
+## From the pause card only: the world holds still and the turn's clock with it.
+func _open_picture() -> void:
+	if mode != "paused" or backgrounded or _picture_open(): return
+	if not is_instance_valid(world) or _world_building:
+		_toast(PlayerCopy.PICTURE_FAILED)
+		return
+	picture = PictureMode.new()
+	picture.world = world
+	picture.reduced_motion = bool(settings.get("reduced_motion", false))
+	add_child(picture)
+
+func _picture_open() -> bool:
+	return is_instance_valid(picture) and picture.is_open()
+
+## Closes picture mode if it is open; true when it did.
+func _close_picture() -> bool:
+	if not _picture_open(): return false
+	picture.close()
+	return true
 
 ## Watching this turn back from its review card (Preview), as against a saved
 ## pair or replay: the turn is still this screen's to keep or retry.
@@ -3764,7 +3871,7 @@ func _exit_tree() -> void:
 ## Back pauses whatever is in motion. A replay held on its last picture for its faces
 ## (_hold_replay_end) is still the replay: it pauses too, never leaves.
 func _back_pauses() -> bool:
-	return running or mode in ["replay", "bloom", "drowning"]
+	return running or mode == "replay" or mode in PAUSED_FROM
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if is_instance_valid(_redo_screen): return
@@ -3772,7 +3879,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		if event.physical_keycode == KEY_SPACE and mode == "play":
 			_request_action()
 		elif event.physical_keycode == KEY_ESCAPE:
-			if _photo_back(): return
+			if _close_picture() or _photo_back(): return
 			if mode == "confirm_retry":
 				if _retry_cancel.is_valid(): _retry_cancel.call()
 			else: _pause() if _back_pauses() else _leave()
@@ -3804,7 +3911,7 @@ func _process(delta: float) -> void:
 	if (mode == "replay" or (mode == "bloom" and _completion_is_replay)) and not _replay_ready():
 		if is_instance_valid(world): world.set_process(false)
 		return
-	if is_instance_valid(world): world.set_process(not backgrounded and mode in ["play", "watch", "replay", "bloom", "drowning"])
+	if is_instance_valid(world): world.set_process(not backgrounded and not ending_flow.playing() and mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE])
 	# The ready and waiting cards hold the world still but let its spirits
 	# breathe, a few times a second (island_world.advance_idle).
 	if is_instance_valid(world) and not backgrounded and not _world_covered and mode in ["ready", "online_waiting"] and world.has_method("advance_idle"): world.advance_idle(delta)
@@ -3844,7 +3951,7 @@ func _service_world_cover() -> void:
 func frame_demand() -> String:
 	if _world_building: return Frames.LOADING
 	if mode == "loading": return Frames.ACTIVE
-	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", EndingFlow.MODE]: return Frames.ACTIVE
+	if (running and not backgrounded) or mode in ["play", "watch", "replay", "bloom", "drowning", LevelTalk.MODE, EndingFlow.MODE]: return Frames.ACTIVE
 	return Frames.CALM
 
 
@@ -3863,18 +3970,14 @@ func _handles_screen_notifications() -> bool:
 
 func _notification(what: int) -> void:
 	if not _handles_screen_notifications(): return
-	if is_instance_valid(_redo_screen) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]: return
-	if is_instance_valid(_block_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _block_popup.go_back()
-		return
-	if is_instance_valid(_report_popup) and what in [NOTIFICATION_WM_GO_BACK_REQUEST, NOTIFICATION_WM_CLOSE_REQUEST]:
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST: _report_popup.go_back()
-		return
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and (is_instance_valid(_redo_screen) or is_instance_valid(_block_popup) or is_instance_valid(_report_popup)): return
+	# Back closes what is open over the level first, never the level under it.
+	if what == NOTIFICATION_WM_GO_BACK_REQUEST and not BackLayers.reaches(self): return
 	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		backgrounded = true
 		if is_instance_valid(soundscape):
 			soundscape.set_backgrounded(true)
-		if is_instance_valid(stick) and (running or mode in ["bloom", "drowning"]):
+		if is_instance_valid(stick) and (running or mode in PAUSED_FROM):
 			_pause()
 	elif what == NOTIFICATION_APPLICATION_RESUMED or what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		var was_backgrounded := backgrounded
@@ -3884,15 +3987,6 @@ func _notification(what: int) -> void:
 		if is_instance_valid(soundscape):
 			soundscape.set_backgrounded(false)
 	elif what == NOTIFICATION_WM_GO_BACK_REQUEST or what == NOTIFICATION_WM_CLOSE_REQUEST:
-		# Back over a leaderboard celebration closes it, never the room under it.
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(ui) and LeaderboardCelebration.close_over(ui): return
-		# Back from the chapter letter returns to the level page.
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and mode == "room_details":
-			_show_ready()
-			return
-		if what == NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(run_reactions) and run_reactions.faces_open():
-			run_reactions.close_faces()
-			return
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and _photo_back(): return
 		if what == NOTIFICATION_WM_GO_BACK_REQUEST and ending_flow.back(): return
 		_finish_ready_due()
@@ -3949,12 +4043,12 @@ func _show_deferred_notes() -> void:
 	note.text = "\n".join(_deferred_notes)
 
 ## Report or block on the pause card: the flag at its top right, when this room offers it.
-## A card's way home (ChapterControls.card_home): the Home square at its top
-## left, leaving the chapter as Back did.
-func _card_home(home: bool = false) -> Button:
-	return controls.card_home(_leave.bind(false, true) if home else _leave)
+## A card's Home square at its top left (ChapterControls.card_home): it goes Home from every
+## card; Android Back goes to the page the player came from (services/leave_route.gd).
+func _card_home() -> Button:
+	return controls.card_home(_leave.bind(false, true))
 
-## The room actions' Back on a card: the card's Home square, never a row.
+## The room actions' way out on a card: the card's Home square, never a row.
 func _add_card_home(_parent: Container, _id: String, _facts: Callable, _look: Dictionary) -> Button:
 	_card_home()
 	return null

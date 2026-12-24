@@ -96,6 +96,7 @@ class Host extends Node:
 	func _names_scope() -> Dictionary: return {"server": SERVER, "owner": ME}
 	func in_play() -> bool: return is_instance_valid(relay_child)
 	func _toast(text: String) -> void: said.append(text)
+	func _news(text: String) -> void: said.append(text)
 	func _clear_overlay() -> void:
 		for child: Node in overlay.get_children():
 			overlay.remove_child(child)

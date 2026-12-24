@@ -59,7 +59,7 @@ func _run() -> void:
 	await _story_last_room()
 	await _story_probe()
 	await _schema_one_ordinary_pending()
-	await _unknown_replies_hold()
+	await _unknown_replies_keep()
 	await _classification_lifetime()
 	print("Archived Story rooms: %d checks, %d failures" % [checks,failures])
 	quit(0 if failures == 0 else 1)
@@ -91,9 +91,9 @@ func _story_last_room() -> void:
 	var before: Dictionary = c.h.store.saved.duplicate(true)
 	var online := _cold(c)
 	var count: int = c.h.calls.size()
-	_check(not online.can_leave() and not await online.open_room(ORDINARY) and c.h.calls.size() == count,"An unproven last room holds navigation before any request")
+	_check(online.can_leave() and c.h.calls.size() == count,"An unproven last room holds nothing and asks nothing")
 	c.h.replies["/v2/rooms/"+STORY_ROOM] = {"ok":false,"status":409,"code":"campaign_client_required"}
-	_check(await online.prepare_archived_navigation() and online.can_leave(),"The server's Story answer releases navigation")
+	_check(await online.prepare_archived_navigation() and online.can_leave(),"The server's Story answer names the room")
 	_check(c.h.calls.size() == count+1 and c.h.calls.back().method == HTTPClient.METHOD_GET and c.h.calls.back().path == "/v2/rooms/"+STORY_ROOM,"The old room is read once and its saved turn is never sent")
 	_check(online.archived_room_kind(STORY_ROOM) == "story" and online.coordinator == null and online.pending_redo_room().is_empty(),"The Story room is never bound as an ordinary recovery room")
 	_check(Canonical.same(before,c.h.store.saved),"Its journal, pending turn and old Story files stay exactly as they were")
@@ -137,22 +137,21 @@ func _schema_one_ordinary_pending() -> void:
 	var before: Dictionary = c.h.store.saved.duplicate(true)
 	var online := _cold(c)
 	var count: int = c.h.calls.size()
-	_check(not online.can_leave() and not await online.open_room(NEXT_ROOM),"A missing standalone proof cannot release the old pending turn")
-	_check(online.coordinator == null and c.h.calls.size() == count,"The unknown room is held before its cache loads or another room is read")
+	var journal: Variant = before[_room_scope(ORDINARY)]
+	_check(online.can_leave() and online.holds_unsent_turn(ORDINARY) and c.h.calls.size() == count,"The old room's unsent turn is known and stops nothing")
 	_check(await online.prepare_archived_navigation(),"A checked ordinary read identifies the old room")
 	_check(c.h.calls.size() == count+1 and c.h.calls.back().method == HTTPClient.METHOD_GET and c.h.calls.back().path == "/v2/rooms/"+ORDINARY,"One GET and no turn POST")
-	var pending: Dictionary = online.coordinator.pending() if online.coordinator != null else {}
-	_check(online.coordinator != null and not pending.is_empty(),"The exact pending journal is restored")
 	_check(Canonical.same(before,c.h.store.saved),"Identifying it writes nothing")
 	count = c.h.calls.size()
-	_check(not online.can_leave() and not await online.open_room(NEXT_ROOM),"The restored pending turn still blocks another room")
-	_check(c.h.calls.size() == count and Canonical.same(before,c.h.store.saved),"Leaving cannot resend or erase it")
-	_check(await online.open_room(ORDINARY) and Canonical.same(pending,online.coordinator.pending()),"Opening the same room keeps its recovery request")
+	_check(await online.open_room(NEXT_ROOM) and online.last_room() == NEXT_ROOM,"Another room opens beside it")
+	_check(c.h.calls.slice(count).all(func(call: Dictionary) -> bool: return call.method == HTTPClient.METHOD_GET) and Canonical.same(journal,c.h.store.saved[_room_scope(ORDINARY)]),"Leaving neither resends nor erases the turn")
+	_check(online.holds_unsent_turn(ORDINARY) and not online.holds_unsent_turn(NEXT_ROOM),"The turn is still known by its own room")
+	_check(await online.open_room(ORDINARY) and Canonical.same(journal.pending,online.coordinator.pending()),"Opening the same room keeps its recovery request")
 	online.invalidate_identity()
 	_check(online.archived_room_kind(ORDINARY).is_empty(),"Invalidating the identity drops what was learned")
 	c.h.free()
 
-func _unknown_replies_hold() -> void:
+func _unknown_replies_keep() -> void:
 	# A definitive gone answer releases the room instead (test_gone_room_release).
 	for failure: String in ["offline","timeout","forbidden","server","other409","wrong_room","wrong_proof"]:
 		var c := await _unproven_last_room(ORDINARY,"high-and-low")
@@ -171,10 +170,10 @@ func _unknown_replies_hold() -> void:
 		var before: Dictionary = c.h.store.saved.duplicate(true)
 		var online := _cold(c)
 		var count: int = c.h.calls.size()
-		_check(not await online.prepare_archived_navigation(),failure+" proves neither a Story nor an ordinary room")
+		_check(await online.prepare_archived_navigation() and online.last_error.is_empty(),failure+" proves neither a Story nor an ordinary room, and stops nothing")
 		_check(c.h.calls.size() == count+1 and c.h.calls.back().path == "/v2/rooms/"+ORDINARY,failure+": only the previous room is read")
 		_check(online.coordinator == null and online.archived_room_kind(ORDINARY).is_empty() and Canonical.same(before,c.h.store.saved),failure+" keeps the cache, pending turn and selection")
-		_check(not online.can_leave() and not await online.open_room(NEXT_ROOM) and c.h.calls.size() == count+1,failure+" cannot release the pending turn or read another room")
+		_check(online.can_leave() and await online.open_room(NEXT_ROOM) and Canonical.same(before[_room_scope(ORDINARY)],c.h.store.saved[_room_scope(ORDINARY)]),failure+" leaves the pending turn in its room and another room opens")
 		c.h.free()
 
 func _classification_lifetime() -> void:
