@@ -191,6 +191,7 @@ class FakeMain extends Node:
 class FakeBoards extends RefCounted:
 	var asked: Array = []
 	var board: FakeBoard
+	func profiles_on() -> bool: return false
 	func open_leaderboard_over(over: Node, chapter_key: String) -> CanvasLayer:
 		asked.append([over, chapter_key])
 		board = FakeBoard.new()
