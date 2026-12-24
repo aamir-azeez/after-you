@@ -32,7 +32,7 @@ func _run() -> void:
 			if not derived.valid: break
 			begin = derived.checkpoint
 	print("SPACE TRACE: done")
-	quit(0)
+	quit(1)
 func _say(sim: RefCounted, what: String, problem: String) -> void:
 	var a := Low.actual(sim, "p0")
 	var b := Low.actual(sim, "p1")
