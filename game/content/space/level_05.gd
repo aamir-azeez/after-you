@@ -128,7 +128,7 @@ const OTHER := {
 	]},
 	# The step first, then only the second and third poles.
 	"the-dance": {"turns": [
-		[["walk", [1000, -330]], ["jump", [1122, -380], "05_cool_box"], ["wait", 100], ["walk", [1150, -330]], ["walk", [1250, -250]], ["wait", 50], ["walk", [1550, -250]], ["wait", 65], ["walk", [1200, -200]], ["walk", [980, -300]], ["walk", [980, -390]], ["jump", [950, -530], "one-low"], ["wait", 5]],
+		[["walk", [1000, -330]], ["jump", [1122, -380], "05_cool_box"], ["wait", 100], ["walk", [1150, -330]], ["walk", [1250, -250]], ["wait", 75], ["walk", [1550, -250]], ["wait", 65], ["walk", [1200, -200]], ["walk", [980, -300]], ["walk", [980, -390]], ["jump", [950, -530], "one-low"], ["wait", 5]],
 		[["walk", [980, -340]], ["wait", 35], ["jump", [1070, -380], "05_cool_box"], ["jump", [1098, -371], "on:p1"], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-up"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [1840, -735]], ["before_end", 0], ["walk", [1840, -800]], ["wait", 80], ["walk", [1840, -670]], ["wait", 75], ["walk", [1840, -800]], ["wait", 60], ["walk", [2032, -680]]],
 		[["until_height", 444], ["jump", [1230, -530], "two-low"], ["until_height", 624], ["jump", [1530, -530], "three-low"], ["walk", [1600, -540]], ["until_height", 810], ["jump", [1790, -600], "shoulder"], ["walk", [2088, -680]]],
 	]},
