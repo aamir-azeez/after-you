@@ -544,6 +544,7 @@ func build_obstacle(obstacle: Dictionary) -> bool:
 	var width := float(r[2] - r[0]) / 100.0
 	var depth := float(r[3] - r[1]) / 100.0
 	var surface := str(obstacle.surface_id)
+	var first: int = w.terrain.get_child_count()
 	if surface == "cliff":
 		# Standing stones: the visible footprint is the collision rectangle.
 		w.box(Vector3(width, 0.08, depth - 0.01), STONE_DARK, at + Vector3(0, 0.04, 0), w.terrain)
@@ -568,6 +569,7 @@ func build_obstacle(obstacle: Dictionary) -> bool:
 			var band: MeshInstance3D = w.cylinder(minf(width, 0.6) * 0.5 + 0.015, 0.05, ROPE, at + Vector3(0, minf(width, 0.6) * 0.5, offset * depth), w.terrain)
 			band.rotation.x = PI / 2.0
 	else: return false
+	w._stands(first, at)
 	return true
 
 func build_stair(stair: Dictionary) -> void:

@@ -39,7 +39,12 @@ static func held(style: String, beam_height: float, hand := false) -> bool:
 ## pivot node at the ray height over the floor `base` m up. Returns the pivot.
 static func build(style: String, at: Vector3, base: float, parent: Node3D) -> Node3D:
 	var parts: Array = PARTS[style]
-	Models.still(MODEL, parts[0], COLORS, parent).position = at + Vector3(0, base, 0)
+	var stand := Node3D.new()
+	stand.name = "MirrorStand"
+	stand.position = at + Vector3(0, base, 0)
+	parent.add_child(stand)
+	Models.still(MODEL, parts[0], COLORS, stand)
+	ContactShadows.mark(stand)
 	var pivot := Node3D.new()
 	pivot.name = "MirrorOrientation"
 	pivot.position = at + Vector3(0, AXIS, 0)

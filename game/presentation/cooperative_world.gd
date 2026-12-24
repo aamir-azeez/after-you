@@ -506,16 +506,31 @@ func _build_obstacle(obstacle: Dictionary) -> void:
 	var r: Array = obstacle.rect_cm
 	var at := point([(r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5])
 	at.y = _surface_height(str(obstacle.surface_id))
-	if str(dressing.get("obstacles", "")) == "flowerbed":
-		_flowerbed(r, at)
-		return
 	if str(dressing.get("obstacles", "")) == "post":
 		_post(r, at)
 		return
-	box(Vector3(float(r[2] - r[0]) / 100.0, 0.35, float(r[3] - r[1]) / 100.0), Color("718b79"), at + Vector3(0, 0.175, 0), terrain)
-	for x in range(int(r[0]) + 18, int(r[2]), 35):
-		var tuft := sphere(0.21, Color("8dad95"), Vector3(float(x) / 100.0, at.y + 0.4, at.z), terrain)
-		tuft.scale = Vector3(0.7, 0.6, 1)
+	var first := terrain.get_child_count()
+	if str(dressing.get("obstacles", "")) == "flowerbed":
+		_flowerbed(r, at)
+	else:
+		box(Vector3(float(r[2] - r[0]) / 100.0, 0.35, float(r[3] - r[1]) / 100.0), Color("718b79"), at + Vector3(0, 0.175, 0), terrain)
+		for x in range(int(r[0]) + 18, int(r[2]), 35):
+			var tuft := sphere(0.21, Color("8dad95"), Vector3(float(x) / 100.0, at.y + 0.4, at.z), terrain)
+			tuft.scale = Vector3(0.7, 0.6, 1)
+	_stands(first, at)
+
+## Gathers what was added to the terrain from child `first` on under one node at `at`, its floor point, that
+## stands there and casts its shadow (kit/contact_shadows.gd).
+func _stands(first: int, at: Vector3) -> void:
+	var parts := terrain.get_children().slice(first)
+	var holder := Node3D.new()
+	holder.name = "Obstacle"
+	holder.position = at
+	terrain.add_child(holder)
+	for part: Node3D in parts:
+		part.reparent(holder, false)
+		part.position -= at
+	ContactShadows.mark(holder)
 
 ## A timber post exactly on the obstacle's collision rectangle, standing up to
 ## the underside of the raised floor over it (its 20 cm deep planks), else
@@ -652,18 +667,22 @@ func _build_stair(stair: Dictionary) -> void:
 func _stair_frame(r: Array, from_height: float, rise: float, along_x: bool, authored: Array) -> void:
 	# Stringers stand half a centimetre off the whole centimetres the floors
 	# beside them end on.
+	var frame := Node3D.new()
+	frame.name = "StairFrame"
+	terrain.add_child(frame)
 	for side: float in ([float(r[1]) / 100.0 - 0.04, float(r[3]) / 100.0 + 0.04] if along_x else [float(r[0]) / 100.0 - 0.04, float(r[2]) / 100.0 + 0.04]):
 		var start := Vector3(float(r[0]) / 100.0, from_height - 0.10, side) if along_x else Vector3(side, from_height - 0.10, float(r[1]) / 100.0)
 		var finish := Vector3(float(r[2]) / 100.0, from_height + rise - 0.10, side) if along_x else Vector3(side, from_height + rise - 0.10, float(r[3]) / 100.0)
-		Primitives.bar_between(start, finish, 0.07, Primitives.shared_material(Props.TIMBER), terrain)
+		Primitives.bar_between(start, finish, 0.07, Primitives.shared_material(Props.TIMBER), frame)
 	var walled := str(dressing.get("stair_rail", "")) == "open" and _floor_against_far_side(authored, maxf(from_height, from_height + rise), along_x)
 	var rail := (float(r[3]) / 100.0 + 0.055 if walled else float(r[1]) / 100.0 - 0.055) if along_x else (float(r[2]) / 100.0 + 0.055 if walled else float(r[0]) / 100.0 - 0.055)
 	var foot := Vector3(float(r[0]) / 100.0, from_height + 0.62, rail) if along_x else Vector3(rail, from_height + 0.62, float(r[1]) / 100.0)
 	var head := Vector3(float(r[2]) / 100.0, from_height + rise + 0.62, rail) if along_x else Vector3(rail, from_height + rise + 0.62, float(r[3]) / 100.0)
-	Primitives.bar_between(foot, head, 0.04, Primitives.shared_material(Props.TIMBER_DARK), terrain)
+	Primitives.bar_between(foot, head, 0.04, Primitives.shared_material(Props.TIMBER_DARK), frame)
 	for t: float in [0.0, 0.5, 1.0]:
 		var top := foot.lerp(head, t)
-		Primitives.mesh_node(Primitives.shared_mesh("box", 0.04, 0.62, 0.04), Primitives.shared_material(Props.TIMBER_DARK), top - Vector3(0, 0.31, 0), terrain)
+		Primitives.mesh_node(Primitives.shared_mesh("box", 0.04, 0.62, 0.04), Primitives.shared_material(Props.TIMBER_DARK), top - Vector3(0, 0.31, 0), frame)
+	ContactShadows.raised(frame)
 
 ## Whether a timber stair has a frame (stringers and a rail): a water
 ## world's stairs stand between its walls, parapets and fenders instead.
