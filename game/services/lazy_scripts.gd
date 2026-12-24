@@ -100,14 +100,28 @@ static func fetch(path: String) -> Variant:
 	# (test_chapter_loading_card hung so). The main thread collects queued loads in the engine.
 	if not _on_main(): return _fetch_queued(path)
 	var id := OS.get_thread_caller_id()
+	# The queue takes its next load a few instructions after the last, before this thread
+	# could: a tap waits for the load in flight only, first in the queue from then on.
+	_lock.lock()
+	var ahead := not _inflight.is_empty() and _starter != id
+	var asked := _held_or_queued(path)
+	_lock.unlock()
+	if ahead: _enqueue(path, true)
 	while true:
 		_lock.lock()
+		# Its turn came and went: loaded and held for the queue's askers, or not a path that loads.
+		if ahead and _done.has(path):
+			var loaded_ahead: Variant = _done[path]
+			if not asked: _done.erase(path)
+			_lock.unlock()
+			return loaded_ahead
 		# The slot is free, or this thread holds it already (a load inside its own load).
 		if _inflight.is_empty() or _starter == id:
 			var own := _inflight.is_empty()
 			if own:
 				_inflight = path
 				_starter = id
+			if ahead and not asked: _queue.erase(path)
 			_lock.unlock()
 			var result := ResourceLoader.load(path)
 			if own: _end_own()
@@ -115,8 +129,14 @@ static func fetch(path: String) -> Variant:
 		_lock.unlock()
 		_wait_turn()
 		held = _complete(path)
-		if held != null: return held
+		if held != null:
+			if not asked: drop(path)
+			return held
 	return null
+
+## The queue has path for an asker already. Under the lock.
+static func _held_or_queued(path: String) -> bool:
+	return _done.has(path) or _queue.has(path) or _inflight == path
 
 ## One step of waiting for the load in flight, outside the lock. The main
 ## thread collects a queued load the runner has not collected yet through the
@@ -143,9 +163,10 @@ static func loaded(path: String) -> bool:
 	return _complete(path) != null
 
 ## Queues path for a background load, unless it is queued or held already;
-## the queue's pool task starts at once when none runs.
-static func request(path: String) -> void:
-	_enqueue(path, false)
+## the queue's pool task starts at once when none runs. `front`: a tap waits
+## for it, so it goes ahead of everything only loaded ahead.
+static func request(path: String, front: bool = false) -> void:
+	_enqueue(path, front)
 
 ## request(), first in the queue when front (a thread that waits for it).
 static func _enqueue(path: String, front: bool) -> void:
@@ -205,7 +226,7 @@ static func take(path: String) -> Variant:
 static func _fetch_queued(path: String) -> Variant:
 	for attempt in range(2):
 		_lock.lock()
-		var asked := _done.has(path) or _queue.has(path) or _inflight == path
+		var asked := _held_or_queued(path)
 		_lock.unlock()
 		_enqueue(path, true)
 		while true:
@@ -232,10 +253,10 @@ static func drop(path: String) -> void:
 	if _inflight == path: _unwanted[path] = true
 	_lock.unlock()
 
-## Await on the main thread: requests path, lets frames draw while it loads,
-## then takes it.
+## Await on the main thread: requests path first in the queue, lets frames draw
+## while it loads, then takes it.
 static func arrive(path: String) -> Variant:
-	request(path)
+	request(path, true)
 	var tree := Engine.get_main_loop() as SceneTree
 	while tree != null and status(path) == WAITING: await tree.process_frame
 	return take(path)
