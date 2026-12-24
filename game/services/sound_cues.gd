@@ -285,6 +285,7 @@ const CUES := {
 	"bolt_shot": {"clip": BOLT, "range": Vector2(-1.0, 1.5), "priority": 2},
 	"bolt_drawn": {"clip": BOLT, "range": Vector2(-4.0, -2.0), "priority": 2},
 	"valve_turned": {"clip": VALVE, "range": Vector2(-1.5, 1.5), "db": -1.0, "priority": 2},
+	"page_turned": {"clip": ENVELOPE_FLIP, "range": Vector2(-3.0, 0.0), "db": -2.0, "priority": 2},
 	# The fog lantern's pump (rules 20): a slosh as it is lit and its pump
 	# starts, lower as it is put out.
 	"lantern_lit": {"clip": SLOSH, "range": Vector2(-0.5, 1.5), "db": -2.0, "priority": 2},
@@ -447,6 +448,7 @@ const LOOK_CUES := {
 	"winch": ["winch_wound", "winch_unwound"],
 	"bolt": ["bolt_shot", "bolt_drawn"],
 	"valve": ["valve_turned", "valve_turned"],
+	"ribbon_reel": ["page_turned", "page_turned"],
 	"lantern": ["lantern_lit", "lantern_out"],
 }
 

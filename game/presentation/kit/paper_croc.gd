@@ -121,6 +121,7 @@ func _layer(parent: Node3D, z: float, shapes: Array, edge := 0.055) -> MeshInsta
 static func part(name: String) -> Array:
 	match name:
 		"croc_page": return _page()
+		"croc_page_back": return _page_back()
 		"croc_body": return _body()
 		"croc_head": return _head()
 		"croc_pupil": return PUPIL
@@ -149,6 +150,12 @@ static func _page() -> Array:
 		var far := PackedVector2Array([Vector2(0, 1.6), Vector2(0, 1.6) + a * 9.0, Vector2(0, 1.6) + b * 9.0])
 		for piece: PackedVector2Array in Geometry2D.intersect_polygons(far, Paper.card(-3.05, -0.75, 3.05, 5.2, 0.05)): shapes.append([Color("ffe6bd"), piece, true])
 	return shapes
+
+## The far side of that page, which is up while it lies on the floor: the next page's own print, a big tooth in a frame.
+static func _page_back() -> Array:
+	var tooth := PackedVector2Array()
+	for point: Vector2 in Paper.points([-0.17, 0.40, -0.19, 0.24, -0.13, 0.0, -0.07, 0.0, 0.0, 0.13, 0.07, 0.0, 0.13, 0.0, 0.19, 0.24, 0.17, 0.40, 0.08, 0.43, 0.0, 0.40, -0.08, 0.43]): tooth.append((point - Vector2(0, 0.215)) * 7.0 + Vector2(0, 2.2))
+	return [[Color("9ed9c3"), Paper.card(-3.12, -0.82, 3.12, 5.27, 0.12)], [Color("c4e8d8"), Paper.card(-2.8, -0.5, 2.8, 4.95, 0.2), true], [Color("9ed9c3"), Paper.card(-2.68, -0.38, 2.68, 4.83, 0.16), true], [TOOTH, tooth, true]]
 
 static func _body() -> Array:
 	var shapes: Array = [[GREEN_DARK, Paper.oval(0, 0.7, 2.25, 2.1, 0.0, 28)]]

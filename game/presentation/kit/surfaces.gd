@@ -61,9 +61,9 @@ const STYLES := {
 	# Thick greenhouse glass in a brass frame: the sky shows through it.
 	"star_glass": {"top": Color(0.74, 0.92, 0.95, 0.34), "trim": Color("e0b45e"), "skirt": Color("c9964a"), "band": Color("a8783c"), "rock": Color("8d7f9c"), "lines": "xz", "line": Color("e9c67c"), "spacing": 1.2, "rockless": true, "glass": true},
 	# The open page of a big book, on the pile it lies on (kit/book_pile.gd): "cover" is its cover, "ink" its printing.
-	"book_page": {"top": Color("f6ead0"), "trim": Color("fffaf0"), "skirt": Color("e4d3ad"), "band": Color("d8c498"), "rock": Color("d8c498"), "lines": "", "cover": Color("c9503f"), "ink": Color("c5b593")},
-	"book_page_teal": {"top": Color("f3ead6"), "trim": Color("fffaf0"), "skirt": Color("e4d3ad"), "band": Color("d8c498"), "rock": Color("d8c498"), "lines": "", "cover": Color("2f7f86"), "ink": Color("b9bda6")},
-	"book_page_gold": {"top": Color("f8e9c6"), "trim": Color("fffaf0"), "skirt": Color("e4d3ad"), "band": Color("d8c498"), "rock": Color("d8c498"), "lines": "", "cover": Color("e2a63c"), "ink": Color("cfb27c")},
+	"book_page": {"top": Color("eadcbc"), "trim": Color("fffaf0"), "skirt": Color("e4d3ad"), "band": Color("d8c498"), "rock": Color("d8c498"), "lines": "", "cover": Color("c9503f"), "ink": Color("b7a478")},
+	"book_page_teal": {"top": Color("e4dfc8"), "trim": Color("fffaf0"), "skirt": Color("e4d3ad"), "band": Color("d8c498"), "rock": Color("d8c498"), "lines": "", "cover": Color("2f7f86"), "ink": Color("a3ab92")},
+	"book_page_gold": {"top": Color("eed9a8"), "trim": Color("fffaf0"), "skirt": Color("e4d3ad"), "band": Color("d8c498"), "rock": Color("d8c498"), "lines": "", "cover": Color("e2a63c"), "ink": Color("c09f62")},
 }
 
 static func has_style(name: String) -> bool:

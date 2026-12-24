@@ -9,7 +9,8 @@ const TEAL := Color("2f8f8a")
 const GUM := Color("f2a0a8")
 const YELLOW := Color("f4bd4a")
 
-## Builds picture `name` under `parent`; `tint` is its main colour, `across` slots a second one through it.
+## Builds picture `name` under `parent`; `tint` is its main colour, `across` slots a second one through it. A picture called
+## `name`_back is printed on its far side.
 static func build(name: String, tint: Color, across: bool, parent: Node3D) -> Node3D:
 	var root := Node3D.new()
 	root.name = name.to_pascal_case()
@@ -20,9 +21,14 @@ static func build(name: String, tint: Color, across: bool, parent: Node3D) -> No
 		if across:
 			# The far side of each sheet is printed too.
 			var back := Paper.new()
-			back.cut_out(shapes(name, tint), 0.0, 0.0)
+			back.cut_out(shapes(name, tint), 0.006, 0.0)
 			back.done(root, "Paper").rotation.y = PI + PI * 0.5 * float(turn)
 		paper.done(root, "Paper").rotation.y = PI * 0.5 * float(turn)
+	var behind := shapes(name + "_back", tint)
+	if not behind.is_empty():
+		var print := Paper.new()
+		print.cut_out(behind, 0.006, 0.0)
+		print.done(root, "Back").rotation.y = PI
 	return root
 
 static func shapes(name: String, tint: Color) -> Array:
@@ -38,7 +44,7 @@ static func shapes(name: String, tint: Color) -> Array:
 					set.append([Color("fffaf0"), Paper.points([x - 0.21, side * 0.70, x - 0.20, side * 0.28, x - 0.10, side * 0.18, x + 0.10, side * 0.18, x + 0.20, side * 0.28, x + 0.21, side * 0.70, x, side * 0.80])])
 			return set
 		"cloud": return [[tint, Paper.oval(-0.42, 0.20, 0.34, 0.20)], [tint, Paper.oval(0.44, 0.20, 0.36, 0.20)], [tint, Paper.oval(-0.02, 0.32, 0.42, 0.32)], [tint, Paper.card(-0.74, 0.0, 0.78, 0.26, 0.12)]]
-		"lolly_stick": return [[CREAM, Paper.card(-0.035, -0.02, 0.035, 0.95, 0.02)]]
+		"lolly_stick": return [[CREAM, Paper.card(-0.035, 0.03, 0.035, 0.95, 0.02)]]
 		"lolly_head":
 			# Rings round the middle, with a bite of light.
 			return [[tint, Paper.oval(0, 0, 0.34, 0.34, 0.0, 24)], [CREAM, Paper.oval(0.03, 0, 0.25, 0.25, 0.0, 20), true], [tint, Paper.oval(0.0, 0.02, 0.18, 0.18, 0.0, 18), true], [CREAM, Paper.oval(0.02, 0.0, 0.10, 0.10, 0.0, 14), true], [CREAM, Paper.oval(-0.20, 0.17, 0.05, 0.09, -40.0, 10), true]]
@@ -53,7 +59,7 @@ static func shapes(name: String, tint: Color) -> Array:
 				[Color("86c37a"), Paper.oval(0.10, 0.52, 0.09, 0.045, 25.0, 12)], [Color("7a5c43"), Paper.oval(0.0, 0.21, 0.02, 0.035), true]]
 		"no_biting":
 			# A round sign: a biscuit, crossed out.
-			return [[TEAL, Paper.card(-0.035, -0.02, 0.035, 0.80, 0.0)], [CORAL, Paper.oval(0, 0.98, 0.32, 0.32, 0.0, 24)], [CREAM, Paper.oval(0, 0.98, 0.24, 0.24, 0.0, 24), true], [Color("c99462"), Paper.oval(0, 0.98, 0.15, 0.15, 0.0, 16), true], [Color("7a5c43"), Paper.oval(-0.05, 1.02, 0.025, 0.025, 0.0, 8), true], [Color("7a5c43"), Paper.oval(0.06, 0.96, 0.025, 0.025, 0.0, 8), true],
+			return [[TEAL, Paper.card(-0.035, 0.03, 0.035, 0.80, 0.0)], [CORAL, Paper.oval(0, 0.98, 0.32, 0.32, 0.0, 24)], [CREAM, Paper.oval(0, 0.98, 0.24, 0.24, 0.0, 24), true], [Color("c99462"), Paper.oval(0, 0.98, 0.15, 0.15, 0.0, 16), true], [Color("7a5c43"), Paper.oval(-0.05, 1.02, 0.025, 0.025, 0.0, 8), true], [Color("7a5c43"), Paper.oval(0.06, 0.96, 0.025, 0.025, 0.0, 8), true],
 				[Color("7a5c43"), Paper.oval(-0.02, 0.92, 0.02, 0.02, 0.0, 8), true], [CORAL, Paper.points([-0.20, 1.14, -0.16, 1.18, 0.20, 0.82, 0.16, 0.78]), true]]
 		"loose_tooth":
 			return [[Color("fffaf0"), Paper.points([-0.17, 0.40, -0.19, 0.24, -0.13, 0.0, -0.07, 0.0, 0.0, 0.13, 0.07, 0.0, 0.13, 0.0, 0.19, 0.24, 0.17, 0.40, 0.08, 0.43, 0.0, 0.40, -0.08, 0.43])], [Color("e6dcc6"), Paper.card(-0.13, 0.22, -0.09, 0.37, 0.02), true],
