@@ -68,6 +68,18 @@ static func still(path: String, part: String, colors: Dictionary, parent: Node3D
 	parent.add_child(node)
 	return node
 
+## A part of one slot as a single leaf straight under parent, at `at`: a lens the
+## piece names and lights (Parts.glow swaps its material).
+static func leaf(path: String, part: String, colors: Dictionary, parent: Node3D, at: Vector3) -> MeshInstance3D:
+	var held := still(path, part, colors, parent, false)
+	var found := held.get_child(0) as MeshInstance3D
+	held.remove_child(found)
+	parent.remove_child(held)
+	held.free()
+	found.position = at
+	parent.add_child(found)
+	return found
+
 ## A moving part under parent: one mesh, every slot's colour on its vertices.
 static func moving(path: String, part: String, colors: Dictionary, parent: Node3D, keep := true) -> MeshInstance3D:
 	var node := MeshInstance3D.new()

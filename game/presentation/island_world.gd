@@ -75,6 +75,8 @@ var _firefly_rests: Array[Vector3] = []
 ## Dressing props that bob on their water (a spec's "bob"): each holds its rest
 ## height and a phase in meta, and rides kit/floats.gd's rowboat heave.
 var _bobbing: Array[Node3D] = []
+## The dressing's living props (a prop's "alive" meta: kit/gull.gd).
+var _alive: Array[Node3D] = []
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -774,9 +776,7 @@ func _create_garden(leaf_height: float = 0.16) -> void:
 		var petal := Node3D.new()
 		petal.name = "Petal%d" % index
 		radial.add_child(petal)
-		var leaf := sphere(0.25, Color("82927c"), Vector3(0, 0, 0.18), petal)
-		leaf.name = "Leaf"
-		leaf.scale = Vector3(0.65, 0.26, 1.0)
+		SocketKit.sprout_leaf(petal, Color("82927c")).position = Vector3(0, 0, 0.18)
 		garden_petals.append(petal)
 	# A broad, low bed remains after the celebration. It never conceals the
 	# goal or becomes collision, and its perimeter follows the authored island.
@@ -1303,6 +1303,7 @@ func _advance_ambient(delta: float) -> void:
 	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
+	_advance_alive()
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose
@@ -2172,6 +2173,7 @@ func _load_dressing() -> void:
 	_fireflies.clear()
 	_firefly_rests.clear()
 	_bobbing.clear()
+	_alive.clear()
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2339,6 +2341,13 @@ func _advance_fireflies() -> void:
 		multi.set_instance_transform(index, moved)
 		if glow != null and index < glow.instance_count: glow.set_instance_transform(index, moved)
 
+## Living props move only while on screen, and stand still under Reduce motion.
+func _advance_alive() -> void:
+	for bird: Node3D in _alive:
+		if not is_instance_valid(bird) or not bird.is_inside_tree(): continue
+		if reduced_motion: bird.rest()
+		elif not is_instance_valid(camera) or camera.is_position_in_frustum(bird.global_position): bird.pose_at(time)
+
 ## Where the dressing prop whose "anchor" is `anchor_name` stands (its foot,
 ## in the world's space): an ending scene's origin (services/ending_scene.gd).
 ## null when the shown stage's dressing names none.
@@ -2357,6 +2366,7 @@ func _dressed_prop(prop: Node3D) -> void:
 		prop.set_meta("rest_y", prop.position.y)
 		prop.set_meta("phase", float(prop.position.x) * 0.9)
 		_bobbing.append(prop)
+	if prop.has_meta("alive"): _alive.append(prop.get_meta("alive"))
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water
 ## world floats a boat that stands over water); false builds it as a prop.
