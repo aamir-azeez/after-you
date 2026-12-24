@@ -32,19 +32,20 @@
 			},
 			{
 				"a": [
-					"16 lever_pulled lever:loft-lever|lever:loft-lever",
-					"22 seed_landed a|drop",
-					"43 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
-					"43 pad_pressed pad:hall-step|pad:hall-step"
+					"12 lever_pulled lever:loft-lever|lever:loft-lever",
+					"18 seed_landed a|drop",
+					"39 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
+					"39 pad_pressed pad:hall-step|pad:hall-step"
 				],
 				"b": [
-					"16 lever_pulled lever:loft-lever|lever:loft-lever",
-					"22 seed_landed a|drop",
-					"43 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
-					"43 pad_pressed pad:hall-step|pad:hall-step",
-					"347 pad_pressed pad:sunroom-weight|pad:sunroom-weight",
-					"348 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry",
-					"2223 goal_lit goal:lit|goal_lit"
+					"12 lever_pulled lever:loft-lever|lever:loft-lever",
+					"18 seed_landed a|drop",
+					"39 bridge_opened bridge_opened:lower-hall-passage|bridge_opened:lower-hall-passage",
+					"39 pad_pressed pad:hall-step|pad:hall-step",
+					"165 seed_landed b|drop",
+					"362 pad_pressed pad:sunroom-weight|pad:sunroom-weight",
+					"363 bridge_opened bridge_opened:sunroom-entry|bridge_opened:sunroom-entry",
+					"2238 goal_lit goal:lit|goal_lit"
 				],
 				"stage_id": "the-room-below"
 			}

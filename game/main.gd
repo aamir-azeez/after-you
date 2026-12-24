@@ -837,17 +837,38 @@ func _show_home() -> void:
 ## phone is offline.
 func _open_wardrobe_from_home() -> void:
 	if mode != "home" or application_backgrounded or _top_modal() != null: return
-	open_when_answered(func() -> bool:
-		if not wardrobe_flow.available() or _top_modal() != null: return false
-		wardrobe_flow.show_wardrobe("home")
-		return true)
+	if _names_scope().is_empty() and identity_read_state == IdentityReadState.MISSING:
+		_home_wardrobe_identity()
+		return
+	open_when_answered(_show_wardrobe_from_home)
+
+func _show_wardrobe_from_home() -> bool:
+	if not wardrobe_flow.available() or _top_modal() != null: return false
+	wardrobe_flow.show_wardrobe("home")
+	return true
+
+## The Wardrobe row on a phone with no identity yet (_wardrobe_offered): the first tap makes it the way
+## Friends does (_ensure_identity, no platform rule, the toast as report), then the tap goes on to the
+## Wardrobe once the first capabilities answer is in. Offline the row is greyed (OfflineHold) and a tap says
+## why without asking; taps while the identity is made wait with it, so one tap makes one identity.
+var _home_identity_waiting := false
+
+func _home_wardrobe_identity() -> void:
+	if _home_identity_waiting or OfflineHold.refuse(): return
+	_home_identity_waiting = true
+	var screen := mode
+	var made: bool = await _ensure_identity(Callable(self, "_toast"), false)
+	_home_identity_waiting = false
+	if not made or mode != screen or application_backgrounded: return
+	open_when_answered(_show_wardrobe_from_home, true)
 
 ## A tap on something on Home that needs the server's answer (the Wardrobe row,
 ## the chips' halves): `open` (true once it opened) runs now; when it cannot
 ## yet, before this run's first capabilities answer, it waits for that read
 ## (CapabilitiesRefresh.until_read, briefly) and tries once more, or says the
 ## phone is offline. Taps while one waits wait with it.
-func open_when_answered(open: Callable) -> void:
+## `say_off`: a tap that waited and then finds the server has the Wardrobe off says why too (the new-player tap).
+func open_when_answered(open: Callable, say_off: bool = false) -> void:
 	if open.call() == true or _answer_waiting: return
 	if capabilities_refresh == null or not capabilities_refresh.pending():
 		# Nothing more is coming: the server says it is off, or the phone cannot reach it. Never a silent tap.
@@ -861,6 +882,7 @@ func open_when_answered(open: Callable) -> void:
 	if open.call() == true: return
 	_refresh_home_pollen()
 	if not capabilities_refresh.known(): _toast(PlayerCopy.OFFLINE_NEEDS_CONNECTION)
+	elif say_off: OfflineHold.say_reason(PlayerCopy.REFUSED_UNAVAILABLE)
 
 ## A tap waiting for the first capabilities answer (open_when_answered).
 var _answer_waiting := false
@@ -881,6 +903,8 @@ func awaiting_answer(store: RefCounted) -> bool:
 func _wardrobe_offered() -> bool:
 	if wardrobe_flow.available(): return true
 	if not wardrobe_flow.build_shows(): return false
+	# A phone with no identity yet: the row shows, and its tap makes the identity (_home_wardrobe_identity).
+	if _names_scope().is_empty() and identity_read_state == IdentityReadState.MISSING: return true
 	var scope := _names_scope()
 	if not scope.is_empty() and Wardrobe.shared().enabled(str(scope.server), str(scope.owner)): return true
 	return awaiting_answer(Wardrobe.shared())
