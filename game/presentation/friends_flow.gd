@@ -442,7 +442,9 @@ func _report_friend(page: CanvasLayer, friend: String, seat_report: Dictionary =
 	var target := {"name": page.shown_name(), "client": Safety.new(host.api, host._relay_identity)}
 	if seat_report.is_empty(): target["friend"] = friend
 	else: target["seat"] = seat_report
-	_safety_page = ReportPopup.open(page, target, host._toast)
+	_safety_page = ReportPopup.open(page, target, func(line: String) -> void:
+		if is_instance_valid(page): page.refresh_name()
+		host._toast(line))
 	page.hold_modal(_safety_page.modal)
 
 ## A leaderboard run's replay in the shared replay viewer, full screen as Replays
