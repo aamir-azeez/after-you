@@ -1703,7 +1703,7 @@ export class RoomV2 extends DurableObject<Env> {
       return ok(state ? { ...view, ...roomMasks(this.ctx.storage, state) } : view);
     });
   }
-  collection(player: string): Promise<Outcome<{ pairs: { pair_id: string; branch: number; stage_index: number; a_hash: string; b_hash: string; checkpoint_hash: string }[]; active_pair_ids: string[] }>> {
+  collection(player: string, typed?: number): Promise<Outcome<{ pairs: { pair_id: string; branch: number; stage_index: number; a_hash: string; b_hash: string; checkpoint_hash: string }[]; active_pair_ids: string[]; typed_chat?: TypedChatView }>> {
     return this.project(() => {
       const state = this.read();
       if (!state || !this.member(state, player)) return this.unavailable(player);
@@ -1718,7 +1718,8 @@ export class RoomV2 extends DurableObject<Env> {
         const pair = parseRow<PairV2>(packed);
         pairs.push({ pair_id: row.pair_id, branch: pair.branch, stage_index: pair.stage_index, a_hash: pair.a.recording_hash, b_hash: pair.b.recording_hash, checkpoint_hash: pair.checkpoint.checkpoint_hash });
       }
-      return ok({ pairs, active_pair_ids: state.completed_pair_ids });
+      // The replay list also carries the typed chat the phone lacks, so its own copy is filled with no extra request.
+      return ok({ pairs, active_pair_ids: state.completed_pair_ids, ...this.newTyped(state, player, { typed }) });
     });
   }
   /**

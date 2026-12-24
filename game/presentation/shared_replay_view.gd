@@ -30,10 +30,13 @@ const OpenTurnStore = preload("res://services/open_turn_store.gd")
 const COMPLETION_DURATION := 3.0
 const RunReactionPlayer = preload("res://presentation/run_reaction_player.gd")
 const RunReactionStore = preload("res://services/run_reaction_store.gd")
+const ReplayChat = preload("res://presentation/replay_chat.gd")
 ## The wait at the end of the watched second turn: the doze and the ring.
 var memory_wait := MemoryWait.new()
 ## Both turns' reactions made during the run (presentation/run_reaction_player.gd).
 var run_player := RunReactionPlayer.new()
+## Quick lines, and this room's typed ones kept on this phone (presentation/replay_chat.gd).
+var replay_chat := ReplayChat.new()
 var entry: Dictionary = {}
 var sequence: Array = []
 var _part_index := 0
@@ -216,6 +219,11 @@ func _prepare_replay() -> void:
 	run_player.hud = controls.hud
 	run_player.soundscape = soundscape
 	run_player.settings = settings
+	replay_chat.bubbles.world = world
+	replay_chat.bubbles.hud = controls.hud
+	replay_chat.bubbles.settings = settings
+	replay_chat.bubbles.avoid = _chat_avoid
+	_open_chat()
 	if not _board_run():
 		_photos = ReadSession.new(api, identity)
 		_photos.photo_context_factory = context_factory
@@ -244,6 +252,16 @@ static func _words_for(board: bool) -> Dictionary:
 	return {"loading": "Shared replay", "hud": "SHARED REPLAY\n", "message": PlayerCopy.SHARED_REPLAY_VIEW_C46191B0894B,
 		"paused": PlayerCopy.SHARED_REPLAY_VIEW_91F0B52CD01E, "paused_body": PlayerCopy.SHARED_REPLAY_VIEW_6EE4245DCD7F, "done": PlayerCopy.SHARED_REPLAY_VIEW_DA1E512354C7, "done_body": PlayerCopy.SHARED_REPLAY_VIEW_8432676D063D,
 		"unverified": PlayerCopy.SHARED_REPLAY_VIEW_1F82C26A6714, "account_changed": PlayerCopy.SHARED_REPLAY_VIEW_FBCF70672D83, "error": PlayerCopy.SHARED_REPLAY_VIEW_B81950FA86BB}
+
+func _open_chat() -> void:
+	replay_chat.open(str(_binding.get("player_id", "")), "" if _board_run() else str(entry.room.get("room_id", "")))
+
+## What a chat bubble stays clear of.
+func _chat_avoid() -> Array:
+	var rects: Array = []
+	for item: Control in [controls.timer_label, controls.chapter_label, controls.hint_label, controls.pause_button, controls.objective_panel, controls.turn_progress, controls.fast_forward_button, controls.skip_wait_button]:
+		if is_instance_valid(item) and item.is_visible_in_tree(): rects.append(Rect2(item.global_position - controls.hud.global_position, item.size))
+	return rects
 
 ## One part, or a chapter's parts in stage order from its first stage, each
 ## checkpoint nested in the next part's proof.
@@ -336,6 +354,8 @@ func _start_part() -> void:
 	run_player.play(watched, tracks.track(str(watched.get("recording_hash", ""))))
 	# Carry-over turns: the friend's turn goes on from where this one took it over.
 	run_player.play(memory, tracks.track(str(memory.get("recording_hash", ""))), "", int(watched.get(OpenTurns.HANDOFF_TICK, 0)))
+	if _stretch == 0: replay_chat.clear()
+	replay_chat.begin(turns, index, int(pair.stage_index) == 0 and int(pair.get("branch", 0)) == 0)
 	cursor = 0
 	_tick_time = 0.0
 	memory_wait.show(sim.snapshot(), true)
@@ -403,6 +423,8 @@ func _advance(_input: Dictionary) -> void:
 	cursor += 1
 	memory_wait.step(snapshot, _cues(snapshot), false)
 	run_player.step(int(snapshot.get("tick", cursor)))
+	# Skip to end passes the lines by, rather than popping each in one frame.
+	if not memory_wait.skipping: replay_chat.note(snapshot)
 	_update_hud(snapshot)
 
 func _replaying_now() -> bool:
@@ -578,6 +600,11 @@ func _open_report(photo: Variant = null) -> void:
 
 func _close_report() -> void:
 	_report_popup = null
+	# A block made just now takes the partner's typed lines out of this replay too.
+	replay_chat.clear()
+	_open_chat()
+	var turns: Array = OpenTurns.pair_turns(entry.pair)
+	replay_chat.begin(turns, int(_stretches(turns)[_stretch].turn), int(entry.pair.stage_index) == 0 and int(entry.pair.get("branch", 0)) == 0)
 	controls.visible = true
 	running = true
 	_pause()

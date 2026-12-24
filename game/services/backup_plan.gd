@@ -9,7 +9,7 @@ extends RefCounted
 ## newest first, then kept hard runs (services/hard_mode.gd), newest first.
 ## The agent stops at the first file past its quota, so small files come first.
 ## Never: online room state bound to this device, photo transfers,
-## safety data, the photo library, temporary or backup generations.
+## safety data, typed chat (services/typed_chat_keep.gd), the photo library, temporary or backup generations.
 
 const PLAN := "backup-plan.txt"
 const HEADER := "after-you-backup-plan 1"
