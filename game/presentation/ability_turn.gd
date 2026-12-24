@@ -13,7 +13,6 @@ const AbilityRules = preload("res://core/physical/abilities.gd")
 const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
 const PollenRise = preload("res://presentation/kit/pollen_rise.gd")
-const EndReactions = preload("res://presentation/end_reactions.gd")
 const FishPay = preload("res://services/fish_pay.gd")
 const OpenTurns = preload("res://core/physical/open_turns.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
@@ -301,7 +300,7 @@ func _sell(index: int, pip: Variant, reduced: bool) -> void:
 	if int(sale.amount) <= 0 or not pip is Node3D or not is_instance_valid(host.hud): return
 	var refs := [weakref(host.world.get("camera")), weakref(pip), weakref(host.hud)]
 	var sound := func() -> void: if is_instance_valid(host.soundscape): host.soundscape.play_fixed_cue("ui_pollen")
-	PollenRise.start(host.hud, int(sale.amount), func() -> Variant: return EndReactions.point_above(refs[0], refs[1], refs[2], PollenRise.HEIGHT), pip.HURRAH_DURATION, reduced, sound)
+	PollenRise.start(host.hud, int(sale.amount), func() -> Variant: return PollenRise.above_badge(refs[0], refs[1], refs[2]), pip.HURRAH_DURATION, reduced, sound)
 
 ## What the catch that just came up sells for: {amount, why} (fish_pay.gd sale), {0, ""} where catches don't sell.
 func _fish_sale() -> Dictionary:
