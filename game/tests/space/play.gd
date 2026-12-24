@@ -8,6 +8,8 @@ extends RefCounted
 ##   ["wait", ticks]                      30 a second
 ##   ["before_end", ticks]                waits until that long before the turn played back is over
 ##   ["until_height", cm]                 waits until it stands that high (a ride)
+##   ["until_x", cm]                      waits until it is carried past that x, whichever way it is going
+##   ["until_deck", platform id, cm]      waits until that platform's west edge passes that x
 ## Used by the witness (tests/chapter_witness.gd), the checks and the capture rig.
 const LowGravity = preload("res://core/physical/low_gravity.gd")
 const Registry = preload("res://services/chapter_registry.gd")
@@ -50,6 +52,12 @@ static func steps(on: RefCounted, list: Array) -> String:
 					if int(LowGravity.actual(on, on.active_slot).y) >= int(step[1]) or on.finished: break
 					play.idle(1)
 				if not on.finished and int(LowGravity.actual(on, on.active_slot).y) < int(step[1]): problem = "never got that high"
+			"until_x":
+				var side := signi(int(LowGravity.actual(on, on.active_slot).x) - int(step[1]))
+				if not play.wait_for(func() -> bool: return signi(int(LowGravity.actual(on, on.active_slot).x) - int(step[1])) != side): problem = "was never carried there"
+			"until_deck":
+				var side := signi(play.deck_x(str(step[1])) - int(step[2]))
+				if not play.wait_for(func() -> bool: return signi(play.deck_x(str(step[1])) - int(step[2])) != side): problem = "never came by"
 			_: problem = "is no step"
 		if not problem.is_empty(): return "step %d %s %s, at %s on '%s'" % [index + 1, JSON.stringify(step), problem, LowGravity.actual(on, on.active_slot), play.me().surface_id]
 	return ""
@@ -62,6 +70,21 @@ func give(input: Dictionary) -> void: sim.step(input)
 
 func idle(ticks: int) -> void:
 	for _tick in range(ticks): give({})
+
+## Stands still until `there` says so: whether it did in half a minute.
+func wait_for(there: Callable) -> bool:
+	for _tick in range(900):
+		if there.call() or sim.finished: return true
+		give({})
+	return false
+
+## Where platform `id`'s west edge is this tick (cm).
+func deck_x(id: String) -> int:
+	for entry: Array in sim._platforms:
+		if str(entry[0].id) != id: continue
+		for stop: Dictionary in entry[1]:
+			if bool(sim._routes.get(str(stop.id), false)): return int(sim._deck_now(entry, stop)[0])
+	return 0
 
 func until(tick: int) -> void: idle(tick - int(sim.tick))
 
