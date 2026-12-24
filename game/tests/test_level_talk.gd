@@ -184,8 +184,9 @@ func _talk_through(screen: Node) -> int:
 	var taps := 0
 	while screen.level_talk.talking() and taps < 200:
 		taps += 1
-		var row: Node = screen.level_talk._layer.get_node_or_null("TalkReplies")
-		if row != null and not row.is_queued_for_deletion(): (row.get_child(0) as Button).pressed.emit()
+		# The row on offer now: answered ones still wait to be freed under the same name.
+		var row: Control = screen.level_talk._replies
+		if is_instance_valid(row): (row.get_child(0) as Button).pressed.emit()
 		else: _tap(screen)
 	return taps
 
