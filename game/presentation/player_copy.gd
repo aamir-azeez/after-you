@@ -1296,6 +1296,8 @@ const LEADERBOARD_YOUR_BEST := "Your best"
 const FINISH_NEW_BEST := "New best"
 ## The lobby's time for the stage being played, between turns.
 const STAGE_SO_FAR := "So far %s"
+## The kept stage's time on the card that follows it.
+const STAGE_LAST := "Last stage %s"
 const LEADERBOARD_BACK := "Back"
 const LEADERBOARD_CHAPTERS := "Chapters"
 ## The board's column headings.

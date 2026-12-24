@@ -134,7 +134,7 @@ func turn_news() -> Dictionary:
 	if host.journey.chapter_complete(): return {}
 	if host.online_session == null:
 		if host.journey.role() == "b": return {"heading": host.WAITING_TURN_SAVED}
-		if not host.journey.pairs().is_empty(): return {"heading": str(host.chapter.checkpoint_title), "sub": str(host.chapter.checkpoint_text)}
+		if not host.journey.pairs().is_empty(): return {"heading": str(host.chapter.checkpoint_title)}
 		return {}
 	var room: Dictionary = host.journey.snapshot()
 	if str(room.get("active_role", "")) == "a" and int(room.get("stage_index", 0)) > 0: return {"heading": str(host.chapter.checkpoint_title), "sub": str(host.chapter.checkpoint_text)}

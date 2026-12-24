@@ -54,8 +54,15 @@ func _solo() -> void:
 	await _states(app, "solo with a long note", _so_far(["relay-a"]))
 	app._deferred_notes.clear()
 	for name: String in ["relay-b", "relay-c"]: _check(app.journey.accept_recording(fixtures[name]), "Solo keeps " + name)
-	await _states(app, "solo stage kept", Runs.time_text(int(Runs.stage_time(app.journey.checkpoint()).ticks)))
-	for name: String in FakeApi.TURNS[1]: _check(app.journey.accept_recording(fixtures[name]), "Solo keeps " + name)
+	var last := PlayerCopy.STAGE_LAST % Runs.time_text(int(Runs.stage_time(app.journey.checkpoint()).ticks))
+	await _states(app, "solo stage kept", last)
+	_check(app.journey.accept_recording(fixtures["garden-a"]), "Solo keeps garden-a")
+	await _states(app, "solo next stage saved", _so_far(["garden-a"]))
+	_check(app.journey.accept_recording(fixtures["garden-b"]), "Solo keeps garden-b")
+	await _states(app, "solo with both times", _so_far(["garden-a", "garden-b"]))
+	var row: Node = app.overlay.find_child("StageTimes", true, false)
+	_check(row != null and row.get_child_count() == 2 and str(row.get_child(0).find_child("FinishTimeValue", true, false).text) == last and str(row.get_child(1).name) == "StageTime", "The last stage's time stands beside the time so far")
+	for name: String in ["garden-c"]: _check(app.journey.accept_recording(fixtures[name]), "Solo keeps " + name)
 	await _states(app, "solo finished", "")
 	app.queue_free()
 	await process_frame
@@ -92,8 +99,8 @@ func _room(context: String, owner: String, joined: bool, stage: int, turns: int,
 		if counted > 0:
 			var names: Array = FakeApi.TURNS[0] if turns == 0 else FakeApi.TURNS[stage]
 			words = _so_far(names.slice(0, counted))
-			# A stage just closed shows its own time, without the words.
-			if turns == 0: words = words.trim_prefix(PlayerCopy.STAGE_SO_FAR % "")
+			# A stage just closed shows its own time, named as the last stage's.
+			if turns == 0: words = PlayerCopy.STAGE_LAST % words.trim_prefix(PlayerCopy.STAGE_SO_FAR % "")
 		await _states(preview, context, words)
 		preview.queue_free()
 	api.queue_free()
@@ -124,6 +131,9 @@ func _states(app: Node, context: String, words: String) -> void:
 		var first: Rect2 = first_rects.get_or_add(size[0], rect)
 		_check(is_equal_approx(rect.position.x, first.position.x) and is_equal_approx(rect.position.y, first.position.y) and is_equal_approx(rect.size.x, first.size.x), "The card stays where it was (%s, was %s) at %s" % [rect, first, at])
 		_check(root.get_visible_rect().encloses(rect), "The card is on screen at %s: %s" % [at, rect])
+		if app.online_session == null and not context.ends_with("finished"):
+			var told := panel.find_children("*", "Label", true, false).any(func(label: Label) -> bool: return label.text == str(app.chapter.checkpoint_text))
+			_check(not told, "A solo card says nothing about a friend carrying on at " + at)
 		var line: Node = panel.find_child("StageTime", true, false)
 		if line == null: line = panel.find_child("FinishTimeValue", true, false)
 		if context.ends_with("finished"): continue
