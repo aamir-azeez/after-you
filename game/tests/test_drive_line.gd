@@ -67,7 +67,7 @@ func _run() -> void:
 	_check(line.longest_run <= DriveLine.SPAN_MAX, "No run goes bare further than %.1f m (longest %.2f)" % [DriveLine.SPAN_MAX, line.longest_run])
 	_check_off_the_floor(line, level)
 	# The line turns with the wheel, RATIO times as fast, and always the same at the same height.
-	var shaft: Node3D = line._crank_shaft()
+	var shaft: Node3D = _turning(line, "drive_shaft")[0]
 	var angles: Dictionary = {}
 	for height: float in [3.2, 3.8, 4.4, 3.2]:
 		_stand(lift, pieces, height)
@@ -93,9 +93,9 @@ func _stand(lift: RefCounted, pieces: RefCounted, height: float) -> void:
 	lift.arrive(0.0)
 	pieces._turn_drives()
 
-## The turning parts named `part` (a model part, or "Run" for the shafts), as their nodes.
+## The turning parts of model part `part`, as their nodes.
 func _turning(line: RefCounted, part: String) -> Array:
-	return line._spin.map(func(spin: Dictionary) -> Node3D: return spin.node).filter(func(node: Node3D) -> bool: return str(node.get_parent().name).trim_suffix("2") == part)
+	return line._spin.filter(func(spin: Dictionary) -> bool: return spin.part == part).map(func(spin: Dictionary) -> Node3D: return spin.node)
 
 ## Meshing gears move the same way where they touch (so they turn opposite ways), an upright turns with the cog on its
 ## own top, both uprights turn together, and through the whole ride no peg of one bend cog comes nearer another's than a peg is thick.
@@ -103,7 +103,7 @@ func _check_meshing(line: RefCounted, lift: RefCounted, pieces: RefCounted) -> v
 	var cogs := _turning(line, "drive_cog")
 	var gear: Node3D = _turning(line, "drive_gear")[0]
 	var pinion: Node3D = _turning(line, "drive_pinion")[0]
-	var uprights: Array = line._spin.filter(func(spin: Dictionary) -> bool: return spin.axis == "x" and absf((spin.node.get_parent() as Node3D).global_basis.x.y) > 0.9).map(func(spin: Dictionary) -> Node3D: return spin.node)
+	var uprights := _turning(line, "drive_upright")
 	_check(cogs.size() == 2 and uprights.size() == 2, "The bend has two cogs and the line two uprights (%d, %d)" % [cogs.size(), uprights.size()])
 	if cogs.size() != 2 or uprights.size() != 2: return
 	var near: Node3D = uprights[0] if uprights[0].global_position.distance_to(pinion.global_position) < uprights[1].global_position.distance_to(pinion.global_position) else uprights[1]
@@ -168,13 +168,15 @@ func _check_floor(world: Node3D, line: RefCounted) -> void:
 	for part: Dictionary in line.stands:
 		if part.name in ["drive_hood", "drive_channel"]: channel = part.rect if channel.size == Vector2.ZERO else channel.merge(part.rect)
 	var across: Array = []
+	var strips := 0
 	for mesh: MeshInstance3D in world.terrain.find_children("*", "MeshInstance3D", true, false):
 		if line.root.is_ancestor_of(mesh) or mesh.mesh == null: continue
 		var box: AABB = mesh.global_transform * mesh.get_aabb()
 		# A seam or a rim: a thin strip laid on the deck.
 		if box.size.y > 0.02 or minf(box.size.x, box.size.z) > 0.05 or absf(box.position.y - line._base) > 0.01: continue
+		strips += 1
 		if Rect2(box.position.x, box.position.z, box.size.x, box.size.z).intersects(channel.grow(-0.002)): across.append(box)
-	_check(channel.size.x > 0.8 and across.is_empty(), "No floor seam or rim crosses the pad's channel %s (%s)" % [channel, across])
+	_check(channel.size.x > 0.8 and strips > 20 and across.is_empty(), "No floor seam or rim crosses the pad's channel %s (%s, of %d strips)" % [channel, across, strips])
 	var collars: Array = line.stands.filter(func(part: Dictionary) -> bool: return part.name == "drive_collar")
 	_check(collars.size() == 2, "Each upright has its collar (%d)" % collars.size())
 	var pad_side: float = channel.position.y
