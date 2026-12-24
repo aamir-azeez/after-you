@@ -21,6 +21,12 @@ uniform float clock = 0.0;
 // A current: metres a second along a strip whose UV.x is metres along and
 // UV.y across, the ripples drawn out with it. 0 is standing water.
 uniform float stream = 0.0;
+// A current only: the strip's length (its pale streaks wrap on it), a round
+// pool's centre and radius (w 1) whose water turns, and what trails a ripple
+// (strip: metres along and across; pool: x, z; then strength).
+uniform float stream_length = 6.0;
+uniform vec4 pool = vec4(0.0);
+uniform vec3 wake = vec3(0.0);
 // Where this mesh's vertices sit in the terrain's plan (a flood's centre).
 uniform vec2 offset_xz = vec2(0.0);
 // Metres from the seabed to the water's surface, and 1 while the seabed shows.
@@ -76,6 +82,10 @@ void fragment() {
 	// Two ripple layers panning across each other; in a current, drawn out
 	// along it and carried downstream.
 	vec2 r = stream > 0.0 ? vec2((along_across.x - clock * stream) * 0.45, along_across.y * 1.5) : p;
+	if (stream > 0.0 && pool.w > 0.0) {
+		float turn = clock * stream / (pool.z * 0.6);
+		r = mat2(vec2(cos(turn), -sin(turn)), vec2(sin(turn), cos(turn))) * (p - pool.xy) * 1.2;
+	}
 	vec2 na = texture(ripples, r * 0.30 + vec2(clock * 0.020, clock * 0.012)).rg * 2.0 - 1.0;
 	vec2 nb = detail > 0.5 ? texture(ripples, r * 0.47 + vec2(-clock * 0.016, clock * 0.021)).rg * 2.0 - 1.0 : vec2(-na.y, na.x) * 0.8;
 	vec2 slope = (na + nb) * 0.5 * 0.55;
@@ -142,6 +152,34 @@ void fragment() {
 			col = mix(col, mix(vec3(1.0), vec3(1.0, 0.80, 0.52), near), clamp(star, 0.0, 1.0) * 0.6);
 			alpha = max(alpha, clamp(star, 0.0, 1.0));
 		}
+	}
+	// Pale streaks carried along a current, and one ripple trailing what floats.
+	if (stream > 0.0 && top > 0.5) {
+		bool round_pool = pool.w > 0.0;
+		float pale = 0.0;
+		vec2 q = p - pool.xy;
+		for (int i = 0; i < 6; i++) {
+			float f = float(i);
+			float half_len = 0.2 + 0.2 * fract(f * 0.73);
+			float u, v;
+			if (round_pool) {
+				float lane = pool.z * (0.35 + 0.5 * fract(f * 0.618));
+				float off = mod(atan(q.y, q.x) - f * 2.4 - clock * stream / lane + 3.14159, 6.28319) - 3.14159;
+				u = off * lane / (half_len * 0.8);
+				v = length(q) - lane;
+			} else {
+				float at = mod(f * 0.618 * stream_length + clock * stream, stream_length);
+				u = (along_across.x - at) / half_len;
+				v = along_across.y - (fract(f * 0.377 + 0.13) - 0.5) * 0.55;
+			}
+			pale = max(pale, (1.0 - smoothstep(0.5, 1.0, abs(u))) * (1.0 - smoothstep(0.008, 0.024, abs(v))));
+		}
+		vec2 w = (round_pool ? p : along_across) - wake.xy;
+		float behind = round_pool ? 1.0 : 1.0 - smoothstep(-0.12, 0.02, w.x);
+		float arc = (1.0 - smoothstep(0.012, 0.035, abs(length(w) - 0.27))) * behind;
+		float lift = max(pale * 0.6, arc * wake.z * 0.45);
+		col = mix(col, vec3(0.86, 0.96, 0.94), lift);
+		alpha = max(alpha, lift);
 	}
 	ALBEDO = col;
 	ROUGHNESS = 0.28;
