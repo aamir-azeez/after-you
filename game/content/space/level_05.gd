@@ -23,7 +23,7 @@ const STAGES := {
 const PIECES := {"claw": "pedestal", "cushion": "none", "pearl": "05_cap", "tail": "canvas", "one": "canvas", "two": "canvas", "three": "canvas", "near-low": "canvas", "near-high": "canvas",
 	"far-high": "canvas", "far-low": "canvas", "first": "canvas", "second": "canvas", "third": "canvas"}
 ## Up off a friend's head on a cool box: past the first bay of a climb, or over to the far side.
-const BOOSTS := ["back", "shoulder", "neck"]
+const BOOSTS := ["back", "shoulder", "neck", "head"]
 const BACK := 264
 const SHOULDER := 896
 const NECK := 1344
