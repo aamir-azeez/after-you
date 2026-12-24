@@ -106,6 +106,8 @@ func _run() -> void:
 	await _bar()
 	await _drawer()
 	await _redraw()
+	await _newest()
+	await _typing_on()
 	_bubble()
 	_player()
 	_turns()
@@ -462,6 +464,60 @@ func _redraw() -> void:
 	_check(not refresh.card_over_page(), "The redraw goes on once it is answered")
 	for _i in 2: await process_frame
 	page.free()
+	TypedChat.forget(ROOM)
+
+## A drawer built closed with more lines than fit opens on the newest one, with its slide playing. Opened just before a
+## physics step, its first frame starts before the slide has moved.
+func _newest() -> void:
+	var flow := Flow.new(TypedChat.new(FakeApi.new()), ROOM)
+	flow.status = {"age_set": true, "strangers": true, "restricted": {}}
+	TypedChat.absorb(ROOM, _view(range(1, 31).map(func(id: int) -> Dictionary: return _message(id, "Line %d" % id))))
+	var drawer := Drawer.new()
+	root_control.add_child(drawer)
+	drawer.size = root_control.size
+	drawer.build(flow, "Sam")
+	for _i in 2: await process_frame
+	await physics_frame
+	drawer.open()
+	await drawer._tween.finished
+	var list: ScrollContainer = drawer._scroll
+	var bar := list.get_v_scroll_bar()
+	_check(bar.max_value > bar.page and list.scroll_vertical >= int(bar.max_value - bar.page), "The drawer opens on the newest line (%d of %d)" % [list.scroll_vertical, int(bar.max_value - bar.page)])
+	drawer.close()
+	await drawer._tween.finished
+	_check(not drawer.get_node("DrawerPanel").visible, "Once it has slid shut the panel is hidden again")
+	drawer.free()
+	TypedChat.forget(ROOM)
+
+## Typing on while a message is on its way keeps only the new words; a message that did not go keeps them all.
+func _typing_on() -> void:
+	var api := FakeApi.new()
+	var flow := Flow.new(TypedChat.new(api), ROOM)
+	flow.status = {"age_set": true, "strangers": true, "restricted": {}}
+	TypedChat.absorb(ROOM, _view([_message(1, "Hi")]))
+	var drawer := Drawer.new()
+	drawer.reduced_motion = true
+	root_control.add_child(drawer)
+	drawer.size = root_control.size
+	drawer.build(flow, "Sam")
+	drawer.open()
+	var type := func(text: String) -> void:
+		drawer.field.input.text = text
+		drawer.field.input.text_changed.emit(text)
+	var send_while := func(first: String, then: String, reply: Dictionary) -> String:
+		type.call(first)
+		api.hold = true
+		api.replies = [reply]
+		drawer.field.send_button.pressed.emit()
+		type.call(then)
+		api.hold = false
+		api.release.emit()
+		for _i in 3: await process_frame
+		return drawer.field.input.text
+	_check(await send_while.call("On my  way ", "On my  way wait for me", _sent_ok(2, "On my way")) == "wait for me" and flow.draft == "wait for me", "The sent words leave, the new ones stay")
+	_check(await send_while.call("Go", "Stop", _sent_ok(3, "Go")) == "Stop", "Words written over the sent ones stay")
+	_check(await send_while.call("Go", "Go now", {"ok": false, "status": 0, "code": "no_reply"}) == "Go now", "A message that did not go keeps every word")
+	drawer.free()
 	TypedChat.forget(ROOM)
 
 ## The friend's lines of a turn, through the level's own wiring (play_chat_flow.gd): first watched, then beside the live turn.

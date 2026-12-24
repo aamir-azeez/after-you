@@ -196,10 +196,11 @@ func _top() -> float:
 	return clampf(size.y * 0.24, 150.0, 300.0)
 
 ## Where the panel sits at a slide of 0 (closed: only the tab shows) to 1 (open). Closed it is hidden: beside a camera cutout
-## the page starts further in, and the panel's end would show in the strip.
+## the page starts further in, and the panel's end would show in the strip. It shows from the moment it starts to open, since
+## a hidden list has no height to scroll to its newest line.
 func _slide_to(slide: float) -> void:
 	var width := panel_width()
-	_panel.visible = slide > 0.0
+	_panel.visible = _open or slide > 0.0
 	_panel.position = Vector2(-width * (1.0 - slide), _top())
 	_tab.position = Vector2(_panel.position.x + width, _top() + 20.0)
 	_tab.get_node("TabIcon").visible = slide < 0.5
@@ -253,6 +254,7 @@ func _move(target: float) -> void:
 	if reduced_motion or not is_inside_tree():
 		_slide_to(target)
 		return
+	_slide_to(_slide)
 	_tween = create_tween()
 	_tween.tween_method(_slide_to, _slide, target, SLIDE_SECONDS).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
