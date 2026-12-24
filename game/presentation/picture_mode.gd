@@ -1,5 +1,7 @@
 extends CanvasLayer
 ## Picture mode: pose the pips and share a picture of the game's own screen.
+## The shutter frames the shot (presentation/picture_border.gd) and shows it on a
+## card with Share and Take another; Android Back goes card, posing, closed.
 ## Opened from Home and from a level's pause card, over a world that holds
 ## still. It hides every control and label, turns and zooms the view inside the
 ## frame the player had, and gives everything back when it closes (or leaves the
@@ -19,6 +21,9 @@ const Toast = preload("res://presentation/toast.gd")
 const OfflineHold = preload("res://presentation/offline_hold.gd")
 const FileShare = preload("res://services/file_share.gd")
 const WorkerReaper = preload("res://services/worker_reaper.gd")
+const PictureBorder = preload("res://presentation/picture_border.gd")
+const InGameModal = preload("res://presentation/in_game_modal.gd")
+const BackLayers = preload("res://presentation/back_layers.gd")
 
 const LAYER := Toast.LAYER - 5
 ## Zoom is the camera's size as a share of the frame the player had: never past it.
@@ -62,6 +67,9 @@ var reduced_motion := false
 var share: Callable = func(bytes: PackedByteArray, file_name: String, mime: String) -> bool: return FileShare.share_file(bytes, file_name, mime)
 ## () -> Image of the screen as it is drawn now; awaited. Tests swap it.
 var grab: Callable = _grab_screen
+## (Image) -> the same picture in its border; awaited. Tests swap it.
+var compose: Callable = _frame_picture
+var border: StringName = PictureBorder.PAPER
 var cooldown := COOLDOWN
 
 var yaw := 0.0
@@ -69,6 +77,11 @@ var zoom := START_ZOOM
 var shutter: Button
 var close_button: Button
 var touch_layer: Control
+## The posing controls, away while a picture is taken or shown.
+var ui: Control
+## The card showing the picture taken, and its Share button.
+var preview: Control
+var share_button: Button
 
 var _camera: Camera3D
 var _frame: Dictionary = {}
@@ -84,12 +97,23 @@ var _fingers: Dictionary = {}
 var _press := Vector2.ZERO
 var _moved := false
 var _busy := false
+var _sharing := false
+## Coroutines still running: the node is freed only after them.
+var _working := 0
+## Counts the pictures shown, so work for one put away is dropped.
+var _shot := 0
+## The shown picture's PNG, written once.
+var _bytes := PackedByteArray()
+var _encoding := false
+var _holder: Control
+signal _encoded
 var _away := false
 var _closed := false
 
 func _ready() -> void:
 	layer = LAYER
 	name = "PictureMode"
+	BackLayers.add(self, close)
 	_camera = world.camera
 	for role: String in world.actors:
 		var actor := world.actors[role] as SpiritVisual
@@ -130,7 +154,7 @@ func _notification(what: int) -> void:
 func _exit_tree() -> void:
 	_give_back()
 
-## Open until it closes; its own UI is also away while a picture is grabbed.
+## Open until it closes.
 func is_open() -> bool:
 	return not _closed
 
@@ -138,13 +162,14 @@ func is_open() -> bool:
 func close() -> void:
 	if _closed: return
 	_give_back()
-	# A picture still being written ends first (take frees this).
-	if not _busy: queue_free()
+	# A picture still being written ends first (_done frees this).
+	if _working == 0: queue_free()
 
 func _give_back() -> void:
 	if _closed: return
 	_closed = true
 	visible = false
+	_drop_preview()
 	for node: Node in _hidden:
 		if is_instance_valid(node): node.set("visible", true)
 	_hidden.clear()
@@ -275,40 +300,115 @@ func _finger_up(index: int, point: Vector2, canceled: bool) -> void:
 	var pip := pip_at(point)
 	if pip >= 0: pose_next(pip)
 
-## Takes the picture and hands it to the share sheet, or says why not.
+## Takes the picture and shows it on its card, or says why not.
 func take() -> void:
-	if _busy or _closed: return
+	if _busy or _closed or preview != null: return
 	_busy = true
+	_working += 1
 	shutter.disabled = true
-	visible = false
+	ui.visible = false
 	var toasts := _toast_layers()
 	for node: CanvasLayer in toasts: node.visible = false
 	var image: Image = await grab.call()
 	for node: CanvasLayer in toasts:
 		if is_instance_valid(node): node.visible = true
-	if _closed:
-		queue_free()
-		return
-	visible = true
-	if image == null or image.is_empty():
-		OfflineHold.say_reason(PlayerCopy.PICTURE_FAILED)
-	else:
+	if not _closed and image != null and not image.is_empty():
 		if not reduced_motion: _flash()
-		var bytes: PackedByteArray = await WorkerReaper.run(func() -> PackedByteArray:
-			image.convert(Image.FORMAT_RGB8)
-			return image.save_png_to_buffer(), true)
-		if _closed:
-			queue_free()
-			return
-		# A player who left the app meanwhile gets no sheet over another app.
-		if _away or bytes.is_empty(): OfflineHold.say_reason(PlayerCopy.PICTURE_FAILED)
-		elif share.call(bytes, FILE_NAME, "image/png") != true: OfflineHold.say_reason(PlayerCopy.PICTURE_SHARE_FAILED)
+		image = await compose.call(image)
+	if not _closed:
+		ui.visible = true
+		if image == null or image.is_empty(): OfflineHold.say_reason(PlayerCopy.PICTURE_FAILED)
+		else: _show_preview(image)
+		_busy = false
+		shutter.disabled = false
+	_done()
+
+func _done() -> void:
+	_working -= 1
+	if _closed and _working == 0: queue_free()
+
+## The picture on the game's own pop-up card. Only this one is kept: its
+## texture here and its PNG, both dropped with the card.
+func _show_preview(image: Image) -> void:
+	ui.visible = false
+	preview = InGameModal.open(_holder, "PicturePreview", "")
+	preview.hide_close()
+	preview.header.add_child(CloseX.make(close))
+	var shown := TextureRect.new()
+	shown.name = "PictureShown"
+	shown.texture = ImageTexture.create_from_image(image)
+	shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	shown.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	shown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var aspect := float(image.get_width()) / image.get_height()
+	var room := _holder.size - Vector2(96, 210)
+	var width := maxf(240.0, minf(room.x, room.y * aspect))
+	shown.custom_minimum_size = Vector2(width, width / aspect)
+	preview.widen(width + 48.0)
+	preview.content.add_child(shown)
+	share_button = preview.add_actions(PlayerCopy.PICTURE_SHARE, _share, PlayerCopy.PICTURE_AGAIN)
+	share_button.disabled = _sharing
+	preview.closed.connect(_posing_again)
+	_encode(image)
+
+## The PNG, written on a worker so no frame waits for it.
+func _encode(image: Image) -> void:
+	var shot := _shot
+	_encoding = true
+	_working += 1
+	var bytes: PackedByteArray = await WorkerReaper.run(func() -> PackedByteArray:
+		image.convert(Image.FORMAT_RGB8)
+		return image.save_png_to_buffer(), true)
+	if shot == _shot:
+		_bytes = bytes
+		_encoding = false
+	_encoded.emit()
+	_done()
+
+## Hands the shown picture to the share sheet, or says why not.
+func _share() -> void:
+	if _sharing or _closed or preview == null: return
+	_sharing = true
+	_working += 1
+	share_button.disabled = true
+	var shot := _shot
+	while _encoding and shot == _shot: await _encoded
+	# A player who left the app meanwhile gets no sheet over another app.
+	if shot == _shot and not _away:
+		if _bytes.is_empty(): OfflineHold.say_reason(PlayerCopy.PICTURE_FAILED)
+		elif share.call(_bytes, FILE_NAME, "image/png") != true: OfflineHold.say_reason(PlayerCopy.PICTURE_SHARE_FAILED)
 		await get_tree().create_timer(cooldown).timeout
-	if _closed:
-		queue_free()
-		return
-	_busy = false
-	shutter.disabled = false
+	_sharing = false
+	if is_instance_valid(share_button): share_button.disabled = false
+	_done()
+
+func _posing_again() -> void:
+	_drop_preview()
+	if not _closed: ui.visible = true
+
+func _drop_preview() -> void:
+	_shot += 1
+	_encoding = false
+	_bytes = PackedByteArray()
+	share_button = null
+	if is_instance_valid(preview): preview.queue_free()
+	preview = null
+
+## Drawn once at the picture's own size by a viewport that is gone right after.
+func _frame_picture(image: Image) -> Image:
+	var port := SubViewport.new()
+	port.size = PictureBorder.framed_size(image.get_size())
+	port.disable_3d = true
+	port.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var frame := PictureBorder.new()
+	frame.setup(ImageTexture.create_from_image(image), border)
+	port.add_child(frame)
+	add_child(port)
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var framed := port.get_texture().get_image()
+	port.queue_free()
+	return framed
 
 func _grab_screen() -> Image:
 	await get_tree().process_frame
@@ -361,13 +461,18 @@ func _hide(node: Node) -> void:
 	_hidden.append(node)
 
 func _build() -> void:
+	ui = Control.new()
+	ui.name = "PictureUi"
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(ui)
 	touch_layer = Control.new()
 	touch_layer.name = "PictureTouch"
 	touch_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	touch_layer.gui_input.connect(_input_on_world)
-	add_child(touch_layer)
+	ui.add_child(touch_layer)
 	close_button = CloseX.make(close)
-	add_child(close_button)
+	ui.add_child(close_button)
 	shutter = Button.new()
 	shutter.name = "PictureShutter"
 	shutter.tooltip_text = PlayerCopy.PICTURE_TAKE
@@ -386,7 +491,10 @@ func _build() -> void:
 	shutter.button_down.connect(func() -> void: disc.self_modulate.a = 0.6)
 	shutter.button_up.connect(func() -> void: disc.self_modulate.a = 1.0)
 	shutter.pressed.connect(take)
-	add_child(shutter)
+	ui.add_child(shutter)
+	_holder = Control.new()
+	_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_holder)
 	_layout()
 
 ## Inside the safe area: the cross top right, the shutter at the right thumb.
@@ -395,4 +503,6 @@ func _layout() -> void:
 	var safe := SafeArea.rect(get_viewport())
 	close_button.position = Vector2(safe.end.x - EDGE - close_button.custom_minimum_size.x, safe.position.y + EDGE)
 	shutter.position = Vector2(safe.end.x - EDGE - SHUTTER_SIDE, safe.get_center().y - SHUTTER_SIDE * 0.5)
+	_holder.position = safe.position
+	_holder.size = safe.size
 	_apply_view()

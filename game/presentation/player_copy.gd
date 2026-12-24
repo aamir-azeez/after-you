@@ -940,6 +940,10 @@ const EXPORT_RUN_FAILED := "Couldn't export this run."
 const PICTURE_TAKE := "Take a picture"
 const PICTURE_FAILED := "Couldn't take the picture."
 const PICTURE_SHARE_FAILED := "Couldn't open sharing on this device."
+const PICTURE_SHARE := "Share"
+const PICTURE_AGAIN := "Take another"
+## The small name on a shared picture's border.
+const PICTURE_NAME := "After You"
 # A hard room with no room left for another run: the host, then the friend.
 const HARD_ROOM_FULL_TITLE := "This room is full of slips"
 const HARD_ROOM_FULL_BODY := "There's no space here for another hard run. Start a new room for your next try. Your last few slips stay in Replays."
