@@ -238,6 +238,8 @@ const DEFAULT_PRIORITY := 1
 ##   fixed:     true for a cue only soundscape play_fixed_cue plays (a Home
 ##              keepsake's water, a screen's confirmation), at one pitch from
 ##              its name; no engine event may share its name
+##   reach:     a PLACE range for where it is heard, over its anchor's (PLACE.reach)
+##   clear:     true for a cue that is never placed: the goal and refusals
 ##   priority:  which cues a tick with more cues than voices keeps first
 ##              (soundscape choose_cues): 3 the water and a stage's big
 ##              moments, 2 a spirit's own action, default 1 (DEFAULT_PRIORITY)
@@ -261,20 +263,20 @@ const CUES := {
 	# A miss is never louder than its source.
 	"seed_missed": {"clip": MISS, "range": Vector2(-3.0, 0.0), "gain": Vector2(-1.0, 0.0)},
 	"seed_caught": {"clip": CATCH, "range": Vector2(0.0, 5.0), "haptic_ms": 35, "priority": 2},
-	"island_bloomed": {"clip": BLOOM, "range": Vector2(0.0, 7.0), "haptic_ms": 85, "priority": 3},
-	"bell_rung": {"clip": BELL, "range": Vector2(0.0, 4.0), "voice": "long", "priority": 3},
+	"island_bloomed": {"clip": BLOOM, "range": Vector2(0.0, 7.0), "haptic_ms": 85, "priority": 3, "clear": true},
+	"bell_rung": {"clip": BELL, "range": Vector2(0.0, 4.0), "voice": "long", "priority": 3, "clear": true},
 	"lever_pulled": {"clip": LEVER, "range": Vector2(-1.0, 1.0), "priority": 2},
 	"switch_set": {"clip": SWITCH, "range": Vector2(-1.0, 1.0), "priority": 2},
 	"handoff_offered": {"clip": THROW, "range": Vector2(-2.0, 2.0), "priority": 2},
 	# The Lighthouse tower bell: the same bell, a fourth or so lower.
-	"tower_bell": {"clip": BELL, "range": Vector2(-5.0, -3.0), "voice": "long", "priority": 3},
+	"tower_bell": {"clip": BELL, "range": Vector2(-5.0, -3.0), "voice": "long", "priority": 3, "clear": true},
 	"ball_home": {"clip": READY, "range": Vector2(0.0, 3.0)},
 	"receivers_joined": {"clip": READY, "range": Vector2(5.0, 9.0), "db": -2.0},
 	"waypoint": {"clip": READY, "range": Vector2(-5.0, -1.0), "db": -10.0},
-	"well_plunk": {"clip": WELL_PLUNK, "range": Vector2(-1.0, 1.0)},
-	"water_rise": {"clip": WATER_SURGE, "range": Vector2(0.0, 2.0), "db": -4.0, "priority": 3},
-	"water_fall": {"clip": WATER_SURGE, "range": Vector2(-5.0, -3.0), "db": -5.0, "priority": 3},
-	"spirit_drowned": {"clip": WELL_PLUNK, "range": Vector2(-7.0, -3.0), "priority": 3},
+	"well_plunk": {"clip": WELL_PLUNK, "range": Vector2(-1.0, 1.0), "reach": "stage"},
+	"water_rise": {"clip": WATER_SURGE, "range": Vector2(0.0, 2.0), "db": -4.0, "priority": 3, "reach": "stage"},
+	"water_fall": {"clip": WATER_SURGE, "range": Vector2(-5.0, -3.0), "db": -5.0, "priority": 3, "reach": "stage"},
+	"spirit_drowned": {"clip": WELL_PLUNK, "range": Vector2(-7.0, -3.0), "priority": 3, "reach": "stage"},
 	# A pip falling away into the sky: a soft, high pop as it puffs out of view.
 	"spirit_fell_away": {"clip": POP, "range": Vector2(3.0, 7.0), "db": -5.0, "priority": 3},
 	# Controls drawn as machines (LOOK_CUES): a winch's pawl ticking as the chain
@@ -284,17 +286,17 @@ const CUES := {
 	"winch_unwound": {"clip": WINCH, "range": Vector2(-4.5, -2.5), "priority": 2},
 	"bolt_shot": {"clip": BOLT, "range": Vector2(-1.0, 1.5), "priority": 2},
 	"bolt_drawn": {"clip": BOLT, "range": Vector2(-4.0, -2.0), "priority": 2},
-	"valve_turned": {"clip": VALVE, "range": Vector2(-1.5, 1.5), "db": -1.0, "priority": 2},
+	"valve_turned": {"clip": VALVE, "range": Vector2(-1.5, 1.5), "db": -1.0, "priority": 2, "reach": "stage"},
 	# The fog lantern's pump (rules 20): a slosh as it is lit and its pump
 	# starts, lower as it is put out.
-	"lantern_lit": {"clip": SLOSH, "range": Vector2(-0.5, 1.5), "db": -2.0, "priority": 2},
-	"lantern_out": {"clip": SLOSH, "range": Vector2(-4.0, -2.0), "db": -3.0, "priority": 2},
+	"lantern_lit": {"clip": SLOSH, "range": Vector2(-0.5, 1.5), "db": -2.0, "priority": 2, "reach": "stage"},
+	"lantern_out": {"clip": SLOSH, "range": Vector2(-4.0, -2.0), "db": -3.0, "priority": 2, "reach": "stage"},
 	# A pip pushing into a barrier it may not pass (presentation/barrier_refusals.gd):
 	# the gate's soft rattle, quiet; and a control it may not work: a dull clunk.
-	"barrier_rattle": {"clip": GATE_RATTLE, "range": Vector2(-1.0, 1.0), "db": -9.0},
-	"control_locked": {"clip": LOCKED, "range": Vector2(-1.0, 1.0), "db": -5.0},
+	"barrier_rattle": {"clip": GATE_RATTLE, "range": Vector2(-1.0, 1.0), "db": -9.0, "clear": true},
+	"control_locked": {"clip": LOCKED, "range": Vector2(-1.0, 1.0), "db": -5.0, "clear": true},
 	# A pip teetering at a drop (water, a gap, the edge): a quiet little "whoa".
-	"spirit_teeter": {"clip": TEETER, "range": Vector2(-1.0, 1.0), "db": -9.0},
+	"spirit_teeter": {"clip": TEETER, "range": Vector2(-1.0, 1.0), "db": -9.0, "clear": true},
 	# World moments (chapter_sound_map.gd), none louder than the lever's click: a
 	# pressure pad pressed and let go, an item taken, put down, set on a goal's
 	# pedestal or handed over, the goal lit, a platform setting off with a rider,
@@ -346,9 +348,9 @@ const CUES := {
 	"item_down_crystal_1": {"clip": ITEM_DOWN_CRYSTAL_1, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
 	"item_down_crystal_2": {"clip": ITEM_DOWN_CRYSTAL_2, "range": Vector2(-2.0, 1.0), "db": -3.0, "priority": 2},
 	"item_given": {"clip": CATCH, "range": Vector2(-1.0, 2.0), "db": -3.0, "priority": 2},
-	"goal_lit": {"clip": GOAL_LIT, "range": Vector2(0.0, 2.0), "db": -2.0, "priority": 3},
+	"goal_lit": {"clip": GOAL_LIT, "range": Vector2(0.0, 2.0), "db": -2.0, "priority": 3, "clear": true},
 	"platform_rode": {"clip": LIFT, "range": Vector2(-1.0, 1.0), "db": -4.0},
-	"stone_sank": {"clip": SINK, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
+	"stone_sank": {"clip": SINK, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3, "reach": "stage"},
 	"spirit_knocked": {"clip": BONK, "range": Vector2(0.0, 3.0), "db": -2.0, "priority": 3},
 	# Abilities (core/physical/abilities.gd events): a pip dozing off by Sleep (waking is
 	# spirit_woke), a Swap's leave and arrive in one sparkle, a Lifesaver's pop-back, and a
@@ -356,7 +358,7 @@ const CUES := {
 	"ability_sleep": {"clip": ABILITY_DOZE, "range": Vector2(-1.0, 1.0), "db": -4.0, "priority": 2},
 	"swap_sparkle": {"clip": SWAP_SPARKLE, "range": Vector2(-1.0, 2.0), "db": -4.0, "priority": 3},
 	"lifesaver_pop": {"clip": LIFESAVER_POP, "range": Vector2(-1.0, 2.0), "db": -3.0, "priority": 3},
-	"item_lost": {"clip": SPLASH, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3},
+	"item_lost": {"clip": SPLASH, "range": Vector2(-1.0, 1.0), "db": -3.0, "priority": 3, "reach": "stage"},
 	# Fixed cues (soundscape play_fixed_cue): one pitch from the cue's name and
 	# a variant, never an engine event's, so a keepsake or a screen sounds the
 	# same every time and no turn's pitches move. No engine event has these names.
@@ -431,7 +433,7 @@ const CUES := {
 	# The musical moments (scripts/generate_cues.py, agent-docs/AUDIO.md Motif): each opens
 	# with the After You motif and is played in the level's key (flourish). A stage finished
 	# is the engine's "stage_complete"; the keepsake and level finish are screen moments.
-	"flourish_stage": {"clip": FLOURISH_STAGE, "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "gain": Vector2(0.0, 0.0), "priority": 3, "flourish": true},
+	"flourish_stage": {"clip": FLOURISH_STAGE, "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "gain": Vector2(0.0, 0.0), "priority": 3, "flourish": true, "clear": true},
 	"flourish_keepsake": {"clip": FLOURISH_KEEPSAKE, "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "gain": Vector2(0.0, 0.0), "fixed": true, "flourish": true},
 	"flourish_chapter": {"clip": FLOURISH_CHAPTER, "range": Vector2(0.0, 0.0), "db": 0.0, "voice": "long", "gain": Vector2(0.0, 0.0), "fixed": true, "flourish": true},
 }
@@ -494,16 +496,44 @@ const REUNION := {"clip": GREETING, "db": -8.0, "gain": Vector2(-0.75, 0.75), "r
 ## same reaction sounds the same picked, on the friend's card and in a rewatch.
 const REACTION := {"clip": POP, "db": -4.0, "gain": Vector2(-0.75, 0.75), "range": Vector2(-2.0, 5.0)}
 
-## Where a turn's cues and steps are heard (soundscape _place, through the
-## listened world's camera). A sound pans by where it is on screen, from the
-## screen's left edge to its right: `pan` at either edge and no further, in
-## `pan_steps` even steps (services/audio_mix.gd gives each step a bus). It
-## fades by how far it is from the screen's middle, in half screens (1 is an
-## edge, more is off screen): no fade within `near`, falling to `fade_db` at
-## `far` and no lower. Off screen (past `dull_from`) it is also a touch duller,
-## low-passed at `dull_hz`. Ambience, beds, calls, the meetup greeting and
-## screen cues are never placed.
-const PLACE := {"pan": 0.6, "pan_steps": 5, "near": 0.6, "far": 1.6, "fade_db": -5.0, "dull_from": 1.0, "dull_hz": 4500.0}
+## Where a sound with a place is heard (services/soundscape.gd _place, the maths in
+## services/sound_falloff.gd). It pans by where it is on the listened camera's screen:
+## `pan` at either edge and no further, in `pan_steps` even steps (services/audio_mix.gd
+## gives each step a bus). Its loudness and muffling go by its distance in metres, across
+## the ground, from the ears: the pip the view follows (else where the camera looks).
+## That pip's own sounds are never placed, nor are cues marked "clear", ambience beds,
+## calls, the meetup greeting, ending and screen cues.
+##
+## `ranges`, what a sound picks by name: no change within `near`, `db` at `far`; past it
+## the level holds (`tail` 0) or fades to silence over `tail` metres; muffled (low-passed
+## at `dull_hz`) past `dull`. Anything a player needs picks a range that holds:
+##   room      a pip's own small doings and controls
+##   stage     big things that matter across a stage: bridges, water, moving machines
+##   close     scenery heard only from beside it
+##   landmark  a big thing heard from far off that fades away
+## `reach`: the range of a cue by what it sounds from, unless its CUES entry names one.
+## `voices`: how many place sounds (EMITTERS) loop at once, the loudest ones.
+const PLACE := {"pan": 0.6, "pan_steps": 5, "dull_hz": 4500.0, "voices": 3,
+	"ranges": {
+		"room": {"near": 4.0, "far": 16.0, "db": -6.0, "tail": 0.0, "dull": 13.0},
+		"stage": {"near": 8.0, "far": 28.0, "db": -6.0, "tail": 0.0, "dull": 22.0},
+		"close": {"near": 6.0, "far": 14.0, "db": -14.0, "tail": 5.0, "dull": 12.0},
+		"landmark": {"near": 8.0, "far": 28.0, "db": -16.0, "tail": 10.0, "dull": 18.0},
+	},
+	"reach": {"spirit": "room", "control": "room", "pad": "room", "mirror": "room", "bridge": "stage"},
+}
+
+## Sounds that loop at a place in a level: `db` beside it, `pitch` in semitones, `reach`
+## (a PLACE range, required) and `bus`, the Settings slider it follows ("sound" or
+## "ambience"). A dressing prop sounds one by its kind (PROP_SOUNDS) or by naming it
+## ("sound": name), and "stages": [stage ids] keeps it to those stages. No level code.
+const EMITTERS := {
+	# Borrowed clips until each has its own: the spout's running water, lower, for a
+	# waterfall; the winch reel, far lower, for the mill's big wheel creaking round.
+	"waterfall": {"clip": SPOUT, "db": -25.0, "pitch": -5.0, "reach": "landmark", "bus": "ambience"},
+	"mill_wheel": {"clip": REEL, "db": -25.0, "pitch": -10.0, "reach": "close", "bus": "ambience"},
+}
+const PROP_SOUNDS := {"waterfall": "waterfall", "mill_wheel": "mill_wheel"}
 
 ## The mix every sound plays through (services/audio_mix.gd). Times are seconds,
 ## levels dB, cutoffs Hz.
@@ -621,12 +651,12 @@ const CALLS := {
 ## it stops or turns. 0 is for running water, which sounds while it pours.
 const MOTION_MAX_SECONDS := 4.0
 const MOTION := {
-	"bucket": {"loop": "reel", "pitch": 0.0, "rise": 2.0},
-	"ladder": {"loop": "reel", "pitch": 4.0, "rise": 2.0},
-	"fold": {"loop": "reel", "pitch": 7.0, "rise": 2.0},
-	"lift": {"loop": "reel", "pitch": -3.0, "rise": 0.0},
-	"drawbridge": {"loop": "reel", "pitch": 2.0, "rise": 2.0},
-	"spout": {"loop": "spout", "pitch": 0.0, "rise": 0.0, "max_seconds": 0.0},
+	"bucket": {"loop": "reel", "pitch": 0.0, "rise": 2.0, "reach": "stage"},
+	"ladder": {"loop": "reel", "pitch": 4.0, "rise": 2.0, "reach": "stage"},
+	"fold": {"loop": "reel", "pitch": 7.0, "rise": 2.0, "reach": "stage"},
+	"lift": {"loop": "reel", "pitch": -3.0, "rise": 0.0, "reach": "stage"},
+	"drawbridge": {"loop": "reel", "pitch": 2.0, "rise": 2.0, "reach": "stage"},
+	"spout": {"loop": "spout", "pitch": 0.0, "rise": 0.0, "max_seconds": 0.0, "reach": "stage"},
 }
 
 ## Background layers under the shared ambience (a LOOPS or a CALLS name), per

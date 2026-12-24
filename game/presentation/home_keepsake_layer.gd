@@ -998,6 +998,7 @@ func bridge_motion() -> int:
 	var motion := 0
 	for crossing: Dictionary in _crossings:
 		var piece: RefCounted = crossing.piece
+		if piece.winding(): _world.mark_sound("motion:drawbridge", piece.root)
 		if piece.winding(): motion = 1 if piece.is_open() else (motion if motion != 0 else -1)
 	return motion
 
