@@ -19,6 +19,11 @@ extends RefCounted
 
 const GraphicsPolicy = preload("res://services/graphics_policy.gd")
 const SHADER := preload("res://presentation/kit/space_backdrop.gdshader")
+## The space levels' own sky shader and its data: a look that names a "vista" is drawn with these instead.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
+const VISTA := "res://presentation/kit/space_vista.gdshader"
+const Skies = preload("res://content/dressing/skies.gd")
+const WEATHER := {"aurora": 1, "river": 2, "shell": 3}
 ## The far island shapes, baked from six island models (the shader's `islands`).
 const ISLAND_ATLAS := preload("res://assets/sky/far_islands.png")
 ## Accent kinds the shader draws round the view's edges.
@@ -128,12 +133,39 @@ static func _material(env: Environment) -> ShaderMaterial:
 static func apply_look(env: Environment, look: Dictionary) -> void:
 	var material := _material(env)
 	if material == null: return
+	var vista := str(look.get("vista", ""))
+	if Skies.has(vista):
+		_apply_vista(material, Skies.sky(vista).sky)
+		return
+	if material.shader != SHADER: material.shader = SHADER
 	var sky: Color = look.sky
 	material.set_shader_parameter(SKY, sky)
 	material.set_shader_parameter(STARS, look.stars)
 	material.set_shader_parameter(FAR, look.get("far", sky.lerp(look.ambient, 0.14)))
 	material.set_shader_parameter(ACCENT, look.get("accent_color", look.stars))
 	material.set_shader_parameter(ACCENT_KIND, int(ACCENTS.get(str(look.get("accent", "none")), 0)))
+
+## Draws the backdrop as a space level's sky (content/dressing/skies.gd "sky"; its y runs up, the shader's down).
+static func _apply_vista(material: ShaderMaterial, sky: Dictionary) -> void:
+	material.shader = LazyScripts.fetch(VISTA)
+	material.set_shader_parameter(ACCENT_KIND, 0)
+	for field: String in ["high", "middle", "low"]: material.set_shader_parameter(field + "_color", Color(str(sky[field])))
+	material.set_shader_parameter("middle", -float(sky.get("at", 0.0)))
+	material.set_shader_parameter(STARS, Color(str(sky.stars)))
+	for field: String in ["star_share", "star_light"]: material.set_shader_parameter(field, float(sky.get(field, 1.0)))
+	var glow: Array = sky.get("glow_at", [0.0, 0.0, 0.5, 0.0])
+	material.set_shader_parameter("glow_color", Color(str(sky.get("glow", "ffffff"))))
+	material.set_shader_parameter("glow_at", Vector4(glow[0], -float(glow[1]), glow[2], glow[3]))
+	var clouds: Dictionary = sky.get("clouds", {})
+	material.set_shader_parameter("clouds", 0.0 if clouds.is_empty() else 1.0)
+	material.set_shader_parameter("cloud_top", -float(clouds.get("top", -0.3)))
+	material.set_shader_parameter("cloud_lit", Color(str(clouds.get("lit", "ffffff"))))
+	material.set_shader_parameter("cloud_dark", Color(str(clouds.get("dark", "cccccc"))))
+	material.set_shader_parameter("weather", int(WEATHER.get(str(sky.get("weather", "")), 0)))
+	material.set_shader_parameter("weather_a", Color(str(sky.get("weather_a", "ffffff"))))
+	material.set_shader_parameter("weather_b", Color(str(sky.get("weather_b", "ffffff"))))
+	var mouth: Array = sky.get("mouth", [0.0, 0.0, 0.5])
+	material.set_shader_parameter("mouth", Vector3(mouth[0], -float(mouth[1]), mouth[2]))
 
 ## Low draws half the faint stars and leaves out the far islands, cloud wisps
 ## and edge lights.

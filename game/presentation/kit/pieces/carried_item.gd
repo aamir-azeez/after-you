@@ -33,6 +33,8 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens"]
@@ -105,10 +107,15 @@ static func icon_basis(item_style: String) -> Basis:
 	var view: Dictionary = ICON_VIEW.get(item_style, ICON_VIEW_DEFAULT)
 	return Basis(Vector3.RIGHT, -deg_to_rad(float(view.tilt))) * Basis(Vector3.UP, deg_to_rad(float(view.yaw)))
 
+## `item_style`'s ground (m), a space set's from its row; `without` when it has none.
+static func footprint(item_style: String, without := Vector2.ZERO) -> Vector2:
+	var foot: Array = Sets.row(item_style).get("item", {}).get("foot", [])
+	return FOOTPRINTS.get(item_style, without) if foot.is_empty() else Vector2(foot[0], foot[1])
+
 ## An item in `item_style` under `parent`, at `at` until the first present.
 static func build(item_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/carried_item.gd").new()
-	piece._make(item_style if item_style in STYLES else "parcel", at, parent, options)
+	piece._make(item_style if item_style in STYLES or Sets.fits("carried_item", item_style) else "parcel", at, parent, options)
 	return piece
 
 func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary) -> void:
@@ -120,6 +127,7 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 	_rest_at = at
 	_place = at
 	match item_style:
+		_ when Sets.fits("carried_item", item_style): SpaceSet.build(root, {"kind": item_style, "whole": true}, 1.0, true)
 		"pipsport":
 			Parts.box(Vector3(0.16, 0.035, 0.22), NAVY, Vector3(0, 0.02, 0), root)
 			Parts.box(Vector3(0.012, 0.047, 0.232), NAVY.lightened(0.25), Vector3(-0.078, 0.02, 0), root)
@@ -223,7 +231,7 @@ func _draw_foam() -> void:
 	if is_nan(_water):
 		if _waterline != null: _waterline.show_cut(0, 0.0)
 		return
-	if _waterline == null: _waterline = WaterlineFoam.afloat(root, FOOTPRINTS.get(style, DEFAULT_HULL), 0.3, Vector2.ZERO, float(Floats.kind(style).draft))
+	if _waterline == null: _waterline = WaterlineFoam.afloat(root, footprint(style, DEFAULT_HULL), 0.3, Vector2.ZERO, float(Floats.kind(style).draft))
 	_waterline.show_cut(0, 1.0)
 	_waterline.set_clock(NAN if reduced_motion else _clock)
 	_waterline.lift_to(0, _water - root.position.y + WaterlineFoam.FOAM_LIFT)

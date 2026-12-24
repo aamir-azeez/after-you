@@ -47,6 +47,15 @@ const PRESETS := {
 	# fog's own pale blue-grey, so no dark shows past the marsh. Lamp light on
 	# the ground draws under the cover ("glow_order", kit/soft_mist.gd).
 	"fog": {"cover": {"color": Color("f2f6f4"), "deep": Color("c4d4d1"), "density": 0.95, "edge": 0.6}, "glow_order": -2, "sky": Color("c3d4d2"), "ambient": Color("dfe7e3"), "ambient_energy": 0.46, "sun": Color("f2eedc"), "sun_energy": 0.54, "bounce": Color("b0c6c2"), "bounce_energy": 0.30, "stars": Color("eef4ec"), "accent": "dust", "accent_color": Color("eef4ec")},
+	# The space levels. "vista" names their sky (content/dressing/skies.gd): its own shader and far things stand in for the
+	# space backdrop's islands; "sky" is only what stands behind before it is drawn.
+	"moon_dawn": {"vista": "moon_dawn", "sky": Color("d9a5bd"), "ambient": Color("f0d9e2"), "ambient_energy": 0.38, "sun": Color("fff0d6"), "sun_energy": 0.68, "bounce": Color("c9a4cf"), "bounce_energy": 0.26, "stars": Color("fff6e4")},
+	"ringed_giant": {"vista": "ringed_giant", "sky": Color("35539a"), "ambient": Color("c3cdec"), "ambient_energy": 0.40, "sun": Color("fff0d6"), "sun_energy": 0.70, "bounce": Color("8f98dc"), "bounce_energy": 0.30, "stars": Color("fff1cf")},
+	"aurora": {"vista": "aurora", "sky": Color("1d5f66"), "ambient": Color("c4e8dc"), "ambient_energy": 0.40, "sun": Color("eefbe0"), "sun_energy": 0.66, "bounce": Color("7fc4c0"), "bounce_energy": 0.32, "stars": Color("e9fff0")},
+	"sunset_dust": {"vista": "sunset_dust", "sky": Color("c76f77"), "ambient": Color("f2d0c4"), "ambient_energy": 0.38, "sun": Color("ffe0b0"), "sun_energy": 0.72, "bounce": Color("c98aa8"), "bounce_energy": 0.28, "stars": Color("fff0c8")},
+	"glow_shell": {"vista": "glow_shell", "sky": Color("a87a94"), "ambient": Color("f3dcd0"), "ambient_energy": 0.40, "sun": Color("ffe9cc"), "sun_energy": 0.66, "bounce": Color("d3a0b4"), "bounce_energy": 0.30, "stars": Color("fff6da")},
+	"lantern_night": {"vista": "lantern_night", "sky": Color("57428c"), "ambient": Color("cfc0e6"), "ambient_energy": 0.40, "sun": Color("ffe8c8"), "sun_energy": 0.68, "bounce": Color("a58ad6"), "bounce_energy": 0.32, "stars": Color("fff2cf")},
+	"golden_sun": {"vista": "golden_sun", "sky": Color("f1d7a4"), "ambient": Color("f7ead2"), "ambient_energy": 0.40, "sun": Color("fff0c4"), "sun_energy": 0.72, "bounce": Color("e6c49a"), "bounce_energy": 0.24, "stars": Color("ffffff")},
 }
 
 static func preset(name: String) -> Dictionary:
