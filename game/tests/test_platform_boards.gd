@@ -144,7 +144,7 @@ func _ids() -> void:
 		seen[id] = true
 		var play := Ids.id(board, GamesProvider.PLAY_GAMES)
 		_check(play.is_empty() or RegEx.create_from_string(NativeProvider.BOARD_ID).search(play) != null, "A Play Games id has the shape the plugin takes")
-	_check(Ids.boards(GamesProvider.GAME_CENTER).size() == 12 and Ids.id("unknown@1", GamesProvider.GAME_CENTER).is_empty() and Ids.id(RELAY, GamesProvider.NONE).is_empty(), "Unknown boards and platforms have no id")
+	_check(Ids.boards(GamesProvider.GAME_CENTER).size() == Ids.BOARDS.size() and Ids.id("unknown@1", GamesProvider.GAME_CENTER).is_empty() and Ids.id(RELAY, GamesProvider.NONE).is_empty(), "Unknown boards and platforms have no id")
 
 ## Hundredths cut down like our tenths; Play Games gets them times 10.
 func _units() -> void:

@@ -72,7 +72,7 @@ func _init(path: String = PATH, storage: RefCounted = null, source_paths: Dictio
 	_scan_path = path.get_basename() + "-scan.json"
 	_storage = Storage.new(path) if storage == null else storage
 	# Test dependency only. Production callers use the canonical journal paths.
-	for chapter: String in Catalog.CHAPTERS:
+	for chapter: String in Catalog.SOURCES:
 		if source_paths.get(chapter) is String and not source_paths[chapter].is_empty(): _source_paths[chapter] = source_paths[chapter]
 	# Load bundled code during service construction, before the home view opens.
 	# First-use script compilation must not land in an otherwise cheap UI poll.
@@ -182,7 +182,7 @@ func solo_finished_levels() -> Array[String]:
 func reconcile_solo() -> bool:
 	_ensure_loaded()
 	if read_only: return false
-	for chapter: String in Catalog.CHAPTERS:
+	for chapter: String in Catalog.SOURCES:
 		if _chapter_earned(chapter, "solo"): continue
 		var path: String = _source_paths.get(chapter, Catalog.local_path(chapter))
 		var fingerprint := _source_fingerprint(path)
@@ -504,7 +504,7 @@ static func _job_fingerprint(job: Dictionary) -> String:
 func _scan_stamp() -> String:
 	if not scan_stamp.is_empty(): return scan_stamp
 	var parts: Array[String] = [str(SCAN_VERSION), str(Proofs.PROOF_VERSION), str(Engine.get_version_info().get("string", "")), str(ProjectSettings.get_setting("application/config/version", ""))]
-	for chapter: String in Catalog.CHAPTERS:
+	for chapter: String in Catalog.SOURCES:
 		parts.append("%s:%s:%s" % [chapter, str(Registry.descriptor(chapter).get("definition_hash", "")), str(Registry.supported_rules(chapter))])
 	return "|".join(parts).sha256_text()
 

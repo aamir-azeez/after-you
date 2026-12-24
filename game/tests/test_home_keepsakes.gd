@@ -130,7 +130,7 @@ func _keepsakes(path: String, storage: RefCounted = null) -> RefCounted:
 	return Keepsakes.new(path, storage, source_paths)
 
 func _run() -> void:
-	for chapter: String in Catalog.CHAPTERS: source_paths[chapter] = prefix + "-source-" + chapter.replace("@", "-") + ".json"
+	for chapter: String in Catalog.SOURCES: source_paths[chapter] = prefix + "-source-" + chapter.replace("@", "-") + ".json"
 	Keepsakes._unclaimed.clear()
 	_check(_descriptor_places_listed_once(), "Every place a chapter descriptor names is one Home place, and no place is listed twice")
 	var ledger := _keepsakes(prefix + ".json")

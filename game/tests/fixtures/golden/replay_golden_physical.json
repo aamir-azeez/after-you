@@ -382,6 +382,198 @@
 				"stage_complete"
 			]
 		},
+		"high-and-low@3": {
+			"chains": {
+				"rules18": {
+					"final_checkpoint_hash": "b5d500479b0780b227bdfeb1e7e863e78acfbfb8fd365cffdbf12036d9bb2447",
+					"final_typed_digest": "22d9a01c1239c3aa96bca28990edcbe669e447b0a76631a0d07af7ad526ea39e",
+					"initial_checkpoint_hash": "0ba8cd4746b9ac9042e3968d8db9bee8754753d907b7081e38c99966996d7e28",
+					"stages": [
+						{
+							"checkpoint_hash": "a2d87f073d86ea7102e8e537313d0a4374fab683fedccf2cc5d2d29132ae81f9",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 1,
+							"next_first_slot": "p1",
+							"next_stage_id": "down-and-around",
+							"stage_id": "upper-path",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 80,
+									"event_counts": {
+										"bridge_opened:blue-stair": 1,
+										"lever": 1
+									},
+									"events_digest": "106aae27a77d529b011cdf661d454ab45e77456eaf9f5dd5c2c88005e89b6127",
+									"exact_reexport": true,
+									"final_snapshot_digest": "e99b7b0255721e49a49867170b3b7cbe02b46a9bd2e02757ac7751cb94f68f05",
+									"final_snapshot_typed_digest": "aec5416337a4896878ac26105af1f210c3a2664fabfa324b2e1d25a4882dd6de",
+									"final_state_hash": "6ff8e7333ac2a8093a0159df7f1e9f7cacf5efd34679e05a21995de749d81760",
+									"finished": false,
+									"fixture_recording_hash": "61b8922c530ee73cecf13c9fc5931df1ebb01b4559ac59f9f0ec48d36a42bfd3",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "61b8922c530ee73cecf13c9fc5931df1ebb01b4559ac59f9f0ec48d36a42bfd3",
+									"replay_checks": 0,
+									"simulation_version": 18
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 140,
+									"event_counts": {
+										"bridge_opened:blue-stair": 1,
+										"lever": 2
+									},
+									"events_digest": "ca443e21e0966a90192d704117d1c74d192a1dc938350f931967b35a64d040f6",
+									"exact_reexport": true,
+									"final_snapshot_digest": "2dc6fea480cb782e184f4d5460e336bb637ca17e2f24afbcef6090888de52b76",
+									"final_snapshot_typed_digest": "212606c2fdb7c7964c9e1c214f7d7d41a29629254a24cb64572ff1cb3389e64e",
+									"final_state_hash": "c2c44cd6b84e43f0dc8353d8e490b9dbdb438179278f35e4661f42a3f6656ca2",
+									"finished": false,
+									"fixture_recording_hash": "8ef679ff837813bf7dcdd0f3d5374a08e835b8a3d1e6877f0bf8ff6ef7c2d28b",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "8ef679ff837813bf7dcdd0f3d5374a08e835b8a3d1e6877f0bf8ff6ef7c2d28b",
+									"replay_checks": 0,
+									"simulation_version": 18
+								},
+								"c": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 95,
+									"event_counts": {
+										"closing:blue-stair": 1,
+										"lever": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "d5226ff0c46e3695a7a0e669c698c2fdc79e763e3ef6bf0fd88d624045cfea70",
+									"exact_reexport": true,
+									"final_snapshot_digest": "1f6ba7fc40525bc04c58c3947855b03bfd9542e97a88c6aba635d14c0b3955e6",
+									"final_snapshot_typed_digest": "1654e85e8b8060dae7505157b27ec222ef872308c67e41467f64052f7fc7c666",
+									"final_state_hash": "0c1d58567f721600d68a1e004687d63874b31bcd0fca028d05fb5871f27c47ac",
+									"finished": true,
+									"fixture_recording_hash": "2d6e934ce4c34d528e71dfd92d752ef8df0c9bde0e809247744a850094361096",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "2d6e934ce4c34d528e71dfd92d752ef8df0c9bde0e809247744a850094361096",
+									"replay_checks": 0,
+									"simulation_version": 18
+								}
+							}
+						},
+						{
+							"checkpoint_hash": "b5d500479b0780b227bdfeb1e7e863e78acfbfb8fd365cffdbf12036d9bb2447",
+							"checkpoint_matches_fixture": true,
+							"checkpoint_stage_index": 2,
+							"next_first_slot": "p0",
+							"next_stage_id": "",
+							"stage_id": "down-and-around",
+							"turns": {
+								"a": {
+									"can_commit": true,
+									"completed": false,
+									"duration_ticks": 55,
+									"event_counts": {
+										"bridge_opened:lower-causeway": 1,
+										"bridge_opened:red-passage": 1,
+										"drop": 1,
+										"lever": 1
+									},
+									"events_digest": "cd264684360433bcf702dbe3acde9fc71ebea49e2ca3dc658bf9d5dad321dff1",
+									"exact_reexport": true,
+									"final_snapshot_digest": "87c2c240b68e5db5c807c37947f5729b490e6aa6bba29d9dfbfcaf4eab8ae4ab",
+									"final_snapshot_typed_digest": "e46f8a4d353d5933164800c72e557e9dbe940040a81b1f09ad76456601fabcc4",
+									"final_state_hash": "ee750f127381a84bbbb39d57ec0fb0a59b19403e106d915a9e95b90c78a3c47b",
+									"finished": false,
+									"fixture_recording_hash": "8a555618aab9342dfe3f8d13a49678b6ea53bdbbd4c1ab2ecc13ed353cf41b13",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "8a555618aab9342dfe3f8d13a49678b6ea53bdbbd4c1ab2ecc13ed353cf41b13",
+									"replay_checks": 0,
+									"simulation_version": 18
+								},
+								"b": {
+									"can_commit": false,
+									"completed": false,
+									"duration_ticks": 291,
+									"event_counts": {
+										"bridge_opened:lower-causeway": 1,
+										"bridge_opened:red-passage": 1,
+										"drop": 1,
+										"lever": 2
+									},
+									"events_digest": "32cbfec64333ffe87163f337b66b224b548b6c6e7bc18625ac6ddbabe9864f4a",
+									"exact_reexport": true,
+									"final_snapshot_digest": "96137a49c320ecd9b62b45758b079ad432aba949d0d292acccd2fdb1f0aea28c",
+									"final_snapshot_typed_digest": "c5097f1e609b4826abdfede0213026f6e22370d7967ec506b95e4150b716dda8",
+									"final_state_hash": "1b1090715df20624c4cb43486ae20cfd5eed84e1cda3de70b3dbed78c29c712a",
+									"finished": false,
+									"fixture_recording_hash": "ff6a58c506664be665b916d286fb1d852f6a024f4415536e4ec103368505bf52",
+									"outcome": {
+										"objective_complete": false,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "ff6a58c506664be665b916d286fb1d852f6a024f4415536e4ec103368505bf52",
+									"replay_checks": 0,
+									"simulation_version": 18
+								},
+								"c": {
+									"can_commit": true,
+									"completed": true,
+									"duration_ticks": 398,
+									"event_counts": {
+										"closing:lower-causeway": 1,
+										"lever": 1,
+										"stage_complete": 1
+									},
+									"events_digest": "3486042ba255253a63ed42e6517f65e5d3dcbdb83a41ee9cd98125a8e007e4f3",
+									"exact_reexport": true,
+									"final_snapshot_digest": "a7152bc35b59b433ad6cec3c9b37aff9dea92f3108fd58660414f669f74f416a",
+									"final_snapshot_typed_digest": "7bbbd72d965bf8de79d6a16beea6f096a51982deb1d6d798c4173f26d9ca381e",
+									"final_state_hash": "03b327f3904ea1a03ab21a0ae74ad0678b719cd8a359f5360eda06637b6858fc",
+									"finished": true,
+									"fixture_recording_hash": "28c31a3476f1b47ccd3f58179823ea936d7d5d52679f49e973a14e46ac39b3d5",
+									"outcome": {
+										"objective_complete": true,
+										"source_ready": true
+									},
+									"passed": false,
+									"recording_hash": "28c31a3476f1b47ccd3f58179823ea936d7d5d52679f49e973a14e46ac39b3d5",
+									"replay_checks": 0,
+									"simulation_version": 18
+								}
+							}
+						}
+					]
+				}
+			},
+			"engine": "res://core/cooperative/simulation.gd",
+			"events": [
+				"bridge_opened:blue-stair",
+				"bridge_opened:lower-causeway",
+				"bridge_opened:red-passage",
+				"closing:blue-stair",
+				"closing:lower-causeway",
+				"drop",
+				"lever",
+				"stage_complete"
+			]
+		},
 		"rolling-home@2": {
 			"chains": {
 				"rules21": {

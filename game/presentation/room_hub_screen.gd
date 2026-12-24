@@ -1497,7 +1497,7 @@ func _part_line(room: Dictionary) -> String:
 	for chapter: Dictionary in chapters:
 		if str(chapter.get("key","")) == str(room.get("chapter_key","")): total = int(chapter.get("stage_count",0))
 	# A joined room's chapter may be one this build does not list for hosting.
-	if total <= 0 and str(room.get("chapter_key","")) in ChapterRegistry.offered_keys(): total = int(ChapterArt.entry(str(room.get("chapter_key",""))).stage_count)
+	if total <= 0 and str(room.get("chapter_key","")) in ChapterRegistry.keys(): total = int(ChapterArt.entry(str(room.get("chapter_key",""))).stage_count)
 	var part: int = Typed.as_int(room.get("part"))
 	if part <= 0 and room.has("stage_index"): part = Typed.as_int(room.get("stage_index")) + 1
 	if total <= 0: total = Typed.as_int(room.get("stage_count"))

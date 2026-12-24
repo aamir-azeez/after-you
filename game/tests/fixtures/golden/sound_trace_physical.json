@@ -91,6 +91,47 @@
 				"stage_id": "down-and-around"
 			}
 		],
+		"high-and-low@3": [
+			{
+				"a": [
+					"39 pad_pressed pad:lower-switch|pad:lower-switch",
+					"45 pad_released pad:lower-switch|pad:lower-switch",
+					"55 lever_pulled lever:shore-lever|lever:shore-lever",
+					"66 bridge_opened bridge_opened:blue-stair|bridge_opened:blue-stair",
+					"66 pad_pressed pad:lower-switch|pad:lower-switch"
+				],
+				"b": [
+					"39 pad_pressed pad:lower-switch|pad:lower-switch",
+					"45 pad_released pad:lower-switch|pad:lower-switch",
+					"55 lever_pulled lever:shore-lever|lever:shore-lever",
+					"66 bridge_opened bridge_opened:blue-stair|bridge_opened:blue-stair",
+					"66 pad_pressed pad:lower-switch|pad:lower-switch",
+					"100 lever_pulled lever:stair-top-lever|lever:stair-top-lever",
+					"137 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "upper-path"
+			},
+			{
+				"a": [
+					"19 lever_pulled lever:loft-lever|lever:loft-lever",
+					"28 seed_landed a|drop",
+					"41 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
+					"41 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage",
+					"41 pad_pressed pad:lower-ledge-switch|pad:lower-ledge-switch"
+				],
+				"b": [
+					"19 lever_pulled lever:loft-lever|lever:loft-lever",
+					"28 seed_landed a|drop",
+					"41 bridge_opened bridge_opened:lower-causeway|bridge_opened:lower-causeway",
+					"41 bridge_opened bridge_opened:red-passage|bridge_opened:red-passage",
+					"41 pad_pressed pad:lower-ledge-switch|pad:lower-ledge-switch",
+					"42 seed_landed b|drop",
+					"140 lever_pulled lever:garden-lever|lever:garden-lever",
+					"164 goal_lit goal:lit|goal_lit"
+				],
+				"stage_id": "down-and-around"
+			}
+		],
 		"rolling-home@2": [
 			{
 				"a": [

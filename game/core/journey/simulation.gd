@@ -155,6 +155,8 @@ func _reset_mechanics() -> void:
 	for gate: Dictionary in stage.get("gates", []):
 		var when: Dictionary = gate.get("when", {})
 		_gate_plan.append([gate.route_id, null if when.is_empty() else when])
+		# A gate may name a drop too (cooperative/navigation.gd drop_open).
+		_route_defs.append_array(level.get("drops", []).filter(func(drop: Dictionary) -> bool: return drop.id == gate.route_id))
 	_entry_latches = {}
 	_drowned = {}
 	_high = {}
@@ -315,10 +317,10 @@ func _pieces_rules() -> bool:
 func _closes_slowly() -> bool:
 	return _tide_rules() or _open_turns()
 
-## How long a closing crossing keeps its floor: under open turns the one
-## shared grace, else the definition's "closing_ticks".
+## How long a closing crossing keeps its floor: under open turns the shared
+## grace (runtime.gd), else the definition's "closing_ticks".
 func _grace_ticks() -> int:
-	return CLOSING_GRACE_TICKS if _open_turns() else int(level.get("closing_ticks", 0))
+	return super._grace_ticks() if _open_turns() else int(level.get("closing_ticks", 0))
 
 ## The pieces rules: a platform's stop is wherever the platform stands, at once.
 func _grace_of(id: String) -> int:
@@ -1084,7 +1086,7 @@ func _throw_floors(box: Array) -> Array:
 		if not bool(_routes.get(id, false)) or (_stops.has(id) and not standing.has(id)) or not _overlaps(route.rect_cm, box): continue
 		floors.append({"id": id, "rect": route.rect_cm, "height": int(route.get("height_cm", 0)), "route": route if route.has("axis") else {}})
 	for floor: Dictionary in floors:
-		floor["drops"] = level.get("drops", []).filter(func(drop: Dictionary) -> bool: return str(drop.surface_id) == str(floor.id) and (str(drop.get("requires_lever", "")).is_empty() or bool(_mechanisms.levers.get(drop.requires_lever, false))))
+		floor["drops"] = level.get("drops", []).filter(func(drop: Dictionary) -> bool: return str(drop.surface_id) == str(floor.id) and Navigation.drop_open(drop, _routes, _mechanisms.levers))
 	return floors
 
 ## Throw: the height (cm) of the highest of `floors` (_throw_floors) under `point`, an open
@@ -1187,8 +1189,7 @@ func _throw_rest(at: Vector2i, from: Vector2i) -> Dictionary:
 ## ({surface_id, height}), as Navigation.at drops a pip; {} off every drop.
 func _drop_under(point: Vector2i, surface: String) -> Dictionary:
 	for drop: Dictionary in level.get("drops", []):
-		var open := str(drop.get("requires_lever", "")).is_empty() or bool(_mechanisms.levers.get(drop.requires_lever, false))
-		if open and str(drop.surface_id) == surface and Navigation.inside(point, drop.rect_cm): return {"surface_id": str(drop.destination_surface), "height": int(drop.height_cm)}
+		if Navigation.drop_open(drop, _routes, _mechanisms.levers) and str(drop.surface_id) == surface and Navigation.inside(point, drop.rect_cm): return {"surface_id": str(drop.destination_surface), "height": int(drop.height_cm)}
 	return {}
 
 ## Whether a thrown item at `point` on `surface` would sit in one of the level's

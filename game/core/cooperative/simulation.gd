@@ -43,10 +43,10 @@ func _kept_open(route_id: String) -> bool:
 		if str(gate.route_id) == route_id and _gate_open(gate): return true
 	return false
 
-## The shared ball's levels let a crossing go as every journey level on open turns
-## does: a warning, a grace, then shut. High and Low (18) plays as published.
+## A level whose crossings let go (_lets_go) does it as every journey level on open
+## turns does: a warning, a grace, then shut. High and Low@2 plays as published.
 func _closes_slowly() -> bool:
-	return _shared_ball()
+	return _lets_go()
 
 func reset(definition: Dictionary, stage_id: String, checkpoint: Dictionary, prior_a: Dictionary = {}, current_role: String = "a", rules_version: int = 0, chain: Array = []) -> bool:
 	if rules_version == 0:

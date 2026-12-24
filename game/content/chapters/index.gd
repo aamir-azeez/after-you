@@ -23,6 +23,13 @@ extends RefCounted
 const OPTIONAL := {
 	## false keeps a loadable chapter out of the pickers.
 	"released": true,
+	## The key of the version just before this one, both in the game: a new
+	## version of a published chapter, whose rooms, replays and saves on the
+	## old one still play. Every field left out here is the old version's. Once
+	## this one is released it takes the old one's place wherever a chapter is
+	## offered, with its Home keepsake (newest()). "" for a chapter's only
+	## version.
+	"version_of": "",
 	## The Full Journey card's picture (services/paid_level_catalog.gd), where the
 	## picker's "thumbnail" is framed differently. "": the thumbnail.
 	"store_picture": "",
@@ -159,10 +166,15 @@ const CHAPTERS := [
 	preload("res://content/chapters/turn_of_the_tide_v3.gd"),
 	preload("res://content/chapters/the_falls.gd"),
 	preload("res://content/chapters/fog_marsh.gd"),
+	preload("res://content/chapters/high_and_low_v3.gd"),
+	preload("res://content/chapters/conservatory_v3.gd"),
+	preload("res://content/chapters/long_way_home_v4.gd"),
 ]
 
 ## Worked out once when this file loads, then only read (workers read it too).
 static var _keys: Array[String] = _ordered_keys()
+## Key -> the released version that took over from it (filled by _by_key).
+static var _newer: Dictionary = {}
 static var _data: Dictionary = _by_key()
 static var _shown: Array[String] = _shown_order()
 
@@ -174,6 +186,12 @@ static func keys() -> Array[String]:
 ## each level then moved right after its "shown_after" level. A copy.
 static func shown_keys() -> Array[String]:
 	return _shown.duplicate()
+
+## The version offered in `key`'s place: the newest released version of its
+## chapter once that has taken over from it ("version_of"), else `key`.
+static func newest(key: String) -> String:
+	while _newer.has(key): key = _newer[key]
+	return key
 
 ## A chapter's keepsake on Home by its level id (the part of a key before
 ## "@"): {"key": the descriptor holding it, "keepsake": its home_keepsake}, or
@@ -222,12 +240,24 @@ static func _shown_order() -> Array[String]:
 
 static func _by_key() -> Dictionary:
 	var result: Dictionary = {}
+	var written: Dictionary = {}
 	for file: Script in CHAPTERS:
 		var data: Dictionary = OPTIONAL.duplicate(true)
+		var earlier := str(file.DATA.get("version_of", ""))
+		if not earlier.is_empty(): data.merge(written[earlier].duplicate(true), true)
 		data.merge(file.DATA, true)
+		if not file.DATA.has("released"): data.released = true
+		var key := str(data.get("key", ""))
+		assert(not result.has(key), "Two chapter descriptors share the key %s" % key)
+		written[key] = data.duplicate(true)
 		BlockDefaults.fill(data)
-		assert(not result.has(data.get("key")), "Two chapter descriptors share the key %s" % data.get("key"))
-		data.make_read_only()
-		result[str(data.get("key", ""))] = data
+		result[key] = data
+		if not earlier.is_empty():
+			# One of the two versions is offered and holds the Home keepsake.
+			var held: Dictionary = result[earlier] if data.released else data
+			held.home_keepsake = {}
+			held.released = false
+			if data.released: _newer[earlier] = key
+	for data: Dictionary in result.values(): data.make_read_only()
 	result.make_read_only()
 	return result

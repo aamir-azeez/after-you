@@ -115,7 +115,7 @@ static func eligible_keys() -> Array[String]:
 ## Both hard plays open once the chapter is finished solo or with a friend.
 ## `marks` is ChapterCompletion.chapters(...).
 static func unlocked(marks: Dictionary, chapter_key: String) -> bool:
-	var mark: Variant = marks.get(chapter_key, {})
+	var mark: Variant = marks.get(Registry.latest_key(chapter_key), {})
 	return eligible(chapter_key) and mark is Dictionary and (_true(mark.get("solo")) or _true(mark.get("friend")))
 
 ## A mark's look: LOCKED, OPEN or DONE.

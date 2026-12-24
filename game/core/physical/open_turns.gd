@@ -39,6 +39,22 @@ static func pin(level: Dictionary, caps: Dictionary) -> Dictionary:
 		if caps.has(stage.id): stage.turn_cap = int(caps[stage.id])
 	return level
 
+## How long (ticks) a crossing keeps its floor once let go in a level pinned by let_go()
+## and in every level with the shared ball (runtime.gd _close_slowly).
+const LET_GO_TICKS := 18
+## A level's own field for it. Without it a level plays as it was published.
+const LET_GO := "let_go_ticks"
+
+## `level` with every crossing open only while its control holds it: let go, it warns,
+## shuts after LET_GO_TICKS, and none stays open because a pip stepped onto it. What a
+## finished stage's gates still hold carries into the next, as before. Changes and returns
+## `level`.
+static func let_go(level: Dictionary) -> Dictionary:
+	level[LET_GO] = LET_GO_TICKS
+	for stage: Dictionary in level.get("stages", []):
+		if stage.has("entry_latch_routes"): stage.entry_latch_routes = []
+	return level
+
 ## Whether `definition` pins open turns.
 static func pinned(definition: Dictionary) -> bool:
 	var declared: Variant = definition.get("simulation_version")
