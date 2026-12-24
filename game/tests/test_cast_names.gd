@@ -23,13 +23,18 @@ const FITS := {"panel": 64, "bubble": 40, "moment": 40}
 const REPLY_FITS := 24
 ## The longest player name a line leaves room for, and the other placeholders a line may hold with what they turn into.
 const OTHERS := {"name": "xxxxxxxxxxxxxxxxxx", "whistle": "whistle", "whistles": "whistles"}
-const OTHER_NAMES := {"elder": {"name": "Mossy Bramble", "short": "Bramble"}, "keeper": {"name": "the ink badger", "short": "the badger"},
-	"otter": {"name": "Dibble"}, "crab": {"name": "the pincher"}, "frog": {"name": "Lumpy"}, "plant": {"name": "Sprout"}}
+## Made up, so they are never the names in the list.
+const OTHER_NAMES := {"elder": {"name": "Quibble Zandoodle", "short": "Quibble"}, "keeper": {"name": "the plim wombler", "short": "the wombler"},
+	"otter": {"name": "Frazzo"}, "crab": {"name": "the snibbet"}, "frog": {"name": "Oggwin"}, "plant": {"name": "Yorbert"}}
 const LINE := "{Elder_short} asked {otter}, {keeper} and {crab}. {elder} waits. {Keeper_short}!"
 ## A level whose summary names somebody.
 const NAMED_LEVEL := "a-house-for-two@2"
 ## A source file's folders with nothing a player reads in them.
 const NOT_PLAYER_TEXT := ["res://tests", "res://addons", "res://.godot", "res://assets"]
+## Word lists, not sentences: a character may be called a word that is in them.
+const WORD_LISTS := ["res://content/anonymous_names.json", "res://content/username_rules.json"]
+## Strings that hold a word somebody is now called for another reason (a "Moss" hood and a character called Moss).
+const SAME_WORD: Array[String] = []
 ## What a player can read is in these; the text after the mark is a comment.
 const SOURCES := {"gd": "#", "tscn": ";", "json": ""}
 var checks := 0
@@ -65,13 +70,13 @@ func _the_list() -> void:
 func _forms() -> void:
 	var kept := CastNames.names()
 	CastNames.use(OTHER_NAMES)
-	_same(CastNames.fill(LINE), "Bramble asked Dibble, the ink badger and the pincher. Mossy Bramble waits. The badger!", "Each placeholder is its own form of the name")
-	_same([CastNames.tag("elder"), CastNames.tag("keeper"), CastNames.tag("otter"), CastNames.tag("nobody")], ["Mossy Bramble", "Ink badger", "Dibble", ""], "A name tag has the name alone")
-	_same(CastNames.fill("{name}, {otter_tag}! {unknown}"), "{name}, Dibble! {unknown}", "Other placeholders are left for whoever fills them")
+	_same(CastNames.fill(LINE), "Quibble asked Frazzo, the plim wombler and the snibbet. Quibble Zandoodle waits. The wombler!", "Each placeholder is its own form of the name")
+	_same([CastNames.tag("elder"), CastNames.tag("keeper"), CastNames.tag("otter"), CastNames.tag("nobody")], ["Quibble Zandoodle", "Plim wombler", "Frazzo", ""], "A name tag has the name alone")
+	_same(CastNames.fill("{name}, {otter_tag}! {unknown}"), "{name}, Frazzo! {unknown}", "Other placeholders are left for whoever fills them")
 	var plain := {"a": ["one", {"b": 2}]}
 	_check(is_same(CastNames.fill_all(plain), plain), "What holds no name is not copied")
 	var held := {"a": ["{elder}", {"b": "{crab}"}], "c": 3}
-	_same(CastNames.fill_all(held), {"a": ["Mossy Bramble", {"b": "the pincher"}], "c": 3}, "Every string inside is filled")
+	_same(CastNames.fill_all(held), {"a": ["Quibble Zandoodle", {"b": "the snibbet"}], "c": 3}, "Every string inside is filled")
 	_same(held.a[0], "{elder}", "What is filled is a copy")
 	CastNames.use({})
 	_same(CastNames.fill(LINE), LINE, "With no list the placeholders show")
@@ -87,9 +92,10 @@ func _no_name_typed() -> void:
 	var files := _files("res://")
 	_check(files.size() > 300, "The guard reads the game's files (%d)" % files.size())
 	for path: String in files:
-		if path == CastNames.FILE: continue
+		if path == CastNames.FILE or path in WORD_LISTS: continue
 		for found: String in _typed_in(FileAccess.get_file_as_string(path), path.get_extension(), typed):
-			_check(false, "A character's name is typed in %s:%s\nWrite its placeholder (services/cast_names.gd)" % [path, found])
+			if found.get_slice(": ", 1) in SAME_WORD: continue
+			_check(false, "A character's name is typed in %s:%s\nWrite its placeholder (services/cast_names.gd), or list the string in SAME_WORD if it is not about them" % [path, found])
 
 func _files(folder: String) -> Array:
 	var result: Array = []
@@ -248,17 +254,17 @@ func _renamed() -> void:
 		await process_frame
 		var seen := _seen(shown)
 		_check(CastNames.tag(line.speaker) in seen and CastNames.fill(LINE) in seen, "%s talks under the new name: %s" % [line.speaker, seen])
-		if line.has("replies"): _check("Ask Bramble" in seen and "Dibble!" in seen, "The answers have the new names: %s" % [seen])
+		if line.has("replies"): _check("Ask Quibble" in seen and "Frazzo!" in seen, "The answers have the new names: %s" % [seen])
 		_only_new(seen, old, new, "A talk")
 		shown.free()
 	# A button.
 	var button := DuelKit.button(CastNames.fill("Ask {elder}"), func() -> void: pass)
 	root.add_child(button)
-	_same(_seen(button), ["Ask Mossy Bramble"], "A button has the new name")
+	_same(_seen(button), ["Ask Quibble Zandoodle"], "A button has the new name")
 	button.free()
 	# A level summary with a name in it.
 	var level: Dictionary = Registry.descriptor(NAMED_LEVEL)
-	_check("Sprout" in str(level.summary), "A level's summary has the new name: %s" % level.summary)
+	_check("Yorbert" in str(level.summary), "A level's summary has the new name: %s" % level.summary)
 	_only_new([level.summary], old, new, "A summary")
 	var letter := LetterView.new()
 	root.add_child(letter)
@@ -266,7 +272,7 @@ func _renamed() -> void:
 	letter.open(true)
 	await process_frame
 	var written := " ".join(letter.body.placed().map(func(piece: Dictionary) -> String: return str(piece.text)))
-	_check("Sprout" in written, "The level's letter has the new name: %s" % written)
+	_check("Yorbert" in written, "The level's letter has the new name: %s" % written)
 	_only_new(_seen(letter) + [written], old, new, "A letter")
 	letter.free()
 	# Everything else there is today.
