@@ -2630,7 +2630,7 @@ func _run_player() -> RefCounted:
 
 ## Only in a room, where someone sees them, while its server takes them (run_reactions_supported).
 func _run_reactions_available() -> bool:
-	return online_session != null and (online_session.has_method("run_reactions_supported") and online_session.run_reactions_supported()
+	return online_session != null and online_session.has_method("run_reactions_supported") and online_session.run_reactions_supported()
 
 ## The pill shows while a turn is played live, with its cooldown on this tick.
 func _update_run_pill(tick: int) -> void:
