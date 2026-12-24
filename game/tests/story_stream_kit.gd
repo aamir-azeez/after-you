@@ -149,7 +149,7 @@ static func _channel(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dic
 	var run := _length(line)
 	var off := 0.0
 	while off < run and _at(line, off)[0].x < site.edge: off += 0.02
-	var joint := minf(off + (0.4 if sprung else 0.0), run - 0.6)
+	var joint := maxf(minf(off + (0.4 if sprung else 0.0), run - 0.6), 0.0)
 	var cuts: Array = [0.0, off, joint]
 	var d := joint + 0.4
 	while d < run - 0.55:
@@ -337,6 +337,10 @@ static func _pool(world: Node3D, piece: Node3D, solid: SurfaceTool, site: Dictio
 	piece.add_child(node)
 	var water := _water(world, node, site, level, wet)
 	water.set_shader_parameter("depth_m", 0.45)
+	# The spring welling up at the back, in the water's own rings.
+	var well := centre + Vector2(-0.2, -0.12)
+	water.set_shader_parameter("rings", PackedVector4Array([Vector4(well.x, well.y, 0.0, 1.0)]))
+	water.set_shader_parameter("ring_count", 1)
 	water.set_shader_parameter("pool", Vector4(centre.x, centre.y, radius, 1.0))
 	piece.set_meta("water", water)
 	updates.append(func(t: float, _w: ShaderMaterial) -> void:
