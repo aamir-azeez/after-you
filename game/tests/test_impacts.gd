@@ -242,6 +242,9 @@ func _jumps(world: Node3D) -> void:
 	_settle(world)
 
 func _rest(world: Node3D) -> void:
+	var puff := Impacts.AbilityFx.kept_dust(world.terrain, Vector3.ZERO, 0.5, false)
+	_check(puff.root.get_children().all(func(dot: Node3D) -> bool: return dot.scale.x < 0.5), "A new puff's first frame is already small")
+	puff.root.free()
 	_check(not world.impacts.moving(), "At rest nothing runs")
 	var nodes: int = world.get_tree().get_node_count()
 	for _tick in range(30): world.impacts.note({"players": {"p0": {}, "p1": {}}, "events": []}, true)

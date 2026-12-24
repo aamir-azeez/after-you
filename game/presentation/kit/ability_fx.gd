@@ -102,6 +102,8 @@ static func start(kind: StringName, parent: Node3D, at: Vector3, size: float, re
 static func kept_dust(parent: Node3D, at: Vector3, size: float, reduced: bool) -> RefCounted:
 	var burst := start(DUST, parent, at, size, reduced)
 	burst._kept = true
+	# Its first frame is drawn before its owner advances it.
+	burst.advance(0.0)
 	return burst
 
 ## Plays a kept burst from its start at another spot (its parent's space), `size` m across.
@@ -301,8 +303,8 @@ func _build(kind: StringName, parent: Node3D, at: Vector3, size: float, reduced:
 		var dot := SphereMesh.new()
 		dot.radius = 0.5
 		dot.height = 1.0
-		dot.radial_segments = 6
-		dot.rings = 3
+		dot.radial_segments = 12
+		dot.rings = 5
 		var look := _flat(DUST_COLOR, true)
 		for index in range(PUFFS_STILL if reduced else PUFFS):
 			var puff := MeshInstance3D.new()
