@@ -18,7 +18,8 @@ extends RefCounted
 ## gate tile would touch shows it once, and every row is placed on its own
 ## floor clear of the controls, the ownership marks, the decks and other rows,
 ## by the gate's entrance or, without room there, by its far end. A world overrides with skip() (a control or gate it shows some other
-## way) and tag() (a tile on a sign it builds itself); it supplies the floor
+## way) and tag() (a tile on a sign it builds itself, or a plaque on a post of
+## something it moves that is no crossing: a current's sluice gate); it supplies the floor
 ## point of a control (_pair_control_anchor), of a gate's crossing's ends,
 ## the entrance first (_pair_gate_anchors), a receiver's lamp post
 ## (_pair_receiver_post: {top, radius}) and anything else of its own a tile keeps clear of
@@ -160,6 +161,7 @@ const BESIDE := 1.0
 const CONTROL := &"control"
 const GATE := &"gate"
 const SIGN := &"sign"
+const POST := &"post"
 ## Gate keys that name a control, besides a `when` tree.
 const GATE_KEYS := ["pad_id", "lever_id", "second_lever_id", "ball_pad_id"]
 ## The stage lists an input may come from (the receivers from its optics).
@@ -238,9 +240,12 @@ func skip(control_id: String, gate_id: String = "") -> void:
 	_skips.append([control_id, gate_id])
 
 ## A tile the world places itself: on a sign it builds (side SIGN, `at` in
-## `parent`'s space, lying in the parent's x and z).
-func tag(control_id: String, side: StringName, at: Vector3, parent: Node3D) -> void:
-	if side == SIGN: _signs.append({"control": control_id, "at": at, "parent": parent})
+## `parent`'s space, lying in the parent's x and z), or on a plaque facing the
+## camera on a post it builds (side POST: `at` its foot and `post` {top, radius}
+## in `parent`'s space). A POST gives its control a letter even when it works
+## no crossing.
+func tag(control_id: String, side: StringName, at: Vector3, parent: Node3D, post: Dictionary = {}) -> void:
+	if side in [SIGN, POST]: _signs.append({"control": control_id, "side": side, "at": at, "parent": parent, "post": post})
 
 ## The stage's pairs, from `view`'s wiring: {control, entity, kind (lever,
 ## pad or other), group (the GROUPS list it comes from), prompted (its letter
@@ -372,6 +377,16 @@ static func band_of(index: int) -> int:
 static func colour_of(index: int) -> Color:
 	return PALETTE[index % PALETTE.size()]
 
+## A pair for every control the world posted a plaque for that works no
+## crossing (tag(), POST), lettered after the rest.
+func _add_posted(view: Dictionary) -> void:
+	for sign: Dictionary in _signs:
+		var id := str(sign.control)
+		if sign.side != POST or not _pair(id).is_empty() or skipped(_skips, id, ""): continue
+		var input := input_of(view, id)
+		if input.is_empty(): continue
+		_pairs.append({"control": id, "entity": input.entity, "kind": input.kind, "group": input.group, "prompted": input.group in PROMPTED, "gates": [], "values": {}, "inputs": [{"id": id, "entity": input.entity, "group": input.group}], "index": _pairs.size()})
+
 ## Takes the stage to lay out once everything else on it is built: when it
 ## is first shown (present) or read (placed, states).
 func prepare(view: Dictionary) -> void:
@@ -387,6 +402,7 @@ func _ensure_built() -> void:
 ## world's terrain, now.
 func build(view: Dictionary) -> void:
 	_pairs = pairs_of(view, _skips)
+	_add_posted(view)
 	if _pairs.size() > MAX_PAIRS: push_warning("PairTags: %d pairs on one stage; past %d their tiles share a state and their bands crowd the letter" % [_pairs.size(), MAX_PAIRS])
 	_rows = _layout(view)
 	# One state slot per tile, so each lights for its own gates.
@@ -414,6 +430,7 @@ func build(view: Dictionary) -> void:
 	_states.fill(Vector2.ZERO)
 	var plaqued := _pairs.filter(func(pair: Dictionary) -> bool: return pair.group == PLAQUED)
 	if _rows.reduce(func(sum: int, row: Dictionary) -> int: return sum + row.pairs.size(), 0) + _signs.size() + plaqued.size() > MAX_STATES: push_warning("PairTags: more tiles than the shader's %d states; the last ones share one" % MAX_STATES)
+	_plaque_material = null
 	_material = _look(FAINT_ALPHA)
 	if not _rows.is_empty():
 		_node = MeshInstance3D.new()
@@ -429,6 +446,9 @@ func build(view: Dictionary) -> void:
 	for sign: Dictionary in _signs:
 		var pair := _pair(str(sign.control))
 		if pair.is_empty() or not is_instance_valid(sign.parent): continue
+		if sign.side == POST:
+			_plaque(pair, sign.parent, sign.at, sign.post)
+			continue
 		var node := MeshInstance3D.new()
 		node.name = "PairTagSign"
 		# A sign's tile glows on its own face: no pool of light in the air.
@@ -438,8 +458,7 @@ func build(view: Dictionary) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		(sign.parent as Node3D).add_child(node)
 		_made.append(node)
-	if not plaqued.is_empty(): _plaque_material = _look(PLAQUE_FAINT_ALPHA)
-	for pair: Dictionary in plaqued: _plaque(pair)
+	for pair: Dictionary in plaqued: _plaque(pair, _world.get("terrain"), pair.anchor, _world.call(&"_pair_receiver_post", pair.entity))
 
 ## The tiles' material: the kit's LOOK, faint at `faint` (alphas per layer),
 ## reading the stage's states.
@@ -454,13 +473,13 @@ func _look(faint: Vector3) -> ShaderMaterial:
 	material.set_shader_parameter(&"states", _states)
 	return material
 
-## Receiver `pair`'s plaque on its lamp post (PLAQUE_UP), facing the camera:
+## `pair`'s plaque on a post under `under` (PLAQUE_UP over its foot `foot`; a
+## receiver's lamp post, or one the world tagged), facing the camera:
 ## an arm out from a clamp round the post, a plate with a darker rim leaning
 ## back until it faces the camera, its top edge clear of the post, and on it
 ## the pair's tile, lit for every gate the receiver works.
-func _plaque(pair: Dictionary) -> void:
-	var post: Dictionary = _world.call(&"_pair_receiver_post", pair.entity)
-	var foot: Vector3 = pair.anchor
+func _plaque(pair: Dictionary, under: Node3D, foot: Vector3, post: Dictionary) -> void:
+	if _plaque_material == null: _plaque_material = _look(PLAQUE_FAINT_ALPHA)
 	var facing: Vector3 = (_world.call(&"camera_from") if _world.has_method(&"camera_from") else ViewFit.CAMERA_FROM).normalized()
 	var lean := atan2(Vector2(facing.x, facing.z).length(), facing.y)
 	var side := TAG * PLAQUE_SCALE * PLAQUE_MARGIN
@@ -470,8 +489,8 @@ func _plaque(pair: Dictionary) -> void:
 	mount.name = "PairTagPlaque_" + str(pair.control)
 	mount.position = foot + Vector3(0, clampf(float(post.top) - foot.y - PLAQUE_BELOW_TOP, PLAQUE_LOW, PLAQUE_UP), 0)
 	# Its arm points toward the camera across the floor.
-	mount.rotation.y = atan2(facing.x, facing.z)
-	_world.get("terrain").add_child(mount)
+	mount.rotation.y = atan2(facing.x, facing.z) - (0.0 if under == _world.get("terrain") else under.rotation.y)
+	under.add_child(mount)
 	_made.append(mount)
 	Primitives.mesh_node(Primitives.cached_box(Vector3(0.035, 0.035, out)), Primitives.shared_material(PLAQUE_METAL.darkened(0.15)), Vector3(0, 0, out * 0.5), mount)
 	Primitives.mesh_node(Primitives.cached_shape(Primitives.cylinder_mesh(radius + 0.025, 0.06)), Primitives.shared_material(PLAQUE_METAL.darkened(0.25)), Vector3(0, 0.07, 0), mount)

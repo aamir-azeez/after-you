@@ -16,9 +16,6 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       its tower, runs the rope from rope_point() and spins the drum with the
 ##       ride), so no pipe link is needed. Held, the pad dips like a board's and
 ##       a drum no lift drives (drive()) turns a quarter.
-##   "gate_board": the board with a little sluice gate at its north edge (a
-##       board that opens the water gate): the blue plank slides up between
-##       its two posts while held, and drops shut when it is let go.
 ##   "bellows": the Lighthouse's lamp feeder (assets/models/lamp_feeder.glb): a
 ##       low treadle board a pip stands on, a push bar along the floor to a leather
 ##       bellows standing west of the pad (clear of its radius) and a nozzle collar
@@ -117,8 +114,6 @@ var _held := false
 var _driven := false
 ## How many turns a driven crank makes while its bridge pulls taut.
 const CRANK_TURNS := 1.5
-## A gate board's gate plank: how far it slides up (Parts.sluice_gate).
-const GATE_LIFT := 0.24
 ## The dipping part's held height, which its dip springs back to.
 var _dip_rest := 0.0
 ## The rim's height over the floor while the pad is free.
@@ -190,8 +185,7 @@ func set_held(on: bool, immediate: bool = false) -> void:
 	if _arriving(): _dip(0.0)
 	_stop_arrival()
 	_dish.position.y = -(PAN_SINK if style == "pan" else BOARD_SINK) if on and style not in BALL_STYLES else 0.0
-	if _drum != null and style == "gate_board": _drum.position.y = Parts.SLUICE_SHUT + (GATE_LIFT if on else 0.0)
-	elif _drum != null and not _driven: _drum.rotation.x = PI * 0.5 if on else 0.0
+	if _drum != null and not _driven: _drum.rotation.x = PI * 0.5 if on else 0.0
 	if _bellows != null:
 		_bellows.scale.y = BELLOWS_SQUASH if on else 1.0
 		_rod.rotation.x = BELLOWS_ROD_TILT if on else 0.0

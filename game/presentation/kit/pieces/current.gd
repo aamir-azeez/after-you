@@ -54,6 +54,7 @@ const Primitives = preload("res://presentation/kit/primitives.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Fade = preload("res://presentation/kit/fade.gd")
+const PairTags = preload("res://presentation/kit/pair_tags.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const STYLES := ["ripples", "chevrons", "bucket", "sack"]
 ## The styles that are a hoist, each with the model and part that hangs from
@@ -108,6 +109,7 @@ const RAFT_SPEED := 2.4
 const GATE_WIDTH := 1.2
 const GATE_SPAN := 0.35
 const GATE_SUNK := -0.2
+const GATE_TALL := 0.62
 const GATE_TIME := 0.5
 ## A raft's swept footprint is taken every this far along its glide (m).
 const RAFT_SWEEP_STEP := 0.2
@@ -209,10 +211,20 @@ func _gate(leg: Dictionary, entry: Dictionary) -> void:
 			# whose origin is the surface.
 			var foam := WaterlineFoam.build(gate, "GateFoam")
 			foam.line(Vector3(0.0, WaterlineFoam.FOAM_LIFT, 0.0), GATE_WIDTH - 0.12, 0.0)
-			entry.merge({"stop": leg.stop, "gate": gate, "plank": Parts.sluice_gate(GATE_WIDTH, Vector3.ZERO, gate), "foam": foam, "gate_shown": 0.0, "gate_target": 0.0})
+			entry.merge({"stop": leg.stop, "gate": gate, "plank": Parts.sluice_gate(GATE_WIDTH, Vector3.ZERO, gate, GATE_TALL), "foam": foam, "gate_shown": 0.0, "gate_target": 0.0})
 			_pose_gate(entry)
 			return
 		reach += 0.1
+
+## Each sluice gate with what holds it: {control, node, at, post} (one of its
+## posts, in the gate's space), for the control's plaque (kit/pair_tags.gd).
+func gate_posts() -> Array:
+	var found: Array = []
+	for leg: Dictionary in _legs:
+		if not leg.has("gate"): continue
+		for id: String in PairTags.predicate_references(leg.stop):
+			found.append({"control": id, "node": leg.gate, "at": Vector3(GATE_WIDTH * 0.5 - 0.03, 0, 0), "post": {"top": GATE_TALL, "radius": 0.03}})
+	return found
 
 ## Puts a leg's gate plank where `gate_shown` has it.
 func _pose_gate(entry: Dictionary) -> void:
