@@ -1,70 +1,54 @@
 extends "res://presentation/keepsakes/keepsake_builder.gd"
-## Pip School's keepsake on Home: a placeholder from scripts/new_chapter.py, a
-## stone with a ball that hops when the pip walks up to it (or a tap), with
-## the together piece beside it, a Hard plinth under it and the gold top above.
-## Replace the shapes with the chapter's own bigger working thing, its own way
-## to be set off (keepsake_builder.gd: trigger, stay, rides) and its own
-## ground before it is released.
+## Pip School's keepsake on Home: the little school bell on its post, and Elder Cane's lunch basket at its foot. A tap (or
+## walking up to the rope) pulls the rope down, the bell swings and rings, and the basket hops at the sound. It has no
+## upgrades: the school is played alone and has no Hard mode (the descriptor's solo_only).
 const P = preload("res://presentation/keepsakes/keepsake_parts.gd")
-## Where the together piece stands: on the grass to the keepsake's right.
-const BESIDE := Vector3(0.74, 0.0, 0.12)
+const Models = preload("res://presentation/kit/models.gd")
+const SchoolSet = preload("res://presentation/kit/school_set.gd")
+const STAND := {"stone": P.STONE, "wood": P.WOOD, "light": P.WOOD_LIGHT, "roof": P.ROOF}
+## The bell's hanging point under the stand's arm and its size against the schoolhouse's.
+const HANG := Vector3(0.3, 1.13, 0.0)
+const BELL_SIZE := 0.62
+## The rope's own top beside the bell and how far one pull draws it down (m).
+const ROPE_TOP := Vector3(0.52, 1.13, 0.0)
+const ROPE_SIZE := 0.36
+const PULL := 0.13
+const BASKET := Vector3(-0.36, 0.0, 0.22)
 
-func build(root: Node3D, state: Dictionary) -> Dictionary:
-	var hard: bool = state.get("hard", false)
-	if hard: P.plinth(root, 0.9, 0.74)
-	var body := P.pivot(root, Vector3(0, P.PLINTH_TOP if hard else 0.0, 0), "Body")
-	P.cyl(body, 0.3, 0.2, P.STONE, Vector3(0, 0.1, 0), 0.32)
-	P.ring(body, 0.3, 0.04, P.CREAM, Vector3(0, 0.2, 0))
-	var ball := P.pivot(body, Vector3(0, 0.32, 0), "Ball")
-	P.sph(ball, 0.12, P.PEACH, Vector3.ZERO)
-	var parts := {"ball": ball}
-	if state.get("together", false):
-		P.cyl(root, 0.12, 0.06, P.STONE_LIGHT, BESIDE + Vector3(0, 0.03, 0))
-		var friend := P.pivot(root, BESIDE + Vector3(0, 0.15, 0), "FriendBall")
-		P.sph(friend, 0.09, P.MINT, Vector3.ZERO)
-		parts.friend = friend
-	if state.get("top", false):
-		var top := P.pivot(body, Vector3(0, 0.62, 0), "GoldTop")
-		P.gold_ball(top, Vector3.ZERO, 0.07)
-		P.node(top, P.torus(0.1, 0.025), P.gold(), Vector3.ZERO, Vector3(PI / 2, 0, 0))
-		parts.top = top
-	return parts
+func build(root: Node3D, _state: Dictionary) -> Dictionary:
+	Models.still(SchoolSet.BITS, "bell_stand", STAND, root)
+	var bell := P.pivot(root, HANG, "Bell")
+	Models.moving(SchoolSet.HOUSE, "school_bell", SchoolSet.BELL_COLORS, bell).scale = Vector3.ONE * BELL_SIZE
+	var rope := P.pivot(root, ROPE_TOP, "Rope")
+	Models.moving(SchoolSet.HOUSE, "school_rope", SchoolSet.ROPE_COLORS, rope).scale = Vector3.ONE * ROPE_SIZE
+	var basket := P.pivot(root, BASKET, "Basket")
+	Models.moving(SchoolSet.BITS, "lunch_basket", SchoolSet.BASKET_COLORS, basket)
+	return {"bell": bell, "rope": rope, "basket": basket}
 
 func base_time() -> float:
-	return 1.2
+	return 1.9
 
-func play(beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) -> void:
-	var sounds: Dictionary = state.get("sounds", {})
-	var ball: Node3D = parts.ball
-	match beat:
-		"base":
-			anim.move(ball, "position:y", 0.62, 0.0, 0.5, Tween.TRANS_QUAD, Tween.EASE_OUT)
-			anim.move(ball, "position:y", 0.32, 0.6, 0.5, Tween.TRANS_BOUNCE, Tween.EASE_OUT)
-			anim.sound(str(sounds.get("base", "")), 0.0)
-		"together":
-			var friend: Node3D = parts.friend
-			anim.move(friend, "position:y", friend.position.y + 0.25, 0.0, 0.3)
-			anim.move(friend, "position:y", friend.position.y, 0.35, 0.3)
-			anim.sound(str(sounds.get("together", "")), 0.0)
-		"hard":
-			anim.move(ball, "position:y", 0.8, 0.0, 0.3)
-			anim.move(ball, "position:y", 0.32, 0.35, 0.3)
-			anim.sound(str(sounds.get("hard", "")), 0.0)
-		"top":
-			var top: Node3D = parts.top
-			anim.move(top, "rotation:y", TAU, 0.0, 0.6)
-			brighten(anim, top, 0.0)
-			anim.sound(str(sounds.get("top", "")), 0.0)
+func play(_beat: String, anim: RefCounted, parts: Dictionary, state: Dictionary) -> void:
+	var rope: Node3D = parts.rope
+	var bell: Node3D = parts.bell
+	var basket: Node3D = parts.basket
+	anim.move(rope, "position:y", ROPE_TOP.y - PULL, 0.0, 0.2, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	anim.move(rope, "position:y", ROPE_TOP.y, 0.22, 0.5, Tween.TRANS_BACK, Tween.EASE_OUT)
+	# The bell answers the pull and swings down, a little less each way.
+	var from := 0.18
+	for swing: float in [0.62, -0.5, 0.36, -0.22, 0.1, 0.0]:
+		anim.move(bell, "rotation:z", swing, from, 0.26)
+		from += 0.26
+	anim.sound(str((state.get("sounds", {}) as Dictionary).get("base", "")), 0.3)
+	anim.move(basket, "position:y", 0.16, 0.42, 0.16, Tween.TRANS_QUAD, Tween.EASE_OUT)
+	anim.move(basket, "position:y", 0.0, 0.58, 0.2, Tween.TRANS_BOUNCE, Tween.EASE_OUT)
 
-## Walking up to the stone's front sets it off.
+## Walking up to the bell's front sets it off.
 func trigger() -> Dictionary:
-	return {"area": Rect2(-0.35, 0.42, 0.7, 0.4)}
+	return {"area": Rect2(-0.1, 0.32, 0.8, 0.4)}
 
-func solids(state: Dictionary) -> Array[Rect2]:
-	var half := 0.45 if state.get("hard", false) else 0.32
-	var result: Array[Rect2] = [Rect2(-half, -0.37 if state.get("hard", false) else -half, half * 2.0, 0.74 if state.get("hard", false) else half * 2.0)]
-	if state.get("together", false): result.append(Rect2(BESIDE.x - 0.12, BESIDE.z - 0.12, 0.24, 0.24))
-	return result
+func solids(_state: Dictionary) -> Array[Rect2]:
+	return [Rect2(-0.3, -0.3, 0.6, 0.6), Rect2(BASKET.x - 0.18, BASKET.z - 0.18, 0.36, 0.36)]
 
 func footprint() -> Rect2:
-	return Rect2(-0.45, -0.37, BESIDE.x + 0.57, 1.2)
+	return Rect2(-0.56, -0.34, 1.3, 1.08)

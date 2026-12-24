@@ -44,6 +44,9 @@ const DATA := {
 	# Elder Cane's words and when each is due (services/talk_cues.gd).
 	"talk": "res://content/talk/pip_school.json",
 	"block_source": ["res://core/journey/pip_school_catalog.gd", "source"],
+	"dressing": "res://content/dressing/pip_school.gd",
+	"water": "res://content/water/pip_school.gd",
+	"piece_styles": {"stones": "stones", "stump": "stump", "bench": "bench", "far-ring-pedestal": "pedestal"},
 	"thumbnail": "res://assets/chapter_thumbnails/pip-school.png",
 	"keepsakes": [
 		{"stage_id": "first-walk", "title": PlayerCopy.PIP_SCHOOL_STAGE_1_TITLE},

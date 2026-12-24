@@ -17,6 +17,7 @@ const SoftMist = preload("res://presentation/kit/soft_mist.gd")
 const HoseRun = preload("res://presentation/kit/hose_run.gd")
 const PipeOddity = preload("res://presentation/kit/pipe_oddity.gd")
 const EndingSet = preload("res://presentation/kit/ending_set.gd")
+const SchoolSet = preload("res://presentation/kit/school_set.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -63,7 +64,7 @@ const GLOWS := ["light_pool"]
 const FIXTURES := ["waterfall", "mill_wheel", "hose_run", "pipe_oddity", "ending_set", "lighthouse"]
 ## How far (metres at size 1) a kind's model reaches under its spot: it stands
 ## sunk in the ground or the water's bed (extent()'s base is that deep).
-const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1}
+const BELOW := {"dock": 0.3, "rock": 0.07, "fishing_rod": 0.14, "reed_bed": 0.16, "dead_tree": 0.26, "stilt_hut": 0.42, "sunken_boat": 0.9, "windmill": 1.67, "pipe_oddity": 1.1, "far_hill": 0.4}
 ## Kinds that float on water rather than stand on its bed.
 const FLOATS := ["boat"]
 ## Kinds on a pole that may stand in water with no ground under them: given
@@ -75,14 +76,14 @@ const WADERS := {"post": 0.11, "post_box": 0.07}
 ## Kinds that may stand out in open water on purpose, down to its bed (a
 ## boat floats on it, a pole wades): landmarks of a marsh or a shore. Any
 ## other kind rests on ground.
-const IN_WATER := ["windmill", "stilt_hut", "sunken_boat", "dead_tree", "reed_bed", "reeds", "rock"]
+const IN_WATER := ["windmill", "stilt_hut", "sunken_boat", "dead_tree", "reed_bed", "reeds", "rock", "far_hill"]
 
 ## Whether a kind may stand out in open water (IN_WATER, FLOATS, WADERS).
 static func stands_in_water(kind: String) -> bool:
 	return kind in IN_WATER or kind in FLOATS or WADERS.has(kind)
 ## Flat kinds that cover a patch of floor (rugs, and paths of stones or
 ## boards): small markers on the floor keep off them (island_world.floor_covers).
-const FLOOR_COVERS := ["rug", "path"]
+const FLOOR_COVERS := ["rug", "path", "chalk"]
 ## A bank's top layer: this thick (metres), its top face half of it above the
 ## bank's height, so it never shares a depth with the bank's sides.
 const BANK_LAYER := 0.03
@@ -175,6 +176,10 @@ static func extent(spec: Dictionary) -> Dictionary:
 			var rect := Rect2(from.min(to), Vector2.ZERO).expand(from.max(to)).grow(width * 0.5)
 			var tall := 0.38 * s if kind == "fence" else 0.5 * s if kind == "hedge" else STONE_WALL_HEIGHT if kind == "stone_wall" else float(spec.get("height", 120)) / 100.0
 			return {"rect": rect, "height": tall, "base": float(spec.get("y", 0)) / 100.0, "flat": false}
+	if SchoolSet.has(kind):
+		var school := SchoolSet.size(spec, s)
+		half = Vector2(school.x, school.y)
+		height = school.z
 	if bool(spec.get("wall", false)): radius = minf(radius, 0.12)
 	var at := _point(spec.get("at", [0, 0]))
 	var footprint := Rect2(at - half, half * 2.0) if half != Vector2.ZERO else Rect2(at - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
@@ -333,8 +338,10 @@ static func build(spec: Dictionary, parent: Node3D, base_y: float, lit: bool) ->
 		"light_pool": _light_pool(root, s, float(spec.get("radius", 80)) / 100.0, int(spec.get("glow_order", SoftMist.GLOW_ORDER)))
 		"wall": _wall(root, _point(spec.from), _point(spec.to), float(spec.get("height", 120)) / 100.0, float(spec.get("thickness", 12)) / 100.0, spec.get("color", "efe2c4"))
 		_:
-			root.free()
-			return null
+			if not SchoolSet.has(kind):
+				root.free()
+				return null
+			SchoolSet.build(root, spec, s)
 	# Standing in water: its pole runs on down to the bed.
 	var wade := float(spec.get("wade", 0)) / 100.0
 	if wade > 0.0 and WADERS.has(kind):

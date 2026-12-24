@@ -106,7 +106,7 @@ const WINCH_REACH := 0.38
 const WINCH_COLORS := {"stone": Color("9a8d76"), "wood": Parts.TIMBER, "wood_dark": Color("5f4a38"), "rope": Parts.ROPE_PALE, "metal": Parts.IRON}
 ## How high an item resting at a spot of each "item_spot" style sits (metres).
 const REST := {"pedestal": PEDESTAL_TOP, "planter": PLANTER + 0.02, "nest": NEST_REST, "winch": WINCH_AXLE, "cradle": CRADLE_TOP, "desk": DESK_TOP,
-	"keep_cradle": 0.30, "pad": 0.06}
+	"keep_cradle": 0.30, "pad": 0.06, "stump": 0.36, "bench": 0.27}
 ## The Lighthouse keep's lens cradle (models/lighthouse_stands.py): its stand and cradle ring part, and how far it
 ## reaches from the spot (m). The ring is the node the world lights while a lens rests there ("CradleRing").
 const HOLDER_MODEL := "res://assets/models/lighthouse_stands.glb"
@@ -117,6 +117,9 @@ const HOLDER_COLORS := {"wood": Parts.TIMBER, "stone": Color("b3b9b0"), "stone_d
 ## A stamp desk's top (kit/props.gd _stamp_desk) and the ring's tube a pip
 ## stands on (m).
 const DESK_TOP := 0.69
+const STUMP_BARK := Color("7a5f45")
+const STUMP_WOOD := Color("d9b98a")
+const BENCH_MODEL := "res://assets/models/bench.glb"
 ## The dotted outline: dash length, gap, thickness and height over its floor (m).
 ## Many short dashes, as long as their gaps, in one ribbon round the footprint.
 const DASH_LENGTH := 0.0125
@@ -224,7 +227,23 @@ static func item_spot(style: String, root: Node3D, spot: Dictionary, item_style:
 		"cradle": cradle(root, float(spot.get("radius_cm", 30)) / 100.0, Parts.CREAM)
 		"desk": desk(root, spot)
 		"keep_cradle": holder(root, style)
+		"stump": stump(root, radius)
+		"bench": bench(root)
 	return outline(root, item_style, rest_height(style), style) if CarriedItemKit.FOOTPRINTS.has(item_style) and style != "none" else null
+
+## A cut tree stump with its rings, `radius` across, on two roots.
+static func stump(root: Node3D, radius: float) -> void:
+	ContactShadows.mark(root)
+	Parts.cylinder(radius * 0.92, float(REST.stump) - 0.03, STUMP_BARK, Vector3(0, float(REST.stump) * 0.5 - 0.015, 0), root)
+	Parts.cylinder(radius * 0.86, 0.03, STUMP_WOOD, Vector3(0, float(REST.stump) - 0.015, 0), root)
+	for share: float in [0.62, 0.34]: Parts.ring(radius * share, STUMP_BARK, Vector3(0, float(REST.stump) - 0.012, 0), root)
+	for turn: float in [0.5, 2.4, 4.4]:
+		Parts.box(Vector3(0.16, 0.13, 0.12), STUMP_BARK, Vector3(cos(turn) * radius * 0.86, 0.05, sin(turn) * radius * 0.86), root).rotation = Vector3(0, -turn, 0.35)
+
+## A garden bench (kit/props.gd's), its seat where the item goes.
+static func bench(root: Node3D) -> void:
+	ContactShadows.mark(root)
+	Models.still(BENCH_MODEL, "bench", {"seat": Parts.TIMBER_LIGHT, "frame": Parts.TIMBER}, root).position = Vector3(0, 0, 0)
 
 ## The reach of a solid spot (m): its circle, a pip's body and its reach.
 static func reach(spot: Dictionary) -> float:
@@ -344,6 +363,8 @@ static func drawn_radius(style: String, spot: Dictionary) -> float:
 		"pedestal": return maxf(float(solid.radius_cm if solid is Dictionary and solid.has("radius_cm") else spot.get("radius_cm", 30)) / 100.0, CAP.x)
 		"planter": return float(spot.get("radius_cm", 48)) / 100.0 + 0.01 + RING_TUBE
 		"nest": return radius
+		"stump": return radius
+		"bench": return 0.42
 		"winch": return WINCH_REACH
 		"cradle": return maxf(CRADLE_DRUM, radius + 0.025)
 		"keep_cradle": return float(HOLDERS[style][2])

@@ -86,6 +86,7 @@ const SLOTS := {
 	},
 	"landmark": {
 		"cottage": {"kind": "cottage"},
+		"school": {"kind": "school"},
 		"tower": {"kind": "tower"},
 		"waterfall": {"kind": "waterfall"},
 		"mill": {"kind": "mill_wheel"},
@@ -152,13 +153,14 @@ const SLOTS := {
 	# current that carries them (kit/pieces/current.gd).
 	# "material" is what it sounds like taken and put down (services/sound_cues.gd ITEM_SOUNDS; no material
 	# plays ITEM_DEFAULT_SOUND, "sound" names a set of its own instead).
-	"carried_item": {"parcel": {"material": "paper"}, "pipsport": {"material": "paper"}, "raft": {"material": "wood"}, "seed": {"material": "fruit_seed"}, "winch_handle": {"material": "metal"}, "lens": {"material": "glass"}},
+	"carried_item": {"parcel": {"material": "paper"}, "pipsport": {"material": "paper"}, "raft": {"material": "wood"}, "seed": {"material": "fruit_seed"}, "winch_handle": {"material": "metal"}, "lens": {"material": "glass"}, "basket": {"material": "wood"}},
 	# Where an item rests (kit/pieces/socket.gd item_spot): nothing drawn, a
 	# stone pedestal, a garden planter, the relay nest, a winch a handle fits
 	# or a lens cradle, a ring round a desk (a solid spot a pip sets things on),
 	# the Lighthouse keep's lens cradle (kit/pieces/socket.gd holder()), or a pad
-	# a pan holds the item on (the pad is drawn already: only the outline).
-	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "keep_cradle": {}, "pad": {}},
+	# a pan holds the item on (the pad is drawn already: only the outline), a tree
+	# stump or a garden bench's seat.
+	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "keep_cradle": {}, "pad": {}, "stump": {}, "bench": {}},
 	# What holds a Lighthouse mirror up (kit/pieces/mirror.gd): its post (the
 	# default) or the keep's timber stand. The mirror turns on its holder in
 	# every style.

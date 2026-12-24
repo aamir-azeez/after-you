@@ -74,6 +74,12 @@ var _firefly_rests: Array[Vector3] = []
 ## Dressing props that bob on their water (a spec's "bob"): each holds its rest
 ## height and a phase in meta, and rides kit/floats.gd's rowboat heave.
 var _bobbing: Array[Node3D] = []
+## Small things by the path that live and notice a pip (kit/lively.gd).
+var _lively: Array[Node3D] = []
+## The characters standing in the shown stage who are not pips, by id (kit/talker.gd; the dressing's "talkers").
+var talkers: Dictionary = {}
+const Lively = preload("res://presentation/kit/lively.gd")
+const Talker = preload("res://presentation/kit/talker.gd")
 const StaticBatch = preload("res://presentation/kit/static_batch.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
@@ -1290,6 +1296,19 @@ func _advance_ambient(delta: float) -> void:
 	if control_links.moving(): control_links.advance(delta)
 	_advance_garden_bloom(delta)
 	_advance_fireflies()
+	_advance_neighbours(delta)
+
+## Everyone and everything by the path that notices the pips.
+func _advance_neighbours(delta: float) -> void:
+	if _lively.is_empty() and talkers.is_empty(): return
+	var pips := PackedVector3Array()
+	for actor: SpiritVisual in actors.values():
+		if actor.visible: pips.append(actor.global_position)
+	for talker: Node3D in talkers.values():
+		talker.advance(delta, pips, reduced_motion)
+		talker.face_to(get_viewport().get_camera_3d())
+	if reduced_motion: Lively.still(_lively)
+	else: Lively.advance(_lively, time, pips)
 
 ## On a card over a held world (a chapter's ready and waiting screens) only
 ## the spirits keep breathing: nothing else in the world moves, and the pose
@@ -1528,6 +1547,7 @@ var _completion_view := false
 ##   lift   how much of the pip's height the view rises with (0 to 1)
 ##   inset  [x, z] metres the centre stays inside the floors' ends
 ##   zoom   [closest, farthest] pinch limits, times size
+##   rise   metres the view sits higher than the pip, for a level whose sight stands behind it (0)
 ##   pan    [x, z] how far a drag may push the view, times size
 ##   from   [x, y, z] where the camera stands from the point it looks at (else
 ##          ViewFit.CAMERA_FROM): the same yaw, a lower pitch looks up a cliff;
@@ -1655,7 +1675,7 @@ func _frame_follow() -> void:
 	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	camera.size = ViewFit.viewport(_follow_size, self)
 	camera.h_offset = 0
-	camera.v_offset = 0.2
+	camera.v_offset = 0.2 + float(_follow_data().get("rise", 0.0))
 
 # --- The island build: floors, pads and scenery from the definition ---
 
@@ -2121,6 +2141,8 @@ func _load_dressing() -> void:
 	_fireflies.clear()
 	_firefly_rests.clear()
 	_bobbing.clear()
+	_lively.clear()
+	talkers.clear()
 
 func _dressing_stage_id() -> String:
 	return str(current_level.get("stage_id", ""))
@@ -2139,6 +2161,19 @@ func _ground_style(island_id: String) -> String:
 ## fog cover), or null where the look says nothing.
 func _glow_order() -> Variant:
 	return Look.preset(str(dressing.get("look", ""))).get("glow_order")
+
+## Stands the dressing's characters: "talkers": {id: {stage id or "*": {"at": [x, z] cm, "surface", "y" cm, "yaw" degrees}}}.
+func _stand_talkers() -> void:
+	for id: String in dressing.get("talkers", {}):
+		var spots: Dictionary = dressing.talkers[id]
+		var spot: Dictionary = spots.get(_dressing_stage_id(), spots.get("*", {}))
+		if spot.is_empty() or not ResourceLoader.exists(Talker.path(id)): continue
+		var surface := str(spot.get("surface", ""))
+		var talker := Talker.new()
+		(_surface_nodes.get(surface, terrain) as Node3D).add_child(talker)
+		talker.position = Vector3(float(spot.at[0]) / 100.0, (0.0 if _surface_nodes.has(surface) else _surface_base(surface)) + float(spot.get("y", 0)) / 100.0, float(spot.at[1]) / 100.0)
+		talker.setup(id, deg_to_rad(float(spot.get("yaw", 0))))
+		talkers[id] = talker
 
 ## Props from the dressing data: visual only, never collision or state. A
 ## staged build gets the frame back between props. Await it.
@@ -2163,6 +2198,7 @@ func _build_dressing() -> void:
 		if str(spec.kind) in FIREFLY_HAUNTS:
 			anchors.append(parent.position + prop.position)
 		_dressed_prop(prop)
+	_stand_talkers()
 	# The dressing's "firefly_air": [{surface, at [x, z] cm, y cm}]: lamp-high lights hung over the play floors.
 	var air: Array[Vector3] = []
 	var spreads: Array[float] = []
@@ -2305,6 +2341,7 @@ func _dressed_prop(prop: Node3D) -> void:
 		prop.set_meta("rest_y", prop.position.y)
 		prop.set_meta("phase", float(prop.position.x) * 0.9)
 		_bobbing.append(prop)
+	_lively.append_array(Lively.found(prop))
 
 ## Whether this world builds dressing prop `spec` its own way instead (a water
 ## world floats a boat that stands over water); false builds it as a prop.

@@ -14,6 +14,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       socket.gd winch()) it stands with its stub in the socket (fit()).
 ##   "lens": the Lighthouse's portable lens: a sea-glass disc in a brass ring
 ##       with three notches (light_world.gd's lens), standing on its edge.
+##   "basket": a wicker lunch basket under a checked cloth (Pip School).
 ##
 ## The world shows each snapshot's item state (journey_world _present_items):
 ## over a spirit's head (carry: held the one way a seed or a lens is, its
@@ -33,8 +34,9 @@ const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const SchoolSet = preload("res://presentation/kit/school_set.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
-const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens"]
+const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens", "basket"]
 const HANDLE := "res://assets/models/winch_handle.glb"
 ## The handle lying on its side: turned onto its grip's flat, its 5 cm iron
 ## half over the floor, the middle of its length over its spot.
@@ -49,7 +51,7 @@ const LENS_RING := Color("d5b876")
 ## depth (z), or a disc's radius. A spot wanting that item outlines it
 ## (socket.gd outline); a style missing here has no outline. The lens stands on its edge facing the camera:
 ## its footprint is its ring's width and a thin depth.
-const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72), "lens": Vector2(0.41, 0.05)}
+const FOOTPRINTS := {"pipsport": Vector2(0.16, 0.22), "parcel": Vector2(0.232, 0.192), "raft": Vector2(0.8, 0.72), "lens": Vector2(0.41, 0.05), "basket": Vector2(0.32, 0.32)}
 ## How an item's icon is turned on a goal's sign (goal_needs.gd), whose face the
 ## camera looks straight down on: `tilt` stands the item up toward the viewer
 ## (degrees; 0 lies it flat, 90 shows its front square on; the sign already faces the camera, so a flat item wants little and a standing one a lot), `yaw` turns it about
@@ -145,6 +147,8 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 			for index in range(3):
 				var angle := float(index) * TAU / 3.0
 				Parts.box(Vector3(0.05, 0.07, 0.05), Parts.LIGHT, Vector3(sin(angle) * (LENS_RADIUS + 0.03), cos(angle) * (LENS_RADIUS + 0.03), 0), lens)
+		"basket":
+			Models.moving(SchoolSet.BITS, "lunch_basket", SchoolSet.BASKET_COLORS, root)
 		"raft":
 			# The log raft model at the float's 0.8 by 0.72 m, resting on its spot.
 			var raft := Models.moving("res://assets/models/raft.glb", "raft", {"log_a": Parts.TIMBER, "log_b": Parts.TIMBER_LIGHT, "lashing": Parts.ROPE_TAN, "bearer": Parts.TIMBER_DARK}, root)

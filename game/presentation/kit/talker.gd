@@ -1,0 +1,116 @@
+extends Node3D
+## World kit: a character who is not a pip and stands in a level (Elder Cane), where the dressing's "talkers" puts it. The
+## model is the slot: assets/characters/<id>.glb (its clips, a Head for the pips' own face, EyeL and EyeR) with <id>.json
+## (its clips' lengths and eyes, "head_color", "height_m", "eye_rise"); a new model is a new file there and nothing else. Its
+## face suits the camera (face_to()): a "steep" blend shape brings it up for a camera looking down on it. It breathes, turns
+## to the pip near it and acts out what it says (say()); the words are presentation/level_talk.gd's.
+const SpiritFace = preload("res://presentation/spirit_face.gd")
+const Look = preload("res://presentation/spirit_look.gd")
+const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
+const FOLDER := "res://assets/characters/"
+## How a talk file's mood is acted: the clip, when it is not the mood's own name.
+const CLIPS := {"normal": "talk", "": "talk"}
+## The model's eye names the pips' face has no shape for.
+const EYES := {"thinking": Look.HUH, "thinkingside": Look.HUH}
+## It turns to a pip this near (m), at most this far round from the way it faces (radians).
+const NOTICE := 4.5
+const TURN := 0.9
+
+## The face for a camera looking down on it (the model's one blend shape, "steep"): none of it up to STEEP_FROM degrees (a
+## close talk), all of it from STEEP_FULL (the usual level camera, kit/view_fit.gd), part way between.
+const STEEP_FROM := 18.0
+const STEEP_FULL := 51.0
+
+var _meta: Dictionary = {}
+var _player: AnimationPlayer
+var _face: RefCounted
+var _eyes: Array[Node3D] = []
+var _clip := ""
+var _age := 0.0
+## Seconds it still talks for.
+var _talking := 0.0
+var _yaw := 0.0
+var _posed := false
+var _steep := 0.0
+## The eyes' height with none of the steep face.
+var _eye_rest := 0.0
+
+static func path(id: String) -> String:
+	return FOLDER + id + ".glb"
+
+func setup(id: String, yaw: float) -> void:
+	name = "Talker_" + id
+	_yaw = yaw
+	rotation.y = yaw
+	_meta = JSON.parse_string(FileAccess.get_file_as_string(FOLDER + id + ".json"))
+	set_meta("talk_color", str(_meta.head_color))
+	var body: Node3D = (load(path(id)) as PackedScene).instantiate()
+	add_child(body)
+	_player = body.find_children("*", "AnimationPlayer", true, false)[0]
+	_player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	_face = SpiritFace.new(Color(str(_meta.head_color)))
+	(body.find_child("Head", true, false) as MeshInstance3D).material_override = _face.material
+	_eyes.assign([body.find_child("EyeL", true, false), body.find_child("EyeR", true, false)])
+	_eye_rest = _eyes[0].position.y
+	ContactShadows.mark(body, true)
+	_play("idle")
+	advance(0.0, PackedVector3Array(), true)
+
+## Acts out a line said for `seconds` in `mood` (a talk file's).
+func say(mood: String, seconds: float) -> void:
+	_talking = seconds
+	var clip: String = CLIPS.get(mood, mood)
+	_play(clip if _meta.clips.has(clip) else "talk")
+
+## Its next moment. Standing still (Reduce motion, a held world) it keeps its first pose and only its face moves.
+func advance(delta: float, pips: PackedVector3Array, reduced: bool) -> void:
+	_talking = maxf(0.0, _talking - delta)
+	_age += delta
+	var info: Dictionary = _meta.clips[_clip]
+	if _age >= float(info.length) and not bool(info.loop): _play("talk" if _talking > 0.0 else "idle")
+	elif _talking <= 0.0 and _clip == "talk": _play("idle")
+	info = _meta.clips[_clip]
+	if not reduced or not _posed: _player.advance(0.0 if reduced else delta)
+	_posed = true
+	var at := fmod(_age, float(info.length))
+	var eyes := "normal"
+	for change: Array in info.eyes:
+		if float(change[0]) <= at + 0.001: eyes = str(change[1])
+	_face.request(EYES.get(eyes, StringName(eyes)), reduced)
+	_face.advance(delta, reduced)
+	var lid := 1.0
+	for blink: float in info.blinks:
+		if not reduced and at >= blink and at < blink + 0.13: lid = 0.08
+	for eye: Node3D in _eyes: eye.scale.y = lid * _face.openness()
+	_face.place_eyes(_eyes, Vector2.ZERO)
+	var turn := _yaw
+	var nearest := NOTICE
+	for pip: Vector3 in pips:
+		var away := pip - global_position
+		var far := Vector2(away.x, away.z).length()
+		if far >= nearest or far < 0.05: continue
+		nearest = far
+		turn = _yaw + clampf(wrapf(atan2(away.x, away.z) - _yaw, -PI, PI), -TURN, TURN)
+	rotation.y = turn if reduced else lerp_angle(rotation.y, turn, 1.0 - exp(-delta * 4.0))
+
+## Suits its face to `camera`: called each frame, it writes only when the angle has changed (a turn or a nod never does it).
+func face_to(camera: Camera3D) -> void:
+	if camera == null: return
+	var toward := camera.global_basis.z
+	if camera.projection == Camera3D.PROJECTION_PERSPECTIVE: toward = camera.global_position - (global_position + global_basis.y * float(_meta.height_m) * 0.7)
+	toward = global_basis.orthonormalized().inverse() * toward.normalized()
+	var weight := smoothstep(STEEP_FROM, STEEP_FULL, rad_to_deg(asin(clampf(toward.y, -1.0, 1.0))))
+	if is_equal_approx(weight, _steep): return
+	_steep = weight
+	for mesh: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
+		if mesh.get_blend_shape_count() > 0: mesh.set_blend_shape_value(0, weight)
+	for eye: Node3D in _eyes: eye.position.y = _eye_rest + weight * float(_meta.get("eye_rise", 0.0))
+	_face.place_eyes(_eyes, Vector2.ZERO)
+
+func _play(clip: String) -> void:
+	if clip == _clip and bool(_meta.clips[clip].loop): return
+	var first := _clip.is_empty()
+	_clip = clip
+	_age = 0.0
+	_player.get_animation(clip).loop_mode = Animation.LOOP_LINEAR if bool(_meta.clips[clip].loop) else Animation.LOOP_NONE
+	_player.play(clip, 0.0 if first else 0.2)
