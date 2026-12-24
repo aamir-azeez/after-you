@@ -62,6 +62,9 @@ var _prompt: WeakRef = null
 var _prompt_price: Dictionary = {}
 ## The name tag cost the open prompt shows ({} while names do not cost tags).
 var _prompt_tag: Dictionary = {}
+## The name typed on a card that left to get a name tag, by player: that way can lead to the Store and back with the
+## card gone, so the next card opens with it until one is saved or closed.
+var _kept_draft: Dictionary = {}
 ## The short of Pollen card opened from the prompt, while it is open.
 var _short: WeakRef = null
 ## Tests: a stand-in for the PlatformGames autoload.
@@ -145,11 +148,13 @@ func _open_username(parent: Control, editing: bool, opener: Control, hint_later:
 		"save": _save_username,
 		"reduced_motion": bool(host.saves.data.settings.get("reduced_motion", false)) if host.saves != null else false,
 		"haptic": func() -> void: if is_instance_valid(host.get("soundscape")): host.soundscape.tap_haptic(),
-		"dismissed": func() -> void: if hint_later and host.has_method("_toast"): host._toast(PlayerCopy.USERNAME_LATER_HINT),
+		"dismissed": func() -> void:
+			_kept_draft.erase(str(current.get("owner", "")))
+			if hint_later and host.has_method("_toast"): host._toast(PlayerCopy.USERNAME_LATER_HINT),
 		"price": {},
 		"get_pollen": func(link: Control) -> void: _open_short(parent, link),
-		"draft": draft,
-		"get_tag": func(name: String) -> void: _get_tag(parent, func() -> void: _open_username(parent, editing, null, false, name)),
+		"draft": _draft(current, draft),
+		"get_tag": func(name: String) -> void: _get_tag(parent, name, func() -> void: _open_username(parent, editing, null, false, name)),
 	}
 	if not _prompt_tag.is_empty(): context["tag"] = _prompt_tag
 	var modal: Control = LazyScripts.fetch(PROMPT_PATH).open(parent, context, opener)
@@ -215,10 +220,12 @@ func _save_username(_choice: String, name: String) -> Dictionary:
 	if scope() != current: return {"closed": true}
 	var data: Variant = response.get("data")
 	if response.get("ok", false) and data is Dictionary and Usernames.valid_own(data.get("username")):
+		_kept_draft.erase(str(current.owner))
 		_keep_username(current, str(data.username))
 		_refresh_wardrobe(true)
 		return {"closed": true}
 	var code := str(response.get("code", ""))
+	var refused := code
 	# A code with no line of its own here (a wait, a busy tap, usernames off, an outage) says its reason
 	# in the shared server-code words, the wait included (RoomsApi.error_message).
 	var said := ""
@@ -231,7 +238,7 @@ func _save_username(_choice: String, name: String) -> Dictionary:
 	_refresh_wardrobe(code in ["pollen_short", "name_change_price", "items_short"])
 	# The price shown was out of date (or never read): the open card reads it again.
 	var open: Variant = _prompt.get_ref() if _prompt != null else null
-	if code == "name_change_price" and open is Control and is_instance_valid(open): _read_username(open, true)
+	if refused in ["name_change_price", "items_short"] and open is Control and is_instance_valid(open): _read_username(open, true)
 	var refusal := {"closed": false, "code": refusal_code(code)}
 	if not said.is_empty(): refusal["text"] = said
 	return refusal
@@ -260,6 +267,8 @@ func prompt_open() -> bool:
 ## opened somewhere other than Friends, whose header shows the name).
 func _open(parent: Control, editing: bool, opener: Control, hint_later: bool = false, draft: String = "") -> void:
 	var current := scope()
+	var items: RefCounted = Items.shared()
+	if not items.changed.is_connected(_items_changed): items.changed.connect(_items_changed)
 	_prompt_tag = _tag_for(current)
 	var names: RefCounted = DisplayNames.shared()
 	var platform := _games()
@@ -274,11 +283,13 @@ func _open(parent: Control, editing: bool, opener: Control, hint_later: bool = f
 		"save": _save,
 		"reduced_motion": bool(host.saves.data.settings.get("reduced_motion", false)) if host.saves != null else false,
 		"haptic": func() -> void: if is_instance_valid(host.get("soundscape")): host.soundscape.tap_haptic(),
-		"dismissed": func() -> void: if hint_later and host.has_method("_toast"): host._toast(PlayerCopy.DISPLAY_NAME_LATER_HINT),
+		"dismissed": func() -> void:
+			_kept_draft.erase(str(current.get("owner", "")))
+			if hint_later and host.has_method("_toast"): host._toast(PlayerCopy.DISPLAY_NAME_LATER_HINT),
 		"price": {} if not _prompt_tag.is_empty() else _price_for_prompt(current),
 		"get_pollen": func(link: Control) -> void: _open_short(parent, link),
-		"draft": draft,
-		"get_tag": func(name: String) -> void: _get_tag(parent, func() -> void: _open(parent, editing, null, false, name)),
+		"draft": _draft(current, draft),
+		"get_tag": func(name: String) -> void: _get_tag(parent, name, func() -> void: _open(parent, editing, null, false, name)),
 	}
 	if not _prompt_tag.is_empty(): context["tag"] = _prompt_tag
 	var modal: Control = LazyScripts.fetch(PROMPT_PATH).open(parent, context, opener)
@@ -300,8 +311,25 @@ static func _tag_for(current: Dictionary, cost: int = -1) -> Dictionary:
 func _tags_shown(own: Dictionary, choice: String, name: String) -> int:
 	return int(_prompt_tag.get("have", 0)) if int(_prompt_tag.get("cost", 0)) > 0 and LazyScripts.fetch(PROMPT_PATH).is_change(own, choice, name) else 0
 
+func _draft(current: Dictionary, draft: String) -> String:
+	return draft if not draft.is_empty() else str(_kept_draft.get(str(current.get("owner", "")), ""))
+
+## The name tags held or the cost changed (a wallet read, a spend): an open display name card follows. The username
+## card takes both from its own read.
+func _items_changed(server: String, owner: String) -> void:
+	var current := scope()
+	if current.is_empty() or str(current.server) != server or str(current.owner) != owner or usernames_on(): return
+	var modal: Variant = _prompt.get_ref() if _prompt != null else null
+	if not modal is Control or (modal as Control).is_queued_for_deletion(): return
+	var prompt: Node = (modal as Control).find_child("DisplayNamePrompt", true, false)
+	var tag := _tag_for(current)
+	if prompt == null or tag.is_empty(): return
+	_prompt_tag = tag
+	prompt.set_tag(tag)
+
 ## Save with no name tag left: the buy card, and once one is bought the name card again with the name kept.
-func _get_tag(parent: Control, back: Callable) -> void:
+func _get_tag(parent: Control, name: String, back: Callable) -> void:
+	_kept_draft[str(scope().get("owner", ""))] = name
 	if is_instance_valid(parent): LazyScripts.fetch(ITEM_BUY_PATH).open(parent, host, Items.NAME_TAG, back)
 
 ## What the next name change costs and the balance it comes from, as the prompt
@@ -437,6 +465,7 @@ func _save(choice: String, name: String) -> Dictionary:
 		DisplayNames.shared().settle(current.server, current.owner, int(DisplayNames.shared().own(current.server, current.owner).revision), {"ok": false, "code": "name_needs_server"})
 		_refresh_chips()
 		return {"closed": false, "code": "name_needs_server"}
+	_kept_draft.erase(str(current.owner))
 	# Kept on this phone after a send that did not go through: say the friends will see it later.
 	# A send still out (a slow server) says nothing here; a refusal that comes later is said by _settled.
 	if not answer.get("done", false) and not _client().sending() and not _client().scope().is_empty() and host != null and host.has_method("_toast"): host._toast(PlayerCopy.DISPLAY_NAME_SAVED_OFFLINE)

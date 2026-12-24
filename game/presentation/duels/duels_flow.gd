@@ -144,6 +144,10 @@ var _energy: RefCounted
 var _rules_due := false
 ## The queue's level pick while it is up, and a Match found card shown now.
 var _queue_picker: Control
+## The levels picked for a new queue when the screen was closed under the pick (a card's way to the Store), so the
+## next pick starts with them.
+var _kept_levels: Array = []
+var _picking_new := false
 var _match_card: Control
 
 func _init(main: Node = null) -> void:
@@ -325,6 +329,7 @@ func open() -> void:
 ## Closes Duels for a screen Main shows instead; Main sets its mode first.
 func close() -> void:
 	if not is_open(): return
+	if _picking_new and Kit.showing(_queue_picker) and _queue_picker.multi != null: _kept_levels = _queue_picker.multi.picked_keys()
 	var page := screen
 	screen = null
 	page.close()
@@ -536,7 +541,8 @@ func _open_queue_pick(changing: Dictionary = {}) -> void:
 	var items := QueuePick.entries(offered, open, func(key: String) -> String: return QueueKit.title_of(key))
 	var party: Dictionary = client().last_lobby().get("party", {})
 	var partner: Variant = party.get("partner") if party.get("intact", false) else null
-	var setup := QueuePick.config(items, QueuePick.start_picked(offered, open, changing.get("levels", [])), func(keys: Array) -> void: _queue_go(keys, changing), _close_queue_pick)
+	_picking_new = changing.is_empty()
+	var setup := QueuePick.config(items, QueuePick.start_picked(offered, open, _kept_levels if _picking_new else changing.get("levels", [])), func(keys: Array) -> void: _queue_go(keys, changing), _close_queue_pick)
 	setup.title = PlayerCopy.QUEUE_PICK_TITLE
 	setup.locked_tap = func(key: String) -> void: host._toast(ChapterUnlocks.reason(key, host._chapter_unlocks()))
 	setup.strip = QueuePick.party_strip(str(host.api.player_id), partner, _name_of, party.get("partner_look", {}), func() -> void: _view_friend(screen, str(partner)))
@@ -569,6 +575,7 @@ func _queue_go(keys: Array, changing: Dictionary) -> void:
 		else: answer = await queue().replace("duel", str(changing.entry_id), keys)
 		if not is_open(): return
 		if answer.get("ok", false):
+			if changing.is_empty(): _kept_levels = []
 			_close_queue_pick()
 			_show_queue()
 			return

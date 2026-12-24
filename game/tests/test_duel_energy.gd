@@ -18,6 +18,7 @@ extends SceneTree
 ##   duels flow sends nothing.
 const DuelEnergy = preload("res://services/duel_energy.gd")
 const Items = preload("res://services/items.gd")
+const FruitSpendFlow = preload("res://presentation/fruit_spend_flow.gd")
 const WalletReply = preload("res://services/wallet_reply.gd")
 const DuelsClient = preload("res://services/duels_client.gd")
 const WardrobeClient = preload("res://services/wardrobe_client.gd")
@@ -716,6 +717,15 @@ func _refill_item() -> void:
 	await flow.use_refill(page, null, card, button)
 	await _frames(2)
 	_check(main.said.size() == 1 and (not is_instance_valid(card) or card.is_queued_for_deletion()), "A full meter closes the card")
+	# The Fruit refill says the same of an old receipt: nothing filled, so no success.
+	energy.note_view(SERVER, ME, {"energy": part(1, 5, T0 + 4 * STEP - 1000, T0 + 200)})
+	var fruit_flow: Node = FruitSpendFlow.new(main)
+	main.add_child(fruit_flow)
+	fruit_flow.client = main.client
+	server.answer = {"ok": true, "status": 200, "data": {"schema_version": 1.0, "currency": "fruits", "balance": 24000.0, "fruit_balance": 81.0}}
+	main.said.clear()
+	await fruit_flow._refill(page.root, null)
+	_check(main.said.size() == 1 and energy.refill_offered(SERVER, ME), "An old receipt on the Fruit refill says so: %s" % [main.said])
 	page.queue_free()
 	main.queue_free()
 	Items.use_shared(null)

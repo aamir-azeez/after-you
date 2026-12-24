@@ -49,6 +49,8 @@ class OpenFruits extends FruitsPageFlow:
 
 class OpenDuels extends DuelsFlow:
 	func supported() -> bool: return true
+	func queue_on() -> bool: return true
+	func _open_chapters() -> Array: return ChapterUnlocks.chain()
 
 class OpenMain extends Main:
 	## A synthetic signed-in player, only for the Store over Friends and Duels.
@@ -127,6 +129,15 @@ func _over_layers() -> void:
 		_check(flow.is_open() and not app.ui.visible, "%s is up over the menus" % layer)
 		# The layer asked a server that does not exist; the card's tap is an online one.
 		Connectivity.shared().force(true)
+		# A level pick the player changed, open under the card that leads away.
+		var picks: Array = []
+		if layer == MenuBack.DUELS:
+			flow._open_queue_pick()
+			await process_frame
+			var multi: Control = flow._queue_picker.multi
+			multi.toggle(multi.picked_keys()[0])
+			picks = multi.picked_keys()
+			_check(not picks.is_empty(), "Levels are picked")
 		app.open_store("items")
 		await process_frame
 		_check(app.pollen_store_flow.is_open() and app.ui.visible and not flow.is_open(), "From %s the Store opens where it can be seen" % layer)
@@ -135,6 +146,10 @@ func _over_layers() -> void:
 		await process_frame
 		await process_frame
 		_check(flow.is_open() and not app.ui.visible and not app.pollen_store_flow.is_open(), "Back from the Store returns to %s" % layer)
+		if layer == MenuBack.DUELS:
+			flow._open_queue_pick()
+			await process_frame
+			_check(flow._queue_picker.multi.picked_keys() == picks, "The picked levels survived the trip to the Store")
 		flow.close()
 		app.mode = "home"
 		app.ui.visible = true

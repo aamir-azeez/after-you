@@ -125,6 +125,12 @@ describe("items", () => {
     expect(await code(await claim(account, "old.three", {}, {}))).toEqual({ status: 409, code: "name_change_price" });
     expect((await claim(account, "old.three", { pollen_price: 1000 }, {})).status).toBe(200);
     expect(await inAccount(account, storage => [walletBalance(storage, Date.now()), itemCount(storage, "name_tag")])).toEqual([500, 1]);
+    // An app with items that showed no count is refused on this route too, whatever Pollen price it shows.
+    await fund(account, 0, 1500);
+    const before = await inAccount(account, storage => walletBalance(storage, Date.now()));
+    expect((await claim(account, "new.app", { pollen_price: 1000 }, NEW)).status).not.toBe(200);
+    expect((await claim(account, "new.app", {}, NEW)).status).not.toBe(200);
+    expect(await inAccount(account, storage => [walletBalance(storage, Date.now()), itemCount(storage, "name_tag")])).toEqual([before, 1]);
   });
   it("rename for a tag on the display name route too, the old body unchanged", async () => {
     const account = await create();
