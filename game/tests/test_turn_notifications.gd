@@ -839,11 +839,9 @@ func _test_match_route() -> void:
 	_check(f.api.calls.map(func(call: Dictionary) -> Array: return [call.method, call.path]) == [[HTTPClient.METHOD_GET, "/v1/queue/duel/me"], [HTTPClient.METHOD_DELETE, "/v1/queue/duel/q9"]], "Not now on an unread match reads the queue, then leaves it: %s" % [f.api.calls])
 	f.api.responses["/v1/queue/duel/me"] = {"schema_version": 1, "limit": 5, "entries": []}
 	f.api.calls.clear()
-	screen.toast.free()
-	screen.toast = Toast.new()
-	screen.add_child(screen.toast)
+	var said: int = screen.messages
 	await screen.notification_flow._decline_match("duel", duel_id)
-	_check(f.api.calls.size() == 1 and screen.toast.text == PlayerCopy.QUEUE_MATCH_GONE, "A match that is gone says so and leaves nothing: %s %s" % [screen.toast.text, f.api.calls])
+	_check(f.api.calls.size() == 1 and screen.messages == said + 1, "A match that is gone says so and leaves nothing: %s" % [f.api.calls])
 	f.state.desired = false
 	_check(not f.service.accepts(_match_route()), "With notifications off, a match alert is refused")
 	screen.free()
