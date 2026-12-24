@@ -12,9 +12,9 @@ const PipWear = preload("res://presentation/kit/pip_wear_kit.gd")
 
 const SCHOOL := "res://assets/models/school_house.glb"
 const ROPE_COLORS := {"rope": Color("d1b98c"), "trim": Color("c9664a")}
-const ROPE_X := 0.37
+const ROPE_X := 0.53
 const ROPE_TOP := 1.56
-const ROPE_END := 0.55
+const ROPE_END := 0.42
 const PINK := Color("e2779c")
 
 static func capture(world: Node3D, key: String, _stage_id: String, kit: Dictionary) -> Node:
@@ -34,8 +34,8 @@ static func _ropes(world: Node3D) -> void:
 	for bell: Node3D in found:
 		for side: float in [-1.0, 1.0]:
 			var rope := Models.moving(SCHOOL, "school_rope", ROPE_COLORS, bell)
-			rope.position = Vector3(side * ROPE_X, ROPE_TOP, -0.12)
-			rope.scale = Vector3(1.5, (ROPE_TOP - ROPE_END) / 2.1, 1.5)
+			rope.position = Vector3(side * ROPE_X, ROPE_TOP, 0.02)
+			rope.scale = Vector3(1.5, (ROPE_TOP - ROPE_END) / 2.1, 1.8)
 
 ## The pink of the book: every navy part of a pipsport under `root`.
 static func _pink(root: Node) -> void:
@@ -85,28 +85,40 @@ static func _strip(holder: Node3D, points: Array, widen: float, drop: float, mat
 	node.material_override = material
 	holder.add_child(node)
 
-## One stream under the back edge: straight from the west, round one bend,
-## and off among the stars, thinner and thinner, the book riding on it. The
-## same piece in both levels, placed by `at` (its bend, terrain metres).
+## One stream under the back edge: straight from the west, a bend back, a bend
+## toward the camera, and over the end as a fall among the stars, the book
+## riding on it. The same piece in both levels, placed by `at`.
 static func _stream(holder: Node3D, key: String) -> void:
-	var at := Vector3(6.6, -0.35, -5.6) if key.begins_with("conservatory") else Vector3(19.6, 0.55, -3.3)
+	var at := Vector3(7.4, -0.35, -6.4) if key.begins_with("conservatory") else Vector3(22.6, 0.55, -4.4)
 	var points: Array = []
-	for i in range(13): points.append([at + Vector3(-24.0 + 2.0 * i, 0, 0.18 * sin(i * 1.3)), 0.95])
-	var radius := 1.7
+	for i in range(14): points.append([at + Vector3(-26.0 + 2.0 * i, 0, 0.18 * sin(i * 1.3)), 0.95])
+	var radius := 1.4
 	for i in range(1, 9):
 		var a := PI * 0.5 * i / 8.0
-		points.append([at + Vector3(sin(a) * radius, -0.02 * i, -(1.0 - cos(a)) * radius), 0.95 - 0.02 * i])
-	var from: Vector3 = points.back()[0]
-	for i in range(1, 9):
-		points.append([from + Vector3(0.16 * i * i / 8.0, -0.035 * i * i, -0.55 * i), lerpf(0.79, 0.06, i / 8.0)])
-	_strip(holder, points, 0.34, 0.05, Primitives.shared_material(Color("5d6b63")))
+		points.append([at + Vector3(sin(a) * radius, 0, (1.0 - cos(a)) * radius), 0.95])
+	var lip: Vector3 = points.back()[0] + Vector3(0, 0, 1.3)
+	points.append([lip, 0.95])
+	# Over the lip: forward a little, then nearly straight down, thinning.
+	var fall: Array = [[lip, 0.95]]
+	for i in range(1, 11):
+		var t := i / 10.0
+		fall.append([lip + Vector3(0, -2.6 * t * t, 0.75 * sqrt(t)), lerpf(0.95, 0.35, t)])
+	points.append_array(fall.slice(1))
+	_strip(holder, points, 0.34, 0.06, Primitives.shared_material(Color("5d6b63")))
 	_strip(holder, points, 0.0, 0.0, _water(Color(0.33, 0.64, 0.72, 0.97)))
-	var tip: Vector3 = points.back()[0]
+	var foam := Primitives.shared_material(Color("e8f6f2"))
+	for offset: float in [-0.26, 0.02, 0.24]:
+		var streak: Array = []
+		for i in range(fall.size()):
+			var width := float(fall[i][1])
+			streak.append([fall[i][0] + Vector3(offset * width, 0.012, 0.012), 0.07 * width])
+		_strip(holder, streak, 0.0, 0.0, foam)
+	var tip: Vector3 = fall.back()[0]
 	var spots: Array = []
-	for spot: Array in [[0.05, 0.05, 0.16], [0.38, -0.2, 0.11], [0.2, -0.55, 0.09], [-0.3, -0.05, 0.08], [0.62, -0.62, 0.07]]:
+	for spot: Array in [[-0.3, -0.25, 0.17], [0.28, -0.45, 0.13], [0.0, -0.75, 0.1], [-0.5, -0.85, 0.08], [0.55, -0.1, 0.09]]:
 		spots.append([tip.x + spot[0], tip.y + spot[1], spot[2]])
 	var stars := PipWear.stars("story-stream-%s" % key, spots, Color("f4efd8"))
-	stars.position.z = tip.z - 0.2
+	stars.position.z = tip.z
 	holder.add_child(stars)
 	var book_at := at + Vector3(-1.6, 0.03, 0.0)
 	var book: RefCounted = CarriedItem.build("pipsport", book_at, holder)
