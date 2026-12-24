@@ -69,7 +69,6 @@ var share: Callable = func(bytes: PackedByteArray, file_name: String, mime: Stri
 var grab: Callable = _grab_screen
 ## (Image) -> the same picture in its border; awaited. Tests swap it.
 var compose: Callable = _frame_picture
-var border: StringName = PictureBorder.PAPER
 var cooldown := COOLDOWN
 
 var yaw := 0.0
@@ -401,7 +400,7 @@ func _frame_picture(image: Image) -> Image:
 	port.disable_3d = true
 	port.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var frame := PictureBorder.new()
-	frame.setup(ImageTexture.create_from_image(image), border)
+	frame.setup(ImageTexture.create_from_image(image))
 	port.add_child(frame)
 	add_child(port)
 	await get_tree().process_frame
