@@ -154,6 +154,15 @@ func start_fresh_if_unreadable() -> bool:
 	last_error = PlayerCopy.LOCAL_SAVE_STARTED_FRESH
 	return true
 
+## Copies the save as it is on disk now, whichever copy holds its newest whole
+## generation, to `path` + `label` + its SHA-256 + ".json", a recovery name
+## nothing reads: called before a change that leaves something of it out. False
+## when the copy cannot be confirmed.
+func keep_copy(label: String) -> bool:
+	var saved: RefCounted = get_script().new(path)
+	saved.load_data()
+	return not saved.loaded_from.is_empty() and AtomicFile.keep_copy(saved.loaded_from, path + label)
+
 func flush() -> bool:
 	if read_only:
 		return false

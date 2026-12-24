@@ -313,8 +313,8 @@ func _profile_for(ref: String, from_home: bool, row: Dictionary, report_id: Stri
 	_profile_page = page
 	return page
 
-## Friend requests this session sent from an overview, by ref: the page opens again reading Request sent, also for a
-## stranger whose request their own list hides.
+## Friend requests this session sent from an overview, by ref: the page opens again reading Request sent for a player
+## whose id this phone does not have (request_out).
 var _asked_refs: Dictionary = {}
 
 ## The one Add friend of every overview (hidden on your own, Friends for a friend, Request sent while one is out), whichever
@@ -323,11 +323,19 @@ var _asked_refs: Dictionary = {}
 ## ref for a top 10 or room player the server resolves. A refusal answers the reason line the page shows as a toast.
 func _wire_add_friend(page, ref: String, known_id: String, seat_report: Dictionary) -> void:
 	var by_id := Typed.valid_id(known_id)
-	page.request_sent = _asked_refs.has(ref) or (by_id and _link_status(known_id) == "outgoing")
+	page.request_sent = request_out(known_id if by_id else "", _asked_refs.has(ref))
 	page.add_friend = func() -> String:
 		var line := await _send_friend_request(ref, known_id if by_id else "", seat_report)
 		if line.is_empty(): _asked_refs[ref] = true
 		return line
+
+## Whether a request to player `id` is out, for every Add friend button. The friends list says so once it is read, so a
+## request cancelled, declined or since accepted and undone offers Add friend again; `asked` (this session sent one)
+## stands in only while there is no list or no id.
+func request_out(id: String, asked: bool) -> bool:
+	var client: RefCounted = host._friends_client(false)
+	if id.is_empty() or client == null or client.view().is_empty(): return asked
+	return _link_status(id) == "outgoing"
 
 ## "" once Add friend for the player `ref` names went, else the words for why not.
 func _send_friend_request(ref: String, id: String, seat_report: Dictionary) -> String:

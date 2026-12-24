@@ -2421,7 +2421,6 @@ func _start_downloads() -> void:
 	RecordDownloads.attach(downloads, func() -> Array: return (Wardrobe.shared().active_view().get("items", []) as Array).filter(Records.is_record))
 	downloads.busy = func() -> bool: return is_instance_valid(relay_child) or is_instance_valid(shared_replay_child) or is_instance_valid(_chapter_opening)
 	downloads.arrived.connect(_download_arrived)
-	downloads.failed.connect(_download_failed)
 	if not Wardrobe.shared().changed.is_connected(downloads.scan): Wardrobe.shared().changed.connect(downloads.scan)
 	# Its node goes in this frame after Main: the notice joins it there.
 	_start_level_music.call_deferred(downloads)
@@ -2435,6 +2434,7 @@ func _start_level_music(downloads: Node) -> void:
 	_level_music_notice = notice
 	notice.reduced = _reduce_motion_on
 	notice.area = _home_island_area
+	notice.said = wardrobe_flow.record_failed
 	downloads.scan()
 
 ## A method, never a lambda: the notice outlives this Main, and only a method can be asked
@@ -2454,9 +2454,6 @@ func _home_island_area() -> Rect2:
 func _download_arrived(id: String) -> void:
 	soundscape.refresh_music()
 	wardrobe_flow.record_arrived(id)
-
-func _download_failed(id: String) -> void:
-	wardrobe_flow.record_failed(id)
 
 func _connectivity_changed(online: bool) -> void:
 	wardrobe_flow.connectivity_changed(online)
