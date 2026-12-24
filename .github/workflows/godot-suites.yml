@@ -1,7 +1,8 @@
 name: Godot suites
 
 # Runs groups of Godot suites, one job per group. Each group is {"name", "suites"}:
-#   suites is a space-separated list of suite names, or shard:N for shard N of game/tests/ci_shards.txt.
+#   suites is a space-separated list of suite names, shard:N for shard N of scripts/ci_shards.py, or empty
+#   to only refresh the import cache.
 # verify.yml calls this with every shard. A push to try/** runs only the groups in its commit message,
 # a JSON list such as [{"name":"1","suites":"home_layout ci_shards"}], so a few suites can be tried on
 # any commit: put this file and that message in one commit on top of it and push that as try/<anything>.
@@ -98,6 +99,7 @@ jobs:
         if: startsWith(matrix.suites, 'shard:') && strategy.job-index == 0
         run: python3 scripts/test_cues.py
       - name: Simulation, app-state, lifecycle, presentation and audio suites
+        if: matrix.suites != ''
         env:
           # With "golden" set on the group, golden suites write their files here instead of comparing.
           AFTER_YOU_WRITE_GOLDEN: ${{ matrix.golden && format('{0}/golden', runner.temp) || '' }}
@@ -131,8 +133,8 @@ jobs:
           }
           export -f run_item
           if [[ "$SUITES" == shard:* ]]; then
-            # scripts/ci_shards.py picks this shard's suites from game/tests/ci_shards.txt, longest first by
-            # game/tests/ci_suite_times.txt; test_ci_shards.gd checks the list names every suite once.
+            # scripts/ci_shards.py spreads the suites of game/tests/ci_shards.txt over the shards by
+            # game/tests/ci_suite_times.txt, longest first; test_ci_shards.gd checks the list names every suite once.
             python3 scripts/ci_shards.py plan "${SUITES#shard:}" > "$RUNNER_TEMP/shard-suites.txt"
           else
             tr -s ' ' '\n' <<< "$SUITES" > "$RUNNER_TEMP/shard-suites.txt"
