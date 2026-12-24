@@ -25,7 +25,8 @@ extends RefCounted
 ##             "style" (kit/pieces/carried_item.gd) and no size is the real
 ##             carried item's look; while the scene plays, the world's own item
 ##             of the cast's "holds" is hidden, so the scene's stands in for it.
-##   "hides":  names of dressing props ("anchor") put away while the scene plays, whose moving double it brings in "props".
+##   "hides":  names of what the level itself shows (a dressing prop's "anchor", or a world's own big thing), put away while
+##             the scene plays because it brings its moving double in "props".
 ##   A prop may be "standing": true: part of the set the level itself shows all the time
 ##             (content/dressing "ending_set", kit/ending_set.gd), so the scene never builds
 ##             it or fades it in; it is a "model" or a "dock" ({"shape": "dock", "size":

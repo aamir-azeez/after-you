@@ -60,7 +60,7 @@ func show_stage(stage: Dictionary) -> void:
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
 ## Props that give stay out of the folded scenery, and so does all that drifts.
-const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*", "PaperCroc"]
+const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*", "PaperCroc", "TentRow"]
 
 func _static_keep() -> Array:
 	var kept := super._static_keep()
@@ -207,7 +207,7 @@ func _build_stacks() -> void:
 
 ## The big things a level's stages stand before, from the dressing's "space": {"sights": {stage id: [{"kind", ...}]}}: each kind
 ## a kit script that builds from its spec and follows the stage (present, advance, flinch).
-const SIGHTS := {"paper_croc": "res://presentation/kit/paper_croc.gd", "loose_page": PAPER_PAGE}
+const SIGHTS := {"paper_croc": "res://presentation/kit/paper_croc.gd", "loose_page": PAPER_PAGE, "tent_row": "res://presentation/kit/tent_row.gd"}
 var _sights: Array[RefCounted] = []
 var _sight_names: Array[String] = []
 func _build_sights(stage_id: String) -> void:
@@ -215,23 +215,6 @@ func _build_sights(stage_id: String) -> void:
 	_sight_names.clear()
 	for spec: Dictionary in dressing.get("space", {}).get("sights", {}).get(stage_id, []): _sights.append(LazyScripts.fetch(SIGHTS[str(spec.kind)]).build(spec, terrain))
 	for spec: Dictionary in dressing.get("space", {}).get("sights", {}).get(stage_id, []): _sight_names.append(str(spec.get("anchor", "")))
-
-## What a last scene puts away while its own double moves (services/ending_scene.gd "hides"): a sight by its "anchor", "goal"
-## for the goal's piece.
-func ending_hides(names: Array) -> Array[Node3D]:
-	var found: Array[Node3D] = []
-	for index in range(_sights.size()):
-		if _sight_names[index] in names: found.append(_sights[index].root)
-	if "goal" in names:
-		for piece: RefCounted in goal_pieces.values(): found.append(piece.root)
-		if _goal_piece != null and _goal_piece.root not in found: found.append(_goal_piece.root)
-	return found
-
-## A last scene's origin: the middle of the floor called `name`, at its height.
-func ending_anchor(name: String) -> Variant:
-	for island: Dictionary in _ground():
-		if str(island.id) == name: return to_local(terrain.to_global(Vector3(float(island.rect_cm[0] + island.rect_cm[2]) * 0.005, float(island.height_cm) * 0.01, float(island.rect_cm[1] + island.rect_cm[3]) * 0.005)))
-	return null
 
 # --- the whole stage in view -----------------------------------------------------
 
@@ -257,7 +240,7 @@ func _whole_view() -> Dictionary:
 		var at := Vector2(spot.dot(facing.x), spot.dot(facing.y))
 		seen = seen.expand(at) if any else Rect2(at, Vector2.ZERO)
 		any = true
-	if not any: return {"center": Vector3.ZERO, "size": _scroll_done_size()}
+	if not any: return {"center": Vector3.ZERO, "size": super._scroll_done_size()}
 	var view := get_viewport().get_visible_rect().size
 	var middle := seen.get_center()
 	_whole = {"center": facing.x * middle.x + facing.y * middle.y, "size": maxf(maxf(seen.size.y, seen.size.x * view.y / maxf(view.x, 1.0)) * WHOLE_AIR, super._scroll_size() * WHOLE_VIEW)}
@@ -291,8 +274,8 @@ func glance_at_goal() -> float:
 		var top := 0.0
 		for island: Dictionary in _ground(): top = maxf(top, float(island.height_cm) / 100.0)
 		_cover = LazyScripts.fetch(PAPER_PAGE).turn(_bounds().grow(0.5), top + 0.4, Color(str(pages[displayed_stage_id])), terrain)
-		for sight: RefCounted in _sights:
-			if sight.has_method("rise"): sight.rise()
+	for sight: RefCounted in _sights:
+		if sight.has_method("rise"): sight.rise()
 	_frame_camera()
 	return _glance_left
 
@@ -414,7 +397,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	super.present(state, immediate)
 	for sight: RefCounted in _sights:
 		sight.present(bool(state.get("complete", false)), immediate)
-		if not immediate and state.get("events", []).any(func(event: Variant) -> bool: return str(event).begins_with("selector:")): sight.flinch()
+		if not immediate and state.get("events", []).any(func(event: Variant) -> bool: return str(event).begins_with("selector:")) and sight.has_method("flinch"): sight.flinch()
 	for event: Variant in state.get("events", []):
 		if not str(event).begins_with("landed:"): continue
 		var on := str(state.players[str(event).get_slice(":", 1)].surface_id)
@@ -425,10 +408,18 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	if is_instance_valid(_sky_far) and is_instance_valid(camera): _sky_far.position = _sky_at - Vector3(camera.global_position.x - _middle - 6.0, 0, 0) * PLANET_PARALLAX
 
-## The big things a last scene ("hides", services/ending_scene.gd) puts away by name: a platform's id, and "landmark", which
-## flies off across the far sky instead of going at once.
+## The big things a last scene ("hides", services/ending_scene.gd) puts away by name while its own double moves: a sight
+## by its "anchor", "goal" for the goal's piece, a platform by its id, and "landmark", which flies off across the far sky
+## instead of going at once.
 func ending_hides(names: Array) -> Array[Node3D]:
 	var found: Array[Node3D] = []
+	for index in range(_sights.size()):
+		if _sight_names[index] not in names: continue
+		var canvas: Variant = _sights[index].get("canvas")
+		found.append(canvas if canvas is Node3D else _sights[index].root)
+	if "goal" in names:
+		for piece: RefCounted in goal_pieces.values(): found.append(piece.root)
+		if _goal_piece != null and _goal_piece.root not in found: found.append(_goal_piece.root)
 	if new_pieces != null:
 		for entry: Dictionary in new_pieces.platforms():
 			if entry.id in names: found.append_array(entry.piece.moving_parts())

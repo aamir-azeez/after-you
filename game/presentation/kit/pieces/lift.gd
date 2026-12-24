@@ -27,6 +27,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "rock": a small floating rock with a plank deck strapped on, for low gravity: light enough that one rope at its
 ##       back corner lifts it. The rope hangs from a short post on the higher floor's edge and runs on, over its
 ##       wheel, to the drum of the "crank" pad that powers it. Nothing stands over the deck or under it, so a pip can jump on and off.
+##   "canvas": a bay of a tent (kit/pieces/canvas_bay.gd), up on the tent poles and guy ropes of the pads that lift it.
 ##   "pop_chair" and the other "pop_" styles: paper that pops up out of a book's page and folds flat again (kit/pieces/pop_up.gd).
 ##
 ## The deck (`root`) is the simulation's walking surface; every part of the
@@ -37,11 +38,11 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## its stop (OVER, Motion.arrival) its host starts with arrive() as a ride ends.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PopUp = preload("res://presentation/kit/pieces/pop_up.gd")
-const STYLES := ["plain", "rope_tower", "wheel", "rock"]
+const STYLES := ["plain", "rope_tower", "wheel", "rock", "canvas"]
 ## The styles whose own rope runs to the spots that power the lift: a control
 ## link drawn as a pipe would only repeat it (kit/control_links.gd leaves those
 ## links out, asked through shows_link).
-const SHOWS_LINK := ["rope_tower", "rock"]
+const SHOWS_LINK := ["rope_tower", "rock", "canvas"]
 const SpaceSet = preload("res://presentation/kit/space_set.gd")
 const Sets = preload("res://content/space/sets.gd")
 const Models = preload("res://presentation/kit/models.gd")
@@ -100,6 +101,8 @@ var _bottom := 0.0
 var _top := 1.0
 var _rope: Node3D
 var _paper: RefCounted
+## The canvas style's bay (canvas_bay.gd).
+var _bay: RefCounted
 var _wheels: Array[Node3D] = []
 var _drums: Array[Node3D] = []
 ## The "crank" pads whose drums turn with the ride.
@@ -178,6 +181,9 @@ func advance(delta: float) -> void:
 func _place(height: float) -> void:
 	root.position.y = height
 	if _paper != null: _paper.stand(height)
+	if style == "canvas":
+		_bay.place(height)
+		return
 	if style == "wheel":
 		_turn_wheel(height)
 		return
@@ -216,6 +222,9 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 	anchor = root
 	_parts.append(root)
 	if lift_style == "rope_tower": _rope_tower(rect, parent, options)
+	elif lift_style == "canvas":
+		_bay = LazyScripts.fetch("res://presentation/kit/pieces/canvas_bay.gd").build(rect, bottom, top, root, parent, options.get("pulls", []))
+		_parts.append_array(_bay.moving)
 	elif lift_style == "wheel": _wheel_ride(rect, parent, options)
 	elif lift_style == "rock": _rock(rect, parent, options)
 	elif PopUp.LOOKS.has(lift_style): _paper = PopUp.build(lift_style, rect.size, bottom, top - bottom, root)

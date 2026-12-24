@@ -9,6 +9,7 @@ extends RefCounted
 ##   static func source() -> Dictionary the level in puzzle blocks (core/blocks/stage_blocks.gd); "gravity" is "low" unless it says otherwise
 ##   static var DATA := Kit.dressing({...})  its scenery (content/space/kit.gd)
 ##   const ROUTE := {stage id: {"turns": [steps, ...]}}  a way to finish it (tests/space/play.gd)
+##   const OTHER := {stage id: {"turns"}}  (optional) a second plan of a stage, played from the same start
 ##   const BOOSTS := [surface ids]      (optional) floors a pip is meant to reach off its friend's head
 ##   const ENDING                       (optional) its last scene (services/ending_scene.gd): the data itself, or the name of
 ##                                      a file under content/endings
@@ -79,6 +80,7 @@ static func descriptor(key: String) -> Dictionary:
 	return {
 		"key": key, "family": "journey", "released": released(),
 		"definition": ["res://content/space/levels.gd", "definition", key], "block_source": ["res://content/space/levels.gd", "source", key],
+		"ending": FILE % slot if file(key).get_script_constant_map().has("ENDING") else "",
 		"world": _own(key, "WORLD", "res://presentation/space_world.gd"), "scene": "res://content/space/level_%02d.tscn" % slot,
 		"local_path": "user://space-%02d-v1.json" % slot,
 		"copy": {"title": _own(key, "TITLE", ""), "summary": _own(key, "SUMMARY", ""), "completion": _own(key, "COMPLETION", "")},
@@ -156,8 +158,10 @@ static func _rock_posts(level: Dictionary, stage: Dictionary, pieces: Dictionary
 	return found
 
 ## Each stage's steps, played by the rules a new run takes (pips bonk).
-static func route(key: String) -> Dictionary:
-	var stages: Dictionary = _own(key, "ROUTE", {}).duplicate()
+static func route(key: String) -> Dictionary: return _played(key, "ROUTE")
+static func other(key: String) -> Dictionary: return _played(key, "OTHER")
+static func _played(key: String, name: String) -> Dictionary:
+	var stages: Dictionary = _own(key, name, {}).duplicate()
 	for id: String in stages: stages[id] = stages[id].merged({"rules": OpenControls.played(OpenControls.PIECES_RULES_VERSION).back()})
 	return stages
 static func boosts(key: String) -> Array: return _own(key, "BOOSTS", [])
