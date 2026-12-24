@@ -39,8 +39,8 @@ const SHAFT := [1120, -48, 1200, -16]
 const FOLD_RATE := 2.4
 ## A folded stair hangs this far (m) off the cliff face, its steps clear of the rock.
 const FOLD_OFF := 0.11
-## How much of each folded tread's depth its dark front edge takes.
-const FOLD_EDGE := 0.34
+## How far (m) each folded tread's dark front lip stands proud of the tread's face.
+const FOLD_EDGE := 0.005
 ## Cliff face dressing keeps this far (m) from a stair's steps.
 const STAIR_CLEAR := 0.05
 ## The held rope reads as a big wooden bucket the friend stands in: about the
@@ -593,8 +593,9 @@ func build_stair(stair: Dictionary) -> void:
 		var along := (float(index) + 0.5) / 10.0
 		var step: MeshInstance3D = w.box(Vector3(width, 0.08, run / 10.0 + 0.02), STONE_LIGHT if stair.get("owner_slot", "") == "p0" else Color("b9c7c0"), Vector3(0, -top_y * along - 0.04, run * along), pivot)
 		step.name = "Step"
-		var deep := run / 10.0 * FOLD_EDGE
-		w.box(Vector3(width + 0.005, 0.04, deep), STONE_DARK, Vector3(0, -top_y * along - 0.015, run * along + run / 20.0 + 0.015 - deep * 0.5), edges)
+		# The lip sits 1 mm clear of the tread's front face and stands FOLD_EDGE proud of it; it is
+		# narrower than the tread so no two faces share a plane (no z-fight, no clipping).
+		w.box(Vector3(width - 0.01, 0.04, FOLD_EDGE), STONE_DARK, Vector3(0, -top_y * along - 0.015, run * along + run / 20.0 + 0.01 + 0.001 + FOLD_EDGE * 0.5), edges)
 	for side: int in [-1, 1]:
 		w._bar_between(Vector3(side * (width * 0.5 + 0.02), 0.02, 0), Vector3(side * (width * 0.5 + 0.02), -top_y + 0.02, run), 0.04, TIMBER, pivot)
 	# Folded, it leans just off the face rather than through it.
