@@ -35,11 +35,7 @@ const OPEN_RULES := OpenControls.OPEN_RULES
 ## DROWNED_FRIEND, FELL_YOU, FELL_FRIEND, DROPPED_YOU, DROPPED_FRIEND and FLOATED.
 ## A turn that would end with a spirit left high on a stone.
 const LEFT_HIGH := "A pip is stuck up on the stones."
-## A turn that would end with a spirit on a closing crossing.
-const ON_CLOSING := "Step off the crossing before it shuts."
 var _entry_latches: Dictionary = {}
-## Tide rules: route id -> the tick its crossing shuts, while it closes.
-var _closing: Dictionary = {}
 ## Tide rules: slot -> where that spirit stood, left high on a stone, as the
 ## last tick ended. (Who drowned or fell is runtime.gd's _drowned, with
 ## "fell": true when it fell off a stone left high instead.)
@@ -160,7 +156,6 @@ func _reset_mechanics() -> void:
 		var when: Dictionary = gate.get("when", {})
 		_gate_plan.append([gate.route_id, null if when.is_empty() else when])
 	_entry_latches = {}
-	_closing = {}
 	_drowned = {}
 	_high = {}
 	_ready_branch = ""
@@ -325,31 +320,9 @@ func _closes_slowly() -> bool:
 func _grace_ticks() -> int:
 	return CLOSING_GRACE_TICKS if _open_turns() else int(level.get("closing_ticks", 0))
 
-## Crossing `id`'s grace: its own "grace_ticks" (a crossing whose floor must
-## not outlast a pip's walk from its pad), else _grace_ticks().
+## The pieces rules: a platform's stop is wherever the platform stands, at once.
 func _grace_of(id: String) -> int:
-	for route: Dictionary in level.get("bridges", []) + level.get("stairs", []):
-		if str(route.id) == id and route.has("grace_ticks"): return int(route.grace_ticks)
-	return _grace_ticks()
-
-## A crossing that was open and whose gate no longer holds keeps its floor
-## until _grace_ticks() after the tick it started closing, then shuts; the
-## worlds flash its edges meanwhile (kit/closing_warning.gd, from the
-## snapshot's route_progress.closing). Holding again in the meantime, it
-## simply stays open.
-func _close_slowly(was: Dictionary) -> void:
-	for id: String in _routes:
-		# The pieces rules: a platform's stop is wherever the platform stands, at once.
-		if _stops.has(id): continue
-		if _routes[id]:
-			_closing.erase(id)
-		elif _closing.has(id):
-			if tick < int(_closing[id]): _routes[id] = true
-			else: _closing.erase(id)
-		elif bool(was.get(id, false)) and _grace_of(id) > 0:
-			_closing[id] = tick + _grace_of(id)
-			_routes[id] = true
-			_events.append("closing:" + id)
+	return 0 if _stops.has(id) else super._grace_of(id)
 
 ## Tide rules: a spirit standing on a crossing that is now shut drowns, the
 ## player's own or the memory's, and the turn ends. On a stone left high it
@@ -480,13 +453,6 @@ func _walked(slot: String) -> bool:
 
 func _keeps_routes_at_completion() -> bool:
 	return not _tide_rules()
-
-## Tide rules: a turn never ends with a spirit on a crossing that is still
-## closing. The first turn cannot be saved then, and the second runs on until
-## the crossing shuts (and the spirit drowns) or holds again, so every saved
-## end has both spirits on open floor.
-func _on_closing() -> bool:
-	return _closes_slowly() and (_closing.has(str(_players.p0.surface_id)) or _closing.has(str(_players.p1.surface_id)))
 
 func _may_complete() -> bool:
 	# The pieces rules: never while an item flies, so a checkpoint never holds one.
@@ -645,10 +611,6 @@ func snapshot() -> Dictionary:
 		value["source_branch"]=_ready_branch
 		value["optics"]=_optics.duplicate(true)
 		if _closes_slowly():
-			# Ticks left before each closing crossing shuts, and who drowned.
-			var closing: Dictionary = {}
-			for id: String in _closing: closing[id] = int(_closing[id]) - tick
-			value.route_progress["closing"]=closing
 			value["drowned"]=_drowned.duplicate()
 		# The pieces rules: where each swing is in its beat.
 		if not _swing_plan.is_empty():
@@ -671,8 +633,6 @@ func _state_body() -> Dictionary:
 	if _tide_rules():
 		value["closing"]=_closing.duplicate()
 		value["drowned"]=_drowned.duplicate()
-	# Open turns off the tide: only while something closes, so other hashes stay.
-	elif not _closing.is_empty(): value["closing"]=_closing.duplicate()
 	# The pieces rules: a stage with throws hashes what is in flight, and one
 	# with a deck on its way hashes the deck.
 	# An ability throw (abilities.gd) hashes its flight on any stage, only while it flies.
@@ -694,9 +654,7 @@ func _state_body() -> Dictionary:
 ## first turn's own part or a tick's, so they stay out.
 func _save_extra(world: Dictionary) -> void:
 	world["entry_latches"] = _sorted_latches()
-	var closing: Dictionary = {}
-	for id: String in _closing: closing[id] = int(_closing[id]) - tick
-	world["closing"] = closing
+	world["closing"] = _closing_left()
 	world["drowned"] = _drowned.duplicate()
 	if _tide_rules(): world["high"] = _high.duplicate(true)
 	world["legs_taken"] = _legs_taken.duplicate()
@@ -710,8 +668,6 @@ func _save_extra(world: Dictionary) -> void:
 func _load_extra(world: Dictionary) -> void:
 	_entry_latches = {}
 	for id: Variant in world.entry_latches: _entry_latches[str(id)] = true
-	_closing = {}
-	for id: Variant in world.closing: _closing[str(id)] = int(world.closing[id]) + tick
 	_drowned = world.drowned.duplicate()
 	_high = world.get("high", {}).duplicate(true)
 	_legs_taken = world.legs_taken.duplicate()

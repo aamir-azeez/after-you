@@ -21,10 +21,10 @@ extends RefCounted
 ## and so are the far bank's two pip lanes (hidden per-pip ownership) and the
 ## hand-off mark (no offer or claim on the shared ball).
 ##
-## A crossing a ball pad holds is never latched open by a pip walking onto it
-## (runtime.gd _weighted): the ball's weight is what keeps it, so the pip left
-## behind needs the ball on the pad; once the ball leaves the pad the bridge goes
-## back (owner, 2026-12-20: no generous carry-over). Bring It Home ends with the ball in its cradle and both pips on
+## Every crossing is open only while its step or its ball holds it: let go, it
+## warns and shuts, and a pip left behind is the players' to free in later turns
+## (owner, 2026-12-20: no generous carry-over). Bring It Home starts with the one
+## bridge it cannot do without (CARRIED). It ends with the ball in its cradle and both pips on
 ## the plate of the bell beside it (the stage's "bell").
 const Shapes = preload("res://core/cooperative/shapes.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
@@ -40,6 +40,10 @@ const HEAVY_PAD := {"snap": true, "id": "heavy-pad", "position_cm": [-24, 0], "s
 const FAR_STEP := {"id": "far-step", "position_cm": [902, -30], "surface_id": "far-bank", "radius_cm": 32}
 ## Where the final island's bell stands: clear of the cradle's bed, the pad and the island's edge.
 const HOME_BELL_CM := [1296, 148]
+## Bring It Home starts with the ball on the middle island, off which only the far
+## bridge leads, and has nothing there to hold it open (stage_catalog.gd carried_crossings).
+const CARRIED := {"weight-of-a-friend": {"middle-far": ["middle", "middle-far"]}}
+## Unused; the "ball_held" key stays only so the definition hash and the server copy do not move.
 const BALL_HELD := ["shore-middle", "middle-far", "far-home"]
 const HOME_PAD := {"snap": true, "id": "home-pad", "position_cm": [1176, 0], "surface_id": "home", "radius_cm": 36, "prop_id": "round-ball"}
 
@@ -50,7 +54,6 @@ static func definition() -> Dictionary:
 	level.turn_limits = {"a_ticks":1800,"b_ticks":1800}
 	OpenControls.open_crossings(level, OWNED)
 	level.access_zones = []
-	# The crossings a ball's weight holds (runtime.gd _weighted): a pip walking onto one never latches it open.
 	for route: Dictionary in level.bridges:
 		if route.id in BALL_HELD: route["ball_held"] = true
 	var friend: Dictionary = level.stages[0]
