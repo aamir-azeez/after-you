@@ -7,6 +7,7 @@ extends RefCounted
 ##   ["tap"]                              the action button (pick up, put down, throw, pull)
 ##   ["wait", ticks]                      30 a second
 ##   ["before_end", ticks]                waits until that long before the turn played back is over
+##   ["until_held"]                       waits until it holds something (a catch)
 ##   ["until_height", cm]                 waits until it stands that high (a ride)
 ##   ["until_x", cm]                      waits until it is carried past that x, whichever way it is going
 ##   ["until_deck", platform id, cm]      waits until that platform's west edge passes that x
@@ -62,6 +63,11 @@ func follow(list: Array) -> String:
 			"until_deck":
 				var side := signi(deck_x(str(step[1])) - int(step[2]))
 				if not wait_for(func() -> bool: return signi(deck_x(str(step[1])) - int(step[2])) != side): problem = "never came by"
+			"until_held":
+				for _tick in range(900):
+					if sim.holds_item(sim.active_slot) or sim.finished: break
+					idle(1)
+				if not sim.finished and not sim.holds_item(sim.active_slot): problem = "never caught it"
 			_: problem = "is no step"
 		if not problem.is_empty(): return "step %d %s %s, at %s on '%s'" % [index + 1, JSON.stringify(step), problem, LowGravity.actual(sim, sim.active_slot), me().surface_id]
 	return ""

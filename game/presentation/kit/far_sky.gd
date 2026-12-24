@@ -10,7 +10,8 @@ extends Node3D
 ## (m)}], eyes that follow what the world says to look at (look_at_spot), or {"parts", "how": "sway", "at" [x, y, z] m its
 ## hinge, "axis", "angle" degrees, "rate"}. With "loose" true a swaying part is modelled about its own hinge and set there:
 ## its parts are [a part, or {"part", "at" (m from the hinge), "rot" (degrees)}].
-## "won" {fields} is what it turns into as the stage is finished (win()), with a happy hop ("ducks": then drops out of sight, for an ending that has it close by); "stages" can each have their own.
+## "won" {fields} is what it turns into as the stage is finished (win()), with a happy hop; its "at" and "size" are glided to,
+## the rest changes at once ("ducks": then drops out of sight, for an ending that has it close by); "stages" can each have their own.
 ## It always starts a stage exactly at "at" and never slides off the screen (HOLD), but on the stage that reaches the real one
 ## "real": {"at": [x, y, z] m, "from": m, "to": m} sinks it out of sight as the real one comes that near to the middle of the screen.
 ##
@@ -46,7 +47,6 @@ var _shown: Array = []
 var _shown_stage := ""
 var _won := false
 ## The backdrop's clock when the stage was finished.
-var _won_at := -100.0
 var _clock := 0.0
 ## What a "watch" part looks at (global), null for nothing: then it looks about.
 var _spot: Variant = null
@@ -56,13 +56,29 @@ var _from: Variant = null
 ## How long the landmark has been flying off to the left (screen heights at first, then faster): a last scene brings it near.
 var gone := 0.0
 
+## The landmark leaves the sky as the level's ending begins ("lands": true): it grows and slides off the top of the screen, so the
+## ending can bring it down for real. When it set off (its clock), or -1.
+const LEAVE := 3.0
+var _left := -1.0
+## How long the landmark takes to its "won" place, and when it set off (the clock), or -1.
+const WIN := 2.6
+var _won_at := -1.0
+
+func send_off() -> void:
+	for thing: Dictionary in _things:
+		if thing.spec.get("landmark", false) and thing.spec.get("lands", false): _left = _clock
+
 ## Stands up what `vista` and the dressing's `far` name for `stage`; again only when that changes.
 func dress(vista: String, far: Dictionary, stage: String, detailed: bool) -> void:
 	var wanted := [vista, far, stage, detailed, _won]
 	if wanted == _shown: return
 	_shown = wanted
-	if _shown_stage != stage: _from = null
-	_shown_stage = stage
+	if _shown_stage != stage:
+		_shown_stage = stage
+		_from = null
+		_left = -1.0
+		_won = false
+		_won_at = -1.0
 	for thing: Dictionary in _things: thing.node.queue_free()
 	_things.clear()
 	var sky := Skies.sky(vista)
@@ -71,18 +87,23 @@ func dress(vista: String, far: Dictionary, stage: String, detailed: bool) -> voi
 	var landmark: Dictionary = far.get("landmark", {})
 	if not landmark.is_empty():
 		landmark = landmark.merged((landmark.get("stages", {}) as Dictionary).get(stage, {}), true)
-		if _won: landmark = landmark.merged(landmark.get("won", {}), true)
+		if _won:
+			var now: Dictionary = (landmark.get("won", {}) as Dictionary).duplicate()
+			# Where it moves to and how big are glided to (advance).
+			now.erase("at")
+			now.erase("size")
+			landmark = landmark.merged(now, true)
 		if not bool(landmark.get("hidden", false)): specs.append(landmark.merged({"landmark": true, "share": 0.05, "haze": 0.35}))
 	specs = specs + far.get("items", [])
 	for spec: Dictionary in specs:
 		if not detailed and bool(spec.get("detail", false)): continue
 		_stand(spec, sky, STEP * _things.size())
 
-## The stage is finished (or, started again, not yet): the landmark takes its "won" look.
-func win(won: bool) -> void:
+## The stage is finished (or, started again, not yet): the landmark takes its "won" look, `immediate` already there.
+func win(won: bool, immediate: bool = false) -> void:
 	if won == _won: return
 	_won = won
-	_won_at = _clock if won else -100.0
+	_won_at = maxf(_clock - (WIN if immediate else 0.0), 0.0) if won else -1.0
 	if _shown.size() == 5: dress(_shown[0], _shown[1], _shown[2], _shown[3])
 
 func look_at_spot(spot: Variant) -> void: _spot = spot
@@ -188,8 +209,16 @@ func advance(clock: float, camera: Camera3D) -> void:
 		if spec.get("landmark", false):
 			var since := clock - _won_at
 			if spec.get("ducks", false): at.y -= 1.4 * smoothstep(0.9, 1.7, since)
-			if since < 3.0: at.y += 0.035 * absf(sin(since * 7.0)) * exp(-1.3 * since)
+			if _won_at >= 0.0 and since < 3.0: at.y += 0.035 * absf(sin(since * 7.0)) * exp(-1.3 * since)
 		var size := float(spec.get("size", 0.2)) * tall
+		if _won_at >= 0.0 and spec.has("won"):
+			var there := smoothstep(0.0, 1.0, (clock - _won_at) / WIN)
+			if spec.won.has("at"): at = at.lerp(Vector2(float(spec.won.at[0]), float(spec.won.at[1])), there)
+			if spec.won.has("size"): size = lerpf(size, float(spec.won.size) * tall, there)
+		if _left >= 0.0 and spec.get("landmark", false):
+			var left := clampf((clock - _left) / LEAVE, 0.0, 1.0)
+			size *= 1.0 + 1.6 * left
+			at.y += 1.4 * left * left
 		var lean: Array = spec.get("tilt", [0.0, 0.0, 0.0])
 		var turn := Basis.from_euler(Vector3(deg_to_rad(lean[0]), deg_to_rad(lean[1]), deg_to_rad(float(lean[2]) + float(spec.get("rock", 0.0)) * sin(clock * 0.37 + phase))))
 		if spec.has("spin"): turn = turn * Basis(Vector3.UP, deg_to_rad(float(spec.spin)) * clock)
@@ -243,7 +272,7 @@ static func release_cached() -> void:
 static func _mesh(spec: Dictionary) -> Mesh:
 	var shown := {}
 	for field: Variant in spec:
-		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden", "moves", "won", "ducks"]: shown[field] = spec[field]
+		if str(field) not in ["at", "size", "share", "haze", "tilt", "spin", "bob", "rock", "drift", "detail", "stages", "landmark", "hidden", "moves", "won", "ducks", "lands"]: shown[field] = spec[field]
 	return _kept(shown.duplicate(true), func() -> Mesh: return _bake(_built(shown)))
 
 ## The thing as the kit builds it, off the tree.

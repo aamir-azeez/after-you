@@ -15,6 +15,7 @@ const Catalog = preload("res://core/journey/stage_catalog.gd")
 const Simulation = preload("res://core/journey/simulation.gd")
 const Proof = preload("res://core/physical/two_pair_proof.gd")
 const MemoryTrace = preload("res://core/physical/memory_trace.gd")
+const CarriedItems = preload("res://core/physical/carried_items.gd")
 const StageBlocks = preload("res://core/blocks/stage_blocks.gd")
 const PiecesRules = preload("res://core/physical/pieces_rules.gd")
 const Props = preload("res://presentation/kit/props.gd")
@@ -73,8 +74,8 @@ func _tops(key: String) -> void:
 				var mesh := node as MeshInstance3D
 				if mesh.name != &"ContactShadow": top = maxf(top, (mesh.global_transform * mesh.get_aabb()).end.y)
 			var given := 0
-			for circle: Array in circles: given = maxi(given, int(circle[3]))
-			_check(given <= top * 100.0 + 3.0 and given >= top * 100.0 * 0.5, "The %s at %s stands %d cm and is drawn %.0f cm tall" % [spec.kind, spec.get("at"), given, top * 100.0])
+			for circle: Array in circles: given = maxi(given, int(circle[3]) if circle.size() > 3 else 0)
+			_check(given == 0 or given <= top * 100.0 + 3.0 and given >= top * 100.0 * 0.5, "The %s at %s stands %d cm and is drawn %.0f cm tall" % [spec.kind, spec.get("at"), given, top * 100.0])
 			holder.free()
 
 func _stages(key: String) -> void:
@@ -90,7 +91,27 @@ func _stages(key: String) -> void:
 			_check(way.error.is_empty(), "%s is also finished by %s: %s" % [stage_id, other.name, way.error])
 			if way.error.is_empty(): _replays(level, stage_id, played.checkpoints[index], way.turns)
 		var skipped: Array = Reach.skips(Play.turn(key, stage_id, [], played.checkpoints[index].duplicate(true)).sim, Space.boosts(key))
+		_throws(level, level.stages[index], stage_id, played.checkpoints[index])
 		_check(skipped.is_empty(), "No jump skips anything on %s: %s" % [stage_id, "; ".join(skipped)])
+
+## A throw a level's FRIEND names needs someone standing where it lands: the quickest run there takes CLEAR ticks longer than
+## the flight, with every crossing open. Any other can be outrun, with SLACK to spare.
+const CLEAR := 40
+const SLACK := 20
+
+func _throws(level: Dictionary, stage: Dictionary, stage_id: String, checkpoint: Dictionary) -> void:
+	for thrown: Dictionary in stage.get("throws", []):
+		var sim: RefCounted = Play.turn(_key, stage_id, [], checkpoint.duplicate(true)).sim
+		for id: Variant in sim._routes: sim._routes[id] = true
+		var mark: Dictionary = thrown.mark
+		sim._players[sim.active_slot] = {"x": int(mark.position_cm[0]), "z": int(mark.position_cm[1]), "height": int(mark.height_cm), "surface_id": str(mark.surface_id)}
+		var landing: Dictionary = CarriedItems.spot(level, str(thrown.to))
+		var flight := LowGravity.slowed(level, int(thrown.flight_ticks))
+		# The mark's own reach is a head start.
+		var ran := Reach.quickest(sim, sim.active_slot, Vector2(landing.position_cm[0], landing.position_cm[1]), str(landing.surface_id), int(thrown.catch_cm), flight + 90)
+		print("    %s %s: flies %d ticks, the quickest run there takes %s" % [stage_id, thrown.id, flight, str(ran) if ran >= 0 else "over %d" % (flight + 90)])
+		if str(thrown.id) in Space._own(_key, "FRIEND", []): _check(ran < 0 or ran - int(mark.radius_cm) / 8 >= flight + CLEAR, "%s can't be caught by whoever threw it" % thrown.id)
+		else: _check(ran >= 0 and ran + SLACK <= flight, "%s can be caught by whoever threw it" % thrown.id)
 
 func _replays(level: Dictionary, stage_id: String, begin: Dictionary, made: Array) -> void:
 	var turns: Array = made.map(func(turn: Dictionary) -> Dictionary: return JSON.parse_string(JSON.stringify(turn)))

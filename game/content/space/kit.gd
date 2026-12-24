@@ -70,7 +70,8 @@ static func dressing(data: Dictionary) -> Dictionary:
 	result["props"] = props
 	return result
 
-## The solid circles of prop `spec` ([dx, dz, radius, top, crown] cm, whole numbers), [] when a pip goes through it.
+## The solid circles of prop `spec` ([dx, dz, radius, top, crown] cm, whole numbers), [] when a pip goes through it. One
+## without a top (a thin pole) is walked round and never stood on.
 static func solid(spec: Dictionary) -> Array:
 	if spec.get("solid") is Array: return spec.solid
 	var size := float(spec.get("size", 1.0))
@@ -89,8 +90,12 @@ static func solid(spec: Dictionary) -> Array:
 	var found: Array = []
 	for circle: Array in SOLIDS.get(kind, Sets.row(kind).get("solid", [])):
 		var off := Vector2(float(circle[0]), float(circle[1])) * size
+		var foot := [roundi(off.x * cos(turn) + off.y * sin(turn)), roundi(off.y * cos(turn) - off.x * sin(turn)), roundi(float(circle[2]) * size)]
+		if circle.size() < 4:
+			found.append(foot)
+			continue
 		var top := float(circle[3]) * size * (2.0 if kind == "crate" and bool(spec.get("stack", false)) else 1.0)
-		found.append([roundi(off.x * cos(turn) + off.y * sin(turn)), roundi(off.y * cos(turn) - off.x * sin(turn)), roundi(float(circle[2]) * size), roundi(top)] + circle.slice(4))
+		found.append(foot + [roundi(top)] + circle.slice(4))
 	return found
 
 ## A 160 by 110 cottage's roof, walked like a stair from its ridge down.

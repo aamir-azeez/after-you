@@ -23,6 +23,8 @@ extends RefCounted
 ##       with a mossy lip, laid while the water gate holds the falls back;
 ##       while the falls run, their water pours over it off a rock lip
 ##       (kit/pieces/falls_curtain.gd), so the closed path shows why.
+##   a space set's "fold" (content/space/sets.gd): a table folded up on a higher floor's side, let down as the crossing
+##       opens. The whole of it is kit/pieces/fold_table.gd, so nothing is laid here.
 ##   "stones": sinking stones (sinking_stones). Flat stones, each its own
 ##       shape (kit/hop_row.gd), laid across the gap a small hop apart with water between them. Under
 ##       water (shut) they are gone.

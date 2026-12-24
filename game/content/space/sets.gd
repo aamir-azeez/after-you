@@ -21,6 +21,10 @@ extends RefCounted
 ##   "lever"  {"beside" [x, z] m}: the same beside a plain lever, turned while it is pulled
 ##   "wet"    m: whoever walks that near it leaves footprints in its "color" for a few steps
 ##   "rim"    its name is a big wheel's style (presentation/kit/pieces/rim_wheel.gd ROW says its fields)
+##   "pan"    {"spring" (its still part), "seat" (m up), "handle" (radians its handle points round from +x)}: its name is a current style, a
+##            pan at a wound leg's start that flips what lands in it back to the leg's end (presentation/kit/pieces/current.gd)
+##   "fold"   {"size" [along its hinge, out from it] m, "strut" (its part), "foot" [down, out] m}: its name is a deck style, a table that
+##            folds down off a higher floor's side (presentation/kit/pieces/fold_table.gd)
 const FILE := "res://content/space/set_%02d.gd"
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 
@@ -47,8 +51,10 @@ static func row(kind: String) -> Dictionary:
 	var held := of(kind)
 	return held.KINDS.get(kind, {}) if held != null else {}
 
-## Whether `kind` can be the style of `slot` ("goal", "carried_item", "item_spot", "lift", "raft", "pad" or "lever").
+## The field that makes a kind a style of each slot (content/dressing/prop_styles.gd).
+const FIELDS := {"goal": "goal", "carried_item": "item", "lift": "lift", "raft": "raft", "item_spot": "stand", "pad": "pad", "lever": "lever", "rim": "rim", "current": "pan", "deck": "fold"}
+
+## Whether `kind` can be the style of `slot`: a car on wheels ("lift") also serves the "raft" slot.
 static func fits(slot: String, kind: String) -> bool:
-	var field: String = {"carried_item": "item", "item_spot": "stand"}.get(slot, slot)
-	if field == "raft" and row(kind).has("lift"): return true
-	return field in ["goal", "item", "stand", "lift", "raft", "pad", "lever", "rim"] and row(kind).has(field)
+	if slot == "raft" and row(kind).has("lift"): return true
+	return FIELDS.has(slot) and row(kind).has(FIELDS[slot])

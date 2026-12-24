@@ -1,0 +1,107 @@
+extends "res://presentation/kit/pieces/piece.gd"
+## World kit: a crossing's deck that is a table folded up flat against the higher floor's side (a space set's "fold",
+## content/space/sets.gd). Opening, it drops onto its two struts with a clap and settles; shut, it folds back up.
+## The world drives it as it does a pulled deck (light_world.gd _present_crossings, kit/pieces/taut_bridge.gd): it only
+## shows the snapshot, and an immediate call snaps.
+const LazyScripts = preload("res://services/lazy_scripts.gd")
+const Models = preload("res://presentation/kit/models.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
+const SECONDS := 0.45
+## How far the struts swing out from the cliff (radians).
+const STRUT := 1.0
+## The overshoot it settles from (a share of the way).
+const CLAP := 0.05
+
+var deck: Node3D
+var _across_x := true
+var _span := Vector2(0, 1)
+var _table: Node3D
+var _strut: Node3D
+var _open := false
+var _way := 0.0
+
+## The floor of `islands` that `crossing` hangs on: the one over its height whose edge it touches, as [it, the way the
+## table points out from it], or [] for none.
+static func hung_from(crossing: Dictionary, islands: Array) -> Array:
+	var r: Array = crossing.rect_cm
+	for island: Dictionary in islands:
+		if int(island.height_cm) <= int(crossing.height_cm): continue
+		var f: Array = island.rect_cm
+		if r[0] < f[2] and r[2] > f[0]:
+			if int(r[1]) == int(f[3]): return [island, Vector3.BACK]
+			if int(r[3]) == int(f[1]): return [island, Vector3.FORWARD]
+		if r[1] < f[3] and r[3] > f[1]:
+			if int(r[0]) == int(f[2]): return [island, Vector3.RIGHT]
+			if int(r[2]) == int(f[0]): return [island, Vector3.LEFT]
+	return []
+
+## The table of set kind `kind` in `pulled` (the crossing's deck node), hinged at `hinge` (its hinge's middle, deck-local m), pointing `out`,
+## `size` m along the hinge and out from it. `across_x`, `low` and `high` are the crossing's own run, as a pulled deck's.
+static func build(kind: String, pulled: Node3D, hinge: Vector3, out: Vector3, size: Vector2, across_x: bool, low: float, high: float) -> RefCounted:
+	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/fold_table.gd").new()
+	piece._make(kind, pulled, hinge, out, size, across_x, low, high)
+	return piece
+
+func _make(kind: String, pulled: Node3D, hinge: Vector3, out: Vector3, size: Vector2, across_x: bool, low: float, high: float) -> void:
+	style = kind
+	var own := Sets.of(kind)
+	var fold: Dictionary = Sets.row(kind).fold
+	deck = pulled
+	root = pulled
+	roots.append(pulled)
+	anchor = pulled
+	_across_x = across_x
+	_span = Vector2(low, high)
+	var frame := Node3D.new()
+	frame.name = "FoldTable"
+	frame.position = hinge
+	frame.basis = Basis(Vector3.UP, atan2(out.x, out.z)) * Basis.from_scale(Vector3(size.x / float(fold.size[0]), 1.0, size.y / float(fold.size[1])))
+	pulled.add_child(frame)
+	_table = Node3D.new()
+	frame.add_child(_table)
+	SpaceSet.build(_table, {"kind": kind, "whole": true}, 1.0, true)
+	(_table.get_child(0) as Node3D).position.z += float(fold.size[1]) * 0.5
+	_strut = Node3D.new()
+	_strut.position = Vector3(0, float(fold.foot[0]), float(fold.foot[1]))
+	frame.add_child(_strut)
+	Models.moving(own.MODEL, str(fold.strut), own.COLORS, _strut)
+	ContactShadows.mark(pulled, true)
+	_pose()
+
+func runs_along_x() -> bool: return _across_x
+
+func span() -> Vector2: return _span
+
+func is_open() -> bool: return _open
+
+func progress() -> float: return _way
+
+func set_open(on: bool, immediate: bool = false) -> void:
+	_open = on
+	deck.visible = true
+	if immediate or reduced_motion:
+		_way = 1.0 if on else 0.0
+		_arrival_age = -1.0
+	_pose()
+
+func moving() -> bool: return _way != (1.0 if _open else 0.0) or _arrival_age >= 0.0
+
+func advance(delta: float) -> void:
+	var goal := 1.0 if _open else 0.0
+	if _way != goal:
+		_way = move_toward(_way, goal, delta / SECONDS)
+		if _way == goal and _open: _arrival_age = 0.0
+	elif _arrival_age >= 0.0:
+		_arrival_age += delta
+		if _arrival_age >= Motion.ARRIVAL_SECONDS: _arrival_age = -1.0
+	_pose()
+
+func moving_parts() -> Array[Node3D]: return [_table, _strut]
+
+func _pose() -> void:
+	# It falls, faster and faster, and claps down.
+	var fallen := _way * _way
+	if _arrival_age >= 0.0: fallen += absf(Motion.arrival(_arrival_age, CLAP)) * -1.0
+	_table.rotation.x = -PI * 0.5 * (1.0 - fallen)
+	_strut.rotation.x = -STRUT * (1.0 - fallen)

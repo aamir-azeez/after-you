@@ -62,8 +62,14 @@ func show_stage(stage: Dictionary) -> void:
 		if wet > 0.0: footprints.wet.append({"at": (prop as Node3D).global_position, "radius": wet, "color": Color(str(spec.color))})
 		if not spec.is_empty() and not spec.has("from") and not Kit.solid(spec).is_empty(): _solid_props["scenery-%s-%d-%d-" % [spec.kind, int(spec.at[0]), int(spec.at[1])]] = prop
 
+## Every crossing at its own height: the shared deck builder lays each at the ground.
+func _build_bridge(definition: Dictionary) -> void:
+	var before := terrain.get_child_count()
+	super._build_bridge(definition)
+	for index in range(before, terrain.get_child_count()): (terrain.get_child(index) as Node3D).position.y += float(definition.get("height_cm", 0)) / 100.0
+
 ## Props that give stay out of the folded scenery, and so does all that drifts.
-const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*", "PaperCroc", "TentRow", "WetPaint"]
+const GIVING := ["Prop_tree", "Prop_crate*", "Prop_b*", "Prop_moon_tree", "Prop_moss_puff", "Prop_cloud", "Drift*", "PaperCroc", "TentRow", "WetPaint", "PassingShade"]
 
 func _static_keep() -> Array:
 	var kept := super._static_keep()
@@ -210,7 +216,7 @@ func _build_stacks() -> void:
 
 ## The big things a level's stages stand before, from the dressing's "space": {"sights": {stage id: [{"kind", ...}]}}: each kind
 ## a kit script that builds from its spec and follows the stage (present, advance, flinch).
-const SIGHTS := {"paper_croc": "res://presentation/kit/paper_croc.gd", "loose_page": PAPER_PAGE, "tent_row": "res://presentation/kit/tent_row.gd", "wet_paint": "res://presentation/kit/wet_paint.gd"}
+const SIGHTS := {"paper_croc": "res://presentation/kit/paper_croc.gd", "loose_page": PAPER_PAGE, "tent_row": "res://presentation/kit/tent_row.gd", "wet_paint": "res://presentation/kit/wet_paint.gd", "passing_shade": "res://presentation/kit/passing_shade.gd"}
 var _sights: Array[RefCounted] = []
 var _sight_names: Array[String] = []
 func _build_sights(stage_id: String) -> void:
@@ -226,14 +232,17 @@ var _opening := false
 var _cover: RefCounted
 var _whole := {}
 
-## The middle and the height of a view that holds every floor of the stage and its sights.
+## The middle and the height of a view that holds every floor of the stage and its sights; the dressing's "space": {"whole": {stage
+## id: [floors]}} names the ones a stage is played on, where others stand by.
 func _whole_view() -> Dictionary:
 	if not _whole.is_empty(): return _whole
 	var facing := Basis.looking_at(-camera_from(), Vector3.UP)
 	var seen := Rect2()
 	var any := false
 	var spots: Array[Vector3] = []
+	var played: Array = dressing.get("space", {}).get("whole", {}).get(displayed_stage_id, [])
 	for island: Dictionary in _ground():
+		if not played.is_empty() and str(island.id) not in played: continue
 		var r: Array = island.rect_cm
 		for x: int in [r[0], r[2]]:
 			for z: int in [r[1], r[3]]: spots.append(Vector3(x, float(island.height_cm), z) / 100.0)
@@ -404,7 +413,7 @@ func present(state: Dictionary, immediate: bool = false) -> void:
 	for sight: RefCounted in _sights:
 		sight.present(bool(state.get("complete", false)), immediate)
 		if not immediate and state.get("events", []).any(func(event: Variant) -> bool: return str(event).begins_with("selector:")) and sight.has_method("flinch"): sight.flinch()
-	if far_sky != null: far_sky.win(bool(state.get("complete", false)))
+	if far_sky != null: far_sky.win(bool(state.get("complete", false)), immediate or reduced_motion)
 	for event: Variant in state.get("events", []):
 		if not str(event).begins_with("landed:"): continue
 		var on := str(state.players[str(event).get_slice(":", 1)].surface_id)
@@ -441,7 +450,9 @@ func ending_hides(names: Array) -> Array[Node3D]:
 
 func set_ending_quiet(quiet: bool) -> void:
 	super.set_ending_quiet(quiet)
-	if quiet: return
+	if quiet:
+		if far_sky != null: far_sky.send_off()
+		return
 	_landmark_leaves = false
 	if far_sky != null: far_sky.gone = 0.0
 
