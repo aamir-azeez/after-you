@@ -6,7 +6,7 @@ extends RefCounted
 ## plane's back, each sitting in a ring. Off it goes with the sock caught in the door, and one ring comes down round the goose.
 const MODEL := "res://assets/models/space/04/set.glb"
 const COLORS := {"yellow": "dfa83c", "orange": "ee8a45", "van": "7fa3b8", "mat": "8b8299", "steel": "cfd3dc", "case": "a87a55", "case_dark": "70503f", "sock": "f7ead2",
-	"plane": "d9cfc0", "plane_wing": "b9afb8", "red": "d8674f", "navy": "4b5a86", "cream": "fdeed2", "teal": "63b0a8", "iron": "6c6a7d", "dark": "4a4060", "lamp": "ffe3a0", "eye": "3b3330"}
+	"plane": "d9cfc0", "plane_wing": "b9afb8", "red": "d8674f", "navy": "4b5a86", "cream": "fdeed2", "teal": "63b0a8", "iron": "6c6a7d", "dark": "4a4060", "lamp": "ffe3a0", "eye": "3b3330", "rope": "c9a578", "gold": "e0aa45"}
 const YELLOW_CASE := {"case": "f2b93b", "case_dark": "b9762f", "sock": "f7ead2", "red": "d8674f", "navy": "4b5a86", "cream": "fdeed2", "steel": "cfd3dc", "dark": "4a4060"}
 const TEAL_RING := {"red": "63b0a8", "cream": "fdeed2"}
 const GOLD_RING := {"red": "e0aa45", "cream": "fdeed2"}
