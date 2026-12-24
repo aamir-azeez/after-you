@@ -487,8 +487,8 @@ const RECORD_SWITCH_HOME := "Home"
 const RECORD_SWITCH_MENUS := "Menus"
 const RECORD_PILL := "Playing: %s"
 ## A tap on a record whose music is not on the phone yet (services/file_downloads.gd).
-## Both lines wait for the owner's yes.
-const RECORD_DOWNLOADING := "Downloading this record. It plays when it's here."
+const RECORD_DOWNLOADING := "Downloading this record"
+const RECORD_DOWNLOAD_BACKGROUND := "Download in the background"
 const RECORD_DOWNLOAD_FAILED := "This record didn't download. Tap it to try again."
 ## The Full Journey levels' music (presentation/level_music_notice.gd).
 const LEVEL_MUSIC_ALL_DOWNLOADING := "Downloading level music"

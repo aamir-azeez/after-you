@@ -1,28 +1,37 @@
 extends Node
 ## What the player is told while a level's music is a download (services/level_music.gd):
-## that all of it is coming when Full Journey arrives, that a level's own is coming when
-## it opens without it, and one line when it does not come, with a button that tries
-## again. It lives under the download node, so it speaks on Home and inside a level.
-## Nothing shows while a turn is being played.
+## the loading-bar pop-up (presentation/download_toast.gd) over all of it when Full Journey
+## arrives, or over a level's own when it opens without it, and one line when it does not
+## come, with a button that tries again. It lives under the download node, so it speaks on
+## Home and inside a level. Nothing shows while a turn is being played.
 const LevelMusic = preload("res://services/level_music.gd")
 const FileDownloads = preload("res://services/file_downloads.gd")
 const Connectivity = preload("res://services/connectivity.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Toast = preload("res://presentation/toast.gd")
+const DownloadToast = preload("res://presentation/download_toast.gd")
 
 static var current: Node = null
 
 ## Main's pop-up while Main is up; a level screen gets this node's own.
 var toast: Toast
-## () -> the player has Full Journey.
+## () -> the player has Full Journey. Main's, so its answer is kept while a level is up.
 var access: Callable
+## () -> Reduce motion is on; kept the same way.
+var reduced: Callable
+## The loading bar, up before play and put away when a turn begins.
+var pop_up: DownloadToast
 
 var _own: Toast
 var _screen: WeakRef
 var _announced := false
+var _owned := false
+var _still := false
 var _failure_pending := false
 var _failure_told := false
+## Level tracks that have failed so far.
+var _failures := 0
 ## The tracks last asked for, for the button.
 var _last: Array[String] = []
 
@@ -34,6 +43,9 @@ static func attach(downloads: Node, host_toast: Toast, full_journey: Callable, s
 		downloads.add_child(notice)
 		downloads.failed.connect(notice._failed)
 		downloads.arrived.connect(notice._arrived)
+		notice.pop_up = DownloadToast.new()
+		notice.pop_up.theme = _font()
+		notice.add_child(notice.pop_up)
 		current = notice
 	notice.toast = host_toast
 	notice.access = full_journey
@@ -50,7 +62,8 @@ static func level_opened(place: String) -> void:
 
 ## Asked by the downloader's scan: Full Journey's tracks while the player has it, said once.
 func _full_journey() -> bool:
-	var owned: bool = access.is_valid() and bool(access.call())
+	if reduced.is_valid(): _still = bool(reduced.call())
+	var owned := _has_full_journey()
 	if not owned:
 		_announced = false
 	elif not _announced and not _in_turn():
@@ -59,6 +72,10 @@ func _full_journey() -> bool:
 		# Behind whatever is queued: a level on screen keeps its place in front.
 		if not tracks.is_empty(): _coming.call_deferred(PlayerCopy.LEVEL_MUSIC_ALL_DOWNLOADING, tracks, false)
 	return owned
+
+func _has_full_journey() -> bool:
+	if access.is_valid(): _owned = bool(access.call())
+	return _owned
 
 func _level_opened(place: String) -> void:
 	var tracks := LevelMusic.missing(LevelMusic.tracks(place))
@@ -71,15 +88,21 @@ func _level_opened(place: String) -> void:
 ## Asks for `tracks`, the first one first, and says so or says they cannot come.
 func _coming(line: String, tracks: Array[String], ahead: bool = true) -> void:
 	_last = tracks
+	var before := _failures
 	if get_parent().ask_all(tracks, ahead) == FileDownloads.State.OFFLINE: _failed(tracks[0])
-	elif not _in_turn(): _show_coming(line, tracks)
+	# A refusal can answer at once, before the bar is asked for.
+	elif _failures == before and not _in_turn(): _show_coming(line, tracks)
 
-func _show_coming(line: String, _tracks: Array[String]) -> void:
-	_popup().post(line, Toast.INFO_ICON)
+func _show_coming(line: String, tracks: Array[String]) -> void:
+	pop_up.reduced_motion = _still
+	pop_up.keep_clear = toast.keep_clear if is_instance_valid(toast) else Callable()
+	pop_up.follow_all(line, tracks, PlayerCopy.RECORD_DOWNLOAD_BACKGROUND, get_parent())
 
 func _failed(id: String) -> void:
-	if not LevelMusic.Files.FILES.has(id) or _failure_told: return
-	_failure_pending = true
+	if not LevelMusic.Files.FILES.has(id): return
+	_failures += 1
+	pop_up.close()
+	if not _failure_told: _failure_pending = true
 
 func _arrived(id: String) -> void:
 	if not LevelMusic.Files.FILES.has(id): return
@@ -88,7 +111,7 @@ func _arrived(id: String) -> void:
 
 func _retry() -> void:
 	_failure_told = false
-	var owned: bool = access.is_valid() and bool(access.call())
+	var owned := _has_full_journey()
 	var tracks: Array[String] = []
 	if owned: tracks = LevelMusic.full_journey_tracks()
 	if is_instance_valid(_screen_node()) and "chapter_key" in _screen_node():
@@ -106,6 +129,7 @@ func _process(_delta: float) -> void:
 
 func _playing(screen: Node) -> void:
 	_screen = weakref(screen)
+	if _in_turn(): pop_up.close()
 
 func _screen_node() -> Node:
 	return _screen.get_ref() if _screen != null else null
@@ -118,11 +142,16 @@ func _popup() -> Toast:
 	if is_instance_valid(toast): return toast
 	if not is_instance_valid(_own):
 		_own = Toast.new()
-		var font := FontVariation.new()
-		font.base_font = preload("res://assets/fonts/nunito.ttf")
-		font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600.0}
-		var theme := Theme.new()
-		theme.default_font = font
-		_own.theme = theme
+		_own.theme = _font()
+		# On a level it sits in the header row, clear of the turn's buttons.
+		_own.in_header = func() -> bool: return true
 		add_child(_own)
 	return _own
+
+static func _font() -> Theme:
+	var font := FontVariation.new()
+	font.base_font = preload("res://assets/fonts/nunito.ttf")
+	font.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 600.0}
+	var theme := Theme.new()
+	theme.default_font = font
+	return theme

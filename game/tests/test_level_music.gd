@@ -88,7 +88,8 @@ func _serve(id: String, part: String) -> int:
 	var how: String = says.get(id, "ok")
 	if how == "hold":
 		await release
-		how = "ok"
+		how = says.get(id, "ok")
+		if how == "hold": how = "ok"
 	if how == "away": return FileDownloads.Result.UNREACHED
 	if how == "gone": return FileDownloads.Result.BAD
 	var bytes := FileAccess.get_file_as_bytes(served.path_join(str(Files.FILES[id].file)))
@@ -116,7 +117,17 @@ func _node() -> Node:
 	node.base_url = "https://music.example.test"
 	node.transport = _serve
 	Notice.attach(node, null, func() -> bool: return owned, "")
+	_no_wait()
 	return node
+
+## The loading bar comes a frame later here, not a second.
+func _no_wait() -> void:
+	Notice.current.pop_up.wait = func() -> void: await process_frame
+
+## The line on the loading bar, "" when it is not up.
+func _bar() -> String:
+	var pop_up: Node = Notice.current.pop_up
+	return pop_up.label.text if pop_up.showing() else ""
 
 func _done(node: Node) -> void:
 	for i in 4:
@@ -157,6 +168,7 @@ func _ways_in() -> void:
 	var node: Node = FileDownloads.current
 	node.transport = _serve
 	await _frames()
+	_no_wait()
 	app.set_process(false)
 	app.config.entitlement_id = "full_journey_play"
 	var ways := [
@@ -180,8 +192,8 @@ func _ways_in() -> void:
 		if way[2].entitlements.full_journey_play.store == "PROMOTIONAL": app.purchases._review_payload = way[2].duplicate(true)
 		app._customer_info_changed(way[2])
 		await _frames()
-		_check(app._full_journey_access() and LevelMusic.full_journey_tracks().all(func(track: String) -> bool: return node.pending(track)) and asked.size() == 1, "%s starts every level's music, one at a time" % way[0])
-		_check(app.toast.text == PlayerCopy.LEVEL_MUSIC_ALL_DOWNLOADING or app.toast._queue.any(func(entry: Dictionary) -> bool: return entry.text == PlayerCopy.LEVEL_MUSIC_ALL_DOWNLOADING), "%s: the player is told" % way[0])
+		_check(app._full_journey_access() and LevelMusic.full_journey_tracks().all(func(track: String) -> bool: return node.coming(track)) and asked.size() == 1, "%s starts every level's music, one at a time" % way[0])
+		_check(_bar() == PlayerCopy.LEVEL_MUSIC_ALL_DOWNLOADING and Notice.current.pop_up._ids.size() == 12, "%s: the player is told, with one bar over all of it" % way[0])
 	await _forget(app, node)
 	PlatformSupport.override_platform = ""
 	app.queue_free()
@@ -229,10 +241,17 @@ func _guest() -> void:
 	says = {"rolling-home": "hold", "rolling-home-2": "hold"}
 	var probe := _soundscape("rolling-home@2")
 	await _frames()
-	_check(asked == ["rolling-home"] and node.pending("rolling-home-2") and not node.pending("conservatory"), "A friend's room or replay brings that level's two tracks only, the first first")
+	_check(asked == ["rolling-home"] and node.coming("rolling-home-2") and not node.coming("conservatory"), "A friend's room or replay brings that level's two tracks only, the first first")
 	_check(probe.music_path.is_empty() and probe.ambience.playing, "Until then the level is quiet of music, with its ambience")
-	_check(_toast() == PlayerCopy.LEVEL_MUSIC_DOWNLOADING, "The player is told this level's music is coming")
+	var pop_up: Node = Notice.current.pop_up
+	_check(_bar() == PlayerCopy.LEVEL_MUSIC_DOWNLOADING and pop_up._ids == ["rolling-home", "rolling-home-2"] and pop_up.button.text == PlayerCopy.RECORD_DOWNLOAD_BACKGROUND, "The player is told this level's music is coming")
+	says = {"rolling-home-2": "hold"}
 	release.emit()
+	_check(await _until(func() -> bool: return LevelMusic.ready("rolling-home") and node._active == "rolling-home-2") and pop_up.showing() and is_equal_approx(pop_up.progress(), 0.5), "The bar covers both tracks: half after one")
+	pop_up.button.pressed.emit()
+	_check(not pop_up.showing() and node.coming("rolling-home-2"), "Putting it away leaves the download going")
+	release.emit()
+	_check(await _until(func() -> bool: return LevelMusic.ready("rolling-home-2")), "And it lands")
 	_check(await _until(func() -> bool: return not probe.music_path.is_empty()) and probe.music_path == Soundscape.MUSIC_DIR + "rolling-home.ogg", "It starts by itself when it lands")
 	_check(probe._music_voice.volume_db < Soundscape.MUSIC_DB - 20.0 and probe._music_fade == Soundscape.MUSIC_FADE, "Fading in from silence")
 	await _done(node)
@@ -258,6 +277,7 @@ func _missing_and_failing() -> void:
 		var probe := _soundscape("long-way-home@3")
 		_check(await _until(func() -> bool: return _toast() == PlayerCopy.LEVEL_MUSIC_FAILED), how + ": one notice says it did not download")
 		_check(not LevelMusic.ready("long-way-home") and not FileAccess.file_exists(LevelMusic.path("long-way-home")) and probe.music_path.is_empty() and probe.music_voices.all(func(voice: AudioStreamPlayer) -> bool: return not voice.playing), how + ": refused, and the level stays silent")
+		_check(_bar().is_empty(), how + ": the bar is gone")
 		var toast: Node = Notice.current._own
 		toast.dismiss()
 		for i in 3:
@@ -321,7 +341,7 @@ func _connection_lost_halfway() -> void:
 			await process_frame
 		if peer != null: peer.disconnect_from_host()
 		_check(head.begins_with("GET /level-music/%s " % Files.FILES[id].file) and LevelMusic.ready(id) == not cut and not FileAccess.file_exists(LevelMusic.path(id) + FileDownloads.PART), "Lost halfway it keeps nothing; the next try finishes it" if cut else "Back again, it finishes")
-		if cut: _check(node.pending(id) and node._retry_in > 0.0, "It waits to be tried again")
+		if cut: _check(node.coming(id) and node._retry_in > 0.0, "It waits to be tried again")
 	server.stop()
 	await _done(node)
 
@@ -332,14 +352,18 @@ func _during_play() -> void:
 	node.busy = func() -> bool: return true
 	var screen := Screen.new()
 	root.add_child(screen)
+	node.want("low_tide")
+	says = {"conservatory": "hold", "conservatory-2": "gone"}
+	var probe := _soundscape("conservatory@2")
+	_check(await _until(func() -> bool: return _bar() == PlayerCopy.LEVEL_MUSIC_DOWNLOADING), "Before the turn the bar is up")
 	screen.running = true
 	Notice.playing(screen)
-	node.want("low_tide")
-	says = {"conservatory": "gone", "conservatory-2": "gone"}
-	var probe := _soundscape("conservatory@2")
+	_check(_bar().is_empty() and node.coming("conservatory-2"), "A turn beginning puts it away and the download goes on")
+	says.conservatory = "gone"
+	release.emit()
 	await _frames(8)
 	_check(asked == ["conservatory", "conservatory-2"], "During a turn the level's music is fetched and the record waits: %s" % [asked])
-	_check(_toast().is_empty(), "Nothing shows over a turn")
+	_check(_toast().is_empty() and _bar().is_empty(), "Nothing shows over a turn")
 	screen.running = false
 	_check(await _until(func() -> bool: return _toast() == PlayerCopy.LEVEL_MUSIC_FAILED), "It is said once the turn is over")
 	says = {}

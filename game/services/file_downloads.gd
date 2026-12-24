@@ -87,14 +87,14 @@ func register(id: String, route: String, bytes: int, sha256: String, path: Strin
 func knows(id: String) -> bool:
 	return _files.has(id)
 
-## Whether `id` is coming: queued or on its way.
-func pending(id: String) -> bool:
-	return id == _active or id in _queue
-
 ## On the phone, whole (its hash was checked as it landed).
 func has_file(id: String) -> bool:
 	var file := FileAccess.open(str(_files[id].path), FileAccess.READ) if _files.has(id) else null
 	return file != null and file.get_length() == int(_files[id].bytes)
+
+## Whether `id` is downloading or waiting its turn.
+func coming(id: String) -> bool:
+	return id == _active or id in _queue
 
 ## 0 to 1: how much of `id` is here.
 func progress(id: String) -> float:
@@ -246,7 +246,9 @@ func _transport(id: String, part: String) -> Result:
 	request.download_file = part
 	request.body_size_limit = int(row.bytes)
 	request.timeout = TIMEOUT_SECONDS
-	request.use_threads = true
+	# No thread: a threaded request blocks in its read, and stopping it (a turn, the
+	# screen going) would freeze the game until the server sent more.
+	request.use_threads = false
 	add_child(request)
 	var response: Array = []
 	if request.request(base_url + str(row.route)) == OK:

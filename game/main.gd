@@ -2383,7 +2383,7 @@ func _start_downloads() -> void:
 	_start_level_music.call_deferred(downloads)
 
 func _start_level_music(downloads: Node) -> void:
-	LevelMusicNotice.attach(downloads, toast, _full_journey_access)
+	LevelMusicNotice.attach(downloads, toast, _full_journey_access).reduced = func() -> bool: return bool(saves.data.settings.get("reduced_motion", false))
 	downloads.scan()
 
 func _download_arrived(id: String) -> void:
