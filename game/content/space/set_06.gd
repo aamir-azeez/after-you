@@ -22,14 +22,14 @@ const KINDS := {
 	"06_ropes_b": {"half": Vector3(3.6, 5.2, 1.9), "parts": ["rig_b"], "airy": true},
 	"06_ropes_c": {"half": Vector3(3.6, 5.2, 1.9), "parts": ["rig_c"], "airy": true},
 	# To climb.
-	"06_trunk": {"half": Vector3(0.46, 0.46, 0.9), "parts": ["trunk"], "solid": [[0, 0, 48, 90]]},
-	"06_trunk_tall": {"half": Vector3(0.46, 0.46, 1.8), "parts": ["trunk_tall"], "solid": [[0, 0, 48, 180]]},
+	"06_trunk": {"half": Vector3(0.46, 0.56, 0.9), "parts": ["trunk"], "solid": [[0, 0, 48, 90]]},
+	"06_trunk_tall": {"half": Vector3(0.46, 0.5, 1.8), "parts": ["trunk_tall"], "solid": [[0, 0, 48, 180]]},
 	# To walk by and see what happens.
-	"06_hats": {"half": Vector3(0.68, 0.22, 1.75), "solid": STAND, "parts": ["hat_stand", {"part": "hat_top", "at": [-0.36, 1.47, 0.12], "how": HAT}, {"part": "hat_crown", "at": [0, 1.47, 0.12], "how": HAT}, {"part": "hat_party", "at": [0.36, 1.47, 0.12], "how": HAT}]},
+	"06_hats": {"half": Vector3(0.76, 0.4, 1.85), "solid": STAND, "parts": ["hat_stand", {"part": "hat_top", "at": [-0.36, 1.47, 0.12], "how": HAT}, {"part": "hat_crown", "at": [0, 1.47, 0.12], "how": HAT}, {"part": "hat_party", "at": [0.36, 1.47, 0.12], "how": HAT}]},
 	"06_thunder": {"half": Vector3(0.68, 0.22, 1.67), "solid": [[-56, 0, 10, 160], [-28, 0, 8, 160], [0, 0, 8, 160], [28, 0, 8, 160], [56, 0, 10, 160]],
 		"parts": ["thunder_frame", {"part": "thunder_sheet", "at": [0, 1.62, 0], "how": {"move": "sway", "axis": "x", "angle": 0.09, "rate": 1.1, "near": 0.95, "again": 1.6}}]},
 	"06_trunk_open": {"half": Vector3(0.42, 0.55, 1.05), "solid": [[0, 6, 38, 50], [-24, -42, 11, 105], [0, -42, 11, 105], [24, -42, 11, 105]], "parts": ["trunk_open", {"part": "penguin", "at": [0, 0.22, 0], "how": {"move": "duck", "reach": 0.62, "near": 1.1, "again": 3.4}}]},
-	"06_penguin": {"half": Vector3(0.2, 0.22, 0.68), "solid": [], "parts": [{"part": "penguin", "how": {"move": "hop", "reach": 0.5, "near": 0.8, "again": 4.0}, "kids": {"WingR": {"part": "penguin_wing", "at": [0.19, 0.4, 0]}, "WingL": {"part": "penguin_wing", "at": [-0.19, 0.4, 0], "flip": true}}}]},
+	"06_penguin": {"half": Vector3(0.26, 0.26, 0.68), "solid": [], "parts": [{"part": "penguin", "how": {"move": "hop", "reach": 0.5, "near": 0.8, "again": 4.0}, "kids": {"WingR": {"part": "penguin_wing", "at": [0.19, 0.4, 0]}, "WingL": {"part": "penguin_wing", "at": [-0.19, 0.4, 0], "flip": true}}}]},
 	"06_mirror": {"half": Vector3(0.5, 0.25, 1.27), "parts": ["mirror", "mirror_bulbs"], "solid": [[-32, 6, 18, 57], [0, 6, 18, 57], [32, 6, 18, 57], [-32, -10, 9, 126], [0, -10, 9, 126], [32, -10, 9, 126]]},
 	# The house.
 	"06_curtain": {"half": Vector3(18.0, 0.3, 6.4), "parts": ["curtain", "curtain_leak"]},

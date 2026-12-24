@@ -138,7 +138,7 @@ static var DATA := Kit.dressing({
 	"space": {"builds": _house(), "drift": [], "rocks": [[-6.2, -1.4, 1.2, 1.5], [5.1, -1.9, 1.6, 1.8], [-14.6, 0.4, 0.8, 1.6], [15.8, 1.2, 0.4, 1.7]]},
 	"props": {"*": _climb(A, "loft", -340) + _climb(B, "gallery", -340) + _climb(C, "nook", -340) + _climb(B, "pit", 0) + _climb(C, "cellar", 0) + [
 		{"kind": "06_rail", "at": [-500, -354], "surface": "hall"}, {"kind": "06_rail", "at": [500, -354], "surface": "hall", "anchor": "wings"},
-		{"kind": "06_mirror", "at": [-1400, -655], "surface": "hall"}, {"kind": "06_hats", "at": [-700, -640], "surface": "hall"}, {"kind": "06_penguin", "at": [-560, -600], "surface": "hall"},
-		{"kind": "06_trunk_open", "at": [330, -640], "surface": "hall"}, {"kind": "06_thunder", "at": [680, -640], "surface": "hall"}, {"kind": "06_penguin", "at": [1370, -610], "surface": "hall"},
+		{"kind": "06_mirror", "at": [-1400, -655], "surface": "hall"}, {"kind": "06_hats", "at": [-700, -640], "surface": "hall"}, {"kind": "06_penguin", "at": [-560, -600], "surface": "hall", "solid": []},
+		{"kind": "06_trunk_open", "at": [330, -640], "surface": "hall"}, {"kind": "06_thunder", "at": [680, -640], "surface": "hall"}, {"kind": "06_penguin", "at": [1370, -610], "surface": "hall", "solid": []},
 		{"kind": "06_trunk_open", "at": [-350, 250], "surface": "pit"}, {"kind": "06_hats", "at": [1330, 255], "surface": "cellar"}]},
 })
