@@ -140,6 +140,8 @@ export const FLAG_VARS = Object.freeze({
   longWayHomeV4Chapter: "LONG_WAY_HOME_V4_CHAPTER_ENABLED",
   /** Internal balancing events (balance-events.ts): points written to the BALANCE Analytics Engine dataset, never read by the game. Off writes nothing. */
   balanceEvents: "BALANCE_EVENTS",
+  /** Creating Pip School rooms (pip-school@1), read through the CHAPTERS table in v2/chapters.ts. */
+  pipSchoolChapter: "PIP_SCHOOL_CHAPTER_ENABLED",
 } as const);
 
 /**

@@ -15,7 +15,8 @@ const TheFallsCatalog = preload("res://core/journey/the_falls_catalog.gd")
 const FogMarshCatalog = preload("res://core/journey/fog_marsh_catalog.gd")
 const TheWishingWellV2Catalog = preload("res://core/journey/the_wishing_well_v2_catalog.gd")
 const SleepingLighthouseV3Catalog = preload("res://core/journey/sleeping_lighthouse_v3_catalog.gd")
-const KEYS := ["long-way-home@3","long-way-home@4","turn-of-the-tide@3","conservatory@2","conservatory@3","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3"]
+const PipSchoolCatalog = preload("res://core/journey/pip_school_catalog.gd")
+const KEYS := ["long-way-home@3","long-way-home@4","turn-of-the-tide@3","conservatory@2","conservatory@3","first-steps@2","the-falls@1","fog-marsh@1","relay-isles@3","the-wishing-well@2","sleeping-lighthouse@3","pip-school@1"]
 
 ## Every chapter's definition as it plays: its catalog's, with the hand
 ## controls made solid (core/solid_footprint.gd with_hands, the one rule).
@@ -35,6 +36,7 @@ static func _authored(key: String) -> Dictionary:
 		"fog-marsh@1": return FogMarshCatalog.definition()
 		"the-wishing-well@2": return TheWishingWellV2Catalog.definition()
 		"sleeping-lighthouse@3": return SleepingLighthouseV3Catalog.definition()
+		"pip-school", "pip-school@1": return PipSchoolCatalog.definition()
 	return {}
 
 ## A definition is checked against its own id@version.
