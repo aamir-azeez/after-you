@@ -16,6 +16,7 @@ import type { Duel, DuelView } from "../src/duels/model";
 import { PUBLIC_DUELS_HEADER } from "../src/public-policy";
 import { PROOF_WAIT_MS, RETRY_PENALTY_TICKS } from "../src/duels/rules";
 import { POLLEN_CLIENT, configJson, openCostly } from "./config";
+import { playerXp } from "../src/player-stats";
 import { madePublicDuel } from "./public-duel";
 import { JOIN_VERSIONS, RELAY_FLAG, RELAY_KEY, nest, unassistedRelay, type Json, type RelayStage } from "./relay-chain";
 
@@ -211,6 +212,34 @@ describe("duels on an open turns chapter", () => {
     const seen = (await ok<{ duel: DuelView }>(call(`/v1/duels/${RELAY}/${duel.duel_id}`, "GET", b1))).duel;
     expect(seen.status).toBe("decided");
     expect(await boardDuel(duel.duel_id)).toMatchObject({ status: "decided", result: { winner: held.sides[0]!.room!.room_id === b.room.room_id ? 0 : 1, reason: "failed_check" } });
+  }, 120_000);
+
+  it("give the losing pair its played XP at its lobby, and keep a result first paid after its week for that one read", async () => {
+    const stats = { ...ON, CONFIG: configJson({ features: [...FEATURES, "PLAYER_STATS", "PLAYER_LEVELS"] }) };
+    const xp = (account: Account) => runInDurableObject(env.PLAYERS.getByName(account.player_id), async (instance, ctx) => {
+      Reflect.get(instance, "env").CONFIG = stats.CONFIG;
+      return playerXp(ctx.storage).xp;
+    });
+    const lobby = async (account: Account) => (await ok<{ duels: DuelView[] }>(call("/v1/duels", "GET", account, undefined, stats))).duels.map(view => view.duel_id);
+    const { a1, a2, b1, b2 } = await pairs();
+    const duel = (await ok<{ duel: DuelView }>(call("/v1/duels/challenge", "POST", a1, { schema_version: 1, idempotency_key: crypto.randomUUID(), friend: b1.player_id, board: RELAY }))).duel;
+    await ok(call(`/v1/duels/${RELAY}/${duel.duel_id}/accept`, "POST", b1, { schema_version: 1 }));
+    const a = await play(a1, a2, duel), b = await play(b1, b2, duel, [3]);
+    await a.post(); await b.post();
+    await checkRuns([(await a.side()).entry_id!, (await b.side()).entry_id!]);
+    expect((await boardDuel(duel.duel_id)).result).toMatchObject({ winner: 0, reason: "faster" });
+    const before = await xp(b1);
+    for (let read = 0; read < 2; read++) expect(await lobby(b1)).toContain(duel.duel_id);
+    expect(await xp(b1)).toBe(before + 25);
+    // The partner stayed away past the week: the first read still shows the result, the next drops it.
+    const partnerBefore = await xp(b2);
+    await runInDurableObject(env.LEADERBOARD_BOARDS.getByName(RELAY), async (_, ctx) => {
+      ctx.storage.sql.exec("UPDATE duels SET data=json_set(data,'$.result.decided_ms',?) WHERE duel_id=?", Date.now() - 8 * 86_400_000, duel.duel_id);
+    });
+    expect(await lobby(b2)).toContain(duel.duel_id);
+    expect(await xp(b2)).toBe(partnerBefore + 25);
+    expect(await lobby(b2)).not.toContain(duel.duel_id);
+    expect(await xp(b2)).toBe(partnerBefore + 25);
   }, 120_000);
 
   it("time a public duel per stage, and decide it once both runs are checked", async () => {

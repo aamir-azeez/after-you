@@ -369,10 +369,11 @@ export function creditClear(storage: DurableObjectStorage, claim: ClearClaim, no
  * A solo first clear the app claims. A paid chapter needs Full Journey (the stored end; no provider
  * call), and a subscriber's room of one gets one subscriber's boost. Hard is never paid solo.
  */
-export function creditSoloClear(storage: DurableObjectStorage, levelId: string, premium: boolean, now: number, active: () => boolean, rates: Rates = RATES): Outcome<PollenReceipt> {
+export function creditSoloClear(storage: DurableObjectStorage, levelId: string, premium: boolean, now: number, active: () => boolean, rates: Rates = RATES, open = false): Outcome<PollenReceipt> {
   if (!active()) return fail(404, "identity_absent");
   const subscriber = fullJourneyUntil(storage) > now;
-  if (premium && !subscriber) return fail(403, "full_journey_required");
+  // `open`: the player may play this paid level without a subscription (opened with Fruits, a gift or a tester).
+  if (premium && !subscriber && !open) return fail(403, "full_journey_required");
   // A solo clear completes no achievement (they are all for playing together), so it gets no Fruit hooks.
   return creditClear(storage, { level_id: levelId, hard: false, boost_percent: boostPercent(Number(subscriber), rates) }, now, active, rates);
 }
