@@ -51,6 +51,9 @@ func _init(chapter_key: String, room: String, host_id: String, guest_id: String)
 	checkpoint = Registry.initial_checkpoint(chapter_key)
 
 ## The coordinator's transport for `player`.
+## The next turn is taken and its reply never arrives.
+var lose_reply := false
+
 func transport(request: Dictionary) -> Dictionary:
 	requests.append(request.duplicate(true))
 	var player := str(request.owner_player_id)
@@ -58,7 +61,13 @@ func transport(request: Dictionary) -> Dictionary:
 	var base := "/v2/rooms/" + room_id
 	var result: Dictionary
 	if path == base and request.method == HTTPClient.METHOD_GET: result = _read(player, request.get("headers", PackedStringArray()))
-	elif path == base + "/turns": result = _turn(player, request.body)
+	elif path == base + "/turns":
+		result = _turn(player, request.body)
+		if lose_reply: result = _fail(0, "connection_interrupted")
+		lose_reply = false
+	elif path.begins_with(base + "/operations/"):
+		var key := path.get_file()
+		result = _ok({"receipt": receipts[key], "room": view(player)}) if receipts.has(key) else _fail(404, "operation_not_found")
 	elif path.begins_with(base + "/pairs/"): result = _pair(path.get_file())
 	elif path == base + "/turn-copies/want": result = _want(player, request.body)
 	elif path == base + "/turn-copies": result = _send_back(player, request.body)
