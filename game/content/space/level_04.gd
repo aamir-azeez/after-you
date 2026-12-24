@@ -113,6 +113,13 @@ const ROUTE := {
 	]},
 }
 
+## Both down on the low dock with the train gone back: its own board calls it.
+const STUCK := {"the-mail": {"from": {"players": {"p0": [4300, 150, "low-quay"], "p1": [4500, 60, "low-quay"]}}, "out": "ring-post", "turns": [
+	[["walk", [4262, 285]], ["wait", 60]],
+	[["until_deck", "flat", 4225], ["wait", 10], ["walk", [4600, 0]], ["jump", [4560, -120], "van-ring"], ["jump", [4680, -120], "coach-ring"], ["jump", [4700, -300], "ring-post"], ["walk", [5210, -260]], ["wait", 20]],
+	[["before_end", 0], ["walk", [4262, 190]], ["walk", [4600, 0]], ["jump", [4560, -120], "van-ring"], ["jump", [4680, -120], "coach-ring"], ["jump", [4700, -300], "ring-post"], ["wait", 10]],
+]}}
+
 ## What stands on each floor: a stage dresses only the floors it has.
 const ON_PLATFORM := [
 	# The check-in floor: cases nobody has come for, and the board that says so.

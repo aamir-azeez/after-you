@@ -131,12 +131,20 @@ func _throws(level: Dictionary, stage: Dictionary, stage_id: String, checkpoint:
 		if str(thrown.id) in Space._own(_key, "FRIEND", []): _check(ran < 0 or ran - int(mark.radius_cm) / 8 >= flight + CLEAR, "%s can't be caught by whoever threw it" % thrown.id)
 		else: _check(ran >= 0 and ran + SLACK <= flight, "%s can be caught by whoever threw it" % thrown.id)
 
-## A level's STUCK plan: from the stage's start into the corner it names, and out again.
+## A level's STUCK plan: into the corner it names, played from the stage's start or put there ("from"), and out again.
 func _stuck(key: String, stage_id: String, begin: Dictionary) -> void:
 	var plan: Dictionary = Space._own(key, "STUCK", {})[stage_id]
+	var from: Dictionary = plan.get("from", {})
+	var level: Dictionary = Registry.definition(key).duplicate(true)
+	var put := func(at: Array) -> Dictionary: return {"x": at[0], "z": at[1], "height": int((level.islands + level.bridges).filter(func(top: Dictionary) -> bool: return str(top.id) == at[2])[0].height_cm), "surface_id": at[2]}
+	begin = begin.duplicate(true)
+	for slot: String in from.get("players", {}): begin.players[slot] = put.call(from.players[slot])
+	for item: String in from.get("items", {}):
+		begin.mechanisms.items[item] = put.call(from.items[item]).merged({"holder": "", "spot": ""})
+		for stage: Dictionary in level.stages: stage.get("item_starts", {}).erase(item)
 	var turns: Array = []
 	for list: Array in plan.turns:
-		var play: RefCounted = Play.turn(key, stage_id, turns, begin.duplicate(true))
+		var play: RefCounted = Play.turn(key, stage_id, turns, begin.duplicate(true), {}, level)
 		var problem: String = Play.steps(play.sim, list)
 		# A turn after the first is handed back once its memory is over (tests/chapter_witness.gd).
 		if not turns.is_empty():
@@ -149,7 +157,7 @@ func _stuck(key: String, stage_id: String, begin: Dictionary) -> void:
 		if not problem.is_empty() or not handed: return
 		turns.append(play.sim.export_recording())
 		var on: Array = play.sim.snapshot().players.values().map(func(player: Dictionary) -> String: return str(player.surface_id))
-		if turns.size() == int(plan.at): _check(on.all(func(id: String) -> bool: return id == str(plan.on)), "%s reaches the corner, both on %s: %s" % [stage_id, plan.on, on])
+		if turns.size() == int(plan.get("at", 0)): _check(on.all(func(id: String) -> bool: return id == str(plan.on)), "%s reaches the corner, both on %s: %s" % [stage_id, plan.on, on])
 		if turns.size() == plan.turns.size(): _check(on.all(func(id: String) -> bool: return id == str(plan.out)), "%s gets back out, both on %s: %s" % [stage_id, plan.out, on])
 
 func _replays(level: Dictionary, stage_id: String, begin: Dictionary, made: Array) -> void:

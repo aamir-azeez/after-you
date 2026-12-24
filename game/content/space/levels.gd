@@ -12,6 +12,8 @@ extends RefCounted
 ##   const ALSO := {stage id: [{"name", "turns"}]}  (optional) other ways through, checked like ROUTE
 ##   const BOOSTS := {floor id: why}    (optional) floors a pip is meant to reach off its friend's head
 ##   const CLIMBS := {floor id: why}    (optional) floors one pip is meant to get up to with no help
+##   const STUCK := {stage id: {"out", "turns"} and "from" or "at", "on"}  (optional) a corner two pips can get into, and the way out,
+##                                      played: "from" {"players", "items": {id: [x, z, floor]}} puts them in it, else they play into it by turn "at"
 ##   const RESTS := [throw ids]        (optional) throws that wait where they land, so nobody has to catch them
 ##   const ENDING                       (optional) its last scene (services/ending_scene.gd): the data itself, or the name of
 ##                                      a file under content/endings

@@ -96,6 +96,18 @@ const ROUTE := {
 	]},
 }
 
+## Both in the blue wheel's lowest cabin with nobody left to wind, and the roller left on the perch.
+const STUCK := {
+	"second-coat": {"from": {"players": {"p0": [1740, -50, "blue-0-0"], "p1": [1780, 50, "blue-0-0"]}}, "out": "pier", "turns": [
+		[["walk", [1695, 0]], ["jump", [1300, 200], "raft"], ["walk", [1300, 380]], ["jump", [1230, 385], "09_crate"], ["jump", [1140, 380], "pier"], ["walk", [1000, 300]], ["wait", 10]],
+		[["before_end", 0], ["walk", [1695, 0]], ["jump", [1300, 200], "raft"], ["walk", [1300, 380]], ["jump", [1230, 385], "09_crate"], ["jump", [1140, 380], "pier"], ["wait", 10]],
+	]},
+	"top-coat": {"from": {"players": {"p0": [2350, -150, "plaza"], "p1": [2450, -150, "plaza"]}, "items": {"roller": [2360, -480, "perch"]}}, "out": "plaza", "turns": [
+		[["walk", [2350, -200]], ["jump", [2360, -420], "perch"], ["walk", [2360, -453]], ["tap"], ["until_held"], ["walk", [2350, -200]], ["until_held"], ["wait", 10]],
+		[["walk", [2450, -50]], ["wait", 10]],
+	]},
+}
+
 ## The silo (x, its roof's edge, z in m), the bands it already has as [m under the roof, how wide], and this stage's.
 const FIRST := [13.4, 2.1]
 const SECOND := [9.7, 2.1]

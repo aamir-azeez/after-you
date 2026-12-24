@@ -129,6 +129,19 @@ const ROUTE := {
 	]},
 }
 
+## The jar left on the roof and both down on the landing: its weight holds the basket half way, a head's step up.
+const STUCK := {"throw-first": {"from": {"players": {"p0": [1450, 60, "landing"], "p1": [1600, 60, "landing"]}, "items": {"lantern": [2300, -100, "roof"]}}, "out": "roof", "turns": [
+	[["walk", [1690, 60]], ["wait", 30]],
+	[["wait", 45], ["walk", [1600, 60]], ["jump", [1690, 60], "on:p1"], ["jump", [1785, 10], "tall-half"], ["wait", 10]],
+	# In the pan, which lifts it the rest of the way.
+	[["before_end", 0], ["walk", [1250, 60]], ["jump", [1110, 100], "balcony"], ["walk", [1050, 170]], ["wait", 150]],
+	# With the jar in its hands the basket goes down for the one below.
+	[["until_height", 545], ["walk", [1940, -20]], ["walk", [2275, -80]], ["tap"], ["until_held"], ["wait", 20]],
+	[["before_end", 0], ["walk", [1110, 100]], ["walk", [1250, 60]], ["walk", [1690, 20]], ["wait", 120], ["walk", [1785, 10]], ["wait", 10]],
+	[["before_end", 0], ["tap"], ["walk", [2020, 30]], ["wait", 150]],
+	[["until_height", 545], ["walk", [1940, -20]], ["wait", 20]],
+]}}
+
 const PILE_MODEL := "res://assets/models/space/02/pile.glb"
 
 const SHELL := {"shell": "3f9468", "shell_dark": "2c6b57", "shell_light": "b5d68c", "belt": "d0503f", "brass": "e3b04f", "puff": "ffffff", "ink": "3b3330"}
