@@ -493,6 +493,8 @@ const RECORD_PILL := "Playing: %s"
 const RECORD_DOWNLOADING := "Downloading this record"
 const RECORD_DOWNLOAD_BACKGROUND := "Download in the background"
 const RECORD_DOWNLOAD_FAILED := "This record didn't download. Tap it to try again."
+## Music that is not on the phone (presentation/kit/download_music_button.gd).
+const DOWNLOAD_MUSIC := "Download music"
 ## The Full Journey levels' music (presentation/level_music_notice.gd).
 const LEVEL_MUSIC_ALL_DOWNLOADING := "Downloading level music"
 const LEVEL_MUSIC_DOWNLOADING := "Downloading this level's music"
