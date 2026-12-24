@@ -32,10 +32,17 @@ func open(owner: String, room_id: String) -> void:
 func begin(turns: Array, index: int, opening: bool) -> void:
 	_due = {}
 	if _kept.is_empty(): return
+	for part: Array in stretch_turns(turns, index): _add(turns[part[0]], part[1], opening and part[0] == 0)
+
+## The turns whose moments the stretch watching turn `index` shows, each as [its
+## index, the tick of its own clock the stretch starts at]. The viewer's
+## end-of-turn reactions go by it too.
+static func stretch_turns(turns: Array, index: int) -> Array:
 	var watched: Dictionary = turns[index]
-	_add(watched, 0, opening and index == 0)
-	# A turn played whole over the one before (before carry-over turns) already showed that one's lines.
-	if index == 1 or OpenTurnStore.carried(watched): _add(turns[index - 1], int(watched.get(OpenTurns.HANDOFF_TICK, 0)), opening and index == 1)
+	var parts: Array = [[index, 0]]
+	# A turn played whole over the one before (before carry-over turns) already showed that one's moments.
+	if index == 1 or OpenTurnStore.carried(watched): parts.append([index - 1, int(watched.get(OpenTurns.HANDOFF_TICK, 0))])
+	return parts
 
 func _add(turn: Dictionary, from: int, first: bool) -> void:
 	var last := maxi(0, int(turn.get("duration_ticks", 0)) - 1)

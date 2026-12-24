@@ -31,12 +31,15 @@ const COMPLETION_DURATION := 3.0
 const RunReactionPlayer = preload("res://presentation/run_reaction_player.gd")
 const RunReactionStore = preload("res://services/run_reaction_store.gd")
 const ReplayChat = preload("res://presentation/replay_chat.gd")
+const EndReactionScreen = preload("res://presentation/end_reaction_screen.gd")
 ## The wait at the end of the watched second turn: the doze and the ring.
 var memory_wait := MemoryWait.new()
 ## Both turns' reactions made during the run (presentation/run_reaction_player.gd).
 var run_player := RunReactionPlayer.new()
 ## Quick lines, and this room's typed ones kept on this phone (presentation/replay_chat.gd).
 var replay_chat := ReplayChat.new()
+## This stretch's turns whose end-of-turn reaction is to pop, by the tick it pops on.
+var _ends: Dictionary = {}
 var entry: Dictionary = {}
 var sequence: Array = []
 var _part_index := 0
@@ -58,6 +61,9 @@ var context_factory: RefCounted
 ## name no room or player, so they are checked by replay alone, and the view
 ## offers no photos, no Report or block and no badges. Back leaves to the board.
 var leaderboard_chapter := ""
+## That run's reactions (services/leaderboard_replay.gd reactions); what this
+## phone keeps stands in for any it lacks.
+var board_reactions: Dictionary = {}
 ## This mode's words (_words_for), chosen once in _ready.
 var _words: Dictionary = {}
 var controls: CanvasLayer
@@ -351,15 +357,43 @@ func _start_part() -> void:
 	# Both turns' reactions made during the run, at their ticks (a chapter's recordings name their spirit).
 	run_player.begin()
 	var tracks := RunReactionStore.new()
-	run_player.play(watched, tracks.track(str(watched.get("recording_hash", ""))))
+	run_player.play(watched, _track(tracks, watched))
 	# Carry-over turns: the friend's turn goes on from where this one took it over.
-	run_player.play(memory, tracks.track(str(memory.get("recording_hash", ""))), "", int(watched.get(OpenTurns.HANDOFF_TICK, 0)))
+	run_player.play(memory, _track(tracks, memory), "", int(watched.get(OpenTurns.HANDOFF_TICK, 0)))
+	_plan_ends(turns, index, stretches)
 	if _stretch == 0: replay_chat.clear()
 	replay_chat.begin(turns, index, int(pair.stage_index) == 0 and int(pair.get("branch", 0)) == 0)
 	cursor = 0
 	_tick_time = 0.0
 	memory_wait.show(sim.snapshot(), true)
 	_resume()
+
+## A turn's reactions made during the run.
+func _track(kept: RunReactionStore, turn: Dictionary) -> Array:
+	var recording_hash := str(turn.get("recording_hash", ""))
+	var sent: Array = Typed.as_dict(board_reactions.get("tracks")).get(recording_hash, [])
+	return sent if not sent.is_empty() else kept.track(recording_hash)
+
+## Each turn's end-of-turn reaction pops where that turn ends on this stretch's
+## clock, or at the stretch's end when the stage finished before it did.
+func _plan_ends(turns: Array, index: int, stretches: Array) -> void:
+	_ends = {}
+	for part: Array in ReplayChat.stretch_turns(turns, index):
+		var turn: Dictionary = turns[part[0]]
+		var at := int(turn.get("duration_ticks", 0)) - int(part[1])
+		if at <= 0: continue
+		# The watched turn taken over before its end goes on in the next stretch.
+		if part[0] == index and at > _end and _stretch + 1 < stretches.size() and OpenTurnStore.carried(turns[int(stretches[_stretch + 1].turn)]): continue
+		at = mini(at, _end)
+		if not _ends.has(at): _ends[at] = []
+		_ends[at].append(turn)
+
+## The reactions of the turns ending on `tick`, as a chapter screen's replay pops
+## them; how long to hold so they are seen, 0 for none.
+func _pop_ends(tick: int) -> float:
+	if not _ends.has(tick): return 0.0
+	return EndReactionScreen.pop_replay({"available": true, "world": world, "hud": controls.hud, "settings": settings, "soundscape": soundscape,
+		"chapter_key": entry.room.chapter_key, "definition": Registry.definition(entry.room.chapter_key), "faces": board_reactions.get("faces", {})}, _ends[tick])
 
 ## What a stage plays, in order: carry-over turns straight through their
 ## shared timeline (OpenTurnStore.timeline); before them each later turn whole
@@ -424,7 +458,10 @@ func _advance(_input: Dictionary) -> void:
 	memory_wait.step(snapshot, _cues(snapshot), false)
 	run_player.step(int(snapshot.get("tick", cursor)))
 	# Skip to end passes the lines by, rather than popping each in one frame.
-	if not memory_wait.skipping: replay_chat.note(snapshot)
+	if not memory_wait.skipping:
+		replay_chat.note(snapshot)
+		# Ends on the stretch's last tick wait for _finished, which holds on them.
+		if cursor < _end: _pop_ends(cursor)
 	_update_hud(snapshot)
 
 func _replaying_now() -> bool:
@@ -474,9 +511,16 @@ func _start_part_skipping() -> void:
 
 func _finished() -> void:
 	running = false
+	# Skip to end passes the stretches by, but the run's last reactions still show.
+	var last := _part_index + 1 >= sequence.size() and _stretch + 1 >= _stretches(OpenTurns.pair_turns(entry.pair)).size()
+	var hold := _pop_ends(_end) if last or not memory_wait.skipping else 0.0
 	if sim.snapshot().get("complete", false):
 		mode = "bloom"
 		completion_remaining = COMPLETION_DURATION
+	elif hold > 0.0:
+		# Held still on the bubbles, as a bloom is (pause and resume alike).
+		mode = "bloom"
+		completion_remaining = hold
 	else:
 		_show_finished()
 
