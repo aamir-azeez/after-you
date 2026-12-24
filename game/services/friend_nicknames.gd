@@ -19,6 +19,11 @@ func nickname(server: String, owner: String, friend: String) -> String:
 			return str(entry.nickname)
 	return ""
 
+## Who this device calls `name` by nickname: {server, owner, friend} of each, so a screen that only has the shown
+## words can find the friend behind them.
+func friends_called(name: String) -> Array:
+	return _entries.filter(func(entry: Dictionary) -> bool: return str(entry.nickname).to_lower() == name.strip_edges().to_lower())
+
 ## What a friend is called when this player has given them no nickname. Players
 ## never see a raw player id as a name.
 const FALLBACK := "a friend"

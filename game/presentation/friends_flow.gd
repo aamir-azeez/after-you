@@ -439,7 +439,7 @@ func can_report_seat(seat_report: Dictionary) -> bool:
 func _report_friend(page: CanvasLayer, friend: String, seat_report: Dictionary = {}) -> void:
 	if is_instance_valid(_safety_page) and not _safety_page.is_queued_for_deletion(): return
 	if not is_instance_valid(page) or not page.is_inside_tree() or host.application_backgrounded: return
-	var target := {"name": page.shown_name(), "client": Safety.new(host.api, host._relay_identity)}
+	var target := {"name": page.shown_name(), "hide": page.given_name(), "client": Safety.new(host.api, host._relay_identity)}
 	if seat_report.is_empty(): target["friend"] = friend
 	else: target["seat"] = seat_report
 	_safety_page = ReportPopup.open(page, target, func(line: String) -> void:

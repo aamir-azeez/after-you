@@ -15,6 +15,7 @@ const ProfileClient = preload("res://services/profile_client.gd")
 const Registry = preload("res://services/chapter_registry.gd")
 const DisplayNames = preload("res://services/display_names.gd")
 const FriendNicknames = preload("res://services/friend_nicknames.gd")
+const HiddenNames = preload("res://services/hidden_names.gd")
 const OWNER := "HHHHHHHHHHHHHHHHHHHHHH"
 const PEER := "GGGGGGGGGGGGGGGGGGGGGG"
 
@@ -203,6 +204,7 @@ func _run() -> void:
 	_check(posts[-1].room_family == "duel" and posts[-1].duel.seat == 1 and not str(posts[-1]).contains(PEER) and toasts[-1] == PlayerCopy.SAFETY_SCREEN_258F2B933FD3, "The seat goes as a duel report with no player id, and it says received")
 	await _overview()
 	await _entry_points()
+	await _nicknamed()
 	await _identity_everywhere()
 	print("Friend report ui: %d checks, %d failures" % [checks, failures])
 	quit(1 if failures else 0)
@@ -265,6 +267,50 @@ func _overview() -> void:
 	_check(posts.has({"blocked": PEER}) and not is_instance_valid(page) and host.notification_flow.lines.has(PlayerCopy.PROFILE_BLOCKED), "Block sends, the overview closes and says so")
 	host.queue_free()
 	await process_frame
+
+## A bad name report on a friend this player nicknamed hides the name the friend goes by, never the nickname: from
+## their overview, and from a screen that only has the words on it (a room, a replay, a typed message).
+func _nicknamed() -> void:
+	HiddenNames.reset("user://friend-report-ui-hidden-" + str(Time.get_ticks_usec()) + ".json")
+	var session: RefCounted = load("res://services/relay_online_session.gd").new(null, func() -> Dictionary: return {}, RefCounted.new())
+	session.capabilities = {"profiles_version": 1.0, "friend_report_version": 1.0}
+	var host := IdentityHost.new(session)
+	host.api = Api.new()
+	host.api.answer = _transport
+	root.add_child(host)
+	host.add_child(host.api)
+	host.add_child(host.notification_flow)
+	var flow := FriendsFlow.new(host)
+	host.add_child(flow)
+	flow.screen = FriendsStub.new()
+	host.add_child(flow.screen)
+	var row := {"player_id": PEER, "request_id": "RRRRRRRRRRRRRRRRRRRRRR", "status": "accepted", "username": null}
+	host.list.rows = [row]
+	(host.friend_nicknames as RealNicknames).real.set_nickname(host.api.base_url, OWNER, PEER, "Sunny")
+	flow.open_profile(PEER, false, row)
+	var page: CanvasLayer = flow._profile_page
+	for _i in 120:
+		if page.state() == "ready": break
+		await process_frame
+	(page.find_child("ProfileReport", true, false) as Button).pressed.emit()
+	var popup: CanvasLayer = flow._safety_page
+	await _settle(popup)
+	_check(_text(popup).contains("Report Sunny?"), "The pop-up names them as this phone does")
+	await _send(popup, "bad_name")
+	_check(HiddenNames.has("Pebble") and not HiddenNames.has("Sunny"), "Their own name is hidden, not the nickname")
+	page.close()
+	host.queue_free()
+	await process_frame
+	# Only the words on screen: the friend behind the nickname is found on this phone.
+	HiddenNames.clear()
+	var saved := FriendNicknames.new()
+	saved.set_nickname("https://example.test", OWNER, PEER, "Sunny")
+	DisplayNames.shared().take_friends_page("https://example.test", OWNER, {"display_name": null, "friends": [{"player_id": PEER, "display_name": "Pebble"}]})
+	await ReportPopup._deliver({"name": "Sunny", "send": func(_reason: String) -> bool: return true}, "bad_name", Callable())
+	_check(HiddenNames.has("Pebble") and not HiddenNames.has("Sunny"), "A report by the words on screen hides their own name too")
+	saved.clear_owner(OWNER)
+	HiddenNames.clear()
+	HiddenNames.reset()
 
 ## Report from every place the overview opens (Friends, a duel result or room hub through show_profile_over, a stranger
 ## by seat): the reasons page is visible, in the overview's parent and above its layer (so it owns the taps, not the
