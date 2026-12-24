@@ -155,8 +155,8 @@ static func _tent(model: String, size: float, at: Array, haze: float) -> Diction
 static var DATA := Kit.dressing({
 	"look": "golden_sun", "goal": "05_pole_tips", "fireflies": 0,
 	"ground": {"*": "moon_moss", "shoulder": "cheese_rock", "far-side": "cheese_rock", "neck": "moon_dust", "lane": "moon_dust", "head": "moon_dock"},
-	"far": {"leave_out": ["far_kite"], "landmark": {"kind": "05_tent_heap", "at": [-0.3, 0.12], "size": 0.4, "haze": 0.3, "stages": {
-		"the-dance": _tent("05_tent_half", 0.5, [-0.3, 0.12], 0.22), "change-sides": _tent("05_tent_half", 0.6, [-0.3, 0.12], 0.15), "the-pearl": _tent("05_tent", 0.7, [-0.3, 0.12], 0.1)}}},
+	"far": {"leave_out": ["far_kite"], "landmark": {"kind": "05_tent_heap", "at": [-0.32, 0.2], "size": 0.09, "haze": 0.35, "stages": {
+		"the-dance": _tent("05_tent_half", 0.1, [-0.32, 0.2], 0.28), "change-sides": _tent("05_tent_half", 0.12, [-0.32, 0.2], 0.2), "the-pearl": _tent("05_tent", 0.14, [-0.32, 0.18], 0.12)}}},
 	"space": {
 		# The street of tent beside each climb: two lengths of it go up for good at every finish.
 		"sights": {

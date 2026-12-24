@@ -60,8 +60,8 @@ func _make(spec: Dictionary, parent: Node3D) -> void:
 	var lengths := int(spec.get("lengths", 3))
 	_counts = [int(spec.get("up", 0)), int(spec.get("after", {}).get("up", spec.get("up", 0)))]
 	for index in range(lengths):
-		_ball(GROUND, _place(index) + Vector3(0, -0.42, 0), Vector3(4.4, 0.46, 2.3))
-		_ball(ROCK, _place(index) + Vector3(0, -0.62, 0), Vector3(3.9, 1.5, 1.9))
+		_ball(GROUND, _place(index) + Vector3(0, -0.5, 0), Vector3(4.6, 0.52, 2.7))
+		_ball(ROCK, _place(index) + Vector3(0, -1.75, 0), Vector3(3.9, 1.55, 1.9))
 		_heaps.append(_length("05_tent_heap", index))
 		_tents.append(_length("05_tent" if index == (0 if _long < 0.0 else lengths - 1) else "05_tent_length", index))
 	if bool(spec.get("sheep", true)) and _counts[0] < lengths:
