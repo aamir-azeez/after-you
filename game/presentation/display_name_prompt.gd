@@ -337,6 +337,8 @@ func _box(node_name: String, words: String, longest: int) -> LineEdit:
 	made.add_theme_color_override("caret_color", ThemeRules.CREAM)
 	made.add_theme_color_override("font_placeholder_color", Color("7f9a92"))
 	made.add_theme_font_size_override("font_size", 22)
+	# Each caller gives its own title and counter with a second attach.
+	KeyboardLift.attach(made)
 	return made
 
 # --- The names page -----------------------------------------------------------
