@@ -6,6 +6,7 @@ extends RefCounted
 const Models = preload("res://presentation/kit/models.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Lively = preload("res://presentation/kit/lively.gd")
+const PaperArt = preload("res://presentation/kit/paper_art.gd")
 const SessionRelease = preload("res://presentation/kit/session_release.gd")
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Sets = preload("res://content/space/sets.gd")
@@ -104,20 +105,24 @@ static func _line(root: Node3D, made: Dictionary, from: Vector2, to: Vector2, co
 
 static func _part(model: String, root: Node3D, entry: Dictionary, colors: Dictionary, s: float, salt: float, own_node := false) -> Node3D:
 	var how: Dictionary = entry.get("how", {})
+	if entry.has("paper"): return _placed(PaperArt.build(str(entry.paper), colors.get("paper", Color("e8705c")), entry.has("across"), root), entry, how, s, salt)
 	# A part that moves is one painted mesh; one with a glow or under glass keeps its own look, so it stays a still part in a node of its own.
 	var glows := entry.has("glass") or Models.slots(model, str(entry.part)).any(func(slot: String) -> bool: return colors[slot] is Dictionary)
 	var node: Node3D = Models.still(model, str(entry.part), colors, root) if glows or not (own_node or not how.is_empty()) else Models.moving(model, str(entry.part), colors, root)
 	if entry.has("glass"):
 		for leaf: MeshInstance3D in node.get_children(): leaf.material_override = _glass()
+	for name: String in entry.get("kids", {}):
+		var kid: Node3D = _part(model, node, entry.kids[name], colors, 1.0, salt, true)
+		kid.name = name
+	return _placed(node, entry, how, s, salt)
+
+static func _placed(node: Node3D, entry: Dictionary, how: Dictionary, s: float, salt: float) -> Node3D:
 	var at: Array = entry.get("at", [0, 0, 0])
 	var k := s * float(entry.get("size", 1.0))
 	node.position = Vector3(at[0], at[1], at[2]) * s + node.position * k
 	var rot: Variant = entry.get("rot", 0)
 	node.rotation_degrees = Vector3(rot[0], rot[1], rot[2]) if rot is Array else Vector3(0, float(rot), 0)
 	node.scale = Vector3(-k if entry.has("flip") else k, k, k)
-	for name: String in entry.get("kids", {}):
-		var kid: Node3D = _part(model, node, entry.kids[name], colors, 1.0, salt, true)
-		kid.name = name
 	if not how.is_empty():
 		var kept := how.duplicate()
 		kept["phase"] = float(how.get("phase", 0.0)) + fmod(salt, 9.0)

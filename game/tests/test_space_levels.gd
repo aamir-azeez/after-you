@@ -60,7 +60,7 @@ func _tops(key: String) -> void:
 		for spec: Dictionary in data.props[stage]:
 			var circles := Kit.solid(spec)
 			if circles.is_empty():
-				_check(spec.has("solid") or Sets.row(str(spec.kind)).has("solid") or str(spec.kind) in Kit.SOFT, "The %s at %s says how it is stood on (\"solid\", [] to walk through)" % [spec.kind, spec.get("at")])
+				_check(spec.has("solid") or str(spec.kind) in Kit.SOFT or Sets.row(str(spec.kind)).has("solid"), "The %s at %s says how it is stood on (\"solid\", [] to walk through)" % [spec.kind, spec.get("at")])
 				continue
 			var holder := Node3D.new()
 			root.add_child(holder)

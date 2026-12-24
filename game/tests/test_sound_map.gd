@@ -123,7 +123,7 @@ func _check_known_fields() -> void:
 ## event too), under the control's own identity; one with no look keeps the
 ## shared lever and switch cues.
 func _check_look_cues() -> void:
-	var kinds: Array = LeverPiece.MACHINES + ["valve"]
+	var kinds: Array = LeverPiece.MACHINES + ["valve", "ribbon_reel"]
 	_check(kinds.size() == SoundCues.LOOK_CUES.size() and kinds.all(func(kind): return SoundCues.LOOK_CUES.has(kind)), "Every lever look has its own cues and no cue names a look that does not exist")
 	var looked := 0
 	for key: String in Golden.GOLDEN_KEYS:

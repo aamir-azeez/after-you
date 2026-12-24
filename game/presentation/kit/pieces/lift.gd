@@ -27,6 +27,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "rock": a small floating rock with a plank deck strapped on, for low gravity: light enough that one rope at its
 ##       back corner lifts it. The rope hangs from a short post on the higher floor's edge and runs on, over its
 ##       wheel, to the drum of the "crank" pad that powers it. Nothing stands over the deck or under it, so a pip can jump on and off.
+##   "pop_chair" and the other "pop_" styles: paper that pops up out of a book's page and folds flat again (kit/pieces/pop_up.gd).
 ##
 ## The deck (`root`) is the simulation's walking surface; every part of the
 ## structure stays outside the walkable rectangle, under the deck or high over
@@ -35,6 +36,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ## part follows the shown height alone (set_height), plus the small bob past
 ## its stop (OVER, Motion.arrival) its host starts with arrive() as a ride ends.
 const LazyScripts = preload("res://services/lazy_scripts.gd")
+const PopUp = preload("res://presentation/kit/pieces/pop_up.gd")
 const STYLES := ["plain", "rope_tower", "wheel", "rock"]
 ## The styles whose own rope runs to the spots that power the lift: a control
 ## link drawn as a pipe would only repeat it (kit/control_links.gd leaves those
@@ -97,6 +99,7 @@ const OVER := 0.012
 var _bottom := 0.0
 var _top := 1.0
 var _rope: Node3D
+var _paper: RefCounted
 var _wheels: Array[Node3D] = []
 var _drums: Array[Node3D] = []
 ## The "crank" pads whose drums turn with the ride.
@@ -125,7 +128,7 @@ var _clock := 0.0
 ## pad.gd, that power it with their own stand and rope).
 static func build(lift_style: String, rect: Rect2, bottom: float, top: float, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/lift.gd").new()
-	piece._make(lift_style if lift_style in STYLES or Sets.fits("lift", lift_style) else "plain", rect, bottom, top, parent, options)
+	piece._make(lift_style if lift_style in STYLES or PopUp.LOOKS.has(lift_style) or Sets.fits("lift", lift_style) else "plain", rect, bottom, top, parent, options)
 	return piece
 
 ## Whether a lift in `lift_style` draws its own rope to the spots that power it.
@@ -174,6 +177,7 @@ func advance(delta: float) -> void:
 
 func _place(height: float) -> void:
 	root.position.y = height
+	if _paper != null: _paper.stand(height)
 	if style == "wheel":
 		_turn_wheel(height)
 		return
@@ -214,6 +218,7 @@ func _make(lift_style: String, rect: Rect2, bottom: float, top: float, parent: N
 	if lift_style == "rope_tower": _rope_tower(rect, parent, options)
 	elif lift_style == "wheel": _wheel_ride(rect, parent, options)
 	elif lift_style == "rock": _rock(rect, parent, options)
+	elif PopUp.LOOKS.has(lift_style): _paper = PopUp.build(lift_style, rect.size, bottom, top - bottom, root)
 	elif Sets.fits("lift", lift_style):
 		# A space set's model, its top the deck, stretched over the rect.
 		var deck: Array = Sets.row(lift_style).lift

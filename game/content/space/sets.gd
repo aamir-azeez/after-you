@@ -3,7 +3,7 @@ extends RefCounted
 ## assets/models/space/<slot>/. A kind's name starts with its slot ("02_jar"), so a level loads its own set and no other, and a
 ## deleted level takes its set and folder with it.
 ##
-## A set gives MODEL (its GLB), COLORS (slot colours over the space kit's own) and KINDS (space_set.gd says a row's fields). Here a row may also say:
+## A set gives MODEL (its GLB, "" when all its parts are paper), COLORS (slot colours over the space kit's own) and KINDS (space_set.gd says a row's fields). Here a row may also say:
 ##   "colors" {slot: colour}: its own over the set's, so one model gives several kinds
 ##   "solid"  its shape to stand on, as content/space/kit.gd SOLIDS gives it; [] is walked through
 ##   "goal"   {"back" (m behind the plate), "sign" (m up)}: its name is a goal style, stood behind the plate

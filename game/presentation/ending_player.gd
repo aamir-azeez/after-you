@@ -38,6 +38,7 @@ const ControlTheme = preload("res://presentation/control_theme.gd")
 const UiTokens = preload("res://presentation/ui_tokens.gd")
 const CarriedItemKit = preload("res://presentation/kit/pieces/carried_item.gd")
 const Models = preload("res://presentation/kit/models.gd")
+const PaperArt = preload("res://presentation/kit/paper_art.gd")
 const SafeArea = preload("res://presentation/safe_area.gd")
 const ContactShadows = preload("res://presentation/kit/contact_shadows.gd")
 const Actions = preload("res://presentation/action_buttons.gd")
@@ -236,6 +237,10 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 		if str(prop.get_meta("dressing_spec", {}).get("anchor", "")) in data.get("hides", []) and (prop as Node3D).visible:
 			(prop as Node3D).visible = false
 			_hidden_items.append(prop)
+	if world.has_method("ending_hides"):
+		for big: Node3D in world.call("ending_hides", data.get("hides", [])):
+			big.visible = false
+			_hidden_items.append(big)
 	if is_instance_valid(camera):
 		_held.camera = {"transform": camera.transform, "size": camera.size, "h_offset": camera.h_offset, "v_offset": camera.v_offset, "keep_aspect": camera.keep_aspect, "projection": camera.projection}
 	var at := {"carrier": _local(actors[slots.carrier]), "other": _local(actors[slots.other])}
@@ -679,6 +684,15 @@ func _build_props(specs: Dictionary) -> void:
 			continue
 		if str(spec.shape) == "model":
 			_props[id] = _model_prop(id, spec)
+			continue
+		if str(spec.shape) == "paper":
+			var sheet: Node3D = PaperArt.build(str(spec.part), Color(str(spec.get("color", "ffffff"))), bool(spec.get("across", false)), _root)
+			var lean: Array = spec.get("rot", [0, 0, 0])
+			sheet.name = id
+			sheet.rotation_degrees = Vector3(float(lean[0]), float(lean[1]), float(lean[2]))
+			sheet.set_meta("ending_prop", id)
+			sheet.set_meta("yaw", sheet.rotation.y)
+			_props[id] = sheet
 			continue
 		if str(spec.shape) == "cloud":
 			_props[id] = _cloud_prop(id, spec)

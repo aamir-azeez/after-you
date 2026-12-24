@@ -9,7 +9,8 @@ extends RefCounted
 ## Everything solid can be stood on. A top is an island, an open crossing, a platform's deck where it is this
 ## tick, a level obstacle with a "top_cm" (one without is a wall to the sky), a solid prop or control
 ## (Solid.top_cm, the one place a prop's height comes from), or the other pip's head. Sides are walls until the
-## feet clear the top (a "canopy" has none: pips rise through it). So only height, distance and what moves keep a pip out: a low gate or rail stops no one.
+## feet clear the top (a "canopy" has none: pips rise through it, and so has a platform's deck unless its platform is
+## "solid": a pop-up whose paper walls stand under it, straight up from its lowest stop). So only height, distance and what moves keep a pip out: a low gate or rail stops no one.
 ##
 ## Pips bonk here as on the ground (pip_contact.gd): in the air or on a prop the live pip stops at its friend's body,
 ## slides down beside it and never through; only a head is stood on. The friend's replay goes on, the live pip slips aside.
@@ -98,11 +99,14 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 		floors.append({"id": str(island.id), "rect": island.rect_cm, "top": int(island.height_cm)})
 		lowest = mini(lowest, int(island.height_cm))
 	var stops: Dictionary = {}
+	var walled: Dictionary = {}
 	# Every top a jump may come down on, wherever this turn's world has it (longest_ticks): a platform at its lowest, over all its way.
 	var landings: Array = floors.duplicate()
 	for platform: Dictionary in stage.get("platforms", []):
 		var sweep: Dictionary = {}
-		for id: Variant in platform.stops: stops[str(id)] = sweep
+		for id: Variant in platform.stops:
+			stops[str(id)] = sweep
+			if bool(platform.get("solid", false)): walled[str(id)] = true
 	var decks: Array = []
 	var bridges: Array = []
 	for bridge: Dictionary in level.get("bridges", []):
@@ -118,7 +122,7 @@ static func plan(level: Dictionary, stage: Dictionary, solids: Array) -> Diction
 		sweep.rect = [mini(sweep.rect[0], top.rect[0]), mini(sweep.rect[1], top.rect[1]), maxi(sweep.rect[2], top.rect[2]), maxi(sweep.rect[3], top.rect[3])]
 		sweep.top = mini(sweep.top, top.top)
 		sweep.high = maxi(sweep.high, top.top)
-		decks.append(top.merged({"sweep": sweep}))
+		decks.append(top.merged({"sweep": sweep, "solid": walled.has(top.id)}))
 	var boxes: Array = []
 	for box: Dictionary in level.get("obstacles", []):
 		var stands := box.has("top_cm")
@@ -409,14 +413,17 @@ static func _body_near(sim: RefCounted, slot: String, steps: int) -> Variant:
 ## The sides `feet` have not cleared that `slot`'s pip could meet within `steps` cm: {"rects", "drums"}.
 static func _walls_near(sim: RefCounted, slot: String, steps: int, feet: int) -> Dictionary:
 	var player: Dictionary = sim._players[slot]
-	return _walls(sim._low, Vector2i(int(player.x), int(player.z)), feet, steps)
+	return _walls(sim, Vector2i(int(player.x), int(player.z)), feet, steps)
 
-static func _walls(low: Dictionary, at: Vector2i, feet: int, steps: int) -> Dictionary:
+static func _walls(sim: RefCounted, at: Vector2i, feet: int, steps: int) -> Dictionary:
+	var low: Dictionary = sim._low
 	var reach := BODY + steps + 1
 	var rects: Array = []
 	for list: Array in [low.floors, low.boxes]:
 		for wall: Dictionary in list:
 			if int(wall.top) > feet + STEP and _apart(at, wall.rect) < 2 * reach * reach: rects.append(wall.rect)
+	for deck: Dictionary in low.decks:
+		if deck.solid and bool(sim._routes.get(deck.id, false)) and int(deck.top) + _deck_off(sim, deck.id).y > feet + STEP and _apart(at, deck.rect) < 2 * reach * reach: rects.append(deck.rect)
 	var drums: Array = []
 	for drum: Dictionary in low.drums:
 		if int(drum.top) <= feet + STEP or drum.canopy: continue
@@ -558,7 +565,7 @@ static func _step_off(sim: RefCounted, frame: Dictionary, slot: String, before: 
 		out[axis] = signi(aim[axis]) * (BODY * 2 + 4)
 		var at := actual(sim, slot)
 		var probe := Vector2i(at.x, at.z) + out
-		if _walled(_walls(sim._low, probe, at.y, 0), probe, probe): continue
+		if _walled(_walls(sim, probe, at.y, 0), probe, probe): continue
 		var found := _under(sim, slot, probe, -SKY, at.y, false)
 		if found.is_empty() or int(found.top) >= at.y - STEP or _runs_out(sim, slot, _fall_ticks(sim._low, at.y - int(found.top))): continue
 		player.x = at.x
@@ -582,7 +589,7 @@ static func settle(sim: RefCounted, slot: String, was: Dictionary) -> void:
 	if str(player.surface_id) == ON + other:
 		var from := Vector2i(int(player.x), int(player.z))
 		var to := Vector2i(head.x + int(player.off[0]), head.z + int(player.off[1]))
-		if to != from and _walled(_walls(sim._low, to, head.y, 0), from, to):
+		if to != from and _walled(_walls(sim, to, head.y, 0), from, to):
 			_float_off(sim, slot, Vector2i.ZERO, 0)
 			return
 		player.x = to.x
