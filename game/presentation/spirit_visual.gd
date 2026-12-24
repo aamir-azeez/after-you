@@ -414,8 +414,9 @@ func show_leaf() -> void:
 	if _wearing != null: _wearing.show_leaf()
 	else: sprout.visible = true
 
-func reset_motion() -> void:
+func reset_motion(reduced_motion: bool = _reduced_motion) -> void:
 	# A replay seek or level reset is a placement, not a giant walking step.
+	_reduced_motion=reduced_motion
 	stride_phase=0.0
 	step_phase=0.0
 	motion_blend=0.0
