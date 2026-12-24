@@ -45,8 +45,9 @@ extends RefCounted
 ##   "steps":  in order. Each starts at the cursor; only "wait" moves the
 ##             cursor on, so the steps between two waits run together.
 ##     wait:    {"time"}
-##     move:    {"who", "to", "time", "ease", "arc": metres of lift at the
-##              middle, "carried": true moves the pip without walking}
+##     move:    {"who", "to": a point, or "home" (with "by": metres from it), "time", "ease", "arc": metres of lift at the
+##              middle, "carried": true moves the pip without walking}. Two pips moved over the same "time" keep apart
+##              when each stays on its side of the other ("fallback": "left").
 ##     walk:    {"who", "to": a point, or "home" (where the pip stood when the
 ##              scene began, a world point, so a scene can end where the play
 ##              was), "via": [points] (optional), "speed": m/s (2.4, a pip's own
@@ -243,7 +244,7 @@ const LONGEST := 60.0
 ## (its shape only: its length is never a runtime question, see LONGEST).
 static func check(data: Dictionary) -> String:
 	var cast: Variant = data.get("cast", {})
-	if not cast is Dictionary or str(cast.get("fallback", "")) not in ["p0", "p1"]: return "cast needs a fallback slot"
+	if not cast is Dictionary or str(cast.get("fallback", "")) not in ["p0", "p1", "left"]: return "cast needs a fallback slot"
 	var props: Variant = data.get("props", {})
 	if not props is Dictionary: return "props must be a dictionary"
 	for id: String in props:
@@ -321,7 +322,8 @@ static func _check_step(step: Variant, props: Dictionary) -> String:
 	if step.has("who") and str(step.who) not in ROLES and str(step.do) != "hurrah": return "unknown role %s" % step.who
 	match str(step.do):
 		"move":
-			if not step.has("who") or not _point(step.get("to")) is Vector3: return "a move needs who and to"
+			if not step.has("who") or not (_point(step.get("to")) is Vector3 or str(step.get("to", "")) == "home"): return "a move needs who and to (a point, or home)"
+			if step.has("by") and not (str(step.to) == "home" and _point(step.by) is Vector3): return "a move's by is metres from home"
 		"walk":
 			if not step.has("who") or not (_point(step.get("to")) is Vector3 or str(step.get("to", "")) == "home"): return "a walk needs who and to (a point, or home)"
 			if float(step.get("speed", WALK_SPEED)) <= 0.0 or float(step.get("hop", 0.0)) < 0.0 or float(step.get("stride", HOP_STRIDE)) <= 0.0: return "a walk's speed and stride are above zero, its hop is not negative"
@@ -419,15 +421,22 @@ static func hop_rows(data: Dictionary, origin: Vector3) -> Array:
 
 ## The slot each role plays: {"carrier": slot, "other": slot}. The carrier
 ## carries the cast's item in `snapshot` (a journey snapshot's
-## players[slot].carrying, rules 20), else it is the fallback slot.
+## players[slot].carrying, rules 20), else it is the fallback slot; "fallback": "left" is
+## whichever pip stands further left (smaller x, then z, a tie p0), for a scene that sends one each way:
+## pips that keep their side all through never walk through each other.
 static func cast(data: Dictionary, snapshot: Dictionary) -> Dictionary:
 	var spec: Dictionary = data.get("cast", {})
 	var carrier := str(spec.get("fallback", "p0"))
 	var players: Variant = snapshot.get("players", {})
+	if carrier == "left": carrier = "p1" if players is Dictionary and _place(players.get("p1")) < _place(players.get("p0")) else "p0"
 	for slot: String in ["p0", "p1"]:
 		var player: Variant = players.get(slot, {}) if players is Dictionary else {}
 		if player is Dictionary and not str(spec.get("holds", "")).is_empty() and str(player.get("carrying", "")) == str(spec.get("holds", "")): carrier = slot
 	return {"carrier": carrier, "other": "p1" if carrier == "p0" else "p0"}
+
+## Where a snapshot's player stands, (x, z), for telling which is on the left.
+static func _place(player: Variant) -> Vector2:
+	return Vector2(float(player.get("x", 0)), float(player.get("z", 0))) if player is Dictionary else Vector2.ZERO
 
 ## The scene as keyframes. `at`: where things stand when it starts, in the
 ## world's own space: "carrier" and "other" (the pips), "origin" (the scene's
@@ -477,7 +486,8 @@ static func compile(data: Dictionary, at: Dictionary) -> Dictionary:
 				cursor += time
 			"move":
 				var actor: Dictionary = actors[step.who]
-				_append(actor.moves, {"at": cursor, "time": time, "ease": ease, "arc": float(step.get("arc", 0.0)), "to": origin + _point(step.to), "carried": bool(step.get("carried", false))},
+				var target: Vector3 = actor.start + _point(step.get("by", [0, 0, 0])) if str(step.to) == "home" else origin + _point(step.to)
+				_append(actor.moves, {"at": cursor, "time": time, "ease": ease, "arc": float(step.get("arc", 0.0)), "to": target, "carried": bool(step.get("carried", false))},
 					position_of(compiled, str(step.who), cursor))
 			"walk":
 				var actor: Dictionary = actors[step.who]
@@ -912,6 +922,8 @@ static func own_position(compiled: Dictionary, id: String, t: float) -> Vector3:
 		var rider := str(found.follow)
 		if rider.is_empty(): return found.from
 		var hands := position_of(compiled, rider, t) + Vector3.UP * FOLLOW_LIFT if rider in ROLES else stands_at(compiled, rider, t) + Basis(Vector3.UP, _faces(compiled.props[rider], t)) * (found.hold as Vector3)
+		# A thing the level stands is kept as a way from where it stands (stand), not from the scene's origin (start).
+		hands -= (prop.get("stand", prop.start) as Vector3) - (prop.start as Vector3)
 		var u := 1.0 if float(found.time) <= 0.0 else clampf((t - float(found.at)) / float(found.time), 0.0, 1.0)
 		return (found.from as Vector3).lerp(hands, _eased(found.ease, u)) + Vector3.UP * float(found.arc) * 4.0 * u * (1.0 - u)
 	return _segment(found, t)

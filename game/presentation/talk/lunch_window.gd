@@ -17,9 +17,9 @@ const FOODS := ["sandwich", "apple", "pudding"]
 const LOOKS := {
 	"lid_drop": {"holds": [0.45, 0.25, 0.9, 0.55, 0.08, 0.6, 1.0], "rang": 3},
 	"lid_open_beam": {"holds": [0.5, 0.35, 0.35], "rang": 1},
-	"no_wave_bite": {"holds": [0.9, 0.7, 0.8, 0.5, 0.45, 1.0], "food": true},
-	"eating_alone": {"holds": [0.6, 0.35, 0.7, 0.7], "loop": true, "food": true},
-	"crunch": {"holds": [0.6, 0.35, 0.3, 1.0]},
+	"no_wave_bite": {"holds": [0.9, 0.7, 0.8, 0.35, 0.2, 0.45, 1.0], "food": true},
+	"eating_alone": {"holds": [0.5, 0.2, 0.35, 0.7, 0.7], "loop": true, "food": true},
+	"crunch": {"holds": [0.7, 0.4, 0.12, 0.1, 0.1, 0.1, 0.12, 1.0]},
 	"shoved_open": {"holds": [0.22, 0.22, 0.22, 0.22], "loop": true, "shoved": true},
 	"wide": {"holds": [1.2, 1.0], "rang": 1},
 	"crab": {"holds": [0.6, 0.5, 0.6], "loop": true},

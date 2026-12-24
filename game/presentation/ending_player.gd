@@ -278,11 +278,11 @@ func start(world: Node3D, data: Dictionary, snapshot: Dictionary, overlay: Contr
 	_apply(EndingScene.state(compiled, 0.0), 0.0, true)
 	return true
 
-## Where the characters of the scene stand in the level, in the world's space, and the way they face.
+## Where the characters and carried items of the scene stand in the level, in the world's space, and the way they face.
 func _stands(specs: Dictionary, origin: Vector3) -> Dictionary:
 	var stands := {}
 	for id: String in specs:
-		if not specs[id].has("talker"): continue
+		if not (specs[id].has("talker") or specs[id].has("item")): continue
 		var node := _standing(specs[id])
 		if node == null: continue
 		_note_rest(node)
