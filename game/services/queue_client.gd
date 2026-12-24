@@ -155,10 +155,18 @@ func join(mode: String, levels: Array) -> Dictionary:
 ## partner plays first is never expired for waiting. Fire and forget: a failed tap changes nothing the player sees.
 func accept(room_id: String) -> void:
 	if room_id.is_empty(): return
-	for item: Dictionary in entries("friend"):
-		if item.state == "matched" and str(item.match.get("room_id", "")) == room_id:
-			await _api.request_json(HTTPClient.METHOD_POST, PREFIX + "friend/" + str(item.entry_id).uri_encode() + "/accept")
-			return
+	var item := matched("friend", room_id)
+	# A tapped alert can come before anything read the queue (a fresh start, a while away).
+	if item.is_empty():
+		await read("friend")
+		item = matched("friend", room_id)
+	if not item.is_empty(): await _api.request_json(HTTPClient.METHOD_POST, PREFIX + "friend/" + str(item.entry_id).uri_encode() + "/accept")
+
+## The kept entry whose match made `target_id` (its room or its duel), or {}.
+func matched(mode: String, target_id: String) -> Dictionary:
+	for item: Dictionary in entries(mode):
+		if item.state == "matched" and target_id in [str(item.match.get("room_id", "")), str(item.match.get("duel_id", ""))]: return item
+	return {}
 
 ## Leaves the queue `entry_id`. It is hidden at once; an entry the server no longer has counts as left.
 func leave(mode: String, entry_id: String) -> Dictionary:

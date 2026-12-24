@@ -100,6 +100,8 @@ class Server extends Node:
 			if hold_reads:
 				await released
 			return snapshot
+		if method == HTTPClient.METHOD_POST and path.ends_with("/accept"):
+			return _ok(mode)
 		if method == HTTPClient.METHOD_POST:
 			var key := str(body.idempotency_key)
 			var answer: Dictionary
@@ -180,6 +182,7 @@ func _run() -> void:
 	await _match_card()
 	await _check_cross_words()
 	await _match_popup()
+	await _accept_from_alert()
 	_forget_seen()
 	DuelEnergy.use_shared(null)
 	print("AFTER YOU QUEUE: %d checks, %d failures" % [checks, failures])
@@ -848,3 +851,13 @@ func _match_popup() -> void:
 	host.free()
 	server.queue_free()
 	_forget_seen()
+
+## Play on a tapped alert, with nothing read yet: the queue is read, then the tap counts.
+func _accept_from_alert() -> void:
+	var server := Server.new()
+	root.add_child(server)
+	server.queues.friend.append({"entry_id": "q9", "state": "waiting", "levels": ["a"], "shortest_wait_s": 180.0, "party": false, "members": [ME]})
+	server.match_first("friend")
+	await QueueClient.new(server, ME).accept("Rq9")
+	_check(server.calls.any(func(call: Dictionary) -> bool: return str(call.path).ends_with("friend/q9/accept")), "Accept is sent for a match this phone had not read: %s" % [server.calls])
+	server.free()
