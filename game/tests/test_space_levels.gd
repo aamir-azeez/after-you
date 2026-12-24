@@ -101,8 +101,15 @@ func _stuck(key: String, stage_id: String, begin: Dictionary) -> void:
 	for list: Array in plan.turns:
 		var play: RefCounted = Play.turn(key, stage_id, turns, begin.duplicate(true))
 		var problem: String = Play.steps(play.sim, list)
-		_check(problem.is_empty() and play.sim.can_commit(), "%s turn %d of the way out of a corner plays: %s" % [stage_id, turns.size() + 1, problem])
-		if not problem.is_empty(): return
+		# A turn after the first is handed back once its memory is over (tests/chapter_witness.gd).
+		if not turns.is_empty():
+			for _tick in range(play.sim.duration_limit()):
+				if play.sim.finished or play.sim.can_pass(): break
+				play.sim.step({})
+			if problem.is_empty() and play.sim.can_pass(): play.sim.pass_turn()
+		var handed: bool = play.sim.can_commit() if turns.is_empty() else bool(play.sim.passed)
+		_check(problem.is_empty() and handed, "%s turn %d of the way out of a corner plays: %s %s" % [stage_id, turns.size() + 1, problem, play.sim.commit_reason()])
+		if not problem.is_empty() or not handed: return
 		turns.append(play.sim.export_recording())
 		var on: Array = play.sim.snapshot().players.values().map(func(player: Dictionary) -> String: return str(player.surface_id))
 		if turns.size() == int(plan.at): _check(on.all(func(id: String) -> bool: return id == str(plan.on)), "%s reaches the corner, both on %s: %s" % [stage_id, plan.on, on])

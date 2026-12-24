@@ -153,8 +153,8 @@ const STUCK := {"change-sides": {"at": 3, "on": "far-side", "out": "shoulder", "
 	# Over to the far side, and stays on its first board.
 	[["walk", [2300, -800]], ["wait", 20], ["jump", [2375, -800], "05_cool_box"], ["jump", [2435, -800], "on:p0"], ["jump", [2620, -900], "near-high-low"], ["jump", [2850, -900], "far-high-low"], ["jump", [3230, -740], "far-side"], ["walk", [3135, -640]], ["wait", 5]],
 	[["until_height", 1076], ["jump", [2650, -900], "near-high-low"], ["jump", [2870, -900], "far-high-low"], ["jump", [3300, -600], "far-side"], ["before_end", 0]],
-	[["before_end", 0], ["walk", [3085, -680]], ["jump", [3085, -800], "05_cool_box"], ["wait", 5]],
-	[["before_end", 0], ["walk", [3250, -800]], ["jump", [3150, -800], "05_cool_box"], ["jump", [3085, -800], "on:p1"], ["jump", [2870, -900], "far-high-low"], ["jump", [2650, -900], "near-high-low"], ["jump", [2370, -950], "near-low-low"], ["jump", [2370, -760], "shoulder"], ["walk", [2385, -640]], ["wait", 5]],
+	[["before_end", 0], ["walk", [3125, -640]], ["jump", [3125, -760], "05_cool_box"], ["wait", 5]],
+	[["before_end", 0], ["walk", [3250, -800]], ["jump", [3190, -760], "05_cool_box"], ["jump", [3125, -760], "on:p1"], ["jump", [2870, -900], "far-high-low"], ["jump", [2650, -900], "near-high-low"], ["jump", [2370, -950], "near-low-low"], ["jump", [2310, -700], "shoulder"], ["walk", [2385, -640]], ["wait", 5]],
 	[["before_end", 0], ["jump", [3150, -950], "far-low-up"], ["jump", [2870, -900], "far-high-low"], ["jump", [2650, -900], "near-high-low"], ["jump", [2370, -950], "near-low-low"], ["jump", [2300, -760], "shoulder"]],
 ]}}
 
@@ -195,7 +195,7 @@ static var DATA := Kit.dressing({
 		],
 		"the-dance": [_cool_box([1100, -360], "back"),
 			{"kind": "05_chair", "at": [740, -110], "surface": "back", "rot": 60}, {"kind": "05_sheet", "at": [770, -370], "surface": "back", "rot": 6}],
-		"change-sides": [_cool_box([2400, -790], "shoulder", 90), _cool_box([3120, -790], "far-side", 90),
+		"change-sides": [_cool_box([2400, -770], "shoulder", 90), _cool_box([3160, -750], "far-side", 90),
 			{"kind": "05_chair", "at": [1790, -510], "surface": "shoulder", "rot": 50}],
 		"the-pearl": [{"kind": "05_cap_bag", "at": [2545, -1235], "surface": "neck", "solid": []},
 			{"kind": "05_mallet", "at": [3830, -1660], "surface": "head", "rot": 20, "solid": [], "anchor": "mallet-west"}, {"kind": "05_mallet", "at": [4130, -1640], "surface": "head", "rot": -20, "solid": [], "anchor": "mallet-east"},

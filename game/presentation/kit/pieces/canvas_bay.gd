@@ -125,7 +125,7 @@ static func _drape_mesh(half: Vector2, which: int) -> ArrayMesh:
 			for step: int in [index, index + 1]:
 				var u := step * 2.0 / FOLDS - 1.0
 				var drop := lerpf(HANG, CORNER_HANG, pow(absf(u), 3.0)) - (0.07 if step % 2 == 1 else 0.0)
-				var flare := 0.14 if step % 2 == 1 else 0.035
+				var flare := 0.085 if step % 2 == 1 else 0.02
 				corners.append(turn * Vector3(u * wide, -0.01, out))
 				corners.append(turn * Vector3(u * (wide + flare), -drop, out + flare))
 			if ((corners[0].x + corners[2].x) * 0.5 > 0.001) != (which == 1): continue
