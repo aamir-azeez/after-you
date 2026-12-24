@@ -277,6 +277,24 @@
 				"kind": "route_endpoint",
 				"when": {}
 			},
+			"starts": {
+				"p0": {
+					"height_cm": 0,
+					"position_cm": [
+						65,
+						65
+					],
+					"surface_id": "meadow"
+				},
+				"p1": {
+					"height_cm": 0,
+					"position_cm": [
+						175,
+						15
+					],
+					"surface_id": "meadow"
+				}
+			},
 			"turn_cap": 8,
 			"version": 1
 		},
@@ -330,6 +348,24 @@
 			"source_policy": {
 				"kind": "route_endpoint",
 				"when": {}
+			},
+			"starts": {
+				"p0": {
+					"height_cm": 0,
+					"position_cm": [
+						1045,
+						85
+					],
+					"surface_id": "yard"
+				},
+				"p1": {
+					"height_cm": 0,
+					"position_cm": [
+						1155,
+						35
+					],
+					"surface_id": "yard"
+				}
 			},
 			"throws": [
 				{
@@ -428,6 +464,24 @@
 			"source_policy": {
 				"kind": "route_endpoint",
 				"when": {}
+			},
+			"starts": {
+				"p0": {
+					"height_cm": 0,
+					"position_cm": [
+						2445,
+						-85
+					],
+					"surface_id": "far"
+				},
+				"p1": {
+					"height_cm": 0,
+					"position_cm": [
+						2555,
+						-135
+					],
+					"surface_id": "far"
+				}
 			},
 			"throws": [
 				{

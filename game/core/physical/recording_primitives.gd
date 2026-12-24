@@ -53,3 +53,7 @@ static func is_hash(value: Variant) -> bool:
 	for character in value:
 		if character not in "0123456789abcdef": return false
 	return true
+
+## A pip's state on a start spot, the level's or a stage's own.
+static func start_state(start: Dictionary) -> Dictionary:
+	return {"x":start.position_cm[0],"z":start.position_cm[1],"height":int(start.height_cm),"surface_id":str(start.surface_id)}

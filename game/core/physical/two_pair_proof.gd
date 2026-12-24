@@ -262,7 +262,12 @@ func _build_checkpoint(definition: Dictionary, previous: Dictionary, first: Dict
 	var turns: Array = [first] + passes + [second]
 	var index := int(previous.stage_index) + 1
 	var players: Dictionary = {}
+	# A stage with its own "starts" (the shape of a level's) opens on them; any other opens where the pips finished.
+	var starts: Dictionary = definition.stages[index].get("starts", {}) if index < definition.stages.size() else {}
 	for slot: String in ["p0", "p1"]:
+		if starts.has(slot):
+			players[slot] = RecordingPrimitives.start_state(starts[slot])
+			continue
 		players[slot] = {"x":int(state.players[slot].x),"z":int(state.players[slot].z),"height":int(state.players[slot].height),"surface_id":str(state.players[slot].surface_id)}
 	var checkpoint := {"schema_version":_schema,"level_id":definition.id,"level_version":definition.version,"definition_hash":Canonical.digest(definition),"stage_index":index,
 		"completed_stage_id":str(second.stage_id),"next_stage_id":str(definition.stages[index].id) if index < definition.stages.size() else "","players":players,

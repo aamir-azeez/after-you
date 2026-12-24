@@ -56,6 +56,9 @@ func _verify(key: String, level: Dictionary, evidence: Dictionary) -> void:
 			var verdict: Dictionary = simulation.verify_recording(level, _json(turns[turn]), _json(previous), _json(prior), chain) if not chain.is_empty() else simulation.verify_recording(level, _json(turns[turn]), _json(previous), _json(prior))
 			_check(verdict.valid and int(turns[turn].simulation_version) == int(level.simulation_version), "Recording verifies on rules %d: %s turn %d %s" % [int(level.simulation_version), level.stages[index].id, turn + 1, verdict.get("error", "")])
 		_check(simulation.verify_checkpoint(level, _json(evidence.checkpoints[index + 1])).valid, "Checkpoint verifies: " + str(level.stages[index].id))
+		var starts: Dictionary = level.stages[index].get("starts", {})
+		for slot: String in starts:
+			_check([int(previous.players[slot].x), int(previous.players[slot].z)] == starts[slot].position_cm, "Stage %s opens on its own start spots" % level.stages[index].id)
 	if not OpenTurns.pinned(level): return
 	for index in range(level.stages.size()):
 		var stage: Dictionary = level.stages[index]

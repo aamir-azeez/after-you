@@ -4,6 +4,7 @@ const Canonical = preload("res://core/v2/canonical.gd")
 const Solid = preload("res://core/solid_footprint.gd")
 const CarriedItems = preload("res://core/physical/carried_items.gd")
 const Seven = preload("res://core/journey/seven_mechanisms.gd")
+const RecordingPrimitives = preload("res://core/physical/recording_primitives.gd")
 const LongWayHomeV3Catalog = preload("res://core/journey/long_way_home_v3_catalog.gd")
 const LongWayHomeV4Catalog = preload("res://core/journey/long_way_home_v4_catalog.gd")
 const TurnOfTheTideV3Catalog = preload("res://core/journey/turn_of_the_tide_v3_catalog.gd")
@@ -61,8 +62,7 @@ static func stage_definition(level: Dictionary, stage_id: String) -> Dictionary:
 static func initial_checkpoint(level: Dictionary) -> Dictionary:
 	var players: Dictionary={}
 	for slot: String in ["p0","p1"]:
-		var start: Dictionary=level.starts[slot]
-		players[slot]={"x":start.position_cm[0],"z":start.position_cm[1],"height":int(start.height_cm),"surface_id":str(start.surface_id)}
+		players[slot]=RecordingPrimitives.start_state(level.starts[slot])
 	var controls: Dictionary={}
 	for stage: Dictionary in level.stages:
 		for control: Dictionary in stage.get("controls",[]): controls[control.id]=str(control.initial)

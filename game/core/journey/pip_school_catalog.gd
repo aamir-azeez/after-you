@@ -66,6 +66,7 @@ static func _walk() -> Dictionary:
 
 static func _plank() -> Dictionary:
 	var stage := _stage("hold-the-plank", "p1", YARD)
+	stage.starts = _apart(RING, "meadow")
 	stage.blocks = [
 		{"block": "hold_door", "pad": _plate("near-plate", [290, -170], "meadow"), "routes": ["plank"]},
 		{"block": "hold_door", "pad": _plate("far-plate", [810, -170], "yard"), "routes": ["plank"]},
@@ -74,6 +75,7 @@ static func _plank() -> Dictionary:
 
 static func _hands() -> Dictionary:
 	var stage := _stage("hands-full", "p0", FAR)
+	stage.starts = _apart(YARD, "yard")
 	stage.item_starts = {"basket": "stump"}
 	stage.throws = [_throw("yard-throw", [1450, 130], "yard", "far-landing", 120)]
 	stage.blocks = [
@@ -83,12 +85,17 @@ static func _hands() -> Dictionary:
 
 static func _bell() -> Dictionary:
 	var stage := _stage("the-school-bell", "p1", BELL)
+	stage.starts = _apart([FAR[0], FAR[1] - 50], "far")
 	stage.throws = [_throw("far-throw", [2850, 190], "far", "school-landing", 105)]
 	stage.blocks = [
 		{"block": "hold_door", "pad": _plate("path-plate", [2800, -180], "far"), "routes": ["school-plank"]},
 		{"block": "hold_door", "pad": _plate("school-plate", [3340, -180], "school"), "routes": ["school-plank"]},
 		_goal("school-ring", BELL, "school", {"item_id": "basket", "spot_id": "bench"})]
 	return stage
+
+## A later stage's start spots: a step either side of the ring `goal` the pips finished on, never inside each other.
+static func _apart(goal: Array, surface: String) -> Dictionary:
+	return {"p0": {"position_cm": [goal[0] - 55, goal[1] + 25], "height_cm": 0, "surface_id": surface}, "p1": {"position_cm": [goal[0] + 55, goal[1] - 25], "height_cm": 0, "surface_id": surface}}
 
 static func _goal(id: String, at: Array, surface: String, when: Dictionary) -> Dictionary:
 	return {"block": "ring_bell", "id": id, "at": at, "surface": surface, "owner": "p1", "height": 0, "radius": 60, "plate": true, "when": when}
