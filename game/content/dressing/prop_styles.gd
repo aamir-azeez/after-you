@@ -140,12 +140,12 @@ const SLOTS := {
 	# A ball pad (kit/pieces/pad.gd BALL_STYLES, assets/models/ball_pads.glb): the floor
 	# piece the shared ball rolls onto. The woven mat is the fallback.
 	"ball_pad": {"woven_mat": {}, "stone_ring": {}, "tile_dish": {}},
-	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}},
+	"goal": {"bell": {}, "harbour_lantern": {}, "crest": {}, "window": {}, "walled_window": {}, "planter": {}, "finish_banner": {}},
 	"lift": {"plain": {}, "rope_tower": {}, "wheel": {}, "rock": {}},
 	# The new pieces' looks (rules 20): a crossing's deck, a rope raft, a stair
 	# ridden up only (a pull-up rope ladder or a turning wheel), the fog round a
 	# lit lantern and a spillway made a waterfall.
-	"deck": {"plank": {}, "rope": {}, "plank_walk": {}, "stones": {}, "falls_path": {}, "ladder": {}},
+	"deck": {"plank": {}, "rope": {}, "plank_walk": {}, "stones": {}, "falls_path": {}, "ladder": {}, "picnic_table": {}},
 	# Not a look: which sound set a crossing's taut and slack cues come from
 	# (services/sound_cues.gd BRIDGE_CUES). A level with water under it
 	# sounds "water" unless a pin says otherwise.
@@ -167,20 +167,20 @@ const SLOTS := {
 	# current that carries them (kit/pieces/current.gd).
 	# "material" is what it sounds like taken and put down (services/sound_cues.gd ITEM_SOUNDS; no material
 	# plays ITEM_DEFAULT_SOUND, "sound" names a set of its own instead).
-	"carried_item": {"parcel": {"material": "paper"}, "pipsport": {"material": "paper"}, "raft": {"material": "wood"}, "seed": {"material": "fruit_seed"}, "winch_handle": {"material": "metal"}, "lens": {"material": "glass"}},
+	"carried_item": {"parcel": {"material": "paper"}, "pipsport": {"material": "paper"}, "raft": {"material": "wood"}, "seed": {"material": "fruit_seed"}, "winch_handle": {"material": "metal"}, "lens": {"material": "glass"}, "pancake": {"material": "cloth"}},
 	# Where an item rests (kit/pieces/socket.gd item_spot): nothing drawn, a
 	# stone pedestal, a garden planter, the relay nest, a winch a handle fits
 	# or a lens cradle, a ring round a desk (a solid spot a pip sets things on),
 	# the Lighthouse keep's lens cradle (kit/pieces/socket.gd holder()), or a pad
 	# a pan holds the item on (the pad is drawn already: only the outline).
-	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "keep_cradle": {}, "pad": {}},
+	"item_spot": {"none": {}, "pedestal": {}, "planter": {}, "nest": {}, "winch": {}, "cradle": {}, "desk": {}, "keep_cradle": {}, "pad": {}, "griddle": {}, "plate_table": {}},
 	# What holds a Lighthouse mirror up (kit/pieces/mirror.gd): its post (the
 	# default) or the keep's timber stand. The mirror turns on its holder in
 	# every style.
 	"mirror": {"post": {}, "keep_stand": {}},
 	# A current's legs: marks on the water, or a hoist's bucket on a rope line
 	# that winds an item up to another floor.
-	"current": {"ripples": {}, "chevrons": {}, "bucket": {}, "sack": {}, "bounce": {}},
+	"current": {"ripples": {}, "chevrons": {}, "bucket": {}, "sack": {}, "sprung_pan": {}},
 	# A swing (core/physical/swings.gd, kit/pieces/swing.gd): what hangs and
 	# swings across its lane, and what it hangs from.
 	"swing": {"crane_bucket": {}},

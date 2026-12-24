@@ -18,6 +18,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##   "planter": the garden planter a seed is planted in (kit/pieces/socket.gd
 ##       planter()), its soil wide enough for the plate; the soil glows as
 ##       the goal lights.
+##   "finish_banner": a race's finish (kit/pancake_race.gd), a checked banner on two
+##       striped posts north of the ring, its gold medal lit with the goal.
 ##
 ## Every style stands one plate on its base: a squircle (kit/squircle.gd, a soft
 ## rounded square) split down its middle into two pads, the first pip's west
@@ -88,7 +90,7 @@ const PLANTER_RIM := 0.04
 ## PAD_SINK into it, so a pad's rim stays low enough to stand in (kit/
 ## prop_rules.gd STEP_ON) and a pressed board's top stays above the disc.
 ## A planter's is its soil's top (PLANTER_DRUM + 0.0325).
-const DISC_TOPS := {"bell": 0.065, "harbour_lantern": 0.05, "crest": 0.044, "window": 0.0475, "walled_window": 0.0475, "planter": PLANTER_DRUM + 0.0325}
+const DISC_TOPS := {"bell": 0.065, "harbour_lantern": 0.05, "crest": 0.044, "window": 0.0475, "walled_window": 0.0475, "planter": PLANTER_DRUM + 0.0325, "finish_banner": 0.05}
 const PAD_SINK := 0.02
 ## Where each style's need sign hangs (its centre, goal space) and whether it
 ## needs a post of its own: over the tallest part (the bell's beam, the
@@ -101,6 +103,7 @@ const NEED_SIGNS := {
 	"window": {"at": Vector3(0, 1.85, -0.44), "post": false},
 	"walled_window": {"at": Vector3(0, 1.85, -0.44), "post": false},
 	"crest": {"at": Vector3(0, 1.45, -0.45), "post": true},
+	"finish_banner": {"at": Vector3(0, 2.62, -0.85), "post": false},
 	"planter": {"at": Vector3(0, 1.45, -0.45), "post": true},
 }
 ## The bell style's frame, modelled in Blender (tools/blender/models/bell_frame.py).
@@ -111,12 +114,17 @@ const BELL_FRAME_HALF := 0.55
 const HARBOUR := "res://assets/models/harbour_more.glb"
 ## A lit goal's light, before the look's lamp scale (kit/look.gd lamp_energy).
 const LIGHT_ENERGY := 1.2
-const STYLES := ["bell", "harbour_lantern", "crest", "window", "walled_window", "planter"]
+const STYLES := ["bell", "harbour_lantern", "crest", "window", "walled_window", "planter", "finish_banner"]
+const PancakeRace = preload("res://presentation/kit/pancake_race.gd")
+## How far north of the plate the finish banner stands (m), and its medal: its radius and height.
+const BANNER_BACK := 0.85
+const MEDAL := 0.16
+const MEDAL_UP := 1.44
 ## Styles whose cradle carries its owner's mark (kit/owner_mark.gd): the ones a
 ## spirit lights from in front, where the mark stands clear of the ornament.
 const MARKED := ["harbour_lantern", "window", "walled_window"]
 ## Root node names, one per style.
-const NAMES := {"bell": "CourtBell", "harbour_lantern": "HarbourLanternGoal", "crest": "GardenLightCrest", "window": "ArrivalWindowGoal", "walled_window": "ArrivalWindowGoal", "planter": "GardenPlanter"}
+const NAMES := {"bell": "CourtBell", "harbour_lantern": "HarbourLanternGoal", "crest": "GardenLightCrest", "window": "ArrivalWindowGoal", "walled_window": "ArrivalWindowGoal", "planter": "GardenPlanter", "finish_banner": "FinishBanner"}
 const BELL_LIGHT := Color("ffd9a2")
 const SLATE := Color("6b8984")
 ## The plaster wall's plane, just behind the window's frame.
@@ -324,6 +332,7 @@ func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> 
 		"crest": _make_crest(radius_m)
 		"window", "walled_window": _make_window(radius_m)
 		"planter": _make_planter(radius_m)
+		"finish_banner": _make_banner(radius_m)
 		_: _make_bell(radius_m)
 	parent.add_child(light)
 	for slot: String in PAD_SLOTS:
@@ -380,6 +389,15 @@ func _make_lantern(radius_m: float) -> void:
 	bell = Parts.sphere(0.10, Color("e6c98a"), head, root)
 	bell.name = "HarbourLantern"
 	_light(Parts.LIGHT, 4.5, head + Vector3(0, 0, 0.2))
+
+func _make_banner(radius_m: float) -> void:
+	_base(radius_m, 0.05, SLATE)
+	ring = _ring(radius_m, Parts.CREAM, 0.06)
+	Models.still(PancakeRace.MODEL, "finish_banner", PancakeRace.COLORS, root).position = Vector3(0, 0, -BANNER_BACK)
+	bell = Parts.disc(MEDAL, 0.04, Parts.GOLD, Vector3(0, MEDAL_UP, -BANNER_BACK), root, MEDAL, 20)
+	bell.rotation.x = PI * 0.5
+	bell.name = "FinishMedal"
+	_light(Parts.LIGHT, 4.5, Vector3(0, 1.7, 0.2 - BANNER_BACK))
 
 ## Low enough to stay clear of the completion bed's discs around it; a round
 ## lamp, since a gold diamond would read as the first spirit's mark, standing
