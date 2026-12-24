@@ -72,8 +72,8 @@ var _queue := RequestQueue.new()
 ## Big downloads (a room attempt, a replay transfer) wait in their own lane, so a slow one never
 ## holds a tap or a refresh in the main queue. Writes and every other read stay in the main queue.
 var _downloads := RequestQueue.new()
-## What is sent to a room waits in that room's own lane (room id -> RequestQueue): its slow turn never
-## holds a tap or another room's turn.
+## What is sent to a room, and the lookup of whether it arrived, waits in that room's own lane (room id ->
+## RequestQueue): neither holds a tap or another room's turn when slow.
 var _rooms: Dictionary = {}
 ## Main's API tells the app whether the server is reached (services/connectivity.gd); others say nothing.
 var connectivity: RefCounted = null
@@ -149,15 +149,22 @@ func drop_unwanted_requests() -> void:
 	for lane: RequestQueue in _rooms.values(): lane.drop_unwanted()
 
 ## The lane a request waits in: reads of bytes and of a replay transfer take the download lane, a sent
-## turn or fork its room's.
+## turn or fork and the read of its receipt their room's.
 func _lane(method: int, path: String, raw: bool) -> RequestQueue:
 	if method == HTTPClient.METHOD_GET and (raw or RegEx.create_from_string("^/v2/rooms/[A-Za-z0-9_-]{22}/replay-transfer$").search(path) != null): return _downloads
-	return _room_lane(path.get_slice("/",3)) if _sent_to_room(method,path) else _queue
+	return _room_lane(path.get_slice("/",3)) if _sent_to_room(method,path) or _looks_up_sent(method,path) else _queue
 
 static func _sent_to_room(method: int, path: String) -> bool:
 	return method == HTTPClient.METHOD_POST and RegEx.create_from_string("^/v2/rooms/[A-Za-z0-9_-]{22}/(turns|fork)$").search(path) != null
 
+## The read of whether a turn or fork already sent arrived.
+static func _looks_up_sent(method: int, path: String) -> bool:
+	return method == HTTPClient.METHOD_GET and RegEx.create_from_string("^/v2/rooms/[A-Za-z0-9_-]{22}/operations/[A-Za-z0-9_-]{1,80}$").search(path) != null
+
 func _room_lane(room_id: String) -> RequestQueue:
+	# A lane with nothing out or waiting is dropped, so rooms already left keep none.
+	for other: String in _rooms.keys():
+		if other != room_id and not _rooms[other].busy(): _rooms.erase(other)
 	if not _rooms.has(room_id): _rooms[room_id] = RequestQueue.new()
 	return _rooms[room_id]
 

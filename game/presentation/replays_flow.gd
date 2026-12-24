@@ -1883,6 +1883,8 @@ func _save_finished_replay_once(room_id: String, revision: int, in_play: bool = 
 	delays.append_array(replay_save_retry_s)
 	for delay: float in delays:
 		if delay > 0.0: await host.get_tree().create_timer(delay).timeout
+		# A turn still on its way for another room holds this save no longer than a tap.
+		host.let_turn_go(room_id)
 		var deadline := Time.get_ticks_msec() + 5000
 		while (session.busy() or _shared_archive_sync or _shared_photo_sync) and Time.get_ticks_msec() < deadline:
 			await host.get_tree().create_timer(0.1).timeout
