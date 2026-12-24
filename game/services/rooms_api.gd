@@ -417,7 +417,7 @@ static func capability_headers(method: int, path: String) -> PackedStringArray:
 	if history_supported and path.begins_with("/v2/"): headers.append("X-AfterYou-History: 1")
 	if path == "/v2/capabilities" or (packed_supported and path.begins_with("/v2/rooms")): headers.append(PACKED_HEADER)
 	if path == "/v2/capabilities" or (chat_supported and (path.begins_with("/v2/rooms") or path == "/v1/room-inbox")): headers.append(CHAT_HEADER)
-	if AbilityCatalog.BACK_ITEMS_READY and path.begins_with("/v2/rooms"): headers.append(ABILITY_SET_HEADER)
+	if AbilityCatalog.BACK_ITEMS_READY and (path == "/v2/capabilities" or path.begins_with("/v2/rooms")): headers.append(ABILITY_SET_HEADER)
 	if path == "/v2/capabilities": headers.append(TypedChat.HEADER + ": 0")
 	elif typed_chat_supported and typed_chat_path(method, path): headers.append(TypedChat.HEADER + ": " + str(TypedChat.cursor(path.get_slice("/", 3))))
 	# This build reads compressed rooms; the server says whether it serves them.

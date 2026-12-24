@@ -155,7 +155,7 @@ func _finished_xp() -> void:
 	var app := _open(Registry.RELAY, path)
 	app.pollen_scope = func() -> Dictionary: return {"server": server, "owner": owner}
 	var claimed: Array[String] = []
-	app.solo_finished = func(level: String, _finish: String) -> void: claimed.append(level)
+	app.solo_finished = func(level: String, _finish: String, _fish: Dictionary) -> void: claimed.append(level)
 	for name: String in ["relay-a", "relay-b", "relay-c", "garden-a", "garden-b", "garden-c"]:
 		_check(app.journey.accept_recording(_fixture(name)), "Finished fixture accepts " + name)
 	app._show_ready()
@@ -245,7 +245,7 @@ func _finished_xp_by_chapter() -> void:
 	var key := "level:" + level_id
 	var claimed: Array = []
 	# As services/pollen_client.gd note_solo_clear answers without the capability: the plain claim, read under the chapter.
-	app.solo_finished = func(level: String, finish: String) -> String:
+	app.solo_finished = func(level: String, finish: String, _fish: Dictionary) -> String:
 		claimed.append([level, finish])
 		wallet.queue_clear(server, owner, "level:" + level)
 		return ""

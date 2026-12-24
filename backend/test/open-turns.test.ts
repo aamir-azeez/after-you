@@ -1041,8 +1041,8 @@ describe("rooms and the second set of abilities", () => {
       const closed = await json<MutationV2 & { pollen: PollenReceipt }>(post(opened.room, guest, last, end));
       const read = await json<{ pollen: { stages: Record<string, PollenReceipt> } }>(ask(`/v2/rooms/${made.room_id}`, "GET", host)), theirs = read.pollen.stages[last.recording_hash as string];
       if (!pays) { expect(closed.pollen).not.toHaveProperty("fish"); expect(theirs).not.toHaveProperty("fish"); continue; }
-      expect(closed.pollen.fish).toEqual({ earned: price("p1", 9), left: FISH_PAY.day - price("p1", 9), game: price("p1", 9) });
-      expect(theirs.fish).toEqual({ earned: price("p0", 5), left: FISH_PAY.day - price("p0", 5), game: price("p0", 5) });
+      expect(closed.pollen.fish).toEqual({ earned: price("p1", 9), left: FISH_PAY.day - price("p1", 9), game: price("p1", 9), day: expect.any(Number) });
+      expect(theirs.fish).toEqual({ earned: price("p0", 5), left: FISH_PAY.day - price("p0", 5), game: price("p0", 5), day: expect.any(Number) });
       const again = await json<{ results: { receipt: PollenReceipt }[] }>(ask("/v1/pollen/turn-claims", "POST", guest, { schema_version: 1, claims: [{ room_id: made.room_id, recording_hash: last.recording_hash }] }));
       expect(again.results[0].receipt.fish).toEqual(closed.pollen.fish);
       expect(again.results[0].receipt.balance).toBe(closed.pollen.balance);

@@ -355,7 +355,7 @@ func _whole_run() -> void:
 	var seen: Array = []
 	var app := _screen(func(extras: VBoxContainer, context: Dictionary) -> void: seen.append([str(extras.name), str(context.kind), bool(context.together)]))
 	var claimed: Array = []
-	app.solo_finished = func(level: String, finish: String) -> String:
+	app.solo_finished = func(level: String, finish: String, _fish: Dictionary) -> String:
 		claimed.append([level, finish])
 		return finish
 	await process_frame

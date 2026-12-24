@@ -10,7 +10,7 @@ import { meterRows } from "./meter";
 // What the Fishing rod pays (pollen/fishing.ts, FISH_POLLEN): the catch both sides work out, one kept turn's worth, and the credit:
 // once per claim, up to the game's and the day's limit, for one more row. The room's side of it is in open-turns.test.ts, the solo claim's in solo-repeat-xp.test.ts. Synthetic ids only.
 const OWNER = "F".repeat(22), PARTNER = "P".repeat(22), ROOM = "R".repeat(22), SECRET = { POLLEN_SECRET: "synthetic-pollen-secret-for-tests-only-0001" };
-const DAY = 86_400_000, MONDAY = Date.UTC(2026, 11, 21, 9);
+const DAY = 86_400_000, MONDAY = Date.UTC(2026, 11, 21, 9), TODAY = Math.floor(MONDAY / DAY);
 let serial = 0;
 const hash = () => (++serial).toString(16).padStart(64, "0");
 function stage(extra: Partial<TurnFacts> = {}, at = MONDAY): TurnFacts {
@@ -79,7 +79,7 @@ describe("the facts", () => {
 describe("the credit", () => {
   it("adds the catches to the stage's receipt once, however often the claim comes back", () => inPlayer(async storage => {
     const facts = stage({ fish: 4 }), paid = await credit(storage, facts);
-    expect(paid.fish).toEqual({ earned: 4, left: FISH_PAY.day - 4, game: 4 });
+    expect(paid.fish).toEqual({ earned: 4, left: FISH_PAY.day - 4, game: 4, day: TODAY });
     expect(paid.earned).toBe(paid.turn!.total + 4);
     expect(await credit(storage, facts, MONDAY + 5000)).toEqual(paid);
     expect(stageReceipts(storage, ROOM, MONDAY)[facts.recording_hash]).toEqual(paid);
@@ -89,29 +89,29 @@ describe("the credit", () => {
   it("stops at the day's limit and starts again the next UTC day; a late claim never opens an old day twice", () => inPlayer(async storage => {
     // Each in a room of its own, so only the day counts.
     const sold = async (fish: number, at: number) => (await credit(storage, stage({ fish, room_id: String(++serial).padStart(22, "R") }, at))).fish;
-    for (let game = 1; game < 4; game++) expect(await sold(50, MONDAY)).toEqual({ earned: 50, left: FISH_PAY.day - 50 * game, game: 50 });
-    expect(await sold(45, MONDAY + 1000)).toEqual({ earned: 45, left: 5, game: 45 });
-    expect(await sold(20, MONDAY + 1000)).toEqual({ earned: 5, left: 0, game: 5 });
-    expect(await sold(3, MONDAY + 2000)).toEqual({ earned: 0, left: 0, game: 0 });
-    expect(await sold(3, MONDAY + DAY)).toEqual({ earned: 3, left: FISH_PAY.day - 3, game: 3 });
-    expect(await sold(3, MONDAY + 3000)).toEqual({ earned: 3, left: FISH_PAY.day - 6, game: 3 });
+    for (let game = 1; game < 4; game++) expect(await sold(50, MONDAY)).toEqual({ earned: 50, left: FISH_PAY.day - 50 * game, game: 50, day: TODAY });
+    expect(await sold(45, MONDAY + 1000)).toEqual({ earned: 45, left: 5, game: 45, day: TODAY });
+    expect(await sold(20, MONDAY + 1000)).toEqual({ earned: 5, left: 0, game: 5, day: TODAY });
+    expect(await sold(3, MONDAY + 2000)).toEqual({ earned: 0, left: 0, game: 0, day: TODAY });
+    expect(await sold(3, MONDAY + DAY)).toEqual({ earned: 3, left: FISH_PAY.day - 3, game: 3, day: TODAY + 1 });
+    expect(await sold(3, MONDAY + 3000)).toEqual({ earned: 3, left: FISH_PAY.day - 6, game: 3, day: TODAY + 1 });
   }));
   it("stops at the game's limit, room by room", () => inPlayer(async storage => {
     const sold = async (fish: number, room_id = ROOM) => (await credit(storage, stage({ fish, room_id }))).fish;
-    expect(await sold(20)).toEqual({ earned: 20, left: 180, game: 20 });
-    expect(await sold(20)).toEqual({ earned: 20, left: 160, game: 40 });
-    expect(await sold(20)).toEqual({ earned: 10, left: 150, game: 50 });
-    expect(await sold(20)).toEqual({ earned: 0, left: 150, game: 50 });
-    expect(await sold(20, "S".repeat(22))).toEqual({ earned: 20, left: 130, game: 20 });
+    expect(await sold(20)).toEqual({ earned: 20, left: 180, game: 20, day: TODAY });
+    expect(await sold(20)).toEqual({ earned: 20, left: 160, game: 40, day: TODAY });
+    expect(await sold(20)).toEqual({ earned: 10, left: 150, game: 50, day: TODAY });
+    expect(await sold(20)).toEqual({ earned: 0, left: 150, game: 50, day: TODAY });
+    expect(await sold(20, "S".repeat(22))).toEqual({ earned: 20, left: 130, game: 20, day: TODAY });
   }));
   it("sells a solo run once: the same finish answers again, a redo of the run adds only what is new", () => inPlayer(async storage => {
     const run = (worth: number, finish: string, game = "a".repeat(16)) => { const done = creditSoloFish(storage, { game, worth }, finish.repeat(16), MONDAY, () => true); if (!done.ok) throw new Error(done.code); return done.value; };
-    expect(run(12, "1")).toEqual({ fish: { earned: 12, left: 188, game: 12 }, balance: 12 });
-    expect(run(12, "1")).toEqual({ fish: { earned: 12, left: 188, game: 12 }, balance: 12 });
-    expect(run(15, "2")).toEqual({ fish: { earned: 3, left: 185, game: 15 }, balance: 15 });
-    expect(run(4, "3")).toEqual({ fish: { earned: 0, left: 185, game: 15 }, balance: 15 });
-    expect(run(90, "4")).toEqual({ fish: { earned: 35, left: 150, game: 50 }, balance: 50 });
-    expect(run(20, "5", "b".repeat(16)).fish).toEqual({ earned: 20, left: 130, game: 20 });
+    expect(run(12, "1")).toEqual({ fish: { earned: 12, left: 188, game: 12, day: TODAY }, balance: 12 });
+    expect(run(12, "1")).toEqual({ fish: { earned: 12, left: 188, game: 12, day: TODAY }, balance: 12 });
+    expect(run(15, "2")).toEqual({ fish: { earned: 3, left: 185, game: 15, day: TODAY }, balance: 15 });
+    expect(run(4, "3")).toEqual({ fish: { earned: 0, left: 185, game: 15, day: TODAY }, balance: 15 });
+    expect(run(90, "4")).toEqual({ fish: { earned: 35, left: 150, game: 50, day: TODAY }, balance: 50 });
+    expect(run(20, "5", "b".repeat(16)).fish).toEqual({ earned: 20, left: 130, game: 20, day: TODAY });
     expect(historyView(storage, MONDAY).entries).toEqual([]);
     expect(creditSoloFish(storage, { game: "c".repeat(16), worth: 5 }, "6".repeat(16), MONDAY, () => false)).toMatchObject({ ok: false });
   }));

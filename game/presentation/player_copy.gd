@@ -280,7 +280,7 @@ const POLLEN_ROW_DUEL_HELD := "Duel bonus +%s, paid when the duel ends"
 const POLLEN_ROW_FIRST_CLEAR := "First clear"
 const POLLEN_ROW_FIRST_HARD_CLEAR := "First Hard clear"
 const POLLEN_ROW_CATCHES := "Fishing"
-const POLLEN_CATCHES_FULL := "Your catches have sold for all they can today."
+const POLLEN_CATCHES_FULL := "You've sold all the catches you can today."
 const POLLEN_ROW_EARNED := "Pollen earned"
 ## Under an item bloom's tag: where the item went and its tier ("Added to your Wardrobe. Common.").
 const POLLEN_ITEM_ADDED := "Added to your Wardrobe. %s."
@@ -451,10 +451,15 @@ const ABILITY_WAITING := "You can't use this while you wait for your friend."
 const ABILITY_NO_FRIEND_YET := "%s works here once your friend joins with the newest After You."
 const ABILITY_ROOM_TOO_OLD := "%s works here once you both have the newest After You."
 ## The Fishing rod: what a cast can bring up, by number (core/physical/abilities.gd catch_of; the prices are the server's,
-## backend/src/pollen/fishing.ts, cheapest first), and what the toast says: in a room, and solo.
+## backend/src/pollen/fishing.ts, cheapest first), and what the toast says; once for each reason when a catch sells for nothing (services/fish_pay.gd sale).
 const ABILITY_CATCHES: Array[String] = ["an old boot", "a soggy sock", "a tin can", "a rubber duck", "a teacup", "a small fish", "a kettle", "a big fish", "a toy boat", "a golden fish"]
 const ABILITY_CAUGHT := "You caught %s!"
-const ABILITY_CAUGHT_SOLO := "You caught %s! Catches don't sell in solo games."
+const ABILITY_CAUGHT_UNSOLD := {
+	"stage": "You caught %s! You've sold all you can in this stage.",
+	"game": "You caught %s! You've sold all you can in this game.",
+	"day": "You caught %s! You've sold all you can today.",
+	"paid": "You caught %s! This stage's catches are already sold.",
+}
 const ABILITY_XP_MORE := "%s more XP to level up"
 ## What a level gives, built from the catalog's rest numbers (presentation/ability_lines.gd): a rest in seconds, or
 ## how often in turns (every turn, every 2nd, every 3rd).
@@ -487,6 +492,8 @@ const LEVEL_XP_GAIN := "+%s XP"
 const LEVEL_XP_GAIN_HARD := "+%s XP (Hard)"
 ## The XP row's small note on a solo repeat clear, and when the day's repeat limit is reached (no XP given).
 const LEVEL_XP_REPEAT := "Repeat clear"
+## Under a solo finish still waiting to be claimed: what its catches will add.
+const SOLO_FISH_WAITING := "+%d Pollen from fishing saved too."
 const LEVEL_XP_CAP := "Daily repeat limit reached"
 ## The XP row's small note when the gain holds the first-of-the-day bonus.
 const LEVEL_XP_DAY := "+%s first game today"

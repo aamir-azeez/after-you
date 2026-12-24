@@ -270,13 +270,14 @@ func _settle_claims(context: Dictionary, batch: Array, response: Dictionary) -> 
 ## not settled or waiting is queued, as at launch. Returns the run id the end card reads the XP under: the finish id when
 ## the claim carries it, "" when it goes as the chapter's first clear (its result is kept under the chapter, pollen_wallet.gd
 ## settle_clear), and the finish id again when nothing pays (a repeat the server does not count), so no old row shows.
-func note_solo_clear(level: String, finish: String = "") -> String:
+## `fish`: the run's catches (fish_pay.gd solo_claim), sold with a claim that carries the finish id.
+func note_solo_clear(level: String, finish: String = "", fish: Dictionary = {}) -> String:
 	var context := scope()
 	if context.is_empty(): return finish
 	# A finish id goes only when the server said it counts them; an older server rejects the unknown field.
 	var counted: bool = not finish.is_empty() and wallet.solo_repeat(context.server, context.owner)
 	var key := "solo:%s:%s" % [level, finish] if counted else "level:" + level
-	if wallet.queue_clear(context.server, context.owner, key): flush()
+	if wallet.queue_clear(context.server, context.owner, key, fish if counted else {}): flush()
 	return finish if counted or wallet.cleared(context.server, context.owner, key) else ""
 
 ## Chapters finished solo that have no first clear settled yet wait to be claimed.
@@ -296,7 +297,8 @@ func _settle_clears(context: Dictionary, batch: Array, response: Dictionary) -> 
 	for index in range(batch.size()):
 		var answer: Variant = data.results[index]
 		var claim: Dictionary = batch[index].claim
-		if not answer is Dictionary or claim.keys().any(func(field: String) -> bool: return answer.get(field) != claim[field]): continue
+		# The answer names the claim back, except its catches.
+		if not answer is Dictionary or claim.keys().any(func(field: String) -> bool: return field != "fish" and answer.get(field) != claim[field]): continue
 		wallet.settle_clear(context.server, context.owner, batch[index].key, answer)
 		progressed = progressed or answer.get("status") in ["credited", "refused"]
 	return progressed

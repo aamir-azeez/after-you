@@ -830,6 +830,10 @@ func ability_view() -> Dictionary:
 		if state.has("cast"): view[slot]["cast"] = {"x": int(state.cast.x), "z": int(state.cast.z), "left": int(state.cast.left)}
 	return view
 
+## The record's ability key as the live pip has played so far ({} when it wears none).
+func ability_record() -> Dictionary:
+	return {Abilities.RECORD_KEY: Abilities.header(_ability_worn, _ability_uses)} if _open_turns() and not _ability_worn.is_empty() else {}
+
 ## Whether this turn's live pip may wear an ability (open turns only).
 func wears_abilities() -> bool:
 	return _open_turns()
@@ -1704,7 +1708,7 @@ func export_recording() -> Dictionary:
 	# Open turns: H, the world at the start and at tick M (the next turn's start; "" before then).
 	if _open_turns(): record.merge({OpenTurns.HANDOFF_TICK: handoff_tick, OpenTurns.START_HASH: _start_hash, OpenTurns.HANDOFF_HASH: _handoff_hash})
 	# Open turns: the live pip's ability and its uses, only when it wore one.
-	if _open_turns() and not _ability_worn.is_empty(): record[Abilities.RECORD_KEY] = Abilities.header(_ability_worn, _ability_uses)
+	record.merge(ability_record())
 	# Open turns: the live pip's quick chat lines, only when it said any.
 	if _open_turns() and not _chat_uses.is_empty(): record[ChatLines.RECORD_KEY] = ChatLines.header(_chat_uses)
 	if packed_recordings or _open_turns(): record = RecordingCodec.packed_form(record)

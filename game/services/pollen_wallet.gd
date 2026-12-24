@@ -26,7 +26,11 @@ extends RefCounted
 ##   `turn.stage`, a turn that pays nothing itself answers {stage_pay: true}, and
 ##   a turn's receipt without `turn.stage` (a server that pays per turn) clears it.
 ##   While it holds, Turn saved shows no Pollen lines and the stage cleared card
-##   shows the stage's (relay_preview.gd).
+##   shows the stage's (relay_preview.gd);
+## - fish_pay: what the Fishing rod's catches sell for and the most they pay a stage, a game and a day, as the server's
+##   capabilities said ({} while they don't pay); fish_day: what a day had left after its last receipt; fish_games: what the
+##   last games (a room's id, or a solo run's) paid so far; clear_fish: the catches a waiting solo clear carries, by its
+##   key, with what they add. Together they let a catch show its true price at once, offline too (services/fish_pay.gd).
 ##
 ## Every value read from the file or a server reply is checked; anything that
 ## fails is dropped. A file that cannot be read reads as empty, and the client
@@ -36,6 +40,7 @@ const AtomicFile = preload("res://services/atomic_file.gd")
 const Typed = preload("res://services/typed_values.gd")
 const FruitWallet = preload("res://services/fruit_wallet.gd")
 const PlayerLevel = preload("res://services/player_level.gd")
+const FishPay = preload("res://services/fish_pay.gd")
 
 const PATH := "user://pollen_wallet.json"
 const VERSION := 1
@@ -49,6 +54,8 @@ const MAX_RESULTS := 8
 ## First clears waiting, and first clears already settled (remembered so they are not sent again).
 const MAX_CLEARS := 32
 const MAX_CLEARED := 256
+## Games whose catches' pay is remembered (fish_games).
+const MAX_FISH_GAMES := 16
 const LEVEL_PATTERN := "^[a-z0-9-]{1,64}$"
 const BONUSES := ["first_try", "gold_pace", "silver_pace", "hard"]
 ## Item bloom tiers (backend rates.json item_blooms); an earned item never drops.
@@ -179,8 +186,11 @@ static func checked_receipt(value: Variant) -> Dictionary:
 		kept["item_bloom"] = bloom
 	# The Fishing rod's catches this credit sold, counted in `earned`, and what the day has left (backend pollen/fishing.ts).
 	if value.has("fish"):
-		if not value.fish is Dictionary or not _count(value.fish.get("earned")) or not _count(value.fish.get("left")): return {}
-		kept["fish"] = {"earned": Typed.as_int(value.fish.earned), "left": Typed.as_int(value.fish.left)}
+		var fish := {}
+		for field: String in ["earned", "left", "game", "day"]:
+			if not value.fish is Dictionary or not _count(value.fish.get(field)): return {}
+			fish[field] = Typed.as_int(value.fish[field])
+		kept["fish"] = fish
 	_keep_fruit_parts(value, kept)
 	# The player XP this credit gave (services/player_level.gd), while the server counts levels.
 	var xp := PlayerLevel.checked_xp(value.get("xp"))
@@ -277,6 +287,68 @@ func set_solo_repeat(server: String, owner: String, on: bool) -> void:
 	scope.solo_repeat = on
 	_save()
 
+# --- The Fishing rod's catches ------------------------------------------------
+
+## The server's `fish_pay` capability; anything else (null) means the catches don't pay.
+func note_fish_pay(server: String, owner: String, value: Variant) -> void:
+	var rules := FishPay.checked_rules(value)
+	var scope := _scope(server, owner, not rules.is_empty())
+	if scope.is_empty() or scope.get("fish_pay", {}) == rules: return
+	scope["fish_pay"] = rules
+	_save()
+
+## What catches sell for (services/fish_pay.gd checked_rules), or {} while they don't pay.
+func fish_pay(server: String, owner: String) -> Dictionary:
+	var scope := _scope(server, owner)
+	return scope.get("fish_pay", {}) if bool(scope.get("enabled", false)) else {}
+
+## What a game's catches have paid (a room's id, or fish_pay.gd solo_game), with a solo finish that still waits to be claimed.
+func fish_paid(server: String, owner: String, game: String) -> int:
+	var scope := _scope(server, owner)
+	var paid := 0
+	for entry: Dictionary in scope.get("fish_games", []):
+		if entry.game == game: paid = int(entry.paid)
+	for waiting: Dictionary in scope.get("clear_fish", {}).values():
+		if waiting.claim.game == game: paid += int(waiting.adds)
+	return paid
+
+## What today (UTC) still pays, less what waits to be claimed.
+func fish_day_left(server: String, owner: String) -> int:
+	var scope := _scope(server, owner)
+	var last: Dictionary = scope.get("fish_day", {})
+	var left := int(last.left) if int(last.get("day", -1)) >= floori(Time.get_unix_time_from_system() / 86400.0) else int(scope.get("fish_pay", {}).get("day", 0))
+	for waiting: Dictionary in scope.get("clear_fish", {}).values(): left -= int(waiting.adds)
+	return maxi(0, left)
+
+## How many of a room's stages have paid this player, among the results kept.
+func stages_paid(server: String, owner: String, room_id: String) -> int:
+	return _scope(server, owner).get("results", []).filter(func(entry: Dictionary) -> bool: return entry.room_id == room_id and entry.receipt.get("turn", {}).get("stage", false) == true).size()
+
+## What the catches of a solo finish waiting under `key` add once it is claimed.
+func fish_waiting(server: String, owner: String, key: String) -> int:
+	return int(_scope(server, owner).get("clear_fish", {}).get(key, {}).get("adds", 0))
+
+## A receipt's catches: the game's pay so far (`game`), and its day's.
+static func _note_fish(scope: Dictionary, game: String, receipt: Dictionary) -> void:
+	if not receipt.has("fish"): return
+	var games: Array = scope.get("fish_games", [])
+	var paid := int(receipt.fish.game)
+	for entry: Dictionary in games:
+		if entry.game == game: paid = maxi(paid, int(entry.paid))
+	games = games.filter(func(entry: Dictionary) -> bool: return entry.game != game)
+	games.append({"game": game, "paid": paid})
+	scope["fish_games"] = games.slice(maxi(0, games.size() - MAX_FISH_GAMES))
+	var last: Dictionary = scope.get("fish_day", {})
+	if int(receipt.fish.day) > int(last.get("day", -1)): scope["fish_day"] = {"day": int(receipt.fish.day), "left": int(receipt.fish.left)}
+	elif int(receipt.fish.day) == int(last.day): scope["fish_day"] = {"day": int(last.day), "left": mini(int(last.left), int(receipt.fish.left))}
+
+## A waiting solo clear's catches read back from the file, or {} when they are not {claim: {game, stages}, adds}.
+static func _checked_clear_fish(value: Variant) -> Dictionary:
+	if not value is Dictionary or not value.get("claim") is Dictionary or not _count(value.get("adds")): return {}
+	var claim: Dictionary = value.claim
+	if not claim.get("game") is String or _finish.search(claim.game) == null or not claim.get("stages") is Array or claim.stages.is_empty() or claim.stages.any(func(stage: Variant) -> bool: return not stage is String): return {}
+	return {"claim": {"game": claim.game, "stages": claim.stages.duplicate()}, "adds": Typed.as_int(value.adds)}
+
 ## Whether the server pays per completed stage (see `stage_pay` above).
 func stage_pay(server: String, owner: String) -> bool:
 	return bool(_scope(server, owner).get("stage_pay", false))
@@ -361,6 +433,7 @@ func note_receipt(server: String, owner: String, room_id: String, recording_hash
 	if kept.is_empty() or scope.is_empty() or not valid_room(room_id) or not valid_hash(recording_hash): return false
 	_drop_claim(scope, room_id, recording_hash)
 	_keep_result(scope, room_id, recording_hash, kept)
+	_note_fish(scope, room_id, kept)
 	# The receipt's balance is the server's newest; earned and bank are only ever
 	# taken from a wallet answer, so a phone that has none asks for one.
 	if not (scope.wallet as Dictionary).is_empty(): scope.wallet.balance = kept.balance
@@ -477,15 +550,25 @@ func solo_waiting(server: String, owner: String, level: String) -> bool:
 func clear_waiting(server: String, owner: String, level: String) -> bool:
 	return solo_waiting(server, owner, level) or ("level:" + level) in _scope(server, owner).get("clears", [])
 
-## Queues a first clear to claim, unless it waits already or the server settled it.
-func queue_clear(server: String, owner: String, key: String) -> bool:
+## Queues a first clear to claim, unless it waits already or the server settled it. `fish`: a solo finish's catches
+## (fish_pay.gd solo_claim), sold with it.
+func queue_clear(server: String, owner: String, key: String, fish: Dictionary = {}) -> bool:
 	if not valid_clear(key): return false
 	var scope := _scope(server, owner, true)
 	if scope.is_empty() or key in scope.cleared or key in scope.clears: return false
+	if not fish.is_empty() and not fish_pay(server, owner).is_empty():
+		var adds := mini(fish_day_left(server, owner), maxi(0, FishPay.claim_worth(fish, fish_pay(server, owner)) - fish_paid(server, owner, fish.game)))
+		scope.get_or_add("clear_fish", {})[key] = {"claim": fish, "adds": adds}
 	scope.clears.append(key)
 	scope.clears = scope.clears.slice(maxi(0, scope.clears.size() - MAX_CLEARS))
+	_drop_loose_fish(scope)
 	_save()
 	return true
+
+## Catches kept for a clear that no longer waits go with it.
+static func _drop_loose_fish(scope: Dictionary) -> void:
+	for key: String in scope.get("clear_fish", {}).keys():
+		if not key in scope.clears: scope.clear_fish.erase(key)
 
 ## A first clear this player's own turn claim already carries (the turn that finished the
 ## chapter pays its clears with it): never sent as a clear claim of its own.
@@ -504,7 +587,10 @@ func clear_claims(server: String, owner: String, limit: int = MAX_CLEARS) -> Arr
 	return scope.clears.slice(0, limit).map(func(key: String) -> Dictionary:
 		if key.begins_with("solo:"):
 			var parts := solo_key_parts(key)
-			return {"key": key, "claim": {"level_id": parts[0], "finish": parts[1]}}
+			var claim := {"level_id": parts[0], "finish": parts[1]}
+			# Only a server that says catches pay knows the field.
+			if scope.get("clear_fish", {}).has(key) and not fish_pay(server, owner).is_empty(): claim["fish"] = scope.clear_fish[key].claim
+			return {"key": key, "claim": claim}
 		return {"key": key, "claim": {"room_id": key.substr(5)} if key.begins_with("room:") else {"level_id": key.substr(6)}})
 
 ## The server's answer to one first clear: credited or refused settles it for good (a refusal
@@ -514,6 +600,7 @@ func settle_clear(server: String, owner: String, key: String, answer: Variant) -
 	var scope := _scope(server, owner)
 	if scope.is_empty() or not answer is Dictionary or not key in scope.clears: return
 	scope.clears.erase(key)
+	var sold: Dictionary = scope.get("clear_fish", {}).get(key, {})
 	var room := ""
 	var solo := ""
 	if answer.get("status") in ["credited", "refused"]:
@@ -522,6 +609,8 @@ func settle_clear(server: String, owner: String, key: String, answer: Variant) -
 		var level_key: String = "level:" + str(parts[0]) if not parts.is_empty() else key
 		if not level_key in scope.cleared: _remember_cleared(scope, level_key)
 		var receipt := checked_receipt(answer.get("receipt"))
+		_drop_loose_fish(scope)
+		if not sold.is_empty(): _note_fish(scope, sold.claim.game, receipt)
 		if not receipt.is_empty() and not (scope.wallet as Dictionary).is_empty(): scope.wallet.balance = receipt.balance
 		# A first clear may pay an achievement (its first chapter together): the Fruit store keeps it.
 		if not receipt.is_empty():
@@ -541,10 +630,13 @@ func settle_clear(server: String, owner: String, key: String, answer: Variant) -
 			_keep_result(scope, room, ROOM_CLEAR, line)
 		# A solo finish's XP (a first clear, or a repeat with its note), for the solo end card: kept under its finish id, else under the chapter.
 		# A repeat's Pollen (SOLO_REPEAT_XP: 10 a stage, 30 a day) shows in the card's Pollen row; a first clear's Pollen is not shown on the solo card.
-		if (key.begins_with("level:") or not parts.is_empty()) and receipt.has("xp"):
+		# The catches it sold show beside either.
+		if (key.begins_with("level:") or not parts.is_empty()) and (receipt.has("xp") or receipt.has("fish")):
 			solo = SOLO_CLEAR + (str(parts[1]) if not parts.is_empty() else key.substr(6))
-			var repeat_pollen: int = int(receipt.earned) if not parts.is_empty() and lines.is_empty() else 0
-			_keep_result(scope, SOLO_ROOM, solo, {"earned": repeat_pollen, "balance": receipt.balance, "clears": [], "xp": receipt.xp})
+			var line := {"earned": int(receipt.earned) if not parts.is_empty() and lines.is_empty() else int(receipt.get("fish", {}).get("earned", 0)), "balance": receipt.balance, "clears": []}
+			for part: String in ["xp", "fish"]:
+				if receipt.has(part): line[part] = receipt[part]
+			_keep_result(scope, SOLO_ROOM, solo, line)
 	else:
 		scope.clears.append(key)
 	_save()
@@ -587,13 +679,22 @@ func _load() -> void:
 	for key: Variant in parsed.scopes:
 		var value: Variant = parsed.scopes[key]
 		if not key is String or not key.contains("|") or not value is Dictionary: continue
-		var scope := {"enabled": Typed.equal(value.get("enabled"), true), "item_blooms": Typed.equal(value.get("item_blooms"), true), "stage_pay": Typed.equal(value.get("stage_pay"), true), "wallet": {}, "claims": [], "results": [], "clears": [], "cleared": []}
+		var scope := {"enabled": Typed.equal(value.get("enabled"), true), "item_blooms": Typed.equal(value.get("item_blooms"), true), "stage_pay": Typed.equal(value.get("stage_pay"), true), "solo_repeat": Typed.equal(value.get("solo_repeat"), true), "wallet": {}, "claims": [], "results": [], "clears": [], "cleared": []}
 		for list: String in ["clears", "cleared"]:
 			if value.get(list) is Array:
 				for entry: Variant in value[list]:
 					if valid_clear(entry) and not entry in scope[list]: scope[list].append(entry)
 		scope.clears = scope.clears.slice(maxi(0, scope.clears.size() - MAX_CLEARS))
 		scope.cleared = scope.cleared.slice(maxi(0, scope.cleared.size() - MAX_CLEARED))
+		scope["fish_pay"] = FishPay.checked_rules(value.get("fish_pay"))
+		var last: Dictionary = Typed.as_dict(value.get("fish_day"))
+		if _count(last.get("day")) and _count(last.get("left")): scope["fish_day"] = {"day": Typed.as_int(last.day), "left": Typed.as_int(last.left)}
+		if value.get("fish_games") is Array:
+			scope["fish_games"] = value.fish_games.filter(func(entry: Variant) -> bool: return entry is Dictionary and entry.get("game") is String and _count(entry.get("paid"))).map(func(entry: Dictionary) -> Dictionary: return {"game": entry.game, "paid": Typed.as_int(entry.paid)})
+		scope["clear_fish"] = {}
+		for clear: String in scope.clears:
+			var fish := _checked_clear_fish(Typed.as_dict(value.get("clear_fish")).get(clear))
+			if not fish.is_empty(): scope.clear_fish[clear] = fish
 		var kept_wallet: Variant = value.get("wallet")
 		if kept_wallet is Dictionary and not kept_wallet.is_empty(): scope.wallet = checked_wallet(kept_wallet.merged({"schema_version": 1}))
 		if value.get("claims") is Array:

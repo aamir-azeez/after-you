@@ -89,13 +89,23 @@ static func rows(receipt: Dictionary, full_journey: bool = true, fruits: bool = 
 	if int(fish.get("earned", 0)) > 0: out.append(_row("fish", PlayerCopy.POLLEN_ROW_CATCHES, PollenMoney.grouped(int(fish.earned)), true))
 	if fish.get("left", 1) == 0: out.append(_row("reason", PlayerCopy.POLLEN_CATCHES_FULL))
 	var clears: Array = receipt.get("clears", [])
+	# A repeated solo level's own Pollen, beside its catches.
+	var repeat := int(receipt.get("earned", 0)) - int(fish.earned) if not fish.is_empty() and turn.is_empty() and clears.is_empty() else 0
+	if repeat > 0: out.append(_row("clear", PlayerCopy.LEVEL_XP_REPEAT, PollenMoney.grouped(repeat), true))
 	for clear: Dictionary in clears:
 		out.append(_row("clear", PlayerCopy.POLLEN_ROW_FIRST_HARD_CLEAR if clear.get("kind") == "hardclear" else PlayerCopy.POLLEN_ROW_FIRST_CLEAR, PollenMoney.grouped(int(clear.get("total", 0))), true))
 	# More than one part (a turn and its clears, or a bloom's Pollen): what it all came to.
-	var parts := int(not turn.is_empty()) + clears.size() + int(item.has("pollen")) + int(int(fish.get("earned", 0)) > 0)
+	var parts := int(not turn.is_empty()) + clears.size() + int(item.has("pollen")) + int(int(fish.get("earned", 0)) > 0) + int(repeat > 0)
 	if parts > 1: out.append(_row("earned", PlayerCopy.POLLEN_ROW_EARNED, PollenMoney.grouped(int(receipt.get("earned", 0))), true))
 	if fruits: out.append_array(fruit_rows(receipt))
 	return out
+
+## The last stage's receipt as the end card shows it: Fishing is what the whole game's catches paid (`game_fish`), counted in
+## the sum under it.
+static func whole_game(receipt: Dictionary, game_fish: int) -> Dictionary:
+	var fish: Dictionary = receipt.get("fish", {"earned": 0})
+	if receipt.is_empty() or game_fish <= int(fish.earned): return receipt
+	return receipt.merged({"earned": int(receipt.earned) + game_fish - int(fish.earned), "fish": fish.merged({"earned": game_fish}, true)}, true)
 
 ## A fruit row for each achievement the receipt paid (`fruits.paid`, oldest
 ## first as the server lists them): its name and "10 Fruits". [] for none, or

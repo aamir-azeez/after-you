@@ -4,7 +4,7 @@ extends RefCounted
 ##
 ## Host contract (relay_preview.gd): sim, world, settings, controls, mode, running, backgrounded, soundscape,
 ## memory_wait, journey, online_session, chapter_key, _room_context_lost, _facing_move; calls _toast(), _update_hud(),
-## _pairs() and _hard_on().
+## _pairs(), _hard_on() and _pollen_scope().
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const Journey = preload("res://services/relay_journey.gd")
 const AbilityEquip = preload("res://services/ability_equip.gd")
@@ -12,6 +12,12 @@ const AbilityCatalog = preload("res://services/ability_catalog.gd")
 const AbilityRules = preload("res://core/physical/abilities.gd")
 const AbilityFx = preload("res://presentation/kit/ability_fx.gd")
 const SplashBurst = preload("res://presentation/kit/splash_burst.gd")
+const PollenRise = preload("res://presentation/kit/pollen_rise.gd")
+const EndReactions = preload("res://presentation/end_reactions.gd")
+const FishPay = preload("res://services/fish_pay.gd")
+const OpenTurns = preload("res://core/physical/open_turns.gd")
+const PollenWallet = preload("res://services/pollen_wallet.gd")
+const PollenSurfaces = preload("res://services/pollen_surfaces.gd")
 
 var host: Node
 ## Open turns: an ability use for the next live tick (with_ability), null for
@@ -32,6 +38,10 @@ var _recorded_dozes: Dictionary = {}
 var _ability_props: Dictionary = {}
 ## Why this room plays without the level's ability (held_out), as this screen last said it.
 var _held_out_said := ""
+## What this game's catches sold before this turn (_fish_game), worked out once a turn; {} until then.
+var _fish: Dictionary = {}
+## The reasons a catch sold for nothing that this screen has said, each once ("stage" once a stage).
+var _unsold_said: Dictionary = {}
 var sleep_due := false
 
 func _init(screen: Node) -> void:
@@ -42,6 +52,8 @@ func _init(screen: Node) -> void:
 func with_ability(input: Dictionary) -> Dictionary:
 	if not host.sim.has_method("wears_abilities") or not host.sim.wears_abilities(): return input
 	var worn: Dictionary = kept_ability() if Journey.tick_of(host.sim) == 0 else {}
+	# Read now, before the pip moves, rather than as the catch comes up.
+	if worn.get("id") == AbilityCatalog.FISHING_ROD: _fish_game()
 	if worn.is_empty() and ability_press == null: return input
 	if not worn.is_empty(): input[AbilityRules.WORN] = worn
 	if ability_press != null: input[AbilityRules.USE] = ability_press
@@ -229,7 +241,7 @@ func ability_effects(state: Dictionary, before: Dictionary) -> void:
 			if actors.has(tag.get_slice(":", 1)): actors[tag.get_slice(":", 1)].play_bump(reduced)
 		elif tag.begins_with("caught:"):
 			caught[tag.get_slice(":", 1)] = int(tag.get_slice(":", 2))
-			if host.mode == "play" and tag.get_slice(":", 1) == str(state.get("active_slot", "")): host._toast(_caught_words(int(tag.get_slice(":", 2))))
+			if host.mode == "play" and tag.get_slice(":", 1) == str(state.get("active_slot", "")): _sell(int(tag.get_slice(":", 2)), actors.get(tag.get_slice(":", 1)), reduced)
 		elif tag.begins_with("hurrah:"):
 			var glad := tag.get_slice(":", 1)
 			if actors.has(glad) and is_instance_valid(actors[glad]): actors[glad].play_hurrah(reduced, AbilityFx.catch_stand_in(int(caught[glad])) if caught.has(glad) else null)
@@ -263,17 +275,77 @@ func _place_ability_props(state: Dictionary, actors: Dictionary) -> void:
 			(_ability_props[key] as Node3D).position = _world_spot(pip, {"x": at.x, "z": at.z, "height": at.get("height", AbilityFx.FLOAT_CM)})
 	clear_props(now)
 
-## Lets go of the props not in `kept` (a turn that starts again keeps none).
+## A turn starts, or starts again: nothing in the air, and its game's catches are read again.
+func reset_turn() -> void:
+	clear_props()
+	_fish = {}
+
+## Lets go of the props not in `kept`.
 func clear_props(kept: Dictionary = {}) -> void:
 	for key: String in _ability_props.keys():
 		if kept.has(key): continue
 		if is_instance_valid(_ability_props[key]): (_ability_props[key] as Node).queue_free()
 		_ability_props.erase(key)
 
-## What the player reads when their cast comes up: solo it never sells. In a room only the stage's receipt says what sold,
-## since the day's limit or a stage already paid can leave a catch unsold.
-func _caught_words(index: int) -> String:
-	return (PlayerCopy.ABILITY_CAUGHT_SOLO if host.online_session == null else PlayerCopy.ABILITY_CAUGHT) % PlayerCopy.ABILITY_CATCHES[index]
+## The player's own catch came up: what it is, and "+N" over the pip once it puts the catch away. What it sells for comes from
+## the record so far (services/fish_pay.gd), the same number the server pays with the stage or the solo finish, with no request.
+## A catch that sells for nothing says why, once for each reason.
+func _sell(index: int, pip: Variant, reduced: bool) -> void:
+	var sale := _fish_sale()
+	var said: String = str(sale.why) + (str(_fish.get("stage", "")) if sale.why in [FishPay.STAGE, FishPay.PAID] else "")
+	var words := PlayerCopy.ABILITY_CAUGHT
+	if not str(sale.why).is_empty() and not _unsold_said.has(said):
+		_unsold_said[said] = true
+		words = str(PlayerCopy.ABILITY_CAUGHT_UNSOLD[sale.why])
+	host._toast(words % PlayerCopy.ABILITY_CATCHES[index])
+	if int(sale.amount) <= 0 or not pip is Node3D or not is_instance_valid(host.hud): return
+	var refs := [weakref(host.world.get("camera")), weakref(pip), weakref(host.hud)]
+	var sound := func() -> void: if is_instance_valid(host.soundscape): host.soundscape.play_fixed_cue("ui_pollen")
+	PollenRise.start(host.hud, int(sale.amount), func() -> Variant: return EndReactions.point_above(refs[0], refs[1], refs[2], PollenRise.HEIGHT), pip.HURRAH_DURATION, reduced, sound)
+
+## What the catch that just came up sells for: {amount, why} (fish_pay.gd sale), {0, ""} where catches don't sell.
+func _fish_sale() -> Dictionary:
+	var game := _fish_game()
+	if not game.has("rules"): return {"amount": 0, "why": ""}
+	if game.done: return {"amount": 0, "why": FishPay.PAID}
+	var turn: Dictionary = {"checkpoint_hash": str(host.sim._checkpoint.checkpoint_hash), "player_slot": str(host.sim.active_slot), "duration_ticks": Journey.tick_of(host.sim)}.merged(host.sim.ability_record())
+	var now := FishPay.worth([turn], game.rules)
+	turn.duration_ticks -= 1
+	var before := FishPay.worth([turn], game.rules)
+	return FishPay.sale(game.rules, game, int(game.sold) + before, now - before)
+
+## This game's catches before this turn, as fish_pay.gd sale takes them, with `rules`, `stage` (its index), `sold` (this stage's
+## earlier turns that sell for this player) and `done` (this stage paid already: a room's pays once). No rules where catches don't sell.
+func _fish_game() -> Dictionary:
+	if not _fish.is_empty(): return _fish
+	_fish = {"stage": ""}
+	var scope: Dictionary = host._pollen_scope()
+	if scope.is_empty() or host.journey == null or not PollenSurfaces.shared().earning_visible(): return _fish
+	var wallet: RefCounted = PollenWallet.shared()
+	var server := str(scope.server)
+	var owner := str(scope.owner)
+	var rules: Dictionary = wallet.fish_pay(server, owner)
+	# Solo they are sold with the finish's own claim, which only a server that counts finishes takes.
+	if rules.is_empty() or (host.online_session == null and not wallet.solo_repeat(server, owner)): return _fish
+	var turns: Array = (host.journey.memory_chain() + [host.journey.prior_recording()]).filter(func(turn: Dictionary) -> bool: return not turn.is_empty())
+	_fish = {"rules": rules, "day": wallet.fish_day_left(server, owner), "done": false}
+	if host.online_session != null:
+		var room: Dictionary = host.journey.snapshot()
+		var paid: int = wallet.fish_paid(server, owner, str(room.room_id))
+		_fish.merge({"stage": int(room.stage_index), "closed": paid, "paid": paid, "done": wallet.stages_paid(server, owner, str(room.room_id)) > int(room.stage_index)})
+		turns = turns.filter(func(turn: Dictionary) -> bool: return turn.player_slot == str(host.sim.active_slot))
+	else:
+		var pairs: Array = host.journey.pairs()
+		var opened: Dictionary = OpenTurns.pair_turns(pairs[0])[0] if not pairs.is_empty() else turns[0] if not turns.is_empty() else {}
+		_fish.merge({"stage": pairs.size(), "closed": FishPay.stages_worth(pairs, rules), "paid": wallet.fish_paid(server, owner, FishPay.solo_game(opened)) if not opened.is_empty() else 0})
+	_fish["sold"] = FishPay.worth(turns, rules)
+	return _fish
+
+## A finished solo run's catches for its finish claim (fish_pay.gd solo_claim), or {}.
+func solo_catches() -> Dictionary:
+	var scope: Dictionary = host._pollen_scope()
+	var rules: Dictionary = PollenWallet.shared().fish_pay(str(scope.server), str(scope.owner)) if not scope.is_empty() else {}
+	return FishPay.solo_claim(host.journey.pairs(), rules) if not rules.is_empty() else {}
 
 func advance_ability_bursts(delta: float) -> void:
 	for index in range(_ability_bursts.size() - 1, -1, -1):

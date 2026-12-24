@@ -140,6 +140,7 @@ first_steps_photo_world 2
 first_steps_ui 1
 first_steps_v2 2
 first_steps_v2_world 2
+fish_pay 1
 fog_marsh 2
 fog_marsh_desk 2
 fog_marsh_world 2

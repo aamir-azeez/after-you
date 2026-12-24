@@ -2,13 +2,13 @@ extends "res://tests/ability_witness.gd"
 ## The Squirter, the Fishing rod and the Yo-yo on the screen (presentation/ability_turn.gd): a tap that
 ## is turned down says why in the one toast, a room whose other app can't play the ability plays without
 ## it and says so once, a catch shows in the shared hurrah (spirit_visual.gd play_hurrah), the events
-## have a cue, and the server's catch pay reads and shows.
+## have a cue, and a catch shows what it sells for over the live pip, once, up to the limits (services/fish_pay.gd).
 const Spirit = preload("res://presentation/spirit_visual.gd")
 const PlayerCopy = preload("res://presentation/player_copy.gd")
 const SoundMap = preload("res://services/chapter_sound_map.gd")
 const PollenWallet = preload("res://services/pollen_wallet.gd")
-const Breakdown = preload("res://presentation/pollen_breakdown.gd")
 const Coordinator = preload("res://services/relay_room_coordinator.gd")
+const FishPay = preload("res://services/fish_pay.gd")
 const AbilityEquip = preload("res://services/ability_equip.gd")
 const AbilityBack = preload("res://presentation/pip_wear/ability_back.gd")
 
@@ -22,7 +22,7 @@ func _backscreen() -> void:
 	_room_set()
 	_catch_held_up()
 	_cues()
-	_pay()
+	_sold()
 
 func _stub(source: String) -> Node:
 	var script := GDScript.new()
@@ -116,8 +116,11 @@ func _waiting_room() -> void:
 	_close(app)
 
 func _stub_room() -> RefCounted:
+	return _stub_ref("extends RefCounted\nvar guest: Variant = null\nfunc snapshot() -> Dictionary: return {\"room_id\": \"r\", \"guest_id\": guest}\nfunc chapter_complete() -> bool: return false\nfunc chapter_pairs() -> Array: return []\n")
+
+func _stub_ref(source: String) -> RefCounted:
 	var script := GDScript.new()
-	script.source_code = "extends RefCounted\nvar guest: Variant = null\nfunc snapshot() -> Dictionary: return {\"room_id\": \"r\", \"guest_id\": guest}\nfunc chapter_complete() -> bool: return false\nfunc chapter_pairs() -> Array: return []\n"
+	script.source_code = source
 	script.reload()
 	return script.new()
 
@@ -154,7 +157,7 @@ func _catch_held_up() -> void:
 				if event.begins_with("caught:"): caught = int(event.get_slice(":", 2))
 			app.ability_turn.ability_effects(state, app.ability_turn.actor_spots())
 		_check(caught >= 0 and pip.hurrahing() and is_instance_valid(pip._hurrah_thing) and app.ability_turn._ability_props.is_empty(), "The line is in and the pip holds the catch up")
-		if caught >= 0: _check(_said(app) == (PlayerCopy.ABILITY_CAUGHT if in_room else PlayerCopy.ABILITY_CAUGHT_SOLO) % PlayerCopy.ABILITY_CATCHES[caught], "It says what it is, and solo that it never sells (%s)" % _said(app))
+		if caught >= 0: _check(_said(app) == PlayerCopy.ABILITY_CAUGHT % PlayerCopy.ABILITY_CATCHES[caught], "It says what it is, with no word of a sale nobody told the phone of (%s)" % _said(app))
 		app.online_session = null
 		_close(app)
 
@@ -165,12 +168,62 @@ func _cues() -> void:
 			var heard := SoundMap.cues("relay-isles-v3", {"events": [event], "role": role})
 			_check(heard.cues == [wanted[event]] and heard.sources == [event + "|" + event], "%s sounds, named by the event alone" % event)
 
-func _pay() -> void:
-	var receipt := {"schema_version": 1.0, "earned": 104.0, "balance": 500.0, "clears": [], "fish": {"earned": 4.0, "left": 0.0},
-		"turn": {"kind": "bank", "amount": 100.0, "total": 100.0, "bonus_percent": 0.0, "bonuses": [], "bonus_percents": [], "base": 100.0, "boost": 0.0, "boost_percent": 0.0, "bloom": 1.0, "bloom_extra": 0.0}}
-	var kept := PollenWallet.checked_receipt(receipt)
-	_check(kept.get("fish", {}) == {"earned": 4, "left": 0}, "The receipt's catches are kept (%s)" % str(kept))
-	var rows := Breakdown.rows(kept)
-	_check(rows.any(func(row: Dictionary) -> bool: return row.label == PlayerCopy.POLLEN_ROW_CATCHES and row.value == "4") and rows.any(func(row: Dictionary) -> bool: return row.label == PlayerCopy.POLLEN_CATCHES_FULL) and rows.any(func(row: Dictionary) -> bool: return row.kind == "earned" and row.value == "104"), "The card lists them, the day's limit and the sum (%s)" % str(rows))
-	receipt.fish = {"earned": "4", "left": 0.0}
-	_check(PollenWallet.checked_receipt(receipt).is_empty(), "A malformed part is refused as the others are")
+## The live pip's catch shows "+N" with no request, a friend's shown beside it or watched never does, a stage already paid or
+## full says why once, and the number is the one the server's rules give for the record so far.
+func _sold() -> void:
+	var server := "https://fish.example.test"
+	var me := "aaaaaaaaaaaaaaaaaaaaaa"
+	var path := "user://test-back-screen-%s.json" % Crypto.new().generate_random_bytes(6).hex_encode()
+	var wallet: RefCounted = PollenWallet.new(path)
+	PollenWallet.use_shared(wallet)
+	wallet.set_enabled(server, me, true)
+	wallet.set_solo_repeat(server, me, true)
+	wallet.note_fish_pay(server, me, {"prices": [1, 1, 1, 2, 2, 2, 3, 3, 4, 5], "stage": 20, "game": 50, "day": 200})
+	var sim := _sim(level)
+	_wear(sim, Catalog.FISHING_ROD, 3)
+	var app := _screen(sim)
+	app.pollen_scope = func() -> Dictionary: return {"server": server, "owner": me}
+	app.journey = _stub_ref("extends RefCounted\nvar prior := {}\nfunc memory_chain() -> Array: return []\nfunc prior_recording() -> Dictionary: return prior\nfunc pairs() -> Array: return []\n")
+	app.hud = Control.new()
+	root.add_child(app.hud)
+	app.world = _stub("extends Node3D\nvar actors := {}\nvar camera: Camera3D\n")
+	root.add_child(app.world)
+	var pip := Spirit.new()
+	app.world.add_child(pip)
+	_check(_use(sim), "The rod casts")
+	for _step in range(Abilities.REEL_TICKS): sim.step({})
+	var tick := int(sim.snapshot().tick)
+	var cast := tick - Abilities.REEL_TICKS
+	var caught := Abilities.catch_of(str(sim._checkpoint.checkpoint_hash), "p0", cast)
+	var price := int(wallet.fish_pay(server, me).prices[caught])
+	app.ability_turn._sell(caught, pip, false)
+	var rise: Node = app.hud.get_child(0) if app.hud.get_child_count() == 1 else null
+	_check(rise != null and (rise.get_child(0).get_child(0) as Label).text == "+%d" % price and is_equal_approx(rise.delay, pip.HURRAH_DURATION), "Solo it shows its price once the hurrah is over")
+	_check(FishPay.worth([_export(sim)], wallet.fish_pay(server, me)) == price, "The same as the kept record comes to")
+	# The stage is nearly full from an earlier turn, then full.
+	app.journey.set("prior", {"checkpoint_hash": "0".repeat(64), "player_slot": "p1", "recording_hash": "e".repeat(64), "duration_ticks": 18000, "ability": {"code": 7, "level": 3, "uses": ",".join(range(20).map(func(index: int) -> String: return str(index * 900)))}})
+	app.ability_turn.reset_turn()
+	for time: int in range(2):
+		app.ability_turn._sell(caught, pip, false)
+		_check(app.hud.get_child_count() == 1 and _last_said(app) == (PlayerCopy.ABILITY_CAUGHT_UNSOLD.stage if time == 0 else PlayerCopy.ABILITY_CAUGHT) % PlayerCopy.ABILITY_CATCHES[caught], "Past the stage's limit there is no \"+N\", and it says why once (%s)" % _last_said(app))
+	# In a room only this player's own turns count, and a stage already paid sells nothing.
+	app.online_session = _stub_ref("extends RefCounted\nfunc nickname_scope() -> Dictionary: return {\"server\": \"%s\", \"owner\": \"%s\"}\n" % [server, me])
+	var room := _stub_ref("extends RefCounted\nvar prior := {}\nfunc memory_chain() -> Array: return []\nfunc prior_recording() -> Dictionary: return prior\nfunc snapshot() -> Dictionary: return {\"room_id\": \"RRRRRRRRRRRRRRRRRRRRRR\", \"stage_index\": 0}\n")
+	room.set("prior", app.journey.prior)
+	app.journey = room
+	app.ability_turn.reset_turn()
+	_check(app.ability_turn._fish_sale() == {"amount": price, "why": ""}, "The friend's catches never use up yours")
+	wallet.note_receipt(server, me, "RRRRRRRRRRRRRRRRRRRRRR", "1".repeat(64), {"schema_version": 1, "earned": 100, "balance": 100, "clears": [], "turn": {"kind": "bank", "stage": true, "amount": 100, "total": 100, "bonus_percent": 0, "bonuses": [], "bonus_percents": [], "base": 100, "boost": 0, "boost_percent": 0, "bloom": 1, "bloom_extra": 0}})
+	app.ability_turn.reset_turn()
+	_check(app.ability_turn._fish_sale() == {"amount": 0, "why": FishPay.PAID}, "A stage the room paid already sells nothing")
+	app.online_session = null
+	app.hud.free()
+	_close(app)
+	PollenWallet.use_shared(null)
+	for suffix: String in ["", ".tmp", ".backup"]:
+		if FileAccess.file_exists(path + suffix): DirAccess.remove_absolute(path + suffix)
+
+func _last_said(app: Node) -> String:
+	var toast: Node = app.get("_toast_line")
+	var waiting: Variant = toast.get("_queue")
+	return str(waiting.back().get("text", "")) if waiting is Array and not waiting.is_empty() else _said(app)

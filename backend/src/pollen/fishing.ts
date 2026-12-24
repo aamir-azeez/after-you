@@ -29,8 +29,8 @@ export const REEL_TICKS = 60;
 const REST_TICKS = Object.freeze([1800, 1350, 900]);
 /** The day's count: one row, kept out of the history, as the paid turn's own line carries the amount. */
 const DAY_KEY = "fishday";
-/** What a receipt says of the catches it sold: `left` is what the day still pays after it, `game` what the whole game's catches paid so far. */
-export type FishReceipt = { earned: number; left: number; game: number };
+/** What a receipt says of the catches it sold: `left` is what that UTC `day` still pays after it, `game` what the whole game's catches paid so far. */
+export type FishReceipt = { earned: number; left: number; game: number; day: number };
 
 export function catchOf(checkpointHash: string, slot: string, tick: number): number {
   return (parseInt(checkpointHash.slice(0, 6), 16) + tick * 7 + (slot === "p1" ? 5 : 0)) % FISH_PAY.prices.length;
@@ -83,5 +83,5 @@ export function payFish(storage: DurableObjectStorage, worth: number, paid: numb
   const current = kept !== null && kept.day >= day ? kept : { day, paid: 0 };
   const earned = Math.max(0, Math.min(worth, FISH_PAY.game - paid, FISH_PAY.day - current.paid)), sold = current.paid + earned;
   if (earned > 0) storage.sql.exec("INSERT OR REPLACE INTO pollen_claims VALUES (?,'fishday',0,?,?)", DAY_KEY, now, JSON.stringify({ day: current.day, paid: sold }));
-  return { earned, left: Math.max(0, FISH_PAY.day - sold), game: paid + earned };
+  return { earned, left: Math.max(0, FISH_PAY.day - sold), game: paid + earned, day: current.day };
 }
