@@ -15,6 +15,7 @@ extends "res://presentation/kit/pieces/piece.gd"
 ##       (presentation/house_window.gd); lit, its shutters swing open.
 ##   "walled_window": the window set in a short plaster wall, so it never
 ##       stands free inside a room.
+##   a space set's kind (content/space/sets.gd "goal"): that model behind the plate, which gives a happy squash as the goal lights.
 ##   "planter": the garden planter a seed is planted in (kit/pieces/socket.gd
 ##       planter()), its soil wide enough for the plate; the soil glows as
 ##       the goal lights.
@@ -52,6 +53,8 @@ const Models = preload("res://presentation/kit/models.gd")
 const PadKit = preload("res://presentation/kit/pieces/pad.gd")
 const Primitives = preload("res://presentation/kit/primitives.gd")
 const Squircle = preload("res://presentation/kit/squircle.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
 const GoalPlate = preload("res://core/goal_plate.gd")
 const GoalNeeds = preload("res://presentation/kit/goal_needs.gd")
 const SocketKit = preload("res://presentation/kit/pieces/socket.gd")
@@ -90,6 +93,10 @@ const PLANTER_RIM := 0.04
 ## A planter's is its soil's top (PLANTER_DRUM + 0.0325).
 const DISC_TOPS := {"bell": 0.065, "harbour_lantern": 0.05, "crest": 0.044, "window": 0.0475, "walled_window": 0.0475, "planter": PLANTER_DRUM + 0.0325}
 const PAD_SINK := 0.02
+## The disc under a set's goal, and its model's squash as it lights: how long it lasts (s) and how deep it goes.
+const SET_DISC := 0.05
+const CHEER := 1.1
+const CHEER_DEEP := 0.14
 ## Where each style's need sign hangs (its centre, goal space) and whether it
 ## needs a post of its own: over the tallest part (the bell's beam, the
 ## lantern's roof, the window's frame), or on a short post behind a crest or
@@ -133,6 +140,9 @@ var pads: Dictionary = {}
 ## What else the goal waits for (kit/goal_needs.gd), a token each.
 var needs := GoalNeeds.new()
 var _radius := 0.0
+## A set's model behind the plate, and how long ago it lit (s).
+var _model: Node3D
+var _cheer := CHEER
 ## Whether the goal shows lit (set_lit).
 var _lit := false
 ## Whether the plate shows something missing (present_missing).
@@ -142,7 +152,7 @@ var _missing := false
 ## `radius_m` across.
 static func build(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/goal.gd").new()
-	piece._make(goal_style if goal_style in STYLES else "bell", at, radius_m, parent)
+	piece._make(goal_style if goal_style in STYLES or Sets.fits("goal", goal_style) else "bell", at, radius_m, parent)
 	return piece
 
 ## Lights the goal once the stage's objective is done (the snapshot's
@@ -155,6 +165,7 @@ func set_lit(on: bool, immediate: bool = false) -> void:
 	if window.is_empty(): Parts.glow(bell, Parts.LIGHT, 0.65 if on else 0.0)
 	else: WindowVisual.present(window, on, Parts.GOLD)
 	light.light_energy = Look.lamp_energy(LIGHT_ENERGY) if on else 0.0
+	if _model != null and on and not bool(bell.get_meta("lit", false)) and not immediate: _cheer = 0.0
 	bell.set_meta("lit", on)
 	if chime != null: chime.set_rung(on, immediate)
 
@@ -272,11 +283,13 @@ func missing() -> bool:
 ## `piece_style` (Callable(slot, id) -> String) the style of a lever, selector
 ## or pad a need waits on, which its token shows a copy of.
 func add_needs(stage: Dictionary, item_style: Callable, piece_style: Callable = Callable()) -> void:
-	needs.build(stage, root, NEED_SIGNS[style].at, NEED_SIGNS[style].post, item_style, piece_style)
+	var own: Dictionary = Sets.row(style).get("goal", {})
+	var sign: Dictionary = NEED_SIGNS[style] if own.is_empty() else {"at": Vector3(0, float(own.sign), -float(own.back)), "post": false}
+	needs.build(stage, root, sign.at, sign.post, item_style, piece_style)
 
 ## The plate's top over the goal's floor while free (m).
 func _plate_top() -> float:
-	return float(DISC_TOPS[style]) - PAD_SINK + PadKit.BOARD_TOP
+	return float(DISC_TOPS.get(style, SET_DISC)) - PAD_SINK + PadKit.BOARD_TOP
 
 ## Each half as the world's pad_spots() lists it: {id ("goal:<slot>"), at
 ## (the parent's space), radius, half (its half extents), held}.
@@ -288,12 +301,17 @@ func pad_spots() -> Array:
 	return spots
 
 func moving() -> bool:
+	if _cheer < CHEER: return true
 	if chime != null and chime.moving(): return true
 	for pad: RefCounted in pads.values():
 		if pad.moving(): return true
 	return false
 
 func advance(delta: float) -> void:
+	if _cheer < CHEER:
+		_cheer = minf(_cheer + delta, CHEER)
+		var give := 0.0 if _cheer >= CHEER else sin(_cheer * 15.0) * exp(-_cheer * 4.5) * CHEER_DEEP
+		_model.scale = Vector3(1.0 + give * 0.5, 1.0 - give, 1.0 + give * 0.5)
 	if chime != null: chime.advance(delta)
 	for pad: RefCounted in pads.values():
 		if pad.moving(): pad.advance(delta)
@@ -302,6 +320,7 @@ func moving_parts() -> Array[Node3D]:
 	var parts: Array[Node3D] = [bell, ring]
 	for shutter: Node3D in window.get("shutters", []): parts.append(shutter)
 	if chime != null: parts.append_array(chime.moving_parts())
+	if _model != null: parts.append(_model)
 	for pad: RefCounted in pads.values(): parts.append_array(pad.moving_parts())
 	parts.append_array(needs.moving_parts())
 	return parts
@@ -317,14 +336,15 @@ static func drawn_radius(goal_style: String, radius_m: float) -> float:
 func _make(goal_style: String, at: Vector3, radius_m: float, parent: Node3D) -> void:
 	style = goal_style
 	_radius = radius_m
-	_root(NAMES[goal_style], at, parent)
+	_root(str(NAMES.get(goal_style, "SetGoal")), at, parent)
 	anchor = root
 	match goal_style:
 		"harbour_lantern": _make_lantern(radius_m)
 		"crest": _make_crest(radius_m)
 		"window", "walled_window": _make_window(radius_m)
 		"planter": _make_planter(radius_m)
-		_: _make_bell(radius_m)
+		"bell": _make_bell(radius_m)
+		_: _make_set(radius_m)
 	parent.add_child(light)
 	for slot: String in PAD_SLOTS:
 		var whole := plate_extent(radius_m, goal_style)
@@ -390,6 +410,19 @@ func _make_crest(radius_m: float) -> void:
 	var lamp := float(DISC_TOPS.crest) - PAD_SINK + PadKit.BOARD_TOP + CREST_OVER - float(DISC_TOPS.crest)
 	bell = Parts.cylinder(CREST_LAMP, lamp, Parts.LIGHT, Vector3(0, float(DISC_TOPS.crest) + lamp * 0.5, -plate_half(radius_m)), root)
 	_light(Parts.GOLD, 4.0, Vector3(0, 0.8, 0))
+
+## A space set's model behind the plate; what lights is the ring, so the model needs no lamp in it.
+func _make_set(radius_m: float) -> void:
+	_base(radius_m, SET_DISC, SLATE)
+	ring = _ring(radius_m, Parts.CREAM, 0.06)
+	bell = ring
+	var back := float(Sets.row(style).goal.back)
+	_model = Node3D.new()
+	_model.name = "SetGoalModel"
+	_model.position = Vector3(0, 0, -back)
+	root.add_child(_model)
+	SpaceSet.build(_model, {"kind": style}, 1.0, true)
+	_light(Parts.GOLD, 4.0, Vector3(0, 1.0, -back * 0.5))
 
 func _make_window(radius_m: float) -> void:
 	_base(radius_m, 0.045, Color("748e87"))

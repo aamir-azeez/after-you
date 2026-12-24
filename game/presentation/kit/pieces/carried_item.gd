@@ -32,6 +32,8 @@ extends "res://presentation/kit/pieces/piece.gd"
 const LazyScripts = preload("res://services/lazy_scripts.gd")
 const Floats = preload("res://presentation/kit/floats.gd")
 const WaterlineFoam = preload("res://presentation/kit/waterline_foam.gd")
+const SpaceSet = preload("res://presentation/kit/space_set.gd")
+const Sets = preload("res://content/space/sets.gd")
 const Models = preload("res://presentation/kit/models.gd")
 const SpiritVisual = preload("res://presentation/spirit_visual.gd")
 const STYLES := ["parcel", "pipsport", "raft", "seed", "winch_handle", "lens"]
@@ -106,7 +108,7 @@ static func icon_basis(item_style: String) -> Basis:
 ## An item in `item_style` under `parent`, at `at` until the first present.
 static func build(item_style: String, at: Vector3, parent: Node3D, options: Dictionary = {}) -> RefCounted:
 	var piece: RefCounted = LazyScripts.fetch("res://presentation/kit/pieces/carried_item.gd").new()
-	piece._make(item_style if item_style in STYLES else "parcel", at, parent, options)
+	piece._make(item_style if item_style in STYLES or Sets.fits("carried_item", item_style) else "parcel", at, parent, options)
 	return piece
 
 func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary) -> void:
@@ -118,6 +120,7 @@ func _make(item_style: String, at: Vector3, parent: Node3D, options: Dictionary)
 	_rest_at = at
 	_place = at
 	match item_style:
+		_ when Sets.fits("carried_item", item_style): SpaceSet.build(root, {"kind": item_style, "whole": true}, 1.0, true)
 		"pipsport":
 			Parts.box(Vector3(0.16, 0.035, 0.22), NAVY, Vector3(0, 0.02, 0), root)
 			Parts.box(Vector3(0.012, 0.047, 0.232), NAVY.lightened(0.25), Vector3(-0.078, 0.02, 0), root)
