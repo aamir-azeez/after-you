@@ -75,9 +75,11 @@ static func soil(name: String) -> Dictionary:
 ## plain shore: <id>Floor (the first piece's top) and <id>LowerRock. `notches`
 ## are landings (WalkReach.landings rects, cm) a deck's end sits in: each is cut
 ## out of the top down to a sill under the deck, and no trim runs across it, so
-## the end plank meets the floor's top with no lip.
-static func build(island: Dictionary, style_name: String, parent: Node3D, with_rock: bool = true, shape: Array = [], notches: Array = []) -> void:
+## the end plank meets the floor's top with no lip. `slots` (cm rects) are strips something lies flush in (a drive's
+## channel, kit/drive_line.gd floor_slot): the top stays whole, but no seam, plank or trim runs across them.
+static func build(island: Dictionary, style_name: String, parent: Node3D, with_rock: bool = true, shape: Array = [], notches: Array = [], slots: Array = []) -> void:
 	var style: Dictionary = STYLES[style_name]
+	var breaks := notches + slots
 	if shape.is_empty(): shape = [island.rect_cm]
 	var whole: Array = shape[0].duplicate()
 	for piece: Array in shape:
@@ -123,9 +125,9 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 		_grown(r, sides, 0.05, 0.12, -0.085, style.skirt, parent)
 		_grown(r, sides, 0.01, 0.12, -0.24, style.band, parent)
 		var lines := str(style.lines)
-		if lines.contains("x"): _seams(style, r, origin, true, parent, notches)
-		if lines == "x" and style.has("alt"): _planks(style, r, origin, parent, notches)
-		if lines.contains("z"): _seams(style, r, origin, false, parent, notches)
+		if lines.contains("x"): _seams(style, r, origin, true, parent, breaks)
+		if lines == "x" and style.has("alt"): _planks(style, r, origin, parent, breaks)
+		if lines.contains("z"): _seams(style, r, origin, false, parent, breaks)
 	# Trims start at the walking surface, so their outer faces never share the
 	# floor's sides (coplanar faces flicker as the camera moves), and stand a
 	# centimetre in from the edge, clear of a deck, tread or lock wall there. They
@@ -133,7 +135,7 @@ static func build(island: Dictionary, style_name: String, parent: Node3D, with_r
 	# ends, so an end never lies on the face of what stands at a corner (a
 	# hatch's rim, a post, a frame).
 	for edge: Array in joined(WalkReach.outline(shape)):
-		for span: Array in _trim_spans(edge, notches):
+		for span: Array in _trim_spans(edge, breaks):
 			var length := (float(span[1]) - float(span[0])) / 100.0 - 0.02
 			var middle := (float(span[0]) + float(span[1])) / 200.0
 			var line := float(edge[1]) / 100.0 - float(edge[2]) * 0.03

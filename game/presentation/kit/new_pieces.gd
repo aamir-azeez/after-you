@@ -268,7 +268,7 @@ func _tie_brake(swing: Dictionary, piece: RefCounted) -> void:
 	pad.tie_rope(tie, _world.terrain, pad.ROPE_WIDTH, true)
 
 ## The dressing's drive lines (kit/drive_line.gd) this stage has the pad and the wheel for: each
-## stands from its pad's gearbox to the wheel's axle gear and on to its end, and turns with the wheel.
+## stands from its pad's lever to the gear on the wheel's hub, and turns with the wheel.
 func _build_drives() -> void:
 	for data: Dictionary in _world.dressing.get("drives", []):
 		var pad: Variant = _world.pad_pieces.get(str(data.get("from", "")))
@@ -283,6 +283,14 @@ func _build_drives() -> void:
 		# The drive is the pad's link to the wheel: no pipe is drawn for it.
 		for stop: String in entry.stops: _shown.append([str(data.from), stop])
 	_turn_drives()
+
+## The strips (cm rects) of floor `id` a drive's pad link lies flush in (DriveLine.floor_slot), before anything is built.
+func floor_slots(id: String) -> Array:
+	var found: Array = []
+	for data: Dictionary in _world.dressing.get("drives", []):
+		for pad: Dictionary in _view.get("pressure_pads", []):
+			if str(pad.id) == str(data.get("from", "")) and str(pad.get("surface_id", "")) == id: found.append(DriveLine.floor_slot(data, _world._at(pad), Pad.board_half(float(pad.radius_cm) / 100.0)))
+	return found
 
 ## Every drive line turns with the wheel it is geared to.
 func _turn_drives() -> void:

@@ -591,6 +591,10 @@ func _hangs_pulley(definition: Dictionary) -> bool:
 	if owner in ["p0", "p1"] and not RouteBarriers.mouths_of(definition, RouteBarriers.floors_of(current_level)).is_empty(): return false
 	return true
 
+## A drive line's channel lies flush in its pad's floor (kit/new_pieces.gd).
+func _floor_slots(island: Dictionary) -> Array:
+	return new_pieces.floor_slots(str(island.id)) if new_pieces != null else []
+
 ## A new piece's stones deck (kit/new_pieces.gd).
 func _stepping_stones() -> Array:
 	if new_pieces == null: return []

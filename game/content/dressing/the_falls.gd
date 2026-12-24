@@ -34,13 +34,13 @@ const DATA := {
 	# The old mill's gate board lets the river run: the running water, not a pipe, is its link to what it moves.
 	"water_driven": ["gate-board"],
 	# ... and the same board turns the mill wheel through a timber line shaft (kit/drive_line.gd): on stanchions along
-	# the lip of the deck's east edge, outside where pips walk, with one bend at the wheel's end, to a peg gear on the axle. The axle
-	# also winds the sack lift's rope off a spool, straight to its own pulley on the hoist post, so the sack
-	# lifts because the wheel turns. The wheel is 7.6 m from the board and the rope runs 10 m to the hoist: a long drive.
+	# the lip of the deck's east edge, outside where pips walk, down under the deck at the wheel's end and up again by the wheel
+	# to the peg gear on its hub. The gear also winds the sack lift's rope, straight to its own pulley on the hoist post, so the
+	# sack lifts because the wheel turns. The wheel is 8.6 m from the board and the rope runs 10 m to the hoist: a long drive.
 	"drives": [{
 		"from": "gate-board", "axle": "wheel",
-		"long": "the old mill's one line shaft: the board is 7.6 m from the wheel, with the pad and the wheel both fixed by the layout",
-		"feed": [[5754, 545], [5754, 340, "post"], [5754, 110, "post"], [5754, "gear", "bend"]],
+		"long": "the old mill's one line shaft: the board is 8.6 m from the wheel, with the pad and the wheel both fixed by the layout",
+		"feed": [[5754, 545], [5754, 340], [5754, 110], [5754, -160]],
 		"pulley": [4450, 154, 1.8],
 	}],
 	"carried_item": "pipsport",
@@ -102,7 +102,7 @@ const DATA := {
 		{"slot": "shrub", "style": "pot", "floor": "bank", "edge": "back", "span": [0.75, 1.0], "spacing": 40},
 		{"slot": "bank", "floor": "wledge", "edge": "left", "depth": 40, "height": 8, "gap": 8, "span": [0.45, 1.0]},
 		{"slot": "shrub", "style": "pot", "floor": "wledge", "edge": "left", "span": [0.45, 1.0], "spacing": 50},
-		{"slot": "bank", "floor": "deck", "edge": "back", "depth": 30, "height": 8, "gap": 8, "span": [0.0, 0.45]},
+		{"slot": "bank", "floor": "deck", "edge": "back", "depth": 30, "height": 8, "gap": 8, "span": [0.0, 0.15]},
 		{"kind": "washing_line", "floor": "deck", "edge": "front", "along": 0.235, "size": 0.85},
 		{"slot": "bank", "floor": "big", "edge": "back", "depth": 50, "height": 8, "gap": 10},
 		{"slot": "bench", "floor": "big", "edge": "back", "along": 0.7},
